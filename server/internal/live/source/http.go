@@ -227,6 +227,11 @@ func (h *HTTP) Open(ctx context.Context) (io.ReadCloser, error) {
 	return nil, &StatusError{Code: resp.StatusCode}
 }
 
+// Client returns the guarded client of the receiver (its transport with the dial guard and the
+// grants, and the redirect rule) for the other requests of the same source, the calls of an Xtream
+// login (section 10.1).
+func (h *HTTP) Client() *http.Client { return h.client }
+
 // Close ends the receiver: idle connections of its transport are closed and never reused, and
 // Open fails from now on (K31-S-12). Streams already open end when their reader closes them.
 func (h *HTTP) Close() {

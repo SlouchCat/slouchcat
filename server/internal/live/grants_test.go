@@ -96,8 +96,8 @@ func (pc *pathCounter) count(path string) int {
 }
 
 // grantEnv is a service with real HTTP receivers behind the test route.
-func grantEnv(t *testing.T) (*env, *routes) {
-	e := newEnv(t, true)
+func grantEnv(t *testing.T, opts ...Option) (*env, *routes) {
+	e := newEnv(t, true, opts...)
 	r := newRoutes()
 	e.s.testRoute = r.route
 	e.start()
@@ -363,7 +363,8 @@ func hasField(err error, field, code string) bool {
 // and the networks of the server's own interfaces (the Docker network) are no source and never in
 // a proposal; a multicast group needs a known interface of the companion.
 func TestGrantNeverGrantable(t *testing.T) {
-	e, _ := grantEnv(t)
+	// The companion is set before Start: the background loop asks it for the home prefixes.
+	e, _ := grantEnv(t, WithMulticast(newFakeCompanion()))
 	e.s.own = []netip.Prefix{netip.MustParsePrefix("172.18.0.0/16")}
 	name := "N"
 	for _, address := range []string{"http://127.0.0.1/a.ts", "http://[::ffff:127.0.0.1]/a.ts", "http://169.254.169.254/latest",
@@ -379,8 +380,6 @@ func TestGrantNeverGrantable(t *testing.T) {
 	if ov, err := e.s.ListGrants(t.Context()); err != nil || len(ov.Proposals) != 0 {
 		t.Fatalf("never grantable targets proposed: %v %+v", err, ov.Proposals)
 	}
-	fc := newFakeCompanion()
-	e.s.o.companion = fc
 	src := e.addSource("M", "udp://@239.1.1.1:5000")
 	if err := e.s.DecideGrants(t.Context(), model.Session{}, src.ID, model.LiveGrantDecision{Kind: model.LiveGrantMulticast,
 		Decision: "grant", Interface: "wlan9"}); !hasField(err, "interface", "unknown_interface") {

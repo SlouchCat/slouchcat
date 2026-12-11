@@ -306,6 +306,7 @@ func TestRedactLiveTV(t *testing.T) {
 		"stream_url", "http://plain.example.org/stream-FAKE.ts",
 		"sourceUrl", "http://plain.example.org/source-FAKE.ts",
 		"source_address", "http://plain.example.org/address-FAKE.ts",
+		"list_url", "http://plain.example.org/list-FAKE.m3u",
 		"guide_url", "http://plain.example.org/xmltv-FAKE.php",
 		"playlistUrl", "http://plain.example.org/playlist-FAKE.m3u8",
 		"segment_url", "http://plain.example.org/segment-FAKE.ts",
@@ -317,7 +318,7 @@ func TestRedactLiveTV(t *testing.T) {
 	out := buf.String()
 	for _, secret := range []string{"iptvuser", "iptv-FAKE-pass", "uname-FAKE", "pw-FAKE", "xuser-FAKE", "xpass-FAKE",
 		"u2-FAKE", "p2-FAKE", "xuser2-FAKE", "xpass2-FAKE", "stream-FAKE", "source-FAKE", "address-FAKE",
-		"xmltv-FAKE", "playlist-FAKE", "segment-FAKE", "token-FAKE"} {
+		"list-FAKE", "xmltv-FAKE", "playlist-FAKE", "segment-FAKE", "token-FAKE"} {
 		if strings.Contains(out, secret) {
 			t.Errorf("output contains %q: %s", secret, out)
 		}

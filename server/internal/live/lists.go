@@ -69,6 +69,9 @@ func (s *Service) Probe(ctx context.Context, session model.Session, address stri
 	if kind == model.LiveProbeMulticast {
 		return model.LiveProbe{Kind: kind, GrantsNeeded: s.grantCounts(ctx, []grants.Entry{{Address: address}})}, nil
 	}
+	if out, done, err := s.probeXtream(ctx, address); done {
+		return out, err
+	}
 	switch needsGrant, refused := s.localState(ctx, address); {
 	case refused:
 		return model.LiveProbe{}, &model.LiveProbeError{Code: model.LiveProbeLocalNotAllowed}
@@ -169,7 +172,7 @@ func (s *Service) CreateSourceFile(ctx context.Context, in model.LiveSourceFile)
 			return fmt.Errorf("insert source: %w", err)
 		}
 		id = src.ID
-		_, err = s.syncLocked(ctx, q, id, nil, false, l, true)
+		_, err = s.syncLocked(ctx, q, id, nil, false, l, nil, true)
 		return err
 	})
 	if err != nil {
@@ -241,7 +244,7 @@ func (s *Service) UpdateSourceFile(ctx context.Context, sourceID int64, in model
 			}
 		}
 		var err error
-		res, err = s.syncLocked(ctx, q, sourceID, groupSet(row.DisabledGroups), true, l, in.Force)
+		res, err = s.syncLocked(ctx, q, sourceID, groupSet(row.DisabledGroups), true, l, nil, in.Force)
 		return err
 	})
 	if err != nil {
@@ -258,12 +261,16 @@ func (s *Service) RefreshSource(ctx context.Context, sourceID int64, force bool)
 	if err != nil {
 		return model.LiveSyncResult{}, err
 	}
-	if row.Kind != model.LiveSourceList || row.FromFile {
+	if (row.Kind != model.LiveSourceList && row.Kind != model.LiveSourceXtream) || row.FromFile {
 		return model.LiveSyncResult{}, &model.LiveProbeError{Code: model.LiveProbeNotSyncable}
 	}
 	src, err := liveq.New(s.db.Read).GetLiveSource(ctx, sourceID)
 	if err != nil {
 		return model.LiveSyncResult{}, fmt.Errorf("live: get source: %w", err)
+	}
+	if src.Kind == model.LiveSourceXtream {
+		// The administrator's button: also in sandbox mode (B.20).
+		return s.syncXtream(ctx, src, nil, force)
 	}
 	address, err := s.keys.Decrypt(src.AddressEnc.String)
 	if err != nil {
@@ -288,7 +295,7 @@ func (s *Service) RefreshSource(ctx context.Context, sourceID int64, force bool)
 		}
 		return s.tx(ctx, func(q *liveq.Queries) error {
 			var err error
-			res, err = s.syncLocked(ctx, q, sourceID, groupSet(row.DisabledGroups), true, l, force)
+			res, err = s.syncLocked(ctx, q, sourceID, groupSet(row.DisabledGroups), true, l, nil, force)
 			return err
 		})
 	})
@@ -298,7 +305,7 @@ func (s *Service) RefreshSource(ctx context.Context, sourceID int64, force bool)
 		// refuses it and the old state stays (K31-F-04).
 		err = s.tx(ctx, func(q *liveq.Queries) error {
 			var err error
-			res, err = s.syncLocked(ctx, q, sourceID, groupSet(row.DisabledGroups), true, nil, force)
+			res, err = s.syncLocked(ctx, q, sourceID, groupSet(row.DisabledGroups), true, nil, nil, force)
 			return err
 		})
 	}
@@ -332,7 +339,8 @@ func (s *Service) markSync(ctx context.Context, sourceID int64, result string) {
 // group come in off. With protect (an existing source) the protection rule refuses an empty
 // list, no list, a list that ends inside an entry and one with less than half of the channels so
 // far; the old state stays. force takes such a list anyway, never an answer that is no list.
-func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int64, disabled map[string]bool, protect bool, l *m3u.List, force bool) (model.LiveSyncResult, error) {
+// keys are the stable keys of the entries (an Xtream login's stream_id); nil takes those of a list.
+func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int64, disabled map[string]bool, protect bool, l *m3u.List, keys []string, force bool) (model.LiveSyncResult, error) {
 	now := s.now()
 	existing, err := q.ListLiveSourceChannels(ctx, sourceID)
 	if err != nil {
@@ -389,7 +397,10 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 	}
 	var res model.LiveSyncResult
 	seen := map[int64]bool{}
-	for i, key := range stableKeys(l.Entries) {
+	if keys == nil {
+		keys = stableKeys(l.Entries)
+	}
+	for i, key := range keys {
 		e := l.Entries[i]
 		unplayable := sql.NullString{}
 		if e.DRM {

@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/compat"
+	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
 )
@@ -308,3 +309,7 @@ func (st *convStream) Close() error {
 	}
 	return nil
 }
+
+// WithRepack sets how an HLS source in fMP4 starts its repack «HLS-fMP4 → TS» (5.3): a closure
+// over transcode.Runner.StartLiveRepack. Without it such a source ends as unsupported.
+func WithRepack(start source.StartRepack) Option { return func(o *options) { o.repack = start } }

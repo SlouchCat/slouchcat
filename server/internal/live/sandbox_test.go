@@ -1,7 +1,9 @@
 package live
 
 import (
+	"database/sql"
 	"errors"
+	"net/http"
 	"syscall"
 	"testing"
 	"testing/synctest"
@@ -11,6 +13,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
 // The guard tests of the sandbox mode for live TV (K31-S-09, concept 31 section 5.11, ADR 0057
@@ -237,4 +240,71 @@ func TestSandboxLiveNoRejoinWait(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestSandboxLiveXtreamOnlyByHand is plan B.20 (concept 31 section 5.11 point 3): in sandbox mode
+// every player_api.php call counts as a login and runs only on the administrator's button
+// (refreshLiveSource); the scheduled sync ends with model.ErrSandbox. Creating a login and new
+// login fields answer 409 sandbox without a call, a
+// probe of an Xtream address is decided by its first bytes, and a refused stream does not ask the
+// panel by itself.
+func TestSandboxLiveXtreamOnlyByHand(t *testing.T) {
+	e, p, _ := panelEnv(t, WithSandbox(true), WithSandboxLiveSlots(1))
+	name := "Panel"
+	if _, err := e.s.CreateSource(t.Context(), model.LiveSourceInput{Name: &name, Xtream: xtreamFields(xtreamPass)}); !errors.Is(err, model.ErrSandbox) {
+		t.Fatalf("create: %v", err)
+	}
+	address := xtreamServer + "/player_api.php?username=" + xtreamUser + "&password=" + xtreamPass
+	if pr, err := e.s.Probe(t.Context(), viewerSession(1, 1, 10), address); err != nil || pr.Kind == model.LiveProbeXtream {
+		t.Fatalf("probe: %+v %v", pr, err)
+	}
+	if n := p.apiCalls(); n != 0 {
+		t.Fatalf("%d player_api.php calls without the button", n)
+	}
+	id := e.insertXtream(name)
+	// The scheduled sync (live.sources.sync) skips the login and ends «übersprungen».
+	if err := e.s.handleSourcesSync(t.Context(), nil); !errors.Is(err, model.ErrSandbox) || p.apiCalls() != 0 {
+		t.Fatalf("scheduled sync: %v, %d calls", err, p.apiCalls())
+	}
+	if res, err := e.s.RefreshSource(t.Context(), id, false); err != nil || res.Added != 2 || p.apiCalls() != 3 {
+		t.Fatalf("the button: %+v %v, %d calls", res, err, p.apiCalls())
+	}
+	if _, err := e.s.UpdateSource(t.Context(), id, model.LiveSourceInput{Xtream: xtreamFields(xtreamPass)}); !errors.Is(err, model.ErrSandbox) {
+		t.Fatalf("new login fields: %v", err)
+	}
+	p.mu.Lock()
+	p.status = http.StatusUnauthorized
+	p.mu.Unlock()
+	if err := e.refused(viewerSession(1, 1, 10), e.channelsOf(id)["Eins"].id); !errors.Is(err, model.ErrLiveNoSignal) {
+		t.Fatalf("refused stream: %v", err)
+	}
+	time.Sleep(50 * time.Millisecond) // a login after the fault would start in the background now
+	e.s.bg.Wait()
+	if n := p.apiCalls(); n != 3 {
+		t.Fatalf("%d player_api.php calls after the fault", n-3)
+	}
+}
+
+// insertXtream stores an Xtream login of the fake panel without logging in (as a copy of a
+// production database brings it into sandbox mode) and returns its id.
+func (e *env) insertXtream(name string) int64 {
+	e.t.Helper()
+	seal := func(v string) string {
+		enc, err := e.s.keys.Encrypt(v)
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		return enc
+	}
+	id, err := liveq.New(e.db.Write).InsertLiveXtreamSource(e.t.Context(), liveq.InsertLiveXtreamSourceParams{Name: name,
+		AddressEnc: sql.NullString{String: seal(xtreamServer), Valid: true}, Origin: originOf(xtreamServer),
+		XtreamUserEnc: sql.NullString{String: seal(xtreamUser), Valid: true}, XtreamPassEnc: sql.NullString{String: seal(xtreamPass), Valid: true},
+		DisabledGroups: "[]", Now: e.s.now().UnixMilli()})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if err := e.s.reload(e.t.Context()); err != nil {
+		e.t.Fatal(err)
+	}
+	return id
 }

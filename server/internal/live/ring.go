@@ -64,6 +64,9 @@ type ring struct {
 	changed chan struct{}
 	ended   bool
 	err     error // why the reception ended, for the viewers
+	// lead is the stream a new viewer starts behind the newest packet at least (startLead, or the
+	// target duration of an HLS source, 5.3).
+	lead time.Duration
 }
 
 func newRing() *ring {
@@ -167,13 +170,15 @@ func (r *ring) end(err error) {
 }
 
 // startLocked returns the start point of a new viewer: the youngest access point with at least
-// startLead of stream behind it, else the oldest one; false if the ring holds none.
+// startLead (or the lead of the ring, if longer) of stream behind it, else the oldest one; false
+// if the ring holds none.
 func (r *ring) startLocked() (uint64, bool) {
 	if len(r.raps) == 0 {
 		return 0, false
 	}
+	lead := max(startLead, r.lead)
 	for i := len(r.raps) - 1; i >= 0; i-- {
-		if r.now-r.raps[i].at >= startLead {
+		if r.now-r.raps[i].at >= lead {
 			return r.raps[i].num, true
 		}
 	}

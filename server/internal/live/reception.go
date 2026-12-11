@@ -16,6 +16,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/live/ts"
+	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
 )
 
@@ -65,6 +66,7 @@ const (
 	problemHTTPStatus   problem = "http_status"
 	problemNoData       problem = "no_data"
 	problemEncrypted    problem = "encrypted"
+	problemUnsupported  problem = "unsupported" // an HLS source the server cannot receive (separate sound, fMP4 without repack, limits)
 	// Multicast (package 2, section 8.5).
 	problemCompanionMissing problem = "companion_missing"
 	problemNoMulticastData  problem = "no_multicast_data"
@@ -486,6 +488,13 @@ func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 	})
 	defer watchdog.Stop()
 
+	if hs, ok := body.(interface{ TargetDuration() time.Duration }); ok {
+		// A viewer of an HLS source starts at least one target duration back (5.3), else the
+		// picture stops at every segment change.
+		rc.ring.mu.Lock()
+		rc.ring.lead = hs.TargetDuration()
+		rc.ring.mu.Unlock()
+	}
 	f := feeder{ring: rc.ring, checker: ts.NewChecker()}
 	buf := make([]byte, readChunk)
 	arrived := false
@@ -651,10 +660,32 @@ func multicastFault(err error) problem {
 	return problemNone
 }
 
+// unplayableOf is the reason a channel is marked unplayable after its reception ended with err
+// (B.14, 9.4), "" when the end says nothing about the channel itself.
+func unplayableOf(err error) string {
+	switch {
+	case errors.Is(err, errEncrypted):
+		return model.LiveUnplayableEncrypted
+	case errors.Is(err, source.ErrHLSEncrypted):
+		return model.LiveUnplayableEncryptedHLS
+	case errors.Is(err, source.ErrHLSSeparateAudio):
+		return model.LiveUnplayableSeparateAudio
+	}
+	return ""
+}
+
+// endErr is why the reception ended, nil while it runs.
+func (rc *reception) endErr() error {
+	rc.ring.mu.RLock()
+	defer rc.ring.mu.RUnlock()
+	return rc.ring.err
+}
+
 // final reports whether err ends the reception without a new attempt (5.7, plan D.4).
 func final(err error) bool {
 	switch classify(err) {
-	case problemAuthRejected, problemNotMPEGTS, problemEncrypted, problemGrantMissing, problemAddressChanged, problemConversionFailed:
+	case problemAuthRejected, problemNotMPEGTS, problemEncrypted, problemGrantMissing, problemAddressChanged, problemConversionFailed,
+		problemUnsupported:
 		return true
 	}
 	return false
@@ -674,8 +705,12 @@ func classify(err error) problem {
 		return problemLocalRefused
 	case errors.As(err, &status):
 		return problemHTTPStatus
-	case errors.Is(err, ts.ErrNotMPEGTS):
+	case errors.Is(err, ts.ErrNotMPEGTS), errors.Is(err, source.ErrHLSContent), errors.Is(err, source.ErrHLSPlaylist):
 		return problemNotMPEGTS
+	case errors.Is(err, source.ErrHLSEncrypted):
+		return problemEncrypted
+	case errors.Is(err, source.ErrHLSSeparateAudio), errors.Is(err, source.ErrHLSFMP4), errors.Is(err, source.ErrHLSLimit):
+		return problemUnsupported
 	case errors.Is(err, errEncrypted):
 		return problemEncrypted
 	case errors.Is(err, errNoData):

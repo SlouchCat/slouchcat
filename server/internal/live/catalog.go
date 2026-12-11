@@ -244,6 +244,18 @@ func (s *Service) receiverLocked(c *channel) *chanRT {
 			break
 		}
 		rt.src = src
+		if isHLSAddress(c.address) {
+			// An HLS source (5.3): the server reads the playlist and its segments over the same
+			// guarded transport; fMP4 segments go through the repack of package transcode.
+			h, err := source.NewHLS(c.address, src.Client(), s.o.repack, source.WithHLSUserAgent(c.userAgent))
+			if err != nil {
+				src.Close()
+				s.log.Warn("live channel address not usable", "channel_id", c.id, "err", rt.sc.text(err.Error()))
+				rt.src = nil
+				break
+			}
+			rt.src = hlsReceiver{HLS: h, http: src}
+		}
 	}
 	s.chans[c.id] = rt
 	return rt
@@ -272,4 +284,18 @@ func (s *Service) storeLock(key loginKey, lock time.Duration) {
 		LockMs: lock.Milliseconds(), Ids: sp.sources}); err != nil {
 		s.log.Warn("live lock time not stored", "err", err)
 	}
+}
+
+// hlsReceiver is the receiver of an HLS source: the playlist reader over the transport of the
+// source's HTTP receiver, whose idle connections it closes.
+type hlsReceiver struct {
+	*source.HLS
+	http *source.HTTP
+}
+
+func (h hlsReceiver) CloseIdle() { h.http.CloseIdle() }
+
+func (h hlsReceiver) Close() {
+	h.HLS.Close()
+	h.http.Close()
 }
