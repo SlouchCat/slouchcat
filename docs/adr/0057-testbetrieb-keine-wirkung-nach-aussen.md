@@ -221,3 +221,45 @@ Test und dev laufen im Testbetrieb, und dort nimmt Marco jedes Paket ab; ganz sp
 Pakets baut, findet der Sucher nicht; das verbietet die Gliederung von Konzept 31 und prüft die
 Durchsicht. Die Anmeldung bei Xtream (Punkt 3 von 5.11) und Multicast kommen mit späteren Paketen; sie
 fallen dann unter dieselbe Art.
+
+## Nachtrag vom 11. Dezember 2026: Fernsehen, Pakete 2 bis 8 (Konzept 31)
+
+**Anlass:** Die Pakete 2 bis 8 von Konzept 31 bringen Multicast, Senderlisten, HLS-Quellen, Xtream,
+Programmdaten und Logos. Der Nachtrag vom 10. Dezember liess Xtream und Multicast für später offen. Hier
+steht, wie die Stellen gebaut sind; massgeblich ist `server/internal/sandboxguard/sites.txt`.
+
+**Die Art `live`** findet unter `internal/live` jeden Aufruf von `Do`, `Get` und `Head` eines
+`*http.Client`, von `RoundTrip`, von `Dial` und `DialContext` eines `*net.Dialer` und von `net.Dial`,
+`DialTimeout`, `DialTCP`, `DialUDP`, `DialIP` und `DialUnix`. Gebaut sind diese Stellen:
+
+| Stelle | Klasse | Im Testbetrieb | Tests |
+|---|---|---|---|
+| `source.NewHTTP` (Wähler), `(*HTTP).Open`, `grants.(Transport).RoundTrip` | gesperrt | jeder Abruf einer Adresse mit `http` oder `https` belegt vorher einen Platz (`slots.acquire`): der Strom eines Senders, die Prüfung einer Adresse, das Laden einer Senderliste, jeder Xtream-Aufruf. Zusammen höchstens `SLOUCHCAT_SANDBOX_LIVE_SLOTS`, ohne Angabe keiner (`model.ErrSandbox`, 409 `sandbox`); nie ein Platz ohne Zuschauer | `TestSandboxLiveNoSlotsNoReception`, `TestSandboxLiveCapHolds`, `TestSandboxLiveNothingWithoutViewer`, `TestSandboxLiveProbeNeedsSlot` |
+| `source.(*HLS).get` | gesperrt | Playlist und Segmente einer HLS-Quelle nur in einem Empfang für einen Zuschauer | wie oben |
+| `xtream.(*Client).fetch` | gesperrt | jeder Aufruf von `player_api.php` gilt als Anmeldung und läuft nur auf einen Knopf (Hinzufügen, Speichern mit neuen Zugangsdaten, `refreshLiveSource`); der Job `live.sources.sync` lässt Xtream-Zugänge aus und endet `model.ErrSandbox` «übersprungen»; die Prüfung einer Adresse mit Xtream-Merkmalen meldet sich nicht an, und ein abgewiesener Strom fragt das Panel nicht von selbst | `TestSandboxLiveXtreamOnlyByHand` |
+| `live.(*Service).fetchGuide` | gesperrt | `xmltv.php` eines Xtream-Zugangs nur, wenn der Administrator das Laden startet; der Job `live.epg.load` lässt es aus und endet «übersprungen». Eigene Adressen und `url-tvg` einer Liste laden wie sonst | `TestSandboxLiveGuideXtreamByHand` |
+| `companion.NewClient` | `inside` | Unix-Socket zum Multicast-Begleiter derselben Installation; nichts verlässt den Rechner, der Begleiter sendet nichts | – |
+| `logo.Fetch` | `reads` | GET eines Logos ohne Zugangsdaten und ohne Platz, nur im Hintergrundjob | – |
+
+Dazu bleiben in der Installation (Art `file`, Klasse `inside`): der Socket des Begleiters
+(`companion.Listen`), die Zwischendatei der Programmdaten (`epg.Spool`, `(*File).Close`) und die Logos
+unter `<cacheDir>/images/live/` (`logo.Store`, `logo.Remove`).
+
+**Was sonst gilt:**
+
+- Multicast belegt keinen Platz der Umgebung: Der Beitritt geschieht im Begleiter, der Server liest den
+  übergebenen Socket. Ein Multicast-Sender läuft aber auch im Testbetrieb nur mit Zuschauer; die Prüfung
+  eines Senders nach einer Multicast-Freigabe entfällt.
+- Ohne Zuschauer läuft nichts: kein Bereithalten, kein Nachlauf, keine Nachbarn, und ein Empfang endet
+  sofort mit seinem letzten Abruf (`TestSandboxLiveNoRejoinWait`). Ohne Plätze bekommt auch die Playlist
+  des Browsers 409 `sandbox` (`TestSandboxLiveBrowser`).
+- Tabelle 8.1 von Konzept 29 behält elf Zeilen; Zeile 11 nennt die Empfänge und die drei Tests aus
+  `rows.txt`. Die übrigen Stellen belegen ihre Tests über `sites.txt`.
+
+**Abweichung vom Konzept:** 5.11 Punkt 4 sagt, Listen liefen im Testbetrieb wie sonst. Gebaut belegt das
+Laden einer Senderliste über eine Adresse einen Platz wie eine Prüfung (Bauplan B.17): Ohne
+`SLOUCHCAT_SANDBOX_LIVE_SLOTS` lädt eine Testinstanz keine Liste von einer Adresse, und der Abgleich nach
+Zeitplan endet «übersprungen». Hochgeladene Listen lesen nichts von aussen.
+
+**Grenzen:** Wie im Nachtrag vom 10. Dezember: Die Art `live` gilt nur unter `internal/live`.
+`os/exec` für ffmpeg liegt in `transcode` und öffnet keine Verbindung; ffmpeg bekommt nie eine Adresse.

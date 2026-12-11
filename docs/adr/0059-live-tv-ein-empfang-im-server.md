@@ -94,3 +94,48 @@ Players füllen, Decoder starten. Die ersten zwei Posten sind die grössten, und
 - Mit der Annahme dieses ADR ändern sich CLAUDE.md (Regel 11), die Spec und der Plan. Die Regeln 10 (neue
   Schlüsselnamen der Redaction) und 13 (neue Art von Stelle im Testbetrieb) und der Nachtrag zu ADR 0057 kommen
   mit dem Paket, das sie umsetzt, zusammen mit Code und Test.
+
+## Nachtrag vom 11. Dezember 2026: gebaut in den Paketen 2 bis 8
+
+Der Status bleibt «angenommen». Gebaut sind die Entscheide 5, 9 und 10 so; Abweichungen vom Konzept sind
+benannt. Die übrigen Entscheide des Baus stehen im Konzept, Abschnitt 20.2.
+
+**Begleiter (Entscheid 9).** Unterbefehl `slouchcat multicast` (`server/cmd/slouchcat/multicast.go`,
+Paket `server/internal/live/companion`), gestartet von `deploy/compose.multicast.yaml`: im Netz des
+Rechners (`network_mode: host`), als `PUID:PGID`, `cap_drop: [ALL]`, `no-new-privileges`, nur lesbares
+Dateisystem, eingehängt nur `./multicast` unter `/run/slouchcat-multicast`, in der Umgebung nur `TZ` und
+`SLOUCHCAT_MULTICAST_INTERFACES`. Der Socket `multicast.sock` (`SLOUCHCAT_MULTICAST_SOCKET`, bei beiden
+derselbe Standard) hat die Rechte `0600`; der Begleiter nimmt nur ein Gegenüber mit derselben
+Benutzernummer an (`SO_PEERCRED`). Je Verbindung eine JSON-Zeile hin und zurück (`join`, `interfaces`),
+bei `join` mit dem Socket als `SCM_RIGHTS`. Er prüft selbst: nur Multicast, nie `224.0.0.0/24`,
+`239.255.255.250` und link- oder schnittstellenlokale IPv6-Gruppen, Ports ab 1024, nur seine
+Schnittstellen (ohne Liste die mit der Standardroute), höchstens 60 Beitritte je Minute. Auf
+`interfaces` meldet er die globalen IPv6-Präfixe seiner Schnittstellen; der Server zählt sie zum
+Heimnetz. Ohne Begleiter: Problem `companion_missing`.
+
+- Abweichung von 8.3: Die Prüfung probiert nicht jede erlaubte Schnittstelle aus. Die Schnittstelle
+  wählt der Administrator bei der Freigabe; vorgeschlagen ist die mit der Standardroute.
+- Nach einer Multicast-Freigabe empfängt der Server den ersten Sender ohne Zuschauer kurz über einen
+  Platz (8.5), damit die Verwaltung das Fehlerbild nennt; im Testbetrieb nicht.
+- Der Rückfall aus R-15 (Begleiter reicht die Daten selbst durch) ist nicht gebaut.
+
+**Formen (Entscheid 5).** Die Form wählt der Server je Abruf aus dem Query `codecs` des Geräts
+(`h264`, `hevc`, `mpeg2`, `aac`, `ac3`, `eac3`, `mp2`) und den gelernten Formaten des Senders
+(`live_channels.formats`). Ohne `codecs` oder solange die Formate unbekannt sind: «Original». Ein Bild,
+das das Gerät nicht dekodiert, antwortet 415 `live_not_playable`; Bilder wandelt der Server nicht
+(Paket 9). Fehlt nur der Ton und kann das Gerät AAC: «Kompatibel». Der Browser holt immer HLS
+(`/live/channels/{id}/hls/…`) in der Form «Kompatibel»; Zuschauer ist er, solange er die Playlist in den
+letzten drei Zieldauern geholt hat. Eine Wandlung je Sender, höchstens `maxConversions` gleichzeitig
+(Vorgabe 4, 0 bis 16), darüber 409 `live_conversions_busy`. Die zwei ffmpeg-Aufrufe stehen in
+`transcode` (`StartLiveCompat`, `StartLiveRepack`; CLAUDE.md Regel 3).
+
+**Freigaben (Entscheid 10).** Zwei Arten je Quelle: `multicast` (Gruppe, Port, Schnittstelle, bei
+fester Quelle deren Adresse) und `local` (Schema, IP, Port, Pfad; bei HLS die Playlist und der Ordner
+ihrer Segmente bis zum letzten `/`). `netguard.RefuseLocalUnless` prüft jede Verbindung an der
+aufgelösten Adresse; nie freigebbar sind die Bereiche von `netguard.NeverGrantable` und die Netze der
+eigenen Schnittstellen des Servers. Ein Transport mit einer Freigabe im Heimnetz hält keine ruhenden
+Verbindungen (`DisableKeepAlives`). Eine Adresse im Heimnetz wird vor ihrer Freigabe nicht abgerufen:
+Prüfen und Anlegen antworten mit der Art `stream` und `grantsNeeded.local`; eine Senderliste im
+Heimnetz lädt der Administrator als Datei hoch. Multicast-Freigaben derselben Gruppe und Schnittstelle
+übernimmt eine zweite Quelle von selbst, Adressen im Heimnetz nicht. Ändert ein freigegebener Name seine
+Adresse: Problem `address_changed`; ohne Freigabe: `grant_missing`.
