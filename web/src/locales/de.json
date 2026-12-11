@@ -6972,7 +6972,7 @@
     },
     "tv": {
       "title": "Fernsehen",
-      "intro": "Quellen für Fernsehsender. Eine Quelle ist die Adresse eines MPEG-TS-Streams über HTTP oder HTTPS und bringt einen Sender. Der Server empfängt sie erst, wenn jemand schaut.",
+      "intro": "Quellen und Sender für Fernsehen. Eine Quelle ist ein einzelner Stream oder eine Senderliste. Der Server empfängt einen Sender erst, wenn jemand schaut.",
       "add": "Quelle hinzufügen",
       "list": "Quellen",
       "empty": "Noch keine Quelle.",
@@ -6980,8 +6980,10 @@
         "name": "Name",
         "origin": "Adresse",
         "state": "Zustand",
-        "problem": "Fehler",
-        "actions": "Aktionen"
+        "actions": "Aktionen",
+        "kind": "Art",
+        "channels": "Sender",
+        "slots": "Empfangsplätze"
       },
       "states": {
         "idle": "Bereit",
@@ -7009,14 +7011,13 @@
         "account_expired": "Zugang abgelaufen",
         "conversion_failed": "Umwandlung fehlgeschlagen"
       },
-      "noProblem": "Keiner",
       "edit": "Bearbeiten",
       "editLabel": "{{name}} bearbeiten",
       "remove": {
         "action": "Entfernen",
         "label": "{{name}} entfernen",
         "title": "{{name}} entfernen?",
-        "body": "Der Sender dieser Quelle verschwindet für alle Profile. Wer ihn gerade schaut, wird getrennt.",
+        "body": "Die Sender dieser Quelle verschwinden für alle Profile. Wer einen davon gerade schaut, wird getrennt.",
         "confirm": "Entfernen",
         "done": "{{name}} ist entfernt."
       },
@@ -7038,6 +7039,47 @@
         "invalid_address": "Das ist keine gültige Adresse.",
         "scheme_not_supported": "Nur Adressen mit http oder https sind möglich.",
         "local_not_allowed": "Adressen im lokalen Netz sind nicht erlaubt."
+      },
+      "tabs": {
+        "label": "Bereiche von Fernsehen",
+        "sources": "Quellen",
+        "channels": "Sender",
+        "settings": "Einstellungen"
+      },
+      "kinds": {
+        "stream": "Stream",
+        "multicast": "Multicast",
+        "list": "Senderliste",
+        "xtream": "Xtream-Zugang",
+        "guide": "Programmdaten"
+      },
+      "fromFile": "Aus einer Datei",
+      "slotsValue": "{{inUse}} von {{slots}} belegt",
+      "channels": {
+        "caption": "Sender",
+        "empty": "Noch kein Sender.",
+        "count_one": "{{count}} Sender",
+        "count_other": "{{count}} Sender",
+        "columns": {
+          "number": "Nummer",
+          "name": "Name",
+          "group": "Gruppe",
+          "source": "Quelle",
+          "state": "Zustand"
+        },
+        "states": {
+          "on": "Ein",
+          "off": "Aus",
+          "missing": "Fehlt in der Quelle",
+          "unplayable": "Nicht abspielbar"
+        }
+      },
+      "settings": {
+        "warmCard": "Empfang ohne Zuschauer",
+        "linger": "Nachlauf",
+        "seconds_one": "{{count}} Sekunde",
+        "seconds_other": "{{count}} Sekunden",
+        "maxWarm": "Sender ohne Zuschauer, höchstens"
       }
     }
   },

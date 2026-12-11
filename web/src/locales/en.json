@@ -6972,7 +6972,7 @@
     },
     "tv": {
       "title": "TV",
-      "intro": "Sources of TV channels. A source is the address of an MPEG-TS stream over HTTP or HTTPS and brings one channel. The server receives it only while someone watches.",
+      "intro": "Sources and channels of TV. A source is a single stream or a channel list. The server receives a channel only while someone watches.",
       "add": "Add source",
       "list": "Sources",
       "empty": "No source yet.",
@@ -6980,8 +6980,10 @@
         "name": "Name",
         "origin": "Address",
         "state": "State",
-        "problem": "Error",
-        "actions": "Actions"
+        "actions": "Actions",
+        "kind": "Kind",
+        "channels": "Channels",
+        "slots": "Reception slots"
       },
       "states": {
         "idle": "Ready",
@@ -7009,14 +7011,13 @@
         "account_expired": "Access expired",
         "conversion_failed": "Conversion failed"
       },
-      "noProblem": "None",
       "edit": "Edit",
       "editLabel": "Edit {{name}}",
       "remove": {
         "action": "Remove",
         "label": "Remove {{name}}",
         "title": "Remove {{name}}?",
-        "body": "The channel of this source disappears for every profile. Whoever watches it right now is disconnected.",
+        "body": "The channels of this source disappear for every profile. Whoever watches one of them right now is disconnected.",
         "confirm": "Remove",
         "done": "{{name}} is removed."
       },
@@ -7038,6 +7039,47 @@
         "invalid_address": "This is no valid address.",
         "scheme_not_supported": "Only addresses with http or https are possible.",
         "local_not_allowed": "Addresses in the local network are not allowed."
+      },
+      "tabs": {
+        "label": "Parts of TV",
+        "sources": "Sources",
+        "channels": "Channels",
+        "settings": "Settings"
+      },
+      "kinds": {
+        "stream": "Stream",
+        "multicast": "Multicast",
+        "list": "Channel list",
+        "xtream": "Xtream login",
+        "guide": "Programme data"
+      },
+      "fromFile": "From a file",
+      "slotsValue": "{{inUse}} of {{slots}} in use",
+      "channels": {
+        "caption": "Channels",
+        "empty": "No channel yet.",
+        "count_one": "{{count}} channel",
+        "count_other": "{{count}} channels",
+        "columns": {
+          "number": "Number",
+          "name": "Name",
+          "group": "Group",
+          "source": "Source",
+          "state": "State"
+        },
+        "states": {
+          "on": "On",
+          "off": "Off",
+          "missing": "Missing in the source",
+          "unplayable": "Cannot play"
+        }
+      },
+      "settings": {
+        "warmCard": "Reception without viewers",
+        "linger": "Run-on",
+        "seconds_one": "{{count}} second",
+        "seconds_other": "{{count}} seconds",
+        "maxWarm": "Channels without viewers, at most"
       }
     }
   },

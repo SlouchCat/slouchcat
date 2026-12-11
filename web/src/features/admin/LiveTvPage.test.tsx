@@ -2,12 +2,12 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
-import type { LiveSource } from './livetv/queries';
+import type { LiveAdminChannel, LiveSettings, LiveSource } from './livetv/queries';
 
-// /admin/tv (concept 31 package 1, 11.6 «ein Feld»): the TV sources with origin, state and problem
-// class, «Quelle hinzufügen» with name and address, editing with an empty address that keeps the
-// stored one, removing after a confirmation. The server checks the address; its refusal stands at
-// the field.
+// /admin/tv (concept 31, 11.6): the tabs «Quellen», «Sender» and «Einstellungen» in `?tab=`; the
+// TV sources with kind, origin, channels, reception slots, state and problem class, «Quelle
+// hinzufügen» with name and address, editing with an empty address that keeps the stored one,
+// removing after a confirmation. The server checks the address; its refusal stands at the field.
 
 const sources: LiveSource[] = [
   {
@@ -43,29 +43,137 @@ const sources: LiveSource[] = [
   },
 ];
 
+const channel = (overrides: Partial<LiveAdminChannel> = {}): LiveAdminChannel => ({
+  id: 11,
+  sourceId: 1,
+  sourceName: 'SRF 1',
+  name: 'SRF 1',
+  number: 1,
+  enabled: true,
+  keepWarm: false,
+  epgMode: 'none',
+  generationsPerHour: 0,
+  entriesWithoutIdr: 0,
+  ...overrides,
+});
+
+const channels: LiveAdminChannel[] = [
+  channel({ group: 'Schweiz' }),
+  channel({ id: 12, sourceId: 2, sourceName: 'Arte', name: 'Arte', number: 2, enabled: false }),
+  channel({
+    id: 13,
+    sourceId: 2,
+    sourceName: 'Arte HD',
+    name: 'Arte HD',
+    number: 3,
+    enabled: false,
+    unplayable: 'drm',
+  }),
+];
+
+const settings: LiveSettings = {
+  lingerSeconds: 60,
+  maxWarm: 8,
+  maxConversions: 4,
+  homeNetworks: [],
+};
+
 const routes = (extra: Routes = {}): Routes => ({
   ...signedIn,
   'GET /admin/live/sources': () => json({ sources }),
+  'GET /admin/live/channels': () => json({ channels }),
+  'GET /admin/live/settings': () => json(settings),
   ...extra,
 });
 
 describe('admin live TV (concept 31 package 1)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('lists the sources with origin, state and problem, never an address', async () => {
+  it('lists the sources with kind, origin, slots, state and problem, never an address', async () => {
     mockApi(routes());
     renderApp('/admin/tv');
     expect(await screen.findByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Quellen' })).toHaveAttribute('aria-selected', 'true');
     const table = await screen.findByRole('table', { name: 'Quellen' });
     const row = within(table).getByRole('rowheader', { name: 'Arte' }).closest('tr')!;
     expect(
       within(row)
         .getAllByRole('cell')
         .map((cell) => cell.textContent),
-    ).toEqual(['http://tv.example:8080', 'Gestört', 'Anmeldung abgelehnt', 'BearbeitenEntfernen']);
+    ).toEqual([
+      'Stream',
+      'http://tv.example:8080',
+      '1',
+      '0 von 1 belegt',
+      'GestörtAnmeldung abgelehnt',
+      'BearbeitenEntfernen',
+    ]);
     const first = within(table).getByRole('rowheader', { name: 'SRF 1' }).closest('tr')!;
     expect(within(first).getByText('Empfängt')).toBeVisible();
-    expect(within(first).getByText('Keiner')).toBeVisible();
+    expect(within(first).getByText('1 von 1 belegt')).toBeVisible();
+  });
+
+  it('names a list from a file by its kind, without an origin', async () => {
+    mockApi(
+      routes({
+        'GET /admin/live/sources': () =>
+          json({
+            sources: [
+              {
+                ...sources[0],
+                id: 5,
+                kind: 'list',
+                name: 'Meine Liste',
+                origin: '',
+                channelId: undefined,
+                state: 'idle',
+                channelCount: 248,
+                slotsInUse: 0,
+              },
+            ],
+          }),
+      }),
+    );
+    renderApp('/admin/tv');
+    const table = await screen.findByRole('table', { name: 'Quellen' });
+    const row = within(table).getByRole('rowheader', { name: 'Meine Liste' }).closest('tr')!;
+    expect(within(row).getByText('Senderliste')).toBeVisible();
+    expect(within(row).getByText('Aus einer Datei')).toBeVisible();
+    expect(within(row).getByText('248')).toBeVisible();
+  });
+
+  it('keeps the tab in the address: «Sender» lists every channel by number', async () => {
+    mockApi(routes());
+    renderApp('/admin/tv?tab=sender');
+    expect(await screen.findByRole('tab', { name: 'Sender' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    const table = await screen.findByRole('table', { name: 'Sender' });
+    expect(screen.getByText('3 Sender')).toBeVisible();
+    const arte = within(table).getByRole('rowheader', { name: 'Arte HD' }).closest('tr')!;
+    expect(within(arte).getByText('Nicht abspielbar')).toBeVisible();
+    const srf = within(table).getByRole('rowheader', { name: 'SRF 1' }).closest('tr')!;
+    expect(within(srf).getByText('Schweiz')).toBeVisible();
+    expect(within(srf).getByText('Ein')).toBeVisible();
+  });
+
+  it('shows the settings in «Einstellungen» and goes back to «Quellen» by its tab', async () => {
+    mockApi(routes());
+    const { router } = renderApp('/admin/tv?tab=einstellungen');
+    expect(await screen.findByText('60 Sekunden')).toBeVisible();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('tab', { name: 'Quellen' }));
+    expect(await screen.findByRole('table', { name: 'Quellen' })).toBeVisible();
+    // The default tab drops the parameter: the page's plain address stays the default.
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+  });
+
+  it('falls back to «Quellen» for an unknown tab', async () => {
+    mockApi(routes());
+    const { router } = renderApp('/admin/tv?tab=uebersicht');
+    expect(await screen.findByRole('table', { name: 'Quellen' })).toBeVisible();
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
   it('shows the empty state without a source', async () => {

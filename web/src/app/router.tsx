@@ -479,10 +479,11 @@ const adminRadioRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/admin/RadioAdminPage'), 'RadioAdminPage'),
 });
 
-// admin concept 31 package 1: live TV, the sources (one address per channel).
+// admin concept 31: live TV with its tabs in `?tab=` (11.6).
 const adminTvRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/tv',
+  validateSearch: adminSearch,
   component: lazyRouteComponent(() => import('@/features/admin/LiveTvPage'), 'LiveTvPage'),
 });
 

@@ -1,4 +1,23 @@
-/* The live TV administration (concept 31 package 1): the sources table and the source dialog. */
+/* The live TV administration (concept 31, 11.6): the tabs, their tables and the source dialog. */
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-section-gap);
+}
+
+/* The state chip and, while disturbed, the problem class beside it. */
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2);
+}
+
+.problem {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
 
 .origin {
   font-family: var(--sc-font-family-mono);
