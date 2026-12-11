@@ -15472,8 +15472,12 @@ export interface components {
             channelId: number;
             channelName: string;
             profileName: string;
-            /** @description The name of the device or the browser. */
-            device: string;
+            /**
+             * @description The name of the device or the browser, as `AdminStream.device.name` names it (the name an
+             *     app or TV gave at its login, the name a browser reported); absent when the device of the
+             *     session has no name. Never the device id.
+             */
+            device?: string;
             /** Format: date-time */
             since: string;
             /**

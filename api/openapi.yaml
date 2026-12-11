@@ -28062,7 +28062,7 @@ components:
 
     LiveViewer:
       type: object
-      required: [id, channelId, channelName, profileName, device, since, form]
+      required: [id, channelId, channelName, profileName, since, form]
       properties:
         id:
           type: integer
@@ -28076,7 +28076,10 @@ components:
           type: string
         device:
           type: string
-          description: The name of the device or the browser.
+          description: |
+            The name of the device or the browser, as `AdminStream.device.name` names it (the name an
+            app or TV gave at its login, the name a browser reported); absent when the device of the
+            session has no name. Never the device id.
         since:
           type: string
           format: date-time

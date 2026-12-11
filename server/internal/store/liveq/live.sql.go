@@ -382,6 +382,55 @@ func (q *Queries) ListLiveSources(ctx context.Context) ([]ListLiveSourcesRow, er
 	return items, nil
 }
 
+const listLiveViewerDevices = `-- name: ListLiveViewerDevices :many
+SELECT s.id AS session_id, d.name AS device_name
+FROM sessions AS s
+JOIN devices AS d ON d.id = s.device_id
+WHERE s.id IN (/*SLICE:session_ids*/?) AND d.name IS NOT NULL AND d.name <> ''
+`
+
+type ListLiveViewerDevicesRow struct {
+	SessionID  int64
+	DeviceName sql.NullString
+}
+
+// The name of the device of each login session of ids, for the viewers of the overview (11.6),
+// like the stream overview names the device of a playback (devices.name: the name an app or TV
+// gave at its login, the name a browser reported). Only the name: the device id is a secret. A
+// session without a named device is absent.
+func (q *Queries) ListLiveViewerDevices(ctx context.Context, sessionIds []int64) ([]ListLiveViewerDevicesRow, error) {
+	query := listLiveViewerDevices
+	var queryParams []interface{}
+	if len(sessionIds) > 0 {
+		for _, v := range sessionIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:session_ids*/?", strings.Repeat(",?", len(sessionIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:session_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveViewerDevicesRow{}
+	for rows.Next() {
+		var i ListLiveViewerDevicesRow
+		if err := rows.Scan(&i.SessionID, &i.DeviceName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const liveViewerRights = `-- name: LiveViewerRights :many
 SELECT s.id AS session_id, s.profile_id, a.live_tv AS account_live_tv,
        CAST(COALESCE(p.live_tv, 0) AS INTEGER) AS profile_live_tv

@@ -83,6 +83,47 @@ func TestStatus(t *testing.T) {
 	})
 }
 
+// TestStatusViewerDevice is 11.6: a viewer is named with the name of its session's device, as the
+// page «Streams» names it; a session without a named device has none, and the device id never
+// appears.
+func TestStatusViewerDevice(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.start()
+		e.feed()
+		e.seedViewer()
+		const deviceID = "0123456789abcdef0123456789abcdef"
+		for _, q := range []string{
+			`INSERT INTO devices (id, name, created_at, last_seen_at) VALUES ('` + deviceID + `', 'Wohnzimmer (Shield)', 0, 0)`,
+			`UPDATE sessions SET device_id = '` + deviceID + `' WHERE id = 1`,
+			`INSERT INTO sessions (id, token_hash, account_id, profile_id, created_at, last_seen_at, expires_at) VALUES (2, 'h2', 1, 10, 0, 0, 4102444800000)`,
+		} {
+			if _, err := e.db.Write.Exec(q); err != nil {
+				t.Fatal(err)
+			}
+		}
+		ch := e.insertChannels(model.LiveSourceList, 3, 2, 1)
+		named := e.fetch(viewerSession(1, 1, 10), ch[0])
+		named.waitData(t)
+		bare := e.fetch(viewerSession(2, 1, 10), ch[1])
+		bare.waitData(t)
+		st, err := e.s.Status(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(st.Viewers) != 2 || st.Viewers[0].Device != "Wohnzimmer (Shield)" || st.Viewers[1].Device != "" {
+			t.Fatalf("viewers: %+v", st.Viewers)
+		}
+		for _, v := range st.Viewers {
+			if strings.Contains(v.Device, deviceID) {
+				t.Fatalf("the device id is in the answer: %+v", v)
+			}
+		}
+		named.stop(t)
+		bare.stop(t)
+	})
+}
+
 // TestStatusUntrustedProxy is 8.6: a request through a proxy that is not trusted counts as away
 // from home, and the overview reports it as one problem without a source for an hour after the
 // last such request; it carries neither the address nor a header of the device.

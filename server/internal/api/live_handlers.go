@@ -726,7 +726,7 @@ func (s *server) GetLiveStatus(ctx context.Context, _ gen.GetLiveStatusRequestOb
 	}
 	for _, v := range st.Viewers {
 		out.Viewers = append(out.Viewers, gen.LiveViewer{Id: v.ID, ChannelId: v.ChannelID, ChannelName: v.ChannelName, ProfileName: v.ProfileName,
-			Device: v.Device, Since: v.Since.UTC(), Form: gen.LiveViewerForm(v.Form)})
+			Device: optString(v.Device), Since: v.Since.UTC(), Form: gen.LiveViewerForm(v.Form)})
 	}
 	for _, c := range st.Warm {
 		out.Warm = append(out.Warm, gen.LiveWarmChannel{ChannelId: c.ChannelID, ChannelName: c.ChannelName, Reason: gen.LiveWarmChannelReason(c.Reason)})
