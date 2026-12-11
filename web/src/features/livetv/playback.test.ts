@@ -133,4 +133,19 @@ describe('LivePlayback', () => {
     expect(live.getState()).toMatchObject({ channelId: 3, error: 'notPlayable' });
     expect(fake.loads).toEqual([]);
   });
+
+  it('holds a channel without a request: the request before ends at once', () => {
+    const fake = fakeEngine();
+    const live = new LivePlayback(url);
+    live.attach(fake.engine);
+    live.start(1);
+    live.hold(2);
+    expect(fake.stops()).toBe(1);
+    expect(fake.loads).toEqual(['/hls/1']);
+    expect(live.getState()).toMatchObject({ channelId: 2, playing: false, error: null });
+    live.onFailure({ status: 503 });
+    expect(live.getState().error).toBeNull();
+    live.start(2);
+    expect(fake.loads).toEqual(['/hls/1', '/hls/2']);
+  });
 });

@@ -106,7 +106,7 @@ function ListLayer({
       >
         <div className={styles.layerHead}>
           <h2 className={styles.layerTitle}>{t('liveTv.channelList')}</h2>
-          <Button variant="ghost" icon="close" iconOnly onPress={onClose}>
+          <Button variant="ghost" icon="close" onPress={onClose}>
             {t('common.close')}
           </Button>
         </div>
@@ -133,7 +133,9 @@ function ListLayer({
  * A TV channel in full screen (concept 31, 11.3 to 11.5): hls.js in the live setting, the overlay
  * with number and name at every change (4 s from the first picture on), the states of 11.5 and the
  * keys of the TV (↑/↓ switch, digits pick a number, Enter or ← open the list over the picture, →
- * the overlay, Escape closes the overlay, else leaves). Starting TV stops the radio (11.1).
+ * the overlay, Escape closes the overlay, else leaves) with the switching rules of 6.4: the overlay
+ * at once, a held key loads on release, a scarce source after 0.4 s without a key, digits after
+ * 1.5 s. Starting TV stops the radio (11.1).
  */
 export function LiveTvChannelPage() {
   const { t } = useTranslation();
@@ -212,7 +214,8 @@ export function LiveTvChannelPage() {
       switch (action.kind) {
         case 'step':
           event.preventDefault();
-          zapping.step(action.delta);
+          // A held key's repeats show the channels it passes; it loads when the key goes up.
+          zapping.step(action.delta, event.repeat);
           return;
         case 'digit':
           event.preventDefault();
@@ -243,8 +246,15 @@ export function LiveTvChannelPage() {
           return;
       }
     };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (liveTvKeyAction(event)?.kind === 'step') zapping.release();
+    };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
   }, [goBack, listOpen, overlay, zap.digits, zapping]);
 
   const message = state.error
@@ -279,12 +289,13 @@ export function LiveTvChannelPage() {
 
       {(message || unknown || listFailed) && (
         <div className={styles.center} role="status">
-          <p className={styles.messageTitle}>
+          {/* «Hier nicht abspielbar» is the name of the state (11.5), the sentence says why. */}
+          {state.error === 'notPlayable' && !unknown && !listFailed && (
+            <p className={styles.messageTitle}>{t('liveTv.notPlayableHere')}</p>
+          )}
+          <p className={state.error === 'notPlayable' ? styles.messageDetail : styles.messageTitle}>
             {unknown || listFailed ? t('liveTv.notAllowed') : message}
           </p>
-          {state.error === 'notPlayable' && (
-            <p className={styles.messageDetail}>{t('liveTv.notPlayableHere')}</p>
-          )}
           {state.running.length > 0 && (state.error === null || state.error === 'slotsBusy') && (
             <ul className={styles.running}>
               {state.running.map((ref) => (
@@ -319,7 +330,7 @@ export function LiveTvChannelPage() {
 
       <div className={styles.overlay}>
         <div className={styles.bar}>
-          <Button variant="ghost" icon="back" overlay onPress={goBack}>
+          <Button variant="ghost" icon="back" onPress={goBack}>
             {t('common.back')}
           </Button>
           {channel && (
@@ -335,22 +346,20 @@ export function LiveTvChannelPage() {
             variant="ghost"
             icon="previous"
             iconOnly
-            overlay
+            aria-label={t('liveTv.previousChannel')}
+            title={t('liveTv.previousChannel')}
             isDisabled={!channels}
             onPress={() => zapping.step(-1)}
-          >
-            {t('liveTv.previousChannel')}
-          </Button>
+          />
           <Button
             variant="ghost"
             icon="next"
             iconOnly
-            overlay
+            aria-label={t('liveTv.nextChannel')}
+            title={t('liveTv.nextChannel')}
             isDisabled={!channels}
             onPress={() => zapping.step(1)}
-          >
-            {t('liveTv.nextChannel')}
-          </Button>
+          />
           <Button
             ref={listButton}
             variant="secondary"

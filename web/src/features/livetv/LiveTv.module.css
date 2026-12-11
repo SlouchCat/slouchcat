@@ -44,6 +44,7 @@
   gap: var(--sc-space-4);
   min-height: var(--sc-size-control-height);
   padding: var(--sc-space-3) var(--sc-space-4);
+  border-inline-start: 3px solid transparent;
   border-radius: var(--sc-radius-md);
   background-color: var(--sc-color-surface-1);
   color: var(--sc-color-text-primary);
@@ -57,7 +58,7 @@
 }
 
 .row[aria-current='true'] {
-  border-inline-start: 3px solid var(--sc-accent);
+  border-inline-start-color: var(--sc-accent);
 }
 
 .number {

@@ -11,10 +11,14 @@ import { addListFile, mockPlaylist, removeSources } from './livetv';
 
 const SOURCE = 'E2E Vollbild';
 
+// The playlist answers come from page.route; requests through the service worker would pass it by.
+test.use({ serviceWorkers: 'block' });
+
 interface Channel {
   id: number;
   name: string;
   number: number;
+  scarce: boolean;
 }
 
 async function channelsByName(owner: APIRequestContext): Promise<Record<string, Channel>> {
@@ -62,11 +66,14 @@ test('switch channels, pick a number and use the list over the picture by keyboa
     await expectFocusOn(page, listButton);
 
     // ↑ the next channel, ↓ the previous one; the address follows.
+    // (A source of one slot is scarce: each channel loads 0.4 s after the last key, 6.4.)
     await page.keyboard.press('ArrowUp');
     await expect(page).toHaveURL(new RegExp(`/tv/${zwei.id}$`));
     await expect(page.locator('[data-overlay] p').filter({ hasText: 'E2E Zwei' })).toBeVisible();
+    await expect.poll(() => playlist.channels.at(-1)).toBe(zwei.id);
     await page.keyboard.press('ArrowDown');
     await expect(page).toHaveURL(new RegExp(`/tv/${eins.id}$`));
+    await expect.poll(() => playlist.channels.at(-1)).toBe(eins.id);
 
     // Digits pick a channel by its number: at once when no other number starts with them,
     // otherwise Enter ends the entry.
@@ -83,9 +90,8 @@ test('switch channels, pick a number and use the list over the picture by keyboa
     await expect(page.locator('[data-overlay] p').filter({ hasText: 'E2E Drei' })).toBeVisible();
 
     // One player: every request carries the same X-Slouchcat-Player value.
-    await expect
-      .poll(() => playlist.channels.slice(0, 4))
-      .toEqual([eins.id, zwei.id, eins.id, drei.id]);
+    await expect.poll(() => playlist.channels.at(-1)).toBe(drei.id);
+    expect(playlist.channels.slice(0, 4)).toEqual([eins.id, zwei.id, eins.id, drei.id]);
     const players = new Set(playlist.players);
     expect(players.size).toBe(1);
     expect([...players][0]).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
@@ -168,6 +174,49 @@ test('the states of 11.5: busy slots with channels to watch along, not playable 
     await expect(page.getByRole('button', { name: 'Nochmals' })).toHaveCount(0);
     await page.keyboard.press('Tab');
     await expectVisibleFocus(page);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('the switching rules of 6.4: a held key and a scarce source @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const channels = await channelsByName(owner);
+    const eins = channels['E2E Eins'];
+    const zwei = channels['E2E Zwei'];
+    const drei = channels['E2E Drei'];
+    // A list from a file has one reception slot: its channels are scarce (6.4 point 3).
+    expect(eins.scarce).toBe(true);
+    const playlist = await mockPlaylist(page, () => ({
+      status: 409,
+      body: { code: 'live_conversions_busy' },
+    }));
+
+    await page.goto(`/tv/${eins.id}`);
+    await expect.poll(() => playlist.channels).toEqual([eins.id]);
+    await expect(page.getByRole('button', { name: 'Senderliste' })).toBeFocused();
+
+    // A held key shows every channel it passes at once and asks for none before it goes up.
+    // (The second keydown of a key not let go is a repeat.)
+    await page.keyboard.down('ArrowUp');
+    await page.keyboard.down('ArrowUp');
+    await expect(page.locator('[data-overlay] p').filter({ hasText: 'E2E Drei' })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/tv/${drei.id}$`));
+    expect(playlist.channels).toEqual([eins.id]);
+    await page.keyboard.up('ArrowUp');
+    await expect.poll(() => playlist.channels).toEqual([eins.id, drei.id]);
+
+    // Two quick presses on a scarce source ask only for the channel the second one reached.
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect(page).toHaveURL(new RegExp(`/tv/${eins.id}$`));
+    await expect.poll(() => playlist.channels).toEqual([eins.id, drei.id, eins.id]);
+    expect(playlist.channels).not.toContain(zwei.id);
   } finally {
     await removeSources(owner);
   }

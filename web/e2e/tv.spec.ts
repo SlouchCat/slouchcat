@@ -11,6 +11,9 @@ import { addListFile, mockPlaylist, removeSources } from './livetv';
 
 const SOURCE = 'E2E Fernsehen';
 
+// The playlist answers come from page.route; requests through the service worker would pass it by.
+test.use({ serviceWorkers: 'block' });
+
 test('the channel list by keyboard @keyboard', async ({ page, owner }) => {
   await removeSources(owner);
   try {
