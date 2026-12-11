@@ -139,7 +139,7 @@ func (s *Service) SetChannelEpg(ctx context.Context, channelID int64, m model.Li
 	if err != nil {
 		return model.LiveAdminChannel{}, err
 	}
-	return adminChannel(r), nil
+	return s.adminChannel(r), nil
 }
 
 // RefreshEpg answers refreshLiveEpg: the administrator's button starts live.epg.load (in sandbox

@@ -214,7 +214,8 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 	}
 	bctx, cancel := context.WithCancel(context.Background())
 	b := &browser{key: pk, ch: ch, ctx: bctx, cancel: cancel, sent: map[int64]bool{}}
-	b.wt = &watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, cancel: cancel}
+	b.wt = &watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, cancel: cancel,
+		since: s.now(), form: "hls"}
 	s.addWatcher(b.wt) // counts from here on, as a fetch does
 	context.AfterFunc(bctx, func() { s.dropBrowser(b) })
 	fail := func(err error) (*browser, error) {

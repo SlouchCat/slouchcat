@@ -47,7 +47,7 @@ func (s *Service) ListAdminChannels(ctx context.Context, f model.LiveAdminChanne
 	q := strings.ToLower(strings.TrimSpace(f.Q))
 	out := make([]model.LiveAdminChannel, 0, len(rows))
 	for _, r := range rows {
-		c := adminChannel(r)
+		c := s.adminChannel(r)
 		if q != "" && !strings.Contains(strings.ToLower(c.Name), q) && !strings.Contains(strings.ToLower(c.SourceName), q) {
 			continue
 		}
@@ -79,8 +79,8 @@ func matchesFilter(c model.LiveAdminChannel, filter string, suggested bool) bool
 	return true
 }
 
-// adminChannel is the administration's view of a stored channel.
-func adminChannel(r liveq.ListLiveAdminChannelsRow) model.LiveAdminChannel {
+// adminChannelRow is the administration's view of a stored channel.
+func adminChannelRow(r liveq.ListLiveAdminChannelsRow) model.LiveAdminChannel {
 	c := model.LiveAdminChannel{ID: r.ID, SourceID: r.SourceID, SourceName: r.Name, OwnName: r.OwnName.String, Name: r.Name,
 		Number: int(r.Number.Int64), Group: r.GroupTitle.String, Enabled: r.Enabled == 1, KeepWarm: r.KeepWarm == 1,
 		Unplayable: r.Unplayable.String, EpgMode: r.EpgMode, EpgSourceID: r.EpgSourceID.Int64, EpgChannelID: r.EpgChannelID.String,
@@ -184,7 +184,7 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 	if err != nil {
 		return model.LiveAdminChannel{}, err
 	}
-	return adminChannel(r), nil
+	return s.adminChannel(r), nil
 }
 
 // UpdateChannels answers updateLiveChannels: on and off or keeping warm for many channels at once;
@@ -386,4 +386,11 @@ func (s *Service) loadSettings(ctx context.Context) error {
 func (s *Service) suggested(channelID int64) bool {
 	m := s.suggest.Load()
 	return m != nil && len((*m)[channelID]) > 0
+}
+
+// adminChannel is adminChannelRow with the operating counters of the last hour (17.3).
+func (s *Service) adminChannel(r liveq.ListLiveAdminChannelsRow) model.LiveAdminChannel {
+	c := adminChannelRow(r)
+	c.GenerationsPerHour, c.EntriesWithoutIDR = s.countsRead(c.ID)
+	return c
 }

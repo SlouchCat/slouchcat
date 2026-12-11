@@ -17,9 +17,11 @@ type watcher struct {
 	accountID int64
 	profile   model.Profile
 	channelID int64
-	seq       uint64 // order of admission
+	seq       int64 // order of admission, the viewer id of the overview
 	cancel    context.CancelFunc
 	last      time.Time // the last credited write of channel data
+	since     time.Time // admitted at (the overview, 11.6)
+	form      string    // "original", "compatible" or "hls"; set under vmu
 }
 
 // ended maps an error of the admission when the fetch's context ended: the device left (nil,
@@ -67,7 +69,8 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 		return errNoDeadline
 	}
 
-	wt := &watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, cancel: cancel}
+	wt := &watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, cancel: cancel,
+		since: s.now(), form: "original"}
 	s.addWatcher(wt) // counts from here on, so two starts at once cannot both pass the limit
 	defer s.endWatcher(wt)
 	if err := s.checkLimits(ctx, session); err != nil {
@@ -81,6 +84,11 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	}
 	if err != nil {
 		return ended(r, ctx, err)
+	}
+	if f == formCompatible {
+		s.vmu.Lock()
+		wt.form = "compatible"
+		s.vmu.Unlock()
 	}
 
 	v, sc, err := s.attach(ctx, ch, forViewer)
@@ -247,6 +255,7 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 	rc.linger, rc.onIdle = s.lingerLocked(ch), s.balance
 	rc.onFormats = s.learnFormats(ch.id)
 	rc.mu.Unlock()
+	rc.ring.counts = s.countsOf(ch.id) // before it runs: the ring is written only by its reception
 	rt.problem = problemNone
 	s.sourceRTLocked(ch.sourceID).problem = problemNone
 	s.recs[ch.id] = rc

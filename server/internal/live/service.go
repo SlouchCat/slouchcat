@@ -164,10 +164,16 @@ type Service struct {
 	maxConv int                     // conversions at the same time (plan B.24)
 
 	vmu     sync.Mutex
-	seq     uint64 // order of the fetches (the oldest of a session ends first)
+	seq     int64 // order of the fetches (the oldest of a session ends first)
 	probes  probeLimiters
 	players players
 	viewers map[*watcher]struct{}
+
+	// cmu guards counts, the operating counters by channel (17.3); checks are the channels
+	// «Sender prüfen» waits for a free slot for (plan B.28), in memory only.
+	cmu    sync.Mutex
+	counts map[int64]*chanCounts
+	checks map[int64]bool
 
 	hmu      sync.Mutex
 	browsers map[playerKey]*browser // the viewers of the browser (HLS), by player
@@ -191,7 +197,7 @@ type sourceRT struct {
 func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, keys: keys, log: log, now: time.Now, lookup: grants.DefaultLookup,
 		srcs: map[int64]*sourceRT{}, chans: map[int64]*chanRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
-		convs: map[int64]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, linger: lingerDefault, maxWarm: maxWarmDefault}
+		convs: map[int64]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, counts: map[int64]*chanCounts{}, checks: map[int64]bool{}, linger: lingerDefault, maxWarm: maxWarmDefault}
 	for _, o := range opts {
 		o(&s.o)
 	}
@@ -272,6 +278,8 @@ func (s *Service) loop(ctx context.Context) {
 	defer warm.Stop()
 	guide := time.NewTicker(nowNextEvery)
 	defer guide.Stop()
+	checks := time.NewTicker(checkEvery)
+	defer checks.Stop()
 	s.prune(ctx)
 	s.refreshHome(ctx)
 	s.refreshNowNext(ctx)
@@ -289,6 +297,8 @@ func (s *Service) loop(ctx context.Context) {
 			s.keepWarm()
 		case <-guide.C:
 			s.refreshNowNext(ctx)
+		case <-checks.C:
+			s.runChecks()
 		}
 	}
 }

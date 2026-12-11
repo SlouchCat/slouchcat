@@ -67,6 +67,9 @@ type ring struct {
 	// lead is the stream a new viewer starts behind the newest packet at least (startLead, or the
 	// target duration of an HLS source, 5.3).
 	lead time.Duration
+	// counts, if not nil, are the operating counters of its channel (17.3): generations and
+	// access points without an IDR picture in the last hour.
+	counts *chanCounts
 }
 
 func newRing() *ring {
@@ -135,6 +138,9 @@ func (r *ring) markRAPLocked(back uint64, kind ts.RAP) {
 		r.raps = slices.Delete(r.raps, 0, 1)
 	}
 	r.raps = append(r.raps, rapEntry{num: r.head - 1 - back, at: r.now, kind: kind})
+	if kind != ts.RAPIDR {
+		r.counts.withoutIDR()
+	}
 }
 
 // setTablesLocked keeps a copy of the table packets.
@@ -146,6 +152,7 @@ func (r *ring) setTablesLocked(t []byte) {
 // next access point; every viewer of the old generation ends.
 func (r *ring) newGenerationLocked() {
 	r.gen++
+	r.counts.generation()
 	for _, b := range r.blocks {
 		blockPool.Put(b)
 	}
