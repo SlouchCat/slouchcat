@@ -166,3 +166,25 @@
   font-size: var(--sc-font-size-sm);
   white-space: nowrap;
 }
+
+/* «Nur im Heimnetz» with its help sentence below the switch. */
+.switchField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+}
+
+/* The least width of the wide tables (K12-9 sets 48rem): their columns of a fixed width add up to
+   nearly that, so beside the sidebar of a tablet the name column would get no room and break
+   letter by letter. With a larger least width the table scrolls in its frame instead. */
+.sourcesTable {
+  display: contents;
+
+  --sc-table-fixed-min-width: 60rem;
+}
+
+.channelsTable {
+  display: contents;
+
+  --sc-table-fixed-min-width: 64rem;
+}

@@ -69,7 +69,8 @@ test('add a list by file, sync it and remove it by keyboard; an address names it
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/admin\/tv$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Quellen' })).toHaveAttribute(
+    // «Übersicht» is the default tab; the new source stands in «Quellen» once it is added.
+    await expect(page.getByRole('tab', { name: 'Übersicht' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -255,7 +256,9 @@ test('grant the multicast group of a new source and revoke it by keyboard @keybo
         `${MULTICAST} ist hinzugefügt. Die Multicast-Gruppen von ${MULTICAST} sind freigegeben.`,
       ),
     ).toBeVisible();
-    await expectFocusOn(page, add);
+    // «Ersten Sender abspielen» (K31-F-53) takes the focus: the picture is one Enter away.
+    await expectFocusOn(page, page.getByRole('link', { name: 'Ersten Sender abspielen' }));
+    await expectVisibleFocus(page);
     await expect(page.getByText(`${MULTICAST} wartet auf eine Netzwerkfreigabe`)).toHaveCount(0);
 
     // «Einstellungen» by arrows; the grant stands in the collapsed group of its source.
@@ -302,8 +305,7 @@ test('grant the multicast group of a new source and revoke it by keyboard @keybo
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
-    // The first tab is the page's default: the address carries no `?tab=` for it.
-    await expect(page).toHaveURL(/\/admin\/tv$/);
+    await expect(page).toHaveURL(/\/admin\/tv\?tab=quellen$/);
     await expect(sources).toHaveAttribute('aria-selected', 'true');
     // (The notice's title may name the companion's fault of the check after the grant instead.)
     await expect(

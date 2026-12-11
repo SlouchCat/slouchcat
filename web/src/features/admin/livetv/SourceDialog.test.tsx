@@ -49,7 +49,7 @@ const routes = (extra: Routes = {}): Routes => ({
 });
 
 async function openAdd() {
-  renderApp('/admin/tv');
+  renderApp('/admin/tv?tab=quellen');
   const user = userEvent.setup();
   await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
   const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
@@ -209,7 +209,7 @@ describe('the source dialog of live TV', () => {
     const { calls } = mockApi(
       routes({ 'PATCH /admin/live/sources/2': () => json({ ...list, slots: 1 }) }),
     );
-    renderApp('/admin/tv');
+    renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Kabel bearbeiten' }));
     const dialog = await screen.findByRole('dialog', { name: 'Quelle bearbeiten' });
@@ -279,7 +279,7 @@ describe('the source dialog of live TV', () => {
             : json({ added: 0, changed: 0, missing: 0, refused: 'shrunk' }),
       }),
     );
-    renderApp('/admin/tv');
+    renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
     expect(
       await screen.findByRole('button', { name: 'Neue Datei für Aus Datei' }),

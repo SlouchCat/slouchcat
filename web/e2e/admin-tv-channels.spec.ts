@@ -38,10 +38,12 @@ test('switch, select, edit channels and save the settings by keyboard @keyboard'
     await page.goto('/admin/tv');
     await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
 
-    // The tabs by arrows: Tab reaches the selected one, → selects «Sender», the address follows.
-    const sources = page.getByRole('tab', { name: 'Quellen' });
+    // The tabs by arrows: Tab reaches the selected one («Übersicht», the default), → → selects
+    // «Sender», the address follows.
+    const overview = page.getByRole('tab', { name: 'Übersicht' });
     await resetFocus(page);
-    await tabTo(page, sources, 30);
+    await tabTo(page, overview, 30);
+    await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     const channels = page.getByRole('tab', { name: 'Sender' });
     await expectFocusOn(page, channels);

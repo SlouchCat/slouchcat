@@ -985,7 +985,6 @@
       "sandbox": "Im Testbetrieb ist das abgeschaltet: Dieser Server verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr.",
       "live_slots_busy": "Gerade sind alle Empfangsplätze belegt. Schau einen Sender, der schon läuft, oder versuch es später nochmals.",
       "live_no_signal": "Der Sender liefert gerade kein Bild.",
-      "not_built": "Diese Funktion des Fernsehens ist noch nicht gebaut.",
       "live_too_many_requests": "Zu viele Anfragen. Einen Moment, bitte.",
       "live_not_playable": "Dieser Sender lässt sich auf diesem Gerät nicht abspielen.",
       "live_conversions_busy": "Der Server wandelt gerade so viele Sender um, wie er darf. Versuch es später nochmals.",
@@ -3372,7 +3371,8 @@
         "audiobook": "Hörbücher",
         "podcast": "Podcasts",
         "radio": "Radio",
-        "unknown": "Anzahl unbekannt"
+        "unknown": "Anzahl unbekannt",
+        "tv": "Fernsehen"
       },
       "kinds": {
         "movie": "Film",
@@ -3380,11 +3380,13 @@
         "extra": "Extra",
         "audiobook": "Hörbuch",
         "podcast": "Podcast",
-        "radio": "Radio"
+        "radio": "Radio",
+        "tv": "Fernsehen"
       },
       "partial": {
         "streams": "Wiedergaben fehlen in der Liste, bis die Anfrage wieder gelingt.",
-        "radio": "Radiohörer fehlen in der Liste, bis die Anfrage wieder gelingt."
+        "radio": "Radiohörer fehlen in der Liste, bis die Anfrage wieder gelingt.",
+        "tv": "Zuschauer des Fernsehens fehlen in der Liste, bis die Anfrage wieder gelingt."
       },
       "facts": {
         "device": "Gerät",
@@ -3449,6 +3451,10 @@
         "radio": {
           "label": "Radio",
           "note": "Hörer, ohne Transcoding"
+        },
+        "tv": {
+          "label": "Fernsehen",
+          "note": "Zuschauer"
         }
       },
       "radio": {
@@ -3464,6 +3470,14 @@
         "stopBody": "Die Wiedergabe von «{{station}}» stoppt auf dem Gerät innert Sekunden.",
         "stopConfirm": "Radio beenden",
         "stopped": "Radio von {{profile}} beendet."
+      },
+      "tv": {
+        "live": "Live",
+        "stopLabel": "Fernsehen von {{profile}} beenden",
+        "stopTitle": "Fernsehen von {{profile}} beenden?",
+        "stopBody": "Das Bild von «{{channel}}» stoppt auf dem Gerät innert Sekunden.",
+        "stopConfirm": "Fernsehen beenden",
+        "stopped": "Fernsehen von {{profile}} beendet."
       }
     },
     "podcasts": {
@@ -6087,6 +6101,21 @@
           "name": "Bibliothek löschen",
           "description": "Löscht eine Bibliothek mit ihren Titeln und allem daran, nie eine Datei; vorher eine Sicherung der Datenbank.",
           "trigger": "«Bibliothek löschen …» in der Verwaltung; schlägt der Lauf fehl, ist die Bibliothek wieder da"
+        },
+        "live_sources_sync": {
+          "name": "TV-Quellen abgleichen",
+          "description": "Holt die Listen per Adresse und die Sender der Xtream-Zugänge und gleicht die Sender ab; eine Antwort, die mehr als die Hälfte verlöre, wird verworfen.",
+          "trigger": "täglich ab 03:30, «Aktualisieren» bei den TV-Quellen"
+        },
+        "live_epg_load": {
+          "name": "Programmdaten laden",
+          "description": "Lädt die Programmdaten aller Programmquellen, ordnet die Sender zu und erneuert Jetzt und Danach.",
+          "trigger": "alle 12 Stunden, «Jetzt aktualisieren» bei den Programmdaten"
+        },
+        "live_logos_fetch": {
+          "name": "Senderlogos holen",
+          "description": "Holt die Logos der Fernsehsender, die noch keines haben, und legt sie im Zwischenspeicher ab.",
+          "trigger": "täglich und nach jedem Abgleich der TV-Quellen"
         }
       },
       "tabs": {
@@ -7008,7 +7037,12 @@
         "unsupported": "Nicht unterstützt",
         "login_failed": "Anmeldung fehlgeschlagen",
         "account_expired": "Zugang abgelaufen",
-        "conversion_failed": "Umwandlung fehlgeschlagen"
+        "conversion_failed": "Umwandlung fehlgeschlagen",
+        "unsteady": "Unruhige Quelle",
+        "untrusted_proxy": "Anfragen über einen nicht eingetragenen Proxy",
+        "proxy_names_no_device": "Anfragen von einem eingetragenen Proxy ohne Angabe des Geräts",
+        "guide_failed": "Programmdaten nicht geladen",
+        "other": "Anderes Problem"
       },
       "edit": "Bearbeiten",
       "editLabel": "{{name}} bearbeiten",
@@ -7050,7 +7084,14 @@
         "lockRange": "Eine ganze Zahl von 0 bis 30.",
         "shares": "Teilt Plätze mit",
         "sharesNone": "Eigene Plätze",
-        "sharesHelp": "Quellen mit demselben Zugang beim Anbieter zählen ihre Plätze gemeinsam. Gleichen Host und Benutzer erkennt der Server selbst."
+        "sharesHelp": "Quellen mit demselben Zugang beim Anbieter zählen ihre Plätze gemeinsam. Gleichen Host und Benutzer erkennt der Server selbst.",
+        "homeSection": "Heimnetz und Kennung",
+        "homeOn": "nur im Heimnetz",
+        "homeOff": "auch ausser Haus",
+        "onlyAtHome": "Nur im Heimnetz",
+        "onlyAtHomeHelp": "Ob die Bedingungen des Anbieters das Schauen im Haushalt und unterwegs erlauben, prüfst du als Betreiber. Ist der Schalter an, sehen Geräte ausser Haus diese Sender nicht.",
+        "userAgent": "Kennung (User-Agent)",
+        "userAgentHelp": "So meldet sich Slouchcat beim Anbieter. Leer: die Vorgabe Slouchcat/Version."
       },
       "created": "{{name}} ist hinzugefügt.",
       "saved": "{{name}} ist gespeichert.",
@@ -7064,7 +7105,8 @@
         "sources": "Quellen",
         "channels": "Sender",
         "settings": "Einstellungen",
-        "guide": "Programmdaten"
+        "guide": "Programmdaten",
+        "overview": "Übersicht"
       },
       "kinds": {
         "stream": "Stream",
@@ -7143,6 +7185,13 @@
         "errors": {
           "number_taken": "Diese Nummer hat schon ein anderer Sender.",
           "keep_warm_exceeds_slots": "Bereithalten geht je Zugang nur für so viele Sender, wie er Empfangsplätze hat, weniger einen."
+        },
+        "check": {
+          "action": "Prüfen",
+          "label": "{{name}} prüfen",
+          "queued": "«{{name}}» wird geprüft, sobald ein Empfangsplatz frei ist.",
+          "running": "«{{name}}» wird jetzt geprüft.",
+          "sandbox": "Im Testbetrieb ohne Empfangsplätze prüft Slouchcat keine Sender (SLOUCHCAT_SANDBOX_LIVE_SLOTS)."
         }
       },
       "settings": {
@@ -7153,7 +7202,12 @@
         "lingerRange": "Eine ganze Zahl von 0 bis 300.",
         "maxWarmHelp": "Bereitgehaltene Sender und Sender im Nachlauf zählen zusammen. Braucht ein Zuschauer einen Empfangsplatz, weichen sie. Vorgabe 8.",
         "maxWarmRange": "Eine ganze Zahl von 0 bis 64.",
-        "saved": "Die Einstellungen sind gespeichert."
+        "saved": "Die Einstellungen sind gespeichert.",
+        "homeCard": "Heimnetz",
+        "homeNetworks": "Netze des Heimnetzes",
+        "homeNetworksHelp": "Ein Netz pro Zeile. Geräte aus diesen Netzen gelten als zu Hause. Eine eingetragene Liste ersetzt die Vorgabe; leer gilt die Vorgabe: die privaten Bereiche 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 und fc00::/7, Loopback 127.0.0.0/8 und ::1/128, Link-local 169.254.0.0/16 und fe80::/10. Die öffentlichen IPv6-Präfixe des Heimnetzes zählen in beiden Fällen dazu.",
+        "homeNetworksPlaceholder": "192.168.1.0/24",
+        "homeNetworksInvalid": "Ein Eintrag ist kein Netz wie 192.168.1.0/24, oder es sind mehr als 64."
       },
       "verdict": {
         "checking": "Wird geprüft …",
@@ -7181,7 +7235,7 @@
         "login_failed": "Anmeldung fehlgeschlagen: Der Anbieter lehnt Benutzer oder Passwort ab.",
         "account_expired": "Abgelaufen: Der Zugang beim Anbieter ist abgelaufen.",
         "live_slots_busy": "Alle Empfangsplätze belegt: Die Adresse lässt sich prüfen, sobald ein Platz frei ist.",
-        "sandbox": "Testbetrieb: Hier prüft der Server keine Adressen.",
+        "sandbox": "Testbetrieb ohne Empfangsplätze: Der Server prüft Adressen erst, wenn SLOUCHCAT_SANDBOX_LIVE_SLOTS Plätze erlaubt.",
         "live_too_many_requests": "Zu viele Prüfungen: In einer Minute geht es wieder.",
         "needs": "Nach dem Hinzufügen fragt Slouchcat nach der Freigabe für {{what}}.",
         "needsBoth": "Nach dem Hinzufügen fragt Slouchcat nach der Freigabe für {{groups}} und {{addresses}}.",
@@ -7309,7 +7363,7 @@
         "foundTitle": "Xtream-Zugang erkannt",
         "found": "Server {{server}}, Benutzer {{username}}. Das Passwort aus der Adresse übernimmt der Server beim Hinzufügen; es wird nie mehr angezeigt.",
         "discard": "Verwerfen",
-        "sandbox": "Testbetrieb: Hier meldet sich der Server bei keinem Xtream-Anbieter an.",
+        "sandbox": "Testbetrieb ohne Empfangsplätze: Der Server meldet sich erst beim Anbieter an, wenn SLOUCHCAT_SANDBOX_LIVE_SLOTS Plätze erlaubt.",
         "check": "Anmeldung prüfen",
         "checkLabel": "Anmeldung von {{name}} prüfen",
         "user": "Benutzer {{username}}",
@@ -7372,7 +7426,103 @@
         "candidates": "Kanäle in den Programmdaten",
         "take": "Übernehmen",
         "mapped": "{{channel}} bekommt die Programmdaten von {{name}}.",
-        "unmapped": "{{channel}} hat keine Programmdaten."
+        "unmapped": "{{channel}} hat keine Programmdaten.",
+        "problems": {
+          "unreachable": "Nicht erreichbar",
+          "timeout": "Zeitüberschreitung beim Laden",
+          "local_not_allowed": "Adresse im lokalen Netz ohne Freigabe",
+          "login_failed": "Anmeldung abgelehnt",
+          "http_status": "Fehlerantwort des Anbieters",
+          "too_large": "Datei zu gross",
+          "truncated": "Datei unvollständig",
+          "not_tv_data": "Keine lesbaren Programmdaten"
+        },
+        "searchLabel": "Kanal suchen",
+        "searchHelp": "Mindestens 2 Zeichen, in allen Programmquellen.",
+        "hits": "Gefundene Kanäle",
+        "hitCount_one": "{{count}} Kanal gefunden.",
+        "hitCount_other": "{{count}} Kanäle gefunden.",
+        "noHits": "Kein Kanal passt zur Suche.",
+        "searching": "Wird gesucht …",
+        "hit": "{{name}} · {{source}} · {{evidence}}",
+        "unmappedHelp": "Diese Sender haben keine Programmdaten und keinen Vorschlag. Wähle einen Kanal aus den Programmquellen.",
+        "noUnmapped": "Jeder Sender hat Programmdaten oder einen Vorschlag.",
+        "assign": "Zuordnen …",
+        "assignLabel": "Programmdaten für {{channel}} wählen",
+        "unmappedTitle": "Ohne Programmdaten"
+      },
+      "overview": {
+        "summary": "Fernsehen auf einen Blick",
+        "sources": "Zustand der Quellen",
+        "viewers": "Zuschauer",
+        "warm": "Ohne Zuschauer empfangen",
+        "problems": "Probleme",
+        "grants": "Offene Freigaben",
+        "noProblems": "Keine Probleme.",
+        "noViewers": "Gerade schaut niemand fern.",
+        "noWarm": "Kein Sender wird ohne Zuschauer empfangen.",
+        "activeCons": "Der Anbieter meldet mehr Verbindungen als Slouchcat hält: Ein anderes Gerät nutzt denselben Zugang.",
+        "columns": {
+          "profile": "Profil",
+          "channel": "Sender",
+          "device": "Gerät",
+          "form": "Form",
+          "since": "Seit",
+          "reason": "Grund",
+          "problem": "Problem",
+          "affected": "Betroffen",
+          "todo": "Was tun"
+        },
+        "unknownDevice": "Gerät unbekannt",
+        "forms": {
+          "original": "Original",
+          "compatible": "Umgewandelt",
+          "hls": "HLS"
+        },
+        "reasons": {
+          "keep_warm": "Bereithalten eingeschaltet",
+          "linger": "Nachlauf nach dem letzten Zuschauer",
+          "neighbour": "Nachbar des geschauten Senders"
+        },
+        "end": "Beenden",
+        "endLabel": "Fernsehen von {{profile}} auf {{channel}} beenden",
+        "endTitle": "Fernsehen von {{profile}} beenden?",
+        "endBody": "Das Bild von «{{channel}}» stoppt auf dem Gerät innert Sekunden. Das Gerät kann den Sender danach wieder öffnen.",
+        "endConfirm": "Fernsehen beenden",
+        "ended": "Fernsehen von {{profile}} auf {{channel}} beendet.",
+        "channels_one": "{{count}} Sender",
+        "channels_other": "{{count}} Sender",
+        "homeChannels_one": "{{count}} Sender nur im Heimnetz",
+        "homeChannels_other": "{{count}} Sender nur im Heimnetz",
+        "withClass": "{{label}}: {{cause}}",
+        "detail": "Letzte Meldung",
+        "grantsOpen_one": "{{count}} Netzwerkfreigabe wartet auf dich",
+        "grantsOpen_other": "{{count}} Netzwerkfreigaben warten auf dich",
+        "grantsHelp": "Bis zur Freigabe bleiben die betroffenen Sender aus. Die Vorschläge stehen bei ihrer Quelle.",
+        "grantsShow": "Zu den Quellen"
+      },
+      "hints": {
+        "unreachable": "Die Quelle antwortet nicht: Prüfe die Adresse und ob der Server sie erreicht.",
+        "local_address_refused": "Die Adresse liegt im lokalen Netz: Erteile dafür eine Netzwerkfreigabe bei der Quelle.",
+        "not_mpegts": "Die Quelle liefert kein MPEG-TS: Wähle beim Anbieter eine andere Adresse oder ein anderes Format.",
+        "auth_rejected": "Die Quelle lehnt die Anmeldung ab: Korrigiere den Zugang unter Bearbeiten.",
+        "http_status": "Die Quelle antwortet mit einem Fehler: Prüfe die Adresse; die letzte Meldung steht unter Details.",
+        "no_data": "Die Verbindung steht, aber es kommen keine Daten: Prüfe den Sender beim Anbieter.",
+        "encrypted": "Der Sender ist verschlüsselt: Slouchcat spielt keine verschlüsselten Sender ab.",
+        "sync_refused": "Der Abgleich hätte zu viele Sender entfernt: Prüfe die Liste beim Anbieter und gleiche dann nochmals ab.",
+        "unsupported": "Diese Art Quelle wird nicht unterstützt.",
+        "login_failed": "Der Anbieter lehnt Benutzer oder Passwort ab: Korrigiere den Zugang unter Bearbeiten oder wähle Anmeldung prüfen.",
+        "account_expired": "Der Zugang beim Anbieter ist abgelaufen: Verlängere ihn beim Anbieter und wähle dann Anmeldung prüfen.",
+        "conversion_failed": "Der Server konnte den Sender nicht umwandeln: Die letzte Meldung steht unter Details.",
+        "unsteady": "Die Sender dieser Quelle brechen in der letzten Stunde oft ab: Prüfe die Verbindung zum Anbieter.",
+        "untrusted_proxy": "Geräte hinter diesem Proxy gelten als ausser Haus: Trage den Proxy in SLOUCHCAT_TRUSTED_PROXIES ein.",
+        "proxy_names_no_device": "Der Proxy gibt die Adresse des Geräts nicht weiter: Lass ihn den Kopf X-Forwarded-For setzen. Bis dahin gelten diese Geräte als ausser Haus.",
+        "guide_failed": "Prüfe die Adresse der Programmdaten im Reiter Programmdaten."
+      },
+      "first": {
+        "title": "«{{name}}» ist eingerichtet",
+        "body": "Der erste Sender ist {{number}} {{name}}.",
+        "play": "Ersten Sender abspielen"
       }
     }
   },
@@ -9010,6 +9160,9 @@
     "unmute": "Ton einschalten",
     "lag": "−{{time}}",
     "pauseLowSpace": "Kurze Pause: wenig Speicher",
-    "progress": "Verlauf von {{title}}"
+    "progress": "Verlauf von {{title}}",
+    "noChannelHere": "Gerade ist hier kein Sender verfügbar; manche Sender gibt es nur im Heimnetz.",
+    "favoriteLabel": "{{name}}: Favorit",
+    "favoriteFailed": "Der Stern von «{{name}}» liess sich nicht ändern. Versuch es nochmals."
   }
 }

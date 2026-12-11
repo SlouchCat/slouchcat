@@ -1,6 +1,7 @@
 import type { components } from '@slouchcat/api-client';
 import { queryOptions } from '@tanstack/react-query';
 import { api, apiUrl, request } from '@/api/client';
+import { TV_FAVORITES, type TvGroup } from '@/app/paths';
 
 // Watching TV (concept 31, 11.1 and 11.5; contract 1.59.0): the channels the active profile may
 // watch, by number, and the HLS playlist the browser plays (11.3). The server decides what is
@@ -22,11 +23,18 @@ export const liveHlsUrl = (channelId: number): string =>
   apiUrl(`/live/channels/${channelId}/hls/index.m3u8`);
 
 /** The channels of `group` in list order; undefined: every channel («Alle»). */
-export const channelsOf = (
-  channels: readonly LiveChannel[],
-  group: string | undefined,
-): LiveChannel[] =>
-  group === undefined ? [...channels] : channels.filter((channel) => channel.group === group);
+export const channelsOf = (channels: readonly LiveChannel[], group: TvGroup): LiveChannel[] => {
+  if (group === undefined) return [...channels];
+  if (group === TV_FAVORITES) return channels.filter((channel) => channel.favorite);
+  return channels.filter((channel) => channel.group === group);
+};
+
+/**
+ * The group a page shows for the group of its address: «Favoriten» while chosen, a group the list
+ * still has, else «Alle» (a group renamed in the administration).
+ */
+export const shownGroupOf = (group: TvGroup, groups: readonly string[]): TvGroup =>
+  group === TV_FAVORITES || (group !== undefined && groups.includes(group)) ? group : undefined;
 
 export type LiveGuide = components['schemas']['LiveGuide'];
 
@@ -58,3 +66,9 @@ export const liveLogoUrl = (
   channel.logoVersion
     ? apiUrl(`/live/channels/${channel.id}/logo?v=${encodeURIComponent(channel.logoVersion)}`)
     : undefined;
+
+/** The star of a channel for the active profile (K31-F-52); both calls are idempotent. */
+export const setLiveFavorite = (channelId: number, favorite: boolean) =>
+  favorite
+    ? request(api.PUT('/live/favorites/{channelId}', { params: { path: { channelId } } }))
+    : request(api.DELETE('/live/favorites/{channelId}', { params: { path: { channelId } } }));

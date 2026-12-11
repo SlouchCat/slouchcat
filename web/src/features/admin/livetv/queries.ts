@@ -193,3 +193,50 @@ export const setLiveChannelEpg = (
 
 /** «Jetzt aktualisieren»: the server starts loading every programme source; it answers first. */
 export const refreshLiveEpg = () => request(api.POST('/admin/live/epg/refresh', {}));
+
+export type LiveEpgChannelHit = components['schemas']['LiveEpgChannelHit'];
+
+/** The shortest search text `searchLiveEpgChannels` takes (after trimming). */
+export const EPG_SEARCH_MIN = 2;
+
+/**
+ * «Anderer …» (13.3 point 3): the channels of the programme data whose id or display name is
+ * like `q`, the most similar first, each with its programme source and what runs there now.
+ */
+export const liveEpgSearchQuery = (q: string) =>
+  queryOptions({
+    queryKey: [...liveTvKeys.all, 'epg', 'search', q],
+    queryFn: ({ signal }): Promise<LiveEpgChannelHit[]> =>
+      request(api.GET('/admin/live/epg/channels', { params: { query: { q } }, signal })).then(
+        (hits) => hits.channels,
+      ),
+    enabled: q.length >= EPG_SEARCH_MIN,
+    staleTime: 30_000,
+  });
+
+// The overview (concept 31, 11.6 and 17.3): the state and slots of every source, who watches what
+// (with «Beenden»), the channels kept warm, the open grants and the problems, one line per cause.
+
+export type LiveStatus = components['schemas']['LiveStatus'];
+export type LiveStatusSource = components['schemas']['LiveStatusSource'];
+export type LiveViewer = components['schemas']['LiveViewer'];
+export type LiveWarmChannel = components['schemas']['LiveWarmChannel'];
+export type LiveStatusProblem = components['schemas']['LiveStatusProblem'];
+
+/** The overview and the TV viewers on «Streams» are asked again this often. */
+export const LIVE_STATUS_POLL_MS = 5_000;
+
+export const liveStatusQuery = queryOptions({
+  queryKey: [...liveTvKeys.all, 'status'],
+  queryFn: ({ signal }): Promise<LiveStatus> => request(api.GET('/admin/live/status', { signal })),
+});
+
+/** «Beenden»: the viewer's stream ends at once; its device may ask again. */
+export const endLiveViewer = (viewerId: number) =>
+  request(api.DELETE('/admin/live/status/viewers/{viewerId}', { params: { path: { viewerId } } }));
+
+export type LiveChannelCheck = components['schemas']['LiveChannelCheck'];
+
+/** «Sender prüfen» (5.6, B.28): runs at once or waits in the server for a free slot. */
+export const checkLiveChannel = (channelId: number): Promise<LiveChannelCheck> =>
+  request(api.POST('/admin/live/channels/{channelId}/check', { params: { path: { channelId } } }));

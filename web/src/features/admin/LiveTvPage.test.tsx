@@ -84,6 +84,8 @@ const routes = (extra: Routes = {}): Routes => ({
   'GET /admin/live/channels': () => json({ channels }),
   'GET /admin/live/settings': () => json(settings),
   'POST /admin/live/sources/probe': () => json({ kind: 'stream' }),
+  'GET /admin/live/status': () =>
+    json({ sources: [], viewers: [], warm: [], openGrants: 0, problems: [] }),
   ...extra,
 });
 
@@ -92,7 +94,7 @@ describe('admin live TV (concept 31 package 1)', () => {
 
   it('lists the sources with kind, origin, slots, state and problem, never an address', async () => {
     mockApi(routes());
-    renderApp('/admin/tv');
+    renderApp('/admin/tv?tab=quellen');
     expect(await screen.findByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
     expect(screen.getByRole('tab', { name: 'Quellen' })).toHaveAttribute('aria-selected', 'true');
     const table = await screen.findByRole('table', { name: 'Quellen' });
@@ -134,7 +136,7 @@ describe('admin live TV (concept 31 package 1)', () => {
           }),
       }),
     );
-    renderApp('/admin/tv');
+    renderApp('/admin/tv?tab=quellen');
     const table = await screen.findByRole('table', { name: 'Quellen' });
     const row = within(table).getByRole('rowheader', { name: 'Meine Liste' }).closest('tr')!;
     expect(within(row).getByText('Senderliste')).toBeVisible();
@@ -299,22 +301,22 @@ describe('admin live TV (concept 31 package 1)', () => {
     expect(await screen.findByText('Die Einstellungen sind gespeichert.')).toBeInTheDocument();
     expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ lingerSeconds: 120 });
 
-    await user.click(screen.getByRole('tab', { name: 'Quellen' }));
-    expect(await screen.findByRole('table', { name: 'Quellen' })).toBeVisible();
+    await user.click(screen.getByRole('tab', { name: 'Übersicht' }));
+    expect(await screen.findByText('Keine Probleme.')).toBeVisible();
     // The default tab drops the parameter: the page's plain address stays the default.
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
-  it('falls back to «Quellen» for an unknown tab', async () => {
+  it('falls back to «Übersicht» for an unknown tab', async () => {
     mockApi(routes());
-    const { router } = renderApp('/admin/tv?tab=uebersicht');
-    expect(await screen.findByRole('table', { name: 'Quellen' })).toBeVisible();
+    const { router } = renderApp('/admin/tv?tab=gibts-nicht');
+    expect(await screen.findByRole('tab', { name: 'Übersicht', selected: true })).toBeVisible();
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
   it('shows the empty state without a source', async () => {
     mockApi(routes({ 'GET /admin/live/sources': () => json({ sources: [] }) }));
-    renderApp('/admin/tv');
+    renderApp('/admin/tv?tab=quellen');
     expect(await screen.findByText('Noch keine Quelle.')).toBeVisible();
     expect(screen.queryByRole('table', { name: 'Quellen' })).toBeNull();
   });
@@ -335,7 +337,7 @@ describe('admin live TV (concept 31 package 1)', () => {
         },
       }),
     );
-    renderApp('/admin/tv');
+    renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
     const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
@@ -373,7 +375,7 @@ describe('admin live TV (concept 31 package 1)', () => {
           }),
       }),
     );
-    renderApp('/admin/tv');
+    renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
     const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
@@ -402,7 +404,7 @@ describe('admin live TV (concept 31 package 1)', () => {
           }),
       }),
     );
-    renderApp('/admin/tv');
+    renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Quelle hinzufügen' }));
     const dialog = await screen.findByRole('dialog', { name: 'Quelle hinzufügen' });
@@ -433,7 +435,7 @@ describe('admin live TV (concept 31 package 1)', () => {
         'PATCH /admin/live/sources/1': () => json({ ...sources[0], name: 'SRF eins' }),
       }),
     );
-    renderApp('/admin/tv');
+    renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'SRF 1 bearbeiten' }));
     const dialog = await screen.findByRole('dialog', { name: 'Quelle bearbeiten' });
@@ -451,7 +453,7 @@ describe('admin live TV (concept 31 package 1)', () => {
     const { calls } = mockApi(
       routes({ 'DELETE /admin/live/sources/2': () => new Response(null, { status: 204 }) }),
     );
-    renderApp('/admin/tv');
+    renderApp('/admin/tv?tab=quellen');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Arte entfernen' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Arte entfernen?' });

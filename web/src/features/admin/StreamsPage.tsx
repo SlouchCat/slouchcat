@@ -25,6 +25,7 @@ import {
   type StreamFact,
   type StreamKind,
 } from '@/ui/aria';
+import { endLiveViewer, liveStatusQuery, type LiveViewer } from './livetv/queries';
 import {
   radioRelaysQuery,
   STREAMS_POLL_MS,
@@ -48,10 +49,20 @@ import { intlLocale } from '@/i18n';
 type RadioRelay = RadioRelays['relays'][number];
 type RadioListener = RadioRelay['listeners'][number];
 
-/** The kinds of the filter (concept 18, 17.3); «Video» holds films, episodes and extras. */
-type Group = 'video' | 'audiobook' | 'podcast' | 'radio';
+/**
+ * The kinds of the filter (concept 18, 17.3); «Video» holds films, episodes and extras, «Fernsehen»
+ * the TV viewers (concept 31, 11.6).
+ */
+type Group = 'video' | 'audiobook' | 'podcast' | 'radio' | 'tv';
 type Filter = 'all' | Group;
-const groups: readonly Group[] = ['video', 'audiobook', 'podcast', 'radio'];
+const groups: readonly Group[] = ['video', 'audiobook', 'podcast', 'radio', 'tv'];
+
+/** What a TV viewer's form costs the server: the original as received, a conversion, HLS. */
+const formTone = {
+  original: 'success',
+  compatible: 'warning',
+  hls: 'neutral',
+} as const satisfies Record<LiveViewer['form'], string>;
 
 /** One tile of «Läuft gerade»: a playback or a radio listener with the relay it hears (D-11). */
 type Entry =
@@ -63,10 +74,12 @@ type Entry =
       group: 'radio';
       relay: RadioRelay;
       listener: RadioListener;
-    };
+    }
+  | { kind: 'tv'; key: string; started: number; group: 'tv'; viewer: LiveViewer };
 
-/** The key of a tile in `data-stream`, unique across both lists. */
+/** The key of a tile in `data-stream`, unique across the lists. */
 const radioKey = (listenId: string) => `radio:${listenId}`;
+const tvKey = (viewerId: number) => `tv:${viewerId}`;
 
 const groupOf = (stream: AdminStream): Group =>
   stream.kind === 'audiobook'
@@ -119,9 +132,11 @@ function moveBetweenTiles(event: KeyboardEvent) {
  * «Läuft gerade», newest first: films, episodes and extras with their backdrop, audiobooks and
  * podcasts with their square cover, the radio's listeners with their station's logo (read from the
  * radio's relays, D-11). Above it «Serverlast» with the streams per mode, the radio listeners and
- * the bandwidth, and the kind filter with its counts. Both lists are asked again every 5 s, paused
- * while the confirmation is open; when one of them fails, the other half stays. «Beenden» revokes
- * the playback or the listen session; the viewer's player stops within seconds.
+ * the bandwidth, and the kind filter with its counts. The TV viewers (concept 31, 11.6) come from
+ * the overview of live TV: channel, profile, device and form; «Beenden» ends their stream
+ * (`endLiveViewer`). The lists are asked again every 5 s, paused while the confirmation is open;
+ * when one of them fails, the others stay. «Beenden» revokes the playback or the listen session or
+ * ends the TV stream; the viewer's player stops within seconds.
  */
 export function StreamsPage() {
   const { t } = useTranslation();
@@ -163,6 +178,11 @@ function StreamsContent() {
     refetchInterval: confirmOpen ? false : STREAMS_POLL_MS,
     refetchOnWindowFocus: !confirmOpen,
   });
+  const live = useQuery({
+    ...liveStatusQuery,
+    refetchInterval: confirmOpen ? false : STREAMS_POLL_MS,
+    refetchOnWindowFocus: !confirmOpen,
+  });
   // Each message gets its own key, so the same text twice in a row is announced again.
   const [message, setMessage] = useStatusMessage();
 
@@ -170,11 +190,16 @@ function StreamsContent() {
     mutationFn: (target: Entry) =>
       target.kind === 'stream'
         ? request(api.DELETE('/admin/streams/{id}', { params: { path: { id: target.stream.id } } }))
-        : stopRadioListener(target.listener.listenId),
+        : target.kind === 'tv'
+          ? endLiveViewer(target.viewer.id)
+          : stopRadioListener(target.listener.listenId),
     onSuccess: async (_data, target) => {
       if (target.kind === 'stream') {
         setMessage(t('admin.streams.stopped', { profile: target.stream.profileName }));
         await queryClient.invalidateQueries({ queryKey: streamsQuery.queryKey });
+      } else if (target.kind === 'tv') {
+        setMessage(t('admin.streams.tv.stopped', { profile: target.viewer.profileName }));
+        await queryClient.invalidateQueries({ queryKey: liveStatusQuery.queryKey });
       } else {
         setMessage(t('admin.streams.radio.stopped', { profile: target.listener.profileName }));
         await queryClient.invalidateQueries({ queryKey: radioRelaysQuery.queryKey });
@@ -187,11 +212,15 @@ function StreamsContent() {
           ? queryClient
               .getQueryData(streamsQuery.queryKey)
               ?.some((entry) => entry.id === target.stream.id)
-          : queryClient
-              .getQueryData(radioRelaysQuery.queryKey)
-              ?.relays.some((relay) =>
-                relay.listeners.some((entry) => entry.listenId === target.listener.listenId),
-              );
+          : target.kind === 'tv'
+            ? queryClient
+                .getQueryData(liveStatusQuery.queryKey)
+                ?.viewers.some((entry) => entry.id === target.viewer.id)
+            : queryClient
+                .getQueryData(radioRelaysQuery.queryKey)
+                ?.relays.some((relay) =>
+                  relay.listeners.some((entry) => entry.listenId === target.listener.listenId),
+                );
       if (still) focusTitleIfLost(titleRef);
       else titleRef.current?.focus();
     },
@@ -212,6 +241,7 @@ function StreamsContent() {
   // A half whose request failed is unknown: its last answer is not shown (17.3, Teilausfall).
   const running = streams.isError ? undefined : streams.data;
   const radio = relays.isError ? undefined : relays.data;
+  const tv = live.isError ? undefined : live.data;
   const entries: Entry[] = useMemo(
     () =>
       [
@@ -232,17 +262,30 @@ function StreamsContent() {
             listener,
           })),
         ),
+        ...(tv?.viewers ?? []).map((viewer): Entry => ({
+          kind: 'tv',
+          key: tvKey(viewer.id),
+          started: Date.parse(viewer.since),
+          group: 'tv',
+          viewer,
+        })),
       ].sort(byStart),
-    [running, radio],
+    [running, radio, tv],
   );
   const shown = filter === 'all' ? entries : entries.filter((entry) => entry.group === filter);
-  const known = (group: Group) => (group === 'radio' ? radio !== undefined : running !== undefined);
+  const known = (group: Group) =>
+    group === 'radio'
+      ? radio !== undefined
+      : group === 'tv'
+        ? tv !== undefined
+        : running !== undefined;
   const countOf = (value: Filter) => {
     const covered = value === 'all' ? groups : [value];
     if (!covered.every(known)) return '–';
     return number.format(entries.filter((entry) => covered.includes(entry.group)).length);
   };
   const listeners = entries.filter((entry) => entry.kind === 'radio').length;
+  const watchers = entries.filter((entry) => entry.kind === 'tv').length;
 
   // A stream may end on its own while its «Beenden» has the focus: when the poll takes its tile
   // away, the h1 takes the focus instead of the body.
@@ -251,11 +294,15 @@ function StreamsContent() {
     const key = focusedStream.current;
     if (key === null) return;
     // A list that has not answered yet keeps its tiles.
-    const pending = key.startsWith(radioKey('')) ? !relays.data : !streams.data;
+    const pending = key.startsWith(radioKey(''))
+      ? !relays.data
+      : key.startsWith('tv:')
+        ? !live.data
+        : !streams.data;
     if (pending || shown.some((entry) => entry.key === key)) return;
     focusedStream.current = null;
     void afterRender().then(() => focusTitleIfLost(titleRef));
-  }, [streams.data, relays.data, shown]);
+  }, [streams.data, relays.data, live.data, shown]);
 
   // ↑/↓ and ←/→ between the tiles: a native listener, the list is no widget of its own.
   const [list, setList] = useState<HTMLUListElement | null>(null);
@@ -449,7 +496,42 @@ function StreamsContent() {
     );
   };
 
-  const pending = streams.isPending || relays.isPending;
+  /** The tile of a TV viewer (concept 31, 11.6): the channel, the profile, the device, the form. */
+  const tvTile = (entry: Extract<Entry, { kind: 'tv' }>) => {
+    const { viewer } = entry;
+    return (
+      <StreamTile
+        label={t('admin.streams.tileLabel', {
+          profile: viewer.profileName,
+          title: viewer.channelName,
+        })}
+        title={viewer.channelName}
+        // The tile has no kind of its own for TV: it reads like the radio (live, a logo).
+        kind="radio"
+        kindLabel={t('admin.streams.kinds.tv')}
+        image={{ form: 'logo' }}
+        mode={t(`admin.tv.overview.forms.${viewer.form}`)}
+        modeTone={formTone[viewer.form]}
+        profile={viewer.profileName}
+        account=""
+        facts={[device(viewer.device === undefined ? undefined : { name: viewer.device })]}
+        progressLabel={t('admin.streams.progress', { title: viewer.channelName })}
+        position={t('admin.streams.tv.live')}
+        since={since(viewer.since)}
+        action={
+          <AriaButton
+            variant="dangerQuiet"
+            aria-label={t('admin.streams.tv.stopLabel', { profile: viewer.profileName })}
+            onPress={() => askStop(entry)}
+          >
+            {t('admin.streams.stop.action')}
+          </AriaButton>
+        }
+      />
+    );
+  };
+
+  const pending = streams.isPending || relays.isPending || live.isPending;
   // Nothing runs: no filter says the page's own text, a filter the kind's; a half that failed
   // leaves its kinds unknown, so no text claims they are empty.
   const empty =
@@ -475,6 +557,12 @@ function StreamsContent() {
           label: t('admin.streams.load.radio.label'),
           value: radio ? number.format(listeners) : '–',
           note: t('admin.streams.load.radio.note'),
+        },
+        {
+          key: 'tv',
+          label: t('admin.streams.load.tv.label'),
+          value: tv ? number.format(watchers) : '–',
+          note: t('admin.streams.load.tv.note'),
         },
         {
           key: 'bandwidth',
@@ -544,6 +632,19 @@ function StreamsContent() {
               {t('admin.streams.partial.radio')}
             </Notice>
           )}
+          {live.isError && (
+            <Notice
+              tone="danger"
+              title={problemMessage(t, live.error)}
+              actions={
+                <AriaButton icon="refresh" onPress={() => void live.refetch()}>
+                  {t('common.retry')}
+                </AriaButton>
+              }
+            >
+              {t('admin.streams.partial.tv')}
+            </Notice>
+          )}
           {pending ? (
             <Skeleton shape="block" />
           ) : empty ? (
@@ -555,7 +656,11 @@ function StreamsContent() {
               <ul ref={setList} className={styles.tiles}>
                 {shown.map((entry) => (
                   <li key={entry.key} data-stream={entry.key}>
-                    {entry.kind === 'stream' ? streamTile(entry) : radioTile(entry)}
+                    {entry.kind === 'stream'
+                      ? streamTile(entry)
+                      : entry.kind === 'tv'
+                        ? tvTile(entry)
+                        : radioTile(entry)}
                   </li>
                 ))}
               </ul>
@@ -570,17 +675,23 @@ function StreamsContent() {
           title={
             stopping.kind === 'stream'
               ? t('admin.streams.stop.title', { profile: stopping.stream.profileName })
-              : t('admin.streams.radio.stopTitle', { profile: stopping.listener.profileName })
+              : stopping.kind === 'tv'
+                ? t('admin.streams.tv.stopTitle', { profile: stopping.viewer.profileName })
+                : t('admin.streams.radio.stopTitle', { profile: stopping.listener.profileName })
           }
           body={
             stopping.kind === 'stream'
               ? t('admin.streams.stop.body', { title: stopping.stream.itemTitle })
-              : t('admin.streams.radio.stopBody', { station: stopping.relay.name })
+              : stopping.kind === 'tv'
+                ? t('admin.streams.tv.stopBody', { channel: stopping.viewer.channelName })
+                : t('admin.streams.radio.stopBody', { station: stopping.relay.name })
           }
           confirmLabel={
             stopping.kind === 'stream'
               ? t('admin.streams.stop.confirm')
-              : t('admin.streams.radio.stopConfirm')
+              : stopping.kind === 'tv'
+                ? t('admin.streams.tv.stopConfirm')
+                : t('admin.streams.radio.stopConfirm')
           }
           cancelLabel={t('common.cancel')}
           tone="danger"

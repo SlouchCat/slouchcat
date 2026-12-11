@@ -985,7 +985,6 @@
       "sandbox": "This is switched off in sandbox mode: this server sends nothing and changes nothing in Seerr, Radarr and Sonarr.",
       "live_slots_busy": "All reception slots are busy right now. Watch a channel that is already running, or try again later.",
       "live_no_signal": "The channel delivers no picture right now.",
-      "not_built": "This TV feature is not built yet.",
       "live_too_many_requests": "Too many requests. One moment, please.",
       "live_not_playable": "This channel cannot be played on this device.",
       "live_conversions_busy": "The server is converting as many channels as it may. Try again later.",
@@ -3372,7 +3371,8 @@
         "audiobook": "Audiobooks",
         "podcast": "Podcasts",
         "radio": "Radio",
-        "unknown": "Count unknown"
+        "unknown": "Count unknown",
+        "tv": "TV"
       },
       "kinds": {
         "movie": "Film",
@@ -3380,11 +3380,13 @@
         "extra": "Extra",
         "audiobook": "Audiobook",
         "podcast": "Podcast",
-        "radio": "Radio"
+        "radio": "Radio",
+        "tv": "TV"
       },
       "partial": {
         "streams": "Playbacks are missing from the list until the request succeeds again.",
-        "radio": "Radio listeners are missing from the list until the request succeeds again."
+        "radio": "Radio listeners are missing from the list until the request succeeds again.",
+        "tv": "TV viewers are missing from the list until the request succeeds again."
       },
       "facts": {
         "device": "Device",
@@ -3449,6 +3451,10 @@
         "radio": {
           "label": "Radio",
           "note": "listeners, no transcoding"
+        },
+        "tv": {
+          "label": "TV",
+          "note": "viewers"
         }
       },
       "radio": {
@@ -3464,6 +3470,14 @@
         "stopBody": "The playback of “{{station}}” stops on the device within seconds.",
         "stopConfirm": "Stop the radio",
         "stopped": "Radio of {{profile}} stopped."
+      },
+      "tv": {
+        "live": "Live",
+        "stopLabel": "End TV of {{profile}}",
+        "stopTitle": "End TV of {{profile}}?",
+        "stopBody": "The picture of \"{{channel}}\" stops on the device within seconds.",
+        "stopConfirm": "End TV",
+        "stopped": "TV of {{profile}} ended."
       }
     },
     "podcasts": {
@@ -6087,6 +6101,21 @@
           "name": "Delete library",
           "description": "Deletes a library with its titles and everything on them, never a file; backs the database up first.",
           "trigger": "“Delete library …” in the administration; if the run fails, the library is back"
+        },
+        "live_sources_sync": {
+          "name": "Sync TV sources",
+          "description": "Fetches the lists by address and the channels of the Xtream logins and syncs the channels; an answer that would lose more than half of them is refused.",
+          "trigger": "daily from 03:30, «Refresh» on the TV sources"
+        },
+        "live_epg_load": {
+          "name": "Load programme data",
+          "description": "Loads the programme data of every programme source, maps the channels and renews now and next.",
+          "trigger": "every 12 hours, «Update now» on the programme data"
+        },
+        "live_logos_fetch": {
+          "name": "Fetch channel logos",
+          "description": "Fetches the logos of the TV channels that have none yet and keeps them in the cache.",
+          "trigger": "daily and after every sync of the TV sources"
         }
       },
       "tabs": {
@@ -7008,7 +7037,12 @@
         "unsupported": "Not supported",
         "login_failed": "Login failed",
         "account_expired": "Access expired",
-        "conversion_failed": "Conversion failed"
+        "conversion_failed": "Conversion failed",
+        "unsteady": "Unsteady source",
+        "untrusted_proxy": "Requests through a proxy that is not trusted",
+        "proxy_names_no_device": "Requests from a trusted proxy that names no device",
+        "guide_failed": "Programme data not loaded",
+        "other": "Other problem"
       },
       "edit": "Edit",
       "editLabel": "Edit {{name}}",
@@ -7050,7 +7084,14 @@
         "lockRange": "A whole number from 0 to 30.",
         "shares": "Shares slots with",
         "sharesNone": "Own slots",
-        "sharesHelp": "Sources with the same login at the provider count their slots together. The server recognises the same host and user by itself."
+        "sharesHelp": "Sources with the same login at the provider count their slots together. The server recognises the same host and user by itself.",
+        "homeSection": "Home network and identifier",
+        "homeOn": "at home only",
+        "homeOff": "also away from home",
+        "onlyAtHome": "At home only",
+        "onlyAtHomeHelp": "Whether the provider's terms allow watching in the household and on the go is yours to check as the operator. With the switch on, devices away from home do not see these channels.",
+        "userAgent": "Identifier (User-Agent)",
+        "userAgentHelp": "How Slouchcat names itself to the provider. Empty: the default Slouchcat/version."
       },
       "created": "{{name}} is added.",
       "saved": "{{name}} is saved.",
@@ -7064,7 +7105,8 @@
         "sources": "Sources",
         "channels": "Channels",
         "settings": "Settings",
-        "guide": "Programme data"
+        "guide": "Programme data",
+        "overview": "Overview"
       },
       "kinds": {
         "stream": "Stream",
@@ -7143,6 +7185,13 @@
         "errors": {
           "number_taken": "Another channel has this number already.",
           "keep_warm_exceeds_slots": "A login can keep only as many channels warm as it has reception slots, less one."
+        },
+        "check": {
+          "action": "Check",
+          "label": "Check {{name}}",
+          "queued": "\"{{name}}\" is checked as soon as a reception slot is free.",
+          "running": "\"{{name}}\" is being checked now.",
+          "sandbox": "In test mode without reception slots Slouchcat checks no channels (SLOUCHCAT_SANDBOX_LIVE_SLOTS)."
         }
       },
       "settings": {
@@ -7153,7 +7202,12 @@
         "lingerRange": "A whole number from 0 to 300.",
         "maxWarmHelp": "Channels kept warm and channels in their run-on count together. They give way when a viewer needs a reception slot. Default 8.",
         "maxWarmRange": "A whole number from 0 to 64.",
-        "saved": "The settings are saved."
+        "saved": "The settings are saved.",
+        "homeCard": "Home network",
+        "homeNetworks": "Networks of the home network",
+        "homeNetworksHelp": "One network per line. Devices from these networks count as at home. An entered list replaces the default; empty, the default applies: the private ranges 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 and fc00::/7, loopback 127.0.0.0/8 and ::1/128, link-local 169.254.0.0/16 and fe80::/10. The public IPv6 prefixes of the home network count in either case.",
+        "homeNetworksPlaceholder": "192.168.1.0/24",
+        "homeNetworksInvalid": "An entry is not a network like 192.168.1.0/24, or there are more than 64."
       },
       "verdict": {
         "checking": "Checking …",
@@ -7181,7 +7235,7 @@
         "login_failed": "Login failed: the provider refuses user or password.",
         "account_expired": "Expired: the login at the provider has expired.",
         "live_slots_busy": "All reception slots in use: the address can be checked once a slot is free.",
-        "sandbox": "Sandbox mode: the server checks no addresses here.",
+        "sandbox": "Sandbox mode without reception slots: the server checks addresses only once SLOUCHCAT_SANDBOX_LIVE_SLOTS allows slots.",
         "live_too_many_requests": "Too many checks: it works again within a minute.",
         "needs": "After adding, Slouchcat asks for the grant for {{what}}.",
         "needsBoth": "After adding, Slouchcat asks for the grant for {{groups}} and {{addresses}}.",
@@ -7309,7 +7363,7 @@
         "foundTitle": "Xtream login recognised",
         "found": "Server {{server}}, user {{username}}. The server takes the password from the address when you add the source; it is never shown again.",
         "discard": "Discard",
-        "sandbox": "Sandbox mode: the server logs in to no Xtream provider here.",
+        "sandbox": "Sandbox mode without reception slots: the server logs in to the provider only once SLOUCHCAT_SANDBOX_LIVE_SLOTS allows slots.",
         "check": "Check login",
         "checkLabel": "Check the login of {{name}}",
         "user": "User {{username}}",
@@ -7372,7 +7426,103 @@
         "candidates": "Channels in the programme data",
         "take": "Use this one",
         "mapped": "{{channel}} gets the programme data of {{name}}.",
-        "unmapped": "{{channel}} has no programme data."
+        "unmapped": "{{channel}} has no programme data.",
+        "problems": {
+          "unreachable": "Unreachable",
+          "timeout": "Loading timed out",
+          "local_not_allowed": "Local address without a grant",
+          "login_failed": "Login refused",
+          "http_status": "Error response from the provider",
+          "too_large": "File too large",
+          "truncated": "File incomplete",
+          "not_tv_data": "No readable programme data"
+        },
+        "searchLabel": "Search channel",
+        "searchHelp": "At least 2 characters, in every programme source.",
+        "hits": "Channels found",
+        "hitCount_one": "{{count}} channel found.",
+        "hitCount_other": "{{count}} channels found.",
+        "noHits": "No channel matches the search.",
+        "searching": "Searching …",
+        "hit": "{{name}} · {{source}} · {{evidence}}",
+        "unmappedHelp": "These channels have neither programme data nor a suggestion. Choose a channel of the programme sources.",
+        "noUnmapped": "Every channel has programme data or a suggestion.",
+        "assign": "Assign …",
+        "assignLabel": "Choose programme data for {{channel}}",
+        "unmappedTitle": "Without programme data"
+      },
+      "overview": {
+        "summary": "Live TV at a glance",
+        "sources": "State of the sources",
+        "viewers": "Viewers",
+        "warm": "Received without viewers",
+        "problems": "Problems",
+        "grants": "Open grants",
+        "noProblems": "No problems.",
+        "noViewers": "Nobody is watching TV right now.",
+        "noWarm": "No channel is received without viewers.",
+        "activeCons": "The provider reports more connections than Slouchcat holds: another device uses the same login.",
+        "columns": {
+          "profile": "Profile",
+          "channel": "Channel",
+          "device": "Device",
+          "form": "Form",
+          "since": "Since",
+          "reason": "Reason",
+          "problem": "Problem",
+          "affected": "Affected",
+          "todo": "What to do"
+        },
+        "unknownDevice": "Unknown device",
+        "forms": {
+          "original": "Original",
+          "compatible": "Converted",
+          "hls": "HLS"
+        },
+        "reasons": {
+          "keep_warm": "Keep ready is on",
+          "linger": "Linger after the last viewer",
+          "neighbour": "Neighbour of a watched channel"
+        },
+        "end": "End",
+        "endLabel": "End TV of {{profile}} on {{channel}}",
+        "endTitle": "End TV of {{profile}}?",
+        "endBody": "The picture of \"{{channel}}\" stops on the device within seconds. The device can open the channel again afterwards.",
+        "endConfirm": "End TV",
+        "ended": "TV of {{profile}} on {{channel}} ended.",
+        "channels_one": "{{count}} channel",
+        "channels_other": "{{count}} channels",
+        "homeChannels_one": "{{count}} channel at home only",
+        "homeChannels_other": "{{count}} channels at home only",
+        "withClass": "{{label}}: {{cause}}",
+        "detail": "Last message",
+        "grantsOpen_one": "{{count}} network grant waits for you",
+        "grantsOpen_other": "{{count}} network grants wait for you",
+        "grantsHelp": "Until you grant them, the affected channels stay off. The proposals stand at their source.",
+        "grantsShow": "To the sources"
+      },
+      "hints": {
+        "unreachable": "The source does not answer: check the address and whether the server reaches it.",
+        "local_address_refused": "The address is in the local network: grant it at the source.",
+        "not_mpegts": "The source delivers no MPEG-TS: choose another address or format at the provider.",
+        "auth_rejected": "The source refuses the login: correct it under Edit.",
+        "http_status": "The source answers with an error: check the address; the last message is under Details.",
+        "no_data": "The connection stands but no data arrives: check the channel at the provider.",
+        "encrypted": "The channel is encrypted: Slouchcat does not play encrypted channels.",
+        "sync_refused": "The sync would have removed too many channels: check the list at the provider, then sync again.",
+        "unsupported": "This kind of source is not supported.",
+        "login_failed": "The provider refuses the user or the password: correct the login under Edit or choose Check login.",
+        "account_expired": "The login at the provider has expired: renew it at the provider, then choose Check login.",
+        "conversion_failed": "The server could not convert the channel: the last message is under Details.",
+        "unsteady": "The channels of this source broke off often in the last hour: check the connection to the provider.",
+        "untrusted_proxy": "Devices behind this proxy count as away from home: add the proxy to SLOUCHCAT_TRUSTED_PROXIES.",
+        "proxy_names_no_device": "The proxy does not pass on the device's address: have it set the X-Forwarded-For header. Until then these devices count as away from home.",
+        "guide_failed": "Check the address of the programme data in the tab Programme data."
+      },
+      "first": {
+        "title": "\"{{name}}\" is set up",
+        "body": "The first channel is {{number}} {{name}}.",
+        "play": "Play the first channel"
       }
     }
   },
@@ -9010,6 +9160,9 @@
     "unmute": "Turn sound on",
     "lag": "−{{time}}",
     "pauseLowSpace": "Short pause: little storage left",
-    "progress": "Progress of {{title}}"
+    "progress": "Progress of {{title}}",
+    "noChannelHere": "No channel is available here right now; some channels are only available at home.",
+    "favoriteLabel": "{{name}}: favourite",
+    "favoriteFailed": "The star of \"{{name}}\" could not be changed. Try again."
   }
 }

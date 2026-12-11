@@ -169,6 +169,11 @@ test('now and next, logos and the programme guide by keyboard @keyboard', async 
     await expect(zwei.locator('img')).toHaveCount(0);
     const drei = page.getByRole('link', { name: /E2E Drei/ });
     await expect(drei.getByRole('progressbar')).toHaveCount(0);
+    // The names line up: a line without a logo keeps the logo's place while another has one.
+    const left = async (name: string) =>
+      (await page.getByText(name, { exact: true }).first().boundingBox())?.x;
+    expect(await left('E2E Zwei')).toBe(await left('E2E Eins'));
+    expect(await left('E2E Drei')).toBe(await left('E2E Eins'));
 
     // `g` opens the guide as the page's view; the mark is the programme running now in the
     // first row, its description above the grid.

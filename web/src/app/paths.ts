@@ -1,5 +1,28 @@
 import type { HomeListKey } from '@slouchcat/api-client';
 
+/**
+ * The group «Favoriten» of the TV channel list (concept 31, 11.5, K31-F-52): `?favorites=1` in
+ * the address, never a group name (a list may name a group «Favoriten» itself).
+ */
+export const TV_FAVORITES: unique symbol = Symbol('favorites');
+/** A group of the TV channel list: a group's name, «Favoriten», or undefined for «Alle». */
+export type TvGroup = string | typeof TV_FAVORITES | undefined;
+
+/** The search of `/tv` and `/tv/$channelId` for a group (the router's `tvSearch`). */
+export const tvGroupSearch = (group: TvGroup): { group?: string; favorites?: 1 } =>
+  group === undefined ? {} : group === TV_FAVORITES ? { favorites: 1 } : { group };
+
+/** The group of a search of `/tv` or `/tv/$channelId`. */
+export const tvGroupOf = (search: { group?: string; favorites?: 1 }): TvGroup =>
+  search.favorites === 1 ? TV_FAVORITES : search.group;
+
+const tvQuery = (group: TvGroup): string[] =>
+  group === undefined
+    ? []
+    : [group === TV_FAVORITES ? 'favorites=1' : `group=${encodeURIComponent(group)}`];
+const tvHref = (path: string, parts: string[]) =>
+  parts.length === 0 ? path : `${path}?${parts.join('&')}`;
+
 // Route paths as plain strings for links (AppLink hands them to the router).
 export const paths = {
   home: '/',
@@ -65,13 +88,11 @@ export const paths = {
   /** Webradio (concept 16): the station catalog with filters, search and favourites. */
   radio: '/radio',
   /** «Fernsehen» (concept 31, 11.5): the channel list; `group` the group shown. */
-  tv: (group?: string) => `/tv${group === undefined ? '' : `?group=${encodeURIComponent(group)}`}`,
+  tv: (group?: TvGroup) => tvHref('/tv', tvQuery(group)),
   /** The programme guide as the view of «Fernsehen»; `group` the group shown (11.5). */
-  tvGuide: (group?: string) =>
-    `/tv?${group === undefined ? '' : `group=${encodeURIComponent(group)}&`}view=guide`,
+  tvGuide: (group?: TvGroup) => tvHref('/tv', [...tvQuery(group), 'view=guide']),
   /** A channel in full screen; `group` is the ring of up and down (11.5). */
-  tvChannel: (channelId: number, group?: string) =>
-    `/tv/${channelId}${group === undefined ? '' : `?group=${encodeURIComponent(group)}`}`,
+  tvChannel: (channelId: number, group?: TvGroup) => tvHref(`/tv/${channelId}`, tvQuery(group)),
   /** A library with every title the active profile may see (concept 08). */
   library: (id: number) => `/libraries/${id}`,
   /** An audiobook series of a library with its volumes (concept 19 D4.3). */

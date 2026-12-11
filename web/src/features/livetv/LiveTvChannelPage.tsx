@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { codeMessage } from '@/api/errors';
-import { paths } from '@/app/paths';
+import { paths, tvGroupOf, tvGroupSearch, type TvGroup } from '@/app/paths';
 import { useRadio } from '@/app/radio/useRadio';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
@@ -16,7 +16,7 @@ import { liveTvKeyAction } from './keys';
 import { ChannelLogo, NowNextLines } from './NowNext';
 import { isBehind, lagOf } from './playback';
 import { ProgrammeGuide } from './ProgrammeGuide';
-import { channelsOf, liveTvChannelsQuery, type LiveChannel } from './queries';
+import { channelsOf, liveTvChannelsQuery, shownGroupOf, type LiveChannel } from './queries';
 import { useLiveTv } from './useLiveTv';
 import { useNowNextRefresh, useProgrammeClock } from './useProgrammeClock';
 import { useOverlay } from './useOverlay';
@@ -78,9 +78,9 @@ interface ListLayerProps {
   /** The clock of the progress bars. */
   now: number;
   groups: readonly string[];
-  group: string | undefined;
+  group: TvGroup;
   current: number;
-  onGroup: (group: string | undefined) => void;
+  onGroup: (group: TvGroup) => void;
   onWatch: (channel: LiveChannel) => void;
   onClose: () => void;
 }
@@ -195,7 +195,7 @@ function GuideLayer({ channels, current, onWatch, onClose }: GuideLayerProps) {
 export function LiveTvChannelPage() {
   const { t } = useTranslation();
   const { channelId: param } = route.useParams();
-  const { group } = route.useSearch();
+  const group = tvGroupOf(route.useSearch());
   const navigate = route.useNavigate();
   const channelId = Number(param);
   const list = useQuery(liveTvChannelsQuery);
@@ -212,7 +212,7 @@ export function LiveTvChannelPage() {
 
   const all = list.data?.channels;
   const groups = list.data?.groups ?? [];
-  const shownGroup = ringGroup !== undefined && groups.includes(ringGroup) ? ringGroup : undefined;
+  const shownGroup = shownGroupOf(ringGroup, groups);
   const channels = useMemo(
     () => (all ? { all, ring: channelsOf(all, shownGroup) } : null),
     [all, shownGroup],
@@ -222,7 +222,7 @@ export function LiveTvChannelPage() {
       if (id === Number(param) && shownGroup === group) return;
       void navigate({
         params: { channelId: String(id) },
-        search: shownGroup === undefined ? {} : { group: shownGroup },
+        search: tvGroupSearch(shownGroup),
         replace: true,
       });
     },
@@ -288,6 +288,19 @@ export function LiveTvChannelPage() {
     });
   }, []);
   const layerOpen = listOpen || guideOpen;
+
+  // Escape before the list's first line has the focus (it moves there a frame after opening)
+  // reaches no handler of the layer: the page closes the list then as well.
+  useEffect(() => {
+    if (!listOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== 'Escape') return;
+      event.preventDefault();
+      closeList();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [listOpen, closeList]);
 
   // Space and `l` belong to the player even on a focused button (Space would press it), so they
   // are taken before the controls see them; Enter still presses a button.

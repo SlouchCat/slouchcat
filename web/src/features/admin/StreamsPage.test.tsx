@@ -117,6 +117,8 @@ const swissPop: RadioRelays['relays'][number] = {
 const tileOf = (profile: string) =>
   screen.getByRole('button', { name: `Stream von ${profile} beenden` }).closest('article')!;
 
+const noLive = { sources: [], viewers: [], warm: [], openGrants: 0, problems: [] };
+
 /** The list of tiles, in its section «Läuft gerade» (the admin sidebar has lists too). */
 const tiles = () => screen.getByRole('region', { name: 'Läuft gerade' });
 
@@ -137,6 +139,8 @@ describe('admin streams (W-6)', () => {
     'GET /admin/streams': () => json(list()),
     // The radio's listeners come from its relays (concept 16 stage 2, D-11); none by default.
     'GET /admin/radio/relays': () => json(relays([])),
+    // The TV viewers come from the overview of live TV (concept 31, 11.6); none by default.
+    'GET /admin/live/status': () => json(noLive),
     ...extra,
   });
 
@@ -308,6 +312,45 @@ describe('admin streams (W-6)', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1, name: 'Streams' })).toHaveFocus(),
     );
+  });
+
+  it('shows a TV viewer as a tile and ends it after the confirmation (concept 31, 11.6)', async () => {
+    let viewers = [
+      {
+        id: 7,
+        channelId: 11,
+        channelName: 'Eins',
+        profileName: 'Lena',
+        since: '2026-12-11T08:00:00Z',
+        form: 'compatible' as const,
+      },
+    ];
+    const { calls } = mockApi(
+      routes(() => [], {
+        'GET /admin/live/status': () => json({ ...noLive, viewers }),
+        'DELETE /admin/live/status/viewers/7': () => {
+          viewers = [];
+          return new Response(null, { status: 204 });
+        },
+      }),
+    );
+    renderApp('/admin/streams');
+    const user = userEvent.setup();
+    const stop = await screen.findByRole('button', { name: 'Fernsehen von Lena beenden' });
+    const tile = stop.closest('article')!;
+    expect(tile).toHaveTextContent('Eins');
+    expect(tile).toHaveTextContent('Fernsehen');
+    expect(tile).toHaveTextContent('Umgewandelt');
+    expect(tile).toHaveTextContent('Unbekanntes Gerät');
+    await user.click(stop);
+    const dialog = await screen.findByRole('alertdialog', { name: 'Fernsehen von Lena beenden?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Fernsehen beenden' }));
+    expect(await screen.findByText('Fernsehen von Lena beendet.')).toBeInTheDocument();
+    expect(
+      calls.some(
+        (call) => call.method === 'DELETE' && call.path === '/admin/live/status/viewers/7',
+      ),
+    ).toBe(true);
   });
 
   it('shows the error when stopping fails and keeps the tile', async () => {
