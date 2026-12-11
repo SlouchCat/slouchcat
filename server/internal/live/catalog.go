@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/companion"
+	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
@@ -44,12 +46,20 @@ type catalog struct {
 	logins map[loginKey]*loginSpec
 	// sourceLogin is the login of every source.
 	sourceLogin map[int64]loginKey
+	// sourceAddr and sourceKind are the address (a secret) and the kind of every source;
+	// bySource its channels (for the targets its grants need, section 8.4).
+	sourceAddr map[int64]string
+	sourceKind map[int64]string
+	bySource   map[int64][]*channel
+	// grants are the granted targets of the sources that have any (the dial guard, K31-S-02).
+	grants map[int64]*sourceGrants
 }
 
 // chanRT is the receiver of one channel: its HTTP receiver (created at the first reception), its
 // scrubber and the final problem its last reception ended with, and when.
 type chanRT struct {
 	address, userAgent, referrer string
+	grantKey                     string   // the grants of its source it was built with
 	src                          receiver // nil: no usable address (the opener seam of the tests, or a later kind)
 	sc                           *scrubber
 	problem                      problem
@@ -62,7 +72,8 @@ func (rt *chanRT) refusedLocked(now time.Time) bool {
 	switch rt.problem {
 	case problemAuthRejected:
 		return true
-	case problemNotMPEGTS, problemEncrypted:
+	case problemNotMPEGTS, problemEncrypted, problemGrantMissing, problemAddressChanged:
+		// A grant renews the receiver (and its problem) at once; a name may resolve back.
 		return now.Sub(rt.problemAt) < finalRetryAfter
 	}
 	return false
@@ -111,8 +122,17 @@ func (s *Service) reload(ctx context.Context) error {
 		}
 	}
 	keys, specs := resolveLogins(logins)
+	_, sets, err := loadGrants(ctx, q)
+	if err != nil {
+		return err
+	}
 
-	next := &catalog{byID: make(map[int64]*channel, len(rows)), logins: specs, sourceLogin: keys}
+	next := &catalog{byID: make(map[int64]*channel, len(rows)), logins: specs, sourceLogin: keys,
+		sourceAddr: make(map[int64]string, len(logins)), sourceKind: make(map[int64]string, len(logins)),
+		bySource: map[int64][]*channel{}, grants: sets}
+	for id, sl := range logins {
+		next.sourceAddr[id], next.sourceKind[id] = sl.address, sl.kind
+	}
 	for _, row := range rows {
 		address, err := s.keys.Decrypt(row.StreamUrlEnc)
 		if err != nil {
@@ -134,6 +154,7 @@ func (s *Service) reload(ctx context.Context) error {
 		}
 		c.referrer = row.HttpReferrer.String
 		next.byID[c.id] = c
+		next.bySource[c.sourceID] = append(next.bySource[c.sourceID], c)
 		if c.enabled {
 			sp := specs[c.login]
 			next.order = append(next.order, c)
@@ -150,15 +171,17 @@ func (s *Service) reload(ctx context.Context) error {
 	return nil
 }
 
-// apply replaces the catalog: the slots follow the logins, receivers whose address, User-Agent or
-// Referer changed are closed and their receptions end.
+// apply replaces the catalog: the slots follow the logins, receivers whose address, User-Agent,
+// Referer or grants changed are closed and their receptions end; closing a receiver closes the idle
+// connections of its transport, so a revoked grant leaves no connection to reuse (K31-S-12).
 func (s *Service) apply(next *catalog, keys map[int64]loginKey, specs map[loginKey]*loginSpec) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.slots.configure(specs)
 	for id, rt := range s.chans {
 		c := next.byID[id]
-		if c == nil || c.address != rt.address || c.userAgent != rt.userAgent || c.referrer != rt.referrer {
+		if c == nil || c.address != rt.address || c.userAgent != rt.userAgent || c.referrer != rt.referrer ||
+			next.grantsOf(c.sourceID).key != rt.grantKey {
 			rt.close()
 			delete(s.chans, id)
 			if rc := s.recs[id]; rc != nil {
@@ -179,20 +202,27 @@ func (s *Service) receiverLocked(c *channel) *chanRT {
 	if rt := s.chans[c.id]; rt != nil {
 		return rt
 	}
-	rt := &chanRT{address: c.address, userAgent: c.userAgent, referrer: c.referrer, sc: newScrubber(c.address)}
+	g := s.cat.Load().grantsOf(c.sourceID)
+	rt := &chanRT{address: c.address, userAgent: c.userAgent, referrer: c.referrer, grantKey: g.key, sc: newScrubber(c.address)}
 	switch {
 	case strings.HasPrefix(c.address, "udp://") || strings.HasPrefix(c.address, "rtp://"):
-		j, err := multicastJoin(c.address)
+		t, err := multicastTarget(c.address)
 		if err != nil {
 			s.log.Warn("live channel address not usable", "channel_id", c.id, "err", rt.sc.text(err.Error()))
 			break
 		}
+		// A group is joined only with its grant, on the interface the grant names (8.4).
+		iface, ok := g.set.MulticastInterface(t)
+		if !ok {
+			rt.src = refusedReceiver{err: grants.ErrGrantMissing}
+			break
+		}
+		j := companion.Join{Group: t.IP, Source: t.SourceIP, Port: t.Port, Interface: iface}
 		rt.src = source.NewMulticast(func(ctx context.Context) (*os.File, error) { return s.join(ctx, j) })
 	case strings.HasPrefix(c.address, "http://") || strings.HasPrefix(c.address, "https://"):
-		opts := []source.Option{source.WithUserAgent(c.userAgent), source.WithReferrer(c.referrer)}
-		if s.o.dialControl != nil {
-			opts = append(opts, source.WithDialControl(s.o.dialControl))
-		}
+		opts := []source.Option{source.WithUserAgent(c.userAgent), source.WithReferrer(c.referrer),
+			source.WithGrants(g.set, s.homePrefixes)}
+		opts = append(opts, s.testDial()...)
 		src, err := source.NewHTTP(c.address, opts...)
 		if err != nil {
 			s.log.Warn("live channel address not usable", "channel_id", c.id, "err", rt.sc.text(err.Error()))

@@ -6,11 +6,13 @@ package source
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -18,6 +20,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
 )
 
@@ -67,12 +70,34 @@ func WithReferrer(ref string) Option { return func(h *HTTP) { h.referrer = ref }
 // fake provider on loopback.
 func WithDialControl(c DialControl) Option { return func(h *HTTP) { h.control = c } }
 
+// WithGrants makes the network grants of the source the dial guard (concept 31 section 8.4,
+// K31-S-02): a local target only for a request whose scheme, address, port and path a grant names
+// exactly, checked on the resolved address of every connection, redirects included. home returns
+// the global IPv6 prefixes of the home network (plan B.7); nil = none. A source with a grant in the
+// home network keeps no idle connection and speaks no HTTP/2, so a connection opened for one
+// granted path never carries a request for another one (plan B.5).
+func WithGrants(set *grants.Set, home func() []netip.Prefix) Option {
+	return func(h *HTTP) { h.grants, h.home = set, home }
+}
+
+// WithTestDialer routes every connection through route, which returns the address the dial guard
+// sees and the address that is dialled. Only tests use it, to reach a fake provider on loopback
+// as if it were the address the guard checks (a name that resolves to a private address, a
+// granted home address); TestDialGuardNotBypassed (internal/sandboxguard) fails when non-test
+// code calls it.
+func WithTestDialer(route func(address string) (seen, dial string)) Option {
+	return func(h *HTTP) { h.route = route }
+}
+
 // HTTP receives one HTTP or HTTPS address through its own transport.
 type HTTP struct {
 	address   string
 	userAgent string
 	referrer  string
 	control   DialControl
+	grants    *grants.Set
+	home      func() []netip.Prefix
+	route     func(address string) (seen, dial string)
 	transport *http.Transport
 	client    *http.Client
 
@@ -90,22 +115,60 @@ func NewHTTP(address string, opts ...Option) (*HTTP, error) {
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return nil, ErrScheme
 	}
-	h := &HTTP{address: address, control: netguard.RefuseLocal}
+	h := &HTTP{address: address}
 	for _, o := range opts {
 		o(h)
 	}
-	d := &net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second, Control: h.control}
+	guard := h.guard()
+	d := &net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second, ControlContext: guard}
+	dial := d.DialContext
+	if h.route != nil {
+		plain := &net.Dialer{Timeout: dialTimeout}
+		dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+			seen, target := h.route(addr)
+			if err := guard(ctx, network, seen, nil); err != nil {
+				return nil, &net.OpError{Op: "dial", Net: network, Err: err}
+			}
+			return plain.DialContext(ctx, network, target)
+		}
+	}
+	homeGrant := h.grants != nil && h.grants.HasLocal()
 	h.transport = &http.Transport{
 		Proxy:                 nil, // the guard checks the address it dials, so never a proxy
-		DialContext:           d.DialContext,
-		ForceAttemptHTTP2:     true,
+		DialContext:           dial,
+		ForceAttemptHTTP2:     !homeGrant,
+		DisableKeepAlives:     homeGrant,
 		MaxIdleConnsPerHost:   1,
 		IdleConnTimeout:       idleTimeout,
 		TLSHandshakeTimeout:   tlsTimeout,
 		ResponseHeaderTimeout: headerTimeout,
 	}
-	h.client = &http.Client{Transport: h.transport, CheckRedirect: checkRedirect}
+	if homeGrant {
+		h.transport.TLSNextProto = map[string]func(string, *tls.Conn) http.RoundTripper{} // no HTTP/2
+	}
+	var rt http.RoundTripper = h.transport
+	if h.grants != nil {
+		rt = grants.Transport{Base: h.transport}
+	}
+	h.client = &http.Client{Transport: rt, CheckRedirect: checkRedirect}
 	return h, nil
+}
+
+// guard is the dial guard: the test seam WithDialControl, else the grants of the source, else
+// netguard.RefuseLocal.
+func (h *HTTP) guard() func(ctx context.Context, network, address string, c syscall.RawConn) error {
+	switch {
+	case h.control != nil:
+		control := h.control
+		return func(_ context.Context, network, address string, c syscall.RawConn) error {
+			return control(network, address, c)
+		}
+	case h.grants != nil:
+		return h.grants.Control(h.home)
+	}
+	return func(_ context.Context, network, address string, c syscall.RawConn) error {
+		return netguard.RefuseLocal(network, address, c)
+	}
 }
 
 // checkRedirect follows at most maxRedirects redirects, only to http and https, and drops the

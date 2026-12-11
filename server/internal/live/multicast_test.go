@@ -111,6 +111,7 @@ func testMulticastSource(t *testing.T, sandbox bool) {
 		src.Origin != "udp://239.1.1.1:5000" {
 		t.Fatalf("created %+v", src)
 	}
+	e.grant(src.ID, model.LiveGrantMulticast)
 	f := e.fetch(viewerSession(1, 1, 10), src.ChannelID)
 	var addr *net.UDPAddr
 	select {
@@ -128,7 +129,7 @@ func testMulticastSource(t *testing.T, sandbox bool) {
 		t.Fatalf("Content-Type %q", got)
 	}
 	f.stop(t)
-	want := companion.Join{Group: netip.MustParseAddr("239.1.1.1"), Source: netip.MustParseAddr("198.51.100.9"), Port: 5000}
+	want := companion.Join{Group: netip.MustParseAddr("239.1.1.1"), Source: netip.MustParseAddr("198.51.100.9"), Port: 5000, Interface: "eth0"}
 	if j := fc.joined(); len(j) == 0 || j[0] != want {
 		t.Fatalf("joins %+v, want %+v", j, want)
 	}
@@ -174,6 +175,7 @@ func TestMulticastCompanionMissing(t *testing.T) {
 		e := newEnv(t, true)
 		e.start()
 		src := e.addSource("TV7", "udp://@239.1.1.1:5000")
+		e.grant(src.ID, model.LiveGrantMulticast)
 		if err := e.refused(viewerSession(1, 1, 10), src.ChannelID); !errors.Is(err, model.ErrLiveNoSignal) {
 			t.Fatalf("fetch: %v", err)
 		}
@@ -184,4 +186,13 @@ func TestMulticastCompanionMissing(t *testing.T) {
 			t.Fatalf("source %v %+v", err, got)
 		}
 	})
+}
+
+// grant grants the open proposal of the kind for the source, as an administrator without an
+// account row.
+func (e *env) grant(sourceID int64, kind string) {
+	e.t.Helper()
+	if err := e.s.DecideGrants(e.t.Context(), model.Session{}, sourceID, model.LiveGrantDecision{Kind: kind, Decision: "grant"}); err != nil {
+		e.t.Fatalf("grant %s of source %d: %v", kind, sourceID, err)
+	}
 }

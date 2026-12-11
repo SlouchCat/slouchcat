@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/companion"
+	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/live/ts"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
@@ -66,6 +67,9 @@ const (
 	problemCompanionMissing problem = "companion_missing"
 	problemNoMulticastData  problem = "no_multicast_data"
 	problemMulticastStopped problem = "multicast_stopped"
+	// Network grants (package 2, section 8.4).
+	problemGrantMissing   problem = "grant_missing"
+	problemAddressChanged problem = "address_changed"
 )
 
 var (
@@ -611,7 +615,7 @@ func (c *streamClock) observe(wall time.Time, pcr uint64, has bool) bool {
 // final reports whether err ends the reception without a new attempt (5.7, plan D.4).
 func final(err error) bool {
 	switch classify(err) {
-	case problemAuthRejected, problemNotMPEGTS, problemEncrypted:
+	case problemAuthRejected, problemNotMPEGTS, problemEncrypted, problemGrantMissing, problemAddressChanged:
 		return true
 	}
 	return false
@@ -623,6 +627,10 @@ func classify(err error) problem {
 	switch {
 	case errors.Is(err, source.ErrAuthRejected):
 		return problemAuthRejected
+	case errors.Is(err, grants.ErrAddressChanged):
+		return problemAddressChanged
+	case errors.Is(err, grants.ErrGrantMissing):
+		return problemGrantMissing
 	case errors.Is(err, netguard.ErrRefused):
 		return problemLocalRefused
 	case errors.As(err, &status):

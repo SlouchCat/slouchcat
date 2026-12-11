@@ -40,16 +40,6 @@ func multicastTarget(address string) (grants.Target, error) {
 	return t, nil
 }
 
-// multicastJoin returns the join request of a multicast address on the companion's default
-// interface.
-func multicastJoin(address string) (companion.Join, error) {
-	t, err := multicastTarget(address)
-	if err != nil {
-		return companion.Join{}, err
-	}
-	return companion.Join{Group: t.IP, Source: t.SourceIP, Port: t.Port, Interface: t.Interface}, nil
-}
-
 // join asks the companion to join j; without a companion it is companion.ErrMissing.
 func (s *Service) join(ctx context.Context, j companion.Join) (*os.File, error) {
 	if s.o.companion == nil {

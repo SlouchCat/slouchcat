@@ -159,12 +159,16 @@ func TestProbe(t *testing.T) {
 		if _, err := e.s.Probe(t.Context(), admin, "http://198.51.100.9/page"); !errors.As(err, &pe) || pe.Code != model.LiveProbeHTMLPage {
 			t.Fatalf("page: %v", err)
 		}
-		e.s.localHost = func(context.Context, string) bool { return true }
-		if _, err := e.s.Probe(t.Context(), admin, "http://192.168.1.5/a.ts"); !errors.As(err, &pe) || pe.Code != model.LiveProbeLocalNotAllowed || a.count() != fetches+1 {
-			t.Fatalf("local: %v, %d fetches", err, a.count()-fetches)
+		// Since package 2: a home address is not fetched before its grant; it needs one, and a target
+		// that can never be granted is refused (K31-S-02, S-08).
+		if p, err := e.s.Probe(t.Context(), admin, "http://192.168.1.5/a.ts"); err != nil || p.Kind != model.LiveProbeStream ||
+			p.GrantsNeeded == nil || p.GrantsNeeded.Local != 1 || a.count() != fetches+1 {
+			t.Fatalf("local: %+v %v, %d fetches", p, err, a.count()-fetches)
 		}
-		e.s.localHost = func(context.Context, string) bool { return false }
-		for range 4 {
+		if _, err := e.s.Probe(t.Context(), admin, "http://169.254.169.254/latest"); !errors.As(err, &pe) || pe.Code != model.LiveProbeLocalNotAllowed {
+			t.Fatalf("metadata address: %v", err)
+		}
+		for range 3 {
 			if _, err := e.s.Probe(t.Context(), admin, testAddress(2)); err != nil {
 				t.Fatal(err)
 			}

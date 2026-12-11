@@ -109,20 +109,27 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	if f.UserAgent.Valid {
 		ua = f.UserAgent.String
 	}
-	err := s.fetchAddress(ctx, address, loginOf(0, model.LiveSourceStream, address, ""), ua, func(k string, r io.Reader) error {
-		kind = k
-		if k == model.LiveProbeList {
-			l, err := m3u.Read(r)
-			if err != nil {
-				return listError(err)
+	var err error
+	if needsGrant, _ := s.localState(ctx, address); needsGrant {
+		// A target in the home network is not fetched before its grant (K31-S-02): it is stored as a
+		// single address with its proposal; after «Freigeben» it is received like any other.
+		kind = model.LiveProbeStream
+	} else {
+		err = s.fetchAddress(ctx, address, loginOf(0, model.LiveSourceStream, address, ""), ua, noGrants.set, func(k string, r io.Reader) error {
+			kind = k
+			if k == model.LiveProbeList {
+				l, err := m3u.Read(r)
+				if err != nil {
+					return listError(err)
+				}
+				if len(l.Entries) == 0 {
+					return &model.LiveProbeError{Code: model.LiveProbeNotTVData}
+				}
+				list = l
 			}
-			if len(l.Entries) == 0 {
-				return &model.LiveProbeError{Code: model.LiveProbeNotTVData}
-			}
-			list = l
-		}
-		return nil
-	})
+			return nil
+		})
+	}
 	if err != nil {
 		return model.LiveSource{}, err
 	}
@@ -161,7 +168,7 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	if err != nil {
 		return model.LiveSource{}, err
 	}
-	if err := s.reload(ctx); err != nil {
+	if err := s.reloadAdopting(ctx, id); err != nil {
 		return model.LiveSource{}, err
 	}
 	return s.getSource(ctx, id)
@@ -205,7 +212,7 @@ func (s *Service) createMulticast(ctx context.Context, in model.LiveSourceInput,
 	if err != nil {
 		return model.LiveSource{}, err
 	}
-	if err := s.reload(ctx); err != nil {
+	if err := s.reloadAdopting(ctx, id); err != nil {
 		return model.LiveSource{}, err
 	}
 	return s.getSource(ctx, id)
@@ -280,7 +287,7 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 	if err != nil {
 		return model.LiveSource{}, err
 	}
-	if err := s.reload(ctx); err != nil {
+	if err := s.reloadAdopting(ctx, sourceID); err != nil {
 		return model.LiveSource{}, err
 	}
 	// Saving a source again is the administrator's word to try it anew, also after a rejected
@@ -458,7 +465,8 @@ func lengthProblem(address string) string {
 }
 
 // addressProblem returns the field code of an address the administration may not store, "" for a
-// good one (plan B.2; local targets are refused until the grants of package 2).
+// good one (plan B.2). A target that can never be granted is refused (K31-S-08); another local
+// one is stored and needs a grant before it is fetched (section 8.4).
 func (s *Service) addressProblem(ctx context.Context, address string) string {
 	if code := lengthProblem(address); code != "" {
 		return code
@@ -471,7 +479,8 @@ func (s *Service) addressProblem(ctx context.Context, address string) string {
 		return model.LiveAddressSchemeNotSupported
 	case u.Host == "" || u.Hostname() == "" || u.Fragment != "" || strings.Contains(address, "#"):
 		return model.LiveAddressInvalid
-	case s.localHost(ctx, address):
+	}
+	if _, refused := s.localState(ctx, address); refused {
 		return model.LiveAddressLocal
 	}
 	return ""

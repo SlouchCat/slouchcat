@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strconv"
 	"sync"
 	"testing"
@@ -102,12 +103,18 @@ func newEnv(t *testing.T, real bool, opts ...Option) *env {
 	}
 	e := &env{t: t, db: db, pipe: newPipeSource(), watch: &fakeWatch{}}
 	e.s = New(db, keys, discardLog(), append([]Option{WithWatch(e.watch)}, opts...)...)
-	e.s.localHost = func(context.Context, string) bool { return false }
+	e.s.lookup = publicLookup
+	e.s.own = nil // the networks of the machine that runs the test do not matter
 	e.s.probeOpen = func(string) opener { return tsAnswer }
 	if !real {
 		e.s.openFor = func(int64) opener { return e.pipe.open }
 	}
 	return e
+}
+
+// publicLookup resolves every name to a public address of the documentation range.
+func publicLookup(context.Context, string) ([]netip.Addr, error) {
+	return []netip.Addr{netip.MustParseAddr("198.51.100.200")}, nil
 }
 
 // start starts the service; Stop runs at the end of the test, before the database closes.

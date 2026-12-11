@@ -533,14 +533,15 @@ var adminRegistry = map[string]adminCall{
 		ownerStatus: http.StatusNotFound},
 	"refreshLiveSource": {contract: "POST /admin/live/sources/{sourceId}/refresh", path: "/admin/live/sources/9999/refresh",
 		body: `{}`, ownerStatus: http.StatusNotFound},
+	// Package 2 (step K1-10): the network grants; an unknown source or grant answers 404.
+	"decideLiveGrants": {contract: "POST /admin/live/sources/{sourceId}/grants", path: "/admin/live/sources/9999/grants",
+		body: `{"kind":"multicast","decision":"grant"}`, ownerStatus: http.StatusNotFound},
+	"listLiveGrants": {contract: "GET /admin/live/grants", path: "/admin/live/grants", ownerStatus: http.StatusOK},
+	"revokeLiveGrant": {contract: "DELETE /admin/live/grants/{grantId}", path: "/admin/live/grants/9999",
+		ownerStatus: http.StatusNotFound},
 	// Contract 1.59.0 (concept 31 packages 2 to 8): not built yet, the service answers 501
 	// not_built (server/internal/live/notbuilt_p<N>.go); the lane that builds an operation sets
 	// its real answer here.
-	"decideLiveGrants": {contract: "POST /admin/live/sources/{sourceId}/grants", path: "/admin/live/sources/9999/grants",
-		body: `{"kind":"multicast","decision":"grant"}`, ownerStatus: http.StatusNotImplemented},
-	"listLiveGrants": {contract: "GET /admin/live/grants", path: "/admin/live/grants", ownerStatus: http.StatusNotImplemented},
-	"revokeLiveGrant": {contract: "DELETE /admin/live/grants/{grantId}", path: "/admin/live/grants/9999",
-		ownerStatus: http.StatusNotImplemented},
 	"getLiveMulticast": {contract: "GET /admin/live/multicast", path: "/admin/live/multicast", ownerStatus: http.StatusNotImplemented},
 	// Package 3 (step K1-7): the fixture has no channel; an unknown id in a bulk change is left
 	// out, an unknown channel answers 404; the settings change on a fixture of their own.

@@ -39,6 +39,22 @@ var (
 	ErrControlRange = errors.New("multicast target in a control range")
 )
 
+// Errors of the dial guard of Control (wrapping netguard.ErrRefused).
+var (
+	// ErrGrantMissing: a local target the source has no grant for (problem grant_missing).
+	ErrGrantMissing = errors.New("no network grant for the target")
+	// ErrAddressChanged: a grant names the scheme, port and path on another address, so the name
+	// resolves differently now (problem address_changed, section 8.4).
+	ErrAddressChanged = errors.New("granted name resolves to another address")
+)
+
+// isLocal reports whether ip needs a grant: netguard.Local, or in one of home, the global IPv6
+// prefixes of the home network the multicast companion reports (plan B.7).
+func isLocal(ip netip.Addr, home []netip.Prefix) bool {
+	ip = ip.Unmap()
+	return netguard.Local(ip) || slices.ContainsFunc(home, func(p netip.Prefix) bool { return p.Contains(ip) })
+}
+
 // minMulticastPort is the smallest port of a grantable multicast group (section 8.2).
 const minMulticastPort = 1024
 
@@ -78,9 +94,9 @@ func DefaultLookup(ctx context.Context, host string) ([]netip.Addr, error) {
 // Parse returns the targets an address needs when its host is local: one multicast group for
 // udp:// and rtp:// (source-specific as udp://source@group:port), the exact path and, for HLS,
 // the folder of the playlist for http(s). A host name is resolved with lookup (at the time of the
-// grant, section 8.4); a public address needs nothing and returns no target. Unparsable addresses
-// and other schemes return ErrInvalid.
-func Parse(ctx context.Context, lookup Lookup, e Entry) ([]Target, error) {
+// grant, section 8.4); a public address needs nothing and returns no target. An address in one of
+// home counts as local (plan B.7). Unparsable addresses and other schemes return ErrInvalid.
+func Parse(ctx context.Context, lookup Lookup, e Entry, home ...netip.Prefix) ([]Target, error) {
 	u, err := url.Parse(e.Address)
 	if err != nil || u.Host == "" {
 		return nil, ErrInvalid
@@ -102,7 +118,7 @@ func Parse(ctx context.Context, lookup Lookup, e Entry) ([]Target, error) {
 	}
 	var out []Target
 	for _, ip := range addrs {
-		if !netguard.Local(ip) {
+		if !isLocal(ip, home) {
 			continue
 		}
 		t := Target{Kind: model.LiveGrantLocal, Scheme: u.Scheme, IP: ip, Port: port, Path: pathOf(u)}
@@ -180,11 +196,11 @@ func folder(path string) string { return path[:strings.LastIndexByte(path, '/')+
 // Collect returns the targets the entries of a source need, each once with the number of entries
 // that need it, in the order of their first appearance. Entries that do not parse or do not
 // resolve are left out: package live reports those channels by their own reason.
-func Collect(ctx context.Context, lookup Lookup, entries []Entry) []Target {
+func Collect(ctx context.Context, lookup Lookup, entries []Entry, home ...netip.Prefix) []Target {
 	var out []Target
 	index := map[Target]int{}
 	for _, e := range entries {
-		targets, err := Parse(ctx, lookup, e)
+		targets, err := Parse(ctx, lookup, e, home...)
 		if err != nil {
 			continue
 		}
@@ -203,8 +219,9 @@ func Collect(ctx context.Context, lookup Lookup, entries []Entry) []Target {
 
 // Check tells whether an administrator may grant t: kind, scheme and port fit, a local target is
 // local but never grantable nor in one of own (the networks of the server's interfaces), a
-// multicast group is no control group and its port is 1024 or above.
-func Check(t Target, own []netip.Prefix) error {
+// multicast group is no control group and its port is 1024 or above. An address in one of home
+// counts as local (plan B.7).
+func Check(t Target, own []netip.Prefix, home ...netip.Prefix) error {
 	ip := t.IP.Unmap()
 	if !ip.IsValid() || t.Port == 0 {
 		return ErrInvalid
@@ -228,7 +245,7 @@ func Check(t Target, own []netip.Prefix) error {
 		if netguard.NeverGrantable(ip) || slices.ContainsFunc(own, func(p netip.Prefix) bool { return p.Contains(ip) }) {
 			return ErrNeverGrantable
 		}
-		if !netguard.Local(ip) {
+		if !isLocal(ip, home) {
 			return ErrNotLocal
 		}
 		return nil
@@ -396,6 +413,27 @@ func (s *Set) Multicast(t Target) bool {
 	return s.multicast[k]
 }
 
+// MulticastInterface returns the interface of the grant of the group t (kind multicast): the one
+// granted with its scheme, port and source, whatever interface t names. ok is false when the group
+// has no grant.
+func (s *Set) MulticastInterface(t Target) (iface string, ok bool) {
+	k := t.key()
+	k.Kind, k.Path = model.LiveGrantMulticast, ""
+	k.IP, k.SourceIP = k.IP.Unmap(), k.SourceIP.Unmap()
+	best, found := "", false
+	for g := range s.multicast {
+		iface := g.Interface
+		if g.Interface = k.Interface; g != k {
+			continue
+		}
+		// One group granted on two interfaces: the smaller name, the same every time.
+		if !found || iface < best {
+			best, found = iface, true
+		}
+	}
+	return best, found
+}
+
 // Match matches a connection to ip and port for a request of scheme and path: Allowed when a
 // local grant names exactly that scheme, IP and port and either exactly that path or the folder
 // that directly contains it.
@@ -446,13 +484,36 @@ func (t Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 
 // Control returns the ControlContext of the dialer of a source: netguard.RefuseLocalUnless with
 // the grants of s for the request on the context. A connection without a request on the context
-// gets no local target.
-func (s *Set) Control() func(ctx context.Context, network, address string, c syscall.RawConn) error {
+// gets no local target. home, if not nil, returns the global IPv6 prefixes of the home network at
+// the time of the dial; an address in them is local as well (plan B.7). A refused target the
+// source could be granted is ErrGrantMissing, or ErrAddressChanged when a grant names it on
+// another address; both wrap netguard.ErrRefused.
+func (s *Set) Control(home func() []netip.Prefix) func(ctx context.Context, network, address string, c syscall.RawConn) error {
 	return func(ctx context.Context, network, address string, c syscall.RawConn) error {
 		u, _ := ctx.Value(targetKey{}).(*url.URL)
+		verdict := Missing
 		allow := func(ap netip.AddrPort) bool {
-			return u != nil && s.Match(u.Scheme, ap.Addr(), ap.Port(), pathOf(u)) == Allowed
+			if u != nil {
+				verdict = s.Match(u.Scheme, ap.Addr(), ap.Port(), pathOf(u))
+			}
+			return verdict == Allowed
 		}
-		return netguard.RefuseLocalUnless(allow)(network, address, c)
+		err := netguard.RefuseLocalUnless(allow)(network, address, c)
+		if err == nil && home != nil {
+			if ap, perr := netip.ParseAddrPort(address); perr == nil && isLocal(ap.Addr(), home()) && !allow(netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port())) {
+				err = fmt.Errorf("%w: %s", netguard.ErrRefused, ap.Addr().Unmap())
+			}
+		}
+		if err == nil {
+			return nil
+		}
+		ap, perr := netip.ParseAddrPort(address)
+		switch {
+		case perr != nil || netguard.NeverGrantable(ap.Addr().Unmap()):
+			return err
+		case verdict == AddressChanged:
+			return fmt.Errorf("%w: %w", ErrAddressChanged, err)
+		}
+		return fmt.Errorf("%w: %w", ErrGrantMissing, err)
 	}
 }
