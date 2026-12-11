@@ -66,7 +66,10 @@ func startReceive(t *testing.T, u *livetest.Upstream, sl *slots, sourceID int64)
 		t.Fatal(err)
 	}
 	ended := make(chan problem, 1)
-	rc, err := receive(sl, sourceID, src, nil, newScrubber(address), discardLog(), func(p problem) { ended <- p })
+	rc, err := prepare(sl, sourceID, src, nil, newScrubber(address), discardLog(), func(p problem) { ended <- p })
+	if err == nil {
+		rc.start() // these receptions keep running until a test stops them: viewers may come later
+	}
 	return rc, ended, err
 }
 
@@ -325,5 +328,47 @@ func TestReceiveRejoinAfterServerEnd(t *testing.T) {
 				}
 			})
 		})
+	}
+}
+
+// TestFirstViewerBeforeTheStart (CI run 48651833715): a reception that ends at once, here with a
+// login the provider rejects at the first connection, is ending before a viewer can attach to it.
+// The service therefore attaches the first viewer to the prepared reception and starts it
+// afterwards: that viewer sees the end as an error, the slot is free again.
+func TestFirstViewerBeforeTheStart(t *testing.T) {
+	const address = "http://198.51.100.7:8080" + testAddressPath
+	src, err := source.NewHTTP(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pipe := newPipeSource()
+	pipe.setFail(source.ErrAuthRejected)
+	sl := newSlots(false, 0)
+	ended := make(chan problem, 1)
+	rc, err := prepare(sl, 1, src, pipe.open, newScrubber(address), discardLog(), func(p problem) { ended <- p })
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, ok := rc.attach()
+	if !ok {
+		t.Fatal("a prepared reception took no viewer")
+	}
+	rc.start()
+	if p := <-ended; p != problemAuthRejected {
+		t.Fatalf("ended with %q, want %q", p, problemAuthRejected)
+	}
+	if _, ok := rc.attach(); ok {
+		t.Fatal("a reception that ended took a viewer")
+	}
+	if err := v.waitStart(t.Context()); !errors.Is(err, source.ErrAuthRejected) {
+		t.Fatalf("the first viewer got %v, want the end of the reception", err)
+	}
+	v.close()
+	v.close()
+	if err := sl.check(1); err != nil {
+		t.Fatalf("the slot is still taken: %v", err)
+	}
+	if len(pipe.openTimes()) != 1 {
+		t.Fatalf("%d connections, want 1", len(pipe.openTimes()))
 	}
 }

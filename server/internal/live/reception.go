@@ -112,27 +112,27 @@ func newReception(open opener, log *slog.Logger, scrub func(string) string, onEn
 	}
 }
 
-// receive takes a reception slot of the source and starts a reception of src (5.6: the slot is
-// taken before the connection opens). When the reception ended, its transport's idle connections
-// are closed, the slot is given back, and then onEnd (if not nil) gets the problem of a disturbed
-// source. Error texts of the reception are logged only through the source's scrubber. open
-// replaces src.Open when it is not nil (the opener seam of the service tests, build plan D.9).
-func receive(sl *slots, sourceID int64, src *source.HTTP, open opener, sc *scrubber, log *slog.Logger, onEnd func(problem)) (*reception, error) {
+// prepare takes a reception slot of the source and returns a reception of src that does not run
+// yet (5.6: the slot is taken before the connection opens). The caller attaches its viewer and
+// starts it afterwards: a reception that ends at once takes no viewer any more. When the
+// reception ended, its transport's idle connections are closed, the slot is given back, and then
+// onEnd (if not nil) gets the problem of a disturbed source. Error texts of the reception are
+// logged only through the source's scrubber. open replaces src.Open when it is not nil (the opener
+// seam of the service tests, build plan D.9).
+func prepare(sl *slots, sourceID int64, src *source.HTTP, open opener, sc *scrubber, log *slog.Logger, onEnd func(problem)) (*reception, error) {
 	if err := sl.acquire(sourceID); err != nil {
 		return nil, err
 	}
 	if open == nil {
 		open = src.Open
 	}
-	rc := newReception(open, log, sc.text, func(p problem) {
+	return newReception(open, log, sc.text, func(p problem) {
 		src.CloseIdle()
 		sl.release(sourceID)
 		if onEnd != nil {
 			onEnd(p)
 		}
-	})
-	rc.start()
-	return rc, nil
+	}), nil
 }
 
 // start runs the reception in its goroutine.

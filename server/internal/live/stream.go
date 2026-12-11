@@ -131,7 +131,7 @@ func (s *Service) attach(ctx context.Context, ch *channel) (*viewer, *scrubber, 
 		}
 		gone := make(chan struct{})
 		var rc *reception
-		rc, err := receive(s.slots, ch.sourceID, rt.src, open, rt.sc, s.log, func(p problem) {
+		rc, err := prepare(s.slots, ch.sourceID, rt.src, open, rt.sc, s.log, func(p problem) {
 			s.mu.Lock()
 			if s.recs[ch.id] == rc {
 				delete(s.recs, ch.id)
@@ -155,8 +155,15 @@ func (s *Service) attach(ctx context.Context, ch *channel) (*viewer, *scrubber, 
 		rt.problem = problemNone
 		s.recs[ch.id] = rc
 		s.gone[ch.id] = gone
-		v, _ := rc.attach() // a new reception is not ending
+		// The first viewer attaches before the reception runs. A reception that ends at once (a
+		// rejected login, an address that is refused without a connection) would otherwise be
+		// ending already and leave this fetch without a viewer; so the viewer sees its end.
+		v, ok := rc.attach()
+		rc.start()
 		s.mu.Unlock()
+		if !ok { // cannot happen: nothing ends a reception that does not run yet; kept as a guard
+			return nil, nil, model.ErrLiveNoSignal
+		}
 		return v, rt.sc, nil
 	}
 }
