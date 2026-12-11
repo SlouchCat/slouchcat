@@ -105,6 +105,16 @@ type reception struct {
 	rejoin  *time.Timer
 	// rejoinAfter is rejoinWait, or 0 in sandbox mode (5.11 point 1: nothing without a viewer).
 	rejoinAfter time.Duration
+
+	// Warm without a viewer (7.2): kept (its channel is kept warm), holds (viewers of the
+	// channels next to it hold it as a neighbour), linger (how long it runs on after the last
+	// viewer or hold), idleSince (since when it runs without a viewer: the oldest gives way first)
+	// and onIdle (told outside the lock when it became idle, so the service keeps its limits).
+	kept      bool
+	holds     int
+	linger    time.Duration
+	idleSince time.Time
+	onIdle    func()
 }
 
 // newReception returns a reception that opens its connections with open. onEnd, if not nil, is
@@ -186,33 +196,128 @@ func (rc *reception) attach() (*viewer, bool) {
 		return nil, false
 	}
 	rc.viewers++
+	rc.idleSince = time.Time{}
+	rc.stopRejoinLocked()
+	return &viewer{r: rc.ring, release: rc.detach}, true
+}
+
+// detach removes a viewer. The last one leaves the reception to idleLocked.
+func (rc *reception) detach(byServer bool) {
+	rc.mu.Lock()
+	rc.viewers--
+	idle := rc.viewers == 0 && !rc.ending
+	if idle {
+		rc.idleLocked(byServer)
+	}
+	onIdle := rc.onIdle
+	rc.mu.Unlock()
+	if idle && onIdle != nil {
+		onIdle()
+	}
+}
+
+// hold keeps the reception warm as a neighbour; false when it is ending.
+func (rc *reception) hold() bool {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	if rc.ending {
+		return false
+	}
+	rc.holds++
+	if rc.viewers == 0 && rc.idleSince.IsZero() {
+		rc.idleSince = time.Now()
+	}
+	rc.stopRejoinLocked()
+	return true
+}
+
+// unhold gives a neighbour hold back; the last one leaves the reception to idleLocked.
+func (rc *reception) unhold() {
+	rc.mu.Lock()
+	rc.holds--
+	idle := rc.viewers == 0 && rc.holds == 0 && !rc.ending
+	if idle {
+		rc.idleLocked(false)
+	}
+	onIdle := rc.onIdle
+	rc.mu.Unlock()
+	if idle && onIdle != nil {
+		onIdle()
+	}
+}
+
+// setKept switches keeping warm on or off; off leaves an idle reception to idleLocked.
+func (rc *reception) setKept(on bool) {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	if rc.kept == on || rc.ending {
+		return
+	}
+	rc.kept = on
+	if rc.viewers == 0 && rc.idleSince.IsZero() {
+		rc.idleSince = time.Now()
+	}
+	switch {
+	case on:
+		rc.stopRejoinLocked()
+	case rc.viewers == 0 && rc.holds == 0:
+		rc.idleLocked(false)
+	}
+}
+
+// idleLocked decides what a reception without a viewer does (7.2): kept warm or held by a
+// neighbour it runs on; otherwise it lingers for linger (after a fetch the server ended at least
+// rejoinAfter, so the device can come back) and then ends, or it ends at once.
+func (rc *reception) idleLocked(byServer bool) {
+	if rc.idleSince.IsZero() {
+		rc.idleSince = time.Now()
+	}
+	if rc.kept || rc.holds > 0 {
+		return
+	}
+	wait := rc.linger
+	if byServer {
+		wait = max(wait, rc.rejoinAfter)
+	}
+	if wait <= 0 {
+		rc.stopLocked()
+		return
+	}
+	rc.stopRejoinLocked()
+	rc.rejoin = time.AfterFunc(wait, func() {
+		rc.mu.Lock()
+		defer rc.mu.Unlock()
+		if rc.viewers == 0 && rc.holds == 0 && !rc.kept {
+			rc.stopLocked()
+		}
+	})
+}
+
+func (rc *reception) stopRejoinLocked() {
 	if rc.rejoin != nil {
 		rc.rejoin.Stop()
 		rc.rejoin = nil
 	}
-	return &viewer{r: rc.ring, release: rc.detach}, true
 }
 
-// detach removes a viewer. The last one ends the reception at once (no grace time, plan A.3
-// no. 10), unless the server ended its fetch: then the device comes back within rejoinAfter.
-func (rc *reception) detach(byServer bool) {
+// yieldRank tells how a reception without a viewer gives way to a viewer (7.2): neighbours (0)
+// before lingering (1) before kept-warm receptions (2), the oldest first (since). ok is false
+// for a reception with a viewer, which never gives way, and for one that is ending.
+func (rc *reception) yieldRank() (rank int, since time.Time, ok bool) {
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
-	rc.viewers--
 	if rc.viewers > 0 || rc.ending {
-		return
+		return 0, time.Time{}, false
 	}
-	if !byServer || rc.rejoinAfter <= 0 {
-		rc.stopLocked()
-		return
+	switch {
+	case rc.kept:
+		rank = 2
+	case rc.holds > 0:
+		rank = 0
+	default:
+		rank = 1
 	}
-	rc.rejoin = time.AfterFunc(rc.rejoinAfter, func() {
-		rc.mu.Lock()
-		defer rc.mu.Unlock()
-		if rc.viewers == 0 {
-			rc.stopLocked()
-		}
-	})
+	return rank, rc.idleSince, true
 }
 
 // stop ends the reception; viewers end with errStopped.

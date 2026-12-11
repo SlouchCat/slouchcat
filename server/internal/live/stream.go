@@ -44,10 +44,8 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	if err != nil {
 		return err
 	}
-	if !s.warm(ch.id) {
-		if err := s.slots.check(ch.login); err != nil {
-			return err
-		}
+	if err := s.admissible(ch); err != nil {
+		return err
 	}
 	// A device that cannot take a write deadline could hold the fetch for ever (5.4).
 	if err := http.NewResponseController(w).SetWriteDeadline(time.Time{}); err != nil {
@@ -89,12 +87,19 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	return nil
 }
 
-// warm reports whether the channel has a running reception.
-func (s *Service) warm(channelID int64) bool {
+// admissible answers step 3 of the admission (5.8): a warm channel is joined; otherwise a slot of
+// its login is free, or a reception without a viewer gives way to the viewer (7.2).
+func (s *Service) admissible(ch *channel) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	rc := s.recs[channelID]
-	return rc != nil
+	if s.recs[ch.id] != nil {
+		return nil
+	}
+	err := s.slots.check(ch.login)
+	if errors.Is(err, errSlotsBusy) && s.canYieldLocked(ch.login) {
+		return nil
+	}
+	return err
 }
 
 // attach joins the reception of the channel or starts it for p (the slot is taken now, 5.6). A
@@ -129,6 +134,20 @@ func (s *Service) attach(ctx context.Context, ch *channel, p purpose) (*viewer, 
 			return nil, nil, model.ErrLiveNoSignal
 		}
 		rc, err := s.startLocked(ch, rt, p)
+		if errors.Is(err, errSlotsBusy) && p == forViewer {
+			// Viewers go first (7.2): a reception without a viewer gives way, then the slot is free.
+			if id, victim := s.victimLocked(ch.login, false); victim != nil {
+				victim.stop()
+				gone := s.gone[id]
+				s.mu.Unlock()
+				select {
+				case <-gone:
+					continue
+				case <-ctx.Done():
+					return nil, nil, ctx.Err()
+				}
+			}
+		}
 		if err != nil {
 			s.mu.Unlock()
 			if errors.Is(err, errNoReceiver) {
@@ -176,11 +195,12 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 	if err != nil {
 		return nil, err
 	}
+	rc.mu.Lock()
 	if s.o.sandbox {
-		rc.mu.Lock()
 		rc.rejoinAfter = 0 // 5.11 point 1: nothing without a viewer
-		rc.mu.Unlock()
 	}
+	rc.linger, rc.onIdle = s.lingerLocked(ch), s.balance
+	rc.mu.Unlock()
 	rt.problem = problemNone
 	s.sourceRTLocked(ch.sourceID).problem = problemNone
 	s.recs[ch.id] = rc

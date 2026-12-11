@@ -142,6 +142,14 @@ func (s *Service) reload(ctx context.Context) error {
 	if s.reloadRead != nil {
 		s.reloadRead()
 	}
+	s.apply(next, keys, specs)
+	s.keepWarm()
+	return nil
+}
+
+// apply replaces the catalog: the slots follow the logins, receivers whose address or User-Agent
+// changed are closed and their receptions end.
+func (s *Service) apply(next *catalog, keys map[int64]loginKey, specs map[loginKey]*loginSpec) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.slots.configure(specs)
@@ -161,7 +169,6 @@ func (s *Service) reload(ctx context.Context) error {
 		}
 	}
 	s.cat.Store(next)
-	return nil
 }
 
 // receiverLocked returns the receiver of a channel, created at its first reception.

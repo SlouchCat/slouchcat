@@ -128,6 +128,8 @@ type Service struct {
 	chans   map[int64]*chanRT       // receivers by channel id
 	recs    map[int64]*reception    // running receptions by channel id
 	gone    map[int64]chan struct{} // closed when the reception of a channel ended (attach waits on it)
+	linger  time.Duration           // after the last viewer (7.2 point 3)
+	maxWarm int                     // warm channels without a viewer in total (N-10)
 
 	vmu     sync.Mutex
 	seq     uint64 // order of the fetches (the oldest of a session ends first)
@@ -151,7 +153,7 @@ type sourceRT struct {
 func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, keys: keys, log: log, now: time.Now, localHost: netguard.LocalHost,
 		srcs: map[int64]*sourceRT{}, chans: map[int64]*chanRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
-		viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}}
+		viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, linger: lingerDefault, maxWarm: maxWarmDefault}
 	for _, o := range opts {
 		o(&s.o)
 	}
@@ -215,6 +217,8 @@ func (s *Service) loop(ctx context.Context) {
 	defer flush.Stop()
 	recheck := time.NewTicker(recheckEvery)
 	defer recheck.Stop()
+	warm := time.NewTicker(keepWarmEvery)
+	defer warm.Stop()
 	s.prune(ctx)
 	for {
 		select {
@@ -225,6 +229,8 @@ func (s *Service) loop(ctx context.Context) {
 			s.prune(ctx)
 		case <-recheck.C:
 			s.recheck(ctx)
+		case <-warm.C:
+			s.keepWarm()
 		}
 	}
 }
