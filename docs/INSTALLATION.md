@@ -254,6 +254,107 @@ nicht `ro` sein.
 Bibliothek zu löschen (Verwaltung → Bibliotheken → «Bibliothek löschen …») entfernt übrigens nie eine Datei,
 auch nicht in einem schreibbaren Ordner.
 
+### Fernsehen über Multicast (freiwillig)
+
+Fernsehen holt Sender von Adressen mit `http` oder `https`, aus Senderlisten (M3U), von Xtream-Zugängen
+und über Multicast (`udp://` und `rtp://`, das IPTV mancher Anbieter im Heimnetz). Nur für Multicast
+brauchst du diesen Abschnitt. Hast du schon ein Gerät, das Multicast in HTTP wandelt (udpxy, msd_lite,
+ein Router mit dieser Funktion), brauchst du ihn auch nicht: Dessen Adressen sind für Slouchcat
+gewöhnliche HTTP-Adressen im Heimnetz und brauchen nur deine Freigabe.
+
+**Warum eine Zusatzdatei.** Ein Container im Bridge-Netz von Docker empfängt kein Multicast von aussen.
+Darum gibt es den **Multicast-Begleiter**: dasselbe Image mit dem Unterbefehl `slouchcat multicast`, im
+Netz des Rechners. Bittet der Server um eine Gruppe, tritt der Begleiter ihr bei und reicht den offenen
+Socket über einen Unix-Socket im Ordner `multicast/` an den Server weiter. Den Strom liest der Server
+danach selbst; durch den Begleiter fliesst kein Paket. Ein Neustart des Begleiters unterbricht keinen
+laufenden Sender.
+
+**Einrichten.** Im Ordner von Slouchcat:
+
+```bash
+curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.multicast.yaml
+mkdir multicast
+sudo chown 1000:1000 multicast   # deine Werte aus PUID und PGID
+```
+
+In `.env` kommt `compose.multicast.yaml` hinten an deine `COMPOSE_FILE`-Zeile (ohne Grafikchip und
+andere Zusatzdateien `COMPOSE_FILE=compose.yaml:compose.multicast.yaml`). Dazu, nur wenn nötig, die
+Schnittstellen:
+
+```bash
+# Schnittstellen, auf denen der Begleiter Gruppen beitreten darf, durch Komma getrennt.
+# Leer = die Schnittstelle mit der Standardroute.
+SLOUCHCAT_MULTICAST_INTERFACES=eth0,eth0.20
+```
+
+Danach `docker compose up -d`. `docker compose ps` zeigt `slouchcat-multicast` als `running`; einen
+Zustand `healthy` hat der Begleiter nicht, weil er keinen HTTP-Port hat. Nennt
+`SLOUCHCAT_MULTICAST_INTERFACES` eine Schnittstelle, die es nicht gibt, oder hat der Rechner ohne diese
+Angabe keine Standardroute, startet der Begleiter nicht; `docker compose logs multicast` nennt den Grund.
+Läuft kein Begleiter, zeigen Multicast-Quellen in der Verwaltung «Multicast-Begleiter fehlt».
+
+**Was der Begleiter darf und was nicht.** Das legt `compose.multicast.yaml` fest, und der Begleiter
+prüft jede Anfrage selbst, unabhängig vom Server:
+
+- Er läuft im Netz des Rechners (`network_mode: host`), aber **nicht als root**: als der Benutzer aus
+  `PUID`/`PGID`, wie der Server. Er ist nicht privilegiert, hat keine Capabilities (`cap_drop: [ALL]`,
+  `no-new-privileges`), und sein Dateisystem ist nur lesbar.
+- Er öffnet keinen Netzwerk-Port und sendet nie Daten. Er hört nur auf dem Unix-Socket
+  `multicast/multicast.sock` (Rechte `0600`) und nimmt nur Anfragen eines Prozesses mit derselben
+  Benutzernummer an.
+- Er tritt nur Multicast-Gruppen bei, nie den Steuerbereichen des Heimnetzes (`224.0.0.0/24`,
+  `239.255.255.250`, `ff02::/16`), nur auf Ports ab 1024, nur auf den Schnittstellen seiner Liste und
+  höchstens 60-mal je Minute.
+- Er sieht nur den Ordner `multicast/`: nicht `config/`, nicht `cache/`, keine Medien und keinen
+  Schlüssel aus der Umgebung des Servers.
+
+Welche Gruppen der Server überhaupt anfragt, entscheidest du: Jede Multicast-Quelle braucht deine
+**Freigabe** (Verwaltung → Fernsehen), genau mit Gruppe, Port und Schnittstelle. Die Schnittstelle
+wählst du bei der Freigabe; vorgeschlagen ist die mit der Standardroute. Ohne Freigabe bleiben die
+Sender aus. Eine Adresse sieht zum Beispiel so aus: `udp://239.1.1.1:5000`, mit fester Quelle
+`rtp://198.51.100.7@239.1.1.2:5000`.
+
+**Was du selbst einstellst.** Slouchcat ändert nichts an Router, Firewall, Rechner, Bridge oder
+Switch. Kommt nach der Freigabe nichts an, zeigt die Verwaltung das Fehlerbild. Diese Schritte machst
+du selbst:
+
+1. **Router.** Multicast muss bis zum Rechner kommen. Wie der Router das tut (IGMP-Proxy, VLAN des
+   Anbieters), steht in der Anleitung deines Anbieters.
+2. **Firewall des Rechners.** Läuft dort eine Firewall, muss sie die UDP-Pakete der Gruppen auf ihren
+   Ports durchlassen.
+3. **IGMP-Snooping an der Bridge oder am Switch.** Läuft Docker in einer VM oder einem LXC-Container auf
+   einem Virtualisierungs-Host mit Linux-Bridge, ist das der Regelfall: Die Bridge lernt per
+   IGMP-Snooping, wer eine Gruppe will. Ohne Querier läuft diese Mitgliedschaft nach einigen Minuten ab,
+   und der Empfang endet («Multicast unterbrochen»). Schalte auf dem Host einen Querier ein oder das
+   Snooping für diese Bridge aus (hier für die Bridge `vmbr0`, als root):
+
+   ```bash
+   cat /sys/class/net/vmbr0/bridge/multicast_snooping            # 1 = Snooping an
+   echo 1 > /sys/class/net/vmbr0/bridge/multicast_querier        # Querier ein
+   # oder stattdessen:
+   echo 0 > /sys/class/net/vmbr0/bridge/multicast_snooping       # Snooping aus
+   ```
+
+   Das gilt bis zum Neustart. Dauerhaft trägst du die Zeile mit `post-up` beim Abschnitt der Bridge in
+   `/etc/network/interfaces` ein, zum Beispiel
+   `post-up echo 1 > /sys/class/net/vmbr0/bridge/multicast_querier`. An einem Switch mit IGMP-Snooping
+   schaltest du den Querier in seiner Verwaltung ein.
+4. **`rp_filter` bei mehreren Schnittstellen.** Hat der Rechner einen zweiten Anschluss oder ein VLAN
+   für das Fernsehen, verwirft ein strenger `rp_filter` die Pakete am Rechner, bevor der Server sie
+   sieht. Stelle ihn für diese Schnittstelle auf «locker» (`2`; der Kern nimmt den höheren Wert von
+   `all` und der Schnittstelle):
+
+   ```bash
+   sysctl net.ipv4.conf.all.rp_filter net.ipv4.conf.eth1.rp_filter
+   sudo sysctl -w net.ipv4.conf.eth1.rp_filter=2
+   echo 'net.ipv4.conf.eth1.rp_filter = 2' | sudo tee /etc/sysctl.d/90-slouchcat-multicast.conf
+   ```
+
+   Bei einem VLAN wie `eth0.20` schreibst du im Namen der Einstellung `eth0/20`.
+
+**Entfernen.** `compose.multicast.yaml` aus `COMPOSE_FILE` streichen, dann
+`docker compose up -d --remove-orphans`. Der Ordner `multicast/` kann danach weg.
+
 ## 5. Einrichten
 
 Beim ersten Aufruf führt dich ein Assistent durch neun Schritte. Links stehen alle Schritte in einer
@@ -331,7 +432,7 @@ sind: Ein Server ohne Zugang nach draussen kann der App keine Meldungen schicken
 
 ### Einstellungen für Testinstanzen
 
-Drei Einstellungen in `.env` sind für **Testinstanzen** gedacht, also Kopien eines produktiven Servers,
+Vier Einstellungen in `.env` sind für **Testinstanzen** gedacht, also Kopien eines produktiven Servers,
 an denen man ein neues Release ausprobiert. Auf einer normalen Installation bleiben sie leer; die
 Vorlage `.env` führt sie auskommentiert.
 
@@ -339,11 +440,13 @@ Vorlage `.env` führt sie auskommentiert.
 |---|---|---|
 | `SLOUCHCAT_UPDATE_CHANNEL` | leer oder `stable`, `candidate` | Leer und `stable`: Update-Prüfung und Updater-Begleiter lesen das Release «latest», wie ohne die Einstellung. `candidate`: beide lesen den Kandidaten, also ein Release vor seiner Freigabe |
 | `SLOUCHCAT_SANDBOX` | `on`, `off` oder leer | «Testbetrieb». Mit `on` sendet der Server nichts nach aussen (E-Mail, Push, Telegram) und ändert nichts in Seerr, Radarr und Sonarr; Podcast-Downloads und das Löschen von Dateien der Bibliothek sind aus |
+| `SLOUCHCAT_SANDBOX_LIVE_SLOTS` | leer oder eine Zahl von `0` bis `16` | Wie viele Empfänge von Fernsehen der Testbetrieb über alle Quellen mit Limit gleichzeitig öffnen darf. Leer oder `0`: keinen. Gilt nur mit `SLOUCHCAT_SANDBOX=on` |
 | `SLOUCHCAT_INSTANCE_NAME` | freier Text, höchstens 20 Zeichen | Erscheint als Marke in der Kopfzeile und vor dem Seitentitel, damit man die Kopie nicht mit dem Original verwechselt |
 
 - **Ein falscher Wert verhindert den Start.** Bei `SLOUCHCAT_UPDATE_CHANNEL` startet dann weder der
   Server noch der Begleiter. Bei `SLOUCHCAT_SANDBOX` zählen nur `on`, `off` und leer; `true`, `1` oder
-  `On` verhindern den Start ebenso.
+  `On` verhindern den Start ebenso. Bei `SLOUCHCAT_SANDBOX_LIVE_SLOTS` verhindert alles ausser leer und
+  einer Zahl von `0` bis `16` den Start, auch ohne Testbetrieb.
 - Der Begleiter startet auch nicht, wenn neben `SLOUCHCAT_UPDATE_CHANNEL` zugleich
   `SLOUCHCAT_UPDATE_MANIFEST_URL` gesetzt ist.
 - **Wer `candidate` auf einem eigenen Server setzt, bekommt Releases, bevor sie freigegeben sind.** Das
@@ -355,6 +458,24 @@ Vorlage `.env` führt sie auskommentiert.
   (`touch config/sandbox-required`): Ohne Marke und ohne `on` verhielte sich die Kopie wie das
   Original. Auf einer normalen Installation legst du sie nicht an. Hast du den Testbetrieb dort
   versehentlich eingeschaltet, löschst du die Datei wieder, bevor du ohne ihn startest.
+- **Fernsehen im Testbetrieb.** Eine Kopie hat dieselben Zugänge wie das Original, und jeder Empfang
+  dort belegt beim Anbieter einen Platz des Haushalts. Darum gilt mit `SLOUCHCAT_SANDBOX=on`:
+  - Nichts läuft ohne Zuschauer: kein Bereithalten, kein Nachlauf, keine Nachbarsender und keine
+    Prüfung eines Senders nach einer Multicast-Freigabe.
+  - Jeder Abruf einer Adresse mit `http` oder `https` belegt einen Platz: der Strom eines Senders
+    (auch für den Browser), die Prüfung einer neuen Adresse, das Laden einer Senderliste und jeder
+    Aufruf bei Xtream. Zusammen gibt es höchstens `SLOUCHCAT_SANDBOX_LIVE_SLOTS` davon. Ohne Angabe
+    keinen: Die Oberfläche bekommt «Testbetrieb» (409 `sandbox`), ein Abgleich nach Zeitplan endet
+    «übersprungen». Ist die Zahl erreicht, sind die Plätze belegt (409 `live_slots_busy`).
+  - Multicast zählt nicht zu diesen Plätzen; ein Multicast-Sender läuft aber auch nur, solange
+    jemand schaut. Hochgeladene Senderlisten lesen nichts von aussen.
+  - Bei Xtream meldet sich der Server nur auf deinen Knopf an: «Hinzufügen», «Speichern» mit neuen
+    Zugangsdaten, «Anmeldung prüfen» und «Aktualisieren». Der Abgleich nach Zeitplan lässt
+    Xtream-Zugänge aus und endet «übersprungen». Die Programmdaten eines Xtream-Zugangs
+    (`xmltv.php`, die Adresse trägt die Zugangsdaten) lädt er nur, wenn du das Laden der
+    Programmdaten selbst startest; der Lauf nach Zeitplan (Vorgabe alle 12 Stunden) lässt sie aus
+    und endet «übersprungen». Programmdaten von einer eigenen Adresse oder aus der Senderliste und
+    die Logos laden wie sonst.
 
 ## 6. Von aussen erreichbar machen (HTTPS)
 
@@ -404,6 +525,61 @@ Das gehört dazu: `SLOUCHCAT_TRUSTED_PROXIES=private` vertraut jedem Absender au
 solange 8096 offen bliebe, könnte ein Gerät im Heimnetz sich damit eine fremde Adresse zuschreiben.
 
 Das Volume `caddy_data` nicht löschen — darin liegen die Zertifikate. `docker compose down -v` löscht es.
+
+### Fernsehen hinter einem Reverse Proxy
+
+Ein Sender ist eine Antwort ohne Ende: Der Server schickt den Strom, solange jemand schaut, und in
+Pausen der Quelle jede Sekunde ein Lebenszeichen. Der mitgelieferte Caddy reicht das ohne Puffer
+durch. Für einen eigenen Proxy (Nginx Proxy Manager, nginx, Traefik, ein anderer Caddy) gilt:
+
+- **Keine Pufferung** für `/api/v1/live/`. Der Server setzt dafür `X-Accel-Buffering: no`; nginx und
+  Nginx Proxy Manager halten sich daran.
+- **Kein Lese-Timeout unter 60 Sekunden.**
+- **Anfragekörper bis 51 MiB**, wenn du Senderlisten als Datei hochlädst (die Liste darf 50 MiB gross
+  sein, dazu kommt der Rahmen des Formulars). nginx lässt ab Werk nur 1 MB zu; dort heisst das
+  `client_max_body_size 51m`.
+- **`X-Forwarded-For` setzen** und den Proxy in `SLOUCHCAT_TRUSTED_PROXIES` eintragen, wie oben.
+
+Beispiele für nginx, Nginx Proxy Manager, Traefik und Caddy stehen in `deploy/README.md`, Abschnitt
+«Eigener Reverse-Proxy».
+
+**Cloudflare und ähnliche Dienste.** Veröffentlichst du die Installation über den Proxy von
+Cloudflare (orange Wolke), geht jeder Fernsehstrom durch Cloudflare. Die Bedingungen der Tarife ohne
+Enterprise schliessen Video über das normale CDN aus. Ob du es trotzdem tust, entscheidest du.
+Slouchcat baut kein VPN und ändert kein Netz. Wege ausserhalb von Slouchcat: ein Name ohne
+zwischengeschalteten Proxy (bei Cloudflare «DNS only») oder ein eigener Tunnel.
+
+### Fernsehen «Nur im Heimnetz»
+
+Manche Anbieter erlauben den Empfang nur im eigenen Anschluss. Ob ihre Bedingungen das Schauen
+unterwegs erlauben, prüfst du. Dafür hat jede Quelle den Schalter «Nur im Heimnetz»: Bei
+Multicast-Quellen ist er ab Werk an, bei allen anderen aus. Ist er an, sehen Geräte ausser Haus die
+Sender dieser Quelle nicht; für sie gibt es die Sender nicht.
+
+**Was «im Heimnetz» heisst.** Massgeblich ist die Adresse des Geräts, wie der Server sie sieht. Ab
+Werk zählen die privaten Bereiche (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `127.0.0.0/8`,
+`169.254.0.0/16`, `::1`, `fc00::/7`, `fe80::/10`) und, mit dem Multicast-Begleiter, die globalen
+IPv6-Präfixe seiner Schnittstellen. Trägst du in den Einstellungen von Fernsehen eigene Netze des
+Heimnetzes ein, gelten **statt** der privaten Bereiche genau diese; die IPv6-Präfixe des Begleiters
+zählen weiter.
+
+**Hinter einem Reverse Proxy** sieht der Server die Adresse des Geräts nur, wenn der Proxy in
+`SLOUCHCAT_TRUSTED_PROXIES` eingetragen ist und `X-Forwarded-For` setzt. Kommt eine Anfrage mit
+`X-Forwarded-For` oder `Forwarded` von einem Proxy, der dort **nicht** eingetragen ist, gilt das
+Gerät als ausser Haus. Die Übersicht von Fernsehen meldet das bis eine Stunde nach der letzten
+solchen Anfrage, ohne Adresse und ohne Kopfzeile. Siehst du die Meldung, trag den Proxy ein.
+
+**Zu Hause über den öffentlichen Namen.** Greifen deine Geräte auch zu Hause über einen fremden
+Proxy wie Cloudflare zu, kommen sie mit der öffentlichen Adresse deines Anschlusses an und gelten als
+ausser Haus; ihr Strom geht ebenfalls durch den fremden Dienst. Ein **lokaler Namenseintrag** behebt
+beides: Im DNS deines Heimnetzes (Router, Unbound, Pi-hole) zeigt der öffentliche Name auf die
+Adresse deines Reverse Proxys im Heimnetz. Mit Unbound zum Beispiel:
+
+```text
+local-data: "media.beispiel.ch. IN A 192.168.1.10"
+```
+
+Dann gehen die Geräte zu Hause direkt zum Proxy, und der Server sieht ihre Adresse im Heimnetz.
 
 ## 7. Sichern und wiederherstellen
 
@@ -570,6 +746,10 @@ Zu einer ehrlichen Anleitung gehört, was in dieser Fassung **nicht** nachgewies
 - **AMD-Grafikchips (VAAPI).** Gebaut, nie auf echter Hardware gemessen.
 - **Dauerhaftigkeit der Downloads über 30 Tage.** Geprüft sind drei Tage am Rechner; länger wurde nicht
   beobachtet, und auf Android wurde es nicht durchgeführt.
+- **Multicast mit einer echten Gruppe.** Die Tests reichen den Socket über ein Paar lokaler Sockets
+  weiter; einen echten Beitritt hat erst eine Installation mit Begleiter. Ob der Begleiter ohne
+  besondere Rechte beitritt und der übergebene Socket im Server empfängt, auch bei Docker in einem
+  LXC-Container, ist nicht geprüft.
 
 Alles Übrige ist mit Tests oder Messwerten belegt; der vollständige Nachweis steht im Abnahmebericht
 (`docs/dev/ABNAHME-1.0.md`).
@@ -583,6 +763,10 @@ Alles Übrige ist mit Tests oder Messwerten belegt; der vollständige Nachweis s
 | Neue Dateien erscheinen nicht | Liegen die Medien auf einer SMB-Freigabe? Dann hält der Rechner das Verzeichnis zwischengespeichert; `deploy/README.md`, Abschnitt «Medien auf SMB-Freigaben», zeigt die Abhilfe. Mit dem Webhook von Radarr oder Sonarr (Verwaltung → Integrationen) entfällt das Warten ganz |
 | Titel ohne Poster und Beschreibung | TMDB-Schlüssel fehlt oder ist ungültig; Verwaltung → Integrationen zeigt es |
 | Wiedergabe startet nicht | Verwaltung → Streams zeigt, was läuft; Verwaltung → Übersicht zeigt die letzten Fehler |
+| «Multicast-Begleiter fehlt» | `compose.multicast.yaml` fehlt im `COMPOSE_FILE`, der Ordner `multicast/` gehört nicht dem Benutzer aus `PUID`/`PGID`, oder der Begleiter startet nicht (`docker compose logs multicast`) |
+| «Keine Multicast-Daten» | Schnittstelle, IGMP-Proxy des Routers, Firewall des Rechners, `rp_filter` (Abschnitt «Fernsehen über Multicast») |
+| «Multicast unterbrochen» nach einigen Minuten | IGMP-Snooping ohne Querier an der Bridge oder am Switch (Abschnitt «Fernsehen über Multicast») |
+| Sender «Nur im Heimnetz» fehlen zu Hause | Der Reverse Proxy fehlt in `SLOUCHCAT_TRUSTED_PROXIES`, oder die Geräte gehen über einen fremden Proxy (Abschnitt «Fernsehen ‹Nur im Heimnetz›») |
 | Passwort vergessen | Es gibt keinen Zurücksetz-Weg von aussen. Die Sicherung zurückspielen oder die Datenbank in `config/` neu anlegen lassen (dann ist die Sammlung neu einzulesen) |
 
 Fehler meldest du als Issue unter <https://github.com/SlouchCat/slouchcat/issues>. Hilfreich sind die
