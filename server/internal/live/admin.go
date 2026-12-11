@@ -129,6 +129,11 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 	if rt := s.srcs[sourceID]; rt != nil {
 		rt.problem = problemNone
 	}
+	for id, rt := range s.chans {
+		if c := s.channelOf(id); c != nil && c.sourceID == sourceID {
+			rt.problem = problemNone
+		}
+	}
 	s.mu.Unlock()
 	for _, c := range s.cat.Load().byID {
 		if c.sourceID == sourceID {
@@ -200,27 +205,37 @@ func (s *Service) addressProblem(ctx context.Context, address string) string {
 
 // sourceOut builds the administration's view of a source with its runtime state.
 func (s *Service) sourceOut(id int64, name, origin string, channelID, createdAt int64) model.LiveSource {
-	st, p := s.sourceState(id, channelID)
-	// A single address of package 1 has one channel and one reception slot (section 6.4); the
-	// fields of packages 2 to 8 keep their defaults until those packages store them.
+	st, p := s.sourceState(id)
+	// A single address of package 1 has one channel; the fields of packages 3 to 8 keep their
+	// defaults until those packages store them.
+	slots, inUse := s.slots.usage(s.cat.Load().sourceLogin[id])
 	out := model.LiveSource{ID: id, Kind: model.LiveSourceStream, Name: name, Origin: origin, ChannelID: channelID,
-		State: string(st), CreatedAt: time.UnixMilli(createdAt), Slots: 1, ChannelCount: 1, UserAgent: s.o.userAgent}
-	if st == stateReceiving || st == stateRecovering {
-		out.SlotsInUse = 1
-	}
+		State: string(st), CreatedAt: time.UnixMilli(createdAt), Slots: slots, SlotsInUse: inUse, ChannelCount: 1, UserAgent: s.o.userAgent}
 	if st == stateDisturbed {
 		out.Problem = string(p)
 	}
 	return out
 }
 
-// sourceState is the state of the reception of the source's channel, or what its last reception
-// ended with.
-func (s *Service) sourceState(sourceID, channelID int64) (state, problem) {
+// sourceState is the state of the receptions of the source's channels (receiving before
+// recovering), or what its last reception ended with.
+func (s *Service) sourceState(sourceID int64) (state, problem) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if rc := s.recs[channelID]; rc != nil {
-		return rc.status()
+	best := stateIdle
+	for chID, rc := range s.recs {
+		if c := s.channelOf(chID); c == nil || c.sourceID != sourceID {
+			continue
+		}
+		switch st, _ := rc.status(); st {
+		case stateReceiving:
+			return stateReceiving, problemNone
+		case stateRecovering:
+			best = stateRecovering
+		}
+	}
+	if best != stateIdle {
+		return best, problemNone
 	}
 	if rt := s.srcs[sourceID]; rt != nil && rt.problem != problemNone {
 		return stateDisturbed, rt.problem

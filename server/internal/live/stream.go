@@ -45,7 +45,7 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 		return err
 	}
 	if !s.warm(ch.id) {
-		if err := s.slots.check(ch.sourceID); err != nil {
+		if err := s.slots.check(ch.login); err != nil {
 			return err
 		}
 	}
@@ -63,12 +63,15 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 		return ended(r, ctx, err)
 	}
 
-	v, sc, err := s.attach(ctx, ch)
+	v, sc, err := s.attach(ctx, ch, forViewer)
 	if err != nil {
 		return ended(r, ctx, err)
 	}
 	defer v.close()
 	if err := v.waitStart(ctx); err != nil {
+		if errors.Is(err, errLimitRefused) {
+			return ended(r, ctx, errSlotsBusy)
+		}
 		return ended(r, ctx, model.ErrLiveNoSignal)
 	}
 
@@ -94,18 +97,18 @@ func (s *Service) warm(channelID int64) bool {
 	return rc != nil
 }
 
-// attach joins the reception of the channel or starts it (the slot is taken now, 5.6). A
-// reception that is ending is waited for, then a new one starts. A source whose last reception
-// ended with a final problem is not connected again (sourceRT.refusedLocked): the fetch gets
-// model.ErrLiveNoSignal without a connection. It returns the source's scrubber for the log.
-func (s *Service) attach(ctx context.Context, ch *channel) (*viewer, *scrubber, error) {
+// attach joins the reception of the channel or starts it for p (the slot is taken now, 5.6). A
+// reception that is ending is waited for, then a new one starts. A channel whose last reception
+// ended with a final problem is not connected again (chanRT.refusedLocked): the fetch gets
+// model.ErrLiveNoSignal without a connection. It returns the channel's scrubber for the log.
+func (s *Service) attach(ctx context.Context, ch *channel, p purpose) (*viewer, *scrubber, error) {
 	for {
 		s.mu.Lock()
-		rt := s.srcs[ch.sourceID]
-		if rt == nil || s.stopped {
+		if s.stopped || s.channelOf(ch.id) == nil {
 			s.mu.Unlock()
 			return nil, nil, model.ErrNotFound
 		}
+		rt := s.receiverLocked(ch)
 		if rc := s.recs[ch.id]; rc != nil {
 			v, ok := rc.attach()
 			if ok {
@@ -125,36 +128,14 @@ func (s *Service) attach(ctx context.Context, ch *channel) (*viewer, *scrubber, 
 			s.mu.Unlock()
 			return nil, nil, model.ErrLiveNoSignal
 		}
-		var open opener
-		if s.openFor != nil {
-			open = s.openFor(ch.sourceID)
-		}
-		gone := make(chan struct{})
-		var rc *reception
-		rc, err := prepare(s.slots, ch.sourceID, rt.src, open, rt.sc, s.log, func(p problem) {
-			s.mu.Lock()
-			if s.recs[ch.id] == rc {
-				delete(s.recs, ch.id)
-				delete(s.gone, ch.id)
-			}
-			if cur := s.srcs[ch.sourceID]; cur == rt {
-				rt.problem, rt.problemAt = p, s.now()
-			}
-			s.mu.Unlock()
-			close(gone)
-		})
+		rc, err := s.startLocked(ch, rt, p)
 		if err != nil {
 			s.mu.Unlock()
+			if errors.Is(err, errNoReceiver) {
+				return nil, nil, model.ErrLiveNoSignal
+			}
 			return nil, nil, err
 		}
-		if s.o.sandbox {
-			rc.mu.Lock()
-			rc.rejoinAfter = 0 // 5.11 point 1: nothing without a viewer
-			rc.mu.Unlock()
-		}
-		rt.problem = problemNone
-		s.recs[ch.id] = rc
-		s.gone[ch.id] = gone
 		// The first viewer attaches before the reception runs. A reception that ends at once (a
 		// rejected login, an address that is refused without a connection) would otherwise be
 		// ending already and leave this fetch without a viewer; so the viewer sees its end.
@@ -166,6 +147,45 @@ func (s *Service) attach(ctx context.Context, ch *channel) (*viewer, *scrubber, 
 		}
 		return v, rt.sc, nil
 	}
+}
+
+// startLocked prepares the reception of a channel for p and registers it; the caller starts it.
+func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, error) {
+	var open opener
+	if s.openFor != nil {
+		open = s.openFor(ch.sourceID)
+	}
+	gone := make(chan struct{})
+	var rc *reception
+	rc, err := prepare(s.slots, ch.login, p, rt.src, open, rt.sc, s.log, func(pr problem) {
+		s.mu.Lock()
+		if s.recs[ch.id] == rc {
+			delete(s.recs, ch.id)
+			delete(s.gone, ch.id)
+		}
+		if cur := s.chans[ch.id]; cur == rt {
+			rt.problem, rt.problemAt = pr, s.now()
+		}
+		if pr != problemNone {
+			src := s.sourceRTLocked(ch.sourceID)
+			src.problem, src.problemAt = pr, s.now()
+		}
+		s.mu.Unlock()
+		close(gone)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if s.o.sandbox {
+		rc.mu.Lock()
+		rc.rejoinAfter = 0 // 5.11 point 1: nothing without a viewer
+		rc.mu.Unlock()
+	}
+	rt.problem = problemNone
+	s.sourceRTLocked(ch.sourceID).problem = problemNone
+	s.recs[ch.id] = rc
+	s.gone[ch.id] = gone
+	return rc, nil
 }
 
 // checkLimits applies the limits of the profile and of its account, only those that are set

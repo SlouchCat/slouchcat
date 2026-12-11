@@ -315,7 +315,7 @@ func (panicReader) Close() error             { return nil }
 func TestRecoveryPanicEndsReception(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		sl := newSlots(false, 0)
-		if err := sl.acquire(1); err != nil {
+		if err := sl.acquire(srcLogin(1), forViewer); err != nil {
 			t.Fatal(err)
 		}
 		ended := make(chan problem, 2)
@@ -323,7 +323,7 @@ func TestRecoveryPanicEndsReception(t *testing.T) {
 		rc := newReception(func(context.Context) (io.ReadCloser, error) { return panicReader{}, nil },
 			discardLog(), noScrub, func(p problem) {
 				releases++
-				sl.release(1)
+				sl.release(srcLogin(1))
 				ended <- p
 			})
 		rc.start()

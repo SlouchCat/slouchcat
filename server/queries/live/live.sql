@@ -42,11 +42,28 @@ ORDER BY s.name, s.id;
 -- name: ListLiveCatalog :many
 -- Every channel with its source: the in-memory catalog of package live, read at start and after every
 -- change of the administration, never on the data path. Ordered by channel number, then id (since
--- contract 1.59.0; a channel of package 1 always has a number, migration 00102).
-SELECT c.id, c.source_id, c.name, c.number, c.enabled, c.stream_url_enc, s.kind AS source_kind, s.origin
+-- contract 1.59.0; a channel of package 1 always has a number, migration 00102). Since package 3 with
+-- what the slots of a login (5.6), keeping warm (7.2) and the viewers' list (9.3) need.
+SELECT c.id, c.source_id, c.name, c.own_name, c.number, c.group_title, c.enabled, c.keep_warm,
+       c.unplayable, c.missing_since, c.stream_url_enc, c.http_user_agent,
+       s.kind AS source_kind, s.origin
 FROM live_channels AS c
 JOIN live_sources AS s ON s.id = c.source_id
 ORDER BY c.number IS NULL, c.number, c.id;
+
+-- name: ListLiveSourceLogins :many
+-- Every source with what decides its login and its reception slots (5.6): the address (or the
+-- server of a login), the user of a login, the slots it sets, "shares slots with", the lock time and
+-- the max_connections of an Xtream login.
+SELECT id, kind, address_enc, xtream_user_enc, slots, shares_slots_with, lock_ms, xtream_max_conn, user_agent
+FROM live_sources
+ORDER BY id;
+
+-- name: SetLiveLoginLock :exec
+-- The lock time a login learned (5.6), stored in each of its sources.
+UPDATE live_sources
+SET lock_ms = @lock_ms
+WHERE live_sources.id IN (sqlc.slice('ids'));
 
 -- name: LiveViewerRights :many
 -- The recheck of running streams (every 60 s, one query for all): per login session of ids that is

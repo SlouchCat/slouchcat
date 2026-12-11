@@ -72,6 +72,11 @@ var (
 	errStopped = errors.New("live: reception stopped")
 	// errPanic: the reception's goroutine panicked; it ends as unreachable.
 	errPanic = errors.New("live: the reception failed")
+	// errNoReceiver: the channel has no receiver of its kind yet (no HTTP address).
+	errNoReceiver = errors.New("live: no receiver for the channel")
+	// errLimitRefused: the provider refused the connection for its limit twice (5.7: the lock
+	// time is set, one more attempt after it, then the viewer gets «Empfangsplätze belegt»).
+	errLimitRefused = errors.New("live: the provider refused the connection for its limit")
 )
 
 // opener opens one connection to the source and returns its stream. The HTTP receiver of package
@@ -112,27 +117,62 @@ func newReception(open opener, log *slog.Logger, scrub func(string) string, onEn
 	}
 }
 
-// prepare takes a reception slot of the source and returns a reception of src that does not run
-// yet (5.6: the slot is taken before the connection opens). The caller attaches its viewer and
-// starts it afterwards: a reception that ends at once takes no viewer any more. When the
+// prepare takes a reception slot of the login for p and returns a reception of src that does
+// not run yet (5.6: the slot is taken before the connection opens). The caller attaches its viewer
+// and starts it afterwards: a reception that ends at once takes no viewer any more. Every
+// connection of a limited login waits for its turn and the lock time (slots.setup). When the
 // reception ended, its transport's idle connections are closed, the slot is given back, and then
 // onEnd (if not nil) gets the problem of a disturbed source. Error texts of the reception are
-// logged only through the source's scrubber. open replaces src.Open when it is not nil (the opener
-// seam of the service tests, build plan D.9).
-func prepare(sl *slots, sourceID int64, src *source.HTTP, open opener, sc *scrubber, log *slog.Logger, onEnd func(problem)) (*reception, error) {
-	if err := sl.acquire(sourceID); err != nil {
+// logged only through the source's scrubber. open replaces src.Open when it is not nil (the
+// opener seam of the service tests, build plan D.9); src may then be nil.
+func prepare(sl *slots, key loginKey, p purpose, src *source.HTTP, open opener, sc *scrubber, log *slog.Logger, onEnd func(problem)) (*reception, error) {
+	if err := sl.acquire(key, p); err != nil {
 		return nil, err
 	}
 	if open == nil {
+		if src == nil {
+			sl.release(key)
+			return nil, errNoReceiver
+		}
 		open = src.Open
 	}
-	return newReception(open, log, sc.text, func(p problem) {
-		src.CloseIdle()
-		sl.release(sourceID)
+	return newReception(gated(sl, key, open), log, sc.text, func(pr problem) {
+		if src != nil {
+			src.CloseIdle()
+		}
+		sl.release(key)
 		if onEnd != nil {
-			onEnd(p)
+			onEnd(pr)
 		}
 	}), nil
+}
+
+// gated sets every connection of open up through the queue and the lock time of its login, and
+// tells the login when the provider refused one for its limit.
+func gated(sl *slots, key loginKey, open opener) opener {
+	return func(ctx context.Context) (io.ReadCloser, error) {
+		done, err := sl.setup(ctx, key)
+		if err != nil {
+			return nil, err
+		}
+		body, err := open(ctx)
+		done(limitRefusal(err))
+		return body, err
+	}
+}
+
+// limitRefusal reports an answer with which a provider refuses a connection for the limit of the
+// login (build plan B.10): 429, 458, 509 and 503. 401 and 403 stay a rejected login.
+func limitRefusal(err error) bool {
+	var status *source.StatusError
+	if !errors.As(err, &status) {
+		return false
+	}
+	switch status.Code {
+	case 429, 458, 509, 503:
+		return true
+	}
+	return false
 }
 
 // start runs the reception in its goroutine.
@@ -236,7 +276,7 @@ func (rc *reception) guardedLoop() (err error) {
 
 // loop connects, pumps and recovers until the reception is stopped or the source is disturbed.
 func (rc *reception) loop() error {
-	failures := 0
+	failures, refusals := 0, 0
 	connected := false
 	for {
 		body, err := rc.open(rc.ctx)
@@ -245,6 +285,13 @@ func (rc *reception) loop() error {
 				_ = body.Close()
 			}
 			return errStopped
+		}
+		if limitRefusal(err) {
+			// The login learned its lock time (gated); the next setup waits for it.
+			if refusals++; refusals >= 2 {
+				return fmt.Errorf("%w: %w", errLimitRefused, err)
+			}
+			continue
 		}
 		if err == nil {
 			if connected {

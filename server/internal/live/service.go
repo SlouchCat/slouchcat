@@ -123,6 +123,7 @@ type Service struct {
 	mu      sync.Mutex
 	stopped bool                    // Stop ran: no reception starts any more
 	srcs    map[int64]*sourceRT     // by source id
+	chans   map[int64]*chanRT       // receivers by channel id
 	recs    map[int64]*reception    // running receptions by channel id
 	gone    map[int64]chan struct{} // closed when the reception of a channel ended (attach waits on it)
 
@@ -136,39 +137,24 @@ type Service struct {
 	loopDone   chan struct{}
 }
 
-// sourceRT is the runtime part of a source: its receiver, its scrubber and the problem its last
-// reception ended with, and when.
+// sourceRT is the runtime part of a source: the problem its last reception ended with, and when
+// (the state the administration sees).
 type sourceRT struct {
-	id        int64
-	address   string
-	src       *source.HTTP
-	sc        *scrubber
 	problem   problem
 	problemAt time.Time
-}
-
-// refusedLocked reports whether a new reception of the source is refused without a connection
-// because of the final problem of its last one (K31-N-05).
-func (rt *sourceRT) refusedLocked(now time.Time) bool {
-	switch rt.problem {
-	case problemAuthRejected:
-		return true
-	case problemNotMPEGTS, problemEncrypted:
-		return now.Sub(rt.problemAt) < finalRetryAfter
-	}
-	return false
 }
 
 // New returns the service. log is the redacting logger; keys seals the addresses.
 func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, keys: keys, log: log, now: time.Now, localHost: netguard.LocalHost,
-		srcs: map[int64]*sourceRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
+		srcs: map[int64]*sourceRT{}, chans: map[int64]*chanRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
 		viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}}
 	for _, o := range opts {
 		o(&s.o)
 	}
 	s.stopFlush = s.flush
 	s.slots = newSlots(s.o.sandbox, s.o.sandboxSlots)
+	s.slots.learned = s.storeLock
 	s.cat.Store(&catalog{byID: map[int64]*channel{}})
 	return s
 }
@@ -210,8 +196,8 @@ func (s *Service) stop() {
 		rc.stop()
 		running = append(running, rc)
 	}
-	for _, rt := range s.srcs {
-		rt.src.Close()
+	for _, rt := range s.chans {
+		rt.close()
 	}
 	s.mu.Unlock()
 	for _, rc := range running {
