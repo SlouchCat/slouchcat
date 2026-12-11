@@ -122,6 +122,12 @@ var binaryRoutes = map[string]binaryRoute{
 	"GET " + BasePath + genreBackdropPath:      {"scoped", appAndTV},
 
 	"GET " + BasePath + liveStreamPath: {"scoped", appAndTV},
+	// Contract 1.59.0 (concept 31 packages 4 and 6): the HLS of the browser for the app bearer only
+	// (build plan B.33), the channel logo for both apps.
+	"GET " + BasePath + liveHLSPlaylistPath: {"scoped", appOnly},
+	"GET " + BasePath + liveHLSInitPath:     {"scoped", appOnly},
+	"GET " + BasePath + liveHLSSegmentPath:  {"scoped", appOnly},
+	"GET " + BasePath + liveLogoPath:        {"scoped", appAndTV},
 }
 
 // Options configure NewHandler.
@@ -246,6 +252,10 @@ func NewHandler(o Options) http.Handler {
 		r.With(authorize).Get(adminExternalImagePath, s.getAdminExternalTitleImage)
 		r.With(authorize).Get(genreBackdropPath, s.getWishGenreBackdrop)
 		r.With(authorize).Get(liveStreamPath, s.getLiveChannelStream)
+		r.With(authorize).Get(liveHLSPlaylistPath, s.getLiveHlsPlaylist)
+		r.With(authorize).Get(liveHLSInitPath, s.getLiveHlsInit)
+		r.With(authorize).Get(liveHLSSegmentPath, s.getLiveHlsSegment)
+		r.With(authorize).Get(liveLogoPath, s.getLiveChannelLogo)
 	})
 	// The catalog names the first stage title, or the first title without a stage, when it
 	// implements heroPicker (discover.Service does); the start page's app shell then carries a

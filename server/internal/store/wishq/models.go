@@ -557,23 +557,95 @@ type LibraryRoot struct {
 }
 
 type LiveChannel struct {
-	ID           int64
+	ID            int64
+	SourceID      int64
+	SourceKey     string
+	Name          string
+	OwnName       sql.NullString
+	Number        sql.NullInt64
+	GroupTitle    sql.NullString
+	TvgID         sql.NullString
+	TvgName       sql.NullString
+	LogoUrlEnc    sql.NullString
+	LogoState     string
+	LogoHash      sql.NullString
+	HttpUserAgent sql.NullString
+	HttpReferrer  sql.NullString
+	StreamUrlEnc  string
+	Enabled       int64
+	KeepWarm      int64
+	EpgSourceID   sql.NullInt64
+	EpgChannelID  sql.NullString
+	EpgMode       string
+	Formats       sql.NullString
+	MissingSince  sql.NullInt64
+	Unplayable    sql.NullString
+	CreatedAt     int64
+}
+
+type LiveEpgChannel struct {
 	SourceID     int64
-	SourceKey    string
-	Name         string
-	StreamUrlEnc string
-	Enabled      int64
-	CreatedAt    int64
+	EpgChannelID string
+	Names        string
+}
+
+type LiveFavorite struct {
+	ProfileID int64
+	ChannelID int64
+}
+
+type LiveGrant struct {
+	ID        int64
+	SourceID  int64
+	Kind      string
+	State     string
+	Ip        string
+	Port      int64
+	Scheme    string
+	Path      string
+	SourceIp  string
+	Interface string
+	AccountID sql.NullInt64
+	DecidedAt int64
+}
+
+type LiveProgramme struct {
+	SourceID     int64
+	EpgChannelID string
+	StartMs      int64
+	StopMs       int64
+	Title        string
+	Subtitle     sql.NullString
+	Description  sql.NullString
 }
 
 type LiveSource struct {
-	ID         int64
-	Kind       string
-	Name       string
-	AddressEnc string
-	Origin     string
-	CreatedAt  int64
-	UpdatedAt  int64
+	ID                int64
+	Kind              string
+	Name              string
+	AddressEnc        sql.NullString
+	Origin            string
+	XtreamUserEnc     sql.NullString
+	XtreamPassEnc     sql.NullString
+	UserAgent         sql.NullString
+	Slots             sql.NullInt64
+	SharesSlotsWith   sql.NullInt64
+	LockMs            int64
+	OnlyHome          int64
+	DisabledGroups    string
+	DerivedFrom       sql.NullInt64
+	GuideTimezone     sql.NullString
+	SyncAt            sql.NullInt64
+	SyncResult        sql.NullString
+	FetchEtag         sql.NullString
+	FetchLastModified sql.NullString
+	XtreamStatus      sql.NullString
+	XtreamExpiresAt   sql.NullInt64
+	XtreamMaxConn     sql.NullInt64
+	XtreamActiveCons  sql.NullInt64
+	XtreamHttpOnly    int64
+	CreatedAt         int64
+	UpdatedAt         int64
 }
 
 type LiveWatchTime struct {

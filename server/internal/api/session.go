@@ -620,6 +620,10 @@ func nonNil(ids []int64) []int64 {
 // mapError turns a service error into a problem response. Handlers call it for every error they
 // do not handle themselves.
 func (p problems) mapError(w http.ResponseWriter, r *http.Request, err error) {
+	// Live TV of contract 1.59.0 (live_handlers.go), after the refusals that must win.
+	if !errors.Is(err, model.ErrSandbox) && !errors.Is(err, model.ErrNotFound) && p.writeLive(w, r, err) {
+		return
+	}
 	var verr *model.ValidationError
 	switch {
 	// First: a refusal of sandbox mode may wrap a Seerr or wish error and must never read as one.

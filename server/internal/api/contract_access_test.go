@@ -198,6 +198,12 @@ var ownerRegistry = map[string]ownerCall{
 const restoreUploadBody = "--registry\r\nContent-Disposition: form-data; name=\"file\"; filename=\"backup.tar.gz\"\r\n" +
 	"Content-Type: application/octet-stream\r\n\r\nnot a backup\r\n--registry--\r\n"
 
+// liveListUploadBody is a multipart body of createLiveSourceFile and updateLiveSourceFile: a name
+// and a list with one invented channel.
+const liveListUploadBody = "--registry\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nListe\r\n" +
+	"--registry\r\nContent-Disposition: form-data; name=\"file\"; filename=\"liste.m3u\"\r\n" +
+	"Content-Type: audio/x-mpegurl\r\n\r\n#EXTM3U\n#EXTINF:-1,Eins\nhttps://198.51.100.7/eins.ts\n\r\n--registry--\r\n"
+
 const unknownItemID = "01J0000000000000000000XXXX"
 
 var adminRegistry = map[string]adminCall{
@@ -516,6 +522,42 @@ var adminRegistry = map[string]adminCall{
 		body: `{"name":"Zwei"}`, ownerStatus: http.StatusNotFound},
 	"deleteLiveSource": {contract: "DELETE /admin/live/sources/{sourceId}", path: "/admin/live/sources/9999",
 		ownerStatus: http.StatusNotFound},
+	// Contract 1.59.0 (concept 31 packages 2 to 8): not built yet, the service answers 501
+	// not_built (server/internal/live/notbuilt_p<N>.go); the lane that builds an operation sets
+	// its real answer here.
+	"probeLiveSource": {contract: "POST /admin/live/sources/probe", path: "/admin/live/sources/probe",
+		body: `{"address":"https://198.51.100.7/liste.m3u"}`, ownerStatus: http.StatusNotImplemented},
+	"createLiveSourceFile": {contract: "POST /admin/live/sources/file", path: "/admin/live/sources/file", body: liveListUploadBody,
+		header: map[string]string{"Content-Type": "multipart/form-data; boundary=registry"}, ownerStatus: http.StatusNotImplemented},
+	"updateLiveSourceFile": {contract: "PUT /admin/live/sources/{sourceId}/file", path: "/admin/live/sources/9999/file",
+		body: liveListUploadBody, header: map[string]string{"Content-Type": "multipart/form-data; boundary=registry"},
+		ownerStatus: http.StatusNotImplemented},
+	"refreshLiveSource": {contract: "POST /admin/live/sources/{sourceId}/refresh", path: "/admin/live/sources/9999/refresh",
+		body: `{}`, ownerStatus: http.StatusNotImplemented},
+	"decideLiveGrants": {contract: "POST /admin/live/sources/{sourceId}/grants", path: "/admin/live/sources/9999/grants",
+		body: `{"kind":"multicast","decision":"grant"}`, ownerStatus: http.StatusNotImplemented},
+	"listLiveGrants": {contract: "GET /admin/live/grants", path: "/admin/live/grants", ownerStatus: http.StatusNotImplemented},
+	"revokeLiveGrant": {contract: "DELETE /admin/live/grants/{grantId}", path: "/admin/live/grants/9999",
+		ownerStatus: http.StatusNotImplemented},
+	"getLiveMulticast": {contract: "GET /admin/live/multicast", path: "/admin/live/multicast", ownerStatus: http.StatusNotImplemented},
+	"listLiveAdminChannels": {contract: "GET /admin/live/channels", path: "/admin/live/channels",
+		ownerStatus: http.StatusNotImplemented},
+	"updateLiveChannels": {contract: "PATCH /admin/live/channels", path: "/admin/live/channels",
+		body: `{"ids":[9999],"enabled":true}`, ownerStatus: http.StatusNotImplemented},
+	"updateLiveChannel": {contract: "PATCH /admin/live/channels/{channelId}", path: "/admin/live/channels/9999",
+		body: `{"name":"Drei"}`, ownerStatus: http.StatusNotImplemented},
+	"setLiveChannelEpg": {contract: "PUT /admin/live/channels/{channelId}/epg", path: "/admin/live/channels/9999/epg",
+		body: `{}`, ownerStatus: http.StatusNotImplemented},
+	"checkLiveChannel": {contract: "POST /admin/live/channels/{channelId}/check", path: "/admin/live/channels/9999/check",
+		ownerStatus: http.StatusNotImplemented},
+	"getLiveSettings": {contract: "GET /admin/live/settings", path: "/admin/live/settings", ownerStatus: http.StatusNotImplemented},
+	"updateLiveSettings": {contract: "PATCH /admin/live/settings", path: "/admin/live/settings",
+		body: `{"lingerSeconds":30}`, ownerStatus: http.StatusNotImplemented},
+	"listLiveEpg":    {contract: "GET /admin/live/epg", path: "/admin/live/epg", ownerStatus: http.StatusNotImplemented},
+	"refreshLiveEpg": {contract: "POST /admin/live/epg/refresh", path: "/admin/live/epg/refresh", ownerStatus: http.StatusNotImplemented},
+	"getLiveStatus":  {contract: "GET /admin/live/status", path: "/admin/live/status", ownerStatus: http.StatusNotImplemented},
+	"endLiveViewer": {contract: "DELETE /admin/live/status/viewers/{viewerId}", path: "/admin/live/status/viewers/9999",
+		ownerStatus: http.StatusNotImplemented},
 	"getRadioOffer": {contract: "GET /admin/radio/offer", path: "/admin/radio/offer", ownerStatus: http.StatusOK},
 	"previewRadioOffer": {contract: "POST /admin/radio/offer/preview", path: "/admin/radio/offer/preview",
 		body: `{"steps":[{"op":"chooseCountry","country":"FR"},{"op":"demarkMatching","country":"CH","q":"broken"},` +

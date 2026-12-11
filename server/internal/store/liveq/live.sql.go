@@ -57,7 +57,7 @@ func (q *Queries) DeleteOldLiveWatchTime(ctx context.Context, beforeQuarter int6
 }
 
 const getLiveSource = `-- name: GetLiveSource :one
-SELECT id, kind, name, address_enc, origin, created_at, updated_at FROM live_sources WHERE id = ?1
+SELECT id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, disabled_groups, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at FROM live_sources WHERE id = ?1
 `
 
 func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, error) {
@@ -69,6 +69,25 @@ func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, erro
 		&i.Name,
 		&i.AddressEnc,
 		&i.Origin,
+		&i.XtreamUserEnc,
+		&i.XtreamPassEnc,
+		&i.UserAgent,
+		&i.Slots,
+		&i.SharesSlotsWith,
+		&i.LockMs,
+		&i.OnlyHome,
+		&i.DisabledGroups,
+		&i.DerivedFrom,
+		&i.GuideTimezone,
+		&i.SyncAt,
+		&i.SyncResult,
+		&i.FetchEtag,
+		&i.FetchLastModified,
+		&i.XtreamStatus,
+		&i.XtreamExpiresAt,
+		&i.XtreamMaxConn,
+		&i.XtreamActiveCons,
+		&i.XtreamHttpOnly,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -76,9 +95,9 @@ func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, erro
 }
 
 const insertLiveChannel = `-- name: InsertLiveChannel :one
-INSERT INTO live_channels (source_id, source_key, name, stream_url_enc, enabled, created_at)
-VALUES (?1, 'stream', ?2, ?3, 1, ?4)
-RETURNING id, source_id, source_key, name, stream_url_enc, enabled, created_at
+INSERT INTO live_channels (source_id, source_key, name, number, stream_url_enc, enabled, created_at)
+VALUES (?1, 'stream', ?2, (SELECT coalesce(max(number), 0) + 1 FROM live_channels), ?3, 1, ?4)
+RETURNING id, source_id, source_key, name, own_name, number, group_title, tvg_id, tvg_name, logo_url_enc, logo_state, logo_hash, http_user_agent, http_referrer, stream_url_enc, enabled, keep_warm, epg_source_id, epg_channel_id, epg_mode, formats, missing_since, unplayable, created_at
 `
 
 type InsertLiveChannelParams struct {
@@ -88,7 +107,8 @@ type InsertLiveChannelParams struct {
 	Now          int64
 }
 
-// The one channel of a single address (source_key 'stream'), enabled, named like its source.
+// The one channel of a single address (source_key 'stream'), enabled, named like its source, with
+// the next free number behind the last channel (migration 00102, section 9.3).
 func (q *Queries) InsertLiveChannel(ctx context.Context, arg InsertLiveChannelParams) (LiveChannel, error) {
 	row := q.db.QueryRowContext(ctx, insertLiveChannel,
 		arg.SourceID,
@@ -102,8 +122,25 @@ func (q *Queries) InsertLiveChannel(ctx context.Context, arg InsertLiveChannelPa
 		&i.SourceID,
 		&i.SourceKey,
 		&i.Name,
+		&i.OwnName,
+		&i.Number,
+		&i.GroupTitle,
+		&i.TvgID,
+		&i.TvgName,
+		&i.LogoUrlEnc,
+		&i.LogoState,
+		&i.LogoHash,
+		&i.HttpUserAgent,
+		&i.HttpReferrer,
 		&i.StreamUrlEnc,
 		&i.Enabled,
+		&i.KeepWarm,
+		&i.EpgSourceID,
+		&i.EpgChannelID,
+		&i.EpgMode,
+		&i.Formats,
+		&i.MissingSince,
+		&i.Unplayable,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -113,12 +150,12 @@ const insertLiveSource = `-- name: InsertLiveSource :one
 
 INSERT INTO live_sources (kind, name, address_enc, origin, created_at, updated_at)
 VALUES ('stream', ?1, ?2, ?3, ?4, ?4)
-RETURNING id, kind, name, address_enc, origin, created_at, updated_at
+RETURNING id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, disabled_groups, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at
 `
 
 type InsertLiveSourceParams struct {
 	Name       string
-	AddressEnc string
+	AddressEnc sql.NullString
 	Origin     string
 	Now        int64
 }
@@ -141,6 +178,25 @@ func (q *Queries) InsertLiveSource(ctx context.Context, arg InsertLiveSourcePara
 		&i.Name,
 		&i.AddressEnc,
 		&i.Origin,
+		&i.XtreamUserEnc,
+		&i.XtreamPassEnc,
+		&i.UserAgent,
+		&i.Slots,
+		&i.SharesSlotsWith,
+		&i.LockMs,
+		&i.OnlyHome,
+		&i.DisabledGroups,
+		&i.DerivedFrom,
+		&i.GuideTimezone,
+		&i.SyncAt,
+		&i.SyncResult,
+		&i.FetchEtag,
+		&i.FetchLastModified,
+		&i.XtreamStatus,
+		&i.XtreamExpiresAt,
+		&i.XtreamMaxConn,
+		&i.XtreamActiveCons,
+		&i.XtreamHttpOnly,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -148,16 +204,17 @@ func (q *Queries) InsertLiveSource(ctx context.Context, arg InsertLiveSourcePara
 }
 
 const listLiveCatalog = `-- name: ListLiveCatalog :many
-SELECT c.id, c.source_id, c.name, c.enabled, c.stream_url_enc, s.kind AS source_kind, s.origin
+SELECT c.id, c.source_id, c.name, c.number, c.enabled, c.stream_url_enc, s.kind AS source_kind, s.origin
 FROM live_channels AS c
 JOIN live_sources AS s ON s.id = c.source_id
-ORDER BY c.name, c.id
+ORDER BY c.number IS NULL, c.number, c.id
 `
 
 type ListLiveCatalogRow struct {
 	ID           int64
 	SourceID     int64
 	Name         string
+	Number       sql.NullInt64
 	Enabled      int64
 	StreamUrlEnc string
 	SourceKind   string
@@ -165,7 +222,8 @@ type ListLiveCatalogRow struct {
 }
 
 // Every channel with its source: the in-memory catalog of package live, read at start and after every
-// change of the administration, never on the data path. Ordered by channel name, then id.
+// change of the administration, never on the data path. Ordered by channel number, then id (since
+// contract 1.59.0; a channel of package 1 always has a number, migration 00102).
 func (q *Queries) ListLiveCatalog(ctx context.Context) ([]ListLiveCatalogRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveCatalog)
 	if err != nil {
@@ -179,6 +237,7 @@ func (q *Queries) ListLiveCatalog(ctx context.Context) ([]ListLiveCatalogRow, er
 			&i.ID,
 			&i.SourceID,
 			&i.Name,
+			&i.Number,
 			&i.Enabled,
 			&i.StreamUrlEnc,
 			&i.SourceKind,
@@ -314,7 +373,7 @@ WHERE id = ?5
 
 type UpdateLiveSourceParams struct {
 	Name       string
-	AddressEnc string
+	AddressEnc sql.NullString
 	Origin     string
 	Now        int64
 	ID         int64

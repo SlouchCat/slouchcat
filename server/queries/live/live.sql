@@ -9,9 +9,10 @@ VALUES ('stream', @name, @address_enc, @origin, @now, @now)
 RETURNING *;
 
 -- name: InsertLiveChannel :one
--- The one channel of a single address (source_key 'stream'), enabled, named like its source.
-INSERT INTO live_channels (source_id, source_key, name, stream_url_enc, enabled, created_at)
-VALUES (@source_id, 'stream', @name, @stream_url_enc, 1, @now)
+-- The one channel of a single address (source_key 'stream'), enabled, named like its source, with
+-- the next free number behind the last channel (migration 00102, section 9.3).
+INSERT INTO live_channels (source_id, source_key, name, number, stream_url_enc, enabled, created_at)
+VALUES (@source_id, 'stream', @name, (SELECT coalesce(max(number), 0) + 1 FROM live_channels), @stream_url_enc, 1, @now)
 RETURNING *;
 
 -- name: GetLiveSource :one
@@ -40,11 +41,12 @@ ORDER BY s.name, s.id;
 
 -- name: ListLiveCatalog :many
 -- Every channel with its source: the in-memory catalog of package live, read at start and after every
--- change of the administration, never on the data path. Ordered by channel name, then id.
-SELECT c.id, c.source_id, c.name, c.enabled, c.stream_url_enc, s.kind AS source_kind, s.origin
+-- change of the administration, never on the data path. Ordered by channel number, then id (since
+-- contract 1.59.0; a channel of package 1 always has a number, migration 00102).
+SELECT c.id, c.source_id, c.name, c.number, c.enabled, c.stream_url_enc, s.kind AS source_kind, s.origin
 FROM live_channels AS c
 JOIN live_sources AS s ON s.id = c.source_id
-ORDER BY c.name, c.id;
+ORDER BY c.number IS NULL, c.number, c.id;
 
 -- name: LiveViewerRights :many
 -- The recheck of running streams (every 60 s, one query for all): per login session of ids that is

@@ -21,7 +21,7 @@ type channel struct {
 // whole, never changed.
 type catalog struct {
 	byID map[int64]*channel
-	list []model.LiveChannel // the enabled channels, ordered by name, then id
+	list []model.LiveChannel // the enabled channels, ordered by number, then id
 }
 
 // reload reads the channels and their sources, replaces the catalog and brings the receivers in
@@ -46,7 +46,7 @@ func (s *Service) reload(ctx context.Context) error {
 		c := &channel{id: row.ID, sourceID: row.SourceID, name: row.Name, enabled: row.Enabled == 1}
 		next.byID[c.id] = c
 		if c.enabled {
-			next.list = append(next.list, model.LiveChannel{ID: c.id, Name: c.name})
+			next.list = append(next.list, model.LiveChannel{ID: c.id, Name: c.name, Number: int(row.Number.Int64)})
 		}
 	}
 

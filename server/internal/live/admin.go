@@ -57,7 +57,7 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	var ch liveq.LiveChannel
 	err = s.tx(ctx, func(q *liveq.Queries) error {
 		var err error
-		if src, err = q.InsertLiveSource(ctx, liveq.InsertLiveSourceParams{Name: name, AddressEnc: enc, Origin: origin, Now: now}); err != nil {
+		if src, err = q.InsertLiveSource(ctx, liveq.InsertLiveSourceParams{Name: name, AddressEnc: sql.NullString{String: enc, Valid: true}, Origin: origin, Now: now}); err != nil {
 			return fmt.Errorf("insert source: %w", err)
 		}
 		if ch, err = q.InsertLiveChannel(ctx, liveq.InsertLiveChannelParams{SourceID: src.ID, Name: name, StreamUrlEnc: enc, Now: now}); err != nil {
@@ -84,7 +84,7 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 	if err != nil {
 		return model.LiveSource{}, fmt.Errorf("live: get source: %w", err)
 	}
-	name, enc, origin := old.Name, old.AddressEnc, old.Origin
+	name, enc, origin := old.Name, old.AddressEnc.String, old.Origin
 	newName, newAddress := name, ""
 	if in.Name != nil {
 		newName = *in.Name
@@ -105,7 +105,7 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 	}
 	var channelID int64
 	err = s.tx(ctx, func(q *liveq.Queries) error {
-		n, err := q.UpdateLiveSource(ctx, liveq.UpdateLiveSourceParams{Name: name, AddressEnc: enc, Origin: origin, Now: s.now().UnixMilli(), ID: sourceID})
+		n, err := q.UpdateLiveSource(ctx, liveq.UpdateLiveSourceParams{Name: name, AddressEnc: sql.NullString{String: enc, Valid: true}, Origin: origin, Now: s.now().UnixMilli(), ID: sourceID})
 		if err != nil {
 			return fmt.Errorf("update source: %w", err)
 		}
@@ -201,8 +201,13 @@ func (s *Service) addressProblem(ctx context.Context, address string) string {
 // sourceOut builds the administration's view of a source with its runtime state.
 func (s *Service) sourceOut(id int64, name, origin string, channelID, createdAt int64) model.LiveSource {
 	st, p := s.sourceState(id, channelID)
+	// A single address of package 1 has one channel and one reception slot (section 6.4); the
+	// fields of packages 2 to 8 keep their defaults until those packages store them.
 	out := model.LiveSource{ID: id, Kind: model.LiveSourceStream, Name: name, Origin: origin, ChannelID: channelID,
-		State: string(st), CreatedAt: time.UnixMilli(createdAt)}
+		State: string(st), CreatedAt: time.UnixMilli(createdAt), Slots: 1, ChannelCount: 1, UserAgent: s.o.userAgent}
+	if st == stateReceiving || st == stateRecovering {
+		out.SlotsInUse = 1
+	}
 	if st == stateDisturbed {
 		out.Problem = string(p)
 	}

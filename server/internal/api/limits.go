@@ -41,6 +41,8 @@ var largeBodies = map[string]int64{
 	http.MethodPut + " " + BasePath + radioLogoUploadPath:           MaxImageUploadBodyBytes,
 	http.MethodPost + " " + BasePath + "/admin/radio/offer/preview": MaxRadioOfferBodyBytes,
 	http.MethodPost + " " + BasePath + "/admin/radio/offer/apply":   MaxRadioOfferBodyBytes,
+	http.MethodPost + " " + BasePath + liveSourceFilePath:           MaxLiveListBodyBytes,
+	http.MethodPut + " " + BasePath + liveSourceUpdateFilePath:      MaxLiveListBodyBytes,
 }
 
 // bodyLimit returns the larger limit of the route ("METHOD path") from largeBodies, 0 when it has

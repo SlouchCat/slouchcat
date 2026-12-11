@@ -730,7 +730,8 @@ type RadioService interface {
 // viewer side reads only the in-memory catalog and the rights the session carries (K31-N-02); a
 // failed check of the order of section 5.8 is model.ErrNotFound, never another code.
 type LiveService interface {
-	// ListChannels returns the enabled channels, ordered by name, then id. Without the right of the
+	// ListChannels returns the enabled channels, ordered by name, then id (since contract 1.59.0
+	// by number, then id; the handler takes the groups in this order). Without the right of the
 	// account and of the profile (Account.LiveTV, Profile.LiveTV): model.ErrNotFound.
 	ListChannels(ctx context.Context, session model.Session) ([]model.LiveChannel, error)
 	// ServeStream answers getLiveChannelStream. Before the first byte it writes nothing and returns
@@ -755,6 +756,83 @@ type LiveService interface {
 	// DeleteSource removes the source and its channel and ends a running reception;
 	// model.ErrNotFound for an unknown one.
 	DeleteSource(ctx context.Context, sourceID int64) error
+
+	// Contract 1.59.0 (concept 31 packages 2 to 8). Until a lane builds an operation it answers
+	// model.ErrLiveNotBuilt (501 not_built, server/internal/live/notbuilt_p<N>.go).
+
+	// Viewers. The binary handlers check like ServeStream (404 when a check of 5.8 fails) and
+	// write the answer themselves once admitted.
+	// ServeHLSPlaylist answers getLiveHlsPlaylist: model.ErrNotFound, model.ErrLiveSlotsBusy (also
+	// *model.LiveSlotsBusyError), model.ErrSandbox, *model.WatchLimitError,
+	// *model.StreamLimitError, model.ErrLiveConversionsBusy, model.ErrLiveNotPlayable,
+	// model.ErrLiveTooManyRequests, model.ErrLiveNoSignal (package 4).
+	ServeHLSPlaylist(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64) error
+	// ServeHLSInit answers getLiveHlsInit; an unknown generation is model.ErrNotFound (package 4).
+	ServeHLSInit(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64, gen int) error
+	// ServeHLSSegment answers getLiveHlsSegment; a segment outside the window is model.ErrNotFound,
+	// a used up watch time *model.WatchLimitError (package 4).
+	ServeHLSSegment(w http.ResponseWriter, r *http.Request, session model.Session, channelID, n int64) error
+	// ServeLogo answers getLiveChannelLogo from the cache; without a logo model.ErrNotFound, never a
+	// request to the provider (package 6).
+	ServeLogo(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64) error
+	// Guide answers getLiveGuide: the programmes per channel of ListChannels in the window;
+	// model.ErrNotFound without the right, *model.ValidationError on from and hours (package 6).
+	Guide(ctx context.Context, session model.Session, window model.LiveGuideWindow) ([]model.LiveGuideChannel, error)
+	// PutFavorite and DeleteFavorite mark and unmark a channel for the active profile, idempotent;
+	// model.ErrNotFound for a channel the profile may not watch (package 8).
+	PutFavorite(ctx context.Context, session model.Session, channelID int64) error
+	DeleteFavorite(ctx context.Context, session model.Session, channelID int64) error
+
+	// Administration (x-visibility admin). session is the administrator's, for the rate limit and
+	// the log of a probe and for who decided a grant.
+	// Probe tells what an input is without storing it: *model.LiveProbeError,
+	// *model.ValidationError (address), model.ErrLiveSlotsBusy, model.ErrSandbox,
+	// model.ErrLiveTooManyRequests after 10 probes a minute (package 3, Xtream and HLS 5, guide 6).
+	Probe(ctx context.Context, session model.Session, address string) (model.LiveProbe, error)
+	// CreateSourceFile stores a list from an uploaded file; *model.ValidationError (name, file),
+	// *model.LiveProbeError (package 3).
+	CreateSourceFile(ctx context.Context, in model.LiveSourceFile) (model.LiveSource, error)
+	// UpdateSourceFile syncs a list from a file with a new version; model.ErrNotFound,
+	// *model.ValidationError (file not_a_file_source), *model.LiveProbeError (package 3).
+	UpdateSourceFile(ctx context.Context, sourceID int64, in model.LiveSourceFile) (model.LiveSyncResult, error)
+	// RefreshSource syncs a list or a login by hand; model.ErrNotFound, model.ErrSandbox,
+	// *model.LiveProbeError (not_syncable answers 409) (package 3, Xtream 5).
+	RefreshSource(ctx context.Context, sourceID int64, force bool) (model.LiveSyncResult, error)
+	// ListAdminChannels lists every channel by number, then id, narrowed by filter (package 3,
+	// search and filter 8).
+	ListAdminChannels(ctx context.Context, filter model.LiveAdminChannelFilter) ([]model.LiveAdminChannel, error)
+	// UpdateChannel changes the set fields; model.ErrNotFound, *model.ValidationError,
+	// *model.LiveFieldError (number_taken, keep_warm_exceeds_slots) (package 3).
+	UpdateChannel(ctx context.Context, channelID int64, in model.LiveChannelInput) (model.LiveAdminChannel, error)
+	// UpdateChannels switches several channels and returns how many changed; unknown ids are
+	// skipped; *model.LiveFieldError (keep_warm_exceeds_slots) (package 3).
+	UpdateChannels(ctx context.Context, in model.LiveChannelsInput) (int, error)
+	// Settings and UpdateSettings read and change the settings; *model.ValidationError (package 3,
+	// conversions 4, home networks 8).
+	Settings(ctx context.Context) (model.LiveSettings, error)
+	UpdateSettings(ctx context.Context, in model.LiveSettingsInput) (model.LiveSettings, error)
+	// ListGrants returns the open proposals and the decided grants (package 2).
+	ListGrants(ctx context.Context) (model.LiveGrantOverview, error)
+	// DecideGrants grants or refuses the open proposal of one kind of a source; model.ErrNotFound,
+	// *model.ValidationError (kind no_proposal, interface unknown_interface) (package 2).
+	DecideGrants(ctx context.Context, session model.Session, sourceID int64, decision model.LiveGrantDecision) error
+	// RevokeGrant removes a grant and ends what needs it; model.ErrNotFound (package 2).
+	RevokeGrant(ctx context.Context, grantID int64) error
+	// Multicast reports the companion and its interfaces (package 2).
+	Multicast(ctx context.Context) (model.LiveMulticast, error)
+	// ListEpg returns the programme sources, the counts and the suggestions (package 6).
+	ListEpg(ctx context.Context) (model.LiveEpgOverview, error)
+	// SetChannelEpg maps a channel by hand (both zero: «Keine»); model.ErrNotFound,
+	// *model.ValidationError (package 6).
+	SetChannelEpg(ctx context.Context, channelID int64, mapping model.LiveEpgMapping) (model.LiveAdminChannel, error)
+	// RefreshEpg starts the job live.epg.load (package 6).
+	RefreshEpg(ctx context.Context) error
+	// Status returns the overview of the administration (package 8).
+	Status(ctx context.Context) (model.LiveStatus, error)
+	// EndViewer ends the stream of a viewer; model.ErrNotFound (package 8).
+	EndViewer(ctx context.Context, viewerID int64) error
+	// CheckChannel queues a check of a channel; model.ErrNotFound, model.ErrSandbox (package 8).
+	CheckChannel(ctx context.Context, channelID int64) (model.LiveChannelCheck, error)
 
 	// Session hooks, called where the radio's are (logout, profile switch, a removed device, a
 	// deleted account) and when the right is taken away: each ends the running streams concerned at
