@@ -36,6 +36,7 @@ func (s *Service) ListEpg(ctx context.Context) (model.LiveEpgOverview, error) {
 			Channels: int(byID[r.ID].Channels), Programmes: int(byID[r.ID].Programmes)}
 		if r.SyncAt.Valid {
 			src.LastFetch = &model.LiveSyncState{At: time.UnixMilli(r.SyncAt.Int64), Result: r.SyncResult.String}
+			s.withGuideProblem(r.ID, src.LastFetch)
 		}
 		out.Sources = append(out.Sources, src)
 	}

@@ -161,7 +161,7 @@ func (s *Service) LoadGuides(ctx context.Context, byHand bool) error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			s.markGuide(ctx, r, model.LiveSyncFailed, nil)
+			s.markGuideFailed(ctx, r, guideErrorClass(err))
 			failed = append(failed, fmt.Sprintf("source %d: %s", r.ID, guideErrorClass(err)))
 			continue
 		}
@@ -171,7 +171,7 @@ func (s *Service) LoadGuides(ctx context.Context, byHand bool) error {
 		}
 		loads = append(loads, l)
 		if l.guide, err = l.file.Read(ctx, l.opts); err != nil {
-			s.markGuide(ctx, r, model.LiveSyncFailed, nil)
+			s.markGuideFailed(ctx, r, guideErrorClass(err))
 			failed = append(failed, fmt.Sprintf("source %d: %s", r.ID, guideErrorClass(err)))
 			l.guide = nil
 			continue
@@ -191,7 +191,7 @@ func (s *Service) LoadGuides(ctx context.Context, byHand bool) error {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			s.markGuide(ctx, l.row, model.LiveSyncFailed, nil)
+			s.markGuideFailed(ctx, l.row, guideErrorClass(err))
 			failed = append(failed, fmt.Sprintf("source %d: %s", l.row.ID, guideErrorClass(err)))
 			continue
 		}
@@ -210,18 +210,19 @@ func (s *Service) LoadGuides(ctx context.Context, byHand bool) error {
 	return nil
 }
 
-// guideErrorClass names the class of a failed load, never a text of the other side (K31-S-01).
+// guideErrorClass names the class of a failed load (contract LiveGuideProblem), never a text of
+// the other side (K31-S-01).
 func guideErrorClass(err error) string {
 	var status *source.StatusError
 	switch {
 	case errors.Is(err, source.ErrAuthRejected):
 		return model.LiveProbeLoginFailed
 	case errors.As(err, &status):
-		return "http_status"
+		return model.LiveGuideProblemHTTPStatus
 	case errors.Is(err, epg.ErrTooLarge):
-		return "too_large"
+		return model.LiveGuideProblemTooLarge
 	case errors.Is(err, epg.ErrTruncated):
-		return "truncated"
+		return model.LiveGuideProblemTruncated
 	case errors.Is(err, epg.ErrSyntax), errors.Is(err, epg.ErrGzip):
 		return model.LiveProbeNotTVData
 	case errors.Is(err, netguard.ErrRefused):
@@ -291,8 +292,53 @@ func (s *Service) fetchGuide(ctx context.Context, r liveq.ListLiveGuideSourcesRo
 		lm: resp.Header.Get("Last-Modified")}, nil
 }
 
-// markGuide stores the result of a load; l, if not nil, brings the validators of the answer.
+// guideFailure is the class of the last failed load of a programme source and since when its
+// loads fail.
+type guideFailure struct {
+	class string
+	since time.Time
+}
+
+// markGuideFailed stores a failed load with its class; the administration shows the class
+// (listLiveSources, listLiveEpg, getLiveStatus), never a text of the other side or the address.
+func (s *Service) markGuideFailed(ctx context.Context, r liveq.ListLiveGuideSourcesRow, class string) {
+	s.mu.Lock()
+	f, ok := s.guideFail[r.ID]
+	if !ok {
+		f.since = s.now()
+	}
+	f.class = class
+	s.guideFail[r.ID] = f
+	s.mu.Unlock()
+	s.markGuide(ctx, r, model.LiveSyncFailed, nil)
+}
+
+// guideFailureOf returns the class of the last failed load of a programme source, if any.
+func (s *Service) guideFailureOf(id int64) (guideFailure, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f, ok := s.guideFail[id]
+	return f, ok
+}
+
+// withGuideProblem adds the class of the last failed load to the sync state of a programme source.
+func (s *Service) withGuideProblem(id int64, st *model.LiveSyncState) {
+	if st == nil || st.Result != model.LiveSyncFailed {
+		return
+	}
+	if f, ok := s.guideFailureOf(id); ok {
+		st.Problem = f.class
+	}
+}
+
+// markGuide stores the result of a load; l, if not nil, brings the validators of the answer. A
+// result other than failed clears the class of an earlier failure.
 func (s *Service) markGuide(ctx context.Context, r liveq.ListLiveGuideSourcesRow, result string, l *guideLoad) {
+	if result != model.LiveSyncFailed {
+		s.mu.Lock()
+		delete(s.guideFail, r.ID)
+		s.mu.Unlock()
+	}
 	p := liveq.SetLiveGuideFetchParams{FetchEtag: r.FetchEtag, FetchLastModified: r.FetchLastModified,
 		SyncAt: sql.NullInt64{Int64: s.now().UnixMilli(), Valid: true}, SyncResult: sql.NullString{String: result, Valid: true}, ID: r.ID}
 	if l != nil {

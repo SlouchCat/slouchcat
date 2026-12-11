@@ -778,7 +778,12 @@ func toLiveSyncState(st *model.LiveSyncState) *gen.LiveSyncState {
 	if st == nil {
 		return nil
 	}
-	return &gen.LiveSyncState{At: st.At.UTC(), Result: gen.LiveSyncStateResult(st.Result)}
+	out := &gen.LiveSyncState{At: st.At.UTC(), Result: gen.LiveSyncStateResult(st.Result)}
+	if st.Problem != "" {
+		p := gen.LiveGuideProblem(st.Problem)
+		out.Problem = &p
+	}
+	return out
 }
 
 func toLiveProgrammeBrief(p *model.LiveProgrammeBrief) *gen.LiveProgrammeBrief {

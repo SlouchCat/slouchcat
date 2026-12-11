@@ -197,7 +197,22 @@ type LiveSource struct {
 type LiveSyncState struct {
 	At     time.Time
 	Result string // LiveSync*
+	// Problem is the class of a failed load of programme data (LiveGuideProblem*); "" otherwise.
+	Problem string
 }
+
+// Classes of a failed load of programme data (contract LiveGuideProblem) beyond the probe codes
+// (LiveProbeUnreachable, LiveProbeTimeout, LiveProbeLocalNotAllowed, LiveProbeLoginFailed,
+// LiveProbeNotTVData), which keep their names.
+const (
+	LiveGuideProblemHTTPStatus = "http_status"
+	LiveGuideProblemTooLarge   = "too_large"
+	LiveGuideProblemTruncated  = "truncated"
+)
+
+// LiveStatusGuideFailed is the overview problem of a programme source whose last load failed
+// (contract LiveStatusProblem.kind); its detail is the class.
+const LiveStatusGuideFailed = "guide_failed"
 
 // Results of a sync (contract LiveSyncState.result).
 const (

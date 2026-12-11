@@ -15036,7 +15036,23 @@ export interface components {
              * @enum {string}
              */
             result: "ok" | "unchanged" | "refused" | "failed";
+            /**
+             * @description Since contract 1.59.0 (concept 31 section 13.2). Only for a programme source (kind `guide`)
+             *     whose last load failed (`result` `failed`): the class of the failure. Absent after a restart of
+             *     the server until the next load.
+             */
+            problem?: components["schemas"]["LiveGuideProblem"];
         };
+        /**
+         * @description Since contract 1.59.0 (concept 31 sections 13.2, K31-S-06). The class of a failed load of programme
+         *     data; never a text of the other side and never the address. `unreachable` (no connection),
+         *     `timeout` (the load took too long), `local_not_allowed` (the address or a redirect leads to a
+         *     local address without a grant), `login_failed` (401 or 403), `http_status` (another error
+         *     status), `too_large` (more than the limit, packed or unpacked), `truncated` (the file does not
+         *     end with `</tv>`), `not_tv_data` (no readable XMLTV data).
+         * @enum {string}
+         */
+        LiveGuideProblem: "unreachable" | "timeout" | "local_not_allowed" | "login_failed" | "http_status" | "too_large" | "truncated" | "not_tv_data";
         /**
          * @description Since contract 1.59.0 (concept 31 package 5, sections 10.1 to 10.3). The state of an Xtream login;
          *     the password never appears.
@@ -15503,6 +15519,11 @@ export interface components {
              *     It has no `sourceId`; `channels` counts the channels «Nur im Heimnetz»; `since` is the
              *     first such request after an hour without one. Neither the address of the device nor a
              *     header value is reported.
+             *
+             *     Since contract 1.59.0 (concept 31 section 13.2): `guide_failed` (the last load of a programme
+             *     source failed). `sourceId` is the programme source, `detail` the class of the failure (a
+             *     `LiveGuideProblem` value), `channels` the enabled channels that follow its programme data,
+             *     `since` the first failed load after the last good one.
              */
             kind: string;
             /** Format: date-time */
