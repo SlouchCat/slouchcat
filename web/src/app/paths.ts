@@ -55,6 +55,8 @@ export const paths = {
   adminPodcast: (id: string) => `/admin/podcasts/${encodeURIComponent(id)}`,
   /** Webradio in the administration (concept 16, 11): catalog, relays, stations, settings. */
   adminRadio: '/admin/radio',
+  /** Live TV in the administration (concept 31 package 1): the TV sources. */
+  adminTv: '/admin/tv',
   /** Discover and curation (M7). */
   search: '/search',
   watchlist: '/watchlist',

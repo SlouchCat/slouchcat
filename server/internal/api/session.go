@@ -550,6 +550,17 @@ func (s *server) ratingSystem(ctx context.Context) *gen.RatingSystem {
 	return &out
 }
 
+// liveTV is SessionInfo.liveTv (contract 1.58.0, concept 31 section 14): the live service decides
+// from the rights the session carries and its in-memory catalog (rule 12). False without the
+// service, absent without an active profile.
+func (s *server) liveTV(session model.Session) *bool {
+	if !session.HasProfile() {
+		return nil
+	}
+	on := s.opts.Live != nil && s.opts.Live.Enabled(session)
+	return &on
+}
+
 func toSessionInfo(s model.Session) gen.SessionInfo {
 	info := gen.SessionInfo{Account: toAccount(s.Account)}
 	if s.HasProfile() {
@@ -566,7 +577,7 @@ func toAccount(a model.Account) gen.Account {
 	}
 	return gen.Account{
 		Id: a.ID, Email: types.Email(a.Email), Role: role, IsOwner: a.IsOwner, MaxRating: a.MaxRating,
-		AllLibraries: a.AllLibraries, LibraryIds: nonNil(a.LibraryIDs),
+		AllLibraries: a.AllLibraries, LibraryIds: nonNil(a.LibraryIDs), LiveTv: &a.LiveTV,
 	}
 }
 
@@ -575,7 +586,7 @@ func toProfile(p model.Profile) gen.Profile {
 		Id: p.ID, Name: p.Name, MaxRating: p.MaxRating, Language: gen.Language(p.Language),
 		AllLibraries: p.AllLibraries, LibraryIds: nonNil(p.LibraryIDs), HasPin: p.HasPin, HasOfflinePin: p.HasOfflinePin,
 		IsPrimary: p.IsPrimary, Limits: toPlaybackLimits(p.Limits), EffectiveLimits: toEffectiveLimits(p.Effective),
-		CanRequest:     &p.CanRequest,
+		CanRequest: &p.CanRequest, LiveTv: &p.LiveTV,
 		AudioLanguages: nonNilStrings(p.Prefs.AudioLanguages), SubtitleMode: gen.SubtitleMode(p.Prefs.SubtitleMode),
 		SubtitleLanguages: nonNilStrings(p.Prefs.SubtitleLanguages),
 	}
@@ -718,6 +729,10 @@ func (p problems) mapError(w http.ResponseWriter, r *http.Request, err error) {
 			ext["maxStreams"], ext["activeStreams"] = sl.MaxStreams, sl.ActiveStreams
 		}
 		p.writeExtended(w, r, http.StatusConflict, "stream_limit_reached", "The profile already runs as many streams as it may.", ext)
+	case errors.Is(err, model.ErrLiveSlotsBusy):
+		p.write(w, r, http.StatusConflict, "live_slots_busy", "No reception slot is free for this channel; watch a channel that is already received, or try again later.")
+	case errors.Is(err, model.ErrLiveNoSignal):
+		p.write(w, r, http.StatusServiceUnavailable, "live_no_signal", "The channel delivers no picture right now.")
 	case errors.Is(err, model.ErrRadioCapacity):
 		ext := map[string]int{}
 		var rc *model.RadioCapacityError

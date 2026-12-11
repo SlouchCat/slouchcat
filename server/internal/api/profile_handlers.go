@@ -87,7 +87,11 @@ func (s *server) SelectProfile(ctx context.Context, req gen.SelectProfileRequest
 			return s.problem(ctx, err), nil
 		}
 	}
-	return sessionSwitched{session: switched, update: s.updateNotice(ctx, switched), pending: s.setupPending(ctx, switched),
+	// And the TV streams of the previous profile (concept 31 section 14).
+	if s.opts.Live != nil {
+		s.opts.Live.EndSession(ctx, session.ID)
+	}
+	return sessionSwitched{session: switched, update: s.updateNotice(ctx, switched), pending: s.setupPending(ctx, switched), live: s.liveTV(switched),
 		rating: s.ratingSystem(ctx)}, nil
 }
 
@@ -115,7 +119,7 @@ func (s *server) CreateProfile(ctx context.Context, req gen.CreateProfileRequest
 	b := deref(req.Body)
 	in := model.ProfileInput{
 		Name: &b.Name, MaxRating: ratingPtr(b.MaxRating), Language: languagePtr(b.Language), Accent: accentPtr(b.Accent),
-		AllLibraries: b.AllLibraries, LibraryIDs: b.LibraryIds, PIN: b.Pin, Limits: fromPlaybackLimits(b.Limits), CanRequest: b.CanRequest,
+		AllLibraries: b.AllLibraries, LibraryIDs: b.LibraryIds, PIN: b.Pin, Limits: fromPlaybackLimits(b.Limits), CanRequest: b.CanRequest, LiveTV: b.LiveTv,
 		AudioLanguages: b.AudioLanguages, SubtitleMode: subtitleModePtr(b.SubtitleMode), SubtitleLanguages: b.SubtitleLanguages,
 	}
 	p, err := svc.CreateProfile(ctx, session, in)
@@ -133,7 +137,7 @@ func (s *server) UpdateProfile(ctx context.Context, req gen.UpdateProfileRequest
 	b := deref(req.Body)
 	in := model.ProfileInput{
 		Name: b.Name, MaxRating: ratingPtr(b.MaxRating), Language: languagePtr(b.Language), MetadataLanguage: b.MetadataLanguage,
-		Accent: accentPtr(b.Accent), AllLibraries: b.AllLibraries, LibraryIDs: b.LibraryIds, Limits: fromPlaybackLimits(b.Limits), CanRequest: b.CanRequest,
+		Accent: accentPtr(b.Accent), AllLibraries: b.AllLibraries, LibraryIDs: b.LibraryIds, Limits: fromPlaybackLimits(b.Limits), CanRequest: b.CanRequest, LiveTV: b.LiveTv,
 		AudioLanguages: b.AudioLanguages, SubtitleMode: subtitleModePtr(b.SubtitleMode), SubtitleLanguages: b.SubtitleLanguages,
 	}
 	p, err := svc.UpdateProfile(ctx, session, req.Id, in)
@@ -142,6 +146,10 @@ func (s *server) UpdateProfile(ctx context.Context, req gen.UpdateProfileRequest
 	}
 	if err := s.recheckStreams(ctx); err != nil {
 		return s.problem(ctx, err), nil
+	}
+	// A switched-off TV right ends the profile's TV streams at once (concept 31 section 14).
+	if s.opts.Live != nil && !p.LiveTV {
+		s.opts.Live.EndProfile(ctx, p.ID)
 	}
 	return gen.UpdateProfile200JSONResponse(toProfile(p)), nil
 }
@@ -157,6 +165,10 @@ func (s *server) DeleteProfile(ctx context.Context, req gen.DeleteProfileRequest
 	}
 	if err := svc.DeleteProfile(ctx, session, req.Id, end); err != nil {
 		return s.problem(ctx, err), nil
+	}
+	// The TV streams of the deleted profile end as well (concept 31 section 14).
+	if s.opts.Live != nil {
+		s.opts.Live.EndProfile(ctx, req.Id)
 	}
 	return gen.DeleteProfile204Response{}, nil
 }

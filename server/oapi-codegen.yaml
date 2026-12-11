@@ -47,3 +47,5 @@ output-options:
     - getExternalTitleImage
     - getAdminExternalTitleImage
     - getWishGenreBackdrop
+    # Live TV (concept 31 package 1, contract 1.58.0): the long MPEG-TS response of a channel.
+    - getLiveChannelStream

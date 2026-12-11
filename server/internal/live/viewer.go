@@ -1,0 +1,193 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/ts"
+)
+
+// Bounds and deadlines of a viewer (build plan D.2).
+const (
+	// copyChunk is the buffer a fetch copies through, the only per-viewer memory.
+	copyChunk = 64 << 10
+	// writeDeadline is the deadline of every write to the device: whoever takes nothing for this
+	// long has fallen out of the ring anyway (5.4).
+	writeDeadline = ringSpan
+	// keepAliveEvery: during silence each viewer gets one stuffing packet per interval, so neither
+	// the device's nor a reverse proxy's read deadline runs out while the server reconnects (5.4).
+	keepAliveEvery = time.Second
+	// coldStartWait bounds the wait of a new viewer for a start point.
+	coldStartWait = 10 * time.Second
+)
+
+// Errors that end a viewer.
+var (
+	// errGeneration: the stream started a new generation; the fetch ends cleanly and the device
+	// fetches again (5.7).
+	errGeneration = errors.New("live: the stream started a new generation")
+	// errOverrun: the ring overtook the viewer's read pointer (a slow viewer, 5.4).
+	errOverrun = errors.New("live: the viewer fell out of the ring")
+	// errNoSignal: no start point within coldStartWait.
+	errNoSignal = errors.New("live: no start point in time")
+	// errNoDeadline: the response writer cannot take a write deadline, so a hanging device could
+	// hold the fetch for ever; the fetch is refused rather than served without one.
+	errNoDeadline = errors.New("live: the response writer has no write deadline")
+)
+
+var copyPool = sync.Pool{New: func() any { return new([copyChunk]byte) }}
+
+// viewer is one fetch of a channel: a read pointer into the ring of its reception. It has no
+// goroutine and no buffer of its own; the goroutine of the HTTP request reads through it. A
+// viewer is used by one goroutine.
+type viewer struct {
+	r        *ring
+	gen      uint64
+	pos      uint64
+	started  bool
+	tables   bool // the table prefix was sent
+	timer    *time.Timer
+	closed   bool
+	byServer bool // the server ended the fetch (generation, overrun): the device comes back at once
+	release  func(byServer bool)
+}
+
+// waitStart waits until the ring holds a start point, at most coldStartWait. Until then the viewer
+// follows new generations. It returns errNoSignal when the time runs out, the reception's error
+// when it ended.
+func (v *viewer) waitStart(ctx context.Context) error {
+	if v.started {
+		return nil
+	}
+	t := time.NewTimer(coldStartWait)
+	defer t.Stop()
+	for {
+		v.r.mu.RLock()
+		if v.r.ended {
+			err := v.r.err
+			v.r.mu.RUnlock()
+			return err
+		}
+		v.gen = v.r.gen
+		if sp, ok := v.r.startLocked(); ok {
+			v.pos, v.started = sp, true
+		}
+		ch := v.r.changed
+		v.r.mu.RUnlock()
+		if v.started {
+			return nil
+		}
+		select {
+		case <-ch:
+		case <-t.C:
+			return errNoSignal
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+}
+
+// read copies the next data into p, which must hold at least copyChunk bytes: first the tables,
+// then whole packets from the read pointer. Without data for keepAliveEvery it returns one stuffing
+// packet with data false. It returns errGeneration, errOverrun, the reception's error or the
+// context's error when the fetch must end.
+func (v *viewer) read(ctx context.Context, p []byte) (n int, data bool, err error) {
+	if len(p) < copyChunk {
+		return 0, false, fmt.Errorf("live: read buffer of %d bytes, want %d", len(p), copyChunk)
+	}
+	if err := v.waitStart(ctx); err != nil {
+		return 0, false, err
+	}
+	if v.timer == nil {
+		v.timer = time.NewTimer(keepAliveEvery)
+	}
+	for {
+		if err := ctx.Err(); err != nil {
+			return 0, false, err
+		}
+		v.r.mu.RLock()
+		switch {
+		case v.r.ended:
+			err = v.r.err
+		case v.r.gen != v.gen:
+			err = errGeneration
+		case v.pos < v.r.tail:
+			err = errOverrun
+		}
+		if err != nil {
+			v.r.mu.RUnlock()
+			v.byServer = errors.Is(err, errGeneration) || errors.Is(err, errOverrun)
+			return 0, false, err
+		}
+		if !v.tables {
+			n = copy(p, v.r.tables)
+			v.tables = true
+		}
+		k, next := v.r.copyLocked(p[n:], v.pos)
+		v.pos = next
+		n += k
+		ch := v.r.changed
+		v.r.mu.RUnlock()
+		if n > 0 {
+			v.timer.Reset(keepAliveEvery)
+			return n, true, nil
+		}
+		select {
+		case <-ch:
+		case <-v.timer.C:
+			v.timer.Reset(keepAliveEvery)
+			null := ts.NullPacket()
+			return copy(p, null[:]), false, nil
+		case <-ctx.Done():
+			return 0, false, ctx.Err()
+		}
+	}
+}
+
+// serve copies the viewer to w until it ends: every write has writeDeadline (a device that takes
+// nothing is cut off after it) and is flushed at once. onData, if not nil, gets the bytes of
+// channel data written (keep-alives excluded). serve returns why it ended.
+func (v *viewer) serve(ctx context.Context, w http.ResponseWriter, onData func(n int)) error {
+	rc := http.NewResponseController(w)
+	buf := copyPool.Get().(*[copyChunk]byte) //nolint:forcetypeassert // the pool holds only buffers
+	defer copyPool.Put(buf)
+	for {
+		n, data, err := v.read(ctx, buf[:])
+		if err != nil {
+			return err
+		}
+		if err := rc.SetWriteDeadline(time.Now().Add(writeDeadline)); err != nil {
+			if errors.Is(err, http.ErrNotSupported) {
+				return errNoDeadline
+			}
+			return err
+		}
+		if _, err := w.Write(buf[:n]); err != nil {
+			return fmt.Errorf("live: write to the device: %w", err)
+		}
+		if err := rc.Flush(); err != nil {
+			return fmt.Errorf("live: flush to the device: %w", err)
+		}
+		if data && onData != nil {
+			onData(n)
+		}
+	}
+}
+
+// close ends the viewer and detaches it from its reception. It is safe to call twice.
+func (v *viewer) close() {
+	if v.closed {
+		return
+	}
+	v.closed = true
+	if v.timer != nil {
+		v.timer.Stop()
+	}
+	if v.release != nil {
+		v.release(v.byServer)
+	}
+}

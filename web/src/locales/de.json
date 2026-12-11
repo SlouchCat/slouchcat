@@ -780,7 +780,8 @@
     },
     "wishes": "Wünsche",
     "wishesLabel_one": "{{name}}, {{count}} offener Wunsch",
-    "wishesLabel_other": "{{name}}, {{count}} offene Wünsche"
+    "wishesLabel_other": "{{name}}, {{count}} offene Wünsche",
+    "liveTv": "Fernsehen"
   },
   "system": {
     "server": {
@@ -981,7 +982,9 @@
       "seerr_failed": "Seerr hat mit einem Fehler geantwortet.",
       "seerr_instance_changed": "Eine andere Seerr-Instanz wartet auf deine Entscheidung unter Integrationen › Seerr.",
       "tag_name_taken": "Ein anderes Profil hat schon diesen Tag-Namen.",
-      "sandbox": "Im Testbetrieb ist das abgeschaltet: Dieser Server verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr."
+      "sandbox": "Im Testbetrieb ist das abgeschaltet: Dieser Server verschickt nichts und ändert nichts in Seerr, Radarr und Sonarr.",
+      "live_slots_busy": "Gerade sind alle Empfangsplätze belegt. Schau einen Sender, der schon läuft, oder versuch es später nochmals.",
+      "live_no_signal": "Der Sender liefert gerade kein Bild."
     },
     "field": {
       "required": "Pflichtfeld.",
@@ -4316,6 +4319,9 @@
       },
       "wishes": {
         "title": "Wünsche"
+      },
+      "tv": {
+        "title": "Fernsehen"
       }
     },
     "server": {
@@ -5305,6 +5311,15 @@
         "limitFixed": "Limit: {{limit}}. Bei Administratoren lässt es sich hier nicht ändern.",
         "savedOn": "{{email}} darf jetzt Titel anfordern.",
         "savedOff": "{{email}} darf keine Titel mehr anfordern."
+      },
+      "liveTv": {
+        "title": "Fernsehen",
+        "of": "Fernsehen von {{email}}",
+        "label": "Darf fernsehen",
+        "help": "Gilt als Grenze für alle Profile. Welche Profile fernsehen, wählt das Hauptprofil des Kontos. Fernsehen kennt keine Altersfreigaben.",
+        "savedOn": "{{email}} darf jetzt fernsehen.",
+        "savedOff": "{{email}} darf nicht mehr fernsehen.",
+        "invitationHelp": "Das neue Konto darf fernsehen. Ohne Haken beginnt es ohne Fernsehen."
       }
     },
     "backup": {
@@ -6937,6 +6952,65 @@
         "seerr": "Seerr hat Adresse und Schlüssel von {{service}} nicht geliefert.",
         "other": "Fehler: {{error}}"
       }
+    },
+    "tv": {
+      "title": "Fernsehen",
+      "intro": "Quellen für Fernsehsender. Eine Quelle ist die Adresse eines MPEG-TS-Streams über HTTP oder HTTPS und bringt einen Sender. Der Server empfängt sie erst, wenn jemand schaut.",
+      "add": "Quelle hinzufügen",
+      "list": "Quellen",
+      "empty": "Noch keine Quelle.",
+      "columns": {
+        "name": "Name",
+        "origin": "Adresse",
+        "state": "Zustand",
+        "problem": "Fehler",
+        "actions": "Aktionen"
+      },
+      "states": {
+        "idle": "Bereit",
+        "receiving": "Empfängt",
+        "recovering": "Verbindet neu",
+        "disturbed": "Gestört"
+      },
+      "problems": {
+        "unreachable": "Nicht erreichbar",
+        "local_address_refused": "Adresse im lokalen Netz",
+        "not_mpegts": "Kein MPEG-TS",
+        "auth_rejected": "Anmeldung abgelehnt",
+        "http_status": "Fehler der Quelle",
+        "no_data": "Keine Daten",
+        "encrypted": "Verschlüsselt"
+      },
+      "noProblem": "Keiner",
+      "edit": "Bearbeiten",
+      "editLabel": "{{name}} bearbeiten",
+      "remove": {
+        "action": "Entfernen",
+        "label": "{{name}} entfernen",
+        "title": "{{name}} entfernen?",
+        "body": "Der Sender dieser Quelle verschwindet für alle Profile. Wer ihn gerade schaut, wird getrennt.",
+        "confirm": "Entfernen",
+        "done": "{{name}} ist entfernt."
+      },
+      "dialog": {
+        "createTitle": "Quelle hinzufügen",
+        "editTitle": "Quelle bearbeiten",
+        "name": "Name",
+        "nameHelp": "So heisst der Sender für alle Profile.",
+        "address": "Adresse",
+        "addressHelp": "Adresse des Streams mit http oder https, auch mit Benutzer und Passwort. Sie wird verschlüsselt gespeichert und nie mehr angezeigt. Adressen im lokalen Netz sind nicht erlaubt.",
+        "addressEditHelp": "Leer lassen, um die gespeicherte Adresse zu behalten.",
+        "create": "Hinzufügen",
+        "save": "Speichern",
+        "saving": "Wird gespeichert …"
+      },
+      "created": "{{name}} ist hinzugefügt.",
+      "saved": "{{name}} ist gespeichert.",
+      "addressErrors": {
+        "invalid_address": "Das ist keine gültige Adresse.",
+        "scheme_not_supported": "Nur Adressen mit http oder https sind möglich.",
+        "local_not_allowed": "Adressen im lokalen Netz sind nicht erlaubt."
+      }
     }
   },
   "language": {
@@ -7067,6 +7141,12 @@
         "tooltip": "{{date}}: {{value}}"
       },
       "metadataLanguageChip": "Sprache der Beschreibungen: {{language}}"
+    },
+    "liveTv": {
+      "title": "Fernsehen",
+      "label": "Darf fernsehen",
+      "help": "Fernsehen kennt keine Altersfreigaben.",
+      "capped": "Dieses Konto darf nicht fernsehen. Das Recht setzt ein Administrator unter Konten."
     }
   },
   "invite": {
@@ -7180,7 +7260,8 @@
     "streamsValue_one": "{{count}} Stream",
     "streamsValue_other": "{{count}} Streams",
     "watchValue": "{{count}} min pro Tag",
-    "capped": "Das Konto begrenzt dieses Profil: {{summary}}."
+    "capped": "Das Konto begrenzt dieses Profil: {{summary}}.",
+    "liveTvHint": "Bandbreite und höchste Qualität gelten nicht fürs Fernsehen, Schauzeit und gleichzeitige Streams schon."
   },
   "offline": {
     "unknownTitle": "Unbekannter Titel",
@@ -8512,5 +8593,17 @@
       "unwatched": "Haken entfernt: {{title}}",
       "listed": "{{count}} Titel gemerkt"
     }
+  },
+  "liveTv": {
+    "title": "Fernsehen",
+    "live": "LIVE",
+    "loading": "Sender wird geladen …",
+    "disturbed": "Der Sender ist gestört.",
+    "retry": "Nochmals",
+    "slotsBusy": "Alle Empfangsplätze sind belegt. Versuch es später nochmals.",
+    "notAllowed": "Fernsehen ist für dieses Profil nicht freigegeben.",
+    "noChannel": "Es ist noch kein Sender eingerichtet.",
+    "noSignal": "Der Sender liefert gerade kein Bild.",
+    "notPlayable": "Dieser Sender lässt sich auf diesem Gerät nicht abspielen."
   }
 }

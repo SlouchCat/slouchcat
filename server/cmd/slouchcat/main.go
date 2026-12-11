@@ -40,6 +40,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/integrations"
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/library"
+	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/logging"
 	"github.com/slouchcat/slouchcat/server/internal/metadata"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -60,6 +61,9 @@ import (
 
 // The radio service implements the API's webradio (package radio must not import api).
 var _ api.RadioService = (*radio.Service)(nil)
+
+// The live TV service implements the API's live TV (concept 31; package live must not import api).
+var _ api.LiveService = (*live.Service)(nil)
 
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
@@ -522,6 +526,27 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	if err := radioSvc.Start(ctx); err != nil {
 		return fmt.Errorf("start radio: %w", err)
 	}
+	// Live TV (concept 31): MPEG-TS sources passed through, received only while someone watches.
+	// Its streams count toward the stream limits of playback and its time toward the daily watch
+	// time. Start only loads the catalog and runs the bookkeeping: without a viewer no reception,
+	// no job and no process (K31-N-09). Stop runs before the database closes (it writes the
+	// credited watch time) and after the HTTP server's shutdown (deferred, so in reverse order).
+	liveSvc := live.New(db, keyring, log, live.WithWatch(playbackSvc), live.WithSandbox(cfg.Sandbox),
+		live.WithSandboxLiveSlots(cfg.SandboxLiveSlots), live.WithUserAgent("Slouchcat/"+version))
+	playbackSvc.OnExtraStreams(liveSvc.ActiveStreams)
+	// A session revoked outside the handlers that end streams (password change, demotion, a new
+	// app sign-in on the device, a forgotten device) ends its TV fetches at once (concept 31, 14).
+	endLive := func(ctx context.Context, ids []int64) {
+		for _, id := range ids {
+			liveSvc.EndSession(ctx, id)
+		}
+	}
+	authSvc.WithSessionsRevoked(endLive)
+	adminSvc.WithSessionsRevoked(endLive)
+	if err := liveSvc.Start(ctx); err != nil {
+		return fmt.Errorf("start live tv: %w", err)
+	}
+	defer liveSvc.Stop()
 	poolCounts := poolWorkers(cfg.Workers)
 	adminSvc.WithJobControl(registry, scheduler, poolCounts)
 
@@ -628,6 +653,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			Offline:  offlineSvc,
 			Notify:   notifySvc,
 			Radio:    radioSvc,
+			Live:     liveSvc,
 			Wishes:   wishSvc,
 
 			Integrations: integrationSvc,
@@ -636,6 +662,11 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		IdleTimeout:       2 * time.Minute,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
+	// A TV response never ends by itself: without this, Shutdown would wait its whole timeout for
+	// them and the deferred Stop (which writes the credited watch time) might never run before the
+	// container is killed. Shutdown runs Stop at its start, which ends every fetch; the deferred Stop
+	// stays for the error paths. Stop is idempotent and safe to call twice and concurrently.
+	srv.RegisterOnShutdown(liveSvc.Stop)
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
 	log.Info("listening", "addr", ln.Addr().String(), "startup_ms", time.Since(started).Milliseconds())

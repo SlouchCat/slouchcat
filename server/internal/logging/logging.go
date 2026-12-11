@@ -10,6 +10,10 @@
 //     string value, inside error messages and inside the log message itself, so a logged URL keeps
 //     its shape.
 //
+//   - User info before the host of a URL (scheme://user:pass@host) and the credentials in the path
+//     of an Xtream stream (/live/<user>/<password>/<id>.ts, concept 31) are masked in every string
+//     value.
+//
 //   - Invitation tokens in URL paths (/invitations/<token>, /invite/<token>), webhook tokens in the
 //     path of the receiver (/webhooks/<token>, M9) and Telegram bot tokens in API paths
 //     (/bot<id>:<secret>/…) are masked in every string value.
@@ -25,6 +29,7 @@ import (
 	"log/slog"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -59,7 +64,9 @@ const (
 // concept 27 (K26 4.6 K-8) adds the pairing: the voucher (pairing_voucher), the pickup secret of
 // the pairing relay and its hash (pickup_secret, pickup_hash; "secret" covers the first), the
 // meeting point id (pair_id, meeting_point_id), the sealed packet and token (packet,
-// sealed_token) and the Google token of the app (fcm_token; "token" covers it too).
+// sealed_token) and the Google token of the app (fcm_token; "token" covers it too). Concept 31
+// (K31-S-01 a) adds the addresses of live TV sources, which can carry user and password
+// (stream_url, source_url, source_address).
 var sensitiveKeys = []string{"password", "pin", "token", "apikey", "authorization", "secret", "pinhash", "tokenhash", "passwordhash",
 	"youtubeapikey", "tvdbapikey", "tvdbpin", "verifier", "clientid",
 	"smtppassword", "bottoken", "passphrase", "vapidprivatekey", "p256dh", "authsecret", "endpoint",
@@ -67,12 +74,14 @@ var sensitiveKeys = []string{"password", "pin", "token", "apikey", "authorizatio
 	"seerrapikey", "newpassword", "radarrapikey", "sonarrapikey",
 	"apptoken", "devicetoken", "slouchcatdevice",
 	"voucher", "pickup", "pickupsecret", "pickuphash", "pairid", "meetingpoint", "meetingpointid", "packet",
-	"sealedtoken", "fcmtoken"}
+	"sealedtoken", "fcmtoken",
+	"streamurl", "sourceurl", "sourceaddress"}
 
 // sensitiveQuery matches the value of the query parameters api_key, apikey, key (YouTube Data API),
 // st (stream token), dt (download token, M5), rt (radio listen token, concept 16) and the credentials of private podcast feeds and their
-// enclosures (M6): auth, token, access_token, secret, sig and signature.
-var sensitiveQuery = regexp.MustCompile(`(?i)((?:^|[?&;])(?:api_key|apikey|key|client_key|st|dt|rt|auth|token|access_token|secret|sig|signature)=)[^&;#\s"']*`)
+// enclosures (M6): auth, token, access_token, secret, sig and signature; the login of IPTV providers
+// (concept 31, K31-S-01 a): username, password, user and pass.
+var sensitiveQuery = regexp.MustCompile(`(?i)((?:^|[?&;])(?:api_key|apikey|key|client_key|st|dt|rt|auth|token|access_token|secret|sig|signature|username|password|user|pass)=)[^&;#\s"']*`)
 
 // New returns a logger that writes to w in the given format and level, with redaction applied.
 func New(w io.Writer, format Format, level slog.Leveler) (*slog.Logger, error) {
@@ -139,8 +148,36 @@ var webhookPath = regexp.MustCompile(`(?i)(/webhooks/)[A-Za-z0-9_-]{16,}`)
 // URL of every bot request carries it.
 var botPath = regexp.MustCompile(`(?i)(/bot)[0-9]+:[A-Za-z0-9_-]+`)
 
-// RedactString masks the values of secret query parameters and the tokens that travel in a URL
-// path (invitation, webhook, Telegram bot) in s.
+// userInfo matches the user info before the host of a URL, scheme://user[:password]@ (concept 31,
+// K31-S-01 a). It runs greedy to the last "@" before the path, so a password with an "@" goes
+// whole; the character class stops at a slash, "?", "#", space or quote, so a later "@" in a path,
+// a query or a sentence is not taken for one.
+var userInfo = regexp.MustCompile(`(://)[^/?#\s"'<>]*@`)
+
+// xtreamPath matches the credentials in the path of an Xtream stream,
+// /live|movie|series|timeshift/<user>/<password>/<id>[.ext] (concept 31, K31-S-01 a). It is narrow
+// on purpose: only these prefixes, a numeric id after the two segments, so Slouchcat's own
+// /api/v1/live/channels/12/stream and /3/movie/550 do not match. The radio's own
+// /radio/live/<id>/seg/7 is captured in group 1 and left alone.
+var xtreamPath = regexp.MustCompile(`(/radio)?(/(?:live|movie|series|timeshift)/)[^/\s"']+/[^/\s"']+/(\d+(?:\.[A-Za-z0-9]+)?)\b`)
+
+// xtreamPrefixes are the guards of xtreamPath.
+var xtreamPrefixes = []string{"/live/", "/movie/", "/series/", "/timeshift/"}
+
+// redactXtream replaces the credentials of every Xtream path in s.
+func redactXtream(s string) string {
+	return xtreamPath.ReplaceAllStringFunc(s, func(m string) string {
+		g := xtreamPath.FindStringSubmatch(m)
+		if g[1] != "" {
+			return m
+		}
+		return g[2] + Redacted + "/" + g[3]
+	})
+}
+
+// RedactString masks the values of secret query parameters, the tokens that travel in a URL path
+// (invitation, webhook, Telegram bot), the user info of a URL and the credentials of an Xtream
+// stream path in s.
 func RedactString(s string) string {
 	// The guards only skip work; they must not decide. They are therefore as case-insensitive as
 	// the patterns behind them, or a mistyped /WEBHOOKS/<token> would pass through in the clear.
@@ -153,6 +190,12 @@ func RedactString(s string) string {
 	}
 	if strings.Contains(lower, "/webhooks/") {
 		s = webhookPath.ReplaceAllString(s, "${1}"+Redacted)
+	}
+	if strings.Contains(s, "@") && strings.Contains(s, "://") {
+		s = userInfo.ReplaceAllString(s, "${1}"+Redacted+"@")
+	}
+	if slices.ContainsFunc(xtreamPrefixes, func(p string) bool { return strings.Contains(lower, p) }) {
+		s = redactXtream(s)
 	}
 	if !strings.Contains(s, "=") {
 		return s

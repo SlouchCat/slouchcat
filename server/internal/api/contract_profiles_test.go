@@ -29,6 +29,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/integrations"
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/library"
+	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/metadata"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/notify"
@@ -1087,6 +1088,25 @@ var profileRegistry = map[string]profileCall{
 		path: "/radio/live/{ls}/init/0?rt={rt}", want: radioStatus(http.StatusOK)},
 	"getRadioLiveSegment": {contract: "GET /radio/live/{listenId}/seg/{n}", streamOnly: true, radioMint: true,
 		path: "/radio/live/{ls}/seg/0?rt={rt}", want: radioStatus(http.StatusOK)},
+	// Live TV (concept 31 package 1, contract 1.58.0): the real live service without a source. The
+	// list answers 200 (empty) where the account and the profile have the right (the fixture gives
+	// it to P18 and PG18; the guest account has none), 404 everywhere else (K31-S-04); with an
+	// empty catalog every channel is unknown (404 not_found) before any reception or slot.
+	"listLiveChannels": {contract: "GET /live/channels", path: "/live/channels", want: liveTVStatus},
+	"getLiveChannelStream": {contract: "GET /live/channels/{channelId}/stream", path: "/live/channels/1/stream",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+}
+
+// liveTVStatus is the answer of listLiveChannels for p: 200 with both halves of the right as the
+// store holds them (accounts.live_tv, profiles.live_tv), 404 not_found otherwise.
+func liveTVStatus(f *vistest.Fixture, p model.Profile) int {
+	var on bool
+	err := f.DB.Read.QueryRow(`SELECT a.live_tv = 1 AND p.live_tv = 1 FROM profiles p JOIN accounts a ON a.id = p.account_id
+		WHERE p.id = ?`, p.ID).Scan(&on)
+	if err != nil || !on {
+		return http.StatusNotFound
+	}
+	return http.StatusOK
 }
 
 // A syntactically valid listen session id and listen token of nobody, and the fixture stations as
@@ -1267,6 +1287,8 @@ type profileFixture struct {
 
 	radio *contractRadio // webradio: the real service with a fake live part (concept 16)
 
+	live *live.Service // live TV (concept 31): the real service, no source, never dials
+
 	notifySvc *notify.Service  // M8 channels and announcements (fake senders)
 	senders   *contractSenders // what they sent
 
@@ -1337,6 +1359,12 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		"p18": f.P18, "p16": f.P16, "p12": f.P12, "p6": f.P6, "p0": f.P0, "px": f.PX, "pg": f.PG, "pg18": f.PG18,
 		"pa2": f.PA2, "pa2k": f.PA2K,
 	}
+	// Live TV (concept 31): the owner's adult profile and the guest's adult profile switch it on;
+	// only the owner's account has the right (an administrator account from InsertAccount), so
+	// the guest shows the two-step right (K31-F-60).
+	if _, err := f.DB.Write.Exec(`UPDATE profiles SET live_tv = 1 WHERE id IN (?, ?)`, f.P18.ID, f.PG18.ID); err != nil {
+		t.Fatal(err)
+	}
 	pf := profileFixture{books: books, f: f, tokens: tokens, sessions: sessions, tc: newFakeTranscoder(), a: a, pa: pa, admin: adm, tracks: tracks, restarts: restarts}
 	for name, p := range tokens {
 		pf.newSession(t, name, p)
@@ -1381,6 +1409,14 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 	adm.WithIntegrations(pf.integrations)
 	pf.wishes = wishes.New(f.DB, adm, pf.queue, log, wishes.WithLibrary(visibility.New(f.DB, log)), wishes.WithTitles(pods))
 	adm.WithSeerr(pf.wishes)
+	// Live TV as in main: its streams count toward the stream limits; Start loads the empty
+	// catalog. Stop runs before the database closes (cleanups run in reverse order).
+	pf.live = live.New(f.DB, ring, log, live.WithWatch(pf.pb))
+	pf.pb.OnExtraStreams(pf.live.ActiveStreams)
+	if err := pf.live.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pf.live.Stop)
 	pf.opts = Options{
 		Version: "test", Started: time.Now(), Logger: log, Web: web,
 		Auth: pa, Profiles: a, Access: a, Pairing: a, Admin: adm,
@@ -1389,6 +1425,7 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		Offline:  pf.off,
 		Notify:   pf.notifySvc,
 		Radio:    pf.radio,
+		Live:     pf.live,
 
 		Integrations: pf.integrations,
 		Wishes:       pf.wishes,

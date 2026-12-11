@@ -148,6 +148,11 @@ type Config struct {
 	// environment only: never from the database, never from the administration, so a copied
 	// database can neither switch it on nor off.
 	Sandbox bool
+	// SandboxLiveSlots is the number of live TV receptions sandbox mode may open at once over all
+	// sources (SLOUCHCAT_SANDBOX_LIVE_SLOTS, concept 31 section 5.11): 0 (or unset) opens none. Like
+	// Sandbox it comes from the environment only. The value is checked in every mode, so a typo
+	// stops the start, but it takes effect only in sandbox mode: without it the field is 0.
+	SandboxLiveSlots int
 	// InstanceName is the name of this instance (SLOUCHCAT_INSTANCE_NAME, concept 29 section 9),
 	// shown as a badge so that copies of one server can be told apart; empty = no name. At most
 	// InstanceNameMaxLen printable characters.
@@ -255,6 +260,29 @@ func parseSandbox(value string) (bool, error) {
 		return false, nil
 	}
 	return false, fmt.Errorf("%sSANDBOX %q: want on or off", EnvPrefix, value)
+}
+
+// SandboxLiveSlotsMax is the largest SLOUCHCAT_SANDBOX_LIVE_SLOTS.
+const SandboxLiveSlotsMax = 16
+
+// parseSandboxLiveSlots validates SLOUCHCAT_SANDBOX_LIVE_SLOTS: empty (0) or digits only, 0 to
+// SandboxLiveSlotsMax. No trimming and no sign: a typo stops the start instead of opening
+// receptions nobody meant.
+func parseSandboxLiveSlots(value string) (int, error) {
+	if value == "" {
+		return 0, nil
+	}
+	n := 0
+	for _, r := range value {
+		if r < '0' || r > '9' || n > SandboxLiveSlotsMax {
+			return 0, fmt.Errorf("%sSANDBOX_LIVE_SLOTS %q: want a number from 0 to %d", EnvPrefix, value, SandboxLiveSlotsMax)
+		}
+		n = n*10 + int(r-'0')
+	}
+	if n > SandboxLiveSlotsMax {
+		return 0, fmt.Errorf("%sSANDBOX_LIVE_SLOTS %q: want a number from 0 to %d", EnvPrefix, value, SandboxLiveSlotsMax)
+	}
+	return n, nil
 }
 
 // parseInstanceName validates SLOUCHCAT_INSTANCE_NAME: surrounding spaces are trimmed; the rest is
@@ -481,6 +509,13 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	if cfg.Sandbox, err = parseSandbox(getenv(EnvPrefix + "SANDBOX")); err != nil {
 		return Config{}, err
 	}
+	slots, err := parseSandboxLiveSlots(getenv(EnvPrefix + "SANDBOX_LIVE_SLOTS"))
+	if err != nil {
+		return Config{}, err
+	}
+	if cfg.Sandbox {
+		cfg.SandboxLiveSlots = slots
+	}
 	if cfg.InstanceName, err = parseInstanceName(getenv(EnvPrefix + "INSTANCE_NAME")); err != nil {
 		return Config{}, err
 	}
@@ -567,6 +602,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("update_manifest_default", c.ManifestURL() == DefaultUpdateManifestURL),
 		slog.String("update_channel", c.UpdateChannel),
 		slog.Bool("sandbox", c.Sandbox),
+		slog.Int("sandbox_live_slots", c.SandboxLiveSlots),
 		slog.String("instance_name", c.InstanceName),
 		slog.String("updater_url", c.UpdaterURL),
 		slog.String("updater_dir", c.UpdaterDir()),

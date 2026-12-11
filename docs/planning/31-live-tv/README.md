@@ -403,10 +403,10 @@ Eine weitere Form mit neu kodiertem Bild (für Browser bei MPEG-2, Zeilensprung 
 
 | Fall | Server | Gerät |
 |---|---|---|
-| Quelle liefert kurz nichts oder bricht ab | verbindet neu nach 0 / 0,5 / 1 / 2 / 5 / 10 s und schickt solange Lebenszeichen (5.4); danach Sender «gestört» und die Abrufe enden. Nächster Versuch auf Wunsch eines Zuschauers; für bereitgehaltene Sender ruhig alle 60 s | Standbild, nach 1 s Hinweis; ruft **nicht** neu ab, solange Lebenszeichen kommen |
+| Quelle liefert kurz nichts oder bricht ab | verbindet neu mit den Wartezeiten 0 / 0,5 / 1 / 2 / 5 / 10 s vor dem jeweils nächsten Versuch (der letzte liegt 18,5 s nach dem Abbruch) und schickt solange Lebenszeichen (5.4); danach Sender «gestört» und die Abrufe enden. Nächster Versuch auf Wunsch eines Zuschauers; für bereitgehaltene Sender ruhig alle 60 s | Standbild, nach 1 s Hinweis; ruft **nicht** neu ab, solange Lebenszeichen kommen |
 | Anmeldung abgelehnt, Zugang abgelaufen | **kein** neuer Versuch, auch nicht für bereitgehaltene Sender; Quelle «Anmeldung fehlgeschlagen» | Meldung |
 | Anbieter meldet Limit, obwohl der Server einen Platz frei sieht | Sperrzeit setzen (5.6), ein zweiter Versuch danach, dann Fehler | Meldung «Empfangsplätze belegt» |
-| Die Menge der Elementarströme ändert sich (andere PID oder anderes Format); die Stromzeit springt gegen die Wanduhr um mehr als 2 s vor oder 1 s zurück; die Quelle wurde neu verbunden | **neue Generation**: Alle Abrufe enden sauber, der Ring beginnt beim nächsten Einstiegspunkt neu | ruft sofort neu ab; das Bild kommt mit dem nächsten Einstiegspunkt, also kurz kalt |
+| Die Menge der Elementarströme ändert sich (andere PID oder anderes Format); die Stromzeit springt: Zwischen zwei Zeitmarken läuft sie mehr als 2 s weiter als die Wanduhr, oder sie geht selbst um mehr als 1 s zurück (ein blosser Stau im Netz ist kein Sprung); die Quelle wurde neu verbunden | **neue Generation**: Alle Abrufe enden sauber, der Ring beginnt beim nächsten Einstiegspunkt neu | ruft sofort neu ab; das Bild kommt mit dem nächsten Einstiegspunkt, also kurz kalt |
 | Nur die Fassung der Programmtabelle ändert sich (Sprachkennung, Untertitel) | nichts | nichts |
 | Überlauf der Zeitstempel (alle rund 26,5 Stunden) | nichts; kein Sprung im Sinn der Regel | Media3 behandelt ihn selbst [D Q14] |
 | Paketverlust bei Multicast | reicht durch, zählt die Lücken für die Verwaltung | Decoder überbrückt |
@@ -1145,7 +1145,7 @@ Alles gerechnet oder angenommen [A], nichts gemessen. Rechenbeispiel: HD-Sender 
 | Rechenzeit Bild-Umwandlung ([O] 21.3) | mit Hardware 0,1 bis 0,3 Kern plus Grafikanteil; ohne 1,5 bis 3 Kerne je Sender | 1080i zu 720p50 H.264 |
 | Netz je warmem Sender | seine Bitrate am Anschluss; 10 Sender = 80 Mbit/s | bei Multicast im Heimnetz, bei Xtream aus dem Internet |
 | Netz je Zuschauer | die Bitrate des Senders, plus einmal 0,5 bis 1,5 MB Stoss beim Wechsel | ausser Haus im Upload des Heimanschlusses |
-| Datenbank | einige zehntausend Zeilen Programmdaten | 250 Sender × 2 Tage × etwa 40 Sendungen |
+| Datenbank | einige zehntausend Zeilen Programmdaten; dazu wenige Zeilen Schauzeit je Profil und Tag | 250 Sender × 2 Tage × etwa 40 Sendungen |
 | Platte im Server | nichts für Ströme; Logos im Zwischenspeicher | |
 | Gerät in der Pause | Android bis zur Grenze aus 12.1, bei 30 min und 8 Mbit/s etwa 1,8 GB; Browser rund 100 MB | |
 
@@ -1304,6 +1304,43 @@ dem Merge auf dev. Der Kern kommt zuerst; es gibt **keine** vorgeschaltete Mess-
 Jedes Paket bringt die Verwaltung mit, die es selbst braucht (Paket 1: ein Feld; Paket 3: Senderliste ein/aus).
 Paket 8 vervollständigt sie. Ab Paket 1 läuft ein Sender; ab Paket 3 ist es Fernsehen. Paket 1 lässt sich auf dev
 mit einer frei zugänglichen Test-Adresse oder mit der Einstellung aus 5.11 abnehmen.
+
+### 20.1 Paket 1: Entscheide beim Bau
+
+Beim Bau von Paket 1 (Bauauftrag vom 10. Dezember 2026) hat das Konzept an einigen Stellen nichts oder nichts
+Eindeutiges gesagt. Gewählt ist jeweils die kleinste Lösung; nichts davon ist gemessen.
+
+| Thema | Entscheid | Warum |
+|---|---|---|
+| Migration | Nummer 00101 | 00087 bis 00100 hatte das verworfene Konzept 28 belegt; eine Datenbank, die sie je gesehen hat, soll laut scheitern, nicht still überspringen |
+| Schauzeit | Tabelle `live_watch_time` zusätzlich zu den Tabellen aus 5.9, Form wie beim Radio | Abschnitt 14 verlangt die Gutschrift, 5.9 nannte keinen Speicher; die Tabelle des Radios bleibt unberührt |
+| Tabellen | Paket 1 legt nur an, was es braucht: Quellen, Sender, Schauzeit und die drei Spalten für das Recht | nichts auf Vorrat |
+| Adressen im Heimnetz | werden in Paket 1 abgewiesen, im Formular und beim Verbinden | Freigaben kommen mit Paket 2 |
+| «Nur im Heimnetz» | entfällt in Paket 1 | Paket 8 |
+| Empfangsplätze | fest 1 je Quelle, ohne Eingabe | die Eingabe kommt mit Paket 3 |
+| Nachlauf | 0 in Paket 1 | Bereithalten und Nachlauf kommen mit Paket 3 |
+| Halten nach eigenem Ende | Beendet der Server selbst den letzten Abruf (neue Generation, langsamer Zuschauer), hält er den Empfang 2 s für den sofortigen Neuabruf des Geräts. Geht der Zuschauer selbst, endet der Empfang sofort. Im Testbetrieb entfällt das Halten (5.11, Punkt 1) | sonst öffnete jeder Bruch eine zweite Verbindung beim Anbieter |
+| Zähler der Versuche | beginnt erst neu, wenn eine Verbindung 10 s gelaufen ist und einen Einstiegspunkt geliefert hat | eine Quelle, die jedes Mal sofort endet, verbände sich sonst endlos neu (K31-N-05) |
+| Testbetrieb | `SLOUCHCAT_SANDBOX_LIVE_SLOTS` gilt als Summe über alle Quellen mit Limit | die strengere Lesart von 5.11 |
+| Grenzen des Profils | Profile mit Schauzeit- oder Stromgrenze lesen beim Zulassen bis zu zweimal aus der Datenbank; Profile ohne Grenze nie | die Grenzen liegen nur dort; ein Spiegel im Speicher wäre mehr Bau, als Paket 1 trägt. Abweichung von K31-N-02 für diese Profile |
+| Ohne Sitzung | antwortet die vorhandene Anmeldeprüfung wie überall (401); die Regel «404» aus 5.8 gilt ab dem Recht von Konto und Profil | bestehendes Verhalten bleibt |
+| Verschlüsselter Sender | Empfang endet, die Quelle zeigt das Problem «verschlüsselt», Zuschauer bekommen «kein Signal» | das Ein und Aus je Sender kommt mit Paket 3 |
+| Gerät: endgültige Antworten | 401, 403, 404, jedes 409 ausser «Plätze belegt» und jede andere Antwort 4xx beenden sofort; ebenso ein Strom, den das Gerät nicht entschlüsseln kann (Decoder, Verpackung), mit der Meldung «lässt sich auf diesem Gerät nicht abspielen» ohne «Nochmals». Nur «Plätze belegt», «kein Signal», Netzfehler, Antworten 5xx und das Ende des Stroms folgen der Versuchsfolge. Die Meldung kommt 60 s, nachdem das Bild ging, und beendet einen noch offenen Versuch. Die Folge beginnt erst neu, wenn das Bild 10 s gehalten hat | erneutes Fragen ändert diese Antworten nicht; eine Quelle, die jedes Mal sofort endet, liefe sonst in einer engen Schleife |
+| Abstand zu Live | Ziel 1000 ms Vorrat, Ruheband ±250 ms, Tempo 0,97 bis 1,03; Neuabruf höchstens einmal je Minute; bei festem Tempo ab 2 s über dem Ziel. Massgebend ist der kleinste Vorrat der letzten 5 Prüfungen; solange der Player angehalten oder stumm gestellt ist, ruht die Regel | 11.1 nannte kein Ziel; Einstellungen im Code. Quellen, die in Schüben liefern, schaukelten das Tempo sonst auf |
+| Weg zum Sender | Eintrag «Fernsehen» in der Leiste der TV-App vor «Radio», nur mit Recht; er spielt den ersten Sender | Senderliste und Zappen kommen mit Paket 3 |
+| Radio in der TV-App | Startet Fernsehen, stoppt das Radio, wie beim Film | 11.1; zwei kleine Änderungen am Ton-Feature der TV-App, sonst ist das Radio unberührt |
+| Gerät im Hintergrund | Verlässt die App den Vordergrund (Home, anderer HDMI-Eingang, Bildschirm weg), endet der Abruf und die Decoder werden freigegeben; ein Abruf beginnt nie im Hintergrund. Bei der Rückkehr startet der Sender neu, ausser es steht eine Meldung ohne «Nochmals» | 11.1: Verlassen beendet den Abruf. Sonst liefe der Strom hinter dem Startbildschirm oder am anderen Eingang weiter, belegte den Platz und zählte Schauzeit |
+| Abgelehnte Anmeldung | Nach «Anmeldung abgelehnt» öffnet der Server keine Verbindung mehr, bis die Quelle in der Verwaltung neu gespeichert wird oder der Server neu startet; Zuschauer bekommen «kein Signal» | K31-N-05: gar kein neuer Versuch. Sonst löste jeder Neuabruf des Geräts eine Anmeldung aus |
+| «Kein MPEG-TS», «verschlüsselt» | 60 s kein neuer Versuch, dann einer | eine vorübergehende Fehlerseite des Anbieters soll den Sender nicht für immer sperren |
+| Verbindung ohne brauchbare Daten | 10 s ohne ein Paket, das die Prüfung besteht (nur Füllpakete, Müll), gelten als Abbruch; es folgt die Erholung aus 5.7 | sonst bliebe das Standbild ohne Meldung stehen und der Platz belegt |
+| Abrufe je Sitzung | höchstens 4 gleichzeitig; ein fünfter beendet den ältesten derselben Sitzung | Schutz vor Überlast ohne neue Antwort; die Regel je Player und das 429 aus 6.4 kommen mit Paket 3 |
+| Schauzeit bei Schüben | Eine Lücke zwischen zwei Datenstücken zählt mit höchstens 1 s | Quellen, die in Schüben liefern, schrieben sonst keine Schauzeit gut; echte Stille zählt weiterhin fast nichts |
+| Gleichzeitiger Start an der Stromgrenze | Starten zwei Geräte im selben Augenblick an der Grenze, können beide abgewiesen werden; überschritten wird die Grenze nie | die Prüfung zählt den eigenen Abruf vor dem Lesen mit |
+| Globale IPv6-Adressen des Heimnetzes | gelten erst mit Paket 2 als lokal (K31-S-02, letzter Satz) | der Server im Brückennetz des Containers kennt die Netze des Heimnetzes nicht, der Begleiter schon. Bis dahin kann die Weiterleitung eines Anbieters einen blinden Abruf an eine solche Adresse auslösen; Antworten sieht niemand ausser als Problemklasse in der Verwaltung |
+| Beförderung zum Administrator | ändert das Recht «Fernsehen» nicht | Abschnitt 14 legt nur den Stand beim Anlegen fest |
+| Schalter im Profilformular | ist gesperrt, wenn das Konto das Recht nicht hat; die Sitzung trägt dafür das Recht des Kontos (`Account.liveTv`) | sonst zeigte das Formular «an», obwohl nichts spielt |
+| Sitzungen widerrufen | Passwortwechsel, Herabstufen, neues Koppeln desselben Geräts und das Entfernen eines Geräts beenden die Fernsehströme genau der widerrufenen Sitzungen sofort | Abschnitt 14 und K31-S-04; ohne das liefe der Strom bis zur Nachprüfung nach 60 s weiter |
+| Herunterfahren | Der Dienst beendet die Zuschauer, sobald der Webserver herunterfährt, und schreibt die Schauzeit | Abrufe enden nie von selbst und hielten das Herunterfahren sonst bis zur Frist auf |
 
 ## 21. Offene Entscheidungen
 

@@ -5,7 +5,7 @@
 -- The owner first, then the other administrators, then the accounts, newest first. Sorting by the
 -- role alone would leave the order among several administrators undefined.
 SELECT id, email, role, is_owner, max_rating, all_libraries, created_at, last_seen_at,
-       max_bitrate_kbps, max_height, max_streams, can_request
+       max_bitrate_kbps, max_height, max_streams, can_request, live_tv
 FROM accounts
 ORDER BY is_owner DESC, role = 'user', created_at DESC, id DESC;
 
@@ -25,6 +25,8 @@ UPDATE accounts SET email = @email, updated_at = @now WHERE id = @id;
 -- name: UpdateAccountPassword :execrows
 UPDATE accounts SET password_hash = @password_hash, updated_at = @now WHERE id = @id;
 
--- name: RevokeOtherAccountSessions :execrows
--- A new password ends every other session of the account; the calling one stays.
-UPDATE sessions SET revoked_at = @now WHERE account_id = @account_id AND id <> @keep_id AND revoked_at IS NULL;
+-- name: RevokeOtherAccountSessions :many
+-- A new password ends every other session of the account; the calling one stays. The ids of the
+-- revoked sessions go to the live TV service, which ends their streams at once (concept 31, 14).
+UPDATE sessions SET revoked_at = @now WHERE account_id = @account_id AND id <> @keep_id AND revoked_at IS NULL
+RETURNING id;

@@ -297,9 +297,16 @@ test('keyboard: invitation dialog, link and revoke dialog; no focus trap @keyboa
     await expectFocusOn(page, first);
     await page.keyboard.press('Space');
     await expect(first).toBeChecked();
-    // One Tab per further library, then the button.
+    // One Tab per further library, then «Darf fernsehen» (concept 31: off for a guest by default,
+    // switched on with Space), then the button.
     const others = (await dialog.getByRole('checkbox').count()) - 1;
     for (let index = 0; index < others; index += 1) await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    const tv = dialog.getByRole('switch', { name: 'Darf fernsehen' });
+    await expectFocusOn(page, tv);
+    await expect(tv).not.toBeChecked();
+    await page.keyboard.press('Space');
+    await expect(tv).toBeChecked();
     await page.keyboard.press('Tab');
     await expectFocusOn(page, dialog.getByRole('button', { name: 'Einladung erstellen' }));
     await page.keyboard.press('Enter');
@@ -319,6 +326,13 @@ test('keyboard: invitation dialog, link and revoke dialog; no focus trap @keyboa
     const tastatur = row(page, 'Tastatur');
     await expect(tastatur).toContainText('Offen');
     await expect(tastatur).toContainText('FSK 16');
+    // The invitation keeps the TV right for the account it creates, after a reload too.
+    const stored = (await (await owner.get('/api/v1/admin/invitations')).json()) as {
+      note?: string;
+      liveTv?: boolean;
+    }[];
+    expect(stored.find((item) => item.note === 'Tastatur')?.liveTv).toBe(true);
+    expect(stored.find((item) => item.note === 'Offene Einladung')?.liveTv).toBe(false);
 
     // Revoke dialog: Enter opens it, the confirm button has the focus, Escape returns to the row.
     const revoke = row(page, 'Offene Einladung').getByRole('button', { name: 'Widerrufen' });

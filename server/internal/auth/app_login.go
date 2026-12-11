@@ -131,6 +131,7 @@ func (s *Service) StartAppSession(ctx context.Context, account model.Account, pr
 		return model.Session{}, "", fmt.Errorf("commit app session: %w", err)
 	}
 	s.log.InfoContext(ctx, "app session started", "account_id", account.ID, "session_id", sess.ID, "kind", kind, "replaced", len(older))
+	s.revoked(ctx, older)
 	return sess, token, nil
 }
 

@@ -14,3 +14,4 @@
 8   TestSandboxPodcastDownloadWritesNothing,TestSandboxPodcastDownloadAttemptRefused,TestSandboxPodcastPlannerQueuesNoDownload,TestSandboxPodcastLeftoversKept,TestSandboxLibraryRefusedAtTheAPI  podcast download and the folder's write probe are skipped; the folder counts as read-only
 9   TestSandboxDeleteFilesRefused,TestSandboxRemoveHelpersDeleteNothing,TestSandboxLibraryRefusedAtTheAPI  deleting the files of a library is refused
 10  TestSandboxTrailerFindSkipsYouTube  sources with a small daily quota (YouTube search) are skipped in trailer.find
+11  TestSandboxLiveNoSlotsNoReception,TestSandboxLiveCapHolds,TestSandboxLiveNothingWithoutViewer  live TV: receptions only up to SLOUCHCAT_SANDBOX_LIVE_SLOTS, none without it; nothing without a viewer

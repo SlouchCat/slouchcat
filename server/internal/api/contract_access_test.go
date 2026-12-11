@@ -505,6 +505,17 @@ var adminRegistry = map[string]adminCall{
 		ownerStatus: http.StatusNotFound},
 	// Concept 19 part B (contract 1.28.0): the offer. The preview stores nothing; the apply of version
 	// 0 (the fixture's) runs on a fresh fixture because it stores the offer.
+	// Live TV (concept 31 package 1, contract 1.58.0): the real live service. Creating a source with
+	// a public address (TEST-NET-3, a literal, so no lookup either) only stores it: no reception
+	// starts without a viewer, nothing is dialled. It runs on a fixture of its own, so the channel
+	// list of the other tests stays empty; an unknown source answers 404.
+	"listLiveSources": {contract: "GET /admin/live/sources", path: "/admin/live/sources", ownerStatus: http.StatusOK},
+	"createLiveSource": {contract: "POST /admin/live/sources", path: "/admin/live/sources",
+		body: `{"name":"Eins","address":"https://203.0.113.10/eins.ts"}`, ownerStatus: http.StatusCreated, fresh: true},
+	"updateLiveSource": {contract: "PATCH /admin/live/sources/{sourceId}", path: "/admin/live/sources/9999",
+		body: `{"name":"Zwei"}`, ownerStatus: http.StatusNotFound},
+	"deleteLiveSource": {contract: "DELETE /admin/live/sources/{sourceId}", path: "/admin/live/sources/9999",
+		ownerStatus: http.StatusNotFound},
 	"getRadioOffer": {contract: "GET /admin/radio/offer", path: "/admin/radio/offer", ownerStatus: http.StatusOK},
 	"previewRadioOffer": {contract: "POST /admin/radio/offer/preview", path: "/admin/radio/offer/preview",
 		body: `{"steps":[{"op":"chooseCountry","country":"FR"},{"op":"demarkMatching","country":"CH","q":"broken"},` +

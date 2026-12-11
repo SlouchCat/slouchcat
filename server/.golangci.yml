@@ -71,6 +71,16 @@ linters:
           deny:
             - pkg: github.com/slouchcat/slouchcat/server/internal/store/wishq
               desc: the wish tables are read and written only by package wishes (concept 25, architecture 2.3)
+        liveq:
+          # The live TV tables (concept 31 package 1, section 5.9): only package live reads and writes
+          # the sources, the channels and the watch time; the others ask its service.
+          files:
+            - $all
+            - "!**/internal/live/**"
+            - "!**/internal/store/**"
+          deny:
+            - pkg: github.com/slouchcat/slouchcat/server/internal/store/liveq
+              desc: the live TV tables are read and written only by package live (concept 31 section 5.9)
         arr:
           # Radarr and Sonarr (concept 25 section 2.6, CLAUDE.md rule 11): only package wishes sets
           # the profile tag and reads the download progress; nothing else of the server calls them.
@@ -87,7 +97,8 @@ linters:
           # ships must never reach them; vistest builds on storetest, so the two may import each
           # other. radiotest is the webradio test station (concept 16, build plan S4). seerrtest is
           # the fake Seerr (concept 25, build step 1.1), arrtest the fake Radarr and Sonarr (build
-          # step 4.6a).
+          # step 4.6a). livetest makes synthetic MPEG-TS packets and a counting fake TV provider
+          # (concept 31 package 1).
           files:
             - $all
             - "!$test"
@@ -96,6 +107,7 @@ linters:
             - "!**/internal/radio/radiotest/**"
             - "!**/internal/seerr/seerrtest/**"
             - "!**/internal/arr/arrtest/**"
+            - "!**/internal/live/livetest/**"
           deny:
             - pkg: github.com/slouchcat/slouchcat/server/internal/store/storetest
               desc: test helper; import it only from _test.go files
@@ -107,6 +119,8 @@ linters:
               desc: fake Seerr; import it only from _test.go files
             - pkg: github.com/slouchcat/slouchcat/server/internal/arr/arrtest
               desc: fake Radarr and Sonarr; import it only from _test.go files
+            - pkg: github.com/slouchcat/slouchcat/server/internal/live/livetest
+              desc: synthetic MPEG-TS and a fake TV provider; import it only from _test.go files
         browse:
           # The folder browser (idea 02) is the first code that lists directories. It gets its own
           # boundary instead of a place in internal/admin, which may read titles unfiltered: a

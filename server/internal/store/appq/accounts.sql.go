@@ -41,7 +41,7 @@ func (q *Queries) ListAccountLibrariesAll(ctx context.Context) ([]AccountLibrary
 const listAccountsAdmin = `-- name: ListAccountsAdmin :many
 
 SELECT id, email, role, is_owner, max_rating, all_libraries, created_at, last_seen_at,
-       max_bitrate_kbps, max_height, max_streams, can_request
+       max_bitrate_kbps, max_height, max_streams, can_request, live_tv
 FROM accounts
 ORDER BY is_owner DESC, role = 'user', created_at DESC, id DESC
 `
@@ -59,6 +59,7 @@ type ListAccountsAdminRow struct {
 	MaxHeight      sql.NullInt64
 	MaxStreams     sql.NullInt64
 	CanRequest     int64
+	LiveTv         int64
 }
 
 // Accounts as the administration and the account owner see them (M8, A-2; packages auth and
@@ -87,6 +88,7 @@ func (q *Queries) ListAccountsAdmin(ctx context.Context) ([]ListAccountsAdminRow
 			&i.MaxHeight,
 			&i.MaxStreams,
 			&i.CanRequest,
+			&i.LiveTv,
 		); err != nil {
 			return nil, err
 		}
@@ -145,8 +147,9 @@ func (q *Queries) ListProfilesAdmin(ctx context.Context) ([]ListProfilesAdminRow
 	return items, nil
 }
 
-const revokeOtherAccountSessions = `-- name: RevokeOtherAccountSessions :execrows
+const revokeOtherAccountSessions = `-- name: RevokeOtherAccountSessions :many
 UPDATE sessions SET revoked_at = ?1 WHERE account_id = ?2 AND id <> ?3 AND revoked_at IS NULL
+RETURNING id
 `
 
 type RevokeOtherAccountSessionsParams struct {
@@ -155,13 +158,29 @@ type RevokeOtherAccountSessionsParams struct {
 	KeepID    int64
 }
 
-// A new password ends every other session of the account; the calling one stays.
-func (q *Queries) RevokeOtherAccountSessions(ctx context.Context, arg RevokeOtherAccountSessionsParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, revokeOtherAccountSessions, arg.Now, arg.AccountID, arg.KeepID)
+// A new password ends every other session of the account; the calling one stays. The ids of the
+// revoked sessions go to the live TV service, which ends their streams at once (concept 31, 14).
+func (q *Queries) RevokeOtherAccountSessions(ctx context.Context, arg RevokeOtherAccountSessionsParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, revokeOtherAccountSessions, arg.Now, arg.AccountID, arg.KeepID)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected()
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateAccountEmail = `-- name: UpdateAccountEmail :execrows

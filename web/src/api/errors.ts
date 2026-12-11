@@ -134,6 +134,10 @@ const problemKeys = {
   // Sandbox mode (concept 29, 8.1; contract 1.45.0): the server is a copy and refuses what would
   // send something or change something in Seerr, Radarr and Sonarr.
   sandbox: 'errors.code.sandbox',
+  // Live TV (concept 31 package 1, contract 1.58.0): every reception slot is taken, the channel
+  // delivers no picture.
+  live_slots_busy: 'errors.code.live_slots_busy',
+  live_no_signal: 'errors.code.live_no_signal',
 } as const;
 
 /** The reasons of `wish_not_allowed` (createWish, withdrawWish), each with its own sentence. */
@@ -211,6 +215,10 @@ const fieldKeys = {
   not_own: 'errors.field.not_own',
   // The address of Seerr (concept 25): http or https without user info, query or fragment.
   seerr_url_invalid: 'errors.field.seerr_url_invalid',
+  // The address of a TV source (concept 31 package 1): unreadable, not http or https, local.
+  invalid_address: 'admin.tv.addressErrors.invalid_address',
+  scheme_not_supported: 'admin.tv.addressErrors.scheme_not_supported',
+  local_not_allowed: 'admin.tv.addressErrors.local_not_allowed',
 } as const;
 
 const has = <K extends string>(map: Record<K, string>, key: string): key is K =>

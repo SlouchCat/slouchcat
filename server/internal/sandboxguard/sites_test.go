@@ -40,14 +40,21 @@ var (
 	rootFuncs = setOf("Create", "OpenFile", "WriteFile", "Mkdir", "MkdirAll", "Remove", "RemoveAll",
 		"Rename", "Link", "Symlink", "Chmod", "Chown", "Lchown", "Chtimes")
 	fileMethods = setOf("Chmod", "Chown", "Truncate")
-	kinds       = setOf("http", "smtp", "webpush", "file")
-	classes     = setOf("blocked", "reads", "inside", "helper")
+	// liveClient, liveTransport, liveDialer and liveDial are the calls that open or use a connection
+	// to a provider; in a package below internal/live each is a site of kind live, also as a GET
+	// (concept 31, 5.11: a reception takes a slot of the household's subscription).
+	liveClient    = setOf("Do", "Get", "Head")
+	liveTransport = setOf("RoundTrip")
+	liveDialer    = setOf("Dial", "DialContext")
+	liveDial      = setOf("Dial", "DialTimeout", "DialTCP", "DialUDP", "DialIP", "DialUnix")
+	kinds         = setOf("http", "smtp", "webpush", "file", "live")
+	classes       = setOf("blocked", "reads", "inside", "helper")
 )
 
 // testHelperPackages are the packages of fakes and fixtures that only tests import, by path below
 // the module. A non-test file of a scanned package that imports one fails the test.
-var testHelperPackages = setOf("internal/arr/arrtest", "internal/radio/radiotest", "internal/seerr/seerrtest",
-	"internal/store/storetest", "internal/visibility/vistest")
+var testHelperPackages = setOf("internal/arr/arrtest", "internal/live/livetest", "internal/radio/radiotest",
+	"internal/seerr/seerrtest", "internal/store/storetest", "internal/visibility/vistest")
 
 // excludedPackage reports why a package (path below the module) is not scanned, or "".
 func excludedPackage(rel string) string {
@@ -339,7 +346,13 @@ type use struct {
 // listed as helper; a use of one of them is a file site in the using function.
 func scan(t *testing.T, helpers map[site]bool) (uses []use, excluded map[string]string) {
 	t.Helper()
-	pkgs := loadModule(t)
+	return scanPackages(t, loadModule(t), helpers)
+}
+
+// scanPackages is scan over the given packages; TestSandboxLiveFinderReportsNewSite feeds it a
+// package with an injected file.
+func scanPackages(t *testing.T, pkgs []*packages.Package, helpers map[site]bool) (uses []use, excluded map[string]string) {
+	t.Helper()
 	excluded = map[string]string{}
 	for _, p := range pkgs {
 		rel := relPkg(p.PkgPath)
@@ -410,7 +423,7 @@ func scan(t *testing.T, helpers map[site]bool) (uses []use, excluded map[string]
 						if !ok || fn.Pkg() == nil {
 							break
 						}
-						if kind, via := classify(info, fn.Origin(), calls[n], helpers); kind != "" {
+						if kind, via := classify(info, rel, fn.Origin(), calls[n], helpers); kind != "" {
 							add(kind, n.Pos(), via)
 						}
 					}
@@ -422,11 +435,14 @@ func scan(t *testing.T, helpers map[site]bool) (uses []use, excluded map[string]
 	return uses, excluded
 }
 
-// classify returns the kind of site a use of fn is, or "" when it is none. call is the call whose
-// callee fn is, or nil when fn is used as a value (a value can be called with any argument, so it
-// counts as a site).
-func classify(info *types.Info, fn *types.Func, call *ast.CallExpr, helpers map[site]bool) (string, site) {
+// classify returns the kind of site a use of fn in the package rel (path below the module) is, or
+// "" when it is none. call is the call whose callee fn is, or nil when fn is used as a value (a
+// value can be called with any argument, so it counts as a site).
+func classify(info *types.Info, rel string, fn *types.Func, call *ast.CallExpr, helpers map[site]bool) (string, site) {
 	path, name := fn.Pkg().Path(), fn.Name()
+	if isLive(rel) && liveCall(fn, path, name) {
+		return "live", site{}
+	}
 	switch path {
 	case "net/http":
 		switch {
@@ -539,6 +555,33 @@ func TestSandboxCoversEveryOutwardSite(t *testing.T) {
 		counts[e.class]++
 	}
 	t.Logf("%d uses, %d list entries in use: %v", len(uses), len(used), counts)
+}
+
+// isLive reports whether the package rel is live TV code, where the kind live applies.
+func isLive(rel string) bool {
+	return rel == "internal/live" || strings.HasPrefix(rel, "internal/live/")
+}
+
+// liveCall reports whether fn opens or uses a connection to a provider: a request of *http.Client
+// or of the package-level client, a round trip, or a dial.
+func liveCall(fn *types.Func, path, name string) bool {
+	switch path {
+	case "net/http":
+		switch recvNamed(fn, path) {
+		case "Client", "":
+			return liveClient[name]
+		case "RoundTripper", "Transport":
+			return liveTransport[name]
+		}
+	case "net":
+		switch recvNamed(fn, path) {
+		case "Dialer":
+			return liveDialer[name]
+		case "":
+			return liveDial[name]
+		}
+	}
+	return false
 }
 
 func shortPos(p token.Position) string {

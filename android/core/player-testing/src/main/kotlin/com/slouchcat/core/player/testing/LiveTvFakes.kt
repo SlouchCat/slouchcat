@@ -1,0 +1,84 @@
+package com.slouchcat.core.player.testing
+
+import com.slouchcat.core.player.EngineFailure
+import com.slouchcat.core.player.LiveTvEvent
+import com.slouchcat.core.player.LiveTvPlayer
+import com.slouchcat.core.player.LiveTvSignal
+import com.slouchcat.core.player.PlayerEngine
+import kotlinx.coroutines.flow.MutableSharedFlow
+
+/**
+ * A live TV player without Media3: it records every request and speed; a test says what happens
+ * ([picture], [stall], [end], [fail]) and sets the buffer ([aheadMs]) and a fixed speed. Like
+ * [com.slouchcat.core.player.LiveTvEngine] it numbers its requests; after [stop] its events belong
+ * to no request.
+ */
+class FakeLiveTvPlayer : LiveTvPlayer {
+    val signals = MutableSharedFlow<LiveTvSignal>(extraBufferCapacity = 64)
+    override val events = signals
+    private var current = PlayerEngine.NO_LOAD
+
+    /** The number of the current request (to send a late event of an old one in a test). */
+    val load: Long get() = current
+
+    /** Every address opened, in order. */
+    val opens = mutableListOf<String>()
+
+    /** Every speed the controller set, in order. */
+    val speeds = mutableListOf<Float>()
+    var stops = 0
+
+    /** What was asked of the player, in order: `open`, `stop`, `background`. */
+    val calls = mutableListOf<String>()
+    var released = false
+    override var aheadMs = 0L
+    override var speedFixed = false
+
+    fun emit(event: LiveTvEvent, load: Long = current) {
+        signals.tryEmit(LiveTvSignal(load, event))
+    }
+
+    override fun open(url: String, load: Long) {
+        current = load
+        opens += url
+        calls += "open"
+        emit(LiveTvEvent.Buffering(true))
+    }
+
+    /** The player is ready and the first picture of the request is there. */
+    fun picture() {
+        emit(LiveTvEvent.Buffering(false))
+        emit(LiveTvEvent.FirstFrame)
+    }
+
+    /** A dropout: the player waits for data, the request stays open. */
+    fun stall() = emit(LiveTvEvent.Buffering(true))
+
+    /** The player paused itself or another app took the sound ([paused]), or it plays again. */
+    fun pause(paused: Boolean) = emit(LiveTvEvent.Paused(paused))
+
+    /** The body of the request ended. */
+    fun end() = emit(LiveTvEvent.Ended)
+
+    /** The request failed; with [status] the server refused it with the problem [code]. */
+    fun fail(status: Int? = null, code: String? = null) =
+        emit(LiveTvEvent.Failed(if (status == null) EngineFailure.Network else EngineFailure.Refused, status, code))
+
+    override fun setSpeed(speed: Float) {
+        speeds += speed
+    }
+
+    override fun stop() {
+        current = PlayerEngine.NO_LOAD
+        stops++
+        calls += "stop"
+    }
+
+    override fun background() {
+        calls += "background"
+    }
+
+    override fun release() {
+        released = true
+    }
+}

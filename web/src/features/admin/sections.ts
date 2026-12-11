@@ -32,6 +32,7 @@ export interface AdminSection {
     | 'maintenance'
     | 'wishes'
     | 'podcasts'
+    | 'tv'
     | 'radio'
     | 'audiobookSources'
     | 'accounts'
@@ -70,6 +71,8 @@ export const adminSections: readonly AdminSection[] = [
   // Wishes through Seerr, directly after «Pflege» (concept 25, administration 1.2).
   { key: 'wishes', href: paths.adminWishes, icon: 'heart', area: 'media' },
   { key: 'podcasts', href: paths.adminPodcasts, icon: 'mic', area: 'media' },
+  // Live TV (concept 31 package 1), directly before «Radio».
+  { key: 'tv', href: paths.adminTv, icon: 'tv', area: 'media' },
   // Webradio (concept 16, section 11).
   { key: 'radio', href: paths.adminRadio, icon: 'radio', area: 'media' },
   // A page of its own in the area since the redesign; «Metadaten» keeps its link to it.

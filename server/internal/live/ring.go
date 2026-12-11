@@ -1,0 +1,196 @@
+// Package live is live TV (concept 31): one reception per watched channel, a ring of the last
+// seconds of its transport stream, and viewers that read from the ring, each with its own read
+// pointer. The reception never waits for a viewer (K31-N-04).
+package live
+
+import (
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/ts"
+)
+
+// Bounds of the ring (concept 31 section 5.4, build plan D.2, K31-N-03).
+const (
+	// ringSpan is the stream time the ring holds: the shared start buffer and the write deadline.
+	ringSpan = 8 * time.Second
+	// ringMaxBytes is the hard upper bound of the ring; it wins over ringSpan.
+	ringMaxBytes = 32 << 20
+	// blockPackets is the size of one ring block; the ring grows and shrinks by whole blocks.
+	blockPackets  = 512
+	blockBytes    = blockPackets * ts.PacketSize
+	ringMaxBlocks = ringMaxBytes / blockBytes
+	// ringMaxRAPs bounds the index of access points (a source that marks every packet as one).
+	ringMaxRAPs = 4096
+	// startBuffer is the start buffer of the player (11.2), startMargin the room for audio that
+	// trails the video in the stream (5.4). A viewer starts at the youngest access point with at
+	// least their sum of stream behind it.
+	startBuffer = 300 * time.Millisecond
+	startMargin = 200 * time.Millisecond
+	startLead   = startBuffer + startMargin
+)
+
+// block is a run of consecutive packets of the ring. Every block but the newest is full.
+type block struct {
+	data  [blockBytes]byte
+	first uint64        // number of its first packet
+	n     uint64        // packets in it
+	at    time.Duration // stream time of its first packet
+}
+
+var blockPool = sync.Pool{New: func() any { return new(block) }}
+
+// rapEntry is one access point in the ring.
+type rapEntry struct {
+	num  uint64        // packet number of the first packet of its PES
+	at   time.Duration // stream time when it was found
+	kind ts.RAP
+}
+
+// ring holds the last ringSpan of one reception's stream in fixed blocks. Packets are numbered
+// across generations, so a number from an older generation is always below tail. The reception
+// writes under mu; viewers read under the read lock and wait on changed, which is closed and
+// replaced after every write (a broadcast without waiting).
+type ring struct {
+	mu      sync.RWMutex
+	gen     uint64
+	blocks  []*block
+	tail    uint64 // number of the oldest packet held
+	head    uint64 // number of the next packet
+	raps    []rapEntry
+	now     time.Duration // stream time of the newest packet
+	tables  []byte        // PAT and PMT packets for the start of a viewer
+	changed chan struct{}
+	ended   bool
+	err     error // why the reception ended, for the viewers
+}
+
+func newRing() *ring {
+	return &ring{gen: 1, changed: make(chan struct{})}
+}
+
+// notify wakes every waiting viewer. Call it after the write lock is released.
+func (r *ring) notify() {
+	r.mu.Lock()
+	close(r.changed)
+	r.changed = make(chan struct{})
+	r.mu.Unlock()
+}
+
+// appendLocked adds one packet with the stream time at and trims the ring.
+func (r *ring) appendLocked(pkt []byte, at time.Duration) {
+	last := len(r.blocks) - 1
+	if last < 0 || r.blocks[last].n == blockPackets {
+		if len(r.blocks) == ringMaxBlocks {
+			r.dropFirstLocked()
+		}
+		b := blockPool.Get().(*block) //nolint:forcetypeassert // the pool holds only blocks
+		b.first, b.n, b.at = r.head, 0, at
+		r.blocks = append(r.blocks, b)
+		last = len(r.blocks) - 1
+	}
+	b := r.blocks[last]
+	copy(b.data[b.n*ts.PacketSize:], pkt)
+	b.n++
+	r.head++
+	r.now = at
+	r.trimSpanLocked()
+}
+
+// trimSpanLocked drops the oldest block while the ring spans more than ringSpan, but never the
+// last access point: with a very long GOP only one fits, and it stays (5.4).
+func (r *ring) trimSpanLocked() {
+	for len(r.blocks) > 1 && r.now-r.blocks[0].at > ringSpan {
+		next := r.blocks[1].first
+		if len(r.raps) > 0 && r.raps[len(r.raps)-1].num < next {
+			return
+		}
+		r.dropFirstLocked()
+	}
+}
+
+func (r *ring) dropFirstLocked() {
+	b := r.blocks[0]
+	r.tail = b.first + b.n
+	r.blocks = slices.Delete(r.blocks, 0, 1)
+	blockPool.Put(b)
+	i := 0
+	for i < len(r.raps) && r.raps[i].num < r.tail {
+		i++
+	}
+	r.raps = slices.Delete(r.raps, 0, i)
+}
+
+// markRAPLocked marks the packet back packets before the newest as an access point. A packet no
+// longer in the ring (or of an older generation) is ignored.
+func (r *ring) markRAPLocked(back uint64, kind ts.RAP) {
+	if back >= r.head-r.tail {
+		return
+	}
+	if len(r.raps) == ringMaxRAPs {
+		r.raps = slices.Delete(r.raps, 0, 1)
+	}
+	r.raps = append(r.raps, rapEntry{num: r.head - 1 - back, at: r.now, kind: kind})
+}
+
+// setTablesLocked keeps a copy of the table packets.
+func (r *ring) setTablesLocked(t []byte) {
+	r.tables = append(r.tables[:0], t...)
+}
+
+// newGenerationLocked starts a new generation (5.7): the ring is emptied and starts again at the
+// next access point; every viewer of the old generation ends.
+func (r *ring) newGenerationLocked() {
+	r.gen++
+	for _, b := range r.blocks {
+		blockPool.Put(b)
+	}
+	r.blocks = r.blocks[:0]
+	r.raps = r.raps[:0]
+	r.tail = r.head
+	r.now = 0
+}
+
+// end marks the ring as ended with err and frees its blocks; every viewer ends with err.
+func (r *ring) end(err error) {
+	r.mu.Lock()
+	r.ended, r.err = true, err
+	for _, b := range r.blocks {
+		blockPool.Put(b)
+	}
+	r.blocks, r.raps, r.tables = nil, nil, nil
+	r.tail = r.head
+	close(r.changed)
+	r.changed = make(chan struct{})
+	r.mu.Unlock()
+}
+
+// startLocked returns the start point of a new viewer: the youngest access point with at least
+// startLead of stream behind it, else the oldest one; false if the ring holds none.
+func (r *ring) startLocked() (uint64, bool) {
+	if len(r.raps) == 0 {
+		return 0, false
+	}
+	for i := len(r.raps) - 1; i >= 0; i-- {
+		if r.now-r.raps[i].at >= startLead {
+			return r.raps[i].num, true
+		}
+	}
+	return r.raps[0].num, true
+}
+
+// copyLocked copies whole packets from number pos into p and returns the bytes copied and the
+// next number. pos must be within [tail, head].
+func (r *ring) copyLocked(p []byte, pos uint64) (int, uint64) {
+	n := 0
+	for len(p)-n >= ts.PacketSize && pos < r.head {
+		// Every block but the last is full, so the block of pos follows from the first one.
+		b := r.blocks[(pos-r.blocks[0].first)/blockPackets]
+		off := pos - b.first
+		k := min(b.n-off, uint64((len(p)-n)/ts.PacketSize))
+		n += copy(p[n:], b.data[off*ts.PacketSize:(off+k)*ts.PacketSize])
+		pos += k
+	}
+	return n, pos
+}
