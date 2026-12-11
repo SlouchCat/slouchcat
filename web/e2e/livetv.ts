@@ -1,4 +1,4 @@
-import type { APIRequestContext } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
 import { CSRF } from './catalog';
 import { expect } from './fixtures';
 
@@ -39,4 +39,42 @@ export async function addListFile(owner: APIRequestContext, name: string): Promi
   });
   expect(response.status(), await response.text()).toBe(201);
   return ((await response.json()) as { id: number }).id;
+}
+
+/** What the viewer pages asked of the HLS playlist (mockPlaylist). */
+export interface PlaylistRequests {
+  /** The channel ids in the order asked. */
+  channels: number[];
+  /** The `X-Slouchcat-Player` value of each request. */
+  players: (string | undefined)[];
+}
+
+/** The answer of the mocked playlist: a status and a problem body. */
+export interface PlaylistAnswer {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+/**
+ * Answers every HLS playlist request of the page with what `answer` returns for the channel,
+ * instead of the server (B.32: e2e plays nothing); records the channels and the player header.
+ */
+export async function mockPlaylist(
+  page: Page,
+  answer: (channelId: number) => PlaylistAnswer,
+): Promise<PlaylistRequests> {
+  const requests: PlaylistRequests = { channels: [], players: [] };
+  await page.route('**/api/v1/live/channels/*/hls/index.m3u8', async (route) => {
+    const request = route.request();
+    const channelId = Number(/\/channels\/(\d+)\//.exec(request.url())?.[1]);
+    requests.channels.push(channelId);
+    requests.players.push(request.headers()['x-slouchcat-player']);
+    const { status, body } = answer(channelId);
+    await route.fulfill({
+      status,
+      contentType: 'application/problem+json',
+      body: JSON.stringify({ title: 'e2e', status, ...body }),
+    });
+  });
+  return requests;
 }

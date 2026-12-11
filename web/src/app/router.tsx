@@ -807,6 +807,18 @@ const radioRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/radio/RadioPage'), 'RadioPage'),
 });
 
+/** `group`: the group of the channel list (concept 31, 11.5); anything else is dropped. */
+const tvSearch = (search: Record<string, unknown>): { group?: string } =>
+  typeof search.group === 'string' && search.group !== '' ? { group: search.group } : {};
+
+// concept 31: «Fernsehen», the channel list; the channel itself plays full screen (tvChannelRoute).
+const tvRoute = createRoute({
+  getParentRoute: () => chromeRoute,
+  path: '/tv',
+  validateSearch: tvSearch,
+  component: lazyRouteComponent(() => import('@/features/livetv/LiveTvPage'), 'LiveTvPage'),
+});
+
 const picksPageRoute = createRoute({
   getParentRoute: () => chromeRoute,
   path: '/picks',
@@ -835,6 +847,19 @@ const playRoute = createRoute({
     };
   },
   component: lazyRouteComponent(() => import('@/features/player/PlayerPage'), 'PlayerPage'),
+});
+
+// concept 31: a TV channel full screen without the app header; the channel list over the picture
+// navigates with norigin.
+const tvChannelRoute = createRoute({
+  getParentRoute: () => activeRoute,
+  path: '/tv/$channelId',
+  validateSearch: tvSearch,
+  beforeLoad: () => loadSpatialNavigation(),
+  component: lazyRouteComponent(
+    () => import('@/features/livetv/LiveTvChannelPage'),
+    'LiveTvChannelPage',
+  ),
 });
 
 // Home and detail are in the main bundle (LCP, P-10); the form pages (setup, login, admin) and the
@@ -905,6 +930,8 @@ export const routeTree = rootRoute.addChildren([
         audioSeriesRoute,
         // concept 16
         radioRoute,
+        // concept 31
+        tvRoute,
         // concept 25
         titleRoute,
         wishesViewerRoute,
@@ -914,6 +941,7 @@ export const routeTree = rootRoute.addChildren([
         discoverSearchRoute,
       ]),
       playRoute,
+      tvChannelRoute,
       setupStepRoute,
     ]),
   ]),

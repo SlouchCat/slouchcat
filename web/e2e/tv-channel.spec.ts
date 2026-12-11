@@ -1,0 +1,174 @@
+import type { APIRequestContext } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { expectFocusOn, expectNoFocusTrap, expectVisibleFocus, resetFocus } from './keyboard';
+import { addListFile, mockPlaylist, removeSources } from './livetv';
+
+// A TV channel in full screen (concept 31, 11.3 to 11.5) by keyboard (rule 8), without a stream
+// (build plan B.32): the HLS playlist answers with the server's refusals instead of a picture, so
+// the states and messages of 11.5 show. The overlay names the channel; ↑/↓ switch within the
+// group, digits pick a number, ← and Enter open the list over the picture, a line switches and
+// closes it, Escape closes the overlay and then leaves. Every request names the same player.
+
+const SOURCE = 'E2E Vollbild';
+
+interface Channel {
+  id: number;
+  name: string;
+  number: number;
+}
+
+async function channelsByName(owner: APIRequestContext): Promise<Record<string, Channel>> {
+  const response = await owner.get('/api/v1/live/channels');
+  expect(response.status(), await response.text()).toBe(200);
+  const { channels } = (await response.json()) as { channels: Channel[] };
+  return Object.fromEntries(channels.map((channel) => [channel.name, channel]));
+}
+
+test('switch channels, pick a number and use the list over the picture by keyboard @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const channels = await channelsByName(owner);
+    const eins = channels['E2E Eins'];
+    const zwei = channels['E2E Zwei'];
+    const drei = channels['E2E Drei'];
+    const playlist = await mockPlaylist(page, () => ({
+      status: 409,
+      body: { code: 'live_conversions_busy' },
+    }));
+
+    await page.goto('/tv');
+    await expect(page.getByRole('link', { name: /E2E Eins/ })).toBeVisible();
+    await resetFocus(page);
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, page.getByRole('link', { name: /E2E Eins/ }));
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/tv/${eins.id}$`));
+
+    // The overlay names the channel; the refusal shows its message with «Nochmals».
+    const overlayName = page.locator('[data-overlay] p').filter({ hasText: 'E2E Eins' });
+    await expect(overlayName).toBeVisible();
+    await expect(
+      page.getByText('Der Server wandelt gerade so viele Sender um, wie er darf.', {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nochmals' })).toBeVisible();
+    // The first focus is on «Senderliste», with a ring.
+    const listButton = page.getByRole('button', { name: 'Senderliste' });
+    await expectFocusOn(page, listButton);
+
+    // ↑ the next channel, ↓ the previous one; the address follows.
+    await page.keyboard.press('ArrowUp');
+    await expect(page).toHaveURL(new RegExp(`/tv/${zwei.id}$`));
+    await expect(page.locator('[data-overlay] p').filter({ hasText: 'E2E Zwei' })).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await expect(page).toHaveURL(new RegExp(`/tv/${eins.id}$`));
+
+    // Digits pick a channel by its number: at once when no other number starts with them,
+    // otherwise Enter ends the entry.
+    await page.keyboard.type(String(drei.number));
+    if (
+      (await page
+        .getByRole('status')
+        .filter({ hasText: /^Direktwahl/ })
+        .count()) > 0
+    ) {
+      await page.keyboard.press('Enter');
+    }
+    await expect(page).toHaveURL(new RegExp(`/tv/${drei.id}$`));
+    await expect(page.locator('[data-overlay] p').filter({ hasText: 'E2E Drei' })).toBeVisible();
+
+    // One player: every request carries the same X-Slouchcat-Player value.
+    await expect
+      .poll(() => playlist.channels.slice(0, 4))
+      .toEqual([eins.id, zwei.id, eins.id, drei.id]);
+    const players = new Set(playlist.players);
+    expect(players.size).toBe(1);
+    expect([...players][0]).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+
+    // ← opens the list over the picture on the channel on screen; ↓ and Enter switch and close it.
+    await page.keyboard.press('ArrowLeft');
+    const layer = page.getByRole('region', { name: 'Senderliste' });
+    await expect(layer).toBeVisible();
+    await expectFocusOn(page, layer.getByRole('link', { name: /E2E Drei/ }));
+    await page.keyboard.press('ArrowUp');
+    await expectFocusOn(page, layer.getByRole('link', { name: /E2E Zwei/ }));
+    await page.keyboard.press('Enter');
+    await expect(layer).toBeHidden();
+    await expect(page).toHaveURL(new RegExp(`/tv/${zwei.id}$`));
+    await expectFocusOn(page, listButton);
+
+    // Enter on «Senderliste» opens the list again; Escape closes it and gives the focus back.
+    await page.keyboard.press('Enter');
+    await expect(layer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(layer).toBeHidden();
+    await expectFocusOn(page, listButton);
+
+    // No focus trap in the full screen.
+    await expectNoFocusTrap(page);
+
+    // Escape closes the overlay first, then leaves for the list.
+    await listButton.focus();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-overlay="hidden"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/tv$/);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('the states of 11.5: busy slots with channels to watch along, not playable here @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const channels = await channelsByName(owner);
+    const eins = channels['E2E Eins'];
+    const zwei = channels['E2E Zwei'];
+    await mockPlaylist(page, (id) =>
+      id === eins.id
+        ? {
+            status: 409,
+            body: { code: 'live_slots_busy', channels: [{ id: zwei.id, name: zwei.name }] },
+          }
+        : { status: 415, body: { code: 'live_not_playable' } },
+    );
+
+    await page.goto(`/tv/${eins.id}`);
+    await expect(
+      page.getByText(
+        'Alle Empfangsplätze sind belegt. Diese Sender laufen schon und lassen sich mitschauen:',
+      ),
+    ).toBeVisible();
+    const along = page.getByRole('link', { name: 'E2E Zwei' });
+    await expect(along).toBeVisible();
+
+    // The running channel by keyboard: Tab reaches it, Enter switches to it.
+    for (let presses = 0; presses < 10; presses += 1) {
+      if (await along.evaluate((element) => element === document.activeElement)) break;
+      await page.keyboard.press('Tab');
+    }
+    await expectFocusOn(page, along);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/tv/${zwei.id}$`));
+
+    // 415: «hier nicht abspielbar», without «Nochmals».
+    await expect(
+      page.getByText('Dieser Sender lässt sich auf diesem Gerät nicht abspielen.'),
+    ).toBeVisible();
+    await expect(page.getByText('Hier nicht abspielbar')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Nochmals' })).toHaveCount(0);
+    await page.keyboard.press('Tab');
+    await expectVisibleFocus(page);
+  } finally {
+    await removeSources(owner);
+  }
+});

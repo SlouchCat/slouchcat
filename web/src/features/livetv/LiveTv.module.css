@@ -1,0 +1,252 @@
+/* «Fernsehen» (concept 31, 11.5): the channel list page and the full screen. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-6);
+  min-height: 100dvh;
+  padding: calc(var(--sc-size-header-height) + var(--sc-space-10)) var(--page-gutter)
+    var(--sc-space-16);
+}
+
+.title {
+  font-size: clamp(var(--sc-font-size-2xl), 4.5vw, var(--sc-font-size-display));
+  font-weight: var(--sc-font-weight-bold);
+  line-height: var(--sc-font-line-height-tight);
+  letter-spacing: var(--sc-font-letter-spacing-display);
+}
+
+/* ---------- the list ---------- */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  max-width: var(--sc-size-content-max);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rowItem {
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-4);
+  min-height: var(--sc-size-control-height);
+  padding: var(--sc-space-3) var(--sc-space-4);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+  color: var(--sc-color-text-primary);
+  text-decoration: none;
+  transition: background-color var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
+}
+
+.row:hover,
+.row:focus-visible {
+  background-color: var(--sc-color-surface-2);
+}
+
+.row[aria-current='true'] {
+  border-inline-start: 3px solid var(--sc-accent);
+}
+
+.number {
+  flex: none;
+  min-width: 3ch;
+  color: var(--sc-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.rowName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--sc-font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowNote {
+  flex: none;
+  color: var(--sc-color-state-warning);
+  font-size: var(--sc-font-size-xs);
+}
+
+.empty {
+  color: var(--sc-color-text-secondary);
+}
+
+/* ---------- the full screen ---------- */
+
+.player {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--sc-color-media-backdrop);
+  color: var(--sc-color-text-primary);
+}
+
+.player[data-overlay='hidden'] {
+  cursor: none;
+}
+
+.video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background-color: var(--sc-color-media-backdrop);
+}
+
+.center {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sc-space-3);
+  width: min(var(--sc-size-form-max), calc(100% - 2 * var(--page-gutter)));
+  padding: var(--sc-space-6);
+  border-radius: var(--sc-radius-xl);
+  background-color: var(--sc-color-bg-overlay);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.messageTitle {
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.messageDetail {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.running {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.digits {
+  position: absolute;
+  inset-block-start: var(--sc-space-6);
+  inset-inline-end: var(--page-gutter);
+  padding: var(--sc-space-2) var(--sc-space-4);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-bg-overlay);
+  font-size: var(--sc-font-size-xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--sc-font-weight-bold);
+}
+
+/* The overlay: number, name and «LIVE» at the bottom, the buttons beside them (11.5). */
+.overlay {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3) var(--sc-space-6);
+  padding: var(--sc-space-12) var(--page-gutter) var(--sc-space-6);
+  background-image: linear-gradient(
+    to top,
+    var(--sc-color-scrim-strong),
+    var(--sc-color-scrim-clear)
+  );
+  transition: opacity var(--sc-motion-duration-chrome) var(--sc-motion-easing-standard);
+}
+
+.player[data-overlay='hidden'] .overlay {
+  opacity: 0;
+}
+
+.bar,
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-3);
+  min-width: 0;
+}
+
+.channel {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sc-space-3);
+  min-width: 0;
+  font-size: var(--sc-font-size-xl);
+  font-weight: var(--sc-font-weight-bold);
+}
+
+.channelNumber {
+  color: var(--sc-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.channelName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live {
+  align-self: center;
+  padding: var(--sc-space-1) var(--sc-space-2);
+  border-radius: var(--sc-radius-sm);
+  background-color: var(--sc-accent);
+  color: var(--sc-color-text-on-accent);
+  font-size: var(--sc-font-size-xs);
+  letter-spacing: var(--sc-font-letter-spacing-caps);
+}
+
+/* The channel list over the picture, on the left (11.5); the whole width on a phone. */
+.layer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: var(--sc-z-overlay);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  width: min(28rem, 100%);
+  padding: var(--sc-space-6) var(--page-gutter);
+  overflow-y: auto;
+  background-color: var(--sc-color-bg-overlay);
+}
+
+.layerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+}
+
+.layerTitle {
+  font-size: var(--sc-font-size-lg);
+  font-weight: var(--sc-font-weight-bold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .row {
+    transition: none;
+  }
+}
