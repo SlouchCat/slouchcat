@@ -244,10 +244,10 @@ func TestSandboxLiveNoRejoinWait(t *testing.T) {
 
 // TestSandboxLiveXtreamOnlyByHand is plan B.20 (concept 31 section 5.11 point 3): in sandbox mode
 // every player_api.php call counts as a login and runs only on the administrator's button
-// (refreshLiveSource); the scheduled sync ends with model.ErrSandbox. Creating a login and new
-// login fields answer 409 sandbox without a call, a
-// probe of an Xtream address is decided by its first bytes, and a refused stream does not ask the
-// panel by itself.
+// (refreshLiveSource, and since ca281ddaf also creating a login and saving new login fields, which
+// log in); the scheduled sync ends with model.ErrSandbox. What starts by itself asks no
+// player_api.php: the probe of an Xtream address is decided by its first bytes, and a refused
+// stream does not ask the panel by itself.
 func TestSandboxLiveXtreamOnlyByHand(t *testing.T) {
 	e, p, _ := panelEnv(t, WithSandbox(true), WithSandboxLiveSlots(1))
 	name := "Panel"
