@@ -55,6 +55,8 @@ internal class RecordedLiveTv : LiveTvEvents {
     override fun onPlay(channelId: Long) { calls += "play:$channelId" }
     override fun onStep(delta: Int) { calls += "step:$delta" }
     override fun onGroup(name: String?) { calls += "group:$name" }
+    override fun onPlayPause() { calls += "playPause" }
+    override fun onLive() { calls += "live" }
 }
 
 /**

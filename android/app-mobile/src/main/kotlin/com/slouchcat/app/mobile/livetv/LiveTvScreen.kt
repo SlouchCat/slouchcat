@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -55,7 +56,9 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.slouchcat.app.mobile.player.timecode
 import com.slouchcat.core.design.Badge
 import com.slouchcat.core.design.BadgeTone
 import com.slouchcat.core.design.BarNavigation
@@ -69,6 +72,7 @@ import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.TopBar
 import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvError
+import com.slouchcat.core.player.LiveTvState
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -89,6 +93,12 @@ interface LiveTvEvents {
 
     /** The group of the list; `null`: «Alle». */
     fun onGroup(name: String?)
+
+    /** «Pause» or «Fortsetzen»: pause, or play on behind live (12). */
+    fun onPlayPause()
+
+    /** «Zu Live»: back to the live edge. */
+    fun onLive()
 }
 
 /** Test tags of the live TV page. */
@@ -96,6 +106,7 @@ object LiveTvKeys {
     const val PICTURE = "livetv-picture"
     const val OVERLAY = "livetv-overlay"
     const val PANEL = "livetv-panel"
+    const val PAUSE_STATE = "livetv-pause-state"
 }
 
 /**
@@ -109,6 +120,12 @@ object LiveTvKeys {
  * picture goes, the overlay, the new picture. After a second without picture «Sender wird geladen»;
  * a message names what happened, with «Nochmals» where another attempt can help. [surface] draws
  * the player's picture.
+ *
+ * Pause (package 7, 12): between the channel buttons «Pause» and «Fortsetzen»; behind live the top
+ * row shows the lag («0:12 hinter Live») instead of «LIVE» and the bottom row «Zu Live». The bottom
+ * row also says «Pausiert», «Pause-Speicher voll», on a metered network how long the pause holds
+ * (12.2), and «Weiter geht es live» once the kept part played. While paused the overlay stays; it
+ * shows at once on every change of the pause.
  */
 @Composable
 fun LiveTvScreen(ui: LiveTvUi, events: LiveTvEvents, surface: @Composable () -> Unit, screenReader: Boolean = touchExploration()) {
@@ -127,7 +144,7 @@ fun LiveTvScreen(ui: LiveTvUi, events: LiveTvEvents, surface: @Composable () -> 
         } else {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 // At least 16:9; a message at a large font makes it taller instead of cutting it.
-                Picture(ui, events, surface, full = false, screenReader, onList = {}, Modifier.fillMaxWidth().heightIn(min = width / PICTURE_RATIO))
+                Picture(ui, events, surface, full = false, screenReader, onList = {}, Modifier.fillMaxWidth().heightIn(min = width / PICTURE_RATIO), minHeight = width / PICTURE_RATIO)
                 LiveTvChannelList(ui, events, Modifier.weight(1f))
             }
         }
@@ -188,6 +205,7 @@ private fun Picture(
     screenReader: Boolean,
     onList: () -> Unit,
     modifier: Modifier,
+    minHeight: Dp = 0.dp,
 ) {
     val c = SlouchcatTheme.colors
     val notice = message(ui)
@@ -197,8 +215,8 @@ private fun Picture(
     val current by rememberUpdatedState(events)
     var overlay by remember { mutableStateOf(true) }
     var wake by remember { mutableIntStateOf(0) }
-    // At once on every change; from the first picture on it stays OVERLAY_MS.
-    LaunchedEffect(ui.zap.changes) { overlay = true }
+    // At once on every change (also of the pause); from the picture on it stays OVERLAY_MS, while paused it stays.
+    LaunchedEffect(ui.zap.changes, ui.live.paused, ui.live.pauseFull, ui.live.backToLive) { overlay = true }
     LaunchedEffect(overlay, wake, playing, screenReader) {
         if (!overlay || !playing || screenReader) return@LaunchedEffect
         delay(OVERLAY_MS)
@@ -240,24 +258,36 @@ private fun Picture(
         )
         if (notice == null && ui.live.loading && !playing) Busy(Modifier.align(Alignment.Center))
         if (notice != null) Message(notice, ui, events, full)
-        if (overlay || notice != null) Overlay(ui, events, full, zaps, onList, Modifier.matchParentSize(), shade = notice == null)
+        when {
+            notice != null -> Overlay(ui, events, full, zaps, onList, Modifier.matchParentSize(), picture = false)
+            // Over the picture the overlay sets the height (at least that of the picture): its bottom row never covers the buttons.
+            overlay -> Overlay(ui, events, full, zaps, onList, if (full) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(min = minHeight), picture = true)
+        }
     }
 }
 
-/** The overlay: «Zurück», number, name, «LIVE», quer «Senderliste»; at the sides the previous and the next channel. [shade]: over a picture. */
+/**
+ * The overlay: «Zurück», number, name, «LIVE» or the lag, quer «Senderliste»; in the middle the
+ * previous channel, «Pause»/«Fortsetzen» and the next channel; below the state of the pause and
+ * «Zu Live». [picture]: over a picture (the shade, the pause); else over a message.
+ */
 @Composable
-private fun Overlay(ui: LiveTvUi, events: LiveTvEvents, full: Boolean, zaps: Boolean, onList: () -> Unit, modifier: Modifier, shade: Boolean) {
+private fun Overlay(ui: LiveTvUi, events: LiveTvEvents, full: Boolean, zaps: Boolean, onList: () -> Unit, modifier: Modifier, picture: Boolean) {
     val c = SlouchcatTheme.colors
     val channel = ui.channel
+    val live = ui.live
     val insets = if (full) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier
-    Box(
+    val pausable = picture && (live.playing || live.paused)
+    Column(
         modifier
             // Over a picture the shade keeps the buttons readable; over a message it would dim its text.
-            .then(if (shade) Modifier.background(Brush.verticalGradient(0f to c.scrim, 0.4f to c.scrim.copy(alpha = 0f), 0.7f to c.scrim.copy(alpha = 0f), 1f to c.scrim)) else Modifier)
+            .then(if (picture) Modifier.background(Brush.verticalGradient(0f to c.scrim, 0.4f to c.scrim.copy(alpha = 0f), 0.7f to c.scrim.copy(alpha = 0f), 1f to c.scrim)) else Modifier)
+            .then(insets)
             .testTag(LiveTvKeys.OVERLAY),
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
-            Modifier.align(Alignment.TopStart).fillMaxWidth().then(insets).padding(8.dp),
+            Modifier.fillMaxWidth().padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -267,13 +297,65 @@ private fun Overlay(ui: LiveTvUi, events: LiveTvEvents, full: Boolean, zaps: Boo
                     Text(channel.number.toString(), style = SlouchcatType.strong, color = c.tx2, maxLines = 1)
                     Text(channel.name, style = SlouchcatType.strong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 }
-                if (ui.live.playing) Badge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent)
+                // 11.5: right «LIVE» or the lag.
+                if (picture && live.behind) {
+                    Badge(stringResource(R.string.liveTv_behindLive, timecode(live.behindMs)))
+                } else if (live.playing) {
+                    Badge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent)
+                }
             }
             if (full) RoundButton(SlouchcatIcon.List, stringResource(R.string.liveTv_channelList), onList)
         }
-        if (zaps) {
-            RoundButton(SlouchcatIcon.Prev, stringResource(R.string.liveTv_previousChannel), { events.onStep(-1) }, Modifier.align(Alignment.CenterStart).then(insets).padding(start = 8.dp))
-            RoundButton(SlouchcatIcon.Next, stringResource(R.string.liveTv_nextChannel), { events.onStep(1) }, Modifier.align(Alignment.CenterEnd).then(insets).padding(end = 8.dp))
+        Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            if (zaps) {
+                RoundButton(SlouchcatIcon.Prev, stringResource(R.string.liveTv_previousChannel), { events.onStep(-1) }, Modifier.align(Alignment.CenterStart))
+                RoundButton(SlouchcatIcon.Next, stringResource(R.string.liveTv_nextChannel), { events.onStep(1) }, Modifier.align(Alignment.CenterEnd))
+            }
+            if (pausable) {
+                val icon = if (live.paused) SlouchcatIcon.Play else SlouchcatIcon.Pause
+                val label = stringResource(if (live.paused) R.string.liveTv_resume else R.string.liveTv_pause)
+                RoundButton(icon, label, events::onPlayPause, Modifier.align(Alignment.Center))
+            }
+        }
+        if (picture) PauseRow(live, events) else Spacer(Modifier)
+    }
+}
+
+/**
+ * The bottom row of the overlay (12.2): «Pausiert», «Pause-Speicher voll», the hint of the pause
+ * and, behind live, «Zu Live». Empty at the live edge without a hint.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PauseRow(live: LiveTvState, events: LiveTvEvents) {
+    val c = SlouchcatTheme.colors
+    // The store knows the bound of a metered network, not the bitrate: no megabytes per minute.
+    val metered = live.pause?.takeIf { live.paused && it.metered }
+    val hint = when {
+        live.backToLive -> stringResource(R.string.liveTv_pauseToLive)
+        metered != null -> stringResource(R.string.liveTv_pauseMobileLimit, (metered.maxMs / MINUTE_MS).toString())
+        else -> null
+    }
+    if (!live.paused && !live.pauseFull && hint == null && !live.behind) {
+        Spacer(Modifier)
+        return
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(8.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(Modifier.weight(1f).testTag(LiveTvKeys.PAUSE_STATE), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (live.paused || live.pauseFull) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (live.paused) Badge(stringResource(R.string.liveTv_paused), icon = SlouchcatIcon.Pause)
+                    if (live.pauseFull) Badge(stringResource(R.string.liveTv_pauseBufferFull), icon = SlouchcatIcon.Alert)
+                }
+            }
+            hint?.let { Text(it, style = SlouchcatType.bodySmall, color = c.tx) }
+        }
+        if (live.behind) {
+            SlouchcatButton(stringResource(R.string.liveTv_toLive), onClick = events::onLive, kind = ButtonKind.Secondary, small = true, leadingIcon = SlouchcatIcon.Next)
         }
     }
 }
@@ -386,6 +468,7 @@ const val OVERLAY_MS = 4_000L
 private val SWIPE_DP = 48.dp
 private const val PICTURE_RATIO = 16f / 9f
 private val PANEL_WIDTH = 380.dp
+private const val MINUTE_MS = 60_000L
 
 /** The message keeps clear of the side buttons (48 dp and their margin) and the top row. */
 private val SIDE_GAP = 64.dp

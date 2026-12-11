@@ -63,7 +63,7 @@ import kotlin.coroutines.CoroutineContext
  * server decides, rule 12). It opens [LiveTvRoute] without the shell: the channel watched last on
  * this phone plays, else the one with the smallest number (B.13). Starting TV stops the sound
  * (radio, audiobook), like the video player. The system bars hide while the picture fills the
- * screen (quer); the screen stays on while it plays. The request names the decoders of the phone
+ * screen (quer); the screen stays on while it plays or pauses. The request names the decoders of the phone
  * (package 4, 11.4: the server sends the original or the compatible form, or 415 «hier nicht
  * abspielbar»). Leaving the screen ends the request (20.1, 12.2); the return starts the channel
  * again. [player], [channels], [codecs], [last], [allowed]: tests bring fakes; [codecs] runs in
@@ -120,7 +120,8 @@ class LiveTvFeature(
             val ui by vm.ui.collectAsStateWithLifecycle()
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onBackground() }
             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground() }
-            LiveTvWindow(playing = ui.live.playing)
+            // A pause keeps the screen on: the screen going off would end the request and with it the pause.
+            LiveTvWindow(playing = ui.live.playing || ui.live.paused)
             LiveTvScreen(
                 ui = ui,
                 events = object : LiveTvEvents {
@@ -129,6 +130,8 @@ class LiveTvFeature(
                     override fun onPlay(channelId: Long) = vm.play(channelId)
                     override fun onStep(delta: Int) = vm.step(delta)
                     override fun onGroup(name: String?) = vm.chooseGroup(name)
+                    override fun onPlayPause() = vm.togglePause()
+                    override fun onLive() = vm.live()
                 },
                 surface = { (vm.player as? LiveTvEngine)?.let { LiveSurface(it) } },
             )

@@ -26,7 +26,8 @@ import org.junit.Test
  * «Fernsehen» on the phone (concept 31, packages 3 and 4): the request names the decoders of the
  * phone; it runs only while the app is in front (20.1, 12.2); a refusal without «Nochmals» is not
  * asked again on the return; a channel the server marks `unplayable` is never asked for; the
- * channel watched last first (B.13); the chosen group is the ring.
+ * channel watched last first (B.13); the chosen group is the ring. Pause, resume and live go to the
+ * controller; a pause holds only while the app is visible (12.2).
  *
  * A picture starts the rule «Abstand zu Live» without end: every test that shows one sends the page
  * to the background before `runTest` ends.
@@ -158,6 +159,50 @@ class LiveTvViewModelTest {
         assertEquals(5L, vm.ui.value.live.channelId)
         assertEquals(LiveTvError.NotPlayable, vm.ui.value.live.error)
         assertEquals(1, player.opens.size)
+    }
+
+    @Test
+    fun pauseResumeAndLiveReachThePlayer() = runTest(dispatcher) {
+        answer.complete(list())
+        val vm = vm()
+        player.picture()
+        runCurrent()
+        vm.togglePause()
+        runCurrent()
+        assertTrue(vm.ui.value.live.paused)
+        assertTrue(vm.ui.value.live.behind)
+        vm.togglePause()
+        runCurrent()
+        assertTrue(!vm.ui.value.live.paused)
+        assertTrue(vm.ui.value.live.behind)
+        vm.live()
+        runCurrent()
+        assertTrue(!vm.ui.value.live.behind)
+        assertEquals(listOf("open", "pause", "resume", "stop", "open"), player.calls)
+        vm.onBackground()
+        runCurrent()
+    }
+
+    /** 12.2: on the phone a pause holds only while the app is visible; the return plays live. */
+    @Test
+    fun theBackgroundEndsThePauseAndTheReturnPlaysLive() = runTest(dispatcher) {
+        answer.complete(list())
+        val vm = vm()
+        player.picture()
+        runCurrent()
+        vm.togglePause()
+        runCurrent()
+        vm.onBackground()
+        runCurrent()
+        assertTrue(!vm.ui.value.live.paused)
+        assertEquals(listOf("open", "pause", "stop", "background"), player.calls)
+        vm.onForeground()
+        runCurrent()
+        assertEquals(listOf("open", "pause", "stop", "background", "open"), player.calls)
+        assertTrue(!vm.ui.value.live.behind)
+        assertEquals(3L, vm.ui.value.live.channelId)
+        vm.onBackground()
+        runCurrent()
     }
 
     @Test
