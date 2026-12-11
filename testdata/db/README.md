@@ -490,3 +490,12 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   Push-Weiterleitung und die Meldung `device_linked` per E-Mail und per Push mit `pushed_to` (Stichtag
   21. November 2026, 12:00 UTC). Dann `store.Dump`. `TestFrozenStatesMigrate` prüft mit `frozenAndroidCoversTheStage`, dass jede
   dieser Datenarten nach den späteren Migrationen vorhanden ist.
+- `fernsehen-1.sql`: Stand nach Paket 1 von Konzept 31 «Fernsehen» (Migration 00101), für den Umbau von
+  `live_sources` und `live_channels` in 00102. Erzeugt am 11. Dezember 2026 aus `android.sql`: Stand
+  eingespielt, mit `store.Open` bis 00101 migriert, dann per SQL nur erfundene Daten: das Recht auch für das
+  Gastkonto und die Profile «Kind» und «Gast» (Konten von Eigentümer und Administratoren hat die Migration
+  schon eingeschaltet), eine Quelle «Eins» der Art `stream` auf `https://203.0.113.10/eins.ts` (TEST-NET-3,
+  mit einem Wegwerfschlüssel verschlüsselt, der Schlüssel liegt nicht im Stand) mit ihrem einen Sender und
+  Schauzeit zweier Profile in zwei Viertelstunden (Stichtag 11. Dezember 2026, 12:00 UTC). Dann
+  `store.Dump`. `TestFrozenStatesMigrate` prüft mit `frozenFernsehen1CoversTheStage`, dass Quelle, Sender
+  (mit Nummer 1), Schauzeit und Rechte nach den späteren Migrationen vorhanden sind.
