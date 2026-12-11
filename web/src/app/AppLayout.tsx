@@ -324,8 +324,23 @@ export function AppLayout() {
       current: pathname === paths.picks,
     };
   };
+  // «Fernsehen» (concept 31, 11.5) stands before «Radio», only while the server says the active
+  // profile may watch TV (`SessionInfo.liveTv`); without «Radio» at the end of the group.
+  const tvEntry: SideNavEntry = {
+    href: paths.tv(),
+    label: t('nav.liveTv'),
+    icon: 'tv',
+    current: pathname === paths.tv() || pathname.startsWith(`${paths.tv()}/`),
+  };
+  const withTv = (entries: SideNavEntry[]): SideNavEntry[] => {
+    if (!session.liveTv) return entries;
+    const radio = entries.findIndex((entry) => entry.href === paths.radio);
+    return radio < 0
+      ? [...entries, tvEntry]
+      : [...entries.slice(0, radio), tvEntry, ...entries.slice(radio)];
+  };
   const libraries: SideNavProps['libraries'] = myMedia.data
-    ? myMedia.data.map(mediaEntry)
+    ? withTv(myMedia.data.map(mediaEntry))
     : myMedia.isError
       ? 'offline'
       : 'loading';

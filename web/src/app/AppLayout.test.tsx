@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { json, mockApi, problem, renderApp, signedIn } from '@/test/api';
+import { json, mockApi, problem, renderApp, session, signedIn } from '@/test/api';
 
 // The side navigation's group «Meine Medien» (concept 21 P-9, P-11): the server's entries in its
 // order, «Radio» moved there from the top group with the number of favourites as «N Sender»,
@@ -54,6 +54,34 @@ describe('the side navigation’s «Meine Medien» (concept 21 P-9)', () => {
     const top = within(nav()).getAllByRole('list')[0]!;
     expect(within(top).queryByRole('link', { name: /Radio/ })).toBeNull();
     expect(within(top).getByRole('link', { name: 'Gesehen' })).toBeVisible();
+  });
+
+  it('puts «Fernsehen» before «Radio» only while the server says the profile may watch TV', async () => {
+    mockApi({
+      'GET /auth/session': () => json({ ...session, liveTv: true }),
+      'GET /home': () => json({ rows: [] }),
+      'GET /my-media': () => json(entries),
+    });
+    renderApp('/');
+    const media = await within(await navShown()).findByRole('list', { name: 'Meine Medien' });
+    await within(media).findByRole('link', { name: 'Fernsehen' });
+    expect(
+      within(media)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(['/tv', '/radio', '/libraries/1', '/collections', '/picks']);
+  });
+
+  it('shows no «Fernsehen» without the right (the server decides, rule 12)', async () => {
+    mockApi({
+      'GET /auth/session': () => json({ ...session, liveTv: false }),
+      'GET /home': () => json({ rows: [] }),
+      'GET /my-media': () => json(entries),
+    });
+    renderApp('/');
+    const media = await within(await navShown()).findByRole('list', { name: 'Meine Medien' });
+    await within(media).findByRole('link', { name: 'Radio, 3 Sender' });
+    expect(within(media).queryByRole('link', { name: 'Fernsehen' })).toBeNull();
   });
 
   it('marks the entry of the current page: «Sammlungen» on a collection', async () => {

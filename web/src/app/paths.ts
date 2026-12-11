@@ -64,6 +64,11 @@ export const paths = {
   watched: '/watched',
   /** Webradio (concept 16): the station catalog with filters, search and favourites. */
   radio: '/radio',
+  /** «Fernsehen» (concept 31, 11.5): the channel list; `group` the group shown. */
+  tv: (group?: string) => `/tv${group === undefined ? '' : `?group=${encodeURIComponent(group)}`}`,
+  /** A channel in full screen; `group` is the ring of up and down (11.5). */
+  tvChannel: (channelId: number, group?: string) =>
+    `/tv/${channelId}${group === undefined ? '' : `?group=${encodeURIComponent(group)}`}`,
   /** A library with every title the active profile may see (concept 08). */
   library: (id: number) => `/libraries/${id}`,
   /** An audiobook series of a library with its volumes (concept 19 D4.3). */

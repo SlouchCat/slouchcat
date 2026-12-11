@@ -8925,6 +8925,7 @@
     "audioTrack": "Tonspur",
     "audioTrackNumber": "Tonspur {{number}}",
     "tooManyRequests": "Zu viele Anfragen. Einen Moment, bitte.",
-    "conversionsBusy": "Der Server wandelt gerade so viele Sender um, wie er darf. Versuch es später nochmals."
+    "conversionsBusy": "Der Server wandelt gerade so viele Sender um, wie er darf. Versuch es später nochmals.",
+    "unmute": "Ton einschalten"
   }
 }

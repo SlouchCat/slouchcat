@@ -1,0 +1,404 @@
+import { useQuery } from '@tanstack/react-query';
+import { getRouteApi } from '@tanstack/react-router';
+import type { TFunction } from 'i18next';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { codeMessage } from '@/api/errors';
+import { paths } from '@/app/paths';
+import { useRadio } from '@/app/radio/useRadio';
+import { useDocumentTitle } from '@/lib/useDocumentTitle';
+import { useGoBack } from '@/lib/useGoBack';
+import { Button, ButtonLink, setSpatialFocus, SpatialPage } from '@/ui';
+import { ChannelList, channelRowKey, groupChipKey } from './ChannelList';
+import type { LiveTvError } from './failure';
+import { offersRetry } from './failure';
+import { liveTvKeyAction } from './keys';
+import { channelsOf, liveTvChannelsQuery, type LiveChannel } from './queries';
+import { useLiveTv } from './useLiveTv';
+import { useOverlay } from './useOverlay';
+import styles from './LiveTv.module.css';
+
+const route = getRouteApi('/_authed/_active/tv/$channelId');
+
+/** Prefix of the focus keys of the list over the picture. */
+const LAYER_KEY = 'tv-layer';
+
+/** The message of a state that ended the attempts (11.5, the same names on every client). */
+function errorMessage(t: TFunction, error: LiveTvError): string {
+  switch (error) {
+    case 'disturbed':
+      return t('liveTv.disturbed');
+    case 'noSignal':
+      return t('liveTv.noSignal');
+    case 'slotsBusy':
+      return t('liveTv.slotsBusy');
+    case 'notAllowed':
+      return t('liveTv.notAllowed');
+    case 'watchLimit':
+      return codeMessage(t, 'watch_limit_reached') ?? t('liveTv.disturbed');
+    case 'streamLimit':
+      return codeMessage(t, 'stream_limit_reached') ?? t('liveTv.disturbed');
+    case 'sandbox':
+      return codeMessage(t, 'sandbox') ?? t('liveTv.disturbed');
+    case 'notPlayable':
+      return t('liveTv.notPlayable');
+    case 'conversionsBusy':
+      return t('liveTv.conversionsBusy');
+    case 'signedOut':
+      return codeMessage(t, 'unauthenticated') ?? t('liveTv.disturbed');
+  }
+}
+
+/** Typing in a field is not a key of the player. */
+const isEditable = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+
+/** A focused button or link activates itself with Enter. */
+const isActivatable = (target: EventTarget | null) =>
+  target instanceof HTMLElement && target.closest('button, a') !== null;
+
+interface ListLayerProps {
+  channels: readonly LiveChannel[];
+  groups: readonly string[];
+  group: string | undefined;
+  current: number;
+  onGroup: (group: string | undefined) => void;
+  onWatch: (channel: LiveChannel) => void;
+  onClose: () => void;
+}
+
+/**
+ * The channel list over the picture (11.5): OK or ← opens it, a line switches the channel, Escape
+ * closes it. Its arrow keys belong to the list (spatial navigation runs while it is open).
+ */
+function ListLayer({
+  channels,
+  groups,
+  group,
+  current,
+  onGroup,
+  onWatch,
+  onClose,
+}: ListLayerProps) {
+  const { t } = useTranslation();
+  const inRing = channelsOf(channels, group).some((channel) => channel.id === current);
+  const start = inRing ? channelRowKey(LAYER_KEY, current) : groupChipKey(LAYER_KEY, group);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setSpatialFocus(start));
+    return () => cancelAnimationFrame(frame);
+    // Only on opening: later the reader moves the focus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <SpatialPage defaultFocusKey={start}>
+      {/* Escape from any line or chip of the list bubbles here and closes the layer. */}
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+      <section
+        className={styles.layer}
+        aria-label={t('liveTv.channelList')}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' && event.key !== 'Backspace') return;
+          event.preventDefault();
+          event.stopPropagation();
+          onClose();
+        }}
+      >
+        <div className={styles.layerHead}>
+          <h2 className={styles.layerTitle}>{t('liveTv.channelList')}</h2>
+          <Button variant="ghost" icon="close" onPress={onClose}>
+            {t('common.close')}
+          </Button>
+        </div>
+        <ChannelList
+          channels={channels}
+          groups={groups}
+          group={group}
+          onGroup={onGroup}
+          hrefOf={(channel) => paths.tvChannel(channel.id, group)}
+          current={current}
+          onWatch={(channel, event: MouseEvent<HTMLAnchorElement>) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+            event.preventDefault();
+            onWatch(channel);
+          }}
+          focusKey={LAYER_KEY}
+        />
+      </section>
+    </SpatialPage>
+  );
+}
+
+/**
+ * A TV channel in full screen (concept 31, 11.3 to 11.5): hls.js in the live setting, the overlay
+ * with number and name at every change (4 s from the first picture on), the states of 11.5 and the
+ * keys of the TV (↑/↓ switch, digits pick a number, Enter or ← open the list over the picture, →
+ * the overlay, Escape closes the overlay, else leaves) with the switching rules of 6.4: the overlay
+ * at once, a held key loads on release, a scarce source after 0.4 s without a key, digits after
+ * 1.5 s. Starting TV stops the radio (11.1).
+ */
+export function LiveTvChannelPage() {
+  const { t } = useTranslation();
+  const { channelId: param } = route.useParams();
+  const { group } = route.useSearch();
+  const navigate = route.useNavigate();
+  const channelId = Number(param);
+  const list = useQuery(liveTvChannelsQuery);
+  const goBack = useGoBack(paths.tv(group));
+  const video = useRef<HTMLVideoElement>(null);
+  const listButton = useRef<HTMLButtonElement>(null);
+  const [listOpen, setListOpen] = useState(false);
+  const [ringGroup, setRingGroup] = useState(group);
+  const [muted, setMuted] = useState(false);
+
+  const all = list.data?.channels;
+  const groups = list.data?.groups ?? [];
+  const shownGroup = ringGroup !== undefined && groups.includes(ringGroup) ? ringGroup : undefined;
+  const channels = useMemo(
+    () => (all ? { all, ring: channelsOf(all, shownGroup) } : null),
+    [all, shownGroup],
+  );
+  const onChoose = useCallback(
+    (id: number) => {
+      if (id === Number(param) && shownGroup === group) return;
+      void navigate({
+        params: { channelId: String(id) },
+        search: shownGroup === undefined ? {} : { group: shownGroup },
+        replace: true,
+      });
+    },
+    [group, navigate, param, shownGroup],
+  );
+  const { state, zap, playback, zapping } = useLiveTv(video, { channelId, channels, onChoose });
+  const overlay = useOverlay(zap.changes, state.playing);
+
+  // TV starts: the radio stops (11.1), as when a film starts.
+  const stopRadio = useRadio().stop;
+  useEffect(() => {
+    stopRadio();
+  }, [stopRadio]);
+
+  const shownId = zap.channelId ?? state.channelId ?? channelId;
+  const channel = all?.find((entry) => entry.id === shownId);
+  const known = all?.some((entry) => entry.id === channelId) ?? false;
+  useDocumentTitle(channel?.name ?? t('liveTv.title'));
+
+  // The first focus: the button of the list, so Enter opens it as OK does on the TV.
+  useEffect(() => {
+    listButton.current?.focus({ preventScroll: true });
+  }, [known]);
+
+  useEffect(() => {
+    const element = video.current;
+    if (!element) return;
+    const onVolume = () => setMuted(element.muted);
+    element.addEventListener('volumechange', onVolume);
+    return () => element.removeEventListener('volumechange', onVolume);
+  }, []);
+
+  const closeList = useCallback(() => {
+    setListOpen(false);
+    requestAnimationFrame(() => listButton.current?.focus({ preventScroll: true }));
+  }, []);
+
+  useEffect(() => {
+    if (listOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || isEditable(event.target)) return;
+      if (event.key === 'Tab') {
+        overlay.show();
+        return;
+      }
+      const action = liveTvKeyAction(event);
+      if (!action) return;
+      switch (action.kind) {
+        case 'step':
+          event.preventDefault();
+          // A held key's repeats show the channels it passes; it loads when the key goes up.
+          zapping.step(action.delta, event.repeat);
+          return;
+        case 'digit':
+          event.preventDefault();
+          zapping.digit(action.digit);
+          return;
+        case 'confirm':
+          // A direct entry ends first; a focused button takes Enter itself.
+          if (zapping.confirm()) {
+            event.preventDefault();
+            return;
+          }
+          if (isActivatable(event.target)) return;
+          event.preventDefault();
+          setListOpen(true);
+          return;
+        case 'list':
+          event.preventDefault();
+          setListOpen(true);
+          return;
+        case 'info':
+          event.preventDefault();
+          overlay.show();
+          return;
+        case 'back':
+          event.preventDefault();
+          if (zap.digits !== null) zapping.cancel();
+          else if (!overlay.hide()) goBack();
+          return;
+      }
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (liveTvKeyAction(event)?.kind === 'step') zapping.release();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, [goBack, listOpen, overlay, zap.digits, zapping]);
+
+  const message = state.error
+    ? errorMessage(t, state.error)
+    : state.running.length > 0
+      ? t('liveTv.slotsBusyWatch')
+      : null;
+  const unknown = list.isSuccess && !known;
+  const listFailed = list.isError;
+
+  return (
+    // A tap or a pointer move shows the overlay; the keyboard has → and Tab for it.
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+    <div
+      className={styles.player}
+      data-overlay={overlay.visible ? 'shown' : 'hidden'}
+      onPointerMove={overlay.show}
+      onClick={(event) => {
+        // A tap on the picture shows the overlay (the phone, 11.5).
+        if (event.target === event.currentTarget || event.target === video.current) overlay.show();
+      }}
+    >
+      {/* Live TV has no caption track (subtitles are not part of packages 2 to 8, 21.6). */}
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      <video ref={video} className={styles.video} playsInline aria-hidden="true" />
+
+      {state.loading && !state.error && state.running.length === 0 && (
+        <p className={styles.center} role="status">
+          {t('liveTv.loading')}
+        </p>
+      )}
+
+      {(message || unknown || listFailed) && (
+        <div className={styles.center} role="status">
+          {/* «Hier nicht abspielbar» is the name of the state (11.5), the sentence says why. */}
+          {state.error === 'notPlayable' && !unknown && !listFailed && (
+            <p className={styles.messageTitle}>{t('liveTv.notPlayableHere')}</p>
+          )}
+          <p className={state.error === 'notPlayable' ? styles.messageDetail : styles.messageTitle}>
+            {unknown || listFailed ? t('liveTv.notAllowed') : message}
+          </p>
+          {state.running.length > 0 && (state.error === null || state.error === 'slotsBusy') && (
+            <ul className={styles.running}>
+              {state.running.map((ref) => (
+                <li key={ref.id}>
+                  <ButtonLink
+                    variant="secondary"
+                    href={paths.tvChannel(ref.id, shownGroup)}
+                    onClick={(event) => {
+                      event.preventDefault();
+                      zapping.play(ref.id);
+                    }}
+                  >
+                    {ref.name}
+                  </ButtonLink>
+                </li>
+              ))}
+            </ul>
+          )}
+          {state.error && offersRetry[state.error] && (
+            <Button icon="refresh" onPress={() => playback.retry()}>
+              {t('liveTv.retry')}
+            </Button>
+          )}
+        </div>
+      )}
+
+      {zap.digits !== null && (
+        <p className={styles.digits} role="status">
+          {t('liveTv.directEntry', { digits: zap.digits })}
+        </p>
+      )}
+
+      <div className={styles.overlay}>
+        <div className={styles.bar}>
+          <Button variant="ghost" icon="back" onPress={goBack}>
+            {t('common.back')}
+          </Button>
+          {channel && (
+            <p className={styles.channel}>
+              <span className={styles.channelNumber}>{channel.number}</span>
+              <span className={styles.channelName}>{channel.name}</span>
+              {state.playing && <span className={styles.live}>{t('liveTv.live')}</span>}
+            </p>
+          )}
+        </div>
+        <div className={styles.controls}>
+          <Button
+            variant="ghost"
+            icon="previous"
+            iconOnly
+            aria-label={t('liveTv.previousChannel')}
+            title={t('liveTv.previousChannel')}
+            isDisabled={!channels}
+            onPress={() => zapping.step(-1)}
+          />
+          <Button
+            variant="ghost"
+            icon="next"
+            iconOnly
+            aria-label={t('liveTv.nextChannel')}
+            title={t('liveTv.nextChannel')}
+            isDisabled={!channels}
+            onPress={() => zapping.step(1)}
+          />
+          <Button
+            ref={listButton}
+            variant="secondary"
+            icon="list"
+            overlay
+            isDisabled={!channels}
+            onPress={() => setListOpen(true)}
+          >
+            {t('liveTv.channelList')}
+          </Button>
+          {muted && (
+            <Button
+              variant="secondary"
+              icon="volume"
+              overlay
+              onPress={() => {
+                if (video.current) video.current.muted = false;
+              }}
+            >
+              {t('liveTv.unmute')}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {listOpen && all && (
+        <ListLayer
+          channels={all}
+          groups={groups}
+          group={shownGroup}
+          current={shownId}
+          onGroup={setRingGroup}
+          onWatch={(chosen) => {
+            zapping.play(chosen.id);
+            closeList();
+          }}
+          onClose={closeList}
+        />
+      )}
+    </div>
+  );
+}

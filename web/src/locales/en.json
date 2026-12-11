@@ -8925,6 +8925,7 @@
     "audioTrack": "Audio track",
     "audioTrackNumber": "Audio track {{number}}",
     "tooManyRequests": "Too many requests. One moment, please.",
-    "conversionsBusy": "The server is converting as many channels as it may. Try again later."
+    "conversionsBusy": "The server is converting as many channels as it may. Try again later.",
+    "unmute": "Turn sound on"
   }
 }
