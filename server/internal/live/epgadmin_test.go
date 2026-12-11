@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -91,6 +93,76 @@ func TestEpgAdmin(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.s.bg.Wait()
+}
+
+// TestEpgSearch is 13.3 point 3 and K31-F-41: the administrator finds any channel of the programme
+// data by name or id, not only the suggested ones, and maps a channel to one found that way.
+func TestEpgSearch(t *testing.T) {
+	e, _, _, a := guideEnv(t)
+	second := "http://198.51.100.20/zwei.xml"
+	a.set(guideURL, xmltvAround(time.Now()))
+	a.set(second, xmltvAround(time.Now()))
+	one := e.createList("Programm", guideURL, model.LiveSourceInput{})
+	two := e.createList("Programm 2", second, model.LiveSourceInput{})
+	a.set(listAddress, "#EXTM3U\n#EXTINF:-1,Drei\nhttp://198.51.100.7/3.ts\n")
+	list := e.createList("Liste", listAddress, model.LiveSourceInput{})
+	if err := e.s.LoadGuides(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+	hits := func(q string, source int64, limit int) string {
+		t.Helper()
+		got, err := e.s.SearchEpgChannels(t.Context(), q, source, limit)
+		if err != nil {
+			t.Fatalf("search %q: %v", q, err)
+		}
+		out := ""
+		for _, h := range got {
+			out += fmt.Sprintf("%d %s %s %s|", h.SourceID, h.SourceName, h.ID, h.Name)
+		}
+		return out
+	}
+	// By name (without case and punctuation) in both sources, by id, in one source, the limit.
+	if got, want := hits(" ganz-ANDERS ", 0, 0), fmt.Sprintf("%d Programm andere.de Ganz Anders|%d Programm 2 andere.de Ganz Anders|", one.ID, two.ID); got != want {
+		t.Fatalf("by name: %q, want %q", got, want)
+	}
+	if got, want := hits("andere.de", two.ID, 0), fmt.Sprintf("%d Programm 2 andere.de Ganz Anders|", two.ID); got != want {
+		t.Fatalf("by id in one source: %q, want %q", got, want)
+	}
+	if got, want := hits(".de", 0, 1), fmt.Sprintf("%d Programm eins.de Eins|", one.ID); got != want { // the shorter id is more similar
+		t.Fatalf("limit 1: %q, want %q", got, want)
+	}
+	if got := hits("nirgends", 0, 0); got != "" {
+		t.Fatalf("nothing found: %q", got)
+	}
+	if got := hits("eins", list.ID, 0); got != "" {
+		t.Fatalf("a source that is no programme source: %q", got)
+	}
+	for _, tc := range []struct {
+		q           string
+		limit       int
+		field, code string
+	}{{"e", 0, "q", "too_short"}, {strings.Repeat("e", 101), 0, "q", "too_long"}, {"eins", 51, "limit", "invalid_value"},
+		{"eins", -1, "limit", "invalid_value"}} {
+		if _, err := e.s.SearchEpgChannels(t.Context(), tc.q, 0, tc.limit); !hasField(err, tc.field, tc.code) {
+			t.Fatalf("q %q limit %d: %v", tc.q, tc.limit, err)
+		}
+	}
+
+	// «Drei» has no suggestion; the channel found is accepted by hand and brings its programmes.
+	found, err := e.s.SearchEpgChannels(t.Context(), "eins", two.ID, 0)
+	if err != nil || len(found) != 1 {
+		t.Fatalf("eins: %+v %v", found, err)
+	}
+	drei := e.channelsOf(list.ID)["Drei"].id
+	c, err := e.s.SetChannelEpg(t.Context(), drei, model.LiveEpgMapping{EpgSourceID: found[0].SourceID, EpgChannelID: found[0].ID})
+	if err != nil || c.EpgMode != model.LiveEpgManual || c.EpgSourceID != two.ID || c.EpgChannelID != "eins.de" {
+		t.Fatalf("set: %+v %v", c, err)
+	}
+	e.s.bg.Wait() // the load the call started
+	found, err = e.s.SearchEpgChannels(t.Context(), "eins", two.ID, 0)
+	if err != nil || len(found) != 1 || found[0].Now == nil || found[0].Now.Title != "Sendung 0" {
+		t.Fatalf("now of the mapped channel: %+v %v", found, err)
+	}
 }
 
 const logoHost = "198.51.100.21:80"

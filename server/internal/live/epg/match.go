@@ -219,6 +219,46 @@ func candidates(o Ours, theirs []Theirs, byToken map[string][]int, sameID []int)
 	return out[:min(len(out), MaxCandidates)]
 }
 
+// Search finds the programme channels whose id or display name contains q (without case, white
+// space and punctuation), ordered by similarity like the candidates of a suggestion, at most limit
+// (section 13.3 point 3: the administrator chooses another channel). Name is the display name most
+// similar to q, the first when none is.
+func Search(q string, theirs []Theirs, limit int) []Candidate {
+	qn, qid := normName(q), normID(q)
+	qs, qp := strings.ReplaceAll(qn, " ", ""), pairs(simName(q))
+	idp := pairs(qid)
+	var out []Candidate
+	for _, t := range theirs {
+		found := qid != "" && strings.Contains(normID(t.ID), qid)
+		best, bestName := 0.0, ""
+		for _, n := range t.Names {
+			if qs != "" && strings.Contains(strings.ReplaceAll(normName(n), " ", ""), qs) {
+				found = true
+			}
+			if s := dice(qp, pairs(simName(n))); s > best || bestName == "" {
+				best, bestName = max(best, s), n
+			}
+		}
+		if !found {
+			continue
+		}
+		if s := dice(idp, pairs(normID(t.ID))); s > best {
+			best = s
+		}
+		out = append(out, Candidate{SourceID: t.SourceID, EpgID: t.ID, Name: bestName, Current: t.Current, Score: best})
+	}
+	slices.SortFunc(out, func(a, b Candidate) int {
+		if c := cmp.Compare(b.Score, a.Score); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(a.SourceID, b.SourceID); c != 0 {
+			return c
+		}
+		return strings.Compare(a.EpgID, b.EpgID)
+	})
+	return out[:min(len(out), limit)]
+}
+
 // normID is an id without case and white space.
 func normID(s string) string {
 	return strings.Map(func(r rune) rune {

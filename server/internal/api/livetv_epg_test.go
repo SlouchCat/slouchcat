@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -14,7 +15,7 @@ import (
 
 // liveEpgFixture is the profile fixture with a live service of its own whose every dial is refused
 // and a list uploaded as a file whose url-tvg carries credentials like an Xtream xmltv.php.
-func liveEpgFixture(t *testing.T) (*live.Service, http.Handler) {
+func liveEpgFixture(t *testing.T) (*profileFixture, *live.Service, http.Handler) {
 	t.Helper()
 	pf := newProfileFixture(t)
 	ring, err := secrets.Load(t.TempDir(), vistest.Logger())
@@ -39,14 +40,14 @@ func liveEpgFixture(t *testing.T) (*live.Service, http.Handler) {
 		map[string]string{"Content-Type": "multipart/form-data; boundary=registry"}); rec.Code != http.StatusCreated {
 		t.Fatalf("create: status %d (%s), want 201", rec.Code, rec.Body.String())
 	}
-	return svc, h
+	return &pf, svc, h
 }
 
 // TestEpgLoadProblemOverHTTP: a failed load of programme data shows its class in listLiveEpg,
 // listLiveSources and getLiveStatus, and no answer carries the credentials of its address (rule 10).
 func TestEpgLoadProblemOverHTTP(t *testing.T) {
 	t.Parallel()
-	svc, h := liveEpgFixture(t)
+	_, svc, h := liveEpgFixture(t)
 	if err := svc.LoadGuides(t.Context(), true); err == nil {
 		t.Fatal("the load did not fail")
 	}
@@ -83,6 +84,64 @@ func TestEpgLoadProblemOverHTTP(t *testing.T) {
 	for _, b := range bodies {
 		if strings.Contains(b, "pw-FAKE") || strings.Contains(b, "xuser-FAKE") || strings.Contains(b, "xmltv.php") {
 			t.Fatalf("the credentials left the service: %s", b)
+		}
+	}
+}
+
+// TestEpgSearchOverHTTP: searchLiveEpgChannels finds the stored channels of the programme data by
+// name and by id, keeps to the limit, answers an empty list and 422 for a short query; it is for
+// administrators only.
+func TestEpgSearchOverHTTP(t *testing.T) {
+	t.Parallel()
+	pf, _, h := liveEpgFixture(t)
+	var guide int64
+	if err := pf.f.DB.Read.QueryRow(`SELECT id FROM live_sources WHERE kind = 'guide'`).Scan(&guide); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range [][2]string{{"eins.de", `["Eins HD"]`}, {"zwei.de", `["Zwei"]`}, {"einsplus.de", `["Eins +1"]`}} {
+		if _, err := pf.f.DB.Write.Exec(`INSERT INTO live_epg_channels (source_id, epg_channel_id, names) VALUES (?, ?, ?)`,
+			guide, c[0], c[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	type hits struct {
+		Channels []struct {
+			SourceID   int64  `json:"sourceId"`
+			SourceName string `json:"sourceName"`
+			ID         string `json:"id"`
+			Name       string `json:"name"`
+		} `json:"channels"`
+	}
+	search := func(query string) hits {
+		t.Helper()
+		rec := send(t, h, http.MethodGet, BasePath+"/admin/live/epg/channels?"+query, "p18", "", nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s: status %d (%s)", query, rec.Code, rec.Body.String())
+		}
+		var out hits
+		decodeJSON(t, rec.Body.Bytes(), &out)
+		return out
+	}
+	if got := search("q=eins"); len(got.Channels) != 2 || got.Channels[0].ID != "eins.de" || got.Channels[0].Name != "Eins HD" ||
+		got.Channels[0].SourceID != guide || got.Channels[0].SourceName != "Liste" || got.Channels[1].ID != "einsplus.de" {
+		t.Fatalf("by name: %+v", got)
+	}
+	if got := search("q=zwei.de&sourceId=" + strconv.FormatInt(guide, 10)); len(got.Channels) != 1 || got.Channels[0].ID != "zwei.de" {
+		t.Fatalf("by id: %+v", got)
+	}
+	if got := search("q=de&limit=1"); len(got.Channels) != 1 {
+		t.Fatalf("limit: %+v", got)
+	}
+	if got := search("q=nirgends"); got.Channels == nil || len(got.Channels) != 0 {
+		t.Fatalf("empty: %+v", got)
+	}
+	if rec := send(t, h, http.MethodGet, BasePath+"/admin/live/epg/channels?q=e", "p18", "", nil); rec.Code != http.StatusUnprocessableEntity ||
+		!strings.Contains(rec.Body.String(), "too_short") {
+		t.Fatalf("short query: status %d (%s)", rec.Code, rec.Body.String())
+	}
+	for _, token := range []string{"pg", "p6"} {
+		if rec := send(t, h, http.MethodGet, BasePath+"/admin/live/epg/channels?q=eins", token, "", nil); rec.Code != http.StatusForbidden {
+			t.Fatalf("%s: status %d, want 403", token, rec.Code)
 		}
 	}
 }

@@ -7206,6 +7206,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/live/epg/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find channels of the programme data for a mapping (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 6, section 13.3 point 3, K31-F-41). The administrator
+         *     chooses another channel than the suggested ones: the channels of the programme sources whose id
+         *     or display name contains `q` (without case, punctuation and white space), ordered by similarity
+         *     like the candidates of a suggestion, with the programme running there. Reads only what the last
+         *     loads stored; no programme source is asked. A `sourceId` that is no programme source finds
+         *     nothing. Every channel found can be given to `setLiveChannelEpg`.
+         */
+        get: operations["searchLiveEpgChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/live/epg/refresh": {
         parameters: {
             query?: never;
@@ -15453,6 +15478,24 @@ export interface components {
             /** @description The display name in the programme data. */
             name: string;
             now?: components["schemas"]["LiveProgrammeBrief"];
+        };
+        /** @description Since contract 1.59.0 (concept 31 section 13.3). A channel of the programme data. */
+        LiveEpgChannelHit: {
+            /**
+             * Format: int64
+             * @description The programme source; `epgSourceId` of `setLiveChannelEpg`.
+             */
+            sourceId: number;
+            sourceName: string;
+            /** @description The id of the channel in the programme data; `epgChannelId` of `setLiveChannelEpg`. */
+            id: string;
+            /** @description The display name most similar to `q` (the first when none is). */
+            name: string;
+            now?: components["schemas"]["LiveProgrammeBrief"];
+        };
+        /** @description Since contract 1.59.0 (concept 31 section 13.3). The answer of `searchLiveEpgChannels`. */
+        LiveEpgChannelHits: {
+            channels: components["schemas"]["LiveEpgChannelHit"][];
         };
         LiveEpgSuggestion: {
             /** Format: int64 */
@@ -29598,6 +29641,45 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
+        };
+    };
+    searchLiveEpgChannels: {
+        parameters: {
+            query: {
+                q: string;
+                /** @description Only the channels of this programme source (`LiveSource.id` of the kind `guide`). */
+                sourceId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channels found, the most similar first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveEpgChannelHits"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /**
+             * @description Validation failed (`validation_failed`; `q` `too_short` or `too_long`, `limit` or `sourceId`
+             *     `invalid_value`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     refreshLiveEpg: {

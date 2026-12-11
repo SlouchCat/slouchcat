@@ -106,6 +106,15 @@ ORDER BY g.id;
 -- name: GetLiveGuideSourceSync :one
 SELECT id, name, derived_from, sync_at, sync_result FROM live_sources WHERE id = @id AND kind = 'guide';
 
+-- name: ListLiveEpgChannelNames :many
+-- The channels of the programme sources with their display names and the name of their source, for
+-- the search of the administration (searchLiveEpgChannels); source_id 0 is every source.
+SELECT e.source_id, g.name AS source_name, e.epg_channel_id, e.names
+FROM live_epg_channels AS e
+JOIN live_sources AS g ON g.id = e.source_id
+WHERE (e.source_id = @source_id OR @source_id = 0)
+ORDER BY e.source_id, e.epg_channel_id;
+
 -- name: LiveEpgChannelExists :one
 SELECT CAST(EXISTS (SELECT 1 FROM live_epg_channels WHERE source_id = @source_id AND epg_channel_id = @epg_channel_id) AS INTEGER);
 

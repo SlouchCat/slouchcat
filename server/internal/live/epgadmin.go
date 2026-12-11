@@ -3,9 +3,12 @@ package live
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -141,6 +144,68 @@ func (s *Service) SetChannelEpg(ctx context.Context, channelID int64, m model.Li
 		return model.LiveAdminChannel{}, err
 	}
 	return s.adminChannel(r), nil
+}
+
+// Limits of searchLiveEpgChannels.
+const (
+	epgSearchMinQuery = 2
+	epgSearchMaxQuery = 100
+	epgSearchDefault  = 20
+	epgSearchMax      = 50
+)
+
+// SearchEpgChannels answers searchLiveEpgChannels: the channels of the programme sources (of one
+// when sourceID is not 0) whose id or display name contains query, ordered by similarity like the
+// candidates of a suggestion, each with the programme running there (13.3 point 3, K31-F-41). It
+// reads only what the loads stored.
+func (s *Service) SearchEpgChannels(ctx context.Context, query string, sourceID int64, limit int) ([]model.LiveEpgChannelHit, error) {
+	query = strings.TrimSpace(query)
+	var verr *model.ValidationError
+	switch n := utf8.RuneCountInString(query); {
+	case n < epgSearchMinQuery:
+		verr = verr.Add("q", "too_short")
+	case n > epgSearchMaxQuery:
+		verr = verr.Add("q", "too_long")
+	}
+	if limit == 0 {
+		limit = epgSearchDefault
+	}
+	if limit < 1 || limit > epgSearchMax {
+		verr = verr.Add("limit", "invalid_value")
+	}
+	if sourceID < 0 {
+		verr = verr.Add("sourceId", "invalid_value")
+	}
+	if verr != nil {
+		return nil, verr
+	}
+	q := liveq.New(s.db.Read)
+	rows, err := q.ListLiveEpgChannelNames(ctx, sourceID)
+	if err != nil {
+		return nil, fmt.Errorf("live: list guide channels: %w", err)
+	}
+	theirs := make([]epg.Theirs, 0, len(rows))
+	sources := map[int64]string{}
+	for _, r := range rows {
+		var names []string
+		_ = json.Unmarshal([]byte(r.Names), &names) // the column holds a JSON array (CHECK)
+		theirs = append(theirs, epg.Theirs{SourceID: r.SourceID, ID: r.EpgChannelID, Names: names})
+		sources[r.SourceID] = r.SourceName
+	}
+	now := s.now().UnixMilli()
+	found := epg.Search(query, theirs, limit)
+	out := make([]model.LiveEpgChannelHit, 0, len(found))
+	for _, c := range found {
+		hit := model.LiveEpgChannelHit{SourceID: c.SourceID, SourceName: sources[c.SourceID], ID: c.EpgID, Name: c.Name}
+		p, err := q.GetLiveEpgNow(ctx, liveq.GetLiveEpgNowParams{SourceID: c.SourceID, EpgChannelID: c.EpgID, Now: now})
+		if err == nil {
+			hit.Now = &model.LiveProgrammeBrief{Title: p.Title, Start: time.UnixMilli(p.StartMs).UTC(), End: time.UnixMilli(p.StopMs).UTC()}
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return nil, fmt.Errorf("live: now of a guide channel: %w", err)
+		}
+		out = append(out, hit)
+	}
+	return out, nil
 }
 
 // RefreshEpg answers refreshLiveEpg: the administrator's button starts live.epg.load (in sandbox

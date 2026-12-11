@@ -489,6 +489,16 @@ type LiveEpgCandidate struct {
 	Now          *LiveProgrammeBrief
 }
 
+// LiveEpgChannelHit is a channel of the programme data the search of the administration found
+// (searchLiveEpgChannels).
+type LiveEpgChannelHit struct {
+	SourceID   int64
+	SourceName string
+	ID         string
+	Name       string
+	Now        *LiveProgrammeBrief
+}
+
 // LiveEpgMapping is the body of setLiveChannelEpg; both zero is «Keine».
 type LiveEpgMapping struct {
 	EpgSourceID  int64
