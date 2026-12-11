@@ -1,0 +1,208 @@
+package com.slouchcat.app.mobile.livetv
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
+import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.player.LiveTvError
+import com.slouchcat.core.strings.R
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
+
+/**
+ * «Fernsehen» on the phone (concept 31, 11.2 and 11.5; rule 8): hochkant the picture above the
+ * list, quer the picture over the whole screen with the list in a panel; two widths, 200 % font.
+ * Every gesture has its button: a vertical swipe and «Vorheriger/Nächster Sender» switch the
+ * channel, a tap shows the overlay; the overlay goes after 4 s; Back in the overlay leaves, the
+ * system's Back first closes the panel; the messages offer «Nochmals» only where it helps.
+ * Through the real NavHost: [LiveTvFeatureTest].
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class LiveTvScreenTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val events = RecordedLiveTv()
+
+    /** [screenReader]: the overlay stays, so every control can be checked without a clock. */
+    private fun show(ui: LiveTvUi, screenReader: Boolean = true) = compose.setContent {
+        SlouchcatTheme { LiveTvScreen(ui, events, surface = {}, screenReader = screenReader) }
+    }
+
+    /** The state written by a tap reaches the next frame (the looper is paused under Robolectric). */
+    private fun frame() {
+        ShadowLooper.idleMainLooper()
+        compose.mainClock.advanceTimeBy(FRAME)
+    }
+
+    private fun back() = compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
+    private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun pictureAndList() {
+        show(readyUi())
+        compose.onNodeWithTag(LiveTvKeys.PICTURE).assertIsDisplayed()
+        compose.onNodeWithTag(LiveTvListKeys.LIST).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.liveTv_live)).assertIsDisplayed()
+        // Hochkant the list stands below the picture: no button for it.
+        assertTrue(compose.onAllNodes(hasContentDescription(s(R.string.liveTv_channelList))).fetchSemanticsNodes().isEmpty())
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithContentDescription(s(R.string.liveTv_nextChannel)).performClick()
+        compose.onNodeWithContentDescription(s(R.string.liveTv_previousChannel)).performClick()
+        compose.onNodeWithTag(LiveTvKeys.PICTURE).performTouchInput { swipeUp() }
+        compose.onNodeWithTag(LiveTvKeys.PICTURE).performTouchInput { swipeDown() }
+        compose.onNodeWithText("ZDF").performClick()
+        compose.onNodeWithContentDescription(s(R.string.common_back)).performClick()
+        assertEquals(listOf("step:1", "step:-1", "step:1", "step:-1", "play:5", "back"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun pictureAndListPhone() = pictureAndList()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun pictureAndListPhoneLargeFont() = pictureAndList()
+
+    private fun fullScreen() {
+        show(readyUi())
+        assertTrue(!exists(LiveTvListKeys.LIST))
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithTag(LiveTvKeys.PICTURE).performTouchInput { swipeUp() }
+        // The list opens in a panel over the picture; the system's Back closes it first.
+        compose.onNodeWithContentDescription(s(R.string.liveTv_channelList)).performClick()
+        compose.onNodeWithTag(LiveTvKeys.PANEL).assertIsDisplayed()
+        compose.assertEveryControlLabelledAndTappable()
+        back()
+        compose.waitForIdle()
+        assertTrue(!exists(LiveTvKeys.PANEL))
+        // A line plays its channel and closes the panel; «Schliessen» closes it, too.
+        compose.onNodeWithContentDescription(s(R.string.liveTv_channelList)).performClick()
+        compose.onNodeWithText("n-tv").performClick()
+        assertTrue(!exists(LiveTvKeys.PANEL))
+        compose.onNodeWithContentDescription(s(R.string.liveTv_channelList)).performClick()
+        compose.onNodeWithContentDescription(s(R.string.common_close)).performClick()
+        assertTrue(!exists(LiveTvKeys.PANEL))
+        compose.onNodeWithContentDescription(s(R.string.common_back)).performClick()
+        assertEquals(listOf("step:1", "play:7", "back"), events.calls)
+    }
+
+    @Test @Config(qualifiers = TABLET)
+    fun fullScreenTablet() = fullScreen()
+
+    @Test @Config(qualifiers = TABLET, fontScale = 2f)
+    fun fullScreenTabletLargeFont() = fullScreen()
+
+    /** A phone turned: the picture fills the screen as on a tablet. */
+    @Test @Config(qualifiers = "w915dp-h412dp-land")
+    fun aTurnedPhoneShowsThePictureOverTheWholeScreen() = fullScreen()
+
+    @Test @Config(qualifiers = PHONE)
+    fun theOverlayGoesAfterFourSecondsAndATapBringsItBack() {
+        compose.mainClock.autoAdvance = false
+        show(readyUi(), screenReader = false)
+        compose.mainClock.advanceTimeByFrame()
+        assertTrue(exists(LiveTvKeys.OVERLAY))
+        compose.mainClock.advanceTimeBy(OVERLAY_MS + FRAME)
+        assertTrue(!exists(LiveTvKeys.OVERLAY))
+        compose.onNodeWithTag(LiveTvKeys.PICTURE).performClick()
+        frame()
+        assertTrue(exists(LiveTvKeys.OVERLAY))
+        // A second tap hides it again.
+        compose.onNodeWithTag(LiveTvKeys.PICTURE).performClick()
+        frame()
+        assertTrue(!exists(LiveTvKeys.OVERLAY))
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun whileThePictureIsMissingTheOverlayStaysAndTheHintShows() {
+        compose.mainClock.autoAdvance = false
+        show(readyUi(playing = false).let { it.copy(live = it.live.copy(loading = true)) }, screenReader = false)
+        compose.mainClock.advanceTimeBy(OVERLAY_MS + FRAME)
+        assertTrue(exists(LiveTvKeys.OVERLAY))
+        compose.onNodeWithText(s(R.string.liveTv_loading)).assertExists()
+        assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_live))).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aDisturbedChannelOffersRetryAndTheOtherChannels() {
+        show(readyUi(error = LiveTvError.Disturbed))
+        compose.onNodeWithText(s(R.string.liveTv_disturbed)).assertIsDisplayed()
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithText(s(R.string.liveTv_retry)).performClick()
+        compose.onNodeWithContentDescription(s(R.string.liveTv_nextChannel)).performClick()
+        assertEquals(listOf("retry", "step:1"), events.calls)
+    }
+
+    @Test @Config(qualifiers = TABLET)
+    fun aLimitHoldsForEveryChannelWithoutRetry() {
+        show(readyUi(error = LiveTvError.StreamLimit))
+        compose.onNodeWithText(s(R.string.player_streamLimit_title)).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.player_streamLimit_bodyUnknown)).assertIsDisplayed()
+        assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_retry))).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodes(hasContentDescription(s(R.string.liveTv_nextChannel))).fetchSemanticsNodes().isEmpty())
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithContentDescription(s(R.string.common_back)).performClick()
+        assertEquals(listOf("back"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun theTestModeSaysSoWithoutRetry() {
+        show(readyUi(error = LiveTvError.Sandbox))
+        compose.onNodeWithText(s(R.string.errors_code_sandbox)).assertExists()
+        assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_retry))).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun whileTheListLoadsTheBarLeadsBackAndTheHintComesAfterASecond() {
+        compose.mainClock.autoAdvance = false
+        show(LiveTvUi())
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithText(s(R.string.liveTv_title)).assertExists()
+        assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_loading))).fetchSemanticsNodes().isEmpty())
+        compose.mainClock.advanceTimeBy(1_000L + FRAME)
+        compose.onNodeWithText(s(R.string.liveTv_loading)).assertExists()
+        compose.onNodeWithContentDescription(s(R.string.common_back)).performClick()
+        assertEquals(listOf("back"), events.calls)
+    }
+
+    private fun states(list: ChannelList, text: Int, retry: Boolean) {
+        show(LiveTvUi(list = list))
+        compose.onNodeWithText(s(text)).assertIsDisplayed()
+        assertEquals(retry, compose.onAllNodes(hasText(s(R.string.liveTv_retry))).fetchSemanticsNodes().isNotEmpty())
+        compose.assertEveryControlLabelledAndTappable()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun noChannelSaysSo() = states(ChannelList.NoChannel, R.string.liveTv_noChannel, retry = false)
+
+    @Test @Config(qualifiers = TABLET)
+    fun aProfileWithoutTheRightGetsItsMessageWithoutRetry() = states(ChannelList.NotAllowed, R.string.liveTv_notAllowed, retry = false)
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun aListThatDidNotComeOffersRetry() {
+        states(ChannelList.Failed, R.string.liveTv_disturbed, retry = true)
+        compose.onNodeWithText(s(R.string.liveTv_retry)).performClick()
+        assertEquals(listOf("retry"), events.calls)
+    }
+
+    private companion object {
+        const val FRAME = 100L
+    }
+}

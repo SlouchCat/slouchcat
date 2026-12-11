@@ -80,6 +80,11 @@ data class MediaEntry(
      * a route with arguments (a library id) checks them (`entry.toRoute<LibraryRoute>().id == id`).
      */
     val isCurrent: ((NavBackStackEntry) -> Boolean)? = null,
+    /**
+     * Whether the entry shows, asked once per session epoch (the server decides, rule 12: «Fernsehen»
+     * only when `getSession` says `liveTv`); `null`: always. Until it answers the entry stays away.
+     */
+    val shown: ((AppGraph) -> Flow<Boolean>)? = null,
 )
 
 /**

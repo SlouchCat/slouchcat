@@ -1,0 +1,376 @@
+package com.slouchcat.app.mobile.livetv
+
+import android.content.Context
+import android.view.accessibility.AccessibilityManager
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.slouchcat.core.design.Badge
+import com.slouchcat.core.design.BadgeTone
+import com.slouchcat.core.design.BarNavigation
+import com.slouchcat.core.design.ButtonKind
+import com.slouchcat.core.design.EmptyState
+import com.slouchcat.core.design.SlouchcatButton
+import com.slouchcat.core.design.SlouchcatIcon
+import com.slouchcat.core.design.SlouchcatIconButton
+import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.design.SlouchcatType
+import com.slouchcat.core.design.TopBar
+import com.slouchcat.core.player.LiveTvController
+import com.slouchcat.core.player.LiveTvError
+import com.slouchcat.core.strings.R
+import kotlinx.coroutines.delay
+import kotlin.math.abs
+
+/** What the live TV page asks of its feature. */
+interface LiveTvEvents {
+    /** «Nochmals». */
+    fun onRetry()
+
+    /** Out of «Fernsehen» (the request ends with the page). */
+    fun onBack()
+
+    /** A line of the list or a channel to watch along. */
+    fun onPlay(channelId: Long)
+
+    /** A vertical swipe or «Vorheriger/Nächster Sender»: [delta] channels on in the ring. */
+    fun onStep(delta: Int)
+
+    /** The group of the list; `null`: «Alle». */
+    fun onGroup(name: String?)
+}
+
+/** Test tags of the live TV page. */
+object LiveTvKeys {
+    const val PICTURE = "livetv-picture"
+    const val OVERLAY = "livetv-overlay"
+    const val PANEL = "livetv-panel"
+}
+
+/**
+ * «Fernsehen» on the phone (concept 31, 11.2 and 11.5; package 3). Hochkant the picture on top and
+ * the channel list below it ([LiveTvChannelList]); quer (a phone turned, a tablet) the picture over
+ * the whole screen, the list in a panel over it. On the picture a vertical swipe switches the
+ * channel (up: the next one) and a tap shows or hides the overlay with every button: «Zurück», the
+ * number and name, «LIVE», «Vorheriger Sender», «Nächster Sender» and quer «Senderliste»; nothing is
+ * reachable by a gesture only. The overlay shows at once on every change of channel and stays
+ * [OVERLAY_MS] from the first picture (with a screen reader it stays). No transition: the old
+ * picture goes, the overlay, the new picture. After a second without picture «Sender wird geladen»;
+ * a message names what happened, with «Nochmals» where another attempt can help. [surface] draws
+ * the player's picture.
+ */
+@Composable
+fun LiveTvScreen(ui: LiveTvUi, events: LiveTvEvents, surface: @Composable () -> Unit, screenReader: Boolean = touchExploration()) {
+    val c = SlouchcatTheme.colors
+    if (ui.list !is ChannelList.Ready) {
+        StatePage(ui.list, events)
+        return
+    }
+    var listOpen by rememberSaveable { mutableStateOf(false) }
+    BoxWithConstraints(Modifier.fillMaxSize().background(c.bg)) {
+        val full = maxWidth > maxHeight
+        val width = maxWidth
+        if (full) {
+            Picture(ui, events, surface, full = true, screenReader, onList = { listOpen = true }, Modifier.fillMaxSize())
+            if (listOpen) ListPanel(ui, events, onClose = { listOpen = false }, Modifier.width(minOf(PANEL_WIDTH, maxWidth * 0.6f)))
+        } else {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                // At least 16:9; a message at a large font makes it taller instead of cutting it.
+                Picture(ui, events, surface, full = false, screenReader, onList = {}, Modifier.fillMaxWidth().heightIn(min = width / PICTURE_RATIO))
+                LiveTvChannelList(ui, events, Modifier.weight(1f))
+            }
+        }
+        BackHandler(enabled = full && listOpen) { listOpen = false }
+    }
+}
+
+/** The page while the list loads or when there is nothing to watch: the bar with «Zurück» and what happened. */
+@Composable
+private fun StatePage(list: ChannelList, events: LiveTvEvents) {
+    val c = SlouchcatTheme.colors
+    Column(Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        TopBar(stringResource(R.string.liveTv_title), navigation = BarNavigation.Back, navigationLabel = stringResource(R.string.common_back), onNavigation = events::onBack)
+        Column(
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            when (list) {
+                ChannelList.Loading -> {
+                    // «Sender wird geladen» after the same second as a picture that does not come.
+                    var hint by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        delay(LiveTvController.LOADING_HINT_MS)
+                        hint = true
+                    }
+                    if (hint) Busy()
+                }
+                ChannelList.NoChannel -> EmptyState(stringResource(R.string.liveTv_noChannel), icon = SlouchcatIcon.Tv)
+                ChannelList.NotAllowed -> EmptyState(stringResource(R.string.liveTv_notAllowed), icon = SlouchcatIcon.Tv)
+                ChannelList.Failed -> {
+                    EmptyState(stringResource(R.string.liveTv_disturbed), icon = SlouchcatIcon.Tv)
+                    SlouchcatButton(stringResource(R.string.liveTv_retry), onClick = events::onRetry, kind = ButtonKind.Secondary, leadingIcon = SlouchcatIcon.Refresh)
+                }
+                is ChannelList.Ready -> Unit
+            }
+        }
+    }
+}
+
+/** The spinner with «Sender wird geladen». */
+@Composable
+private fun Busy(modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        CircularProgressIndicator(Modifier.size(36.dp), color = c.tx, strokeWidth = 3.dp)
+        Text(stringResource(R.string.liveTv_loading), style = SlouchcatType.body, color = c.tx)
+    }
+}
+
+/** The picture with its gestures, the overlay and a message. [full]: over the whole screen. */
+@Composable
+private fun Picture(
+    ui: LiveTvUi,
+    events: LiveTvEvents,
+    surface: @Composable () -> Unit,
+    full: Boolean,
+    screenReader: Boolean,
+    onList: () -> Unit,
+    modifier: Modifier,
+) {
+    val c = SlouchcatTheme.colors
+    val notice = message(ui)
+    val channel = ui.channel
+    val playing = ui.live.playing
+    val zaps = notice?.zaps != false
+    val current by rememberUpdatedState(events)
+    var overlay by remember { mutableStateOf(true) }
+    var wake by remember { mutableIntStateOf(0) }
+    // At once on every change; from the first picture on it stays OVERLAY_MS.
+    LaunchedEffect(ui.zap.changes) { overlay = true }
+    LaunchedEffect(overlay, wake, playing, screenReader) {
+        if (!overlay || !playing || screenReader) return@LaunchedEffect
+        delay(OVERLAY_MS)
+        overlay = false
+    }
+    val toggle = {
+        overlay = !overlay
+        wake++
+    }
+    val threshold = with(androidx.compose.ui.platform.LocalDensity.current) { SWIPE_DP.toPx() }
+    val name = channel?.name ?: stringResource(R.string.liveTv_title)
+    Box(modifier.background(c.bg)) {
+        if (notice == null && channel != null) Box(Modifier.matchParentSize()) { surface() }
+        Box(
+            Modifier
+                .matchParentSize()
+                .testTag(LiveTvKeys.PICTURE)
+                .semantics {
+                    contentDescription = name
+                    onClick {
+                        toggle()
+                        true
+                    }
+                }
+                .pointerInput(Unit) { detectTapGestures(onTap = { toggle() }) }
+                .pointerInput(zaps, threshold) {
+                    if (!zaps) return@pointerInput
+                    var moved = 0f
+                    detectVerticalDragGestures(
+                        onDragStart = { moved = 0f },
+                        onDragCancel = { moved = 0f },
+                        // Up is the next channel (like Up on the remote), down the previous one.
+                        onDragEnd = { if (abs(moved) >= threshold) current.onStep(if (moved < 0) 1 else -1) },
+                    ) { change, amount ->
+                        change.consume()
+                        moved += amount
+                    }
+                },
+        )
+        if (notice == null && ui.live.loading && !playing) Busy(Modifier.align(Alignment.Center))
+        if (notice != null) Message(notice, events, full)
+        if (overlay || notice != null) Overlay(ui, events, full, zaps, onList, Modifier.matchParentSize(), shade = notice == null)
+    }
+}
+
+/** The overlay: «Zurück», number, name, «LIVE», quer «Senderliste»; at the sides the previous and the next channel. [shade]: over a picture. */
+@Composable
+private fun Overlay(ui: LiveTvUi, events: LiveTvEvents, full: Boolean, zaps: Boolean, onList: () -> Unit, modifier: Modifier, shade: Boolean) {
+    val c = SlouchcatTheme.colors
+    val channel = ui.channel
+    val insets = if (full) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier
+    Box(
+        modifier
+            // Over a picture the shade keeps the buttons readable; over a message it would dim its text.
+            .then(if (shade) Modifier.background(Brush.verticalGradient(0f to c.scrim, 0.4f to c.scrim.copy(alpha = 0f), 0.7f to c.scrim.copy(alpha = 0f), 1f to c.scrim)) else Modifier)
+            .testTag(LiveTvKeys.OVERLAY),
+    ) {
+        Row(
+            Modifier.align(Alignment.TopStart).fillMaxWidth().then(insets).padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            RoundButton(SlouchcatIcon.Back, stringResource(R.string.common_back), events::onBack)
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (channel != null) {
+                    Text(channel.number.toString(), style = SlouchcatType.strong, color = c.tx2, maxLines = 1)
+                    Text(channel.name, style = SlouchcatType.strong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                }
+                if (ui.live.playing) Badge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent)
+            }
+            if (full) RoundButton(SlouchcatIcon.List, stringResource(R.string.liveTv_channelList), onList)
+        }
+        if (zaps) {
+            RoundButton(SlouchcatIcon.Prev, stringResource(R.string.liveTv_previousChannel), { events.onStep(-1) }, Modifier.align(Alignment.CenterStart).then(insets).padding(start = 8.dp))
+            RoundButton(SlouchcatIcon.Next, stringResource(R.string.liveTv_nextChannel), { events.onStep(1) }, Modifier.align(Alignment.CenterEnd).then(insets).padding(end = 8.dp))
+        }
+    }
+}
+
+/** An icon button on a round scrim, readable over any picture. */
+@Composable
+private fun RoundButton(icon: SlouchcatIcon, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.clip(CircleShape).background(SlouchcatTheme.colors.scrim)) {
+        SlouchcatIconButton(icon, label, onClick = onClick)
+    }
+}
+
+/** The channel list quer: a panel over the picture, closed by «Schliessen», Back or a chosen channel. */
+@Composable
+private fun ListPanel(ui: LiveTvUi, events: LiveTvEvents, onClose: () -> Unit, modifier: Modifier) {
+    val c = SlouchcatTheme.colors
+    val title = stringResource(R.string.liveTv_channelList)
+    Column(
+        modifier
+            .fillMaxHeight()
+            .background(c.elev)
+            .border(BorderStroke(1.dp, c.line))
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .testTag(LiveTvKeys.PANEL)
+            .semantics { paneTitle = title },
+    ) {
+        TopBar(title, navigation = BarNavigation.None, actions = {
+            SlouchcatIconButton(SlouchcatIcon.Close, stringResource(R.string.common_close), onClick = onClose)
+        })
+        LiveTvChannelList(ui, events, Modifier.weight(1f), onChosen = onClose)
+    }
+}
+
+/**
+ * A message over the picture: what happened and «Nochmals» where another attempt can help. [zaps]:
+ * the swipes and the buttons go on to another channel; not where the message holds for every
+ * channel (a limit, the test mode).
+ */
+private data class Notice(
+    @StringRes val title: Int,
+    @StringRes val body: Int? = null,
+    val retry: Boolean,
+    val zaps: Boolean = true,
+)
+
+private fun message(ui: LiveTvUi): Notice? = when (val error = ui.live.error) {
+    null -> null
+    LiveTvError.Disturbed -> Notice(R.string.liveTv_disturbed, retry = error.offersRetry)
+    LiveTvError.NoSignal -> Notice(R.string.liveTv_noSignal, retry = error.offersRetry)
+    LiveTvError.NotPlayable -> Notice(R.string.liveTv_notPlayable, retry = error.offersRetry)
+    LiveTvError.SlotsBusy -> Notice(R.string.liveTv_slotsBusy, retry = error.offersRetry)
+    LiveTvError.ConversionsBusy -> Notice(R.string.liveTv_conversionsBusy, retry = error.offersRetry)
+    // The test mode opens no reception (rule 13): the app's own text for it.
+    LiveTvError.Sandbox -> Notice(R.string.errors_code_sandbox, retry = false, zaps = false)
+    LiveTvError.NotAllowed -> Notice(R.string.liveTv_notAllowed, retry = false)
+    LiveTvError.WatchLimit -> Notice(R.string.player_watchLimit_title, R.string.player_watchLimit_bodyUnknown, retry = false, zaps = false)
+    LiveTvError.StreamLimit -> Notice(R.string.player_streamLimit_title, R.string.player_streamLimit_bodyUnknown, retry = false, zaps = false)
+    // The app returns to the sign-in or asks for an update (session events): nothing to offer here.
+    LiveTvError.SignedOut, LiveTvError.AppTooOld -> Notice(R.string.liveTv_disturbed, retry = false, zaps = false)
+}
+
+/**
+ * The message, clear of the top row and the side buttons. Hochkant it sets the height of the
+ * picture area (at least 16:9); quer a long text at a large font scrolls.
+ */
+@Composable
+private fun Message(notice: Notice, events: LiveTvEvents, full: Boolean) {
+    val c = SlouchcatTheme.colors
+    Column(
+        (if (full) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier.fillMaxWidth())
+            .padding(start = SIDE_GAP, end = SIDE_GAP, top = TOP_GAP, bottom = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+    ) {
+        Text(stringResource(notice.title), style = SlouchcatType.strong, color = c.tx, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
+        notice.body?.let { Text(stringResource(it), style = SlouchcatType.bodySmall, color = c.tx2, textAlign = TextAlign.Center) }
+        if (notice.retry) {
+            SlouchcatButton(stringResource(R.string.liveTv_retry), onClick = events::onRetry, kind = ButtonKind.Secondary, small = true, leadingIcon = SlouchcatIcon.Refresh)
+        }
+    }
+}
+
+/** Whether TalkBack (or another screen reader) explores by touch: then the overlay never hides. */
+@Composable
+private fun touchExploration(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true
+    }
+}
+
+/** The overlay stays this long from the first picture (11.5). */
+const val OVERLAY_MS = 4_000L
+
+/** A vertical swipe of at least this length switches the channel. */
+private val SWIPE_DP = 48.dp
+private const val PICTURE_RATIO = 16f / 9f
+private val PANEL_WIDTH = 380.dp
+
+/** The message keeps clear of the side buttons (48 dp and their margin) and the top row. */
+private val SIDE_GAP = 64.dp
+private val TOP_GAP = 64.dp

@@ -1,0 +1,121 @@
+package com.slouchcat.app.mobile.livetv
+
+import android.content.Context
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.player.LiveTvError
+import com.slouchcat.core.player.LiveTvState
+import com.slouchcat.core.strings.R
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+internal const val PHONE = "w412dp-h915dp"
+internal const val TABLET = "w1280dp-h800dp-land"
+
+internal fun s(id: Int, vararg args: Any): String = ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
+
+internal fun channel(id: Long, name: String, number: Int, group: String? = null, scarce: Boolean = false) =
+    LiveChannel(id = id, name = name, number = number, scarce = scarce, favorite = false, group = group)
+
+internal val CHANNELS = listOf(channel(3, "Das Erste", 1, "Haupt"), channel(5, "ZDF", 2, "Haupt"), channel(7, "n-tv", 3, "News"))
+
+/** A list with [CHANNELS] and their groups; channel 3 plays unless [error] or [playing] say otherwise. */
+internal fun readyUi(
+    channels: List<LiveChannel> = CHANNELS,
+    group: String? = null,
+    playing: Boolean = true,
+    error: LiveTvError? = null,
+    running: List<Long> = emptyList(),
+) = LiveTvUi(
+    list = ChannelList.Ready(channels, channels.mapNotNull { it.group }.distinct()),
+    live = LiveTvState(channelId = channels.first().id, playing = playing && error == null, error = error, running = running),
+    group = group,
+)
+
+/** Records what the live TV page asks for. */
+internal class RecordedLiveTv : LiveTvEvents {
+    val calls = mutableListOf<String>()
+    override fun onRetry() { calls += "retry" }
+    override fun onBack() { calls += "back" }
+    override fun onPlay(channelId: Long) { calls += "play:$channelId" }
+    override fun onStep(delta: Int) { calls += "step:$delta" }
+    override fun onGroup(name: String?) { calls += "group:$name" }
+}
+
+/**
+ * «Senderliste» on the phone (concept 31, 11.5; rule 8): two widths, 200 % font; «Alle» and the
+ * groups as chips, a line plays its channel and closes the panel, the channel shown is marked; an
+ * empty group says so; without groups there is no choice.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class LiveTvListScreenTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val events = RecordedLiveTv()
+    private var chosen = 0
+
+    private fun show(ui: LiveTvUi = readyUi()) = compose.setContent {
+        SlouchcatTheme { LiveTvChannelList(ui, events, onChosen = { chosen++ }) }
+    }
+
+    private fun list() {
+        show()
+        compose.onNodeWithTag(LiveTvListKeys.row(3)).assertIsSelected()
+        compose.onNodeWithTag(LiveTvListKeys.row(5)).assertIsNotSelected()
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithTag(LiveTvListKeys.group("News")).performClick()
+        compose.onNodeWithTag(LiveTvListKeys.group(null)).performClick()
+        compose.onNodeWithText("ZDF").performClick()
+        assertEquals(listOf("group:News", "group:null", "play:5"), events.calls)
+        assertEquals(1, chosen)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun listPhone() = list()
+
+    @Test @Config(qualifiers = TABLET)
+    fun listTablet() = list()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun listPhoneLargeFont() = list()
+
+    @Test @Config(qualifiers = TABLET, fontScale = 2f)
+    fun listTabletLargeFont() = list()
+
+    @Test @Config(qualifiers = PHONE)
+    fun aGroupShowsOnlyItsChannels() {
+        show(readyUi(group = "News"))
+        compose.onNodeWithText("n-tv").assertExists()
+        compose.onNodeWithText("ZDF").assertDoesNotExist()
+        compose.onNodeWithTag(LiveTvListKeys.group("News")).assertIsSelected()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun anEmptyGroupSaysSo() {
+        show(readyUi(group = "Sport"))
+        compose.onNodeWithText(s(R.string.liveTv_emptyGroup)).assertExists()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun withoutGroupsThereIsNoChoice() {
+        show(readyUi(channels = listOf(channel(3, "Das Erste", 1), channel(5, "ZDF", 2))))
+        assertTrue(compose.onAllNodes(hasTestTag(LiveTvListKeys.GROUPS)).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("ZDF").assertExists()
+    }
+}
