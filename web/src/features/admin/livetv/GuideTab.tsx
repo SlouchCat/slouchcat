@@ -115,6 +115,13 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
     suggestion: LiveEpgSuggestion;
     list: Decision['list'];
   } | null>(null);
+  // Ends the focus waits with the component, so no timer outlives it.
+  const unmounted = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    unmounted.current = controller;
+    return () => controller.abort();
+  }, []);
   const worklist = useRef<HTMLDivElement>(null);
   const unmappedList = useRef<HTMLDivElement>(null);
 
@@ -141,8 +148,10 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
       await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
       // The decided row leaves its list, and its buttons with it: the focus goes to the first
       // button of the row now in its place (the next channel), else to the title.
-      await afterDialogsClosed();
-      await afterRender();
+      const signal = unmounted.current?.signal;
+      await afterDialogsClosed(signal);
+      await afterRender(signal);
+      if (signal?.aborted) return;
       const container = list === 'suggestions' ? worklist.current : unmappedList.current;
       const rows = container?.querySelectorAll('tbody tr');
       const next = rows && rows.length > 0 ? rows[Math.min(place, rows.length - 1)] : undefined;

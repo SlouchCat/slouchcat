@@ -1,4 +1,4 @@
-import { useRef, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Text } from '@/ui';
 import { afterRender, AriaButton, FormDialog } from '@/ui/aria';
@@ -23,6 +23,13 @@ interface GrantStepProps {
  */
 export function GrantStep({ source, intro, introRef, onDecided, onLater }: GrantStepProps) {
   const { t } = useTranslation();
+  // Ends the focus waits with the component, so no timer outlives it.
+  const unmounted = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    unmounted.current = controller;
+    return () => controller.abort();
+  }, []);
   return (
     <div className={styles.form}>
       <p ref={introRef} tabIndex={-1} className={styles.intro}>
@@ -33,7 +40,11 @@ export function GrantStep({ source, intro, introRef, onDecided, onLater }: Grant
         onDecided={(sentence, open) => {
           onDecided(sentence, open);
           // The decided proposal went with its buttons; the sentence above the rest takes over.
-          if (open > 0) void afterRender().then(() => introRef.current?.focus());
+          if (open === 0) return;
+          const signal = unmounted.current?.signal;
+          void afterRender(signal).then(() => {
+            if (!signal?.aborted) introRef.current?.focus();
+          });
         }}
       />
       <Text tone="secondary">{t('admin.tv.grants.revokeLater')}</Text>

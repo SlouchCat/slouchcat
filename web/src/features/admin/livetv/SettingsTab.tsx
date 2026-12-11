@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
@@ -84,6 +84,13 @@ function SettingsForm({
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [message, setMessage] = useStatusMessage();
+  // Ends the focus waits with the component, so no timer outlives it.
+  const unmounted = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    unmounted.current = controller;
+    return () => controller.abort();
+  }, []);
   const [draft, setDraft] = useState(() => draftOf(settings));
   const linger = parse(draft.lingerSeconds, LINGER_MAX);
   const warm = parse(draft.maxWarm, WARM_MAX);
@@ -179,7 +186,10 @@ function SettingsForm({
         }}
         onDiscard={() => {
           setDraft(draftOf(settings));
-          void afterRender().then(() => focusTitleIfLost(titleRef));
+          const signal = unmounted.current?.signal;
+          void afterRender(signal).then(() => {
+            if (!signal?.aborted) focusTitleIfLost(titleRef);
+          });
         }}
       />
       {save.error && !networksRefused && (

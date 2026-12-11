@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
@@ -94,6 +94,13 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     const timer = window.setTimeout(() => setQ(text.trim()), DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [text]);
+  // Ends the focus waits with the component, so no timer outlives it.
+  const unmounted = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    unmounted.current = controller;
+    return () => controller.abort();
+  }, []);
   const [sourceId, setSourceId] = useState('');
   const [filter, setFilter] = useState<Filter | ''>('');
   const query: LiveChannelFilter = useMemo(
@@ -126,8 +133,9 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
   // After a change: the lists anew, and the focus on the h1 when its control left with its row.
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
-    await afterRender();
-    focusTitleIfLost(titleRef);
+    const signal = unmounted.current?.signal;
+    await afterRender(signal);
+    if (!signal?.aborted) focusTitleIfLost(titleRef);
   };
   const toggle = useMutation({
     mutationFn: ({ channel, change }: { channel: LiveAdminChannel; change: Bulk }) =>

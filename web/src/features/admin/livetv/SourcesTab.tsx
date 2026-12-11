@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
@@ -85,6 +85,13 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
   const [removing, setRemoving] = useState<LiveSource | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  // Ends the focus waits with the component, so no timer outlives it.
+  const unmounted = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    unmounted.current = controller;
+    return () => controller.abort();
+  }, []);
   const fileInput = useRef<HTMLInputElement>(null);
   const [fileFor, setFileFor] = useState<LiveSource | null>(null);
   // The refused sync, kept for «Trotzdem übernehmen» (with its file, for a list from a file).
@@ -105,8 +112,9 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
       }
       await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
       // «Trotzdem übernehmen» goes with its notice.
-      await afterRender();
-      focusTitleIfLost(titleRef);
+      const signal = unmounted.current?.signal;
+      await afterRender(signal);
+      if (!signal?.aborted) focusTitleIfLost(titleRef);
     },
   });
   // «Anmeldung prüfen» in sandbox mode without reception slots: the login's own sentence (B.20).
@@ -123,8 +131,9 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
     onSuccess: async (_data, source) => {
       onMessage(t('admin.tv.remove.done', { name: source.name }));
       await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
-      await afterDialogsClosed();
-      focusTitleIfLost(titleRef);
+      const signal = unmounted.current?.signal;
+      await afterDialogsClosed(signal);
+      if (!signal?.aborted) focusTitleIfLost(titleRef);
     },
   });
 
@@ -405,7 +414,10 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
           onClose={() => {
             setGranting(null);
             // The last decision took the notice and its button, the dialog's opener, with it.
-            void afterDialogsClosed().then(() => focusTitleIfLost(titleRef));
+            const signal = unmounted.current?.signal;
+            void afterDialogsClosed(signal).then(() => {
+              if (!signal?.aborted) focusTitleIfLost(titleRef);
+            });
           }}
           onDecided={(sentence) => onMessage(sentence)}
         />
@@ -415,7 +427,11 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
           isOpen={confirmOpen}
           onOpenChange={(open) => {
             setConfirmOpen(open);
-            if (!open) void afterDialogsClosed().then(() => focusTitleIfLost(titleRef));
+            if (open) return;
+            const signal = unmounted.current?.signal;
+            void afterDialogsClosed(signal).then(() => {
+              if (!signal?.aborted) focusTitleIfLost(titleRef);
+            });
           }}
           title={t('admin.tv.remove.title', { name: removing.name })}
           body={t('admin.tv.remove.body')}
