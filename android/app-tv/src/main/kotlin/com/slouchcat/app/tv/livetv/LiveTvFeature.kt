@@ -132,7 +132,8 @@ class LiveTvFeature(
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onBackground() }
             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground() }
             OutputGone(graph, vm)
-            KeepScreenOn(ui.live.playing)
+            // A pause stays on screen: the screen saver would end the request and with it the pause.
+            KeepScreenOn(ui.live.playing || ui.live.paused)
             LiveTvScreen(
                 ui = ui,
                 events = object : LiveTvEvents {
@@ -152,6 +153,10 @@ class LiveTvFeature(
                     override fun onConfirm(): Boolean = vm.confirm()
 
                     override fun onGroup(name: String?) = vm.chooseGroup(name)
+
+                    override fun onPlayPause() = vm.togglePause()
+
+                    override fun onLive() = vm.live()
                 },
                 surface = { (vm.player as? LiveTvEngine)?.let { LiveSurface(it) } },
             )

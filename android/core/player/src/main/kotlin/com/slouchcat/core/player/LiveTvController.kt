@@ -64,7 +64,20 @@ data class LiveTvState(
     val error: LiveTvError? = null,
     /** 409 `live_slots_busy`: the channels that run without a new slot, to watch along (11.5). */
     val running: List<Long> = emptyList(),
-)
+    /** Pause pressed: the picture stands, the reception goes on into the pause store (12.1). */
+    val paused: Boolean = false,
+    /** How the pause store keeps the pause; `null` at the live edge. Behind live while set. */
+    val pause: LivePauseInfo? = null,
+    /** How far the picture is behind live, in milliseconds, while [behind]. */
+    val behindMs: Long = 0,
+    /** «Pause-Speicher voll»: the reception ended, the store keeps what it has (12.2). */
+    val pauseFull: Boolean = false,
+    /** The kept part played and the picture is live again: «Weiter geht es live» (12.2). */
+    val backToLive: Boolean = false,
+) {
+    /** «hinter Live»: the picture plays (or stands) from the pause store. */
+    val behind: Boolean get() = pause != null
+}
 
 /**
  * One channel in full screen (concept 31, 11.1 and 5.7, device side): one player, one request. There
@@ -83,6 +96,14 @@ data class LiveTvState(
  * `next` of [start], the decoders of the device ([codecs], `codecs`; `null`: not named) and
  * [playerId] as `X-Slouchcat-Player` (6.4: the server runs only the newest request of a player).
  * [scope] lives as long as the controller; [clock] is monotonic, in milliseconds.
+ *
+ * Pause (concept 31, 12): [pause] stands the picture while the player's pause store goes on
+ * receiving; [resume] plays on behind live; [live] (or another channel, leaving) discards the store
+ * and asks for the live edge again. Behind live the rule «Abstand zu Live» rests, a broken request
+ * is asked again as the next piece of the store (what is kept stays and plays), and when the
+ * attempts end or a refusal comes the reception ends: the kept part plays to its end, then the
+ * message shows. A full store ends the reception; after its kept part the picture goes live again
+ * with [LiveTvState.backToLive].
  */
 class LiveTvController(
     private val scope: CoroutineScope,
@@ -134,6 +155,12 @@ class LiveTvController(
     private var steadyJob: Job? = null
     private var hintJob: Job? = null
     private var edgeJob: Job? = null
+
+    /** The pause store holds the pause (from [pause] to [live], another channel or leaving). */
+    private var behind = false
+
+    /** Behind live, the reception ended for this message: it shows once the kept part played. */
+    private var atDrain: LiveTvError? = null
 
     init {
         scope.launch {
@@ -190,6 +217,44 @@ class LiveTvController(
         start(channel, prev, next)
     }
 
+    /** Play/Pause (11.5). */
+    fun togglePause() = if (mutable.value.paused) resume() else pause()
+
+    /**
+     * Pause: the picture stands, the reception goes on into the pause store (12.1). Only while the
+     * picture is there.
+     */
+    fun pause() {
+        val current = mutable.value
+        if (current.channelId == null || current.error != null || current.paused || !picture) return
+        behind = true
+        val info = player.pauseLive()
+        mutable.update { it.copy(paused = true, pause = info, behindMs = player.behindMs, backToLive = false) }
+    }
+
+    /** Plays on from the pause store, behind live. */
+    fun resume() {
+        if (!mutable.value.paused) return
+        player.resumeLive()
+        mutable.update { it.copy(paused = false) }
+    }
+
+    /** Fast-forward: back to the live edge (12.1: the store is discarded, a warm switch to the same channel). */
+    fun live() {
+        val current = mutable.value
+        val channel = current.channelId ?: return
+        if (!behind || current.error != null) return
+        goLive(channel, backToLive = false)
+    }
+
+    private fun goLive(channel: Long, backToLive: Boolean) {
+        reset()
+        mutable.value = LiveTvState(channelId = channel, backToLive = backToLive)
+        edgeRefetchAt = null
+        disturbed()
+        open()
+    }
+
     /** Leaving the full screen ends the request. */
     fun stop() {
         reset()
@@ -210,10 +275,17 @@ class LiveTvController(
             return
         }
         loadId = ++loads
+        val url = withQuery(base, prev, next, codecs())
+        val headers = mapOf(PLAYER_HEADER to playerId)
+        if (behind) {
+            // The kept part stays and plays; the new request is the store's next piece.
+            player.reconnect(url, loadId, headers)
+            return
+        }
         ready = false
         picture = false
         speed = 1f
-        player.open(withQuery(base, prev, next, codecs()), loadId, mapOf(PLAYER_HEADER to playerId))
+        player.open(url, loadId, headers)
         armHint()
     }
 
@@ -234,11 +306,23 @@ class LiveTvController(
                 Log.i(TAG, "stream ended", "retries" to retries)
                 recover(LiveTvError.Disturbed)
             }
+            LiveTvEvent.Receiving -> if (behind) onReceiving()
+            LiveTvEvent.PauseFull -> {
+                Log.i(TAG, "pause store full, reception ended")
+                retryJob?.cancel()
+                retryJob = null
+                giveUpJob?.cancel()
+                giveUpJob = null
+                mutable.update { it.copy(pauseFull = true) }
+            }
+            LiveTvEvent.Drained -> onDrained()
             is LiveTvEvent.Failed -> {
                 Log.i(TAG, "stream failed", "failure" to event.failure.name, "status" to event.httpStatus, "code" to event.code)
-                if (event.code == SLOTS_BUSY) mutable.update { it.copy(running = event.channels) }
+                if (event.code == SLOTS_BUSY && !behind) mutable.update { it.copy(running = event.channels) }
                 val final = finalError(event)
-                if (final != null) fail(final) else recover(
+                // Behind live a refusal of the request ends the reception; the kept part still plays.
+                val keep = behind && (event.failure == EngineFailure.Network || event.failure == EngineFailure.Refused)
+                if (final != null) fail(final, keep) else recover(
                     when (event.code) {
                         SLOTS_BUSY -> LiveTvError.SlotsBusy
                         NO_SIGNAL -> LiveTvError.NoSignal
@@ -246,6 +330,35 @@ class LiveTvController(
                     },
                 )
             }
+        }
+    }
+
+    /** Behind live the request delivers again: the sequence of attempts ends as with a picture. */
+    private fun onReceiving() {
+        giveUpJob?.cancel()
+        giveUpJob = null
+        if (disturbedSince != null && steadyJob?.isActive != true) {
+            steadyJob = scope.launch {
+                delay(STEADY_MS)
+                disturbedSince = null
+                retries = 0
+            }
+        }
+    }
+
+    /** The kept part is played and nothing more comes: the message, or live again (12.2). */
+    private fun onDrained() {
+        val channel = mutable.value.channelId ?: return
+        if (!behind) {
+            recover(LiveTvError.Disturbed)
+            return
+        }
+        val error = atDrain
+        if (error != null) {
+            fail(error, keepPause = false)
+        } else {
+            Log.i(TAG, "pause played, back to live")
+            goLive(channel, backToLive = true)
         }
     }
 
@@ -320,6 +433,10 @@ class LiveTvController(
      * follows: [error] shows at that mark.
      */
     private fun recover(error: LiveTvError) {
+        if (behind) {
+            recoverBehind(error)
+            return
+        }
         endRequest()
         disturbed()
         pending = error
@@ -337,8 +454,45 @@ class LiveTvController(
         }
     }
 
-    /** The message; no attempt follows until [retry] or [start]. */
-    private fun fail(error: LiveTvError) {
+    /**
+     * Behind live: the request ended or failed, the player plays on from the store. The same
+     * sequence of attempts asks again as the store's next piece; at its mark the reception ends.
+     */
+    private fun recoverBehind(error: LiveTvError) {
+        retryJob?.cancel()
+        retryJob = null
+        disturbed()
+        pending = error
+        val now = clock()
+        val since = disturbedSince ?: now
+        val wait = WAITS_MS[minOf(retries, WAITS_MS.lastIndex)]
+        if (now + wait - since >= GIVE_UP_MS) return
+        retries++
+        retryJob = scope.launch {
+            delay(wait)
+            open()
+        }
+    }
+
+    /**
+     * The message; no attempt follows until [retry] or [start]. [keepPause]: behind live the
+     * reception ends but the kept part plays to its end first, then the message shows.
+     */
+    private fun fail(error: LiveTvError, keepPause: Boolean = behind) {
+        if (keepPause) {
+            Log.i(TAG, "reception ended behind live", "error" to error.name)
+            retryJob?.cancel()
+            retryJob = null
+            giveUpJob?.cancel()
+            giveUpJob = null
+            steadyJob?.cancel()
+            steadyJob = null
+            atDrain = error
+            player.endReception()
+            return
+        }
+        behind = false
+        atDrain = null
         endRequest()
         giveUpJob?.cancel()
         giveUpJob = null
@@ -346,7 +500,7 @@ class LiveTvController(
         steadyJob = null
         hintJob?.cancel()
         hintJob = null
-        mutable.update { it.copy(playing = false, loading = false, error = error) }
+        mutable.update { it.copy(playing = false, loading = false, error = error, paused = false, pause = null, behindMs = 0, pauseFull = false) }
     }
 
     /** Every [EDGE_CHECK_MS] while the picture runs: the speed of [LiveEdgeRule], or a new request. */
@@ -358,7 +512,9 @@ class LiveTvController(
             recent.addLast(player.aheadMs)
             if (recent.size > EDGE_WINDOW) recent.removeFirst()
             val ahead = recent.min()
-            when (val decision = LiveEdgeRule.decide(ahead, player.speedFixed, live = !paused)) {
+            if (behind) mutable.update { it.copy(behindMs = player.behindMs) }
+            // Behind live (after a pause) the rule rests (11.1).
+            when (val decision = LiveEdgeRule.decide(ahead, player.speedFixed, live = !paused && !behind)) {
                 is LiveEdgeDecision.Speed -> if (decision.speed != speed) {
                     speed = decision.speed
                     player.setSpeed(decision.speed)
@@ -393,6 +549,8 @@ class LiveTvController(
 
     private fun reset() {
         held = false
+        behind = false
+        atDrain = null
         endRequest()
         giveUpJob?.cancel()
         giveUpJob = null

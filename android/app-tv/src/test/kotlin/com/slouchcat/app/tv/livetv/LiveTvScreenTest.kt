@@ -47,7 +47,8 @@ import kotlin.coroutines.EmptyCoroutineContext
  * `liveTv` (K31-F-60), before the radio; OK plays the first channel in full screen over its stream
  * address (K31-F-10); the hint after 1 s without picture, the name and «LIVE» for 4 s; Up and Down
  * switch the channel; Back closes the overlay first, then leaves and ends the request; the messages
- * with «Nochmals» only where it helps; starting TV stops the radio. The channel list over the
+ * with «Nochmals» only where it helps; starting TV stops the radio; Play/Pause, «Pausiert», the lag
+ * behind live, fast-forward to live and «Pause-Speicher voll» (package 7). The channel list over the
  * picture has its own test ([LiveTvListScreenTest]).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -330,6 +331,90 @@ class LiveTvScreenTest {
         idle(FRAME)
         assertEquals(listOf("open", "stop", "background", "open"), player.calls)
         compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertExists()
+    }
+
+    private fun shows(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun playPausePausesThePictureBehindLiveAndFastForwardGoesLive() {
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        assertTrue(shows(s(R.string.liveTv_live)))
+        // Pause: one press (K31-F-50); the overlay says so and stays.
+        remote.press(Key.MediaPlayPause)
+        idle(FRAME)
+        assertEquals(listOf("open", "pause"), player.calls)
+        player.behindMs = 252_000
+        idle(OVERLAY_MS + 1_000)
+        pages.waitFor(s(R.string.liveTv_paused))
+        pages.waitFor(s(R.string.liveTv_behindLive, "4:12"))
+        assertTrue(!shows(s(R.string.liveTv_live)))
+        // Play: on behind live, the lag instead of «LIVE».
+        remote.press(Key.MediaPlay)
+        idle(FRAME)
+        assertEquals(listOf("open", "pause", "resume"), player.calls)
+        pages.waitFor(s(R.string.liveTv_behindLive, "4:12"))
+        assertTrue(!shows(s(R.string.liveTv_paused)))
+        // Up and Down, the list and Back still work as before; fast-forward: to live (one press).
+        remote.press(Key.MediaFastForward)
+        idle(FRAME)
+        assertEquals(listOf("open", "pause", "resume", "stop", "open"), player.calls)
+        player.picture()
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_live))
+        assertTrue(!shows(s(R.string.liveTv_behindLive, "4:12")))
+        remote.assertFocused("Das Erste")
+    }
+
+    @Test
+    fun aFullPauseStoreSaysSoAndAfterItsKeptPartTheChannelIsLiveAgain() {
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        remote.press(Key.MediaPause)
+        idle(FRAME)
+        player.full()
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_pauseBufferFull))
+        pages.waitFor(s(R.string.liveTv_paused))
+        remote.press(Key.MediaPlayPause)
+        idle(FRAME)
+        assertEquals(listOf("open", "pause", "resume"), player.calls)
+        // The kept part played: live again, with the hint.
+        player.drained()
+        idle(FRAME)
+        assertEquals(listOf("open", "pause", "resume", "stop", "open"), player.calls)
+        player.picture()
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_pauseToLive))
+        pages.waitFor(s(R.string.liveTv_live))
+        assertTrue(!shows(s(R.string.liveTv_pauseBufferFull)))
+        // Back leaves; leaving discards (the request and the store end with the page).
+        remote.back()
+        remote.back()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertDoesNotExist()
+        assertTrue(player.released)
+    }
+
+    @Test
+    @Config(qualifiers = WIDE_TV)
+    fun thePauseHoldsAtASecondWidth() {
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        remote.press(Key.MediaPlayPause)
+        player.behindMs = 61_000
+        idle(1_100)
+        pages.waitFor(s(R.string.liveTv_paused))
+        pages.waitFor(s(R.string.liveTv_behindLive, "1:01"))
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertIsDisplayed()
+        remote.assertFocused("Das Erste")
+        remote.assertEveryControlReachable()
     }
 
     @Test

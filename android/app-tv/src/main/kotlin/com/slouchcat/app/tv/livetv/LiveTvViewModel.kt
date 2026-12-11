@@ -181,6 +181,12 @@ class LiveTvViewModel(
 
     fun release() = zapping.release()
 
+    /** Play/Pause in full screen: pause, or play on behind live (12). */
+    fun togglePause() = controller.togglePause()
+
+    /** Fast-forward: back to the live edge. */
+    fun live() = controller.live()
+
     fun digit(digit: Int) = zapping.digit(digit)
 
     /** OK during a direct entry; `false`: none is open. */

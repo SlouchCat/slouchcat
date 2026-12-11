@@ -1,6 +1,11 @@
 package com.slouchcat.core.player
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.os.storage.StorageManager
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -11,8 +16,10 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
+import androidx.media3.datasource.BaseDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
-import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
@@ -33,6 +40,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
+import java.io.File
+import java.io.IOException
 
 /**
  * The player of the live TV screen (concept 31, 11.2; the seam of the tests of [LiveTvController]):
@@ -56,9 +65,37 @@ interface LiveTvPlayer {
      */
     fun open(url: String, load: Long, headers: Map<String, String> = emptyMap())
 
+    /**
+     * How far the picture is behind live, in milliseconds: 0 at the live edge, else what the pause
+     * store holds before the play position (12.1).
+     */
+    val behindMs: Long
+
+    /**
+     * Pause (12.1): the picture stands and the reception goes on into the pause store, which keeps
+     * from now on; returns how it keeps this pause. Then [LiveTvEvent.Paused].
+     */
+    fun pauseLive(): LivePauseInfo
+
+    /** Plays on from where the picture stands, behind live while the store holds the pause. */
+    fun resumeLive()
+
+    /**
+     * Asks for [url] again behind live: what the store keeps stays and plays first; the new
+     * connection is the next piece of the player's list (12.1, «Nahtstelle»). Its events carry
+     * [load].
+     */
+    fun reconnect(url: String, load: Long, headers: Map<String, String> = emptyMap())
+
+    /**
+     * Nothing more is received (the attempts are over, a refusal) while the store holds a pause:
+     * what is kept plays to its end, then [LiveTvEvent.Drained].
+     */
+    fun endReception()
+
     fun setSpeed(speed: Float)
 
-    /** Ends the request; the player stays usable for the next [open]. */
+    /** Ends the request and discards the pause store; the player stays usable for the next [open]. */
     fun stop()
 
     /**
@@ -90,6 +127,18 @@ sealed interface LiveTvEvent {
     /** The body of the request ended (a new generation, a slow viewer, the end of the reception). */
     data object Ended : LiveTvEvent
 
+    /** The first bytes of the request arrived in the pause store. */
+    data object Receiving : LiveTvEvent
+
+    /** The pause store is full: the reception ended, the store keeps what it has (12.2). */
+    data object PauseFull : LiveTvEvent
+
+    /**
+     * Everything the pause store kept is played and nothing more comes ([LiveTvPlayer.endReception],
+     * [PauseFull]): the player's list is at its end.
+     */
+    data object Drained : LiveTvEvent
+
     /**
      * The request or the player failed. [httpStatus] and [code] (the `code` of the server's problem
      * answer) when the server refused the request; [channels]: the ids of its `channels` (409
@@ -106,12 +155,20 @@ sealed interface LiveTvEvent {
 /**
  * [LiveTvPlayer] with an ExoPlayer of its own for the time in full screen (plan E.2; [Media3Engine]
  * stays as it is). The type is always MPEG-TS and fixed: the player does not probe. The request goes
- * through the shared OkHttp client of the app (its headers and the bearer token only to the own
- * server) with the read timeout of the devices. Media3 does not retry a failed request itself: the
- * one way back is [LiveTvController] asking again (5.7).
+ * through the pause store's own reader ([LivePauseReader]) over the shared OkHttp client of the app
+ * (its headers and the bearer token only to the own server) with the read timeout of the devices;
+ * the player reads the pieces of [store] as the items of its list (12.1). Nothing retries a failed
+ * request itself: the one way back is [LiveTvController] asking again (5.7).
+ *
+ * [store] defaults to a store under the app's cache folder (internal, never part of a backup); the
+ * engine releases it with [release].
  */
 @OptIn(UnstableApi::class)
-class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
+class LiveTvEngine(
+    context: Context,
+    http: OkHttpClient,
+    private val store: LivePauseStore = LivePauseStore(File(context.applicationContext.cacheDir, LivePauseStore.DIR), AndroidLivePauseSpace(context)),
+) : LiveTvPlayer {
     private val signals = MutableSharedFlow<LiveTvSignal>(extraBufferCapacity = 64)
     override val events: Flow<LiveTvSignal> = signals.asSharedFlow()
 
@@ -124,9 +181,10 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
     override var speedFixed: Boolean = false
         private set
 
-    /** Carries the headers of the current request ([open]). */
-    private val dataSource = OkHttpDataSource.Factory(liveHttp(http))
-    private val sources = ProgressiveMediaSource.Factory(dataSource, liveExtractors()).setLoadErrorHandlingPolicy(NO_RETRY)
+    private val main = Handler(Looper.getMainLooper())
+    private val reader = LivePauseReader(liveHttp(http), store)
+    private var connection: LiveConnection? = null
+    private val sources = ProgressiveMediaSource.Factory(LivePauseDataSource.Factory(store), liveExtractors()).setLoadErrorHandlingPolicy(NO_RETRY)
 
     /** The Media3 player, for the surface of the screen. */
     val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext, SlouchcatRenderersFactory(context.applicationContext))
@@ -149,7 +207,8 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
                     when (playbackState) {
                         Player.STATE_BUFFERING -> emit(LiveTvEvent.Buffering(true))
                         Player.STATE_READY -> emit(LiveTvEvent.Buffering(false))
-                        Player.STATE_ENDED -> emit(LiveTvEvent.Ended)
+                        // The list ran out: the store holds nothing more and nothing comes.
+                        Player.STATE_ENDED -> emit(LiveTvEvent.Drained)
                         else -> Unit
                     }
                 }
@@ -183,16 +242,62 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
 
     override val aheadMs: Long get() = player.totalBufferedDuration
 
+    override val behindMs: Long get() = if (store.info == null) 0 else store.lagMs() + player.totalBufferedDuration
+
     override fun open(url: String, load: Long, headers: Map<String, String>) {
+        cancelConnection()
+        player.stop()
+        store.reset()
         current = load
         speedFixed = false
         // The decoders stay while the screen is in front: a new request does not wait for them (11.2).
         player.setForegroundMode(true)
         player.playbackParameters = PlaybackParameters.DEFAULT
-        dataSource.setDefaultRequestProperties(headers)
-        player.setMediaSource(sources.createMediaSource(MediaItem.Builder().setUri(url).setMimeType(MimeTypes.VIDEO_MP2T).build()))
+        val piece = store.begin()
+        player.setMediaSource(sources.createMediaSource(item(piece)))
+        store.listed(piece)
         player.playWhenReady = true
         player.prepare()
+        connect(url, load, headers, piece)
+    }
+
+    override fun reconnect(url: String, load: Long, headers: Map<String, String>) {
+        cancelConnection()
+        current = load
+        val piece = store.begin()
+        player.addMediaSource(sources.createMediaSource(item(piece)))
+        store.listed(piece)
+        connect(url, load, headers, piece)
+    }
+
+    override fun pauseLive(): LivePauseInfo {
+        val info = store.keep()
+        player.playWhenReady = false
+        return info
+    }
+
+    override fun resumeLive() {
+        player.playWhenReady = true
+    }
+
+    override fun endReception() {
+        cancelConnection()
+        store.endReception()
+    }
+
+    /** The reader's outcomes come to the main thread, with the number of their request. */
+    private fun connect(url: String, load: Long, headers: Map<String, String>, piece: Int) {
+        connection = reader.start(
+            url,
+            headers,
+            piece,
+            onData = { main.post { signals.tryEmit(LiveTvSignal(load, LiveTvEvent.Receiving)) } },
+        ) { outcome -> main.post { signals.tryEmit(LiveTvSignal(load, event(outcome))) } }
+    }
+
+    private fun cancelConnection() {
+        connection?.cancel()
+        connection = null
     }
 
     override fun setSpeed(speed: Float) {
@@ -200,9 +305,11 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
     }
 
     override fun stop() {
+        cancelConnection()
         current = PlayerEngine.NO_LOAD
         player.stop()
         player.clearMediaItems()
+        store.reset()
     }
 
     override fun background() {
@@ -210,10 +317,30 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
     }
 
     override fun release() {
+        stop()
+        store.close()
         player.release()
     }
 
     internal companion object {
+        /** The address of [piece] of the pause store in the player's list. */
+        fun item(piece: Int): MediaItem = MediaItem.Builder()
+            .setUri(Uri.Builder().scheme(LivePauseDataSource.SCHEME).authority(LivePauseDataSource.PIECE).appendPath(piece.toString()).build())
+            .setMimeType(MimeTypes.VIDEO_MP2T)
+            .build()
+
+        /** What the reader's [outcome] means for [LiveTvController]. */
+        fun event(outcome: LiveReadOutcome): LiveTvEvent = when (outcome) {
+            LiveReadOutcome.Ended -> LiveTvEvent.Ended
+            LiveReadOutcome.Full -> LiveTvEvent.PauseFull
+            is LiveReadOutcome.Failed -> LiveTvEvent.Failed(
+                if (outcome.httpStatus == null) EngineFailure.Network else EngineFailure.Refused,
+                outcome.httpStatus,
+                outcome.code,
+                outcome.channels,
+            )
+        }
+
         /** What [error] means for [LiveTvController]: the kind, and the status and `code` of a refusal. */
         fun failure(error: PlaybackException): LiveTvEvent.Failed {
             val refusal = generateSequence(error.cause) { it.cause }.filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()
@@ -288,4 +415,68 @@ class LiveTvEngine(context: Context, http: OkHttpClient) : LiveTvPlayer {
         fun problemChannels(body: ByteArray): List<Long> =
             (problem(body)?.get("channels") as? JsonArray).orEmpty().mapNotNull { ((it as? JsonObject)?.get("id") as? JsonPrimitive)?.longOrNull }
     }
+}
+
+/**
+ * The player reads one piece of the pause store (12.1): `livepause://piece/<n>`. A read waits for
+ * the next bytes; the end of the piece is the end of its item in the list. The piece is read once,
+ * from its start: it cannot seek.
+ */
+@OptIn(UnstableApi::class)
+internal class LivePauseDataSource(private val store: LivePauseStore) : BaseDataSource(/* isNetwork = */ false) {
+    private var uri: Uri? = null
+    private var piece = 0
+
+    override fun open(dataSpec: DataSpec): Long {
+        piece = dataSpec.uri.lastPathSegment?.toIntOrNull()?.takeIf { dataSpec.uri.scheme == SCHEME } ?: throw IOException("not a pause piece")
+        if (dataSpec.position != 0L) throw IOException("a pause piece cannot seek")
+        transferInitializing(dataSpec)
+        uri = dataSpec.uri
+        transferStarted(dataSpec)
+        return C.LENGTH_UNSET.toLong()
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        val n = store.read(piece, buffer, offset, length)
+        if (n == LivePauseStore.END) return C.RESULT_END_OF_INPUT
+        bytesTransferred(n)
+        return n
+    }
+
+    override fun getUri(): Uri? = uri
+
+    override fun close() {
+        if (uri == null) return
+        uri = null
+        transferEnded()
+    }
+
+    class Factory(private val store: LivePauseStore) : DataSource.Factory {
+        override fun createDataSource(): DataSource = LivePauseDataSource(store)
+    }
+
+    companion object {
+        const val SCHEME = "livepause"
+        const val PIECE = "piece"
+    }
+}
+
+/**
+ * [LivePauseSpace] of the device: the free bytes of the cache's volume, the cache quota the system
+ * grants the app minus what the cache uses, and whether the active network is metered. A quota the
+ * system does not tell leaves the bound to the free space.
+ */
+internal class AndroidLivePauseSpace(context: Context) : LivePauseSpace {
+    private val app = context.applicationContext
+
+    override fun freeBytes(): Long = app.cacheDir.usableSpace
+
+    override fun cacheQuotaFreeBytes(): Long = runCatching {
+        val storage = app.getSystemService(StorageManager::class.java)
+        val uuid = storage.getUuidForPath(app.cacheDir)
+        storage.getCacheQuotaBytes(uuid) - storage.getCacheSizeBytes(uuid)
+    }.getOrDefault(Long.MAX_VALUE)
+
+    override fun metered(): Boolean =
+        runCatching { app.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered }.getOrDefault(false)
 }
