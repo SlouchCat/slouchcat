@@ -531,6 +531,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		live.WithMulticast(companion.NewClient(cfg.MulticastSocket)),
 		// Programme downloads are spooled below the cache (13.2).
 		live.WithCacheDir(cfg.CacheDir),
+		// The programme load and the logo job run through the queue; logos are encoded anew (10.3).
+		live.WithQueue(queue), live.WithLogoRecoder(runner),
 		// The form «Kompatibel» (5.5): one ffmpeg per channel, only on pipes, in an empty folder.
 		live.WithCompat(func(ctx context.Context, in transcode.LiveCompatInput) (compat.Process, error) {
 			p, err := runner.StartLiveCompat(ctx, in, liveWork, log)

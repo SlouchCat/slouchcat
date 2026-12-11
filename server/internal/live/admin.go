@@ -73,6 +73,7 @@ func (s *Service) getSource(ctx context.Context, id int64) (model.LiveSource, er
 // An Xtream login (the three fields, or the address with asXtream) logs in and brings its channels
 // (section 10). Programme data (XMLTV) becomes a programme source of the kind guide (13.1).
 func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (model.LiveSource, error) {
+	defer s.queueLogos(ctx) // new logo addresses (10.3)
 	if in.AsXtream || in.Xtream != nil {
 		return s.createXtream(ctx, in)
 	}

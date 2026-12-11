@@ -128,7 +128,7 @@ type guideLoad struct {
 	lm    string
 }
 
-// LoadGuides loads every programme source (13.2): a download with ETag and Last-Modified (304 is
+// LoadGuides loads every programme source, one run at a time (13.2): a download with ETag and Last-Modified (304 is
 // «unchanged»: nothing is read), spooled within the limits, read as a stream. The channels of
 // the file are stored, the channels are mapped (13.3), and the programmes of the mapped enabled
 // channels are replaced per channel in small transactions (K31-N-07). A failed download changes
@@ -136,6 +136,8 @@ type guideLoad struct {
 // credentials and runs only on the administrator's button (byHand, plan B.20); a run without it
 // skips those sources and ends with model.ErrSandbox. The error names source ids and classes only.
 func (s *Service) LoadGuides(ctx context.Context, byHand bool) error {
+	s.guideMu.Lock()
+	defer s.guideMu.Unlock()
 	rows, err := liveq.New(s.db.Read).ListLiveGuideSources(ctx)
 	if err != nil {
 		return fmt.Errorf("live: list guides: %w", err)
@@ -154,7 +156,7 @@ func (s *Service) LoadGuides(ctx context.Context, byHand bool) error {
 			skipped = true
 			continue
 		}
-		l, err := s.fetchGuide(ctx, r, now)
+		l, err := s.fetchGuide(ctx, r, now, byHand)
 		if err != nil {
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -231,8 +233,9 @@ func guideErrorClass(err error) string {
 }
 
 // fetchGuide downloads the programme data of a source through its guarded transport with the
-// validators of the last load; nil without an error when the source answered 304.
-func (s *Service) fetchGuide(ctx context.Context, r liveq.ListLiveGuideSourcesRow, now time.Time) (*guideLoad, error) {
+// validators of the last load; nil without an error when the source answered 304. The button
+// (fresh) reads the whole file: a mapping by hand needs programmes a 304 would not bring.
+func (s *Service) fetchGuide(ctx context.Context, r liveq.ListLiveGuideSourcesRow, now time.Time, fresh bool) (*guideLoad, error) {
 	address, err := s.keys.Decrypt(r.AddressEnc.String)
 	if err != nil {
 		return nil, fmt.Errorf("live: open guide address: %w", err)
@@ -255,10 +258,10 @@ func (s *Service) fetchGuide(ctx context.Context, r liveq.ListLiveGuideSourcesRo
 		return nil, source.ErrScheme
 	}
 	req.Header.Set("User-Agent", ua)
-	if r.FetchEtag.Valid {
+	if r.FetchEtag.Valid && !fresh {
 		req.Header.Set("If-None-Match", r.FetchEtag.String)
 	}
-	if r.FetchLastModified.Valid {
+	if r.FetchLastModified.Valid && !fresh {
 		req.Header.Set("If-Modified-Since", r.FetchLastModified.String)
 	}
 	resp, err := h.Client().Do(req)

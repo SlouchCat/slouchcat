@@ -49,6 +49,10 @@ func (s *Service) RegisterTypes(r *jobs.Registry) {
 		Name: JobEpgLoad, Group: jobs.GroupMetadata, Pool: jobs.PoolGeneral, Trigger: jobs.TriggerSchedule,
 		Priority: sourcesSyncPriority, Handler: s.handleEpgLoad, Run: runEpgLoad, Every: epgLoadEvery,
 	})
+	r.Register(jobs.Type{
+		Name: JobLogosFetch, Group: jobs.GroupMetadata, Pool: jobs.PoolGeneral, Trigger: jobs.TriggerSchedule,
+		Priority: logosPriority, Handler: s.handleLogosFetch, Run: runLogosFetch, Every: logosEvery,
+	})
 }
 
 // runEpgLoad queues one scheduled programme load with prio (Type.Run).
@@ -109,6 +113,7 @@ func runSourcesSync(ctx context.Context, q *jobs.Queue, prio int) ([]int64, erro
 }
 
 func (s *Service) handleSourcesSync(ctx context.Context, _ *jobs.Job) error {
+	defer s.queueLogos(ctx) // new logo addresses (10.3)
 	return s.syncScheduled(ctx)
 }
 

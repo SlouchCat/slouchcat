@@ -25,7 +25,7 @@ DELETE FROM live_sources WHERE id = @id AND kind = 'guide';
 -- Every programme source with what its load needs; the parent gives the kind (an Xtream login's
 -- xmltv.php runs only on the button in sandbox mode) and, when the source sets none, the zone and
 -- the User-Agent.
-SELECT g.id, g.name, g.address_enc, g.derived_from, g.fetch_etag, g.fetch_last_modified,
+SELECT g.id, g.name, g.address_enc, g.derived_from, g.fetch_etag, g.fetch_last_modified, g.sync_at, g.sync_result,
        COALESCE(g.guide_timezone, p.guide_timezone) AS guide_timezone,
        COALESCE(g.user_agent, p.user_agent) AS user_agent,
        CAST(COALESCE(p.kind, '') AS TEXT) AS parent_kind
@@ -93,3 +93,24 @@ FROM live_channels AS c
 JOIN live_programmes AS p ON p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
 WHERE c.epg_mode IN ('id', 'name', 'manual') AND p.stop_ms > @from AND p.start_ms < @until
 ORDER BY c.id, p.start_ms;
+
+-- name: CountLiveEpgBySource :many
+-- The channels and programmes each programme source holds (listLiveEpg).
+SELECT g.id,
+       CAST((SELECT COUNT(*) FROM live_epg_channels AS e WHERE e.source_id = g.id) AS INTEGER) AS channels,
+       CAST((SELECT COUNT(*) FROM live_programmes AS p WHERE p.source_id = g.id) AS INTEGER) AS programmes
+FROM live_sources AS g
+WHERE g.kind = 'guide'
+ORDER BY g.id;
+
+-- name: GetLiveGuideSourceSync :one
+SELECT id, name, derived_from, sync_at, sync_result FROM live_sources WHERE id = @id AND kind = 'guide';
+
+-- name: LiveEpgChannelExists :one
+SELECT CAST(EXISTS (SELECT 1 FROM live_epg_channels WHERE source_id = @source_id AND epg_channel_id = @epg_channel_id) AS INTEGER);
+
+-- name: GetLiveEpgNow :one
+-- The programme of a programme channel at now, if any.
+SELECT title, start_ms, stop_ms FROM live_programmes
+WHERE source_id = @source_id AND epg_channel_id = @epg_channel_id AND start_ms <= @now AND stop_ms > @now
+ORDER BY start_ms DESC LIMIT 1;

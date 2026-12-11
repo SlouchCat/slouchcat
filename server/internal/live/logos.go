@@ -1,0 +1,224 @@
+package live
+
+import (
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
+	"github.com/slouchcat/slouchcat/server/internal/live/logo"
+	"github.com/slouchcat/slouchcat/server/internal/live/source"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/paths"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
+)
+
+// Channel logos (concept 31 section 10.3, K31-S-05): the job live.logos.fetch fetches the logo
+// address of a channel through the plain guarded client (no grants, no credentials, no slot),
+// encodes it anew as a square WebP below the cache and versions it by the SHA-256 of the source
+// (logo_hash, plan B.27). A viewer's request only reads the cache; it never reaches the provider.
+
+// JobLogosFetch fetches the logos of the channels that have none yet.
+const JobLogosFetch = "live.logos.fetch"
+
+const (
+	// logoOK and the other values are live_channels.logo_state.
+	logoOK      = "ok"
+	logoPending = "pending"
+	logoFailed  = "failed"
+	// logosEvery is the default interval of the logo job; a sync queues it as well.
+	logosEvery = 24 * time.Hour
+	// logosPriority is below the sync: logos are decoration.
+	logosPriority = 3
+)
+
+// WithQueue sets the job queue of the programme load and the logo job (the button and the run
+// after a sync); without it both run in the background of the service.
+func WithQueue(q *jobs.Queue) Option { return func(o *options) { o.queue = q } }
+
+// WithLogoRecoder sets what encodes a logo anew (transcode.Runner); without it no logo is fetched.
+func WithLogoRecoder(r logo.Recoder) Option { return func(o *options) { o.recoder = r } }
+
+func runLogosFetch(ctx context.Context, q *jobs.Queue, prio int) ([]int64, error) {
+	id, err := q.Enqueue(ctx, jobs.NewJob{Type: JobLogosFetch, Priority: prio, IdempotencyKey: JobLogosFetch,
+		Payload: []byte(`{}`), MaxAttempts: 1})
+	if err != nil {
+		return nil, fmt.Errorf("enqueue %s: %w", JobLogosFetch, err)
+	}
+	return []int64{id}, nil
+}
+
+// queueLogos queues the logo job after a sync; without a queue it runs in the background.
+func (s *Service) queueLogos(ctx context.Context) {
+	if s.o.recoder == nil || s.o.cacheDir == "" {
+		return
+	}
+	if s.o.queue != nil {
+		if _, err := runLogosFetch(ctx, s.o.queue, logosPriority); err != nil {
+			s.log.WarnContext(ctx, "live logo job not queued", "err", err)
+		}
+		return
+	}
+	s.bg.Go(func() {
+		if err := s.FetchLogos(context.WithoutCancel(ctx)); err != nil {
+			s.log.WarnContext(ctx, "live logos", "err", err)
+		}
+	})
+}
+
+func (s *Service) handleLogosFetch(ctx context.Context, _ *jobs.Job) error { return s.FetchLogos(ctx) }
+
+// FetchLogos fetches the logos that are due one after the other, one run at a time. A logo that fails is marked
+// failed and tried again with the next run; the error of the run counts them, without addresses.
+func (s *Service) FetchLogos(ctx context.Context) error {
+	if s.o.recoder == nil || s.o.cacheDir == "" {
+		return nil
+	}
+	s.logoMu.Lock()
+	defer s.logoMu.Unlock()
+	rows, err := liveq.New(s.db.Read).ListLiveLogosDue(ctx)
+	if err != nil {
+		return fmt.Errorf("live: list logos: %w", err)
+	}
+	changed, failed := 0, 0
+	for _, r := range rows {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		q := liveq.New(s.db.Write)
+		if err := q.SetLiveChannelLogo(ctx, liveq.SetLiveChannelLogoParams{LogoState: logoPending, LogoHash: r.LogoHash, ID: r.ID}); err != nil {
+			return fmt.Errorf("live: mark logo: %w", err)
+		}
+		hash, err := s.fetchLogo(ctx, r)
+		state := logoOK
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			state, hash = logoFailed, r.LogoHash
+			failed++
+		} else {
+			changed++
+		}
+		if err := q.SetLiveChannelLogo(context.WithoutCancel(ctx), liveq.SetLiveChannelLogoParams{LogoState: state, LogoHash: hash,
+			ID: r.ID}); err != nil {
+			return fmt.Errorf("live: store logo state: %w", err)
+		}
+	}
+	if changed > 0 {
+		if err := s.reload(ctx); err != nil {
+			return err
+		}
+	}
+	if failed > 0 {
+		return fmt.Errorf("live: %d channel logos not fetched", failed)
+	}
+	return nil
+}
+
+// fetchLogo fetches and stores the logo of one channel; the hash of the stored source.
+func (s *Service) fetchLogo(ctx context.Context, r liveq.ListLiveLogosDueRow) (hash sql.NullString, err error) {
+	address, err := s.keys.Decrypt(r.LogoUrlEnc.String)
+	if err != nil {
+		return hash, fmt.Errorf("open logo address: %w", err)
+	}
+	// The credentials of the source never go to a logo address (K31-S-01 c).
+	var secrets []string
+	if r.SourceKind == model.LiveSourceXtream {
+		for _, enc := range []sql.NullString{r.XtreamUserEnc, r.XtreamPassEnc} {
+			if v, err := s.keys.Decrypt(enc.String); err == nil && v != "" {
+				secrets = append(secrets, v)
+			}
+		}
+	} else if r.AddressEnc.Valid {
+		if a, err := s.keys.Decrypt(r.AddressEnc.String); err == nil {
+			if l, ok := xtreamFromAddress(a); ok {
+				secrets = append(secrets, l.user, l.pass)
+			}
+		}
+	}
+	ua := s.o.userAgent
+	if r.UserAgent.Valid && r.UserAgent.String != "" {
+		ua = r.UserAgent.String
+	}
+	h, err := source.NewHTTP(address, append([]source.Option{source.WithUserAgent(ua)}, s.testDial()...)...)
+	if err != nil {
+		return hash, err
+	}
+	defer h.Close()
+	b, err := logo.Fetch(ctx, h.Client(), address, ua, secrets...)
+	if err != nil {
+		return hash, err
+	}
+	sum := sha256.Sum256(b)
+	if hex.EncodeToString(sum[:]) == r.LogoHash.String {
+		return r.LogoHash, nil // the same logo: nothing to encode
+	}
+	got, err := logo.Store(ctx, s.o.recoder, s.o.cacheDir, r.ID, b)
+	if err != nil {
+		return hash, err
+	}
+	return nullString(got), nil
+}
+
+// ServeLogo answers getLiveChannelLogo from the cache, checked like the stream (404 when the
+// profile may not watch the channel or it has no logo).
+func (s *Service) ServeLogo(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64) error {
+	c, err := s.visibleChannel(session, channelID)
+	if err != nil {
+		return err
+	}
+	if c.LogoVersion == "" || s.o.cacheDir == "" {
+		return model.ErrNotFound
+	}
+	root, err := paths.NewRoot(s.o.cacheDir)
+	if err != nil {
+		return fmt.Errorf("live: logo cache: %w", err)
+	}
+	dir, err := paths.Open(root)
+	if err != nil {
+		return fmt.Errorf("live: logo cache: %w", err)
+	}
+	defer dir.Close()
+	f, err := dir.Open(logo.File(channelID))
+	if errors.Is(err, fs.ErrNotExist) {
+		return model.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("live: open logo: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return fmt.Errorf("live: stat logo: %w", err)
+	}
+	w.Header().Set("Content-Type", logo.MediaType)
+	w.Header().Set("ETag", `"`+c.LogoVersion+`"`)
+	if r.URL.Query().Get("v") == c.LogoVersion {
+		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "private, no-cache")
+	}
+	http.ServeContent(w, r, "live/"+strconv.FormatInt(channelID, 10)+"/logo.webp", info.ModTime(), f)
+	return nil
+}
+
+// visibleChannel returns the channel of the profile's list, model.ErrNotFound otherwise.
+func (s *Service) visibleChannel(session model.Session, channelID int64) (model.LiveChannel, error) {
+	if !mayWatch(session) {
+		return model.LiveChannel{}, model.ErrNotFound
+	}
+	for _, c := range s.cat.Load().list {
+		if c.ID == channelID {
+			return c, nil
+		}
+	}
+	return model.LiveChannel{}, model.ErrNotFound
+}

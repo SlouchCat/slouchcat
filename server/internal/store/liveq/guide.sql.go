@@ -10,6 +10,45 @@ import (
 	"database/sql"
 )
 
+const countLiveEpgBySource = `-- name: CountLiveEpgBySource :many
+SELECT g.id,
+       CAST((SELECT COUNT(*) FROM live_epg_channels AS e WHERE e.source_id = g.id) AS INTEGER) AS channels,
+       CAST((SELECT COUNT(*) FROM live_programmes AS p WHERE p.source_id = g.id) AS INTEGER) AS programmes
+FROM live_sources AS g
+WHERE g.kind = 'guide'
+ORDER BY g.id
+`
+
+type CountLiveEpgBySourceRow struct {
+	ID         int64
+	Channels   int64
+	Programmes int64
+}
+
+// The channels and programmes each programme source holds (listLiveEpg).
+func (q *Queries) CountLiveEpgBySource(ctx context.Context) ([]CountLiveEpgBySourceRow, error) {
+	rows, err := q.db.QueryContext(ctx, countLiveEpgBySource)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountLiveEpgBySourceRow{}
+	for rows.Next() {
+		var i CountLiveEpgBySourceRow
+		if err := rows.Scan(&i.ID, &i.Channels, &i.Programmes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteLiveEpgChannelsExcept = `-- name: DeleteLiveEpgChannelsExcept :exec
 DELETE FROM live_epg_channels
 WHERE source_id = ?1 AND epg_channel_id NOT IN (SELECT value FROM json_each(?2))
@@ -75,6 +114,57 @@ type DeleteLiveProgrammesOfParams struct {
 func (q *Queries) DeleteLiveProgrammesOf(ctx context.Context, arg DeleteLiveProgrammesOfParams) error {
 	_, err := q.db.ExecContext(ctx, deleteLiveProgrammesOf, arg.SourceID, arg.EpgChannelID)
 	return err
+}
+
+const getLiveEpgNow = `-- name: GetLiveEpgNow :one
+SELECT title, start_ms, stop_ms FROM live_programmes
+WHERE source_id = ?1 AND epg_channel_id = ?2 AND start_ms <= ?3 AND stop_ms > ?3
+ORDER BY start_ms DESC LIMIT 1
+`
+
+type GetLiveEpgNowParams struct {
+	SourceID     int64
+	EpgChannelID string
+	Now          int64
+}
+
+type GetLiveEpgNowRow struct {
+	Title   string
+	StartMs int64
+	StopMs  int64
+}
+
+// The programme of a programme channel at now, if any.
+func (q *Queries) GetLiveEpgNow(ctx context.Context, arg GetLiveEpgNowParams) (GetLiveEpgNowRow, error) {
+	row := q.db.QueryRowContext(ctx, getLiveEpgNow, arg.SourceID, arg.EpgChannelID, arg.Now)
+	var i GetLiveEpgNowRow
+	err := row.Scan(&i.Title, &i.StartMs, &i.StopMs)
+	return i, err
+}
+
+const getLiveGuideSourceSync = `-- name: GetLiveGuideSourceSync :one
+SELECT id, name, derived_from, sync_at, sync_result FROM live_sources WHERE id = ?1 AND kind = 'guide'
+`
+
+type GetLiveGuideSourceSyncRow struct {
+	ID          int64
+	Name        string
+	DerivedFrom sql.NullInt64
+	SyncAt      sql.NullInt64
+	SyncResult  sql.NullString
+}
+
+func (q *Queries) GetLiveGuideSourceSync(ctx context.Context, id int64) (GetLiveGuideSourceSyncRow, error) {
+	row := q.db.QueryRowContext(ctx, getLiveGuideSourceSync, id)
+	var i GetLiveGuideSourceSyncRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.DerivedFrom,
+		&i.SyncAt,
+		&i.SyncResult,
+	)
+	return i, err
 }
 
 const insertLiveGuideSource = `-- name: InsertLiveGuideSource :one
@@ -332,7 +422,7 @@ func (q *Queries) ListLiveEpgMappings(ctx context.Context) ([]ListLiveEpgMapping
 }
 
 const listLiveGuideSources = `-- name: ListLiveGuideSources :many
-SELECT g.id, g.name, g.address_enc, g.derived_from, g.fetch_etag, g.fetch_last_modified,
+SELECT g.id, g.name, g.address_enc, g.derived_from, g.fetch_etag, g.fetch_last_modified, g.sync_at, g.sync_result,
        COALESCE(g.guide_timezone, p.guide_timezone) AS guide_timezone,
        COALESCE(g.user_agent, p.user_agent) AS user_agent,
        CAST(COALESCE(p.kind, '') AS TEXT) AS parent_kind
@@ -349,6 +439,8 @@ type ListLiveGuideSourcesRow struct {
 	DerivedFrom       sql.NullInt64
 	FetchEtag         sql.NullString
 	FetchLastModified sql.NullString
+	SyncAt            sql.NullInt64
+	SyncResult        sql.NullString
 	GuideTimezone     sql.NullString
 	UserAgent         sql.NullString
 	ParentKind        string
@@ -373,6 +465,8 @@ func (q *Queries) ListLiveGuideSources(ctx context.Context) ([]ListLiveGuideSour
 			&i.DerivedFrom,
 			&i.FetchEtag,
 			&i.FetchLastModified,
+			&i.SyncAt,
+			&i.SyncResult,
 			&i.GuideTimezone,
 			&i.UserAgent,
 			&i.ParentKind,
@@ -388,6 +482,22 @@ func (q *Queries) ListLiveGuideSources(ctx context.Context) ([]ListLiveGuideSour
 		return nil, err
 	}
 	return items, nil
+}
+
+const liveEpgChannelExists = `-- name: LiveEpgChannelExists :one
+SELECT CAST(EXISTS (SELECT 1 FROM live_epg_channels WHERE source_id = ?1 AND epg_channel_id = ?2) AS INTEGER)
+`
+
+type LiveEpgChannelExistsParams struct {
+	SourceID     int64
+	EpgChannelID string
+}
+
+func (q *Queries) LiveEpgChannelExists(ctx context.Context, arg LiveEpgChannelExistsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, liveEpgChannelExists, arg.SourceID, arg.EpgChannelID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const setLiveChannelEpgMapping = `-- name: SetLiveChannelEpgMapping :exec

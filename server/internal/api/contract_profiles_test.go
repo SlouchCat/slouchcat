@@ -1103,12 +1103,14 @@ var profileRegistry = map[string]profileCall{
 		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 	"getLiveHlsSegment": {contract: "GET /live/channels/{channelId}/hls/seg/{n}", path: "/live/channels/1/hls/seg/0",
 		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
-	// Contract 1.59.0 (concept 31 package 6): the guide follows the right as the channel list does.
+	// Contract 1.59.0 (concept 31 package 6): an unknown channel has no logo (404 not_found); the
+	// guide follows the right as the channel list does.
+	"getLiveChannelLogo": {contract: "GET /live/channels/{channelId}/logo", path: "/live/channels/1/logo",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 	"getLiveGuide": {contract: "GET /live/guide", path: "/live/guide", want: liveTVStatus},
-	// Contract 1.59.0 (concept 31 packages 6 and 8): not built yet, the service answers 501
+	// Contract 1.59.0 (concept 31 package 8): not built yet, the service answers 501
 	// not_built for every profile (server/internal/live/notbuilt_p<N>.go); the lane that builds an
 	// operation sets its real answer here.
-	"getLiveChannelLogo": {contract: "GET /live/channels/{channelId}/logo", path: "/live/channels/1/logo", want: liveNotBuilt},
 	"putLiveFavorite":    {contract: "PUT /live/favorites/{channelId}", path: "/live/favorites/1", want: liveNotBuilt},
 	"deleteLiveFavorite": {contract: "DELETE /live/favorites/{channelId}", path: "/live/favorites/1", want: liveNotBuilt},
 }

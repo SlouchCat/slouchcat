@@ -16,9 +16,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live/companion"
 	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/live/grants"
+	"github.com/slouchcat/slouchcat/server/internal/live/logo"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store"
@@ -73,6 +75,8 @@ type options struct {
 	compat       CompatStarter      // nil: no conversion «Kompatibel»
 	repack       source.StartRepack // nil: HLS sources in fMP4 are refused (unsupported)
 	cacheDir     string             // programme downloads (and logos); "": the temporary folder
+	queue        *jobs.Queue        // the programme load and the logo job; nil: in the background
+	recoder      logo.Recoder       // encodes logos anew; nil: no logos
 }
 
 // Option configures New.
@@ -134,9 +138,11 @@ type Service struct {
 	home          atomic.Pointer[[]netip.Prefix] // the global IPv6 prefixes of the home network (B.7)
 	// nowNext is the table of now and next in memory (13.4); suggest the guide suggestions of the
 	// last programme load by channel (13.3 rule 3).
-	nowNext    atomic.Pointer[nowNext]
-	suggest    atomic.Pointer[map[int64][]epg.Candidate]
-	reloadRead func()
+	nowNext atomic.Pointer[nowNext]
+	// guideMu and logoMu let one programme load and one logo run work at a time.
+	guideMu, logoMu sync.Mutex
+	suggest         atomic.Pointer[map[int64][]epg.Candidate]
+	reloadRead      func()
 
 	// reloadMu makes each reload one step from the database read to the apply, so an older
 	// snapshot can never replace a newer one.
