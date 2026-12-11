@@ -300,6 +300,13 @@ func (rc *reception) stopRejoinLocked() {
 	}
 }
 
+// isEnding reports a reception that was stopped and has not ended yet.
+func (rc *reception) isEnding() bool {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	return rc.ending
+}
+
 // yieldRank tells how a reception without a viewer gives way to a viewer (7.2): neighbours (0)
 // before lingering (1) before kept-warm receptions (2), the oldest first (since). ok is false
 // for a reception with a viewer, which never gives way, and for one that is ending.

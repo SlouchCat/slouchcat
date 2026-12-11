@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -164,8 +165,8 @@ func TestStreamFetchesPerSession(t *testing.T) {
 		other := e.fetch(viewerSession(2, 2, 20), ch)
 		other.waitData(t)
 		var fs []*fetch
-		for range maxFetchesPerSession + 1 {
-			f := e.fetch(viewerSession(1, 1, 10), ch)
+		for i := range maxFetchesPerSession + 1 { // players of their own: a player runs one request
+			f := e.fetch(viewerSession(1, 1, 10), ch, playerHeader, "p"+strconv.Itoa(i))
 			f.waitData(t)
 			fs = append(fs, f)
 		}

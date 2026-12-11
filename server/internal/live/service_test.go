@@ -304,7 +304,7 @@ func TestStreamLimits(t *testing.T) {
 		if p, a := e.s.ActiveStreams(10, 1); p != 1 || a != 1 {
 			t.Fatalf("ActiveStreams = %d, %d", p, a)
 		}
-		if err := e.refused(limited, ch); !errors.As(err, &sl) || sl.ActiveStreams != 1 {
+		if err := e.refused(limited, ch, playerHeader, "second"); !errors.As(err, &sl) || sl.ActiveStreams != 1 {
 			t.Fatalf("second TV fetch: %v", err)
 		}
 		guest := viewerSession(2, 1, 11)

@@ -44,7 +44,22 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	if err != nil {
 		return err
 	}
+	// One request per player (6.4): the 21st within 10 s is refused, the newest wins.
+	pk := playerOf(r, session)
+	if err := s.players.allow(pk, s.now()); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	turnDone, cameFrom, err := s.takePlayer(ctx, pk, ch.id, cancel)
+	if err != nil {
+		return ended(r, ctx, err)
+	}
+	defer turnDone()
 	if err := s.admissible(ch); err != nil {
+		if errors.Is(err, errSlotsBusy) {
+			return s.busyError(ch)
+		}
 		return err
 	}
 	// A device that cannot take a write deadline could hold the fetch for ever (5.4).
@@ -52,8 +67,6 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 		return errNoDeadline
 	}
 
-	ctx, cancel := context.WithCancel(r.Context())
-	defer cancel()
 	wt := &watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, cancel: cancel}
 	s.addWatcher(wt) // counts from here on, so two starts at once cannot both pass the limit
 	defer s.endWatcher(wt)
@@ -62,16 +75,20 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	}
 
 	v, sc, err := s.attach(ctx, ch, forViewer)
+	if errors.Is(err, errSlotsBusy) {
+		err = s.busyError(ch)
+	}
 	if err != nil {
 		return ended(r, ctx, err)
 	}
 	defer v.close()
 	if err := v.waitStart(ctx); err != nil {
 		if errors.Is(err, errLimitRefused) {
-			return ended(r, ctx, errSlotsBusy)
+			return ended(r, ctx, s.busyError(ch))
 		}
 		return ended(r, ctx, model.ErrLiveNoSignal)
 	}
+	defer s.holdNeighbours(ch, neighboursOf(r, cameFrom)...)()
 
 	h := w.Header()
 	h.Set("Content-Type", "video/mp2t")

@@ -178,12 +178,21 @@ type fetch struct {
 	done   chan error
 }
 
-// fetch starts a fetch of the channel; header holds name, value pairs of request headers.
+// fetch starts a fetch of the channel; header holds name, value pairs of request headers, and a
+// pair named "?" the query of the request.
 func (e *env) fetch(session model.Session, channelID int64, header ...string) *fetch {
 	ctx, cancel := context.WithCancel(context.Background())
-	r := httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/v1/live/channels/"+strconv.FormatInt(channelID, 10)+"/stream", nil)
+	target := "/api/v1/live/channels/" + strconv.FormatInt(channelID, 10) + "/stream"
 	for i := 0; i+1 < len(header); i += 2 {
-		r.Header.Set(header[i], header[i+1])
+		if header[i] == "?" {
+			target += "?" + header[i+1]
+		}
+	}
+	r := httptest.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	for i := 0; i+1 < len(header); i += 2 {
+		if header[i] != "?" {
+			r.Header.Set(header[i], header[i+1])
+		}
 	}
 	f := &fetch{d: &device{}, cancel: cancel, done: make(chan error, 1)}
 	go func() { f.done <- e.s.ServeStream(f.d, r, session, channelID) }()

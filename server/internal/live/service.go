@@ -134,6 +134,7 @@ type Service struct {
 	vmu     sync.Mutex
 	seq     uint64 // order of the fetches (the oldest of a session ends first)
 	probes  probeLimiters
+	players players
 	viewers map[*watcher]struct{}
 	credits map[creditKey]int64
 	pruned  time.Time
