@@ -1,0 +1,71 @@
+-- Live TV lists and their sync, package 3 of concept 31 (package store/liveq, sections 9.1 to 9.3
+-- and 11.6). Addresses, logo addresses and stream addresses are stored encrypted; the queries never
+-- decrypt. Times are Unix milliseconds. Keep these comments ASCII: sqlc counts bytes.
+
+-- name: InsertLiveSourceFull :one
+-- A source of any kind built so far with its settings (createLiveSource, createLiveSourceFile).
+INSERT INTO live_sources (kind, name, address_enc, origin, slots, shares_slots_with, lock_ms, only_home,
+                          disabled_groups, user_agent, guide_timezone, created_at, updated_at)
+VALUES (@kind, @name, @address_enc, @origin, @slots, @shares_slots_with, @lock_ms, @only_home,
+        @disabled_groups, @user_agent, @guide_timezone, @now, @now)
+RETURNING *;
+
+-- name: UpdateLiveSourceFields :execrows
+-- The caller reads the source first and writes every field (an absent field keeps its old value).
+UPDATE live_sources
+SET name = @name, address_enc = @address_enc, origin = @origin, slots = @slots, shares_slots_with = @shares_slots_with,
+    lock_ms = @lock_ms, only_home = @only_home, disabled_groups = @disabled_groups, user_agent = @user_agent,
+    guide_timezone = @guide_timezone, updated_at = @now
+WHERE id = @id;
+
+-- name: ListLiveSourcesAdmin :many
+-- Every source (id 0) or one, with the count of its channels and the one channel of a single address,
+-- ordered by name, then id (listLiveSources). No secret column is read.
+SELECT s.id, s.kind, s.name, s.origin, s.slots, s.shares_slots_with, s.lock_ms, s.only_home, s.disabled_groups,
+       s.user_agent, s.guide_timezone, s.sync_at, s.sync_result, s.created_at, s.address_enc IS NULL AS from_file,
+       CAST((SELECT count(*) FROM live_channels AS c WHERE c.source_id = s.id) AS INTEGER) AS channel_count,
+       CAST(COALESCE((SELECT c.id FROM live_channels AS c WHERE c.source_id = s.id AND c.source_key = 'stream'), 0) AS INTEGER) AS channel_id
+FROM live_sources AS s
+WHERE s.id = @id OR @id = 0
+ORDER BY s.name, s.id;
+
+-- name: LiveSourceExists :one
+SELECT count(*) FROM live_sources WHERE id = @id;
+
+-- name: ListLiveSourceChannels :many
+-- The channels of one source for a sync, by their stable key.
+SELECT id, source_key, name, stream_url_enc, tvg_id, tvg_name, logo_url_enc, http_user_agent, http_referrer,
+       missing_since, unplayable
+FROM live_channels
+WHERE source_id = @source_id;
+
+-- name: ListLiveChannelNumbers :many
+-- Every number in use, for the numbers of new channels (unique across all sources, 9.3).
+SELECT number FROM live_channels WHERE number IS NOT NULL ORDER BY number;
+
+-- name: InsertLiveListChannel :exec
+INSERT INTO live_channels (source_id, source_key, name, number, group_title, tvg_id, tvg_name, logo_url_enc,
+                           http_user_agent, http_referrer, stream_url_enc, enabled, unplayable, created_at)
+VALUES (@source_id, @source_key, @name, @number, @group_title, @tvg_id, @tvg_name, @logo_url_enc,
+        @http_user_agent, @http_referrer, @stream_url_enc, @enabled, @unplayable, @now);
+
+-- name: UpdateLiveListChannel :exec
+-- A sync changes only what the source says; the own name, the number, the group, on and off and
+-- keeping warm stay (9.3). A channel that comes back is no longer missing.
+UPDATE live_channels
+SET name = @name, tvg_id = @tvg_id, tvg_name = @tvg_name, logo_url_enc = @logo_url_enc,
+    http_user_agent = @http_user_agent, http_referrer = @http_referrer, stream_url_enc = @stream_url_enc,
+    unplayable = @unplayable, missing_since = NULL
+WHERE id = @id;
+
+-- name: MarkLiveChannelsMissing :exec
+UPDATE live_channels
+SET missing_since = @now
+WHERE live_channels.missing_since IS NULL AND live_channels.id IN (sqlc.slice('ids'));
+
+-- name: DeleteLiveChannelsMissingBefore :execrows
+-- Channels missing in their source for 14 days are removed (9.3).
+DELETE FROM live_channels WHERE missing_since IS NOT NULL AND missing_since < @before;
+
+-- name: SetLiveSourceSync :exec
+UPDATE live_sources SET sync_at = @sync_at, sync_result = @sync_result WHERE id = @id;

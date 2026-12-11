@@ -204,26 +204,35 @@ func (q *Queries) InsertLiveSource(ctx context.Context, arg InsertLiveSourcePara
 }
 
 const listLiveCatalog = `-- name: ListLiveCatalog :many
-SELECT c.id, c.source_id, c.name, c.number, c.enabled, c.stream_url_enc, s.kind AS source_kind, s.origin
+SELECT c.id, c.source_id, c.name, c.own_name, c.number, c.group_title, c.enabled, c.keep_warm,
+       c.unplayable, c.missing_since, c.stream_url_enc, c.http_user_agent,
+       s.kind AS source_kind, s.origin
 FROM live_channels AS c
 JOIN live_sources AS s ON s.id = c.source_id
 ORDER BY c.number IS NULL, c.number, c.id
 `
 
 type ListLiveCatalogRow struct {
-	ID           int64
-	SourceID     int64
-	Name         string
-	Number       sql.NullInt64
-	Enabled      int64
-	StreamUrlEnc string
-	SourceKind   string
-	Origin       string
+	ID            int64
+	SourceID      int64
+	Name          string
+	OwnName       sql.NullString
+	Number        sql.NullInt64
+	GroupTitle    sql.NullString
+	Enabled       int64
+	KeepWarm      int64
+	Unplayable    sql.NullString
+	MissingSince  sql.NullInt64
+	StreamUrlEnc  string
+	HttpUserAgent sql.NullString
+	SourceKind    string
+	Origin        string
 }
 
 // Every channel with its source: the in-memory catalog of package live, read at start and after every
 // change of the administration, never on the data path. Ordered by channel number, then id (since
-// contract 1.59.0; a channel of package 1 always has a number, migration 00102).
+// contract 1.59.0; a channel of package 1 always has a number, migration 00102). Since package 3 with
+// what the slots of a login (5.6), keeping warm (7.2) and the viewers' list (9.3) need.
 func (q *Queries) ListLiveCatalog(ctx context.Context) ([]ListLiveCatalogRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveCatalog)
 	if err != nil {
@@ -237,11 +246,71 @@ func (q *Queries) ListLiveCatalog(ctx context.Context) ([]ListLiveCatalogRow, er
 			&i.ID,
 			&i.SourceID,
 			&i.Name,
+			&i.OwnName,
 			&i.Number,
+			&i.GroupTitle,
 			&i.Enabled,
+			&i.KeepWarm,
+			&i.Unplayable,
+			&i.MissingSince,
 			&i.StreamUrlEnc,
+			&i.HttpUserAgent,
 			&i.SourceKind,
 			&i.Origin,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveSourceLogins = `-- name: ListLiveSourceLogins :many
+SELECT id, kind, address_enc, xtream_user_enc, slots, shares_slots_with, lock_ms, xtream_max_conn, user_agent
+FROM live_sources
+ORDER BY id
+`
+
+type ListLiveSourceLoginsRow struct {
+	ID              int64
+	Kind            string
+	AddressEnc      sql.NullString
+	XtreamUserEnc   sql.NullString
+	Slots           sql.NullInt64
+	SharesSlotsWith sql.NullInt64
+	LockMs          int64
+	XtreamMaxConn   sql.NullInt64
+	UserAgent       sql.NullString
+}
+
+// Every source with what decides its login and its reception slots (5.6): the address (or the
+// server of a login), the user of a login, the slots it sets, "shares slots with", the lock time and
+// the max_connections of an Xtream login.
+func (q *Queries) ListLiveSourceLogins(ctx context.Context) ([]ListLiveSourceLoginsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveSourceLogins)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveSourceLoginsRow{}
+	for rows.Next() {
+		var i ListLiveSourceLoginsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.AddressEnc,
+			&i.XtreamUserEnc,
+			&i.Slots,
+			&i.SharesSlotsWith,
+			&i.LockMs,
+			&i.XtreamMaxConn,
+			&i.UserAgent,
 		); err != nil {
 			return nil, err
 		}
@@ -364,6 +433,34 @@ func (q *Queries) LiveViewerRights(ctx context.Context, arg LiveViewerRightsPara
 		return nil, err
 	}
 	return items, nil
+}
+
+const setLiveLoginLock = `-- name: SetLiveLoginLock :exec
+UPDATE live_sources
+SET lock_ms = ?1
+WHERE live_sources.id IN (/*SLICE:ids*/?)
+`
+
+type SetLiveLoginLockParams struct {
+	LockMs int64
+	Ids    []int64
+}
+
+// The lock time a login learned (5.6), stored in each of its sources.
+func (q *Queries) SetLiveLoginLock(ctx context.Context, arg SetLiveLoginLockParams) error {
+	query := setLiveLoginLock
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.LockMs)
+	if len(arg.Ids) > 0 {
+		for _, v := range arg.Ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(arg.Ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	_, err := q.db.ExecContext(ctx, query, queryParams...)
+	return err
 }
 
 const updateLiveSource = `-- name: UpdateLiveSource :execrows

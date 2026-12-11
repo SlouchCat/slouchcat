@@ -50,6 +50,9 @@ func (p *pipeSource) openTimes() []time.Time {
 	return append([]time.Time(nil), p.opens...)
 }
 
+// srcLogin is the own login of source id (a list from a file has one).
+func srcLogin(id int64) loginKey { return loginOf(id, "list", "", "") }
+
 func discardLog() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }
 
 func noScrub(s string) string { return s }

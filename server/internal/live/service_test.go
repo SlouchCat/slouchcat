@@ -85,8 +85,6 @@ func TestServiceAdmin(t *testing.T) {
 		{"A", "198.51.100.7/a.ts", "address", model.LiveAddressInvalid},
 		{"A", "http:///a.ts", "address", model.LiveAddressInvalid},
 		{"A", "http://198.51.100.7/a.ts#x", "address", model.LiveAddressInvalid},
-		{"A", "udp://@239.0.0.1:1234", "address", model.LiveAddressSchemeNotSupported},
-		{"A", "rtsp://198.51.100.7/a", "address", model.LiveAddressSchemeNotSupported},
 		{"A", "file:///etc/passwd", "address", model.LiveAddressSchemeNotSupported},
 		{"A", "http://127.0.0.1:8080/a.ts", "address", model.LiveAddressLocal},
 		{"A", "http://192.168.1.5/a.ts", "address", model.LiveAddressLocal},
@@ -98,6 +96,15 @@ func TestServiceAdmin(t *testing.T) {
 		if !errors.As(err, &verr) || len(verr.Fields) != 1 || verr.Fields[0].Field != tc.field || verr.Fields[0].Code != tc.code {
 			t.Errorf("create %q %q: %v, want %s %s", tc.name, tc.address, err, tc.field, tc.code)
 		}
+	}
+	// Since contract 1.59.0: RTSP has a probe code of its own (9.1), multicast comes with package 2.
+	rtsp, udp := "rtsp://198.51.100.7/a", "udp://@239.0.0.1:1234"
+	var pe *model.LiveProbeError
+	if _, err := e.s.CreateSource(ctx, model.LiveSourceInput{Name: &name, Address: &rtsp}); !errors.As(err, &pe) || pe.Code != model.LiveProbeRTSPNotSupported {
+		t.Errorf("create rtsp: %v", err)
+	}
+	if _, err := e.s.CreateSource(ctx, model.LiveSourceInput{Name: &name, Address: &udp}); !errors.Is(err, model.ErrLiveNotBuilt) {
+		t.Errorf("create udp: %v", err)
 	}
 	if list, _ := e.s.ListSources(ctx); len(list) != 0 {
 		t.Fatalf("a refused source was stored: %+v", list)
@@ -115,8 +122,8 @@ func TestRightsNotFoundFirst(t *testing.T) {
 			e := newEnv(t, false, WithSandbox(sandbox))
 			e.start()
 			e.feed()
-			ch := e.addSource("Eins", testAddress(1)).ChannelID
-			off := e.addSource("Aus", testAddress(2)).ChannelID
+			ch := e.insertSource("Eins", testAddress(1)).ChannelID
+			off := e.insertSource("Aus", testAddress(2)).ChannelID
 			if _, err := e.db.Write.ExecContext(t.Context(), `UPDATE live_channels SET enabled = 0 WHERE id = ?`, off); err != nil {
 				t.Fatal(err)
 			}
@@ -297,7 +304,7 @@ func TestStreamLimits(t *testing.T) {
 		if p, a := e.s.ActiveStreams(10, 1); p != 1 || a != 1 {
 			t.Fatalf("ActiveStreams = %d, %d", p, a)
 		}
-		if err := e.refused(limited, ch); !errors.As(err, &sl) || sl.ActiveStreams != 1 {
+		if err := e.refused(limited, ch, playerHeader, "second"); !errors.As(err, &sl) || sl.ActiveStreams != 1 {
 			t.Fatalf("second TV fetch: %v", err)
 		}
 		guest := viewerSession(2, 1, 11)

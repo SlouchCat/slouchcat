@@ -1,0 +1,42 @@
+-- The administration of channels and the settings of live TV (concept 31 package 3, sections
+-- 9.3 and 11.6).
+
+-- name: ListLiveAdminChannels :many
+-- Every channel, or those of one source (source_id 0: all), or one channel (id 0: all), by number.
+SELECT c.id, c.source_id, c.name, c.own_name, c.number, c.group_title, c.enabled, c.keep_warm,
+       c.unplayable, c.missing_since, c.epg_mode, c.epg_source_id, c.epg_channel_id, c.formats
+FROM live_channels AS c
+WHERE (c.source_id = @source_id OR @source_id = 0) AND (c.id = @id OR @id = 0)
+ORDER BY c.number IS NULL, c.number, c.id;
+
+-- name: LiveChannelWithNumber :one
+-- The channel that has a number, 0 when none has it.
+SELECT CAST(coalesce((SELECT id FROM live_channels WHERE number = @number), 0) AS INTEGER) AS id;
+
+-- name: UpdateLiveChannelAdmin :execrows
+UPDATE live_channels
+SET own_name = @own_name, number = @number, group_title = @group_title, enabled = @enabled, keep_warm = @keep_warm
+WHERE id = @id;
+
+-- name: UpdateLiveChannelsEnabled :execrows
+UPDATE live_channels
+SET enabled = @enabled
+WHERE live_channels.id IN (sqlc.slice('ids'));
+
+-- name: UpdateLiveChannelsKeepWarm :execrows
+UPDATE live_channels
+SET keep_warm = @keep_warm
+WHERE live_channels.id IN (sqlc.slice('ids'));
+
+-- name: SetLiveChannelUnplayable :exec
+-- A reception found the channel encrypted (B.14); a sync keeps it.
+UPDATE live_channels
+SET unplayable = @unplayable
+WHERE id = @id;
+
+-- name: ListLiveSettings :many
+SELECT key, value FROM settings WHERE key LIKE 'live.%';
+
+-- name: SetLiveSetting :exec
+INSERT INTO settings (key, value, updated_at) VALUES (@key, @value, @now)
+ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;

@@ -109,7 +109,9 @@ type Service struct {
 	// Seams of the tests: openFor returns the opener of a source (nil: its HTTP receiver),
 	// localHost decides whether an address of the administration is local, reloadRead runs between
 	// the database read and the apply of a reload.
-	openFor    func(sourceID int64) opener
+	openFor func(sourceID int64) opener
+	// probeOpen, if not nil, opens the fetch of a probe or a list instead of the HTTP receiver.
+	probeOpen  func(address string) opener
 	localHost  func(ctx context.Context, rawURL string) bool
 	reloadRead func()
 
@@ -123,11 +125,16 @@ type Service struct {
 	mu      sync.Mutex
 	stopped bool                    // Stop ran: no reception starts any more
 	srcs    map[int64]*sourceRT     // by source id
+	chans   map[int64]*chanRT       // receivers by channel id
 	recs    map[int64]*reception    // running receptions by channel id
 	gone    map[int64]chan struct{} // closed when the reception of a channel ended (attach waits on it)
+	linger  time.Duration           // after the last viewer (7.2 point 3)
+	maxWarm int                     // warm channels without a viewer in total (N-10)
 
 	vmu     sync.Mutex
 	seq     uint64 // order of the fetches (the oldest of a session ends first)
+	probes  probeLimiters
+	players players
 	viewers map[*watcher]struct{}
 	credits map[creditKey]int64
 	pruned  time.Time
@@ -136,39 +143,24 @@ type Service struct {
 	loopDone   chan struct{}
 }
 
-// sourceRT is the runtime part of a source: its receiver, its scrubber and the problem its last
-// reception ended with, and when.
+// sourceRT is the runtime part of a source: the problem its last reception ended with, and when
+// (the state the administration sees).
 type sourceRT struct {
-	id        int64
-	address   string
-	src       *source.HTTP
-	sc        *scrubber
 	problem   problem
 	problemAt time.Time
-}
-
-// refusedLocked reports whether a new reception of the source is refused without a connection
-// because of the final problem of its last one (K31-N-05).
-func (rt *sourceRT) refusedLocked(now time.Time) bool {
-	switch rt.problem {
-	case problemAuthRejected:
-		return true
-	case problemNotMPEGTS, problemEncrypted:
-		return now.Sub(rt.problemAt) < finalRetryAfter
-	}
-	return false
 }
 
 // New returns the service. log is the redacting logger; keys seals the addresses.
 func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, keys: keys, log: log, now: time.Now, localHost: netguard.LocalHost,
-		srcs: map[int64]*sourceRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
-		viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}}
+		srcs: map[int64]*sourceRT{}, chans: map[int64]*chanRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
+		viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, linger: lingerDefault, maxWarm: maxWarmDefault}
 	for _, o := range opts {
 		o(&s.o)
 	}
 	s.stopFlush = s.flush
 	s.slots = newSlots(s.o.sandbox, s.o.sandboxSlots)
+	s.slots.learned = s.storeLock
 	s.cat.Store(&catalog{byID: map[int64]*channel{}})
 	return s
 }
@@ -176,6 +168,9 @@ func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service 
 // Start loads the catalog and starts the background work (watch time, recheck, pruning). No
 // reception starts without a viewer.
 func (s *Service) Start(ctx context.Context) error {
+	if err := s.loadSettings(ctx); err != nil {
+		return err
+	}
 	if err := s.reload(ctx); err != nil {
 		return err
 	}
@@ -210,8 +205,8 @@ func (s *Service) stop() {
 		rc.stop()
 		running = append(running, rc)
 	}
-	for _, rt := range s.srcs {
-		rt.src.Close()
+	for _, rt := range s.chans {
+		rt.close()
 	}
 	s.mu.Unlock()
 	for _, rc := range running {
@@ -226,6 +221,8 @@ func (s *Service) loop(ctx context.Context) {
 	defer flush.Stop()
 	recheck := time.NewTicker(recheckEvery)
 	defer recheck.Stop()
+	warm := time.NewTicker(keepWarmEvery)
+	defer warm.Stop()
 	s.prune(ctx)
 	for {
 		select {
@@ -236,6 +233,8 @@ func (s *Service) loop(ctx context.Context) {
 			s.prune(ctx)
 		case <-recheck.C:
 			s.recheck(ctx)
+		case <-warm.C:
+			s.keepWarm()
 		}
 	}
 }

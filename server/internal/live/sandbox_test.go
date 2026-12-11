@@ -29,7 +29,7 @@ func sandboxEnv(t *testing.T, slots int, upstreams ...*livetest.Upstream) (*env,
 	e.start()
 	var srcs []model.LiveSource
 	for i, u := range upstreams {
-		srcs = append(srcs, e.addSource("Sender "+string(rune('A'+i)), u.URL+testAddressPath))
+		srcs = append(srcs, e.insertSource("Sender "+string(rune('A'+i)), u.URL+testAddressPath))
 	}
 	return e, srcs
 }
@@ -118,16 +118,33 @@ func TestSandboxLiveCapHolds(t *testing.T) {
 }
 
 // TestSandboxLiveNothingWithoutViewer (5.11 point 1): a started service with sources and free
-// slots receives nothing without a viewer; when the last viewer leaves, the reception, its
-// connection and its slot end at once (no keep-warm, no grace time).
+// slots receives nothing without a viewer, also with a channel kept warm on a login with three
+// slots and with neighbours of a multicast channel asked for; when the last viewer leaves, the
+// reception, its connection and its slot end at once (no keep-warm, no linger, no grace time).
 func TestSandboxLiveNothingWithoutViewer(t *testing.T) {
 	u, _ := streamingUpstream(t)
 	e, srcs := sandboxEnv(t, 2, u)
+	if _, err := e.db.Write.Exec(`UPDATE live_channels SET keep_warm = 1; UPDATE live_sources SET slots = 3`); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.reload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	mc := e.insertChannels(model.LiveSourceMulticast, 0, 3, 50)
+	release := e.s.holdNeighbours(e.s.channelOf(mc[1]), mc[0], mc[2])
+	defer release()
 	if _, err := e.s.ListSources(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	e.s.keepWarm()
 	e.s.recheck(t.Context())
 	e.s.flush(t.Context())
+	e.s.mu.Lock()
+	recs := len(e.s.recs)
+	e.s.mu.Unlock()
+	if recs != 0 {
+		t.Fatalf("%d receptions without a viewer", recs)
+	}
 	if requests(u) != 0 || e.s.slots.inUse() != 0 {
 		t.Fatalf("without a viewer: %d requests, %d slots", requests(u), e.s.slots.inUse())
 	}
@@ -142,6 +159,40 @@ func TestSandboxLiveNothingWithoutViewer(t *testing.T) {
 	if requests(u) != 1 {
 		t.Fatalf("%d requests for one viewer", requests(u))
 	}
+}
+
+// TestSandboxLiveProbeNeedsSlot (B.17): the probe of an address takes a slot like a reception: in
+// sandbox mode without slots it is refused with model.ErrSandbox and the provider sees nothing;
+// with a slot it fetches once and gives the slot back; with the slot watched it is busy.
+func TestSandboxLiveProbeNeedsSlot(t *testing.T) {
+	admin := model.Session{ID: 9, Account: model.Account{ID: 9}}
+	u, _ := streamingUpstream(t)
+	e, _ := sandboxEnv(t, 0, u)
+	e.s.probeOpen = nil
+	if _, err := e.s.Probe(t.Context(), admin, u.URL+testAddressPath); !errors.Is(err, model.ErrSandbox) {
+		t.Fatalf("probe without slots: %v", err)
+	}
+	if requests(u) != 0 {
+		t.Fatalf("%d provider requests", requests(u))
+	}
+
+	v, _ := streamingUpstream(t)
+	e, srcs := sandboxEnv(t, 1, v)
+	e.s.probeOpen = nil
+	if p, err := e.s.Probe(t.Context(), admin, v.URL+testAddressPath); err != nil || p.Kind != model.LiveProbeStream {
+		t.Fatalf("probe with a slot: %+v %v", p, err)
+	}
+	waitIdle(t, e, v)
+	if requests(v) != 1 {
+		t.Fatalf("%d provider requests for one probe", requests(v))
+	}
+	f := e.fetch(viewerSession(1, 1, 10), srcs[0].ChannelID)
+	f.waitData(t)
+	if _, err := e.s.Probe(t.Context(), admin, v.URL+testAddressPath); !errors.Is(err, model.ErrLiveSlotsBusy) {
+		t.Fatalf("probe with the slot watched: %v", err)
+	}
+	f.stop(t)
+	waitIdle(t, e, v)
 }
 
 // TestSandboxLiveNoRejoinWait (review finding 8, 5.11 point 1): in sandbox mode a reception whose

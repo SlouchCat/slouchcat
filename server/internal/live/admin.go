@@ -3,64 +3,156 @@ package live
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/m3u"
+	"github.com/slouchcat/slouchcat/server/internal/live/probe"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
 // Bounds of the administration's fields (contract LiveSourceCreate).
 const (
-	nameMaxLen    = 100
-	addressMaxLen = 2048
+	nameMaxLen      = 100
+	addressMaxLen   = 2048
+	userAgentMaxLen = 256
+	timezoneMaxLen  = 64
+	groupsMax       = 2000
+	lockSecondsMax  = 30
 )
 
 // ListSources returns every source with its runtime state, ordered by name, then id. The address
 // never leaves the service; a disturbed source names only its problem class (K31-S-03).
 func (s *Service) ListSources(ctx context.Context) ([]model.LiveSource, error) {
-	rows, err := liveq.New(s.db.Read).ListLiveSources(ctx)
+	rows, err := liveq.New(s.db.Read).ListLiveSourcesAdmin(ctx, 0)
 	if err != nil {
 		return nil, fmt.Errorf("live: list sources: %w", err)
 	}
 	out := make([]model.LiveSource, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, s.sourceOut(r.ID, r.Name, r.Origin, r.ChannelID, r.CreatedAt))
+		out = append(out, s.sourceOut(r))
 	}
 	return out, nil
 }
 
-// CreateSource stores a source of the kind stream and its one channel.
+// sourceRow returns the administration's row of a source, model.ErrNotFound when unknown.
+func (s *Service) sourceRow(ctx context.Context, id int64) (*liveq.ListLiveSourcesAdminRow, error) {
+	if id < 1 {
+		return nil, model.ErrNotFound
+	}
+	rows, err := liveq.New(s.db.Read).ListLiveSourcesAdmin(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("live: get source: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, model.ErrNotFound
+	}
+	return &rows[0], nil
+}
+
+// getSource returns the administration's view of one source.
+func (s *Service) getSource(ctx context.Context, id int64) (model.LiveSource, error) {
+	row, err := s.sourceRow(ctx, id)
+	if err != nil {
+		return model.LiveSource{}, err
+	}
+	return s.sourceOut(*row), nil
+}
+
+// CreateSource stores a source; its kind follows from the address as the probe tells (9.1): a
+// stream (MPEG-TS or HLS) with its one channel, or a list with its channels (9.2, 9.3). The fetch
+// of an http(s) address takes a reception slot of its login (5.6). Multicast (package 2), Xtream
+// (package 5) and programme data (package 6) are not built yet.
 func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (model.LiveSource, error) {
+	if in.AsXtream || in.Xtream != nil {
+		return model.LiveSource{}, model.ErrLiveNotBuilt
+	}
 	var name, address string
 	if in.Name != nil {
 		name = *in.Name
 	}
 	if in.Address != nil {
-		address = *in.Address
+		address = strings.TrimSpace(*in.Address)
+	}
+	if code := lengthProblem(address); code == "" {
+		kind, _, err := probe.Scheme(address)
+		switch {
+		case err != nil:
+			var pe *model.LiveProbeError
+			if errors.As(err, &pe) {
+				return model.LiveSource{}, err
+			}
+		case kind == model.LiveProbeMulticast:
+			return model.LiveSource{}, model.ErrLiveNotBuilt
+		}
 	}
 	name, address, verr := s.validate(ctx, name, address, true, true)
+	f, ferr := s.sourceFields(ctx, in, nil, model.LiveSourceStream)
+	if ferr != nil {
+		verr = mergeValidation(verr, ferr)
+	}
 	if verr != nil {
 		return model.LiveSource{}, verr
 	}
+
+	var kind string
+	var list *m3u.List
+	ua := s.o.userAgent
+	if f.UserAgent.Valid {
+		ua = f.UserAgent.String
+	}
+	err := s.fetchAddress(ctx, address, loginOf(0, model.LiveSourceStream, address, ""), ua, func(k string, r io.Reader) error {
+		kind = k
+		if k == model.LiveProbeList {
+			l, err := m3u.Read(r)
+			if err != nil {
+				return listError(err)
+			}
+			if len(l.Entries) == 0 {
+				return &model.LiveProbeError{Code: model.LiveProbeNotTVData}
+			}
+			list = l
+		}
+		return nil
+	})
+	if err != nil {
+		return model.LiveSource{}, err
+	}
+	switch kind {
+	case model.LiveProbeGuide:
+		return model.LiveSource{}, model.ErrLiveNotBuilt
+	case model.LiveProbeList:
+	default: // stream or HLS: a single address
+		kind = model.LiveSourceStream
+	}
+
 	enc, err := s.keys.Encrypt(address)
 	if err != nil {
 		return model.LiveSource{}, fmt.Errorf("live: seal address: %w", err)
 	}
-	origin := originOf(address)
 	now := s.now().UnixMilli()
-	var src liveq.LiveSource
-	var ch liveq.LiveChannel
+	var id int64
 	err = s.tx(ctx, func(q *liveq.Queries) error {
-		var err error
-		if src, err = q.InsertLiveSource(ctx, liveq.InsertLiveSourceParams{Name: name, AddressEnc: sql.NullString{String: enc, Valid: true}, Origin: origin, Now: now}); err != nil {
+		src, err := q.InsertLiveSourceFull(ctx, liveq.InsertLiveSourceFullParams{Kind: kind, Name: name,
+			AddressEnc: sql.NullString{String: enc, Valid: true}, Origin: originOf(address), Slots: f.Slots,
+			SharesSlotsWith: f.SharesSlotsWith, LockMs: f.LockMs, OnlyHome: f.OnlyHome, DisabledGroups: f.DisabledGroups,
+			UserAgent: f.UserAgent, GuideTimezone: f.GuideTimezone, Now: now})
+		if err != nil {
 			return fmt.Errorf("insert source: %w", err)
 		}
-		if ch, err = q.InsertLiveChannel(ctx, liveq.InsertLiveChannelParams{SourceID: src.ID, Name: name, StreamUrlEnc: enc, Now: now}); err != nil {
+		id = src.ID
+		if kind == model.LiveSourceList {
+			_, err = s.syncLocked(ctx, q, id, groupSet(f.DisabledGroups), false, list, true)
+			return err
+		}
+		if _, err = q.InsertLiveChannel(ctx, liveq.InsertLiveChannelParams{SourceID: id, Name: name, StreamUrlEnc: enc, Now: now}); err != nil {
 			return fmt.Errorf("insert channel: %w", err)
 		}
 		return nil
@@ -71,12 +163,16 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	if err := s.reload(ctx); err != nil {
 		return model.LiveSource{}, err
 	}
-	return s.sourceOut(src.ID, src.Name, src.Origin, ch.ID, src.CreatedAt), nil
+	return s.getSource(ctx, id)
 }
 
 // UpdateSource changes the set fields. A new address closes the old receiver: the running
-// reception ends and the idle connections of its transport are closed (K31-S-12).
+// reception ends and the idle connections of its transport are closed (K31-S-12). A list keeps
+// its kind; its channels follow at the next sync.
 func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.LiveSourceInput) (model.LiveSource, error) {
+	if in.Xtream != nil || in.AsXtream {
+		return model.LiveSource{}, model.ErrLiveNotBuilt
+	}
 	old, err := liveq.New(s.db.Read).GetLiveSource(ctx, sourceID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return model.LiveSource{}, model.ErrNotFound
@@ -84,7 +180,10 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 	if err != nil {
 		return model.LiveSource{}, fmt.Errorf("live: get source: %w", err)
 	}
-	name, enc, origin := old.Name, old.AddressEnc.String, old.Origin
+	if in.Address != nil && (!old.AddressEnc.Valid || (old.Kind != model.LiveSourceStream && old.Kind != model.LiveSourceList)) {
+		return model.LiveSource{}, (&model.ValidationError{}).Add("address", model.LiveAddressInvalid)
+	}
+	name, enc, origin := old.Name, old.AddressEnc, old.Origin
 	newName, newAddress := name, ""
 	if in.Name != nil {
 		newName = *in.Name
@@ -93,27 +192,35 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 		newAddress = *in.Address
 	}
 	newName, newAddress, verr := s.validate(ctx, newName, newAddress, in.Name != nil, in.Address != nil)
+	f, ferr := s.sourceFields(ctx, in, &old, old.Kind)
+	if ferr != nil {
+		verr = mergeValidation(verr, ferr)
+	}
 	if verr != nil {
 		return model.LiveSource{}, verr
 	}
 	name = newName
 	if in.Address != nil {
-		if enc, err = s.keys.Encrypt(newAddress); err != nil {
+		sealed, err := s.keys.Encrypt(newAddress)
+		if err != nil {
 			return model.LiveSource{}, fmt.Errorf("live: seal address: %w", err)
 		}
-		origin = originOf(newAddress)
+		enc, origin = sql.NullString{String: sealed, Valid: true}, originOf(newAddress)
 	}
-	var channelID int64
 	err = s.tx(ctx, func(q *liveq.Queries) error {
-		n, err := q.UpdateLiveSource(ctx, liveq.UpdateLiveSourceParams{Name: name, AddressEnc: sql.NullString{String: enc, Valid: true}, Origin: origin, Now: s.now().UnixMilli(), ID: sourceID})
+		n, err := q.UpdateLiveSourceFields(ctx, liveq.UpdateLiveSourceFieldsParams{Name: name, AddressEnc: enc, Origin: origin,
+			Slots: f.Slots, SharesSlotsWith: f.SharesSlotsWith, LockMs: f.LockMs, OnlyHome: f.OnlyHome, DisabledGroups: f.DisabledGroups,
+			UserAgent: f.UserAgent, GuideTimezone: f.GuideTimezone, Now: s.now().UnixMilli(), ID: sourceID})
 		if err != nil {
 			return fmt.Errorf("update source: %w", err)
 		}
 		if n == 0 {
 			return model.ErrNotFound
 		}
-		if _, err := q.UpdateLiveSourceChannel(ctx, liveq.UpdateLiveSourceChannelParams{Name: name, StreamUrlEnc: enc, SourceID: sourceID}); err != nil {
-			return fmt.Errorf("update channel: %w", err)
+		if old.Kind == model.LiveSourceStream {
+			if _, err := q.UpdateLiveSourceChannel(ctx, liveq.UpdateLiveSourceChannelParams{Name: name, StreamUrlEnc: enc.String, SourceID: sourceID}); err != nil {
+				return fmt.Errorf("update channel: %w", err)
+			}
 		}
 		return nil
 	})
@@ -129,16 +236,127 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 	if rt := s.srcs[sourceID]; rt != nil {
 		rt.problem = problemNone
 	}
-	s.mu.Unlock()
-	for _, c := range s.cat.Load().byID {
-		if c.sourceID == sourceID {
-			channelID = c.id
+	for id, rt := range s.chans {
+		if c := s.channelOf(id); c != nil && c.sourceID == sourceID {
+			rt.problem = problemNone
 		}
 	}
-	return s.sourceOut(sourceID, name, origin, channelID, old.CreatedAt), nil
+	s.mu.Unlock()
+	return s.getSource(ctx, sourceID)
 }
 
-// DeleteSource removes the source and its channel; its reception ends and its receiver is closed.
+// fieldsOf returns the stored fields of a source with a new name.
+func fieldsOf(src liveq.LiveSource, name string) liveq.UpdateLiveSourceFieldsParams {
+	return liveq.UpdateLiveSourceFieldsParams{Name: name, AddressEnc: src.AddressEnc, Origin: src.Origin, Slots: src.Slots,
+		SharesSlotsWith: src.SharesSlotsWith, LockMs: src.LockMs, OnlyHome: src.OnlyHome, DisabledGroups: src.DisabledGroups,
+		UserAgent: src.UserAgent, GuideTimezone: src.GuideTimezone, Now: src.UpdatedAt, ID: src.ID}
+}
+
+// sourceSettings are the stored settings of a source after an input.
+type sourceSettings struct {
+	Slots, SharesSlotsWith sql.NullInt64
+	LockMs, OnlyHome       int64
+	DisabledGroups         string
+	UserAgent              sql.NullString
+	GuideTimezone          sql.NullString
+}
+
+// sourceFields validates the settings of an input against old (nil on create): slots 1 to 64 (0 in
+// an update goes back to the default), the lock time 0 to 30 s, «teilt Plätze mit» an existing
+// other source (0 = own slots), the disabled groups, the time zone and the User-Agent ("" in an
+// update goes back to the default). «Nur im Heimnetz» defaults to on for multicast (21.4 B).
+func (s *Service) sourceFields(ctx context.Context, in model.LiveSourceInput, old *liveq.LiveSource, kind string) (sourceSettings, *model.ValidationError) {
+	var f sourceSettings
+	var verr *model.ValidationError
+	f.DisabledGroups = "[]"
+	if old != nil {
+		f = sourceSettings{Slots: old.Slots, SharesSlotsWith: old.SharesSlotsWith, LockMs: old.LockMs, OnlyHome: old.OnlyHome,
+			DisabledGroups: old.DisabledGroups, UserAgent: old.UserAgent, GuideTimezone: old.GuideTimezone}
+	} else if kind == model.LiveSourceMulticast {
+		f.OnlyHome = 1
+	}
+	if v := in.Slots; v != nil {
+		switch {
+		case *v == 0 && old != nil:
+			f.Slots = sql.NullInt64{}
+		case *v < 1 || *v > maxSlots:
+			verr = verr.Add("slots", "invalid_value")
+		default:
+			f.Slots = sql.NullInt64{Int64: int64(*v), Valid: true}
+		}
+	}
+	if v := in.LockSeconds; v != nil {
+		if *v < 0 || *v > lockSecondsMax {
+			verr = verr.Add("lockSeconds", "invalid_value")
+		} else {
+			f.LockMs = int64(*v) * 1000
+		}
+	}
+	if v := in.SharesSlotsWith; v != nil {
+		switch n, err := liveq.New(s.db.Read).LiveSourceExists(ctx, *v); {
+		case *v == 0 && old != nil:
+			f.SharesSlotsWith = sql.NullInt64{}
+		case err != nil || n == 0 || (old != nil && *v == old.ID):
+			verr = verr.Add("sharesSlotsWith", "invalid_value")
+		default:
+			f.SharesSlotsWith = sql.NullInt64{Int64: *v, Valid: true}
+		}
+	}
+	if v := in.DisabledGroups; v != nil {
+		groups := make([]string, 0, len(*v))
+		for _, g := range *v {
+			if g = model.CleanDeviceName(g, 0); g != "" && utf8.RuneCountInString(g) <= nameMaxLen {
+				groups = append(groups, g)
+			}
+		}
+		if len(*v) > groupsMax {
+			verr = verr.Add("disabledGroups", "invalid_value")
+		}
+		raw, _ := json.Marshal(groups)
+		f.DisabledGroups = string(raw)
+	}
+	if v := in.GuideTimezone; v != nil {
+		switch _, err := time.LoadLocation(*v); {
+		case *v == "":
+			f.GuideTimezone = sql.NullString{}
+		case len(*v) > timezoneMaxLen || err != nil:
+			verr = verr.Add("guideTimezone", "invalid_value")
+		default:
+			f.GuideTimezone = sql.NullString{String: *v, Valid: true}
+		}
+	}
+	if v := in.OnlyAtHome; v != nil {
+		f.OnlyHome = 0
+		if *v {
+			f.OnlyHome = 1
+		}
+	}
+	if v := in.UserAgent; v != nil {
+		ua := model.CleanDeviceName(*v, 0)
+		switch {
+		case ua == "":
+			f.UserAgent = sql.NullString{}
+		case len(ua) > userAgentMaxLen:
+			verr = verr.Add("userAgent", "too_long")
+		default:
+			f.UserAgent = sql.NullString{String: ua, Valid: true}
+		}
+	}
+	return f, verr
+}
+
+// mergeValidation joins the field errors of two checks.
+func mergeValidation(a error, b *model.ValidationError) error {
+	var va *model.ValidationError
+	if !errors.As(a, &va) || va == nil {
+		return b
+	}
+	va.Fields = append(va.Fields, b.Fields...)
+	return va
+}
+
+// DeleteSource removes the source and its channels; their receptions end and their receivers are
+// closed.
 func (s *Service) DeleteSource(ctx context.Context, sourceID int64) error {
 	n, err := liveq.New(s.db.Write).DeleteLiveSource(ctx, sourceID)
 	if err != nil {
@@ -175,14 +393,22 @@ func (s *Service) validate(ctx context.Context, name, address string, checkName,
 	return name, address, nil
 }
 
-// addressProblem returns the field code of an address the administration may not store, "" for a
-// good one (plan B.2; package 1 refuses every local target, plan A.3 no. 6).
-func (s *Service) addressProblem(ctx context.Context, address string) string {
+// lengthProblem returns the field code of an address that is empty or too long, "" otherwise.
+func lengthProblem(address string) string {
 	switch {
 	case address == "":
 		return "required"
 	case len(address) > addressMaxLen:
 		return "too_long"
+	}
+	return ""
+}
+
+// addressProblem returns the field code of an address the administration may not store, "" for a
+// good one (plan B.2; local targets are refused until the grants of package 2).
+func (s *Service) addressProblem(ctx context.Context, address string) string {
+	if code := lengthProblem(address); code != "" {
+		return code
 	}
 	u, err := url.Parse(address)
 	switch {
@@ -199,14 +425,25 @@ func (s *Service) addressProblem(ctx context.Context, address string) string {
 }
 
 // sourceOut builds the administration's view of a source with its runtime state.
-func (s *Service) sourceOut(id int64, name, origin string, channelID, createdAt int64) model.LiveSource {
-	st, p := s.sourceState(id, channelID)
-	// A single address of package 1 has one channel and one reception slot (section 6.4); the
-	// fields of packages 2 to 8 keep their defaults until those packages store them.
-	out := model.LiveSource{ID: id, Kind: model.LiveSourceStream, Name: name, Origin: origin, ChannelID: channelID,
-		State: string(st), CreatedAt: time.UnixMilli(createdAt), Slots: 1, ChannelCount: 1, UserAgent: s.o.userAgent}
-	if st == stateReceiving || st == stateRecovering {
-		out.SlotsInUse = 1
+func (s *Service) sourceOut(r liveq.ListLiveSourcesAdminRow) model.LiveSource {
+	st, p := s.sourceState(r.ID)
+	key := s.cat.Load().sourceLogin[r.ID]
+	slots, inUse := s.slots.usage(key)
+	out := model.LiveSource{ID: r.ID, Kind: r.Kind, Name: r.Name, Origin: r.Origin, State: string(st),
+		CreatedAt: time.UnixMilli(r.CreatedAt), Slots: slots, SlotsInUse: inUse, ChannelCount: int(r.ChannelCount),
+		LockSeconds: int(max(r.LockMs, s.slots.lockOf(key).Milliseconds()) / 1000), SharesSlotsWith: r.SharesSlotsWith.Int64,
+		GuideTimezone: r.GuideTimezone.String, OnlyAtHome: r.OnlyHome == 1, UserAgent: s.o.userAgent}
+	if r.Kind == model.LiveSourceStream || r.Kind == model.LiveSourceMulticast {
+		out.ChannelID = r.ChannelID
+	}
+	if r.UserAgent.Valid {
+		out.UserAgent = r.UserAgent.String
+	}
+	if r.Kind == model.LiveSourceList || r.Kind == model.LiveSourceXtream {
+		out.DisabledGroups = append([]string{}, decodeGroups(r.DisabledGroups)...)
+	}
+	if r.SyncAt.Valid {
+		out.LastSync = &model.LiveSyncState{At: time.UnixMilli(r.SyncAt.Int64), Result: r.SyncResult.String}
 	}
 	if st == stateDisturbed {
 		out.Problem = string(p)
@@ -214,13 +451,25 @@ func (s *Service) sourceOut(id int64, name, origin string, channelID, createdAt 
 	return out
 }
 
-// sourceState is the state of the reception of the source's channel, or what its last reception
-// ended with.
-func (s *Service) sourceState(sourceID, channelID int64) (state, problem) {
+// sourceState is the state of the receptions of the source's channels (receiving before
+// recovering), or what its last reception ended with.
+func (s *Service) sourceState(sourceID int64) (state, problem) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if rc := s.recs[channelID]; rc != nil {
-		return rc.status()
+	best := stateIdle
+	for chID, rc := range s.recs {
+		if c := s.channelOf(chID); c == nil || c.sourceID != sourceID {
+			continue
+		}
+		switch st, _ := rc.status(); st {
+		case stateReceiving:
+			return stateReceiving, problemNone
+		case stateRecovering:
+			best = stateRecovering
+		}
+	}
+	if best != stateIdle {
+		return best, problemNone
 	}
 	if rt := s.srcs[sourceID]; rt != nil && rt.problem != problemNone {
 		return stateDisturbed, rt.problem
@@ -236,7 +485,9 @@ func (s *Service) tx(ctx context.Context, fn func(q *liveq.Queries) error) error
 	}
 	if err := fn(liveq.New(tx)); err != nil {
 		_ = tx.Rollback()
-		if errors.Is(err, model.ErrNotFound) {
+		var pe *model.LiveProbeError
+		var ve *model.ValidationError
+		if errors.Is(err, model.ErrNotFound) || errors.As(err, &pe) || errors.As(err, &ve) {
 			return err
 		}
 		return fmt.Errorf("live: %w", err)

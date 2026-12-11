@@ -1,0 +1,151 @@
+package live
+
+import (
+	"errors"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
+)
+
+func fieldCode(err error) string {
+	var verr *model.ValidationError
+	if !errors.As(err, &verr) || len(verr.Fields) == 0 {
+		return ""
+	}
+	return verr.Fields[0].Field + "/" + verr.Fields[0].Code
+}
+
+// TestChannelAdmin: the administration renames, numbers, groups, switches off and keeps warm a
+// channel; numbers stay unique; keeping warm is refused beyond the slots minus one and on a login
+// with one slot (7.2, 7.3); the viewers' list follows by number with its groups; filters and the
+// search find channels; a bulk change leaves unknown ids out.
+func TestChannelAdmin(t *testing.T) {
+	e := newEnv(t, false)
+	e.start()
+	ctx := t.Context()
+	ch := e.insertChannels(model.LiveSourceList, 2, 3, 1)
+	single := e.insertChannels(model.LiveSourceList, 1, 1, 10)
+	name, group, number := "  Mein \u202eSender ", "Favoriten", 7
+	c, err := e.s.UpdateChannel(ctx, ch[2], model.LiveChannelInput{Name: &name, Group: &group, Number: &number})
+	if err != nil || c.Name != "Mein Sender" || c.SourceName != "Sender 3" || c.OwnName != "Mein Sender" || c.Group != "Favoriten" || c.Number != 7 {
+		t.Fatalf("update: %+v %v", c, err)
+	}
+	taken := 1
+	if _, err := e.s.UpdateChannel(ctx, ch[2], model.LiveChannelInput{Number: &taken}); fieldCode(err) != "number/taken" {
+		t.Fatalf("taken number: %v", err)
+	}
+	for _, n := range []int{0, numberMax + 1} {
+		if _, err := e.s.UpdateChannel(ctx, ch[2], model.LiveChannelInput{Number: &n}); fieldCode(err) != "number/invalid_value" {
+			t.Fatalf("number %d: %v", n, err)
+		}
+	}
+	if _, err := e.s.UpdateChannel(ctx, 999, model.LiveChannelInput{Name: &name}); !isNotFound(err) {
+		t.Fatalf("unknown: %v", err)
+	}
+	empty := ""
+	if c, err := e.s.UpdateChannel(ctx, ch[2], model.LiveChannelInput{Name: &empty}); err != nil || c.Name != "Sender 3" || c.OwnName != "" {
+		t.Fatalf("back to the source's name: %+v %v", c, err)
+	}
+	on, off := true, false
+	if _, err := e.s.UpdateChannel(ctx, ch[0], model.LiveChannelInput{KeepWarm: &on}); err != nil {
+		t.Fatalf("keep warm one of two slots: %v", err)
+	}
+	if _, err := e.s.UpdateChannel(ctx, ch[1], model.LiveChannelInput{KeepWarm: &on}); fieldCode(err) != "keepWarm/too_many" {
+		t.Fatalf("keep warm a second of two slots: %v", err)
+	}
+	if _, err := e.s.UpdateChannel(ctx, single[0], model.LiveChannelInput{KeepWarm: &on}); fieldCode(err) != "keepWarm/too_many" {
+		t.Fatalf("keep warm on one slot: %v", err)
+	}
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[1], ch[2]}, KeepWarm: &on}); fieldCode(err) != "keepWarm/too_many" {
+		t.Fatalf("bulk keep warm: %v", err)
+	}
+	if n, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[1], 999}, Enabled: &off}); err != nil || n != 1 {
+		t.Fatalf("bulk off: %d %v", n, err)
+	}
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[1]}}); fieldCode(err) != "enabled/required" {
+		t.Fatalf("bulk without a change: %v", err)
+	}
+	list, err := e.s.ListChannels(ctx, viewerSession(1, 1, 10))
+	if err != nil || len(list) != 3 || list[0].ID != ch[0] || list[1].ID != ch[2] || list[1].Number != 7 || list[1].Group != "Favoriten" ||
+		list[2].ID != single[0] || !list[0].Scarce {
+		t.Fatalf("viewers' list %+v %v", list, err)
+	}
+	for filter, want := range map[string]int{"": 4, "enabled": 3, "disabled": 1, "keep_warm": 1, "missing": 0, "no_guide": 4, "guide_suggested": 0} {
+		got, err := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{Filter: filter})
+		if err != nil || len(got) != want {
+			t.Errorf("filter %q: %d channels, want %d (%v)", filter, len(got), want, err)
+		}
+	}
+	if got, _ := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{Q: "sender 1"}); len(got) != 2 { // Sender 1 and Sender 10
+		t.Errorf("search: %d", len(got))
+	}
+	if got, _ := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{SourceID: e.s.channelOf(single[0]).sourceID}); len(got) != 1 {
+		t.Errorf("by source: %d", len(got))
+	}
+}
+
+// TestChannelAdminEncrypted (B.14): a channel whose reception finds the programme encrypted is
+// stored as not playable (encrypted) and shown so to viewers.
+func TestChannelAdminEncrypted(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.start()
+		ch := e.insertChannels(model.LiveSourceList, 0, 1, 1)
+		e.pipe.setFail(errEncrypted)
+		if err := e.refused(viewerSession(1, 1, 10), ch[0]); !errors.Is(err, model.ErrLiveNoSignal) {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		list, _ := e.s.ListChannels(t.Context(), viewerSession(1, 1, 10))
+		if len(list) != 1 || list[0].Unplayable != model.LiveUnplayableEncrypted {
+			t.Fatalf("list %+v", list)
+		}
+	})
+}
+
+// TestSettings: the defaults, the bounds, the home networks as CIDR; the linger and the limit of
+// warm channels apply at once and after a start; in sandbox mode nothing lingers (B.11).
+func TestSettings(t *testing.T) {
+	e := newEnv(t, false)
+	e.start()
+	ctx := t.Context()
+	set, err := e.s.Settings(ctx)
+	if err != nil || set.LingerSeconds != 60 || set.MaxWarm != 8 || set.MaxConversions != 4 || len(set.HomeNetworks) != 0 {
+		t.Fatalf("defaults %+v %v", set, err)
+	}
+	for _, in := range []model.LiveSettingsInput{
+		{LingerSeconds: ptr(301)}, {LingerSeconds: ptr(-1)}, {MaxWarm: ptr(65)}, {MaxConversions: ptr(17)},
+		{HomeNetworks: &[]string{"10.0.0.0/8", "kein Netz"}},
+	} {
+		if _, err := e.s.UpdateSettings(ctx, in); fieldCode(err) == "" {
+			t.Errorf("%+v accepted: %v", in, err)
+		}
+	}
+	set, err = e.s.UpdateSettings(ctx, model.LiveSettingsInput{LingerSeconds: ptr(30), MaxWarm: ptr(2), HomeNetworks: &[]string{"192.168.5.7/24", "fd00::/8"}})
+	if err != nil || set.LingerSeconds != 30 || set.MaxWarm != 2 || set.MaxConversions != 4 || len(set.HomeNetworks) != 2 || set.HomeNetworks[0] != "192.168.5.0/24" {
+		t.Fatalf("update %+v %v", set, err)
+	}
+	if e.s.linger != 30*time.Second || e.s.maxWarm != 2 {
+		t.Fatalf("not applied: %v %d", e.s.linger, e.s.maxWarm)
+	}
+	again := New(e.db, e.s.keys, discardLog())
+	if err := again.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer again.Stop()
+	if again.linger != 30*time.Second || again.maxWarm != 2 {
+		t.Fatalf("after a start: %v %d", again.linger, again.maxWarm)
+	}
+	sb := New(e.db, e.s.keys, discardLog(), WithSandbox(true))
+	if err := sb.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer sb.Stop()
+	if l := sb.lingerLocked(&channel{login: "x"}); l != 0 {
+		t.Fatalf("linger in sandbox mode %v", l)
+	}
+}
+
+func ptr[T any](v T) *T { return &v }

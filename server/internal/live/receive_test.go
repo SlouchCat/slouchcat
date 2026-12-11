@@ -66,7 +66,7 @@ func startReceive(t *testing.T, u *livetest.Upstream, sl *slots, sourceID int64)
 		t.Fatal(err)
 	}
 	ended := make(chan problem, 1)
-	rc, err := prepare(sl, sourceID, src, nil, newScrubber(address), discardLog(), func(p problem) { ended <- p })
+	rc, err := prepare(sl, srcLogin(sourceID), forViewer, src, nil, newScrubber(address), discardLog(), func(p problem) { ended <- p })
 	if err == nil {
 		rc.start() // these receptions keep running until a test stops them: viewers may come later
 	}
@@ -204,7 +204,7 @@ func TestReceiveNoStreamFromHTMLSource(t *testing.T) {
 	}
 }
 
-// TestSlots: one reception per HTTP source (5.6); in sandbox mode a total cap, 0 refusing all
+// TestSlots: one reception per HTTP login by default (5.6); in sandbox mode a total cap, 0 refusing all
 // (5.11, plan A.3 no. 9).
 func TestSlots(t *testing.T) {
 	type step struct {
@@ -234,10 +234,10 @@ func TestSlots(t *testing.T) {
 			s := newSlots(tc.sandbox, tc.cap)
 			for i, st := range tc.steps {
 				if st.release != 0 {
-					s.release(st.release)
+					s.release(srcLogin(st.release))
 					continue
 				}
-				if err := s.acquire(st.acquire); !errors.Is(err, st.want) || (st.want == nil && err != nil) {
+				if err := s.acquire(srcLogin(st.acquire), forViewer); !errors.Is(err, st.want) || (st.want == nil && err != nil) {
 					t.Fatalf("step %d: acquire(%d) = %v, want %v", i, st.acquire, err, st.want)
 				}
 			}
@@ -253,7 +253,7 @@ func TestSlotsRefusedOpenNothing(t *testing.T) {
 		want error
 	}{
 		{"sandbox without slots", newSlots(true, 0), model.ErrSandbox},
-		{"source busy", func() *slots { s := newSlots(false, 0); _ = s.acquire(1); return s }(), errSlotsBusy},
+		{"source busy", func() *slots { s := newSlots(false, 0); _ = s.acquire(srcLogin(1), forViewer); return s }(), errSlotsBusy},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			u, _ := streamingUpstream(t)
@@ -345,7 +345,7 @@ func TestFirstViewerBeforeTheStart(t *testing.T) {
 	pipe.setFail(source.ErrAuthRejected)
 	sl := newSlots(false, 0)
 	ended := make(chan problem, 1)
-	rc, err := prepare(sl, 1, src, pipe.open, newScrubber(address), discardLog(), func(p problem) { ended <- p })
+	rc, err := prepare(sl, srcLogin(1), forViewer, src, pipe.open, newScrubber(address), discardLog(), func(p problem) { ended <- p })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -365,7 +365,7 @@ func TestFirstViewerBeforeTheStart(t *testing.T) {
 	}
 	v.close()
 	v.close()
-	if err := sl.check(1); err != nil {
+	if err := sl.check(srcLogin(1)); err != nil {
 		t.Fatalf("the slot is still taken: %v", err)
 	}
 	if len(pipe.openTimes()) != 1 {

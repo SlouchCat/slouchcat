@@ -1,0 +1,239 @@
+package live
+
+import (
+	"errors"
+	"sync"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
+)
+
+// The warm channels of section 7.2: a channel is warm while it is watched, kept warm by the
+// administrator, lingering after its last viewer, or held as a neighbour of a watched channel of a
+// multicast source; that is also the order in which they give way.
+const (
+	// lingerDefault is the linger after the last viewer (B.11; 0 to 300 s in the settings).
+	lingerDefault = 60 * time.Second
+	// maxWarmDefault is the number of warm channels without a viewer in total (N-10).
+	maxWarmDefault = 8
+	// keepWarmEvery: a kept-warm channel that is not running is tried again this often, quietly.
+	keepWarmEvery = 60 * time.Second
+)
+
+// warm reports whether the channel has a running reception.
+func (s *Service) warm(channelID int64) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.recs[channelID] != nil
+}
+
+// setWarm sets the linger and the number of warm channels without a viewer (the settings of the
+// administration). A lower limit is applied at once.
+func (s *Service) setWarm(linger time.Duration, maxWarm int) {
+	s.mu.Lock()
+	s.linger, s.maxWarm = linger, maxWarm
+	s.mu.Unlock()
+	s.balance()
+	s.keepWarm()
+}
+
+// lingerLocked is the linger of a new reception of the channel: none in sandbox mode (5.11 point
+// 1) and none for a login with a single slot (7.3).
+func (s *Service) lingerLocked(c *channel) time.Duration {
+	if s.o.sandbox || singleSlot(s.cat.Load().logins[c.login]) {
+		return 0
+	}
+	return s.linger
+}
+
+// singleSlot reports a login with a limit of one slot (7.3: nothing kept, no linger, no neighbours).
+func singleSlot(sp *loginSpec) bool { return sp == nil || (sp.limited && sp.capacity <= 1) }
+
+// idleCountLocked counts the receptions without a viewer.
+func (s *Service) idleCountLocked() int {
+	n := 0
+	for _, rc := range s.recs {
+		if _, _, ok := rc.yieldRank(); ok {
+			n++
+		}
+	}
+	return n
+}
+
+// victimLocked returns the reception without a viewer that gives way first (neighbours, then
+// lingering, then kept warm, the oldest first, at the same time the lower channel id), of the
+// login key or, with any, of every login.
+func (s *Service) victimLocked(key loginKey, any bool) (int64, *reception) {
+	cat := s.cat.Load()
+	var id int64
+	var best *reception
+	bestRank, bestSince := 0, time.Time{}
+	for chID, rc := range s.recs {
+		if !any {
+			if c := cat.byID[chID]; c == nil || c.login != key {
+				continue
+			}
+		}
+		rank, since, ok := rc.yieldRank()
+		if !ok {
+			continue
+		}
+		older := since.Before(bestSince) || (since.Equal(bestSince) && chID < id)
+		if best == nil || rank < bestRank || (rank == bestRank && older) {
+			id, best, bestRank, bestSince = chID, rc, rank, since
+		}
+	}
+	return id, best
+}
+
+// canYieldLocked reports whether a reception of the login would give way to a viewer.
+func (s *Service) canYieldLocked(key loginKey) bool {
+	_, rc := s.victimLocked(key, false)
+	return rc != nil
+}
+
+// balance ends receptions without a viewer while there are more than the limit (N-10), in the
+// order in which they give way.
+func (s *Service) balance() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for s.idleCountLocked() > s.maxWarm {
+		_, rc := s.victimLocked("", true)
+		if rc == nil {
+			return
+		}
+		rc.stop()
+	}
+}
+
+// keepWarm brings the kept-warm channels in line with the catalog (7.2 point 2): per login at most
+// its slots minus one, none on a login with one slot (7.3), none in sandbox mode (5.11 point 1),
+// within the limit of warm channels. A channel that cannot start now (the slots, the hold after
+// a start, a final problem) is tried again by the next run, every keepWarmEvery.
+func (s *Service) keepWarm() {
+	cat := s.cat.Load()
+	allowed := map[int64]bool{}
+	perLogin := map[loginKey]int{}
+	if !s.o.sandbox {
+		for _, c := range cat.order {
+			sp := cat.logins[c.login]
+			if !c.keepWarm || c.unplayable != "" || singleSlot(sp) || perLogin[c.login] >= sp.capacity-1 {
+				continue
+			}
+			perLogin[c.login]++
+			allowed[c.id] = true
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stopped {
+		return
+	}
+	for id, rc := range s.recs {
+		rc.setKept(allowed[id])
+	}
+	now := s.now()
+	for _, c := range cat.order {
+		if !allowed[c.id] || s.recs[c.id] != nil {
+			continue
+		}
+		if s.idleCountLocked() >= s.maxWarm {
+			return
+		}
+		rt := s.receiverLocked(c)
+		if rt.refusedLocked(now) {
+			continue
+		}
+		rc, err := s.startLocked(c, rt, forWarm)
+		if err != nil {
+			if !errors.Is(err, errSlotsBusy) && !errors.Is(err, errRestartHold) && !errors.Is(err, model.ErrSandbox) {
+				s.log.Debug("live channel not kept warm", "channel_id", c.id, "err", rt.sc.text(err.Error()))
+			}
+			continue
+		}
+		rc.setKept(true)
+		rc.start()
+	}
+}
+
+// holdNeighbours keeps the channels next to ch warm while the viewer of ch watches it (7.2 point
+// 4), in the order given (the one in the direction of browsing first). Only for multicast sources
+// without a limit, and only channels that are switched on, of the same source and next to ch in
+// the list (all its channels, or those of its group); others are ignored. The returned func gives
+// the holds back once; then the neighbours linger and end.
+func (s *Service) holdNeighbours(ch *channel, ids ...int64) func() {
+	cat := s.cat.Load()
+	sp := cat.logins[ch.login]
+	if s.o.sandbox || ch.kind != model.LiveSourceMulticast || sp == nil || sp.limited {
+		return func() {}
+	}
+	var held []*reception
+	s.mu.Lock()
+	now := s.now()
+	for _, id := range ids {
+		n := cat.byID[id]
+		if n == nil || s.stopped || !cat.adjacent(ch, n) {
+			continue
+		}
+		if rc := s.recs[id]; rc != nil {
+			if rc.hold() {
+				held = append(held, rc)
+			}
+			continue
+		}
+		if s.idleCountLocked() >= s.maxWarm {
+			continue
+		}
+		rt := s.receiverLocked(n)
+		if rt.refusedLocked(now) {
+			continue
+		}
+		rc, err := s.startLocked(n, rt, forWarm)
+		if err != nil {
+			continue
+		}
+		rc.hold()
+		rc.start()
+		held = append(held, rc)
+	}
+	s.mu.Unlock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			for _, rc := range held {
+				rc.unhold()
+			}
+		})
+	}
+}
+
+// adjacent reports whether b is a watchable channel of the source of a right before or after a
+// in the list: of all channels of the source, or of those of a's group.
+func (c *catalog) adjacent(a, b *channel) bool {
+	if a.id == b.id || !b.enabled || b.unplayable != "" || b.sourceID != a.sourceID {
+		return false
+	}
+	next := func(match func(*channel) bool) bool {
+		var prev *channel
+		for i, x := range c.order {
+			if !match(x) {
+				continue
+			}
+			if x.id == a.id {
+				if prev != nil && prev.id == b.id {
+					return true
+				}
+				for _, y := range c.order[i+1:] {
+					if match(y) {
+						return y.id == b.id
+					}
+				}
+				return false
+			}
+			prev = x
+		}
+		return false
+	}
+	return next(func(x *channel) bool { return x.sourceID == a.sourceID }) ||
+		next(func(x *channel) bool { return x.sourceID == a.sourceID && x.group == a.group })
+}

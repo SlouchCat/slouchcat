@@ -29,10 +29,10 @@ webpush  internal/notify/push  GenerateVAPID  inside  generates the server's VAP
 # A reception of live TV is a GET, but it takes a slot of the household's subscription and the
 # provider may count it (concept 31, 5.11; ADR 0057, addendum). Every reception takes a slot of
 # the live service first (slots.acquire): in sandbox mode none without SLOUCHCAT_SANDBOX_LIVE_SLOTS
-# (model.ErrSandbox, 409 sandbox), at most that many in total, and only for a viewer.
+# (model.ErrSandbox, 409 sandbox), at most that many in total, and only for a viewer or a probe.
 
 live  internal/live/source  NewHTTP  blocked  TestSandboxLiveNoSlotsNoReception,TestSandboxLiveCapHolds,TestSandboxLiveNothingWithoutViewer  the dialer of a source's own transport (d.DialContext as value); it dials only for (*HTTP).Open
-live  internal/live/source  (*HTTP).Open  blocked  TestSandboxLiveNoSlotsNoReception,TestSandboxLiveCapHolds,TestSandboxLiveNothingWithoutViewer  the stream request of a reception; called only by a reception, which the live service starts after slots.acquire for a viewer
+live  internal/live/source  (*HTTP).Open  blocked  TestSandboxLiveNoSlotsNoReception,TestSandboxLiveCapHolds,TestSandboxLiveNothingWithoutViewer,TestSandboxLiveProbeNeedsSlot  the stream request of a reception and of a probe; a reception starts after slots.acquire for a viewer (kept warm, linger and neighbours never in sandbox mode), a probe after slots.acquire for the probe (B.17)
 
 # --- file: helpers (every caller below is a site of its own) ---------------------------------------
 

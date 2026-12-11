@@ -1,0 +1,376 @@
+package live
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"net/netip"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
+)
+
+// Bounds of the channels and the settings of the administration (contract LiveChannelUpdate,
+// LiveSettings).
+const (
+	numberMax         = 99999
+	bulkMax           = 5000
+	lingerMaxSeconds  = 300
+	maxWarmMax        = 64
+	maxConversionsMax = 16
+	conversionsDef    = 4
+	homeNetworksMax   = 64
+	homeNetworkMaxLen = 64
+)
+
+// Keys of the settings of live TV in the table settings (B.4).
+const (
+	settingLinger       = "live.linger_seconds"
+	settingMaxWarm      = "live.max_warm"
+	settingConversions  = "live.max_conversions"
+	settingHomeNetworks = "live.home_networks"
+)
+
+// ListAdminChannels answers listLiveAdminChannels: every channel by number, of one source, found by
+// a part of its name, or by a filter of the contract. guide_suggested has no channel before the
+// programme data of package 6.
+func (s *Service) ListAdminChannels(ctx context.Context, f model.LiveAdminChannelFilter) ([]model.LiveAdminChannel, error) {
+	rows, err := liveq.New(s.db.Read).ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{SourceID: f.SourceID})
+	if err != nil {
+		return nil, fmt.Errorf("live: list channels: %w", err)
+	}
+	q := strings.ToLower(strings.TrimSpace(f.Q))
+	out := make([]model.LiveAdminChannel, 0, len(rows))
+	for _, r := range rows {
+		c := adminChannel(r)
+		if q != "" && !strings.Contains(strings.ToLower(c.Name), q) && !strings.Contains(strings.ToLower(c.SourceName), q) {
+			continue
+		}
+		if !matchesFilter(c, f.Filter) {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+func matchesFilter(c model.LiveAdminChannel, filter string) bool {
+	switch filter {
+	case "enabled":
+		return c.Enabled
+	case "disabled":
+		return !c.Enabled
+	case "keep_warm":
+		return c.KeepWarm
+	case "missing":
+		return !c.MissingSince.IsZero()
+	case "unplayable":
+		return c.Unplayable != ""
+	case "no_guide":
+		return c.EpgMode == model.LiveEpgNone
+	case "guide_suggested":
+		return false
+	}
+	return true
+}
+
+// adminChannel is the administration's view of a stored channel.
+func adminChannel(r liveq.ListLiveAdminChannelsRow) model.LiveAdminChannel {
+	c := model.LiveAdminChannel{ID: r.ID, SourceID: r.SourceID, SourceName: r.Name, OwnName: r.OwnName.String, Name: r.Name,
+		Number: int(r.Number.Int64), Group: r.GroupTitle.String, Enabled: r.Enabled == 1, KeepWarm: r.KeepWarm == 1,
+		Unplayable: r.Unplayable.String, EpgMode: r.EpgMode, EpgSourceID: r.EpgSourceID.Int64, EpgChannelID: r.EpgChannelID.String,
+		Formats: []string{}}
+	if r.OwnName.Valid {
+		c.Name = r.OwnName.String
+	}
+	if r.MissingSince.Valid {
+		c.MissingSince = time.UnixMilli(r.MissingSince.Int64)
+	}
+	if r.Formats.Valid {
+		_ = json.Unmarshal([]byte(r.Formats.String), &c.Formats)
+	}
+	return c
+}
+
+// adminChannelByID returns one channel, model.ErrNotFound when unknown.
+func (s *Service) adminChannelByID(ctx context.Context, id int64) (liveq.ListLiveAdminChannelsRow, error) {
+	if id < 1 {
+		return liveq.ListLiveAdminChannelsRow{}, model.ErrNotFound
+	}
+	rows, err := liveq.New(s.db.Read).ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{ID: id})
+	if err != nil {
+		return liveq.ListLiveAdminChannelsRow{}, fmt.Errorf("live: get channel: %w", err)
+	}
+	if len(rows) == 0 {
+		return liveq.ListLiveAdminChannelsRow{}, model.ErrNotFound
+	}
+	return rows[0], nil
+}
+
+// UpdateChannel answers updateLiveChannel: the own name (empty: the name from the source), the
+// number (unique, 1 to 99999), the group (empty: none), on and off and keeping warm (at most the
+// slots of the login minus one, none on a login with one slot, 7.2 and 7.3).
+func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChannelInput) (model.LiveAdminChannel, error) {
+	r, err := s.adminChannelByID(ctx, id)
+	if err != nil {
+		return model.LiveAdminChannel{}, err
+	}
+	p := liveq.UpdateLiveChannelAdminParams{OwnName: r.OwnName, Number: r.Number, GroupTitle: r.GroupTitle, Enabled: r.Enabled,
+		KeepWarm: r.KeepWarm, ID: id}
+	var verr *model.ValidationError
+	if in.Name != nil {
+		name := model.CleanDeviceName(*in.Name, 0)
+		switch {
+		case name == "":
+			p.OwnName = sql.NullString{}
+		case utf8.RuneCountInString(name) > nameMaxLen:
+			verr = verr.Add("name", "too_long")
+		default:
+			p.OwnName = sql.NullString{String: name, Valid: true}
+		}
+	}
+	if in.Number != nil {
+		n := *in.Number
+		switch other, err := liveq.New(s.db.Read).LiveChannelWithNumber(ctx, sql.NullInt64{Int64: int64(n), Valid: true}); {
+		case n < 1 || n > numberMax:
+			verr = verr.Add("number", "invalid_value")
+		case err != nil:
+			return model.LiveAdminChannel{}, fmt.Errorf("live: number: %w", err)
+		case other != 0 && other != id:
+			verr = verr.Add("number", "taken")
+		default:
+			p.Number = sql.NullInt64{Int64: int64(n), Valid: true}
+		}
+	}
+	if in.Group != nil {
+		g := model.CleanDeviceName(*in.Group, 0)
+		switch {
+		case g == "":
+			p.GroupTitle = sql.NullString{}
+		case utf8.RuneCountInString(g) > nameMaxLen:
+			verr = verr.Add("group", "too_long")
+		default:
+			p.GroupTitle = sql.NullString{String: g, Valid: true}
+		}
+	}
+	if in.Enabled != nil {
+		p.Enabled = boolInt(*in.Enabled)
+	}
+	if in.KeepWarm != nil {
+		p.KeepWarm = boolInt(*in.KeepWarm)
+		if *in.KeepWarm && r.KeepWarm == 0 && !s.mayKeepWarm([]int64{id}) {
+			verr = verr.Add("keepWarm", "too_many")
+		}
+	}
+	if verr != nil {
+		return model.LiveAdminChannel{}, verr
+	}
+	if _, err := liveq.New(s.db.Write).UpdateLiveChannelAdmin(ctx, p); err != nil {
+		return model.LiveAdminChannel{}, fmt.Errorf("live: update channel: %w", err)
+	}
+	if err := s.reload(ctx); err != nil {
+		return model.LiveAdminChannel{}, err
+	}
+	r, err = s.adminChannelByID(ctx, id)
+	if err != nil {
+		return model.LiveAdminChannel{}, err
+	}
+	return adminChannel(r), nil
+}
+
+// UpdateChannels answers updateLiveChannels: on and off or keeping warm for many channels at once;
+// unknown ids are left out. It returns how many channels changed.
+func (s *Service) UpdateChannels(ctx context.Context, in model.LiveChannelsInput) (int, error) {
+	var verr *model.ValidationError
+	if len(in.IDs) == 0 || len(in.IDs) > bulkMax {
+		verr = verr.Add("ids", "invalid_value")
+	}
+	if in.Enabled == nil && in.KeepWarm == nil {
+		verr = verr.Add("enabled", "required")
+	}
+	if verr == nil && in.KeepWarm != nil && *in.KeepWarm && !s.mayKeepWarm(in.IDs) {
+		verr = verr.Add("keepWarm", "too_many")
+	}
+	if verr != nil {
+		return 0, verr
+	}
+	var n int64
+	err := s.tx(ctx, func(q *liveq.Queries) error {
+		if in.Enabled != nil {
+			c, err := q.UpdateLiveChannelsEnabled(ctx, liveq.UpdateLiveChannelsEnabledParams{Enabled: boolInt(*in.Enabled), Ids: in.IDs})
+			if err != nil {
+				return fmt.Errorf("update channels: %w", err)
+			}
+			n = max(n, c)
+		}
+		if in.KeepWarm != nil {
+			c, err := q.UpdateLiveChannelsKeepWarm(ctx, liveq.UpdateLiveChannelsKeepWarmParams{KeepWarm: boolInt(*in.KeepWarm), Ids: in.IDs})
+			if err != nil {
+				return fmt.Errorf("update channels: %w", err)
+			}
+			n = max(n, c)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return int(n), s.reload(ctx)
+}
+
+// mayKeepWarm reports whether the channels may be kept warm besides those kept so far: per login at
+// most its slots minus one (7.2), none on a login with one slot (7.3).
+func (s *Service) mayKeepWarm(ids []int64) bool {
+	cat := s.cat.Load()
+	adding := map[int64]bool{}
+	for _, id := range ids {
+		adding[id] = true
+	}
+	kept := map[loginKey]int{}
+	for _, c := range cat.byID {
+		if c.keepWarm || adding[c.id] {
+			kept[c.login]++
+		}
+	}
+	for _, id := range ids {
+		c := cat.byID[id]
+		if c == nil {
+			continue
+		}
+		sp := cat.logins[c.login]
+		if singleSlot(sp) || kept[c.login] > sp.capacity-1 {
+			return false
+		}
+	}
+	return true
+}
+
+func boolInt(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// markUnplayable stores that a reception found the channel encrypted (B.14): viewers see it as
+// not playable, and a sync of its source keeps it.
+func (s *Service) markUnplayable(id int64, reason string) {
+	ctx := context.Background()
+	err := liveq.New(s.db.Write).SetLiveChannelUnplayable(ctx, liveq.SetLiveChannelUnplayableParams{
+		Unplayable: sql.NullString{String: reason, Valid: true}, ID: id})
+	if err == nil {
+		err = s.reload(ctx)
+	}
+	if err != nil {
+		s.log.Warn("live channel state not stored", "channel_id", id, "err", err)
+	}
+}
+
+// Settings answers getLiveSettings: the stored values, else the defaults.
+func (s *Service) Settings(ctx context.Context) (model.LiveSettings, error) {
+	out := model.LiveSettings{LingerSeconds: int(lingerDefault / time.Second), MaxWarm: maxWarmDefault,
+		MaxConversions: conversionsDef, HomeNetworks: []string{}}
+	rows, err := liveq.New(s.db.Read).ListLiveSettings(ctx)
+	if err != nil {
+		return out, fmt.Errorf("live: settings: %w", err)
+	}
+	for _, r := range rows {
+		n, nerr := strconv.Atoi(r.Value)
+		switch r.Key {
+		case settingLinger:
+			if nerr == nil {
+				out.LingerSeconds = n
+			}
+		case settingMaxWarm:
+			if nerr == nil {
+				out.MaxWarm = n
+			}
+		case settingConversions:
+			if nerr == nil {
+				out.MaxConversions = n
+			}
+		case settingHomeNetworks:
+			var nets []string
+			if json.Unmarshal([]byte(r.Value), &nets) == nil {
+				out.HomeNetworks = append([]string{}, nets...)
+			}
+		}
+	}
+	return out, nil
+}
+
+// UpdateSettings answers updateLiveSettings: the linger (0 to 300 s), the warm channels without a
+// viewer (0 to 64), the conversions (0 to 16) and the home networks (CIDR, at most 64). The linger
+// and the limit apply at once; in sandbox mode the linger stays 0 (B.11).
+func (s *Service) UpdateSettings(ctx context.Context, in model.LiveSettingsInput) (model.LiveSettings, error) {
+	var verr *model.ValidationError
+	values := map[string]string{}
+	check := func(field, key string, v *int, hi int) {
+		if v == nil {
+			return
+		}
+		if *v < 0 || *v > hi {
+			verr = verr.Add(field, "invalid_value")
+			return
+		}
+		values[key] = strconv.Itoa(*v)
+	}
+	check("lingerSeconds", settingLinger, in.LingerSeconds, lingerMaxSeconds)
+	check("maxWarm", settingMaxWarm, in.MaxWarm, maxWarmMax)
+	check("maxConversions", settingConversions, in.MaxConversions, maxConversionsMax)
+	if in.HomeNetworks != nil {
+		nets := make([]string, 0, len(*in.HomeNetworks))
+		bad := len(*in.HomeNetworks) > homeNetworksMax
+		for _, n := range *in.HomeNetworks {
+			p, err := netip.ParsePrefix(strings.TrimSpace(n))
+			if err != nil || len(n) > homeNetworkMaxLen {
+				bad = true
+				continue
+			}
+			nets = append(nets, p.Masked().String())
+		}
+		if bad {
+			verr = verr.Add("homeNetworks", "invalid_value")
+		}
+		raw, _ := json.Marshal(nets)
+		values[settingHomeNetworks] = string(raw)
+	}
+	if verr != nil {
+		return model.LiveSettings{}, verr
+	}
+	now := s.now().UnixMilli()
+	err := s.tx(ctx, func(q *liveq.Queries) error {
+		for k, v := range values {
+			if err := q.SetLiveSetting(ctx, liveq.SetLiveSettingParams{Key: k, Value: v, Now: now}); err != nil {
+				return fmt.Errorf("store setting: %w", err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return model.LiveSettings{}, err
+	}
+	out, err := s.Settings(ctx)
+	if err != nil {
+		return out, err
+	}
+	s.setWarm(time.Duration(out.LingerSeconds)*time.Second, out.MaxWarm)
+	return out, nil
+}
+
+// loadSettings applies the stored linger and limit at the start.
+func (s *Service) loadSettings(ctx context.Context) error {
+	set, err := s.Settings(ctx)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.linger, s.maxWarm = time.Duration(set.LingerSeconds)*time.Second, set.MaxWarm
+	s.mu.Unlock()
+	return nil
+}

@@ -511,48 +511,52 @@ var adminRegistry = map[string]adminCall{
 		ownerStatus: http.StatusNotFound},
 	// Concept 19 part B (contract 1.28.0): the offer. The preview stores nothing; the apply of version
 	// 0 (the fixture's) runs on a fresh fixture because it stores the offer.
-	// Live TV (concept 31 package 1, contract 1.58.0): the real live service. Creating a source with
-	// a public address (TEST-NET-3, a literal, so no lookup either) only stores it: no reception
-	// starts without a viewer, nothing is dialled. It runs on a fixture of its own, so the channel
-	// list of the other tests stays empty; an unknown source answers 404.
+	// Live TV (concept 31 package 1, contract 1.58.0): the real live service. Since contract 1.59.0
+	// adding an address probes it (section 9.1); a local address is refused before any fetch, so
+	// nothing is dialled. It runs on a fixture of its own, so the channel list of the other tests
+	// stays empty; an unknown source answers 404.
 	"listLiveSources": {contract: "GET /admin/live/sources", path: "/admin/live/sources", ownerStatus: http.StatusOK},
 	"createLiveSource": {contract: "POST /admin/live/sources", path: "/admin/live/sources",
-		body: `{"name":"Eins","address":"https://203.0.113.10/eins.ts"}`, ownerStatus: http.StatusCreated, fresh: true},
+		body: `{"name":"Eins","address":"http://127.0.0.1/eins.ts"}`, ownerStatus: http.StatusUnprocessableEntity, fresh: true},
 	"updateLiveSource": {contract: "PATCH /admin/live/sources/{sourceId}", path: "/admin/live/sources/9999",
 		body: `{"name":"Zwei"}`, ownerStatus: http.StatusNotFound},
 	"deleteLiveSource": {contract: "DELETE /admin/live/sources/{sourceId}", path: "/admin/live/sources/9999",
 		ownerStatus: http.StatusNotFound},
+	// Package 3 (step K1-4): a multicast address is told by its scheme alone (no fetch); a list from
+	// a file is stored on a fixture of its own; an unknown source answers 404.
+	"probeLiveSource": {contract: "POST /admin/live/sources/probe", path: "/admin/live/sources/probe",
+		body: `{"address":"udp://@239.1.1.1:1234"}`, ownerStatus: http.StatusOK},
+	"createLiveSourceFile": {contract: "POST /admin/live/sources/file", path: "/admin/live/sources/file", body: liveListUploadBody,
+		header: map[string]string{"Content-Type": "multipart/form-data; boundary=registry"}, ownerStatus: http.StatusCreated, fresh: true},
+	"updateLiveSourceFile": {contract: "PUT /admin/live/sources/{sourceId}/file", path: "/admin/live/sources/9999/file",
+		body: liveListUploadBody, header: map[string]string{"Content-Type": "multipart/form-data; boundary=registry"},
+		ownerStatus: http.StatusNotFound},
+	"refreshLiveSource": {contract: "POST /admin/live/sources/{sourceId}/refresh", path: "/admin/live/sources/9999/refresh",
+		body: `{}`, ownerStatus: http.StatusNotFound},
 	// Contract 1.59.0 (concept 31 packages 2 to 8): not built yet, the service answers 501
 	// not_built (server/internal/live/notbuilt_p<N>.go); the lane that builds an operation sets
 	// its real answer here.
-	"probeLiveSource": {contract: "POST /admin/live/sources/probe", path: "/admin/live/sources/probe",
-		body: `{"address":"https://198.51.100.7/liste.m3u"}`, ownerStatus: http.StatusNotImplemented},
-	"createLiveSourceFile": {contract: "POST /admin/live/sources/file", path: "/admin/live/sources/file", body: liveListUploadBody,
-		header: map[string]string{"Content-Type": "multipart/form-data; boundary=registry"}, ownerStatus: http.StatusNotImplemented},
-	"updateLiveSourceFile": {contract: "PUT /admin/live/sources/{sourceId}/file", path: "/admin/live/sources/9999/file",
-		body: liveListUploadBody, header: map[string]string{"Content-Type": "multipart/form-data; boundary=registry"},
-		ownerStatus: http.StatusNotImplemented},
-	"refreshLiveSource": {contract: "POST /admin/live/sources/{sourceId}/refresh", path: "/admin/live/sources/9999/refresh",
-		body: `{}`, ownerStatus: http.StatusNotImplemented},
 	"decideLiveGrants": {contract: "POST /admin/live/sources/{sourceId}/grants", path: "/admin/live/sources/9999/grants",
 		body: `{"kind":"multicast","decision":"grant"}`, ownerStatus: http.StatusNotImplemented},
 	"listLiveGrants": {contract: "GET /admin/live/grants", path: "/admin/live/grants", ownerStatus: http.StatusNotImplemented},
 	"revokeLiveGrant": {contract: "DELETE /admin/live/grants/{grantId}", path: "/admin/live/grants/9999",
 		ownerStatus: http.StatusNotImplemented},
 	"getLiveMulticast": {contract: "GET /admin/live/multicast", path: "/admin/live/multicast", ownerStatus: http.StatusNotImplemented},
+	// Package 3 (step K1-7): the fixture has no channel; an unknown id in a bulk change is left
+	// out, an unknown channel answers 404; the settings change on a fixture of their own.
 	"listLiveAdminChannels": {contract: "GET /admin/live/channels", path: "/admin/live/channels",
-		ownerStatus: http.StatusNotImplemented},
+		ownerStatus: http.StatusOK},
 	"updateLiveChannels": {contract: "PATCH /admin/live/channels", path: "/admin/live/channels",
-		body: `{"ids":[9999],"enabled":true}`, ownerStatus: http.StatusNotImplemented},
+		body: `{"ids":[9999],"enabled":true}`, ownerStatus: http.StatusOK},
 	"updateLiveChannel": {contract: "PATCH /admin/live/channels/{channelId}", path: "/admin/live/channels/9999",
-		body: `{"name":"Drei"}`, ownerStatus: http.StatusNotImplemented},
+		body: `{"name":"Drei"}`, ownerStatus: http.StatusNotFound},
 	"setLiveChannelEpg": {contract: "PUT /admin/live/channels/{channelId}/epg", path: "/admin/live/channels/9999/epg",
 		body: `{}`, ownerStatus: http.StatusNotImplemented},
 	"checkLiveChannel": {contract: "POST /admin/live/channels/{channelId}/check", path: "/admin/live/channels/9999/check",
 		ownerStatus: http.StatusNotImplemented},
-	"getLiveSettings": {contract: "GET /admin/live/settings", path: "/admin/live/settings", ownerStatus: http.StatusNotImplemented},
+	"getLiveSettings": {contract: "GET /admin/live/settings", path: "/admin/live/settings", ownerStatus: http.StatusOK},
 	"updateLiveSettings": {contract: "PATCH /admin/live/settings", path: "/admin/live/settings",
-		body: `{"lingerSeconds":30}`, ownerStatus: http.StatusNotImplemented},
+		body: `{"lingerSeconds":30}`, ownerStatus: http.StatusOK, fresh: true},
 	"listLiveEpg":    {contract: "GET /admin/live/epg", path: "/admin/live/epg", ownerStatus: http.StatusNotImplemented},
 	"refreshLiveEpg": {contract: "POST /admin/live/epg/refresh", path: "/admin/live/epg/refresh", ownerStatus: http.StatusNotImplemented},
 	"getLiveStatus":  {contract: "GET /admin/live/status", path: "/admin/live/status", ownerStatus: http.StatusNotImplemented},
