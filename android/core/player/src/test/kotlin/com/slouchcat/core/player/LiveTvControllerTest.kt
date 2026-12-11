@@ -654,4 +654,131 @@ class LiveTvControllerTest {
         // The message offers no «Nochmals».
         assertFalse(live.state.value.error!!.offersRetry)
     }
+
+    /** A channel that plays, then Pause. */
+    private fun TestScope.paused(player: FakeLiveTvPlayer): LiveTvController {
+        val live = controller(player)
+        live.start(channel)
+        runCurrent()
+        player.picture()
+        runCurrent()
+        live.togglePause()
+        runCurrent()
+        return live
+    }
+
+    @Test
+    fun pauseStandsThePictureAndResumePlaysOnBehindLiveWithoutTheEdgeRule() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = paused(player)
+        assertEquals(listOf("open", "pause"), player.calls)
+        assertTrue(live.state.value.paused)
+        assertTrue(live.state.value.behind)
+        assertFalse(live.state.value.playing)
+        // The lag follows the store; the rule «Abstand zu Live» rests: a buffer far above the target asks nothing.
+        player.behindMs = 252_000
+        player.aheadMs = 9_000
+        live.togglePause()
+        runCurrent()
+        advanceTimeBy(10 * LiveTvController.EDGE_CHECK_MS)
+        runCurrent()
+        assertEquals(listOf("open", "pause", "resume"), player.calls)
+        assertEquals(252_000, live.state.value.behindMs)
+        assertTrue(live.state.value.playing)
+        assertTrue(live.state.value.behind)
+        assertTrue(player.speeds.all { it == 1f })
+        // Fast-forward: the store is discarded and the live edge asked for again.
+        live.live()
+        runCurrent()
+        assertEquals(listOf("open", "pause", "resume", "stop", "open"), player.calls)
+        assertEquals(LiveTvState(channelId = channel), live.state.value)
+    }
+
+    @Test
+    fun aBreakBehindLiveAsksAgainAsTheNextPieceAndKeepsThePause() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = paused(player)
+        player.fail()
+        runCurrent()
+        // At once, as the store's next piece: no stop, the kept part stays.
+        assertEquals(listOf("open", "pause", "reconnect"), player.calls)
+        assertEquals(listOf(url), player.reconnects)
+        player.receiving()
+        player.end()
+        // The second attempt of the sequence comes after 0.5 s.
+        advanceTimeBy(500)
+        runCurrent()
+        assertEquals(2, player.reconnects.size)
+        assertTrue(live.state.value.paused)
+        assertNull(live.state.value.error)
+        live.live()
+        runCurrent()
+    }
+
+    @Test
+    fun whenTheAttemptsEndBehindLiveTheKeptPartPlaysAndThenTheMessageShows() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = paused(player)
+        player.fail()
+        runCurrent()
+        var seen = 0
+        while (testScheduler.currentTime < GIVE_UP + 1_000) {
+            if (player.reconnects.size > seen) {
+                seen = player.reconnects.size
+                player.fail()
+            } else {
+                advanceTimeBy(100)
+            }
+            runCurrent()
+        }
+        assertTrue(seen > 1)
+        // The reception ended; the pause and its kept part stay.
+        assertTrue(player.calls.contains("endReception"))
+        assertFalse(player.calls.contains("stop"))
+        assertNull(live.state.value.error)
+        assertTrue(live.state.value.paused)
+        player.drained()
+        runCurrent()
+        assertEquals(LiveTvError.Disturbed, live.state.value.error)
+        assertFalse(live.state.value.behind)
+        assertEquals("stop", player.calls.last())
+    }
+
+    @Test
+    fun aFullStoreEndsTheReceptionAndAfterItsKeptPartTheChannelIsLiveAgain() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = paused(player)
+        player.full()
+        runCurrent()
+        assertTrue(live.state.value.pauseFull)
+        advanceTimeBy(GIVE_UP)
+        runCurrent()
+        // Nothing is asked while full.
+        assertEquals(listOf("open", "pause"), player.calls)
+        live.togglePause()
+        runCurrent()
+        player.drained()
+        runCurrent()
+        assertEquals(listOf("open", "pause", "resume", "stop", "open"), player.calls)
+        assertEquals(LiveTvState(channelId = channel, backToLive = true), live.state.value)
+        player.picture()
+        runCurrent()
+        assertTrue(live.state.value.playing)
+        assertFalse(live.state.value.behind)
+    }
+
+    @Test
+    fun anotherChannelDiscardsThePause() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = paused(player)
+        live.start(8)
+        runCurrent()
+        assertEquals(listOf("open", "pause", "stop", "open"), player.calls)
+        assertEquals(LiveTvState(channelId = 8), live.state.value)
+        // Pause only while the picture is there.
+        live.togglePause()
+        runCurrent()
+        assertFalse(live.state.value.paused)
+        live.stop()
+    }
 }

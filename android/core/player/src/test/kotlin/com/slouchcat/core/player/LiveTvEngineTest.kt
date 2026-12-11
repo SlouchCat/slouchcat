@@ -5,7 +5,6 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
@@ -14,6 +13,9 @@ import androidx.media3.exoplayer.source.LoadEventInfo
 import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -26,10 +28,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Concept 31, 5.7 and 11.2: what the live TV engine makes of Media3's failures, and its one attempt. */
+/** Concept 31, 5.7, 11.2 and 12.1: what the live TV engine makes of Media3's failures and of its reader's outcomes, and its one attempt. */
 @androidx.annotation.OptIn(UnstableApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -89,7 +92,7 @@ class LiveTvEngineTest {
 
     @Test
     fun aFailedRequestIsAskedOnceAndReportedAtOnce() {
-        // The policy is installed: a 500 comes back as an error of the player after one request.
+        // The pause store's own reader asks once: a 500 comes back as the failure of that request.
         val asked = AtomicInteger()
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             asked.incrementAndGet()
@@ -97,26 +100,36 @@ class LiveTvEngineTest {
                 .body("".toResponseBody()).build()
         }.build()
         val engine = LiveTvEngine(ApplicationProvider.getApplicationContext(), http)
-        var error: PlaybackException? = null
-        engine.player.addListener(
-            object : Player.Listener {
-                override fun onPlayerError(error2: PlaybackException) {
-                    error = error2
-                }
-            },
-        )
+        val seen = CopyOnWriteArrayList<LiveTvSignal>()
+        val collector = CoroutineScope(Dispatchers.Unconfined).launch { engine.events.collect { seen += it } }
         engine.open("https://server.test/api/v1/live/channels/3/stream", 1)
         var waited = 0L
-        while (error == null && waited < WAIT_MS) {
+        while (seen.none { it.event is LiveTvEvent.Failed } && waited < WAIT_MS) {
             ShadowLooper.idleMainLooper(STEP_MS, TimeUnit.MILLISECONDS)
             Thread.sleep(STEP_MS)
             waited += STEP_MS
         }
-        val failed = error
-        assertNotNull("no error within $WAIT_MS ms, asked ${asked.get()} times", failed)
+        val failed = seen.firstOrNull { it.event is LiveTvEvent.Failed }
+        assertNotNull("no failure within $WAIT_MS ms, asked ${asked.get()} times", failed)
         assertEquals(1, asked.get())
-        assertEquals(LiveTvEvent.Failed(EngineFailure.Refused, 500, null), LiveTvEngine.failure(failed!!))
+        assertEquals(LiveTvSignal(1, LiveTvEvent.Failed(EngineFailure.Refused, 500, null)), failed)
+        collector.cancel()
         engine.release()
+    }
+
+    @Test
+    fun theReadersOutcomesAreTheEventsOfTheController() {
+        assertEquals(LiveTvEvent.Ended, LiveTvEngine.event(LiveReadOutcome.Ended))
+        assertEquals(LiveTvEvent.PauseFull, LiveTvEngine.event(LiveReadOutcome.Full))
+        assertEquals(LiveTvEvent.Failed(EngineFailure.Network), LiveTvEngine.event(LiveReadOutcome.Failed()))
+        assertEquals(
+            LiveTvEvent.Failed(EngineFailure.Refused, 409, "live_slots_busy", listOf(3L)),
+            LiveTvEngine.event(LiveReadOutcome.Failed(409, "live_slots_busy", listOf(3L))),
+        )
+        // Every piece of the store is an MPEG-TS item of its own.
+        val item = LiveTvEngine.item(4)
+        assertEquals("livepause://piece/4", item.localConfiguration?.uri.toString())
+        assertEquals(MimeTypes.VIDEO_MP2T, item.localConfiguration?.mimeType)
     }
 
     private companion object {

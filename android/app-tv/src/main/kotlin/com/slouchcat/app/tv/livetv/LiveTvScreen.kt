@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.Text
+import com.slouchcat.app.tv.player.timecode
 import com.slouchcat.app.tv.ui.BadgeTone
 import com.slouchcat.app.tv.ui.TvBadge
 import com.slouchcat.app.tv.ui.TvBusy
@@ -52,6 +53,7 @@ import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvError
+import com.slouchcat.core.player.LiveTvState
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.delay
 
@@ -79,6 +81,12 @@ interface LiveTvEvents {
 
     /** The group of the list; `null`: «Alle». */
     fun onGroup(name: String?)
+
+    /** Play/Pause in full screen: pause, or play on behind live (12). */
+    fun onPlayPause()
+
+    /** Fast-forward in full screen: back to live. */
+    fun onLive()
 }
 
 /** Test tags of the live TV screen. */
@@ -95,7 +103,10 @@ object LiveTvKeys {
  * «Nochmals» where another attempt can help. Keys in full screen: Up, Down and Channel +/− switch
  * the channel (also from a message about the one channel), digits pick one by number, Left and OK open the channel list
  * over the picture ([ChannelListPanel]), Right and Info show the overlay, Back closes the overlay
- * first, then leaves. [surface] draws the player's picture behind everything.
+ * first, then leaves. Play/Pause pauses and plays on behind live, fast-forward goes back to live
+ * (package 7); the overlay then says «Pausiert», how far behind live the picture is, «Pause-Speicher
+ * voll», and «Weiter geht es live» once the kept part played. [surface] draws the player's picture
+ * behind everything.
  */
 @Composable
 fun LiveTvScreen(ui: LiveTvUi, events: LiveTvEvents, surface: @Composable () -> Unit) {
@@ -109,7 +120,7 @@ fun LiveTvScreen(ui: LiveTvUi, events: LiveTvEvents, surface: @Composable () -> 
         val channel = ui.channel
         if (ready && channel != null && message == null) {
             surface()
-            Picture(ui, channel, listOpen, onList = { listOpen = true }, onConfirm = events::onConfirm)
+            Picture(ui, channel, listOpen, onList = { listOpen = true }, events = events)
         }
         if (message != null) Message(message, ui, events)
         ui.zap.digits?.let { Digits(it, Modifier.align(Alignment.TopEnd)) }
@@ -138,12 +149,13 @@ private fun zapKey(event: KeyEvent, events: LiveTvEvents): Boolean {
 
 /** The picture as the one control of the full screen: OK and Left open the list, Back closes the overlay first. */
 @Composable
-private fun Picture(ui: LiveTvUi, channel: LiveChannel, listOpen: Boolean, onList: () -> Unit, onConfirm: () -> Boolean) {
-    val playing = ui.live.playing
+private fun Picture(ui: LiveTvUi, channel: LiveChannel, listOpen: Boolean, onList: () -> Unit, events: LiveTvEvents) {
+    val live = ui.live
+    val playing = live.playing
     var overlay by remember { mutableStateOf(false) }
     var asked by remember { mutableIntStateOf(0) }
-    // At once on every change; from the first picture on it stays OVERLAY_MS.
-    LaunchedEffect(ui.zap.changes, asked, playing) {
+    // At once on every change (also of the pause); from the picture on it stays OVERLAY_MS, while paused it stays.
+    LaunchedEffect(ui.zap.changes, asked, playing, live.paused, live.pauseFull, live.backToLive) {
         overlay = true
         if (!playing) return@LaunchedEffect
         delay(OVERLAY_MS)
@@ -151,7 +163,7 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, listOpen: Boolean, onLis
     }
     BackHandler(enabled = overlay && !listOpen) { overlay = false }
     val focus = remember { FocusRequester() }
-    val live = stringResource(R.string.liveTv_live)
+    val liveText = stringResource(R.string.liveTv_live)
     Box(
         Modifier.fillMaxSize()
             .testTag(LiveTvKeys.PICTURE)
@@ -161,7 +173,23 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, listOpen: Boolean, onLis
                 when (event.key) {
                     // OK first ends a direct entry.
                     in OK_KEYS -> {
-                        if (!onConfirm()) onList()
+                        if (!events.onConfirm()) onList()
+                        true
+                    }
+                    Key.MediaPlayPause -> {
+                        events.onPlayPause()
+                        true
+                    }
+                    Key.MediaPause -> {
+                        if (!live.paused) events.onPlayPause()
+                        true
+                    }
+                    Key.MediaPlay -> {
+                        if (live.paused) events.onPlayPause()
+                        true
+                    }
+                    Key.MediaFastForward -> {
+                        events.onLive()
                         true
                     }
                     Key.DirectionLeft -> {
@@ -193,7 +221,20 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, listOpen: Boolean, onLis
             ) {
                 Text(channel.number.toString(), style = TvType.h2, color = SlouchcatTheme.colors.tx2)
                 Text(channel.name, style = TvType.h2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (playing) TvBadge(live, tone = BadgeTone.Accent)
+                PauseBadges(live)
+                if (live.behind) {
+                    TvBadge(stringResource(R.string.liveTv_behindLive, timecode(live.behindMs)))
+                } else if (playing) {
+                    TvBadge(liveText, tone = BadgeTone.Accent)
+                }
+            }
+            if (live.backToLive) {
+                Text(
+                    stringResource(R.string.liveTv_pauseToLive),
+                    style = TvType.body,
+                    color = SlouchcatTheme.colors.tx2,
+                    modifier = Modifier.align(Alignment.TopStart).padding(horizontal = TvDimens.safeX, vertical = TvDimens.safeY),
+                )
             }
         }
     }
@@ -203,6 +244,13 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, listOpen: Boolean, onLis
         withFrameNanos { }
         runCatching { focus.requestFocus() }
     }
+}
+
+/** «Pausiert» and «Pause-Speicher voll» in the overlay (11.5, 12.2). */
+@Composable
+private fun PauseBadges(live: LiveTvState) {
+    if (live.paused) TvBadge(stringResource(R.string.liveTv_paused))
+    if (live.pauseFull) TvBadge(stringResource(R.string.liveTv_pauseBufferFull), tone = BadgeTone.Warn)
 }
 
 /** «Direktwahl 12» while digits are typed. */

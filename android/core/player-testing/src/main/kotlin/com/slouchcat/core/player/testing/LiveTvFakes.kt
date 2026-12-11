@@ -1,6 +1,8 @@
 package com.slouchcat.core.player.testing
 
 import com.slouchcat.core.player.EngineFailure
+import com.slouchcat.core.player.LivePauseInfo
+import com.slouchcat.core.player.LivePauseLimits
 import com.slouchcat.core.player.LiveTvEvent
 import com.slouchcat.core.player.LiveTvPlayer
 import com.slouchcat.core.player.LiveTvSignal
@@ -11,7 +13,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
  * A live TV player without Media3: it records every request and speed; a test says what happens
  * ([picture], [stall], [end], [fail]) and sets the buffer ([aheadMs]) and a fixed speed. Like
  * [com.slouchcat.core.player.LiveTvEngine] it numbers its requests; after [stop] its events belong
- * to no request.
+ * to no request. Its pause store is a value: [behindMs] and [pauseInfo] as the test sets them;
+ * [full], [drained] and [receiving] say what the store did.
  */
 class FakeLiveTvPlayer : LiveTvPlayer {
     val signals = MutableSharedFlow<LiveTvSignal>(extraBufferCapacity = 64)
@@ -31,7 +34,14 @@ class FakeLiveTvPlayer : LiveTvPlayer {
     val speeds = mutableListOf<Float>()
     var stops = 0
 
-    /** What was asked of the player, in order: `open`, `stop`, `background`. */
+    /** Every address asked for again behind live ([reconnect]), in order. */
+    val reconnects = mutableListOf<String>()
+
+    /** How [pauseLive] says the store keeps the pause. */
+    var pauseInfo = LivePauseInfo(short = false, metered = false, maxMs = LivePauseLimits().maxMs)
+    override var behindMs = 0L
+
+    /** What was asked of the player, in order: `open`, `reconnect`, `pause`, `resume`, `endReception`, `stop`, `background`. */
     val calls = mutableListOf<String>()
     var released = false
     override var aheadMs = 0L
@@ -48,6 +58,37 @@ class FakeLiveTvPlayer : LiveTvPlayer {
         calls += "open"
         emit(LiveTvEvent.Buffering(true))
     }
+
+    override fun reconnect(url: String, load: Long, headers: Map<String, String>) {
+        current = load
+        reconnects += url
+        this.headers += headers
+        calls += "reconnect"
+    }
+
+    override fun pauseLive(): LivePauseInfo {
+        calls += "pause"
+        emit(LiveTvEvent.Paused(true))
+        return pauseInfo
+    }
+
+    override fun resumeLive() {
+        calls += "resume"
+        emit(LiveTvEvent.Paused(false))
+    }
+
+    override fun endReception() {
+        calls += "endReception"
+    }
+
+    /** The first bytes of the request are in the pause store. */
+    fun receiving() = emit(LiveTvEvent.Receiving)
+
+    /** The pause store is full: its reception ended. */
+    fun full() = emit(LiveTvEvent.PauseFull)
+
+    /** The player played everything the store kept. */
+    fun drained() = emit(LiveTvEvent.Drained)
 
     /** The player is ready and the first picture of the request is there. */
     fun picture() {
