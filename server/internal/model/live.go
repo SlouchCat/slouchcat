@@ -215,6 +215,7 @@ type LiveXtreamState struct {
 	MaxConnections    *int
 	ActiveConnections *int
 	HTTPOnly          bool
+	Server            string // scheme, host, port and path of the stored server; no user info, no query
 }
 
 // States of an Xtream login (contract LiveXtreamState.status).

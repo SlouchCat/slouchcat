@@ -20,11 +20,13 @@ WHERE id = @id;
 
 -- name: ListLiveSourcesAdmin :many
 -- Every source (id 0) or one, with the count of its channels and the one channel of a single address,
--- ordered by name, then id (listLiveSources). Of the secrets only the user of an Xtream login is read
--- (the administration shows it, section 10.3), never an address or a password.
+-- ordered by name, then id (listLiveSources). Of the secrets the user of an Xtream login is read (the
+-- administration shows it, section 10.3) and the server of a login, shown without user info and
+-- query (only for the kind xtream, in Go); never another address or a password.
 SELECT s.id, s.kind, s.name, s.origin, s.slots, s.shares_slots_with, s.lock_ms, s.only_home, s.disabled_groups,
        s.user_agent, s.guide_timezone, s.sync_at, s.sync_result, s.created_at, s.address_enc IS NULL AS from_file,
        s.xtream_user_enc, s.xtream_status, s.xtream_expires_at, s.xtream_max_conn, s.xtream_active_cons, s.xtream_http_only,
+       s.address_enc AS xtream_server_enc,
        CAST((SELECT count(*) FROM live_channels AS c WHERE c.source_id = s.id) AS INTEGER) AS channel_count,
        CAST(COALESCE((SELECT c.id FROM live_channels AS c WHERE c.source_id = s.id AND c.source_key = 'stream'), 0) AS INTEGER) AS channel_id
 FROM live_sources AS s

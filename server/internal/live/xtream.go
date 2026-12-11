@@ -522,5 +522,19 @@ func (s *Service) xtreamStateOut(r liveq.ListLiveSourcesAdminRow) *model.LiveXtr
 		n := int(r.XtreamActiveCons.Int64)
 		out.ActiveConnections = &n
 	}
+	if r.XtreamServerEnc.Valid {
+		if server, err := s.keys.Decrypt(r.XtreamServerEnc.String); err == nil {
+			out.Server = plainServer(server)
+		}
+	}
 	return out
+}
+
+// plainServer is the server of a login without user info, query and fragment ("" when unreadable).
+func plainServer(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	return (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path}).String()
 }

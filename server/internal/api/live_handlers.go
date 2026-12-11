@@ -157,7 +157,7 @@ func toLiveSource(src model.LiveSource) gen.LiveSource {
 	}
 	if x := src.Xtream; x != nil {
 		out.Xtream = &gen.LiveXtreamState{Status: gen.LiveXtreamStateStatus(x.Status), Username: x.Username, ExpiresAt: optTime(x.ExpiresAt),
-			MaxConnections: x.MaxConnections, ActiveConnections: x.ActiveConnections, HttpOnly: x.HTTPOnly}
+			MaxConnections: x.MaxConnections, ActiveConnections: x.ActiveConnections, HttpOnly: x.HTTPOnly, Server: optString(x.Server)}
 	}
 	return out
 }

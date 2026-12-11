@@ -27267,6 +27267,13 @@ components:
         httpOnly:
           type: boolean
           description: The provider speaks only HTTP; the credentials go to it unencrypted.
+        server:
+          type: string
+          maxLength: 2048
+          readOnly: true
+          description: |
+            Since contract 1.59.0. The stored server of the login (scheme, host, port and path), never
+            with user info or a query; the edit dialog shows it, an update without login fields keeps it.
 
     LiveSource:
       type: object
