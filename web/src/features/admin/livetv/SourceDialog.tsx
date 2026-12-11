@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldMessage, formErrors } from '@/api/errors';
 import { isApiError } from '@/api/client';
@@ -44,6 +44,17 @@ const MAX_FILE_BYTES = 51 * 1024 * 1024;
 const SLOTS_MAX = 64;
 const LOCK_MAX = 30;
 
+/**
+ * An Xtream login the check found in an address (B.18): server and user to show, and the address
+ * itself, kept in memory only, so that «Hinzufügen» sends it with `asXtream` and the server reads
+ * the password from it. The address field is cleared; the password is never shown.
+ */
+interface FoundLogin {
+  address: string;
+  server: string;
+  username: string;
+}
+
 /** The last check of an address, kept with the address it answers. */
 type ProbeState =
   | { address: string; state: 'checking' }
@@ -80,6 +91,10 @@ const inRange = (value: string, min: number, max: number) => {
  * version from its row in «Quellen». A new source that needs network grants (8.4) is stored by
  * «Hinzufügen»; the dialog then shows its proposals as the next step (11.6: five actions to the
  * picture with a grant), and closing it leaves them open.
+ *
+ * Xtream (section 10, B.18): «Xtream-Zugang eingeben» shows server, user and password in place
+ * of the address; a check that finds a login in an address proposes it with server and user and
+ * clears the field. The password is write-only throughout.
  */
 export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const { t, i18n } = useTranslation();
@@ -90,6 +105,18 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const addressInput = useRef<HTMLInputElement>(null);
   const [probe, setProbe] = useState<ProbeState | null>(null);
+  const [found, setFound] = useState<FoundLogin | null>(null);
+  // The three fields of an Xtream login (K31-F-05): «Xtream-Zugang eingeben» for a new source, the
+  // stored login of an Xtream source (server as its origin, the user; the password write-only).
+  const isXtream = source?.kind === 'xtream';
+  const [xtreamMode, setXtreamMode] = useState(false);
+  const loginServer = source?.origin ?? '';
+  const loginUser = source?.xtream?.username ?? '';
+  const [server, setServer] = useState(loginServer);
+  const [username, setUsername] = useState(loginUser);
+  const [password, setPassword] = useState('');
+  const serverInput = useRef<HTMLInputElement>(null);
+  const showLogin = xtreamMode || isXtream;
   const [leftOut, setLeftOut] = useState<readonly string[]>([]);
   const [slots, setSlots] = useState(source ? String(source.slots) : '');
   const [lock, setLock] = useState(source ? String(source.lockSeconds) : '');
@@ -112,14 +139,26 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const typed = address.trim();
 
   // The check runs by itself once typing pauses; a newer address aborts the older check, and an
-  // answer counts only for the address it was asked for.
+  // answer counts only for the address it was asked for. In sandbox mode the server logs in on no
+  // check (B.20); the three fields of a login are never checked by themselves.
   useEffect(() => {
-    if (file || !CHECKABLE.test(typed)) return undefined;
+    if (file || xtreamMode || !CHECKABLE.test(typed)) return undefined;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setProbe({ address: typed, state: 'checking' });
       probeLiveSource(typed, controller.signal).then(
-        (result) => setProbe({ address: typed, state: 'done', result }),
+        (result) => {
+          if (controller.signal.aborted) return;
+          if (result.kind === 'xtream' && result.xtream) {
+            // An Xtream login in the address: the proposal names server and user, and the field
+            // no longer holds the address with its password.
+            setFound({ address: typed, ...result.xtream });
+            setAddress('');
+            setProbe(null);
+            return;
+          }
+          setProbe({ address: typed, state: 'done', result });
+        },
         (error: unknown) => {
           if (!controller.signal.aborted) setProbe({ address: typed, state: 'failed', error });
         },
@@ -129,7 +168,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [file, typed]);
+  }, [file, typed, xtreamMode]);
   const current = !file && probe?.address === typed ? probe : null;
   const recognised = current?.state === 'done' ? current.result : undefined;
   const groups = recognised?.kind === 'list' ? (recognised.groups ?? []) : [];
@@ -139,8 +178,12 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
       const trimmedName = name.trim();
       if (!source && file) return createLiveSourceFile(trimmedName, file);
       if (!source) {
-        const body: LiveSourceCreate = { name: trimmedName, address: typed };
-        if (recognised?.kind === 'xtream') body.asXtream = true;
+        const body: LiveSourceCreate = { name: trimmedName };
+        if (xtreamMode) body.xtream = { server: server.trim(), username, password };
+        else if (found) {
+          body.address = found.address;
+          body.asXtream = true;
+        } else body.address = typed;
         const out = leftOut.filter((group) => groups.includes(group));
         if (out.length > 0) body.disabledGroups = out;
         if (slots.trim()) body.slots = Number(slots);
@@ -151,6 +194,10 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
       const body: LiveSourceUpdate = {};
       if (trimmedName !== source.name) body.name = trimmedName;
       if (typed) body.address = typed;
+      // New login fields log in first; an empty password keeps the stored one.
+      if (isXtream && (server.trim() !== loginServer || username !== loginUser || password)) {
+        body.xtream = { server: server.trim(), username, ...(password ? { password } : {}) };
+      }
       // An emptied field goes back to the default of the kind, to learning, to own slots.
       if (slots.trim() !== String(source.slots)) body.slots = Number(slots.trim() || 0);
       if (lock.trim() !== String(source.lockSeconds)) body.lockSeconds = Number(lock.trim() || 0);
@@ -181,14 +228,19 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   });
 
   // A refusal that names a class stands at the address as the same sentence the check gives; for
-  // a file it stands above the form.
-  const refusal = save.error ? errorVerdict(t, save.error) : null;
+  // a file or a login it stands above the form. Sandbox mode refuses a new login (B.20).
+  const onAddress = !file && !showLogin && !found;
+  const refusal = save.error
+    ? isApiError(save.error) && save.error.code === 'sandbox' && (showLogin || found)
+      ? { tone: 'warning' as const, text: t('admin.tv.xtream.sandbox') }
+      : errorVerdict(t, save.error)
+    : null;
   const errors = save.error && !refusal ? formErrors(t, save.error) : null;
   const fields = {
     ...errors?.fields,
-    ...(refusal && !file ? { address: refusal.text } : {}),
+    ...(refusal && onAddress ? { address: refusal.text } : {}),
   };
-  const formError = errors?.form ?? (refusal && file ? refusal.text : null);
+  const formError = errors?.form ?? (refusal && !onAddress ? refusal.text : null);
 
   const reset = () => {
     // A server error sits on its field until the value changes (CreateStationDialog).
@@ -197,6 +249,19 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const change = (set: (value: string) => void) => (value: string) => {
     set(value);
     reset();
+  };
+  const changeAddress = (value: string) => {
+    // A new address replaces the login found in the old one.
+    if (value.trim()) setFound(null);
+    change(setAddress)(value);
+  };
+  const enterLogin = (on: boolean) => {
+    reset();
+    setXtreamMode(on);
+    setFound(null);
+    setAddress('');
+    setPassword('');
+    void afterRender().then(() => (on ? serverInput : addressInput).current?.focus());
   };
 
   const pick = (picked: File | undefined) => {
@@ -226,7 +291,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
       }).format(Math.max(1, Math.round(file.size / 1024)));
       return { tone: 'info', text: t('admin.tv.verdict.file', { name: file.name, size }) };
     }
-    if (!current) return null;
+    if (showLogin || !current) return null;
     if (current.state === 'checking') return { tone: 'info', text: t('admin.tv.verdict.checking') };
     if (current.state === 'done') return probeVerdict(t, current.result);
     const known = errorVerdict(t, current.error);
@@ -293,7 +358,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
           autoComplete="off"
           validate={(value) => (value.trim() ? null : t('errors.field.required'))}
         />
-        {hasAddress && !file && (
+        {hasAddress && !file && !xtreamMode && (
           <TextField
             name="address"
             // Text with the URL keyboard: the browser's own URL check would stand in for the
@@ -307,23 +372,49 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
                 : t('admin.tv.dialog.addressHelp')
             }
             value={address}
-            onChange={change(setAddress)}
+            onChange={changeAddress}
             inputRef={addressInput}
             autoComplete="off"
             spellCheck="false"
             mono
-            isRequired={!source}
+            isRequired={!source && !found}
             maxLength={2048}
-            validate={(value) => (source || value.trim() ? null : t('errors.field.required'))}
+            validate={(value) =>
+              source || found || value.trim() ? null : t('errors.field.required')
+            }
           />
         )}
-        {!source && (
+        {xtreamMode && (
+          <LoginFields
+            server={server}
+            username={username}
+            password={password}
+            serverRef={serverInput}
+            onServer={change(setServer)}
+            onUsername={change(setUsername)}
+            onPassword={change(setPassword)}
+            required
+          />
+        )}
+        {!source && xtreamMode && (
+          <div className={styles.fileRow}>
+            <AriaButton variant="secondary" size="sm" onPress={() => enterLogin(false)}>
+              {t('admin.tv.xtream.leave')}
+            </AriaButton>
+          </div>
+        )}
+        {!source && !xtreamMode && (
           <div className={styles.fileRow}>
             {!file && <Text tone="secondary">{t('admin.tv.dialog.fileOr')}</Text>}
             {/* One button for the first and every later choice keeps the focus where it is. */}
             <AriaButton variant="secondary" size="sm" onPress={() => fileInput.current?.click()}>
               {t(file ? 'admin.tv.dialog.filePickOther' : 'admin.tv.dialog.filePick')}
             </AriaButton>
+            {!file && (
+              <AriaButton variant="secondary" size="sm" onPress={() => enterLogin(true)}>
+                {t('admin.tv.xtream.enter')}
+              </AriaButton>
+            )}
             {file && (
               <AriaButton
                 variant="ghost"
@@ -360,7 +451,41 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
               {verdict.text}
             </Notice>
           )}
+          {found && (
+            <Notice
+              tone="info"
+              live={false}
+              title={t('admin.tv.xtream.foundTitle')}
+              actions={
+                <AriaButton
+                  variant="ghost"
+                  size="sm"
+                  onPress={() => {
+                    setFound(null);
+                    reset();
+                    addressInput.current?.focus();
+                  }}
+                >
+                  {t('admin.tv.xtream.discard')}
+                </AriaButton>
+              }
+            >
+              {t('admin.tv.xtream.found', { server: found.server, username: found.username })}
+            </Notice>
+          )}
         </div>
+        {isXtream && (
+          <DisclosureGroup title={t('admin.tv.xtream.section')}>
+            <LoginFields
+              server={server}
+              username={username}
+              password={password}
+              onServer={change(setServer)}
+              onUsername={change(setUsername)}
+              onPassword={change(setPassword)}
+            />
+          </DisclosureGroup>
+        )}
         {groups.length > 0 && (
           <DisclosureGroup
             title={t('admin.tv.dialog.groups')}
@@ -436,5 +561,79 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
         </div>
       </Form>
     </FormDialog>
+  );
+}
+
+interface LoginFieldsProps {
+  server: string;
+  username: string;
+  password: string;
+  serverRef?: RefObject<HTMLInputElement | null>;
+  onServer: (value: string) => void;
+  onUsername: (value: string) => void;
+  onPassword: (value: string) => void;
+  /** A new login needs all three; editing keeps the stored password when it stays empty. */
+  required?: boolean;
+}
+
+/**
+ * The three fields of an Xtream login (10.3, K31-F-05): the server as typed, the user, and the
+ * password, which is write-only: it stands only in its own password field, is never filled in
+ * from the server and never goes into an address, a text or the router.
+ */
+function LoginFields({
+  server,
+  username,
+  password,
+  serverRef,
+  onServer,
+  onUsername,
+  onPassword,
+  required = false,
+}: LoginFieldsProps) {
+  const { t } = useTranslation();
+  const needed = (value: string) => (value.trim() ? null : t('errors.field.required'));
+  return (
+    <div className={styles.form}>
+      <TextField
+        name="xtream.server"
+        type="text"
+        inputMode="url"
+        label={t('admin.tv.xtream.server')}
+        description={t('admin.tv.xtream.serverHelp')}
+        value={server}
+        onChange={onServer}
+        inputRef={serverRef}
+        autoComplete="off"
+        spellCheck="false"
+        mono
+        isRequired
+        maxLength={2048}
+        validate={needed}
+      />
+      <TextField
+        name="xtream.username"
+        label={t('admin.tv.xtream.username')}
+        value={username}
+        onChange={onUsername}
+        autoComplete="off"
+        spellCheck="false"
+        isRequired
+        maxLength={256}
+        validate={needed}
+      />
+      <TextField
+        name="xtream.password"
+        type="password"
+        label={t('admin.tv.xtream.password')}
+        description={t(required ? 'admin.tv.xtream.passwordHelp' : 'admin.tv.xtream.passwordKeep')}
+        value={password}
+        onChange={onPassword}
+        autoComplete="new-password"
+        isRequired={required}
+        maxLength={256}
+        validate={required ? needed : undefined}
+      />
+    </div>
   );
 }

@@ -1,18 +1,41 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveEngine } from './engine';
-import { GIVE_UP_MS, LivePlayback, LOADING_HINT_MS } from './playback';
+import {
+  FULL_CHECK_MS,
+  GIVE_UP_MS,
+  isBehind,
+  lagOf,
+  LivePlayback,
+  LOADING_HINT_MS,
+  PAUSE_NOTICE_MS,
+} from './playback';
 
 function fakeEngine() {
   const loads: string[] = [];
+  const calls: string[] = [];
   let stops = 0;
+  let full = false;
   const engine: LiveEngine = {
     load: (url) => loads.push(url),
     stop: () => {
       stops += 1;
     },
+    pause: () => calls.push('pause'),
+    resume: () => calls.push('resume'),
+    bufferFull: () => full,
+    stopLoading: () => calls.push('stopLoading'),
+    goLive: (url) => calls.push(`goLive ${url}`),
     destroy: () => {},
   };
-  return { engine, loads, stops: () => stops };
+  return {
+    engine,
+    loads,
+    calls,
+    stops: () => stops,
+    fill: () => {
+      full = true;
+    },
+  };
 }
 
 const url = (id: number) => `/hls/${id}`;
@@ -147,5 +170,108 @@ describe('LivePlayback', () => {
     expect(live.getState().error).toBeNull();
     live.start(2);
     expect(fake.loads).toEqual(['/hls/1', '/hls/2']);
+  });
+
+  describe('the pause in the browser (12.1, 12.2)', () => {
+    /** A playing channel 1 with a fake clock. */
+    function playing() {
+      const fake = fakeEngine();
+      let now = 1_000_000;
+      const clock = {
+        now: () => now,
+        pass: (ms: number) => {
+          now += ms;
+          vi.advanceTimersByTime(ms);
+        },
+      };
+      const live = new LivePlayback(url, clock.now);
+      live.attach(fake.engine);
+      live.start(1);
+      live.onPicture();
+      return { fake, live, clock };
+    }
+
+    it('pauses and resumes behind live by the pause, without catching up', () => {
+      const { fake, live, clock } = playing();
+      live.togglePause();
+      expect(live.getState()).toMatchObject({ paused: true, behindMs: 0 });
+      clock.pass(252_000);
+      expect(lagOf(live.getState(), clock.now())).toBe(252_000);
+      live.togglePause();
+      expect(live.getState()).toMatchObject({ paused: false, pausedAt: null, behindMs: 252_000 });
+      // Playing on keeps the lag: nothing catches up while behind.
+      clock.pass(60_000);
+      expect(lagOf(live.getState(), clock.now())).toBe(252_000);
+      expect(isBehind(live.getState())).toBe(true);
+      expect(fake.calls).toEqual(['pause', 'resume']);
+      // The request stays open the whole time: the server knows nothing of the pause.
+      expect(fake.stops()).toBe(0);
+    });
+
+    it('jumps to live in the live setting with `l`', () => {
+      const { fake, live, clock } = playing();
+      live.pause();
+      clock.pass(10_000);
+      live.toLive();
+      expect(live.getState()).toMatchObject({ paused: false, behindMs: 0, notice: null });
+      expect(isBehind(live.getState())).toBe(false);
+      expect(fake.calls).toEqual(['pause', 'goLive /hls/1']);
+      // At live, `l` does nothing.
+      live.toLive();
+      expect(fake.calls).toHaveLength(2);
+    });
+
+    it('pauses only a running picture', () => {
+      const fake = fakeEngine();
+      const live = new LivePlayback(url);
+      live.attach(fake.engine);
+      live.start(1);
+      live.pause();
+      expect(live.getState().paused).toBe(false);
+      expect(fake.calls).toEqual([]);
+    });
+
+    it('stops loading with a full buffer, plays the stored part, then live with a hint', () => {
+      const { fake, live, clock } = playing();
+      live.pause();
+      clock.pass(FULL_CHECK_MS);
+      expect(fake.calls).toEqual(['pause']);
+      fake.fill();
+      clock.pass(FULL_CHECK_MS);
+      expect(live.getState()).toMatchObject({ paused: true, bufferFull: true });
+      expect(fake.calls).toEqual(['pause', 'stopLoading']);
+      // The picture stays paused; nothing plays on by itself.
+      clock.pass(10 * FULL_CHECK_MS);
+      expect(fake.calls).toEqual(['pause', 'stopLoading']);
+      live.resume();
+      // The stored part runs out: live follows, with the hint, which goes after a while.
+      live.onStall();
+      expect(fake.calls).toEqual(['pause', 'stopLoading', 'resume', 'goLive /hls/1']);
+      expect(live.getState()).toMatchObject({ bufferFull: false, behindMs: 0, notice: 'toLive' });
+      clock.pass(PAUSE_NOTICE_MS);
+      expect(live.getState().notice).toBeNull();
+    });
+
+    it('a dropout while behind without a full buffer stays a dropout', () => {
+      const { fake, live, clock } = playing();
+      live.pause();
+      clock.pass(5_000);
+      live.resume();
+      live.onStall();
+      expect(fake.calls).toEqual(['pause', 'resume']);
+      expect(live.getState()).toMatchObject({ playing: false, behindMs: 5_000 });
+    });
+
+    it('another channel and a new request start at live', () => {
+      const { live, clock } = playing();
+      live.pause();
+      clock.pass(5_000);
+      live.start(2);
+      expect(live.getState()).toMatchObject({ channelId: 2, paused: false, behindMs: 0 });
+      live.onPicture();
+      live.pause();
+      live.onFailure({ status: 503 });
+      expect(live.getState()).toMatchObject({ paused: false, pausedAt: null, behindMs: 0 });
+    });
   });
 });

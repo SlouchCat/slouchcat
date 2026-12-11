@@ -7292,6 +7292,40 @@
         "no_multicast_data": "Not a single group delivers data: check the interface, the IGMP proxy of the router and the firewall.",
         "multicast_stopped": "Reception ends after a few minutes: switch on an IGMP querier at the switch or at the host's bridge, or switch IGMP snooping off there.",
         "some_groups_silent": "Some groups do not deliver: the channel is switched off or its address changed; sync the source."
+      },
+      "xtream": {
+        "enter": "Enter an Xtream login",
+        "leave": "Enter an address or a file",
+        "section": "Xtream login",
+        "server": "Server",
+        "serverHelp": "The provider's address with http or https, such as http://provider.example:8080.",
+        "username": "User",
+        "password": "Password",
+        "passwordHelp": "Stored encrypted and never shown again.",
+        "passwordKeep": "Leave empty to keep the stored password. It is never shown.",
+        "foundTitle": "Xtream login recognised",
+        "found": "Server {{server}}, user {{username}}. The server takes the password from the address when you add the source; it is never shown again.",
+        "discard": "Discard",
+        "sandbox": "Sandbox mode: the server logs in to no Xtream provider here.",
+        "check": "Check login",
+        "checkLabel": "Check the login of {{name}}",
+        "user": "User {{username}}",
+        "status": {
+          "active": "Logged in",
+          "login_failed": "Login failed",
+          "expired": "Expired",
+          "unknown": "State unknown"
+        },
+        "until": "until {{date}}",
+        "connections_one": "{{active}} of {{count}} connection at the provider",
+        "connections_other": "{{active}} of {{count}} connections at the provider",
+        "noticeTitle": "Xtream login {{name}}",
+        "warn": {
+          "login_failed": "The provider refuses the user or the password. Slouchcat does not try again by itself, so that the provider does not lock the login: correct the login under Edit or choose Check login.",
+          "expired": "The login at the provider has expired. Renew it at the provider, then choose Check login.",
+          "expiring": "The login ends on {{date}}.",
+          "httpOnly": "The provider speaks only HTTP: the credentials go to it unencrypted."
+        }
       }
     }
   },
@@ -8926,6 +8960,8 @@
     "audioTrackNumber": "Audio track {{number}}",
     "tooManyRequests": "Too many requests. One moment, please.",
     "conversionsBusy": "The server is converting as many channels as it may. Try again later.",
-    "unmute": "Turn sound on"
+    "unmute": "Turn sound on",
+    "lag": "−{{time}}",
+    "pauseLowSpace": "Short pause: little storage left"
   }
 }

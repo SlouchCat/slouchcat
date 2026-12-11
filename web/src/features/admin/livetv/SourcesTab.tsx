@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
+import { intlLocale } from '@/i18n';
 import { Chip, Notice, Skeleton, Text } from '@/ui';
 import {
   AriaButton,
@@ -38,6 +39,9 @@ interface Sync {
 /** A list from a file: no address, so no sync by hand, only a new file (B.19). */
 const isFileList = (source: LiveSource) => source.kind === 'list' && source.origin === '';
 
+/** An Xtream login warns this long before its end (10.2). */
+const EXPIRY_WARNING_MS = 14 * 24 * 60 * 60 * 1000;
+
 /** The chip of a source's runtime state. */
 const stateTone = {
   idle: 'outline',
@@ -62,10 +66,16 @@ interface SourcesTabProps {
  * «Bearbeiten» and «Entfernen», which asks first. A sync the protection rule refuses keeps the old
  * state and says why; «Trotzdem übernehmen» takes it anyway (K31-F-04). Above the table, a source
  * that waits for a network grant or names a network fault (8.4, 8.5) has a notice of one sentence
- * with what to do; «Freigabe ansehen» opens its proposals.
+ * with what to do; «Freigabe ansehen» opens its proposals. An Xtream login (section 10) shows its
+ * user, state, end and the provider's connections in its row and «Anmeldung prüfen», which logs
+ * in and syncs (also the only login in sandbox mode, B.20); a refused or ended login, an end within
+ * 14 days and a provider with plain HTTP stand in a notice above the table.
  */
 export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const day = new Intl.DateTimeFormat(intlLocale(i18n.language), { dateStyle: 'medium' });
+  // The day the tab opened is enough for a warning 14 days ahead.
+  const [now] = useState(() => Date.now());
   const queryClient = useQueryClient();
   const sources = useQuery(liveSourcesQuery);
   // The proposals only add notices: without an answer the table stands as it is.
@@ -132,6 +142,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
           ) : (
             <span className={styles.problem}>{t('admin.tv.fromFile')}</span>
           )}
+          {source.xtream && <span className={styles.problem}>{loginLine(source.xtream)}</span>}
         </span>
       ),
     },
@@ -172,6 +183,17 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
       align: 'end',
       cell: (source) => (
         <span className={styles.actions}>
+          {source.kind === 'xtream' && (
+            <AriaButton
+              variant="ghost"
+              size="sm"
+              aria-label={t('admin.tv.xtream.checkLabel', { name: source.name })}
+              isPending={sync.isPending && sync.variables.source.id === source.id}
+              onPress={() => sync.mutate({ source, force: false })}
+            >
+              {t('admin.tv.xtream.check')}
+            </AriaButton>
+          )}
           {source.kind === 'list' &&
             (isFileList(source) ? (
               <AriaButton
@@ -221,7 +243,54 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
     },
   ];
 
+  /** User, state, end and the provider's connections of a login; never the password (10.3). */
+  function loginLine(login: NonNullable<LiveSource['xtream']>): string {
+    const parts = [
+      t('admin.tv.xtream.user', { username: login.username }),
+      t(`admin.tv.xtream.status.${login.status}`),
+    ];
+    if (login.expiresAt) {
+      parts.push(t('admin.tv.xtream.until', { date: day.format(new Date(login.expiresAt)) }));
+    }
+    if (login.maxConnections !== undefined) {
+      parts.push(
+        t('admin.tv.xtream.connections', {
+          active: login.activeConnections ?? 0,
+          count: login.maxConnections,
+        }),
+      );
+    }
+    return parts.join(' · ');
+  }
+
+  /** The sentences of a login that needs attention: refused, ended, ending soon, plain HTTP. */
+  function loginWarnings(source: LiveSource): { tone: 'warning' | 'danger'; texts: string[] } {
+    const login = source.xtream;
+    const texts: string[] = [];
+    if (!login) return { tone: 'warning', texts };
+    const failed = login.status === 'login_failed' || login.status === 'expired';
+    if (login.status === 'login_failed' || login.status === 'expired') {
+      texts.push(t(`admin.tv.xtream.warn.${login.status}`));
+    }
+    if (!failed && login.expiresAt) {
+      const left = new Date(login.expiresAt).getTime() - now;
+      if (left <= EXPIRY_WARNING_MS) {
+        texts.push(
+          t('admin.tv.xtream.warn.expiring', {
+            date: day.format(new Date(login.expiresAt)),
+          }),
+        );
+      }
+    }
+    if (login.httpOnly) texts.push(t('admin.tv.xtream.warn.httpOnly'));
+    return { tone: failed ? 'danger' : 'warning', texts };
+  }
+
   const list = sources.data ?? [];
+  const logins = list.flatMap((source) => {
+    const warnings = loginWarnings(source);
+    return warnings.texts.length > 0 ? [{ source, ...warnings }] : [];
+  });
   const waiting = list.flatMap((source) => {
     const open = proposalsOf(grants.data?.proposals, source.id).length > 0;
     const fault = networkProblem(t, source.problem);
@@ -290,6 +359,20 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
               }
             >
               {fault ?? t('admin.tv.grants.waiting')}
+            </Notice>
+          ))}
+        </div>
+      )}
+      {logins.length > 0 && (
+        <div className={styles.notices}>
+          {logins.map(({ source, tone, texts }) => (
+            <Notice
+              key={source.id}
+              tone={tone}
+              live={false}
+              title={t('admin.tv.xtream.noticeTitle', { name: source.name })}
+            >
+              {texts.join(' ')}
             </Notice>
           ))}
         </div>

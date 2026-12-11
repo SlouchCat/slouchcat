@@ -13,6 +13,7 @@ import { ChannelList, channelRowKey, groupChipKey } from './ChannelList';
 import type { LiveTvError } from './failure';
 import { offersRetry } from './failure';
 import { liveTvKeyAction } from './keys';
+import { isBehind, lagOf } from './playback';
 import { channelsOf, liveTvChannelsQuery, type LiveChannel } from './queries';
 import { useLiveTv } from './useLiveTv';
 import { useOverlay } from './useOverlay';
@@ -47,6 +48,17 @@ function errorMessage(t: TFunction, error: LiveTvError): string {
     case 'signedOut':
       return codeMessage(t, 'unauthenticated') ?? t('liveTv.disturbed');
   }
+}
+
+/** A lag as «4:12» (or «1:04:12»), whole seconds. */
+export function lagText(ms: number): string {
+  const total = Math.floor(ms / 1000);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = String(total % 60).padStart(2, '0');
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}`
+    : `${minutes}:${seconds}`;
 }
 
 /** Typing in a field is not a key of the player. */
@@ -135,7 +147,10 @@ function ListLayer({
  * keys of the TV (↑/↓ switch, digits pick a number, Enter or ← open the list over the picture, →
  * the overlay, Escape closes the overlay, else leaves) with the switching rules of 6.4: the overlay
  * at once, a held key loads on release, a scarce source after 0.4 s without a key, digits after
- * 1.5 s. Starting TV stops the radio (11.1).
+ * 1.5 s. Starting TV stops the radio (11.1). Space pauses and resumes, `l` jumps to live (12.1):
+ * hls.js keeps loading in the pause until its buffer is full, the overlay shows the lag («−4:12»)
+ * instead of «LIVE», and at the end of a full buffer's stored part the picture jumps to live with
+ * a hint (12.2). The guide (`g`) and the lines now and next come with package 6.
  */
 export function LiveTvChannelPage() {
   const { t } = useTranslation();
@@ -170,7 +185,21 @@ export function LiveTvChannelPage() {
     [group, navigate, param, shownGroup],
   );
   const { state, zap, playback, zapping } = useLiveTv(video, { channelId, channels, onChoose });
-  const overlay = useOverlay(zap.changes, state.playing);
+  // A pause keeps the overlay: it stays while the picture stands.
+  const overlay = useOverlay(zap.changes, state.playing && !state.paused);
+  const behind = isBehind(state);
+  // The lag grows in a pause: the overlay counts it each second.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!state.paused) return undefined;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [state.paused]);
+  const lag = behind ? lagText(lagOf(state, Math.max(now, state.pausedAt ?? 0))) : null;
+  const showOverlay = overlay.show;
+  useEffect(() => {
+    if (state.notice) showOverlay();
+  }, [state.notice, showOverlay]);
 
   // TV starts: the radio stops (11.1), as when a film starts.
   const stopRadio = useRadio().stop;
@@ -200,6 +229,25 @@ export function LiveTvChannelPage() {
     setListOpen(false);
     requestAnimationFrame(() => listButton.current?.focus({ preventScroll: true }));
   }, []);
+
+  // Space and `l` belong to the player even on a focused button (Space would press it), so they
+  // are taken before the controls see them; Enter still presses a button.
+  useEffect(() => {
+    if (listOpen) return;
+    const onPlayerKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || isEditable(event.target)) return;
+      const action = liveTvKeyAction(event);
+      if (action?.kind !== 'pause' && action?.kind !== 'live') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.repeat) return;
+      if (action.kind === 'pause') playback.togglePause();
+      else playback.toLive();
+      overlay.show();
+    };
+    window.addEventListener('keydown', onPlayerKey, true);
+    return () => window.removeEventListener('keydown', onPlayerKey, true);
+  }, [listOpen, overlay, playback]);
 
   useEffect(() => {
     if (listOpen) return;
@@ -243,6 +291,10 @@ export function LiveTvChannelPage() {
           event.preventDefault();
           if (zap.digits !== null) zapping.cancel();
           else if (!overlay.hide()) goBack();
+          return;
+        case 'pause':
+        case 'live':
+          // Taken by onPlayerKey before.
           return;
       }
     };
@@ -337,11 +389,41 @@ export function LiveTvChannelPage() {
             <p className={styles.channel}>
               <span className={styles.channelNumber}>{channel.number}</span>
               <span className={styles.channelName}>{channel.name}</span>
-              {state.playing && <span className={styles.live}>{t('liveTv.live')}</span>}
+              {lag !== null ? (
+                <span className={styles.lag} aria-label={t('liveTv.behindLive', { time: lag })}>
+                  {t('liveTv.lag', { time: lag })}
+                </span>
+              ) : (
+                state.playing && <span className={styles.live}>{t('liveTv.live')}</span>
+              )}
             </p>
           )}
+          {/* Package 6 (W-8) adds the lines now and next under the channel here. */}
         </div>
+        <p className={styles.pauseState} role="status">
+          {state.notice === 'toLive'
+            ? t('liveTv.pauseToLive')
+            : state.bufferFull
+              ? t('liveTv.pauseBufferFull')
+              : state.paused
+                ? `${t('liveTv.paused')}. ${t('liveTv.pauseShort')}`
+                : null}
+        </p>
         <div className={styles.controls}>
+          <Button
+            variant="ghost"
+            icon={state.paused ? 'play' : 'pause'}
+            iconOnly
+            aria-label={t(state.paused ? 'liveTv.resume' : 'liveTv.pause')}
+            title={t(state.paused ? 'liveTv.resume' : 'liveTv.pause')}
+            isDisabled={!state.playing && !state.paused}
+            onPress={() => playback.togglePause()}
+          />
+          {behind && (
+            <Button variant="secondary" icon="forward" overlay onPress={() => playback.toLive()}>
+              {t('liveTv.toLive')}
+            </Button>
+          )}
           <Button
             variant="ghost"
             icon="previous"

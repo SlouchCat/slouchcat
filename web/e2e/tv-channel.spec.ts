@@ -221,3 +221,54 @@ test('the switching rules of 6.4: a held key and a scarce source @keyboard', asy
     await removeSources(owner);
   }
 });
+
+// Pause and live (concept 31, 12.1, 12.2) by keyboard (rule 8), without a stream (B.32): with no
+// picture there is nothing to pause, so the pause button stays disabled and Space and `l` change
+// nothing, and they are the player's keys even on a focused button: Space on «Senderliste» does not
+// press it, while Enter still does. No lag and no pause state show at live. Pausing a running
+// picture, the lag, the full buffer and the jump to live are covered by playback.test.ts.
+test('Space and `l` are the keys of the pause, also on a focused button @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const eins = (await channelsByName(owner))['E2E Eins'];
+    await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
+    await page.goto('/tv');
+    await page.goto(`/tv/${eins.id}`);
+    const listButton = page.getByRole('button', { name: 'Senderliste' });
+    await expectFocusOn(page, listButton);
+    await expectVisibleFocus(page);
+    const pause = page.getByRole('button', { name: 'Pause', exact: true });
+    await expect(pause).toBeDisabled();
+    const layer = page.getByRole('region', { name: 'Senderliste' });
+
+    await page.keyboard.press('Space');
+    await page.keyboard.press('l');
+    await expect(layer).toHaveCount(0);
+    await expectFocusOn(page, listButton);
+    await expect(page).toHaveURL(new RegExp(`/tv/${eins.id}$`));
+    await expect(page.getByText(/^−\d+:\d\d$/)).toHaveCount(0);
+    await expect(page.getByText(/^Pausiert/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Zu Live' })).toHaveCount(0);
+
+    // Enter still presses the focused button; Escape closes the list onto it.
+    await page.keyboard.press('Enter');
+    await expect(layer).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(layer).toHaveCount(0);
+    await expectFocusOn(page, listButton);
+    await expect(page.locator('body')).not.toContainText('{{');
+
+    await resetFocus(page);
+    await expectNoFocusTrap(page);
+    // Escape closes the overlay, then leaves for the list.
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/tv$/);
+  } finally {
+    await removeSources(owner);
+  }
+});

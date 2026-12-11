@@ -19,6 +19,25 @@ export function newPlayerId(): string {
 }
 
 /**
+ * The buffer of a pause in the browser (12.1): hls.js keeps loading while paused until about this
+ * much is stored, at 8 Mbit/s about one and a half minutes. The figure is the concept's [D Q11,
+ * Q30], not measured; the browser may hold less [A].
+ */
+export const PAUSE_BUFFER_BYTES = 100 * 1000 * 1000;
+
+/**
+ * The longest a pause may store in time; the bytes above bound it first. Live, the small buffer
+ * of LIVE_HLS_CONFIG applies again.
+ */
+export const PAUSE_MAX_BUFFER_S = 60 * 60;
+
+/**
+ * The buffer counts as full when what is stored ends this many segments short of the live edge
+ * while paused: while hls.js still loads, it stays within about two of it.
+ */
+export const FULL_GAP_SEGMENTS = 4;
+
+/**
  * hls.js in the setting for live (11.3, [D Q30]): start two segments before the end of the
  * window, catch up through the playback rate (at most 1.03, the band of 11.1), jump back to the
  * start distance when the player lies more than three segments beyond it (11.1: «mehr als 5 s
@@ -32,6 +51,7 @@ export const LIVE_HLS_CONFIG = {
   lowLatencyMode: false,
   maxBufferLength: 10,
   maxMaxBufferLength: 20,
+  maxBufferSize: PAUSE_BUFFER_BYTES,
   backBufferLength: 10,
   manifestLoadPolicy: {
     default: {
@@ -58,6 +78,19 @@ export interface LiveEngine {
   load(url: string): void;
   /** Ends the request; the picture goes. */
   stop(): void;
+  /**
+   * The picture stops and the engine keeps loading into its buffer (12.1); while behind live the
+   * catch-up rule rests (no jump back to the live distance, no faster playback).
+   */
+  pause(): void;
+  /** Plays on from where the picture stopped, still behind live. */
+  resume(): void;
+  /** Whether the buffer of the pause is full: loading stopped short of the live edge. */
+  bufferFull(): boolean;
+  /** Stops loading and keeps what is stored: the server ends the viewer, the slot goes free. */
+  stopLoading(): void;
+  /** To the live edge of `url` in the live setting again (after stopLoading, a new request). */
+  goLive(url: string): void;
   destroy(): void;
 }
 
@@ -127,12 +160,33 @@ function nativeEngine(video: HTMLVideoElement, events: LiveEngineEvents): LiveEn
       startPlaying(video);
     },
     stop: () => clear(video),
+    // The platform's player decides itself how long it holds a pause (12.2, «iPhone räumt den
+    // Puffer selbst»); live is a new request at the edge.
+    pause: () => video.pause(),
+    resume: () => startPlaying(video),
+    bufferFull: () => false,
+    stopLoading: () => {},
+    goLive: (url) => {
+      video.src = url;
+      startPlaying(video);
+    },
     destroy: () => {
       unwatch();
       video.removeEventListener('error', onError);
       clear(video);
     },
   };
+}
+
+/** Where the stored picture ends, in media time; the current time without a buffer. */
+function bufferedEnd(video: HTMLVideoElement): number {
+  const { buffered, currentTime } = video;
+  for (let index = 0; index < buffered.length; index += 1) {
+    if (buffered.start(index) <= currentTime + 0.5 && buffered.end(index) >= currentTime) {
+      return buffered.end(index);
+    }
+  }
+  return currentTime;
 }
 
 async function hlsJsEngine(
@@ -144,11 +198,22 @@ async function hlsJsEngine(
   const hls = new Hls({ ...LIVE_HLS_CONFIG, xhrSetup: playerXhrSetup(playerId) });
   const unwatch = watchPicture(video, events);
   let mediaRecovered = false;
+  let loading = true;
+  let quotaFull = false;
+  // The live setting: the small buffer and the catch-up rule of 11.3.
+  const liveSetting = () => {
+    hls.config.maxMaxBufferLength = LIVE_HLS_CONFIG.maxMaxBufferLength;
+    hls.config.liveMaxLatencyDuration = undefined;
+    hls.config.maxLiveSyncPlaybackRate = LIVE_HLS_CONFIG.maxLiveSyncPlaybackRate;
+    quotaFull = false;
+  };
   hls.on(Hls.Events.MANIFEST_PARSED, () => startPlaying(video));
   hls.on(Hls.Events.FRAG_LOADED, () => {
     mediaRecovered = false;
   });
   hls.on(Hls.Events.ERROR, (_event, data) => {
+    // The browser refused more data for the buffer: in a pause that is a full buffer (12.2).
+    if (data.details === Hls.ErrorDetails.BUFFER_FULL_ERROR && video.paused) quotaFull = true;
     if (!data.fatal) return;
     if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
       if (!mediaRecovered) {
@@ -166,13 +231,48 @@ async function hlsJsEngine(
   return {
     load: (url) => {
       mediaRecovered = false;
+      liveSetting();
+      loading = true;
       if (!hls.media) hls.attachMedia(video);
       hls.loadSource(url);
     },
     stop: () => {
+      liveSetting();
       hls.stopLoad();
       hls.detachMedia();
       clear(video);
+    },
+    pause: () => {
+      // The bytes of PAUSE_BUFFER_BYTES bound the buffer now; nothing jumps back to live.
+      hls.config.maxMaxBufferLength = PAUSE_MAX_BUFFER_S;
+      hls.config.liveMaxLatencyDuration = Infinity;
+      hls.config.maxLiveSyncPlaybackRate = 1;
+      video.pause();
+    },
+    resume: () => startPlaying(video),
+    bufferFull: () => {
+      if (!loading) return true;
+      if (quotaFull) return true;
+      const edge = hls.liveSyncPosition;
+      const segment = hls.latestLevelDetails?.targetduration;
+      if (edge === null || !segment) return false;
+      return edge - bufferedEnd(video) > FULL_GAP_SEGMENTS * segment;
+    },
+    stopLoading: () => {
+      loading = false;
+      hls.stopLoad();
+    },
+    goLive: (url) => {
+      liveSetting();
+      if (!loading) {
+        // The request ended with the full buffer: a new one, which starts at the live edge.
+        loading = true;
+        hls.loadSource(url);
+        return;
+      }
+      const edge = hls.liveSyncPosition;
+      if (edge !== null) video.currentTime = edge;
+      startPlaying(video);
     },
     destroy: () => {
       unwatch();
