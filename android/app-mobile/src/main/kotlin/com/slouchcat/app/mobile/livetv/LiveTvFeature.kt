@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
@@ -43,18 +45,25 @@ import com.slouchcat.app.mobile.shell.MediaSection
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.player.ApiLiveGuide
 import com.slouchcat.core.player.DeviceFactsReader
+import com.slouchcat.core.player.LiveGuideSource
 import com.slouchcat.core.player.DeviceType
 import com.slouchcat.core.player.LiveTvCodecs
 import com.slouchcat.core.player.LiveTvEngine
 import com.slouchcat.core.player.LiveTvPlayer
 import com.slouchcat.core.player.ServerPaths
+import com.slouchcat.core.player.liveLogoUrl
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 
 /**
@@ -66,8 +75,10 @@ import kotlin.coroutines.CoroutineContext
  * screen (quer); the screen stays on while it plays or pauses. The request names the decoders of the phone
  * (package 4, 11.4: the server sends the original or the compatible form, or 415 «hier nicht
  * abspielbar»). Leaving the screen ends the request (20.1, 12.2); the return starts the channel
- * again. [player], [channels], [codecs], [last], [allowed]: tests bring fakes; [codecs] runs in
- * [background].
+ * again. Now and next, logos and the programme guide (package 6): the times show on the device's
+ * clock ([wallClock], [zone]), now and next follow the programme boundaries on the same clock, the
+ * logos come through the app's image loader. [player], [channels], [codecs], [last], [allowed],
+ * [guide]: tests bring fakes; [codecs] runs in [background].
  */
 class LiveTvFeature(
     private val player: (Context, AppGraph) -> LiveTvPlayer = { context, graph -> LiveTvEngine(context, graph.http) },
@@ -76,6 +87,9 @@ class LiveTvFeature(
     private val last: (Context) -> LastLiveChannel = ::DataStoreLastLiveChannel,
     private val allowed: (AppGraph) -> Flow<Boolean> = ::liveTvAllowed,
     private val background: CoroutineContext = Dispatchers.Default,
+    private val guide: (AppGraph) -> LiveGuideSource = { graph -> ApiLiveGuide(graph.api, graph.http) { graph.session.server } },
+    private val wallClock: () -> Instant = Instant::now,
+    private val zone: () -> ZoneId = ZoneId::systemDefault,
 ) : Feature {
     override val fullScreen = setOf(LiveTvRoute::class)
 
@@ -115,9 +129,22 @@ class LiveTvFeature(
                     clock = SystemClock::elapsedRealtime,
                     codecs = { withContext(background) { codecs(context, type) } },
                     last = last(context),
+                    wallClock = wallClock,
                 )
             }
+            val guideVm = viewModel(key = GUIDE) { LiveTvGuideViewModel(guide(graph), wallClock, zone) }
             val ui by vm.ui.collectAsStateWithLifecycle()
+            val guideUi by guideVm.ui.collectAsStateWithLifecycle()
+            // The clock of the device for now and next and the line «jetzt»; the zone may change while the page is open.
+            val clock by produceState(LiveTvClock(wallClock(), zone())) {
+                while (true) {
+                    delay(TICK_MS)
+                    value = LiveTvClock(wallClock(), zone())
+                    guideVm.tick()
+                }
+            }
+            val server = graph.session.server
+            val logo = remember(server) { { channel: LiveChannel -> liveLogoUrl(server, channel) } }
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onBackground() }
             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground() }
             // A pause keeps the screen on: the screen going off would end the request and with it the pause.
@@ -133,8 +160,23 @@ class LiveTvFeature(
                     override fun onPlayPause() = vm.togglePause()
                     override fun onLive() = vm.live()
                     override fun onListShown(shown: Boolean) = vm.listShown(shown)
+                    override fun onGuide() = guideVm.open(vm.ui.value.shown, vm.ui.value.channel?.id)
                 },
                 surface = { (vm.player as? LiveTvEngine)?.let { LiveSurface(it) } },
+                clock = clock,
+                logo = logo,
+                guide = guideUi,
+                guideEvents = object : LiveTvGuideEvents {
+                    override fun onChoose(row: Int, at: Instant) = guideVm.choose(row, at)
+                    override fun onStep(delta: Int) = guideVm.step(delta)
+                    override fun onSeen(at: Instant) = guideVm.seen(at)
+                    override fun onWatch(channelId: Long) {
+                        guideVm.close()
+                        vm.play(channelId)
+                    }
+                    override fun onClose() = guideVm.close()
+                    override fun onRetry() = guideVm.retry()
+                },
             )
         }
     }
@@ -146,6 +188,12 @@ class LiveTvFeature(
         const val ORDER = 89
 
         private const val TABLET_DP = 600
+
+        /** The guide's view model beside the page's. */
+        private const val GUIDE = "livetv-guide"
+
+        /** The clock of now and next and of the guide moves this often. */
+        private const val TICK_MS = 15_000L
     }
 }
 

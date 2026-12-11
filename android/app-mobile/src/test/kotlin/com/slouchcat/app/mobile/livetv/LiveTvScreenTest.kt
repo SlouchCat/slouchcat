@@ -1,7 +1,11 @@
 package com.slouchcat.app.mobile.livetv
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -17,6 +21,9 @@ import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
 import com.slouchcat.app.mobile.testing.reveal
 import androidx.compose.ui.test.onFirst
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
+import com.slouchcat.core.player.LiveGuideData
+import com.slouchcat.core.player.LiveGuideTimes
 import com.slouchcat.core.player.LivePauseInfo
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.strings.R
@@ -28,6 +35,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 
 /**
  * «Fernsehen» on the phone (concept 31, 11.2 and 11.5; rule 8): hochkant the picture above the
@@ -50,7 +60,7 @@ class LiveTvScreenTest {
 
     /** [screenReader]: the overlay stays, so every control can be checked without a clock. */
     private fun show(ui: LiveTvUi, screenReader: Boolean = true) = compose.setContent {
-        SlouchcatTheme { LiveTvScreen(ui, events, surface = {}, screenReader = screenReader) }
+        SlouchcatTheme { LiveTvScreen(ui, events, surface = {}, CLOCK, logo = { null }, LiveTvGuideUi(), RecordedGuide(), screenReader = screenReader) }
     }
 
     /** The state written by a tap reaches the next frame (the looper is paused under Robolectric). */
@@ -387,6 +397,82 @@ class LiveTvScreenTest {
         show(readyUi(error = LiveTvError.Disturbed))
         assertTrue(compose.onAllNodes(hasContentDescription(s(R.string.liveTv_pause))).fetchSemanticsNodes().isEmpty())
         assertTrue(none(s(R.string.liveTv_toLive)))
+    }
+
+    private fun brief(title: String, start: String, end: String) =
+        LiveProgrammeBrief(title, Instant.parse(start).atOffset(ZoneOffset.UTC), Instant.parse(end).atOffset(ZoneOffset.UTC))
+
+    private val programmed = listOf(
+        CHANNELS[0].copy(now = brief("Tagesschau", "2026-12-11T19:30:00Z", "2026-12-11T20:00:00Z"), next = brief("Krimi", "2026-12-11T20:00:00Z", "2026-12-11T21:30:00Z")),
+    ) + CHANNELS.drop(1)
+
+    private fun time(utc: String) = LiveGuideTimes.time(Instant.parse(utc), CLOCK.zone, compose.activity.resources.configuration.locales[0])
+
+    /** 11.5: «Jetzt» with its times and progress and «Danach» in the overlay and in the line of the list; nothing where there is no data. */
+    private fun nowAndNext() {
+        show(readyUi(channels = programmed))
+        val separator = s(R.string.format_separator)
+        val now = s(R.string.liveTv_now) + separator + "Tagesschau" + separator + s(R.string.liveTv_times, time("2026-12-11T19:30:00Z"), time("2026-12-11T20:00:00Z"))
+        val next = s(R.string.liveTv_next) + separator + time("2026-12-11T20:00:00Z") + separator + "Krimi"
+        val overlayAndList = if (exists(LiveTvListKeys.LIST)) 2 else 1
+        assertEquals(overlayAndList, compose.onAllNodes(hasText(now), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(overlayAndList, compose.onAllNodes(hasText(next), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(overlayAndList, compose.onAllNodes(hasContentDescription(s(R.string.liveTv_progress, "Tagesschau")), useUnmergedTree = true).fetchSemanticsNodes().size)
+        // The list and the overlay do not say «Keine Programmdaten» for ZDF and n-tv: they say nothing.
+        assertTrue(none(s(R.string.liveTv_noGuide)))
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithContentDescription(s(R.string.liveTv_guide)).performClick()
+        assertEquals(listOf("guide"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun nowAndNextShowInTheOverlayAndTheListPhone() = nowAndNext()
+
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun nowAndNextShowInTheOverlayAndTheListPhoneLargeFont() = nowAndNext()
+
+    @Test @Config(qualifiers = TABLET)
+    fun nowAndNextShowInTheOverlayTablet() = nowAndNext()
+
+    /** Quer the guide opens from the panel, too; «Diesen Sender schauen» watches over the whole picture, Back leads to the panel. */
+    @Test @Config(qualifiers = TABLET)
+    fun theGuideFromThePanelWatchesOverTheWholePicture() {
+        val from = LiveGuideTimes.slotStart(CLOCK.now, CLOCK.zone)
+        val ready = LiveTvGuideUi(
+            GuideState.Ready(LiveGuideData(from, from.plus(Duration.ofHours(6))).rows(CHANNELS)),
+            from, from.plus(Duration.ofHours(24)), from.plus(Duration.ofHours(6)), CLOCK.now, CLOCK.zone, row = 1, time = CLOCK.now,
+        )
+        var guide by mutableStateOf(LiveTvGuideUi())
+        val guideEvents = object : LiveTvGuideEvents by RecordedGuide() {
+            override fun onWatch(channelId: Long) {
+                events.calls += "watch:$channelId"
+                guide = LiveTvGuideUi()
+            }
+
+            override fun onClose() {
+                events.calls += "close"
+                guide = LiveTvGuideUi()
+            }
+        }
+        compose.setContent {
+            SlouchcatTheme { LiveTvScreen(readyUi(), events, surface = {}, CLOCK, logo = { null }, guide, guideEvents, screenReader = true) }
+        }
+        compose.onNodeWithContentDescription(s(R.string.liveTv_channelList)).performClick()
+        compose.onNode(hasContentDescription(s(R.string.liveTv_guide)) and hasAnyAncestor(hasTestTag(LiveTvKeys.PANEL))).performClick()
+        guide = ready
+        compose.waitForIdle()
+        compose.onNodeWithTag(LiveTvGuideKeys.GUIDE).assertIsDisplayed()
+        back()
+        compose.waitForIdle()
+        // Back closes the guide only: the panel is there again.
+        assertTrue(exists(LiveTvKeys.PANEL))
+        guide = ready
+        compose.waitForIdle()
+        compose.onNodeWithText(s(R.string.liveTv_watchChannel)).performClick()
+        compose.waitForIdle()
+        assertTrue(!exists(LiveTvKeys.PANEL))
+        assertTrue(!exists(LiveTvGuideKeys.GUIDE))
+        assertEquals(listOf("guide", "close", "watch:5"), events.calls)
     }
 
     private companion object {

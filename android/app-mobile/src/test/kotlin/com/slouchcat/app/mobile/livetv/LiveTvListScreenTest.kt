@@ -61,6 +61,21 @@ internal class RecordedLiveTv : LiveTvEvents {
     /** What [onListShown] said, in order. */
     val listShown = mutableListOf<Boolean>()
     override fun onListShown(shown: Boolean) { listShown += shown }
+    override fun onGuide() { calls += "guide" }
+}
+
+/** The clock of the tests: 20:47 in Zurich. */
+internal val CLOCK = LiveTvClock(java.time.Instant.parse("2026-12-11T19:47:00Z"), java.time.ZoneId.of("Europe/Zurich"))
+
+/** Records what the guide asks for. */
+internal class RecordedGuide : LiveTvGuideEvents {
+    val calls = mutableListOf<String>()
+    override fun onChoose(row: Int, at: java.time.Instant) { calls += "choose:$row:$at" }
+    override fun onStep(delta: Int) { calls += "step:$delta" }
+    override fun onSeen(at: java.time.Instant) = Unit
+    override fun onWatch(channelId: Long) { calls += "watch:$channelId" }
+    override fun onClose() { calls += "close" }
+    override fun onRetry() { calls += "retry" }
 }
 
 /**
@@ -78,7 +93,7 @@ class LiveTvListScreenTest {
     private var chosen = 0
 
     private fun show(ui: LiveTvUi = readyUi()) = compose.setContent {
-        SlouchcatTheme { LiveTvChannelList(ui, events, onChosen = { chosen++ }) }
+        SlouchcatTheme { LiveTvChannelList(ui, events, CLOCK, logo = { null }, onChosen = { chosen++ }) }
     }
 
     private fun list() {

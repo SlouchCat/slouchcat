@@ -37,6 +37,7 @@ import com.slouchcat.core.design.SlouchcatDimens
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.gutter
+import com.slouchcat.core.player.LiveNowNext
 import com.slouchcat.core.strings.R
 
 /** Test tags of the channel list. */
@@ -50,16 +51,16 @@ object LiveTvListKeys {
 }
 
 /**
- * «Senderliste» (concept 31, 11.5; package 3): the group choice in a row of chips («Alle», the
+ * «Senderliste» (concept 31, 11.5; packages 3 and 6): the group choice in a row of chips («Alle», the
  * groups of the server; none without groups), below it the channels of the chosen group with
- * number and name, «Hier nicht abspielbar» where the server says so (B.14), the channel shown
+ * number, logo, name, now and next, «Hier nicht abspielbar» where the server says so (B.14), the channel shown
  * marked. A tap on a line watches its channel ([onChosen]
  * follows: the panel over the picture closes). No preview while browsing: every preview would be a
  * reception. The chosen group is the ring of the swipes. Hochkant it stands below the picture, quer
  * in the panel over it ([LiveTvScreen]).
  */
 @Composable
-fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, modifier: Modifier = Modifier, onChosen: () -> Unit = {}) {
+fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, modifier: Modifier = Modifier, onChosen: () -> Unit = {}) {
     val ready = ui.list as? ChannelList.Ready ?: return
     val shown = ui.shown
     val rows = rememberLazyListState()
@@ -90,7 +91,7 @@ fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, modifier: Modifier = M
         }
         LazyColumn(state = rows, contentPadding = PaddingValues(bottom = 24.dp)) {
             items(shown, key = { it.id }) { channel ->
-                ChannelRow(channel, current = channel.id == ui.channel?.id) {
+                ChannelRow(channel, current = channel.id == ui.channel?.id, clock, logo) {
                     events.onPlay(channel.id)
                     onChosen()
                 }
@@ -104,9 +105,13 @@ fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, modifier: Modifier = M
     }
 }
 
-/** A line: the number, the name, «Hier nicht abspielbar» where it applies, the channel shown framed in the accent. */
+/**
+ * A line: the number, the logo, the name, «Hier nicht abspielbar» where it applies, now with its
+ * times and progress and next (nothing where the server has no data); the channel shown framed in
+ * the accent.
+ */
 @Composable
-private fun ChannelRow(channel: LiveChannel, current: Boolean, onClick: () -> Unit) {
+private fun ChannelRow(channel: LiveChannel, current: Boolean, clock: LiveTvClock, logo: (LiveChannel) -> Any?, onClick: () -> Unit) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -128,11 +133,15 @@ private fun ChannelRow(channel: LiveChannel, current: Boolean, onClick: () -> Un
             style = SlouchcatType.label,
             color = if (current) c.accent else c.tx3,
             maxLines = 1,
-            modifier = Modifier.widthIn(min = 40.dp),
+            modifier = Modifier.widthIn(min = 32.dp),
         )
-        Column(Modifier.weight(1f)) {
+        LiveLogo(logo(channel), LOGO_SIZE)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (channel.unplayable != null) Text(stringResource(R.string.liveTv_notPlayableHere), style = SlouchcatType.caption, color = c.tx3)
+            NowAndNext(LiveNowNext.of(channel, clock.now), clock, noGuide = false)
         }
     }
 }
+
+private val LOGO_SIZE = 40.dp

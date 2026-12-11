@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -70,6 +71,8 @@ import com.slouchcat.core.design.SlouchcatIconButton
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.TopBar
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.player.LiveNowNext
 import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.player.LiveTvState
@@ -102,6 +105,9 @@ interface LiveTvEvents {
 
     /** The channel list came on the screen or went (hochkant it always stands below the picture). */
     fun onListShown(shown: Boolean)
+
+    /** «Programmführer»: opens on the channel shown over the channels of the chosen group. */
+    fun onGuide()
 }
 
 /** Test tags of the live TV page. */
@@ -131,28 +137,48 @@ object LiveTvKeys {
  * shows at once on every change of the pause.
  */
 @Composable
-fun LiveTvScreen(ui: LiveTvUi, events: LiveTvEvents, surface: @Composable () -> Unit, screenReader: Boolean = touchExploration()) {
+fun LiveTvScreen(
+    ui: LiveTvUi,
+    events: LiveTvEvents,
+    surface: @Composable () -> Unit,
+    clock: LiveTvClock,
+    logo: (LiveChannel) -> Any?,
+    guide: LiveTvGuideUi,
+    guideEvents: LiveTvGuideEvents,
+    screenReader: Boolean = touchExploration(),
+) {
     val c = SlouchcatTheme.colors
     if (ui.list !is ChannelList.Ready) {
         StatePage(ui.list, events)
         return
     }
     var listOpen by rememberSaveable { mutableStateOf(false) }
+    // «Diesen Sender schauen» in the guide watches the channel over the whole picture, also when the guide came from the panel.
+    val inGuide = remember(guideEvents) {
+        object : LiveTvGuideEvents by guideEvents {
+            override fun onWatch(channelId: Long) {
+                listOpen = false
+                guideEvents.onWatch(channelId)
+            }
+        }
+    }
     BoxWithConstraints(Modifier.fillMaxSize().background(c.bg)) {
         val full = maxWidth > maxHeight
         val width = maxWidth
         if (full) {
-            Picture(ui, events, surface, full = true, screenReader, onList = { listOpen = true }, Modifier.fillMaxSize())
-            if (listOpen) ListPanel(ui, events, onClose = { listOpen = false }, Modifier.width(minOf(PANEL_WIDTH, maxWidth * 0.6f)))
+            Picture(ui, events, surface, clock, logo, full = true, screenReader, onList = { listOpen = true }, Modifier.fillMaxSize())
+            if (listOpen) ListPanel(ui, events, clock, logo, onClose = { listOpen = false }, Modifier.width(minOf(PANEL_WIDTH, maxWidth * 0.6f)))
         } else {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 // At least 16:9; a message at a large font makes it taller instead of cutting it.
-                Picture(ui, events, surface, full = false, screenReader, onList = {}, Modifier.fillMaxWidth().heightIn(min = width / PICTURE_RATIO), minHeight = width / PICTURE_RATIO)
-                LiveTvChannelList(ui, events, Modifier.weight(1f))
+                Picture(ui, events, surface, clock, logo, full = false, screenReader, onList = {}, Modifier.fillMaxWidth().heightIn(min = width / PICTURE_RATIO), minHeight = width / PICTURE_RATIO)
+                LiveTvChannelList(ui, events, clock, logo, Modifier.weight(1f))
             }
         }
         BackHandler(enabled = full && listOpen) { listOpen = false }
         LaunchedEffect(full, listOpen) { events.onListShown(!full || listOpen) }
+        // Over everything; its Back leads to where it was opened (the picture or the panel).
+        if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, inGuide)
     }
 }
 
@@ -205,6 +231,8 @@ private fun Picture(
     ui: LiveTvUi,
     events: LiveTvEvents,
     surface: @Composable () -> Unit,
+    clock: LiveTvClock,
+    logo: (LiveChannel) -> Any?,
     full: Boolean,
     screenReader: Boolean,
     onList: () -> Unit,
@@ -263,20 +291,31 @@ private fun Picture(
         if (notice == null && ui.live.loading && !playing) Busy(Modifier.align(Alignment.Center))
         if (notice != null) Message(notice, ui, events, full)
         when {
-            notice != null -> Overlay(ui, events, full, zaps, onList, Modifier.matchParentSize(), picture = false)
+            notice != null -> Overlay(ui, events, clock, logo, full, zaps, onList, Modifier.matchParentSize(), picture = false)
             // Over the picture the overlay sets the height (at least that of the picture): its bottom row never covers the buttons.
-            overlay -> Overlay(ui, events, full, zaps, onList, if (full) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(min = minHeight), picture = true)
+            overlay -> Overlay(ui, events, clock, logo, full, zaps, onList, if (full) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(min = minHeight), picture = true)
         }
     }
 }
 
 /**
- * The overlay: «Zurück», number, name, «LIVE» or the lag, quer «Senderliste»; in the middle the
- * previous channel, «Pause»/«Fortsetzen» and the next channel; below the state of the pause and
- * «Zu Live». [picture]: over a picture (the shade, the pause); else over a message.
+ * The overlay: «Zurück», number, logo, name, «LIVE» or the lag, «Programmführer», quer
+ * «Senderliste»; below them now and next (over a picture); in the middle the previous channel,
+ * «Pause»/«Fortsetzen» and the next channel; below the state of the pause and «Zu Live».
+ * [picture]: over a picture (the shade, the pause); else over a message.
  */
 @Composable
-private fun Overlay(ui: LiveTvUi, events: LiveTvEvents, full: Boolean, zaps: Boolean, onList: () -> Unit, modifier: Modifier, picture: Boolean) {
+private fun Overlay(
+    ui: LiveTvUi,
+    events: LiveTvEvents,
+    clock: LiveTvClock,
+    logo: (LiveChannel) -> Any?,
+    full: Boolean,
+    zaps: Boolean,
+    onList: () -> Unit,
+    modifier: Modifier,
+    picture: Boolean,
+) {
     val c = SlouchcatTheme.colors
     val channel = ui.channel
     val live = ui.live
@@ -290,25 +329,33 @@ private fun Overlay(ui: LiveTvUi, events: LiveTvEvents, full: Boolean, zaps: Boo
             .testTag(LiveTvKeys.OVERLAY),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            RoundButton(SlouchcatIcon.Back, stringResource(R.string.common_back), events::onBack)
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (channel != null) {
-                    Text(channel.number.toString(), style = SlouchcatType.strong, color = c.tx2, maxLines = 1)
-                    Text(channel.name, style = SlouchcatType.strong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Column {
+            Row(
+                Modifier.fillMaxWidth().padding(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                RoundButton(SlouchcatIcon.Back, stringResource(R.string.common_back), events::onBack)
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (channel != null) {
+                        Text(channel.number.toString(), style = SlouchcatType.strong, color = c.tx2, maxLines = 1)
+                        LiveLogo(logo(channel), LOGO_SIZE)
+                        Text(channel.name, style = SlouchcatType.strong, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    }
+                    // 11.5: right «LIVE» or the lag.
+                    if (picture && live.behind) {
+                        Badge(stringResource(R.string.liveTv_behindLive, timecode(live.behindMs)))
+                    } else if (live.playing) {
+                        Badge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent)
+                    }
                 }
-                // 11.5: right «LIVE» or the lag.
-                if (picture && live.behind) {
-                    Badge(stringResource(R.string.liveTv_behindLive, timecode(live.behindMs)))
-                } else if (live.playing) {
-                    Badge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent)
-                }
+                RoundButton(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), events::onGuide)
+                if (full) RoundButton(SlouchcatIcon.List, stringResource(R.string.liveTv_channelList), onList)
             }
-            if (full) RoundButton(SlouchcatIcon.List, stringResource(R.string.liveTv_channelList), onList)
+            // 11.5: «Jetzt» with times and progress, «Danach»; nothing where the server has no data.
+            if (picture && channel != null) {
+                NowAndNext(LiveNowNext.of(channel, clock.now), clock, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp).widthIn(max = NOW_WIDTH).fillMaxWidth(), noGuide = false, tint = c.tx)
+            }
         }
         Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
             if (zaps) {
@@ -376,7 +423,7 @@ private fun RoundButton(icon: SlouchcatIcon, label: String, onClick: () -> Unit,
 
 /** The channel list quer: a panel over the picture, closed by «Schliessen», Back or a chosen channel. */
 @Composable
-private fun ListPanel(ui: LiveTvUi, events: LiveTvEvents, onClose: () -> Unit, modifier: Modifier) {
+private fun ListPanel(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, onClose: () -> Unit, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     val title = stringResource(R.string.liveTv_channelList)
     Column(
@@ -389,9 +436,10 @@ private fun ListPanel(ui: LiveTvUi, events: LiveTvEvents, onClose: () -> Unit, m
             .semantics { paneTitle = title },
     ) {
         TopBar(title, navigation = BarNavigation.None, actions = {
+            SlouchcatIconButton(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), onClick = events::onGuide)
             SlouchcatIconButton(SlouchcatIcon.Close, stringResource(R.string.common_close), onClick = onClose)
         })
-        LiveTvChannelList(ui, events, Modifier.weight(1f), onChosen = onClose)
+        LiveTvChannelList(ui, events, clock, logo, Modifier.weight(1f), onChosen = onClose)
     }
 }
 
@@ -474,6 +522,10 @@ const val OVERLAY_MS = 4_000L
 private val SWIPE_DP = 48.dp
 private const val PICTURE_RATIO = 16f / 9f
 private val PANEL_WIDTH = 380.dp
+private val LOGO_SIZE = 28.dp
+
+/** Now and next keep a readable line length over a wide picture. */
+private val NOW_WIDTH = 560.dp
 private const val MINUTE_MS = 60_000L
 
 /** The message keeps clear of the side buttons (48 dp and their margin) and the top row. */
