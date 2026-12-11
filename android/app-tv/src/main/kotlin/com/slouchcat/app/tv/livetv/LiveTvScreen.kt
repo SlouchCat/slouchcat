@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
@@ -45,6 +47,7 @@ import com.slouchcat.app.tv.ui.TvButtonKind
 import com.slouchcat.app.tv.ui.TvDimens
 import com.slouchcat.app.tv.ui.TvIcon
 import com.slouchcat.app.tv.ui.TvType
+import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveTvController
@@ -59,48 +62,94 @@ interface LiveTvEvents {
 
     /** Out of the full screen (the request ends with the page). */
     fun onBack()
+
+    /** A line of the list or a channel to watch along. */
+    fun onPlay(channelId: Long)
+
+    /** Up, Down, Channel +/− in full screen; [repeat]: a repeat of a held key. */
+    fun onStep(delta: Int, repeat: Boolean)
+
+    /** The key of [onStep] went up. */
+    fun onRelease()
+
+    fun onDigit(digit: Int)
+
+    /** OK during a direct entry; `false`: none is open. */
+    fun onConfirm(): Boolean
+
+    /** The group of the list; `null`: «Alle». */
+    fun onGroup(name: String?)
 }
 
 /** Test tags of the live TV screen. */
 object LiveTvKeys {
     const val PICTURE = "livetv-picture"
     const val OVERLAY = "livetv-overlay"
+    const val DIGITS = "livetv-digits"
 }
 
 /**
- * «Fernsehen» in full screen (concept 31, 11.5; plan E.2): the picture of the first channel, its
- * name and «LIVE» for [OVERLAY_MS] from the first picture (OK shows them again), «Sender wird
- * geladen» after a second without picture, and a message with «Nochmals» where another attempt can
- * help. Back closes the overlay first, then leaves. Up, Down, digits, Play/Pause and Guide do
- * nothing in package 1. [surface] draws the player's picture behind everything.
+ * «Fernsehen» in full screen (concept 31, 11.5; packages 1 and 3). The picture with the overlay
+ * (number, name, «LIVE»), which shows at once on every change of channel and stays [OVERLAY_MS]
+ * from the first picture; «Sender wird geladen» after a second without picture; a message with
+ * «Nochmals» where another attempt can help. Keys in full screen: Up, Down and Channel +/− switch
+ * the channel (also from a message about the one channel), digits pick one by number, Left and OK open the channel list
+ * over the picture ([ChannelListPanel]), Right and Info show the overlay, Back closes the overlay
+ * first, then leaves. [surface] draws the player's picture behind everything.
  */
 @Composable
 fun LiveTvScreen(ui: LiveTvUi, events: LiveTvEvents, surface: @Composable () -> Unit) {
     val c = SlouchcatTheme.colors
-    val channel = (ui.list as? ChannelList.Ready)?.channel
+    val ready = ui.list is ChannelList.Ready
     val message = message(ui)
-    Box(Modifier.fillMaxSize().background(c.bg)) {
+    var listOpen by remember { mutableStateOf(false) }
+    val zapping = ready && !listOpen && message?.zaps != false
+    Box(Modifier.fillMaxSize().background(c.bg).onKeyEvent { zapping && zapKey(it, events) }) {
         if (ui.list == ChannelList.Loading) ListLoading()
-        if (channel != null && message == null) {
+        val channel = ui.channel
+        if (ready && channel != null && message == null) {
             surface()
-            Picture(channel.name, ui.live.playing, ui.live.loading)
+            Picture(ui, channel, listOpen, onList = { listOpen = true }, onConfirm = events::onConfirm)
         }
-        if (message != null) Message(message, events)
+        if (message != null) Message(message, ui, events)
+        ui.zap.digits?.let { Digits(it, Modifier.align(Alignment.TopEnd)) }
+        if (ready && listOpen) ChannelListPanel(ui, events, onClose = { listOpen = false })
     }
 }
 
-/** The picture as the one control of the page: OK shows the name again, Back closes it first. */
+/** The keys that switch the channel in full screen (6.4, 11.5). */
+private fun zapKey(event: KeyEvent, events: LiveTvEvents): Boolean {
+    val delta = when (event.key) {
+        Key.DirectionUp, Key.ChannelUp -> 1
+        Key.DirectionDown, Key.ChannelDown -> -1
+        else -> 0
+    }
+    if (delta != 0) {
+        when (event.type) {
+            KeyEventType.KeyDown -> events.onStep(delta, event.nativeKeyEvent.repeatCount > 0)
+            KeyEventType.KeyUp -> events.onRelease()
+        }
+        return true
+    }
+    val digit = DIGITS[event.key] ?: return false
+    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) events.onDigit(digit)
+    return true
+}
+
+/** The picture as the one control of the full screen: OK and Left open the list, Back closes the overlay first. */
 @Composable
-private fun Picture(name: String, playing: Boolean, loading: Boolean) {
+private fun Picture(ui: LiveTvUi, channel: LiveChannel, listOpen: Boolean, onList: () -> Unit, onConfirm: () -> Boolean) {
+    val playing = ui.live.playing
     var overlay by remember { mutableStateOf(false) }
     var asked by remember { mutableIntStateOf(0) }
-    LaunchedEffect(playing, asked) {
-        if (!playing) return@LaunchedEffect
+    // At once on every change; from the first picture on it stays OVERLAY_MS.
+    LaunchedEffect(ui.zap.changes, asked, playing) {
         overlay = true
+        if (!playing) return@LaunchedEffect
         delay(OVERLAY_MS)
         overlay = false
     }
-    BackHandler(enabled = overlay) { overlay = false }
+    BackHandler(enabled = overlay && !listOpen) { overlay = false }
     val focus = remember { FocusRequester() }
     val live = stringResource(R.string.liveTv_live)
     Box(
@@ -108,40 +157,67 @@ private fun Picture(name: String, playing: Boolean, loading: Boolean) {
             .testTag(LiveTvKeys.PICTURE)
             .focusRequester(focus)
             .onKeyEvent { event ->
-                // OK shows the name again; every other key does nothing in package 1.
-                if (event.type == KeyEventType.KeyDown && event.key in OK_KEYS) {
-                    asked++
-                    true
-                } else {
-                    false
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                when (event.key) {
+                    // OK first ends a direct entry.
+                    in OK_KEYS -> {
+                        if (!onConfirm()) onList()
+                        true
+                    }
+                    Key.DirectionLeft -> {
+                        onList()
+                        true
+                    }
+                    Key.DirectionRight, Key.Info -> {
+                        asked++
+                        true
+                    }
+                    else -> false
                 }
             }
             .focusable()
             .semantics {
-                contentDescription = name
+                contentDescription = channel.name
                 onClick {
-                    asked++
+                    onList()
                     true
                 }
             },
     ) {
-        if (loading && !playing) TvBusy(stringResource(R.string.liveTv_loading), Modifier.align(Alignment.Center))
+        if (ui.live.loading && !playing) TvBusy(stringResource(R.string.liveTv_loading), Modifier.align(Alignment.Center))
         if (overlay) {
             Row(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = TvDimens.safeX, vertical = TvDimens.safeY).testTag(LiveTvKeys.OVERLAY),
                 horizontalArrangement = Arrangement.spacedBy(TvDimens.l),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TvBadge(live, tone = BadgeTone.Accent)
-                Text(name, style = TvType.h2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(channel.number.toString(), style = TvType.h2, color = SlouchcatTheme.colors.tx2)
+                Text(channel.name, style = TvType.h2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (playing) TvBadge(live, tone = BadgeTone.Accent)
             }
         }
     }
-    // The rail that had the focus is gone with the full screen: the picture takes it, once laid out.
-    LaunchedEffect(playing) {
+    // The rail that had the focus is gone with the full screen, and the list may have had it: the picture takes it, once laid out.
+    LaunchedEffect(playing, listOpen) {
+        if (listOpen) return@LaunchedEffect
         withFrameNanos { }
         runCatching { focus.requestFocus() }
     }
+}
+
+/** «Direktwahl 12» while digits are typed. */
+@Composable
+private fun Digits(digits: String, modifier: Modifier) {
+    val c = SlouchcatTheme.colors
+    Text(
+        stringResource(R.string.liveTv_directEntry, digits),
+        style = TvType.h2,
+        modifier = modifier
+            .padding(horizontal = TvDimens.safeX, vertical = TvDimens.safeY)
+            .background(c.elev, RoundedCornerShape(TvDimens.radiusPanel))
+            .padding(horizontal = TvDimens.l, vertical = TvDimens.m)
+            .testTag(LiveTvKeys.DIGITS),
+    )
 }
 
 /**
@@ -166,8 +242,19 @@ private fun ListLoading() {
     }
 }
 
-/** A message: what happened, «Nochmals» where it helps, «Zurück». */
-private data class Notice(@StringRes val title: Int, @StringRes val body: Int?, val retry: Boolean)
+/**
+ * A message: what happened, «Nochmals» where it helps, «Zurück». [watchAlong]: busy slots with
+ * the channels that run without a new slot, each a button (11.5). [zaps]: Up, Down and digits go
+ * on to another channel; not where the message holds for every channel (a limit, the test mode)
+ * and not where Up and Down move between the rows of buttons.
+ */
+private data class Notice(
+    @StringRes val title: Int,
+    @StringRes val body: Int?,
+    val retry: Boolean,
+    val watchAlong: Boolean = false,
+    val zaps: Boolean = !watchAlong,
+)
 
 private fun message(ui: LiveTvUi): Notice? = when (ui.list) {
     ChannelList.Loading -> null
@@ -179,31 +266,57 @@ private fun message(ui: LiveTvUi): Notice? = when (ui.list) {
         LiveTvError.Disturbed -> Notice(R.string.liveTv_disturbed, null, error.offersRetry)
         LiveTvError.NoSignal -> Notice(R.string.liveTv_noSignal, null, error.offersRetry)
         LiveTvError.NotPlayable -> Notice(R.string.liveTv_notPlayable, null, error.offersRetry)
-        LiveTvError.SlotsBusy -> Notice(R.string.liveTv_slotsBusy, null, error.offersRetry)
+        LiveTvError.SlotsBusy -> if (ui.running.isEmpty()) {
+            Notice(R.string.liveTv_slotsBusy, null, error.offersRetry)
+        } else {
+            Notice(R.string.liveTv_slotsBusyWatch, null, error.offersRetry, watchAlong = true)
+        }
+        LiveTvError.ConversionsBusy -> Notice(R.string.liveTv_conversionsBusy, null, error.offersRetry)
         // The test mode opens no reception (rule 13): the app's own text for it.
-        LiveTvError.Sandbox -> Notice(R.string.errors_code_sandbox, null, retry = false)
+        LiveTvError.Sandbox -> Notice(R.string.errors_code_sandbox, null, retry = false, zaps = false)
         LiveTvError.NotAllowed -> Notice(R.string.liveTv_notAllowed, null, retry = false)
-        LiveTvError.WatchLimit -> Notice(R.string.player_watchLimit_title, R.string.player_watchLimit_bodyUnknown, retry = false)
-        LiveTvError.StreamLimit -> Notice(R.string.player_streamLimit_title, R.string.player_streamLimit_bodyUnknown, retry = false)
+        LiveTvError.WatchLimit -> Notice(R.string.player_watchLimit_title, R.string.player_watchLimit_bodyUnknown, retry = false, zaps = false)
+        LiveTvError.StreamLimit -> Notice(R.string.player_streamLimit_title, R.string.player_streamLimit_bodyUnknown, retry = false, zaps = false)
         // The app returns to the sign-in or asks for an update (session events): nothing to offer here.
-        LiveTvError.SignedOut, LiveTvError.AppTooOld -> Notice(R.string.liveTv_disturbed, null, retry = false)
+        LiveTvError.SignedOut, LiveTvError.AppTooOld -> Notice(R.string.liveTv_disturbed, null, retry = false, zaps = false)
     }
 }
 
 @Composable
-private fun Message(notice: Notice, events: LiveTvEvents) {
+private fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents) {
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
+    val separator = stringResource(R.string.format_separator)
     Box(Modifier.fillMaxSize().padding(horizontal = TvDimens.safeX, vertical = TvDimens.safeY), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = TvDimens.Dialog.Width), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(TvDimens.l)) {
             TvIcon(SlouchcatIcon.Tv, TvDimens.Menu.Icon, tint = c.warn)
+            // Zapping lands here, too: which channel it is.
+            ui.channel?.let { Text(stringResource(R.string.liveTv_number, it.number) + separator + it.name, style = TvType.body, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             Text(stringResource(notice.title), style = TvType.h2, modifier = Modifier.semantics { heading() })
             notice.body?.let { Text(stringResource(it), style = TvType.body, color = c.tx2) }
+            if (notice.watchAlong) {
+                Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
+                    ui.running.forEachIndexed { index, channel ->
+                        TvButton(channel.name, onClick = { events.onPlay(channel.id) }, icon = SlouchcatIcon.Tv.vector, modifier = if (index == 0) Modifier.focusRequester(first) else Modifier)
+                    }
+                }
+            }
             Row(Modifier.padding(top = TvDimens.l), horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
                 if (notice.retry) {
-                    TvButton(stringResource(R.string.liveTv_retry), onClick = events::onRetry, icon = SlouchcatIcon.Refresh.vector, kind = TvButtonKind.Primary, modifier = Modifier.focusRequester(first))
+                    TvButton(
+                        stringResource(R.string.liveTv_retry),
+                        onClick = events::onRetry,
+                        icon = SlouchcatIcon.Refresh.vector,
+                        kind = TvButtonKind.Primary,
+                        modifier = if (notice.watchAlong) Modifier else Modifier.focusRequester(first),
+                    )
                 }
-                TvButton(stringResource(R.string.common_back), onClick = events::onBack, icon = SlouchcatIcon.Back.vector, modifier = if (notice.retry) Modifier else Modifier.focusRequester(first))
+                TvButton(
+                    stringResource(R.string.common_back),
+                    onClick = events::onBack,
+                    icon = SlouchcatIcon.Back.vector,
+                    modifier = if (notice.retry || notice.watchAlong) Modifier else Modifier.focusRequester(first),
+                )
             }
         }
     }
@@ -212,5 +325,13 @@ private fun Message(notice: Notice, events: LiveTvEvents) {
 
 private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
 
-/** The name and «LIVE» stay this long from the first picture (plan E.2). */
+/** The digit keys of the remote and of a keyboard. */
+internal val DIGITS = mapOf(
+    Key.Zero to 0, Key.One to 1, Key.Two to 2, Key.Three to 3, Key.Four to 4,
+    Key.Five to 5, Key.Six to 6, Key.Seven to 7, Key.Eight to 8, Key.Nine to 9,
+    Key.NumPad0 to 0, Key.NumPad1 to 1, Key.NumPad2 to 2, Key.NumPad3 to 3, Key.NumPad4 to 4,
+    Key.NumPad5 to 5, Key.NumPad6 to 6, Key.NumPad7 to 7, Key.NumPad8 to 8, Key.NumPad9 to 9,
+)
+
+/** The overlay stays this long from the first picture (11.5). */
 const val OVERLAY_MS = 4_000L

@@ -3,6 +3,7 @@ package com.slouchcat.app.tv.livetv
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.SessionEvents
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveChannelList
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
 import kotlinx.coroutines.CompletableDeferred
@@ -21,12 +22,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** «Fernsehen» (concept 31, package 1): the request only while the app is in front. */
+/**
+ * «Fernsehen» (concept 31, packages 1 and 3): the request only while the app is in front; the
+ * channel watched last first (B.13); the chosen group is the ring; the decoders in the request.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LiveTvViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val player = FakeLiveTvPlayer()
-    private val answer = CompletableDeferred<ApiResult<List<LiveChannel>>>()
+    private val answer = CompletableDeferred<ApiResult<LiveChannelList>>()
+    private val remembered = MemoryLastChannel()
+
+    private class MemoryLastChannel(var id: Long? = null) : LastLiveChannel {
+        val written = mutableListOf<Long>()
+
+        override suspend fun read() = id
+
+        override suspend fun write(channelId: Long) {
+            written += channelId
+            id = channelId
+        }
+    }
 
     @Before
     fun main() = Dispatchers.setMain(dispatcher)
@@ -41,12 +57,17 @@ class LiveTvViewModelTest {
         sessionEvents = SessionEvents(),
         epoch = { 0L },
         clock = { testScheduler.currentTime },
+        codecs = { "h264,aac" },
+        last = remembered,
     ).also { runCurrent() }
 
-    private fun channels() = ApiResult.Ok(listOf(channel(3, "Das Erste", 1)))
+    private fun channels(vararg list: LiveChannel = arrayOf(channel(3, "Das Erste", 1))) =
+        ApiResult.Ok(LiveChannelList(channels = list.toList(), groups = list.mapNotNull { it.group }.distinct()))
 
-    private fun channel(id: Long, name: String, number: Int) =
-        LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false)
+    private fun channel(id: Long, name: String, number: Int, group: String? = null) =
+        LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false, group = group)
+
+    private val news = arrayOf(channel(3, "Das Erste", 1, "Haupt"), channel(5, "ZDF", 2, "Haupt"), channel(7, "n-tv", 3, "News"), channel(9, "Phoenix", 4, "News"))
 
     @Test
     fun leavingBeforeTheListAnswersStartsNothingUntilTheReturn() = runTest(dispatcher) {
@@ -103,5 +124,66 @@ class LiveTvViewModelTest {
         runCurrent()
         assertEquals(2, player.opens.size)
         assertEquals(null, vm.ui.value.live.error)
+    }
+
+    @Test
+    fun theChannelWatchedLastPlaysFirstElseTheSmallestNumber() = runTest(dispatcher) {
+        // B.13: one channel by number 1 that came second in the answer still starts.
+        answer.complete(channels(channel(5, "ZDF", 2), channel(3, "Das Erste", 1)))
+        val vm = vm()
+        assertEquals("https://server.test/api/v1/live/channels/3/stream?prev=5&next=5&codecs=h264%2Caac", player.opens.single())
+        assertTrue(remembered.written.isEmpty())
+        player.picture()
+        runCurrent()
+        assertEquals(listOf(3L), remembered.written)
+        // The picture runs the rule «Abstand zu Live» without end: the page goes before runTest ends.
+        vm.onBackground()
+        runCurrent()
+    }
+
+    @Test
+    fun aRememberedChannelStartsAndAnUnknownOneIsIgnored() = runTest(dispatcher) {
+        remembered.id = 9
+        answer.complete(channels(*news))
+        assertEquals(9L, vm().ui.value.live.channelId)
+        remembered.id = 42
+        val again = LiveTvViewModel({ channels(*news) }, FakeLiveTvPlayer(), { "https://server.test/$it" }, SessionEvents(), { 0L }, { testScheduler.currentTime }, last = remembered)
+        runCurrent()
+        assertEquals(3L, again.ui.value.live.channelId)
+    }
+
+    @Test
+    fun theChosenGroupIsTheRingOfUpAndDown() = runTest(dispatcher) {
+        answer.complete(channels(*news))
+        val vm = vm()
+        vm.chooseGroup("News")
+        vm.play(7)
+        runCurrent()
+        assertEquals("https://server.test/api/v1/live/channels/7/stream?prev=9&next=9&codecs=h264%2Caac", player.opens.last())
+        vm.step(+1, repeat = false)
+        runCurrent()
+        assertEquals(9L, vm.ui.value.live.channelId)
+        vm.step(+1, repeat = false)
+        runCurrent()
+        assertEquals(7L, vm.ui.value.live.channelId)
+        assertEquals(listOf(7L, 9L), vm.ui.value.shown.map { it.id })
+        vm.chooseGroup(null)
+        vm.step(+1, repeat = false)
+        runCurrent()
+        assertEquals(9L, vm.ui.value.live.channelId)
+    }
+
+    @Test
+    fun theReturnPlaysTheChannelZappedToLast() = runTest(dispatcher) {
+        answer.complete(channels(*news))
+        val vm = vm()
+        vm.step(+1, repeat = false)
+        runCurrent()
+        vm.onBackground()
+        runCurrent()
+        assertEquals(null, vm.ui.value.live.channelId)
+        vm.onForeground()
+        runCurrent()
+        assertEquals(5L, vm.ui.value.live.channelId)
     }
 }

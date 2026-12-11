@@ -41,23 +41,39 @@ import com.slouchcat.app.tv.shell.isRoute
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.app.tv.player.TvFactsReader
+import com.slouchcat.core.player.LiveTvCodecs
 import com.slouchcat.core.player.LiveTvEngine
 import com.slouchcat.core.player.LiveTvPlayer
 import com.slouchcat.core.player.ServerPaths
 import com.slouchcat.core.strings.R
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
 import java.util.Collections
 import java.util.WeakHashMap
 
 /**
- * «Fernsehen» (concept 31, package 1; plan E.2): an entry of the rail just before the radio, shown
- * only when `getSession` says `liveTv` (the server decides, rule 12); OK opens the first channel in
- * full screen ([LiveTvRoute], without the rail). Starting TV stops the radio (`AudioFeature`).
- * [player], [channels]: tests bring fakes.
+ * «Fernsehen» (concept 31, packages 1 and 3): an entry of the rail just before the radio, shown
+ * only when `getSession` says `liveTv` (the server decides, rule 12); OK opens the channel watched
+ * last on this TV, else the one with the smallest number, in full screen ([LiveTvRoute], without
+ * the rail): from the rail to the picture 2 presses (11.5, B.13). Starting TV stops the radio
+ * (`AudioFeature`). [player], [channels], [codecs], [last]: tests bring fakes; [codecs] runs in
+ * [background].
  */
 class LiveTvFeature(
     private val player: (Context, TvGraph) -> LiveTvPlayer = { context, graph -> LiveTvEngine(context, graph.http) },
     private val channels: (TvGraph) -> LiveChannels = { graph -> ApiLiveChannels(graph.api, graph.http) { graph.session.server } },
+    private val codecs: (Context, TvGraph) -> String? = { context, graph -> LiveTvCodecs.of(TvFactsReader(context) { graph.device.name }.read()) },
+    private val last: (Context) -> LastLiveChannel = ::DataStoreLastLiveChannel,
+    private val background: CoroutineContext = Dispatchers.Default,
 ) : TvFeature {
     /** Whether the active profile of a graph may watch TV, as `getSession` said in this epoch. */
     private val allowed = Collections.synchronizedMap(WeakHashMap<TvGraph, MutableState<Boolean>>())
@@ -108,6 +124,8 @@ class LiveTvFeature(
                     sessionEvents = graph.sessionEvents,
                     epoch = { graph.session.epoch.value },
                     clock = SystemClock::elapsedRealtime,
+                    codecs = { withContext(background) { codecs(context, graph) } },
+                    last = last(context),
                 )
             }
             val ui by vm.ui.collectAsStateWithLifecycle()
@@ -122,6 +140,18 @@ class LiveTvFeature(
                     override fun onBack() {
                         navigator.back()
                     }
+
+                    override fun onPlay(channelId: Long) = vm.play(channelId)
+
+                    override fun onStep(delta: Int, repeat: Boolean) = vm.step(delta, repeat)
+
+                    override fun onRelease() = vm.release()
+
+                    override fun onDigit(digit: Int) = vm.digit(digit)
+
+                    override fun onConfirm(): Boolean = vm.confirm()
+
+                    override fun onGroup(name: String?) = vm.chooseGroup(name)
                 },
                 surface = { (vm.player as? LiveTvEngine)?.let { LiveSurface(it) } },
             )
@@ -133,6 +163,23 @@ class LiveTvFeature(
 
         /** Directly before the radio (`AudioFeature.RADIO_ORDER` = 1000), after the libraries. */
         const val ORDER = 999
+    }
+}
+
+private val Context.liveTvPreferences: DataStore<Preferences> by preferencesDataStore(name = "livetv")
+
+/** [LastLiveChannel] in a DataStore of the app: the channel watched last on this TV (B.13). */
+class DataStoreLastLiveChannel(context: Context) : LastLiveChannel {
+    private val store = context.applicationContext.liveTvPreferences
+
+    override suspend fun read(): Long? = store.data.first()[LAST]
+
+    override suspend fun write(channelId: Long) {
+        store.edit { it[LAST] = channelId }
+    }
+
+    private companion object {
+        val LAST = longPreferencesKey("last_channel")
     }
 }
 
