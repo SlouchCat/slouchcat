@@ -138,8 +138,9 @@ fun TvButton(
 /**
  * A row of a list or menu (`.mi`): icon in a box, title, second line, chevron. In focus it turns
  * light. [selected] marks the current choice (`aria-current`). [leading] draws in place of the icon
- * (a channel logo), [below] under the second line (now and next of a channel); both learn whether
- * the row has the focus.
+ * (a channel logo), [below] under the second line (now and next of a channel), [trailing] before
+ * the check mark or chevron (the star of a channel); they learn whether the row has the focus.
+ * [onLongClick]: OK held (the system's first repeat of the key), and the long click of a screen reader.
  */
 @Composable
 fun TvMenuItem(
@@ -154,11 +155,14 @@ fun TvMenuItem(
     selected: Boolean? = null,
     leading: (@Composable (focused: Boolean) -> Unit)? = null,
     below: (@Composable (focused: Boolean) -> Unit)? = null,
+    trailing: (@Composable (focused: Boolean) -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(TvDimens.radiusMenuItem)
     Surface(
         onClick = onClick,
+        onLongClick = onLongClick,
         enabled = enabled,
         modifier = modifier
             .focusProperties { canFocus = enabled }
@@ -199,6 +203,7 @@ fun TvMenuItem(
                 if (subtitle != null) Text(subtitle, style = TvType.small, color = if (focused) c.bg else c.tx3, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 below?.invoke(focused)
             }
+            trailing?.invoke(focused)
             if (selected == true) {
                 TvIcon(SlouchcatIcon.Check, TvDimens.Menu.Icon, tint = if (focused) c.bg else c.accent)
             } else if (chevron && selected == null) {

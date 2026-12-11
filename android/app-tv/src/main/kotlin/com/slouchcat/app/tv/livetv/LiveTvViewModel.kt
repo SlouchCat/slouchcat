@@ -10,6 +10,8 @@ import com.slouchcat.core.api.SlouchcatApi
 import com.slouchcat.core.api.generated.apis.LiveApi
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelList
+import com.slouchcat.core.player.LiveAudioTrack
+import com.slouchcat.core.player.LiveFavorites
 import com.slouchcat.core.player.LiveListRefresh
 import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvError
@@ -19,7 +21,11 @@ import com.slouchcat.core.player.LiveTvZapping
 import com.slouchcat.core.player.ZapChannel
 import com.slouchcat.core.player.ZapState
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collect
@@ -76,13 +82,39 @@ sealed interface ChannelList {
     data object Failed : ChannelList
 }
 
+/** A choice of the group row of the list (11.5): «Favoriten», «Alle», a group of the server. */
+sealed interface LiveTvGroup {
+    /** The stars of the active profile (K31-F-52). */
+    data object Favorites : LiveTvGroup
+
+    data object All : LiveTvGroup
+
+    data class Named(val name: String) : LiveTvGroup
+
+    /** Whether [channel] belongs to this group. */
+    fun holds(channel: LiveChannel): Boolean = when (this) {
+        Favorites -> channel.favorite
+        All -> true
+        is Named -> channel.group == name
+    }
+}
+
+/** A message of the page that shows once (a toast). */
+sealed interface LiveTvMessage {
+    /** The server did not take a star: it is back as it was ([offline]: no connection). */
+    data class FavoriteFailed(val offline: Boolean) : LiveTvMessage
+}
+
 /** What [LiveTvScreen] draws. */
 data class LiveTvUi(
+    /** The list with the stars as the page shows them (a change shows before the server answers). */
     val list: ChannelList = ChannelList.Loading,
     val live: LiveTvState = LiveTvState(),
     val zap: ZapState = ZapState(),
-    /** The group chosen in the list, the ring of up and down; `null`: «Alle». */
-    val group: String? = null,
+    /** The group chosen in the list, the ring of up and down. */
+    val group: LiveTvGroup = LiveTvGroup.All,
+    /** The sound tracks of the stream that plays (21.6). */
+    val audio: List<LiveAudioTrack> = emptyList(),
 ) {
     private val channels get() = (list as? ChannelList.Ready)?.channels.orEmpty()
 
@@ -90,7 +122,17 @@ data class LiveTvUi(
     val channel: LiveChannel? get() = (zap.channelId ?: live.channelId)?.let { id -> channels.firstOrNull { it.id == id } }
 
     /** The channels of [group]. */
-    val shown: List<LiveChannel> get() = if (group == null) channels else channels.filter { it.group == group }
+    val shown: List<LiveChannel> get() = channels.filter(group::holds)
+
+    /**
+     * The group row (11.5, B.30): «Favoriten» first while the profile has one (or while it is
+     * chosen, so the focus keeps its place when the last star goes), «Alle», the server's groups.
+     */
+    val groups: List<LiveTvGroup> get() {
+        val ready = list as? ChannelList.Ready ?: return emptyList()
+        val favorites = LiveTvGroup.Favorites.takeIf { group == it || ready.channels.any(LiveChannel::favorite) }
+        return listOfNotNull(favorites, LiveTvGroup.All) + ready.groups.map(LiveTvGroup::Named)
+    }
 
     /** The channels named by 409 `live_slots_busy` that the profile may watch along. */
     val running: List<LiveChannel> get() = live.running.mapNotNull { id -> channels.firstOrNull { it.id == id } }
@@ -103,7 +145,9 @@ data class LiveTvUi(
  * ([codecs], B.23). It ends when the page goes. A lost session or a too old app found by the stream
  * goes to the app's [SessionEvents], like an API call's. Now and next follow the programme
  * boundaries ([LiveListRefresh], 11.1): the list loads again beside the picture, on the clock
- * [wallClock], and keeps the channel, the group and what the list shows.
+ * [wallClock], and keeps the channel, the group and what the list shows. Package 8: the star of a
+ * channel ([favorites], [toggleFavorite]) and the group «Favoriten»; the sound tracks of the
+ * stream ([selectAudio]).
  */
 class LiveTvViewModel(
     private val channels: LiveChannels,
@@ -116,12 +160,20 @@ class LiveTvViewModel(
     private val codecs: suspend () -> String? = { null },
     private val last: LastLiveChannel = LastLiveChannel.None,
     wallClock: () -> Instant = Instant::now,
+    private val favorites: LiveFavorites,
 ) : ViewModel() {
     private var decoders: String? = null
     private val controller = LiveTvController(viewModelScope, player, streamUrl, clock, codecs = { decoders })
     private val zapping = LiveTvZapping(viewModelScope, controller)
     private val list = MutableStateFlow<ChannelList>(ChannelList.Loading)
-    private val group = MutableStateFlow<String?>(null)
+    private val group = MutableStateFlow<LiveTvGroup>(LiveTvGroup.All)
+
+    /** Stars set or taken away whose answer is still out: they show at once (K31-F-52). */
+    private val starring = MutableStateFlow<Map<Long, Boolean>>(emptyMap())
+    private val notes = Channel<LiveTvMessage>(Channel.BUFFERED)
+
+    /** What the page says once: a star the server did not take. */
+    val messages: Flow<LiveTvMessage> = notes.receiveAsFlow()
 
     /** The page is in front: only then a request may open (a list that answers later waits for it). */
     private val foreground = MutableStateFlow(true)
@@ -134,7 +186,10 @@ class LiveTvViewModel(
     /** The channel «Fernsehen» starts with. */
     private var first: Long? = null
 
-    val ui: StateFlow<LiveTvUi> = combine(list, controller.state, zapping.state, group, ::LiveTvUi)
+    /** The list with the stars whose answer is out. */
+    private val starred = combine(list, starring, ::withStars)
+
+    val ui: StateFlow<LiveTvUi> = combine(starred, controller.state, zapping.state, group, player.audio, ::LiveTvUi)
         .stateIn(viewModelScope, SharingStarted.Eagerly, LiveTvUi())
 
     init {
@@ -197,10 +252,33 @@ class LiveTvViewModel(
     }
 
     private fun ring() {
-        val ready = list.value as? ChannelList.Ready ?: return
-        val shown = group.value?.let { name -> ready.channels.filter { it.group == name } } ?: ready.channels
-        zapping.channels(ready.channels.map(::zap), shown.map(::zap))
+        val ready = withStars(list.value, starring.value) as? ChannelList.Ready ?: return
+        zapping.channels(ready.channels.map(::zap), ready.channels.filter(group.value::holds).map(::zap))
     }
+
+    /**
+     * The star of a channel (11.5, K31-F-52): shows at once, and goes back with a message when the
+     * server does not take it. One change per channel at a time.
+     */
+    fun toggleFavorite(channelId: Long) {
+        val ready = withStars(list.value, starring.value) as? ChannelList.Ready ?: return
+        if (channelId in starring.value) return
+        val on = !(ready.channels.firstOrNull { it.id == channelId } ?: return).favorite
+        starring.update { it + (channelId to on) }
+        ring()
+        viewModelScope.launch {
+            val answer = favorites.set(channelId, on)
+            if (answer is ApiResult.Ok) {
+                (list.value as? ChannelList.Ready)?.let { now -> list.value = now.copy(channels = now.channels.map { if (it.id == channelId) it.copy(favorite = on) else it }) }
+            }
+            starring.update { it - channelId }
+            ring()
+            if (answer !is ApiResult.Ok) notes.send(LiveTvMessage.FavoriteFailed(offline = answer == ApiResult.Offline))
+        }
+    }
+
+    /** A sound track of the stream, by its place in [LiveTvUi.audio] (21.6). */
+    fun selectAudio(index: Int) = player.selectAudio(index)
 
     /** «Nochmals»: the list again, or a new sequence of attempts for the channel. */
     fun retry() {
@@ -231,9 +309,9 @@ class LiveTvViewModel(
         listShown.value = shown
     }
 
-    /** The group of the list: its channels are the ring from now on; `null`: «Alle». */
-    fun chooseGroup(name: String?) {
-        group.value = name
+    /** The group of the list: its channels are the ring from now on. */
+    fun chooseGroup(choice: LiveTvGroup) {
+        group.value = choice
         ring()
     }
 
@@ -262,6 +340,11 @@ class LiveTvViewModel(
     override fun onCleared() = controller.close()
 
     private companion object {
+        fun withStars(list: ChannelList, stars: Map<Long, Boolean>): ChannelList {
+            if (list !is ChannelList.Ready || stars.isEmpty()) return list
+            return list.copy(channels = list.channels.map { channel -> stars[channel.id]?.let { channel.copy(favorite = it) } ?: channel })
+        }
+
         fun zap(channel: LiveChannel) = ZapChannel(channel.id, channel.number, channel.scarce, channel.unplayable != null)
     }
 }

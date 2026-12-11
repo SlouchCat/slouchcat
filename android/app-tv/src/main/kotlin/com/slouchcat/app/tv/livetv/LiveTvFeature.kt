@@ -53,7 +53,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.player.ApiLiveFavorites
 import com.slouchcat.core.player.ApiLiveGuide
+import com.slouchcat.core.player.LiveFavorites
 import com.slouchcat.core.player.LiveGuideSource
 import com.slouchcat.core.player.liveLogoUrl
 import androidx.compose.runtime.produceState
@@ -75,7 +77,8 @@ import java.util.WeakHashMap
  * the rail): from the rail to the picture 2 presses (11.5, B.13). Starting TV stops the radio
  * (`AudioFeature`). Now and next, logos and the programme guide (package 6): the times show on the
  * clock of the device ([wallClock], [zone], read again every [TICK_MS]), the list loads again at
- * programme boundaries on the same clock, the logos come through the app's image loader. [player], [channels], [codecs], [last], [guide]: tests bring fakes; [codecs]
+ * programme boundaries on the same clock, the logos come through the app's image loader. Package 8:
+ * the star of a channel ([favorites]; a refusal shows as a toast) and the sound tracks of the stream. [player], [channels], [codecs], [last], [guide]: tests bring fakes; [codecs]
  * runs in [background].
  */
 class LiveTvFeature(
@@ -87,6 +90,7 @@ class LiveTvFeature(
     private val guide: (TvGraph) -> LiveGuideSource = { graph -> ApiLiveGuide(graph.api, graph.http) { graph.session.server } },
     private val wallClock: () -> Instant = Instant::now,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val favorites: (TvGraph) -> LiveFavorites = { graph -> ApiLiveFavorites(graph.api, graph.http) { graph.session.server } },
 ) : TvFeature {
     /** Whether the active profile of a graph may watch TV, as `getSession` said in this epoch. */
     private val allowed = Collections.synchronizedMap(WeakHashMap<TvGraph, MutableState<Boolean>>())
@@ -140,6 +144,7 @@ class LiveTvFeature(
                     codecs = { withContext(background) { codecs(context, graph) } },
                     last = last(context),
                     wallClock = wallClock,
+                    favorites = favorites(graph),
                 )
             }
             val guideVm = viewModel(key = GUIDE) { LiveTvGuideViewModel(guide(graph), wallClock, zone) }
@@ -155,6 +160,13 @@ class LiveTvFeature(
             }
             val server = graph.session.server
             val logo = remember(server) { { channel: LiveChannel -> liveLogoUrl(server, channel) } }
+            LaunchedEffect(vm) {
+                vm.messages.collect { message ->
+                    when (message) {
+                        is LiveTvMessage.FavoriteFailed -> graph.toasts.show(if (message.offline) R.string.errors_code_network else R.string.errors_code_unknown)
+                    }
+                }
+            }
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onBackground() }
             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground() }
             OutputGone(graph, vm)
@@ -178,7 +190,11 @@ class LiveTvFeature(
 
                     override fun onConfirm(): Boolean = vm.confirm()
 
-                    override fun onGroup(name: String?) = vm.chooseGroup(name)
+                    override fun onGroup(choice: LiveTvGroup) = vm.chooseGroup(choice)
+
+                    override fun onFavorite(channelId: Long) = vm.toggleFavorite(channelId)
+
+                    override fun onAudio(index: Int) = vm.selectAudio(index)
 
                     override fun onPlayPause() = vm.togglePause()
 
