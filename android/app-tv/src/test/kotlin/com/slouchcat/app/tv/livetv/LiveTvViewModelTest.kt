@@ -43,7 +43,10 @@ class LiveTvViewModelTest {
         clock = { testScheduler.currentTime },
     ).also { runCurrent() }
 
-    private fun channels() = ApiResult.Ok(listOf(LiveChannel(3, "Das Erste")))
+    private fun channels() = ApiResult.Ok(listOf(channel(3, "Das Erste", 1)))
+
+    private fun channel(id: Long, name: String, number: Int) =
+        LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false)
 
     @Test
     fun leavingBeforeTheListAnswersStartsNothingUntilTheReturn() = runTest(dispatcher) {

@@ -56,7 +56,11 @@ class LiveTvScreenTest {
     private val remote = pages.remote
     private val audio = TestAudio()
     private val player = FakeLiveTvPlayer()
-    private var channels: ApiResult<List<LiveChannel>> = ApiResult.Ok(listOf(LiveChannel(3, "Das Erste"), LiveChannel(5, "ZDF")))
+    private var channels: ApiResult<List<LiveChannel>> = ApiResult.Ok(listOf(channel(3, "Das Erste", 1), channel(5, "ZDF", 2)))
+
+    private fun channel(id: Long, name: String, number: Int) =
+        LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false)
+
     private var asked = 0
 
     /** Holds the channel list back until it completes. */
@@ -225,7 +229,7 @@ class LiveTvScreenTest {
         pages.waitFor(s(R.string.liveTv_disturbed))
         remote.assertFocused(s(R.string.liveTv_retry))
         remote.assertEveryControlReachable()
-        channels = ApiResult.Ok(listOf(LiveChannel(5, "ZDF")))
+        channels = ApiResult.Ok(listOf(channel(5, "ZDF", 2)))
         remote.ok()
         idle(FRAME)
         assertEquals(listOf("https://media.example.test/api/v1/live/channels/5/stream"), player.opens)

@@ -18,6 +18,12 @@ const sources: LiveSource[] = [
     channelId: 11,
     state: 'receiving',
     createdAt: '2026-12-10T10:00:00Z',
+    slots: 1,
+    slotsInUse: 1,
+    lockSeconds: 0,
+    channelCount: 1,
+    onlyAtHome: false,
+    userAgent: 'Slouchcat/1.59.0',
   },
   {
     id: 2,
@@ -28,6 +34,12 @@ const sources: LiveSource[] = [
     state: 'disturbed',
     problem: 'auth_rejected',
     createdAt: '2026-12-10T11:00:00Z',
+    slots: 1,
+    slotsInUse: 0,
+    lockSeconds: 0,
+    channelCount: 1,
+    onlyAtHome: false,
+    userAgent: 'Slouchcat/1.59.0',
   },
 ];
 

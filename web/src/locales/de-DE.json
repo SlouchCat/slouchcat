@@ -872,5 +872,8 @@
     "search": {
       "hitsFor": "{{hits}} für „{{query}}“"
     }
+  },
+  "liveTv": {
+    "guideClose": "Programmführer schließen"
   }
 }
