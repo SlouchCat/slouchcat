@@ -370,14 +370,16 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
               </AriaButton>
             </span>
           </div>
-          <DataTable
-            caption={t('admin.tv.channels.caption')}
-            columns={columns}
-            rows={list}
-            rowKey={(channel) => String(channel.id)}
-            layout="fixed"
-            virtual
-          />
+          <div className={styles.channelsTable}>
+            <DataTable
+              caption={t('admin.tv.channels.caption')}
+              columns={columns}
+              rows={list}
+              rowKey={(channel) => String(channel.id)}
+              layout="fixed"
+              virtual
+            />
+          </div>
         </>
       )}
       {editing && (

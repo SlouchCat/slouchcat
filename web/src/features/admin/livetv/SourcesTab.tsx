@@ -389,13 +389,15 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
       ) : list.length === 0 ? (
         !sources.isError && <Text tone="secondary">{t('admin.tv.empty')}</Text>
       ) : (
-        <DataTable
-          caption={t('admin.tv.list')}
-          columns={columns}
-          rows={list}
-          rowKey={(source) => String(source.id)}
-          layout="fixed"
-        />
+        <div className={styles.sourcesTable}>
+          <DataTable
+            caption={t('admin.tv.list')}
+            columns={columns}
+            rows={list}
+            rowKey={(source) => String(source.id)}
+            layout="fixed"
+          />
+        </div>
       )}
       {granting && (
         <GrantDialog
