@@ -29,8 +29,8 @@ const FAILURES = [
   'account_expired',
 ] as const;
 
-/** Codes that are no failure of the address: a busy login, sandbox mode, too many checks. */
-const WAITS = ['live_slots_busy', 'sandbox', 'live_too_many_requests'] as const;
+/** Codes that are no failure of the address: a busy login, too many checks. */
+const WAITS = ['live_slots_busy', 'live_too_many_requests'] as const;
 
 const isOneOf = <T extends string>(list: readonly T[], code: string): code is T =>
   (list as readonly string[]).includes(code);

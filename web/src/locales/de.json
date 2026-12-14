@@ -7190,8 +7190,7 @@
           "action": "Prüfen",
           "label": "{{name}} prüfen",
           "queued": "«{{name}}» wird geprüft, sobald ein Empfangsplatz frei ist.",
-          "running": "«{{name}}» wird jetzt geprüft.",
-          "sandbox": "Im Testbetrieb ohne Empfangsplätze prüft Slouchcat keine Sender (SLOUCHCAT_SANDBOX_LIVE_SLOTS)."
+          "running": "«{{name}}» wird jetzt geprüft."
         }
       },
       "settings": {
@@ -7235,7 +7234,6 @@
         "login_failed": "Anmeldung fehlgeschlagen: Der Anbieter lehnt Benutzer oder Passwort ab.",
         "account_expired": "Abgelaufen: Der Zugang beim Anbieter ist abgelaufen.",
         "live_slots_busy": "Alle Empfangsplätze belegt: Die Adresse lässt sich prüfen, sobald ein Platz frei ist.",
-        "sandbox": "Testbetrieb ohne Empfangsplätze: Der Server prüft Adressen erst, wenn SLOUCHCAT_SANDBOX_LIVE_SLOTS Plätze erlaubt.",
         "live_too_many_requests": "Zu viele Prüfungen: In einer Minute geht es wieder.",
         "needs": "Nach dem Hinzufügen fragt Slouchcat nach der Freigabe für {{what}}.",
         "needsBoth": "Nach dem Hinzufügen fragt Slouchcat nach der Freigabe für {{groups}} und {{addresses}}.",
@@ -7363,7 +7361,6 @@
         "foundTitle": "Xtream-Zugang erkannt",
         "found": "Server {{server}}, Benutzer {{username}}. Das Passwort aus der Adresse übernimmt der Server beim Hinzufügen; es wird nie mehr angezeigt.",
         "discard": "Verwerfen",
-        "sandbox": "Testbetrieb ohne Empfangsplätze: Der Server meldet sich erst beim Anbieter an, wenn SLOUCHCAT_SANDBOX_LIVE_SLOTS Plätze erlaubt.",
         "check": "Anmeldung prüfen",
         "checkLabel": "Anmeldung von {{name}} prüfen",
         "user": "Benutzer {{username}}",
