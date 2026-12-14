@@ -384,7 +384,13 @@ func (rc *reception) run() {
 	if !errors.Is(err, errStopped) {
 		p = classify(err)
 		rc.setState(stateDisturbed, p)
-		rc.log.Warn("live reception disturbed", "problem", string(p), "err", rc.scrub(err.Error()))
+		attrs := []any{"problem", string(p), "err", rc.scrub(err.Error())}
+		var nt *notTSError
+		if errors.As(err, &nt) {
+			// What the source sent instead, as a computed class and a count, never its bytes.
+			attrs = append(attrs, "content", nt.content, "received_bytes", nt.received)
+		}
+		rc.log.Warn("live reception disturbed", attrs...)
 	}
 	rc.mu.Lock()
 	rc.ending = true
@@ -498,9 +504,19 @@ func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 	f := feeder{ring: rc.ring, checker: ts.NewChecker()}
 	buf := make([]byte, readChunk)
 	arrived := false
+	// head and received tell what an answer without a packet grid was (notTSError).
+	head := make([]byte, 0, contentHead)
+	var received int64
+	notTS := func(err error) error {
+		return &notTSError{err: err, content: contentClass(head, received), received: received}
+	}
 	for {
 		n, err := body.Read(buf)
 		if n > 0 {
+			received += int64(n)
+			if !f.aligner.Locked() && len(head) < contentHead {
+				head = append(head, buf[:min(n, contentHead-len(head))]...)
+			}
 			passed, ferr := f.feed(buf[:n])
 			if f.learned {
 				f.learned = false
@@ -516,6 +532,9 @@ func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 				}
 			}
 			if ferr != nil {
+				if errors.Is(ferr, ts.ErrNotMPEGTS) {
+					ferr = notTS(ferr)
+				}
 				return f.started, ferr
 			}
 		}
@@ -527,7 +546,7 @@ func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 				return f.started, err // a group without data is no answer of another kind (8.5)
 			case !f.aligner.Locked():
 				// A source that ends before a packet grid answered with something else.
-				return f.started, fmt.Errorf("%w: %w", ts.ErrNotMPEGTS, err)
+				return f.started, notTS(fmt.Errorf("%w: %w", ts.ErrNotMPEGTS, err))
 			case errors.Is(err, io.EOF):
 				return f.started, errors.New("live: the source closed the stream")
 			}

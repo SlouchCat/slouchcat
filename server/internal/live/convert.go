@@ -97,6 +97,11 @@ func (s *Service) startConversionLocked(ch *channel) *conversion {
 	cv := &conversion{gone: make(chan struct{})}
 	cv.c = compat.New(func(ctx context.Context) (compat.Process, error) { return start(ctx, in) }, s.conversionInput(ch.id), s.now)
 	sc := s.receiverLocked(ch).sc
+	cv.c.OnCrash(func(err error) {
+		// ffmpeg reads only pipes, so its error output names no address; it still goes through
+		// the scrubber of the source (K31-S-01).
+		s.log.Warn("live conversion crashed", "channel_id", ch.id, "err", sc.text(err.Error()))
+	})
 	cv.rc = newReception(nil, s.log, sc.text, func(pr problem) {
 		s.mu.Lock()
 		if s.convs[ch.id] == cv {
