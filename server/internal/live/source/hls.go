@@ -127,7 +127,7 @@ func (h *HLS) Open(ctx context.Context) (io.ReadCloser, error) {
 	if closed {
 		return nil, ErrClosed
 	}
-	media, pl, err := h.mediaPlaylist(ctx)
+	media, base, pl, err := h.mediaPlaylist(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -136,57 +136,65 @@ func (h *HLS) Open(ctx context.Context) (io.ReadCloser, error) {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	pr, pw := io.Pipe()
-	s := &hlsStream{h: h, ctx: ctx, cancel: cancel, media: media, pr: pr, pw: pw, lastSeq: -1, target: pl.target}
+	s := &hlsStream{h: h, ctx: ctx, cancel: cancel, media: media, base: base, pr: pr, pw: pw, lastSeq: -1, target: pl.target}
 	go s.run(pl)
 	return s, nil
 }
 
 // mediaPlaylist fetches the playlist at the address; for a master playlist it picks the best
-// variant and fetches its media playlist.
-func (h *HLS) mediaPlaylist(ctx context.Context) (*url.URL, *hlsPlaylist, error) {
-	base, _ := url.Parse(h.address)
-	pl, err := h.playlist(ctx, base)
+// variant and fetches its media playlist. media is the address the media playlist is asked at (and
+// asked again at every reload); base is where it was answered from, after redirects, against which
+// its relative addresses resolve (RFC 8216 section 4.1, RFC 3986 section 5.1.3). The variant
+// resolves against where the master playlist was answered from.
+func (h *HLS) mediaPlaylist(ctx context.Context) (media, base *url.URL, pl *hlsPlaylist, err error) {
+	addr, _ := url.Parse(h.address)
+	pl, final, err := h.playlist(ctx, addr)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if !pl.master {
-		return base, pl, nil
+		return addr, final, pl, nil
 	}
 	v, err := pl.bestVariant()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	media, err := base.Parse(v)
+	media, err = final.Parse(v)
 	if err != nil || (media.Scheme != "http" && media.Scheme != "https") {
-		return nil, nil, ErrHLSPlaylist
+		return nil, nil, nil, ErrHLSPlaylist
 	}
-	mpl, err := h.playlist(ctx, media)
+	mpl, mfinal, err := h.playlist(ctx, media)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if mpl.master {
-		return nil, nil, ErrHLSPlaylist
+		return nil, nil, nil, ErrHLSPlaylist
 	}
-	return media, mpl, nil
+	return media, mfinal, mpl, nil
 }
 
-// playlist fetches and parses the playlist at u.
-func (h *HLS) playlist(ctx context.Context, u *url.URL) (*hlsPlaylist, error) {
+// playlist fetches and parses the playlist at u; final is where it was answered from.
+func (h *HLS) playlist(ctx context.Context, u *url.URL) (*hlsPlaylist, *url.URL, error) {
 	ctx, cancel := context.WithTimeout(ctx, hlsPlaylistTimeout)
 	defer cancel()
-	b, err := h.get(ctx, u.String(), MaxHLSPlaylist)
+	b, final, err := h.get(ctx, u.String(), MaxHLSPlaylist)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return parseHLS(b)
+	pl, err := parseHLS(b)
+	if err != nil {
+		return nil, nil, err
+	}
+	return pl, final, nil
 }
 
-// get fetches u and returns its body, at most limit bytes (ErrHLSLimit beyond). Errors name the
-// address only by scheme and host.
-func (h *HLS) get(ctx context.Context, u string, limit int64) ([]byte, error) {
+// get fetches u and returns its body, at most limit bytes (ErrHLSLimit beyond), and the address
+// that answered after redirects. Errors name an address only by scheme and host (netguard.Clean),
+// also the address of a redirect target.
+func (h *HLS) get(ctx context.Context, u string, limit int64) ([]byte, *url.URL, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return nil, netguard.Clean(err)
+		return nil, nil, netguard.Clean(err)
 	}
 	if h.userAgent != "" {
 		req.Header.Set("User-Agent", h.userAgent)
@@ -197,23 +205,24 @@ func (h *HLS) get(ctx context.Context, u string, limit int64) ([]byte, error) {
 		if errors.As(err, &ue) && ue.Err != nil && strings.Contains(ue.Err.Error(), "Location header") {
 			ue.Err = errRedirectTarget
 		}
-		return nil, netguard.Clean(err)
+		return nil, nil, netguard.Clean(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
-		return nil, ErrAuthRejected
+		return nil, nil, ErrAuthRejected
 	case resp.StatusCode < 200 || resp.StatusCode >= 300:
-		return nil, &StatusError{Code: resp.StatusCode}
+		return nil, nil, &StatusError{Code: resp.StatusCode}
 	}
 	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, fmt.Errorf("hls read: %w", netguard.Clean(err))
+		return nil, nil, fmt.Errorf("hls read: %w", netguard.Clean(err))
 	}
 	if int64(len(b)) > limit {
-		return nil, ErrHLSLimit
+		return nil, nil, ErrHLSLimit
 	}
-	return b, nil
+	final := *resp.Request.URL // the last request of the redirects
+	return b, &final, nil
 }
 
 // hlsStream is one reception of an HLS source: run fetches into the pipe, Read reads from it.
@@ -221,7 +230,8 @@ type hlsStream struct {
 	h      *HLS
 	ctx    context.Context
 	cancel context.CancelFunc
-	media  *url.URL
+	media  *url.URL // the address of the media playlist, asked again at every reload
+	base   *url.URL // where the media playlist was last answered from: its relative addresses resolve against it
 	pr     *io.PipeReader
 	pw     *io.PipeWriter
 
@@ -282,10 +292,11 @@ func (s *hlsStream) loop(pl *hlsPlaylist) error {
 		case <-t.C:
 		}
 		s.lastFetch = time.Now()
-		next, err := s.h.playlist(s.ctx, s.media)
+		next, final, err := s.h.playlist(s.ctx, s.media)
 		if err != nil {
 			return err
 		}
+		s.base = final
 		if next.master {
 			return ErrHLSPlaylist
 		}
@@ -322,12 +333,12 @@ func (s *hlsStream) handOn(pl *hlsPlaylist) error {
 // segment fetches one segment, checks its content and hands it on. A segment that is gone (404,
 // 410) is skipped: the gap counter of the reception sees it.
 func (s *hlsStream) segment(seg hlsSegment) error {
-	u, err := s.media.Parse(seg.uri)
+	u, err := s.base.Parse(seg.uri)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		return ErrHLSPlaylist
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, hlsSegmentTimeout)
-	b, err := s.h.get(ctx, u.String(), MaxHLSSegment)
+	b, _, err := s.h.get(ctx, u.String(), MaxHLSSegment)
 	cancel()
 	var se *StatusError
 	if errors.As(err, &se) && (se.Code == http.StatusNotFound || se.Code == http.StatusGone) {
@@ -366,12 +377,12 @@ func (s *hlsStream) startRepack(mapURI string) error {
 	if err := s.endRepack(); err != nil {
 		return err
 	}
-	u, err := s.media.Parse(mapURI)
+	u, err := s.base.Parse(mapURI)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		return ErrHLSPlaylist
 	}
 	ctx, cancel := context.WithTimeout(s.ctx, hlsSegmentTimeout)
-	init, err := s.h.get(ctx, u.String(), MaxHLSSegment)
+	init, _, err := s.h.get(ctx, u.String(), MaxHLSSegment)
 	cancel()
 	if err != nil {
 		return s.ctxErr(err)
