@@ -108,9 +108,6 @@ func (s *Service) ServeHLSPlaylist(w http.ResponseWriter, r *http.Request, sessi
 		return err
 	}
 	pk := playerOf(r, session)
-	if err := s.players.allow(pk, s.now()); err != nil {
-		return err
-	}
 	ctx := r.Context()
 	b, err := s.browserFor(ctx, pk, ch, session)
 	if err != nil {
@@ -195,15 +192,21 @@ func (s *Service) admitBrowser(r *http.Request, session model.Session, channelID
 }
 
 // browserFor returns the running browser of the player on the channel, or admits a new one; a
-// browser of the player on another channel ends (the newest request wins, 6.4).
+// browser of the player on another channel ends (the newest request wins, 6.4). Only a request that
+// starts or switches counts toward the requests of the player (6.4 point 4, K31-S-07): the playlist
+// reloads of a running browser are no fetch of a channel, and a source with short groups of
+// pictures makes the browser reload several times a second.
 func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, session model.Session) (*browser, error) {
 	s.hmu.Lock()
 	cur := s.browsers[pk]
 	s.hmu.Unlock()
+	if cur != nil && cur.ch.id == ch.id && cur.alive() {
+		return cur, nil
+	}
+	if err := s.players.allow(pk, s.now()); err != nil {
+		return nil, err // counted before the running browser of another channel ends, as before
+	}
 	if cur != nil {
-		if cur.ch.id == ch.id && cur.alive() {
-			return cur, nil
-		}
 		cur.cancel()
 	}
 	if err := s.admissible(ch); err != nil {
