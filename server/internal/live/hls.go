@@ -114,10 +114,13 @@ func (s *Service) ServeHLSPlaylist(w http.ResponseWriter, r *http.Request, sessi
 		return ended(r, ctx, err)
 	}
 	body, err := s.playlistOf(ctx, b)
+	// The viewer rule runs from every playlist request, also from one that ended before it had a
+	// playlist (the player went during the cold start): nothing else ends a browser that never got
+	// one, and it would hold its conversion and receptions for good.
+	b.touch()
 	if err != nil {
 		return ended(r, ctx, err)
 	}
-	b.touch()
 	h := w.Header()
 	h.Set("Content-Type", "application/vnd.apple.mpegurl")
 	h.Set("Cache-Control", "no-store")

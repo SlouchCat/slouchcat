@@ -1,6 +1,7 @@
 package live
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,7 +13,9 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/compat"
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/transcode"
 )
 
 // hlsCall is one request of the browser: what (index.m3u8, init/<gen>, seg/<n>) for a player.
@@ -290,4 +293,100 @@ func TestSandboxLiveBrowser(t *testing.T) {
 			t.Fatalf("%d connections, %d processes in sandbox mode", e.opens(), run.starts())
 		}
 	})
+}
+
+// gatedRunner starts conversion processes that give their first segment only once the gate
+// opens, as an ffmpeg that needs a few seconds for it.
+type gatedRunner struct {
+	fakeRunner
+	gate chan struct{}
+}
+
+type gatedProc struct {
+	*echoProc
+	gate chan struct{}
+}
+
+func (p gatedProc) Next() (transcode.LiveSegment, error) {
+	select {
+	case <-p.gate:
+	case <-p.ended:
+	}
+	return p.echoProc.Next()
+}
+
+func (g *gatedRunner) start(ctx context.Context, in transcode.LiveCompatInput) (compat.Process, error) {
+	p, err := g.fakeRunner.start(ctx, in)
+	return gatedProc{p.(*echoProc), g.gate}, err
+}
+
+// TestHLSAbandonedPlaylist (5.8, 5.11): a playlist request that ends before it has a playlist
+// leaves nothing behind. The player asks for channel 3 and switches on at once, then leaves the
+// page while the conversion of channel 4 has no segment yet; another player gives up on channel 5
+// whose conversion has none within the cold start. The segments come afterwards.
+// Without a further request no browser, viewer, conversion or reception is left after the viewer
+// rule (and, without sandbox mode, the linger).
+func TestHLSAbandonedPlaylist(t *testing.T) {
+	for _, sandbox := range []bool{true, false} {
+		t.Run("sandbox="+strconv.FormatBool(sandbox), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				run := &gatedRunner{gate: make(chan struct{})}
+				e := newEnv(t, false, WithSandbox(sandbox), WithCompat(run.start))
+				e.seedViewer() // the recheck finds the login session and its rights
+				e.start()
+				e.feed()
+				ch := e.insertChannels(model.LiveSourceMulticast, 0, 5, 1)
+				viewer := viewerSession(1, 1, 10)
+				call := func(id int64, player string) (context.CancelFunc, chan error) {
+					ctx, cancel := context.WithCancel(t.Context())
+					r := httptest.NewRequestWithContext(ctx, http.MethodGet,
+						"/api/v1/live/channels/"+strconv.FormatInt(id, 10)+"/hls/index.m3u8", nil)
+					r.Header.Set(playerHeader, player)
+					done := make(chan error, 1)
+					go func() { done <- e.s.ServeHLSPlaylist(httptest.NewRecorder(), r, viewer, id) }()
+					return cancel, done
+				}
+
+				cancel3, done3 := call(ch[2], "tab-1")
+				cancel3()
+				if err := <-done3; err != nil {
+					t.Fatalf("channel 3 after the player went: %v", err)
+				}
+				cancel4, done4 := call(ch[3], "tab-1")
+				time.Sleep(time.Second)
+				e.s.hmu.Lock()
+				b := e.s.browsers[playerKey{sessionID: viewer.ID, player: "tab-1"}]
+				e.s.hmu.Unlock()
+				if b == nil || b.ch.id != ch[3] {
+					t.Fatal("channel 4 is not waiting for its first segment")
+				}
+				cancel4()
+				if err := <-done4; err != nil {
+					t.Fatalf("channel 4 after the player went: %v", err)
+				}
+				if _, done5 := call(ch[4], "tab-2"); !errors.Is(<-done5, model.ErrLiveNoSignal) {
+					t.Fatal("channel 5 without a segment within the cold start: want ErrLiveNoSignal")
+				}
+				close(run.gate)
+
+				time.Sleep(hlsTargets*time.Second + 2*time.Minute)
+				settle()
+				e.s.hmu.Lock()
+				browsers := len(e.s.browsers)
+				e.s.hmu.Unlock()
+				e.s.mu.Lock()
+				convs, recs := len(e.s.convs), len(e.s.recs)
+				e.s.mu.Unlock()
+				p, _ := e.s.ActiveStreams(10, 1)
+				if browsers != 0 || convs != 0 || recs != 0 || p != 0 {
+					t.Fatalf("left: %d browsers, %d conversions, %d receptions, %d streams", browsers, convs, recs, p)
+				}
+				for i, proc := range run.procs {
+					if !proc.isClosed() {
+						t.Errorf("process %d still runs", i+1)
+					}
+				}
+			})
+		})
+	}
 }
