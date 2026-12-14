@@ -208,8 +208,8 @@ func (s *Service) SearchEpgChannels(ctx context.Context, query string, sourceID 
 	return out, nil
 }
 
-// RefreshEpg answers refreshLiveEpg: the administrator's button starts live.epg.load (in sandbox
-// mode also the xmltv.php of a login, B.20); the answer comes before it ends.
+// RefreshEpg answers refreshLiveEpg: the administrator's button starts live.epg.load; the answer
+// comes before it ends.
 func (s *Service) RefreshEpg(ctx context.Context) error {
 	if s.o.queue != nil {
 		if _, err := enqueueEpgLoad(ctx, s.o.queue, sourcesSyncPriority+1, true); err != nil {

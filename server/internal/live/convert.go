@@ -118,9 +118,6 @@ func (s *Service) startConversionLocked(ch *channel) *conversion {
 	})
 	cv.rc.open = cv.open
 	cv.rc.linger = s.lingerLocked(ch)
-	if s.o.sandbox {
-		cv.rc.rejoinAfter = 0
-	}
 	s.convs[ch.id] = cv
 	cv.c.Start()
 	return cv
@@ -131,7 +128,7 @@ func (s *Service) startConversionLocked(ch *channel) *conversion {
 // conversions: zapping in the browser need not start a process at every step. The returned
 // function gives them back.
 func (s *Service) holdConversions(ch *channel, ids []int64) func() {
-	if ch.kind != model.LiveSourceMulticast || s.o.sandbox {
+	if ch.kind != model.LiveSourceMulticast {
 		return func() {}
 	}
 	var held []*viewer

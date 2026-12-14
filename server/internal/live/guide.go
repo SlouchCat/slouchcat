@@ -132,9 +132,8 @@ type guideLoad struct {
 // «unchanged»: nothing is read), spooled within the limits, read as a stream. The channels of
 // the file are stored, the channels are mapped (13.3), and the programmes of the mapped enabled
 // channels are replaced per channel in small transactions (K31-N-07). A failed download changes
-// nothing that is stored. In sandbox mode the xmltv.php of an Xtream login carries the
-// credentials and runs only on the administrator's button (byHand, plan B.20); a run without it
-// skips those sources and ends with model.ErrSandbox. The error names source ids and classes only.
+// nothing that is stored. byHand (the administrator's button) fetches anew. Sandbox mode changes
+// nothing here (decision of 14 December 2026). The error names source ids and classes only.
 func (s *Service) LoadGuides(ctx context.Context, byHand bool) error {
 	s.guideMu.Lock()
 	defer s.guideMu.Unlock()
@@ -143,7 +142,6 @@ func (s *Service) LoadGuides(ctx context.Context, byHand bool) error {
 		return fmt.Errorf("live: list guides: %w", err)
 	}
 	now := s.now()
-	skipped := false
 	var failed []string
 	var loads []*guideLoad
 	defer func() {
@@ -152,10 +150,6 @@ func (s *Service) LoadGuides(ctx context.Context, byHand bool) error {
 		}
 	}()
 	for _, r := range rows {
-		if r.ParentKind == model.LiveSourceXtream && s.o.sandbox && !byHand {
-			skipped = true
-			continue
-		}
 		l, err := s.fetchGuide(ctx, r, now, byHand)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -203,9 +197,6 @@ func (s *Service) LoadGuides(ctx context.Context, byHand bool) error {
 	s.refreshNowNext(ctx)
 	if len(failed) > 0 {
 		return fmt.Errorf("live: %d programme sources not loaded (%s)", len(failed), strings.Join(failed, ", "))
-	}
-	if skipped {
-		return model.ErrSandbox
 	}
 	return nil
 }

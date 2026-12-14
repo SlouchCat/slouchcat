@@ -59,12 +59,8 @@ const checkHold = 10 * time.Second
 // checkMulticast receives the first watchable channel of a multicast source after its grant, over a
 // reception slot taken like a probe, without a viewer (8.5, 5.6), so the administration names a fault of 8.5 without
 // anyone watching. The reception is held for checkHold, then it lingers and ends like a neighbour.
-// SlouchCat changes nothing at the router, firewall or host (K31-F-33). Not in sandbox mode
-// (5.11 point 1: nothing without a viewer).
+// SlouchCat changes nothing at the router, firewall or host (K31-F-33).
 func (s *Service) checkMulticast(sourceID int64) {
-	if s.o.sandbox {
-		return
-	}
 	cat := s.cat.Load()
 	var ch *channel
 	for _, c := range cat.order {

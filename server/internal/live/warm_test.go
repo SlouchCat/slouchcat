@@ -176,8 +176,8 @@ func TestKeepWarmGivesWay(t *testing.T) {
 }
 
 // TestLinger is K31-F-23: switching back and forth between two channels, the switch back is
-// warm (no new connection); after the linger nothing is left. A login with one slot and sandbox
-// mode have no linger (7.3, B.11).
+// warm (no new connection); after the linger nothing is left. A login with one slot has no
+// linger (7.3).
 func TestLinger(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newEnv(t, false)
@@ -209,24 +209,6 @@ func TestLinger(t *testing.T) {
 		settle()
 		if e.s.warm(one[0]) {
 			t.Fatal("a login with one slot lingers")
-		}
-	})
-	synctest.Test(t, func(t *testing.T) {
-		e := newEnv(t, false, WithSandbox(true), WithSandboxLiveSlots(4))
-		e.start()
-		e.feed()
-		ch := e.insertChannels(model.LiveSourceList, 2, 1, 1, 0)
-		time.Sleep(keepWarmEvery)
-		settle()
-		if e.opens() != 0 {
-			t.Fatal("kept warm in sandbox mode")
-		}
-		f := e.fetch(viewerSession(1, 1, 10), ch[0])
-		f.waitData(t)
-		f.stop(t)
-		settle()
-		if e.s.warm(ch[0]) {
-			t.Fatal("linger in sandbox mode")
 		}
 	})
 }

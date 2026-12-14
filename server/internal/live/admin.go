@@ -235,7 +235,7 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 		return model.LiveSource{}, (&model.ValidationError{}).Add("xtream", "invalid_value") // the kind does not change
 	}
 	if in.Xtream != nil {
-		// New login fields log in first (409 sandbox in sandbox mode); the other fields follow.
+		// New login fields log in first; the other fields follow.
 		if err := s.updateXtreamLogin(ctx, old, in); err != nil {
 			return model.LiveSource{}, err
 		}

@@ -197,7 +197,7 @@ func TestProbe(t *testing.T) {
 }
 
 // TestProbeTakesASlot (B.17): the probe of an http(s) address takes a slot of its login: busy
-// while a viewer holds the one slot, refused in sandbox mode without slots, and free again after.
+// while a viewer holds the one slot, and free again after.
 func TestProbeTakesASlot(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newEnv(t, false)
@@ -219,12 +219,6 @@ func TestProbeTakesASlot(t *testing.T) {
 			t.Fatalf("probe with the slot free: %v", err)
 		}
 	})
-	sb := newEnv(t, false, WithSandbox(true))
-	sb.start()
-	sb.answer()
-	if _, err := sb.s.Probe(t.Context(), model.Session{Account: model.Account{ID: 7}}, testAddress(2)); !errors.Is(err, model.ErrSandbox) {
-		t.Fatalf("sandbox probe: %v", err)
-	}
 }
 
 // TestListFile (B.19): a list from a file has no address and no sync; a new version is synced by

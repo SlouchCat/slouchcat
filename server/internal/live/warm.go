@@ -37,10 +37,10 @@ func (s *Service) setWarm(linger time.Duration, maxWarm int) {
 	s.keepWarm()
 }
 
-// lingerLocked is the linger of a new reception of the channel: none in sandbox mode (5.11 point
-// 1) and none for a login with a single slot (7.3).
+// lingerLocked is the linger of a new reception of the channel: none for a login with a single
+// slot (7.3).
 func (s *Service) lingerLocked(c *channel) time.Duration {
-	if s.o.sandbox || singleSlot(s.cat.Load().logins[c.login]) {
+	if singleSlot(s.cat.Load().logins[c.login]) {
 		return 0
 	}
 	return s.linger
@@ -107,22 +107,19 @@ func (s *Service) balance() {
 }
 
 // keepWarm brings the kept-warm channels in line with the catalog (7.2 point 2): per login at most
-// its slots minus one, none on a login with one slot (7.3), none in sandbox mode (5.11 point 1),
-// within the limit of warm channels. A channel that cannot start now (the slots, the hold after
+// its slots minus one, none on a login with one slot (7.3), within the limit of warm channels. A channel that cannot start now (the slots, the hold after
 // a start, a final problem) is tried again by the next run, every keepWarmEvery.
 func (s *Service) keepWarm() {
 	cat := s.cat.Load()
 	allowed := map[int64]bool{}
 	perLogin := map[loginKey]int{}
-	if !s.o.sandbox {
-		for _, c := range cat.order {
-			sp := cat.logins[c.login]
-			if !c.keepWarm || c.unplayable != "" || singleSlot(sp) || perLogin[c.login] >= sp.capacity-1 {
-				continue
-			}
-			perLogin[c.login]++
-			allowed[c.id] = true
+	for _, c := range cat.order {
+		sp := cat.logins[c.login]
+		if !c.keepWarm || c.unplayable != "" || singleSlot(sp) || perLogin[c.login] >= sp.capacity-1 {
+			continue
 		}
+		perLogin[c.login]++
+		allowed[c.id] = true
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -146,7 +143,7 @@ func (s *Service) keepWarm() {
 		}
 		rc, err := s.startLocked(c, rt, forWarm)
 		if err != nil {
-			if !errors.Is(err, errSlotsBusy) && !errors.Is(err, errRestartHold) && !errors.Is(err, model.ErrSandbox) {
+			if !errors.Is(err, errSlotsBusy) && !errors.Is(err, errRestartHold) {
 				s.log.Debug("live channel not kept warm", "channel_id", c.id, "err", rt.sc.text(err.Error()))
 			}
 			continue
@@ -164,7 +161,7 @@ func (s *Service) keepWarm() {
 func (s *Service) holdNeighbours(ch *channel, ids ...int64) func() {
 	cat := s.cat.Load()
 	sp := cat.logins[ch.login]
-	if s.o.sandbox || ch.kind != model.LiveSourceMulticast || sp == nil || sp.limited {
+	if ch.kind != model.LiveSourceMulticast || sp == nil || sp.limited {
 		return func() {}
 	}
 	var held []*reception

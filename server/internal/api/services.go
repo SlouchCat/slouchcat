@@ -737,8 +737,8 @@ type LiveService interface {
 	ListChannels(ctx context.Context, r *http.Request, session model.Session) ([]model.LiveChannel, error)
 	// ServeStream answers getLiveChannelStream. Before the first byte it writes nothing and returns
 	// the refusal for the handler to map: model.ErrNotFound (no right, unknown or disabled channel,
-	// a cookie request from another site), model.ErrLiveSlotsBusy, model.ErrSandbox,
-	// *model.WatchLimitError, *model.StreamLimitError, model.ErrLiveNoSignal. Once admitted it
+	// a cookie request from another site), model.ErrLiveSlotsBusy, *model.WatchLimitError,
+	// *model.StreamLimitError, model.ErrLiveNoSignal. Once admitted it
 	// writes the status, the headers and the stream itself and returns nil when the response ends.
 	ServeStream(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64) error
 	// Enabled reports SessionInfo.liveTv: the right of the account and of the active profile and at
@@ -763,8 +763,8 @@ type LiveService interface {
 	// Viewers. The binary handlers check like ServeStream (404 when a check of 5.8 fails) and
 	// write the answer themselves once admitted.
 	// ServeHLSPlaylist answers getLiveHlsPlaylist: model.ErrNotFound, model.ErrLiveSlotsBusy (also
-	// *model.LiveSlotsBusyError), model.ErrSandbox, *model.WatchLimitError,
-	// *model.StreamLimitError, model.ErrLiveConversionsBusy, model.ErrLiveNotPlayable,
+	// *model.LiveSlotsBusyError), *model.WatchLimitError, *model.StreamLimitError,
+	// model.ErrLiveConversionsBusy, model.ErrLiveNotPlayable,
 	// model.ErrLiveTooManyRequests, model.ErrLiveNoSignal (package 4).
 	ServeHLSPlaylist(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64) error
 	// ServeHLSInit answers getLiveHlsInit; an unknown generation is model.ErrNotFound (package 4).
@@ -786,7 +786,7 @@ type LiveService interface {
 	// Administration (x-visibility admin). session is the administrator's, for the rate limit and
 	// the log of a probe and for who decided a grant.
 	// Probe tells what an input is without storing it: *model.LiveProbeError,
-	// *model.ValidationError (address), model.ErrLiveSlotsBusy, model.ErrSandbox,
+	// *model.ValidationError (address), model.ErrLiveSlotsBusy,
 	// model.ErrLiveTooManyRequests after 10 probes a minute (package 3, Xtream and HLS 5, guide 6).
 	Probe(ctx context.Context, session model.Session, address string) (model.LiveProbe, error)
 	// CreateSourceFile stores a list from an uploaded file; *model.ValidationError (name, file),
@@ -795,7 +795,7 @@ type LiveService interface {
 	// UpdateSourceFile syncs a list from a file with a new version; model.ErrNotFound,
 	// *model.ValidationError (file not_a_file_source), *model.LiveProbeError (package 3).
 	UpdateSourceFile(ctx context.Context, sourceID int64, in model.LiveSourceFile) (model.LiveSyncResult, error)
-	// RefreshSource syncs a list or a login by hand; model.ErrNotFound, model.ErrSandbox,
+	// RefreshSource syncs a list or a login by hand; model.ErrNotFound,
 	// *model.LiveProbeError (not_syncable answers 409) (package 3, Xtream 5).
 	RefreshSource(ctx context.Context, sourceID int64, force bool) (model.LiveSyncResult, error)
 	// ListAdminChannels lists every channel by number, then id, narrowed by filter (package 3,
@@ -834,7 +834,7 @@ type LiveService interface {
 	Status(ctx context.Context) (model.LiveStatus, error)
 	// EndViewer ends the stream of a viewer; model.ErrNotFound (package 8).
 	EndViewer(ctx context.Context, viewerID int64) error
-	// CheckChannel queues a check of a channel; model.ErrNotFound, model.ErrSandbox (package 8).
+	// CheckChannel queues a check of a channel; model.ErrNotFound (package 8).
 	CheckChannel(ctx context.Context, channelID int64) (model.LiveChannelCheck, error)
 
 	// Session hooks, called where the radio's are (logout, profile switch, a removed device, a

@@ -22,8 +22,9 @@
 //   - live: in a package below internal/live only, every call of Do, Get and Head of *http.Client
 //     and of the package-level client, of RoundTrip of http.RoundTripper and *http.Transport, of
 //     Dial and DialContext of *net.Dialer and of net.Dial, DialTimeout, DialTCP, DialUDP, DialIP
-//     and DialUnix, a GET too (concept 31, 5.11; ADR 0057, addendum): a reception of live TV takes
-//     a slot of the household's subscription, and the provider may count it.
+//     and DialUnix, a GET too (concept 31; ADR 0057, addenda): every request of live TV is judged.
+//     Since the decision of 14 December 2026 live TV runs in sandbox mode as in production; its
+//     sites are classed by rule 13's wording (GET: reads; the companion socket: inside).
 //     TestSandboxLiveFinderReportsNewSite injects such a reception into a live package and into
 //     another one and checks that only the first is a site.
 //

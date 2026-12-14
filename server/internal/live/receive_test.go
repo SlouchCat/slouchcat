@@ -11,7 +11,6 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
-	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
 )
 
@@ -93,7 +92,7 @@ func watch(t *testing.T, rc *reception) *viewer {
 func TestReceiveOneConnectionForManyViewers(t *testing.T) {
 	for _, n := range []int{2, 5} {
 		u, handlerDone := streamingUpstream(t)
-		sl := newSlots(false, 0)
+		sl := newSlots()
 		rc, ended, err := startReceive(t, u, sl, 1)
 		if err != nil {
 			t.Fatal(err)
@@ -157,7 +156,7 @@ func TestReceiveReleasesEverything(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			u, handlerDone := tc.upstream(t)
-			sl := newSlots(false, 0)
+			sl := newSlots()
 			rc, ended, err := startReceive(t, u, sl, 1)
 			if err != nil {
 				t.Fatal(err)
@@ -189,7 +188,7 @@ func TestReceiveNoStreamFromHTMLSource(t *testing.T) {
 		}
 	}))
 	defer u.Close()
-	sl := newSlots(false, 0)
+	sl := newSlots()
 	rc, ended, err := startReceive(t, u, sl, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -204,34 +203,24 @@ func TestReceiveNoStreamFromHTMLSource(t *testing.T) {
 	}
 }
 
-// TestSlots: one reception per HTTP login by default (5.6); in sandbox mode a total cap, 0 refusing all
-// (5.11, plan A.3 no. 9).
+// TestSlots: one reception per HTTP login by default (5.6).
 func TestSlots(t *testing.T) {
 	type step struct {
 		acquire, release int64
 		want             error
 	}
 	cases := []struct {
-		name    string
-		sandbox bool
-		cap     int
-		steps   []step
+		name  string
+		steps []step
 	}{
-		{"one per source", false, 0, []step{
+		{"one per source", []step{
 			{acquire: 1}, {acquire: 1, want: errSlotsBusy}, {acquire: 2}, {release: 1}, {acquire: 1},
 		}},
-		{"sandbox without slots", true, 0, []step{{acquire: 1, want: model.ErrSandbox}}},
-		{"sandbox cap 1 over all sources", true, 1, []step{
-			{acquire: 1}, {acquire: 2, want: errSlotsBusy}, {release: 1}, {acquire: 2},
-		}},
-		{"sandbox cap 2 keeps the source bound", true, 2, []step{
-			{acquire: 1}, {acquire: 1, want: errSlotsBusy}, {acquire: 2}, {acquire: 3, want: errSlotsBusy},
-		}},
-		{"release of a free source changes nothing", false, 0, []step{{release: 7}, {acquire: 7}, {acquire: 7, want: errSlotsBusy}}},
+		{"release of a free source changes nothing", []step{{release: 7}, {acquire: 7}, {acquire: 7, want: errSlotsBusy}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			s := newSlots(tc.sandbox, tc.cap)
+			s := newSlots()
 			for i, st := range tc.steps {
 				if st.release != 0 {
 					s.release(srcLogin(st.release))
@@ -252,8 +241,7 @@ func TestSlotsRefusedOpenNothing(t *testing.T) {
 		sl   *slots
 		want error
 	}{
-		{"sandbox without slots", newSlots(true, 0), model.ErrSandbox},
-		{"source busy", func() *slots { s := newSlots(false, 0); _ = s.acquire(srcLogin(1), forViewer); return s }(), errSlotsBusy},
+		{"source busy", func() *slots { s := newSlots(); _ = s.acquire(srcLogin(1), forViewer); return s }(), errSlotsBusy},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			u, _ := streamingUpstream(t)
@@ -343,7 +331,7 @@ func TestFirstViewerBeforeTheStart(t *testing.T) {
 	}
 	pipe := newPipeSource()
 	pipe.setFail(source.ErrAuthRejected)
-	sl := newSlots(false, 0)
+	sl := newSlots()
 	ended := make(chan problem, 1)
 	rc, err := prepare(sl, srcLogin(1), forViewer, src, pipe.open, newScrubber(address), discardLog(), func(p problem) { ended <- p })
 	if err != nil {

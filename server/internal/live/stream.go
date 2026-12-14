@@ -249,9 +249,6 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 		return nil, err
 	}
 	rc.mu.Lock()
-	if s.o.sandbox {
-		rc.rejoinAfter = 0 // 5.11 point 1: nothing without a viewer
-	}
 	rc.linger, rc.onIdle = s.lingerLocked(ch), s.balance
 	rc.onFormats = s.learnFormats(ch.id)
 	rc.mu.Unlock()

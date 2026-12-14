@@ -3,7 +3,6 @@ package live
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -64,8 +63,8 @@ func runEpgLoad(ctx context.Context, q *jobs.Queue, prio int) ([]int64, error) {
 	return []int64{id}, nil
 }
 
-// epgLoadPayload says whether the administrator started the load (refreshLiveEpg): only then
-// does an Xtream login's xmltv.php run in sandbox mode (B.20).
+// epgLoadPayload says whether the administrator started the load (refreshLiveEpg): then every
+// programme source is fetched anew.
 type epgLoadPayload struct {
 	ByHand bool `json:"byHand,omitempty"`
 }
@@ -119,17 +118,14 @@ func (s *Service) handleSourcesSync(ctx context.Context, _ *jobs.Job) error {
 
 // syncScheduled syncs every list by address and every Xtream login (9.3, with the protection
 // rule; «Trotzdem übernehmen» only by hand). A login whose last state is a failed login or an
-// ended account is not asked (10.2: no automatic retry). In sandbox mode an Xtream login runs
-// only on the administrator's button (B.20): the run syncs the lists and ends with
-// model.ErrSandbox («übersprungen») when it skipped a login or the sandbox refused a fetch. The
-// error of a failed source names only its id and problem code, never a text of the other side
+// ended account is not asked (10.2: no automatic retry). Sandbox mode changes nothing here
+// (decision of 14 December 2026). The error of a failed source names only its id and problem code, never a text of the other side
 // (5.10, K31-S-01).
 func (s *Service) syncScheduled(ctx context.Context) error {
 	rows, err := liveq.New(s.db.Read).ListLiveSourcesAdmin(ctx, 0)
 	if err != nil {
 		return fmt.Errorf("live: list sources: %w", err)
 	}
-	skipped := false
 	var failed []string
 	for _, r := range rows {
 		if ctx.Err() != nil {
@@ -141,18 +137,12 @@ func (s *Service) syncScheduled(ctx context.Context) error {
 			if r.XtreamStatus.String == model.LiveXtreamLoginFailed || r.XtreamStatus.String == model.LiveXtreamExpired {
 				continue
 			}
-			if s.o.sandbox {
-				skipped = true
-				continue
-			}
 		default:
 			continue
 		}
 		_, err := s.RefreshSource(ctx, r.ID, false)
 		switch {
 		case err == nil:
-		case errors.Is(err, model.ErrSandbox):
-			skipped = true
 		case ctx.Err() != nil:
 			return ctx.Err()
 		default:
@@ -166,9 +156,6 @@ func (s *Service) syncScheduled(ctx context.Context) error {
 	}
 	if len(failed) > 0 {
 		return fmt.Errorf("live: %d sources not synced (%s)", len(failed), strings.Join(failed, ", "))
-	}
-	if skipped {
-		return model.ErrSandbox
 	}
 	return nil
 }
