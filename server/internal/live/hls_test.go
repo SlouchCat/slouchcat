@@ -143,8 +143,8 @@ func TestHLSBrowser(t *testing.T) {
 }
 
 // TestHLSRefusals: a picture no browser decodes is 415 and the limit of conversions 409, both
-// before any reception; the 21st playlist of a player within 10 s is 429; a newer playlist of the
-// player on another channel ends the first (6.4).
+// before any reception; a newer playlist of the player on another channel ends the first (6.4).
+// The limit of requests per player is TestHLSPlaylistReloads.
 func TestHLSRefusals(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		run := &fakeRunner{}
@@ -168,15 +168,6 @@ func TestHLSRefusals(t *testing.T) {
 		if _, err := e.hlsCall(viewerSession(2, 2, 20), ch[2], "b", "index.m3u8"); !errors.Is(err, model.ErrLiveConversionsBusy) || e.opens() != opens {
 			t.Fatalf("beyond the limit: %v", err)
 		}
-		var err error
-		for range 20 {
-			if _, err = e.hlsCall(viewer, ch[1], "a", "index.m3u8"); err != nil {
-				break
-			}
-		}
-		if !errors.Is(err, model.ErrLiveTooManyRequests) {
-			t.Fatalf("21st playlist: %v", err)
-		}
 		time.Sleep(playerWindow)
 		two := 2
 		if _, err := e.s.UpdateSettings(t.Context(), model.LiveSettingsInput{MaxConversions: &two}); err != nil {
@@ -190,6 +181,73 @@ func TestHLSRefusals(t *testing.T) {
 		}
 		if p, _ := e.s.ActiveStreams(10, 1); p != 1 {
 			t.Fatalf("active streams %d after zapping", p)
+		}
+	})
+}
+
+// TestHLSPlaylistReloads (6.4 point 4, K31-S-07): the playlist reloads of a running browser on
+// its channel are no fetch and do not count toward the requests of the player; every playlist that
+// starts or switches counts, the 21st within 10 s is 429, and a reload after the browser ended
+// starts it again and counts.
+func TestHLSPlaylistReloads(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		e := newEnv(t, false, WithCompat(run.start))
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 3, 3, 1)
+		three := 3
+		if _, err := e.s.UpdateSettings(t.Context(), model.LiveSettingsInput{MaxConversions: &three}); err != nil {
+			t.Fatal(err)
+		}
+		viewer := viewerSession(1, 1, 10)
+		counted := func(player string) int {
+			e.s.players.mu.Lock()
+			defer e.s.players.mu.Unlock()
+			n := 0
+			for _, at := range e.s.players.recent[playerKey{sessionID: viewer.ID, player: player}] {
+				if time.Since(at) < playerWindow {
+					n++
+				}
+			}
+			return n
+		}
+
+		if _, err := e.hlsCall(viewer, ch[0], "a", "index.m3u8"); err != nil {
+			t.Fatal(err)
+		}
+		for i := range 60 { // twice the rate of a source with a group of pictures every 0.48 s
+			time.Sleep(150 * time.Millisecond)
+			if w, err := e.hlsCall(viewer, ch[0], "a", "index.m3u8"); err != nil || w.Code != http.StatusOK {
+				t.Fatalf("reload %d: %v", i+1, err)
+			}
+		}
+		if n := counted("a"); n != 1 || run.starts() != 1 {
+			t.Fatalf("%d counted requests and %d processes after the reloads, want 1 and 1", n, run.starts())
+		}
+
+		// Zapping in the browser: every switch counts.
+		var err error
+		for i := range playerBurst + 1 {
+			_, err = e.hlsCall(viewer, ch[1+i%2], "b", "index.m3u8")
+			if i < playerBurst && err != nil {
+				t.Fatalf("switch %d: %v", i+1, err)
+			}
+		}
+		if !errors.Is(err, model.ErrLiveTooManyRequests) {
+			t.Fatalf("21st switch: %v", err)
+		}
+
+		// The browser of a ends without a playlist for three target durations; the next one starts it
+		// again and counts.
+		time.Sleep(hlsTargets*time.Second + 10*time.Millisecond)
+		settle()
+		before := counted("a")
+		if _, err := e.hlsCall(viewer, ch[0], "a", "index.m3u8"); err != nil {
+			t.Fatal(err)
+		}
+		if n := counted("a"); n != before+1 {
+			t.Fatalf("the playlist after the end counted %d, want 1", n-before)
 		}
 	})
 }
