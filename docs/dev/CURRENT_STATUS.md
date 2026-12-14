@@ -8,15 +8,24 @@ Vertrag 1.59.0 (additiv, 1.58.0 nie veröffentlicht), Migrationen 00102 bis 0010
 nichts auf produktiv oder test. Die Entscheide beim Bau und alle Abweichungen stehen im Konzept, Abschnitt
 20.2. Auf dev (CT 192) läuft seit dem 11. Dezember 2026 der Stand 93c8390f7 mit den Daten aus Paket 1
 (`--keep-data`, Image `claude-fernsehen-paket-1-93c8390`, Vertrag 1.59.0, Testbetrieb mit einem Empfangsplatz).
-Erste Abnahme am 14. Dezember 2026: Die HTTP-Sender liefen nicht. Drei Korrekturen, seither läuft auf dev der
-Stand ddbb8dddf (`claude-fernsehen-paket-1-ddbb8dd`, `--keep-data`): Eine HTTP-Adresse, deren Antwort mit
-`#EXTM3U` beginnt, wird als HLS gelesen; relative Adressen einer Wiedergabeliste gelten ab der Adresse, die nach
-Umleitungen geantwortet hat; das Nachladen der Liste eines laufenden Senders im Browser zählt nicht ans Limit
-«20 Abrufe in 10 s». Dazu nennt das Protokoll bei «kein MPEG-TS» die Art der Antwort. Je Korrektur lokal grün:
-`go test ./internal/live/... -count=1` und `golangci-lint` für `internal/live`. Auf dev seit dem 14. Dezember auf
-Marcos Wort: der Multicast-Begleiter (`compose.multicast.yaml`) und `SLOUCHCAT_SANDBOX_LIVE_SLOTS: "16"`.
-Offen aus der Abnahme: Die Wandlung für den Browser schneidet ein Segment je Bildgruppe; bei einer Quelle mit
-einer Bildgruppe alle 0,48 s lädt der Browser die Liste zweimal je Sekunde, und die Liste deckt nur rund 2,9 s.
+Erste Abnahme am 14. Dezember 2026, mit vier Korrekturen und einem Entscheid; seither läuft auf dev der Stand
+947939912 (`claude-fernsehen-paket-1-9479399`, `--keep-data`):
+- Eine HTTP-Adresse, deren Antwort mit `#EXTM3U` beginnt, wird als HLS gelesen; relative Adressen einer
+  Wiedergabeliste gelten ab der Adresse, die nach Umleitungen geantwortet hat. Beides ist nur gegen Attrappen
+  geprüft: Marco hat die Liste auf dev während der Abnahme durch eine reine Multicast-Liste ersetzt.
+- Das Nachladen der Liste eines laufenden Senders im Browser zählt nicht ans Limit «20 Abrufe in 10 s».
+- Ein Browser, dessen erster Abruf der Liste vor dem ersten Segment endete, hinterliess eine Wandlung ohne
+  Ablaufzeit (auf dev lief ein ffmpeg ohne Zuschauer weiter). Jeder Abruf der Liste startet jetzt die Ablaufzeit.
+- Das Protokoll nennt bei «kein MPEG-TS» die Art der Antwort.
+- **Entscheid:** Fernsehen läuft im Testbetrieb genau wie produktiv (Entscheidungsprotokoll, 14. Dezember 2026;
+  Konzept 5.11 und 21.5 aufgehoben, Nachtrag in ADR 0057). `SLOUCHCAT_SANDBOX_LIVE_SLOTS` gibt es nicht mehr.
+Je Korrektur lokal grün: `go test ./internal/live/... -count=1` und `golangci-lint`; für den Entscheid dazu
+`task gen:check`, `task server:lint`, die Tests von `config`, `sandboxguard`, `api` und `cmd`, der Wächterlauf
+`go test ./... -run '^TestSandbox'` (46 Tests) und `task web:check:fast`. Auf dev läuft seit dem 14. Dezember auf
+Marcos Wort der Multicast-Begleiter (`compose.multicast.yaml`).
+Offen aus der Abnahme: Die Wandlung für den Browser schneidet ein Segment je Bildgruppe (kurze Segmente, kurze
+Liste). Ein abgebrochener Abruf steht im Protokoll als `status=200`. Web und Android behandeln noch ein
+409 `sandbox` von Fernsehen, das der Server nicht mehr sendet.
 Vor dem Einspielen lokal grün auf diesem Stand: `task gen:check`, `task server:check:fast`, `task server:lint`,
 `task web:check:fast`, `task android:check:fast` (alle mit `BASE=ea35df682`); kein `task ci`.
 
