@@ -78,6 +78,88 @@ func TestHLSSource(t *testing.T) {
 	}
 }
 
+// TestHLSSourceWithoutSuffix: an address whose path does not end in .m3u8 but whose answer is an
+// HLS playlist plays like an HLS source (20.2); the receiver keeps the decision, so a reconnect asks
+// for the playlist only once, for the HLS receiver, and not a second time to tell what it is.
+func TestHLSSourceWithoutSuffix(t *testing.T) {
+	var mu sync.Mutex
+	plays, segments := 0, 0
+	u := livetest.NewUpstream(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.URL.Path == "/tv/play" {
+			plays++
+			_, _ = w.Write([]byte(hlsPlaylist))
+			return
+		}
+		segments++
+		st := livetest.NewStream()
+		_, _ = w.Write(append(st.Tables(), st.Frames(5)...))
+	}))
+	t.Cleanup(u.Close)
+	count := func() (int, int) {
+		mu.Lock()
+		defer mu.Unlock()
+		return plays, segments
+	}
+	e, r := grantEnv(t)
+	r.set("198.51.100.8:80", "198.51.100.8:80", u)
+	src := e.addSource("HLS ohne Endung", "http://198.51.100.8/tv/play?id=1")
+
+	before, _ := count() // the probe of the new source
+	if err := openChannel(t, e, src.ChannelID); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := count(); p != before+2 {
+		t.Fatalf("first connection asked for the playlist %d times, want 2", p-before)
+	}
+	if err := openChannel(t, e, src.ChannelID); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := count(); p != before+3 {
+		t.Fatalf("the reconnect asked for the playlist %d times, want 1", p-before-2)
+	}
+
+	fe := e.fetch(viewerSession(1, 1, 10), src.ChannelID)
+	fe.waitData(t)
+	if _, n := count(); n == 0 {
+		t.Fatal("no segment fetched")
+	}
+	fe.cancel()
+}
+
+// TestHLSSourceWithoutSuffixAtHome: a playlist without .m3u8 in the home network gets the grant of
+// its exact address only (its proposal names no segment folder, isHLSAddress); the segments stay
+// refused by the dial guard, and the source ends as grant_missing without a segment request.
+func TestHLSSourceWithoutSuffixAtHome(t *testing.T) {
+	var mu sync.Mutex
+	segments := 0
+	u := livetest.NewUpstream(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		if r.URL.Path == "/tv/play" {
+			_, _ = w.Write([]byte(hlsPlaylist))
+			return
+		}
+		segments++
+	}))
+	t.Cleanup(u.Close)
+	e, r := grantEnv(t)
+	r.set("10.0.0.5:8080", "10.0.0.5:8080", u)
+	src := e.addSource("Heim", "http://10.0.0.5:8080/tv/play?id=1")
+	e.grant(src.ID, model.LiveGrantLocal)
+	fe := e.fetch(viewerSession(1, 1, 10), src.ChannelID)
+	if p := sourceProblem(t, e, src.ID); p != model.LiveProblemGrantMissing {
+		t.Fatalf("problem %q, want %q", p, model.LiveProblemGrantMissing)
+	}
+	fe.cancel()
+	mu.Lock()
+	defer mu.Unlock()
+	if segments != 0 {
+		t.Fatalf("%d segment requests reached the home address", segments)
+	}
+}
+
 // waitUnplayable waits until the channel carries the reason.
 func waitUnplayable(t *testing.T, e *env, channelID int64, reason string) {
 	t.Helper()

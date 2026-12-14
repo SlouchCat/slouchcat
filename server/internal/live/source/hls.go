@@ -528,6 +528,9 @@ func parseHLS(b []byte) (*hlsPlaylist, error) {
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if first {
+			if line == "" {
+				continue // white space before the header, as an address without .m3u8 is told by (sniff.go)
+			}
 			if line != "#EXTM3U" {
 				return nil, ErrHLSPlaylist
 			}
