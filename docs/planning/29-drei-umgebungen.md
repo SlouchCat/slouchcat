@@ -498,11 +498,11 @@ Seite zeigt den Text dazu.
 | Podcast: Folgen laden (`podcast.download`), Schreibprobe des Ordners (`podcast_folder_check.go`) | Zeitplan, Verwaltung | übersprungen; der Ordner gilt als «nur lesbar» | Seite sagt es |
 | Dateien einer Bibliothek löschen (`delete_files.go`) | Verwaltung | abgelehnt | Meldung |
 | Quellen mit kleinem Tageskontingent (YouTube-Suche) | Job `trailer.find` | für diese Quelle übersprungen | – |
-| Fernsehen: Empfänge nur bis `SLOUCHCAT_SANDBOX_LIVE_SLOTS`, ohne Angabe keiner; nichts ohne Zuschauer (Konzept 31, 5.11; Nachträge in ADR 0057) | Zuschauer öffnet einen Sender; Bereithalten, Nachlauf, Nachbarsender | ohne Angabe abgelehnt (409 `sandbox`), sonst höchstens so viele Empfänge wie angegeben, über alle Quellen mit Limit (HTTP, HLS, Xtream; Multicast zählt nicht); ohne Zuschauer kein Empfang: kein Bereithalten, kein Nachlauf, keine Nachbarn | Meldung im Player |
+| Fernsehen: läuft wie produktiv (Entscheid vom 14. Dezember 2026; Konzept 31, 5.11 aufgehoben; Nachtrag in ADR 0057) | Zuschauer öffnet einen Sender; Bereithalten, Nachlauf, Nachbarsender; Listen, Programmdaten und Xtream nach Zeitplan | nicht gesperrt: alles GET und «liest nur», nur die Plätze je Quelle begrenzen. Test und dev nutzen die Zugangsdaten von produktiv; ein Empfang dort belegt beim Anbieter einen Platz des Haushalts | – |
 
-Die übrigen Stellen von Fernsehen (Prüfen einer Adresse, Laden einer Senderliste, Xtream-Aufrufe,
-`xmltv.php` eines Zugangs) sind keine eigene Zeile; sie stehen mit ihren Tests in `sites.txt` und im
-Nachtrag vom 11. Dezember 2026 zu ADR 0057.
+Die Stellen von Fernsehen (Strom, Prüfen einer Adresse, Laden einer Senderliste, Xtream-Aufrufe,
+`xmltv.php` eines Zugangs) stehen als Art `live` in `sites.txt`, seit dem 14. Dezember 2026 als «liest
+nur» beziehungsweise «bleibt in der Installation» (Nachtrag vom 14. Dezember 2026 zu ADR 0057).
 
 **Ausdrücklich erlaubt**, obwohl technisch ein POST: der Prüfaufruf `CSRFProtection` bei Seerr
 (Verbindungstest), die Anmeldung bei TVDB, Abfragen bei AniList und Wikidata. Sie lesen nur.

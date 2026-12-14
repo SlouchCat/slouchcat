@@ -405,15 +405,17 @@ was er nicht kann: echte Daten, NAS, Grafikeinheit und Marco am Handy.
 
 ### Fernsehen auf dev und test (Konzept 31, Abschnitt 5.11)
 
-Eine Kopie von produktiv kennt dieselben Fernseh-Quellen samt Zugängen. Im Testbetrieb öffnet sie
-darum keinen Empfang, solange `SLOUCHCAT_SANDBOX_LIVE_SLOTS` fehlt oder `0` ist: Ein Abruf bekommt
-409 `sandbox`, beim Anbieter kommt nichts an. Für die Abnahme von Fernsehen trägt Marco in
-`compose.env.yaml` des Ziels einen festen Wert ein, etwa `SLOUCHCAT_SANDBOX_LIVE_SLOTS: "1"`; dann
-öffnet die Instanz über alle Quellen zusammen höchstens so viele Empfänge gleichzeitig, jeder weitere
-Sender bekommt 409 `live_slots_busy`. Erlaubt sind die Zahlen `0` bis `16`; jeder andere Wert
-verhindert den Start. Der Wert kommt nur aus der Umgebung, nie aus der Datenbank, und ohne
-Testbetrieb wirkt er nicht. Welche Quelle er für die Abnahme nimmt (eine frei zugängliche
-Test-Adresse oder ein eigener Zugang mit Grenze 1), wählt Marco selbst.
+Fernsehen läuft im Testbetrieb genau wie produktiv (Marcos Entscheid vom 14. Dezember 2026): Bereithalten,
+Nachlauf, Nachbarn, die Prüfung nach einer Multicast-Freigabe und Xtream nach Zeitplan laufen auch auf dev
+und test, und die Zahl der Empfänge begrenzen nur die Plätze je Quelle. `SLOUCHCAT_SANDBOX_LIVE_SLOTS`
+gibt es nicht mehr; ein Eintrag in `compose.env.yaml` wirkt nicht mehr, stört aber den Start nicht und
+kann weg.
+
+**Die Folge:** dev und test sind Kopien von produktiv und kennen dieselben Fernseh-Quellen mit denselben
+Zugangsdaten. Jeder Empfang dort belegt beim Anbieter einen Platz des Haushalts, auch ein bereitgehaltener
+Sender ohne Zuschauer. Bei einem Anbieter mit ein bis zwei Plätzen kann eine laufende Kopie den Haushalt
+aussperren. Wer das nicht will, schaltet die Quelle oder ihre bereitgehaltenen Sender auf der Kopie aus
+oder hält die Kopie an.
 
 ## Wenn etwas schiefgeht: Abbruch und Wiederaufnahme
 

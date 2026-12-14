@@ -444,7 +444,7 @@ als `http.Handler` (Regel 6).
 
 Geprüft wird in fester Reihenfolge: Sitzung, Profil, Recht von Konto und Profil, Sender sichtbar und
 eingeschaltet, «nur im Heimnetz». Scheitert eines davon, ist die Antwort **404**. Erst danach kommen 409
-`live_slots_busy`, 409 `sandbox`, 403 `watch_limit_reached` und 409 `stream_limit_reached` (wie heute), 415
+`live_slots_busy`, 403 `watch_limit_reached` und 409 `stream_limit_reached` (wie heute), 415
 `live_not_playable`, 503 `live_no_signal`, 429 bei zu vielen Abrufen. So verrät kein Fehler, dass es einen Sender
 gibt. Kopfzeilen: `Cache-Control: no-store`, `X-Accel-Buffering: no`, `X-Content-Type-Options: nosniff`.
 
@@ -478,27 +478,23 @@ werden.
 
 ### 5.11 Testbetrieb (Regel 13)
 
-Ein Stromabruf ist ein GET und fiele nach dem Wortlaut der Regel unter «liest nur». Er nimmt aber dem Haushalt
-einen Empfangsplatz weg, wenn die Instanz eine Kopie von produktiv ist, und eine Anmeldung bei Xtream kann der
-Anbieter zählen. Test **und** dev laufen im Testbetrieb, und dort nimmt Marco jedes Paket ab. Eine Regel, die
-Ströme ganz sperrt, machte diese Abnahme unmöglich. Darum [E], [O] 21.5:
-
-1. Im Testbetrieb gibt es nichts ohne Zuschauer: kein Bereithalten, kein Nachlauf, keine Nachbarn.
-2. Zugänge mit Limit (Xtream, HTTP, HLS) öffnen nur so viele Empfänge, wie die Umgebung des Containers erlaubt:
-   `SLOUCHCAT_SANDBOX_LIVE_SLOTS`, ohne Angabe 0. Bei 0 antwortet der Abruf 409 `sandbox`. Der Wert kommt wie der
-   Schalter selbst nur aus der Umgebung, nie aus der kopierten Datenbank.
-3. Anmeldungen bei Xtream (`player_api.php`) laufen im Testbetrieb nur auf Knopfdruck, nicht nach Zeitplan.
-4. Multicast, Listen und Programmdaten laufen wie sonst (GET, kein Anbieterlimit); Punkt 1 gilt.
-
-`sandboxguard` bekommt dafür eine neue Art von Stelle (Empfang, Beitritt, Xtream-Anmeldung), weil sein Sucher
-heute GET-Abrufe nicht als Wirkung nach aussen kennt; ADR 0057 bekommt beim Bau einen Nachtrag.
+**Am 14. Dezember 2026 aufgehoben** (Marcos Entscheid, `docs/planning/04-entscheidungen.md`; Nachtrag in ADR 0057).
+Die frühere Sonderregel (nichts ohne Zuschauer, Empfänge nur bis `SLOUCHCAT_SANDBOX_LIVE_SLOTS`, Xtream nur auf
+Knopfdruck) gilt nicht mehr. Jetzt gilt: Fernsehen läuft im Testbetrieb genau wie produktiv. Bereithalten,
+Nachlauf, Nachbarn und die Prüfung nach einer Multicast-Freigabe laufen für alle Quellen; die Zahl der Empfänge
+begrenzen nur die Plätze je Quelle; Xtream (`player_api.php`, `xmltv.php`) läuft auch nach Zeitplan. Regel 13
+gilt nach ihrem Wortlaut: Empfänge, Listen, Programmdaten und Xtream-Aufrufe sind GET und «lesen nur». Die
+Stellenart `live` in `sandboxguard` bleibt, damit jeder neue Abruf beurteilt wird, trägt aber keine Sperre.
+Test und dev sind Kopien von produktiv mit denselben Zugangsdaten: Ein Empfang dort belegt beim Anbieter einen
+Platz des Haushalts.
 
 ### 5.12 Was sich an den Regeln ändert, wenn gebaut wird
 
 Mit der Freigabe (geschehen am 10. Dezember 2026): Regel 11 nennt Live-TV als Ausnahme mit Verweis auf dieses
 Konzept und zählt die wichtigsten Nicht-Ziele aus 1.2 auf; Spec und Plan tragen den Verweis. Mit dem Paket, das es
 umsetzt, zusammen mit Code und Test: Regel 10 bekommt die neuen Schlüsselnamen (K31-S-01), Regel 3 nennt die zwei
-neuen ffmpeg-Aufrufe in `transcode`, Regel 13 und ADR 0057 bekommen den Nachtrag aus 5.11, und
+neuen ffmpeg-Aufrufe in `transcode`, Regel 13 und ADR 0057 bekommen den Nachtrag aus 5.11 (seit dem
+14. Dezember 2026: Fernsehen wie produktiv), und
 `docs/INSTALLATION.md` beschreibt die Zusatzdatei für Multicast und die Hinweise für Reverse Proxys.
 
 ## 6. Schnellstmögliche Senderwechsel
@@ -1117,7 +1113,7 @@ Anforderung (Einzelheiten in [pruefung.md](pruefung.md)).
 | K31-S-06 | **Manipulierte Programmdaten und Antworten:** Stromleser, keine externen Entitäten, Grenzen nach dem Entpacken (13.2), gekürzte Felder; Xtream-Antworten höchstens 64 MB. | Tests: verschachtelte Entitäten, 10 MB gzip mit sehr grossem Inhalt, ein Textfeld von 100 MB, abgeschnittene Datei, falsche Kodierung, übergrosse Xtream-Antwort: benannter Fehler, Speicher des Tests unter fester Grenze, alter Stand bleibt. |
 | K31-S-07 | **Ressourcen:** feste Obergrenzen für Empfänge je Zugang, warme Sender ohne Zuschauer insgesamt, Wandlungen, Ringgrösse, Schreibfrist je Zuschauer; Ströme je Profil über die vorhandene Grenze; Abrufe je Player begrenzt (6.4); Reihenfolge der Ankunft zwischen Geräten (5.6), damit ein Gerät andere nicht verdrängt; Nachbarn nur nach der Prüfung aus 7.2. | Tests zu K31-N-03, N-04, N-10. Test: Player A ruft 50-mal je Sekunde ab, Gerät B bekommt seinen Sender trotzdem. Nachbar aus fremder Quelle: kein Empfang. |
 | K31-S-08 | **Freigaben und Begleiter:** nur Administratoren; genau die Ziele der Quelle; Freigaben gehören einer Quelle (Ausnahme Multicast-Gruppen, 8.4); nie freigebbare Ziele; widerrufbar; jede Freigabe mit Person und Zeit. Der Begleiter prüft selbst (8.2), sein Socket gehört dem Benutzer des Servers, und er prüft die Benutzerkennung des Gegenübers. | Tests: ohne Freigabe kein Zugriff; Quelle B mit derselben Heimnetz-Adresse wie A ist ohne eigene Bestätigung aus; Formular lehnt `127.0.0.1`, `::ffff:127.0.0.1`, `169.254.169.254` und das Docker-Netz ab; der Begleiter weist Unicast, `224.0.0.251:5353`, `239.255.255.250:1900` und Port 80 ab. Durchsicht: Die Zusatzdatei gibt dem Begleiter weder Schlüssel noch den Konfigurationsordner. |
-| K31-S-09 | **Testbetrieb:** Regeln aus 5.11, geprüft über eine neue Art von Stelle in `sandboxguard`. | `TestSandboxLive…`: Im Testbetrieb ohne erlaubte Plätze zählt der nachgestellte Anbieter null Strom- und null Anmeldeaufrufe aus Zeitplan und von Zuschauern; eine Prüfung auf Knopfdruck meldet sich an, öffnet aber keinen Strom. Der Sucher meldet eine neu eingefügte Empfangsstelle ohne Eintrag. |
+| K31-S-09 | **Testbetrieb:** Fernsehen läuft im Testbetrieb wie produktiv (5.11, seit dem 14. Dezember 2026); jeder Abruf ist eine Stelle der eigenen Art `live` in `sandboxguard` und wird beurteilt. | `TestSandboxLiveAsInProduction`: Kein Code unter `internal/live` hat einen Schalter für den Testbetrieb oder antwortet `model.ErrSandbox`. `TestSandboxLiveFinderReportsNewSite`: Der Sucher meldet eine neu eingefügte Empfangsstelle ohne Eintrag. Bis zum 14. Dezember 2026 prüften Tests `TestSandboxLive…` die aufgehobene Sonderregel. |
 | K31-S-10 | **Ausser Haus:** dieselbe Anmeldung, derselbe Weg, dieselbe Verschlüsselung wie der Rest von SlouchCat. Kein neuer Port, keine eigene Anmeldung für Fernsehen. «Nur im Heimnetz» nach 8.6, im Zweifel gesperrt. | Durchsicht: `compose.yaml` bekommt keinen neuen Port. Test: Anfrage über einen nicht eingetragenen Proxy auf eine Quelle «Nur im Heimnetz»: 404; mit eingetragenem Proxy und Adresse im Heimnetz: erlaubt. |
 | K31-S-11 | **ffmpeg liest fremde Ströme.** Die zwei Aufrufe für Fernsehen bekommen: festes Eingangsformat, nur Pipes (`-protocol_whitelist pipe`), keine Daten- und Untertitelspuren, eine **leere Umgebung** (keine Schlüssel des Servers), einen leeren Arbeitsordner, Grenzen für Speicher und offene Dateien, Ende mit dem Server. Ein Absturz beendet nur die Abrufe dieser Form (5.5); die Fehlerausgabe wird gekürzt und gewaschen. | Durchsicht der Argumente. Test: Die Umgebung des Kindprozesses enthält keine Variable des Servers. Test: Absturz der Wandlung lässt Original-Zuschauer unberührt. |
 | K31-S-12 | **Verbindungen je Quelle:** ein eigener HTTP-Transport je Quelle; Entzug einer Freigabe oder Entfernen der Quelle schliesst auch ruhende Verbindungen. | Test: Quelle A mit Freigabe hält eine Verbindung offen; Quelle B ohne Freigabe auf dieselbe Adresse wird abgewiesen; nach dem Entzug wird keine ruhende Verbindung wiederverwendet. |
@@ -1209,14 +1205,14 @@ Pause) prüfen die Tests mit einer Uhr-Attrappe, nicht in Echtzeit.
 | Multicast | Begleiter und Socket-Übergabe gegen die Loopback-Schnittstelle, wo die CI es zulässt; sonst die Prüfregeln des Begleiters mit einer Attrappe | Go-Test |
 | Sicherheit | Tests aus Abschnitt 15 | nachgestelltes Gegenüber |
 | Rechte | Vertragstest je Operation (Regel 7), Profil ohne Recht bekommt 404 | vorhandenes Muster |
-| Testbetrieb | `TestSandboxLive…` (Regel 13) | vorhandenes Muster |
+| Testbetrieb | `TestSandboxLiveAsInProduction`, `TestSandboxLiveFinderReportsNewSite` (Regel 13, 5.11) | vorhandenes Muster |
 | Web | Playwright-Tastaturtest je neuer Seite (Regel 8) gegen einen kurzen künstlichen Strom | vorhandenes Muster |
 | Android | Oberflächentest je Seite; Logik des Pause-Speichers als Unit-Test | vorhandenes Muster |
 | Bestehendes | die vorhandenen Suiten bleiben grün (K31-N-09) | `task ci` vor dem PR |
 
 Echte Sender und echte Geräte sieht Fernsehen erst bei Marcos Abnahme, zuerst auf dev, dann am Kandidaten auf test
-(Stufe 4 der bestehenden Arbeitsweise). Beide laufen im Testbetrieb; für Quellen mit Limit setzt Marco dort
-`SLOUCHCAT_SANDBOX_LIVE_SLOTS` ([O] 21.5). Das ist die Abnahme des fertigen Pakets, keine Messphase. Dieses Konzept
+(Stufe 4 der bestehenden Arbeitsweise). Beide laufen im Testbetrieb, und Fernsehen läuft dort wie produktiv
+(5.11, seit dem 14. Dezember 2026); ein Empfang belegt beim Anbieter einen Platz des Haushalts. Das ist die Abnahme des fertigen Pakets, keine Messphase. Dieses Konzept
 verlangt von Marco weder Messungen noch Geräte noch Zugangsdaten.
 
 ## 19. Risiken und bekannte Einschränkungen
@@ -1255,7 +1251,9 @@ verlangt von Marco weder Messungen noch Geräte noch Zugangsdaten.
 - HLS-Quellen: weiter hinter Live, keine getrennten Tonspuren, keine Verschlüsselung.
 - Multicast braucht die Zusatzdatei und ein Hausnetz, das Multicast bis zum Host bringt.
 - Programmdaten für TV7 muss der Administrator selbst beibringen (8.6).
-- Im Testbetrieb gibt es kein Bereithalten, und Quellen mit Limit spielen nur mit der Einstellung aus 5.11.
+- Fernsehen läuft im Testbetrieb wie produktiv (5.11): Test und dev nutzen die Zugangsdaten von produktiv, und
+  ein Empfang dort belegt beim Anbieter einen Platz des Haushalts. Bei ein bis zwei Plätzen kann das den Haushalt
+  aussperren.
 - **Ausser Haus über einen fremden Proxy:** Wer die Installation über einen Dienst wie Cloudflare veröffentlicht,
   schickt jeden Fernsehstrom durch diesen Dienst. Dessen Bedingungen können das ausschliessen (R-10). SlouchCat
   baut kein eigenes VPN und ändert kein Netz [M 21]. Dem Betreiber bleiben Wege ausserhalb von SlouchCat: ein
@@ -1303,7 +1301,8 @@ dem Merge auf dev. Der Kern kommt zuerst; es gibt **keine** vorgeschaltete Mess-
 
 Jedes Paket bringt die Verwaltung mit, die es selbst braucht (Paket 1: ein Feld; Paket 3: Senderliste ein/aus).
 Paket 8 vervollständigt sie. Ab Paket 1 läuft ein Sender; ab Paket 3 ist es Fernsehen. Paket 1 lässt sich auf dev
-mit einer frei zugänglichen Test-Adresse oder mit der Einstellung aus 5.11 abnehmen.
+mit einer frei zugänglichen Test-Adresse abnehmen (die Einstellung aus 5.11 ist seit dem 14. Dezember 2026
+aufgehoben).
 
 ### 20.1 Paket 1: Entscheide beim Bau
 
@@ -1319,9 +1318,9 @@ Eindeutiges gesagt. Gewählt ist jeweils die kleinste Lösung; nichts davon ist 
 | «Nur im Heimnetz» | entfällt in Paket 1 | Paket 8 |
 | Empfangsplätze | fest 1 je Quelle, ohne Eingabe | die Eingabe kommt mit Paket 3 |
 | Nachlauf | 0 in Paket 1 | Bereithalten und Nachlauf kommen mit Paket 3 |
-| Halten nach eigenem Ende | Beendet der Server selbst den letzten Abruf (neue Generation, langsamer Zuschauer), hält er den Empfang 2 s für den sofortigen Neuabruf des Geräts. Geht der Zuschauer selbst, endet der Empfang sofort. Im Testbetrieb entfällt das Halten (5.11, Punkt 1) | sonst öffnete jeder Bruch eine zweite Verbindung beim Anbieter |
+| Halten nach eigenem Ende | Beendet der Server selbst den letzten Abruf (neue Generation, langsamer Zuschauer), hält er den Empfang 2 s für den sofortigen Neuabruf des Geräts. Geht der Zuschauer selbst, endet der Empfang sofort. Bis zum 14. Dezember 2026 entfiel das Halten im Testbetrieb (5.11, Punkt 1); seither gilt es auch dort | sonst öffnete jeder Bruch eine zweite Verbindung beim Anbieter |
 | Zähler der Versuche | beginnt erst neu, wenn eine Verbindung 10 s gelaufen ist und einen Einstiegspunkt geliefert hat | eine Quelle, die jedes Mal sofort endet, verbände sich sonst endlos neu (K31-N-05) |
-| Testbetrieb | `SLOUCHCAT_SANDBOX_LIVE_SLOTS` gilt als Summe über alle Quellen mit Limit | die strengere Lesart von 5.11 |
+| Testbetrieb | `SLOUCHCAT_SANDBOX_LIVE_SLOTS` galt als Summe über alle Quellen mit Limit. Am 14. Dezember 2026 mit 5.11 aufgehoben: Fernsehen läuft im Testbetrieb wie produktiv | die strengere Lesart von 5.11 |
 | Grenzen des Profils | Profile mit Schauzeit- oder Stromgrenze lesen beim Zulassen bis zu zweimal aus der Datenbank; Profile ohne Grenze nie | die Grenzen liegen nur dort; ein Spiegel im Speicher wäre mehr Bau, als Paket 1 trägt. Abweichung von K31-N-02 für diese Profile |
 | Ohne Sitzung | antwortet die vorhandene Anmeldeprüfung wie überall (401); die Regel «404» aus 5.8 gilt ab dem Recht von Konto und Profil | bestehendes Verhalten bleibt |
 | Verschlüsselter Sender | Empfang endet, die Quelle zeigt das Problem «verschlüsselt», Zuschauer bekommen «kein Signal» | das Ein und Aus je Sender kommt mit Paket 3 |
@@ -1360,7 +1359,7 @@ dem, was dort stand.
 | Genaue Freigabe | Freigegeben sind Schema, IP, Port und Pfad; bei HLS die Playlist und der Ordner ihrer Segmente (bis zum letzten `/`). Der Wähler jeder Quelle (`netguard.RefuseLocalUnless`) prüft jede Verbindung an der aufgelösten Adresse; den Pfad nimmt er aus dem Abruf. Ein Transport mit einer Freigabe im Heimnetz hält keine ruhenden Verbindungen | sonst diente eine offene Verbindung einem anderen Pfad auf demselben Gerät (K31-S-12) |
 | Nie freigebbar | Loopback, Link-local samt `169.254.169.254`, unbestimmte Adressen, IPv4 in IPv6 vereinheitlicht; dazu die Netze jeder eigenen Schnittstelle des Server-Containers, beim Start einmal gelesen | 8.4; die eigenen Netze sind das Docker-Netz samt Updater-Begleiter |
 | Adresse im Heimnetz vor der Freigabe | wird nicht abgerufen. Prüfen und Anlegen antworten mit der Art «einzelner Strom» und dem Vorschlag für das Heimnetz. Eine Senderliste auf einem Gerät im Heimnetz lädt der Administrator als Datei hoch | ein Abruf vor der Freigabe wäre genau der Zugriff, den erst die Freigabe erlaubt |
-| Prüfung nach der Freigabe | Nach einer Multicast-Freigabe empfängt der Server den ersten Sender ohne Zuschauer kurz über einen Platz, damit die Verwaltung ein Fehlerbild aus 8.5 nennen kann. Im Testbetrieb entfällt das | 8.5; im Testbetrieb gibt es nichts ohne Zuschauer (5.11 Punkt 1) |
+| Prüfung nach der Freigabe | Nach einer Multicast-Freigabe empfängt der Server den ersten Sender ohne Zuschauer kurz über einen Platz, damit die Verwaltung ein Fehlerbild aus 8.5 nennen kann, seit dem 14. Dezember 2026 auch im Testbetrieb | 8.5; 5.11 aufgehoben |
 | Fehlerbilder | Probleme `companion_missing`, `no_multicast_data`, `multicast_stopped`, `some_groups_silent`; ohne Freigabe `grant_missing`, nach einer neuen Auflösung des Namens `address_changed` | 8.4, 8.5; SlouchCat ändert am Netz nichts |
 | Globale IPv6 des Heimnetzes | Der Begleiter meldet auf Anfrage die globalen IPv6-Präfixe seiner Schnittstellen; der Server zählt sie zum Heimnetz, beim Schutz wie bei «Nur im Heimnetz». Ohne Begleiter bleibt es beim Stand von 20.1 | löst den Punkt aus 20.1 |
 | Update | Der Updater-Begleiter startet wie bisher nur den Dienst `slouchcat` neu (`--no-deps`). Der Multicast-Begleiter läuft im alten Container weiter, bis jemand `docker compose up -d` ausführt | der Updater bleibt unverändert; die Anleitung sagt es |
@@ -1371,7 +1370,7 @@ dem, was dort stand.
 |---|---|---|
 | Empfangsplätze | gehören einem Zugang: Host (klein, mit Port) plus Benutzer aus den Benutzerangaben der Adresse, dem Query `username` oder `user` oder dem Xtream-Benutzer. Nur im Speicher. Vorgaben: HTTP und HLS 1, Multicast 8, Xtream `max_connections` (senken ja, erhöhen nein). «Teilt Plätze mit» ist eine Spalte der Quelle; es gilt die kleinste Zahl der Quellen eines Zugangs | löst «Empfangsplätze» aus 20.1; 5.6 |
 | Abweisung wegen Limit | erkennt der Server an 429, 458, 509 und 503. Dann Sperrzeit 1 s, je weitere Abweisung doppelt, höchstens 30 s, gespeichert und je Quelle änderbar. 401 und 403 bleiben «Anmeldung abgelehnt» | 5.6 nennt keine Antworten; diese vier benutzen Anbieter für ein Limit |
-| Nachlauf | Vorgabe 60 s, einstellbar von 0 bis 300 s. Zugänge mit einem Platz haben keinen Nachlauf und kein Bereithalten (7.3). Das Halten von 2 s aus 20.1 bleibt; ein längerer Nachlauf deckt es. Im Testbetrieb beides 0 | löst «Nachlauf» aus 20.1 |
+| Nachlauf | Vorgabe 60 s, einstellbar von 0 bis 300 s. Zugänge mit einem Platz haben keinen Nachlauf und kein Bereithalten (7.3). Das Halten von 2 s aus 20.1 bleibt; ein längerer Nachlauf deckt es. Im Testbetrieb gilt seit dem 14. Dezember 2026 dasselbe (vorher beides 0) | löst «Nachlauf» aus 20.1 |
 | Einstellungen | Nachlauf, Grenze warmer Sender (Vorgabe 8), Grenze der Wandlungen und Netze des Heimnetzes liegen in der vorhandenen Tabelle `settings` (`live.*`); der Datenweg liest nur den Spiegel im Speicher | 5.9 nennt dafür keinen Ort; keine neue Tabelle |
 | Abrufe je Player | Kopf `X-Slouchcat-Player` (1 bis 64 Zeichen `[A-Za-z0-9_-]`): je Player gilt nur der jüngste Abruf, ab dem 21. Abruf in 10 s antwortet der Server 429 `live_too_many_requests`. Ohne Kopf oder mit ungültigem Wert gilt die Sitzung als ein Player. Die Grenze 4 je Sitzung aus 20.1 bleibt. Das Gerät behandelt 429 wie 5xx | löst «Abrufe je Sitzung» aus 20.1; 6.4, K31-S-07 |
 | Weg zum Sender | «Fernsehen» spielt den zuletzt auf diesem Gerät geschauten Sender, sonst den mit der kleinsten Nummer. OK oder Links öffnet die Liste über dem Bild | löst «Weg zum Sender» aus 20.1; die 2 Drucke aus 11.5 |
@@ -1405,7 +1404,7 @@ dem, was dort stand.
 |---|---|---|
 | Passwort | geht nie zurück. Die Prüfung einer Xtream-Adresse liefert nur Server und Benutzer; beim Anlegen mit `asXtream` nimmt der Server das Passwort selbst aus der Adresse. `LiveXtreamState.server` zeigt den gespeicherten Server mit Pfad ohne Zugangsdaten, damit der Bearbeiten-Dialog ihn nicht verliert | K31-S-01, 10.3 |
 | Anmeldung | bei Anlegen, auf Knopf und nach einem Fehler; nach «Anmeldung fehlgeschlagen» nie von selbst. Zustand, Ablauf, `max_connections`, `active_cons` (als Hinweis in der Übersicht) und «nur HTTP» stehen an der Quelle | 10.1, 10.2 |
-| Xtream im Testbetrieb | Jeder Aufruf von `player_api.php` gilt als Anmeldung. «Hinzufügen», «Speichern» mit neuen Zugangsdaten und «Anmeldung prüfen» sind Knöpfe und melden sich auch im Testbetrieb an (über einen Platz); der Abgleich nach Zeitplan lässt Xtream aus und endet «übersprungen». Die Prüfung beim Einfügen einer Adresse fragt `player_api.php` im Testbetrieb nicht; dort führt «Xtream-Zugang eingeben» zum Ziel | 5.11 Punkt 3. Zuerst wies der Server Anlegen im Testbetrieb mit 409 `sandbox` ab; das machte die Abnahme auf dev unmöglich und ist korrigiert |
+| Xtream im Testbetrieb | Gebaut am 14. Dezember 2026: wie produktiv. `player_api.php` läuft auf die Knöpfe, nach Zeitplan, bei der Prüfung einer Adresse und nach einem abgewiesenen Strom. Bis dahin lief es nur auf Knopfdruck, der Abgleich nach Zeitplan endete «übersprungen» | 5.11 aufgehoben (Marcos Entscheid vom 14. Dezember 2026) |
 | Xtream-Server im Heimnetz | wird abgewiesen (`local_not_allowed`); vor der ersten Anmeldung gibt es keinen Weg zur Freigabe | eine Freigabe vor der Anmeldung bräuchte den Vorschlagsweg einer einzelnen Adresse; nicht gebaut |
 | HLS-Quelle | erkennt der Server an `.m3u8` im Pfad (einzelne Adresse, Listeneintrag, Xtream-Strom) und sonst am Inhalt: Beginnt die erste Antwort einer HTTP-Adresse mit `#EXTM3U`, liest er sie von da an als HLS (ein zusätzlicher Abruf beim ersten Verbinden). Relative Adressen einer Wiedergabeliste gelten ab der Adresse, die nach Umleitungen geantwortet hat; nachgeladen wird die eingetragene Adresse. Eine Wiedergabeliste im Heimnetz ohne `.m3u8` bekommt keinen Vorschlag für ihren Segmentordner und endet mit «Freigabe fehlt» | Nachtrag vom 14. Dezember 2026 nach der ersten Abnahme: Adressen ohne `.m3u8` endeten mit `not_mpegts`; 9.1 |
 | HLS-Empfang | beste Variante, Nachladen frühestens nach der halben Zieldauer, fMP4 über den zweiten ffmpeg-Aufruf (`StartLiveRepack`) zu TS. `EXT-X-KEY` gibt `encrypted_hls`, getrennter Ton `separate_audio`. Jede Adresse geht über den Transport der Quelle mit ihren Freigaben | 5.3, 9.4, K31-S-13 |
@@ -1417,7 +1416,7 @@ dem, was dort stand.
 |---|---|---|
 | Laden | Job `live.epg.load` alle 12 h mit `ETag` und `Last-Modified`. Laden auf Knopf holt die ganze Datei | eine Zuordnung von Hand braucht Sendungen, die ein 304 nicht brächte |
 | Herkunft | eigene XMLTV-Adresse, `url-tvg` einer Liste und `xmltv.php` eines Xtream-Zugangs als abgeleitete Quellen. Eine XMLTV-Datei zum Hochladen gibt es nicht; das ist keine Abweichung, 13.1 nennt keine | 13.1 |
-| `xmltv.php` im Testbetrieb | nur auf Knopf; der Job lässt es aus. Eigene Adressen und `url-tvg` laden wie sonst. **Abweichung von 5.11 Punkt 4:** Dort laufen Programmdaten im Testbetrieb wie sonst | die Adresse trägt die Zugangsdaten des Xtream-Zugangs |
+| `xmltv.php` im Testbetrieb | Gebaut am 14. Dezember 2026: wie produktiv, auch im Job `live.epg.load` nach Zeitplan. Bis dahin nur auf Knopf | 5.11 aufgehoben (Marcos Entscheid vom 14. Dezember 2026) |
 | Fehlergrund | Ein misslungenes Laden hält seine Klasse (`LiveGuideProblem`: nicht erreichbar, Zeitüberschreitung, Heimnetz ohne Freigabe, Anmeldung, Fehlerantwort, zu gross, unvollständig, keine Programmdaten) und meldet `guide_failed` in der Übersicht. Nur im Speicher: Nach einem Neustart fehlt der Grund bis zum nächsten Laden | gebaut über den Plan hinaus, damit der Reiter «Programmdaten» sagt, was fehlt |
 | «Anderer …» | Operation `searchLiveEpgChannels` sucht in allen Kanälen der Programmquellen (Kennung und Anzeigename, ohne Gross/Klein, Satzzeichen, Leerraum), höchstens 50 Treffer | 13.3 Punkt 3; die Kandidaten der Vorschläge allein reichten nicht |
 | Programmführer | `getLiveGuide` mit `from` (Vorgabe jetzt) und `hours` (1 bis 24, Vorgabe 4); Beschreibung in der Antwort auf 1 000 Zeichen gekürzt, gespeichert bis 64 KiB | 11.5, 13.2 |
@@ -1479,10 +1478,9 @@ Quelle steht über den Reitern der Hinweis «Ersten Sender abspielen» (K31-F-53
 
 | Thema | Entscheid | Warum |
 |---|---|---|
-| Plätze | Jeder Abruf einer `http(s)`-Adresse belegt vorher einen Platz aus `SLOUCHCAT_SANDBOX_LIVE_SLOTS`: Strom, Prüfung, Laden einer Liste, jeder Xtream-Aufruf; ohne Platz 409 `sandbox`, auch für die Playlist des Browsers. **Abweichung von 5.11 Punkt 4:** Dort laufen Listen wie sonst. Ohne Plätze lädt eine Testinstanz keine Liste von einer Adresse; hochgeladene Listen gehen immer | vor dem Abruf ist nicht zu erkennen, ob die Adresse eine Liste oder ein Strom ist |
-| Multicast | belegt keinen Platz; ein Multicast-Sender läuft aber nur mit Zuschauer. Der Begleiter-Client steht in `sites.txt` als `inside`, nicht als `reads` wie im Bauplan | der Beitritt geschieht im Begleiter derselben Installation; durch den Socket geht nichts nach aussen |
-| Nichts ohne Zuschauer | kein Bereithalten, kein Nachlauf, keine Nachbarn, keine Prüfung nach einer Freigabe; ein Empfang endet mit seinem letzten Abruf | 5.11 Punkt 1 |
-| Stellen | Neue Stellen der Art `live` und `file` stehen in `sites.txt` mit ihren Tests (`TestSandboxLiveXtreamOnlyByHand`, `TestSandboxLiveGuideXtreamByHand`, `TestSandboxLiveProbeNeedsSlot`, `TestSandboxLiveBrowser`, `TestSandboxLiveNoRejoinWait`); Nachtrag zu ADR 0057 | Regel 13 |
+| Wie produktiv | Gebaut am 14. Dezember 2026: Fernsehen kennt keinen Testbetrieb mehr. Der Dienst `live` hat keinen Schalter dafür und antwortet nie `model.ErrSandbox` (409 `sandbox`); Bereithalten, Nachlauf, Nachbarn, das Halten nach eigenem Ende, die Prüfung nach einer Multicast-Freigabe und Xtream nach Zeitplan laufen wie produktiv. `SLOUCHCAT_SANDBOX_LIVE_SLOTS` ist entfernt; ein Container, der die Variable noch setzt, startet normal (der Server liest nur Variablen, die er kennt) | Marcos Entscheid vom 14. Dezember 2026; 5.11 und 21.5 (B) aufgehoben |
+| Stellen | Die Stellen der Art `live` in `sites.txt` bleiben, damit jeder neue Abruf beurteilt wird. Die GET-Abrufe (Strom, HLS, Listen, Programmdaten, Xtream, Logos) sind `reads`, der Socket des Multicast-Begleiters ist `inside`. Zeile 11 der Tabelle 8.1 prüft `TestSandboxLiveAsInProduction`; Nachtrag zu ADR 0057 | Regel 13 nach ihrem Wortlaut |
+| Bis zum 14. Dezember 2026 | belegte jeder Abruf einer `http(s)`-Adresse einen Platz aus `SLOUCHCAT_SANDBOX_LIVE_SLOTS` (ohne Platz 409 `sandbox`), lief nichts ohne Zuschauer und Xtream nur auf Knopf; geprüft von `TestSandboxLiveXtreamOnlyByHand`, `TestSandboxLiveGuideXtreamByHand`, `TestSandboxLiveProbeNeedsSlot`, `TestSandboxLiveBrowser` und `TestSandboxLiveNoRejoinWait`, die mit der Regel entfallen sind | auf dev startete so jeder Senderwechsel kalt; das Umschalten liess sich nicht beurteilen |
 
 **Sicherheit**
 
@@ -1609,6 +1607,8 @@ Platz des Haushalts.
 | Komplexität | klein | klein | keine |
 
 **Entschieden: B** (Zahl der Empfänge aus der Umgebung des Containers, ohne Angabe 0).
+
+Entscheid B am 14. Dezember 2026 aufgehoben: wie produktiv (5.11).
 
 ### 21.6 Festlegungen (mit der Freigabe angenommen)
 
