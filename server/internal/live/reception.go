@@ -125,8 +125,6 @@ type reception struct {
 	state   state
 	problem problem
 	rejoin  *time.Timer
-	// rejoinAfter is rejoinWait, or 0 in sandbox mode (5.11 point 1: nothing without a viewer).
-	rejoinAfter time.Duration
 
 	// Warm without a viewer (7.2): kept (its channel is kept warm), holds (viewers of the
 	// channels next to it hold it as a neighbour), linger (how long it runs on after the last
@@ -147,7 +145,7 @@ type reception struct {
 func newReception(open opener, log *slog.Logger, scrub func(string) string, onEnd func(problem)) *reception {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &reception{
-		open: open, log: log, scrub: scrub, waits: recoveryWaits, onEnd: onEnd, rejoinAfter: rejoinWait,
+		open: open, log: log, scrub: scrub, waits: recoveryWaits, onEnd: onEnd,
 		ring: newRing(), ctx: ctx, cancel: cancel, done: make(chan struct{}), state: stateReceiving,
 	}
 }
@@ -292,7 +290,7 @@ func (rc *reception) setKept(on bool) {
 
 // idleLocked decides what a reception without a viewer does (7.2): kept warm or held by a
 // neighbour it runs on; otherwise it lingers for linger (after a fetch the server ended at least
-// rejoinAfter, so the device can come back) and then ends, or it ends at once.
+// rejoinWait, so the device can come back) and then ends, or it ends at once.
 func (rc *reception) idleLocked(byServer bool) {
 	if rc.idleSince.IsZero() {
 		rc.idleSince = time.Now()
@@ -302,7 +300,7 @@ func (rc *reception) idleLocked(byServer bool) {
 	}
 	wait := rc.linger
 	if byServer {
-		wait = max(wait, rc.rejoinAfter)
+		wait = max(wait, rejoinWait)
 	}
 	if wait <= 0 {
 		rc.stopLocked()

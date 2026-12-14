@@ -2,6 +2,8 @@ package sandboxguard
 
 import (
 	"fmt"
+	"go/ast"
+	"go/types"
 	"path/filepath"
 	"testing"
 
@@ -9,7 +11,7 @@ import (
 )
 
 // injected is a reception added to a package: a client request, a dial and a round trip. A GET is
-// a site of kind live below internal/live (concept 31, 5.11) and none elsewhere.
+// a site of kind live below internal/live (concept 31; ADR 0057, addenda) and none elsewhere.
 const injected = `package %s
 
 import (
@@ -83,5 +85,41 @@ func TestSandboxLiveFinderReportsNewSite(t *testing.T) {
 	}
 	if listed[want] {
 		t.Errorf("sites.txt lists %s, so the list test would not report it", want)
+	}
+}
+
+// TestSandboxLiveAsInProduction is row 11 of table 8.1 since the decision of 14 December 2026
+// (ADR 0057, addendum of that day): live TV runs in sandbox mode as in production. No non-test
+// code below internal/live has a sandbox switch (a function WithSandbox) or uses model.ErrSandbox,
+// so no live path can refuse or skip for sandbox mode. Its requests are GET (a non-GET would be a
+// site of kind http and needs its own line in sites.txt).
+func TestSandboxLiveAsInProduction(t *testing.T) {
+	checked := 0
+	for _, p := range loadModule(t) {
+		rel := relPkg(p.PkgPath)
+		if !isLive(rel) || excludedPackage(rel) != "" {
+			continue
+		}
+		checked++
+		if _, ok := p.Types.Scope().Lookup("WithSandbox").(*types.Func); ok {
+			t.Errorf("%s has a function WithSandbox: live TV has no sandbox switch", rel)
+		}
+		for _, file := range p.Syntax {
+			ast.Inspect(file, func(n ast.Node) bool {
+				id, ok := n.(*ast.Ident)
+				if !ok {
+					return true
+				}
+				if v, ok := p.TypesInfo.Uses[id].(*types.Var); ok && v.Name() == "ErrSandbox" && v.Pkg() != nil &&
+					relPkg(v.Pkg().Path()) == "internal/model" {
+					t.Errorf("%s at %s uses model.ErrSandbox: live TV refuses nothing for sandbox mode",
+						rel, shortPos(p.Fset.Position(id.Pos())))
+				}
+				return true
+			})
+		}
+	}
+	if checked == 0 {
+		t.Fatal("no package below internal/live")
 	}
 }

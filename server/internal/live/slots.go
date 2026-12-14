@@ -21,8 +21,7 @@ const (
 )
 
 var (
-	// errSlotsBusy: the login, or in sandbox mode the installation, has no free reception slot
-	// (409 live_slots_busy).
+	// errSlotsBusy: the login has no free reception slot (409 live_slots_busy).
 	errSlotsBusy = model.ErrLiveSlotsBusy
 	// errRestartHold: a slot without a viewer of a limited login is refused right after a start.
 	errRestartHold = errors.New("live: kept-warm channels wait after a start")
@@ -37,20 +36,17 @@ const (
 	forProbe                 // the probe of an address, a list fetch
 )
 
-// slots counts the reception slots per login and, in sandbox mode, those of the limited logins
-// together (5.6, 5.11 point 2). A slot is taken before a connection opens and given back when it
-// is closed; it stays taken during recovery. Logins with a limit open one connection at a time,
+// slots counts the reception slots per login (5.6); sandbox mode changes nothing here (decision
+// of 14 December 2026). A slot is taken before a connection opens and given back when it is
+// closed; it stays taken during recovery. Logins with a limit open one connection at a time,
 // in the order of arrival, and after the lock time that follows a closed connection.
 type slots struct {
-	sandbox    bool
-	sandboxCap int // in sandbox mode: slots of all limited logins together; 0 refuses every one
-	started    time.Time
+	started time.Time
 	// learned, if not nil, stores a lock time the login learned (in the sources of the login).
 	learned func(key loginKey, lock time.Duration)
 
 	mu     sync.Mutex
 	logins map[loginKey]*loginSlots
-	total  int // slots of limited logins in use
 }
 
 // loginSlots is the state of one login.
@@ -63,8 +59,8 @@ type loginSlots struct {
 	queue    []chan struct{} // connection setups in the order of arrival; queue[0] runs
 }
 
-func newSlots(sandbox bool, sandboxCap int) *slots {
-	return &slots{sandbox: sandbox, sandboxCap: sandboxCap, started: time.Now(), logins: map[loginKey]*loginSlots{}}
+func newSlots() *slots {
+	return &slots{started: time.Now(), logins: map[loginKey]*loginSlots{}}
 }
 
 // configure brings the logins in line with the catalog. A login that is gone stays while slots
@@ -93,9 +89,7 @@ func (s *slots) loginLocked(k loginKey) *loginSlots {
 	return l
 }
 
-// acquire takes a slot of the login: model.ErrSandbox in sandbox mode without slots (and for
-// every slot without a viewer, 5.11 point 1), errSlotsBusy when the login or the sandbox cap is
-// full, errRestartHold for a slot without a viewer of a limited login right after a start.
+// acquire takes a slot of the login: errSlotsBusy when the login is full, errRestartHold for a slot without a viewer of a limited login right after a start.
 func (s *slots) acquire(k loginKey, p purpose) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -104,9 +98,6 @@ func (s *slots) acquire(k loginKey, p purpose) error {
 		return err
 	}
 	l.inUse++
-	if l.limited {
-		s.total++
-	}
 	return nil
 }
 
@@ -119,13 +110,10 @@ func (s *slots) check(k loginKey) error {
 }
 
 func (s *slots) freeLocked(l *loginSlots, p purpose) error {
-	if s.sandbox && l.limited && (s.sandboxCap <= 0 || p == forWarm) {
-		return model.ErrSandbox
-	}
 	if p == forWarm && l.limited && time.Since(s.started) < restartHold {
 		return errRestartHold
 	}
-	if l.inUse >= l.capacity || (s.sandbox && l.limited && s.total >= s.sandboxCap) {
+	if l.inUse >= l.capacity {
 		return errSlotsBusy
 	}
 	return nil
@@ -141,9 +129,6 @@ func (s *slots) release(k loginKey) {
 	}
 	l.inUse--
 	l.lastFree = time.Now()
-	if l.limited {
-		s.total--
-	}
 }
 
 // setup waits until the connection of a limited login may be set up: the setups before it in the

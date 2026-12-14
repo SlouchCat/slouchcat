@@ -277,24 +277,6 @@ func TestHLSNeighbours(t *testing.T) {
 	})
 }
 
-// TestSandboxLiveBrowser (rule 13, 5.11): in sandbox mode without reception slots the playlist of
-// the browser is 409 sandbox; no connection opens and no process starts.
-func TestSandboxLiveBrowser(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		run := &fakeRunner{}
-		e := newEnv(t, false, WithSandbox(true), WithCompat(run.start))
-		e.start()
-		e.feed()
-		ch := e.insertChannels(model.LiveSourceList, 3, 1, 1)[0]
-		if _, err := e.hlsCall(viewerSession(1, 1, 10), ch, "", "index.m3u8"); !errors.Is(err, model.ErrSandbox) {
-			t.Fatalf("playlist: %v", err)
-		}
-		if e.opens() != 0 || run.starts() != 0 {
-			t.Fatalf("%d connections, %d processes in sandbox mode", e.opens(), run.starts())
-		}
-	})
-}
-
 // gatedRunner starts conversion processes that give their first segment only once the gate
 // opens, as an ffmpeg that needs a few seconds for it.
 type gatedRunner struct {

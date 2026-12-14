@@ -41,8 +41,8 @@ var (
 		"Rename", "Link", "Symlink", "Chmod", "Chown", "Lchown", "Chtimes")
 	fileMethods = setOf("Chmod", "Chown", "Truncate")
 	// liveClient, liveTransport, liveDialer and liveDial are the calls that open or use a connection
-	// to a provider; in a package below internal/live each is a site of kind live, also as a GET
-	// (concept 31, 5.11: a reception takes a slot of the household's subscription).
+	// to a provider; in a package below internal/live each is a site of kind live, also as a GET,
+	// so every new request of live TV is judged (concept 31; ADR 0057, addenda).
 	liveClient    = setOf("Do", "Get", "Head")
 	liveTransport = setOf("RoundTrip")
 	liveDialer    = setOf("Dial", "DialContext")

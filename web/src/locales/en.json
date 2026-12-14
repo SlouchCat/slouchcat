@@ -7190,8 +7190,7 @@
           "action": "Check",
           "label": "Check {{name}}",
           "queued": "\"{{name}}\" is checked as soon as a reception slot is free.",
-          "running": "\"{{name}}\" is being checked now.",
-          "sandbox": "In test mode without reception slots Slouchcat checks no channels (SLOUCHCAT_SANDBOX_LIVE_SLOTS)."
+          "running": "\"{{name}}\" is being checked now."
         }
       },
       "settings": {
@@ -7235,7 +7234,6 @@
         "login_failed": "Login failed: the provider refuses user or password.",
         "account_expired": "Expired: the login at the provider has expired.",
         "live_slots_busy": "All reception slots in use: the address can be checked once a slot is free.",
-        "sandbox": "Sandbox mode without reception slots: the server checks addresses only once SLOUCHCAT_SANDBOX_LIVE_SLOTS allows slots.",
         "live_too_many_requests": "Too many checks: it works again within a minute.",
         "needs": "After adding, Slouchcat asks for the grant for {{what}}.",
         "needsBoth": "After adding, Slouchcat asks for the grant for {{groups}} and {{addresses}}.",
@@ -7363,7 +7361,6 @@
         "foundTitle": "Xtream login recognised",
         "found": "Server {{server}}, user {{username}}. The server takes the password from the address when you add the source; it is never shown again.",
         "discard": "Discard",
-        "sandbox": "Sandbox mode without reception slots: the server logs in to the provider only once SLOUCHCAT_SANDBOX_LIVE_SLOTS allows slots.",
         "check": "Check login",
         "checkLabel": "Check the login of {{name}}",
         "user": "User {{username}}",

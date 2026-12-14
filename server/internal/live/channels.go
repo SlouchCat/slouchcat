@@ -320,7 +320,7 @@ func (s *Service) Settings(ctx context.Context) (model.LiveSettings, error) {
 
 // UpdateSettings answers updateLiveSettings: the linger (0 to 300 s), the warm channels without a
 // viewer (0 to 64), the conversions (0 to 16) and the home networks (CIDR, at most 64). The linger
-// and the limit apply at once; in sandbox mode the linger stays 0 (B.11).
+// and the limit apply at once.
 func (s *Service) UpdateSettings(ctx context.Context, in model.LiveSettingsInput) (model.LiveSettings, error) {
 	var verr *model.ValidationError
 	values := map[string]string{}

@@ -160,8 +160,8 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const typed = address.trim();
 
   // The check runs by itself once typing pauses; a newer address aborts the older check, and an
-  // answer counts only for the address it was asked for. In sandbox mode the server logs in on no
-  // check (B.20); the three fields of a login are never checked by themselves.
+  // answer counts only for the address it was asked for. The three fields of a login are never
+  // checked by themselves.
   useEffect(() => {
     if (file || xtreamMode || !CHECKABLE.test(typed)) return undefined;
     const controller = new AbortController();
@@ -258,14 +258,9 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   });
 
   // A refusal that names a class stands at the address as the same sentence the check gives; for
-  // a file or a login it stands above the form. Sandbox mode without reception slots refuses a
-  // login (B.20; with slots it logs in on this button).
+  // a file or a login it stands above the form.
   const onAddress = !file && !showLogin && !found;
-  const refusal = save.error
-    ? isApiError(save.error) && save.error.code === 'sandbox' && (showLogin || found)
-      ? { tone: 'warning' as const, text: t('admin.tv.xtream.sandbox') }
-      : errorVerdict(t, save.error)
-    : null;
+  const refusal = save.error ? errorVerdict(t, save.error) : null;
   const errors = save.error && !refusal ? formErrors(t, save.error) : null;
   const fields = {
     ...errors?.fields,

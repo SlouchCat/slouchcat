@@ -272,7 +272,6 @@ func (s *Service) RefreshSource(ctx context.Context, sourceID int64, force bool)
 		return model.LiveSyncResult{}, fmt.Errorf("live: get source: %w", err)
 	}
 	if src.Kind == model.LiveSourceXtream {
-		// The administrator's button: also in sandbox mode (B.20).
 		return s.syncXtream(ctx, src, nil, force)
 	}
 	address, err := s.keys.Decrypt(src.AddressEnc.String)

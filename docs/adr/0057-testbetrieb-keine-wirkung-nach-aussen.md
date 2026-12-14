@@ -195,6 +195,9 @@ kommt mit Stufe 2:
 
 ## Nachtrag vom 10. Dezember 2026: Empfänge von Fernsehen (Konzept 31)
 
+> **Überholt** durch den Nachtrag vom 14. Dezember 2026: Fernsehen läuft im Testbetrieb wie produktiv.
+> Die Regeln unten gelten nicht mehr; sie stehen hier zur Nachvollziehbarkeit.
+
 **Anlass:** Konzept 31 (Live-TV, Frage 40) holt Sender als Strom von einem Anbieter. Ein Stromabruf ist
 ein GET und fiele nach diesem ADR unter «liest nur». Er nimmt aber dem Haushalt einen Empfangsplatz
 seines Abonnements weg, wenn die Instanz eine Kopie von produktiv ist, und der Anbieter kann ihn zählen.
@@ -223,6 +226,10 @@ Durchsicht. Die Anmeldung bei Xtream (Punkt 3 von 5.11) und Multicast kommen mit
 fallen dann unter dieselbe Art.
 
 ## Nachtrag vom 11. Dezember 2026: Fernsehen, Pakete 2 bis 8 (Konzept 31)
+
+> **Überholt** durch den Nachtrag vom 14. Dezember 2026: Die Stellen der Art `live` sind nicht mehr
+> gesperrt, und die genannten Tests `TestSandboxLive…` gibt es nicht mehr (ausser
+> `TestSandboxLiveFinderReportsNewSite`). Der Text unten beschreibt den Stand bis dahin.
 
 **Anlass:** Die Pakete 2 bis 8 von Konzept 31 bringen Multicast, Senderlisten, HLS-Quellen, Xtream,
 Programmdaten und Logos. Der Nachtrag vom 10. Dezember liess Xtream und Multicast für später offen. Hier
@@ -263,3 +270,52 @@ Zeitplan endet «übersprungen». Hochgeladene Listen lesen nichts von aussen.
 
 **Grenzen:** Wie im Nachtrag vom 10. Dezember: Die Art `live` gilt nur unter `internal/live`.
 `os/exec` für ffmpeg liegt in `transcode` und öffnet keine Verbindung; ffmpeg bekommt nie eine Adresse.
+
+## Nachtrag vom 14. Dezember 2026: Fernsehen wie produktiv (Konzept 31)
+
+**Anlass:** Bei der Abnahme der Pakete 2 bis 8 auf dev startete jeder Senderwechsel im Browser kalt,
+weil der Testbetrieb Bereithalten, Nachlauf und Nachbarn abschaltete; das Umschalten liess sich dort
+nicht beurteilen. Marco hat am 14. Dezember 2026 entschieden, dass der Testbetrieb beim Fernsehen
+genau wie der produktive Betrieb funktioniert, und von drei Angeboten «Alles wie produktiv» gewählt
+(`docs/planning/04-entscheidungen.md`, Nachtrag zu Frage 40).
+
+**Entscheid:**
+
+- Die Nachträge vom 10. und 11. Dezember 2026 sind aufgehoben, ebenso Abschnitt 5.11 und der Entscheid
+  21.5 (B) von Konzept 31. Bereithalten, Nachlauf, Nachbarn, das Halten nach eigenem Ende und die Prüfung
+  nach einer Multicast-Freigabe laufen im Testbetrieb wie produktiv, für alle Quellen.
+- `SLOUCHCAT_SANDBOX_LIVE_SLOTS` entfällt. Die Zahl der Empfänge begrenzen nur die Plätze je Quelle. Ein
+  Container, der die Variable noch setzt, startet normal: Der Server liest nur Variablen, die er kennt.
+- Xtream (`player_api.php`, `xmltv.php`) läuft auch nach Zeitplan.
+- Für Fernsehen gilt Regel 13 nach ihrem Wortlaut: Empfänge, Listen, Programmdaten und Xtream-Aufrufe
+  sind GET und «lesen nur». Der Dienst `live` hat keinen Schalter für den Testbetrieb und antwortet nie
+  `model.ErrSandbox`.
+- Alles andere am Testbetrieb bleibt, wie es ist: E-Mail, Push, Telegram, Seerr, Radarr, Sonarr,
+  Podcast-Downloads und das Löschen von Dateien der Bibliothek sind weiter gesperrt.
+
+**Wie die Stellen jetzt eingeordnet sind** (`server/internal/sandboxguard/sites.txt`): Die Art `live`
+bleibt, damit der Sucher jeden Abruf unter `internal/live` meldet und ein neuer beurteilt werden muss
+(`TestSandboxLiveFinderReportsNewSite`). Keine dieser Stellen ist gesperrt:
+
+| Stelle | Klasse | Grund |
+|---|---|---|
+| `source.NewHTTP` (Wähler), `source.(*HTTP).Open`, `grants.(Transport).RoundTrip` | `reads` | GET des Stroms eines Empfangs und einer Prüfung |
+| `source.(*HLS).get` | `reads` | GET von Playlist und Segmenten einer HLS-Quelle |
+| `xtream.(*Client).fetch` | `reads` | GET von `player_api.php`, auch nach Zeitplan |
+| `live.(*Service).fetchGuide` | `reads` | GET von Programmdaten, auch `xmltv.php` nach Zeitplan |
+| `logo.Fetch` | `reads` | GET eines Logos (unverändert) |
+| `companion.NewClient` | `inside` | Unix-Socket zum Begleiter derselben Installation (unverändert) |
+
+Sendete eine Stelle unter `internal/live` mit einer anderen Methode als GET oder HEAD, wäre sie zugleich
+eine Stelle der Art `http` und bräuchte eine eigene Zeile. Zeile 11 der Tabelle 8.1 von Konzept 29 prüft
+jetzt `TestSandboxLiveAsInProduction`: Kein Code unter `internal/live` hat eine Funktion `WithSandbox`
+oder benutzt `model.ErrSandbox`. Entfallen sind mit der Regel `TestSandboxLiveNoSlotsNoReception`,
+`TestSandboxLiveCapHolds`, `TestSandboxLiveNothingWithoutViewer`, `TestSandboxLiveXtreamOnlyByHand`,
+`TestSandboxLiveGuideXtreamByHand` und `TestSandboxLiveBrowser`. `TestSandboxLiveProbeNeedsSlot` und
+`TestSandboxLiveNoRejoinWait` prüfen ihren produktiven Teil weiter als `TestProbeRealReceiverTakesASlot`
+und `TestRejoinWaitAfterNewGeneration`; Xtream nach Zeitplan prüfen neu `TestXtreamScheduledSync` und
+`TestGuideXtreamScheduled`.
+
+**Genannt und in Kauf genommen:** Test und dev sind Kopien von produktiv mit denselben Zugangsdaten. Ein
+Empfang dort belegt beim Anbieter einen Platz des Haushalts; bei einem Anbieter mit ein bis zwei Plätzen
+kann das den Haushalt aussperren.

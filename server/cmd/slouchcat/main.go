@@ -526,8 +526,9 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	// time. Start only loads the catalog and runs the bookkeeping: without a viewer no reception,
 	// no process (K31-N-09); its jobs are the scheduled sync of lists and logins. Stop runs before the database closes (it writes the
 	// credited watch time) and after the HTTP server's shutdown (deferred, so in reverse order).
-	liveSvc := live.New(db, keyring, log, live.WithWatch(playbackSvc), live.WithSandbox(cfg.Sandbox),
-		live.WithSandboxLiveSlots(cfg.SandboxLiveSlots), live.WithUserAgent("Slouchcat/"+version),
+	liveSvc := live.New(db, keyring, log, live.WithWatch(playbackSvc),
+		// Live TV runs in sandbox mode as in production (decision of 14 December 2026, ADR 0057).
+		live.WithUserAgent("Slouchcat/"+version),
 		live.WithMulticast(companion.NewClient(cfg.MulticastSocket)),
 		// Programme downloads are spooled below the cache (13.2).
 		live.WithCacheDir(cfg.CacheDir),

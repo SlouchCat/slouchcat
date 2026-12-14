@@ -314,7 +314,7 @@ func (panicReader) Close() error             { return nil }
 // that reception as unreachable, gives its slot back exactly once and leaves the process running.
 func TestRecoveryPanicEndsReception(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		sl := newSlots(false, 0)
+		sl := newSlots()
 		if err := sl.acquire(srcLogin(1), forViewer); err != nil {
 			t.Fatal(err)
 		}

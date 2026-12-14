@@ -110,8 +110,7 @@ type xtreamAnswer struct {
 
 // xtreamCall logs in with l and, with channels, reads the categories and the live channels. The
 // calls go through the source's guarded transport (grants set) and take a reception slot of the
-// login (key) while they run. In sandbox mode the callers decide whether a call may run at all
-// (plan B.20: only on the administrator's button).
+// login (key) while they run.
 func (s *Service) xtreamCall(ctx context.Context, l xtreamLogin, key loginKey, userAgent string, set *grants.Set, channels bool) (xtreamAnswer, error) {
 	ctx, cancel := context.WithTimeout(ctx, xtreamTimeout)
 	defer cancel()
@@ -188,7 +187,7 @@ func xtreamError(err error) error {
 	switch {
 	case err == nil:
 		return nil
-	case errors.As(err, &pe), errors.As(err, &ve), errors.Is(err, model.ErrSandbox), isSlotsBusy(err):
+	case errors.As(err, &pe), errors.As(err, &ve), isSlotsBusy(err):
 		return err
 	case errors.Is(err, xtream.ErrLoginFailed):
 		return &model.LiveProbeError{Code: model.LiveProbeLoginFailed}
@@ -239,16 +238,15 @@ func xtreamState(a xtream.Account) (status sql.NullString, expires, maxConn, act
 // probeXtream answers a probe of an address with the marks of an Xtream login (9.1 step 2): it asks
 // player_api.php, and a login that answers is the kind xtream with server and user, never the
 // password (B.18); a refused or ended login says so. Any other outcome goes on to the first bytes
-// (done false): the address may still be a list or a stream. In sandbox mode no player_api.php call
-// runs from a probe (B.20), the first bytes decide.
+// (done false): the address may still be a list or a stream.
 func (s *Service) probeXtream(ctx context.Context, address string) (model.LiveProbe, bool, error) {
 	l, ok := xtreamFromAddress(address)
-	if !ok || s.o.sandbox || s.xtreamOff {
+	if !ok || s.xtreamOff {
 		return model.LiveProbe{}, false, nil
 	}
 	ans, err := s.xtreamCall(ctx, l, loginOf(0, model.LiveSourceXtream, l.server, l.user), s.o.userAgent, noGrants.set, false)
 	switch {
-	case errors.Is(err, xtream.ErrLoginFailed), errors.Is(err, model.ErrSandbox), isSlotsBusy(err):
+	case errors.Is(err, xtream.ErrLoginFailed), isSlotsBusy(err):
 		return model.LiveProbe{}, true, xtreamError(err)
 	case err != nil:
 		return model.LiveProbe{}, false, nil
@@ -261,8 +259,7 @@ func (s *Service) probeXtream(ctx context.Context, address string) (model.LivePr
 
 // createXtream stores an Xtream login with its channels (section 10, K31-F-05): it logs in, reads
 // the categories and the live channels and syncs them by their stream_id. The password stays in the
-// server (B.18). «Hinzufügen» is the administrator's button: it logs in in sandbox mode as well
-// (5.11 point 3, B.20); only what starts by itself is refused or skipped there.
+// server (B.18).
 func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (model.LiveSource, error) {
 	if in.Xtream != nil && in.Address != nil {
 		return model.LiveSource{}, (&model.ValidationError{}).Add("address", "required")
@@ -347,8 +344,7 @@ func (s *Service) storedXtream(src liveq.LiveSource) (xtreamLogin, error) {
 }
 
 // updateXtreamLogin logs in with new login fields of an Xtream source and stores them with its
-// channels (their stream addresses carry the login). «Speichern» is a button: it runs in sandbox
-// mode as well (B.20).
+// channels (their stream addresses carry the login).
 func (s *Service) updateXtreamLogin(ctx context.Context, src liveq.LiveSource, in model.LiveSourceInput) error {
 	stored, err := s.storedXtream(src)
 	if err != nil {
@@ -365,7 +361,7 @@ func (s *Service) updateXtreamLogin(ctx context.Context, src liveq.LiveSource, i
 // syncXtream logs in and syncs the channels of an Xtream source (refreshLiveSource, a new login of
 // updateLiveSource): the state of the login is stored also when the login fails, and a refused or
 // expired login is never tried again by itself (10.2). l, if not nil, is a new login, stored only
-// after it logged in. The caller decides about sandbox mode.
+// after it logged in.
 func (s *Service) syncXtream(ctx context.Context, src liveq.LiveSource, l *xtreamLogin, force bool) (model.LiveSyncResult, error) {
 	login := l
 	if login == nil {
@@ -452,11 +448,8 @@ func (s *Service) setXtreamStatus(ctx context.Context, sourceID int64, status st
 
 // xtreamAfterFault asks player_api.php once after a stream of an Xtream login was refused (10.1
 // «nach einem Fehler»): the state tells whether the login failed or expired. A login known to have
-// failed or expired is not asked again (10.2: no automatic retry); in sandbox mode never (B.20).
+// failed or expired is not asked again (10.2: no automatic retry).
 func (s *Service) xtreamAfterFault(sourceID int64) {
-	if s.o.sandbox {
-		return
-	}
 	s.bg.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), xtreamTimeout)
 		defer cancel()

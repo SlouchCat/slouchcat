@@ -116,7 +116,7 @@ func TestChannelAdminEncrypted(t *testing.T) {
 }
 
 // TestSettings: the defaults, the bounds, the home networks as CIDR; the linger and the limit of
-// warm channels apply at once and after a start; in sandbox mode nothing lingers (B.11).
+// warm channels apply at once and after a start (B.11).
 func TestSettings(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
@@ -147,14 +147,6 @@ func TestSettings(t *testing.T) {
 	defer again.Stop()
 	if again.linger != 30*time.Second || again.maxWarm != 2 {
 		t.Fatalf("after a start: %v %d", again.linger, again.maxWarm)
-	}
-	sb := New(e.db, e.s.keys, discardLog(), WithSandbox(true))
-	if err := sb.Start(ctx); err != nil {
-		t.Fatal(err)
-	}
-	defer sb.Stop()
-	if l := sb.lingerLocked(&channel{login: "x"}); l != 0 {
-		t.Fatalf("linger in sandbox mode %v", l)
 	}
 }
 

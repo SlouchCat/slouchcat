@@ -26,18 +26,20 @@ webpush  internal/notify/push  (Sender).Send  blocked  TestSandboxSendersRefuse,
 webpush  internal/notify/push  GenerateVAPID  inside  generates the server's VAPID key pair locally; sends nothing
 
 # --- live ------------------------------------------------------------------------------------------
-# A reception of live TV is a GET, but it takes a slot of the household's subscription and the
-# provider may count it (concept 31, 5.11; ADR 0057, addendum). Every reception takes a slot of
-# the live service first (slots.acquire): in sandbox mode none without SLOUCHCAT_SANDBOX_LIVE_SLOTS
-# (model.ErrSandbox, 409 sandbox), at most that many in total, and only for a viewer or a probe.
+# Every request, round trip or dial below internal/live is a site of kind live, a GET too, so a new
+# one is judged (concept 31; ADR 0057, addenda). Since the decision of 14 December 2026: live TV runs in sandbox mode as in production, rule 13 by its wording
+# (ADR 0057, addendum of that day): receptions, lists, programme data and Xtream calls are GET and
+# read only; the companion socket stays inside. None is blocked; TestSandboxLiveAsInProduction
+# (row 11) proves that no live path refuses or skips for sandbox mode. A reception still takes a
+# slot of its source (slots per source), and test and dev use the credentials of production.
 
-live  internal/live/source  NewHTTP  blocked  TestSandboxLiveNoSlotsNoReception,TestSandboxLiveCapHolds,TestSandboxLiveNothingWithoutViewer  the dialer of a source's own transport (d.DialContext as value); it dials only for (*HTTP).Open
-live  internal/live/source  (*HTTP).Open  blocked  TestSandboxLiveNoSlotsNoReception,TestSandboxLiveCapHolds,TestSandboxLiveNothingWithoutViewer,TestSandboxLiveProbeNeedsSlot  the stream request of a reception and of a probe; a reception starts after slots.acquire for a viewer (kept warm, linger and neighbours never in sandbox mode), a probe after slots.acquire for the probe (B.17)
-live  internal/live/grants  (Transport).RoundTrip  blocked  TestSandboxLiveNoSlotsNoReception,TestSandboxLiveCapHolds,TestSandboxLiveNothingWithoutViewer,TestSandboxLiveProbeNeedsSlot  puts the URL of every request of a source's transport on its context for the dial guard (grants of the source) and hands it to the base transport; it wraps only the transport of source.NewHTTP (WithGrants), which dials only for (*HTTP).Open of a reception after slots.acquire or of a probe after slots.acquire for the probe
-live  internal/live/source  (*HLS).get  blocked  TestSandboxLiveNoSlotsNoReception,TestSandboxLiveCapHolds,TestSandboxLiveNothingWithoutViewer  every playlist and segment request of an HLS source; reached only through (*HLS).Open of a reception, which the live service starts after slots.acquire for a viewer
-live  internal/live/xtream  (*Client).fetch  blocked  TestSandboxLiveXtreamOnlyByHand  every player_api.php call (login, get_live_categories, get_live_streams) carries the credentials and counts as a login (plan B.20): in sandbox mode only on the administrator's buttons (creating a login, saving new login fields, refreshLiveSource), the scheduled sync live.sources.sync ends with model.ErrSandbox «übersprungen»; the probe of an Xtream address, which starts by itself, is decided by its first bytes, and the check after a refused stream does not run there
-live  internal/live  (*Service).fetchGuide  blocked  TestSandboxLiveGuideXtreamByHand  the GET of programme data (an own address, the url-tvg of a list, the xmltv.php of a login) in the job live.epg.load; own addresses and lists run as in production (concept 31 section 5.11 point 4), the xmltv.php of a login carries the credentials and runs in sandbox mode only when the administrator starts the load (plan B.20), the scheduled load ends with model.ErrSandbox «übersprungen»
-live  internal/live/companion  NewClient  inside  the dialer of the multicast companion client: a Unix socket in the socket folder of the installation, to the companion of the same installation (Join, Interfaces); nothing leaves the host, and the companion sends no data (concept 31 section 8.2)
+live  internal/live/source  NewHTTP  reads  the dialer of a source's own transport (d.DialContext as value); it dials only for the GET of (*HTTP).Open (decision of 14 December 2026: live TV runs in sandbox mode as in production, rule 13 by its wording)
+live  internal/live/source  (*HTTP).Open  reads  the GET of the stream of a reception and of a probe (decision of 14 December 2026: live TV runs in sandbox mode as in production, rule 13 by its wording)
+live  internal/live/grants  (Transport).RoundTrip  reads  puts the URL of every request of a source's transport on its context for the dial guard (grants of the source) and hands it to the base transport; it wraps only the transport of source.NewHTTP, whose requests are GET (decision of 14 December 2026: live TV runs in sandbox mode as in production, rule 13 by its wording)
+live  internal/live/source  (*HLS).get  reads  the GET of every playlist and segment of an HLS source (decision of 14 December 2026: live TV runs in sandbox mode as in production, rule 13 by its wording)
+live  internal/live/xtream  (*Client).fetch  reads  the GET of player_api.php (login, get_live_categories, get_live_streams), also on schedule (decision of 14 December 2026: live TV runs in sandbox mode as in production, rule 13 by its wording)
+live  internal/live  (*Service).fetchGuide  reads  the GET of programme data (an own address, the url-tvg of a list, the xmltv.php of a login), also on schedule (decision of 14 December 2026: live TV runs in sandbox mode as in production, rule 13 by its wording)
+live  internal/live/companion  NewClient  inside  the dialer of the multicast companion client: a Unix socket in the socket folder of the installation, to the companion of the same installation (Join, Interfaces); nothing leaves the host, and the companion sends no data (concept 31 section 8.2; decision of 14 December 2026: live TV runs in sandbox mode as in production, rule 13 by its wording)
 live  internal/live/logo  Fetch  reads  a GET of a channel logo through the plain guarded client (no grants, no credentials, no slot); only in the background job, never on a viewer's request (K31-S-05)
 
 # --- file: helpers (every caller below is a site of its own) ---------------------------------------

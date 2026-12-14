@@ -96,15 +96,10 @@ func sendTS(ctx context.Context, t *testing.T, addr *net.UDPAddr) {
 // TestMulticastSource is K31-F-30 and F-11: a udp:// address is a multicast source with its one
 // channel, eight slots and «Nur im Heimnetz» on; the companion joins the group (with the source of a
 // source-specific group), and the device gets the same HTTP fetch of MPEG-TS as for every other
-// source. In sandbox mode without slots it plays as well (5.11 point 4: no provider limit).
+// source.
 func TestMulticastSource(t *testing.T) {
-	t.Run("normal", func(t *testing.T) { testMulticastSource(t, false) })
-	t.Run("sandbox", func(t *testing.T) { testMulticastSource(t, true) })
-}
-
-func testMulticastSource(t *testing.T, sandbox bool) {
 	fc := newFakeCompanion()
-	e := newEnv(t, true, WithMulticast(fc), WithSandbox(sandbox))
+	e := newEnv(t, true, WithMulticast(fc))
 	e.start()
 	src := e.addSource("TV7", "udp://198.51.100.9@239.1.1.1:5000")
 	if src.Kind != model.LiveSourceMulticast || src.ChannelID == 0 || src.Slots != defaultSlotsMulticast || !src.OnlyAtHome ||

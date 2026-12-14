@@ -154,25 +154,6 @@ describe('Xtream logins in the TV administration', () => {
     expect(document.body.outerHTML).not.toContain(SECRET);
   });
 
-  it('says that sandbox mode without reception slots does not log in', async () => {
-    mockApi(routes([], { 'POST /admin/live/sources': () => problem(409, 'sandbox') }));
-    const { user, dialog } = await openAdd();
-    await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Anbieter');
-    await user.click(within(dialog).getByRole('button', { name: 'Xtream-Zugang eingeben' }));
-    await user.type(
-      within(dialog).getByRole('textbox', { name: /^Server/ }),
-      'http://panel.example',
-    );
-    await user.type(within(dialog).getByRole('textbox', { name: /^Benutzer/ }), 'user');
-    await user.type(within(dialog).getByLabelText(/^Passwort/), 'pw-FAKE');
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
-    expect(
-      await within(dialog).findByText(
-        'Testbetrieb ohne Empfangsplätze: Der Server meldet sich erst beim Anbieter an, wenn SLOUCHCAT_SANDBOX_LIVE_SLOTS Plätze erlaubt.',
-      ),
-    ).toBeVisible();
-  });
-
   it('shows the state of a login in «Quellen» and checks it by hand', async () => {
     const { calls } = mockApi(
       routes([login], {
@@ -198,20 +179,6 @@ describe('Xtream logins in the TV administration', () => {
       ),
     ).toBeInTheDocument();
     expect(calls.filter((call) => call.path === '/admin/live/sources/5/refresh')).toHaveLength(1);
-  });
-
-  it('says the same of «Anmeldung prüfen» in sandbox mode without reception slots', async () => {
-    mockApi(
-      routes([login], {
-        'POST /admin/live/sources/5/refresh': () => problem(409, 'sandbox'),
-      }),
-    );
-    renderApp('/admin/tv?tab=quellen');
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Anmeldung von Anbieter prüfen' }));
-    expect(
-      await screen.findByText(/^Testbetrieb ohne Empfangsplätze: Der Server meldet sich erst/),
-    ).toBeVisible();
   });
 
   it('edits a login with a write-only password: empty keeps the stored one', async () => {

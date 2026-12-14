@@ -67,18 +67,16 @@ type Keyring interface {
 
 // options are the collaborators and settings New takes (Option).
 type options struct {
-	watch        WatchClock // nil: no watch-time or stream limit is checked
-	sandbox      bool       // SLOUCHCAT_SANDBOX (ADR 0057)
-	sandboxSlots int        // SLOUCHCAT_SANDBOX_LIVE_SLOTS: receptions in sandbox mode, all sources together
-	userAgent    string     // User-Agent of every request to a source
-	dialControl  source.DialControl
-	companion    Companion          // nil: no multicast companion (companion_missing)
-	compat       CompatStarter      // nil: no conversion «Kompatibel»
-	repack       source.StartRepack // nil: HLS sources in fMP4 are refused (unsupported)
-	cacheDir     string             // programme downloads (and logos); "": the temporary folder
-	queue        *jobs.Queue        // the programme load and the logo job; nil: in the background
-	recoder      logo.Recoder       // encodes logos anew; nil: no logos
-	trusted      []netip.Prefix     // SLOUCHCAT_TRUSTED_PROXIES («Nur im Heimnetz», 8.6)
+	watch       WatchClock // nil: no watch-time or stream limit is checked
+	userAgent   string     // User-Agent of every request to a source
+	dialControl source.DialControl
+	companion   Companion          // nil: no multicast companion (companion_missing)
+	compat      CompatStarter      // nil: no conversion «Kompatibel»
+	repack      source.StartRepack // nil: HLS sources in fMP4 are refused (unsupported)
+	cacheDir    string             // programme downloads (and logos); "": the temporary folder
+	queue       *jobs.Queue        // the programme load and the logo job; nil: in the background
+	recoder     logo.Recoder       // encodes logos anew; nil: no logos
+	trusted     []netip.Prefix     // SLOUCHCAT_TRUSTED_PROXIES («Nur im Heimnetz», 8.6)
 }
 
 // Option configures New.
@@ -87,14 +85,6 @@ type Option func(*options)
 // WithWatch sets the watch time and the stream count of the playback service; without it no
 // limit is checked.
 func WithWatch(w WatchClock) Option { return func(o *options) { o.watch = w } }
-
-// WithSandbox switches the sandbox mode on (CLAUDE.md rule 13, concept 31 section 5.11): no
-// reception without SLOUCHCAT_SANDBOX_LIVE_SLOTS, at most that many in total.
-func WithSandbox(on bool) Option { return func(o *options) { o.sandbox = on } }
-
-// WithSandboxLiveSlots sets how many receptions the sandbox mode allows in total (0: none).
-// Outside the sandbox mode it has no effect.
-func WithSandboxLiveSlots(n int) Option { return func(o *options) { o.sandboxSlots = n } }
 
 // WithUserAgent sets the User-Agent the sources see (plan A.3 no. 13).
 func WithUserAgent(ua string) Option { return func(o *options) { o.userAgent = ua } }
@@ -222,7 +212,7 @@ func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service 
 		log.Warn("live: own networks unreadable", "err", err)
 	}
 	s.own = own
-	s.slots = newSlots(s.o.sandbox, s.o.sandboxSlots)
+	s.slots = newSlots()
 	s.slots.learned = s.storeLock
 	s.cat.Store(&catalog{byID: map[int64]*channel{}})
 	return s

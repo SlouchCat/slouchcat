@@ -167,11 +167,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     onSuccess: (result, channel) =>
       onMessage(t(`admin.tv.channels.check.${result.state}`, { name: channel.name })),
   });
-  const checkFailure =
-    check.error &&
-    (isApiError(check.error) && check.error.code === 'sandbox'
-      ? t('admin.tv.channels.check.sandbox')
-      : problemMessage(t, check.error));
+  const checkFailure = check.error && problemMessage(t, check.error);
   const failure = toggle.error ?? bulk.error;
 
   const columns: DataColumn<LiveAdminChannel>[] = [

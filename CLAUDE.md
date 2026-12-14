@@ -116,14 +116,12 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     Gegenüber, kein Aufruf kommt an), begründet als «liest nur» oder «bleibt in der Installation», oder
     als Helfer, dessen Aufrufer einzeln beurteilt werden; sonst schlägt
     `TestSandboxCoversEveryOutwardSite` fehl. Der Schalter kommt nur aus der Umgebung, nie aus der
-    Datenbank oder der Verwaltung. Empfänge von Fernsehen sind Stellen der eigenen Art `live`, auch als
-    GET, und öffnen im Testbetrieb nur bis `SLOUCHCAT_SANDBOX_LIVE_SLOTS` (ohne Angabe keine; Konzept 31,
-    Nachtrag in ADR 0057). Einen dieser Plätze belegen auch die Prüfung einer Adresse, das Laden einer
-    Senderliste und jeder Xtream-Aufruf; ohne Zuschauer läuft nichts (kein Bereithalten, kein Nachlauf,
-    keine Nachbarn, keine Prüfung nach einer Freigabe). Multicast belegt keinen Platz; der Weg zum
-    Begleiter ist «bleibt in der Installation». Xtream (`player_api.php`) und `xmltv.php` eines Zugangs
-    laufen nur auf Knopfdruck; die Jobs `live.sources.sync` und `live.epg.load` lassen sie aus und enden
-    «übersprungen» (Nachtrag vom 11. Dezember 2026 in ADR 0057).
+    Datenbank oder der Verwaltung. Fernsehen läuft im Testbetrieb genau wie produktiv (Entscheid vom
+    14. Dezember 2026, Nachtrag in ADR 0057): Empfänge, Listen, Programmdaten und Xtream-Aufrufe sind
+    GET und «lesen nur», es gibt keine Sperre und kein `SLOUCHCAT_SANDBOX_LIVE_SLOTS`, nur die Plätze je
+    Quelle. Jeder Abruf unter `internal/live` bleibt eine Stelle der eigenen Art `live` in `sites.txt`
+    (GET als «liest nur», der Weg zum Multicast-Begleiter als «bleibt in der Installation»), damit ein
+    neuer beurteilt wird.
 
 ## Arbeitsweise
 

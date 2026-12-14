@@ -137,7 +137,7 @@ func (c *provConn) Close() error {
 // than two connections and never two setups at once, and every refusal is busy.
 func TestSlotsCountingProvider(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		sl := newSlots(false, 0)
+		sl := newSlots()
 		key := loginOf(1, model.LiveSourceList, "http://198.51.100.7/list.m3u", "")
 		other := loginOf(2, model.LiveSourceStream, "http://198.51.100.7/x.ts", "") // the second source of the login
 		if key != other {
@@ -184,7 +184,7 @@ func TestSlotsCountingProvider(t *testing.T) {
 // A login without a limit sets up side by side.
 func TestSlotsOrderOfArrival(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		sl := newSlots(false, 0)
+		sl := newSlots()
 		key := loginKey("198.51.100.7:80|u")
 		sl.configure(map[loginKey]*loginSpec{key: {capacity: 8, limited: true}})
 		first, err := sl.setup(t.Context(), key)
@@ -238,7 +238,7 @@ func TestSlotsOrderOfArrival(t *testing.T) {
 // next setup waits for it after the last closed connection, and a stored lock is kept.
 func TestLockTime(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		sl := newSlots(false, 0)
+		sl := newSlots()
 		key := loginKey("198.51.100.7:80|u")
 		var stored []time.Duration
 		sl.learned = func(k loginKey, d time.Duration) {
@@ -270,7 +270,7 @@ func TestLockTime(t *testing.T) {
 			}
 		}
 		// A stored lock time: the next connection after a closed one waits for it.
-		sl2 := newSlots(false, 0)
+		sl2 := newSlots()
 		sl2.configure(map[loginKey]*loginSpec{key: {capacity: 1, limited: true, lockMS: 3000}})
 		if err := sl2.acquire(key, forViewer); err != nil {
 			t.Fatal(err)
@@ -318,10 +318,10 @@ func TestLockTimeReceptionGivesUp(t *testing.T) {
 
 // TestSlotsRestartHold: right after a start no kept-warm channel of a limited login takes a slot;
 // viewers and probes do, and after 60 s kept-warm channels do too (5.6). A login without a limit
-// (multicast) is not held. In sandbox mode no slot goes to a channel without a viewer.
+// (multicast) is not held.
 func TestSlotsRestartHold(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		sl := newSlots(false, 0)
+		sl := newSlots()
 		limited, free := loginKey("198.51.100.7:80|u"), loginKey("source:9")
 		sl.configure(map[loginKey]*loginSpec{limited: {capacity: 4, limited: true}, free: {capacity: 8}})
 		if err := sl.acquire(limited, forWarm); !errors.Is(err, errRestartHold) {
@@ -338,12 +338,6 @@ func TestSlotsRestartHold(t *testing.T) {
 		time.Sleep(restartHold)
 		if err := sl.acquire(limited, forWarm); err != nil {
 			t.Fatalf("kept warm after 60 s: %v", err)
-		}
-		sb := newSlots(true, 2)
-		sb.configure(map[loginKey]*loginSpec{limited: {capacity: 4, limited: true}})
-		time.Sleep(restartHold)
-		if err := sb.acquire(limited, forWarm); !errors.Is(err, model.ErrSandbox) {
-			t.Fatalf("sandbox kept warm: %v", err)
 		}
 	})
 }

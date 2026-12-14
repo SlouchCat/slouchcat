@@ -6636,7 +6636,7 @@ export interface paths {
          *     stream token. The server checks in this order and answers 404 `not_found` when one check fails:
          *     session and profile, the right of the account and of the profile (`liveTv`), the channel known
          *     and enabled; a request with the cookie whose `Sec-Fetch-Site` is present and neither
-         *     `same-origin` nor `none` is 404 as well. Only then come 409 `live_slots_busy`, 409 `sandbox`,
+         *     `same-origin` nor `none` is 404 as well. Only then come 409 `live_slots_busy`,
          *     403 `watch_limit_reached`, 409 `stream_limit_reached` and 503 `live_no_signal`.
          *
          *     The body has no length: the packets of the channel from its newest entry point on, the program
@@ -6839,7 +6839,7 @@ export interface paths {
          *     input as `probeLiveSource` tells. A list or a login brings its channels at once (new channels
          *     enabled unless their group is in `disabledGroups`) and proposes the network grants it needs;
          *     a channel without its grant stays off. Fetching a list or logging in takes a reception slot of
-         *     the login (409 `live_slots_busy`); in sandbox mode an Xtream login answers 409 `sandbox`.
+         *     the login (409 `live_slots_busy`).
          */
         post: operations["createLiveSource"];
         delete?: never;
@@ -6872,7 +6872,7 @@ export interface paths {
          *     once and closes the connections of the source.
          *
          *     Since contract 1.59.0 with the fields of packages 2 to 8; the kind of a source does not change.
-         *     A new address or new Xtream fields log in again (409 `sandbox` in sandbox mode).
+         *     A new address or new Xtream fields log in again.
          */
         patch: operations["updateLiveSource"];
         trace?: never;
@@ -6892,8 +6892,7 @@ export interface paths {
          *     the order of 9.1: the scheme (`udp`, `rtp`: multicast; `rtsp`, `rtmp`, `mms`: not supported),
          *     the marks of an Xtream login (then `player_api.php` is asked), else the first bytes (gzip, HLS,
          *     list, `<tv`, MPEG-TS, an error page). Every fetch has a time limit and reads at most 64 KiB; a
-         *     check of an `http(s)` address takes a reception slot of its login (409 `live_slots_busy`, in
-         *     sandbox mode 409 `sandbox`). At most 10 checks per minute and administrator (429
+         *     check of an `http(s)` address takes a reception slot of its login (409 `live_slots_busy`). At most 10 checks per minute and administrator (429
          *     `live_too_many_requests`). For a target in the home network only the class of the failure is named,
          *     never a text of the other side. Nothing is stored. An Xtream login answers with server and
          *     user only; the password never comes back.
@@ -6967,7 +6966,7 @@ export interface paths {
          *     list (or `get_live_categories` and `get_live_streams` of an Xtream login) and syncs the channels
          *     by their stable key. The protection rule refuses a sync whose answer is empty, no list, ends in
          *     the middle of an entry or holds less than half of the channels so far (`refused`; the old state
-         *     stays); `force` takes it anyway. In sandbox mode an Xtream login runs only through this button.
+         *     stays); `force` takes it anyway.
          */
         post: operations["refreshLiveSource"];
         delete?: never;
@@ -7150,7 +7149,7 @@ export interface paths {
          * Check a TV channel as soon as a reception slot is free (contract 1.59.0)
          * @description Since contract 1.59.0 (concept 31 package 8, sections 5.6 and 11.6). Receives the channel briefly
          *     and records what it delivers (formats, a reason it cannot play); it waits in memory for a free
-         *     slot (`queued`), not across a restart. In sandbox mode 409 `sandbox`.
+         *     slot (`queued`), not across a restart.
          */
         post: operations["checkLiveChannel"];
         delete?: never;
@@ -28651,9 +28650,9 @@ export interface operations {
             };
             /**
              * @description The channel is not received yet and no reception slot is free (`live_slots_busy`; since
-             *     contract 1.59.0 with `channels`, the channels that run without a new slot); the server
-             *     runs in sandbox mode without reception slots (`sandbox`); the profile already runs as many
-             *     streams as its limit allows (`stream_limit_reached`, extensions `maxStreams`, `activeStreams`).
+             *     contract 1.59.0 with `channels`, the channels that run without a new slot); the profile
+             *     already runs as many streams as its limit allows (`stream_limit_reached`, extensions
+             *     `maxStreams`, `activeStreams`).
              *     Since contract 1.59.0 the limit of conversions is reached (`live_conversions_busy`).
              */
             409: {
@@ -28739,7 +28738,7 @@ export interface operations {
             };
             404: components["responses"]["LiveChannelNotFound"];
             /**
-             * @description `live_slots_busy` (with `channels`), `sandbox`, `stream_limit_reached` (extensions `maxStreams`,
+             * @description `live_slots_busy` (with `channels`), `stream_limit_reached` (extensions `maxStreams`,
              *     `activeStreams`) or `live_conversions_busy`, as on `getLiveChannelStream`.
              */
             409: {
@@ -29017,10 +29016,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
-            /**
-             * @description Since contract 1.59.0. No reception slot of the login is free (`live_slots_busy`), or sandbox
-             *     mode refuses the Xtream login (`sandbox`).
-             */
+            /** @description Since contract 1.59.0. No reception slot of the login is free (`live_slots_busy`). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29117,7 +29113,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Since contract 1.59.0. As on `createLiveSource` (`live_slots_busy`, `sandbox`). */
+            /** @description Since contract 1.59.0. As on `createLiveSource` (`live_slots_busy`). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29161,7 +29157,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
-            /** @description No reception slot of the login is free (`live_slots_busy`), or sandbox mode (`sandbox`). */
+            /** @description No reception slot of the login is free (`live_slots_busy`). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29287,7 +29283,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveAdminNotFound"];
-            /** @description The source has nothing to sync, a single address or a list from a file (`not_syncable`); or sandbox mode (`sandbox`). */
+            /** @description The source has nothing to sync, a single address or a list from a file (`not_syncable`). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29564,15 +29560,6 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveAdminNotFound"];
-            /** @description Sandbox mode (`sandbox`). */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
         };
     };
     getLiveSettings: {

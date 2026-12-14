@@ -432,21 +432,19 @@ sind: Ein Server ohne Zugang nach draussen kann der App keine Meldungen schicken
 
 ### Einstellungen für Testinstanzen
 
-Vier Einstellungen in `.env` sind für **Testinstanzen** gedacht, also Kopien eines produktiven Servers,
+Drei Einstellungen in `.env` sind für **Testinstanzen** gedacht, also Kopien eines produktiven Servers,
 an denen man ein neues Release ausprobiert. Auf einer normalen Installation bleiben sie leer; die
 Vorlage `.env` führt sie auskommentiert.
 
 | Einstellung | Werte | Wirkung |
 |---|---|---|
 | `SLOUCHCAT_UPDATE_CHANNEL` | leer oder `stable`, `candidate` | Leer und `stable`: Update-Prüfung und Updater-Begleiter lesen das Release «latest», wie ohne die Einstellung. `candidate`: beide lesen den Kandidaten, also ein Release vor seiner Freigabe |
-| `SLOUCHCAT_SANDBOX` | `on`, `off` oder leer | «Testbetrieb». Mit `on` sendet der Server nichts nach aussen (E-Mail, Push, Telegram) und ändert nichts in Seerr, Radarr und Sonarr; Podcast-Downloads und das Löschen von Dateien der Bibliothek sind aus |
-| `SLOUCHCAT_SANDBOX_LIVE_SLOTS` | leer oder eine Zahl von `0` bis `16` | Wie viele Empfänge von Fernsehen der Testbetrieb über alle Quellen mit Limit gleichzeitig öffnen darf. Leer oder `0`: keinen. Gilt nur mit `SLOUCHCAT_SANDBOX=on` |
+| `SLOUCHCAT_SANDBOX` | `on`, `off` oder leer | «Testbetrieb». Mit `on` sendet der Server nichts nach aussen (E-Mail, Push, Telegram) und ändert nichts in Seerr, Radarr und Sonarr; Podcast-Downloads und das Löschen von Dateien der Bibliothek sind aus. Fernsehen läuft wie produktiv (siehe unten) |
 | `SLOUCHCAT_INSTANCE_NAME` | freier Text, höchstens 20 Zeichen | Erscheint als Marke in der Kopfzeile und vor dem Seitentitel, damit man die Kopie nicht mit dem Original verwechselt |
 
 - **Ein falscher Wert verhindert den Start.** Bei `SLOUCHCAT_UPDATE_CHANNEL` startet dann weder der
   Server noch der Begleiter. Bei `SLOUCHCAT_SANDBOX` zählen nur `on`, `off` und leer; `true`, `1` oder
-  `On` verhindern den Start ebenso. Bei `SLOUCHCAT_SANDBOX_LIVE_SLOTS` verhindert alles ausser leer und
-  einer Zahl von `0` bis `16` den Start, auch ohne Testbetrieb.
+  `On` verhindern den Start ebenso.
 - Der Begleiter startet auch nicht, wenn neben `SLOUCHCAT_UPDATE_CHANNEL` zugleich
   `SLOUCHCAT_UPDATE_MANIFEST_URL` gesetzt ist.
 - **Wer `candidate` auf einem eigenen Server setzt, bekommt Releases, bevor sie freigegeben sind.** Das
@@ -458,24 +456,14 @@ Vorlage `.env` führt sie auskommentiert.
   (`touch config/sandbox-required`): Ohne Marke und ohne `on` verhielte sich die Kopie wie das
   Original. Auf einer normalen Installation legst du sie nicht an. Hast du den Testbetrieb dort
   versehentlich eingeschaltet, löschst du die Datei wieder, bevor du ohne ihn startest.
-- **Fernsehen im Testbetrieb.** Eine Kopie hat dieselben Zugänge wie das Original, und jeder Empfang
-  dort belegt beim Anbieter einen Platz des Haushalts. Darum gilt mit `SLOUCHCAT_SANDBOX=on`:
-  - Nichts läuft ohne Zuschauer: kein Bereithalten, kein Nachlauf, keine Nachbarsender und keine
-    Prüfung eines Senders nach einer Multicast-Freigabe.
-  - Jeder Abruf einer Adresse mit `http` oder `https` belegt einen Platz: der Strom eines Senders
-    (auch für den Browser), die Prüfung einer neuen Adresse, das Laden einer Senderliste und jeder
-    Aufruf bei Xtream. Zusammen gibt es höchstens `SLOUCHCAT_SANDBOX_LIVE_SLOTS` davon. Ohne Angabe
-    keinen: Die Oberfläche bekommt «Testbetrieb» (409 `sandbox`), ein Abgleich nach Zeitplan endet
-    «übersprungen». Ist die Zahl erreicht, sind die Plätze belegt (409 `live_slots_busy`).
-  - Multicast zählt nicht zu diesen Plätzen; ein Multicast-Sender läuft aber auch nur, solange
-    jemand schaut. Hochgeladene Senderlisten lesen nichts von aussen.
-  - Bei Xtream meldet sich der Server nur auf deinen Knopf an: «Hinzufügen», «Speichern» mit neuen
-    Zugangsdaten, «Anmeldung prüfen» und «Aktualisieren». Der Abgleich nach Zeitplan lässt
-    Xtream-Zugänge aus und endet «übersprungen». Die Programmdaten eines Xtream-Zugangs
-    (`xmltv.php`, die Adresse trägt die Zugangsdaten) lädt er nur, wenn du das Laden der
-    Programmdaten selbst startest; der Lauf nach Zeitplan (Vorgabe alle 12 Stunden) lässt sie aus
-    und endet «übersprungen». Programmdaten von einer eigenen Adresse oder aus der Senderliste und
-    die Logos laden wie sonst.
+- **Fernsehen im Testbetrieb läuft wie produktiv** (Entscheid vom 14. Dezember 2026): Bereithalten,
+  Nachlauf, Nachbarsender, die Prüfung nach einer Multicast-Freigabe, Xtream und die Programmdaten nach
+  Zeitplan laufen wie auf dem Original; die Zahl der Empfänge begrenzen nur die Plätze je Quelle. **Eine
+  Kopie hat dieselben Zugänge wie das Original, und jeder Empfang dort belegt beim Anbieter einen Platz
+  des Haushalts**, auch ein bereitgehaltener Sender ohne Zuschauer. Bei einem Anbieter mit ein bis zwei
+  Plätzen kann eine laufende Kopie den Haushalt aussperren. Die frühere Einstellung
+  `SLOUCHCAT_SANDBOX_LIVE_SLOTS` gibt es nicht mehr; steht sie noch in `.env`, wirkt sie nicht und
+  stört den Start nicht.
 
 ## 6. Von aussen erreichbar machen (HTTPS)
 
