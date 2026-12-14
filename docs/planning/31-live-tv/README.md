@@ -1407,7 +1407,7 @@ dem, was dort stand.
 | Anmeldung | bei Anlegen, auf Knopf und nach einem Fehler; nach «Anmeldung fehlgeschlagen» nie von selbst. Zustand, Ablauf, `max_connections`, `active_cons` (als Hinweis in der Übersicht) und «nur HTTP» stehen an der Quelle | 10.1, 10.2 |
 | Xtream im Testbetrieb | Jeder Aufruf von `player_api.php` gilt als Anmeldung. «Hinzufügen», «Speichern» mit neuen Zugangsdaten und «Anmeldung prüfen» sind Knöpfe und melden sich auch im Testbetrieb an (über einen Platz); der Abgleich nach Zeitplan lässt Xtream aus und endet «übersprungen». Die Prüfung beim Einfügen einer Adresse fragt `player_api.php` im Testbetrieb nicht; dort führt «Xtream-Zugang eingeben» zum Ziel | 5.11 Punkt 3. Zuerst wies der Server Anlegen im Testbetrieb mit 409 `sandbox` ab; das machte die Abnahme auf dev unmöglich und ist korrigiert |
 | Xtream-Server im Heimnetz | wird abgewiesen (`local_not_allowed`); vor der ersten Anmeldung gibt es keinen Weg zur Freigabe | eine Freigabe vor der Anmeldung bräuchte den Vorschlagsweg einer einzelnen Adresse; nicht gebaut |
-| HLS-Quelle | erkennt der Server an `.m3u8` im Pfad (einzelne Adresse, Listeneintrag, Xtream-Strom). Eine Adresse, die die Prüfung «HLS» nennt, deren Pfad aber kein `.m3u8` trägt, wird als HTTP-Strom gespeichert und endet mit `not_mpegts`. **Abweichung von 9.1:** Dort entscheiden die ersten Bytes | den Befund der Prüfung zu speichern bräuchte eine Spalte; für die üblichen Adressen nicht nötig |
+| HLS-Quelle | erkennt der Server an `.m3u8` im Pfad (einzelne Adresse, Listeneintrag, Xtream-Strom) und sonst am Inhalt: Beginnt die erste Antwort einer HTTP-Adresse mit `#EXTM3U`, liest er sie von da an als HLS (ein zusätzlicher Abruf beim ersten Verbinden). Relative Adressen einer Wiedergabeliste gelten ab der Adresse, die nach Umleitungen geantwortet hat; nachgeladen wird die eingetragene Adresse. Eine Wiedergabeliste im Heimnetz ohne `.m3u8` bekommt keinen Vorschlag für ihren Segmentordner und endet mit «Freigabe fehlt» | Nachtrag vom 14. Dezember 2026 nach der ersten Abnahme: Adressen ohne `.m3u8` endeten mit `not_mpegts`; 9.1 |
 | HLS-Empfang | beste Variante, Nachladen frühestens nach der halben Zieldauer, fMP4 über den zweiten ffmpeg-Aufruf (`StartLiveRepack`) zu TS. `EXT-X-KEY` gibt `encrypted_hls`, getrennter Ton `separate_audio`. Jede Adresse geht über den Transport der Quelle mit ihren Freigaben | 5.3, 9.4, K31-S-13 |
 | Abgleich nach Zeitplan | Job `live.sources.sync`, täglich zwischen 03:30 und 05:30, Zeitplan einstellbar; Listen per Adresse und Xtream-Zugänge, mit der Schutzregel aus 9.3 | 5.10 |
 
@@ -1501,7 +1501,7 @@ Für die Pakete 2 bis 8 nennen Konzept oder Bauplan diese Dinge, im Code fehlen 
 - Die Probe jeder erlaubten Schnittstelle bei Multicast (8.3); die Schnittstelle wählt der Administrator.
 - Der Rückfall aus R-15 (der Begleiter reicht die Daten selbst durch).
 - Ein Freigabeweg für einen Xtream-Server im Heimnetz.
-- Die Erkennung einer HLS-Quelle ohne `.m3u8` im Pfad.
+- Der Vorschlag für den Segmentordner einer HLS-Quelle im Heimnetz, deren Adresse nicht auf `.m3u8` endet.
 - Der Hinweis zum Datenverbrauch über Mobilfunk beim Pausieren (12.2), in allen drei Clients.
 - Im Browser: «Das Gespeicherte bleibt» bei einem Netzunterbruch in der Pause (12.2).
 - Die Einstellung der Pause-Grenze (30 min) und der Zapp-Ruhe (0,4 s); beide stehen fest im Code.
