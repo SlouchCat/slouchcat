@@ -396,3 +396,49 @@ func TestOpenTSAfterOutputEnded(t *testing.T) {
 		}
 	})
 }
+
+// OnCrash gets the exit error of every crashed process once; a generation that ends cleanly is no
+// crash and reports nothing.
+func TestOnCrash(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := &harness{procs: make(chan *fakeProc), inputs: make(chan *io.PipeWriter, 16)}
+		h.c = New(func(context.Context) (Process, error) {
+			p := newFakeProc()
+			h.procs <- p
+			return p, nil
+		}, func(context.Context) (io.ReadCloser, error) {
+			r, w := io.Pipe()
+			h.inputs <- w
+			return r, nil
+		}, nil)
+		var mu sync.Mutex
+		var got []string
+		h.c.OnCrash(func(err error) {
+			mu.Lock()
+			got = append(got, err.Error())
+			mu.Unlock()
+		})
+		h.c.Start()
+		t.Cleanup(h.c.Close)
+
+		p := h.proc(t)
+		p.segment(time.Second)
+		synctest.Wait()
+		_ = p.Close() // a clean end after a segment: a new generation, no crash
+		p = h.proc(t)
+		p.segment(time.Second)
+		synctest.Wait()
+		p.crash()
+		p = h.proc(t)
+		p.segment(time.Second)
+		synctest.Wait()
+		p.crash()
+		_ = h.proc(t)
+		synctest.Wait()
+		mu.Lock()
+		defer mu.Unlock()
+		if strings.Join(got, ",") != "exit status 1,exit status 1" {
+			t.Fatalf("OnCrash got %q, want two crashes", got)
+		}
+	})
+}

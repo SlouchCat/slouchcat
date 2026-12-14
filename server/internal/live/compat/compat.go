@@ -103,6 +103,8 @@ type Conversion struct {
 	subs      map[*tsReader]struct{}
 	readyOnce sync.Once
 	procUp    chan struct{} // closed and replaced whenever a process starts or the conversion ends
+	// onCrash, if not nil, gets the exit error of every process that crashed (OnCrash).
+	onCrash func(error)
 }
 
 // New returns the conversion of one channel; Start runs it. now is the clock of the restart limit
@@ -119,6 +121,11 @@ func New(start Starter, input Input, now func() time.Time) *Conversion {
 
 // Start runs the conversion in its goroutine.
 func (c *Conversion) Start() { go c.run() }
+
+// OnCrash sets f to get the exit error of every process that crashed, once per crash: the exit
+// status with the tail of its error output (transcode.LiveCompat.Close). This package does not log;
+// package live logs it through the scrubber of the source. Call it before Start.
+func (c *Conversion) OnCrash(f func(error)) { c.onCrash = f }
 
 // Ready is closed when the first segment is in the window.
 func (c *Conversion) Ready() <-chan struct{} { return c.ready }
@@ -169,7 +176,7 @@ func (c *Conversion) run() {
 	defer close(c.done)
 	defer c.closeSubs()
 	for c.ctx.Err() == nil {
-		clean, segments := c.generation()
+		clean, segments, exitErr := c.generation()
 		if c.ctx.Err() != nil {
 			return
 		}
@@ -179,6 +186,9 @@ func (c *Conversion) run() {
 		c.mu.Unlock()
 		if asked || clean && segments > 0 {
 			continue
+		}
+		if exitErr != nil && c.onCrash != nil {
+			c.onCrash(exitErr)
 		}
 		if !c.countCrash() {
 			c.end(ErrDisturbed)
@@ -199,23 +209,23 @@ func (c *Conversion) countCrash() bool {
 }
 
 // generation runs one process until it ends; clean is false for a crash, segments the number of
-// segments it produced.
-func (c *Conversion) generation() (clean bool, segments int) {
+// segments it produced, exitErr the error the process ended with (nil after a clean end).
+func (c *Conversion) generation() (clean bool, segments int, exitErr error) {
 	in, err := c.input(c.ctx)
 	if err != nil {
-		return false, 0
+		return false, 0, nil
 	}
 	proc, err := c.start(c.ctx)
 	if err != nil {
 		_ = in.Close()
-		return false, 0
+		return false, 0, nil
 	}
 	c.mu.Lock()
 	if c.err != nil { // ended while the process started
 		c.mu.Unlock()
 		_ = in.Close()
 		_ = proc.Close()
-		return false, 0
+		return false, 0, nil
 	}
 	c.gen++
 	gen := c.gen
@@ -255,7 +265,7 @@ func (c *Conversion) generation() (clean bool, segments int) {
 	c.mu.Lock()
 	c.in = nil
 	c.mu.Unlock()
-	return errors.Is(nextErr, io.EOF) && closeErr == nil, segments
+	return errors.Is(nextErr, io.EOF) && closeErr == nil, segments, closeErr
 }
 
 // feed copies the input into the process until either ends, then closes the process's input.

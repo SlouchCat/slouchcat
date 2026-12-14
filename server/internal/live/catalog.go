@@ -248,7 +248,6 @@ func (s *Service) receiverLocked(c *channel) *chanRT {
 			s.log.Warn("live channel address not usable", "channel_id", c.id, "err", rt.sc.text(err.Error()))
 			break
 		}
-		rt.src = src
 		if isHLSAddress(c.address) {
 			// An HLS source (5.3): the server reads the playlist and its segments over the same
 			// guarded transport; fMP4 segments go through the repack of package transcode.
@@ -256,11 +255,20 @@ func (s *Service) receiverLocked(c *channel) *chanRT {
 			if err != nil {
 				src.Close()
 				s.log.Warn("live channel address not usable", "channel_id", c.id, "err", rt.sc.text(err.Error()))
-				rt.src = nil
 				break
 			}
 			rt.src = hlsReceiver{HLS: h, http: src}
+			break
 		}
+		// Any other address may still answer with an HLS playlist (20.2): its first answer decides,
+		// and the receiver keeps the decision for its life.
+		d, err := source.NewDetecting(src, s.o.repack, source.WithHLSUserAgent(c.userAgent))
+		if err != nil {
+			src.Close()
+			s.log.Warn("live channel address not usable", "channel_id", c.id, "err", rt.sc.text(err.Error()))
+			break
+		}
+		rt.src = d
 	}
 	s.chans[c.id] = rt
 	return rt
