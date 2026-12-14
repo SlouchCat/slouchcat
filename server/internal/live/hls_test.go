@@ -320,22 +320,26 @@ func (g *gatedRunner) start(ctx context.Context, in transcode.LiveCompatInput) (
 	return gatedProc{p.(*echoProc), g.gate}, err
 }
 
-// TestHLSAbandonedPlaylist (5.8, 5.11): a playlist request that ends before it has a playlist
-// leaves nothing behind. The player asks for channel 3 and switches on at once, then leaves the
+// TestHLSAbandonedPlaylist (5.8, 7.2): a playlist request that ends before it has a playlist
+// leaves no browser behind. The player asks for channel 3 and switches on at once, then leaves the
 // page while the conversion of channel 4 has no segment yet; another player gives up on channel 5
-// whose conversion has none within the cold start. The segments come afterwards.
-// Without a further request no browser, viewer, conversion or reception is left after the viewer
-// rule (and, without sandbox mode, the linger).
+// whose conversion has none within the cold start. The segments come afterwards. Without a
+// further request no browser, stream or conversion is left after the viewer rule and the linger;
+// keeping channel 4 warm keeps only its reception, not its conversion.
 func TestHLSAbandonedPlaylist(t *testing.T) {
-	for _, sandbox := range []bool{true, false} {
-		t.Run("sandbox="+strconv.FormatBool(sandbox), func(t *testing.T) {
+	for _, keep := range []bool{false, true} {
+		t.Run("keepWarm="+strconv.FormatBool(keep), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				run := &gatedRunner{gate: make(chan struct{})}
-				e := newEnv(t, false, WithSandbox(sandbox), WithCompat(run.start))
+				e := newEnv(t, false, WithCompat(run.start))
 				e.seedViewer() // the recheck finds the login session and its rights
 				e.start()
 				e.feed()
-				ch := e.insertChannels(model.LiveSourceMulticast, 0, 5, 1)
+				var kept []int
+				if keep {
+					kept = []int{3}
+				}
+				ch := e.insertChannels(model.LiveSourceMulticast, 0, 5, 1, kept...)
 				viewer := viewerSession(1, 1, 10)
 				call := func(id int64, player string) (context.CancelFunc, chan error) {
 					ctx, cancel := context.WithCancel(t.Context())
@@ -369,17 +373,25 @@ func TestHLSAbandonedPlaylist(t *testing.T) {
 				}
 				close(run.gate)
 
-				time.Sleep(hlsTargets*time.Second + 2*time.Minute)
+				time.Sleep(hlsTargets*time.Second + 4*time.Minute)
 				settle()
 				e.s.hmu.Lock()
 				browsers := len(e.s.browsers)
 				e.s.hmu.Unlock()
 				e.s.mu.Lock()
-				convs, recs := len(e.s.convs), len(e.s.recs)
+				convs := len(e.s.convs)
+				var recs []int64
+				for id := range e.s.recs {
+					recs = append(recs, id)
+				}
 				e.s.mu.Unlock()
 				p, _ := e.s.ActiveStreams(10, 1)
-				if browsers != 0 || convs != 0 || recs != 0 || p != 0 {
-					t.Fatalf("left: %d browsers, %d conversions, %d receptions, %d streams", browsers, convs, recs, p)
+				wantRecs := "[]"
+				if keep {
+					wantRecs = fmt.Sprint([]int64{ch[3]})
+				}
+				if browsers != 0 || convs != 0 || p != 0 || fmt.Sprint(recs) != wantRecs {
+					t.Fatalf("left: %d browsers, %d conversions, %d streams, receptions %v (want %s)", browsers, convs, p, recs, wantRecs)
 				}
 				for i, proc := range run.procs {
 					if !proc.isClosed() {
