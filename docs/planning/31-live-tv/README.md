@@ -49,7 +49,8 @@ der ein Decoder ohne Vorwissen ein Bild zeigen kann (Random Access Point, RAP).
    Adresse, Xtream, Multicast über UDP und RTP, HTTP, HTTPS, HLS. [M]
 3. Jeder Sender ist auf allen drei Clients (Web-App, Android-Handy-App, Android-TV-App) im Heimnetz und ausserhalb
    schaubar, auch Multicast-Sender, ohne dass das Gerät Multicast braucht. [M]
-4. Pause, Fortsetzen und «zurück zu Live» mit Speicher allein im Gerät. [M]
+4. Pause, Fortsetzen und «zurück zu Live». Bis zum 15. Dezember 2026 mit Speicher allein im Gerät [M]; seither
+   über einen Pause-Speicher im Server, für alle Geräte (Marcos Entscheid, Abschnitt 12).
 5. Programmführer mit sicherer automatischer und mit händischer Zuordnung. [M]
 6. Das Recht «Fernsehen» je Konto und Profil, im Server durchgesetzt. [M]
 7. Eine Verwaltung, in der eine Senderliste in wenigen Schritten zum ersten Bild führt. [M]
@@ -59,7 +60,9 @@ der ein Decoder ohne Vorwissen ein Bild zeigen kann (Random Access Point, RAP).
 Aus dem Auftrag, Abschnitt 21 [M]: Aufnahmen, DVR, Aufnahmeplanung, Serienaufnahmen, Timeshift im Server,
 Catch-up, Xtream-VOD und Xtream-Bibliotheken, eigenes VPN, Cluster, externe Transcoding-Knoten, zusätzliche
 Dienste, Enterprise-Funktionen, KI-Empfehlungen und KI-Vorhersagen, Analyseplattform, Werbung, DRM-Umgehung.
-Nichts davon wird vorbereitet: keine Tabellen, Schnittstellen oder Module auf Vorrat.
+Nichts davon wird vorbereitet: keine Tabellen, Schnittstellen oder Module auf Vorrat. Einzige benannte Ausnahme
+beim Timeshift im Server: der Pause-Speicher je pausierendem Player (Marcos Entscheid vom 15. Dezember 2026,
+Abschnitt 12). Er kennt nur Pause, Fortsetzen und «Live»; Spulen, Aufnahmen und Catch-up bleiben ausgeschlossen.
 
 Zusätzlich lässt dieses Konzept bewusst weg [E]: Vorschau beim Blättern, Bild-in-Bild, Mini-Player, Spulen im
 Pause-Speicher, Erinnerungen, Suche im Programm, Sendergruppen je Profil, Altersfreigaben je Sendung,
@@ -93,7 +96,7 @@ Test oder einer Handprüfung an einer nachgestellten Quelle belegbar (Abschnitt 
 | K31-F-11 | Multicast-Sender erreichen Geräte, die selbst kein Multicast empfangen können. Der Server empfängt, das Gerät bekommt HTTP. | Gerät in anderem Netz als die Quelle spielt einen Multicast-Sender. Am Gerät ist keine Multicast-Einstellung nötig. | M 10 |
 | K31-F-12 | Schauen mehrere denselben Sender, gibt es **einen** Empfang. | Zwei und fünf Zuschauer desselben Senders: beim nachgestellten Anbieter ist genau eine Verbindung offen. | M 9, 13 |
 | K31-F-13 | Senderwechsel ohne Zwischenschritt: vor, zurück, Direktwahl, Liste, Programmführer. Der zuletzt gewählte Sender gewinnt, alles davor wird beendet. | 10 Wechsel in 2 s: am Ende läuft der letzte Sender, im Server bleibt kein Zuschauer und kein Hilfsprozess der übersprungenen Sender zurück, die Empfangsplätze stimmen. | M 7, 16 |
-| K31-F-14 | Pause, Fortsetzen, «Live». Der Speicher liegt nur im Gerät. Der Server legt für eine Pause nichts an. | Pause und Fortsetzen (Android: Test des Pause-Speichers mit Uhr-Attrappe über 5 min Stromzeit): Bild läuft an der Pausenstelle weiter. «Live»: Bild springt an die Sendekante. Während der Pause entsteht im Server keine Datei, und sein Speicher je Zuschauer wächst nicht. Dauer je Plattform nach Abschnitt 12. | M 15 |
+| K31-F-14 | Pause, Fortsetzen, «Live» für alle Geräte über den Server (Abschnitt 12): Der Server speichert ab der Pause je Player in einen Ordner aus der Umgebung; das Gerät lädt in der Pause nichts. Ohne Pause entsteht keine Datei. **Neu gefasst am 15. Dezember 2026:** Bis dahin hiess die Anforderung «Der Speicher liegt nur im Gerät. Der Server legt für eine Pause nichts an.» Marcos Entscheid hebt das bewusst auf. | Tests mit Uhr-Attrappe (12.3): Pause und Fortsetzen ohne Lücke in den Paketen; «Live» verwirft den Ordner; ohne Lebenszeichen nach 90 s verworfen; Höchstdauer und Budget halten den Abzweig an, das Gespeicherte spielt, dann Live; neue Generation endet an der Naht; Neuabruf setzt fort; Browser mit `#EXT-X-ENDLIST`; 409 mit Grund; entzogenes Recht beendet die Pause; ein Senderstart ohne Pause legt keine Datei an. | M 15, aufgehoben durch Marcos Entscheid vom 15. Dezember 2026 |
 | K31-F-15 | Der Server liefert einem Gerät nur eine Form, die es abspielen kann: das Original, eine Fassung mit umgewandeltem Ton, oder die klare Meldung «Dieser Sender kann hier nicht abgespielt werden». | Gerät ohne AC-3: Sender mit AC-3 läuft mit Ton. Browser und Sender mit MPEG-2-Bild: Meldung statt schwarzem Bild (siehe [O] 21.3). | M 17 |
 | K31-F-16 | Nach einer Störung erholt sich die Wiedergabe selbst, mit begrenzten Versuchen. Danach steht eine Meldung mit Ursache und «Nochmals». | Mit Uhr-Attrappe: Quelle 5 s weg, Bild kommt ohne Eingriff zurück. Quelle 2 min weg: nach der Versuchsfolge aus 5.7 Meldung; ohne Zuschauer nur der ruhige Versuch für bereitgehaltene Sender. | M 16 |
 
@@ -309,7 +312,9 @@ die des Radios ausserhalb von `queries/scoped/` (Regel 2 bleibt unberührt).
 - Ein fester Speicher je warmem Sender, bemessen nach der Bitrate: etwa 8 s, höchstens 32 MB [E]. Die Obergrenze
   geht vor; passt bei sehr langer GOP nur ein Einstiegspunkt hinein, bleibt dieser eine. Der Ring ist der «kurze,
   gemeinsame, technische Startpuffer» des Auftrags und nichts darüber hinaus: Niemand kann daraus zurückspulen, er
-  gehört keinem Zuschauer, er liegt nie auf der Platte.
+  gehört keinem Zuschauer, er liegt nie auf der Platte. Der Pause-Speicher (Abschnitt 12, seit dem 15. Dezember
+  2026) ist kein Teil des Rings: Erst bei einer Pause liest ein eigener Leser aus dem Ring und schreibt in
+  Dateien; der Ring selbst bleibt im Arbeitsspeicher und wird nicht länger.
 - **Einstiegspunkte** sucht der Paketprüfer nur auf der Bild-PID und über Paketgrenzen hinweg: H.264 ein IDR-Bild,
   oder ein I-Bild mit Wiedereinstiegs-Hinweis (Recovery-Point-SEI), hilfsweise ein I-Bild allein; HEVC ein
   IRAP-Bild; MPEG-2 ein Sequenzkopf mit I-Bild. Ein wiederholter Parametersatz allein ist **kein** Einstiegspunkt.
@@ -415,7 +420,9 @@ gebaut als Paket 9, siehe 20.2.
 | Server startet neu | Bereitgehaltene Sender werden wieder warm (5.6) | ruft neu ab |
 
 Es gibt genau **einen** Erholungsweg: Abruf endet, Gerät ruft neu ab. Der Server führt keinen Zustand je
-Zuschauer über einen Abruf hinaus. Zeitstempel schreibt er nie um. Die Verwaltung zählt je Sender die Generationen
+Zuschauer über einen Abruf hinaus. Einzige Ausnahme ist seit dem 15. Dezember 2026 eine Pause (Abschnitt 12):
+Sie gehört dem Player, nicht dem Abruf, und ein neuer Abruf desselben Players setzt sie fort. Eine neue
+Generation beendet dabei nur den Abzweig der Pause; was gespeichert ist, spielt weiter (12.3). Zeitstempel schreibt er nie um. Die Verwaltung zählt je Sender die Generationen
 je Stunde und meldet ab einer Schwelle «unruhige Quelle».
 
 Die Fristen sind aufeinander abgestimmt [E]: Lebenszeichen jede Sekunde; Lesefrist der Geräte 15 s; Schreibfrist
@@ -435,6 +442,7 @@ als `http.Handler` (Regel 6).
 | Strom als langer Abruf (Original oder Kompatibel-TS). Parameter: Fähigkeiten des Geräts, bis zu zwei Nachbarsender; Kopf `X-Slouchcat-Player` (Zufallswert je Player) | `GET /live/channels/{channelId}/stream` | scoped | app, tv |
 | Strom in Segmenten für den Browser: Playlist, Kopf, Segment | `GET /live/channels/{channelId}/hls/…` | scoped | keine (nur Web-App) |
 | Senderlogo aus dem Zwischenspeicher des Servers | `GET /live/channels/{channelId}/logo` | scoped | app, tv |
+| Pause, Fortsetzen, «Live» des Players (seit Paket 11, Abschnitt 12); Kopf `X-Slouchcat-Player` | `POST /live/channels/{channelId}/pause` (`setLivePause`) | scoped | app, tv |
 | Eingabe prüfen, ohne zu speichern | `POST /admin/live/sources/probe` | admin | – |
 | Quellen: anlegen, ändern, entfernen, abgleichen | `/admin/live/sources…` | admin | – |
 | Freigaben: Vorschläge, bestätigen, ablehnen, entziehen | `/admin/live/grants…` | admin | – |
@@ -451,7 +459,8 @@ gibt. Kopfzeilen: `Cache-Control: no-store`, `X-Accel-Buffering: no`, `X-Content
 
 Der Browser hat keinen langen Abruf. Als Zuschauer gilt dort, wer in den letzten drei Zieldauern die Playlist
 geholt hat (gleicher Kopf `X-Slouchcat-Player`); das ist der einzige Zustand, den der Server über eine Anfrage
-hinaus führt, und er verfällt von selbst.
+hinaus führt, und er verfällt von selbst. Ausnahme seit Paket 11: Während einer Pause ruht diese Regel, und die
+Pause hat ihre eigene (Lebenszeichen, 90 s; Abschnitt 12).
 
 ### 5.9 Daten
 
@@ -468,7 +477,9 @@ Sechs Tabellen und drei Spalten. Migrationen nach Vorlage (Regel 5).
 | Spalten `accounts.live_tv`, `profiles.live_tv`, `invitations.live_tv` | Recht je Konto, Schalter je Profil, Vorgabe einer Einladung (Abschnitt 14). Ohne Trigger an der Altersgrenze |
 
 Nicht gespeichert, nur im Arbeitsspeicher: wer schaut, welche Sender warm sind, Jetzt/Danach als Nachschlagetabelle.
-Für Aufnahmen, Timeshift oder Catch-up gibt es keine Spalte und keine Tabelle.
+Für Aufnahmen, Timeshift oder Catch-up gibt es keine Spalte und keine Tabelle. Der Pause-Speicher (Abschnitt 12)
+liegt nur in Dateien im Ordner `SLOUCHCAT_LIVE_PAUSE_DIR`, nicht in der Datenbank; Höchstdauer und Budget sind
+zwei Einstellungen `live.*` ohne Migration.
 
 ### 5.10 Aufträge im Hintergrund
 
@@ -919,7 +930,8 @@ Decoder-Erweiterung dazu [E].
 - Die Abrufe laufen mit dem Cookie der Sitzung und nur vom eigenen Ursprung (K31-S-04). In keiner Adresse steht
   ein Geheimnis (K31-S-01).
 - Es entsteht kein eigener Lader und kein Demuxer im Browser. Die Alternative (endloses fMP4, eigener Lader auf
-  `MediaSource`, dafür lange Pause) ist [O] 21.2.
+  `MediaSource`, dafür lange Pause) ist [O] 21.2. Seit Paket 11 hat der Browser die lange Pause über den Server
+  (Abschnitt 12), ohne eigenen Lader.
 
 ### 11.4 Welche Form für welches Gerät
 
@@ -984,58 +996,145 @@ Reiter wie beim Radio: **Übersicht**, **Quellen**, **Sender**, **Programmdaten*
   «Ersten Sender abspielen». Das sind **4 Handlungen** bis zum Bild (K31-F-53), mit Freigabe 5. Unter dem Feld
   steht «Xtream-Zugang eingeben»: Server, Benutzer, Passwort (K31-F-05).
 - **Übersicht:** Zustand je Quelle, Empfangsplätze («1 von 2 belegt»), wer was schaut (mit «Beenden»),
-  bereitgehaltene Sender, offene Freigaben, und **Probleme**: je Zeile was, seit wann, wer betroffen ist, was zu
+  bereitgehaltene Sender, offene Freigaben (seit Paket 11 je Zuschauer «pausiert» und der Abstand zu Live), und **Probleme**: je Zeile was, seit wann, wer betroffen ist, was zu
   tun ist. Gleiche Ursache steht einmal, nicht je Sender. «Details» zeigt die letzte technische Meldung ohne
   Zugangsdaten; für Ziele im Heimnetz nur die Fehlerklasse.
 - **Sender:** Tabelle mit Suche und Filter; ändern von Name, Nummer, Gruppe, ein/aus, Bereithalten, Programmdaten;
   «Sender prüfen».
 - **Programmdaten:** Quellen, letzter Abruf, Zähler («248 automatisch, 31 Vorschläge, 33 ohne»), Arbeitsliste der
   Vorschläge mit «Bestätigen», «Anderer …», «Keine».
-- **Einstellungen:** Freigaben (entziehen), Grenze warmer Sender, Nachlauf, Netze des Heimnetzes. Je Quelle im
+- **Einstellungen:** Freigaben (entziehen), Grenze warmer Sender, Nachlauf, Netze des Heimnetzes; seit Paket 11
+  ein Block «Pause» mit Höchstdauer und Budget, dazu nur lesend Ordner, Zustand und Belegung des Pause-Speichers
+  (12.2; die Oberfläche ist Soll nach Bauplan). Je Quelle im
   Formular der Quelle: Empfangsplätze, Sperrzeit, «teilt Plätze mit …», «Nur im Heimnetz», Kennung.
 - Das Recht steht in den vorhandenen Formularen für Konto, Profil und Einladung; die Zuschauer stehen zusätzlich
   auf der Seite «Streams».
 
-## 12. Lokale Pause
+## 12. Pause über den Server
 
-**Grundsatz [M]:** Der Server weiss von einer Pause nichts. Für ihn ist ein pausierendes Gerät ein Zuschauer, der
-weiterliest. Er legt nichts ab, hält keinen Puffer je Zuschauer und verlängert weder Ring noch Segmentfenster.
+**Stand seit dem 15. Dezember 2026 (Paket 11).** Bis dahin hiess dieser Abschnitt «Lokale Pause»: Der Server
+wusste von einer Pause nichts, das Gerät empfing weiter und speicherte selbst (Android im Cache der App, der
+Browser in seinem Puffer). So verlangte es Abschnitt 15 des Auftrags vom 10. Dezember 2026, und so baute es
+Paket 7 (20.2). Marcos Entscheid vom 15. Dezember 2026 (Entscheidungsprotokoll, «Sendergruppen als Verwaltung
+und Pause über den Server», Antworten 1, 2, 4 und 5) hebt das Verbot eines Pause-Speichers auf dem Server
+**bewusst** auf: Die Rückfrage nannte es ihm. Der Pause-Speicher der Android-Apps aus Paket 7 entfällt.
+Architekturentscheid: [ADR 0060](../../adr/0060-pause-im-live-tv-ueber-den-server.md).
 
-Damit das stimmt, muss das Gerät in der Pause **weiter empfangen** und selbst speichern. Hört es auf zu lesen,
-beendet der Server den Abruf nach wenigen Sekunden (5.4).
+**Umfang [M, 15. Dezember 2026]:** Es gibt weiter nur **Pause, Fortsetzen und «Live»**. Spulen, Aufnahmen,
+Aufnahmeplanung und Catch-up bleiben ausgeschlossen (1.2). Der Pause-Speicher gehört einem Player und einer
+Pause, nicht einer Sendung, und überlebt weder das Ende der Pause noch einen Neustart des Servers.
 
-### 12.1 Verfahren je Plattform
+### 12.1 Ein Verfahren für alle Geräte
 
-| | Android TV und Handy | Browser |
+Browser, Handy und Fernseher pausieren gleich: Der Server speichert, das Gerät lädt in der Pause nichts.
+
+- **Abzweig je pausierendem Player** (Variante V1 des Bauplans, ADR 0060): Bei der ersten Pause legt der Server
+  für diesen Player einen Pause-Speicher an. Ein eigener Leser hängt sich an die Ausgabe, die das Gerät bekommt,
+  und schreibt sie ab der Pausenstelle in Dateien. Für die Apps ist das der Ring des Abrufs (Original oder
+  Kompatibel-TS), gespeichert in Stücken von höchstens 8 MiB mit einem Index (erste Paketnummer, Stromzeit,
+  Einstiegspunkte, Programmtabellen am Anfang). Für den Browser sind es die Segmente seiner Wandlung, eine Datei
+  je Segment und ein `init` je Generation.
+- **Pausenstelle:** die Stelle, die der Server dem Gerät zuletzt gesandt hat. Bei den Apps ist das der
+  Lesezeiger des Abrufs, der noch im Ring liegt; beim Browser das Segment nach dem zuletzt ausgelieferten.
+- **Nichts im Zustand «Live»** (Priorität 1): Ohne Pause gibt es keinen Abzweig, keine Datei und keinen
+  Dateizugriff. Senderstart und Zappen laufen wie vor Paket 11. Der Abzweig beginnt erst mit der Pause-Operation.
+- **Ein Pausierender bleibt Zuschauer:** Der Abzweig hält den Empfang und beim Browser die Wandlung (sie zählt
+  zu `maxConversions` wie bisher). Der Empfangsplatz bleibt in der Pause belegt. Die gehaltenen Nachbarsender
+  des Players enden mit der Pause; wer pausiert, zappt nicht.
+
+Zustände je Pause:
+
+| Zustand | Server | Gerät |
 |---|---|---|
-| Wo | Ein **Pause-Speicher** im Modul `core/player` zwischen Netz und Player. Ein **eigener Leser** holt den Abruf vom Netz, unabhängig davon, wie viel der Player gerade will; sonst hörte Media3 bei vollem Vorrat auf zu lesen, und der Server trennte [E, aus der Prüfung]. Im Zustand «Live» reicht der Speicher nur durch. Ab der Pause sammelt er: zuerst im Arbeitsspeicher (16 MB, bei 8 Mbit/s rund 16 s), dann in Dateien von 8 MB im internen Cache-Ordner der App [D Q24] | Der Puffer des Browsers, den hls.js füllt: der Player lädt in der Pause weiter, bis seine Grenze erreicht ist (Einstellung: rund 100 MB) [D Q11, Q30] |
-| Grenze | Die kleinste von: Einstellung (Vorgabe 30 min), die Hälfte des freien Cache-Kontingents, und es müssen 500 MB frei bleiben | Die Grenze des Puffers: bei 8 Mbit/s rund anderthalb Minuten, bei kleinerer Bitrate mehr. Der Browser bestimmt sie mit [A] |
-| Wenig Platz (weniger als 500 MB frei) | nur Arbeitsspeicher, dann bis 64 MB: bei 8 Mbit/s rund eine Minute; die Einblendung sagt «Kurze Pause: wenig Speicher» | – |
-| Fortsetzen | Der Player liest aus dem Speicher weiter; gelesene Dateien werden gelöscht. Das Bild bleibt um die Pausendauer hinter Live, und der Speicher läuft als Durchlauf weiter (hinein vom Netz, hinaus zum Player), mit derselben Grenze | Der Player spielt den Puffer ab und lädt weiter, solange die nächsten Segmente noch im Fenster des Servers liegen; sonst springt er mit einem Hinweis zu Live |
-| Live | Speicher verwerfen, neu abrufen (ein warmer Wechsel auf denselben Sender) | an die Sendekante springen |
-| Nahtstelle | Jede Verbindung ist im Speicher ein eigenes Stück; der Player spielt die Stücke nacheinander als Liste. So stören doppelte oder springende Zeitstempel nach einem Neuabruf nicht [E, aus der Prüfung] | löst hls.js über die Nahtmarke der Playlist |
+| `live` | kein Abzweig, kein Speicher | spielt wie bisher |
+| `paused` | der Abzweig schreibt; Apps bekommen jede Sekunde ein Füllpaket (5.4), der Browser bekommt nichts | Bild steht, lädt nichts |
+| `behind` («Fortsetzen») | der Abzweig schreibt weiter, das Gerät liest aus dem Speicher; Gelesenes wird gelöscht, der Speicher läuft als Durchlauf | spielt um den Abstand hinter Live |
+| Ende | Abzweig zu, Ordner der Pause im Hintergrund gelöscht, ohne darauf zu warten | spielt wieder Live |
 
-Die Pause im Browser ist damit **kurz**, die auf Android lang. Eine lange Pause im Browser verlangte einen eigenen
-Speicher im privaten Dateisystem des Ursprungs (OPFS, nur über HTTPS verfügbar) und einen eigenen Lader; das ist
-[O] 21.2. Spulen im Pause-Speicher gibt es nirgends [E]: nur Pause, Fortsetzen, Live.
+Eine erneute Pause im Zustand `behind` vergrössert den Abstand.
 
-### 12.2 Verhalten in den Fällen des Auftrags
+**Schnittstelle** (Vertrag 1.59.0, additiv; 5.8): `POST /live/channels/{channelId}/pause` (`setLivePause`) mit
+dem Kopf `X-Slouchcat-Player` und `{state: paused | playing | live}`. Die Antwort `LivePause` nennt `state`
+(`live`, `paused`, `behind`), `behindSeconds`, `storedSeconds` und, sobald der Abzweig nicht mehr schreibt,
+`end` (`full` oder `source`). Die Operation gilt nur für den laufenden Abruf oder die Playlist **dieses**
+Players auf **diesem** Sender; sonst 404 (K31-S-17). Der lange Abruf trägt den Antwortkopf
+`X-Slouchcat-Live-Behind` (ganze Sekunden, 0 = Live).
+
+**Lebenszeichen:** Im Zustand `paused` wiederholt das Gerät die Pause-Operation alle 30 s. Ein offener Abruf der
+Pause, eine Playlist oder ein Segment der Pause zählen ebenso. Ohne jedes Lebenszeichen endet die Pause nach
+90 s. Beim Browser ruht in der Pause die Regel der drei Zieldauern (5.8).
+
+**Apps im Zustand `behind`:** Der Server gibt den Speicher in Echtzeit nach Stromzeit ab, höchstens 2 s voraus,
+wie eine Quelle. Media3 verhält sich damit wie bei Live, und die Schreibfrist von 8 s gilt wie bisher. Bricht
+der Abruf ab (Netz), setzt ein neuer Abruf desselben Players auf demselben Sender am Einstiegspunkt vor der
+zuletzt gesandten Stelle fort, die Programmtabellen zuerst. An der Nahtstelle fehlt, was im Socket lag.
+
+**Browser im Zustand `behind`:** Die Playlist zeigt sechs Segmente ab dem ältesten noch nicht gesandten, mit
+fortlaufenden Nummern und ohne Nahtmarke, in derselben Form wie live. Ist der Speicher zu Ende und schreibt der
+Abzweig nicht mehr, folgt `#EXT-X-ENDLIST`. Bei «Live» spielt ein Browser, der seine Wandlung noch hält, an der
+Sendekante weiter; sonst endet sein Zuschauer, und der Player lädt neu.
+
+**Clients (Soll nach Bauplan, Bau läuft):** Web, Handy und Fernseher rufen `setLivePause` auf, senden das
+Lebenszeichen und zeigen Ablehnungen und das Ende der Pause als Hinweis, während das Bild weiterläuft. Der Web-
+Player hält das Video an und lädt nicht nach. Die Android-Apps lesen nur noch den einen Abruf; der Pause-Speicher
+in `core/player` und das Aufräumen beim Start der App entfallen.
+
+### 12.2 Speicherort und Grenzen
+
+- **Ordner aus der Umgebung:** `SLOUCHCAT_LIVE_PAUSE_DIR` (Flag `-live-pause-dir`), Vorgabe `/cache/live-pause`
+  (`<SLOUCHCAT_CACHE_DIR>/live-pause`). Den Pfad gibt der Betreiber in `compose.yaml` bzw. `.env`; die
+  Verwaltung zeigt ihn nur an. Wer die Pause im Arbeitsspeicher will, legt den Ordner auf ein tmpfs (Beispiel
+  auskommentiert in `deploy/compose.yaml`). Einen zweiten Weg nur im Arbeitsspeicher gibt es nicht.
+- **Prüfung des Ordners** beim Start und vor jeder neuen Pause (K31-S-15). Besteht er sie nicht, ist der Speicher
+  «nicht brauchbar»: Jede neue Pause wird abgelehnt, Fernsehen läuft ohne Pause weiter. Der Grund steht nur im
+  Log (`live pause store unusable`, Feld `problem`: `relative`, `config`, `library`, `create`, `writable`).
+- **Höchstdauer** je Pause (`pauseMinutes`, 0 bis 240, Vorgabe 30; 0 schaltet die Pause aus): die gespeicherte
+  Stromzeit, also der Abstand zu Live.
+- **Budget** aller Pausen zusammen (`pauseBudgetGb`, 1 bis 2000 GiB, Vorgabe 10).
+- **Fester Rest:** Im Dateisystem des Ordners bleiben 2 GiB frei. Eine neue Datei entsteht nur, wenn danach noch
+  2 GiB frei wären. Lässt sich der freie Platz nicht lesen, gilt der Speicher als voll.
+- **Je Konto höchstens 4 Pausen zugleich, je Player eine.**
+- Eine Änderung von Höchstdauer und Budget gilt für neue Pausen. Ein kleineres Budget kürzt keine laufende Pause;
+  sie hält beim nächsten Schreiben an, das es überschritte.
+- **Ablehnung einer neuen Pause:** 409 `live_pause_unavailable` mit `reason` `off` (Höchstdauer 0), `full`
+  (Budget, Rest oder freier Platz unbekannt), `unusable` (Ordner nicht brauchbar) oder `limit` (vier Pausen des
+  Kontos). Das Bild läuft weiter.
+- **Verwaltung** (Vertrag `LiveSettings`): Höchstdauer und Budget einstellbar; nur lesend `pauseStore` mit
+  Ordner, Zustand (`ok`, `off`, `unusable`), belegten und freien Bytes und der Zahl laufender Pausen. Die Übersicht
+  nennt je Zuschauer `paused` und `behindSeconds` (17.3).
+
+### 12.3 Verhalten in den Fällen
+
+Am Code von Paket 11 geprüft (`server/internal/live/pause.go`, `server/internal/live/pause/`). Was die Clients
+zeigen, ist Soll nach Bauplan.
 
 | Fall | Verhalten |
 |---|---|
-| Speicher voll | Das Bild bleibt angehalten, das Gerät hört auf zu empfangen, und die Einblendung sagt «Pause-Speicher voll». «Fortsetzen» spielt das Gespeicherte ab und springt danach mit einem Hinweis zu Live. Nichts Gespeichertes geht verloren, nichts läuft ohne Zuschauer los, und Empfangsplatz und Datenverbrauch sind frei [E]. Die Alternative (das Bild läuft von selbst weiter) steht in 21.6 |
-| Anderer Sender gewählt, Vollbild verlassen | Speicher verworfen, Dateien gelöscht |
-| App beendet, Tab geschlossen | Speicher verloren. Beim nächsten Start löscht die App alle Reste im Cache-Ordner |
-| System hält die App an (Handy im Hintergrund, Bildschirm aus, eingefrorener Tab) | Der Abruf endet. Kommt der Zuschauer zurück, spielt «Fortsetzen» das Gespeicherte ab und springt danach mit einem Hinweis zu Live. In der ersten Fassung hält eine Pause am Handy nur, solange die App sichtbar ist |
-| Netz unterbrochen | Das Gespeicherte bleibt. Das Gerät ruft nach 5.7 neu ab und speichert weiter; an der Nahtstelle fehlt die Zeit der Unterbrechung |
-| Plattform ohne verlässlichen Speicher (privates Fenster, iPhone räumt den Puffer selbst) | kurze Pause, so lange der Browser den Puffer hält; danach wie «Speicher voll» |
-| Mobilfunk | Die Pause lädt weiter mit der Bitrate des Senders (bei 8 Mbit/s rund 60 MB je Minute). Die Einblendung sagt es beim Pausieren; Vorgabe der Grenze im getakteten Netz 5 min |
+| Pause, dann Fortsetzen | Das Bild läuft an der Pausenstelle weiter, ohne Lücke in den Paketen. Das Gerät bleibt um die Pausendauer hinter Live |
+| Höchstdauer, Budget oder Rest erreicht, Schreibfehler der Platte | Der Abzweig hält an (`end: full`); Empfangsplatz, Wandlung und Platz des Ordners sind frei, das Gespeicherte bleibt. Das Bild bleibt stehen, das Gerät meldet «Pause-Speicher voll». Fortsetzen spielt das Gespeicherte ab, dann endet die Pause, und das Gerät geht mit Hinweis zu Live. Bleibt eine volle Pause länger als nochmals die Höchstdauer pausiert, wird sie verworfen |
+| Der Abzweig fällt aus dem Ring (8 s) oder aus dem Segmentfenster, etwa bei einem langsamen Ordner | wie «voll» |
+| Neue Generation (5.7), Ende des Empfangs, Ende oder Absturz der Wandlung | Der Abzweig endet an der Naht (`end: source`); das Gespeicherte spielt, dann Live mit Hinweis «Quelle unterbrochen». Im Pause-Speicher gibt es keine Nahtstelle |
+| «Live» | Pause verworfen, Ordner gelöscht; die Apps rufen neu ab, der Browser spielt an der Sendekante weiter |
+| Anderer Sender desselben Players | Pause verworfen, Ordner gelöscht |
+| Vollbild verlassen | Das Gerät meldet «Live» (Soll der Clients); ohne Meldung endet die Pause nach 90 s |
+| Gerät weg, Tab geschlossen, App beendet oder vom System angehalten | Nach 90 s ohne Lebenszeichen verworfen |
+| Netz unterbrochen | Das Gespeicherte bleibt bis zu 90 s. Ein neuer Abruf desselben Players setzt fort (12.1); an der Nahtstelle fehlt, was im Socket lag |
+| Sitzung, Konto oder Profil beendet (Abmelden, Widerruf, Löschen), «Beenden» in der Verwaltung | Pause sofort beendet, Ordner gelöscht (Abschnitt 14) |
+| Recht entzogen, Sender ausgeschaltet | Pause beendet bei der Nachprüfung (Abschnitt 14), auch zwischen zwei Abrufen |
+| Server stoppt oder startet neu | Beim Stopp enden alle Pausen, ihre Ordner werden gelöscht. Beim Start löscht der Server Reste `p-*`. Das Gerät ruft neu ab und bekommt Live (`X-Slouchcat-Live-Behind: 0`) |
+| Pause aus, Speicher voll, Ordner nicht brauchbar, vier Pausen des Kontos | 409 mit Grund; Fernsehen läuft weiter, das Gerät zeigt die Meldung |
+| Mobilfunk | In der Pause lädt das Gerät nichts. Hinweis zum Datenverbrauch und die Grenze von 5 min im getakteten Netz (Paket 7) entfallen |
 
-Den normalen Senderwechsel bremst das nicht: Im Zustand «Live» wird nichts auf die Platte geschrieben, und ein
-Wechsel verwirft den Speicher, ohne auf ihn zu warten. Es entsteht keine Aufnahmefunktion: Der Speicher gehört
-einem Abspielvorgang, hat keinen Namen, kein Verzeichnis ausserhalb des App-Caches und überlebt das Vollbild nicht.
-Die Pause-Dateien liegen im internen Speicher der App, für andere Apps unlesbar und von der Gerätesicherung
-ausgenommen.
+Den Senderwechsel bremst das nicht: Im Zustand «Live» liest und schreibt der Server keine Datei, und das Ende
+einer Pause wartet nicht auf das Löschen ihres Ordners. Es entsteht keine Aufnahmefunktion: Der Speicher gehört
+einem Player, hat einen Zufallsnamen, steht nicht in der Datenbank, nennt keinen Sender und keine Person und endet
+mit der Pause.
+
+Geprüft mit Uhr-Attrappe und nachgestelltem Strom: `TestPauseResumeWithoutGap`, `TestPauseLive`,
+`TestPauseWithoutSignOfLife`, `TestPauseFull`, `TestPauseFullStanding`, `TestPauseNewGeneration`,
+`TestPauseRefusals`, `TestPauseUnusable`, `TestPauseRightsTaken`, `TestPauseContinueAfterBreak`,
+`TestPauseStatusAndSettings`, `TestPauseBrowser`, `TestPauseBrowserWithoutSignOfLife`; der Speicher in
+`server/internal/live/pause` (Ordnerregeln, Budget, Rest, Schreibfehler, Aufräumen). Nicht gemessen: siehe 19.3.
 
 ## 13. EPG (Programmführer)
 
@@ -1101,7 +1200,9 @@ Nicht gebaut: Erinnerungen, Aufnahmeplanung, Suche im Programm, Serienerkennung,
   Strom und Segmente und für geratene Sendernummern.
 - Laufende Abrufe enden sofort bei: Abmelden, Profilwechsel, entzogenem Recht, ausgeschaltetem Sender,
   entkoppeltem Gerät, widerrufener Sitzung, gelöschtem Konto, aufgebrauchter Schauzeit. Als Netz darunter wird
-  jeder lange Abruf alle 60 s nachgeprüft; die Segmente des Browsers prüft jede Anfrage.
+  jeder lange Abruf alle 60 s nachgeprüft; die Segmente des Browsers prüft jede Anfrage. Eine Pause (Abschnitt 12)
+  endet mit Sitzung, Konto und Profil, bei entzogenem Recht und ausgeschaltetem Sender, auch wenn gerade kein
+  Abruf läuft; ihr Ordner wird gelöscht (K31-S-17).
 - Fernsehen zählt zur täglichen Schauzeit des Profils und als ein Strom zu «gleichzeitige Ströme» [E]. Gezählt
   wird die Schauzeit nach dem Muster des Radios (Gutschrift im Viertelstundenraster, ohne Datenbank im Datenweg).
   Die Grenzen für Bitrate und Bildhöhe des Profils gelten für Fernsehen nicht, weil der Server das Bild nicht
@@ -1129,6 +1230,10 @@ Anforderung (Einzelheiten in [pruefung.md](pruefung.md)).
 | K31-S-12 | **Verbindungen je Quelle:** ein eigener HTTP-Transport je Quelle; Entzug einer Freigabe oder Entfernen der Quelle schliesst auch ruhende Verbindungen. | Test: Quelle A mit Freigabe hält eine Verbindung offen; Quelle B ohne Freigabe auf dieselbe Adresse wird abgewiesen; nach dem Entzug wird keine ruhende Verbindung wiederverwendet. |
 | K31-S-13 | **HLS-Quellen:** Playlist höchstens 1 MiB und 1 000 Segmente, Segment höchstens 32 MB und 30 s Abrufzeit, Nachladen frühestens nach der halben Zieldauer (mindestens 1 s); jedes Segment wird am Inhalt geprüft; jede Adresse aus der Playlist läuft durch K31-S-02; Verschlüsselung heisst «nicht unterstützt» (9.4). | Tabellentest mit solchen Playlists gegen eine Attrappe; der Aufrufzähler bleibt unter der Grenze. |
 | K31-S-14 | **Verschlüsselte und kaputte Ströme:** Der Paketprüfer erkennt verschlüsselte Pakete und Zugangsschutz in der Programmtabelle und markiert den Sender; er verwirft Pakete mit falschem Raster oder unmöglichen Längen, statt sie an die Geräte weiterzugeben. | Tabellentest mit solchen Paketen: Sender aus mit Grund; kein fehlerhaftes Paket in der Ausgabe; kein Absturz. |
+| K31-S-15 | **Ordner des Pause-Speichers** (seit Paket 11, Abschnitt 12): Der Pfad kommt nur aus der Umgebung (`SLOUCHCAT_LIVE_PAUSE_DIR`), nie aus der Verwaltung. Beim Start und vor jeder neuen Pause prüft der Server: absolut und nicht `/`; weder gleich noch innerhalb noch oberhalb des Konfigurationsordners oder einer Bibliothekswurzel, lexikalisch und nach dem Auflösen von Symlinks (aufgelöst, bevor der Ordner angelegt wird); anlegbar und für den Server beschreibbar. Sonst ist der Speicher «nicht brauchbar», jede Pause wird abgelehnt, und Fernsehen läuft ohne Pause. Der Ordner hat die Rechte 0700, je Pause ein Unterordner `p-<16 Zufallshex>` (0700), Dateien 0600; Zugriff nur über `paths.Open` (`os.Root`, Regel 4). Beim Start löscht der Server nur Einträge `p-*`, nichts anderes in einem Ordner des Betreibers. | `TestOpenRefusesUnsafeFolders` (relativ, `/`, Konfigurationsordner selbst, darin, darüber, ebenso für eine Bibliothekswurzel, Symlink in den Konfigurationsordner, nicht beschreibbar), `TestCheckBeforeEveryPause`, `TestOpenCreatesTheFolderAndRemovesOnlyLeftovers`, `TestSpoolLayoutAndClose` (Rechte, Namen), `TestPauseUnusable`. |
+| K31-S-16 | **Inhalt des Pause-Speichers:** Gespeichert wird nur die Ausgabe, die der Player ohnehin bekommt, ab seiner Pause und bis zu ihrem Ende. Dateinamen sind Zähler, Ordnernamen Zufallswerte; kein Sendername, kein Profil, kein Konto, keine Quelladresse in Datei- oder Ordnernamen. Nichts davon steht in der Datenbank. Das Log nennt nur Zahlen und Zustände (interne Sendernummer, Grund, gespeicherte Sekunden, Bytes, Problem-Code), nie den Pfad einer Pause; den Ordner selbst nennt nur die Startzeile der Konfiguration. Am Ende einer Pause und beim Stopp löscht der Server ihren Ordner. | `TestSpoolLayoutAndClose`, `TestPauseLive`, `TestPauseWithoutSignOfLife` (Ordner danach weg); Durchsicht der Logzeilen in `pause.go` und `pause/store.go`. |
+| K31-S-17 | **Zugriff auf eine Pause:** `setLivePause` wirkt nur auf den laufenden Abruf oder die Playlist desselben Players (`X-Slouchcat-Player`) auf demselben Sender nach der Rechteprüfung aus 5.8; sonst 404, nie 403. Fremde Pausen sind nicht erreichbar, auch nicht mit geratenem Player-Kopf eines anderen Kontos, weil Pause und Abruf an Sitzung und Player hängen. Eine Pause endet mit ihrer Sitzung, ihrem Konto oder Profil, bei entzogenem Recht und ausgeschaltetem Sender (Nachprüfung, auch zwischen zwei Abrufen) und mit «Beenden» in der Verwaltung. Grenzen gegen Missbrauch: je Konto 4 Pausen, je Player eine, Budget, 2 GiB Rest. | `TestPauseRefusals` (anderer Player, anderer Sender, ohne Recht: 404; 409-Gründe), `TestPauseRightsTaken`, `TestLivePauseRefusal`, Vertragstest (Regel 7). |
+| K31-S-18 | **Testbetrieb (Regel 13):** Der Pause-Speicher schreibt nur im eigenen Ordner der Installation und sendet nichts nach aussen. Er steht in `server/internal/sandboxguard/sites.txt` als `file internal/live/pause * inside` («bleibt in der Installation») und läuft im Testbetrieb wie produktiv. Liegt der Ordner in einer Bibliothek, lehnt K31-S-15 ihn ab, also schreibt er nie in einen Medienordner. | `TestSandboxCoversEveryOutwardSite` (Eintrag vorhanden); K31-S-15. |
 
 Was bleibt [A]: ffmpeg läuft unter demselben Benutzer wie der Server und könnte bei einer Lücke in seinem Leser
 dessen Dateien lesen. Das gilt heute schon für jede Datei der Bibliothek und jeden Radiostrom. Eine weitergehende
@@ -1152,8 +1257,9 @@ Alles gerechnet oder angenommen [A], nichts gemessen. Rechenbeispiel: HD-Sender 
 | Netz je warmem Sender | seine Bitrate am Anschluss; 10 Sender = 80 Mbit/s | bei Multicast im Heimnetz, bei Xtream aus dem Internet |
 | Netz je Zuschauer | die Bitrate des Senders, plus einmal 0,5 bis 1,5 MB Stoss beim Wechsel | ausser Haus im Upload des Heimanschlusses |
 | Datenbank | einige zehntausend Zeilen Programmdaten; dazu wenige Zeilen Schauzeit je Profil und Tag | 250 Sender × 2 Tage × etwa 40 Sendungen |
-| Platte im Server | nichts für Ströme; Logos im Zwischenspeicher | |
-| Gerät in der Pause | Android bis zur Grenze aus 12.1, bei 30 min und 8 Mbit/s etwa 1,8 GB; Browser rund 100 MB | |
+| Platte im Server | ohne Pause nichts für Ströme; Logos im Zwischenspeicher. Je Pause (Abschnitt 12) die Datenrate des Senders mal die Pausendauer, höchstens bis Höchstdauer und Budget: bei 30 min und 8 Mbit/s etwa 1,8 GB | 8 Mbit/s ≈ 60 MB je Minute; Budget Vorgabe 10 GiB, dazu 2 GiB Rest im Dateisystem |
+| Schreiben und Lesen je Pause | bei 8 Mbit/s rund 1 MB/s schreiben, im Zustand `behind` dazu rund 1 MB/s lesen | ein Abzweig je pausierendem Player; zwei Pausen desselben Senders schreiben zweimal |
+| Gerät in der Pause | nichts: Das Gerät lädt in der Pause nicht (seit Paket 11; vorher Android bis 1,8 GB, Browser rund 100 MB) | |
 
 Grenzen (K31-N-10): Empfangsplätze je Zugang, warme Sender ohne Zuschauer insgesamt (Vorgabe 8), gleichzeitige
 Wandlungen (Vorgabe 4). An jeder Grenze steht eine klare Meldung. Die Wandlungen laufen mit niedriger Priorität
@@ -1197,7 +1303,8 @@ Versatz von Bild und Ton, Rechenzeit, Arbeitsspeicher und Netz je warmem Sender.
 
 Er baut kein Messwerkzeug, keine Messkampagne und keine Messphase vor dem Baubeginn [M]. Die Verwaltung zeigt nur
 Betriebszähler, die sie ohnehin braucht: Neuverbindungen, Generationen und Lücken je Sender, belegte Plätze,
-Zuschauer.
+Zuschauer; seit Paket 11 je Zuschauer «pausiert» und der Abstand zu Live in ganzen Sekunden, dazu Belegung,
+freier Platz und Zahl der Pausen des Pause-Speichers. Nur Zahlen, keine Messreihe.
 
 ## 18. Schlanke Teststrategie
 
@@ -1217,7 +1324,8 @@ Pause) prüfen die Tests mit einer Uhr-Attrappe, nicht in Echtzeit.
 | Rechte | Vertragstest je Operation (Regel 7), Profil ohne Recht bekommt 404 | vorhandenes Muster |
 | Testbetrieb | `TestSandboxLiveAsInProduction`, `TestSandboxLiveFinderReportsNewSite` (Regel 13, 5.11) | vorhandenes Muster |
 | Web | Playwright-Tastaturtest je neuer Seite (Regel 8) gegen einen kurzen künstlichen Strom | vorhandenes Muster |
-| Android | Oberflächentest je Seite; Logik des Pause-Speichers als Unit-Test | vorhandenes Muster |
+| Android | Oberflächentest je Seite; Pause über `setLivePause` mit Uhr-Attrappe im Controller (seit Paket 11; der Unit-Test des Pause-Speichers im Gerät entfällt mit ihm) | vorhandenes Muster |
+| Pause im Server | Zustandstests mit Uhr-Attrappe und künstlichem Strom (12.3); Ordnerregeln, Budget und Rest im Paket `live/pause` mit Ordnern in `t.TempDir()` | Go-Test |
 | Bestehendes | die vorhandenen Suiten bleiben grün (K31-N-09) | `task ci` vor dem PR |
 
 Echte Sender und echte Geräte sieht Fernsehen erst bei Marcos Abnahme, zuerst auf dev, dann am Kandidaten auf test
@@ -1242,11 +1350,13 @@ verlangt von Marco weder Messungen noch Geräte noch Zugangsdaten.
 | R-9 | Reverse Proxy puffert oder trennt lange Antworten | Bild startet spät oder bricht ab | Kopfzeile `X-Accel-Buffering: no`, Lebenszeichen jede Sekunde (5.4); Hinweise in der Anleitung für Nginx Proxy Manager, Caddy, Traefik |
 | R-10 | Cloudflare-Proxy vor der Installation | Die Bedingungen der Tarife ohne Enterprise schliessen Video über das normale CDN aus [D Q19] | Hinweis in Verwaltung und Anleitung. Die Entscheidung liegt beim Betreiber; siehe 19.2 |
 | R-11 | Anbieterbedingungen (TV7: «innerhalb des Init7-Netzes») | Nutzung unterwegs kann den Bedingungen widersprechen | [O] 21.4; Verantwortung beim Betreiber |
-| R-12 | Pause am Handy im Hintergrund, im Browser, auf dem iPhone | Pause kürzer als erwartet | klar benanntes Verhalten (12.2); [O] 21.2 |
+| R-12 | Pause am Handy im Hintergrund, im Browser, auf dem iPhone | Pause kürzer als erwartet | seit Paket 11 über den Server: Die Pause hält 90 s ohne Lebenszeichen, das Gerät speichert nichts (12.3). Vorher klar benanntes Verhalten des Gerätespeichers; [O] 21.2 |
 | R-13 | Der Paketleser erkennt Einstiegspunkte bei ungewöhnlichen Kodierungen nicht | Start mit Bildfehlern oder spät | Regel aus 5.4 mit Rückfall; Zähler je Sender; «Sender prüfen» |
 | R-14 | Wandlungen laufen neben den Transcoding-Plätzen der Bibliothek | auf schwachen Geräten bremsen sich Fernsehen im Browser und ein Film mit Umwandlung gegenseitig | eigene Grenze, niedrige Priorität; die Bibliothek wird nie verdrängt |
 | R-15 | Die Übergabe des Sockets vom Begleiter an den Server verhält sich in einer Umgebung anders als dokumentiert | Multicast über den Begleiter geht dort nicht | Rückfall: Der Begleiter reicht die Daten selbst durch (gleiche Zusatzdatei, mehr Code); oder Server im Host-Netz (21.1) |
 | R-16 | Uhren von Gerät und Sender laufen auseinander | Stocken oder wachsender Abstand zu Live nach Stunden | Regel aus 11.1 |
+| R-17 | Pause-Ordner langsam (Netzlaufwerk), zu klein (tmpfs) oder voll | Der Abzweig fällt aus dem Ring (8 s) oder erreicht den Rest von 2 GiB; die Pause ist früh «voll» | Ordner aus der Umgebung, Prüfung beim Start, Meldung «voll» mit Abspielen des Gespeicherten (12.3); Hinweise in der Installationsanleitung |
+| R-18 | Ein pausierender Zuschauer hält Empfangsplatz und Wandlung | Auf Zugängen mit wenigen Plätzen kann eine lange Pause andere aussperren; im Browser läuft eine Wandlung (auch mit neu kodiertem Bild) weiter | gewollt (Abzweig bleibt Zuschauer, ADR 0060); Höchstdauer begrenzt es, «voll» gibt beides frei |
 
 ### 19.2 Bekannte Einschränkungen
 
@@ -1257,7 +1367,10 @@ verlangt von Marco weder Messungen noch Geräte noch Zugangsdaten.
   Seit Paket 9 gilt das nur noch, wo der Server keinen H.264-Encoder hat.
 - Die Fassung mit neu kodiertem Bild ist an keiner echten Quelle und auf keiner Hardware gemessen (20.2, Paket 9).
 - Eine Bitrate je Sender; keine Anpassung an die Leitung.
-- Die Pause im Browser ist kurz (12.1; so entschieden, 21.2).
+- Die Pause im Browser war bis Paket 11 kurz (21.2). Seit Paket 11 hält sie wie auf Android bis zur Höchstdauer
+  (Vorgabe 30 min), mit dem Speicher im Server (Abschnitt 12).
+- Eine Pause belegt Empfangsplatz und gegebenenfalls Wandlung bis zu ihrem Ende oder bis «voll» (R-18). Zwei
+  Pausen desselben Senders teilen keinen Speicher.
 - Kein Spulen in der Pause; keine Untertitel und kein Teletext in der ersten Fassung; Tonspurwahl nur in den
   Android-Apps.
 - HLS-Quellen: weiter hinter Live, keine getrennten Tonspuren, keine Verschlüsselung.
@@ -1285,10 +1398,23 @@ verlangt von Marco weder Messungen noch Geräte noch Zugangsdaten.
 8. Ein Anbieter-Limit lässt sich mit gelernter Sperrzeit sauber einhalten.
 9. Der Begleiter tritt im Host-Netz ohne besondere Rechte bei, und der übergebene Socket empfängt im Server, auch
    bei Docker in einem LXC-Container.
-10. Der Cache-Ordner der App trägt eine Pause von 30 min auf üblichen Geräten; der Browser hält rund 100 MB.
+10. ~~Der Cache-Ordner der App trägt eine Pause von 30 min auf üblichen Geräten; der Browser hält rund 100 MB.~~
+    Entfällt mit Paket 11 (der Speicher liegt im Server).
 11. Rechenzeit und Speicher aus Abschnitt 16.
 12. Typische Abstände der Einstiegspunkte (um 1 s) bei den Sendern, die Marco schaut.
 13. Das Abspieltempo lässt sich in Media3 im Band aus 11.1 regeln, ohne dass man es hört.
+14. Pause über den Server (Paket 11): Der Plattendurchsatz für mehrere gleichzeitige Pausen (je rund 1 MB/s
+    schreiben bei 8 Mbit/s, im Zustand `behind` ebenso viel lesen) reicht auf `/cache`; nicht gemessen, und das
+    Messverbot des Auftrags gilt weiter.
+15. hls.js setzt nach `stopLoad` und `startLoad` am nächsten Segment fort, wenn die Playlist fortlaufend
+    nummeriert ist, und springt nicht selbst zur Sendekante.
+16. Media3 liest in der Pause die Füllpakete weiter, ohne Frist und ohne dass sein Vorrat wächst (der Bestand
+    nutzt dasselbe beim Ausfall einer Quelle, 5.7), und spielt den Speicher im Zustand `behind` wie einen
+    Live-Strom.
+17. Kein echtes Gerät, kein echter Browser und keine echte Platte hat die Pause über den Server gesehen; belegt
+    sind nur die Tests aus 12.3 gegen Attrappen. Alle Werte der Pause (Lebenszeichen 30 s, Ende nach 90 s, 2 s
+    Vorlauf, Stücke von 8 MiB, 2 GiB Rest, 4 Pausen je Konto, Vorgaben 30 min und 10 GiB) sind Festlegungen ohne
+    Messung.
 
 Jede dieser Annahmen klärt sich im zugehörigen Arbeitspaket am fertigen Stück oder bei Marcos Abnahme. Keine ist
 eine Voraussetzung für den Baubeginn.
@@ -1307,7 +1433,7 @@ dem Merge auf dev. Der Kern kommt zuerst; es gibt **keine** vorgeschaltete Mess-
 | 4 | **Wandlung und Browser.** Form «Kompatibel» mit beiden Verpackungen, Seiten `/tv` und `/tv/$channelId` mit Tastaturtests, Entscheid der Form je Gerät, Handys ohne Tondecoder. | Fernsehen läuft im Browser und auf Handys ohne Tondecoder | K31-F-15, Zeile Browser in F-10, Web-Teil von F-50, S-11 |
 | 5 | **Weitere Quellen.** Xtream (Zugang, Sender, Limit, Robustheit), HLS-Quellen, Erkennung der Eingabe vollständig, Abgleich nach Zeitplan mit Schutzregel. | Alle Quellenarten des Auftrags laufen | K31-F-05 bis F-07, S-13 |
 | 6 | **Programmdaten.** Laden, Zuordnen, Jetzt/Danach, Programmführer in drei Clients, Reiter «Programmdaten». | Einblendung und Raster zeigen das Programm | K31-F-40 bis F-44, N-07, S-06 |
-| 7 | **Pause.** Pause-Speicher in Android, Pause im Browser, Fortsetzen, Live, alle Fälle aus 12.2. | Pause in drei Clients | K31-F-14 |
+| 7 | **Pause.** Pause-Speicher in Android, Pause im Browser, Fortsetzen, Live, alle Fälle aus 12.2 (damalige Fassung). Seit dem 15. Dezember 2026 abgelöst durch Paket 11 (Pause über den Server, Abschnitt 12, 20.2). | Pause in drei Clients | K31-F-14 |
 | 8 | **Verwaltung und Abschluss.** Übersicht mit Problemen, Sendertabelle, Favoriten, «Nur im Heimnetz», Einstellungen, Installationsanleitung, ADR auf «angenommen», Regeln in CLAUDE.md. | Abnahme des Ganzen | K31-F-52, F-53, S-10, N-01 |
 | 9 | Bild-Umwandlung für Browser (Entscheid 21.3), erst nach Abnahme der Pakete 1 bis 8. | Sender mit MPEG-2, Zeilensprung, HEVC im Browser | Zeilen [O] in 11.4 |
 
@@ -1437,6 +1563,11 @@ dem, was dort stand.
 
 **Paket 7: Pause**
 
+**Abgelöst am 15. Dezember 2026 durch Paket 11** (Abschnitt 12, Nachträge unten). Die Tabelle beschreibt den
+Stand von Paket 7 mit dem Speicher im Gerät; die Verweise auf 12.1 und 12.2 meinen die damalige Fassung «Lokale
+Pause». Mit Paket 11 entfallen der Pause-Speicher in `core/player`, die Grenzen auf Android und im Browser, der
+Hinweis zum Mobilfunk und die drei Abweichungen unten.
+
 | Thema | Entscheid | Warum |
 |---|---|---|
 | Datenweg auf Android | Ein eigener Leser (eine Verbindung je Stück) schreibt in den Pause-Speicher; Media3 öffnet den Strom nicht mehr selbst, sondern spielt die Stücke über `LivePauseDataSource`. Abweisungen (409, 5xx) meldet der Leser als Ereignis | 12.1 |
@@ -1512,9 +1643,12 @@ Für die Pakete 2 bis 8 nennen Konzept oder Bauplan diese Dinge, im Code fehlen 
 - Der Rückfall aus R-15 (der Begleiter reicht die Daten selbst durch).
 - Ein Freigabeweg für einen Xtream-Server im Heimnetz.
 - Der Vorschlag für den Segmentordner einer HLS-Quelle im Heimnetz, deren Adresse nicht auf `.m3u8` endet.
-- Der Hinweis zum Datenverbrauch über Mobilfunk beim Pausieren (12.2), in allen drei Clients.
-- Im Browser: «Das Gespeicherte bleibt» bei einem Netzunterbruch in der Pause (12.2).
-- Die Einstellung der Pause-Grenze (30 min) und der Zapp-Ruhe (0,4 s); beide stehen fest im Code.
+- Der Hinweis zum Datenverbrauch über Mobilfunk beim Pausieren (damals 12.2), in allen drei Clients. Seit Paket 11
+  entfallen: In der Pause lädt kein Gerät.
+- Im Browser: «Das Gespeicherte bleibt» bei einem Netzunterbruch in der Pause (damals 12.2). Seit Paket 11 hält der
+  Server das Gespeicherte 90 s (12.3).
+- Die Einstellung der Pause-Grenze (30 min) und der Zapp-Ruhe (0,4 s); beide stehen fest im Code. Seit Paket 11
+  ist die Höchstdauer der Pause eine Einstellung (12.2).
 - Ein Eintrag «Fernsehen», der den Ort des Geräts kennt (`SessionInfo.liveTv`).
 
 **Nicht geprüft**
@@ -1523,7 +1657,8 @@ Alles hier lief nur in kurzen automatischen Tests gegen Attrappen: nachgestellte
 Xtream-Antworten und HLS-Playlists aus `httptest`, künstliche TS-Pakete, eine Uhr-Attrappe. Nie gelaufen ist:
 
 - kein Gerät, kein Emulator, kein echter Strom im Browser; die Wiedergabe über `LivePauseDataSource` lief nie in
-  einem echten ExoPlayer, die Pause im Browser nur mit einer Attrappe statt hls.js;
+  einem echten ExoPlayer, die Pause im Browser nur mit einer Attrappe statt hls.js (beides mit Paket 11
+  entfallen; die Pause über den Server ist ebenso ungeprüft, 19.3 Nr. 14 bis 17);
 - kein echter Anbieter, keine echte XMLTV-Datei, kein echter Xtream-Zugang, kein echter Reverse Proxy;
 - keine echte Multicast-Gruppe, kein echter Begleiter-Container und kein Image-Bau mit dem Begleiter; die
   Übergabe des Sockets in Docker in einem LXC-Container (19.3 Nr. 9, R-15) ist ungeprüft;
@@ -1580,6 +1715,7 @@ bleibt die Variante bis zum Neustart.
 | Beschädigter Startpunkt | Ein Zugriffspunkt wird erst Startpunkt, wenn seine Zugriffseinheit vollständig ist (das erste Paket der nächsten Bild-PES ist da); fehlt darin ein Paket, fällt er aus dem Ring, und ein neuer Zuschauer wartet auf den nächsten, höchstens `coldStartWait`. Ältere, ganze Zugriffspunkte bleiben. Der Web-Player überspringt nach einem Bildfehler das beschädigte Stück (höchstens dreimal in 30 Sekunden, danach die Versuchsfolge der Seite). Die Schlusszeile eines Empfangs nennt `video_gaps`, `damaged_raps` und bei Multicast `source_gaps`, `queue_dropped`: `queue_dropped` über 0 heisst, der eigene Leser kam nicht nach; `source_gaps` über 0 bei `queue_dropped` 0 heisst, der Verlust lag vor dem Socket | Ein Start blieb stehen: Chrome brach am beschädigten ersten Bild ab, die Bibliothek lud dasselbe Stück neu und meldete nichts mehr. Priorität 2 (Stabilität) |
 | Senderlogo und Sendung auf «Streams» | Die Kachel eines Fernseh-Zuschauers zeigt das Senderlogo und die laufende Sendung. `LiveViewer` trägt dafür `logoVersion` und `now`; das Logo kommt über die neue Verwaltungs-Operation `getAdminLiveChannelLogo`, weil die der Zuschauer Profilrechte und «Nur im Heimnetz» prüft | Marcos Auftrag «Hier soll das Senderlogo angezeigt werden und die aktuelle Sendung» |
 | Sendergruppen (Paket 10) | Tabellen `live_groups` (Name, Reihenfolge, Quellgruppe) und `live_channel_groups` (n:m), Migration 00106 übernimmt die heutigen Gruppen in der heutigen Reihenfolge. Vertrag: `LiveChannel.groupIds`, `LiveChannelList.groups` als `{id, name}`, fünf Verwaltungs-Operationen (`listLiveGroups`, `createLiveGroup`, `updateLiveGroup`, `deleteLiveGroup`, `setLiveGroupOrder`), `groupIds` am Sender, `addGroupId` und `removeGroupId` in der Sammelaktion. Nachbarn der Apps gelten in jeder Gruppe des Senders; der Browser bleibt bei den Nachbarn der Quelle. Verwaltung: eigener Reiter «Gruppen». Eine gelöschte Gruppe entsteht für einen neuen Sender ihrer Quellgruppe wieder (Marcos Antwort) | Marcos Auftrag «Kanal Gruppen erstellen und ändern», Antwort B mit mehreren Gruppen je Sender; hebt den alten Punkt in 9.3 auf |
+| Pause über den Server (Paket 11) | Variante V1 «Abzweig je pausierendem Player» (ADR 0060): Erst die Pause-Operation `setLivePause` startet einen eigenen Leser auf der Ausgabe des Players, der ab der zuletzt gesandten Stelle in Dateien schreibt (Apps: TS in Stücken bis 8 MiB mit Index; Browser: Segmente und `init`). Zustände `paused`, `behind`, Ende; Lebenszeichen alle 30 s, Ende nach 90 s; Neuabruf setzt am Einstiegspunkt vor der zuletzt gesandten Stelle fort. Ordner aus `SLOUCHCAT_LIVE_PAUSE_DIR`, Vorgabe `/cache/live-pause` (Paket `server/internal/live/pause`, Regeln K31-S-15 bis K31-S-18). Einstellungen `live.pause_minutes` (Vorgabe 30, 0 = aus, bis 240) und `live.pause_budget_gb` (Vorgabe 10 GiB, 1 bis 2000) ohne Migration; 2 GiB Rest, 4 Pausen je Konto, 1 je Player. Vertrag 1.59.0 additiv: `setLivePause`, `LivePause`, `LivePauseRequest`, `LiveSettings.pauseMinutes`, `pauseBudgetGb`, `pauseStore` (`LivePauseStore`), `LiveViewer.paused` und `behindSeconds`, Kopf `X-Slouchcat-Live-Behind`, Problem `live_pause_unavailable` mit `reason`. `sites.txt`: `file internal/live/pause * inside`. Web und Android stellen auf `setLivePause` um, der Pause-Speicher der Android-Apps (Paket 7) entfällt. **Abweichungen vom Bauplan:** «Live» im Browser lädt nicht neu, solange der Browser seine Wandlung hält; der Grund eines unbrauchbaren Ordners steht nur im Log, nicht in der Verwaltung; die gehaltenen Nachbarsender enden mit der Pause; das Budget zählt in GiB | Marcos Entscheid vom 15. Dezember 2026 (Antworten 1, 2, 4, 5); hebt Abschnitt 15 des Auftrags, K31-F-14 und Paket 7 auf |
 
 ## 21. Offene Entscheidungen
 
@@ -1616,6 +1752,9 @@ Beide unabhängigen Prüfer haben diese Frage als Entscheid für Marco benannt.
 
 **Entschieden: A** (vorhandenes hls.js, kurze Pause im Browser). Die lange Pause bleibt auf Fernseher und Handy, wo ferngesehen wird. B lässt sich später
 nachrüsten, ohne den Server zu ändern, wenn die kurze Pause im Browser stört.
+
+Seit dem 15. Dezember 2026 (Paket 11, Abschnitt 12) hat der Browser die lange Pause über den Server, weiter mit
+hls.js. A bleibt; B ist für die Pause nicht mehr nötig.
 
 ### 21.3 Soll der Server für den Browser auch das Bild umwandeln?
 
@@ -1672,8 +1811,9 @@ Entscheid B am 14. Dezember 2026 aufgehoben: wie produktiv (5.11).
   Sendergruppen je Profil.
 - Sind alle Empfangsplätze belegt, wird abgelehnt, nicht verdrängt.
 - Pause auf Android bis 30 min im Speicher des Geräts. Der Auftrag verlangt ein Speicherverfahren je Plattform;
-  eine Pause nur im Arbeitsspeicher (rund eine Minute) erfüllte das nur dem Wortlaut nach.
-- Ist der Pause-Speicher voll, bleibt das Bild angehalten (12.2). Die Alternative: Das Bild läuft von selbst an der
+  eine Pause nur im Arbeitsspeicher (rund eine Minute) erfüllte das nur dem Wortlaut nach. Seit dem
+  15. Dezember 2026 ersetzt: Pause über den Server für alle Geräte, Höchstdauer 30 min als Einstellung (12.2).
+- Ist der Pause-Speicher voll, bleibt das Bild angehalten (12.3). Die Alternative: Das Bild läuft von selbst an der
   Pausenstelle weiter, wie bei klassischen Empfängern.
 - Favoriten: ja, ein Stern je Sender und Profil, ohne eigene Reihenfolge.
 - Tonspurwahl in den Android-Apps; Untertitel und Teletext nicht in der ersten Fassung.
@@ -1683,8 +1823,8 @@ Entscheid B am 14. Dezember 2026 aufgehoben: wie produktiv (5.11).
   0,4 s (nur knappe Zugänge), Sperrzeit 0 (gelernt), 8 warme Sender ohne Zuschauer, 4 Wandlungen.
 
 Ideen ausserhalb dieses Konzepts, nur genannt: Aufnahmen, Untertitel und Teletext, «Übernehmen» eines belegten
-Platzes, Bild-in-Bild, eine sparsamere Fassung für unterwegs (kleinere Bitrate), lange Pause im Browser,
-Abschottung aller ffmpeg-Aufrufe.
+Platzes, Bild-in-Bild, eine sparsamere Fassung für unterwegs (kleinere Bitrate), lange Pause im Browser (seit
+Paket 11 über den Server gebaut), Abschottung aller ffmpeg-Aufrufe.
 
 ## 22. Quellen
 

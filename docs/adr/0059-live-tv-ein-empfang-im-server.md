@@ -159,3 +159,11 @@ Wort vom 15. Dezember 2026 ist Paket 9 gebaut (Konzept 31, Abschnitt 20.2 «Pake
 - Keine neue Stelle für Regel 13: ffmpeg liest und schreibt nur Pipes und den eigenen Arbeitsordner.
 
 Nichts davon ist gemessen (Auftrag vom 10. Dezember 2026); die offenen Punkte stehen im Konzept.
+
+## Nachtrag vom 15. Dezember 2026: Pause über den Server (Paket 11)
+
+Entscheid 11 («Pause nur im Gerät») und die Zeile «Puffer je Zuschauer im Server» der Tabelle «Verworfen» gelten
+nicht mehr. Auf Marcos Entscheid vom 15. Dezember 2026 pausieren alle Geräte über einen Pause-Speicher im Server;
+der Pause-Speicher der Android-Apps aus Paket 7 entfällt. Entscheid, verworfene Wege und Folgen stehen in
+[ADR 0060](0060-pause-im-live-tv-ueber-den-server.md), das Verfahren im Konzept, Abschnitt 12. Der Ring
+(Entscheid 3) bleibt im Arbeitsspeicher und gehört keinem Zuschauer.

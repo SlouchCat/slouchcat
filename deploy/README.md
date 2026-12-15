@@ -152,10 +152,35 @@ nur, wenn ein Release neuer ist als die eingebaute Version.
 | `/media` | `${MEDIA_DIR:-/srv/media}` | Medien, nur lesend (`:ro`); darf auf SMB/NFS liegen |
 | `${PODCAST_TARGET}` | `${PODCAST_DIR}` | Nur mit `compose.podcasts.yaml`: der Podcast-Ordner schreibbar, genau unter dem Pfad, unter dem er in Slouchcat eingetragen ist; er muss unter `/media` schon bestehen (`docs/INSTALLATION.md`, «Podcast-Folgen speichern») |
 | `/run/slouchcat/radio` | tmpfs (RAM, 564 MB) | Puffer des Webradios (Konzept 16); ohne tmpfs spielt Radio nur live, und die Verwaltung warnt |
+| `/cache/live-pause` | in `./cache` | Pause-Speicher von Fernsehen (Konzept 31, Abschnitt 12, ADR 0060), nur solange eine Pause läuft: je Pause ein Ordner `p-…`, Ende der Pause und Start des Servers löschen ihn. Anderer Ort über `SLOUCHCAT_LIVE_PAUSE_DIR`; als RAM das auskommentierte tmpfs `/run/slouchcat/live-pause` aus `compose.yaml`, übernommen in `compose.override.yaml` (siehe «Pause-Speicher von Fernsehen») |
 | `/run/slouchcat-multicast` | `./multicast` | Nur mit `compose.multicast.yaml`: der Unix-Socket des Multicast-Begleiters (`multicast.sock`), bei Server und Begleiter eingehängt; Eigentümer `PUID:PGID` |
 
 Der Container läuft als `${PUID:-1000}:${PGID:-1000}`; `./config` und `./cache` müssen diesem Benutzer
 gehören (`sudo chown -R 1000:1000 config cache`, falls Docker sie als root angelegt hat).
+
+### Pause-Speicher von Fernsehen
+
+Pausiert ein Gerät beim Fernsehen, schreibt der Server den Sender ab dieser Stelle in den Ordner aus
+`SLOUCHCAT_LIVE_PAUSE_DIR` (Vorgabe `/cache/live-pause`, Konzept 31, Abschnitt 12, ADR 0060). Ohne Pause
+liest und schreibt er dort nichts. Der Ordner hat die Rechte `0700`, je Pause einen Unterordner
+`p-<16 Zufallshex>` mit Dateien `0600`; die Namen sind Zähler. Beim Start löscht der Server nur Einträge `p-*`,
+nichts anderes in einem eigenen Ordner.
+
+- **Platzbedarf:** je Pause die Datenrate des Senders mal die Dauer, bei 8 Mbit/s rund 60 MB je Minute und rund
+  1,8 GB für 30 Minuten (gerechnet, nicht gemessen). Höchstdauer je Pause (Vorgabe 30 min, 0 = aus) und Budget
+  aller Pausen (Vorgabe 10 GiB) stehen in der Verwaltung unter Fernsehen → Einstellungen. Der Server lässt im
+  Dateisystem des Ordners immer 2 GiB frei; darunter lehnt er neue Pausen ab, und laufende halten an («voll»).
+- **Eigener Ordner:** in `compose.override.yaml` einhängen (z. B. `/srv/slouchcat-pause:/live-pause`), in `.env`
+  `SLOUCHCAT_LIVE_PAUSE_DIR=/live-pause` setzen, Eigentümer `PUID:PGID`. Eine lokale Platte; ein langsamer Ordner
+  macht die Pause früh «voll».
+- **tmpfs:** das auskommentierte Beispiel aus `compose.yaml`
+  (`/run/slouchcat/live-pause:size=4g,mode=0700,uid=${PUID:-1000},gid=${PGID:-1000}`) in `compose.override.yaml`
+  unter `tmpfs:` eintragen und `SLOUCHCAT_LIVE_PAUSE_DIR=/run/slouchcat/live-pause` setzen. Grösse =
+  gleichzeitige Pausen mal Platz je Pause plus 2 GiB; `size=4g` reicht damit für etwa eine HD-Pause von 30 min.
+- **«Nicht brauchbar»:** Besteht der Ordner die Prüfung beim Start oder vor einer Pause nicht, zeigt die
+  Verwaltung beim Pause-Speicher diesen Zustand, und jede Pause antwortet 409 `live_pause_unavailable` mit
+  `reason: unusable`. Den Grund nennt nur das Protokoll, Zeile `live pause store unusable`, Feld `problem`:
+  `relative`, `config`, `library`, `create` oder `writable`. Ordner oder Variable richten, Container neu starten.
 
 ### Medien auf SMB-Freigaben (CIFS)
 
@@ -185,6 +210,7 @@ betroffen (gemessen: 48 s bis zur Sichtbarkeit, `docs/perf/M1a.md` 1a).
 | `SLOUCHCAT_CONFIG_DIR` | `/config` | Konfigurations- und Datenbankordner |
 | `SLOUCHCAT_CACHE_DIR` | `/cache` | Cache-Ordner |
 | `SLOUCHCAT_RADIO_DIR` | `/run/slouchcat/radio` | Puffer des Webradios, ein tmpfs |
+| `SLOUCHCAT_LIVE_PAUSE_DIR` | `/cache/live-pause` (`<SLOUCHCAT_CACHE_DIR>/live-pause`) | Ordner des Pause-Speichers von Fernsehen (Flag `-live-pause-dir`). Absolut, nicht `/`, nicht gleich, in oder über `/config` oder einer Bibliothek, beschreibbar; sonst lehnt der Server jede Pause ab, und Fernsehen läuft ohne Pause. Die Verwaltung zeigt den Ordner nur an. Siehe «Pause-Speicher von Fernsehen» |
 | `SLOUCHCAT_LOG_FORMAT` | `json` | `json` oder `text` |
 | `SLOUCHCAT_LOG_LEVEL` | `info` | Log-Stufe |
 | `SLOUCHCAT_HW` | leer | Grafikchip fürs Umwandeln: `auto`, `nvenc`, `qsv`, `vaapi` oder `software`. Leer = die Wahl aus dem Einrichtungsassistenten oder der Verwaltung (Integrationen › Server), sonst `auto`. Ein Wert hier hat Vorrang |

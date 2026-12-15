@@ -42,6 +42,8 @@ Du hast jetzt vier Dinge nebeneinander:
 - `cache/` — Vorschaubilder und umgewandelte Videoabschnitte. Darf jederzeit gelöscht werden.
 - Kein Ordner, aber Arbeitsspeicher: Das Webradio puffert in einem RAM-Laufwerk (tmpfs) von 564 MB,
   das `compose.yaml` unter `/run/slouchcat/radio` anlegt. Ohne es spielt Radio nur live.
+- Die Pause beim Fernsehen speichert der Server unter `cache/live-pause`, solange eine Pause läuft. Einen
+  anderen Ordner oder ein RAM-Laufwerk gibst du nach Abschnitt 4, «Pause beim Fernsehen».
 
 ## 3. `.env` ausfüllen
 
@@ -354,6 +356,77 @@ du selbst:
 
 **Entfernen.** `compose.multicast.yaml` aus `COMPOSE_FILE` streichen, dann
 `docker compose up -d --remove-orphans`. Der Ordner `multicast/` kann danach weg.
+
+### Pause beim Fernsehen: wo der Server speichert
+
+Pausiert jemand beim Fernsehen, speichert der Server den Sender ab dieser Stelle in einem Ordner, bis die Pause
+endet (Konzept 31, Abschnitt 12; ADR 0060). Ohne Pause schreibt er dort nichts. Je Pause entsteht ein
+Unterordner `p-…`; am Ende der Pause löscht der Server ihn, beim Start löscht er alle Reste `p-*` und sonst
+nichts. Der Ordner kommt nur aus `.env`, nicht aus der Verwaltung:
+
+```bash
+# Leer lassen: dann gilt /cache/live-pause, also cache/live-pause auf deinem Rechner.
+#SLOUCHCAT_LIVE_PAUSE_DIR=
+```
+
+**Platzbedarf.** Er hängt von der Datenrate der Sender ab: Je Minute Pause etwa die Datenrate mal 60 s, bei
+einem HD-Sender mit 8 Mbit/s rund 60 MB je Minute und rund 1,8 GB für 30 Minuten (gerechnet, nicht gemessen).
+Zwei Pausen brauchen doppelt so viel, auch auf demselben Sender. Wie lange eine Pause höchstens dauert
+(Vorgabe 30 Minuten, 0 schaltet die Pause aus) und wie viel alle Pausen zusammen belegen dürfen (Budget,
+Vorgabe 10 GiB), stellst du in der Verwaltung unter Fernsehen → Einstellungen ein. Zusätzlich lässt der Server
+im Dateisystem des Ordners immer 2 GiB frei.
+
+**Eigener Ordner.** Soll die Pause auf einer anderen Platte liegen, hängst du sie in `compose.override.yaml` ein
+(wie im Abschnitt 3) und trägst den Pfad im Container ein:
+
+```yaml
+services:
+  slouchcat:
+    volumes:
+      - /srv/slouchcat-pause:/live-pause
+```
+
+```bash
+SLOUCHCAT_LIVE_PAUSE_DIR=/live-pause
+```
+
+Der Ordner auf dem Rechner muss dem Benutzer aus `PUID`/`PGID` gehören. Eine lokale, schnelle Platte ist am
+besten: Je Pause schreibt der Server die Datenrate des Senders, beim Fortsetzen liest er ebenso viel. Ist der
+Ordner zu langsam, meldet die Pause früh «Pause-Speicher voll».
+
+**Im Arbeitsspeicher (tmpfs).** Einen eigenen Weg für den Arbeitsspeicher gibt es nicht; du legst ein tmpfs auf
+den Ordner. `compose.yaml` enthält dafür ein auskommentiertes Beispiel. Übernimm es in `compose.override.yaml`
+und trage den Pfad in `.env` ein:
+
+```yaml
+services:
+  slouchcat:
+    tmpfs:
+      - /run/slouchcat/live-pause:size=4g,mode=0700,uid=${PUID:-1000},gid=${PGID:-1000}
+```
+
+```bash
+SLOUCHCAT_LIVE_PAUSE_DIR=/run/slouchcat/live-pause
+```
+
+Rechne die Grösse so: gleichzeitige Pausen mal Platz je Pause, **plus 2 GiB**, die der Server frei lässt. Mit
+`size=4g` bleiben also rund 2 GiB für Pausen, etwa eine HD-Pause von 30 Minuten. Das tmpfs belegt Arbeitsspeicher
+des Rechners, solange Pausen laufen; ein Neustart des Containers leert es.
+
+**Nie unter `/config` und nie in einer Bibliothek.** Der Server prüft den Ordner beim Start und vor jeder
+Pause: Er muss ein absoluter Pfad sein, nicht `/`, nicht gleich, in oder über `/config` oder einem
+Bibliotheksordner (auch nicht über einen symbolischen Link), und der Server muss darin schreiben dürfen. Besteht
+der Ordner die Prüfung nicht, läuft Fernsehen ohne Pause: Jede Pause wird abgelehnt, und die Verwaltung zeigt
+beim Pause-Speicher den Zustand «Nicht brauchbar» mit dem Pfad. Den Grund nennt das Protokoll:
+
+```bash
+docker compose logs slouchcat | grep "live pause store"
+```
+
+Das Feld `problem` heisst `config` (zu nahe an `/config`), `library` (zu nahe an einer Bibliothek), `relative`
+(kein absoluter Pfad oder `/`), `create` (Ordner nicht anlegbar) oder `writable` (der Server darf nicht
+schreiben, meist falscher Eigentümer). Danach den Ordner oder `SLOUCHCAT_LIVE_PAUSE_DIR` richten und den
+Container neu starten (`docker compose up -d`).
 
 ## 5. Einrichten
 
@@ -748,6 +821,9 @@ Zu einer ehrlichen Anleitung gehört, was in dieser Fassung **nicht** nachgewies
   weiter; einen echten Beitritt hat erst eine Installation mit Begleiter. Ob der Begleiter ohne
   besondere Rechte beitritt und der übergebene Socket im Server empfängt, auch bei Docker in einem
   LXC-Container, ist nicht geprüft.
+- **Pause beim Fernsehen über den Server.** Geprüft mit Tests gegen künstliche Ströme. Wie viele Pausen
+  zugleich eine Platte oder ein tmpfs trägt und wie sich Browser, Handy und Fernseher dabei verhalten, ist
+  nicht gemessen.
 
 Alles Übrige ist mit Tests oder Messwerten belegt; der vollständige Nachweis steht im Abnahmebericht
 (`docs/dev/ABNAHME-1.0.md`).
@@ -764,6 +840,8 @@ Alles Übrige ist mit Tests oder Messwerten belegt; der vollständige Nachweis s
 | «Multicast-Begleiter fehlt» | `compose.multicast.yaml` fehlt im `COMPOSE_FILE`, der Ordner `multicast/` gehört nicht dem Benutzer aus `PUID`/`PGID`, oder der Begleiter startet nicht (`docker compose logs multicast`) |
 | «Keine Multicast-Daten» | Schnittstelle, IGMP-Proxy des Routers, Firewall des Rechners, `rp_filter` (Abschnitt «Fernsehen über Multicast») |
 | «Multicast unterbrochen» nach einigen Minuten | IGMP-Snooping ohne Querier an der Bridge oder am Switch (Abschnitt «Fernsehen über Multicast») |
+| Pause beim Fernsehen wird abgelehnt, der Pause-Speicher steht auf «Nicht brauchbar» | Der Ordner aus `SLOUCHCAT_LIVE_PAUSE_DIR` liegt unter `/config` oder in einer Bibliothek, oder er gehört nicht dem Benutzer aus `PUID`/`PGID`; das Protokoll nennt den Grund (Abschnitt «Pause beim Fernsehen») |
+| Pause beim Fernsehen ist schnell «voll» | Budget oder Höchstdauer in der Verwaltung zu klein, zu wenig Platz (der Server lässt 2 GiB frei; ein tmpfs braucht diese 2 GiB zusätzlich), oder der Ordner ist zu langsam |
 | Sender «Nur im Heimnetz» fehlen zu Hause | Der Reverse Proxy fehlt in `SLOUCHCAT_TRUSTED_PROXIES`, oder die Geräte gehen über einen fremden Proxy (Abschnitt «Fernsehen ‹Nur im Heimnetz›») |
 | Passwort vergessen | Es gibt keinen Zurücksetz-Weg von aussen. Die Sicherung zurückspielen oder die Datenbank in `config/` neu anlegen lassen (dann ist die Sammlung neu einzulesen) |
 
