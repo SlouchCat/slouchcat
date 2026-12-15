@@ -138,6 +138,36 @@ hatte keine Lücke und keinen neuen Zählerstand. Offen für die Reviews: Eine L
 einen neuen Zuschauer weiterhin (der Browser überspringt, die Apps sind nicht geprüft); in einer Pause verliert
 der Player beim Überspringen den gespeicherten Puffer.
 
+Pakete 10 und 11, Marcos Auftrag vom 15. Dezember («Kanal Gruppen erstellen und ändern», «Pause über den
+Server»; Entscheid mit sieben Antworten in `docs/planning/04-entscheidungen.md`): gebaut, lokal im Zweig, auf
+dev als `claude-fernsehen-paket-1-c1b9346`. Nicht gepusht, kein `task ci`, keine Reviews.
+
+- **Sendergruppen (Paket 10):** Migration 00106 (`live_groups`, `live_channel_groups`), Dienst und fünf
+  Verwaltungs-Operationen, Reiter «Gruppen», Spalte und Sammelaktionen bei den Sendern, Gruppenwahl der
+  Zuschauer nach id in Web und beiden Apps. Belege der Agenten: Go-Tests des Pakets `live`, Vertragstests,
+  Vitest, sechs e2e-Specs (`admin-tv-groups`, `admin-tv-channels`, `tv`, `tv-channel`, `admin-tv`,
+  `admin-tv-guide`), Live-TV-Tests beider Apps. Auf dev: 17 Gruppen aus den bisherigen Gruppennamen, kein Sender
+  ohne Gruppe; Zuschauer sehen 14 (drei ohne gezeigten Sender). Auf dev nichts angelegt, umbenannt oder gelöscht.
+- **Streams-Kachel:** Senderlogo und laufende Sendung am Fernseh-Zuschauer (`getAdminLiveChannelLogo`).
+- **Pause über den Server (Paket 11, ADR 0060):** Paket `live/pause` (Ordner aus
+  `SLOUCHCAT_LIVE_PAUSE_DIR`, Vorgabe `/cache/live-pause`), Operation `setLivePause`, Kopf
+  `X-Slouchcat-Live-Behind`, Einstellungen `pauseMinutes` (30) und `pauseBudgetGb` (10, der Server rechnet GiB),
+  Web-Player und beide Apps umgestellt, der Pause-Speicher der Apps aus Paket 7 entfernt. Belege der Agenten:
+  Go-Tests (auch `-race` für die Pause), Vertragstests, Vitest 326, `tv-channel` und `admin-tv-channels` e2e,
+  Live-TV-Tests beider Apps, `fastCheck`, `lintDebug`. Im Integrationsstand: `go build ./...`, `task gen:check`,
+  `tsc` grün.
+- **Funktionslauf auf dev, Browser, ohne Ton (15. Dezember):** Pause auf SRF 1 (Ordner belegt, Status «pausiert»),
+  Fortsetzen an der Pausenstelle ohne Sprung, «Zu Live», Senderwechsel und Verlassen in der Pause: jedes Mal
+  endet die Pause, der Ordner ist danach leer. Band «Pause» in den Einstellungen zeigt Ordner, Zustand, Belegung
+  und laufende Pausen. Nicht gelaufen: Höchstdauer, voller Ordner, Quellverlust, 409-Gründe, 90 s ohne
+  Lebenszeichen, Safari, die Apps am Gerät, die Kachel «Pausiert» in «Streams» (nur der Status dahinter).
+- **Offen für die Reviews:** Im Browser steht hinter Live kein sichtbarer Rückstand unter einer Minute, nur
+  «Zu Live»; `behindSeconds` zählt im Browser das Ausgelieferte (in der Pause um den Puffer zu klein); ein
+  Abbruch ohne Meldung hält Pause und Empfangsplatz bis zu 90 s; der Grund für «nicht brauchbar» steht nur im
+  Log; Budget «GB» in den Texten, GiB im Server; Safaris eigener Player lädt in der Pause weiter; die Grenze
+  von 2000 Gruppen ist nur mit Attrappe getestet; Media3 in einer langen Pause am Gerät ist nicht belegt
+  (Messverbot); die neuen Texte fehlen in den 19 weiteren Sprachen.
+
 - **Server:** Multicast über den Begleiter `slouchcat multicast` (`deploy/compose.multicast.yaml`) mit
   Freigaben je Quelle; M3U per Adresse und Datei, Xtream, HLS-Quellen, Abgleich von Hand und nach Zeitplan;
   Empfangsplätze je Zugang, Bereithalten, Nachlauf, Nachbarn; Form «Kompatibel» und HLS für den Browser;
