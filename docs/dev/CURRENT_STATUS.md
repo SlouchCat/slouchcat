@@ -168,6 +168,33 @@ dev als `claude-fernsehen-paket-1-c1b9346`. Nicht gepusht, kein `task ci`, keine
   von 2000 Gruppen ist nur mit Attrappe getestet; Media3 in einer langen Pause am Gerät ist nicht belegt
   (Messverbot); die neuen Texte fehlen in den 19 weiteren Sprachen.
 
+Paket 12, Marcos Auftrag vom 15. Dezember nach dem Ansehen des Reiters «Gruppen» («besseres Tool um die Sender
+in den Gruppen zu verschieben», «Gruppen komplett ausblenden»; Entscheid mit drei Antworten in
+`docs/planning/04-entscheidungen.md`): gebaut, lokal im Zweig, auf dev als `claude-fernsehen-paket-1-d4fd698`.
+
+- **Gebaut:** Migration 00107 (`live_channel_groups.position`, `live_groups.hidden`), `effectiveOn` als eine
+  Stelle für «wirksam an», sofortiges Ende von Abrufen und Pausen bei jedem Neuladen des Katalogs (behebt auch:
+  ein ausgeschalteter Sender endete bisher erst über die Nachprüfung), `LiveGroup.channelIds`,
+  `listLiveGroupChannels`, `placeLiveGroupChannels`; im Web der Baustein `DragList`, das Werkzeug mit zwei
+  Spalten und der Schalter «ausgeblendet» im Reiter «Gruppen», Marke «Gruppe ausgeblendet» am Sender; Web-Player
+  und beide Apps ordnen eine Gruppe nach `channelIds`.
+- **Belege der Agenten:** Go-Tests `live`, `store` (00106, 00107), Vertragstests, `task gen:check`; Vitest 310,
+  `task storybook:test` 582, e2e `admin-tv-groups`, `tv`, `tv-channel`, `admin-tv-channels`; Live-TV-Tests
+  beider Apps, `task android:check:fast`. Im Integrationsstand `0d8ac44b7`: `task server:check:fast` grün
+  (61 Pakete; ein erster Lauf des Agenten war rot, das Paket ist nicht festgehalten, nicht wiederholt).
+- **Funktionslauf auf dev (Browser, an einer eigenen Testgruppe, danach gelöscht):** zwei Sender per Knopf
+  aufgenommen, einen dritten mit der Maus aus «Alle Sender» gezogen, in der Gruppe mit der Maus geordnet (die
+  Zuschauerliste lieferte die neue Folge), Gruppe ausgeblendet (fehlt bei den Zuschauern, die Sender bleiben
+  über ihre andere Gruppe an). Marcos Gruppen und ihre Reihenfolge blieben unverändert.
+- **Nicht gelaufen:** ein Sender, dessen einzige Gruppe ausgeblendet wird (nur in Go-Tests); Ziehen mit der
+  Tastatur ausserhalb der e2e-Specs; Firefox und Safari; Zappen in einer umgeordneten Gruppe mit Bild; die Apps
+  am Gerät.
+- **Offen für die Reviews:** Ablegen zwischen zwei Zeilen landete beim Ziehen aus der anderen Spalte am Ende
+  (einmal versucht, Ablagestelle nicht sicher getroffen); nach dem Löschen der links gewählten Gruppe bleibt
+  ihre id in der Adresse; `placeLiveGroupChannels` nummeriert je Sender in einer eigenen Anweisung (nicht
+  gemessen); das Vorladen im Browser folgt der Quelle, nicht der Gruppe; Kopieren nur per Knopf; die neuen
+  Texte nur in de und en; 11.6 des Konzepts beschreibt das Werkzeug noch als Soll.
+
 - **Server:** Multicast über den Begleiter `slouchcat multicast` (`deploy/compose.multicast.yaml`) mit
   Freigaben je Quelle; M3U per Adresse und Datei, Xtream, HLS-Quellen, Abgleich von Hand und nach Zeitplan;
   Empfangsplätze je Zugang, Bereithalten, Nachlauf, Nachbarn; Form «Kompatibel» und HLS für den Browser;
