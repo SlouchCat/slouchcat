@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"sync"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/compat"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
@@ -35,28 +36,74 @@ type conversion struct {
 	gone chan struct{} // closed when the conversion ended
 }
 
-// convertible checks before any reception starts that the channel can get the form «Kompatibel»:
-// a server without the process cannot convert (415), and a new conversion beyond the limit is
-// refused (409 live_conversions_busy, plan B.24).
+// convertible checks before any reception starts that the channel can get the form «Kompatibel»
+// for a viewer: a server without the process cannot convert (415), and a new conversion beyond
+// the limit is refused (409 live_conversions_busy, plan B.24) unless a conversion without a viewer
+// gives way or one is ending (attachCompat).
 func (s *Service) convertible(ch *channel) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.convertibleLocked(ch)
+	return s.convertibleLocked(ch, true)
 }
 
-func (s *Service) convertibleLocked(ch *channel) error {
+// convertibleLocked is convertible; with forViewer false (a neighbour, holdConversions) only a
+// free place counts, nothing gives way.
+func (s *Service) convertibleLocked(ch *channel, forViewer bool) error {
 	switch {
 	case s.o.compat == nil:
 		return model.ErrLiveNotPlayable
-	case s.convs[ch.id] == nil && len(s.convs) >= s.maxConv:
-		return model.ErrLiveConversionsBusy
+	case s.convs[ch.id] != nil || len(s.convs) < s.maxConv:
+		return nil
+	case forViewer && (s.convVictimLocked() != nil || s.convEndingLocked() != nil):
+		return nil
+	}
+	return model.ErrLiveConversionsBusy
+}
+
+// convVictimLocked returns the conversion without a viewer that gives way first to a viewer, in
+// the order of 7.2 as for receptions (victimLocked): held as a neighbour before lingering, the
+// oldest first, at the same time the lower channel id. A conversion with a viewer never gives way.
+func (s *Service) convVictimLocked() *conversion {
+	var id int64
+	var best *conversion
+	bestRank, bestSince := 0, time.Time{}
+	for chID, cv := range s.convs {
+		rank, since, ok := cv.rc.yieldRank()
+		if !ok {
+			continue
+		}
+		older := since.Before(bestSince) || (since.Equal(bestSince) && chID < id)
+		if best == nil || rank < bestRank || (rank == bestRank && older) {
+			id, best, bestRank, bestSince = chID, cv, rank, since
+		}
+	}
+	return best
+}
+
+// convEndingLocked returns a conversion that was stopped and has not ended yet: its place becomes
+// free.
+func (s *Service) convEndingLocked() *conversion {
+	for _, cv := range s.convs {
+		if cv.rc.isEnding() {
+			return cv
+		}
 	}
 	return nil
 }
 
 // attachCompat joins the conversion of the channel or starts it, and returns a viewer of its
-// second reception. A conversion that is ending is waited for, then a new one starts.
+// second reception. A conversion that is ending is waited for, then a new one starts. At the limit
+// a conversion without a viewer gives way to the viewer (7.2) and is waited for, so that never more
+// than the limit of processes run.
 func (s *Service) attachCompat(ctx context.Context, ch *channel) (*viewer, *conversion, error) {
+	wait := func(gone chan struct{}) error {
+		select {
+		case <-gone:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	for {
 		s.mu.Lock()
 		if s.stopped || s.channelOf(ch.id) == nil {
@@ -70,16 +117,28 @@ func (s *Service) attachCompat(ctx context.Context, ch *channel) (*viewer, *conv
 			}
 			gone := cv.gone
 			s.mu.Unlock()
-			select {
-			case <-gone:
-				continue
-			case <-ctx.Done():
-				return nil, nil, ctx.Err()
+			if err := wait(gone); err != nil {
+				return nil, nil, err
 			}
+			continue
 		}
-		if err := s.convertibleLocked(ch); err != nil {
+		if err := s.convertibleLocked(ch, true); err != nil {
 			s.mu.Unlock()
 			return nil, nil, err
+		}
+		if len(s.convs) >= s.maxConv {
+			cv := s.convVictimLocked()
+			if cv != nil {
+				cv.rc.stop()
+			} else {
+				cv = s.convEndingLocked() // convertibleLocked found one of the two
+			}
+			gone := cv.gone
+			s.mu.Unlock()
+			if err := wait(gone); err != nil {
+				return nil, nil, err
+			}
+			continue
 		}
 		cv := s.startConversionLocked(ch)
 		v, _ := cv.rc.attach() // nothing ends a reception that does not run yet
@@ -102,7 +161,8 @@ func (s *Service) startConversionLocked(ch *channel) *conversion {
 		// the scrubber of the source (K31-S-01).
 		s.log.Warn("live conversion crashed", "channel_id", ch.id, "err", sc.text(err.Error()))
 	})
-	cv.rc = newReception(nil, s.log, sc.text, func(pr problem) {
+	// The second reception's log lines name the channel and the form.
+	cv.rc = newReception(nil, s.log.With("channel_id", ch.id, "form", "compatible"), sc.text, func(pr problem) {
 		s.mu.Lock()
 		if s.convs[ch.id] == cv {
 			delete(s.convs, ch.id)
@@ -125,13 +185,14 @@ func (s *Service) startConversionLocked(ch *channel) *conversion {
 
 // holdConversions keeps the conversions of the neighbours a viewer of the form «Kompatibel» holds
 // warm (5.5 «Nachbarn», only multicast, see holdNeighbours) running, within the limit of
-// conversions: zapping in the browser need not start a process at every step. The returned
-// function gives them back.
+// conversions: zapping in the browser need not start a process at every step. A neighbour starts
+// only in a free place and pushes nothing out; it is held without a viewer (reception.hold), so it
+// gives way to a viewer first (7.2). The returned function gives them back.
 func (s *Service) holdConversions(ch *channel, ids []int64) func() {
 	if ch.kind != model.LiveSourceMulticast {
 		return func() {}
 	}
-	var held []*viewer
+	var held []*reception
 	s.mu.Lock()
 	for _, id := range ids {
 		n := s.channelOf(id)
@@ -140,13 +201,13 @@ func (s *Service) holdConversions(ch *channel, ids []int64) func() {
 		}
 		cv, fresh := s.convs[id], false
 		if cv == nil {
-			if s.convertibleLocked(n) != nil {
+			if s.convertibleLocked(n, false) != nil {
 				continue
 			}
 			cv, fresh = s.startConversionLocked(n), true
 		}
-		if v, ok := cv.rc.attach(); ok {
-			held = append(held, v)
+		if cv.rc.hold() {
+			held = append(held, cv.rc)
 		}
 		if fresh {
 			cv.rc.start()
@@ -156,8 +217,8 @@ func (s *Service) holdConversions(ch *channel, ids []int64) func() {
 	var once sync.Once
 	return func() {
 		once.Do(func() {
-			for _, v := range held {
-				v.close()
+			for _, rc := range held {
+				rc.unhold()
 			}
 		})
 	}
@@ -183,7 +244,7 @@ func (s *Service) conversionInput(id int64) compat.Input {
 		var v *viewer
 		ok := false
 		if rc != nil {
-			v, ok = rc.attach()
+			v, ok = rc.attachFeed()
 		}
 		s.mu.Unlock()
 		if !ok {

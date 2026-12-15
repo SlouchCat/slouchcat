@@ -98,12 +98,21 @@ func (s *Service) balance() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for s.idleCountLocked() > s.maxWarm {
-		_, rc := s.victimLocked("", true)
+		id, rc := s.victimLocked("", true)
 		if rc == nil {
 			return
 		}
-		rc.stop()
+		s.giveWayLocked(id, rc)
 	}
+}
+
+// giveWayLocked ends a reception without a viewer that gives way (7.2), together with the
+// conversion of its channel: a conversion that reads a reception without a viewer has no viewer
+// either (a viewer of the form holds the original reception too), and it cannot run without its
+// input.
+func (s *Service) giveWayLocked(id int64, rc *reception) {
+	s.stopConversionLocked(id)
+	rc.stop()
 }
 
 // keepWarm brings the kept-warm channels in line with the catalog (7.2 point 2): per login at most

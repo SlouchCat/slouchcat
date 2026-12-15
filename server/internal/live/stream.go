@@ -184,7 +184,7 @@ func (s *Service) attach(ctx context.Context, ch *channel, p purpose) (*viewer, 
 		if errors.Is(err, errSlotsBusy) && p == forViewer {
 			// Viewers go first (7.2): a reception without a viewer gives way, then the slot is free.
 			if id, victim := s.victimLocked(ch.login, false); victim != nil {
-				victim.stop()
+				s.giveWayLocked(id, victim)
 				gone := s.gone[id]
 				s.mu.Unlock()
 				select {
@@ -223,7 +223,8 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 	}
 	gone := make(chan struct{})
 	var rc *reception
-	rc, err := prepare(s.slots, ch.login, p, rt.src, open, rt.sc, s.log, func(pr problem) {
+	// The reception's log lines name the channel (never its address, K31-S-01).
+	rc, err := prepare(s.slots, ch.login, p, rt.src, open, rt.sc, s.log.With("channel_id", ch.id), func(pr problem) {
 		s.mu.Lock()
 		if s.recs[ch.id] == rc {
 			delete(s.recs, ch.id)
