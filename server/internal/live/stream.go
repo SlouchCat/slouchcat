@@ -252,6 +252,9 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 	rc.mu.Lock()
 	rc.linger, rc.onIdle = s.lingerLocked(ch), s.balance
 	rc.onFormats = s.learnFormats(ch.id)
+	if isMulticastAddress(ch.address) {
+		rc.groups = &s.groups
+	}
 	rc.mu.Unlock()
 	rc.ring.counts = s.countsOf(ch.id) // before it runs: the ring is written only by its reception
 	rt.problem = problemNone

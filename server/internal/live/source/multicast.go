@@ -36,6 +36,25 @@ var (
 	ErrMulticastStopped = errors.New("multicast group stopped delivering")
 )
 
+// SilenceError is the error of a group that delivered nothing usable for multicastSilence. It
+// wraps ErrNoMulticastData or ErrMulticastStopped and says what the socket received since the
+// join, in counts only: never an address, a group, a port or a byte of a datagram (K31-S-01). It
+// tells a network that delivers nothing (no datagram) from datagrams the receiver drops.
+type SilenceError struct {
+	Err error // ErrNoMulticastData or ErrMulticastStopped
+	// Datagrams counts every successful read from the socket.
+	Datagrams int64
+	// Foreign counts the datagrams dropped as neither MPEG-TS nor RTP with payload type 33.
+	Foreign int64
+	// ForeignType is the RTP payload type of the first dropped RTP datagram, -1 when none was RTP.
+	ForeignType int
+	// QueueDropped counts the datagrams the reader dropped because Read fell behind.
+	QueueDropped int64
+}
+
+func (e *SilenceError) Error() string { return e.Err.Error() }
+func (e *SilenceError) Unwrap() error { return e.Err }
+
 // MulticastJoin joins the group of a channel and returns the joined UDP socket; in production the
 // Join of the companion client.
 type MulticastJoin func(ctx context.Context) (*os.File, error)
@@ -85,7 +104,8 @@ func (m *Multicast) Close() {
 }
 
 // Open joins the group and returns the stream of its MPEG-TS. Read returns ErrNoMulticastData or
-// ErrMulticastStopped after multicastSilence without data, and the error of ctx when it ends.
+// ErrMulticastStopped (as a *SilenceError) after multicastSilence without data, and the error of
+// ctx when it ends.
 func (m *Multicast) Open(ctx context.Context) (io.ReadCloser, error) {
 	m.mu.Lock()
 	closed := m.closed
@@ -101,7 +121,7 @@ func (m *Multicast) Open(ctx context.Context) (io.ReadCloser, error) {
 		_ = uc.SetReadBuffer(multicastReadBuffer)
 	}
 	s := &multicastStream{ctx: ctx, conn: pc, gaps: &m.gaps, data: make(chan []byte, multicastQueue),
-		done: make(chan struct{}), timer: time.NewTimer(multicastSilence), cc: map[uint16]uint8{}}
+		done: make(chan struct{}), timer: time.NewTimer(multicastSilence), cc: map[uint16]uint8{}, foreignType: -1}
 	go s.read()
 	return s, nil
 }
@@ -119,6 +139,13 @@ type multicastStream struct {
 	timer    *time.Timer
 	rest     []byte // payload not yet returned by Read
 	received bool
+
+	// What the socket received (SilenceError): datagrams and queueDropped are counted by the
+	// reader, foreign and foreignType by Read.
+	datagrams    atomic.Int64
+	queueDropped atomic.Int64
+	foreign      int64
+	foreignType  int
 
 	// Gap state, used by Read only.
 	rtpSeen bool
@@ -138,11 +165,13 @@ func (s *multicastStream) read() {
 			s.err = err
 			return
 		}
+		s.datagrams.Add(1)
 		select {
 		case s.data <- append([]byte(nil), buf[:n]...):
 		case <-s.done:
 			return
 		default: // Read is behind: drop it like the kernel would; the gap counter sees it
+			s.queueDropped.Add(1)
 		}
 	}
 }
@@ -161,9 +190,9 @@ func (s *multicastStream) Read(p []byte) (int, error) {
 			}
 		case <-s.timer.C:
 			if s.received {
-				return 0, ErrMulticastStopped
+				return 0, s.silence(ErrMulticastStopped)
 			}
-			return 0, ErrNoMulticastData
+			return 0, s.silence(ErrNoMulticastData)
 		case <-s.ctx.Done():
 			return 0, s.ctx.Err()
 		case <-s.done:
@@ -187,6 +216,12 @@ func (s *multicastStream) readErr() error {
 	return fmt.Errorf("multicast socket: %w", s.err)
 }
 
+// silence returns err with what the socket received since the join.
+func (s *multicastStream) silence(err error) error {
+	return &SilenceError{Err: err, Datagrams: s.datagrams.Load(), Foreign: s.foreign, ForeignType: s.foreignType,
+		QueueDropped: s.queueDropped.Load()}
+}
+
 // Close closes the socket, which leaves the group.
 func (s *multicastStream) Close() error {
 	s.closeOnce.Do(func() {
@@ -206,6 +241,10 @@ func (s *multicastStream) payload(d []byte) []byte {
 	}
 	ts, seq, ok := ParseRTP(d)
 	if !ok {
+		s.foreign++
+		if s.foreignType < 0 && len(d) >= 2 && d[0]>>6 == 2 {
+			s.foreignType = int(d[1] & 0x7F)
+		}
 		return nil
 	}
 	if s.rtpSeen {

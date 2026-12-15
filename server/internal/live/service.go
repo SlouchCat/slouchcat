@@ -164,6 +164,9 @@ type Service struct {
 	convs   map[int64]*conversion   // running conversions «Kompatibel» by channel id (5.5)
 	learned map[int64][]string      // formats learned by receptions (plan B.23), by channel id
 	maxConv int                     // conversions at the same time (plan B.24)
+	// groups counts the joined multicast groups and those that delivered since their join (the
+	// fields groups_open and groups_delivering of a reception's problem lines).
+	groups groupCounts
 
 	vmu     sync.Mutex
 	seq     int64 // order of the fetches (the oldest of a session ends first)

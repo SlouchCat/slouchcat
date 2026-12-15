@@ -3,6 +3,8 @@ package live
 import (
 	"context"
 	"io"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -11,6 +13,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/companion"
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
+	"github.com/slouchcat/slouchcat/server/internal/logging"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
@@ -98,7 +101,7 @@ func (f *fakeGroup) Open(ctx context.Context) (io.ReadCloser, error) {
 			case <-ctx.Done():
 				pw.CloseWithError(ctx.Err())
 			case <-time.After(silence):
-				pw.CloseWithError(source.ErrNoMulticastData)
+				pw.CloseWithError(&source.SilenceError{Err: source.ErrNoMulticastData, ForeignType: -1})
 			}
 		}
 	}()
@@ -233,6 +236,70 @@ func TestMulticastFault(t *testing.T) {
 				t.Fatalf("after the fix: %s %s", st, p)
 			}
 		})
+	})
+}
+
+// TestMulticastFaultLineCounts: the problem lines of a multicast reception say what its socket
+// received (datagrams, foreign, queue_dropped) and how many groups of the server are open and
+// deliver, so a silent group next to delivering ones is told from a network that delivers nothing;
+// a reception that ends without a problem logs one line «live reception ended» with its reason.
+// No line names a group, a port or an address (K31-S-01).
+func TestMulticastFaultLineCounts(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, true)
+		var out syncBuffer
+		e.s.log = slog.New(logging.NewRedactingHandler(slog.NewJSONHandler(&out, &slog.HandlerOptions{Level: slog.LevelDebug})))
+		g := &fakeGroups{by: map[string]groupBehaviour{"239.192.0.0": groupSilent, "239.192.0.1": groupDelivers}, first: map[string]time.Time{}}
+		e.s.testMulticast = g.receiver
+		e.s.o.companion = newFakeCompanion()
+		e.start()
+		e.seedViewer()
+		a := e.answer()
+		a.set(listAddress, multicastList(0, 2))
+		slots := 4
+		src := e.createList("TV7", listAddress, model.LiveSourceInput{Slots: &slots})
+		e.grant(src.ID, model.LiveGrantMulticast) // checks the first channel, the silent one
+		var silent, second int64
+		for _, c := range e.s.cat.Load().bySource[src.ID] {
+			switch c.name {
+			case "Gruppe 0":
+				silent = c.id
+			case "Gruppe 1":
+				second = c.id
+			}
+		}
+		f := e.fetch(viewerSession(1, 1, 10), second)
+		f.waitData(t)
+		time.Sleep(time.Minute) // the check runs out of attempts
+		synctest.Wait()
+		f.stop(t)
+		time.Sleep(lingerDefault + time.Second)
+		settle()
+		logged := out.String()
+		broken := receptionLines(t, logged, "live reception broken, reconnecting")
+		disturbed := receptionLines(t, logged, "live reception disturbed")
+		if len(broken) == 0 || len(disturbed) != 1 {
+			t.Fatalf("%d broken, %d disturbed lines:\n%s", len(broken), len(disturbed), logged)
+		}
+		for _, l := range append(broken, disturbed...) {
+			if l["channel_id"] != float64(silent) || l["datagrams"] != float64(0) || l["foreign"] != float64(0) ||
+				l["queue_dropped"] != float64(0) || l["foreign_rtp_type"] != nil ||
+				l["groups_open"] != float64(2) || l["groups_delivering"] != float64(1) {
+				t.Fatalf("line of the silent group: %v", l)
+			}
+		}
+		ended := receptionLines(t, logged, "live reception ended")
+		if len(ended) != 1 || ended[0]["channel_id"] != float64(second) || ended[0]["reason"] != endIdle || ended[0]["delivered"] != true {
+			t.Fatalf("ended lines: %v", ended)
+		}
+		for _, leak := range []string{"239.192", "udp://", ":5000"} {
+			if strings.Contains(logged, leak) {
+				t.Fatalf("log holds %q:\n%s", leak, logged)
+			}
+		}
+		if open, delivering := e.s.groups.open.Load(), e.s.groups.delivering.Load(); open != 0 || delivering != 0 {
+			t.Fatalf("after every reception ended: %d groups open, %d delivering", open, delivering)
+		}
 	})
 }
 

@@ -129,7 +129,7 @@ func (s *Service) attachCompat(ctx context.Context, ch *channel) (*viewer, *conv
 		if len(s.convs) >= s.maxConv {
 			cv := s.convVictimLocked()
 			if cv != nil {
-				cv.rc.stop()
+				cv.rc.stopFor(endGaveWay)
 			} else {
 				cv = s.convEndingLocked() // convertibleLocked found one of the two
 			}

@@ -112,7 +112,7 @@ func (s *Service) balance() {
 // input.
 func (s *Service) giveWayLocked(id int64, rc *reception) {
 	s.stopConversionLocked(id)
-	rc.stop()
+	rc.stopFor(endGaveWay)
 }
 
 // keepWarm brings the kept-warm channels in line with the catalog (7.2 point 2): per login at most
