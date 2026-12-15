@@ -21,6 +21,13 @@ describe('the live setting of hls.js (11.3)', () => {
     expect(LIVE_HLS_CONFIG.manifestLoadPolicy.default.errorRetry).toBeNull();
     expect(LIVE_HLS_CONFIG.manifestLoadPolicy.default.timeoutRetry).toBeNull();
   });
+
+  it("waits for the server's answer to a cold start before it gives up", () => {
+    // The server waits up to 10 s for a start point and then up to 10 s for the first segment.
+    const policy = LIVE_HLS_CONFIG.manifestLoadPolicy.default;
+    expect(policy.maxTimeToFirstByteMs).toBeGreaterThan(20_000);
+    expect(policy.maxLoadTimeMs).toBeGreaterThan(policy.maxTimeToFirstByteMs);
+  });
 });
 
 describe('the player header', () => {
