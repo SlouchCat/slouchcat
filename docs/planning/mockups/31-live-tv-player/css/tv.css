@@ -1,0 +1,83 @@
+/* The TV screen, 960 x 540 dp (1 px = 1 dp), values from tokens-tv/tv.json (--tv-*), TvType
+   (line height 1.4, titles 1.1) and the player and live screens of app-tv. */
+
+.ts {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--sc-color-bg-base);
+  color: var(--sc-color-text-primary);
+  font-family: Roboto, var(--sc-font-family-sans);
+  font-size: var(--tv-font-size-body);
+  line-height: 1.4;
+}
+.ts h1, .ts p { margin: 0; font: inherit; }
+.ts .tx2 { color: var(--sc-color-text-secondary); }
+.t-video { position: absolute; inset: 0; background-color: var(--sc-color-media-backdrop); }
+.t-img { width: 100%; height: 100%; object-fit: cover; }
+
+/* TvBadge */
+.t-badge { flex: none; display: inline-flex; gap: var(--tv-space-xs); align-items: center; height: var(--tv-size-badge-height); padding: 0 var(--tv-size-badge-pad); border: var(--tv-border-thin) solid var(--sc-color-border-frame); border-radius: var(--tv-radius-badge); color: var(--sc-color-text-secondary); font-size: var(--tv-font-size-badge); font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.t-badge[data-tone='accent'] { border-color: var(--sc-accent); color: var(--sc-color-text-primary); }
+.t-badge i { width: var(--tv-size-badge-dot); height: var(--tv-size-badge-dot); border-radius: 50%; background-color: var(--sc-accent); }
+
+/* ---------- film (PlayerScreen.kt, Controls) ---------- */
+.tf { position: absolute; inset: 0; transition: opacity 300ms ease-out; }
+.tf.is-off { opacity: 0; }
+/* Six stops: 0 strong, 0.12 mid, 0.30 none, 0.48 none, 0.76 mid, 1 strong. */
+.tf-shade { position: absolute; inset: 0; background-image: linear-gradient(to bottom, var(--tv-color-shade-strong) 0%, var(--tv-color-shade-mid) 12%, var(--tv-color-shade-none) 30%, var(--tv-color-shade-none) 48%, var(--tv-color-shade-mid) 76%, var(--tv-color-shade-strong) 100%); }
+.tf-top { position: absolute; top: 0; left: 0; right: 0; display: flex; gap: var(--tv-size-player-title-gap); padding: var(--tv-space-safe-y) var(--tv-space-safe-x); }
+.tf-titles { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.tf-titles small { overflow: hidden; color: var(--sc-color-text-secondary); font-size: var(--tv-font-size-l); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.tf-titles h1 { overflow: hidden; margin-top: var(--tv-size-player-over-gap); font-size: var(--tv-font-size-h1); font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; text-overflow: ellipsis; white-space: nowrap; }
+.tf-clock { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
+.tf-clock b { font-size: var(--tv-font-size-l); font-weight: 600; }
+.tf-clock small { color: var(--sc-color-text-secondary); font-size: var(--tv-font-size-s); }
+.tf-bot { position: absolute; left: 0; right: 0; bottom: 0; padding: var(--tv-space-safe-y) var(--tv-space-safe-x); }
+.tf-state { display: flex; gap: var(--tv-space-m); align-items: center; min-height: var(--tv-size-player-state); font-size: var(--tv-font-size-l); font-weight: 600; }
+.tf-state .ic { width: var(--tv-size-player-state-icon); height: var(--tv-size-player-state-icon); }
+.tf-seek { position: relative; height: var(--tv-size-player-seek); }
+.tf-track { position: absolute; top: calc(50% - var(--tv-size-player-track) / 2); left: 0; width: 100%; height: var(--tv-size-player-track); border-radius: 2px; background-color: var(--tv-color-glass-strong); }
+.tf-track.fill { background-color: var(--sc-accent); }
+/* In focus (the bar has it when the controls come): track 7 dp, a white knob of 18 with a ring of 4. */
+.tf-seek.is-focus .tf-track { top: calc(50% - 3.5px); height: 7px; border-radius: 3.5px; }
+.t-mark { position: absolute; top: calc(50% - 3.5px); width: 4px; height: 7px; margin-left: -2px; background-color: var(--sc-color-bg-base); }
+.tf-knob { position: absolute; top: 3px; width: 18px; height: 18px; margin-left: -9px; border: 4px solid var(--tv-color-glass-strong); border-radius: 50%; background-color: var(--sc-color-text-primary); background-clip: content-box; }
+.tf-times { display: flex; justify-content: space-between; padding-top: var(--tv-size-player-times-top); font-size: var(--tv-font-size-body); }
+.tf-times b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tf-btns { display: flex; gap: var(--tv-size-player-button-gap); margin-top: var(--tv-size-player-buttons-top); }
+.t-pill { display: inline-flex; gap: var(--tv-space-m); align-items: center; height: var(--tv-size-player-button); padding: 0 var(--tv-size-player-button-pad); border: 1.5px solid transparent; border-radius: 9999px; background-color: var(--tv-color-glass); font-size: var(--tv-font-size-body); font-weight: 600; white-space: nowrap; }
+.t-pill .ic { width: var(--tv-size-player-button-icon); height: var(--tv-size-player-button-icon); }
+
+/* ---------- live today (LiveTvScreen.kt, Picture): no shade, no fade ---------- */
+.tl { position: absolute; inset: 0; }
+.tl-col { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: var(--tv-space-s); padding: var(--tv-space-safe-y) var(--tv-space-safe-x); }
+.tl-row { display: flex; gap: var(--tv-space-l); align-items: center; }
+.tl-num { color: var(--sc-color-text-secondary); font-size: var(--tv-font-size-h2); font-weight: 700; }
+.tl-name { overflow: hidden; font-size: var(--tv-font-size-h2); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.tl-logo { flex: none; width: var(--tv-size-menu-item); height: var(--tv-size-menu-item); border-radius: 8px; font-size: 16px; }
+.t-nn { display: flex; flex-direction: column; gap: var(--tv-space-xs); width: var(--tv-size-dialog-width); }
+.t-nowrow { display: flex; gap: var(--tv-space-s); align-items: center; }
+.t-nowrow b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.t-nowrow small, .t-next { color: var(--sc-color-text-secondary); font-size: var(--tv-font-size-s); white-space: nowrap; }
+.t-prog { display: block; overflow: hidden; height: 4px; border-radius: 2px; background-color: var(--tv-color-glass-strong); }
+.t-prog > span { display: block; height: 100%; background-color: var(--sc-accent); }
+
+/* ---------- variant B: today's block, the film's lower shade, type and fade ---------- */
+.tl.b { transition: opacity 300ms ease-out; }
+.tl.b.is-off { opacity: 0; }
+.tb-shade { position: absolute; inset: 0; background-image: linear-gradient(to bottom, var(--tv-color-shade-none) 0%, var(--tv-color-shade-none) 48%, var(--tv-color-shade-mid) 76%, var(--tv-color-shade-strong) 100%); }
+.tl.b .tl-num, .tl.b .tl-name { font-size: var(--tv-font-size-h1); font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.tl.b .t-nowrow b { font-size: var(--tv-font-size-body); }
+
+/* ---------- variant A: the film's frame ---------- */
+.ta-chan { display: flex; gap: var(--tv-space-l); align-items: center; margin-top: 0; }
+.ta-chan .tl-num { font-size: var(--tv-font-size-h1); font-weight: 800; }
+.ta-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ta-logo { flex: none; width: 36px; height: 36px; border-radius: 8px; font-size: 13px; letter-spacing: 0; }
+.ta-chan .t-badge { letter-spacing: 0; }
+.tf-titles small.ta-now { margin-top: var(--tv-space-xs); }
+.tf-track.ahead { background-color: var(--sc-color-text-muted); opacity: 0.55; }
+.ta-edge { position: absolute; top: calc(50% - 7px); width: 2px; height: 14px; margin-left: -1px; border-radius: 1px; background-color: var(--sc-color-text-primary); }
+.ta-next { margin-top: var(--tv-size-player-buttons-top); min-height: var(--tv-size-player-button); display: flex; align-items: center; color: var(--sc-color-text-secondary); font-size: var(--tv-font-size-body); font-weight: 600; }
+.tl.is-off { display: none; }
+.tl.b.is-off { display: block; }
