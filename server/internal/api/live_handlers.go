@@ -51,7 +51,7 @@ func (s *server) ListLiveChannels(ctx context.Context, _ gen.ListLiveChannelsReq
 			Now: toLiveProgrammeBrief(c.Now), Next: toLiveProgrammeBrief(c.Next), Favorite: c.Favorite})
 	}
 	for _, g := range list.Groups {
-		out.Groups = append(out.Groups, gen.LiveGroup{Id: g.ID, Name: g.Name})
+		out.Groups = append(out.Groups, gen.LiveGroup{Id: g.ID, Name: g.Name, ChannelIds: append([]int64{}, g.ChannelIDs...)})
 	}
 	return out, nil
 }
@@ -220,6 +220,12 @@ func (e serviceProblem) VisitListLiveGroupsResponse(w http.ResponseWriter) error
 func (e serviceProblem) VisitCreateLiveGroupResponse(w http.ResponseWriter) error  { return e.visit(w) }
 func (e serviceProblem) VisitUpdateLiveGroupResponse(w http.ResponseWriter) error  { return e.visit(w) }
 func (e serviceProblem) VisitDeleteLiveGroupResponse(w http.ResponseWriter) error  { return e.visit(w) }
+func (e serviceProblem) VisitListLiveGroupChannelsResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e serviceProblem) VisitPlaceLiveGroupChannelsResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
 func (e serviceProblem) VisitSetLiveGroupOrderResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
@@ -696,7 +702,7 @@ func (s *server) UpdateLiveGroup(ctx context.Context, req gen.UpdateLiveGroupReq
 	if req.Body == nil {
 		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
 	}
-	g, err := s.opts.Live.RenameGroup(ctx, req.GroupId, req.Body.Name)
+	g, err := s.opts.Live.UpdateGroup(ctx, req.GroupId, req.Body.Name, req.Body.Hidden)
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
@@ -726,8 +732,43 @@ func (s *server) SetLiveGroupOrder(ctx context.Context, req gen.SetLiveGroupOrde
 	return gen.SetLiveGroupOrder204Response{}, nil
 }
 
+func (s *server) ListLiveGroupChannels(ctx context.Context, req gen.ListLiveGroupChannelsRequestObject) (gen.ListLiveGroupChannelsResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	list, err := s.opts.Live.ListGroupChannels(ctx, req.GroupId)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	out := gen.LiveAdminChannelList{Channels: make([]gen.LiveAdminChannel, 0, len(list))}
+	for _, c := range list {
+		out.Channels = append(out.Channels, toLiveAdminChannel(c))
+	}
+	return gen.ListLiveGroupChannels200JSONResponse(out), nil
+}
+
+func (s *server) PlaceLiveGroupChannels(ctx context.Context, req gen.PlaceLiveGroupChannelsRequestObject) (gen.PlaceLiveGroupChannelsResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if req.Body == nil {
+		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
+	}
+	in := model.LiveGroupPlace{ChannelIDs: req.Body.ChannelIds}
+	if req.Body.BeforeChannelId != nil {
+		in.Before = *req.Body.BeforeChannelId
+	}
+	if req.Body.FromGroupId != nil {
+		in.From = *req.Body.FromGroupId
+	}
+	if err := s.opts.Live.PlaceGroupChannels(ctx, req.GroupId, in); err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.PlaceLiveGroupChannels204Response{}, nil
+}
+
 func toLiveAdminGroup(g model.LiveAdminGroup) gen.LiveAdminGroup {
-	return gen.LiveAdminGroup{Id: g.ID, Name: g.Name, ChannelCount: g.ChannelCount}
+	return gen.LiveAdminGroup{Id: g.ID, Name: g.Name, ChannelCount: g.ChannelCount, Hidden: g.Hidden}
 }
 
 func (s *server) GetLiveSettings(ctx context.Context, _ gen.GetLiveSettingsRequestObject) (gen.GetLiveSettingsResponseObject, error) {
@@ -862,7 +903,7 @@ func (s *server) EndLiveViewer(ctx context.Context, req gen.EndLiveViewerRequest
 
 func toLiveAdminChannel(c model.LiveAdminChannel) gen.LiveAdminChannel {
 	out := gen.LiveAdminChannel{Id: c.ID, SourceId: c.SourceID, SourceName: c.SourceName, OwnName: optString(c.OwnName), Name: c.Name,
-		Number: c.Number, GroupIds: append([]int64{}, c.GroupIDs...), Enabled: c.Enabled, KeepWarm: c.KeepWarm, EpgMode: gen.LiveEpgMode(c.EpgMode),
+		Number: c.Number, GroupIds: append([]int64{}, c.GroupIDs...), Enabled: c.Enabled, GroupHidden: c.GroupHidden, KeepWarm: c.KeepWarm, EpgMode: gen.LiveEpgMode(c.EpgMode),
 		EpgSourceId: optID(c.EpgSourceID), EpgChannelId: optString(c.EpgChannelID), GenerationsPerHour: c.GenerationsPerHour,
 		EntriesWithoutIdr: c.EntriesWithoutIDR, Unplayable: optUnplayable(c.Unplayable), MissingSince: optTime(c.MissingSince)}
 	if c.Formats != nil {

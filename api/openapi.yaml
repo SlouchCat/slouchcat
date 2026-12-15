@@ -12931,6 +12931,12 @@ paths:
         administration (`listLiveGroups`). Each channel names its groups in `groupIds` (a channel may be in
         several or none); `groups` names, in the order of the administration, only the groups with at least
         one channel of this answer, so no group name gives away a channel left out here.
+
+        Since contract 1.59.0 (concept 31 package 12, section 9.3): each group lists its channels of this
+        answer in `channelIds`, in the order the administrator gave the group; zapping within a group
+        follows it, «Alle» and «Favoriten» stay ordered by number. A group the administrator hid is
+        missing in `groups` and in every `groupIds`; a channel only in hidden groups is off and missing
+        here.
       tags: [live]
       x-visibility: scoped
       x-clients: [app, tv]
@@ -13903,7 +13909,9 @@ paths:
           required: false
           description: |
             `enabled`, `disabled`, `missing` (missing in the source), `unplayable`, `keep_warm`, `no_guide`
-            (no programme data mapped), `guide_suggested` (a mapping waits for a decision).
+            (no programme data mapped), `guide_suggested` (a mapping waits for a decision). Since contract
+            1.59.0 (concept 31 package 12) `enabled` and `disabled` mean in effect: switched on, not missing
+            and not only in hidden groups.
           schema:
             type: string
             enum: [enabled, disabled, missing, unplayable, keep_warm, no_guide, guide_suggested]
@@ -13929,6 +13937,9 @@ paths:
         Since contract 1.59.0 (concept 31 package 10): `addGroupId` puts every channel into the group too,
         `removeGroupId` takes them out of it; `updated` counts the channels whose groups changed as well.
         An unknown group answers 404 `not_found` and nothing changes.
+
+        Since contract 1.59.0 (concept 31 package 12): `addGroupId` puts the channels new to the group at
+        its end, by number. A channel left without effect ends its streams and pauses at once.
       tags: [admin]
       x-visibility: admin
       requestBody:
@@ -13964,6 +13975,10 @@ paths:
 
         Since contract 1.59.0 (concept 31 package 10): `groupIds` replaces the groups of the channel; an
         unknown group answers 404 `not_found`. A sync never changes them again.
+
+        Since contract 1.59.0 (concept 31 package 12): a group the channel stays in keeps its place there;
+        a new group takes it at its end. Whatever leaves a channel without effect (switched off, in hidden
+        groups only) ends its streams, conversions, keeping warm and pauses at once.
       tags: [admin]
       x-visibility: admin
       parameters:
@@ -14176,10 +14191,15 @@ paths:
   /admin/live/groups/{groupId}:
     patch:
       operationId: updateLiveGroup
-      summary: Rename a TV channel group (contract 1.59.0)
+      summary: Rename or hide a TV channel group (contract 1.59.0)
       description: |
         Since contract 1.59.0 (concept 31 package 10, section 11.6). New channels of the same group in the
         source still go into the renamed group.
+
+        Since contract 1.59.0 (concept 31 package 12): `hidden` hides the group from the viewers; its
+        channels are off while they are in no group that is shown (their own switch stays as it is), and
+        their streams and pauses end at once. Showing the group again restores them. At least one of
+        `name` and `hidden` (422 `validation_failed`, field `name`, code `required`).
       tags: [admin]
       x-visibility: admin
       parameters:
@@ -14192,7 +14212,7 @@ paths:
               $ref: "#/components/schemas/LiveGroupUpdate"
       responses:
         "200":
-          description: The renamed group.
+          description: The changed group.
           content:
             application/json:
               schema:
@@ -14225,6 +14245,74 @@ paths:
           $ref: "#/components/responses/AdminOnly"
         "404":
           $ref: "#/components/responses/LiveAdminNotFound"
+
+  /admin/live/groups/{groupId}/channels:
+    get:
+      operationId: listLiveGroupChannels
+      summary: The channels of a TV channel group in its order (contract 1.59.0)
+      description: |
+        Since contract 1.59.0 (concept 31 package 12, section 11.6). Every channel of the group, also the
+        disabled and the missing ones, in the order the administrator gave the group. An unknown group
+        answers 404 `not_found`.
+      tags: [admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveGroupID"
+      responses:
+        "200":
+          description: The channels of the group.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveAdminChannelList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveAdminNotFound"
+    post:
+      operationId: placeLiveGroupChannels
+      summary: Place TV channels in a group (contract 1.59.0)
+      description: |
+        Since contract 1.59.0 (concept 31 package 12, section 11.6). Puts the channels of `channelIds`,
+        in that order, in front of `beforeChannelId`, or at the end of the group without it. A channel
+        already in the group moves to the place. With `fromGroupId` the channels leave that group in the
+        same step (a move between two groups); `fromGroupId` = `groupId` or no `fromGroupId` keeps
+        them in their other groups (ordering, adding). Unknown channel ids are skipped. Taking a channel
+        out of a group stays `updateLiveChannels` `removeGroupId`. A channel left without effect ends its
+        streams and pauses at once.
+      tags: [admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveGroupID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveGroupPlace"
+      responses:
+        "204":
+          description: Stored.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          description: The group or `fromGroupId` is unknown (`not_found`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: |
+            `channelIds` is empty or too long (`validation_failed`, field `channelIds`), or
+            `beforeChannelId` is not in the group (`validation_failed`, field `beforeChannelId`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /admin/live/settings:
     get:
@@ -27405,7 +27493,7 @@ components:
     LiveGroup:
       type: object
       description: Since contract 1.59.0 (concept 31 package 10). A channel group as a viewer sees it.
-      required: [id, name]
+      required: [id, name, channelIds]
       properties:
         id:
           type: integer
@@ -27414,6 +27502,15 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+        channelIds:
+          type: array
+          minItems: 1
+          description: |
+            Since contract 1.59.0 (concept 31 package 12). The channels of `LiveChannelList.channels` in
+            this group, in the order the administrator gave it; zapping within the group follows it.
+          items:
+            type: integer
+            format: int64
 
     LiveUnplayable:
       type: string
@@ -27947,7 +28044,7 @@ components:
     LiveAdminChannel:
       type: object
       description: Since contract 1.59.0 (concept 31 packages 3, 6 and 8, section 11.6). A channel as the administration sees it.
-      required: [id, sourceId, sourceName, name, number, groupIds, enabled, keepWarm, epgMode, generationsPerHour, entriesWithoutIdr]
+      required: [id, sourceId, sourceName, name, number, groupIds, enabled, groupHidden, keepWarm, epgMode, generationsPerHour, entriesWithoutIdr]
       properties:
         id:
           type: integer
@@ -27977,6 +28074,12 @@ components:
             format: int64
         enabled:
           type: boolean
+          description: The own switch of the channel.
+        groupHidden:
+          type: boolean
+          description: |
+            Since contract 1.59.0 (concept 31 package 12). The own switch is on, but every group of the
+            channel is hidden, so it is off for the viewers.
         keepWarm:
           type: boolean
         unplayable:
@@ -28071,7 +28174,7 @@ components:
     LiveAdminGroup:
       type: object
       description: Since contract 1.59.0 (concept 31 package 10, section 11.6). A channel group as the administration sees it.
-      required: [id, name, channelCount]
+      required: [id, name, channelCount, hidden]
       properties:
         id:
           type: integer
@@ -28084,6 +28187,11 @@ components:
           type: integer
           minimum: 0
           description: The channels in the group, also the disabled and the missing ones.
+        hidden:
+          type: boolean
+          description: |
+            Since contract 1.59.0 (concept 31 package 12). Hidden from the viewers; its channels are off
+            while they are in no group that is shown.
 
     LiveGroupList:
       type: object
@@ -28108,13 +28216,45 @@ components:
 
     LiveGroupUpdate:
       type: object
-      required: [name]
+      description: |
+        Partial update; only sent fields change, at least one of them (since contract 1.59.0, concept 31
+        package 12).
       properties:
         name:
           type: string
           minLength: 1
           maxLength: 100
           description: Unique without regard to case; surrounding spaces are dropped.
+        hidden:
+          type: boolean
+          description: Since contract 1.59.0 (concept 31 package 12). Hides the group from the viewers or shows it again.
+
+    LiveGroupPlace:
+      type: object
+      description: Since contract 1.59.0 (concept 31 package 12). Channels to place in a group (`placeLiveGroupChannels`).
+      required: [channelIds]
+      properties:
+        channelIds:
+          type: array
+          minItems: 1
+          maxItems: 50000
+          uniqueItems: true
+          description: The channels in the order they take; a repeat counts once.
+          items:
+            type: integer
+            format: int64
+        beforeChannelId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: |
+            A channel of the group the channels go in front of; absent = at the end. When it is one of
+            `channelIds`, the channels go in front of the next channel of the group that is not.
+        fromGroupId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The group the channels leave in the same step (a move); equal to the group = ordering.
 
     LiveGroupOrder:
       type: object

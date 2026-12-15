@@ -71,8 +71,9 @@ func (s *Service) seenIn(cat *catalog, r *http.Request) []model.LiveChannel {
 }
 
 // ListChannels returns the enabled channels the device at the place of r sees, ordered by number,
-// then id, and the groups with at least one of them in the order of the administration (package
-// 10, D7): no group name gives away a channel hidden away from home (D10). model.ErrNotFound without
+// then id, and the shown groups with at least one of them in the order of the administration (package
+// 10 D7, package 12 D5), each with those channels in its own order (package 12 D8): no group name
+// gives away a channel hidden away from home (D10). model.ErrNotFound without
 // the right of the account and of the profile. A favourite of a channel hidden away from home is
 // kept, only not listed.
 func (s *Service) ListChannels(ctx context.Context, r *http.Request, session model.Session) (model.LiveChannelList, error) {
@@ -85,16 +86,21 @@ func (s *Service) ListChannels(ctx context.Context, r *http.Request, session mod
 	if err := s.withFavorites(ctx, session.Profile.ID, out); err != nil {
 		return model.LiveChannelList{}, err
 	}
-	shown := map[int64]bool{}
+	seen := make(map[int64]bool, len(out))
 	for _, c := range out {
-		for _, g := range c.GroupIDs {
-			shown[g] = true
-		}
+		seen[c.ID] = true
 	}
-	groups := make([]model.LiveGroup, 0, len(shown))
+	// Each shown group with its channels of this answer in the order of the group (package 12, D8).
+	groups := make([]model.LiveGroup, 0, len(cat.groups))
 	for _, g := range cat.groups {
-		if shown[g.ID] {
-			groups = append(groups, g)
+		var ids []int64
+		for _, c := range cat.members[g.ID] {
+			if seen[c.id] {
+				ids = append(ids, c.id)
+			}
+		}
+		if len(ids) > 0 {
+			groups = append(groups, model.LiveGroup{ID: g.ID, Name: g.Name, ChannelIDs: ids})
 		}
 	}
 	return model.LiveChannelList{Channels: out, Groups: groups}, nil

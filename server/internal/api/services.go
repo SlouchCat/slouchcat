@@ -817,14 +817,19 @@ type LiveService interface {
 	// returns how many changed; unknown ids are skipped; model.ErrNotFound for an unknown group,
 	// *model.LiveFieldError (keep_warm_exceeds_slots) (package 3, groups 10).
 	UpdateChannels(ctx context.Context, in model.LiveChannelsInput) (int, error)
-	// ListGroups, CreateGroup, RenameGroup, DeleteGroup and SetGroupOrder manage the channel groups
-	// (package 10): model.ErrNotFound for an unknown group, *model.ValidationError (name, groupIds),
-	// *model.LiveFieldError (name taken, too_many_groups).
+	// ListGroups, CreateGroup, UpdateGroup, DeleteGroup and SetGroupOrder manage the channel groups
+	// (package 10; UpdateGroup renames or hides, package 12): model.ErrNotFound for an unknown group,
+	// *model.ValidationError (name, groupIds), *model.LiveFieldError (name taken, too_many_groups).
 	ListGroups(ctx context.Context) ([]model.LiveAdminGroup, error)
 	CreateGroup(ctx context.Context, name string) (model.LiveAdminGroup, error)
-	RenameGroup(ctx context.Context, groupID int64, name string) (model.LiveAdminGroup, error)
+	UpdateGroup(ctx context.Context, groupID int64, name *string, hidden *bool) (model.LiveAdminGroup, error)
 	DeleteGroup(ctx context.Context, groupID int64) error
 	SetGroupOrder(ctx context.Context, groupIDs []int64) error
+	// ListGroupChannels and PlaceGroupChannels read and set the order of the channels of a group
+	// (package 12): model.ErrNotFound for an unknown group, *model.ValidationError (channelIds,
+	// beforeChannelId).
+	ListGroupChannels(ctx context.Context, groupID int64) ([]model.LiveAdminChannel, error)
+	PlaceGroupChannels(ctx context.Context, groupID int64, in model.LiveGroupPlace) error
 	// Settings and UpdateSettings read and change the settings; *model.ValidationError (package 3,
 	// conversions 4, home networks 8).
 	Settings(ctx context.Context) (model.LiveSettings, error)

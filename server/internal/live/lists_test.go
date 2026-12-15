@@ -453,13 +453,19 @@ func TestSyncGroups(t *testing.T) {
 		t.Fatalf("groups %+v %v", groups, err)
 	}
 	swiss, german := groups[0], groups[1]
-	if _, err := e.s.RenameGroup(ctx, swiss.ID, "CH"); err != nil {
+	if _, err := e.s.UpdateGroup(ctx, swiss.ID, ptr("CH"), nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.s.CreateGroup(ctx, "Kino"); err != nil { // the name of a group of the source to come
 		t.Fatal(err)
 	}
 	if err := e.s.DeleteGroup(ctx, german.ID); err != nil {
+		t.Fatal(err)
+	}
+	// Package 12 (D2): the administrator puts the last channel of CH first; a new one comes last.
+	before := groupOrder(t, e, swiss.ID)
+	last := before[len(before)-1]
+	if err := e.s.PlaceGroupChannels(ctx, swiss.ID, model.LiveGroupPlace{ChannelIDs: []int64{last}, Before: before[0], From: swiss.ID}); err != nil {
 		t.Fatal(err)
 	}
 	entry := func(id, group, name string) string {
@@ -476,6 +482,13 @@ func TestSyncGroups(t *testing.T) {
 	// new groups come at the end in the order of the list.
 	if got := groupNames(t, e); got != "CH:4,Kino:0,Sport:1,Kino (Anbieter):1,Deutschland:1" {
 		t.Fatalf("groups %s", got)
+	}
+	var rsi int64
+	if err := e.db.Read.QueryRow(`SELECT id FROM live_channels WHERE source_key = 'id:rsi'`).Scan(&rsi); err != nil {
+		t.Fatal(err)
+	}
+	if want := append(append([]int64{last}, before[:len(before)-1]...), rsi); !slices.Equal(groupOrder(t, e, swiss.ID), want) {
+		t.Fatalf("order of CH %v, want %v (RSI last)", groupOrder(t, e, swiss.ID), want)
 	}
 	var title string
 	if err := e.db.Read.QueryRow(`SELECT group_title FROM live_channels WHERE source_key = 'id:srf2.ch'`).Scan(&title); err != nil || title != "Sport" {
