@@ -4,6 +4,7 @@ import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.SessionEvents
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelList
+import com.slouchcat.core.api.generated.models.LiveGroup
 import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LiveFavorites
@@ -79,13 +80,13 @@ class LiveTvViewModelTest {
         favorites = stars,
     ).also { runCurrent() }
 
-    private fun channels(vararg list: LiveChannel = arrayOf(channel(3, "Das Erste", 1))) =
-        ApiResult.Ok(LiveChannelList(channels = list.toList(), groups = list.mapNotNull { it.group }.distinct()))
+    private fun channels(vararg list: LiveChannel = arrayOf(channel(3, "Das Erste", 1)), groups: List<LiveGroup> = groupsOf(list.toList())) =
+        ApiResult.Ok(LiveChannelList(channels = list.toList(), groups = groups))
 
-    private fun channel(id: Long, name: String, number: Int, group: String? = null) =
-        LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false, group = group)
+    private fun channel(id: Long, name: String, number: Int, vararg groups: LiveGroup) =
+        LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false, groupIds = groups.map(LiveGroup::id))
 
-    private val news = arrayOf(channel(3, "Das Erste", 1, "Haupt"), channel(5, "ZDF", 2, "Haupt"), channel(7, "n-tv", 3, "News"), channel(9, "Phoenix", 4, "News"))
+    private val news = arrayOf(channel(3, "Das Erste", 1, HAUPT), channel(5, "ZDF", 2, HAUPT), channel(7, "n-tv", 3, NEWS), channel(9, "Phoenix", 4, NEWS))
 
     @Test
     fun leavingBeforeTheListAnswersStartsNothingUntilTheReturn() = runTest(dispatcher) {
@@ -174,7 +175,7 @@ class LiveTvViewModelTest {
     fun theChosenGroupIsTheRingOfUpAndDown() = runTest(dispatcher) {
         answer.complete(channels(*news))
         val vm = vm()
-        vm.chooseGroup(LiveTvGroup.Named("News"))
+        vm.chooseGroup(chip(NEWS))
         vm.play(7)
         runCurrent()
         assertEquals("https://server.test/api/v1/live/channels/7/stream?prev=9&next=9&codecs=h264%2Caac", player.opens.last())
@@ -212,7 +213,7 @@ class LiveTvViewModelTest {
         fun brief(title: String, from: Long, to: Long) = LiveProgrammeBrief(title, base.plusSeconds(from * 60).atOffset(ZoneOffset.UTC), base.plusSeconds(to * 60).atOffset(ZoneOffset.UTC))
         val before = news.map { if (it.id == 7L) it.copy(now = brief("Nachrichten", -25, 5), next = brief("Reportage", 5, 35)) else it }
         val after = news.map { if (it.id == 7L) it.copy(now = brief("Reportage", 5, 35), next = brief("Börse", 35, 40)) else it }
-        val answers = ArrayDeque(listOf<ApiResult<LiveChannelList>>(channels(*before.toTypedArray()), channels(*after.toTypedArray()), ApiResult.Offline))
+        val answers = ArrayDeque(listOf<ApiResult<LiveChannelList>>(channels(*before.toTypedArray()), channels(*after.toTypedArray(), groups = listOf(HAUPT, NEWS.copy(name = "Nachrichten"))), ApiResult.Offline))
         val vm = LiveTvViewModel(
             channels = { answers.removeFirst() },
             player = player,
@@ -225,7 +226,7 @@ class LiveTvViewModelTest {
             favorites = stars,
         )
         runCurrent()
-        vm.chooseGroup(LiveTvGroup.Named("News"))
+        vm.chooseGroup(chip(NEWS))
         vm.play(7)
         runCurrent()
         player.picture()
@@ -236,7 +237,8 @@ class LiveTvViewModelTest {
         assertEquals(1, answers.size)
         assertEquals("Reportage", vm.ui.value.channel?.now?.title)
         assertEquals(7L, vm.ui.value.live.channelId)
-        assertEquals(LiveTvGroup.Named("News"), vm.ui.value.group)
+        // Package 10: the operator renamed «News» meanwhile; the group (same id) stays chosen under its new name.
+        assertEquals(LiveTvGroup.Named(NEWS.id, "Nachrichten"), vm.ui.value.group)
         assertEquals(listOf(7L, 9L), vm.ui.value.shown.map { it.id })
         assertEquals(calls, player.calls)
         // The next boundary (20:30) fails: what is shown stays.
@@ -251,11 +253,38 @@ class LiveTvViewModelTest {
     }
 
     @Test
+    fun theGroupsComeInTheServersOrderAndAChannelInTwoGroupsIsInEach() = runTest(dispatcher) {
+        // Package 10: ZDF is in «Haupt» and in «News»; the server names «News» first and the app keeps that order.
+        val both = arrayOf(channel(3, "Das Erste", 1, HAUPT), channel(5, "ZDF", 2, HAUPT, NEWS), channel(7, "n-tv", 3, NEWS))
+        answer.complete(channels(*both, groups = listOf(NEWS, HAUPT)))
+        val vm = vm()
+        assertEquals(listOf(LiveTvGroup.All, chip(NEWS), chip(HAUPT)), vm.ui.value.groups)
+        vm.chooseGroup(chip(HAUPT))
+        runCurrent()
+        assertEquals(listOf(3L, 5L), vm.ui.value.shown.map { it.id })
+        vm.chooseGroup(chip(NEWS))
+        runCurrent()
+        assertEquals(listOf(5L, 7L), vm.ui.value.shown.map { it.id })
+        // The ring of «News» by number; prev and next of the request come from it.
+        vm.play(5)
+        runCurrent()
+        assertEquals("https://server.test/api/v1/live/channels/5/stream?prev=7&next=7&codecs=h264%2Caac", player.opens.last())
+        vm.step(+1, repeat = false)
+        runCurrent()
+        assertEquals(7L, vm.ui.value.live.channelId)
+        vm.step(+1, repeat = false)
+        runCurrent()
+        assertEquals(5L, vm.ui.value.live.channelId)
+        vm.onBackground()
+        runCurrent()
+    }
+
+    @Test
     fun aStarShowsAtOnceAndTheGroupFavoritesFollowsIt() = runTest(dispatcher) {
         answer.complete(channels(*news))
         val vm = vm()
         // Without a star there is no «Favoriten» (B.30).
-        assertEquals(listOf(LiveTvGroup.All, LiveTvGroup.Named("Haupt"), LiveTvGroup.Named("News")), vm.ui.value.groups)
+        assertEquals(listOf(LiveTvGroup.All, chip(HAUPT), chip(NEWS)), vm.ui.value.groups)
         gate = CompletableDeferred()
         vm.toggleFavorite(9)
         runCurrent()

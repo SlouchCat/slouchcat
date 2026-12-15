@@ -10,6 +10,7 @@ import com.slouchcat.core.api.SlouchcatApi
 import com.slouchcat.core.api.generated.apis.LiveApi
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelList
+import com.slouchcat.core.api.generated.models.LiveGroup
 import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LiveFavorites
 import com.slouchcat.core.player.LiveListRefresh
@@ -70,7 +71,7 @@ sealed interface ChannelList {
     data object Loading : ChannelList
 
     /** The channels by number and their groups in the order of the server. */
-    data class Ready(val channels: List<LiveChannel>, val groups: List<String>) : ChannelList
+    data class Ready(val channels: List<LiveChannel>, val groups: List<LiveGroup>) : ChannelList
 
     /** No channel is set up (or none enabled). */
     data object NoChannel : ChannelList
@@ -89,13 +90,14 @@ sealed interface LiveTvGroup {
 
     data object All : LiveTvGroup
 
-    data class Named(val name: String) : LiveTvGroup
+    /** A group of the server by its id (a channel may be in several); [name] is what the chip says. */
+    data class Named(val id: Long, val name: String) : LiveTvGroup
 
     /** Whether [channel] belongs to this group. */
     fun holds(channel: LiveChannel): Boolean = when (this) {
         Favorites -> channel.favorite
         All -> true
-        is Named -> channel.group == name
+        is Named -> id in channel.groupIds
     }
 }
 
@@ -131,7 +133,7 @@ data class LiveTvUi(
     val groups: List<LiveTvGroup> get() {
         val ready = list as? ChannelList.Ready ?: return emptyList()
         val favorites = LiveTvGroup.Favorites.takeIf { group == it || ready.channels.any(LiveChannel::favorite) }
-        return listOfNotNull(favorites, LiveTvGroup.All) + ready.groups.map(LiveTvGroup::Named)
+        return listOfNotNull(favorites, LiveTvGroup.All) + ready.groups.map { LiveTvGroup.Named(it.id, it.name) }
     }
 
     /** The channels named by 409 `live_slots_busy` that the profile may watch along. */
@@ -252,6 +254,8 @@ class LiveTvViewModel(
         val fresh = answer.value.channels.takeIf { it.isNotEmpty() }?.sortedBy(LiveChannel::number) ?: return null
         if (list.value !is ChannelList.Ready) return null
         list.value = ChannelList.Ready(fresh, answer.value.groups)
+        // A group renamed meanwhile stays chosen under its new name (same id).
+        (group.value as? LiveTvGroup.Named)?.let { chosen -> answer.value.groups.firstOrNull { it.id == chosen.id }?.let { group.value = LiveTvGroup.Named(it.id, it.name) } }
         ring()
         return fresh
     }

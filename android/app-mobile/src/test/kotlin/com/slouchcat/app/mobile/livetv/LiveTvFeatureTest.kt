@@ -71,7 +71,7 @@ class LiveTvFeatureTest {
                     channels = {
                         LiveChannels {
                             lists++
-                            ApiResult.Ok(LiveChannelList(channels = CHANNELS, groups = listOf("Haupt", "News")))
+                            ApiResult.Ok(LiveChannelList(channels = CHANNELS, groups = GROUPS))
                         }
                     },
                     codecs = { _, _ -> "h264,aac" },

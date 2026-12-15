@@ -79,7 +79,7 @@ class LiveTvGuideScreenTest {
     private fun brief(title: String, start: String, end: String) = LiveProgrammeBrief(title, at(start), at(end))
 
     private fun channel(id: Long, name: String, number: Int, now: LiveProgrammeBrief? = null, next: LiveProgrammeBrief? = null) =
-        LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false, now = now, next = next)
+        LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false, groupIds = emptyList(), now = now, next = next)
 
     private val channels = listOf(
         channel(3, "Das Erste", 1, brief("Tagesschau", "2026-12-11T19:30:00Z", "2026-12-11T20:00:00Z"), brief("Krimi", "2026-12-11T20:00:00Z", "2026-12-11T21:30:00Z")),

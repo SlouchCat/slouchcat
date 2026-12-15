@@ -2,6 +2,7 @@ package com.slouchcat.app.mobile.livetv
 
 import android.content.Context
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onChildren
@@ -15,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveGroup
 import com.slouchcat.core.api.generated.models.LiveUnplayable
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveTvError
@@ -33,10 +35,21 @@ internal const val TABLET = "w1280dp-h800dp-land"
 
 internal fun s(id: Int, vararg args: Any): String = ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
 
-internal fun channel(id: Long, name: String, number: Int, group: String? = null, scarce: Boolean = false, unplayable: LiveUnplayable? = null, favorite: Boolean = false) =
-    LiveChannel(id = id, name = name, number = number, scarce = scarce, favorite = favorite, group = group, unplayable = unplayable)
+/** The groups of the server, in the operator's order (not by name, not by id). */
+internal val NEWS = LiveGroup(id = 12, name = "News")
+internal val HAUPT = LiveGroup(id = 11, name = "Haupt")
+internal val GROUPS = listOf(HAUPT, NEWS)
 
-internal val CHANNELS = listOf(channel(3, "Das Erste", 1, "Haupt"), channel(5, "ZDF", 2, "Haupt"), channel(7, "n-tv", 3, "News"))
+/** The chip of [group]. */
+internal fun chip(group: LiveGroup) = LiveTvGroup.Named(group.id, group.name)
+
+internal fun channel(id: Long, name: String, number: Int, vararg groups: LiveGroup, scarce: Boolean = false, unplayable: LiveUnplayable? = null, favorite: Boolean = false) =
+    LiveChannel(id = id, name = name, number = number, scarce = scarce, favorite = favorite, groupIds = groups.map(LiveGroup::id), unplayable = unplayable)
+
+/** What the server sends along: the groups of [order] with at least one of [channels]. */
+internal fun groupsOf(channels: List<LiveChannel>, order: List<LiveGroup> = GROUPS) = order.filter { g -> channels.any { g.id in it.groupIds } }
+
+internal val CHANNELS = listOf(channel(3, "Das Erste", 1, HAUPT), channel(5, "ZDF", 2, HAUPT), channel(7, "n-tv", 3, NEWS))
 
 /** A list with [CHANNELS] and their groups; channel 3 plays unless [error] or [playing] say otherwise. */
 internal fun readyUi(
@@ -46,7 +59,7 @@ internal fun readyUi(
     error: LiveTvError? = null,
     running: List<Long> = emptyList(),
 ) = LiveTvUi(
-    list = ChannelList.Ready(channels, channels.mapNotNull { it.group }.distinct()),
+    list = ChannelList.Ready(channels, groupsOf(channels)),
     live = LiveTvState(channelId = channels.first().id, playing = playing && error == null, error = error, running = running),
     group = group,
 )
@@ -113,7 +126,7 @@ class LiveTvListScreenTest {
         compose.onNodeWithTag(LiveTvListKeys.row(3)).assertIsSelected()
         compose.onNodeWithTag(LiveTvListKeys.row(5)).assertIsNotSelected()
         compose.assertEveryControlLabelledAndTappable()
-        compose.onNodeWithTag(LiveTvListKeys.group(LiveTvGroup.Named("News"))).performClick()
+        compose.onNodeWithTag(LiveTvListKeys.group(chip(NEWS))).performClick()
         compose.onNodeWithTag(LiveTvListKeys.group(LiveTvGroup.All)).performClick()
         compose.onNodeWithText("ZDF").performClick()
         assertEquals(listOf("group:News", "group:All", "play:5"), events.calls)
@@ -134,15 +147,15 @@ class LiveTvListScreenTest {
 
     @Test @Config(qualifiers = PHONE)
     fun aGroupShowsOnlyItsChannels() {
-        show(readyUi(group = LiveTvGroup.Named("News")))
+        show(readyUi(group = chip(NEWS)))
         compose.onNodeWithText("n-tv").assertExists()
         compose.onNodeWithText("ZDF").assertDoesNotExist()
-        compose.onNodeWithTag(LiveTvListKeys.group(LiveTvGroup.Named("News"))).assertIsSelected()
+        compose.onNodeWithTag(LiveTvListKeys.group(chip(NEWS))).assertIsSelected()
     }
 
     @Test @Config(qualifiers = PHONE)
     fun anEmptyGroupSaysSo() {
-        show(readyUi(group = LiveTvGroup.Named("Sport")))
+        show(readyUi(group = LiveTvGroup.Named(99, "Sport")))
         compose.onNodeWithText(s(R.string.liveTv_emptyGroup)).assertExists()
     }
 
@@ -191,6 +204,31 @@ class LiveTvListScreenTest {
         show(readyUi(group = LiveTvGroup.Favorites))
         compose.onNodeWithText(s(R.string.liveTv_noFavorites)).assertExists()
         compose.onNodeWithTag(LiveTvListKeys.group(LiveTvGroup.Favorites)).assertIsSelected()
+    }
+
+    /** Package 10: a channel in two groups shows in each; the chips follow the server's order and say its names. */
+    private fun twoGroups(group: LiveGroup) {
+        val both = listOf(channel(3, "Das Erste", 1, HAUPT), channel(7, "n-tv", 3, NEWS, HAUPT))
+        show(readyUi(channels = both, group = chip(group)))
+        compose.onNodeWithTag(LiveTvListKeys.group(chip(group))).assertIsSelected().assertTextEquals(group.name)
+        compose.onNodeWithText("n-tv").assertExists()
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithText("n-tv").performClick()
+        assertEquals(listOf("play:7"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aChannelInTwoGroupsShowsInHauptPhone() = twoGroups(HAUPT)
+
+    @Test @Config(qualifiers = TABLET)
+    fun aChannelInTwoGroupsShowsInNewsTablet() = twoGroups(NEWS)
+
+    @Test @Config(qualifiers = PHONE)
+    fun theChipsFollowTheServersOrder() {
+        show(readyUi().copy(list = ChannelList.Ready(CHANNELS, listOf(NEWS, HAUPT))))
+        compose.onNodeWithTag(LiveTvListKeys.GROUPS).onChildren().assertCountEquals(3)
+        compose.onNodeWithTag(LiveTvListKeys.GROUPS).onChildren()[1].assertTextEquals("News")
+        compose.onNodeWithTag(LiveTvListKeys.GROUPS).onChildren()[2].assertTextEquals("Haupt")
     }
 
     /** Without a star there is no «Favoriten» (B.30). */

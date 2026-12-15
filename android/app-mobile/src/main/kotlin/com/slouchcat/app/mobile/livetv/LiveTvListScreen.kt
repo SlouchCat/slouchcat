@@ -52,7 +52,7 @@ object LiveTvListKeys {
     fun group(choice: LiveTvGroup) = "livetv-group-" + when (choice) {
         LiveTvGroup.Favorites -> "favorites"
         LiveTvGroup.All -> "*"
-        is LiveTvGroup.Named -> choice.name
+        is LiveTvGroup.Named -> choice.id.toString()
     }
 
     fun star(channelId: Long) = "livetv-star-$channelId"

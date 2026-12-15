@@ -66,7 +66,7 @@ class LiveTvScreenTest {
     private fun list(vararg channels: LiveChannel) = ApiResult.Ok(LiveChannelList(channels = channels.toList(), groups = emptyList()))
 
     private fun channel(id: Long, name: String, number: Int) =
-        LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false)
+        LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false, groupIds = emptyList())
 
     private var asked = 0
 
