@@ -572,6 +572,7 @@ export function LiveTvChannelPage() {
         onOpenList={() => setListOpen(true)}
         onOpenGuide={openGuide}
         onToggleFullscreen={toggleFullscreen}
+        onFocus={overlay.show}
       />
 
       {listOpen && all && (
