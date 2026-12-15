@@ -11,6 +11,7 @@ import { playbackCapabilities, type MediaPlatform } from '../player/capabilities
 export type LiveChannel = components['schemas']['LiveChannel'];
 export type LiveChannelList = components['schemas']['LiveChannelList'];
 export type LiveChannelRef = components['schemas']['LiveChannelRef'];
+export type LiveGroup = components['schemas']['LiveGroup'];
 
 /** The channel list, loaded once when «Fernsehen» opens (11.1). */
 export const liveTvChannelsQuery = queryOptions({
@@ -39,19 +40,24 @@ let pageCodecs: string | undefined;
 export const liveHlsUrl = (channelId: number): string =>
   apiUrl(`/live/channels/${channelId}/hls/index.m3u8?codecs=${(pageCodecs ??= liveCodecs())}`);
 
-/** The channels of `group` in list order; undefined: every channel («Alle»). */
+/**
+ * The channels of `group` in list order; undefined: every channel («Alle»). A channel in several
+ * groups is in each of them.
+ */
 export const channelsOf = (channels: readonly LiveChannel[], group: TvGroup): LiveChannel[] => {
   if (group === undefined) return [...channels];
   if (group === TV_FAVORITES) return channels.filter((channel) => channel.favorite);
-  return channels.filter((channel) => channel.group === group);
+  return channels.filter((channel) => channel.groupIds.includes(group));
 };
 
 /**
  * The group a page shows for the group of its address: «Favoriten» while chosen, a group the list
- * still has, else «Alle» (a group renamed in the administration).
+ * still has, else «Alle» (a group deleted in the administration, or one without a channel here).
  */
-export const shownGroupOf = (group: TvGroup, groups: readonly string[]): TvGroup =>
-  group === TV_FAVORITES || (group !== undefined && groups.includes(group)) ? group : undefined;
+export const shownGroupOf = (group: TvGroup, groups: readonly LiveGroup[]): TvGroup =>
+  group === TV_FAVORITES || (group !== undefined && groups.some((entry) => entry.id === group))
+    ? group
+    : undefined;
 
 export type LiveGuide = components['schemas']['LiveGuide'];
 
