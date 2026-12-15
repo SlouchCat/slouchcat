@@ -307,6 +307,32 @@ describe('admin live TV (concept 31 package 1)', () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
+  it('saves the limit of conversions for the browser (20.2)', async () => {
+    const { calls } = mockApi(
+      routes({
+        'PATCH /admin/live/settings': (call) => json({ ...settings, ...(call.body as object) }),
+      }),
+    );
+    renderApp('/admin/tv?tab=einstellungen');
+    const user = userEvent.setup();
+    const conversions = await screen.findByRole('textbox', {
+      name: 'Umwandlungen für den Browser, höchstens',
+    });
+    expect(conversions).toHaveValue('4');
+    await user.clear(conversions);
+    await user.type(conversions, '17');
+    expect(await screen.findByText('Eine ganze Zahl von 0 bis 16.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+    await user.clear(conversions);
+    await user.type(conversions, '0');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Die Einstellungen sind gespeichert.')).toBeInTheDocument();
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ maxConversions: 0 });
+    // The field shows what the server returned.
+    expect(conversions).toHaveValue('0');
+  });
+
   it('falls back to «Übersicht» for an unknown tab', async () => {
     mockApi(routes());
     const { router } = renderApp('/admin/tv?tab=gibts-nicht');

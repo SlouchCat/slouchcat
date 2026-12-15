@@ -24,20 +24,26 @@ import {
   type LiveSettingsUpdate,
 } from './queries';
 
-/** The ranges of the contract: run-on 0 to 300 s, channels without viewers 0 to 64 (7.2). */
+/**
+ * The ranges of the contract: run-on 0 to 300 s, channels without viewers 0 to 64 (7.2),
+ * conversions for the browser at the same time 0 to 16 (20.2).
+ */
 const LINGER_MAX = 300;
 const WARM_MAX = 64;
+const CONVERSIONS_MAX = 16;
 
 /** The form's state: numbers as typed, the networks of the home network one per line. */
 interface Draft {
   lingerSeconds: string;
   maxWarm: string;
+  maxConversions: string;
   homeNetworks: string;
 }
 
 const draftOf = (settings: LiveSettings): Draft => ({
   lingerSeconds: String(settings.lingerSeconds),
   maxWarm: String(settings.maxWarm),
+  maxConversions: String(settings.maxConversions),
   homeNetworks: settings.homeNetworks.join('\n'),
 });
 
@@ -61,8 +67,8 @@ interface SettingsTabProps {
 
 /**
  * «Einstellungen» (concept 31, 11.6, 7.2 and 8.6): how long a channel stays received after its
- * last viewer («Nachlauf»), how many channels the server receives without a viewer at most, and
- * the networks of the home network for «Nur im Heimnetz» (an entered list replaces the default
+ * last viewer («Nachlauf»), how many channels the server receives without a viewer at most, how
+ * many channels it converts for browsers at the same time (20.2), and the networks of the home network for «Nur im Heimnetz» (an entered list replaces the default
  * ranges, which the help names). All take effect at once; they save together with «Speichern».
  * Below the save bar, apart from that form, stand the network grants with «Entziehen».
  */
@@ -94,17 +100,22 @@ function SettingsForm({
   const [draft, setDraft] = useState(() => draftOf(settings));
   const linger = parse(draft.lingerSeconds, LINGER_MAX);
   const warm = parse(draft.maxWarm, WARM_MAX);
+  const conversions = parse(draft.maxConversions, CONVERSIONS_MAX);
   const networks = networksOf(draft.homeNetworks);
   const networksChanged = !sameNetworks(networks, settings.homeNetworks);
   const update: LiveSettingsUpdate = {
     ...(linger !== undefined && linger !== settings.lingerSeconds ? { lingerSeconds: linger } : {}),
     ...(warm !== undefined && warm !== settings.maxWarm ? { maxWarm: warm } : {}),
+    ...(conversions !== undefined && conversions !== settings.maxConversions
+      ? { maxConversions: conversions }
+      : {}),
     ...(networksChanged ? { homeNetworks: networks } : {}),
   };
-  const valid = linger !== undefined && warm !== undefined;
+  const valid = linger !== undefined && warm !== undefined && conversions !== undefined;
   const dirty =
     draft.lingerSeconds !== String(settings.lingerSeconds) ||
     draft.maxWarm !== String(settings.maxWarm) ||
+    draft.maxConversions !== String(settings.maxConversions) ||
     networksChanged;
 
   const save = useMutation({
@@ -151,6 +162,26 @@ function SettingsForm({
             onChange={(maxWarm) => setDraft((previous) => ({ ...previous, maxWarm }))}
             validate={(value) =>
               parse(value, WARM_MAX) === undefined ? t('admin.tv.settings.maxWarmRange') : null
+            }
+            validationBehavior="aria"
+          />
+        </SettingRow>
+      </BandPanel>
+      <BandPanel title={t('admin.tv.settings.conversionsCard')} icon="monitor">
+        <SettingRow
+          label={t('admin.tv.settings.maxConversions')}
+          help={t('admin.tv.settings.maxConversionsHelp')}
+        >
+          <TextField
+            label={t('admin.tv.settings.maxConversions')}
+            hideLabel
+            inputMode="numeric"
+            value={draft.maxConversions}
+            onChange={(maxConversions) => setDraft((previous) => ({ ...previous, maxConversions }))}
+            validate={(value) =>
+              parse(value, CONVERSIONS_MAX) === undefined
+                ? t('admin.tv.settings.maxConversionsRange')
+                : null
             }
             validationBehavior="aria"
           />
