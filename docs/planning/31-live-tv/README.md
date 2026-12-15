@@ -436,7 +436,7 @@ als `http.Handler` (Regel 6).
 
 | Operation | Pfad | `x-visibility` | `x-clients` |
 |---|---|---|---|
-| Senderliste: Gruppen, Nummern, Jetzt/Danach, Favorit, Hinweis «knappe Quelle» | `GET /live/channels` | scoped | app, tv |
+| Senderliste: Gruppen (seit Paket 12 nur sichtbare, je mit ihren Sendern in der Reihenfolge des Betreibers, `channelIds`), Nummern, Jetzt/Danach, Favorit, Hinweis «knappe Quelle» | `GET /live/channels` | scoped | app, tv |
 | Programmführer für ein Zeitfenster | `GET /live/guide` | scoped | app, tv |
 | Favorit setzen, lösen | `PUT`, `DELETE /live/favorites/{channelId}` | scoped | app, tv |
 | Strom als langer Abruf (Original oder Kompatibel-TS). Parameter: Fähigkeiten des Geräts, bis zu zwei Nachbarsender; Kopf `X-Slouchcat-Player` (Zufallswert je Player) | `GET /live/channels/{channelId}/stream` | scoped | app, tv |
@@ -447,6 +447,7 @@ als `http.Handler` (Regel 6).
 | Quellen: anlegen, ändern, entfernen, abgleichen | `/admin/live/sources…` | admin | – |
 | Freigaben: Vorschläge, bestätigen, ablehnen, entziehen | `/admin/live/grants…` | admin | – |
 | Sender: Liste, ändern (auch mehrere), prüfen | `/admin/live/channels…` | admin | – |
+| Gruppen (Pakete 10 und 12): Liste, anlegen, umbenennen und ausblenden (`updateLiveGroup`), ordnen, löschen; Sender einer Gruppe in ihrer Reihenfolge (`listLiveGroupChannels`) und platzieren: ordnen, aufnehmen, verschieben (`placeLiveGroupChannels`) | `/admin/live/groups…` | admin | – |
 | Programmdaten: Zuordnungen, Vorschläge | `/admin/live/epg…` | admin | – |
 | Zustand: Empfänge, Zuschauer, Plätze, Probleme; einen Zuschauer beenden | `/admin/live/status…` | admin | – |
 | Recht | Felder `liveTv` in den vorhandenen Operationen für Konten, Profile und Einladungen | wie heute | wie heute |
@@ -464,7 +465,7 @@ Pause hat ihre eigene (Lebenszeichen, 90 s; Abschnitt 12).
 
 ### 5.9 Daten
 
-Sechs Tabellen und drei Spalten. Migrationen nach Vorlage (Regel 5).
+Acht Tabellen und drei Spalten. Migrationen nach Vorlage (Regel 5).
 
 | Tabelle | Inhalt |
 |---|---|
@@ -474,6 +475,8 @@ Sechs Tabellen und drei Spalten. Migrationen nach Vorlage (Regel 5).
 | `live_epg_channels` | Kanäle einer Programmquelle: Kennung, Anzeigenamen, für Vorschläge |
 | `live_programmes` | Sendungen: Kanal, Beginn und Ende in UTC, Titel, Untertitel, Beschreibung |
 | `live_favorites` | Profil, Sender |
+| `live_groups` | Sendergruppen des Betreibers (Paket 10, Migration 00106): Name, Reihenfolge, Quellgruppe; seit Paket 12 (Migration 00107) `hidden` (Schalter «Ausgeblendet») |
+| `live_channel_groups` | Zuordnung Sender zu Gruppe (n:m, Paket 10); seit Paket 12 `position`, der Platz des Senders in der Gruppe (nur steigend, Lücken erlaubt, bei Gleichstand Nummer, dann Kennung), Index `(group_id, position)` |
 | Spalten `accounts.live_tv`, `profiles.live_tv`, `invitations.live_tv` | Recht je Konto, Schalter je Profil, Vorgabe einer Einladung (Abschnitt 14). Ohne Trigger an der Altersgrenze |
 
 Nicht gespeichert, nur im Arbeitsspeicher: wer schaut, welche Sender warm sind, Jetzt/Danach als Nachschlagetabelle.
@@ -622,7 +625,9 @@ Warm ist ein Sender, wenn eines zutrifft. Die Reihenfolge ist der Vorrang.
    gerade benutzt, **sofort** mit seinem Abruf, der in Blätterrichtung zuerst; gehalten bis zum Ende des Nachlaufs
    nach dem Weiterschalten. Das Gerät nennt die zwei Sender im Abruf; es bekommt sie nicht geschickt. Der Server
    nimmt sie nur an, wenn sie eingeschaltet sind, zur selben Multicast-Quelle gehören und in der Liste neben dem
-   Sender stehen.
+   Sender stehen. Seit Paket 12 heisst «eingeschaltet» wirksam an (9.3), und «neben» gilt in der Liste der Quelle
+   oder in einer sichtbaren Gruppe des Senders nach deren Reihenfolge. Der Browser nennt keine Nachbarn; für ihn
+   nimmt der Server weiter die Nachbarn in der Liste der Quelle (20.2, Paket 4).
 
 Nachbarn gibt es bei Zugängen mit Limit nicht, auch wenn Plätze frei wären: Jeder Nachbar wäre dort eine
 zusätzliche Verbindung beim Anbieter, die beim Blättern im Sekundentakt auf- und abgebaut würde [E].
@@ -820,7 +825,8 @@ Fehlerklasse («nicht erreichbar», «keine Fernsehdaten», «Zeitüberschreitun
 - Jeder Sender hat einen **stabilen Schlüssel** innerhalb seiner Quelle: bei Xtream die `stream_id`; bei Listen
   `tvg-id`, falls in der Liste eindeutig, sonst Name und Gruppe. Die Strom-Adresse ist nur ein Wert und darf sich
   ändern (K31-F-03). Eigene Angaben hängen am Schlüssel.
-- Neue Sender kommen eingeschaltet dazu, wenn ihre Gruppe eingeschaltet ist. Fehlt ein Sender in der neuen Liste,
+- Neue Sender kommen eingeschaltet dazu, wenn ihre Gruppe der Liste eingeschaltet ist («Gruppen, die
+  hereinkommen»; wirksam an sind sie nur, wenn sie nicht allein in ausgeblendeten Gruppen landen). Fehlt ein Sender in der neuen Liste,
   bleibt er als «fehlt in der Quelle» stehen und ist nicht schaubar; nach 14 Tagen wird er entfernt. Kommt er
   vorher zurück, ist alles wie zuvor.
 - **Schutzregel** (K31-F-04): Ein Abgleich wird verworfen, wenn die Antwort leer ist, keine Liste ist, mitten im
@@ -832,7 +838,27 @@ Fehlerklasse («nicht erreichbar», «keine Fernsehdaten», «Zeitüberschreitun
   ordnet und löscht sie und weist Sender zu, auch mehrere auf einmal. Ein Sender kann in mehreren Gruppen
   stehen; die Gruppen gelten für alle Profile. Die Gruppenwahl der Zuschauer zeigt sie in der Reihenfolge des
   Betreibers, und nur Gruppen mit mindestens einem gezeigten Sender (ausser Haus verrät kein Gruppenname einen
-  Sender «Nur im Heimnetz»). Innerhalb einer Gruppe gilt die Sendernummer. Favoriten bleiben je Profil (K31-F-52).
+  Sender «Nur im Heimnetz»). Favoriten bleiben je Profil (K31-F-52).
+- **Reihenfolge in einer Gruppe** (Entscheid vom 15. Dezember 2026, Paket 12; hebt «Innerhalb einer Gruppe gilt
+  die Sendernummer» aus Paket 10 auf): Jede Gruppe hat ihre eigene Reihenfolge, die der Betreiber frei setzt.
+  Die Migration 00107 übernimmt sie je Gruppe nach Sendernummer (Sender ohne Nummer zuletzt, dann nach Kennung),
+  also die Folge, der das Zappen bisher folgte. Ein Sender, der neu in eine Gruppe kommt (Abgleich,
+  Sammelaktion, Dialog des Senders), steht an ihrem Ende, mehrere in Nummernfolge; eine bestehende Zuordnung
+  behält ihren Platz. Zappen in einer Gruppe folgt ihrer Reihenfolge; «Alle» und «Favoriten» bleiben nach
+  Sendernummer.
+- **Ausgeblendete Gruppen** (Paket 12): Ein Schalter je Gruppe blendet sie bei den Zuschauern aus. Sie fehlt dann
+  in der Gruppenwahl und in den `groupIds` jedes Senders. Ein Sender ist **wirksam an**, wenn sein eigener
+  Schalter an ist UND er nicht «fehlt in der Quelle» UND er in keiner Gruppe ODER in mindestens einer sichtbaren
+  Gruppe steht. Das wird beim Laden abgeleitet, nie geschrieben: Der eigene Schalter bleibt, wie er ist,
+  Einblenden stellt alles wieder her, und ein neuer Sender, der nur in eine ausgeblendete Gruppe kommt, ist von
+  selbst aus. Ein Sender, der auch in einer sichtbaren Gruppe steht, bleibt an und erscheint dort, in «Alle» und
+  in «Favoriten». «Wirksam an» gilt für alles, was Zuschauer betrifft (Liste, Favoriten, Strom, HLS, Logo,
+  Bereithalten, Nachbarn, Empfangsplätze, Nachprüfung, Pause). Logos holen, Programme speichern und der Zähler
+  «folgen den Programmdaten» lesen weiter den eigenen Schalter, damit nach dem Einblenden Logo und Programm da
+  sind. «Gruppen, die hereinkommen» je Quelle ist davon unberührt.
+- **Sofortiges Ende** (Paket 12): Wird ein Sender durch eine Änderung nicht mehr wirksam an (ausgeschaltet,
+  Gruppe ausgeblendet, oder eine Zuordnung oder Gruppe entfernt, sodass nur ausgeblendete Gruppen bleiben), enden seine Abrufe, Empfänge, Wandlungen, das
+  Bereithalten und Pausen beim Neuladen des Katalogs sofort, nicht erst bei der Nachprüfung (Abschnitt 14).
 - Gruppen und Abgleich: Die Gruppe der Liste (`group-title`, Xtream-Kategorie) ist nur noch Quellwert. Ein
   **neuer** Sender kommt in die Gruppe seiner Quellgruppe; fehlt sie (auch weil der Betreiber sie gelöscht hat),
   legt der Server sie am Ende an. Bestehende Zuordnungen, Namen und die Reihenfolge ändert kein Abgleich.
@@ -954,7 +980,9 @@ der Server für das aktive Profil Fernsehen meldet. Es gibt drei Ansichten, übe
 
 - **Senderliste:** Gruppenwahl in einer Reihe («Favoriten», «Alle», die Gruppen). Je Zeile Nummer, Logo, Name,
   laufende Sendung mit Fortschritt, nächste Sendung, Stern. Keine Vorschau beim Blättern (jede Vorschau wäre ein
-  Empfang). Die gewählte Gruppe ist der Ring für vor und zurück.
+  Empfang). Die gewählte Gruppe ist der Ring für vor und zurück: eine Gruppe des Betreibers in ihrer eigenen
+  Reihenfolge (`groups[].channelIds`, seit Paket 12), «Alle» und «Favoriten» nach Sendernummer. Ausgeblendete
+  Gruppen erscheinen nicht.
 - **Vollbild mit Einblendung:** Nummer, Logo, Name, Jetzt mit Zeiten und Fortschritt, Danach, rechts «LIVE» oder
   der Rückstand («−4:12»). Die Einblendung erscheint bei jedem Wechsel sofort und bleibt 4 s ab dem ersten Bild.
   Kein Übergang: altes Bild weg, Einblendung, neues Bild.
@@ -989,7 +1017,8 @@ Mockup-Reihen; ein Bild je Ansicht genügt vor dem Bau.
 
 ### 11.6 Verwaltung (nur Web, `/admin/tv`)
 
-Reiter wie beim Radio: **Übersicht**, **Quellen**, **Sender**, **Programmdaten**, **Einstellungen**.
+Reiter wie beim Radio: **Übersicht**, **Quellen**, **Sender**, **Programmdaten**, **Einstellungen**; dazu seit
+Paket 10 der eigene Reiter **Gruppen**.
 
 - **Quelle hinzufügen:** Knopf; Adresse einfügen oder Datei wählen (Prüfung startet selbst, Ergebnis in einem
   Satz, bei Listen die Gruppen zum Abwählen, falls nötig der Vorschlag zur Netzwerkfreigabe); «Hinzufügen»;
@@ -1000,7 +1029,16 @@ Reiter wie beim Radio: **Übersicht**, **Quellen**, **Sender**, **Programmdaten*
   tun ist. Gleiche Ursache steht einmal, nicht je Sender. «Details» zeigt die letzte technische Meldung ohne
   Zugangsdaten; für Ziele im Heimnetz nur die Fehlerklasse.
 - **Sender:** Tabelle mit Suche und Filter; ändern von Name, Nummer, Gruppe, ein/aus, Bereithalten, Programmdaten;
-  «Sender prüfen».
+  «Sender prüfen». Die Filter «ein» und «aus» meinen seit Paket 12 wirksam an (9.3); steht der Schalter eines
+  Senders an, aber jede seiner Gruppen ist ausgeblendet, nennt die Verwaltung den Grund «Gruppe ausgeblendet»
+  (`LiveAdminChannel.groupHidden`).
+- **Gruppen** (Pakete 10 und 12): Gruppen anlegen, umbenennen, ordnen, löschen; je Gruppe der Schalter
+  «Ausgeblendet» (9.3). Seit Paket 12 kommt das Werkzeug «Sender ordnen» mit zwei Spalten dazu (Marcos Antwort
+  «Zwei Spalten»): links eine Gruppe, rechts eine zweite Gruppe oder alle Sender. Der Betreiber zieht Sender mit
+  der Maus hinüber oder schiebt sie mit Knöpfen; Ziehen zwischen den Spalten verschiebt, innerhalb einer Spalte
+  ordnet es. Jede Aktion speichert sofort, ohne «Speichern». Der Server bietet dafür `listLiveGroupChannels` und
+  `placeLiveGroupChannels`; entfernen bleibt die Sammelaktion (`removeGroupId`). Die Oberfläche ist Soll nach
+  Bauplan (D10, D11): Knöpfe, Tastaturbedienung und schmale Ansicht beschreibt erst der gebaute Stand.
 - **Programmdaten:** Quellen, letzter Abruf, Zähler («248 automatisch, 31 Vorschläge, 33 ohne»), Arbeitsliste der
   Vorschläge mit «Bestätigen», «Anderer …», «Keine».
 - **Einstellungen:** Freigaben (entziehen), Grenze warmer Sender, Nachlauf, Netze des Heimnetzes; seit Paket 11
@@ -1120,7 +1158,8 @@ zeigen, ist Soll nach Bauplan.
 | Gerät weg, Tab geschlossen, App beendet oder vom System angehalten | Nach 90 s ohne Lebenszeichen verworfen |
 | Netz unterbrochen | Das Gespeicherte bleibt bis zu 90 s. Ein neuer Abruf desselben Players setzt fort (12.1); an der Nahtstelle fehlt, was im Socket lag |
 | Sitzung, Konto oder Profil beendet (Abmelden, Widerruf, Löschen), «Beenden» in der Verwaltung | Pause sofort beendet, Ordner gelöscht (Abschnitt 14) |
-| Recht entzogen, Sender ausgeschaltet | Pause beendet bei der Nachprüfung (Abschnitt 14), auch zwischen zwei Abrufen |
+| Recht entzogen | Pause beendet bei der Nachprüfung (Abschnitt 14), auch zwischen zwei Abrufen |
+| Sender nicht mehr wirksam an (ausgeschaltet, nur noch in ausgeblendeten Gruppen; 9.3) | Pause sofort beendet, Ordner gelöscht (seit Paket 12; vorher erst bei der Nachprüfung) |
 | Server stoppt oder startet neu | Beim Stopp enden alle Pausen, ihre Ordner werden gelöscht. Beim Start löscht der Server Reste `p-*`. Das Gerät ruft neu ab und bekommt Live (`X-Slouchcat-Live-Behind: 0`) |
 | Pause aus, Speicher voll, Ordner nicht brauchbar, vier Pausen des Kontos | 409 mit Grund; Fernsehen läuft weiter, das Gerät zeigt die Meldung |
 | Mobilfunk | In der Pause lädt das Gerät nichts. Hinweis zum Datenverbrauch und die Grenze von 5 min im getakteten Netz (Paket 7) entfallen |
@@ -1198,7 +1237,8 @@ Nicht gebaut: Erinnerungen, Aufnahmeplanung, Suche im Programm, Serienerkennung,
 - **Durchsetzung im Server** (K31-F-60, K31-S-04): Jede Operation unter `/live/` prüft in der Reihenfolge aus 5.8.
   Fehlt etwas, ist die Antwort 404, wie überall sonst für Unsichtbares. Das gilt auch für Logo, Programmführer,
   Strom und Segmente und für geratene Sendernummern.
-- Laufende Abrufe enden sofort bei: Abmelden, Profilwechsel, entzogenem Recht, ausgeschaltetem Sender,
+- Laufende Abrufe enden sofort bei: Abmelden, Profilwechsel, entzogenem Recht, ausgeschaltetem Sender (seit
+  Paket 12 auch einem Sender nur in ausgeblendeten Gruppen, 9.3),
   entkoppeltem Gerät, widerrufener Sitzung, gelöschtem Konto, aufgebrauchter Schauzeit. Als Netz darunter wird
   jeder lange Abruf alle 60 s nachgeprüft; die Segmente des Browsers prüft jede Anfrage. Eine Pause (Abschnitt 12)
   endet mit Sitzung, Konto und Profil, bei entzogenem Recht und ausgeschaltetem Sender, auch wenn gerade kein
@@ -1716,6 +1756,7 @@ bleibt die Variante bis zum Neustart.
 | Senderlogo und Sendung auf «Streams» | Die Kachel eines Fernseh-Zuschauers zeigt das Senderlogo und die laufende Sendung. `LiveViewer` trägt dafür `logoVersion` und `now`; das Logo kommt über die neue Verwaltungs-Operation `getAdminLiveChannelLogo`, weil die der Zuschauer Profilrechte und «Nur im Heimnetz» prüft | Marcos Auftrag «Hier soll das Senderlogo angezeigt werden und die aktuelle Sendung» |
 | Sendergruppen (Paket 10) | Tabellen `live_groups` (Name, Reihenfolge, Quellgruppe) und `live_channel_groups` (n:m), Migration 00106 übernimmt die heutigen Gruppen in der heutigen Reihenfolge. Vertrag: `LiveChannel.groupIds`, `LiveChannelList.groups` als `{id, name}`, fünf Verwaltungs-Operationen (`listLiveGroups`, `createLiveGroup`, `updateLiveGroup`, `deleteLiveGroup`, `setLiveGroupOrder`), `groupIds` am Sender, `addGroupId` und `removeGroupId` in der Sammelaktion. Nachbarn der Apps gelten in jeder Gruppe des Senders; der Browser bleibt bei den Nachbarn der Quelle. Verwaltung: eigener Reiter «Gruppen». Eine gelöschte Gruppe entsteht für einen neuen Sender ihrer Quellgruppe wieder (Marcos Antwort) | Marcos Auftrag «Kanal Gruppen erstellen und ändern», Antwort B mit mehreren Gruppen je Sender; hebt den alten Punkt in 9.3 auf |
 | Pause über den Server (Paket 11) | Variante V1 «Abzweig je pausierendem Player» (ADR 0060): Erst die Pause-Operation `setLivePause` startet einen eigenen Leser auf der Ausgabe des Players, der ab der zuletzt gesandten Stelle in Dateien schreibt (Apps: TS in Stücken bis 8 MiB mit Index; Browser: Segmente und `init`). Zustände `paused`, `behind`, Ende; Lebenszeichen alle 30 s, Ende nach 90 s; Neuabruf setzt am Einstiegspunkt vor der zuletzt gesandten Stelle fort. Ordner aus `SLOUCHCAT_LIVE_PAUSE_DIR`, Vorgabe `/cache/live-pause` (Paket `server/internal/live/pause`, Regeln K31-S-15 bis K31-S-18). Einstellungen `live.pause_minutes` (Vorgabe 30, 0 = aus, bis 240) und `live.pause_budget_gb` (Vorgabe 10 GiB, 1 bis 2000) ohne Migration; 2 GiB Rest, 4 Pausen je Konto, 1 je Player. Vertrag 1.59.0 additiv: `setLivePause`, `LivePause`, `LivePauseRequest`, `LiveSettings.pauseMinutes`, `pauseBudgetGb`, `pauseStore` (`LivePauseStore`), `LiveViewer.paused` und `behindSeconds`, Kopf `X-Slouchcat-Live-Behind`, Problem `live_pause_unavailable` mit `reason`. `sites.txt`: `file internal/live/pause * inside`. Web und Android stellen auf `setLivePause` um, der Pause-Speicher der Android-Apps (Paket 7) entfällt. **Abweichungen vom Bauplan:** «Live» im Browser lädt nicht neu, solange der Browser seine Wandlung hält; der Grund eines unbrauchbaren Ordners steht nur im Log, nicht in der Verwaltung; die gehaltenen Nachbarsender enden mit der Pause; das Budget zählt in GiB | Marcos Entscheid vom 15. Dezember 2026 (Antworten 1, 2, 4, 5); hebt Abschnitt 15 des Auftrags, K31-F-14 und Paket 7 auf |
+| Sender ordnen und Gruppen ausblenden (Paket 12) | Eigene Reihenfolge je Gruppe: Spalte `live_channel_groups.position`, Migration 00107 übernimmt sie je Gruppe nach Sendernummer (ohne Nummer zuletzt, dann Kennung); ein Sender, der neu in eine Gruppe kommt, steht an ihrem Ende. Schalter «Ausgeblendet» je Gruppe: Spalte `live_groups.hidden`. «Wirksam an» = eigener Schalter an, nicht fehlend und in keiner oder in mindestens einer sichtbaren Gruppe; eine Funktion (`effectiveOn`) für Katalog und Verwaltungsliste, nichts wird geschrieben. Logos, Programme und der Zähler «folgen den Programmdaten» lesen weiter den eigenen Schalter. Nachbarn der Apps (`adjacent`) folgen der Reihenfolge der sichtbaren Gruppen des Senders; der Browser bleibt bei den Nachbarn der Quelle. Vertrag 1.59.0 additiv: `LiveGroup.channelIds` (gezeigte Sender der Gruppe in der Reihenfolge des Betreibers, Ring der Clients), `LiveAdminGroup.hidden`, `LiveGroupUpdate` mit `name` und `hidden` (beide optional, ohne beide 422), `LiveAdminChannel.groupHidden`, neu `listLiveGroupChannels` und `placeLiveGroupChannels` (`LiveGroupPlace`: `channelIds`, `beforeChannelId`, `fromGroupId`; verschieben, ordnen, aufnehmen). Die Filter «ein» und «aus» der Senderliste meinen wirksam an. Die Android-Apps bilden den Ring einer Gruppe aus `channelIds`. **Behobener Befund:** Ein ausgeschalteter Sender beendete laufende Abrufe und Pausen bisher erst über die Nachprüfung (Takt 60 s), obwohl der Vertrag von `updateLiveChannel` «at once» sagt; seit Paket 12 beendet jedes Neuladen des Katalogs Abrufe, Empfänge, Wandlungen und Pausen von Sendern, die nicht mehr wirksam an sind, sofort. **Abweichungen vom Bauplan:** keine Operation «ganze Reihenfolge setzen» (`placeLiveGroupChannels` deckt Ziehen, Knöpfe und Mehrfachauswahl ab und verträgt einen gleichzeitigen Abgleich); das sofortige Ende gilt nach jedem Neuladen, auch nach Abgleich und Aufräumen fehlender Sender, nicht nur nach Änderungen der Verwaltung. Werkzeug mit zwei Spalten im Reiter «Gruppen» und der Ring des Web-Players nach `channelIds` sind Soll nach Bauplan (11.6). Nichts gemessen (Messverbot des Auftrags); offen ist, wie sich Ziehen in einer Spalte «Alle Sender» mit bis 50 000 Zeilen verhält | Marcos Entscheid vom 15. Dezember 2026 («Zwei Spalten», «Eigene Reihenfolge je Gruppe», «Ein Schalter»); hebt «Innerhalb einer Gruppe gilt die Sendernummer» aus Paket 10 auf (9.3) |
 
 ## 21. Offene Entscheidungen
 
