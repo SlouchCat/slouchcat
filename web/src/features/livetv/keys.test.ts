@@ -27,6 +27,7 @@ describe('the keys of the full screen (11.5)', () => {
     ['g', { kind: 'guide' }],
     ['Guide', { kind: 'guide' }],
     ['m', { kind: 'mute' }],
+    ['f', { kind: 'fullscreen' }],
   ])('%s', (key, action) => {
     expect(press(key)).toEqual(action);
   });
@@ -36,6 +37,7 @@ describe('the keys of the full screen (11.5)', () => {
     expect(press('g', { ctrlKey: true })).toBeNull();
     expect(press('l', { ctrlKey: true })).toBeNull();
     expect(press('m', { ctrlKey: true })).toBeNull();
+    expect(press('f', { ctrlKey: true })).toBeNull();
     expect(press('constructor')).toBeNull();
     expect(press('ArrowUp', { altKey: true })).toBeNull();
     expect(press('5', { ctrlKey: true })).toBeNull();

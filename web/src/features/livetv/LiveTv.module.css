@@ -190,45 +190,248 @@
   font-weight: var(--sc-font-weight-bold);
 }
 
-/* The overlay: number, name and «LIVE» at the bottom, the buttons beside them (11.5). */
-.overlay {
+/* The frame of the full screen (decision of 15 December 2026, variant A): the library player's
+   frame, value for value from PlayerChrome.module.css (scrims, padding, title, fade, the phone's
+   layout), with logical properties; the live content in it. */
+.frame {
   position: absolute;
-  inset-block-end: 0;
-  inset-inline: 0;
+  inset: 0;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   justify-content: space-between;
-  gap: var(--sc-space-3) var(--sc-space-6);
-  padding: var(--sc-space-12) var(--page-gutter) var(--sc-space-6);
+  pointer-events: none;
+}
+
+/* Text and buttons lie on scrim.strong; the scrims fade out only in the padding towards the
+   picture (concept 24 Z-6). */
+.frameTop,
+.frameBottom {
+  display: flex;
+  padding: var(--sc-space-4) var(--page-gutter);
+  pointer-events: auto;
+  transition:
+    opacity var(--sc-motion-duration-chrome) var(--sc-motion-easing-standard),
+    transform var(--sc-motion-duration-chrome) var(--sc-motion-easing-standard);
+}
+
+.frameTop {
+  gap: var(--sc-space-3);
+  align-items: flex-start;
+  padding-block-end: var(--sc-space-16);
+  background-image: linear-gradient(
+    to bottom,
+    var(--sc-color-scrim-strong) 0%,
+    var(--sc-color-scrim-strong) calc(100% - var(--sc-space-16)),
+    var(--sc-color-scrim-clear) 100%
+  );
+}
+
+.frameBottom {
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  padding-block: var(--sc-space-16) var(--sc-space-6);
   background-image: linear-gradient(
     to top,
-    var(--sc-color-scrim-strong),
-    var(--sc-color-scrim-clear)
+    var(--sc-color-scrim-strong) 0%,
+    var(--sc-color-scrim-strong) calc(100% - var(--sc-space-16)),
+    var(--sc-color-scrim-clear) 100%
   );
+}
+
+.frame[data-hidden] .frameTop {
+  opacity: 0;
+  transform: translateY(calc(-1 * var(--sc-space-2)));
+  pointer-events: none;
+}
+
+.frame[data-hidden] .frameBottom {
+  opacity: 0;
+  transform: translateY(var(--sc-space-2));
+  pointer-events: none;
+}
+
+.frameHeading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+  padding-block-start: var(--sc-space-2);
+}
+
+/* Number, logo, name and «LIVE» or the lag in the film's title type. */
+.frameTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-3);
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--sc-font-size-lg);
+  font-weight: var(--sc-font-weight-semibold);
+  white-space: nowrap;
+}
+
+.frameDetail {
+  margin: 0;
+  overflow: hidden;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* «Pausiert» (or why the pause stopped) and «Zu Live» where the film has its skip button. */
+.frameState {
+  display: flex;
+  gap: var(--sc-space-3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--sc-size-control-height);
+}
+
+.frameState[data-empty] {
+  display: none;
+}
+
+/* «Danach» on the left, the times of the programme now on the right, above its progress. */
+.frameLine {
+  display: flex;
+  gap: var(--sc-space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.frameNext {
+  overflow: hidden;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frameNextLabel {
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+/* In line with the label of the film's time button. */
+.frameTimes {
+  flex: none;
+  padding-inline: var(--sc-space-5);
+  font-size: var(--sc-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The programme's progress in the seek bar's look (SeekBar.module.css), not a slider. */
+.progress {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--sc-space-6);
+}
+
+.progressTrack {
+  position: relative;
+  width: 100%;
+  height: var(--sc-space-1);
+  border-radius: var(--sc-radius-full);
+  background-color: var(--sc-color-state-track);
+}
+
+.progressShown,
+.progressAhead {
+  position: absolute;
+  inset-block: 0;
+  border-radius: inherit;
+}
+
+.progressShown {
+  inset-inline-start: 0;
+  background-color: var(--sc-accent);
+}
+
+.progressAhead {
+  background-color: var(--sc-color-state-buffered);
+}
+
+/* The live edge behind live. */
+.progressEdge {
+  position: absolute;
+  inset-block: calc(-1 * var(--sc-space-1));
+  width: 2px;
+  border-radius: 1px;
+  background-color: var(--sc-color-text-primary);
+  transform: translateX(-50%);
+}
+
+.frameBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.frameGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+}
+
+/* A phone: the options at the top right, previous, pause and next large in the middle. */
+.frameOptions {
+  display: flex;
+  gap: var(--sc-space-1);
+  align-items: center;
+}
+
+.frameCenter {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  display: flex;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
   transition: opacity var(--sc-motion-duration-chrome) var(--sc-motion-easing-standard);
 }
 
-.player[data-overlay='hidden'] .overlay {
+.frameCenter .frameGroup {
+  flex-wrap: nowrap;
+  gap: var(--sc-space-6);
+}
+
+.frame[data-hidden] .frameCenter {
   opacity: 0;
+  pointer-events: none;
 }
 
-.bar,
-.controls {
-  display: flex;
+.frame[data-layout='phone'] .frameTop {
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sc-space-3);
-  min-width: 0;
 }
 
-.channel {
-  display: flex;
-  align-items: baseline;
-  gap: var(--sc-space-3);
-  min-width: 0;
-  font-size: var(--sc-font-size-xl);
-  font-weight: var(--sc-font-weight-bold);
+.frame[data-layout='phone'] .frameOptions {
+  margin-inline-start: auto;
+}
+
+.frame[data-layout='phone'] .frameHeading {
+  flex-basis: 100%;
+  padding-block-start: 0;
+}
+
+.frame[data-layout='phone'] .frameLine {
+  flex-wrap: wrap;
+}
+
+.frame[data-layout='phone'] .frameTimes {
+  margin-inline-start: auto;
+  padding-inline: 0;
+}
+
+/* On a phone the transport lies in the middle: a message stands above it. */
+.player[data-layout='phone'] .center {
+  transform: translate(-50%, calc(-100% - var(--sc-size-control-height)));
 }
 
 .channelNumber {
@@ -280,7 +483,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .overlay,
+  .frameTop,
+  .frameBottom,
+  .frameCenter,
   .row {
     transition: none;
   }
@@ -298,8 +503,12 @@
 
 /* «Pausiert», «Pause-Speicher voll» and the hint of the jump to live (12.2). */
 .pauseState {
+  display: inline-flex;
+  gap: var(--sc-space-2);
+  align-items: center;
   margin: 0;
   font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-semibold);
 }
 
 .pauseState:empty {
@@ -324,8 +533,7 @@
   min-width: 0;
 }
 
-.nowNextList,
-.nowNextOverlay {
+.nowNextList {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sc-space-1);
@@ -333,11 +541,6 @@
   color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-sm);
   font-weight: var(--sc-font-weight-regular);
-}
-
-.nowNextOverlay {
-  inline-size: min(32rem, 100%);
-  font-size: var(--sc-font-size-md);
 }
 
 .nowLine,
@@ -356,11 +559,6 @@
   color: var(--sc-color-text-secondary);
 }
 
-.programmeTime {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-}
-
 .programmeTitle {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -370,12 +568,6 @@
 .programmeProgress {
   display: block;
   max-inline-size: 16rem;
-}
-
-.noGuide {
-  margin: 0;
-  color: var(--sc-color-text-secondary);
-  font-size: var(--sc-font-size-sm);
 }
 
 /* ---------- the programme guide (11.5) ---------- */

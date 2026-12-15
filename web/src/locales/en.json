@@ -9290,6 +9290,8 @@
     "conversionsBusy": "The server is converting as many channels as it may. Try again later.",
     "lag": "−{{time}}",
     "progress": "Progress of {{title}}",
+    "nowTitle": "Now · {{title}}",
+    "nextAt": "{{time}} · {{title}}",
     "noChannelHere": "No channel is available here right now; some channels are only available at home.",
     "favoriteLabel": "{{name}}: favourite",
     "favoriteFailed": "The star of \"{{name}}\" could not be changed. Try again."

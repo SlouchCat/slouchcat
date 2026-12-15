@@ -87,7 +87,7 @@ function ChannelRow({
         <ChannelLogo channel={channel} reserve={reserveLogo} />
         <span className={styles.rowMain}>
           <span className={styles.rowName}>{channel.name}</span>
-          <NowNextLines channel={channel} now={now} variant="list" />
+          <NowNextLines channel={channel} now={now} />
         </span>
         {channel.unplayable && (
           <span className={styles.rowNote}>{t('liveTv.notPlayableHere')}</span>

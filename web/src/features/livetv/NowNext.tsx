@@ -7,7 +7,7 @@ import { liveLogoUrl, type LiveChannel } from './queries';
 import styles from './LiveTv.module.css';
 
 // Now and next of a channel and its logo (concept 31, 11.5), shared by the channel list, the
-// overlay of the full screen and the guide.
+// frame of the full screen and the guide.
 
 /**
  * The logo of a channel from the server's cache; nothing without one or when it does not load, so
@@ -54,30 +54,25 @@ interface NowNextProps {
   channel: Pick<LiveChannel, 'now' | 'next'>;
   /** The clock of the page (useProgrammeClock). */
   now: number;
-  /** `list`: one line each in a row of the list; `overlay`: with times, in the full screen. */
-  variant: 'list' | 'overlay';
 }
 
 /**
- * The programme running now with its progress and the one after it. Without programme data the
- * overlay says «Keine Programmdaten»; a line of the list then stays as it was (number and name).
+ * The programme running now with its progress and the one after it, one line each in a row of the
+ * list; without programme data the row stays as it was (number and name). The full screen shows
+ * them in its frame (LiveFrame).
  */
-export function NowNextLines({ channel, now, variant }: NowNextProps) {
+export function NowNextLines({ channel, now }: NowNextProps) {
   const { t } = useTranslation();
-  const times = useProgrammeTimes();
   const shown = nowNextAt(channel, now);
-  if (!shown.now && !shown.next) {
-    return variant === 'overlay' ? <p className={styles.noGuide}>{t('liveTv.noGuide')}</p> : null;
-  }
+  if (!shown.now && !shown.next) return null;
   const line = (label: string, programme: LiveProgrammeBrief, current: boolean) => (
     <span className={current ? styles.nowLine : styles.nextLine}>
       <span className={styles.programmeLabel}>{label}</span>
-      {variant === 'overlay' && <span className={styles.programmeTime}>{times(programme)}</span>}
       <span className={styles.programmeTitle}>{programme.title}</span>
     </span>
   );
   return (
-    <span className={variant === 'overlay' ? styles.nowNextOverlay : styles.nowNextList}>
+    <span className={styles.nowNextList}>
       {shown.now && (
         <>
           {line(t('liveTv.now'), shown.now, true)}

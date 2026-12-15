@@ -234,11 +234,11 @@ test('now and next, logos and the programme guide by keyboard @keyboard', async 
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/tv\/\d+$/);
 
-    // The overlay shows now with times and progress, and next; `g` opens the guide over the
+    // The overlay shows now under the channel, its times and progress, and next; `g` opens the guide over the
     // picture at the channel on screen, ↓ and Enter switch, Escape closes it again.
     const player = page.locator('[data-overlay]');
-    await expect(player.getByText('E2E Sportschau', { exact: true })).toBeVisible();
-    await expect(player.getByText('E2E Talk', { exact: true })).toBeVisible();
+    await expect(player.getByText('Jetzt · E2E Sportschau', { exact: true })).toBeVisible();
+    await expect(player.getByText(/^Danach \d\d:\d\d · E2E Talk$/)).toBeVisible();
     await expect(player.getByRole('progressbar')).toBeVisible();
     const zweiUrl = page.url();
     await page.keyboard.press('g');
@@ -250,7 +250,7 @@ test('now and next, logos and the programme guide by keyboard @keyboard', async 
     await page.keyboard.press('Enter');
     await expect(layer).toHaveCount(0);
     await expect(page).not.toHaveURL(zweiUrl);
-    await expect(player.getByText('E2E Abendnachrichten', { exact: true })).toBeVisible();
+    await expect(player.getByText('Jetzt · E2E Abendnachrichten', { exact: true })).toBeVisible();
     await page.keyboard.press('g');
     await expect(layer).toBeVisible();
     await page.keyboard.press('Escape');
