@@ -7138,7 +7138,8 @@
         },
         "states": {
           "missing": "Fehlt in der Quelle",
-          "unplayable": "Nicht abspielbar"
+          "unplayable": "Nicht abspielbar",
+          "groupHidden": "Gruppe ausgeblendet"
         },
         "selectLabel": "{{name}} auswählen",
         "enabledLabel": "{{name}} eingeschaltet",
@@ -7196,7 +7197,8 @@
           "numberRange": "Eine ganze Zahl von 1 bis 99999.",
           "groups": "Gruppen",
           "groupsHelp": "Zuschauer wählen Sender nach Gruppe; ein Sender kann in mehreren sein.",
-          "noGroups": "Noch keine Gruppe. Gruppen legst du im Bereich «Gruppen» an."
+          "noGroups": "Noch keine Gruppe. Gruppen legst du im Bereich «Gruppen» an.",
+          "groupHidden": "Alle Gruppen dieses Senders sind ausgeblendet. Er ist aus, bis eine davon wieder eingeblendet ist oder er in eine eingeblendete Gruppe kommt."
         },
         "errors": {
           "number_taken": "Diese Nummer hat schon ein anderer Sender.",
@@ -7242,6 +7244,47 @@
         "errors": {
           "taken": "Diese Gruppe gibt es schon.",
           "too_many_groups": "Mehr als 2000 Gruppen gehen nicht."
+        },
+        "hiddenColumn": "Ausgeblendet",
+        "hiddenLabel": "{{name}} ausgeblendet",
+        "hiddenMark": "Ausgeblendet",
+        "hiddenOn": "{{name}} ist ausgeblendet. Ihre Sender sind aus, solange sie in keiner eingeblendeten Gruppe stehen.",
+        "hiddenOff": "{{name}} ist wieder eingeblendet.",
+        "arrange": "Sender ordnen",
+        "arrangeLabel": "Sender von {{name}} ordnen",
+        "tool": {
+          "title": "Sender ordnen",
+          "summary": "Links eine Gruppe, rechts eine zweite Gruppe oder alle Sender",
+          "help": "Zieh Sender in die andere Spalte, um sie zu verschieben, oder innerhalb einer Gruppe, um sie zu ordnen. Mit der Tastatur: Leertaste wählt aus, Enter beginnt das Ziehen, Tab wählt die Stelle, Enter legt ab, Escape bricht ab. Jede Aktion gibt es auch als Knopf; gespeichert wird sofort.",
+          "left": "Linke Spalte",
+          "right": "Rechte Spalte",
+          "all": "Alle Sender",
+          "search": "Sender suchen",
+          "searchHelp": "Ab zwei Zeichen, im Namen und in der Nummer.",
+          "hiddenOption": "{{name}} (ausgeblendet)",
+          "listGroup": "Sender in {{name}}",
+          "empty": "In dieser Gruppe ist kein Sender. Zieh Sender hierher oder nimm sie mit einem Knopf auf.",
+          "noMatch": "Kein Sender passt zur Suche.",
+          "noGroup": "Noch keine Gruppe. Leg zuerst eine an.",
+          "selected_one": "{{count}} ausgewählt",
+          "selected_other": "{{count}} ausgewählt",
+          "actions": "Aktionen der Spalte {{name}}",
+          "moveRight": "Nach rechts verschieben",
+          "moveLeft": "Nach links verschieben",
+          "copyRight": "Rechts zusätzlich aufnehmen",
+          "copyLeft": "Links zusätzlich aufnehmen",
+          "take": "In {{name}} aufnehmen",
+          "remove": "Aus Gruppe entfernen",
+          "up": "Nach oben",
+          "down": "Nach unten",
+          "moved_one": "{{count}} Sender nach {{name}} verschoben.",
+          "moved_other": "{{count}} Sender nach {{name}} verschoben.",
+          "copied_one": "{{count}} Sender in {{name}} aufgenommen.",
+          "copied_other": "{{count}} Sender in {{name}} aufgenommen.",
+          "removed_one": "{{count}} Sender aus {{name}} entfernt.",
+          "removed_other": "{{count}} Sender aus {{name}} entfernt.",
+          "ordered": "Die Reihenfolge von {{name}} ist gespeichert.",
+          "off": "Aus"
         }
       },
       "settings": {
