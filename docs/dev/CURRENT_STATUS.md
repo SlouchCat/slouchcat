@@ -35,6 +35,9 @@ noch eine Wandlung liest, gilt als ohne Zuschauer, weicht samt Wandlung und zäh
 Die Protokollzeilen eines Empfangs nennen den Sender (`channel_id`, bei der Wandlung `form=compatible`).
 Lokal grün: `go build ./...`, `go vet` und `go test ./internal/live/... -count=1`, die neuen Tests unter `-race`.
 Auf dev meldet ein bereitgehaltener Sender seit dem 14. Dezember abends jede Minute `no_multicast_data`.
+Die Grenze der Wandlungen (K31-N-10) hatte in der Verwaltung kein Feld; es steht jetzt unter «Einstellungen»
+(Karte «Umwandlung für den Browser», 0 bis 16). Lokal grün: `task web:check:fast`, `task e2e:quick --
+admin-tv-channels.spec.ts`. Auf dev seither der Stand 072359f57 (`claude-fernsehen-paket-1-072359f`).
 Vor dem Einspielen lokal grün auf diesem Stand: `task gen:check`, `task server:check:fast`, `task server:lint`,
 `task web:check:fast`, `task android:check:fast` (alle mit `BASE=ea35df682`); kein `task ci`.
 
