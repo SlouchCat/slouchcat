@@ -144,12 +144,13 @@ func (s *server) UpdateProfile(ctx context.Context, req gen.UpdateProfileRequest
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
-	if err := s.recheckStreams(ctx); err != nil {
-		return s.problem(ctx, err), nil
-	}
-	// A switched-off TV right ends the profile's TV streams at once (concept 31 section 14).
+	// A switched-off TV right ends the profile's TV streams at once (concept 31 section 14). It only
+	// touches the live service's memory and comes first, so a failed recheck cannot skip it.
 	if s.opts.Live != nil && !p.LiveTV {
 		s.opts.Live.EndProfile(ctx, p.ID)
+	}
+	if err := s.recheckStreams(ctx); err != nil {
+		return s.problem(ctx, err), nil
 	}
 	return gen.UpdateProfile200JSONResponse(toProfile(p)), nil
 }
