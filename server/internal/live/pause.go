@@ -133,6 +133,46 @@ func wholeSeconds(d time.Duration) int {
 	return int(math.Ceil(d.Seconds()))
 }
 
+// lostPause marks a pause of a player on a channel that the server ended on its own (no sign of
+// life, stale, played out, the viewer ended). Until the device takes it as lost («live», «playing»,
+// a new stream of an app) or for pauseBeat, «paused» answers live with the end of the pause instead
+// of starting a new one at a position the device left long ago: a device in a pause sends a sign of
+// life at least once per pauseBeat, so a «paused» within it is one.
+type lostPause struct {
+	chID int64
+	end  string
+	at   time.Time
+}
+
+// takeLost returns and removes the mark of the player on the channel, if it is recent.
+func (s *Service) takeLost(pk playerKey, channelID int64) (lostPause, bool) {
+	s.pmu.Lock()
+	defer s.pmu.Unlock()
+	l, ok := s.lost[pk]
+	delete(s.lost, pk)
+	return l, ok && l.chID == channelID && s.now().Sub(l.at) < pauseBeat
+}
+
+// markLost marks a pause the server ended on its own and drops the marks older than pauseBeat.
+func (s *Service) markLost(p *livePause, end string) {
+	now := s.now()
+	s.pmu.Lock()
+	defer s.pmu.Unlock()
+	for k, l := range s.lost {
+		if now.Sub(l.at) >= pauseBeat {
+			delete(s.lost, k)
+		}
+	}
+	s.lost[p.key] = lostPause{chID: p.who.channelID, end: end, at: now}
+}
+
+// forgetLost removes the mark of the player: the device took its pause as lost.
+func (s *Service) forgetLost(pk playerKey) {
+	s.pmu.Lock()
+	delete(s.lost, pk)
+	s.pmu.Unlock()
+}
+
 // appFetch is a running stream of an app, registered for setLivePause: kick ends its running
 // phase (live, paused or behind), so it decides anew.
 type appFetch struct {
@@ -237,17 +277,24 @@ func (s *Service) SetPause(ctx context.Context, r *http.Request, session model.S
 	live := model.LivePause{State: model.LivePauseLive}
 	switch want {
 	case model.LivePauseLive:
+		s.forgetLost(pk)
 		if p != nil {
 			s.endPause(p, pauseEndLive)
 		}
 		return live, nil
 	case model.LivePausePlaying:
+		s.forgetLost(pk)
 		if p == nil {
 			return live, nil
 		}
 		s.setPauseState(p, model.LivePauseBehind)
 	default:
 		if p == nil {
+			// A sign of life of a pause the server ended: it is lost, not a new pause.
+			if l, ok := s.takeLost(pk, ch.id); ok {
+				live.End = l.end
+				return live, nil
+			}
 			if p, err = s.newPause(ctx, session, pk, ch, f, b); err != nil {
 				return model.LivePause{}, err
 			}
@@ -413,7 +460,11 @@ func (s *Service) endPause(p *livePause, why string) <-chan struct{} {
 	}
 	close(p.gone)
 	cancel, done, held := p.tapCancel, p.tapDone, p.end == ""
+	started, end := p.tapping, p.end
 	p.mu.Unlock()
+	if started && why != pauseEndLive && why != pauseEndChannel {
+		s.markLost(p, end)
+	}
 	p.once.Do(func() { close(p.started) })
 	if cancel != nil {
 		cancel()

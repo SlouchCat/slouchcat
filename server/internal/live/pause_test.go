@@ -656,3 +656,71 @@ func TestPauseBrowserWithoutSignOfLife(t *testing.T) {
 		}
 	})
 }
+
+// TestPauseLostAnswersLive (D6, D8): a browser whose pause the server ended (here stale: stopped
+// and paused longer than its most minutes) and that loaded a live playlist meanwhile sends
+// «paused» as its sign of life. The answer is live with the end of the pause, not a new pause at a
+// position the device left long ago; after «live» the next «paused» is a new pause.
+func TestPauseLostAnswersLive(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		e := newPauseEnv(t, WithCompat(run.start))
+		e.setPauseMax(2 * time.Second)
+		viewer := viewerSession(1, 1, 10)
+		if _, err := e.hlsCall(viewer, e.ch, "tab", "index.m3u8"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.setPause(viewer, e.ch, "tab", model.LivePausePaused); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(6 * time.Second)
+		settle()
+		if e.s.pauseOf(playerKey{1, "tab"}, e.ch) != nil {
+			t.Fatal("the stale pause lives")
+		}
+		if _, err := e.hlsCall(viewer, e.ch, "tab", "index.m3u8"); err != nil { // the player reloads
+			t.Fatal(err)
+		}
+		p, err := e.setPause(viewer, e.ch, "tab", model.LivePausePaused)
+		if err != nil || p.State != model.LivePauseLive || p.End != model.LivePauseEndFull {
+			t.Fatalf("sign of life of a lost pause: %+v %v", p, err)
+		}
+		settle()
+		if got := e.spools(); len(got) != 0 {
+			t.Fatalf("a new pause after the lost one: %v", got)
+		}
+		if _, err := e.setPause(viewer, e.ch, "tab", model.LivePauseLive); err != nil {
+			t.Fatal(err)
+		}
+		if p, err := e.setPause(viewer, e.ch, "tab", model.LivePausePaused); err != nil || p.State != model.LivePausePaused {
+			t.Fatalf("a pause after live: %+v %v", p, err)
+		}
+	})
+}
+
+// TestPauseLostApp (D6): an app whose pause ended without a sign of life gets 404 on «paused»
+// while it has no stream; a new stream is live and pauses anew.
+func TestPauseLostApp(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newPauseEnv(t)
+		e.seedViewer()
+		viewer := viewerSession(1, 1, 10)
+		f := e.fetch(viewer, e.ch, playerHeader, "phone")
+		f.waitData(t)
+		if _, err := e.setPause(viewer, e.ch, "phone", model.LivePausePaused); err != nil {
+			t.Fatal(err)
+		}
+		f.stop(t)
+		time.Sleep(pauseBeat + time.Second)
+		settle()
+		if _, err := e.setPause(viewer, e.ch, "phone", model.LivePausePaused); !isNotFound(err) {
+			t.Fatalf("without a stream: %v", err)
+		}
+		g := e.fetch(viewer, e.ch, playerHeader, "phone")
+		g.waitData(t)
+		if p, err := e.setPause(viewer, e.ch, "phone", model.LivePausePaused); err != nil || p.State != model.LivePausePaused {
+			t.Fatalf("a pause on the new stream: %+v %v", p, err)
+		}
+		g.stop(t)
+	})
+}

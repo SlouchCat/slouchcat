@@ -195,8 +195,10 @@ type Service struct {
 	// pmu guards the pauses by player (package 11, pause.go), the running streams of the apps that
 	// a pause can take over, the most stream time of a new pause (live.pause_minutes; 0: off) and
 	// whether Stop ended them. Lock order: vmu and hmu before pmu, pmu before a pause's mu.
+	// lost marks the pauses the server ended on its own, until the device took them as lost.
 	pmu          sync.Mutex
 	pauses       map[playerKey]*livePause
+	lost         map[playerKey]lostPause
 	fetches      map[playerKey]*appFetch
 	pauseMax     time.Duration
 	pauseStopped bool
@@ -219,7 +221,7 @@ func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service 
 	s := &Service{db: db, keys: keys, log: log, now: time.Now, lookup: grants.DefaultLookup,
 		srcs: map[int64]*sourceRT{}, chans: map[int64]*chanRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
 		convs: map[convKey]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, counts: map[int64]*chanCounts{}, checks: map[int64]bool{}, guideFail: map[int64]guideFailure{}, linger: lingerDefault, maxWarm: maxWarmDefault, zapping: zapBoth,
-		pauses: map[playerKey]*livePause{}, fetches: map[playerKey]*appFetch{}, pauseMax: pauseMinutesDef * time.Minute}
+		pauses: map[playerKey]*livePause{}, lost: map[playerKey]lostPause{}, fetches: map[playerKey]*appFetch{}, pauseMax: pauseMinutesDef * time.Minute}
 	for _, o := range opts {
 		o(&s.o)
 	}
