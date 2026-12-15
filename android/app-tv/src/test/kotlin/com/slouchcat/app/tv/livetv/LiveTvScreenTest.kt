@@ -2,7 +2,13 @@ package com.slouchcat.app.tv.livetv
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.slouchcat.app.tv.audio.AudioFeature
 import com.slouchcat.app.tv.audio.AudioForeground
@@ -21,6 +27,12 @@ import com.slouchcat.core.api.ApiResult
 import androidx.compose.ui.input.key.Key
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelList
+import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
+import com.slouchcat.core.player.LiveGuideTimes
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import com.slouchcat.core.browse.testing.FakeHome
 import com.slouchcat.core.browse.testing.FakeRadio
 import com.slouchcat.core.browse.testing.sessionInfo
@@ -457,6 +469,65 @@ class LiveTvScreenTest {
         compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertIsDisplayed()
         remote.assertFocused("Das Erste")
         remote.assertEveryControlReachable()
+    }
+
+    private fun brief(title: String, start: Instant, end: Instant) =
+        LiveProgrammeBrief(title, start.atOffset(ZoneOffset.UTC), end.atOffset(ZoneOffset.UTC))
+
+    private fun time(at: Instant) = LiveGuideTimes.time(at, ZoneId.systemDefault(), compose.activity.resources.configuration.locales[0])
+
+    /**
+     * The frame of the video player (decision of 15 December 2026, variant A, «Nur Aussehen»): the
+     * programme now below the name, «Endet um» beside the time, the course between start and end,
+     * «Danach» at the bottom; nothing in it takes the focus or acts, the picture keeps the focus.
+     */
+    @Test
+    fun theOverlayWearsTheFrameOfTheVideoPlayerAndTakesNoFocus() {
+        val now = Instant.now()
+        val start = now.minus(Duration.ofMinutes(20))
+        val end = now.plus(Duration.ofMinutes(40))
+        val later = end.plus(Duration.ofMinutes(90))
+        channels = list(channel(3, "Das Erste", 1).copy(now = brief("Tagesschau", start, end), next = brief("Krimi", end, later)), channel(5, "ZDF", 2))
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        val frame = hasAnyAncestor(hasTestTag(LiveTvKeys.OVERLAY))
+        val separator = s(R.string.format_separator)
+        compose.onNode(hasText(s(R.string.liveTv_now) + separator + "Tagesschau") and frame, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasText(s(R.string.tv_player_endsAt, time(end))) and frame, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasText(time(start)) and frame, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasText(time(end)) and frame, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasText(s(R.string.liveTv_next) + separator + time(end) + separator + "Krimi") and frame, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasContentDescription(s(R.string.liveTv_progress, "Tagesschau")) and frame, useUnmergedTree = true).assertIsDisplayed()
+        // No button, nothing focusable, no seeking: the keys of 11.5 stay the only way to act.
+        val acting = SemanticsMatcher("acts or takes the focus") { node ->
+            SemanticsProperties.Focused in node.config || SemanticsActions.OnClick in node.config || SemanticsActions.SetProgress in node.config
+        }
+        assertTrue(compose.onAllNodes(acting and frame, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        remote.assertFocused("Das Erste")
+        // Behind live the course shows where the picture stands: short of the live edge.
+        server.behindMs = 252_000
+        remote.press(Key.MediaPlayPause)
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_paused))
+        val course = compose.onNode(hasContentDescription(s(R.string.liveTv_progress, "Tagesschau")) and frame, useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+        val edge = Duration.between(start, Instant.now()).toMillis().toFloat() / Duration.between(start, end).toMillis()
+        assertTrue("course $course, edge $edge", course < edge - 0.05f)
+        remote.assertFocused("Das Erste")
+    }
+
+    /** Without programme data the bottom line says so, and the clock has no «Endet um». */
+    @Test
+    fun withoutDataTheOverlaySaysSo() {
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        val frame = hasAnyAncestor(hasTestTag(LiveTvKeys.OVERLAY))
+        compose.onNode(hasText(s(R.string.liveTv_noGuide)) and frame, useUnmergedTree = true).assertIsDisplayed()
+        assertTrue(compose.onAllNodes(hasTestTag(LiveTvProgrammeKeys.PROGRESS) and frame, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
     }
 
     @Test

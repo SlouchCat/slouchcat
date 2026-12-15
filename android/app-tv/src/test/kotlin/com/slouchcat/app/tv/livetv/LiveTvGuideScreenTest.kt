@@ -156,7 +156,10 @@ class LiveTvGuideScreenTest {
         openTv()
         val overlay = hasAnyAncestor(hasTestTag(LiveTvKeys.OVERLAY))
         pages.waitFor(s(R.string.liveTv_now) + s(R.string.format_separator) + "Tagesschau")
-        compose.onNode(hasText(s(R.string.liveTv_times, time("2026-12-11T19:30:00Z"), time("2026-12-11T20:00:00Z"))) and overlay, useUnmergedTree = true).assertIsDisplayed()
+        // The frame of the video player: start and end below the course, the end also as «Endet um» beside the time.
+        compose.onNode(hasText(time("2026-12-11T19:30:00Z")) and overlay, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasText(time("2026-12-11T20:00:00Z")) and overlay, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasText(s(R.string.tv_player_endsAt, time("2026-12-11T20:00:00Z"))) and overlay, useUnmergedTree = true).assertIsDisplayed()
         compose.onNode(hasTestTag(LiveTvProgrammeKeys.PROGRESS) and overlay, useUnmergedTree = true).assertIsDisplayed()
         compose.onNode(hasTestTag(LiveTvProgrammeKeys.NEXT) and overlay, useUnmergedTree = true).assertIsDisplayed()
         pages.waitFor(s(R.string.liveTv_next) + s(R.string.format_separator) + time("2026-12-11T20:00:00Z") + s(R.string.format_separator) + "Krimi")

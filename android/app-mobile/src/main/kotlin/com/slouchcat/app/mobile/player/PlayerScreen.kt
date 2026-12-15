@@ -8,7 +8,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -57,8 +54,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -67,7 +62,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -273,23 +267,13 @@ private fun Controls(
     thumbnail: @Composable (TrickplayTile, Modifier) -> Unit,
     poke: () -> Unit,
 ) {
-    val c = SlouchcatTheme.colors
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(0f to c.scrim, 0.3f to c.scrim.copy(alpha = 0f), 0.6f to c.scrim.copy(alpha = 0f), 1f to c.scrim)),
-    ) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            TopRow(state, events, onInfo = { onSheet(PlayerSheet.Info) })
-            Spacer(Modifier.weight(1f))
-            BottomBar(state, events, dragging, onDrag, onSheet, thumbnail)
-        }
-        if (!busy) {
-            Row(
-                Modifier.align(Alignment.Center),
-                horizontalArrangement = Arrangement.spacedBy(56.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+    PlayerFrame(
+        top = { TopRow(state, events, onInfo = { onSheet(PlayerSheet.Info) }) },
+        bottom = { BottomBar(state, events, dragging, onDrag, onSheet, thumbnail) },
+        center = if (busy) {
+            null
+        } else {
+            {
                 JumpButton(back = true) {
                     events.onSeekBy(-JUMP_MS)
                     poke()
@@ -303,71 +287,34 @@ private fun Controls(
                     poke()
                 }
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
 private fun TopRow(state: PlayerState, events: PlayerEvents, onInfo: () -> Unit) {
     val c = SlouchcatTheme.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    PlayerTopRow(
+        stringResource(R.string.app_player_close),
+        events::onBack,
+        actions = { if (state.info != null) SlouchcatIconButton(SlouchcatIcon.Info, stringResource(R.string.app_player_infoButton), onInfo) },
     ) {
-        SlouchcatIconButton(SlouchcatIcon.Back, stringResource(R.string.app_player_close), events::onBack)
-        Column(Modifier.weight(1f)) {
-            state.item?.let { item ->
-                Text(titleLine(item), style = SlouchcatType.strong.copy(fontSize = 17.sp), color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                subtitleLine(item, state.durationMs)?.let { Text(it, style = SlouchcatType.caption, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            }
+        state.item?.let { item ->
+            Text(titleLine(item), style = PlayerTitleStyle, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
+            subtitleLine(item, state.durationMs)?.let { Text(it, style = SlouchcatType.caption, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
-        if (state.info != null) SlouchcatIconButton(SlouchcatIcon.Info, stringResource(R.string.app_player_infoButton), onInfo)
     }
 }
 
 @Composable
 private fun JumpButton(back: Boolean, onClick: () -> Unit) {
-    val c = SlouchcatTheme.colors
-    Box(
-        Modifier
-            .size(64.dp)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        SlouchcatIconImage(
-            if (back) SlouchcatIcon.Rew else SlouchcatIcon.Fwd,
-            contentDescription = stringResource(if (back) R.string.player_chrome_back10 else R.string.player_chrome_forward10),
-            size = 34.dp,
-            tint = c.tx,
-        )
-        // The number inside the arrow (`.vp-jump span`); the icon's description says it already.
-        Text(stringResource(R.string.app_player_jumpSeconds, JUMP_SECONDS.toString()), style = SlouchcatType.badge.copy(fontSize = 11.sp, fontWeight = FontWeight.ExtraBold), color = c.tx, modifier = Modifier.padding(top = 4.dp).clearAndSetSemantics {})
-    }
-}
-
-@Composable
-private fun PlayPause(playing: Boolean, onClick: () -> Unit) {
-    val c = SlouchcatTheme.colors
-    Box(
-        Modifier
-            .size(84.dp)
-            .clip(CircleShape)
-            .background(c.bg.copy(alpha = 0.55f))
-            .border(BorderStroke(1.dp, c.frame), CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        SlouchcatIconImage(
-            if (playing) SlouchcatIcon.Pause else SlouchcatIcon.Play,
-            contentDescription = stringResource(if (playing) R.string.player_pause else R.string.player_play),
-            size = 40.dp,
-            tint = c.tx,
-        )
-    }
+    // The number inside the arrow (`.vp-jump span`); the icon's description says it already.
+    TransportButton(
+        if (back) SlouchcatIcon.Rew else SlouchcatIcon.Fwd,
+        stringResource(if (back) R.string.player_chrome_back10 else R.string.player_chrome_forward10),
+        onClick,
+        inside = stringResource(R.string.app_player_jumpSeconds, JUMP_SECONDS.toString()),
+    )
 }
 
 @Composable
@@ -403,25 +350,6 @@ private fun BottomBar(
                 SlouchcatIconButton(SlouchcatIcon.Next, stringResource(R.string.player_chrome_nextEpisode), events::onNext, enabled = state.next != null, tint = c.tx)
             }
         }
-    }
-}
-
-/** A tool of the bar (`.vp-tool`): icon and word. */
-@Composable
-private fun Tool(icon: SlouchcatIcon, label: String, on: Boolean, onClick: () -> Unit) {
-    val c = SlouchcatTheme.colors
-    val color = if (on) c.accent else c.tx2
-    Row(
-        Modifier
-            .defaultMinSize(minHeight = 48.dp, minWidth = 48.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(start = 12.dp, end = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        SlouchcatIconImage(icon, contentDescription = null, size = 22.dp, tint = color)
-        Text(label, style = SlouchcatType.label.copy(fontSize = 14.sp), color = color, maxLines = 1)
     }
 }
 
@@ -481,9 +409,7 @@ private fun SeekBar(
             },
         contentAlignment = Alignment.CenterStart,
     ) {
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.tx.copy(alpha = 0.28f)))
-        Box(Modifier.fillMaxWidth(buffered.coerceAtLeast(played)).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.tx.copy(alpha = 0.45f)))
-        Box(Modifier.fillMaxWidth(played).height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.accent))
+        SeekRails(played, buffered)
         // Chapter marks: a short gap in the rail at each chapter start but the first.
         state.chapters.filter { it.startMs > 0 && it.startMs < duration }.forEach { chapter ->
             val x = with(density) { (width * chapter.startMs / duration).toDp() }
@@ -530,11 +456,6 @@ private fun SeekBar(
             }
         }
     }
-}
-
-@Composable
-private fun SkipButton(label: String, onClick: () -> Unit) {
-    SlouchcatButton(label, onClick = onClick, kind = ButtonKind.Secondary, trailingIcon = SlouchcatIcon.Next)
 }
 
 /** `.vp-next`: the still of the next episode with the ring, the countdown, «Jetzt abspielen» and «Abbrechen». */

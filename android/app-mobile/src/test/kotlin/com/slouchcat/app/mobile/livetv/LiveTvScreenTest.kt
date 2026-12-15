@@ -6,7 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -15,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.percentOffset
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
@@ -77,13 +81,18 @@ class LiveTvScreenTest {
 
     private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
+    /** A control by its name: an icon button names it in its description, a tool of the frame in its word. */
+    private fun button(label: String) = compose.onNode((hasText(label) or hasContentDescription(label)) and hasClickAction())
+
+    private fun noButton(label: String) = compose.onAllNodes((hasText(label) or hasContentDescription(label)) and hasClickAction()).fetchSemanticsNodes().isEmpty()
+
     private fun pictureAndList() {
         show(readyUi())
         compose.onNodeWithTag(LiveTvKeys.PICTURE).assertIsDisplayed()
         compose.onNodeWithTag(LiveTvListKeys.LIST).assertIsDisplayed()
         compose.onNodeWithText(s(R.string.liveTv_live)).assertIsDisplayed()
         // Hochkant the list stands below the picture: no button for it.
-        assertTrue(compose.onAllNodes(hasContentDescription(s(R.string.liveTv_channelList))).fetchSemanticsNodes().isEmpty())
+        assertTrue(noButton(s(R.string.liveTv_channelList)))
         compose.assertEveryControlLabelledAndTappable()
         compose.onNodeWithContentDescription(s(R.string.liveTv_nextChannel)).performClick()
         compose.onNodeWithContentDescription(s(R.string.liveTv_previousChannel)).performClick()
@@ -107,18 +116,20 @@ class LiveTvScreenTest {
         assertTrue(!exists(LiveTvListKeys.LIST))
         compose.assertEveryControlLabelledAndTappable()
         compose.onNodeWithTag(LiveTvKeys.PICTURE).performTouchInput { swipeUp() }
-        // The list opens in a panel over the picture; the system's Back closes it first.
-        compose.onNodeWithContentDescription(s(R.string.liveTv_channelList)).performClick()
+        // The list opens in a panel over the picture, and the frame steps back; the system's Back closes it first.
+        button(s(R.string.liveTv_channelList)).performClick()
         compose.onNodeWithTag(LiveTvKeys.PANEL).assertIsDisplayed()
+        assertTrue(!exists(LiveTvKeys.OVERLAY))
         compose.assertEveryControlLabelledAndTappable()
         back()
         compose.waitForIdle()
         assertTrue(!exists(LiveTvKeys.PANEL))
+        assertTrue(exists(LiveTvKeys.OVERLAY))
         // A line plays its channel and closes the panel; «Schliessen» closes it, too.
-        compose.onNodeWithContentDescription(s(R.string.liveTv_channelList)).performClick()
+        button(s(R.string.liveTv_channelList)).performClick()
         compose.onNodeWithText("n-tv").performClick()
         assertTrue(!exists(LiveTvKeys.PANEL))
-        compose.onNodeWithContentDescription(s(R.string.liveTv_channelList)).performClick()
+        button(s(R.string.liveTv_channelList)).performClick()
         compose.onNodeWithContentDescription(s(R.string.common_close)).performClick()
         assertTrue(!exists(LiveTvKeys.PANEL))
         compose.onNodeWithContentDescription(s(R.string.common_back)).performClick()
@@ -145,13 +156,18 @@ class LiveTvScreenTest {
         assertTrue(exists(LiveTvKeys.OVERLAY))
         compose.mainClock.advanceTimeBy(OVERLAY_MS + FRAME)
         assertTrue(!exists(LiveTvKeys.OVERLAY))
-        compose.onNodeWithTag(LiveTvKeys.PICTURE).performClick()
+        // The frame fades out as the video player's does; then nothing of it is left on the picture.
+        compose.mainClock.advanceTimeBy(FADE)
+        assertTrue(noButton(s(R.string.liveTv_pause)))
+        // A tap on the picture beside the buttons of the middle row brings it back.
+        compose.onNodeWithTag(LiveTvKeys.PICTURE).performTouchInput { click(percentOffset(0.05f, 0.5f)) }
         frame()
         assertTrue(exists(LiveTvKeys.OVERLAY))
         // A second tap hides it again.
-        compose.onNodeWithTag(LiveTvKeys.PICTURE).performClick()
+        compose.onNodeWithTag(LiveTvKeys.PICTURE).performTouchInput { click(percentOffset(0.05f, 0.5f)) }
         frame()
         assertTrue(!exists(LiveTvKeys.OVERLAY))
+        assertTrue(events.calls.isEmpty())
     }
 
     @Test @Config(qualifiers = PHONE)
@@ -440,14 +456,22 @@ class LiveTvScreenTest {
         val separator = s(R.string.format_separator)
         val now = s(R.string.liveTv_now) + separator + "Tagesschau" + separator + s(R.string.liveTv_times, time("2026-12-11T19:30:00Z"), time("2026-12-11T20:00:00Z"))
         val next = s(R.string.liveTv_next) + separator + time("2026-12-11T20:00:00Z") + separator + "Krimi"
-        val overlayAndList = if (exists(LiveTvListKeys.LIST)) 2 else 1
-        assertEquals(overlayAndList, compose.onAllNodes(hasText(now), useUnmergedTree = true).fetchSemanticsNodes().size)
-        assertEquals(overlayAndList, compose.onAllNodes(hasText(next), useUnmergedTree = true).fetchSemanticsNodes().size)
-        assertEquals(overlayAndList, compose.onAllNodes(hasContentDescription(s(R.string.liveTv_progress, "Tagesschau")), useUnmergedTree = true).fetchSemanticsNodes().size)
-        // The list and the overlay do not say «Keine Programmdaten» for ZDF and n-tv: they say nothing.
+        val list = if (exists(LiveTvListKeys.LIST)) 1 else 0
+        // The frame (variant A): «Jetzt · Tagesschau» below the name, start and end beside the course, «Danach» below it.
+        val frame = hasAnyAncestor(hasTestTag(LiveTvKeys.OVERLAY))
+        compose.onNode(hasText(s(R.string.liveTv_now) + separator + "Tagesschau") and frame, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasText(time("2026-12-11T19:30:00Z")) and frame, useUnmergedTree = true).assertIsDisplayed()
+        compose.onNode(hasText(time("2026-12-11T20:00:00Z")) and frame, useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(list, compose.onAllNodes(hasText(now), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(list + 1, compose.onAllNodes(hasText(next), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(list + 1, compose.onAllNodes(hasContentDescription(s(R.string.liveTv_progress, "Tagesschau")), useUnmergedTree = true).fetchSemanticsNodes().size)
+        // The course is no seek bar: nothing to drag, nothing to tap.
+        val course = compose.onNode(hasContentDescription(s(R.string.liveTv_progress, "Tagesschau")) and frame, useUnmergedTree = true).fetchSemanticsNode().config
+        assertTrue(SemanticsActions.SetProgress !in course && SemanticsActions.OnClick !in course)
+        // The list and the frame do not say «Keine Programmdaten» for ZDF and n-tv: they say nothing.
         assertTrue(none(s(R.string.liveTv_noGuide)))
         compose.assertEveryControlLabelledAndTappable()
-        compose.onNodeWithContentDescription(s(R.string.liveTv_guide)).performClick()
+        button(s(R.string.liveTv_guide)).performClick()
         assertEquals(listOf("guide"), events.calls)
     }
 
@@ -483,7 +507,7 @@ class LiveTvScreenTest {
         compose.setContent {
             SlouchcatTheme { LiveTvScreen(readyUi(), events, surface = {}, CLOCK, logo = { null }, guide, guideEvents, screenReader = true) }
         }
-        compose.onNodeWithContentDescription(s(R.string.liveTv_channelList)).performClick()
+        button(s(R.string.liveTv_channelList)).performClick()
         compose.onNode(hasContentDescription(s(R.string.liveTv_guide)) and hasAnyAncestor(hasTestTag(LiveTvKeys.PANEL))).performClick()
         guide = ready
         compose.waitForIdle()
@@ -505,7 +529,7 @@ class LiveTvScreenTest {
     private fun audio() {
         show(readyUi().copy(audio = listOf(LiveAudioTrack("de", null, 2, selected = true), LiveAudioTrack("en", "Original", 6))))
         compose.assertEveryControlLabelledAndTappable()
-        compose.onNodeWithContentDescription(s(R.string.liveTv_audioTrack)).performClick()
+        button(s(R.string.liveTv_audioTrack)).performClick()
         compose.waitForIdle()
         compose.onNode(hasText(Locale.GERMAN.getDisplayLanguage(Locale.ENGLISH))).assertIsSelected()
         compose.onNode(hasText(Locale.ENGLISH.getDisplayLanguage(Locale.ENGLISH))).performClick()
@@ -523,10 +547,13 @@ class LiveTvScreenTest {
     @Test @Config(qualifiers = PHONE)
     fun oneSoundTrackOffersNoChoice() {
         show(readyUi().copy(audio = listOf(LiveAudioTrack("de", null, 2, selected = true))))
-        assertTrue(compose.onAllNodes(hasContentDescription(s(R.string.liveTv_audioTrack))).fetchSemanticsNodes().isEmpty())
+        assertTrue(noButton(s(R.string.liveTv_audioTrack)))
     }
 
     private companion object {
         const val FRAME = 100L
+
+        /** Longer than the video player's fade (Compose's default `fadeOut`). */
+        const val FADE = 1_000L
     }
 }
