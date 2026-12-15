@@ -448,9 +448,9 @@ test('volume and mute in the bar, `m`, and the slider keeps its arrows @keyboard
 // without a stream (B.32): Tab walks every control of the frame in its order, with a ring, at
 // desktop and at phone width (the film's phone layout: the options at the top right, previous and
 // next in the middle); the pause button is disabled without a picture and so not a Tab stop. The
-// full-screen button and `f` switch full screen as in the library player. While the channel list
-// lies over the picture the frame steps back and is out of reach; Escape closes the list, then the
-// overlay, then leaves.
+// full-screen button and `f` switch full screen as in the library player, and focus that enters
+// the faded frame shows it. While the channel list lies over the picture the frame steps back and
+// is out of reach; Escape closes the list, then the overlay, then leaves.
 test('the frame of the library player: every control by Tab, full screen, the list in front @keyboard', async ({
   page,
   owner,
@@ -491,6 +491,15 @@ test('the frame of the library player: every control by Tab, full screen, the li
       'Senderliste',
       'Programmführer',
     ]);
+
+    // Focus moved by code into the faded frame shows it, as the library player's controls on any
+    // focus.
+    await resetFocus(page);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-overlay="hidden"]')).toBeVisible();
+    await page.getByRole('button', { name: 'Programmführer' }).focus();
+    await expect(page.locator('[data-overlay="shown"]')).toBeVisible();
+    await expectVisibleFocus(page);
 
     // Full screen: the button, then `f`, as in the library player.
     const fullscreen = page.getByRole('button', { name: 'Vollbild', exact: true });

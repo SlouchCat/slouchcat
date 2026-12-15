@@ -1,7 +1,7 @@
 import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
-import { Button, Icon } from '@/ui';
+import { Button, Icon, VisuallyHidden } from '@/ui';
 import type { PlayerChromeLayout } from '@/ui/aria';
 import { VolumeControl } from '@/ui/aria';
 import { ChannelLogo, useProgrammeTimes } from './NowNext';
@@ -56,6 +56,8 @@ interface LiveFrameProps {
   onOpenList: () => void;
   onOpenGuide: () => void;
   onToggleFullscreen: () => void;
+  /** The focus entered the frame: it shows, as the film's controls do on any focus. */
+  onFocus: () => void;
 }
 
 /**
@@ -128,6 +130,7 @@ export function LiveFrame({
   onOpenList,
   onOpenGuide,
   onToggleFullscreen,
+  onFocus,
 }: LiveFrameProps) {
   const { t, i18n } = useTranslation();
   const times = useProgrammeTimes();
@@ -248,6 +251,7 @@ export function LiveFrame({
       data-hidden={hidden || undefined}
       data-layout={layout}
       inert={inert}
+      onFocus={onFocus}
     >
       <div className={styles.frameTop}>
         <Button
@@ -271,8 +275,10 @@ export function LiveFrame({
               <ChannelLogo channel={channel} />
               <span className={styles.channelName}>{channel.name}</span>
               {lag !== null ? (
-                <span className={styles.lag} aria-label={t('liveTv.behindLive', { time: lag })}>
-                  {t('liveTv.lag', { time: lag })}
+                // «−4:12» on screen, «4:12 hinter Live» for screen readers.
+                <span className={styles.lag}>
+                  <span aria-hidden="true">{t('liveTv.lag', { time: lag })}</span>
+                  <VisuallyHidden>{t('liveTv.behindLive', { time: lag })}</VisuallyHidden>
                 </span>
               ) : (
                 playing && <span className={styles.live}>{t('liveTv.live')}</span>

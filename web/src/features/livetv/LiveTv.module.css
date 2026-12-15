@@ -178,10 +178,13 @@
   list-style: none;
 }
 
+/* The direct entry: under the frame's top row (back, full screen; on a phone the options), so it
+   covers no button, and over the frame's scrim. */
 .digits {
   position: absolute;
-  inset-block-start: var(--sc-space-6);
+  inset-block-start: calc(var(--sc-space-4) + var(--sc-size-control-height) + var(--sc-space-2));
   inset-inline-end: var(--page-gutter);
+  z-index: var(--sc-z-raised);
   padding: var(--sc-space-2) var(--sc-space-4);
   border-radius: var(--sc-radius-md);
   background-color: var(--sc-color-bg-overlay);
@@ -290,8 +293,16 @@
   min-height: var(--sc-size-control-height);
 }
 
+/* Empty, the row takes no room but stays rendered: its status line is a live region that must be
+   there before its text, or screen readers stay silent. */
 .frameState[data-empty] {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* «Danach» on the left, the times of the programme now on the right, above its progress. */
@@ -429,6 +440,14 @@
   padding-inline: 0;
 }
 
+/* On a phone the channel's heading has a line of its own under the options: the entry goes below
+   it. */
+.player[data-layout='phone'] .digits {
+  inset-block-start: calc(
+    var(--sc-space-4) + var(--sc-size-control-height) + var(--sc-space-16) + var(--sc-space-2)
+  );
+}
+
 /* On a phone the transport lies in the middle: a message stands above it. */
 .player[data-layout='phone'] .center {
   transform: translate(-50%, calc(-100% - var(--sc-size-control-height)));
@@ -509,10 +528,6 @@
   margin: 0;
   font-size: var(--sc-font-size-sm);
   font-weight: var(--sc-font-weight-semibold);
-}
-
-.pauseState:empty {
-  display: none;
 }
 
 /* ---------- now and next, logos (package 6) ---------- */
