@@ -67,7 +67,8 @@ func (e *env) insertMulticastList(slots int, formats []string) []int64 {
 // groups (a source of the kind multicast has a single channel and so no neighbours). A browser
 // on channel 5 keeps 4 and 6 warm with their conversions; stepping to 6 then needs no new
 // reception and no new conversion process for 6. Channel 7 has an MPEG-2 picture: its reception
-// is held, no conversion starts for it. All of it right after a start: the multicast channels of
+// is held, no conversion starts for it on a server without the encoding variant (with it,
+// TestHLSPictureNeighbours). All of it right after a start: the multicast channels of
 // the list are a multicast login without the hold of a provider login (5.6).
 func TestHLSNeighboursMulticastList(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -91,7 +92,7 @@ func TestHLSNeighboursMulticastList(t *testing.T) {
 			t.Fatalf("conversions %s, want those of channels 4, 5 and 6", got)
 		}
 		e.s.mu.Lock()
-		rc, cv := e.s.recs[ch[5]], e.s.convs[ch[5]]
+		rc, cv := e.s.recs[ch[5]], e.s.convs[convKey{ch[5], pictureCopied}]
 		e.s.mu.Unlock()
 		starts := run.starts()
 		if _, err := e.hlsCall(viewer, ch[5], "tab", "index.m3u8"); err != nil {
@@ -99,7 +100,7 @@ func TestHLSNeighboursMulticastList(t *testing.T) {
 		}
 		settle()
 		e.s.mu.Lock()
-		sameRC, sameCV := e.s.recs[ch[5]] == rc, e.s.convs[ch[5]] == cv
+		sameRC, sameCV := e.s.recs[ch[5]] == rc, e.s.convs[convKey{ch[5], pictureCopied}] == cv
 		e.s.mu.Unlock()
 		if !sameRC || !sameCV || run.starts() != starts {
 			t.Fatalf("step to the neighbour: same reception %v, same conversion %v, %d new processes", sameRC, sameCV, run.starts()-starts)

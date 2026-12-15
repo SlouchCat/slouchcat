@@ -45,8 +45,8 @@ func decoders(r *http.Request) (names []string, has bool) {
 
 // pickForm decides the form of a fetch from the formats the device decodes and the formats of the
 // channel (table 11.4, plan B.23). A device that names nothing, or a channel whose formats are not
-// learned yet, gets the original. A picture the device does not decode is model.ErrLiveNotPlayable:
-// the server does not convert pictures (package 9). Sound it decodes in any of the channel's
+// learned yet, gets the original. A picture the device does not decode is model.ErrLiveNotPlayable
+// (a phone may get the picture encoded anew instead, appForm). Sound it decodes in any of the channel's
 // tracks plays as the original; otherwise the form «Kompatibel», if the device decodes AAC.
 func pickForm(device []string, has bool, channel []string) (form, error) {
 	if !has || channel == nil {
@@ -72,6 +72,61 @@ func pickForm(device []string, has bool, channel []string) (form, error) {
 		return formCompatible, nil
 	}
 	return 0, model.ErrLiveNotPlayable
+}
+
+// browserPicture decides the variant of the conversion a browser gets (21.3 B, decisions of 15
+// December 2026): an MPEG-2 picture is always encoded anew, HEVC when the browser does not name
+// hevc, H.264 when the reception knows the picture is interlaced; everything else is copied. A
+// picture that needs encoding when the server cannot encode is model.ErrLiveNotPlayable, except
+// interlaced H.264, which is then copied as before.
+func browserPicture(formats []string, sc scan, hevc, canEncode bool) (picture, error) {
+	switch pictureOf(formats) {
+	case "mpeg2":
+		if canEncode {
+			return pictureEncoded, nil
+		}
+		return 0, model.ErrLiveNotPlayable
+	case "hevc":
+		switch {
+		case hevc:
+			return pictureCopied, nil
+		case canEncode:
+			return pictureEncoded, nil
+		}
+		return 0, model.ErrLiveNotPlayable
+	case "h264":
+		if canEncode && sc == scanInterlaced {
+			return pictureEncoded, nil
+		}
+	}
+	return pictureCopied, nil
+}
+
+// mediaLocked returns what a viewer's choice of the variant rests on for channel c with reception
+// rc (nil: none): the formats the reception published, else the learned or stored ones, and the
+// reception's interlace (scanNone without a reception or before its first access point).
+func (s *Service) mediaLocked(c *channel, rc *reception) ([]string, scan) {
+	if rc == nil {
+		return s.formatsLocked(c), scanNone
+	}
+	formats, sc := rc.ring.media()
+	if formats == nil {
+		formats = s.formatsLocked(c)
+	}
+	return formats, sc
+}
+
+// appForm decides the form and the variant of a fetch of an app (11.4 with the decision «Browser
+// und Handy» of 15 December 2026): as pickForm, but a phone whose codecs do not name the channel's
+// picture gets the conversion with the picture encoded anew, if it names h264 and aac and the
+// server can encode. The TV is not affected (21.3): for it this is pickForm.
+func appForm(device []string, has bool, channel []string, phone, canEncode bool) (form, picture, error) {
+	f, err := pickForm(device, has, channel)
+	if p := pictureOf(channel); err != nil && phone && canEncode && p != "" && !slices.Contains(device, p) &&
+		slices.Contains(device, "h264") && slices.Contains(device, "aac") {
+		return formCompatible, pictureEncoded, nil
+	}
+	return f, pictureCopied, err
 }
 
 // formatsLocked returns the formats of a channel: learned since the catalog was loaded, else

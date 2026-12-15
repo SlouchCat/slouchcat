@@ -536,14 +536,18 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		live.WithQueue(queue), live.WithLogoRecoder(runner),
 		// «Nur im Heimnetz» (8.6): the device address after the trusted proxies.
 		live.WithTrustedProxies(cfg.TrustedProxies),
-		// The form «Kompatibel» (5.5): one ffmpeg per channel, only on pipes, in an empty folder.
+		// The form «Kompatibel» (5.5): one ffmpeg per channel and variant, only on pipes, in an
+		// empty folder. The variant with the picture encoded anew (package 9) runs on the detected
+		// backend, and only when that backend has its H.264 encoder.
 		live.WithCompat(func(ctx context.Context, in transcode.LiveCompatInput) (compat.Process, error) {
+			in.Caps = caps
 			p, err := runner.StartLiveCompat(ctx, in, liveWork, log)
 			if err != nil {
 				return nil, err
 			}
 			return p, nil
 		}),
+		live.WithPictureConversion(transcode.LiveCanEncode(caps)),
 		// HLS sources in fMP4 (5.3): ffmpeg only repacks, on pipes, in an empty folder.
 		live.WithRepack(func(ctx context.Context) (source.RepackProcess, error) {
 			p, err := runner.StartLiveRepack(ctx, liveWork, log)

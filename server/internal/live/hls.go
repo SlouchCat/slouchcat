@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -100,8 +101,9 @@ func (b *browser) firstSend(n int64) bool {
 }
 
 // ServeHLSPlaylist answers getLiveHlsPlaylist in the order of section 5.8: the 404 cases, the
-// requests of the player, the slots, the limits, the form (415 for a picture no browser decodes,
-// 409 live_conversions_busy), the reception. Before it answers it writes nothing.
+// requests of the player, the slots, the limits, the form (415 for a picture the browser cannot
+// decode and the server cannot encode, 409 live_conversions_busy), the reception. Before it answers
+// it writes nothing. The browser names in codecs whether it decodes HEVC (absent: it does not).
 func (s *Service) ServeHLSPlaylist(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64) error {
 	ch, err := s.admitChannel(r, session, channelID)
 	if err != nil {
@@ -109,7 +111,8 @@ func (s *Service) ServeHLSPlaylist(w http.ResponseWriter, r *http.Request, sessi
 	}
 	pk := playerOf(r, session)
 	ctx := r.Context()
-	b, err := s.browserFor(ctx, pk, ch, session)
+	dev, has := decoders(r)
+	b, err := s.browserFor(ctx, pk, ch, session, has && slices.Contains(dev, "hevc"))
 	if err != nil {
 		return ended(r, ctx, err)
 	}
@@ -198,8 +201,10 @@ func (s *Service) admitBrowser(r *http.Request, session model.Session, channelID
 // browser of the player on another channel ends (the newest request wins, 6.4). Only a request that
 // starts or switches counts toward the requests of the player (6.4 point 4, K31-S-07): the playlist
 // reloads of a running browser are no fetch of a channel, and a source with short groups of
-// pictures makes the browser reload several times a second.
-func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, session model.Session) (*browser, error) {
+// pictures makes the browser reload several times a second. The variant of the conversion
+// (browserPicture) is decided once the reception has its first access point, on its fresh formats
+// and interlace; before any reception only what the stored formats already refuse is refused.
+func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, session model.Session, hevc bool) (*browser, error) {
 	s.hmu.Lock()
 	cur := s.browsers[pk]
 	s.hmu.Unlock()
@@ -234,10 +239,12 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 	if err := s.checkLimits(ctx, session); err != nil {
 		return fail(err)
 	}
-	if pictureOf(s.formatsOf(ch)) == "mpeg2" { // no browser decodes it (11.4, [O] 21.3)
-		return fail(model.ErrLiveNotPlayable)
+	canEncode := s.canEncode()
+	pic, err := browserPicture(s.formatsOf(ch), scanNone, hevc, canEncode)
+	if err != nil {
+		return fail(err) // 415 before any reception (11.4)
 	}
-	if err := s.convertible(ch); err != nil {
+	if err := s.convertible(ch, pic); err != nil {
 		return fail(err)
 	}
 	orig, _, err := s.attach(ctx, ch, forViewer)
@@ -256,7 +263,16 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 		}
 		return fail(model.ErrLiveNoSignal)
 	}
-	out, conv, err := s.attachCompat(ctx, ch)
+	s.mu.Lock()
+	formats, sc := orig.r.media()
+	if formats == nil {
+		formats = s.formatsLocked(ch)
+	}
+	s.mu.Unlock()
+	if pic, err = browserPicture(formats, sc, hevc, canEncode); err != nil {
+		return fail(err)
+	}
+	out, conv, err := s.attachCompat(ctx, ch, pic)
 	if err != nil {
 		return fail(err)
 	}
@@ -269,7 +285,13 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 		hold()
 		return nil, model.ErrNotFound
 	}
-	convs := s.holdConversions(ch, ids)
+	convs := s.holdConversions(ch, ids, func(formats []string, sc scan) (picture, bool, bool) {
+		if canEncode && sc == scanNone && (formats == nil || pictureOf(formats) == "h264") {
+			return 0, false, true // interlace (or the picture) not known before the first access point
+		}
+		pic, err := browserPicture(formats, sc, hevc, canEncode)
+		return pic, err == nil, false
+	})
 	if !b.keep(func() { b.release = append(b.release, convs) }, nil) {
 		convs()
 		return nil, model.ErrNotFound

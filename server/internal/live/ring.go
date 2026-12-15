@@ -70,6 +70,36 @@ type ring struct {
 	// counts, if not nil, are the operating counters of its channel (17.3): generations and
 	// access points without an IDR picture in the last hour.
 	counts *chanCounts
+	// formats are the formats of the programme tables last seen (nil before the first PMT) and
+	// scan what the picture stream said about interlace at the last access point (package 9); in
+	// memory only, for the choice of the conversion's variant.
+	formats []string
+	scan    scan
+}
+
+// scan is what a reception knows about the interlace of its picture (package 9, 21.3).
+type scan int
+
+const (
+	scanNone        scan = iota // no access point yet
+	scanProgressive             // progressive, or not known at the access point (H.264 without the flag, HEVC, MPEG-2)
+	scanInterlaced              // H.264 whose SPS allows interlaced pictures
+)
+
+// scanOf maps ts.Checker.Interlaced at an access point: unknown counts as progressive.
+func scanOf(interlaced, known bool) scan {
+	if known && interlaced {
+		return scanInterlaced
+	}
+	return scanProgressive
+}
+
+// media returns the formats and the interlace the reception published (formats nil before the
+// first PMT, scanNone before the first access point).
+func (r *ring) media() ([]string, scan) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.formats, r.scan
 }
 
 func newRing() *ring {

@@ -77,10 +77,12 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 		return ended(r, ctx, err)
 	}
 	// The form per request (11.4, plan B.23): 415 and 409 live_conversions_busy before a reception.
+	// Only a phone may get the picture encoded anew; the TV keeps the forms of package 4 (21.3).
 	dev, has := decoders(r)
-	f, err := pickForm(dev, has, s.formatsOf(ch))
+	phone, canEncode := session.Kind == model.SessionApp, s.canEncode()
+	f, pic, err := appForm(dev, has, s.formatsOf(ch), phone, canEncode)
 	if err == nil && f == formCompatible {
-		err = s.convertible(ch)
+		err = s.convertible(ch, pic)
 	}
 	if err != nil {
 		return ended(r, ctx, err)
@@ -108,12 +110,20 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	defer s.holdNeighbours(ch, neighboursOf(r, cameFrom)...)()
 	out := v // the original viewer holds the reception the conversion reads
 	if f == formCompatible {
-		cv, _, err := s.attachCompat(ctx, ch)
+		cv, _, err := s.attachCompat(ctx, ch, pic)
 		if err != nil {
 			return ended(r, ctx, err)
 		}
 		defer cv.close()
-		defer s.holdConversions(ch, neighboursOf(r, cameFrom))()
+		// A neighbour is held in the variant this device would get there; interlace does not
+		// matter to an app (11.4). Otherwise the copying variant, as before, but none for an MPEG-2
+		// picture.
+		defer s.holdConversions(ch, neighboursOf(r, cameFrom), func(formats []string, _ scan) (picture, bool, bool) {
+			if _, pic, err := appForm(dev, has, formats, phone, canEncode); err == nil && pic == pictureEncoded {
+				return pictureEncoded, true, false
+			}
+			return pictureCopied, pictureOf(formats) != "mpeg2", false
+		})()
 		if err := cv.waitStart(ctx); err != nil {
 			return ended(r, ctx, model.ErrLiveNoSignal)
 		}
