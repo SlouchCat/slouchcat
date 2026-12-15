@@ -779,7 +779,10 @@ nur dann die Adresse des Geräts, wenn der Proxy als vertrauenswürdig eingetrag
 (`SLOUCHCAT_TRUSTED_PROXIES`). Kommt eine Anfrage erkennbar über einen Proxy, der nicht eingetragen ist, gilt das
 Gerät als **ausser Haus**, und die Übersicht meldet es: Sonst gälte jeder Zugriff von aussen als «zu Hause».
 Geräte, die auch zu Hause über einen fremden Proxy mit öffentlichem Namen zugreifen, gelten als ausser Haus; sie
-brauchen einen lokalen Namenseintrag oder die lokale Adresse (19.2).
+brauchen einen lokalen Namenseintrag oder die lokale Adresse (19.2). Ohne eigene Liste gelten Loopback und die
+Netze der eigenen Schnittstellen des Servers nicht als Heimnetz (Sicherheitsprüfung K31, 16. Dezember 2026): Hinter
+docker-proxy, rootless Docker, Podman oder Docker Desktop sieht der Server dort das Gateway statt des Geräts. Solche
+Installationen tragen ihre Heimnetze ein.
 
 Programmdaten bietet Init7 nicht als dokumentierte XMLTV-Adresse an [D Q23]. Für TV7 trägt der Administrator
 eine eigene XMLTV-Adresse ein (Abschnitt 13). Ein nicht dokumentiertes Backend fragt SlouchCat nicht ab.

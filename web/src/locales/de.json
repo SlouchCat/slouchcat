@@ -7313,7 +7313,7 @@
         "saved": "Die Einstellungen sind gespeichert.",
         "homeCard": "Heimnetz",
         "homeNetworks": "Netze des Heimnetzes",
-        "homeNetworksHelp": "Ein Netz pro Zeile. Geräte aus diesen Netzen gelten als zu Hause. Eine eingetragene Liste ersetzt die Vorgabe; leer gilt die Vorgabe: die privaten Bereiche 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 und fc00::/7, Loopback 127.0.0.0/8 und ::1/128, Link-local 169.254.0.0/16 und fe80::/10. Die öffentlichen IPv6-Präfixe des Heimnetzes zählen in beiden Fällen dazu.",
+        "homeNetworksHelp": "Ein Netz pro Zeile. Geräte aus diesen Netzen gelten als zu Hause. Eine eingetragene Liste ersetzt die Vorgabe; leer gilt die Vorgabe: die privaten Bereiche 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 und fc00::/7 und Link-local 169.254.0.0/16 und fe80::/10, ohne Loopback und ohne die Netze der eigenen Schnittstellen des Servers (etwa das Docker-Netz). Die öffentlichen IPv6-Präfixe des Heimnetzes zählen in beiden Fällen dazu.",
         "homeNetworksPlaceholder": "192.168.1.0/24",
         "homeNetworksInvalid": "Ein Eintrag ist kein Netz wie 192.168.1.0/24, oder es sind mehr als 64.",
         "pauseCard": "Pause",
