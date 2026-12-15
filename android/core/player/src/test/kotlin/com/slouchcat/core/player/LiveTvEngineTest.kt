@@ -22,6 +22,7 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -32,7 +33,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Concept 31, 5.7, 11.2 and 12.1: what the live TV engine makes of Media3's failures and of its reader's outcomes, and its one attempt. */
+/** Concept 31, 5.7, 11.2 and 12.1: what the live TV engine makes of Media3's failures its one attempt and the lag the server names. */
 @androidx.annotation.OptIn(UnstableApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -92,7 +93,7 @@ class LiveTvEngineTest {
 
     @Test
     fun aFailedRequestIsAskedOnceAndReportedAtOnce() {
-        // The pause store's own reader asks once: a 500 comes back as the failure of that request.
+        // The policy is installed: a 500 comes back as the failure of that request after one request.
         val asked = AtomicInteger()
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             asked.incrementAndGet()
@@ -118,18 +119,43 @@ class LiveTvEngineTest {
     }
 
     @Test
-    fun theReadersOutcomesAreTheEventsOfTheController() {
-        assertEquals(LiveTvEvent.Ended, LiveTvEngine.event(LiveReadOutcome.Ended))
-        assertEquals(LiveTvEvent.PauseFull, LiveTvEngine.event(LiveReadOutcome.Full))
-        assertEquals(LiveTvEvent.Failed(EngineFailure.Network), LiveTvEngine.event(LiveReadOutcome.Failed()))
-        assertEquals(
-            LiveTvEvent.Failed(EngineFailure.Refused, 409, "live_slots_busy", listOf(3L)),
-            LiveTvEngine.event(LiveReadOutcome.Failed(409, "live_slots_busy", listOf(3L))),
-        )
-        // Every piece of the store is an MPEG-TS item of its own.
-        val item = LiveTvEngine.item(4)
-        assertEquals("livepause://piece/4", item.localConfiguration?.uri.toString())
-        assertEquals(MimeTypes.VIDEO_MP2T, item.localConfiguration?.mimeType)
+    fun theAnswerOfTheServerSaysHowFarBehindLiveTheRequestStarts() {
+        // Contract 1.59.0: X-Slouchcat-Live-Behind, whole seconds, 0 live; it goes to the controller with its request.
+        val http = OkHttpClient.Builder().addInterceptor { chain ->
+            Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("ok")
+                .header(LiveTvEngine.BEHIND_HEADER, "42").body(ByteArray(188).toResponseBody()).build()
+        }.build()
+        val engine = LiveTvEngine(ApplicationProvider.getApplicationContext(), http)
+        val seen = CopyOnWriteArrayList<LiveTvSignal>()
+        val collector = CoroutineScope(Dispatchers.Unconfined).launch { engine.events.collect { seen += it } }
+        engine.open("https://server.test/api/v1/live/channels/3/stream", 2, mapOf(LiveTvController.PLAYER_HEADER to "p-1"))
+        var waited = 0L
+        while (seen.none { it.event is LiveTvEvent.Answered } && waited < WAIT_MS) {
+            ShadowLooper.idleMainLooper(STEP_MS, TimeUnit.MILLISECONDS)
+            Thread.sleep(STEP_MS)
+            waited += STEP_MS
+        }
+        assertEquals(LiveTvSignal(2, LiveTvEvent.Answered(42)), seen.firstOrNull { it.event is LiveTvEvent.Answered })
+        collector.cancel()
+        engine.release()
+    }
+
+    @Test
+    fun aMissingOrUnreadableLagIsLive() {
+        assertEquals(0L, LiveTvEngine.behindSeconds(emptyMap()))
+        assertEquals(0L, LiveTvEngine.behindSeconds(mapOf("x-slouchcat-live-behind" to listOf("soon"))))
+        assertEquals(0L, LiveTvEngine.behindSeconds(mapOf("X-Slouchcat-Live-Behind" to listOf("-3"))))
+        assertEquals(7L, LiveTvEngine.behindSeconds(mapOf("x-slouchcat-live-behind" to listOf(" 7"))))
+    }
+
+    @Test
+    fun aPauseIsLongerThanTheReadTimeoutOnlyBecauseTheServerSendsEverySecond() {
+        // 12: in a pause the open request carries one null packet per second; the read timeout of the
+        // devices must stay well above that, and the request has no limit as a whole.
+        val http = LiveTvEngine.liveHttp(OkHttpClient())
+        assertEquals(LiveTvBuffering.READ_TIMEOUT.toMillis().toInt(), http.readTimeoutMillis)
+        assertEquals(0, http.callTimeoutMillis)
+        assertTrue(http.readTimeoutMillis >= 10 * 1_000)
     }
 
     private companion object {
