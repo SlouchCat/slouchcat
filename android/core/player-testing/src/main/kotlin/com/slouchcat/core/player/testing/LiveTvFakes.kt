@@ -2,8 +2,10 @@ package com.slouchcat.core.player.testing
 
 import com.slouchcat.core.player.EngineFailure
 import com.slouchcat.core.player.LiveAudioTrack
-import com.slouchcat.core.player.LivePauseInfo
-import com.slouchcat.core.player.LivePauseLimits
+import com.slouchcat.core.player.LivePauseAnswer
+import com.slouchcat.core.player.LivePauseCalls
+import com.slouchcat.core.player.LivePauseState
+import com.slouchcat.core.player.LivePauseWish
 import com.slouchcat.core.player.LiveTvEvent
 import com.slouchcat.core.player.LiveTvPlayer
 import com.slouchcat.core.player.LiveTvSignal
@@ -15,9 +17,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * A live TV player without Media3: it records every request and speed; a test says what happens
  * ([picture], [stall], [end], [fail]) and sets the buffer ([aheadMs]) and a fixed speed. Like
  * [com.slouchcat.core.player.LiveTvEngine] it numbers its requests; after [stop] its events belong
- * to no request. Its pause store is a value: [behindMs] and [pauseInfo] as the test sets them;
- * [full], [drained] and [receiving] say what the store did. Its sound tracks are [audio] as the
- * test sets them; [selectAudio] records the choice and marks it.
+ * to no request. [answered] is the server's answer to the request (how far behind live it starts).
+ * Its sound tracks are [audio] as the test sets them; [selectAudio] records the choice and marks it.
  */
 class FakeLiveTvPlayer : LiveTvPlayer {
     val signals = MutableSharedFlow<LiveTvSignal>(extraBufferCapacity = 64)
@@ -37,14 +38,7 @@ class FakeLiveTvPlayer : LiveTvPlayer {
     val speeds = mutableListOf<Float>()
     var stops = 0
 
-    /** Every address asked for again behind live ([reconnect]), in order. */
-    val reconnects = mutableListOf<String>()
-
-    /** How [pauseLive] says the store keeps the pause. */
-    var pauseInfo = LivePauseInfo(short = false, metered = false, maxMs = LivePauseLimits().maxMs)
-    override var behindMs = 0L
-
-    /** What was asked of the player, in order: `open`, `reconnect`, `pause`, `resume`, `endReception`, `stop`, `background`. */
+    /** What was asked of the player, in order: `open`, `pause`, `resume`, `stop`, `background`. */
     val calls = mutableListOf<String>()
     var released = false
     override var aheadMs = 0L
@@ -59,39 +53,29 @@ class FakeLiveTvPlayer : LiveTvPlayer {
         opens += url
         this.headers += headers
         calls += "open"
+        // Like Media3: a new request plays (playWhenReady) again.
+        if (held) emit(LiveTvEvent.Paused(false))
+        held = false
         emit(LiveTvEvent.Buffering(true))
     }
 
-    override fun reconnect(url: String, load: Long, headers: Map<String, String>) {
-        current = load
-        reconnects += url
-        this.headers += headers
-        calls += "reconnect"
-    }
+    /** [pauseLive] holds the picture until [resumeLive] or the next [open]. */
+    private var held = false
 
-    override fun pauseLive(): LivePauseInfo {
+    override fun pauseLive() {
         calls += "pause"
+        held = true
         emit(LiveTvEvent.Paused(true))
-        return pauseInfo
     }
 
     override fun resumeLive() {
         calls += "resume"
+        held = false
         emit(LiveTvEvent.Paused(false))
     }
 
-    override fun endReception() {
-        calls += "endReception"
-    }
-
-    /** The first bytes of the request are in the pause store. */
-    fun receiving() = emit(LiveTvEvent.Receiving)
-
-    /** The pause store is full: its reception ended. */
-    fun full() = emit(LiveTvEvent.PauseFull)
-
-    /** The player played everything the store kept. */
-    fun drained() = emit(LiveTvEvent.Drained)
+    /** The server answered the request: it starts [behindSeconds] behind live (0: live). */
+    fun answered(behindSeconds: Long = 0) = emit(LiveTvEvent.Answered(behindSeconds))
 
     /** The player is ready and the first picture of the request is there. */
     fun picture() {
@@ -138,5 +122,35 @@ class FakeLiveTvPlayer : LiveTvPlayer {
 
     override fun release() {
         released = true
+    }
+}
+
+/**
+ * `setLivePause` without a server: records every call and answers with [answer] (by default the
+ * pause holds: `paused` paused, `playing` behind live, `live` live, each [behindMs] behind live).
+ */
+class FakeLivePauseCalls : LivePauseCalls {
+    /** Every call: the channel and the wish, in order. */
+    val calls = mutableListOf<Pair<Long, LivePauseWish>>()
+
+    /** The `X-Slouchcat-Player` of every call. */
+    val players = mutableListOf<String>()
+
+    var behindMs = 0L
+    var answer: (LivePauseWish) -> LivePauseAnswer = { wish ->
+        when (wish) {
+            LivePauseWish.Paused -> LivePauseAnswer.Held(LivePauseState.Paused, behindMs)
+            LivePauseWish.Playing -> LivePauseAnswer.Held(LivePauseState.Behind, behindMs)
+            LivePauseWish.Live -> LivePauseAnswer.Held(LivePauseState.Live, 0)
+        }
+    }
+
+    /** The wishes only, in order. */
+    val wishes: List<LivePauseWish> get() = calls.map { it.second }
+
+    override suspend fun set(channelId: Long, playerId: String, wish: LivePauseWish): LivePauseAnswer {
+        calls += channelId to wish
+        players += playerId
+        return answer(wish)
     }
 }

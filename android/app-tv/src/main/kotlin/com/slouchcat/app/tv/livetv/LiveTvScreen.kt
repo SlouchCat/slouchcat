@@ -56,6 +56,8 @@ import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LiveNowNext
+import com.slouchcat.core.player.LivePauseEnd
+import com.slouchcat.core.player.LivePauseRefusal
 import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.player.LiveTvState
@@ -126,8 +128,9 @@ object LiveTvKeys {
  * over the picture ([ChannelListPanel]), Right and Info show the overlay, Guide opens the programme guide
  * ([LiveTvGuide]; also from the list with Right and Info; Back there leads to where it came from),
  * Back closes the overlay first, then leaves. Play/Pause pauses and plays on behind live, fast-forward goes back to live
- * (package 7); the overlay then says «Pausiert», how far behind live the picture is, «Pause-Speicher
- * voll», and «Weiter geht es live» once the kept part played. [surface] draws the player's picture
+ * (package 7, the pause over the server); the overlay then says «Pausiert», how far behind live the
+ * picture is, «Pause-Speicher voll», why the server refused a pause, that the source was interrupted,
+ * «Weiter geht es live» once the kept part played, or that the pause was lost. [surface] draws the player's picture
  * behind everything.
  */
 @Composable
@@ -203,7 +206,7 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
     var overlay by remember { mutableStateOf(false) }
     var asked by remember { mutableIntStateOf(0) }
     // At once on every change (also of the pause); from the picture on it stays OVERLAY_MS, while paused it stays.
-    LaunchedEffect(ui.zap.changes, asked, playing, live.paused, live.pauseFull, live.backToLive) {
+    LaunchedEffect(ui.zap.changes, asked, playing, live.paused, live.pauseEnd, live.refused, live.backToLive, live.pauseLost) {
         overlay = true
         if (!playing) return@LaunchedEffect
         delay(OVERLAY_MS)
@@ -288,9 +291,9 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
                 }
                 NowAndNext(LiveNowNext.of(channel, clock.now), clock, TvDimens.Dialog.Width)
             }
-            if (live.backToLive) {
+            pauseHint(live)?.let { hint ->
                 Text(
-                    stringResource(R.string.liveTv_pauseToLive),
+                    stringResource(hint),
                     style = TvType.body,
                     color = SlouchcatTheme.colors.tx2,
                     modifier = Modifier.align(Alignment.TopStart).padding(horizontal = TvDimens.safeX, vertical = TvDimens.safeY),
@@ -350,9 +353,25 @@ private fun audioNames(tracks: List<LiveAudioTrack>): List<String> {
 @Composable
 private fun PauseBadges(live: LiveTvState) {
     if (live.paused) TvBadge(stringResource(R.string.liveTv_paused))
-    // 12.1 «Wenig Platz»: the store keeps this pause only in memory.
-    if (live.paused && live.pause?.short == true) TvBadge(stringResource(R.string.liveTv_pauseLowSpace), tone = BadgeTone.Warn)
-    if (live.pauseFull) TvBadge(stringResource(R.string.liveTv_pauseBufferFull), tone = BadgeTone.Warn)
+    if (live.pauseEnd == LivePauseEnd.Full) TvBadge(stringResource(R.string.liveTv_pauseBufferFull), tone = BadgeTone.Warn)
+}
+
+/**
+ * The sentence about the pause over the picture (12.2): why the server refused it, that the source
+ * was interrupted, that the stored part played or that the pause was lost; `null`: none.
+ */
+private fun pauseHint(live: LiveTvState): Int? = live.refused?.let(::refusalText) ?: when {
+    live.backToLive -> R.string.liveTv_pauseToLive
+    live.pauseLost -> R.string.liveTv_pauseExpired
+    live.pauseEnd == LivePauseEnd.Source -> R.string.liveTv_pauseSourceLost
+    else -> null
+}
+
+private fun refusalText(reason: LivePauseRefusal): Int = when (reason) {
+    LivePauseRefusal.Off -> R.string.liveTv_pauseRefused_off
+    LivePauseRefusal.Full -> R.string.liveTv_pauseRefused_full
+    LivePauseRefusal.Unusable -> R.string.liveTv_pauseRefused_unusable
+    LivePauseRefusal.Limit -> R.string.liveTv_pauseRefused_limit
 }
 
 /** «Direktwahl 12» while digits are typed. */

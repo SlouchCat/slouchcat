@@ -30,7 +30,6 @@ import com.slouchcat.core.api.log.LogSink
 import com.slouchcat.core.media.LibrariesSource
 import com.slouchcat.core.media.MediaData
 import com.slouchcat.core.offline.background.OfflineHost
-import com.slouchcat.core.player.LivePauseStore
 import com.slouchcat.core.session.AccountStore
 import com.slouchcat.core.session.AndroidTrustInspector
 import com.slouchcat.core.session.ApiAuthRepository
@@ -56,7 +55,6 @@ import com.slouchcat.core.session.TokenStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
@@ -229,9 +227,6 @@ class SlouchcatApplication : Application(), SingletonImageLoader.Factory, Offlin
         graph.audio
         // Wishes and notifications (stage 8): the push subscription follows the session.
         com.slouchcat.app.mobile.push.PushStarter.start(this, graph)
-        // TV pause (concept 31, 12.2): what the store of an earlier run left in the cache goes at the
-        // start, off the main thread. Once per process: a store that opens later skips it.
-        graph.scope.launch(Dispatchers.IO) { LivePauseStore.clearLeftovers(File(cacheDir, LivePauseStore.DIR)) }
     }
 
     /** The one offline engine for the background fetch and the sync (core/offline). */

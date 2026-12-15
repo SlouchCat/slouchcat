@@ -8,7 +8,9 @@ import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.api.generated.models.LiveUnplayable
 import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LiveFavorites
+import com.slouchcat.core.player.LivePauseWish
 import com.slouchcat.core.player.LiveTvError
+import com.slouchcat.core.player.testing.FakeLivePauseCalls
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -61,6 +63,7 @@ class LiveTvViewModelTest {
     private val starred = mutableListOf<Pair<Long, Boolean>>()
     private var starAnswer: ApiResult<Unit> = ApiResult.Ok(Unit)
     private var gate: CompletableDeferred<Unit>? = null
+    private val server = FakeLivePauseCalls()
     private val stars = LiveFavorites { id, on ->
         starred += id to on
         gate?.await()
@@ -83,6 +86,7 @@ class LiveTvViewModelTest {
         codecs = { "h264,aac" },
         last = remembered,
         favorites = stars,
+        pauses = server,
     ).also { runCurrent() }
 
     private fun list(vararg channels: com.slouchcat.core.api.generated.models.LiveChannel = arrayOf(channel(3, "Das Erste", 1)), groups: List<LiveGroup> = groupsOf(channels.toList())) =
@@ -197,6 +201,7 @@ class LiveTvViewModelTest {
         runCurrent()
         assertTrue(!vm.ui.value.live.behind)
         assertEquals(listOf("open", "pause", "resume", "stop", "open"), player.calls)
+        assertEquals(listOf(LivePauseWish.Paused, LivePauseWish.Playing, LivePauseWish.Live), server.wishes)
         vm.onBackground()
         runCurrent()
     }
@@ -214,6 +219,7 @@ class LiveTvViewModelTest {
         runCurrent()
         assertTrue(!vm.ui.value.live.paused)
         assertEquals(listOf("open", "pause", "stop", "background"), player.calls)
+        assertEquals(listOf(3L to LivePauseWish.Paused, 3L to LivePauseWish.Live), server.calls)
         vm.onForeground()
         runCurrent()
         assertEquals(listOf("open", "pause", "stop", "background", "open"), player.calls)

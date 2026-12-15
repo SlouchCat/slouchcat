@@ -43,6 +43,8 @@ import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.app.tv.player.TvFactsReader
 import com.slouchcat.core.player.LiveTvCodecs
+import com.slouchcat.core.player.ApiLivePauseCalls
+import com.slouchcat.core.player.LivePauseCalls
 import com.slouchcat.core.player.LiveTvEngine
 import com.slouchcat.core.player.LiveTvPlayer
 import com.slouchcat.core.player.ServerPaths
@@ -91,6 +93,7 @@ class LiveTvFeature(
     private val wallClock: () -> Instant = Instant::now,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val favorites: (TvGraph) -> LiveFavorites = { graph -> ApiLiveFavorites(graph.api, graph.http) { graph.session.server } },
+    private val pauses: (TvGraph) -> LivePauseCalls = { graph -> ApiLivePauseCalls(graph.api, graph.http) { graph.session.server } },
 ) : TvFeature {
     /** Whether the active profile of a graph may watch TV, as `getSession` said in this epoch. */
     private val allowed = Collections.synchronizedMap(WeakHashMap<TvGraph, MutableState<Boolean>>())
@@ -145,6 +148,8 @@ class LiveTvFeature(
                     last = last(context),
                     wallClock = wallClock,
                     favorites = favorites(graph),
+                    pauses = pauses(graph),
+                    leave = graph.scope,
                 )
             }
             val guideVm = viewModel(key = GUIDE) { LiveTvGuideViewModel(guide(graph), wallClock, zone) }

@@ -26,7 +26,8 @@ import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LiveGuideData
 import com.slouchcat.core.player.LiveGuideTimes
-import com.slouchcat.core.player.LivePauseInfo
+import com.slouchcat.core.player.LivePauseEnd
+import com.slouchcat.core.player.LivePauseRefusal
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.strings.R
 import org.junit.Assert.assertEquals
@@ -272,15 +273,8 @@ class LiveTvScreenTest {
         assertEquals(listOf("retry"), events.calls)
     }
 
-    private fun pausedUi(full: Boolean = false, metered: Boolean = false, short: Boolean = false) = readyUi(playing = false).let {
-        it.copy(
-            live = it.live.copy(
-                paused = true,
-                pause = LivePauseInfo(short = short, metered = metered, maxMs = if (metered) 5 * 60_000L else 30 * 60_000L),
-                behindMs = 12_000,
-                pauseFull = full,
-            ),
-        )
+    private fun pausedUi(end: LivePauseEnd? = null) = readyUi(playing = false).let {
+        it.copy(live = it.live.copy(paused = true, behind = true, behindMs = 12_000, pauseEnd = end))
     }
 
     private fun none(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
@@ -301,13 +295,12 @@ class LiveTvScreenTest {
     @Test @Config(qualifiers = TABLET)
     fun pauseAtTheLiveEdgeTablet() = pauseAtTheLiveEdge()
 
-    /** Paused on a metered network: the lag instead of «LIVE», «Pausiert», the bound in minutes, «Fortsetzen», «Zu Live». */
+    /** Paused: the lag instead of «LIVE», «Pausiert», «Fortsetzen», «Zu Live». */
     private fun paused() {
-        show(pausedUi(metered = true))
+        show(pausedUi())
         compose.onNodeWithText(s(R.string.liveTv_behindLive, "0:12")).assertIsDisplayed()
         assertTrue(none(s(R.string.liveTv_live)))
         compose.onNodeWithText(s(R.string.liveTv_paused)).assertIsDisplayed()
-        compose.onNodeWithText(s(R.string.liveTv_pauseMobileLimit, "5")).assertIsDisplayed()
         assertTrue(none(s(R.string.liveTv_pauseBufferFull)))
         compose.assertEveryControlLabelledAndTappable()
         compose.onNodeWithContentDescription(s(R.string.liveTv_resume)).performClick()
@@ -329,36 +322,66 @@ class LiveTvScreenTest {
     @Test @Config(qualifiers = "w915dp-h412dp-land", fontScale = 2f)
     fun aPauseShowsItsStateAndItsButtonsOnATurnedPhoneAtLargeFont() = paused()
 
-    /** 12.1 «Wenig Platz»: the store keeps the pause only in memory and says so while paused. */
-    private fun lowSpace() {
-        show(pausedUi(short = true))
-        compose.onNodeWithText(s(R.string.liveTv_pauseLowSpace)).assertIsDisplayed()
+    /** 409 `live_pause_unavailable`: the reason of the server, the picture plays on live with «Pause». */
+    private fun refused() {
+        val ui = mutableStateOf(readyUi())
+        compose.setContent {
+            SlouchcatTheme { LiveTvScreen(ui.value, events, surface = {}, CLOCK, logo = { null }, LiveTvGuideUi(), RecordedGuide(), screenReader = true) }
+        }
+        for (reason in LivePauseRefusal.entries) {
+            ui.value = readyUi().let { it.copy(live = it.live.copy(refused = reason)) }
+            compose.waitForIdle()
+            val text = when (reason) {
+                LivePauseRefusal.Off -> R.string.liveTv_pauseRefused_off
+                LivePauseRefusal.Full -> R.string.liveTv_pauseRefused_full
+                LivePauseRefusal.Unusable -> R.string.liveTv_pauseRefused_unusable
+                LivePauseRefusal.Limit -> R.string.liveTv_pauseRefused_limit
+            }
+            compose.onNodeWithText(s(text)).assertIsDisplayed()
+            compose.onNodeWithText(s(R.string.liveTv_live)).assertIsDisplayed()
+            compose.onNodeWithContentDescription(s(R.string.liveTv_pause)).assertIsDisplayed()
+            assertTrue(none(s(R.string.liveTv_toLive)))
+            compose.assertEveryControlLabelledAndTappable()
+        }
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aRefusedPauseNamesItsReasonPhone() = refused()
+
+    @Test @Config(qualifiers = "w915dp-h412dp-land", fontScale = 2f)
+    fun aRefusedPauseNamesItsReasonOnATurnedPhoneAtLargeFont() = refused()
+
+    /** A pause the server holds says nothing of a refusal or of the source. */
+    @Test @Config(qualifiers = PHONE)
+    fun aPauseThatHoldsNamesNoProblem() {
+        show(pausedUi())
+        assertTrue(none(s(R.string.liveTv_pauseRefused_off)))
+        assertTrue(none(s(R.string.liveTv_pauseSourceLost)))
+        assertTrue(none(s(R.string.liveTv_pauseBufferFull)))
+    }
+
+    /** `end: source`: the stored part still plays, then live; the hint says so. */
+    @Test @Config(qualifiers = PHONE)
+    fun aSourceThatChangedInThePauseSaysSo() {
+        show(pausedUi(end = LivePauseEnd.Source))
+        compose.onNodeWithText(s(R.string.liveTv_pauseSourceLost)).assertIsDisplayed()
+        assertTrue(none(s(R.string.liveTv_pauseBufferFull)))
+        compose.onNodeWithContentDescription(s(R.string.liveTv_resume)).assertIsDisplayed()
         compose.assertEveryControlLabelledAndTappable()
     }
 
+    /** The pause was gone when the stream came back (a server restart): live, with the hint. */
     @Test @Config(qualifiers = PHONE)
-    fun aShortPauseSaysLittleStorageIsLeftPhone() = lowSpace()
-
-    @Test @Config(qualifiers = "w915dp-h412dp-land", fontScale = 2f)
-    fun aShortPauseSaysLittleStorageIsLeftOnATurnedPhoneAtLargeFont() = lowSpace()
-
-    @Test @Config(qualifiers = PHONE)
-    fun aPauseWithEnoughStorageSaysNothingOfIt() {
-        show(pausedUi())
-        assertTrue(none(s(R.string.liveTv_pauseLowSpace)))
-    }
-
-    /** Without a metered network the pause names no bound. */
-    @Test @Config(qualifiers = PHONE)
-    fun aPauseOnWifiNamesNoBound() {
-        show(pausedUi())
-        assertTrue(none(s(R.string.liveTv_pauseMobileLimit, "30")))
-        assertTrue(none(s(R.string.liveTv_pauseMobileLimit, "5")))
+    fun aLostPauseSaysSoAndPlaysLive() {
+        show(readyUi().let { it.copy(live = it.live.copy(pauseLost = true)) })
+        compose.onNodeWithText(s(R.string.liveTv_pauseExpired)).assertIsDisplayed()
+        compose.onNodeWithText(s(R.string.liveTv_live)).assertIsDisplayed()
+        assertTrue(none(s(R.string.liveTv_toLive)))
     }
 
     @Test @Config(qualifiers = PHONE)
     fun aFullStoreSaysSoAndResumePlaysTheKeptPart() {
-        show(pausedUi(full = true))
+        show(pausedUi(end = LivePauseEnd.Full))
         compose.onNodeWithText(s(R.string.liveTv_pauseBufferFull)).assertIsDisplayed()
         compose.assertEveryControlLabelledAndTappable()
         compose.onNodeWithContentDescription(s(R.string.liveTv_resume)).performClick()
