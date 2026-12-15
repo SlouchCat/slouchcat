@@ -81,6 +81,16 @@ Auf Marcos Wunsch vom 15. Dezember stehen die Empfangsplätze je Quelle auch unt
 `task e2e:quick -- e2e/admin-tv-channels.spec.ts`. Offen: Sichtprüfung (design-qa), die vier neuen Texte in den
 20 weiteren Sprachen. Ein Werkzeug, das optimale Einstellungen ermittelt, hat Marco am selben Tag erwogen und
 wieder gestrichen; nichts gebaut.
+Funktionstest am 15. Dezember auf dev (Stand a55f797c3) im Browser, auf Marcos Wort («Teste bitte du alles mal
+durch. Deaktiviere bei den Tests jedoch den Sound.»), stumm, ohne Zeit- oder Lastmessung: Senderstart per
+Adresse, Zappen vor und zurück über die Sender 1 bis 10, ein nie empfangener Sender aus der Senderliste, Pause
+und Fortsetzen, Programmführer, Übersicht, Karte «Empfangsplätze» samt Bereichsprüfung (nichts gespeichert). Alle
+elf Sender spielten: H.264 kopiert (1280×720), MPEG-2 neu kodiert (1024×576), 3+, Das Erste und ZDF neu kodiert
+mit QSV (1280×720). Im Protokoll von dev dazu: je Sender ein Start der Wandlung, kein Absturz, keine Warnung,
+alle Live-Abrufe 200. Nicht geprüft: Handy- und TV-App, Ton, Bildqualität, Last, mehrere Zuschauer. Aufgefallen
+für die Reviews: Nach einem Browser-Zuschauer läuft der Nachlauf zweimal (erst die Wandlung, dann der Empfang),
+also bis rund doppelt so lang wie eingestellt; Das Erste und ZDF gelten als Zeilensprung, weil ihr SPS ihn
+zulässt.
 Vor dem Einspielen lokal grün auf diesem Stand: `task gen:check`, `task server:check:fast`, `task server:lint`,
 `task web:check:fast`, `task android:check:fast` (alle mit `BASE=ea35df682`); kein `task ci`.
 
