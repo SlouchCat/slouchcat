@@ -91,6 +91,34 @@ describe('LivePlayback', () => {
     expect(fake.loads).toEqual(['/hls/1', '/hls/2']);
   });
 
+  it('asks again after damaged pictures; a codec the browser cannot decode ends at once', () => {
+    const fake = fakeEngine();
+    const live = new LivePlayback(url);
+    live.attach(fake.engine);
+    live.start(1);
+    live.onFailure({ damaged: true });
+    expect(live.getState().error).toBeNull();
+    vi.advanceTimersByTime(0);
+    expect(fake.loads).toEqual(['/hls/1', '/hls/1']);
+    live.onFailure({ media: true });
+    expect(live.getState().error).toBe('notPlayable');
+    vi.advanceTimersByTime(GIVE_UP_MS * 2);
+    expect(fake.loads).toEqual(['/hls/1', '/hls/1']);
+  });
+
+  it('a dropout without a picture ends in the message after a minute, never loads for good', () => {
+    const fake = fakeEngine();
+    const live = new LivePlayback(url);
+    live.attach(fake.engine);
+    live.start(1);
+    // The engine skips a damaged picture: a dropout from the page's view.
+    live.onStall();
+    vi.advanceTimersByTime(GIVE_UP_MS - 1);
+    expect(live.getState()).toMatchObject({ loading: true, error: null });
+    vi.advanceTimersByTime(1);
+    expect(live.getState()).toMatchObject({ loading: false, error: 'disturbed' });
+  });
+
   it('asks again after 429 like after a 5xx: at once, 0.5, 1, 2 s, then every 5 s', () => {
     const fake = fakeEngine();
     const live = new LivePlayback(url);
