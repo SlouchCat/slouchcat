@@ -89,6 +89,9 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	if err := s.checkLimits(ctx, session); err != nil {
 		return ended(r, ctx, err)
 	}
+	if resume == nil {
+		s.forgetLost(pk) // a new stream is live: the device knows its pause is lost
+	}
 	if resume != nil {
 		writeStreamHeader(w, s.pauseBehind(resume))
 		_ = s.serveApp(ctx, w, wt, pk, ch.id, nil)
