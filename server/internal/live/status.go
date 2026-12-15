@@ -52,12 +52,18 @@ func (s *Service) Status(ctx context.Context) (model.LiveStatus, error) {
 	s.vmu.Lock()
 	sessions := make([]int64, 0, len(s.viewers))
 	bySession := map[int64][]int{}
+	players := make([]playerKey, 0, len(s.viewers))
 	for w := range s.viewers {
 		bySession[w.sessionID] = append(bySession[w.sessionID], len(out.Viewers))
 		out.Viewers = append(out.Viewers, model.LiveViewer{ID: w.seq, ChannelID: w.channelID, ChannelName: name(w.channelID),
 			ProfileName: w.profile.Name, Since: w.since, Form: w.form})
+		players = append(players, w.player)
 	}
 	s.vmu.Unlock()
+	now := s.now()
+	for i, pk := range players { // the pause of each viewer (package 11, numbers only)
+		out.Viewers[i].Paused, out.Viewers[i].BehindSeconds = s.pauseStatus(pk, out.Viewers[i].ChannelID, now)
+	}
 	for id := range bySession {
 		sessions = append(sessions, id)
 	}
@@ -205,14 +211,20 @@ func (s *Service) Status(ctx context.Context) (model.LiveStatus, error) {
 // of a fetch); model.ErrNotFound when no fetch has the id.
 func (s *Service) EndViewer(_ context.Context, viewerID int64) error {
 	s.vmu.Lock()
-	defer s.vmu.Unlock()
+	var found *watcher
 	for w := range s.viewers {
 		if w.seq == viewerID {
 			w.cancel()
-			return nil
+			found = w
+			break
 		}
 	}
-	return model.ErrNotFound
+	s.vmu.Unlock()
+	if found == nil {
+		return model.ErrNotFound
+	}
+	s.endPausesWhere(func(o *watcher) bool { return o.player == found.player && o.channelID == found.channelID })
+	return nil
 }
 
 // CheckChannel answers checkLiveChannel: the channel is received once without a viewer (its

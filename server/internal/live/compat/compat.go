@@ -77,6 +77,10 @@ type Segment struct {
 	independent bool
 }
 
+// Discontinuity is the discontinuity number of the segment, as the playlist counts it
+// (EXT-X-DISCONTINUITY-SEQUENCE): the pause store of package live numbers on with it.
+func (s Segment) Discontinuity() int64 { return s.disc }
+
 // Conversion is the form «Kompatibel» of one channel.
 type Conversion struct {
 	start Starter
@@ -103,6 +107,7 @@ type Conversion struct {
 	subs      map[*tsReader]struct{}
 	readyOnce sync.Once
 	procUp    chan struct{} // closed and replaced whenever a process starts or the conversion ends
+	grew      chan struct{} // closed and replaced whenever a segment enters the window (From)
 	// onCrash, if not nil, gets the exit error of every process that crashed (OnCrash).
 	onCrash func(error)
 }
@@ -116,7 +121,7 @@ func New(start Starter, input Input, now func() time.Time) *Conversion {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Conversion{start: start, input: input, now: now, ctx: ctx, cancel: cancel,
 		done: make(chan struct{}), ready: make(chan struct{}), gen: -1, inits: map[int][]byte{}, target: 1,
-		subs: map[*tsReader]struct{}{}, procUp: make(chan struct{})}
+		subs: map[*tsReader]struct{}{}, procUp: make(chan struct{}), grew: make(chan struct{})}
 }
 
 // Start runs the conversion in its goroutine.
@@ -299,6 +304,8 @@ func (c *Conversion) add(s transcode.LiveSegment, gen int, first bool) {
 		c.window = slices.Delete(c.window, 0, over)
 	}
 	c.target = max(c.target, int(math.Ceil(s.Duration.Seconds())))
+	close(c.grew)
+	c.grew = make(chan struct{})
 	for g := range c.inits {
 		if g != c.gen && !slices.ContainsFunc(c.window, func(w Segment) bool { return w.Gen == g }) {
 			delete(c.inits, g)
@@ -332,6 +339,20 @@ func (c *Conversion) Segment(n int64) (Segment, bool) {
 		return Segment{}, false
 	}
 	return c.window[i], true
+}
+
+// From returns the oldest segment of the window numbered n or later (the tap of a pause in
+// package live follows the window with it); otherwise false and a channel that is closed when the
+// next segment enters the window. The end of the conversion closes no channel: wait on Done too.
+func (c *Conversion) From(n int64) (Segment, bool, <-chan struct{}) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, s := range c.window {
+		if s.N >= n {
+			return s, true, nil
+		}
+	}
+	return Segment{}, false, c.grew
 }
 
 // TargetDuration is the EXT-X-TARGETDURATION of the playlist; package live derives the viewer

@@ -20,6 +20,13 @@ func (s *Service) recheck(ctx context.Context) {
 		}
 	}
 	s.vmu.Unlock()
+	s.pmu.Lock()
+	for _, p := range s.pauses { // a pause between two fetches (D5) is checked too (D7)
+		if !slices.Contains(ids, p.who.sessionID) {
+			ids = append(ids, p.who.sessionID)
+		}
+	}
+	s.pmu.Unlock()
 	if len(ids) == 0 {
 		return
 	}

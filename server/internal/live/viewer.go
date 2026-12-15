@@ -164,17 +164,8 @@ func (v *viewer) serve(ctx context.Context, w http.ResponseWriter, onData func(n
 		if err != nil {
 			return err
 		}
-		if err := rc.SetWriteDeadline(time.Now().Add(writeDeadline)); err != nil {
-			if errors.Is(err, http.ErrNotSupported) {
-				return errNoDeadline
-			}
+		if err := sendTo(rc, w, buf[:n]); err != nil {
 			return err
-		}
-		if _, err := w.Write(buf[:n]); err != nil {
-			return fmt.Errorf("live: write to the device: %w", err)
-		}
-		if err := rc.Flush(); err != nil {
-			return fmt.Errorf("live: flush to the device: %w", err)
 		}
 		if data && onData != nil {
 			onData(n)
