@@ -99,6 +99,19 @@ Lokal grün je Schritt: `go test ./internal/live/... ./internal/api/`, `task gen
 `task web:check:fast`, `task e2e:quick -- e2e/tv-channel.spec.ts`. Für die Reviews: Stumm im Live-Player merkt
 sich die Sitzung, der Player der Bibliothek nicht; das Popover des Reglers überdeckt «Senderliste»; der e2e-Helfer
 `web/e2e/livetv.ts` traf die Playlist seit dem Query `codecs` nicht mehr und ist korrigiert.
+Zweiter Funktionstest am 15. Dezember auf dev (`claude-fernsehen-paket-1-110a220`) im Browser, auf Marcos Wort
+(«Teste bitte du wieder alles durch, ohne Ton»), ohne Zeit- oder Lastmessung. Geprüft: Zappen über die Sender 1
+bis 10 und zurück, Senderliste, Programmführer, alle fünf Reiter der Verwaltung; Lautstärke und Stumm (Regler mit
+Pos1, Ende, Pfeilen und Mausrad, Taste `m`, Stumm-Knopf, Tab verlässt den Regler, Pfeile am Regler zappen nicht,
+Stumm und Lautstärke bleiben über Senderwechsel und Neuladen); «Schnelles Zappen» in allen vier Stufen, je
+gespeichert und an `GET /admin/live/status` abgelesen: `both` hält beide Nachbarn, `next` nur den nächsten,
+`direction` den Sender in Zapprichtung (3→2 hält 1, 2→3 hält 4, 3→4 hält 5, 4→3 hält 2), `off` keinen; danach
+wieder `both`. Protokoll von dev: kein Absturz einer Wandlung, keine Warnung zum Fernsehen, alle Abrufe 200.
+Befunde für die Reviews: (1) Ein Kaltstart von fünf blieb stehen (SRF zwei nach «Vorheriger Sender» unter `next`):
+Der Browser holte die Stücke 0 bis 3 innert einer halben Sekunde dreimal neu und rief dann nichts mehr ab; der
+Server meldete nichts; in drei weiteren Versuchen nicht wiederholt, Ursache offen. (2) Hat der Regler den Fokus
+und blendet die Leiste aus, bleibt der Regler allein sichtbar (gesehen nach Fokus per Skript, mit der Tastatur
+nicht nachgeprüft). Nicht geprüft: Handy- und TV-App, Ton, Bildqualität, Last, mehrere Zuschauer.
 Vor dem Einspielen lokal grün auf diesem Stand: `task gen:check`, `task server:check:fast`, `task server:lint`,
 `task web:check:fast`, `task android:check:fast` (alle mit `BASE=ea35df682`); kein `task ci`.
 
