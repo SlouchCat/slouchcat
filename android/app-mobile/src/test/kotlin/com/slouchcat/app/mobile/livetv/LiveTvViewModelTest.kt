@@ -252,7 +252,7 @@ class LiveTvViewModelTest {
         fun brief(title: String, from: Long, to: Long) = LiveProgrammeBrief(title, base.plusSeconds(from * 60).atOffset(ZoneOffset.UTC), base.plusSeconds(to * 60).atOffset(ZoneOffset.UTC))
         val before = news.map { if (it.id == 7L) it.copy(now = brief("Nachrichten", -25, 5), next = brief("Reportage", 5, 35)) else it }
         val after = news.map { if (it.id == 7L) it.copy(now = brief("Reportage", 5, 35), next = brief("Börse", 35, 40)) else it }
-        val answers = ArrayDeque(listOf<ApiResult<LiveChannelList>>(list(*before.toTypedArray()), list(*after.toTypedArray(), groups = listOf(HAUPT, NEWS.copy(name = "Nachrichten"))), ApiResult.Offline))
+        val answers = ArrayDeque(listOf<ApiResult<LiveChannelList>>(list(*before.toTypedArray()), list(*after.toTypedArray(), groups = groupsOf(after, listOf(HAUPT, NEWS.copy(name = "Nachrichten")))), ApiResult.Offline))
         val vm = LiveTvViewModel(
             channels = { answers.removeFirst() },
             player = player,
@@ -328,7 +328,7 @@ class LiveTvViewModelTest {
     fun theGroupsComeInTheServersOrderAndAChannelInTwoGroupsIsInEach() = runTest(dispatcher) {
         // Package 10: ZDF is in «Haupt» and in «News»; the server names «News» first and the app keeps that order.
         val both = arrayOf(channel(3, "Das Erste", 1, HAUPT), channel(5, "ZDF", 2, HAUPT, NEWS), channel(7, "n-tv", 3, NEWS))
-        answer.complete(list(*both, groups = listOf(NEWS, HAUPT)))
+        answer.complete(list(*both, groups = groupsOf(both.toList(), listOf(NEWS, HAUPT))))
         val vm = vm()
         assertEquals(listOf(LiveTvGroup.All, chip(NEWS), chip(HAUPT)), vm.ui.value.groups)
         vm.chooseGroup(chip(HAUPT))
@@ -347,6 +347,44 @@ class LiveTvViewModelTest {
         vm.step(1)
         runCurrent()
         assertEquals(5L, vm.ui.value.live.channelId)
+        vm.onBackground()
+        runCurrent()
+    }
+
+    @Test
+    fun aGroupOfTheServerKeepsItsOwnOrderInTheListAndTheRing() = runTest(dispatcher) {
+        // Package 12: «News» is 9, 3, 7 and «Haupt» 5, 3, 9, not by number; Das Erste and Phoenix stand at
+        // another place in each. 42 has no channel in the list and is passed over. «Alle» stays by number.
+        val all = arrayOf(channel(3, "Das Erste", 1, HAUPT, NEWS), channel(5, "ZDF", 2, HAUPT), channel(7, "n-tv", 3, NEWS), channel(9, "Phoenix", 4, NEWS, HAUPT))
+        answer.complete(list(*all, groups = groupsOf(all.toList(), channelOrder = mapOf(NEWS.id to listOf(9L, 3L, 7L, 42L), HAUPT.id to listOf(5L, 3L, 9L)))))
+        val vm = vm()
+        assertEquals(listOf(3L, 5L, 7L, 9L), vm.ui.value.shown.map { it.id })
+        vm.chooseGroup(chip(NEWS))
+        runCurrent()
+        assertEquals(listOf(9L, 3L, 7L), vm.ui.value.shown.map { it.id })
+        // prev and next of the request come from the ring in the server's order.
+        vm.play(9)
+        runCurrent()
+        assertEquals("https://server.test/api/v1/live/channels/9/stream?prev=7&next=3&codecs=h264%2Caac", player.opens.last())
+        vm.step(1)
+        runCurrent()
+        assertEquals(3L, vm.ui.value.live.channelId)
+        assertEquals("https://server.test/api/v1/live/channels/3/stream?prev=9&next=7&codecs=h264%2Caac", player.opens.last())
+        vm.step(1)
+        runCurrent()
+        assertEquals(7L, vm.ui.value.live.channelId)
+        vm.step(1)
+        runCurrent()
+        assertEquals(9L, vm.ui.value.live.channelId)
+        vm.chooseGroup(chip(HAUPT))
+        runCurrent()
+        assertEquals(listOf(5L, 3L, 9L), vm.ui.value.shown.map { it.id })
+        vm.play(5)
+        runCurrent()
+        assertEquals("https://server.test/api/v1/live/channels/5/stream?prev=9&next=3&codecs=h264%2Caac", player.opens.last())
+        vm.chooseGroup(LiveTvGroup.All)
+        runCurrent()
+        assertEquals(listOf(3L, 5L, 7L, 9L), vm.ui.value.shown.map { it.id })
         vm.onBackground()
         runCurrent()
     }

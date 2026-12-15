@@ -49,15 +49,20 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.EmptyCoroutineContext
 
 /** The groups of the server, in the operator's order (not by name, not by id). */
-internal val NEWS = LiveGroup(id = 12, name = "News")
-internal val HAUPT = LiveGroup(id = 11, name = "Haupt")
+internal val NEWS = LiveGroup(id = 12, name = "News", channelIds = emptyList())
+internal val HAUPT = LiveGroup(id = 11, name = "Haupt", channelIds = emptyList())
 internal val GROUPS = listOf(HAUPT, NEWS)
 
 /** The choice of [group] in the group row. */
 internal fun chip(group: LiveGroup) = LiveTvGroup.Named(group.id, group.name)
 
-/** What the server sends along: the groups of [order] with at least one of [channels]. */
-internal fun groupsOf(channels: List<LiveChannel>, order: List<LiveGroup> = GROUPS) = order.filter { g -> channels.any { g.id in it.groupIds } }
+/**
+ * What the server sends along: the groups of [order] with at least one of [channels], each with its
+ * channels in the order of [channels] unless [channelOrder] names the order of a group by its id.
+ */
+internal fun groupsOf(channels: List<LiveChannel>, order: List<LiveGroup> = GROUPS, channelOrder: Map<Long, List<Long>> = emptyMap()) =
+    order.filter { g -> channels.any { g.id in it.groupIds } }
+        .map { g -> g.copy(channelIds = channelOrder[g.id] ?: channels.filter { g.id in it.groupIds }.map(LiveChannel::id)) }
 
 /**
  * Zapping on the TV (concept 31, 11.5 and 6.4; package 3; rule 8, K31-F-50, K31-F-51): «Fernsehen»
@@ -90,7 +95,7 @@ class LiveTvListScreenTest {
     private fun channel(id: Long, name: String, number: Int, vararg groups: LiveGroup, unplayable: LiveUnplayable? = null) =
         LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false, groupIds = groups.map(LiveGroup::id), unplayable = unplayable)
 
-    private val kultur = LiveGroup(id = 13, name = "Kultur")
+    private val kultur = LiveGroup(id = 13, name = "Kultur", channelIds = emptyList())
 
     private var channels = listOf(
         channel(3, "Das Erste", 1, HAUPT),
@@ -103,9 +108,12 @@ class LiveTvListScreenTest {
     /** The order of the groups the server sends. */
     private var order = GROUPS + kultur
 
+    /** The order of the channels in a group by its id; a group not named here is by number. */
+    private var channelOrder = emptyMap<Long, List<Long>>()
+
     private val live = LiveTvFeature(
         player = { _, _ -> player },
-        channels = { LiveChannels { ApiResult.Ok(LiveChannelList(channels, groupsOf(channels, order))) } },
+        channels = { LiveChannels { ApiResult.Ok(LiveChannelList(channels, groupsOf(channels, order, channelOrder))) } },
         codecs = { _, _ -> null },
         last = { last },
         background = EmptyCoroutineContext,
@@ -269,6 +277,55 @@ class LiveTvListScreenTest {
         assertTrue(compose.onAllNodes(hasText("Das Erste") and inPanel, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         assertTrue(compose.onAllNodes(hasText("Phoenix") and inPanel, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         compose.onNode(hasTestTag(LiveTvListKeys.group(chip(HAUPT)))).assertExists()
+        remote.back()
+        assertTrue(panel().isEmpty())
+    }
+
+    @Test
+    fun aGroupOfTheServerKeepsItsOwnOrderInTheListAndUpAndDown() {
+        // Package 12: «Haupt» is ZDF, Phoenix, Das Erste and «News» Phoenix, Das Erste, n-tv, not by number.
+        channels = listOf(channel(3, "Das Erste", 1, HAUPT, NEWS), channel(5, "ZDF", 2, HAUPT), channel(7, "n-tv", 3, NEWS), channel(9, "Phoenix", 4, NEWS, HAUPT))
+        order = GROUPS
+        channelOrder = mapOf(HAUPT.id to listOf(5L, 9L, 3L), NEWS.id to listOf(9L, 3L, 7L))
+        openTv()
+        player.picture()
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        remote.left()
+        remote.assertFocused(s(R.string.liveTv_all))
+        remote.right()
+        remote.assertFocused("Haupt")
+        remote.ok()
+        idle(FRAME)
+        remote.down()
+        remote.assertFocused("ZDF")
+        remote.down()
+        remote.assertFocused("Phoenix")
+        remote.down()
+        remote.assertFocused("Das Erste")
+        remote.up()
+        remote.assertFocused("Phoenix")
+        remote.ok()
+        idle(FRAME)
+        // prev and next of the request come from the ring in the server's order.
+        assertEquals("$STREAM/9/stream?prev=5&next=3", player.opens.last())
+        player.picture()
+        idle(FRAME)
+        remote.up()
+        idle(FRAME)
+        assertEquals("$STREAM/3/stream?prev=9&next=5", player.opens.last())
+        player.picture()
+        idle(FRAME)
+        remote.up()
+        idle(FRAME)
+        assertEquals(listOf(3L, 9L, 3L, 5L), asked())
+        // A number in the list jumps to its channel, not to the first line at or after it.
+        remote.ok()
+        idle(FRAME)
+        remote.press(Key.One)
+        idle(FRAME)
+        remote.assertFocused("Das Erste")
         remote.back()
         assertTrue(panel().isEmpty())
     }

@@ -1,6 +1,9 @@
 package com.slouchcat.app.mobile.livetv
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
@@ -8,6 +11,9 @@ import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -36,8 +42,8 @@ internal const val TABLET = "w1280dp-h800dp-land"
 internal fun s(id: Int, vararg args: Any): String = ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
 
 /** The groups of the server, in the operator's order (not by name, not by id). */
-internal val NEWS = LiveGroup(id = 12, name = "News")
-internal val HAUPT = LiveGroup(id = 11, name = "Haupt")
+internal val NEWS = LiveGroup(id = 12, name = "News", channelIds = emptyList())
+internal val HAUPT = LiveGroup(id = 11, name = "Haupt", channelIds = emptyList())
 internal val GROUPS = listOf(HAUPT, NEWS)
 
 /** The chip of [group]. */
@@ -46,8 +52,13 @@ internal fun chip(group: LiveGroup) = LiveTvGroup.Named(group.id, group.name)
 internal fun channel(id: Long, name: String, number: Int, vararg groups: LiveGroup, scarce: Boolean = false, unplayable: LiveUnplayable? = null, favorite: Boolean = false) =
     LiveChannel(id = id, name = name, number = number, scarce = scarce, favorite = favorite, groupIds = groups.map(LiveGroup::id), unplayable = unplayable)
 
-/** What the server sends along: the groups of [order] with at least one of [channels]. */
-internal fun groupsOf(channels: List<LiveChannel>, order: List<LiveGroup> = GROUPS) = order.filter { g -> channels.any { g.id in it.groupIds } }
+/**
+ * What the server sends along: the groups of [order] with at least one of [channels], each with its
+ * channels in the order of [channels] unless [channelOrder] names the order of a group by its id.
+ */
+internal fun groupsOf(channels: List<LiveChannel>, order: List<LiveGroup> = GROUPS, channelOrder: Map<Long, List<Long>> = emptyMap()) =
+    order.filter { g -> channels.any { g.id in it.groupIds } }
+        .map { g -> g.copy(channelIds = channelOrder[g.id] ?: channels.filter { g.id in it.groupIds }.map(LiveChannel::id)) }
 
 internal val CHANNELS = listOf(channel(3, "Das Erste", 1, HAUPT), channel(5, "ZDF", 2, HAUPT), channel(7, "n-tv", 3, NEWS))
 
@@ -58,8 +69,9 @@ internal fun readyUi(
     playing: Boolean = true,
     error: LiveTvError? = null,
     running: List<Long> = emptyList(),
+    channelOrder: Map<Long, List<Long>> = emptyMap(),
 ) = LiveTvUi(
-    list = ChannelList.Ready(channels, groupsOf(channels)),
+    list = ChannelList.Ready(channels, groupsOf(channels, channelOrder = channelOrder)),
     live = LiveTvState(channelId = channels.first().id, playing = playing && error == null, error = error, running = running),
     group = group,
 )
@@ -225,11 +237,44 @@ class LiveTvListScreenTest {
 
     @Test @Config(qualifiers = PHONE)
     fun theChipsFollowTheServersOrder() {
-        show(readyUi().copy(list = ChannelList.Ready(CHANNELS, listOf(NEWS, HAUPT))))
+        show(readyUi().copy(list = ChannelList.Ready(CHANNELS, groupsOf(CHANNELS, listOf(NEWS, HAUPT)))))
         compose.onNodeWithTag(LiveTvListKeys.GROUPS).onChildren().assertCountEquals(3)
         compose.onNodeWithTag(LiveTvListKeys.GROUPS).onChildren()[1].assertTextEquals("News")
         compose.onNodeWithTag(LiveTvListKeys.GROUPS).onChildren()[2].assertTextEquals("Haupt")
     }
+
+    /** The channel ids of the lines from top to bottom. */
+    private fun lines(): List<Long> = compose.onAllNodes(SemanticsMatcher("a line of the list") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("livetv-row-") == true })
+        .fetchSemanticsNodes().sortedBy { it.boundsInRoot.top }.map { it.config[SemanticsProperties.TestTag].removePrefix("livetv-row-").toLong() }
+
+    /**
+     * Package 12: a group of the server keeps its own order (`channelIds`), not the numbers; the same
+     * channel stands at another place in another group, an id without a channel is passed over, «Alle» is by number.
+     */
+    private fun ownOrder() {
+        val all = listOf(channel(3, "Das Erste", 1, HAUPT, NEWS), channel(5, "ZDF", 2, HAUPT), channel(7, "n-tv", 3, NEWS), channel(9, "Phoenix", 4, NEWS, HAUPT))
+        val order = mapOf(NEWS.id to listOf(9L, 3L, 42L, 7L), HAUPT.id to listOf(5L, 3L, 9L))
+        var group: LiveTvGroup by mutableStateOf(chip(NEWS))
+        compose.setContent {
+            SlouchcatTheme { LiveTvChannelList(readyUi(channels = all, group = group, channelOrder = order), events, CLOCK, logo = { null }, onChosen = { chosen++ }) }
+        }
+        assertEquals(listOf(9L, 3L, 7L), lines())
+        compose.assertEveryControlLabelledAndTappable()
+        group = chip(HAUPT)
+        compose.waitForIdle()
+        assertEquals(listOf(5L, 3L, 9L), lines())
+        group = LiveTvGroup.All
+        compose.waitForIdle()
+        assertEquals(listOf(3L, 5L, 7L, 9L), lines())
+        compose.onNodeWithText("Phoenix").performClick()
+        assertEquals(listOf("play:9"), events.calls)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aGroupKeepsTheServersOrderPhone() = ownOrder()
+
+    @Test @Config(qualifiers = TABLET)
+    fun aGroupKeepsTheServersOrderTablet() = ownOrder()
 
     /** Without a star there is no «Favoriten» (B.30). */
     @Test @Config(qualifiers = PHONE)
