@@ -68,9 +68,12 @@ Fernseher bleibt unberührt. Die Wandlung gibt es je Sender in zwei Varianten (B
 beide zählen zu `maxConversions`. Der Browser meldet `codecs` an der Playlist, den Zeilensprung liest der
 Empfang aus dem SPS. Lokal grün je Schritt: `go test ./internal/live/... ./internal/transcode/`
 (`TestLiveCompatPicture` mit echtem ffmpeg unter den Live-Grenzen), Vertragstests, `task gen:check`,
-`task server:lint`, `task web:check:fast`. **Nicht belegt, erst auf dev zu sehen:** ob QSV unter 1 GiB Adressraum
-und leerer Umgebung startet, alle 50 Bilder ein Schlüsselbild setzt und einen gültigen fMP4-Kopf liefert; die
-Last. Die Thread-Zahlen (2/2/4) sind nicht gemessen. Für die Reviews: Reihenfolge der Nachbarn an der Grenze ist
+`task server:lint`, `task web:check:fast`. Erste Abnahme am 15. Dezember (Marco: «grundsätzlich läuft alles»): MPEG-2-Sender laufen mit QSV; 3+ und zwei
+weitere HD-Sender mit Zeilensprung stürzten ab (`Error initializing an MFX session: -4`). Ursache nach dem
+Befund: 1 GiB Adressraum. Auf Marcos Entscheid läuft die neu kodierte Fassung ohne Adressraum-Grenze, die festen
+Thread-Zahlen entfallen. **Nicht belegt:** die Last. Für die Reviews: Scheitert der Encoder, startet jeder neue
+Versuch des Browsers (alle rund 3 s) wieder bis zu vier ffmpeg-Prozesse, weil die Regel «dreimal je Minute» je
+Wandlung zählt und nicht je Sender; Reihenfolge der Nachbarn an der Grenze ist
 nicht fest; ein 409 kann nach dem Öffnen des Empfangs kommen; eine laufende Variante wechselt nicht.
 Vor dem Einspielen lokal grün auf diesem Stand: `task gen:check`, `task server:check:fast`, `task server:lint`,
 `task web:check:fast`, `task android:check:fast` (alle mit `BASE=ea35df682`); kein `task ci`.

@@ -153,8 +153,9 @@ Wort vom 15. Dezember 2026 ist Paket 9 gebaut (Konzept 31, Abschnitt 20.2 «Pake
 - Der Aufruf bleibt in `transcode` (`StartLiveCompat` mit `LiveCompatInput.Encode`, Regel 3) und nutzt die
   dort erkannte Hardware und die Encoder-Schalter der Bibliothek. Ohne H.264-Encoder bleibt es bei 415
   `live_not_playable`.
-- Grenzen des Prozesses unverändert (1 GiB Adressraum, 64 offene Dateien, leere Umgebung); dafür feste
-  Thread-Zahlen der kodierten Variante. Sie läuft mit nice 19 und belegt kein Budget der Bibliothek.
+- Die kodierte Variante läuft ohne Adressraum-Grenze (Marcos Entscheid vom 15. Dezember 2026: QSV startete
+  unter 1 GiB bei HD nicht); 64 offene Dateien und leere Umgebung bleiben, die kopierte Variante behält
+  1 GiB. Sie läuft mit nice 19 und belegt kein Budget der Bibliothek.
 - Keine neue Stelle für Regel 13: ffmpeg liest und schreibt nur Pipes und den eigenen Arbeitsordner.
 
 Nichts davon ist gemessen (Auftrag vom 10. Dezember 2026); die offenen Punkte stehen im Konzept.
