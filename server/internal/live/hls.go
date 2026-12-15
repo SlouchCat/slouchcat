@@ -37,7 +37,11 @@ type browser struct {
 	release []func()
 	timer   *time.Timer
 	sent    map[int64]bool // segments credited to the watch time
+	last    int64          // the newest segment delivered (-1: none), where a pause starts (D2)
 	ended   bool
+	// paused: a pause of the player lives (package 11); the rule of three target durations rests
+	// meanwhile (D6), the pause has a rule of its own.
+	paused bool
 }
 
 // keep stores what the browser holds; false (and v closed) when it ended meanwhile.
@@ -58,7 +62,7 @@ func (b *browser) keep(fn func(), v *viewer) bool {
 func (b *browser) alive() bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.ended || b.conv == nil {
+	if b.ended || b.conv == nil || b.out == nil {
 		return false
 	}
 	select {
@@ -73,7 +77,7 @@ func (b *browser) alive() bool {
 func (b *browser) touch() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.ended {
+	if b.ended || b.paused {
 		return
 	}
 	d := hlsTargets * b.conv.c.TargetDuration()
@@ -92,12 +96,39 @@ func (b *browser) firstSend(n int64) bool {
 		return false
 	}
 	b.sent[n] = true
+	b.last = max(b.last, n)
 	for k := range b.sent {
 		if k < n-2*compat.Window {
 			delete(b.sent, k)
 		}
 	}
 	return true
+}
+
+// unpause ends the rest of the viewer rule after a pause; false when the browser no longer holds
+// its conversion (its pause stopped, D8).
+func (b *browser) unpause() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.paused = false
+	return !b.ended && b.out != nil
+}
+
+// releaseMedia gives the receptions, the conversion and the neighbours of a paused browser back
+// once its pause stopped writing (D8); the browser stays a viewer of its pause.
+func (b *browser) releaseMedia() {
+	b.mu.Lock()
+	out, orig, release := b.out, b.orig, b.release
+	b.out, b.orig, b.release = nil, nil, nil
+	b.mu.Unlock()
+	for _, f := range release {
+		f()
+	}
+	for _, v := range []*viewer{out, orig} {
+		if v != nil {
+			v.close()
+		}
+	}
 }
 
 // ServeHLSPlaylist answers getLiveHlsPlaylist in the order of section 5.8: the 404 cases, the
@@ -111,6 +142,17 @@ func (s *Service) ServeHLSPlaylist(w http.ResponseWriter, r *http.Request, sessi
 	}
 	pk := playerOf(r, session)
 	ctx := r.Context()
+	// In a pause the playlist comes from its spool (package 11, D4).
+	if p := s.pauseFor(pk, ch.id, true); p != nil {
+		body, ok, err := s.pausePlaylist(ctx, p)
+		if err != nil {
+			return ended(r, ctx, err)
+		}
+		if ok {
+			writePlaylist(w, body)
+			return nil
+		}
+	}
 	dev, has := decoders(r)
 	b, err := s.browserFor(ctx, pk, ch, session, has && slices.Contains(dev, "hevc"))
 	if err != nil {
@@ -124,6 +166,11 @@ func (s *Service) ServeHLSPlaylist(w http.ResponseWriter, r *http.Request, sessi
 	if err != nil {
 		return ended(r, ctx, err)
 	}
+	writePlaylist(w, body)
+	return nil
+}
+
+func writePlaylist(w http.ResponseWriter, body []byte) {
 	h := w.Header()
 	h.Set("Content-Type", "application/vnd.apple.mpegurl")
 	h.Set("Cache-Control", "no-store")
@@ -131,13 +178,19 @@ func (s *Service) ServeHLSPlaylist(w http.ResponseWriter, r *http.Request, sessi
 	h.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(body)
-	return nil
 }
 
 // ServeHLSInit answers getLiveHlsInit: the init part of a generation of the conversion, for a
 // browser that is a viewer of the channel; everything else is 404.
 func (s *Service) ServeHLSInit(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64, gen int) error {
-	b, err := s.admitBrowser(r, session, channelID)
+	ch, err := s.admitChannel(r, session, channelID)
+	if err != nil {
+		return err
+	}
+	if p := s.pauseFor(playerOf(r, session), ch.id, true); p != nil && s.pauseInit(w, p, gen) {
+		return nil
+	}
+	b, err := s.browserOf(r, session, ch)
 	if err != nil {
 		return err
 	}
@@ -153,12 +206,25 @@ func (s *Service) ServeHLSInit(w http.ResponseWriter, r *http.Request, session m
 // viewer of the channel (403 when the watch time is used up); each segment counts once per player
 // towards the watch time (plan B.25).
 func (s *Service) ServeHLSSegment(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64, n int64) error {
-	b, err := s.admitBrowser(r, session, channelID)
+	ch, err := s.admitChannel(r, session, channelID)
 	if err != nil {
+		return err
+	}
+	p := s.pauseFor(playerOf(r, session), ch.id, true)
+	b, err := s.browserOf(r, session, ch)
+	if err != nil && p == nil {
 		return err
 	}
 	if err := s.checkWatchTime(r.Context(), session.Profile); err != nil {
 		return err
+	}
+	if p != nil {
+		if ok, err := s.pauseSegment(w, p, n); ok || err != nil {
+			return err
+		}
+		if b == nil {
+			return model.ErrNotFound
+		}
 	}
 	seg, ok := b.conv.c.Segment(n)
 	if !ok {
@@ -181,13 +247,10 @@ func writeSegment(w http.ResponseWriter, data []byte) {
 	_, _ = w.Write(data)
 }
 
-// admitBrowser checks a request for init part or segment: the rights as for every fetch, then a
-// player that is a viewer of the channel (a playlist within three target durations).
-func (s *Service) admitBrowser(r *http.Request, session model.Session, channelID int64) (*browser, error) {
-	ch, err := s.admitChannel(r, session, channelID)
-	if err != nil {
-		return nil, err
-	}
+// browserOf returns the browser of the player of a request for init part or segment, after the
+// rights (admitChannel): a player that is a viewer of the channel (a playlist within three target
+// durations).
+func (s *Service) browserOf(r *http.Request, session model.Session, ch *channel) (*browser, error) {
 	s.hmu.Lock()
 	b := s.browsers[playerOf(r, session)]
 	s.hmu.Unlock()
@@ -231,9 +294,9 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 	if cur != nil {
 		cameFrom = cur.ch.id
 	}
-	b := &browser{key: pk, ch: ch, ctx: bctx, cancel: cancel, sent: map[int64]bool{}}
+	b := &browser{key: pk, ch: ch, ctx: bctx, cancel: cancel, sent: map[int64]bool{}, last: -1}
 	b.wt = &watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, cancel: cancel,
-		since: s.now(), form: "hls"}
+		since: s.now(), form: "hls", player: pk}
 	s.addWatcher(b.wt) // counts from here on, as a fetch does
 	context.AfterFunc(bctx, func() { s.dropBrowser(b) })
 	fail := func(err error) (*browser, error) {
@@ -386,6 +449,12 @@ func (s *Service) dropBrowser(b *browser) {
 		delete(s.browsers, b.key)
 	}
 	s.hmu.Unlock()
+	s.pmu.Lock()
+	p := s.pauses[b.key]
+	s.pmu.Unlock()
+	if p != nil && p.b == b {
+		s.endPause(p, pauseEndViewer)
+	}
 	s.endWatcher(b.wt)
 }
 

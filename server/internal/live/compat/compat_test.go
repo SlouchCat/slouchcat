@@ -442,3 +442,36 @@ func TestOnCrash(t *testing.T) {
 		}
 	})
 }
+
+// From follows the window for the tap of a pause: the oldest segment from n on, a channel that a
+// new segment closes, and a number that left the window answers the oldest segment held.
+func TestFrom(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		h := newHarness(t)
+		_, ok, grew := h.c.From(0)
+		if ok || grew == nil {
+			t.Fatalf("From before a segment: %v %v", ok, grew)
+		}
+		p := h.proc(t)
+		p.segment(time.Second)
+		synctest.Wait()
+		select {
+		case <-grew:
+		default:
+			t.Fatal("the channel stayed open after a segment")
+		}
+		if s, ok, _ := h.c.From(0); !ok || s.N != 0 || s.Discontinuity() != 0 {
+			t.Fatalf("From(0) = %+v %v", s, ok)
+		}
+		if _, ok, _ := h.c.From(1); ok {
+			t.Fatal("From(1) before segment 1")
+		}
+		for range Window + 2 {
+			p.segment(time.Second)
+		}
+		synctest.Wait()
+		if s, ok, _ := h.c.From(1); !ok || s.N != 3 {
+			t.Fatalf("From(1) after the window moved on = %+v %v, want segment 3", s, ok)
+		}
+	})
+}

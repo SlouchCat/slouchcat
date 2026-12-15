@@ -22,6 +22,7 @@ type watcher struct {
 	last      time.Time // the last credited write of channel data
 	since     time.Time // admitted at (the overview, 11.6)
 	form      string    // "original", "compatible" or "hls"; set under vmu
+	player    playerKey // the player of the fetch or browser (its pause, package 11)
 }
 
 // ended maps an error of the admission when the fetch's context ended: the device left (nil,
@@ -58,11 +59,23 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 		return ended(r, ctx, err)
 	}
 	defer turnDone()
-	if err := s.admissible(ch); err != nil {
-		if errors.Is(err, errSlotsBusy) {
-			return s.busyError(ch)
+	// A pause of the player on another channel ends (D7); one on this channel whose tap runs
+	// continues: this fetch serves it without a reception of its own (D5).
+	var resume *livePause
+	if p := s.pauseFor(pk, ch.id, false); p != nil {
+		p.mu.Lock()
+		if p.tapping && !p.ended {
+			resume = p
 		}
-		return err
+		p.mu.Unlock()
+	}
+	if resume == nil {
+		if err := s.admissible(ch); err != nil {
+			if errors.Is(err, errSlotsBusy) {
+				return s.busyError(ch)
+			}
+			return err
+		}
 	}
 	// A device that cannot take a write deadline could hold the fetch for ever (5.4).
 	if err := http.NewResponseController(w).SetWriteDeadline(time.Time{}); err != nil {
@@ -70,11 +83,16 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	}
 
 	wt := &watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, cancel: cancel,
-		since: s.now(), form: "original"}
+		since: s.now(), form: "original", player: pk}
 	s.addWatcher(wt) // counts from here on, so two starts at once cannot both pass the limit
 	defer s.endWatcher(wt)
 	if err := s.checkLimits(ctx, session); err != nil {
 		return ended(r, ctx, err)
+	}
+	if resume != nil {
+		writeStreamHeader(w, s.pauseBehind(resume))
+		_ = s.serveApp(ctx, w, wt, pk, ch.id, nil)
+		return nil
 	}
 	// The form per request (11.4, plan B.23): 415 and 409 live_conversions_busy before a reception.
 	// Only a phone may get the picture encoded anew; the TV keeps the forms of package 4 (21.3).
@@ -100,7 +118,9 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	if err != nil {
 		return ended(r, ctx, err)
 	}
-	defer v.close()
+	// own is what the fetch holds; a pause takes it over (D8), the fetch closes the rest.
+	own := &media{out: v, viewers: []*viewer{v}}
+	defer func() { own.close() }()
 	if err := v.waitStart(ctx); err != nil {
 		if errors.Is(err, errLimitRefused) {
 			return ended(r, ctx, s.busyError(ch))
@@ -109,41 +129,50 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	}
 	named, next := neighboursOf(r, cameFrom)
 	nb := s.zapSelect(ch, named, next, cameFrom)
-	defer s.holdNeighbours(ch, nb...)()
-	out := v // the original viewer holds the reception the conversion reads
+	own.holds = append(own.holds, s.holdNeighbours(ch, nb...))
 	if f == formCompatible {
 		cv, _, err := s.attachCompat(ctx, ch, pic)
 		if err != nil {
 			return ended(r, ctx, err)
 		}
-		defer cv.close()
+		own.viewers = append(own.viewers, cv)
 		// A neighbour is held in the variant this device would get there; interlace does not
 		// matter to an app (11.4). Otherwise the copying variant, as before, but none for an MPEG-2
 		// picture.
-		defer s.holdConversions(ch, nb, func(formats []string, _ scan) (picture, bool, bool) {
+		own.holds = append(own.holds, s.holdConversions(ch, nb, func(formats []string, _ scan) (picture, bool, bool) {
 			if _, pic, err := appForm(dev, has, formats, phone, canEncode); err == nil && pic == pictureEncoded {
 				return pictureEncoded, true, false
 			}
 			return pictureCopied, pictureOf(formats) != "mpeg2", false
-		})()
+		}))
 		if err := cv.waitStart(ctx); err != nil {
 			return ended(r, ctx, model.ErrLiveNoSignal)
 		}
-		out = cv
+		own.out = cv
 	}
 
-	h := w.Header()
-	h.Set("Content-Type", "video/mp2t")
-	h.Set("Cache-Control", "no-store")
-	h.Set("X-Accel-Buffering", "no")
-	h.Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(http.StatusOK)
-	err = out.serve(ctx, w, func(int) { s.credit(wt) })
+	writeStreamHeader(w, "0")
+	// serveApp takes own over: live it serves own.out, a pause of the player takes its viewers.
+	served := own
+	own = nil
+	err = s.serveApp(ctx, w, wt, pk, ch.id, served)
 	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, errGeneration) && !errors.Is(err, errOverrun) {
 		// The reception's error can carry text of the other side: only through the scrubber.
 		s.log.DebugContext(r.Context(), "live fetch ended", "channel_id", ch.id, "err", sc.text(err.Error()))
 	}
 	return nil
+}
+
+// writeStreamHeader writes the status and the headers of an admitted fetch; behind is the value
+// of X-Slouchcat-Live-Behind (whole seconds, "0" live).
+func writeStreamHeader(w http.ResponseWriter, behind string) {
+	h := w.Header()
+	h.Set("Content-Type", "video/mp2t")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Accel-Buffering", "no")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("X-Slouchcat-Live-Behind", behind)
+	w.WriteHeader(http.StatusOK)
 }
 
 // admissible answers step 3 of the admission (5.8): a warm channel is joined; otherwise a slot of
@@ -376,15 +405,16 @@ func (s *Service) endWatcher(w *watcher) {
 	}
 }
 
-// endWhere ends every fetch for which match is true.
+// endWhere ends every fetch and every pause (D7) for which match is true.
 func (s *Service) endWhere(match func(*watcher) bool) {
 	s.vmu.Lock()
-	defer s.vmu.Unlock()
 	for w := range s.viewers {
 		if match(w) {
 			w.cancel()
 		}
 	}
+	s.vmu.Unlock()
+	s.endPausesWhere(match)
 }
 
 // EndSession ends the fetches of a login session (logout, profile switch, a removed device).

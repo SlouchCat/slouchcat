@@ -36,6 +36,9 @@ const (
 	settingConversions  = "live.max_conversions"
 	settingHomeNetworks = "live.home_networks"
 	settingZapping      = "live.zapping"
+	// The pause over the server (package 11): its most minutes (0 = off) and the budget in GiB.
+	settingPauseMinutes = "live.pause_minutes"
+	settingPauseBudget  = "live.pause_budget_gb"
 )
 
 // ListAdminChannels answers listLiveAdminChannels: every channel by number, of one source, found by
@@ -404,7 +407,8 @@ func (s *Service) markUnplayable(id int64, reason string) {
 // Settings answers getLiveSettings: the stored values, else the defaults.
 func (s *Service) Settings(ctx context.Context) (model.LiveSettings, error) {
 	out := model.LiveSettings{LingerSeconds: int(lingerDefault / time.Second), MaxWarm: maxWarmDefault,
-		MaxConversions: conversionsDef, HomeNetworks: []string{}, Zapping: zapBoth}
+		MaxConversions: conversionsDef, HomeNetworks: []string{}, Zapping: zapBoth,
+		PauseMinutes: pauseMinutesDef, PauseBudgetGb: pauseBudgetGbDef}
 	rows, err := liveq.New(s.db.Read).ListLiveSettings(ctx)
 	if err != nil {
 		return out, fmt.Errorf("live: settings: %w", err)
@@ -424,6 +428,14 @@ func (s *Service) Settings(ctx context.Context) (model.LiveSettings, error) {
 			if nerr == nil {
 				out.MaxConversions = n
 			}
+		case settingPauseMinutes:
+			if nerr == nil {
+				out.PauseMinutes = n
+			}
+		case settingPauseBudget:
+			if nerr == nil {
+				out.PauseBudgetGb = n
+			}
 		case settingZapping:
 			if validZapping(r.Value) {
 				out.Zapping = r.Value
@@ -435,6 +447,7 @@ func (s *Service) Settings(ctx context.Context) (model.LiveSettings, error) {
 			}
 		}
 	}
+	out.PauseStore = s.pauseStoreOf(out.PauseMinutes)
 	return out, nil
 }
 
@@ -459,6 +472,12 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.LiveSettingsInput
 	check("lingerSeconds", settingLinger, in.LingerSeconds, lingerMaxSeconds)
 	check("maxWarm", settingMaxWarm, in.MaxWarm, maxWarmMax)
 	check("maxConversions", settingConversions, in.MaxConversions, maxConversionsMax)
+	check("pauseMinutes", settingPauseMinutes, in.PauseMinutes, pauseMinutesMax)
+	if in.PauseBudgetGb != nil && *in.PauseBudgetGb < pauseBudgetGbMin {
+		verr = verr.Add("pauseBudgetGb", "invalid_value")
+	} else {
+		check("pauseBudgetGb", settingPauseBudget, in.PauseBudgetGb, pauseBudgetGbMax)
+	}
 	if in.Zapping != nil {
 		if validZapping(*in.Zapping) {
 			values[settingZapping] = *in.Zapping
@@ -508,6 +527,7 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.LiveSettingsInput
 	s.mu.Unlock()
 	s.setWarm(time.Duration(out.LingerSeconds)*time.Second, out.MaxWarm)
 	s.setHomeNets(out.HomeNetworks)
+	s.applyPause(out.PauseMinutes, out.PauseBudgetGb) // for new pauses; running ones keep theirs
 	return out, nil
 }
 
@@ -522,6 +542,7 @@ func (s *Service) loadSettings(ctx context.Context) error {
 	s.zapping = set.Zapping
 	s.mu.Unlock()
 	s.setHomeNets(set.HomeNetworks)
+	s.applyPause(set.PauseMinutes, set.PauseBudgetGb)
 	return nil
 }
 

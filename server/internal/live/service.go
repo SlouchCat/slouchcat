@@ -22,6 +22,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/live/grants"
 	"github.com/slouchcat/slouchcat/server/internal/live/logo"
+	"github.com/slouchcat/slouchcat/server/internal/live/pause"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store"
@@ -78,6 +79,10 @@ type options struct {
 	queue       *jobs.Queue        // the programme load and the logo job; nil: in the background
 	recoder     logo.Recoder       // encodes logos anew; nil: no logos
 	trusted     []netip.Prefix     // SLOUCHCAT_TRUSTED_PROXIES («Nur im Heimnetz», 8.6)
+	// pauseStore is the pause store (package 11; nil: every pause is refused as off), pauseRoots
+	// the library roots its folder is checked against before every pause (D11).
+	pauseStore *pause.Store
+	pauseRoots func(context.Context) ([]string, error)
 }
 
 // Option configures New.
@@ -187,6 +192,15 @@ type Service struct {
 	credits  map[creditKey]int64
 	pruned   time.Time
 
+	// pmu guards the pauses by player (package 11, pause.go), the running streams of the apps that
+	// a pause can take over, the most stream time of a new pause (live.pause_minutes; 0: off) and
+	// whether Stop ended them. Lock order: vmu and hmu before pmu, pmu before a pause's mu.
+	pmu          sync.Mutex
+	pauses       map[playerKey]*livePause
+	fetches      map[playerKey]*appFetch
+	pauseMax     time.Duration
+	pauseStopped bool
+
 	loopCancel context.CancelFunc
 	loopDone   chan struct{}
 	// bg are the stores the data path starts in the background (learned formats); Stop waits.
@@ -204,7 +218,8 @@ type sourceRT struct {
 func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, keys: keys, log: log, now: time.Now, lookup: grants.DefaultLookup,
 		srcs: map[int64]*sourceRT{}, chans: map[int64]*chanRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
-		convs: map[convKey]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, counts: map[int64]*chanCounts{}, checks: map[int64]bool{}, guideFail: map[int64]guideFailure{}, linger: lingerDefault, maxWarm: maxWarmDefault, zapping: zapBoth}
+		convs: map[convKey]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, counts: map[int64]*chanCounts{}, checks: map[int64]bool{}, guideFail: map[int64]guideFailure{}, linger: lingerDefault, maxWarm: maxWarmDefault, zapping: zapBoth,
+		pauses: map[playerKey]*livePause{}, fetches: map[playerKey]*appFetch{}, pauseMax: pauseMinutesDef * time.Minute}
 	for _, o := range opts {
 		o(&s.o)
 	}
@@ -252,6 +267,7 @@ func (s *Service) stop() {
 		s.loopCancel()
 		<-s.loopDone
 	}
+	s.endPauses() // every tap and stream of a pause ends, every pause folder is removed (D7)
 	s.dropBrowsers()
 	s.vmu.Lock()
 	for w := range s.viewers {

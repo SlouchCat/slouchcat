@@ -786,6 +786,10 @@ type LiveService interface {
 	// model.ErrNotFound for a channel the profile may not watch from the place of r (package 8).
 	PutFavorite(ctx context.Context, r *http.Request, session model.Session, channelID int64) error
 	DeleteFavorite(ctx context.Context, r *http.Request, session model.Session, channelID int64) error
+	// SetPause answers setLivePause (package 11): state is paused, playing or live, for the running
+	// stream or browser of the player of r on the channel; model.ErrNotFound without one or without
+	// the right, *model.LivePauseUnavailableError for a refused new pause.
+	SetPause(ctx context.Context, r *http.Request, session model.Session, channelID int64, state string) (model.LivePause, error)
 
 	// Administration (x-visibility admin). session is the administrator's, for the rate limit and
 	// the log of a probe and for who decided a grant.

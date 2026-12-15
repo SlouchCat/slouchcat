@@ -44,6 +44,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/live/companion"
 	"github.com/slouchcat/slouchcat/server/internal/live/compat"
+	"github.com/slouchcat/slouchcat/server/internal/live/pause"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/logging"
 	"github.com/slouchcat/slouchcat/server/internal/metadata"
@@ -56,6 +57,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/seerr"
 	"github.com/slouchcat/slouchcat/server/internal/store"
+	"github.com/slouchcat/slouchcat/server/internal/store/appq"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
 	"github.com/slouchcat/slouchcat/server/internal/updater"
 	"github.com/slouchcat/slouchcat/server/internal/visibility"
@@ -526,7 +528,27 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	// time. Start only loads the catalog and runs the bookkeeping: without a viewer no reception,
 	// no process (K31-N-09); its jobs are the scheduled sync of lists and logins. Stop runs before the database closes (it writes the
 	// credited watch time) and after the HTTP server's shutdown (deferred, so in reverse order).
-	liveSvc := live.New(db, keyring, log, live.WithWatch(playbackSvc),
+	// The pause over the server (concept 31 package 11, D10, D11): the folder only from the
+	// environment, checked against /config and every library root at start and before every pause.
+	// An unusable folder leaves live TV without pause; the store is closed after the service.
+	libraryRoots := func(ctx context.Context) ([]string, error) {
+		rows, err := appq.New(db.Read).ListAllLibraryRoots(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("library roots: %w", err)
+		}
+		roots := make([]string, 0, len(rows))
+		for _, r := range rows {
+			roots = append(roots, r.Path)
+		}
+		return roots, nil
+	}
+	startRoots, err := libraryRoots(ctx)
+	if err != nil {
+		return err
+	}
+	pauseStore := pause.Open(pause.Config{Dir: cfg.LivePauseDir, ConfigDir: cfg.ConfigDir, Budget: 10 << 30, Log: log}, startRoots)
+	defer func() { _ = pauseStore.Close() }()
+	liveSvc := live.New(db, keyring, log, live.WithWatch(playbackSvc), live.WithPauseStore(pauseStore, libraryRoots),
 		// Live TV runs in sandbox mode as in production (decision of 14 December 2026, ADR 0057).
 		live.WithUserAgent("Slouchcat/"+version),
 		live.WithMulticast(companion.NewClient(cfg.MulticastSocket)),

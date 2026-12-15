@@ -245,7 +245,10 @@ func (p problems) writeLive(w http.ResponseWriter, r *http.Request, err error) b
 	var busy *model.LiveSlotsBusyError
 	var probe *model.LiveProbeError
 	var field *model.LiveFieldError
+	var refused *model.LivePauseUnavailableError
 	switch {
+	case errors.As(err, &refused):
+		p.writeLivePause(w, r, refused)
 	case errors.As(err, &busy):
 		body := problemBody(r, http.StatusConflict, "live_slots_busy",
 			"No reception slot is free for this channel; watch a channel that is already received, or try again later.", nil, nil)
@@ -747,7 +750,7 @@ func (s *server) UpdateLiveSettings(ctx context.Context, req gen.UpdateLiveSetti
 	}
 	b := req.Body
 	in := model.LiveSettingsInput{LingerSeconds: b.LingerSeconds, MaxWarm: b.MaxWarm,
-		MaxConversions: b.MaxConversions, HomeNetworks: b.HomeNetworks}
+		MaxConversions: b.MaxConversions, HomeNetworks: b.HomeNetworks, PauseMinutes: b.PauseMinutes, PauseBudgetGb: b.PauseBudgetGb}
 	if b.Zapping != nil {
 		z := string(*b.Zapping)
 		in.Zapping = &z
@@ -835,7 +838,7 @@ func (s *server) GetLiveStatus(ctx context.Context, _ gen.GetLiveStatusRequestOb
 	for _, v := range st.Viewers {
 		out.Viewers = append(out.Viewers, gen.LiveViewer{Id: v.ID, ChannelId: v.ChannelID, ChannelName: v.ChannelName, ProfileName: v.ProfileName,
 			Device: optString(v.Device), Since: v.Since.UTC(), Form: gen.LiveViewerForm(v.Form), LogoVersion: optString(v.LogoVersion),
-			Now: toLiveProgrammeBrief(v.Now)})
+			Now: toLiveProgrammeBrief(v.Now), Paused: v.Paused, BehindSeconds: v.BehindSeconds})
 	}
 	for _, c := range st.Warm {
 		out.Warm = append(out.Warm, gen.LiveWarmChannel{ChannelId: c.ChannelID, ChannelName: c.ChannelName, Reason: gen.LiveWarmChannelReason(c.Reason)})
@@ -871,7 +874,8 @@ func toLiveAdminChannel(c model.LiveAdminChannel) gen.LiveAdminChannel {
 
 func toLiveSettings(st model.LiveSettings) gen.LiveSettings {
 	return gen.LiveSettings{LingerSeconds: st.LingerSeconds, MaxWarm: st.MaxWarm, MaxConversions: st.MaxConversions,
-		HomeNetworks: append([]string{}, st.HomeNetworks...), Zapping: gen.LiveZapping(st.Zapping)}
+		HomeNetworks: append([]string{}, st.HomeNetworks...), Zapping: gen.LiveZapping(st.Zapping),
+		PauseMinutes: st.PauseMinutes, PauseBudgetGb: st.PauseBudgetGb, PauseStore: toLivePauseStore(st.PauseStore)}
 }
 
 func toLiveSyncResult(r model.LiveSyncResult) gen.LiveSyncResult {

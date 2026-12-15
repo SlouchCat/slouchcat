@@ -386,6 +386,11 @@ type LiveSettings struct {
 	MaxConversions int
 	HomeNetworks   []string
 	Zapping        string // off, next, direction, both (the neighbours kept warm, 7.2 point 4)
+	// PauseMinutes (0 = off) and PauseBudgetGb (GiB) are the limits of the pause (package 11,
+	// live.pause_minutes, live.pause_budget_gb); PauseStore is the store, read-only.
+	PauseMinutes  int
+	PauseBudgetGb int
+	PauseStore    LivePauseStore
 }
 
 // LiveSettingsInput is the body of updateLiveSettings; nil keeps the value.
@@ -395,6 +400,8 @@ type LiveSettingsInput struct {
 	MaxConversions *int
 	HomeNetworks   *[]string
 	Zapping        *string
+	PauseMinutes   *int
+	PauseBudgetGb  *int
 }
 
 // LiveGrantOverview is the answer of listLiveGrants.
@@ -568,6 +575,9 @@ type LiveViewer struct {
 	Form                             string
 	LogoVersion                      string              // "" without a logo in the cache
 	Now                              *LiveProgrammeBrief // nil without a programme now
+	// Paused and BehindSeconds: the viewer is in a pause (package 11) and how far behind live.
+	Paused        bool
+	BehindSeconds int
 }
 
 // LiveWarmChannel is a channel received without a viewer; Reason is "keep_warm", "linger" or
