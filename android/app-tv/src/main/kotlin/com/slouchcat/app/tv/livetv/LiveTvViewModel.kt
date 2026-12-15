@@ -14,6 +14,7 @@ import com.slouchcat.core.api.generated.models.LiveGroup
 import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LiveFavorites
 import com.slouchcat.core.player.LiveListRefresh
+import com.slouchcat.core.player.LivePauseCalls
 import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.player.LiveTvPlayer
@@ -21,6 +22,7 @@ import com.slouchcat.core.player.LiveTvState
 import com.slouchcat.core.player.LiveTvZapping
 import com.slouchcat.core.player.ZapChannel
 import com.slouchcat.core.player.ZapState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -163,9 +165,13 @@ class LiveTvViewModel(
     private val last: LastLiveChannel = LastLiveChannel.None,
     wallClock: () -> Instant = Instant::now,
     private val favorites: LiveFavorites,
+    /** `setLivePause` (12): pause, play on behind live, leave the pause. */
+    pauses: LivePauseCalls = LivePauseCalls.None,
+    /** Where the end of a pause is sent when the page goes (outlives the ViewModel); `null`: the ViewModel's own. */
+    leave: CoroutineScope? = null,
 ) : ViewModel() {
     private var decoders: String? = null
-    private val controller = LiveTvController(viewModelScope, player, streamUrl, clock, codecs = { decoders })
+    private val controller = LiveTvController(viewModelScope, player, streamUrl, clock, codecs = { decoders }, pauses = pauses, leave = leave ?: viewModelScope)
     private val zapping = LiveTvZapping(viewModelScope, controller)
     private val list = MutableStateFlow<ChannelList>(ChannelList.Loading)
     private val group = MutableStateFlow<LiveTvGroup>(LiveTvGroup.All)

@@ -14,6 +14,7 @@ import com.slouchcat.core.api.generated.models.LiveGroup
 import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LiveFavorites
 import com.slouchcat.core.player.LiveListRefresh
+import com.slouchcat.core.player.LivePauseCalls
 import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.player.LiveTvPlayer
@@ -21,6 +22,7 @@ import com.slouchcat.core.player.LiveTvState
 import com.slouchcat.core.player.LiveTvZapping
 import com.slouchcat.core.player.ZapChannel
 import com.slouchcat.core.player.ZapState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -167,9 +169,13 @@ class LiveTvViewModel(
     private val last: LastLiveChannel = LastLiveChannel.None,
     wallClock: () -> Instant = Instant::now,
     private val favorites: LiveFavorites,
+    /** `setLivePause` (12): pause, play on behind live, leave the pause. */
+    pauses: LivePauseCalls = LivePauseCalls.None,
+    /** Where the end of a pause is sent when the page goes (outlives the ViewModel); `null`: the ViewModel's own. */
+    leave: CoroutineScope? = null,
 ) : ViewModel() {
     private var decoders: String? = null
-    private val controller = LiveTvController(viewModelScope, player, streamUrl, clock, codecs = { decoders })
+    private val controller = LiveTvController(viewModelScope, player, streamUrl, clock, codecs = { decoders }, pauses = pauses, leave = leave ?: viewModelScope)
     private val zapping = LiveTvZapping(viewModelScope, controller)
     private val list = MutableStateFlow<ChannelList>(ChannelList.Loading)
     private val group = MutableStateFlow<LiveTvGroup>(LiveTvGroup.All)
@@ -305,7 +311,7 @@ class LiveTvViewModel(
     /** «Pause» or «Fortsetzen»: pause, or play on behind live (12). */
     fun togglePause() = controller.togglePause()
 
-    /** «Zu Live»: back to the live edge (the pause store is discarded). */
+    /** «Zu Live»: back to the live edge (the server ends the pause). */
     fun live() = controller.live()
 
     /** The channel list came on the screen or went: while it shows, now and next follow (11.1). */
@@ -321,7 +327,7 @@ class LiveTvViewModel(
 
     /**
      * Home, the screen off, another app in front (12.2: the system holds the app): the request ends
-     * and the player gives its decoders back; a pause ends with it and its store is discarded (on
+     * and the player gives its decoders back; a pause ends with it on the server (on
      * the phone a pause holds only while the app is visible). A message stays as it is: its request
      * already ended.
      */

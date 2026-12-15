@@ -80,6 +80,8 @@ import com.slouchcat.core.design.TopBar
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LiveNowNext
+import com.slouchcat.core.player.LivePauseEnd
+import com.slouchcat.core.player.LivePauseRefusal
 import com.slouchcat.core.player.LiveTvController
 import com.slouchcat.core.player.LiveTvError
 import com.slouchcat.core.player.LiveTvState
@@ -145,9 +147,9 @@ object LiveTvKeys {
  *
  * Pause (package 7, 12): between the channel buttons «Pause» and «Fortsetzen»; behind live the top
  * row shows the lag («0:12 hinter Live») instead of «LIVE» and the bottom row «Zu Live». The bottom
- * row also says «Pausiert», «Kurze Pause: wenig Speicher», «Pause-Speicher voll», on a metered network how long the pause holds
- * (12.2), and «Weiter geht es live» once the kept part played. While paused the overlay stays; it
- * shows at once on every change of the pause.
+ * row also says «Pausiert», «Pause-Speicher voll», why the server refused a pause, that the source was
+ * interrupted, «Weiter geht es live» once the kept part played, or that the pause was lost (12.2).
+ * While paused the overlay stays; it shows at once on every change of the pause.
  */
 @Composable
 fun LiveTvScreen(
@@ -302,7 +304,7 @@ private fun Picture(
     var overlay by remember { mutableStateOf(true) }
     var wake by remember { mutableIntStateOf(0) }
     // At once on every change (also of the pause); from the picture on it stays OVERLAY_MS, while paused it stays.
-    LaunchedEffect(ui.zap.changes, ui.live.paused, ui.live.pauseFull, ui.live.backToLive) { overlay = true }
+    LaunchedEffect(ui.zap.changes, ui.live.paused, ui.live.pauseEnd, ui.live.refused, ui.live.backToLive, ui.live.pauseLost) { overlay = true }
     LaunchedEffect(overlay, wake, playing, screenReader) {
         if (!overlay || !playing || screenReader) return@LaunchedEffect
         delay(OVERLAY_MS)
@@ -430,21 +432,17 @@ private fun Overlay(
 }
 
 /**
- * The bottom row of the overlay (12.2): «Pausiert», «Kurze Pause: wenig Speicher», «Pause-Speicher voll», the hint of the pause
- * and, behind live, «Zu Live». Empty at the live edge without a hint.
+ * The bottom row of the overlay (12.2): «Pausiert», «Pause-Speicher voll», the hint of the pause
+ * (a refusal of the server, the source interrupted, the stored part played, the pause lost) and,
+ * behind live, «Zu Live». Empty at the live edge without a hint.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PauseRow(live: LiveTvState, events: LiveTvEvents) {
     val c = SlouchcatTheme.colors
-    // The store knows the bound of a metered network, not the bitrate: no megabytes per minute.
-    val metered = live.pause?.takeIf { live.paused && it.metered }
-    val hint = when {
-        live.backToLive -> stringResource(R.string.liveTv_pauseToLive)
-        metered != null -> stringResource(R.string.liveTv_pauseMobileLimit, (metered.maxMs / MINUTE_MS).toString())
-        else -> null
-    }
-    if (!live.paused && !live.pauseFull && hint == null && !live.behind) {
+    val full = live.pauseEnd == LivePauseEnd.Full
+    val hint = pauseHint(live)?.let { stringResource(it) }
+    if (!live.paused && !full && hint == null && !live.behind) {
         Spacer(Modifier)
         return
     }
@@ -454,12 +452,10 @@ private fun PauseRow(live: LiveTvState, events: LiveTvEvents) {
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Column(Modifier.weight(1f).testTag(LiveTvKeys.PAUSE_STATE), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (live.paused || live.pauseFull) {
+            if (live.paused || full) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (live.paused) Badge(stringResource(R.string.liveTv_paused), icon = SlouchcatIcon.Pause)
-                    // 12.1 «Wenig Platz»: the store keeps this pause only in memory.
-                    if (live.paused && live.pause?.short == true) Badge(stringResource(R.string.liveTv_pauseLowSpace), icon = SlouchcatIcon.Alert)
-                    if (live.pauseFull) Badge(stringResource(R.string.liveTv_pauseBufferFull), icon = SlouchcatIcon.Alert)
+                    if (full) Badge(stringResource(R.string.liveTv_pauseBufferFull), icon = SlouchcatIcon.Alert)
                 }
             }
             hint?.let { Text(it, style = SlouchcatType.bodySmall, color = c.tx) }
@@ -468,6 +464,24 @@ private fun PauseRow(live: LiveTvState, events: LiveTvEvents) {
             SlouchcatButton(stringResource(R.string.liveTv_toLive), onClick = events::onLive, kind = ButtonKind.Secondary, small = true, leadingIcon = SlouchcatIcon.Next)
         }
     }
+}
+
+/**
+ * The sentence about the pause (12.2): why the server refused it, that the source was interrupted,
+ * that the stored part played or that the pause was lost; `null`: none.
+ */
+private fun pauseHint(live: LiveTvState): Int? = live.refused?.let(::refusalText) ?: when {
+    live.backToLive -> R.string.liveTv_pauseToLive
+    live.pauseLost -> R.string.liveTv_pauseExpired
+    live.pauseEnd == LivePauseEnd.Source -> R.string.liveTv_pauseSourceLost
+    else -> null
+}
+
+private fun refusalText(reason: LivePauseRefusal): Int = when (reason) {
+    LivePauseRefusal.Off -> R.string.liveTv_pauseRefused_off
+    LivePauseRefusal.Full -> R.string.liveTv_pauseRefused_full
+    LivePauseRefusal.Unusable -> R.string.liveTv_pauseRefused_unusable
+    LivePauseRefusal.Limit -> R.string.liveTv_pauseRefused_limit
 }
 
 /** An icon button on a round scrim, readable over any picture. */
@@ -583,7 +597,6 @@ private val LOGO_SIZE = 28.dp
 
 /** Now and next keep a readable line length over a wide picture. */
 private val NOW_WIDTH = 560.dp
-private const val MINUTE_MS = 60_000L
 
 /** The message keeps clear of the side buttons (48 dp and their margin) and the top row. */
 private val SIDE_GAP = 64.dp

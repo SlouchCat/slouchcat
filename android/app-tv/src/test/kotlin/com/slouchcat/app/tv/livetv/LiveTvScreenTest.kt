@@ -26,7 +26,13 @@ import com.slouchcat.core.browse.testing.FakeRadio
 import com.slouchcat.core.browse.testing.sessionInfo
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.player.EngineFailure
+import com.slouchcat.core.player.LivePauseAnswer
+import com.slouchcat.core.player.LivePauseEnd
+import com.slouchcat.core.player.LivePauseRefusal
+import com.slouchcat.core.player.LivePauseState
+import com.slouchcat.core.player.LivePauseWish
 import com.slouchcat.core.player.LiveTvEvent
+import com.slouchcat.core.player.testing.FakeLivePauseCalls
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.CompletableDeferred
@@ -61,6 +67,7 @@ class LiveTvScreenTest {
     private val remote = pages.remote
     private val audio = TestAudio()
     private val player = FakeLiveTvPlayer()
+    private val server = FakeLivePauseCalls()
     private var channels: ApiResult<LiveChannelList> = list(channel(3, "Das Erste", 1), channel(5, "ZDF", 2))
 
     private fun list(vararg channels: LiveChannel) = ApiResult.Ok(LiveChannelList(channels = channels.toList(), groups = emptyList()))
@@ -84,6 +91,7 @@ class LiveTvScreenTest {
         codecs = { _, _ -> null },
         last = { LastLiveChannel.None },
         background = EmptyCoroutineContext,
+        pauses = { server },
     )
     private val radio = FakeRadio()
 
@@ -343,23 +351,25 @@ class LiveTvScreenTest {
         idle(FRAME)
         assertTrue(shows(s(R.string.liveTv_live)))
         // Pause: one press (K31-F-50); the overlay says so and stays.
+        server.behindMs = 252_000
         remote.press(Key.MediaPlayPause)
         idle(FRAME)
         assertEquals(listOf("open", "pause"), player.calls)
-        player.behindMs = 252_000
+        assertEquals(listOf(LivePauseWish.Paused), server.wishes)
         idle(OVERLAY_MS + 1_000)
         pages.waitFor(s(R.string.liveTv_paused))
-        pages.waitFor(s(R.string.liveTv_behindLive, "4:12"))
         assertTrue(!shows(s(R.string.liveTv_live)))
-        // Play: on behind live, the lag instead of «LIVE».
+        // Play: on behind live, the lag of the server's answer instead of «LIVE».
         remote.press(Key.MediaPlay)
         idle(FRAME)
         assertEquals(listOf("open", "pause", "resume"), player.calls)
+        assertEquals(LivePauseWish.Playing, server.wishes.last())
         pages.waitFor(s(R.string.liveTv_behindLive, "4:12"))
         assertTrue(!shows(s(R.string.liveTv_paused)))
         // Up and Down, the list and Back still work as before; fast-forward: to live (one press).
         remote.press(Key.MediaFastForward)
         idle(FRAME)
+        assertEquals(LivePauseWish.Live, server.wishes.last())
         assertEquals(listOf("open", "pause", "resume", "stop", "open"), player.calls)
         player.picture()
         idle(FRAME)
@@ -369,53 +379,67 @@ class LiveTvScreenTest {
     }
 
     @Test
-    fun aShortPauseSaysItWhilePaused() {
-        // 12.1 «Wenig Platz»: the store keeps this pause only in memory.
-        player.pauseInfo = player.pauseInfo.copy(short = true)
+    fun aRefusedPauseSaysWhyAndThePicturePlaysOnLive() {
+        server.answer = { LivePauseAnswer.Refused(LivePauseRefusal.Limit) }
         open()
         openTv()
         player.picture()
         idle(FRAME)
-        assertTrue(!shows(s(R.string.liveTv_pauseLowSpace)))
         remote.press(Key.MediaPlayPause)
         idle(FRAME)
-        pages.waitFor(s(R.string.liveTv_pauseLowSpace))
-        // Played on behind live: no longer paused, the hint goes.
-        remote.press(Key.MediaPlay)
-        idle(FRAME)
-        assertTrue(!shows(s(R.string.liveTv_pauseLowSpace)))
+        assertEquals(listOf("open", "pause", "resume"), player.calls)
+        pages.waitFor(s(R.string.liveTv_pauseRefused_limit))
+        pages.waitFor(s(R.string.liveTv_live))
+        assertTrue(!shows(s(R.string.liveTv_paused)))
+        remote.assertFocused("Das Erste")
     }
 
     @Test
     fun aFullPauseStoreSaysSoAndAfterItsKeptPartTheChannelIsLiveAgain() {
+        server.answer = { wish -> LivePauseAnswer.Held(if (wish == LivePauseWish.Paused) LivePauseState.Paused else LivePauseState.Behind, 90_000, LivePauseEnd.Full) }
         open()
         openTv()
         player.picture()
         idle(FRAME)
         remote.press(Key.MediaPause)
         idle(FRAME)
-        player.full()
-        idle(FRAME)
         pages.waitFor(s(R.string.liveTv_pauseBufferFull))
         pages.waitFor(s(R.string.liveTv_paused))
         remote.press(Key.MediaPlayPause)
         idle(FRAME)
         assertEquals(listOf("open", "pause", "resume"), player.calls)
-        // The kept part played: live again, with the hint.
-        player.drained()
+        // The kept part played: the stream ends, the next one is live, with the hint.
+        player.end()
         idle(FRAME)
         assertEquals(listOf("open", "pause", "resume", "stop", "open"), player.calls)
+        player.answered(0)
         player.picture()
         idle(FRAME)
         pages.waitFor(s(R.string.liveTv_pauseToLive))
         pages.waitFor(s(R.string.liveTv_live))
         assertTrue(!shows(s(R.string.liveTv_pauseBufferFull)))
-        // Back leaves; leaving discards (the request and the store end with the page).
+        // Back leaves; leaving ends the request with the page.
         remote.back()
         remote.back()
         idle(FRAME)
         compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertDoesNotExist()
         assertTrue(player.released)
+    }
+
+    @Test
+    fun leavingInAPauseEndsItOnTheServer() {
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        remote.press(Key.MediaPlayPause)
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_paused))
+        remote.back()
+        remote.back()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertDoesNotExist()
+        assertEquals(LivePauseWish.Live, server.wishes.last())
     }
 
     @Test
@@ -425,8 +449,8 @@ class LiveTvScreenTest {
         openTv()
         player.picture()
         idle(FRAME)
+        server.behindMs = 60_000
         remote.press(Key.MediaPlayPause)
-        player.behindMs = 61_000
         idle(1_100)
         pages.waitFor(s(R.string.liveTv_paused))
         pages.waitFor(s(R.string.liveTv_behindLive, "1:01"))

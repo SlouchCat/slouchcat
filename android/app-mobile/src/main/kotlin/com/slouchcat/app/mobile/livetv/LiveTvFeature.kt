@@ -54,6 +54,8 @@ import com.slouchcat.core.player.LiveFavorites
 import com.slouchcat.core.player.LiveGuideSource
 import com.slouchcat.core.player.DeviceType
 import com.slouchcat.core.player.LiveTvCodecs
+import com.slouchcat.core.player.ApiLivePauseCalls
+import com.slouchcat.core.player.LivePauseCalls
 import com.slouchcat.core.player.LiveTvEngine
 import com.slouchcat.core.player.LiveTvPlayer
 import com.slouchcat.core.player.ServerPaths
@@ -95,6 +97,7 @@ class LiveTvFeature(
     private val wallClock: () -> Instant = Instant::now,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val favorites: (AppGraph) -> LiveFavorites = { graph -> ApiLiveFavorites(graph.api, graph.http) { graph.session.server } },
+    private val pauses: (AppGraph) -> LivePauseCalls = { graph -> ApiLivePauseCalls(graph.api, graph.http) { graph.session.server } },
 ) : Feature {
     override val fullScreen = setOf(LiveTvRoute::class)
 
@@ -136,6 +139,8 @@ class LiveTvFeature(
                     last = last(context),
                     wallClock = wallClock,
                     favorites = favorites(graph),
+                    pauses = pauses(graph),
+                    leave = graph.scope,
                 )
             }
             val guideVm = viewModel(key = GUIDE) { LiveTvGuideViewModel(guide(graph), wallClock, zone) }
