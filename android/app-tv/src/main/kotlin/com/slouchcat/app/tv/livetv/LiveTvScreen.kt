@@ -193,7 +193,8 @@ fun LiveTvScreen(
             Picture(ui, channel, clock, logo, listOpen || guideOpen || audioOpen, onList = { listOpen = true }, onAudio = { audioOpen = true }, events = events)
         }
         if (message != null && !guideOpen) Message(message, ui, events)
-        ui.zap.digits?.let { Digits(it, Modifier.align(Alignment.TopEnd)) }
+        // Below the top row of the overlay (its clock stands top right): it covers nothing.
+        ui.zap.digits?.let { Digits(it, Modifier.align(Alignment.CenterEnd)) }
         // The list stays open under the guide: Back in the guide leads to it again.
         if (ready && listOpen && !guideOpen && !audioOpen) {
             ChannelListPanel(ui, clock, logo, events, onGuide = events::onGuide, onAudio = { audioOpen = true }, onClose = { listOpen = false })
@@ -298,9 +299,12 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
     ) {
         if (ui.live.loading && !playing) TvBusy(stringResource(R.string.liveTv_loading), Modifier.align(Alignment.Center))
         // The video player's fade; while it fades out nothing of it is left for a screen reader.
-        val shown by animateFloatAsState(if (overlay) 1f else 0f, label = "")
-        if (overlay || shown > 0f) {
-            Overlay(ui, channel, clock, logo, Modifier.alpha(shown).then(if (overlay) Modifier.testTag(LiveTvKeys.OVERLAY) else Modifier.clearAndSetSemantics {}))
+        // While the channel list (or a menu, the guide) lies over the picture the overlay steps back (11.5);
+        // its timing runs on, and it comes back with the list closed if its time has not run out.
+        val visible = overlay && !listOpen
+        val shown by animateFloatAsState(if (visible) 1f else 0f, label = "")
+        if (visible || shown > 0f) {
+            Overlay(ui, channel, clock, logo, Modifier.alpha(shown).then(if (visible) Modifier.testTag(LiveTvKeys.OVERLAY) else Modifier.clearAndSetSemantics {}))
         }
     }
     // The rail that had the focus is gone with the full screen, and the list may have had it: the picture takes it, once laid out.
@@ -393,10 +397,11 @@ private fun Overlay(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
         },
         clock = { PlayerClock(time(clock.now), info.now?.let { time(it.end.toInstant()) }) },
     ) {
-        PlayerStateRow {
+        // One node that stays composed, also empty: TalkBack announces «Pausiert» and the hints as they come.
+        PlayerStateRow(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
             if (live.paused) {
                 TvIcon(SlouchcatIcon.Pause, P.StateIcon)
-                Text(stringResource(R.string.liveTv_paused), style = TvType.largeStrong, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                Text(stringResource(R.string.liveTv_paused), style = TvType.largeStrong)
             }
             if (live.pauseEnd == LivePauseEnd.Full) TvBadge(stringResource(R.string.liveTv_pauseBufferFull), tone = BadgeTone.Warn)
             pauseHint(live)?.let { Text(stringResource(it), style = TvType.body, color = c.tx2) }

@@ -518,6 +518,56 @@ class LiveTvScreenTest {
         remote.assertFocused("Das Erste")
     }
 
+    /** 11.5: while the channel list lies over the picture the overlay steps back; closing the list brings it back. */
+    @Test
+    fun theOverlayStepsBackWhileTheListIsOpen() {
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertIsDisplayed()
+        remote.ok()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvListKeys.PANEL)).assertExists()
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertDoesNotExist()
+        assertTrue(!shows(s(R.string.liveTv_live)))
+        remote.back()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvListKeys.PANEL)).assertDoesNotExist()
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertIsDisplayed()
+        remote.assertFocused("Das Erste")
+    }
+
+    /** The direct entry covers nothing of the overlay; the line of the state is one live region, there also when empty. */
+    @Test
+    fun theDirectEntryCoversNothingAndThePauseIsAnnounced() {
+        channels = list(channel(3, "Das Erste", 1), channel(5, "ZDF", 2), channel(7, "Sport", 12))
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        val frame = hasAnyAncestor(hasTestTag(LiveTvKeys.OVERLAY))
+        val region = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and frame
+        assertEquals(1, compose.onAllNodes(region, useUnmergedTree = true).fetchSemanticsNodes().size)
+        remote.press(Key.One)
+        idle(FRAME)
+        val digits = compose.onNode(hasTestTag(LiveTvKeys.DIGITS)).fetchSemanticsNode().boundsInRoot
+        val texts = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text) and frame, useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue(texts.isNotEmpty())
+        for (text in texts) assertTrue("digits $digits over ${text.config[SemanticsProperties.Text]} ${text.boundsInRoot}", !digits.overlaps(text.boundsInRoot))
+        remote.ok()
+        idle(FRAME)
+        player.picture()
+        idle(FRAME)
+        remote.press(Key.MediaPlayPause)
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_paused))
+        // The merged node says what TalkBack announces.
+        val announced = compose.onAllNodes(region).fetchSemanticsNodes()
+        assertEquals(1, announced.size)
+        assertTrue(announced.single().config[SemanticsProperties.Text].any { it.text == s(R.string.liveTv_paused) })
+    }
+
     /** Without programme data the bottom line says so, and the clock has no «Endet um». */
     @Test
     fun withoutDataTheOverlaySaysSo() {
