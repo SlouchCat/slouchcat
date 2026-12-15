@@ -16,7 +16,9 @@ import {
 // administration API. The side navigation has «Fernsehen» before «Radio»; on /tv the first arrow
 // lands on the first channel, ↑ goes to the group choice, a group narrows the list (and the
 // address follows with the group's id; a channel in two groups is in both), digits jump to a number, Enter opens the channel in full screen, the
-// browser's Back returns. Visible focus, no focus trap.
+// browser's Back returns. Visible focus, no focus trap. A group lists its channels in the
+// administrator's order (package 12): «E2E Zwei», added to «E2E Sport» last, comes after «E2E
+// Drei» there, while «Alle» stays by number.
 
 const SOURCE = 'E2E Fernsehen';
 
@@ -72,10 +74,12 @@ test('the channel list by keyboard @keyboard', async ({ page, owner }) => {
     await expect(eins).toHaveCount(0);
     await expect(zwei).toBeVisible();
     await expect(drei).toBeVisible();
+    // The group's order: a new member comes at the end (Drei, then Zwei), not by number.
+    expect((await drei.boundingBox())!.y).toBeLessThan((await zwei.boundingBox())!.y);
 
     // ← on a line goes back to the group chosen; «Alle» shows every channel again.
     await page.keyboard.press('ArrowDown');
-    await expectFocusOn(page, zwei);
+    await expectFocusOn(page, drei);
     await page.keyboard.press('ArrowLeft');
     await expectFocusOn(page, sport);
     await page.keyboard.press('ArrowLeft');
@@ -87,7 +91,7 @@ test('the channel list by keyboard @keyboard', async ({ page, owner }) => {
 
     // ↓ returns to the line left last; digits jump to the channel with that number.
     await page.keyboard.press('ArrowDown');
-    await expectFocusOn(page, zwei);
+    await expectFocusOn(page, drei);
     const number = await eins.getAttribute('data-channel-number');
     expect(number).toBeTruthy();
     await page.keyboard.type(number ?? '');

@@ -2,7 +2,14 @@ import type { APIRequestContext } from '@playwright/test';
 import { CSRF } from './catalog';
 import { expect, test } from './fixtures';
 import { expectFocusOn, expectNoFocusTrap, expectVisibleFocus, resetFocus } from './keyboard';
-import { addListFile, addToGroup, groupIdOf, mockPlaylist, removeSources } from './livetv';
+import {
+  addListFile,
+  addToGroup,
+  groupIdOf,
+  mockPlaylist,
+  placeInGroup,
+  removeSources,
+} from './livetv';
 
 // A TV channel in full screen (concept 31, 11.3 to 11.5) by keyboard (rule 8), without a stream
 // (build plan B.32): the HLS playlist answers with the server's refusals instead of a picture, so
@@ -36,29 +43,32 @@ test('↑ and ↓ walk the group of the address; a channel in two groups is in i
   await removeSources(owner);
   try {
     await addListFile(owner, SOURCE);
-    // «E2E Zwei» is in «E2E Nachrichten» from its list and in «E2E Sport» too (package 10).
+    // «E2E Zwei» is in «E2E Nachrichten» from its list and in «E2E Sport» too (package 10), and
+    // so is «E2E Eins», which the administrator puts first (package 12): Eins, Drei, Zwei.
     const sportId = await groupIdOf(owner, 'E2E Sport');
-    await addToGroup(owner, ['E2E Zwei'], sportId);
+    await addToGroup(owner, ['E2E Zwei', 'E2E Eins'], sportId);
+    await placeInGroup(owner, sportId, ['E2E Eins'], 'E2E Drei');
     const channels = await channelsByName(owner);
     const eins = channels['E2E Eins'];
     const zwei = channels['E2E Zwei'];
     const drei = channels['E2E Drei'];
     await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
 
-    // The ring of «E2E Sport» by number: Zwei, Drei, and around to Zwei; the group stays in the
-    // address by its id.
+    // The ring of «E2E Sport» in the administrator's order Eins, Drei, Zwei (by number it would
+    // be Eins, Zwei, Drei): from Zwei on around to Eins, then Drei, and back to Eins; the group
+    // stays in the address by its id.
     await page.goto(`/tv/${zwei.id}?group=${sportId}`);
     const listButton = page.getByRole('button', { name: 'Senderliste' });
     await expect(listButton).toBeVisible();
     await listButton.focus();
     await page.keyboard.press('ArrowUp');
-    await expect(page).toHaveURL(new RegExp(`/tv/${drei.id}\\?group=${sportId}$`));
+    await expect(page).toHaveURL(new RegExp(`/tv/${eins.id}\\?group=${sportId}$`));
     await page.keyboard.press('ArrowUp');
-    await expect(page).toHaveURL(new RegExp(`/tv/${zwei.id}\\?group=${sportId}$`));
-    await page.keyboard.press('ArrowDown');
     await expect(page).toHaveURL(new RegExp(`/tv/${drei.id}\\?group=${sportId}$`));
+    await page.keyboard.press('ArrowDown');
+    await expect(page).toHaveURL(new RegExp(`/tv/${eins.id}\\?group=${sportId}$`));
 
-    // The list over the picture shows the same group: Zwei and Drei, not Eins.
+    // The list over the picture shows the same group in the same order.
     await page.keyboard.press('ArrowLeft');
     const layer = page.getByRole('region', { name: 'Senderliste' });
     await expect(layer).toBeVisible();
@@ -66,8 +76,11 @@ test('↑ and ↓ walk the group of the address; a channel in two groups is in i
       'aria-pressed',
       'true',
     );
-    await expect(layer.getByRole('link', { name: /E2E Zwei/ })).toBeVisible();
-    await expect(layer.getByRole('link', { name: /E2E Eins/ })).toHaveCount(0);
+    const lines = layer.getByRole('link', { name: /E2E (Eins|Zwei|Drei)/ });
+    await expect(lines).toHaveCount(3);
+    expect(
+      (await lines.allTextContents()).map((line) => /E2E (Eins|Zwei|Drei)/.exec(line)?.[1]),
+    ).toEqual(['Eins', 'Drei', 'Zwei']);
     await expectVisibleFocus(page);
     await page.keyboard.press('Escape');
     await expect(layer).toBeHidden();
