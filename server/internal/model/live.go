@@ -548,6 +548,8 @@ type LiveViewer struct {
 	ChannelName, ProfileName, Device string
 	Since                            time.Time
 	Form                             string
+	LogoVersion                      string              // "" without a logo in the cache
+	Now                              *LiveProgrammeBrief // nil without a programme now
 }
 
 // LiveWarmChannel is a channel received without a viewer; Reason is "keep_warm", "linger" or

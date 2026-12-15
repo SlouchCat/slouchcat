@@ -6610,8 +6610,13 @@ export interface paths {
          *     Since contract 1.59.0 (concept 31 packages 3, 6 and 8, sections 9.3, 11.5 and 13.4): ordered by
          *     number, then id; each channel carries its number, its group, `scarce`, a reason it cannot play
          *     here, the version of its logo, the programme now and next from the in-memory table and the
-         *     favourite of the profile; `groups` names the groups in the order of their smallest channel
-         *     number. Channels outside the home network of a source with «only at home» are left out (8.6).
+         *     favourite of the profile. Channels outside the home network of a source with «only at home» are
+         *     left out (8.6).
+         *
+         *     Since contract 1.59.0 (concept 31 package 10, section 9.3): groups are managed by the
+         *     administration (`listLiveGroups`). Each channel names its groups in `groupIds` (a channel may be in
+         *     several or none); `groups` names, in the order of the administration, only the groups with at least
+         *     one channel of this answer, so no group name gives away a channel left out here.
          */
         get: operations["listLiveChannels"];
         put?: never;
@@ -7079,7 +7084,8 @@ export interface paths {
          * The TV channels of the administration (contract 1.59.0)
          * @description Since contract 1.59.0 (concept 31 packages 3 and 8, section 11.6). Every channel, also the
          *     disabled and the missing ones, ordered by number, then id; `sourceId`, `q` (in the name from the
-         *     source, the own name and the group, without regard to case) and `filter` narrow the list.
+         *     source, the own name and the names of its groups, without regard to case) and `filter` narrow the
+         *     list.
          */
         get: operations["listLiveAdminChannels"];
         put?: never;
@@ -7092,6 +7098,10 @@ export interface paths {
          * @description Since contract 1.59.0 (concept 31 package 3, section 11.6). Sets `enabled` or `keepWarm` of every
          *     channel in `ids`; unknown ids are skipped. Nothing changes when keeping warm would exceed the
          *     reception slots of a source minus one (422 `keep_warm_exceeds_slots`).
+         *
+         *     Since contract 1.59.0 (concept 31 package 10): `addGroupId` puts every channel into the group too,
+         *     `removeGroupId` takes them out of it; `updated` counts the channels whose groups changed as well.
+         *     An unknown group answers 404 `not_found` and nothing changes.
          */
         patch: operations["updateLiveChannels"];
         trace?: never;
@@ -7112,11 +7122,38 @@ export interface paths {
         /**
          * Change a TV channel (contract 1.59.0)
          * @description Since contract 1.59.0 (concept 31 package 3, sections 9.3 and 11.6). Absent fields keep their
-         *     value; an empty `name` goes back to the name from the source, an empty `group` means no group.
-         *     The own settings hang on the stable key and survive every sync. Switching the channel off ends
-         *     its streams at once.
+         *     value; an empty `name` goes back to the name from the source. The own settings hang on the stable
+         *     key and survive every sync. Switching the channel off ends its streams at once.
+         *
+         *     Since contract 1.59.0 (concept 31 package 10): `groupIds` replaces the groups of the channel; an
+         *     unknown group answers 404 `not_found`. A sync never changes them again.
          */
         patch: operations["updateLiveChannel"];
+        trace?: never;
+    };
+    "/admin/live/channels/{channelId}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The logo of any TV channel for the administration (binary, contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 section 11.6, the page «Streams»). Implemented as an
+         *     `http.Handler`; like `getLiveChannelLogo`, but without the rights of the active profile and
+         *     the place of the device: the administration sees the logo of every channel a viewer watches.
+         *     It only reads the cache and never reaches the provider; a channel without a logo in the cache
+         *     answers 404. `v` is `LiveViewer.logoVersion`; with it the answer is `Cache-Control: private,
+         *     max-age=31536000, immutable`.
+         */
+        get: operations["getAdminLiveChannelLogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/live/channels/{channelId}/epg": {
@@ -7161,6 +7198,82 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/admin/live/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The TV channel groups of the administration (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 10, section 11.6). Every group with the number of its
+         *     channels, in the order the viewers see them. A sync puts a new channel into the group made for
+         *     its group in the source, and makes that group at the end when it is missing.
+         */
+        get: operations["listLiveGroups"];
+        put?: never;
+        /**
+         * Add a TV channel group (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 10, section 11.6). The new group comes last and holds
+         *     no channel. At most 2000 groups.
+         */
+        post: operations["createLiveGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/groups/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder the TV channel groups (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 10, section 11.6). `groupIds` is the complete new order
+         *     of the groups as `listLiveGroups` returns them; another set (a group missing, added or twice)
+         *     answers 422.
+         */
+        put: operations["setLiveGroupOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a TV channel group (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 10, section 11.6). Removes the group and its
+         *     assignments; the channels stay. A later sync makes the group again when the source brings a new
+         *     channel of it.
+         */
+        delete: operations["deleteLiveGroup"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a TV channel group (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 10, section 11.6). New channels of the same group in the
+         *     source still go into the renamed group.
+         */
+        patch: operations["updateLiveGroup"];
         trace?: never;
     };
     "/admin/live/settings": {
@@ -14947,7 +15060,7 @@ export interface components {
         };
         /**
          * @description A TV channel as a viewer sees it (contract 1.58.0, concept 31 package 1). Since contract 1.59.0
-         *     with number, group, `scarce`, `unplayable` (package 3), logo version, now and next (package 6)
+         *     with number, groups, `scarce`, `unplayable` (package 3), logo version, now and next (package 6)
          *     and the favourite of the profile (package 8).
          */
         LiveChannel: {
@@ -14956,8 +15069,11 @@ export interface components {
             name: string;
             /** @description Since contract 1.59.0. The channel number, unique across all sources; the list is ordered by it. */
             number: number;
-            /** @description Since contract 1.59.0. The group of the channel; absent without one. */
-            group?: string;
+            /**
+             * @description Since contract 1.59.0 (concept 31 package 10). The groups of the channel (`LiveGroup.id` of
+             *     `LiveChannelList.groups`), in no particular order; empty without a group.
+             */
+            groupIds: number[];
             /**
              * @description Since contract 1.59.0 (section 6.4). The login of the source has at most two reception slots:
              *     the device waits 0.4 s after the last key press before it asks for the channel.
@@ -14974,10 +15090,17 @@ export interface components {
         LiveChannelList: {
             channels: components["schemas"]["LiveChannel"][];
             /**
-             * @description Since contract 1.59.0 (section 9.3). The groups of the channels, each once, in the order of their
-             *     smallest channel number. «Favoriten» and «Alle» are not in it; the client adds them.
+             * @description Since contract 1.59.0 (concept 31 package 10, section 9.3). The groups with at least one channel
+             *     of `channels`, each once, in the order of the administration. «Favoriten» and «Alle» are not in
+             *     it; the client adds them.
              */
-            groups: string[];
+            groups: components["schemas"]["LiveGroup"][];
+        };
+        /** @description Since contract 1.59.0 (concept 31 package 10). A channel group as a viewer sees it. */
+        LiveGroup: {
+            /** Format: int64 */
+            id: number;
+            name: string;
         };
         /**
          * @description Since contract 1.59.0 (concept 31 package 3, sections 9.2 and 9.4). Why the channel cannot play
@@ -15311,7 +15434,8 @@ export interface components {
             /** @description The name viewers see. */
             name: string;
             number: number;
-            group?: string;
+            /** @description Since contract 1.59.0 (concept 31 package 10). The groups of the channel (`LiveAdminGroup.id`); empty without a group. */
+            groupIds: number[];
             enabled: boolean;
             keepWarm: boolean;
             unplayable?: components["schemas"]["LiveUnplayable"];
@@ -15339,8 +15463,11 @@ export interface components {
             /** @description The own name; empty goes back to the name from the source. */
             name?: string;
             number?: number;
-            /** @description Empty = no group. */
-            group?: string;
+            /**
+             * @description Since contract 1.59.0 (concept 31 package 10). Replaces the groups of the channel; empty = no
+             *     group. An unknown group answers 404 `not_found`.
+             */
+            groupIds?: number[];
             enabled?: boolean;
             keepWarm?: boolean;
         };
@@ -15348,6 +15475,39 @@ export interface components {
             ids: number[];
             enabled?: boolean;
             keepWarm?: boolean;
+            /**
+             * Format: int64
+             * @description Since contract 1.59.0 (concept 31 package 10). Puts every channel in `ids` into this group too.
+             */
+            addGroupId?: number;
+            /**
+             * Format: int64
+             * @description Since contract 1.59.0 (concept 31 package 10). Takes every channel in `ids` out of this group.
+             */
+            removeGroupId?: number;
+        };
+        /** @description Since contract 1.59.0 (concept 31 package 10, section 11.6). A channel group as the administration sees it. */
+        LiveAdminGroup: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description The channels in the group, also the disabled and the missing ones. */
+            channelCount: number;
+        };
+        LiveGroupList: {
+            /** @description Every group, in the order of the administration. */
+            groups: components["schemas"]["LiveAdminGroup"][];
+        };
+        LiveGroupCreate: {
+            /** @description Unique without regard to case; surrounding spaces are dropped. */
+            name: string;
+        };
+        LiveGroupUpdate: {
+            /** @description Unique without regard to case; surrounding spaces are dropped. */
+            name: string;
+        };
+        LiveGroupOrder: {
+            groupIds: number[];
         };
         LiveChannelsUpdated: {
             updated: number;
@@ -15568,6 +15728,12 @@ export interface components {
              * @enum {string}
              */
             form: "original" | "compatible" | "hls";
+            /**
+             * @description The version of the channel's logo in the cache, as `LiveChannel.logoVersion`
+             *     (`getAdminLiveChannelLogo?v=`); absent without a logo.
+             */
+            logoVersion?: string;
+            now?: components["schemas"]["LiveProgrammeBrief"];
         };
         LiveWarmChannel: {
             /** Format: int64 */
@@ -15652,6 +15818,19 @@ export interface components {
          *     `login_failed` and `account_expired`. A malformed input is `validation_failed` (`address`).
          */
         LiveProbeFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since contract 1.59.0 (concept 31 package 10). The name is empty or too long
+         *     (`validation_failed`, field `name`), another group has it without regard to case (field `name`,
+         *     code `taken`), or there are 2000 groups already (field `name`, code `too_many_groups`).
+         */
+        LiveGroupInvalid: {
             headers: {
                 [name: string]: unknown;
             };
@@ -15910,6 +16089,8 @@ export interface components {
         PushSubscriptionID: number;
         /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
         LiveChannelID: number;
+        /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
+        LiveGroupID: number;
         /** @description Source id (`LiveSource.id`, contract 1.58.0). */
         LiveSourceID: number;
         /** @description Station id (`RadioStation.id`), stable across catalog syncs. */
@@ -29496,6 +29677,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
             422: components["responses"]["LiveChannelInvalid"];
         };
     };
@@ -29528,6 +29710,35 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveAdminNotFound"];
             422: components["responses"]["LiveChannelInvalid"];
+        };
+    };
+    getAdminLiveChannelLogo: {
+        parameters: {
+            query?: {
+                /** @description The version of the logo (`LiveViewer.logoVersion`). */
+                v?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The logo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
         };
     };
     setLiveChannelEpg: {
@@ -29597,6 +29808,143 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveAdminNotFound"];
+        };
+    };
+    listLiveGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveGroupList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    createLiveGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveGroupCreate"];
+            };
+        };
+        responses: {
+            /** @description The new group. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveAdminGroup"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            422: components["responses"]["LiveGroupInvalid"];
+        };
+    };
+    setLiveGroupOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveGroupOrder"];
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description The ids are not the groups (`validation_failed`, field `groupIds`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteLiveGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
+                groupId: components["parameters"]["LiveGroupID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+        };
+    };
+    updateLiveGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
+                groupId: components["parameters"]["LiveGroupID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveGroupUpdate"];
+            };
+        };
+        responses: {
+            /** @description The renamed group. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveAdminGroup"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            422: components["responses"]["LiveGroupInvalid"];
         };
     };
     getLiveSettings: {

@@ -176,6 +176,7 @@ const (
 	liveHLSInitPath     = "/live/channels/{channelId}/hls/init/{gen}"
 	liveHLSSegmentPath  = "/live/channels/{channelId}/hls/seg/{n}"
 	liveLogoPath        = "/live/channels/{channelId}/logo"
+	adminLiveLogoPath   = "/admin/live/channels/{channelId}/logo"
 	// The two upload routes of a list from a file (largeBodies).
 	liveSourceFilePath       = "/admin/live/sources/file"
 	liveSourceUpdateFilePath = "/admin/live/sources/{sourceId}/file"
@@ -326,6 +327,12 @@ func (s *server) getLiveHlsSegment(w http.ResponseWriter, r *http.Request) {
 func (s *server) getLiveChannelLogo(w http.ResponseWriter, r *http.Request) {
 	s.liveBinary(w, r, func(l LiveService, session model.Session, id int64) error {
 		return l.ServeLogo(w, r, session, id)
+	})
+}
+
+func (s *server) getAdminLiveChannelLogo(w http.ResponseWriter, r *http.Request) {
+	s.liveBinary(w, r, func(l LiveService, _ model.Session, id int64) error {
+		return l.ServeAdminLogo(w, r, id)
 	})
 }
 
@@ -750,7 +757,8 @@ func (s *server) GetLiveStatus(ctx context.Context, _ gen.GetLiveStatusRequestOb
 	}
 	for _, v := range st.Viewers {
 		out.Viewers = append(out.Viewers, gen.LiveViewer{Id: v.ID, ChannelId: v.ChannelID, ChannelName: v.ChannelName, ProfileName: v.ProfileName,
-			Device: optString(v.Device), Since: v.Since.UTC(), Form: gen.LiveViewerForm(v.Form)})
+			Device: optString(v.Device), Since: v.Since.UTC(), Form: gen.LiveViewerForm(v.Form), LogoVersion: optString(v.LogoVersion),
+			Now: toLiveProgrammeBrief(v.Now)})
 	}
 	for _, c := range st.Warm {
 		out.Warm = append(out.Warm, gen.LiveWarmChannel{ChannelId: c.ChannelID, ChannelName: c.ChannelName, Reason: gen.LiveWarmChannelReason(c.Reason)})

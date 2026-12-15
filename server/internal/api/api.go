@@ -128,6 +128,7 @@ var binaryRoutes = map[string]binaryRoute{
 	"GET " + BasePath + liveHLSInitPath:     {"scoped", appOnly},
 	"GET " + BasePath + liveHLSSegmentPath:  {"scoped", appOnly},
 	"GET " + BasePath + liveLogoPath:        {"scoped", appAndTV},
+	"GET " + BasePath + adminLiveLogoPath:   {"admin", nil},
 }
 
 // Options configure NewHandler.
@@ -256,6 +257,7 @@ func NewHandler(o Options) http.Handler {
 		r.With(authorize).Get(liveHLSInitPath, s.getLiveHlsInit)
 		r.With(authorize).Get(liveHLSSegmentPath, s.getLiveHlsSegment)
 		r.With(authorize).Get(liveLogoPath, s.getLiveChannelLogo)
+		r.With(authorize).Get(adminLiveLogoPath, s.getAdminLiveChannelLogo)
 	})
 	// The catalog names the first stage title, or the first title without a stage, when it
 	// implements heroPicker (discover.Service does); the start page's app shell then carries a

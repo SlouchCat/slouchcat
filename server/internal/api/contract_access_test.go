@@ -553,6 +553,20 @@ var adminRegistry = map[string]adminCall{
 		body: `{}`, ownerStatus: http.StatusNotFound},
 	"checkLiveChannel": {contract: "POST /admin/live/channels/{channelId}/check", path: "/admin/live/channels/9999/check",
 		ownerStatus: http.StatusNotFound},
+	// Package 10 (step G1): the fixture has no group, so the empty order is complete; a new group is
+	// made on a fixture of its own; an unknown group answers 404.
+	"listLiveGroups": {contract: "GET /admin/live/groups", path: "/admin/live/groups", ownerStatus: http.StatusOK},
+	"createLiveGroup": {contract: "POST /admin/live/groups", path: "/admin/live/groups",
+		body: `{"name":"Sport"}`, ownerStatus: http.StatusCreated, fresh: true},
+	"setLiveGroupOrder": {contract: "PUT /admin/live/groups/order", path: "/admin/live/groups/order",
+		body: `{"groupIds":[]}`, ownerStatus: http.StatusNoContent},
+	"updateLiveGroup": {contract: "PATCH /admin/live/groups/{groupId}", path: "/admin/live/groups/9999",
+		body: `{"name":"Kino"}`, ownerStatus: http.StatusNotFound},
+	"deleteLiveGroup": {contract: "DELETE /admin/live/groups/{groupId}", path: "/admin/live/groups/9999",
+		ownerStatus: http.StatusNotFound},
+	// An unknown channel has no logo (404 not_found), whatever the rights of the profile.
+	"getAdminLiveChannelLogo": {contract: "GET /admin/live/channels/{channelId}/logo", path: "/admin/live/channels/9999/logo",
+		ownerStatus: http.StatusNotFound},
 	"getLiveSettings": {contract: "GET /admin/live/settings", path: "/admin/live/settings", ownerStatus: http.StatusOK},
 	"updateLiveSettings": {contract: "PATCH /admin/live/settings", path: "/admin/live/settings",
 		body: `{"lingerSeconds":30}`, ownerStatus: http.StatusOK, fresh: true},
