@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatBytes } from '@/lib/format';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
-import { Notice, SelectField, Skeleton, Text } from '@/ui';
+import { FactList, Notice, SelectField, Skeleton, Text } from '@/ui';
 import {
   afterRender,
   BandPanel,
@@ -36,6 +37,9 @@ import { hasSlots, slotsInRange, slotsUpdate } from './slots';
 const LINGER_MAX = 300;
 const WARM_MAX = 64;
 const CONVERSIONS_MAX = 16;
+/** The pause over the server (package 11): the most minutes (0 = off) and the budget in GB. */
+const PAUSE_MINUTES_MAX = 240;
+const PAUSE_BUDGET_MAX = 2000;
 
 /** The levels of «Schnelles Zappen» (7.2 point 4), from none to both neighbours. */
 const ZAPPING_LEVELS: readonly LiveZapping[] = ['off', 'next', 'direction', 'both'];
@@ -49,6 +53,8 @@ interface Draft {
   maxConversions: string;
   homeNetworks: string;
   zapping: LiveZapping;
+  pauseMinutes: string;
+  pauseBudgetGb: string;
 }
 
 const draftOf = (settings: LiveSettings): Draft => ({
@@ -57,6 +63,8 @@ const draftOf = (settings: LiveSettings): Draft => ({
   maxConversions: String(settings.maxConversions),
   homeNetworks: settings.homeNetworks.join('\n'),
   zapping: settings.zapping,
+  pauseMinutes: String(settings.pauseMinutes),
+  pauseBudgetGb: String(settings.pauseBudgetGb),
 });
 
 /** The networks as typed: one per line (commas and spaces separate as well). */
@@ -87,6 +95,12 @@ const parse = (value: string, max: number) => {
   return number <= max ? number : undefined;
 };
 
+/** The budget of the pause store as typed: a whole number from 1 to PAUSE_BUDGET_MAX. */
+const parseBudget = (value: string) => {
+  const number = parse(value, PAUSE_BUDGET_MAX);
+  return number !== undefined && number >= 1 ? number : undefined;
+};
+
 interface SettingsTabProps {
   /** The page's h1: it takes the focus when «Verwerfen» went with the changes (ALL-2). */
   titleRef: RefObject<HTMLHeadingElement | null>;
@@ -99,7 +113,8 @@ interface SettingsTabProps {
  * last viewer («Nachlauf»), how many channels the server receives without a viewer at most, how
  * many channels it converts for browsers at the same time (20.2), which neighbours of a watched
  * channel it keeps warm for fast zapping (7.2 point 4, for every device), and the networks of the home network for «Nur im Heimnetz» (an entered list replaces the default
- * ranges, which the help names). All take effect at once; they save together with «Speichern»:
+ * ranges, which the help names), and the pause over the server (package 11): its most minutes and
+ * budget, below read-only its folder (from the environment), state, use and running pauses. All take effect at once; they save together with «Speichern»:
  * the settings and each changed source in a request of its own, so a refused one leaves the others
  * as the server answered them.
  * Below the save bar, apart from that form, stand the network grants with «Entziehen».
@@ -119,7 +134,8 @@ function SettingsForm({
   settings: LiveSettings;
   titleRef: SettingsTabProps['titleRef'];
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { language } = i18n;
   const queryClient = useQueryClient();
   const [message, setMessage] = useStatusMessage();
   // Ends the focus waits with the component, so no timer outlives it.
@@ -147,6 +163,8 @@ function SettingsForm({
   const linger = parse(draft.lingerSeconds, LINGER_MAX);
   const warm = parse(draft.maxWarm, WARM_MAX);
   const conversions = parse(draft.maxConversions, CONVERSIONS_MAX);
+  const pauseMinutes = parse(draft.pauseMinutes, PAUSE_MINUTES_MAX);
+  const pauseBudget = parseBudget(draft.pauseBudgetGb);
   const networks = networksOf(draft.homeNetworks);
   const networksChanged = !sameNetworks(networks, settings.homeNetworks);
   const update: LiveSettingsUpdate = {
@@ -157,14 +175,27 @@ function SettingsForm({
       : {}),
     ...(networksChanged ? { homeNetworks: networks } : {}),
     ...(draft.zapping !== settings.zapping ? { zapping: draft.zapping } : {}),
+    ...(pauseMinutes !== undefined && pauseMinutes !== settings.pauseMinutes
+      ? { pauseMinutes }
+      : {}),
+    ...(pauseBudget !== undefined && pauseBudget !== settings.pauseBudgetGb
+      ? { pauseBudgetGb: pauseBudget }
+      : {}),
   };
   const valid =
-    linger !== undefined && warm !== undefined && conversions !== undefined && slotsValid;
+    linger !== undefined &&
+    warm !== undefined &&
+    conversions !== undefined &&
+    pauseMinutes !== undefined &&
+    pauseBudget !== undefined &&
+    slotsValid;
   const settingsDirty =
     draft.lingerSeconds !== String(settings.lingerSeconds) ||
     draft.maxWarm !== String(settings.maxWarm) ||
     draft.maxConversions !== String(settings.maxConversions) ||
     draft.zapping !== settings.zapping ||
+    draft.pauseMinutes !== String(settings.pauseMinutes) ||
+    draft.pauseBudgetGb !== String(settings.pauseBudgetGb) ||
     networksChanged;
   const dirty =
     settingsDirty || withSlots.some((source) => slotsOf(source) !== String(source.slots));
@@ -222,6 +253,16 @@ function SettingsForm({
     (settingsError.problem?.errors ?? []).some((entry) => entry.field === field);
   const networksRefused = refusedField('homeNetworks');
   const zappingRefused = refusedField('zapping');
+  const pauseMinutesRefused = refusedField('pauseMinutes');
+  const pauseBudgetRefused = refusedField('pauseBudgetGb');
+  const { pauseStore } = settings;
+  const pauseUsage =
+    pauseStore.freeBytes === undefined
+      ? t('admin.tv.settings.pauseUsedOnly', { used: formatBytes(pauseStore.usedBytes, language) })
+      : t('admin.tv.settings.pauseUsed', {
+          used: formatBytes(pauseStore.usedBytes, language),
+          free: formatBytes(pauseStore.freeBytes, language),
+        });
 
   const changeSlots = (source: LiveSource, value: string) => {
     setSlotDrafts((previous) => ({ ...previous, [source.id]: value }));
@@ -366,6 +407,76 @@ function SettingsForm({
           />
         </SettingRow>
       </BandPanel>
+      <BandPanel
+        title={t('admin.tv.settings.pauseCard')}
+        icon="pause"
+        collapsible
+        meta={t(`admin.tv.settings.pauseStates.${pauseStore.state}`)}
+      >
+        <SettingRow
+          label={t('admin.tv.settings.pauseMinutes')}
+          help={t('admin.tv.settings.pauseMinutesHelp')}
+        >
+          <TextField
+            label={t('admin.tv.settings.pauseMinutes')}
+            hideLabel
+            inputMode="numeric"
+            value={draft.pauseMinutes}
+            onChange={(value) => {
+              setDraft((previous) => ({ ...previous, pauseMinutes: value }));
+              if (pauseMinutesRefused) setSettingsError(null);
+            }}
+            validate={(value) => {
+              if (pauseMinutesRefused) return problemMessage(t, settingsError);
+              return parse(value, PAUSE_MINUTES_MAX) === undefined
+                ? t('admin.tv.settings.pauseMinutesRange')
+                : null;
+            }}
+            validationBehavior="aria"
+          />
+        </SettingRow>
+        <SettingRow
+          label={t('admin.tv.settings.pauseBudget')}
+          help={t('admin.tv.settings.pauseBudgetHelp')}
+        >
+          <TextField
+            label={t('admin.tv.settings.pauseBudget')}
+            hideLabel
+            inputMode="numeric"
+            value={draft.pauseBudgetGb}
+            onChange={(value) => {
+              setDraft((previous) => ({ ...previous, pauseBudgetGb: value }));
+              if (pauseBudgetRefused) setSettingsError(null);
+            }}
+            validate={(value) => {
+              if (pauseBudgetRefused) return problemMessage(t, settingsError);
+              return parseBudget(value) === undefined
+                ? t('admin.tv.settings.pauseBudgetRange')
+                : null;
+            }}
+            validationBehavior="aria"
+          />
+        </SettingRow>
+        {pauseStore.state === 'unusable' && (
+          <Notice tone="warning" live={false}>
+            {t('admin.tv.settings.pauseUnusable')}
+          </Notice>
+        )}
+        <FactList
+          facts={[
+            [t('admin.tv.settings.pauseDir'), pauseStore.dir],
+            [
+              t('admin.tv.settings.pauseState'),
+              t(`admin.tv.settings.pauseStates.${pauseStore.state}`),
+            ],
+            [t('admin.tv.settings.pauseUsage'), pauseUsage],
+            [t('admin.tv.settings.pauseActive'), String(pauseStore.active)],
+          ]}
+        />
+        <Text tone="secondary" variant="caption">
+          {t('admin.tv.settings.pauseDirHelp')}
+        </Text>
+      </BandPanel>
       <SaveBar
         dirty={dirty}
         saving={save.isPending}
@@ -382,9 +493,11 @@ function SettingsForm({
           });
         }}
       />
-      {settingsError !== null && !networksRefused && !zappingRefused && (
-        <Notice tone="danger">{problemMessage(t, settingsError)}</Notice>
-      )}
+      {settingsError !== null &&
+        !networksRefused &&
+        !zappingRefused &&
+        !pauseMinutesRefused &&
+        !pauseBudgetRefused && <Notice tone="danger">{problemMessage(t, settingsError)}</Notice>}
       <GrantsPanel titleRef={titleRef} />
     </div>
   );

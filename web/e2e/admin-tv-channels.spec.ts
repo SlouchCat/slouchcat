@@ -28,6 +28,9 @@ interface Settings {
   lingerSeconds: number;
   maxWarm: number;
   zapping: (typeof ZAPPING)[number];
+  pauseMinutes: number;
+  pauseBudgetGb: number;
+  pauseStore: { dir: string; state: string; active: number };
 }
 
 test('switch, select, edit channels and save the settings by keyboard @keyboard', async ({
@@ -226,8 +229,86 @@ test('switch, select, edit channels and save the settings by keyboard @keyboard'
     // Back to the default level, so the other specs keep both neighbours warm.
     await owner.patch('/api/v1/admin/live/settings', {
       headers: CSRF,
-      data: { ...settings, zapping: 'both' },
+      data: {
+        lingerSeconds: settings.lingerSeconds,
+        maxWarm: settings.maxWarm,
+        zapping: 'both',
+      },
     });
     await removeSources(owner);
+  }
+});
+
+// «Pause» in «Einstellungen» (concept 31 package 11) by keyboard (rule 8) against the real
+// administration API: the band is folded, Enter opens it; the longest pause and the storage are
+// fields of the form, a value out of range is marked at its field and nothing is sent, «Verwerfen»
+// brings the stored values back, «Speichern» stores the right ones. Read-only below: the folder the
+// e2e server got by default (<cache-dir>/live-pause, a sibling of the config folder, so the state
+// is «In Ordnung») and no running pause.
+test('the pause settings: fold, fields, refusal at the field and saving by keyboard @keyboard', async ({
+  page,
+  owner,
+}) => {
+  const before = await owner.get('/api/v1/admin/live/settings');
+  expect(before.status(), await before.text()).toBe(200);
+  const settings = (await before.json()) as Settings;
+  expect(settings.pauseStore.dir).toMatch(/[/\\]cache[/\\]live-pause$/);
+  expect(settings.pauseStore).toMatchObject({ state: 'ok', active: 0 });
+  try {
+    await page.goto('/admin');
+    await page.goto('/admin/tv?tab=einstellungen');
+    const band = page.getByRole('button', { name: 'Pause', exact: true });
+    await expect(band).toHaveAccessibleDescription('In Ordnung');
+    await resetFocus(page);
+    await tabTo(page, band, 40);
+    await expect(band).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(band).toHaveAttribute('aria-expanded', 'true');
+
+    const minutes = page.getByRole('textbox', { name: 'Höchstdauer der Pause in Minuten' });
+    const budget = page.getByRole('textbox', { name: 'Speicher für Pausen in GB' });
+    await tabTo(page, minutes, 4);
+    await expect(minutes).toHaveValue(String(settings.pauseMinutes));
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('241');
+    await expect(page.getByText('Eine ganze Zahl von 0 bis 240.')).toBeVisible();
+    await expect(minutes).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByText(settings.pauseStore.dir, { exact: true })).toBeVisible();
+
+    // A wrong value sends nothing; «Verwerfen» brings the stored values back.
+    await tabTo(page, page.getByRole('button', { name: 'Speichern' }), 10);
+    await page.keyboard.press('Enter');
+    const unchanged = (await (await owner.get('/api/v1/admin/live/settings')).json()) as Settings;
+    expect(unchanged.pauseMinutes).toBe(settings.pauseMinutes);
+    await resetFocus(page);
+    await tabTo(page, page.getByRole('button', { name: 'Verwerfen' }), 60);
+    await page.keyboard.press('Enter');
+    await expect(minutes).toHaveValue(String(settings.pauseMinutes));
+    await expect(minutes).not.toHaveAttribute('aria-invalid', 'true');
+
+    const wantMinutes = settings.pauseMinutes === 45 ? 46 : 45;
+    const wantBudget = settings.pauseBudgetGb === 12 ? 13 : 12;
+    await resetFocus(page);
+    await tabTo(page, minutes, 60);
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type(String(wantMinutes));
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, budget);
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type(String(wantBudget));
+    await tabTo(page, page.getByRole('button', { name: 'Speichern' }), 10);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Die Einstellungen sind gespeichert.')).toBeVisible();
+    const stored = (await (await owner.get('/api/v1/admin/live/settings')).json()) as Settings;
+    expect(stored).toMatchObject({ pauseMinutes: wantMinutes, pauseBudgetGb: wantBudget });
+    await expect(page.locator('#content')).not.toContainText('{{');
+
+    await resetFocus(page);
+    await expectNoFocusTrap(page);
+  } finally {
+    await owner.patch('/api/v1/admin/live/settings', {
+      headers: CSRF,
+      data: { pauseMinutes: settings.pauseMinutes, pauseBudgetGb: settings.pauseBudgetGb },
+    });
   }
 });

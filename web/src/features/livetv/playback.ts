@@ -1,6 +1,7 @@
+import { isApiError } from '@/api/client';
 import { finalError, pendingError, type LiveFailure, type LiveTvError } from './failure';
 import type { LiveEngine } from './engine';
-import type { LiveChannelRef } from './queries';
+import type { LiveChannelRef, LivePause, LivePauseControl, LivePauseRefusal } from './queries';
 
 // One channel in full screen in the browser (concept 31, 11.1 and 5.7, device side), the same
 // rules as the android LiveTvController: one player, one request. After a disturbance the page
@@ -17,10 +18,24 @@ export const GIVE_UP_MS = 60_000;
 export const STEADY_MS = 10_000;
 /** «Sender wird geladen» after this long without a picture (11.5). */
 export const LOADING_HINT_MS = 1_000;
-/** How often a pause asks the engine whether its buffer is full (12.2). */
-export const FULL_CHECK_MS = 1_000;
+/** In a pause the player repeats `paused` this often: the server ends it after 90 s without. */
+export const PAUSE_BEAT_MS = 30_000;
 /** A hint of the pause («Weiter geht es live») stays this long, as the overlay (11.5). */
 export const PAUSE_NOTICE_MS = 4_000;
+
+const REFUSALS: readonly LivePauseRefusal[] = ['off', 'full', 'unusable', 'limit'];
+
+/**
+ * A hint of the pause: the stored part played out (`toLive`), the server lost the pause
+ * (`expired`), or it refused one, by its reason.
+ */
+export type LivePauseNotice = 'toLive' | 'expired' | `refused.${LivePauseRefusal}`;
+
+/** Why the server refused a pause; `unusable` for anything without its reason (404, the net). */
+const refusalOf = (error: unknown): LivePauseRefusal => {
+  const reason = isApiError(error, 409) ? error.problem?.reason : undefined;
+  return reason && REFUSALS.includes(reason) ? reason : 'unusable';
+};
 
 export interface LivePlaybackState {
   /** The channel that plays or is being opened; null: nothing. */
@@ -32,16 +47,21 @@ export interface LivePlaybackState {
   error: LiveTvError | null;
   /** 409 `live_slots_busy`: the channels that run without a new slot, to watch along (11.5). */
   running: readonly LiveChannelRef[];
-  /** The viewer paused (12.1); the engine keeps loading until its buffer is full. */
+  /** The viewer paused (package 11): the server stores the stream, the browser loads nothing. */
   paused: boolean;
-  /** The lag behind live before the current pause; with `pausedAt` the whole lag (lagOf). */
+  /**
+   * The lag behind live as the server last said it; in a pause with `pausedAt` it grows (lagOf).
+   */
   behindMs: number;
-  /** When the current pause began; null while not paused. */
+  /** When the server last said the lag of the pause; null while not paused. */
   pausedAt: number | null;
-  /** «Pause-Speicher voll»: loading stopped, the stored part plays, then live (12.2). */
-  bufferFull: boolean;
-  /** The hint after the jump to live at the end of the stored part. */
-  notice: 'toLive' | null;
+  /**
+   * The pause store stopped writing (`full`: «Pause-Speicher voll»; `source`: the source changed);
+   * the stored part plays, then live (12.2).
+   */
+  end: LivePause['end'] | null;
+  /** A hint of the pause, for PAUSE_NOTICE_MS. */
+  notice: LivePauseNotice | null;
 }
 
 /** Live, not paused: what every new request and every ended one starts from. */
@@ -49,7 +69,7 @@ const atLive = {
   paused: false,
   behindMs: 0,
   pausedAt: null,
-  bufferFull: false,
+  end: null,
 } as const satisfies Partial<LivePlaybackState>;
 
 const idle: LivePlaybackState = {
@@ -89,13 +109,16 @@ export class LivePlayback {
   private giveUpTimer: Timer | undefined;
   private steadyTimer: Timer | undefined;
   private hintTimer: Timer | undefined;
-  private fullTimer: ReturnType<typeof setInterval> | undefined;
+  private beatTimer: ReturnType<typeof setInterval> | undefined;
   private noticeTimer: Timer | undefined;
-  /** Loading stopped with a full buffer: when the stored part runs out, live follows. */
-  private loadingStopped = false;
+  /** Counts the requests: an answer of setLivePause for an earlier one is late and goes. */
+  private generation = 0;
+  /** The server no longer knows the pause (a sign of life failed): resuming goes live. */
+  private pauseLost = false;
 
   constructor(
     private readonly urlOf: (channelId: number) => string,
+    private readonly control: LivePauseControl = () => Promise.reject(new Error('no control')),
     private readonly now: () => number = () => Date.now(),
   ) {}
 
@@ -154,30 +177,72 @@ export class LivePlayback {
   }
 
   /**
-   * Pauses the picture (12.1): the server knows nothing of it, the engine keeps loading into its
-   * buffer, and once that is full it stops loading, so the slot goes free (12.2).
+   * Pauses the picture (package 11): the picture stops, the engine loads nothing, and the server
+   * stores the stream from the last segment it delivered (`setLivePause paused`), repeated every
+   * PAUSE_BEAT_MS as the sign of life. A refusal plays on live with the reason as a hint.
    */
   pause(): void {
-    if (!this.engine || !this.open || !this.state.playing || this.state.paused) return;
+    const { channelId } = this.state;
+    if (channelId === null || !this.engine || !this.open || !this.state.playing) return;
+    if (this.state.paused) return;
     this.engine.pause();
     this.set({ ...this.state, paused: true, pausedAt: this.now(), notice: null });
-    this.fullTimer = setInterval(() => {
-      if (!this.engine?.bufferFull()) return;
-      this.stopFullCheck();
-      this.engine.stopLoading();
-      this.loadingStopped = true;
-      this.set({ ...this.state, bufferFull: true });
-    }, FULL_CHECK_MS);
+    const generation = this.generation;
+    this.control(channelId, 'paused').then(
+      (pause) => {
+        if (generation !== this.generation || !this.state.paused) return;
+        this.pauseLost = false;
+        this.apply(pause);
+        this.startBeat(channelId);
+      },
+      (error: unknown) => {
+        if (generation !== this.generation || !this.state.paused) return;
+        // Behind live already (a pause before), the pause the server held is gone: live.
+        if (this.state.behindMs > 0) {
+          this.toLive('expired');
+          return;
+        }
+        this.engine?.live();
+        this.set({ ...this.state, ...atLive });
+        this.showNotice(`refused.${refusalOf(error)}`);
+      },
+    );
   }
 
-  /** Plays on where the picture stopped, behind live by the pause; no catching up. */
+  /**
+   * Plays on where the picture stopped, behind live by the pause (`setLivePause playing`): the
+   * playlist comes from the pause store. A pause the server no longer holds goes live with a hint.
+   */
   resume(): void {
-    const { paused, pausedAt } = this.state;
-    if (!paused || !this.engine) return;
-    this.stopFullCheck();
-    const behindMs = this.state.behindMs + (pausedAt === null ? 0 : this.now() - pausedAt);
+    const { channelId, paused } = this.state;
+    if (channelId === null || !paused || !this.engine) return;
+    this.stopBeat();
+    if (this.pauseLost) {
+      this.toLive('expired');
+      return;
+    }
+    const generation = this.generation;
+    const behindMs = lagOf(this.state, this.now());
     this.set({ ...this.state, paused: false, pausedAt: null, behindMs });
-    this.engine.resume();
+    const playOn = () => {
+      if (generation === this.generation) this.engine?.resume();
+    };
+    this.control(channelId, 'playing').then(
+      (pause) => {
+        if (generation !== this.generation) return;
+        if (pause.state === 'live') {
+          this.toLive('expired');
+          return;
+        }
+        this.apply(pause);
+        playOn();
+      },
+      (error: unknown) => {
+        if (generation !== this.generation) return;
+        if (isApiError(error, 404)) this.toLive('expired');
+        else playOn();
+      },
+    );
   }
 
   /** Space and the pause button: pause, or resume. */
@@ -186,21 +251,24 @@ export class LivePlayback {
     else this.pause();
   }
 
-  /** `l` and «Zu Live»: to the live edge in the live setting; with `notice` the hint says so. */
-  toLive(notice: LivePlaybackState['notice'] = null): void {
+  /**
+   * `l` and «Zu Live»: ends the pause (`setLivePause live`), then a new request at the live edge;
+   * with `notice` the hint says why.
+   */
+  toLive(notice: LivePauseNotice | null = null): void {
     const { channelId } = this.state;
     if (channelId === null || !this.engine || !this.open || !isBehind(this.state)) return;
-    this.stopFullCheck();
-    this.loadingStopped = false;
-    this.set({ ...this.state, ...atLive, notice });
-    this.engine.goLive(this.urlOf(channelId));
-    clearTimeout(this.noticeTimer);
-    this.noticeTimer = notice
-      ? setTimeout(() => {
-          this.noticeTimer = undefined;
-          this.set({ ...this.state, notice: null });
-        }, PAUSE_NOTICE_MS)
-      : undefined;
+    this.stopBeat();
+    this.pauseLost = false;
+    this.set({ ...this.state, ...atLive });
+    if (notice) this.showNotice(notice);
+    else this.clearNotice();
+    const generation = this.generation;
+    // The playlist is live once the server ended the pause; without an answer it ends by itself.
+    const goLive = () => {
+      if (generation === this.generation && this.open) this.engine?.goLive(this.urlOf(channelId));
+    };
+    this.control(channelId, 'live').then(goLive, goLive);
   }
 
   /** Leaving the full screen ends the request. */
@@ -227,16 +295,9 @@ export class LivePlayback {
     this.set({ ...this.state, playing: true, loading: false, error: null, running: [] });
   };
 
-  /**
-   * A dropout: the last picture stands, after a second the hint, the request stays open. After a
-   * full buffer it is the end of the stored part: live follows with a hint (12.2).
-   */
+  /** A dropout: the last picture stands, after a second the hint, the request stays open. */
   readonly onStall = (): void => {
     if (!this.open) return;
-    if (this.loadingStopped && !this.state.paused) {
-      this.toLive('toLive');
-      return;
-    }
     this.set({ ...this.state, playing: false });
     this.disturbed();
     this.armHint();
@@ -252,6 +313,30 @@ export class LivePlayback {
     else this.recover(pendingError(failure));
   };
 
+  /**
+   * The playlist of the pause store ended: the store stopped writing. Its answer says why
+   * («Pause-Speicher voll», the source); the stored part plays on.
+   */
+  readonly onEndList = (): void => {
+    const { channelId } = this.state;
+    if (!this.open || channelId === null || !isBehind(this.state) || this.state.end) return;
+    const generation = this.generation;
+    this.control(channelId, 'playing').then(
+      (pause) => {
+        if (generation === this.generation && pause.state !== 'live' && isBehind(this.state)) {
+          this.apply(pause);
+        }
+      },
+      () => {},
+    );
+  };
+
+  /** The stored part played to its end: the pause is over, live follows with the hint. */
+  readonly onEnded = (): void => {
+    if (!this.open) return;
+    this.toLive('toLive');
+  };
+
   // ---------- the sequence ----------
 
   private request(): void {
@@ -262,7 +347,22 @@ export class LivePlayback {
     // Without an engine yet, attach() opens the request.
     if (!this.engine) return;
     this.open = true;
-    this.engine.load(this.urlOf(channelId));
+    // Behind live the server still holds the pause (90 s): the new request goes on from its
+    // store. Whether it still holds it, its answer says; without, the picture is live.
+    const behind = isBehind(this.state);
+    this.engine.load(this.urlOf(channelId), behind);
+    if (!behind) return;
+    const generation = this.generation;
+    const lost = () => {
+      if (generation !== this.generation || !isBehind(this.state)) return;
+      this.engine?.live();
+      this.set({ ...this.state, ...atLive });
+      this.showNotice('expired');
+    };
+    this.control(channelId, 'playing').then((pause) => {
+      if (pause.state === 'live') lost();
+      else if (generation === this.generation && isBehind(this.state)) this.apply(pause);
+    }, lost);
   }
 
   /** From the first moment without a picture the message comes after GIVE_UP_MS. */
@@ -289,8 +389,14 @@ export class LivePlayback {
     const now = this.now();
     const since = this.disturbedSince ?? now;
     const wait = WAITS_MS[Math.min(this.retries, WAITS_MS.length - 1)] ?? 0;
-    // A new request starts at live: what a pause stored is gone with the old one.
-    this.set({ ...this.state, ...atLive, playing: false });
+    // Behind live the new request goes on from the pause store of the server (request()); in a
+    // pause it plays on from there as well.
+    if (this.state.paused) {
+      const behindMs = lagOf(this.state, now);
+      this.set({ ...this.state, paused: false, pausedAt: null, behindMs, playing: false });
+    } else {
+      this.set({ ...this.state, playing: false });
+    }
     this.armHint();
     // No attempt at or after the mark: the message comes there.
     if (now + wait - since >= GIVE_UP_MS) return;
@@ -302,6 +408,7 @@ export class LivePlayback {
   }
 
   private fail(error: LiveTvError): void {
+    this.endPause();
     this.endRequest();
     this.wanted = false;
     for (const timer of [this.giveUpTimer, this.steadyTimer, this.hintTimer]) clearTimeout(timer);
@@ -319,21 +426,80 @@ export class LivePlayback {
     }, LOADING_HINT_MS);
   }
 
-  private stopFullCheck(): void {
-    clearInterval(this.fullTimer);
-    this.fullTimer = undefined;
+  /** Takes the server's answer: the lag, since when it grows, why the store stopped. */
+  private apply(pause: LivePause): void {
+    const paused = pause.state === 'paused';
+    this.set({
+      ...this.state,
+      behindMs: pause.behindSeconds * 1000,
+      pausedAt: paused ? this.now() : null,
+      end: pause.end ?? null,
+    });
+  }
+
+  /** The sign of life of a pause: `paused` again every PAUSE_BEAT_MS while the picture stands. */
+  private startBeat(channelId: number): void {
+    this.stopBeat();
+    const generation = this.generation;
+    this.beatTimer = setInterval(() => {
+      this.control(channelId, 'paused').then(
+        (pause) => {
+          if (generation === this.generation && this.state.paused) this.apply(pause);
+        },
+        (error: unknown) => {
+          // Gone at the server (404): resuming goes live. A failure of the net may pass.
+          if (generation === this.generation && isApiError(error, 404)) {
+            this.pauseLost = true;
+            this.stopBeat();
+          }
+        },
+      );
+    }, PAUSE_BEAT_MS);
+  }
+
+  private stopBeat(): void {
+    clearInterval(this.beatTimer);
+    this.beatTimer = undefined;
+  }
+
+  private showNotice(notice: LivePauseNotice): void {
+    clearTimeout(this.noticeTimer);
+    this.set({ ...this.state, notice });
+    this.noticeTimer = setTimeout(() => {
+      this.noticeTimer = undefined;
+      this.set({ ...this.state, notice: null });
+    }, PAUSE_NOTICE_MS);
+  }
+
+  private clearNotice(): void {
+    clearTimeout(this.noticeTimer);
+    this.noticeTimer = undefined;
+    if (this.state.notice) this.set({ ...this.state, notice: null });
+  }
+
+  /**
+   * The request ends for good (another channel, leaving, a final message): a pause of the server
+   * ends with `live`, without waiting for it (the server also ends it at the next request of the
+   * player and after 90 s).
+   */
+  private endPause(): void {
+    this.stopBeat();
+    this.pauseLost = false;
+    const { channelId } = this.state;
+    if (channelId === null || !isBehind(this.state)) return;
+    this.control(channelId, 'live', true).catch(() => {});
   }
 
   private endRequest(): void {
+    this.generation += 1;
     clearTimeout(this.retryTimer);
     this.retryTimer = undefined;
-    this.stopFullCheck();
-    this.loadingStopped = false;
     if (this.open) this.engine?.stop();
     this.open = false;
   }
 
   private reset(): void {
+    this.endPause();
     this.endRequest();
     this.wanted = false;
     for (const timer of [this.giveUpTimer, this.steadyTimer, this.hintTimer, this.noticeTimer]) {

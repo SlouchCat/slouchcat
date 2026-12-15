@@ -367,6 +367,8 @@ describe('admin streams (W-6)', () => {
                 profileName: 'Lena',
                 since: '2026-12-11T08:00:00Z',
                 form: 'original',
+                paused: false,
+                behindSeconds: 0,
                 logoVersion: 'a b',
                 now: {
                   title: 'Tagesschau',
@@ -381,6 +383,8 @@ describe('admin streams (W-6)', () => {
                 profileName: 'Marco',
                 since: '2026-12-11T08:00:00Z',
                 form: 'original',
+                paused: false,
+                behindSeconds: 0,
               },
             ],
           }),
@@ -403,6 +407,40 @@ describe('admin streams (W-6)', () => {
     expect(without.querySelector('img')).toBeNull();
     expect(without.querySelector('[data-initials]')).not.toBeNull(); // the placeholder stays
     expect(within(without).queryByText('Sendung')).toBeNull();
+  });
+
+  it('says on a TV tile whether the viewer paused or how far behind live it plays', async () => {
+    const viewer = (id: number, profileName: string, paused: boolean, behindSeconds: number) => ({
+      id,
+      channelId: 11,
+      channelName: 'Eins',
+      profileName,
+      since: '2026-12-11T08:00:00Z',
+      form: 'hls',
+      paused,
+      behindSeconds,
+    });
+    mockApi(
+      routes(() => [], {
+        'GET /admin/live/status': () =>
+          json({
+            ...noLive,
+            viewers: [
+              viewer(7, 'Lena', true, 42),
+              viewer(8, 'Marco', false, 130),
+              viewer(9, 'Nina', false, 0),
+            ],
+          }),
+      }),
+    );
+    renderApp('/admin/streams');
+    const tile = async (profile: string) =>
+      (await screen.findByRole('button', { name: `Fernsehen von ${profile} beenden` })).closest(
+        'article',
+      )!;
+    expect(within(await tile('Lena')).getByText('Pausiert')).toBeInTheDocument();
+    expect(within(await tile('Marco')).getByText('3 Min. hinter Live')).toBeInTheDocument();
+    expect(within(await tile('Nina')).getByText('Live')).toBeInTheDocument();
   });
 
   it('shows the error when stopping fails and keeps the tile', async () => {

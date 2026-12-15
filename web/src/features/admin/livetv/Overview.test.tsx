@@ -22,6 +22,8 @@ const status: LiveStatus = {
       profileName: 'Lena',
       since: '2026-12-11T08:00:00Z',
       form: 'original',
+      paused: false,
+      behindSeconds: 0,
     },
   ],
   warm: [{ channelId: 12, channelName: 'Zwei', reason: 'neighbour' }],
@@ -76,6 +78,9 @@ const settings: LiveSettings = {
   maxConversions: 2,
   homeNetworks: [],
   zapping: 'both',
+  pauseMinutes: 30,
+  pauseBudgetGb: 10,
+  pauseStore: { dir: '/cache/live-pause', state: 'ok', usedBytes: 0, freeBytes: 0, active: 0 },
 };
 
 const routes = (extra: Routes = {}): Routes => ({

@@ -209,7 +209,13 @@ describe('the hls.js engine after a damaged picture (5.7)', () => {
 
   async function started(count = 6) {
     const media = fakeVideo();
-    const events = { onPicture: vi.fn(), onStall: vi.fn(), onFailure: vi.fn() };
+    const events = {
+      onPicture: vi.fn(),
+      onStall: vi.fn(),
+      onFailure: vi.fn(),
+      onEndList: vi.fn(),
+      onEnded: vi.fn(),
+    };
     const engine: LiveEngine = await createLiveEngine(media.video, 'player-1', events);
     const hls = hlsMock.FakeHls.last!;
     engine.load('/hls/1');
@@ -294,26 +300,32 @@ describe('the hls.js engine after a damaged picture (5.7)', () => {
     media.fail();
     expect(hls.calls).toEqual(['detachMedia', 'attachMedia', 'startLoad 2', 'pauseBuffering']);
     hls.calls.length = 0;
-    hls.trigger(hlsMock.FakeHls.Events.LEVEL_UPDATED, { details: { fragments: fragments(1) } });
+    hls.trigger(hlsMock.FakeHls.Events.LEVEL_UPDATED, {
+      details: { fragments: fragments(1), live: true },
+    });
     expect(hls.calls).toEqual([]);
-    hls.trigger(hlsMock.FakeHls.Events.LEVEL_UPDATED, { details: { fragments: fragments(2) } });
+    hls.trigger(hlsMock.FakeHls.Events.LEVEL_UPDATED, {
+      details: { fragments: fragments(2), live: true },
+    });
     expect(hls.calls).toEqual(['startLoad 2']);
   });
 
-  it('starts no playback in a pause and does not call the empty buffer full', async () => {
+  it('starts no playback and loads nothing in a pause; loading goes on there with resume', async () => {
     const { media, events, engine, hls } = await started();
     media.video.dispatchEvent(new Event('playing'));
     engine.pause();
+    expect(hls.calls).toEqual(['stopLoad']);
+    hls.calls.length = 0;
     const plays = media.state.plays;
     media.state.currentTime = 1;
     media.fail();
-    expect(hls.calls).toEqual(['detachMedia', 'attachMedia', 'startLoad 2']);
+    expect(hls.calls).toEqual(['detachMedia', 'attachMedia']);
     expect(media.state.plays).toBe(plays);
     expect(events.onStall).not.toHaveBeenCalled();
-    hls.liveSyncPosition = 10;
-    expect(engine.bufferFull()).toBe(false);
+    engine.resume();
+    expect(hls.calls).toEqual(['detachMedia', 'attachMedia', 'startLoad 2']);
+    expect(media.state.plays).toBe(plays + 1);
   });
-
   it('ends at once for a codec the browser cannot decode', async () => {
     const first = await started();
     first.hls.trigger(hlsMock.FakeHls.Events.ERROR, {
@@ -353,5 +365,80 @@ describe('the hls.js engine after a damaged picture (5.7)', () => {
     media.fail();
     expect(hls.calls).toEqual(['detachMedia', 'attachMedia', 'startLoad 2']);
     expect(events.onFailure).not.toHaveBeenCalled();
+  });
+});
+
+describe('the hls.js engine in the pause over the server (package 11)', () => {
+  async function started() {
+    const media = fakeVideo();
+    const events = {
+      onPicture: vi.fn(),
+      onStall: vi.fn(),
+      onFailure: vi.fn(),
+      onEndList: vi.fn(),
+      onEnded: vi.fn(),
+    };
+    const engine: LiveEngine = await createLiveEngine(media.video, 'player-1', events);
+    const hls = hlsMock.FakeHls.last!;
+    engine.load('/hls/1');
+    hls.calls.length = 0;
+    return { media, events, engine, hls };
+  }
+
+  it('stops loading in a pause and goes on where it stopped, with the catch-up rule resting', async () => {
+    const { media, engine, hls } = await started();
+    media.state.paused = false;
+    engine.pause();
+    expect(media.state.paused).toBe(true);
+    expect(hls.calls).toEqual(['stopLoad']);
+    expect(hls.config).toMatchObject({
+      liveSyncDuration: Infinity,
+      liveMaxLatencyDuration: Infinity,
+      maxLiveSyncPlaybackRate: 1,
+    });
+    engine.resume();
+    // -1: hls.js goes on at its last current time, not at the live edge.
+    expect(hls.calls).toEqual(['stopLoad', 'startLoad -1']);
+    expect(media.state.paused).toBe(false);
+    // Playing behind live keeps the rule resting; a second resume does nothing.
+    expect(hls.config.liveMaxLatencyDuration).toBe(Infinity);
+    engine.resume();
+    expect(hls.calls).toEqual(['stopLoad', 'startLoad -1']);
+  });
+
+  it('plays on live after a refused pause, in the live setting', async () => {
+    const { engine, hls } = await started();
+    engine.pause();
+    engine.live();
+    expect(hls.calls).toEqual(['stopLoad', 'startLoad -1']);
+    expect(hls.config).toMatchObject({
+      liveSyncDuration: undefined,
+      liveMaxLatencyDuration: undefined,
+      maxLiveSyncPlaybackRate: LIVE_HLS_CONFIG.maxLiveSyncPlaybackRate,
+    });
+  });
+
+  it('goes live with a new request; a request behind live starts with the rule resting', async () => {
+    const { engine, hls } = await started();
+    engine.pause();
+    engine.goLive('/hls/1');
+    expect(hls.calls).toEqual(['stopLoad', 'loadSource /hls/1']);
+    expect(hls.config.liveMaxLatencyDuration).toBeUndefined();
+    engine.load('/hls/1', true);
+    expect(hls.config).toMatchObject({ liveSyncDuration: Infinity, maxLiveSyncPlaybackRate: 1 });
+  });
+
+  it('reports the end of the playlist and the end of the stored picture', async () => {
+    const { media, events, hls } = await started();
+    hls.trigger(hlsMock.FakeHls.Events.LEVEL_UPDATED, {
+      details: { fragments: fragments(2), live: true },
+    });
+    expect(events.onEndList).not.toHaveBeenCalled();
+    hls.trigger(hlsMock.FakeHls.Events.LEVEL_UPDATED, {
+      details: { fragments: fragments(2), live: false },
+    });
+    expect(events.onEndList).toHaveBeenCalledOnce();
+    media.video.dispatchEvent(new Event('ended'));
+    expect(events.onEnded).toHaveBeenCalledOnce();
   });
 });

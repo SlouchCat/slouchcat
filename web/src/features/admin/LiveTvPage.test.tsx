@@ -83,6 +83,9 @@ const settings: LiveSettings = {
   maxConversions: 4,
   homeNetworks: [],
   zapping: 'both',
+  pauseMinutes: 30,
+  pauseBudgetGb: 10,
+  pauseStore: { dir: '/cache/live-pause', state: 'ok', usedBytes: 0, freeBytes: 0, active: 0 },
 };
 
 const routes = (extra: Routes = {}): Routes => ({
@@ -514,6 +517,91 @@ describe('admin live TV (concept 31 package 1)', () => {
       expect(select).toHaveValue('off');
       await user.selectOptions(select, 'Nur nächster Sender der Liste');
       await waitFor(() => expect(within(row).queryByText(refusal)).toBeNull());
+    });
+  });
+
+  describe('«Pause» in «Einstellungen» (package 11)', () => {
+    /** Opens the folded band «Pause». */
+    const openPause = async (user: ReturnType<typeof userEvent.setup>) => {
+      const band = await screen.findByRole('button', { name: 'Pause' });
+      expect(band).toHaveAttribute('aria-expanded', 'false');
+      await user.click(band);
+      expect(band).toHaveAttribute('aria-expanded', 'true');
+    };
+
+    it('saves the longest pause and the storage, refuses a value out of range at its field', async () => {
+      const { calls } = mockApi(
+        routes({
+          'GET /admin/live/settings': () =>
+            json({
+              ...settings,
+              pauseStore: {
+                dir: '/cache/live-pause',
+                state: 'ok',
+                usedBytes: 2_500_000_000,
+                freeBytes: 40_000_000_000,
+                active: 2,
+              },
+            }),
+          'PATCH /admin/live/settings': (call) => json({ ...settings, ...(call.body as object) }),
+        }),
+      );
+      renderApp('/admin/tv?tab=einstellungen');
+      const user = userEvent.setup();
+      await openPause(user);
+      const minutes = screen.getByRole('textbox', { name: 'Höchstdauer der Pause in Minuten' });
+      const budget = screen.getByRole('textbox', { name: 'Speicher für Pausen in GB' });
+      expect(minutes).toHaveValue('30');
+      expect(budget).toHaveValue('10');
+      // Read-only: the folder from the environment, the state, the use and the running pauses.
+      expect(screen.getByText('/cache/live-pause')).toBeVisible();
+      expect(screen.getAllByText('In Ordnung').length).toBeGreaterThan(0);
+      expect(screen.getByText('2,5 GB belegt, 40 GB frei')).toBeVisible();
+      expect(screen.getByText('Laufende Pausen')).toBeVisible();
+
+      await user.clear(minutes);
+      await user.type(minutes, '241');
+      await user.clear(budget);
+      await user.type(budget, '0');
+      expect(await screen.findByText('Eine ganze Zahl von 0 bis 240.')).toBeVisible();
+      expect(screen.getByText('Eine ganze Zahl von 1 bis 2000.')).toBeVisible();
+      expect(minutes).toHaveAttribute('aria-invalid', 'true');
+      expect(budget).toHaveAttribute('aria-invalid', 'true');
+      await user.click(screen.getByRole('button', { name: 'Speichern' }));
+      expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+
+      await user.clear(minutes);
+      await user.type(minutes, '0');
+      await user.clear(budget);
+      await user.type(budget, '50');
+      await user.click(screen.getByRole('button', { name: 'Speichern' }));
+      expect(await screen.findByText('Die Einstellungen sind gespeichert.')).toBeInTheDocument();
+      expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
+        pauseMinutes: 0,
+        pauseBudgetGb: 50,
+      });
+    });
+
+    it('says what to do with a folder that is not usable, in the band as well', async () => {
+      mockApi(
+        routes({
+          'GET /admin/live/settings': () =>
+            json({
+              ...settings,
+              pauseStore: { dir: 'cache', state: 'unusable', usedBytes: 0, active: 0 },
+            }),
+        }),
+      );
+      renderApp('/admin/tv?tab=einstellungen');
+      const user = userEvent.setup();
+      // The band names the state while folded.
+      expect(await screen.findByRole('button', { name: 'Pause' })).toHaveAccessibleDescription(
+        'Nicht brauchbar',
+      );
+      await openPause(user);
+      expect(screen.getByText(/Prüfe den Ordner in compose/)).toBeVisible();
+      // Without free bytes only the use.
+      expect(screen.getByText('0 Byte belegt')).toBeVisible();
     });
   });
 
