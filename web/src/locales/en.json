@@ -7205,6 +7205,14 @@
         "lingerRange": "A whole number from 0 to 300.",
         "maxWarmHelp": "Channels kept warm and channels in their run-on count together. They give way when a viewer needs a reception slot. Default 8.",
         "maxWarmRange": "A whole number from 0 to 64.",
+        "zapping": "Fast zapping",
+        "zappingHelp": "The server receives these neighbours of the watched channel in advance so that switching to them is fast. Each takes a reception slot and counts towards «Channels without viewers». Holds for all devices, from the next channel change.",
+        "zappingLevels": {
+          "off": "Off",
+          "next": "Only the next channel of the list",
+          "direction": "Next channel in the zapping direction",
+          "both": "Next and previous channel"
+        },
         "conversionsCard": "Conversion for the browser",
         "maxConversions": "Conversions for the browser, at most",
         "maxConversionsHelp": "How many channels the server converts for browsers at the same time. Each conversion is a process of its own and costs computing power. A conversion without viewers gives way to a viewer. Default 4.",

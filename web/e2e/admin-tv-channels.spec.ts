@@ -15,14 +15,18 @@ import { addListFile, removeSources } from './livetv';
 // address follows), the search narrows the table, Space switches a channel off, ↓ goes to the same
 // switch of the next row, «Bereithalten» of a source with one slot is refused with its reason,
 // two selected channels switch on together, «Bearbeiten» changes name and number (Escape returns
-// the focus), and «Einstellungen» saves the source's reception slots and the run-on with one
-// «Speichern». Visible focus, no focus trap, Back leaves.
+// the focus), and «Einstellungen» saves the source's reception slots, «Schnelles Zappen» (chosen
+// by arrow key, it survives a reload) and the run-on with one «Speichern». Visible focus, no focus
+// trap, Back leaves.
 
 const SOURCE = 'E2E Kanäle';
+
+const ZAPPING = ['off', 'next', 'direction', 'both'] as const;
 
 interface Settings {
   lingerSeconds: number;
   maxWarm: number;
+  zapping: (typeof ZAPPING)[number];
 }
 
 test('switch, select, edit channels and save the settings by keyboard @keyboard', async ({
@@ -134,6 +138,16 @@ test('switch, select, edit channels and save the settings by keyboard @keyboard'
     await expect(slots).toHaveValue('1');
     await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('2');
+    // «Schnelles Zappen» comes first in «Empfang ohne Zuschauer»: ↑ picks the level above (↓ from
+    // the first one).
+    const zapping = page.getByRole('combobox', { name: 'Schnelles Zappen' });
+    await tabTo(page, zapping, 6);
+    await expectVisibleFocus(page);
+    await expect(zapping).toHaveValue(settings.zapping);
+    const index = ZAPPING.indexOf(settings.zapping);
+    const chosen = index === 0 ? ZAPPING[1] : ZAPPING[index - 1];
+    await page.keyboard.press(index === 0 ? 'ArrowDown' : 'ArrowUp');
+    await expect(zapping).toHaveValue(chosen);
     const linger = page.getByRole('textbox', { name: 'Nachlauf in Sekunden' });
     await tabTo(page, linger, 6);
     await page.keyboard.press('ControlOrMeta+A');
@@ -147,6 +161,9 @@ test('switch, select, edit channels and save the settings by keyboard @keyboard'
     const stored = await owner.get('/api/v1/admin/live/sources');
     const { sources } = (await stored.json()) as { sources: { name: string; slots: number }[] };
     expect(sources.find((source) => source.name === SOURCE)?.slots).toBe(2);
+    // The chosen level is stored: it survives a reload.
+    await page.reload();
+    await expect(page.getByRole('combobox', { name: 'Schnelles Zappen' })).toHaveValue(chosen);
     await expect(page.locator('#content')).not.toContainText('{{');
 
     await resetFocus(page);
@@ -156,7 +173,11 @@ test('switch, select, edit channels and save the settings by keyboard @keyboard'
     await page.goBack();
     await expect(page).toHaveURL(/\/admin$/);
   } finally {
-    await owner.patch('/api/v1/admin/live/settings', { headers: CSRF, data: settings });
+    // Back to the default level, so the other specs keep both neighbours warm.
+    await owner.patch('/api/v1/admin/live/settings', {
+      headers: CSRF,
+      data: { ...settings, zapping: 'both' },
+    });
     await removeSources(owner);
   }
 });

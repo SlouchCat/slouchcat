@@ -783,7 +783,8 @@
       },
       "settings": {
         "slotsHelp": "Empfangsplätze: so viele Sender empfängt der Server gleichzeitig von einer Quelle, egal wer schaut; leer gilt die Vorgabe der Art. „Sender ohne Zuschauer“ begrenzt, wie viele davon ohne Zuschauer laufen, „Umwandlungen für den Browser“ die ffmpeg-Prozesse.",
-        "slotsEmpty": "Keine Quelle mit Empfangsplätzen. Quellen fügst du unter „Quellen“ hinzu."
+        "slotsEmpty": "Keine Quelle mit Empfangsplätzen. Quellen fügst du unter „Quellen“ hinzu.",
+        "zappingHelp": "Diese Nachbarn des laufenden Senders empfängt der Server im Voraus, damit das Umschalten zu ihnen schnell geht. Jeder belegt einen Empfangsplatz und zählt zu „Sender ohne Zuschauer“. Gilt für alle Geräte, ab dem nächsten Senderwechsel."
       }
     }
   },

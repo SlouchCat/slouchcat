@@ -273,7 +273,13 @@ describe('the network grants of live TV', () => {
     };
     const { overview, sources, calls } = server([], {
       'GET /admin/live/settings': () =>
-        json({ lingerSeconds: 60, maxWarm: 8, maxConversions: 2, homeNetworks: [] }),
+        json({
+          lingerSeconds: 60,
+          maxWarm: 8,
+          maxConversions: 2,
+          homeNetworks: [],
+          zapping: 'both',
+        }),
       'DELETE /admin/live/grants/*': (call) => {
         const id = Number(call.path.split('/').at(-1));
         overview.grants = overview.grants.filter((grant) => grant.id !== id);

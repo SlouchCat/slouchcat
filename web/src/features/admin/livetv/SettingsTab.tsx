@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
-import { Notice, Skeleton, Text } from '@/ui';
+import { Notice, SelectField, Skeleton, Text } from '@/ui';
 import {
   afterRender,
   BandPanel,
@@ -25,6 +25,7 @@ import {
   type LiveSettings,
   type LiveSettingsUpdate,
   type LiveSource,
+  type LiveZapping,
 } from './queries';
 import { hasSlots, slotsInRange, slotsUpdate } from './slots';
 
@@ -36,12 +37,18 @@ const LINGER_MAX = 300;
 const WARM_MAX = 64;
 const CONVERSIONS_MAX = 16;
 
+/** The levels of «Schnelles Zappen» (7.2 point 4), from none to both neighbours. */
+const ZAPPING_LEVELS: readonly LiveZapping[] = ['off', 'next', 'direction', 'both'];
+const isZapping = (value: string): value is LiveZapping =>
+  (ZAPPING_LEVELS as readonly string[]).includes(value);
+
 /** The form's state: numbers as typed, the networks of the home network one per line. */
 interface Draft {
   lingerSeconds: string;
   maxWarm: string;
   maxConversions: string;
   homeNetworks: string;
+  zapping: LiveZapping;
 }
 
 const draftOf = (settings: LiveSettings): Draft => ({
@@ -49,6 +56,7 @@ const draftOf = (settings: LiveSettings): Draft => ({
   maxWarm: String(settings.maxWarm),
   maxConversions: String(settings.maxConversions),
   homeNetworks: settings.homeNetworks.join('\n'),
+  zapping: settings.zapping,
 });
 
 /** The networks as typed: one per line (commas and spaces separate as well). */
@@ -89,7 +97,8 @@ interface SettingsTabProps {
  * their use (5.6, the same field as in «Quelle bearbeiten»; lock time and «Teilt Plätze mit» stay
  * there), then how long a channel stays received after its
  * last viewer («Nachlauf»), how many channels the server receives without a viewer at most, how
- * many channels it converts for browsers at the same time (20.2), and the networks of the home network for «Nur im Heimnetz» (an entered list replaces the default
+ * many channels it converts for browsers at the same time (20.2), which neighbours of a watched
+ * channel it keeps warm for fast zapping (7.2 point 4, for every device), and the networks of the home network for «Nur im Heimnetz» (an entered list replaces the default
  * ranges, which the help names). All take effect at once; they save together with «Speichern»:
  * the settings and each changed source in a request of its own, so a refused one leaves the others
  * as the server answered them.
@@ -147,6 +156,7 @@ function SettingsForm({
       ? { maxConversions: conversions }
       : {}),
     ...(networksChanged ? { homeNetworks: networks } : {}),
+    ...(draft.zapping !== settings.zapping ? { zapping: draft.zapping } : {}),
   };
   const valid =
     linger !== undefined && warm !== undefined && conversions !== undefined && slotsValid;
@@ -154,6 +164,7 @@ function SettingsForm({
     draft.lingerSeconds !== String(settings.lingerSeconds) ||
     draft.maxWarm !== String(settings.maxWarm) ||
     draft.maxConversions !== String(settings.maxConversions) ||
+    draft.zapping !== settings.zapping ||
     networksChanged;
   const dirty =
     settingsDirty || withSlots.some((source) => slotsOf(source) !== String(source.slots));
@@ -206,9 +217,11 @@ function SettingsForm({
   });
 
   // The server names the field only (`homeNetworks` `invalid_value`), not the line.
-  const networksRefused =
+  const refusedField = (field: keyof LiveSettingsUpdate) =>
     isApiError(settingsError) &&
-    (settingsError.problem?.errors ?? []).some((entry) => entry.field === 'homeNetworks');
+    (settingsError.problem?.errors ?? []).some((entry) => entry.field === field);
+  const networksRefused = refusedField('homeNetworks');
+  const zappingRefused = refusedField('zapping');
 
   const changeSlots = (source: LiveSource, value: string) => {
     setSlotDrafts((previous) => ({ ...previous, [source.id]: value }));
@@ -256,6 +269,31 @@ function SettingsForm({
         )}
       </BandPanel>
       <BandPanel title={t('admin.tv.settings.warmCard')} icon="activity">
+        <SettingRow
+          label={t('admin.tv.settings.zapping')}
+          help={t('admin.tv.settings.zappingHelp')}
+        >
+          <SelectField
+            label={t('admin.tv.settings.zapping')}
+            hideLabel
+            value={draft.zapping}
+            onChange={(value) => {
+              if (!isZapping(value)) return;
+              setDraft((previous) => ({ ...previous, zapping: value }));
+              // The refusal sits at the field until its value changes.
+              if (zappingRefused) setSettingsError(null);
+            }}
+            options={ZAPPING_LEVELS.map((level) => ({
+              value: level,
+              label: t(`admin.tv.settings.zappingLevels.${level}`),
+            }))}
+          />
+          {zappingRefused && (
+            <Text tone="secondary" variant="caption">
+              {problemMessage(t, settingsError)}
+            </Text>
+          )}
+        </SettingRow>
         <SettingRow label={t('admin.tv.settings.linger')} help={t('admin.tv.settings.lingerHelp')}>
           <TextField
             label={t('admin.tv.settings.linger')}
@@ -344,7 +382,7 @@ function SettingsForm({
           });
         }}
       />
-      {settingsError !== null && !networksRefused && (
+      {settingsError !== null && !networksRefused && !zappingRefused && (
         <Notice tone="danger">{problemMessage(t, settingsError)}</Notice>
       )}
       <GrantsPanel titleRef={titleRef} />
