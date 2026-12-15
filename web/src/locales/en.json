@@ -7138,7 +7138,8 @@
         },
         "states": {
           "missing": "Missing in the source",
-          "unplayable": "Cannot play"
+          "unplayable": "Cannot play",
+          "groupHidden": "Group hidden"
         },
         "selectLabel": "Select {{name}}",
         "enabledLabel": "{{name}} switched on",
@@ -7196,7 +7197,8 @@
           "numberRange": "A whole number from 1 to 99999.",
           "groups": "Groups",
           "groupsHelp": "Viewers choose channels by group; a channel can be in several.",
-          "noGroups": "No group yet. You add groups in “Groups”."
+          "noGroups": "No group yet. You add groups in “Groups”.",
+          "groupHidden": "Every group of this channel is hidden. It is off until one of them is shown again or it goes into a shown group."
         },
         "errors": {
           "number_taken": "Another channel has this number already.",
@@ -7242,6 +7244,46 @@
         "errors": {
           "taken": "This group exists already.",
           "too_many_groups": "More than 2000 groups are not possible."
+        },
+        "hiddenColumn": "Hidden",
+        "hiddenLabel": "{{name}} hidden",
+        "hiddenMark": "Hidden",
+        "hiddenOn": "{{name}} is hidden. Its channels are off as long as they are in no shown group.",
+        "hiddenOff": "{{name}} is shown again.",
+        "arrange": "Arrange channels",
+        "arrangeLabel": "Arrange the channels of {{name}}",
+        "tool": {
+          "title": "Arrange channels",
+          "summary": "A group on the left, a second group or every channel on the right",
+          "help": "Drag channels into the other column to move them, or within a group to order them. By keyboard: Space selects, the right arrow goes to the row's grip, Enter on it starts dragging, Tab picks the place, Enter drops, Escape cancels. Every action is also a button; it is saved at once.",
+          "left": "Left column",
+          "right": "Right column",
+          "all": "All channels",
+          "search": "Search channels",
+          "hiddenOption": "{{name}} (hidden)",
+          "listGroup": "Channels in {{name}}",
+          "empty": "There is no channel in this group. Drag channels here or add them with a button.",
+          "noMatch": "No channel matches the search.",
+          "noGroup": "No group yet. Add one first.",
+          "selected_one": "{{count}} selected",
+          "selected_other": "{{count}} selected",
+          "actions": "Actions of the column {{name}}",
+          "moveRight": "Move to the right",
+          "moveLeft": "Move to the left",
+          "copyRight": "Also add on the right",
+          "copyLeft": "Also add on the left",
+          "take": "Add to {{name}}",
+          "remove": "Remove from group",
+          "up": "Move up",
+          "down": "Move down",
+          "moved_one": "{{count}} channel moved to {{name}}.",
+          "moved_other": "{{count}} channels moved to {{name}}.",
+          "copied_one": "{{count}} channel added to {{name}}.",
+          "copied_other": "{{count}} channels added to {{name}}.",
+          "removed_one": "{{count}} channel removed from {{name}}.",
+          "removed_other": "{{count}} channels removed from {{name}}.",
+          "ordered": "The order of {{name}} is saved.",
+          "off": "Off"
         }
       },
       "settings": {

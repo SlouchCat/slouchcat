@@ -147,7 +147,7 @@ export function ChannelList({
   now,
 }: ChannelListProps) {
   const { t } = useTranslation();
-  const shown = channelsOf(channels, group);
+  const shown = channelsOf(channels, group, groups);
   const reserveLogo = shown.some((channel) => channel.logoVersion !== undefined);
   const favorite = useLiveFavorite();
   // «Favoriten» first while the profile has a star, and while it is chosen (also once the last

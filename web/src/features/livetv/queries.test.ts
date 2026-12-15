@@ -42,16 +42,25 @@ describe('groups of the channel list', () => {
     favorite,
   });
   const channels = [channel(1, [7]), channel(2, [7, 9], true), channel(3, [9]), channel(4, [])];
+  // The server's order of each group (package 12): «Sport» puts 3 before 2.
   const groups = [
-    { id: 9, name: 'Sport' },
-    { id: 7, name: 'Nachrichten' },
+    { id: 9, name: 'Sport', channelIds: [3, 2] },
+    { id: 7, name: 'Nachrichten', channelIds: [1, 2] },
   ];
 
-  it('shows a channel in each of its groups, in list order', () => {
-    expect(channelsOf(channels, 7).map((entry) => entry.id)).toEqual([1, 2]);
-    expect(channelsOf(channels, 9).map((entry) => entry.id)).toEqual([2, 3]);
-    expect(channelsOf(channels, undefined).map((entry) => entry.id)).toEqual([1, 2, 3, 4]);
-    expect(channelsOf(channels, TV_FAVORITES).map((entry) => entry.id)).toEqual([2]);
+  it('shows a group in the order of the server, «Alle» and «Favoriten» by number', () => {
+    expect(channelsOf(channels, 7, groups).map((entry) => entry.id)).toEqual([1, 2]);
+    expect(channelsOf(channels, 9, groups).map((entry) => entry.id)).toEqual([3, 2]);
+    expect(channelsOf(channels, undefined, groups).map((entry) => entry.id)).toEqual([1, 2, 3, 4]);
+    expect(channelsOf(channels, TV_FAVORITES, groups).map((entry) => entry.id)).toEqual([2]);
+  });
+
+  it('decides nothing itself: a group holds what the server names, nothing else', () => {
+    // A channel naming the group in its groupIds but missing in channelIds is not in it; an id
+    // the list does not have is left out.
+    const named = [{ id: 7, name: 'Nachrichten', channelIds: [2, 99] }];
+    expect(channelsOf(channels, 7, named).map((entry) => entry.id)).toEqual([2]);
+    expect(channelsOf(channels, 5, named)).toEqual([]);
   });
 
   it('falls back to «Alle» for a group the list does not have', () => {

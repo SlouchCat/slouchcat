@@ -36,10 +36,11 @@ describe('live TV channel list', () => {
   });
   const twoGroups: LiveChannelList = {
     channels: [channel(1, 'Eins', [7]), channel(2, 'Zwei', [7, 9]), channel(3, 'Drei', [9])],
-    // Not alphabetical and not by number: the client keeps the server's order.
+    // Not alphabetical and not by number: the client keeps the server's order, of the groups
+    // and of the channels in a group (package 12: «Sport» has Drei before Zwei).
     groups: [
-      { id: 9, name: 'Sport' },
-      { id: 7, name: 'Nachrichten' },
+      { id: 9, name: 'Sport', channelIds: [3, 2] },
+      { id: 7, name: 'Nachrichten', channelIds: [1, 2] },
     ],
   };
 
@@ -59,6 +60,11 @@ describe('live TV channel list', () => {
     expect(screen.getAllByRole('link', { name: /^2Zwei/ })[0]).toBeVisible();
     expect(screen.getAllByRole('link', { name: /^3Drei/ })[0]).toBeVisible();
     expect(screen.queryByRole('link', { name: /^1Eins/ })).toBeNull();
+    const order = screen
+      .getAllByRole('link')
+      .map((link) => /^\d(Eins|Zwei|Drei)/.exec(link.textContent ?? '')?.[1])
+      .filter((name) => name !== undefined);
+    expect([...new Set(order)]).toEqual(['Drei', 'Zwei']);
 
     await user.click(within(groups).getByRole('button', { name: 'Nachrichten' }));
     await waitFor(() => expect(router.state.location.search).toEqual({ group: 7 }));

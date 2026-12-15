@@ -58,7 +58,7 @@ export function LiveTvPage() {
   const groups = list.data?.groups ?? [];
   // A group that is gone (renamed in the administration) shows «Alle».
   const shownGroup = shownGroupOf(group, groups);
-  const shown = channelsOf(channels, shownGroup);
+  const shown = channelsOf(channels, shownGroup, groups);
   const first = shown[0];
   useNowNextRefresh(list.data?.channels, clock);
 

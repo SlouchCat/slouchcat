@@ -479,11 +479,33 @@ const adminRadioRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/admin/RadioAdminPage'), 'RadioAdminPage'),
 });
 
+/**
+ * The search of /admin/tv: the tab, and the columns of «Sender ordnen» (concept 31 package 12,
+ * D11): `links` a group id, `rechts` a group id or `alle`. A number arrives parsed as a number.
+ */
+export interface AdminTvSearch extends AdminSearch {
+  links?: number;
+  rechts?: number | 'alle';
+}
+
+const groupIdOf = (value: unknown): number | undefined => {
+  const id = typeof value === 'string' && /^\d{1,15}$/.test(value) ? Number(value) : value;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined;
+};
+
 // admin concept 31: live TV with its tabs in `?tab=` (11.6).
 const adminTvRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/tv',
-  validateSearch: adminSearch,
+  validateSearch: (search: Record<string, unknown>): AdminTvSearch => {
+    const links = groupIdOf(search.links);
+    const rechts = search.rechts === 'alle' ? 'alle' : groupIdOf(search.rechts);
+    return {
+      ...adminSearch(search),
+      ...(links === undefined ? {} : { links }),
+      ...(rechts === undefined ? {} : { rechts }),
+    };
+  },
   component: lazyRouteComponent(() => import('@/features/admin/LiveTvPage'), 'LiveTvPage'),
 });
 

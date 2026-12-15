@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
   useEffect,
   useLayoutEffect,
@@ -9,17 +10,20 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { firstErrorMessage, problemMessage } from '@/api/errors';
-import { Notice, Skeleton, Text } from '@/ui';
+import type { AdminTvSearch } from '@/app/router';
+import { Chip, DisclosureTile, Notice, Skeleton, Text, VisuallyHidden } from '@/ui';
 import {
   AriaButton,
   ConfirmDialog,
   DataTable,
+  Switch,
   afterDialogsClosed,
   afterRender,
   focusTitleIfLost,
   type DataColumn,
   type StatusMessage,
 } from '@/ui/aria';
+import { GroupColumns, type ColumnChoice } from './GroupColumns';
 import { GroupDialog } from './GroupDialog';
 import styles from './LiveTv.module.css';
 import {
@@ -27,8 +31,12 @@ import {
   liveGroupsQuery,
   liveTvKeys,
   setLiveGroupOrder,
+  updateLiveGroup,
   type LiveAdminGroup,
 } from './queries';
+
+/** The id of the region «Sender ordnen» opens. */
+const TOOL_ID = 'live-groups-arrange';
 
 interface GroupsTabProps {
   /** The page's h1: it takes the focus when its control went (a row left the list, ALL-2). */
@@ -43,6 +51,10 @@ interface GroupsTabProps {
  * stored at once, like the rows of the start page; the focus stays on the pressed button, or on
  * the other one at an end), «Umbenennen» and «Löschen» (after a question: the channels stay) per
  * row, «Gruppe hinzufügen» puts a new one at the end. The channels go into groups in «Sender».
+ * Package 12: the switch «Ausgeblendet» per row hides a group from the viewers at once (its
+ * channels are off while they stand in no shown group; a refusal puts the switch back), and
+ * «Sender ordnen» opens the two columns below the list (GroupColumns), kept in the address as
+ * `?links=<id>&rechts=<id|alle>`.
  */
 export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   const { t } = useTranslation();
@@ -64,6 +76,49 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
         .map((id) => stored.find((group) => group.id === id))
         .filter((group): group is LiveAdminGroup => group !== undefined)
     : stored;
+
+  // The columns of «Sender ordnen» in the address; closed without `links`.
+  const search: AdminTvSearch = useSearch({ strict: false });
+  const navigate = useNavigate();
+  const setColumns = (links: number | undefined, rechts: ColumnChoice | undefined) =>
+    void navigate({
+      to: '.',
+      replace: true,
+      search: ((previous: AdminTvSearch) => ({ ...previous, links, rechts })) as never,
+    });
+  // A group the list no longer has falls back to the first one; the right column never shows
+  // the left group.
+  const left = stored.find((group) => group.id === search.links) ?? stored[0];
+  const right: ColumnChoice =
+    search.rechts !== undefined &&
+    search.rechts !== left?.id &&
+    (search.rechts === 'alle' || stored.some((group) => group.id === search.rechts))
+      ? search.rechts
+      : 'alle';
+  const toolOpen = search.links !== undefined && stored.length > 0;
+  const arrange = (group: LiveAdminGroup) =>
+    setColumns(group.id, right === group.id ? 'alle' : right);
+
+  // The switch while its change is on its way; a refusal drops it, so the switch goes back.
+  const [hiding, setHiding] = useState<ReadonlyMap<number, boolean>>(() => new Map());
+  const hide = useMutation({
+    mutationFn: ({ group, hidden }: { group: LiveAdminGroup; hidden: boolean }) =>
+      updateLiveGroup(group.id, { hidden }),
+    onMutate: ({ group, hidden }) =>
+      setHiding((previous) => new Map(previous).set(group.id, hidden)),
+    onSuccess: (_saved, { group, hidden }) =>
+      onMessage(
+        t(hidden ? 'admin.tv.groups.hiddenOn' : 'admin.tv.groups.hiddenOff', { name: group.name }),
+      ),
+    onSettled: async (_saved, _error, { group }) => {
+      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      setHiding((previous) => {
+        const next = new Map(previous);
+        next.delete(group.id);
+        return next;
+      });
+    },
+  });
 
   const [editing, setEditing] = useState<LiveAdminGroup | 'new' | null>(null);
   const [removing, setRemoving] = useState<LiveAdminGroup | null>(null);
@@ -133,7 +188,12 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
       key: 'name',
       header: t('admin.tv.channels.columns.name'),
       rowHeader: true,
-      cell: (group) => <span className={styles.clip}>{group.name}</span>,
+      cell: (group) => (
+        <span className={styles.nameCell}>
+          <span className={styles.clip}>{group.name}</span>
+          {group.hidden && <Chip tone="warning">{t('admin.tv.groups.hiddenMark')}</Chip>}
+        </span>
+      ),
     },
     {
       key: 'channels',
@@ -143,8 +203,21 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
       cell: (group) => t('admin.tv.groups.channels', { count: group.channelCount }),
     },
     {
+      key: 'hidden',
+      width: '8rem',
+      header: t('admin.tv.groups.hiddenColumn'),
+      cell: (group) => (
+        <Switch
+          isSelected={hiding.get(group.id) ?? group.hidden}
+          onChange={(hidden) => hide.mutate({ group, hidden })}
+        >
+          <VisuallyHidden>{t('admin.tv.groups.hiddenLabel', { name: group.name })}</VisuallyHidden>
+        </Switch>
+      ),
+    },
+    {
       key: 'actions',
-      width: '20rem',
+      width: '28rem',
       header: t('admin.tv.channels.columns.actions'),
       hideHeader: true,
       align: 'end',
@@ -175,6 +248,15 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
             <AriaButton
               variant="ghost"
               size="sm"
+              aria-label={t('admin.tv.groups.arrangeLabel', { name: group.name })}
+              aria-controls={toolOpen ? TOOL_ID : undefined}
+              onPress={() => arrange(group)}
+            >
+              {t('admin.tv.groups.arrange')}
+            </AriaButton>
+            <AriaButton
+              variant="ghost"
+              size="sm"
               aria-label={t('admin.tv.groups.renameLabel', { name: group.name })}
               onPress={() => setEditing(group)}
             >
@@ -197,7 +279,7 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
     },
   ];
 
-  const failure = move.error ?? remove.error;
+  const failure = move.error ?? remove.error ?? hide.error;
   return (
     <div className={styles.tab}>
       <div className={styles.toolbar}>
@@ -220,6 +302,28 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
             rows={list}
             rowKey={(group) => String(group.id)}
             layout="fixed"
+          />
+        </div>
+      )}
+      {stored.length > 0 && (
+        <DisclosureTile
+          title={t('admin.tv.groups.tool.title')}
+          subtitle={t('admin.tv.groups.tool.summary')}
+          isExpanded={toolOpen}
+          controls={toolOpen ? TOOL_ID : undefined}
+          onToggle={() =>
+            toolOpen ? setColumns(undefined, undefined) : setColumns(stored[0]!.id, 'alle')
+          }
+        />
+      )}
+      {toolOpen && (
+        <div id={TOOL_ID}>
+          <GroupColumns
+            groups={stored}
+            left={left!.id}
+            right={right}
+            onChoose={setColumns}
+            onMessage={onMessage}
           />
         </div>
       )}

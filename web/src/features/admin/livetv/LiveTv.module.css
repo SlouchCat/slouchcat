@@ -192,5 +192,35 @@
 .groupsTable {
   display: contents;
 
-  --sc-table-fixed-min-width: 40rem;
+  --sc-table-fixed-min-width: 56rem;
+}
+
+/* «Sender ordnen» (package 12): the help, a refusal and the two columns. */
+.tool {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+}
+
+/* Two columns side by side; narrower than two least widths they stand one above the other. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--sc-space-6);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  min-width: 0;
+}
+
+/* A channel's number in a column, the names aligned behind it. */
+.number {
+  flex: none;
+  min-width: 3ch;
+  color: var(--sc-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }

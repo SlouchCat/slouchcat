@@ -51,6 +51,7 @@ const channel = (overrides: Partial<LiveAdminChannel> = {}): LiveAdminChannel =>
   number: 1,
   groupIds: [],
   enabled: true,
+  groupHidden: false,
   keepWarm: false,
   epgMode: 'none',
   generationsPerHour: 0,
@@ -73,8 +74,8 @@ const channels: LiveAdminChannel[] = [
 ];
 
 const groups: LiveAdminGroup[] = [
-  { id: 4, name: 'Schweiz', channelCount: 1 },
-  { id: 5, name: 'Sport', channelCount: 0 },
+  { id: 4, name: 'Schweiz', channelCount: 1, hidden: false },
+  { id: 5, name: 'Sport', channelCount: 0, hidden: false },
 ];
 
 const settings: LiveSettings = {
@@ -228,6 +229,23 @@ describe('admin live TV (concept 31 package 1)', () => {
       enabled: true,
     });
     await waitFor(() => expect(screen.queryByText('2 ausgewählt')).toBeNull());
+  });
+
+  it('names «Gruppe ausgeblendet» at a channel whose groups are all hidden', async () => {
+    mockApi(
+      routes({
+        'GET /admin/live/channels': () =>
+          json({ channels: [channel({ groupIds: [4], groupHidden: true })] }),
+      }),
+    );
+    renderApp('/admin/tv?tab=sender');
+    const table = await screen.findByRole('table', { name: 'Sender' });
+    const srf = within(table)
+      .getByRole('rowheader', { name: /^SRF 1/ })
+      .closest('tr')!;
+    expect(within(srf).getByText('Gruppe ausgeblendet')).toBeVisible();
+    // Its own switch stays as it is.
+    expect(within(srf).getByRole('switch', { name: 'SRF 1 eingeschaltet' })).toBeChecked();
   });
 
   it('searches and narrows the channels on the server', async () => {

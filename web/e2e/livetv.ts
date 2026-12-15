@@ -73,6 +73,35 @@ export async function addToGroup(
   expect(response.status(), await response.text()).toBe(200);
 }
 
+/** The names of the channels of the group `groupId`, in its order (package 12). */
+export async function groupChannels(owner: APIRequestContext, groupId: number): Promise<string[]> {
+  const response = await owner.get(`/api/v1/admin/live/groups/${groupId}/channels`);
+  expect(response.status(), await response.text()).toBe(200);
+  const { channels } = (await response.json()) as { channels: { name: string }[] };
+  return channels.map((channel) => channel.name);
+}
+
+/**
+ * Puts the channels named in `names` in front of `before` in the group `groupId`, as the
+ * administration does (placeLiveGroupChannels, package 12): the operator's order of the group.
+ */
+export async function placeInGroup(
+  owner: APIRequestContext,
+  groupId: number,
+  names: string[],
+  before: string,
+): Promise<void> {
+  const listed = await owner.get('/api/v1/admin/live/channels');
+  expect(listed.status(), await listed.text()).toBe(200);
+  const { channels } = (await listed.json()) as { channels: { id: number; name: string }[] };
+  const idOf = (name: string) => channels.find((channel) => channel.name === name)!.id;
+  const response = await owner.post(`/api/v1/admin/live/groups/${groupId}/channels`, {
+    headers: CSRF,
+    data: { channelIds: names.map(idOf), beforeChannelId: idOf(before), fromGroupId: groupId },
+  });
+  expect(response.status(), await response.text()).toBe(204);
+}
+
 /** Uploads E2E_LIST as a list from a file named `name`; returns the new source's id. */
 export async function addListFile(owner: APIRequestContext, name: string): Promise<number> {
   const response = await owner.post('/api/v1/admin/live/sources/file', {

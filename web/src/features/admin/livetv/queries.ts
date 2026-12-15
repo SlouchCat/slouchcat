@@ -275,9 +275,13 @@ export const createLiveGroup = (name: string): Promise<LiveAdminGroup> =>
   request(api.POST('/admin/live/groups', { body: { name } }));
 
 export const renameLiveGroup = (groupId: number, name: string): Promise<LiveAdminGroup> =>
-  request(
-    api.PATCH('/admin/live/groups/{groupId}', { params: { path: { groupId } }, body: { name } }),
-  );
+  updateLiveGroup(groupId, { name });
+
+export type LiveGroupUpdate = components['schemas']['LiveGroupUpdate'];
+
+/** Renames a group or hides it from the viewers (package 12: its channels are off meanwhile). */
+export const updateLiveGroup = (groupId: number, body: LiveGroupUpdate): Promise<LiveAdminGroup> =>
+  request(api.PATCH('/admin/live/groups/{groupId}', { params: { path: { groupId } }, body }));
 
 /** Deletes a group; its channels stay. */
 export const deleteLiveGroup = (groupId: number) =>
@@ -286,3 +290,28 @@ export const deleteLiveGroup = (groupId: number) =>
 /** The complete new order of the groups. */
 export const setLiveGroupOrder = (groupIds: number[]) =>
   request(api.PUT('/admin/live/groups/order', { body: { groupIds } }));
+
+// Arranging the channels of a group (concept 31 package 12, D8): the channels of a group in the
+// order of the administration, and one call that puts channels in front of another one of the
+// group, or at its end; with `fromGroupId` they leave that group in the same step.
+
+export type LiveGroupPlace = components['schemas']['LiveGroupPlace'];
+
+/** Every channel of the group, also the disabled and missing ones, in the group's order. */
+export const liveGroupChannelsQuery = (groupId: number) =>
+  queryOptions({
+    queryKey: [...liveTvKeys.all, 'groups', groupId, 'channels'],
+    queryFn: ({ signal }): Promise<LiveAdminChannel[]> =>
+      request(
+        api.GET('/admin/live/groups/{groupId}/channels', {
+          params: { path: { groupId } },
+          signal,
+        }),
+      ).then((list) => list.channels),
+  });
+
+/** Places channels in a group: order (`fromGroupId` = the group), move, or also add (without). */
+export const placeLiveGroupChannels = (groupId: number, body: LiveGroupPlace) =>
+  request(
+    api.POST('/admin/live/groups/{groupId}/channels', { params: { path: { groupId } }, body }),
+  );
