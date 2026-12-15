@@ -70,7 +70,7 @@ func (r Runner) StartLiveRepack(ctx context.Context, workRoot string, log *slog.
 		return fail(fmt.Errorf("start ffmpeg: %w", err))
 	}
 	_ = outW.Close() // ffmpeg holds its copy
-	if err := limitLive(cmd.Process.Pid); err != nil {
+	if err := limitLive(cmd.Process.Pid, true); err != nil {
 		_ = cmd.Process.Kill()
 		_ = stdin.Close()
 		_ = cmd.Wait()
