@@ -413,3 +413,145 @@ func TestHLSPictureNeighbours(t *testing.T) {
 		})
 	}
 }
+
+// tvSession is viewerSession of the TV app (the bearer kind tv, ADR 0040).
+func tvSession(sessionID, accountID, profileID int64) model.Session {
+	s := viewerSession(sessionID, accountID, profileID)
+	s.Kind = model.SessionDevice
+	return s
+}
+
+// TestAppForm is 11.4 for the apps with the decision «Browser und Handy» of 15 December 2026: a
+// phone whose codecs do not name the picture gets it encoded anew when it names h264 and aac and
+// the server can encode; the TV gets exactly what pickForm gives (21.3: not affected).
+func TestAppForm(t *testing.T) {
+	for _, tc := range []struct {
+		device    string // "-": no query codecs
+		channel   string
+		phone     bool
+		canEncode bool
+		want      string
+	}{
+		{"h264,aac", "mpeg2,mp2", true, true, "compatible/encoded"},
+		{"h264,aac", "hevc,aac", true, true, "compatible/encoded"},
+		{"h264,aac,ac3", "hevc,ac3", true, true, "compatible/encoded"},
+		{"h264,aac", "mpeg2,mp2", true, false, "415"},
+		{"h264", "mpeg2,mp2", true, true, "415"},
+		{"aac", "mpeg2,mp2", true, true, "415"},
+		{"h264,aac", "mpeg2,mp2", false, true, "415"},
+		{"h264,aac", "hevc,aac", false, true, "415"},
+		{"mpeg2,aac", "mpeg2,mp2", true, true, "compatible/copied"},
+		{"mpeg2,aac", "mpeg2,mp2", false, true, "compatible/copied"},
+		{"h264,aac", "h264,ac3", true, true, "compatible/copied"},
+		{"h264,aac", "h264,aac", true, true, "original/copied"},
+		{"-", "mpeg2,mp2", true, true, "original/copied"},
+		{"h264,aac", "aac", true, true, "original/copied"},
+	} {
+		var device []string
+		has := tc.device != "-"
+		if has {
+			device = strings.Split(tc.device, ",")
+		}
+		f, pic, err := appForm(device, has, strings.Split(tc.channel, ","), tc.phone, tc.canEncode)
+		got := map[form]string{formOriginal: "original", formCompatible: "compatible"}[f] + "/" + pic.String()
+		if err != nil {
+			got = "415"
+			if !errors.Is(err, model.ErrLiveNotPlayable) {
+				got = err.Error()
+			}
+		}
+		if got != tc.want {
+			t.Errorf("device %q, channel %q, phone %v, can encode %v: %s, want %s", tc.device, tc.channel, tc.phone, tc.canEncode, got, tc.want)
+		}
+	}
+}
+
+// TestAppPicture (decision «Browser und Handy», 21.3): on an MPEG-2 channel a phone without mpeg2
+// gets the encoding variant, a TV without mpeg2 still 415; a TV with mpeg2 but without the sound
+// decoder gets the copying variant as before, beside the encoding one of the phone and the browser
+// (which joins it). A phone without aac, and every phone on a server that cannot encode, get 415.
+func TestAppPicture(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		e := newEnv(t, false, WithCompat(run.start), WithPictureConversion(true))
+		e.picture, e.sound = mpeg2Picture, livetest.TypeMP2
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 3, 1, 1)[0]
+		e.setFormats(`["mpeg2","mp2"]`, ch)
+
+		if err := e.refused(tvSession(4, 4, 40), ch, "?", "codecs=h264,aac"); !errors.Is(err, model.ErrLiveNotPlayable) {
+			t.Fatalf("TV without mpeg2: %v, want 415", err)
+		}
+		if err := e.refused(viewerSession(5, 5, 50), ch, "?", "codecs=h264"); !errors.Is(err, model.ErrLiveNotPlayable) {
+			t.Fatalf("phone without aac: %v, want 415", err)
+		}
+		if e.opens() != 0 || run.starts() != 0 {
+			t.Fatalf("refused fetches opened %d connections, %d processes", e.opens(), run.starts())
+		}
+		phone := e.fetch(viewerSession(1, 1, 10), ch, "?", "codecs=h264,aac")
+		phone.waitData(t)
+		tv := e.fetch(tvSession(2, 2, 20), ch, "?", "codecs=mpeg2,aac")
+		tv.waitData(t)
+		if _, err := e.hlsCall(viewerSession(3, 3, 30), ch, "tab", "index.m3u8"); err != nil {
+			t.Fatal(err)
+		}
+		enc, cop := run.procsByPicture()
+		want := keyList(variants(pictureCopied, ch), variants(pictureEncoded, ch))
+		if got := e.variantSet(); got != want || len(enc) != 1 || len(cop) != 1 || e.opens() != 1 {
+			t.Fatalf("conversions %s (want %s), %d encoding and %d copying processes, %d connections", got, want, len(enc), len(cop), e.opens())
+		}
+		phone.stop(t)
+		tv.stop(t)
+
+		bare := newEnv(t, false, WithCompat(run.start))
+		bare.picture, bare.sound = mpeg2Picture, livetest.TypeMP2
+		bare.start()
+		c := bare.insertChannels(model.LiveSourceList, 3, 1, 1)[0]
+		bare.setFormats(`["mpeg2","mp2"]`, c)
+		if err := bare.refused(viewerSession(1, 1, 10), c, "?", "codecs=h264,aac"); !errors.Is(err, model.ErrLiveNotPlayable) {
+			t.Fatalf("phone without mpeg2 on a server that cannot encode: %v, want 415", err)
+		}
+	})
+}
+
+// TestAppPictureNeighbours: a phone holds the conversions of its neighbours in the variant it would
+// get there (MPEG-2 encoded); a TV holds none for an MPEG-2 neighbour, as before.
+func TestAppPictureNeighbours(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		session model.Session
+		codecs  string
+		want    string // the neighbours' variant, "" none
+	}{
+		{"phone", viewerSession(1, 1, 10), "codecs=h264,aac", "encoded"},
+		{"tv", tvSession(1, 1, 10), "codecs=mpeg2,aac", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				run := &fakeRunner{}
+				e := newEnv(t, false, WithCompat(run.start), WithPictureConversion(true))
+				e.picture, e.sound = mpeg2Picture, livetest.TypeMP2
+				e.start()
+				e.feed()
+				ch := e.insertChannels(model.LiveSourceMulticast, 0, 3, 1)
+				e.setFormats(`["mpeg2","mp2"]`, ch...)
+				f := e.fetch(tc.session, ch[1], "?", fmt.Sprintf("%s&prev=%d&next=%d", tc.codecs, ch[0], ch[2]))
+				f.waitData(t)
+				settle()
+				own := pictureCopied
+				if tc.name == "phone" {
+					own = pictureEncoded
+				}
+				want := keyList(variants(own, ch[1]))
+				if tc.want == "encoded" {
+					want = keyList(variants(pictureEncoded, ch...))
+				}
+				if got := e.variantSet(); got != want || e.warmSet(ch...) != fmt.Sprint(ch) {
+					t.Fatalf("conversions %s (want %s), warm %s", got, want, e.warmSet(ch...))
+				}
+				f.stop(t)
+			})
+		})
+	}
+}
