@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"slices"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -46,13 +47,44 @@ const (
 	liveAudioFragment = "2000000"
 	// sampleNonSync is the sample_is_non_sync_sample bit of the ISO BMFF sample flags.
 	sampleNonSync = 0x00010000
+	// liveGOP is the group of pictures of the encoding conversion: 1 s at 50p, so the browser's
+	// HLS segments last about 1 s.
+	liveGOP = "50"
+	// liveEncodeHeight caps the encoded picture (section 16: 1080i to 720p50); smaller pictures
+	// keep their size.
+	liveEncodeHeight = 720
+	// liveFilterThreads, liveDecodeThreads and liveEncodeThreads cap the threads of the encoding
+	// conversion: ffmpeg sizes its threads by the CPU count, and each thread reserves address
+	// space (stack, malloc arena), so without a cap libx264 fails to open under liveAddressSpace
+	// on a machine with many CPUs. They keep the process within its limits on any number of
+	// CPUs; the values are not measured.
+	liveFilterThreads = "2"
+	liveDecodeThreads = "2"
+	liveEncodeThreads = "4"
+	// liveEncodeNice is the priority of the encoding conversion: below library ffmpeg (nice 10),
+	// the library is never displaced (R-14).
+	liveEncodeNice = 19
 )
 
 // LiveCompatInput is what the conversion needs to know about a channel: the codec of its picture
-// ("h264", "hevc", "mpeg2", "" for none), from its programme tables.
+// ("h264", "hevc", "mpeg2", "" for none), from its programme tables. Encode asks for the form
+// with a newly encoded picture (section 5.5: for browsers with MPEG-2, interlaced or HEVC
+// without a decoder) on the backend of Caps; without it the picture is copied.
 type LiveCompatInput struct {
-	Video string
+	Video  string
+	Encode bool
+	Caps   Capabilities
 }
+
+// liveDeinterlace and liveScale are the CPU filters before the backend's upload: bwdif
+// turns each field of a frame flagged interlaced into a frame (25i becomes 50p) and passes
+// progressive frames through; scale caps the height at liveEncodeHeight without upscaling, the
+// width follows the stored aspect (even), and scale adjusts the sample aspect ratio, so an
+// anamorphic picture keeps its display aspect.
+const (
+	liveDeinterlace = "bwdif=mode=send_field:parity=auto:deint=interlaced"
+	liveScale       = "scale=w=-2:h='min(720,ih)':flags=bicubic"
+)
 
 // liveVideoTags are the MP4 sample entries of the copied picture; MPEG-TS stream types are no
 // MP4 tags, so the tag must be given.
@@ -71,20 +103,59 @@ func liveInputArgs(format string) []string {
 // LiveCompatArgs returns the ffmpeg arguments of the conversion «Kompatibel» (plan B.22): the
 // first picture and sound stream, picture copied, sound AAC stereo, timestamps kept, written by
 // tee as MPEG-TS to pipe:1 and as fragmented MP4 (a fragment per group of pictures) to pipe:3.
-// A failing output aborts the whole process.
-func LiveCompatArgs(in LiveCompatInput) []string {
-	args := append(liveInputArgs("mpegts"),
-		"-map", "0:v:0?", "-map", "0:a:0?", "-dn", "-sn",
-		"-c:v", "copy")
-	if tag := liveVideoTags[in.Video]; tag != "" {
-		args = append(args, "-tag:v", tag)
+// A failing output aborts the whole process. With Encode the picture is decoded on the CPU,
+// deinterlaced, scaled to at most 720 lines and encoded as H.264 with the library's encoder flags
+// of the backend (videoPipeline), a group of pictures of liveGOP frames (1 s at 50p; a progressive
+// 25p source passes bwdif once per frame and gets 2-s groups) and capped threads; a backend
+// without its encoder is an error.
+func LiveCompatArgs(in LiveCompatInput) ([]string, error) {
+	var args []string
+	if in.Encode {
+		enc := backendEncoder[in.Caps.Backend]
+		if enc == "" || !slices.Contains(in.Caps.Encoders, enc) {
+			return nil, fmt.Errorf("live conversion: no H.264 encoder for backend %q", in.Caps.Backend)
+		}
+		// Codec "" keeps the library's hardware decode out: the picture is decoded on the CPU.
+		c := videoPipeline(in.Caps, Stream{PixFmt: "yuv420p", FrameRate: 50},
+			Plan{Width: 1280, Height: liveEncodeHeight, VideoBitrate: rungFor(liveEncodeHeight).Bitrate})
+		flags := slices.Clone(c.enc)
+		g := slices.Index(flags, "-g")
+		if g < 0 || g+1 >= len(flags) {
+			return nil, fmt.Errorf("live conversion: encoder flags of backend %q without -g", in.Caps.Backend)
+		}
+		flags[g+1] = liveGOP
+		vf := []string{liveDeinterlace, liveScale}
+		if len(c.upload) > 0 {
+			vf = append(vf, c.upload...) // begins with the encoder's pixel format
+		} else {
+			vf = append(vf, "format=yuv420p")
+		}
+		input := liveInputArgs("mpegts")
+		input = slices.Insert(input, len(input)-4, "-threads", liveDecodeThreads) // before -f mpegts -i pipe:0
+		args = slices.Concat(c.in, []string{"-filter_threads", liveFilterThreads}, input,
+			[]string{"-map", "0:v:0?", "-map", "0:a:0?", "-dn", "-sn", "-vf", strings.Join(vf, ",")},
+			flags, []string{"-threads", liveEncodeThreads, "-flags:v", "+global_header", "-tag:v", "avc1"})
+	} else {
+		args = append(liveInputArgs("mpegts"),
+			"-map", "0:v:0?", "-map", "0:a:0?", "-dn", "-sn",
+			"-c:v", "copy")
+		if tag := liveVideoTags[in.Video]; tag != "" {
+			args = append(args, "-tag:v", tag)
+		}
 	}
 	args = append(args, "-c:a", "aac", "-b:a", liveAudioBitrate, "-ac", "2", "-copyts")
 	movflags := "movflags=+frag_keyframe+empty_moov+default_base_moof+skip_trailer"
 	if in.Video == "" {
 		movflags += ":frag_duration=" + liveAudioFragment
 	}
-	return append(args, "-f", "tee", "[f=mpegts:onfail=abort]pipe:1|[f=mp4:onfail=abort:"+movflags+"]pipe:3")
+	ts := "[f=mpegts:onfail=abort]pipe:1"
+	if in.Encode {
+		// tee cannot pick the encoder's header mode per output (ffmpeg muxers documentation, tee):
+		// the encoder writes its parameter sets as global header for the empty moov of the fMP4,
+		// and dump_extra puts them before every key frame of the MPEG-TS.
+		ts = "[f=mpegts:onfail=abort:bsfs/v=dump_extra=freq=keyframe]pipe:1"
+	}
+	return append(args, "-f", "tee", ts+"|[f=mp4:onfail=abort:"+movflags+"]pipe:3"), nil
 }
 
 // LiveRepackArgs returns the ffmpeg arguments of the repack «HLS-fMP4 → TS» (section 5.3): the
@@ -132,6 +203,10 @@ func (r Runner) StartLiveCompat(ctx context.Context, in LiveCompatInput, workRoo
 	if r.FFmpegPath == "" {
 		return nil, errors.New("ffmpeg path is not configured")
 	}
+	args, err := LiveCompatArgs(in)
+	if err != nil {
+		return nil, err
+	}
 	dir, err := os.MkdirTemp(workRoot, "live-")
 	if err != nil {
 		return nil, fmt.Errorf("live conversion folder: %w", err)
@@ -141,7 +216,7 @@ func (r Runner) StartLiveCompat(ctx context.Context, in LiveCompatInput, workRoo
 		_ = os.Remove(dir)
 		return nil, fmt.Errorf("fmp4 pipe: %w", err)
 	}
-	cmd := exec.CommandContext(ctx, r.FFmpegPath, LiveCompatArgs(in)...) //nolint:gosec // G204: configured binary, argument list from LiveCompatArgs
+	cmd := exec.CommandContext(ctx, r.FFmpegPath, args...) //nolint:gosec // G204: configured binary, argument list from LiveCompatArgs
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = killGrace
 	cmd.Env = []string{} // not nil: nil would hand ffmpeg the server's environment (S-11)
@@ -176,6 +251,11 @@ func (r Runner) StartLiveCompat(ctx context.Context, in LiveCompatInput, workRoo
 		return nil, err
 	}
 	deprioritize(cmd.Process.Pid, log)
+	if in.Encode {
+		if err := syscall.Setpriority(syscall.PRIO_PROCESS, cmd.Process.Pid, liveEncodeNice); err != nil {
+			log.Debug("set live ffmpeg priority", "pid", cmd.Process.Pid, "err", err)
+		}
+	}
 	c := &LiveCompat{ctx: ctx, cmd: cmd, stdin: stdin, stdout: stdout, stderr: stderr, dir: dir,
 		segs: make(chan LiveSegment, liveSegmentQueue), done: make(chan struct{})}
 	go c.read(fmp4R)

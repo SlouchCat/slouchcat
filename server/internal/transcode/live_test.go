@@ -20,11 +20,15 @@ import (
 // subtitle streams.
 func TestLiveArgsHaveNoAddress(t *testing.T) {
 	for name, args := range map[string][]string{
-		"compat h264":  LiveCompatArgs(LiveCompatInput{Video: "h264"}),
-		"compat hevc":  LiveCompatArgs(LiveCompatInput{Video: "hevc"}),
-		"compat mpeg2": LiveCompatArgs(LiveCompatInput{Video: "mpeg2"}),
-		"compat sound": LiveCompatArgs(LiveCompatInput{}),
-		"repack":       LiveRepackArgs(),
+		"compat h264":            compatArgs(t, LiveCompatInput{Video: "h264"}),
+		"compat hevc":            compatArgs(t, LiveCompatInput{Video: "hevc"}),
+		"compat mpeg2":           compatArgs(t, LiveCompatInput{Video: "mpeg2"}),
+		"compat sound":           compatArgs(t, LiveCompatInput{}),
+		"compat encode software": compatArgs(t, encodeInput(BackendSoftware)),
+		"compat encode qsv":      compatArgs(t, encodeInput(BackendQSV)),
+		"compat encode vaapi":    compatArgs(t, encodeInput(BackendVAAPI)),
+		"compat encode nvenc":    compatArgs(t, encodeInput(BackendNVENC)),
+		"repack":                 LiveRepackArgs(),
 	} {
 		joined := strings.Join(args, " ")
 		for _, want := range []string{"-protocol_whitelist pipe", "-i pipe:0", "-dn", "-sn", "-nostdin"} {
@@ -36,7 +40,7 @@ func TestLiveArgsHaveNoAddress(t *testing.T) {
 			t.Errorf("%s: no fixed input format before -i: %v", name, args)
 		}
 		for _, a := range args {
-			if strings.Contains(a, "://") || strings.HasPrefix(a, "/") || strings.Contains(a, "file:") || strings.Contains(a, "http") {
+			if strings.Contains(a, "://") || strings.HasPrefix(a, "/") || strings.Contains(a, "file:") && a != "-profile:v" || strings.Contains(a, "http") {
 				t.Errorf("%s: argument %q names an address or a file", name, a)
 			}
 		}
@@ -49,15 +53,103 @@ func TestLiveArgsHaveNoAddress(t *testing.T) {
 			}
 		}
 	}
-	if j := strings.Join(LiveCompatArgs(LiveCompatInput{Video: "h264"}), " "); !strings.Contains(j, "-tag:v avc1") || !strings.Contains(j, "-c:v copy") ||
+	if j := strings.Join(compatArgs(t, LiveCompatInput{Video: "h264"}), " "); !strings.Contains(j, "-tag:v avc1") || !strings.Contains(j, "-c:v copy") ||
 		!strings.Contains(j, "-c:a aac") || !strings.Contains(j, "-ac 2") || strings.Contains(j, "frag_duration") {
 		t.Errorf("compat h264: %s", j)
 	}
-	if j := strings.Join(LiveCompatArgs(LiveCompatInput{Video: "hevc"}), " "); !strings.Contains(j, "-tag:v hvc1") {
+	if j := strings.Join(compatArgs(t, LiveCompatInput{Video: "hevc"}), " "); !strings.Contains(j, "-tag:v hvc1") {
 		t.Errorf("compat hevc: %s", j)
 	}
-	if j := strings.Join(LiveCompatArgs(LiveCompatInput{}), " "); strings.Contains(j, "-tag:v") || !strings.Contains(j, "frag_duration=2000000") {
+	if j := strings.Join(compatArgs(t, LiveCompatInput{}), " "); strings.Contains(j, "-tag:v") || !strings.Contains(j, "frag_duration=2000000") {
 		t.Errorf("compat sound only: %s", j)
+	}
+}
+
+// compatArgs is LiveCompatArgs for an input that must be accepted.
+func compatArgs(t *testing.T, in LiveCompatInput) []string {
+	t.Helper()
+	args, err := LiveCompatArgs(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return args
+}
+
+// encodeInput is the encoding conversion of an MPEG-2 channel on backend b with its encoder.
+func encodeInput(b Backend) LiveCompatInput {
+	return LiveCompatInput{Video: "mpeg2", Encode: true, Caps: Capabilities{Backend: b, Encoders: []string{"libx264", backendEncoder[b]}}}
+}
+
+// TestLiveCompatEncodeArgs: the encoding conversion takes the encoder flags of the library's
+// pipeline with a group of pictures of 1 s, deinterlaces first, uploads for qsv and vaapi, puts
+// the device setup before the fixed input format and keeps sound and tee of the copy variant.
+func TestLiveCompatEncodeArgs(t *testing.T) {
+	copyArgs := compatArgs(t, LiveCompatInput{Video: "mpeg2"})
+	copyTail := copyArgs[slices.Index(copyArgs, "-c:a"):]
+	for _, b := range []Backend{BackendSoftware, BackendQSV, BackendVAAPI, BackendNVENC} {
+		args := compatArgs(t, encodeInput(b))
+		t.Logf("%s: %q", b, args)
+		joined := strings.Join(args, " ")
+		c := videoPipeline(encodeInput(b).Caps, Stream{PixFmt: "yuv420p", FrameRate: 50}, Plan{Width: 1280, Height: 720, VideoBitrate: 4_000_000})
+		enc := slices.Clone(c.enc)
+		enc[slices.Index(enc, "-g")+1] = "50"
+		if !strings.Contains(joined, strings.Join(enc, " ")+" -threads 4 -flags:v +global_header -tag:v avc1 ") {
+			t.Errorf("%s: encoder flags %v then -threads 4 -flags:v +global_header -tag:v avc1 missing: %v", b, enc, args)
+		}
+		// The thread caps: global for the filters, before the input for the decoder.
+		if i := slices.Index(args, "-filter_threads"); i != len(c.in) || args[i+1] != "2" {
+			t.Errorf("%s: -filter_threads 2 not right after the device setup: %v", b, args)
+		}
+		if i := slices.Index(args, "-i"); args[i-4] != "-threads" || args[i-3] != "2" {
+			t.Errorf("%s: -threads 2 not before -f mpegts -i: %v", b, args)
+		}
+		if strings.Contains(joined, "9999") || strings.Contains(joined, "-c:v copy") || !strings.Contains(joined, "-c:v "+backendEncoder[b]) {
+			t.Errorf("%s: %v", b, args)
+		}
+		if i := slices.Index(args, "-g"); i < 0 || args[i+1] != "50" {
+			t.Errorf("%s: -g not 50: %v", b, args)
+		}
+		vf := args[slices.Index(args, "-vf")+1]
+		if !strings.HasPrefix(vf, "bwdif=mode=send_field:parity=auto:deint=interlaced,scale=w=-2:h='min(720,ih)':flags=bicubic,") {
+			t.Errorf("%s: -vf %q", b, vf)
+		}
+		upload := map[Backend]string{BackendQSV: ",format=nv12,hwupload=extra_hw_frames=64", BackendVAAPI: ",format=nv12,hwupload"}[b]
+		if upload == "" {
+			upload = ",format=yuv420p"
+		}
+		if !strings.HasSuffix(vf, upload) {
+			t.Errorf("%s: -vf %q does not end with %q", b, vf, upload)
+		}
+		f := slices.Index(args, "-f")
+		if args[f+1] != "mpegts" || args[f+2] != "-i" || args[f+3] != "pipe:0" {
+			t.Errorf("%s: -f mpegts not directly before -i pipe:0: %v", b, args)
+		}
+		if len(c.in) > 0 && !slices.Equal(args[:len(c.in)], c.in) {
+			t.Errorf("%s: device setup %v not first: %v", b, c.in, args)
+		}
+		if (b == BackendQSV || b == BackendVAAPI) != (len(c.in) > 0) || slices.Contains(args, "-hwaccel") {
+			t.Errorf("%s: device setup %v", b, c.in)
+		}
+		// Sound as in the copy variant; the TS output of tee repeats the global header before
+		// every key frame.
+		tail := slices.Clone(args[slices.Index(args, "-c:a"):])
+		tee := strings.Replace(copyTail[len(copyTail)-1], "[f=mpegts:onfail=abort]", "[f=mpegts:onfail=abort:bsfs/v=dump_extra=freq=keyframe]", 1)
+		if want := append(slices.Clone(copyTail[:len(copyTail)-1]), tee); !slices.Equal(tail, want) {
+			t.Errorf("%s: sound and tee %v, want %v", b, tail, want)
+		}
+	}
+	for name, in := range map[string]LiveCompatInput{
+		"zero caps":            {Video: "mpeg2", Encode: true},
+		"encoder not in build": {Video: "mpeg2", Encode: true, Caps: Capabilities{Backend: BackendQSV, Encoders: []string{"libx264"}}},
+	} {
+		if args, err := LiveCompatArgs(in); err == nil {
+			t.Errorf("%s accepted: %v", name, args)
+		}
+		r := fakeFFmpeg(t, "echo started >&2\n")
+		if c, err := r.StartLiveCompat(context.Background(), in, t.TempDir(), slog.New(slog.DiscardHandler)); err == nil {
+			_ = c.Close()
+			t.Errorf("%s: StartLiveCompat started ffmpeg", name)
+		}
 	}
 }
 
@@ -125,6 +217,38 @@ echo "as=$(ulimit -v)"
 	}
 	if !strings.Contains(s, "nofile=64\n") || !strings.Contains(s, "as=1048576\n") {
 		t.Errorf("limits missing:\n%s", s)
+	}
+}
+
+// TestLiveCompatPriority: the copy variant runs at the priority of library ffmpeg (nice 10), the
+// encoding variant below it (nice 19).
+func TestLiveCompatPriority(t *testing.T) {
+	r := fakeFFmpeg(t, `read line
+read -r stat < /proc/$$/stat
+set -- $stat
+echo "nice=${19}"
+`)
+	for in, want := range map[*LiveCompatInput]string{
+		{Video: "h264"}: "nice=10\n",
+		func() *LiveCompatInput { in := encodeInput(BackendSoftware); return &in }(): "nice=19\n",
+	} {
+		c, err := r.StartLiveCompat(context.Background(), *in, t.TempDir(), slog.New(slog.DiscardHandler))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Write([]byte("go\n")); err != nil {
+			t.Fatal(err)
+		}
+		out, err := io.ReadAll(c.TS())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if string(out) != want {
+			t.Errorf("encode %v: %q, want %q", in.Encode, out, want)
+		}
 	}
 }
 
@@ -276,6 +400,100 @@ func TestLiveCompatSegments(t *testing.T) {
 	}
 }
 
+// TestLiveCompatPicture encodes 3 s of an SD channel as DVB carries it (720x576, 25 interlaced
+// frames/s, MPEG-2 with 16:9 display aspect, MP2 sound) on the software backend: the output is
+// H.264 and AAC, 576 lines (no upscaling) with the 16:9 aspect kept, 50 progressive frames/s, in
+// segments of 1 s that each start with an entry point.
+func TestLiveCompatPicture(t *testing.T) {
+	r := hlsRunner(t)
+	path := filepath.Join(t.TempDir(), "sd.ts")
+	runFFmpeg(t, r, "-f", "lavfi", "-i", "testsrc2=size=720x576:rate=50", "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+		"-t", "3", "-vf", "tinterlace=mode=interleave_top,setfield=tff", "-aspect", "16:9",
+		"-c:v", "mpeg2video", "-flags", "+ildct+ilme", "-top", "1", "-b:v", "4M",
+		"-c:a", "mp2", "-b:a", "192k", "-f", "mpegts", path)
+	in, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	c, err := r.StartLiveCompat(ctx, encodeInput(BackendSoftware), t.TempDir(), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tsOut := make(chan []byte, 1)
+	go func() { b, _ := io.ReadAll(c.TS()); tsOut <- b }()
+	go func() {
+		_, _ = c.Write(in)
+		_ = c.Close()
+	}()
+	var init LiveSegment
+	var segs []LiveSegment
+	for {
+		s, err := c.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.Init {
+			init = s
+			continue
+		}
+		segs = append(segs, s)
+	}
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if init.Data == nil || len(segs) < 3 {
+		t.Fatalf("init %d bytes, %d segments", len(init.Data), len(segs))
+	}
+	for i, s := range segs {
+		if !s.Independent {
+			t.Errorf("segment %d not independent", i)
+		}
+		if i > 0 && i < len(segs)-1 && (s.Duration < 980*time.Millisecond || s.Duration > 1020*time.Millisecond) {
+			t.Errorf("segment %d lasts %v, want 1 s", i, s.Duration)
+		}
+		if first := firstVideoFrame(t, r, slices.Concat(init.Data, s.Data)); !strings.HasPrefix(first, "1") {
+			t.Errorf("segment %d: first frame key_frame=%s", i, first)
+		}
+	}
+	mp4 := filepath.Join(t.TempDir(), "compat.mp4")
+	if err := os.WriteFile(mp4, slices.Concat(append([][]byte{init.Data}, segData(segs)...)...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.CommandContext(ctx, r.FFprobePath, "-v", "error", "-show_entries",
+		"stream=codec_type,codec_name,width,height,display_aspect_ratio,r_frame_rate,field_order", "-of", "compact=p=0", mp4).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.TrimSpace(string(out))
+	t.Logf("fMP4 streams:\n%s", got)
+	for _, want := range []string{"codec_name=h264|codec_type=video|width=720|height=576|display_aspect_ratio=16:9|field_order=progressive|r_frame_rate=50/1",
+		"codec_name=aac|codec_type=audio"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("fMP4 streams lack %q:\n%s", want, got)
+		}
+	}
+	ts := filepath.Join(t.TempDir(), "compat.ts")
+	if err := os.WriteFile(ts, <-tsOut, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	probe, err := r.Probe(context.Background(), ts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var codecs []string
+	for _, s := range probe.Streams {
+		codecs = append(codecs, s.Codec)
+	}
+	if slices.Sort(codecs); !slices.Equal(codecs, []string{"aac", "h264"}) {
+		t.Errorf("TS output streams %v, want aac and h264", codecs)
+	}
+}
+
 func segData(segs []LiveSegment) [][]byte {
 	out := make([][]byte, 0, len(segs))
 	for _, s := range segs {
@@ -312,6 +530,10 @@ func firstVideoFrame(t *testing.T, r Runner, data []byte) string {
 	out, err := exec.CommandContext(ctx, r.FFprobePath, "-v", "error", "-select_streams", "v:0", "-read_intervals", "%+#1",
 		"-show_entries", "frame=key_frame", "-of", "csv=p=0", path).Output()
 	if err != nil {
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			t.Fatalf("%v: %s", err, ee.Stderr)
+		}
 		t.Fatal(err)
 	}
 	return strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0])
