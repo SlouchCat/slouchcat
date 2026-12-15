@@ -223,7 +223,8 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 	}
 	gone := make(chan struct{})
 	var rc *reception
-	rc, err := prepare(s.slots, ch.login, p, rt.src, open, rt.sc, s.log, func(pr problem) {
+	// The reception's log lines name the channel (never its address, K31-S-01).
+	rc, err := prepare(s.slots, ch.login, p, rt.src, open, rt.sc, s.log.With("channel_id", ch.id), func(pr problem) {
 		s.mu.Lock()
 		if s.recs[ch.id] == rc {
 			delete(s.recs, ch.id)

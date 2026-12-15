@@ -161,7 +161,8 @@ func (s *Service) startConversionLocked(ch *channel) *conversion {
 		// the scrubber of the source (K31-S-01).
 		s.log.Warn("live conversion crashed", "channel_id", ch.id, "err", sc.text(err.Error()))
 	})
-	cv.rc = newReception(nil, s.log, sc.text, func(pr problem) {
+	// The second reception's log lines name the channel and the form.
+	cv.rc = newReception(nil, s.log.With("channel_id", ch.id, "form", "compatible"), sc.text, func(pr problem) {
 		s.mu.Lock()
 		if s.convs[ch.id] == cv {
 			delete(s.convs, ch.id)
