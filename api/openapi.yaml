@@ -28152,7 +28152,7 @@ components:
         ids:
           type: array
           minItems: 1
-          maxItems: 50000
+          maxItems: 5000
           items:
             type: integer
             format: int64

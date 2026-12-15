@@ -188,3 +188,50 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 		t.Fatalf("hidden channels for the administration: status %d (%s)", rec.Code, rec.Body.String())
 	}
 }
+
+// TestLiveBulkAtTheContractLimit: updateLiveChannels takes the 5000 ids of its contract and
+// placeLiveGroupChannels the 50000 of its contract, both beyond the default body limit; one id
+// more than updateLiveChannels allows is 422 on ids.
+func TestLiveBulkAtTheContractLimit(t *testing.T) {
+	t.Parallel()
+	pf := newProfileFixture(t)
+	ring, err := secrets.Load(t.TempDir(), vistest.Logger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := live.New(pf.f.DB, ring, vistest.Logger(), live.WithWatch(pf.pb),
+		live.WithDialControl(func(string, string, syscall.RawConn) error { return syscall.ECONNREFUSED }))
+	if err := svc.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(svc.Stop)
+	o := pf.opts
+	o.Live = svc
+	h := NewHandler(o)
+	ids := func(n int) string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = strconv.Itoa(1_000_000 + i) // unknown ids are skipped
+		}
+		return "[" + strings.Join(out, ",") + "]"
+	}
+	if rec := send(t, h, http.MethodPatch, BasePath+"/admin/live/channels", "p18", `{"ids":`+ids(5000)+`,"enabled":true}`, nil); rec.Code != http.StatusOK {
+		t.Fatalf("5000 ids: status %d (%s)", rec.Code, rec.Body.String()[:min(rec.Body.Len(), 300)])
+	}
+	if rec := send(t, h, http.MethodPatch, BasePath+"/admin/live/channels", "p18", `{"ids":`+ids(5001)+`,"enabled":true}`, nil); rec.Code != http.StatusUnprocessableEntity ||
+		!strings.Contains(rec.Body.String(), `"field":"ids"`) {
+		t.Fatalf("5001 ids: status %d (%s)", rec.Code, rec.Body.String()[:min(rec.Body.Len(), 300)])
+	}
+	rec := send(t, h, http.MethodPost, BasePath+"/admin/live/groups", "p18", `{"name":"Alle"}`, nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create group: status %d (%s)", rec.Code, rec.Body.String())
+	}
+	var g struct {
+		ID int64 `json:"id"`
+	}
+	decodeJSON(t, rec.Body.Bytes(), &g)
+	place := BasePath + "/admin/live/groups/" + strconv.FormatInt(g.ID, 10) + "/channels"
+	if rec := send(t, h, http.MethodPost, place, "p18", `{"channelIds":`+ids(50000)+`}`, nil); rec.Code != http.StatusNoContent {
+		t.Fatalf("50000 ids: status %d (%s)", rec.Code, rec.Body.String()[:min(rec.Body.Len(), 300)])
+	}
+}
