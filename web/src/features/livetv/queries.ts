@@ -42,13 +42,21 @@ export const liveHlsUrl = (channelId: number): string =>
   apiUrl(`/live/channels/${channelId}/hls/index.m3u8?codecs=${(pageCodecs ??= liveCodecs())}`);
 
 /**
- * The channels of `group` in list order; undefined: every channel («Alle»). A channel in several
- * groups is in each of them.
+ * The channels of `group`: «Alle» (undefined) and «Favoriten» in list order (by number), a group
+ * in the order the administrator gave it (`groups[].channelIds`, package 12, D6). The server
+ * decides who is in it (rule 12); a channel in several groups is in each of them.
  */
-export const channelsOf = (channels: readonly LiveChannel[], group: TvGroup): LiveChannel[] => {
+export const channelsOf = (
+  channels: readonly LiveChannel[],
+  group: TvGroup,
+  groups: readonly LiveGroup[],
+): LiveChannel[] => {
   if (group === undefined) return [...channels];
   if (group === TV_FAVORITES) return channels.filter((channel) => channel.favorite);
-  return channels.filter((channel) => channel.groupIds.includes(group));
+  const byId = new Map(channels.map((channel) => [channel.id, channel]));
+  return (groups.find((entry) => entry.id === group)?.channelIds ?? [])
+    .map((id) => byId.get(id))
+    .filter((channel): channel is LiveChannel => channel !== undefined);
 };
 
 /**

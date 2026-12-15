@@ -53,7 +53,7 @@ describe('LiveZapping', () => {
     expect(calls).toEqual(['start 13', 'start 15', 'start 12']);
   });
 
-  it('walks a group by number; a channel in two groups is in the ring of each', () => {
+  it('walks a group in the order of the server; a channel in two groups is in each ring', () => {
     const listed = (id: number, number: number, groupIds: number[]): LiveChannel => ({
       id,
       name: `Sender ${number}`,
@@ -69,11 +69,16 @@ describe('LiveZapping', () => {
       hold: (id) => calls.push(`hold ${id}`),
       notPlayable: (id) => calls.push(`notPlayable ${id}`),
     });
-    zapping.channels(all, channelsOf(all, 9));
+    // «Sport» (9) in the administrator's order 23, 22; «Nachrichten» (7) 24, 21, 22.
+    const groups = [
+      { id: 9, name: 'Sport', channelIds: [23, 22] },
+      { id: 7, name: 'Nachrichten', channelIds: [24, 21, 22] },
+    ];
+    zapping.channels(all, channelsOf(all, 9, groups));
     zapping.play(22);
     zapping.step(1);
     zapping.step(1);
-    zapping.channels(all, channelsOf(all, 7));
+    zapping.channels(all, channelsOf(all, 7, groups));
     zapping.step(1);
     zapping.step(1);
     zapping.step(1);

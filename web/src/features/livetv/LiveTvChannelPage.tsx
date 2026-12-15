@@ -133,7 +133,7 @@ function ListLayer({
   onClose,
 }: ListLayerProps) {
   const { t } = useTranslation();
-  const inRing = channelsOf(channels, group).some((channel) => channel.id === current);
+  const inRing = channelsOf(channels, group, groups).some((channel) => channel.id === current);
   const start = inRing ? channelRowKey(LAYER_KEY, current) : groupChipKey(LAYER_KEY, group);
   useEffect(() => {
     const frame = requestAnimationFrame(() => setSpatialFocus(start));
@@ -249,11 +249,11 @@ export function LiveTvChannelPage() {
   const [muteOnly] = useState(() => volumeIsReadOnly());
 
   const all = list.data?.channels;
-  const groups = list.data?.groups ?? [];
+  const groups = useMemo(() => list.data?.groups ?? [], [list.data?.groups]);
   const shownGroup = shownGroupOf(ringGroup, groups);
   const channels = useMemo(
-    () => (all ? { all, ring: channelsOf(all, shownGroup) } : null),
-    [all, shownGroup],
+    () => (all ? { all, ring: channelsOf(all, shownGroup, groups) } : null),
+    [all, shownGroup, groups],
   );
   const onChoose = useCallback(
     (id: number) => {
