@@ -731,10 +731,11 @@ type RadioService interface {
 // failed check of the order of section 5.8 is model.ErrNotFound, never another code.
 type LiveService interface {
 	// ListChannels returns the enabled channels, ordered by name, then id (since contract 1.59.0
-	// by number, then id; the handler takes the groups in this order). Without the right of the
+	// by number, then id), and the groups with at least one of them in the order of the
+	// administration (package 10; the service builds them, rule 12). Without the right of the
 	// account and of the profile (Account.LiveTV, Profile.LiveTV): model.ErrNotFound. r is the
 	// request: away from home the channels «Nur im Heimnetz» are left out (since contract 1.59.0).
-	ListChannels(ctx context.Context, r *http.Request, session model.Session) ([]model.LiveChannel, error)
+	ListChannels(ctx context.Context, r *http.Request, session model.Session) (model.LiveChannelList, error)
 	// ServeStream answers getLiveChannelStream. Before the first byte it writes nothing and returns
 	// the refusal for the handler to map: model.ErrNotFound (no right, unknown or disabled channel,
 	// a cookie request from another site), model.ErrLiveSlotsBusy, *model.WatchLimitError,
@@ -804,12 +805,22 @@ type LiveService interface {
 	// ListAdminChannels lists every channel by number, then id, narrowed by filter (package 3,
 	// search and filter 8).
 	ListAdminChannels(ctx context.Context, filter model.LiveAdminChannelFilter) ([]model.LiveAdminChannel, error)
-	// UpdateChannel changes the set fields; model.ErrNotFound, *model.ValidationError,
-	// *model.LiveFieldError (number_taken, keep_warm_exceeds_slots) (package 3).
+	// UpdateChannel changes the set fields; model.ErrNotFound (also an unknown group),
+	// *model.ValidationError, *model.LiveFieldError (number_taken, keep_warm_exceeds_slots)
+	// (package 3, groups 10).
 	UpdateChannel(ctx context.Context, channelID int64, in model.LiveChannelInput) (model.LiveAdminChannel, error)
-	// UpdateChannels switches several channels and returns how many changed; unknown ids are
-	// skipped; *model.LiveFieldError (keep_warm_exceeds_slots) (package 3).
+	// UpdateChannels switches several channels, puts them into a group or takes them out of one and
+	// returns how many changed; unknown ids are skipped; model.ErrNotFound for an unknown group,
+	// *model.LiveFieldError (keep_warm_exceeds_slots) (package 3, groups 10).
 	UpdateChannels(ctx context.Context, in model.LiveChannelsInput) (int, error)
+	// ListGroups, CreateGroup, RenameGroup, DeleteGroup and SetGroupOrder manage the channel groups
+	// (package 10): model.ErrNotFound for an unknown group, *model.ValidationError (name, groupIds),
+	// *model.LiveFieldError (name taken, too_many_groups).
+	ListGroups(ctx context.Context) ([]model.LiveAdminGroup, error)
+	CreateGroup(ctx context.Context, name string) (model.LiveAdminGroup, error)
+	RenameGroup(ctx context.Context, groupID int64, name string) (model.LiveAdminGroup, error)
+	DeleteGroup(ctx context.Context, groupID int64) error
+	SetGroupOrder(ctx context.Context, groupIDs []int64) error
 	// Settings and UpdateSettings read and change the settings; *model.ValidationError (package 3,
 	// conversions 4, home networks 8).
 	Settings(ctx context.Context) (model.LiveSettings, error)

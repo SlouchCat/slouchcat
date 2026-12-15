@@ -57,7 +57,7 @@ func TestEpgAdmin(t *testing.T) {
 		t.Fatalf("set: %+v %v", c, err)
 	}
 	e.s.bg.Wait() // the load the call started
-	chs, err := e.s.ListChannels(t.Context(), nil, viewerSession(1, 1, 10))
+	chs, err := e.channels(t.Context(), nil, viewerSession(1, 1, 10))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +219,7 @@ func TestLogo(t *testing.T) {
 		t.Fatalf("%d logo requests, %d encodings; want one (the address with the password is never asked)", ls.count(), rec.calls)
 	}
 	viewer := viewerSession(1, 1, 10)
-	chs, err := e.s.ListChannels(t.Context(), nil, viewer)
+	chs, err := e.channels(t.Context(), nil, viewer)
 	if err != nil {
 		t.Fatal(err)
 	}

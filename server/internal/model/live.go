@@ -81,6 +81,8 @@ func (e *LiveFieldError) Error() string { return "live: " + e.Field + ": " + e.C
 const (
 	LiveNumberTaken          = "number_taken"
 	LiveKeepWarmExceedsSlots = "keep_warm_exceeds_slots"
+	LiveGroupTaken           = "taken"           // another group has the name (field name)
+	LiveTooManyGroups        = "too_many_groups" // there are 2000 groups already (field name)
 )
 
 // Kinds of source (contract LiveSourceKind). LiveSourceStream is the one kind of package 1: a
@@ -141,25 +143,39 @@ const (
 )
 
 // LiveChannel is a TV channel as a viewer sees it (contract LiveChannel). Since contract 1.59.0
-// with number, group, scarce and unplayable (package 3), logo version, now and next (package 6)
-// and the favourite of the profile (package 8).
+// with number, groups, scarce and unplayable (package 3, groups package 10), logo version, now and
+// next (package 6) and the favourite of the profile (package 8).
 type LiveChannel struct {
 	ID          int64
 	Name        string
 	Number      int
-	Group       string
-	Scarce      bool   // the login of the source has at most two reception slots (6.4)
-	Unplayable  string // LiveUnplayable*, "" when it plays
-	LogoVersion string // "" without a logo in the cache
+	GroupIDs    []int64 // the groups of the channel, in the order of the administration; empty without one
+	Scarce      bool    // the login of the source has at most two reception slots (6.4)
+	Unplayable  string  // LiveUnplayable*, "" when it plays
+	LogoVersion string  // "" without a logo in the cache
 	Now, Next   *LiveProgrammeBrief
 	Favorite    bool
 }
 
-// LiveChannelList is the answer of listLiveChannels: the channels by number and the groups in the
-// order of their smallest channel number (contract LiveChannelList).
+// LiveChannelList is the answer of listLiveChannels: the channels by number and, in the order of
+// the administration, the groups with at least one of them (contract LiveChannelList, package 10).
 type LiveChannelList struct {
 	Channels []LiveChannel
-	Groups   []string
+	Groups   []LiveGroup
+}
+
+// LiveGroup is a channel group as a viewer sees it (contract LiveGroup, package 10).
+type LiveGroup struct {
+	ID   int64
+	Name string
+}
+
+// LiveAdminGroup is a channel group as the administration sees it (contract LiveAdminGroup): its
+// channels count the disabled and the missing ones too.
+type LiveAdminGroup struct {
+	ID           int64
+	Name         string
+	ChannelCount int
 }
 
 // LiveProgrammeBrief is a programme now or next (contract LiveProgrammeBrief).
@@ -331,7 +347,7 @@ type LiveAdminChannel struct {
 	OwnName            string // "" = the name of the source applies
 	Name               string // what viewers see
 	Number             int
-	Group              string
+	GroupIDs           []int64 // in the order of the administration, empty without a group
 	Enabled, KeepWarm  bool
 	Unplayable         string
 	MissingSince       time.Time // zero = listed by the source
@@ -344,11 +360,11 @@ type LiveAdminChannel struct {
 }
 
 // LiveChannelInput is the body of updateLiveChannel; nil keeps the value, an empty Name goes back
-// to the name from the source, an empty Group means no group.
+// to the name from the source, GroupIDs replaces the groups (empty: none).
 type LiveChannelInput struct {
 	Name     *string
 	Number   *int
-	Group    *string
+	GroupIDs *[]int64
 	Enabled  *bool
 	KeepWarm *bool
 }
@@ -358,6 +374,8 @@ type LiveChannelsInput struct {
 	IDs      []int64
 	Enabled  *bool
 	KeepWarm *bool
+	// AddGroupID puts the channels into a group too, RemoveGroupID takes them out of one (package 10).
+	AddGroupID, RemoveGroupID *int64
 }
 
 // LiveSettings are the settings of live TV (contract LiveSettings), stored in the table settings

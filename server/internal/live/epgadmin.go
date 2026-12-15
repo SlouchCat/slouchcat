@@ -139,11 +139,7 @@ func (s *Service) SetChannelEpg(ctx context.Context, channelID int64, m model.Li
 	} else {
 		s.refreshNowNext(ctx)
 	}
-	r, err := s.adminChannelByID(ctx, channelID)
-	if err != nil {
-		return model.LiveAdminChannel{}, err
-	}
-	return s.adminChannel(r), nil
+	return s.adminChannelOf(ctx, channelID)
 }
 
 // Limits of searchLiveEpgChannels.

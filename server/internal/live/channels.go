@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -38,18 +39,23 @@ const (
 )
 
 // ListAdminChannels answers listLiveAdminChannels: every channel by number, of one source, found by
-// a part of its name, own name or group, or by a filter of the contract. guide_suggested are the channels with
-// suggestions of the last programme load (13.3 rule 3; kept in memory).
+// a part of its name, own name or the name of one of its groups, or by a filter of the contract.
+// guide_suggested are the channels with suggestions of the last programme load (13.3 rule 3; kept
+// in memory).
 func (s *Service) ListAdminChannels(ctx context.Context, f model.LiveAdminChannelFilter) ([]model.LiveAdminChannel, error) {
 	rows, err := liveq.New(s.db.Read).ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{SourceID: f.SourceID})
 	if err != nil {
 		return nil, fmt.Errorf("live: list channels: %w", err)
 	}
+	groups, names, err := s.channelGroups(ctx)
+	if err != nil {
+		return nil, err
+	}
 	q := strings.ToLower(strings.TrimSpace(f.Q))
 	out := make([]model.LiveAdminChannel, 0, len(rows))
 	for _, r := range rows {
-		c := s.adminChannel(r)
-		if q != "" && !adminChannelMatches(c, q) {
+		c := s.adminChannel(r, groups)
+		if q != "" && !adminChannelMatches(c, q, names) {
 			continue
 		}
 		if !matchesFilter(c, f.Filter, s.suggested(c.ID)) {
@@ -60,14 +66,42 @@ func (s *Service) ListAdminChannels(ctx context.Context, f model.LiveAdminChanne
 	return out, nil
 }
 
-// adminChannelMatches: q (lower case) is part of the name from the source, the own name or the group.
-func adminChannelMatches(c model.LiveAdminChannel, q string) bool {
-	for _, v := range []string{c.SourceName, c.OwnName, c.Group} {
+// adminChannelMatches: q (lower case) is part of the name from the source, the own name or the name
+// of one of its groups.
+func adminChannelMatches(c model.LiveAdminChannel, q string, groupNames map[int64]string) bool {
+	values := []string{c.SourceName, c.OwnName}
+	for _, g := range c.GroupIDs {
+		values = append(values, groupNames[g])
+	}
+	for _, v := range values {
 		if strings.Contains(strings.ToLower(v), q) {
 			return true
 		}
 	}
 	return false
+}
+
+// channelGroups returns the groups of every channel in the order of the administration and the
+// name of every group.
+func (s *Service) channelGroups(ctx context.Context) (map[int64][]int64, map[int64]string, error) {
+	q := liveq.New(s.db.Read)
+	rows, err := q.ListLiveGroups(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("live: list groups: %w", err)
+	}
+	names := make(map[int64]string, len(rows))
+	for _, r := range rows {
+		names[r.ID] = r.Name
+	}
+	assigned, err := q.ListLiveChannelGroups(ctx)
+	if err != nil {
+		return nil, nil, fmt.Errorf("live: list channel groups: %w", err)
+	}
+	groups := map[int64][]int64{}
+	for _, a := range assigned {
+		groups[a.ChannelID] = append(groups[a.ChannelID], a.GroupID)
+	}
+	return groups, names, nil
 }
 
 func matchesFilter(c model.LiveAdminChannel, filter string, suggested bool) bool {
@@ -93,7 +127,7 @@ func matchesFilter(c model.LiveAdminChannel, filter string, suggested bool) bool
 // adminChannelRow is the administration's view of a stored channel.
 func adminChannelRow(r liveq.ListLiveAdminChannelsRow) model.LiveAdminChannel {
 	c := model.LiveAdminChannel{ID: r.ID, SourceID: r.SourceID, SourceName: r.Name, OwnName: r.OwnName.String, Name: r.Name,
-		Number: int(r.Number.Int64), Group: r.GroupTitle.String, Enabled: r.Enabled == 1, KeepWarm: r.KeepWarm == 1,
+		Number: int(r.Number.Int64), GroupIDs: []int64{}, Enabled: r.Enabled == 1, KeepWarm: r.KeepWarm == 1,
 		Unplayable: r.Unplayable.String, EpgMode: r.EpgMode, EpgSourceID: r.EpgSourceID.Int64, EpgChannelID: r.EpgChannelID.String,
 		Formats: []string{}}
 	if r.OwnName.Valid {
@@ -124,14 +158,15 @@ func (s *Service) adminChannelByID(ctx context.Context, id int64) (liveq.ListLiv
 }
 
 // UpdateChannel answers updateLiveChannel: the own name (empty: the name from the source), the
-// number (unique, 1 to 99999), the group (empty: none), on and off and keeping warm (at most the
-// slots of the login minus one, none on a login with one slot, 7.2 and 7.3).
+// number (unique, 1 to 99999), the groups (replaced as a set, empty: none; an unknown group is
+// model.ErrNotFound), on and off and keeping warm (at most the slots of the login minus one, none on
+// a login with one slot, 7.2 and 7.3).
 func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChannelInput) (model.LiveAdminChannel, error) {
 	r, err := s.adminChannelByID(ctx, id)
 	if err != nil {
 		return model.LiveAdminChannel{}, err
 	}
-	p := liveq.UpdateLiveChannelAdminParams{OwnName: r.OwnName, Number: r.Number, GroupTitle: r.GroupTitle, Enabled: r.Enabled,
+	p := liveq.UpdateLiveChannelAdminParams{OwnName: r.OwnName, Number: r.Number, Enabled: r.Enabled,
 		KeepWarm: r.KeepWarm, ID: id}
 	var verr *model.ValidationError
 	var refused *model.LiveFieldError // number_taken or keep_warm_exceeds_slots, after the invalid values
@@ -159,15 +194,16 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 			p.Number = sql.NullInt64{Int64: int64(n), Valid: true}
 		}
 	}
-	if in.Group != nil {
-		g := model.CleanDeviceName(*in.Group, 0)
-		switch {
-		case g == "":
-			p.GroupTitle = sql.NullString{}
-		case utf8.RuneCountInString(g) > nameMaxLen:
-			verr = verr.Add("group", "too_long")
-		default:
-			p.GroupTitle = sql.NullString{String: g, Valid: true}
+	var groupIDs []int64 // the new set without repeats, with GroupIDs set
+	if in.GroupIDs != nil {
+		if len(*in.GroupIDs) > groupsMax {
+			verr = verr.Add("groupIds", "invalid_value")
+		}
+		groupIDs = make([]int64, 0, len(*in.GroupIDs))
+		for _, g := range *in.GroupIDs {
+			if !slices.Contains(groupIDs, g) {
+				groupIDs = append(groupIDs, g)
+			}
 		}
 	}
 	if in.Enabled != nil {
@@ -182,34 +218,98 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 	if verr != nil {
 		return model.LiveAdminChannel{}, verr
 	}
+	if in.GroupIDs != nil {
+		if err := s.groupsExist(ctx, groupIDs); err != nil {
+			return model.LiveAdminChannel{}, err
+		}
+	}
 	if refused != nil {
 		return model.LiveAdminChannel{}, refused
 	}
-	if _, err := liveq.New(s.db.Write).UpdateLiveChannelAdmin(ctx, p); err != nil {
-		return model.LiveAdminChannel{}, fmt.Errorf("live: update channel: %w", err)
+	err = s.tx(ctx, func(q *liveq.Queries) error {
+		if _, err := q.UpdateLiveChannelAdmin(ctx, p); err != nil {
+			return fmt.Errorf("update channel: %w", err)
+		}
+		if in.GroupIDs == nil {
+			return nil
+		}
+		if err := q.ClearLiveChannelGroups(ctx, id); err != nil {
+			return fmt.Errorf("clear channel groups: %w", err)
+		}
+		if len(groupIDs) == 0 {
+			return nil
+		}
+		if err := q.AddLiveChannelGroups(ctx, liveq.AddLiveChannelGroupsParams{ChannelID: id, GroupIds: groupIDs}); err != nil {
+			return fmt.Errorf("add channel groups: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return model.LiveAdminChannel{}, err
 	}
 	if err := s.reload(ctx); err != nil {
 		return model.LiveAdminChannel{}, err
 	}
-	r, err = s.adminChannelByID(ctx, id)
+	return s.adminChannelOf(ctx, id)
+}
+
+// groupsExist returns model.ErrNotFound when one of the groups is unknown.
+func (s *Service) groupsExist(ctx context.Context, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	rows, err := liveq.New(s.db.Read).ListLiveGroups(ctx)
+	if err != nil {
+		return fmt.Errorf("live: list groups: %w", err)
+	}
+	known := make(map[int64]bool, len(rows))
+	for _, r := range rows {
+		known[r.ID] = true
+	}
+	for _, id := range ids {
+		if !known[id] {
+			return model.ErrNotFound
+		}
+	}
+	return nil
+}
+
+// adminChannelOf returns one channel as the administration sees it, with its groups;
+// model.ErrNotFound when unknown.
+func (s *Service) adminChannelOf(ctx context.Context, id int64) (model.LiveAdminChannel, error) {
+	r, err := s.adminChannelByID(ctx, id)
 	if err != nil {
 		return model.LiveAdminChannel{}, err
 	}
-	return s.adminChannel(r), nil
+	groups, _, err := s.channelGroups(ctx)
+	if err != nil {
+		return model.LiveAdminChannel{}, err
+	}
+	return s.adminChannel(r, groups), nil
 }
 
-// UpdateChannels answers updateLiveChannels: on and off or keeping warm for many channels at once;
-// unknown ids are left out. It returns how many channels changed.
+// UpdateChannels answers updateLiveChannels: on and off, keeping warm, into a group or out of one
+// for many channels at once; unknown ids are left out, an unknown group is model.ErrNotFound. It
+// returns how many channels changed.
 func (s *Service) UpdateChannels(ctx context.Context, in model.LiveChannelsInput) (int, error) {
 	var verr *model.ValidationError
 	if len(in.IDs) == 0 || len(in.IDs) > bulkMax {
 		verr = verr.Add("ids", "invalid_value")
 	}
-	if in.Enabled == nil && in.KeepWarm == nil {
+	if in.Enabled == nil && in.KeepWarm == nil && in.AddGroupID == nil && in.RemoveGroupID == nil {
 		verr = verr.Add("enabled", "required")
 	}
 	if verr != nil {
 		return 0, verr
+	}
+	var groups []int64
+	for _, g := range []*int64{in.AddGroupID, in.RemoveGroupID} {
+		if g != nil {
+			groups = append(groups, *g)
+		}
+	}
+	if err := s.groupsExist(ctx, groups); err != nil {
+		return 0, err
 	}
 	if in.KeepWarm != nil && *in.KeepWarm && !s.mayKeepWarm(in.IDs) {
 		return 0, &model.LiveFieldError{Field: "keepWarm", Code: model.LiveKeepWarmExceedsSlots}
@@ -227,6 +327,20 @@ func (s *Service) UpdateChannels(ctx context.Context, in model.LiveChannelsInput
 			c, err := q.UpdateLiveChannelsKeepWarm(ctx, liveq.UpdateLiveChannelsKeepWarmParams{KeepWarm: boolInt(*in.KeepWarm), Ids: in.IDs})
 			if err != nil {
 				return fmt.Errorf("update channels: %w", err)
+			}
+			n = max(n, c)
+		}
+		if in.AddGroupID != nil {
+			c, err := q.AddLiveChannelsToGroup(ctx, liveq.AddLiveChannelsToGroupParams{GroupID: *in.AddGroupID, ChannelIds: in.IDs})
+			if err != nil {
+				return fmt.Errorf("add channels to group: %w", err)
+			}
+			n = max(n, c)
+		}
+		if in.RemoveGroupID != nil {
+			c, err := q.RemoveLiveChannelsFromGroup(ctx, liveq.RemoveLiveChannelsFromGroupParams{GroupID: *in.RemoveGroupID, ChannelIds: in.IDs})
+			if err != nil {
+				return fmt.Errorf("remove channels from group: %w", err)
 			}
 			n = max(n, c)
 		}
@@ -417,9 +531,11 @@ func (s *Service) suggested(channelID int64) bool {
 	return m != nil && len((*m)[channelID]) > 0
 }
 
-// adminChannel is adminChannelRow with the operating counters of the last hour (17.3).
-func (s *Service) adminChannel(r liveq.ListLiveAdminChannelsRow) model.LiveAdminChannel {
+// adminChannel is adminChannelRow with its groups (of channelGroups) and the operating counters of
+// the last hour (17.3).
+func (s *Service) adminChannel(r liveq.ListLiveAdminChannelsRow, groups map[int64][]int64) model.LiveAdminChannel {
 	c := adminChannelRow(r)
+	c.GroupIDs = append(c.GroupIDs, groups[c.ID]...)
 	c.GenerationsPerHour, c.EntriesWithoutIDR = s.countsRead(c.ID)
 	return c
 }

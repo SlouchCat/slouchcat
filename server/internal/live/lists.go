@@ -399,6 +399,7 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 	}
 	var res model.LiveSyncResult
 	seen := map[int64]bool{}
+	groups := newSourceGroups(q, sourceID, now.UnixMilli())
 	isList := keys == nil
 	if isList {
 		keys = stableKeys(l.Entries)
@@ -427,7 +428,7 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 				return model.LiveSyncResult{}, err
 			}
 			if err := q.UpdateLiveListChannel(ctx, liveq.UpdateLiveListChannelParams{Name: e.Name, TvgID: p.TvgID, TvgName: p.TvgName,
-				LogoUrlEnc: p.LogoUrlEnc, HttpUserAgent: p.HttpUserAgent, HttpReferrer: p.HttpReferrer, StreamUrlEnc: p.StreamUrlEnc,
+				GroupTitle: p.GroupTitle, LogoUrlEnc: p.LogoUrlEnc, HttpUserAgent: p.HttpUserAgent, HttpReferrer: p.HttpReferrer, StreamUrlEnc: p.StreamUrlEnc,
 				Unplayable: unplayable, LogoChanged: boolInt(logoChanged), ID: c.ID}); err != nil {
 				return model.LiveSyncResult{}, fmt.Errorf("update channel: %w", err)
 			}
@@ -453,8 +454,20 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 		if e.DRM || disabled[e.Group] {
 			p.Enabled = 0
 		}
-		if err := q.InsertLiveListChannel(ctx, p); err != nil {
+		id, err := q.InsertLiveListChannel(ctx, p)
+		if err != nil {
 			return model.LiveSyncResult{}, fmt.Errorf("insert channel: %w", err)
+		}
+		// Only a new channel gets a group (D4): the one made for its group in the source; the
+		// groups of a channel the sync knows stay as the administrator left them (K31-F-03).
+		group, err := groups.of(ctx, e.Group)
+		if err != nil {
+			return model.LiveSyncResult{}, err
+		}
+		if group != 0 {
+			if _, err := q.AddLiveChannelsToGroup(ctx, liveq.AddLiveChannelsToGroupParams{GroupID: group, ChannelIds: []int64{id}}); err != nil {
+				return model.LiveSyncResult{}, fmt.Errorf("group of channel: %w", err)
+			}
 		}
 		res.Added++
 	}
@@ -551,6 +564,7 @@ func (s *Service) channelChanged(c liveq.ListLiveSourceChannelsRow, e m3u.Entry,
 	}
 	logoChanged = logo != e.Logo
 	if logoChanged || c.MissingSince.Valid || c.Name != e.Name || c.TvgID.String != e.TvgID || c.TvgName.String != e.TvgName ||
+		c.GroupTitle.String != e.Group ||
 		c.HttpUserAgent.String != e.UserAgent || c.HttpReferrer.String != e.Referrer || c.Unplayable != unplayable {
 		return true, logoChanged, nil
 	}

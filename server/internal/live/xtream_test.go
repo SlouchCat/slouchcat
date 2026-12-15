@@ -165,8 +165,12 @@ func TestXtreamCreate(t *testing.T) {
 		t.Fatalf("login state %+v", x)
 	}
 	chs := e.channelsOf(src.ID)
-	if len(chs) != 2 || chs["Eins"].group != "News" || chs["Zwei"].group != "Sport" || chs["Eins"].number != 1 {
+	if len(chs) != 2 || len(chs["Eins"].groups) != 1 || len(chs["Zwei"].groups) != 1 || chs["Eins"].number != 1 {
 		t.Fatalf("channels %+v", chs)
+	}
+	// The categories become groups (D4: Xtream runs through the same sync).
+	if got := groupNames(t, e); got != "News:1,Sport:1" {
+		t.Fatalf("groups %s", got)
 	}
 	if want := xtreamServer + "/live/" + xtreamUser + "/" + xtreamPass + "/101.ts"; chs["Eins"].address != want {
 		t.Fatalf("stream address %q", chs["Eins"].address)

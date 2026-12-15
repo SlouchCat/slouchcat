@@ -179,7 +179,7 @@ func TestNowNextWithoutGuideCall(t *testing.T) {
 	}
 	id := e.channelsOf(list.ID)["Eins"].id
 	for range 5 {
-		chs, err := e.s.ListChannels(t.Context(), nil, viewer)
+		chs, err := e.channels(t.Context(), nil, viewer)
 		if err != nil || len(chs) != 1 || chs[0].Now == nil || chs[0].Now.Title != "Sendung 0" || chs[0].Next == nil ||
 			chs[0].Next.Title != "Sendung 1" {
 			t.Fatalf("list: %+v %v", chs, err)

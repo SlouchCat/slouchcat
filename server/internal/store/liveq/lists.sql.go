@@ -24,11 +24,12 @@ func (q *Queries) DeleteLiveChannelsMissingBefore(ctx context.Context, before sq
 	return result.RowsAffected()
 }
 
-const insertLiveListChannel = `-- name: InsertLiveListChannel :exec
+const insertLiveListChannel = `-- name: InsertLiveListChannel :one
 INSERT INTO live_channels (source_id, source_key, name, number, group_title, tvg_id, tvg_name, logo_url_enc,
                            http_user_agent, http_referrer, stream_url_enc, enabled, unplayable, created_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
         ?9, ?10, ?11, ?12, ?13, ?14)
+RETURNING id
 `
 
 type InsertLiveListChannelParams struct {
@@ -48,8 +49,9 @@ type InsertLiveListChannelParams struct {
 	Now           int64
 }
 
-func (q *Queries) InsertLiveListChannel(ctx context.Context, arg InsertLiveListChannelParams) error {
-	_, err := q.db.ExecContext(ctx, insertLiveListChannel,
+// The id goes back for the group of the new channel (plan k31-paket-10, D4).
+func (q *Queries) InsertLiveListChannel(ctx context.Context, arg InsertLiveListChannelParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, insertLiveListChannel,
 		arg.SourceID,
 		arg.SourceKey,
 		arg.Name,
@@ -65,7 +67,9 @@ func (q *Queries) InsertLiveListChannel(ctx context.Context, arg InsertLiveListC
 		arg.Unplayable,
 		arg.Now,
 	)
-	return err
+	var id int64
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertLiveSourceFull = `-- name: InsertLiveSourceFull :one
@@ -172,7 +176,7 @@ func (q *Queries) ListLiveChannelNumbers(ctx context.Context) ([]sql.NullInt64, 
 }
 
 const listLiveSourceChannels = `-- name: ListLiveSourceChannels :many
-SELECT id, source_key, name, stream_url_enc, tvg_id, tvg_name, logo_url_enc, http_user_agent, http_referrer,
+SELECT id, source_key, name, stream_url_enc, tvg_id, tvg_name, group_title, logo_url_enc, http_user_agent, http_referrer,
        missing_since, unplayable
 FROM live_channels
 WHERE source_id = ?1
@@ -185,6 +189,7 @@ type ListLiveSourceChannelsRow struct {
 	StreamUrlEnc  string
 	TvgID         sql.NullString
 	TvgName       sql.NullString
+	GroupTitle    sql.NullString
 	LogoUrlEnc    sql.NullString
 	HttpUserAgent sql.NullString
 	HttpReferrer  sql.NullString
@@ -209,6 +214,7 @@ func (q *Queries) ListLiveSourceChannels(ctx context.Context, sourceID int64) ([
 			&i.StreamUrlEnc,
 			&i.TvgID,
 			&i.TvgName,
+			&i.GroupTitle,
 			&i.LogoUrlEnc,
 			&i.HttpUserAgent,
 			&i.HttpReferrer,
@@ -374,17 +380,18 @@ func (q *Queries) SetLiveSourceSync(ctx context.Context, arg SetLiveSourceSyncPa
 
 const updateLiveListChannel = `-- name: UpdateLiveListChannel :exec
 UPDATE live_channels
-SET name = ?1, tvg_id = ?2, tvg_name = ?3, logo_url_enc = ?4,
-    http_user_agent = ?5, http_referrer = ?6, stream_url_enc = ?7,
-    unplayable = ?8, missing_since = NULL,
-    logo_state = CASE WHEN CAST(?9 AS INTEGER) = 1 THEN 'none' ELSE logo_state END
-WHERE id = ?10
+SET name = ?1, tvg_id = ?2, tvg_name = ?3, group_title = ?4, logo_url_enc = ?5,
+    http_user_agent = ?6, http_referrer = ?7, stream_url_enc = ?8,
+    unplayable = ?9, missing_since = NULL,
+    logo_state = CASE WHEN CAST(?10 AS INTEGER) = 1 THEN 'none' ELSE logo_state END
+WHERE id = ?11
 `
 
 type UpdateLiveListChannelParams struct {
 	Name          string
 	TvgID         sql.NullString
 	TvgName       sql.NullString
+	GroupTitle    sql.NullString
 	LogoUrlEnc    sql.NullString
 	HttpUserAgent sql.NullString
 	HttpReferrer  sql.NullString
@@ -394,13 +401,15 @@ type UpdateLiveListChannelParams struct {
 	ID            int64
 }
 
-// A sync changes only what the source says; the own name, the number, the group, on and off and
-// keeping warm stay (9.3). A channel that comes back is no longer missing.
+// A sync changes only what the source says; the own name, the number, the groups, on and off and
+// keeping warm stay (9.3). group_title is the group in the source only (plan k31-paket-10, D3): the
+// sync writes it, the administrator never. A channel that comes back is no longer missing.
 func (q *Queries) UpdateLiveListChannel(ctx context.Context, arg UpdateLiveListChannelParams) error {
 	_, err := q.db.ExecContext(ctx, updateLiveListChannel,
 		arg.Name,
 		arg.TvgID,
 		arg.TvgName,
+		arg.GroupTitle,
 		arg.LogoUrlEnc,
 		arg.HttpUserAgent,
 		arg.HttpReferrer,
