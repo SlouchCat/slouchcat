@@ -583,6 +583,11 @@ type LiveChannel struct {
 	CreatedAt     int64
 }
 
+type LiveChannelGroup struct {
+	ChannelID int64
+	GroupID   int64
+}
+
 type LiveEpgChannel struct {
 	SourceID     int64
 	EpgChannelID string
@@ -607,6 +612,14 @@ type LiveGrant struct {
 	Interface string
 	AccountID sql.NullInt64
 	DecidedAt int64
+}
+
+type LiveGroup struct {
+	ID          int64
+	Name        string
+	Position    int64
+	SourceTitle sql.NullString
+	CreatedAt   int64
 }
 
 type LiveProgramme struct {
