@@ -1582,6 +1582,9 @@ betroffen.
 
 **Entschieden: B, aber erst nach Abnahme der Pakete 1 bis 8** (Paket 9). Bis dahin gilt A.
 
+Am 15. Dezember 2026 auf Marcos Wort vorgezogen: Paket 9 wird vor der Abnahme der Pakete 1 bis 8 gebaut
+(Entscheidungsprotokoll, 15. Dezember 2026).
+
 ### 21.4 Fernsehen ausser Haus: je Quelle einschränkbar?
 
 | | A: Kein Schalter, nur Hinweis | B: Schalter «Nur im Heimnetz» je Quelle; Vorgabe an bei Multicast, aus bei den übrigen | C: wie B, Vorgabe bei allen an |
