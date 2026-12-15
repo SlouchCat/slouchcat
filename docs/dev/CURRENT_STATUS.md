@@ -26,6 +26,15 @@ Marcos Wort der Multicast-Begleiter (`compose.multicast.yaml`).
 Offen aus der Abnahme: Die Wandlung für den Browser schneidet ein Segment je Bildgruppe (kurze Segmente, kurze
 Liste). Ein abgebrochener Abruf steht im Protokoll als `status=200`. Web und Android behandeln noch ein
 409 `sandbox` von Fernsehen, das der Server nicht mehr sendet.
+Zweite Abnahme am 15. Dezember 2026 (Stand 1d7804349, `claude-fernsehen-paket-1-1d78043`): Zappen und Senderstart
+sind laut Marco deutlich schneller. Befund: Nach vier Sendern in 14 s meldete der Browser 409
+`live_conversions_busy`, obwohl niemand sonst schaute; Nachlauf und Nachbarn belegten alle vier Wandlungen.
+Korrigiert: Eine Wandlung ohne Zuschauer weicht einem Zuschauer in der Reihenfolge aus 7.2 (Nachbarn, dann
+Nachlauf, älteste zuerst); abgelehnt wird nur, wenn jede Wandlung einen Zuschauer hat. Ein Empfang, den nur
+noch eine Wandlung liest, gilt als ohne Zuschauer, weicht samt Wandlung und zählt zur Grenze warmer Sender.
+Die Protokollzeilen eines Empfangs nennen den Sender (`channel_id`, bei der Wandlung `form=compatible`).
+Lokal grün: `go build ./...`, `go vet` und `go test ./internal/live/... -count=1`, die neuen Tests unter `-race`.
+Auf dev meldet ein bereitgehaltener Sender seit dem 14. Dezember abends jede Minute `no_multicast_data`.
 Vor dem Einspielen lokal grün auf diesem Stand: `task gen:check`, `task server:check:fast`, `task server:lint`,
 `task web:check:fast`, `task android:check:fast` (alle mit `BASE=ea35df682`); kein `task ci`.
 
