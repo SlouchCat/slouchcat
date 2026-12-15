@@ -95,11 +95,17 @@ sealed interface LiveTvGroup {
     /** A group of the server by its id (a channel may be in several); [name] is what the chip says. */
     data class Named(val id: Long, val name: String) : LiveTvGroup
 
-    /** Whether [channel] belongs to this group. */
-    fun holds(channel: LiveChannel): Boolean = when (this) {
-        Favorites -> channel.favorite
-        All -> true
-        is Named -> id in channel.groupIds
+    /**
+     * The channels of this group in [list]: «Favoriten» and «Alle» by number, a group of the server
+     * in its order (`channelIds`); an id without a channel in the list is passed over.
+     */
+    fun channelsIn(list: ChannelList.Ready): List<LiveChannel> = when (this) {
+        Favorites -> list.channels.filter(LiveChannel::favorite)
+        All -> list.channels
+        is Named -> {
+            val byId = list.channels.associateBy(LiveChannel::id)
+            list.groups.firstOrNull { it.id == id }?.channelIds.orEmpty().mapNotNull(byId::get)
+        }
     }
 }
 
@@ -126,7 +132,7 @@ data class LiveTvUi(
     val channel: LiveChannel? get() = (zap.channelId ?: live.channelId)?.let { id -> channels.firstOrNull { it.id == id } }
 
     /** The channels of [group]. */
-    val shown: List<LiveChannel> get() = channels.filter(group::holds)
+    val shown: List<LiveChannel> get() = (list as? ChannelList.Ready)?.let(group::channelsIn).orEmpty()
 
     /**
      * The group row (11.5, B.30): «Favoriten» first while the profile has a star (or while it is
@@ -268,7 +274,7 @@ class LiveTvViewModel(
 
     private fun ring() {
         val ready = withStars(list.value, starring.value) as? ChannelList.Ready ?: return
-        zapping.channels(ready.channels.map(::zap), ready.channels.filter(group.value::holds).map(::zap))
+        zapping.channels(ready.channels.map(::zap), group.value.channelsIn(ready).map(::zap))
     }
 
     /**

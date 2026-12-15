@@ -25,9 +25,9 @@ type channel struct {
 	sourceID int64
 	name     string // what viewers see: the own name, else the name from the source
 	number   int
-	groups   []int64 // its groups in the order of the administration (package 10, D9)
-	// enabled: switched on and listed by its source (a channel missing in the source is not
-	// watchable, 9.3).
+	groups   []int64 // its shown groups in the order of the administration (package 10 D9, package 12 D5)
+	// enabled: on for the viewers (effectiveOn): switched on, listed by its source (a channel missing
+	// in the source is not watchable, 9.3) and not only in hidden groups (package 12, D3).
 	enabled    bool
 	keepWarm   bool
 	unplayable string
@@ -57,8 +57,11 @@ type catalog struct {
 	bySource   map[int64][]*channel
 	// grants are the granted targets of the sources that have any (the dial guard, K31-S-02).
 	grants map[int64]*sourceGrants
-	// groups are every channel group in the order of the administration (package 10, D7).
-	groups []model.LiveGroup
+	// groups are the shown channel groups in the order of the administration (package 10 D7,
+	// package 12 D5), without ChannelIDs; members are their watchable channels in the order of each
+	// group (package 12, D6 and D7).
+	groups  []model.LiveGroup
+	members map[int64][]*channel
 }
 
 // chanRT is the receiver of one channel: its HTTP receiver (created at the first reception), its
@@ -136,19 +139,27 @@ func (s *Service) reload(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("live: list groups: %w", err)
 	}
-	assigned, err := q.ListLiveChannelGroups(ctx)
+	members, err := q.ListLiveGroupMembers(ctx, 0)
 	if err != nil {
-		return fmt.Errorf("live: list channel groups: %w", err)
+		return fmt.Errorf("live: list group members: %w", err)
 	}
-	groupsOf := map[int64][]int64{} // in the order of the administration (the order of the query)
-	for _, a := range assigned {
-		groupsOf[a.ChannelID] = append(groupsOf[a.ChannelID], a.GroupID)
+	// By group in the order of the administration (the order of the query), so the groups of a
+	// channel follow it too.
+	groupsOf := map[int64][]int64{}
+	for _, m := range members {
+		groupsOf[m.ChannelID] = append(groupsOf[m.ChannelID], m.GroupID)
 	}
 
 	next := &catalog{byID: make(map[int64]*channel, len(rows)), logins: specs, sourceLogin: keys,
 		sourceAddr: make(map[int64]string, len(logins)), sourceKind: make(map[int64]string, len(logins)),
-		bySource: map[int64][]*channel{}, grants: sets, groups: make([]model.LiveGroup, 0, len(grows))}
+		bySource: map[int64][]*channel{}, grants: sets, groups: make([]model.LiveGroup, 0, len(grows)),
+		members: map[int64][]*channel{}}
+	hidden := map[int64]bool{}
 	for _, g := range grows {
+		if g.Hidden == 1 {
+			hidden[g.ID] = true
+			continue
+		}
 		next.groups = append(next.groups, model.LiveGroup{ID: g.ID, Name: g.Name})
 	}
 	// The provider logins with watchable channels of both kinds, multicast and not (a mixed list).
@@ -163,7 +174,8 @@ func (s *Service) reload(ctx context.Context) error {
 			continue
 		}
 		c := &channel{id: row.ID, sourceID: row.SourceID, name: row.Name, number: int(row.Number.Int64),
-			groups: groupsOf[row.ID], enabled: row.Enabled == 1 && !row.MissingSince.Valid, keepWarm: row.KeepWarm == 1,
+			groups: shownOf(groupsOf[row.ID], hidden), keepWarm: row.KeepWarm == 1,
+			enabled:    effectiveOn(row.Enabled == 1, row.MissingSince.Valid, groupsOf[row.ID], hidden),
 			unplayable: row.Unplayable.String, kind: row.SourceKind, address: address, login: keys[row.SourceID],
 			userAgent: s.o.userAgent, onlyHome: row.OnlyHome == 1}
 		if row.OwnName.Valid {
@@ -201,6 +213,12 @@ func (s *Service) reload(ctx context.Context) error {
 		}
 	}
 
+	for _, m := range members {
+		if c := next.byID[m.ChannelID]; c != nil && c.enabled && !hidden[m.GroupID] {
+			next.members[m.GroupID] = append(next.members[m.GroupID], c)
+		}
+	}
+
 	mixed := map[loginKey]bool{}
 	for k := range hasMulticast {
 		if hasProvider[k] {
@@ -213,24 +231,50 @@ func (s *Service) reload(ctx context.Context) error {
 		s.reloadRead()
 	}
 	s.apply(next, keys, specs)
+	// A channel that is no longer on ends at once (package 12, D9): apply closed its receiver, its
+	// receptions and conversions; here its fetches and pauses end, without waiting for the recheck.
+	s.endWhere(func(w *watcher) bool {
+		c := next.byID[w.channelID]
+		return c == nil || !c.enabled
+	})
 	s.keepWarm()
 	return nil
+}
+
+// shownOf returns the groups that are not hidden, in their order; nil without any.
+func shownOf(groups []int64, hidden map[int64]bool) []int64 {
+	var out []int64
+	for _, g := range groups {
+		if !hidden[g] {
+			out = append(out, g)
+		}
+	}
+	return out
 }
 
 // groupIDs returns the groups of a channel for a viewer's list: never nil (the contract wants an
 // array), never shared with the catalog.
 func groupIDs(ids []int64) []int64 { return append([]int64{}, ids...) }
 
-// apply replaces the catalog: the slots follow the logins, receivers whose address, User-Agent,
-// Referer or grants changed are closed and their receptions end; closing a receiver closes the idle
+// apply replaces the catalog: the slots follow the logins, receivers of channels that are gone or
+// went off (package 12, D9) or whose address, User-Agent, Referer or grants changed are closed and their
+// receptions and conversions end; closing a receiver closes the idle
 // connections of its transport, so a revoked grant leaves no connection to reuse (K31-S-12).
 func (s *Service) apply(next *catalog, keys map[int64]loginKey, specs map[loginKey]*loginSpec) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.slots.configure(specs)
+	prev := s.cat.Load()
+	turnedOff := func(c *channel) bool { // a check of a channel that was off already runs on (B.28)
+		if c.enabled || prev == nil {
+			return false
+		}
+		was := prev.byID[c.id]
+		return was != nil && was.enabled
+	}
 	for id, rt := range s.chans {
 		c := next.byID[id]
-		if c == nil || c.address != rt.address || c.userAgent != rt.userAgent || c.referrer != rt.referrer ||
+		if c == nil || turnedOff(c) || c.address != rt.address || c.userAgent != rt.userAgent || c.referrer != rt.referrer ||
 			next.grantsOf(c.sourceID).key != rt.grantKey {
 			rt.close()
 			delete(s.chans, id)

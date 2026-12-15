@@ -185,7 +185,7 @@ func TestMigration00106LiveGroupQueries(t *testing.T) {
 	}
 	pairs, err := q.ListLiveChannelGroups(ctx)
 	must(err)
-	if want := []liveq.LiveChannelGroup{{ChannelID: 1, GroupID: own.ID}, {ChannelID: 3, GroupID: own.ID}, {ChannelID: 3, GroupID: news.ID}}; !slices.Equal(pairs, want) {
+	if want := []liveq.ListLiveChannelGroupsRow{{ChannelID: 1, GroupID: own.ID}, {ChannelID: 3, GroupID: own.ID}, {ChannelID: 3, GroupID: news.ID}}; !slices.Equal(pairs, want) {
 		t.Errorf("ListLiveChannelGroups = %v, want %v", pairs, want)
 	}
 

@@ -422,16 +422,20 @@ func TestWarmLimit(t *testing.T) {
 }
 
 // TestAdjacentInSeveralGroups is D9 of package 10: a channel in two groups has neighbours in each
-// of them besides those of its source; a channel next to it in no shared ring is no neighbour.
+// of them besides those of its source; a channel next to it in no shared ring is no neighbour. Since
+// package 12 (D7) a group's ring follows the order the administrator gave it.
 func TestAdjacentInSeveralGroups(t *testing.T) {
 	const a, b = 1, 2 // groups
 	groups := map[int64][]int64{1: {a}, 2: {b}, 3: {a, b}, 4: nil, 5: {a}, 6: {b}}
-	cat := &catalog{byID: map[int64]*channel{}}
+	cat := &catalog{byID: map[int64]*channel{}, members: map[int64][]*channel{}}
 	for id := int64(1); id <= 6; id++ {
 		c := &channel{id: id, sourceID: 1, number: int(id), enabled: true, groups: groups[id],
 			address: fmt.Sprintf("udp://@239.1.1.%d:1234", id)}
 		cat.byID[id] = c
 		cat.order = append(cat.order, c)
+		for _, g := range c.groups {
+			cat.members[g] = append(cat.members[g], c)
+		}
 	}
 	for _, tc := range []struct {
 		a, b int64
@@ -449,6 +453,19 @@ func TestAdjacentInSeveralGroups(t *testing.T) {
 	} {
 		if got := cat.adjacent(cat.byID[tc.a], cat.byID[tc.b]); got != tc.want {
 			t.Errorf("adjacent(%d, %d) = %v, want %v", tc.a, tc.b, got, tc.want)
+		}
+	}
+
+	// The administrator orders group a as 5, 1, 3: 1 and 5 are neighbours now, 3 and 5 are not.
+	cat.members[a] = []*channel{cat.byID[5], cat.byID[1], cat.byID[3]}
+	for _, tc := range []struct {
+		a, b int64
+		want bool
+	}{
+		{1, 5, true}, {5, 1, true}, {1, 3, true}, {3, 1, true}, {3, 5, false}, {5, 3, false},
+	} {
+		if got := cat.adjacent(cat.byID[tc.a], cat.byID[tc.b]); got != tc.want {
+			t.Errorf("ordered group: adjacent(%d, %d) = %v, want %v", tc.a, tc.b, got, tc.want)
 		}
 	}
 }

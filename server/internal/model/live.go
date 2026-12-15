@@ -164,10 +164,12 @@ type LiveChannelList struct {
 	Groups   []LiveGroup
 }
 
-// LiveGroup is a channel group as a viewer sees it (contract LiveGroup, package 10).
+// LiveGroup is a channel group as a viewer sees it (contract LiveGroup, package 10): ChannelIDs are
+// its channels of the answer in the order of the administrator (package 12, D8).
 type LiveGroup struct {
-	ID   int64
-	Name string
+	ID         int64
+	Name       string
+	ChannelIDs []int64
 }
 
 // LiveAdminGroup is a channel group as the administration sees it (contract LiveAdminGroup): its
@@ -176,6 +178,14 @@ type LiveAdminGroup struct {
 	ID           int64
 	Name         string
 	ChannelCount int
+	Hidden       bool // hidden from the viewers (package 12, D3)
+}
+
+// LiveGroupPlace is the body of placeLiveGroupChannels (package 12, D8): the channels in their new
+// order go in front of Before (0 = at the end); From != 0 takes them out of that group.
+type LiveGroupPlace struct {
+	ChannelIDs   []int64
+	Before, From int64
 }
 
 // LiveProgrammeBrief is a programme now or next (contract LiveProgrammeBrief).
@@ -342,13 +352,15 @@ type LiveAdminChannelFilter struct {
 
 // LiveAdminChannel is a channel as the administration sees it (contract LiveAdminChannel).
 type LiveAdminChannel struct {
-	ID, SourceID       int64
-	SourceName         string // the name in the source
-	OwnName            string // "" = the name of the source applies
-	Name               string // what viewers see
-	Number             int
-	GroupIDs           []int64 // in the order of the administration, empty without a group
-	Enabled, KeepWarm  bool
+	ID, SourceID      int64
+	SourceName        string // the name in the source
+	OwnName           string // "" = the name of the source applies
+	Name              string // what viewers see
+	Number            int
+	GroupIDs          []int64 // in the order of the administration, empty without a group
+	Enabled, KeepWarm bool
+	// GroupHidden: Enabled, but every group of the channel is hidden (package 12, D8).
+	GroupHidden        bool
 	Unplayable         string
 	MissingSince       time.Time // zero = listed by the source
 	EpgMode            string    // LiveEpg*

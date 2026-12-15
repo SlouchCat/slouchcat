@@ -147,10 +147,11 @@ fun ChannelListPanel(
                             true
                         }
                         digit != null -> {
-                            // Jump to the number: the first channel at or after it.
+                            // Jump to the number: the channel with the smallest number at or after it
+                            // (a group of the server keeps its own order, not the numbers).
                             typed = (typed + digit).takeLast(LiveTvZapping.MAX_DIGITS)
                             val number = typed.toInt()
-                            focusRow(shown.indexOfFirst { it.number >= number }.takeIf { it >= 0 } ?: shown.lastIndex)
+                            focusRow(shown.indices.filter { shown[it].number >= number }.minByOrNull { shown[it].number } ?: shown.lastIndex)
                             true
                         }
                         !inRows -> false

@@ -148,4 +148,43 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 	if len(viewer.Groups) != 1 || viewer.Groups[0].Name != "News" || len(viewer.Channels) != 2 {
 		t.Fatalf("viewers' list after deleting %+v", viewer)
 	}
+
+	// Package 12: News holds channel two only (one left it above). Channel one comes in front of it,
+	// the group's order reaches the viewers in channelIds; hiding News turns off both channels.
+	call(http.MethodPost, newsPath+"/channels", `{"channelIds":[`+one+`],"beforeChannelId":`+two+`}`, http.StatusNoContent)
+	refused(http.MethodPost, newsPath+"/channels", `{"channelIds":[`+one+`],"beforeChannelId":9999}`,
+		http.StatusUnprocessableEntity, "validation_failed", "beforeChannelId", "invalid_value")
+	refused(http.MethodPost, newsPath+"/channels", `{"channelIds":[`+one+`],"fromGroupId":9999}`, http.StatusNotFound, "not_found", "", "")
+	refused(http.MethodPost, "/admin/live/groups/9999/channels", `{"channelIds":[`+one+`]}`, http.StatusNotFound, "not_found", "", "")
+	refused(http.MethodGet, "/admin/live/groups/9999/channels", "", http.StatusNotFound, "not_found", "", "")
+	refused(http.MethodPatch, newsPath, `{}`, http.StatusUnprocessableEntity, "validation_failed", "name", "required")
+	decodeJSON(t, call(http.MethodGet, newsPath+"/channels", "", http.StatusOK), &admin)
+	if len(admin.Channels) != 2 || strconv.FormatInt(admin.Channels[0].ID, 10) != one {
+		t.Fatalf("channels of News %+v", admin)
+	}
+	var ordered struct {
+		Groups []struct {
+			ID         int64   `json:"id"`
+			ChannelIDs []int64 `json:"channelIds"`
+		} `json:"groups"`
+	}
+	decodeJSON(t, call(http.MethodGet, "/live/channels", "", http.StatusOK), &ordered)
+	if len(ordered.Groups) != 1 || len(ordered.Groups[0].ChannelIDs) != 2 || strconv.FormatInt(ordered.Groups[0].ChannelIDs[0], 10) != one {
+		t.Fatalf("viewers' ring of News %+v", ordered)
+	}
+	var hidden struct {
+		Hidden bool `json:"hidden"`
+	}
+	decodeJSON(t, call(http.MethodPatch, newsPath, `{"hidden":true}`, http.StatusOK), &hidden)
+	if !hidden.Hidden {
+		t.Fatal("not hidden")
+	}
+	decodeJSON(t, call(http.MethodGet, "/live/channels", "", http.StatusOK), &viewer)
+	if len(viewer.Groups) != 0 || len(viewer.Channels) != 0 {
+		t.Fatalf("viewers' list with News hidden %+v", viewer)
+	}
+	if rec := send(t, h, http.MethodGet, BasePath+"/admin/live/channels?filter=disabled", "p18", "", nil); rec.Code != http.StatusOK ||
+		strings.Count(rec.Body.String(), `"groupHidden":true`) != 2 {
+		t.Fatalf("hidden channels for the administration: status %d (%s)", rec.Code, rec.Body.String())
+	}
 }

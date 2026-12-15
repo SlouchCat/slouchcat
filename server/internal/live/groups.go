@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strconv"
 	"unicode/utf8"
 
@@ -21,6 +22,28 @@ import (
 // sourceLabelMax caps the name of the source a sync appends to a group name that is taken.
 const sourceLabelMax = 40
 
+// placeMax caps the channels of one placeLiveGroupChannels (contract LiveGroupPlace).
+const placeMax = 50000
+
+// effectiveOn reports whether a channel is on for the viewers (package 12, D3): its own switch is on,
+// its source lists it, and it is in no group or in at least one group that is not hidden. Every
+// reader of «on» goes through it: the catalog (list, favourites, streams, keeping warm, neighbours,
+// pauses, the recheck) and the administration's list (groupHidden, the filters).
+func effectiveOn(enabled, missing bool, groups []int64, hidden map[int64]bool) bool {
+	if !enabled || missing {
+		return false
+	}
+	if len(groups) == 0 {
+		return true
+	}
+	for _, g := range groups {
+		if !hidden[g] {
+			return true
+		}
+	}
+	return false
+}
+
 // ListGroups answers listLiveGroups: every group in the order of the administration with the
 // count of its channels, the disabled and the missing ones too.
 func (s *Service) ListGroups(ctx context.Context) ([]model.LiveAdminGroup, error) {
@@ -30,7 +53,7 @@ func (s *Service) ListGroups(ctx context.Context) ([]model.LiveAdminGroup, error
 	}
 	out := make([]model.LiveAdminGroup, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, model.LiveAdminGroup{ID: r.ID, Name: r.Name, ChannelCount: int(r.ChannelCount)})
+		out = append(out, model.LiveAdminGroup{ID: r.ID, Name: r.Name, ChannelCount: int(r.ChannelCount), Hidden: r.Hidden == 1})
 	}
 	return out, nil
 }
@@ -68,23 +91,38 @@ func (s *Service) CreateGroup(ctx context.Context, name string) (model.LiveAdmin
 	return out, s.reload(ctx)
 }
 
-// RenameGroup answers updateLiveGroup; the group keeps its group in the source (D4).
+// UpdateGroup answers updateLiveGroup: a new name (the group keeps its group in the source, D4)
+// and hiding it from the viewers (package 12, D3); nil keeps the value, one of them is required.
 // model.ErrNotFound, *model.ValidationError (name), *model.LiveFieldError (name taken).
-func (s *Service) RenameGroup(ctx context.Context, id int64, name string) (model.LiveAdminGroup, error) {
+func (s *Service) UpdateGroup(ctx context.Context, id int64, name *string, hidden *bool) (model.LiveAdminGroup, error) {
 	if id < 1 {
 		return model.LiveAdminGroup{}, model.ErrNotFound
 	}
-	name, err := groupName(name)
-	if err != nil {
-		return model.LiveAdminGroup{}, err
+	if name == nil && hidden == nil {
+		return model.LiveAdminGroup{}, (&model.ValidationError{}).Add("name", "required")
 	}
-	err = s.tx(ctx, func(q *liveq.Queries) error {
-		if err := nameFree(ctx, q, name, id); err != nil {
-			return err
+	var clean string
+	if name != nil {
+		var err error
+		if clean, err = groupName(*name); err != nil {
+			return model.LiveAdminGroup{}, err
 		}
-		n, err := q.RenameLiveGroup(ctx, liveq.RenameLiveGroupParams{Name: name, ID: id})
-		if err != nil {
-			return fmt.Errorf("rename group: %w", err)
+	}
+	err := s.tx(ctx, func(q *liveq.Queries) error {
+		var n int64
+		var err error
+		if name != nil {
+			if err := nameFree(ctx, q, clean, id); err != nil {
+				return err
+			}
+			if n, err = q.RenameLiveGroup(ctx, liveq.RenameLiveGroupParams{Name: clean, ID: id}); err != nil {
+				return fmt.Errorf("rename group: %w", err)
+			}
+		}
+		if hidden != nil {
+			if n, err = q.SetLiveGroupHidden(ctx, liveq.SetLiveGroupHiddenParams{Hidden: boolInt(*hidden), ID: id}); err != nil {
+				return fmt.Errorf("hide group: %w", err)
+			}
 		}
 		if n == 0 {
 			return model.ErrNotFound
@@ -149,6 +187,115 @@ func (s *Service) SetGroupOrder(ctx context.Context, ids []int64) error {
 		for i, id := range ids {
 			if _, err := q.SetLiveGroupPosition(ctx, liveq.SetLiveGroupPositionParams{Position: int64(i), ID: id}); err != nil {
 				return fmt.Errorf("set group position: %w", err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return s.reload(ctx)
+}
+
+// ListGroupChannels answers listLiveGroupChannels: every channel of the group, the disabled and the
+// missing ones too, in the order of the group (package 12, D6); model.ErrNotFound for an unknown
+// group.
+func (s *Service) ListGroupChannels(ctx context.Context, id int64) ([]model.LiveAdminChannel, error) {
+	if err := s.groupsExist(ctx, []int64{id}); err != nil {
+		return nil, err
+	}
+	q := liveq.New(s.db.Read)
+	members, err := q.ListLiveGroupMembers(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("live: list group members: %w", err)
+	}
+	rows, err := q.ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{})
+	if err != nil {
+		return nil, fmt.Errorf("live: list channels: %w", err)
+	}
+	byID := make(map[int64]liveq.ListLiveAdminChannelsRow, len(rows))
+	for _, r := range rows {
+		byID[r.ID] = r
+	}
+	groups, _, hidden, err := s.channelGroups(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.LiveAdminChannel, 0, len(members))
+	for _, m := range members {
+		if r, ok := byID[m.ChannelID]; ok {
+			out = append(out, s.adminChannel(r, groups, hidden))
+		}
+	}
+	return out, nil
+}
+
+// PlaceGroupChannels answers placeLiveGroupChannels (package 12, D8): the channels, in their order,
+// go in front of in.Before or, with 0, at the end of the group; a channel already in the group moves
+// there. When in.Before is one of the channels, they go in front of the next channel of the group
+// that is not. in.From (not the group) loses them in the same transaction. Unknown channels are
+// skipped. model.ErrNotFound for an unknown group or From, *model.ValidationError for channelIds
+// (none, too many) and beforeChannelId (not in the group).
+func (s *Service) PlaceGroupChannels(ctx context.Context, groupID int64, in model.LiveGroupPlace) error {
+	ids := make([]int64, 0, len(in.ChannelIDs))
+	placing := make(map[int64]bool, len(in.ChannelIDs))
+	for _, id := range in.ChannelIDs {
+		if !placing[id] {
+			placing[id] = true
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 || len(ids) > placeMax {
+		return (&model.ValidationError{}).Add("channelIds", "invalid_value")
+	}
+	check := []int64{groupID}
+	if in.From != 0 {
+		check = append(check, in.From)
+	}
+	if err := s.groupsExist(ctx, check); err != nil {
+		return err
+	}
+	err := s.tx(ctx, func(q *liveq.Queries) error {
+		members, err := q.ListLiveGroupMembers(ctx, groupID)
+		if err != nil {
+			return fmt.Errorf("list group members: %w", err)
+		}
+		at := int64(-1) // the position the channels take, -1 = at the end
+		if in.Before != 0 {
+			found := false
+			for _, m := range members {
+				if m.ChannelID == in.Before {
+					found = true
+				}
+				if found && !placing[m.ChannelID] {
+					at = m.Position
+					break
+				}
+			}
+			if !found {
+				return (&model.ValidationError{}).Add("beforeChannelId", "invalid_value")
+			}
+		}
+		if at < 0 {
+			if at, err = q.LiveGroupEndPosition(ctx, groupID); err != nil {
+				return fmt.Errorf("group end: %w", err)
+			}
+		} else if err := q.ShiftLiveGroupPositions(ctx, liveq.ShiftLiveGroupPositionsParams{
+			Count: int64(len(ids)), GroupID: groupID, Position: at}); err != nil {
+			return fmt.Errorf("shift group positions: %w", err)
+		}
+		for i, id := range ids {
+			if _, err := q.PlaceLiveChannelInGroup(ctx, liveq.PlaceLiveChannelInGroupParams{
+				GroupID: groupID, Position: at + int64(i), ChannelID: id}); err != nil {
+				return fmt.Errorf("place channel: %w", err)
+			}
+		}
+		if in.From != 0 && in.From != groupID {
+			for part := range slices.Chunk(ids, bulkMax) { // within the bound of SQL variables
+				if _, err := q.RemoveLiveChannelsFromGroup(ctx, liveq.RemoveLiveChannelsFromGroupParams{
+					GroupID: in.From, ChannelIds: part}); err != nil {
+					return fmt.Errorf("remove channels from group: %w", err)
+				}
 			}
 		}
 		return nil
