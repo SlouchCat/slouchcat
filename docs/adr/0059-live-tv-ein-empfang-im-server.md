@@ -139,3 +139,22 @@ Prüfen und Anlegen antworten mit der Art `stream` und `grantsNeeded.local`; ein
 Heimnetz lädt der Administrator als Datei hoch. Multicast-Freigaben derselben Gruppe und Schnittstelle
 übernimmt eine zweite Quelle von selbst, Adressen im Heimnetz nicht. Ändert ein freigegebener Name seine
 Adresse: Problem `address_changed`; ohne Freigabe: `grant_missing`.
+
+## Nachtrag vom 15. Dezember 2026: Bild-Umwandlung (Paket 9)
+
+Der Satz «Bilder wandelt der Server nicht (Paket 9)» im Nachtrag vom 11. Dezember gilt nicht mehr. Auf Marcos
+Wort vom 15. Dezember 2026 ist Paket 9 gebaut (Konzept 31, Abschnitt 20.2 «Paket 9», Entscheid 21.3 B):
+
+- Die Wandlung «Kompatibel» gibt es je Sender in zwei Varianten: Bild kopiert, oder Bild als H.264 neu
+  kodiert (entflochten, höchstens 720 Zeilen). Beide zählen zu `maxConversions`; es gibt keine zweite Grenze.
+- Das neu kodierte Bild bekommt der Browser bei MPEG-2, bei HEVC ohne `hevc` im Query `codecs` der Playlist
+  und bei H.264 mit Zeilensprung; das Handy, wenn es das Bildformat des Senders nicht meldet. Der Fernseher
+  bleibt unverändert. Der Entscheid fällt im Server (Regel 12), nach dem ersten Einstiegspunkt des Empfangs.
+- Der Aufruf bleibt in `transcode` (`StartLiveCompat` mit `LiveCompatInput.Encode`, Regel 3) und nutzt die
+  dort erkannte Hardware und die Encoder-Schalter der Bibliothek. Ohne H.264-Encoder bleibt es bei 415
+  `live_not_playable`.
+- Grenzen des Prozesses unverändert (1 GiB Adressraum, 64 offene Dateien, leere Umgebung); dafür feste
+  Thread-Zahlen der kodierten Variante. Sie läuft mit nice 19 und belegt kein Budget der Bibliothek.
+- Keine neue Stelle für Regel 13: ffmpeg liest und schreibt nur Pipes und den eigenen Arbeitsordner.
+
+Nichts davon ist gemessen (Auftrag vom 10. Dezember 2026); die offenen Punkte stehen im Konzept.

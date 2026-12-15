@@ -370,7 +370,8 @@ Einzelheiten zu «Kompatibel» [E]:
   belegen keine Transcoding-Plätze der Bibliothek und verdrängen dort nichts; ist die Grenze erreicht, bekommt der
   Zuschauer eine klare Meldung.
 
-Eine weitere Form mit neu kodiertem Bild (für Browser bei MPEG-2, Zeilensprung und HEVC ohne Decoder) ist [O] 21.3.
+Eine weitere Form mit neu kodiertem Bild (für Browser bei MPEG-2, Zeilensprung und HEVC ohne Decoder) ist [O] 21.3;
+gebaut als Paket 9, siehe 20.2.
 
 ### 5.6 Empfangsplätze
 
@@ -924,6 +925,8 @@ Decoder-Erweiterung dazu [E].
 | Zeilensprung | Original [A: Fernseher entflechten selbst] | Original [A] | Kompatibel; Kammstreifen bei Bewegung möglich [D Q27, schwacher Beleg], besser mit [O] 21.3 |
 
 Bis zur Bild-Umwandlung (Paket 9) gilt für die Felder mit [O]: «Dieser Sender kann hier nicht abgespielt werden» (K31-F-15).
+Seit Paket 9 (20.2) bekommen die Felder mit [O] die Fassung mit neu kodiertem Bild; die Meldung bleibt, wo der
+Server kein Bild kodieren kann.
 
 ### 11.5 Bedienung für Zuschauer
 
@@ -1244,6 +1247,8 @@ verlangt von Marco weder Messungen noch Geräte noch Zugangsdaten.
 - Kein Browser spielt das Original; jeder Browser-Zuschauer braucht die Form «Kompatibel». 5.1-Ton gibt es im
   Browser nicht (AAC Stereo).
 - Bis Paket 9 ([O] 21.3) spielen Browser keine Sender mit MPEG-2-Bild und HEVC nur, wo der Browser es kann.
+  Seit Paket 9 gilt das nur noch, wo der Server keinen H.264-Encoder hat.
+- Die Fassung mit neu kodiertem Bild ist an keiner echten Quelle und auf keiner Hardware gemessen (20.2, Paket 9).
 - Eine Bitrate je Sender; keine Anpassung an die Leitung.
 - Die Pause im Browser ist kurz (12.1; so entschieden, 21.2).
 - Kein Spulen in der Pause; keine Untertitel und kein Teletext in der ersten Fassung; Tonspurwahl nur in den
@@ -1530,6 +1535,34 @@ Wandlung, das Fenster von sechs Segmenten, die Grenzen für ffmpeg (1 GiB, 64 Da
 Pause-Speichers (16 MB, 8 MB, 30 min, 500 MB, 64 MB, 5 min), die Sperrzeit von 1 bis 30 s, 20 Abrufe in 10 s und
 alle Ziele aus 17.1.
 
+**Paket 9: Bild-Umwandlung (21.3 B)**
+
+Umfang nach Marcos Antworten vom 15. Dezember 2026 (Entscheidungsprotokoll): mit Zeilensprung, Nachbarn mit neu
+kodierter Fassung vorladen, Browser und Handy. Nichts davon ist gemessen; die Werte unten sind Festlegungen.
+
+| Thema | Entscheid | Warum |
+|---|---|---|
+| Zwei Varianten der Wandlung | «Kompatibel» gibt es je Sender mit kopiertem und mit neu kodiertem Bild: derselbe ffmpeg-Aufruf, dieselben zwei Ausgänge, dasselbe Fenster, dieselben Neustart-Regeln. Der Server führt die Wandlungen je Sender und Variante. Stürzt eine Variante ab, bleiben die Zuschauer der anderen | 5.5 «eine weitere Form»; der Fernseher behält die kopierte Fassung |
+| Eine Grenze | Jede laufende Variante zählt einmal zu `maxConversions` (Vorgabe 4). Keine zweite Grenze, kein neues Feld. Eine Wandlung ohne Zuschauer weicht einem Zuschauer wie bisher | 5.5, R-14 «eigene Grenze» meint: getrennt vom Budget der Bibliothek |
+| Wer bekommt das neu kodierte Bild | Browser: MPEG-2 immer; HEVC, wenn `codecs` der Playlist kein `hevc` nennt; H.264, wenn der laufende Empfang Zeilensprung kennt. Handy: wenn `codecs` das Bildformat des Senders nicht nennt, aber `h264` und `aac`. Fernseher: unverändert (Original oder 415). Handy und Fernseher unterscheidet die Art der Sitzung (ADR 0040), nicht ein Header | 11.4, 21.3; Marcos Antwort «Browser und Handy» |
+| Fähigkeit des Browsers | Der Player hängt `codecs=h264,hevc,aac` oder `codecs=h264,aac` an die Playlist, aus derselben Probe wie der Player der Bibliothek. Der Server liest daraus nur `hevc`. Löst die Abweichung von 11.4 aus Paket 4 auf | 11.4 |
+| Zeilensprung erkennen | Der Empfang liest im SPS von H.264 `frame_mbs_only_flag` (0 = Zeilensprung möglich) und merkt es sich nur im Speicher. Unbekannt (SPS abgeschnitten oder länger als 32 Byte) zählt als ohne Zeilensprung. HEVC und MPEG-2 werden nicht geprüft: MPEG-2 wird für den Browser immer kodiert, der Filter entflicht nur als Zeilensprung markierte Bilder | R-7; kleinster verlässlicher Weg |
+| Wann entschieden wird | Nach dem ersten Einstiegspunkt des Empfangs, mit den frischen Formaten. Vorher antwortet der Server nur dann 415, wenn die gespeicherten Formate ein kodiertes Bild brauchen und der Server keines kodieren kann | ein nie empfangener Sender wird richtig entschieden |
+| Bildkette | Dekodieren und Filtern auf der CPU: `bwdif` (doppelte Bildrate, nur markierte Bilder), `scale` auf höchstens 720 Zeilen ohne Hochskalieren, Seitenverhältnis bleibt. Kodieren mit dem von `transcode` erkannten H.264-Encoder und den Schaltern der Bibliothek (`videoPipeline`), 4 Mbit/s (Stufe 720 der Bibliothek), Schlüsselbild alle 50 Bilder. Kein Hardware-Entflechten | 16 «1080i zu 720p50 H.264»; nur der schon erprobte Weg «CPU-Bild, dann Hardware-Encoder» |
+| Segmentdauer | 1 s bei 50 Bildern je Sekunde; eine Quelle mit 25 Vollbildern bekommt Segmente von 2 s | `-g` zählt Bilder; kein erzwungenes Schlüsselbild nach Zeit |
+| Grenzen und Threads | Adressraum 1 GiB, 64 offene Dateien und leere Umgebung gelten unverändert. Damit der Prozess auf jeder Kernzahl hineinpasst, sind die Threads der kodierten Variante fest: 2 Filter, 2 Decoder, 4 Encoder. **Nicht gemessen.** Ob ein Hardware-Encoder unter diesen Grenzen startet, ist offen | ffmpeg richtet Threads nach der Kernzahl; libx264 öffnete unter 1 GiB auf 24 Kernen nicht |
+| Priorität | Die kodierte Variante läuft mit nice 19, die kopierte und die Bibliothek mit nice 10. Kein Platz aus dem Budget der Bibliothek | R-14 «niedrige Priorität; die Bibliothek wird nie verdrängt» |
+| Kein Encoder | Erkennt `transcode` keinen H.264-Encoder, kodiert der Server kein Bild: MPEG-2 und HEVC ohne Decoder antworten 415 `live_not_playable`, H.264 mit Zeilensprung läuft wie bisher kopiert. Der Start ohne Encoder scheitert vor jedem Prozess | K31-F-15 |
+| Nachbarn | Ein Zuschauer hält die Wandlungen seiner Nachbarn in der Variante, die er dort bekäme, auch die kodierte (Marcos Antwort «Vorladen»); innerhalb der Grenze, ohne etwas zu verdrängen. Ist der Zeilensprung eines Nachbarn noch unbekannt, wartet der Server auf dessen ersten Einstiegspunkt, statt eine Variante zu raten. Sind an der Grenze zwei Nachbarn offen, bekommt der den Platz, dessen Empfang zuerst so weit ist | 5.5, 5.8 |
+| Protokoll | Die Zeilen einer Wandlung und ihres zweiten Empfangs nennen `picture=copied` oder `picture=encoded`; neu ist die Zeile «live conversion started» | Diagnose ohne Messung |
+| Unverändert | Keine neue Einstellung, kein neues Feld der Übersicht, keine Migration, keine Änderung an den Apps. Vertrag bleibt 1.59.0 (ein optionaler Query und Texte) | Leitsatz |
+
+Offen für die Abnahme, weil nur an echter Hardware und echten Sendern zu sehen: ob QSV, VAAPI und NVENC unter den
+Grenzen starten, alle 50 Bilder ein Schlüsselbild setzen und den Kopf für fMP4 liefern; die Rechenlast der Kette
+auf der CPU; das Seitenverhältnis bei anamorphem SD ausser 16:9; Zeitsprünge der Quelle bei doppelter Bildrate.
+Eine laufende Variante wechselt nicht: Ändert ein Sender mitten im Empfang zwischen Vollbild und Zeilensprung,
+bleibt die Variante bis zum Neustart.
+
 ## 21. Offene Entscheidungen
 
 Fünf Entscheide brauchten Marcos Wort. **Marco hat am 10. Dezember 2026 alle fünf wie empfohlen entschieden**
@@ -1583,7 +1616,8 @@ betroffen.
 **Entschieden: B, aber erst nach Abnahme der Pakete 1 bis 8** (Paket 9). Bis dahin gilt A.
 
 Am 15. Dezember 2026 auf Marcos Wort vorgezogen: Paket 9 wird vor der Abnahme der Pakete 1 bis 8 gebaut
-(Entscheidungsprotokoll, 15. Dezember 2026).
+(Entscheidungsprotokoll, 15. Dezember 2026). Gebaut am selben Tag; der Umfang (mit Zeilensprung, Nachbarn
+vorladen, auch das Handy) steht im Entscheidungsprotokoll und in 20.2, Paket 9.
 
 ### 21.4 Fernsehen ausser Haus: je Quelle einschränkbar?
 

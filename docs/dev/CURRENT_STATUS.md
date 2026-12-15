@@ -60,10 +60,18 @@ richten sich nach der Adresse, und Debug-Zeilen nennen, warum ein Nachbar nicht 
 eigener Zugang ohne Anbieterlimit: Vorgabe 8 Plätze, keine Sperre nach dem Start, Aufbau nebeneinander; eine
 eingetragene Zahl begrenzt weiter (bei einer gemischten Liste beide Arten zusammen). Geprüft mit Tests in der
 Form von Marcos Quelle, nicht an der Quelle selbst.
-**Paket 9 (Bild-Umwandlung) ist auf Marcos Wort vom 15. Dezember vorgezogen und im Bau** (Entscheidungsprotokoll,
-zwei Zeilen vom 15. Dezember): für Browser MPEG-2, HEVC ohne Decoder und H.264 mit Zeilensprung; Nachbarn mit
-neu kodierter Fassung werden vorgeladen; das Handy bekommt sie, wenn es das Bildformat nicht meldet; der
-Fernseher bleibt unberührt.
+**Paket 9 (Bild-Umwandlung) ist auf Marcos Wort vom 15. Dezember vorgezogen und gebaut** (Entscheidungsprotokoll,
+zwei Zeilen vom 15. Dezember; Konzept 20.2 «Paket 9»; ADR 0059, Nachtrag; Stand e2a08ae07,
+`claude-fernsehen-paket-1-e2a08ae`): für Browser MPEG-2, HEVC ohne Decoder und H.264 mit Zeilensprung; Nachbarn
+mit neu kodierter Fassung werden vorgeladen; das Handy bekommt sie, wenn es das Bildformat nicht meldet; der
+Fernseher bleibt unberührt. Die Wandlung gibt es je Sender in zwei Varianten (Bild kopiert, Bild neu kodiert),
+beide zählen zu `maxConversions`. Der Browser meldet `codecs` an der Playlist, den Zeilensprung liest der
+Empfang aus dem SPS. Lokal grün je Schritt: `go test ./internal/live/... ./internal/transcode/`
+(`TestLiveCompatPicture` mit echtem ffmpeg unter den Live-Grenzen), Vertragstests, `task gen:check`,
+`task server:lint`, `task web:check:fast`. **Nicht belegt, erst auf dev zu sehen:** ob QSV unter 1 GiB Adressraum
+und leerer Umgebung startet, alle 50 Bilder ein Schlüsselbild setzt und einen gültigen fMP4-Kopf liefert; die
+Last. Die Thread-Zahlen (2/2/4) sind nicht gemessen. Für die Reviews: Reihenfolge der Nachbarn an der Grenze ist
+nicht fest; ein 409 kann nach dem Öffnen des Empfangs kommen; eine laufende Variante wechselt nicht.
 Vor dem Einspielen lokal grün auf diesem Stand: `task gen:check`, `task server:check:fast`, `task server:lint`,
 `task web:check:fast`, `task android:check:fast` (alle mit `BASE=ea35df682`); kein `task ci`.
 
