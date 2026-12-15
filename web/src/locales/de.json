@@ -3394,7 +3394,8 @@
         "reason": "Grund",
         "format": "Format",
         "source": "Quelle",
-        "listeners": "Hörer"
+        "listeners": "Hörer",
+        "programme": "Sendung"
       },
       "unknownDevice": "Unbekanntes Gerät",
       "original": "Original",
