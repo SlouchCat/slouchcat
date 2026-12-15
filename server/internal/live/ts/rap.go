@@ -56,8 +56,9 @@ type rapScanner struct {
 	inHead   bool // collecting the head of a NAL unit
 	head     [nalHeadMax]byte
 	hn       int
-	recovery bool // H.264: a recovery point SEI came before the first slice of this PES
-	seq      bool // MPEG-2: a sequence header came before the first picture of this PES
+	recovery bool    // H.264: a recovery point SEI came before the first slice of this PES
+	seq      bool    // MPEG-2: a sequence header came before the first picture of this PES
+	sps      spsScan // H.264: what the last SPS of this PES said; the checker takes it after feed
 }
 
 // start begins a new PES.
@@ -169,8 +170,153 @@ func (s *rapScanner) evalH264(h []byte, final bool) (RAP, verdict) {
 			return RAPNone, skip
 		}
 		return RAPNone, more
+	case 7: // SPS: frame_mbs_only_flag says whether the pictures may be coded as fields
+		var buf [nalHeadMax]byte
+		r := parseSPS(unescape(buf[:0], h[1:]))
+		if r == spsShort {
+			if !final {
+				return RAPNone, more
+			}
+			r = spsUnknown
+		}
+		s.sps = r
+		return RAPNone, skip
 	}
 	return RAPNone, skip
+}
+
+// spsScan is what an H.264 SPS says about the picture structure.
+type spsScan uint8
+
+const (
+	spsNone        spsScan = iota // no SPS seen
+	spsProgressive                // frame_mbs_only_flag 1: frames only
+	spsInterlaced                 // frame_mbs_only_flag 0: field pictures or MBAFF are possible
+	spsUnknown                    // the SPS is invalid or ends before the flag
+	spsShort                      // the bytes end before the flag; more may come
+)
+
+// highProfile reports whether an SPS of this profile_idc carries chroma_format_idc and the fields
+// after it (ITU-T H.264 7.3.2.1.1).
+func highProfile(p byte) bool {
+	switch p {
+	case 100, 110, 122, 244, 44, 83, 86, 118, 128, 138, 139, 134, 135:
+		return true
+	}
+	return false
+}
+
+// parseSPS reads an unescaped SPS payload (after the NAL header byte) as far as frame_mbs_only_flag
+// (ITU-T H.264 7.3.2.1.1). Scaling lists are skipped.
+func parseSPS(b []byte) spsScan {
+	if len(b) < 3 {
+		return spsShort
+	}
+	r := bitReader{b: b[3:]} // after profile_idc, the constraint flags and level_idc
+	short := false
+	ue := func() uint32 {
+		v, ok := r.ue()
+		short = short || !ok
+		return v
+	}
+	se := func() int64 {
+		k := int64(ue())
+		if k%2 == 1 {
+			return (k + 1) / 2
+		}
+		return -k / 2
+	}
+	bit := func() uint32 {
+		v, ok := r.bit()
+		short = short || !ok
+		return v
+	}
+	if ue() > 31 { // seq_parameter_set_id
+		return spsUnknown
+	}
+	if highProfile(b[0]) {
+		chroma := ue()
+		if chroma > 3 {
+			return spsUnknown
+		}
+		if chroma == 3 {
+			bit() // separate_colour_plane_flag
+		}
+		ue()            // bit_depth_luma_minus8
+		ue()            // bit_depth_chroma_minus8
+		bit()           // qpprime_y_zero_transform_bypass_flag
+		if bit() == 1 { // seq_scaling_matrix_present_flag
+			lists := 8
+			if chroma == 3 {
+				lists = 12
+			}
+			for i := range lists {
+				if short {
+					return spsShort
+				}
+				if bit() == 0 { // seq_scaling_list_present_flag
+					continue
+				}
+				size := 16
+				if i >= 6 {
+					size = 64
+				}
+				// scaling_list (7.3.2.1.1.1): only the deltas are read.
+				last, next := int64(8), int64(8)
+				for range size {
+					if next != 0 {
+						d := se()
+						if short {
+							return spsShort
+						}
+						if d < -128 || d > 127 {
+							return spsUnknown
+						}
+						next = (last + d + 256) % 256
+					}
+					if next != 0 {
+						last = next
+					}
+				}
+			}
+		}
+	}
+	ue()          // log2_max_frame_num_minus4
+	switch ue() { // pic_order_cnt_type
+	case 0:
+		ue() // log2_max_pic_order_cnt_lsb_minus4
+	case 1:
+		bit() // delta_pic_order_always_zero_flag
+		se()  // offset_for_non_ref_pic
+		se()  // offset_for_top_to_bottom_field
+		n := ue()
+		if n > 255 {
+			return spsUnknown
+		}
+		for range n {
+			if short {
+				return spsShort
+			}
+			se() // offset_for_ref_frame
+		}
+	case 2:
+	default:
+		if !short {
+			return spsUnknown
+		}
+	}
+	ue()  // max_num_ref_frames
+	bit() // gaps_in_frame_num_value_allowed_flag
+	ue()  // pic_width_in_mbs_minus1
+	ue()  // pic_height_in_map_units_minus1
+	frameMBSOnly := bit()
+	switch {
+	case short:
+		return spsShort
+	case frameMBSOnly == 0:
+		return spsInterlaced
+	}
+	return spsProgressive
 }
 
 func evalHEVC(h []byte) (RAP, verdict) {
@@ -264,7 +410,7 @@ func unescape(out, b []byte) []byte {
 	return out
 }
 
-// bitReader reads Exp-Golomb codes from the start of a slice header.
+// bitReader reads Exp-Golomb codes from the start of a slice header or an SPS.
 type bitReader struct {
 	b   []byte
 	pos int // in bits
