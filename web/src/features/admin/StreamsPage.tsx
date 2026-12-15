@@ -501,6 +501,14 @@ function StreamsContent() {
     );
   };
 
+  /** Where a TV viewer stands: paused, behind live by whole minutes (package 11), or live. */
+  const tvPosition = (viewer: LiveViewer) =>
+    viewer.paused
+      ? t('admin.streams.tv.paused')
+      : viewer.behindSeconds > 0
+        ? t('admin.streams.tv.behind', { minutes: Math.ceil(viewer.behindSeconds / 60) })
+        : t('admin.streams.tv.live');
+
   /** The tile of a TV viewer (concept 31, 11.6): the channel, the profile, the device, the form. */
   const tvTile = (entry: Extract<Entry, { kind: 'tv' }>) => {
     const { viewer } = entry;
@@ -534,7 +542,7 @@ function StreamsContent() {
           device(viewer.device === undefined ? undefined : { name: viewer.device }),
         ]}
         progressLabel={t('admin.streams.progress', { title: viewer.channelName })}
-        position={t('admin.streams.tv.live')}
+        position={tvPosition(viewer)}
         since={since(viewer.since)}
         action={
           <AriaButton

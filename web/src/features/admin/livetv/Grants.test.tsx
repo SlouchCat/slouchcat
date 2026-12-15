@@ -279,6 +279,9 @@ describe('the network grants of live TV', () => {
           maxConversions: 2,
           homeNetworks: [],
           zapping: 'both',
+          pauseMinutes: 30,
+          pauseBudgetGb: 10,
+          pauseStore: { dir: '/cache/live-pause', state: 'ok', usedBytes: 0, active: 0 },
         }),
       'DELETE /admin/live/grants/*': (call) => {
         const id = Number(call.path.split('/').at(-1));
