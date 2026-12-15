@@ -817,8 +817,15 @@ Fehlerklasse («nicht erreichbar», «keine Fernsehdaten», «Zeitüberschreitun
   meldet es, «Trotzdem übernehmen» gibt es nur von Hand.
 - Nummern: aus der Liste, sonst fortlaufend hinter dem letzten Sender. Der Administrator kann sie ändern; doppelte
   Nummern weist das Formular ab. Die Reihenfolge der Senderliste ist die Nummer.
-- Gruppen sind ein Textfeld am Sender. Es gibt keine eigene Gruppenverwaltung; die Gruppenwahl der Zuschauer
-  zeigt die Gruppen in der Reihenfolge ihrer kleinsten Sendernummer.
+- Gruppen verwaltet der Betreiber (Entscheid vom 15. Dezember 2026, Paket 10): Er legt sie an, benennt sie um,
+  ordnet und löscht sie und weist Sender zu, auch mehrere auf einmal. Ein Sender kann in mehreren Gruppen
+  stehen; die Gruppen gelten für alle Profile. Die Gruppenwahl der Zuschauer zeigt sie in der Reihenfolge des
+  Betreibers, und nur Gruppen mit mindestens einem gezeigten Sender (ausser Haus verrät kein Gruppenname einen
+  Sender «Nur im Heimnetz»). Innerhalb einer Gruppe gilt die Sendernummer. Favoriten bleiben je Profil (K31-F-52).
+- Gruppen und Abgleich: Die Gruppe der Liste (`group-title`, Xtream-Kategorie) ist nur noch Quellwert. Ein
+  **neuer** Sender kommt in die Gruppe seiner Quellgruppe; fehlt sie (auch weil der Betreiber sie gelöscht hat),
+  legt der Server sie am Ende an. Bestehende Zuordnungen, Namen und die Reihenfolge ändert kein Abgleich.
+  «Gruppen, die hereinkommen» je Quelle meint weiter die Gruppen der Liste.
 
 ### 9.4 Was nicht geht
 
@@ -1571,6 +1578,8 @@ bleibt die Variante bis zum Neustart.
 | Lautstärke im Live-Player (Web) | Stumm-Knopf und Lautstärkeregler in der Leiste, derselbe Baustein und derselbe gemerkte Wert wie im Player der Bibliothek; Taste `m`, Mausrad über dem Bild. «Ton einschalten» entfällt: Ein vom Browser erzwungenes Stumm zeigt der Stumm-Knopf. Stumm bleibt bei Senderwechsel, Pause und Neuladen des Tabs (`sessionStorage`); ein neuer Tab startet mit Ton. Keine Verstärkung über 100 %, kein Nachtmodus. **Abweichung vom Player der Bibliothek:** Der merkt sich Stumm nicht | Marcos Auftrag; beim Zappen darf ein gewähltes Stumm nicht verloren gehen |
 | Schnelles Zappen | Einstellung `zapping` für alle Geräte, vier Stufen: `off` (kein Nachbar), `next` (nur der nächste der Liste), `direction` (nur der Sender in der zuletzt gezappten Richtung; ohne vorherigen Sender der nächste der Liste), `both` (Vorgabe, wie bisher). Der Server wählt aus den Nachbarn aus, die er selbst bestimmt (Browser) oder die das Gerät nennt (Apps, `next` und `prev`); ohne gehaltenen Empfang auch keine gehaltene Wandlung. Am Ende der Liste gibt es keinen nächsten Sender. Eine Änderung gilt ab dem nächsten Senderwechsel; laufende Empfänge bleiben | Marcos Auftrag «Der Server Betreiber soll das entscheiden können»; Regel 12 |
 | Beschädigter Startpunkt | Ein Zugriffspunkt wird erst Startpunkt, wenn seine Zugriffseinheit vollständig ist (das erste Paket der nächsten Bild-PES ist da); fehlt darin ein Paket, fällt er aus dem Ring, und ein neuer Zuschauer wartet auf den nächsten, höchstens `coldStartWait`. Ältere, ganze Zugriffspunkte bleiben. Der Web-Player überspringt nach einem Bildfehler das beschädigte Stück (höchstens dreimal in 30 Sekunden, danach die Versuchsfolge der Seite). Die Schlusszeile eines Empfangs nennt `video_gaps`, `damaged_raps` und bei Multicast `source_gaps`, `queue_dropped`: `queue_dropped` über 0 heisst, der eigene Leser kam nicht nach; `source_gaps` über 0 bei `queue_dropped` 0 heisst, der Verlust lag vor dem Socket | Ein Start blieb stehen: Chrome brach am beschädigten ersten Bild ab, die Bibliothek lud dasselbe Stück neu und meldete nichts mehr. Priorität 2 (Stabilität) |
+| Senderlogo und Sendung auf «Streams» | Die Kachel eines Fernseh-Zuschauers zeigt das Senderlogo und die laufende Sendung. `LiveViewer` trägt dafür `logoVersion` und `now`; das Logo kommt über die neue Verwaltungs-Operation `getAdminLiveChannelLogo`, weil die der Zuschauer Profilrechte und «Nur im Heimnetz» prüft | Marcos Auftrag «Hier soll das Senderlogo angezeigt werden und die aktuelle Sendung» |
+| Sendergruppen (Paket 10) | Tabellen `live_groups` (Name, Reihenfolge, Quellgruppe) und `live_channel_groups` (n:m), Migration 00106 übernimmt die heutigen Gruppen in der heutigen Reihenfolge. Vertrag: `LiveChannel.groupIds`, `LiveChannelList.groups` als `{id, name}`, fünf Verwaltungs-Operationen (`listLiveGroups`, `createLiveGroup`, `updateLiveGroup`, `deleteLiveGroup`, `setLiveGroupOrder`), `groupIds` am Sender, `addGroupId` und `removeGroupId` in der Sammelaktion. Nachbarn der Apps gelten in jeder Gruppe des Senders; der Browser bleibt bei den Nachbarn der Quelle. Verwaltung: eigener Reiter «Gruppen». Eine gelöschte Gruppe entsteht für einen neuen Sender ihrer Quellgruppe wieder (Marcos Antwort) | Marcos Auftrag «Kanal Gruppen erstellen und ändern», Antwort B mit mehreren Gruppen je Sender; hebt den alten Punkt in 9.3 auf |
 
 ## 21. Offene Entscheidungen
 
