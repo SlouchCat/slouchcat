@@ -1433,7 +1433,7 @@ dem Merge auf dev. Der Kern kommt zuerst; es gibt **keine** vorgeschaltete Mess-
 | 4 | **Wandlung und Browser.** Form «Kompatibel» mit beiden Verpackungen, Seiten `/tv` und `/tv/$channelId` mit Tastaturtests, Entscheid der Form je Gerät, Handys ohne Tondecoder. | Fernsehen läuft im Browser und auf Handys ohne Tondecoder | K31-F-15, Zeile Browser in F-10, Web-Teil von F-50, S-11 |
 | 5 | **Weitere Quellen.** Xtream (Zugang, Sender, Limit, Robustheit), HLS-Quellen, Erkennung der Eingabe vollständig, Abgleich nach Zeitplan mit Schutzregel. | Alle Quellenarten des Auftrags laufen | K31-F-05 bis F-07, S-13 |
 | 6 | **Programmdaten.** Laden, Zuordnen, Jetzt/Danach, Programmführer in drei Clients, Reiter «Programmdaten». | Einblendung und Raster zeigen das Programm | K31-F-40 bis F-44, N-07, S-06 |
-| 7 | **Pause.** Pause-Speicher in Android, Pause im Browser, Fortsetzen, Live, alle Fälle aus 12.2. Seit dem 15. Dezember 2026 abgelöst durch Paket 11 (Pause über den Server, Abschnitt 12, 20.2). | Pause in drei Clients | K31-F-14 |
+| 7 | **Pause.** Pause-Speicher in Android, Pause im Browser, Fortsetzen, Live, alle Fälle aus 12.2 (damalige Fassung). Seit dem 15. Dezember 2026 abgelöst durch Paket 11 (Pause über den Server, Abschnitt 12, 20.2). | Pause in drei Clients | K31-F-14 |
 | 8 | **Verwaltung und Abschluss.** Übersicht mit Problemen, Sendertabelle, Favoriten, «Nur im Heimnetz», Einstellungen, Installationsanleitung, ADR auf «angenommen», Regeln in CLAUDE.md. | Abnahme des Ganzen | K31-F-52, F-53, S-10, N-01 |
 | 9 | Bild-Umwandlung für Browser (Entscheid 21.3), erst nach Abnahme der Pakete 1 bis 8. | Sender mit MPEG-2, Zeilensprung, HEVC im Browser | Zeilen [O] in 11.4 |
 
@@ -1643,9 +1643,9 @@ Für die Pakete 2 bis 8 nennen Konzept oder Bauplan diese Dinge, im Code fehlen 
 - Der Rückfall aus R-15 (der Begleiter reicht die Daten selbst durch).
 - Ein Freigabeweg für einen Xtream-Server im Heimnetz.
 - Der Vorschlag für den Segmentordner einer HLS-Quelle im Heimnetz, deren Adresse nicht auf `.m3u8` endet.
-- Der Hinweis zum Datenverbrauch über Mobilfunk beim Pausieren (12.2), in allen drei Clients. Seit Paket 11
+- Der Hinweis zum Datenverbrauch über Mobilfunk beim Pausieren (damals 12.2), in allen drei Clients. Seit Paket 11
   entfallen: In der Pause lädt kein Gerät.
-- Im Browser: «Das Gespeicherte bleibt» bei einem Netzunterbruch in der Pause (12.2). Seit Paket 11 hält der
+- Im Browser: «Das Gespeicherte bleibt» bei einem Netzunterbruch in der Pause (damals 12.2). Seit Paket 11 hält der
   Server das Gespeicherte 90 s (12.3).
 - Die Einstellung der Pause-Grenze (30 min) und der Zapp-Ruhe (0,4 s); beide stehen fest im Code. Seit Paket 11
   ist die Höchstdauer der Pause eine Einstellung (12.2).
