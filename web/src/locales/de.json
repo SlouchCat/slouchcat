@@ -7255,12 +7255,11 @@
         "tool": {
           "title": "Sender ordnen",
           "summary": "Links eine Gruppe, rechts eine zweite Gruppe oder alle Sender",
-          "help": "Zieh Sender in die andere Spalte, um sie zu verschieben, oder innerhalb einer Gruppe, um sie zu ordnen. Mit der Tastatur: Leertaste wählt aus, Enter beginnt das Ziehen, Tab wählt die Stelle, Enter legt ab, Escape bricht ab. Jede Aktion gibt es auch als Knopf; gespeichert wird sofort.",
+          "help": "Zieh Sender in die andere Spalte, um sie zu verschieben, oder innerhalb einer Gruppe, um sie zu ordnen. Mit der Tastatur: Leertaste wählt aus, Pfeil nach rechts führt zum Griff der Zeile, Enter darauf beginnt das Ziehen, Tab wählt die Stelle, Enter legt ab, Escape bricht ab. Jede Aktion gibt es auch als Knopf; gespeichert wird sofort.",
           "left": "Linke Spalte",
           "right": "Rechte Spalte",
           "all": "Alle Sender",
           "search": "Sender suchen",
-          "searchHelp": "Ab zwei Zeichen, im Namen und in der Nummer.",
           "hiddenOption": "{{name}} (ausgeblendet)",
           "listGroup": "Sender in {{name}}",
           "empty": "In dieser Gruppe ist kein Sender. Zieh Sender hierher oder nimm sie mit einem Knopf auf.",

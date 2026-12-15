@@ -7255,12 +7255,11 @@
         "tool": {
           "title": "Arrange channels",
           "summary": "A group on the left, a second group or every channel on the right",
-          "help": "Drag channels into the other column to move them, or within a group to order them. By keyboard: Space selects, Enter starts dragging, Tab picks the place, Enter drops, Escape cancels. Every action is also a button; it is saved at once.",
+          "help": "Drag channels into the other column to move them, or within a group to order them. By keyboard: Space selects, the right arrow goes to the row's grip, Enter on it starts dragging, Tab picks the place, Enter drops, Escape cancels. Every action is also a button; it is saved at once.",
           "left": "Left column",
           "right": "Right column",
           "all": "All channels",
           "search": "Search channels",
-          "searchHelp": "From two characters, in the name and the number.",
           "hiddenOption": "{{name}} (hidden)",
           "listGroup": "Channels in {{name}}",
           "empty": "There is no channel in this group. Drag channels here or add them with a button.",
