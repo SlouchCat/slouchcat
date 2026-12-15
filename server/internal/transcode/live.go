@@ -100,6 +100,13 @@ func liveInputArgs(format string) []string {
 	}
 }
 
+// LiveCanEncode reports whether the conversion «Kompatibel» can encode the picture (Encode) on
+// the backend of caps: the backend's H.264 encoder is among the detected encoders.
+func LiveCanEncode(caps Capabilities) bool {
+	enc := backendEncoder[caps.Backend]
+	return enc != "" && slices.Contains(caps.Encoders, enc)
+}
+
 // LiveCompatArgs returns the ffmpeg arguments of the conversion «Kompatibel» (plan B.22): the
 // first picture and sound stream, picture copied, sound AAC stereo, timestamps kept, written by
 // tee as MPEG-TS to pipe:1 and as fragmented MP4 (a fragment per group of pictures) to pipe:3.
@@ -111,8 +118,7 @@ func liveInputArgs(format string) []string {
 func LiveCompatArgs(in LiveCompatInput) ([]string, error) {
 	var args []string
 	if in.Encode {
-		enc := backendEncoder[in.Caps.Backend]
-		if enc == "" || !slices.Contains(in.Caps.Encoders, enc) {
+		if !LiveCanEncode(in.Caps) {
 			return nil, fmt.Errorf("live conversion: no H.264 encoder for backend %q", in.Caps.Backend)
 		}
 		// Codec "" keeps the library's hardware decode out: the picture is decoded on the CPU.

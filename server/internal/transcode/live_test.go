@@ -87,6 +87,9 @@ func TestLiveCompatEncodeArgs(t *testing.T) {
 	copyArgs := compatArgs(t, LiveCompatInput{Video: "mpeg2"})
 	copyTail := copyArgs[slices.Index(copyArgs, "-c:a"):]
 	for _, b := range []Backend{BackendSoftware, BackendQSV, BackendVAAPI, BackendNVENC} {
+		if !LiveCanEncode(encodeInput(b).Caps) {
+			t.Errorf("%s: LiveCanEncode false with the backend's encoder", b)
+		}
 		args := compatArgs(t, encodeInput(b))
 		t.Logf("%s: %q", b, args)
 		joined := strings.Join(args, " ")
@@ -144,6 +147,9 @@ func TestLiveCompatEncodeArgs(t *testing.T) {
 	} {
 		if args, err := LiveCompatArgs(in); err == nil {
 			t.Errorf("%s accepted: %v", name, args)
+		}
+		if LiveCanEncode(in.Caps) {
+			t.Errorf("%s: LiveCanEncode true", name)
 		}
 		r := fakeFFmpeg(t, "echo started >&2\n")
 		if c, err := r.StartLiveCompat(context.Background(), in, t.TempDir(), slog.New(slog.DiscardHandler)); err == nil {
