@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
-import type { LiveAdminChannel, LiveSettings, LiveSource } from './livetv/queries';
+import type { LiveAdminChannel, LiveAdminGroup, LiveSettings, LiveSource } from './livetv/queries';
 
 // /admin/tv (concept 31, 11.6): the tabs «Quellen», «Sender» and «Einstellungen» in `?tab=`; the
 // TV sources with kind, origin, channels, reception slots, state and problem class, «Quelle
@@ -49,6 +49,7 @@ const channel = (overrides: Partial<LiveAdminChannel> = {}): LiveAdminChannel =>
   sourceName: 'SRF 1',
   name: 'SRF 1',
   number: 1,
+  groupIds: [],
   enabled: true,
   keepWarm: false,
   epgMode: 'none',
@@ -58,7 +59,7 @@ const channel = (overrides: Partial<LiveAdminChannel> = {}): LiveAdminChannel =>
 });
 
 const channels: LiveAdminChannel[] = [
-  channel({ group: 'Schweiz' }),
+  channel({ groupIds: [4] }),
   channel({ id: 12, sourceId: 2, sourceName: 'Arte', name: 'Arte', number: 2, enabled: false }),
   channel({
     id: 13,
@@ -69,6 +70,11 @@ const channels: LiveAdminChannel[] = [
     enabled: false,
     unplayable: 'drm',
   }),
+];
+
+const groups: LiveAdminGroup[] = [
+  { id: 4, name: 'Schweiz', channelCount: 1 },
+  { id: 5, name: 'Sport', channelCount: 0 },
 ];
 
 const settings: LiveSettings = {
@@ -84,6 +90,7 @@ const routes = (extra: Routes = {}): Routes => ({
   'GET /admin/live/sources': () => json({ sources }),
   'GET /admin/live/channels': () => json({ channels }),
   'GET /admin/live/settings': () => json(settings),
+  'GET /admin/live/groups': () => json({ groups }),
   'POST /admin/live/sources/probe': () => json({ kind: 'stream' }),
   'GET /admin/live/status': () =>
     json({ sources: [], viewers: [], warm: [], openGrants: 0, problems: [] }),
@@ -243,7 +250,7 @@ describe('admin live TV (concept 31 package 1)', () => {
     );
   });
 
-  it('edits name, number and group of a channel; a taken number stays at its field', async () => {
+  it('edits name, number and groups of a channel; a taken number stays at its field', async () => {
     let tries = 0;
     const { calls } = mockApi(
       routes({
@@ -271,14 +278,84 @@ describe('admin live TV (concept 31 package 1)', () => {
     ).toBeVisible();
     await user.clear(number);
     await user.type(number, '7');
-    await user.clear(within(dialog).getByRole('textbox', { name: /^Gruppe/ }));
+    // The groups are a choice of several, in the order of the administration.
+    const choice = within(dialog).getByRole('group', { name: /^Gruppen/ });
+    expect(
+      within(choice)
+        .getAllByRole('checkbox')
+        .map((box) => box.closest('label')?.textContent),
+    ).toEqual(['Schweiz', 'Sport']);
+    expect(within(choice).getByRole('checkbox', { name: 'Schweiz' })).toBeChecked();
+    await user.click(within(choice).getByRole('checkbox', { name: 'Schweiz' }));
+    await user.click(within(choice).getByRole('checkbox', { name: 'Sport' }));
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText('SRF eins ist gespeichert.')).toBeInTheDocument();
     expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({
       name: 'SRF eins',
       number: 7,
-      group: '',
+      groupIds: [5],
     });
+  });
+
+  it('sends no groups when they are unchanged', async () => {
+    const { calls } = mockApi(
+      routes({ 'PATCH /admin/live/channels/11': () => json({ ...channels[0], number: 8 }) }),
+    );
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'SRF 1 bearbeiten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'SRF 1 bearbeiten' });
+    const number = within(dialog).getByRole('textbox', { name: /^Nummer/ });
+    await user.clear(number);
+    await user.type(number, '8');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await screen.findByText('SRF 1 ist gespeichert.');
+    expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({ number: 8 });
+  });
+
+  it('puts the selected channels into a group and takes them out of one', async () => {
+    const { calls } = mockApi(routes({ 'PATCH /admin/live/channels': () => json({ updated: 2 }) }));
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('checkbox', { name: 'Arte auswählen' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Arte HD auswählen' }));
+    await user.click(screen.getByRole('button', { name: 'Zu Gruppe hinzufügen …' }));
+    let dialog = await screen.findByRole('dialog', {
+      name: '2 Sender zu einer Gruppe hinzufügen',
+    });
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Gruppe' }), ['Sport']);
+    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
+    expect(await screen.findByText('2 Sender geändert.')).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({
+      ids: [12, 13],
+      addGroupId: 5,
+    });
+
+    await user.click(screen.getByRole('checkbox', { name: 'SRF 1 auswählen' }));
+    await user.click(screen.getByRole('button', { name: 'Aus Gruppe entfernen …' }));
+    dialog = await screen.findByRole('dialog', { name: '1 Sender aus einer Gruppe entfernen' });
+    await user.click(within(dialog).getByRole('button', { name: 'Entfernen' }));
+    await waitFor(() =>
+      expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({
+        ids: [11],
+        removeGroupId: 4,
+      }),
+    );
+  });
+
+  it('names the groups of a channel in its row', async () => {
+    mockApi(
+      routes({
+        'GET /admin/live/channels': () =>
+          json({ channels: [channel({ groupIds: [5, 4] }), channels[1]] }),
+      }),
+    );
+    renderApp('/admin/tv?tab=sender');
+    const table = await screen.findByRole('table', { name: 'Sender' });
+    const srf = within(table).getByRole('rowheader', { name: 'SRF 1' }).closest('tr')!;
+    expect(within(srf).getByText('Sport, Schweiz')).toBeVisible();
+    const arte = within(table).getByRole('rowheader', { name: 'Arte' }).closest('tr')!;
+    expect(within(arte).getByText('–')).toBeVisible();
   });
 
   it('saves run-on and the limit of channels without viewers', async () => {

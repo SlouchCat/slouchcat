@@ -7127,7 +7127,6 @@
         "columns": {
           "number": "Number",
           "name": "Name",
-          "group": "Group",
           "groups": "Groups",
           "source": "Source",
           "select": "Selection",
@@ -7193,8 +7192,6 @@
           "number": "Number",
           "numberHelp": "Every number exists only once; the viewers' channel list follows it.",
           "numberRange": "A whole number from 1 to 99999.",
-          "group": "Group",
-          "groupHelp": "Empty: no group. Viewers choose channels by group.",
           "groups": "Groups",
           "groupsHelp": "Viewers choose channels by group; a channel can be in several.",
           "noGroups": "No group yet. You add groups in “Groups”."

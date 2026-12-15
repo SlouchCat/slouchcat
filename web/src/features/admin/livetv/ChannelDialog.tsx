@@ -4,15 +4,23 @@ import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { formErrors } from '@/api/errors';
 import { Notice } from '@/ui';
-import { AriaButton, Form, FormDialog, TextField } from '@/ui/aria';
+import { Text } from '@/ui';
+import { AriaButton, CheckboxGroup, Form, FormDialog, TextField } from '@/ui/aria';
 import styles from './LiveTv.module.css';
-import { updateLiveChannel, type LiveAdminChannel, type LiveChannelUpdate } from './queries';
+import {
+  updateLiveChannel,
+  type LiveAdminChannel,
+  type LiveAdminGroup,
+  type LiveChannelUpdate,
+} from './queries';
 
 /** The highest channel number (contract 1.59.0). */
 const NUMBER_MAX = 99999;
 
 interface ChannelDialogProps {
   channel: LiveAdminChannel;
+  /** Every group, in the order of the administration. */
+  groups: readonly LiveAdminGroup[];
   onClose: () => void;
   /** The channel as the server stored it. */
   onSaved: (channel: LiveAdminChannel) => void;
@@ -21,20 +29,22 @@ interface ChannelDialogProps {
 /**
  * «Sender bearbeiten» (concept 31, 9.3 and 11.6): the own name (empty goes back to the name from
  * the source), the number (unique over every source; the server refuses a taken one at the field)
- * and the group (empty: none). The own settings hang on the channel's stable key and survive every
+ * and the groups (none, one or several; package 10). The own settings hang on the channel's stable key and survive every
  * sync.
  */
-export function ChannelDialog({ channel, onClose, onSaved }: ChannelDialogProps) {
+export function ChannelDialog({ channel, groups, onClose, onSaved }: ChannelDialogProps) {
   const { t } = useTranslation();
   const [name, setName] = useState(channel.ownName ?? '');
   const [number, setNumber] = useState(String(channel.number));
-  const [group, setGroup] = useState(channel.group ?? '');
+  const [groupIds, setGroupIds] = useState(() => channel.groupIds.map(String));
   const save = useMutation({
     mutationFn: () => {
       const body: LiveChannelUpdate = {};
       if (name.trim() !== (channel.ownName ?? '')) body.name = name.trim();
       if (Number(number) !== channel.number) body.number = Number(number);
-      if (group.trim() !== (channel.group ?? '')) body.group = group.trim();
+      const chosen = groupIds.map(Number).sort((a, b) => a - b);
+      const before = [...channel.groupIds].sort((a, b) => a - b);
+      if (chosen.join() !== before.join()) body.groupIds = chosen;
       return updateLiveChannel(channel.id, body);
     },
     onSuccess: onSaved,
@@ -51,11 +61,13 @@ export function ChannelDialog({ channel, onClose, onSaved }: ChannelDialogProps)
     ...errors?.fields,
     ...(taken ? { number: t('admin.tv.channels.errors.number_taken') } : {}),
   };
-  const change = (set: (value: string) => void) => (value: string) => {
-    set(value);
-    // A server error sits on its field until the value changes (CreateStationDialog).
-    if (save.error) save.reset();
-  };
+  const change =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      set(value);
+      // A server error sits on its field until the value changes (CreateStationDialog).
+      if (save.error) save.reset();
+    };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -96,15 +108,18 @@ export function ChannelDialog({ channel, onClose, onSaved }: ChannelDialogProps)
             return valid ? null : t('admin.tv.channels.dialog.numberRange');
           }}
         />
-        <TextField
-          name="group"
-          label={t('admin.tv.channels.dialog.group')}
-          description={t('admin.tv.channels.dialog.groupHelp')}
-          value={group}
-          onChange={change(setGroup)}
-          maxLength={100}
-          autoComplete="off"
-        />
+        {groups.length === 0 ? (
+          <Text tone="secondary">{t('admin.tv.channels.dialog.noGroups')}</Text>
+        ) : (
+          <CheckboxGroup
+            name="groupIds"
+            label={t('admin.tv.channels.dialog.groups')}
+            description={t('admin.tv.channels.dialog.groupsHelp')}
+            options={groups.map((group) => ({ value: String(group.id), label: group.name }))}
+            value={groupIds}
+            onChange={change(setGroupIds)}
+          />
+        )}
         <div className={styles.dialogActions}>
           <AriaButton variant="ghost" onPress={onClose}>
             {t('common.cancel')}

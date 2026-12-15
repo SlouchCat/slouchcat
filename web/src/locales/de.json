@@ -7127,7 +7127,6 @@
         "columns": {
           "number": "Nummer",
           "name": "Name",
-          "group": "Gruppe",
           "groups": "Gruppen",
           "source": "Quelle",
           "select": "Auswahl",
@@ -7193,8 +7192,6 @@
           "number": "Nummer",
           "numberHelp": "Jede Nummer gibt es nur einmal; die Senderliste der Zuschauer folgt ihr.",
           "numberRange": "Eine ganze Zahl von 1 bis 99999.",
-          "group": "Gruppe",
-          "groupHelp": "Leer: keine Gruppe. Zuschauer wählen Sender nach Gruppe.",
           "groups": "Gruppen",
           "groupsHelp": "Zuschauer wählen Sender nach Gruppe; ein Sender kann in mehreren sein.",
           "noGroups": "Noch keine Gruppe. Gruppen legst du im Bereich «Gruppen» an."

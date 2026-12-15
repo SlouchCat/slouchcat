@@ -36,6 +36,7 @@ const adminChannel = (id: number, name: string, number: number): LiveAdminChanne
   sourceName: name,
   name,
   number,
+  groupIds: [],
   enabled: true,
   keepWarm: false,
   epgMode: 'none',

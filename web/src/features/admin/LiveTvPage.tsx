@@ -16,6 +16,7 @@ import {
 } from '@/ui/aria';
 import { ChannelsTab } from './livetv/ChannelsTab';
 import { FirstChannel } from './livetv/FirstChannel';
+import { GroupsTab } from './livetv/GroupsTab';
 import { GuideTab } from './livetv/GuideTab';
 import { OverviewTab } from './livetv/OverviewTab';
 import { SettingsTab } from './livetv/SettingsTab';
@@ -24,13 +25,21 @@ import { SourcesTab } from './livetv/SourcesTab';
 import { liveTvKeys, type LiveSource } from './livetv/queries';
 
 /** The tabs of 11.6; the ids are part of links and stay stable. */
-const TABS = ['uebersicht', 'quellen', 'sender', 'programmdaten', 'einstellungen'] as const;
+const TABS = [
+  'uebersicht',
+  'quellen',
+  'sender',
+  'gruppen',
+  'programmdaten',
+  'einstellungen',
+] as const;
 
 /**
  * «Fernsehen» in the administration (concept 31, 11.6; tabs as on the radio page): «Übersicht»
  * (state, slots, viewers with «Beenden», channels kept warm, open grants, problems), «Quellen»
  * (the sources with their reception slots and state, «Bearbeiten», «Entfernen»), «Sender» (every
- * channel of every source), «Programmdaten» (the mappings, their suggestions and the programme
+ * channel of every source), «Gruppen» (the channel groups, their order and names, package 10),
+ * «Programmdaten» (the mappings, their suggestions and the programme
  * sources, package 6) and «Einstellungen». The tab is `?tab=` (S-14). «Quelle hinzufügen» is
  * the page's main action from every tab; the new source stands in «Quellen», and above the tabs
  * «Ersten Sender abspielen» leads to its first channel (K31-F-53: four actions to the picture).
@@ -118,6 +127,11 @@ function LiveTvContent() {
             id: 'sender',
             label: t('admin.tv.tabs.channels'),
             content: <ChannelsTab titleRef={titleRef} onMessage={setMessage} />,
+          },
+          {
+            id: 'gruppen',
+            label: t('admin.tv.tabs.groups'),
+            content: <GroupsTab titleRef={titleRef} onMessage={setMessage} />,
           },
           {
             id: 'programmdaten',
