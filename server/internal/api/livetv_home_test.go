@@ -116,7 +116,10 @@ func TestOnlyAtHomeViewerOperations(t *testing.T) {
 				ID       int64 `json:"id"`
 				Favorite bool  `json:"favorite"`
 			} `json:"channels"`
-			Groups []string `json:"groups"`
+			Groups []struct {
+				ID   int64  `json:"id"`
+				Name string `json:"name"`
+			} `json:"groups"`
 		}
 		decodeJSON(t, rec.Body.Bytes(), &list)
 		listed, fav := false, false
@@ -125,7 +128,11 @@ func TestOnlyAtHomeViewerOperations(t *testing.T) {
 				listed, fav = true, ch.Favorite
 			}
 		}
-		groups := strings.Join(list.Groups, ",")
+		var names []string
+		for _, g := range list.Groups {
+			names = append(names, g.Name)
+		}
+		groups := strings.Join(names, ",")
 		if rec.Code != http.StatusOK || listed != c.home || (c.home && !fav) || len(list.Channels) != map[bool]int{true: 2, false: 1}[c.home] {
 			t.Errorf("%s: list %d %s, want the channel listed %v as favourite", c.name, rec.Code, rec.Body.String(), c.home)
 		}

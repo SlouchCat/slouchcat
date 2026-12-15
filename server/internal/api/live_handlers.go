@@ -42,17 +42,16 @@ func (s *server) ListLiveChannels(ctx context.Context, _ gen.ListLiveChannelsReq
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
-	// The groups in the order of their smallest channel number: the list comes ordered by number.
-	out := gen.ListLiveChannels200JSONResponse{Channels: make([]gen.LiveChannel, 0, len(list)), Groups: []string{}}
-	seen := map[string]bool{}
-	for _, c := range list {
-		out.Channels = append(out.Channels, gen.LiveChannel{Id: c.ID, Name: c.Name, Number: c.Number, Group: optString(c.Group),
+	// The service decides which groups a device sees (rule 12); the handler only maps them.
+	out := gen.ListLiveChannels200JSONResponse{Channels: make([]gen.LiveChannel, 0, len(list.Channels)),
+		Groups: make([]gen.LiveGroup, 0, len(list.Groups))}
+	for _, c := range list.Channels {
+		out.Channels = append(out.Channels, gen.LiveChannel{Id: c.ID, Name: c.Name, Number: c.Number, GroupIds: append([]int64{}, c.GroupIDs...),
 			Scarce: c.Scarce, Unplayable: optUnplayable(c.Unplayable), LogoVersion: optString(c.LogoVersion),
 			Now: toLiveProgrammeBrief(c.Now), Next: toLiveProgrammeBrief(c.Next), Favorite: c.Favorite})
-		if c.Group != "" && !seen[c.Group] {
-			seen[c.Group] = true
-			out.Groups = append(out.Groups, c.Group)
-		}
+	}
+	for _, g := range list.Groups {
+		out.Groups = append(out.Groups, gen.LiveGroup{Id: g.ID, Name: g.Name})
 	}
 	return out, nil
 }
@@ -217,7 +216,14 @@ func (e serviceProblem) VisitSetLiveChannelEpgResponse(w http.ResponseWriter) er
 	return e.visit(w)
 }
 func (e serviceProblem) VisitCheckLiveChannelResponse(w http.ResponseWriter) error { return e.visit(w) }
-func (e serviceProblem) VisitGetLiveSettingsResponse(w http.ResponseWriter) error  { return e.visit(w) }
+func (e serviceProblem) VisitListLiveGroupsResponse(w http.ResponseWriter) error   { return e.visit(w) }
+func (e serviceProblem) VisitCreateLiveGroupResponse(w http.ResponseWriter) error  { return e.visit(w) }
+func (e serviceProblem) VisitUpdateLiveGroupResponse(w http.ResponseWriter) error  { return e.visit(w) }
+func (e serviceProblem) VisitDeleteLiveGroupResponse(w http.ResponseWriter) error  { return e.visit(w) }
+func (e serviceProblem) VisitSetLiveGroupOrderResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e serviceProblem) VisitGetLiveSettingsResponse(w http.ResponseWriter) error { return e.visit(w) }
 func (e serviceProblem) VisitUpdateLiveSettingsResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
@@ -601,7 +607,8 @@ func (s *server) UpdateLiveChannels(ctx context.Context, req gen.UpdateLiveChann
 	if req.Body == nil {
 		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
 	}
-	n, err := s.opts.Live.UpdateChannels(ctx, model.LiveChannelsInput{IDs: req.Body.Ids, Enabled: req.Body.Enabled, KeepWarm: req.Body.KeepWarm})
+	n, err := s.opts.Live.UpdateChannels(ctx, model.LiveChannelsInput{IDs: req.Body.Ids, Enabled: req.Body.Enabled, KeepWarm: req.Body.KeepWarm,
+		AddGroupID: req.Body.AddGroupId, RemoveGroupID: req.Body.RemoveGroupId})
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
@@ -616,7 +623,7 @@ func (s *server) UpdateLiveChannel(ctx context.Context, req gen.UpdateLiveChanne
 		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
 	}
 	b := req.Body
-	c, err := s.opts.Live.UpdateChannel(ctx, req.ChannelId, model.LiveChannelInput{Name: b.Name, Number: b.Number, Group: b.Group,
+	c, err := s.opts.Live.UpdateChannel(ctx, req.ChannelId, model.LiveChannelInput{Name: b.Name, Number: b.Number, GroupIDs: b.GroupIds,
 		Enabled: b.Enabled, KeepWarm: b.KeepWarm})
 	if err != nil {
 		return s.problem(ctx, err), nil
@@ -648,6 +655,76 @@ func (s *server) CheckLiveChannel(ctx context.Context, req gen.CheckLiveChannelR
 		return s.problem(ctx, err), nil
 	}
 	return gen.CheckLiveChannel202JSONResponse{State: gen.LiveChannelCheckState(c.State)}, nil
+}
+
+func (s *server) ListLiveGroups(ctx context.Context, _ gen.ListLiveGroupsRequestObject) (gen.ListLiveGroupsResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	groups, err := s.opts.Live.ListGroups(ctx)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	out := gen.ListLiveGroups200JSONResponse{Groups: make([]gen.LiveAdminGroup, 0, len(groups))}
+	for _, g := range groups {
+		out.Groups = append(out.Groups, toLiveAdminGroup(g))
+	}
+	return out, nil
+}
+
+func (s *server) CreateLiveGroup(ctx context.Context, req gen.CreateLiveGroupRequestObject) (gen.CreateLiveGroupResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if req.Body == nil {
+		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
+	}
+	g, err := s.opts.Live.CreateGroup(ctx, req.Body.Name)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.CreateLiveGroup201JSONResponse(toLiveAdminGroup(g)), nil
+}
+
+func (s *server) UpdateLiveGroup(ctx context.Context, req gen.UpdateLiveGroupRequestObject) (gen.UpdateLiveGroupResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if req.Body == nil {
+		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
+	}
+	g, err := s.opts.Live.RenameGroup(ctx, req.GroupId, req.Body.Name)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.UpdateLiveGroup200JSONResponse(toLiveAdminGroup(g)), nil
+}
+
+func (s *server) DeleteLiveGroup(ctx context.Context, req gen.DeleteLiveGroupRequestObject) (gen.DeleteLiveGroupResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if err := s.opts.Live.DeleteGroup(ctx, req.GroupId); err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.DeleteLiveGroup204Response{}, nil
+}
+
+func (s *server) SetLiveGroupOrder(ctx context.Context, req gen.SetLiveGroupOrderRequestObject) (gen.SetLiveGroupOrderResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if req.Body == nil {
+		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
+	}
+	if err := s.opts.Live.SetGroupOrder(ctx, req.Body.GroupIds); err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.SetLiveGroupOrder204Response{}, nil
+}
+
+func toLiveAdminGroup(g model.LiveAdminGroup) gen.LiveAdminGroup {
+	return gen.LiveAdminGroup{Id: g.ID, Name: g.Name, ChannelCount: g.ChannelCount}
 }
 
 func (s *server) GetLiveSettings(ctx context.Context, _ gen.GetLiveSettingsRequestObject) (gen.GetLiveSettingsResponseObject, error) {
@@ -782,7 +859,7 @@ func (s *server) EndLiveViewer(ctx context.Context, req gen.EndLiveViewerRequest
 
 func toLiveAdminChannel(c model.LiveAdminChannel) gen.LiveAdminChannel {
 	out := gen.LiveAdminChannel{Id: c.ID, SourceId: c.SourceID, SourceName: c.SourceName, OwnName: optString(c.OwnName), Name: c.Name,
-		Number: c.Number, Group: optString(c.Group), Enabled: c.Enabled, KeepWarm: c.KeepWarm, EpgMode: gen.LiveEpgMode(c.EpgMode),
+		Number: c.Number, GroupIds: append([]int64{}, c.GroupIDs...), Enabled: c.Enabled, KeepWarm: c.KeepWarm, EpgMode: gen.LiveEpgMode(c.EpgMode),
 		EpgSourceId: optID(c.EpgSourceID), EpgChannelId: optString(c.EpgChannelID), GenerationsPerHour: c.GenerationsPerHour,
 		EntriesWithoutIdr: c.EntriesWithoutIDR, Unplayable: optUnplayable(c.Unplayable), MissingSince: optTime(c.MissingSince)}
 	if c.Formats != nil {
