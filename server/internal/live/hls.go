@@ -210,7 +210,10 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 		return nil, err // counted before the running browser of another channel ends, as before
 	}
 	if cur != nil {
+		// Given back before the admission, not later by its context: the conversion and the
+		// reception it leaves are without a viewer and may give way to this one (7.2).
 		cur.cancel()
+		s.dropBrowser(cur)
 	}
 	if err := s.admissible(ch); err != nil {
 		if errors.Is(err, errSlotsBusy) {

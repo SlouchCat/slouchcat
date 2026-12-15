@@ -121,6 +121,10 @@ type reception struct {
 
 	mu      sync.Mutex
 	viewers int
+	// feeds counts the viewers among viewers through which a conversion reads the reception
+	// (attachFeed). They keep it running but are no viewers of 7.2: a viewer of the form holds the
+	// original reception with a viewer of its own.
+	feeds   int
 	ending  bool
 	state   state
 	problem problem
@@ -224,13 +228,47 @@ func (rc *reception) attach() (*viewer, bool) {
 	return &viewer{r: rc.ring, release: rc.detach}, true
 }
 
+// attachFeed adds the viewer through which a conversion reads the reception (conversionInput). It
+// keeps the reception running as long as the conversion runs, but it is no viewer of 7.2: a
+// reception read only by conversions gives way like one without a viewer (yieldRank), since a
+// viewer of the form holds the original reception with a viewer of its own.
+func (rc *reception) attachFeed() (*viewer, bool) {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	if rc.ending {
+		return nil, false
+	}
+	rc.viewers++
+	rc.feeds++
+	if rc.viewers == rc.feeds && rc.idleSince.IsZero() {
+		rc.idleSince = time.Now()
+	}
+	rc.stopRejoinLocked()
+	return &viewer{r: rc.ring, release: rc.detachFeed}, true
+}
+
 // detach removes a viewer. The last one leaves the reception to idleLocked.
-func (rc *reception) detach(byServer bool) {
+func (rc *reception) detach(byServer bool) { rc.drop(byServer, false) }
+
+// detachFeed removes the viewer of a conversion (attachFeed).
+func (rc *reception) detachFeed(byServer bool) { rc.drop(byServer, true) }
+
+func (rc *reception) drop(byServer, feed bool) {
 	rc.mu.Lock()
 	rc.viewers--
+	if feed {
+		rc.feeds--
+	}
 	idle := rc.viewers == 0 && !rc.ending
-	if idle {
+	switch {
+	case idle:
 		rc.idleLocked(byServer)
+	case !feed && rc.viewers == rc.feeds && !rc.ending:
+		// Only conversions read it on: it runs on for them but is without a viewer from now (7.2).
+		idle = true
+		if rc.idleSince.IsZero() {
+			rc.idleSince = time.Now()
+		}
 	}
 	onIdle := rc.onIdle
 	rc.mu.Unlock()
@@ -332,11 +370,13 @@ func (rc *reception) isEnding() bool {
 
 // yieldRank tells how a reception without a viewer gives way to a viewer (7.2): neighbours (0)
 // before lingering (1) before kept-warm receptions (2), the oldest first (since). ok is false
-// for a reception with a viewer, which never gives way, and for one that is ending.
+// for a reception with a viewer, which never gives way, and for one that is ending. The viewers of
+// conversions (attachFeed) do not count: a reception read only by them lingers (rank 1) unless
+// it is kept or held.
 func (rc *reception) yieldRank() (rank int, since time.Time, ok bool) {
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
-	if rc.viewers > 0 || rc.ending {
+	if rc.viewers > rc.feeds || rc.ending {
 		return 0, time.Time{}, false
 	}
 	switch {
