@@ -12987,6 +12987,16 @@ paths:
         (bearer `tv`) gets the picture as it is. A channel of a
         source with «only at home» asked for from outside the home network answers 404 like an unknown
         one (section 8.6).
+
+        Since contract 1.59.0 (concept 31 package 11, pause over the server): `setLivePause` pauses the
+        running stream of the player. While paused the response stays open and carries one null packet
+        per second; after `playing` it continues from the packet after the last one sent before the pause,
+        from the server's pause store in real time (at most 2 s ahead), and the stream is behind live by
+        the pause. When the store is played out after it stopped (full, or the source changed) and after
+        `live`, the response ends cleanly; the client requests the stream again and gets live. When the
+        response of a player in a pause breaks off, a new request of the same player for the same channel
+        within 90 s continues the pause at the entry point before the last position sent, the program
+        tables first. The header `X-Slouchcat-Live-Behind` tells how far behind live the response starts.
       tags: [live]
       x-visibility: scoped
       x-clients: [app, tv]
@@ -13016,6 +13026,13 @@ paths:
         "200":
           description: The live MPEG-TS stream of the channel, without a length.
           headers:
+            X-Slouchcat-Live-Behind:
+              description: |
+                Since contract 1.59.0 (package 11). Whole seconds the response starts behind live: 0 for
+                live, more when it continues a pause of the player.
+              schema:
+                type: integer
+                minimum: 0
             Cache-Control:
               schema:
                 type: string
@@ -13100,6 +13117,13 @@ paths:
         URIs are relative. A player (`X-Slouchcat-Player`) that fetched the playlist within the last
         three target durations counts as one viewer and one stream of the profile; the watch time is the
         sum of the delivered segment durations. `Cache-Control: no-store`.
+
+        Since contract 1.59.0 (concept 31 package 11): while the player is in a pause (`setLivePause`) the
+        playlist comes from the server's pause store: six segments from the oldest one not yet delivered,
+        numbered on from the segments before the pause, without a discontinuity mark; the rule of three
+        target durations rests, and the pause ends 90 s without a playlist, segment or `setLivePause`.
+        Once the store stopped (full, or the source changed) and its rest fits into the playlist, it ends
+        with `#EXT-X-ENDLIST`; after its last segment the pause ends and the next playlist is live.
       tags: [live]
       x-visibility: scoped
       x-clients: [app]
@@ -13197,7 +13221,8 @@ paths:
         Since contract 1.59.0 (concept 31 package 4, sections 5.5 and 14). Implemented as an
         `http.Handler`, checked per request like `getLiveHlsPlaylist`. Segment numbers rise across
         generations; a segment outside the window answers 404. `Cache-Control: private, immutable`.
-        A delivered segment counts once per player towards the watch time of the profile.
+        A delivered segment counts once per player towards the watch time of the profile. Since contract
+        1.59.0 (package 11) the segments and init parts of a pause come from the pause store.
       tags: [live]
       x-visibility: scoped
       x-clients: [app]
@@ -13232,6 +13257,61 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "404":
           $ref: "#/components/responses/LiveChannelNotFound"
+
+  /live/channels/{channelId}/pause:
+    post:
+      operationId: setLivePause
+      summary: Pause, continue or leave the pause of the player's live stream (contract 1.59.0)
+      description: |
+        Since contract 1.59.0 (concept 31 package 11, pause over the server). Only for the running stream
+        (`getLiveChannelStream`) or the HLS (`getLiveHlsPlaylist`) of this player (`X-Slouchcat-Player`)
+        on this channel; otherwise, or without the right, 404 `not_found`. `paused` starts a pause: the
+        server writes the stream from the last position sent into its pause store; repeated, it is the sign
+        of life of the pause (every 30 s; without a sign, a running stream or a playlist for 90 s the pause
+        ends and its store is deleted); in a pause that plays behind live it pauses again. `playing` lets
+        the pause play behind live. `live` ends the pause and deletes its store; the stream of the player
+        ends and the client requests it again. A new pause is refused with 409 `live_pause_unavailable` and
+        `reason`: `off` (the pause is switched off), `full` (the budget or the free space of the store is
+        used up), `unusable` (the folder of the store failed its check) or `limit` (the account has four
+        pauses at the same time). A pause stops writing when it holds the most minutes of the settings,
+        reaches the budget, or the source changes (`end`); what it holds still plays. Per player one pause.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+        - $ref: "#/components/parameters/LivePlayerHeader"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LivePauseRequest"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The pause of the player as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LivePause"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveChannelNotFound"
+        "409":
+          description: A new pause is not possible now (`live_pause_unavailable` with `reason`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Validation failed (`validation_failed`; field `state`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /live/channels/{channelId}/logo:
     get:
@@ -15090,6 +15170,13 @@ components:
             problems.
           items:
             $ref: "#/components/schemas/LiveChannelRef"
+        reason:
+          type: string
+          enum: ["off", "full", "unusable", "limit"]
+          x-enum-varnames: [ProblemReasonOff, ProblemReasonFull, ProblemReasonUnusable, ProblemReasonLimit]
+          description: |
+            Since contract 1.59.0 (concept 31 package 11). Why a pause is refused, for
+            `live_pause_unavailable`. Absent for other problems.
 
     FieldError:
       type: object
@@ -28071,8 +28158,8 @@ components:
 
     LiveSettings:
       type: object
-      description: Since contract 1.59.0 (concept 31 packages 3, 4 and 8).
-      required: [lingerSeconds, maxWarm, maxConversions, homeNetworks, zapping]
+      description: Since contract 1.59.0 (concept 31 packages 3, 4, 8 and 11).
+      required: [lingerSeconds, maxWarm, maxConversions, homeNetworks, zapping, pauseMinutes, pauseBudgetGb, pauseStore]
       properties:
         lingerSeconds:
           type: integer
@@ -28102,6 +28189,20 @@ components:
             maxLength: 64
         zapping:
           $ref: "#/components/schemas/LiveZapping"
+        pauseMinutes:
+          type: integer
+          minimum: 0
+          maximum: 240
+          description: |
+            Package 11. The most minutes one pause holds (its distance to live); 0 switches the pause off
+            (default 30).
+        pauseBudgetGb:
+          type: integer
+          minimum: 1
+          maximum: 2000
+          description: Package 11. The most GiB all pauses together hold in the pause store (default 10).
+        pauseStore:
+          $ref: "#/components/schemas/LivePauseStore"
 
     LiveSettingsUpdate:
       type: object
@@ -28127,6 +28228,82 @@ components:
             maxLength: 64
         zapping:
           $ref: "#/components/schemas/LiveZapping"
+        pauseMinutes:
+          type: integer
+          minimum: 0
+          maximum: 240
+        pauseBudgetGb:
+          type: integer
+          minimum: 1
+          maximum: 2000
+
+    LivePauseStore:
+      type: object
+      description: |
+        Since contract 1.59.0 (concept 31 package 11). The pause store, read-only: its folder comes from
+        the environment (`SLOUCHCAT_LIVE_PAUSE_DIR`) and is only shown here.
+      required: [dir, state, usedBytes, active]
+      properties:
+        dir:
+          type: string
+          description: The folder of the pause store on the server.
+        state:
+          type: string
+          enum: [ok, "off", unusable]
+          x-enum-varnames: [LivePauseStoreStateOk, LivePauseStoreStateOff, LivePauseStoreStateUnusable]
+          description: |
+            `ok` the store takes pauses; `off` the pause is switched off (`pauseMinutes` 0); `unusable`
+            the folder failed its check (not absolute, in or above the config folder or a library, or not
+            writable).
+        usedBytes:
+          type: integer
+          format: int64
+          minimum: 0
+        freeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Free bytes of the file system of the folder; absent when unknown.
+        active:
+          type: integer
+          minimum: 0
+          description: Pauses that hold a store now.
+
+    LivePauseRequest:
+      type: object
+      description: Since contract 1.59.0 (concept 31 package 11).
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum: [paused, playing, live]
+          description: "`paused` pause (or the sign of life of a pause), `playing` play behind live, `live` leave the pause."
+
+    LivePause:
+      type: object
+      description: Since contract 1.59.0 (concept 31 package 11). The pause of a player.
+      required: [state, behindSeconds, storedSeconds]
+      properties:
+        state:
+          type: string
+          enum: [live, paused, behind]
+          description: "`live` no pause, `paused` paused, `behind` playing behind live from the pause store."
+        behindSeconds:
+          type: integer
+          minimum: 0
+          description: Whole seconds the player is behind live.
+        storedSeconds:
+          type: integer
+          minimum: 0
+          description: Whole seconds of the stream the pause store holds for the player.
+        end:
+          type: string
+          enum: [full, source]
+          x-enum-varnames: [LivePauseEndFull, LivePauseEndSource]
+          description: |
+            Absent while the pause store writes. `full` it stopped at the most minutes, the budget or the
+            free space; `source` the source changed or ended. What it holds still plays, then the stream
+            ends and the client goes live.
 
     LiveZapping:
       type: string
@@ -28432,11 +28609,18 @@ components:
 
     LiveViewer:
       type: object
-      required: [id, channelId, channelName, profileName, since, form]
+      required: [id, channelId, channelName, profileName, since, form, paused, behindSeconds]
       properties:
         id:
           type: integer
           format: int64
+        paused:
+          type: boolean
+          description: Since contract 1.59.0 (package 11). The viewer is in a pause and gets nothing.
+        behindSeconds:
+          type: integer
+          minimum: 0
+          description: Since contract 1.59.0 (package 11). Whole seconds the viewer is behind live (0 live).
         channelId:
           type: integer
           format: int64

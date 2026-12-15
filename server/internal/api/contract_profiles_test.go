@@ -1114,6 +1114,10 @@ var profileRegistry = map[string]profileCall{
 		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 	"deleteLiveFavorite": {contract: "DELETE /live/favorites/{channelId}", path: "/live/favorites/1",
 		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	// Contract 1.59.0 (concept 31 package 11): a pause needs the running stream of the player on the
+	// channel; with an empty catalog every channel is unknown (404 not_found).
+	"setLivePause": {contract: "POST /live/channels/{channelId}/pause", path: "/live/channels/1/pause", body: `{"state":"paused"}`,
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 }
 
 // liveTVStatus is the answer of listLiveChannels for p: 200 with both halves of the right as the
