@@ -168,6 +168,48 @@ dev als `claude-fernsehen-paket-1-c1b9346`. Nicht gepusht, kein `task ci`, keine
   von 2000 Gruppen ist nur mit Attrappe getestet; Media3 in einer langen Pause am Gerät ist nicht belegt
   (Messverbot); die neuen Texte fehlen in den 19 weiteren Sprachen.
 
+Paket 13, Marcos Auftrag vom 15. Dezember nach der Abnahme der Pakete 10 bis 12 am Handy («Ich möchte, dass der
+LiveTV Player sich an dem orientiert wie bei normalen Medien. Es soll überall gleich oder zumindest ähnlich
+aussehen.»; Entscheidungsprotokoll, letzte Zeile; Konzept 11.5 «Form» und Nachtragstabelle), gebaut am
+16. Dezember 2026, lokaler Stand 536bb914e und dieser Eintrag:
+
+- **Weg:** Vergleich der beiden Player im Code, Mockup-Vergleich `docs/planning/mockups/31-live-tv-player/`
+  (Film-Player heute, Live-TV heute, A «Gleicher Rahmen», B «Nur Feinschliff»), Marcos Wahl «Variante A: Das
+  Senderlogo soll angezeigt werden.», dazu Vollbild-Knopf im Browser «Ja» und die übrigen Punkte «wie im
+  Mockup». Am Tag davor hatte Marco auf Rückfrage Reviews, `task ci` und Push freigegeben («Ja, freigeben»);
+  der Start der Reviews wurde für diesen Wunsch angehalten und folgt danach.
+- **Web:** `LiveFrame` ersetzt die alte Einblendung: oben Zurück, Nummer, Senderlogo, Name, «LIVE» oder
+  Rückstand, «Jetzt · Sendung», rechts Vollbild (neu, Knopf und `f`); unten Pausenzustand mit «Zu Live»,
+  «Danach», Fortschritt der Sendung mit Marke für Live (`progressbar`, nicht ziehbar), Knopfleiste; schmale
+  Fenster im Handy-Layout des Players. Werte aus `PlayerChrome` übernommen, `web/src/ui` unverändert.
+- **Android:** Die Teile des Film-Players liegen je App in `player/PlayerChrome.kt` und tragen beide
+  Bildschirme; der Film-Player sieht aus wie zuvor. Handy: Rahmen des Players, hochkant bleibt Bild oben und
+  Liste unten. TV: nur das Aussehen (Verlauf, Titel, Uhr mit «Endet um», Balken), nichts fokussierbar, Tasten
+  unverändert. `core/player` unberührt, keine neuen Texte.
+- **Belege der Agenten:** Web `task web:check:fast` grün, `vitest run src/features/livetv` 133 Tests,
+  `E2E_PORT=8497 task e2e:quick -- e2e/tv-channel.spec.ts e2e/tv.spec.ts` 10 von 10 (neuer Tastaturtest des
+  Rahmens). Handy `:app-mobile:testPlayDebugUnitTest --tests '*LiveTv*' --tests '*Player*'` grün
+  (`LiveTvScreenTest` 51), `lintPlayDebug` 0 Fehler; TV `:app-tv:testDebugUnitTest` mit demselben Filter grün
+  (`LiveTvScreenTest` 23), `lintDebug` 0 Fehler. Die Tests des Film-Players blieben grün.
+- **Durchsicht, getrennt vom Bau:** design-reviewer «ACCEPT WITH CHANGES», kein Blocker; behoben: Handy
+  hochkant sprang beim Ein- und Ausblenden (Rahmen bleibt jetzt im Layout), Sendername schrumpfte hinter Live
+  (Abzeichen in der zweiten Zeile), Ladetext verdrängte «Nächster Sender» bei 200 %; TV: Einblendung blieb
+  neben der offenen Senderliste, Ziffernfeld verdeckte die Uhr, «Pausiert» wurde nicht angesagt; Web:
+  Ziffernfeld verdeckte Vollbild, Einblendung bei Fokus per Code, Pausenzustand und Rückstand für
+  Screenreader. Die Korrekturen hat noch niemand unabhängig nachgeprüft.
+- **Auf dev gesehen (Browser, stumm, ein Sender):** der Rahmen mit Senderlogo, «LIVE», «Jetzt», «Danach»,
+  Balken und Knopfleiste, Stand vor den Korrekturen der Durchsicht.
+- **Nicht geprüft:** Kein Android-Bildschirm wurde auf einem Gerät oder Emulator angesehen; Abstände,
+  Einblenden und die Marke am Balken stehen dort nur im Code und in Robolectric-Tests. Im Browser ungeprüft
+  mit echtem Bild: Pause und Rückstand, schmale Ansicht, Vollbild; Firefox und Safari. Die e2e-Umgebung hat
+  kein Bild und ein Logo von 1 Pixel.
+- **Offen für die Reviews:** Der Rückstand am Balken im Browser liess sich ohne Bild nicht durchgängig testen;
+  die mittleren Knöpfe in der schmalen Browser-Ansicht haben über hellem Bild keinen Grund (wie beim
+  Film-Player); dunkle Senderlogos haben keine Unterlage; Vollbild sitzt schmal oben rechts (Mockup), beim
+  Film neben der Zeit; «LIVE» gefüllt im Browser, umrandet in den Apps; Rückstand «−4:12» im Browser,
+  «4:12 hinter Live» in den Apps; hochkant ist der Bildbereich am Handy etwas höher als 16:9; im Browser
+  kann bei Handybreite ein sehr langer Sendername unter dem Ziffernfeld laufen (nur Text, kein Knopf).
+
 Paket 12, Marcos Auftrag vom 15. Dezember nach dem Ansehen des Reiters «Gruppen» («besseres Tool um die Sender
 in den Gruppen zu verschieben», «Gruppen komplett ausblenden»; Entscheid mit drei Antworten in
 `docs/planning/04-entscheidungen.md`): gebaut, lokal im Zweig, auf dev als `claude-fernsehen-paket-1-d4fd698`.
