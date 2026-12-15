@@ -34,6 +34,7 @@ const (
 	settingMaxWarm      = "live.max_warm"
 	settingConversions  = "live.max_conversions"
 	settingHomeNetworks = "live.home_networks"
+	settingZapping      = "live.zapping"
 )
 
 // ListAdminChannels answers listLiveAdminChannels: every channel by number, of one source, found by
@@ -289,7 +290,7 @@ func (s *Service) markUnplayable(id int64, reason string) {
 // Settings answers getLiveSettings: the stored values, else the defaults.
 func (s *Service) Settings(ctx context.Context) (model.LiveSettings, error) {
 	out := model.LiveSettings{LingerSeconds: int(lingerDefault / time.Second), MaxWarm: maxWarmDefault,
-		MaxConversions: conversionsDef, HomeNetworks: []string{}}
+		MaxConversions: conversionsDef, HomeNetworks: []string{}, Zapping: zapBoth}
 	rows, err := liveq.New(s.db.Read).ListLiveSettings(ctx)
 	if err != nil {
 		return out, fmt.Errorf("live: settings: %w", err)
@@ -309,6 +310,10 @@ func (s *Service) Settings(ctx context.Context) (model.LiveSettings, error) {
 			if nerr == nil {
 				out.MaxConversions = n
 			}
+		case settingZapping:
+			if validZapping(r.Value) {
+				out.Zapping = r.Value
+			}
 		case settingHomeNetworks:
 			var nets []string
 			if json.Unmarshal([]byte(r.Value), &nets) == nil {
@@ -320,8 +325,10 @@ func (s *Service) Settings(ctx context.Context) (model.LiveSettings, error) {
 }
 
 // UpdateSettings answers updateLiveSettings: the linger (0 to 300 s), the warm channels without a
-// viewer (0 to 64), the conversions (0 to 16) and the home networks (CIDR, at most 64). The linger
-// and the limit apply at once.
+// viewer (0 to 64), the conversions (0 to 16), the home networks (CIDR, at most 64) and the
+// setting for fast zapping (zapNeighbours). The linger and the limit apply at once; the setting for
+// fast zapping from the next channel a viewer starts (zapSelect): the neighbours a running viewer
+// holds stay until its next channel change.
 func (s *Service) UpdateSettings(ctx context.Context, in model.LiveSettingsInput) (model.LiveSettings, error) {
 	var verr *model.ValidationError
 	values := map[string]string{}
@@ -338,6 +345,13 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.LiveSettingsInput
 	check("lingerSeconds", settingLinger, in.LingerSeconds, lingerMaxSeconds)
 	check("maxWarm", settingMaxWarm, in.MaxWarm, maxWarmMax)
 	check("maxConversions", settingConversions, in.MaxConversions, maxConversionsMax)
+	if in.Zapping != nil {
+		if validZapping(*in.Zapping) {
+			values[settingZapping] = *in.Zapping
+		} else {
+			verr = verr.Add("zapping", "invalid_value")
+		}
+	}
 	if in.HomeNetworks != nil {
 		nets := make([]string, 0, len(*in.HomeNetworks))
 		bad := len(*in.HomeNetworks) > homeNetworksMax
@@ -376,6 +390,7 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.LiveSettingsInput
 	}
 	s.mu.Lock()
 	s.maxConv = out.MaxConversions // a running conversion beyond a lowered limit runs on to its end
+	s.zapping = out.Zapping
 	s.mu.Unlock()
 	s.setWarm(time.Duration(out.LingerSeconds)*time.Second, out.MaxWarm)
 	s.setHomeNets(out.HomeNetworks)
@@ -390,6 +405,7 @@ func (s *Service) loadSettings(ctx context.Context) error {
 	}
 	s.mu.Lock()
 	s.linger, s.maxWarm, s.maxConv = time.Duration(set.LingerSeconds)*time.Second, set.MaxWarm, set.MaxConversions
+	s.zapping = set.Zapping
 	s.mu.Unlock()
 	s.setHomeNets(set.HomeNetworks)
 	return nil

@@ -361,12 +361,13 @@ type LiveChannelsInput struct {
 }
 
 // LiveSettings are the settings of live TV (contract LiveSettings), stored in the table settings
-// (live.linger_seconds, live.max_warm, live.max_conversions, live.home_networks).
+// (live.linger_seconds, live.max_warm, live.max_conversions, live.home_networks, live.zapping).
 type LiveSettings struct {
 	LingerSeconds  int
 	MaxWarm        int
 	MaxConversions int
 	HomeNetworks   []string
+	Zapping        string // off, next, direction, both (the neighbours kept warm, 7.2 point 4)
 }
 
 // LiveSettingsInput is the body of updateLiveSettings; nil keeps the value.
@@ -375,6 +376,7 @@ type LiveSettingsInput struct {
 	MaxWarm        *int
 	MaxConversions *int
 	HomeNetworks   *[]string
+	Zapping        *string
 }
 
 // LiveGrantOverview is the answer of listLiveGrants.

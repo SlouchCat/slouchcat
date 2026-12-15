@@ -107,7 +107,9 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 		}
 		return ended(r, ctx, model.ErrLiveNoSignal)
 	}
-	defer s.holdNeighbours(ch, neighboursOf(r, cameFrom)...)()
+	named, next := neighboursOf(r, cameFrom)
+	nb := s.zapSelect(ch, named, next, cameFrom)
+	defer s.holdNeighbours(ch, nb...)()
 	out := v // the original viewer holds the reception the conversion reads
 	if f == formCompatible {
 		cv, _, err := s.attachCompat(ctx, ch, pic)
@@ -118,7 +120,7 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 		// A neighbour is held in the variant this device would get there; interlace does not
 		// matter to an app (11.4). Otherwise the copying variant, as before, but none for an MPEG-2
 		// picture.
-		defer s.holdConversions(ch, neighboursOf(r, cameFrom), func(formats []string, _ scan) (picture, bool, bool) {
+		defer s.holdConversions(ch, nb, func(formats []string, _ scan) (picture, bool, bool) {
 			if _, pic, err := appForm(dev, has, formats, phone, canEncode); err == nil && pic == pictureEncoded {
 				return pictureEncoded, true, false
 			}

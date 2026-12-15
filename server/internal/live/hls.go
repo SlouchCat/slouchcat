@@ -227,6 +227,10 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 		return nil, err
 	}
 	bctx, cancel := context.WithCancel(context.Background())
+	var cameFrom int64 // the channel the player watched before, for the setting for fast zapping
+	if cur != nil {
+		cameFrom = cur.ch.id
+	}
 	b := &browser{key: pk, ch: ch, ctx: bctx, cancel: cancel, sent: map[int64]bool{}}
 	b.wt = &watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, cancel: cancel,
 		since: s.now(), form: "hls"}
@@ -279,7 +283,8 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 	if !b.keep(func() { b.out, b.conv = out, conv }, out) {
 		return nil, model.ErrNotFound
 	}
-	ids := s.browserNeighbours(ch)
+	ids, next := s.browserNeighbours(ch)
+	ids = s.zapSelect(ch, ids, next, cameFrom)
 	hold := s.holdNeighbours(ch, ids...)
 	if !b.keep(func() { b.release = append(b.release, hold) }, nil) {
 		hold()
@@ -307,10 +312,10 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 }
 
 // browserNeighbours are the channels right before and after ch in the list, of its source (the
-// browser names no neighbours; 7.2 and holdNeighbours decide what is held).
-func (s *Service) browserNeighbours(ch *channel) []int64 {
+// browser names no neighbours; 7.2 and holdNeighbours decide what is held), the one after first;
+// next is the one after (0 when there is none, at the end of the list).
+func (s *Service) browserNeighbours(ch *channel) (ids []int64, next int64) {
 	cat := s.cat.Load()
-	var ids []int64
 	for i, c := range cat.order {
 		if c.id != ch.id {
 			continue
@@ -318,11 +323,14 @@ func (s *Service) browserNeighbours(ch *channel) []int64 {
 		for _, j := range []int{i + 1, i - 1} {
 			if j >= 0 && j < len(cat.order) && cat.adjacent(ch, cat.order[j]) {
 				ids = append(ids, cat.order[j].id)
+				if j == i+1 {
+					next = cat.order[j].id
+				}
 			}
 		}
 		break
 	}
-	return ids
+	return ids, next
 }
 
 // playlistOf returns the playlist of the browser's conversion; until the first segment it waits

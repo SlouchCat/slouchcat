@@ -662,8 +662,13 @@ func (s *server) UpdateLiveSettings(ctx context.Context, req gen.UpdateLiveSetti
 		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
 	}
 	b := req.Body
-	st, err := s.opts.Live.UpdateSettings(ctx, model.LiveSettingsInput{LingerSeconds: b.LingerSeconds, MaxWarm: b.MaxWarm,
-		MaxConversions: b.MaxConversions, HomeNetworks: b.HomeNetworks})
+	in := model.LiveSettingsInput{LingerSeconds: b.LingerSeconds, MaxWarm: b.MaxWarm,
+		MaxConversions: b.MaxConversions, HomeNetworks: b.HomeNetworks}
+	if b.Zapping != nil {
+		z := string(*b.Zapping)
+		in.Zapping = &z
+	}
+	st, err := s.opts.Live.UpdateSettings(ctx, in)
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
@@ -781,7 +786,7 @@ func toLiveAdminChannel(c model.LiveAdminChannel) gen.LiveAdminChannel {
 
 func toLiveSettings(st model.LiveSettings) gen.LiveSettings {
 	return gen.LiveSettings{LingerSeconds: st.LingerSeconds, MaxWarm: st.MaxWarm, MaxConversions: st.MaxConversions,
-		HomeNetworks: append([]string{}, st.HomeNetworks...)}
+		HomeNetworks: append([]string{}, st.HomeNetworks...), Zapping: gen.LiveZapping(st.Zapping)}
 }
 
 func toLiveSyncResult(r model.LiveSyncResult) gen.LiveSyncResult {
