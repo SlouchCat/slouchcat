@@ -1,7 +1,13 @@
 import type { APIRequestContext } from '@playwright/test';
 import { CSRF } from './catalog';
 import { expect, test } from './fixtures';
-import { expectFocusOn, expectNoFocusTrap, expectVisibleFocus, resetFocus } from './keyboard';
+import {
+  expectFocusOn,
+  expectNoFocusTrap,
+  expectVisibleFocus,
+  focused,
+  resetFocus,
+} from './keyboard';
 import {
   addListFile,
   addToGroup,
@@ -13,7 +19,8 @@ import {
 
 // A TV channel in full screen (concept 31, 11.3 to 11.5) by keyboard (rule 8), without a stream
 // (build plan B.32): the HLS playlist answers with the server's refusals instead of a picture, so
-// the states and messages of 11.5 show. The overlay names the channel; ↑/↓ switch within the
+// the states and messages of 11.5 show. The overlay (the library player's frame, variant A of
+// 15 December 2026) names the channel in its heading; ↑/↓ switch within the
 // group, digits pick a number, ← and Enter open the list over the picture, a line switches and
 // closes it, Escape closes the overlay and then leaves. Every request names the same player.
 
@@ -120,8 +127,8 @@ test('switch channels, pick a number and use the list over the picture by keyboa
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`/tv/${eins.id}$`));
 
-    // The overlay names the channel; the refusal shows its message with «Nochmals».
-    const overlayName = page.locator('[data-overlay] p').filter({ hasText: 'E2E Eins' });
+    // The overlay names the channel in its heading; the refusal shows its message with «Nochmals».
+    const overlayName = page.locator('[data-overlay] h1').filter({ hasText: 'E2E Eins' });
     await expect(overlayName).toBeVisible();
     await expect(
       page.getByText('Der Server wandelt gerade so viele Sender um, wie er darf.', {
@@ -137,7 +144,7 @@ test('switch channels, pick a number and use the list over the picture by keyboa
     // (A source of one slot is scarce: each channel loads 0.4 s after the last key, 6.4.)
     await page.keyboard.press('ArrowUp');
     await expect(page).toHaveURL(new RegExp(`/tv/${zwei.id}$`));
-    await expect(page.locator('[data-overlay] p').filter({ hasText: 'E2E Zwei' })).toBeVisible();
+    await expect(page.locator('[data-overlay] h1').filter({ hasText: 'E2E Zwei' })).toBeVisible();
     await expect.poll(() => playlist.channels.at(-1)).toBe(zwei.id);
     await page.keyboard.press('ArrowDown');
     await expect(page).toHaveURL(new RegExp(`/tv/${eins.id}$`));
@@ -155,7 +162,7 @@ test('switch channels, pick a number and use the list over the picture by keyboa
       await page.keyboard.press('Enter');
     }
     await expect(page).toHaveURL(new RegExp(`/tv/${drei.id}$`));
-    await expect(page.locator('[data-overlay] p').filter({ hasText: 'E2E Drei' })).toBeVisible();
+    await expect(page.locator('[data-overlay] h1').filter({ hasText: 'E2E Drei' })).toBeVisible();
 
     // One player: every request carries the same X-Slouchcat-Player value.
     await expect.poll(() => playlist.channels.at(-1)).toBe(drei.id);
@@ -273,7 +280,7 @@ test('the switching rules of 6.4: a held key and a scarce source @keyboard', asy
     // (The second keydown of a key not let go is a repeat.)
     await page.keyboard.down('ArrowUp');
     await page.keyboard.down('ArrowUp');
-    await expect(page.locator('[data-overlay] p').filter({ hasText: 'E2E Drei' })).toBeVisible();
+    await expect(page.locator('[data-overlay] h1').filter({ hasText: 'E2E Drei' })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/tv/${drei.id}$`));
     expect(playlist.channels).toEqual([eins.id]);
     await page.keyboard.up('ArrowUp');
@@ -432,6 +439,109 @@ test('volume and mute in the bar, `m`, and the slider keeps its arrows @keyboard
 
     await resetFocus(page);
     await expectNoFocusTrap(page);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+// The frame of the library player (decision of 15 December 2026, variant A) by keyboard (rule 8),
+// without a stream (B.32): Tab walks every control of the frame in its order, with a ring, at
+// desktop and at phone width (the film's phone layout: the options at the top right, previous and
+// next in the middle); the pause button is disabled without a picture and so not a Tab stop. The
+// full-screen button and `f` switch full screen as in the library player. While the channel list
+// lies over the picture the frame steps back and is out of reach; Escape closes the list, then the
+// overlay, then leaves.
+test('the frame of the library player: every control by Tab, full screen, the list in front @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const eins = (await channelsByName(owner))['E2E Eins'];
+    await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
+
+    /** The names Tab reaches from the start of the page, each with a ring, up to `last`. */
+    const walk = async (last: string) => {
+      await resetFocus(page);
+      const names: string[] = [];
+      for (let presses = 0; presses < 20; presses += 1) {
+        await page.keyboard.press('Tab');
+        await expectVisibleFocus(page);
+        const now = await focused(page);
+        names.push(now.name);
+        if (now.name === last) break;
+      }
+      return names;
+    };
+
+    await page.goto(`/tv/${eins.id}`);
+    const listButton = page.getByRole('button', { name: 'Senderliste' });
+    await expectFocusOn(page, listButton);
+    await expect(page.getByRole('heading', { level: 1, name: /E2E Eins/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeDisabled();
+    expect(await walk('Programmführer')).toEqual([
+      'Nochmals',
+      'Zurück',
+      'Vollbild',
+      'Vorheriger Sender',
+      'Nächster Sender',
+      'Ton aus',
+      'Lautstärke',
+      'Senderliste',
+      'Programmführer',
+    ]);
+
+    // Full screen: the button, then `f`, as in the library player.
+    const fullscreen = page.getByRole('button', { name: 'Vollbild', exact: true });
+    await fullscreen.focus();
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+    await expectFocusOn(page, page.getByRole('button', { name: 'Vollbild beenden' }));
+    await page.keyboard.press('f');
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(false);
+    await expect(fullscreen).toBeVisible();
+
+    // The list in front: the frame is out of reach (inert) until Escape closes the list.
+    await listButton.focus();
+    await page.keyboard.press('Enter');
+    const layer = page.getByRole('region', { name: 'Senderliste' });
+    await expect(layer).toBeVisible();
+    await expect(page.locator('[inert]')).toHaveCount(1);
+    await expect(page.locator('[inert]').getByRole('button', { name: 'Senderliste' })).toHaveCount(
+      1,
+    );
+    await page.keyboard.press('Escape');
+    await expect(layer).toHaveCount(0);
+    await expect(page.locator('[inert]')).toHaveCount(0);
+    await expectFocusOn(page, listButton);
+
+    // A phone: back, the options at the top right, previous and next in the middle.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole('button', { name: 'Senderliste' })).toBeVisible();
+    expect(await walk('Nächster Sender')).toEqual([
+      'Nochmals',
+      'Zurück',
+      'Ton aus',
+      'Lautstärke',
+      'Senderliste',
+      'Programmführer',
+      'Vollbild',
+      'Vorheriger Sender',
+      'Nächster Sender',
+    ]);
+    await expectNoFocusTrap(page);
+
+    // The back button leaves for the list, as Escape does after closing the overlay.
+    await page.getByRole('button', { name: 'Zurück' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/tv$/);
+    await page.goto(`/tv/${eins.id}`);
+    await expect(page.getByRole('button', { name: 'Senderliste' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-overlay="hidden"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/tv$/);
   } finally {
     await removeSources(owner);
   }

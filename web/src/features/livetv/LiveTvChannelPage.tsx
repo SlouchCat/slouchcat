@@ -9,14 +9,15 @@ import { useRadio } from '@/app/radio/useRadio';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import { useWheelVolume } from '@/features/player/useWheelVolume';
-import { volumeIsReadOnly } from '@/features/player/layout';
+import { usePlayerLayout, volumeIsReadOnly } from '@/features/player/layout';
+import { useFullscreen } from '@/features/player/useFullscreen';
 import { Button, ButtonLink, setSpatialFocus, SpatialPage } from '@/ui';
-import { VOLUME_STEP, VolumeControl } from '@/ui/aria';
+import { VOLUME_STEP } from '@/ui/aria';
 import { ChannelList, channelRowKey, groupChipKey } from './ChannelList';
 import type { LiveTvError } from './failure';
 import { offersRetry } from './failure';
 import { liveTvKeyAction } from './keys';
-import { ChannelLogo, NowNextLines } from './NowNext';
+import { LiveFrame } from './LiveFrame';
 import { isBehind, lagOf, type LivePlaybackState } from './playback';
 import { ProgrammeGuide } from './ProgrammeGuide';
 import {
@@ -225,7 +226,9 @@ function GuideLayer({ channels, current, onWatch, onClose }: GuideLayerProps) {
  * stays live, and at the end of a stopped store's stored part the picture goes live with a hint. The overlay shows the programme now with its progress and the next one; `g` (or
  * «Programmführer») opens the guide of the group over the picture (package 6). The volume is the
  * library player's control and level (useLiveVolume): `m` mutes, the wheel over the picture and
- * the focused slider (←/→, and ↑/↓ there instead of a channel step) change the level.
+ * the focused slider (←/→, and ↑/↓ there instead of a channel step) change the level. The overlay
+ * is the library player's frame (LiveFrame, variant A of 15 December 2026), with its full screen
+ * (the button and `f`); it steps back while the channel list lies over the picture.
  */
 export function LiveTvChannelPage() {
   const { t } = useTranslation();
@@ -247,6 +250,9 @@ export function LiveTvChannelPage() {
   const sound = useLiveVolume(video);
   // Safari on the iPhone does not let a page set the volume: only the mute (11.2).
   const [muteOnly] = useState(() => volumeIsReadOnly());
+  // The library player's layouts and full screen (variant A of 15 December 2026).
+  const layout = usePlayerLayout();
+  const { fullscreen, toggleFullscreen } = useFullscreen();
 
   const all = list.data?.channels;
   const groups = useMemo(() => list.data?.groups ?? [], [list.data?.groups]);
@@ -277,7 +283,8 @@ export function LiveTvChannelPage() {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [state.paused]);
-  const lag = behind ? lagText(lagOf(state, Math.max(now, state.pausedAt ?? 0))) : null;
+  const lagMs = lagOf(state, Math.max(now, state.pausedAt ?? 0));
+  const lag = behind ? lagText(lagMs) : null;
   const showOverlay = overlay.show;
   useEffect(() => {
     if (state.notice) showOverlay();
@@ -429,6 +436,10 @@ export function LiveTvChannelPage() {
           event.preventDefault();
           if (!event.repeat) onToggleMute();
           return;
+        case 'fullscreen':
+          event.preventDefault();
+          if (!event.repeat) toggleFullscreen();
+          return;
         case 'pause':
         case 'live':
           // Taken by onPlayerKey before.
@@ -453,6 +464,7 @@ export function LiveTvChannelPage() {
     onToggleMute,
     openGuide,
     overlay,
+    toggleFullscreen,
     zap.digits,
     zapping,
   ]);
@@ -471,6 +483,7 @@ export function LiveTvChannelPage() {
     <div
       className={styles.player}
       data-overlay={overlay.visible ? 'shown' : 'hidden'}
+      data-layout={layout}
       onPointerMove={overlay.show}
       onWheel={onWheel}
       onClick={(event) => {
@@ -529,92 +542,37 @@ export function LiveTvChannelPage() {
         </p>
       )}
 
-      <div className={styles.overlay}>
-        <div className={styles.bar}>
-          <Button variant="ghost" icon="back" onPress={goBack}>
-            {t('common.back')}
-          </Button>
-          {channel && (
-            <p className={styles.channel}>
-              <span className={styles.channelNumber}>{channel.number}</span>
-              <ChannelLogo channel={channel} />
-              <span className={styles.channelName}>{channel.name}</span>
-              {lag !== null ? (
-                <span className={styles.lag} aria-label={t('liveTv.behindLive', { time: lag })}>
-                  {t('liveTv.lag', { time: lag })}
-                </span>
-              ) : (
-                state.playing && <span className={styles.live}>{t('liveTv.live')}</span>
-              )}
-            </p>
-          )}
-          {channel && <NowNextLines channel={channel} now={clock} variant="overlay" />}
-        </div>
-        <p className={styles.pauseState} role="status">
-          {pauseText(t, state)}
-        </p>
-        <div className={styles.controls}>
-          <Button
-            variant="ghost"
-            icon={state.paused ? 'play' : 'pause'}
-            iconOnly
-            aria-label={t(state.paused ? 'liveTv.resume' : 'liveTv.pause')}
-            title={t(state.paused ? 'liveTv.resume' : 'liveTv.pause')}
-            isDisabled={!state.playing && !state.paused}
-            onPress={() => playback.togglePause()}
-          />
-          {behind && (
-            <Button variant="secondary" icon="forward" overlay onPress={() => playback.toLive()}>
-              {t('liveTv.toLive')}
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            icon="previous"
-            iconOnly
-            aria-label={t('liveTv.previousChannel')}
-            title={t('liveTv.previousChannel')}
-            isDisabled={!channels}
-            onPress={() => zapping.step(-1)}
-          />
-          <Button
-            variant="ghost"
-            icon="next"
-            iconOnly
-            aria-label={t('liveTv.nextChannel')}
-            title={t('liveTv.nextChannel')}
-            isDisabled={!channels}
-            onPress={() => zapping.step(1)}
-          />
-          <VolumeControl
-            volume={sound.volume}
-            muted={sound.muted}
-            onVolumeChange={onVolumeChange}
-            onToggleMute={onToggleMute}
-            muteOnly={muteOnly}
-            sliderRef={slider}
-          />
-          <Button
-            ref={listButton}
-            variant="secondary"
-            icon="list"
-            overlay
-            isDisabled={!channels}
-            onPress={() => setListOpen(true)}
-          >
-            {t('liveTv.channelList')}
-          </Button>
-          <Button
-            variant="secondary"
-            icon="grid"
-            overlay
-            isDisabled={!channels}
-            onPress={openGuide}
-          >
-            {t('liveTv.guide')}
-          </Button>
-        </div>
-      </div>
+      <LiveFrame
+        layout={layout}
+        hidden={!overlay.visible || listOpen}
+        inert={listOpen}
+        channel={channel}
+        clock={Math.max(clock, now)}
+        lagMs={behind ? lagMs : null}
+        lag={lag}
+        playing={state.playing}
+        paused={state.paused}
+        pauseText={pauseText(t, state)}
+        canPause={state.playing || state.paused}
+        ready={channels !== null}
+        fullscreen={fullscreen}
+        sound={{
+          volume: sound.volume,
+          muted: sound.muted,
+          onVolumeChange,
+          onToggleMute,
+          muteOnly,
+          sliderRef: slider,
+        }}
+        listButtonRef={listButton}
+        onBack={goBack}
+        onTogglePause={() => playback.togglePause()}
+        onToLive={() => playback.toLive()}
+        onStep={(delta) => zapping.step(delta)}
+        onOpenList={() => setListOpen(true)}
+        onOpenGuide={openGuide}
+        onToggleFullscreen={toggleFullscreen}
+      />
 
       {listOpen && all && (
         <ListLayer
