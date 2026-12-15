@@ -218,6 +218,82 @@ func TestMulticastSilence(t *testing.T) {
 	})
 }
 
+// TestMulticastSilenceSaysWhatArrived: the error of a silent group counts what the socket
+// received since the join (every datagram, those dropped as neither MPEG-TS nor RTP of payload
+// type 33 with the payload type of the first such RTP datagram, those the full queue dropped), so
+// the log tells a network that delivers nothing from datagrams the receiver drops. Nothing of a
+// datagram itself is kept.
+func TestMulticastSilenceSaysWhatArrived(t *testing.T) {
+	read := func(t *testing.T, s io.Reader) *SilenceError {
+		t.Helper()
+		_, err := s.Read(make([]byte, 188))
+		var se *SilenceError
+		if !errors.As(err, &se) || !errors.Is(err, ErrNoMulticastData) || err.Error() != ErrNoMulticastData.Error() {
+			t.Fatalf("Read = %v, want a silence error wrapping no data", err)
+		}
+		return se
+	}
+	synctest.Test(t, func(t *testing.T) {
+		s, err := fakeMulticast(newFakeConn()).Open(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = s.Close() }()
+		if se := read(t, s); *se != (SilenceError{Err: ErrNoMulticastData, ForeignType: -1}) {
+			t.Fatalf("nothing arrived: %+v", *se)
+		}
+	})
+	synctest.Test(t, func(t *testing.T) {
+		c := newFakeConn()
+		s, err := fakeMulticast(c).Open(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = s.Close() }()
+		h264 := rtp(1, tsPacket(256, 0), 0, -1, 0)
+		h264[1] = 96
+		other := slices.Clone(h264)
+		other[1] = 97
+		for _, d := range [][]byte{[]byte("<html>"), h264, other} {
+			c.in <- d
+		}
+		if se := read(t, s); se.Datagrams != 3 || se.Foreign != 3 || se.ForeignType != 96 || se.QueueDropped != 0 {
+			t.Fatalf("foreign datagrams: %+v", *se)
+		}
+	})
+	synctest.Test(t, func(t *testing.T) {
+		c := newFakeConn()
+		s, err := fakeMulticast(c).Open(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = s.Close() }()
+		for range multicastQueue + 3 { // nobody reads: the queue fills, the last three are dropped
+			c.in <- []byte("x")
+		}
+		if se := read(t, s); se.Datagrams != multicastQueue+3 || se.Foreign != multicastQueue || se.ForeignType != -1 || se.QueueDropped != 3 {
+			t.Fatalf("full queue: %+v", *se)
+		}
+	})
+	synctest.Test(t, func(t *testing.T) {
+		c := newFakeConn()
+		s, err := fakeMulticast(c).Open(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = s.Close() }()
+		c.in <- tsPacket(256, 0)
+		if _, err := io.ReadFull(s, make([]byte, 188)); err != nil {
+			t.Fatal(err)
+		}
+		_, err = s.Read(make([]byte, 188))
+		var se *SilenceError
+		if !errors.As(err, &se) || !errors.Is(err, ErrMulticastStopped) || se.Datagrams != 1 || se.Foreign != 0 {
+			t.Fatalf("stopped: %v %+v", err, se)
+		}
+	})
+}
+
 // The stream ends with its context, on Close, and a closed receiver opens nothing.
 func TestMulticastEnds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

@@ -142,7 +142,36 @@ type reception struct {
 	// onFormats, if not nil, gets the formats of the programme tables whenever they change (plan
 	// B.23); it runs on the reception's goroutine and must not block.
 	onFormats func([]string)
+	// endReason is why the reception was stopped (stopLocked): stopped, gave_way or idle.
+	endReason string
+	// A kept-warm channel without signal is tried again quietly (5.7, retryQuietly): quiet makes one
+	// attempt without the ladder of recoveryWaits, logged at Debug, until a viewer attaches or data
+	// arrives; pending holds while the retry has not delivered, and onRecover tells the service
+	// when it did (outside the lock).
+	quiet, pending bool
+	onRecover      func()
+
+	// groups, if not nil (a multicast reception), counts the joined groups of the service and those
+	// that delivered since their join. joined, joinDelivered and delivered belong to the
+	// reception's goroutine: its group is counted as open, it delivered since the join, and the
+	// reception delivered data at all.
+	groups        *groupCounts
+	joined        bool
+	joinDelivered bool
+	delivered     bool
 }
+
+// groupCounts counts the multicast receptions of the service that hold a joined group (open) and
+// those of them whose group delivered data since the join (delivering). Logged with a fault of
+// 8.5, they tell one silent group from a network in which no group delivers.
+type groupCounts struct{ open, delivering atomic.Int64 }
+
+// Reasons of a reception that ends without a problem (the line «live reception ended»).
+const (
+	endStopped = "stopped"  // stopped by the service: the source changed or went, the server stops
+	endGaveWay = "gave_way" // gave way to a viewer or to the limit of warm channels (7.2)
+	endIdle    = "idle"     // no viewer, hold or keeping warm left, after the linger
+)
 
 // newReception returns a reception that opens its connections with open. onEnd, if not nil, is
 // called once when it ended, with the problem of a disturbed source (problemNone when stopped).
@@ -224,6 +253,7 @@ func (rc *reception) attach() (*viewer, bool) {
 	}
 	rc.viewers++
 	rc.idleSince = time.Time{}
+	rc.quiet = false // a viewer gets the whole ladder and the normal lines (5.7)
 	rc.stopRejoinLocked()
 	return &viewer{r: rc.ring, release: rc.detach}, true
 }
@@ -341,7 +371,7 @@ func (rc *reception) idleLocked(byServer bool) {
 		wait = max(wait, rejoinWait)
 	}
 	if wait <= 0 {
-		rc.stopLocked()
+		rc.stopLocked(endIdle)
 		return
 	}
 	rc.stopRejoinLocked()
@@ -349,7 +379,7 @@ func (rc *reception) idleLocked(byServer bool) {
 		rc.mu.Lock()
 		defer rc.mu.Unlock()
 		if rc.viewers == 0 && rc.holds == 0 && !rc.kept {
-			rc.stopLocked()
+			rc.stopLocked(endIdle)
 		}
 	})
 }
@@ -391,15 +421,72 @@ func (rc *reception) yieldRank() (rank int, since time.Time, ok bool) {
 }
 
 // stop ends the reception; viewers end with errStopped.
-func (rc *reception) stop() {
+func (rc *reception) stop() { rc.stopFor(endStopped) }
+
+// stopFor is stop with the reason the line «live reception ended» names.
+func (rc *reception) stopFor(reason string) {
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
-	rc.stopLocked()
+	rc.stopLocked(reason)
 }
 
-func (rc *reception) stopLocked() {
+func (rc *reception) stopLocked(reason string) {
+	if rc.endReason == "" {
+		rc.endReason = reason
+	}
 	rc.ending = true
 	rc.cancel()
+}
+
+// retryQuietly makes the reception the quiet retry of a kept-warm channel whose last reception
+// ended disturbed with p (5.7 «ruhig alle 60 s»): one attempt, logged at Debug, the channel stays
+// disturbed with p until data arrives; then it logs that it recovered and calls onRecover. Call it
+// before start.
+func (rc *reception) retryQuietly(p problem, onRecover func()) {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	rc.quiet, rc.pending, rc.onRecover = true, true, onRecover
+	rc.state, rc.problem = stateDisturbed, p
+}
+
+// ladder returns the waits of the recovery: none for a quiet retry.
+func (rc *reception) ladder() []time.Duration {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	if rc.quiet {
+		return nil
+	}
+	return rc.waits
+}
+
+func (rc *reception) isQuiet() bool {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	return rc.quiet
+}
+
+// retryPending reports a quiet retry that has not delivered yet: its end keeps the channel's
+// problem.
+func (rc *reception) retryPending() bool {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	return rc.pending
+}
+
+// recovered ends a quiet retry once data arrived: from now on the reception recovers and logs as
+// any other.
+func (rc *reception) recovered() {
+	rc.mu.Lock()
+	was, onRecover := rc.pending, rc.onRecover
+	rc.quiet, rc.pending = false, false
+	rc.mu.Unlock()
+	if !was {
+		return
+	}
+	rc.log.Info("live reception recovered")
+	if onRecover != nil {
+		onRecover()
+	}
 }
 
 // status returns the state and, when disturbed, the problem.
@@ -428,8 +515,23 @@ func (rc *reception) run() {
 			// What the source sent instead, as a computed class and a count, never its bytes.
 			attrs = append(attrs, "content", nt.content, "received_bytes", nt.received)
 		}
-		rc.log.Warn("live reception disturbed", attrs...)
+		attrs = append(attrs, rc.faultAttrs(err)...)
+		if rc.isQuiet() {
+			// The quiet retry of a kept-warm channel (5.7): its state did not change.
+			rc.log.Debug("live reception still disturbed", attrs...)
+		} else {
+			rc.log.Warn("live reception disturbed", attrs...)
+		}
+	} else {
+		rc.mu.Lock()
+		reason := rc.endReason
+		rc.mu.Unlock()
+		if reason == "" {
+			reason = endStopped // the receiver was closed (source changed or removed)
+		}
+		rc.log.Info("live reception ended", "reason", reason, "delivered", rc.delivered)
 	}
+	rc.leaveGroup()
 	rc.mu.Lock()
 	rc.ending = true
 	if rc.rejoin != nil {
@@ -462,6 +564,9 @@ func (rc *reception) loop() error {
 	fault := problemNone // the multicast fault of the last attempt (8.5)
 	for {
 		body, err := rc.open(rc.ctx)
+		if err == nil {
+			rc.joinGroup()
+		}
 		if rc.ctx.Err() != nil || errors.Is(err, source.ErrClosed) {
 			if err == nil {
 				_ = body.Close()
@@ -480,9 +585,9 @@ func (rc *reception) loop() error {
 				rc.newGeneration() // a new connection is a new generation (5.7)
 			}
 			connected = true
-			if fault == problemNone {
+			if fault == problemNone && !rc.retryPending() {
 				rc.setState(stateReceiving, problemNone)
-			} // else the fault stays visible until data arrives (pump, 8.5)
+			} // else the fault, or the problem of a quiet retry, stays visible until data arrives (pump, 8.5)
 			began := time.Now()
 			var started bool
 			started, err = rc.pump(body)
@@ -494,13 +599,15 @@ func (rc *reception) loop() error {
 				failures = 0
 			}
 		}
-		if final(err) || failures == len(rc.waits) {
+		if final(err) || failures == len(rc.ladder()) {
 			return err
 		}
 		fault = multicastFault(err)
 		rc.setState(stateRecovering, fault)
-		rc.log.Info("live reception broken, reconnecting", "attempt", failures+1, "err", rc.scrub(err.Error()))
-		t := time.NewTimer(rc.waits[failures])
+		rc.log.Info("live reception broken, reconnecting", append([]any{"attempt", failures + 1, "err", rc.scrub(err.Error())},
+			rc.faultAttrs(err)...)...)
+		rc.leaveGroup()
+		t := time.NewTimer(rc.ladder()[failures])
 		failures++
 		select {
 		case <-t.C:
@@ -509,6 +616,56 @@ func (rc *reception) loop() error {
 			return errStopped
 		}
 	}
+}
+
+// joinGroup counts the group of a multicast reception as open after a connection opened.
+func (rc *reception) joinGroup() {
+	if rc.groups == nil || rc.joined {
+		return
+	}
+	rc.joined, rc.joinDelivered = true, false
+	rc.groups.open.Add(1)
+}
+
+// leaveGroup stops counting the group of the last connection, once its fault was logged.
+func (rc *reception) leaveGroup() {
+	if !rc.joined {
+		return
+	}
+	rc.joined = false
+	rc.groups.open.Add(-1)
+	if rc.joinDelivered {
+		rc.joinDelivered = false
+		rc.groups.delivering.Add(-1)
+	}
+}
+
+// arrived records that the connection delivered data: the reception delivered, and its group
+// delivers since the join.
+func (rc *reception) arrived() {
+	rc.delivered = true
+	if rc.joined && !rc.joinDelivered {
+		rc.joinDelivered = true
+		rc.groups.delivering.Add(1)
+	}
+}
+
+// faultAttrs are the fields of a problem line beyond the error: what a silent multicast socket
+// received (source.SilenceError) and, for a multicast reception, how many groups of the service
+// are open and deliver. Counts only, never an address, a group or a port (K31-S-01).
+func (rc *reception) faultAttrs(err error) []any {
+	var attrs []any
+	var se *source.SilenceError
+	if errors.As(err, &se) {
+		attrs = append(attrs, "datagrams", se.Datagrams, "foreign", se.Foreign, "queue_dropped", se.QueueDropped)
+		if se.ForeignType >= 0 {
+			attrs = append(attrs, "foreign_rtp_type", se.ForeignType)
+		}
+	}
+	if rc.groups != nil {
+		attrs = append(attrs, "groups_open", rc.groups.open.Load(), "groups_delivering", rc.groups.delivering.Load())
+	}
+	return attrs
 }
 
 func (rc *reception) newGeneration() {
@@ -551,6 +708,9 @@ func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 	for {
 		n, err := body.Read(buf)
 		if n > 0 {
+			if received == 0 {
+				rc.arrived()
+			}
 			received += int64(n)
 			if !f.aligner.Locked() && len(head) < contentHead {
 				head = append(head, buf[:min(n, contentHead-len(head))]...)
@@ -567,6 +727,7 @@ func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 				if !arrived {
 					arrived = true
 					rc.setState(stateReceiving, problemNone) // ends a fault of 8.5 shown while recovering
+					rc.recovered()
 				}
 			}
 			if ferr != nil {

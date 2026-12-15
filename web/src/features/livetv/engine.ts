@@ -55,8 +55,10 @@ export const LIVE_HLS_CONFIG = {
   backBufferLength: 10,
   manifestLoadPolicy: {
     default: {
-      maxTimeToFirstByteMs: 10_000,
-      maxLoadTimeMs: 20_000,
+      // Above the server's longest cold start (a start point within 10 s, then the first segment
+      // within 10 s), so the player gets its answer (the playlist or 503 live_no_signal).
+      maxTimeToFirstByteMs: 25_000,
+      maxLoadTimeMs: 30_000,
       timeoutRetry: null,
       errorRetry: null,
     },

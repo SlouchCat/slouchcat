@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/compat"
+	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
 )
@@ -383,4 +384,71 @@ func TestHLSAbandonedPlaylist(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestHLSPlaylistAfterInputSilent guards point 5 of the analysis of 15 December 2026: the input of a
+// conversion delivers, then stays silent without ending. While its reception recovers (5.7) the
+// playlist keeps naming the last window, as a TS viewer keeps its still picture; once the reception
+// gives up as disturbed the playlist ends with 503 live_no_signal. A frozen window is never
+// served as 200 beyond the recovery of the reception.
+func TestHLSPlaylistAfterInputSilent(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		e := newEnv(t, false, WithCompat(run.start))
+		e.start()
+		ch := e.insertChannels(model.LiveSourceList, 3, 1, 1)[0]
+		silentFrom := make(chan time.Time, 1)
+		go func() {
+			// The first connection delivers 5 s, then nothing; the later ones never deliver.
+			w := <-e.pipe.conns
+			s := livetest.NewStream()
+			for range int(5 * time.Second / s.FrameDur) {
+				if _, err := w.Write(s.Next()); err != nil {
+					return
+				}
+				time.Sleep(s.FrameDur)
+			}
+			silentFrom <- time.Now()
+			for {
+				select {
+				case <-e.pipe.conns:
+				case <-t.Context().Done():
+					return
+				}
+			}
+		}()
+		viewer := viewerSession(1, 1, 10)
+		w, err := e.hlsCall(viewer, ch, "tab-1", "index.m3u8")
+		if err != nil || w.Code != http.StatusOK {
+			t.Fatalf("first playlist: %v", err)
+		}
+		silent := <-silentFrom
+		// The reception's longest way to «disturbed»: noDataTimeout for the first break, then one
+		// silent connection of noDataTimeout per wait of the ladder.
+		recovery := noDataTimeout
+		for _, d := range recoveryWaits {
+			recovery += d + noDataTimeout
+		}
+		var lastOK time.Time
+		for time.Since(silent) < 2*recovery {
+			time.Sleep(time.Second) // a reload per target duration keeps the browser a viewer
+			w, err = e.hlsCall(viewer, ch, "tab-1", "index.m3u8")
+			if err != nil {
+				break
+			}
+			if w.Code != http.StatusOK {
+				t.Fatalf("playlist %d without an error", w.Code)
+			}
+			lastOK = time.Now()
+		}
+		if !errors.Is(err, model.ErrLiveNoSignal) {
+			t.Fatalf("playlist after the input went silent: %v, want live_no_signal", err)
+		}
+		if lastOK.Sub(silent) > recovery+time.Second {
+			t.Fatalf("the frozen window was served %v after the input went silent, the recovery takes %v", lastOK.Sub(silent), recovery)
+		}
+		if lastOK.Sub(silent) < noDataTimeout {
+			t.Fatalf("the playlist ended %v after the input went silent, before the reception broke", lastOK.Sub(silent))
+		}
+	})
 }

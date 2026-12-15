@@ -112,12 +112,13 @@ func (s *Service) balance() {
 // input.
 func (s *Service) giveWayLocked(id int64, rc *reception) {
 	s.stopConversionLocked(id)
-	rc.stop()
+	rc.stopFor(endGaveWay)
 }
 
 // keepWarm brings the kept-warm channels in line with the catalog (7.2 point 2): per login at most
 // its slots minus one, none on a login with one slot (7.3), within the limit of warm channels. A channel that cannot start now (the slots, the hold after
-// a start, a final problem) is tried again by the next run, every keepWarmEvery.
+// a start, a final problem) is tried again by the next run, every keepWarmEvery; one whose last
+// reception ended disturbed is tried again quietly (5.7, reception.retryQuietly).
 func (s *Service) keepWarm() {
 	cat := s.cat.Load()
 	allowed := map[int64]bool{}
@@ -150,6 +151,8 @@ func (s *Service) keepWarm() {
 		if rt.refusedLocked(now) {
 			continue
 		}
+		src := s.sourceRTLocked(c.sourceID)
+		prev, prevAt, srcPrev, srcPrevAt := rt.problem, rt.problemAt, src.problem, src.problemAt
 		rc, err := s.startLocked(c, rt, forWarm)
 		if err != nil {
 			if !errors.Is(err, errSlotsBusy) && !errors.Is(err, errRestartHold) {
@@ -157,9 +160,26 @@ func (s *Service) keepWarm() {
 			}
 			continue
 		}
+		if prev != problemNone {
+			// The last reception ended disturbed and nobody watches: tried again quietly, once per
+			// run (5.7). The channel and its source stay disturbed with the problem until data
+			// arrives; a viewer who asks for it gets the whole ladder at once (attach).
+			rt.problem, rt.problemAt, src.problem, src.problemAt = prev, prevAt, srcPrev, srcPrevAt
+			rc.retryQuietly(prev, func() { s.retryRecovered(c.id, rt, c.sourceID) })
+		}
 		rc.setKept(true)
 		rc.start()
 	}
+}
+
+// retryRecovered clears the problem of a kept-warm channel whose quiet retry delivered data.
+func (s *Service) retryRecovered(channelID int64, rt *chanRT, sourceID int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.chans[channelID] == rt {
+		rt.problem = problemNone
+	}
+	s.sourceRTLocked(sourceID).problem = problemNone
 }
 
 // holdNeighbours keeps the channels next to ch warm while the viewer of ch watches it (7.2 point
