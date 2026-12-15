@@ -97,8 +97,11 @@ func (rt *chanRT) close() {
 // reload reads the sources and channels, replaces the catalog, configures the slots of the
 // logins and brings the receivers in line: a channel with a new address or User-Agent gets a new
 // receiver (the old one is closed and its reception ends, K31-S-12), a removed channel's receiver
-// is closed.
+// is closed. It runs on a context without the caller's cancellation: every caller has just
+// committed a change, and a request that ends after its commit (tab closed, connection lost) must
+// not leave the catalog at the old state (D9).
 func (s *Service) reload(ctx context.Context) error {
+	ctx = context.WithoutCancel(ctx)
 	s.reloadMu.Lock()
 	defer s.reloadMu.Unlock()
 	q := liveq.New(s.db.Read)
