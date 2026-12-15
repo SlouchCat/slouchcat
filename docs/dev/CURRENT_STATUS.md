@@ -24,7 +24,7 @@ Je Korrektur lokal grün: `go test ./internal/live/... -count=1` und `golangci-l
 `go test ./... -run '^TestSandbox'` (46 Tests) und `task web:check:fast`. Auf dev läuft seit dem 14. Dezember auf
 Marcos Wort der Multicast-Begleiter (`compose.multicast.yaml`).
 Offen aus der Abnahme: Die Wandlung für den Browser schneidet ein Segment je Bildgruppe (kurze Segmente, kurze
-Liste). Ein abgebrochener Abruf steht im Protokoll als `status=200`. Web und Android behandeln noch ein
+Liste). Web und Android behandeln noch ein
 409 `sandbox` von Fernsehen, das der Server nicht mehr sendet.
 Zweite Abnahme am 15. Dezember 2026 (Stand 1d7804349, `claude-fernsehen-paket-1-1d78043`): Zappen und Senderstart
 sind laut Marco deutlich schneller. Befund: Nach vier Sendern in 14 s meldete der Browser 409
@@ -38,6 +38,17 @@ Auf dev meldet ein bereitgehaltener Sender seit dem 14. Dezember abends jede Min
 Die Grenze der Wandlungen (K31-N-10) hatte in der Verwaltung kein Feld; es steht jetzt unter «Einstellungen»
 (Karte «Umwandlung für den Browser», 0 bis 16). Lokal grün: `task web:check:fast`, `task e2e:quick --
 admin-tv-channels.spec.ts`. Auf dev seither der Stand 072359f57 (`claude-fernsehen-paket-1-072359f`).
+Dritter Befund am 15. Dezember: Sender mit MPEG-2-Bild (RTL, SAT.1, ProSieben Schweiz) meldet der Browser als
+«Hier nicht abspielbar»; das ist der Stand bis Paket 9. Dazu bekam auf dev jeweils der zuletzt beigetretene
+Multicast-Empfang keine Daten (über Nacht einer von acht). Die Ursachensuche fand im Server keinen Auslöser; am
+besten passt eine Grenze von etwa sieben gleichzeitig gelieferten Gruppen im Netz, belegt ist sie nicht.
+Korrigiert (Stand 45f985c76, `claude-fernsehen-paket-1-45f985c`): Die Zeilen eines gestörten Multicast-Empfangs
+nennen `datagrams`, `foreign`, `queue_dropped`, `groups_open` und `groups_delivering`, und jedes Ende eines
+Empfangs steht mit `reason` und `delivered` im Protokoll. Ein bereitgehaltener Sender ohne Signal wird je Lauf
+einmal und still neu versucht (Konzept 5.7), statt mit sieben Beitritten je Minute. Der Browser wartet auf die
+erste Liste 25 s statt 10 s, damit die Antwort des Servers (bis 20 s) ankommt. Ein Abruf, den das Gerät
+abbrach, steht im Protokoll als `status=499` statt 200. Lokal grün: `go test ./internal/live/...
+./internal/api/...`, `task server:lint`, `task web:check:fast`.
 Vor dem Einspielen lokal grün auf diesem Stand: `task gen:check`, `task server:check:fast`, `task server:lint`,
 `task web:check:fast`, `task android:check:fast` (alle mit `BASE=ea35df682`); kein `task ci`.
 
