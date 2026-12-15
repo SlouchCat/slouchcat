@@ -564,6 +564,11 @@ var adminRegistry = map[string]adminCall{
 		body: `{"name":"Kino"}`, ownerStatus: http.StatusNotFound},
 	"deleteLiveGroup": {contract: "DELETE /admin/live/groups/{groupId}", path: "/admin/live/groups/9999",
 		ownerStatus: http.StatusNotFound},
+	// Package 12: an unknown group answers 404.
+	"listLiveGroupChannels": {contract: "GET /admin/live/groups/{groupId}/channels", path: "/admin/live/groups/9999/channels",
+		ownerStatus: http.StatusNotFound},
+	"placeLiveGroupChannels": {contract: "POST /admin/live/groups/{groupId}/channels", path: "/admin/live/groups/9999/channels",
+		body: `{"channelIds":[1]}`, ownerStatus: http.StatusNotFound},
 	// An unknown channel has no logo (404 not_found), whatever the rights of the profile.
 	"getAdminLiveChannelLogo": {contract: "GET /admin/live/channels/{channelId}/logo", path: "/admin/live/channels/9999/logo",
 		ownerStatus: http.StatusNotFound},

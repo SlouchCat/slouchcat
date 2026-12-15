@@ -6617,6 +6617,12 @@ export interface paths {
          *     administration (`listLiveGroups`). Each channel names its groups in `groupIds` (a channel may be in
          *     several or none); `groups` names, in the order of the administration, only the groups with at least
          *     one channel of this answer, so no group name gives away a channel left out here.
+         *
+         *     Since contract 1.59.0 (concept 31 package 12, section 9.3): each group lists its channels of this
+         *     answer in `channelIds`, in the order the administrator gave the group; zapping within a group
+         *     follows it, «Alle» and «Favoriten» stay ordered by number. A group the administrator hid is
+         *     missing in `groups` and in every `groupIds`; a channel only in hidden groups is off and missing
+         *     here.
          */
         get: operations["listLiveChannels"];
         put?: never;
@@ -7151,6 +7157,9 @@ export interface paths {
          *     Since contract 1.59.0 (concept 31 package 10): `addGroupId` puts every channel into the group too,
          *     `removeGroupId` takes them out of it; `updated` counts the channels whose groups changed as well.
          *     An unknown group answers 404 `not_found` and nothing changes.
+         *
+         *     Since contract 1.59.0 (concept 31 package 12): `addGroupId` puts the channels new to the group at
+         *     its end, by number. A channel left without effect ends its streams and pauses at once.
          */
         patch: operations["updateLiveChannels"];
         trace?: never;
@@ -7176,6 +7185,10 @@ export interface paths {
          *
          *     Since contract 1.59.0 (concept 31 package 10): `groupIds` replaces the groups of the channel; an
          *     unknown group answers 404 `not_found`. A sync never changes them again.
+         *
+         *     Since contract 1.59.0 (concept 31 package 12): a group the channel stays in keeps its place there;
+         *     a new group takes it at its end. Whatever leaves a channel without effect (switched off, in hidden
+         *     groups only) ends its streams, conversions, keeping warm and pauses at once.
          */
         patch: operations["updateLiveChannel"];
         trace?: never;
@@ -7318,11 +7331,48 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Rename a TV channel group (contract 1.59.0)
+         * Rename or hide a TV channel group (contract 1.59.0)
          * @description Since contract 1.59.0 (concept 31 package 10, section 11.6). New channels of the same group in the
          *     source still go into the renamed group.
+         *
+         *     Since contract 1.59.0 (concept 31 package 12): `hidden` hides the group from the viewers; its
+         *     channels are off while they are in no group that is shown (their own switch stays as it is), and
+         *     their streams and pauses end at once. Showing the group again restores them. At least one of
+         *     `name` and `hidden` (422 `validation_failed`, field `name`, code `required`).
          */
         patch: operations["updateLiveGroup"];
+        trace?: never;
+    };
+    "/admin/live/groups/{groupId}/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The channels of a TV channel group in its order (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 12, section 11.6). Every channel of the group, also the
+         *     disabled and the missing ones, in the order the administrator gave the group. An unknown group
+         *     answers 404 `not_found`.
+         */
+        get: operations["listLiveGroupChannels"];
+        put?: never;
+        /**
+         * Place TV channels in a group (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 12, section 11.6). Puts the channels of `channelIds`,
+         *     in that order, in front of `beforeChannelId`, or at the end of the group without it. A channel
+         *     already in the group moves to the place. With `fromGroupId` the channels leave that group in the
+         *     same step (a move between two groups); `fromGroupId` = `groupId` or no `fromGroupId` keeps
+         *     them in their other groups (ordering, adding). Unknown channel ids are skipped. Taking a channel
+         *     out of a group stays `updateLiveChannels` `removeGroupId`. A channel left without effect ends its
+         *     streams and pauses at once.
+         */
+        post: operations["placeLiveGroupChannels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/admin/live/settings": {
@@ -15156,6 +15206,11 @@ export interface components {
             /** Format: int64 */
             id: number;
             name: string;
+            /**
+             * @description Since contract 1.59.0 (concept 31 package 12). The channels of `LiveChannelList.channels` in
+             *     this group, in the order the administrator gave it; zapping within the group follows it.
+             */
+            channelIds: number[];
         };
         /**
          * @description Since contract 1.59.0 (concept 31 package 3, sections 9.2 and 9.4). Why the channel cannot play
@@ -15491,7 +15546,13 @@ export interface components {
             number: number;
             /** @description Since contract 1.59.0 (concept 31 package 10). The groups of the channel (`LiveAdminGroup.id`); empty without a group. */
             groupIds: number[];
+            /** @description The own switch of the channel. */
             enabled: boolean;
+            /**
+             * @description Since contract 1.59.0 (concept 31 package 12). The own switch is on, but every group of the
+             *     channel is hidden, so it is off for the viewers.
+             */
+            groupHidden: boolean;
             keepWarm: boolean;
             unplayable?: components["schemas"]["LiveUnplayable"];
             /**
@@ -15548,6 +15609,11 @@ export interface components {
             name: string;
             /** @description The channels in the group, also the disabled and the missing ones. */
             channelCount: number;
+            /**
+             * @description Since contract 1.59.0 (concept 31 package 12). Hidden from the viewers; its channels are off
+             *     while they are in no group that is shown.
+             */
+            hidden: boolean;
         };
         LiveGroupList: {
             /** @description Every group, in the order of the administration. */
@@ -15557,9 +15623,31 @@ export interface components {
             /** @description Unique without regard to case; surrounding spaces are dropped. */
             name: string;
         };
+        /**
+         * @description Partial update; only sent fields change, at least one of them (since contract 1.59.0, concept 31
+         *     package 12).
+         */
         LiveGroupUpdate: {
             /** @description Unique without regard to case; surrounding spaces are dropped. */
-            name: string;
+            name?: string;
+            /** @description Since contract 1.59.0 (concept 31 package 12). Hides the group from the viewers or shows it again. */
+            hidden?: boolean;
+        };
+        /** @description Since contract 1.59.0 (concept 31 package 12). Channels to place in a group (`placeLiveGroupChannels`). */
+        LiveGroupPlace: {
+            /** @description The channels in the order they take; a repeat counts once. */
+            channelIds: number[];
+            /**
+             * Format: int64
+             * @description A channel of the group the channels go in front of; absent = at the end. When it is one of
+             *     `channelIds`, the channels go in front of the next channel of the group that is not.
+             */
+            beforeChannelId?: number;
+            /**
+             * Format: int64
+             * @description The group the channels leave in the same step (a move); equal to the group = ordering.
+             */
+            fromGroupId?: number;
         };
         LiveGroupOrder: {
             groupIds: number[];
@@ -29809,7 +29897,9 @@ export interface operations {
                 q?: string;
                 /**
                  * @description `enabled`, `disabled`, `missing` (missing in the source), `unplayable`, `keep_warm`, `no_guide`
-                 *     (no programme data mapped), `guide_suggested` (a mapping waits for a decision).
+                 *     (no programme data mapped), `guide_suggested` (a mapping waits for a decision). Since contract
+                 *     1.59.0 (concept 31 package 12) `enabled` and `disabled` mean in effect: switched on, not missing
+                 *     and not only in hidden groups.
                  */
                 filter?: "enabled" | "disabled" | "missing" | "unplayable" | "keep_warm" | "no_guide" | "guide_suggested";
             };
@@ -30111,7 +30201,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The renamed group. */
+            /** @description The changed group. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -30124,6 +30214,80 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveAdminNotFound"];
             422: components["responses"]["LiveGroupInvalid"];
+        };
+    };
+    listLiveGroupChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
+                groupId: components["parameters"]["LiveGroupID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channels of the group. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveAdminChannelList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+        };
+    };
+    placeLiveGroupChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
+                groupId: components["parameters"]["LiveGroupID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveGroupPlace"];
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description The group or `fromGroupId` is unknown (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `channelIds` is empty or too long (`validation_failed`, field `channelIds`), or
+             *     `beforeChannelId` is not in the group (`validation_failed`, field `beforeChannelId`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getLiveSettings: {
