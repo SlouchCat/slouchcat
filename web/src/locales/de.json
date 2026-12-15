@@ -7205,6 +7205,14 @@
         "lingerRange": "Eine ganze Zahl von 0 bis 300.",
         "maxWarmHelp": "Bereitgehaltene Sender und Sender im Nachlauf zählen zusammen. Braucht ein Zuschauer einen Empfangsplatz, weichen sie. Vorgabe 8.",
         "maxWarmRange": "Eine ganze Zahl von 0 bis 64.",
+        "zapping": "Schnelles Zappen",
+        "zappingHelp": "Diese Nachbarn des laufenden Senders empfängt der Server im Voraus, damit das Umschalten zu ihnen schnell geht. Jeder belegt einen Empfangsplatz und zählt zu «Sender ohne Zuschauer». Gilt für alle Geräte, ab dem nächsten Senderwechsel.",
+        "zappingLevels": {
+          "off": "Aus",
+          "next": "Nur nächster Sender der Liste",
+          "direction": "Nächster Sender in Zapprichtung",
+          "both": "Nächster und vorheriger Sender"
+        },
         "conversionsCard": "Umwandlung für den Browser",
         "maxConversions": "Umwandlungen für den Browser, höchstens",
         "maxConversionsHelp": "So viele Sender wandelt der Server gleichzeitig für Browser um. Jede Umwandlung ist ein eigener Prozess und kostet Rechenleistung. Eine Umwandlung ohne Zuschauer weicht einem Zuschauer. Vorgabe 4.",

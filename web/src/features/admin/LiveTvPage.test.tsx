@@ -76,6 +76,7 @@ const settings: LiveSettings = {
   maxWarm: 8,
   maxConversions: 4,
   homeNetworks: [],
+  zapping: 'both',
 };
 
 const routes = (extra: Routes = {}): Routes => ({
@@ -331,6 +332,112 @@ describe('admin live TV (concept 31 package 1)', () => {
     expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ maxConversions: 0 });
     // The field shows what the server returned.
     expect(conversions).toHaveValue('0');
+  });
+
+  describe('«Schnelles Zappen» in «Einstellungen» (owner, 15.12.2026)', () => {
+    const levels = [
+      ['off', 'Aus'],
+      ['next', 'Nur nächster Sender der Liste'],
+      ['direction', 'Nächster Sender in Zapprichtung'],
+      ['both', 'Nächster und vorheriger Sender'],
+    ] as const;
+
+    it('shows the stored level first in «Empfang ohne Zuschauer», with its help', async () => {
+      mockApi(routes({ 'GET /admin/live/settings': () => json({ ...settings, zapping: 'next' }) }));
+      renderApp('/admin/tv?tab=einstellungen');
+      const select = await screen.findByRole('combobox', { name: 'Schnelles Zappen' });
+      expect(select).toHaveValue('next');
+      expect(
+        within(select)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(levels.map(([, label]) => label));
+      expect(screen.getByRole('group', { name: 'Schnelles Zappen' })).toHaveAccessibleDescription(
+        /^Diese Nachbarn des laufenden Senders empfängt der Server im Voraus/,
+      );
+      // The first row of the card, before «Nachlauf».
+      const rows = screen
+        .getAllByRole('group')
+        .map((group) => group.getAttribute('aria-labelledby'))
+        .map((id) => (id ? document.getElementById(id)?.textContent : null))
+        .filter(Boolean);
+      expect(rows.indexOf('Schnelles Zappen')).toBe(rows.indexOf('Nachlauf in Sekunden') - 1);
+    });
+
+    it.each(levels)('saves the level %s alone', async (level, label) => {
+      // Each level is chosen from another stored one.
+      const stored = level === 'both' ? 'off' : 'both';
+      const { calls } = mockApi(
+        routes({
+          'GET /admin/live/settings': () => json({ ...settings, zapping: stored }),
+          'PATCH /admin/live/settings': (call) => json({ ...settings, ...(call.body as object) }),
+        }),
+      );
+      renderApp('/admin/tv?tab=einstellungen');
+      const user = userEvent.setup();
+      const select = await screen.findByRole('combobox', { name: 'Schnelles Zappen' });
+      expect(select).toHaveValue(stored);
+      await user.selectOptions(select, label);
+      await user.click(screen.getByRole('button', { name: 'Speichern' }));
+      expect(await screen.findByText('Die Einstellungen sind gespeichert.')).toBeInTheDocument();
+      expect(calls.filter((call) => call.method === 'PATCH').map((call) => call.body)).toEqual([
+        { zapping: level },
+      ]);
+      expect(select).toHaveValue(level);
+    });
+
+    it('sends no zapping when it is unchanged, and «Verwerfen» restores it', async () => {
+      const { calls } = mockApi(
+        routes({
+          'GET /admin/live/settings': () => json({ ...settings, zapping: 'direction' }),
+          'PATCH /admin/live/settings': (call) =>
+            json({ ...settings, zapping: 'direction', ...(call.body as object) }),
+        }),
+      );
+      renderApp('/admin/tv?tab=einstellungen');
+      const user = userEvent.setup();
+      const select = await screen.findByRole('combobox', { name: 'Schnelles Zappen' });
+      await user.selectOptions(select, 'Aus');
+      expect(select).toHaveValue('off');
+      await user.click(screen.getByRole('button', { name: 'Verwerfen' }));
+      expect(select).toHaveValue('direction');
+      // Chosen and chosen back: nothing is dirty.
+      await user.selectOptions(select, 'Aus');
+      await user.selectOptions(select, 'Nächster Sender in Zapprichtung');
+      expect(screen.queryByRole('button', { name: 'Verwerfen' })).toBeNull();
+      const linger = screen.getByRole('textbox', { name: 'Nachlauf in Sekunden' });
+      await user.clear(linger);
+      await user.type(linger, '90');
+      await user.click(screen.getByRole('button', { name: 'Speichern' }));
+      expect(await screen.findByText('Die Einstellungen sind gespeichert.')).toBeInTheDocument();
+      expect(calls.filter((call) => call.method === 'PATCH').map((call) => call.body)).toEqual([
+        { lingerSeconds: 90 },
+      ]);
+    });
+
+    it('shows a refusal of the level at its field until it changes', async () => {
+      mockApi(
+        routes({
+          'PATCH /admin/live/settings': () =>
+            problem(422, 'validation_failed', {
+              errors: [{ field: 'zapping', code: 'invalid_value' }],
+            }),
+        }),
+      );
+      renderApp('/admin/tv?tab=einstellungen');
+      const user = userEvent.setup();
+      const select = await screen.findByRole('combobox', { name: 'Schnelles Zappen' });
+      await user.selectOptions(select, 'Aus');
+      await user.click(screen.getByRole('button', { name: 'Speichern' }));
+      const row = screen.getByRole('group', { name: 'Schnelles Zappen' });
+      const refusal = 'Bitte prüfe die markierten Felder.';
+      expect(await within(row).findByText(refusal)).toBeVisible();
+      // At the field, not as a notice below the save bar.
+      expect(screen.getAllByText(refusal)).toHaveLength(1);
+      expect(select).toHaveValue('off');
+      await user.selectOptions(select, 'Nur nächster Sender der Liste');
+      await waitFor(() => expect(within(row).queryByText(refusal)).toBeNull());
+    });
   });
 
   describe('«Empfangsplätze» in «Einstellungen» (owner, 15.12.2026)', () => {

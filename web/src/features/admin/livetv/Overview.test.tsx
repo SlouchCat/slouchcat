@@ -74,6 +74,7 @@ const settings: LiveSettings = {
   maxWarm: 8,
   maxConversions: 2,
   homeNetworks: [],
+  zapping: 'both',
 };
 
 const routes = (extra: Routes = {}): Routes => ({

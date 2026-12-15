@@ -11,6 +11,7 @@ export type LiveSourceCreate = components['schemas']['LiveSourceCreate'];
 export type LiveSourceUpdate = components['schemas']['LiveSourceUpdate'];
 export type LiveAdminChannel = components['schemas']['LiveAdminChannel'];
 export type LiveSettings = components['schemas']['LiveSettings'];
+export type LiveZapping = components['schemas']['LiveZapping'];
 
 /** The narrowing of `listLiveAdminChannels`: source, search text, filter. */
 export type LiveChannelFilter = NonNullable<
