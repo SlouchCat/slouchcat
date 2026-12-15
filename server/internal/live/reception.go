@@ -811,6 +811,7 @@ func (f *feeder) packet(pkt []byte) {
 		r.setTablesLocked(f.checker.Tables())
 		if nf := f.checker.Formats(); f.formats == nil || !slices.Equal(nf, f.formats) {
 			f.formats, f.learned = nf, true
+			r.formats = nf
 		}
 	}
 	if !res.Pass() {
@@ -820,6 +821,7 @@ func (f *feeder) packet(pkt []byte) {
 	f.passed++
 	if res.RAP != ts.RAPNone {
 		r.markRAPLocked(res.RAPBack, res.RAP)
+		r.scan = scanOf(f.checker.Interlaced()) // before the viewers wake (feed notifies them)
 		f.started = true
 	}
 }

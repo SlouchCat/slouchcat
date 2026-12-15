@@ -29,8 +29,9 @@ func (e *env) hlsCall(session model.Session, channelID int64, player, what strin
 	}
 	w := httptest.NewRecorder()
 	var err error
+	name, _, _ := strings.Cut(what, "?") // index.m3u8?codecs=… carries the query of the browser
 	switch {
-	case what == "index.m3u8":
+	case name == "index.m3u8":
 		err = e.s.ServeHLSPlaylist(w, r, session, channelID)
 	case strings.HasPrefix(what, "init/"):
 		gen, _ := strconv.Atoi(strings.TrimPrefix(what, "init/"))
@@ -146,8 +147,8 @@ func TestHLSBrowser(t *testing.T) {
 	})
 }
 
-// TestHLSRefusals: a picture no browser decodes is 415 and the limit of conversions 409, both
-// before any reception; a newer playlist of the player on another channel ends the first (6.4).
+// TestHLSRefusals: on a server without the encoding variant a picture no browser decodes is 415
+// (with it, TestHLSPictureMPEG2), and the limit of conversions 409, both before any reception; a newer playlist of the player on another channel ends the first (6.4).
 // The limit of requests per player is TestHLSPlaylistReloads.
 func TestHLSRefusals(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

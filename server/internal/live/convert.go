@@ -225,49 +225,139 @@ func (s *Service) startConversionLocked(ch *channel, pic picture) *conversion {
 	return cv
 }
 
+// neighbourPick decides the variant of a neighbour's conversion for the viewer that holds it, on
+// the same information as for the viewer's own channel (the neighbour's formats and the interlace
+// of its reception): pic with hold true holds that variant, hold false none; wait true means it
+// cannot be decided before the neighbour's reception reached its first access point.
+type neighbourPick func(formats []string, sc scan) (pic picture, hold, wait bool)
+
 // holdConversions keeps the conversions of the neighbours a viewer of the form «Kompatibel» holds
-// warm (5.5 «Nachbarn», only multicast channels, see holdNeighbours) running, within the limit of
+// warm (5.5 «Nachbarn», only multicast channels, see holdNeighbours) running, each in the variant
+// pick gives for this viewer (decision «Vorladen» of 15 December 2026), within the limit of
 // conversions: zapping in the browser need not start a process at every step. A neighbour starts
 // only in a free place and pushes nothing out; it is held without a viewer (reception.hold), so it
-// gives way to a viewer first (7.2). The returned function gives them back.
-func (s *Service) holdConversions(ch *channel, ids []int64) func() {
+// gives way to a viewer first (7.2). A neighbour whose variant waits for the first access point
+// of its reception is decided by a goroutine once it has one (holdWhenKnown), never guessed; such
+// neighbours take a free place in the order they reach it. The returned function gives them back
+// and ends the waiting.
+func (s *Service) holdConversions(ch *channel, ids []int64, pick neighbourPick) func() {
 	if !isMulticastAddress(ch.address) {
 		return func() {}
 	}
-	var held []*reception
+	h := &convHolds{done: make(chan struct{})}
 	s.mu.Lock()
 	for _, id := range ids {
-		n := s.channelOf(id)
-		if n == nil || s.recs[id] == nil {
+		n, rc := s.channelOf(id), s.recs[id]
+		if n == nil || rc == nil {
 			s.log.Debug("live neighbour conversion not held", "channel_id", id, "reason", "not_warm")
 			continue
 		}
-		if pictureOf(s.formatsLocked(n)) == "mpeg2" {
-			continue // no browser decodes it (11.4): by design, not a fault
-		}
-		cv, fresh := s.convs[convKey{id, pictureCopied}], false
-		if cv == nil {
-			if s.convertibleLocked(n, pictureCopied, false) != nil {
-				s.log.Debug("live neighbour conversion not held", "channel_id", id, "reason", "conversions_busy")
-				continue
-			}
-			cv, fresh = s.startConversionLocked(n, pictureCopied), true
-		}
-		if cv.rc.hold() {
-			held = append(held, cv.rc)
-		}
-		if fresh {
-			cv.rc.start()
+		if s.holdConversionLocked(n, rc, pick, h) {
+			go s.holdWhenKnown(n, rc, pick, h)
 		}
 	}
 	s.mu.Unlock()
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			for _, rc := range held {
-				rc.unhold()
-			}
-		})
+	return h.release
+}
+
+// holdConversionLocked holds the conversion of neighbour n (reception rc) in the variant pick
+// gives, starting it in a free place; true when the variant must wait for the first access point.
+func (s *Service) holdConversionLocked(n *channel, rc *reception, pick neighbourPick, h *convHolds) bool {
+	pic, hold, wait := pick(s.mediaLocked(n, rc))
+	switch {
+	case wait:
+		return true
+	case !hold, h.isReleased():
+		return false // a picture the viewer gets no conversion of (11.4): by design, not a fault
+	}
+	cv, fresh := s.convs[convKey{n.id, pic}], false
+	if cv == nil {
+		if s.convertibleLocked(n, pic, false) != nil {
+			s.log.Debug("live neighbour conversion not held", "channel_id", n.id, "picture", pic.String(), "reason", "conversions_busy")
+			return false
+		}
+		cv, fresh = s.startConversionLocked(n, pic), true
+	}
+	if cv.rc.hold() && !h.add(cv.rc) {
+		// Given back meanwhile. A second reception has no onIdle, so unhold takes no lock of the
+		// service.
+		cv.rc.unhold()
+	}
+	if fresh {
+		cv.rc.start()
+	}
+	return false
+}
+
+// holdWhenKnown decides the variant of neighbour n once its reception rc published its first
+// access point (or the formats that make waiting needless), then holds it as holdConversionLocked
+// does. It ends when the hold is given back, the reception ends or the service stops.
+func (s *Service) holdWhenKnown(n *channel, rc *reception, pick neighbourPick, h *convHolds) {
+	for {
+		rc.ring.mu.RLock()
+		ended, changed := rc.ring.ended, rc.ring.changed
+		rc.ring.mu.RUnlock()
+		if ended {
+			return
+		}
+		s.mu.Lock()
+		if s.stopped || s.recs[n.id] != rc {
+			s.mu.Unlock()
+			return
+		}
+		later := s.holdConversionLocked(n, rc, pick, h)
+		s.mu.Unlock()
+		if !later {
+			return
+		}
+		select {
+		case <-changed:
+		case <-h.done:
+			return
+		}
+	}
+}
+
+// convHolds are the neighbour conversions one viewer holds (holdConversions).
+type convHolds struct {
+	done chan struct{} // closed by release: the waiting decisions end
+
+	mu       sync.Mutex
+	held     []*reception
+	released bool
+}
+
+// add records a hold; false when the holds were given back already (the caller gives it back).
+func (h *convHolds) add(rc *reception) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.released {
+		return false
+	}
+	h.held = append(h.held, rc)
+	return true
+}
+
+func (h *convHolds) isReleased() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.released
+}
+
+// release gives every hold back, once.
+func (h *convHolds) release() {
+	h.mu.Lock()
+	if h.released {
+		h.mu.Unlock()
+		return
+	}
+	h.released = true
+	held := h.held
+	h.held = nil
+	h.mu.Unlock()
+	close(h.done)
+	for _, rc := range held {
+		rc.unhold()
 	}
 }
 

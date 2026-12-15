@@ -67,7 +67,8 @@ func (e *env) insertMulticastList(slots int, formats []string) []int64 {
 // groups (a source of the kind multicast has a single channel and so no neighbours). A browser
 // on channel 5 keeps 4 and 6 warm with their conversions; stepping to 6 then needs no new
 // reception and no new conversion process for 6. Channel 7 has an MPEG-2 picture: its reception
-// is held, no conversion starts for it. All of it right after a start: the multicast channels of
+// is held, no conversion starts for it on a server without the encoding variant (with it,
+// TestHLSPictureNeighbours). All of it right after a start: the multicast channels of
 // the list are a multicast login without the hold of a provider login (5.6).
 func TestHLSNeighboursMulticastList(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {

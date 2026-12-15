@@ -113,7 +113,9 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 			return ended(r, ctx, err)
 		}
 		defer cv.close()
-		defer s.holdConversions(ch, neighboursOf(r, cameFrom))()
+		defer s.holdConversions(ch, neighboursOf(r, cameFrom), func(formats []string, _ scan) (picture, bool, bool) {
+			return pictureCopied, pictureOf(formats) != "mpeg2", false
+		})()
 		if err := cv.waitStart(ctx); err != nil {
 			return ended(r, ctx, model.ErrLiveNoSignal)
 		}

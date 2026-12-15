@@ -74,6 +74,48 @@ func pickForm(device []string, has bool, channel []string) (form, error) {
 	return 0, model.ErrLiveNotPlayable
 }
 
+// browserPicture decides the variant of the conversion a browser gets (21.3 B, decisions of 15
+// December 2026): an MPEG-2 picture is always encoded anew, HEVC when the browser does not name
+// hevc, H.264 when the reception knows the picture is interlaced; everything else is copied. A
+// picture that needs encoding when the server cannot encode is model.ErrLiveNotPlayable, except
+// interlaced H.264, which is then copied as before.
+func browserPicture(formats []string, sc scan, hevc, canEncode bool) (picture, error) {
+	switch pictureOf(formats) {
+	case "mpeg2":
+		if canEncode {
+			return pictureEncoded, nil
+		}
+		return 0, model.ErrLiveNotPlayable
+	case "hevc":
+		switch {
+		case hevc:
+			return pictureCopied, nil
+		case canEncode:
+			return pictureEncoded, nil
+		}
+		return 0, model.ErrLiveNotPlayable
+	case "h264":
+		if canEncode && sc == scanInterlaced {
+			return pictureEncoded, nil
+		}
+	}
+	return pictureCopied, nil
+}
+
+// mediaLocked returns what a viewer's choice of the variant rests on for channel c with reception
+// rc (nil: none): the formats the reception published, else the learned or stored ones, and the
+// reception's interlace (scanNone without a reception or before its first access point).
+func (s *Service) mediaLocked(c *channel, rc *reception) ([]string, scan) {
+	if rc == nil {
+		return s.formatsLocked(c), scanNone
+	}
+	formats, sc := rc.ring.media()
+	if formats == nil {
+		formats = s.formatsLocked(c)
+	}
+	return formats, sc
+}
+
 // formatsLocked returns the formats of a channel: learned since the catalog was loaded, else
 // those the catalog read; nil when unknown.
 func (s *Service) formatsLocked(c *channel) []string {

@@ -90,6 +90,9 @@ type env struct {
 	watch *fakeWatch
 	// sound, if not 0, is the stream type of the sound of the channels feed sends (AAC otherwise).
 	sound uint8
+	// picture, if not nil, changes the picture of the channels feed sends (H.264 with an SPS that
+	// leaves interlace unknown otherwise).
+	picture func(*livetest.Stream)
 }
 
 func newEnv(t *testing.T, real bool, opts ...Option) *env {
@@ -259,7 +262,7 @@ func (e *env) feed() {
 		for {
 			select {
 			case w := <-e.pipe.conns:
-				go feedStream(ctx, w, e.sound)
+				go feedStream(ctx, w, e.sound, e.picture)
 			case <-ctx.Done():
 				return
 			}
@@ -268,13 +271,17 @@ func (e *env) feed() {
 }
 
 // feedUntilClosed feeds w until the reception closes it or the test ends.
-func feedUntilClosed(ctx context.Context, w *io.PipeWriter) { feedStream(ctx, w, 0) }
+func feedUntilClosed(ctx context.Context, w *io.PipeWriter) { feedStream(ctx, w, 0, nil) }
 
-// feedStream is feedUntilClosed with the stream type of the sound (0: AAC).
-func feedStream(ctx context.Context, w *io.PipeWriter, sound uint8) {
+// feedStream is feedUntilClosed with the stream type of the sound (0: AAC) and a change of the
+// picture (nil: none).
+func feedStream(ctx context.Context, w *io.PipeWriter, sound uint8, picture func(*livetest.Stream)) {
 	s := livetest.NewStream()
 	if sound != 0 {
 		s.PMT.Streams[1].Type = sound
+	}
+	if picture != nil {
+		picture(s)
 	}
 	t := time.NewTicker(s.FrameDur)
 	defer t.Stop()
