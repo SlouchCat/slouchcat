@@ -42,8 +42,13 @@ func requestIDFrom(ctx context.Context) string {
 	return id
 }
 
+// statusClientGone is the status the request log names for a request whose client went before any
+// status was written (the convention of nginx): nothing was answered, so it is no 200.
+const statusClientGone = 499
+
 // requestLog logs one line per request. The query string is a separate attribute, so the
-// redacting handler masks secret parameters (api_key, st); it is never part of "path".
+// redacting handler masks secret parameters (api_key, st); it is never part of "path". A request
+// the client abandoned before an answer logs status 499.
 func requestLog(log *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -51,7 +56,10 @@ func requestLog(log *slog.Logger) func(http.Handler) http.Handler {
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 			next.ServeHTTP(ww, r)
 			status := ww.Status()
-			if status == 0 {
+			switch {
+			case status == 0 && r.Context().Err() != nil:
+				status = statusClientGone
+			case status == 0:
 				status = http.StatusOK
 			}
 			attrs := []slog.Attr{

@@ -49,3 +49,56 @@ func TestRequestLogQuietsStopWatch(t *testing.T) {
 		}
 	}
 }
+
+// statusRecorder keeps the status of every "http request" record.
+type statusRecorder struct {
+	mu       sync.Mutex
+	statuses []int64
+}
+
+func (l *statusRecorder) Enabled(context.Context, slog.Level) bool { return true }
+func (l *statusRecorder) Handle(_ context.Context, r slog.Record) error {
+	r.Attrs(func(a slog.Attr) bool {
+		if a.Key == "status" {
+			l.mu.Lock()
+			l.statuses = append(l.statuses, a.Value.Int64())
+			l.mu.Unlock()
+		}
+		return true
+	})
+	return nil
+}
+func (l *statusRecorder) WithAttrs([]slog.Attr) slog.Handler { return l }
+func (l *statusRecorder) WithGroup(string) slog.Handler      { return l }
+
+// A request the client abandoned before any status was written logs 499, not 200; an answer that
+// was written keeps its status, and a handler that writes nothing for a client that stays is 200.
+func TestRequestLogTellsAbandonedFromAnswered(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		gone   bool
+		status int // 0: the handler writes nothing
+		want   int64
+	}{
+		{"abandoned before an answer", true, 0, 499},
+		{"answered, then the client went", true, http.StatusServiceUnavailable, http.StatusServiceUnavailable},
+		{"answered 200, then the client went", true, http.StatusOK, http.StatusOK},
+		{"nothing written, client stays", false, 0, http.StatusOK},
+	} {
+		rec := &statusRecorder{}
+		h := requestLog(slog.New(rec))(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			if tc.status != 0 {
+				w.WriteHeader(tc.status)
+			}
+		}))
+		ctx, cancel := context.WithCancel(t.Context())
+		if tc.gone {
+			cancel()
+		}
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, http.MethodGet, BasePath+"/live/channels/1/hls/index.m3u8", nil))
+		cancel()
+		if len(rec.statuses) != 1 || rec.statuses[0] != tc.want {
+			t.Errorf("%s: statuses %v, want %d", tc.name, rec.statuses, tc.want)
+		}
+	}
+}
