@@ -49,6 +49,21 @@ einmal und still neu versucht (Konzept 5.7), statt mit sieben Beitritten je Minu
 erste Liste 25 s statt 10 s, damit die Antwort des Servers (bis 20 s) ankommt. Ein Abruf, den das Gerät
 abbrach, steht im Protokoll als `status=499` statt 200. Lokal grün: `go test ./internal/live/...
 ./internal/api/...`, `task server:lint`, `task web:check:fast`.
+Das Protokoll von dev belegte danach zweimal, dass das Netz von acht beigetretenen Gruppen sieben liefert
+(`datagrams=0 foreign=0 groups_open=8 groups_delivering=7`); wo die Grenze sitzt (Router, Anbieter, Switch), ist
+offen. Marco setzte die «Plätze» der Quelle auf 7.
+Vierter Befund am 15. Dezember: Zappen wieder langsam, die Nachbarsender liefen nie vor. Ursache: Die Regel
+prüfte die Art der Quelle (`multicast`) statt die Adresse des Senders; eine echte Multicast-Installation ist
+aber eine Liste mit `udp://`-Einträgen. Korrigiert (0a02aa9bd, Stand 294a45bca): Nachbarn und ihre Wandlungen
+richten sich nach der Adresse, und Debug-Zeilen nennen, warum ein Nachbar nicht gehalten wird. Dazu
+(0eee0a9ae, Stand 7be17e1da, `claude-fernsehen-paket-1-7be17e1`): Die Multicast-Sender einer Liste sind ein
+eigener Zugang ohne Anbieterlimit: Vorgabe 8 Plätze, keine Sperre nach dem Start, Aufbau nebeneinander; eine
+eingetragene Zahl begrenzt weiter (bei einer gemischten Liste beide Arten zusammen). Geprüft mit Tests in der
+Form von Marcos Quelle, nicht an der Quelle selbst.
+**Paket 9 (Bild-Umwandlung) ist auf Marcos Wort vom 15. Dezember vorgezogen und im Bau** (Entscheidungsprotokoll,
+zwei Zeilen vom 15. Dezember): für Browser MPEG-2, HEVC ohne Decoder und H.264 mit Zeilensprung; Nachbarn mit
+neu kodierter Fassung werden vorgeladen; das Handy bekommt sie, wenn es das Bildformat nicht meldet; der
+Fernseher bleibt unberührt.
 Vor dem Einspielen lokal grün auf diesem Stand: `task gen:check`, `task server:check:fast`, `task server:lint`,
 `task web:check:fast`, `task android:check:fast` (alle mit `BASE=ea35df682`); kein `task ci`.
 
