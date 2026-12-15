@@ -376,7 +376,7 @@ private fun Overlay(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
         titles = {
             Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalAlignment = Alignment.CenterVertically) {
                 Text(channel.number.toString(), style = TvType.h1, color = c.tx2, maxLines = 1)
-                LiveLogo(logo(channel), LOGO_SIZE)
+                LiveLogo(logo(channel), LOGO_HEIGHT, maxWidth = LOGO_MAX_WIDTH)
                 Text(channel.name, style = TvType.h1, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).semantics { heading() })
                 if (live.behind) {
                     TvBadge(stringResource(R.string.liveTv_behindLive, timecode(live.behindMs)))
@@ -608,8 +608,9 @@ internal val DIGITS = mapOf(
 /** The overlay stays this long from the first picture (11.5). */
 const val OVERLAY_MS = 4_000L
 
-/** The logo beside the name in the title (mockup 31 `.ta-logo`). */
-private val LOGO_SIZE = 36.dp
+/** The channel logo in the title (mockup 31 `.ta-logo`): this high, as wide as it is up to the maximum (owner, 16 December 2026: «deutlich grösser»). */
+private val LOGO_HEIGHT = 56.dp
+private val LOGO_MAX_WIDTH = 112.dp
 
 /** The mark at the live edge on the bar (mockup 31 `.ta-edge`). */
 private val EDGE_WIDTH = 2.dp

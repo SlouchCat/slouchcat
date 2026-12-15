@@ -1,6 +1,8 @@
 package com.slouchcat.app.mobile.livetv
 
 import androidx.activity.ComponentActivity
+import com.slouchcat.app.mobile.media.LocalMediaImageLoader
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -231,10 +233,27 @@ class LiveTvScreenTest {
     @Test @Config(qualifiers = NARROW, fontScale = 2f)
     fun theFrameMovesNothingWhilePausedOnANarrowPhoneLargeFont() = frameMovesNothing(pausedUi(), tap = true)
 
-    /** Behind live on a narrow phone the lag goes below the name: a long name stays readable. */
+    /**
+     * Behind live on a narrow phone the lag goes below the name: a long name stays readable, also
+     * beside the widest logo the frame allows (72 dp at 40 dp high).
+     */
     private fun aLongNameStaysReadable() {
         val long = channel(3, "Schweizer Radio und Fernsehen 1 HD", 1, HAUPT)
-        show(behindUi().copy(list = readyUi(channels = listOf(long) + CHANNELS.drop(1)).list))
+        val ui = behindUi().copy(list = readyUi(channels = listOf(long) + CHANNELS.drop(1)).list)
+        val loader = shapedLogos(compose.activity)
+        compose.setContent {
+            SlouchcatTheme {
+                CompositionLocalProvider(LocalMediaImageLoader provides loader) {
+                    LiveTvScreen(ui, events, surface = {}, CLOCK, logo = { ShapedLogo(600, 100) }, LiveTvGuideUi(), RecordedGuide(), screenReader = true)
+                }
+            }
+        }
+        val frameLogo = hasTestTag(LiveTvProgrammeKeys.LOGO) and hasAnyAncestor(hasTestTag(LiveTvKeys.OVERLAY))
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            compose.onAllNodes(frameLogo, useUnmergedTree = true).fetchSemanticsNodes().singleOrNull()
+                ?.let { with(compose.density) { it.size.width.toDp() } }?.let { it >= 71.dp } == true
+        }
         compose.onNodeWithText(s(R.string.liveTv_behindLive, "0:12")).assertIsDisplayed()
         val name = compose.onNodeWithTag(LiveTvKeys.NAME, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val width = with(compose.density) { name.width.toDp() }

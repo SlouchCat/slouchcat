@@ -20,8 +20,12 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import coil3.ImageLoader
 import coil3.fetch.Fetcher
+import coil3.fetch.ImageFetchResult
+import coil3.decode.DataSource
+import coil3.asImage
 import com.slouchcat.app.mobile.media.LocalMediaImageLoader
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveGuide
@@ -237,6 +241,34 @@ class LiveTvLogoTest {
 
     private data class Broken(val id: Long)
 
+    /** In the frame the logo is [height] high and as wide as its proportion, up to the maximum; elsewhere square (16 December 2026). */
+    @Test
+    fun theFrameLogoKeepsItsProportion() {
+        val loader = shapedLogos(compose.activity)
+        compose.setContent {
+            SlouchcatTheme {
+                CompositionLocalProvider(LocalMediaImageLoader provides loader) {
+                    androidx.compose.foundation.layout.Column {
+                        LiveLogo(ShapedLogo(300, 200), 40.dp, androidx.compose.ui.Modifier.testTag("wide"), maxWidth = 72.dp)
+                        LiveLogo(ShapedLogo(600, 100), 40.dp, androidx.compose.ui.Modifier.testTag("very-wide"), maxWidth = 72.dp)
+                        LiveLogo(ShapedLogo(600, 100), 40.dp, androidx.compose.ui.Modifier.testTag("square"))
+                    }
+                }
+            }
+        }
+        fun size(tag: String) = with(compose.density) {
+            compose.onNode(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNode().size.let { androidx.compose.ui.unit.DpSize(it.width.toDp(), it.height.toDp()) }
+        }
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            size("wide").width > 40.dp + 1.dp
+        }
+        // 3:2 takes one and a half times its height; 6:1 stops at the maximum; without a maximum it stays square.
+        assertEquals(40.dp * 1.5f, size("wide").width.value.let { androidx.compose.ui.unit.Dp(Math.round(it).toFloat()) })
+        assertEquals(androidx.compose.ui.unit.DpSize(72.dp, 40.dp), size("very-wide").let { androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(Math.round(it.width.value).toFloat()), androidx.compose.ui.unit.Dp(Math.round(it.height.value).toFloat())) })
+        assertEquals(androidx.compose.ui.unit.DpSize(40.dp, 40.dp), size("square").let { androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(Math.round(it.width.value).toFloat()), androidx.compose.ui.unit.Dp(Math.round(it.height.value).toFloat())) })
+    }
+
     @Test
     fun aLogoThatFailsDisappearsAndNoneDrawsNothing() {
         val gate = CompletableDeferred<Unit>()
@@ -271,3 +303,24 @@ class LiveTvLogoTest {
         }
     }
 }
+
+/** A logo of [width] × [height] pixels, made on the spot (no network). */
+internal data class ShapedLogo(val width: Int, val height: Int)
+
+/** An image loader that draws [ShapedLogo]s. */
+internal fun shapedLogos(context: android.content.Context) = ImageLoader.Builder(context)
+    .components {
+        add(
+            Fetcher.Factory<ShapedLogo> { data, _, _ ->
+                Fetcher {
+                    ImageFetchResult(
+                        android.graphics.Bitmap.createBitmap(data.width, data.height, android.graphics.Bitmap.Config.ARGB_8888).asImage(),
+                        isSampled = false,
+                        dataSource = DataSource.MEMORY,
+                    )
+                }
+            },
+            ShapedLogo::class,
+        )
+    }
+    .build()

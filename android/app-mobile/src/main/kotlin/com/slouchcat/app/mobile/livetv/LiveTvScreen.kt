@@ -477,7 +477,7 @@ private fun LiveTopRow(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel) -
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (channel != null) {
                 Text(channel.number.toString(), style = PlayerTitleStyle, color = c.tx2, maxLines = 1)
-                LiveLogo(logo(channel), LOGO_SIZE)
+                LiveLogo(logo(channel), LOGO_HEIGHT, maxWidth = LOGO_MAX_WIDTH)
                 Text(
                     channel.name,
                     style = PlayerTitleStyle,
@@ -767,7 +767,9 @@ const val OVERLAY_MS = 4_000L
 private val SWIPE_DP = 48.dp
 private const val PICTURE_RATIO = 16f / 9f
 private val PANEL_WIDTH = 380.dp
-private val LOGO_SIZE = 28.dp
+/** The channel logo in the frame's title row: this high, as wide as it is up to the maximum (owner, 16 December 2026: «deutlich grösser»). */
+private val LOGO_HEIGHT = 40.dp
+private val LOGO_MAX_WIDTH = 72.dp
 
 /** The size of play and pause in the middle row (the video player's PlayPause). */
 private val PLAY_SIZE = 84.dp
