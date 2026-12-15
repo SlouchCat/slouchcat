@@ -81,3 +81,36 @@ func TestComposePassesEnvironmentSettings(t *testing.T) {
 		}
 	}
 }
+
+// TestComposePassesLivePauseDir proves that deploy/compose.yaml passes the pause folder of live TV
+// (concept 31 package 11, D10) empty by default, so the server's default <cache>/live-pause holds,
+// and that .env.example names it. The tmpfs for a pause in RAM stays an example: no mount of the
+// default folder.
+func TestComposePassesLivePauseDir(t *testing.T) {
+	const name = "SLOUCHCAT_LIVE_PAUSE_DIR"
+	mainPath := filepath.Join("..", "..", "..", "deploy", "compose.yaml")
+	server, ok := readCompose(t, mainPath).Services["slouchcat"]
+	if !ok {
+		t.Fatalf("%s: no service slouchcat", mainPath)
+	}
+	if got, want := server.Environment[name], "${"+name+":-}"; got != want {
+		t.Errorf("%s: service slouchcat passes %s as %q, want %q", mainPath, name, got, want)
+	}
+	raw, err := os.ReadFile(mainPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range strings.Split(string(raw), "\n") {
+		if l := strings.TrimSpace(line); strings.Contains(l, "live-pause:size=") && !strings.HasPrefix(l, "#") {
+			t.Errorf("%s: the tmpfs for the pause is mounted, want only the commented example: %s", mainPath, l)
+		}
+	}
+	envPath := filepath.Join("..", "..", "..", "deploy", ".env.example")
+	env, err := os.ReadFile(envPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(env), "#"+name+"=") {
+		t.Errorf("%s: does not name %s (as a commented-out #%s= entry)", envPath, name, name)
+	}
+}
