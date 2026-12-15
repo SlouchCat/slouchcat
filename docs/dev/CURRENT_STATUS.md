@@ -114,6 +114,29 @@ und blendet die Leiste aus, bleibt der Regler allein sichtbar (gesehen nach Foku
 nicht nachgeprüft). Nicht geprüft: Handy- und TV-App, Ton, Bildqualität, Last, mehrere Zuschauer.
 Vor dem Einspielen lokal grün auf diesem Stand: `task gen:check`, `task server:check:fast`, `task server:lint`,
 `task web:check:fast`, `task android:check:fast` (alle mit `BASE=ea35df682`); kein `task ci`.
+Der stehengebliebene Start, am 15. Dezember auf Marcos Wort untersucht und behoben («Können wir evaluieren
+weshalb? Und das Problem lösen?»). Ursache, im Browser an einem zweiten Fall belegt: Im ersten Bild (IDR) von
+Stück 0 fehlten Pakete. Der Server hatte den Zugriffspunkt trotzdem als Startpunkt behalten, Chrome meldete
+`PIPELINE_ERROR_DECODE`, die Bibliothek lud dasselbe Stück neu und meldete nach dem letzten Fehler nichts mehr:
+Die Seite blieb bei «Sender wird geladen …». Zwei Korrekturen: (1) Server (`784b3d285`): Ein Zugriffspunkt ist
+erst Startpunkt, wenn seine Zugriffseinheit vollständig ist; fehlt darin ein Paket, fällt er weg, und der
+Zuschauer wartet auf den nächsten. Die Schlusszeile «live reception ended» nennt neu `video_gaps` und
+`damaged_raps`, bei Multicast dazu `source_gaps` und `queue_dropped`. (2) Web (`dec9b739e`): Ein Bildfehler
+(Element oder hls.js) überspringt das beschädigte Stück, höchstens dreimal in 30 Sekunden; danach übernimmt die
+Versuchsfolge der Seite. Andere fatale Medienfehler von hls.js zählen neu als Beschädigung statt als «nicht
+abspielbar»; Codec-Fehler bleiben endgültig. Nach dem Merge grün: `go build ./...`, `go vet ./internal/live/...`,
+`go test ./internal/live/...`; die Web-Lane meldete `engine.test.ts`, `failure.test.ts`, `playback.test.ts` grün.
+Auf dev (`claude-fernsehen-paket-1-41ab307`) ohne Ton nachgeprüft, ohne Zeit- oder Lastmessung: 35 Starts der
+Sender 2, 10, 26, 40, 60 und 80, alle spielten. Drei Empfänge hatten je eine Lücke (`source_gaps=7`,
+`video_gaps=1`), bei allen `queue_dropped=0`. Bei ZDFneo traf sie das Startbild (`damaged_raps=1`): Der Start
+spielte ohne Bildfehler. Bei SRF zwei lag sie ausserhalb des Startbilds: Der Browser meldete einen Bildfehler,
+der Player übersprang das Stück und spielte. Der dritte war ein Nachbar ohne Zuschauer. Quelle der Lücken: nicht
+der eigene Empfang (`queue_dropped=0`; Kernel auf dev: `rmem_max` 4 MiB, also gilt der gewünschte Puffer,
+`RcvbufErrors` 0). Der Kernel zählt seit dem Start des Containers 743 Datagramme mit falscher Prüfsumme
+(`InCsumErrors`), die er verwirft. Ob das die Lücken sind, ist nicht belegt: Ein Kontrolllauf mit 27 Empfängen
+hatte keine Lücke und keinen neuen Zählerstand. Offen für die Reviews: Eine Lücke nach dem Startbild erreicht
+einen neuen Zuschauer weiterhin (der Browser überspringt, die Apps sind nicht geprüft); in einer Pause verliert
+der Player beim Überspringen den gespeicherten Puffer.
 
 - **Server:** Multicast über den Begleiter `slouchcat multicast` (`deploy/compose.multicast.yaml`) mit
   Freigaben je Quelle; M3U per Adresse und Datei, Xtream, HLS-Quellen, Abgleich von Hand und nach Zeitplan;
