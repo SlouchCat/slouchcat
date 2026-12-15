@@ -2,7 +2,6 @@ package live
 
 import (
 	"errors"
-	"slices"
 	"sync"
 	"time"
 )
@@ -256,25 +255,25 @@ func (s *Service) holdNeighbours(ch *channel, ids ...int64) func() {
 	}
 }
 
-// adjacent reports whether b is a watchable channel of the source of a right before or after a
-// in the list: of all channels of the source, or of those of the source in one of a's groups (a
-// channel may be in several, package 10 D9).
+// adjacent reports whether b is a watchable channel of the source of a right before or after a:
+// among the channels of the source in the list, or among those of the source in one of a's shown
+// groups in the order of that group (a channel may be in several, package 10 D9, package 12 D7).
 func (c *catalog) adjacent(a, b *channel) bool {
 	if a.id == b.id || !b.enabled || b.unplayable != "" || b.sourceID != a.sourceID || !isMulticastAddress(b.address) {
 		return false
 	}
-	next := func(match func(*channel) bool) bool {
+	next := func(seq []*channel) bool {
 		var prev *channel
-		for i, x := range c.order {
-			if !match(x) {
+		for i, x := range seq {
+			if x.sourceID != a.sourceID {
 				continue
 			}
 			if x.id == a.id {
 				if prev != nil && prev.id == b.id {
 					return true
 				}
-				for _, y := range c.order[i+1:] {
-					if match(y) {
+				for _, y := range seq[i+1:] {
+					if y.sourceID == a.sourceID {
 						return y.id == b.id
 					}
 				}
@@ -284,11 +283,11 @@ func (c *catalog) adjacent(a, b *channel) bool {
 		}
 		return false
 	}
-	if next(func(x *channel) bool { return x.sourceID == a.sourceID }) {
+	if next(c.order) {
 		return true
 	}
 	for _, g := range a.groups {
-		if next(func(x *channel) bool { return x.sourceID == a.sourceID && slices.Contains(x.groups, g) }) {
+		if next(c.members[g]) {
 			return true
 		}
 	}

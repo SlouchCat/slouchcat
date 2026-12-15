@@ -50,18 +50,19 @@ func (s *Service) ListAdminChannels(ctx context.Context, f model.LiveAdminChanne
 	if err != nil {
 		return nil, fmt.Errorf("live: list channels: %w", err)
 	}
-	groups, names, err := s.channelGroups(ctx)
+	groups, names, hidden, err := s.channelGroups(ctx)
 	if err != nil {
 		return nil, err
 	}
 	q := strings.ToLower(strings.TrimSpace(f.Q))
 	out := make([]model.LiveAdminChannel, 0, len(rows))
 	for _, r := range rows {
-		c := s.adminChannel(r, groups)
+		c := s.adminChannel(r, groups, hidden)
 		if q != "" && !adminChannelMatches(c, q, names) {
 			continue
 		}
-		if !matchesFilter(c, f.Filter, s.suggested(c.ID)) {
+		on := effectiveOn(c.Enabled, !c.MissingSince.IsZero(), c.GroupIDs, hidden)
+		if !matchesFilter(c, f.Filter, on, s.suggested(c.ID)) {
 			continue
 		}
 		out = append(out, c)
@@ -84,35 +85,40 @@ func adminChannelMatches(c model.LiveAdminChannel, q string, groupNames map[int6
 	return false
 }
 
-// channelGroups returns the groups of every channel in the order of the administration and the
-// name of every group.
-func (s *Service) channelGroups(ctx context.Context) (map[int64][]int64, map[int64]string, error) {
+// channelGroups returns the groups of every channel in the order of the administration, the name
+// of every group and the hidden groups (package 12, D3).
+func (s *Service) channelGroups(ctx context.Context) (map[int64][]int64, map[int64]string, map[int64]bool, error) {
 	q := liveq.New(s.db.Read)
 	rows, err := q.ListLiveGroups(ctx)
 	if err != nil {
-		return nil, nil, fmt.Errorf("live: list groups: %w", err)
+		return nil, nil, nil, fmt.Errorf("live: list groups: %w", err)
 	}
 	names := make(map[int64]string, len(rows))
+	hidden := map[int64]bool{}
 	for _, r := range rows {
 		names[r.ID] = r.Name
+		if r.Hidden == 1 {
+			hidden[r.ID] = true
+		}
 	}
 	assigned, err := q.ListLiveChannelGroups(ctx)
 	if err != nil {
-		return nil, nil, fmt.Errorf("live: list channel groups: %w", err)
+		return nil, nil, nil, fmt.Errorf("live: list channel groups: %w", err)
 	}
 	groups := map[int64][]int64{}
 	for _, a := range assigned {
 		groups[a.ChannelID] = append(groups[a.ChannelID], a.GroupID)
 	}
-	return groups, names, nil
+	return groups, names, hidden, nil
 }
 
-func matchesFilter(c model.LiveAdminChannel, filter string, suggested bool) bool {
+// matchesFilter: enabled and disabled mean on for the viewers (effectiveOn, package 12 D8).
+func matchesFilter(c model.LiveAdminChannel, filter string, on, suggested bool) bool {
 	switch filter {
 	case "enabled":
-		return c.Enabled
+		return on
 	case "disabled":
-		return !c.Enabled
+		return !on
 	case "keep_warm":
 		return c.KeepWarm
 	case "missing":
@@ -236,11 +242,15 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 		if in.GroupIDs == nil {
 			return nil
 		}
-		if err := q.ClearLiveChannelGroups(ctx, id); err != nil {
-			return fmt.Errorf("clear channel groups: %w", err)
-		}
 		if len(groupIDs) == 0 {
+			if err := q.ClearLiveChannelGroups(ctx, id); err != nil {
+				return fmt.Errorf("clear channel groups: %w", err)
+			}
 			return nil
+		}
+		// The groups it stays in keep its place, a new one takes it at its end (package 12, D2).
+		if err := q.KeepLiveChannelGroups(ctx, liveq.KeepLiveChannelGroupsParams{ChannelID: id, GroupIds: groupIDs}); err != nil {
+			return fmt.Errorf("keep channel groups: %w", err)
 		}
 		if err := q.AddLiveChannelGroups(ctx, liveq.AddLiveChannelGroupsParams{ChannelID: id, GroupIds: groupIDs}); err != nil {
 			return fmt.Errorf("add channel groups: %w", err)
@@ -284,11 +294,11 @@ func (s *Service) adminChannelOf(ctx context.Context, id int64) (model.LiveAdmin
 	if err != nil {
 		return model.LiveAdminChannel{}, err
 	}
-	groups, _, err := s.channelGroups(ctx)
+	groups, _, hidden, err := s.channelGroups(ctx)
 	if err != nil {
 		return model.LiveAdminChannel{}, err
 	}
-	return s.adminChannel(r, groups), nil
+	return s.adminChannel(r, groups, hidden), nil
 }
 
 // UpdateChannels answers updateLiveChannels: on and off, keeping warm, into a group or out of one
@@ -552,11 +562,12 @@ func (s *Service) suggested(channelID int64) bool {
 	return m != nil && len((*m)[channelID]) > 0
 }
 
-// adminChannel is adminChannelRow with its groups (of channelGroups) and the operating counters of
-// the last hour (17.3).
-func (s *Service) adminChannel(r liveq.ListLiveAdminChannelsRow, groups map[int64][]int64) model.LiveAdminChannel {
+// adminChannel is adminChannelRow with its groups (of channelGroups), whether only hidden groups
+// keep it off (package 12, D8) and the operating counters of the last hour (17.3).
+func (s *Service) adminChannel(r liveq.ListLiveAdminChannelsRow, groups map[int64][]int64, hidden map[int64]bool) model.LiveAdminChannel {
 	c := adminChannelRow(r)
 	c.GroupIDs = append(c.GroupIDs, groups[c.ID]...)
+	c.GroupHidden = c.Enabled && !effectiveOn(true, false, c.GroupIDs, hidden)
 	c.GenerationsPerHour, c.EntriesWithoutIDR = s.countsRead(c.ID)
 	return c
 }

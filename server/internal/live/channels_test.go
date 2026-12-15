@@ -2,6 +2,7 @@ package live
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -89,7 +90,7 @@ func TestChannelAdmin(t *testing.T) {
 		list[0].GroupIDs == nil || len(list[0].GroupIDs) != 0 || list[2].ID != single[0] || !list[0].Scarce {
 		t.Fatalf("viewers' list %+v %v", list, err)
 	}
-	if want := []model.LiveGroup{{ID: fav.ID, Name: "Favoriten"}}; !slices.Equal(shown.Groups, want) { // not «Kinder»: no channel
+	if want := []model.LiveGroup{{ID: fav.ID, Name: "Favoriten", ChannelIDs: []int64{ch[2]}}}; !reflect.DeepEqual(shown.Groups, want) { // not «Kinder»: no channel
 		t.Fatalf("viewers' groups %+v, want %+v", shown.Groups, want)
 	}
 	for filter, want := range map[string]int{"": 4, "enabled": 3, "disabled": 1, "keep_warm": 1, "missing": 0, "no_guide": 4, "guide_suggested": 0} {
