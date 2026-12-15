@@ -91,6 +91,13 @@ alle Live-Abrufe 200. Nicht geprüft: Handy- und TV-App, Ton, Bildqualität, Las
 für die Reviews: Nach einem Browser-Zuschauer läuft der Nachlauf zweimal (erst die Wandlung, dann der Empfang),
 also bis rund doppelt so lang wie eingestellt; Das Erste und ZDF gelten als Zeilensprung, weil ihr SPS ihn
 zulässt.
+Zwei weitere Aufträge vom 15. Dezember (Entscheidungsprotokoll, Konzept 20.2 «Nachträge»): Lautstärke und Stumm
+im Live-Player der Web-App (92a646b9f, auf dev seit `claude-fernsehen-paket-1-36e7b30`) und die Einstellung
+«Schnelles Zappen» mit vier Stufen (Vertrag und Server 00088b658, ebfcd51ff; Feld in der Verwaltung folgt).
+Lokal grün je Schritt: `go test ./internal/live/... ./internal/api/`, `task gen:check`, `task server:lint`,
+`task web:check:fast`, `task e2e:quick -- e2e/tv-channel.spec.ts`. Für die Reviews: Stumm im Live-Player merkt
+sich die Sitzung, der Player der Bibliothek nicht; das Popover des Reglers überdeckt «Senderliste»; der e2e-Helfer
+`web/e2e/livetv.ts` traf die Playlist seit dem Query `codecs` nicht mehr und ist korrigiert.
 Vor dem Einspielen lokal grün auf diesem Stand: `task gen:check`, `task server:check:fast`, `task server:lint`,
 `task web:check:fast`, `task android:check:fast` (alle mit `BASE=ea35df682`); kein `task ci`.
 

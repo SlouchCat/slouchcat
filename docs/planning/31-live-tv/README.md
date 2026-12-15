@@ -1563,6 +1563,14 @@ auf der CPU; das Seitenverhältnis bei anamorphem SD ausser 16:9; Zeitsprünge d
 Eine laufende Variante wechselt nicht: Ändert ein Sender mitten im Empfang zwischen Vollbild und Zeilensprung,
 bleibt die Variante bis zum Neustart.
 
+**Nachträge vom 15. Dezember 2026 (Marcos Aufträge, Entscheidungsprotokoll)**
+
+| Thema | Entscheid | Warum |
+|---|---|---|
+| Empfangsplätze in den Einstellungen | Die Karte «Empfangsplätze» unter «Einstellungen» zeigt je Quelle «x von y belegt» und das Feld «Plätze»; gespeichert wird mit demselben «Speichern». Sperrzeit und «Teilt Plätze mit» bleiben im Dialog der Quelle | alle drei Grenzen an einem Ort |
+| Lautstärke im Live-Player (Web) | Stumm-Knopf und Lautstärkeregler in der Leiste, derselbe Baustein und derselbe gemerkte Wert wie im Player der Bibliothek; Taste `m`, Mausrad über dem Bild. «Ton einschalten» entfällt: Ein vom Browser erzwungenes Stumm zeigt der Stumm-Knopf. Stumm bleibt bei Senderwechsel, Pause und Neuladen des Tabs (`sessionStorage`); ein neuer Tab startet mit Ton. Keine Verstärkung über 100 %, kein Nachtmodus. **Abweichung vom Player der Bibliothek:** Der merkt sich Stumm nicht | Marcos Auftrag; beim Zappen darf ein gewähltes Stumm nicht verloren gehen |
+| Schnelles Zappen | Einstellung `zapping` für alle Geräte, vier Stufen: `off` (kein Nachbar), `next` (nur der nächste der Liste), `direction` (nur der Sender in der zuletzt gezappten Richtung; ohne vorherigen Sender der nächste der Liste), `both` (Vorgabe, wie bisher). Der Server wählt aus den Nachbarn aus, die er selbst bestimmt (Browser) oder die das Gerät nennt (Apps, `next` und `prev`); ohne gehaltenen Empfang auch keine gehaltene Wandlung. Am Ende der Liste gibt es keinen nächsten Sender. Eine Änderung gilt ab dem nächsten Senderwechsel; laufende Empfänge bleiben | Marcos Auftrag «Der Server Betreiber soll das entscheiden können»; Regel 12 |
+
 ## 21. Offene Entscheidungen
 
 Fünf Entscheide brauchten Marcos Wort. **Marco hat am 10. Dezember 2026 alle fünf wie empfohlen entschieden**
