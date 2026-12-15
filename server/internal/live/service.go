@@ -162,6 +162,7 @@ type Service struct {
 	gone    map[int64]chan struct{} // closed when the reception of a channel ended (attach waits on it)
 	linger  time.Duration           // after the last viewer (7.2 point 3)
 	maxWarm int                     // warm channels without a viewer in total (N-10)
+	zapping string                  // the neighbours a viewer keeps warm (live.zapping, zapNeighbours)
 	convs   map[convKey]*conversion // running conversions «Kompatibel» by channel and variant (5.5)
 	learned map[int64][]string      // formats learned by receptions (plan B.23), by channel id
 	maxConv int                     // conversions at the same time (plan B.24)
@@ -203,7 +204,7 @@ type sourceRT struct {
 func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, keys: keys, log: log, now: time.Now, lookup: grants.DefaultLookup,
 		srcs: map[int64]*sourceRT{}, chans: map[int64]*chanRT{}, recs: map[int64]*reception{}, gone: map[int64]chan struct{}{},
-		convs: map[convKey]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, counts: map[int64]*chanCounts{}, checks: map[int64]bool{}, guideFail: map[int64]guideFailure{}, linger: lingerDefault, maxWarm: maxWarmDefault}
+		convs: map[convKey]*conversion{}, learned: map[int64][]string{}, browsers: map[playerKey]*browser{}, maxConv: conversionsDef, viewers: map[*watcher]struct{}{}, credits: map[creditKey]int64{}, counts: map[int64]*chanCounts{}, checks: map[int64]bool{}, guideFail: map[int64]guideFailure{}, linger: lingerDefault, maxWarm: maxWarmDefault, zapping: zapBoth}
 	for _, o := range opts {
 		o(&s.o)
 	}

@@ -134,19 +134,22 @@ func (s *Service) waitEnding(ctx context.Context, channelID int64) error {
 
 // neighboursOf reads the neighbours a request names (prev, next), the one in the direction of
 // browsing first: next, unless the player came from the next channel (it moved backwards).
-// Absent or invalid values are left out.
-func neighboursOf(r *http.Request, cameFrom int64) []int64 {
+// Absent or invalid values are left out. next is the one the request names next (0 when absent or
+// invalid): the next channel in the group the device shows (contract getLiveChannelStream).
+func neighboursOf(r *http.Request, cameFrom int64) (ids []int64, next int64) {
 	q := r.URL.Query()
-	var ids []int64
 	for _, name := range []string{"next", "prev"} {
 		if id, err := strconv.ParseInt(q.Get(name), 10, 64); err == nil && id > 0 {
 			ids = append(ids, id)
+			if name == "next" {
+				next = id
+			}
 		}
 	}
 	if len(ids) == 2 && cameFrom == ids[0] {
 		ids[0], ids[1] = ids[1], ids[0]
 	}
-	return ids
+	return ids, next
 }
 
 // busyError is the refusal for want of a slot with the channels of the login that run without a
