@@ -46,6 +46,9 @@ type rapEntry struct {
 	num  uint64        // packet number of the first packet of its PES
 	at   time.Duration // stream time when it was found
 	kind ts.RAP
+	// open: its access unit has not ended yet (ts.Result.RAPEnd), so it is no start point yet. Only
+	// the newest entry can be open.
+	open bool
 }
 
 // ring holds the last ringSpan of one reception's stream in fixed blocks. Packets are numbered
@@ -158,19 +161,41 @@ func (r *ring) dropFirstLocked() {
 	r.raps = slices.Delete(r.raps, 0, i)
 }
 
-// markRAPLocked marks the packet back packets before the newest as an access point. A packet no
-// longer in the ring (or of an older generation) is ignored.
-func (r *ring) markRAPLocked(back uint64, kind ts.RAP) {
+// markRAPLocked marks the packet back packets before the newest as an access point; open marks one
+// whose access unit is still arriving (endRAPLocked ends it). A packet no longer in the ring (or of
+// an older generation) is ignored.
+func (r *ring) markRAPLocked(back uint64, kind ts.RAP, open bool) {
 	if back >= r.head-r.tail {
 		return
 	}
 	if len(r.raps) == ringMaxRAPs {
 		r.raps = slices.Delete(r.raps, 0, 1)
 	}
-	r.raps = append(r.raps, rapEntry{num: r.head - 1 - back, at: r.now, kind: kind})
+	r.raps = append(r.raps, rapEntry{num: r.head - 1 - back, at: r.now, kind: kind, open: open})
 	if kind != ts.RAPIDR {
 		r.counts.withoutIDR()
 	}
+}
+
+// endRAPLocked ends the open access point whose first packet is back packets before the newest:
+// an intact one becomes a start point, a damaged one (packets of its access unit were lost) leaves
+// the ring, so neither a viewer nor a conversion starts at a broken picture. It reports whether it
+// removed one. An access point no longer in the ring, of an older generation or not open is left
+// alone.
+func (r *ring) endRAPLocked(back uint64, damaged bool) bool {
+	if back >= r.head-r.tail || len(r.raps) == 0 {
+		return false
+	}
+	last := &r.raps[len(r.raps)-1]
+	if !last.open || last.num != r.head-1-back {
+		return false
+	}
+	if damaged {
+		r.raps = r.raps[:len(r.raps)-1]
+		return true
+	}
+	last.open = false
+	return false
 }
 
 // setTablesLocked keeps a copy of the table packets.
@@ -208,18 +233,22 @@ func (r *ring) end(err error) {
 
 // startLocked returns the start point of a new viewer: the youngest access point with at least
 // startLead (or the lead of the ring, if longer) of stream behind it, else the oldest one; false
-// if the ring holds none.
+// if the ring holds none. An open access point (its access unit still arriving) is none yet.
 func (r *ring) startLocked() (uint64, bool) {
-	if len(r.raps) == 0 {
+	raps := r.raps
+	if n := len(raps); n > 0 && raps[n-1].open {
+		raps = raps[:n-1]
+	}
+	if len(raps) == 0 {
 		return 0, false
 	}
 	lead := max(startLead, r.lead)
-	for i := len(r.raps) - 1; i >= 0; i-- {
-		if r.now-r.raps[i].at >= lead {
-			return r.raps[i].num, true
+	for i := len(raps) - 1; i >= 0; i-- {
+		if r.now-raps[i].at >= lead {
+			return raps[i].num, true
 		}
 	}
-	return r.raps[0].num, true
+	return raps[0].num, true
 }
 
 // copyLocked copies whole packets from number pos into p and returns the bytes copied and the

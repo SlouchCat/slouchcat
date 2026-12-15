@@ -183,7 +183,7 @@ func TestHLSSourceStartsBack(t *testing.T) {
 	var nums []uint64
 	for _, at := range []time.Duration{0, time.Second, 2 * time.Second, 3 * time.Second} {
 		r.appendLocked(pkt, at)
-		r.markRAPLocked(0, ts.RAPIDR)
+		r.markRAPLocked(0, ts.RAPIDR, false)
 		nums = append(nums, r.head-1)
 	}
 	r.appendLocked(pkt, 3*time.Second+300*time.Millisecond)

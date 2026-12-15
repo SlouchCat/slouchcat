@@ -159,6 +159,28 @@ type reception struct {
 	joined        bool
 	joinDelivered bool
 	delivered     bool
+	// loss is what the reception lost over all its connections, for the line «live reception
+	// ended»; it belongs to the reception's goroutine.
+	loss losses
+}
+
+// losses are the losses of a reception: gaps of the video PID seen by the checker, access points
+// dropped as damaged, and for a multicast stream (multicast) the gaps its receiver counted on the
+// reception's own sockets and the datagrams their readers dropped because the reception fell
+// behind.
+type losses struct {
+	videoGaps, damaged       uint64
+	multicast                bool
+	sourceGaps, queueDropped int64
+}
+
+// attrs are the fields of the losses, counts only (K31-S-01).
+func (l losses) attrs() []any {
+	a := []any{"video_gaps", l.videoGaps, "damaged_raps", l.damaged}
+	if l.multicast {
+		a = append(a, "source_gaps", l.sourceGaps, "queue_dropped", l.queueDropped)
+	}
+	return a
 }
 
 // groupCounts counts the multicast receptions of the service that hold a joined group (open) and
@@ -529,7 +551,7 @@ func (rc *reception) run() {
 		if reason == "" {
 			reason = endStopped // the receiver was closed (source changed or removed)
 		}
-		rc.log.Info("live reception ended", "reason", reason, "delivered", rc.delivered)
+		rc.log.Info("live reception ended", append([]any{"reason", reason, "delivered", rc.delivered}, rc.loss.attrs()...)...)
 	}
 	rc.leaveGroup()
 	rc.mu.Lock()
@@ -697,6 +719,20 @@ func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 		rc.ring.mu.Unlock()
 	}
 	f := feeder{ring: rc.ring, checker: ts.NewChecker()}
+	lossy, _ := body.(interface {
+		Losses() (gaps, queueDropped int64)
+	}) // a multicast stream
+	defer func() {
+		rc.loss.videoGaps += f.checker.VideoGaps()
+		rc.loss.damaged += f.damaged
+		if lossy != nil {
+			gaps, dropped := lossy.Losses()
+			rc.loss.multicast = true
+			rc.loss.sourceGaps += gaps
+			rc.loss.queueDropped += dropped
+		}
+	}()
+	var damagedLogged uint64
 	buf := make([]byte, readChunk)
 	arrived := false
 	// head and received tell what an answer without a packet grid was (notTSError).
@@ -716,6 +752,10 @@ func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 				head = append(head, buf[:min(n, contentHead-len(head))]...)
 			}
 			passed, ferr := f.feed(buf[:n])
+			if f.damaged > damagedLogged {
+				rc.log.Debug("live access point dropped as damaged", "dropped", f.damaged-damagedLogged)
+				damagedLogged = f.damaged
+			}
 			if f.learned {
 				f.learned = false
 				if rc.onFormats != nil {
@@ -764,7 +804,8 @@ type feeder struct {
 	started   bool // a start point arrived on this connection
 	passed    int  // packets of the current feed that went into the ring
 	formats   []string
-	learned   bool // formats changed with the tables of the current feed
+	learned   bool   // formats changed with the tables of the current feed
+	damaged   uint64 // access points dropped as damaged on this connection
 }
 
 // feed writes one read into the ring under one lock and wakes the viewers once. It returns how
@@ -819,8 +860,13 @@ func (f *feeder) packet(pkt []byte) {
 	}
 	r.appendLocked(pkt, f.clock.now)
 	f.passed++
+	// The access unit of the last access point ended: an intact one becomes a start point, a
+	// damaged one leaves the ring (5.4). Before a new mark: RAPEnd belongs to the earlier one.
+	if res.RAPEnd != ts.RAPEndNone && r.endRAPLocked(res.RAPEndBack, res.RAPEnd == ts.RAPEndDamaged) {
+		f.damaged++
+	}
 	if res.RAP != ts.RAPNone {
-		r.markRAPLocked(res.RAPBack, res.RAP)
+		r.markRAPLocked(res.RAPBack, res.RAP, true)
 		r.scan = scanOf(f.checker.Interlaced()) // before the viewers wake (feed notifies them)
 		f.started = true
 	}
