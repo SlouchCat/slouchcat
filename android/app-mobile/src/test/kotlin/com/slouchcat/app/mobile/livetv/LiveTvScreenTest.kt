@@ -41,7 +41,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
+import androidx.compose.ui.unit.dp
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
@@ -168,6 +170,99 @@ class LiveTvScreenTest {
         frame()
         assertTrue(!exists(LiveTvKeys.OVERLAY))
         assertTrue(events.calls.isEmpty())
+    }
+
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+
+    /*
+     * The tests below measure real text (native graphics): the default mode of Robolectric gives
+     * every glyph a width of one pixel.
+     */
+
+    /**
+     * Hochkant the frame holds its place while hidden: showing and hiding it moves neither the
+     * picture nor the list below ([tap]: hide it by a tap, as while paused, instead of the 4 s).
+     */
+    private fun frameMovesNothing(ui: LiveTvUi, tap: Boolean) {
+        compose.mainClock.autoAdvance = false
+        show(ui, screenReader = false)
+        compose.mainClock.advanceTimeByFrame()
+        assertTrue(exists(LiveTvKeys.OVERLAY))
+        val picture = bounds(LiveTvKeys.PICTURE)
+        val list = bounds(LiveTvListKeys.LIST)
+        if (tap) {
+            compose.onNodeWithTag(LiveTvKeys.PICTURE).performTouchInput { click(percentOffset(0.05f, 0.5f)) }
+            frame()
+        } else {
+            compose.mainClock.advanceTimeBy(OVERLAY_MS + FRAME)
+        }
+        compose.mainClock.advanceTimeBy(FADE)
+        assertTrue(!exists(LiveTvKeys.OVERLAY))
+        assertEquals(picture, bounds(LiveTvKeys.PICTURE))
+        assertEquals(list, bounds(LiveTvListKeys.LIST))
+        compose.onNodeWithTag(LiveTvKeys.PICTURE).performTouchInput { click(percentOffset(0.05f, 0.5f)) }
+        frame()
+        compose.mainClock.advanceTimeBy(FADE)
+        assertTrue(exists(LiveTvKeys.OVERLAY))
+        assertEquals(picture, bounds(LiveTvKeys.PICTURE))
+        assertEquals(list, bounds(LiveTvListKeys.LIST))
+        assertTrue(events.calls.isEmpty())
+    }
+
+    private fun behindUi() = pausedUi().let { it.copy(live = it.live.copy(paused = false, playing = true)) }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test @Config(qualifiers = PHONE)
+    fun theFrameMovesNothingPhone() = frameMovesNothing(readyUi(), tap = false)
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun theFrameMovesNothingPhoneLargeFont() = frameMovesNothing(readyUi(), tap = false)
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test @Config(qualifiers = NARROW)
+    fun theFrameMovesNothingBehindLiveOnANarrowPhone() = frameMovesNothing(behindUi(), tap = false)
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun theFrameMovesNothingWhilePausedLargeFont() = frameMovesNothing(pausedUi(), tap = true)
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test @Config(qualifiers = NARROW, fontScale = 2f)
+    fun theFrameMovesNothingWhilePausedOnANarrowPhoneLargeFont() = frameMovesNothing(pausedUi(), tap = true)
+
+    /** Behind live on a narrow phone the lag goes below the name: a long name stays readable. */
+    private fun aLongNameStaysReadable() {
+        val long = channel(3, "Schweizer Radio und Fernsehen 1 HD", 1, HAUPT)
+        show(behindUi().copy(list = readyUi(channels = listOf(long) + CHANNELS.drop(1)).list))
+        compose.onNodeWithText(s(R.string.liveTv_behindLive, "0:12")).assertIsDisplayed()
+        val name = compose.onNodeWithTag(LiveTvKeys.NAME, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val width = with(compose.density) { name.width.toDp() }
+        assertTrue("name $width wide", width >= 96.dp)
+        compose.assertEveryControlLabelledAndTappable()
+    }
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test @Config(qualifiers = NARROW)
+    fun aLongNameStaysReadableBehindLive() = aLongNameStaysReadable()
+
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test @Config(qualifiers = NARROW, fontScale = 2f)
+    fun aLongNameStaysReadableBehindLiveLargeFont() = aLongNameStaysReadable()
+
+    /** While a channel loads the spinner has a slot of its own: both channel buttons keep their size at 200 %. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test @Config(qualifiers = PHONE, fontScale = 2f)
+    fun whileLoadingTheChannelButtonsKeepTheirSizeLargeFont() {
+        show(readyUi(playing = false).let { it.copy(live = it.live.copy(loading = true)) })
+        compose.onNodeWithText(s(R.string.liveTv_loading)).assertIsDisplayed()
+        for (label in listOf(R.string.liveTv_previousChannel, R.string.liveTv_nextChannel)) {
+            val box = button(s(label)).fetchSemanticsNode().boundsInRoot
+            with(compose.density) {
+                assertTrue("${s(label)} ${box.width.toDp()} x ${box.height.toDp()}", box.width.toDp() >= 63.5.dp && box.height.toDp() >= 63.5.dp)
+            }
+        }
+        compose.assertEveryControlLabelledAndTappable()
     }
 
     @Test @Config(qualifiers = PHONE)
@@ -552,6 +647,9 @@ class LiveTvScreenTest {
 
     private companion object {
         const val FRAME = 100L
+
+        /** A narrow phone (rule 8, review of variant A). */
+        const val NARROW = "w360dp-h800dp"
 
         /** Longer than the video player's fade (Compose's default `fadeOut`). */
         const val FADE = 1_000L

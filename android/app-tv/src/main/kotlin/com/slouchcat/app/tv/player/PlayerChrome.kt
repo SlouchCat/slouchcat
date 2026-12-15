@@ -85,8 +85,8 @@ internal fun PlayerClock(time: String, endsAt: String?) {
 
 /** The line of the state above the bar (mockup `.br-state`): «Pausiert» and its icon. */
 @Composable
-internal fun PlayerStateRow(content: @Composable RowScope.() -> Unit) {
-    Row(Modifier.heightIn(min = P.State), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.m), content = content)
+internal fun PlayerStateRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(modifier.heightIn(min = P.State), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.m), content = content)
 }
 
 /**
