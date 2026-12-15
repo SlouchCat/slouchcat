@@ -38,6 +38,7 @@ const adminChannel = (id: number, name: string, number: number): LiveAdminChanne
   number,
   groupIds: [],
   enabled: true,
+  groupHidden: false,
   keepWarm: false,
   epgMode: 'none',
   generationsPerHour: 0,

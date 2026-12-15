@@ -10,9 +10,9 @@ import type { LiveAdminGroup } from './queries';
 // «Löschen» after a question that says the channels stay.
 
 const groups: LiveAdminGroup[] = [
-  { id: 4, name: 'Schweiz', channelCount: 3 },
-  { id: 7, name: 'Sport', channelCount: 1 },
-  { id: 2, name: 'Nachrichten', channelCount: 0 },
+  { id: 4, name: 'Schweiz', channelCount: 3, hidden: false },
+  { id: 7, name: 'Sport', channelCount: 1, hidden: false },
+  { id: 2, name: 'Nachrichten', channelCount: 0, hidden: false },
 ];
 
 const routes = (extra: Routes = {}): Routes => ({
@@ -104,7 +104,7 @@ describe('admin live TV groups (concept 31 package 10)', () => {
           tries += 1;
           return tries === 1
             ? problem(422, 'validation_failed', { errors: [{ field: 'name', code: 'taken' }] })
-            : json({ id: 7, name: 'Sport HD', channelCount: 1 });
+            : json({ id: 7, name: 'Sport HD', channelCount: 1, hidden: false });
         },
       }),
     );
@@ -138,7 +138,7 @@ describe('admin live TV groups (concept 31 package 10)', () => {
             ? problem(422, 'validation_failed', {
                 errors: [{ field: 'name', code: 'too_many_groups' }],
               })
-            : json({ id: 9, name: 'Kinder', channelCount: 0 }, 201);
+            : json({ id: 9, name: 'Kinder', channelCount: 0, hidden: false }, 201);
         },
       }),
     );
@@ -190,5 +190,46 @@ describe('admin live TV groups (concept 31 package 10)', () => {
     expect(within(dialog).getByText('In der Gruppe ist kein Sender.')).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
     expect(await screen.findByRole('alert')).toBeVisible();
+  });
+
+  it('hides a group at once with its mark; a refusal puts the switch back', async () => {
+    let tries = 0;
+    let stored = groups;
+    const { calls } = mockApi(
+      routes({
+        'GET /admin/live/groups': () => json({ groups: stored }),
+        'PATCH /admin/live/groups/7': (call) => {
+          tries += 1;
+          if (tries === 2) return problem(500, 'internal');
+          const { hidden } = call.body as { hidden: boolean };
+          stored = stored.map((group) => (group.id === 7 ? { ...group, hidden } : group));
+          return json(stored.find((group) => group.id === 7));
+        },
+      }),
+    );
+    renderApp('/admin/tv?tab=gruppen');
+    const user = userEvent.setup();
+    const table = await screen.findByRole('table', { name: 'Gruppen' });
+    const sport = within(table).getByRole('switch', { name: 'Sport ausgeblendet' });
+    expect(sport).not.toBeChecked();
+    await user.click(sport);
+    expect(
+      await screen.findByText(
+        'Sport ist ausgeblendet. Ihre Sender sind aus, solange sie in keiner eingeblendeten Gruppe stehen.',
+      ),
+    ).toBeInTheDocument();
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ hidden: true });
+    const row = within(table)
+      .getByRole('rowheader', { name: /^Sport/ })
+      .closest('tr')!;
+    await waitFor(() => expect(within(row).getByText('Ausgeblendet')).toBeVisible());
+    expect(sport).toBeChecked();
+
+    // Refused: the switch goes back to what the server has.
+    await user.click(within(table).getByRole('switch', { name: 'Sport ausgeblendet' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    await waitFor(() =>
+      expect(within(table).getByRole('switch', { name: 'Sport ausgeblendet' })).toBeChecked(),
+    );
   });
 });

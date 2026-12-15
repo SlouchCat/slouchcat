@@ -65,10 +65,14 @@ function switchFailure(t: TFunction, error: unknown): string {
 /** A change of several channels at once. */
 type Bulk = { enabled: boolean } | { keepWarm: boolean };
 
-/** What a channel is besides on or off: missing in its source, or not playable here (9.2, 9.3). */
+/**
+ * What a channel is besides on or off: missing in its source, or not playable here (9.2, 9.3),
+ * or off although its switch is on, because every group of it is hidden (package 12).
+ */
 function channelMark(channel: LiveAdminChannel) {
   if (channel.missingSince) return { key: 'missing', tone: 'warning' } as const;
   if (channel.unplayable) return { key: 'unplayable', tone: 'danger' } as const;
+  if (channel.groupHidden) return { key: 'groupHidden', tone: 'warning' } as const;
   return null;
 }
 

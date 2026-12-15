@@ -1,0 +1,255 @@
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { json, mockApi, problem, renderApp, signedIn, type Call, type Routes } from '@/test/api';
+import type { LiveAdminChannel, LiveAdminGroup, LiveGroupPlace } from './queries';
+
+// «Sender ordnen» in /admin/tv «Gruppen» (concept 31 package 12, D10/D11): a group on the left,
+// a second group or «Alle Sender» on the right, kept in the address; the buttons move, also add,
+// remove and order the selected channels, each stored at once; a keyboard drag into the other
+// column moves; a refusal reloads the columns and names the reason.
+
+const channel = (id: number, name: string, number: number): LiveAdminChannel => ({
+  id,
+  sourceId: 1,
+  sourceName: 'Liste',
+  name,
+  number,
+  groupIds: [],
+  enabled: true,
+  groupHidden: false,
+  keepWarm: false,
+  epgMode: 'none',
+  generationsPerHour: 0,
+  entriesWithoutIdr: 0,
+});
+
+const all = [
+  channel(1, 'SRF 1', 1),
+  channel(2, 'SRF zwei', 2),
+  channel(3, 'RTS 1', 3),
+  channel(4, 'Sport Eins', 4),
+  channel(5, 'Arte', 5),
+];
+
+/** A server with two groups; `place` follows placeLiveGroupChannels. */
+function server(extra: Routes = {}) {
+  const members = new Map<number, number[]>([
+    [4, [3, 1, 2]],
+    [7, [4]],
+  ]);
+  const groups = (): LiveAdminGroup[] => [
+    { id: 4, name: 'Schweiz', channelCount: members.get(4)!.length, hidden: false },
+    { id: 7, name: 'Sport', channelCount: members.get(7)!.length, hidden: true },
+  ];
+  const list = (id: number) => members.get(id)!.map((member) => all.find((c) => c.id === member)!);
+  const groupOf = (call: Call) => Number(/groups\/(\d+)/.exec(call.path)![1]);
+  const routes: Routes = {
+    ...signedIn,
+    'GET /admin/live/sources': () => json({ sources: [] }),
+    'GET /admin/live/groups': () => json({ groups: groups() }),
+    'GET /admin/live/groups/*/channels': (call) => json({ channels: list(groupOf(call)) }),
+    'GET /admin/live/channels': () => json({ channels: all }),
+    'POST /admin/live/groups/*/channels': (call) => {
+      const id = groupOf(call);
+      const body = call.body as LiveGroupPlace;
+      if (body.fromGroupId !== undefined && body.fromGroupId !== id)
+        members.set(
+          body.fromGroupId,
+          members.get(body.fromGroupId)!.filter((m) => !body.channelIds.includes(m)),
+        );
+      const rest = members.get(id)!.filter((m) => !body.channelIds.includes(m));
+      const at =
+        body.beforeChannelId === undefined ? rest.length : rest.indexOf(body.beforeChannelId);
+      rest.splice(at, 0, ...body.channelIds);
+      members.set(id, rest);
+      return new Response(null, { status: 204 });
+    },
+    'PATCH /admin/live/channels': (call) => {
+      const body = call.body as { ids: number[]; removeGroupId: number };
+      members.set(
+        body.removeGroupId,
+        members.get(body.removeGroupId)!.filter((m) => !body.ids.includes(m)),
+      );
+      return json({ updated: body.ids.length });
+    },
+    ...extra,
+  };
+  return { routes, members };
+}
+
+const rows = (name: string) =>
+  within(screen.getByRole('grid', { name }))
+    .getAllByRole('row')
+    .map((row) => row.querySelector('[class*="clip"]')?.textContent);
+
+/** Selects the rows by their checkbox (react-aria names it «Select» in jsdom's en-US). */
+async function choose(user: ReturnType<typeof userEvent.setup>, list: string, names: string[]) {
+  const grid = screen.getByRole('grid', { name: list });
+  for (const name of names) {
+    const row = within(grid)
+      .getAllByRole('row')
+      .find((entry) => entry.textContent?.includes(name))!;
+    await user.click(within(row).getByRole('checkbox'));
+  }
+}
+
+describe('arranging channels in groups (concept 31 package 12)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('opens from a group row with the address and shows the group in its own order', async () => {
+    mockApi(server().routes);
+    const { router } = renderApp('/admin/tv?tab=gruppen');
+    const user = userEvent.setup();
+    const table = await screen.findByRole('table', { name: 'Gruppen' });
+    const tile = screen.getByRole('button', { name: /^Sender ordnen/ });
+    expect(tile).toHaveAttribute('aria-expanded', 'false');
+    await user.click(within(table).getByRole('button', { name: 'Sender von Schweiz ordnen' }));
+    await waitFor(() =>
+      expect(router.state.location.search).toMatchObject({ links: 4, rechts: 'alle' }),
+    );
+    expect(tile).toHaveAttribute('aria-expanded', 'true');
+    await screen.findByRole('grid', { name: 'Sender in Schweiz' });
+    await waitFor(() => expect(rows('Sender in Schweiz')).toEqual(['RTS 1', 'SRF 1', 'SRF zwei']));
+    // «Alle Sender» by number; the hidden group says so in the choice.
+    expect(rows('Alle Sender')).toEqual(['SRF 1', 'SRF zwei', 'RTS 1', 'Sport Eins', 'Arte']);
+    const choice = screen.getByRole('combobox', { name: 'Rechte Spalte' });
+    expect(
+      within(choice).getByRole('option', { name: 'Sport (ausgeblendet)' }),
+    ).toBeInTheDocument();
+    expect(within(choice).queryByRole('option', { name: 'Schweiz' })).toBeNull();
+  });
+
+  it('orders with «Nach unten» and keeps the selection; at the end the focus goes up', async () => {
+    const { routes } = server();
+    const { calls } = mockApi(routes);
+    renderApp('/admin/tv?tab=gruppen&links=4&rechts=alle');
+    const user = userEvent.setup();
+    await screen.findByRole('grid', { name: 'Sender in Schweiz' });
+    await waitFor(() => expect(rows('Sender in Schweiz')).toHaveLength(3));
+    await choose(user, 'Sender in Schweiz', ['SRF 1']);
+    const column = screen.getByRole('region', { name: 'Sender in Schweiz' });
+    const down = within(column).getByRole('button', { name: 'Nach unten' });
+    await user.click(down);
+    expect(await screen.findByText('Die Reihenfolge von Schweiz ist gespeichert.')).toBeVisible();
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+      channelIds: [1],
+      fromGroupId: 4,
+    });
+    await waitFor(() => expect(rows('Sender in Schweiz')).toEqual(['RTS 1', 'SRF zwei', 'SRF 1']));
+    // At the end «Nach unten» turns off: the focus goes to «Nach oben».
+    await waitFor(() =>
+      expect(within(column).getByRole('button', { name: 'Nach oben' })).toHaveFocus(),
+    );
+    expect(within(column).getByRole('button', { name: 'Nach unten' })).toBeDisabled();
+  });
+
+  it('moves, also adds and removes the selected channels between two groups', async () => {
+    const { routes, members } = server();
+    const { calls } = mockApi(routes);
+    renderApp('/admin/tv?tab=gruppen&links=4&rechts=7');
+    const user = userEvent.setup();
+    await screen.findByRole('grid', { name: 'Sender in Sport' });
+    await waitFor(() => expect(rows('Sender in Schweiz')).toHaveLength(3));
+    const left = screen.getByRole('region', { name: 'Sender in Schweiz' });
+    const right = screen.getByRole('region', { name: 'Sender in Sport' });
+
+    await choose(user, 'Sender in Schweiz', ['SRF 1', 'SRF zwei']);
+    expect(within(left).getByText('2 ausgewählt')).toBeVisible();
+    await user.click(within(left).getByRole('button', { name: 'Nach rechts verschieben' }));
+    expect(await screen.findByText('2 Sender nach Sport verschoben.')).toBeVisible();
+    expect(calls.filter((call) => call.method === 'POST').at(-1)?.body).toEqual({
+      channelIds: [1, 2],
+      fromGroupId: 4,
+    });
+    await waitFor(() =>
+      expect(rows('Sender in Sport')).toEqual(['Sport Eins', 'SRF 1', 'SRF zwei']),
+    );
+    expect(members.get(4)).toEqual([3]);
+
+    await choose(user, 'Sender in Sport', ['Sport Eins']);
+    await user.click(within(right).getByRole('button', { name: 'Links zusätzlich aufnehmen' }));
+    expect(await screen.findByText('1 Sender in Schweiz aufgenommen.')).toBeVisible();
+    expect(calls.filter((call) => call.method === 'POST').at(-1)?.body).toEqual({
+      channelIds: [4],
+    });
+    await waitFor(() => expect(rows('Sender in Schweiz')).toEqual(['RTS 1', 'Sport Eins']));
+    expect(members.get(7)).toEqual([4, 1, 2]);
+
+    await choose(user, 'Sender in Sport', ['SRF zwei']);
+    await user.click(within(right).getByRole('button', { name: 'Aus Gruppe entfernen' }));
+    expect(await screen.findByText('1 Sender aus Sport entfernt.')).toBeVisible();
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
+      ids: [2],
+      removeGroupId: 7,
+    });
+  });
+
+  it('adds channels from «Alle Sender» to the left group', async () => {
+    const { routes, members } = server();
+    const { calls } = mockApi(routes);
+    renderApp('/admin/tv?tab=gruppen&links=7&rechts=alle');
+    const user = userEvent.setup();
+    await screen.findByRole('grid', { name: 'Alle Sender' });
+    await waitFor(() => expect(rows('Alle Sender')).toHaveLength(5));
+    await choose(user, 'Alle Sender', ['Arte']);
+    const right = screen.getByRole('region', { name: 'Alle Sender' });
+    await user.click(within(right).getByRole('button', { name: 'In Sport aufnehmen' }));
+    expect(await screen.findByText('1 Sender in Sport aufgenommen.')).toBeVisible();
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ channelIds: [5] });
+    expect(members.get(7)).toEqual([4, 5]);
+  });
+
+  it('moves a channel by a keyboard drag into the other group', async () => {
+    const { routes } = server();
+    const { calls } = mockApi(routes);
+    renderApp('/admin/tv?tab=gruppen&links=4&rechts=7');
+    const user = userEvent.setup();
+    await screen.findByRole('grid', { name: 'Sender in Sport' });
+    await waitFor(() => expect(rows('Sender in Schweiz')).toHaveLength(3));
+    const grid = screen.getByRole('grid', { name: 'Sender in Schweiz' });
+    // The grip of «RTS 1» (first row): → from the row reaches it, Enter starts the drag.
+    act(() => within(grid).getAllByRole('row')[0]!.focus());
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toHaveAccessibleName('Drag 3 RTS 1');
+    await user.keyboard('{Enter}');
+    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    const place = within(screen.getByRole('grid', { name: 'Sender in Sport' })).getByRole(
+      'button',
+      { name: 'Insert before 4 Sport Eins' },
+    );
+    act(() => place.focus());
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText('1 Sender nach Sport verschoben.')).toBeVisible();
+    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+      channelIds: [3],
+      beforeChannelId: 4,
+      fromGroupId: 4,
+    });
+  });
+
+  it('names a refusal and shows what the server has', async () => {
+    const { routes } = server({
+      'POST /admin/live/groups/*/channels': () =>
+        problem(422, 'validation_failed', {
+          errors: [{ field: 'beforeChannelId', code: 'invalid' }],
+        }),
+    });
+    const { calls } = mockApi(routes);
+    renderApp('/admin/tv?tab=gruppen&links=4&rechts=alle');
+    const user = userEvent.setup();
+    await screen.findByRole('grid', { name: 'Sender in Schweiz' });
+    await waitFor(() => expect(rows('Sender in Schweiz')).toHaveLength(3));
+    await choose(user, 'Sender in Schweiz', ['SRF zwei']);
+    const column = screen.getByRole('region', { name: 'Sender in Schweiz' });
+    const loads = () =>
+      calls.filter((call) => call.method === 'GET' && call.path === '/admin/live/groups/4/channels')
+        .length;
+    const before = loads();
+    await user.click(within(column).getByRole('button', { name: 'Nach oben' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    // The column is loaded again and keeps the order of the server.
+    await waitFor(() => expect(loads()).toBeGreaterThan(before));
+    expect(rows('Sender in Schweiz')).toEqual(['RTS 1', 'SRF 1', 'SRF zwei']);
+  });
+});

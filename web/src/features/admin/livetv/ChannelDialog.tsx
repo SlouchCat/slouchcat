@@ -30,7 +30,7 @@ interface ChannelDialogProps {
  * «Sender bearbeiten» (concept 31, 9.3 and 11.6): the own name (empty goes back to the name from
  * the source), the number (unique over every source; the server refuses a taken one at the field)
  * and the groups (none, one or several; package 10). The own settings hang on the channel's stable key and survive every
- * sync.
+ * sync. A channel whose groups are all hidden says so (package 12): it is off until one is shown.
  */
 export function ChannelDialog({ channel, groups, onClose, onSaved }: ChannelDialogProps) {
   const { t } = useTranslation();
@@ -108,6 +108,11 @@ export function ChannelDialog({ channel, groups, onClose, onSaved }: ChannelDial
             return valid ? null : t('admin.tv.channels.dialog.numberRange');
           }}
         />
+        {channel.groupHidden && (
+          <Notice tone="warning" live={false}>
+            {t('admin.tv.channels.dialog.groupHidden')}
+          </Notice>
+        )}
         {groups.length === 0 ? (
           <Text tone="secondary">{t('admin.tv.channels.dialog.noGroups')}</Text>
         ) : (
