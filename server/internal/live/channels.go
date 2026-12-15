@@ -248,7 +248,7 @@ func (s *Service) mayKeepWarm(ids []int64) bool {
 	kept := map[loginKey]int{}
 	for _, c := range cat.byID {
 		if c.keepWarm || adding[c.id] {
-			kept[c.login]++
+			kept[cat.boundOf(c.login)]++
 		}
 	}
 	for _, id := range ids {
@@ -256,8 +256,9 @@ func (s *Service) mayKeepWarm(ids []int64) bool {
 		if c == nil {
 			continue
 		}
-		sp := cat.logins[c.login]
-		if singleSlot(sp) || kept[c.login] > sp.capacity-1 {
+		b := cat.boundOf(c.login)
+		sp := cat.logins[b]
+		if singleSlot(sp) || kept[b] > sp.capacity-1 {
 			return false
 		}
 	}

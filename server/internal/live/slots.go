@@ -53,6 +53,7 @@ type slots struct {
 type loginSlots struct {
 	capacity int
 	limited  bool
+	pool     loginKey // the login whose slots bound this one as well, "" = none
 	lock     time.Duration
 	inUse    int
 	lastFree time.Time
@@ -71,6 +72,7 @@ func (s *slots) configure(specs map[loginKey]*loginSpec) {
 	for k, sp := range specs {
 		l := s.loginLocked(k)
 		l.capacity, l.limited, l.lock = sp.capacity, sp.limited, time.Duration(sp.lockMS)*time.Millisecond
+		l.pool = sp.pool
 	}
 	for k, l := range s.logins {
 		if _, ok := specs[k]; !ok && l.inUse == 0 && len(l.queue) == 0 {
@@ -94,7 +96,7 @@ func (s *slots) acquire(k loginKey, p purpose) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	l := s.loginLocked(k)
-	if err := s.freeLocked(l, p); err != nil {
+	if err := s.freeLocked(k, l, p); err != nil {
 		return err
 	}
 	l.inUse++
@@ -106,17 +108,34 @@ func (s *slots) acquire(k loginKey, p purpose) error {
 func (s *slots) check(k loginKey) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.freeLocked(s.loginLocked(k), forViewer)
+	return s.freeLocked(k, s.loginLocked(k), forViewer)
 }
 
-func (s *slots) freeLocked(l *loginSlots, p purpose) error {
+func (s *slots) freeLocked(k loginKey, l *loginSlots, p purpose) error {
 	if p == forWarm && l.limited && time.Since(s.started) < restartHold {
 		return errRestartHold
 	}
-	if l.inUse >= l.capacity {
+	// The bound: the login itself with the logins it bounds, or its pool with all of them.
+	b, bk := l, k
+	if pl := s.logins[l.pool]; l.pool != "" && pl != nil {
+		b, bk = pl, l.pool
+	}
+	if l.inUse >= l.capacity || s.boundUseLocked(bk) >= b.capacity {
 		return errSlotsBusy
 	}
 	return nil
+}
+
+// boundUseLocked returns the slots taken of the login k together with the logins it bounds (its
+// pool members).
+func (s *slots) boundUseLocked(k loginKey) int {
+	n := 0
+	for key, l := range s.logins {
+		if key == k || l.pool == k {
+			n += l.inUse
+		}
+	}
+	return n
 }
 
 // release gives a slot of the login back.
@@ -222,12 +241,13 @@ func (s *slots) inUse() int {
 	return n
 }
 
-// usage returns the slots of a login and how many are taken.
+// usage returns the slots of a login and how many are taken, those of the logins it bounds
+// included.
 func (s *slots) usage(k loginKey) (capacity, inUse int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if l := s.logins[k]; l != nil {
-		return l.capacity, l.inUse
+		return l.capacity, s.boundUseLocked(k)
 	}
 	return defaultSlotsHTTP, 0
 }

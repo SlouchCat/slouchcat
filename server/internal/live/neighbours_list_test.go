@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"testing"
 	"testing/synctest"
-	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
@@ -68,7 +67,8 @@ func (e *env) insertMulticastList(slots int, formats []string) []int64 {
 // groups (a source of the kind multicast has a single channel and so no neighbours). A browser
 // on channel 5 keeps 4 and 6 warm with their conversions; stepping to 6 then needs no new
 // reception and no new conversion process for 6. Channel 7 has an MPEG-2 picture: its reception
-// is held, no conversion starts for it.
+// is held, no conversion starts for it. All of it right after a start: the multicast channels of
+// the list are a multicast login without the hold of a provider login (5.6).
 func TestHLSNeighboursMulticastList(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		run := &fakeRunner{}
@@ -79,7 +79,6 @@ func TestHLSNeighboursMulticastList(t *testing.T) {
 		h264, mpeg2 := `["h264","aac"]`, `["mpeg2","mp2","ac3"]`
 		ch := e.insertMulticastList(7, []string{h264, h264, h264, h264, h264, h264, mpeg2, mpeg2, mpeg2, h264, h264, "", ""})
 		e.s.setWarm(lingerDefault, 7)
-		time.Sleep(restartHold) // the server runs for a while: the list's login is limited by the kind of its source (5.6)
 		viewer := viewerSession(1, 1, 10)
 		if _, err := e.hlsCall(viewer, ch[4], "tab", "index.m3u8"); err != nil {
 			t.Fatal(err)

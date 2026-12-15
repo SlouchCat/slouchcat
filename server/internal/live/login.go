@@ -32,6 +32,11 @@ type loginSpec struct {
 	limited  bool
 	lockMS   int64
 	sources  []int64
+	// explicit is the number of slots its sources set (or Xtream reports), 0 = the default.
+	explicit int
+	// pool, if set, is the login whose slots bound this one as well: the multicast login of a
+	// mixed list whose sources set a number of slots (see multicastLogin).
+	pool loginKey
 }
 
 // loginOf returns the login of a source by its address: the host in lower case with its port
@@ -81,14 +86,6 @@ func userOf(u *url.URL) string {
 	return ""
 }
 
-// defaultSlots is the number of slots of a login whose sources set none.
-func defaultSlots(kind string) int {
-	if kind == model.LiveSourceMulticast {
-		return defaultSlotsMulticast
-	}
-	return defaultSlotsHTTP
-}
-
 // sourceLogin is a source as the catalog sees it for its login.
 type sourceLogin struct {
 	id        int64
@@ -105,8 +102,9 @@ type sourceLogin struct {
 
 // resolveLogins returns the login of every source and the logins themselves: «teilt Plätze mit»
 // follows the named source (a loop or a missing source falls back to the own address); the
-// capacity is the smallest number of slots a source of the login sets, else the default of the
-// kind of its first source; an Xtream login can only go lower than max_connections (5.6).
+// capacity is the smallest number of slots a source of the login sets, else the default of a
+// limited login (any of its sources has a provider) or of a multicast one; an Xtream login can
+// only go lower than max_connections (5.6).
 func resolveLogins(srcs map[int64]*sourceLogin) (map[int64]loginKey, map[loginKey]*loginSpec) {
 	var resolve func(s *sourceLogin) loginKey
 	resolve = func(s *sourceLogin) loginKey {
@@ -131,9 +129,11 @@ func resolveLogins(srcs map[int64]*sourceLogin) (map[int64]loginKey, map[loginKe
 		keys[id] = k
 		sp := specs[k]
 		if sp == nil {
-			sp = &loginSpec{capacity: defaultSlots(s.kind), limited: s.kind != model.LiveSourceMulticast}
+			sp = &loginSpec{}
 			specs[k] = sp
 		}
+		// A login is limited when any of its sources has a provider, whatever the order of the map.
+		sp.limited = sp.limited || s.kind != model.LiveSourceMulticast
 		sp.sources = append(sp.sources, id)
 		sp.lockMS = max(sp.lockMS, s.lockMS)
 		for _, n := range []int{s.slots, s.maxConn} {
@@ -142,8 +142,58 @@ func resolveLogins(srcs map[int64]*sourceLogin) (map[int64]loginKey, map[loginKe
 			}
 		}
 	}
-	for k, n := range explicit {
-		specs[k].capacity = min(n, maxSlots)
+	for k, sp := range specs {
+		sp.capacity = defaultSlotsMulticast
+		if sp.limited {
+			sp.capacity = defaultSlotsHTTP
+		}
+		if n := explicit[k]; n > 0 {
+			sp.capacity = min(n, maxSlots)
+			sp.explicit = sp.capacity
+		}
 	}
 	return keys, specs
+}
+
+// multicastLogin returns the login of a channel whose address is a multicast group, of the
+// provider login k of its source. A group has no provider that counts connections (5.6, 7.2): the
+// multicast channels of a list are a login of their own, without a limit (no hold after a start,
+// setups side by side, no lock time), with the number of slots the sources set, else
+// defaultSlotsMulticast. A login without a limit (a source of the kind multicast) is already that
+// login. The login is added to specs at its first channel.
+func multicastLogin(specs map[loginKey]*loginSpec, k loginKey) loginKey {
+	sp := specs[k]
+	if sp == nil || !sp.limited {
+		return k
+	}
+	m := loginKey("multicast:" + string(k))
+	if specs[m] == nil {
+		n := defaultSlotsMulticast
+		if sp.explicit > 0 {
+			n = sp.explicit
+		}
+		specs[m] = &loginSpec{capacity: n, explicit: sp.explicit, sources: sp.sources}
+	}
+	return m
+}
+
+// poolMulticastLogins bounds the multicast login of every provider login that has channels of
+// both kinds (a mixed list, listed in mixed) and a number of slots its sources set: the number
+// bounds the receptions of both together, never more than it per kind (5.6 counts slots per
+// login and knows one number per source).
+func poolMulticastLogins(specs map[loginKey]*loginSpec, mixed map[loginKey]bool) {
+	for k := range mixed {
+		m := specs[loginKey("multicast:"+string(k))]
+		if sp := specs[k]; m != nil && sp != nil && sp.explicit > 0 {
+			m.pool = k
+		}
+	}
+}
+
+// boundOf returns the login whose slots bound the login k: its pool, else k itself.
+func (c *catalog) boundOf(k loginKey) loginKey {
+	if sp := c.logins[k]; sp != nil && sp.pool != "" {
+		return sp.pool
+	}
+	return k
 }
