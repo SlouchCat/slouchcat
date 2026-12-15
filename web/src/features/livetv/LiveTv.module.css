@@ -125,6 +125,13 @@
 /* ---------- the full screen ---------- */
 
 .player {
+  /* The two lines of the frame's title block: the channel (lg) and «Jetzt · …» (sm). The logo is
+     a square this tall beside them, and the direct entry stands below them. */
+  --frame-lines: calc(
+    var(--sc-font-size-lg) * var(--sc-font-line-height-normal) + var(--sc-space-1) +
+      var(--sc-font-size-sm) * var(--sc-font-line-height-normal)
+  );
+
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -178,14 +185,13 @@
   list-style: none;
 }
 
-/* The direct entry: under the frame's top row (its padding, the heading's padding, the title as
-   tall as the logo, the line «Jetzt · …», a gap), so it covers no button and no text of the row,
-   and over the frame's scrim. */
+/* The direct entry: under the frame's top row (its padding, the heading's padding, the two lines
+   of the title block, a gap), so it covers no button and no text of the row, and over the
+   frame's scrim. */
 .digits {
   position: absolute;
   inset-block-start: calc(
-    var(--sc-space-4) + var(--sc-space-2) + var(--sc-space-12) + var(--sc-space-1) +
-      var(--sc-font-size-sm) * var(--sc-font-line-height-normal) + var(--sc-space-4)
+    var(--sc-space-4) + var(--sc-space-2) + var(--frame-lines) + var(--sc-space-4)
   );
   inset-inline-end: var(--page-gutter);
   z-index: var(--sc-z-raised);
@@ -257,13 +263,23 @@
   pointer-events: none;
 }
 
+/* The logo at the start of the title block, a square as tall as its two lines; without a logo the
+   text starts where the logo would. */
 .frameHeading {
+  display: flex;
+  flex: 1;
+  gap: var(--sc-space-3);
+  align-items: center;
+  min-width: 0;
+  padding-block-start: var(--sc-space-2);
+}
+
+.frameText {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: var(--sc-space-1);
   min-width: 0;
-  padding-block-start: var(--sc-space-2);
 }
 
 /* Number, logo, name and «LIVE» or the lag in the film's title type. */
@@ -276,22 +292,22 @@
   overflow: hidden;
   font-size: var(--sc-font-size-lg);
   font-weight: var(--sc-font-weight-semibold);
+  line-height: var(--sc-font-line-height-normal);
   white-space: nowrap;
 }
 
-/* The channel's logo as tall as the film player's title logo (PlayerChrome .logo: space.12), as
-   wide as its own proportion asks, up to 7:3 of that height (7rem). It never shrinks: a long name
-   truncates instead. */
+/* The server stores every logo as a square with transparent padding: a square over both lines,
+   the mark contained in it, no plate. */
 .frameLogo {
   flex: none;
-  block-size: var(--sc-space-12);
-  inline-size: auto;
-  max-inline-size: calc(var(--sc-space-12) * 7 / 3);
+  block-size: var(--frame-lines);
+  inline-size: var(--frame-lines);
   object-fit: contain;
 }
 
 .frameDetail {
   margin: 0;
+  line-height: var(--sc-font-line-height-normal);
   overflow: hidden;
   color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-sm);
@@ -455,12 +471,12 @@
   padding-inline: 0;
 }
 
-/* On a phone the channel's heading has a line of its own under the options: the entry goes below
-   it (the title as tall as the logo, the line «Jetzt · …», a gap). */
+/* On a phone the title block has a line of its own under the options (the row's gap between
+   them): the entry goes below it. */
 .player[data-layout='phone'] .digits {
   inset-block-start: calc(
-    var(--sc-space-4) + var(--sc-size-control-height) + var(--sc-space-12) + var(--sc-space-1) +
-      var(--sc-font-size-sm) * var(--sc-font-line-height-normal) + var(--sc-space-4)
+    var(--sc-space-4) + var(--sc-size-control-height) + var(--sc-space-3) + var(--frame-lines) +
+      var(--sc-space-4)
   );
 }
 
