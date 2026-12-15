@@ -3,6 +3,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { api, apiUrl, request } from '@/api/client';
 import { TV_FAVORITES, type TvGroup } from '@/app/paths';
 import { playbackCapabilities, type MediaPlatform } from '../player/capabilities';
+import { PLAYER_HEADER } from './engine';
 
 // Watching TV (concept 31, 11.1 and 11.5; contract 1.59.0): the channels the active profile may
 // watch, by number, and the HLS playlist the browser plays (11.3). The server decides what is
@@ -95,3 +96,30 @@ export const setLiveFavorite = (channelId: number, favorite: boolean) =>
   favorite
     ? request(api.PUT('/live/favorites/{channelId}', { params: { path: { channelId } } }))
     : request(api.DELETE('/live/favorites/{channelId}', { params: { path: { channelId } } }));
+
+export type LivePause = components['schemas']['LivePause'];
+export type LivePauseRequestState = components['schemas']['LivePauseRequest']['state'];
+export type LivePauseRefusal = NonNullable<components['schemas']['Problem']['reason']>;
+
+/** `setLivePause` of one player on a channel; `keepalive` lets it outlive the page. */
+export type LivePauseControl = (
+  channelId: number,
+  state: LivePauseRequestState,
+  keepalive?: boolean,
+) => Promise<LivePause>;
+
+/**
+ * The pause of the player `playerId` over the server (package 11, `setLivePause`): `paused`
+ * pauses (and is the sign of life), `playing` plays behind live from the pause store, `live` ends
+ * the pause. A refused pause is 409 `live_pause_unavailable` with `reason`.
+ */
+export const livePauseControl =
+  (playerId: string): LivePauseControl =>
+  (channelId, state, keepalive = false) =>
+    request(
+      api.POST('/live/channels/{channelId}/pause', {
+        params: { path: { channelId }, header: { [PLAYER_HEADER]: playerId } },
+        body: { state },
+        ...(keepalive ? { keepalive: true } : {}),
+      }),
+    );

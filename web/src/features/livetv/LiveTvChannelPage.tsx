@@ -17,7 +17,7 @@ import type { LiveTvError } from './failure';
 import { offersRetry } from './failure';
 import { liveTvKeyAction } from './keys';
 import { ChannelLogo, NowNextLines } from './NowNext';
-import { isBehind, lagOf } from './playback';
+import { isBehind, lagOf, type LivePlaybackState } from './playback';
 import { ProgrammeGuide } from './ProgrammeGuide';
 import {
   channelsOf,
@@ -61,6 +61,29 @@ function errorMessage(t: TFunction, error: LiveTvError): string {
     case 'signedOut':
       return codeMessage(t, 'unauthenticated') ?? t('liveTv.disturbed');
   }
+}
+
+/** The line of the pause: a hint first, then why the store stopped, then «Pausiert». */
+function pauseText(t: TFunction, state: LivePlaybackState): string | null {
+  switch (state.notice) {
+    case 'toLive':
+      return t('liveTv.pauseToLive');
+    case 'expired':
+      return t('liveTv.pauseExpired');
+    case 'refused.off':
+      return t('liveTv.pauseRefused.off');
+    case 'refused.full':
+      return t('liveTv.pauseRefused.full');
+    case 'refused.unusable':
+      return t('liveTv.pauseRefused.unusable');
+    case 'refused.limit':
+      return t('liveTv.pauseRefused.limit');
+    case null:
+      break;
+  }
+  if (state.end === 'full') return t('liveTv.pauseBufferFull');
+  if (state.end === 'source') return t('liveTv.pauseSourceLost');
+  return state.paused ? t('liveTv.paused') : null;
 }
 
 /** A lag as «4:12» (or «1:04:12»), whole seconds. */
@@ -196,10 +219,10 @@ function GuideLayer({ channels, current, onWatch, onClose }: GuideLayerProps) {
  * keys of the TV (↑/↓ switch, digits pick a number, Enter or ← open the list over the picture, →
  * the overlay, Escape closes the overlay, else leaves) with the switching rules of 6.4: the overlay
  * at once, a held key loads on release, a scarce source after 0.4 s without a key, digits after
- * 1.5 s. Starting TV stops the radio (11.1). Space pauses and resumes, `l` jumps to live (12.1):
- * hls.js keeps loading in the pause until its buffer is full, the overlay shows the lag («−4:12»)
- * instead of «LIVE», and at the end of a full buffer's stored part the picture jumps to live with
- * a hint (12.2). The overlay shows the programme now with its progress and the next one; `g` (or
+ * 1.5 s. Starting TV stops the radio (11.1). Space pauses and resumes, `l` jumps to live: the
+ * server stores the pause (package 11) and the browser loads nothing meanwhile; the overlay shows
+ * the lag the server names («−4:12») instead of «LIVE», a refusal says its reason while the picture
+ * stays live, and at the end of a stopped store's stored part the picture goes live with a hint. The overlay shows the programme now with its progress and the next one; `g` (or
  * «Programmführer») opens the guide of the group over the picture (package 6). The volume is the
  * library player's control and level (useLiveVolume): `m` mutes, the wheel over the picture and
  * the focused slider (←/→, and ↑/↓ there instead of a channel step) change the level.
@@ -528,13 +551,7 @@ export function LiveTvChannelPage() {
           {channel && <NowNextLines channel={channel} now={clock} variant="overlay" />}
         </div>
         <p className={styles.pauseState} role="status">
-          {state.notice === 'toLive'
-            ? t('liveTv.pauseToLive')
-            : state.bufferFull
-              ? t('liveTv.pauseBufferFull')
-              : state.paused
-                ? `${t('liveTv.paused')}. ${t('liveTv.pauseShort')}`
-                : null}
+          {pauseText(t, state)}
         </p>
         <div className={styles.controls}>
           <Button

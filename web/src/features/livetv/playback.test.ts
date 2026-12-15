@@ -1,42 +1,71 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/api/client';
 import type { LiveEngine } from './engine';
 import {
-  FULL_CHECK_MS,
   GIVE_UP_MS,
   isBehind,
   lagOf,
   LivePlayback,
   LOADING_HINT_MS,
+  PAUSE_BEAT_MS,
   PAUSE_NOTICE_MS,
 } from './playback';
+import type { LivePause, LivePauseControl } from './queries';
 
 function fakeEngine() {
   const loads: string[] = [];
   const calls: string[] = [];
   let stops = 0;
-  let full = false;
   const engine: LiveEngine = {
-    load: (url) => loads.push(url),
+    load: (url, behind) => loads.push(behind ? `${url} behind` : url),
     stop: () => {
       stops += 1;
     },
     pause: () => calls.push('pause'),
     resume: () => calls.push('resume'),
-    bufferFull: () => full,
-    stopLoading: () => calls.push('stopLoading'),
+    live: () => calls.push('live'),
     goLive: (url) => calls.push(`goLive ${url}`),
     destroy: () => {},
   };
-  return {
-    engine,
-    loads,
-    calls,
-    stops: () => stops,
-    fill: () => {
-      full = true;
-    },
-  };
+  return { engine, loads, calls, stops: () => stops };
 }
+
+/**
+ * The server's side of setLivePause: it records the calls and answers with `answer`, which a test
+ * replaces (a refusal, a pause that is gone).
+ */
+function fakeServer() {
+  const calls: string[] = [];
+  const server = {
+    calls,
+    answer: (state: string): Promise<LivePause> =>
+      Promise.resolve(
+        state === 'live'
+          ? { state: 'live', behindSeconds: 0, storedSeconds: 0 }
+          : {
+              state: state === 'paused' ? 'paused' : 'behind',
+              behindSeconds: 5,
+              storedSeconds: 5,
+            },
+      ),
+    control: ((channelId, state, keepalive) => {
+      calls.push(`${channelId} ${state}${keepalive ? ' keepalive' : ''}`);
+      return server.answer(state);
+    }) as LivePauseControl,
+  };
+  return server;
+}
+
+const refusal = (reason: string) =>
+  Promise.reject(
+    new ApiError(409, {
+      type: 'about:blank',
+      title: 'refused',
+      status: 409,
+      code: 'live_pause_unavailable',
+      reason,
+    } as ConstructorParameters<typeof ApiError>[1]),
+  );
 
 const url = (id: number) => `/hls/${id}`;
 
@@ -200,106 +229,214 @@ describe('LivePlayback', () => {
     expect(fake.loads).toEqual(['/hls/1', '/hls/2']);
   });
 
-  describe('the pause in the browser (12.1, 12.2)', () => {
-    /** A playing channel 1 with a fake clock. */
+  describe('the pause over the server (package 11)', () => {
+    /** A playing channel 1 with a fake clock and a fake server. */
     function playing() {
       const fake = fakeEngine();
+      const server = fakeServer();
       let now = 1_000_000;
       const clock = {
         now: () => now,
-        pass: (ms: number) => {
+        pass: async (ms: number) => {
           now += ms;
-          vi.advanceTimersByTime(ms);
+          await vi.advanceTimersByTimeAsync(ms);
         },
       };
-      const live = new LivePlayback(url, clock.now);
+      const live = new LivePlayback(url, server.control, clock.now);
       live.attach(fake.engine);
       live.start(1);
       live.onPicture();
-      return { fake, live, clock };
+      return { fake, server, live, clock };
     }
 
-    it('pauses and resumes behind live by the pause, without catching up', () => {
-      const { fake, live, clock } = playing();
+    it('pauses through the server, repeats the sign of life, and resumes behind live', async () => {
+      const { fake, server, live, clock } = playing();
       live.togglePause();
       expect(live.getState()).toMatchObject({ paused: true, behindMs: 0 });
-      clock.pass(252_000);
-      expect(lagOf(live.getState(), clock.now())).toBe(252_000);
+      expect(fake.calls).toEqual(['pause']);
+      await clock.pass(0);
+      // The server's lag, and from its answer on it grows by itself.
+      expect(live.getState()).toMatchObject({ paused: true, behindMs: 5_000 });
+      await clock.pass(PAUSE_BEAT_MS);
+      expect(server.calls).toEqual(['1 paused', '1 paused']);
+      server.answer = () =>
+        Promise.resolve({ state: 'behind', behindSeconds: 252, storedSeconds: 250 });
       live.togglePause();
+      expect(server.calls).toEqual(['1 paused', '1 paused', '1 playing']);
+      await clock.pass(0);
       expect(live.getState()).toMatchObject({ paused: false, pausedAt: null, behindMs: 252_000 });
-      // Playing on keeps the lag: nothing catches up while behind.
-      clock.pass(60_000);
+      expect(fake.calls).toEqual(['pause', 'resume']);
+      // Playing on keeps the lag and sends no sign of life; the request stays open.
+      await clock.pass(2 * PAUSE_BEAT_MS);
       expect(lagOf(live.getState(), clock.now())).toBe(252_000);
       expect(isBehind(live.getState())).toBe(true);
-      expect(fake.calls).toEqual(['pause', 'resume']);
-      // The request stays open the whole time: the server knows nothing of the pause.
+      expect(server.calls).toHaveLength(3);
       expect(fake.stops()).toBe(0);
     });
 
-    it('jumps to live in the live setting with `l`', () => {
-      const { fake, live, clock } = playing();
+    it('plays on live with the reason when the server refuses the pause', async () => {
+      const { fake, server, live, clock } = playing();
+      server.answer = () => refusal('limit');
       live.pause();
-      clock.pass(10_000);
+      await clock.pass(0);
+      expect(fake.calls).toEqual(['pause', 'live']);
+      expect(live.getState()).toMatchObject({
+        paused: false,
+        behindMs: 0,
+        notice: 'refused.limit',
+      });
+      await clock.pass(PAUSE_NOTICE_MS);
+      expect(live.getState().notice).toBeNull();
+      // Without a reason (404, the net) it reads «nicht verfügbar».
+      server.answer = () => Promise.reject(new ApiError(404, null));
+      live.pause();
+      await clock.pass(0);
+      expect(live.getState().notice).toBe('refused.unusable');
+      expect(server.calls).toEqual(['1 paused', '1 paused']);
+    });
+
+    it('jumps to live with `l`: the server ends the pause, then a new request at the edge', async () => {
+      const { fake, server, live, clock } = playing();
+      live.pause();
+      await clock.pass(10_000);
       live.toLive();
       expect(live.getState()).toMatchObject({ paused: false, behindMs: 0, notice: null });
       expect(isBehind(live.getState())).toBe(false);
+      expect(fake.calls).toEqual(['pause']);
+      await clock.pass(0);
+      expect(server.calls).toEqual(['1 paused', '1 live']);
       expect(fake.calls).toEqual(['pause', 'goLive /hls/1']);
       // At live, `l` does nothing.
       live.toLive();
-      expect(fake.calls).toHaveLength(2);
+      expect(server.calls).toHaveLength(2);
     });
 
     it('pauses only a running picture', () => {
       const fake = fakeEngine();
-      const live = new LivePlayback(url);
+      const server = fakeServer();
+      const live = new LivePlayback(url, server.control);
       live.attach(fake.engine);
       live.start(1);
       live.pause();
       expect(live.getState().paused).toBe(false);
       expect(fake.calls).toEqual([]);
+      expect(server.calls).toEqual([]);
     });
 
-    it('stops loading with a full buffer, plays the stored part, then live with a hint', () => {
-      const { fake, live, clock } = playing();
+    it('says why the store stopped, plays the stored part, then live with a hint', async () => {
+      const { fake, server, live, clock } = playing();
       live.pause();
-      clock.pass(FULL_CHECK_MS);
-      expect(fake.calls).toEqual(['pause']);
-      fake.fill();
-      clock.pass(FULL_CHECK_MS);
-      expect(live.getState()).toMatchObject({ paused: true, bufferFull: true });
-      expect(fake.calls).toEqual(['pause', 'stopLoading']);
-      // The picture stays paused; nothing plays on by itself.
-      clock.pass(10 * FULL_CHECK_MS);
-      expect(fake.calls).toEqual(['pause', 'stopLoading']);
+      await clock.pass(0);
+      server.answer = () =>
+        Promise.resolve({ state: 'paused', behindSeconds: 1800, storedSeconds: 1800, end: 'full' });
+      await clock.pass(PAUSE_BEAT_MS);
+      expect(live.getState()).toMatchObject({ paused: true, end: 'full' });
+      server.answer = () =>
+        Promise.resolve({ state: 'behind', behindSeconds: 1830, storedSeconds: 1800, end: 'full' });
       live.resume();
-      // The stored part runs out: live follows, with the hint, which goes after a while.
-      live.onStall();
-      expect(fake.calls).toEqual(['pause', 'stopLoading', 'resume', 'goLive /hls/1']);
-      expect(live.getState()).toMatchObject({ bufferFull: false, behindMs: 0, notice: 'toLive' });
-      clock.pass(PAUSE_NOTICE_MS);
+      await clock.pass(0);
+      expect(live.getState()).toMatchObject({ paused: false, end: 'full', behindMs: 1_830_000 });
+      // The playlist ended and its last segment played: live follows, with the hint.
+      live.onEnded();
+      await clock.pass(0);
+      expect(fake.calls).toEqual(['pause', 'resume', 'goLive /hls/1']);
+      expect(live.getState()).toMatchObject({ end: null, behindMs: 0, notice: 'toLive' });
+      await clock.pass(PAUSE_NOTICE_MS);
       expect(live.getState().notice).toBeNull();
     });
 
-    it('a dropout while behind without a full buffer stays a dropout', () => {
+    it('asks why when the playlist of the store ends while behind', async () => {
+      const { server, live, clock } = playing();
+      live.pause();
+      await clock.pass(0);
+      live.resume();
+      await clock.pass(0);
+      server.answer = () =>
+        Promise.resolve({ state: 'behind', behindSeconds: 9, storedSeconds: 4, end: 'source' });
+      live.onEndList();
+      await clock.pass(0);
+      expect(live.getState()).toMatchObject({ end: 'source', paused: false });
+      expect(server.calls).toEqual(['1 paused', '1 playing', '1 playing']);
+    });
+
+    it('goes live with «Pause verloren» when the server lost the pause', async () => {
+      const { fake, server, live, clock } = playing();
+      live.pause();
+      await clock.pass(0);
+      // The sign of life finds no pause (a restart of the server): resuming goes live.
+      server.answer = () => Promise.reject(new ApiError(404, null));
+      await clock.pass(PAUSE_BEAT_MS);
+      live.resume();
+      await clock.pass(0);
+      expect(fake.calls).toEqual(['pause', 'goLive /hls/1']);
+      expect(live.getState()).toMatchObject({ paused: false, behindMs: 0, notice: 'expired' });
+
+      // The server answers `live` to «Fortsetzen»: the same.
+      server.answer = (state) =>
+        Promise.resolve(
+          state === 'paused'
+            ? { state: 'paused', behindSeconds: 1, storedSeconds: 1 }
+            : { state: 'live', behindSeconds: 0, storedSeconds: 0 },
+        );
+      live.onPicture();
+      live.pause();
+      await clock.pass(0);
+      live.resume();
+      await clock.pass(0);
+      expect(fake.calls.slice(-2)).toEqual(['pause', 'goLive /hls/1']);
+      expect(live.getState().notice).toBe('expired');
+    });
+
+    it('a dropout while behind stays a dropout', async () => {
       const { fake, live, clock } = playing();
       live.pause();
-      clock.pass(5_000);
+      await clock.pass(5_000);
       live.resume();
+      await clock.pass(0);
       live.onStall();
       expect(fake.calls).toEqual(['pause', 'resume']);
       expect(live.getState()).toMatchObject({ playing: false, behindMs: 5_000 });
     });
 
-    it('another channel and a new request start at live', () => {
-      const { live, clock } = playing();
+    it('a new request behind live goes on from the store; without it, live', async () => {
+      const { fake, server, live, clock } = playing();
       live.pause();
-      clock.pass(5_000);
+      await clock.pass(0);
+      live.resume();
+      await clock.pass(0);
+      live.onFailure({ status: 503 });
+      await clock.pass(0);
+      expect(fake.loads).toEqual(['/hls/1', '/hls/1 behind']);
+      expect(live.getState()).toMatchObject({ behindMs: 5_000, notice: null });
+      expect(server.calls).toEqual(['1 paused', '1 playing', '1 playing']);
+
+      server.answer = () => Promise.resolve({ state: 'live', behindSeconds: 0, storedSeconds: 0 });
+      live.onFailure({ status: 503 });
+      await clock.pass(500);
+      expect(fake.calls).toEqual(['pause', 'resume', 'live']);
+      expect(live.getState()).toMatchObject({ behindMs: 0, notice: 'expired' });
+    });
+
+    it('another channel and leaving end the pause without waiting', async () => {
+      const { server, live, clock } = playing();
+      live.pause();
+      await clock.pass(5_000);
       live.start(2);
       expect(live.getState()).toMatchObject({ channelId: 2, paused: false, behindMs: 0 });
+      expect(server.calls).toEqual(['1 paused', '1 live keepalive']);
       live.onPicture();
       live.pause();
-      live.onFailure({ status: 503 });
-      expect(live.getState()).toMatchObject({ paused: false, pausedAt: null, behindMs: 0 });
+      await clock.pass(0);
+      live.stop();
+      expect(server.calls).toEqual([
+        '1 paused',
+        '1 live keepalive',
+        '2 paused',
+        '2 live keepalive',
+      ]);
+      // No sign of life after leaving.
+      await clock.pass(2 * PAUSE_BEAT_MS);
+      expect(server.calls).toHaveLength(4);
     });
   });
 });

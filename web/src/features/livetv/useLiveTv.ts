@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
 import { createLiveEngine, LiveUnsupported, newPlayerId, type LiveEngineFactory } from './engine';
 import { LivePlayback } from './playback';
-import { liveHlsUrl } from './queries';
+import { liveHlsUrl, livePauseControl } from './queries';
 import { LiveZapping, type ZapChannel } from './zapping';
 
 interface LiveTvOptions {
@@ -17,15 +17,15 @@ interface LiveTvOptions {
 
 /**
  * One player instance of the full screen (11.1): its own `X-Slouchcat-Player` value, the engine
- * on the video element, the sequence of attempts (LivePlayback) and zapping (LiveZapping).
- * Leaving the page ends the request.
+ * on the video element, the sequence of attempts (LivePlayback) with the pause over the server and
+ * zapping (LiveZapping). Leaving the page ends the request and the pause.
  */
 export function useLiveTv(
   video: RefObject<HTMLVideoElement | null>,
   { channelId, channels, onChoose, engine = createLiveEngine }: LiveTvOptions,
 ) {
   const [playerId] = useState(newPlayerId);
-  const [playback] = useState(() => new LivePlayback(liveHlsUrl));
+  const [playback] = useState(() => new LivePlayback(liveHlsUrl, livePauseControl(playerId)));
   const [zapping] = useState(() => new LiveZapping(playback));
   const state = useSyncExternalStore(playback.subscribe, playback.getState);
   const zap = useSyncExternalStore(zapping.subscribe, zapping.getState);
