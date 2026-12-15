@@ -65,6 +65,7 @@ const channel = {
   sourceName: 'Kabel',
   name: 'Eins',
   number: 1,
+  groupIds: [] as number[],
   enabled: true,
   keepWarm: false,
 } as LiveAdminChannel;
@@ -83,6 +84,7 @@ const routes = (extra: Routes = {}): Routes => ({
   'GET /admin/live/sources': () => json({ sources: [source] }),
   'GET /admin/live/channels': () => json({ channels: [channel] }),
   'GET /admin/live/settings': () => json(settings),
+  'GET /admin/live/groups': () => json({ groups: [] }),
   ...extra,
 });
 

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { channelsOf, type LiveChannel } from './queries';
 import {
   DIGIT_WAIT_MS,
   LiveZapping,
@@ -50,6 +51,33 @@ describe('LiveZapping', () => {
     zapping.step(1);
     zapping.step(1);
     expect(calls).toEqual(['start 13', 'start 15', 'start 12']);
+  });
+
+  it('walks a group by number; a channel in two groups is in the ring of each', () => {
+    const listed = (id: number, number: number, groupIds: number[]): LiveChannel => ({
+      id,
+      name: `Sender ${number}`,
+      number,
+      groupIds,
+      scarce: false,
+      favorite: false,
+    });
+    const all = [listed(21, 1, [7]), listed(22, 2, [7, 9]), listed(23, 3, [9]), listed(24, 4, [7])];
+    const calls: string[] = [];
+    const zapping = new LiveZapping({
+      start: (id) => calls.push(`start ${id}`),
+      hold: (id) => calls.push(`hold ${id}`),
+      notPlayable: (id) => calls.push(`notPlayable ${id}`),
+    });
+    zapping.channels(all, channelsOf(all, 9));
+    zapping.play(22);
+    zapping.step(1);
+    zapping.step(1);
+    zapping.channels(all, channelsOf(all, 7));
+    zapping.step(1);
+    zapping.step(1);
+    zapping.step(1);
+    expect(calls).toEqual(['start 22', 'start 23', 'start 22', 'start 24', 'start 21', 'start 22']);
   });
 
   it('never asks for a channel the server marks unplayable', () => {

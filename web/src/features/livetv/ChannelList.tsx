@@ -11,18 +11,18 @@ import {
 } from '@/ui';
 import { useLiveFavorite } from './favorites';
 import { ChannelLogo, NowNextLines } from './NowNext';
-import { channelsOf, type LiveChannel } from './queries';
+import { channelsOf, type LiveChannel, type LiveGroup } from './queries';
 import styles from './LiveTv.module.css';
 
 // The channel list (concept 31, 11.5): the group choice in a row («Favoriten» while the profile
-// has a star or while it is chosen, «Alle», then the groups in the order of their smallest
-// number), one line per channel with number, logo, name, now and next, and its star. No preview
+// has a star or while it is chosen, «Alle», then the groups in the order the server names them,
+// package 10), one line per channel with number, logo, name, now and next, and its star. No preview
 // while browsing (every preview would be a reception). Arrow keys move through the lines (spatial
 // navigation); ← on a line goes to the group choice, → to its star; digits jump to a number. A
 // star changes at once and goes back with a sentence when the server refuses it (K31-F-52). Used
 // by `/tv` and over the picture of `/tv/$channelId`.
 
-/** The value of «Alle» and «Favoriten» among the group chips; a group's value is `g:<name>`. */
+/** The value of «Alle» and «Favoriten» among the group chips; a group's value is `g:<id>`. */
 const ALL = 'all';
 const FAVORITES = 'fav';
 const groupValue = (group: Exclude<TvGroup, undefined>) =>
@@ -118,7 +118,8 @@ function ChannelRow({
 
 interface ChannelListProps {
   channels: readonly LiveChannel[];
-  groups: readonly string[];
+  /** The groups of the list, in the order of the administration. */
+  groups: readonly LiveGroup[];
   /** The group shown; undefined: «Alle». */
   group: TvGroup;
   onGroup: (group: TvGroup) => void;
@@ -173,10 +174,10 @@ export function ChannelList({
   const options = [
     ...(withFavorites ? [{ value: FAVORITES, label: t('liveTv.favorites') }] : []),
     { value: ALL, label: t('liveTv.all') },
-    ...groups.map((name) => ({ value: groupValue(name), label: name })),
+    ...groups.map((entry) => ({ value: groupValue(entry.id), label: entry.name })),
   ];
   const chosen = (value: string): TvGroup =>
-    value === ALL ? undefined : value === FAVORITES ? TV_FAVORITES : value.slice(2);
+    value === ALL ? undefined : value === FAVORITES ? TV_FAVORITES : Number(value.slice(2));
   return (
     // The digits of the lines and chips below bubble here: one handler for the whole list.
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions

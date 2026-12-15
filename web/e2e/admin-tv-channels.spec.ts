@@ -14,8 +14,9 @@ import { addListFile, removeSources } from './livetv';
 // channels under `.example` names comes in through the API; ←/→ move between the tabs (and the
 // address follows), the search narrows the table, Space switches a channel off, ↓ goes to the same
 // switch of the next row, «Bereithalten» of a source with one slot is refused with its reason,
-// two selected channels switch on together, «Bearbeiten» changes name and number (Escape returns
-// the focus), and «Einstellungen» saves the source's reception slots, «Schnelles Zappen» (chosen
+// two selected channels switch on together, a selected one goes into a group too («Zu Gruppe
+// hinzufügen …», package 10), «Bearbeiten» changes name, number and groups (Escape returns the
+// focus), and «Einstellungen» saves the source's reception slots, «Schnelles Zappen» (chosen
 // by arrow key, it survives a reload) and the run-on with one «Speichern». Visible focus, no focus
 // trap, Back leaves.
 
@@ -62,6 +63,11 @@ test('switch, select, edit channels and save the settings by keyboard @keyboard'
     const table = page.getByRole('table', { name: 'Sender' });
     await expect(page.getByText('3 Sender', { exact: true })).toBeVisible();
     await expect(table.getByRole('rowheader')).toHaveText(['E2E Eins', 'E2E Zwei', 'E2E Drei']);
+    // The column «Gruppen» names the groups the list brought.
+    const row = (name: string) =>
+      table.getByRole('row').filter({ has: page.getByRole('rowheader', { name }) });
+    await expect(row('E2E Eins')).toContainText('E2E Nachrichten');
+    await expect(row('E2E Drei')).toContainText('E2E Sport');
 
     // Space switches «E2E Eins» off at once; ↓ goes to the same switch of the next row.
     const eins = table.getByRole('switch', { name: 'E2E Eins eingeschaltet' });
@@ -101,6 +107,33 @@ test('switch, select, edit channels and save the settings by keyboard @keyboard'
     await expect(page.getByText('2 Sender geändert.')).toBeVisible();
     await expect(eins).toBeChecked();
 
+    // «Zu Gruppe hinzufügen …»: «E2E Drei» goes into «E2E Nachrichten» too; Escape closes the
+    // dialog onto its button first.
+    await resetFocus(page);
+    await tabTo(page, table.getByRole('checkbox', { name: 'E2E Drei auswählen' }), 40);
+    await page.keyboard.press('Space');
+    await expect(page.getByText('1 ausgewählt')).toBeVisible();
+    const addToGroup = page.getByRole('button', { name: 'Zu Gruppe hinzufügen …' });
+    await resetFocus(page);
+    await tabTo(page, addToGroup, 40);
+    await page.keyboard.press('Enter');
+    const groupDialog = page.getByRole('dialog', { name: '1 Sender zu einer Gruppe hinzufügen' });
+    await expect(groupDialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(groupDialog).toHaveCount(0);
+    await expectFocusOn(page, addToGroup);
+    await page.keyboard.press('Enter');
+    const groupSelect = groupDialog.getByRole('combobox', { name: 'Gruppe' });
+    await tabTo(page, groupSelect, 4);
+    await expectVisibleFocus(page);
+    await groupSelect.selectOption({ label: 'E2E Nachrichten' });
+    await tabTo(page, groupDialog.getByRole('button', { name: 'Hinzufügen' }), 4);
+    await page.keyboard.press('Enter');
+    await expect(groupDialog).toHaveCount(0);
+    await expect(page.getByText('1 Sender geändert.')).toBeVisible();
+    await expect(row('E2E Drei')).toContainText('E2E Nachrichten');
+    await expect(row('E2E Drei')).toContainText('E2E Sport');
+
     // «Bearbeiten»: Escape closes onto the row's button; then own name and number by Enter.
     const edit = table.getByRole('button', { name: 'E2E Zwei bearbeiten' });
     await resetFocus(page);
@@ -119,15 +152,32 @@ test('switch, select, edit channels and save the settings by keyboard @keyboard'
     await expectFocusOn(page, dialog.getByRole('textbox', { name: /^Nummer/ }));
     await page.keyboard.press('ControlOrMeta+A');
     await page.keyboard.type('950');
+    // The groups are checkboxes: Space takes «E2E Zwei» out of «E2E Nachrichten» and puts it
+    // into «E2E Sport»; Enter in the number saves.
+    const news = dialog.getByRole('checkbox', { name: 'E2E Nachrichten' });
+    await tabTo(page, news, 4);
+    await expect(news).toBeChecked();
+    await page.keyboard.press('Space');
+    await expect(news).not.toBeChecked();
+    const sport = dialog.getByRole('checkbox', { name: 'E2E Sport' });
+    await tabTo(page, sport, 4);
+    await page.keyboard.press('Space');
+    await expect(sport).toBeChecked();
+    await expectVisibleFocus(page);
+    await dialog.getByRole('textbox', { name: /^Nummer/ }).focus();
     await page.keyboard.press('Enter');
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText('E2E Zwo ist gespeichert.')).toBeVisible();
-    // The list follows the number: «E2E Zwo» is last now.
+    // The list follows the number: «E2E Zwo» is last now, in «E2E Sport» only.
     await expect(table.getByRole('rowheader')).toHaveText(['E2E Eins', 'E2E Drei', 'E2E Zwo']);
+    await expect(row('E2E Zwo')).toContainText('E2E Sport');
+    await expect(row('E2E Zwo')).not.toContainText('E2E Nachrichten');
 
     // «Einstellungen» by →: the run-on, saved with «Speichern».
     await resetFocus(page);
     await tabTo(page, channels, 30);
+    await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL(/\/admin\/tv\?tab=gruppen$/);
     await page.keyboard.press('ArrowRight');
     await expect(page).toHaveURL(/\/admin\/tv\?tab=programmdaten$/);
     await page.keyboard.press('ArrowRight');

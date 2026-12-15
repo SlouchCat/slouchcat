@@ -757,7 +757,8 @@
       },
       "channels": {
         "dialog": {
-          "nameHelp": "Leer: der Name aus der Quelle, „{{name}}“."
+          "nameHelp": "Leer: der Name aus der Quelle, „{{name}}“.",
+          "noGroups": "Noch keine Gruppe. Gruppen legst du im Bereich „Gruppen“ an."
         },
         "check": {
           "queued": "„{{name}}“ wird geprüft, sobald ein Empfangsplatz frei ist.",

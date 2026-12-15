@@ -5,21 +5,22 @@ import type { HomeListKey } from '@slouchcat/api-client';
  * the address, never a group name (a list may name a group «Favoriten» itself).
  */
 export const TV_FAVORITES: unique symbol = Symbol('favorites');
-/** A group of the TV channel list: a group's name, «Favoriten», or undefined for «Alle». */
-export type TvGroup = string | typeof TV_FAVORITES | undefined;
+/**
+ * A group of the TV channel list: a group's id (`LiveGroup.id`, concept 31 package 10),
+ * «Favoriten», or undefined for «Alle».
+ */
+export type TvGroup = number | typeof TV_FAVORITES | undefined;
 
 /** The search of `/tv` and `/tv/$channelId` for a group (the router's `tvSearch`). */
-export const tvGroupSearch = (group: TvGroup): { group?: string; favorites?: 1 } =>
+export const tvGroupSearch = (group: TvGroup): { group?: number; favorites?: 1 } =>
   group === undefined ? {} : group === TV_FAVORITES ? { favorites: 1 } : { group };
 
 /** The group of a search of `/tv` or `/tv/$channelId`. */
-export const tvGroupOf = (search: { group?: string; favorites?: 1 }): TvGroup =>
+export const tvGroupOf = (search: { group?: number; favorites?: 1 }): TvGroup =>
   search.favorites === 1 ? TV_FAVORITES : search.group;
 
 const tvQuery = (group: TvGroup): string[] =>
-  group === undefined
-    ? []
-    : [group === TV_FAVORITES ? 'favorites=1' : `group=${encodeURIComponent(group)}`];
+  group === undefined ? [] : [group === TV_FAVORITES ? 'favorites=1' : `group=${group}`];
 const tvHref = (path: string, parts: string[]) =>
   parts.length === 0 ? path : `${path}?${parts.join('&')}`;
 

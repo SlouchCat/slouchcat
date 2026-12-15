@@ -188,3 +188,9 @@
 
   --sc-table-fixed-min-width: 64rem;
 }
+
+.groupsTable {
+  display: contents;
+
+  --sc-table-fixed-min-width: 40rem;
+}

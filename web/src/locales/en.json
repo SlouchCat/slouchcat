@@ -7107,7 +7107,8 @@
         "channels": "Channels",
         "settings": "Settings",
         "guide": "Programme data",
-        "overview": "Overview"
+        "overview": "Overview",
+        "groups": "Groups"
       },
       "kinds": {
         "stream": "Stream",
@@ -7126,7 +7127,7 @@
         "columns": {
           "number": "Number",
           "name": "Name",
-          "group": "Group",
+          "groups": "Groups",
           "source": "Source",
           "select": "Selection",
           "enabled": "On",
@@ -7142,7 +7143,7 @@
         "keepWarmLabel": "Keep {{name}} warm",
         "editLabel": "Edit {{name}}",
         "search": "Search",
-        "searchHelp": "In the name, the own name and the group.",
+        "searchHelp": "In the name, the own name and the groups.",
         "source": "Source",
         "allSources": "All sources",
         "show": "Show",
@@ -7165,7 +7166,18 @@
           "on": "Switch on",
           "off": "Switch off",
           "warmOn": "Keep warm",
-          "warmOff": "Do not keep warm"
+          "warmOff": "Do not keep warm",
+          "addGroup": "Add to group …",
+          "removeGroup": "Remove from group …"
+        },
+        "groupDialog": {
+          "addTitle_one": "Add {{count}} channel to a group",
+          "addTitle_other": "Add {{count}} channels to a group",
+          "removeTitle_one": "Remove {{count}} channel from a group",
+          "removeTitle_other": "Remove {{count}} channels from a group",
+          "group": "Group",
+          "add": "Add",
+          "remove": "Remove"
         },
         "bulkDone_one": "{{count}} channel changed.",
         "bulkDone_other": "{{count}} channels changed.",
@@ -7180,8 +7192,9 @@
           "number": "Number",
           "numberHelp": "Every number exists only once; the viewers' channel list follows it.",
           "numberRange": "A whole number from 1 to 99999.",
-          "group": "Group",
-          "groupHelp": "Empty: no group. Viewers choose channels by group."
+          "groups": "Groups",
+          "groupsHelp": "Viewers choose channels by group; a channel can be in several.",
+          "noGroups": "No group yet. You add groups in “Groups”."
         },
         "errors": {
           "number_taken": "Another channel has this number already.",
@@ -7192,6 +7205,41 @@
           "label": "Check {{name}}",
           "queued": "\"{{name}}\" is checked as soon as a reception slot is free.",
           "running": "\"{{name}}\" is being checked now."
+        }
+      },
+      "groups": {
+        "caption": "Groups",
+        "help": "Viewers choose channels by group, in this order; a channel can be in several groups. A new channel of a source goes into the group its source names; if it is missing, it is added at the end.",
+        "empty": "No group yet. New channels of a source bring their groups along.",
+        "add": "Add group",
+        "channels_one": "{{count}} channel",
+        "channels_other": "{{count}} channels",
+        "moveUp": "Move {{name}} up",
+        "moveDown": "Move {{name}} down",
+        "rename": "Rename",
+        "renameLabel": "Rename {{name}}",
+        "remove": "Delete",
+        "removeLabel": "Delete {{name}}",
+        "dialog": {
+          "addTitle": "Add group",
+          "renameTitle": "Rename {{name}}",
+          "name": "Name",
+          "nameHelp": "Every name exists only once."
+        },
+        "confirm": {
+          "title": "Delete {{name}}?",
+          "body_one": "The channel stays; it is just no longer in this group.",
+          "body_other": "The {{count}} channels stay; they are just no longer in this group.",
+          "bodyEmpty": "There is no channel in the group.",
+          "confirm": "Delete"
+        },
+        "created": "{{name}} is added.",
+        "renamed": "Renamed to {{name}}.",
+        "removed": "{{name}} is deleted.",
+        "moved": "{{name}} is now in place {{position}}.",
+        "errors": {
+          "taken": "This group exists already.",
+          "too_many_groups": "More than 2000 groups are not possible."
         }
       },
       "settings": {

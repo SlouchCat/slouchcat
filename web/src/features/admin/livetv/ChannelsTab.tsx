@@ -16,16 +16,19 @@ import {
   type DataColumn,
   type StatusMessage,
 } from '@/ui/aria';
+import { BulkGroupDialog } from './BulkGroupDialog';
 import { ChannelDialog } from './ChannelDialog';
 import styles from './LiveTv.module.css';
 import {
   checkLiveChannel,
   liveChannelsQuery,
+  liveGroupsQuery,
   liveSourcesQuery,
   liveTvKeys,
   updateLiveChannel,
   updateLiveChannels,
   type LiveAdminChannel,
+  type LiveAdminGroup,
   type LiveChannelFilter,
   type LiveChannelFilterKind,
 } from './queries';
@@ -78,9 +81,9 @@ interface ChannelsTabProps {
 
 /**
  * «Sender» (concept 31, 11.6 and 7.2): every channel of every source in the order of its number
- * (9.3), searched (name, own name, group) and narrowed by source and state. Per row a switch for
- * on/off and one for «Bereithalten», and «Bearbeiten» for name, number and group; selected rows
- * switch together. «Prüfen» (5.6, B.28) receives a channel once to learn what it delivers; the
+ * (9.3), searched (name, own name, group names) and narrowed by source and state. Per row a
+ * switch for on/off and one for «Bereithalten», and «Bearbeiten» for name, number and groups;
+ * selected rows switch together and go into a group or out of it (package 10). «Prüfen» (5.6, B.28) receives a channel once to learn what it delivers; the
  * server runs it at once or as soon as a reception slot is free. A long list draws only the rows
  * near the view.
  */
@@ -113,6 +116,13 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
   );
   const channels = useQuery(liveChannelsQuery(query));
   const sources = useQuery(liveSourcesQuery);
+  const groups = useQuery(liveGroupsQuery);
+  const groupList = useMemo(() => groups.data ?? [], [groups.data]);
+  const groupNames = (channel: LiveAdminChannel) =>
+    channel.groupIds
+      .map((id) => groupList.find((group: LiveAdminGroup) => group.id === id)?.name)
+      .filter((name): name is string => name !== undefined)
+      .join(t('format.listSeparator'));
   const list = useMemo(() => channels.data ?? [], [channels.data]);
   const filtered = Object.keys(query).length > 0;
 
@@ -129,6 +139,8 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     });
 
   const [editing, setEditing] = useState<LiveAdminChannel | null>(null);
+  // «Zu Gruppe hinzufügen …» and «Aus Gruppe entfernen …» for the selected rows.
+  const [grouping, setGrouping] = useState<'add' | 'remove' | null>(null);
 
   // After a change: the lists anew, and the focus on the h1 when its control left with its row.
   const refresh = async () => {
@@ -206,10 +218,10 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
       },
     },
     {
-      key: 'group',
+      key: 'groups',
       width: '14%',
-      header: t('admin.tv.channels.columns.group'),
-      cell: (channel) => <span className={styles.clip}>{channel.group || '–'}</span>,
+      header: t('admin.tv.channels.columns.groups'),
+      cell: (channel) => <span className={styles.clip}>{groupNames(channel) || '–'}</span>,
     },
     {
       key: 'source',
@@ -361,6 +373,12 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
                   >
                     {t('admin.tv.channels.bulk.warmOff')}
                   </AriaButton>
+                  <AriaButton size="sm" onPress={() => setGrouping('add')}>
+                    {t('admin.tv.channels.bulk.addGroup')}
+                  </AriaButton>
+                  <AriaButton size="sm" onPress={() => setGrouping('remove')}>
+                    {t('admin.tv.channels.bulk.removeGroup')}
+                  </AriaButton>
                 </>
               )}
               <AriaButton
@@ -386,9 +404,24 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
           </div>
         </>
       )}
+      {grouping && (
+        <BulkGroupDialog
+          action={grouping}
+          ids={chosen}
+          groups={groupList}
+          onClose={() => setGrouping(null)}
+          onDone={(updated) => {
+            setGrouping(null);
+            onMessage(t('admin.tv.channels.bulkDone', { count: updated }));
+            setSelected(new Set());
+            void refresh();
+          }}
+        />
+      )}
       {editing && (
         <ChannelDialog
           channel={editing}
+          groups={groupList}
           onClose={() => setEditing(null)}
           onSaved={(saved) => {
             setEditing(null);

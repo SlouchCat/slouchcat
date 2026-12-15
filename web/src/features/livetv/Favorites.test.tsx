@@ -12,12 +12,12 @@ const channel = (id: number, name: string, favorite = false): LiveChannel => ({
   id,
   name,
   number: id,
-  group: 'Schweiz',
+  groupIds: [5],
   scarce: false,
   favorite,
 });
 
-const list = (channels: LiveChannel[]) => ({ channels, groups: ['Schweiz'] });
+const list = (channels: LiveChannel[]) => ({ channels, groups: [{ id: 5, name: 'Schweiz' }] });
 
 describe('live TV favourites', () => {
   afterEach(() => vi.unstubAllGlobals());

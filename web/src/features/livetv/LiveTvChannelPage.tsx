@@ -19,7 +19,13 @@ import { liveTvKeyAction } from './keys';
 import { ChannelLogo, NowNextLines } from './NowNext';
 import { isBehind, lagOf } from './playback';
 import { ProgrammeGuide } from './ProgrammeGuide';
-import { channelsOf, liveTvChannelsQuery, shownGroupOf, type LiveChannel } from './queries';
+import {
+  channelsOf,
+  liveTvChannelsQuery,
+  shownGroupOf,
+  type LiveChannel,
+  type LiveGroup,
+} from './queries';
 import { useLiveTv } from './useLiveTv';
 import { useLiveVolume } from './useLiveVolume';
 import { useNowNextRefresh, useProgrammeClock } from './useProgrammeClock';
@@ -81,7 +87,7 @@ interface ListLayerProps {
   channels: readonly LiveChannel[];
   /** The clock of the progress bars. */
   now: number;
-  groups: readonly string[];
+  groups: readonly LiveGroup[];
   group: TvGroup;
   current: number;
   onGroup: (group: TvGroup) => void;

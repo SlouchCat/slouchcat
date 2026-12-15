@@ -12,6 +12,7 @@ export type LiveSourceUpdate = components['schemas']['LiveSourceUpdate'];
 export type LiveAdminChannel = components['schemas']['LiveAdminChannel'];
 export type LiveSettings = components['schemas']['LiveSettings'];
 export type LiveZapping = components['schemas']['LiveZapping'];
+export type LiveAdminGroup = components['schemas']['LiveAdminGroup'];
 
 /** The narrowing of `listLiveAdminChannels`: source, search text, filter. */
 export type LiveChannelFilter = NonNullable<
@@ -111,11 +112,15 @@ export const updateLiveChannel = (
 ): Promise<LiveAdminChannel> =>
   request(api.PATCH('/admin/live/channels/{channelId}', { params: { path: { channelId } }, body }));
 
-/** Switches several channels on or off, or keeps them warm, at once. */
-export const updateLiveChannels = (
-  ids: number[],
-  change: { enabled: boolean } | { keepWarm: boolean },
-): Promise<number> =>
+/** A change of several channels at once (`updateLiveChannels`). */
+export type LiveChannelsChange =
+  { enabled: boolean } | { keepWarm: boolean } | { addGroupId: number } | { removeGroupId: number };
+
+/**
+ * Switches several channels on or off, keeps them warm, or puts them into a group or takes them
+ * out of it, at once; the number of channels changed.
+ */
+export const updateLiveChannels = (ids: number[], change: LiveChannelsChange): Promise<number> =>
   request(api.PATCH('/admin/live/channels', { body: { ids, ...change } })).then(
     (result) => result.updated,
   );
@@ -254,3 +259,30 @@ export type LiveChannelCheck = components['schemas']['LiveChannelCheck'];
 /** «Sender prüfen» (5.6, B.28): runs at once or waits in the server for a free slot. */
 export const checkLiveChannel = (channelId: number): Promise<LiveChannelCheck> =>
   request(api.POST('/admin/live/channels/{channelId}/check', { params: { path: { channelId } } }));
+
+// The channel groups (concept 31 package 10, 11.6): a list of the administration in its order;
+// a channel may be in several groups. The viewers see a group while it holds a channel for them.
+
+/** Every group with its number of channels, in the order of the administration. */
+export const liveGroupsQuery = queryOptions({
+  queryKey: [...liveTvKeys.all, 'groups'],
+  queryFn: ({ signal }): Promise<LiveAdminGroup[]> =>
+    request(api.GET('/admin/live/groups', { signal })).then((list) => list.groups),
+});
+
+/** A new group at the end of the list. */
+export const createLiveGroup = (name: string): Promise<LiveAdminGroup> =>
+  request(api.POST('/admin/live/groups', { body: { name } }));
+
+export const renameLiveGroup = (groupId: number, name: string): Promise<LiveAdminGroup> =>
+  request(
+    api.PATCH('/admin/live/groups/{groupId}', { params: { path: { groupId } }, body: { name } }),
+  );
+
+/** Deletes a group; its channels stay. */
+export const deleteLiveGroup = (groupId: number) =>
+  request(api.DELETE('/admin/live/groups/{groupId}', { params: { path: { groupId } } }));
+
+/** The complete new order of the groups. */
+export const setLiveGroupOrder = (groupIds: number[]) =>
+  request(api.PUT('/admin/live/groups/order', { body: { groupIds } }));

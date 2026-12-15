@@ -2,6 +2,8 @@ import { expect, test } from './fixtures';
 import { expectFocusOn, expectNoFocusTrap, expectVisibleFocus, resetFocus } from './keyboard';
 import {
   addListFile,
+  addToGroup,
+  groupIdOf,
   minutesFromNow,
   mockPlaylist,
   mockProgrammeData,
@@ -13,7 +15,7 @@ import {
 // (build plan B.32): a list file with three channels under `.example` names comes in through the
 // administration API. The side navigation has «Fernsehen» before «Radio»; on /tv the first arrow
 // lands on the first channel, ↑ goes to the group choice, a group narrows the list (and the
-// address follows), digits jump to a number, Enter opens the channel in full screen, the
+// address follows with the group's id; a channel in two groups is in both), digits jump to a number, Enter opens the channel in full screen, the
 // browser's Back returns. Visible focus, no focus trap.
 
 const SOURCE = 'E2E Fernsehen';
@@ -25,6 +27,9 @@ test('the channel list by keyboard @keyboard', async ({ page, owner }) => {
   await removeSources(owner);
   try {
     await addListFile(owner, SOURCE);
+    // «E2E Zwei» is in «E2E Nachrichten» from its list and in «E2E Sport» too (package 10).
+    const sportId = await groupIdOf(owner, 'E2E Sport');
+    await addToGroup(owner, ['E2E Zwei'], sportId);
     await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
 
     await page.goto('/');
@@ -62,14 +67,15 @@ test('the channel list by keyboard @keyboard', async ({ page, owner }) => {
     const sport = page.getByRole('button', { name: 'E2E Sport' });
     await expectFocusOn(page, sport);
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/tv\?group=E2E(%20|\+)Sport$/);
+    await expect(page).toHaveURL(new RegExp(`/tv\\?group=${sportId}$`));
     await expect(sport).toHaveAttribute('aria-pressed', 'true');
     await expect(eins).toHaveCount(0);
+    await expect(zwei).toBeVisible();
     await expect(drei).toBeVisible();
 
     // ← on a line goes back to the group chosen; «Alle» shows every channel again.
     await page.keyboard.press('ArrowDown');
-    await expectFocusOn(page, drei);
+    await expectFocusOn(page, zwei);
     await page.keyboard.press('ArrowLeft');
     await expectFocusOn(page, sport);
     await page.keyboard.press('ArrowLeft');
@@ -81,7 +87,7 @@ test('the channel list by keyboard @keyboard', async ({ page, owner }) => {
 
     // ↓ returns to the line left last; digits jump to the channel with that number.
     await page.keyboard.press('ArrowDown');
-    await expectFocusOn(page, drei);
+    await expectFocusOn(page, zwei);
     const number = await eins.getAttribute('data-channel-number');
     expect(number).toBeTruthy();
     await page.keyboard.type(number ?? '');

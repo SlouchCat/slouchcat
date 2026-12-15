@@ -7107,7 +7107,8 @@
         "channels": "Sender",
         "settings": "Einstellungen",
         "guide": "Programmdaten",
-        "overview": "Übersicht"
+        "overview": "Übersicht",
+        "groups": "Gruppen"
       },
       "kinds": {
         "stream": "Stream",
@@ -7126,7 +7127,7 @@
         "columns": {
           "number": "Nummer",
           "name": "Name",
-          "group": "Gruppe",
+          "groups": "Gruppen",
           "source": "Quelle",
           "select": "Auswahl",
           "enabled": "Ein",
@@ -7142,7 +7143,7 @@
         "keepWarmLabel": "{{name}} bereithalten",
         "editLabel": "{{name}} bearbeiten",
         "search": "Suchen",
-        "searchHelp": "Im Namen, im eigenen Namen und in der Gruppe.",
+        "searchHelp": "Im Namen, im eigenen Namen und in den Gruppen.",
         "source": "Quelle",
         "allSources": "Alle Quellen",
         "show": "Zeigen",
@@ -7165,7 +7166,18 @@
           "on": "Einschalten",
           "off": "Ausschalten",
           "warmOn": "Bereithalten",
-          "warmOff": "Nicht bereithalten"
+          "warmOff": "Nicht bereithalten",
+          "addGroup": "Zu Gruppe hinzufügen …",
+          "removeGroup": "Aus Gruppe entfernen …"
+        },
+        "groupDialog": {
+          "addTitle_one": "{{count}} Sender zu einer Gruppe hinzufügen",
+          "addTitle_other": "{{count}} Sender zu einer Gruppe hinzufügen",
+          "removeTitle_one": "{{count}} Sender aus einer Gruppe entfernen",
+          "removeTitle_other": "{{count}} Sender aus einer Gruppe entfernen",
+          "group": "Gruppe",
+          "add": "Hinzufügen",
+          "remove": "Entfernen"
         },
         "bulkDone_one": "{{count}} Sender geändert.",
         "bulkDone_other": "{{count}} Sender geändert.",
@@ -7180,8 +7192,9 @@
           "number": "Nummer",
           "numberHelp": "Jede Nummer gibt es nur einmal; die Senderliste der Zuschauer folgt ihr.",
           "numberRange": "Eine ganze Zahl von 1 bis 99999.",
-          "group": "Gruppe",
-          "groupHelp": "Leer: keine Gruppe. Zuschauer wählen Sender nach Gruppe."
+          "groups": "Gruppen",
+          "groupsHelp": "Zuschauer wählen Sender nach Gruppe; ein Sender kann in mehreren sein.",
+          "noGroups": "Noch keine Gruppe. Gruppen legst du im Bereich «Gruppen» an."
         },
         "errors": {
           "number_taken": "Diese Nummer hat schon ein anderer Sender.",
@@ -7192,6 +7205,41 @@
           "label": "{{name}} prüfen",
           "queued": "«{{name}}» wird geprüft, sobald ein Empfangsplatz frei ist.",
           "running": "«{{name}}» wird jetzt geprüft."
+        }
+      },
+      "groups": {
+        "caption": "Gruppen",
+        "help": "Zuschauer wählen Sender nach Gruppe, in dieser Reihenfolge; ein Sender kann in mehreren Gruppen sein. Ein neuer Sender einer Quelle kommt in die Gruppe, die seine Quelle nennt; fehlt sie, entsteht sie am Ende.",
+        "empty": "Noch keine Gruppe. Neue Sender einer Quelle bringen ihre Gruppen mit.",
+        "add": "Gruppe hinzufügen",
+        "channels_one": "{{count}} Sender",
+        "channels_other": "{{count}} Sender",
+        "moveUp": "{{name}} nach oben",
+        "moveDown": "{{name}} nach unten",
+        "rename": "Umbenennen",
+        "renameLabel": "{{name}} umbenennen",
+        "remove": "Löschen",
+        "removeLabel": "{{name}} löschen",
+        "dialog": {
+          "addTitle": "Gruppe hinzufügen",
+          "renameTitle": "{{name}} umbenennen",
+          "name": "Name",
+          "nameHelp": "Jeden Namen gibt es nur einmal."
+        },
+        "confirm": {
+          "title": "{{name}} löschen?",
+          "body_one": "Der Sender bleibt; er ist danach nur nicht mehr in dieser Gruppe.",
+          "body_other": "Die {{count}} Sender bleiben; sie sind danach nur nicht mehr in dieser Gruppe.",
+          "bodyEmpty": "In der Gruppe ist kein Sender.",
+          "confirm": "Löschen"
+        },
+        "created": "{{name}} ist hinzugefügt.",
+        "renamed": "Umbenannt in {{name}}.",
+        "removed": "{{name}} ist gelöscht.",
+        "moved": "{{name}} steht jetzt an Stelle {{position}}.",
+        "errors": {
+          "taken": "Diese Gruppe gibt es schon.",
+          "too_many_groups": "Mehr als 2000 Gruppen gehen nicht."
         }
       },
       "settings": {
