@@ -96,15 +96,14 @@ func TestLiveCompatEncodeArgs(t *testing.T) {
 		c := videoPipeline(encodeInput(b).Caps, Stream{PixFmt: "yuv420p", FrameRate: 50}, Plan{Width: 1280, Height: 720, VideoBitrate: 4_000_000})
 		enc := slices.Clone(c.enc)
 		enc[slices.Index(enc, "-g")+1] = "50"
-		if !strings.Contains(joined, strings.Join(enc, " ")+" -threads 4 -flags:v +global_header -tag:v avc1 ") {
-			t.Errorf("%s: encoder flags %v then -threads 4 -flags:v +global_header -tag:v avc1 missing: %v", b, enc, args)
+		if !strings.Contains(joined, strings.Join(enc, " ")+" -flags:v +global_header -tag:v avc1 ") {
+			t.Errorf("%s: encoder flags %v then -flags:v +global_header -tag:v avc1 missing: %v", b, enc, args)
 		}
-		// The thread caps: global for the filters, before the input for the decoder.
-		if i := slices.Index(args, "-filter_threads"); i != len(c.in) || args[i+1] != "2" {
-			t.Errorf("%s: -filter_threads 2 not right after the device setup: %v", b, args)
-		}
-		if i := slices.Index(args, "-i"); args[i-4] != "-threads" || args[i-3] != "2" {
-			t.Errorf("%s: -threads 2 not before -f mpegts -i: %v", b, args)
+		// No thread caps: ffmpeg sizes its threads itself, as in the library's runs.
+		for _, f := range []string{"-threads", "-filter_threads"} {
+			if slices.Contains(args, f) {
+				t.Errorf("%s: %s in the arguments: %v", b, f, args)
+			}
 		}
 		if strings.Contains(joined, "9999") || strings.Contains(joined, "-c:v copy") || !strings.Contains(joined, "-c:v "+backendEncoder[b]) {
 			t.Errorf("%s: %v", b, args)
@@ -223,6 +222,46 @@ echo "as=$(ulimit -v)"
 	}
 	if !strings.Contains(s, "nofile=64\n") || !strings.Contains(s, "as=1048576\n") {
 		t.Errorf("limits missing:\n%s", s)
+	}
+}
+
+// TestLiveCompatLimitsPerVariant: the open files are limited for both variants, the address space
+// only for the copy variant (1 GiB); the encoding variant has none (owner's decision 15 Dec 2026),
+// and keeps the empty environment.
+func TestLiveCompatLimitsPerVariant(t *testing.T) {
+	t.Setenv("SLOUCHCAT_TMDB_API_KEY", "key-FAKE")
+	r := fakeFFmpeg(t, `read line
+export -p
+echo "nofile=$(ulimit -n)"
+echo "as=$(ulimit -v)"
+`)
+	enc := encodeInput(BackendSoftware)
+	for _, tc := range []struct {
+		name string
+		in   LiveCompatInput
+		as   string
+	}{{"copy", LiveCompatInput{Video: "h264"}, "as=1048576\n"}, {"encode", enc, "as=unlimited\n"}} {
+		c, err := r.StartLiveCompat(context.Background(), tc.in, t.TempDir(), slog.New(slog.DiscardHandler))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Write([]byte("go\n")); err != nil {
+			t.Fatal(err)
+		}
+		out, err := io.ReadAll(c.TS())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Close(); err != nil {
+			t.Fatal(err)
+		}
+		s := string(out)
+		if !strings.Contains(s, "nofile=64\n") || !strings.Contains(s, tc.as) {
+			t.Errorf("%s: limits wrong, want nofile=64 and %q:\n%s", tc.name, tc.as, s)
+		}
+		if strings.Contains(s, "SLOUCHCAT") || strings.Contains(s, "key-FAKE") {
+			t.Errorf("%s: the child sees the server's environment:\n%s", tc.name, s)
+		}
 	}
 }
 

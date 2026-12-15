@@ -26,7 +26,7 @@ import (
 // one segment per group of pictures (HLS for the browser). The repack «HLS-fMP4 → TS» turns the
 // fMP4 segments of an HLS source into MPEG-TS. ffmpeg never opens an address: a fixed input
 // format, only the pipe protocol, no data and subtitle streams, an empty environment, an empty
-// working folder, limits for memory and open files set right after the start (a window of
+// working folder, limits for open files (and for memory, except with an encoded picture) set right after the start (a window of
 // microseconds before them remains, plan B.21), and it ends when its input closes.
 
 const (
@@ -37,7 +37,12 @@ const (
 	liveSegmentQueue = 8
 	// liveCloseWait is how long Close waits for ffmpeg to end after its input closed.
 	liveCloseWait = 5 * time.Second
-	// liveAddressSpace and liveOpenFiles are the limits of the ffmpeg process (S-11).
+	// liveAddressSpace and liveOpenFiles are the limits of the ffmpeg process (S-11). The open
+	// files hold for every variant. The address space holds for the copy variant and the repack;
+	// the conversion with an encoded picture runs without it: hardware encoders and their drivers
+	// map more address space than 1 GiB (the MFX session of qsv fails to allocate), which the
+	// owner decided on 15 Dec 2026. Under memory pressure the kernel ends the process first,
+	// because deprioritize sets its oom_score_adj to 500.
 	liveAddressSpace = 1 << 30
 	liveOpenFiles    = 64
 	// liveAudioBitrate is the bitrate of the AAC stereo sound.
@@ -53,14 +58,6 @@ const (
 	// liveEncodeHeight caps the encoded picture (section 16: 1080i to 720p50); smaller pictures
 	// keep their size.
 	liveEncodeHeight = 720
-	// liveFilterThreads, liveDecodeThreads and liveEncodeThreads cap the threads of the encoding
-	// conversion: ffmpeg sizes its threads by the CPU count, and each thread reserves address
-	// space (stack, malloc arena), so without a cap libx264 fails to open under liveAddressSpace
-	// on a machine with many CPUs. They keep the process within its limits on any number of
-	// CPUs; the values are not measured.
-	liveFilterThreads = "2"
-	liveDecodeThreads = "2"
-	liveEncodeThreads = "4"
 	// liveEncodeNice is the priority of the encoding conversion: below library ffmpeg (nice 10),
 	// the library is never displaced (R-14).
 	liveEncodeNice = 19
@@ -113,7 +110,7 @@ func LiveCanEncode(caps Capabilities) bool {
 // A failing output aborts the whole process. With Encode the picture is decoded on the CPU,
 // deinterlaced, scaled to at most 720 lines and encoded as H.264 with the library's encoder flags
 // of the backend (videoPipeline), a group of pictures of liveGOP frames (1 s at 50p; a progressive
-// 25p source passes bwdif once per frame and gets 2-s groups) and capped threads; a backend
+// 25p source passes bwdif once per frame and gets 2-s groups); a backend
 // without its encoder is an error.
 func LiveCompatArgs(in LiveCompatInput) ([]string, error) {
 	var args []string
@@ -136,11 +133,9 @@ func LiveCompatArgs(in LiveCompatInput) ([]string, error) {
 		} else {
 			vf = append(vf, "format=yuv420p")
 		}
-		input := liveInputArgs("mpegts")
-		input = slices.Insert(input, len(input)-4, "-threads", liveDecodeThreads) // before -f mpegts -i pipe:0
-		args = slices.Concat(c.in, []string{"-filter_threads", liveFilterThreads}, input,
+		args = slices.Concat(c.in, liveInputArgs("mpegts"),
 			[]string{"-map", "0:v:0?", "-map", "0:a:0?", "-dn", "-sn", "-vf", strings.Join(vf, ",")},
-			flags, []string{"-threads", liveEncodeThreads, "-flags:v", "+global_header", "-tag:v", "avc1"})
+			flags, []string{"-flags:v", "+global_header", "-tag:v", "avc1"})
 	} else {
 		args = append(liveInputArgs("mpegts"),
 			"-map", "0:v:0?", "-map", "0:a:0?", "-dn", "-sn",
@@ -248,7 +243,7 @@ func (r Runner) StartLiveCompat(ctx context.Context, in LiveCompatInput, workRoo
 		return fail(fmt.Errorf("start ffmpeg: %w", err))
 	}
 	_ = fmp4W.Close() // ffmpeg holds its copy; the reader sees EOF when ffmpeg ends
-	if err := limitLive(cmd.Process.Pid); err != nil {
+	if err := limitLive(cmd.Process.Pid, !in.Encode); err != nil {
 		_ = cmd.Process.Kill()
 		_ = stdin.Close()
 		_ = cmd.Wait()
@@ -268,12 +263,20 @@ func (r Runner) StartLiveCompat(ctx context.Context, in LiveCompatInput, workRoo
 	return c, nil
 }
 
-// limitLive sets the limits of S-11 on the running ffmpeg (Go cannot set them at the start).
-func limitLive(pid int) error {
-	for _, l := range []struct {
+// limitLive sets the limits of S-11 on the running ffmpeg (Go cannot set them at the start): the
+// open files always, the address space only with addressSpace (not for the encoded picture).
+func limitLive(pid int, addressSpace bool) error {
+	limits := []struct {
 		resource int
 		value    uint64
-	}{{unix.RLIMIT_AS, liveAddressSpace}, {unix.RLIMIT_NOFILE, liveOpenFiles}} {
+	}{{unix.RLIMIT_NOFILE, liveOpenFiles}}
+	if addressSpace {
+		limits = append(limits, struct {
+			resource int
+			value    uint64
+		}{unix.RLIMIT_AS, liveAddressSpace})
+	}
+	for _, l := range limits {
 		if err := unix.Prlimit(pid, l.resource, &unix.Rlimit{Cur: l.value, Max: l.value}, nil); err != nil {
 			return fmt.Errorf("limit ffmpeg: %w", err)
 		}
