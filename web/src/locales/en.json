@@ -7194,6 +7194,10 @@
         }
       },
       "settings": {
+        "slotsCard": "Reception slots",
+        "slotsHelp": "Reception slots: how many channels the server receives from a source at the same time, whoever watches; empty, the default of the kind applies. «Channels without viewers» limits how many of them run without a viewer, «Conversions for the browser» the ffmpeg processes.",
+        "slotsOf": "Slots of {{name}}",
+        "slotsEmpty": "No source with reception slots. Add sources under «Sources».",
         "warmCard": "Reception without viewers",
         "linger": "Run-on in seconds",
         "maxWarm": "Channels without viewers, at most",

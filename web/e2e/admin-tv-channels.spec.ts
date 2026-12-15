@@ -15,7 +15,8 @@ import { addListFile, removeSources } from './livetv';
 // address follows), the search narrows the table, Space switches a channel off, ↓ goes to the same
 // switch of the next row, «Bereithalten» of a source with one slot is refused with its reason,
 // two selected channels switch on together, «Bearbeiten» changes name and number (Escape returns
-// the focus), and «Einstellungen» saves the run-on. Visible focus, no focus trap, Back leaves.
+// the focus), and «Einstellungen» saves the source's reception slots and the run-on with one
+// «Speichern». Visible focus, no focus trap, Back leaves.
 
 const SOURCE = 'E2E Kanäle';
 
@@ -127,6 +128,12 @@ test('switch, select, edit channels and save the settings by keyboard @keyboard'
     await expect(page).toHaveURL(/\/admin\/tv\?tab=programmdaten$/);
     await page.keyboard.press('ArrowRight');
     await expect(page).toHaveURL(/\/admin\/tv\?tab=einstellungen$/);
+    // The first card holds the reception slots of the source, saved with the same «Speichern».
+    const slots = page.getByRole('textbox', { name: 'Plätze von E2E Kanäle' });
+    await tabTo(page, slots, 6);
+    await expect(slots).toHaveValue('1');
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.type('2');
     const linger = page.getByRole('textbox', { name: 'Nachlauf in Sekunden' });
     await tabTo(page, linger, 6);
     await page.keyboard.press('ControlOrMeta+A');
@@ -134,6 +141,12 @@ test('switch, select, edit channels and save the settings by keyboard @keyboard'
     await tabTo(page, page.getByRole('button', { name: 'Speichern' }), 10);
     await page.keyboard.press('Enter');
     await expect(page.getByText('Die Einstellungen sind gespeichert.')).toBeVisible();
+    await expect(page.getByRole('group', { name: SOURCE })).toHaveAccessibleDescription(
+      '0 von 2 belegt',
+    );
+    const stored = await owner.get('/api/v1/admin/live/sources');
+    const { sources } = (await stored.json()) as { sources: { name: string; slots: number }[] };
+    expect(sources.find((source) => source.name === SOURCE)?.slots).toBe(2);
     await expect(page.locator('#content')).not.toContainText('{{');
 
     await resetFocus(page);

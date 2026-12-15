@@ -30,6 +30,7 @@ import {
   type LiveSourceCreate,
   type LiveSourceUpdate,
 } from './queries';
+import { hasSlots, inRange, slotsInRange, slotsUpdate } from './slots';
 import { errorVerdict, probeVerdict, type Verdict } from './verdict';
 
 /** Typing waits this long before the address is checked (at most 10 checks a minute, B.17). */
@@ -41,8 +42,7 @@ const CHECKABLE = /^[a-z][a-z0-9+.-]*:\/\/\S+$/i;
 /** The upload frame of a list: 50 MB after unpacking plus 1 MB (B.19); larger never fits. */
 const MAX_FILE_BYTES = 51 * 1024 * 1024;
 
-/** Reception slots and lock time a source may have (contract 1.59.0). */
-const SLOTS_MAX = 64;
+/** The lock time a source may have (contract 1.59.0); its slots are in `slots.ts`. */
 const LOCK_MAX = 30;
 /** The longest identifier (User-Agent) towards the provider. */
 const USER_AGENT_MAX = 256;
@@ -77,15 +77,6 @@ interface SourceDialogProps {
 
 /** A list from a file: no address, so nothing is fetched (B.19). */
 const isFileList = (source: LiveSource) => source.kind === 'list' && source.origin === '';
-
-/** A whole number from `min` to `max` as typed, or an empty field. */
-const inRange = (value: string, min: number, max: number) => {
-  const text = value.trim();
-  if (!text) return true;
-  if (!/^\d+$/.test(text)) return false;
-  const number = Number(text);
-  return number >= min && number <= max;
-};
 
 /**
  * «Quelle hinzufügen» and «Quelle bearbeiten» (concept 31, 9.1, 9.3 and 11.6): a name, and an
@@ -223,7 +214,8 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
         body.xtream = { server: server.trim(), username, ...(password ? { password } : {}) };
       }
       // An emptied field goes back to the default of the kind, to learning, to own slots.
-      if (slots.trim() !== String(source.slots)) body.slots = Number(slots.trim() || 0);
+      const newSlots = slotsUpdate(slots, source);
+      if (newSlots !== undefined) body.slots = newSlots;
       if (lock.trim() !== String(source.lockSeconds)) body.lockSeconds = Number(lock.trim() || 0);
       if (shares !== (source.sharesSlotsWith === undefined ? '' : String(source.sharesSlotsWith))) {
         body.sharesSlotsWith = Number(shares || 0);
@@ -337,7 +329,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const others = (sources.data ?? []).filter(
     (other) => other.id !== source?.id && other.kind !== 'guide',
   );
-  const showSlots = !(file && !source) && source?.kind !== 'guide';
+  const showSlots = !(file && !source) && !(source && !hasSlots(source));
   // A programme source has no channels to keep at home; a list from a file fetches nothing, so it
   // has no identifier (a new upload is a file as well).
   const showHome = source?.kind !== 'guide' && recognised?.kind !== 'guide';
@@ -549,9 +541,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
                 inputMode="numeric"
                 value={slots}
                 onChange={change(setSlots)}
-                validate={(value) =>
-                  inRange(value, 1, SLOTS_MAX) ? null : t('admin.tv.dialog.slotsRange')
-                }
+                validate={(value) => (slotsInRange(value) ? null : t('admin.tv.dialog.slotsRange'))}
               />
               <TextField
                 name="lockSeconds"
