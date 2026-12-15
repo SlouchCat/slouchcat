@@ -272,3 +272,92 @@ test('Space and `l` are the keys of the pause, also on a focused button @keyboar
     await removeSources(owner);
   }
 });
+
+// Volume and mute (the owner's wish of 15 December 2026) by keyboard (rule 8), without a stream
+// (B.32): the library player's control in the bar, `m` mutes, the focused slider takes ←/→ and
+// ↑/↓ (no channel step, no list), Tab leaves it. The level is the one the library player stores on
+// this device; a mute the viewer chose stays over a channel change and a reload. The checks read
+// the element's `muted` and `volume`, not the sound.
+test('volume and mute in the bar, `m`, and the slider keeps its arrows @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const channels = await channelsByName(owner);
+    const eins = channels['E2E Eins'];
+    const zwei = channels['E2E Zwei'];
+    await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
+    await page.goto(`/tv/${eins.id}`);
+    const listButton = page.getByRole('button', { name: 'Senderliste' });
+    await expectFocusOn(page, listButton);
+    const video = page.locator('[data-overlay] video');
+    const sound = () =>
+      video.evaluate((element: HTMLVideoElement) => ({
+        muted: element.muted,
+        volume: element.volume,
+      }));
+    const mute = page.getByRole('button', { name: 'Ton aus' });
+    const slider = page.getByRole('slider', { name: 'Lautstärke' });
+    await expect(mute).toHaveAttribute('aria-pressed', 'false');
+    // The separate «Ton einschalten» is gone: the mute button says the state.
+    await expect(page.getByRole('button', { name: 'Ton einschalten' })).toHaveCount(0);
+
+    // `m` mutes and unmutes wherever the focus is; the focus stays.
+    await page.keyboard.press('m');
+    await expect(mute).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(sound).toEqual({ muted: true, volume: 1 });
+    await page.keyboard.press('m');
+    await expect(mute).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(sound).toEqual({ muted: false, volume: 1 });
+    await expectFocusOn(page, listButton);
+
+    // Shift+Tab from «Senderliste» reaches the slider, with a ring; its arrows set the volume and
+    // neither open the list (←) nor step the channel (↑/↓).
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, slider);
+    await expectVisibleFocus(page);
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(sound).toEqual({ muted: false, volume: 0.9 });
+    await page.keyboard.press('ArrowUp');
+    await expect.poll(sound).toEqual({ muted: false, volume: 0.95 });
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(sound).toEqual({ muted: false, volume: 0.85 });
+    await expect(slider).toHaveAttribute('aria-valuenow', '85');
+    await expect(page.getByRole('region', { name: 'Senderliste' })).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/tv/${eins.id}$`));
+
+    // Shift+Tab goes on to the mute button, Tab twice leaves the slider for «Senderliste».
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, mute);
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, slider);
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, listButton);
+
+    // Muted, ↑ away from the slider steps the channel; the mute and the level stay.
+    await page.keyboard.press('m');
+    await page.keyboard.press('ArrowUp');
+    await expect(page).toHaveURL(new RegExp(`/tv/${zwei.id}$`));
+    await expect(mute).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(sound).toEqual({ muted: true, volume: 0.85 });
+
+    // A reload keeps the chosen mute and the stored level.
+    await page.reload();
+    await expect(mute).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(sound).toEqual({ muted: true, volume: 0.85 });
+    // Enter on the focused mute button turns the sound on.
+    await mute.focus();
+    await page.keyboard.press('Enter');
+    await expect(mute).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(sound).toEqual({ muted: false, volume: 0.85 });
+
+    await resetFocus(page);
+    await expectNoFocusTrap(page);
+  } finally {
+    await removeSources(owner);
+  }
+});
