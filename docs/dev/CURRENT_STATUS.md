@@ -93,7 +93,8 @@ also bis rund doppelt so lang wie eingestellt; Das Erste und ZDF gelten als Zeil
 zulässt.
 Zwei weitere Aufträge vom 15. Dezember (Entscheidungsprotokoll, Konzept 20.2 «Nachträge»): Lautstärke und Stumm
 im Live-Player der Web-App (92a646b9f, auf dev seit `claude-fernsehen-paket-1-36e7b30`) und die Einstellung
-«Schnelles Zappen» mit vier Stufen (Vertrag und Server 00088b658, ebfcd51ff; Feld in der Verwaltung folgt).
+«Schnelles Zappen» mit vier Stufen (Vertrag und Server 00088b658, ebfcd51ff; Feld in der Verwaltung
+ece4cb5f6, in der Karte «Empfang ohne Zuschauer»).
 Lokal grün je Schritt: `go test ./internal/live/... ./internal/api/`, `task gen:check`, `task server:lint`,
 `task web:check:fast`, `task e2e:quick -- e2e/tv-channel.spec.ts`. Für die Reviews: Stumm im Live-Player merkt
 sich die Sitzung, der Player der Bibliothek nicht; das Popover des Reglers überdeckt «Senderliste»; der e2e-Helfer
