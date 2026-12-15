@@ -67,7 +67,7 @@ class LiveTvGuideScreenTest {
 
     private fun at(text: String) = Instant.parse(text).atOffset(ZoneOffset.UTC)
 
-    private fun channel(id: Long, name: String, number: Int) = LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false)
+    private fun channel(id: Long, name: String, number: Int) = LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false, groupIds = emptyList())
 
     /** Twelve channels, more than a screen holds; channel 9 has no programme data. */
     private val channels = listOf(channel(3, "Das Erste", 1), channel(5, "ZDF", 2), channel(9, "Phoenix", 4)) +

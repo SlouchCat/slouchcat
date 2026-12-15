@@ -75,7 +75,7 @@ object LiveTvListKeys {
     fun group(choice: LiveTvGroup) = "livetv-group-" + when (choice) {
         LiveTvGroup.All -> "*"
         LiveTvGroup.Favorites -> "+"
-        is LiveTvGroup.Named -> choice.name
+        is LiveTvGroup.Named -> choice.id.toString()
     }
 }
 

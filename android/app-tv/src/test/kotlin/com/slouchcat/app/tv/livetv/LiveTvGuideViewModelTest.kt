@@ -56,7 +56,7 @@ class LiveTvGuideViewModelTest {
 
     private val channels = listOf(channel(3, "Das Erste", 1), channel(5, "ZDF", 2), channel(9, "Phoenix", 4), channel(11, "Arte", 12))
 
-    private fun channel(id: Long, name: String, number: Int) = LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false)
+    private fun channel(id: Long, name: String, number: Int) = LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false, groupIds = emptyList())
 
     private fun p(title: String, start: String, end: String) =
         LiveProgramme(Instant.parse(start).atOffset(ZoneOffset.UTC), Instant.parse(end).atOffset(ZoneOffset.UTC), title)

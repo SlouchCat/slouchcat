@@ -26,7 +26,7 @@ class LiveGuideTest {
 
     private fun programme(title: String, start: String, end: String) = LiveProgramme(at(start).atOffset(ZoneOffset.UTC), at(end).atOffset(ZoneOffset.UTC), title)
 
-    private fun channel(id: Long, number: Int = id.toInt(), logo: String? = null) = LiveChannel(id = id, name = "Sender $id", number = number, scarce = false, favorite = false, logoVersion = logo)
+    private fun channel(id: Long, number: Int = id.toInt(), logo: String? = null) = LiveChannel(id = id, name = "Sender $id", number = number, scarce = false, favorite = false, groupIds = emptyList(), logoVersion = logo)
 
     private fun local(at: Instant, zone: ZoneId = zurich) = LiveGuideTimes.time(at, zone, Locale.GERMAN)
 

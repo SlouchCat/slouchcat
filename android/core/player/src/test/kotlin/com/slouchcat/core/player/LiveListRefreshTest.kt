@@ -22,7 +22,7 @@ class LiveListRefreshTest {
         LiveProgrammeBrief(title, base.plusSeconds(startMin * 60).atOffset(ZoneOffset.UTC), base.plusSeconds(endMin * 60).atOffset(ZoneOffset.UTC))
 
     private fun channel(id: Long, now: LiveProgrammeBrief? = null, next: LiveProgrammeBrief? = null) =
-        LiveChannel(id = id, name = "Sender $id", number = id.toInt(), scarce = false, favorite = false, now = now, next = next)
+        LiveChannel(id = id, name = "Sender $id", number = id.toInt(), scarce = false, favorite = false, groupIds = emptyList(), now = now, next = next)
 
     private class Harness(scope: TestScope, private val base: Instant, var answer: () -> List<LiveChannel>?, spread: Long = 0) {
         var reloads = 0

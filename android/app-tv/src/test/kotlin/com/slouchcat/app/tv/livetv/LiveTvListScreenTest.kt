@@ -24,6 +24,7 @@ import com.slouchcat.app.tv.testing.label
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelList
+import com.slouchcat.core.api.generated.models.LiveGroup
 import com.slouchcat.core.api.generated.models.LiveUnplayable
 import com.slouchcat.core.browse.testing.FakeHome
 import com.slouchcat.core.browse.testing.FakeRadio
@@ -46,6 +47,17 @@ import org.robolectric.shadows.ShadowLooper
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.EmptyCoroutineContext
+
+/** The groups of the server, in the operator's order (not by name, not by id). */
+internal val NEWS = LiveGroup(id = 12, name = "News")
+internal val HAUPT = LiveGroup(id = 11, name = "Haupt")
+internal val GROUPS = listOf(HAUPT, NEWS)
+
+/** The choice of [group] in the group row. */
+internal fun chip(group: LiveGroup) = LiveTvGroup.Named(group.id, group.name)
+
+/** What the server sends along: the groups of [order] with at least one of [channels]. */
+internal fun groupsOf(channels: List<LiveChannel>, order: List<LiveGroup> = GROUPS) = order.filter { g -> channels.any { g.id in it.groupIds } }
 
 /**
  * Zapping on the TV (concept 31, 11.5 and 6.4; package 3; rule 8, K31-F-50, K31-F-51): «Fernsehen»
@@ -75,20 +87,25 @@ class LiveTvListScreenTest {
         }
     }
 
-    private fun channel(id: Long, name: String, number: Int, group: String? = null, unplayable: LiveUnplayable? = null) =
-        LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false, group = group, unplayable = unplayable)
+    private fun channel(id: Long, name: String, number: Int, vararg groups: LiveGroup, unplayable: LiveUnplayable? = null) =
+        LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false, groupIds = groups.map(LiveGroup::id), unplayable = unplayable)
+
+    private val kultur = LiveGroup(id = 13, name = "Kultur")
 
     private var channels = listOf(
-        channel(3, "Das Erste", 1, "Haupt"),
-        channel(5, "ZDF", 2, "Haupt"),
-        channel(7, "n-tv", 3, "News", unplayable = LiveUnplayable.ENCRYPTED),
-        channel(9, "Phoenix", 4, "News"),
-        channel(11, "Arte", 12, "Kultur"),
+        channel(3, "Das Erste", 1, HAUPT),
+        channel(5, "ZDF", 2, HAUPT),
+        channel(7, "n-tv", 3, NEWS, unplayable = LiveUnplayable.ENCRYPTED),
+        channel(9, "Phoenix", 4, NEWS),
+        channel(11, "Arte", 12, kultur),
     )
+
+    /** The order of the groups the server sends. */
+    private var order = GROUPS + kultur
 
     private val live = LiveTvFeature(
         player = { _, _ -> player },
-        channels = { LiveChannels { ApiResult.Ok(LiveChannelList(channels, channels.mapNotNull { it.group }.distinct())) } },
+        channels = { LiveChannels { ApiResult.Ok(LiveChannelList(channels, groupsOf(channels, order))) } },
         codecs = { _, _ -> null },
         last = { last },
         background = EmptyCoroutineContext,
@@ -225,6 +242,35 @@ class LiveTvListScreenTest {
         remote.up()
         idle(FRAME)
         assertEquals(listOf(3L, 9L, 9L), asked())
+    }
+
+    @Test
+    fun aChannelInTwoGroupsShowsInEachInTheServersOrder() {
+        // Package 10: Phoenix is in «News» and in «Haupt»; the server names «News» first.
+        channels = listOf(channel(3, "Das Erste", 1, HAUPT), channel(9, "Phoenix", 4, NEWS, HAUPT))
+        order = listOf(NEWS, HAUPT)
+        openTv()
+        player.picture()
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        remote.left()
+        remote.assertFocused(s(R.string.liveTv_all))
+        remote.right()
+        remote.assertFocused("News")
+        remote.ok()
+        idle(FRAME)
+        assertTrue(compose.onAllNodes(hasText("Das Erste") and inPanel, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodes(hasText("Phoenix") and inPanel, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        remote.right()
+        remote.assertFocused("Haupt")
+        remote.ok()
+        idle(FRAME)
+        assertTrue(compose.onAllNodes(hasText("Das Erste") and inPanel, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodes(hasText("Phoenix") and inPanel, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        compose.onNode(hasTestTag(LiveTvListKeys.group(chip(HAUPT)))).assertExists()
+        remote.back()
+        assertTrue(panel().isEmpty())
     }
 
     @Test
