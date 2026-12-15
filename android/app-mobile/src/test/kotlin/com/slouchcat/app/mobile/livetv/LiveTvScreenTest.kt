@@ -234,10 +234,11 @@ class LiveTvScreenTest {
     fun theFrameMovesNothingWhilePausedOnANarrowPhoneLargeFont() = frameMovesNothing(pausedUi(), tap = true)
 
     /**
-     * Behind live on a narrow phone the lag goes below the name: a long name stays readable, also
-     * beside the widest logo the frame allows (72 dp at 40 dp high).
+     * Behind live on a narrow phone the lag goes below the name: a long name stays readable beside
+     * the widest logo the frame allows (96 dp at 48 dp high), which stands before both lines. At
+     * 100 % it spans the name's line and the lag's; at 200 % the lines grow past it.
      */
-    private fun aLongNameStaysReadable() {
+    private fun aLongNameStaysReadable(spansBothLines: Boolean) {
         val long = channel(3, "Schweizer Radio und Fernsehen 1 HD", 1, HAUPT)
         val ui = behindUi().copy(list = readyUi(channels = listOf(long) + CHANNELS.drop(1)).list)
         val loader = shapedLogos(compose.activity)
@@ -252,22 +253,34 @@ class LiveTvScreenTest {
         compose.waitUntil(5_000) {
             ShadowLooper.idleMainLooper()
             compose.onAllNodes(frameLogo, useUnmergedTree = true).fetchSemanticsNodes().singleOrNull()
-                ?.let { with(compose.density) { it.size.width.toDp() } }?.let { it >= 71.dp } == true
+                ?.let { with(compose.density) { it.size.width.toDp() } }?.let { it >= 95.dp } == true
         }
         compose.onNodeWithText(s(R.string.liveTv_behindLive, "0:12")).assertIsDisplayed()
+        val logo = compose.onNode(frameLogo, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val name = compose.onNodeWithTag(LiveTvKeys.NAME, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val width = with(compose.density) { name.width.toDp() }
-        assertTrue("name $width wide", width >= 96.dp)
+        val lag = compose.onNodeWithText(s(R.string.liveTv_behindLive, "0:12"), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        with(compose.density) {
+            assertEquals(96f, Math.round(logo.width.toDp().value).toFloat())
+            assertEquals(48f, Math.round(logo.height.toDp().value).toFloat())
+            val width = name.width.toDp()
+            assertTrue("name $width wide", width >= 96.dp)
+        }
+        assertTrue("logo before the name", logo.right <= name.left)
+        assertTrue("logo before the lag", logo.right <= lag.left)
+        if (spansBothLines) {
+            assertTrue("logo $logo spans the name $name", logo.top <= name.center.y && logo.bottom >= name.center.y)
+            assertTrue("logo $logo spans the lag $lag", logo.top <= lag.center.y && logo.bottom >= lag.center.y)
+        }
         compose.assertEveryControlLabelledAndTappable()
     }
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test @Config(qualifiers = NARROW)
-    fun aLongNameStaysReadableBehindLive() = aLongNameStaysReadable()
+    fun aLongNameStaysReadableBehindLive() = aLongNameStaysReadable(spansBothLines = true)
 
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Test @Config(qualifiers = NARROW, fontScale = 2f)
-    fun aLongNameStaysReadableBehindLiveLargeFont() = aLongNameStaysReadable()
+    fun aLongNameStaysReadableBehindLiveLargeFont() = aLongNameStaysReadable(spansBothLines = false)
 
     /** While a channel loads the spinner has a slot of its own: both channel buttons keep their size at 200 %. */
     @GraphicsMode(GraphicsMode.Mode.NATIVE)

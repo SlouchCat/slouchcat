@@ -321,9 +321,9 @@ class LiveTvGuideLogoTest {
             TvTheme {
                 CompositionLocalProvider(LocalTvImageLoader provides loader) {
                     androidx.compose.foundation.layout.Column {
-                        LiveLogo(ShapedLogo(300, 200), 56.dp, androidx.compose.ui.Modifier.testTag("wide"), maxWidth = 112.dp)
-                        LiveLogo(ShapedLogo(600, 100), 56.dp, androidx.compose.ui.Modifier.testTag("very-wide"), maxWidth = 112.dp)
-                        LiveLogo(ShapedLogo(600, 100), 56.dp, androidx.compose.ui.Modifier.testTag("square"))
+                        LiveLogo(ShapedLogo(300, 200), 72.dp, androidx.compose.ui.Modifier.testTag("wide"), maxWidth = 180.dp)
+                        LiveLogo(ShapedLogo(600, 100), 72.dp, androidx.compose.ui.Modifier.testTag("very-wide"), maxWidth = 180.dp)
+                        LiveLogo(ShapedLogo(600, 100), 72.dp, androidx.compose.ui.Modifier.testTag("square"))
                     }
                 }
             }
@@ -333,12 +333,12 @@ class LiveTvGuideLogoTest {
         }
         compose.waitUntil(5_000) {
             ShadowLooper.idleMainLooper()
-            size("wide").width > 56.dp + 1.dp
+            size("wide").width > 72.dp + 1.dp
         }
         // 3:2 takes one and a half times its height; 6:1 stops at the maximum; without a maximum it stays square.
-        assertEquals(56.dp * 1.5f, size("wide").width.value.let { androidx.compose.ui.unit.Dp(Math.round(it).toFloat()) })
-        assertEquals(androidx.compose.ui.unit.DpSize(112.dp, 56.dp), size("very-wide").let { androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(Math.round(it.width.value).toFloat()), androidx.compose.ui.unit.Dp(Math.round(it.height.value).toFloat())) })
-        assertEquals(androidx.compose.ui.unit.DpSize(56.dp, 56.dp), size("square").let { androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(Math.round(it.width.value).toFloat()), androidx.compose.ui.unit.Dp(Math.round(it.height.value).toFloat())) })
+        assertEquals(72.dp * 1.5f, size("wide").width.value.let { androidx.compose.ui.unit.Dp(Math.round(it).toFloat()) })
+        assertEquals(androidx.compose.ui.unit.DpSize(180.dp, 72.dp), size("very-wide").let { androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(Math.round(it.width.value).toFloat()), androidx.compose.ui.unit.Dp(Math.round(it.height.value).toFloat())) })
+        assertEquals(androidx.compose.ui.unit.DpSize(72.dp, 72.dp), size("square").let { androidx.compose.ui.unit.DpSize(androidx.compose.ui.unit.Dp(Math.round(it.width.value).toFloat()), androidx.compose.ui.unit.Dp(Math.round(it.height.value).toFloat())) })
     }
 
     @Test

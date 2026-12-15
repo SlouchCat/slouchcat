@@ -455,8 +455,8 @@ private fun LiveFrame(
 }
 
 /**
- * The top row (the video player's): «Zurück», number, logo, name, «LIVE» or the lag; below them
- * «Jetzt · …», or «Keine Programmdaten» where the server has none. [info]: `null` over a message
+ * The top row (the video player's): «Zurück», the logo over the height of both lines, then number,
+ * name, «LIVE» or the lag; below them «Jetzt · …», or «Keine Programmdaten» where the server has none. [info]: `null` over a message
  * (no programme line there). [chipBelow]: «LIVE» or the lag opens the second line instead of
  * following the name, so a narrow screen (hochkant) keeps the name readable; the programme line
  * then follows it, or goes below it where both do not fit.
@@ -474,28 +474,33 @@ private fun LiveTopRow(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel) -
         else -> null
     }
     PlayerTopRow(stringResource(R.string.common_back), events::onBack, actions = actions) {
+        // The logo stands before the two lines and spans both (owner, 16 December 2026); without one the lines start there.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (channel != null) {
-                Text(channel.number.toString(), style = PlayerTitleStyle, color = c.tx2, maxLines = 1)
-                LiveLogo(logo(channel), LOGO_HEIGHT, maxWidth = LOGO_MAX_WIDTH)
-                Text(
-                    channel.name,
-                    style = PlayerTitleStyle,
-                    color = c.tx,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).testTag(LiveTvKeys.NAME).semantics { heading() },
-                )
-            }
-            if (!chipBelow) chip?.invoke()
-        }
-        val now = info?.now?.let { stringResource(R.string.liveTv_now) + stringResource(R.string.format_separator) + it.title }
-        val caption = now ?: if (info?.empty == true) stringResource(R.string.liveTv_noGuide) else null
-        val below = if (chipBelow) chip else null
-        if (below != null || caption != null) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (below != null) Box(Modifier.align(Alignment.CenterVertically)) { below() }
-                caption?.let { Text(it, style = SlouchcatType.caption, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.CenterVertically)) }
+            if (channel != null) LiveLogo(logo(channel), LOGO_HEIGHT, maxWidth = LOGO_MAX_WIDTH)
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (channel != null) {
+                        Text(channel.number.toString(), style = PlayerTitleStyle, color = c.tx2, maxLines = 1)
+                        Text(
+                            channel.name,
+                            style = PlayerTitleStyle,
+                            color = c.tx,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false).testTag(LiveTvKeys.NAME).semantics { heading() },
+                        )
+                    }
+                    if (!chipBelow) chip?.invoke()
+                }
+                val now = info?.now?.let { stringResource(R.string.liveTv_now) + stringResource(R.string.format_separator) + it.title }
+                val caption = now ?: if (info?.empty == true) stringResource(R.string.liveTv_noGuide) else null
+                val below = if (chipBelow) chip else null
+                if (below != null || caption != null) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (below != null) Box(Modifier.align(Alignment.CenterVertically)) { below() }
+                        caption?.let { Text(it, style = SlouchcatType.caption, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.CenterVertically)) }
+                    }
+                }
             }
         }
     }
@@ -767,9 +772,12 @@ const val OVERLAY_MS = 4_000L
 private val SWIPE_DP = 48.dp
 private const val PICTURE_RATIO = 16f / 9f
 private val PANEL_WIDTH = 380.dp
-/** The channel logo in the frame's title row: this high, as wide as it is up to the maximum (owner, 16 December 2026: «deutlich grösser»). */
-private val LOGO_HEIGHT = 40.dp
-private val LOGO_MAX_WIDTH = 72.dp
+/**
+ * The channel logo before the frame's two title lines: the height of both lines at 100 % font, as
+ * wide as its own proportion up to the maximum (owner, 16 December 2026: «deutlich grösser»).
+ */
+private val LOGO_HEIGHT = 48.dp
+private val LOGO_MAX_WIDTH = 96.dp
 
 /** The size of play and pause in the middle row (the video player's PlayPause). */
 private val PLAY_SIZE = 84.dp
