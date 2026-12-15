@@ -4,8 +4,6 @@ import (
 	"errors"
 	"sync"
 	"time"
-
-	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // The warm channels of section 7.2: a channel is warm while it is watched, kept warm by the
@@ -183,22 +181,35 @@ func (s *Service) retryRecovered(channelID int64, rt *chanRT, sourceID int64) {
 }
 
 // holdNeighbours keeps the channels next to ch warm while the viewer of ch watches it (7.2 point
-// 4), in the order given (the one in the direction of browsing first). Only for multicast sources
-// without a limit, and only channels that are switched on, of the same source and next to ch in
-// the list (all its channels, or those of its group); others are ignored. The returned func gives
-// the holds back once; then the neighbours linger and end.
+// 4), in the order given (the one in the direction of browsing first). Only for multicast channels
+// of a login with more than one slot, and only channels that are switched on, multicast groups of
+// the same source and next to ch in the list (all its channels, or those of its group); others are
+// ignored. A multicast channel is one whose address is a group: a source of the kind multicast has
+// a single channel, so in practice they are the entries of a list, whose login counts as limited
+// only for the kind of its source; a group has no provider that counts connections (5.6). The
+// returned func gives the holds back once; then the neighbours linger and end.
 func (s *Service) holdNeighbours(ch *channel, ids ...int64) func() {
 	cat := s.cat.Load()
 	sp := cat.logins[ch.login]
-	if ch.kind != model.LiveSourceMulticast || sp == nil || sp.limited {
+	if !isMulticastAddress(ch.address) || singleSlot(sp) {
+		if len(ids) > 0 && isMulticastAddress(ch.address) {
+			s.log.Debug("live neighbours not held", "channel_id", ch.id, "reason", "single_slot")
+		}
 		return func() {}
+	}
+	skip := func(id int64, reason string) {
+		s.log.Debug("live neighbour not held", "channel_id", id, "reason", reason)
 	}
 	var held []*reception
 	s.mu.Lock()
 	now := s.now()
 	for _, id := range ids {
 		n := cat.byID[id]
-		if n == nil || s.stopped || !cat.adjacent(ch, n) {
+		if s.stopped {
+			continue
+		}
+		if n == nil || !cat.adjacent(ch, n) {
+			skip(id, "not_adjacent")
 			continue
 		}
 		if rc := s.recs[id]; rc != nil {
@@ -208,14 +219,24 @@ func (s *Service) holdNeighbours(ch *channel, ids ...int64) func() {
 			continue
 		}
 		if s.idleCountLocked() >= s.maxWarm {
+			skip(id, "max_warm")
 			continue
 		}
 		rt := s.receiverLocked(n)
 		if rt.refusedLocked(now) {
+			skip(id, "refused")
 			continue
 		}
 		rc, err := s.startLocked(n, rt, forWarm)
 		if err != nil {
+			reason := "not_started"
+			switch {
+			case errors.Is(err, errSlotsBusy):
+				reason = "slots_busy"
+			case errors.Is(err, errRestartHold):
+				reason = "restart_hold"
+			}
+			skip(id, reason)
 			continue
 		}
 		rc.hold()
@@ -236,7 +257,7 @@ func (s *Service) holdNeighbours(ch *channel, ids ...int64) func() {
 // adjacent reports whether b is a watchable channel of the source of a right before or after a
 // in the list: of all channels of the source, or of those of a's group.
 func (c *catalog) adjacent(a, b *channel) bool {
-	if a.id == b.id || !b.enabled || b.unplayable != "" || b.sourceID != a.sourceID {
+	if a.id == b.id || !b.enabled || b.unplayable != "" || b.sourceID != a.sourceID || !isMulticastAddress(b.address) {
 		return false
 	}
 	next := func(match func(*channel) bool) bool {
