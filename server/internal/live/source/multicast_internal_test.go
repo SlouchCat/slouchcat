@@ -181,6 +181,49 @@ func TestMulticastGaps(t *testing.T) {
 	})
 }
 
+// TestMulticastStreamLosses: a stream reports its own gaps (the receiver's count spans all its
+// streams) and the datagrams its reader dropped while Read was behind.
+func TestMulticastStreamLosses(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := newFakeConn()
+		m := fakeMulticast(c)
+		first, err := m.Open(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := func(cc uint8) []byte { return tsPacket(256, cc) }
+		c.in <- slices.Concat(p(0), p(3)) // 1 and 2 lost
+		if _, err := io.ReadFull(first, make([]byte, 2*188)); err != nil {
+			t.Fatal(err)
+		}
+		_ = first.Close()
+
+		c = newFakeConn()
+		m.open = fakeMulticast(c).open
+		s, err := m.Open(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = s.Close() }()
+		c.in <- slices.Concat(p(0), p(2)) // 1 lost
+		if _, err := io.ReadFull(s, make([]byte, 2*188)); err != nil {
+			t.Fatal(err)
+		}
+		// Read stops: the queue takes multicastQueue datagrams, the reader drops the rest.
+		for i := range multicastQueue + 4 {
+			c.in <- p(uint8(3 + i%16))
+		}
+		synctest.Wait()
+		l := s.(interface{ Losses() (int64, int64) })
+		if gaps, dropped := l.Losses(); gaps != 1 || dropped != 4 {
+			t.Fatalf("losses %d gaps, %d dropped; want 1, 4", gaps, dropped)
+		}
+		if g := m.Gaps(); g != 3 {
+			t.Fatalf("receiver gaps %d, want 3", g)
+		}
+	})
+}
+
 // TestMulticastSilence: 5 s without data since the join is «no data», 5 s after the last data is
 // «stopped»; data before the 5 s keep the stream alive (synctest).
 func TestMulticastSilence(t *testing.T) {

@@ -24,7 +24,7 @@ func TestRingStaysWithinBytes(t *testing.T) {
 	for i := range total {
 		r.appendLocked(pkt, 0)
 		if i%1000 == 0 {
-			r.markRAPLocked(0, ts.RAPIDR)
+			r.markRAPLocked(0, ts.RAPIDR, false)
 		}
 		if r.sizeLocked() > ringMaxBytes {
 			t.Fatalf("after %d packets the ring holds %d bytes", i+1, r.sizeLocked())
@@ -48,7 +48,7 @@ func TestRingIndexStaysWithinBound(t *testing.T) {
 	defer r.mu.Unlock()
 	for range 3 * ringMaxRAPs {
 		r.appendLocked(pkt, 0)
-		r.markRAPLocked(0, ts.RAPIDR)
+		r.markRAPLocked(0, ts.RAPIDR, false)
 	}
 	if len(r.raps) != ringMaxRAPs {
 		t.Fatalf("%d access points kept, want %d", len(r.raps), ringMaxRAPs)
@@ -66,7 +66,7 @@ func TestRingSpan(t *testing.T) {
 		at = time.Duration(i) * 2 * time.Millisecond
 		r.appendLocked(pkt, at)
 		if i%500 == 0 {
-			r.markRAPLocked(0, ts.RAPIDR)
+			r.markRAPLocked(0, ts.RAPIDR, false)
 		}
 	}
 	span := r.now - r.blocks[0].at
@@ -83,7 +83,7 @@ func TestRingKeepsTheOnlyAccessPoint(t *testing.T) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.appendLocked(pkt, 0)
-	r.markRAPLocked(0, ts.RAPIDR)
+	r.markRAPLocked(0, ts.RAPIDR, false)
 	for i := 1; i < 20_000; i++ { // 20 s at 1 ms per packet, far below the byte bound
 		r.appendLocked(pkt, time.Duration(i)*time.Millisecond)
 	}
@@ -121,7 +121,7 @@ func TestRingStartPoint(t *testing.T) {
 			var nums []uint64
 			for _, at := range tc.raps {
 				r.appendLocked(pkt, at)
-				r.markRAPLocked(0, ts.RAPIDR)
+				r.markRAPLocked(0, ts.RAPIDR, false)
 				nums = append(nums, r.head-1)
 			}
 			r.appendLocked(pkt, tc.now)

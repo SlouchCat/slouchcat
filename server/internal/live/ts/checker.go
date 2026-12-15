@@ -41,7 +41,24 @@ type Result struct {
 	Encrypted bool
 	// Gap: the continuity counter of the PID skipped (a packet was lost upstream).
 	Gap bool
+	// RAPEnd: the access unit of the last decided access point ended on this packet of the video
+	// PID: intact (RAPEndIntact, the next video PES began without a loss) or damaged (RAPEndDamaged,
+	// packets of the video PID were lost before the next video PES began). The first packet of its
+	// PES is RAPEndBack passed packets before this one. On a packet that starts the next PES, RAP
+	// may decide a new access point as well; RAPEnd belongs to the earlier one.
+	RAPEnd     RAPEnd
+	RAPEndBack uint64
 }
+
+// RAPEnd is how the access unit of an access point ended; RAPEndNone: it did not end yet.
+type RAPEnd uint8
+
+// Ends of an access unit.
+const (
+	RAPEndNone RAPEnd = iota
+	RAPEndIntact
+	RAPEndDamaged
+)
 
 // Pass reports whether the packet goes on to the viewers.
 func (r Result) Pass() bool { return r.Drop == DropNone }
@@ -54,15 +71,21 @@ const tablesMax = 2 * psiMaxPackets * PacketSize
 // everything else, broken and scrambled packets included. Use one Checker per connection; it is
 // not safe for concurrent use.
 type Checker struct {
-	program   uint16
-	pmtPID    uint16 // 0: no program chosen yet
-	pmt       pmt
-	havePMT   bool
-	pids      map[uint16]uint8 // PIDs of the program → last continuity counter (0x10: none yet)
-	video     uint16
-	scanner   rapScanner
-	pesStart  uint64 // passed-packet number of the current video PES
-	passed    uint64
+	program  uint16
+	pmtPID   uint16 // 0: no program chosen yet
+	pmt      pmt
+	havePMT  bool
+	pids     map[uint16]uint8 // PIDs of the program → last continuity counter (0x10: none yet)
+	video    uint16
+	scanner  rapScanner
+	pesStart uint64 // passed-packet number of the current video PES
+	passed   uint64
+	// rapOpen: the access unit of the last decided access point has not ended yet; rapStart is the
+	// passed-packet number of the first packet of its PES. It survives a reset of the tables: the
+	// next video PES ends it (a new set of streams starts a new generation without it anyway).
+	rapOpen   bool
+	rapStart  uint64
+	videoGaps uint64 // gaps of the video PID seen so far
 	encrypted bool
 	interlace spsScan // what the last SPS of the picture stream said
 
@@ -114,6 +137,9 @@ func (c *Checker) Interlaced() (interlaced, known bool) {
 	}
 	return false, false
 }
+
+// VideoGaps returns how many times the continuity counter of the video PID skipped so far.
+func (c *Checker) VideoGaps() uint64 { return c.videoGaps }
 
 // Feed decides on one packet of exactly PacketSize bytes.
 func (c *Checker) Feed(pkt []byte) Result {
@@ -172,7 +198,18 @@ func (c *Checker) feed(pkt []byte) Result {
 func (c *Checker) scanVideo(p Packet, r *Result) {
 	es := p.Payload
 	if r.Gap {
+		c.videoGaps++
 		c.scanner.stop()
+	}
+	// The access unit of an open access point ends at the first packet of the next video PES. A
+	// gap seen here, on that packet or before it, means its packets were lost: the lost packets lie
+	// after the last packet that arrived, which still belonged to the open unit.
+	if c.rapOpen && (r.Gap || p.PUSI) {
+		r.RAPEnd, r.RAPEndBack = RAPEndIntact, c.passed-c.rapStart
+		if r.Gap {
+			r.RAPEnd = RAPEndDamaged
+		}
+		c.rapOpen = false
 	}
 	if p.PUSI {
 		c.scanner.start()
@@ -189,6 +226,7 @@ func (c *Checker) scanVideo(p Packet, r *Result) {
 	}
 	if ok && k != RAPNone {
 		r.RAP, r.RAPBack = k, c.passed-c.pesStart
+		c.rapOpen, c.rapStart = true, c.pesStart
 	}
 }
 

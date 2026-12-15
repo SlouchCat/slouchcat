@@ -147,10 +147,12 @@ type multicastStream struct {
 	foreign      int64
 	foreignType  int
 
-	// Gap state, used by Read only.
+	// Gap state, used by Read only; lost counts the gaps of this stream alone (gaps those of the
+	// receiver).
 	rtpSeen bool
 	rtpSeq  uint16
 	cc      map[uint16]uint8
+	lost    int64
 
 	closeOnce sync.Once
 }
@@ -222,6 +224,13 @@ func (s *multicastStream) silence(err error) error {
 		QueueDropped: s.queueDropped.Load()}
 }
 
+// Losses returns what this stream lost so far: the datagrams (RTP) or TS packets (raw UDP)
+// missing by its gap counter, and the datagrams its reader dropped because Read fell behind. Call
+// it from the goroutine that calls Read.
+func (s *multicastStream) Losses() (gaps, queueDropped int64) {
+	return s.lost, s.queueDropped.Load()
+}
+
 // Close closes the socket, which leaves the group.
 func (s *multicastStream) Close() error {
 	s.closeOnce.Do(func() {
@@ -253,6 +262,7 @@ func (s *multicastStream) payload(d []byte) []byte {
 			return nil
 		case diff < 0x8000:
 			s.gaps.Add(int64(diff))
+			s.lost += int64(diff)
 		default: // late, reordered: passed on, not counted
 			return ts
 		}
@@ -282,6 +292,7 @@ func (s *multicastStream) countCC(d []byte) {
 		if last, ok := s.cc[pid]; ok && !discontinuity && cc != last {
 			if missing := (cc - last - 1) & 0x0F; missing > 0 {
 				s.gaps.Add(int64(missing))
+				s.lost += int64(missing)
 			}
 		}
 		s.cc[pid] = cc
