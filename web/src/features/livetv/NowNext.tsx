@@ -18,18 +18,21 @@ import styles from './LiveTv.module.css';
 export function ChannelLogo({
   channel,
   reserve = false,
+  className = styles.logo,
 }: {
   channel: Pick<LiveChannel, 'id' | 'logoVersion'>;
   reserve?: boolean;
+  /** The size: the small logo of a line by default; the frame of the full screen gives its own. */
+  className?: string;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
   const src = liveLogoUrl(channel);
   if (!src || failed === src) {
-    return reserve ? <span className={styles.logo} aria-hidden="true" /> : null;
+    return reserve ? <span className={className} aria-hidden="true" /> : null;
   }
   return (
     <img
-      className={styles.logo}
+      className={className}
       src={src}
       alt=""
       loading="lazy"

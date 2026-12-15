@@ -272,7 +272,7 @@ export function LiveFrame({
           {channel && (
             <h1 className={styles.frameTitle}>
               <span className={styles.channelNumber}>{channel.number}</span>
-              <ChannelLogo channel={channel} />
+              <ChannelLogo channel={channel} className={styles.frameLogo} />
               <span className={styles.channelName}>{channel.name}</span>
               {lag !== null ? (
                 // «−4:12» on screen, «4:12 hinter Live» for screen readers.
