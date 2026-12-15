@@ -13986,7 +13986,8 @@ paths:
       operationId: updateLiveSettings
       summary: Change the settings of live TV (contract 1.59.0)
       description: |
-        Since contract 1.59.0. Absent fields keep their value; the change takes effect at once.
+        Since contract 1.59.0. Absent fields keep their value; the change takes effect at once (`zapping`
+        from the next channel a viewer starts).
       tags: [admin]
       x-visibility: admin
       requestBody:
@@ -14008,7 +14009,7 @@ paths:
           $ref: "#/components/responses/AdminOnly"
         "422":
           description: |
-            A value is invalid (`validation_failed`): a number outside its range, a home network that is
+            A value is invalid (`validation_failed`): a number outside its range, an unknown `zapping`, a home network that is
             no network in CIDR notation (`invalid_network`) or one that may never be local (`not_local`).
           content:
             application/problem+json:
@@ -27771,7 +27772,7 @@ components:
     LiveSettings:
       type: object
       description: Since contract 1.59.0 (concept 31 packages 3, 4 and 8).
-      required: [lingerSeconds, maxWarm, maxConversions, homeNetworks]
+      required: [lingerSeconds, maxWarm, maxConversions, homeNetworks, zapping]
       properties:
         lingerSeconds:
           type: integer
@@ -27799,6 +27800,8 @@ components:
           items:
             type: string
             maxLength: 64
+        zapping:
+          $ref: "#/components/schemas/LiveZapping"
 
     LiveSettingsUpdate:
       type: object
@@ -27822,6 +27825,22 @@ components:
           items:
             type: string
             maxLength: 64
+        zapping:
+          $ref: "#/components/schemas/LiveZapping"
+
+    LiveZapping:
+      type: string
+      enum: ["off", "next", "direction", "both"]
+      x-enum-varnames: [LiveZappingOff, LiveZappingNext, LiveZappingDirection, LiveZappingBoth]
+      default: both
+      description: |
+        Since contract 1.59.0 (section 7.2 point 4, «Schnelles Zappen»). Which neighbours of a watched
+        multicast channel the server keeps warm, with their conversions, for every device alike: `off`
+        none; `next` only the next channel of the list (the one «Nächster Sender» leads to; for an app
+        the channel it names in `next`); `direction` only the channel that follows in the direction the
+        viewer last zapped, the next of the list when the viewer came from no neighbour; `both` the
+        previous and the next channel (the default). The server decides; the devices name their
+        neighbours as before. A change applies from the next channel a viewer starts.
 
     LiveGrantKind:
       type: string

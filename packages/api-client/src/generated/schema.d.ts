@@ -7182,7 +7182,8 @@ export interface paths {
         head?: never;
         /**
          * Change the settings of live TV (contract 1.59.0)
-         * @description Since contract 1.59.0. Absent fields keep their value; the change takes effect at once.
+         * @description Since contract 1.59.0. Absent fields keep their value; the change takes effect at once (`zapping`
+         *     from the next channel a viewer starts).
          */
         patch: operations["updateLiveSettings"];
         trace?: never;
@@ -15376,6 +15377,7 @@ export interface components {
              *     `fc00::/7`. The global IPv6 prefixes of the home network count in either case.
              */
             homeNetworks: string[];
+            zapping: components["schemas"]["LiveZapping"];
         };
         /** @description Partial update; only sent fields change. */
         LiveSettingsUpdate: {
@@ -15383,7 +15385,20 @@ export interface components {
             maxWarm?: number;
             maxConversions?: number;
             homeNetworks?: string[];
+            zapping?: components["schemas"]["LiveZapping"];
         };
+        /**
+         * @description Since contract 1.59.0 (section 7.2 point 4, «Schnelles Zappen»). Which neighbours of a watched
+         *     multicast channel the server keeps warm, with their conversions, for every device alike: `off`
+         *     none; `next` only the next channel of the list (the one «Nächster Sender» leads to; for an app
+         *     the channel it names in `next`); `direction` only the channel that follows in the direction the
+         *     viewer last zapped, the next of the list when the viewer came from no neighbour; `both` the
+         *     previous and the next channel (the default). The server decides; the devices name their
+         *     neighbours as before. A change applies from the next channel a viewer starts.
+         * @default both
+         * @enum {string}
+         */
+        LiveZapping: "off" | "next" | "direction" | "both";
         /**
          * @description Since contract 1.59.0 (section 8.4): `multicast` groups, or `local` addresses in the home network.
          * @enum {string}
@@ -29631,7 +29646,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             /**
-             * @description A value is invalid (`validation_failed`): a number outside its range, a home network that is
+             * @description A value is invalid (`validation_failed`): a number outside its range, an unknown `zapping`, a home network that is
              *     no network in CIDR notation (`invalid_network`) or one that may never be local (`not_local`).
              */
             422: {
