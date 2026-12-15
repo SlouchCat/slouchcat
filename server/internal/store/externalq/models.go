@@ -586,6 +586,7 @@ type LiveChannel struct {
 type LiveChannelGroup struct {
 	ChannelID int64
 	GroupID   int64
+	Position  int64
 }
 
 type LiveEpgChannel struct {
@@ -620,6 +621,7 @@ type LiveGroup struct {
 	Position    int64
 	SourceTitle sql.NullString
 	CreatedAt   int64
+	Hidden      int64
 }
 
 type LiveProgramme struct {
