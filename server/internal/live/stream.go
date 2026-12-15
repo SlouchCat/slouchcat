@@ -230,7 +230,8 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 			delete(s.recs, ch.id)
 			delete(s.gone, ch.id)
 		}
-		if cur := s.chans[ch.id]; cur == rt {
+		// A quiet retry stopped before it delivered keeps the channel's problem (5.7).
+		if cur := s.chans[ch.id]; cur == rt && (pr != problemNone || !rc.retryPending()) {
 			rt.problem, rt.problemAt = pr, s.now()
 		}
 		if pr != problemNone {

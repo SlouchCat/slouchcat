@@ -144,6 +144,12 @@ type reception struct {
 	onFormats func([]string)
 	// endReason is why the reception was stopped (stopLocked): stopped, gave_way or idle.
 	endReason string
+	// A kept-warm channel without signal is tried again quietly (5.7, retryQuietly): quiet makes one
+	// attempt without the ladder of recoveryWaits, logged at Debug, until a viewer attaches or data
+	// arrives; pending holds while the retry has not delivered, and onRecover tells the service
+	// when it did (outside the lock).
+	quiet, pending bool
+	onRecover      func()
 
 	// groups, if not nil (a multicast reception), counts the joined groups of the service and those
 	// that delivered since their join. joined, joinDelivered and delivered belong to the
@@ -247,6 +253,7 @@ func (rc *reception) attach() (*viewer, bool) {
 	}
 	rc.viewers++
 	rc.idleSince = time.Time{}
+	rc.quiet = false // a viewer gets the whole ladder and the normal lines (5.7)
 	rc.stopRejoinLocked()
 	return &viewer{r: rc.ring, release: rc.detach}, true
 }
@@ -431,6 +438,57 @@ func (rc *reception) stopLocked(reason string) {
 	rc.cancel()
 }
 
+// retryQuietly makes the reception the quiet retry of a kept-warm channel whose last reception
+// ended disturbed with p (5.7 «ruhig alle 60 s»): one attempt, logged at Debug, the channel stays
+// disturbed with p until data arrives; then it logs that it recovered and calls onRecover. Call it
+// before start.
+func (rc *reception) retryQuietly(p problem, onRecover func()) {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	rc.quiet, rc.pending, rc.onRecover = true, true, onRecover
+	rc.state, rc.problem = stateDisturbed, p
+}
+
+// ladder returns the waits of the recovery: none for a quiet retry.
+func (rc *reception) ladder() []time.Duration {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	if rc.quiet {
+		return nil
+	}
+	return rc.waits
+}
+
+func (rc *reception) isQuiet() bool {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	return rc.quiet
+}
+
+// retryPending reports a quiet retry that has not delivered yet: its end keeps the channel's
+// problem.
+func (rc *reception) retryPending() bool {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	return rc.pending
+}
+
+// recovered ends a quiet retry once data arrived: from now on the reception recovers and logs as
+// any other.
+func (rc *reception) recovered() {
+	rc.mu.Lock()
+	was, onRecover := rc.pending, rc.onRecover
+	rc.quiet, rc.pending = false, false
+	rc.mu.Unlock()
+	if !was {
+		return
+	}
+	rc.log.Info("live reception recovered")
+	if onRecover != nil {
+		onRecover()
+	}
+}
+
 // status returns the state and, when disturbed, the problem.
 func (rc *reception) status() (state, problem) {
 	rc.mu.Lock()
@@ -457,7 +515,13 @@ func (rc *reception) run() {
 			// What the source sent instead, as a computed class and a count, never its bytes.
 			attrs = append(attrs, "content", nt.content, "received_bytes", nt.received)
 		}
-		rc.log.Warn("live reception disturbed", append(attrs, rc.faultAttrs(err)...)...)
+		attrs = append(attrs, rc.faultAttrs(err)...)
+		if rc.isQuiet() {
+			// The quiet retry of a kept-warm channel (5.7): its state did not change.
+			rc.log.Debug("live reception still disturbed", attrs...)
+		} else {
+			rc.log.Warn("live reception disturbed", attrs...)
+		}
 	} else {
 		rc.mu.Lock()
 		reason := rc.endReason
@@ -521,9 +585,9 @@ func (rc *reception) loop() error {
 				rc.newGeneration() // a new connection is a new generation (5.7)
 			}
 			connected = true
-			if fault == problemNone {
+			if fault == problemNone && !rc.retryPending() {
 				rc.setState(stateReceiving, problemNone)
-			} // else the fault stays visible until data arrives (pump, 8.5)
+			} // else the fault, or the problem of a quiet retry, stays visible until data arrives (pump, 8.5)
 			began := time.Now()
 			var started bool
 			started, err = rc.pump(body)
@@ -535,7 +599,7 @@ func (rc *reception) loop() error {
 				failures = 0
 			}
 		}
-		if final(err) || failures == len(rc.waits) {
+		if final(err) || failures == len(rc.ladder()) {
 			return err
 		}
 		fault = multicastFault(err)
@@ -543,7 +607,7 @@ func (rc *reception) loop() error {
 		rc.log.Info("live reception broken, reconnecting", append([]any{"attempt", failures + 1, "err", rc.scrub(err.Error())},
 			rc.faultAttrs(err)...)...)
 		rc.leaveGroup()
-		t := time.NewTimer(rc.waits[failures])
+		t := time.NewTimer(rc.ladder()[failures])
 		failures++
 		select {
 		case <-t.C:
@@ -663,6 +727,7 @@ func (rc *reception) pump(body io.ReadCloser) (bool, error) {
 				if !arrived {
 					arrived = true
 					rc.setState(stateReceiving, problemNone) // ends a fault of 8.5 shown while recovering
+					rc.recovered()
 				}
 			}
 			if ferr != nil {

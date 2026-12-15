@@ -4,10 +4,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/logging"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
@@ -126,6 +128,147 @@ func TestKeepWarm(t *testing.T) {
 		if e.s.warm(ch[0]) || !e.s.warm(ch[1]) {
 			t.Fatalf("after switching off: warm %s", e.warmSet(ch...))
 		}
+	})
+}
+
+// disturbedKeptWarm starts a service whose only channel is kept warm and whose source refuses
+// every connection; after the hold of a start and one run of keepWarm the reception has run its
+// ladder of seven attempts and the channel is disturbed. It returns the env, the log, the channel
+// and its source.
+func disturbedKeptWarm(t *testing.T) (*env, *syncBuffer, int64, int64) {
+	e := newEnv(t, false)
+	out := &syncBuffer{}
+	e.s.log = slog.New(logging.NewRedactingHandler(slog.NewJSONHandler(out, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	e.start()
+	e.pipe.setFail(errors.New("dial tcp: connection refused"))
+	ch := e.insertChannels(model.LiveSourceList, 3, 1, 1, 0)[0]
+	time.Sleep(keepWarmEvery)
+	settle()
+	time.Sleep(20 * time.Second) // 0 + 0.5 + 1 + 2 + 5 + 10 s of waits
+	settle()
+	if e.opens() != len(recoveryWaits)+1 || e.s.warm(ch) {
+		t.Fatalf("first attempt of the kept-warm channel: %d opens, warm %v", e.opens(), e.s.warm(ch))
+	}
+	return e, out, ch, e.s.cat.Load().byID[ch].sourceID
+}
+
+// keptProblem is the problem of the overview for the channel's source.
+func (e *env) keptProblem(sourceID int64) string {
+	e.t.Helper()
+	st, err := e.s.Status(e.t.Context())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	for _, p := range st.Problems {
+		if p.SourceID == sourceID {
+			return p.Kind
+		}
+	}
+	return ""
+}
+
+// TestKeptWarmWithoutSignalRetriedQuietly is concept 5.7 («für bereitgehaltene Sender ruhig alle
+// 60 s»): a kept-warm channel whose reception ended disturbed and that nobody watches is tried
+// again once per run of keepWarm with a single attempt, logged at Debug; the Warn «disturbed»
+// comes once, when the state changed, and an Info when data comes back. The overview keeps the
+// channel disturbed with its problem. A viewer gets the whole ladder and
+// the normal lines at once, also when it joins a quiet attempt under way.
+func TestKeptWarmWithoutSignalRetriedQuietly(t *testing.T) {
+	t.Run("quiet", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			e, out, ch, src := disturbedKeptWarm(t)
+			kind := e.keptProblem(src)
+			if kind != string(problemUnreachable) {
+				t.Fatalf("problem %q after the ladder", kind)
+			}
+			for run := 1; run <= 3; run++ {
+				opens := e.opens()
+				time.Sleep(keepWarmEvery)
+				settle()
+				if e.opens() != opens+1 {
+					t.Fatalf("run %d: %d attempts, want one", run, e.opens()-opens)
+				}
+				if k := e.keptProblem(src); k != kind {
+					t.Fatalf("run %d: problem %q, want %q", run, k, kind)
+				}
+				if st, p := e.problemOf(src); st != model.LiveStateDisturbed || p != string(problemUnreachable) {
+					t.Fatalf("run %d: source %s %s", run, st, p)
+				}
+			}
+			logged := out.String()
+			if n := len(receptionLines(t, logged, "live reception disturbed")); n != 1 {
+				t.Fatalf("%d Warn lines, want the one of the change", n)
+			}
+			if n := len(receptionLines(t, logged, "live reception broken, reconnecting")); n != len(recoveryWaits) {
+				t.Fatalf("%d attempt lines, want only those of the first ladder", n)
+			}
+			quiet := receptionLines(t, logged, "live reception still disturbed")
+			if len(quiet) != 3 || quiet[0]["level"] != "DEBUG" || quiet[0]["channel_id"] != float64(ch) || quiet[0]["problem"] != string(problemUnreachable) {
+				t.Fatalf("quiet lines: %v", quiet)
+			}
+
+			// The source answers again: the next run recovers, says so once, and clears the problem.
+			e.pipe.setFail(nil)
+			e.feed()
+			time.Sleep(keepWarmEvery)
+			settle()
+			if !e.s.warm(ch) {
+				t.Fatal("the channel did not come back")
+			}
+			if k := e.keptProblem(src); k != "" {
+				t.Fatalf("problem %q after the recovery", k)
+			}
+			if st, _ := e.problemOf(src); st != model.LiveStateReceiving {
+				t.Fatalf("source %s after the recovery", st)
+			}
+			if r := receptionLines(t, out.String(), "live reception recovered"); len(r) != 1 || r[0]["level"] != "INFO" || r[0]["channel_id"] != float64(ch) {
+				t.Fatalf("recovered lines: %v", r)
+			}
+		})
+	})
+	t.Run("a viewer gets the ladder", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			e, out, ch, _ := disturbedKeptWarm(t)
+			opens := e.opens()
+			if err := e.refused(viewerSession(1, 1, 10), ch); !errors.Is(err, model.ErrLiveNoSignal) {
+				t.Fatalf("viewer: %v", err)
+			}
+			time.Sleep(20 * time.Second)
+			settle()
+			if e.opens() != opens+len(recoveryWaits)+1 {
+				t.Fatalf("%d attempts for the viewer, want the ladder", e.opens()-opens)
+			}
+			if n := len(receptionLines(t, out.String(), "live reception disturbed")); n != 2 {
+				t.Fatalf("%d Warn lines, want one per ladder", n)
+			}
+		})
+	})
+	t.Run("a viewer joins a quiet attempt", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			e, out, ch, _ := disturbedKeptWarm(t)
+			e.pipe.setFail(nil)                        // connections open but stay silent (nobody feeds them)
+			time.Sleep(keepWarmEvery - 19*time.Second) // a second into the next run, its attempt waits 10 s for data
+			settle()
+			if !e.s.warm(ch) {
+				t.Fatal("no quiet attempt under way")
+			}
+			opens := e.opens()
+			if err := e.refused(viewerSession(1, 1, 10), ch); !errors.Is(err, model.ErrLiveNoSignal) {
+				t.Fatalf("viewer: %v", err)
+			}
+			broken := len(receptionLines(t, out.String(), "live reception broken, reconnecting"))
+			time.Sleep(30 * time.Second)
+			settle()
+			if e.opens() <= opens {
+				t.Fatal("the attempt the viewer joined ended without the ladder")
+			}
+			if n := len(receptionLines(t, out.String(), "live reception broken, reconnecting")); n <= broken {
+				t.Fatal("no attempt line for the viewer's ladder")
+			}
+			if n := len(receptionLines(t, out.String(), "live reception still disturbed")); n != 0 {
+				t.Fatalf("%d quiet lines after a viewer joined", n)
+			}
+		})
 	})
 }
 
