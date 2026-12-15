@@ -387,9 +387,11 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 	if err != nil {
 		return model.LiveSyncResult{}, fmt.Errorf("list numbers: %w", err)
 	}
-	// A new channel without a free number of its own goes behind the last channel (9.3).
+	// A new channel without a free number of its own goes behind the last channel (9.3); past
+	// m3u.MaxNumber it takes the lowest free number from 1, so one channel at 99999 does not stop
+	// every later sync.
 	taken := make(map[int]bool, len(numbers))
-	next := 1
+	next, low := 1, 1
 	for _, n := range numbers {
 		taken[int(n.Int64)] = true
 		next = max(next, int(n.Int64)+1)
@@ -436,10 +438,16 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 		}
 		number := e.Number
 		if number == 0 || taken[number] {
-			for taken[next] {
+			for next <= m3u.MaxNumber && taken[next] {
 				next++
 			}
+			for next > m3u.MaxNumber && low <= m3u.MaxNumber && taken[low] {
+				low++
+			}
 			number = next
+			if next > m3u.MaxNumber {
+				number = low
+			}
 		}
 		if number > m3u.MaxNumber {
 			return model.LiveSyncResult{}, (&model.ValidationError{}).Add("file", "too_large")
