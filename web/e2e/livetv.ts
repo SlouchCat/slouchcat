@@ -4,7 +4,7 @@ import { expect } from './fixtures';
 
 // Shared by the e2e specs of /admin/tv (concept 31, build plan B.32): a list file of channels
 // whose addresses use the reserved name `.example`, so nothing is ever received, and the clean-up
-// of what a run stored.
+// of what a run stored (sources and their channel groups).
 
 /** A list of three channels in two groups. */
 export const E2E_LIST = [
@@ -18,7 +18,10 @@ export const E2E_LIST = [
   '',
 ].join('\n');
 
-/** Removes the sources whose name starts with «E2E », whatever a failed run left behind. */
+/**
+ * Removes the sources whose name starts with «E2E », whatever a failed run left behind, and the
+ * groups named so (removeGroups).
+ */
 export async function removeSources(owner: APIRequestContext): Promise<void> {
   const response = await owner.get('/api/v1/admin/live/sources');
   expect(response.status(), await response.text()).toBe(200);
@@ -26,6 +29,48 @@ export async function removeSources(owner: APIRequestContext): Promise<void> {
   for (const source of sources.filter((item) => item.name.startsWith('E2E '))) {
     await owner.delete(`/api/v1/admin/live/sources/${source.id}`, { headers: CSRF });
   }
+  await removeGroups(owner);
+}
+
+/**
+ * Deletes the channel groups whose name starts with «E2E » (concept 31 package 10): a group
+ * outlives its source, so a run leaves the groups of E2E_LIST behind.
+ */
+async function removeGroups(owner: APIRequestContext): Promise<void> {
+  const response = await owner.get('/api/v1/admin/live/groups');
+  expect(response.status(), await response.text()).toBe(200);
+  const { groups } = (await response.json()) as { groups: { id: number; name: string }[] };
+  for (const group of groups.filter((item) => item.name.startsWith('E2E '))) {
+    await owner.delete(`/api/v1/admin/live/groups/${group.id}`, { headers: CSRF });
+  }
+}
+
+/** The id of the group named `name` (the sync made one per group of E2E_LIST). */
+export async function groupIdOf(owner: APIRequestContext, name: string): Promise<number> {
+  const response = await owner.get('/api/v1/admin/live/groups');
+  expect(response.status(), await response.text()).toBe(200);
+  const { groups } = (await response.json()) as { groups: { id: number; name: string }[] };
+  const group = groups.find((item) => item.name === name);
+  expect(group, `group ${name}`).toBeDefined();
+  return group!.id;
+}
+
+/** Puts the channels named in `names` into the group `groupId` too (the bulk action). */
+export async function addToGroup(
+  owner: APIRequestContext,
+  names: string[],
+  groupId: number,
+): Promise<void> {
+  const listed = await owner.get('/api/v1/admin/live/channels');
+  expect(listed.status(), await listed.text()).toBe(200);
+  const { channels } = (await listed.json()) as { channels: { id: number; name: string }[] };
+  const ids = channels.filter((channel) => names.includes(channel.name)).map((item) => item.id);
+  expect(ids).toHaveLength(names.length);
+  const response = await owner.patch('/api/v1/admin/live/channels', {
+    headers: CSRF,
+    data: { ids, addGroupId: groupId },
+  });
+  expect(response.status(), await response.text()).toBe(200);
 }
 
 /** Uploads E2E_LIST as a list from a file named `name`; returns the new source's id. */
