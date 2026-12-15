@@ -9290,6 +9290,8 @@
     "conversionsBusy": "Der Server wandelt gerade so viele Sender um, wie er darf. Versuch es später nochmals.",
     "lag": "−{{time}}",
     "progress": "Verlauf von {{title}}",
+    "nowTitle": "Jetzt · {{title}}",
+    "nextAt": "{{time}} · {{title}}",
     "noChannelHere": "Gerade ist hier kein Sender verfügbar; manche Sender gibt es nur im Heimnetz.",
     "favoriteLabel": "{{name}}: Favorit",
     "favoriteFailed": "Der Stern von «{{name}}» liess sich nicht ändern. Versuch es nochmals."
