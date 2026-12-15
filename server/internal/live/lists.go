@@ -486,8 +486,10 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 		}
 	}
 	if len(gone) > 0 {
-		if err := q.MarkLiveChannelsMissing(ctx, liveq.MarkLiveChannelsMissingParams{Now: sql.NullInt64{Int64: now.UnixMilli(), Valid: true}, Ids: gone}); err != nil {
-			return model.LiveSyncResult{}, fmt.Errorf("mark missing: %w", err)
+		for part := range slices.Chunk(gone, bulkMax) { // within the bound of SQL variables
+			if err := q.MarkLiveChannelsMissing(ctx, liveq.MarkLiveChannelsMissingParams{Now: sql.NullInt64{Int64: now.UnixMilli(), Valid: true}, Ids: part}); err != nil {
+				return model.LiveSyncResult{}, fmt.Errorf("mark missing: %w", err)
+			}
 		}
 		res.Missing = len(gone)
 	}
