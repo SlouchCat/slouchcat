@@ -157,7 +157,7 @@ func (s *Service) busyError(ch *channel) error {
 	defer s.mu.Unlock()
 	var refs []model.LiveChannelRef
 	for _, c := range cat.order {
-		if c.login == ch.login && s.recs[c.id] != nil && !s.recs[c.id].isEnding() {
+		if cat.boundOf(c.login) == cat.boundOf(ch.login) && s.recs[c.id] != nil && !s.recs[c.id].isEnding() {
 			refs = append(refs, model.LiveChannelRef{ID: c.id, Name: c.name})
 		}
 	}

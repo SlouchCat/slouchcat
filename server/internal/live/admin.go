@@ -500,7 +500,7 @@ func (s *Service) addressProblem(ctx context.Context, address string) string {
 // sourceOut builds the administration's view of a source with its runtime state.
 func (s *Service) sourceOut(r liveq.ListLiveSourcesAdminRow) model.LiveSource {
 	st, p := s.sourceState(r.ID)
-	key := s.cat.Load().sourceLogin[r.ID]
+	key := s.cat.Load().slotsLogin(r.ID)
 	slots, inUse := s.slots.usage(key)
 	out := model.LiveSource{ID: r.ID, Kind: r.Kind, Name: r.Name, Origin: r.Origin, State: string(st),
 		CreatedAt: time.UnixMilli(r.CreatedAt), Slots: slots, SlotsInUse: inUse, ChannelCount: int(r.ChannelCount),

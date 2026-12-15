@@ -133,6 +133,8 @@ func (s *Service) reload(ctx context.Context) error {
 	next := &catalog{byID: make(map[int64]*channel, len(rows)), logins: specs, sourceLogin: keys,
 		sourceAddr: make(map[int64]string, len(logins)), sourceKind: make(map[int64]string, len(logins)),
 		bySource: map[int64][]*channel{}, grants: sets}
+	// The provider logins with watchable channels of both kinds, multicast and not (a mixed list).
+	hasMulticast, hasProvider := map[loginKey]bool{}, map[loginKey]bool{}
 	for id, sl := range logins {
 		next.sourceAddr[id], next.sourceKind[id] = sl.address, sl.kind
 	}
@@ -156,6 +158,14 @@ func (s *Service) reload(ctx context.Context) error {
 			c.userAgent = row.HttpUserAgent.String
 		}
 		c.referrer = row.HttpReferrer.String
+		if isMulticastAddress(c.address) {
+			if c.enabled {
+				hasMulticast[c.login] = true
+			}
+			c.login = multicastLogin(specs, c.login)
+		} else if c.enabled {
+			hasProvider[c.login] = true
+		}
 		if row.Formats.Valid {
 			_ = json.Unmarshal([]byte(row.Formats.String), &c.formats) // the column holds a JSON array (CHECK)
 		}
@@ -172,6 +182,14 @@ func (s *Service) reload(ctx context.Context) error {
 			next.list = append(next.list, lc)
 		}
 	}
+
+	mixed := map[loginKey]bool{}
+	for k := range hasMulticast {
+		if hasProvider[k] {
+			mixed[k] = true
+		}
+	}
+	poolMulticastLogins(specs, mixed)
 
 	if s.reloadRead != nil {
 		s.reloadRead()
@@ -282,6 +300,28 @@ func (s *Service) sourceRTLocked(id int64) *sourceRT {
 		s.srcs[id] = rt
 	}
 	return rt
+}
+
+// slotsLogin returns the login whose slots the administration shows for a source: the one its
+// watchable channels are bounded by when that is a single one (the multicast login of a list of
+// multicast groups, the provider login of a mixed list whose number of slots bounds both), else
+// the login of the source.
+func (c *catalog) slotsLogin(sourceID int64) loginKey {
+	var k loginKey
+	for _, ch := range c.bySource[sourceID] {
+		if !ch.enabled {
+			continue
+		}
+		b := c.boundOf(ch.login)
+		if k != "" && b != k {
+			return c.sourceLogin[sourceID]
+		}
+		k = b
+	}
+	if k == "" {
+		return c.sourceLogin[sourceID]
+	}
+	return k
 }
 
 // channelOf returns the channel of the current catalog, nil when unknown.

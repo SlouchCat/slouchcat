@@ -38,7 +38,7 @@ func (s *Service) setWarm(linger time.Duration, maxWarm int) {
 // lingerLocked is the linger of a new reception of the channel: none for a login with a single
 // slot (7.3).
 func (s *Service) lingerLocked(c *channel) time.Duration {
-	if singleSlot(s.cat.Load().logins[c.login]) {
+	if cat := s.cat.Load(); singleSlot(cat.logins[cat.boundOf(c.login)]) {
 		return 0
 	}
 	return s.linger
@@ -60,7 +60,7 @@ func (s *Service) idleCountLocked() int {
 
 // victimLocked returns the reception without a viewer that gives way first (neighbours, then
 // lingering, then kept warm, the oldest first, at the same time the lower channel id), of the
-// login key or, with any, of every login.
+// logins under the bound of the login key or, with any, of every login.
 func (s *Service) victimLocked(key loginKey, any bool) (int64, *reception) {
 	cat := s.cat.Load()
 	var id int64
@@ -68,7 +68,7 @@ func (s *Service) victimLocked(key loginKey, any bool) (int64, *reception) {
 	bestRank, bestSince := 0, time.Time{}
 	for chID, rc := range s.recs {
 		if !any {
-			if c := cat.byID[chID]; c == nil || c.login != key {
+			if c := cat.byID[chID]; c == nil || cat.boundOf(c.login) != cat.boundOf(key) {
 				continue
 			}
 		}
@@ -122,11 +122,12 @@ func (s *Service) keepWarm() {
 	allowed := map[int64]bool{}
 	perLogin := map[loginKey]int{}
 	for _, c := range cat.order {
-		sp := cat.logins[c.login]
-		if !c.keepWarm || c.unplayable != "" || singleSlot(sp) || perLogin[c.login] >= sp.capacity-1 {
+		b := cat.boundOf(c.login)
+		sp := cat.logins[b]
+		if !c.keepWarm || c.unplayable != "" || singleSlot(sp) || perLogin[b] >= sp.capacity-1 {
 			continue
 		}
-		perLogin[c.login]++
+		perLogin[b]++
 		allowed[c.id] = true
 	}
 	s.mu.Lock()
@@ -185,12 +186,12 @@ func (s *Service) retryRecovered(channelID int64, rt *chanRT, sourceID int64) {
 // of a login with more than one slot, and only channels that are switched on, multicast groups of
 // the same source and next to ch in the list (all its channels, or those of its group); others are
 // ignored. A multicast channel is one whose address is a group: a source of the kind multicast has
-// a single channel, so in practice they are the entries of a list, whose login counts as limited
-// only for the kind of its source; a group has no provider that counts connections (5.6). The
+// a single channel, so in practice they are the entries of a list, which form a multicast login of
+// their own (multicastLogin); a group has no provider that counts connections (5.6). The
 // returned func gives the holds back once; then the neighbours linger and end.
 func (s *Service) holdNeighbours(ch *channel, ids ...int64) func() {
 	cat := s.cat.Load()
-	sp := cat.logins[ch.login]
+	sp := cat.logins[cat.boundOf(ch.login)]
 	if !isMulticastAddress(ch.address) || singleSlot(sp) {
 		if len(ids) > 0 && isMulticastAddress(ch.address) {
 			s.log.Debug("live neighbours not held", "channel_id", ch.id, "reason", "single_slot")
