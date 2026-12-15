@@ -3,6 +3,11 @@ package com.slouchcat.app.mobile.livetv
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.zIndex
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -151,6 +156,7 @@ object LiveTvKeys {
     const val OVERLAY = "livetv-overlay"
     const val PANEL = "livetv-panel"
     const val PAUSE_STATE = "livetv-pause-state"
+    const val NAME = "livetv-name"
 }
 
 /**
@@ -352,6 +358,8 @@ private fun Picture(
         Box(
             Modifier
                 .matchParentSize()
+                // Hochkant the hidden frame stays in place (it holds the height); the picture lies over it then.
+                .zIndex(if (shown) 0f else 1f)
                 .testTag(LiveTvKeys.PICTURE)
                 .semantics {
                     contentDescription = name
@@ -375,22 +383,22 @@ private fun Picture(
                     }
                 },
         )
-        // With the frame the hint stands in its middle row, between the channel buttons.
+        // With the frame the spinner stands in its middle row and the words at its bottom.
         if (loading && !shown) Busy(Modifier.align(Alignment.Center))
         if (notice != null) {
             Message(notice, ui, events, full)
             MessageFrame(ui, events, logo, full, zaps, onList, Modifier.matchParentSize())
-        } else {
-            // The video player's fade. Hochkant the frame sets the height of the picture area (at
-            // least 16:9): its bottom rows never cover the buttons of the middle.
-            AnimatedVisibility(
-                visible = shown,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = if (full) Modifier.fillMaxSize() else Modifier.fillMaxWidth().heightIn(min = minHeight),
-            ) {
-                LiveFrame(ui, events, clock, logo, full, loading, onList, onAudio, minHeight, shown)
+        } else if (full) {
+            // The video player's fade.
+            AnimatedVisibility(visible = shown, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+                LiveFrame(ui, events, clock, logo, full = true, loading, onList, onAudio, minHeight, shown)
             }
+        } else {
+            // Hochkant the frame sets the height of the picture area (at least 16:9), so its rows never
+            // cover the buttons of the middle. It stays laid out while hidden and only fades (the video
+            // player's fade spec): showing and hiding it never moves the picture or the list below.
+            val alpha by animateFloatAsState(if (shown) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "")
+            LiveFrame(ui, events, clock, logo, full = false, loading, onList, onAudio, minHeight, shown, Modifier.alpha(alpha))
         }
     }
 }
@@ -417,13 +425,14 @@ private fun LiveFrame(
     onAudio: () -> Unit,
     minHeight: Dp,
     shown: Boolean,
+    modifier: Modifier = Modifier,
 ) {
     val info = ui.channel?.let { LiveNowNext.of(it, clock.now) }
-    val tag = if (shown) Modifier.testTag(LiveTvKeys.OVERLAY) else Modifier.clearAndSetSemantics {}
+    val tag = modifier.then(if (shown) Modifier.testTag(LiveTvKeys.OVERLAY) else Modifier.clearAndSetSemantics {})
     if (full) {
         PlayerFrame(
-            top = { LiveTopRow(ui, events, logo, info) },
-            bottom = { LiveBottom(ui, events, info, clock, full = true, onList, onAudio) },
+            top = { LiveTopRow(ui, events, logo, info, chipBelow = false) },
+            bottom = { LiveBottom(ui, events, info, clock, full = true, loading, onList, onAudio) },
             modifier = tag,
         ) { Centre(ui, events, loading) }
     } else {
@@ -431,7 +440,7 @@ private fun LiveFrame(
             tag.fillMaxWidth().heightIn(min = minHeight).background(playerShade()),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            LiveTopRow(ui, events, logo, info) {
+            LiveTopRow(ui, events, logo, info, chipBelow = true) {
                 if (ui.audio.size > 1) SlouchcatIconButton(SlouchcatIcon.Audio, stringResource(R.string.liveTv_audioTrack), onAudio)
                 SlouchcatIconButton(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), events::onGuide)
             }
@@ -440,7 +449,7 @@ private fun LiveFrame(
                 horizontalArrangement = Arrangement.spacedBy(CENTER_GAP_TALL),
                 verticalAlignment = Alignment.CenterVertically,
             ) { Centre(ui, events, loading) }
-            LiveBottom(ui, events, info, clock, full = false, onList, onAudio)
+            LiveBottom(ui, events, info, clock, full = false, loading, onList, onAudio)
         }
     }
 }
@@ -448,13 +457,22 @@ private fun LiveFrame(
 /**
  * The top row (the video player's): «Zurück», number, logo, name, «LIVE» or the lag; below them
  * «Jetzt · …», or «Keine Programmdaten» where the server has none. [info]: `null` over a message
- * (no programme line there).
+ * (no programme line there). [chipBelow]: «LIVE» or the lag opens the second line instead of
+ * following the name, so a narrow screen (hochkant) keeps the name readable; the programme line
+ * then follows it, or goes below it where both do not fit.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LiveTopRow(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel) -> Any?, info: LiveNowNext?, actions: @Composable RowScope.() -> Unit = {}) {
+private fun LiveTopRow(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel) -> Any?, info: LiveNowNext?, chipBelow: Boolean, actions: @Composable RowScope.() -> Unit = {}) {
     val c = SlouchcatTheme.colors
     val channel = ui.channel
     val live = ui.live
+    // 11.5: «LIVE» or the lag.
+    val chip: (@Composable () -> Unit)? = when {
+        info != null && live.behind -> { { Badge(stringResource(R.string.liveTv_behindLive, timecode(live.behindMs))) } }
+        live.playing -> { { Badge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent) } }
+        else -> null
+    }
     PlayerTopRow(stringResource(R.string.common_back), events::onBack, actions = actions) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (channel != null) {
@@ -466,27 +484,26 @@ private fun LiveTopRow(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel) -
                     color = c.tx,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false).semantics { heading() },
+                    modifier = Modifier.weight(1f, fill = false).testTag(LiveTvKeys.NAME).semantics { heading() },
                 )
             }
-            // 11.5: «LIVE» or the lag.
-            if (info != null && live.behind) {
-                Badge(stringResource(R.string.liveTv_behindLive, timecode(live.behindMs)))
-            } else if (live.playing) {
-                Badge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent)
-            }
+            if (!chipBelow) chip?.invoke()
         }
-        if (info != null) {
-            val now = info.now?.let { stringResource(R.string.liveTv_now) + stringResource(R.string.format_separator) + it.title }
-            val caption = now ?: if (info.empty) stringResource(R.string.liveTv_noGuide) else null
-            caption?.let { Text(it, style = SlouchcatType.caption, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        val now = info?.now?.let { stringResource(R.string.liveTv_now) + stringResource(R.string.format_separator) + it.title }
+        val caption = now ?: if (info?.empty == true) stringResource(R.string.liveTv_noGuide) else null
+        val below = if (chipBelow) chip else null
+        if (below != null || caption != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                if (below != null) Box(Modifier.align(Alignment.CenterVertically)) { below() }
+                caption?.let { Text(it, style = SlouchcatType.caption, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.CenterVertically)) }
+            }
         }
     }
 }
 
 /**
  * The middle row: the previous channel, «Pause»/«Fortsetzen» (only over a picture that plays or
- * is paused; while it loads «Sender wird geladen» stands there), the next channel.
+ * is paused; while it loads the spinner stands there), the next channel.
  */
 @Composable
 private fun Centre(ui: LiveTvUi, events: LiveTvEvents, loading: Boolean) {
@@ -498,7 +515,10 @@ private fun Centre(ui: LiveTvUi, events: LiveTvEvents, loading: Boolean) {
             onClick = events::onPlayPause,
             label = stringResource(if (live.paused) R.string.liveTv_resume else R.string.liveTv_pause),
         )
-        loading -> Busy()
+        // A fixed slot: the words go to the bottom of the frame, so the channel buttons keep their size at any font.
+        loading -> Box(Modifier.size(PLAY_SIZE), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(Modifier.size(36.dp), color = SlouchcatTheme.colors.tx, strokeWidth = 3.dp)
+        }
         // Keeps the channel buttons where they stand.
         else -> Spacer(Modifier.size(PLAY_SIZE))
     }
@@ -510,12 +530,13 @@ private fun Centre(ui: LiveTvUi, events: LiveTvEvents, loading: Boolean) {
  * the course of the programme between its start and its end, «Danach», quer the tools.
  */
 @Composable
-private fun LiveBottom(ui: LiveTvUi, events: LiveTvEvents, info: LiveNowNext?, clock: LiveTvClock, full: Boolean, onList: () -> Unit, onAudio: () -> Unit) {
+private fun LiveBottom(ui: LiveTvUi, events: LiveTvEvents, info: LiveNowNext?, clock: LiveTvClock, full: Boolean, loading: Boolean, onList: () -> Unit, onAudio: () -> Unit) {
     val c = SlouchcatTheme.colors
     val locale = LocalConfiguration.current.locales[0]
     val separator = stringResource(R.string.format_separator)
     fun time(at: Instant) = LiveGuideTimes.time(at, clock.zone, locale)
     Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 10.dp)) {
+        if (loading) Text(stringResource(R.string.liveTv_loading), style = SlouchcatType.body, color = c.tx)
         PauseRow(ui.live, events)
         info?.now?.let { now ->
             val start = now.start.toInstant()
@@ -631,7 +652,7 @@ private fun refusalText(reason: LivePauseRefusal): Int = when (reason) {
 private fun MessageFrame(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel) -> Any?, full: Boolean, zaps: Boolean, onList: () -> Unit, modifier: Modifier) {
     val insets = if (full) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier
     Column(modifier.then(insets).testTag(LiveTvKeys.OVERLAY), verticalArrangement = Arrangement.SpaceBetween) {
-        LiveTopRow(ui, events, logo, info = null) {
+        LiveTopRow(ui, events, logo, info = null, chipBelow = !full) {
             SlouchcatIconButton(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), events::onGuide)
             if (full) SlouchcatIconButton(SlouchcatIcon.List, stringResource(R.string.liveTv_channelList), onList)
         }
