@@ -25,7 +25,43 @@ type CompatStarter func(ctx context.Context, in transcode.LiveCompatInput) (comp
 // convert, and a device that needs the form gets model.ErrLiveNotPlayable.
 func WithCompat(start CompatStarter) Option { return func(o *options) { o.compat = start } }
 
-// conversion is the form «Kompatibel» of one channel (5.5, plan B.22): the process of package
+// WithPictureConversion allows the variant of the form «Kompatibel» whose picture is encoded anew
+// (package 9, 21.3). Set it only when the backend can encode (transcode.LiveCanEncode); without it
+// only the picture-copying variant runs, and a device that needs the other gets
+// model.ErrLiveNotPlayable.
+func WithPictureConversion(on bool) Option { return func(o *options) { o.encode = on } }
+
+// picture is the variant of a conversion «Kompatibel» (package 9, decisions of 15 December 2026):
+// the picture copied, or decoded, deinterlaced and encoded anew as H.264. Each running variant is
+// a conversion of its own and counts once against the limit of conversions.
+type picture int
+
+const (
+	pictureCopied picture = iota
+	pictureEncoded
+)
+
+// String is the value of the log attribute picture.
+func (p picture) String() string {
+	if p == pictureEncoded {
+		return "encoded"
+	}
+	return "copied"
+}
+
+// convKey names a conversion: its channel and its variant.
+type convKey struct {
+	ch  int64
+	pic picture
+}
+
+// less orders keys by channel, then variant (the tie of convVictimLocked).
+func (k convKey) less(o convKey) bool { return k.ch < o.ch || (k.ch == o.ch && k.pic < o.pic) }
+
+// canEncode reports whether the server runs the variant with the picture encoded anew.
+func (s *Service) canEncode() bool { return s.o.compat != nil && s.o.encode }
+
+// conversion is the form «Kompatibel» of one channel in one variant (5.5, plan B.22): the process of package
 // compat, fed from the ring of the original reception from its oldest entry point, and the second
 // reception that its MPEG-TS with AAC feeds, with a ring of its own under the rules of the original
 // (viewers, linger, generations). It lives from the first viewer of the form to the end of the
@@ -37,22 +73,23 @@ type conversion struct {
 }
 
 // convertible checks before any reception starts that the channel can get the form «Kompatibel»
-// for a viewer: a server without the process cannot convert (415), and a new conversion beyond
-// the limit is refused (409 live_conversions_busy, plan B.24) unless a conversion without a viewer
-// gives way or one is ending (attachCompat).
-func (s *Service) convertible(ch *channel) error {
+// in the variant pic for a viewer: a server without the process, or without the encoding variant,
+// cannot convert (415), and a new conversion beyond the limit is refused (409
+// live_conversions_busy, plan B.24) unless a conversion without a viewer gives way or one is
+// ending (attachCompat). Both variants share the one limit.
+func (s *Service) convertible(ch *channel, pic picture) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.convertibleLocked(ch, true)
+	return s.convertibleLocked(ch, pic, true)
 }
 
 // convertibleLocked is convertible; with forViewer false (a neighbour, holdConversions) only a
 // free place counts, nothing gives way.
-func (s *Service) convertibleLocked(ch *channel, forViewer bool) error {
+func (s *Service) convertibleLocked(ch *channel, pic picture, forViewer bool) error {
 	switch {
-	case s.o.compat == nil:
+	case s.o.compat == nil, pic == pictureEncoded && !s.o.encode:
 		return model.ErrLiveNotPlayable
-	case s.convs[ch.id] != nil || len(s.convs) < s.maxConv:
+	case s.convs[convKey{ch.id, pic}] != nil || len(s.convs) < s.maxConv:
 		return nil
 	case forViewer && (s.convVictimLocked() != nil || s.convEndingLocked() != nil):
 		return nil
@@ -62,19 +99,20 @@ func (s *Service) convertibleLocked(ch *channel, forViewer bool) error {
 
 // convVictimLocked returns the conversion without a viewer that gives way first to a viewer, in
 // the order of 7.2 as for receptions (victimLocked): held as a neighbour before lingering, the
-// oldest first, at the same time the lower channel id. A conversion with a viewer never gives way.
+// oldest first, at the same time the lower channel id (then the copying variant). A conversion
+// with a viewer never gives way.
 func (s *Service) convVictimLocked() *conversion {
-	var id int64
+	var id convKey
 	var best *conversion
 	bestRank, bestSince := 0, time.Time{}
-	for chID, cv := range s.convs {
+	for key, cv := range s.convs {
 		rank, since, ok := cv.rc.yieldRank()
 		if !ok {
 			continue
 		}
-		older := since.Before(bestSince) || (since.Equal(bestSince) && chID < id)
+		older := since.Before(bestSince) || (since.Equal(bestSince) && key.less(id))
 		if best == nil || rank < bestRank || (rank == bestRank && older) {
-			id, best, bestRank, bestSince = chID, cv, rank, since
+			id, best, bestRank, bestSince = key, cv, rank, since
 		}
 	}
 	return best
@@ -91,11 +129,11 @@ func (s *Service) convEndingLocked() *conversion {
 	return nil
 }
 
-// attachCompat joins the conversion of the channel or starts it, and returns a viewer of its
-// second reception. A conversion that is ending is waited for, then a new one starts. At the limit
+// attachCompat joins the conversion of the channel in the variant pic or starts it, and returns a
+// viewer of its second reception. A conversion that is ending is waited for, then a new one starts. At the limit
 // a conversion without a viewer gives way to the viewer (7.2) and is waited for, so that never more
 // than the limit of processes run.
-func (s *Service) attachCompat(ctx context.Context, ch *channel) (*viewer, *conversion, error) {
+func (s *Service) attachCompat(ctx context.Context, ch *channel, pic picture) (*viewer, *conversion, error) {
 	wait := func(gone chan struct{}) error {
 		select {
 		case <-gone:
@@ -110,7 +148,7 @@ func (s *Service) attachCompat(ctx context.Context, ch *channel) (*viewer, *conv
 			s.mu.Unlock()
 			return nil, nil, model.ErrNotFound
 		}
-		if cv := s.convs[ch.id]; cv != nil {
+		if cv := s.convs[convKey{ch.id, pic}]; cv != nil {
 			if v, ok := cv.rc.attach(); ok {
 				s.mu.Unlock()
 				return v, cv, nil
@@ -122,7 +160,7 @@ func (s *Service) attachCompat(ctx context.Context, ch *channel) (*viewer, *conv
 			}
 			continue
 		}
-		if err := s.convertibleLocked(ch, true); err != nil {
+		if err := s.convertibleLocked(ch, pic, true); err != nil {
 			s.mu.Unlock()
 			return nil, nil, err
 		}
@@ -140,7 +178,7 @@ func (s *Service) attachCompat(ctx context.Context, ch *channel) (*viewer, *conv
 			}
 			continue
 		}
-		cv := s.startConversionLocked(ch)
+		cv := s.startConversionLocked(ch, pic)
 		v, _ := cv.rc.attach() // nothing ends a reception that does not run yet
 		cv.rc.start()
 		s.mu.Unlock()
@@ -148,24 +186,27 @@ func (s *Service) attachCompat(ctx context.Context, ch *channel) (*viewer, *conv
 	}
 }
 
-// startConversionLocked registers and starts the conversion of a channel; the caller attaches its
-// viewer and then starts the second reception.
-func (s *Service) startConversionLocked(ch *channel) *conversion {
-	in := transcode.LiveCompatInput{Video: pictureOf(s.formatsLocked(ch))}
+// startConversionLocked registers and starts the conversion of a channel in the variant pic; the
+// caller attaches its viewer and then starts the second reception.
+func (s *Service) startConversionLocked(ch *channel, pic picture) *conversion {
+	key := convKey{ch.id, pic}
+	in := transcode.LiveCompatInput{Video: pictureOf(s.formatsLocked(ch)), Encode: pic == pictureEncoded}
 	start := s.o.compat
 	cv := &conversion{gone: make(chan struct{})}
 	cv.c = compat.New(func(ctx context.Context) (compat.Process, error) { return start(ctx, in) }, s.conversionInput(ch.id), s.now)
 	sc := s.receiverLocked(ch).sc
+	// The lines of the conversion and of its second reception name the channel, the form and the
+	// variant (never an address, K31-S-01).
+	log := s.log.With("channel_id", ch.id, "form", "compatible", "picture", pic.String())
 	cv.c.OnCrash(func(err error) {
 		// ffmpeg reads only pipes, so its error output names no address; it still goes through
 		// the scrubber of the source (K31-S-01).
-		s.log.Warn("live conversion crashed", "channel_id", ch.id, "err", sc.text(err.Error()))
+		log.Warn("live conversion crashed", "err", sc.text(err.Error()))
 	})
-	// The second reception's log lines name the channel and the form.
-	cv.rc = newReception(nil, s.log.With("channel_id", ch.id, "form", "compatible"), sc.text, func(pr problem) {
+	cv.rc = newReception(nil, log, sc.text, func(pr problem) {
 		s.mu.Lock()
-		if s.convs[ch.id] == cv {
-			delete(s.convs, ch.id)
+		if s.convs[key] == cv {
+			delete(s.convs, key)
 		}
 		if pr != problemNone {
 			// Only the form ends; the source and its original viewers are not disturbed (K31-S-11).
@@ -178,7 +219,8 @@ func (s *Service) startConversionLocked(ch *channel) *conversion {
 	})
 	cv.rc.open = cv.open
 	cv.rc.linger = s.lingerLocked(ch)
-	s.convs[ch.id] = cv
+	s.convs[key] = cv
+	log.Info("live conversion started")
 	cv.c.Start()
 	return cv
 }
@@ -203,13 +245,13 @@ func (s *Service) holdConversions(ch *channel, ids []int64) func() {
 		if pictureOf(s.formatsLocked(n)) == "mpeg2" {
 			continue // no browser decodes it (11.4): by design, not a fault
 		}
-		cv, fresh := s.convs[id], false
+		cv, fresh := s.convs[convKey{id, pictureCopied}], false
 		if cv == nil {
-			if s.convertibleLocked(n, false) != nil {
+			if s.convertibleLocked(n, pictureCopied, false) != nil {
 				s.log.Debug("live neighbour conversion not held", "channel_id", id, "reason", "conversions_busy")
 				continue
 			}
-			cv, fresh = s.startConversionLocked(n), true
+			cv, fresh = s.startConversionLocked(n, pictureCopied), true
 		}
 		if cv.rc.hold() {
 			held = append(held, cv.rc)
@@ -229,14 +271,13 @@ func (s *Service) holdConversions(ch *channel, ids []int64) func() {
 	}
 }
 
-// stopConversionLocked ends the conversion of a channel, if it runs.
-func (s *Service) stopConversionLocked(id int64) *reception {
-	cv := s.convs[id]
-	if cv == nil {
-		return nil
+// stopConversionLocked ends the conversions of a channel in both variants, those that run.
+func (s *Service) stopConversionLocked(id int64) {
+	for _, pic := range []picture{pictureCopied, pictureEncoded} {
+		if cv := s.convs[convKey{id, pic}]; cv != nil {
+			cv.rc.stop()
+		}
 	}
-	cv.rc.stop()
-	return cv.rc
 }
 
 // conversionInput opens the input of a conversion process: a viewer of the original reception

@@ -80,7 +80,7 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	dev, has := decoders(r)
 	f, err := pickForm(dev, has, s.formatsOf(ch))
 	if err == nil && f == formCompatible {
-		err = s.convertible(ch)
+		err = s.convertible(ch, pictureCopied)
 	}
 	if err != nil {
 		return ended(r, ctx, err)
@@ -108,7 +108,7 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	defer s.holdNeighbours(ch, neighboursOf(r, cameFrom)...)()
 	out := v // the original viewer holds the reception the conversion reads
 	if f == formCompatible {
-		cv, _, err := s.attachCompat(ctx, ch)
+		cv, _, err := s.attachCompat(ctx, ch, pictureCopied)
 		if err != nil {
 			return ended(r, ctx, err)
 		}

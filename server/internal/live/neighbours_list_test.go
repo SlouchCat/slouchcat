@@ -91,7 +91,7 @@ func TestHLSNeighboursMulticastList(t *testing.T) {
 			t.Fatalf("conversions %s, want those of channels 4, 5 and 6", got)
 		}
 		e.s.mu.Lock()
-		rc, cv := e.s.recs[ch[5]], e.s.convs[ch[5]]
+		rc, cv := e.s.recs[ch[5]], e.s.convs[convKey{ch[5], pictureCopied}]
 		e.s.mu.Unlock()
 		starts := run.starts()
 		if _, err := e.hlsCall(viewer, ch[5], "tab", "index.m3u8"); err != nil {
@@ -99,7 +99,7 @@ func TestHLSNeighboursMulticastList(t *testing.T) {
 		}
 		settle()
 		e.s.mu.Lock()
-		sameRC, sameCV := e.s.recs[ch[5]] == rc, e.s.convs[ch[5]] == cv
+		sameRC, sameCV := e.s.recs[ch[5]] == rc, e.s.convs[convKey{ch[5], pictureCopied}] == cv
 		e.s.mu.Unlock()
 		if !sameRC || !sameCV || run.starts() != starts {
 			t.Fatalf("step to the neighbour: same reception %v, same conversion %v, %d new processes", sameRC, sameCV, run.starts()-starts)

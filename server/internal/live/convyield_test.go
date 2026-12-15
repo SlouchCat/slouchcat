@@ -41,12 +41,13 @@ func (p *peakRunner) maxAtOnce() int {
 	return p.peak
 }
 
-// convSet lists the channels with a running conversion, sorted.
+// convSet lists the channels with a running conversion, sorted; a channel with both variants
+// running is listed twice.
 func (e *env) convSet() string {
 	e.s.mu.Lock()
 	ids := make([]int64, 0, len(e.s.convs))
-	for id := range e.s.convs {
-		ids = append(ids, id)
+	for key := range e.s.convs {
+		ids = append(ids, key.ch)
 	}
 	e.s.mu.Unlock()
 	slices.Sort(ids)

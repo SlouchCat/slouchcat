@@ -237,7 +237,7 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 	if pictureOf(s.formatsOf(ch)) == "mpeg2" { // no browser decodes it (11.4, [O] 21.3)
 		return fail(model.ErrLiveNotPlayable)
 	}
-	if err := s.convertible(ch); err != nil {
+	if err := s.convertible(ch, pictureCopied); err != nil {
 		return fail(err)
 	}
 	orig, _, err := s.attach(ctx, ch, forViewer)
@@ -256,7 +256,7 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 		}
 		return fail(model.ErrLiveNoSignal)
 	}
-	out, conv, err := s.attachCompat(ctx, ch)
+	out, conv, err := s.attachCompat(ctx, ch, pictureCopied)
 	if err != nil {
 		return fail(err)
 	}
