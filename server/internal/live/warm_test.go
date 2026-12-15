@@ -48,7 +48,7 @@ func (e *env) insertChannels(kind string, slots, n, first int, keep ...int) []in
 		if err != nil {
 			e.t.Fatal(err)
 		}
-		if err := q.InsertLiveListChannel(ctx, liveq.InsertLiveListChannelParams{SourceID: src.ID, SourceKey: fmt.Sprintf("k%d", i),
+		if _, err := q.InsertLiveListChannel(ctx, liveq.InsertLiveListChannelParams{SourceID: src.ID, SourceKey: fmt.Sprintf("k%d", i),
 			Name: fmt.Sprintf("Sender %d", first+i), Number: sql.NullInt64{Int64: int64(first + i), Valid: true},
 			StreamUrlEnc: cu, Enabled: 1, Now: 1}); err != nil {
 			e.t.Fatal(err)
@@ -419,4 +419,36 @@ func TestWarmLimit(t *testing.T) {
 			t.Fatalf("lower limit: warm %s, want the newer", got)
 		}
 	})
+}
+
+// TestAdjacentInSeveralGroups is D9 of package 10: a channel in two groups has neighbours in each
+// of them besides those of its source; a channel next to it in no shared ring is no neighbour.
+func TestAdjacentInSeveralGroups(t *testing.T) {
+	const a, b = 1, 2 // groups
+	groups := map[int64][]int64{1: {a}, 2: {b}, 3: {a, b}, 4: nil, 5: {a}, 6: {b}}
+	cat := &catalog{byID: map[int64]*channel{}}
+	for id := int64(1); id <= 6; id++ {
+		c := &channel{id: id, sourceID: 1, number: int(id), enabled: true, groups: groups[id],
+			address: fmt.Sprintf("udp://@239.1.1.%d:1234", id)}
+		cat.byID[id] = c
+		cat.order = append(cat.order, c)
+	}
+	for _, tc := range []struct {
+		a, b int64
+		want bool
+	}{
+		{3, 2, true},  // the source, and group b
+		{3, 4, true},  // the source
+		{3, 1, true},  // group a: 1, 3, 5
+		{3, 5, true},  // group a
+		{3, 6, true},  // group b: 2, 3, 6
+		{6, 3, true},  // group b
+		{1, 5, false}, // group a has 3 between them
+		{2, 5, false}, // no ring has them side by side
+		{4, 6, false}, // 4 is in no group
+	} {
+		if got := cat.adjacent(cat.byID[tc.a], cat.byID[tc.b]); got != tc.want {
+			t.Errorf("adjacent(%d, %d) = %v, want %v", tc.a, tc.b, got, tc.want)
+		}
+	}
 }

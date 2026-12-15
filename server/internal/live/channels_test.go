@@ -2,6 +2,7 @@ package live
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -31,10 +32,21 @@ func TestChannelAdmin(t *testing.T) {
 	ctx := t.Context()
 	ch := e.insertChannels(model.LiveSourceList, 2, 3, 1)
 	single := e.insertChannels(model.LiveSourceList, 1, 1, 10)
-	name, group, number := "  Mein \u202eSender ", "Favoriten", 7
-	c, err := e.s.UpdateChannel(ctx, ch[2], model.LiveChannelInput{Name: &name, Group: &group, Number: &number})
-	if err != nil || c.Name != "Mein Sender" || c.SourceName != "Sender 3" || c.OwnName != "Mein Sender" || c.Group != "Favoriten" || c.Number != 7 {
+	fav, err := e.s.CreateGroup(ctx, "Favoriten")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.CreateGroup(ctx, "Kinder"); err != nil { // a group without a channel
+		t.Fatal(err)
+	}
+	name, groups, number := "  Mein \u202eSender ", []int64{fav.ID, fav.ID}, 7
+	c, err := e.s.UpdateChannel(ctx, ch[2], model.LiveChannelInput{Name: &name, GroupIDs: &groups, Number: &number})
+	if err != nil || c.Name != "Mein Sender" || c.SourceName != "Sender 3" || c.OwnName != "Mein Sender" || !slices.Equal(c.GroupIDs, []int64{fav.ID}) || c.Number != 7 {
 		t.Fatalf("update: %+v %v", c, err)
+	}
+	unknown := []int64{fav.ID, 999}
+	if _, err := e.s.UpdateChannel(ctx, ch[2], model.LiveChannelInput{GroupIDs: &unknown}); !isNotFound(err) {
+		t.Fatalf("unknown group: %v", err)
 	}
 	taken := 1
 	if _, err := e.s.UpdateChannel(ctx, ch[2], model.LiveChannelInput{Number: &taken}); fieldCode(err) != "number/number_taken" {
@@ -71,10 +83,14 @@ func TestChannelAdmin(t *testing.T) {
 	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[1]}}); fieldCode(err) != "enabled/required" {
 		t.Fatalf("bulk without a change: %v", err)
 	}
-	list, err := e.s.ListChannels(ctx, nil, viewerSession(1, 1, 10))
-	if err != nil || len(list) != 3 || list[0].ID != ch[0] || list[1].ID != ch[2] || list[1].Number != 7 || list[1].Group != "Favoriten" ||
-		list[2].ID != single[0] || !list[0].Scarce {
+	shown, err := e.s.ListChannels(ctx, nil, viewerSession(1, 1, 10))
+	list := shown.Channels
+	if err != nil || len(list) != 3 || list[0].ID != ch[0] || list[1].ID != ch[2] || list[1].Number != 7 || !slices.Equal(list[1].GroupIDs, []int64{fav.ID}) ||
+		list[0].GroupIDs == nil || len(list[0].GroupIDs) != 0 || list[2].ID != single[0] || !list[0].Scarce {
 		t.Fatalf("viewers' list %+v %v", list, err)
+	}
+	if want := []model.LiveGroup{{ID: fav.ID, Name: "Favoriten"}}; !slices.Equal(shown.Groups, want) { // not «Kinder»: no channel
+		t.Fatalf("viewers' groups %+v, want %+v", shown.Groups, want)
 	}
 	for filter, want := range map[string]int{"": 4, "enabled": 3, "disabled": 1, "keep_warm": 1, "missing": 0, "no_guide": 4, "guide_suggested": 0} {
 		got, err := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{Filter: filter})
@@ -94,6 +110,27 @@ func TestChannelAdmin(t *testing.T) {
 	if got, _ := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{SourceID: e.s.channelOf(single[0]).sourceID}); len(got) != 1 {
 		t.Errorf("by source: %d", len(got))
 	}
+
+	// The bulk change puts channels into a group and takes them out of one (package 10).
+	if n, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[0], ch[2], 999}, AddGroupID: &fav.ID}); err != nil || n != 1 {
+		t.Fatalf("bulk into a group: %d %v", n, err)
+	}
+	if got := e.s.channelOf(ch[0]).groups; !slices.Equal(got, []int64{fav.ID}) {
+		t.Fatalf("groups in the catalog after the bulk change: %v", got)
+	}
+	if n, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[0], ch[2]}, RemoveGroupID: &fav.ID}); err != nil || n != 2 {
+		t.Fatalf("bulk out of a group: %d %v", n, err)
+	}
+	if got, _ := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{Q: "favorit"}); len(got) != 0 {
+		t.Errorf("search after leaving the group: %+v", got)
+	}
+	missing := int64(999)
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[0]}, AddGroupID: &missing}); !isNotFound(err) {
+		t.Fatalf("bulk into an unknown group: %v", err)
+	}
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[0]}, RemoveGroupID: &missing}); !isNotFound(err) {
+		t.Fatalf("bulk out of an unknown group: %v", err)
+	}
 }
 
 // TestChannelAdminEncrypted (B.14): a channel whose reception finds the programme encrypted is
@@ -108,7 +145,7 @@ func TestChannelAdminEncrypted(t *testing.T) {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		list, _ := e.s.ListChannels(t.Context(), nil, viewerSession(1, 1, 10))
+		list, _ := e.channels(t.Context(), nil, viewerSession(1, 1, 10))
 		if len(list) != 1 || list[0].Unplayable != model.LiveUnplayableEncrypted {
 			t.Fatalf("list %+v", list)
 		}

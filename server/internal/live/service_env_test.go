@@ -317,3 +317,9 @@ func (e *env) seedViewer() {
 		}
 	}
 }
+
+// channels is ListChannels without the groups: the channels a viewer sees from the place of r.
+func (e *env) channels(ctx context.Context, r *http.Request, session model.Session) ([]model.LiveChannel, error) {
+	list, err := e.s.ListChannels(ctx, r, session)
+	return list.Channels, err
+}

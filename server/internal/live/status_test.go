@@ -241,14 +241,14 @@ func TestStatusUntrustedProxy(t *testing.T) {
 			return nil
 		}
 		// From home and from outside without a proxy: nothing to report.
-		if _, err := e.s.ListChannels(t.Context(), req(), viewerSession(1, 1, 10)); err != nil {
+		if _, err := e.channels(t.Context(), req(), viewerSession(1, 1, 10)); err != nil {
 			t.Fatal(err)
 		}
 		if p := reported(); p != nil {
 			t.Fatalf("reported without a proxy: %+v", p)
 		}
 		first := time.Now()
-		list, err := e.s.ListChannels(t.Context(), req("X-Forwarded-For", "192.168.1.21"), viewerSession(1, 1, 10))
+		list, err := e.channels(t.Context(), req("X-Forwarded-For", "192.168.1.21"), viewerSession(1, 1, 10))
 		if err != nil || len(list) != 0 {
 			t.Fatalf("through an untrusted proxy: %d channels, %v", len(list), err)
 		}
@@ -316,18 +316,18 @@ func TestStatusProxyNamesNoDevice(t *testing.T) {
 			return out
 		}
 		// Through the trusted proxy with the device named, and from outside: nothing to report.
-		if list, err := e.s.ListChannels(t.Context(), req("10.9.0.2:5000", "X-Forwarded-For", "192.168.1.21"),
+		if list, err := e.channels(t.Context(), req("10.9.0.2:5000", "X-Forwarded-For", "192.168.1.21"),
 			viewerSession(1, 1, 10)); err != nil || len(list) != len(ids) {
 			t.Fatalf("through the trusted proxy from home: %d channels, %v", len(list), err)
 		}
-		if _, err := e.s.ListChannels(t.Context(), req("203.0.113.9:5000"), viewerSession(1, 1, 10)); err != nil {
+		if _, err := e.channels(t.Context(), req("203.0.113.9:5000"), viewerSession(1, 1, 10)); err != nil {
 			t.Fatal(err)
 		}
 		if got := reported(); len(got) != 0 {
 			t.Fatalf("reported with the device named: %+v", got)
 		}
 		first := time.Now()
-		list, err := e.s.ListChannels(t.Context(), req("192.168.1.20:5000"), viewerSession(1, 1, 10))
+		list, err := e.channels(t.Context(), req("192.168.1.20:5000"), viewerSession(1, 1, 10))
 		if err != nil || len(list) != 0 {
 			t.Fatalf("a home device straight to the port: %d channels, %v", len(list), err)
 		}
@@ -342,7 +342,7 @@ func TestStatusProxyNamesNoDevice(t *testing.T) {
 		// A proxy that is not trusted at the same time: both kinds stand side by side.
 		time.Sleep(30 * time.Minute)
 		second := time.Now()
-		if _, err := e.s.ListChannels(t.Context(), req("203.0.113.9:5000", "X-Forwarded-For", "192.168.1.21"),
+		if _, err := e.channels(t.Context(), req("203.0.113.9:5000", "X-Forwarded-For", "192.168.1.21"),
 			viewerSession(1, 1, 10)); err != nil {
 			t.Fatal(err)
 		}

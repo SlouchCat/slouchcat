@@ -38,7 +38,7 @@ SELECT count(*) FROM live_sources WHERE id = @id;
 
 -- name: ListLiveSourceChannels :many
 -- The channels of one source for a sync, by their stable key.
-SELECT id, source_key, name, stream_url_enc, tvg_id, tvg_name, logo_url_enc, http_user_agent, http_referrer,
+SELECT id, source_key, name, stream_url_enc, tvg_id, tvg_name, group_title, logo_url_enc, http_user_agent, http_referrer,
        missing_since, unplayable
 FROM live_channels
 WHERE source_id = @source_id;
@@ -47,17 +47,20 @@ WHERE source_id = @source_id;
 -- Every number in use, for the numbers of new channels (unique across all sources, 9.3).
 SELECT number FROM live_channels WHERE number IS NOT NULL ORDER BY number;
 
--- name: InsertLiveListChannel :exec
+-- name: InsertLiveListChannel :one
+-- The id goes back for the group of the new channel (plan k31-paket-10, D4).
 INSERT INTO live_channels (source_id, source_key, name, number, group_title, tvg_id, tvg_name, logo_url_enc,
                            http_user_agent, http_referrer, stream_url_enc, enabled, unplayable, created_at)
 VALUES (@source_id, @source_key, @name, @number, @group_title, @tvg_id, @tvg_name, @logo_url_enc,
-        @http_user_agent, @http_referrer, @stream_url_enc, @enabled, @unplayable, @now);
+        @http_user_agent, @http_referrer, @stream_url_enc, @enabled, @unplayable, @now)
+RETURNING id;
 
 -- name: UpdateLiveListChannel :exec
--- A sync changes only what the source says; the own name, the number, the group, on and off and
--- keeping warm stay (9.3). A channel that comes back is no longer missing.
+-- A sync changes only what the source says; the own name, the number, the groups, on and off and
+-- keeping warm stay (9.3). group_title is the group in the source only (plan k31-paket-10, D3): the
+-- sync writes it, the administrator never. A channel that comes back is no longer missing.
 UPDATE live_channels
-SET name = @name, tvg_id = @tvg_id, tvg_name = @tvg_name, logo_url_enc = @logo_url_enc,
+SET name = @name, tvg_id = @tvg_id, tvg_name = @tvg_name, group_title = @group_title, logo_url_enc = @logo_url_enc,
     http_user_agent = @http_user_agent, http_referrer = @http_referrer, stream_url_enc = @stream_url_enc,
     unplayable = @unplayable, missing_since = NULL,
     logo_state = CASE WHEN CAST(@logo_changed AS INTEGER) = 1 THEN 'none' ELSE logo_state END

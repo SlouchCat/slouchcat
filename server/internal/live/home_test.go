@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/logo"
@@ -123,8 +124,20 @@ func TestOnlyAtHomeViewerOperations(t *testing.T) {
 	if err := e.s.PutFavorite(t.Context(), atHome, viewer, home[0]); err != nil {
 		t.Fatal(err)
 	}
+	// «Heim» holds only the channel «Nur im Heimnetz», «Offen» both (package 10, D10).
+	group := func(name string, ids ...int64) {
+		g, err := e.s.CreateGroup(t.Context(), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.s.UpdateChannels(t.Context(), model.LiveChannelsInput{IDs: ids, AddGroupID: &g.ID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	group("Heim", home[0])
+	group("Offen", open[0], home[0])
 	listed := func(r *http.Request) map[int64]bool {
-		chs, err := e.s.ListChannels(t.Context(), r, viewer)
+		chs, err := e.channels(t.Context(), r, viewer)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -151,6 +164,17 @@ func TestOnlyAtHomeViewerOperations(t *testing.T) {
 		}
 		if _, ok := got[open[0]]; !ok {
 			t.Errorf("%s: the other channel is missing", c.name)
+		}
+		shown, err := e.s.ListChannels(t.Context(), c.r, viewer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var groups []string
+		for _, g := range shown.Groups {
+			groups = append(groups, g.Name)
+		}
+		if want := map[bool]string{true: "Heim,Offen", false: "Offen"}[c.home]; strings.Join(groups, ",") != want {
+			t.Errorf("%s: groups %v, want %s (no group name gives away a hidden channel)", c.name, groups, want)
 		}
 		guide, err := e.s.Guide(t.Context(), c.r, viewer, model.LiveGuideWindow{})
 		if err != nil {
@@ -235,7 +259,7 @@ func TestFavourite(t *testing.T) {
 		}
 	}
 	favs := func() map[int64]bool {
-		chs, err := e.s.ListChannels(ctx, nil, viewer)
+		chs, err := e.channels(ctx, nil, viewer)
 		if err != nil {
 			t.Fatal(err)
 		}

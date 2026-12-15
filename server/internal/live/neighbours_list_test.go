@@ -40,7 +40,7 @@ func (e *env) insertMulticastList(slots int, formats []string) []int64 {
 			e.t.Fatal(err)
 		}
 		key := fmt.Sprintf("m%d", i)
-		if err := q.InsertLiveListChannel(ctx, liveq.InsertLiveListChannelParams{SourceID: srcID, SourceKey: key,
+		if _, err := q.InsertLiveListChannel(ctx, liveq.InsertLiveListChannelParams{SourceID: srcID, SourceKey: key,
 			Name: fmt.Sprintf("Sender %d", i+1), Number: sql.NullInt64{Int64: int64(i + 1), Valid: true},
 			StreamUrlEnc: cu, Enabled: 1, Now: 1}); err != nil {
 			e.t.Fatal(err)

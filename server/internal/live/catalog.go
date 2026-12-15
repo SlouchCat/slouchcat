@@ -25,7 +25,7 @@ type channel struct {
 	sourceID int64
 	name     string // what viewers see: the own name, else the name from the source
 	number   int
-	group    string
+	groups   []int64 // its groups in the order of the administration (package 10, D9)
 	// enabled: switched on and listed by its source (a channel missing in the source is not
 	// watchable, 9.3).
 	enabled    bool
@@ -57,6 +57,8 @@ type catalog struct {
 	bySource   map[int64][]*channel
 	// grants are the granted targets of the sources that have any (the dial guard, K31-S-02).
 	grants map[int64]*sourceGrants
+	// groups are every channel group in the order of the administration (package 10, D7).
+	groups []model.LiveGroup
 }
 
 // chanRT is the receiver of one channel: its HTTP receiver (created at the first reception), its
@@ -130,10 +132,25 @@ func (s *Service) reload(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	grows, err := q.ListLiveGroups(ctx)
+	if err != nil {
+		return fmt.Errorf("live: list groups: %w", err)
+	}
+	assigned, err := q.ListLiveChannelGroups(ctx)
+	if err != nil {
+		return fmt.Errorf("live: list channel groups: %w", err)
+	}
+	groupsOf := map[int64][]int64{} // in the order of the administration (the order of the query)
+	for _, a := range assigned {
+		groupsOf[a.ChannelID] = append(groupsOf[a.ChannelID], a.GroupID)
+	}
 
 	next := &catalog{byID: make(map[int64]*channel, len(rows)), logins: specs, sourceLogin: keys,
 		sourceAddr: make(map[int64]string, len(logins)), sourceKind: make(map[int64]string, len(logins)),
-		bySource: map[int64][]*channel{}, grants: sets}
+		bySource: map[int64][]*channel{}, grants: sets, groups: make([]model.LiveGroup, 0, len(grows))}
+	for _, g := range grows {
+		next.groups = append(next.groups, model.LiveGroup{ID: g.ID, Name: g.Name})
+	}
 	// The provider logins with watchable channels of both kinds, multicast and not (a mixed list).
 	hasMulticast, hasProvider := map[loginKey]bool{}, map[loginKey]bool{}
 	for id, sl := range logins {
@@ -146,7 +163,7 @@ func (s *Service) reload(ctx context.Context) error {
 			continue
 		}
 		c := &channel{id: row.ID, sourceID: row.SourceID, name: row.Name, number: int(row.Number.Int64),
-			group: row.GroupTitle.String, enabled: row.Enabled == 1 && !row.MissingSince.Valid, keepWarm: row.KeepWarm == 1,
+			groups: groupsOf[row.ID], enabled: row.Enabled == 1 && !row.MissingSince.Valid, keepWarm: row.KeepWarm == 1,
 			unplayable: row.Unplayable.String, kind: row.SourceKind, address: address, login: keys[row.SourceID],
 			userAgent: s.o.userAgent, onlyHome: row.OnlyHome == 1}
 		if row.OwnName.Valid {
@@ -178,7 +195,7 @@ func (s *Service) reload(ctx context.Context) error {
 		if c.enabled {
 			sp := specs[c.login]
 			next.order = append(next.order, c)
-			lc := model.LiveChannel{ID: c.id, Name: c.name, Number: c.number, Group: c.group,
+			lc := model.LiveChannel{ID: c.id, Name: c.name, Number: c.number, GroupIDs: groupIDs(c.groups),
 				Scarce: sp != nil && sp.capacity <= scarceSlots, Unplayable: c.unplayable, LogoVersion: c.logo}
 			next.list = append(next.list, lc)
 		}
@@ -199,6 +216,10 @@ func (s *Service) reload(ctx context.Context) error {
 	s.keepWarm()
 	return nil
 }
+
+// groupIDs returns the groups of a channel for a viewer's list: never nil (the contract wants an
+// array), never shared with the catalog.
+func groupIDs(ids []int64) []int64 { return append([]int64{}, ids...) }
 
 // apply replaces the catalog: the slots follow the logins, receivers whose address, User-Agent,
 // Referer or grants changed are closed and their receptions end; closing a receiver closes the idle

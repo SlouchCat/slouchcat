@@ -49,7 +49,11 @@ func (s *Service) admitChannel(r *http.Request, session model.Session, channelID
 // seenFrom returns the watchable channels of the catalog a device at the place of r sees: away
 // from home without the channels «Nur im Heimnetz». The place is decided once, by atHome.
 func (s *Service) seenFrom(r *http.Request) []model.LiveChannel {
-	cat := s.cat.Load()
+	return s.seenIn(s.cat.Load(), r)
+}
+
+// seenIn is seenFrom on one snapshot of the catalog.
+func (s *Service) seenIn(cat *catalog, r *http.Request) []model.LiveChannel {
 	home, decided := false, false
 	out := make([]model.LiveChannel, 0, len(cat.list))
 	for i, c := range cat.list {
@@ -67,18 +71,33 @@ func (s *Service) seenFrom(r *http.Request) []model.LiveChannel {
 }
 
 // ListChannels returns the enabled channels the device at the place of r sees, ordered by number,
-// then id; model.ErrNotFound without the right of the account and of the profile. A favourite of a
-// channel hidden away from home is kept, only not listed.
-func (s *Service) ListChannels(ctx context.Context, r *http.Request, session model.Session) ([]model.LiveChannel, error) {
+// then id, and the groups with at least one of them in the order of the administration (package
+// 10, D7): no group name gives away a channel hidden away from home (D10). model.ErrNotFound without
+// the right of the account and of the profile. A favourite of a channel hidden away from home is
+// kept, only not listed.
+func (s *Service) ListChannels(ctx context.Context, r *http.Request, session model.Session) (model.LiveChannelList, error) {
 	if !mayWatch(session) {
-		return nil, model.ErrNotFound
+		return model.LiveChannelList{}, model.ErrNotFound
 	}
-	out := s.seenFrom(r)
+	cat := s.cat.Load()
+	out := s.seenIn(cat, r)
 	s.withNowNext(out, s.now()) // from the table in memory (13.4)
 	if err := s.withFavorites(ctx, session.Profile.ID, out); err != nil {
-		return nil, err
+		return model.LiveChannelList{}, err
 	}
-	return out, nil
+	shown := map[int64]bool{}
+	for _, c := range out {
+		for _, g := range c.GroupIDs {
+			shown[g] = true
+		}
+	}
+	groups := make([]model.LiveGroup, 0, len(shown))
+	for _, g := range cat.groups {
+		if shown[g.ID] {
+			groups = append(groups, g)
+		}
+	}
+	return model.LiveChannelList{Channels: out, Groups: groups}, nil
 }
 
 // Enabled reports SessionInfo.liveTv: the right of the account and of the profile and at least

@@ -180,24 +180,23 @@ func (q *Queries) SetLiveSetting(ctx context.Context, arg SetLiveSettingParams) 
 
 const updateLiveChannelAdmin = `-- name: UpdateLiveChannelAdmin :execrows
 UPDATE live_channels
-SET own_name = ?1, number = ?2, group_title = ?3, enabled = ?4, keep_warm = ?5
-WHERE id = ?6
+SET own_name = ?1, number = ?2, enabled = ?3, keep_warm = ?4
+WHERE id = ?5
 `
 
 type UpdateLiveChannelAdminParams struct {
-	OwnName    sql.NullString
-	Number     sql.NullInt64
-	GroupTitle sql.NullString
-	Enabled    int64
-	KeepWarm   int64
-	ID         int64
+	OwnName  sql.NullString
+	Number   sql.NullInt64
+	Enabled  int64
+	KeepWarm int64
+	ID       int64
 }
 
+// The groups are live_channel_groups; group_title stays the value of the source (plan k31-paket-10, D3).
 func (q *Queries) UpdateLiveChannelAdmin(ctx context.Context, arg UpdateLiveChannelAdminParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, updateLiveChannelAdmin,
 		arg.OwnName,
 		arg.Number,
-		arg.GroupTitle,
 		arg.Enabled,
 		arg.KeepWarm,
 		arg.ID,

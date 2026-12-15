@@ -14,8 +14,9 @@ ORDER BY c.number IS NULL, c.number, c.id;
 SELECT CAST(coalesce((SELECT id FROM live_channels WHERE number = @number), 0) AS INTEGER) AS id;
 
 -- name: UpdateLiveChannelAdmin :execrows
+-- The groups are live_channel_groups; group_title stays the value of the source (plan k31-paket-10, D3).
 UPDATE live_channels
-SET own_name = @own_name, number = @number, group_title = @group_title, enabled = @enabled, keep_warm = @keep_warm
+SET own_name = @own_name, number = @number, enabled = @enabled, keep_warm = @keep_warm
 WHERE id = @id;
 
 -- name: UpdateLiveChannelsEnabled :execrows

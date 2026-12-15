@@ -2,6 +2,7 @@ package live
 
 import (
 	"errors"
+	"slices"
 	"sync"
 	"time"
 )
@@ -256,7 +257,8 @@ func (s *Service) holdNeighbours(ch *channel, ids ...int64) func() {
 }
 
 // adjacent reports whether b is a watchable channel of the source of a right before or after a
-// in the list: of all channels of the source, or of those of a's group.
+// in the list: of all channels of the source, or of those of the source in one of a's groups (a
+// channel may be in several, package 10 D9).
 func (c *catalog) adjacent(a, b *channel) bool {
 	if a.id == b.id || !b.enabled || b.unplayable != "" || b.sourceID != a.sourceID || !isMulticastAddress(b.address) {
 		return false
@@ -282,6 +284,13 @@ func (c *catalog) adjacent(a, b *channel) bool {
 		}
 		return false
 	}
-	return next(func(x *channel) bool { return x.sourceID == a.sourceID }) ||
-		next(func(x *channel) bool { return x.sourceID == a.sourceID && x.group == a.group })
+	if next(func(x *channel) bool { return x.sourceID == a.sourceID }) {
+		return true
+	}
+	for _, g := range a.groups {
+		if next(func(x *channel) bool { return x.sourceID == a.sourceID && slices.Contains(x.groups, g) }) {
+			return true
+		}
+	}
+	return false
 }
