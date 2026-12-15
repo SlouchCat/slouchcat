@@ -75,6 +75,12 @@ Thread-Zahlen entfallen. **Nicht belegt:** die Last. Für die Reviews: Scheitert
 Versuch des Browsers (alle rund 3 s) wieder bis zu vier ffmpeg-Prozesse, weil die Regel «dreimal je Minute» je
 Wandlung zählt und nicht je Sender; Reihenfolge der Nachbarn an der Grenze ist
 nicht fest; ein 409 kann nach dem Öffnen des Empfangs kommen; eine laufende Variante wechselt nicht.
+Auf Marcos Wunsch vom 15. Dezember stehen die Empfangsplätze je Quelle auch unter «Einstellungen» (Karte
+«Empfangsplätze», 0074ef50b): je Quelle «x von y belegt» und das Feld «Plätze», gespeichert mit demselben
+«Speichern»; Sperrzeit und «Teilt Plätze mit» bleiben im Dialog der Quelle. Lokal grün: `task web:check:fast`,
+`task e2e:quick -- e2e/admin-tv-channels.spec.ts`. Offen: Sichtprüfung (design-qa), die vier neuen Texte in den
+20 weiteren Sprachen. Ein Werkzeug, das optimale Einstellungen ermittelt, hat Marco am selben Tag erwogen und
+wieder gestrichen; nichts gebaut.
 Vor dem Einspielen lokal grün auf diesem Stand: `task gen:check`, `task server:check:fast`, `task server:lint`,
 `task web:check:fast`, `task android:check:fast` (alle mit `BASE=ea35df682`); kein `task ci`.
 
