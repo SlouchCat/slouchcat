@@ -269,9 +269,12 @@ test('arrange channels in two columns and hide a group by keyboard @keyboard', a
     await page.keyboard.press('ArrowDown');
     await expectFocusOn(page, right.getByRole('row', { name: /E2E Drei/ }));
     await page.keyboard.press('ArrowRight');
-    const grip = right.getByRole('button', { name: /E2E Drei/ });
+    // react-aria names the grip «<row> ziehen».
+    const grip = right.getByRole('button', { name: /E2E Drei ziehen$/ });
     await expectFocusOn(page, grip);
     await page.keyboard.press('Enter');
+    // The drag is set up in the next frame and goes to the first drop place.
+    await expect(grip).not.toBeFocused();
     await page.keyboard.press('Escape');
     await expectFocusOn(page, grip);
     expect(await groupChannels(owner, sport)).toEqual(['E2E Zwei', 'E2E Drei']);
@@ -279,6 +282,7 @@ test('arrange channels in two columns and hide a group by keyboard @keyboard', a
     // Enter starts again; Tab goes from drop place to drop place until one in the left list,
     // Enter drops there: «E2E Drei» moves to «E2E Nachrichten».
     await page.keyboard.press('Enter');
+    await expect(grip).not.toBeFocused();
     let inLeft = false;
     for (let presses = 0; presses < 10 && !inLeft; presses += 1) {
       await page.keyboard.press('Tab');
