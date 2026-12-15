@@ -184,24 +184,29 @@ func (s *Service) startConversionLocked(ch *channel) *conversion {
 }
 
 // holdConversions keeps the conversions of the neighbours a viewer of the form «Kompatibel» holds
-// warm (5.5 «Nachbarn», only multicast, see holdNeighbours) running, within the limit of
+// warm (5.5 «Nachbarn», only multicast channels, see holdNeighbours) running, within the limit of
 // conversions: zapping in the browser need not start a process at every step. A neighbour starts
 // only in a free place and pushes nothing out; it is held without a viewer (reception.hold), so it
 // gives way to a viewer first (7.2). The returned function gives them back.
 func (s *Service) holdConversions(ch *channel, ids []int64) func() {
-	if ch.kind != model.LiveSourceMulticast {
+	if !isMulticastAddress(ch.address) {
 		return func() {}
 	}
 	var held []*reception
 	s.mu.Lock()
 	for _, id := range ids {
 		n := s.channelOf(id)
-		if n == nil || s.recs[id] == nil || pictureOf(s.formatsLocked(n)) == "mpeg2" {
+		if n == nil || s.recs[id] == nil {
+			s.log.Debug("live neighbour conversion not held", "channel_id", id, "reason", "not_warm")
 			continue
+		}
+		if pictureOf(s.formatsLocked(n)) == "mpeg2" {
+			continue // no browser decodes it (11.4): by design, not a fault
 		}
 		cv, fresh := s.convs[id], false
 		if cv == nil {
 			if s.convertibleLocked(n, false) != nil {
+				s.log.Debug("live neighbour conversion not held", "channel_id", id, "reason", "conversions_busy")
 				continue
 			}
 			cv, fresh = s.startConversionLocked(n), true
