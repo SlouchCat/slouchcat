@@ -352,7 +352,10 @@ func TestOffEndsAtOnce(t *testing.T) {
 		ended := func(f *fetch, what string) {
 			t.Helper()
 			select {
-			case <-f.done:
+			case err := <-f.done:
+				if err != nil {
+					t.Fatalf("%s: %v", what, err)
+				}
 			case <-time.After(time.Second):
 				t.Fatalf("%s: the fetch runs on", what)
 			}
