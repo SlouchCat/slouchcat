@@ -1,5 +1,93 @@
-import { describe, expect, it, vi } from 'vitest';
-import { failureOf, LIVE_HLS_CONFIG, newPlayerId, PLAYER_HEADER, playerXhrSetup } from './engine';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  createLiveEngine,
+  failureOf,
+  LIVE_HLS_CONFIG,
+  MEDIA_RECOVERIES,
+  MEDIA_RECOVERY_WINDOW_MS,
+  newPlayerId,
+  PLAYER_HEADER,
+  playerXhrSetup,
+  type LiveEngine,
+} from './engine';
+
+type Fragment = { sn: number; start: number; duration: number };
+type Handler = (event: string, data: unknown) => void;
+
+const hlsMock = vi.hoisted(() => {
+  /** hls.js as far as the engine uses it; it records the calls into it. */
+  class FakeHls {
+    static Events = {
+      MANIFEST_PARSED: 'hlsManifestParsed',
+      FRAG_LOADED: 'hlsFragLoaded',
+      FRAG_BUFFERED: 'hlsFragBuffered',
+      LEVEL_UPDATED: 'hlsLevelUpdated',
+      ERROR: 'hlsError',
+    };
+    static ErrorTypes = { MEDIA_ERROR: 'mediaError', NETWORK_ERROR: 'networkError' };
+    static ErrorDetails = {
+      BUFFER_FULL_ERROR: 'bufferFullError',
+      BUFFER_APPEND_ERROR: 'bufferAppendError',
+      FRAG_PARSING_ERROR: 'fragParsingError',
+      MANIFEST_INCOMPATIBLE_CODECS_ERROR: 'manifestIncompatibleCodecsError',
+      BUFFER_INCOMPATIBLE_CODECS_ERROR: 'bufferIncompatibleCodecsError',
+      BUFFER_ADD_CODEC_ERROR: 'bufferAddCodecError',
+    };
+    static last: FakeHls | null = null;
+    readonly calls: string[] = [];
+    readonly handlers = new Map<string, Handler[]>();
+    readonly config: Record<string, unknown>;
+    media: HTMLMediaElement | null = null;
+    latestLevelDetails: { fragments: Fragment[]; edge: number; targetduration: number } | null =
+      null;
+    liveSyncPosition: number | null = null;
+    constructor(config: Record<string, unknown>) {
+      this.config = { ...config };
+      FakeHls.last = this;
+    }
+    on(event: string, handler: Handler) {
+      this.handlers.set(event, [...(this.handlers.get(event) ?? []), handler]);
+    }
+    trigger(event: string, data: unknown) {
+      for (const handler of this.handlers.get(event) ?? []) handler(event, data);
+    }
+    attachMedia(media: HTMLMediaElement) {
+      this.media = media;
+      this.calls.push('attachMedia');
+      // A new MediaSource: the element's error goes with the old one.
+      media.dispatchEvent(new Event('emptied'));
+    }
+    detachMedia() {
+      this.media = null;
+      this.calls.push('detachMedia');
+    }
+    loadSource(url: string) {
+      this.calls.push(`loadSource ${url}`);
+    }
+    startLoad(position = -1) {
+      this.calls.push(`startLoad ${position}`);
+    }
+    stopLoad() {
+      this.calls.push('stopLoad');
+    }
+    pauseBuffering() {
+      this.calls.push('pauseBuffering');
+    }
+    recoverMediaError() {
+      this.calls.push('recoverMediaError');
+    }
+    destroy() {
+      this.calls.push('destroy');
+    }
+  }
+  return { FakeHls };
+});
+
+vi.mock('hls.js/light', () => ({ default: hlsMock.FakeHls }));
+vi.mock('@/features/player/capabilities', () => ({
+  browserPlatform: () => ({}),
+  hlsEngine: () => 'hlsjs',
+}));
 
 describe('the live setting of hls.js (11.3)', () => {
   it('starts two segments before the end and catches up within the band of 11.1', () => {
@@ -74,5 +162,196 @@ describe('failureOf', () => {
   it('has no status without an answer', () => {
     expect(failureOf({ code: 0 }, undefined)).toEqual({});
     expect(failureOf(undefined, null)).toEqual({});
+  });
+});
+
+/** A video element whose error, time and playback the test sets. */
+function fakeVideo() {
+  const video = document.createElement('video');
+  const state = { error: null as { code: number } | null, currentTime: 0, paused: true, plays: 0 };
+  Object.defineProperty(video, 'error', { get: () => state.error });
+  Object.defineProperty(video, 'currentTime', {
+    get: () => state.currentTime,
+    set: (value: number) => {
+      state.currentTime = value;
+    },
+  });
+  Object.defineProperty(video, 'paused', { get: () => state.paused });
+  video.play = () => {
+    state.plays += 1;
+    state.paused = false;
+    return Promise.resolve();
+  };
+  video.pause = () => {
+    state.paused = true;
+  };
+  video.load = () => {};
+  video.addEventListener('emptied', () => {
+    state.error = null;
+  });
+  return {
+    video,
+    state,
+    /** The element fails to decode (MEDIA_ERR_DECODE) or to play the source at all (4). */
+    fail: (code = 3) => {
+      state.error = { code };
+      video.dispatchEvent(new Event('error'));
+    },
+  };
+}
+
+const fragments = (count: number): Fragment[] =>
+  Array.from({ length: count }, (_, sn) => ({ sn, start: sn * 2, duration: 2 }));
+
+describe('the hls.js engine after a damaged picture (5.7)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  async function started(count = 6) {
+    const media = fakeVideo();
+    const events = { onPicture: vi.fn(), onStall: vi.fn(), onFailure: vi.fn() };
+    const engine: LiveEngine = await createLiveEngine(media.video, 'player-1', events);
+    const hls = hlsMock.FakeHls.last!;
+    engine.load('/hls/1');
+    hls.latestLevelDetails = { fragments: fragments(count), edge: count * 2, targetduration: 2 };
+    hls.trigger(hlsMock.FakeHls.Events.FRAG_LOADED, { frag: { sn: 0 } });
+    hls.calls.length = 0;
+    return { media, events, engine, hls };
+  }
+
+  const fatalMedia = (hls: InstanceType<typeof hlsMock.FakeHls>, extra: object = {}) =>
+    hls.trigger(hlsMock.FakeHls.Events.ERROR, {
+      type: hlsMock.FakeHls.ErrorTypes.MEDIA_ERROR,
+      details: hlsMock.FakeHls.ErrorDetails.BUFFER_APPEND_ERROR,
+      fatal: true,
+      ...extra,
+    });
+
+  it('goes on after the first fragment at a fresh start, never loads it again', async () => {
+    const { media, events, hls } = await started();
+    media.fail();
+    expect(hls.calls).toEqual(['detachMedia', 'attachMedia', 'startLoad 2']);
+    expect(events.onStall).toHaveBeenCalledOnce();
+    expect(media.state.plays).toBe(1);
+    expect(events.onFailure).not.toHaveBeenCalled();
+  });
+
+  it('recovers once when the element and hls.js report the same error', async () => {
+    const { media, hls } = await started();
+    // hls.js first (its append threw on the failed element), then the element's event.
+    media.state.error = { code: 3 };
+    fatalMedia(hls, { frag: { sn: 1 } });
+    media.video.dispatchEvent(new Event('error'));
+    expect(hls.calls).toEqual(['detachMedia', 'attachMedia', 'startLoad 2']);
+
+    // The element first, then hls.js about a fragment the recovery went past.
+    hls.calls.length = 0;
+    media.fail();
+    fatalMedia(hls, { frag: { sn: 1 } });
+    expect(hls.calls).toEqual(['detachMedia', 'attachMedia', 'startLoad 4']);
+  });
+
+  it('moves forward with every recovery and gives up after the limit with one failure', async () => {
+    const { media, events, hls } = await started(8);
+    for (let index = 0; index < MEDIA_RECOVERIES; index += 1) media.fail();
+    expect(hls.calls.filter((call) => call.startsWith('startLoad'))).toEqual([
+      'startLoad 2',
+      'startLoad 4',
+      'startLoad 6',
+    ]);
+    hls.calls.length = 0;
+    media.fail();
+    fatalMedia(hls);
+    media.fail();
+    expect(hls.calls).toEqual(['stopLoad']);
+    expect(events.onFailure).toHaveBeenCalledOnce();
+    expect(events.onFailure).toHaveBeenCalledWith({ damaged: true });
+  });
+
+  it('counts the recoveries within the window only', async () => {
+    const { media, events, hls } = await started(12);
+    for (let index = 0; index < MEDIA_RECOVERIES; index += 1) media.fail();
+    // The picture runs again; a single error after the window recovers again.
+    media.video.dispatchEvent(new Event('playing'));
+    expect(events.onPicture).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(MEDIA_RECOVERY_WINDOW_MS);
+    media.state.currentTime = 9;
+    hls.calls.length = 0;
+    media.fail();
+    expect(hls.calls).toEqual(['detachMedia', 'attachMedia', 'startLoad 10']);
+    expect(events.onFailure).not.toHaveBeenCalled();
+  });
+
+  it('goes on after the fragment that holds the picture', async () => {
+    const { media, hls } = await started();
+    media.state.currentTime = 5.5;
+    media.fail();
+    expect(hls.calls).toEqual(['detachMedia', 'attachMedia', 'startLoad 6']);
+  });
+
+  it('waits for the next fragment when the playlist does not list it yet', async () => {
+    const { media, hls } = await started(1);
+    media.fail();
+    expect(hls.calls).toEqual(['detachMedia', 'attachMedia', 'startLoad 2', 'pauseBuffering']);
+    hls.calls.length = 0;
+    hls.trigger(hlsMock.FakeHls.Events.LEVEL_UPDATED, { details: { fragments: fragments(1) } });
+    expect(hls.calls).toEqual([]);
+    hls.trigger(hlsMock.FakeHls.Events.LEVEL_UPDATED, { details: { fragments: fragments(2) } });
+    expect(hls.calls).toEqual(['startLoad 2']);
+  });
+
+  it('starts no playback in a pause and does not call the empty buffer full', async () => {
+    const { media, events, engine, hls } = await started();
+    media.video.dispatchEvent(new Event('playing'));
+    engine.pause();
+    const plays = media.state.plays;
+    media.state.currentTime = 1;
+    media.fail();
+    expect(hls.calls).toEqual(['detachMedia', 'attachMedia', 'startLoad 2']);
+    expect(media.state.plays).toBe(plays);
+    expect(events.onStall).not.toHaveBeenCalled();
+    hls.liveSyncPosition = 10;
+    expect(engine.bufferFull()).toBe(false);
+  });
+
+  it('ends at once for a codec the browser cannot decode', async () => {
+    const first = await started();
+    first.hls.trigger(hlsMock.FakeHls.Events.ERROR, {
+      type: hlsMock.FakeHls.ErrorTypes.MEDIA_ERROR,
+      details: hlsMock.FakeHls.ErrorDetails.BUFFER_INCOMPATIBLE_CODECS_ERROR,
+      fatal: true,
+    });
+    expect(first.events.onFailure).toHaveBeenCalledExactlyOnceWith({ media: true });
+    expect(first.hls.calls).toEqual(['stopLoad']);
+
+    const second = await started();
+    second.media.fail(4);
+    expect(second.events.onFailure).toHaveBeenCalledExactlyOnceWith({ media: true });
+    expect(second.hls.calls).toEqual(['stopLoad']);
+  });
+
+  it('hears no error of the element after stop and destroy', async () => {
+    const { media, events, engine, hls } = await started();
+    engine.stop();
+    hls.calls.length = 0;
+    media.fail();
+    engine.load('/hls/1');
+    engine.destroy();
+    hls.calls.length = 0;
+    media.fail();
+    expect(hls.calls).toEqual([]);
+    expect(events.onFailure).not.toHaveBeenCalled();
+    expect(events.onStall).not.toHaveBeenCalled();
+  });
+
+  it('starts each channel with a clean count', async () => {
+    const { media, events, engine, hls } = await started();
+    for (let index = 0; index < MEDIA_RECOVERIES; index += 1) media.fail();
+    engine.load('/hls/2');
+    hls.trigger(hlsMock.FakeHls.Events.FRAG_LOADED, { frag: { sn: 0 } });
+    hls.calls.length = 0;
+    media.fail();
+    expect(hls.calls).toEqual(['detachMedia', 'attachMedia', 'startLoad 2']);
+    expect(events.onFailure).not.toHaveBeenCalled();
   });
 });

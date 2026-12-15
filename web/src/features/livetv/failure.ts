@@ -46,8 +46,13 @@ export interface LiveFailure {
   code?: string;
   /** `live_slots_busy`: the channels that run without a new slot (top-level `Problem.channels`). */
   channels?: LiveChannelRef[];
-  /** The browser cannot decode what arrived. */
+  /** The browser cannot decode what arrived: the codec, final. */
   media?: boolean;
+  /**
+   * Pictures arrived damaged again and again (decode errors the player could not skip): a
+   * disturbance, a new request may start clean (5.7).
+   */
+  damaged?: boolean;
 }
 
 const isChannelRef = (value: unknown): value is LiveChannelRef =>
@@ -77,7 +82,7 @@ export function readProblem(
 /**
  * The failures another attempt cannot change: they end at once (K31-N-05). Of the refusals only
  * `live_slots_busy` and 429 (B.12: like a 5xx) are worth another attempt; the network, a 5xx and
- * an unknown media failure stay in the sequence (null).
+ * damaged pictures stay in the sequence (null). A codec the browser cannot decode (`media`) ends.
  */
 export function finalError(failure: LiveFailure): LiveTvError | null {
   if (failure.media) return 'notPlayable';

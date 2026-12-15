@@ -25,6 +25,8 @@ describe('finalError', () => {
     { status: 502 },
     { status: 0 },
     {},
+    // Damaged pictures are a disturbance, not a codec the browser lacks.
+    { damaged: true },
   ])('%o stays in the sequence of attempts', (failure) => {
     expect(finalError(failure)).toBeNull();
   });
