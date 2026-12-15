@@ -6654,7 +6654,7 @@ export interface paths {
          *     runs: an older one of the same player ends. The 21st request of a player within 10 s answers
          *     429 `live_too_many_requests`. 409 `live_slots_busy` names the channels that run without a new
          *     slot in `channels`. A channel whose form the device cannot decode answers 415
-         *     `live_not_playable` (no conversion of the picture until package 9); 409
+         *     `live_not_playable` (the apps get the picture as it is; it is converted for the browser only); 409
          *     `live_conversions_busy` when the conversion «compatible» is needed and the limit of conversions
          *     is reached. The body is then the converted MPEG-TS (H.264 copied, audio as AAC). A channel of a
          *     source with «only at home» asked for from outside the home network answers 404 like an unknown
@@ -6681,8 +6681,10 @@ export interface paths {
          * @description Since contract 1.59.0 (concept 31 package 4, sections 5.5, 5.8 and 11.3). Implemented as an
          *     `http.Handler`, authorised like every scoped route, without a stream token; every request checks
          *     in the order of `getLiveChannelStream` and answers 404 `not_found` when one check fails. A
-         *     sliding window of the last six fMP4 segments of the form «compatible» (H.264, audio as AAC), one
-         *     segment per group of pictures, with an `EXT-X-DISCONTINUITY` per generation. Segment and init
+         *     sliding window of the last six fMP4 segments of the form «compatible» (H.264 picture, audio as
+         *     AAC), one segment per group of pictures, with an `EXT-X-DISCONTINUITY` per generation. The picture
+         *     is copied when it is H.264; a channel with an HEVC picture is delivered with the picture
+         *     re-encoded as H.264 unless `codecs` names `hevc`; a channel with an MPEG-2 picture always is. Segment and init
          *     URIs are relative. A player (`X-Slouchcat-Player`) that fetched the playlist within the last
          *     three target durations counts as one viewer and one stream of the profile; the watch time is the
          *     sum of the delivered segment durations. `Cache-Control: no-store`.
@@ -15362,7 +15364,7 @@ export interface components {
             lingerSeconds: number;
             /** @description Channels received without a viewer, at most (default 8). */
             maxWarm: number;
-            /** @description Conversions «compatible» at the same time (default 4). */
+            /** @description Conversions «compatible» at the same time, including those with a re-encoded picture (default 4). */
             maxConversions: number;
             /**
              * @description Networks of the home network in CIDR notation (section 8.6). Entries replace the default; an
@@ -15832,7 +15834,10 @@ export interface components {
         /**
          * @description Since contract 1.59.0 (concept 31 package 4, section 11.4). The decoders of the device, comma
          *     separated, from `h264`, `hevc`, `mpeg2`, `aac`, `ac3`, `eac3`, `mp2`; unknown names are ignored.
-         *     Absent: everything the channel has (the behaviour of contract 1.58.0).
+         *     Absent: everything the channel has (the behaviour of contract 1.58.0). On
+         *     `getLiveHlsPlaylist` the server reads from it only whether the browser decodes `hevc`; without
+         *     it, or without `hevc`, a channel with an HEVC picture is delivered with the picture re-encoded as
+         *     H.264; a channel with an MPEG-2 picture always is.
          */
         LiveCodecs: string;
         /**
@@ -28595,7 +28600,10 @@ export interface operations {
                 /**
                  * @description Since contract 1.59.0 (concept 31 package 4, section 11.4). The decoders of the device, comma
                  *     separated, from `h264`, `hevc`, `mpeg2`, `aac`, `ac3`, `eac3`, `mp2`; unknown names are ignored.
-                 *     Absent: everything the channel has (the behaviour of contract 1.58.0).
+                 *     Absent: everything the channel has (the behaviour of contract 1.58.0). On
+                 *     `getLiveHlsPlaylist` the server reads from it only whether the browser decodes `hevc`; without
+                 *     it, or without `hevc`, a channel with an HEVC picture is delivered with the picture re-encoded as
+                 *     H.264; a channel with an MPEG-2 picture always is.
                  */
                 codecs?: components["parameters"]["LiveCodecs"];
             };
@@ -28701,7 +28709,17 @@ export interface operations {
     };
     getLiveHlsPlaylist: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description Since contract 1.59.0 (concept 31 package 4, section 11.4). The decoders of the device, comma
+                 *     separated, from `h264`, `hevc`, `mpeg2`, `aac`, `ac3`, `eac3`, `mp2`; unknown names are ignored.
+                 *     Absent: everything the channel has (the behaviour of contract 1.58.0). On
+                 *     `getLiveHlsPlaylist` the server reads from it only whether the browser decodes `hevc`; without
+                 *     it, or without `hevc`, a channel with an HEVC picture is delivered with the picture re-encoded as
+                 *     H.264; a channel with an MPEG-2 picture always is.
+                 */
+                codecs?: components["parameters"]["LiveCodecs"];
+            };
             header?: {
                 /**
                  * @description Since contract 1.59.0 (concept 31 package 3, section 6.4). A random value per player instance;
@@ -28749,7 +28767,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The browser cannot play the channel and the server cannot convert its picture (`live_not_playable`). */
+            /** @description The picture needs to be re-encoded for the browser and the server cannot encode it (`live_not_playable`). */
             415: {
                 headers: {
                     [name: string]: unknown;

@@ -2,6 +2,7 @@ import type { components } from '@slouchcat/api-client';
 import { queryOptions } from '@tanstack/react-query';
 import { api, apiUrl, request } from '@/api/client';
 import { TV_FAVORITES, type TvGroup } from '@/app/paths';
+import { playbackCapabilities, type MediaPlatform } from '../player/capabilities';
 
 // Watching TV (concept 31, 11.1 and 11.5; contract 1.59.0): the channels the active profile may
 // watch, by number, and the HLS playlist the browser plays (11.3). The server decides what is
@@ -18,9 +19,25 @@ export const liveTvChannelsQuery = queryOptions({
   staleTime: 60_000,
 });
 
-/** The live playlist of a channel for the browser (`getLiveHlsPlaylist`); no secret in it (K31-S-01). */
+/**
+ * The decoders this browser names on the live playlist (`LiveCodecs`): `h264` and `hevc` as far as
+ * the capability probe finds them, and `aac`. The server reads only whether `hevc` is there.
+ */
+export const liveCodecs = (platform?: MediaPlatform): string => {
+  const video = playbackCapabilities(platform).video.filter(
+    (codec) => codec === 'h264' || codec === 'hevc',
+  );
+  return [...video, 'aac'].join(',');
+};
+
+let pageCodecs: string | undefined;
+
+/**
+ * The live playlist of a channel for the browser (`getLiveHlsPlaylist`); no secret in it
+ * (K31-S-01). The codecs are probed once per page, so the address stays the same on every reload.
+ */
 export const liveHlsUrl = (channelId: number): string =>
-  apiUrl(`/live/channels/${channelId}/hls/index.m3u8`);
+  apiUrl(`/live/channels/${channelId}/hls/index.m3u8?codecs=${(pageCodecs ??= liveCodecs())}`);
 
 /** The channels of `group` in list order; undefined: every channel («Alle»). */
 export const channelsOf = (channels: readonly LiveChannel[], group: TvGroup): LiveChannel[] => {
