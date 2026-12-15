@@ -333,6 +333,175 @@ describe('admin live TV (concept 31 package 1)', () => {
     expect(conversions).toHaveValue('0');
   });
 
+  describe('«Empfangsplätze» in «Einstellungen» (owner, 15.12.2026)', () => {
+    const guide: LiveSource = {
+      id: 3,
+      kind: 'guide',
+      name: 'Programm',
+      origin: 'https://epg.example',
+      state: 'receiving',
+      createdAt: '2026-12-10T12:00:00Z',
+      slots: 0,
+      slotsInUse: 0,
+      lockSeconds: 0,
+      channelCount: 0,
+      onlyAtHome: false,
+      userAgent: 'Slouchcat/1.59.0',
+    };
+    const patches = (calls: { method: string; path: string; body?: unknown }[]) =>
+      calls
+        .filter((call) => call.method === 'PATCH')
+        .map((call) => ({ path: call.path, body: call.body }));
+
+    it('shows a row per source with its use; a programme source has no slots', async () => {
+      mockApi(routes({ 'GET /admin/live/sources': () => json({ sources: [...sources, guide] }) }));
+      renderApp('/admin/tv?tab=einstellungen');
+      const srf = await screen.findByRole('textbox', { name: 'Plätze von SRF 1' });
+      expect(srf).toHaveValue('1');
+      expect(screen.getByRole('textbox', { name: 'Plätze von Arte' })).toHaveValue('1');
+      expect(screen.queryByRole('textbox', { name: 'Plätze von Programm' })).toBeNull();
+      const row = screen.getByRole('group', { name: 'SRF 1' });
+      expect(row).toHaveAccessibleDescription('1 von 1 belegt');
+      expect(screen.getByRole('group', { name: 'Arte' })).toHaveAccessibleDescription(
+        '0 von 1 belegt',
+      );
+      // The card comes first and tells the three limits apart.
+      const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+      expect(headings[0]).toBe('Empfangsplätze');
+      expect(
+        screen.getByText(/^Empfangsplätze: so viele Sender empfängt der Server/),
+      ).toBeVisible();
+    });
+
+    it('says so without a source and points to «Quellen»', async () => {
+      mockApi(routes({ 'GET /admin/live/sources': () => json({ sources: [guide] }) }));
+      renderApp('/admin/tv?tab=einstellungen');
+      expect(
+        await screen.findByText(
+          'Keine Quelle mit Empfangsplätzen. Quellen fügst du unter «Quellen» hinzu.',
+        ),
+      ).toBeVisible();
+      expect(screen.queryByRole('textbox', { name: /^Plätze von/ })).toBeNull();
+    });
+
+    it('refuses a value out of range and sends nothing', async () => {
+      const { calls } = mockApi(routes());
+      renderApp('/admin/tv?tab=einstellungen');
+      const user = userEvent.setup();
+      const arte = await screen.findByRole('textbox', { name: 'Plätze von Arte' });
+      await user.clear(arte);
+      await user.type(arte, '65');
+      expect(await screen.findByText('Eine ganze Zahl von 1 bis 64.')).toBeVisible();
+      expect(arte).toHaveAttribute('aria-invalid', 'true');
+      await user.click(screen.getByRole('button', { name: 'Speichern' }));
+      await user.clear(arte);
+      await user.type(arte, '0');
+      expect(await screen.findByText('Eine ganze Zahl von 1 bis 64.')).toBeVisible();
+      await user.click(screen.getByRole('button', { name: 'Speichern' }));
+      expect(patches(calls)).toEqual([]);
+    });
+
+    it('saves the settings and the changed slots with one «Speichern»', async () => {
+      const { calls } = mockApi(
+        routes({
+          'PATCH /admin/live/settings': (call) => json({ ...settings, ...(call.body as object) }),
+          'PATCH /admin/live/sources/2': () => json({ ...sources[1]!, slots: 3 }),
+        }),
+      );
+      renderApp('/admin/tv?tab=einstellungen');
+      const user = userEvent.setup();
+      const arte = await screen.findByRole('textbox', { name: 'Plätze von Arte' });
+      await user.clear(arte);
+      await user.type(arte, '3');
+      const linger = screen.getByRole('textbox', { name: 'Nachlauf in Sekunden' });
+      await user.clear(linger);
+      await user.type(linger, '120');
+      await user.click(screen.getByRole('button', { name: 'Speichern' }));
+      expect(await screen.findByText('Die Einstellungen sind gespeichert.')).toBeInTheDocument();
+      // Only what changed: «SRF 1» kept its value and sends nothing.
+      expect(patches(calls)).toEqual(
+        expect.arrayContaining([
+          { path: '/admin/live/settings', body: { lingerSeconds: 120 } },
+          { path: '/admin/live/sources/2', body: { slots: 3 } },
+        ]),
+      );
+      expect(patches(calls)).toHaveLength(2);
+      // Both queries are asked again after the save.
+      await waitFor(() =>
+        expect(
+          calls.filter((call) => call.method === 'GET' && call.path === '/admin/live/sources'),
+        ).toHaveLength(2),
+      );
+      expect(
+        calls.filter((call) => call.method === 'GET' && call.path === '/admin/live/settings'),
+      ).toHaveLength(2);
+    });
+
+    it('sends slots alone when only they change; an emptied field goes back to the default', async () => {
+      let own = [{ ...sources[0]!, slots: 2 }, sources[1]!];
+      const { calls } = mockApi(
+        routes({
+          'GET /admin/live/sources': () => json({ sources: own }),
+          'PATCH /admin/live/sources/1': () => {
+            own = [{ ...own[0]!, slots: 1 }, own[1]!];
+            return json(own[0]);
+          },
+        }),
+      );
+      renderApp('/admin/tv?tab=einstellungen');
+      const user = userEvent.setup();
+      const srf = await screen.findByRole('textbox', { name: 'Plätze von SRF 1' });
+      expect(srf).toHaveValue('2');
+      await user.clear(srf);
+      await user.click(screen.getByRole('button', { name: 'Speichern' }));
+      expect(await screen.findByText('Die Einstellungen sind gespeichert.')).toBeInTheDocument();
+      expect(patches(calls)).toEqual([{ path: '/admin/live/sources/1', body: { slots: 0 } }]);
+      // The field shows what the server answered: the default of the kind.
+      await waitFor(() => expect(srf).toHaveValue('1'));
+    });
+
+    it('keeps the others as the server answered when one source is refused', async () => {
+      let stored = sources;
+      const { calls } = mockApi(
+        routes({
+          'GET /admin/live/sources': () => json({ sources: stored }),
+          'PATCH /admin/live/sources/1': () => {
+            stored = [{ ...sources[0]!, slots: 4 }, sources[1]!];
+            return json(stored[0]);
+          },
+          'PATCH /admin/live/sources/2': () => problem(404, 'not_found'),
+        }),
+      );
+      renderApp('/admin/tv?tab=einstellungen');
+      const user = userEvent.setup();
+      const srf = await screen.findByRole('textbox', { name: 'Plätze von SRF 1' });
+      const arte = screen.getByRole('textbox', { name: 'Plätze von Arte' });
+      await user.clear(srf);
+      await user.type(srf, '4');
+      await user.clear(arte);
+      await user.type(arte, '5');
+      await user.click(screen.getByRole('button', { name: 'Speichern' }));
+      // The refusal stands at its field; the typed value stays for another try.
+      const arteRow = screen.getByRole('group', { name: 'Arte' });
+      expect(await within(arteRow).findByText('Nicht gefunden.')).toBeVisible();
+      expect(arte).toHaveAttribute('aria-invalid', 'true');
+      expect(arte).toHaveValue('5');
+      await waitFor(() =>
+        expect(screen.getByRole('group', { name: 'SRF 1' })).toHaveAccessibleDescription(
+          '1 von 4 belegt',
+        ),
+      );
+      expect(srf).toHaveValue('4');
+      expect(srf).not.toHaveAttribute('aria-invalid');
+      expect(screen.queryByText('Die Einstellungen sind gespeichert.')).toBeNull();
+      expect(patches(calls)).toHaveLength(2);
+      // A new value takes the refusal away.
+      await user.type(arte, '6');
+      await waitFor(() => expect(within(arteRow).queryByText('Nicht gefunden.')).toBeNull());
+      expect(arte).not.toHaveAttribute('aria-invalid');
+    });
+  });
+
   it('falls back to «Übersicht» for an unknown tab', async () => {
     mockApi(routes());
     const { router } = renderApp('/admin/tv?tab=gibts-nicht');

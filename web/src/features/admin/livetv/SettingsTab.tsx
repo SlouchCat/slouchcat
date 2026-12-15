@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
-import { Notice, Skeleton } from '@/ui';
+import { Notice, Skeleton, Text } from '@/ui';
 import {
   afterRender,
   BandPanel,
@@ -18,11 +18,15 @@ import { GrantsPanel } from './GrantsPanel';
 import styles from './LiveTv.module.css';
 import {
   liveSettingsQuery,
+  liveSourcesQuery,
   liveTvKeys,
   updateLiveSettings,
+  updateLiveSource,
   type LiveSettings,
   type LiveSettingsUpdate,
+  type LiveSource,
 } from './queries';
+import { hasSlots, slotsInRange, slotsUpdate } from './slots';
 
 /**
  * The ranges of the contract: run-on 0 to 300 s, channels without viewers 0 to 64 (7.2),
@@ -52,6 +56,21 @@ const networksOf = (text: string) => text.split(/[\s,]+/).filter(Boolean);
 const sameNetworks = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((net, index) => net === b[index]);
 
+/** The slots as typed, by source; a source without an entry shows what the server holds. */
+type SlotDrafts = Readonly<Record<number, string>>;
+
+/** A changed `slots` of one source, as «Speichern» sends it. */
+interface SlotChange {
+  source: LiveSource;
+  slots: number;
+}
+
+/** What one «Speichern» brought back: each request on its own (one may fail, the others stand). */
+interface SaveOutcome {
+  settings?: PromiseSettledResult<LiveSettings>;
+  slots: { change: SlotChange; result: PromiseSettledResult<LiveSource> }[];
+}
+
 /** A whole number from 0 to `max` as typed, or undefined. */
 const parse = (value: string, max: number) => {
   const text = value.trim();
@@ -66,10 +85,14 @@ interface SettingsTabProps {
 }
 
 /**
- * «Einstellungen» (concept 31, 11.6, 7.2 and 8.6): how long a channel stays received after its
+ * «Einstellungen» (concept 31, 11.6, 7.2 and 8.6): first the reception slots of every source with
+ * their use (5.6, the same field as in «Quelle bearbeiten»; lock time and «Teilt Plätze mit» stay
+ * there), then how long a channel stays received after its
  * last viewer («Nachlauf»), how many channels the server receives without a viewer at most, how
  * many channels it converts for browsers at the same time (20.2), and the networks of the home network for «Nur im Heimnetz» (an entered list replaces the default
- * ranges, which the help names). All take effect at once; they save together with «Speichern».
+ * ranges, which the help names). All take effect at once; they save together with «Speichern»:
+ * the settings and each changed source in a request of its own, so a refused one leaves the others
+ * as the server answered them.
  * Below the save bar, apart from that form, stand the network grants with «Entziehen».
  */
 export function SettingsTab({ titleRef }: SettingsTabProps) {
@@ -98,6 +121,20 @@ function SettingsForm({
     return () => controller.abort();
   }, []);
   const [draft, setDraft] = useState(() => draftOf(settings));
+  const sources = useQuery(liveSourcesQuery);
+  const withSlots = (sources.data ?? []).filter(hasSlots);
+  const [slotDrafts, setSlotDrafts] = useState<SlotDrafts>({});
+  // The refusal of a source's slots stands at its field until the value changes.
+  const [slotErrors, setSlotErrors] = useState<Readonly<Record<number, unknown>>>({});
+  // The refusal of the settings themselves (only the request of the settings can fail with it).
+  const [settingsError, setSettingsError] = useState<unknown>(null);
+  const slotsOf = (source: LiveSource) => slotDrafts[source.id] ?? String(source.slots);
+  const slotChanges: SlotChange[] = withSlots.flatMap((source) => {
+    const typed = slotDrafts[source.id];
+    const slots = typed === undefined ? undefined : slotsUpdate(typed, source);
+    return slots === undefined ? [] : [{ source, slots }];
+  });
+  const slotsValid = withSlots.every((source) => slotsInRange(slotsOf(source)));
   const linger = parse(draft.lingerSeconds, LINGER_MAX);
   const warm = parse(draft.maxWarm, WARM_MAX);
   const conversions = parse(draft.maxConversions, CONVERSIONS_MAX);
@@ -111,31 +148,113 @@ function SettingsForm({
       : {}),
     ...(networksChanged ? { homeNetworks: networks } : {}),
   };
-  const valid = linger !== undefined && warm !== undefined && conversions !== undefined;
-  const dirty =
+  const valid =
+    linger !== undefined && warm !== undefined && conversions !== undefined && slotsValid;
+  const settingsDirty =
     draft.lingerSeconds !== String(settings.lingerSeconds) ||
     draft.maxWarm !== String(settings.maxWarm) ||
     draft.maxConversions !== String(settings.maxConversions) ||
     networksChanged;
+  const dirty =
+    settingsDirty || withSlots.some((source) => slotsOf(source) !== String(source.slots));
 
   const save = useMutation({
-    mutationFn: () => updateLiveSettings(update),
-    onSuccess: async (next) => {
-      queryClient.setQueryData(liveSettingsQuery.queryKey, next);
-      setDraft(draftOf(next));
-      setMessage(t('admin.tv.settings.saved'));
+    // The settings and each changed source in parallel; an unchanged value sends nothing.
+    mutationFn: async (): Promise<SaveOutcome> => {
+      const settingsRequest =
+        Object.keys(update).length > 0
+          ? Promise.allSettled([updateLiveSettings(update)]).then(([result]) => result)
+          : undefined;
+      const slotsRequests = Promise.allSettled(
+        slotChanges.map((change) => updateLiveSource(change.source.id, { slots: change.slots })),
+      );
+      const [settingsResult, slotResults] = await Promise.all([settingsRequest, slotsRequests]);
+      return {
+        settings: settingsResult,
+        slots: slotChanges.map((change, index) => ({ change, result: slotResults[index]! })),
+      };
+    },
+    onSuccess: async (outcome) => {
+      if (outcome.settings?.status === 'fulfilled') {
+        const next = outcome.settings.value;
+        queryClient.setQueryData(liveSettingsQuery.queryKey, next);
+        setDraft(draftOf(next));
+      } else if (!outcome.settings) {
+        // Nothing of the settings changed («060» is 60): the fields show the stored values again.
+        setDraft(draftOf(settings));
+      }
+      setSettingsError(outcome.settings?.status === 'rejected' ? outcome.settings.reason : null);
+      const stored = new Map<number, LiveSource>();
+      const refused: Record<number, unknown> = {};
+      for (const { change, result } of outcome.slots) {
+        if (result.status === 'fulfilled') stored.set(change.source.id, result.value);
+        else refused[change.source.id] = result.reason;
+      }
+      // A stored source shows the server's answer; a refused one keeps what was typed.
+      queryClient.setQueryData(liveSourcesQuery.queryKey, (list) =>
+        list?.map((source) => stored.get(source.id) ?? source),
+      );
+      setSlotDrafts((previous) =>
+        Object.fromEntries(Object.entries(previous).filter(([id]) => !stored.has(Number(id)))),
+      );
+      setSlotErrors(refused);
+      if (outcome.settings?.status !== 'rejected' && Object.keys(refused).length === 0) {
+        setMessage(t('admin.tv.settings.saved'));
+      }
       await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
     },
   });
 
   // The server names the field only (`homeNetworks` `invalid_value`), not the line.
   const networksRefused =
-    isApiError(save.error) &&
-    (save.error.problem?.errors ?? []).some((entry) => entry.field === 'homeNetworks');
+    isApiError(settingsError) &&
+    (settingsError.problem?.errors ?? []).some((entry) => entry.field === 'homeNetworks');
+
+  const changeSlots = (source: LiveSource, value: string) => {
+    setSlotDrafts((previous) => ({ ...previous, [source.id]: value }));
+    if (source.id in slotErrors) {
+      setSlotErrors((previous) =>
+        Object.fromEntries(Object.entries(previous).filter(([id]) => Number(id) !== source.id)),
+      );
+    }
+  };
 
   return (
     <div className={styles.tab}>
       <StatusRegion message={message} />
+      <BandPanel title={t('admin.tv.settings.slotsCard')} icon="plug">
+        <Text tone="secondary" variant="caption">
+          {t('admin.tv.settings.slotsHelp')}
+        </Text>
+        {sources.isPending ? (
+          <Skeleton shape="block" />
+        ) : sources.isError ? (
+          <Notice tone="danger" title={problemMessage(t, sources.error)} />
+        ) : withSlots.length === 0 ? (
+          <Text tone="secondary">{t('admin.tv.settings.slotsEmpty')}</Text>
+        ) : (
+          withSlots.map((source) => (
+            <SettingRow
+              key={source.id}
+              label={source.name}
+              help={t('admin.tv.slotsValue', { inUse: source.slotsInUse, slots: source.slots })}
+            >
+              <TextField
+                label={t('admin.tv.settings.slotsOf', { name: source.name })}
+                hideLabel
+                inputMode="numeric"
+                value={slotsOf(source)}
+                onChange={(value) => changeSlots(source, value)}
+                validate={(value) => {
+                  if (source.id in slotErrors) return problemMessage(t, slotErrors[source.id]);
+                  return slotsInRange(value) ? null : t('admin.tv.dialog.slotsRange');
+                }}
+                validationBehavior="aria"
+              />
+            </SettingRow>
+          ))
+        )}
+      </BandPanel>
       <BandPanel title={t('admin.tv.settings.warmCard')} icon="activity">
         <SettingRow label={t('admin.tv.settings.linger')} help={t('admin.tv.settings.lingerHelp')}>
           <TextField
@@ -202,7 +321,7 @@ function SettingsForm({
             onChange={(homeNetworks) => {
               setDraft((previous) => ({ ...previous, homeNetworks }));
               // The refusal sits on the field until its value changes.
-              if (networksRefused) save.reset();
+              if (networksRefused) setSettingsError(null);
             }}
             validate={() => (networksRefused ? t('admin.tv.settings.homeNetworksInvalid') : null)}
             validationBehavior="aria"
@@ -217,14 +336,16 @@ function SettingsForm({
         }}
         onDiscard={() => {
           setDraft(draftOf(settings));
+          setSlotDrafts({});
+          setSlotErrors({});
           const signal = unmounted.current?.signal;
           void afterRender(signal).then(() => {
             if (!signal?.aborted) focusTitleIfLost(titleRef);
           });
         }}
       />
-      {save.error && !networksRefused && (
-        <Notice tone="danger">{problemMessage(t, save.error)}</Notice>
+      {settingsError !== null && !networksRefused && (
+        <Notice tone="danger">{problemMessage(t, settingsError)}</Notice>
       )}
       <GrantsPanel titleRef={titleRef} />
     </div>

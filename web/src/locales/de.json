@@ -7194,6 +7194,10 @@
         }
       },
       "settings": {
+        "slotsCard": "Empfangsplätze",
+        "slotsHelp": "Empfangsplätze: so viele Sender empfängt der Server gleichzeitig von einer Quelle, egal wer schaut; leer gilt die Vorgabe der Art. «Sender ohne Zuschauer» begrenzt, wie viele davon ohne Zuschauer laufen, «Umwandlungen für den Browser» die ffmpeg-Prozesse.",
+        "slotsOf": "Plätze von {{name}}",
+        "slotsEmpty": "Keine Quelle mit Empfangsplätzen. Quellen fügst du unter «Quellen» hinzu.",
         "warmCard": "Empfang ohne Zuschauer",
         "linger": "Nachlauf in Sekunden",
         "maxWarm": "Sender ohne Zuschauer, höchstens",
