@@ -64,6 +64,7 @@ type Checker struct {
 	pesStart  uint64 // passed-packet number of the current video PES
 	passed    uint64
 	encrypted bool
+	interlace spsScan // what the last SPS of the picture stream said
 
 	pat, pmtSec section
 	patPkts     [][PacketSize]byte
@@ -98,6 +99,20 @@ func (c *Checker) Formats() []string {
 		}
 	}
 	return append(append([]string{}, video...), sound...)
+}
+
+// Interlaced reports whether the H.264 picture stream may carry interlaced pictures, by the
+// frame_mbs_only_flag of its last SPS (0: field pictures or MBAFF are possible). known is false
+// before an SPS was read, after the formats changed, for an SPS that ends before the flag within the
+// bytes the scanner keeps or is invalid, and for HEVC and MPEG-2 pictures.
+func (c *Checker) Interlaced() (interlaced, known bool) {
+	switch c.interlace {
+	case spsInterlaced:
+		return true, true
+	case spsProgressive:
+		return false, true
+	}
+	return false, false
 }
 
 // Feed decides on one packet of exactly PacketSize bytes.
@@ -168,7 +183,11 @@ func (c *Checker) scanVideo(p Packet, r *Result) {
 			return
 		}
 	}
-	if k, ok := c.scanner.feed(es); ok && k != RAPNone {
+	k, ok := c.scanner.feed(es)
+	if c.scanner.sps != spsNone {
+		c.interlace, c.scanner.sps = c.scanner.sps, spsNone
+	}
+	if ok && k != RAPNone {
 		r.RAP, r.RAPBack = k, c.passed-c.pesStart
 	}
 }
@@ -226,6 +245,7 @@ func (c *Checker) onPAT(sec []byte, pkts [][PacketSize]byte, r *Result) {
 		clear(c.pids)
 		c.video = 0
 		c.scanner = rapScanner{}
+		c.interlace = spsNone
 	}
 	c.patPkts = append(c.patPkts[:0], pkts...)
 	c.updateTables(r)
@@ -249,6 +269,7 @@ func (c *Checker) onPMT(sec []byte, pkts [][PacketSize]byte, r *Result) {
 		clear(c.pids)
 		c.video = 0
 		c.scanner = rapScanner{}
+		c.interlace = spsNone
 		for _, es := range m.streams {
 			c.pids[es.PID] = 0x10
 			if c.video == 0 {

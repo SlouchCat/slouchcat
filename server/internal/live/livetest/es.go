@@ -7,7 +7,8 @@ type Frame int
 
 // Picture kinds of the generators.
 const (
-	// H264IDR: SPS, PPS and an IDR slice.
+	// H264IDR: SPS, PPS and an IDR slice. The SPS ends before frame_mbs_only_flag, so whether the
+	// picture is interlaced stays unknown.
 	H264IDR Frame = iota
 	// H264Recovery: SEI with buffering period and recovery point, then an I slice (no IDR).
 	H264Recovery
@@ -29,6 +30,10 @@ const (
 	MPEG2SeqI
 	MPEG2I
 	MPEG2P
+	// H264IDRProgressive and H264IDRInterlaced: like H264IDR with a complete SPS of a High profile
+	// 1920x1088 picture, frame_mbs_only_flag 1 (frames only) or 0 (MBAFF, interlaced).
+	H264IDRProgressive
+	H264IDRInterlaced
 )
 
 var startCode = []byte{0, 0, 0, 1}
@@ -49,12 +54,31 @@ func Picture(f Frame, size int) []byte {
 	var out []byte
 	add := func(b []byte) { out = append(out, b...) }
 	sps := nal(0x67, 0x64, 0x00, 0x28, 0xAC, 0xD9, 0x40)
+	// profile_idc 100 (High), constraints 0, level_idc 40, then the bits: seq_parameter_set_id 0
+	// (1), chroma_format_idc 1 (010), bit depths 0 and 0 (1 1), qpprime 0, no scaling matrix (0),
+	// log2_max_frame_num_minus4 0 (1), pic_order_cnt_type 0 (1), log2_max_pic_order_cnt_lsb_minus4 2
+	// (011), max_num_ref_frames 4 (00101), gaps 0, pic_width_in_mbs_minus1 119 (0000001111000),
+	// then pic_height_in_map_units_minus1, frame_mbs_only_flag and the rest. H264IDR's SPS is the
+	// first seven of these bytes.
+	// Progressive: height 67 (0000001000100), frame_mbs_only_flag 1, direct_8x8_inference 1, no
+	// cropping, no VUI, stop bit.
+	spsProgressive := nal(0x67, 0x64, 0x00, 0x28, 0xAC, 0xD9, 0x40, 0x78, 0x02, 0x26, 0x40)
+	// Interlaced: height 33 map units of two macroblock rows (00000100010), frame_mbs_only_flag 0,
+	// mb_adaptive_frame_field_flag 1, direct_8x8_inference 1, no cropping, no VUI, stop bit.
+	spsInterlaced := nal(0x67, 0x64, 0x00, 0x28, 0xAC, 0xD9, 0x40, 0x78, 0x04, 0x4C, 0x80)
 	pps := nal(0x68, 0xEE, 0x3C, 0x80)
 	aud := nal(0x09, 0xF0)
 	switch f {
-	case H264IDR:
+	case H264IDR, H264IDRProgressive, H264IDRInterlaced:
 		add(aud)
-		add(sps)
+		switch f {
+		case H264IDRProgressive:
+			add(spsProgressive)
+		case H264IDRInterlaced:
+			add(spsInterlaced)
+		default:
+			add(sps)
+		}
 		add(pps)
 		add(nal(0x65, 0x88, 0x84)) // first_mb 0, slice_type 7 (I)
 	case H264Recovery:
