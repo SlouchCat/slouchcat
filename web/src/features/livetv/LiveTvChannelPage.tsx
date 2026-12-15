@@ -8,7 +8,10 @@ import { paths, tvGroupOf, tvGroupSearch, type TvGroup } from '@/app/paths';
 import { useRadio } from '@/app/radio/useRadio';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
+import { useWheelVolume } from '@/features/player/useWheelVolume';
+import { volumeIsReadOnly } from '@/features/player/layout';
 import { Button, ButtonLink, setSpatialFocus, SpatialPage } from '@/ui';
+import { VOLUME_STEP, VolumeControl } from '@/ui/aria';
 import { ChannelList, channelRowKey, groupChipKey } from './ChannelList';
 import type { LiveTvError } from './failure';
 import { offersRetry } from './failure';
@@ -18,6 +21,7 @@ import { isBehind, lagOf } from './playback';
 import { ProgrammeGuide } from './ProgrammeGuide';
 import { channelsOf, liveTvChannelsQuery, shownGroupOf, type LiveChannel } from './queries';
 import { useLiveTv } from './useLiveTv';
+import { useLiveVolume } from './useLiveVolume';
 import { useNowNextRefresh, useProgrammeClock } from './useProgrammeClock';
 import { useOverlay } from './useOverlay';
 import styles from './LiveTv.module.css';
@@ -190,7 +194,9 @@ function GuideLayer({ channels, current, onWatch, onClose }: GuideLayerProps) {
  * hls.js keeps loading in the pause until its buffer is full, the overlay shows the lag («−4:12»)
  * instead of «LIVE», and at the end of a full buffer's stored part the picture jumps to live with
  * a hint (12.2). The overlay shows the programme now with its progress and the next one; `g` (or
- * «Programmführer») opens the guide of the group over the picture (package 6).
+ * «Programmführer») opens the guide of the group over the picture (package 6). The volume is the
+ * library player's control and level (useLiveVolume): `m` mutes, the wheel over the picture and
+ * the focused slider (←/→, and ↑/↓ there instead of a channel step) change the level.
  */
 export function LiveTvChannelPage() {
   const { t } = useTranslation();
@@ -208,7 +214,10 @@ export function LiveTvChannelPage() {
   const guideReturn = useRef<HTMLElement | null>(null);
   const clock = useProgrammeClock();
   const [ringGroup, setRingGroup] = useState(group);
-  const [muted, setMuted] = useState(false);
+  const slider = useRef<HTMLDivElement>(null);
+  const sound = useLiveVolume(video);
+  // Safari on the iPhone does not let a page set the volume: only the mute (11.2).
+  const [muteOnly] = useState(() => volumeIsReadOnly());
 
   const all = list.data?.channels;
   const groups = list.data?.groups ?? [];
@@ -262,13 +271,27 @@ export function LiveTvChannelPage() {
     listButton.current?.focus({ preventScroll: true });
   }, [known]);
 
-  useEffect(() => {
-    const element = video.current;
-    if (!element) return;
-    const onVolume = () => setMuted(element.muted);
-    element.addEventListener('volumechange', onVolume);
-    return () => element.removeEventListener('volumechange', onVolume);
-  }, []);
+  // Every change of the sound shows the overlay, where the control says the level.
+  const { setVolume, step: stepVolume, toggleMute } = sound;
+  const changeVolume = useCallback(
+    (delta: number) => {
+      stepVolume(delta);
+      showOverlay();
+    },
+    [showOverlay, stepVolume],
+  );
+  const onWheel = useWheelVolume(video, changeVolume);
+  const onVolumeChange = useCallback(
+    (level: number) => {
+      setVolume(level);
+      showOverlay();
+    },
+    [setVolume, showOverlay],
+  );
+  const onToggleMute = useCallback(() => {
+    toggleMute();
+    showOverlay();
+  }, [showOverlay, toggleMute]);
 
   const closeList = useCallback(() => {
     setListOpen(false);
@@ -334,6 +357,11 @@ export function LiveTvChannelPage() {
       switch (action.kind) {
         case 'step':
           event.preventDefault();
+          // On the focused slider ↑/↓ change the volume, as in the library player.
+          if (event.target === slider.current) {
+            changeVolume(action.delta * VOLUME_STEP);
+            return;
+          }
           // A held key's repeats show the channels it passes; it loads when the key goes up.
           zapping.step(action.delta, event.repeat);
           return;
@@ -368,6 +396,10 @@ export function LiveTvChannelPage() {
           if (zap.digits !== null) zapping.cancel();
           else if (!overlay.hide()) goBack();
           return;
+        case 'mute':
+          event.preventDefault();
+          if (!event.repeat) onToggleMute();
+          return;
         case 'pause':
         case 'live':
           // Taken by onPlayerKey before.
@@ -375,6 +407,7 @@ export function LiveTvChannelPage() {
       }
     };
     const onKeyUp = (event: KeyboardEvent) => {
+      if (event.target === slider.current) return;
       if (liveTvKeyAction(event)?.kind === 'step') zapping.release();
     };
     window.addEventListener('keydown', onKeyDown);
@@ -383,7 +416,17 @@ export function LiveTvChannelPage() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [channels, goBack, layerOpen, openGuide, overlay, zap.digits, zapping]);
+  }, [
+    changeVolume,
+    channels,
+    goBack,
+    layerOpen,
+    onToggleMute,
+    openGuide,
+    overlay,
+    zap.digits,
+    zapping,
+  ]);
 
   const message = state.error
     ? errorMessage(t, state.error)
@@ -400,6 +443,7 @@ export function LiveTvChannelPage() {
       className={styles.player}
       data-overlay={overlay.visible ? 'shown' : 'hidden'}
       onPointerMove={overlay.show}
+      onWheel={onWheel}
       onClick={(event) => {
         // A tap on the picture shows the overlay (the phone, 11.5).
         if (event.target === event.currentTarget || event.target === video.current) overlay.show();
@@ -519,6 +563,14 @@ export function LiveTvChannelPage() {
             isDisabled={!channels}
             onPress={() => zapping.step(1)}
           />
+          <VolumeControl
+            volume={sound.volume}
+            muted={sound.muted}
+            onVolumeChange={onVolumeChange}
+            onToggleMute={onToggleMute}
+            muteOnly={muteOnly}
+            sliderRef={slider}
+          />
           <Button
             ref={listButton}
             variant="secondary"
@@ -538,18 +590,6 @@ export function LiveTvChannelPage() {
           >
             {t('liveTv.guide')}
           </Button>
-          {muted && (
-            <Button
-              variant="secondary"
-              icon="volume"
-              overlay
-              onPress={() => {
-                if (video.current) video.current.muted = false;
-              }}
-            >
-              {t('liveTv.unmute')}
-            </Button>
-          )}
         </div>
       </div>
 

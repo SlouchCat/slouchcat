@@ -64,18 +64,23 @@ export async function mockPlaylist(
   answer: (channelId: number) => PlaylistAnswer,
 ): Promise<PlaylistRequests> {
   const requests: PlaylistRequests = { channels: [], players: [] };
-  await page.route('**/api/v1/live/channels/*/hls/index.m3u8', async (route) => {
-    const request = route.request();
-    const channelId = Number(/\/channels\/(\d+)\//.exec(request.url())?.[1]);
-    requests.channels.push(channelId);
-    requests.players.push(request.headers()['x-slouchcat-player']);
-    const { status, body } = answer(channelId);
-    await route.fulfill({
-      status,
-      contentType: 'application/problem+json',
-      body: JSON.stringify({ title: 'e2e', status, ...body }),
-    });
-  });
+  // A predicate on the path: the playlist address carries the page's codecs as a query.
+  const playlist = /^\/api\/v1\/live\/channels\/\d+\/hls\/index\.m3u8$/;
+  await page.route(
+    (url) => playlist.test(url.pathname),
+    async (route) => {
+      const request = route.request();
+      const channelId = Number(/\/channels\/(\d+)\//.exec(request.url())?.[1]);
+      requests.channels.push(channelId);
+      requests.players.push(request.headers()['x-slouchcat-player']);
+      const { status, body } = answer(channelId);
+      await route.fulfill({
+        status,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({ title: 'e2e', status, ...body }),
+      });
+    },
+  );
   return requests;
 }
 
