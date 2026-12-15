@@ -75,6 +75,20 @@ func (s *Service) Status(ctx context.Context) (model.LiveStatus, error) {
 		}
 	}
 	slices.SortFunc(out.Viewers, func(a, b model.LiveViewer) int { return int(a.ID - b.ID) })
+	// The logo and the programme now of each viewer's channel, the way the channel list has them.
+	if len(out.Viewers) > 0 {
+		nowOf := make([]model.LiveChannel, len(out.Viewers))
+		for i, v := range out.Viewers {
+			nowOf[i].ID = v.ChannelID
+		}
+		s.withNowNext(nowOf, s.now())
+		for i := range out.Viewers {
+			if c := cat.byID[out.Viewers[i].ChannelID]; c != nil {
+				out.Viewers[i].LogoVersion = c.logo
+			}
+			out.Viewers[i].Now = nowOf[i].Now
+		}
+	}
 
 	type cause struct {
 		source int64

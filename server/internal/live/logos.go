@@ -175,7 +175,22 @@ func (s *Service) ServeLogo(w http.ResponseWriter, r *http.Request, session mode
 	if err != nil {
 		return err
 	}
-	if c.LogoVersion == "" || s.o.cacheDir == "" {
+	return s.serveLogo(w, r, channelID, c.LogoVersion)
+}
+
+// ServeAdminLogo answers getAdminLiveChannelLogo from the cache: any channel of the catalog,
+// without the rights of the profile and the place of the device (the page «Streams», 11.6).
+func (s *Service) ServeAdminLogo(w http.ResponseWriter, r *http.Request, channelID int64) error {
+	c := s.channelOf(channelID)
+	if c == nil {
+		return model.ErrNotFound
+	}
+	return s.serveLogo(w, r, channelID, c.logo)
+}
+
+// serveLogo serves the cached logo of version of the channel; model.ErrNotFound without one.
+func (s *Service) serveLogo(w http.ResponseWriter, r *http.Request, channelID int64, version string) error {
+	if version == "" || s.o.cacheDir == "" {
 		return model.ErrNotFound
 	}
 	root, err := paths.NewRoot(s.o.cacheDir)
@@ -200,8 +215,8 @@ func (s *Service) ServeLogo(w http.ResponseWriter, r *http.Request, session mode
 		return fmt.Errorf("live: stat logo: %w", err)
 	}
 	w.Header().Set("Content-Type", logo.MediaType)
-	w.Header().Set("ETag", `"`+c.LogoVersion+`"`)
-	if r.URL.Query().Get("v") == c.LogoVersion {
+	w.Header().Set("ETag", `"`+version+`"`)
+	if r.URL.Query().Get("v") == version {
 		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
 	} else {
 		w.Header().Set("Cache-Control", "private, no-cache")

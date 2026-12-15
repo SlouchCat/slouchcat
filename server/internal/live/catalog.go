@@ -38,6 +38,7 @@ type channel struct {
 	login      loginKey
 	formats    []string // learned at its first reception (plan B.23), nil = unknown
 	onlyHome   bool     // its source is «Nur im Heimnetz» (8.6)
+	logo       string   // the version of its logo in the cache, "" = none (10.3, B.27)
 }
 
 // catalog is the snapshot of the channels the data path reads (K31-N-02); it is replaced as a
@@ -166,6 +167,9 @@ func (s *Service) reload(ctx context.Context) error {
 		} else if c.enabled {
 			hasProvider[c.login] = true
 		}
+		if row.LogoState == logoOK && row.LogoHash.Valid {
+			c.logo = row.LogoHash.String // the logo in the cache (10.3, B.27)
+		}
 		if row.Formats.Valid {
 			_ = json.Unmarshal([]byte(row.Formats.String), &c.formats) // the column holds a JSON array (CHECK)
 		}
@@ -175,10 +179,7 @@ func (s *Service) reload(ctx context.Context) error {
 			sp := specs[c.login]
 			next.order = append(next.order, c)
 			lc := model.LiveChannel{ID: c.id, Name: c.name, Number: c.number, Group: c.group,
-				Scarce: sp != nil && sp.capacity <= scarceSlots, Unplayable: c.unplayable}
-			if row.LogoState == logoOK && row.LogoHash.Valid {
-				lc.LogoVersion = row.LogoHash.String // the logo in the cache (10.3, B.27)
-			}
+				Scarce: sp != nil && sp.capacity <= scarceSlots, Unplayable: c.unplayable, LogoVersion: c.logo}
 			next.list = append(next.list, lc)
 		}
 	}

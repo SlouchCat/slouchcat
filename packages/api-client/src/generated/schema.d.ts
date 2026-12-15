@@ -7119,6 +7119,31 @@ export interface paths {
         patch: operations["updateLiveChannel"];
         trace?: never;
     };
+    "/admin/live/channels/{channelId}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The logo of any TV channel for the administration (binary, contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 section 11.6, the page «Streams»). Implemented as an
+         *     `http.Handler`; like `getLiveChannelLogo`, but without the rights of the active profile and
+         *     the place of the device: the administration sees the logo of every channel a viewer watches.
+         *     It only reads the cache and never reaches the provider; a channel without a logo in the cache
+         *     answers 404. `v` is `LiveViewer.logoVersion`; with it the answer is `Cache-Control: private,
+         *     max-age=31536000, immutable`.
+         */
+        get: operations["getAdminLiveChannelLogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/live/channels/{channelId}/epg": {
         parameters: {
             query?: never;
@@ -15568,6 +15593,12 @@ export interface components {
              * @enum {string}
              */
             form: "original" | "compatible" | "hls";
+            /**
+             * @description The version of the channel's logo in the cache, as `LiveChannel.logoVersion`
+             *     (`getAdminLiveChannelLogo?v=`); absent without a logo.
+             */
+            logoVersion?: string;
+            now?: components["schemas"]["LiveProgrammeBrief"];
         };
         LiveWarmChannel: {
             /** Format: int64 */
@@ -29528,6 +29559,35 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveAdminNotFound"];
             422: components["responses"]["LiveChannelInvalid"];
+        };
+    };
+    getAdminLiveChannelLogo: {
+        parameters: {
+            query?: {
+                /** @description The version of the logo (`LiveViewer.logoVersion`). */
+                v?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The logo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
         };
     };
     setLiveChannelEpg: {

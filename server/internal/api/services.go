@@ -775,6 +775,9 @@ type LiveService interface {
 	// ServeLogo answers getLiveChannelLogo from the cache; without a logo model.ErrNotFound, never a
 	// request to the provider (package 6).
 	ServeLogo(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64) error
+	// ServeAdminLogo answers getAdminLiveChannelLogo from the cache for any channel of the catalog;
+	// without a logo model.ErrNotFound.
+	ServeAdminLogo(w http.ResponseWriter, r *http.Request, channelID int64) error
 	// Guide answers getLiveGuide: the programmes per channel of ListChannels in the window;
 	// model.ErrNotFound without the right, *model.ValidationError on from and hours (package 6).
 	Guide(ctx context.Context, r *http.Request, session model.Session, window model.LiveGuideWindow) ([]model.LiveGuideChannel, error)

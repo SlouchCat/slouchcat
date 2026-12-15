@@ -5,11 +5,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/live/logo"
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
@@ -122,6 +125,83 @@ func TestStatusViewerDevice(t *testing.T) {
 		}
 		named.stop(t)
 		bare.stop(t)
+	})
+}
+
+// TestStatusViewerLogoAndNow is the tile of a viewer on the page «Streams»: the version of the
+// channel's logo and the programme now, as the channel list has them; a channel without a logo or
+// without a programme now has neither. The administration reads the logo of a channel its own
+// profile may not watch (getAdminLiveChannelLogo).
+func TestStatusViewerLogoAndNow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		cache := t.TempDir()
+		e := newEnv(t, false, WithCacheDir(cache))
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 3, 3, 1)
+		if _, err := e.db.Write.Exec(`UPDATE live_channels SET logo_state = 'ok', logo_hash = 'abc' WHERE id = ?`, ch[0]); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(filepath.Join(cache, logo.Dir(ch[0])), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(cache, logo.File(ch[0])), []byte("RIFF"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.s.reload(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		now := e.s.now()
+		running := model.LiveProgramme{Title: "Tagesschau", Start: now.Add(-10 * time.Minute), End: now.Add(5 * time.Minute)}
+		table := nowNext{
+			ch[0]: {running, {Title: "Wetter", Start: running.End, End: running.End.Add(5 * time.Minute)}},
+			ch[2]: {{Title: "Später", Start: now.Add(time.Hour), End: now.Add(2 * time.Hour)}}, // nothing runs now
+		}
+		e.s.nowNext.Store(&table)
+
+		var fs []*fetch
+		for i, id := range ch {
+			f := e.fetch(viewerSession(int64(1+i), 1, 10), id)
+			f.waitData(t)
+			fs = append(fs, f)
+		}
+		st, err := e.s.Status(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(st.Viewers) != 3 {
+			t.Fatalf("viewers: %+v", st.Viewers)
+		}
+		got := map[int64]model.LiveViewer{}
+		for _, v := range st.Viewers {
+			got[v.ChannelID] = v
+		}
+		if v := got[ch[0]]; v.LogoVersion != "abc" || v.Now == nil || v.Now.Title != "Tagesschau" ||
+			!v.Now.Start.Equal(running.Start) || !v.Now.End.Equal(running.End) {
+			t.Errorf("with logo and programme: %+v %+v", v, v.Now)
+		}
+		for _, id := range ch[1:] {
+			if v := got[id]; v.LogoVersion != "" || v.Now != nil {
+				t.Errorf("channel %d without logo and programme now: %+v %+v", id, v, v.Now)
+			}
+		}
+
+		// The administration reads the logo without the rights of a profile; a channel without a
+		// logo and an unknown channel answer 404.
+		rec := httptest.NewRecorder()
+		if err := e.s.ServeAdminLogo(rec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/live/channels/1/logo?v=abc", nil), ch[0]); err != nil ||
+			rec.Code != http.StatusOK || rec.Header().Get("ETag") != `"abc"` || !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
+			t.Errorf("admin logo: %d %v %v", rec.Code, rec.Header(), err)
+		}
+		for _, id := range []int64{ch[1], 9999} {
+			rec = httptest.NewRecorder()
+			if err := e.s.ServeAdminLogo(rec, httptest.NewRequest(http.MethodGet, "/api/v1/admin/live/channels/1/logo", nil), id); !isNotFound(err) || rec.Body.Len() != 0 {
+				t.Errorf("admin logo of %d: %v (%d bytes), want 404", id, err, rec.Body.Len())
+			}
+		}
+		for _, f := range fs {
+			f.stop(t)
+		}
 	})
 }
 
