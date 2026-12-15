@@ -54,3 +54,4 @@ output-options:
     - getLiveHlsInit
     - getLiveHlsSegment
     - getLiveChannelLogo
+    - getAdminLiveChannelLogo

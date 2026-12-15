@@ -13896,6 +13896,43 @@ paths:
         "422":
           $ref: "#/components/responses/LiveChannelInvalid"
 
+  /admin/live/channels/{channelId}/logo:
+    get:
+      operationId: getAdminLiveChannelLogo
+      summary: The logo of any TV channel for the administration (binary, contract 1.59.0)
+      description: |
+        Since contract 1.59.0 (concept 31 section 11.6, the page «Streams»). Implemented as an
+        `http.Handler`; like `getLiveChannelLogo`, but without the rights of the active profile and
+        the place of the device: the administration sees the logo of every channel a viewer watches.
+        It only reads the cache and never reaches the provider; a channel without a logo in the cache
+        answers 404. `v` is `LiveViewer.logoVersion`; with it the answer is `Cache-Control: private,
+        max-age=31536000, immutable`.
+      tags: [admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveChannelID"
+        - name: v
+          in: query
+          required: false
+          description: The version of the logo (`LiveViewer.logoVersion`).
+          schema:
+            type: string
+            maxLength: 64
+      responses:
+        "200":
+          description: The logo.
+          content:
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveAdminNotFound"
+
   /admin/live/channels/{channelId}/epg:
     put:
       operationId: setLiveChannelEpg
@@ -28157,6 +28194,14 @@ components:
           type: string
           enum: [original, compatible, hls]
           description: "`original` (the stream as received), `compatible` (converted MPEG-TS), `hls` (the browser)."
+        logoVersion:
+          type: string
+          maxLength: 64
+          description: |
+            The version of the channel's logo in the cache, as `LiveChannel.logoVersion`
+            (`getAdminLiveChannelLogo?v=`); absent without a logo.
+        now:
+          $ref: "#/components/schemas/LiveProgrammeBrief"
 
     LiveWarmChannel:
       type: object

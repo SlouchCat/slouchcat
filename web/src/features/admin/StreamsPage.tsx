@@ -25,7 +25,12 @@ import {
   type StreamFact,
   type StreamKind,
 } from '@/ui/aria';
-import { endLiveViewer, liveStatusQuery, type LiveViewer } from './livetv/queries';
+import {
+  adminLiveLogoUrl,
+  endLiveViewer,
+  liveStatusQuery,
+  type LiveViewer,
+} from './livetv/queries';
 import {
   radioRelaysQuery,
   STREAMS_POLL_MS,
@@ -509,12 +514,25 @@ function StreamsContent() {
         // The tile has no kind of its own for TV: it reads like the radio (live, a logo).
         kind="radio"
         kindLabel={t('admin.streams.kinds.tv')}
-        image={{ form: 'logo' }}
+        image={{ form: 'logo', src: adminLiveLogoUrl(viewer) }}
         mode={t(`admin.tv.overview.forms.${viewer.form}`)}
         modeTone={formTone[viewer.form]}
         profile={viewer.profileName}
         account=""
-        facts={[device(viewer.device === undefined ? undefined : { name: viewer.device })]}
+        facts={[
+          // The programme now, the first line under the channel; none without programme data.
+          ...(viewer.now
+            ? [
+                {
+                  key: 'programme',
+                  label: t('admin.streams.facts.programme'),
+                  value: viewer.now.title,
+                  icon: 'tv' as const,
+                },
+              ]
+            : []),
+          device(viewer.device === undefined ? undefined : { name: viewer.device }),
+        ]}
         progressLabel={t('admin.streams.progress', { title: viewer.channelName })}
         position={t('admin.streams.tv.live')}
         since={since(viewer.since)}

@@ -353,6 +353,58 @@ describe('admin streams (W-6)', () => {
     ).toBe(true);
   });
 
+  it('shows the channel logo and the programme now on a TV tile, neither without them', async () => {
+    mockApi(
+      routes(() => [], {
+        'GET /admin/live/status': () =>
+          json({
+            ...noLive,
+            viewers: [
+              {
+                id: 7,
+                channelId: 11,
+                channelName: 'Eins',
+                profileName: 'Lena',
+                since: '2026-12-11T08:00:00Z',
+                form: 'original',
+                logoVersion: 'a b',
+                now: {
+                  title: 'Tagesschau',
+                  start: '2026-12-11T08:00:00Z',
+                  end: '2026-12-11T08:15:00Z',
+                },
+              },
+              {
+                id: 8,
+                channelId: 12,
+                channelName: 'Zwei',
+                profileName: 'Marco',
+                since: '2026-12-11T08:00:00Z',
+                form: 'original',
+              },
+            ],
+          }),
+      }),
+    );
+    renderApp('/admin/streams');
+    const withBoth = (
+      await screen.findByRole('button', { name: 'Fernsehen von Lena beenden' })
+    ).closest('article')!;
+    // The logo comes through the administration's route, not the profile's.
+    const sources = [...withBoth.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+    expect(sources.length).toBeGreaterThan(0);
+    for (const src of sources) expect(src).toMatch(/\/admin\/live\/channels\/11\/logo\?v=a%20b$/);
+    expect(within(withBoth).getByText('Tagesschau')).toBeVisible();
+    expect(within(withBoth).getByText('Sendung')).toBeInTheDocument();
+
+    const without = screen
+      .getByRole('button', { name: 'Fernsehen von Marco beenden' })
+      .closest('article')!;
+    expect(without.querySelector('img')).toBeNull();
+    expect(without.querySelector('[data-initials]')).not.toBeNull(); // the placeholder stays
+    expect(within(without).queryByText('Sendung')).toBeNull();
+  });
+
   it('shows the error when stopping fails and keeps the tile', async () => {
     mockApi(
       routes(() => streams, {

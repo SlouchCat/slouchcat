@@ -1,6 +1,6 @@
 import type { components, paths } from '@slouchcat/api-client';
 import { queryOptions } from '@tanstack/react-query';
-import { api, request } from '@/api/client';
+import { api, apiUrl, request } from '@/api/client';
 
 // The TV administration (concept 31, 11.6; contract 1.59.0): the sources with their reception
 // slots, the channels of every source, the settings. An address never comes back; a source
@@ -231,6 +231,19 @@ export const liveStatusQuery = queryOptions({
   queryKey: [...liveTvKeys.all, 'status'],
   queryFn: ({ signal }): Promise<LiveStatus> => request(api.GET('/admin/live/status', { signal })),
 });
+
+/**
+ * The logo of a viewer's channel for the administration (`getAdminLiveChannelLogo`), whatever the
+ * profile of the administrator may watch; `v` makes it cacheable for good. Undefined without a logo.
+ */
+export const adminLiveLogoUrl = (
+  viewer: Pick<LiveViewer, 'channelId' | 'logoVersion'>,
+): string | undefined =>
+  viewer.logoVersion
+    ? apiUrl(
+        `/admin/live/channels/${viewer.channelId}/logo?v=${encodeURIComponent(viewer.logoVersion)}`,
+      )
+    : undefined;
 
 /** «Beenden»: the viewer's stream ends at once; its device may ask again. */
 export const endLiveViewer = (viewerId: number) =>

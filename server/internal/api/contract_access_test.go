@@ -553,6 +553,9 @@ var adminRegistry = map[string]adminCall{
 		body: `{}`, ownerStatus: http.StatusNotFound},
 	"checkLiveChannel": {contract: "POST /admin/live/channels/{channelId}/check", path: "/admin/live/channels/9999/check",
 		ownerStatus: http.StatusNotFound},
+	// An unknown channel has no logo (404 not_found), whatever the rights of the profile.
+	"getAdminLiveChannelLogo": {contract: "GET /admin/live/channels/{channelId}/logo", path: "/admin/live/channels/9999/logo",
+		ownerStatus: http.StatusNotFound},
 	"getLiveSettings": {contract: "GET /admin/live/settings", path: "/admin/live/settings", ownerStatus: http.StatusOK},
 	"updateLiveSettings": {contract: "PATCH /admin/live/settings", path: "/admin/live/settings",
 		body: `{"lingerSeconds":30}`, ownerStatus: http.StatusOK, fresh: true},
