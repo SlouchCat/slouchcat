@@ -1,4 +1,5 @@
 import type { APIRequestContext } from '@playwright/test';
+import { CSRF } from './catalog';
 import { expect, test } from './fixtures';
 import { expectFocusOn, expectNoFocusTrap, expectVisibleFocus, resetFocus } from './keyboard';
 import { addListFile, addToGroup, groupIdOf, mockPlaylist, removeSources } from './livetv';
@@ -276,11 +277,13 @@ test('the switching rules of 6.4: a held key and a scarce source @keyboard', asy
   }
 });
 
-// Pause and live (concept 31, 12.1, 12.2) by keyboard (rule 8), without a stream (B.32): with no
-// picture there is nothing to pause, so the pause button stays disabled and Space and `l` change
-// nothing, and they are the player's keys even on a focused button: Space on «Senderliste» does not
-// press it, while Enter still does. No lag and no pause state show at live. Pausing a running
-// picture, the lag, the full buffer and the jump to live are covered by playback.test.ts.
+// Pause and live (concept 31, 12.1; package 11: the pause over the server) by keyboard (rule 8),
+// without a stream (B.32): with no picture there is nothing to pause, so the pause button stays
+// disabled and Space and `l` change nothing, and they are the player's keys even on a focused
+// button: Space on «Senderliste» does not press it, while Enter still does. No lag and no pause
+// state show at live, and the server knows no pause of a player without a running request (404).
+// Pausing a running picture through the server, the lag it names, a refusal, the end of the store
+// and the jump to live are covered by playback.test.ts and engine.test.ts.
 test('Space and `l` are the keys of the pause, also on a focused button @keyboard', async ({
   page,
   owner,
@@ -307,6 +310,11 @@ test('Space and `l` are the keys of the pause, also on a focused button @keyboar
     await expect(page.getByText(/^−\d+:\d\d$/)).toHaveCount(0);
     await expect(page.getByText(/^Pausiert/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Zu Live' })).toHaveCount(0);
+    const pauseRequest = await owner.post(`/api/v1/live/channels/${eins.id}/pause`, {
+      headers: { ...CSRF, 'X-Slouchcat-Player': 'e2e-pause' },
+      data: { state: 'paused' },
+    });
+    expect(pauseRequest.status(), await pauseRequest.text()).toBe(404);
 
     // Enter still presses the focused button; Escape closes the list onto it.
     await page.keyboard.press('Enter');
