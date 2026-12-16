@@ -338,6 +338,30 @@ describe('LivePlayback', () => {
       expect(server.calls).toHaveLength(2);
     });
 
+    it('jumps to live between two attempts: the waiting attempt goes at once, at the edge', async () => {
+      const { fake, server, live, clock } = playing();
+      live.pause();
+      await clock.pass(10_000);
+      live.resume();
+      await clock.pass(0);
+      expect(isBehind(live.getState())).toBe(true);
+      // Behind live the request drops twice: the second attempt waits 0.5 s.
+      live.onFailure({ status: 503 });
+      await clock.pass(0);
+      expect(fake.loads.at(-1)).toBe('/hls/1 behind');
+      live.onFailure({ status: 503 });
+      const loads = fake.loads.length;
+      live.toLive();
+      expect(live.getState()).toMatchObject({ paused: false, behindMs: 0 });
+      await clock.pass(0);
+      // The server ended the pause first, then the attempt at the live edge.
+      expect(server.calls.at(-1)).toBe('1 live');
+      expect(fake.loads.slice(loads)).toEqual(['/hls/1']);
+      // The wait of the sequence does not load a second time.
+      await clock.pass(1_000);
+      expect(fake.loads.slice(loads)).toEqual(['/hls/1']);
+    });
+
     it('pauses only a running picture', () => {
       const fake = fakeEngine();
       const server = fakeServer();

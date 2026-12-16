@@ -254,11 +254,19 @@ export class LivePlayback {
 
   /**
    * `l` and «Zu Live»: ends the pause (`setLivePause live`), then a new request at the live edge;
-   * with `notice` the hint says why.
+   * with `notice` the hint says why. Between two attempts of the sequence (5.7) the waiting
+   * attempt goes at once and at the live edge, once the server ended the pause (else the new
+   * request of the player would go on from the pause store).
    */
   toLive(notice: LivePauseNotice | null = null): void {
     const { channelId } = this.state;
-    if (channelId === null || !this.engine || !this.open || !isBehind(this.state)) return;
+    if (channelId === null || !this.engine || !isBehind(this.state)) return;
+    const between = !this.open && this.wanted && this.retryTimer !== undefined;
+    if (!this.open && !between) return;
+    if (between) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = undefined;
+    }
     this.stopBeat();
     this.pauseLost = false;
     this.set({ ...this.state, ...atLive });
@@ -267,7 +275,9 @@ export class LivePlayback {
     const generation = this.generation;
     // The playlist is live once the server ended the pause; without an answer it ends by itself.
     const goLive = () => {
-      if (generation === this.generation && this.open) this.engine?.goLive(this.urlOf(channelId));
+      if (generation !== this.generation) return;
+      if (this.open) this.engine?.goLive(this.urlOf(channelId));
+      else if (between && this.wanted && this.retryTimer === undefined) this.request();
     };
     this.control(channelId, 'live').then(goLive, goLive);
   }
