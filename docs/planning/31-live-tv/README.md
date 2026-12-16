@@ -2011,9 +2011,11 @@ Höchstens 200 Schritte je Anfrage; unbekannte Kennungen ändern nichts.
 **Lesen von 25 000 Einträgen** [A, nicht gemessen]: Der Server liest die Einträge einer Quelle mit einer Abfrage
 über den Index `(source_id, …)` in kompakte Werte (Kennung, Gruppe, im Angebot, neu, fehlend, Präfix, Qualität,
 Ersatzsender, Logo in der Quelle, Programmkennung, Suchtext klein geschrieben). Er wendet die Schritte an und
-filtert, zählt und schneidet in **einem** Durchlauf in Go. Gerechnet sind das um 100 Byte je Eintrag, rund
-2,5 MB je Quelle. Diesen Stand hält der Server für die zuletzt gelesene Quelle im Speicher, mit `list_version`
-gekennzeichnet, bis eine andere Quelle gelesen wird, die Version sich ändert oder 10 Minuten nichts kommt; sonst
+filtert, zählt und schneidet in **einem** Durchlauf in Go. Gerechnet (nicht gemessen) sind das um 150 Byte je
+Eintrag mit Suchtext und Entwurf, rund 4 MB je Quelle. Diesen Stand hält der Server für die zuletzt gelesene Quelle
+im Speicher, mit `list_version` gekennzeichnet (dazu der geladene Katalog und ein Zähler der Schreibvorgänge der
+Senderliste, weil «Nicht mehr als neu zeigen» die Version nicht hebt), bis eine andere Quelle gelesen wird, die
+Version sich ändert oder 10 Minuten nichts kommt; sonst
 läse jede Seite beim Scrollen dieselben 25 000 Zeilen neu. Warum nicht alles in SQL: Die Zahlen je Filterwert
 «ohne die eigene Wahl» (wie `runFilter` im Mockup) bräuchten je Filter eine eigene Gruppierung über alle Zeilen,
 rund zwölf Abfragen je Seite, und der Entwurf steht ohnehin nicht in der Datenbank. Geblättert wird mit Versatz
