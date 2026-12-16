@@ -331,3 +331,28 @@ func TestGuideLoadProblem(t *testing.T) {
 		}
 	}
 }
+
+// TestGuideMappingKeepsAManualOneSetMeanwhile: a mapping by hand stored while a load matches is not
+// overwritten by the load's automatic mapping (13.3 rule 4).
+func TestGuideMappingKeepsAManualOneSetMeanwhile(t *testing.T) {
+	e, _, _, a := guideEnv(t)
+	a.set(guideURL, xmltvAround(time.Now()))
+	a.set(listAddress, "#EXTM3U url-tvg=\""+guideURL+"\"\n#EXTINF:-1 tvg-id=\"eins.de\",Eins\nhttp://198.51.100.7/1.ts\n")
+	list := e.createList("Liste", listAddress, model.LiveSourceInput{})
+	id := e.channelsOf(list.ID)["Eins"].id
+	var once sync.Once
+	e.s.mapRead = func() {
+		once.Do(func() {
+			if _, err := e.s.SetChannelEpg(context.Background(), id, model.LiveEpgMapping{}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	if err := e.s.LoadGuides(t.Context(), false); err != nil {
+		t.Fatal(err)
+	}
+	var mode string
+	if err := e.db.Read.QueryRow(`SELECT epg_mode FROM live_channels WHERE id = ?`, id).Scan(&mode); err != nil || mode != model.LiveEpgManual {
+		t.Fatalf("mode %q (%v), want the manual mapping", mode, err)
+	}
+}

@@ -68,6 +68,13 @@ ORDER BY number, id;
 -- name: SetLiveChannelEpgMapping :exec
 UPDATE live_channels SET epg_source_id = @epg_source_id, epg_channel_id = @epg_channel_id, epg_mode = @epg_mode WHERE id = @id;
 
+-- name: SetLiveChannelEpgMappingIfUnchanged :exec
+-- The automatic mapping of a load (13.3): only while the channel still has the mapping the load
+-- read, so a mapping by hand set meanwhile stays.
+UPDATE live_channels SET epg_source_id = @epg_source_id, epg_channel_id = @epg_channel_id, epg_mode = @epg_mode
+WHERE id = @id AND epg_mode = @was_mode AND epg_source_id IS sqlc.narg('was_source_id')
+  AND epg_channel_id IS sqlc.narg('was_channel_id');
+
 -- name: DeleteLiveProgrammesOf :exec
 DELETE FROM live_programmes WHERE source_id = @source_id AND epg_channel_id = @epg_channel_id;
 

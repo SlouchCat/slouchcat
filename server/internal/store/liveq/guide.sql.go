@@ -566,6 +566,37 @@ func (q *Queries) SetLiveChannelEpgMapping(ctx context.Context, arg SetLiveChann
 	return err
 }
 
+const setLiveChannelEpgMappingIfUnchanged = `-- name: SetLiveChannelEpgMappingIfUnchanged :exec
+UPDATE live_channels SET epg_source_id = ?1, epg_channel_id = ?2, epg_mode = ?3
+WHERE id = ?4 AND epg_mode = ?5 AND epg_source_id IS ?6
+  AND epg_channel_id IS ?7
+`
+
+type SetLiveChannelEpgMappingIfUnchangedParams struct {
+	EpgSourceID  sql.NullInt64
+	EpgChannelID sql.NullString
+	EpgMode      string
+	ID           int64
+	WasMode      string
+	WasSourceID  sql.NullInt64
+	WasChannelID sql.NullString
+}
+
+// The automatic mapping of a load (13.3): only while the channel still has the mapping the load
+// read, so a mapping by hand set meanwhile stays.
+func (q *Queries) SetLiveChannelEpgMappingIfUnchanged(ctx context.Context, arg SetLiveChannelEpgMappingIfUnchangedParams) error {
+	_, err := q.db.ExecContext(ctx, setLiveChannelEpgMappingIfUnchanged,
+		arg.EpgSourceID,
+		arg.EpgChannelID,
+		arg.EpgMode,
+		arg.ID,
+		arg.WasMode,
+		arg.WasSourceID,
+		arg.WasChannelID,
+	)
+	return err
+}
+
 const setLiveGuideAddress = `-- name: SetLiveGuideAddress :exec
 UPDATE live_sources
 SET address_enc = ?1, origin = ?2, fetch_etag = NULL, fetch_last_modified = NULL, updated_at = ?3
