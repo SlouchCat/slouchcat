@@ -27,14 +27,15 @@ const REFUSALS: readonly LivePauseRefusal[] = ['off', 'full', 'unusable', 'limit
 
 /**
  * A hint of the pause: the stored part played out (`toLive`), the server lost the pause
- * (`expired`), or it refused one, by its reason.
+ * (`expired`), it refused one by its reason (`refused.…`, the state of the pause store or the
+ * account), or the pause failed without such a reason (`failed`: the net, a 404, a 5xx).
  */
-export type LivePauseNotice = 'toLive' | 'expired' | `refused.${LivePauseRefusal}`;
+export type LivePauseNotice = 'toLive' | 'expired' | 'failed' | `refused.${LivePauseRefusal}`;
 
-/** Why the server refused a pause; `unusable` for anything without its reason (404, the net). */
-const refusalOf = (error: unknown): LivePauseRefusal => {
+/** Why a pause did not start: the server's reason, else `failed` (no word on the store). */
+const refusalOf = (error: unknown): LivePauseNotice => {
   const reason = isApiError(error, 409) ? error.problem?.reason : undefined;
-  return reason && REFUSALS.includes(reason) ? reason : 'unusable';
+  return reason && REFUSALS.includes(reason) ? `refused.${reason}` : 'failed';
 };
 
 export interface LivePlaybackState {
@@ -204,7 +205,7 @@ export class LivePlayback {
         }
         this.engine?.live();
         this.set({ ...this.state, ...atLive });
-        this.showNotice(`refused.${refusalOf(error)}`);
+        this.showNotice(refusalOf(error));
       },
     );
   }

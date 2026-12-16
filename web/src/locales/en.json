@@ -9286,6 +9286,7 @@
     },
     "pauseSourceLost": "The source was interrupted. The stored part plays to its end, then it continues live.",
     "pauseExpired": "The pause is lost. Continuing live.",
+    "pauseFailed": "The pause did not work. The picture stays live.",
     "audioTrack": "Audio track",
     "audioTrackNumber": "Audio track {{number}}",
     "tooManyRequests": "Too many requests. One moment, please.",

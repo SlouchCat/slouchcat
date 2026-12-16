@@ -288,12 +288,24 @@ describe('LivePlayback', () => {
       });
       await clock.pass(PAUSE_NOTICE_MS);
       expect(live.getState().notice).toBeNull();
-      // Without a reason (404, the net) it reads «nicht verfügbar».
-      server.answer = () => Promise.reject(new ApiError(404, null));
+      // Without a reason (404, the net, a 5xx) the pause failed: no word on the pause store.
+      for (const error of [
+        new ApiError(404, null),
+        new TypeError('offline'),
+        new ApiError(503, null),
+      ]) {
+        server.answer = () => Promise.reject(error);
+        live.pause();
+        await clock.pass(0);
+        expect(live.getState().notice).toBe('failed');
+        await clock.pass(PAUSE_NOTICE_MS);
+      }
+      // The store's own state still reads as its reason.
+      server.answer = () => refusal('unusable');
       live.pause();
       await clock.pass(0);
       expect(live.getState().notice).toBe('refused.unusable');
-      expect(server.calls).toEqual(['1 paused', '1 paused']);
+      expect(server.calls).toEqual(['1 paused', '1 paused', '1 paused', '1 paused', '1 paused']);
     });
 
     it('jumps to live with `l`: the server ends the pause, then a new request at the edge', async () => {

@@ -71,6 +71,8 @@ function pauseText(t: TFunction, state: LivePlaybackState): string | null {
       return t('liveTv.pauseToLive');
     case 'expired':
       return t('liveTv.pauseExpired');
+    case 'failed':
+      return t('liveTv.pauseFailed');
     case 'refused.off':
       return t('liveTv.pauseRefused.off');
     case 'refused.full':
