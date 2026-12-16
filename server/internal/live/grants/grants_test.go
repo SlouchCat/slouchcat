@@ -121,6 +121,11 @@ func TestCheckForm(t *testing.T) {
 		{group("rtp", "ff05::1:3", 5000, "eth0"), nil},
 		{group("udp", "224.0.0.251", 5353, "eth0"), ErrControlRange},
 		{group("udp", "239.255.255.250", 1900, "eth0"), ErrControlRange},
+		// IPv6 SSDP of site, organisation and global scope (security review K31, finding 8).
+		{group("udp", "ff05::c", 1900, "eth0"), ErrControlRange},
+		{group("udp", "ff08::c", 1900, "eth0"), ErrControlRange},
+		{group("udp", "ff0e::c", 1900, "eth0"), ErrControlRange},
+		{group("udp", "ff05::1:c", 5000, "eth0"), nil},
 		{group("udp", "ff02::fb", 5353, "eth0"), ErrControlRange},
 		{group("udp", "239.192.0.1", 80, "eth0"), ErrControlRange},
 		{group("udp", "10.0.0.5", 5000, "eth0"), ErrInvalid}, // unicast

@@ -107,6 +107,10 @@ func TestCompanionRefuses(t *testing.T) {
 		{j("224.0.0.251", 5353, "eth0"), CodeControlRange},
 		{j("224.0.0.1", 5000, "eth0"), CodeControlRange},
 		{j("239.255.255.250", 1900, "eth0"), CodeControlRange},
+		// IPv6 SSDP of site, organisation and global scope (security review K31, finding 8).
+		{j("ff05::c", 1900, "eth0"), CodeControlRange},
+		{j("ff08::c", 1900, "eth0"), CodeControlRange},
+		{j("ff0e::c", 1900, "eth0"), CodeControlRange},
 		{j("ff02::fb", 5353, "eth0"), CodeControlRange},
 		{j("ff01::1", 5000, "eth0"), CodeControlRange},
 		{j("239.192.0.1", 80, "eth0"), CodePort},

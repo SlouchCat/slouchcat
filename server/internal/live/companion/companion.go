@@ -93,6 +93,19 @@ func (e *RefusedError) Error() string { return "multicast companion refused: " +
 // ssdp is the group of SSDP/UPnP discovery.
 var ssdp = netip.MustParseAddr("239.255.255.250")
 
+// isSSDP reports whether g is a group of SSDP/UPnP discovery: 239.255.255.250, or the IPv6 group
+// id ::c in any scope (ff02::c, ff05::c, ff08::c, ff0e::c; security review K31).
+func isSSDP(g netip.Addr) bool {
+	if g == ssdp {
+		return true
+	}
+	if !g.Is6() || g.Is4In6() {
+		return false
+	}
+	b := g.As16()
+	return b[0] == 0xff && b[15] == 0x0c && [13]byte(b[2:15]) == [13]byte{}
+}
+
 // checkJoin applies the companion's own rules to j and returns the code of the first one it
 // breaks, "" when it may join.
 func checkJoin(j Join) string {
@@ -100,7 +113,7 @@ func checkJoin(j Join) string {
 	switch {
 	case !g.IsValid() || g.Is4In6() || !g.IsMulticast():
 		return CodeNotMulticast
-	case g.IsLinkLocalMulticast() || g.IsInterfaceLocalMulticast() || g == ssdp:
+	case g.IsLinkLocalMulticast() || g.IsInterfaceLocalMulticast() || isSSDP(g):
 		return CodeControlRange
 	case j.Port < MinPort:
 		return CodePort
