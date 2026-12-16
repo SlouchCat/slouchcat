@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -762,5 +763,50 @@ func TestPauseBrowserStepBack(t *testing.T) {
 				t.Fatalf("segment %s after the one behind it: %v", n, err)
 			}
 		}
+	})
+}
+
+// TestPausePaceOnServiceClock (D4): the real-time pace of a stream behind live runs on the clock
+// of the service, like every other time of the pause: while that clock stands, nothing beyond
+// the lead is sent.
+func TestPausePaceOnServiceClock(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), "live-pause")
+		st := pause.Open(pause.Config{Dir: dir, ConfigDir: filepath.Join(t.TempDir(), "config"), Budget: 1 << 30, Log: discardLog()}, nil)
+		t.Cleanup(func() { _ = st.Close() })
+		e := newEnv(t, false, WithPauseStore(st, nil))
+		var stand atomic.Pointer[time.Time]
+		e.s.now = func() time.Time {
+			if at := stand.Load(); at != nil {
+				return *at
+			}
+			return time.Now()
+		}
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 3, 2, 1)[0]
+		viewer := viewerSession(1, 1, 10)
+		f := e.fetch(viewer, ch, playerHeader, "phone")
+		f.waitData(t)
+		if _, err := e.setPause(viewer, ch, "phone", model.LivePausePaused); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(10 * time.Second)
+		if _, err := e.setPause(viewer, ch, "phone", model.LivePausePlaying); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Second)
+		settle()
+		at := time.Now()
+		stand.Store(&at)
+		time.Sleep(pauseLead + time.Second) // the lead is used up
+		settle()
+		before := len(esPackets(t, f.d.bytes()))
+		time.Sleep(5 * time.Second)
+		settle()
+		if after := len(esPackets(t, f.d.bytes())); after != before {
+			t.Fatalf("%d packets of the stream while the clock of the service stood", after-before)
+		}
+		f.stop(t)
 	})
 }

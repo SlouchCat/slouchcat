@@ -888,7 +888,7 @@ func (s *Service) readSpool(p *livePause, rd *pauseReader, buf []byte) (int, tim
 		p.sp.DropFront(idx) // the access point before the position stays for D5 (keepFrom)
 		return 0, 0, nil
 	}
-	now := time.Now()
+	now := s.now()
 	if !rd.anchored {
 		// The pace runs from where the device played last, not from what it got ahead (D4).
 		p.mu.Lock()
