@@ -94,6 +94,9 @@ type ring struct {
 	// reaches the newest packet, after feedHoldMax, or with its generation; the byte bound wins.
 	// Afterwards a conversion slower than real time falls out at the span, as a viewer does.
 	feeds map[*viewer]feedHold
+	// genReason says why the current generation began (reconnect, format_change, clock_jump; ""
+	// for the first or another), for the log line of a conversion that restarts.
+	genReason string
 }
 
 // feedHold is the hold of one starting input: its generation and when it began.

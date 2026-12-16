@@ -3,13 +3,16 @@ package live
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/compat"
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
+	"github.com/slouchcat/slouchcat/server/internal/logging"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
 )
@@ -83,7 +86,8 @@ func (p exitErrProc) Close() error {
 
 // TestConversionNewGenerationIsNoCrash (5.5): a new generation of the channel restarts the
 // conversion's process and counts no crash, however the process ended; more of them than
-// compat.MaxRestarts within a minute leave the conversion running.
+// compat.MaxRestarts within a minute leave the conversion running. Each restart logs its reason,
+// and the fetch the server ended logs why at debug level.
 func TestConversionNewGenerationIsNoCrash(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		run := &fakeRunner{}
@@ -92,6 +96,8 @@ func TestConversionNewGenerationIsNoCrash(t *testing.T) {
 			return exitErrProc{p.(*echoProc)}, nil //nolint:forcetypeassert // the fake runner starts echo processes
 		}
 		e := newEnv(t, false, WithCompat(start))
+		var out syncBuffer
+		e.s.log = slog.New(logging.NewRedactingHandler(slog.NewJSONHandler(&out, &slog.HandlerOptions{Level: slog.LevelDebug})))
 		e.sound = livetest.TypeMP2
 		e.start()
 		e.feed()
@@ -105,7 +111,7 @@ func TestConversionNewGenerationIsNoCrash(t *testing.T) {
 		rc := e.s.recs[ch]
 		e.s.mu.Unlock()
 		for range compat.MaxRestarts + 1 {
-			rc.newGeneration()
+			rc.newGenerationFor("reconnect")
 			time.Sleep(2 * time.Second) // the next access point, the next process
 			settle()
 		}
@@ -114,6 +120,26 @@ func TestConversionNewGenerationIsNoCrash(t *testing.T) {
 		e.s.mu.Unlock()
 		if n := run.starts(); running != 1 || pr != problemNone || n != compat.MaxRestarts+2 {
 			t.Fatalf("after %d new generations: %d conversions, problem %q, %d processes", compat.MaxRestarts+1, running, pr, n)
+		}
+		logged := out.String()
+		restarts := receptionLines(t, logged, "live conversion restarted")
+		if len(restarts) != compat.MaxRestarts+1 || strings.Contains(logged, "live conversion crashed") {
+			t.Fatalf("%d restart lines, want %d, no crash:\n%s", len(restarts), compat.MaxRestarts+1, logged)
+		}
+		for _, l := range restarts {
+			if l["channel_id"] != float64(ch) || l["form"] != "compatible" || l["reason"] != "reconnect" {
+				t.Fatalf("restart line %v", l)
+			}
+		}
+		forms := map[string]bool{}
+		for _, l := range receptionLines(t, logged, "live fetch ended by the server") {
+			if l["channel_id"] != float64(ch) || l["reason"] != "new_generation" {
+				t.Fatalf("line of an ended fetch %v", l)
+			}
+			forms[l["form"].(string)] = true //nolint:forcetypeassert // the line names its form
+		}
+		if !forms["original"] || !forms["compatible"] {
+			t.Fatalf("ended fetches of the forms %v, want both:\n%s", forms, logged)
 		}
 		orig.stop(t)
 	})

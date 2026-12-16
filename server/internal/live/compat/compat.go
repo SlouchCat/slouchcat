@@ -116,6 +116,10 @@ type Conversion struct {
 	grew      chan struct{} // closed and replaced whenever a segment enters the window (From)
 	// onCrash, if not nil, gets the exit error of every process that crashed (OnCrash).
 	onCrash func(error)
+	// onNewGeneration, if not nil, gets the input's error of every restart after a new generation
+	// (OnNewGeneration); newGen is that error of the generation that just ended.
+	onNewGeneration func(error)
+	newGen          error
 }
 
 // New returns the conversion of one channel; Start runs it. now is the clock of the restart limit
@@ -137,6 +141,10 @@ func (c *Conversion) Start() { go c.run() }
 // status with the tail of its error output (transcode.LiveCompat.Close). This package does not log;
 // package live logs it through the scrubber of the source. Call it before Start.
 func (c *Conversion) OnCrash(f func(error)) { c.onCrash = f }
+
+// OnNewGeneration sets f to get the input's error (wrapping ErrNewGeneration) whenever the process
+// restarts because the channel started a new generation. Call it before Start.
+func (c *Conversion) OnNewGeneration(f func(error)) { c.onNewGeneration = f }
 
 // Ready is closed when the first segment is in the window.
 func (c *Conversion) Ready() <-chan struct{} { return c.ready }
@@ -192,9 +200,12 @@ func (c *Conversion) run() {
 			return
 		}
 		c.mu.Lock()
-		asked := c.restart
-		c.restart = false
+		asked, newGen := c.restart, c.newGen
+		c.restart, c.newGen = false, nil
 		c.mu.Unlock()
+		if newGen != nil && c.onNewGeneration != nil {
+			c.onNewGeneration(newGen)
+		}
 		if asked || clean && segments > 0 {
 			continue
 		}
@@ -282,7 +293,7 @@ func (c *Conversion) generation() (clean bool, segments int, exitErr error) {
 	if errors.Is(inErr, ErrNewGeneration) {
 		// Also a process that had not written its first segment yet, or that ends with an error
 		// because its input stopped early (ffmpeg before the first sound frame), is no crash.
-		c.restart = true
+		c.restart, c.newGen = true, inErr
 	}
 	c.mu.Unlock()
 	return errors.Is(nextErr, io.EOF) && closeErr == nil, segments, closeErr

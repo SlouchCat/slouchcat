@@ -3,7 +3,6 @@ package live
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"sync"
 	"time"
@@ -204,6 +203,9 @@ func (s *Service) startConversionLocked(ch *channel, pic picture) *conversion {
 		// the scrubber of the source (K31-S-01).
 		log.Warn("live conversion crashed", "err", sc.text(err.Error()))
 	})
+	cv.c.OnNewGeneration(func(err error) {
+		log.Info("live conversion restarted", "reason", generationReason(err))
+	})
 	cv.rc = newReception(nil, log, sc.text, func(pr problem) {
 		s.mu.Lock()
 		if s.convs[key] == cv {
@@ -394,6 +396,23 @@ func (s *Service) conversionInput(id int64) compat.Input {
 	}
 }
 
+// newGenerationError is the end of a conversion's input at a new generation of its channel, with
+// the reason the ring recorded ("" when not known).
+type newGenerationError struct{ reason string }
+
+func (e *newGenerationError) Error() string { return compat.ErrNewGeneration.Error() + ": " + e.reason }
+func (e *newGenerationError) Unwrap() error { return compat.ErrNewGeneration }
+
+// generationReason returns the reason of a new generation for the log, "new_generation" when not
+// known.
+func generationReason(err error) string {
+	var ge *newGenerationError
+	if errors.As(err, &ge) && ge.reason != "" {
+		return ge.reason
+	}
+	return "new_generation"
+}
+
 // ringInput reads the channel data of a viewer (no keep-alive packets) for a conversion process.
 // Close ends a Read that waits.
 type ringInput struct {
@@ -419,7 +438,10 @@ func (in *ringInput) Read(p []byte) (int, error) {
 		}
 		n, data, err := in.v.read(in.ctx, in.buf)
 		if errors.Is(err, errGeneration) {
-			return 0, fmt.Errorf("%w: %w", compat.ErrNewGeneration, err) // no crash (5.5)
+			in.v.r.mu.RLock()
+			reason := in.v.r.genReason
+			in.v.r.mu.RUnlock()
+			return 0, &newGenerationError{reason: reason} // no crash (5.5)
 		}
 		if err != nil {
 			return 0, err
