@@ -560,6 +560,16 @@ class LiveTvScreenTest {
         compose.onNodeWithContentDescription(s(R.string.liveTv_resume)).assertExists()
     }
 
+    /** N2: another app took the sound: the picture stands without a pause, «Fortsetzen» plays it on. */
+    @Test @Config(qualifiers = PHONE)
+    fun aPictureTheSystemSilencedOffersToPlayOn() {
+        show(readyUi(playing = false).let { it.copy(live = it.live.copy(silenced = true)) })
+        assertTrue(none(s(R.string.liveTv_paused)))
+        compose.assertEveryControlLabelledAndTappable()
+        compose.onNodeWithContentDescription(s(R.string.liveTv_resume)).performClick()
+        assertEquals(listOf("playPause"), events.calls)
+    }
+
     /** Over a message there is nothing to pause. */
     @Test @Config(qualifiers = PHONE)
     fun aMessageOffersNoPause() {

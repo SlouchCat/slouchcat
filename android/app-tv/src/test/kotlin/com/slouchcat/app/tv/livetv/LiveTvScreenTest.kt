@@ -390,6 +390,32 @@ class LiveTvScreenTest {
         remote.assertFocused("Das Erste")
     }
 
+    /** N2: another app took the sound: Play plays the picture on live, Pause leaves it standing; the server is asked for nothing. */
+    @Test
+    fun aPictureTheSystemSilencedPlaysOnWithoutAPauseOnTheServer() {
+        open()
+        openTv()
+        player.picture()
+        idle(FRAME)
+        player.pause(true)
+        idle(FRAME)
+        remote.press(Key.MediaPause)
+        idle(FRAME)
+        remote.press(Key.MediaPlay)
+        idle(FRAME)
+        assertEquals(listOf("open", "resume"), player.calls)
+        assertTrue(server.calls.isEmpty())
+        assertTrue(!shows(s(R.string.liveTv_paused)))
+        // Silenced once more, Play/Pause plays it on as well.
+        player.pause(true)
+        idle(FRAME)
+        remote.press(Key.MediaPlayPause)
+        idle(FRAME)
+        assertEquals(listOf("open", "resume", "resume"), player.calls)
+        assertTrue(server.calls.isEmpty())
+        pages.waitFor(s(R.string.liveTv_live))
+    }
+
     @Test
     fun aRefusedPauseSaysWhyAndThePicturePlaysOnLive() {
         server.answer = { LivePauseAnswer.Refused(LivePauseRefusal.Limit) }

@@ -285,12 +285,13 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
                         events.onPlayPause()
                         true
                     }
+                    // A picture the system silenced plays on with Play, and Pause leaves it standing.
                     Key.MediaPause -> {
-                        if (!live.paused) events.onPlayPause()
+                        if (!live.paused && !live.silenced) events.onPlayPause()
                         true
                     }
                     Key.MediaPlay -> {
-                        if (live.paused) events.onPlayPause()
+                        if (live.paused || live.silenced) events.onPlayPause()
                         true
                     }
                     Key.MediaFastForward -> {

@@ -537,6 +537,49 @@ class LiveTvControllerTest {
         assertTrue(live.state.value.playing)
     }
 
+    /**
+     * N2: another app took the sound for good (Media3 turns `playWhenReady` off): the picture stands
+     * silenced, Play/Pause plays it on live and asks the server for nothing; a pause pressed later
+     * is a pause again. The sound that comes back by itself (a short loss) plays on as before.
+     */
+    @Test
+    fun aPictureTheSystemSilencedPlaysOnLiveWithoutAskingTheServerForAPause() = runTest {
+        val player = FakeLiveTvPlayer()
+        val server = FakeLivePauseCalls()
+        val live = LiveTvController(backgroundScope, player, { id -> "http://server.test/api/v1/live/channels/$id/stream" }, clock = { testScheduler.currentTime }, pauses = server)
+        runCurrent()
+        live.start(channel)
+        player.answered(0)
+        player.picture()
+        runCurrent()
+        player.pause(true)
+        runCurrent()
+        assertTrue(live.state.value.silenced)
+        assertFalse(live.state.value.paused)
+        assertFalse(live.state.value.playing)
+        live.togglePause()
+        runCurrent()
+        assertEquals(listOf("open", "resume"), player.calls)
+        assertTrue(server.calls.isEmpty())
+        assertTrue(live.state.value.playing)
+        assertFalse(live.state.value.silenced)
+        assertFalse(live.state.value.paused)
+        // A short loss: the sound comes back by itself, nothing is asked.
+        player.pause(true)
+        runCurrent()
+        player.pause(false)
+        runCurrent()
+        assertTrue(live.state.value.playing)
+        assertFalse(live.state.value.silenced)
+        assertTrue(server.calls.isEmpty())
+        // Pause pressed now is a pause of the server.
+        live.togglePause()
+        runCurrent()
+        assertEquals(listOf(channel to LivePauseWish.Paused), server.calls)
+        assertTrue(live.state.value.paused)
+        assertFalse(live.state.value.silenced)
+    }
+
     @Test
     fun aLateEventOfAnOldRequestChangesNothing() = runTest {
         val player = FakeLiveTvPlayer()

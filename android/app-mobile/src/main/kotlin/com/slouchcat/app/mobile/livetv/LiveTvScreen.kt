@@ -507,18 +507,19 @@ private fun LiveTopRow(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel) -
 }
 
 /**
- * The middle row: the previous channel, «Pause»/«Fortsetzen» (only over a picture that plays or
- * is paused; while it loads the spinner stands there), the next channel.
+ * The middle row: the previous channel, «Pause»/«Fortsetzen» (only over a picture that plays, is
+ * paused or that the system silenced; while it loads the spinner stands there), the next channel.
  */
 @Composable
 private fun Centre(ui: LiveTvUi, events: LiveTvEvents, loading: Boolean) {
     val live = ui.live
+    val standing = live.paused || live.silenced
     TransportButton(SlouchcatIcon.Prev, stringResource(R.string.liveTv_previousChannel), { events.onStep(-1) })
     when {
-        live.playing || live.paused -> PlayPause(
-            playing = !live.paused,
+        live.playing || standing -> PlayPause(
+            playing = !standing,
             onClick = events::onPlayPause,
-            label = stringResource(if (live.paused) R.string.liveTv_resume else R.string.liveTv_pause),
+            label = stringResource(if (standing) R.string.liveTv_resume else R.string.liveTv_pause),
         )
         // A fixed slot: the words go to the bottom of the frame, so the channel buttons keep their size at any font.
         loading -> Box(Modifier.size(PLAY_SIZE), contentAlignment = Alignment.Center) {
