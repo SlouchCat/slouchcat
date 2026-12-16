@@ -303,7 +303,7 @@ func (rc *reception) attachFeed() (*viewer, bool) {
 	if rc.viewers == rc.feeds && rc.idleSince.IsZero() {
 		rc.idleSince = time.Now()
 	}
-	rc.stopRejoinLocked()
+	// A running linger goes on: a conversion keeps no reception warm beyond it (7.2).
 	return &viewer{r: rc.ring, release: rc.detachFeed}, true
 }
 
@@ -324,11 +324,10 @@ func (rc *reception) drop(byServer, feed bool) {
 	case idle:
 		rc.idleLocked(byServer)
 	case !feed && rc.viewers == rc.feeds && !rc.ending:
-		// Only conversions read it on: it runs on for them but is without a viewer from now (7.2).
+		// Only conversions read it on: it is without a viewer from now, and its linger starts now
+		// (7.2), not again when the conversions went.
 		idle = true
-		if rc.idleSince.IsZero() {
-			rc.idleSince = time.Now()
-		}
+		rc.idleLocked(byServer)
 	}
 	onIdle := rc.onIdle
 	rc.mu.Unlock()
@@ -388,13 +387,17 @@ func (rc *reception) setKept(on bool) {
 
 // idleLocked decides what a reception without a viewer does (7.2): kept warm or held by a
 // neighbour it runs on; otherwise it lingers for linger (after a fetch the server ended at least
-// rejoinWait, so the device can come back) and then ends, or it ends at once.
+// rejoinWait, so the device can come back) and then ends, or it ends at once. The inputs of
+// conversions (attachFeed) do not hold it beyond the linger.
 func (rc *reception) idleLocked(byServer bool) {
 	if rc.idleSince.IsZero() {
 		rc.idleSince = time.Now()
 	}
 	if rc.kept || rc.holds > 0 {
 		return
+	}
+	if rc.rejoin != nil {
+		return // the linger runs since the last viewer left; only conversions read on meanwhile
 	}
 	wait := rc.linger
 	if byServer {
@@ -408,7 +411,7 @@ func (rc *reception) idleLocked(byServer bool) {
 	rc.rejoin = time.AfterFunc(wait, func() {
 		rc.mu.Lock()
 		defer rc.mu.Unlock()
-		if rc.viewers == 0 && rc.holds == 0 && !rc.kept {
+		if rc.viewers == rc.feeds && rc.holds == 0 && !rc.kept {
 			rc.stopLocked(endIdle)
 		}
 	})

@@ -145,3 +145,34 @@ func TestLimitRefusalsInARow(t *testing.T) {
 		}
 	})
 }
+
+// TestLingerWithOnlyConversions (7.2): when the last viewer of a reception leaves and only the
+// input of a conversion reads on, the linger starts then, not again when the conversion goes: the
+// slot of the source is held one linger, not two. A conversion that opens its input anew meanwhile
+// (a new generation) does not start the linger over.
+func TestLingerWithOnlyConversions(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rc := newReception(func(ctx context.Context) (io.ReadCloser, error) {
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}, discardLog(), noScrub, nil)
+		rc.linger = 10 * time.Second
+		v, _ := rc.attach()
+		feed, _ := rc.attachFeed()
+		v.close()
+		time.Sleep(5 * time.Second)
+		feed.close()
+		feed, _ = rc.attachFeed() // the conversion's next process
+		time.Sleep(4 * time.Second)
+		synctest.Wait()
+		if rc.isEnding() {
+			t.Fatal("ended before the linger")
+		}
+		time.Sleep(time.Second)
+		synctest.Wait()
+		if !rc.isEnding() {
+			t.Fatal("runs on for the conversion after the linger since the last viewer")
+		}
+		feed.close()
+	})
+}
