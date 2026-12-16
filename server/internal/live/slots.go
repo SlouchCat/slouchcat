@@ -44,6 +44,7 @@ type slots struct {
 	started time.Time
 	// learned, if not nil, stores a lock time the login learned (in the sources of the login).
 	learned func(key loginKey, lock time.Duration)
+	storeMu sync.Mutex // one store of a learned lock at a time (store)
 
 	mu     sync.Mutex
 	logins map[loginKey]*loginSlots
@@ -223,16 +224,20 @@ func (s *slots) setup(ctx context.Context, k loginKey) (func(refusedByLimit bool
 	}
 	return func(refusedByLimit bool) {
 		if refusedByLimit {
-			s.learn(k, l)
+			s.learn(l)
 		}
 		leave()
+		if refusedByLimit {
+			s.store(k) // after leave: the queue does not wait for the database
+		}
 	}, nil
 }
 
 // learn doubles the lock time of a login after a refusal for its limit (first lockFirst, at most
-// lockMax) and stores it.
-func (s *slots) learn(k loginKey, l *loginSlots) {
+// lockMax); the next setup waits for it from now.
+func (s *slots) learn(l *loginSlots) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	switch {
 	case l.lock <= 0:
 		l.lock = lockFirst
@@ -240,11 +245,17 @@ func (s *slots) learn(k loginKey, l *loginSlots) {
 		l.lock = min(2*l.lock, lockMax)
 	}
 	l.lastFree = time.Now()
-	lock, learned := l.lock, s.learned
-	s.mu.Unlock()
-	if learned != nil {
-		learned(k, lock)
+}
+
+// store hands the current lock time of a login to learned. Stores run one at a time and each
+// hands the value of its moment, so the last one stored is the current one.
+func (s *slots) store(k loginKey) {
+	if s.learned == nil {
+		return
 	}
+	s.storeMu.Lock()
+	defer s.storeMu.Unlock()
+	s.learned(k, s.lockOf(k))
 }
 
 // inUse returns the slots taken in total.

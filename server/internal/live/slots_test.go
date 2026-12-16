@@ -418,3 +418,35 @@ func TestLockTimeLongerThanColdStart(t *testing.T) {
 		}
 	})
 }
+
+// TestLockStoredOutsideTheQueue: storing a learned lock time in the database does not hold the
+// setups of the login that wait in the queue; they wait only for the lock time itself.
+func TestLockStoredOutsideTheQueue(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sl := newSlots()
+		key := loginKey("198.51.100.7:80|u")
+		sl.configure(map[loginKey]*loginSpec{key: {capacity: 2, limited: true}})
+		storing := make(chan struct{})
+		sl.learned = func(loginKey, time.Duration) { <-storing } // a slow database
+		refuse := gated(sl, key, func(context.Context) (io.ReadCloser, error) {
+			return nil, &source.StatusError{Code: 509}
+		}, nil)
+		go func() { _, _ = refuse(t.Context()) }()
+		synctest.Wait()
+		var next atomic.Bool
+		go func() {
+			done, err := sl.setup(t.Context(), key)
+			if err == nil {
+				next.Store(true)
+				done(false)
+			}
+		}()
+		time.Sleep(lockFirst)
+		synctest.Wait()
+		if !next.Load() {
+			t.Error("the next setup waited for the database")
+		}
+		close(storing)
+		synctest.Wait()
+	})
+}
