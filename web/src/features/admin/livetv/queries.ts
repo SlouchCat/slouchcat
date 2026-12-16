@@ -1,5 +1,5 @@
 import type { components, paths } from '@slouchcat/api-client';
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { api, apiUrl, request } from '@/api/client';
 
@@ -22,6 +22,20 @@ export type LiveChannelFilter = NonNullable<
 export type LiveChannelFilterKind = NonNullable<LiveChannelFilter['filter']>;
 
 export const liveTvKeys = { all: ['admin', 'live'] as const };
+
+/** The viewer's queries of live TV (channel list, guide; features/livetv/queries.ts). */
+const viewerLiveKey = ['live'] as const;
+
+/**
+ * Refreshes after a change in the TV administration: its own lists and the viewer's channel list
+ * and guide, which would otherwise keep what they had for up to a minute (staleTime). Every
+ * mutation of the administration refreshes through here.
+ */
+export const invalidateLiveTv = (queryClient: QueryClient): Promise<void> =>
+  Promise.all([
+    queryClient.invalidateQueries({ queryKey: liveTvKeys.all }),
+    queryClient.invalidateQueries({ queryKey: viewerLiveKey }),
+  ]).then(() => undefined);
 
 export const liveSourcesQuery = queryOptions({
   queryKey: [...liveTvKeys.all, 'sources'],

@@ -8,7 +8,7 @@ import styles from './LiveTv.module.css';
 import {
   liveChannelsCause,
   liveChannelsFailure,
-  liveTvKeys,
+  invalidateLiveTv,
   updateLiveChannels,
   type LiveAdminGroup,
 } from './queries';
@@ -40,7 +40,7 @@ export function BulkGroupDialog({ action, ids, groups, onClose, onDone }: BulkGr
       ),
     onSuccess: onDone,
     // Parts stored before a refusal show at once (updateLiveChannels); onDone refreshes otherwise.
-    onError: () => queryClient.invalidateQueries({ queryKey: liveTvKeys.all }),
+    onError: () => invalidateLiveTv(queryClient),
   });
   const errors = save.error ? formErrors(t, liveChannelsCause(save.error)) : null;
   const refusal = errors?.form ?? Object.values(errors?.fields ?? {})[0];

@@ -21,7 +21,7 @@ import {
   LIVE_STATUS_POLL_MS,
   endLiveViewer,
   liveStatusQuery,
-  liveTvKeys,
+  invalidateLiveTv,
   type LiveStatusProblem,
   type LiveStatusSource,
   type LiveViewer,
@@ -89,7 +89,7 @@ export function OverviewTab({ titleRef, onMessage, onShowGrants }: OverviewTabPr
       onMessage(
         t('admin.tv.overview.ended', { profile: viewer.profileName, channel: viewer.channelName }),
       );
-      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      await invalidateLiveTv(queryClient);
       await refocus();
     },
   });

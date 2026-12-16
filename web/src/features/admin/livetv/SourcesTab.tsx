@@ -21,7 +21,7 @@ import {
   deleteLiveSource,
   liveGrantsQuery,
   liveSourcesQuery,
-  liveTvKeys,
+  invalidateLiveTv,
   refreshLiveSource,
   updateLiveSourceFile,
   type LiveSource,
@@ -109,7 +109,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
         setRefused(null);
         onMessage(syncMessage(t, request.source.name, result));
       }
-      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      await invalidateLiveTv(queryClient);
       // «Trotzdem übernehmen» goes with its notice.
       const signal = unmounted.current?.signal;
       await afterRender(signal);
@@ -124,7 +124,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
     mutationFn: (source: LiveSource) => deleteLiveSource(source.id),
     onSuccess: async (_data, source) => {
       onMessage(t('admin.tv.remove.done', { name: source.name }));
-      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      await invalidateLiveTv(queryClient);
       const signal = unmounted.current?.signal;
       await afterDialogsClosed(signal);
       if (!signal?.aborted) focusTitleIfLost(titleRef);

@@ -6,6 +6,7 @@ import { json, mockApi, problem, type Call } from '@/test/api';
 import { BulkGroupDialog } from './BulkGroupDialog';
 import {
   LIVE_CHANNELS_PER_REQUEST,
+  invalidateLiveTv,
   LiveChannelsPartlyStored,
   liveTvKeys,
   updateLiveChannels,
@@ -106,7 +107,25 @@ describe('BulkGroupDialog with more than one part', () => {
     expect(await screen.findByText(/10000 von 12000 Sendern sind schon übernommen/)).toBeVisible();
     expect(calls).toHaveLength(3);
     expect(onDone).not.toHaveBeenCalled();
-    expect(invalidate).toHaveBeenCalledTimes(1);
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: liveTvKeys.all });
+    // The administration's lists and the viewer's channel list and guide (W9).
+    expect(invalidate.mock.calls).toEqual([
+      [{ queryKey: liveTvKeys.all }],
+      [{ queryKey: ['live'] }],
+    ]);
+  });
+});
+
+describe('invalidateLiveTv', () => {
+  it("refreshes the viewer's channel list and guide with the administration's lists", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(['live', 'channels'], { channels: [], groups: [] });
+    queryClient.setQueryData(['live', 'guide', 0, 6], { channels: [] });
+    queryClient.setQueryData([...liveTvKeys.all, 'sources'], []);
+    queryClient.setQueryData(['library'], []);
+    await invalidateLiveTv(queryClient);
+    expect(queryClient.getQueryState(['live', 'channels'])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(['live', 'guide', 0, 6])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState([...liveTvKeys.all, 'sources'])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(['library'])?.isInvalidated).toBe(false);
   });
 });

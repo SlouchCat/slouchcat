@@ -29,7 +29,7 @@ import styles from './LiveTv.module.css';
 import {
   deleteLiveGroup,
   liveGroupsQuery,
-  liveTvKeys,
+  invalidateLiveTv,
   setLiveGroupOrder,
   updateLiveGroup,
   type LiveAdminGroup,
@@ -111,7 +111,7 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
         t(hidden ? 'admin.tv.groups.hiddenOn' : 'admin.tv.groups.hiddenOff', { name: group.name }),
       ),
     onSettled: async (_saved, _error, { group }) => {
-      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      await invalidateLiveTv(queryClient);
       setHiding((previous) => {
         const next = new Map(previous);
         next.delete(group.id);
@@ -127,7 +127,7 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   // After a change: the lists anew (the channels show the group names), and the focus on the h1
   // when its control left with its row.
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+    await invalidateLiveTv(queryClient);
     const signal = unmounted.current?.signal;
     await afterRender(signal);
     if (!signal?.aborted) focusTitleIfLost(titleRef);
@@ -138,7 +138,7 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
       setLiveGroupOrder(ids),
     onSuccess: async (_done, { group, position }) => {
       onMessage(t('admin.tv.groups.moved', { name: group.name, position }));
-      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      await invalidateLiveTv(queryClient);
     },
     // Refused or not: the list shows what the server has.
     onSettled: (_done, _error, { ids }) =>
@@ -148,7 +148,7 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
     mutationFn: (group: LiveAdminGroup) => deleteLiveGroup(group.id),
     onSuccess: async (_done, group) => {
       onMessage(t('admin.tv.groups.removed', { name: group.name }));
-      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      await invalidateLiveTv(queryClient);
       const signal = unmounted.current?.signal;
       await afterDialogsClosed(signal);
       if (!signal?.aborted) focusTitleIfLost(titleRef);
