@@ -296,13 +296,20 @@
   white-space: nowrap;
 }
 
-/* The server stores every logo as a square with transparent padding: a square over both lines,
-   the mark contained in it, no plate. */
+/* The logo at the height of the two lines, as wide as its own proportion asks, up to 2.5 times
+   that height; a tall logo is simply narrower. The height is fixed, so the row never jumps in
+   height while the picture loads. */
 .frameLogo {
   flex: none;
   block-size: var(--frame-lines);
-  inline-size: var(--frame-lines);
+  inline-size: auto;
+  max-inline-size: calc(var(--frame-lines) * 2.5);
   object-fit: contain;
+}
+
+/* At phone width a wide logo leaves a long name a readable rest beside number and chip. */
+.frame[data-layout='phone'] .frameLogo {
+  max-inline-size: calc(var(--frame-lines) * 1.75);
 }
 
 .frameDetail {
