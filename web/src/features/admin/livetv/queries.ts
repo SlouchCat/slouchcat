@@ -278,6 +278,15 @@ export const setLiveChannelEpg = (
 /** «Jetzt aktualisieren»: the server starts loading every programme source; it answers first. */
 export const refreshLiveEpg = () => request(api.POST('/admin/live/epg/refresh', {}));
 
+/**
+ * «Aktualisieren» of one programme source: the server queues a load of this source alone and
+ * answers first; a second press while it waits or runs queues nothing (`LiveEpgSource.load`).
+ */
+export const refreshLiveEpgSource = (sourceId: number) =>
+  request(
+    api.POST('/admin/live/epg/sources/{sourceId}/refresh', { params: { path: { sourceId } } }),
+  );
+
 export type LiveEpgChannelHit = components['schemas']['LiveEpgChannelHit'];
 
 /** The shortest search text `searchLiveEpgChannels` takes (after trimming). */

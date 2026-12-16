@@ -7521,9 +7521,17 @@
         "stale": "Veraltet",
         "sources": "Programmquellen",
         "refresh": "Jetzt aktualisieren",
+        "refreshOne": "Aktualisieren",
+        "refreshOneLabel": "{{name}} aktualisieren",
+        "refreshOneGone": "«{{name}}» gibt es als Programmquelle nicht mehr. Die Liste zeigt den aktuellen Stand.",
         "add": "Programmquelle hinzufügen",
         "noSources": "Noch keine Programmquelle. Füge eine Adresse mit Programmdaten (XMLTV) hinzu; eine Senderliste mit Verweis auf Programmdaten und ein Xtream-Zugang bringen ihre eigene mit.",
         "refreshing": "Die Programmdaten werden geladen. Der neue Stand erscheint hier, sobald der Abruf fertig ist.",
+        "refreshingOne": "{{name}} wird geladen. Der neue Stand erscheint hier, sobald der Abruf fertig ist.",
+        "load": {
+          "queued": "Wartet",
+          "running": "Wird geladen"
+        },
         "derived": "Aus «{{name}}»",
         "columns": {
           "origin": "Herkunft",
