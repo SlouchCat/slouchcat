@@ -103,6 +103,37 @@ test('↑ and ↓ walk the group of the address; a channel in two groups is in i
   }
 });
 
+test("the browser's Back leads out of the full screen to the list @keyboard", async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const playlist = await mockPlaylist(page, () => ({
+      status: 409,
+      body: { code: 'live_conversions_busy' },
+    }));
+    // Into the full screen by a click from the list, so the browser has the list behind it.
+    await page.goto('/tv');
+    await page.getByRole('link', { name: /E2E Zwei/ }).click();
+    await expect(page).toHaveURL(/\/tv\/\d+$/);
+    await expect(page.locator('[data-overlay] h1').filter({ hasText: 'E2E Zwei' })).toBeVisible();
+    // Entered by a pointer, the first focus shows no ring until a key is pressed.
+    await expect(page.getByRole('button', { name: 'Senderliste' })).toBeFocused();
+    await expect.poll(() => playlist.channels.length).toBeGreaterThan(0);
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/tv$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await expectVisibleFocus(page);
+    await expectNoFocusTrap(page);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
 test('switch channels, pick a number and use the list over the picture by keyboard @keyboard', async ({
   page,
   owner,

@@ -86,6 +86,21 @@ export function LiveTvPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [channels.length, guide, navigate, shownGroup]);
 
+  // The guide's keys close the view wherever the focus is: while the list or the guide loads
+  // there is no guide to hear them, and on «Senderliste» the focus is outside the guide.
+  useEffect(() => {
+    if (!guide) return undefined;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || isEditable(event.target)) return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (!['Escape', 'Backspace', 'g', 'Guide'].includes(event.key)) return;
+      event.preventDefault();
+      goBack();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [goBack, guide]);
+
   const states: ReactNode = (
     <>
       {list.isPending && <Skeleton shape="block" />}
