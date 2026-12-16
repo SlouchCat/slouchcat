@@ -28325,8 +28325,10 @@ components:
           description: |
             Networks of the home network in CIDR notation (section 8.6). Entries replace the default; an
             empty list is the default: the private ranges `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
-            loopback `127.0.0.0/8` and `::1/128`, link-local `169.254.0.0/16` and `fe80::/10`, and
-            `fc00::/7`. The global IPv6 prefixes of the home network count in either case.
+            link-local `169.254.0.0/16` and `fe80::/10`, and `fc00::/7`, but not loopback and not the
+            networks of the server's own interfaces (there the server often sees a gateway that forwards
+            any client, such as the Docker bridge): a device there counts as away until the list names
+            its network. The global IPv6 prefixes of the home network count in either case.
           items:
             type: string
             maxLength: 64
