@@ -75,11 +75,15 @@ export type Control = 'first' | 'last' | number;
 /** The controls of a place that take the focus. */
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]';
 
-/** The height of the app's fixed header in px (the token), 0 without one. */
+/**
+ * The height of what covers the top of the window in px: the app's fixed header (the token) and a
+ * sticking BulkBar (`--bulk-bar-height`, which the bar writes on <html>); 0 without either.
+ */
 function headerHeight(): number {
   const probe = document.createElement('div');
   probe.style.cssText =
-    'position:absolute;visibility:hidden;pointer-events:none;height:var(--sc-size-header-height)';
+    'position:absolute;visibility:hidden;pointer-events:none;' +
+    'height:calc(var(--sc-size-header-height, 0px) + var(--bulk-bar-height, 0px))';
   document.body.append(probe);
   const height = probe.getBoundingClientRect().height;
   probe.remove();

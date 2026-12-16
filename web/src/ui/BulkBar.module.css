@@ -1,0 +1,145 @@
+/*
+ * The bar of a selection: framed in the accent on its tint, so it reads as «acting on the chosen
+ * rows». Texts on the tint use text.secondary or brighter (above 8:1).
+ */
+.bar {
+  --sc-bulk-tint: color-mix(in srgb, var(--sc-accent) 12%, var(--sc-color-bg-elevated));
+  --sc-bulk-shadow: 0 6px 18px var(--sc-color-scrim-medium);
+
+  z-index: 2;
+  min-width: 0;
+  padding: var(--sc-space-2) var(--sc-space-3);
+  border: 1px solid var(--sc-accent);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-bulk-tint);
+}
+
+/* Sticks below the header from 640 px; on a phone it stays in the flow above the list. */
+@media (width >= 640px) {
+  .bar {
+    position: sticky;
+    top: calc(var(--sc-size-header-height) + var(--sc-space-2));
+    box-shadow: var(--sc-bulk-shadow);
+  }
+}
+
+/*
+ * A focused row never hides under the sticking bar (WCAG 2.2, 2.4.11): the page's scroll padding
+ * takes the header and the bar's measured height (BulkBar.tsx writes --bulk-bar-height).
+ */
+:global(:root:has([data-bulk-bar])) {
+  scroll-padding-block-start: calc(
+    var(--sc-size-header-height) + var(--bulk-bar-height, 0px) + var(--sc-space-4)
+  );
+}
+
+/* The width of the bar decides between buttons and the select (the list may stand in a pane). */
+.inner {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-1) var(--sc-space-3);
+  align-items: center;
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.link,
+.strongLink {
+  min-height: var(--sc-space-8);
+  padding: 0 var(--sc-space-1);
+  border: 0;
+  border-radius: var(--sc-radius-sm);
+  background-color: transparent;
+  color: var(--sc-color-text-secondary);
+  font: inherit;
+  font-size: var(--sc-font-size-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.strongLink {
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.link:hover {
+  color: var(--sc-color-text-primary);
+}
+
+.info {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: flex-start;
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.info > :first-child {
+  flex: none;
+  margin-top: 2px;
+  color: var(--sc-color-accent-sky-base);
+}
+
+.wide,
+.narrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+}
+
+.narrow {
+  display: none;
+}
+
+.pickLabel {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.select {
+  flex: 1 1 10rem;
+  min-width: 0;
+  min-height: var(--sc-control-height);
+  padding: 0 var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-control);
+  border-radius: var(--sc-select-radius, var(--sc-radius-full));
+  background-color: var(--sc-color-surface-1);
+  color: var(--sc-color-text-primary);
+  font: inherit;
+  font-size: var(--sc-control-font-size);
+}
+
+@container (width < 640px) {
+  .wide {
+    display: none;
+  }
+
+  .narrow {
+    display: flex;
+  }
+}
+
+/* Below 600 px every control is a 44 px touch target. */
+@media (width < 600px) {
+  .link,
+  .strongLink {
+    min-height: var(--sc-size-control-height);
+  }
+}

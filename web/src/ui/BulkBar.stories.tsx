@@ -1,0 +1,92 @@
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { BulkBar, type BulkAction } from './BulkBar';
+
+const nf = new Intl.NumberFormat('de-CH');
+
+const actions: BulkAction[] = [
+  { key: 'on', label: 'Einschalten' },
+  { key: 'off', label: 'Ausschalten' },
+  { key: 'addGroup', label: 'Zu Gruppe …', shortLabel: 'Zu Gruppe' },
+  { key: 'removeGroup', label: 'Aus Gruppe …', shortLabel: 'Aus Gruppe' },
+  { key: 'warmOn', label: 'Bereithalten' },
+  { key: 'warmOff', label: 'Nicht bereithalten' },
+  { key: 'number', label: 'Nummerieren …', shortLabel: 'Nummerieren' },
+  { key: 'guide', label: 'Programmdaten …', shortLabel: 'Programmdaten' },
+  { key: 'remove', label: 'Aus dem Angebot nehmen …', variant: 'dangerQuiet' },
+];
+
+const meta = {
+  title: 'UI/BulkBar',
+  component: BulkBar,
+  args: {
+    label: 'Aktionen für die Auswahl',
+    countLabel: `${nf.format(100)} ausgewählt`,
+    selectAll: { label: `Alle ${nf.format(24903)} Treffer auswählen`, onPress: () => undefined },
+    clear: { label: 'Auswahl aufheben', onPress: () => undefined },
+    closeLabel: 'Schliessen',
+    actions,
+    onAction: () => undefined,
+    pickLabel: 'Aktion',
+    runLabel: 'Ausführen',
+  },
+  decorators: [
+    (Story) => (
+      <div style={{ maxWidth: '64rem' }}>
+        <Story />
+      </div>
+    ),
+  ],
+} satisfies Meta<typeof BulkBar>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+/** Every loaded row chosen: «Alle 24'903 Treffer auswählen» is offered. */
+export const LoadedRowsChosen: Story = {};
+
+/** All hits of the filter, minus three dropped by hand. */
+export const AllHits: Story = {
+  args: {
+    countLabel: `${nf.format(24900)} ausgewählt`,
+    note: 'Alle Treffer dieses Filters, ohne 3 abgewählte.',
+    selectAll: undefined,
+  },
+};
+
+/** After a filter change: the line says how many fell out. */
+export const AfterFilterChange: Story = {
+  args: {
+    countLabel: `${nf.format(1969)} ausgewählt`,
+    selectAll: undefined,
+    info: `${nf.format(1342)} ausgewählte Sender passen nicht zum neuen Filter und sind abgewählt; ${nf.format(1969)} bleiben ausgewählt.`,
+  },
+};
+
+/** A refused bulk action: it stays in the bar until «Schliessen». */
+export const WithRefusal: Story = {
+  args: {
+    countLabel: `${nf.format(12)} ausgewählt`,
+    selectAll: undefined,
+    refusal: {
+      title: 'Bereithalten abgelehnt.',
+      text: '«Kabel Haus» hat 4 Empfangsplätze, also höchstens 3 bereitgehaltene Sender; sie sind vergeben.',
+    },
+  },
+};
+
+/** Narrow (below 640 px of its own width): a select with «Ausführen». */
+export const Narrow: Story = {
+  decorators: [
+    (Story) => (
+      <div style={{ width: '22rem' }}>
+        <Story />
+      </div>
+    ),
+  ],
+};
+
+/** The focus ring on the first action. */
+export const Focused: Story = { tags: ['press:Tab+Tab+Tab'] };
+
+/** In the administration's density. */
+export const Compact: Story = { globals: { density: 'compact' } };
