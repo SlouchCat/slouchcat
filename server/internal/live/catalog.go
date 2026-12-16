@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -104,7 +105,14 @@ func (s *Service) reload(ctx context.Context) error {
 	ctx = context.WithoutCancel(ctx)
 	s.reloadMu.Lock()
 	defer s.reloadMu.Unlock()
-	q := liveq.New(s.db.Read)
+	// One read transaction, so channels, grants, groups and memberships come from one state: a
+	// commit between the reads cannot mix old hidden flags with new memberships.
+	tx, err := s.db.Read.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return fmt.Errorf("live: begin read: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := liveq.New(tx)
 	srows, err := q.ListLiveSourceLogins(ctx)
 	if err != nil {
 		return fmt.Errorf("live: list source logins: %w", err)
@@ -134,6 +142,9 @@ func (s *Service) reload(ctx context.Context) error {
 		}
 	}
 	keys, specs := resolveLogins(logins)
+	if s.reloadBetween != nil {
+		s.reloadBetween()
+	}
 	_, sets, err := loadGrants(ctx, q)
 	if err != nil {
 		return err
@@ -146,6 +157,7 @@ func (s *Service) reload(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("live: list group members: %w", err)
 	}
+	_ = tx.Rollback() // every read is done
 	// By group in the order of the administration (the order of the query), so the groups of a
 	// channel follow it too.
 	groupsOf := map[int64][]int64{}
