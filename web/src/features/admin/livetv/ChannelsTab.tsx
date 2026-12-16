@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -121,7 +121,10 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     }),
     [filter, q, sourceId],
   );
-  const channels = useQuery(liveChannelsQuery(query));
+  // A new search or filter keeps the rows on screen until its answer comes: the table would
+  // otherwise give way to the placeholder for a moment and take the focus of its controls with it
+  // (typed «E2E», tabbed to a switch, then the debounced answer arrived: the focus was gone).
+  const channels = useQuery({ ...liveChannelsQuery(query), placeholderData: keepPreviousData });
   const sources = useQuery(liveSourcesQuery);
   const groups = useQuery(liveGroupsQuery);
   const groupList = useMemo(() => groups.data ?? [], [groups.data]);
