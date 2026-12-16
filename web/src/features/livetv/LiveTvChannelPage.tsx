@@ -503,8 +503,9 @@ export function LiveTvChannelPage() {
       }}
     >
       {/* Live TV has no caption track (subtitles are not part of packages 2 to 8, 21.6). */}
+      {/* Hidden from the reader and no stop of Tab: Firefox makes a video without controls one. */}
       {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-      <video ref={video} className={styles.video} playsInline aria-hidden="true" />
+      <video ref={video} className={styles.video} playsInline aria-hidden="true" tabIndex={-1} />
 
       {state.loading && !state.error && state.running.length === 0 && (
         <p className={styles.center} role="status">
