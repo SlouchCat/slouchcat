@@ -17,5 +17,7 @@ class LiveLogoRatiosTest {
         assertNull(ratios.get("b"))
         assertEquals(1.5f, ratios.get("a"))
         assertEquals(2f, ratios.get("c"))
+        ratios.clear()
+        assertNull(ratios.get("a"))
     }
 }

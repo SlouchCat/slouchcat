@@ -68,6 +68,10 @@ class LiveTvScreenTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    /** The proportions of the logos are kept per process: every test starts from logos never seen. */
+    @org.junit.Before
+    fun forgetLogos() = com.slouchcat.core.player.LiveLogoRatios.shared.clear()
+
     private val events = RecordedLiveTv()
 
     /** [screenReader]: the overlay stays, so every control can be checked without a clock. */

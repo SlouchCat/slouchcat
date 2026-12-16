@@ -41,6 +41,7 @@ import com.slouchcat.core.browse.testing.FakeRadio
 import com.slouchcat.core.browse.testing.sessionInfo
 import com.slouchcat.core.player.LiveGuideSource
 import com.slouchcat.core.player.LiveGuideTimes
+import com.slouchcat.core.player.LiveLogoRatios
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
 import com.slouchcat.core.strings.R
 import org.junit.Assert.assertEquals
@@ -349,6 +350,10 @@ class LiveTvGuideLogoTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    /** The proportions are kept per process: every test starts from logos never seen. */
+    @org.junit.Before
+    fun forgetLogos() = LiveLogoRatios.shared.clear()
+
     private data class Broken(val id: Long)
 
     /** In the frame the logo is [height] high and as wide as its proportion, up to the maximum; elsewhere square (16 December 2026). */
@@ -369,9 +374,10 @@ class LiveTvGuideLogoTest {
         fun size(tag: String) = with(compose.density) {
             compose.onNode(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNode().size.let { androidx.compose.ui.unit.DpSize(it.width.toDp(), it.height.toDp()) }
         }
+        // Each logo loads on its own: wait until both wide ones have their proportion (the square one keeps its size).
         compose.waitUntil(5_000) {
             ShadowLooper.idleMainLooper()
-            size("wide").width > 72.dp + 1.dp
+            size("wide").width > 72.dp + 1.dp && size("very-wide").width > 72.dp + 1.dp
         }
         // 3:2 takes one and a half times its height; 6:1 stops at the maximum; without a maximum it stays square.
         assertEquals(72.dp * 1.5f, size("wide").width.value.let { androidx.compose.ui.unit.Dp(Math.round(it).toFloat()) })
