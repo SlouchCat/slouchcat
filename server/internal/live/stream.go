@@ -328,12 +328,16 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 			src := s.sourceRTLocked(ch.sourceID)
 			src.problem, src.problemAt = pr, s.now()
 		}
-		s.mu.Unlock()
-		if reason := unplayableOf(rc.endErr()); reason != "" && ch.unplayable == "" {
-			s.markUnplayable(ch.id, reason)
-		}
-		if pr == problemAuthRejected && ch.kind == model.LiveSourceXtream {
+		// Stop waits only for the receptions in s.recs, and this one just left it: what follows
+		// its end is decided under the same lock as Stop's s.stopped. The background job starts
+		// here, so it comes before Stop's bg.Wait or not at all.
+		stopped := s.stopped
+		if !stopped && pr == problemAuthRejected && ch.kind == model.LiveSourceXtream {
 			s.xtreamAfterFault(ch.sourceID)
+		}
+		s.mu.Unlock()
+		if reason := unplayableOf(rc.endErr()); reason != "" && ch.unplayable == "" && !stopped {
+			s.markUnplayable(ch.id, reason)
 		}
 		close(gone)
 	})

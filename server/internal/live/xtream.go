@@ -469,7 +469,8 @@ func (s *Service) setXtreamStatus(ctx context.Context, sourceID int64, status st
 
 // xtreamAfterFault asks player_api.php once after a stream of an Xtream login was refused (10.1
 // «nach einem Fehler»): the state tells whether the login failed or expired. A login known to have
-// failed or expired is not asked again (10.2: no automatic retry).
+// failed or expired is not asked again (10.2: no automatic retry). The caller holds s.mu and has
+// checked s.stopped, so the job never starts after Stop's bg.Wait.
 func (s *Service) xtreamAfterFault(sourceID int64) {
 	s.bg.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), xtreamTimeout)

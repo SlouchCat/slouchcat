@@ -36,6 +36,8 @@ type fakePanel struct {
 	streams  map[string]int
 	// xmltvStatus: xmltv.php answers this error status (0: the programme data).
 	xmltvStatus int
+	// gate, if not nil, holds a stream request until it closes; entered is told first.
+	gate, entered chan struct{}
 }
 
 func newFakePanel() *fakePanel {
@@ -86,8 +88,12 @@ func (p *fakePanel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p.streams[r.URL.Path]++
-	status, redirect := p.status, p.redirect
+	status, redirect, gate, entered := p.status, p.redirect, p.gate, p.entered
 	p.mu.Unlock()
+	if gate != nil {
+		entered <- struct{}{}
+		<-gate
+	}
 	switch {
 	case redirect != "":
 		http.Redirect(w, r, redirect, http.StatusFound)
@@ -281,9 +287,50 @@ func TestXtreamLoginFailed(t *testing.T) {
 	if err := e.refused(viewerSession(1, 1, 10), id); !errors.Is(err, model.ErrLiveNoSignal) {
 		t.Fatalf("refused stream: %v", err)
 	}
+	// The viewer learns of the end before the reception's end callback ran; the callback leaves
+	// s.recs and starts the job after a fault under the same lock, so once it left, bg.Wait sees it.
+	for i := 0; ; i++ {
+		e.s.mu.Lock()
+		left := e.s.recs[id] == nil
+		e.s.mu.Unlock()
+		if left {
+			break
+		}
+		if i == 500 {
+			t.Fatal("the refused reception did not end")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	e.s.bg.Wait()
 	if p.apiCalls() != calls+1 {
 		t.Fatalf("the failed login was asked again: %d calls", p.apiCalls()-calls)
+	}
+}
+
+// TestXtreamNoJobAfterStop: a reception that ends after Stop began (its login refused) starts no
+// background job: Stop waits only for the receptions it still finds, and a job started later would
+// run after Stop returned.
+func TestXtreamNoJobAfterStop(t *testing.T) {
+	e, p, _ := panelEnv(t)
+	src := e.createXtream("Panel")
+	id := e.channelsOf(src.ID)["Eins"].id
+	gate, entered := make(chan struct{}), make(chan struct{}, 1)
+	p.mu.Lock()
+	p.status, p.gate, p.entered = http.StatusUnauthorized, gate, entered
+	p.mu.Unlock()
+	calls := p.apiCalls()
+	f := e.fetch(viewerSession(1, 1, 10), id)
+	<-entered // the reception's connection waits at the panel
+	e.s.mu.Lock()
+	gone := e.s.gone[id]
+	e.s.stopped = true // the first step of Stop
+	e.s.mu.Unlock()
+	close(gate) // the login is refused now
+	<-f.done
+	<-gone // the reception's end callback ran
+	e.s.bg.Wait()
+	if n := p.apiCalls() - calls; n != 0 {
+		t.Fatalf("%d player_api.php calls after Stop began", n)
 	}
 }
 
