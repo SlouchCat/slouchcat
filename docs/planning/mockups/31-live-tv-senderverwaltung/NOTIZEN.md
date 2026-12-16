@@ -65,9 +65,9 @@ Handlung deshalb «Nicht mehr als neu zeigen».
   steht das Ergebnis des letzten Abgleichs, bis du es schliesst oder der nächste es ersetzt.
 - **Quelle hinzufügen / bearbeiten:** ein Formular für beides. Nach der Prüfung sagt es, was die
   Quelle hat («9'806 Sender in 263 Gruppen» oder «38 Sender in 4 Gruppen»), und fragt einmal: «Alles
-  übernehmen» oder «Auswählen …». Vorgewählt nach Grösse: unter 500 Sendern «Alles übernehmen», danach
+  übernehmen» oder «Auswählen …». Vorgewählt nach Grösse: unter 200 Sendern «Alles übernehmen», danach
   steht «Ersten Sender abspielen» da (Konzept 11.6: Quelle hinzufügen, Adresse, Hinzufügen, Ersten
-  Sender abspielen); ab 500 «Auswählen …», das die Senderliste mit einem Hinweis im Kopf öffnet. Die
+  Sender abspielen); ab 200 «Auswählen …», das die Senderliste mit einem Hinweis im Kopf öffnet. Die
   Varianten A und B der ersten Fassung entfallen. Zum Ausprobieren: «Neue Quelle: gross» und «Neue
   Quelle: klein».
 - **Senderliste** (je Quelle): Kopf als Karte mit einer Zusammenfassung: Name, darunter eine Zeile
@@ -183,14 +183,8 @@ nach unten (`scroll-padding-bottom`), damit sie die Zeile im Fokus nicht verdeck
 
 ## Offene Fragen an Marco
 
-Gruppenwahl mit Ausnahmen, neue Sender einer gewählten Gruppe (ins Angebot, eingeschaltet) und der
-Vorschlag für die Gruppe hat Marco am 16. Dezember entschieden; das Mockup zeigt sie ohne Alternative.
-
-1. **Ab welcher Grösse ist «Auswählen …» vorgewählt?** Ab 500 Sendern (Empfehlung: eine Kabelliste
-   bleibt «alles», ein Xtream-Zugang wird gewählt), ab 200, oder ab 2'000? Das Mockup nimmt 500.
-2. **Wann verschwindet «neu»?** Erst wenn du hingeschaut hast (Empfehlung: markieren und übernehmen,
-   oder «nicht mehr als neu zeigen»), oder zusätzlich von selbst nach 7 Tagen? Das Mockup kennt keine
-   Frist.
+Keine. Alle Weichen hat Marco am 16. Dezember 2026 entschieden (unten, «Marcos Antworten»); das Mockup
+zeigt sie ohne Alternative.
 
 Notiz: Radio und Fernsehen sagen beide «Übernehmen» für den Entwurf; das bleibt so. Radio ändert das
 Mockup nicht.
@@ -239,7 +233,9 @@ wie in `web/src/ui/admin-look.css` gemischt. Neu wäre nur eine Grösse für Ber
 - Gruppe für eine gewählte Gruppe der Quelle: **neue Gruppe mit dem Namen ohne Präfix** als Vorschlag,
   im Dialog änderbar.
 - Reihenfolge: **nach dem Merge von PR #280** als eigenes Paket auf einem neuen Zweig, zuerst auf dev.
-- Nach Empfehlung gesetzt, von Marco noch nicht ausdrücklich bestätigt: «Auswählen …» ist ab 500 Sendern
-  vorgewählt; «neu» verschwindet erst, wenn er es gesehen hat; «Übernehmen» bleibt das Wort in Radio und
+- «Auswählen …» ist **ab 200 Sendern** vorgewählt (gegen die Empfehlung von 500: schon mittlere Listen
+  fragen zuerst nach der Auswahl).
+- «neu» verschwindet **erst, wenn er es gesehen hat** (übernehmen oder «nicht mehr als neu zeigen»);
+  keine Frist.
+- Nach Empfehlung gesetzt, nicht eigens gefragt: «Übernehmen» bleibt das Wort für den Entwurf in Radio und
   Fernsehen.
-

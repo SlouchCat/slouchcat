@@ -534,7 +534,7 @@ function takeAll(srcId) {
 }
 
 /* ---------- the form of a source (one form for adding and changing) ---------- */
-const BIG = 500;
+const BIG = 200;
 ACT.addSource = () => openDialog('source', { mode: 'add', xt: false, name: '', adr: '', server: '', user: '', pass: '', checked: false, checking: false, take: '', done: null });
 ACT.addBig = () => openDialog('source', { mode: 'add', xt: true, name: 'Anbieter Süd', server: 'http://anbieter-sued.example:8080', user: 'familie', pass: 'geheim', adr: '', checked: false, checking: false, take: '', done: null, demo: 'sued' });
 ACT.addSmallSrc = () => {
