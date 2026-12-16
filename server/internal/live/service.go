@@ -121,7 +121,9 @@ type Service struct {
 
 	// Seams of the tests: openFor returns the opener of a source (nil: its HTTP receiver),
 	// localHost decides whether an address of the administration is local, reloadRead runs between
-	// the database read and the apply of a reload.
+	// the database read and the apply of a reload, mapRead between the read and the write of the
+	// guide mapping, reloadBetween between the first and the later reads of a reload, txBegin
+	// before every write transaction of the administration.
 	openFor func(sourceID int64) opener
 	// probeOpen, if not nil, opens the fetch of a probe or a list instead of the HTTP receiver;
 	// xtreamOff skips the player_api.php call of a probe whose address has Xtream marks (those
@@ -148,6 +150,9 @@ type Service struct {
 	guideMu, logoMu sync.Mutex
 	suggest         atomic.Pointer[map[int64][]epg.Candidate]
 	reloadRead      func()
+	mapRead         func()
+	reloadBetween   func()
+	txBegin         func()
 	// guideFail is the class of the last failed load of each programme source and the first
 	// failed load after the last good one (13.2), guarded by mu; in memory only.
 	guideFail map[int64]guideFailure

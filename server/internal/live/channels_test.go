@@ -189,3 +189,48 @@ func TestSettings(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// TestChecksInsideTheWrite: a group deleted or a number taken between the request and its write
+// answers 404 or number_taken, not a failed write (500).
+func TestChecksInsideTheWrite(t *testing.T) {
+	e := newEnv(t, false)
+	e.start()
+	ctx := t.Context()
+	ch := e.insertChannels(model.LiveSourceList, 0, 2, 1)
+	meanwhile := func(query string, args ...any) {
+		e.s.txBegin = func() {
+			e.s.txBegin = nil
+			if _, err := e.db.Write.Exec(query, args...); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	group := func(name string) int64 {
+		g, err := e.s.CreateGroup(ctx, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return g.ID
+	}
+
+	g := group("Weg 1")
+	meanwhile(`DELETE FROM live_groups WHERE id = ?`, g)
+	if _, err := e.s.UpdateChannel(ctx, ch[0], model.LiveChannelInput{GroupIDs: &[]int64{g}}); !isNotFound(err) {
+		t.Errorf("updateLiveChannel into a group deleted meanwhile: %v", err)
+	}
+	g = group("Weg 2")
+	meanwhile(`DELETE FROM live_groups WHERE id = ?`, g)
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: ch, AddGroupID: &g}); !isNotFound(err) {
+		t.Errorf("updateLiveChannels into a group deleted meanwhile: %v", err)
+	}
+	g = group("Weg 3")
+	meanwhile(`DELETE FROM live_groups WHERE id = ?`, g)
+	if err := e.s.PlaceGroupChannels(ctx, g, model.LiveGroupPlace{ChannelIDs: ch}); !isNotFound(err) {
+		t.Errorf("placeLiveGroupChannels into a group deleted meanwhile: %v", err)
+	}
+	meanwhile(`UPDATE live_channels SET number = 700 WHERE id = ?`, ch[1])
+	var field *model.LiveFieldError
+	if _, err := e.s.UpdateChannel(ctx, ch[0], model.LiveChannelInput{Number: ptr(700)}); !errors.As(err, &field) || field.Code != model.LiveNumberTaken {
+		t.Errorf("number taken meanwhile: %v", err)
+	}
+}

@@ -551,13 +551,13 @@ func (s *server) ratingSystem(ctx context.Context) *gen.RatingSystem {
 }
 
 // liveTV is SessionInfo.liveTv (contract 1.58.0, concept 31 section 14): the live service decides
-// from the rights the session carries and its in-memory catalog (rule 12). False without the
-// service, absent without an active profile.
-func (s *server) liveTV(session model.Session) *bool {
+// from the rights the session carries, its in-memory catalog and the place of the request's device
+// (rule 12). False without the service, absent without an active profile.
+func (s *server) liveTV(ctx context.Context, session model.Session) *bool {
 	if !session.HasProfile() {
 		return nil
 	}
-	on := s.opts.Live != nil && s.opts.Live.Enabled(session)
+	on := s.opts.Live != nil && s.opts.Live.Enabled(requestFrom(ctx), session)
 	return &on
 }
 

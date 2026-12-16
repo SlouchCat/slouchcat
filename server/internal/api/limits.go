@@ -13,7 +13,9 @@ const MaxBodyBytes = 64 << 10
 
 // MaxBatchBodyBytes caps the bodies of the offline batch operations, which carry lists the
 // contract bounds: up to 500 offline events of about 300 bytes (uploadOfflineEvents), 2000 held
-// downloads (syncOffline) or 2000 download ids (checkOfflineRevocations).
+// downloads (syncOffline) or 2000 download ids (checkOfflineRevocations); also the channel lists
+// of the TV administration, up to 5000 ids (updateLiveChannels) or 50000 ids
+// (placeLiveGroupChannels).
 const MaxBatchBodyBytes = 1 << 20
 
 // MaxRestoreBodyBytes caps the upload of a backup to restore (restoreBackupUpload, A-4): the
@@ -33,16 +35,18 @@ const MaxImageUploadBodyBytes = model.MaxImageUploadBytes + 1<<20
 // largeBodies are the routes ("METHOD path") with a larger limit than MaxBodyBytes. A path
 // segment in braces ("{id}") is a parameter and matches any one non-empty segment.
 var largeBodies = map[string]int64{
-	http.MethodPost + " " + BasePath + "/offline/events":            MaxBatchBodyBytes,
-	http.MethodPost + " " + BasePath + "/offline/sync":              MaxBatchBodyBytes,
-	http.MethodPost + " " + BasePath + "/offline/revocations":       MaxBatchBodyBytes,
-	http.MethodPost + " " + BasePath + "/admin/backups/restore":     MaxRestoreBodyBytes,
-	http.MethodPut + " " + BasePath + itemImageUploadPath:           MaxImageUploadBodyBytes,
-	http.MethodPut + " " + BasePath + radioLogoUploadPath:           MaxImageUploadBodyBytes,
-	http.MethodPost + " " + BasePath + "/admin/radio/offer/preview": MaxRadioOfferBodyBytes,
-	http.MethodPost + " " + BasePath + "/admin/radio/offer/apply":   MaxRadioOfferBodyBytes,
-	http.MethodPost + " " + BasePath + liveSourceFilePath:           MaxLiveListBodyBytes,
-	http.MethodPut + " " + BasePath + liveSourceUpdateFilePath:      MaxLiveListBodyBytes,
+	http.MethodPost + " " + BasePath + "/offline/events":                       MaxBatchBodyBytes,
+	http.MethodPost + " " + BasePath + "/offline/sync":                         MaxBatchBodyBytes,
+	http.MethodPost + " " + BasePath + "/offline/revocations":                  MaxBatchBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/backups/restore":                MaxRestoreBodyBytes,
+	http.MethodPut + " " + BasePath + itemImageUploadPath:                      MaxImageUploadBodyBytes,
+	http.MethodPut + " " + BasePath + radioLogoUploadPath:                      MaxImageUploadBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/radio/offer/preview":            MaxRadioOfferBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/radio/offer/apply":              MaxRadioOfferBodyBytes,
+	http.MethodPost + " " + BasePath + liveSourceFilePath:                      MaxLiveListBodyBytes,
+	http.MethodPut + " " + BasePath + liveSourceUpdateFilePath:                 MaxLiveListBodyBytes,
+	http.MethodPatch + " " + BasePath + "/admin/live/channels":                 MaxBatchBodyBytes,
+	http.MethodPost + " " + BasePath + "/admin/live/groups/{groupId}/channels": MaxBatchBodyBytes,
 }
 
 // bodyLimit returns the larger limit of the route ("METHOD path") from largeBodies, 0 when it has

@@ -7299,9 +7299,10 @@ export interface paths {
         get?: never;
         /**
          * Reorder the TV channel groups (contract 1.59.0)
-         * @description Since contract 1.59.0 (concept 31 package 10, section 11.6). `groupIds` is the complete new order
-         *     of the groups as `listLiveGroups` returns them; another set (a group missing, added or twice)
-         *     answers 422.
+         * @description Since contract 1.59.0 (concept 31 package 10, section 11.6). `groupIds` is the new order of the
+         *     groups as `listLiveGroups` returns them. A group it leaves out (such as one a sync made after the
+         *     list was read) goes behind the named groups in its previous order; read `listLiveGroups` again
+         *     for the stored order. No id, an unknown id or one twice answers 422.
          */
         put: operations["setLiveGroupOrder"];
         post?: never;
@@ -7813,7 +7814,9 @@ export interface components {
              * @description Since contract 1.58.0 (concept 31, section 14): the active profile may watch TV: the
              *     account's right, the profile's switch and at least one enabled channel. The server decides
              *     (rule 12); the client shows the entry «Fernsehen» only when it is true. Absent without an
-             *     active profile.
+             *     active profile. Since contract 1.59.0 (concept 31 section 8.6): at least one enabled channel
+             *     the device sees where it is, as `listLiveChannels` decides it; away from home the channels
+             *     «Nur im Heimnetz» do not count.
              */
             liveTv?: boolean;
         };
@@ -30150,7 +30153,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
-            /** @description The ids are not the groups (`validation_failed`, field `groupIds`). */
+            /** @description No id, an unknown id or one twice (`validation_failed`, field `groupIds`). */
             422: {
                 headers: {
                     [name: string]: unknown;

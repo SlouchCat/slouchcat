@@ -743,8 +743,8 @@ type LiveService interface {
 	// writes the status, the headers and the stream itself and returns nil when the response ends.
 	ServeStream(w http.ResponseWriter, r *http.Request, session model.Session, channelID int64) error
 	// Enabled reports SessionInfo.liveTv: the right of the account and of the active profile and at
-	// least one enabled channel. In memory only.
-	Enabled(session model.Session) bool
+	// least one enabled channel the device at the place of r sees (as ListChannels). In memory only.
+	Enabled(r *http.Request, session model.Session) bool
 
 	// Administration (x-visibility admin). The address never leaves the service.
 	// ListSources returns every source with its runtime state, ordered by name, then id.

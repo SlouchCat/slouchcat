@@ -99,7 +99,7 @@ func (s *server) AcceptInvitation(ctx context.Context, req gen.AcceptInvitationR
 		return s.problem(ctx, err), nil
 	}
 	s.forgetDashboardCounts() // a new account (concept 11)
-	return sessionStarted{status: http.StatusCreated, r: requestFrom(ctx), session: session, token: token, live: s.liveTV(session)}, nil
+	return sessionStarted{status: http.StatusCreated, r: requestFrom(ctx), session: session, token: token, live: s.liveTV(ctx, session)}, nil
 }
 
 func (s *server) ListInvitations(ctx context.Context, _ gen.ListInvitationsRequestObject) (gen.ListInvitationsResponseObject, error) {

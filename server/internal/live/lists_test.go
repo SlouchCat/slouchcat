@@ -510,3 +510,60 @@ func TestSyncGroups(t *testing.T) {
 		t.Fatalf("groups after the second sync %s", got)
 	}
 }
+
+// TestSyncNumbersPastTheLast: a channel at 99999 does not stop later syncs; a new channel without
+// a number of its own takes the lowest free number from 1 once none is left above the last.
+func TestSyncNumbersPastTheLast(t *testing.T) {
+	e := newEnv(t, false)
+	e.start()
+	a := e.answer()
+	list := "#EXTM3U\n" +
+		"#EXTINF:-1 tvg-chno=\"1\",Eins\nhttp://198.51.100.9/live/1.ts\n" +
+		"#EXTINF:-1 tvg-chno=\"99999\",Letzter\nhttp://198.51.100.9/live/99999.ts\n"
+	a.set(listAddress, list)
+	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
+	if src.ChannelCount != 2 {
+		t.Fatalf("source %+v", src)
+	}
+	list += "#EXTINF:-1,Neu A\nhttp://198.51.100.9/live/a.ts\n" + "#EXTINF:-1,Neu B\nhttp://198.51.100.9/live/b.ts\n"
+	a.set(listAddress, list)
+	res, err := e.s.RefreshSource(t.Context(), src.ID, false)
+	if err != nil || res.Added != 2 {
+		t.Fatalf("sync: %+v %v", res, err)
+	}
+	for name, want := range map[string]int{"Neu A": 2, "Neu B": 3} {
+		var n int
+		if err := e.db.Read.QueryRow(`SELECT number FROM live_channels WHERE name = ?`, name).Scan(&n); err != nil || n != want {
+			t.Errorf("%s: number %d, want %d (%v)", name, n, want, err)
+		}
+	}
+}
+
+// TestSyncMarksManyMissing: a sync that loses more channels than SQLite takes variables in one
+// statement (32766) marks them all missing.
+func TestSyncMarksManyMissing(t *testing.T) {
+	e := newEnv(t, false)
+	e.start()
+	a := e.answer()
+	list := "#EXTM3U\n#EXTINF:-1 tvg-chno=\"1\",Eins\nhttp://198.51.100.9/live/1.ts\n"
+	a.set(listAddress, list)
+	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
+	enc, err := e.s.keys.Encrypt("http://198.51.100.9/live/x.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const many = 33000
+	if _, err := e.db.Write.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+		INSERT INTO live_channels (source_id, source_key, name, stream_url_enc, enabled, created_at)
+		SELECT ?, 'alt' || i, 'Alt ' || i, ?, 1, 1 FROM n`, many, src.ID, enc); err != nil {
+		t.Fatal(err)
+	}
+	res, err := e.s.RefreshSource(t.Context(), src.ID, true)
+	if err != nil || res.Missing != many {
+		t.Fatalf("sync: %+v %v", res, err)
+	}
+	var n int
+	if err := e.db.Read.QueryRow(`SELECT count(*) FROM live_channels WHERE missing_since IS NOT NULL`).Scan(&n); err != nil || n != many {
+		t.Fatalf("missing %d, want %d (%v)", n, many, err)
+	}
+}

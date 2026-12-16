@@ -412,6 +412,9 @@ func (s *Service) mapGuides(ctx context.Context, loads []*guideLoad, now time.Ti
 		byID[c.ID] = c
 	}
 	results := epg.Match(ours, theirs)
+	if s.mapRead != nil {
+		s.mapRead()
+	}
 	suggestions := map[int64][]epg.Candidate{}
 	err = s.tx(ctx, func(q *liveq.Queries) error {
 		for _, r := range results {
@@ -422,12 +425,14 @@ func (s *Service) mapGuides(ctx context.Context, loads []*guideLoad, now time.Ti
 			if c.EpgMode == r.Mode && c.EpgSourceID.Int64 == r.SourceID && c.EpgChannelID.String == r.EpgID {
 				continue
 			}
-			p := liveq.SetLiveChannelEpgMappingParams{EpgMode: r.Mode, ID: r.ChannelID}
+			// Only while the channel has the mapping read above: one set by hand meanwhile stays.
+			p := liveq.SetLiveChannelEpgMappingIfUnchangedParams{EpgMode: r.Mode, ID: r.ChannelID,
+				WasMode: c.EpgMode, WasSourceID: c.EpgSourceID, WasChannelID: c.EpgChannelID}
 			if r.SourceID != 0 {
 				p.EpgSourceID = sql.NullInt64{Int64: r.SourceID, Valid: true}
 				p.EpgChannelID = nullString(r.EpgID)
 			}
-			if err := q.SetLiveChannelEpgMapping(ctx, p); err != nil {
+			if err := q.SetLiveChannelEpgMappingIfUnchanged(ctx, p); err != nil {
 				return fmt.Errorf("store mapping: %w", err)
 			}
 		}

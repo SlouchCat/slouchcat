@@ -25,7 +25,7 @@ type recordingLive struct {
 	profiles    []int64
 }
 
-func (l *recordingLive) Enabled(s model.Session) bool { return s.Account.LiveTV && s.Profile.LiveTV }
+func (l *recordingLive) Enabled(_ *http.Request, s model.Session) bool { return s.Account.LiveTV && s.Profile.LiveTV }
 
 func (l *recordingLive) EndSession(_ context.Context, id int64) {
 	l.mu.Lock()
@@ -223,5 +223,30 @@ func TestLiveTVDeleteProfileEndsStreams(t *testing.T) {
 	defer live.mu.Unlock()
 	if !slices.Contains(live.profiles, guest.Id) {
 		t.Errorf("EndProfile calls = %v, want %d", live.profiles, guest.Id)
+	}
+}
+
+// Switching a profile's TV right off ends its TV streams even when the recheck of the open
+// streams fails afterwards.
+func TestLiveTVProfileOffEndsStreamsBeforeTheRecheck(t *testing.T) {
+	t.Parallel()
+	e := newAuthEnv(t)
+	live := &recordingLive{}
+	e.h = NewHandler(Options{
+		Version: "test", Started: time.Now(), Logger: slog.New(slog.DiscardHandler), Web: http.NotFoundHandler(),
+		Auth: e.auth, Profiles: e.auth, Access: e.auth, Admin: e.adm, Live: live, Playback: failingRecheck{},
+	})
+	rec := e.call(t, http.MethodPost, "/api/v1/setup", setupBody(), nil)
+	wantStatus(t, rec, http.StatusCreated)
+	cookie := sessionCookie(t, rec)
+	rec = e.call(t, http.MethodPost, "/api/v1/profiles", map[string]any{"name": "Kind", "maxRating": 6, "liveTv": true}, cookie)
+	wantStatus(t, rec, http.StatusCreated)
+	var child gen.Profile
+	decodeJSON(t, rec.Body.Bytes(), &child)
+	e.call(t, http.MethodPatch, fmt.Sprintf("/api/v1/profiles/%d", child.Id), map[string]any{"liveTv": false}, cookie)
+	live.mu.Lock()
+	defer live.mu.Unlock()
+	if !slices.Contains(live.profiles, child.Id) {
+		t.Errorf("EndProfile calls = %v, want %d", live.profiles, child.Id)
 	}
 }

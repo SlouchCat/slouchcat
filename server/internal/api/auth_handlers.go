@@ -153,7 +153,7 @@ func (s *server) AppLogin(ctx context.Context, req gen.AppLoginRequestObject) (g
 		return s.problem(ctx, err), nil
 	}
 	info := toSessionInfo(session)
-	info.UpdateAvailable, info.RatingSystem, info.LiveTv = s.updateNotice(ctx, session), s.ratingSystem(ctx), s.liveTV(session)
+	info.UpdateAvailable, info.RatingSystem, info.LiveTv = s.updateNotice(ctx, session), s.ratingSystem(ctx), s.liveTV(ctx, session)
 	return appLoggedIn{body: gen.AppLogin{Token: token, DeviceId: session.DeviceID, Session: info}}, nil
 }
 
@@ -223,7 +223,7 @@ func (s *server) RunSetup(ctx context.Context, req gen.RunSetupRequestObject) (g
 	}
 	return sessionStarted{status: http.StatusCreated, r: requestFrom(ctx), session: session, token: token,
 		update: s.updateNotice(ctx, session), pending: s.setupPending(ctx, session),
-		rating: s.ratingSystem(ctx), live: s.liveTV(session)}, nil
+		rating: s.ratingSystem(ctx), live: s.liveTV(ctx, session)}, nil
 }
 
 func (s *server) Login(ctx context.Context, req gen.LoginRequestObject) (gen.LoginResponseObject, error) {
@@ -234,7 +234,7 @@ func (s *server) Login(ctx context.Context, req gen.LoginRequestObject) (gen.Log
 	}
 	return sessionStarted{status: http.StatusOK, r: requestFrom(ctx), session: session, token: token,
 		update: s.updateNotice(ctx, session), pending: s.setupPending(ctx, session),
-		rating: s.ratingSystem(ctx), live: s.liveTV(session)}, nil
+		rating: s.ratingSystem(ctx), live: s.liveTV(ctx, session)}, nil
 }
 
 func (s *server) Logout(ctx context.Context, _ gen.LogoutRequestObject) (gen.LogoutResponseObject, error) {
@@ -275,7 +275,7 @@ func (s *server) GetSession(ctx context.Context, _ gen.GetSessionRequestObject) 
 	info.SetupPending = s.setupPending(ctx, session)
 	info.RatingSystem = s.ratingSystem(ctx)
 	info.Wishes = s.wishRights(ctx, session)
-	info.LiveTv = s.liveTV(session)
+	info.LiveTv = s.liveTV(ctx, session)
 	if s.opts.Profiles != nil {
 		// The metadata languages a profile may choose (ADR 0018), for the profile page of every
 		// account (the page is an account operation, so the list rides on the session).
