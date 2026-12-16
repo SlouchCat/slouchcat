@@ -287,9 +287,9 @@ class LiveTvController(
         edgeRefetchAt = null
         disturbed()
         val mine = round
-        val before = calls
+        // «Zu Live» does not wait for a pause call that hangs on a slow server: it is called off.
+        calls?.cancel()
         calls = scope.launch {
-            before?.join()
             pauses.set(channel, playerId, LivePauseWish.Live)
             // The stream asked for after the answer is live (another try at once would continue the pause).
             if (mine == round) open()

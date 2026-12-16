@@ -779,6 +779,40 @@ class LiveTvControllerTest {
         assertEquals(listOf(channel to LivePauseWish.Paused, channel to LivePauseWish.Live), handled)
     }
 
+    /** N8: «Zu Live» while the call of the pause hangs on a slow server: the end goes at once, the live edge follows its answer. */
+    @Test
+    fun liveDoesNotWaitForAPauseCallThatHangs() = runTest {
+        val player = FakeLiveTvPlayer()
+        val hang = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val wishes = mutableListOf<LivePauseWish>()
+        val server = LivePauseCalls { _, _, wish ->
+            wishes += wish
+            when (wish) {
+                LivePauseWish.Live -> LivePauseAnswer.Held(LivePauseState.Live, 0)
+                // The first answer comes; the sign of life after it hangs.
+                else -> if (wishes.size == 1) LivePauseAnswer.Held(LivePauseState.Paused, 0) else {
+                    hang.await()
+                    LivePauseAnswer.Held(LivePauseState.Paused, 0)
+                }
+            }
+        }
+        val live = LiveTvController(backgroundScope, player, { id -> "http://server.test/api/v1/live/channels/$id/stream" }, clock = { testScheduler.currentTime }, pauses = server)
+        runCurrent()
+        live.start(channel)
+        player.answered(0)
+        player.picture()
+        runCurrent()
+        live.togglePause()
+        runCurrent()
+        advanceTimeBy(LiveTvController.PAUSE_BEAT_MS + 1)
+        runCurrent()
+        assertEquals(listOf(LivePauseWish.Paused, LivePauseWish.Paused), wishes)
+        live.live()
+        runCurrent()
+        assertEquals(LivePauseWish.Live, wishes.last())
+        assertEquals(listOf("open", "pause", "stop", "open"), player.calls)
+    }
+
     @Test
     fun liveEndsThePauseOnTheServerFirstAndThenAsksForTheLiveEdge() = runTest {
         val player = FakeLiveTvPlayer()
