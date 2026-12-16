@@ -168,6 +168,62 @@ dev als `claude-fernsehen-paket-1-c1b9346`. Nicht gepusht, kein `task ci`, keine
   von 2000 Gruppen ist nur mit Attrappe getestet; Media3 in einer langen Pause am Gerät ist nicht belegt
   (Messverbot); die neuen Texte fehlen in den 19 weiteren Sprachen.
 
+Reviews und Senderlogo, 16. Dezember 2026 (Marcos Freigabe vom 15. Dezember für Reviews, `task ci` und Push;
+sein Wort zum Player: «Das Logo darf deutlich grösser sein»). Lokaler Stand 90e623471 und dieser Eintrag, auf dev
+als `claude-fernsehen-paket-1-90e6234`.
+
+- **Senderlogo:** Ursache der kleinen Logos war der Server: Er speicherte jedes Logo als Quadrat von 256×256 mit
+  durchsichtigem Rand. Neu speichert er es in seiner eigenen Form (`transcode.FitImage`, Datei
+  `logo-fit256.webp`, `logo_hash` mit Vorsatz `fit-`, damit kein Gerät die alte Datei aus dem Cache nimmt). Schon
+  gespeicherte Logos ersetzt die Aufgabe `live.logos.fetch` beim nächsten Lauf (täglich oder nach einem Abgleich),
+  ohne Migration; schlägt der Abruf fehl, bleibt das alte Logo. Im Rahmen des Players steht das Logo vorne über
+  beide Zeilen, die Breite folgt dem Bild: Web 55 px hoch, höchstens 137 px breit (Handy-Breite 96 px), Handy-App
+  48 dp und höchstens 96 dp, TV-App 72 dp und höchstens 180 dp. Senderliste und Programmführer behalten ihr festes
+  Feld. Die Reihenfolge im Rahmen ist Zurück, Logo, Nummer und Name (im Mockup stand die Nummer vor dem Logo).
+  Auf dev nicht gesehen: Das Browserfenster des Agenten war abgemeldet; der Lauf der Logo-Aufgabe steht aus.
+- **Sechs Reviews, je unabhängig vom Bau** (Befunde und Entscheide in `.omc/plans/k31-reviews-befunde.md`, nicht
+  im Repo): Sicherheit (Risiko mittel, 0 kritisch, 0 hoch, 2 mittel, 9 tief), Server Empfang/Wandlung/Pause
+  («REQUEST CHANGES», 1 gross), Server Katalog/Verwaltung/Vertrag («APPROVE WITH CHANGES», 3 gross), Web
+  («REQUEST CHANGES», 3 gross), Android («REQUEST CHANGES», 2 gross), Gestaltung von Paket 13 (siehe unten). Alle
+  bestätigten Befunde sind behoben, jeder mit einem Test, der ohne die Korrektur fehlschlägt. Die Korrekturen
+  selbst sind nicht noch einmal unabhängig gelesen.
+- **Was sich im Verhalten ändert:** Ohne eingetragene Heimnetze zählen Loopback und die eigenen Netze des Servers
+  als unterwegs (Docker-Gateway, rootless Docker, Podman, Docker Desktop, Host-Netz: Heimnetze eintragen;
+  `deploy/README.md`, `docs/INSTALLATION.md`). Stellt die Verwaltung eine Quelle auf «Nur im Heimnetz» oder
+  engt sie die Heimnetze ein, endet ein Gerät von aussen bei der nächsten Nachprüfung. Das gespeicherte
+  Xtream-Passwort gilt nur für denselben Server (Schema, Host, Port); sonst 422 am Feld `xtream.password`, das
+  Formular verlangt es dann. Passt die gelernte Sperrzeit eines Anbieters nicht in die Wartefrist des Geräts,
+  antwortet der Server sofort 409 `live_slots_busy`; die Sperrzeit läuft nur nach einer echten Verbindung neu an.
+  `SessionInfo.liveTv` ist unterwegs falsch, wenn alle Sender «Nur im Heimnetz» sind. `updateLiveChannels` nimmt
+  höchstens 5000 Sender je Aufruf (Vertrag 1.59.0, unveröffentlicht), die Web-Verwaltung sendet in Teilen. Ein
+  Pause-Ordner, in den Gruppe oder andere schreiben dürfen, gilt als nicht brauchbar. Der Quellen-Dialog prüft
+  eine Adresse mit Zugangsdaten erst beim Verlassen des Felds. Pause am iPhone und iPad (Safaris eigener Player)
+  geht über den Server; ein fehlendes Stück im Browser ist eine Störung mit «Nochmals», kein «nicht erlaubt».
+  TV-App: OK öffnet die Liste, ohne dass das Loslassen sie schliesst (auch Programmführer und Meldung); aus einer
+  Meldung sind Senderliste und Programmführer erreichbar. Nimmt eine andere App den Ton, bietet der Player
+  «Fortsetzen» und fragt keine Pause beim Server an. Nach 429 beginnt die Versuchsfolge der Apps bei 2 s.
+- **Belege:** je Korrektur die Tests der berührten Pakete und `task server:check:fast`, `task web:check:fast`,
+  die e2e-Specs `tv`, `tv-channel`, `admin-tv`, `admin-tv-channels`, `admin-tv-groups`, die gefilterten Tests und
+  Lint beider Apps und von `core/player` (Meldungen der Agenten). Im zusammengeführten Stand: `go build ./...`,
+  `go vet`, `go test ./internal/live/...` und `go test ./internal/api -run 'Live|Contract'` grün. Der Test
+  `tv.spec.ts` «programme guide by keyboard» schlug einmal um 23:49 fehl; Ursache war der Fokus (Escape wirkte
+  nur im Raster), behoben mit dem Web-Befund zum Programmführer.
+- **Bewusst offen:** Die Zeit eines Pause-Abschnitts ist auf einen Ringblock genau (höchstens 512 Pakete; genauer
+  ginge nur mit neuer Logik, die ohne Messung nicht prüfbar ist). Sind alle Nummern 1 bis 99999 vergeben, lehnt
+  ein Abgleich einen neuen Sender ohne Nummer weiter ab (ein Sender ohne Nummer hiesse Vertrag, Web und Apps
+  ändern). «Zu Live» in den Apps bricht eine hängende Pause-Meldung ab; hat der Server sie schon gelesen, kann er
+  sie nach «live» verarbeiten. Das Logo im Rahmen ändert beim ersten Laden seine Breite (danach merkt sich die
+  App die Form). Die Senderliste hält im Web einen Platz fürs Logo frei, in den Apps nicht. `LiveTvViewModel.kt`
+  und `LiveTvProgramme.kt` sind zwischen den Apps kopiert (Zusammenlegen nach dem PR). Der Film-Player der
+  Handy-App liest TalkBack nur beim Öffnen. Der Begleiter reicht dem Server einen UDP-Socket aus dem Netz des
+  Hosts (Restrisiko im Nachtrag zu ADR 0059). Zwei Befunde des Empfangs-Reviews trafen nicht zu (Wandlung nach
+  Stop, Beitrittsgrenze des Begleiters), mit Begründung im Bericht.
+- **Für Marco zu entscheiden, eilt nicht:** Ein Konto kann mit vier Pausen das ganze Pause-Budget belegen. Test
+  und dev tragen nach dem Auffrischen die IPTV-Zugangsdaten von produktiv.
+- **Nicht geprüft:** nichts davon auf einem Gerät (Handy, Fernseher, iPhone); laut Android-Review ohne Gerät nicht
+  verlässlich: Loslassen von OK auf echten Fernbedienungen, Ton-Verlust an eine andere App, Media3 in einer langen
+  Pause, Netzwechsel, Schriftgrösse 200 % am Bildschirm. Keine Messung (Messverbot).
+
 Paket 13, Marcos Auftrag vom 15. Dezember nach der Abnahme der Pakete 10 bis 12 am Handy («Ich möchte, dass der
 LiveTV Player sich an dem orientiert wie bei normalen Medien. Es soll überall gleich oder zumindest ähnlich
 aussehen.»; Entscheidungsprotokoll, letzte Zeile; Konzept 11.5 «Form» und Nachtragstabelle), gebaut am
