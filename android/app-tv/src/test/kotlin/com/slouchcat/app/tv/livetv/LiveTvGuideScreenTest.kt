@@ -416,7 +416,7 @@ class LiveTvGuideLogoTest {
     @Test
     fun aLogoSeenOnceComesBackWithItsWidthAtOnce() {
         val hold = CompletableDeferred<Unit>()
-        var loads = 0
+        val loads = java.util.concurrent.atomic.AtomicInteger()
         val loader = ImageLoader.Builder(compose.activity)
             .memoryCachePolicy(coil3.request.CachePolicy.DISABLED)
             .diskCachePolicy(coil3.request.CachePolicy.DISABLED)
@@ -425,7 +425,7 @@ class LiveTvGuideLogoTest {
                     Fetcher.Factory<HeldLogo> { data, _, _ ->
                         Fetcher {
                             // The first load of each logo comes; every later one waits.
-                            if (loads++ >= 2) hold.await()
+                            if (loads.getAndIncrement() >= 2) hold.await()
                             ImageFetchResult(
                                 android.graphics.Bitmap.createBitmap(data.width, data.height, android.graphics.Bitmap.Config.ARGB_8888).asImage(),
                                 isSampled = false,
@@ -455,14 +455,16 @@ class LiveTvGuideLogoTest {
         model = square
         compose.waitUntil(5_000) {
             ShadowLooper.idleMainLooper()
-            loads >= 2
+            loads.get() >= 2
         }
         compose.waitForIdle()
         // Back to the wide logo: its load waits, its width is there.
         model = wide
-        compose.waitForIdle()
-        ShadowLooper.idleMainLooper()
-        assertEquals(3, loads)
+        // Its load has started and waits (on the loader's own thread).
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            loads.get() >= 3
+        }
         assertEquals(Math.round(72 * 1.5f), width())
         hold.complete(Unit)
     }
