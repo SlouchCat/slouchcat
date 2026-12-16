@@ -298,14 +298,18 @@ test('the guide over the picture by keyboard while it loads, after a load error 
       },
     );
 
-    // Into the full screen by a click from the list.
+    // Into the full screen from the list by keyboard.
     await page.goto('/tv');
-    await page.getByRole('link', { name: /E2E Eins/ }).click();
+    const eins = page.getByRole('link', { name: /E2E Eins/ });
+    await expect(eins).toBeVisible();
+    await resetFocus(page);
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, eins);
+    await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/tv\/\d+$/);
     const einsUrl = page.url();
     const listButton = page.getByRole('button', { name: 'Senderliste' });
-    // Entered by a pointer, the first focus shows no ring until a key is pressed.
-    await expect(listButton).toBeFocused();
+    await expectFocusOn(page, listButton);
     const layer = page.getByRole('region', { name: 'Programmführer' });
     const close = layer.getByRole('button', { name: 'Programmführer schliessen' });
     const focusInLayer = () =>

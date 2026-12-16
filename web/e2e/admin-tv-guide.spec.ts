@@ -239,9 +239,17 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
       channelId: ids['E2E Eins'],
       body: { epgSourceId: GUIDE_ID, epgChannelId: 'eins.alt.e2e' },
     });
+    // The focus goes back to the row of the decision (react-aria, then the page once the lists
+    // are fresh; the mocked list keeps the row).
+    await expectFocusOn(page, assign);
 
     // «Programmquelle hinzufügen» opens the dialog of a new source; Escape closes it.
+    // From a fresh load of the page: the page's own focus move after the decision comes some
+    // frames after the lists are fresh, and in Firefox it came after resetFocus, which moved the
+    // start of the walk below the button.
     const add = page.getByRole('button', { name: 'Programmquelle hinzufügen' });
+    await page.reload();
+    await expect(add).toBeVisible();
     await resetFocus(page);
     await tabTo(page, add, 40);
     await page.keyboard.press('Enter');

@@ -114,13 +114,19 @@ test("the browser's Back leads out of the full screen to the list @keyboard", as
       status: 409,
       body: { code: 'live_conversions_busy' },
     }));
-    // Into the full screen by a click from the list, so the browser has the list behind it.
+    // Into the full screen from the list (Enter on a line, the keyboard's click), so the browser
+    // has the list behind it; a page entered by page.goto has none.
     await page.goto('/tv');
-    await page.getByRole('link', { name: /E2E Zwei/ }).click();
+    const zwei = page.getByRole('link', { name: /E2E Zwei/ });
+    await expect(zwei).toBeVisible();
+    await resetFocus(page);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, zwei);
+    await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/tv\/\d+$/);
     await expect(page.locator('[data-overlay] h1').filter({ hasText: 'E2E Zwei' })).toBeVisible();
-    // Entered by a pointer, the first focus shows no ring until a key is pressed.
-    await expect(page.getByRole('button', { name: 'Senderliste' })).toBeFocused();
+    await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
     await expect.poll(() => playlist.channels.length).toBeGreaterThan(0);
 
     await page.goBack();
@@ -263,7 +269,9 @@ test('the states of 11.5: busy slots with channels to watch along, not playable 
     const along = page.getByRole('link', { name: 'E2E Zwei' });
     await expect(along).toBeVisible();
 
-    // The running channel by keyboard: Tab reaches it, Enter switches to it.
+    // The running channel by keyboard: Tab from the start of the page reaches it (headless
+    // Firefox does not wrap around from the last control), Enter switches to it.
+    await resetFocus(page);
     for (let presses = 0; presses < 10; presses += 1) {
       if (await along.evaluate((element) => element === document.activeElement)) break;
       await page.keyboard.press('Tab');

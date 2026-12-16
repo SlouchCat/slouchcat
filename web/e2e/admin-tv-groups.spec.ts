@@ -304,6 +304,16 @@ test('arrange channels in two columns and hide a group by keyboard @keyboard', a
     const leftBox = await leftColumn.boundingBox();
     const rightBox = await rightColumn.boundingBox();
     expect(rightBox!.y).toBeGreaterThanOrEqual(leftBox!.y + leftBox!.height - 1);
+    // «Nach rechts verschieben» acts on a selection: the first row of the left list is selected
+    // first (whether a drop leaves a selection differs between the browsers).
+    const firstRow = left.getByRole('row').first();
+    await resetFocus(page);
+    await tabTo(page, firstRow, 200);
+    if ((await firstRow.getAttribute('aria-selected')) !== 'true') {
+      await page.keyboard.press('Space');
+    }
+    await expect(firstRow).toHaveAttribute('aria-selected', 'true');
+    await expect(moveRight).toBeEnabled();
     await resetFocus(page);
     await tabTo(page, moveRight, 200);
     await expectVisibleFocus(page);
