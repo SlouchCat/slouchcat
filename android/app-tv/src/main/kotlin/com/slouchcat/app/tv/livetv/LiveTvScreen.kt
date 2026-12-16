@@ -138,6 +138,9 @@ object LiveTvKeys {
     const val OVERLAY = "livetv-overlay"
     const val DIGITS = "livetv-digits"
 
+    /** «Senderliste» of a message. */
+    const val MESSAGE_LIST = "livetv-message-list"
+
     /** A line of the menu of the sound tracks. */
     fun audio(index: Int) = "livetv-audio-$index"
 }
@@ -196,6 +199,11 @@ fun LiveTvScreen(
                 events.onRelease()
                 return@onKeyEvent zapping
             }
+            // Guide from a message as from the picture (11.5); the picture, the list and the guide take it themselves.
+            if (event.type == KeyEventType.KeyDown && event.key == Key.Guide && ready && !guideOpen) {
+                events.onGuide(ui.channel?.id)
+                return@onKeyEvent true
+            }
             zapping && zapKey(event, events)
         },
     ) {
@@ -205,7 +213,7 @@ fun LiveTvScreen(
             surface()
             Picture(ui, channel, clock, logo, listOpen || guideOpen || audioOpen, onList = { listOpen = true }, onAudio = { audioOpen = true }, onOk = { okPress.acted = true }, events = events)
         }
-        if (message != null && !guideOpen) Message(message, ui, events)
+        if (message != null && !guideOpen) Message(message, ui, events, listOpen = listOpen, onList = if (ready) ({ listOpen = true }) else null)
         // Below the top row of the overlay (its clock stands top right): it covers nothing.
         ui.zap.digits?.let { Digits(it, Modifier.align(Alignment.CenterEnd)) }
         // The list stays open under the guide: Back in the guide leads to it again.
@@ -562,7 +570,8 @@ private fun ListLoading() {
 }
 
 /**
- * A message: what happened, «Nochmals» where it helps, «Zurück». [watchAlong]: busy slots with
+ * A message: what happened, «Nochmals» where it helps, «Senderliste» once the list is there,
+ * «Zurück» (Guide opens the programme guide from it as from the picture). [watchAlong]: busy slots with
  * the channels that run without a new slot, each a button (11.5). [zaps]: Up, Down and digits go
  * on to another channel; not where the message holds for every channel (a limit, the test mode)
  * and not where Up and Down move between the rows of buttons.
@@ -601,8 +610,9 @@ private fun message(ui: LiveTvUi): Notice? = when (ui.list) {
     }
 }
 
+/** [onList]: «Senderliste», `null` while there is no list; [listOpen]: it lies over the message, which takes the focus back when it closes. */
 @Composable
-private fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents) {
+private fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents, listOpen: Boolean, onList: (() -> Unit)?) {
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
     val separator = stringResource(R.string.format_separator)
@@ -630,6 +640,14 @@ private fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents) {
                         modifier = if (notice.watchAlong) Modifier else Modifier.focusRequester(first),
                     )
                 }
+                if (onList != null) {
+                    TvButton(
+                        stringResource(R.string.liveTv_channelList),
+                        onClick = onList,
+                        icon = SlouchcatIcon.List.vector,
+                        modifier = Modifier.testTag(LiveTvKeys.MESSAGE_LIST),
+                    )
+                }
                 TvButton(
                     stringResource(R.string.common_back),
                     onClick = events::onBack,
@@ -639,7 +657,10 @@ private fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents) {
             }
         }
     }
-    LaunchedEffect(notice) { runCatching { first.requestFocus() } }
+    LaunchedEffect(notice, listOpen) {
+        if (listOpen) return@LaunchedEffect
+        runCatching { first.requestFocus() }
+    }
 }
 
 private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)

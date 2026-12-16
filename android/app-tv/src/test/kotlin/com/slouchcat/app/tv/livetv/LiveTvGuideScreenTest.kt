@@ -158,6 +158,42 @@ class LiveTvGuideScreenTest {
         remote.settle()
     }
 
+    /** N5: from a message the Guide key opens the programme guide and «Senderliste» the list; Back leads to the message again. */
+    @Test
+    fun aMessageLeadsToTheGuideAndTheListAndBack() {
+        openTv()
+        player.fail(415, "live_not_playable")
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_notPlayable))
+        remote.assertFocused(s(R.string.common_back))
+        // Up and Down go on to another channel from this message: the buttons are walked with Left and Right.
+        remote.assertEveryControlReachable(directions = listOf(Key.DirectionLeft, Key.DirectionRight))
+        // The list from the message, at the channel shown; Back: the message again.
+        remote.left()
+        remote.assertFocused(s(R.string.liveTv_channelList))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(panel().isNotEmpty())
+        remote.assertFocused("Das Erste")
+        remote.back()
+        idle(FRAME)
+        assertTrue(panel().isEmpty())
+        remote.assertFocused(s(R.string.common_back))
+        // The guide with its key; Back: the message again.
+        openGuide()
+        assertTrue(guide().isNotEmpty())
+        remote.back()
+        idle(FRAME)
+        assertTrue(guide().isEmpty())
+        pages.waitFor(s(R.string.liveTv_notPlayable))
+        remote.assertFocused(s(R.string.common_back))
+        // Back leads out.
+        remote.back()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertDoesNotExist()
+        assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_notPlayable))).fetchSemanticsNodes().isEmpty())
+    }
+
     @Test
     fun theOverlayShowsNowWithItsTimesAndProgressAndNext() {
         openTv()

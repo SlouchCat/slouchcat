@@ -482,20 +482,23 @@ class LiveTvListScreenTest {
         pages.waitFor(s(R.string.liveTv_slotsBusyWatch))
         remote.assertFocused("ZDF")
         remote.assertEveryControlReachable()
-        // Up and Down move between the rows here, they switch no channel.
-        val opened = player.opens.size
-        remote.down()
-        remote.up()
-        assertEquals(opened, player.opens.size)
         remote.right()
         remote.assertFocused("Arte")
         remote.left()
         remote.assertFocused("ZDF")
+        // Up and Down move between the rows here, they switch no channel; Up comes back to a channel
+        // of the row above (the one nearest to the button below).
+        val opened = player.opens.size
+        remote.down()
+        remote.up()
+        assertEquals(opened, player.opens.size)
+        val focused = remote.focusedLabel()
+        assertTrue("a channel to watch along has the focus, «$focused» has it", "ZDF" in focused || "Arte" in focused)
         val before = player.opens.size
         remote.ok()
         idle(FRAME)
         assertEquals(before + 1, player.opens.size)
-        assertEquals(5L, asked().last())
+        assertEquals(if ("ZDF" in focused) 5L else 11L, asked().last())
     }
 
     @Test
