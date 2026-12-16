@@ -187,7 +187,7 @@ type LiveCompat struct {
 	ctx    context.Context
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser
-	stdout io.ReadCloser
+	stdout *liveTSReader
 	stderr *tailWriter
 	dir    string
 	segs   chan LiveSegment
@@ -217,17 +217,29 @@ func (r Runner) StartLiveCompat(ctx context.Context, in LiveCompatInput, workRoo
 		_ = os.Remove(dir)
 		return nil, fmt.Errorf("fmp4 pipe: %w", err)
 	}
+	// An own pipe for the TS output, not StdoutPipe: Close waits for ffmpeg, and Wait would close
+	// the reading end of StdoutPipe under its reader and drop what ffmpeg wrote last.
+	outR, outW, err := os.Pipe()
+	if err != nil {
+		_ = fmp4R.Close()
+		_ = fmp4W.Close()
+		_ = os.Remove(dir)
+		return nil, fmt.Errorf("ts pipe: %w", err)
+	}
 	cmd := exec.CommandContext(ctx, r.FFmpegPath, args...) //nolint:gosec // G204: configured binary, argument list from LiveCompatArgs
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = killGrace
 	cmd.Env = []string{} // not nil: nil would hand ffmpeg the server's environment (S-11)
 	cmd.Dir = dir
 	cmd.ExtraFiles = []*os.File{fmp4W} // file descriptor 3
+	cmd.Stdout = outW
 	stderr := &tailWriter{}
 	cmd.Stderr = stderr
 	fail := func(err error) (*LiveCompat, error) {
 		_ = fmp4R.Close()
 		_ = fmp4W.Close()
+		_ = outR.Close()
+		_ = outW.Close()
 		_ = os.Remove(dir)
 		return nil, err
 	}
@@ -235,19 +247,17 @@ func (r Runner) StartLiveCompat(ctx context.Context, in LiveCompatInput, workRoo
 	if err != nil {
 		return fail(fmt.Errorf("ffmpeg stdin: %w", err))
 	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return fail(fmt.Errorf("ffmpeg stdout: %w", err))
-	}
 	if err := cmd.Start(); err != nil {
 		return fail(fmt.Errorf("start ffmpeg: %w", err))
 	}
 	_ = fmp4W.Close() // ffmpeg holds its copy; the reader sees EOF when ffmpeg ends
+	_ = outW.Close()  // the same for the TS output
 	if err := limitLive(cmd.Process.Pid, !in.Encode); err != nil {
 		_ = cmd.Process.Kill()
 		_ = stdin.Close()
 		_ = cmd.Wait()
 		_ = fmp4R.Close()
+		_ = outR.Close()
 		_ = os.Remove(dir)
 		return nil, err
 	}
@@ -257,7 +267,7 @@ func (r Runner) StartLiveCompat(ctx context.Context, in LiveCompatInput, workRoo
 			log.Debug("set live ffmpeg priority", "pid", cmd.Process.Pid, "err", err)
 		}
 	}
-	c := &LiveCompat{ctx: ctx, cmd: cmd, stdin: stdin, stdout: stdout, stderr: stderr, dir: dir,
+	c := &LiveCompat{ctx: ctx, cmd: cmd, stdin: stdin, stdout: &liveTSReader{f: outR}, stderr: stderr, dir: dir,
 		segs: make(chan LiveSegment, liveSegmentQueue), done: make(chan struct{})}
 	go c.read(fmp4R)
 	return c, nil
@@ -293,7 +303,8 @@ func (c *LiveCompat) Write(b []byte) (int, error) {
 	return n, nil
 }
 
-// TS is the MPEG-TS with AAC ffmpeg writes; it must be read on, or ffmpeg stops.
+// TS is the MPEG-TS with AAC ffmpeg writes; it must be read on, or ffmpeg stops. It ends with
+// io.EOF after ffmpeg ended, also after Close, once the rest is read.
 func (c *LiveCompat) TS() io.Reader { return c.stdout }
 
 // Next blocks until the next fMP4 part; the first is the init part. It returns io.EOF once ffmpeg
