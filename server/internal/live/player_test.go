@@ -3,6 +3,7 @@ package live
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -124,6 +125,35 @@ func TestTooManyRequests(t *testing.T) {
 		f := e.fetch(a, ch[0], playerHeader, "a")
 		f.waitData(t)
 	})
+}
+
+// TestTooManyRequestsRotatingPlayer (security review K31, finding 4): a session that names a new
+// player for every request is bounded over all its players; maxFetchesPerSession players at their
+// own limit each still pass, and another session (a second device of the household) is not
+// counted with it.
+func TestTooManyRequestsRotatingPlayer(t *testing.T) {
+	var p players
+	now := time.Unix(1_000_000, 0)
+	for i := range sessionBurst {
+		if err := p.allow(playerKey{sessionID: 1, player: "p" + strconv.Itoa(i%maxFetchesPerSession)}, now); err != nil {
+			t.Fatalf("request %d of %d players at their limit: %v", i+1, maxFetchesPerSession, err)
+		}
+	}
+	var q players
+	for i := range sessionBurst {
+		if err := q.allow(playerKey{sessionID: 1, player: "r" + strconv.Itoa(i)}, now); err != nil {
+			t.Fatalf("rotating request %d: %v", i+1, err)
+		}
+	}
+	if err := q.allow(playerKey{sessionID: 1, player: "fresh"}, now); !errors.Is(err, model.ErrLiveTooManyRequests) {
+		t.Fatalf("request %d of a rotating session: %v", sessionBurst+1, err)
+	}
+	if err := q.allow(playerKey{sessionID: 2, player: "r0"}, now); err != nil {
+		t.Fatalf("another session: %v", err)
+	}
+	if err := q.allow(playerKey{sessionID: 1, player: "fresh"}, now.Add(playerWindow)); err != nil {
+		t.Fatalf("after the window: %v", err)
+	}
 }
 
 // TestPlayerSlotsBusy: a refusal for want of a slot names the channels of the login that run, for

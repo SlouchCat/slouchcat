@@ -180,7 +180,9 @@ nichts anderes in einem eigenen Ordner.
 - **«Nicht brauchbar»:** Besteht der Ordner die Prüfung beim Start oder vor einer Pause nicht, zeigt die
   Verwaltung beim Pause-Speicher diesen Zustand, und jede Pause antwortet 409 `live_pause_unavailable` mit
   `reason: unusable`. Den Grund nennt nur das Protokoll, Zeile `live pause store unusable`, Feld `problem`:
-  `relative`, `config`, `library`, `create` oder `writable`. Ordner oder Variable richten, Container neu starten.
+  `relative`, `config`, `library`, `create`, `writable` oder `shared`. `shared` heisst: Gruppe oder andere
+  dürfen im Ordner schreiben; der Server ändert die Rechte eines bestehenden Ordners nicht, er lehnt ihn ab
+  (`chmod 0700` oder `0750`). Ordner oder Variable richten, Container neu starten.
 
 ### Medien auf SMB-Freigaben (CIFS)
 
@@ -727,9 +729,19 @@ sonst aus) entscheidet nach der Adresse des Geräts. Der Server bestimmt sie wie
 Absender, oder hinter einem Proxy aus `SLOUCHCAT_TRUSTED_PROXIES` der letzte Eintrag in
 `X-Forwarded-For`, der nicht selbst ein eingetragener Proxy ist. Im Heimnetz ist, wer in den Netzen
 des Heimnetzes aus den Einstellungen von Fernsehen liegt (ohne Eintrag: `10.0.0.0/8`, `172.16.0.0/12`,
-`192.168.0.0/16`, `127.0.0.0/8`, `169.254.0.0/16`, `::1/128`, `fc00::/7`, `fe80::/10`; ein Eintrag
-ersetzt diese Liste) oder in einem globalen IPv6-Präfix, das der Multicast-Begleiter meldet. Ausser Haus
-gibt es die Sender dieser Quellen nicht (Liste ohne sie, Abruf 404).
+`192.168.0.0/16`, `169.254.0.0/16`, `fc00::/7`, `fe80::/10`; ein Eintrag ersetzt diese Liste) oder in
+einem globalen IPv6-Präfix, das der Multicast-Begleiter meldet. Ausser Haus gibt es die Sender dieser
+Quellen nicht (Liste ohne sie, Abruf 404).
+
+- **Ohne eigene Liste: Loopback und die Netze des Servers zählen nicht.** Ohne Eintrag in den
+  Einstellungen gilt ein Gerät auf Loopback (`127.0.0.0/8`, `::1`) oder in einem Netz der eigenen
+  Schnittstellen des Servers (etwa dem Docker-Netz `172.18.0.0/16`) als ausser Haus. Dort sieht der
+  Server oft nicht das Gerät, sondern ein Gateway, das jeden Client weiterreicht: docker-proxy bei
+  IPv6-Clients an einem Docker-Netz ohne IPv6, rootless Docker, Podman und Docker Desktop. Wer «Nur im
+  Heimnetz» nutzt und den Server so betreibt oder im Netz des Hosts (`network_mode: host`) laufen lässt,
+  trägt die Netze seines Heimnetzes in den Einstellungen von Fernsehen ein (z. B. `192.168.1.0/24`);
+  dann entscheidet allein diese Liste. Ein eingetragener Proxy im Docker-Netz ist davon nicht betroffen:
+  Hinter ihm zählt die Adresse aus `X-Forwarded-For`.
 
 - **Ein Proxy, der nicht eingetragen ist:** Trägt eine Anfrage `X-Forwarded-For` oder `Forwarded`
   und kommt nicht von einer Adresse aus `SLOUCHCAT_TRUSTED_PROXIES`, gilt das Gerät als ausser Haus.

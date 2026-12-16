@@ -315,6 +315,45 @@ func TestXtreamRedirect(t *testing.T) {
 	}
 }
 
+// TestXtreamUpdateLoginOtherOrigin (security review K31, finding 2): an update that moves the
+// login to another scheme, host or port without a password is the validation error of a missing
+// password; the stored password never goes to the new server. The same origin keeps it.
+func TestXtreamUpdateLoginOtherOrigin(t *testing.T) {
+	e, p, _ := panelEnv(t)
+	src := e.createXtream("Panel")
+	calls := p.apiCalls()
+	for _, server := range []string{"http://203.0.113.50:8080", "http://198.51.100.7:9090", "https://198.51.100.7:8080", "http://198.51.100.7"} {
+		in := model.LiveSourceInput{Xtream: &model.LiveXtreamInput{Server: server, Username: xtreamUser}}
+		_, err := e.s.UpdateSource(t.Context(), src.ID, in)
+		var verr *model.ValidationError
+		if !errors.As(err, &verr) || len(verr.Fields) != 1 || verr.Fields[0] != (model.FieldError{Field: "xtream.password", Code: "required"}) {
+			t.Fatalf("%s without password: %v", server, err)
+		}
+		if strings.Contains(err.Error(), xtreamPass) {
+			t.Fatal("the error carries the stored password")
+		}
+	}
+	if p.apiCalls() != calls {
+		t.Fatalf("%d calls with a login for another server", p.apiCalls()-calls)
+	}
+	for _, c := range []struct {
+		a, b string
+		same bool
+	}{
+		{"http://198.51.100.7:8080", "HTTP://198.51.100.7:8080/panel/", true},
+		{"http://Panel.Example:80", "http://panel.example/", true},
+		{"https://panel.example", "https://panel.example:443", true},
+		{"http://panel.example", "https://panel.example", false},
+		{"http://panel.example", "http://panel.example:8080", false},
+		{"http://panel.example", "http://panel.example.evil", false},
+		{"no address", "no address", false},
+	} {
+		if got := sameOrigin(c.a, c.b); got != c.same {
+			t.Errorf("sameOrigin(%q, %q) = %v, want %v", c.a, c.b, got, c.same)
+		}
+	}
+}
+
 // TestXtreamUpdateLogin: new login fields log in before they are stored; a wrong password keeps
 // the old login, and an absent password keeps the stored one.
 func TestXtreamUpdateLogin(t *testing.T) {

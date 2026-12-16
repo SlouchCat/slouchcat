@@ -11,15 +11,16 @@ import (
 
 // «Nur im Heimnetz» (concept 31 section 8.6, K31-S-10, plan B.29): a channel of a source with the
 // switch is seen only by a device in the networks of the home network (the settings; without an
-// entry the private ranges and the global IPv6 prefixes of the home, B.7). What counts is the
+// entry the private ranges and the global IPv6 prefixes of the home, B.7, except the networks of
+// the server's own interfaces and loopback). What counts is the
 // address the server sees after SLOUCHCAT_TRUSTED_PROXIES; a request that comes through a proxy
 // not entered there counts as away from home.
 
-// privateNets are the networks of the home without an entry in the settings.
+// privateNets are the networks of the home without an entry in the settings (loopback is not one:
+// see atHome).
 var privateNets = []netip.Prefix{
 	netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("172.16.0.0/12"), netip.MustParsePrefix("192.168.0.0/16"),
-	netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("169.254.0.0/16"), netip.MustParsePrefix("::1/128"),
-	netip.MustParsePrefix("fc00::/7"), netip.MustParsePrefix("fe80::/10"),
+	netip.MustParsePrefix("169.254.0.0/16"), netip.MustParsePrefix("fc00::/7"), netip.MustParsePrefix("fe80::/10"),
 }
 
 // WithTrustedProxies sets the networks whose X-Forwarded-For the server believes (config
@@ -41,15 +42,25 @@ func (s *Service) setHomeNets(nets []string) {
 // atHome reports whether the request comes from a device in the home network. It is the one place
 // that decides it for every viewer operation; without a request the device counts as away
 // («im Zweifel gesperrt», K31-S-10).
-func (s *Service) atHome(r *http.Request) bool {
+func (s *Service) atHome(r *http.Request) bool { return s.decideHome(r, true) }
+
+// awayAtAdmission is the verdict a fetch, a browser or a pause keeps from its admission, so that
+// the recheck ends it when its channel turns «Nur im Heimnetz» later (security review K31). It is
+// atHome's decision without reporting a proxy to the overview: that reports only what kept a
+// device from a channel «Nur im Heimnetz».
+func (s *Service) awayAtAdmission(r *http.Request) bool { return !s.decideHome(r, false) }
+
+// decideHome is atHome; report notes a proxy fault for the overview.
+func (s *Service) decideHome(r *http.Request, report bool) bool {
 	if r == nil {
 		return false
 	}
 	addr, ok, fault := deviceAddr(r, s.o.trusted)
-	switch fault {
-	case proxyUntrusted:
+	switch {
+	case !report:
+	case fault == proxyUntrusted:
 		s.untrusted.saw(s.now())
-	case proxyNamesNoDevice:
+	case fault == proxyNamesNoDevice:
 		s.nameless.saw(s.now())
 	}
 	if !ok {
@@ -58,6 +69,12 @@ func (s *Service) atHome(r *http.Request) bool {
 	nets := privateNets
 	if p := s.homeNets.Load(); p != nil && len(*p) > 0 {
 		nets = *p
+	} else if addr.IsLoopback() || inNets(s.own, addr) {
+		// Without an entry, a device in the networks of the server's own interfaces or on loopback
+		// is no device of the home: it is the Docker bridge's gateway (docker-proxy for IPv6
+		// clients, rootless Docker or Podman, Docker Desktop) or a process on the machine that
+		// forwards any client. «im Zweifel gesperrt»: such installs enter their home networks.
+		return false
 	}
 	return inNets(nets, addr) || inNets(s.homePrefixes(), addr)
 }

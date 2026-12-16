@@ -61,6 +61,19 @@ const minMulticastPort = 1024
 // ssdp is the group of SSDP/UPnP discovery, never a TV group.
 var ssdp = netip.MustParseAddr("239.255.255.250")
 
+// isSSDP reports whether g is a group of SSDP/UPnP discovery: 239.255.255.250, or the IPv6 group
+// id ::c in any scope (ff02::c, ff05::c, ff08::c, ff0e::c; security review K31).
+func isSSDP(g netip.Addr) bool {
+	if g == ssdp {
+		return true
+	}
+	if !g.Is6() || g.Is4In6() {
+		return false
+	}
+	b := g.As16()
+	return b[0] == 0xff && b[15] == 0x0c && [13]byte(b[2:15]) == [13]byte{}
+}
+
 // Target is one local target a source needs, or one that is granted.
 type Target struct {
 	Kind      string     // model.LiveGrantMulticast or model.LiveGrantLocal
@@ -234,7 +247,7 @@ func Check(t Target, own []netip.Prefix, home ...netip.Prefix) error {
 		if t.SourceIP.IsValid() && (t.SourceIP.IsMulticast() || t.SourceIP.IsUnspecified()) {
 			return ErrInvalid
 		}
-		if ip.IsLinkLocalMulticast() || ip.IsInterfaceLocalMulticast() || ip == ssdp || t.Port < minMulticastPort {
+		if ip.IsLinkLocalMulticast() || ip.IsInterfaceLocalMulticast() || isSSDP(ip) || t.Port < minMulticastPort {
 			return ErrControlRange
 		}
 		return nil

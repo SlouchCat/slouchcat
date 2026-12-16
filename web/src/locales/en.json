@@ -7313,7 +7313,7 @@
         "saved": "The settings are saved.",
         "homeCard": "Home network",
         "homeNetworks": "Networks of the home network",
-        "homeNetworksHelp": "One network per line. Devices from these networks count as at home. An entered list replaces the default; empty, the default applies: the private ranges 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 and fc00::/7, loopback 127.0.0.0/8 and ::1/128, link-local 169.254.0.0/16 and fe80::/10. The public IPv6 prefixes of the home network count in either case.",
+        "homeNetworksHelp": "One network per line. Devices from these networks count as at home. An entered list replaces the default; empty, the default applies: the private ranges 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16 and fc00::/7 and link-local 169.254.0.0/16 and fe80::/10, without loopback and without the networks of the server's own interfaces (such as the Docker network). The public IPv6 prefixes of the home network count in either case.",
         "homeNetworksPlaceholder": "192.168.1.0/24",
         "homeNetworksInvalid": "An entry is not a network like 192.168.1.0/24, or there are more than 64.",
         "pauseCard": "Pause",

@@ -102,6 +102,16 @@ func TestOpenRefusesUnsafeFolders(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chmod(closed, 0o700) })
 	writable := ProblemWritable
+	shared := func(mode os.FileMode) string {
+		dir := filepath.Join(t.TempDir(), "pause")
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(dir, mode); err != nil { // past the umask
+			t.Fatal(err)
+		}
+		return dir
+	}
 	if os.Geteuid() == 0 { // root may write anywhere
 		writable = ""
 	}
@@ -118,6 +128,10 @@ func TestOpenRefusesUnsafeFolders(t *testing.T) {
 		{"above a library root", filepath.Join(base, "media"), ProblemLibrary},
 		{"symlink into config", filepath.Join(link, "pause"), ProblemConfig},
 		{"not writable", closed, writable},
+		// Security review K31, finding 9: a folder others may write in is not changed, it is refused.
+		{"group writable", shared(0o770), ProblemShared},
+		{"world writable", shared(0o777), ProblemShared},
+		{"world writable with sticky bit", shared(0o1777), ProblemShared},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := Open(Config{Dir: tc.dir, ConfigDir: config, Budget: testBudget, Log: slog.New(slog.DiscardHandler)}, []string{media})

@@ -62,7 +62,8 @@ func xtreamFromAddress(address string) (xtreamLogin, bool) {
 }
 
 // xtreamInput validates the login of an input: the three fields, or the address with asXtream.
-// stored, if not nil, fills a missing password (an update keeps the stored one).
+// stored, if not nil, fills a missing password (an update keeps the stored one) while the server
+// keeps its origin: the stored password never goes to another host (security review K31).
 func xtreamInput(in model.LiveSourceInput, stored *xtreamLogin) (xtreamLogin, *model.ValidationError) {
 	var verr *model.ValidationError
 	if in.Xtream == nil {
@@ -79,7 +80,7 @@ func xtreamInput(in model.LiveSourceInput, stored *xtreamLogin) (xtreamLogin, *m
 	l := xtreamLogin{server: strings.TrimSpace(in.Xtream.Server), user: in.Xtream.Username}
 	if in.Xtream.Password != nil {
 		l.pass = *in.Xtream.Password
-	} else if stored != nil {
+	} else if stored != nil && sameOrigin(l.server, stored.server) {
 		l.pass = stored.pass
 	}
 	if l.server == "" || utf8.RuneCountInString(l.server) > addressMaxLen {
@@ -96,6 +97,26 @@ func xtreamInput(in model.LiveSourceInput, stored *xtreamLogin) (xtreamLogin, *m
 		}
 	}
 	return l, verr
+}
+
+// sameOrigin reports whether two server addresses have the same scheme, host and port (the
+// scheme's port when none is given).
+func sameOrigin(a, b string) bool {
+	ua, errA := url.Parse(strings.TrimSpace(a))
+	ub, errB := url.Parse(strings.TrimSpace(b))
+	if errA != nil || errB != nil || ua.Host == "" {
+		return false
+	}
+	port := func(u *url.URL) string {
+		if p := u.Port(); p != "" {
+			return p
+		}
+		if u.Scheme == "https" {
+			return "443"
+		}
+		return "80"
+	}
+	return ua.Scheme == ub.Scheme && strings.EqualFold(ua.Hostname(), ub.Hostname()) && port(ua) == port(ub)
 }
 
 // xtreamAnswer is what one login and sync brought: the state of the login and the channels as

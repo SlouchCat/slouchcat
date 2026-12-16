@@ -48,6 +48,7 @@ const (
 	ProblemLibrary  = "library"   // equal to, inside or above a library root
 	ProblemCreate   = "create"    // the folder cannot be created or opened
 	ProblemWritable = "writable"  // the server may not write in it
+	ProblemShared   = "shared"    // the group or others may write in it (security review K31)
 	ProblemClosed   = "closed"    // the store was closed
 	problemNone     = ""          // StateOK
 	problemSpace    = "statfs"    // only in the log: the free space cannot be read
@@ -303,6 +304,14 @@ func (s *Store) problemOf(roots []string) string {
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return ProblemCreate
+	}
+	// MkdirAll leaves the mode of a folder that exists: one the group or others may write in is
+	// refused rather than changed behind the operator's back, since another user could plant or
+	// swap the entries of a pause there.
+	if fi, err := os.Stat(dir); err != nil {
+		return ProblemCreate
+	} else if fi.Mode().Perm()&0o022 != 0 {
+		return ProblemShared
 	}
 	root, err := paths.NewRoot(dir)
 	if err != nil {

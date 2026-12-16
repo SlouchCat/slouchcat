@@ -437,6 +437,57 @@ func TestRecheckEndsWithinAMinute(t *testing.T) {
 	})
 }
 
+// TestRecheckEndsAwayWhenOnlyAtHome (security review K31, finding 3): a fetch of a device that was
+// away from home at admission ends at the next recheck once its source turns «Nur im Heimnetz»; a
+// fetch of a device at home goes on.
+func TestRecheckEndsAwayWhenOnlyAtHome(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.start()
+		e.feed()
+		src := e.addSource("Eins", testAddress(1))
+		e.seedViewer()
+		if _, err := e.db.Write.ExecContext(t.Context(), `INSERT INTO sessions (id, token_hash, account_id, profile_id, created_at, last_seen_at, expires_at) VALUES (2, 'h2', 1, 10, 0, 0, 4102444800000)`); err != nil {
+			t.Fatal(err)
+		}
+		setOnlyHome := func(on int) {
+			if _, err := e.db.Write.ExecContext(t.Context(), `UPDATE live_sources SET only_home = ? WHERE id = ?`, on, src.ID); err != nil {
+				t.Fatal(err)
+			}
+			if err := e.s.reload(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		setHome := func(nets ...string) {
+			if _, err := e.s.UpdateSettings(t.Context(), model.LiveSettingsInput{HomeNetworks: &nets}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		setOnlyHome(0)
+		setHome("10.0.0.0/8") // the device of e.fetch (192.168.1.50) is away
+		away := e.fetch(viewerSession(1, 1, 10), src.ChannelID)
+		away.waitData(t)
+		setHome("192.168.1.0/24") // now it is at home
+		// A second device of the household.
+		home := e.fetch(viewerSession(2, 1, 10), src.ChannelID)
+		home.waitData(t)
+		setOnlyHome(1)
+		select {
+		case err := <-away.done:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-time.After(recheckEvery + time.Second):
+			t.Fatal("the fetch away from home did not end at the recheck")
+		}
+		select {
+		case err := <-home.done:
+			t.Fatalf("the fetch at home ended: %v", err)
+		default:
+		}
+	})
+}
+
 // TestServiceSourceChangeEndsReception is K31-S-12 through the service: a new address or the
 // removal of a source ends its reception at once; a new name does not.
 func TestServiceSourceChangeEndsReception(t *testing.T) {

@@ -23,7 +23,9 @@ func TestLocal(t *testing.T) {
 		// IPv6 prefixes that embed an IPv4 address (NAT64, IPv4-compatible, 6to4) and site-local.
 		"64:ff9b::7f00:1": true, "64:ff9b::808:808": true, "::127.0.0.1": true, "::c0a8:101": true,
 		"2002:c0a8:101::1": true, "2002:808:808::1": true, "fec0::1": true, "feff::1": true,
-		"2a00:1450:4001::1": false, "64:ff9b:1::1": false,
+		// Local-use NAT64 (RFC 8215), Teredo and discard-only (security review K31, finding 6).
+		"64:ff9b:1::1": true, "64:ff9b:1:ffff:7f00:1::": true, "2001:0:4136:e378:8000:63bf:3fff:fdd2": true, "100::1": true,
+		"2a00:1450:4001::1": false, "64:ff9b:2::1": false, "2001:1::1": false, "100:0:0:1::1": false,
 	} {
 		if got := Local(netip.MustParseAddr(addr)); got != want {
 			t.Errorf("Local(%s) = %v, want %v", addr, got, want)
@@ -119,7 +121,7 @@ func TestNeverGrantable(t *testing.T) {
 		"127.0.0.1": true, "127.8.9.10": true, "::1": true, "::ffff:127.0.0.1": true, "169.254.169.254": true,
 		"::ffff:169.254.169.254": true, "fe80::1": true, "0.0.0.0": true, "::": true, "0.1.2.3": true,
 		"224.0.0.251": true, "ff02::fb": true, "ff01::1": true, "64:ff9b::7f00:1": true, "::127.0.0.1": true,
-		"2002:7f00:1::1": true,
+		"2002:7f00:1::1": true, "64:ff9b:1::7f00:1": true, "2001:0:4136:e378:8000:63bf:3fff:fdd2": true,
 		// Grantable: private, unique-local, site multicast, shared address space.
 		"10.0.0.5": false, "192.168.1.10": false, "::ffff:192.168.1.10": false, "fd00::5": false,
 		"239.192.0.1": false, "ff05::2": false, "100.64.0.1": false, "203.0.113.5": false,

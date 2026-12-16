@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/netguard"
+	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
 )
 
 // routes is the test route of the HTTP receivers (source.WithTestDialer): the address a connection
@@ -440,5 +442,33 @@ func TestTransportPerSource(t *testing.T) {
 	}
 	if home.count("/a.ts") != 1 {
 		t.Fatalf("%d requests after the revoke", home.count("/a.ts"))
+	}
+}
+
+// TestLogoHomePrefix (security review K31, finding 5): a logo address a list names in a global
+// IPv6 prefix of the home network is refused like a local address, before any request; one outside
+// the prefixes is fetched.
+func TestLogoHomePrefix(t *testing.T) {
+	e, r := grantEnv(t)
+	u := livetest.NewUpstream(http.NotFoundHandler())
+	t.Cleanup(u.Close)
+	pfx := []netip.Prefix{netip.MustParsePrefix("2001:db8:1::/48")}
+	e.s.home.Store(&pfx)
+	fetch := func(address string) error {
+		hostPort := strings.TrimSuffix(strings.TrimPrefix(address, "http://"), "/logo.png")
+		r.set(hostPort, hostPort, u)
+		enc, err := e.s.keys.Encrypt(address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = e.s.fetchLogo(t.Context(), liveq.ListLiveLogosDueRow{ID: 1, LogoUrlEnc: sql.NullString{String: enc, Valid: true},
+			SourceKind: model.LiveSourceList})
+		return err
+	}
+	if err := fetch("http://[2001:db8:1::5]:8080/logo.png"); !errors.Is(err, netguard.ErrRefused) || u.Requests() != 0 {
+		t.Fatalf("logo in the home prefix: %v, %d requests", err, u.Requests())
+	}
+	if err := fetch("http://[2001:db8:9::5]:8080/logo.png"); err == nil || u.Requests() != 1 {
+		t.Fatalf("logo outside the home prefixes: %v, %d requests", err, u.Requests())
 	}
 }

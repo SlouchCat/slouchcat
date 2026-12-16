@@ -14,6 +14,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/live/logo"
+	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/visibility/vistest"
 )
@@ -38,6 +39,12 @@ func TestOnlyAtHomeViewerOperations(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(svc.Stop)
+	// Entered home networks: without them the networks of the machine that runs the test would
+	// count as away (security review K31, finding 1), and 192.168.1.0/24 may be one of them.
+	homeNets := []string{"192.168.0.0/16"}
+	if _, err := svc.UpdateSettings(context.Background(), model.LiveSettingsInput{HomeNetworks: &homeNets}); err != nil {
+		t.Fatal(err)
+	}
 	o := pf.opts
 	o.Live = svc
 	o.TrustedProxies = trusted

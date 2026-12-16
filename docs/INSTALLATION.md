@@ -390,7 +390,8 @@ services:
 SLOUCHCAT_LIVE_PAUSE_DIR=/live-pause
 ```
 
-Der Ordner auf dem Rechner muss dem Benutzer aus `PUID`/`PGID` gehören. Eine lokale, schnelle Platte ist am
+Der Ordner auf dem Rechner muss dem Benutzer aus `PUID`/`PGID` gehören, und Gruppe und andere dürfen darin
+nicht schreiben (etwa `chmod 0700`); sonst lehnt der Server ihn als «nicht brauchbar» ab. Eine lokale, schnelle Platte ist am
 besten: Je Pause schreibt der Server die Datenrate des Senders, beim Fortsetzen liest er ebenso viel. Ist der
 Ordner zu langsam, meldet die Pause früh «Pause-Speicher voll».
 
@@ -618,11 +619,14 @@ Multicast-Quellen ist er ab Werk an, bei allen anderen aus. Ist er an, sehen Ger
 Sender dieser Quelle nicht; für sie gibt es die Sender nicht.
 
 **Was «im Heimnetz» heisst.** Massgeblich ist die Adresse des Geräts, wie der Server sie sieht. Ab
-Werk zählen die privaten Bereiche (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `127.0.0.0/8`,
-`169.254.0.0/16`, `::1`, `fc00::/7`, `fe80::/10`) und, mit dem Multicast-Begleiter, die globalen
-IPv6-Präfixe seiner Schnittstellen. Trägst du in den Einstellungen von Fernsehen eigene Netze des
-Heimnetzes ein, gelten **statt** der privaten Bereiche genau diese; die IPv6-Präfixe des Begleiters
-zählen weiter.
+Werk zählen die privaten Bereiche (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
+`169.254.0.0/16`, `fc00::/7`, `fe80::/10`) und, mit dem Multicast-Begleiter, die globalen
+IPv6-Präfixe seiner Schnittstellen, nicht aber Loopback und die Netze der eigenen Schnittstellen des
+Servers (etwa das Docker-Netz): Dort sieht der Server oft ein Gateway statt des Geräts. Trägst du in
+den Einstellungen von Fernsehen eigene Netze des Heimnetzes ein, gelten **statt** der privaten
+Bereiche genau diese; die IPv6-Präfixe des Begleiters zählen weiter. Läuft der Server hinter
+rootless Docker, Podman oder Docker Desktop oder im Netz des Hosts, trag die Netze deines Heimnetzes
+ein.
 
 **Hinter einem Reverse Proxy** sieht der Server die Adresse des Geräts nur, wenn der Proxy in
 `SLOUCHCAT_TRUSTED_PROXIES` eingetragen ist und `X-Forwarded-For` setzt. Kommt eine Anfrage mit

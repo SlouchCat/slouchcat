@@ -84,6 +84,50 @@ func TestOnlyAtHome(t *testing.T) {
 	}
 }
 
+// TestOnlyAtHomeOwnNetworks (security review K31, finding 1): without home networks in the
+// settings, a device in the networks of the server's own interfaces (the Docker bridge's gateway
+// that docker-proxy uses for IPv6 clients) or on loopback counts as away; entered home networks
+// decide alone.
+func TestOnlyAtHomeOwnNetworks(t *testing.T) {
+	e := newEnv(t, false, WithTrustedProxies([]netip.Prefix{netip.MustParsePrefix("172.18.0.5/32")}))
+	e.start()
+	e.s.own = []netip.Prefix{netip.MustParsePrefix("172.18.0.0/16"), netip.MustParsePrefix("127.0.0.0/8"), netip.MustParsePrefix("::1/128")}
+	req := func(remote string, header ...string) *http.Request {
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/live/channels/1/stream", nil)
+		r.RemoteAddr = remote
+		for i := 0; i+1 < len(header); i += 2 {
+			r.Header.Set(header[i], header[i+1])
+		}
+		return r
+	}
+	for _, c := range []struct {
+		name string
+		r    *http.Request
+		home bool
+	}{
+		{"bridge gateway", req("172.18.0.1:5000"), false},
+		{"bridge gateway as mapped IPv6", req("[::ffff:172.18.0.1]:5000"), false},
+		{"loopback", req("127.0.0.1:5000"), false},
+		{"IPv6 loopback", req("[::1]:5000"), false},
+		{"device of the home", req("192.168.1.20:5000"), true},
+		{"other private network", req("172.19.0.7:5000"), true},
+		{"trusted proxy in the bridge, device at home", req("172.18.0.5:5000", "X-Forwarded-For", "192.168.1.20"), true},
+		{"trusted proxy in the bridge, device is the gateway", req("172.18.0.5:5000", "X-Forwarded-For", "172.18.0.1"), false},
+	} {
+		if got := e.s.atHome(c.r); got != c.home {
+			t.Errorf("%s: at home %v, want %v", c.name, got, c.home)
+		}
+	}
+	// Entered networks decide alone, also for the server's own networks.
+	nets := []string{"172.18.0.0/16"}
+	if _, err := e.s.UpdateSettings(t.Context(), model.LiveSettingsInput{HomeNetworks: &nets}); err != nil {
+		t.Fatal(err)
+	}
+	if !e.s.atHome(req("172.18.0.1:5000")) || e.s.atHome(req("127.0.0.1:5000")) || e.s.atHome(req("192.168.1.20:5000")) {
+		t.Fatal("the networks of the settings do not decide alone")
+	}
+}
+
 // TestOnlyAtHomeViewerOperations: every viewer operation agrees with the stream (5.8, 8.6). Away
 // from home, also through a proxy that is not trusted, a channel «Nur im Heimnetz» is not listed,
 // has no guide row, no logo and cannot be marked; its favourite is kept and shows again at home.
