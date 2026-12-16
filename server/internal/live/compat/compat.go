@@ -49,6 +49,9 @@ var (
 	ErrSlow = errors.New("live conversion reader too slow")
 	// ErrGeneration: the process of this TS output ended (new generation or crash); open again.
 	ErrGeneration = errors.New("live conversion generation ended")
+	// ErrInputEnded: the channel no longer receives (Input returns it). The conversion ends with
+	// it as its reason; it is no crash and starts no process.
+	ErrInputEnded = errors.New("live conversion input ended")
 )
 
 // Process is one running conversion process: transcode.LiveCompat in production.
@@ -62,8 +65,8 @@ type Process interface {
 // Starter starts a process; ctx ends it.
 type Starter func(ctx context.Context) (Process, error)
 
-// Input opens the channel's stream from the oldest entry point of its ring; it fails when the
-// channel no longer receives. Closing the stream must end a Read that waits.
+// Input opens the channel's stream from the oldest entry point of its ring; it fails with
+// ErrInputEnded when the channel no longer receives. Closing the stream must end a Read that waits.
 type Input func(ctx context.Context) (io.ReadCloser, error)
 
 // Segment is a segment of the window.
@@ -138,7 +141,7 @@ func (c *Conversion) Ready() <-chan struct{} { return c.ready }
 // Done is closed when the conversion ended; Err then says why.
 func (c *Conversion) Done() <-chan struct{} { return c.done }
 
-// Err is ErrDisturbed or ErrClosed after the end, nil while it runs.
+// Err is ErrDisturbed, ErrInputEnded or ErrClosed after the end, nil while it runs.
 func (c *Conversion) Err() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -218,6 +221,9 @@ func (c *Conversion) countCrash() bool {
 func (c *Conversion) generation() (clean bool, segments int, exitErr error) {
 	in, err := c.input(c.ctx)
 	if err != nil {
+		if errors.Is(err, ErrInputEnded) {
+			c.end(ErrInputEnded) // run returns: the conversion ends with its input
+		}
 		return false, 0, nil
 	}
 	proc, err := c.start(c.ctx)

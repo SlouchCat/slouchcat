@@ -598,7 +598,8 @@ func (rc *reception) loop() error {
 			rc.opened.Store(true)
 			rc.joinGroup()
 		}
-		if rc.ctx.Err() != nil || errors.Is(err, source.ErrClosed) {
+		// A conversion whose original reception ended ends as stopped (compat.ErrInputEnded).
+		if rc.ctx.Err() != nil || errors.Is(err, source.ErrClosed) || errors.Is(err, compat.ErrInputEnded) {
 			if err == nil {
 				_ = body.Close()
 			}
@@ -624,7 +625,7 @@ func (rc *reception) loop() error {
 			var started bool
 			started, err = rc.pump(body)
 			_ = body.Close()
-			if rc.ctx.Err() != nil {
+			if rc.ctx.Err() != nil || errors.Is(err, compat.ErrInputEnded) {
 				return errStopped
 			}
 			if started && time.Since(began) >= recoveredAfter {

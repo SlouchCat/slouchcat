@@ -13,6 +13,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/live/compat"
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
+	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
 )
@@ -386,6 +387,39 @@ func TestConversionLimit(t *testing.T) {
 		bare.setFormats(`["h264","ac3"]`, c)
 		if err := bare.refused(viewerSession(1, 1, 10), c, "?", "codecs=h264,aac"); !errors.Is(err, model.ErrLiveNotPlayable) {
 			t.Fatalf("without the conversion: %v", err)
+		}
+	})
+}
+
+// TestCompatEndsWithItsOriginal: when the original reception of a channel ends (here its login is
+// rejected), its conversion ends with it, without counting crashes, and the source keeps the real
+// cause instead of «Wandlung gestört».
+func TestCompatEndsWithItsOriginal(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		e := newEnv(t, false, WithCompat(run.start))
+		e.sound = livetest.TypeMP2
+		e.start()
+		ch := e.insertChannels(model.LiveSourceList, 3, 1, 1)[0]
+		e.setFormats(`["h264","mp2"]`, ch)
+		conv := e.fetch(viewerSession(1, 1, 10), ch, "?", "codecs=h264,aac")
+		w := <-e.pipe.conns
+		go feedStream(t.Context(), w, livetest.TypeMP2, nil)
+		conv.waitData(t)
+		e.pipe.setFail(source.ErrAuthRejected)
+		_ = w.Close() // the source breaks; the attempt after it is rejected
+		<-conv.done
+		settle()
+		time.Sleep(time.Minute) // every linger passed
+		settle()
+		e.s.mu.Lock()
+		running, pr := len(e.s.convs), e.s.srcs[e.s.channelOf(ch).sourceID].problem
+		e.s.mu.Unlock()
+		if running != 0 || pr != problemAuthRejected {
+			t.Fatalf("%d conversions, problem %q, want %q", running, pr, problemAuthRejected)
+		}
+		if n := run.starts(); n != 1 {
+			t.Fatalf("%d processes: the end of the original counted as crashes", n)
 		}
 	})
 }
