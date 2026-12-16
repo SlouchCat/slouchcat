@@ -58,8 +58,8 @@ func TestGroupAdmin(t *testing.T) {
 		t.Fatalf("rename unknown: %v", err)
 	}
 
-	// The order takes exactly the groups there are.
-	for _, ids := range [][]int64{{sport.ID}, {sport.ID, news.ID, 999}, {sport.ID, sport.ID}, {sport.ID, 999}, {}} {
+	// The order takes only groups there are, each once, at least one.
+	for _, ids := range [][]int64{{sport.ID, news.ID, 999}, {sport.ID, sport.ID}, {sport.ID, 999}, {}} {
 		if err := e.s.SetGroupOrder(ctx, ids); fieldCode(err) != "groupIds/invalid_value" {
 			t.Errorf("order %v: %v", ids, err)
 		}
@@ -400,4 +400,26 @@ func TestOffEndsAtOnce(t *testing.T) {
 			t.Fatalf("after hiding the group: %v, %d receptions", got, e.receptions())
 		}
 	})
+}
+
+// TestGroupOrderWithANewGroup: a group the order leaves out, such as one a sync made after the
+// administration read the list, goes behind the named groups instead of refusing the order.
+func TestGroupOrderWithANewGroup(t *testing.T) {
+	e := newEnv(t, false)
+	e.start()
+	ctx := t.Context()
+	var ids []int64
+	for _, name := range []string{"A", "B", "C", "Neu"} {
+		g, err := e.s.CreateGroup(ctx, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, g.ID)
+	}
+	if err := e.s.SetGroupOrder(ctx, []int64{ids[2], ids[0], ids[1]}); err != nil {
+		t.Fatalf("order without the new group: %v", err)
+	}
+	if got := groupNames(t, e); got != "C:0,A:0,B:0,Neu:0" {
+		t.Fatalf("groups %s", got)
+	}
 }

@@ -89,7 +89,7 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 	refused(http.MethodPost, "/admin/live/groups", `{"name":"SPORT"}`, http.StatusUnprocessableEntity, "taken", "name", "taken")
 	refused(http.MethodPatch, newsPath, `{"name":"sport"}`, http.StatusUnprocessableEntity, "taken", "name", "taken")
 	refused(http.MethodPatch, "/admin/live/groups/9999", `{"name":"Kino"}`, http.StatusNotFound, "not_found", "", "")
-	refused(http.MethodPut, "/admin/live/groups/order", `{"groupIds":[`+strconv.FormatInt(sport.ID, 10)+`]}`,
+	refused(http.MethodPut, "/admin/live/groups/order", `{"groupIds":[`+strconv.FormatInt(sport.ID, 10)+`,9999]}`,
 		http.StatusUnprocessableEntity, "validation_failed", "groupIds", "invalid_value")
 	var renamed group
 	decodeJSON(t, call(http.MethodPatch, newsPath, `{"name":"News"}`, http.StatusOK), &renamed)
