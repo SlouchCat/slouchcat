@@ -32,8 +32,15 @@ JOIN live_sources AS s ON s.id = c.source_id
 WHERE c.logo_url_enc IS NOT NULL AND c.enabled = 1 AND c.missing_since IS NULL
   AND (c.logo_state IN ('none', 'pending', 'failed')
     OR (c.logo_state = 'ok' AND c.logo_hash NOT LIKE 'fit-%'))
+  AND c.id > ?1
 ORDER BY c.id
+LIMIT ?2
 `
+
+type ListLiveLogosDueParams struct {
+	After int64
+	Max   int64
+}
 
 type ListLiveLogosDueRow struct {
 	ID            int64
@@ -54,9 +61,9 @@ type ListLiveLogosDueRow struct {
 // when the server stopped (pending) or failed (tried again with the next run), or whose logo is
 // stored in the square form of before package 13 (ok, logo_hash without the mark 'fit-' of
 // logo.Hash: encoded anew in its own proportion), with what keeps the credentials of their source
-// away from the logo address.
-func (q *Queries) ListLiveLogosDue(ctx context.Context) ([]ListLiveLogosDueRow, error) {
-	rows, err := q.db.QueryContext(ctx, listLiveLogosDue)
+// away from the logo address. One portion of the job: the ids after @after, at most @max of them.
+func (q *Queries) ListLiveLogosDue(ctx context.Context, arg ListLiveLogosDueParams) ([]ListLiveLogosDueRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveLogosDue, arg.After, arg.Max)
 	if err != nil {
 		return nil, err
 	}

@@ -148,11 +148,16 @@ type Service struct {
 	nowNext atomic.Pointer[nowNext]
 	// guideMu and logoMu let one programme load and one logo run work at a time.
 	guideMu, logoMu sync.Mutex
-	suggest         atomic.Pointer[map[int64][]epg.Candidate]
-	reloadRead      func()
-	mapRead         func()
-	reloadBetween   func()
-	txBegin         func()
+	// logosFromStart asks the logo job to start its next portion from the first channel (channels
+	// were switched on or synced while it waited or ran); logoPortion overrides logoPortion in
+	// the tests.
+	logosFromStart atomic.Bool
+	logoPortion    int
+	suggest        atomic.Pointer[map[int64][]epg.Candidate]
+	reloadRead     func()
+	mapRead        func()
+	reloadBetween  func()
+	txBegin        func()
 	// guideFail is the class of the last failed load of each programme source and the first
 	// failed load after the last good one (13.2), guarded by mu; in memory only.
 	guideFail map[int64]guideFailure

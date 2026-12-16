@@ -6,7 +6,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
@@ -145,5 +147,65 @@ func TestLogoWhenSwitchedOn(t *testing.T) {
 	e.s.bg.Wait()
 	if got := c.counts(); len(got) != 3 || got["/k1.png"] != 1 || got["/k2.png"] != 1 {
 		t.Fatalf("after switching two on in bulk: requests %v", got)
+	}
+}
+
+// TestLogoJobInPortions: the logo job fetches a portion and queues the rest as a new job, so a
+// programme load queued meanwhile gets the worker in between; a channel switched on behind the
+// position of the run is fetched by the next portion (it starts from the first channel again);
+// every logo is fetched once, and switching on queues one job, not one per channel.
+func TestLogoJobInPortions(t *testing.T) {
+	var q *jobs.Queue
+	e, c, ids := logoEnv(t, 5, func(e *env) {
+		q = jobs.NewQueue(e.db.Write, time.Now)
+		e.s.o.queue = q
+		e.s.logoPortion = 2
+	})
+	if got := c.counts(); len(got) != 0 {
+		t.Fatalf("logos fetched without the job: %v", got)
+	}
+	if _, err := e.s.UpdateChannels(t.Context(), model.LiveChannelsInput{IDs: ids[:1], Enabled: ptr(false)}); err != nil {
+		t.Fatal(err)
+	}
+	types := []string{JobEpgLoad, JobLogosFetch}
+	run := func(want string) {
+		t.Helper()
+		j, err := q.Claim(t.Context(), "w", types)
+		if err != nil || j == nil || j.Type != want {
+			t.Fatalf("claimed %+v (%v), want %s", j, err, want)
+		}
+		if j.Type == JobLogosFetch {
+			if err := e.s.handleLogosFetch(t.Context(), j); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := q.Complete(t.Context(), "w", j.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(JobLogosFetch)
+	if got := c.counts(); len(got) != 2 || got["/k1.png"] != 1 || got["/k2.png"] != 1 {
+		t.Fatalf("first portion %v", got)
+	}
+	if err := e.s.RefreshEpg(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	run(JobEpgLoad) // before the rest of the logos
+	if _, err := e.s.UpdateChannels(t.Context(), model.LiveChannelsInput{IDs: ids[:1], Enabled: ptr(true)}); err != nil {
+		t.Fatal(err)
+	}
+	if active, err := q.ListActive(t.Context(), JobLogosFetch); err != nil || len(active) != 1 {
+		t.Fatalf("logo jobs after switching on: %d (%v), want the one waiting", len(active), err)
+	}
+	run(JobLogosFetch)
+	run(JobLogosFetch)
+	if j, err := q.Claim(t.Context(), "w", types); err != nil || j != nil {
+		t.Fatalf("left over %+v %v", j, err)
+	}
+	got := c.counts()
+	for i := range 5 {
+		if got[fmt.Sprintf("/k%d.png", i)] != 1 {
+			t.Fatalf("requests %v, want each logo once", got)
+		}
 	}
 }
