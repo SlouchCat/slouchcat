@@ -389,7 +389,9 @@ func TestLockTimeLongerThanColdStart(t *testing.T) {
 		left := e.fetch(viewerSession(1, 1, 10), two)
 		time.Sleep(4 * time.Second)
 		left.cancel()
-		<-left.done
+		if err := <-left.done; err != nil {
+			t.Logf("the fetch that gave up ended with %v", err)
+		}
 		synctest.Wait()
 		if got := e.s.slots.lockLeft(e.s.channelOf(two).login); got != 7*time.Second {
 			t.Fatalf("lock left after a fetch that opened nothing: %v, want 7s", got)

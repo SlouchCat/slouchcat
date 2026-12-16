@@ -408,7 +408,9 @@ func TestCompatEndsWithItsOriginal(t *testing.T) {
 		conv.waitData(t)
 		e.pipe.setFail(source.ErrAuthRejected)
 		_ = w.Close() // the source breaks; the attempt after it is rejected
-		<-conv.done
+		if err := <-conv.done; err != nil {
+			t.Logf("the fetch of the compatible form ended with %v", err)
+		}
 		settle()
 		time.Sleep(time.Minute) // every linger passed
 		settle()

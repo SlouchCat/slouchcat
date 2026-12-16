@@ -25,7 +25,9 @@ type recordingLive struct {
 	profiles    []int64
 }
 
-func (l *recordingLive) Enabled(_ *http.Request, s model.Session) bool { return s.Account.LiveTV && s.Profile.LiveTV }
+func (l *recordingLive) Enabled(_ *http.Request, s model.Session) bool {
+	return s.Account.LiveTV && s.Profile.LiveTV
+}
 
 func (l *recordingLive) EndSession(_ context.Context, id int64) {
 	l.mu.Lock()
