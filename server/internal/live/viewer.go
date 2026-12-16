@@ -91,11 +91,12 @@ func (v *viewer) waitStart(ctx context.Context) error {
 			return err
 		}
 		v.gen = v.r.gen
-		if sp, ok := v.r.startLocked(); ok {
+		start := v.r.startLocked
+		if v.oldest {
+			start = v.r.feedStartLocked
+		}
+		if sp, ok := start(); ok {
 			v.pos, v.started = sp, true
-			if v.oldest {
-				v.pos = v.r.raps[0].num
-			}
 		}
 		ch := v.r.changed
 		v.r.mu.RUnlock()
