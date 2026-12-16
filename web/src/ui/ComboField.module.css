@@ -1,0 +1,104 @@
+.combo {
+  min-width: 0;
+}
+
+.inputWrap {
+  position: relative;
+  display: flex;
+}
+
+/* Room for the button at the end of the field. */
+.input {
+  padding-inline-end: var(--sc-control-height);
+}
+
+/* Out of the Tab order (react-aria): the arrows open the list from the field. */
+.toggle {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  width: var(--sc-control-height);
+  border: 0;
+  border-radius: var(--sc-radius-md);
+  background-color: transparent;
+  color: var(--sc-color-text-secondary);
+  cursor: pointer;
+}
+
+.toggle[data-hovered] {
+  color: var(--sc-color-text-primary);
+}
+
+.popover {
+  /* As wide as the field (react-aria sets --trigger-width). */
+  width: var(--trigger-width);
+  padding: var(--sc-space-1);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-bg-elevated);
+  outline: none;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(50vh, 18rem);
+  overflow-y: auto;
+  outline: none;
+}
+
+.option {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: baseline;
+  min-height: var(--sc-control-height);
+  padding: var(--sc-space-2) var(--sc-space-3);
+  border-radius: var(--sc-radius-md);
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  cursor: pointer;
+  outline: none;
+}
+
+.option[data-hovered] {
+  background-color: var(--sc-color-surface-1);
+  color: var(--sc-color-text-primary);
+}
+
+/*
+ * The entry the arrows are on (virtual focus: the field keeps the real focus). A ring in the focus
+ * colour, always: the arrows move it, so it must show without :focus-visible.
+ */
+.option[data-focused] {
+  --sc-option-ring: inset 0 0 0 var(--sc-focus-ring-width) var(--sc-color-state-focus-ring);
+
+  background-color: var(--sc-color-surface-1);
+  color: var(--sc-color-text-primary);
+  box-shadow: var(--sc-option-ring);
+}
+
+.option[data-selected] {
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.optionLabel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Muted text on bg-elevated and surface-1 stays above 8:1. */
+.detail,
+.empty,
+.more {
+  color: var(--sc-color-text-muted);
+  font-size: var(--sc-font-size-xs);
+}
+
+.empty,
+.more {
+  padding: var(--sc-space-2) var(--sc-space-3);
+}

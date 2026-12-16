@@ -1,0 +1,337 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  min-width: 0;
+}
+
+/* The page's search and, while narrow, the button «Filter · n aktiv». */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2) var(--sc-space-3);
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.search {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.toggle {
+  display: inline-flex;
+  flex: none;
+  gap: var(--sc-space-2);
+  align-items: center;
+  min-height: var(--sc-control-height);
+  padding: 0 var(--sc-space-4);
+  border: 1px solid var(--sc-color-border-control);
+  border-radius: var(--sc-button-radius, var(--sc-radius-full));
+  background-color: var(--sc-color-surface-1);
+  color: var(--sc-color-text-primary);
+  font: inherit;
+  font-size: var(--sc-control-font-size);
+  font-weight: var(--sc-font-weight-semibold);
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background-color: var(--sc-color-surface-2);
+}
+
+.toggle[data-active] {
+  border-color: var(--sc-accent);
+}
+
+/* Narrow: the facets open below the button, side by side where there is room. */
+.facets {
+  display: none;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--sc-space-2);
+  align-items: start;
+  min-width: 0;
+}
+
+.facets[data-open] {
+  display: grid;
+}
+
+/*
+ * Wide: a column beside the list. Where it stands, and whether it sticks while the list scrolls,
+ * is the page's layout (the mockup: sticky below the header, scrolling on its own).
+ */
+@media (width >= 1100px) {
+  .panel[data-layout='auto'] .toggle {
+    display: none;
+  }
+
+  .panel[data-layout='auto'] .facets {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.facet {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-color-bg-elevated);
+}
+
+.facet[data-chosen] {
+  border-color: var(--sc-accent);
+}
+
+.facetHead {
+  margin: 0;
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.facetToggle {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+  width: 100%;
+  min-height: var(--sc-control-height);
+  padding: var(--sc-space-1) var(--sc-space-3);
+  border: 0;
+  border-radius: var(--sc-radius-lg);
+  background-color: transparent;
+  color: var(--sc-color-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.facetToggle:hover {
+  background-color: var(--sc-color-surface-1);
+}
+
+.facetToggle:focus-visible {
+  outline: var(--sc-focus-ring-width) solid var(--sc-color-state-focus-ring);
+  outline-offset: calc(-1 * var(--sc-focus-ring-width));
+}
+
+.chevron {
+  display: inline-flex;
+  flex: none;
+  color: var(--sc-color-text-secondary);
+  transition: transform var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
+}
+
+.chevron.open {
+  transform: rotate(90deg);
+}
+
+.facetTitle {
+  flex: none;
+}
+
+/* The summary of a folded facet: muted without a choice, in the text colour with one. */
+.summary {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sc-color-text-muted);
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-regular);
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.facet[data-chosen] .summary {
+  color: var(--sc-color-text-primary);
+}
+
+.facetBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-2) var(--sc-space-3) var(--sc-space-3);
+  border-top: 1px solid var(--sc-color-border-subtle);
+}
+
+.facetBody[hidden] {
+  display: none;
+}
+
+.hint {
+  margin: 0;
+  color: var(--sc-color-text-muted);
+  font-size: var(--sc-font-size-xs);
+}
+
+.facetSearch {
+  width: 100%;
+  min-height: var(--sc-control-height);
+  padding: 0 var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-control);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+  color: var(--sc-color-text-primary);
+  font: inherit;
+  font-size: var(--sc-font-size-sm);
+}
+
+.facetSearch::placeholder {
+  color: var(--sc-color-text-muted);
+}
+
+.facetSearch:focus {
+  border-color: var(--sc-field-focus-border, var(--sc-color-text-secondary));
+}
+
+.values {
+  display: flex;
+  flex-direction: column;
+}
+
+.value {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+  min-height: var(--sc-control-height);
+  padding: 0 var(--sc-space-1);
+  border-radius: var(--sc-radius-sm);
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  cursor: pointer;
+}
+
+.value[data-hovered] {
+  color: var(--sc-color-text-primary);
+}
+
+.value[data-selected] {
+  color: var(--sc-color-text-primary);
+}
+
+.value[data-focus-visible] {
+  outline: var(--sc-focus-ring-width) solid var(--sc-color-state-focus-ring);
+  outline-offset: calc(-1 * var(--sc-focus-ring-width));
+}
+
+.box {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--sc-space-5);
+  height: var(--sc-space-5);
+  border: 1px solid var(--sc-color-border-control);
+  border-radius: var(--sc-radius-sm);
+  background-color: var(--sc-color-surface-3);
+  color: transparent;
+}
+
+.value[data-selected] .box {
+  border-color: var(--sc-accent);
+  background-color: var(--sc-accent);
+  color: var(--sc-on-accent);
+}
+
+.valueLabel {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  flex: none;
+  color: var(--sc-color-text-muted);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.link {
+  align-self: flex-start;
+  min-height: var(--sc-space-8);
+  padding: 0 var(--sc-space-1);
+  border: 0;
+  border-radius: var(--sc-radius-sm);
+  background-color: transparent;
+  color: var(--sc-color-text-secondary);
+  font: inherit;
+  font-size: var(--sc-font-size-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--sc-color-text-primary);
+}
+
+/* ---------- FacetSummary: hit count, chips, reset ---------- */
+.summaryRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2) var(--sc-space-4);
+  align-items: center;
+  min-width: 0;
+}
+
+.hits {
+  margin: 0;
+  border-radius: var(--sc-radius-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.hits strong {
+  font-size: var(--sc-font-size-lg);
+  font-weight: var(--sc-font-weight-bold);
+}
+
+.hitContext {
+  color: var(--sc-color-text-muted);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+.chip {
+  display: inline-flex;
+  gap: var(--sc-space-1);
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--sc-space-8);
+  padding: 0 var(--sc-space-2) 0 var(--sc-space-3);
+  border: 1px solid var(--sc-accent);
+  border-radius: var(--sc-radius-full);
+  background-color: transparent;
+  color: var(--sc-color-text-primary);
+  font: inherit;
+  font-size: var(--sc-font-size-sm);
+  cursor: pointer;
+}
+
+.chip:hover {
+  background-color: var(--sc-color-surface-2);
+}
+
+.chipLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Below 600 px every control is a 44 px touch target. */
+@media (width < 600px) {
+  .chip,
+  .link,
+  .value,
+  .facetToggle {
+    min-height: var(--sc-size-control-height);
+  }
+}
