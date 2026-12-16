@@ -203,6 +203,25 @@ func (s *multicastStream) Read(p []byte) (int, error) {
 	}
 	n := copy(p, s.rest)
 	s.rest = s.rest[n:]
+	// Datagrams that wait already go into the same Read, so the ring and its viewers wake once per
+	// read, not once per datagram; Read never waits for them.
+	for n < len(p) && len(s.rest) == 0 {
+		select {
+		case d, ok := <-s.data:
+			if !ok {
+				return n, nil // the end comes with the next Read
+			}
+			if payload := s.payload(d); len(payload) > 0 {
+				s.received = true
+				s.timer.Reset(multicastSilence)
+				k := copy(p[n:], payload)
+				n += k
+				s.rest = payload[k:]
+			}
+		default:
+			return n, nil
+		}
+	}
 	return n, nil
 }
 
