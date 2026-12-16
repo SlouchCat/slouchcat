@@ -84,9 +84,10 @@ const hlsMock = vi.hoisted(() => {
 });
 
 vi.mock('hls.js/light', () => ({ default: hlsMock.FakeHls }));
+const platform = vi.hoisted((): { engine: 'hlsjs' | 'native' } => ({ engine: 'hlsjs' }));
 vi.mock('@/features/player/capabilities', () => ({
   browserPlatform: () => ({}),
-  hlsEngine: () => 'hlsjs',
+  hlsEngine: () => platform.engine,
 }));
 
 describe('the live setting of hls.js (11.3)', () => {
@@ -139,6 +140,36 @@ describe('the player header', () => {
       'open GET /api/v1/live/channels/3/hls/seg/7',
       `${PLAYER_HEADER}: player-1`,
     ]);
+  });
+});
+
+describe('the player a pause control names (W1)', () => {
+  const events = {
+    onPicture: () => {},
+    onStall: () => {},
+    onFailure: () => {},
+    onEndList: () => {},
+    onEnded: () => {},
+  };
+  afterEach(() => {
+    platform.engine = 'hlsjs';
+  });
+
+  it('is the header of hls.js', async () => {
+    const engine = await createLiveEngine(document.createElement('video'), 'player-1', events);
+    expect(engine.player).toBe('player-1');
+  });
+
+  it("is none on the platform's own HLS player, which cannot send the header", async () => {
+    platform.engine = 'native';
+    const video = document.createElement('video');
+    video.play = () => Promise.resolve();
+    video.load = () => {};
+    const engine = await createLiveEngine(video, 'player-1', events);
+    engine.load('/hls/1');
+    expect(video.getAttribute('src')).toBe('/hls/1');
+    expect(engine.player).toBeNull();
+    engine.destroy();
   });
 });
 

@@ -74,6 +74,12 @@ export interface LiveEngineEvents {
 
 export interface LiveEngine {
   /**
+   * The value of `X-Slouchcat-Player` on the requests of this engine; null: it sends none (the
+   * platform's own HLS player cannot set a header), so the server keys its requests to the login
+   * session as the player, and the pause control must name no player either.
+   */
+  readonly player: string | null;
+  /**
    * Ends the request before and loads `url`; the old picture goes at once. `behind`: the playlist
    * comes from the pause store of the server, so the catch-up rule rests from the start.
    */
@@ -158,6 +164,7 @@ function nativeEngine(video: HTMLVideoElement, events: LiveEngineEvents): LiveEn
   };
   video.addEventListener('error', onError);
   return {
+    player: null,
     load: (url) => {
       video.src = url;
       startPlaying(video);
@@ -343,6 +350,7 @@ async function hlsJsEngine(
     fail(failureOf(data.response, data.networkDetails));
   });
   return {
+    player: playerId,
     load: (url, behind = false) => {
       freshRequest();
       paused = false;

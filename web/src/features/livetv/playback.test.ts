@@ -17,6 +17,7 @@ function fakeEngine() {
   const calls: string[] = [];
   let stops = 0;
   const engine: LiveEngine = {
+    player: 'player-1',
     load: (url, behind) => loads.push(behind ? `${url} behind` : url),
     stop: () => {
       stops += 1;
