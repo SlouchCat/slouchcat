@@ -18,6 +18,12 @@ const (
 	// playerWindow and playerBurst: the 21st request of a player within 10 s answers 429.
 	playerWindow = 10 * time.Second
 	playerBurst  = 20
+	// sessionBurst bounds the requests of one login session within playerWindow over all its
+	// players, since the client chooses the player header (security review K31): a session runs
+	// at most maxFetchesPerSession players, each with playerBurst, so no session that keeps to
+	// those limits waits. A household's devices each have a session of their own and are not
+	// counted together.
+	sessionBurst = maxFetchesPerSession * playerBurst
 )
 
 var playerPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -45,35 +51,47 @@ type playerReq struct {
 	done      chan struct{} // closed when the request returned
 }
 
-// players are the running requests and the recent request times of every player.
+// players are the running requests and the recent request times of every player and session.
 type players struct {
-	mu     sync.Mutex
-	cur    map[playerKey]*playerReq
-	recent map[playerKey][]time.Time
+	mu       sync.Mutex
+	cur      map[playerKey]*playerReq
+	recent   map[playerKey][]time.Time
+	sessions map[int64][]time.Time
 }
 
-// allow counts a request of the player: model.ErrLiveTooManyRequests for the 21st within
-// playerWindow. Players without a request in the window are forgotten.
+// allow counts a request of the player: model.ErrLiveTooManyRequests for the 21st of the player
+// or the sessionBurst+1st of its session within playerWindow; a refused request does not count.
+// Players and sessions without a request in the window are forgotten.
 func (p *players) allow(k playerKey, now time.Time) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.recent == nil {
 		p.recent = map[playerKey][]time.Time{}
+		p.sessions = map[int64][]time.Time{}
 	}
+	stale := func(times []time.Time) bool { return len(times) == 0 || now.Sub(times[len(times)-1]) >= playerWindow }
 	for o, times := range p.recent {
-		if o != k && (len(times) == 0 || now.Sub(times[len(times)-1]) >= playerWindow) {
+		if o != k && stale(times) {
 			delete(p.recent, o)
 		}
 	}
-	times := p.recent[k]
-	for len(times) > 0 && now.Sub(times[0]) >= playerWindow {
-		times = times[1:]
+	for id, times := range p.sessions {
+		if id != k.sessionID && stale(times) {
+			delete(p.sessions, id)
+		}
 	}
-	if len(times) >= playerBurst {
-		p.recent[k] = times
+	inWindow := func(times []time.Time) []time.Time {
+		for len(times) > 0 && now.Sub(times[0]) >= playerWindow {
+			times = times[1:]
+		}
+		return times
+	}
+	times, all := inWindow(p.recent[k]), inWindow(p.sessions[k.sessionID])
+	if len(times) >= playerBurst || len(all) >= sessionBurst {
+		p.recent[k], p.sessions[k.sessionID] = times, all
 		return model.ErrLiveTooManyRequests
 	}
-	p.recent[k] = append(times, now)
+	p.recent[k], p.sessions[k.sessionID] = append(times, now), append(all, now)
 	return nil
 }
 
