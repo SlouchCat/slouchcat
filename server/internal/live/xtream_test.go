@@ -326,7 +326,9 @@ func TestXtreamNoJobAfterStop(t *testing.T) {
 	e.s.stopped = true // the first step of Stop
 	e.s.mu.Unlock()
 	close(gate) // the login is refused now
-	<-f.done
+	if err := <-f.done; !errors.Is(err, model.ErrLiveNoSignal) {
+		t.Fatalf("refused stream: %v", err)
+	}
 	<-gone // the reception's end callback ran
 	e.s.bg.Wait()
 	if n := p.apiCalls() - calls; n != 0 {
