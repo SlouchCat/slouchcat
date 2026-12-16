@@ -1,14 +1,15 @@
 -- Channel groups as a managed list, package 10 of concept 31 (plan k31-paket-10, D1, D3, D4, D8, D9).
 -- A group has a name (unique without case), a position in the administrator's order (from 0) and the
--- source group it collects new channels from (source_title, NULL for a group made by hand). Channels
--- and groups are n:m. Times are Unix milliseconds. Keep these comments ASCII: sqlc counts bytes.
+-- source it came from (origin_source_id, NULL for a group made by hand; package 14.1). Which group new
+-- channels of a group of a source go to stands on live_source_groups (entries.sql). Channels and
+-- groups are n:m. Times are Unix milliseconds. Keep these comments ASCII: sqlc counts bytes.
 -- Package 12 (plan k31-paket-12, D1 and D2): hidden hides a group from the viewers; position is the
 -- place of a channel in a group (only rising, gaps allowed, a tie by number, then id). A channel new
 -- to a group comes at its end.
 
 -- name: ListLiveGroups :many
 -- Every group in the administrator's order with the count of its channels (listLiveGroups).
-SELECT g.id, g.name, g.position, g.source_title, g.hidden,
+SELECT g.id, g.name, g.position, g.origin_source_id, g.hidden,
        CAST((SELECT count(*) FROM live_channel_groups AS cg WHERE cg.group_id = g.id) AS INTEGER) AS channel_count
 FROM live_groups AS g
 ORDER BY g.position, g.id;
@@ -17,19 +18,29 @@ ORDER BY g.position, g.id;
 -- The group that has a name (without case), 0 when none has it.
 SELECT CAST(coalesce((SELECT id FROM live_groups WHERE name = @name COLLATE NOCASE), 0) AS INTEGER) AS id;
 
--- name: LiveGroupBySourceTitle :one
--- The group that collects the new channels of a source group (D4), 0 when none does.
-SELECT CAST(coalesce((SELECT id FROM live_groups WHERE source_title = @source_title COLLATE NOCASE), 0) AS INTEGER) AS id;
+-- name: LiveGroupForSourceTitle :one
+-- The group new channels of a group of that title in any source go to (D4; one title, one group, as
+-- before package 14), the first by the groups of the sources. No row when none has one.
+SELECT g.id, g.name
+FROM live_source_groups AS sg
+JOIN live_groups AS g ON g.id = sg.group_id
+WHERE sg.title = @title COLLATE NOCASE
+ORDER BY sg.id
+LIMIT 1;
 
 -- name: InsertLiveGroup :one
--- A new group behind the last one (createLiveGroup; a sync with source_title, D4).
-INSERT INTO live_groups (name, position, source_title, created_at)
-VALUES (@name, (SELECT coalesce(max(position), -1) + 1 FROM live_groups), @source_title, @now)
-RETURNING id, name, position, source_title;
+-- A new group behind the last one (createLiveGroup; a sync with the source it came from, D4).
+INSERT INTO live_groups (name, position, origin_source_id, created_at)
+VALUES (@name, (SELECT coalesce(max(position), -1) + 1 FROM live_groups), @origin_source_id, @now)
+RETURNING id, name, position, origin_source_id;
 
 -- name: RenameLiveGroup :execrows
--- The source group stays (D4): new channels of it still land here.
+-- The groups of the sources stay (D4): new channels of them still land here.
 UPDATE live_groups SET name = @name WHERE id = @id;
+
+-- name: RenameLiveSourceGroupTargets :exec
+-- The groups of the sources that target a renamed group make it again with its new name.
+UPDATE live_source_groups SET group_name = @name WHERE group_id = @id;
 
 -- name: SetLiveGroupHidden :execrows
 -- Hides a group from the viewers or shows it again (updateLiveGroup hidden, D3).

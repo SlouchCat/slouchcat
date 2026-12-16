@@ -13,11 +13,11 @@ import (
 const insertLiveXtreamSource = `-- name: InsertLiveXtreamSource :one
 
 INSERT INTO live_sources (kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, slots, shares_slots_with,
-                          lock_ms, only_home, disabled_groups, user_agent, guide_timezone, xtream_status,
+                          lock_ms, only_home, user_agent, guide_timezone, xtream_status,
                           xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at)
 VALUES ('xtream', ?1, ?2, ?3, ?4, ?5, ?6, ?7,
-        ?8, ?9, ?10, ?11, ?12, ?13,
-        ?14, ?15, ?16, ?17, ?18, ?18)
+        ?8, ?9, ?10, ?11, ?12,
+        ?13, ?14, ?15, ?16, ?17, ?17)
 RETURNING id
 `
 
@@ -31,7 +31,6 @@ type InsertLiveXtreamSourceParams struct {
 	SharesSlotsWith  sql.NullInt64
 	LockMs           int64
 	OnlyHome         int64
-	DisabledGroups   string
 	UserAgent        sql.NullString
 	GuideTimezone    sql.NullString
 	XtreamStatus     sql.NullString
@@ -57,7 +56,6 @@ func (q *Queries) InsertLiveXtreamSource(ctx context.Context, arg InsertLiveXtre
 		arg.SharesSlotsWith,
 		arg.LockMs,
 		arg.OnlyHome,
-		arg.DisabledGroups,
 		arg.UserAgent,
 		arg.GuideTimezone,
 		arg.XtreamStatus,

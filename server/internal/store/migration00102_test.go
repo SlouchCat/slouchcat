@@ -33,7 +33,10 @@ func TestMigration00102LiveSourcesChannels(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	db, err = Open(ctx, testOptions(t, dir))
+	// Up to 00107: 00108 drops columns this test checks (TestFrozenFernsehen13Migrates covers it).
+	opts = testOptions(t, dir)
+	opts.migrations = migrationsBefore(t, "00108")
+	db, err = Open(ctx, opts)
 	if err != nil {
 		t.Fatal(err)
 	}

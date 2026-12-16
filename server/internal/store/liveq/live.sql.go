@@ -57,7 +57,7 @@ func (q *Queries) DeleteOldLiveWatchTime(ctx context.Context, beforeQuarter int6
 }
 
 const getLiveSource = `-- name: GetLiveSource :one
-SELECT id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, disabled_groups, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at FROM live_sources WHERE id = ?1
+SELECT id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at, list_version, sync_report FROM live_sources WHERE id = ?1
 `
 
 func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, error) {
@@ -76,7 +76,6 @@ func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, erro
 		&i.SharesSlotsWith,
 		&i.LockMs,
 		&i.OnlyHome,
-		&i.DisabledGroups,
 		&i.DerivedFrom,
 		&i.GuideTimezone,
 		&i.SyncAt,
@@ -90,6 +89,8 @@ func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, erro
 		&i.XtreamHttpOnly,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ListVersion,
+		&i.SyncReport,
 	)
 	return i, err
 }
@@ -97,7 +98,7 @@ func (q *Queries) GetLiveSource(ctx context.Context, id int64) (LiveSource, erro
 const insertLiveChannel = `-- name: InsertLiveChannel :one
 INSERT INTO live_channels (source_id, source_key, name, number, stream_url_enc, enabled, created_at)
 VALUES (?1, 'stream', ?2, (SELECT coalesce(max(number), 0) + 1 FROM live_channels), ?3, 1, ?4)
-RETURNING id, source_id, source_key, name, own_name, number, group_title, tvg_id, tvg_name, logo_url_enc, logo_state, logo_hash, http_user_agent, http_referrer, stream_url_enc, enabled, keep_warm, epg_source_id, epg_channel_id, epg_mode, formats, missing_since, unplayable, created_at
+RETURNING id, source_id, source_key, name, own_name, number, group_title, tvg_id, tvg_name, logo_url_enc, logo_state, logo_hash, http_user_agent, http_referrer, stream_url_enc, enabled, keep_warm, epg_source_id, epg_channel_id, epg_mode, formats, missing_since, unplayable, created_at, entry_id
 `
 
 type InsertLiveChannelParams struct {
@@ -142,6 +143,7 @@ func (q *Queries) InsertLiveChannel(ctx context.Context, arg InsertLiveChannelPa
 		&i.MissingSince,
 		&i.Unplayable,
 		&i.CreatedAt,
+		&i.EntryID,
 	)
 	return i, err
 }
@@ -150,7 +152,7 @@ const insertLiveSource = `-- name: InsertLiveSource :one
 
 INSERT INTO live_sources (kind, name, address_enc, origin, created_at, updated_at)
 VALUES ('stream', ?1, ?2, ?3, ?4, ?4)
-RETURNING id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, disabled_groups, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at
+RETURNING id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at, list_version, sync_report
 `
 
 type InsertLiveSourceParams struct {
@@ -185,7 +187,6 @@ func (q *Queries) InsertLiveSource(ctx context.Context, arg InsertLiveSourcePara
 		&i.SharesSlotsWith,
 		&i.LockMs,
 		&i.OnlyHome,
-		&i.DisabledGroups,
 		&i.DerivedFrom,
 		&i.GuideTimezone,
 		&i.SyncAt,
@@ -199,6 +200,8 @@ func (q *Queries) InsertLiveSource(ctx context.Context, arg InsertLiveSourcePara
 		&i.XtreamHttpOnly,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ListVersion,
+		&i.SyncReport,
 	)
 	return i, err
 }

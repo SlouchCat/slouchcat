@@ -25,7 +25,7 @@ func (e *env) insertListEntries(slots int, addresses []string, keep ...int) ([]i
 	}
 	src, err := q.InsertLiveSourceFull(ctx, liveq.InsertLiveSourceFullParams{Kind: model.LiveSourceList, Name: "list",
 		Origin: originOf("http://198.51.100.8/operator.m3u"), AddressEnc: sql.NullString{String: enc, Valid: true},
-		Slots: sql.NullInt64{Int64: int64(slots), Valid: slots > 0}, DisabledGroups: "[]", Now: 1})
+		Slots: sql.NullInt64{Int64: int64(slots), Valid: slots > 0}, Now: 1})
 	if err != nil {
 		e.t.Fatal(err)
 	}

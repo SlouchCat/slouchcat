@@ -581,6 +581,7 @@ type LiveChannel struct {
 	MissingSince  sql.NullInt64
 	Unplayable    sql.NullString
 	CreatedAt     int64
+	EntryID       sql.NullInt64
 }
 
 type LiveChannelGroup struct {
@@ -616,12 +617,12 @@ type LiveGrant struct {
 }
 
 type LiveGroup struct {
-	ID          int64
-	Name        string
-	Position    int64
-	SourceTitle sql.NullString
-	CreatedAt   int64
-	Hidden      int64
+	ID             int64
+	Name           string
+	Position       int64
+	Hidden         int64
+	OriginSourceID sql.NullInt64
+	CreatedAt      int64
 }
 
 type LiveProgramme struct {
@@ -647,7 +648,6 @@ type LiveSource struct {
 	SharesSlotsWith   sql.NullInt64
 	LockMs            int64
 	OnlyHome          int64
-	DisabledGroups    string
 	DerivedFrom       sql.NullInt64
 	GuideTimezone     sql.NullString
 	SyncAt            sql.NullInt64
@@ -661,6 +661,46 @@ type LiveSource struct {
 	XtreamHttpOnly    int64
 	CreatedAt         int64
 	UpdatedAt         int64
+	ListVersion       int64
+	SyncReport        sql.NullString
+}
+
+type LiveSourceEntry struct {
+	ID               int64
+	SourceID         int64
+	SourceKey        string
+	SourceGroupID    int64
+	Name             string
+	TvgID            sql.NullString
+	TvgName          sql.NullString
+	ListNumber       sql.NullInt64
+	LogoUrlEnc       sql.NullString
+	HttpUserAgent    sql.NullString
+	HttpReferrer     sql.NullString
+	StreamUrlEnc     string
+	Drm              int64
+	Prefix           string
+	Quality          string
+	Backup           int64
+	Derived          int64
+	IsNew            int64
+	MissingSince     sql.NullInt64
+	KeptOwnName      sql.NullString
+	KeptEpgSourceID  sql.NullInt64
+	KeptEpgChannelID sql.NullString
+	CreatedAt        int64
+}
+
+type LiveSourceGroup struct {
+	ID        int64
+	SourceID  int64
+	Title     string
+	Prefix    string
+	Chosen    int64
+	IsNew     int64
+	GroupID   sql.NullInt64
+	GroupName sql.NullString
+	CreatedAt int64
 }
 
 type LiveWatchTime struct {

@@ -256,6 +256,11 @@ func (s *Service) Start(ctx context.Context) error {
 	if err := s.loadSettings(ctx); err != nil {
 		return err
 	}
+	// The values derived from the names of the entries (derive.go): after migration 00108 and
+	// after a change of the rules, before anything reads them.
+	if err := s.backfillDerived(ctx); err != nil {
+		return err
+	}
 	if err := s.reload(ctx); err != nil {
 		return err
 	}

@@ -25,15 +25,16 @@ func (q *Queries) DeleteLiveChannelsMissingBefore(ctx context.Context, before sq
 }
 
 const insertLiveListChannel = `-- name: InsertLiveListChannel :one
-INSERT INTO live_channels (source_id, source_key, name, number, group_title, tvg_id, tvg_name, logo_url_enc,
+INSERT INTO live_channels (source_id, entry_id, source_key, name, number, group_title, tvg_id, tvg_name, logo_url_enc,
                            http_user_agent, http_referrer, stream_url_enc, enabled, unplayable, created_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-        ?9, ?10, ?11, ?12, ?13, ?14)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+        ?10, ?11, ?12, ?13, ?14, ?15)
 RETURNING id
 `
 
 type InsertLiveListChannelParams struct {
 	SourceID      int64
+	EntryID       sql.NullInt64
 	SourceKey     string
 	Name          string
 	Number        sql.NullInt64
@@ -49,10 +50,12 @@ type InsertLiveListChannelParams struct {
 	Now           int64
 }
 
-// The id goes back for the group of the new channel (plan k31-paket-10, D4).
+// The id goes back for the group of the new channel (plan k31-paket-10, D4); entry_id is its entry
+// in the channel list of the source (package 14.1).
 func (q *Queries) InsertLiveListChannel(ctx context.Context, arg InsertLiveListChannelParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, insertLiveListChannel,
 		arg.SourceID,
+		arg.EntryID,
 		arg.SourceKey,
 		arg.Name,
 		arg.Number,
@@ -75,10 +78,10 @@ func (q *Queries) InsertLiveListChannel(ctx context.Context, arg InsertLiveListC
 const insertLiveSourceFull = `-- name: InsertLiveSourceFull :one
 
 INSERT INTO live_sources (kind, name, address_enc, origin, slots, shares_slots_with, lock_ms, only_home,
-                          disabled_groups, user_agent, guide_timezone, created_at, updated_at)
+                          user_agent, guide_timezone, created_at, updated_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-        ?9, ?10, ?11, ?12, ?12)
-RETURNING id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, disabled_groups, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at
+        ?9, ?10, ?11, ?11)
+RETURNING id, kind, name, address_enc, origin, xtream_user_enc, xtream_pass_enc, user_agent, slots, shares_slots_with, lock_ms, only_home, derived_from, guide_timezone, sync_at, sync_result, fetch_etag, fetch_last_modified, xtream_status, xtream_expires_at, xtream_max_conn, xtream_active_cons, xtream_http_only, created_at, updated_at, list_version, sync_report
 `
 
 type InsertLiveSourceFullParams struct {
@@ -90,7 +93,6 @@ type InsertLiveSourceFullParams struct {
 	SharesSlotsWith sql.NullInt64
 	LockMs          int64
 	OnlyHome        int64
-	DisabledGroups  string
 	UserAgent       sql.NullString
 	GuideTimezone   sql.NullString
 	Now             int64
@@ -110,7 +112,6 @@ func (q *Queries) InsertLiveSourceFull(ctx context.Context, arg InsertLiveSource
 		arg.SharesSlotsWith,
 		arg.LockMs,
 		arg.OnlyHome,
-		arg.DisabledGroups,
 		arg.UserAgent,
 		arg.GuideTimezone,
 		arg.Now,
@@ -129,7 +130,6 @@ func (q *Queries) InsertLiveSourceFull(ctx context.Context, arg InsertLiveSource
 		&i.SharesSlotsWith,
 		&i.LockMs,
 		&i.OnlyHome,
-		&i.DisabledGroups,
 		&i.DerivedFrom,
 		&i.GuideTimezone,
 		&i.SyncAt,
@@ -143,6 +143,8 @@ func (q *Queries) InsertLiveSourceFull(ctx context.Context, arg InsertLiveSource
 		&i.XtreamHttpOnly,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ListVersion,
+		&i.SyncReport,
 	)
 	return i, err
 }
@@ -176,7 +178,7 @@ func (q *Queries) ListLiveChannelNumbers(ctx context.Context) ([]sql.NullInt64, 
 }
 
 const listLiveSourceChannels = `-- name: ListLiveSourceChannels :many
-SELECT id, source_key, name, stream_url_enc, tvg_id, tvg_name, group_title, logo_url_enc, http_user_agent, http_referrer,
+SELECT id, entry_id, source_key, name, stream_url_enc, tvg_id, tvg_name, group_title, logo_url_enc, http_user_agent, http_referrer,
        missing_since, unplayable
 FROM live_channels
 WHERE source_id = ?1
@@ -184,6 +186,7 @@ WHERE source_id = ?1
 
 type ListLiveSourceChannelsRow struct {
 	ID            int64
+	EntryID       sql.NullInt64
 	SourceKey     string
 	Name          string
 	StreamUrlEnc  string
@@ -197,7 +200,7 @@ type ListLiveSourceChannelsRow struct {
 	Unplayable    sql.NullString
 }
 
-// The channels of one source for a sync, by their stable key.
+// The channels of one source for a sync, by their stable key, with their entry (package 14.1).
 func (q *Queries) ListLiveSourceChannels(ctx context.Context, sourceID int64) ([]ListLiveSourceChannelsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveSourceChannels, sourceID)
 	if err != nil {
@@ -209,6 +212,7 @@ func (q *Queries) ListLiveSourceChannels(ctx context.Context, sourceID int64) ([
 		var i ListLiveSourceChannelsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.EntryID,
 			&i.SourceKey,
 			&i.Name,
 			&i.StreamUrlEnc,
@@ -235,7 +239,9 @@ func (q *Queries) ListLiveSourceChannels(ctx context.Context, sourceID int64) ([
 }
 
 const listLiveSourcesAdmin = `-- name: ListLiveSourcesAdmin :many
-SELECT s.id, s.kind, s.name, s.origin, s.slots, s.shares_slots_with, s.lock_ms, s.only_home, s.disabled_groups,
+SELECT s.id, s.kind, s.name, s.origin, s.slots, s.shares_slots_with, s.lock_ms, s.only_home,
+       CAST((SELECT json_group_array(g.title) FROM (SELECT title FROM live_source_groups
+             WHERE source_id = s.id AND chosen = 0 AND title <> '' ORDER BY id) AS g) AS TEXT) AS disabled_groups,
        s.user_agent, s.guide_timezone, s.sync_at, s.sync_result, s.created_at, s.address_enc IS NULL AS from_file,
        s.xtream_user_enc, s.xtream_status, s.xtream_expires_at, s.xtream_max_conn, s.xtream_active_cons, s.xtream_http_only,
        s.address_enc AS xtream_server_enc,
@@ -276,7 +282,8 @@ type ListLiveSourcesAdminRow struct {
 // Every source (id 0) or one, with the count of its channels and the one channel of a single address,
 // ordered by name, then id (listLiveSources). Of the secrets the user of an Xtream login is read (the
 // administration shows it, section 10.3) and the server of a login, shown without user info and
-// query (only for the kind xtream, in Go); never another address or a password.
+// query (only for the kind xtream, in Go); never another address or a password. disabled_groups
+// are the groups of the source that are not chosen (package 14.1, until 14.2 replaces the field).
 func (q *Queries) ListLiveSourcesAdmin(ctx context.Context, id int64) ([]ListLiveSourcesAdminRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveSourcesAdmin, id)
 	if err != nil {
@@ -363,6 +370,21 @@ func (q *Queries) MarkLiveChannelsMissing(ctx context.Context, arg MarkLiveChann
 	return err
 }
 
+const setLiveChannelEntry = `-- name: SetLiveChannelEntry :exec
+UPDATE live_channels SET entry_id = ?1 WHERE id = ?2
+`
+
+type SetLiveChannelEntryParams struct {
+	EntryID sql.NullInt64
+	ID      int64
+}
+
+// Links a channel of a sync to its entry when it has none yet (a channel stored without one).
+func (q *Queries) SetLiveChannelEntry(ctx context.Context, arg SetLiveChannelEntryParams) error {
+	_, err := q.db.ExecContext(ctx, setLiveChannelEntry, arg.EntryID, arg.ID)
+	return err
+}
+
 const setLiveSourceSync = `-- name: SetLiveSourceSync :exec
 UPDATE live_sources SET sync_at = ?1, sync_result = ?2 WHERE id = ?3
 `
@@ -424,9 +446,9 @@ func (q *Queries) UpdateLiveListChannel(ctx context.Context, arg UpdateLiveListC
 const updateLiveSourceFields = `-- name: UpdateLiveSourceFields :execrows
 UPDATE live_sources
 SET name = ?1, address_enc = ?2, origin = ?3, slots = ?4, shares_slots_with = ?5,
-    lock_ms = ?6, only_home = ?7, disabled_groups = ?8, user_agent = ?9,
-    guide_timezone = ?10, updated_at = ?11
-WHERE id = ?12
+    lock_ms = ?6, only_home = ?7, user_agent = ?8,
+    guide_timezone = ?9, updated_at = ?10
+WHERE id = ?11
 `
 
 type UpdateLiveSourceFieldsParams struct {
@@ -437,7 +459,6 @@ type UpdateLiveSourceFieldsParams struct {
 	SharesSlotsWith sql.NullInt64
 	LockMs          int64
 	OnlyHome        int64
-	DisabledGroups  string
 	UserAgent       sql.NullString
 	GuideTimezone   sql.NullString
 	Now             int64
@@ -454,7 +475,6 @@ func (q *Queries) UpdateLiveSourceFields(ctx context.Context, arg UpdateLiveSour
 		arg.SharesSlotsWith,
 		arg.LockMs,
 		arg.OnlyHome,
-		arg.DisabledGroups,
 		arg.UserAgent,
 		arg.GuideTimezone,
 		arg.Now,
