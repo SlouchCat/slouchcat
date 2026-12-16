@@ -219,6 +219,68 @@ class LiveTvListScreenTest {
         assertEquals(2, player.opens.size)
     }
 
+    /** A key goes down, the frames settle (the list puts the focus on its line), then it goes up: as on a real remote. */
+    private fun slowPress(key: Key, held: Long = 0) {
+        compose.onRoot().performKeyInput { keyDown(key) }
+        idle(FRAME)
+        idle(FRAME)
+        if (held > 0) {
+            compose.onRoot().performKeyInput { advanceEventTime(held) }
+            idle(FRAME)
+        }
+        compose.onRoot().performKeyInput { keyUp(key) }
+        idle(FRAME)
+    }
+
+    /** N1: the release of the OK that opened the list does not click the line that got the focus meanwhile. */
+    @Test
+    fun theReleaseOfTheOkThatOpensTheListLeavesItOpen() {
+        openTv()
+        player.picture()
+        idle(FRAME)
+        slowPress(Key.DirectionCenter)
+        assertTrue(panel().isNotEmpty())
+        remote.assertFocused("Das Erste")
+        assertEquals(1, player.opens.size)
+        // The next press is a press of its own: it watches the line.
+        remote.down()
+        slowPress(Key.DirectionCenter)
+        assertTrue(panel().isEmpty())
+        assertEquals(listOf(3L, 5L), asked())
+    }
+
+    /** N1: OK held on the picture opens the list once; its repeats set no star and its release closes nothing. */
+    @Test
+    fun okHeldOnThePictureOpensTheListAndSetsNoStar() {
+        openTv()
+        player.picture()
+        idle(FRAME)
+        slowPress(Key.DirectionCenter, held = HOLD_MS)
+        assertTrue(panel().isNotEmpty())
+        remote.assertFocused("Das Erste")
+        assertTrue(starred.isEmpty())
+        assertTrue(star(3).isEmpty())
+        assertEquals(1, player.opens.size)
+    }
+
+    /** N1: OK that ends a direct entry on a channel the TV cannot play: its release does not press «Zurück» of the message. */
+    @Test
+    fun theReleaseOfTheOkThatEndsADirectEntryDoesNotLeaveTheMessage() {
+        channels = listOf(channel(3, "Das Erste", 2, HAUPT), channel(7, "n-tv", 1, NEWS, unplayable = LiveUnplayable.ENCRYPTED), channel(11, "Arte", 12, kultur))
+        last.id = 3
+        openTv()
+        player.picture()
+        idle(FRAME)
+        // «1» is not unique (1 and 12): OK ends the entry on n-tv, which is never asked for.
+        remote.press(Key.One)
+        slowPress(Key.DirectionCenter)
+        pages.waitFor(s(R.string.liveTv_notPlayable))
+        remote.assertFocused(s(R.string.common_back))
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertDoesNotExist()
+        assertTrue("the page was left", !player.released)
+        assertEquals(listOf(3L), asked())
+    }
+
     @Test
     fun theGroupChosenIsTheRingOfUpAndDown() {
         openTv()

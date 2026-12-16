@@ -53,6 +53,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -175,22 +176,24 @@ fun LiveTvScreen(
     var audioOpen by remember { mutableStateOf(false) }
     val guideOpen = ready && guide.state != GuideState.Closed
     val zapping = ready && !listOpen && !guideOpen && !audioOpen && message?.zaps != false
+    val okPress = remember { OkPress() }
     // OK in the guide watches the channel in full screen, also when the guide came from the list.
     val inGuide = remember(guideEvents) {
         object : LiveTvGuideEvents by guideEvents {
             override fun onWatch(channelId: Long) {
+                okPress.acted = true
                 listOpen = false
                 guideEvents.onWatch(channelId)
             }
         }
     }
     LaunchedEffect(listOpen) { events.onListShown(listOpen) }
-    Box(Modifier.fillMaxSize().background(c.bg).onKeyEvent { zapping && zapKey(it, events) }) {
+    Box(Modifier.fillMaxSize().background(c.bg).onPreviewKeyEvent(okPress::take).onKeyEvent { zapping && zapKey(it, events) }) {
         if (ui.list == ChannelList.Loading) ListLoading()
         val channel = ui.channel
         if (ready && channel != null && message == null) {
             surface()
-            Picture(ui, channel, clock, logo, listOpen || guideOpen || audioOpen, onList = { listOpen = true }, onAudio = { audioOpen = true }, events = events)
+            Picture(ui, channel, clock, logo, listOpen || guideOpen || audioOpen, onList = { listOpen = true }, onAudio = { audioOpen = true }, onOk = { okPress.acted = true }, events = events)
         }
         if (message != null && !guideOpen) Message(message, ui, events)
         // Below the top row of the overlay (its clock stands top right): it covers nothing.
@@ -224,9 +227,34 @@ private fun zapKey(event: KeyEvent, events: LiveTvEvents): Boolean {
     return true
 }
 
-/** The picture as the one control of the full screen: OK and Left open the list, Back closes the overlay first. */
+/**
+ * The rest of an OK press whose KeyDown already acted (the picture opened the list or ended a
+ * direct entry, the guide watched a channel). A tv-material `Surface` clicks on the release of OK
+ * and long-clicks on a repeat; the row or button that gets the focus meanwhile (the current line
+ * of the list, «Zurück» of a message) would take the same press. Its repeats and its release are
+ * taken here, as `swallowRelease` does on the page of sound. A new press starts afresh.
+ */
+private class OkPress {
+    var acted = false
+
+    fun take(event: KeyEvent): Boolean {
+        if (event.key !in OK_KEYS) return false
+        return when (event.type) {
+            KeyEventType.KeyDown -> if (event.nativeKeyEvent.repeatCount == 0) {
+                acted = false
+                false
+            } else {
+                acted
+            }
+            KeyEventType.KeyUp -> acted.also { acted = false }
+            else -> false
+        }
+    }
+}
+
+/** The picture as the one control of the full screen: OK and Left open the list, Back closes the overlay first. [onOk]: OK acted on its KeyDown. */
 @Composable
-private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo: (LiveChannel) -> Any?, listOpen: Boolean, onList: () -> Unit, onAudio: () -> Unit, events: LiveTvEvents) {
+private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo: (LiveChannel) -> Any?, listOpen: Boolean, onList: () -> Unit, onAudio: () -> Unit, onOk: () -> Unit, events: LiveTvEvents) {
     val live = ui.live
     val playing = live.playing
     var overlay by remember { mutableStateOf(false) }
@@ -249,6 +277,7 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
                 when (event.key) {
                     // OK first ends a direct entry.
                     in OK_KEYS -> {
+                        onOk()
                         if (!events.onConfirm()) onList()
                         true
                     }
