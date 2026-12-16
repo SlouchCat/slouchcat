@@ -2,9 +2,7 @@ package live
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -22,8 +20,11 @@ import (
 
 // Channel logos (concept 31 section 10.3, K31-S-05): the job live.logos.fetch fetches the logo
 // address of a channel through the plain guarded client (no grants, no credentials, no slot),
-// encodes it anew as a square WebP below the cache and versions it by the SHA-256 of the source
-// (logo_hash, plan B.27). A viewer's request only reads the cache; it never reaches the provider.
+// encodes it anew as a WebP in the logo's own proportion below the cache and versions it by the
+// SHA-256 of the source marked with the form of the file (logo_hash, plan B.27, logo.Hash). A logo
+// stored in the square form of before package 13 is due again: the next run fetches its source and
+// encodes it anew; until then it is served as it was. A viewer's request only reads the cache; it
+// never reaches the provider.
 
 // JobLogosFetch fetches the logos of the channels that have none yet.
 const JobLogosFetch = "live.logos.fetch"
@@ -103,6 +104,9 @@ func (s *Service) FetchLogos(ctx context.Context) error {
 				return ctx.Err()
 			}
 			state, hash = logoFailed, r.LogoHash
+			if r.LogoState == logoOK {
+				state = logoOK // a square logo not encoded anew stays as it was, tried again next run
+			}
 			failed++
 		} else {
 			changed++
@@ -157,9 +161,8 @@ func (s *Service) fetchLogo(ctx context.Context, r liveq.ListLiveLogosDueRow) (h
 	if err != nil {
 		return hash, err
 	}
-	sum := sha256.Sum256(b)
-	if hex.EncodeToString(sum[:]) == r.LogoHash.String {
-		return r.LogoHash, nil // the same logo: nothing to encode
+	if logo.Hash(b) == r.LogoHash.String && logo.Stored(s.o.cacheDir, r.ID, r.LogoHash.String) {
+		return r.LogoHash, nil // the same logo in the current form: nothing to encode
 	}
 	got, err := logo.Store(ctx, s.o.recoder, s.o.cacheDir, r.ID, b)
 	if err != nil {
@@ -202,7 +205,7 @@ func (s *Service) serveLogo(w http.ResponseWriter, r *http.Request, channelID in
 		return fmt.Errorf("live: logo cache: %w", err)
 	}
 	defer dir.Close()
-	f, err := dir.Open(logo.File(channelID))
+	f, err := dir.Open(logo.File(channelID, version))
 	if errors.Is(err, fs.ErrNotExist) {
 		return model.ErrNotFound
 	}
