@@ -72,6 +72,23 @@ class LiveTvZappingTest {
         assertEquals(s.player.calls.count { it == "open" } - 1, s.player.calls.count { it == "stop" })
     }
 
+    /** N4: a held key whose release never came: the next press of its own loads at once. */
+    @Test
+    fun aNewPressAfterALostReleaseLoadsAtOnce() = runTest {
+        val s = setup()
+        s.zap.play(10)
+        runCurrent()
+        s.zap.step(+1)
+        s.zap.step(+1, repeat = true)
+        runCurrent()
+        assertEquals(listOf(10L, 20L), s.player.channelsAsked())
+        // No release: the next KeyDown is a press of its own.
+        s.zap.step(+1)
+        runCurrent()
+        assertEquals(listOf(10L, 20L, 120L), s.player.channelsAsked())
+        assertEquals(120L, s.live.state.value.channelId)
+    }
+
     @Test
     fun theRingWrapsAndNamesTheNeighboursInTheGroup() = runTest {
         val group = channels.filter { it.number in setOf(2, 12, 21) }

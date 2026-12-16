@@ -72,11 +72,11 @@ fun SlouchcatNavHost(graph: AppGraph) {
     val resources = LocalResources.current
     val notice by graph.notices.pending.collectAsStateWithLifecycle()
     LaunchedEffect(notice) {
-        val id = notice ?: return@LaunchedEffect
-        val text = resources.getString(id, *graph.notices.arguments.toTypedArray())
+        val shown = notice ?: return@LaunchedEffect
+        val text = shown.text(resources)
         // Outside this effect: consuming the notice restarts it, which would close the snackbar at once.
         scope.launch { snackbar.showSnackbar(text) }
-        graph.notices.consume()
+        graph.notices.consume(shown)
     }
 
     SlouchcatTheme(accent = profile?.accent) {

@@ -1,5 +1,6 @@
 package com.slouchcat.app.mobile.common
 
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.ServerIdentityGate
@@ -98,22 +99,23 @@ class SessionHooks {
     }
 }
 
+/** A text of [ShellNotices] with its format [arguments] (a name in «{{name}}»): one value, never apart. */
+data class ShellNotice(@StringRes val text: Int, val arguments: List<Any> = emptyList()) {
+    fun text(resources: Resources): String = resources.getString(text, *arguments.toTypedArray())
+}
+
 /** A short message the shell shows once, also across a new session epoch («Abgemeldet»). */
 class ShellNotices {
-    private val _pending = MutableStateFlow<Int?>(null)
-    val pending: StateFlow<Int?> = _pending.asStateFlow()
-
-    /** Format arguments of the pending text (a name in «{{name}}»); read together with [pending]. */
-    @Volatile var arguments: List<Any> = emptyList()
-        private set
+    private val _pending = MutableStateFlow<ShellNotice?>(null)
+    val pending: StateFlow<ShellNotice?> = _pending.asStateFlow()
 
     fun show(@StringRes text: Int, vararg args: Any) {
-        arguments = args.toList()
-        _pending.value = text
+        _pending.value = ShellNotice(text, args.toList())
     }
 
-    fun consume() {
-        _pending.value = null
+    /** [notice] was shown; a notice that came after it stays pending. */
+    fun consume(notice: ShellNotice) {
+        _pending.compareAndSet(notice, null)
     }
 }
 

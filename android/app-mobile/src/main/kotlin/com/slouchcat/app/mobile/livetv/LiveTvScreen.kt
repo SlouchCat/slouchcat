@@ -60,6 +60,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -507,18 +508,19 @@ private fun LiveTopRow(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel) -
 }
 
 /**
- * The middle row: the previous channel, «Pause»/«Fortsetzen» (only over a picture that plays or
- * is paused; while it loads the spinner stands there), the next channel.
+ * The middle row: the previous channel, «Pause»/«Fortsetzen» (only over a picture that plays, is
+ * paused or that the system silenced; while it loads the spinner stands there), the next channel.
  */
 @Composable
 private fun Centre(ui: LiveTvUi, events: LiveTvEvents, loading: Boolean) {
     val live = ui.live
+    val standing = live.paused || live.silenced
     TransportButton(SlouchcatIcon.Prev, stringResource(R.string.liveTv_previousChannel), { events.onStep(-1) })
     when {
-        live.playing || live.paused -> PlayPause(
-            playing = !live.paused,
+        live.playing || standing -> PlayPause(
+            playing = !standing,
             onClick = events::onPlayPause,
-            label = stringResource(if (live.paused) R.string.liveTv_resume else R.string.liveTv_pause),
+            label = stringResource(if (standing) R.string.liveTv_resume else R.string.liveTv_pause),
         )
         // A fixed slot: the words go to the bottom of the frame, so the channel buttons keep their size at any font.
         loading -> Box(Modifier.size(PLAY_SIZE), contentAlignment = Alignment.Center) {
@@ -756,13 +758,20 @@ private fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents, full: Bo
     }
 }
 
-/** Whether TalkBack (or another screen reader) explores by touch: then the overlay never hides. */
+/**
+ * Whether TalkBack (or another screen reader) explores by touch: then the overlay never hides.
+ * It follows the changes: TalkBack switched on while the screen shows holds the overlay as well.
+ */
 @Composable
 private fun touchExploration(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true
+    val manager = LocalContext.current.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager ?: return false
+    var on by remember(manager) { mutableStateOf(manager.isTouchExplorationEnabled) }
+    DisposableEffect(manager) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { on = it }
+        manager.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager.removeTouchExplorationStateChangeListener(listener) }
     }
+    return on
 }
 
 /** The overlay stays this long from the first picture (11.5). */

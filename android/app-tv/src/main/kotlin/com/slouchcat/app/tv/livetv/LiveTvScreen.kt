@@ -53,6 +53,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -137,6 +138,9 @@ object LiveTvKeys {
     const val OVERLAY = "livetv-overlay"
     const val DIGITS = "livetv-digits"
 
+    /** «Senderliste» of a message. */
+    const val MESSAGE_LIST = "livetv-message-list"
+
     /** A line of the menu of the sound tracks. */
     fun audio(index: Int) = "livetv-audio-$index"
 }
@@ -175,24 +179,41 @@ fun LiveTvScreen(
     var audioOpen by remember { mutableStateOf(false) }
     val guideOpen = ready && guide.state != GuideState.Closed
     val zapping = ready && !listOpen && !guideOpen && !audioOpen && message?.zaps != false
+    val okPress = remember { OkPress() }
     // OK in the guide watches the channel in full screen, also when the guide came from the list.
     val inGuide = remember(guideEvents) {
         object : LiveTvGuideEvents by guideEvents {
             override fun onWatch(channelId: Long) {
+                okPress.acted = true
                 listOpen = false
                 guideEvents.onWatch(channelId)
             }
         }
     }
     LaunchedEffect(listOpen) { events.onListShown(listOpen) }
-    Box(Modifier.fillMaxSize().background(c.bg).onKeyEvent { zapping && zapKey(it, events) }) {
+    Box(
+        Modifier.fillMaxSize().background(c.bg).onPreviewKeyEvent(okPress::take).onKeyEvent { event ->
+            // The release of a held Up or Down reaches the zapping also when it stopped during the hold
+            // (the guide, the list, a message came): the channel the key came to loads.
+            if (event.type == KeyEventType.KeyUp && stepDelta(event.key) != 0) {
+                events.onRelease()
+                return@onKeyEvent zapping
+            }
+            // Guide from a message as from the picture (11.5); the picture, the list and the guide take it themselves.
+            if (event.type == KeyEventType.KeyDown && event.key == Key.Guide && ready && !guideOpen) {
+                events.onGuide(ui.channel?.id)
+                return@onKeyEvent true
+            }
+            zapping && zapKey(event, events)
+        },
+    ) {
         if (ui.list == ChannelList.Loading) ListLoading()
         val channel = ui.channel
         if (ready && channel != null && message == null) {
             surface()
-            Picture(ui, channel, clock, logo, listOpen || guideOpen || audioOpen, onList = { listOpen = true }, onAudio = { audioOpen = true }, events = events)
+            Picture(ui, channel, clock, logo, listOpen || guideOpen || audioOpen, onList = { listOpen = true }, onAudio = { audioOpen = true }, onOk = { okPress.acted = true }, events = events)
         }
-        if (message != null && !guideOpen) Message(message, ui, events)
+        if (message != null && !guideOpen) Message(message, ui, events, listOpen = listOpen, onList = if (ready) ({ listOpen = true }) else null)
         // Below the top row of the overlay (its clock stands top right): it covers nothing.
         ui.zap.digits?.let { Digits(it, Modifier.align(Alignment.CenterEnd)) }
         // The list stays open under the guide: Back in the guide leads to it again.
@@ -207,16 +228,10 @@ fun LiveTvScreen(
 
 /** The keys that switch the channel in full screen (6.4, 11.5). */
 private fun zapKey(event: KeyEvent, events: LiveTvEvents): Boolean {
-    val delta = when (event.key) {
-        Key.DirectionUp, Key.ChannelUp -> 1
-        Key.DirectionDown, Key.ChannelDown -> -1
-        else -> 0
-    }
+    val delta = stepDelta(event.key)
     if (delta != 0) {
-        when (event.type) {
-            KeyEventType.KeyDown -> events.onStep(delta, event.nativeKeyEvent.repeatCount > 0)
-            KeyEventType.KeyUp -> events.onRelease()
-        }
+        // Their release goes to onRelease before this (LiveTvScreen).
+        if (event.type == KeyEventType.KeyDown) events.onStep(delta, event.nativeKeyEvent.repeatCount > 0)
         return true
     }
     val digit = DIGITS[event.key] ?: return false
@@ -224,9 +239,41 @@ private fun zapKey(event: KeyEvent, events: LiveTvEvents): Boolean {
     return true
 }
 
-/** The picture as the one control of the full screen: OK and Left open the list, Back closes the overlay first. */
+/**
+ * The rest of an OK press whose KeyDown already acted (the picture opened the list or ended a
+ * direct entry, the guide watched a channel). A tv-material `Surface` clicks on the release of OK
+ * and long-clicks on a repeat; the row or button that gets the focus meanwhile (the current line
+ * of the list, «Zurück» of a message) would take the same press. Its repeats and its release are
+ * taken here, as `swallowRelease` does on the page of sound. A new press starts afresh.
+ */
+private class OkPress {
+    var acted = false
+
+    fun take(event: KeyEvent): Boolean {
+        if (event.key !in OK_KEYS) return false
+        return when (event.type) {
+            KeyEventType.KeyDown -> if (event.nativeKeyEvent.repeatCount == 0) {
+                acted = false
+                false
+            } else {
+                acted
+            }
+            KeyEventType.KeyUp -> acted.also { acted = false }
+            else -> false
+        }
+    }
+}
+
+/** Up and Channel + step on by one, Down and Channel − back; every other key 0. */
+private fun stepDelta(key: Key): Int = when (key) {
+    Key.DirectionUp, Key.ChannelUp -> 1
+    Key.DirectionDown, Key.ChannelDown -> -1
+    else -> 0
+}
+
+/** The picture as the one control of the full screen: OK and Left open the list, Back closes the overlay first. [onOk]: OK acted on its KeyDown. */
 @Composable
-private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo: (LiveChannel) -> Any?, listOpen: Boolean, onList: () -> Unit, onAudio: () -> Unit, events: LiveTvEvents) {
+private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo: (LiveChannel) -> Any?, listOpen: Boolean, onList: () -> Unit, onAudio: () -> Unit, onOk: () -> Unit, events: LiveTvEvents) {
     val live = ui.live
     val playing = live.playing
     var overlay by remember { mutableStateOf(false) }
@@ -249,6 +296,7 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
                 when (event.key) {
                     // OK first ends a direct entry.
                     in OK_KEYS -> {
+                        onOk()
                         if (!events.onConfirm()) onList()
                         true
                     }
@@ -256,12 +304,13 @@ private fun Picture(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
                         events.onPlayPause()
                         true
                     }
+                    // A picture the system silenced plays on with Play, and Pause leaves it standing.
                     Key.MediaPause -> {
-                        if (!live.paused) events.onPlayPause()
+                        if (!live.paused && !live.silenced) events.onPlayPause()
                         true
                     }
                     Key.MediaPlay -> {
-                        if (live.paused) events.onPlayPause()
+                        if (live.paused || live.silenced) events.onPlayPause()
                         true
                     }
                     Key.MediaFastForward -> {
@@ -521,7 +570,8 @@ private fun ListLoading() {
 }
 
 /**
- * A message: what happened, «Nochmals» where it helps, «Zurück». [watchAlong]: busy slots with
+ * A message: what happened, «Nochmals» where it helps, «Senderliste» once the list is there,
+ * «Zurück» (Guide opens the programme guide from it as from the picture). [watchAlong]: busy slots with
  * the channels that run without a new slot, each a button (11.5). [zaps]: Up, Down and digits go
  * on to another channel; not where the message holds for every channel (a limit, the test mode)
  * and not where Up and Down move between the rows of buttons.
@@ -560,8 +610,9 @@ private fun message(ui: LiveTvUi): Notice? = when (ui.list) {
     }
 }
 
+/** [onList]: «Senderliste», `null` while there is no list; [listOpen]: it lies over the message, which takes the focus back when it closes. */
 @Composable
-private fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents) {
+private fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents, listOpen: Boolean, onList: (() -> Unit)?) {
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
     val separator = stringResource(R.string.format_separator)
@@ -589,6 +640,14 @@ private fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents) {
                         modifier = if (notice.watchAlong) Modifier else Modifier.focusRequester(first),
                     )
                 }
+                if (onList != null) {
+                    TvButton(
+                        stringResource(R.string.liveTv_channelList),
+                        onClick = onList,
+                        icon = SlouchcatIcon.List.vector,
+                        modifier = Modifier.testTag(LiveTvKeys.MESSAGE_LIST),
+                    )
+                }
                 TvButton(
                     stringResource(R.string.common_back),
                     onClick = events::onBack,
@@ -598,7 +657,10 @@ private fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents) {
             }
         }
     }
-    LaunchedEffect(notice) { runCatching { first.requestFocus() } }
+    LaunchedEffect(notice, listOpen) {
+        if (listOpen) return@LaunchedEffect
+        runCatching { first.requestFocus() }
+    }
 }
 
 private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)

@@ -66,6 +66,11 @@ data class LiveTvState(
     val running: List<Long> = emptyList(),
     /** Pause pressed: the picture stands, the server holds the stream (12). */
     val paused: Boolean = false,
+    /**
+     * The picture stands without Pause pressed: the system silenced the player (another app took
+     * the sound). Play/Pause plays it on live; the server holds nothing.
+     */
+    val silenced: Boolean = false,
     /** «hinter Live»: the server holds a pause of the player (paused, or playing behind live). */
     val behind: Boolean = false,
     /** How far the picture is behind live, in milliseconds, while [behind]. */
@@ -230,8 +235,18 @@ class LiveTvController(
         start(channel, prev, next)
     }
 
-    /** Play/Pause (11.5). */
-    fun togglePause() = if (mutable.value.paused) resume() else pause()
+    /**
+     * Play/Pause (11.5). A picture the system silenced plays on live: the server is not asked for a
+     * pause it was never meant to hold.
+     */
+    fun togglePause() {
+        val current = mutable.value
+        when {
+            current.paused -> resume()
+            current.silenced -> player.resumeLive()
+            else -> pause()
+        }
+    }
 
     /**
      * Pause: the picture stands at once and the server is asked to hold the stream (12). Only while
@@ -245,7 +260,7 @@ class LiveTvController(
         // Behind live the lag stood still until now; from here it grows.
         behindAt = clock()
         player.pauseLive()
-        mutable.update { it.copy(paused = true, refused = null, backToLive = false, pauseLost = false) }
+        mutable.update { it.copy(paused = true, silenced = false, refused = null, backToLive = false, pauseLost = false) }
         ask(channel, LivePauseWish.Paused)
     }
 
@@ -257,7 +272,7 @@ class LiveTvController(
         player.resumeLive()
         behindBase = behindNow()
         behindAt = clock()
-        mutable.update { it.copy(paused = false, behindMs = behindBase) }
+        mutable.update { it.copy(paused = false, silenced = false, behindMs = behindBase) }
         if (onServer) ask(channel, LivePauseWish.Playing)
     }
 
@@ -272,9 +287,9 @@ class LiveTvController(
         edgeRefetchAt = null
         disturbed()
         val mine = round
-        val before = calls
+        // «Zu Live» does not wait for a pause call that hangs on a slow server: it is called off.
+        calls?.cancel()
         calls = scope.launch {
-            before?.join()
             pauses.set(channel, playerId, LivePauseWish.Live)
             // The stream asked for after the answer is live (another try at once would continue the pause).
             if (mine == round) open()
@@ -365,10 +380,20 @@ class LiveTvController(
         beatJob = null
     }
 
-    /** A pause the server holds ends (another channel, leaving, a message), without waiting for the answer. */
+    /**
+     * A pause the server holds ends (another channel, leaving, a message), without waiting for the
+     * answer. It goes after the calls on their way, so a pause sent before cannot reach the server
+     * after its end and stay there.
+     */
     private fun dropPause() {
         val channel = mutable.value.channelId
-        if (onServer && channel != null) leave.launch { pauses.set(channel, playerId, LivePauseWish.Live) }
+        val before = calls
+        if (onServer && channel != null) {
+            leave.launch {
+                before?.join()
+                pauses.set(channel, playerId, LivePauseWish.Live)
+            }
+        }
         endPause()
     }
 
@@ -419,6 +444,8 @@ class LiveTvController(
                         NO_SIGNAL -> LiveTvError.NoSignal
                         else -> LiveTvError.Disturbed
                     },
+                    // Too many requests of this player: the next one not at once and not after 0.5 s.
+                    firstWait = if (event.httpStatus == HTTP_TOO_MANY_REQUESTS) TOO_MANY_FIRST_WAIT else 0,
                 )
             }
         }
@@ -471,7 +498,7 @@ class LiveTvController(
         hintJob?.cancel()
         hintJob = null
         picture = true
-        mutable.update { it.copy(playing = !paused, loading = false, error = null, running = emptyList()) }
+        mutable.update { it.copy(playing = !paused, silenced = paused && !it.paused, loading = false, error = null, running = emptyList()) }
         if (edgeJob?.isActive != true) edgeJob = scope.launch { keepLiveEdge() }
     }
 
@@ -479,18 +506,18 @@ class LiveTvController(
     /**
      * While paused or silenced the picture does not count as playing (the screen may sleep) and the
      * rule «Abstand zu Live halten» treats the player as behind live: no speed, no new request
-     * that would take the sound back.
+     * that would take the sound back. Standing without Pause pressed, the picture is silenced.
      */
     private fun onPaused(now: Boolean) {
         paused = now
-        if (picture) mutable.update { it.copy(playing = !paused) }
+        if (picture) mutable.update { it.copy(playing = !paused, silenced = paused && !it.paused) }
     }
 
     private fun onStall() {
         edgeJob?.cancel()
         edgeJob = null
         picture = false
-        mutable.update { it.copy(playing = false) }
+        mutable.update { it.copy(playing = false, silenced = false) }
         disturbed()
         armHint()
     }
@@ -526,16 +553,18 @@ class LiveTvController(
     /**
      * The request ended or failed in a way a new one may mend: ask again after the next wait of the
      * sequence. When the next attempt would come [GIVE_UP_MS] or later after the picture went, none
-     * follows: [error] shows at that mark.
+     * follows: [error] shows at that mark. [firstWait]: the sequence goes on from at least this step
+     * of [WAITS_MS] (429).
      */
-    private fun recover(error: LiveTvError) {
+    private fun recover(error: LiveTvError, firstWait: Int = 0) {
         endRequest()
         disturbed()
+        retries = maxOf(retries, firstWait)
         pending = error
         val now = clock()
         val since = disturbedSince ?: now
         val wait = WAITS_MS[minOf(retries, WAITS_MS.lastIndex)]
-        mutable.update { it.copy(playing = false) }
+        mutable.update { it.copy(playing = false, silenced = false) }
         armHint()
         // No attempt at or after the mark: the message comes there.
         if (now + wait - since >= GIVE_UP_MS) return
@@ -556,7 +585,7 @@ class LiveTvController(
         steadyJob = null
         hintJob?.cancel()
         hintJob = null
-        mutable.update { it.copy(playing = false, loading = false, error = error, paused = false, behind = false, behindMs = 0, pauseEnd = null) }
+        mutable.update { it.copy(playing = false, silenced = false, loading = false, error = error, paused = false, behind = false, behindMs = 0, pauseEnd = null) }
     }
 
     /** Every [EDGE_CHECK_MS] while the picture runs: the speed of [LiveEdgeRule], or a new request. */
@@ -583,7 +612,7 @@ class LiveTvController(
                         Log.i(TAG, "buffer ran away from live, asking again", "aheadms" to ahead)
                         edgeRefetchAt = now
                         endRequest()
-                        mutable.update { it.copy(playing = false) }
+                        mutable.update { it.copy(playing = false, silenced = false) }
                         disturbedSince = null
                         disturbed()
                         open()
@@ -653,6 +682,12 @@ class LiveTvController(
          * 5 s (the last one repeats).
          */
         val WAITS_MS = listOf(0L, 500L, 1_000L, 2_000L, 5_000L)
+
+        /**
+         * 429 `live_too_many_requests` (the server counts 20 requests of a player in 10 s) goes on
+         * from the step of 2 s of [WAITS_MS]: then every 5 s. The server sends no `Retry-After`.
+         */
+        private val TOO_MANY_FIRST_WAIT = WAITS_MS.indexOf(2_000L)
 
         /** After this long without a picture the message with «Nochmals» (5.7). */
         const val GIVE_UP_MS = 60_000L

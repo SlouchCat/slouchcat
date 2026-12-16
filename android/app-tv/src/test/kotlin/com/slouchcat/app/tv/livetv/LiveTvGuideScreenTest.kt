@@ -2,6 +2,8 @@ package com.slouchcat.app.tv.livetv
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -154,6 +156,42 @@ class LiveTvGuideScreenTest {
             compose.onAllNodes(hasTestTag(LiveTvGuideKeys.GRID)).fetchSemanticsNodes().isNotEmpty()
         }
         remote.settle()
+    }
+
+    /** N5: from a message the Guide key opens the programme guide and «Senderliste» the list; Back leads to the message again. */
+    @Test
+    fun aMessageLeadsToTheGuideAndTheListAndBack() {
+        openTv()
+        player.fail(415, "live_not_playable")
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_notPlayable))
+        remote.assertFocused(s(R.string.common_back))
+        // Up and Down go on to another channel from this message: the buttons are walked with Left and Right.
+        remote.assertEveryControlReachable(directions = listOf(Key.DirectionLeft, Key.DirectionRight))
+        // The list from the message, at the channel shown; Back: the message again.
+        remote.left()
+        remote.assertFocused(s(R.string.liveTv_channelList))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(panel().isNotEmpty())
+        remote.assertFocused("Das Erste")
+        remote.back()
+        idle(FRAME)
+        assertTrue(panel().isEmpty())
+        remote.assertFocused(s(R.string.common_back))
+        // The guide with its key; Back: the message again.
+        openGuide()
+        assertTrue(guide().isNotEmpty())
+        remote.back()
+        idle(FRAME)
+        assertTrue(guide().isEmpty())
+        pages.waitFor(s(R.string.liveTv_notPlayable))
+        remote.assertFocused(s(R.string.common_back))
+        // Back leads out.
+        remote.back()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertDoesNotExist()
+        assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_notPlayable))).fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -374,7 +412,66 @@ class LiveTvGuideLogoTest {
             compose.onAllNodes(hasTestTag(LiveTvProgrammeKeys.LOGO), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
         }
     }
+    /** N3: a logo seen once comes back on a change of channel with its width at once, also while it loads again. */
+    @Test
+    fun aLogoSeenOnceComesBackWithItsWidthAtOnce() {
+        val hold = CompletableDeferred<Unit>()
+        val loads = java.util.concurrent.atomic.AtomicInteger()
+        val loader = ImageLoader.Builder(compose.activity)
+            .memoryCachePolicy(coil3.request.CachePolicy.DISABLED)
+            .diskCachePolicy(coil3.request.CachePolicy.DISABLED)
+            .components {
+                add(
+                    Fetcher.Factory<HeldLogo> { data, _, _ ->
+                        Fetcher {
+                            // The first load of each logo comes; every later one waits.
+                            if (loads.getAndIncrement() >= 2) hold.await()
+                            ImageFetchResult(
+                                android.graphics.Bitmap.createBitmap(data.width, data.height, android.graphics.Bitmap.Config.ARGB_8888).asImage(),
+                                isSampled = false,
+                                dataSource = DataSource.MEMORY,
+                            )
+                        }
+                    },
+                    HeldLogo::class,
+                )
+            }
+            .build()
+        val wide = HeldLogo(300, 200, "wide-tv")
+        val square = HeldLogo(100, 100, "square-tv")
+        var model by androidx.compose.runtime.mutableStateOf(wide)
+        compose.setContent {
+            TvTheme {
+                CompositionLocalProvider(LocalTvImageLoader provides loader) {
+                    LiveLogo(model, 72.dp, androidx.compose.ui.Modifier.testTag("logo"), maxWidth = 180.dp)
+                }
+            }
+        }
+        fun width() = with(compose.density) { Math.round(compose.onNode(hasTestTag("logo"), useUnmergedTree = true).fetchSemanticsNode().size.width.toDp().value) }
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            width() > 72
+        }
+        model = square
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            loads.get() >= 2
+        }
+        compose.waitForIdle()
+        // Back to the wide logo: its load waits, its width is there.
+        model = wide
+        // Its load has started and waits (on the loader's own thread).
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            loads.get() >= 3
+        }
+        assertEquals(Math.round(72 * 1.5f), width())
+        hold.complete(Unit)
+    }
 }
+
+/** A logo of [width] × [height] pixels under its own [key] (a key per test: the proportions are kept per process). */
+internal data class HeldLogo(val width: Int, val height: Int, val key: String)
 
 /** A logo of [width] × [height] pixels, made on the spot (no network). */
 internal data class ShapedLogo(val width: Int, val height: Int)

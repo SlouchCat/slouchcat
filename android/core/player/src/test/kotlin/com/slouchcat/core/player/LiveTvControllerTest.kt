@@ -276,8 +276,6 @@ class LiveTvControllerTest {
             { emit(LiveTvEvent.Failed(EngineFailure.Other)) },
             { fail(500, null) },
             { fail(502, "bad_gateway") },
-            // B.12: the device treats 429 like 5xx.
-            { fail(429, "live_too_many_requests") },
             { end() },
         )
         for (failure in failures) {
@@ -289,6 +287,22 @@ class LiveTvControllerTest {
             assertEquals(sequence, opened)
             assertEquals(LiveTvError.Disturbed, live.state.value.error)
         }
+    }
+
+    /**
+     * B.12 and N9: 429 `live_too_many_requests` stays in the sequence like 5xx, but not at once and
+     * not after 0.5 s (the server counts 20 requests in 10 s): the first attempt after 2 s, then
+     * every 5 s, and the message at the same mark.
+     */
+    @Test
+    fun tooManyRequestsWaitsTwoSecondsBeforeTheNextAttempt() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        val base = testScheduler.currentTime
+        live.start(channel)
+        val opened = failEveryRequest(player, until = base + 60_000) { fail(429, "live_too_many_requests") }.map { it - base }
+        assertEquals(listOf(0L, 2_000L) + (7_000L..57_000L step 5_000L), opened)
+        assertEquals(LiveTvError.Disturbed, live.state.value.error)
     }
 
     @Test
@@ -537,6 +551,49 @@ class LiveTvControllerTest {
         assertTrue(live.state.value.playing)
     }
 
+    /**
+     * N2: another app took the sound for good (Media3 turns `playWhenReady` off): the picture stands
+     * silenced, Play/Pause plays it on live and asks the server for nothing; a pause pressed later
+     * is a pause again. The sound that comes back by itself (a short loss) plays on as before.
+     */
+    @Test
+    fun aPictureTheSystemSilencedPlaysOnLiveWithoutAskingTheServerForAPause() = runTest {
+        val player = FakeLiveTvPlayer()
+        val server = FakeLivePauseCalls()
+        val live = LiveTvController(backgroundScope, player, { id -> "http://server.test/api/v1/live/channels/$id/stream" }, clock = { testScheduler.currentTime }, pauses = server)
+        runCurrent()
+        live.start(channel)
+        player.answered(0)
+        player.picture()
+        runCurrent()
+        player.pause(true)
+        runCurrent()
+        assertTrue(live.state.value.silenced)
+        assertFalse(live.state.value.paused)
+        assertFalse(live.state.value.playing)
+        live.togglePause()
+        runCurrent()
+        assertEquals(listOf("open", "resume"), player.calls)
+        assertTrue(server.calls.isEmpty())
+        assertTrue(live.state.value.playing)
+        assertFalse(live.state.value.silenced)
+        assertFalse(live.state.value.paused)
+        // A short loss: the sound comes back by itself, nothing is asked.
+        player.pause(true)
+        runCurrent()
+        player.pause(false)
+        runCurrent()
+        assertTrue(live.state.value.playing)
+        assertFalse(live.state.value.silenced)
+        assertTrue(server.calls.isEmpty())
+        // Pause pressed now is a pause of the server.
+        live.togglePause()
+        runCurrent()
+        assertEquals(listOf(channel to LivePauseWish.Paused), server.calls)
+        assertTrue(live.state.value.paused)
+        assertFalse(live.state.value.silenced)
+    }
+
     @Test
     fun aLateEventOfAnOldRequestChangesNothing() = runTest {
         val player = FakeLiveTvPlayer()
@@ -703,6 +760,71 @@ class LiveTvControllerTest {
         assertTrue(live.state.value.behind)
         assertEquals(12_000, live.state.value.behindMs)
         assertTrue(player.speeds.all { it == 1f })
+    }
+
+    /**
+     * N6: Pause is on its way to the server when the channel changes: the end of the pause («live»)
+     * reaches the server after it, so no pause of the old channel stays behind.
+     */
+    @Test
+    fun theEndOfAPauseOnItsWayReachesTheServerAfterIt() = runTest {
+        val player = FakeLiveTvPlayer()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        // What the server handled, in its order: the pause takes until the gate opens.
+        val handled = mutableListOf<Pair<Long, LivePauseWish>>()
+        val server = LivePauseCalls { id, _, wish ->
+            if (wish == LivePauseWish.Paused) gate.await()
+            handled += id to wish
+            LivePauseAnswer.Held(if (wish == LivePauseWish.Live) LivePauseState.Live else LivePauseState.Paused, 0)
+        }
+        val live = LiveTvController(backgroundScope, player, { id -> "http://server.test/api/v1/live/channels/$id/stream" }, clock = { testScheduler.currentTime }, pauses = server)
+        runCurrent()
+        live.start(channel)
+        player.answered(0)
+        player.picture()
+        runCurrent()
+        live.togglePause()
+        runCurrent()
+        live.start(8)
+        runCurrent()
+        assertTrue(handled.isEmpty())
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(channel to LivePauseWish.Paused, channel to LivePauseWish.Live), handled)
+    }
+
+    /** N8: «Zu Live» while the call of the pause hangs on a slow server: the end goes at once, the live edge follows its answer. */
+    @Test
+    fun liveDoesNotWaitForAPauseCallThatHangs() = runTest {
+        val player = FakeLiveTvPlayer()
+        val hang = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val wishes = mutableListOf<LivePauseWish>()
+        val server = LivePauseCalls { _, _, wish ->
+            wishes += wish
+            when (wish) {
+                LivePauseWish.Live -> LivePauseAnswer.Held(LivePauseState.Live, 0)
+                // The first answer comes; the sign of life after it hangs.
+                else -> if (wishes.size == 1) LivePauseAnswer.Held(LivePauseState.Paused, 0) else {
+                    hang.await()
+                    LivePauseAnswer.Held(LivePauseState.Paused, 0)
+                }
+            }
+        }
+        val live = LiveTvController(backgroundScope, player, { id -> "http://server.test/api/v1/live/channels/$id/stream" }, clock = { testScheduler.currentTime }, pauses = server)
+        runCurrent()
+        live.start(channel)
+        player.answered(0)
+        player.picture()
+        runCurrent()
+        live.togglePause()
+        runCurrent()
+        advanceTimeBy(LiveTvController.PAUSE_BEAT_MS + 1)
+        runCurrent()
+        assertEquals(listOf(LivePauseWish.Paused, LivePauseWish.Paused), wishes)
+        live.live()
+        runCurrent()
+        assertEquals(LivePauseWish.Live, wishes.last())
+        assertEquals(listOf("open", "pause", "stop", "open"), player.calls)
     }
 
     @Test
