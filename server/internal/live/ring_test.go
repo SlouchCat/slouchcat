@@ -1,7 +1,9 @@
 package live
 
 import (
+	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/ts"
@@ -163,36 +165,49 @@ func TestRingCopyAcrossBlocks(t *testing.T) {
 // sizeLocked returns the bytes the ring holds in blocks (allocated, not only filled).
 func (r *ring) sizeLocked() int { return len(r.blocks) * blockBytes }
 
-// TestRingFeedStart (5.5): a conversion's input starts at the oldest access point the ring keeps
-// for at least feedMargin more of stream; in a full ring the oldest one is the next to go, so a
-// later one is taken, and it is still held after feedMargin more of stream. A young ring hands
-// over its oldest one.
-func TestRingFeedStart(t *testing.T) {
+// appendFor appends n packets at per apart from stream time from on, an access point every rap
+// packets.
+func appendFor(r *ring, from time.Duration, n, rap int, per time.Duration) time.Duration {
 	pkt := testPacket()
-	const per = 2 * time.Millisecond // 500 packets per second, about one block per second
-	feed := func(r *ring, from, to int) {
-		for i := from; i < to; i++ {
-			r.appendLocked(pkt, time.Duration(i)*per)
-			if i%500 == 0 { // one access point per second
-				r.markRAPLocked(0, ts.RAPIDR, false)
-			}
+	at := from
+	for i := range n {
+		at = from + time.Duration(i)*per
+		r.appendLocked(pkt, at)
+		if i%rap == 0 {
+			r.markRAPLocked(0, ts.RAPIDR, false)
 		}
 	}
+	return at + per
+}
+
+// TestRingFeedStart (5.5): a conversion's input starts at the oldest access point, also in a ring
+// the span trims (the hold of the start keeps it); in a ring at its byte bound it starts at the
+// oldest one the byte bound keeps for feedMargin more of stream, which is still held after that.
+func TestRingFeedStart(t *testing.T) {
 	r := newRing()
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	feed(r, 0, 2000) // 4 s: young
+	at := appendFor(r, 0, 2000, 500, 2*time.Millisecond) // 4 s
 	if sp, ok := r.feedStartLocked(); !ok || sp != r.raps[0].num {
 		t.Fatalf("young ring: start %d %v, want the oldest access point %d", sp, ok, r.raps[0].num)
 	}
-	feed(r, 2000, 15_000) // 30 s: the span trims the ring
+	appendFor(r, at, 13_000, 500, 2*time.Millisecond) // 26 s more: the span trims
+	if sp, ok := r.feedStartLocked(); !ok || sp != r.raps[0].num {
+		t.Fatalf("ring at its span: start %d %v, want the oldest access point %d", sp, ok, r.raps[0].num)
+	}
+	r.mu.Unlock()
+
+	// 50 000 packets per second of stream: 32 MB are less than 4 s, the byte bound trims.
+	const per = 20 * time.Microsecond
+	r = newRing()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	at = appendFor(r, 0, 3*ringMaxBytes/ts.PacketSize, 50_000, per)
 	sp, ok := r.feedStartLocked()
 	if !ok || sp == r.raps[0].num {
-		t.Fatalf("full ring: start %d %v, the oldest access point %d is the next to go", sp, ok, r.raps[0].num)
+		t.Fatalf("ring at its byte bound: start %d %v, the oldest access point %d is the next to go", sp, ok, r.raps[0].num)
 	}
 	oldest := r.raps[0].num
-	n := int(feedMargin / per)
-	feed(r, 15_000, 15_000+n-1)
+	appendFor(r, at, int(feedMargin/per)-blockPackets, 50_000, per)
 	if oldest >= r.tail {
 		t.Fatalf("the oldest access point %d is still held (tail %d): the case is not shown", oldest, r.tail)
 	}
@@ -201,45 +216,93 @@ func TestRingFeedStart(t *testing.T) {
 	}
 }
 
-// TestRingKeepsWhatAFeedHasNotRead (5.5): the span does not trim what a conversion's input has not
-// read yet; the byte bound still wins, and an input of an older generation holds nothing.
+// holdFeed registers a starting input at pos as waitStart does.
+func holdFeed(r *ring, pos uint64, since time.Time) *viewer {
+	v := &viewer{r: r, oldest: true}
+	v.feedPos.Store(pos)
+	if r.feeds == nil {
+		r.feeds = map[*viewer]feedHold{}
+	}
+	r.feeds[v] = feedHold{gen: r.gen, since: since}
+	return v
+}
+
+// TestRingKeepsWhatAFeedHasNotRead (5.5): the span does not trim what a starting input has not
+// read yet. The byte bound wins over the hold; an input of an older generation (also one that had
+// read up to the newest packet), one that is done and one held for feedHoldMax hold nothing.
 func TestRingKeepsWhatAFeedHasNotRead(t *testing.T) {
-	pkt := testPacket()
+	const per = time.Millisecond // 1000 packets per second of stream
 	r := newRing()
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.appendLocked(pkt, 0)
+	r.appendLocked(testPacket(), 0)
 	r.markRAPLocked(0, ts.RAPIDR, false)
-	v := &viewer{r: r, oldest: true}
-	v.feedPos.Store(r.raps[0].num)
-	r.feeds = map[*viewer]struct{}{v: {}}
-	for i := 1; i < 20_000; i++ { // 20 s at 1 ms per packet
-		r.appendLocked(pkt, time.Duration(i)*time.Millisecond)
-		if i%1000 == 0 {
-			r.markRAPLocked(0, ts.RAPIDR, false)
-		}
-	}
+	holdFeed(r, r.raps[0].num, time.Now())
+	at := appendFor(r, per, 20_000, 1000, per) // 20 s
 	if r.tail != 0 {
 		t.Fatalf("tail %d: the span trimmed what the input has not read", r.tail)
 	}
-	r.newGenerationLocked()
-	for i := range 20_000 {
-		r.appendLocked(pkt, time.Duration(i)*time.Millisecond)
-		if i%1000 == 0 {
-			r.markRAPLocked(0, ts.RAPIDR, false)
-		}
-	}
-	if span := r.now - r.blocks[0].at; span > ringSpan {
-		t.Fatalf("the input of the old generation still holds the ring: span %v", span)
-	}
-	for r.head < 2*ringMaxBytes/ts.PacketSize {
-		r.appendLocked(pkt, 0)
-	}
-	v.feedPos.Store(r.tail)
-	for range 3 * blockPackets {
-		r.appendLocked(pkt, 0)
-	}
+	// The byte bound wins: still rising stream time, now 100 000 packets per second.
+	appendFor(r, at, 2*ringMaxBytes/ts.PacketSize, 100_000, 10*time.Microsecond)
 	if r.sizeLocked() > ringMaxBytes {
 		t.Fatalf("the input held the ring beyond its byte bound: %d bytes", r.sizeLocked())
 	}
+
+	for _, tc := range []struct {
+		name string
+		hold func(r *ring) *viewer
+	}{
+		{"older generation, read up to the newest packet", func(r *ring) *viewer {
+			v := holdFeed(r, r.head, time.Now())
+			r.newGenerationLocked()
+			return v
+		}},
+		{"done", func(r *ring) *viewer {
+			v := holdFeed(r, r.tail, time.Now())
+			v.feedDone.Store(true)
+			return v
+		}},
+		{"held for feedHoldMax", func(r *ring) *viewer { return holdFeed(r, r.tail, time.Now().Add(-feedHoldMax)) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRing()
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			at := appendFor(r, 0, 2000, 1000, per)
+			v := tc.hold(r)
+			appendFor(r, at, 20_000, 1000, per)
+			if span := r.now - r.blocks[0].at; span > ringSpan {
+				t.Fatalf("the input still holds the ring: span %v", span)
+			}
+			if _, held := r.feeds[v]; held {
+				t.Fatal("the ended hold is still listed")
+			}
+		})
+	}
+}
+
+// TestFeedCaughtUpFallsOutAtTheSpan (5.5): once a conversion's input has read up to the newest
+// packet its hold ends; a conversion that then lags falls out of the ring at its span (errOverrun),
+// not only at the byte bound.
+func TestFeedCaughtUpFallsOutAtTheSpan(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		const per = time.Millisecond
+		r := newRing()
+		r.mu.Lock()
+		at := appendFor(r, 0, 3000, 1000, per)
+		r.mu.Unlock()
+		v := &viewer{r: r, oldest: true}
+		buf := make([]byte, copyChunk)
+		for !v.feedDone.Load() {
+			if _, _, err := v.read(t.Context(), buf); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r.mu.Lock()
+		appendFor(r, at, 20_000, 1000, per) // 20 s, far below the byte bound
+		r.mu.Unlock()
+		if _, _, err := v.read(t.Context(), buf); !errors.Is(err, errOverrun) {
+			t.Fatalf("the lagging input: %v, want errOverrun at the span", err)
+		}
+	})
 }

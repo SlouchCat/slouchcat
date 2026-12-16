@@ -29,12 +29,16 @@ const (
 	startBuffer = 300 * time.Millisecond
 	startMargin = 200 * time.Millisecond
 	startLead   = startBuffer + startMargin
-	// feedMargin is the stream a conversion's input keeps before the ring trims its start point
-	// (5.5): the oldest access point is the next to go, and ffmpeg reads nothing while it starts,
-	// so its input would fall out of the ring and end before the first sound frame. It is a
-	// setting with room for the start of the process (the concept estimates 0.3 to 0.8 s to the
-	// first segments, start included), not a measured value; it costs as much of the backlog.
+	// feedMargin is the stream a conversion's input keeps before the byte bound reaches its start
+	// point (5.5): the hold of the start (ring.feeds) does not stand against the byte bound, and
+	// ffmpeg reads nothing while it starts. It is a setting with room for the start of the process
+	// (the concept estimates 0.3 to 0.8 s to the first segments, start included), not a measured
+	// value; in a ring at its byte bound it costs as much of the backlog.
 	feedMargin = 2 * time.Second
+	// feedHoldMax ends the hold of a conversion's input that has not caught up with the ring: the
+	// time after which a browser gives up waiting for the first segment (coldStartWait). It is a
+	// setting derived from that, not a measured value.
+	feedHoldMax = coldStartWait
 )
 
 // block is a run of consecutive packets of the ring. Every block but the newest is full.
@@ -84,10 +88,18 @@ type ring struct {
 	// memory only, for the choice of the conversion's variant.
 	formats []string
 	scan    scan
-	// feeds are the inputs of conversions that started (5.5): the span does not trim what one of
-	// them has not read yet, so ffmpeg, which reads nothing while it starts, does not fall out of
-	// a ring that a provider fills faster than real time; the byte bound still wins.
-	feeds map[*viewer]struct{}
+	// feeds are the inputs of conversions that are starting (5.5): the span does not trim what one
+	// of them has not read yet, so ffmpeg, which reads nothing while it starts, does not fall out of
+	// a ring that a provider fills faster than real time. The hold ends when the input first
+	// reaches the newest packet, after feedHoldMax, or with its generation; the byte bound wins.
+	// Afterwards a conversion slower than real time falls out at the span, as a viewer does.
+	feeds map[*viewer]feedHold
+}
+
+// feedHold is the hold of one starting input: its generation and when it began.
+type feedHold struct {
+	gen   uint64
+	since time.Time
 }
 
 // scan is what a reception knows about the interlace of its picture (package 9, 21.3).
@@ -155,14 +167,26 @@ func (r *ring) trimSpanLocked() {
 		if len(r.raps) > 0 && r.raps[len(r.raps)-1].num < next {
 			return
 		}
-		for f := range r.feeds {
-			// A position below tail is of an older generation or already overrun.
-			if pos := f.feedPos.Load(); pos >= r.tail && pos < next {
-				return
-			}
+		if r.heldLocked(next) {
+			return
 		}
 		r.dropFirstLocked()
 	}
+}
+
+// heldLocked reports whether a starting input still needs a packet before number next; it drops
+// the holds that ended.
+func (r *ring) heldLocked(next uint64) bool {
+	for f, h := range r.feeds {
+		if h.gen != r.gen || f.feedDone.Load() || time.Since(h.since) >= feedHoldMax {
+			delete(r.feeds, f)
+			continue
+		}
+		if pos := f.feedPos.Load(); pos >= r.tail && pos < next {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *ring) dropFirstLocked() {
@@ -268,8 +292,9 @@ func (r *ring) startLocked() (uint64, bool) {
 }
 
 // feedStartLocked returns the start point of a conversion's input (5.5): the oldest access point
-// the ring keeps for at least feedMargin more of stream, by its span and by its byte bound, else
-// the youngest one; false if the ring holds none. An open access point is none yet.
+// the byte bound keeps for at least feedMargin more of stream, else the youngest one; false if the
+// ring holds none. An open access point is none yet. The span does not trim it while the input
+// starts (feeds).
 func (r *ring) feedStartLocked() (uint64, bool) {
 	raps := r.raps
 	if n := len(raps); n > 0 && raps[n-1].open {
@@ -288,12 +313,7 @@ func (r *ring) feedStartLocked() (uint64, bool) {
 		for a.num >= r.blocks[k].first+r.blocks[k].n {
 			k++
 		}
-		b := r.blocks[k]
-		left := ringSpan - (r.now - b.at)
-		if perBlock > 0 {
-			left = min(left, (time.Duration(k)+free)*perBlock)
-		}
-		if left >= feedMargin {
+		if perBlock <= 0 || (time.Duration(k)+free)*perBlock >= feedMargin {
 			return a.num, true
 		}
 	}

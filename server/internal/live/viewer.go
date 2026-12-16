@@ -16,6 +16,9 @@ import (
 const (
 	// copyChunk is the buffer a fetch copies through, the only per-viewer memory.
 	copyChunk = 64 << 10
+	// feedPipe is what the pipe to ffmpeg holds without ffmpeg reading (the Linux default of a
+	// pipe): an input that handed on more and reads at the newest packet has a running ffmpeg.
+	feedPipe = 64 << 10
 	// writeDeadline is the deadline of every write to the device: whoever takes nothing for this
 	// long has fallen out of the ring anyway (5.4).
 	writeDeadline = ringSpan
@@ -67,6 +70,10 @@ type viewer struct {
 	oldest   bool // start at the oldest access point (the input of a conversion, 5.5), not the youngest
 	// feedPos is the read pointer of an input of a conversion, for the ring's trimming (ring.feeds).
 	feedPos atomic.Uint64
+	// feedDone ends the input's hold (ring.feeds): it reached the newest packet or ended.
+	feedDone atomic.Bool
+	// fed counts the bytes of an input handed on by earlier reads (feedPipe).
+	fed     uint64
 	release func(byServer bool)
 	// wait bounds the first waitStart instead of coldStartWait when it is not 0 (startWait: the
 	// lock time of the login comes on top).
@@ -109,9 +116,9 @@ func (v *viewer) waitStart(ctx context.Context) error {
 			if v.oldest {
 				v.feedPos.Store(sp)
 				if v.r.feeds == nil {
-					v.r.feeds = map[*viewer]struct{}{}
+					v.r.feeds = map[*viewer]feedHold{}
 				}
-				v.r.feeds[v] = struct{}{}
+				v.r.feeds[v] = feedHold{gen: v.r.gen, since: time.Now()}
 			}
 		}
 		ch := v.r.changed
@@ -159,7 +166,13 @@ func (v *viewer) read(ctx context.Context, p []byte) (n int, data bool, err erro
 		if err != nil {
 			v.r.mu.RUnlock()
 			v.byServer = errors.Is(err, errGeneration) || errors.Is(err, errOverrun)
+			v.feedDone.Store(true)
 			return 0, false, err
+		}
+		if v.oldest && v.fed > feedPipe && v.pos == v.r.head {
+			// More was handed on than the pipe holds, so ffmpeg reads, and it has caught up: the
+			// span trims as for any viewer.
+			v.feedDone.Store(true)
 		}
 		if !v.tables {
 			n = copy(p, v.r.tables)
@@ -175,6 +188,7 @@ func (v *viewer) read(ctx context.Context, p []byte) (n int, data bool, err erro
 		v.r.mu.RUnlock()
 		if n > 0 {
 			v.timer.Reset(keepAliveEvery)
+			v.fed += uint64(n) //nolint:gosec // G115: n is at most len(p)
 			return n, true, nil
 		}
 		select {
