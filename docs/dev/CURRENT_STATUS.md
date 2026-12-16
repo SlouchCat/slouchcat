@@ -169,8 +169,8 @@ dev als `claude-fernsehen-paket-1-c1b9346`. Nicht gepusht, kein `task ci`, keine
   (Messverbot); die neuen Texte fehlen in den 19 weiteren Sprachen.
 
 Reviews und Senderlogo, 16. Dezember 2026 (Marcos Freigabe vom 15. Dezember für Reviews, `task ci` und Push;
-sein Wort zum Player: «Das Logo darf deutlich grösser sein»). Lokaler Stand 90e623471 und dieser Eintrag, auf dev
-als `claude-fernsehen-paket-1-90e6234`.
+sein Wort zum Player: «Das Logo darf deutlich grösser sein»). Lokaler Stand 8837386a4 und dieser Eintrag, auf dev
+als `claude-fernsehen-paket-1-90e6234` (ohne die Firefox-Korrekturen).
 
 - **Senderlogo:** Ursache der kleinen Logos war der Server: Er speicherte jedes Logo als Quadrat von 256×256 mit
   durchsichtigem Rand. Neu speichert er es in seiner eigenen Form (`transcode.FitImage`, Datei
@@ -208,6 +208,19 @@ als `claude-fernsehen-paket-1-90e6234`.
   `go vet`, `go test ./internal/live/...` und `go test ./internal/api -run 'Live|Contract'` grün. Der Test
   `tv.spec.ts` «programme guide by keyboard» schlug einmal um 23:49 fehl; Ursache war der Fokus (Escape wirkte
   nur im Raster), behoben mit dem Web-Befund zum Programmführer.
+- **`task ci` am 16. Dezember, in sieben Teilen nacheinander, gedrosselt:** grün. `ci:workflows` 102 s (auf
+  36faab919), `ci:server` 93 s, `ci:relay` 5 s, `ci:android` 326 s (auf 0d0933233; der Lauf davor brauchte für
+  `ci:server` 1258 s und war an einem Test rot, siehe unten), `ci:web` 181 s, `ci:storybook` 132 s, `build` 4 s,
+  `ci:e2e:parallel` 1405 s mit 2 Shards, 459 und 403 bestanden (auf 8837386a4; seit 0d0933233 nur `web/src` und
+  `web/e2e` geändert). Drei rote Anläufe davor: (1) `server:lint`, zwei ungelesene Rückgaben und eine Formatierung
+  in Testdateien (75b4b6821). (2) `TestMulticastSilenceSaysWhatArrived`: Der Test las, bevor der Empfänger alle
+  Datagramme eingereiht hatte; vor der Sammel-Lesung 1 von 100 Läufen rot, danach häufiger; jetzt wartet er
+  (0d0933233, 300 Läufe und 100 mit `-race` grün). (3) Sieben e2e-Tests der Fernseh-Seiten nur in Firefox rot.
+  Zwei waren Fehler der Seite: Das Videobild war in Firefox ein Tab-Halt ohne Namen (jetzt `tabIndex={-1}`), und
+  die Sendertabelle wich beim Eintreffen einer Suchantwort dem Gerüst, der Fokus ging verloren (jetzt
+  `keepPreviousData`). Fünf Tests nahmen Chromium-Verhalten an (Fokusring nach Mausklick, Tab springt am
+  Seitenende an den Anfang, Auswahl bleibt nach dem Ziehen) und gehen jetzt mit der Tastatur hinein; nichts
+  übersprungen, keine Frist verlängert. Die Bau-Agenten hatten `e2e:quick` nur in Chromium laufen lassen.
 - **Bewusst offen:** Die Zeit eines Pause-Abschnitts ist auf einen Ringblock genau (höchstens 512 Pakete; genauer
   ginge nur mit neuer Logik, die ohne Messung nicht prüfbar ist). Sind alle Nummern 1 bis 99999 vergeben, lehnt
   ein Abgleich einen neuen Sender ohne Nummer weiter ab (ein Sender ohne Nummer hiesse Vertrag, Web und Apps
@@ -217,7 +230,9 @@ als `claude-fernsehen-paket-1-90e6234`.
   und `LiveTvProgramme.kt` sind zwischen den Apps kopiert (Zusammenlegen nach dem PR). Der Film-Player der
   Handy-App liest TalkBack nur beim Öffnen. Der Begleiter reicht dem Server einen UDP-Socket aus dem Netz des
   Hosts (Restrisiko im Nachtrag zu ADR 0059). Zwei Befunde des Empfangs-Reviews trafen nicht zu (Wandlung nach
-  Stop, Beitrittsgrenze des Begleiters), mit Begründung im Bericht.
+  Stop, Beitrittsgrenze des Begleiters), mit Begründung im Bericht. In Firefox sieht, wer erst klickt und dann
+  mit den Pfeiltasten weitergeht, keinen Fokusring (Fokus per Skript; betrifft das geteilte `web/src/ui/spatial.tsx`,
+  eigener Entscheid). Firefox hebt im Gruppen-Werkzeug die Auswahl nach dem Ziehen auf, Chromium behält sie.
 - **Für Marco zu entscheiden, eilt nicht:** Ein Konto kann mit vier Pausen das ganze Pause-Budget belegen. Test
   und dev tragen nach dem Auffrischen die IPTV-Zugangsdaten von produktiv.
 - **Nicht geprüft:** nichts davon auf einem Gerät (Handy, Fernseher, iPhone); laut Android-Review ohne Gerät nicht
