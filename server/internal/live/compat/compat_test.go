@@ -3,6 +3,7 @@ package compat
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"sync"
@@ -492,4 +493,63 @@ func TestInputEnded(t *testing.T) {
 	if _, err := c.OpenTS(t.Context()); !errors.Is(err, ErrInputEnded) {
 		t.Fatalf("OpenTS: %v", err)
 	}
+}
+
+// earlyEndProc is a process that fails when its input ends, as ffmpeg does before its first
+// sound frame (exit status 234).
+type earlyEndProc struct{ *fakeProc }
+
+func (p earlyEndProc) Close() error {
+	p.finish(errors.New("exit status 234"))
+	return p.fakeProc.Close()
+}
+
+// TestNewGenerationIsNoCrash (5.5): an input that ends with ErrNewGeneration restarts the process
+// without counting a crash, also when the process had no segment yet and failed at the early end;
+// any other end of the input before the first segment is a crash.
+func TestNewGenerationIsNoCrash(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		procs, inputs := make(chan earlyEndProc), make(chan *io.PipeWriter, 16)
+		c := New(func(context.Context) (Process, error) {
+			p := earlyEndProc{newFakeProc()}
+			procs <- p
+			return p, nil
+		}, func(context.Context) (io.ReadCloser, error) {
+			r, w := io.Pipe()
+			inputs <- w
+			return r, nil
+		}, nil)
+		var mu sync.Mutex
+		crashes := 0
+		c.OnCrash(func(error) { mu.Lock(); crashes++; mu.Unlock() })
+		c.Start()
+		t.Cleanup(c.Close)
+		for i := range MaxRestarts + 2 {
+			select {
+			case <-procs:
+			case <-c.Done():
+				t.Fatalf("the conversion ended after %d new generations: %v", i, c.Err())
+			}
+			w := <-inputs
+			_ = w.CloseWithError(fmt.Errorf("%w: the channel's stream jumped", ErrNewGeneration))
+		}
+		<-procs
+		w := <-inputs
+		synctest.Wait()
+		mu.Lock()
+		got := crashes
+		mu.Unlock()
+		if got != 0 || c.Err() != nil {
+			t.Fatalf("after %d new generations: %d crashes, %v", MaxRestarts+2, got, c.Err())
+		}
+		_ = w.CloseWithError(errors.New("the input broke"))
+		<-procs
+		<-inputs
+		synctest.Wait()
+		mu.Lock()
+		defer mu.Unlock()
+		if crashes != 1 {
+			t.Fatalf("an input that broke before the first segment: %d crashes, want 1", crashes)
+		}
+	})
 }

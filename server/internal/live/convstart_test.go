@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -66,6 +67,53 @@ func TestConversionStartsBeforeTheRingTrims(t *testing.T) {
 		default:
 		}
 		conv.stop(t)
+		orig.stop(t)
+	})
+}
+
+// exitErrProc is an echo process that ends with an error when its input closes, as ffmpeg does
+// when its input stops before the first sound frame.
+type exitErrProc struct{ *echoProc }
+
+func (p exitErrProc) Close() error {
+	_ = p.echoProc.Close()
+	return errors.New("exit status 234")
+}
+
+// TestConversionNewGenerationIsNoCrash (5.5): a new generation of the channel restarts the
+// conversion's process and counts no crash, however the process ended; more of them than
+// compat.MaxRestarts within a minute leave the conversion running.
+func TestConversionNewGenerationIsNoCrash(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		start := func(ctx context.Context, in transcode.LiveCompatInput) (compat.Process, error) {
+			p, _ := run.start(ctx, in)
+			return exitErrProc{p.(*echoProc)}, nil //nolint:forcetypeassert // the fake runner starts echo processes
+		}
+		e := newEnv(t, false, WithCompat(start))
+		e.sound = livetest.TypeMP2
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 3, 1, 1)[0]
+		e.setFormats(`["h264","mp2"]`, ch)
+		orig := e.fetch(viewerSession(3, 3, 30), ch)
+		orig.waitData(t)
+		conv := e.fetch(viewerSession(1, 1, 10), ch, "?", "codecs=h264,aac")
+		conv.waitData(t)
+		e.s.mu.Lock()
+		rc := e.s.recs[ch]
+		e.s.mu.Unlock()
+		for range compat.MaxRestarts + 1 {
+			rc.newGeneration()
+			time.Sleep(2 * time.Second) // the next access point, the next process
+			settle()
+		}
+		e.s.mu.Lock()
+		running, pr := len(e.s.convs), e.s.srcs[e.s.channelOf(ch).sourceID].problem
+		e.s.mu.Unlock()
+		if n := run.starts(); running != 1 || pr != problemNone || n != compat.MaxRestarts+2 {
+			t.Fatalf("after %d new generations: %d conversions, problem %q, %d processes", compat.MaxRestarts+1, running, pr, n)
+		}
 		orig.stop(t)
 	})
 }

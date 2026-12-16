@@ -52,6 +52,9 @@ var (
 	// ErrInputEnded: the channel no longer receives (Input returns it). The conversion ends with
 	// it as its reason; it is no crash and starts no process.
 	ErrInputEnded = errors.New("live conversion input ended")
+	// ErrNewGeneration: the channel started a new generation (5.7; the input's Read returns it).
+	// The process ends and the next one starts; it is no crash, however the process ended.
+	ErrNewGeneration = errors.New("live conversion input started a new generation")
 )
 
 // Process is one running conversion process: transcode.LiveCompat in production.
@@ -250,7 +253,8 @@ func (c *Conversion) generation() (clean bool, segments int, exitErr error) {
 	stop := context.AfterFunc(c.ctx, func() { _ = in.Close() }) // the end of the input ends the process
 	defer stop()
 	var wg sync.WaitGroup
-	wg.Go(func() { feed(in, proc) })
+	var inErr error
+	wg.Go(func() { inErr = feed(in, proc) })
 	wg.Go(func() { c.drain(proc.TS(), gen) })
 	first := true
 	var nextErr error
@@ -275,13 +279,20 @@ func (c *Conversion) generation() (clean bool, segments int, exitErr error) {
 	wg.Wait()
 	c.mu.Lock()
 	c.in = nil
+	if errors.Is(inErr, ErrNewGeneration) {
+		// Also a process that had not written its first segment yet, or that ends with an error
+		// because its input stopped early (ffmpeg before the first sound frame), is no crash.
+		c.restart = true
+	}
 	c.mu.Unlock()
 	return errors.Is(nextErr, io.EOF) && closeErr == nil, segments, closeErr
 }
 
-// feed copies the input into the process until either ends, then closes the process's input.
-func feed(in io.Reader, proc Process) {
+// feed copies the input into the process until either ends, then closes the process's input. It
+// returns the input's error (nil when the process ended first).
+func feed(in io.Reader, proc Process) error {
 	buf := make([]byte, chunk)
+	var rerr error
 	for {
 		n, err := in.Read(buf)
 		if n > 0 {
@@ -290,10 +301,12 @@ func feed(in io.Reader, proc Process) {
 			}
 		}
 		if err != nil {
+			rerr = err
 			break
 		}
 	}
 	_ = proc.Close()
+	return rerr
 }
 
 // add appends a segment of generation gen to the window; the first segment of a generation after
