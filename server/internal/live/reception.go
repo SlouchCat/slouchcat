@@ -612,6 +612,7 @@ func (rc *reception) loop() error {
 			continue
 		}
 		if err == nil {
+			refusals = 0 // two refusals in a row end the reception, not two over its whole life
 			if connected {
 				rc.newGeneration() // a new connection is a new generation (5.7)
 			}

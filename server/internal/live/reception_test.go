@@ -1,6 +1,7 @@
 package live
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
+	"github.com/slouchcat/slouchcat/server/internal/live/source"
 )
 
 // TestGeneration: another PID or format, a PCR jump against the wall clock and a new connection
@@ -110,4 +112,36 @@ func TestGeneration(t *testing.T) {
 			})
 		})
 	}
+}
+
+// TestLimitRefusalsInARow (5.7): two refusals for the limit end a reception only in a row; a
+// connection between them starts the count anew, so two single refusals hours apart do not end
+// a running channel with «Empfangsplätze belegt».
+func TestLimitRefusalsInARow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		st := livetest.NewStream()
+		data := append(st.Tables(), st.Frames(3)...)
+		opens := 0
+		ended := make(chan problem, 1)
+		rc := newReception(func(ctx context.Context) (io.ReadCloser, error) {
+			opens++
+			switch opens {
+			case 1, 3:
+				return nil, &source.StatusError{Code: 509}
+			case 2:
+				return io.NopCloser(bytes.NewReader(data)), nil // delivers, then breaks
+			}
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}, discardLog(), noScrub, func(p problem) { ended <- p })
+		rc.start()
+		synctest.Wait()
+		if opens != 4 {
+			t.Fatalf("%d opens, err %v: the refusal after a connection ended the reception", opens, rc.endErr())
+		}
+		rc.stop()
+		if p := <-ended; p != problemNone {
+			t.Fatalf("ended with %q", p)
+		}
+	})
 }
