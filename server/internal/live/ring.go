@@ -273,8 +273,11 @@ func (r *ring) feedStartLocked() (uint64, bool) {
 	// and the blocks before it, at the ring's average stream per block.
 	perBlock := (r.now - first.at) / time.Duration(len(r.blocks))
 	free := time.Duration(ringMaxBlocks - len(r.blocks))
+	k := 0 // the block of the access point; both lists are in stream order
 	for _, a := range raps {
-		k := (a.num - first.first) / blockPackets
+		for a.num >= r.blocks[k].first+r.blocks[k].n {
+			k++
+		}
 		b := r.blocks[k]
 		left := ringSpan - (r.now - b.at)
 		if perBlock > 0 {
