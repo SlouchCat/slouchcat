@@ -170,7 +170,7 @@ dev als `claude-fernsehen-paket-1-c1b9346`. Nicht gepusht, kein `task ci`, keine
 
 Reviews und Senderlogo, 16. Dezember 2026 (Marcos Freigabe vom 15. Dezember für Reviews, `task ci` und Push;
 sein Wort zum Player: «Das Logo darf deutlich grösser sein»). Stand auf PR #280 mit diesem Eintrag; auf dev
-als `claude-fernsehen-paket-1-d8d26b6` (ohne die zwei Korrekturen aus der PR-CI).
+als `claude-fernsehen-paket-1-33182a1`.
 
 - **Senderlogo:** Ursache der kleinen Logos war der Server: Er speicherte jedes Logo als Quadrat von 256×256 mit
   durchsichtigem Rand. Neu speichert er es in seiner eigenen Form (`transcode.FitImage`, Datei
@@ -233,6 +233,37 @@ als `claude-fernsehen-paket-1-d8d26b6` (ohne die zwei Korrekturen aus der PR-CI)
   der ohne die Korrektur rot ist (0f6d9aea2). Belege: `go test -race ./internal/live -count=3` grün, 0 Wettläufe;
   `-run TestXtream -count=50` grün. Nicht geändert: `queueLogos` und `RefreshEpg` starten ihre Aufgabe aus einem
   API-Aufruf und prüfen `stopped` nicht (Reihenfolge beim Herunterfahren des HTTP-Servers, kein Empfangsende).
+- **PR-CI, zweiter Lauf 49800034213:** rot an drei anderen Stellen. (6) `errcheck` im neuen Test
+  `TestXtreamNoJobAfterStop` (`task server:check:fast` prüft keinen Lint; nach Go-Änderungen gehört
+  `task server:lint` dazu). (7) `LiveTvLogoTest > theFrameLogoKeepsItsProportion` (Handy-App) las die Breite des
+  zweiten Logos, bevor dessen Bild geladen war; lokal nicht nachstellbar, Korrektur nach Codelesung: beide
+  Logo-Tests warten auf jedes Logo, das sie prüfen, und `LiveLogoRatios.clear()` trennt die Tests. (8)
+  `admin-tv-groups.spec.ts` in Chromium: Nach dem Ziehen per Tastatur liegt der Tab-Halt der linken Liste auf
+  der eingefügten Zeile, der Test suchte die erste; lokal vorher 6 von 30 Läufen rot, danach 30 von 30 grün.
+  Offen: derselbe Test scheitert in Firefox unter Last etwa einmal in 15 Läufen mit
+  `page.goto: NS_BINDING_ABORTED` (zwei direkte Aufrufe hintereinander, Muster an 28 Stellen der e2e-Tests,
+  Ursache nicht gefunden).
+- **Marcos Test auf dev mit einer grossen Quelle, 16. Dezember abends** (rund 25 000 Sender, 470 Gruppen, er
+  braucht etwa zehn): «keine Bilder und EPG Daten», «Ich möchte die EPG Quellen einzeln abrufen können», die
+  Gruppen- und Senderverwaltung «bedarf einer Überarbeitung». Befund aus Log und Zwischenspeicher von dev: Der
+  Logo-Job holte 24 Minuten lang die Logos aller Sender, auch der inzwischen ausgeschalteten, und der Programm-Job
+  wartete dahinter, weil dev mit einem Worker läuft (`SLOUCHCAT_WORKERS: "1"` in `compose.env.yaml`). Gebaut:
+  eine Programmquelle einzeln laden (Operation `refreshLiveEpgSource`, `LiveEpgSource.load`, Knopf und Zustand
+  je Zeile unter «Programmdaten»); der Logo-Job in Portionen von 100, nur für Sender, die noch an sind, und
+  sofort beim Einschalten. Dazu die Wandlung für Browser: Bei fünf von sieben Starts endete ffmpeg nach rund
+  einer Sekunde («Neither number of channels nor channel layout specified», die Eingabe endete vor dem ersten
+  Tonbild). Die Ursache auf dev ist **nicht bestätigt** (der Log ging mit dem Neueinspielen verloren). Behoben
+  sind zwei Fehler, die so enden können: In einem vollen Ring begann die Eingabe am ältesten Zugriffspunkt, den
+  der Ring wegräumen konnte, während ffmpeg startete (jetzt an einem, der noch mindestens 2 s bleibt; die 2 s
+  sind eine Einstellung, kein Messwert), und eine neue Generation des Senders zählte als Absturz der Wandlung
+  (Konzept 5.5). Auf dev als `claude-fernsehen-paket-1-33182a1`.
+- **Senderverwaltung für grosse Quellen:** Mockup und Notizen auf dem Zweig `claude/fernsehen-senderverwaltung`
+  (`docs/planning/mockups/31-live-tv-senderverwaltung/`), nach einer unabhängigen Prüfung überarbeitet. Kern: Von
+  einer Quelle kommt nichts von selbst herein; aus ihrer Senderliste markiert der Betreiber Gruppen oder Sender.
+  Marcos Entscheide vom 16. Dezember: Herausnehmen aus einer gewählten Gruppe ist eine Ausnahme, die Gruppe folgt
+  weiter; neue Sender einer gewählten Gruppe kommen eingeschaltet ins Angebot; eine gewählte Gruppe bekommt den
+  Vorschlag einer neuen Gruppe mit dem Namen ohne Präfix; gebaut wird nach dem Merge dieses Pull Requests als
+  eigenes Paket.
 - **Bewusst offen:** Die Zeit eines Pause-Abschnitts ist auf einen Ringblock genau (höchstens 512 Pakete; genauer
   ginge nur mit neuer Logik, die ohne Messung nicht prüfbar ist). Sind alle Nummern 1 bis 99999 vergeben, lehnt
   ein Abgleich einen neuen Sender ohne Nummer weiter ab (ein Sender ohne Nummer hiesse Vertrag, Web und Apps
