@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strconv"
 	"sync"
@@ -154,7 +155,7 @@ func (s *Service) ServeHLSPlaylist(w http.ResponseWriter, r *http.Request, sessi
 		}
 	}
 	dev, has := decoders(r)
-	b, err := s.browserFor(ctx, pk, ch, session, has && slices.Contains(dev, "hevc"), s.awayAtAdmission(r))
+	b, err := s.browserFor(ctx, pk, ch, session, has && slices.Contains(dev, "hevc"), s.deviceAt(r))
 	if err != nil {
 		return ended(r, ctx, err)
 	}
@@ -267,7 +268,7 @@ func (s *Service) browserOf(r *http.Request, session model.Session, ch *channel)
 // pictures makes the browser reload several times a second. The variant of the conversion
 // (browserPicture) is decided once the reception has its first access point, on its fresh formats
 // and interlace; before any reception only what the stored formats already refuse is refused.
-func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, session model.Session, hevc, away bool) (*browser, error) {
+func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, session model.Session, hevc bool, device netip.Addr) (*browser, error) {
 	s.hmu.Lock()
 	cur := s.browsers[pk]
 	s.hmu.Unlock()
@@ -296,7 +297,7 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 	}
 	b := &browser{key: pk, ch: ch, ctx: bctx, cancel: cancel, sent: map[int64]bool{}, last: -1}
 	b.wt = &watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, cancel: cancel,
-		since: s.now(), form: "hls", player: pk, away: away}
+		since: s.now(), form: "hls", player: pk, device: device}
 	s.addWatcher(b.wt) // counts from here on, as a fetch does
 	context.AfterFunc(bctx, func() { s.dropBrowser(b) })
 	fail := func(err error) (*browser, error) {

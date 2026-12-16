@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -19,11 +20,11 @@ type watcher struct {
 	channelID int64
 	seq       int64 // order of admission, the viewer id of the overview
 	cancel    context.CancelFunc
-	last      time.Time // the last credited write of channel data
-	since     time.Time // admitted at (the overview, 11.6)
-	form      string    // "original", "compatible" or "hls"; set under vmu
-	player    playerKey // the player of the fetch or browser (its pause, package 11)
-	away      bool      // the device was away from home at admission (awayAtAdmission)
+	last      time.Time  // the last credited write of channel data
+	since     time.Time  // admitted at (the overview, 11.6)
+	form      string     // "original", "compatible" or "hls"; set under vmu
+	player    playerKey  // the player of the fetch or browser (its pause, package 11)
+	device    netip.Addr // the device's address at admission (deviceAt; zero: unknown, away)
 }
 
 // ended maps an error of the admission when the fetch's context ended: the device left (nil,
@@ -84,7 +85,7 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	}
 
 	wt := &watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, cancel: cancel,
-		since: s.now(), form: "original", player: pk, away: s.awayAtAdmission(r)}
+		since: s.now(), form: "original", player: pk, device: s.deviceAt(r)}
 	s.addWatcher(wt) // counts from here on, so two starts at once cannot both pass the limit
 	defer s.endWatcher(wt)
 	if err := s.checkLimits(ctx, session); err != nil {

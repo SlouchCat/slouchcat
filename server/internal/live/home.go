@@ -44,11 +44,22 @@ func (s *Service) setHomeNets(nets []string) {
 // («im Zweifel gesperrt», K31-S-10).
 func (s *Service) atHome(r *http.Request) bool { return s.decideHome(r, true) }
 
-// awayAtAdmission is the verdict a fetch, a browser or a pause keeps from its admission, so that
-// the recheck ends it when its channel turns «Nur im Heimnetz» later (security review K31). It is
-// atHome's decision without reporting a proxy to the overview: that reports only what kept a
-// device from a channel «Nur im Heimnetz».
-func (s *Service) awayAtAdmission(r *http.Request) bool { return !s.decideHome(r, false) }
+// deviceAt is the address of the device of r as atHome derives it (after
+// SLOUCHCAT_TRUSTED_PROXIES), the zero address when the device is unknown (it counts as away). A
+// fetch, a browser or a pause keeps it from its admission, so the recheck decides with the current
+// home networks (homeAddr) when its channel turns «Nur im Heimnetz» or the home networks narrow
+// (security review K31). It reports no proxy to the overview: that reports only what kept a device
+// from a channel «Nur im Heimnetz» at a request.
+func (s *Service) deviceAt(r *http.Request) netip.Addr {
+	if r == nil {
+		return netip.Addr{}
+	}
+	addr, ok, _ := deviceAddr(r, s.o.trusted)
+	if !ok {
+		return netip.Addr{}
+	}
+	return addr
+}
 
 // decideHome is atHome; report notes a proxy fault for the overview.
 func (s *Service) decideHome(r *http.Request, report bool) bool {
@@ -64,6 +75,15 @@ func (s *Service) decideHome(r *http.Request, report bool) bool {
 		s.nameless.saw(s.now())
 	}
 	if !ok {
+		return false
+	}
+	return s.homeAddr(addr)
+}
+
+// homeAddr reports whether a device address lies in the home network of the current settings;
+// the zero address (an unknown device) does not.
+func (s *Service) homeAddr(addr netip.Addr) bool {
+	if !addr.IsValid() {
 		return false
 	}
 	nets := privateNets

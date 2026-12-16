@@ -437,9 +437,10 @@ func TestRecheckEndsWithinAMinute(t *testing.T) {
 	})
 }
 
-// TestRecheckEndsAwayWhenOnlyAtHome (security review K31, finding 3): a fetch of a device that was
-// away from home at admission ends at the next recheck once its source turns «Nur im Heimnetz»; a
-// fetch of a device at home goes on.
+// TestRecheckEndsAwayWhenOnlyAtHome (security review K31, finding 3 and its follow-up): a fetch of
+// a device away from home ends at the next recheck once its source turns «Nur im Heimnetz»; a fetch
+// of a device at home goes on. The recheck decides with the current home networks and the
+// device's address from its admission: narrowing the home networks ends a device that is away now.
 func TestRecheckEndsAwayWhenOnlyAtHome(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newEnv(t, false)
@@ -463,28 +464,33 @@ func TestRecheckEndsAwayWhenOnlyAtHome(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+		ends := func(f *fetch, what string) {
+			t.Helper()
+			select {
+			case err := <-f.done:
+				if err != nil {
+					t.Fatal(err)
+				}
+			case <-time.After(recheckEvery + time.Second):
+				t.Fatalf("%s did not end at the recheck", what)
+			}
+		}
 		setOnlyHome(0)
-		setHome("10.0.0.0/8") // the device of e.fetch (192.168.1.50) is away
-		away := e.fetch(viewerSession(1, 1, 10), src.ChannelID)
+		setHome("192.168.1.0/24") // the device of e.fetch (192.168.1.50) is at home
+		// A device behind a proxy that is not trusted is unknown: away from home.
+		away := e.fetch(viewerSession(1, 1, 10), src.ChannelID, "X-Forwarded-For", "203.0.113.9")
 		away.waitData(t)
-		setHome("192.168.1.0/24") // now it is at home
-		// A second device of the household.
 		home := e.fetch(viewerSession(2, 1, 10), src.ChannelID)
 		home.waitData(t)
 		setOnlyHome(1)
-		select {
-		case err := <-away.done:
-			if err != nil {
-				t.Fatal(err)
-			}
-		case <-time.After(recheckEvery + time.Second):
-			t.Fatal("the fetch away from home did not end at the recheck")
-		}
+		ends(away, "the fetch away from home")
 		select {
 		case err := <-home.done:
 			t.Fatalf("the fetch at home ended: %v", err)
 		default:
 		}
+		setHome("10.0.0.0/8") // narrowed: the device at 192.168.1.50 is away now
+		ends(home, "the fetch of a device away by the narrowed home networks")
 	})
 }
 
