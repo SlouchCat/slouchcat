@@ -146,6 +146,10 @@ type Service struct {
 	// nowNext is the table of now and next in memory (13.4); suggest the guide suggestions of the
 	// last programme load by channel (13.3 rule 3).
 	nowNext atomic.Pointer[nowNext]
+	// list is the channel list of the source read last (sourcelist.go); guideProg how far the
+	// download of each programme source is («Unterwegs»).
+	list      sourceListCache
+	guideProg guideProgress
 	// guideMu and logoMu let one programme load and one logo run work at a time.
 	guideMu, logoMu sync.Mutex
 	// logosFromStart asks the logo job to start its next portion from the first channel (channels
