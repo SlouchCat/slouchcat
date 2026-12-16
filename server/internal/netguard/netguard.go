@@ -29,7 +29,8 @@ var ErrRefused = errors.New("address in the local network refused")
 
 // localPrefixes are the ranges Local refuses beyond the standard library's classes: shared
 // address space of carrier-grade NAT (also Tailscale), benchmarking, "this network", the IPv6
-// prefixes that embed an IPv4 address (NAT64, IPv4-compatible, 6to4) and deprecated site-local.
+// prefixes that embed an IPv4 address (NAT64 with the well-known and the local-use prefix,
+// IPv4-compatible, 6to4, Teredo), the discard-only prefix and deprecated site-local.
 // An embedding prefix may carry a local IPv4 address the dialer cannot see, so the whole prefix
 // is refused; there are no public servers a household needs on them.
 var localPrefixes = []netip.Prefix{
@@ -37,8 +38,11 @@ var localPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("198.18.0.0/15"),
 	netip.MustParsePrefix("0.0.0.0/8"),
 	netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
 	netip.MustParsePrefix("::/96"),
 	netip.MustParsePrefix("2002::/16"),
+	netip.MustParsePrefix("2001::/32"),
+	netip.MustParsePrefix("100::/64"),
 	netip.MustParsePrefix("fec0::/10"),
 }
 
@@ -83,13 +87,16 @@ func RefuseLocal(_, address string, _ syscall.RawConn) error {
 }
 
 // neverGrantablePrefixes are the ranges NeverGrantable refuses beyond the standard library's
-// classes: "this network" and the IPv6 prefixes that embed an IPv4 address (NAT64,
-// IPv4-compatible, 6to4), which may carry a loopback or link-local address the guard cannot see.
+// classes: "this network" and the IPv6 prefixes that embed an IPv4 address (NAT64 with the
+// well-known and the local-use prefix, IPv4-compatible, 6to4, Teredo), which may carry a loopback
+// or link-local address the guard cannot see.
 var neverGrantablePrefixes = []netip.Prefix{
 	netip.MustParsePrefix("0.0.0.0/8"),
 	netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
 	netip.MustParsePrefix("::/96"),
 	netip.MustParsePrefix("2002::/16"),
+	netip.MustParsePrefix("2001::/32"),
 }
 
 // NeverGrantable reports whether ip is a local address no grant can open (concept 31 section
