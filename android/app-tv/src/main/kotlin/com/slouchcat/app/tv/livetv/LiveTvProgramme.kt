@@ -35,6 +35,7 @@ import com.slouchcat.app.tv.ui.TvDimens
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveGuideTimes
+import com.slouchcat.core.player.LiveLogoRatios
 import com.slouchcat.core.player.LiveNowNext
 import com.slouchcat.core.strings.R
 import java.time.Instant
@@ -56,7 +57,8 @@ object LiveTvProgrammeKeys {
 /**
  * The logo of a channel from the server's cache (`getLiveChannelLogo`) through the app's image
  * loader, square in [size]. With a [maxWidth] beyond [size] it is [size] high and as wide as its
- * own proportion asks, up to [maxWidth] (square until it has loaded). No logo ([model] `null`) or
+ * own proportion asks, up to [maxWidth] (square until it has loaded the first time; a logo seen
+ * before starts with its proportion, [LiveLogoRatios]). No logo ([model] `null`) or
  * one that does not load leaves nothing: the number and the name beside it are the channel then,
  * never a broken image.
  */
@@ -66,7 +68,8 @@ fun LiveLogo(model: Any?, size: Dp, modifier: Modifier = Modifier, maxWidth: Dp 
     var failed by remember(model) { mutableStateOf(false) }
     if (failed) return
     // The proportion of the loaded picture: a wide logo takes the width it needs, up to maxWidth.
-    var ratio by remember(model) { mutableFloatStateOf(1f) }
+    // A logo seen before starts with its proportion, so a change of channel does not move the line.
+    var ratio by remember(model) { mutableFloatStateOf(LiveLogoRatios.shared.get(model) ?: 1f) }
     val box = if (maxWidth > size) Modifier.height(size).width((size * ratio).coerceAtMost(maxWidth)) else Modifier.size(size)
     val loader = LocalTvImageLoader.current ?: SingletonImageLoader.get(LocalPlatformContext.current)
     AsyncImage(
@@ -76,7 +79,10 @@ fun LiveLogo(model: Any?, size: Dp, modifier: Modifier = Modifier, maxWidth: Dp 
         contentScale = ContentScale.Fit,
         onSuccess = { state ->
             val intrinsic = state.painter.intrinsicSize
-            if (intrinsic.isSpecified && intrinsic.width > 0f && intrinsic.height > 0f) ratio = intrinsic.width / intrinsic.height
+            if (intrinsic.isSpecified && intrinsic.width > 0f && intrinsic.height > 0f) {
+                ratio = intrinsic.width / intrinsic.height
+                LiveLogoRatios.shared.put(model, ratio)
+            }
         },
         onError = { failed = true },
         modifier = modifier.then(box).clip(RoundedCornerShape(TvDimens.radiusLogo)).testTag(LiveTvProgrammeKeys.LOGO),

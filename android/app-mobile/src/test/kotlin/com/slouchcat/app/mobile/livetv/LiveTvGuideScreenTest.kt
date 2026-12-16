@@ -2,6 +2,8 @@ package com.slouchcat.app.mobile.livetv
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
@@ -302,7 +304,64 @@ class LiveTvLogoTest {
             compose.onAllNodes(hasTestTag(LiveTvProgrammeKeys.LOGO), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
         }
     }
+    /** N3: a logo seen once comes back on a change of channel with its width at once, also while it loads again. */
+    @Test
+    fun aLogoSeenOnceComesBackWithItsWidthAtOnce() {
+        val hold = CompletableDeferred<Unit>()
+        var loads = 0
+        val loader = ImageLoader.Builder(compose.activity)
+            .memoryCachePolicy(coil3.request.CachePolicy.DISABLED)
+            .diskCachePolicy(coil3.request.CachePolicy.DISABLED)
+            .components {
+                add(
+                    Fetcher.Factory<HeldLogo> { data, _, _ ->
+                        Fetcher {
+                            // The first load of each logo comes; every later one waits.
+                            if (loads++ >= 2) hold.await()
+                            ImageFetchResult(
+                                android.graphics.Bitmap.createBitmap(data.width, data.height, android.graphics.Bitmap.Config.ARGB_8888).asImage(),
+                                isSampled = false,
+                                dataSource = DataSource.MEMORY,
+                            )
+                        }
+                    },
+                    HeldLogo::class,
+                )
+            }
+            .build()
+        val wide = HeldLogo(300, 200, "wide-phone")
+        val square = HeldLogo(100, 100, "square-phone")
+        var model by androidx.compose.runtime.mutableStateOf(wide)
+        compose.setContent {
+            SlouchcatTheme {
+                CompositionLocalProvider(LocalMediaImageLoader provides loader) {
+                    LiveLogo(model, 48.dp, androidx.compose.ui.Modifier.testTag("logo"), maxWidth = 96.dp)
+                }
+            }
+        }
+        fun width() = with(compose.density) { Math.round(compose.onNode(hasTestTag("logo"), useUnmergedTree = true).fetchSemanticsNode().size.width.toDp().value) }
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            width() > 48
+        }
+        model = square
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            loads >= 2
+        }
+        compose.waitForIdle()
+        // Back to the wide logo: its load waits, its width is there.
+        model = wide
+        compose.waitForIdle()
+        ShadowLooper.idleMainLooper()
+        assertEquals(3, loads)
+        assertEquals(Math.round(48 * 1.5f), width())
+        hold.complete(Unit)
+    }
 }
+
+/** A logo of [width] × [height] pixels under its own [key] (a key per test: the proportions are kept per process). */
+internal data class HeldLogo(val width: Int, val height: Int, val key: String)
 
 /** A logo of [width] × [height] pixels, made on the spot (no network). */
 internal data class ShapedLogo(val width: Int, val height: Int)
