@@ -7488,6 +7488,7 @@
         "password": "Password",
         "passwordHelp": "Stored encrypted and never shown again.",
         "passwordKeep": "Leave empty to keep the stored password. It is never shown.",
+        "passwordOtherServer": "For another server, enter the password again: the stored one is kept only for the same server. It is never shown.",
         "foundTitle": "Xtream login recognised",
         "found": "Server {{server}}, user {{username}}. The server takes the password from the address when you add the source; it is never shown again.",
         "discard": "Discard",
