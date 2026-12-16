@@ -1226,7 +1226,7 @@ func (s *Service) pauseSegment(w http.ResponseWriter, p *livePause, n int64) (bo
 	}
 	last := p.end != "" && e.Index == ents[len(ents)-1].Index
 	p.mu.Unlock()
-	p.sp.DropFront(e.Index) // what came before was delivered
+	p.sp.DropFront(e.Index - 1) // what came before was delivered; the one before stays for a step back
 	writeSegment(w, data)
 	if last {
 		s.endPause(p, pauseEndPlayed)

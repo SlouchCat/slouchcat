@@ -724,3 +724,43 @@ func TestPauseLostApp(t *testing.T) {
 		g.stop(t)
 	})
 }
+
+// TestPauseBrowserStepBack: in a pause of the browser a delivered segment keeps the one before it
+// in the store, so a player that skips back by a segment still gets it.
+func TestPauseBrowserStepBack(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		e := newPauseEnv(t, WithCompat(run.start))
+		e.setPauseMax(4 * time.Second)
+		viewer := viewerSession(1, 1, 10)
+		w, err := e.hlsCall(viewer, e.ch, "tab", "index.m3u8")
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := segLine.FindAllStringSubmatch(w.Body.String(), -1)
+		if _, err := e.hlsCall(viewer, e.ch, "tab", "seg/"+m[len(m)-1][1]); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.setPause(viewer, e.ch, "tab", model.LivePausePaused); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(6 * time.Second)
+		settle()
+		if _, err := e.setPause(viewer, e.ch, "tab", model.LivePausePlaying); err != nil {
+			t.Fatal(err)
+		}
+		w, err = e.hlsCall(viewer, e.ch, "tab", "index.m3u8")
+		if err != nil {
+			t.Fatal(err)
+		}
+		segs := segLine.FindAllStringSubmatch(w.Body.String(), -1)
+		if len(segs) < 3 {
+			t.Fatalf("%d segments in the pause", len(segs))
+		}
+		for _, n := range []string{segs[1][1], segs[0][1]} {
+			if w, err := e.hlsCall(viewer, e.ch, "tab", "seg/"+n); err != nil || !strings.HasPrefix(w.Body.String(), "moof-") {
+				t.Fatalf("segment %s after the one behind it: %v", n, err)
+			}
+		}
+	})
+}
