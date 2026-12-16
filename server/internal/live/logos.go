@@ -60,9 +60,11 @@ func runLogosFetch(ctx context.Context, q *jobs.Queue, prio int) ([]int64, error
 }
 
 // logosPayload is where a portion of the logo job starts: after the channel id After (0: from the
-// first channel).
+// first channel); Failed counts the logos the earlier portions of the run could not fetch, so the
+// run fails once, at its last portion.
 type logosPayload struct {
-	After int64 `json:"after,omitempty"`
+	After  int64 `json:"after,omitempty"`
+	Failed int   `json:"failed,omitempty"`
 }
 
 func enqueueLogos(ctx context.Context, q *jobs.Queue, prio int, p logosPayload) (int64, error) {
@@ -123,11 +125,12 @@ func (s *Service) handleLogosFetch(ctx context.Context, j *jobs.Job) error {
 		if _, err := s.o.queue.ReleaseRunningKey(ctx, j.ID, j.Payload); err != nil {
 			return fmt.Errorf("live: %w", err)
 		}
-		if _, err := enqueueLogos(context.WithoutCancel(ctx), s.o.queue, logosPriority, logosPayload{After: next}); err != nil {
+		if _, err := enqueueLogos(context.WithoutCancel(ctx), s.o.queue, logosPriority, logosPayload{After: next, Failed: p.Failed + failed}); err != nil {
 			return fmt.Errorf("live: %w", err)
 		}
+		return nil
 	}
-	if failed > 0 {
+	if failed += p.Failed; failed > 0 {
 		return fmt.Errorf("live: %d channel logos not fetched", failed)
 	}
 	return nil

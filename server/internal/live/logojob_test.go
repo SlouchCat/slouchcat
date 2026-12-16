@@ -19,16 +19,21 @@ type logoCounter struct {
 	mu      sync.Mutex
 	by      map[string]int
 	onFirst func()
+	fail    bool // answer 404
 }
 
 func (c *logoCounter) ServeHTTP(w http.ResponseWriter, r *http.Request, src []byte) {
 	c.mu.Lock()
 	c.by[r.URL.Path]++
-	first := c.onFirst
+	first, fail := c.onFirst, c.fail
 	c.onFirst = nil
 	c.mu.Unlock()
 	if first != nil {
 		first()
+	}
+	if fail {
+		http.NotFound(w, r)
+		return
 	}
 	_, _ = w.Write(src)
 }
@@ -207,5 +212,36 @@ func TestLogoJobInPortions(t *testing.T) {
 		if got[fmt.Sprintf("/k%d.png", i)] != 1 {
 			t.Fatalf("requests %v, want each logo once", got)
 		}
+	}
+}
+
+// TestLogoJobFailsOnceAtTheEnd: logos that fail in the portions of a run make only its last portion
+// fail, with the count of the whole run.
+func TestLogoJobFailsOnceAtTheEnd(t *testing.T) {
+	var q *jobs.Queue
+	e, c, _ := logoEnv(t, 3, func(e *env) {
+		q = jobs.NewQueue(e.db.Write, time.Now)
+		e.s.o.queue = q
+		e.s.logoPortion = 2
+	})
+	c.mu.Lock()
+	c.fail = true
+	c.mu.Unlock()
+	var errs []error
+	for {
+		j, err := q.Claim(t.Context(), "w", []string{JobLogosFetch})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if j == nil {
+			break
+		}
+		errs = append(errs, e.s.handleLogosFetch(t.Context(), j))
+		if err := q.Complete(t.Context(), "w", j.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(errs) != 2 || errs[0] != nil || errs[1] == nil || !strings.Contains(errs[1].Error(), "3 channel logos") {
+		t.Fatalf("portions answered %v, want nil and then the 3 failed logos", errs)
 	}
 }
