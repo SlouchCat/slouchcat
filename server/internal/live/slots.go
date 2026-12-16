@@ -138,8 +138,11 @@ func (s *slots) boundUseLocked(k loginKey) int {
 	return n
 }
 
-// release gives a slot of the login back.
-func (s *slots) release(k loginKey) {
+// release gives a slot of the login back. opened tells that the slot had an open connection to the
+// provider: only then does the lock time run from now. A slot whose setup never got a connection
+// (a viewer that left while it waited for the lock) leaves the lock where it was, or every retry
+// inside the lock would push it on and the channel would never start.
+func (s *slots) release(k loginKey, opened bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	l := s.logins[k]
@@ -147,7 +150,21 @@ func (s *slots) release(k loginKey) {
 		return
 	}
 	l.inUse--
-	l.lastFree = time.Now()
+	if opened {
+		l.lastFree = time.Now()
+	}
+}
+
+// lockLeft returns how long the next connection of a limited login still waits for the lock time
+// after its last closed connection; 0 for a login without a limit or without a lock.
+func (s *slots) lockLeft(k loginKey) time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l := s.logins[k]
+	if l == nil || !l.limited {
+		return 0
+	}
+	return max(0, time.Until(l.lastFree.Add(l.lock)))
 }
 
 // setup waits until the connection of a limited login may be set up: the setups before it in the

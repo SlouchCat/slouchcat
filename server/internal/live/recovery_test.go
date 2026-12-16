@@ -323,7 +323,7 @@ func TestRecoveryPanicEndsReception(t *testing.T) {
 		rc := newReception(func(context.Context) (io.ReadCloser, error) { return panicReader{}, nil },
 			discardLog(), noScrub, func(p problem) {
 				releases++
-				sl.release(srcLogin(1))
+				sl.release(srcLogin(1), true)
 				ended <- p
 			})
 		rc.start()

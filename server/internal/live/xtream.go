@@ -149,7 +149,7 @@ func (s *Service) xtreamCall(ctx context.Context, l xtreamLogin, key loginKey, u
 	if err := s.slots.acquire(key, forProbe); err != nil {
 		return xtreamAnswer{}, err
 	}
-	defer s.slots.release(key)
+	defer s.slots.release(key, true) // the calls of the player API are connections of the login
 	a, err := c.Login(ctx, s.now())
 	if err != nil {
 		return xtreamAnswer{}, err

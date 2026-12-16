@@ -125,11 +125,8 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	// own is what the fetch holds; a pause takes it over (D8), the fetch closes the rest.
 	own := &media{out: v, viewers: []*viewer{v}}
 	defer func() { own.close() }()
-	if err := v.waitStart(ctx); err != nil {
-		if errors.Is(err, errLimitRefused) {
-			return ended(r, ctx, s.busyError(ch))
-		}
-		return ended(r, ctx, model.ErrLiveNoSignal)
+	if err := s.waitFirst(ctx, ch, v); err != nil {
+		return ended(r, ctx, err)
 	}
 	named, next := neighboursOf(r, cameFrom)
 	nb := s.zapSelect(ch, named, next, cameFrom)
@@ -258,6 +255,53 @@ func (s *Service) attach(ctx context.Context, ch *channel, p purpose) (*viewer, 
 		}
 		return v, rt.sc, nil
 	}
+}
+
+// startWait returns how long a new viewer of ch waits for its first start point (5.6, 6.2): the
+// cold start, plus the lock time its login still waits for when the channel's reception has not
+// opened a connection yet, at most startWaitMax. When that lock leaves no room for a cold start
+// within startWaitMax it returns errSlotsBusy: the device asks again later (5.7) instead of giving
+// up on a fetch whose connection opens too late and starts the lock anew.
+func (s *Service) startWait(ch *channel) (time.Duration, error) {
+	if s.receptionOpened(ch) {
+		return coldStartWait, nil
+	}
+	left := s.slots.lockLeft(ch.login)
+	if left+lockStartHTTP > startWaitMax {
+		return 0, errSlotsBusy
+	}
+	return min(coldStartWait+left, startWaitMax), nil
+}
+
+// receptionOpened reports whether the reception of ch opened a connection (true when it has none:
+// nothing waits for a lock then).
+func (s *Service) receptionOpened(ch *channel) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rc := s.recs[ch.id]
+	return rc == nil || rc.opened.Load()
+}
+
+// waitFirst waits for the first start point of v, the new viewer of ch (startWait). It answers
+// «Empfangsplätze belegt» when the provider refused for its limit and when the wait ran out while
+// the reception still waited for the lock time of its login without a connection (another
+// connection of the login closed meanwhile: no signal is not known then), «kein Signal» otherwise.
+func (s *Service) waitFirst(ctx context.Context, ch *channel, v *viewer) error {
+	wait, err := s.startWait(ch)
+	if err != nil {
+		return s.busyError(ch)
+	}
+	v.wait = wait
+	err = v.waitStart(ctx)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, errLimitRefused):
+		return s.busyError(ch)
+	case errors.Is(err, errNoSignal) && !s.receptionOpened(ch) && s.slots.lockLeft(ch.login) > 0:
+		return s.busyError(ch)
+	}
+	return model.ErrLiveNoSignal
 }
 
 // startLocked prepares the reception of a channel for p and registers it; the caller starts it.

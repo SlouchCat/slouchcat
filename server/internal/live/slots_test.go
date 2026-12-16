@@ -145,7 +145,7 @@ func TestSlotsCountingProvider(t *testing.T) {
 		}
 		sl.configure(map[loginKey]*loginSpec{key: {capacity: 2, limited: true}})
 		p := &provider{limit: 2}
-		open := gated(sl, key, p.opener())
+		open := gated(sl, key, p.opener(), nil)
 		time.Sleep(restartHold) // after the hold kept-warm channels may take slots
 		var wg sync.WaitGroup
 		var granted, busy atomic.Int32
@@ -166,7 +166,7 @@ func TestSlotsCountingProvider(t *testing.T) {
 					time.Sleep(200 * time.Millisecond) // watching, then zapping on
 					_ = body.Close()
 				}
-				sl.release(key)
+				sl.release(key, err == nil)
 			})
 		}
 		wg.Wait()
@@ -252,7 +252,7 @@ func TestLockTime(t *testing.T) {
 			opens = append(opens, time.Now())
 			return nil, &source.StatusError{Code: 509}
 		}
-		open := gated(sl, key, refuse)
+		open := gated(sl, key, refuse, nil)
 		for range 7 {
 			if _, err := open(t.Context()); !limitRefusal(err) {
 				t.Fatalf("open: %v", err)
@@ -275,7 +275,7 @@ func TestLockTime(t *testing.T) {
 		if err := sl2.acquire(key, forViewer); err != nil {
 			t.Fatal(err)
 		}
-		sl2.release(key)
+		sl2.release(key, true)
 		closed := time.Now()
 		done, err := sl2.setup(t.Context(), key)
 		if err != nil || time.Since(closed) != 3*time.Second {
@@ -338,6 +338,83 @@ func TestSlotsRestartHold(t *testing.T) {
 		time.Sleep(restartHold)
 		if err := sl.acquire(limited, forWarm); err != nil {
 			t.Fatalf("kept warm after 60 s: %v", err)
+		}
+	})
+}
+
+// setLock stores the lock time of every source and loads the catalog again (the field of the
+// source dialog, 5.6).
+func (e *env) setLock(d time.Duration) {
+	e.t.Helper()
+	if _, err := e.db.Write.ExecContext(e.t.Context(), `UPDATE live_sources SET lock_ms = ?`, d.Milliseconds()); err != nil {
+		e.t.Fatal(err)
+	}
+	if err := e.s.reload(e.t.Context()); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// TestLockTimeLongerThanColdStart: on a login with one slot and a learned lock time longer than
+// the cold start (5.6, 6.2), a zap waits for the lock and starts instead of answering «kein
+// Signal» after coldStartWait. A lock that leaves no room for a cold start before the devices give
+// up is answered at once with «Empfangsplätze belegt» and opens nothing. A fetch that left while
+// its reception waited for the lock opened no connection, so the lock runs on from the last
+// closed one.
+func TestLockTimeLongerThanColdStart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.start()
+		e.feed()
+		one := e.addSource("Eins", testAddress(1)).ChannelID
+		two := e.addSource("Zwei", testAddress(2)).ChannelID // the same login: one slot for both
+		e.setLock(11 * time.Second)
+		time.Sleep(11 * time.Second) // the lock after the probes
+
+		// watch watches ch until data came; lead is the lock the fetch waits for first (waitData
+		// alone waits 10 s).
+		watch := func(ch int64, lead time.Duration) time.Time {
+			t.Helper()
+			f := e.fetch(viewerSession(1, 1, 10), ch)
+			time.Sleep(lead)
+			f.waitData(t)
+			f.stop(t)
+			synctest.Wait() // the reception ended and gave its slot back
+			return time.Now()
+		}
+		closed := watch(one, 0)
+		if got := e.s.slots.lockLeft(e.s.channelOf(two).login); got != 11*time.Second {
+			t.Fatalf("lock left after a closed connection: %v", got)
+		}
+		// A device that gives up while its reception waits for the lock opens nothing.
+		left := e.fetch(viewerSession(1, 1, 10), two)
+		time.Sleep(4 * time.Second)
+		left.cancel()
+		<-left.done
+		synctest.Wait()
+		if got := e.s.slots.lockLeft(e.s.channelOf(two).login); got != 7*time.Second {
+			t.Fatalf("lock left after a fetch that opened nothing: %v, want 7s", got)
+		}
+		opens := e.opens()
+		watch(two, 7*time.Second) // 11 s after the closed connection, longer than coldStartWait
+		if at := e.pipe.openTimes()[opens]; at.Sub(closed) != 11*time.Second {
+			t.Fatalf("connection %v after the closed one, want 11s", at.Sub(closed))
+		}
+
+		// A lock of 20 s: the devices would give up before it passed.
+		e.setLock(20 * time.Second)
+		closed = time.Now() // watch(two) above closed its connection now
+		opens = e.opens()
+		if err := e.refused(viewerSession(1, 1, 10), one); !errors.Is(err, model.ErrLiveSlotsBusy) {
+			t.Fatalf("fetch inside a long lock: %v, want live_slots_busy", err)
+		}
+		synctest.Wait()
+		if time.Since(closed) != 0 || e.opens() != opens {
+			t.Fatalf("refused after %v with %d new connections", time.Since(closed), e.opens()-opens)
+		}
+		time.Sleep(9 * time.Second) // the device asks again (5.7): 11 s of the lock are left
+		watch(one, 11*time.Second)
+		if at := e.pipe.openTimes()[opens]; at.Sub(closed) != 20*time.Second {
+			t.Fatalf("connection %v after the closed one, want 20s", at.Sub(closed))
 		}
 	})
 }

@@ -162,6 +162,9 @@ type reception struct {
 	// loss is what the reception lost over all its connections, for the line «live reception
 	// ended»; it belongs to the reception's goroutine.
 	loss losses
+	// opened is set once a connection of the reception opened (read by the admission of a viewer,
+	// startWait: before it the reception may still wait for the lock time of its login).
+	opened atomic.Bool
 }
 
 // losses are the losses of a reception: gaps of the video PID seen by the checker, access points
@@ -219,16 +222,17 @@ func prepare(sl *slots, key loginKey, p purpose, src receiver, open opener, sc *
 	}
 	if open == nil {
 		if src == nil {
-			sl.release(key)
+			sl.release(key, false)
 			return nil, errNoReceiver
 		}
 		open = src.Open
 	}
-	return newReception(gated(sl, key, open), log, sc.text, func(pr problem) {
+	var opened atomic.Bool
+	return newReception(gated(sl, key, open, &opened), log, sc.text, func(pr problem) {
 		if src != nil {
 			src.CloseIdle()
 		}
-		sl.release(key)
+		sl.release(key, opened.Load())
 		if onEnd != nil {
 			onEnd(pr)
 		}
@@ -236,14 +240,18 @@ func prepare(sl *slots, key loginKey, p purpose, src receiver, open opener, sc *
 }
 
 // gated sets every connection of open up through the queue and the lock time of its login, and
-// tells the login when the provider refused one for its limit.
-func gated(sl *slots, key loginKey, open opener) opener {
+// tells the login when the provider refused one for its limit. opened, if not nil, is set once a
+// connection opened: the slot then gives the lock time a new start when it is given back.
+func gated(sl *slots, key loginKey, open opener, opened *atomic.Bool) opener {
 	return func(ctx context.Context) (io.ReadCloser, error) {
 		done, err := sl.setup(ctx, key)
 		if err != nil {
 			return nil, err
 		}
 		body, err := open(ctx)
+		if err == nil && opened != nil {
+			opened.Store(true)
+		}
 		done(limitRefusal(err))
 		return body, err
 	}
@@ -587,6 +595,7 @@ func (rc *reception) loop() error {
 	for {
 		body, err := rc.open(rc.ctx)
 		if err == nil {
+			rc.opened.Store(true)
 			rc.joinGroup()
 		}
 		if rc.ctx.Err() != nil || errors.Is(err, source.ErrClosed) {

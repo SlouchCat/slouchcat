@@ -226,7 +226,7 @@ func TestMixedListKeepsProviderLogin(t *testing.T) {
 		if err := e.s.slots.acquire(http, forWarm); err != nil {
 			t.Fatalf("provider login after the hold: %v", err)
 		}
-		e.s.slots.release(http)
+		e.s.slots.release(http, true)
 	})
 }
 

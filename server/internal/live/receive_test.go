@@ -223,7 +223,7 @@ func TestSlots(t *testing.T) {
 			s := newSlots()
 			for i, st := range tc.steps {
 				if st.release != 0 {
-					s.release(srcLogin(st.release))
+					s.release(srcLogin(st.release), true)
 					continue
 				}
 				if err := s.acquire(srcLogin(st.acquire), forViewer); !errors.Is(err, st.want) || (st.want == nil && err != nil) {

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/grants"
@@ -122,8 +123,9 @@ func (s *Service) fetchAddress(ctx context.Context, address string, key loginKey
 	if err := s.slots.acquire(key, forProbe); err != nil {
 		return err
 	}
-	defer s.slots.release(key)
-	return probe.Run(ctx, probe.Opener(gated(s.slots, key, open)), use)
+	var opened atomic.Bool
+	defer func() { s.slots.release(key, opened.Load()) }()
+	return probe.Run(ctx, probe.Opener(gated(s.slots, key, open, &opened)), use)
 }
 
 // listError maps an error of reading a list to the problem code of a probe.

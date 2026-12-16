@@ -324,11 +324,8 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 	if !b.keep(func() { b.orig = orig }, orig) {
 		return nil, model.ErrNotFound
 	}
-	if err := orig.waitStart(ctx); err != nil {
-		if errors.Is(err, errLimitRefused) {
-			return fail(s.busyError(ch))
-		}
-		return fail(model.ErrLiveNoSignal)
+	if err := s.waitFirst(ctx, ch, orig); err != nil {
+		return fail(err)
 	}
 	s.mu.Lock()
 	formats, sc := orig.r.media()
