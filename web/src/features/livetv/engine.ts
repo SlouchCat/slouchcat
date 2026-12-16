@@ -328,6 +328,20 @@ async function hlsJsEngine(
     waitingFor = null;
     hls.startLoad(next.start);
   });
+  /**
+   * The server decides on the playlist (rule 12): its refusal of the playlist (a manifest or a
+   * level reload) is the answer, final or not (failure.ts). A refused segment or init part is not:
+   * the server answers 404 for one when the browser is no longer a viewer (the administration ended
+   * it, a reload of the catalog, a restart, a tab the browser throttled) or the segment left the
+   * window. So it is a disturbance, and the next attempt asks for the playlist, which says what
+   * holds. Only the used-up watch time (403 `watch_limit_reached`) stays final from a segment.
+   */
+  const playlistErrors = new Set<string>([
+    Hls.ErrorDetails.MANIFEST_LOAD_ERROR,
+    Hls.ErrorDetails.LEVEL_LOAD_ERROR,
+  ]);
+  const networkFailure = (details: string, failure: LiveFailure): LiveFailure =>
+    playlistErrors.has(details) || failure.code === 'watch_limit_reached' ? failure : {};
   // A codec the browser cannot decode at all: no attempt changes it, final («nicht abspielbar»).
   const codecErrors = new Set<string>([
     Hls.ErrorDetails.MANIFEST_INCOMPATIBLE_CODECS_ERROR,
@@ -347,7 +361,7 @@ async function hlsJsEngine(
       mediaFailed();
       return;
     }
-    fail(failureOf(data.response, data.networkDetails));
+    fail(networkFailure(data.details, failureOf(data.response, data.networkDetails)));
   });
   return {
     player: playerId,
