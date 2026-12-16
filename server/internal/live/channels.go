@@ -268,6 +268,9 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 	if err := s.reload(ctx); err != nil {
 		return model.LiveAdminChannel{}, err
 	}
+	if in.Enabled != nil && *in.Enabled {
+		s.queueLogos(ctx) // a channel switched on gets a logo not fetched yet now, not with the daily run
+	}
 	return s.adminChannelOf(ctx, id)
 }
 
@@ -367,7 +370,13 @@ func (s *Service) UpdateChannels(ctx context.Context, in model.LiveChannelsInput
 	if err != nil {
 		return 0, err
 	}
-	return int(n), s.reload(ctx)
+	if err := s.reload(ctx); err != nil {
+		return 0, err
+	}
+	if in.Enabled != nil && *in.Enabled {
+		s.queueLogos(ctx) // once per call: the channels switched on get logos not fetched yet now
+	}
+	return int(n), nil
 }
 
 // mayKeepWarm reports whether the channels may be kept warm besides those kept so far: per login at

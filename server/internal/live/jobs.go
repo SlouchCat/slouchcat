@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,7 +26,7 @@ const (
 	sourcesSyncEvery = 24 * time.Hour
 )
 
-// JobEpgLoad loads the programme data of every programme source (13.2).
+// JobEpgLoad loads the programme data of every programme source, or of one (13.2).
 const JobEpgLoad = "live.epg.load"
 
 // epgLoadEvery is the default interval of the programme load (5.10: every 12 hours).
@@ -56,26 +57,34 @@ func (s *Service) RegisterTypes(r *jobs.Registry) {
 
 // runEpgLoad queues one scheduled programme load with prio (Type.Run).
 func runEpgLoad(ctx context.Context, q *jobs.Queue, prio int) ([]int64, error) {
-	id, err := enqueueEpgLoad(ctx, q, prio, false)
+	id, err := enqueueEpgLoad(ctx, q, prio, false, 0)
 	if err != nil {
 		return nil, err
 	}
 	return []int64{id}, nil
 }
 
-// epgLoadPayload says whether the administrator started the load (refreshLiveEpg): then every
-// programme source is fetched anew.
+// epgLoadPayload says whether the administrator started the load (refreshLiveEpg,
+// refreshLiveEpgSource): then the programme sources are fetched anew; SourceID, if not 0, is the
+// one programme source of the load.
 type epgLoadPayload struct {
-	ByHand bool `json:"byHand,omitempty"`
+	ByHand   bool  `json:"byHand,omitempty"`
+	SourceID int64 `json:"sourceId,omitempty"`
 }
 
-func enqueueEpgLoad(ctx context.Context, q *jobs.Queue, prio int, byHand bool) (int64, error) {
-	payload, err := json.Marshal(epgLoadPayload{ByHand: byHand})
+// enqueueEpgLoad queues a programme load: of every source, or of sourceID with a key of its own,
+// so loads of different sources wait side by side and a second one of the same source is not
+// queued while one waits or runs.
+func enqueueEpgLoad(ctx context.Context, q *jobs.Queue, prio int, byHand bool, sourceID int64) (int64, error) {
+	payload, err := json.Marshal(epgLoadPayload{ByHand: byHand, SourceID: sourceID})
 	if err != nil {
 		return 0, fmt.Errorf("payload %s: %w", JobEpgLoad, err)
 	}
 	key := JobEpgLoad
-	if byHand {
+	switch {
+	case sourceID != 0:
+		key += ".source." + strconv.FormatInt(sourceID, 10)
+	case byHand:
 		key += ".byhand"
 	}
 	id, err := q.Enqueue(ctx, jobs.NewJob{Type: JobEpgLoad, Priority: prio, IdempotencyKey: key, Payload: payload, MaxAttempts: 1})
@@ -93,7 +102,7 @@ func (s *Service) handleEpgLoad(ctx context.Context, j *jobs.Job) error {
 	if j != nil && len(j.Payload) > 0 {
 		_ = json.Unmarshal(j.Payload, &p) // written by enqueueEpgLoad; an unreadable one is a scheduled run
 	}
-	return s.LoadGuides(ctx, p.ByHand)
+	return s.loadGuides(ctx, p.ByHand, p.SourceID)
 }
 
 // runSourcesSync queues one sync with prio (Type.Run); a waiting one is raised to prio.

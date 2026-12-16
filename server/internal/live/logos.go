@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -38,6 +39,9 @@ const (
 	logosEvery = 24 * time.Hour
 	// logosPriority is below the sync: logos are decoration.
 	logosPriority = 3
+	// logoPortion is how many logos one job of live.logos.fetch fetches before it queues the rest
+	// as a new job (a minute or so at most), so other jobs of the general pool get the worker.
+	logoPortion = 100
 )
 
 // WithQueue sets the job queue of the programme load and the logo job (the button and the run
@@ -48,19 +52,43 @@ func WithQueue(q *jobs.Queue) Option { return func(o *options) { o.queue = q } }
 func WithLogoRecoder(r logo.Recoder) Option { return func(o *options) { o.recoder = r } }
 
 func runLogosFetch(ctx context.Context, q *jobs.Queue, prio int) ([]int64, error) {
-	id, err := q.Enqueue(ctx, jobs.NewJob{Type: JobLogosFetch, Priority: prio, IdempotencyKey: JobLogosFetch,
-		Payload: []byte(`{}`), MaxAttempts: 1})
+	id, err := enqueueLogos(ctx, q, prio, logosPayload{})
 	if err != nil {
-		return nil, fmt.Errorf("enqueue %s: %w", JobLogosFetch, err)
+		return nil, err
 	}
 	return []int64{id}, nil
 }
 
-// queueLogos queues the logo job after a sync; without a queue it runs in the background.
+// logosPayload is where a portion of the logo job starts: after the channel id After (0: from the
+// first channel); Failed counts the logos the earlier portions of the run could not fetch, so the
+// run fails once, at its last portion.
+type logosPayload struct {
+	After  int64 `json:"after,omitempty"`
+	Failed int   `json:"failed,omitempty"`
+}
+
+func enqueueLogos(ctx context.Context, q *jobs.Queue, prio int, p logosPayload) (int64, error) {
+	payload, err := json.Marshal(p)
+	if err != nil {
+		return 0, fmt.Errorf("payload %s: %w", JobLogosFetch, err)
+	}
+	id, err := q.Enqueue(ctx, jobs.NewJob{Type: JobLogosFetch, Priority: prio, IdempotencyKey: JobLogosFetch,
+		Payload: payload, MaxAttempts: 1})
+	if err != nil {
+		return 0, fmt.Errorf("enqueue %s: %w", JobLogosFetch, err)
+	}
+	return id, nil
+}
+
+// queueLogos queues the logo job after a sync and after channels were switched on; a run that waits
+// or runs already starts its next portion from the first channel again (logosFromStart), so a
+// channel switched on behind its position is not left for the next day. Without a queue it runs in
+// the background.
 func (s *Service) queueLogos(ctx context.Context) {
 	if s.o.recoder == nil || s.o.cacheDir == "" {
 		return
 	}
+	s.logosFromStart.Store(true)
 	if s.o.queue != nil {
 		if _, err := runLogosFetch(ctx, s.o.queue, logosPriority); err != nil {
 			s.log.WarnContext(ctx, "live logo job not queued", "err", err)
@@ -74,34 +102,99 @@ func (s *Service) queueLogos(ctx context.Context) {
 	})
 }
 
-func (s *Service) handleLogosFetch(ctx context.Context, _ *jobs.Job) error { return s.FetchLogos(ctx) }
-
-// FetchLogos fetches the logos that are due one after the other, one run at a time. A logo that fails is marked
-// failed and tried again with the next run; the error of the run counts them, without addresses.
-func (s *Service) FetchLogos(ctx context.Context) error {
-	if s.o.recoder == nil || s.o.cacheDir == "" {
+// handleLogosFetch runs one portion of the logo job (at most logoPortion logos) and queues the
+// next portion as a new job, so a job that waits meanwhile, such as a programme load, gets the
+// worker in between (a running job is never interrupted).
+func (s *Service) handleLogosFetch(ctx context.Context, j *jobs.Job) error {
+	var p logosPayload
+	if j != nil && len(j.Payload) > 0 {
+		_ = json.Unmarshal(j.Payload, &p) // written by enqueueLogos; an unreadable one starts from the first
+	}
+	if s.logosFromStart.Swap(false) {
+		p.After = 0
+	}
+	next, more, failed, err := s.fetchLogoPortion(ctx, p.After)
+	if err != nil {
+		return err
+	}
+	if s.logosFromStart.Swap(false) {
+		next, more = 0, true
+	}
+	if more && s.o.queue != nil && j != nil {
+		// The next portion under the same key: this job gives the key up first.
+		if _, err := s.o.queue.ReleaseRunningKey(ctx, j.ID, j.Payload); err != nil {
+			return fmt.Errorf("live: %w", err)
+		}
+		if _, err := enqueueLogos(context.WithoutCancel(ctx), s.o.queue, logosPriority, logosPayload{After: next, Failed: p.Failed + failed}); err != nil {
+			return fmt.Errorf("live: %w", err)
+		}
 		return nil
+	}
+	if failed += p.Failed; failed > 0 {
+		return fmt.Errorf("live: %d channel logos not fetched", failed)
+	}
+	return nil
+}
+
+// FetchLogos fetches every logo that is due, portion by portion, one run at a time. A logo that
+// fails is marked failed and tried again with the next run; the error of the run counts them,
+// without addresses.
+func (s *Service) FetchLogos(ctx context.Context) error {
+	var after int64
+	failed := 0
+	for {
+		next, more, f, err := s.fetchLogoPortion(ctx, after)
+		if err != nil {
+			return err
+		}
+		failed += f
+		if !more {
+			break
+		}
+		after = next
+	}
+	if failed > 0 {
+		return fmt.Errorf("live: %d channel logos not fetched", failed)
+	}
+	return nil
+}
+
+// fetchLogoPortion fetches the due logos of at most logoPortion channels after the id after, one
+// after the other. Right before each it looks again whether the channel is still on and listed and
+// still has this logo address; otherwise the logo is skipped and not marked failed. It returns the
+// last id it read, whether more may follow, and how many failed.
+func (s *Service) fetchLogoPortion(ctx context.Context, after int64) (next int64, more bool, failed int, err error) {
+	if s.o.recoder == nil || s.o.cacheDir == "" {
+		return 0, false, 0, nil
 	}
 	s.logoMu.Lock()
 	defer s.logoMu.Unlock()
-	rows, err := liveq.New(s.db.Read).ListLiveLogosDue(ctx)
-	if err != nil {
-		return fmt.Errorf("live: list logos: %w", err)
+	portion := s.logoPortion
+	if portion <= 0 {
+		portion = logoPortion
 	}
-	changed, failed := 0, 0
+	rows, err := liveq.New(s.db.Read).ListLiveLogosDue(ctx, liveq.ListLiveLogosDueParams{After: after, Max: int64(portion)})
+	if err != nil {
+		return 0, false, 0, fmt.Errorf("live: list logos: %w", err)
+	}
+	changed := 0
 	for _, r := range rows {
 		if ctx.Err() != nil {
-			return ctx.Err()
+			return 0, false, 0, ctx.Err()
+		}
+		next = r.ID
+		if !s.logoStillDue(ctx, r) {
+			continue
 		}
 		q := liveq.New(s.db.Write)
 		if err := q.SetLiveChannelLogo(ctx, liveq.SetLiveChannelLogoParams{LogoState: logoPending, LogoHash: r.LogoHash, ID: r.ID}); err != nil {
-			return fmt.Errorf("live: mark logo: %w", err)
+			return 0, false, 0, fmt.Errorf("live: mark logo: %w", err)
 		}
 		hash, err := s.fetchLogo(ctx, r)
 		state := logoOK
 		if err != nil {
 			if ctx.Err() != nil {
-				return ctx.Err()
+				return 0, false, 0, ctx.Err()
 			}
 			state, hash = logoFailed, r.LogoHash
 			if r.LogoState == logoOK {
@@ -113,18 +206,30 @@ func (s *Service) FetchLogos(ctx context.Context) error {
 		}
 		if err := q.SetLiveChannelLogo(context.WithoutCancel(ctx), liveq.SetLiveChannelLogoParams{LogoState: state, LogoHash: hash,
 			ID: r.ID}); err != nil {
-			return fmt.Errorf("live: store logo state: %w", err)
+			return 0, false, 0, fmt.Errorf("live: store logo state: %w", err)
 		}
 	}
 	if changed > 0 {
 		if err := s.reload(ctx); err != nil {
-			return err
+			return 0, false, 0, err
 		}
 	}
-	if failed > 0 {
-		return fmt.Errorf("live: %d channel logos not fetched", failed)
+	return next, len(rows) == portion, failed, nil
+}
+
+// logoStillDue reports whether the channel of r is still on and listed and still has the logo
+// address the portion read (one read per logo).
+func (s *Service) logoStillDue(ctx context.Context, r liveq.ListLiveLogosDueRow) bool {
+	enc, err := liveq.New(s.db.Read).GetLiveLogoAddress(ctx, r.ID)
+	if err != nil || !enc.Valid {
+		return false // switched off, missing or gone (or unreadable: the next run looks again)
 	}
-	return nil
+	if enc.String == r.LogoUrlEnc.String {
+		return true
+	}
+	now, err1 := s.keys.Decrypt(enc.String)
+	was, err2 := s.keys.Decrypt(r.LogoUrlEnc.String)
+	return err1 == nil && err2 == nil && now == was
 }
 
 // fetchLogo fetches and stores the logo of one channel; the hash of the stored source.

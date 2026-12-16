@@ -853,6 +853,9 @@ type LiveService interface {
 	SearchEpgChannels(ctx context.Context, query string, sourceID int64, limit int) ([]model.LiveEpgChannelHit, error)
 	// RefreshEpg starts the job live.epg.load (package 6).
 	RefreshEpg(ctx context.Context) error
+	// RefreshEpgSource starts live.epg.load for one programme source: model.ErrNotFound for an
+	// unknown source, *model.ValidationError on sourceId for one of another kind.
+	RefreshEpgSource(ctx context.Context, sourceID int64) error
 	// Status returns the overview of the administration (package 8).
 	Status(ctx context.Context) (model.LiveStatus, error)
 	// EndViewer ends the stream of a viewer; model.ErrNotFound (package 8).

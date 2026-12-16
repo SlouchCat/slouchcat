@@ -10,6 +10,19 @@ import (
 	"database/sql"
 )
 
+const getLiveLogoAddress = `-- name: GetLiveLogoAddress :one
+SELECT logo_url_enc FROM live_channels WHERE id = ?1 AND enabled = 1 AND missing_since IS NULL
+`
+
+// The logo address of a channel that is still on and listed (no row otherwise): the job looks
+// again right before it fetches a logo.
+func (q *Queries) GetLiveLogoAddress(ctx context.Context, id int64) (sql.NullString, error) {
+	row := q.db.QueryRowContext(ctx, getLiveLogoAddress, id)
+	var logo_url_enc sql.NullString
+	err := row.Scan(&logo_url_enc)
+	return logo_url_enc, err
+}
+
 const listLiveLogosDue = `-- name: ListLiveLogosDue :many
 
 SELECT c.id, c.logo_url_enc, c.logo_hash, c.logo_state, s.kind AS source_kind, s.address_enc, s.xtream_user_enc,
@@ -19,8 +32,15 @@ JOIN live_sources AS s ON s.id = c.source_id
 WHERE c.logo_url_enc IS NOT NULL AND c.enabled = 1 AND c.missing_since IS NULL
   AND (c.logo_state IN ('none', 'pending', 'failed')
     OR (c.logo_state = 'ok' AND c.logo_hash NOT LIKE 'fit-%'))
+  AND c.id > ?1
 ORDER BY c.id
+LIMIT ?2
 `
+
+type ListLiveLogosDueParams struct {
+	After int64
+	Max   int64
+}
 
 type ListLiveLogosDueRow struct {
 	ID            int64
@@ -41,9 +61,9 @@ type ListLiveLogosDueRow struct {
 // when the server stopped (pending) or failed (tried again with the next run), or whose logo is
 // stored in the square form of before package 13 (ok, logo_hash without the mark 'fit-' of
 // logo.Hash: encoded anew in its own proportion), with what keeps the credentials of their source
-// away from the logo address.
-func (q *Queries) ListLiveLogosDue(ctx context.Context) ([]ListLiveLogosDueRow, error) {
-	rows, err := q.db.QueryContext(ctx, listLiveLogosDue)
+// away from the logo address. One portion of the job: the ids after @after, at most @max of them.
+func (q *Queries) ListLiveLogosDue(ctx context.Context, arg ListLiveLogosDueParams) ([]ListLiveLogosDueRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveLogosDue, arg.After, arg.Max)
 	if err != nil {
 		return nil, err
 	}

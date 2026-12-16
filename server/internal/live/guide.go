@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -135,11 +136,23 @@ type guideLoad struct {
 // nothing that is stored. byHand (the administrator's button) fetches anew. Sandbox mode changes
 // nothing here (decision of 14 December 2026). The error names source ids and classes only.
 func (s *Service) LoadGuides(ctx context.Context, byHand bool) error {
+	return s.loadGuides(ctx, byHand, 0)
+}
+
+// loadGuides is LoadGuides; with sourceID not 0 only that programme source is fetched, and the
+// mapping takes the others as stored. A source that is gone meanwhile loads nothing.
+func (s *Service) loadGuides(ctx context.Context, byHand bool, sourceID int64) error {
 	s.guideMu.Lock()
 	defer s.guideMu.Unlock()
 	rows, err := liveq.New(s.db.Read).ListLiveGuideSources(ctx)
 	if err != nil {
 		return fmt.Errorf("live: list guides: %w", err)
+	}
+	if sourceID != 0 {
+		rows = slices.DeleteFunc(rows, func(r liveq.ListLiveGuideSourcesRow) bool { return r.ID != sourceID })
+		if len(rows) == 0 {
+			return nil
+		}
 	}
 	now := s.now()
 	var failed []string
