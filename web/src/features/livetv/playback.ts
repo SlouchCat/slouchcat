@@ -306,9 +306,10 @@ export class LivePlayback {
 
   readonly onFailure = (failure: LiveFailure): void => {
     if (!this.open) return;
-    if (failure.code === 'live_slots_busy') {
-      this.set({ ...this.state, running: failure.channels ?? [] });
-    }
+    // The running channels belong to the answer «Empfangsplätze belegt»: another answer of a later
+    // attempt (the net, a 5xx) takes them away, so the page no longer reads «belegt».
+    const running = failure.code === 'live_slots_busy' ? (failure.channels ?? []) : [];
+    if (running.length > 0 || this.state.running.length > 0) this.set({ ...this.state, running });
     const final = finalError(failure);
     if (final) this.fail(final);
     else this.recover(pendingError(failure));

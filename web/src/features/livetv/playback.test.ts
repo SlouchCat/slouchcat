@@ -193,6 +193,20 @@ describe('LivePlayback', () => {
     expect(live.getState()).toMatchObject({ error: null, running: [] });
   });
 
+  it('takes the running channels away when a later attempt gets another answer', () => {
+    const fake = fakeEngine();
+    const live = new LivePlayback(url);
+    live.attach(fake.engine);
+    live.start(1);
+    live.onFailure({ status: 409, code: 'live_slots_busy', channels: [{ id: 7, name: 'Sieben' }] });
+    expect(live.getState().running).toHaveLength(1);
+    vi.advanceTimersByTime(0);
+    live.onFailure({ status: 503 });
+    expect(live.getState()).toMatchObject({ running: [], error: null });
+    vi.advanceTimersByTime(GIVE_UP_MS);
+    expect(live.getState()).toMatchObject({ running: [], error: 'disturbed' });
+  });
+
   it('ignores events after the request ended and stops on leaving', () => {
     const fake = fakeEngine();
     const live = new LivePlayback(url);
