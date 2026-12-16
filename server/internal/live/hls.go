@@ -361,14 +361,30 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 		convs()
 		return nil, model.ErrNotFound
 	}
+	if !s.registerBrowser(b) {
+		return nil, model.ErrNotFound
+	}
+	return b, nil
+}
+
+// registerBrowser makes b the browser of its player and ends the one before; false (nothing
+// registered, nothing ended) when b ended meanwhile, so an ended browser never replaces a running
+// one.
+func (s *Service) registerBrowser(b *browser) bool {
+	b.mu.Lock()
+	if b.ended {
+		b.mu.Unlock()
+		return false
+	}
 	s.hmu.Lock()
-	old := s.browsers[pk]
-	s.browsers[pk] = b
+	old := s.browsers[b.key]
+	s.browsers[b.key] = b
 	s.hmu.Unlock()
+	b.mu.Unlock()
 	if old != nil {
 		old.cancel()
 	}
-	return b, nil
+	return true
 }
 
 // browserNeighbours are the channels right before and after ch in the list, of its source (the

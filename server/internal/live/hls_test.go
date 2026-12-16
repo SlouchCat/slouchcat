@@ -453,3 +453,20 @@ func TestHLSPlaylistAfterInputSilent(t *testing.T) {
 		}
 	})
 }
+
+// TestEndedBrowserNotRegistered: a browser that ended during its admission (an End hook, the
+// recheck) is not registered and does not end the running browser of its player.
+func TestEndedBrowserNotRegistered(t *testing.T) {
+	s := &Service{browsers: map[playerKey]*browser{}}
+	pk := playerKey{sessionID: 1, player: "p"}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	running := &browser{key: pk, cancel: cancel}
+	if !s.registerBrowser(running) {
+		t.Fatal("a running browser was not registered")
+	}
+	ended := &browser{key: pk, cancel: func() {}, ended: true}
+	if s.registerBrowser(ended) || s.browsers[pk] != running || ctx.Err() != nil {
+		t.Fatalf("ended browser registered: %v, running one ended: %v", s.browsers[pk] == ended, ctx.Err())
+	}
+}
