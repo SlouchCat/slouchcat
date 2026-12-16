@@ -17,5 +17,10 @@ WHERE c.logo_url_enc IS NOT NULL AND c.enabled = 1 AND c.missing_since IS NULL
     OR (c.logo_state = 'ok' AND c.logo_hash NOT LIKE 'fit-%'))
 ORDER BY c.id;
 
+-- name: GetLiveLogoAddress :one
+-- The logo address of a channel that is still on and listed (no row otherwise): the job looks
+-- again right before it fetches a logo.
+SELECT logo_url_enc FROM live_channels WHERE id = @id AND enabled = 1 AND missing_since IS NULL;
+
 -- name: SetLiveChannelLogo :exec
 UPDATE live_channels SET logo_state = @logo_state, logo_hash = @logo_hash WHERE id = @id;

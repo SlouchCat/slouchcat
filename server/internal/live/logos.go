@@ -56,7 +56,8 @@ func runLogosFetch(ctx context.Context, q *jobs.Queue, prio int) ([]int64, error
 	return []int64{id}, nil
 }
 
-// queueLogos queues the logo job after a sync; without a queue it runs in the background.
+// queueLogos queues the logo job after a sync and after channels were switched on; without a queue
+// it runs in the background.
 func (s *Service) queueLogos(ctx context.Context) {
 	if s.o.recoder == nil || s.o.cacheDir == "" {
 		return
@@ -78,6 +79,8 @@ func (s *Service) handleLogosFetch(ctx context.Context, _ *jobs.Job) error { ret
 
 // FetchLogos fetches the logos that are due one after the other, one run at a time. A logo that fails is marked
 // failed and tried again with the next run; the error of the run counts them, without addresses.
+// Right before each logo it looks again whether the channel is still on and listed and still has
+// this logo address; otherwise the logo is skipped and not marked failed.
 func (s *Service) FetchLogos(ctx context.Context) error {
 	if s.o.recoder == nil || s.o.cacheDir == "" {
 		return nil
@@ -92,6 +95,9 @@ func (s *Service) FetchLogos(ctx context.Context) error {
 	for _, r := range rows {
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if !s.logoStillDue(ctx, r) {
+			continue
 		}
 		q := liveq.New(s.db.Write)
 		if err := q.SetLiveChannelLogo(ctx, liveq.SetLiveChannelLogoParams{LogoState: logoPending, LogoHash: r.LogoHash, ID: r.ID}); err != nil {
@@ -125,6 +131,21 @@ func (s *Service) FetchLogos(ctx context.Context) error {
 		return fmt.Errorf("live: %d channel logos not fetched", failed)
 	}
 	return nil
+}
+
+// logoStillDue reports whether the channel of r is still on and listed and still has the logo
+// address the run read (one read per logo).
+func (s *Service) logoStillDue(ctx context.Context, r liveq.ListLiveLogosDueRow) bool {
+	enc, err := liveq.New(s.db.Read).GetLiveLogoAddress(ctx, r.ID)
+	if err != nil || !enc.Valid {
+		return false // switched off, missing or gone (or unreadable: the next run looks again)
+	}
+	if enc.String == r.LogoUrlEnc.String {
+		return true
+	}
+	now, err1 := s.keys.Decrypt(enc.String)
+	was, err2 := s.keys.Decrypt(r.LogoUrlEnc.String)
+	return err1 == nil && err2 == nil && now == was
 }
 
 // fetchLogo fetches and stores the logo of one channel; the hash of the stored source.

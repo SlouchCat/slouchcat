@@ -10,6 +10,19 @@ import (
 	"database/sql"
 )
 
+const getLiveLogoAddress = `-- name: GetLiveLogoAddress :one
+SELECT logo_url_enc FROM live_channels WHERE id = ?1 AND enabled = 1 AND missing_since IS NULL
+`
+
+// The logo address of a channel that is still on and listed (no row otherwise): the job looks
+// again right before it fetches a logo.
+func (q *Queries) GetLiveLogoAddress(ctx context.Context, id int64) (sql.NullString, error) {
+	row := q.db.QueryRowContext(ctx, getLiveLogoAddress, id)
+	var logo_url_enc sql.NullString
+	err := row.Scan(&logo_url_enc)
+	return logo_url_enc, err
+}
+
 const listLiveLogosDue = `-- name: ListLiveLogosDue :many
 
 SELECT c.id, c.logo_url_enc, c.logo_hash, c.logo_state, s.kind AS source_kind, s.address_enc, s.xtream_user_enc,
