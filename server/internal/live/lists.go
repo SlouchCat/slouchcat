@@ -386,21 +386,14 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 	for _, c := range existing {
 		byKey[c.SourceKey] = c
 	}
-	numbers, err := q.ListLiveChannelNumbers(ctx)
+	// A new channel without a free number of its own goes behind the last channel (9.3, offerNumbers).
+	listNumbers := make([]int, len(l.Entries))
+	for i, e := range l.Entries {
+		listNumbers[i] = e.Number
+	}
+	numbers, err := newOfferNumbers(ctx, q, 0, listNumbers)
 	if err != nil {
-		return model.LiveSyncResult{}, fmt.Errorf("list numbers: %w", err)
-	}
-	// A new channel without a free number of its own goes behind the last channel (9.3); past
-	// m3u.MaxNumber it takes the lowest free number from 1, so one channel at 99999 does not stop
-	// every later sync.
-	taken := make(map[int]bool, len(numbers))
-	next, low := 1, 1
-	for _, n := range numbers {
-		taken[int(n.Int64)] = true
-		next = max(next, int(n.Int64)+1)
-	}
-	for _, e := range l.Entries {
-		next = max(next, e.Number+1)
+		return model.LiveSyncResult{}, err
 	}
 	var res model.LiveSyncResult
 	seen := map[int64]bool{}
@@ -458,23 +451,6 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 			}
 			continue
 		}
-		number := e.Number
-		if number == 0 || taken[number] {
-			for next <= m3u.MaxNumber && taken[next] {
-				next++
-			}
-			for next > m3u.MaxNumber && low <= m3u.MaxNumber && taken[low] {
-				low++
-			}
-			number = next
-			if next > m3u.MaxNumber {
-				number = low
-			}
-		}
-		if number > m3u.MaxNumber {
-			return model.LiveSyncResult{}, (&model.ValidationError{}).Add("file", "too_large")
-		}
-		taken[number] = true
 		p, err := s.channelParams(e)
 		if err != nil {
 			return model.LiveSyncResult{}, err
@@ -483,26 +459,15 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 		if err != nil {
 			return model.LiveSyncResult{}, fmt.Errorf("store entry: %w", err)
 		}
-		p.SourceID, p.SourceKey, p.Number, p.Now, p.Unplayable = sourceID, key, sql.NullInt64{Int64: int64(number), Valid: true}, now.UnixMilli(), unplayable
-		p.EntryID = sql.NullInt64{Int64: entry, Valid: true}
-		p.Enabled = 1
-		if e.DRM || sg.Chosen == 0 {
-			p.Enabled = 0
-		}
-		id, err := q.InsertLiveListChannel(ctx, p)
-		if err != nil {
-			return model.LiveSyncResult{}, fmt.Errorf("insert channel: %w", err)
-		}
 		// Only a new channel gets a group (D4): the one made for its group in the source; the
 		// groups of a channel the sync knows stay as the administrator left them (K31-F-03).
 		group, err := groups.of(ctx, sg)
 		if err != nil {
 			return model.LiveSyncResult{}, err
 		}
-		if group != 0 {
-			if _, err := q.AddLiveChannelsToGroup(ctx, liveq.AddLiveChannelsToGroupParams{GroupID: group, ChannelIds: []int64{id}}); err != nil {
-				return model.LiveSyncResult{}, fmt.Errorf("group of channel: %w", err)
-			}
+		if _, err := s.offerEntries(ctx, q, sourceID, []offerEntry{{EntryID: entry, Key: key, ListNumber: e.Number, Channel: p, Unplayable: unplayable}},
+			numbers, sg.Chosen == 1, offerTarget{GroupID: group}, now.UnixMilli()); err != nil {
+			return model.LiveSyncResult{}, err
 		}
 		res.Added++
 	}
