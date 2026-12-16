@@ -10,12 +10,13 @@ import type { LiveChannel } from './queries';
 import styles from './LiveTv.module.css';
 
 // The frame of the live player (decision of 15 December 2026, variant A «Gleicher Rahmen»): the
-// library player's frame (PlayerChrome) with the live content. On the top scrim back, number, logo,
-// name, «LIVE» or the lag and the programme now, full screen on the right; on the bottom scrim the
-// pause state with «Zu Live», «Danach» with the times of the programme now, its progress with the
-// live edge (not a slider), and the row of buttons. On a phone (usePlayerLayout) the options stand
-// at the top right and previous, pause and next large in the middle. The buttons are plain Tab
-// stops, not a toolbar with a roving tab index as in the film: the arrows switch the channel.
+// library player's frame (PlayerChrome) with the live content. On the top scrim back, then the
+// logo as a square over both lines of the title block (number, name, «LIVE» or the lag; the
+// programme now), full screen on the right; on the bottom scrim the pause state with «Zu Live»,
+// «Danach» with the times of the programme now, its progress with the live edge (not a slider),
+// and the row of buttons. On a phone (usePlayerLayout) the options stand at the top right and
+// previous, pause and next large in the middle. The buttons are plain Tab stops, not a toolbar
+// with a roving tab index as in the film: the arrows switch the channel.
 
 export interface LiveFrameSound {
   volume: number;
@@ -269,25 +270,29 @@ export function LiveFrame({
           </div>
         )}
         <div className={styles.frameHeading}>
-          {channel && (
-            <h1 className={styles.frameTitle}>
-              <span className={styles.channelNumber}>{channel.number}</span>
-              <ChannelLogo channel={channel} className={styles.frameLogo} />
-              <span className={styles.channelName}>{channel.name}</span>
-              {lag !== null ? (
-                // «−4:12» on screen, «4:12 hinter Live» for screen readers.
-                <span className={styles.lag}>
-                  <span aria-hidden="true">{t('liveTv.lag', { time: lag })}</span>
-                  <VisuallyHidden>{t('liveTv.behindLive', { time: lag })}</VisuallyHidden>
-                </span>
-              ) : (
-                playing && <span className={styles.live}>{t('liveTv.live')}</span>
-              )}
-            </h1>
-          )}
-          {programme && (
-            <p className={styles.frameDetail}>{t('liveTv.nowTitle', { title: programme.title })}</p>
-          )}
+          {channel && <ChannelLogo channel={channel} className={styles.frameLogo} />}
+          <div className={styles.frameText}>
+            {channel && (
+              <h1 className={styles.frameTitle}>
+                <span className={styles.channelNumber}>{channel.number}</span>
+                <span className={styles.channelName}>{channel.name}</span>
+                {lag !== null ? (
+                  // «−4:12» on screen, «4:12 hinter Live» for screen readers.
+                  <span className={styles.lag}>
+                    <span aria-hidden="true">{t('liveTv.lag', { time: lag })}</span>
+                    <VisuallyHidden>{t('liveTv.behindLive', { time: lag })}</VisuallyHidden>
+                  </span>
+                ) : (
+                  playing && <span className={styles.live}>{t('liveTv.live')}</span>
+                )}
+              </h1>
+            )}
+            {programme && (
+              <p className={styles.frameDetail}>
+                {t('liveTv.nowTitle', { title: programme.title })}
+              </p>
+            )}
+          </div>
         </div>
         {!phone && fullscreenButton}
       </div>
