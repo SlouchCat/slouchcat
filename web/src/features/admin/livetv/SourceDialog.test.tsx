@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
 import type { LiveSource } from './queries';
+import { hasLogin, PROBE_DELAY_MS } from './SourceDialog';
 
 // «Quelle hinzufügen» (concept 31, 9.1, 9.3 and 11.6): the address is checked by itself once
 // typing pauses and one sentence says what it is or why it cannot become a source; a list's groups
@@ -155,6 +156,8 @@ describe('the source dialog of live TV', () => {
       within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ }),
       'http://panel.example/get.php?username=anna&password=pw-FAKE',
     );
+    // An address with a password is checked once the focus leaves the field (hasLogin).
+    await user.tab();
     expect(
       await within(dialog).findByText(
         /^Server http:\/\/panel\.example, Benutzer anna\. /,
@@ -165,6 +168,31 @@ describe('the source dialog of live TV', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
     await waitFor(() => expect(creates(calls)).toHaveLength(1));
     expect(creates(calls)[0]?.body).toMatchObject({ asXtream: true });
+  });
+
+  it('checks an address with a password only when the focus leaves the field', async () => {
+    const { calls } = mockApi(
+      routes({ 'POST /admin/live/sources/probe': () => json({ kind: 'stream' }) }),
+    );
+    const { user, dialog } = await openAdd();
+    const address = within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ });
+    // Pauses in the middle of the password ask nothing: a half password is a failed login.
+    await user.type(address, 'https://anna:pw-@tv.example/live.ts');
+    await new Promise((resolve) => setTimeout(resolve, PROBE_DELAY_MS + 300));
+    await user.click(address);
+    await user.keyboard('{End}{ArrowLeft>19/}FAKE');
+    await new Promise((resolve) => setTimeout(resolve, PROBE_DELAY_MS + 300));
+    expect(probes(calls)).toHaveLength(0);
+    await user.tab();
+    expect(
+      await within(dialog).findByText(
+        'Erkannt: ein einzelner Stream (MPEG-TS) mit einem Sender.',
+        {},
+        AFTER_PAUSE,
+      ),
+    ).toBeVisible();
+    expect(probes(calls)).toHaveLength(1);
+    expect(probes(calls)[0]?.body).toEqual({ address: 'https://anna:pw-FAKE@tv.example/live.ts' });
   });
 
   it('sends the reception slots of the collapsed section', async () => {
@@ -301,5 +329,20 @@ describe('the source dialog of live TV', () => {
     expect(screen.queryByText('Abgleich von Kabel verworfen')).toBeNull();
     const refreshes = calls.filter((call) => call.path === '/admin/live/sources/2/refresh');
     expect(refreshes.map((call) => call.body)).toEqual([{}, { force: true }]);
+  });
+});
+
+describe('hasLogin', () => {
+  it('finds a user and password before the host and a password parameter', () => {
+    expect(hasLogin('https://anna:pw@tv.example/live.ts')).toBe(true);
+    expect(hasLogin('http://panel.example/get.php?username=anna&password=pw')).toBe(true);
+    expect(hasLogin('http://panel.example/get.php?password=')).toBe(true);
+  });
+
+  it('leaves an address without a login to the check after a pause', () => {
+    expect(hasLogin('https://tv.example/live.ts')).toBe(false);
+    expect(hasLogin('https://tv.example/a@b.m3u')).toBe(false);
+    // Multicast's empty user before the group is no login.
+    expect(hasLogin('udp://@239.0.0.1:1234')).toBe(false);
   });
 });

@@ -75,6 +75,8 @@ describe('Xtream logins in the TV administration', () => {
     await user.type(within(dialog).getByRole('textbox', { name: /^Name/ }), 'Anbieter');
     const address = within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ });
     await user.type(address, `http://panel.example/get.php?username=user&password=${SECRET}`);
+    // An address with a password is checked once the focus leaves the field.
+    await user.tab();
     expect(await within(dialog).findByText('Xtream-Zugang erkannt', {}, AFTER_PAUSE)).toBeVisible();
     expect(
       within(dialog).getByText(/^Server http:\/\/panel\.example, Benutzer user\. /),
@@ -109,6 +111,8 @@ describe('Xtream logins in the TV administration', () => {
     const { user, dialog } = await openAdd();
     const address = within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ });
     await user.type(address, `http://panel.example/get.php?username=user&password=${SECRET}`);
+    // An address with a password is checked once the focus leaves the field.
+    await user.tab();
     await within(dialog).findByText('Xtream-Zugang erkannt', {}, AFTER_PAUSE);
     await user.click(within(dialog).getByRole('button', { name: 'Verwerfen' }));
     expect(within(dialog).queryByText('Xtream-Zugang erkannt')).toBeNull();

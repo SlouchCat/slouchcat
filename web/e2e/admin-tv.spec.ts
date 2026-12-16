@@ -380,14 +380,18 @@ test('an Xtream login from an address and from its three fields, the password wr
     const address = dialog.getByRole('textbox', { name: /^Adresse oder Datei/ });
     await expectFocusOn(page, address);
     await page.keyboard.type(`http://panel.example/get.php?username=user&password=${SECRET}`);
+    // An address with a password is checked once the focus leaves the field, never while typing.
+    await page.waitForTimeout(1_000);
+    await expect(dialog.getByText('Xtream-Zugang erkannt')).toHaveCount(0);
+    await page.keyboard.press('Tab');
 
-    // The proposal: server and user; the field is cleared and keeps the focus.
+    // The proposal: server and user; the field is cleared, the focus stays where Tab put it.
     await expect(dialog.getByText('Xtream-Zugang erkannt')).toBeVisible();
     await expect(
       dialog.getByText(/^Server http:\/\/panel\.example, Benutzer user\. /),
     ).toBeVisible();
     await expect(address).toHaveValue('');
-    await expectFocusOn(page, address);
+    await expectFocusOn(page, dialog.getByRole('button', { name: 'Datei wählen …' }));
     expect(await leaks(page, SECRET)).toBe(false);
 
     // «Hinzufügen» sends the address with asXtream; the server cannot reach the panel.
