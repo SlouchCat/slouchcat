@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -115,5 +116,70 @@ func TestConversionNewGenerationIsNoCrash(t *testing.T) {
 			t.Fatalf("after %d new generations: %d conversions, problem %q, %d processes", compat.MaxRestarts+1, running, pr, n)
 		}
 		orig.stop(t)
+	})
+}
+
+// feedBurst feeds every connection as a provider that sends its buffer at once: burst of stream
+// twenty times faster than real time, then in real time.
+func feedBurst(t *testing.T, e *env, burst time.Duration) {
+	ctx := t.Context()
+	go func() {
+		for {
+			select {
+			case w := <-e.pipe.conns:
+				go func() {
+					s := livetest.NewStream()
+					s.FrameSize = 8000
+					s.PMT.Streams[1].Type = livetest.TypeMP2
+					for {
+						if _, err := w.Write(s.Next()); err != nil {
+							return
+						}
+						d := s.FrameDur
+						if s.Time() < burst {
+							d /= 20
+						}
+						select {
+						case <-time.After(d):
+						case <-ctx.Done():
+							return
+						}
+					}
+				}()
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+}
+
+// TestConversionSurvivesTheStartBurst (5.5): a browser zaps to a cold channel whose provider sends
+// 12 s of stream at once: the ring is young when the conversion starts at its oldest access point,
+// and the burst fills more than the ring's span while ffmpeg starts. The ring keeps what the
+// conversion's input has not read yet (within its byte bound), so the input does not fall out of
+// it before the process read its first sound frame, and one process serves the browser.
+func TestConversionSurvivesTheStartBurst(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		start := func(ctx context.Context, in transcode.LiveCompatInput) (compat.Process, error) {
+			p, _ := run.start(ctx, in)
+			return &slowStartProc{echoProc: p.(*echoProc)}, nil //nolint:forcetypeassert // the fake runner starts echo processes
+		}
+		e := newEnv(t, false, WithCompat(start))
+		e.start()
+		feedBurst(t, e, 12*time.Second)
+		ch := e.insertChannels(model.LiveSourceList, 3, 1, 1)[0]
+		e.setFormats(`["h264","mp2"]`, ch)
+		viewer := viewerSession(1, 1, 10)
+		for i := range 4 {
+			w, err := e.hlsCall(viewer, ch, "tab-1", "index.m3u8")
+			if err != nil || w.Code != http.StatusOK || !segLine.MatchString(w.Body.String()) {
+				t.Fatalf("playlist %d: %d %v %q", i, w.Code, err, w.Body.String())
+			}
+			time.Sleep(time.Second)
+		}
+		if n := run.starts(); n != 1 {
+			t.Fatalf("%d processes: the input of the first fell out of the ring during the burst", n)
+		}
 	})
 }

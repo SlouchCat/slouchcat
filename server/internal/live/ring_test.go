@@ -200,3 +200,46 @@ func TestRingFeedStart(t *testing.T) {
 		t.Fatalf("the start point %d left the ring (tail %d) within feedMargin", sp, r.tail)
 	}
 }
+
+// TestRingKeepsWhatAFeedHasNotRead (5.5): the span does not trim what a conversion's input has not
+// read yet; the byte bound still wins, and an input of an older generation holds nothing.
+func TestRingKeepsWhatAFeedHasNotRead(t *testing.T) {
+	pkt := testPacket()
+	r := newRing()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.appendLocked(pkt, 0)
+	r.markRAPLocked(0, ts.RAPIDR, false)
+	v := &viewer{r: r, oldest: true}
+	v.feedPos.Store(r.raps[0].num)
+	r.feeds = map[*viewer]struct{}{v: {}}
+	for i := 1; i < 20_000; i++ { // 20 s at 1 ms per packet
+		r.appendLocked(pkt, time.Duration(i)*time.Millisecond)
+		if i%1000 == 0 {
+			r.markRAPLocked(0, ts.RAPIDR, false)
+		}
+	}
+	if r.tail != 0 {
+		t.Fatalf("tail %d: the span trimmed what the input has not read", r.tail)
+	}
+	r.newGenerationLocked()
+	for i := range 20_000 {
+		r.appendLocked(pkt, time.Duration(i)*time.Millisecond)
+		if i%1000 == 0 {
+			r.markRAPLocked(0, ts.RAPIDR, false)
+		}
+	}
+	if span := r.now - r.blocks[0].at; span > ringSpan {
+		t.Fatalf("the input of the old generation still holds the ring: span %v", span)
+	}
+	for r.head < 2*ringMaxBytes/ts.PacketSize {
+		r.appendLocked(pkt, 0)
+	}
+	v.feedPos.Store(r.tail)
+	for range 3 * blockPackets {
+		r.appendLocked(pkt, 0)
+	}
+	if r.sizeLocked() > ringMaxBytes {
+		t.Fatalf("the input held the ring beyond its byte bound: %d bytes", r.sizeLocked())
+	}
+}

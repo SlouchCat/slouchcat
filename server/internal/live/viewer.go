@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/ts"
@@ -64,7 +65,9 @@ type viewer struct {
 	closed   bool
 	byServer bool // the server ended the fetch (generation, overrun): the device comes back at once
 	oldest   bool // start at the oldest access point (the input of a conversion, 5.5), not the youngest
-	release  func(byServer bool)
+	// feedPos is the read pointer of an input of a conversion, for the ring's trimming (ring.feeds).
+	feedPos atomic.Uint64
+	release func(byServer bool)
 	// wait bounds the first waitStart instead of coldStartWait when it is not 0 (startWait: the
 	// lock time of the login comes on top).
 	wait time.Duration
@@ -83,11 +86,17 @@ func (v *viewer) waitStart(ctx context.Context) error {
 	}
 	t := time.NewTimer(budget)
 	defer t.Stop()
+	// The input of a conversion takes its start point and joins the ring's feeds in one write
+	// lock, so the ring trims nothing in between.
+	lock, unlock := v.r.mu.RLock, v.r.mu.RUnlock
+	if v.oldest {
+		lock, unlock = v.r.mu.Lock, v.r.mu.Unlock
+	}
 	for {
-		v.r.mu.RLock()
+		lock()
 		if v.r.ended {
 			err := v.r.err
-			v.r.mu.RUnlock()
+			unlock()
 			return err
 		}
 		v.gen = v.r.gen
@@ -97,9 +106,16 @@ func (v *viewer) waitStart(ctx context.Context) error {
 		}
 		if sp, ok := start(); ok {
 			v.pos, v.started = sp, true
+			if v.oldest {
+				v.feedPos.Store(sp)
+				if v.r.feeds == nil {
+					v.r.feeds = map[*viewer]struct{}{}
+				}
+				v.r.feeds[v] = struct{}{}
+			}
 		}
 		ch := v.r.changed
-		v.r.mu.RUnlock()
+		unlock()
 		if v.started {
 			return nil
 		}
@@ -151,6 +167,9 @@ func (v *viewer) read(ctx context.Context, p []byte) (n int, data bool, err erro
 		}
 		k, next := v.r.copyLocked(p[n:], v.pos)
 		v.pos = next
+		if v.oldest {
+			v.feedPos.Store(next)
+		}
 		n += k
 		ch := v.r.changed
 		v.r.mu.RUnlock()
@@ -197,6 +216,11 @@ func (v *viewer) close() {
 		return
 	}
 	v.closed = true
+	if v.oldest && v.started {
+		v.r.mu.Lock()
+		delete(v.r.feeds, v)
+		v.r.mu.Unlock()
+	}
 	if v.timer != nil {
 		v.timer.Stop()
 	}

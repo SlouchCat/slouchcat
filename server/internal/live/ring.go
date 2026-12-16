@@ -84,6 +84,10 @@ type ring struct {
 	// memory only, for the choice of the conversion's variant.
 	formats []string
 	scan    scan
+	// feeds are the inputs of conversions that started (5.5): the span does not trim what one of
+	// them has not read yet, so ffmpeg, which reads nothing while it starts, does not fall out of
+	// a ring that a provider fills faster than real time; the byte bound still wins.
+	feeds map[*viewer]struct{}
 }
 
 // scan is what a reception knows about the interlace of its picture (package 9, 21.3).
@@ -150,6 +154,12 @@ func (r *ring) trimSpanLocked() {
 		next := r.blocks[1].first
 		if len(r.raps) > 0 && r.raps[len(r.raps)-1].num < next {
 			return
+		}
+		for f := range r.feeds {
+			// A position below tail is of an older generation or already overrun.
+			if pos := f.feedPos.Load(); pos >= r.tail && pos < next {
+				return
+			}
 		}
 		r.dropFirstLocked()
 	}
