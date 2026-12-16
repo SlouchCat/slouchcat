@@ -1,8 +1,11 @@
-/* The filter column (facets with counts), the chips of the active filters and the pager. Used by
-   «Sender» and by the offer of a source. `ns` names the view (`sd`, `of`). */
+/* One filter component for «Sender» and for the source's list: search (several words, «-wort»),
+   facets with counts («oder» inside a facet, «und» between facets), chips of the active filters
+   with «Alle Filter zurücksetzen», and the windowed list (rows load while scrolling, as `DataTable
+   … virtual` with `pagedList` in the product; no page buttons). `ns` names the view (`sd`, `of`). */
 'use strict';
 
 const FACET_TOP = 8;
+const WINDOW = 100;
 
 function facetSummary(view, f) {
   const chosen = view.f[f.key] ?? [];
@@ -38,24 +41,26 @@ function facetBody(ns, view, res, f) {
     ${showAll && !fq && rest.length > FACET_TOP ? `<button type="button" class="lnk" data-act="${ns}-fall" data-facet="${f.key}" data-fid="${ns}-fall-${f.key}">Weniger zeigen</button>` : ''}`;
 }
 
-function facetColumn(ns, view, res, keys, { searchLabel = 'Suchen', searchHelp = '' } = {}) {
-  const active = keys.filter((k) => view.f[k]?.length).length + (view.q ? 1 : 0);
+/* `compact`: the facets open below a «Filter» button (a list pane, or any width below 1100 px);
+   otherwise they stand in a column beside the list. The search field is always visible. */
+function facetColumn(ns, view, res, keys, { searchLabel = 'Suchen', searchHelp = '', placeholder = '', compact = false } = {}) {
+  const active = keys.filter((k) => view.f[k]?.length).length;
   const open = view.narrowOpen;
-  return `<div class="fcol-toggle"><button type="button" class="btn secondary sm" aria-expanded="${open ? 'true' : 'false'}" aria-controls="${ns}-fcol" data-act="${ns}-narrow" data-fid="${ns}-narrow">${icon('filter', 16)}<span>Filter${active ? ` · ${active} aktiv` : ''}</span></button></div>
-  <aside class="${cls('fcol', open && 'is-open')}" id="${ns}-fcol" aria-label="Filter">
-    <div class="fld"><label for="${ns}-q">${searchLabel}</label>
-      <div class="inpw">${icon('search', 16)}<input id="${ns}-q" class="inp" type="search" value="${esc(view.q)}" data-input="${ns}-q" data-fid="${ns}-q" aria-describedby="${ns}-qh" autocomplete="off"></div>
-      <span class="hint" id="${ns}-qh">${searchHelp}</span></div>
-    ${keys.map((k) => {
-      const f = facet(k);
-      const has = (view.f[k] ?? []).length > 0;
-      return band(`${ns}-f-${k}`, esc(f.title), facetSummary(view, f), facetBody(ns, view, res, f), { open: has, cls: cls('fband', has && 'has-choice') });
-    }).join('')}
-  </aside>`;
+  const searchField = `<div class="fld fq"><label for="${ns}-q">${searchLabel}</label>
+      <div class="inpw">${icon('search', 16)}<input id="${ns}-q" class="inp" type="search" value="${esc(view.q)}" placeholder="${esc(placeholder)}" data-input="${ns}-q" data-fid="${ns}-q" aria-describedby="${ns}-qh" autocomplete="off"></div>
+      <span class="hint" id="${ns}-qh">${searchHelp}</span></div>`;
+  const toggle = `<button type="button" class="btn secondary ftog" aria-expanded="${open ? 'true' : 'false'}" aria-controls="${ns}-fcol" data-act="${ns}-narrow" data-fid="${ns}-narrow">${icon('filter', 16)}<span>Filter${active ? ` · ${active} aktiv` : ''}</span></button>`;
+  const bands = keys.map((k) => {
+    const f = facet(k);
+    const has = (view.f[k] ?? []).length > 0;
+    return band(`${ns}-f-${k}`, esc(f.title), facetSummary(view, f), facetBody(ns, view, res, f), { open: has, cls: cls('fband', has && 'has-choice') });
+  }).join('');
+  return `<div class="${cls('fbar', compact && 'compact')}">${searchField}${toggle}</div>
+  <aside class="${cls('fcol', compact && 'compact', open && 'is-open')}" id="${ns}-fcol" aria-label="Filter">${bands}</aside>`;
 }
 
-function chipsRow(ns, view, keys) {
-  const chips = [];
+function chipsRow(ns, view, keys, { extra = [] } = {}) {
+  const chips = [...extra];
   if (view.q) chips.push([`Suche: «${esc(view.q)}»`, 'q', '', `Suche «${view.q}» entfernen`]);
   for (const k of keys) {
     const f = facet(k);
@@ -67,25 +72,18 @@ function chipsRow(ns, view, keys) {
     <button type="button" class="lnk" data-act="${ns}-reset" data-fid="${ns}-reset">Alle Filter zurücksetzen</button></div>`;
 }
 
-function pager(ns, page, pages, size, total) {
-  if (total === 0) return '';
-  const from = (page - 1) * size + 1;
-  const to = Math.min(total, page * size);
-  return `<nav class="pager" aria-label="Seiten">
-    <span class="pinfo">${nf(from)}–${nf(to)} von ${nf(total)} · Seite ${nf(page)} von ${nf(pages)}</span>
-    <span class="pbtns">
-      ${btn('Erste', `${ns}-page`, { data: { to: 1 }, fid: `${ns}-p-first`, disabled: page <= 1, aria: 'Erste Seite' })}
-      ${btn('Zurück', `${ns}-page`, { data: { to: page - 1 }, fid: `${ns}-p-prev`, disabled: page <= 1, aria: 'Vorherige Seite' })}
-      ${btn('Weiter', `${ns}-page`, { data: { to: page + 1 }, fid: `${ns}-p-next`, disabled: page >= pages, aria: 'Nächste Seite' })}
-      ${btn('Letzte', `${ns}-page`, { data: { to: pages }, fid: `${ns}-p-last`, disabled: page >= pages, aria: 'Letzte Seite' })}
-    </span>
-    <label class="psize"><span>Pro Seite</span><select class="sel sm" data-change="${ns}-size" data-fid="${ns}-size">
-      ${[25, 50, 100, 200].map((n) => `<option value="${n}"${n === size ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
-  </nav>`;
+/* The windowed list: how many rows are loaded, and the line at its end that loads more. */
+function windowOf(view, total) {
+  view.shown = Math.min(Math.max(WINDOW, view.shown ?? WINDOW), Math.max(WINDOW, total));
+  return Math.min(view.shown, total);
+}
+function moreRow(ns, shownN, total) {
+  if (total <= WINDOW) return '';
+  if (shownN >= total) return `<p class="more done">Alle ${nf(total)} geladen.</p>`;
+  return `<p class="more" data-more="${ns}">${nf(shownN)} von ${nf(total)} geladen · weitere laden beim Scrollen</p>`;
 }
 
-/* Wires the shared filter actions of one view. `get()` returns the view object; `changed()` runs
-   after a filter change (selection reset, page 1). */
+/* Wires the shared filter actions of one view. `changed()` runs after a filter change. */
 function wireFilters(ns, get, changed) {
   INP[`${ns}-q`] = (v) => { get().q = v.trim(); changed(); };
   INP[`${ns}-fsearch`] = (v, el) => { const w = get(); w.fq = w.fq ?? {}; w.fq[el.dataset.facet] = v; render(); };
@@ -104,6 +102,7 @@ function wireFilters(ns, get, changed) {
   ACT[`${ns}-chip`] = (d) => {
     const w = get();
     if (d.facet === 'q') w.q = '';
+    else if (d.facet === 'only') w.only = null;
     else w.f[d.facet] = (w.f[d.facet] ?? []).filter((x) => x !== d.val);
     ui.fallbackFocus = `[data-fid="${ns}-reset"], [data-fid="${ns}-q"]`;
     changed();
@@ -111,12 +110,21 @@ function wireFilters(ns, get, changed) {
   ACT[`${ns}-reset`] = () => {
     const w = get();
     w.q = '';
+    w.only = null;
     for (const k of Object.keys(w.f)) w.f[k] = [];
     w.fq = {};
     ui.fallbackFocus = `[data-fid="${ns}-q"]`;
     changed();
   };
   ACT[`${ns}-narrow`] = () => { const w = get(); w.narrowOpen = !w.narrowOpen; render(); };
-  ACT[`${ns}-page`] = (d) => { get().page = Number(d.to); render(); document.querySelector(`[data-results="${ns}"]`)?.scrollIntoView({ block: 'start' }); };
-  CHG[`${ns}-size`] = (v) => { const w = get(); w.size = Number(v); w.page = 1; render(); };
+  ACT[`${ns}-more`] = () => { const w = get(); w.shown = (w.shown ?? WINDOW) + WINDOW; soon(); };
+}
+
+/* Rows load while the end of a list comes into view (and when the arrow keys reach it). */
+const moreObserver = new IntersectionObserver((entries) => {
+  for (const e of entries) if (e.isIntersecting) ACT[`${e.target.dataset.more}-more`]?.();
+}, { rootMargin: '0px 0px 300px 0px' });
+function watchMore() {
+  moreObserver.disconnect();
+  document.querySelectorAll('[data-more]').forEach((el) => moreObserver.observe(el));
 }

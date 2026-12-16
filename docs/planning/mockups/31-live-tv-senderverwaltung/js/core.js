@@ -38,6 +38,7 @@ const ICONS = {
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
   home: '<path d="M4 11l8-7 8 7v9H4z"/>',
+  back: '<path d="M15 6l-6 6 6 6"/>',
 };
 const icon = (n, s = 18) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true" fill="none">${ICONS[n] ?? ''}</svg>`;
 
@@ -95,17 +96,27 @@ function render() {
   document.querySelectorAll('input[data-mixed="1"]').forEach((el) => { el.indeterminate = true; });
   if (typeof drawChrome === 'function') drawChrome();
   if (typeof afterRender === 'function') afterRender();
-  if (fid) {
-    const el = document.querySelector(`[data-fid="${CSS.escape(fid)}"]`);
-    if (el) {
-      el.focus({ preventScroll: true });
-      if (caret && 'setSelectionRange' in el) { try { el.setSelectionRange(caret[0], caret[1]); } catch { /* not a text field */ } }
-    } else if (ui.fallbackFocus) {
-      document.querySelector(ui.fallbackFocus)?.focus({ preventScroll: true });
-    }
-  }
+  const el = fid ? document.querySelector(`[data-fid="${CSS.escape(fid)}"]`) : null;
+  if (el && !ui.fallbackFocus) {
+    el.focus({ preventScroll: true });
+    if (caret && 'setSelectionRange' in el) { try { el.setSelectionRange(caret[0], caret[1]); } catch { /* not a text field */ } }
+  } else if (ui.fallbackFocus && !dlg.open) {
+    const fb = document.querySelector(ui.fallbackFocus);
+    if (fb) { fb.focus({ preventScroll: true }); fb.scrollIntoView({ block: 'nearest' }); } else el?.focus({ preventScroll: true });
+  } else if (el) el.focus({ preventScroll: true });
   ui.fallbackFocus = null;
   if (dlg.open) drawDialog();
+  stickyPad();
+  if (typeof watchMore === 'function') watchMore();
+}
+/* Focus must not hide under what sticks at the top (WCAG 2.4.11): the page's scroll padding grows
+   by the height of a sticky bulk bar or bar of the draft. */
+function stickyPad() {
+  const bars = [...document.querySelectorAll('.bulk, .applybar.has')];
+  const top = bars.find((el) => getComputedStyle(el).position === 'sticky');
+  const bottom = bars.find((el) => getComputedStyle(el).position === 'fixed');
+  document.documentElement.style.setProperty('--sticky-h', `${top ? top.offsetHeight + 8 : 0}px`);
+  document.documentElement.style.setProperty('--sticky-bh', `${bottom ? bottom.offsetHeight + 16 : 0}px`);
 }
 function soon() {
   if (renderQueued) return;
@@ -196,6 +207,7 @@ dlg.setAttribute('aria-labelledby', 'dlg-title');
 let dlgState = null;
 function openDialog(name, props = {}) {
   dlgState = { name, props, opener: document.activeElement?.dataset?.fid ?? null };
+  ui.cx = {};
   drawDialog();
   if (!dlg.open) dlg.showModal();
   const first = dlg.querySelector('[autofocus], input, select, textarea, button:not(.dlgx)');
@@ -222,10 +234,106 @@ function closeDialog() {
   dlgState = null;
   if (dlg.open) dlg.close();
   render();
-  if (opener) document.querySelector(`[data-fid="${CSS.escape(opener)}"]`)?.focus();
+  const o = opener ? document.querySelector(`[data-fid="${CSS.escape(opener)}"]`) : null;
+  if (o) { o.focus({ preventScroll: true }); o.scrollIntoView({ block: 'nearest' }); }
 }
-dlg.addEventListener('close', () => { if (dlgState) { dlgState = null; render(); } });
+dlg.addEventListener('close', () => {
+  if (!dlgState) return;
+  const o = dlgState.opener;
+  dlgState = null;
+  render();
+  if (o) document.querySelector(`[data-fid="${CSS.escape(o)}"]`)?.focus();
+});
 ACT.closeDialog = () => closeDialog();
+
+/* ---------- the group picker: a searchable combobox (ComboBox of react-aria-components in the
+   product). Type to filter, arrows move, Enter picks, Escape closes the list (not the dialog).
+   Value: '' | 'none' | 'new:<name>' | '<group id>'. «Neue Gruppe …» is always an entry. ---------- */
+const CX = {};
+ui.cx = {};
+function cxLabel(v) {
+  if (!v) return '';
+  if (v === 'none') return 'Keine Gruppe (nur in «Alle»)';
+  if (v.startsWith('new:')) return `Neue Gruppe «${v.slice(4)}»`;
+  return S.vgroups.find((g) => String(g.id) === v)?.name ?? '';
+}
+function groupCombo(id, value, { label, onPick, none = true, suggest = '', only = null, hint = '' }) {
+  CX[id] = onPick;
+  const st = ui.cx[id] ?? (ui.cx[id] = { q: cxLabel(value), open: false, active: 0 });
+  if (!st.open && st.q !== cxLabel(value)) st.q = cxLabel(value);
+  const typed = st.q.trim();
+  const showAll = !typed || typed === cxLabel(value);
+  const pool = (only ?? S.vgroups).slice().sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const hits = showAll ? pool : pool.filter((g) => g.name.toLowerCase().includes(typed.toLowerCase()));
+  const exact = pool.some((g) => g.name.toLowerCase() === typed.toLowerCase());
+  const opts = [];
+  if (!only) {
+    if (!showAll && typed && !exact) opts.push([`new:${typed}`, `Neue Gruppe «${esc(typed)}»`]);
+    else if (suggest && !pool.some((g) => g.name.toLowerCase() === suggest.toLowerCase())) opts.push([`new:${suggest}`, `Neue Gruppe «${esc(suggest)}»`]);
+    if (showAll || !typed) opts.push(['newask', 'Neue Gruppe … <span class="muted">(Namen tippen)</span>']);
+  }
+  if (none) opts.push(['none', 'Keine Gruppe (nur in «Alle»)']);
+  const shownHits = hits.slice(0, 8);
+  for (const g of shownHits) opts.push([String(g.id), `${esc(g.name)}${g.hidden ? ' <span class="muted">(ausgeblendet)</span>' : ''}`]);
+  st.active = Math.min(st.active, Math.max(0, opts.length - 1));
+  st.opts = opts.map((o) => o[0]);
+  const lid = `cx-${id}-list`;
+  return `<div class="combo" data-combo="${esc(id)}">
+    <label for="cx-${esc(id)}">${label}</label>
+    <div class="cxw"><input id="cx-${esc(id)}" class="inp" role="combobox" aria-autocomplete="list" aria-expanded="${st.open}" aria-controls="${lid}"${st.open && opts.length ? ` aria-activedescendant="${lid}-${st.active}"` : ''} value="${esc(st.q)}" data-input="cx" data-cx="${esc(id)}" data-delay="0" data-fid="cx-${esc(id)}" autocomplete="off" placeholder="Gruppe suchen oder neuen Namen tippen">
+      <button type="button" class="cxt" tabindex="-1" aria-label="Alle Gruppen zeigen" data-act="cx-toggle" data-cx="${esc(id)}">${icon('down', 16)}</button></div>
+    <ul class="cxl" id="${lid}" role="listbox" aria-label="${label}"${st.open ? '' : ' hidden'}>${opts.map(([v, t], i) => `<li id="${lid}-${i}" role="option" aria-selected="${v === value}" class="${cls(i === st.active && 'is-active', v === value && 'is-chosen')}" data-act="cx-pick" data-cx="${esc(id)}" data-v="${esc(v)}">${t}</li>`).join('')}
+      ${hits.length > shownHits.length ? `<li class="cxmore" role="presentation">${nf(hits.length - shownHits.length)} weitere; tippe weiter.</li>` : ''}</ul>
+    ${hint ? `<span class="hint">${hint}</span>` : ''}</div>`;
+}
+const cxRedraw = () => (dlg.open ? drawDialog() : render());
+function cxPick(id, v) {
+  const st = ui.cx[id];
+  if (v === 'newask') { st.q = ''; st.open = true; st.active = 0; cxRedraw(); say('Tippe den Namen der neuen Gruppe.'); return; }
+  st.open = false;
+  CX[id]?.(v);
+  st.q = cxLabel(v);
+  cxRedraw();
+}
+INP.cx = (v, el) => { const st = ui.cx[el.dataset.cx]; st.q = v; st.open = true; st.active = 0; cxRedraw(); };
+ACT['cx-pick'] = (d) => { cxPick(d.cx, d.v); document.querySelector(`[data-fid="cx-${CSS.escape(d.cx)}"]`)?.focus(); };
+ACT['cx-toggle'] = (d) => { const st = ui.cx[d.cx]; st.open = !st.open; cxRedraw(); document.querySelector(`[data-fid="cx-${CSS.escape(d.cx)}"]`)?.focus(); };
+document.addEventListener('keydown', (ev) => {
+  const el = ev.target;
+  if (el.getAttribute?.('role') !== 'combobox') return;
+  const st = ui.cx[el.dataset.cx];
+  if (!st) return;
+  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+    ev.preventDefault();
+    if (!st.open) { st.open = true; st.active = 0; } else st.active = Math.max(0, Math.min(st.opts.length - 1, st.active + (ev.key === 'ArrowDown' ? 1 : -1)));
+    cxRedraw();
+  } else if (ev.key === 'Enter' && st.open) {
+    ev.preventDefault();
+    if (st.opts[st.active]) cxPick(el.dataset.cx, st.opts[st.active]);
+  } else if (ev.key === 'Escape' && st.open) {
+    ev.preventDefault(); ev.stopPropagation();
+    st.open = false; cxRedraw();
+  }
+}, true);
+document.addEventListener('mousedown', (ev) => { if (ev.target.closest?.('.cxl, .cxt')) ev.preventDefault(); });
+/* Entering a closed picker selects its text, so typing replaces the chosen group's name. */
+document.addEventListener('focusin', (ev) => {
+  const el = ev.target;
+  if (el.getAttribute?.('role') !== 'combobox') return;
+  const st = ui.cx[el.dataset.cx];
+  if (st && !st.open) el.select();
+});
+document.addEventListener('focusout', (ev) => {
+  const box = ev.target.closest?.('[data-combo]');
+  if (!box) return;
+  setTimeout(() => {
+    const id = box.dataset.combo;
+    const live = document.querySelector(`[data-combo="${CSS.escape(id)}"]`);
+    if (live && live.contains(document.activeElement)) return;
+    const st = ui.cx[id];
+    if (st?.open) { st.open = false; cxRedraw(); }
+  }, 0);
+});
 
 /* ---------- status line and toasts ---------- */
 function toast(html, tone = '') {

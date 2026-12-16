@@ -1,9 +1,8 @@
-/* The frame: the mockup bar (screens, Variante A/B, Datenstand), the administration's header and
-   side navigation, the page «Fernsehen» with its area tabs, the routes and the start. */
+/* The frame: the mockup bar (screens, Datenstand, reset), the administration's header and side
+   navigation, the page «Fernsehen» with its area tabs and lasting messages, the routes, the start. */
 'use strict';
 
 S = freshState('heute');
-S.variant = 'A';
 
 function say(text) {
   const el = document.getElementById('status');
@@ -22,11 +21,12 @@ function tvPage(tab, content, { crumb = '' } = {}) {
   const counts = { sender: nf(nMine), gruppen: nf(S.vgroups.length) };
   return `<div class="page">
     <header class="phead">
-      <h1 id="page-title" tabindex="-1">Fernsehen</h1>
+      <h1 id="page-title" tabindex="-1" data-fid="page-title">Fernsehen</h1>
       <p class="intro">Quellen, Sender, Gruppen und Programmdaten für alle Profile.</p>
     </header>
     <nav class="tabs" aria-label="Bereiche von Fernsehen"><ul>${TABS.map(([k, t, h]) => `<li><a href="${h}" class="tab" data-fid="tab-${k}"${k === tab ? ' aria-current="page"' : ''}>${t}${counts[k] ? `<span class="count">${counts[k]}</span>` : ''}${k === 'programm' && sugg ? `<span class="pill warn">${nf(sugg)}</span>` : ''}</a></li>`).join('')}</ul></nav>
     ${crumb}
+    ${alertsBox()}
     <div class="tabbody">${content}</div>
   </div>`;
 }
@@ -34,64 +34,54 @@ function tvPage(tab, content, { crumb = '' } = {}) {
 ROUTES.push(
   [/^\/sender$/, () => tvPage('sender', senderPage())],
   [/^\/quellen$/, () => tvPage('quellen', quellenPage())],
-  [/^\/angebot\/(\w+)$/, (m) => (S.offers[m[1]] ? tvPage('quellen', angebotPage(m[1]), {
-    crumb: `<p class="crumb"><a href="#/quellen" data-fid="crumb">Quellen</a> <span aria-hidden="true">›</span> Angebot</p>`,
+  [/^\/liste\/(\w+)$/, (m) => (S.offers[m[1]] ? tvPage('quellen', listPage(m[1]), {
+    crumb: `<p class="crumb"><a href="#/quellen" data-fid="crumb">Quellen</a> <span aria-hidden="true">›</span> Senderliste</p>`,
   }) : tvPage('quellen', quellenPage()))],
-  [/^\/erste-wahl$/, () => {
+  [/^\/neu-(gross|klein)$/, (m) => {
     setTimeout(() => {
       history.replaceState(null, '', '#/quellen');
       drawChrome();
-      if (S.sources.some((s) => s.id === 'sued')) { toast('«Anbieter Süd» ist schon hinzugefügt. «Mockup zurücksetzen» stellt den Anfang wieder her.'); go('#/angebot/sued'); }
-      else if (!dlg.open) ACT.addSource();
+      const id = m[1] === 'gross' ? 'sued' : 'gast';
+      if (S.sources.some((s) => s.id === id)) { notify('warn', 'Diese Quelle gibt es im Mockup schon.', '«Mockup zurücksetzen» oben stellt den Anfang wieder her.'); render(); }
+      else if (!dlg.open) (m[1] === 'gross' ? ACT.addBig : ACT.addSmallSrc)();
     }, 0);
     return tvPage('quellen', quellenPage());
   }],
   [/^\/gruppen$/, () => tvPage('gruppen', gruppenPage())],
   [/^\/programmdaten$/, () => tvPage('programm', programmPage())],
-  [/^\/uebersicht$/, () => tvPage('uebersicht', `${prepStrip()}<section class="card"><p>Die Übersicht bleibt, wie sie gebaut ist (Zustand der Quellen, Zuschauer, Probleme). Neu ist nur der Hinweis «Unterwegs» oben, wenn der Server für übernommene Sender noch Logos oder Programmdaten holt.</p></section>`)],
+  [/^\/uebersicht$/, () => tvPage('uebersicht', `${prepStrip()}<section class="card"><p>Die Übersicht bleibt, wie sie gebaut ist (Zustand der Quellen, Zuschauer, Probleme). Neu ist nur der Hinweis «Unterwegs» oben, wenn der Server für Sender, die neu im Angebot sind, noch Logos oder Programmdaten holt.</p></section>`)],
   [/^\/einstellungen$/, () => tvPage('einstellungen', '<section class="card"><p>Die Einstellungen bleiben, wie sie gebaut sind. Nicht Teil dieses Mockups.</p></section>')],
 );
 
 /* ---------- mockup bar, header, side navigation ---------- */
 function drawChrome() {
   const h = location.hash || '#/sender';
-  const screens = [['#/quellen', 'Quellen'], ['#/angebot/nord', 'Angebot'], ['#/erste-wahl', 'Erste Wahl'], ['#/sender', 'Sender'], ['#/gruppen', 'Gruppen'], ['#/programmdaten', 'Programmdaten']];
-  document.getElementById('mb-screens').innerHTML = screens.map(([href, t]) => `<a href="${href}" class="mbl" data-fid="mb-${t}"${h === href || (href === '#/angebot/nord' && h.startsWith('#/angebot')) ? ' aria-current="page"' : ''}>${t}</a>`).join('');
-  document.getElementById('mb-variant').innerHTML = ['A', 'B'].map((v) => `<button type="button" aria-pressed="${S.variant === v}" data-act="mbVariant" data-v="${v}" data-fid="mb-v-${v}">Variante ${v}${v === 'A' ? ' (Empfehlung)' : ''}</button>`).join('');
-  document.getElementById('mb-stand').innerHTML = [['heute', 'Heute: alles hereingekommen'], ['auf', 'Mit Angebot: aufgeräumt']].map(([v, t]) => `<button type="button" aria-pressed="${S.stand === v}" data-act="mbStand" data-v="${v}" data-fid="mb-s-${v}">${t}</button>`).join('');
+  const screens = [['#/quellen', 'Quellen'], ['#/liste/nord', 'Senderliste'], ['#/neu-gross', 'Neue Quelle: gross'], ['#/neu-klein', 'Neue Quelle: klein'], ['#/sender', 'Sender'], ['#/gruppen', 'Gruppen'], ['#/programmdaten', 'Programmdaten']];
+  document.getElementById('mb-screens').innerHTML = screens.map(([href, t]) => `<a href="${href}" class="mbl" data-fid="mb-${t}"${h === href || (href === '#/liste/nord' && h.startsWith('#/liste')) ? ' aria-current="page"' : ''}>${t}</a>`).join('');
+  document.getElementById('mb-stand').innerHTML = [['heute', 'Heute: alles hereingekommen'], ['auf', 'Mit Senderliste: aufgeräumt']].map(([v, t]) => `<button type="button" aria-pressed="${S.stand === v}" data-act="mbStand" data-v="${v}" data-fid="mb-s-${v}">${t}</button>`).join('');
 }
 function afterRender() { applyRove(); }
 
-ACT.mbVariant = (d) => {
-  S.variant = d.v;
-  render();
-  toast(`Variante ${d.v}: ${d.v === 'A' ? 'Nach dem Hinzufügen öffnet sich das Angebot der neuen Quelle.' : 'Die erste Wahl steht als zweiter Schritt im Dialog «Quelle hinzufügen».'} Zum Ausprobieren: «Erste Wahl».`);
-};
 ACT.mbStand = (d) => {
-  const v = S.variant;
   S = freshState(d.v);
-  S.variant = v;
   resetUi();
   render();
-  say(d.v === 'heute' ? 'Datenstand: heute, alles hereingekommen.' : 'Datenstand: mit Angebot, aufgeräumt.');
+  say(d.v === 'heute' ? 'Datenstand: heute, alles hereingekommen.' : 'Datenstand: mit Senderliste, aufgeräumt.');
 };
 ACT.mbReset = () => {
-  const v = S.variant;
-  const st = S.stand;
-  S = freshState(st);
-  S.variant = v;
+  S = freshState(S.stand);
   resetUi();
   render();
   toast('Mockup zurückgesetzt.');
 };
 function resetUi() {
-  ui.sd = { q: '', f: {}, fq: {}, fall: {}, page: 1, size: 50, sort: 'number', sel: newSel(), narrowOpen: false, lastIdx: null };
+  ui.sd = sdFresh();
   ui.of = ofFresh('nord');
-  ui.gr = { q: '', origin: '', show: 'all', page: 1, size: 50, sel: newSel() };
+  ui.gr = grFresh();
   ui.open = {};
   ui.rove = {};
-  suedPreview = null;
-  filterCache = { key: '', res: null };
+  ui.cx = {};
+  filterCache.clear();
 }
 ACT.navToggle = (d, el) => {
   const nav = document.getElementById('sidenav');
@@ -104,8 +94,7 @@ document.body.insertAdjacentHTML('afterbegin', `
 <div id="mockbar">
   <div class="mbt"><span class="mk">Mockup</span><b>Senderverwaltung für grosse Quellen</b><span class="mbs">Konzept 31 · erfundene Daten · <a href="NOTIZEN.md">Notizen</a></span></div>
   <nav class="mbrow" aria-label="Bildschirme des Mockups"><span class="mbl-lab">Bildschirm</span><span id="mb-screens" class="mbls"></span></nav>
-  <div class="mbrow"><span class="mbl-lab">Erste Wahl</span><span class="seg mbseg" id="mb-variant" role="group" aria-label="Variante der ersten Wahl"></span>
-    <span class="mbl-lab">Datenstand</span><span class="seg mbseg" id="mb-stand" role="group" aria-label="Datenstand"></span>
+  <div class="mbrow"><span class="mbl-lab">Datenstand</span><span class="seg mbseg" id="mb-stand" role="group" aria-label="Datenstand"></span>
     <button type="button" class="btn ghost sm" data-act="mbReset" data-fid="mb-reset">Mockup zurücksetzen</button></div>
 </div>
 <div class="app">

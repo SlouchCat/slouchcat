@@ -21,7 +21,7 @@ const CATS = [
   'Religion', 'Spielfilm', 'UHD', 'Radio',
 ];
 const BASES = {
-  Sport: ['Sport Eins', 'Sport Zwei', 'Sport Arena', 'Sport Live', 'Rennbahn', 'Ring Kanal', 'Golf Grün'],
+  Sport: ['Sportblick', 'Sportfeld', 'Sport Arena', 'Sport Live', 'Rennbahn', 'Ring Kanal', 'Golf Grün'],
   Fussball: ['Fussball Live', 'Ballkanal', 'Tor TV', 'Stadion Eins'],
   'Sport Extra': ['Sport Extra', 'Arena Plus', 'Sport Live'],
   Tennis: ['Tennis Arena', 'Sandplatz TV'],
@@ -29,21 +29,21 @@ const BASES = {
   Kino: ['Kino 1', 'Kino 2', 'Kino 3', 'Klassik Kino', 'Filmpalast', 'Abendfilm'],
   'Kino Premiere': ['Kino Premiere', 'Filmpalast Plus'],
   Spielfilm: ['Abendfilm', 'Spielfilm Plus', 'Kino 3'],
-  Nachrichten: ['Nachrichten Plus', 'Welt Aktuell', 'Tagesblick', 'Info Kanal'],
+  Nachrichten: ['Nachrichten Plus', 'Tagesecho', 'Tagesblick', 'Info Kanal'],
   Wetter: ['Wetter Jetzt', 'Wetterblick'],
-  Doku: ['Welt Doku', 'Geschichte TV', 'Doku Plus'],
+  Doku: ['Erdkunde TV', 'Geschichte TV', 'Doku Plus'],
   Natur: ['Natur Kanal', 'Tierwelt', 'Seeblick TV'],
   Wissen: ['Wissen Plus', 'Labor TV'],
   Reise: ['Reise Kanal', 'Fernweh TV'],
-  Kinder: ['Kinderland', 'Trickfilm', 'Junior Kanal', 'Kleine Welt'],
+  Kinder: ['Kinderland', 'Trickfilm', 'Spielwiese', 'Kleine Welt'],
   Familie: ['Familien TV', 'Sonntag TV'],
-  Musik: ['Musikbox', 'Hitkanal', 'Tanzfläche'],
+  Musik: ['Klangkiste', 'Hitkanal', 'Tanzfläche'],
   Klassik: ['Klassik TV', 'Konzertsaal'],
   Radio: ['Radio Bild Eins', 'Radio Bild Zwei'],
   Unterhaltung: ['Abenteuer TV', 'Show Kanal', 'Quiz Kanal', 'Abend Eins'],
   Komödie: ['Komödie TV', 'Lachkanal'],
   Serien: ['Serienwelt', 'Serien Plus', 'Folge Eins'],
-  Krimi: ['Krimi Kanal', 'Tatort Plus'],
+  Krimi: ['Krimi Kanal', 'Fallakte TV'],
   Regional: ['Regional Nord', 'Regional Süd', 'Regional West', 'Bergkanal'],
   Lokal: ['Stadt TV', 'Seeblick TV', 'Talkanal'],
   Kochen: ['Koch Kanal', 'Pfanne TV'],
@@ -123,7 +123,7 @@ function buildOffer(src, spec) {
         epgId: g.alpine ? `alpin${k + 1}.ch` : r() < 0.58 ? `${name.toLowerCase().replace(/[^a-z0-9]+/g, '')}.${(g.code || 'xx').toLowerCase()}` : '',
         alpine: !!g.alpine,
         taken: false, enabled: true, keepWarm: false, missing: false, unplayable: false,
-        number: null, vgroups: [], logo: 'fehlt', guide: 'none', guideSrc: null, watched: '',
+        number: null, vgroups: [], logo: 'fehlt', guide: 'none', guideSrc: null, watched: '', isNew: false,
       };
       channels.push(ch);
       sg.channels.push(ch);
@@ -161,6 +161,11 @@ const SPECS = {
   },
 };
 
+/* The states of a mapping as the product names them (concept 13.3, item 5). */
+function guideOf(x) {
+  return x < 0.62 ? 'id' : x < 0.78 ? 'name' : x < 0.88 ? 'manual' : x < 0.93 ? 'stale' : 'suggest';
+}
+
 /* Kabel Haus: a small M3U list (multicast in the home network), already tidy. */
 function buildKabel(src) {
   const groups = ['Schweiz', 'Deutschland', 'Österreich', 'Frankreich', 'Italien', 'Sport', 'Kinder',
@@ -185,7 +190,7 @@ function buildKabel(src) {
         id: 1000 + channels.length, src: src.id, sg: sg.id, name, own: '', prefix: '', quality: q, backup: false,
         srcLogo: true, epgId: `k${channels.length}`, alpine: false, taken: true, enabled: true, keepWarm: false,
         missing: false, unplayable: false, number: channels.length + 1, vgroups: [], logo: 'da',
-        guide: r() < 0.82 ? 'auto' : r() < 0.5 ? 'manual' : 'suggest', guideSrc: 'pk', watched: '',
+        guide: guideOf(r()), guideSrc: 'pk', watched: '', isNew: false,
       };
       channels.push(ch);
       sg.channels.push(ch);
@@ -223,13 +228,14 @@ function freshState(stand) {
   ['DE: Wintersport', 'CH: Eishockey', 'UK | Event Extra'].forEach((n, i) => {
     const g = nord.sgroups[nord.sgroups.length - 1 - i];
     g.name = n; g.isNew = true; g.prefix = n.slice(0, 2);
+    g.channels.forEach((c) => { c.isNew = true; });
   });
   void ng;
   const kabel = buildKabel(S.sources[1]);
   const strom = { sgroups: [{ id: 'strom:0', src: 'strom', idx: 0, name: '–', prefix: '', follow: true, isNew: false, channels: [] }], channels: [] };
   const sc = { id: 900, src: 'strom', sg: 'strom:0', name: 'Stadt TV Live', own: '', prefix: '', quality: '', backup: false,
     srcLogo: true, epgId: 'stadt', alpine: false, taken: true, enabled: true, keepWarm: false, missing: false, unplayable: false,
-    number: 199, vgroups: [], logo: 'da', guide: 'manual', guideSrc: 'pk', watched: '' };
+    number: 199, vgroups: [], logo: 'da', guide: 'manual', guideSrc: 'pk', watched: '', isNew: false };
   strom.channels.push(sc);
   strom.sgroups[0].channels.push(sc);
   S.offers = { nord, kabel, strom };
@@ -244,11 +250,12 @@ function freshState(stand) {
   // Kabel Haus: its groups became viewer groups (12, tidy).
   for (const sg of kabel.sgroups) {
     const g = vg(sg.name, 'kabel');
+    g.fromSg = sg.id;
     for (const c of sg.channels) c.vgroups.push(g.id);
   }
   const fam = vg('Familie', null);
   kabel.channels.filter((c) => /Kinderland|Familien|Natur/.test(c.name)).slice(0, 6).forEach((c) => c.vgroups.push(fam.id));
-  kabel.channels.filter((c) => /Sport Eins|Sport Zwei|Arena/.test(c.name)).slice(0, 3).forEach((c) => { c.keepWarm = true; });
+  kabel.channels.filter((c) => /Sportblick|Sportfeld|Arena/.test(c.name)).slice(0, 3).forEach((c) => { c.keepWarm = true; });
   kabel.channels[4].watched = 'Lena (Wohnzimmer)';
   kabel.channels[30].watched = 'Noah (Handy)';
 
@@ -259,7 +266,8 @@ function freshState(stand) {
       c.taken = true;
       c.number = 1000 + i;
       c.logo = c.srcLogo ? (i < 9912 ? 'da' : 'kommt') : 'fehlt';
-      c.guide = c.epgId ? (r() < 0.62 ? 'auto' : 'suggest') : 'none';
+      const x = r();
+      c.guide = c.epgId ? (x < 0.5 ? 'id' : x < 0.6 ? 'name' : x < 0.63 ? 'stale' : 'suggest') : 'none';
       c.guideSrc = c.guide === 'none' ? null : 'pn';
       if (c.alpine) { c.guide = 'none'; c.guideSrc = null; }
     });
@@ -267,10 +275,11 @@ function freshState(stand) {
       if (sg.isNew) continue;
       sg.follow = true;
       const g = vg(sg.name, 'nord', /^(TR|AR|PL): (Shopping|Religion|Radio)/.test(sg.name));
+      g.fromSg = sg.id;
       for (const c of sg.channels) c.vgroups.push(g.id);
     }
     for (const sg of nord.sgroups.filter((g) => g.isNew)) for (const c of sg.channels) { c.taken = false; c.number = null; }
-    nord.channels.filter((_, i) => i % 991 === 17).forEach((c) => { c.missing = true; });
+    nord.channels.filter((_, i) => i % 991 === 17).forEach((c, k) => { c.missing = true; c.missingDays = 3 + (k % 9); });
     nord.channels.filter((_, i) => i % 1777 === 40).forEach((c) => { c.unplayable = true; });
     nord.channels[812].watched = 'Lena (Wohnzimmer)';
     S.guideSources[0].programmes = 61208;
@@ -278,8 +287,21 @@ function freshState(stand) {
   } else {
     tidyNord(S, vg);
   }
+  // The last scheduled sync of Anbieter Nord: its result stands on the source until dismissed.
+  const nNew = nord.channels.filter((c) => c.isNew).length;
+  const partNew = nord.channels.filter((c) => c.isNew && !sgOf(S, c).isNew).length;
+  S.sources[0].sync = {
+    when: 'heute, 03:00', auto: true, tone: 'info',
+    parts: [
+      `${nf(nord.sgroups.filter((g) => g.isNew).length)} neue Gruppen mit ${nf(nNew - partNew)} Sendern, nur in der Senderliste`,
+      ...(partNew ? [`${nf(partNew)} neue Sender in teils gewählten Gruppen, nur in der Senderliste`] : []),
+      `${nf(nord.channels.filter((c) => c.missing).length)} Sender fehlen in der Quelle`,
+    ],
+  };
+  S.alerts = [];
   return S;
 }
+const sgOf = (S, c) => S.offers[c.src].sgroups[Number(c.sg.split(':')[1])];
 
 /* «Mit Angebot»: from Anbieter Nord only «CH: Sport Alpin» (whole group, follows) and three single channels. */
 function tidyNord(S, vg) {
@@ -287,20 +309,23 @@ function tidyNord(S, vg) {
   const alp = nord.sgroups.find((g) => g.name === 'CH: Sport Alpin');
   alp.follow = true;
   const ga = vg('Sport Alpin', 'nord');
+  ga.fromSg = alp.id;
   const aus = vg('Ausland', null);
   let n = 201;
-  const guides = ['auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'suggest', 'auto', 'none', 'auto', 'suggest'];
+  const guides = ['id', 'id', 'id', 'name', 'id', 'id', 'suggest', 'id', 'none', 'stale', 'suggest'];
   alp.channels.forEach((c, i) => {
     c.taken = true; c.number = n++; c.vgroups.push(ga.id); c.logo = c.srcLogo ? 'da' : 'fehlt';
     c.guide = guides[i]; c.guideSrc = c.guide === 'none' ? null : 'ps';
   });
-  const singles = ['DE: Kino 3 HD', 'UK | Regional Nord HD', 'FR: Welt Doku FHD'];
+  const singles = ['DE: Kino 3 HD', 'UK | Regional Nord HD', 'FR: Erdkunde TV FHD'];
   for (const s of singles) {
     const c = nord.channels.find((x) => x.name === s) ?? nord.channels.find((x) => x.name.startsWith(s.replace(/ (HD|FHD)$/, '')));
     if (!c) continue;
     c.taken = true; c.number = n++; c.vgroups.push(aus.id); c.logo = c.srcLogo ? 'da' : 'fehlt';
-    c.guide = c.epgId ? 'auto' : 'none'; c.guideSrc = c.epgId ? 'pn' : null;
+    c.guide = c.epgId ? 'id' : 'none'; c.guideSrc = c.epgId ? 'pn' : null;
   }
+  const kino = nord.channels.find((x) => x.name.startsWith('DE: Kino 3'));
+  if (kino) sgOf(S, kino).channels.filter((x) => !x.taken).slice(-2).forEach((x) => { x.isNew = true; });
   S.guideSources[0].programmes = 412;
   S.guideSources[2].state = 'ok';
   S.guideSources[2].last = 'heute, 06:22';
@@ -317,5 +342,31 @@ function addSued(S) {
   S.offers.sued = offer;
   for (const c of offer.channels) { S.channels.push(c); S.byId.set(c.id, c); }
   S.guideSources.push({ id: 'pd', name: 'Programm Süd', origin: 'Aus «Anbieter Süd»', channels: 7120, programmes: 0, state: 'never', last: '', pct: 0, error: '' });
+  return src;
+}
+
+/* Kabel Gast: a small, tidy M3U list (38 channels in 4 groups). Added in «Neue Quelle: klein». */
+function addSmall(S) {
+  const src = { id: 'gast', name: 'Kabel Gast', kind: 'list', origin: 'Adresse kabel-gast.example/liste.m3u', slots: 2, state: 'ok', lastSync: 'gerade eben', newGroups: 0, fresh: true };
+  S.sources.push(src);
+  const groups = [['Schweiz', 12, 'Regional'], ['Sport', 9, 'Sport'], ['Kinder', 7, 'Kinder'], ['Nachrichten', 10, 'Nachrichten']];
+  const sgroups = [];
+  const channels = [];
+  groups.forEach(([g, n, cat], gi) => {
+    const sg = { id: `gast:${gi}`, src: 'gast', idx: gi, name: g, prefix: '', follow: false, isNew: false, channels: [] };
+    sgroups.push(sg);
+    const bases = BASES[cat];
+    for (let k = 0; k < n; k += 1) {
+      const base = bases[k % bases.length];
+      const m = Math.floor(k / bases.length) + 1;
+      const ch = { id: 3000 + channels.length, src: 'gast', sg: sg.id, name: `${base}${m > 1 ? ` ${m}` : ''} HD`, own: '', prefix: '', quality: 'HD', backup: false,
+        srcLogo: true, epgId: `g${channels.length}`, alpine: false, taken: false, enabled: true, keepWarm: false, missing: false, unplayable: false,
+        number: null, vgroups: [], logo: 'fehlt', guide: 'none', guideSrc: null, watched: '', isNew: false };
+      channels.push(ch);
+      sg.channels.push(ch);
+    }
+  });
+  S.offers.gast = { sgroups, channels };
+  for (const c of channels) { S.channels.push(c); S.byId.set(c.id, c); }
   return src;
 }
