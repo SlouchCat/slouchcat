@@ -305,29 +305,6 @@ func (q *Queries) LiveGroupEndPosition(ctx context.Context, groupID int64) (int6
 	return position, err
 }
 
-const liveGroupForSourceTitle = `-- name: LiveGroupForSourceTitle :one
-SELECT g.id, g.name
-FROM live_source_groups AS sg
-JOIN live_groups AS g ON g.id = sg.group_id
-WHERE sg.title = ?1 COLLATE NOCASE
-ORDER BY sg.id
-LIMIT 1
-`
-
-type LiveGroupForSourceTitleRow struct {
-	ID   int64
-	Name string
-}
-
-// The group new channels of a group of that title in any source go to (D4; one title, one group, as
-// before package 14), the first by the groups of the sources. No row when none has one.
-func (q *Queries) LiveGroupForSourceTitle(ctx context.Context, title string) (LiveGroupForSourceTitleRow, error) {
-	row := q.db.QueryRowContext(ctx, liveGroupForSourceTitle, title)
-	var i LiveGroupForSourceTitleRow
-	err := row.Scan(&i.ID, &i.Name)
-	return i, err
-}
-
 const liveGroupWithName = `-- name: LiveGroupWithName :one
 SELECT CAST(coalesce((SELECT id FROM live_groups WHERE name = ?1 COLLATE NOCASE), 0) AS INTEGER) AS id
 `

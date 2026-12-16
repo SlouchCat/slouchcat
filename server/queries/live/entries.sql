@@ -22,8 +22,8 @@ RETURNING id, title, chosen, group_id, group_name;
 UPDATE live_source_groups SET chosen = 1 WHERE source_id = @source_id;
 
 -- name: UnchooseLiveSourceGroup :exec
--- One group of a source not chosen; a title the source does not list yet gets its row, so a later
--- sync brings its entries in off (until package 14.2: disabledGroups of a source).
+-- One group of a source not chosen; a title the source does not list yet gets its row, so no sync
+-- brings its entries into the offer (disabledGroups of a source until package 14.4).
 INSERT INTO live_source_groups (source_id, title, prefix, chosen, created_at)
 VALUES (@source_id, @title, @prefix, 0, @now)
 ON CONFLICT (source_id, title) DO UPDATE SET chosen = 0;
@@ -31,23 +31,6 @@ ON CONFLICT (source_id, title) DO UPDATE SET chosen = 0;
 -- name: SetLiveSourceGroupTarget :exec
 -- The viewers' group new channels of a group of a source go to, and the name it is made again with.
 UPDATE live_source_groups SET group_id = @group_id, group_name = @group_name WHERE id = @id;
-
--- name: UpsertLiveSourceEntry :one
--- An entry of the list with the values of the source and what is derived from its name; an existing
--- entry takes the new values and is no longer missing. The own values (kept_*, is_new) stay.
-INSERT INTO live_source_entries (source_id, source_key, source_group_id, name, tvg_id, tvg_name, list_number,
-                                 logo_url_enc, http_user_agent, http_referrer, stream_url_enc, drm,
-                                 prefix, quality, backup, derived, created_at)
-VALUES (@source_id, @source_key, @source_group_id, @name, @tvg_id, @tvg_name, @list_number,
-        @logo_url_enc, @http_user_agent, @http_referrer, @stream_url_enc, @drm,
-        @prefix, @quality, @backup, @derived, @now)
-ON CONFLICT (source_id, source_key) DO UPDATE
-SET source_group_id = excluded.source_group_id, name = excluded.name, tvg_id = excluded.tvg_id,
-    tvg_name = excluded.tvg_name, list_number = excluded.list_number, logo_url_enc = excluded.logo_url_enc,
-    http_user_agent = excluded.http_user_agent, http_referrer = excluded.http_referrer,
-    stream_url_enc = excluded.stream_url_enc, drm = excluded.drm, prefix = excluded.prefix,
-    quality = excluded.quality, backup = excluded.backup, derived = excluded.derived, missing_since = NULL
-RETURNING id;
 
 -- name: MarkLiveSourceEntriesMissing :exec
 UPDATE live_source_entries

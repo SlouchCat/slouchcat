@@ -208,8 +208,8 @@ type UnchooseLiveSourceGroupParams struct {
 	Now      int64
 }
 
-// One group of a source not chosen; a title the source does not list yet gets its row, so a later
-// sync brings its entries in off (until package 14.2: disabledGroups of a source).
+// One group of a source not chosen; a title the source does not list yet gets its row, so no sync
+// brings its entries into the offer (disabledGroups of a source until package 14.4).
 func (q *Queries) UnchooseLiveSourceGroup(ctx context.Context, arg UnchooseLiveSourceGroupParams) error {
 	_, err := q.db.ExecContext(ctx, unchooseLiveSourceGroup,
 		arg.SourceID,
@@ -218,69 +218,6 @@ func (q *Queries) UnchooseLiveSourceGroup(ctx context.Context, arg UnchooseLiveS
 		arg.Now,
 	)
 	return err
-}
-
-const upsertLiveSourceEntry = `-- name: UpsertLiveSourceEntry :one
-INSERT INTO live_source_entries (source_id, source_key, source_group_id, name, tvg_id, tvg_name, list_number,
-                                 logo_url_enc, http_user_agent, http_referrer, stream_url_enc, drm,
-                                 prefix, quality, backup, derived, created_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
-        ?8, ?9, ?10, ?11, ?12,
-        ?13, ?14, ?15, ?16, ?17)
-ON CONFLICT (source_id, source_key) DO UPDATE
-SET source_group_id = excluded.source_group_id, name = excluded.name, tvg_id = excluded.tvg_id,
-    tvg_name = excluded.tvg_name, list_number = excluded.list_number, logo_url_enc = excluded.logo_url_enc,
-    http_user_agent = excluded.http_user_agent, http_referrer = excluded.http_referrer,
-    stream_url_enc = excluded.stream_url_enc, drm = excluded.drm, prefix = excluded.prefix,
-    quality = excluded.quality, backup = excluded.backup, derived = excluded.derived, missing_since = NULL
-RETURNING id
-`
-
-type UpsertLiveSourceEntryParams struct {
-	SourceID      int64
-	SourceKey     string
-	SourceGroupID int64
-	Name          string
-	TvgID         sql.NullString
-	TvgName       sql.NullString
-	ListNumber    sql.NullInt64
-	LogoUrlEnc    sql.NullString
-	HttpUserAgent sql.NullString
-	HttpReferrer  sql.NullString
-	StreamUrlEnc  string
-	Drm           int64
-	Prefix        string
-	Quality       string
-	Backup        int64
-	Derived       int64
-	Now           int64
-}
-
-// An entry of the list with the values of the source and what is derived from its name; an existing
-// entry takes the new values and is no longer missing. The own values (kept_*, is_new) stay.
-func (q *Queries) UpsertLiveSourceEntry(ctx context.Context, arg UpsertLiveSourceEntryParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, upsertLiveSourceEntry,
-		arg.SourceID,
-		arg.SourceKey,
-		arg.SourceGroupID,
-		arg.Name,
-		arg.TvgID,
-		arg.TvgName,
-		arg.ListNumber,
-		arg.LogoUrlEnc,
-		arg.HttpUserAgent,
-		arg.HttpReferrer,
-		arg.StreamUrlEnc,
-		arg.Drm,
-		arg.Prefix,
-		arg.Quality,
-		arg.Backup,
-		arg.Derived,
-		arg.Now,
-	)
-	var id int64
-	err := row.Scan(&id)
-	return id, err
 }
 
 const upsertLiveSourceGroup = `-- name: UpsertLiveSourceGroup :one

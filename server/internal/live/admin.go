@@ -148,6 +148,7 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	}
 	now := s.now().UnixMilli()
 	var id int64
+	var res model.LiveSyncResult
 	err = s.tx(ctx, func(q *liveq.Queries) error {
 		src, err := q.InsertLiveSourceFull(ctx, liveq.InsertLiveSourceFullParams{Kind: kind, Name: name,
 			AddressEnc: sql.NullString{String: enc, Valid: true}, Origin: originOf(address), Slots: f.Slots,
@@ -161,7 +162,7 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 			if err := s.storeNotChosen(ctx, q, id, f); err != nil {
 				return err
 			}
-			_, err = s.syncLocked(ctx, q, id, false, list, nil, true)
+			res, err = s.syncLocked(ctx, q, id, createMode(in.Choose), list, nil, true)
 			return err
 		}
 		if _, err = q.InsertLiveChannel(ctx, liveq.InsertLiveChannelParams{SourceID: id, Name: name, StreamUrlEnc: enc, Now: now}); err != nil {
@@ -172,6 +173,7 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	if err != nil {
 		return model.LiveSource{}, err
 	}
+	s.afterSync(ctx, res)
 	if err := s.reloadAdopting(ctx, id); err != nil {
 		return model.LiveSource{}, err
 	}
@@ -343,9 +345,9 @@ type sourceSettings struct {
 }
 
 // storeNotChosen stores the groups of the source the input names as not chosen and every other
-// group as chosen (disabledGroups until package 14.2, plan 20.3.10 row 14.1); a name the source does
-// not list yet gets its group, so the next sync brings its entries in off. Without SetGroups nothing
-// changes.
+// group as chosen (disabledGroups until package 14.4 replaces it, plan 20.3.10); a name the source
+// does not list yet gets its group, so no sync brings its entries into the offer (20.3.4). Without
+// SetGroups nothing changes.
 func (s *Service) storeNotChosen(ctx context.Context, q *liveq.Queries, sourceID int64, f sourceSettings) error {
 	if !f.SetGroups {
 		return nil

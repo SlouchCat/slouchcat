@@ -283,6 +283,10 @@ type LiveSourceInput struct {
 	GuideTimezone   *string
 	OnlyAtHome      *bool
 	UserAgent       *string
+	// Choose creates a list or a login with «Auswählen …»: no group chosen, nothing in the offer.
+	// false is «Alles übernehmen»: every group chosen (but DisabledGroups) and every entry in the
+	// offer (package 14.2, plan 20.3.4; the contract carries it from package 14.4).
+	Choose bool
 }
 
 // LiveXtreamInput is the three fields of an Xtream login; Password nil keeps the stored one.
@@ -298,6 +302,8 @@ type LiveSourceFile struct {
 	Name  *string
 	File  io.Reader
 	Force bool
+	// Choose as in LiveSourceInput (create only).
+	Choose bool
 }
 
 // MaxLiveListBytes caps an M3U list after unpacking (section 9.2, K31-S-05).
@@ -330,9 +336,42 @@ type LiveProbeGrants struct {
 
 // LiveSyncResult is the result of a sync (contract LiveSyncResult); Refused is one of
 // LiveRefused*, "" when it was taken.
+//
+// Since package 14.2 (plan 20.3.4) Added, Changed and Missing count the entries of the channel list of
+// the source; Offered, not in the contract, counts the channels the sync brought into the offer (the
+// caller then queues the programme loads).
 type LiveSyncResult struct {
 	Added, Changed, Missing int
 	Refused                 string
+	Offered                 int
+}
+
+// LiveSyncReport is the result of the last sync of a list or a login that read the list (plan
+// 20.3.4), stored as JSON on the source until the next one replaces it or the administrator closes
+// it. A part with nothing in it is absent; none at all is «nichts Neues». The browser builds the
+// sentence from these numbers.
+type LiveSyncReport struct {
+	At        time.Time `json:"at"`
+	Scheduled bool      `json:"scheduled"`
+	// NewChosen: new entries of chosen groups, in the offer and switched on.
+	NewChosen *LiveSyncPart `json:"newChosen,omitempty"`
+	// NewMarked: new entries of groups that are not chosen but have entries in the offer
+	// («teils markiert»), only in the channel list.
+	NewMarked *LiveSyncPart `json:"newMarked,omitempty"`
+	// NewOther: new entries of the other groups that existed before, only in the channel list.
+	NewOther *LiveSyncPart `json:"newOther,omitempty"`
+	// NewGroups: groups the source names for the first time; Channels counts their entries.
+	NewGroups *LiveSyncPart `json:"newGroups,omitempty"`
+	// Missing: entries the source no longer lists since this sync; they go after 14 days.
+	Missing *LiveSyncPart `json:"missing,omitempty"`
+}
+
+// LiveSyncPart is one part of a LiveSyncReport: the count of entries, at most three titles of their
+// groups in the source in the order of the list and the count of the other groups.
+type LiveSyncPart struct {
+	Channels   int      `json:"channels"`
+	Groups     []string `json:"groups"`
+	MoreGroups int      `json:"moreGroups,omitempty"`
 }
 
 // Reasons the protection rule refuses a sync (section 9.3).

@@ -323,6 +323,7 @@ func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (m
 	}
 	status, expires, maxConn, active := xtreamState(ans.account)
 	var id int64
+	var res model.LiveSyncResult
 	err = s.tx(ctx, func(q *liveq.Queries) error {
 		var err error
 		id, err = q.InsertLiveXtreamSource(ctx, liveq.InsertLiveXtreamSourceParams{Name: name,
@@ -337,7 +338,7 @@ func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (m
 		if err := s.storeNotChosen(ctx, q, id, f); err != nil {
 			return err
 		}
-		if _, err = s.syncLocked(ctx, q, id, false, ans.list, ans.keys, true); err != nil {
+		if res, err = s.syncLocked(ctx, q, id, createMode(in.Choose), ans.list, ans.keys, true); err != nil {
 			return err
 		}
 		return s.ensureDerivedGuide(ctx, q, id, name, ans.guideURL) // xmltv.php (13.1)
@@ -345,6 +346,7 @@ func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (m
 	if err != nil {
 		return model.LiveSource{}, err
 	}
+	s.afterSync(ctx, res)
 	if err := s.reloadAdopting(ctx, id); err != nil {
 		return model.LiveSource{}, err
 	}
@@ -378,7 +380,7 @@ func (s *Service) updateXtreamLogin(ctx context.Context, src liveq.LiveSource, i
 	if verr != nil {
 		return verr
 	}
-	_, err = s.syncXtream(ctx, src, &l, true)
+	_, err = s.syncXtream(ctx, src, &l, true, syncByHand)
 	return err
 }
 
@@ -386,7 +388,7 @@ func (s *Service) updateXtreamLogin(ctx context.Context, src liveq.LiveSource, i
 // updateLiveSource): the state of the login is stored also when the login fails, and a refused or
 // expired login is never tried again by itself (10.2). l, if not nil, is a new login, stored only
 // after it logged in.
-func (s *Service) syncXtream(ctx context.Context, src liveq.LiveSource, l *xtreamLogin, force bool) (model.LiveSyncResult, error) {
+func (s *Service) syncXtream(ctx context.Context, src liveq.LiveSource, l *xtreamLogin, force bool, mode syncMode) (model.LiveSyncResult, error) {
 	login := l
 	if login == nil {
 		stored, err := s.storedXtream(src)
@@ -450,7 +452,7 @@ func (s *Service) syncXtream(ctx context.Context, src liveq.LiveSource, l *xtrea
 			}
 		}
 		var err error
-		if res, err = s.syncLocked(ctx, q, src.ID, true, ans.list, ans.keys, force); err != nil {
+		if res, err = s.syncLocked(ctx, q, src.ID, mode, ans.list, ans.keys, force); err != nil {
 			return err
 		}
 		return s.ensureDerivedGuide(ctx, q, src.ID, src.Name, ans.guideURL)
@@ -458,6 +460,7 @@ func (s *Service) syncXtream(ctx context.Context, src liveq.LiveSource, l *xtrea
 	if err != nil {
 		return model.LiveSyncResult{}, err
 	}
+	s.afterSync(ctx, res)
 	return res, s.reloadAdopting(ctx, src.ID)
 }
 

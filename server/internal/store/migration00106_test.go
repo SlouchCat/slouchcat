@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -148,11 +147,8 @@ func TestMigration00106LiveGroupQueries(t *testing.T) {
 	must(err)
 	must(q.SetLiveSourceGroupTarget(ctx, liveq.SetLiveSourceGroupTargetParams{GroupID: sql.NullInt64{Int64: news.ID, Valid: true},
 		GroupName: sql.NullString{String: "News", Valid: true}, ID: sg.ID}))
-	if row, err := q.LiveGroupForSourceTitle(ctx, "NEWS"); err != nil || row.ID != news.ID {
-		t.Errorf("LiveGroupForSourceTitle(NEWS) = %d, %v; want %d", row.ID, err, news.ID)
-	}
-	if _, err := q.LiveGroupForSourceTitle(ctx, "Sport"); !errors.Is(err, sql.ErrNoRows) {
-		t.Errorf("LiveGroupForSourceTitle(Sport) = %v; want no row", err)
+	if rows, err := q.ListLiveSourceGroups(ctx, 1); err != nil || len(rows) != 1 || rows[0].GroupID.Int64 != news.ID {
+		t.Errorf("ListLiveSourceGroups = %+v, %v; want the target %d", rows, err, news.ID)
 	}
 
 	n, err := q.AddLiveChannelsToGroup(ctx, liveq.AddLiveChannelsToGroupParams{GroupID: news.ID, ChannelIds: []int64{1, 2, 99}})
