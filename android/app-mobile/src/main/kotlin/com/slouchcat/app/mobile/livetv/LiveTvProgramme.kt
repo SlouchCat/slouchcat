@@ -3,6 +3,11 @@ package com.slouchcat.app.mobile.livetv
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import coil3.compose.AsyncImagePainter
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,21 +56,29 @@ object LiveTvProgrammeKeys {
 
 /**
  * The logo of a channel from the server's cache (`getLiveChannelLogo`) through the app's image
- * loader, square in [size]. No logo ([model] `null`) or one that does not load leaves nothing: the
- * number and the name beside it are the channel then, never a broken image. Decorative: the line
- * around it names the channel.
+ * loader, square in [size]. With a [maxWidth] beyond [size] it is [size] high and as wide as its
+ * own proportion asks, up to [maxWidth] (square until it has loaded). No logo ([model] `null`) or
+ * one that does not load leaves nothing: the number and the name beside it are the channel then,
+ * never a broken image. Decorative: the line around it names the channel.
  */
 @Composable
-fun LiveLogo(model: Any?, size: Dp, modifier: Modifier = Modifier) {
+fun LiveLogo(model: Any?, size: Dp, modifier: Modifier = Modifier, maxWidth: Dp = size) {
     model ?: return
     var failed by remember(model) { mutableStateOf(false) }
     if (failed) return
-    val image = modifier.size(size).clip(RoundedCornerShape(6.dp)).testTag(LiveTvProgrammeKeys.LOGO)
+    // The proportion of the loaded picture: a wide logo takes the width it needs, up to maxWidth.
+    var ratio by remember(model) { mutableFloatStateOf(1f) }
+    val box = if (maxWidth > size) Modifier.height(size).width((size * ratio).coerceAtMost(maxWidth)) else Modifier.size(size)
+    val loaded: (AsyncImagePainter.State.Success) -> Unit = { state ->
+        val intrinsic = state.painter.intrinsicSize
+        if (intrinsic.isSpecified && intrinsic.width > 0f && intrinsic.height > 0f) ratio = intrinsic.width / intrinsic.height
+    }
+    val image = modifier.then(box).clip(RoundedCornerShape(6.dp)).testTag(LiveTvProgrammeKeys.LOGO)
     val loader = LocalMediaImageLoader.current
     if (loader != null) {
-        AsyncImage(model = model, contentDescription = null, imageLoader = loader, contentScale = ContentScale.Fit, onError = { failed = true }, modifier = image)
+        AsyncImage(model = model, contentDescription = null, imageLoader = loader, contentScale = ContentScale.Fit, onSuccess = loaded, onError = { failed = true }, modifier = image)
     } else {
-        AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Fit, onError = { failed = true }, modifier = image)
+        AsyncImage(model = model, contentDescription = null, contentScale = ContentScale.Fit, onSuccess = loaded, onError = { failed = true }, modifier = image)
     }
 }
 

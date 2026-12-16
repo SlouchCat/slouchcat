@@ -357,7 +357,8 @@ private fun audioNames(tracks: List<LiveAudioTrack>): List<String> {
 
 /**
  * The overlay in the frame of the video player (decision of 15 December 2026, variant A, «Nur
- * Aussehen»): its shade, top left number, logo, name with «LIVE» or the lag and «Jetzt · …» below,
+ * Aussehen»): its shade, top left the logo over the height of two lines, then number and name
+ * with «LIVE» or the lag and «Jetzt · …» below,
  * top right the time and «Endet um» for the programme now; at the bottom the state of the pause,
  * the course of the programme in the track of the video player's bar with its start and end, a
  * mark at the live edge behind live, and «Danach» where the video player has its buttons. Nothing
@@ -374,25 +375,30 @@ private fun Overlay(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
     PlayerOverlayFrame(
         modifier,
         titles = {
+            // The logo stands before the two lines and spans both (owner, 16 December 2026); without one the lines start there.
             Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalAlignment = Alignment.CenterVertically) {
-                Text(channel.number.toString(), style = TvType.h1, color = c.tx2, maxLines = 1)
-                LiveLogo(logo(channel), LOGO_SIZE)
-                Text(channel.name, style = TvType.h1, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).semantics { heading() })
-                if (live.behind) {
-                    TvBadge(stringResource(R.string.liveTv_behindLive, timecode(live.behindMs)))
-                } else if (live.playing) {
-                    TvBadge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent)
+                LiveLogo(logo(channel), LOGO_HEIGHT, maxWidth = LOGO_MAX_WIDTH)
+                Column(Modifier.weight(1f)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalAlignment = Alignment.CenterVertically) {
+                        Text(channel.number.toString(), style = TvType.h1, color = c.tx2, maxLines = 1)
+                        Text(channel.name, style = TvType.h1, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).semantics { heading() })
+                        if (live.behind) {
+                            TvBadge(stringResource(R.string.liveTv_behindLive, timecode(live.behindMs)))
+                        } else if (live.playing) {
+                            TvBadge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent)
+                        }
+                    }
+                    info.now?.let { now ->
+                        Text(
+                            stringResource(R.string.liveTv_now) + separator + now.title,
+                            style = TvType.largeStrong,
+                            color = c.tx2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = TvDimens.xs).testTag(LiveTvProgrammeKeys.NOW),
+                        )
+                    }
                 }
-            }
-            info.now?.let { now ->
-                Text(
-                    stringResource(R.string.liveTv_now) + separator + now.title,
-                    style = TvType.largeStrong,
-                    color = c.tx2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = TvDimens.xs).testTag(LiveTvProgrammeKeys.NOW),
-                )
             }
         },
         clock = { PlayerClock(time(clock.now), info.now?.let { time(it.end.toInstant()) }) },
@@ -608,8 +614,13 @@ internal val DIGITS = mapOf(
 /** The overlay stays this long from the first picture (11.5). */
 const val OVERLAY_MS = 4_000L
 
-/** The logo beside the name in the title (mockup 31 `.ta-logo`). */
-private val LOGO_SIZE = 36.dp
+/**
+ * The channel logo before the two title lines (mockup 31 `.ta-logo`): the height of the name and
+ * the «Jetzt» line, as wide as its own proportion up to the maximum (owner, 16 December 2026:
+ * «deutlich grösser»).
+ */
+private val LOGO_HEIGHT = 72.dp
+private val LOGO_MAX_WIDTH = 180.dp
 
 /** The mark at the live edge on the bar (mockup 31 `.ta-edge`). */
 private val EDGE_WIDTH = 2.dp

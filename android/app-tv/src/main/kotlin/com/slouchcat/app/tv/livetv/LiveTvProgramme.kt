@@ -3,17 +3,21 @@ package com.slouchcat.app.tv.livetv
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -51,22 +55,31 @@ object LiveTvProgrammeKeys {
 
 /**
  * The logo of a channel from the server's cache (`getLiveChannelLogo`) through the app's image
- * loader, square in [size]. No logo ([model] `null`) or one that does not load leaves nothing: the
- * number and the name beside it are the channel then, never a broken image.
+ * loader, square in [size]. With a [maxWidth] beyond [size] it is [size] high and as wide as its
+ * own proportion asks, up to [maxWidth] (square until it has loaded). No logo ([model] `null`) or
+ * one that does not load leaves nothing: the number and the name beside it are the channel then,
+ * never a broken image.
  */
 @Composable
-fun LiveLogo(model: Any?, size: Dp, modifier: Modifier = Modifier) {
+fun LiveLogo(model: Any?, size: Dp, modifier: Modifier = Modifier, maxWidth: Dp = size) {
     model ?: return
     var failed by remember(model) { mutableStateOf(false) }
     if (failed) return
+    // The proportion of the loaded picture: a wide logo takes the width it needs, up to maxWidth.
+    var ratio by remember(model) { mutableFloatStateOf(1f) }
+    val box = if (maxWidth > size) Modifier.height(size).width((size * ratio).coerceAtMost(maxWidth)) else Modifier.size(size)
     val loader = LocalTvImageLoader.current ?: SingletonImageLoader.get(LocalPlatformContext.current)
     AsyncImage(
         model = model,
         contentDescription = null,
         imageLoader = loader,
         contentScale = ContentScale.Fit,
+        onSuccess = { state ->
+            val intrinsic = state.painter.intrinsicSize
+            if (intrinsic.isSpecified && intrinsic.width > 0f && intrinsic.height > 0f) ratio = intrinsic.width / intrinsic.height
+        },
         onError = { failed = true },
-        modifier = modifier.size(size).clip(RoundedCornerShape(TvDimens.radiusLogo)).testTag(LiveTvProgrammeKeys.LOGO),
+        modifier = modifier.then(box).clip(RoundedCornerShape(TvDimens.radiusLogo)).testTag(LiveTvProgrammeKeys.LOGO),
     )
 }
 
