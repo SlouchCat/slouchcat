@@ -148,7 +148,10 @@ func (s *Service) fetchLogo(ctx context.Context, r liveq.ListLiveLogosDueRow) (h
 	if r.UserAgent.Valid && r.UserAgent.String != "" {
 		ua = r.UserAgent.String
 	}
-	h, err := source.NewHTTP(address, append([]source.Option{source.WithUserAgent(ua)}, s.testDial()...)...)
+	// No grant opens a local address for a logo, and the global IPv6 prefixes of the home count as
+	// local (plan B.7): a list names the logo addresses (security review K31).
+	opts := []source.Option{source.WithUserAgent(ua), source.WithGrants(noGrants.set, s.homePrefixes)}
+	h, err := source.NewHTTP(address, append(opts, s.testDial()...)...)
 	if err != nil {
 		return hash, err
 	}
