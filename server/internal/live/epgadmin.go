@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store/liveq"
@@ -29,6 +30,10 @@ func (s *Service) ListEpg(ctx context.Context) (model.LiveEpgOverview, error) {
 	if err != nil {
 		return model.LiveEpgOverview{}, fmt.Errorf("live: count guides: %w", err)
 	}
+	loads, err := s.epgLoads(ctx)
+	if err != nil {
+		return model.LiveEpgOverview{}, err
+	}
 	byID := map[int64]liveq.CountLiveEpgBySourceRow{}
 	for _, c := range counts {
 		byID[c.ID] = c
@@ -36,7 +41,10 @@ func (s *Service) ListEpg(ctx context.Context) (model.LiveEpgOverview, error) {
 	out := model.LiveEpgOverview{Sources: make([]model.LiveEpgSource, 0, len(srcs))}
 	for _, r := range srcs {
 		src := model.LiveEpgSource{ID: r.ID, DerivedFrom: r.DerivedFrom.Int64, Name: r.Name,
-			Channels: int(byID[r.ID].Channels), Programmes: int(byID[r.ID].Programmes)}
+			Channels: int(byID[r.ID].Channels), Programmes: int(byID[r.ID].Programmes), Load: loads[r.ID]}
+		if loads[0] == string(jobs.StateRunning) || (src.Load == "" && loads[0] != "") {
+			src.Load = loads[0] // a load of every source covers this one
+		}
 		if r.SyncAt.Valid {
 			src.LastFetch = &model.LiveSyncState{At: time.UnixMilli(r.SyncAt.Int64), Result: r.SyncResult.String}
 			s.withGuideProblem(r.ID, src.LastFetch)
@@ -208,7 +216,7 @@ func (s *Service) SearchEpgChannels(ctx context.Context, query string, sourceID 
 // comes before it ends.
 func (s *Service) RefreshEpg(ctx context.Context) error {
 	if s.o.queue != nil {
-		if _, err := enqueueEpgLoad(ctx, s.o.queue, sourcesSyncPriority+1, true); err != nil {
+		if _, err := enqueueEpgLoad(ctx, s.o.queue, sourcesSyncPriority+1, true, 0); err != nil {
 			return fmt.Errorf("live: %w", err)
 		}
 		return nil
@@ -219,4 +227,51 @@ func (s *Service) RefreshEpg(ctx context.Context) error {
 		}
 	})
 	return nil
+}
+
+// RefreshEpgSource answers refreshLiveEpgSource: the load of one programme source, fetched anew;
+// the answer comes before it ends. model.ErrNotFound for an unknown source, a
+// *model.ValidationError on sourceId for one of another kind.
+func (s *Service) RefreshEpgSource(ctx context.Context, sourceID int64) error {
+	src, err := s.sourceRow(ctx, sourceID)
+	if err != nil {
+		return err
+	}
+	if src.Kind != model.LiveSourceGuide {
+		return (&model.ValidationError{}).Add("sourceId", "invalid_value")
+	}
+	if s.o.queue != nil {
+		if _, err := enqueueEpgLoad(ctx, s.o.queue, sourcesSyncPriority+1, true, sourceID); err != nil {
+			return fmt.Errorf("live: %w", err)
+		}
+		return nil
+	}
+	s.bg.Go(func() {
+		if err := s.loadGuides(context.WithoutCancel(ctx), true, sourceID); err != nil {
+			s.log.WarnContext(ctx, "live programme load", "source_id", sourceID, "err", err)
+		}
+	})
+	return nil
+}
+
+// epgLoads returns the state of the programme loads that cover each source (LiveEpgSource.load):
+// a load of one source or one of every source (key 0), running before waiting. Empty without
+// a queue.
+func (s *Service) epgLoads(ctx context.Context) (map[int64]string, error) {
+	out := map[int64]string{}
+	if s.o.queue == nil {
+		return out, nil
+	}
+	active, err := s.o.queue.ListActive(ctx, JobEpgLoad)
+	if err != nil {
+		return nil, fmt.Errorf("live: %w", err)
+	}
+	for _, j := range active {
+		var p epgLoadPayload
+		_ = json.Unmarshal(j.Payload, &p) // written by enqueueEpgLoad; an unreadable one covers every source
+		if out[p.SourceID] != string(jobs.StateRunning) {
+			out[p.SourceID] = string(j.State)
+		}
+	}
+	return out, nil
 }

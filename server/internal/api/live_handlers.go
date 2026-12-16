@@ -235,6 +235,9 @@ func (e serviceProblem) VisitUpdateLiveSettingsResponse(w http.ResponseWriter) e
 }
 func (e serviceProblem) VisitListLiveEpgResponse(w http.ResponseWriter) error    { return e.visit(w) }
 func (e serviceProblem) VisitRefreshLiveEpgResponse(w http.ResponseWriter) error { return e.visit(w) }
+func (e serviceProblem) VisitRefreshLiveEpgSourceResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
 func (e serviceProblem) VisitSearchLiveEpgChannelsResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
@@ -816,7 +819,8 @@ func (s *server) ListLiveEpg(ctx context.Context, _ gen.ListLiveEpgRequestObject
 		Counts: gen.LiveEpgCounts{Automatic: c.Automatic, Manual: c.Manual, Suggested: c.Suggested, None: c.None, Stale: c.Stale}}
 	for _, src := range o.Sources {
 		out.Sources = append(out.Sources, gen.LiveEpgSource{Id: src.ID, Name: src.Name, DerivedFrom: optID(src.DerivedFrom),
-			LastFetch: toLiveSyncState(src.LastFetch), Channels: src.Channels, Programmes: src.Programmes})
+			LastFetch: toLiveSyncState(src.LastFetch), Channels: src.Channels, Programmes: src.Programmes,
+			Load: liveEpgLoad(src.Load)})
 	}
 	for _, sug := range o.Suggestions {
 		candidates := make([]gen.LiveEpgCandidate, 0, len(sug.Candidates))
@@ -854,6 +858,16 @@ func (s *server) RefreshLiveEpg(ctx context.Context, _ gen.RefreshLiveEpgRequest
 		return s.problem(ctx, err), nil
 	}
 	return gen.RefreshLiveEpg202Response{}, nil
+}
+
+func (s *server) RefreshLiveEpgSource(ctx context.Context, req gen.RefreshLiveEpgSourceRequestObject) (gen.RefreshLiveEpgSourceResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if err := s.opts.Live.RefreshEpgSource(ctx, req.SourceId); err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.RefreshLiveEpgSource202Response{}, nil
 }
 
 func (s *server) GetLiveStatus(ctx context.Context, _ gen.GetLiveStatusRequestObject) (gen.GetLiveStatusResponseObject, error) {
@@ -961,4 +975,13 @@ func optID(v int64) *int64 {
 		return nil
 	}
 	return &v
+}
+
+// liveEpgLoad is LiveEpgSource.load: absent without a load.
+func liveEpgLoad(v string) *gen.LiveEpgSourceLoad {
+	if v == "" {
+		return nil
+	}
+	l := gen.LiveEpgSourceLoad(v)
+	return &l
 }

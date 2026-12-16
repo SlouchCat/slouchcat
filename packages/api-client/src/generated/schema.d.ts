@@ -7470,6 +7470,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/live/epg/sources/{sourceId}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Load the programme data of one programme source now (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 section 13.2). Starts the job `live.epg.load` for one programme
+         *     source (a `LiveSource` of the kind `guide`, also one that follows a list or a login) and fetches it
+         *     anew; the channels are mapped as after every load. The answer comes before the load ends. A load
+         *     of the same source that waits or runs already is not queued again; loads of different sources
+         *     wait side by side. `LiveEpgSource.load` of `listLiveEpg` shows that it waits or runs.
+         */
+        post: operations["refreshLiveEpgSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/live/status": {
         parameters: {
             query?: never;
@@ -15863,6 +15887,13 @@ export interface components {
             channels: number;
             /** @description The programmes stored (3 hours back to 48 hours ahead). */
             programmes: number;
+            /**
+             * @description Since contract 1.59.0 (concept 31 section 13.2). A load that covers this source waits
+             *     (`queued`) or runs (`running`): one of this source (`refreshLiveEpgSource`) or one of every
+             *     source (`refreshLiveEpg`, the schedule). Absent when none does.
+             * @enum {string}
+             */
+            load?: "queued" | "running";
         };
         LiveEpgCandidate: {
             /** Format: int64 */
@@ -30434,6 +30465,39 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
+        };
+    };
+    refreshLiveEpgSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The load is started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            /** @description The source is not a programme source (`validation_failed`, field `sourceId`, code `invalid_value`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     getLiveStatus: {

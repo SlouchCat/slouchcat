@@ -504,6 +504,7 @@ type LiveEpgSource struct {
 	Name                 string
 	LastFetch            *LiveSyncState
 	Channels, Programmes int
+	Load                 string // "queued", "running" or "" (LiveEpgSource.load)
 }
 
 // LiveEpgCounts counts the channels per way of mapping.
