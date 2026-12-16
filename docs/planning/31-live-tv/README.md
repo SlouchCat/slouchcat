@@ -77,6 +77,8 @@ Test oder einer Handprüfung an einer nachgestellten Quelle belegbar (Abschnitt 
 
 ### 2.1 Quellen
 
+**Nachtrag vom 16. Dezember 2026 (Paket 14, 20.3):** Aus einer Liste oder einem Xtream-Zugang kommt nichts von selbst ins Angebot. Nach der Prüfung wählt Marco «Alles übernehmen» oder «Auswählen …» (ab 200 Sendern vorgewählt); gewählt wird in der Senderliste der Quelle. Das Abwählen von Gruppen im Formular (`disabledGroups`) entfällt. K31-F-53 (vier Handlungen bis zum Bild) gilt nur noch unter 200 Sendern (20.3.12, Punkt 7).
+
 | ID | Anforderung | Abnahme | Herkunft |
 |---|---|---|---|
 | K31-F-01 | Eine Quelle entsteht aus **einem** Feld «Adresse oder Datei» (für Xtream zusätzlich drei Felder, K31-F-05). Der Server erkennt die Art selbst: M3U-Senderliste, Xtream-Zugang, einzelner Strom (HTTP/HTTPS als MPEG-TS, HLS, UDP- oder RTP-Multicast), Programmdatei. | Je Art eine nachgestellte Quelle: richtige Art, Ergebnis in einem Satz **vor** dem Speichern. Eine HLS-Playlist wird nie als Senderliste gelesen, eine Senderliste nie als Strom. Eine Webseite, RTSP oder eine XMLTV-Datei ergeben je einen eigenen klaren Fehlertext. | M 6, 12 |
@@ -453,6 +455,8 @@ Antworten ohne bekannte Länge sofort weiter [D Q32].
 
 ### 5.8 Schnittstellen
 
+**Nachtrag vom 16. Dezember 2026 (Paket 14, 20.3.6):** Der Vertrag bleibt 1.59.0 und ist unveröffentlicht; darum wird hier ersetzt statt ergänzt. `listLiveAdminChannels` weicht `searchLiveAdminChannels`, `disabledGroups` entfällt, die Senderliste der Quelle und Sammeländerungen für Gruppen kommen dazu. Operationen mit `x-clients` bleiben unverändert.
+
 Vertrag `api/openapi.yaml`, alles additiv (Verträglichkeitsregel). JSON über den generierten Server, die Ströme
 als `http.Handler` (Regel 6).
 
@@ -487,6 +491,8 @@ Pause hat ihre eigene (Lebenszeichen, 90 s; Abschnitt 12).
 
 ### 5.9 Daten
 
+**Nachtrag vom 16. Dezember 2026 (Paket 14, 20.3.2 und 20.3.3):** Migration 00108 bringt `live_source_entries` und `live_source_groups` als Senderliste neben dem Angebot, `live_channels.entry_id`, `live_groups.origin_source_id` statt `source_title`, `live_sources.list_version` und `sync_report`; `disabled_groups` entfällt. Eingefrorener Stand `testdata/db/fernsehen-13.sql`.
+
 Acht Tabellen und drei Spalten. Migrationen nach Vorlage (Regel 5).
 
 | Tabelle | Inhalt |
@@ -507,6 +513,8 @@ liegt nur in Dateien im Ordner `SLOUCHCAT_LIVE_PAUSE_DIR`, nicht in der Datenban
 zwei Einstellungen `live.*` ohne Migration.
 
 ### 5.10 Aufträge im Hintergrund
+
+**Nachtrag vom 16. Dezember 2026 (Paket 14, 20.3.4 und 20.3.5):** Logos und Programmdaten gibt es nur für Sender im Angebot. Nach «Übernehmen» und nach einem Abgleich, der Sender ins Angebot brachte, stellt der Server das Laden der Programmquellen und den Logo-Job an. Der Abgleich schreibt ein Ergebnis, das bis «Schliessen» bleibt.
 
 Zwei Jobarten im vorhandenen Paket `jobs`, mit einstellbarem Zeitplan (Konzept 09): **Quellen abgleichen**
 (Vorgabe täglich) und **Programmdaten laden** (Vorgabe alle 12 Stunden). Bereithalten ist kein Job, sondern
@@ -847,6 +855,8 @@ Fehlerklasse («nicht erreichbar», «keine Fernsehdaten», «Zeitüberschreitun
 
 ### 9.3 Abgleichen, ohne etwas zu verlieren
 
+**Nachtrag vom 16. Dezember 2026 (Paket 14, 20.3.4):** Der Abgleich schreibt die Senderliste der Quelle. Ins Angebot kommen nur neue Sender gewählter Gruppen (eingeschaltet, Nummer wie unten, am Ende der Zielgruppe); herausgenommene Sender bleiben Ausnahmen. Alles andere Neue steht nur in der Senderliste, mit «neu». Die Schutzregel zählt alle Einträge der Liste. «Gruppen, die hereinkommen» gilt nur noch für gewählte Gruppen; ihr Ziel steht je Gruppe der Quelle statt in `source_title`.
+
 - Jeder Sender hat einen **stabilen Schlüssel** innerhalb seiner Quelle: bei Xtream die `stream_id`; bei Listen
   `tvg-id`, falls in der Liste eindeutig, sonst Name und Gruppe. Die Strom-Adresse ist nur ein Wert und darf sich
   ändern (K31-F-03). Eigene Angaben hängen am Schlüssel.
@@ -1052,6 +1062,8 @@ Verwendet wird das bestehende Designsystem (Regel 9). Es entstehen keine neuen G
 Mockup-Reihen; ein Bild je Ansicht genügt vor dem Bau.
 
 ### 11.6 Verwaltung (nur Web, `/admin/tv`)
+
+**Nachtrag vom 16. Dezember 2026 (Paket 14, 20.3.8):** Neu die Seite Senderliste je Quelle mit Entwurf und «Übernehmen …»; «Sender» und «Gruppen» bekommen Suche und Filter im Server, Auswahl über alle Treffer und Sammeländerungen; dazu der Streifen «Unterwegs». Bildschirme und Wörter nach dem Mockup `docs/planning/mockups/31-live-tv-senderverwaltung/`.
 
 Reiter wie beim Radio: **Übersicht**, **Quellen**, **Sender**, **Programmdaten**, **Einstellungen**; dazu seit
 Paket 10 der eigene Reiter **Gruppen**.
@@ -1795,6 +1807,521 @@ bleibt die Variante bis zum Neustart.
 | Sender ordnen und Gruppen ausblenden (Paket 12) | Eigene Reihenfolge je Gruppe: Spalte `live_channel_groups.position`, Migration 00107 übernimmt sie je Gruppe nach Sendernummer (ohne Nummer zuletzt, dann Kennung); ein Sender, der neu in eine Gruppe kommt, steht an ihrem Ende. Schalter «Ausgeblendet» je Gruppe: Spalte `live_groups.hidden`. «Wirksam an» = eigener Schalter an, nicht fehlend und in keiner oder in mindestens einer sichtbaren Gruppe; eine Funktion (`effectiveOn`) für Katalog und Verwaltungsliste, nichts wird geschrieben. Logos, Programme und der Zähler «folgen den Programmdaten» lesen weiter den eigenen Schalter. Nachbarn der Apps (`adjacent`) folgen der Reihenfolge der sichtbaren Gruppen des Senders; der Browser bleibt bei den Nachbarn der Quelle. Vertrag 1.59.0 additiv: `LiveGroup.channelIds` (gezeigte Sender der Gruppe in der Reihenfolge des Betreibers, Ring der Clients), `LiveAdminGroup.hidden`, `LiveGroupUpdate` mit `name` und `hidden` (beide optional, ohne beide 422), `LiveAdminChannel.groupHidden`, neu `listLiveGroupChannels` und `placeLiveGroupChannels` (`LiveGroupPlace`: `channelIds`, `beforeChannelId`, `fromGroupId`; verschieben, ordnen, aufnehmen). Die Filter «ein» und «aus» der Senderliste meinen wirksam an. Die Android-Apps bilden den Ring einer Gruppe aus `channelIds`. **Behobener Befund:** Ein ausgeschalteter Sender beendete laufende Abrufe und Pausen bisher erst über die Nachprüfung (Takt 60 s), obwohl der Vertrag von `updateLiveChannel` «at once» sagt; seit Paket 12 beendet jedes Neuladen des Katalogs Abrufe, Empfänge, Wandlungen und Pausen von Sendern, die nicht mehr wirksam an sind, sofort. **Abweichungen vom Bauplan:** keine Operation «ganze Reihenfolge setzen» (`placeLiveGroupChannels` deckt Ziehen, Knöpfe und Mehrfachauswahl ab und verträgt einen gleichzeitigen Abgleich); das sofortige Ende gilt nach jedem Neuladen, auch nach Abgleich und Aufräumen fehlender Sender, nicht nur nach Änderungen der Verwaltung. Werkzeug mit zwei Spalten im Reiter «Gruppen» und der Ring des Web-Players nach `channelIds` sind Soll nach Bauplan (11.6). Nichts gemessen (Messverbot des Auftrags); offen ist, wie sich Ziehen in einer Spalte «Alle Sender» mit bis 50 000 Zeilen verhält | Marcos Entscheid vom 15. Dezember 2026 («Zwei Spalten», «Eigene Reihenfolge je Gruppe», «Ein Schalter»); hebt «Innerhalb einer Gruppe gilt die Sendernummer» aus Paket 10 auf (9.3) |
 | Live-Player im Rahmen des Players der Bibliothek (Paket 13) | Variante A «Gleicher Rahmen» in Browser, Handy-App und TV-App (11.5 «Form»). Web: eigener Baustein `LiveFrame` mit den Werten von `PlayerChrome`, schmale Fenster im Handy-Layout des Players, neu Vollbild (Knopf und `f`). Android: Die Teile des Film-Players liegen je App in `PlayerChrome.kt` und tragen beide Bildschirme; die TV-App übernimmt nur das Aussehen (Verlauf, Titel, Uhr, Balken), nichts in der Einblendung ist fokussierbar. Inhalt und Dauer der Einblendung, Tasten und Gesten sind unverändert. | Marco: «Ich möchte, dass der LiveTV Player sich an dem orientiert wie bei normalen Medien. Es soll überall gleich oder zumindest ähnlich aussehen.» Nach dem Mockup-Vergleich: «Variante A: Das Senderlogo soll angezeigt werden.» «Derselbe Baustein» (eine Bedienfläche im Code für beide) wurde nicht gewählt, damit der Player der Bibliothek unberührt bleibt. |
 | Senderlogos in eigener Form, Paket 13 | Der Server speichert ein Senderlogo nicht mehr auf 256 × 256 px aufgefüllt, sondern in seiner eigenen Form: längere Seite 256 px, die kürzere nach dem Seitenverhältnis gerundet und mindestens 1 px (auch ein Logo von 1000 : 1 ergibt eine gültige Datei), kleine Vorlagen werden wie bisher vergrössert, weiter WebP und nur über `transcode` (`FitImage`; das Radio behält `SquareImage`). Die Datei heisst neu `logo-fit256.webp`, `logo_hash` trägt vor dem SHA-256 der Vorlage die Marke `fit-`; damit ändert sich `logoVersion` und kein Client zeigt das alte Bild aus seinem Zwischenspeicher. Ein vorhandenes quadratisches Logo (Hash ohne Marke) ist für den Job `live.logos.fetch` wieder fällig: Der nächste Lauf (täglich oder nach einem Abgleich) holt die Vorlage mit GET erneut, kodiert sie neu und löscht die alte Datei `logo-w256.webp`. Bis dahin liefert der Server das alte Logo unter der alten Version; misslingt der Abruf, bleibt es und der nächste Lauf versucht es wieder. Keine Migration, kein neuer Job, Vertrag unverändert. Die Clients geben dem Logo der Einblendung eine feste Höhe und die Breite aus dem Bild; Listen und Programmführer behalten ihre feste Fläche mit «contain» | Marco zum Live-Player: «Das Logo darf deutlich grösser sein.» Ein breites Logo füllte im Quadrat nur einen schmalen Streifen |
+
+### 20.3 Paket 14: Senderverwaltung für grosse Quellen (Nachtrag vom 16. Dezember 2026)
+
+Bauplan, noch nicht gebaut. Anlass ist Marcos Test mit einer Quelle von rund 25 000 Sendern in 470 Gruppen
+auf dev. Sein Auftrag: «In den Gruppen habe hunderte von Gruppen welche ich manuell deaktivieren müsste. Die
+ganze Gruppenverwaltung und Senderverwaltung bedarf einer Überarbeitung damit solch viele Kanäle auch gehandhabt
+werden können.» und «Es muss viele und gute Filterungen haben und mehrere Sender gleichzeitig bearbeiten können.
+Konzipiere was gutes damit das ganze Handlebar bleibt. Ich benötige einen Bruchteil aller Kanäle.»
+
+Das Verhalten legt das freigegebene Mockup fest (`docs/planning/mockups/31-live-tv-senderverwaltung/`;
+`NOTIZEN.md` mit «Regeln», «Was Server und Vertrag dafür bräuchten» und «Marcos Antworten» vom 16. Dezember
+2026). Wo das Mockup etwas festlegt, gilt es; dieser Abschnitt sagt, wie Server, Vertrag und Web es umsetzen,
+und entscheidet, was das Mockup offen lässt. Leitsatz bleibt «Einfach. Schnell. Stabil. Ohne Schnickschnack.»
+und Marcos Satz «Erfinde keine zusätzlichen Produktanforderungen».
+
+**Reihenfolge:** Marco am 16. Dezember 2026: vor dem Merge von PR #280 und vor weiterer CI bauen, dann auf dev
+zeigen. Das ersetzt «nach dem Merge von PR #280 als eigenes Paket auf einem neuen Zweig» aus den NOTIZEN
+(20.3.12, Punkt 1). Gebaut wird auf `claude/fernsehen-paket-1`.
+
+**Grenzen des Auftrags, auch für den Bau:** keine Messungen, Lasttests, Dauerläufe, Wegwerf-Prototypen, keine
+Versuche gegen echte Quellen, nichts auf den Servern produktiv, test und dev (das Einspielen auf dev am Schluss
+macht der Koordinator, 20.3.10), keine zusätzlichen Container, keine Zugangsdaten in Logs, Adressen, Antworten,
+Testdaten oder Commits. Jede Grössenangabe unten ist Rechnung [A], kein Messwert.
+
+#### 20.3.1 Was sich ändert
+
+| Teil | Bis Paket 13 (1.59.0, unveröffentlicht) | Mit Paket 14 |
+|---|---|---|
+| Was hereinkommt | jeder Eintrag einer Liste oder eines Xtream-Zugangs wird ein Sender mit Nummer und Gruppe; `disabledGroups` schaltet neue Sender einer Gruppe nur aus | jede Quelle hat ihre **Senderliste**; ins **Angebot** kommt nur, was Marco dort wählt oder markiert und übernimmt |
+| Gruppen der Quelle | jede wird eine Gruppe der Zuschauer | eine Gruppe der Quelle ist gewählt, teils markiert oder nichts; nur Sender im Angebot stehen in Gruppen der Zuschauer |
+| Logos und Programmdaten | für jeden eingeschalteten Sender, also bis 25 000 | nur für Sender im Angebot; das folgt aus dem Datenmodell, nicht aus einer Bedingung je Abfrage |
+| Sender und Gruppen in der Verwaltung | die ganze Liste im Browser, ein Filter | Suche und Filter im Server, Zahlen je Filterwert, Liste lädt beim Scrollen, Sammeländerungen «nach Filter, ausser diesen» |
+
+#### 20.3.2 Datenmodell
+
+**Entscheid: eine eigene Tabelle für die Senderliste neben `live_channels`.** `live_channels` bleibt genau das
+Angebot. Die Senderliste einer Quelle steht in `live_source_entries`, ihre Gruppen in `live_source_groups`.
+
+| Kriterium | A: eigene Tabelle (gewählt) | B: Zustand «im Angebot» auf der Senderzeile |
+|---|---|---|
+| Zuschauerweg (Rang 1 und 2 der Rangfolge) | unverändert: Katalog im Speicher, Strom, HLS, Logo, Programmführer, Favoriten, Nachbarn und Nummern lesen weiter `live_channels` | jede dieser Stellen braucht `offered = 1`; eine vergessene Bedingung macht einen Sender ausserhalb des Angebots sichtbar oder abspielbar |
+| Regel 2 | gilt für `items`, `media_files` und `tracks`, nicht für die Fernsehtabellen. Ihr Gedanke (eine Tür; was nicht sichtbar ist, ist 404) spricht für A: Was nicht im Angebot ist, gibt es auf den Wegen der Zuschauer gar nicht | dieselbe Tür müsste in rund 25 Abfragen und im Katalog stehen |
+| Logos und Programmdaten | `live.logos.fetch` und `live.epg.load` lesen `live_channels`: nur das Angebot, ohne Änderung | beide Jobs brauchen die neue Bedingung |
+| Nummern | jeder Sender im Angebot hat eine, Einträge nie | 24 000 Zeilen mit Nummer NULL |
+| Grösse | 25 000 Einträge je Quelle (so viele Zeilen wie heute in `live_channels`), dazu das Angebot ein zweites Mal; nach dem Aufräumen ist das Angebot «ein Bruchteil» | 25 000 Zeilen in `live_channels`; der Katalog lädt sie alle oder filtert |
+| Was beim Herausnehmen bleibt | eigener Name und Zuordnung von Hand wandern auf den Eintrag (`kept_*`) | bleiben auf der Zeile |
+| Abgleich | schreibt den Eintrag und, für Sender im Angebot, die geänderten Quellwerte auch auf den Sender (eine Transaktion) | schreibt eine Tabelle |
+
+Die Werte aus der Quelle (Name, Kennungen, Logo-Adresse, Strom-Adresse, Kennung gegenüber dem Anbieter) stehen
+darum zweimal: auf dem Eintrag als Senderliste und auf dem Sender, damit Katalog, Logo-Job, Programmdaten und
+Xtream unverändert bleiben. Der Abgleich hält beide in derselben Transaktion gleich.
+
+**`live_source_entries`** (neu): ein Eintrag der Senderliste.
+
+| Spalte | Inhalt |
+|---|---|
+| `source_id`, `source_key` | Quelle und stabiler Schlüssel nach 9.3, zusammen eindeutig; geht mit der Quelle (`ON DELETE CASCADE`) |
+| `source_group_id` | die Gruppe der Quelle (`live_source_groups`) |
+| `name`, `tvg_id`, `tvg_name`, `list_number`, `logo_url_enc`, `http_user_agent`, `http_referrer`, `stream_url_enc`, `drm` | Werte der Quelle nach 9.2; `list_number` ist `tvg-chno` oder `channel-number` und zählt nur beim Hereinkommen; Adressen verschlüsselt wie bisher (K31-S-01) |
+| `prefix`, `quality`, `backup`, `derived` | beim Abgleich aus dem Namen abgeleitet (Tabelle unten); `derived` ist die Fassung der Regeln, mit der sie berechnet sind |
+| `is_new` | «neu»: seit einem Abgleich da, noch nicht angesehen |
+| `missing_since` | fehlt in der Quelle seit (9.3) |
+| `kept_own_name`, `kept_epg_source_id`, `kept_epg_channel_id` | was nach «Aus dem Angebot nehmen» gespeichert bleibt: eigener Name und eine Zuordnung von Hand |
+| `created_at` | |
+
+Indexe: eindeutig `(source_id, source_key)` (Abgleich; Lesen der ganzen Senderliste über den Präfix
+`source_id`) und `(source_group_id)` (Zahlen je Gruppe).
+
+**`live_source_groups`** (neu): eine Gruppe der Senderliste.
+
+| Spalte | Inhalt |
+|---|---|
+| `source_id`, `title` | Quelle und Gruppe, wie die Quelle sie nennt (`group-title`, Xtream-Kategorie; leer für Einträge ohne Gruppe), zusammen eindeutig |
+| `prefix` | aus dem Titel abgeleitet, für den Filter «Präfix» der Gruppen |
+| `chosen` | «gewählt»: neue Einträge kommen beim Abgleich ins Angebot |
+| `is_new` | die Gruppe kam mit einem Abgleich |
+| `group_id`, `group_name` | wohin neue Sender bei den Zuschauern kommen: `group_id` ist die Gruppe (`ON DELETE SET NULL`). Ist sie gelöscht, legt der Server beim nächsten neuen Sender eine Gruppe `group_name` am Ende an (9.3). Beide leer: «Keine Gruppe (nur in «Alle»)» |
+| `created_at` | |
+
+**Kein Feld für Ausnahmen** (NOTIZEN): Eine Ausnahme ist ein Eintrag einer gewählten Gruppe ohne Sender im
+Angebot. «Teils markiert» ist eine Gruppe, die nicht gewählt ist und Sender im Angebot hat. Beides wird gezählt,
+nie gespeichert. Den Umweg über «Nur markierte» und zurück merkt sich nur der Entwurf im Browser, wie das Mockup
+sagt.
+
+**Weitere Änderungen**
+
+| Tabelle | Änderung | Warum |
+|---|---|---|
+| `live_channels` | neu `entry_id` (`REFERENCES live_source_entries ON DELETE CASCADE`, eindeutig, NULL bei Sendern einer einzelnen Adresse) | verbindet Sender und Eintrag; ein Eintrag, der nach 14 Tagen entfernt wird, nimmt seinen Sender mit |
+| `live_groups` | `source_title` entfällt (Tabelle neu gebaut, Kennungen bleiben); neu `origin_source_id` (`ON DELETE SET NULL`, NULL = eigene Gruppe) | das Ziel neuer Sender steht jetzt je Gruppe der Quelle statt über einen Titel, der über alle Quellen eindeutig sein musste; die Herkunft brauchen der Filter «Herkunft» und das Wegfallen leerer Gruppen |
+| `live_sources` | `disabled_groups` entfällt (`DROP COLUMN`); neu `list_version` (zählt jede Änderung der Senderliste) und `sync_report` (JSON des letzten Abgleichs, NULL nach «Schliessen») | `list_version` schützt «Übernehmen» gegen einen Abgleich dazwischen; das Ergebnis bleibt, bis Marco es schliesst |
+
+**Aus dem Namen abgeleitet** (beim Abgleich gespeichert, Regeln aus dem Mockup, `js/liste.js` und `js/model.js`):
+
+| Wert | Regel |
+|---|---|
+| Präfix | zwei Grossbuchstaben am Anfang, dann `:` oder `|`, davor höchstens ein Leerzeichen («DE:», «UK \|»); gespeichert ohne Zeichen («DE»). Dieselbe Regel für Sender und Gruppen der Quelle |
+| Qualität | letztes Wort des Namens, ohne Gross/Klein: `4K` oder `UHD` gibt 4K; `FHD`, `HD`, `SD`, `HEVC`; sonst leer («Ohne Angabe») |
+| Ersatzsender | der Name enthält das Wort «backup» (ohne Gross/Klein), «+1» oder das Wort «ALT» |
+| Vorschlag für den Gruppennamen | Titel ohne Präfix. Ein Titel ganz in Grossbuchstaben bekommt grosse Anfangsbuchstaben je Wort («CH\| SPORT ALPIN» wird «Sport Alpin»); Kürzel (TV, HD, FHD, UHD, SD, HEVC, 4K, 8K, VIP, PPV, XXL), Wörter mit Ziffern und Wörter unter zwei Zeichen bleiben; gemischte Schreibweise bleibt. Nicht gespeichert, beim Lesen gerechnet, eine Funktion in Go; der Browser rechnet nichts davon nach (Regel 12) |
+
+SQLite kennt keine regulären Ausdrücke. Darum füllt der Server die abgeleiteten Werte nach der Migration beim
+ersten Start in Portionen; derselbe Weg rechnet neu, wenn sich die Regeln einmal ändern (`derived` kleiner als
+die Fassung im Code).
+
+**Was «Aus dem Angebot nehmen» tut** (Dialog des Mockups): Die Zeile in `live_channels` wird gelöscht.
+Verloren gehen Nummer, Platz in Gruppen, Bereithalten, Favoriten der Profile (20.3.12, Punkt 3) und das Logo im
+Zwischenspeicher (der Ordner `<cacheDir>/images/live/<Sender>/` wird nach dem Speichern gelöscht; kommt der
+Eintrag wieder, hat der Sender eine neue Kennung und holt sein Logo neu). Auf dem Eintrag gespeichert bleiben
+der eigene Name und eine Zuordnung von Hand (`epg_mode = manual`); kommt er wieder ins Angebot, gelten sie
+wieder. Abrufe, Wandlungen, Bereithalten und Pausen des Senders enden sofort (Neuladen des Katalogs, Paket 12).
+Eine Gruppe mit Herkunft aus einer Quelle, die dadurch leer wird, fällt weg; eigene Gruppen bleiben, auch leer.
+Gehört der Sender zu einer gewählten Gruppe der Quelle, wird er dort Ausnahme; die Gruppe bleibt gewählt, auch
+wenn er über «Sender» herausgenommen wird. Sender einer einzelnen Adresse haben keine Senderliste; sie gehen nur
+mit ihrer Quelle, eine Sammelaktion überspringt sie und nennt ihre Zahl (20.3.12, Punkt 8).
+
+#### 20.3.3 Übergang von heute (Migration 00108)
+
+Nur vorwärts, nach `server/migrations/TEMPLATE.sql.txt`, eine Transaktion zwischen `PRAGMA foreign_keys=OFF`
+und `PRAGMA foreign_key_check`. Kein `UPDATE … FROM`, weil sqlc die Migrationen liest; wie in 00107 über
+korrelierte Unterabfragen oder eine Hilfstabelle.
+
+1. `live_source_groups`: je Quelle der Art Liste oder Xtream und je Wert `group_title` ihrer Sender eine Zeile
+   (ohne Gruppe: Titel leer). `chosen = 1`, ausser der Titel steht in `disabled_groups` dieser Quelle. Ziel ist
+   die Gruppe, deren `source_title` dem Titel ohne Gross/Klein gleicht, `group_name` ihr Name. Hat Marco diese
+   Gruppe gelöscht, bleibt `group_id` leer und `group_name` ist der Titel, so wie der Server sie bisher wieder
+   anlegte. Titel leer: kein Ziel.
+2. `live_source_entries`: jeder Sender einer Liste oder eines Xtream-Zugangs wird ein Eintrag mit seinen
+   Quellwerten, `missing_since` und `created_at`; `drm` aus `unplayable = 'drm'`; `is_new = 0`; `derived = 0`.
+3. `live_channels.entry_id` nach Quelle und Schlüssel.
+4. `live_groups` neu gebaut ohne `source_title`; `origin_source_id` ist die kleinste Quelle mit einem Sender
+   dieses Titels; Gruppen ohne `source_title` sind eigene.
+5. `live_sources`: `disabled_groups` weg, `list_version = 0`, `sync_report` leer.
+
+**Danach** sind alle heutigen Sender im Angebot, mit Nummer, Gruppen, Platz in der Gruppe, Ein/Aus,
+Bereithalten, Zuordnung und Favoriten. Nichts geht verloren. Gruppen, die nicht in `disabledGroups` standen,
+sind gewählt. Gruppen aus `disabledGroups` sind nicht gewählt; ihre Sender bestehen heute schon als Zeilen (sie
+kamen ausgeschaltet herein), bleiben im Angebot, und die Gruppe zeigt «teils markiert» (20.3.12, Punkt 2).
+
+Marcos dev-Instanz kommt so als Mockup-Stand «Heute: alles hereingekommen» heraus: alle rund 25 000 Sender im
+Angebot, unter «Sender» der Hinweis «In der Senderliste aufräumen» (ab 2 000 Sendern einer Quelle im Angebot,
+wie im Mockup). Der Weg danach: Senderliste, «Alle 470 abwählen», die gewünschten Gruppen wählen, «Übernehmen …».
+Der Dialog nennt, was wegfällt; die Gruppen aus dieser Quelle, die dabei leer werden, fallen von selbst weg.
+Das löst Marcos ersten Satz ohne Handarbeit je Gruppe.
+
+**Eingefrorener Stand** (Regel 5): `testdata/db/fernsehen-13.sql`, der Stand nach Migration 00107, erzeugt mit
+`slouchcat dump` von einem Server dieses Zweigs vor 00108 und über die Verwaltung gefüllt mit erfundenen Listen
+aus Dateien (Adressen `.example`): eine Liste mit drei Gruppen, eine davon in `disabledGroups` (Sender
+ausgeschaltet, mit Nummer), ein Sender mit eigenem Namen, einer bereitgehalten, einer mit Zuordnung von Hand,
+ein Favorit, ein fehlender Sender, eine von Hand gelöschte Gruppe, eine eigene Gruppe, eine einzelne Adresse und
+ein Xtream-Zugang mit erfundenen Zugangsdaten. Test `TestFrozenFernsehen13Migrates` nach dem Muster der
+`frozen_*_test.go`. Vor dem Lauf sichert der Server die Datenbank wie immer mit `VACUUM INTO`.
+
+#### 20.3.4 Abgleich (M3U und Xtream)
+
+Ein Weg für beide (`syncLocked`), dieselbe Sperre je Quelle wie bisher, eine Transaktion.
+
+| Fall | Was geschieht |
+|---|---|
+| Schutzregel (K31-F-04) | zählt weiter gegen die ganze Liste: die nicht fehlenden Einträge statt der Sender. «Weniger als die Hälfte» bedeutet dasselbe wie vorher |
+| Neue Gruppe der Quelle | Zeile in `live_source_groups`, `is_new = 1`, nicht gewählt |
+| Neuer Eintrag in einer gewählten Gruppe | Eintrag (`is_new = 0`) und Sender: eingeschaltet, Nummer nach 9.3 (aus der Liste, wenn frei, sonst hinter dem letzten Sender), am Ende der Zielgruppe. Ist das Ziel gelöscht, legt der Server die Gruppe `group_name` am Ende an (gibt es eine Gruppe dieses Namens ohne Gross/Klein, nimmt er sie), Herkunft diese Quelle. Kein Ziel: ohne Gruppe |
+| Neuer Eintrag in einer anderen Gruppe | nur der Eintrag, `is_new = 1` |
+| Bekannter Eintrag, nicht im Angebot | Quellwerte aktualisieren; er kommt nicht herein, auch wenn seine Gruppe gewählt ist (die Ausnahme bleibt) |
+| Bekannter Eintrag im Angebot | Quellwerte auf Eintrag und Sender (wie `UpdateLiveListChannel` heute); eigene Angaben bleiben (K31-F-03) |
+| Eintrag fehlt | `missing_since` auf Eintrag und Sender (nicht schaubar, wie bisher). Nach 14 Tagen wird der Eintrag gelöscht, der Sender mit ihm; eine Gruppe der Quelle ohne Einträge wird gelöscht. Kommt er vorher zurück, ist alles wie zuvor |
+| Erstes Lesen beim Anlegen | nichts ist «neu». Mit «Alles übernehmen» sind alle Gruppen gewählt und alle Einträge kommen herein (Nummern nach 9.3; je Gruppe der Quelle die bestehende Gruppe mit dem vorgeschlagenen Namen, sonst eine neue mit diesem Namen, wie `takeAll` im Mockup). Mit «Auswählen …» ist nichts gewählt und nichts im Angebot |
+| Danach | `list_version` + 1, wenn sich Einträge geändert haben; Katalog neu laden; Logo-Job anstellen (wie bisher); hat der Abgleich Sender ins Angebot gebracht, auch das Laden der Programmquellen (20.3.5, «Danach») |
+
+**Ergebnis des Abgleichs** (`sync_report`, auch beim geplanten Abgleich): Zeit; geplant oder von Hand; neue
+Sender in gewählten Gruppen; neue Sender in teils markierten Gruppen; neue Sender in Gruppen ohne Markierung
+(20.3.12, Punkt 5); neue Gruppen mit der Zahl ihrer Sender; fehlende Einträge. Je Teil höchstens drei Titel und
+die Zahl der übrigen. Den Satz baut der Browser aus diesen Zahlen mit den Wörtern der NOTIZEN; Teile mit null
+fallen weg, ohne Neues steht «nichts Neues». Ein abgewiesener (Schutzregel) oder misslungener Abgleich
+schreibt kein Ergebnis; er bleibt Zustand und Problem der Quelle wie bisher.
+
+#### 20.3.5 Senderliste, Entwurf und «Übernehmen»
+
+Das Modell ist das des Radios (Konzept 19, B4, `previewRadioOffer` und `applyRadioOffer`): Der Server hält
+keinen Entwurf. Der Browser schickt den Entwurf als **Schritte**. Der Server wendet sie auf eine Kopie des
+gespeicherten Stands an und antwortet mit der Senderliste, wie der Entwurf sie hat (Vorschau), oder speichert
+sie (Übernehmen). Schritte sind relativ; darum übersteht ein Entwurf einen Abgleich dazwischen: Nach 409 holt
+der Browser die Vorschau mit denselben Schritten neu und zeigt den Dialog wieder.
+
+| Schritt | Wirkung im Entwurf |
+|---|---|
+| `groupMode` (Gruppen, `all`, `marked` oder `none`) | `all`: gewählt, alle Einträge markiert. `marked`: nicht gewählt, Markierungen bleiben. `none`: nicht gewählt, alle demarkiert |
+| `groupModeMatching` (Filter der Gruppen, Modus, ausser diesen Gruppen) | dasselbe für alle Gruppen, die zum Filter passen («Alle n wählen / abwählen») |
+| `mark`, `demark` (höchstens 5 000 Einträge) | einzelne Einträge; demarkieren in einer gewählten Gruppe ergibt eine Ausnahme |
+| `markMatching`, `demarkMatching` (Filter, ausser diesen Einträgen) | alle Treffer eines Filters, auch nicht geladene; nie eine Liste von 24 000 Kennungen |
+
+Höchstens 200 Schritte je Anfrage; unbekannte Kennungen ändern nichts.
+
+**Lesen von 25 000 Einträgen** [A, nicht gemessen]: Der Server liest die Einträge einer Quelle mit einer Abfrage
+über den Index `(source_id, …)` in kompakte Werte (Kennung, Gruppe, im Angebot, neu, fehlend, Präfix, Qualität,
+Ersatzsender, Logo in der Quelle, Programmkennung, Suchtext klein geschrieben). Er wendet die Schritte an und
+filtert, zählt und schneidet in **einem** Durchlauf in Go. Gerechnet sind das um 100 Byte je Eintrag, rund
+2,5 MB je Quelle. Diesen Stand hält der Server für die zuletzt gelesene Quelle im Speicher, mit `list_version`
+gekennzeichnet, bis eine andere Quelle gelesen wird, die Version sich ändert oder 10 Minuten nichts kommt; sonst
+läse jede Seite beim Scrollen dieselben 25 000 Zeilen neu. Warum nicht alles in SQL: Die Zahlen je Filterwert
+«ohne die eigene Wahl» (wie `runFilter` im Mockup) bräuchten je Filter eine eigene Gruppierung über alle Zeilen,
+rund zwölf Abfragen je Seite, und der Entwurf steht ohnehin nicht in der Datenbank. Geblättert wird mit Versatz
+und Länge (`offset`, `limit` bis 100) wie `web/src/lib/pagedList.ts`; Seite 0 trägt Trefferzahl, Gesamtzahl und
+die Zahlen je Filterwert. Blättern über Schlüssel lohnt nicht, weil die Liste je Anfrage ohnehin ganz gerechnet
+wird. Die Gruppen der Senderliste kommen ebenso in Seiten, weil eine Quelle eine Gruppe je Sender haben kann.
+
+**Suche:** mehrere Wörter, alle müssen passen, «-wort» schliesst aus, ohne Gross/Klein; gesucht wird im Namen
+aus der Quelle, im eigenen Namen, im Titel der Gruppe der Quelle und in den Gruppen der Zuschauer (`hayOf` im
+Mockup).
+
+**Filter** (eine Form für «Sender» und Senderliste, `LiveChannelFilter`): innerhalb eines Filters «oder»,
+zwischen Filtern «und». Gemeinsam: Quelle, Gruppe der Quelle, Präfix, Qualität, Ersatzsender. Nur «Sender»:
+Gruppe (auch «In keiner Gruppe»), Zustand (wirksam an, ausgeschaltet, Gruppe ausgeblendet, fehlt in der Quelle,
+nicht abspielbar), Programmdaten (aus Kennung, aus Namen, von Hand, veraltet, mit Vorschlag, keine, wird
+geladen), Logo (da, wird geholt, ohne), Bereithalten, «neu im Angebot seit» (für «Diese Sender zeigen»). Nur
+Senderliste: Gruppe (oder «Alle n Sender der Quelle durchsuchen»), Markierung (markiert, ausgenommen, nicht
+markiert), Neu, Entwurf (geändert, unverändert), Logo in der Quelle, Programmkennung.
+
+**Übernehmen** schickt dieselben Schritte, dazu je gewählter Gruppe mit neuen Sendern das Ziel (bestehende
+Gruppe, neue Gruppe mit Namen, keine), das Ziel einzeln markierter Sender, «Nummern ab» und `list_version`.
+Fehlt ein Ziel (der Dialog zeigt fünf Gruppen; «Die übrigen … Gruppen bekommen je eine neue Gruppe mit ihrem
+Namen ohne Präfix»), gilt: das gespeicherte Ziel der Gruppe, sonst die bestehende Gruppe mit dem vorgeschlagenen
+Namen (ohne Gross/Klein), sonst eine neue Gruppe dieses Namens mit Herkunft dieser Quelle. Ist ein neuer Name
+schon vergeben, wird die bestehende Gruppe Ziel (`resolveGroup` im Mockup). «Nummern ab» ist vorgegeben mit der
+letzten Nummer plus eins; die neuen Sender bekommen fortlaufende Nummern in der Reihenfolge Gruppe der Quelle,
+dann Eintrag, vergebene Nummern werden übersprungen, über 99999 lehnt der Server ab. Alles in einer
+Transaktion, `list_version` + 1, dann Katalog neu laden.
+
+Die **Vorschau** liefert, was Leiste und Dialog sagen: dazu, weg, neu gewählt, nicht mehr gewählt; je gewählter
+Gruppe mit neuen Sendern Titel, Zustand (Zahl, markiert, Ausnahmen) und Zielvorschlag; die Zahl einzeln
+markierter Sender; die Nummern von «Nummern ab» bis zur letzten. Für Sender, die wegfallen, liefert sie die
+**Fakten des Herausnehmens** (`LiveRemovalFacts`): wer gerade schaut (aus dem Speicher des Dienstes, höchstens
+vier Zeilen und die Zahl), frei werdende Nummern (Zahl, kleinste, grösste), Plätze in eigenen Gruppen (bis drei
+Gruppen mit Zahl), Bereithalten, Favoriten, Gruppen aus der Quelle, die leer werden und wegfallen, gewählte
+Gruppen, in denen sie Ausnahmen werden, eigene Namen und bestätigte Zuordnungen, die gespeichert bleiben, und
+was von dieser Quelle im Angebot bleibt (Zahl und bis drei Gruppen). Dieselben Fakten liefert der Probelauf von
+«Aus dem Angebot nehmen» unter «Sender».
+
+**«neu»** entsteht nur beim Abgleich, nicht beim Anlegen und nicht durch die Migration. Es verschwindet, wenn
+der Eintrag übernommen wird, oder mit «Bei n nicht mehr «neu» zeigen» für die Treffer eines Filters (sofort,
+ohne Entwurf, wie im Mockup). Eine Gruppe ist «neu», bis sie keinen neuen Eintrag mehr hat oder einer ihrer
+Einträge übernommen ist. Keine Frist (Marcos Antwort).
+
+**Danach** (nach «Übernehmen» und nach einem Abgleich, der Sender ins Angebot brachte): Der Server stellt das
+Laden jeder Programmquelle an (ein Job je Quelle; die vorhandene Entdoppelung verhindert Doppeltes) und danach
+den Logo-Job. Die Programmdaten warten nicht auf die Logos, weil der Logo-Job in Portionen von 100 arbeitet und
+sich hinten anstellt (Paket 6, Nachtrag vom 16. Dezember 2026). Sendungen speichert der Server wie bisher nur
+für zugeordnete eingeschaltete Sender, also nur für das Angebot.
+
+**«Unterwegs»** braucht keinen neuen Speicher. «Seit» ist die jüngste `created_at` in `live_channels`; ein
+Übernehmen schreibt alle seine Sender mit derselben Zeit. Dazu: die Zahl dieser Sender, ihre Logos (da, wird
+geholt, ohne, misslungen), je Programmquelle der Zustand (wartet, lädt, fertig, misslungen) mit Fortschritt,
+soweit der bekannt ist (gelesene Bytes zur angekündigten Grösse; ohne Grösse nur der Zustand), und die Zahl der
+Logos, die für das ganze Angebot noch ausstehen (der Fall «Heute: alles hereingekommen»). «Diese Sender zeigen»
+setzt den Filter «neu im Angebot seit».
+
+#### 20.3.6 Vertrag
+
+Der Vertrag bleibt **1.59.0**. Nichts davon ist veröffentlicht (main trägt 1.45.0, Tag v1.45.1), und Konzept 31
+kommt als ein Release, wie die Pakete 9 bis 13. Darum wird ersetzt, wo es einfacher ist. Jede neue Operation
+trägt `x-visibility: admin`, keine trägt `x-clients`, jede bekommt ihren Eintrag im Vertragstest
+(`TestContractCoversEveryOperation`, Regel 7). Keine Operation mit `x-clients` ändert sich: `/live/channels`,
+`/live/guide`, Strom, HLS, Logo, Favoriten und Pause lesen `live_channels` wie bisher. `TestXClientsCompatibility`
+bleibt unberührt, `docs/dev/VERTRAEGLICHKEIT.md` greift nicht.
+
+Neu:
+
+| Operation | Pfad | Zweck |
+|---|---|---|
+| `listLiveSourceGroups` | `POST /admin/live/sources/{sourceId}/list/groups` | Gruppen der Senderliste, wie der Entwurf sie hat: Suche, «Alle / Im Angebot / Mit Neuem», Präfix, Seiten; je Gruppe gesamt, markiert, Ausnahmen, neu, Zustand (`all`, `marked`, `none`) und Zielvorschlag; Seite 0 mit den Präfixen und ihren Zahlen. Körper: Schritte und Filter |
+| `previewLiveSourceList` | `POST /admin/live/sources/{sourceId}/list/preview` | Einträge, wie der Entwurf sie hat (Filter, Seiten, Zahlen je Filterwert auf Seite 0), und die Zusammenfassung für Leiste und Dialog samt `LiveRemovalFacts` und Nummern |
+| `applyLiveSourceList` | `POST /admin/live/sources/{sourceId}/list/apply` | Schritte, Ziele, «Nummern ab», `listVersion` speichern; Antwort: dazu, weg, angelegte und weggefallene Gruppen |
+| `markLiveSourceEntriesSeen` | `POST /admin/live/sources/{sourceId}/list/seen` | «nicht mehr als neu zeigen» für die Treffer eines Filters (ausser Kennungen) oder für Kennungen; Antwort: Zahl |
+| `dismissLiveSyncReport` | `DELETE /admin/live/sources/{sourceId}/sync-report` | Ergebnis des Abgleichs schliessen |
+| `searchLiveAdminChannels` | `POST /admin/live/channels/search` | Liste «Sender»: Filter, Sortierung (Nummer, Name, Quelle und Gruppe), Seiten; Seite 0 mit Trefferzahl, Zahl im Angebot und Zahlen je Filterwert; mit Suche dazu je Quelle die Zahl passender Einträge ausserhalb des Angebots («Nicht im Angebot, aber in der Senderliste …», auch für «Sender hinzufügen …») |
+| `moveLiveGroup` | `PUT /admin/live/groups/{groupId}/position` | Gruppe an Stelle n (1 bis Zahl der Gruppen; «Ganz nach oben / unten» sind 1 und n) |
+| `updateLiveGroups` | `PATCH /admin/live/groups` | mehrere Gruppen ein- oder ausblenden (Kennungen) |
+| `deleteLiveGroups` | `POST /admin/live/groups/delete` | mehrere Gruppen löschen; mit `dryRun` die Zahl der betroffenen Sender und welche Gruppen der Server beim nächsten neuen Sender wieder anlegt |
+| `getLiveUnderway` | `GET /admin/live/underway` | der Streifen «Unterwegs» (20.3.5) |
+
+Ersetzt oder erweitert:
+
+| Bisher | Neu | Warum |
+|---|---|---|
+| `listLiveAdminChannels` (`GET /admin/live/channels`, ganze Liste, ein `filter`) | entfällt, ersetzt durch `searchLiveAdminChannels` | 25 000 Zeilen im Browser waren der Engpass; zwei Wege für dieselbe Liste wären doppelter Bau. Die Nutzer im Web (Sender, Spalte «Alle Sender» von «Sender ordnen», Programmdaten, erster Sender nach dem Anlegen) gehen auf die neue Operation |
+| `updateLiveChannels`: `ids` mit `enabled`, `keepWarm`, `addGroupId`, `removeGroupId` | entweder `ids` (höchstens 5 000) oder `selection` (`filter` und `exceptIds`); genau eine Änderung je Anfrage: `enabled`, `keepWarm`, `addGroupId` oder `addGroupName` (legt die Gruppe an), `removeGroupId`, `numberFrom` mit `numberOrder` (`number`, `name`), `epg` (`confirmSuggestions`, `searchSource` mit Programmquelle, `none`) oder `takeOut`. `dryRun` antwortet mit dem Plan, ohne zu speichern: Zahl; Nummern (die ersten vier und die letzte, übersprungene, über 99999); bei `takeOut` `LiveRemovalFacts`; bei `enabled: false` wer gerade schaut | «Alle n Treffer auswählen» und die Dialoge des Mockups über einen Weg statt sechs Operationen. Mehrere Änderungen in einer Anfrage nutzt das Web nicht |
+| `disabledGroups` in `LiveSource`, `LiveSourceCreate`, `LiveSourceUpdate` | entfällt; neu `LiveSourceCreate.take` (`all` oder `choose`, Pflicht bei Liste und Xtream) und der Teil `take` von `createLiveSourceFile` | Marcos Entscheid: nichts kommt von selbst |
+| `LiveSource` | neu `offer` (gesamt, im Angebot, gewählte Gruppen, teils markierte Gruppen, einzeln markierte Sender, neue Gruppen, neue Einträge), `syncReport` (`LiveSyncReport`), `listVersion` | Karte unter «Quellen» und Kopf der Senderliste |
+| `LiveSyncResult` | neu `report` | das Ergebnis gleich nach «Abgleichen» |
+| `LiveAdminChannel` | neu `sourceGroupTitle`, `sourceGroupChosen`, `addedAt`, `logo` (`ok`, `pending`, `none`, `failed`) | Dialog des Senders («Gruppe der Quelle … (gewählt)»), Spalten, Filter |
+| `LiveAdminGroup` | neu `originSourceId` und `recreatedBy` (Zahl gewählter Gruppen der Quelle mit dieser Gruppe als Ziel) | Filter «Herkunft»; Hinweis beim Löschen (9.3) |
+| Zähler von `listLiveEpg` | neu `byId`, `byName`, `manual`, `stale`, `loading` | Kacheln «Zugeordnet (aus Kennung · aus Namen · von Hand), Veraltet, Mit Vorschlag, Keine, Wird geladen» (13.3, Punkt 5) |
+| `LiveEpgSource` | neu `progress` (0 bis 1, nur bei bekannter Grösse) | NOTIZEN: «eine Programmquelle einzeln laden, mit Zustand und Fortschritt» |
+
+Unverändert: `probeLiveSource` liefert schon `channels` und `groups`; die Zahl der Gruppen ist die Länge der
+Liste. Die Vorwahl «unter 200 Sendern ‹Alles übernehmen›, ab 200 ‹Auswählen …›» ist nur die Vorwahl im
+Formular; entscheiden tut Marco. `listLiveGroups` bleibt ganz (höchstens 2 000 Gruppen nach
+`createLiveGroup`); die Gruppen filtert der Browser selbst, Sammeländerungen gehen über Kennungen.
+
+#### 20.3.7 Ablehnungen und Fehler
+
+| Handlung | Antwort |
+|---|---|
+| Senderliste lesen, Vorschau, Übernehmen, «neu» zurücksetzen, Ergebnis schliessen: unbekannte Quelle | 404 `not_found` |
+| dieselben bei einer einzelnen Adresse oder einer Programmquelle | 409 `no_source_list` (neu) |
+| Übernehmen, während sich die Senderliste geändert hat | 409 `live_list_changed` (neu); der Browser holt die Vorschau mit denselben Schritten und zeigt den Dialog wieder |
+| ein Schritt ungültig, zu viele Schritte oder Kennungen, Filter ungültig | 422 `validation_failed`, Felder `steps`, `filter` |
+| «Nummern ab» ausserhalb 1 bis 99999, oder die letzte Nummer läge darüber | 422 `validation_failed`, Feld `numberFrom`, Codes `invalid_value` und `numbers_exceed_max` (neu) |
+| Ziel ist eine unbekannte Gruppe | 422 `validation_failed`, Feld `targets` |
+| Sammeländerung: Bereithalten über Plätze minus eins | 422 `keep_warm_exceeds_slots` (wie bisher); der Satz nennt Quelle und Plätze wie im Mockup |
+| Sammeländerung: keine oder mehr als eine Änderung | 422 `validation_failed`, Feld `change` |
+| Sammeländerung: unbekannte Gruppe | 404 `not_found` (wie bisher) |
+| Gruppe an eine Stelle ausserhalb verschieben | 422 `validation_failed`, Feld `position` |
+| Ergebnis schliessen, das es nicht mehr gibt | 204 |
+
+**Regel 13:** Nichts Neues wirkt nach aussen. Senderliste, Übernehmen, Sammeländerungen und «Unterwegs»
+schreiben nur in die Datenbank und, beim Herausnehmen, im Zwischenspeicher der Logos (bleibt in der
+Installation). Logos und Programmdaten holen weiter nur die bestehenden Jobs mit GET (Stellenart `live`, «liest
+nur»). Darum kein 409 `sandbox` und kein Medienordner. `sites.txt` bekommt nur dann einen Eintrag, wenn
+`TestSandboxCoversEveryOutwardSite` das Löschen des Logo-Ordners als Stelle meldet; er heisst dann «inside».
+
+Fehler stehen dort, wo gehandelt wurde, mit `role="alert"` und «Schliessen» (Regel des Mockups); der Server
+liefert nur Code und Felder, die Sätze stehen in `web/src/locales`.
+
+#### 20.3.8 Web
+
+Seiten unter `/admin/tv` nach dem Mockup. Wörter aus der Tabelle «Wörter» der NOTIZEN, Sätze aus den
+Bildschirmen des Mockups, Zahlen über `intlLocale` (Sendernummern ohne Trennzeichen).
+
+| Seite | Inhalt | Bausteine |
+|---|---|---|
+| Quellen (`SourcesTab`) | je Quelle «n von m im Angebot» mit Balken, «n gewählt · n teils markiert», Link auf Neues, «Senderliste», «Abgleichen», «Bearbeiten», «Entfernen»; darunter das Ergebnis des Abgleichs mit «Schliessen» | `ProgressBar`, `Notice`, `Button` |
+| Quelle hinzufügen und bearbeiten (`SourceDialog`) | ein Formular. Nach der Prüfung «n Sender in m Gruppen» und die Wahl «Alles übernehmen» / «Auswählen …», vorgewählt nach 200; danach «Ersten Sender abspielen» oder die Senderliste mit dem Hinweis im Kopf. Das Abwählen von Gruppen im Formular entfällt | `RadioGroup`, `Dialog` |
+| Senderliste (neue Route `/admin/tv/sources/$sourceId`) | Kopf als Karte, «Unterwegs», links die Gruppen der Quelle, rechts die Sender der Gruppe mit den drei Knöpfen der Gruppe und den Ausnahmen, Filter wie bei «Sender». Unter 1100 px zuerst die Gruppen, dann die Sender einer Gruppe als eigener Schritt mit «Alle Gruppen». Leiste des Entwurfs am unteren Rand (unter 700 px fest und einzeilig mit «Mehr»); Dialog «Übernehmen» | `DataTable … virtual` mit `usePagedList`, neu `FacetPanel`, `DraftBar`, `ComboField` |
+| Sender (`ChannelsTab`) | Filterspalte, Chips der aktiven Filter mit «Alle Filter zurücksetzen», Trefferzahl im Titel, Sortierung, Spalten Nr., Name, Gruppen, Programmdaten, Ein, Bereithalten, Bearbeiten; Auswahl über alle Treffer; Leiste der Auswahl (klebt oben) mit den Aktionen des Mockups und ihren Dialogen; «Sender hinzufügen …»; «Nicht im Angebot, aber in der Senderliste …»; «Fehlt in der Quelle seit n Tagen»; «In der Senderliste aufräumen» | `ActiveFilters`, neu `FacetPanel`, `BulkBar`, `ComboField`, `DataTable … virtual` |
+| Gruppen (`GroupsTab`) | Suche, Herkunft, «Alle / Eingeblendete / Ausgeblendete / Leere», Auswahl über alle Treffer, Ausblenden, Einblenden, Löschen …, Pfeile und «Verschieben …» (Feld mit Nummer, «Ganz nach oben / unten»). «Sender ordnen» bleibt; seine Spalte «Alle Sender» lädt in Seiten über `searchLiveAdminChannels` | neu `BulkBar`, `DataTable` |
+| Programmdaten (`GuideTab`) | Kacheln Zugeordnet (aus Kennung · aus Namen · von Hand), Veraltet, Mit Vorschlag, Keine, Wird geladen; jede Programmquelle einzeln laden, mit Zustand und Fortschritt | `StatusStrip`, `StatTile`, `ProgressBar` |
+| Unterwegs (Streifen über Senderliste und Sender, `Underway.tsx`) | eine Zeile mit «Einzelheiten»; nach «Übernehmen» geht der Fokus auf seinen Titel (ohne neue Sender auf den Titel der Senderliste); «Diese Sender zeigen» als eigener Chip | `Notice`, `ProgressBar` |
+
+Neu in `web/src/ui`, je mit Story und Unit-Test. Regel 9: dieselben Bausteine für Verwaltung und Zuschauer,
+keine Farbe und kein Text im Baustein, Texte kommen als Eigenschaften.
+
+| Baustein | Was er kann | Warum neu |
+|---|---|---|
+| `ComboField` | durchsuchbares Auswahlfeld auf `ComboBox` von react-aria-components: tippen filtert, Pfeile wählen, Enter übernimmt, Escape schliesst nur die Liste; erster Eintrag «Neue Gruppe «getippter Name»», ohne Eingabe «Neue Gruppe …» und «Keine Gruppe (nur in «Alle»)» oben | es gibt noch keinen; jede Gruppenwahl in Dialogen (NOTIZEN, «Gruppenwahl in Dialogen») |
+| `FacetPanel` | eine Filterspalte: Suche, Filter mit Werten und Zahlen, bei vielen Werten durchsuchbar (Gruppe der Quelle, Gruppe); schmal als `FilterSheet` | **ein** Filterbaustein für «Sender» und Senderliste. `FacetSelect` des Radios ist ein Knopf mit Popover für wenige Werte und bleibt, wie er ist |
+| `BulkBar` | «n ausgewählt», «Alle n Treffer auswählen», «Auswahl aufheben», der Hinweis nach einem Filterwechsel, der Fehler der Sammelaktion mit `role="alert"`, die Aktionen (breit als Knöpfe, schmal als Auswahl mit «Ausführen»); klebt oben | Sender und Gruppen |
+| `DraftBar` | Leiste des Entwurfs mit den Worten, «Nur Änderungen zeigen», «Verwerfen», «Übernehmen …»; `position: sticky; bottom`, unter 700 px fest und einzeilig mit «Mehr» | wie `.offerBar` in `OfferTab.tsx`; das Radio bleibt unverändert (NOTIZEN: «Radio ändert das Mockup nicht») |
+
+Die Auswahl («Kennungen» oder «nach Filter, ausser diesen»; nach einem Filterwechsel bleibt ausgewählt, was noch
+passt, und die Zahl der Herausgefallenen steht auf dem Bildschirm) ist eine reine Funktion in
+`web/src/lib/selection.ts` mit Unit-Test. Neue Grössen braucht es nicht: 44 px für Berührziele gibt es schon
+(`space.json`, über `control.height`). Keine neuen Farben (NOTIZEN, «Tokens»).
+
+Tastatur und Fokus nach den NOTIZEN: jede lange Liste eine Zeile im Tab-Ablauf; Pfeile, Bild auf und ab, Pos1
+und Ende auch zu Zeilen, die erst geladen werden (`useVirtualPlaces`); Leertaste wählt, Umschalt+Leertaste bis
+zur zuletzt gewählten; `scroll-padding-top` und `scroll-padding-bottom` für die klebenden Leisten;
+`aria-rowcount` und `aria-rowindex`; Escape schliesst Dialoge und gibt den Fokus an den Auslöser zurück.
+
+Ein Playwright-Tastaturtest je Seite (Regel 8), in Chromium und Firefox, gegen Listen aus Dateien mit Adressen
+`.example` wie seit Paket 4. Die grosse Liste erzeugt der Test selbst (etwa 600 Einträge in 30 Gruppen: über 200
+für die Vorwahl, über 100 für das Nachladen); sie prüft Verhalten, nicht Geschwindigkeit.
+
+| Spec | prüft |
+|---|---|
+| `admin-tv-sources.spec.ts` (neu) | Quellen, Formular mit der Wahl und der Vorwahl nach Grösse, Ergebnis des Abgleichs schliessen, Fokus |
+| `admin-tv-list.spec.ts` (neu) | Gruppen und Sender mit Pfeilen, Pos1 und Ende über die Ladegrenze, Knöpfe der Gruppe, Ausnahme, Leiste des Entwurfs, Dialog «Übernehmen» mit `ComboField`, Fokus auf «Unterwegs», schmale Ansicht mit «Alle Gruppen» |
+| `admin-tv-channels.spec.ts` (umgebaut) | Filterspalte, Chips, Auswahl aller Treffer, Leiste der Auswahl, Dialoge, Ablehnung unter der Zeile |
+| `admin-tv-groups.spec.ts` (umgebaut) | Filter, Auswahl, Sammelaktionen, «Verschieben …» |
+| `admin-tv-guide.spec.ts` (ergänzt) | Kacheln, einzelnes Laden |
+
+Unit-Tests (Vitest): Filter in Adresse und Anfrage, Worte des Entwurfs und des Abgleichsergebnisses aus den
+Zahlen, Auswahl, Vorwahl nach 200, die vier neuen Bausteine.
+
+#### 20.3.9 Tests im Server
+
+Je Verhalten der NOTIZEN ein benannter Test, im Paket `internal/live`, wo nicht anders genannt.
+
+| Test | Verhalten |
+|---|---|
+| `TestFrozenFernsehen13Migrates` (`internal/store`) | Migration 00108 gegen `fernsehen-13.sql`: jeder Sender bleibt mit Nummer, Gruppen, Platz, Ein/Aus, Bereithalten, Zuordnung und Favorit; Einträge gleich Sender; gewählt ausser `disabledGroups`; Ziel und Herkunft; gelöschte Gruppe mit Namen zum Wiederanlegen; `foreign_key_check` leer |
+| `TestDeriveFromName` | Präfix, Qualität, Ersatzsender, Namensvorschlag als Tabelle («CH\| SPORT ALPIN» → «Sport Alpin», HD und 4K bleiben, gemischte Schreibweise bleibt) |
+| `TestDeriveBackfill` | Einträge mit `derived = 0` sind nach dem Start gefüllt |
+| `TestSyncChosenGroupFollows` | neuer Eintrag einer gewählten Gruppe: im Angebot, eingeschaltet, Nummer nach 9.3, am Ende der Zielgruppe |
+| `TestSyncKeepsExceptions` | ein demarkierter Eintrag einer gewählten Gruppe kommt nicht zurück |
+| `TestSyncMarkedGroupDoesNotFollow` | neuer Eintrag einer teils markierten Gruppe: nur in der Senderliste, «neu» |
+| `TestSyncNewGroupOnlyInList` | neue Gruppe: «neu», nicht gewählt, nichts im Angebot |
+| `TestSyncRecreatesDeletedGroup` | Ziel gelöscht: Gruppe am Ende wieder angelegt (9.3); Ziel «keine»: ohne Gruppe |
+| `TestSyncMissingRemovedAfter14Days` | Eintrag und Sender fehlen und sind nach 14 Tagen weg, auch bei einer ganz verschwundenen Gruppe; zurück vor 14 Tagen: wie zuvor |
+| `TestSyncProtectionCountsWholeList` | Schutzregel gegen die Zahl der Einträge |
+| `TestSyncCarriesSourceValues` | geänderte Strom- und Logo-Adresse gehen auf Eintrag und Sender, eigene Angaben bleiben |
+| `TestSyncReport` | Teile, Teile mit null fehlen, «nichts Neues», geplant oder von Hand, ersetzt durch den nächsten, geschlossen bleibt geschlossen, eine Abweisung schreibt keines |
+| `TestCreateSourceTakeAllOrChoose` | «Alles übernehmen» und «Auswählen …»; nichts «neu» |
+| `TestNewLifecycle` | «neu» nur nach einem Abgleich; weg durch Übernehmen; weg durch «nicht mehr als neu» nach Filter mit Ausnahmen; Gruppe «neu», bis kein neuer Eintrag mehr da ist oder einer übernommen ist; keine Frist (Uhr-Attrappe weit vorgestellt) |
+| `TestListStepsDraft` | `groupMode` all, marked, none; `mark`, `demark`; `markMatching` mit Ausnahmen; `groupModeMatching`; der gespeicherte Stand bleibt unverändert |
+| `TestListFacetsCountWithoutOwnChoice` | Zahlen je Filterwert wie `runFilter` im Mockup |
+| `TestListSearchWords` | mehrere Wörter, «-wort», Gruppe der Quelle und Gruppen im Suchtext |
+| `TestListPaging` | Seite 0 mit Zahlen, Versatz, letzte Seite; eine neue `list_version` erneuert den Stand im Speicher |
+| `TestApplyNumbersFrom` | fortlaufend ab, vergebene übersprungen, Reihenfolge, über 99999 abgelehnt |
+| `TestApplyTargets` | bestehende Gruppe, neuer Name, vergebener Name, keine, Vorgabe aus dem Vorschlag |
+| `TestApplyVersionConflict` | Abgleich dazwischen: 409, nichts geändert |
+| `TestTakeOutKeepsAndLoses` | Nummer, Gruppen, Bereithalten, Favoriten und Logo-Ordner weg; eigener Name und Zuordnung von Hand gespeichert und beim Wiederkommen angewandt |
+| `TestTakeOutMakesException` | auch über «Sender»: die Gruppe bleibt gewählt, der nächste Abgleich bringt den Sender nicht zurück |
+| `TestTakeOutDropsEmptySourceGroups` | leere Gruppen aus der Quelle fallen weg, eigene bleiben |
+| `TestTakeOutEndsStreams` | Abruf, Wandlung und Pause eines herausgenommenen Senders enden sofort |
+| `TestRemovalFacts` | Probelauf: Nummernbereich, eigene Gruppen, Bereithalten, Favoriten, wer schaut, was bleibt |
+| `TestBulkBySelectionExcept` | jede Änderung über Filter mit `exceptIds` und über Kennungen; Sender einzelner Adressen bei `takeOut` übersprungen und gezählt |
+| `TestBulkNumberPlan` | Probelauf und Ausführung nach Nummer und nach Name, übersprungene Nummern, über 99999 |
+| `TestBulkEpg` | Vorschläge bestätigen; in einer Programmquelle suchen (noch nie geladen: Laden angestellt); keine |
+| `TestAdminChannelSearch` | Trefferzahl, Zahl im Angebot, Zahlen je Filterwert, Sortierungen, «neu im Angebot seit», Zahlen ausserhalb des Angebots je Quelle |
+| `TestGroupsBulkAndMove` | mehrere ein- und ausblenden und löschen, Probelauf, an Stelle 1, n und mittendrin |
+| `TestDeleteGroupKeepsNameForRecreation` | der Name des Ziels bleibt für das Wiederanlegen |
+| `TestUnderway` | seit, Logos, Zustände der Programmquellen, Fortschritt |
+| `TestOnlyOfferedGetLogosAndGuide` | Einträge ausserhalb des Angebots: kein Logo-Abruf, keine Sendungen |
+| Vertragstest (`internal/api`) | jede neue Operation im Register, `x-visibility: admin`, keine Antwort enthält eine Quelladresse (K31-S-01) |
+
+#### 20.3.10 Baupakete
+
+Jedes Paket baut und prüft ein Agent allein nach Stufe 1: `task server:lint`, die berührten Go-Tests
+(`go test ./internal/<paket> -run …`), `task gen`, wo eine Quelle des Codegens geändert ist,
+`task web:check:fast`, die berührten e2e-Specs mit `task e2e:quick -- <spec>` in Chromium und Firefox,
+`task storybook:test` bei neuen Bausteinen. Er meldet Befehl, Ausgabe und Commit-SHA. Höchstens drei Schreiber
+gleichzeitig, nie zwei an denselben Dateien; parallele Pakete in eigenen Worktrees und mit eigenen e2e-Ports.
+
+| # | Paket | Bereich und Dateien | Fertig, wenn | Fasst nicht an | Nach |
+|---|---|---|---|---|---|
+| 14.1 | Datenmodell | `server/migrations/00108_live_source_list.sql`; `testdata/db/fernsehen-13.sql` mit Zeile im README; `internal/store/frozen_fernsehen_13_test.go`; `server/queries/live/entries.sql` (neu) und die Anpassungen in `lists.sql`, `groups.sql`; `internal/live/derive.go` (neu) mit dem Nachfüllen beim Start; ADR 0061 «Senderliste der Quelle neben dem Angebot». Übergang bis 14.2: Der Abgleich schreibt Einträge und Sender für jeden Eintrag wie bisher; `disabledGroups` beim Anlegen heisst «nicht gewählt», `LiveSource.disabledGroups` nennt die nicht gewählten Gruppen; der Vertrag ändert sich nicht | `TestFrozenFernsehen13Migrates`, `TestDeriveFromName`, `TestDeriveBackfill` und alle bisherigen Tests von `internal/live` grün | `api/`, `web/` | – |
+| 14.T | Texte | `web/src/locales/de.json`, `en.json`, `de-DE.json`: alle Texte der Bildschirme und Dialoge des Mockups unter `admin.tv.*`, Wörter nach der Tabelle der NOTIZEN, Pluralformen | Schlüssel für 14.4 bis 14.7 vollständig, `i18n.test.ts` grün | alles andere | – |
+| 14.U | Bausteine | `web/src/ui/ComboField`, `FacetPanel`, `BulkBar`, `DraftBar` (je `.tsx`, `.module.css`, `.stories.tsx`, `.test.tsx`), `web/src/ui/index.ts`, `web/src/lib/selection.ts` | Stories und Unit-Tests grün, `task storybook:test` | `features/`, Locales | – |
+| 14.2 | Abgleich | `internal/live/lists.go`, `xtream.go`, `groups.go` (Ziel und Wiederanlegen beim Abgleich), Anlegen mit «alles» oder «auswählen» im Dienst, `sync_report`; Abfragen in `server/queries/live/sync.sql` (neu) | alle `TestSync…`, `TestCreateSourceTakeAllOrChoose`, Teil Abgleich von `TestNewLifecycle` | `api/`, `web/`, Dateien von 14.3 | 14.1 |
+| 14.3 | Senderliste im Dienst | `internal/live/sourcelist.go` (neu: Stand im Speicher, Schritte, Filter, Zahlen, Seiten, Vorschau, Übernehmen, Herausnehmen mit Löschen leerer Gruppen und Merken des Namens, Fakten, «neu» zurücksetzen, Unterwegs), `internal/model/live_list.go` (neu), Abfragen in `server/queries/live/sourcelist.sql` (neu) | `TestList…`, `TestApply…`, `TestTakeOut…`, `TestRemovalFacts`, `TestUnderway`, `TestOnlyOfferedGetLogosAndGuide`, Rest von `TestNewLifecycle` | `lists.go`, `xtream.go`, `groups.go`, `api/`, `web/` | 14.1 |
+| 14.4 | Vertrag und Schnittstelle | `api/openapi.yaml` nach 20.3.6; `task gen`; `internal/api/live_handlers.go` und Vertragstest; `internal/live/channels.go` (Suche, Sammeländerungen, Probeläufe), `groups.go` (Sammeln, Verschieben, Löschen über den Helfer aus 14.3), `epgadmin.go` (Zähler, Fortschritt); im Web `features/admin/livetv/queries.ts` (alle neuen Abfragen und Typen), `Underway.tsx` (neu) und nur so viel an den bestehenden Seiten, dass sie mit dem ersetzten Vertrag bauen | Vertragstest, `TestAdminChannelSearch`, `TestBulk…`, `TestGroupsBulkAndMove`, `TestDeleteGroupKeepsNameForRecreation`; `task gen` ohne Abweichung; `task web:check:fast` | Locales, `web/src/ui` | 14.2, 14.3, 14.T |
+| 14.5 | Web: Quellen und Senderliste | `SourcesTab.tsx`, `SourceDialog.tsx`, `FirstChannel.tsx`, neu `SourceListPage.tsx` und `list/*`, Route in `web/src/app/router.tsx` und `paths.ts`, `admin-tv-sources.spec.ts`, `admin-tv-list.spec.ts` | Specs in Chromium und Firefox und Unit-Tests grün | Dateien von 14.6 und 14.7, Locales | 14.4, 14.U |
+| 14.6 | Web: Sender | `ChannelsTab.tsx`, `ChannelDialog.tsx`, `BulkGroupDialog.tsx`, neu `channels/*` (Ausschalten, Gruppe, Nummerieren, Programmdaten, Herausnehmen, Sender hinzufügen), `admin-tv-channels.spec.ts` | dito | Dateien von 14.5 und 14.7, Locales | 14.4, 14.U |
+| 14.7 | Web: Gruppen und Programmdaten | `GroupsTab.tsx`, `GroupDialog.tsx`, `GroupColumns.tsx`, `GuideTab.tsx`, `admin-tv-groups.spec.ts`, `admin-tv-guide.spec.ts` | dito | Dateien von 14.5 und 14.6, Locales | 14.4, 14.U |
+
+**Wellen und Mergepunkte**
+
+| Welle | gleichzeitig | Mergepunkt danach |
+|---|---|---|
+| 1 | 14.1, 14.T, 14.U (drei Schreiber, getrennte Dateien) | M1: alle drei in `claude/fernsehen-paket-1` (git-master; ohne Konflikt keine Tests) |
+| 2 | 14.2 und 14.3 (zwei Schreiber); 14.U darf weiterlaufen, wenn es länger braucht | M2: beide in den Zweig, danach `task gen` einmal (eigene Abfragedateien, nur `models.go` und `db.go` sind geteilt) und `task check:fast` |
+| 3 | 14.4 allein | M3: in den Zweig |
+| 4 | 14.5, 14.6, 14.7 (drei Schreiber) | M4: alle drei in den Zweig |
+
+Locales schreibt nur 14.T. Fehlt einem Web-Paket ein Text, nennt es den Schlüssel in seinem Bericht; der
+Koordinator trägt die gesammelten Schlüssel bei M4 in einem Schritt nach. Nach M4 macht der Koordinator, nicht
+ein Baupaket: Eintrag im Entscheidungsprotokoll mit Marcos Antworten vom 16. Dezember 2026,
+`docs/dev/CURRENT_STATUS.md`, Einspielen auf dev mit `scripts/env/dev-deploy.sh` und `--keep-data` (gleicher
+Zweig). Dort läuft Migration 00108 zum ersten Mal gegen Marcos rund 25 000 Sender. `task ci`, Push und PR-CI
+erst auf Marcos Wort.
+
+**Was wegfallen könnte, ohne Marcos Fall zu brechen** (nur Empfehlung, Marco hat das Ganze bestellt), in der
+Reihenfolge, in der ich kürzen würde:
+
+1. Programmdaten «In einer bestimmten Programmquelle suchen» als Sammelaktion; «Vorschläge bestätigen» und
+   «Keine» bleiben.
+2. Fortschritt beim Laden einer Programmquelle (`progress`); der Zustand bleibt.
+3. «Sender hinzufügen …» und der Hinweis «Nicht im Angebot, aber in der Senderliste»; die Senderliste ist über
+   «Quellen» erreichbar.
+4. Sortieren nach Name oder Quelle und Nummerieren nach Name; die Nummer bleibt die Ordnung.
+5. «Verschieben …» an eine Stelle; die Pfeile und «Sender ordnen» bleiben.
+
+Nicht kürzbar, weil genau das Marcos Fall ist: Senderliste mit Schritten und Übernehmen, Abgleich nach den
+neuen Regeln, die Migration, Suche und Filter unter «Sender» mit Sammeländerungen nach Filter, Sammelaktionen
+für Gruppen und das Wegfallen leerer Gruppen aus der Quelle.
+
+#### 20.3.11 Risiken und was ohne Gerät oder Messung ungeprüft bleibt
+
+| Risiko | Folge | Was der Plan tut |
+|---|---|---|
+| Migration 00108 auf Marcos dev-Instanz: 25 000 Zeilen kopieren, `live_groups` neu bauen | Dauer unbekannt (nicht gemessen); ein Fehler bricht den Start ab | eine Transaktion; vorher `VACUUM INTO`; der eingefrorene Stand prüft die Richtigkeit, nur an kleinen Daten |
+| Ein Übernehmen nimmt rund 24 000 Sender heraus | eine lange Schreibtransaktion; andere Schreiber (Jobs) warten so lange; Dauer unbekannt | eine Transaktion statt vieler kleiner, weil ein halbes Aufräumen schlimmer wäre; die Logo-Ordner löscht der Server erst nach dem Speichern, ohne die Datenbank. Bricht das ab, bleiben Ordner liegen, ohne Schaden |
+| Stand einer Quelle im Speicher | Rechnung 2,5 MB je Quelle [A] | nur eine Quelle, 10 Minuten |
+| Abgleich schreibt Einträge und Sender | wie bisher 25 000 Zeilen je Abgleich, jetzt in zwei Tabellen | nur geänderte Zeilen werden geschrieben, wie bisher |
+| Regeln für Präfix, Qualität, Ersatzsender stammen aus den erfundenen Daten des Mockups | echte Listen schreiben Präfixe anders (etwa drei Buchstaben oder «\|DE\|»); die Filter sind dann weniger nützlich, nichts bricht | nachrechenbar über `derived`; Versuche gegen echte Listen sind verboten |
+| Geplanter Abgleich (03:30 bis 05:30) während eines Entwurfs | 409 beim Übernehmen | Schritte sind relativ; Vorschau neu holen |
+| Favoriten gehen beim Herausnehmen verloren | ein Profil vermisst einen Stern | der Dialog nennt es (20.3.12, Punkt 3) |
+
+Ungeprüft ohne Gerät oder Messung: Dauer von Migration, Übernehmen und Lesen der Senderliste bei 25 000
+Einträgen; Scrollen der virtuellen Listen mit 25 000 Zeilen (e2e prüft rund 600); das Verhalten echter
+Xtream-Zugänge und echter Namen; die Darstellung auf echten Handys (nur Breiten in Playwright); was ein
+Bildschirmleser über die `aria`-Prüfung hinaus ansagt. Der erste wirkliche Lauf ist Marcos dev-Instanz.
+
+#### 20.3.12 Widersprüche und offene Punkte, mit Empfehlung
+
+1. **Reihenfolge.** NOTIZEN, «Marcos Antworten»: «nach dem Merge von PR #280 als eigenes Paket auf einem neuen
+   Zweig». Am selben Tag später: vor dem Merge und vor weiterer CI bauen, dann auf dev. Empfehlung: das spätere
+   Wort; Bau auf `claude/fernsehen-paket-1`, die NOTIZEN bekommen einen Nachtrag.
+2. **Gruppen aus `disabledGroups`.** NOTIZEN: «Gruppen in `disabledGroups` werden «nichts»». Der Auftrag für
+   diesen Plan: Jeder heutige Sender bleibt im Angebot. Beides geht zusammen, weil die Sender solcher Gruppen
+   heute schon als Zeilen bestehen (ausgeschaltet hereingekommen): Die Gruppe wird nicht gewählt, ihre Sender
+   bleiben im Angebot, die Gruppe zeigt «teils markiert». Empfehlung: so; «nichts» im Wortsinn hiesse, Sender
+   mit Nummer still zu entfernen.
+3. **Favoriten beim Herausnehmen.** Der Dialog des Mockups nennt sie weder unter «Geht verloren» noch unter
+   «Bleibt gespeichert». Mit dem Löschen der Senderzeile gehen sie verloren (wie heute nach 14 Tagen fehlend).
+   Empfehlung: verloren, und der Dialog sagt es («Favorit bei n Profilen»). Sie auf dem Eintrag aufzuheben
+   bräuchte eine weitere Tabelle.
+4. **Einspielen auf dev.** Die Grenzen verbieten den Baupaketen jede Arbeit auf den Servern; Marco will das
+   Ergebnis auf dev. Empfehlung: Das Einspielen macht der Koordinator nach M4 mit `--keep-data`, Marco weiss,
+   dass Migration 00108 dabei seine Daten umbaut und die Sicherung `VACUUM INTO` davor liegt.
+5. **Ergebnis des Abgleichs für Gruppen ohne Markierung.** Das Mockup nennt neue Sender in gewählten und in
+   teils markierten Gruppen, neue Gruppen und fehlende Sender, aber keinen Teil für neue Sender in bestehenden
+   Gruppen ohne Markierung. Nach dem Aufräumen sind das die meisten Gruppen; ohne diesen Teil stünde «nichts
+   Neues», obwohl Einträge mit «neu» kamen. Empfehlung: der Teil «n neue Sender in anderen Gruppen, nur in der
+   Senderliste»; er folgt aus der Regel der NOTIZEN «Neue Sender anderer Gruppen … stehen nur in der
+   Senderliste, mit «neu»».
+6. **Nummer beim Abgleich.** NOTIZEN: «mit der nächsten freien Nummer». 9.3 und der Bau: aus der Liste, wenn
+   frei, sonst hinter dem letzten Sender. Empfehlung: 9.3 bleibt, weil die Nummer der Liste die ist, die man
+   kennt; «Nummern ab» im Dialog «Übernehmen» gilt wie im Mockup.
+7. **K31-F-53, vier Handlungen bis zum Bild.** Gilt jetzt nur unter 200 Sendern; ab 200 ist «Auswählen …»
+   vorgewählt und die Auswahl kommt dazu. Das folgt aus Marcos Antwort «ab 200 Sendern»; 2.1 trägt den Nachtrag.
+8. **Sender einer einzelnen Adresse** haben keine Senderliste. Das Mockup sagt nicht, was «Aus dem Angebot
+   nehmen» mit ihnen tut. Empfehlung: Sie gehen nur mit ihrer Quelle; eine Sammelaktion überspringt sie und
+   nennt ihre Zahl.
 
 ## 21. Offene Entscheidungen
 
