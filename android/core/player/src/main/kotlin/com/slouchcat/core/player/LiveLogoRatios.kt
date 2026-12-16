@@ -19,6 +19,12 @@ class LiveLogoRatios(private val capacity: Int = CAPACITY) {
         ratios[model] = ratio
     }
 
+    /** Forgets every proportion: a test starts from logos never seen. */
+    @Synchronized
+    fun clear() {
+        ratios.clear()
+    }
+
     companion object {
         /** More than the channels of a full list of a big source shown in one evening. */
         const val CAPACITY = 256
