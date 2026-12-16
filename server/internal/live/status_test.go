@@ -145,7 +145,7 @@ func TestStatusViewerLogoAndNow(t *testing.T) {
 		if err := os.MkdirAll(filepath.Join(cache, logo.Dir(ch[0])), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(cache, logo.File(ch[0])), []byte("RIFF"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(cache, logo.File(ch[0], "abc")), []byte("RIFF"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		if err := e.s.reload(t.Context()); err != nil {

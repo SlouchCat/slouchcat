@@ -2,8 +2,9 @@
 // K31-S-05), after the pattern of the webradio's station logos: the server fetches a logo itself,
 // only in the background and never on a viewer's request; only raster images (PNG, JPEG, GIF,
 // WebP) whose dimensions are checked before anything decodes them; always encoded anew through
-// package transcode as one square WebP below <cacheDir>/images/live/<channel>/, versioned by the
-// SHA-256 of the source (logo_hash, plan B.27). Logos use no network grants (the caller hands in
+// package transcode as one WebP in the logo's own proportion (longer side Width) below
+// <cacheDir>/images/live/<channel>/, versioned by the SHA-256 of the source marked with the form of
+// the file (logo_hash, plan B.27; Hash). Logos use no network grants (the caller hands in
 // the plain guarded client) and no credentials go to a logo address. The package has no database
 // and does not log; errors are classes without the address.
 package logo
@@ -36,8 +37,14 @@ import (
 const (
 	// MaxBytes is the largest logo fetched.
 	MaxBytes = 5 << 20
-	// Width is the side of the stored square logo.
+	// Width is the longer side of the stored logo; the shorter one follows its proportion.
 	Width = 256
+	// form marks a logo hash of the current form of the file (FitImage, own proportion); a hash
+	// without it is the plain SHA-256 of a logo stored padded to a square under legacyName, which
+	// the logo job encodes anew.
+	form = "fit-"
+	// legacyName is the file of a logo of the square form (before package 13).
+	legacyName = "logo-w256.webp"
 	// fetchTimeout bounds one fetch of a logo.
 	fetchTimeout = 30 * time.Second
 	// MediaType is the fixed type a logo is delivered with.
@@ -62,10 +69,10 @@ type StatusError struct{ Code int }
 
 func (e *StatusError) Error() string { return "logo: answered HTTP " + strconv.Itoa(e.Code) }
 
-// Recoder encodes an image anew: transcode.Runner (SquareImage scales to fit a square with a
-// transparent background, reads only the local file with the named demuxer).
+// Recoder encodes an image anew: transcode.Runner (FitImage scales into a square in the image's
+// own proportion, without padding, and reads only the local file with the named demuxer).
 type Recoder interface {
-	SquareImage(ctx context.Context, inPath, inFormat string, outs []transcode.ImageOutput) error
+	FitImage(ctx context.Context, inPath, inFormat string, outs []transcode.ImageOutput) error
 }
 
 // Fetch fetches the logo at rawURL through client, the plain guarded client of live TV (netguard,
@@ -192,14 +199,33 @@ func Dir(channelID int64) string {
 	return filepath.Join("images", "live", strconv.FormatInt(channelID, 10))
 }
 
-// File is the logo of a channel, relative to the cache directory (open it through package paths).
-func File(channelID int64) string {
-	return filepath.Join(Dir(channelID), "logo-w"+strconv.Itoa(Width)+".webp")
+// Hash is the logo hash of src in the current form: the SHA-256 of src in hex, marked with the form
+// of the file, so that a logo stored in an older form never counts as unchanged and its version
+// towards the clients changes with the form.
+func Hash(src []byte) string {
+	sum := sha256.Sum256(src)
+	return form + hex.EncodeToString(sum[:])
 }
 
-// Store checks src, encodes it anew as the square WebP of the channel below cacheDir (written to a
-// temporary name, then renamed, so a reader never sees half a file) and returns the logo hash, the
-// SHA-256 of src in hex.
+// File is the logo of a channel with the logo hash hash, relative to the cache directory (open it
+// through package paths): the file of the current form, or the square file of a hash without the
+// mark of the form, until the logo job has encoded that logo anew.
+func File(channelID int64, hash string) string {
+	if !strings.HasPrefix(hash, form) {
+		return filepath.Join(Dir(channelID), legacyName)
+	}
+	return filepath.Join(Dir(channelID), "logo-fit"+strconv.Itoa(Width)+".webp")
+}
+
+// Stored reports whether the file of the logo hash hash is in the cache below cacheDir.
+func Stored(cacheDir string, channelID int64, hash string) bool {
+	st, err := os.Stat(filepath.Join(cacheDir, File(channelID, hash)))
+	return err == nil && st.Mode().IsRegular()
+}
+
+// Store checks src, encodes it anew as the WebP of the channel in its own proportion below cacheDir
+// (written to a temporary name, then renamed, so a reader never sees half a file), removes the
+// square file of the older form and returns the logo hash (Hash).
 func Store(ctx context.Context, r Recoder, cacheDir string, channelID int64, src []byte) (string, error) {
 	if cacheDir == "" {
 		return "", errors.New("logo: no cache directory")
@@ -225,9 +251,10 @@ func Store(ctx context.Context, r Recoder, cacheDir string, channelID int64, src
 	if err := in.Close(); err != nil {
 		return "", fmt.Errorf("logo: source file: %w", err)
 	}
-	final := filepath.Join(cacheDir, File(channelID))
+	hash := Hash(src)
+	final := filepath.Join(cacheDir, File(channelID, hash))
 	tmp := final + ".tmp"
-	if err := r.SquareImage(ctx, inPath, demuxer, []transcode.ImageOutput{{Path: tmp, Width: Width, Format: transcode.ImageWebP}}); err != nil {
+	if err := r.FitImage(ctx, inPath, demuxer, []transcode.ImageOutput{{Path: tmp, Width: Width, Format: transcode.ImageWebP}}); err != nil {
 		_ = os.Remove(tmp)
 		return "", fmt.Errorf("logo: recode: %w", err)
 	}
@@ -235,8 +262,10 @@ func Store(ctx context.Context, r Recoder, cacheDir string, channelID int64, src
 		_ = os.Remove(tmp)
 		return "", fmt.Errorf("logo: store: %w", err)
 	}
-	sum := sha256.Sum256(src)
-	return hex.EncodeToString(sum[:]), nil
+	if err := os.Remove(filepath.Join(dir, legacyName)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("logo: remove the square logo: %w", err)
+	}
+	return hash, nil
 }
 
 // Remove deletes the logo folder of a channel (a channel removed, a logo gone from the source).

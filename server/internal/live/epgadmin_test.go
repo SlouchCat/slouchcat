@@ -173,7 +173,7 @@ type fakeRecoder struct {
 	calls int
 }
 
-func (f *fakeRecoder) SquareImage(_ context.Context, _, _ string, outs []transcode.ImageOutput) error {
+func (f *fakeRecoder) FitImage(_ context.Context, _, _ string, outs []transcode.ImageOutput) error {
 	f.mu.Lock()
 	f.calls++
 	f.mu.Unlock()
@@ -233,7 +233,7 @@ func TestLogo(t *testing.T) {
 			t.Fatalf("channel %d has a logo version", c.ID)
 		}
 	}
-	if len(version) != 64 {
+	if len(version) != 68 || !strings.HasPrefix(version, "fit-") {
 		t.Fatalf("logo version %q", version)
 	}
 	serve := func(s model.Session, id int64, v string) (*httptest.ResponseRecorder, error) {

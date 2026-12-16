@@ -3,7 +3,9 @@ package logo_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"hash/crc32"
 	"image"
@@ -16,7 +18,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -195,7 +196,7 @@ type fakeRecoder struct {
 	fail     bool
 }
 
-func (f *fakeRecoder) SquareImage(_ context.Context, inPath, inFormat string, outs []transcode.ImageOutput) error {
+func (f *fakeRecoder) FitImage(_ context.Context, inPath, inFormat string, outs []transcode.ImageOutput) error {
 	f.inFormat, f.outs = inFormat, outs
 	_, err := os.Stat(inPath)
 	f.sawInput = err == nil
@@ -206,29 +207,45 @@ func (f *fakeRecoder) SquareImage(_ context.Context, inPath, inFormat string, ou
 	return os.WriteFile(outs[0].Path, []byte("RIFF-webp"), 0o600)
 }
 
-func TestStore(t *testing.T) {
+func TestLogoStore(t *testing.T) {
 	cache := t.TempDir()
 	src := encoded(t, func(b *bytes.Buffer) error { return gif.Encode(b, img(), nil) })
+	// A logo of the square form of before package 13 lies in the folder: Store replaces it.
+	legacy := filepath.Join(cache, logo.Dir(42), "logo-w256.webp")
+	if err := os.MkdirAll(filepath.Dir(legacy), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacy, []byte("square"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	r := &fakeRecoder{}
 	hash, err := logo.Store(context.Background(), r, cache, 42, src)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(hash) != 64 || strings.Trim(hash, "0123456789abcdef") != "" {
+	sum := sha256.Sum256(src)
+	if hash != "fit-"+hex.EncodeToString(sum[:]) || hash != logo.Hash(src) {
 		t.Errorf("hash %q", hash)
 	}
 	if r.inFormat != "gif" || len(r.outs) != 1 || r.outs[0].Width != logo.Width || r.outs[0].Format != transcode.ImageWebP || !r.sawInput {
 		t.Errorf("recoder call %+v", r)
 	}
-	if got, err := os.ReadFile(filepath.Join(cache, logo.File(42))); err != nil || string(got) != "RIFF-webp" {
+	if got, err := os.ReadFile(filepath.Join(cache, logo.File(42, hash))); err != nil || string(got) != "RIFF-webp" {
 		t.Errorf("stored %q, %v", got, err)
 	}
-	if want := filepath.Join("images", "live", "42", "logo-w256.webp"); logo.File(42) != want {
-		t.Errorf("file %s, want %s", logo.File(42), want)
+	if want := filepath.Join("images", "live", "42", "logo-fit256.webp"); logo.File(42, hash) != want {
+		t.Errorf("file %s, want %s", logo.File(42, hash), want)
+	}
+	// The plain hash of a square logo names the old file until it is encoded anew.
+	if want := filepath.Join("images", "live", "42", "logo-w256.webp"); logo.File(42, hex.EncodeToString(sum[:])) != want {
+		t.Errorf("square file %s, want %s", logo.File(42, hex.EncodeToString(sum[:])), want)
+	}
+	if !logo.Stored(cache, 42, hash) || logo.Stored(cache, 42, hex.EncodeToString(sum[:])) {
+		t.Error("Stored does not follow the files")
 	}
 	entries, _ := os.ReadDir(filepath.Join(cache, logo.Dir(42)))
-	if len(entries) != 1 {
-		t.Errorf("folder holds %v", entries)
+	if len(entries) != 1 || entries[0].Name() != "logo-fit256.webp" {
+		t.Errorf("folder holds %v, want only the new logo (the square one removed)", entries)
 	}
 
 	// A failed recode leaves the old logo and no temporary file.
@@ -246,5 +263,65 @@ func TestStore(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(cache, logo.Dir(42))); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("folder left: %v", err)
+	}
+}
+
+// webpSize reads the canvas of a WebP file (VP8, VP8L or VP8X) for the test.
+func webpSize(t *testing.T, b []byte) (int, int) {
+	t.Helper()
+	if len(b) < 30 || string(b[:4]) != "RIFF" || string(b[8:12]) != "WEBP" {
+		t.Fatalf("no WebP: % x", b[:min(len(b), 16)])
+	}
+	switch string(b[12:16]) {
+	case "VP8 ":
+		return int(binary.LittleEndian.Uint16(b[26:]) & 0x3FFF), int(binary.LittleEndian.Uint16(b[28:]) & 0x3FFF)
+	case "VP8L":
+		v := binary.LittleEndian.Uint32(b[21:])
+		return int(v&0x3FFF) + 1, int(v>>14&0x3FFF) + 1
+	case "VP8X":
+		return (int(b[24]) | int(b[25])<<8 | int(b[26])<<16) + 1, (int(b[27]) | int(b[28])<<8 | int(b[29])<<16) + 1
+	}
+	t.Fatalf("unknown WebP chunk %q", b[12:16])
+	return 0, 0
+}
+
+// TestLogoStoreOwnProportion runs ffmpeg through transcode.Runner: a wide, a square, a tall and an
+// extreme logo are stored in their own proportion, the longer side logo.Width, the shorter side at
+// least 1 px, without padding to a square.
+func TestLogoStoreOwnProportion(t *testing.T) {
+	r := transcode.Runner{FFmpegPath: "ffmpeg", FFprobePath: "ffprobe"}
+	if _, err := r.Version(context.Background()); err != nil { // ffmpeg and ffprobe come together
+		t.Skipf("ffmpeg not available: %v", err)
+	}
+	for i, c := range []struct{ w, h, wantW, wantH int }{
+		{400, 100, 256, 64},  // wide: a broadcaster's wordmark
+		{120, 120, 256, 256}, // square
+		{90, 180, 128, 256},  // tall
+		{2000, 1, 256, 1},    // 2000:1, rounds to 0 px
+		{1, 2000, 1, 256},    // 1:2000
+	} {
+		m := image.NewNRGBA(image.Rect(0, 0, c.w, c.h))
+		for y := range c.h {
+			for x := range c.w {
+				m.SetNRGBA(x, y, color.NRGBA{R: 200, G: 40, B: 40, A: 255})
+			}
+		}
+		src := encoded(t, func(b *bytes.Buffer) error { return png.Encode(b, m) })
+		cache := t.TempDir()
+		id := int64(100 + i)
+		hash, err := logo.Store(context.Background(), r, cache, id, src)
+		if err != nil {
+			t.Fatalf("%dx%d: %v", c.w, c.h, err)
+		}
+		b, err := os.ReadFile(filepath.Join(cache, logo.File(id, hash)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := logo.Check(b); err != nil {
+			t.Fatalf("%dx%d: stored file unusable: %v", c.w, c.h, err)
+		}
+		if w, h := webpSize(t, b); w != c.wantW || h != c.wantH {
+			t.Fatalf("%dx%d: stored %dx%d, want %dx%d", c.w, c.h, w, h, c.wantW, c.wantH)
+		}
 	}
 }

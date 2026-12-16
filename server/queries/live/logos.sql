@@ -4,14 +4,17 @@
 
 -- name: ListLiveLogosDue :many
 -- The enabled listed channels whose logo address has not been fetched yet (none), was being fetched
--- when the server stopped (pending) or failed (tried again with the next run), with what keeps the
--- credentials of their source away from the logo address.
-SELECT c.id, c.logo_url_enc, c.logo_hash, s.kind AS source_kind, s.address_enc, s.xtream_user_enc, s.xtream_pass_enc,
-       COALESCE(c.http_user_agent, s.user_agent) AS user_agent
+-- when the server stopped (pending) or failed (tried again with the next run), or whose logo is
+-- stored in the square form of before package 13 (ok, logo_hash without the mark 'fit-' of
+-- logo.Hash: encoded anew in its own proportion), with what keeps the credentials of their source
+-- away from the logo address.
+SELECT c.id, c.logo_url_enc, c.logo_hash, c.logo_state, s.kind AS source_kind, s.address_enc, s.xtream_user_enc,
+       s.xtream_pass_enc, COALESCE(c.http_user_agent, s.user_agent) AS user_agent
 FROM live_channels AS c
 JOIN live_sources AS s ON s.id = c.source_id
 WHERE c.logo_url_enc IS NOT NULL AND c.enabled = 1 AND c.missing_since IS NULL
-  AND c.logo_state IN ('none', 'pending', 'failed')
+  AND (c.logo_state IN ('none', 'pending', 'failed')
+    OR (c.logo_state = 'ok' AND c.logo_hash NOT LIKE 'fit-%'))
 ORDER BY c.id;
 
 -- name: SetLiveChannelLogo :exec
