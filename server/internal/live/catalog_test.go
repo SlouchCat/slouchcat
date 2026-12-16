@@ -2,6 +2,8 @@ package live
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -66,5 +68,37 @@ func TestReloadReadsOneState(t *testing.T) {
 	}
 	if c := e.s.channelOf(ch[0]); c == nil || c.enabled {
 		t.Fatalf("channel still on after the next reload: %+v", c)
+	}
+}
+
+// TestEnabledByThePlace: SessionInfo.liveTv decides as the list does: with only channels «Nur im
+// Heimnetz» it is false away from home (the list is empty there) and true at home.
+func TestEnabledByThePlace(t *testing.T) {
+	e := newEnv(t, false)
+	e.start()
+	e.insertChannels(model.LiveSourceList, 0, 1, 1)
+	if _, err := e.db.Write.Exec(`UPDATE live_sources SET only_home = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.reload(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	viewer := viewerSession(1, 1, 10)
+	req := func(remote string) *http.Request {
+		r := httptest.NewRequest(http.MethodGet, "/api/v1/auth/session", nil)
+		r.RemoteAddr = remote
+		return r
+	}
+	for remote, want := range map[string]bool{"192.168.1.20:5000": true, "203.0.113.9:5000": false} {
+		list, err := e.s.ListChannels(t.Context(), req(remote), viewer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := e.s.Enabled(req(remote), viewer); got != want || got != (len(list.Channels) > 0) {
+			t.Errorf("%s: enabled %v with %d listed, want %v", remote, got, len(list.Channels), want)
+		}
+	}
+	if e.s.Enabled(nil, viewer) {
+		t.Error("enabled without a request (counts as away)")
 	}
 }

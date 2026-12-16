@@ -107,7 +107,19 @@ func (s *Service) ListChannels(ctx context.Context, r *http.Request, session mod
 }
 
 // Enabled reports SessionInfo.liveTv: the right of the account and of the profile and at least
-// one enabled channel. In memory only.
-func (s *Service) Enabled(session model.Session) bool {
-	return mayWatch(session) && len(s.cat.Load().list) > 0
+// one enabled channel the device at the place of r sees (the rule of seenFrom: away from home not
+// the channels «Nur im Heimnetz», the place decided once by atHome). In memory only.
+func (s *Service) Enabled(r *http.Request, session model.Session) bool {
+	if !mayWatch(session) {
+		return false
+	}
+	cat := s.cat.Load()
+	onlyHome := false
+	for _, c := range cat.order {
+		if !c.onlyHome {
+			return true
+		}
+		onlyHome = true
+	}
+	return onlyHome && s.atHome(r)
 }

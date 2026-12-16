@@ -7814,7 +7814,9 @@ export interface components {
              * @description Since contract 1.58.0 (concept 31, section 14): the active profile may watch TV: the
              *     account's right, the profile's switch and at least one enabled channel. The server decides
              *     (rule 12); the client shows the entry «Fernsehen» only when it is true. Absent without an
-             *     active profile.
+             *     active profile. Since contract 1.59.0 (concept 31 section 8.6): at least one enabled channel
+             *     the device sees where it is, as `listLiveChannels` decides it; away from home the channels
+             *     «Nur im Heimnetz» do not count.
              */
             liveTv?: boolean;
         };

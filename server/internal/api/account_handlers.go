@@ -60,6 +60,6 @@ func (s *server) UpdateAccount(ctx context.Context, req gen.UpdateAccountRequest
 		return s.problem(ctx, err), nil
 	}
 	info := toSessionInfo(updated)
-	info.UpdateAvailable, info.LiveTv = s.updateNotice(ctx, updated), s.liveTV(updated)
+	info.UpdateAvailable, info.LiveTv = s.updateNotice(ctx, updated), s.liveTV(ctx, updated)
 	return gen.UpdateAccount200JSONResponse(info), nil
 }

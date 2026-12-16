@@ -91,7 +91,7 @@ func (s *server) SelectProfile(ctx context.Context, req gen.SelectProfileRequest
 	if s.opts.Live != nil {
 		s.opts.Live.EndSession(ctx, session.ID)
 	}
-	return sessionSwitched{session: switched, update: s.updateNotice(ctx, switched), pending: s.setupPending(ctx, switched), live: s.liveTV(switched),
+	return sessionSwitched{session: switched, update: s.updateNotice(ctx, switched), pending: s.setupPending(ctx, switched), live: s.liveTV(ctx, switched),
 		rating: s.ratingSystem(ctx)}, nil
 }
 

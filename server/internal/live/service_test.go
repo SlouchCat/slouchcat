@@ -67,7 +67,7 @@ func TestServiceAdmin(t *testing.T) {
 	if list, _ := e.s.ListSources(ctx); len(list) != 0 {
 		t.Fatalf("after delete: %+v", list)
 	}
-	if e.s.Enabled(viewerSession(1, 1, 10)) {
+	if e.s.Enabled(nil, viewerSession(1, 1, 10)) {
 		t.Fatal("enabled without a channel")
 	}
 
@@ -153,7 +153,7 @@ func TestRightsNotFoundFirst(t *testing.T) {
 		if _, err := e.channels(t.Context(), nil, noProfile); !isNotFound(err) {
 			t.Errorf("list without right: %v", err)
 		}
-		if e.s.Enabled(noAccount) || !e.s.Enabled(ok) {
+		if e.s.Enabled(nil, noAccount) || !e.s.Enabled(nil, ok) {
 			t.Error("Enabled does not follow the rights")
 		}
 		if e.opens() != 0 {
