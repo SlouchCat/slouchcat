@@ -810,3 +810,57 @@ func TestPausePaceOnServiceClock(t *testing.T) {
 		f.stop(t)
 	})
 }
+
+// TestStopEndsPauses (D7): Stop with running pauses of the app and of the browser ends their taps,
+// their streams and their receptions, and removes every pause folder before it returns.
+func TestStopEndsPauses(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		e := newPauseEnv(t, WithCompat(run.start))
+		viewer := viewerSession(1, 1, 10)
+		f := e.fetch(viewer, e.ch, playerHeader, "phone")
+		f.waitData(t)
+		if _, err := e.setPause(viewer, e.ch, "phone", model.LivePausePaused); err != nil {
+			t.Fatal(err)
+		}
+		browser := viewerSession(2, 2, 20)
+		if _, err := e.hlsCall(browser, e.ch, "tab", "index.m3u8"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.setPause(browser, e.ch, "tab", model.LivePausePaused); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Second)
+		settle()
+		var taps []chan struct{}
+		e.s.pmu.Lock()
+		for _, p := range e.s.pauses {
+			p.mu.Lock()
+			if p.tapping {
+				taps = append(taps, p.tapDone)
+			}
+			p.mu.Unlock()
+		}
+		e.s.pmu.Unlock()
+		if len(taps) != 2 || len(e.spools()) != 2 {
+			t.Fatalf("%d taps, pause folders %v", len(taps), e.spools())
+		}
+		e.s.Stop()
+		if got := e.spools(); len(got) != 0 {
+			t.Fatalf("pause folders after Stop: %v", got)
+		}
+		for _, done := range taps {
+			select {
+			case <-done:
+			default:
+				t.Fatal("a tap runs after Stop")
+			}
+		}
+		if err := <-f.done; err != nil {
+			t.Fatalf("the paused fetch: %v", err)
+		}
+		if n := e.receptions(); n != 0 || e.st.Usage().Active != 0 {
+			t.Fatalf("%d receptions and %d spools after Stop", n, e.st.Usage().Active)
+		}
+	})
+}
