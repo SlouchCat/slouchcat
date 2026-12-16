@@ -14,12 +14,14 @@ import (
 // listLiveEpg shows per source that a load waits or runs. The job fetches only its source.
 func TestEpgLoadOfOneSource(t *testing.T) {
 	e, _, g, a := guideEnv(t)
-	q := jobs.NewQueue(e.db.Write, time.Now)
-	e.s.o.queue = q
 	a.set(guideURL, xmltvAround(time.Now()))
 	own := e.createList("Programm", guideURL, model.LiveSourceInput{})
 	a.set(listAddress, "#EXTM3U url-tvg=\"http://198.51.100.20/epg.xml.gz\"\n#EXTINF:-1 tvg-id=\"eins.de\",Eins\nhttp://198.51.100.7/1.ts\n")
 	list := e.createList("Liste", listAddress, model.LiveSourceInput{})
+	// The queue comes after the sources: a sync that brings channels in queues every load
+	// (20.3.4, TestSyncChosenGroupFollows); here the loads start from nothing.
+	q := jobs.NewQueue(e.db.Write, time.Now)
+	e.s.o.queue = q
 	ov, err := e.s.ListEpg(t.Context())
 	if err != nil {
 		t.Fatal(err)

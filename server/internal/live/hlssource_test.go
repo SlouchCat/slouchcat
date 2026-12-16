@@ -203,7 +203,7 @@ func TestSyncScheduled(t *testing.T) {
 	x := e.createXtream("Panel")
 	a.set(listAddress, "#EXTM3U\n#EXTINF:-1,Eins\nhttp://198.51.100.7/1.ts\n#EXTINF:-1,Zwei\nhttp://198.51.100.7/2.ts\n#EXTINF:-1,Drei\nhttp://198.51.100.7/3.ts\n")
 	p.mu.Lock()
-	p.channels = append(p.channels, map[string]any{"num": 4, "name": "Vier", "stream_type": "live", "stream_id": 104})
+	p.channels = append(p.channels, map[string]any{"num": 4, "name": "Vier", "stream_type": "live", "stream_id": 104, "category_id": "1"}) // a chosen group (20.3.4)
 	p.mu.Unlock()
 	calls := p.apiCalls()
 	if err := e.s.handleSourcesSync(t.Context(), nil); err != nil {
