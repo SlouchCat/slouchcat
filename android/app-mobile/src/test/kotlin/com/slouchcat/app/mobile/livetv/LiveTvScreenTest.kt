@@ -174,6 +174,23 @@ class LiveTvScreenTest {
         assertTrue(events.calls.isEmpty())
     }
 
+    /** N10: TalkBack switched on while the screen shows: from then on the overlay stays. */
+    @Test @Config(qualifiers = PHONE)
+    fun aScreenReaderSwitchedOnLaterHoldsTheOverlay() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            SlouchcatTheme { LiveTvScreen(readyUi(), events, surface = {}, CLOCK, logo = { null }, LiveTvGuideUi(), RecordedGuide()) }
+        }
+        compose.mainClock.advanceTimeByFrame()
+        assertTrue(exists(LiveTvKeys.OVERLAY))
+        val manager = compose.activity.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+        compose.runOnUiThread { org.robolectric.Shadows.shadowOf(manager).setTouchExplorationEnabled(true) }
+        frame()
+        compose.mainClock.advanceTimeBy(OVERLAY_MS + FRAME)
+        compose.mainClock.advanceTimeBy(FADE)
+        assertTrue(exists(LiveTvKeys.OVERLAY))
+    }
+
     private fun bounds(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
     /*

@@ -60,6 +60,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -757,13 +758,20 @@ private fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents, full: Bo
     }
 }
 
-/** Whether TalkBack (or another screen reader) explores by touch: then the overlay never hides. */
+/**
+ * Whether TalkBack (or another screen reader) explores by touch: then the overlay never hides.
+ * It follows the changes: TalkBack switched on while the screen shows holds the overlay as well.
+ */
 @Composable
 private fun touchExploration(): Boolean {
-    val context = LocalContext.current
-    return remember(context) {
-        (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled == true
+    val manager = LocalContext.current.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager ?: return false
+    var on by remember(manager) { mutableStateOf(manager.isTouchExplorationEnabled) }
+    DisposableEffect(manager) {
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { on = it }
+        manager.addTouchExplorationStateChangeListener(listener)
+        onDispose { manager.removeTouchExplorationStateChangeListener(listener) }
     }
+    return on
 }
 
 /** The overlay stays this long from the first picture (11.5). */
