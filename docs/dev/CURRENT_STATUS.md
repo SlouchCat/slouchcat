@@ -170,7 +170,7 @@ dev als `claude-fernsehen-paket-1-c1b9346`. Nicht gepusht, kein `task ci`, keine
 
 Reviews und Senderlogo, 16. Dezember 2026 (Marcos Freigabe vom 15. Dezember für Reviews, `task ci` und Push;
 sein Wort zum Player: «Das Logo darf deutlich grösser sein»). Stand auf PR #280 mit diesem Eintrag; auf dev
-als `claude-fernsehen-paket-1-33182a1`.
+als `claude-fernsehen-paket-1-d17de9c`.
 
 - **Senderlogo:** Ursache der kleinen Logos war der Server: Er speicherte jedes Logo als Quadrat von 256×256 mit
   durchsichtigem Rand. Neu speichert er es in seiner eigenen Form (`transcode.FitImage`, Datei
@@ -252,11 +252,20 @@ als `claude-fernsehen-paket-1-33182a1`.
   je Zeile unter «Programmdaten»); der Logo-Job in Portionen von 100, nur für Sender, die noch an sind, und
   sofort beim Einschalten. Dazu die Wandlung für Browser: Bei fünf von sieben Starts endete ffmpeg nach rund
   einer Sekunde («Neither number of channels nor channel layout specified», die Eingabe endete vor dem ersten
-  Tonbild). Die Ursache auf dev ist **nicht bestätigt** (der Log ging mit dem Neueinspielen verloren). Behoben
-  sind zwei Fehler, die so enden können: In einem vollen Ring begann die Eingabe am ältesten Zugriffspunkt, den
-  der Ring wegräumen konnte, während ffmpeg startete (jetzt an einem, der noch mindestens 2 s bleibt; die 2 s
-  sind eine Einstellung, kein Messwert), und eine neue Generation des Senders zählte als Absturz der Wandlung
-  (Konzept 5.5). Auf dev als `claude-fernsehen-paket-1-33182a1`.
+  Tonbild), jeweils bei frisch eingeschalteten Sendern. Die Ursache auf dev ist **nicht bestätigt** (der Log ging
+  mit dem Neueinspielen verloren, ein Auszug von 22 Zeilen unterscheidet die Wege nicht). Geschlossen sind drei
+  Wege, die so enden: (a) Ein Anbieter schickt beim Start schneller als in Echtzeit, und der Ring räumte weg,
+  was ffmpeg noch nicht gelesen hatte; jetzt hält der Ring für den Eingang einer Wandlung, solange sie startet
+  (bis ffmpeg aufgeholt hat, höchstens 10 s = `coldStartWait`, nie über die 32 MB hinaus). (b) Eine neue
+  Generation des Senders zählte als Absturz der Wandlung; jetzt ein Neustart ohne Zählung (Konzept 5.5). (c) An
+  der Obergrenze von 32 MB begann der Eingang am Einstiegspunkt, der als nächster wegfällt (`feedMargin`, 2 s,
+  eine Einstellung, kein Messwert). Dazu zwei Log-Zeilen für die Diagnose: «live conversion restarted» mit Grund
+  (`reconnect`, `format_change`, `clock_jump`) und auf Stufe Debug «live fetch ended by the server». Unabhängig
+  geprüft in zwei Lesungen: Die erste Fassung von (a) hielt den Ring über die ganze Laufzeit einer Wandlung
+  (bis 32 MB Rückstand statt 8 s, gegen Konzept 5.4) und ist auf den Start begrenzt worden; Urteil danach
+  «merge». Offen als Grenze: Die Erkennung «ffmpeg hat aufgeholt» nimmt die Linux-Vorgabe von 64 KiB für eine
+  Leitung an; auf einem Kernel mit 64-KiB-Seiten endet der Halt zu früh (Verhalten wie vor der Korrektur).
+  Konzept 5.4 und 5.5 tragen den Nachtrag. Auf dev als `claude-fernsehen-paket-1-d17de9c`.
 - **Senderverwaltung für grosse Quellen:** Mockup und Notizen auf dem Zweig `claude/fernsehen-senderverwaltung`
   (`docs/planning/mockups/31-live-tv-senderverwaltung/`), nach einer unabhängigen Prüfung überarbeitet. Kern: Von
   einer Quelle kommt nichts von selbst herein; aus ihrer Senderliste markiert der Betreiber Gruppen oder Sender.
