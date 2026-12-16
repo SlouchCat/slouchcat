@@ -604,9 +604,27 @@ func TestTakeOutKeepsAndLoses(t *testing.T) {
 }
 
 // TestTakeOutMakesException: a channel of a chosen group taken out under «Sender» becomes an
-// exception there; the group stays chosen. (That the next sync does not bring it back is the sync's
-// part, package 14.2, TestSyncKeepsExceptions.)
+// exception there; the group stays chosen, and the next sync does not bring it back.
 func TestTakeOutMakesException(t *testing.T) {
+	t.Run("sync", func(t *testing.T) {
+		e := newEnv(t, false)
+		e.start()
+		e.answer().set(listAddress, tvList)
+		src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
+		if _, err := e.s.TakeOutChannels(t.Context(), []int64{e.channelsOf(src.ID)["SRF zwei"].id}, false); err != nil {
+			t.Fatal(err)
+		}
+		if res := e.refresh(src.ID, tvList); res.Offered != 0 {
+			t.Fatalf("sync after the take-out: %+v", res)
+		}
+		if e.channelsOf(src.ID)["SRF zwei"] != nil {
+			t.Fatal("the sync brought the channel back")
+		}
+		p, err := e.s.PreviewSourceList(t.Context(), src.ID, model.LiveListQuery{Filter: model.LiveChannelFilter{Q: "zwei"}})
+		if err != nil || len(p.Entries) != 1 || p.Entries[0].Mark != model.LiveMarkExcepted {
+			t.Fatalf("entry after the sync: %+v %v", p.Entries, err)
+		}
+	})
 	e := listFixture(t)
 	if _, err := e.s.TakeOutChannels(t.Context(), []int64{1002}, false); err != nil {
 		t.Fatal(err)
@@ -779,10 +797,10 @@ func equalAny(a, b any) bool {
 	return a == b
 }
 
-// TestNewLifecycleList is the list's part of «neu» (the sync's part is package 14.2): it goes when the
+// TestNewLifecycle is the list's part of «neu» (the sync's part is TestNewLifecycleSync): it goes when the
 // entry comes into the offer, or with «Nicht mehr als neu zeigen» by filter with exceptions or by ids;
 // a group is new until it has no new entry or one of its entries is in the offer; no time limit.
-func TestNewLifecycleList(t *testing.T) {
+func TestNewLifecycle(t *testing.T) {
 	e := listFixture(t)
 	newOnes := func() []int64 {
 		return ids(preview(t, e, model.LiveListQuery{Filter: model.LiveChannelFilter{New: []bool{true}}}))
@@ -890,8 +908,8 @@ func TestUnderway(t *testing.T) {
 	if err != nil || j == nil {
 		t.Fatalf("claim: %v %v", j, err)
 	}
-	want := map[string]string{`{"byHand":true,"sourceId":2}`: "A=loading B=waiting C=waiting",
-		`{"byHand":true,"sourceId":4}`: "A=waiting B=loading C=waiting", `{"byHand":true,"sourceId":5}`: "A=waiting B=waiting C=loading"}
+	want := map[string]string{`{"sourceId":2}`: "A=loading B=waiting C=waiting",
+		`{"sourceId":4}`: "A=waiting B=loading C=waiting", `{"sourceId":5}`: "A=waiting B=waiting C=loading"}
 	if got := states(); got != want[string(j.Payload)] {
 		t.Fatalf("states with job %s running: %s", j.Payload, got)
 	}

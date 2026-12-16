@@ -1069,8 +1069,9 @@ func (s *Service) ApplySourceList(ctx context.Context, sourceID int64, in model.
 	if err := s.reloadAdopting(ctx, sourceID); err != nil {
 		return model.LiveListApplied{}, err
 	}
-	if out.Added > 0 {
-		s.queueAfterOffer(ctx)
+	if out.Added > 0 { // «Danach» as after a sync: the programme sources, then the logos
+		s.afterSync(ctx, model.LiveSyncResult{Offered: out.Added})
+		s.queueLogos(ctx)
 	}
 	return out, nil
 }
@@ -1645,32 +1646,6 @@ func (s *Service) Underway(ctx context.Context) (model.LiveUnderway, error) {
 		out.Guides = append(out.Guides, g)
 	}
 	return out, nil
-}
-
-// queueAfterOffer runs after channels came into the offer (20.3.5, «Danach»): a load of every
-// programme source, fetched anew so the new channels get their programmes (one job per source; the
-// key of the job prevents a second), then the logo job. The programme data does not wait for the
-// logos: the logo job works in portions and queues the rest behind. Also for the sync (package 14.2)
-// when it brought channels into the offer.
-func (s *Service) queueAfterOffer(ctx context.Context) {
-	if s.o.queue != nil {
-		guides, err := liveq.New(s.db.Read).ListLiveGuideSources(ctx)
-		if err != nil {
-			s.log.WarnContext(ctx, "live programme loads not queued", "err", err)
-		}
-		for _, g := range guides {
-			if _, err := enqueueEpgLoad(ctx, s.o.queue, sourcesSyncPriority+1, true, g.ID); err != nil {
-				s.log.WarnContext(ctx, "live programme load not queued", "source_id", g.ID, "err", err)
-			}
-		}
-	} else {
-		s.bg.Go(func() {
-			if err := s.loadGuides(context.WithoutCancel(ctx), true, 0); err != nil {
-				s.log.WarnContext(ctx, "live programme load", "err", err)
-			}
-		})
-	}
-	s.queueLogos(ctx)
 }
 
 // guideProgress is how far the download of each programme source is (20.3.5), in memory only.
