@@ -35,8 +35,11 @@ const MEDIA_ERR_SRC_NOT_SUPPORTED = 4;
  * hls.js in the setting for live (11.3, [D Q30]): start two segments before the end of the
  * window, catch up through the playback rate (at most 1.03, the band of 11.1), jump back to the
  * start distance when the player lies more than three segments beyond it (11.1: «mehr als 5 s
- * über dem Ziel»), and a small buffer. The playlist's own retries are off: a refusal goes to the
- * sequence of attempts of the page (5.7), which also treats 429 like a 5xx (B.12).
+ * über dem Ziel»), and a small buffer. hls.js retries nothing itself, neither the first playlist
+ * nor its reloads nor a segment or init part (its defaults retry those up to 2 and 6 times, with
+ * waits up to 8 s): a refusal and a timeout go to the sequence of attempts of the page at once
+ * (5.7: at once, after 0.5, 1, 2 s, then every 5 s), which also treats 429 like a 5xx (B.12). The
+ * times of the reloads and the segments are those of hls.js 1.7.
  */
 export const LIVE_HLS_CONFIG = {
   liveSyncDurationCount: 2,
@@ -52,6 +55,22 @@ export const LIVE_HLS_CONFIG = {
       // within 10 s), so the player gets its answer (the playlist or 503 live_no_signal).
       maxTimeToFirstByteMs: 25_000,
       maxLoadTimeMs: 30_000,
+      timeoutRetry: null,
+      errorRetry: null,
+    },
+  },
+  playlistLoadPolicy: {
+    default: {
+      maxTimeToFirstByteMs: 10_000,
+      maxLoadTimeMs: 20_000,
+      timeoutRetry: null,
+      errorRetry: null,
+    },
+  },
+  fragLoadPolicy: {
+    default: {
+      maxTimeToFirstByteMs: 10_000,
+      maxLoadTimeMs: 120_000,
       timeoutRetry: null,
       errorRetry: null,
     },

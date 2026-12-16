@@ -116,6 +116,13 @@ describe('the live setting of hls.js (11.3)', () => {
     expect(LIVE_HLS_CONFIG.manifestLoadPolicy.default.timeoutRetry).toBeNull();
   });
 
+  it('leaves the attempts after a failed reload, segment or init part to the page (5.7)', () => {
+    for (const policy of [LIVE_HLS_CONFIG.playlistLoadPolicy, LIVE_HLS_CONFIG.fragLoadPolicy]) {
+      expect(policy.default.errorRetry).toBeNull();
+      expect(policy.default.timeoutRetry).toBeNull();
+    }
+  });
+
   it("waits for the server's answer to a cold start before it gives up", () => {
     // The server waits up to 10 s for a start point and then up to 10 s for the first segment.
     const policy = LIVE_HLS_CONFIG.manifestLoadPolicy.default;
