@@ -276,8 +276,6 @@ class LiveTvControllerTest {
             { emit(LiveTvEvent.Failed(EngineFailure.Other)) },
             { fail(500, null) },
             { fail(502, "bad_gateway") },
-            // B.12: the device treats 429 like 5xx.
-            { fail(429, "live_too_many_requests") },
             { end() },
         )
         for (failure in failures) {
@@ -289,6 +287,22 @@ class LiveTvControllerTest {
             assertEquals(sequence, opened)
             assertEquals(LiveTvError.Disturbed, live.state.value.error)
         }
+    }
+
+    /**
+     * B.12 and N9: 429 `live_too_many_requests` stays in the sequence like 5xx, but not at once and
+     * not after 0.5 s (the server counts 20 requests in 10 s): the first attempt after 2 s, then
+     * every 5 s, and the message at the same mark.
+     */
+    @Test
+    fun tooManyRequestsWaitsTwoSecondsBeforeTheNextAttempt() = runTest {
+        val player = FakeLiveTvPlayer()
+        val live = controller(player)
+        val base = testScheduler.currentTime
+        live.start(channel)
+        val opened = failEveryRequest(player, until = base + 60_000) { fail(429, "live_too_many_requests") }.map { it - base }
+        assertEquals(listOf(0L, 2_000L) + (7_000L..57_000L step 5_000L), opened)
+        assertEquals(LiveTvError.Disturbed, live.state.value.error)
     }
 
     @Test

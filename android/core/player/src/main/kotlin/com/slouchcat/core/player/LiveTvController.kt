@@ -444,6 +444,8 @@ class LiveTvController(
                         NO_SIGNAL -> LiveTvError.NoSignal
                         else -> LiveTvError.Disturbed
                     },
+                    // Too many requests of this player: the next one not at once and not after 0.5 s.
+                    firstWait = if (event.httpStatus == HTTP_TOO_MANY_REQUESTS) TOO_MANY_FIRST_WAIT else 0,
                 )
             }
         }
@@ -551,11 +553,13 @@ class LiveTvController(
     /**
      * The request ended or failed in a way a new one may mend: ask again after the next wait of the
      * sequence. When the next attempt would come [GIVE_UP_MS] or later after the picture went, none
-     * follows: [error] shows at that mark.
+     * follows: [error] shows at that mark. [firstWait]: the sequence goes on from at least this step
+     * of [WAITS_MS] (429).
      */
-    private fun recover(error: LiveTvError) {
+    private fun recover(error: LiveTvError, firstWait: Int = 0) {
         endRequest()
         disturbed()
+        retries = maxOf(retries, firstWait)
         pending = error
         val now = clock()
         val since = disturbedSince ?: now
@@ -678,6 +682,12 @@ class LiveTvController(
          * 5 s (the last one repeats).
          */
         val WAITS_MS = listOf(0L, 500L, 1_000L, 2_000L, 5_000L)
+
+        /**
+         * 429 `live_too_many_requests` (the server counts 20 requests of a player in 10 s) goes on
+         * from the step of 2 s of [WAITS_MS]: then every 5 s. The server sends no `Retry-After`.
+         */
+        private val TOO_MANY_FIRST_WAIT = WAITS_MS.indexOf(2_000L)
 
         /** After this long without a picture the message with «Nochmals» (5.7). */
         const val GIVE_UP_MS = 60_000L
