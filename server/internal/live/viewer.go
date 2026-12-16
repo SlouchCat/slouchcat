@@ -188,7 +188,7 @@ func (v *viewer) read(ctx context.Context, p []byte) (n int, data bool, err erro
 		v.r.mu.RUnlock()
 		if n > 0 {
 			v.timer.Reset(keepAliveEvery)
-			v.fed += uint64(n) //nolint:gosec // G115: n is at most len(p)
+			v.fed += uint64(n)
 			return n, true, nil
 		}
 		select {
