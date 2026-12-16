@@ -29,6 +29,12 @@ const (
 	startBuffer = 300 * time.Millisecond
 	startMargin = 200 * time.Millisecond
 	startLead   = startBuffer + startMargin
+	// feedMargin is the stream a conversion's input keeps before the ring trims its start point
+	// (5.5): the oldest access point is the next to go, and ffmpeg reads nothing while it starts,
+	// so its input would fall out of the ring and end before the first sound frame. It is a
+	// setting with room for the start of the process (the concept estimates 0.3 to 0.8 s to the
+	// first segments, start included), not a measured value; it costs as much of the backlog.
+	feedMargin = 2 * time.Second
 )
 
 // block is a run of consecutive packets of the ring. Every block but the newest is full.
@@ -249,6 +255,39 @@ func (r *ring) startLocked() (uint64, bool) {
 		}
 	}
 	return raps[0].num, true
+}
+
+// feedStartLocked returns the start point of a conversion's input (5.5): the oldest access point
+// the ring keeps for at least feedMargin more of stream, by its span and by its byte bound, else
+// the youngest one; false if the ring holds none. An open access point is none yet.
+func (r *ring) feedStartLocked() (uint64, bool) {
+	raps := r.raps
+	if n := len(raps); n > 0 && raps[n-1].open {
+		raps = raps[:n-1]
+	}
+	if len(raps) == 0 {
+		return 0, false
+	}
+	first := r.blocks[0]
+	// The byte bound drops a block for every new one once the ring is full: what still fits
+	// and the blocks before it, at the ring's average stream per block.
+	perBlock := (r.now - first.at) / time.Duration(len(r.blocks))
+	free := time.Duration(ringMaxBlocks - len(r.blocks))
+	k := 0 // the block of the access point; both lists are in stream order
+	for _, a := range raps {
+		for a.num >= r.blocks[k].first+r.blocks[k].n {
+			k++
+		}
+		b := r.blocks[k]
+		left := ringSpan - (r.now - b.at)
+		if perBlock > 0 {
+			left = min(left, (time.Duration(k)+free)*perBlock)
+		}
+		if left >= feedMargin {
+			return a.num, true
+		}
+	}
+	return raps[len(raps)-1].num, true
 }
 
 // copyLocked copies whole packets from number pos into p and returns the bytes copied and the

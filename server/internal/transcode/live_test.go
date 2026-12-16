@@ -603,3 +603,63 @@ func TestLiveCompatTSOutlivesClose(t *testing.T) {
 		t.Fatalf("TS output after Close: %q, %v", b, err)
 	}
 }
+
+// withoutAudioUntil drops the packets of the sound PID (0x101, ffmpeg's mpegts default) from the
+// first n packets of ts: a channel whose first sound frame comes late.
+func withoutAudioUntil(ts []byte, n int) []byte {
+	var out []byte
+	for i := 0; i+188 <= len(ts); i += 188 {
+		p := ts[i : i+188]
+		if pid := int(p[1]&0x1f)<<8 | int(p[2]); pid == 0x101 && i/188 < n {
+			continue
+		}
+		out = append(out, p...)
+	}
+	return out
+}
+
+// runLiveCompat feeds in to a copying conversion and returns its segments and Close's error.
+func runLiveCompat(t *testing.T, r Runner, in []byte) (int, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	c, err := r.StartLiveCompat(ctx, LiveCompatInput{Video: "h264"}, t.TempDir(), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _, _ = io.Copy(io.Discard, c.TS()) }()
+	go func() {
+		_, _ = c.Write(in)
+		_ = c.Close()
+	}()
+	segs := 0
+	for {
+		s, err := c.Next()
+		if err != nil {
+			break
+		}
+		if !s.Init {
+			segs++
+		}
+	}
+	return segs, c.Close()
+}
+
+// TestLiveCompatLateSound: the short analysis of the conversion is no problem for a channel whose
+// sound parameters are unknown at its start (no sound packet in the first half, past the
+// analysis): the sound filter is set up from the first decoded frame. The process fails only when
+// its input ends before the first sound frame, as when the conversion's input fell out of the
+// ring (ffmpeg 7.1: «Neither number of channels nor channel layout specified», 6.1: another
+// message from the same setup at EOF).
+func TestLiveCompatLateSound(t *testing.T) {
+	r := hlsRunner(t)
+	in := liveTS(t, r, "4")
+	half := len(in) / 188 / 2
+	late := withoutAudioUntil(in, half)
+	if segs, err := runLiveCompat(t, r, late); err != nil || segs == 0 {
+		t.Fatalf("sound from the second half: %d segments, %v", segs, err)
+	}
+	if _, err := runLiveCompat(t, r, late[:len(late)/188/3*188]); err == nil {
+		t.Fatal("an input that ends before the first sound frame converted without an error")
+	}
+}

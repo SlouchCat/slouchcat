@@ -162,3 +162,41 @@ func TestRingCopyAcrossBlocks(t *testing.T) {
 
 // sizeLocked returns the bytes the ring holds in blocks (allocated, not only filled).
 func (r *ring) sizeLocked() int { return len(r.blocks) * blockBytes }
+
+// TestRingFeedStart (5.5): a conversion's input starts at the oldest access point the ring keeps
+// for at least feedMargin more of stream; in a full ring the oldest one is the next to go, so a
+// later one is taken, and it is still held after feedMargin more of stream. A young ring hands
+// over its oldest one.
+func TestRingFeedStart(t *testing.T) {
+	pkt := testPacket()
+	const per = 2 * time.Millisecond // 500 packets per second, about one block per second
+	feed := func(r *ring, from, to int) {
+		for i := from; i < to; i++ {
+			r.appendLocked(pkt, time.Duration(i)*per)
+			if i%500 == 0 { // one access point per second
+				r.markRAPLocked(0, ts.RAPIDR, false)
+			}
+		}
+	}
+	r := newRing()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	feed(r, 0, 2000) // 4 s: young
+	if sp, ok := r.feedStartLocked(); !ok || sp != r.raps[0].num {
+		t.Fatalf("young ring: start %d %v, want the oldest access point %d", sp, ok, r.raps[0].num)
+	}
+	feed(r, 2000, 15_000) // 30 s: the span trims the ring
+	sp, ok := r.feedStartLocked()
+	if !ok || sp == r.raps[0].num {
+		t.Fatalf("full ring: start %d %v, the oldest access point %d is the next to go", sp, ok, r.raps[0].num)
+	}
+	oldest := r.raps[0].num
+	n := int(feedMargin / per)
+	feed(r, 15_000, 15_000+n-1)
+	if oldest >= r.tail {
+		t.Fatalf("the oldest access point %d is still held (tail %d): the case is not shown", oldest, r.tail)
+	}
+	if sp < r.tail {
+		t.Fatalf("the start point %d left the ring (tail %d) within feedMargin", sp, r.tail)
+	}
+}

@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"sync"
 	"time"
@@ -417,6 +418,9 @@ func (in *ringInput) Read(p []byte) (int, error) {
 			in.buf = make([]byte, copyChunk)
 		}
 		n, data, err := in.v.read(in.ctx, in.buf)
+		if errors.Is(err, errGeneration) {
+			return 0, fmt.Errorf("%w: %w", compat.ErrNewGeneration, err) // no crash (5.5)
+		}
 		if err != nil {
 			return 0, err
 		}

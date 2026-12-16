@@ -1,0 +1,119 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/compat"
+	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/transcode"
+)
+
+// slowStartProc is an echo process that reads nothing for startDelay, as ffmpeg does while it
+// starts.
+type slowStartProc struct {
+	*echoProc
+	started bool
+}
+
+const startDelay = 1500 * time.Millisecond // below feedMargin
+
+func (p *slowStartProc) Write(b []byte) (int, error) {
+	if !p.started {
+		p.started = true // Write runs on the one feeding goroutine
+		time.Sleep(startDelay)
+	}
+	return p.echoProc.Write(b)
+}
+
+// TestConversionStartsBeforeTheRingTrims (5.5): a conversion of a channel that has been warm for
+// longer than the ring holds starts at an access point the ring keeps while ffmpeg starts. From
+// the oldest one, the next to go, its input fell out of the ring before the process read it, and
+// the process ended before its first segment (in ffmpeg: before the first sound frame, «Neither
+// number of channels nor channel layout specified»).
+func TestConversionStartsBeforeTheRingTrims(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		start := func(ctx context.Context, in transcode.LiveCompatInput) (compat.Process, error) {
+			p, _ := run.start(ctx, in)
+			return &slowStartProc{echoProc: p.(*echoProc)}, nil //nolint:forcetypeassert // the fake runner starts echo processes
+		}
+		e := newEnv(t, false, WithCompat(start))
+		// About 1100 packets per second: a ring block of 512 packets is half a second of stream.
+		e.picture = func(s *livetest.Stream) { s.FrameSize = 8000 }
+		e.sound = livetest.TypeMP2 // the browser needs AAC: the conversion runs
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 3, 1, 1)[0]
+		e.setFormats(`["h264","mp2"]`, ch)
+		orig := e.fetch(viewerSession(3, 3, 30), ch)
+		orig.waitData(t)
+		time.Sleep(12 * time.Second) // the ring is full and trims
+		settle()
+		conv := e.fetch(viewerSession(1, 1, 10), ch, "?", "codecs=h264,aac")
+		conv.waitData(t)
+		time.Sleep(3 * time.Second)
+		settle()
+		if n := run.starts(); n != 1 {
+			t.Fatalf("%d processes: the input of the first ended while it started", n)
+		}
+		select {
+		case err := <-conv.done:
+			t.Fatalf("the fetch of the conversion ended: %v", err)
+		default:
+		}
+		conv.stop(t)
+		orig.stop(t)
+	})
+}
+
+// exitErrProc is an echo process that ends with an error when its input closes, as ffmpeg does
+// when its input stops before the first sound frame.
+type exitErrProc struct{ *echoProc }
+
+func (p exitErrProc) Close() error {
+	_ = p.echoProc.Close()
+	return errors.New("exit status 234")
+}
+
+// TestConversionNewGenerationIsNoCrash (5.5): a new generation of the channel restarts the
+// conversion's process and counts no crash, however the process ended; more of them than
+// compat.MaxRestarts within a minute leave the conversion running.
+func TestConversionNewGenerationIsNoCrash(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		start := func(ctx context.Context, in transcode.LiveCompatInput) (compat.Process, error) {
+			p, _ := run.start(ctx, in)
+			return exitErrProc{p.(*echoProc)}, nil //nolint:forcetypeassert // the fake runner starts echo processes
+		}
+		e := newEnv(t, false, WithCompat(start))
+		e.sound = livetest.TypeMP2
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 3, 1, 1)[0]
+		e.setFormats(`["h264","mp2"]`, ch)
+		orig := e.fetch(viewerSession(3, 3, 30), ch)
+		orig.waitData(t)
+		conv := e.fetch(viewerSession(1, 1, 10), ch, "?", "codecs=h264,aac")
+		conv.waitData(t)
+		e.s.mu.Lock()
+		rc := e.s.recs[ch]
+		e.s.mu.Unlock()
+		for range compat.MaxRestarts + 1 {
+			rc.newGeneration()
+			time.Sleep(2 * time.Second) // the next access point, the next process
+			settle()
+		}
+		e.s.mu.Lock()
+		running, pr := len(e.s.convs), e.s.srcs[e.s.channelOf(ch).sourceID].problem
+		e.s.mu.Unlock()
+		if n := run.starts(); running != 1 || pr != problemNone || n != compat.MaxRestarts+2 {
+			t.Fatalf("after %d new generations: %d conversions, problem %q, %d processes", compat.MaxRestarts+1, running, pr, n)
+		}
+		orig.stop(t)
+	})
+}
