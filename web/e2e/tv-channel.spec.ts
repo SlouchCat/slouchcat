@@ -269,7 +269,9 @@ test('the states of 11.5: busy slots with channels to watch along, not playable 
     const along = page.getByRole('link', { name: 'E2E Zwei' });
     await expect(along).toBeVisible();
 
-    // The running channel by keyboard: Tab reaches it, Enter switches to it.
+    // The running channel by keyboard: Tab from the start of the page reaches it (headless
+    // Firefox does not wrap around from the last control), Enter switches to it.
+    await resetFocus(page);
     for (let presses = 0; presses < 10; presses += 1) {
       if (await along.evaluate((element) => element === document.activeElement)) break;
       await page.keyboard.press('Tab');
