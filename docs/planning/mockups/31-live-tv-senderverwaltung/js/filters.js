@@ -59,14 +59,14 @@ function facetColumn(ns, view, res, keys, { searchLabel = 'Suchen', searchHelp =
   <aside class="${cls('fcol', compact && 'compact', open && 'is-open')}" id="${ns}-fcol" aria-label="Filter">${bands}</aside>`;
 }
 
-function chipsRow(ns, view, keys, { extra = [] } = {}) {
+function chipsRow(ns, view, keys, { extra = [], quiet = false } = {}) {
   const chips = [...extra];
   if (view.q) chips.push([`Suche: «${esc(view.q)}»`, 'q', '', `Suche «${view.q}» entfernen`]);
   for (const k of keys) {
     const f = facet(k);
     for (const v of view.f[k] ?? []) chips.push([`${esc(f.title)}: ${esc(f.label(v))}`, k, v, `Filter ${f.title}: ${f.label(v)} entfernen`]);
   }
-  if (!chips.length) return '<p class="nofilter">Kein Filter aktiv.</p>';
+  if (!chips.length) return quiet ? '' : '<p class="nofilter">Kein Filter aktiv.</p>';
   return `<div class="chips" role="group" aria-label="Aktive Filter">${chips.map(([t, k, v, aria]) =>
     `<button type="button" class="fchip" data-act="${ns}-chip" data-facet="${k}" data-val="${esc(v)}" data-fid="${ns}-chip-${k}-${esc(v)}" aria-label="${esc(aria)}"><span>${t}</span>${icon('close', 14)}</button>`).join('')}
     <button type="button" class="lnk" data-act="${ns}-reset" data-fid="${ns}-reset">Alle Filter zurücksetzen</button></div>`;
@@ -77,7 +77,39 @@ function windowOf(view, total) {
   view.shown = Math.min(Math.max(WINDOW, view.shown ?? WINDOW), Math.max(WINDOW, total));
   return Math.min(view.shown, total);
 }
-function moreRow(ns, shownN, total) {
+/* A jump past the loaded rows (End, PageDown, an arrow at the edge) loads the rows at the target, as
+   the product's virtual DataTable does (useVirtualPlaces.ts: the target row comes into view and takes
+   the focus; pagedList.ts: the places in between stay empty). Here the first `shown` rows stay, the
+   rows from `tailFrom` to the end come after a row that says how many lie between. `sig` names the
+   filter the tail belongs to: another filter starts at the top again. */
+function spanOf(view, total, sig) {
+  const n = windowOf(view, total);
+  const from = view.tailSig === sig && view.tailFrom > n && view.tailFrom < total ? view.tailFrom : null;
+  return { n, from, total };
+}
+function drawSpan(list, span, row, gap) {
+  const head = list.slice(0, span.n).map((x, i) => row(x, i)).join('');
+  if (span.from === null) return head;
+  return head + gap(span.from - span.n, span) + list.slice(span.from).map((x, k) => row(x, span.from + k)).join('');
+}
+function wireSpan(ns, get, sig, total) {
+  /* `t`: the index the keys want. Near the loaded rows one block more; else the end block. */
+  ACT[`${ns}-reach`] = ({ t }) => {
+    const v = get(); const all = total(); const sp = spanOf(v, all, sig());
+    const end = sp.from ?? all;
+    if (t < sp.n || t >= end) return;
+    if (t < sp.n + 10) v.shown = sp.n + WINDOW;
+    else if (sp.from !== null && t >= sp.from - 10) v.tailFrom = Math.max(sp.n, sp.from - WINDOW);
+    else { v.tailSig = sig(); v.tailFrom = Math.max(sp.n, Math.min(t, all - WINDOW)); }
+    if (v.tailFrom !== undefined && v.tailFrom <= v.shown && v.tailSig === sig()) { v.shown = all; v.tailFrom = undefined; }
+    render();
+  };
+  ACT[`${ns}-gap`] = () => { const v = get(); v.shown += WINDOW; if (v.tailFrom <= v.shown) { v.shown = total(); v.tailFrom = undefined; } ui.fallbackFocus = `[data-fid="${ns}-gapbtn"], [data-fid="${ns}-more"]`; render(); };
+}
+const gapText = (k, sp, word) => `<span><b>${nf(k)} ${word} dazwischen sind nicht geladen</b> (Zeilen ${nf(sp.n + 1)} bis ${nf(sp.from)} von ${nf(sp.total)}).</span>`;
+function gapBtn(ns) { return `<button type="button" class="btn ghost sm" data-act="${ns}-gap" data-fid="${ns}-gapbtn"><span>Weitere ${nf(WINDOW)} laden</span></button>`; }
+function moreRow(ns, shownN, total, span) {
+  if (span && span.from !== null) return `<p class="more done">Geladen: Zeilen 1 bis ${nf(span.n)} und ${nf(span.from + 1)} bis ${nf(total)} von ${nf(total)}.</p>`;
   if (total <= WINDOW) return '';
   if (shownN >= total) return `<p class="more done">Alle ${nf(total)} geladen.</p>`;
   return `<p class="more" data-more="${ns}">${nf(shownN)} von ${nf(total)} geladen · weitere laden beim Scrollen</p>`;

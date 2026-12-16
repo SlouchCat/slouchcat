@@ -112,9 +112,8 @@ function render() {
 /* Focus must not hide under what sticks at the top (WCAG 2.4.11): the page's scroll padding grows
    by the height of a sticky bulk bar or bar of the draft. */
 function stickyPad() {
-  const bars = [...document.querySelectorAll('.bulk, .applybar.has')];
-  const top = bars.find((el) => getComputedStyle(el).position === 'sticky');
-  const bottom = bars.find((el) => getComputedStyle(el).position === 'fixed');
+  const top = [...document.querySelectorAll('.bulk')].find((el) => getComputedStyle(el).position === 'sticky');
+  const bottom = document.querySelector('.applybar.has');
   document.documentElement.style.setProperty('--sticky-h', `${top ? top.offsetHeight + 8 : 0}px`);
   document.documentElement.style.setProperty('--sticky-bh', `${bottom ? bottom.offsetHeight + 16 : 0}px`);
 }
@@ -162,6 +161,26 @@ document.addEventListener('keydown', (ev) => {
   const i = rows.indexOf(row);
   if (i < 0) return;
   const col = ev.target.dataset.col;
+  /* A long list knows its total: a key towards a row that is not loaded loads it and goes there. */
+  const ns = list.dataset.loadns;
+  if (ns && row.dataset.i !== undefined && ACT[`${ns}-reach`]) {
+    const total = Number(list.dataset.total);
+    const at = Number(row.dataset.i);
+    const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 }[ev.key];
+    const t = ev.key === 'Home' ? 0 : ev.key === 'End' ? total - 1 : Math.max(0, Math.min(total - 1, at + step));
+    ev.preventDefault();
+    if (t === at) return;
+    const rove = list.dataset.rove;
+    let dest = list.querySelector(`[data-row][data-i="${t}"]`);
+    if (!dest) { ACT[`${ns}-reach`]({ t }); dest = document.querySelector(`[data-rove="${rove}"] [data-row][data-i="${t}"]`); }
+    if (!dest) return;
+    const l2 = dest.closest('[data-rove]');
+    setRove(l2, dest);
+    const target = dest.querySelector(`[data-col="${col}"]`) ?? dest.querySelector('[data-col]');
+    target?.focus();
+    target?.scrollIntoView({ block: 'nearest' });
+    return;
+  }
   let j = i;
   if (ev.key === 'ArrowDown') j = Math.min(rows.length - 1, i + 1);
   if (ev.key === 'ArrowUp') j = Math.max(0, i - 1);

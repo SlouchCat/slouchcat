@@ -210,7 +210,7 @@ function removalFacts(list, { followOf = (sg) => sg.follow } = {}) {
       ${numbered.length ? `<li>${numbered.length === 1 ? `Die Nummer ${nums[0]} wird frei.` : `${nf(numbered.length)} Nummern zwischen ${nums[0]} und ${nums[nums.length - 1]} werden frei.`}</li>` : ''}
       ${own.size ? `<li>Der Platz in eigenen Gruppen: ${[...own.entries()].slice(0, 3).map(([n, k]) => `${nf(k)} in «${esc(n)}»`).join(', ')}.</li>` : ''}
       ${warm ? `<li>Bereithalten für ${pl(warm, 'Sender', 'Sender')}.</li>` : ''}
-      ${empty.length ? `<li>${pl(empty.length, 'Gruppe der Quelle wird', 'Gruppen der Quelle werden')} leer und ${empty.length === 1 ? 'fällt' : 'fallen'} weg${empty.length <= 3 ? `: ${empty.map((g) => `«${esc(g.name)}»`).join(', ')}` : ''}. Eigene Gruppen bleiben, auch leer.</li>` : ''}
+      ${empty.length ? `<li>${pl(empty.length, 'Gruppe, die aus der Quelle entstanden ist und leer wird, fällt', 'Gruppen, die aus der Quelle entstanden sind und leer werden, fallen')} weg${empty.length <= 3 ? `: ${empty.map((g) => `«${esc(g.name)}»`).join(', ')}` : ''}. Eigene Gruppen bleiben, auch leer.</li>` : ''}
       <li>Logos und Programmdaten holt der Server für sie nicht mehr.</li></ul></div>
     <div class="fact"><b>Bleibt gespeichert</b><ul class="plain"><li>${named || confirmed ? `${named ? `${pl(named, 'eigener Name', 'eigene Namen')}` : ''}${named && confirmed ? ' und ' : ''}${confirmed ? `${pl(confirmed, 'bestätigte Zuordnung', 'bestätigte Zuordnungen')} der Programmdaten` : ''}, falls du sie wieder markierst.` : 'Eigene Namen und bestätigte Programmdaten, falls du sie wieder markierst.'}</li>
       <li>Die Sender selbst stehen weiter in der Senderliste ihrer Quelle.</li>

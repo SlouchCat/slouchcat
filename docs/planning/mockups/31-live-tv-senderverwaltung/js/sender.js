@@ -4,7 +4,8 @@
 'use strict';
 
 const SD_KEYS = ['src', 'sg', 'vg', 'state', 'guide', 'logo', 'warm', 'prefix', 'quality', 'backup'];
-const sdFresh = () => ({ q: '', f: {}, fq: {}, fall: {}, shown: WINDOW, sort: 'number', sel: newSel(), narrowOpen: false, lastIdx: null, only: null, selNote: '', lastHitIds: [] });
+const sdFresh = () => ({ q: '', f: {}, fq: {}, fall: {}, shown: WINDOW, sort: 'number', sel: newSel(), narrowOpen: false, lastIdx: null, only: null, selNote: '', lastHitIds: [], rowErr: null, bulkErr: null });
+const sdSig = () => JSON.stringify([ui.sd.q, ui.sd.f, ui.sd.sort, ui.sd.only]);
 ui.sd = sdFresh();
 
 /* A filter change keeps the selected channels that still match and says on screen how many fell out. */
@@ -21,6 +22,7 @@ function sdChanged() {
   render();
   if (ui.sd.selNote) say(ui.sd.selNote);
 }
+wireSpan('sd', () => ui.sd, sdSig, () => sdResult().hits.length);
 wireFilters('sd', () => ui.sd, sdChanged);
 
 function sdResult() {
@@ -57,7 +59,8 @@ function sdRow(c, i) {
   const sel = isSel(ui.sd.sel, c.id);
   const vg = c.vgroups.map((id) => vgroup(id)).filter(Boolean);
   const sg = sgroupOf(c);
-  return `<tr data-row="${c.id}" class="${sel ? 'is-sel' : ''}">
+  const err = ui.sd.rowErr?.id === c.id ? ui.sd.rowErr : null;
+  return `<tr data-row="${c.id}" data-i="${i}" aria-rowindex="${i + 2}" class="${cls(sel && 'is-sel', err && 'has-err')}">
     <td class="c-sel">${checkbox(sel, 'sd-row', `${shown(c)} auswählen`, { fid: `sd-r-${c.id}`, data: { id: c.id, idx: i, col: 0 } })}</td>
     <td class="c-num">${c.number ?? '–'}</td>
     <th scope="row" class="c-name"><div class="nm">${logoTile(c.name, c.logo)}<div class="nmt">
@@ -68,7 +71,7 @@ function sdRow(c, i) {
     <td class="c-on"><span class="lab">Ein</span>${sw(c.enabled, 'sd-on', `${shown(c)} eingeschaltet`, { fid: `sd-on-${c.id}`, data: { id: c.id, col: 1 } })}</td>
     <td class="c-warm"><span class="lab">Bereithalten</span>${sw(c.keepWarm, 'sd-warm', `${shown(c)} bereithalten`, { fid: `sd-w-${c.id}`, data: { id: c.id, col: 2 } })}</td>
     <td class="c-act">${btn('Bearbeiten', 'sd-edit', { kind: 'ghost', data: { id: c.id, col: 3 }, fid: `sd-e-${c.id}`, aria: `Bearbeiten: ${shown(c)}` })}</td>
-  </tr>`;
+  </tr>${err ? `<tr class="errrow"><td class="c-vg errpad"></td><td colspan="7">${refusal(err, 'sd-rowerr-x', `sd-rowerr-${c.id}`)}</td></tr>` : ''}`;
 }
 
 const BULK = [
@@ -80,7 +83,7 @@ const BULK = [
 function sdBulkBar(res) {
   const sel = ui.sd.sel;
   const n = selCount(sel, res.hits);
-  if (n === 0) return '';
+  if (n === 0) { ui.sd.bulkErr = null; return ''; }
   const offer = !sel.all && n < res.hits.length
     ? `<button type="button" class="lnk strong" data-act="sd-allhits" data-fid="sd-allhits">Alle ${nf(res.hits.length)} Treffer auswählen</button>` : '';
   const allNote = sel.all ? `<span class="selnote">Alle Treffer dieses Filters${sel.except.size ? `, ohne ${nf(sel.except.size)} abgewählte` : ''}.</span>` : '';
@@ -88,6 +91,7 @@ function sdBulkBar(res) {
     <div class="bulk1"><strong class="seln">${nf(n)} ausgewählt</strong>${allNote}${offer}
       <button type="button" class="lnk" data-act="sd-selnone" data-fid="sd-selnone">Auswahl aufheben</button></div>
     ${ui.sd.selNote ? `<p class="selinfo">${icon('info', 14)}<span>${ui.sd.selNote}</span></p>` : ''}
+    ${ui.sd.bulkErr ? refusal(ui.sd.bulkErr, 'sd-bulkerr-x', 'sd-bulkerr') : ''}
     <div class="bulk2 wideonly">${BULK.map(([k, t]) => btn(t, 'bulk', { data: { kind: k }, fid: `bulk-${k}`, kind: k === 'remove' ? 'dq' : 'secondary' })).join('')}</div>
     <div class="bulk2 narrowonly"><label class="fld inline"><span>Aktion</span>
       <select class="sel sm" data-change="bulk-pick" data-fid="bulk-pick">${BULK.map(([k, t]) => `<option value="${k}"${ui.sd.pick === k ? ' selected' : ''}>${t.replace(' …', '')}</option>`).join('')}</select></label>
@@ -119,8 +123,7 @@ function listHint() {
 function senderPage() {
   const res = sdResult();
   ui.sd.lastHitIds = res.hits.map((c) => c.id);
-  const n = windowOf(ui.sd, res.hits.length);
-  const rows = res.hits.slice(0, n);
+  const span = spanOf(ui.sd, res.hits.length, sdSig());
   const nSel = selCount(ui.sd.sel, res.hits);
   const head = nSel === 0 ? false : nSel === res.hits.length ? true : 'mixed';
   const onlyChip = ui.sd.only ? [[esc(ui.sd.only.label), 'only', '', `Filter ${ui.sd.only.label} entfernen`]] : [];
@@ -139,14 +142,14 @@ function senderPage() {
       ${listHint()}
       ${sdBulkBar(res)}
       ${res.hits.length === 0 ? `<div class="empty"><p>${res.total === 0 ? 'Noch kein Sender im Angebot. Öffne bei einer Quelle die Senderliste und wähle, was du brauchst.' : 'Kein Sender passt zu den Filtern.'}</p>${res.total === 0 ? btn('Zu den Quellen', 'nav', { kind: 'primary', data: { to: '#/quellen' }, fid: 'empty-src' }) : btn('Alle Filter zurücksetzen', 'sd-reset', { fid: 'empty-reset' })}</div>` : `
-      <div class="tblw"><table class="tbl sd" aria-label="Sender im Angebot">
+      <div class="tblw"><table class="tbl sd" aria-label="Sender im Angebot" aria-rowcount="${res.hits.length + 1}">
         <thead><tr>
           <th class="c-sel" scope="col">${checkbox(head, 'sd-allbox', `Alle Treffer auswählen (${nf(res.hits.length)})`, { fid: 'sd-allbox' })}</th>
           <th class="c-num" scope="col">Nr.</th><th class="c-name" scope="col">Name</th><th class="c-vg" scope="col">Gruppen</th>
           <th class="c-guide" scope="col">Programmdaten</th><th class="c-on" scope="col">Ein</th><th class="c-warm" scope="col">Bereithalten</th><th class="c-act" scope="col"><span class="sr">Aktionen</span></th>
         </tr></thead>
-        <tbody data-rove="sd">${rows.map((c, i) => sdRow(c, i)).join('')}</tbody></table></div>
-      ${moreRow('sd', n, res.hits.length)}`}
+        <tbody data-rove="sd" data-loadns="sd" data-total="${res.hits.length}">${drawSpan(res.hits, span, sdRow, (k) => `<tr class="gaprow"><td class="c-vg errpad"></td><td colspan="7"><div class="gapin">${gapText(k, span, 'Sender')}${gapBtn('sd')}</div></td></tr>`)}</tbody></table></div>
+      ${moreRow('sd', span.n, res.hits.length, span)}`}
     </div>
   </div>`;
 }
@@ -176,32 +179,42 @@ ACT['sd-on'] = (d) => {
 };
 ACT['sd-warm'] = (d) => {
   const c = S.byId.get(Number(d.id));
-  if (!c.keepWarm && !warmAllowed([c.id])) { render(); return; }
+  ui.sd.rowErr = null;
+  const no = c.keepWarm ? null : warmRefusal([c.id]);
+  if (no) { ui.sd.rowErr = { id: c.id, ...no }; render(); return; }
   c.keepWarm = !c.keepWarm; bump(); render();
   say(`«${shown(c)}» wird ${c.keepWarm ? 'bereitgehalten' : 'nicht mehr bereitgehalten'}.`);
 };
 ACT['sd-edit'] = (d) => openDialog('channel', { id: Number(d.id), draft: null });
 ACT.nav = (d) => go(d.to);
 
-/* A refusal stays on screen until dismissed. */
-function warmAllowed(ids) {
+/* A refusal of a row action stands under that row, a refusal of a bulk action in the bulk bar (sticky,
+   so in view): where the act happened, role=alert, until dismissed or the next act of the same kind. */
+function warmRefusal(ids) {
   const per = {};
   for (const c of mine()) if (c.keepWarm) per[c.src] = (per[c.src] ?? 0) + 1;
   for (const id of ids) { const c = S.byId.get(id); if (!c.keepWarm) per[c.src] = (per[c.src] ?? 0) + 1; }
   const over = Object.entries(per).find(([s, n]) => n > Math.max(0, src(s).slots - 1));
   if (over) {
     const s = src(over[0]);
-    notify('bad', 'Bereithalten abgelehnt.', `Je Zugang geht es nur für so viele Sender, wie er Empfangsplätze hat, weniger einen. «${esc(s.name)}» hat ${s.slots} ${s.slots === 1 ? 'Platz' : 'Plätze'}, also ${Math.max(0, s.slots - 1)} bereitgehaltene Sender.`);
-    return false;
+    const max = Math.max(0, s.slots - 1);
+    return { title: 'Bereithalten abgelehnt.', text: `«${esc(s.name)}» hat ${pl(s.slots, 'Empfangsplatz', 'Empfangsplätze')}, also höchstens ${pl(max, 'bereitgehaltenen Sender', 'bereitgehaltene Sender')}; ${max === 1 ? 'er ist' : 'sie sind'} vergeben. Erst einen anderen nicht mehr bereithalten.` };
   }
-  return true;
+  return null;
 }
+function refusal(e, act, fid) {
+  return `<div class="notice bad rowerr" role="alert"><div class="nt">${icon('warn', 18)}<div><b>${e.title}</b><p>${e.text}</p></div></div>
+    <div class="na">${btn('Schliessen', act, { kind: 'ghost', fid, data: e.id ? { id: e.id } : {} })}</div></div>`;
+}
+ACT['sd-rowerr-x'] = (d) => { const id = ui.sd.rowErr?.id; ui.sd.rowErr = null; ui.fallbackFocus = `[data-fid="sd-w-${id}"]`; render(); document.querySelector(`[data-fid="sd-w-${id}"]`)?.focus(); };
+ACT['sd-bulkerr-x'] = () => { ui.sd.bulkErr = null; render(); [...document.querySelectorAll('[data-fid="bulk-warmOn"], [data-fid="bulk-run"]')].find((e) => e.offsetParent)?.focus(); };
 
 /* ---------- bulk ---------- */
 function sdSelected() { return selIds(ui.sd.sel, sdResult().hits).map((id) => S.byId.get(id)); }
 function bulkDone(n, text = 'geändert') {
   ui.sd.sel = newSel();
   ui.sd.selNote = '';
+  ui.sd.bulkErr = null;
   bump();
   ui.fallbackFocus = '#sd-count';
   render();
@@ -218,7 +231,7 @@ ACT.bulk = (d) => {
       if (list.some((c) => c.watched && c.enabled)) openDialog('offConfirm', { ids });
       else { list.forEach((c) => { c.enabled = false; }); bulkDone(list.length, 'ausgeschaltet'); }
       break;
-    case 'warmOn': if (warmAllowed(ids)) { list.forEach((c) => { c.keepWarm = true; }); bulkDone(list.length, 'werden bereitgehalten'); } else render(); break;
+    case 'warmOn': { const no = warmRefusal(ids); ui.sd.bulkErr = no; if (!no) { list.forEach((c) => { c.keepWarm = true; }); bulkDone(list.length, 'werden bereitgehalten'); } else render(); break; }
     case 'warmOff': list.forEach((c) => { c.keepWarm = false; }); bulkDone(list.length, 'werden nicht mehr bereitgehalten'); break;
     case 'addGroup': openDialog('bulkGroup', { ids, mode: 'add', target: '' }); break;
     case 'removeGroup': openDialog('bulkGroup', { ids, mode: 'remove', target: '' }); break;

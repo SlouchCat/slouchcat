@@ -44,11 +44,29 @@ function prepStrip({ compact = false } = {}) {
     : p?.kind === 'new' ? (done ? `Fertig vorbereitet: ${pl(n, 'Sender', 'Sender')} neu im Angebot` : `Unterwegs: ${pl(n, 'Sender', 'Sender')} neu im Angebot`)
       : 'Unterwegs: Programmdaten';
   if (compact && p?.kind === 'legacy') tail = '';
-  return `<section class="${cls('prep', done && 'is-done', compact && 'compact')}" id="prep" aria-labelledby="prep-title">
-    <div class="preph">${done ? icon('check', 18) : '<span class="pulse" aria-hidden="true"></span>'}<h2 id="prep-title" tabindex="-1" data-fid="prep-title">${title}</h2>
-      ${done || p?.kind === 'legacy' ? btn('Ausblenden', 'prepHide', { kind: 'ghost', fid: 'prep-hide', aria: 'Hinweis Unterwegs ausblenden' }) : btn('Hintergrundjobs', 'prepJobs', { kind: 'ghost', fid: 'prep-jobs' })}</div>
+  const hideBtn = done || p?.kind === 'legacy' ? btn('Ausblenden', 'prepHide', { kind: 'ghost', fid: 'prep-hide', aria: 'Hinweis Unterwegs ausblenden' }) : btn('Hintergrundjobs', 'prepJobs', { kind: 'ghost', fid: 'prep-jobs' });
+  const head = `${done ? icon('check', 18) : '<span class="pulse" aria-hidden="true"></span>'}<h2 id="prep-title" tabindex="-1" data-fid="prep-title">${title}</h2>`;
+  /* On the Senderliste the strip is one summary line; «Einzelheiten» opens the lines below it. */
+  if (compact) {
+    const open = !!ui.prepOpen;
+    const g = p?.kind === 'new' ? p.guide : p?.kind === 'legacy' ? { state: 'wait' } : null;
+    const sum = [
+      p ? `Logos ${open ? nf(p.logosDone) : `<b id="prep-legacy-n">${nf(p.logosDone)}</b>`} von ${nf(p.logosTotal)}` : '',
+      g ? `Programmdaten ${g.state === 'done' ? 'zugeordnet' : g.state === 'running' ? `${g.pct} %` : 'warten'}` : '',
+      ...loads.map((x) => `«${esc(x.name)}» ${x.state === 'queued' ? 'wartet' : `${x.pct} %`}`),
+    ].filter(Boolean).join(' · ');
+    const body = open ? lines.join('') : '';
+    return `<section class="${cls('prep compact', done && 'is-done', open && 'is-open')}" id="prep" aria-labelledby="prep-title">
+      <div class="preph">${head}<span class="psum">${sum}</span>
+        <span class="pacts"><button type="button" class="btn ghost sm" aria-expanded="${open}" aria-controls="prep-more" data-act="prepOpen" data-fid="prep-open"><span>Einzelheiten</span></button>${hideBtn}</span></div>
+      <div id="prep-more"${open ? '' : ' hidden'}>${open ? `<ul class="prepl">${body}</ul>${tail}` : ''}</div></section>`;
+  }
+  return `<section class="${cls('prep', done && 'is-done')}" id="prep" aria-labelledby="prep-title">
+    <div class="preph">${head}
+      ${hideBtn}</div>
     <ul class="prepl">${lines.join('')}</ul>${tail}</section>`;
 }
+ACT.prepOpen = () => { ui.prepOpen = !ui.prepOpen; render(); };
 ACT.prepHide = () => { S.prep = null; ui.fallbackFocus = '#page-title'; render(); };
 ACT.prepJobs = () => toast('Führt zur Seite «Hintergrundjobs» (unverändert).');
 ACT.prepGuide = () => {
@@ -101,8 +119,7 @@ function gruppenPage() {
   const counts = groupCounts();
   const list = grFiltered(counts);
   ui.gr.lastIds = list.map((g) => g.id);
-  const shownN = windowOf(ui.gr, list.length);
-  const rows = list.slice(0, shownN);
+  const span = spanOf(ui.gr, list.length, grSig());
   const filtered = ui.gr.q || ui.gr.origin || ui.gr.show !== 'all';
   const sel = ui.gr.sel;
   const n = selCount(sel, list);
@@ -130,25 +147,27 @@ function gruppenPage() {
       <button type="button" class="lnk" data-act="gr-selnone" data-fid="gr-selnone">Auswahl aufheben</button></div>
     ${ui.gr.selNote ? `<p class="selinfo">${icon('info', 14)}<span>${ui.gr.selNote}</span></p>` : ''}
     <div class="bulk2">${btn('Ausblenden', 'grBulk', { data: { kind: 'hide' }, fid: 'grb-hide' })}${btn('Einblenden', 'grBulk', { data: { kind: 'show' }, fid: 'grb-show' })}${btn('Löschen …', 'grBulk', { kind: 'dq', data: { kind: 'del' }, fid: 'grb-del' })}</div></div>` : ''}
-  <div class="tblw"><table class="tbl gr" aria-label="Gruppen">
+  <div class="tblw"><table class="tbl gr" aria-label="Gruppen" aria-rowcount="${list.length + 1}">
     <thead><tr><th class="c-sel" scope="col">${checkbox(head, 'gr-pageall', `Alle Treffer auswählen (${nf(list.length)})`, { fid: 'gr-pageall' })}</th><th class="c-ord" scope="col"><span class="sr">Reihenfolge</span></th>
       <th class="c-name" scope="col">Name</th><th class="c-n" scope="col">Sender</th><th class="c-hid" scope="col">Ausgeblendet</th><th class="c-act" scope="col"><span class="sr">Aktionen</span></th></tr></thead>
-    <tbody data-rove="gr">${rows.map((g) => {
+    <tbody data-rove="gr" data-loadns="gr" data-total="${list.length}">${drawSpan(list, span, (g, k) => {
       const i = S.vgroups.indexOf(g);
-      return `<tr data-row="${g.id}" class="${isSel(sel, g.id) ? 'is-sel' : ''}">
+      return `<tr data-row="${g.id}" data-i="${k}" aria-rowindex="${k + 2}" class="${isSel(sel, g.id) ? 'is-sel' : ''}">
         <td class="c-sel">${checkbox(isSel(sel, g.id), 'gr-row', `${g.name} auswählen`, { fid: `gr-r-${g.id}`, data: { id: g.id, col: 0 } })}</td>
         <td class="c-ord">${btn(icon('up', 16), 'grMove', { kind: 'ghost icon', data: { id: g.id, d: -1, col: 1 }, fid: `gr-u-${g.id}`, aria: `${g.name} nach oben`, disabled: filtered || i === 0 })}${btn(icon('down', 16), 'grMove', { kind: 'ghost icon', data: { id: g.id, d: 1, col: 2 }, fid: `gr-d-${g.id}`, aria: `${g.name} nach unten`, disabled: filtered || i === S.vgroups.length - 1 })}</td>
         <th scope="row" class="c-name"><div class="nmt"><div class="n1"><span class="pos" aria-hidden="true">${i + 1}</span><span class="clip">${esc(g.name)}</span>${g.hidden ? chip('Ausgeblendet', 'warn') : ''}</div><div class="n2">${originChip(g)}</div></div></th>
         <td class="c-n">${nf(counts.get(g.id) ?? 0)}</td>
         <td class="c-hid"><span class="lab">Ausgeblendet</span>${sw(g.hidden, 'grHide', `${g.name} ausgeblendet`, { fid: `gr-h-${g.id}`, data: { id: g.id, col: 3 } })}</td>
         <td class="c-act">${btn('Verschieben …', 'grPlace', { kind: 'ghost', data: { id: g.id, col: 4 }, fid: `gr-p-${g.id}`, aria: `Verschieben: ${g.name}, jetzt an Stelle ${i + 1}` })}${btn('Sender ordnen', 'grArrange', { kind: 'ghost', data: { id: g.id, col: 5 }, fid: `gr-a-${g.id}`, aria: `Sender ordnen: ${g.name}` })}${btn('Umbenennen', 'grRename', { kind: 'ghost', data: { id: g.id, col: 6 }, fid: `gr-n-${g.id}`, aria: `Umbenennen: ${g.name}` })}${btn('Löschen', 'grDelOne', { kind: 'ghost', data: { id: g.id, col: 7 }, fid: `gr-x-${g.id}`, aria: `Löschen: ${g.name}` })}</td></tr>`;
-    }).join('') || `<tr><td colspan="6" class="empty">Keine Gruppe passt.</td></tr>`}</tbody></table></div>
-  ${moreRow('gr', shownN, list.length)}`;
+    }, (k) => `<tr class="gaprow"><td colspan="6"><div class="gapin">${gapText(k, span, 'Gruppen')}${gapBtn('gr')}</div></td></tr>`) || `<tr><td colspan="6" class="empty">Keine Gruppe passt.</td></tr>`}</tbody></table></div>
+  ${moreRow('gr', span.n, list.length, span)}`;
 }
 INP['gr-q'] = (v) => { ui.gr.q = v.trim(); grChanged(); };
 CHG['gr-origin'] = (v) => { ui.gr.origin = v; grChanged(); };
 ACT['gr-show'] = (d) => { ui.gr.show = d.v; grChanged(); };
 ACT['gr-more'] = () => { ui.gr.shown += WINDOW; soon(); };
+const grSig = () => JSON.stringify([ui.gr.q, ui.gr.origin, ui.gr.show]);
+wireSpan('gr', () => ui.gr, grSig, () => grFiltered(groupCounts()).length);
 CHG['gr-row'] = (on, el) => { setSel(ui.gr.sel, Number(el.dataset.id), on); ui.gr.selNote = ''; render(); };
 CHG['gr-pageall'] = (on) => { if (on) ACT['gr-allhits'](); else ACT['gr-selnone'](); };
 ACT['gr-allhits'] = () => { ui.gr.sel = { all: true, ids: new Set(), except: new Set() }; ui.gr.selNote = ''; ui.fallbackFocus = '[data-fid="gr-selnone"]'; render(); };

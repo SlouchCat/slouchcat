@@ -288,15 +288,23 @@ function freshState(stand) {
     tidyNord(S, vg);
   }
   // The last scheduled sync of Anbieter Nord: its result stands on the source until dismissed.
-  const nNew = nord.channels.filter((c) => c.isNew).length;
-  const partNew = nord.channels.filter((c) => c.isNew && !sgOf(S, c).isNew).length;
+  // Parts that are zero are left out.
+  const newGroups = nord.sgroups.filter((g) => g.isNew);
+  const inNewGroups = newGroups.reduce((n, g) => n + g.channels.length, 0);
+  const newOld = nord.channels.filter((c) => c.isNew && !sgOf(S, c).isNew);
+  const inChosen = newOld.filter((c) => sgOf(S, c).follow).length;
+  const inPartly = newOld.filter((c) => !sgOf(S, c).follow && sgOf(S, c).channels.some((x) => x.taken)).length;
+  const inOther = newOld.length - inChosen - inPartly;
+  const miss = nord.channels.filter((c) => c.missing).length;
   S.sources[0].sync = {
     when: 'heute, 03:00', auto: true, tone: 'info',
     parts: [
-      `${nf(nord.sgroups.filter((g) => g.isNew).length)} neue Gruppen mit ${nf(nNew - partNew)} Sendern, nur in der Senderliste`,
-      ...(partNew ? [`${nf(partNew)} neue Sender in teils gewählten Gruppen, nur in der Senderliste`] : []),
-      `${nf(nord.channels.filter((c) => c.missing).length)} Sender fehlen in der Quelle`,
-    ],
+      newGroups.length && `${pl(newGroups.length, 'neue Gruppe', 'neue Gruppen')} mit ${pl(inNewGroups, 'Sender', 'Sendern')}, nur in der Senderliste`,
+      inChosen && `${pl(inChosen, 'neuer Sender', 'neue Sender')} in gewählten Gruppen, im Angebot und eingeschaltet`,
+      inPartly && `${pl(inPartly, 'neuer Sender', 'neue Sender')} in teils markierten Gruppen, nur in der Senderliste`,
+      inOther && `${pl(inOther, 'neuer Sender', 'neue Sender')} in Gruppen ohne Markierung, nur in der Senderliste`,
+      miss && `${pl(miss, 'Sender fehlt', 'Sender fehlen')} in der Quelle und ${miss === 1 ? 'wird' : 'werden'} nach 14 Tagen entfernt`,
+    ].filter(Boolean),
   };
   S.alerts = [];
   return S;

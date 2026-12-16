@@ -193,6 +193,12 @@ fieldset.fld > legend { margin-bottom: 4px; padding: 0; }
 .prep.compact .prepl { flex-direction: row; flex-wrap: wrap; flex: 1 1 32rem; gap: 2px var(--sc-space-4); }
 .prep.compact .prepl li { grid-template-columns: auto minmax(0, 1fr); }
 .prep.compact .prepl .pbar { display: none; }
+.prep.compact { flex-direction: column; align-items: stretch; }
+.prep.compact .preph { flex-wrap: wrap; gap: 2px var(--sc-space-3); }
+.prep.compact .preph h2 { flex: 0 0 auto; }
+.prep.compact .psum { flex: 1 1 14rem; min-width: 0; color: var(--sc-color-text-secondary); font-size: var(--sc-font-size-xs); font-variant-numeric: tabular-nums; }
+.prep.compact .psum b { color: var(--sc-color-text-primary); }
+.prep.compact #prep-more:not([hidden]) { display: flex; flex-direction: column; gap: var(--sc-space-2); padding-top: var(--sc-space-1); }
 .nw { white-space: nowrap; }
 .lsync { grid-column: 1 / -1; }
 .lsync .syncnote { border-style: dashed; }
@@ -403,23 +409,38 @@ fieldset.fld > legend { margin-bottom: 4px; padding: 0; }
 .lfirst { display: flex; gap: var(--sc-space-2); max-width: 72ch; color: var(--sc-color-text-secondary); font-size: var(--sc-font-size-xs); }
 .lfirst .ic { margin-top: 2px; color: var(--sc-color-accent-sky-base); }
 .lfirst b { color: var(--sc-color-text-primary); }
-.lshare { display: flex; flex-direction: column; gap: 4px; }
+.lshare { display: flex; flex-direction: column; gap: 4px; min-width: 12rem; }
 .lacts { display: flex; flex-wrap: wrap; gap: 4px; }
-@media (min-width: 900px) { .lhead { grid-template-columns: minmax(0, 1fr) minmax(14rem, 20rem) auto; align-items: center; } }
+@media (min-width: 900px) { .lhead { grid-template-columns: minmax(0, 1fr) minmax(12rem, 16rem) auto; align-items: center; } }
+.lfirst span { min-width: 0; }
+@media (min-width: 900px) { .lfirst { max-width: none; white-space: nowrap; } .lfirst span { overflow: hidden; text-overflow: ellipsis; } }
 .syncnote { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sc-space-2) var(--sc-space-3); padding: var(--sc-space-2) var(--sc-space-3); border: 1px solid color-mix(in srgb, var(--sc-color-accent-sky-base) 70%, transparent); border-radius: var(--sc-radius-md); background-color: color-mix(in srgb, var(--sc-color-accent-sky-base) 6%, var(--sc-color-surface-1)); }
 .syncnote.bad { border-color: color-mix(in srgb, var(--sc-color-state-danger) 70%, transparent); }
 .syncnote .snic { color: var(--sc-color-accent-sky-base); }
 .syncnote p { flex: 1 1 22rem; color: var(--sc-color-text-secondary); font-size: var(--sc-font-size-xs); }
 .syncnote p b { color: var(--sc-color-text-primary); }
-.applybar { position: sticky; top: 3.75rem; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sc-space-2) var(--sc-space-4); padding: var(--sc-space-2) var(--sc-space-3); border: 1px solid var(--sc-color-border-subtle); border-radius: var(--sc-radius-lg); background-color: var(--sc-color-bg-base); }
-.applybar.has { border-color: var(--sc-accent); background-color: var(--tint-accent); box-shadow: 0 6px 18px var(--sc-color-scrim-medium); }
+.applybar { position: sticky; bottom: var(--sc-space-3); z-index: 10; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sc-space-2) var(--sc-space-4); padding: var(--sc-space-2) var(--sc-space-3); border: 1px solid var(--sc-color-border-subtle); border-radius: var(--sc-radius-lg); background-color: var(--sc-color-bg-base); }
+.applybar.has { border-color: var(--sc-accent); background-color: color-mix(in srgb, var(--sc-accent) 12%, var(--sc-color-bg-base)); box-shadow: 0 -6px 18px var(--sc-color-scrim-medium); }
+.applybar .abmore { display: none; }
+.applybar .abx2 { display: contents; }
 .applybar p { flex: 1 1 22rem; font-variant-numeric: tabular-nums; }
 .applybar .dw { display: block; color: var(--sc-color-text-secondary); font-size: var(--sc-font-size-xs); }
 .applybar:not(.has) { position: static; }
-/* Narrow: the bar of the draft stands at the bottom edge, so it never covers the row in focus. */
+/* The bar of the draft stands at the bottom edge, as in Radio (OfferTab .offerBar: sticky, bottom).
+   Narrow: fixed to the edge and one line, count and «Übernehmen …»; the rest behind «Mehr». */
 @media (max-width: 699.98px) {
-  .applybar.has { position: fixed; right: 8px; bottom: 8px; left: 8px; top: auto; z-index: 25; }
+  .applybar.has { position: fixed; right: 8px; bottom: 8px; left: 8px; top: auto; z-index: 25; flex-wrap: nowrap; gap: var(--sc-space-2); padding: 6px 8px 6px 12px; }
   .applybar.has .aacts .btn { min-height: 2.75rem; }
+  .applybar.has p.abt { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: var(--sc-font-size-sm); text-overflow: ellipsis; white-space: nowrap; }
+  .applybar.has .abx, .applybar.has .dw { display: none; }
+  .applybar.has .aacts { flex: 0 0 auto; flex-wrap: nowrap; }
+  .applybar.has .abmore { display: inline-flex; }
+  .applybar.has .abx2 { display: none; }
+  .applybar.has.is-more { flex-wrap: wrap; }
+  .applybar.has.is-more p.abt { flex-basis: 100%; white-space: normal; }
+  .applybar.has.is-more .dw { display: block; }
+  .applybar.has.is-more .aacts { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-end; }
+  .applybar.has.is-more .abx2 { display: contents; }
   .content { padding-bottom: calc(var(--sticky-bh, 0px) + var(--sc-space-12)); }
 }
 #toasts { bottom: calc(16px + var(--sticky-bh, 0px)) !important; }
@@ -579,3 +600,28 @@ fieldset.fld > legend { margin-bottom: 4px; padding: 0; }
   .tbl.src .c-slot { display: none; }
   .tbl.src tr.syncrow { display: block; padding: 0 var(--sc-space-3) var(--sc-space-3); }
 }
+
+/* Pane controls on one row: prefix and «Alle wählen / abwählen». */
+.prow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px var(--sc-space-3); }
+/* A long list after End: the places between the loaded rows (pagedList.ts leaves them empty). */
+.gaprow td, li.gaprow { padding: 0 !important; list-style: none; }
+.gapin { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--sc-space-2) var(--sc-space-3); padding: var(--sc-space-3); border-top: 1px dashed var(--sc-color-border-frame); border-bottom: 1px dashed var(--sc-color-border-frame); color: var(--sc-color-text-secondary); font-size: var(--sc-font-size-xs); font-variant-numeric: tabular-nums; text-align: center; }
+.gapin b { color: var(--sc-color-text-primary); }
+/* A refusal stands where the act happened: under its row, or in the bulk bar. */
+.errrow td { padding: 0 var(--sc-space-2) var(--sc-space-2) !important; border-top: 0 !important; }
+.tbl tr.has-err > * { border-bottom: 0; }
+.notice.rowerr { margin: 0; }
+.bulk .notice.rowerr { flex-basis: 100%; }
+.prow .fld.inline { flex: 0 1 auto; }
+.prow .sel { width: auto; max-width: 11rem; }
+/* The notice must not widen the table's columns: it takes the row's width, never sets it. */
+.errrow td > .notice, .gaprow td > .gapin { box-sizing: border-box; width: 0; min-width: 100%; }
+/* The pad cell stands for the column «Gruppen», which narrow tables hide: the row keeps the grid. */
+.tbl td.errpad { padding: 0 !important; border-top: 0 !important; }
+.gaprow td.errpad { border-top: 1px dashed var(--sc-color-border-frame) !important; border-bottom: 1px dashed var(--sc-color-border-frame); }
+.prep.compact .pacts { display: inline-flex; flex: 0 0 auto; gap: 4px; margin-left: auto; }
+@media (min-width: 560px) and (max-width: 899.98px) {
+  .lhead { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .lhead .lh1, .lhead .lsync { grid-column: 1 / -1; }
+}
+.prep.compact #prep-more .prepl { flex: 0 0 auto; }
