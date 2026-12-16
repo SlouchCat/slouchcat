@@ -191,16 +191,10 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 		}
 	}
 	if in.Number != nil {
-		n := *in.Number
-		switch other, err := liveq.New(s.db.Read).LiveChannelWithNumber(ctx, sql.NullInt64{Int64: int64(n), Valid: true}); {
-		case n < 1 || n > numberMax:
+		if n := *in.Number; n < 1 || n > numberMax {
 			verr = verr.Add("number", "invalid_value")
-		case err != nil:
-			return model.LiveAdminChannel{}, fmt.Errorf("live: number: %w", err)
-		case other != 0 && other != id:
-			refused = &model.LiveFieldError{Field: "number", Code: model.LiveNumberTaken}
-		default:
-			p.Number = sql.NullInt64{Int64: int64(n), Valid: true}
+		} else {
+			p.Number = sql.NullInt64{Int64: int64(n), Valid: true} // taken or not: inside the write
 		}
 	}
 	var groupIDs []int64 // the new set without repeats, with GroupIDs set
@@ -220,22 +214,33 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 	}
 	if in.KeepWarm != nil {
 		p.KeepWarm = boolInt(*in.KeepWarm)
-		if *in.KeepWarm && r.KeepWarm == 0 && !s.mayKeepWarm([]int64{id}) && refused == nil {
+		if *in.KeepWarm && r.KeepWarm == 0 && !s.mayKeepWarm([]int64{id}) {
 			refused = &model.LiveFieldError{Field: "keepWarm", Code: model.LiveKeepWarmExceedsSlots}
 		}
 	}
 	if verr != nil {
 		return model.LiveAdminChannel{}, verr
 	}
-	if in.GroupIDs != nil {
-		if err := s.groupsExist(ctx, groupIDs); err != nil {
-			return model.LiveAdminChannel{}, err
-		}
-	}
-	if refused != nil {
-		return model.LiveAdminChannel{}, refused
-	}
+	// The groups and the number are checked inside the write, so a group deleted or a number taken
+	// meanwhile answers 404 or number_taken, not a failed write.
 	err = s.tx(ctx, func(q *liveq.Queries) error {
+		if in.GroupIDs != nil {
+			if err := s.groupsExist(ctx, q, groupIDs); err != nil {
+				return err
+			}
+		}
+		if in.Number != nil {
+			other, err := q.LiveChannelWithNumber(ctx, p.Number)
+			if err != nil {
+				return fmt.Errorf("number: %w", err)
+			}
+			if other != 0 && other != id {
+				return &model.LiveFieldError{Field: "number", Code: model.LiveNumberTaken}
+			}
+		}
+		if refused != nil {
+			return refused
+		}
 		if _, err := q.UpdateLiveChannelAdmin(ctx, p); err != nil {
 			return fmt.Errorf("update channel: %w", err)
 		}
@@ -267,11 +272,11 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 }
 
 // groupsExist returns model.ErrNotFound when one of the groups is unknown.
-func (s *Service) groupsExist(ctx context.Context, ids []int64) error {
+func (s *Service) groupsExist(ctx context.Context, q *liveq.Queries, ids []int64) error {
 	if len(ids) == 0 {
 		return nil
 	}
-	rows, err := liveq.New(s.db.Read).ListLiveGroups(ctx)
+	rows, err := q.ListLiveGroups(ctx)
 	if err != nil {
 		return fmt.Errorf("live: list groups: %w", err)
 	}
@@ -321,14 +326,14 @@ func (s *Service) UpdateChannels(ctx context.Context, in model.LiveChannelsInput
 			groups = append(groups, *g)
 		}
 	}
-	if err := s.groupsExist(ctx, groups); err != nil {
-		return 0, err
-	}
 	if in.KeepWarm != nil && *in.KeepWarm && !s.mayKeepWarm(in.IDs) {
 		return 0, &model.LiveFieldError{Field: "keepWarm", Code: model.LiveKeepWarmExceedsSlots}
 	}
 	var n int64
 	err := s.tx(ctx, func(q *liveq.Queries) error {
+		if err := s.groupsExist(ctx, q, groups); err != nil { // inside the write: a group deleted meanwhile is 404
+			return err
+		}
 		if in.Enabled != nil {
 			c, err := q.UpdateLiveChannelsEnabled(ctx, liveq.UpdateLiveChannelsEnabledParams{Enabled: boolInt(*in.Enabled), Ids: in.IDs})
 			if err != nil {

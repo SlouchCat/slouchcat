@@ -571,6 +571,9 @@ func (s *Service) sourceState(sourceID int64) (state, problem) {
 
 // tx runs fn in one write transaction.
 func (s *Service) tx(ctx context.Context, fn func(q *liveq.Queries) error) error {
+	if s.txBegin != nil {
+		s.txBegin()
+	}
 	tx, err := s.db.Write.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("live: begin: %w", err)

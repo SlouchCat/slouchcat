@@ -207,7 +207,7 @@ func (s *Service) SetGroupOrder(ctx context.Context, ids []int64) error {
 // missing ones too, in the order of the group (package 12, D6); model.ErrNotFound for an unknown
 // group.
 func (s *Service) ListGroupChannels(ctx context.Context, id int64) ([]model.LiveAdminChannel, error) {
-	if err := s.groupsExist(ctx, []int64{id}); err != nil {
+	if err := s.groupsExist(ctx, liveq.New(s.db.Read), []int64{id}); err != nil {
 		return nil, err
 	}
 	q := liveq.New(s.db.Read)
@@ -258,10 +258,10 @@ func (s *Service) PlaceGroupChannels(ctx context.Context, groupID int64, in mode
 	if in.From != 0 {
 		check = append(check, in.From)
 	}
-	if err := s.groupsExist(ctx, check); err != nil {
-		return err
-	}
 	err := s.tx(ctx, func(q *liveq.Queries) error {
+		if err := s.groupsExist(ctx, q, check); err != nil { // inside the write: a group deleted meanwhile is 404
+			return err
+		}
 		members, err := q.ListLiveGroupMembers(ctx, groupID)
 		if err != nil {
 			return fmt.Errorf("list group members: %w", err)
