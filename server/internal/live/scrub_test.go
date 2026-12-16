@@ -65,8 +65,11 @@ func TestScrubLogAndState(t *testing.T) {
 		}
 		ended := make(chan problem, 1)
 		rc := newReception(fail, log, newScrubber(scrubAddress).text, func(p problem) { ended <- p })
+		v, ok := rc.attach() // before the start: this source fails at once, and an ended reception takes no viewer
+		if !ok {
+			t.Fatal("a prepared reception took no viewer")
+		}
 		rc.start()
-		v, _ := rc.attach()
 		err := v.waitStart(context.Background())
 		v.close()
 		if !errors.Is(err, source.ErrAuthRejected) {

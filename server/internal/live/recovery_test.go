@@ -326,8 +326,11 @@ func TestRecoveryPanicEndsReception(t *testing.T) {
 				sl.release(srcLogin(1), true)
 				ended <- p
 			})
+		v, ok := rc.attach() // before the start: this source ends at once, and an ended reception takes no viewer
+		if !ok {
+			t.Fatal("a prepared reception took no viewer")
+		}
 		rc.start()
-		v, _ := rc.attach()
 		if err := v.waitStart(context.Background()); !errors.Is(err, errPanic) {
 			t.Fatalf("viewer: %v", err)
 		}
