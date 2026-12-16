@@ -304,15 +304,30 @@ test('arrange channels in two columns and hide a group by keyboard @keyboard', a
     const leftBox = await leftColumn.boundingBox();
     const rightBox = await rightColumn.boundingBox();
     expect(rightBox!.y).toBeGreaterThanOrEqual(leftBox!.y + leftBox!.height - 1);
-    // «Nach rechts verschieben» acts on a selection: the first row of the left list is selected
-    // first (whether a drop leaves a selection differs between the browsers).
-    const firstRow = left.getByRole('row').first();
+    // «Nach rechts verschieben» acts on a selection, and the test makes it itself. The list first
+    // shows what the server has (the dropped channel arrives with the refetch); then Tab enters the
+    // list on its one stop, the row that had the focus last (where the drop went), not
+    // necessarily the first row. Space selects that row if the drop did not leave it selected.
+    await expect(left.getByRole('row')).toHaveCount(2);
     await resetFocus(page);
-    await tabTo(page, firstRow, 200);
-    if ((await firstRow.getAttribute('aria-selected')) !== 'true') {
+    let inList = false;
+    for (let presses = 0; presses < 200 && !inList; presses += 1) {
+      await page.keyboard.press('Tab');
+      inList = await left.evaluate((grid) => grid.contains(document.activeElement));
+    }
+    expect(inList, 'Tab reaches the left list').toBe(true);
+    await expectVisibleFocus(page);
+    const key = await page.evaluate(
+      () => document.activeElement?.closest('[role="row"]')?.getAttribute('data-key') ?? null,
+    );
+    expect(key, 'the focus is on a row of the list').not.toBeNull();
+    const focusedRow = left.locator(`[role="row"][data-key="${key}"]`);
+    // On the row itself, not on its grip: Space there would start a drag.
+    await expect(focusedRow).toBeFocused();
+    if ((await focusedRow.getAttribute('aria-selected')) !== 'true') {
       await page.keyboard.press('Space');
     }
-    await expect(firstRow).toHaveAttribute('aria-selected', 'true');
+    await expect(focusedRow).toHaveAttribute('aria-selected', 'true');
     await expect(moveRight).toBeEnabled();
     await resetFocus(page);
     await tabTo(page, moveRight, 200);
