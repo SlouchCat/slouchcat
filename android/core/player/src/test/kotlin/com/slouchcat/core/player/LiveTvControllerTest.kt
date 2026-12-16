@@ -748,6 +748,37 @@ class LiveTvControllerTest {
         assertTrue(player.speeds.all { it == 1f })
     }
 
+    /**
+     * N6: Pause is on its way to the server when the channel changes: the end of the pause («live»)
+     * reaches the server after it, so no pause of the old channel stays behind.
+     */
+    @Test
+    fun theEndOfAPauseOnItsWayReachesTheServerAfterIt() = runTest {
+        val player = FakeLiveTvPlayer()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        // What the server handled, in its order: the pause takes until the gate opens.
+        val handled = mutableListOf<Pair<Long, LivePauseWish>>()
+        val server = LivePauseCalls { id, _, wish ->
+            if (wish == LivePauseWish.Paused) gate.await()
+            handled += id to wish
+            LivePauseAnswer.Held(if (wish == LivePauseWish.Live) LivePauseState.Live else LivePauseState.Paused, 0)
+        }
+        val live = LiveTvController(backgroundScope, player, { id -> "http://server.test/api/v1/live/channels/$id/stream" }, clock = { testScheduler.currentTime }, pauses = server)
+        runCurrent()
+        live.start(channel)
+        player.answered(0)
+        player.picture()
+        runCurrent()
+        live.togglePause()
+        runCurrent()
+        live.start(8)
+        runCurrent()
+        assertTrue(handled.isEmpty())
+        gate.complete(Unit)
+        runCurrent()
+        assertEquals(listOf(channel to LivePauseWish.Paused, channel to LivePauseWish.Live), handled)
+    }
+
     @Test
     fun liveEndsThePauseOnTheServerFirstAndThenAsksForTheLiveEdge() = runTest {
         val player = FakeLiveTvPlayer()

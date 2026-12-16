@@ -380,10 +380,20 @@ class LiveTvController(
         beatJob = null
     }
 
-    /** A pause the server holds ends (another channel, leaving, a message), without waiting for the answer. */
+    /**
+     * A pause the server holds ends (another channel, leaving, a message), without waiting for the
+     * answer. It goes after the calls on their way, so a pause sent before cannot reach the server
+     * after its end and stay there.
+     */
     private fun dropPause() {
         val channel = mutable.value.channelId
-        if (onServer && channel != null) leave.launch { pauses.set(channel, playerId, LivePauseWish.Live) }
+        val before = calls
+        if (onServer && channel != null) {
+            leave.launch {
+                before?.join()
+                pauses.set(channel, playerId, LivePauseWish.Live)
+            }
+        }
         endPause()
     }
 
