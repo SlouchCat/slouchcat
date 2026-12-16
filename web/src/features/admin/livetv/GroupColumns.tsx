@@ -11,6 +11,7 @@ import {
   liveGroupChannelsQuery,
   liveTvKeys,
   placeLiveGroupChannels,
+  liveChannelsFailure,
   updateLiveChannels,
   type LiveAdminChannel,
   type LiveAdminGroup,
@@ -374,7 +375,12 @@ export function GroupColumns({ groups, left, right, onChoose, onMessage }: Group
   return (
     <div className={styles.tool}>
       <Text tone="secondary">{t('admin.tv.groups.tool.help')}</Text>
-      {change.error && <Notice tone="danger" title={firstErrorMessage(t, change.error)} />}
+      {change.error && (
+        <Notice
+          tone="danger"
+          title={liveChannelsFailure(t, change.error, (cause) => firstErrorMessage(t, cause))}
+        />
+      )}
       <div className={styles.columns}>
         {column('links')}
         {column('rechts')}

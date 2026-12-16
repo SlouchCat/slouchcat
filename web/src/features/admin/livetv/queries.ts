@@ -1,5 +1,6 @@
 import type { components, paths } from '@slouchcat/api-client';
 import { queryOptions } from '@tanstack/react-query';
+import type { TFunction } from 'i18next';
 import { api, apiUrl, request } from '@/api/client';
 
 // The TV administration (concept 31, 11.6; contract 1.59.0): the sources with their reception
@@ -117,13 +118,76 @@ export type LiveChannelsChange =
   { enabled: boolean } | { keepWarm: boolean } | { addGroupId: number } | { removeGroupId: number };
 
 /**
- * Switches several channels on or off, keeps them warm, or puts them into a group or takes them
- * out of it, at once; the number of channels changed.
+ * The most ids one `updateLiveChannels` request takes: `LiveChannelsUpdate.ids.maxItems` in
+ * api/openapi.yaml (the server answers 422 above it). A source can have tens of thousands of
+ * channels, so a longer selection goes in parts of this size.
  */
-export const updateLiveChannels = (ids: number[], change: LiveChannelsChange): Promise<number> =>
-  request(api.PATCH('/admin/live/channels', { body: { ids, ...change } })).then(
-    (result) => result.updated,
-  );
+export const LIVE_CHANNELS_PER_REQUEST = 5000;
+
+/**
+ * A change of several channels that failed after earlier parts were stored: `stored` of `total`
+ * ids went through, `cause` is the refusal of the next part.
+ */
+export class LiveChannelsPartlyStored extends Error {
+  constructor(
+    readonly stored: number,
+    readonly total: number,
+    readonly cause: unknown,
+  ) {
+    super('updateLiveChannels stopped after a stored part', { cause });
+    this.name = 'LiveChannelsPartlyStored';
+  }
+}
+
+/** The refusal behind a failed change of several channels, for the existing error texts. */
+export const liveChannelsCause = (error: unknown): unknown =>
+  error instanceof LiveChannelsPartlyStored ? error.cause : error;
+
+/**
+ * The text of a failed change of several channels: `message` names the refusal; after a stored
+ * part the text says how many went through, so it never reads as if nothing changed.
+ */
+export const liveChannelsFailure = (
+  t: TFunction,
+  error: unknown,
+  message: (cause: unknown) => string,
+): string =>
+  error instanceof LiveChannelsPartlyStored
+    ? t('admin.tv.channels.bulkPartlyStored', {
+        message: message(error.cause),
+        stored: error.stored,
+        total: error.total,
+      })
+    : message(error);
+
+/**
+ * Switches several channels on or off, keeps them warm, or puts them into a group or takes them
+ * out of it, at once; the number of channels changed. More ids than one request takes go in
+ * parts of LIVE_CHANNELS_PER_REQUEST, one after the other in the given order: adding to a group
+ * orders the new members by number within one request only, so parallel parts could store them
+ * out of order. The first refusal stops; after a stored part it comes as LiveChannelsPartlyStored.
+ * No ids send nothing (the contract wants at least one).
+ */
+export const updateLiveChannels = async (
+  ids: readonly number[],
+  change: LiveChannelsChange,
+): Promise<number> => {
+  let updated = 0;
+  for (let start = 0; start < ids.length; start += LIVE_CHANNELS_PER_REQUEST) {
+    const part = ids.slice(start, start + LIVE_CHANNELS_PER_REQUEST);
+    try {
+      // One part after the other, never in parallel (see above).
+      const result = await request(
+        api.PATCH('/admin/live/channels', { body: { ids: part, ...change } }),
+      );
+      updated += result.updated;
+    } catch (error) {
+      if (start === 0) throw error;
+      throw new LiveChannelsPartlyStored(start, ids.length, error);
+    }
+  }
+  return updated;
+};
 
 export const updateLiveSettings = (body: LiveSettingsUpdate): Promise<LiveSettings> =>
   request(api.PATCH('/admin/live/settings', { body }));

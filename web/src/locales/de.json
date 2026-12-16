@@ -7184,6 +7184,7 @@
         },
         "bulkDone_one": "{{count}} Sender geändert.",
         "bulkDone_other": "{{count}} Sender geändert.",
+        "bulkPartlyStored": "{{message}} {{stored}} von {{total}} Sendern sind schon übernommen, die übrigen nicht.",
         "switchedOn": "{{name}} ist eingeschaltet.",
         "switchedOff": "{{name}} ist ausgeschaltet.",
         "warmOn": "{{name}} wird bereitgehalten.",

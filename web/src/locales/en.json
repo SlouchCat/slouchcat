@@ -7184,6 +7184,7 @@
         },
         "bulkDone_one": "{{count}} channel changed.",
         "bulkDone_other": "{{count}} channels changed.",
+        "bulkPartlyStored": "{{message}} {{stored}} of {{total}} channels are already stored, the others are not.",
         "switchedOn": "{{name}} is switched on.",
         "switchedOff": "{{name}} is switched off.",
         "warmOn": "{{name}} is kept warm.",

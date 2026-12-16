@@ -1,11 +1,17 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formErrors } from '@/api/errors';
 import { Notice, SelectField, Text } from '@/ui';
 import { AriaButton, Form, FormDialog } from '@/ui/aria';
 import styles from './LiveTv.module.css';
-import { updateLiveChannels, type LiveAdminGroup } from './queries';
+import {
+  liveChannelsCause,
+  liveChannelsFailure,
+  liveTvKeys,
+  updateLiveChannels,
+  type LiveAdminGroup,
+} from './queries';
 
 interface BulkGroupDialogProps {
   /** «Zu Gruppe hinzufügen …» or «Aus Gruppe entfernen …». */
@@ -25,6 +31,7 @@ interface BulkGroupDialogProps {
 export function BulkGroupDialog({ action, ids, groups, onClose, onDone }: BulkGroupDialogProps) {
   const { t } = useTranslation();
   const [groupId, setGroupId] = useState(groups[0] ? String(groups[0].id) : '');
+  const queryClient = useQueryClient();
   const save = useMutation({
     mutationFn: () =>
       updateLiveChannels(
@@ -32,9 +39,12 @@ export function BulkGroupDialog({ action, ids, groups, onClose, onDone }: BulkGr
         action === 'add' ? { addGroupId: Number(groupId) } : { removeGroupId: Number(groupId) },
       ),
     onSuccess: onDone,
+    // Parts stored before a refusal show at once (updateLiveChannels); onDone refreshes otherwise.
+    onError: () => queryClient.invalidateQueries({ queryKey: liveTvKeys.all }),
   });
-  const errors = save.error ? formErrors(t, save.error) : null;
-  const message = errors?.form ?? Object.values(errors?.fields ?? {})[0];
+  const errors = save.error ? formErrors(t, liveChannelsCause(save.error)) : null;
+  const refusal = errors?.form ?? Object.values(errors?.fields ?? {})[0];
+  const message = refusal && liveChannelsFailure(t, save.error, () => refusal);
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
