@@ -39,13 +39,6 @@ ORDER BY s.name, s.id;
 -- name: LiveSourceExists :one
 SELECT count(*) FROM live_sources WHERE id = @id;
 
--- name: ListLiveSourceChannels :many
--- The channels of one source for a sync, by their stable key, with their entry (package 14.1).
-SELECT id, entry_id, source_key, name, stream_url_enc, tvg_id, tvg_name, group_title, logo_url_enc, http_user_agent, http_referrer,
-       missing_since, unplayable
-FROM live_channels
-WHERE source_id = @source_id;
-
 -- name: ListLiveChannelNumbers :many
 -- Every number in use, for the numbers of new channels (unique across all sources, 9.3).
 SELECT number FROM live_channels WHERE number IS NOT NULL ORDER BY number;
@@ -69,10 +62,6 @@ SET name = @name, tvg_id = @tvg_id, tvg_name = @tvg_name, group_title = @group_t
     unplayable = @unplayable, missing_since = NULL,
     logo_state = CASE WHEN CAST(@logo_changed AS INTEGER) = 1 THEN 'none' ELSE logo_state END
 WHERE id = @id;
-
--- name: SetLiveChannelEntry :exec
--- Links a channel of a sync to its entry when it has none yet (a channel stored without one).
-UPDATE live_channels SET entry_id = @entry_id WHERE id = @id;
 
 -- name: MarkLiveChannelsMissing :exec
 UPDATE live_channels

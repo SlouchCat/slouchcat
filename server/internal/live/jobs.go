@@ -149,7 +149,7 @@ func (s *Service) syncScheduled(ctx context.Context) error {
 		default:
 			continue
 		}
-		_, err := s.RefreshSource(ctx, r.ID, false)
+		_, err := s.refreshSource(ctx, r.ID, false, syncScheduled)
 		switch {
 		case err == nil:
 		case ctx.Err() != nil:

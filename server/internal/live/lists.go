@@ -168,6 +168,7 @@ func (s *Service) CreateSourceFile(ctx context.Context, in model.LiveSourceFile)
 		return model.LiveSource{}, &model.LiveProbeError{Code: model.LiveProbeNotTVData}
 	}
 	var id int64
+	var res model.LiveSyncResult
 	err = s.tx(ctx, func(q *liveq.Queries) error {
 		src, err := q.InsertLiveSourceFull(ctx, liveq.InsertLiveSourceFullParams{Kind: model.LiveSourceList, Name: name,
 			Now: s.now().UnixMilli()})
@@ -175,12 +176,13 @@ func (s *Service) CreateSourceFile(ctx context.Context, in model.LiveSourceFile)
 			return fmt.Errorf("insert source: %w", err)
 		}
 		id = src.ID
-		_, err = s.syncLocked(ctx, q, id, false, l, nil, true)
+		res, err = s.syncLocked(ctx, q, id, createMode(in.Choose), l, nil, true)
 		return err
 	})
 	if err != nil {
 		return model.LiveSource{}, err
 	}
+	s.afterSync(ctx, res)
 	if err := s.reloadAdopting(ctx, id); err != nil {
 		return model.LiveSource{}, err
 	}
@@ -248,12 +250,13 @@ func (s *Service) UpdateSourceFile(ctx context.Context, sourceID int64, in model
 			}
 		}
 		var err error
-		res, err = s.syncLocked(ctx, q, sourceID, true, l, nil, in.Force)
+		res, err = s.syncLocked(ctx, q, sourceID, syncByHand, l, nil, in.Force)
 		return err
 	})
 	if err != nil {
 		return model.LiveSyncResult{}, err
 	}
+	s.afterSync(ctx, res)
 	return res, s.reloadAdopting(ctx, sourceID)
 }
 
@@ -261,6 +264,12 @@ func (s *Service) UpdateSourceFile(ctx context.Context, sourceID int64, in model
 // login and synced (9.3). A single address and a list from a file have nothing to sync (409
 // not_syncable).
 func (s *Service) RefreshSource(ctx context.Context, sourceID int64, force bool) (model.LiveSyncResult, error) {
+	return s.refreshSource(ctx, sourceID, force, syncByHand)
+}
+
+// refreshSource is RefreshSource by hand or, from syncScheduled, by the schedule (mode); the report
+// of the sync says which.
+func (s *Service) refreshSource(ctx context.Context, sourceID int64, force bool, mode syncMode) (model.LiveSyncResult, error) {
 	defer s.queueLogos(ctx) // new logo addresses (10.3)
 	row, err := s.sourceRow(ctx, sourceID)
 	if err != nil {
@@ -274,7 +283,7 @@ func (s *Service) RefreshSource(ctx context.Context, sourceID int64, force bool)
 		return model.LiveSyncResult{}, fmt.Errorf("live: get source: %w", err)
 	}
 	if src.Kind == model.LiveSourceXtream {
-		return s.syncXtream(ctx, src, nil, force)
+		return s.syncXtream(ctx, src, nil, force, mode)
 	}
 	address, err := s.keys.Decrypt(src.AddressEnc.String)
 	if err != nil {
@@ -299,7 +308,7 @@ func (s *Service) RefreshSource(ctx context.Context, sourceID int64, force bool)
 		}
 		return s.tx(ctx, func(q *liveq.Queries) error {
 			var err error
-			res, err = s.syncLocked(ctx, q, sourceID, true, l, nil, force)
+			res, err = s.syncLocked(ctx, q, sourceID, mode, l, nil, force)
 			return err
 		})
 	})
@@ -309,7 +318,7 @@ func (s *Service) RefreshSource(ctx context.Context, sourceID int64, force bool)
 		// refuses it and the old state stays (K31-F-04).
 		err = s.tx(ctx, func(q *liveq.Queries) error {
 			var err error
-			res, err = s.syncLocked(ctx, q, sourceID, true, nil, nil, force)
+			res, err = s.syncLocked(ctx, q, sourceID, mode, nil, nil, force)
 			return err
 		})
 	}
@@ -317,6 +326,7 @@ func (s *Service) RefreshSource(ctx context.Context, sourceID int64, force bool)
 		s.markSync(ctx, sourceID, model.LiveSyncFailed)
 		return model.LiveSyncResult{}, err
 	}
+	s.afterSync(ctx, res)
 	return res, s.reloadAdopting(ctx, sourceID)
 }
 
@@ -338,18 +348,52 @@ func (s *Service) markSync(ctx context.Context, sourceID int64, result string) {
 	}
 }
 
-// syncLocked brings the channels of a source in line with a list by their stable keys (9.3),
-// inside the transaction of q. l nil means the answer was no list. Every entry is written to the
-// channel list of the source (live_source_entries, package 14.1) and, until package 14.2, also
-// stays or comes in as a channel; new channels of a group that is not chosen come in off. With protect (an existing source) the protection rule refuses an empty
-// list, no list, a list that ends inside an entry and one with less than half of the channels so
-// far; the old state stays. force takes such a list anyway, never an answer that is no list.
-// keys are the stable keys of the entries (an Xtream login's stream_id); nil takes those of a list.
-func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int64, protect bool, l *m3u.List, keys []string, force bool) (model.LiveSyncResult, error) {
+// syncMode says why a list is read: the first read when a source is created, with «Alles übernehmen»
+// or «Auswählen …», or a later sync by hand or by the schedule (plan 20.3.4).
+type syncMode int
+
+const (
+	syncCreateAll syncMode = iota
+	syncCreateChoose
+	syncByHand
+	syncScheduled
+)
+
+// first reports the first read of a source: no protection rule, nothing «neu», no report.
+func (m syncMode) first() bool { return m == syncCreateAll || m == syncCreateChoose }
+
+// createMode is the mode of the first read for «Auswählen …» (choose) or «Alles übernehmen».
+func createMode(choose bool) syncMode {
+	if choose {
+		return syncCreateChoose
+	}
+	return syncCreateAll
+}
+
+// syncLocked brings the channel list of a source in line with a list by the stable keys of its
+// entries (9.3, plan 20.3.4), inside the transaction of q. l nil means the answer was no list.
+//
+// Every entry is written to the channel list (live_source_entries). Only a new entry of a chosen
+// group comes into the offer, switched on, with a number by 9.3, at the end of the group's target
+// (offerEntries); an entry that is not in the offer stays out, also in a chosen group (the
+// exception stays). A new group of the source is not chosen and «neu», like a new entry of a group
+// that is not chosen. A known entry in the offer carries the source's values to its channel; the
+// own values stay (K31-F-03). A missing entry and its channel are marked and go after 14 days, a
+// group of the source without entries with them. The first read when a source is created (mode)
+// marks nothing «neu»: with «Alles übernehmen» every group but the disabled ones is chosen and
+// every entry of them comes in, with «Auswählen …» nothing.
+//
+// Without mode.first() the protection rule refuses an empty list, no list, a list that ends inside
+// an entry and one with less than half of the entries present so far; the old state stays. force
+// takes such a list anyway, never an answer that is no list. keys are the stable keys of the
+// entries (an Xtream login's stream_id); nil takes those of a list. The result counts the entries of
+// the list (Offered the channels that came into the offer); a sync that is not the first stores its
+// report on the source (model.LiveSyncReport).
+func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int64, mode syncMode, l *m3u.List, keys []string, force bool) (model.LiveSyncResult, error) {
 	now := s.now()
-	existing, err := q.ListLiveSourceChannels(ctx, sourceID)
+	existing, err := q.ListLiveSourceEntriesForSync(ctx, sourceID)
 	if err != nil {
-		return model.LiveSyncResult{}, fmt.Errorf("list channels: %w", err)
+		return model.LiveSyncResult{}, fmt.Errorf("list entries: %w", err)
 	}
 	present := 0
 	for _, c := range existing {
@@ -372,7 +416,7 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 		return q.SetLiveSourceSync(ctx, liveq.SetLiveSourceSyncParams{SyncAt: sql.NullInt64{Int64: now.UnixMilli(), Valid: true},
 			SyncResult: sql.NullString{String: res, Valid: true}, ID: sourceID})
 	}
-	if refused != "" && protect && (!force || l == nil) {
+	if refused != "" && !mode.first() && (!force || l == nil) {
 		if err := result(model.LiveSyncRefused); err != nil {
 			return model.LiveSyncResult{}, fmt.Errorf("sync state: %w", err)
 		}
@@ -382,11 +426,10 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 		return model.LiveSyncResult{}, &model.LiveProbeError{Code: model.LiveProbeNotTVData}
 	}
 
-	byKey := make(map[string]liveq.ListLiveSourceChannelsRow, len(existing))
+	byKey := make(map[string]liveq.ListLiveSourceEntriesForSyncRow, len(existing))
 	for _, c := range existing {
 		byKey[c.SourceKey] = c
 	}
-	// A new channel without a free number of its own goes behind the last channel (9.3, offerNumbers).
 	listNumbers := make([]int, len(l.Entries))
 	for i, e := range l.Entries {
 		listNumbers[i] = e.Number
@@ -395,104 +438,104 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 	if err != nil {
 		return model.LiveSyncResult{}, err
 	}
-	var res model.LiveSyncResult
-	seen := map[int64]bool{}
-	groups := newSourceGroups(q, sourceID, now.UnixMilli())
+	groups := newSourceGroups(q, sourceID, mode, now.UnixMilli())
 	if err := groups.load(ctx); err != nil {
 		return model.LiveSyncResult{}, err
 	}
+	var res model.LiveSyncResult
+	var report syncReport
+	wrote := false // an entry of the channel list changed (list_version)
+	seen := make(map[int64]bool, len(existing))
 	isList := keys == nil
 	if isList {
 		keys = stableKeys(l.Entries)
 	}
 	for i, key := range keys {
 		e := l.Entries[i]
-		unplayable := sql.NullString{}
-		if e.DRM {
-			unplayable = sql.NullString{String: model.LiveUnplayableDRM, Valid: true}
-		}
 		sg, err := groups.entryGroup(ctx, e.Group)
 		if err != nil {
 			return model.LiveSyncResult{}, err
 		}
 		if c, ok := byKey[key]; ok {
 			seen[c.ID] = true
-			if !c.MissingSince.Valid && c.Unplayable.Valid && c.Unplayable.String != model.LiveUnplayableDRM {
-				unplayable = c.Unplayable // what a reception found stays until it plays again
-			}
-			changed, logoChanged, err := s.channelChanged(c, e, unplayable)
+			changed, written, err := s.syncKnown(ctx, q, c, e, sg.ID)
 			if err != nil {
 				return model.LiveSyncResult{}, err
 			}
-			if !changed && c.EntryID.Valid {
-				continue
+			if changed {
+				res.Changed++
 			}
-			p, err := s.channelParams(e)
-			if err != nil {
-				return model.LiveSyncResult{}, err
-			}
-			entry, err := q.UpsertLiveSourceEntry(ctx, entryParams(sourceID, key, sg.ID, e, p, now.UnixMilli()))
-			if err != nil {
-				return model.LiveSyncResult{}, fmt.Errorf("store entry: %w", err)
-			}
-			if !c.EntryID.Valid {
-				if err := q.SetLiveChannelEntry(ctx, liveq.SetLiveChannelEntryParams{EntryID: sql.NullInt64{Int64: entry, Valid: true}, ID: c.ID}); err != nil {
-					return model.LiveSyncResult{}, fmt.Errorf("link entry: %w", err)
-				}
-			}
-			if !changed {
-				continue
-			}
-			res.Changed++
-			if err := q.UpdateLiveListChannel(ctx, liveq.UpdateLiveListChannelParams{Name: e.Name, TvgID: p.TvgID, TvgName: p.TvgName,
-				GroupTitle: p.GroupTitle, LogoUrlEnc: p.LogoUrlEnc, HttpUserAgent: p.HttpUserAgent, HttpReferrer: p.HttpReferrer, StreamUrlEnc: p.StreamUrlEnc,
-				Unplayable: unplayable, LogoChanged: boolInt(logoChanged), ID: c.ID}); err != nil {
-				return model.LiveSyncResult{}, fmt.Errorf("update channel: %w", err)
-			}
+			wrote = wrote || written
 			continue
 		}
 		p, err := s.channelParams(e)
 		if err != nil {
 			return model.LiveSyncResult{}, err
 		}
-		entry, err := q.UpsertLiveSourceEntry(ctx, entryParams(sourceID, key, sg.ID, e, p, now.UnixMilli()))
+		offer := sg.Chosen == 1
+		d := deriveFromName(e.Name)
+		entry, err := q.InsertLiveSourceEntry(ctx, liveq.InsertLiveSourceEntryParams{SourceID: sourceID, SourceKey: key, SourceGroupID: sg.ID,
+			Name: e.Name, TvgID: p.TvgID, TvgName: p.TvgName, ListNumber: listNumber(e), LogoUrlEnc: p.LogoUrlEnc,
+			HttpUserAgent: p.HttpUserAgent, HttpReferrer: p.HttpReferrer, StreamUrlEnc: p.StreamUrlEnc, Drm: boolInt(e.DRM),
+			Prefix: d.prefix, Quality: d.quality, Backup: boolInt(d.backup), Derived: deriveVersion,
+			IsNew: boolInt(!mode.first() && !offer), Now: now.UnixMilli()})
 		if err != nil {
-			return model.LiveSyncResult{}, fmt.Errorf("store entry: %w", err)
-		}
-		// Only a new channel gets a group (D4): the one made for its group in the source; the
-		// groups of a channel the sync knows stay as the administrator left them (K31-F-03).
-		group, err := groups.of(ctx, sg)
-		if err != nil {
-			return model.LiveSyncResult{}, err
-		}
-		if _, err := s.offerEntries(ctx, q, sourceID, []offerEntry{{EntryID: entry, Key: key, ListNumber: e.Number, Channel: p, Unplayable: unplayable}},
-			numbers, sg.Chosen == 1, offerTarget{GroupID: group}, now.UnixMilli()); err != nil {
-			return model.LiveSyncResult{}, err
+			return model.LiveSyncResult{}, fmt.Errorf("insert entry: %w", err)
 		}
 		res.Added++
-	}
-	var gone, goneEntries []int64
-	for _, c := range existing {
-		if !seen[c.ID] && !c.MissingSince.Valid {
-			gone = append(gone, c.ID)
-			if c.EntryID.Valid {
-				goneEntries = append(goneEntries, c.EntryID.Int64)
+		switch {
+		case offer:
+			// Only a new channel gets a group (D4): the target of its group in the source.
+			group, err := groups.of(ctx, sg)
+			if err != nil {
+				return model.LiveSyncResult{}, err
 			}
+			unplayable := sql.NullString{}
+			if e.DRM {
+				unplayable = sql.NullString{String: model.LiveUnplayableDRM, Valid: true}
+			}
+			if _, err := s.offerEntries(ctx, q, sourceID, []offerEntry{{EntryID: entry, Key: key, ListNumber: e.Number, Channel: p, Unplayable: unplayable}},
+				numbers, true, offerTarget{GroupID: group}, now.UnixMilli()); err != nil {
+				return model.LiveSyncResult{}, err
+			}
+			res.Offered++
+			report.newChosen.add(sg.Title)
+		case sg.created:
+			report.newGroups.add(sg.Title)
+		case sg.Offered > 0:
+			report.newMarked.add(sg.Title)
+		default:
+			report.newOther.add(sg.Title)
 		}
+	}
+	var goneEntries, goneChannels []int64
+	for _, c := range existing {
+		if seen[c.ID] || c.MissingSince.Valid {
+			continue
+		}
+		goneEntries = append(goneEntries, c.ID)
+		if c.ChannelID.Valid {
+			goneChannels = append(goneChannels, c.ChannelID.Int64)
+		}
+		report.missing.add(groups.title(c.SourceGroupID))
 	}
 	missingAt := sql.NullInt64{Int64: now.UnixMilli(), Valid: true}
-	for part := range slices.Chunk(gone, bulkMax) { // within the bound of SQL variables
-		if err := q.MarkLiveChannelsMissing(ctx, liveq.MarkLiveChannelsMissingParams{Now: missingAt, Ids: part}); err != nil {
-			return model.LiveSyncResult{}, fmt.Errorf("mark missing: %w", err)
-		}
-	}
-	for part := range slices.Chunk(goneEntries, bulkMax) {
+	for part := range slices.Chunk(goneEntries, bulkMax) { // within the bound of SQL variables
 		if err := q.MarkLiveSourceEntriesMissing(ctx, liveq.MarkLiveSourceEntriesMissingParams{Now: missingAt, Ids: part}); err != nil {
 			return model.LiveSyncResult{}, fmt.Errorf("mark entries missing: %w", err)
 		}
 	}
-	res.Missing = len(gone)
-	if _, err := deleteMissing(ctx, q, now); err != nil {
+	for part := range slices.Chunk(goneChannels, bulkMax) {
+		if err := q.MarkLiveChannelsMissing(ctx, liveq.MarkLiveChannelsMissingParams{Now: missingAt, Ids: part}); err != nil {
+			return model.LiveSyncResult{}, fmt.Errorf("mark missing: %w", err)
+		}
+	}
+	res.Missing = len(goneEntries)
+	if err := groups.dropEmptied(ctx); err != nil {
+		return model.LiveSyncResult{}, err
+	}
+	removed, err := deleteMissing(ctx, q, now)
+	if err != nil {
 		return model.LiveSyncResult{}, err
 	}
 	if isList {
@@ -516,7 +559,119 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 	if err := result(state); err != nil {
 		return model.LiveSyncResult{}, fmt.Errorf("sync state: %w", err)
 	}
+	finish := liveq.FinishLiveSourceSyncParams{Changed: boolInt(wrote || state == model.LiveSyncOK || removed > 0), ID: sourceID}
+	if !mode.first() {
+		raw, err := json.Marshal(report.out(now, mode == syncScheduled))
+		if err != nil {
+			return model.LiveSyncResult{}, fmt.Errorf("sync report: %w", err)
+		}
+		finish.Report = sql.NullString{String: string(raw), Valid: true}
+	}
+	if err := q.FinishLiveSourceSync(ctx, finish); err != nil {
+		return model.LiveSyncResult{}, fmt.Errorf("finish sync: %w", err)
+	}
 	return res, nil
+}
+
+// syncKnown brings a known entry in line with the list and, when it is in the offer, its channel
+// too. It reports whether the values of the source changed and whether it wrote the entry (a list
+// number alone is written without counting as a change: an entry of migration 00108 has none yet).
+func (s *Service) syncKnown(ctx context.Context, q *liveq.Queries, c liveq.ListLiveSourceEntriesForSyncRow, e m3u.Entry, groupID int64) (changed, written bool, err error) {
+	unplayable := sql.NullString{}
+	if e.DRM {
+		unplayable = sql.NullString{String: model.LiveUnplayableDRM, Valid: true}
+	}
+	if !c.MissingSince.Valid && c.ChannelUnplayable.Valid && c.ChannelUnplayable.String != model.LiveUnplayableDRM {
+		unplayable = c.ChannelUnplayable // what a reception found stays until it plays again
+	}
+	changed, logoChanged := s.entryChanged(c, e, groupID)
+	channelChanged := c.ChannelID.Valid && (changed || c.ChannelUnplayable != unplayable)
+	if !changed && !channelChanged && c.ListNumber == listNumber(e) {
+		return false, false, nil
+	}
+	p, err := s.channelParams(e)
+	if err != nil {
+		return false, false, err
+	}
+	d := deriveFromName(e.Name)
+	if err := q.UpdateLiveSourceEntry(ctx, liveq.UpdateLiveSourceEntryParams{SourceGroupID: groupID, Name: e.Name, TvgID: p.TvgID,
+		TvgName: p.TvgName, ListNumber: listNumber(e), LogoUrlEnc: p.LogoUrlEnc, HttpUserAgent: p.HttpUserAgent,
+		HttpReferrer: p.HttpReferrer, StreamUrlEnc: p.StreamUrlEnc, Drm: boolInt(e.DRM), Prefix: d.prefix, Quality: d.quality,
+		Backup: boolInt(d.backup), Derived: deriveVersion, ID: c.ID}); err != nil {
+		return false, false, fmt.Errorf("update entry: %w", err)
+	}
+	if channelChanged {
+		if err := q.UpdateLiveListChannel(ctx, liveq.UpdateLiveListChannelParams{Name: e.Name, TvgID: p.TvgID, TvgName: p.TvgName,
+			GroupTitle: p.GroupTitle, LogoUrlEnc: p.LogoUrlEnc, HttpUserAgent: p.HttpUserAgent, HttpReferrer: p.HttpReferrer, StreamUrlEnc: p.StreamUrlEnc,
+			Unplayable: unplayable, LogoChanged: boolInt(logoChanged), ID: c.ChannelID.Int64}); err != nil {
+			return false, false, fmt.Errorf("update channel: %w", err)
+		}
+	}
+	return changed || channelChanged, true, nil
+}
+
+// afterSync queues, after the commit of a sync that brought channels into the offer, the load of
+// every programme source, one job each (20.3.5 «Danach»; the idempotency key of a source keeps one
+// waiting job). The logo job follows from the deferred queueLogos of the caller, so the programme
+// data do not wait for the logos. Without a queue (tests) nothing is loaded.
+func (s *Service) afterSync(ctx context.Context, res model.LiveSyncResult) {
+	if res.Offered == 0 || s.o.queue == nil {
+		return
+	}
+	rows, err := liveq.New(s.db.Read).ListLiveGuideSources(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "live programme loads not queued", "err", err)
+		return
+	}
+	for _, r := range rows {
+		if _, err := enqueueEpgLoad(ctx, s.o.queue, sourcesSyncPriority+1, false, r.ID); err != nil {
+			s.log.WarnContext(ctx, "live programme load not queued", "source_id", r.ID, "err", err)
+		}
+	}
+}
+
+// listNumber is the number the list gives an entry, NULL for none.
+func listNumber(e m3u.Entry) sql.NullInt64 {
+	return sql.NullInt64{Int64: int64(e.Number), Valid: e.Number > 0}
+}
+
+// syncReport collects the parts of model.LiveSyncReport during a sync.
+type syncReport struct {
+	newChosen, newMarked, newOther, newGroups, missing reportPart
+}
+
+// reportPart counts entries and keeps the titles of their groups in the order they come.
+type reportPart struct {
+	channels int
+	titles   []string
+	seen     map[string]bool
+}
+
+func (p *reportPart) add(title string) {
+	p.channels++
+	if p.seen == nil {
+		p.seen = map[string]bool{}
+	}
+	if !p.seen[title] {
+		p.seen[title] = true
+		p.titles = append(p.titles, title)
+	}
+}
+
+// reportTitles is the most titles a part names (plan 20.3.4).
+const reportTitles = 3
+
+func (p *reportPart) out() *model.LiveSyncPart {
+	if p.channels == 0 {
+		return nil
+	}
+	shown := p.titles[:min(len(p.titles), reportTitles)]
+	return &model.LiveSyncPart{Channels: p.channels, Groups: append([]string{}, shown...), MoreGroups: len(p.titles) - len(shown)}
+}
+
+func (r *syncReport) out(at time.Time, scheduled bool) model.LiveSyncReport {
+	return model.LiveSyncReport{At: at.UTC(), Scheduled: scheduled, NewChosen: r.newChosen.out(), NewMarked: r.newMarked.out(),
+		NewOther: r.newOther.out(), NewGroups: r.newGroups.out(), Missing: r.missing.out()}
 }
 
 // stableKeys returns the stable key of every entry (9.3): the tvg-id where it is unique in the
@@ -544,21 +699,16 @@ func stableKeys(entries []m3u.Entry) []string {
 	return keys
 }
 
-// entryParams returns the values of an entry of the channel list: the sealed values of its channel
-// (p, channelParams), its list number and what is derived from its name.
-func entryParams(sourceID int64, key string, groupID int64, e m3u.Entry, p liveq.InsertLiveListChannelParams, now int64) liveq.UpsertLiveSourceEntryParams {
-	d := deriveFromName(e.Name)
-	return liveq.UpsertLiveSourceEntryParams{SourceID: sourceID, SourceKey: key, SourceGroupID: groupID, Name: e.Name,
-		TvgID: p.TvgID, TvgName: p.TvgName, ListNumber: sql.NullInt64{Int64: int64(e.Number), Valid: e.Number > 0},
-		LogoUrlEnc: p.LogoUrlEnc, HttpUserAgent: p.HttpUserAgent, HttpReferrer: p.HttpReferrer, StreamUrlEnc: p.StreamUrlEnc,
-		Drm: boolInt(e.DRM), Prefix: d.prefix, Quality: d.quality, Backup: boolInt(d.backup), Derived: deriveVersion, Now: now}
-}
-
 // deleteMissing removes the entries and channels missing in their source for 14 days (9.3); an
-// entry takes its channel along (entry_id ON DELETE CASCADE), and a channel stored without an entry
-// goes by its own mark. It returns how many rows went.
+// entry takes its channel along (entry_id ON DELETE CASCADE), a group of a source whose entries all
+// go takes them along, and a channel stored without an entry goes by its own mark. It returns how
+// many rows went (a group counts as one).
 func deleteMissing(ctx context.Context, q *liveq.Queries, now time.Time) (int64, error) {
 	before := sql.NullInt64{Int64: now.Add(-missingKeep).UnixMilli(), Valid: true}
+	groups, err := q.DeleteLiveSourceGroupsMissingBefore(ctx, before)
+	if err != nil {
+		return 0, fmt.Errorf("remove missing source groups: %w", err)
+	}
 	entries, err := q.DeleteLiveSourceEntriesMissingBefore(ctx, before)
 	if err != nil {
 		return 0, fmt.Errorf("remove missing entries: %w", err)
@@ -567,7 +717,7 @@ func deleteMissing(ctx context.Context, q *liveq.Queries, now time.Time) (int64,
 	if err != nil {
 		return 0, fmt.Errorf("remove missing: %w", err)
 	}
-	return entries + channels, nil
+	return groups + entries + channels, nil
 }
 
 // channelParams returns the sealed values of an entry.
@@ -588,26 +738,28 @@ func (s *Service) channelParams(e m3u.Entry) (liveq.InsertLiveListChannelParams,
 	return p, nil
 }
 
-// channelChanged reports whether an entry changes the stored channel and whether it brings
+// entryChanged reports whether the list changes the values of the source of a stored entry (its
+// group in the source included; a missing entry that comes back changes) and whether it brings
 // another logo address (the logo is fetched again, 10.3).
-func (s *Service) channelChanged(c liveq.ListLiveSourceChannelsRow, e m3u.Entry, unplayable sql.NullString) (changed, logoChanged bool, err error) {
+func (s *Service) entryChanged(c liveq.ListLiveSourceEntriesForSyncRow, e m3u.Entry, groupID int64) (changed, logoChanged bool) {
 	logo := ""
 	if c.LogoUrlEnc.Valid {
+		var err error
 		if logo, err = s.keys.Decrypt(c.LogoUrlEnc.String); err != nil {
-			return true, true, nil //nolint:nilerr // an unreadable address is replaced by the list's
+			return true, true // an unreadable address is replaced by the list's
 		}
 	}
 	logoChanged = logo != e.Logo
 	if logoChanged || c.MissingSince.Valid || c.Name != e.Name || c.TvgID.String != e.TvgID || c.TvgName.String != e.TvgName ||
-		c.GroupTitle.String != e.Group ||
-		c.HttpUserAgent.String != e.UserAgent || c.HttpReferrer.String != e.Referrer || c.Unplayable != unplayable {
-		return true, logoChanged, nil
+		c.SourceGroupID != groupID || c.HttpUserAgent.String != e.UserAgent || c.HttpReferrer.String != e.Referrer ||
+		(c.Drm == 1) != e.DRM {
+		return true, logoChanged
 	}
 	stream, err := s.keys.Decrypt(c.StreamUrlEnc)
 	if err != nil {
-		return true, false, nil //nolint:nilerr // as above
+		return true, false // as above
 	}
-	return stream != e.URL, false, nil
+	return stream != e.URL, false
 }
 
 // pruneMissing removes channels missing in their source for 14 days (9.3); once a day.

@@ -137,7 +137,13 @@ func TestXtreamScheduledSync(t *testing.T) {
 	if err := e.s.handleSourcesSync(t.Context(), nil); err != nil || p.apiCalls() != 3 {
 		t.Fatalf("scheduled sync: %v, %d calls", err, p.apiCalls())
 	}
-	if len(e.channelsOf(id)) != 2 {
+	// A login stored without its first read has no group chosen: the sync writes the channel list
+	// and brings nothing into the offer (20.3.4).
+	var entries int
+	if err := e.db.Read.QueryRow(`SELECT count(*) FROM live_source_entries WHERE source_id = ?`, id).Scan(&entries); err != nil || entries != 2 {
+		t.Fatalf("entries after the sync: %d %v", entries, err)
+	}
+	if len(e.channelsOf(id)) != 0 {
 		t.Fatalf("channels after the sync: %v", e.channelsOf(id))
 	}
 }

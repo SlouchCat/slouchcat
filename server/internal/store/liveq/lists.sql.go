@@ -177,67 +177,6 @@ func (q *Queries) ListLiveChannelNumbers(ctx context.Context) ([]sql.NullInt64, 
 	return items, nil
 }
 
-const listLiveSourceChannels = `-- name: ListLiveSourceChannels :many
-SELECT id, entry_id, source_key, name, stream_url_enc, tvg_id, tvg_name, group_title, logo_url_enc, http_user_agent, http_referrer,
-       missing_since, unplayable
-FROM live_channels
-WHERE source_id = ?1
-`
-
-type ListLiveSourceChannelsRow struct {
-	ID            int64
-	EntryID       sql.NullInt64
-	SourceKey     string
-	Name          string
-	StreamUrlEnc  string
-	TvgID         sql.NullString
-	TvgName       sql.NullString
-	GroupTitle    sql.NullString
-	LogoUrlEnc    sql.NullString
-	HttpUserAgent sql.NullString
-	HttpReferrer  sql.NullString
-	MissingSince  sql.NullInt64
-	Unplayable    sql.NullString
-}
-
-// The channels of one source for a sync, by their stable key, with their entry (package 14.1).
-func (q *Queries) ListLiveSourceChannels(ctx context.Context, sourceID int64) ([]ListLiveSourceChannelsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listLiveSourceChannels, sourceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListLiveSourceChannelsRow{}
-	for rows.Next() {
-		var i ListLiveSourceChannelsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.EntryID,
-			&i.SourceKey,
-			&i.Name,
-			&i.StreamUrlEnc,
-			&i.TvgID,
-			&i.TvgName,
-			&i.GroupTitle,
-			&i.LogoUrlEnc,
-			&i.HttpUserAgent,
-			&i.HttpReferrer,
-			&i.MissingSince,
-			&i.Unplayable,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listLiveSourcesAdmin = `-- name: ListLiveSourcesAdmin :many
 SELECT s.id, s.kind, s.name, s.origin, s.slots, s.shares_slots_with, s.lock_ms, s.only_home,
        CAST((SELECT json_group_array(g.title) FROM (SELECT title FROM live_source_groups
@@ -367,21 +306,6 @@ func (q *Queries) MarkLiveChannelsMissing(ctx context.Context, arg MarkLiveChann
 		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
 	}
 	_, err := q.db.ExecContext(ctx, query, queryParams...)
-	return err
-}
-
-const setLiveChannelEntry = `-- name: SetLiveChannelEntry :exec
-UPDATE live_channels SET entry_id = ?1 WHERE id = ?2
-`
-
-type SetLiveChannelEntryParams struct {
-	EntryID sql.NullInt64
-	ID      int64
-}
-
-// Links a channel of a sync to its entry when it has none yet (a channel stored without one).
-func (q *Queries) SetLiveChannelEntry(ctx context.Context, arg SetLiveChannelEntryParams) error {
-	_, err := q.db.ExecContext(ctx, setLiveChannelEntry, arg.EntryID, arg.ID)
 	return err
 }
 

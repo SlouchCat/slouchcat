@@ -3,10 +3,8 @@ package live
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"slices"
-	"strconv"
 	"unicode/utf8"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -19,9 +17,6 @@ import (
 
 // groupsMax (admin.go) also caps the groups (contract LiveGroupList); a sync beyond it leaves a new
 // channel without a group.
-
-// sourceLabelMax caps the name of the source a sync appends to a group name that is taken.
-const sourceLabelMax = 40
 
 // placeMax caps the channels of one placeLiveGroupChannels (contract LiveGroupPlace).
 const placeMax = 50000
@@ -345,140 +340,114 @@ func nameFree(ctx context.Context, q *liveq.Queries, name string, self int64) er
 }
 
 // sourceGroups finds the groups of the source and the viewers' groups of the new channels of one
-// sync (D4, package 14.1), inside its transaction.
+// sync (D4, plan 20.3.4), inside its transaction.
 type sourceGroups struct {
 	q        *liveq.Queries
 	sourceID int64
+	mode     syncMode
 	now      int64
-	byTitle  map[string]*liveq.ListLiveSourceGroupsRow // the groups of the source by their title
-	count    int                                       // the viewers' groups, -1 until read
-	label    string                                    // the name of the source, read at the first taken name
+	byTitle  map[string]*sourceGroup
+	byID     map[int64]*sourceGroup
 }
 
-func newSourceGroups(q *liveq.Queries, sourceID, now int64) *sourceGroups {
-	return &sourceGroups{q: q, sourceID: sourceID, now: now, byTitle: map[string]*liveq.ListLiveSourceGroupsRow{}, count: -1}
+// sourceGroup is a group of the source; created marks one this sync made, named one the list names.
+type sourceGroup struct {
+	liveq.ListLiveSourceGroupsForSyncRow
+	created, named bool
+}
+
+func newSourceGroups(q *liveq.Queries, sourceID int64, mode syncMode, now int64) *sourceGroups {
+	return &sourceGroups{q: q, sourceID: sourceID, mode: mode, now: now, byTitle: map[string]*sourceGroup{}, byID: map[int64]*sourceGroup{}}
 }
 
 // load reads the groups of the source.
 func (g *sourceGroups) load(ctx context.Context) error {
-	rows, err := g.q.ListLiveSourceGroups(ctx, g.sourceID)
+	rows, err := g.q.ListLiveSourceGroupsForSync(ctx, g.sourceID)
 	if err != nil {
 		return fmt.Errorf("list source groups: %w", err)
 	}
-	for i := range rows {
-		g.byTitle[rows[i].Title] = &rows[i]
+	for _, r := range rows {
+		sg := &sourceGroup{ListLiveSourceGroupsForSyncRow: r}
+		g.byTitle[r.Title], g.byID[r.ID] = sg, sg
 	}
 	return nil
 }
 
-// entryGroup returns the group of the source an entry of the group title belongs to ("" for none);
-// a group the source did not list so far is made chosen, as new groups came in on until package 14.2.
-func (g *sourceGroups) entryGroup(ctx context.Context, title string) (*liveq.ListLiveSourceGroupsRow, error) {
+// title returns the title of a group of the source ("" when unknown).
+func (g *sourceGroups) title(id int64) string {
+	if sg := g.byID[id]; sg != nil {
+		return sg.Title
+	}
+	return ""
+}
+
+// entryGroup returns the group of the source an entry of the group title belongs to ("" for none).
+// A group the source names for the first time is made: not chosen and «neu» after a later sync;
+// at the first read with «Alles übernehmen» chosen, with the suggested name of its viewers' group
+// as target (the group of that name, else a new one; takeAll in the mockup).
+func (g *sourceGroups) entryGroup(ctx context.Context, title string) (*sourceGroup, error) {
 	if sg, ok := g.byTitle[title]; ok {
+		sg.named = true
 		return sg, nil
 	}
-	row, err := g.q.UpsertLiveSourceGroup(ctx, liveq.UpsertLiveSourceGroupParams{SourceID: g.sourceID, Title: title,
-		Prefix: namePrefix(title), Chosen: 1, Now: g.now})
-	if err != nil {
-		return nil, fmt.Errorf("store source group: %w", err)
+	chosen := g.mode == syncCreateAll
+	name := sql.NullString{}
+	if chosen && title != "" {
+		name = sql.NullString{String: truncateRunes(suggestGroupName(title), nameMaxLen), Valid: true}
+		if name.String == "" {
+			name.String = title
+		}
 	}
-	sg := &liveq.ListLiveSourceGroupsRow{ID: row.ID, Title: row.Title, Chosen: row.Chosen, GroupID: row.GroupID, GroupName: row.GroupName}
-	g.byTitle[title] = sg
+	id, err := g.q.InsertLiveSourceGroup(ctx, liveq.InsertLiveSourceGroupParams{SourceID: g.sourceID, Title: title,
+		Prefix: namePrefix(title), Chosen: boolInt(chosen), IsNew: boolInt(!g.mode.first()), GroupName: name, Now: g.now})
+	if err != nil {
+		return nil, fmt.Errorf("insert source group: %w", err)
+	}
+	sg := &sourceGroup{ListLiveSourceGroupsForSyncRow: liveq.ListLiveSourceGroupsForSyncRow{ID: id, Title: title, Chosen: boolInt(chosen),
+		GroupName: name}, created: !g.mode.first(), named: true}
+	g.byTitle[title], g.byID[id] = sg, sg
 	return sg, nil
 }
 
+// dropEmptied removes the groups that had entries before the sync, which the list no longer names,
+// and which have no entry left: the source moved them to other groups. A group whose entries are
+// missing keeps them for 14 days (deleteMissing); a group that never had one stays.
+func (g *sourceGroups) dropEmptied(ctx context.Context) error {
+	var ids []int64
+	for _, sg := range g.byID {
+		if !sg.named && sg.Entries > 0 {
+			ids = append(ids, sg.ID)
+		}
+	}
+	for part := range slices.Chunk(ids, bulkMax) {
+		if _, err := g.q.DeleteEmptyLiveSourceGroups(ctx, part); err != nil {
+			return fmt.Errorf("remove emptied source groups: %w", err)
+		}
+	}
+	return nil
+}
+
 // of returns the viewers' group a new channel of a group of the source goes into, 0 for none: the
-// target of the group of the source; else the group a group of that title in any source targets
-// (one title, one group, as before package 14); else a new one at the end named like the stored
-// group_name or the title; when the name is taken, the name of the source follows in brackets (and
-// a number, should that be taken too). The group of the source keeps the result as its target.
-// Beyond groupsMax groups the channel stays without one.
-func (g *sourceGroups) of(ctx context.Context, sg *liveq.ListLiveSourceGroupsRow) (int64, error) {
-	if sg.Title == "" {
+// target of the group; when it was deleted (or not made yet), the group named group_name without
+// regard to case, else a new one at the end with this source as its origin (9.3, offerGroup); no
+// target and no name, or no title, is no group. The group of the source keeps the result as its
+// target.
+func (g *sourceGroups) of(ctx context.Context, sg *sourceGroup) (int64, error) {
+	switch {
+	case sg.Title == "":
 		return 0, nil
-	}
-	if sg.GroupID.Valid {
+	case sg.GroupID.Valid:
 		return sg.GroupID.Int64, nil
-	}
-	var id int64
-	var name string
-	switch row, err := g.q.LiveGroupForSourceTitle(ctx, sg.Title); {
-	case err == nil:
-		id, name = row.ID, row.Name
-	case errors.Is(err, sql.ErrNoRows):
-		name = sg.Title
-		if sg.GroupName.Valid {
-			name = sg.GroupName.String
-		}
-		if id, name, err = g.create(ctx, name); err != nil {
-			return 0, err
-		}
-	default:
-		return 0, fmt.Errorf("group of source title: %w", err)
-	}
-	if id == 0 {
+	case !sg.GroupName.Valid:
 		return 0, nil
 	}
-	sg.GroupID, sg.GroupName = sql.NullInt64{Int64: id, Valid: true}, sql.NullString{String: name, Valid: true}
+	id, err := offerGroup(ctx, g.q, g.sourceID, offerTarget{NewName: sg.GroupName.String}, g.now)
+	if err != nil || id == 0 {
+		return 0, err
+	}
+	sg.GroupID = sql.NullInt64{Int64: id, Valid: true}
 	if err := g.q.SetLiveSourceGroupTarget(ctx, liveq.SetLiveSourceGroupTargetParams{GroupID: sg.GroupID, GroupName: sg.GroupName, ID: sg.ID}); err != nil {
 		return 0, fmt.Errorf("store group target: %w", err)
 	}
 	return id, nil
-}
-
-// create makes a viewers' group named like title (freeName) at the end, with this source as its
-// origin; 0 and "" beyond groupsMax or without a free name.
-func (g *sourceGroups) create(ctx context.Context, title string) (int64, string, error) {
-	if g.count < 0 {
-		rows, err := g.q.ListLiveGroups(ctx)
-		if err != nil {
-			return 0, "", fmt.Errorf("list groups: %w", err)
-		}
-		g.count = len(rows)
-	}
-	if g.count >= groupsMax {
-		return 0, "", nil
-	}
-	name, err := g.freeName(ctx, title)
-	if err != nil || name == "" {
-		return 0, "", err
-	}
-	row, err := g.q.InsertLiveGroup(ctx, liveq.InsertLiveGroupParams{Name: name,
-		OriginSourceID: sql.NullInt64{Int64: g.sourceID, Valid: true}, Now: g.now})
-	if err != nil {
-		return 0, "", fmt.Errorf("insert group: %w", err)
-	}
-	g.count++
-	return row.ID, row.Name, nil
-}
-
-// freeName returns the first free name of title, title (source), title (source 2) …; "" when
-// none is free.
-func (g *sourceGroups) freeName(ctx context.Context, title string) (string, error) {
-	for n := 1; n <= groupsMax+1; n++ {
-		name := title
-		if n > 1 {
-			if g.label == "" {
-				src, err := g.q.GetLiveSource(ctx, g.sourceID)
-				if err != nil {
-					return "", fmt.Errorf("get source: %w", err)
-				}
-				g.label = truncateRunes(src.Name, sourceLabelMax)
-			}
-			label := g.label
-			if n > 2 {
-				label += " " + strconv.Itoa(n-1)
-			}
-			suffix := " (" + label + ")"
-			name = truncateRunes(title, nameMaxLen-utf8.RuneCountInString(suffix)) + suffix
-		}
-		other, err := g.q.LiveGroupWithName(ctx, name)
-		if err != nil {
-			return "", fmt.Errorf("group name: %w", err)
-		}
-		if other == 0 {
-			return name, nil
-		}
-	}
-	return "", nil
 }

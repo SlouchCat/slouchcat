@@ -18,16 +18,6 @@ ORDER BY g.position, g.id;
 -- The group that has a name (without case), 0 when none has it.
 SELECT CAST(coalesce((SELECT id FROM live_groups WHERE name = @name COLLATE NOCASE), 0) AS INTEGER) AS id;
 
--- name: LiveGroupForSourceTitle :one
--- The group new channels of a group of that title in any source go to (D4; one title, one group, as
--- before package 14), the first by the groups of the sources. No row when none has one.
-SELECT g.id, g.name
-FROM live_source_groups AS sg
-JOIN live_groups AS g ON g.id = sg.group_id
-WHERE sg.title = @title COLLATE NOCASE
-ORDER BY sg.id
-LIMIT 1;
-
 -- name: InsertLiveGroup :one
 -- A new group behind the last one (createLiveGroup; a sync with the source it came from, D4).
 INSERT INTO live_groups (name, position, origin_source_id, created_at)
