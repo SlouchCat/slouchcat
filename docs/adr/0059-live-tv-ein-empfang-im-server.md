@@ -167,3 +167,14 @@ nicht mehr. Auf Marcos Entscheid vom 15. Dezember 2026 pausieren alle Geräte ü
 der Pause-Speicher der Android-Apps aus Paket 7 entfällt. Entscheid, verworfene Wege und Folgen stehen in
 [ADR 0060](0060-pause-im-live-tv-ueber-den-server.md), das Verfahren im Konzept, Abschnitt 12. Der Ring
 (Entscheid 3) bleibt im Arbeitsspeicher und gehört keinem Zuschauer.
+
+## Nachtrag vom 16. Dezember 2026: Restrisiko des Sockets aus dem Begleiter
+
+Die Sicherheitsprüfung von Konzept 31 (16. Dezember 2026, Befund 7) hält ein Restrisiko fest, das bleibt: Der
+Multicast-Begleiter tritt der Gruppe im Netz des Hosts bei und reicht dem Server den UDP-Socket als
+Dateideskriptor weiter (`companion/join.go`, `companion/server.go`). Der Server hält damit einen Socket des
+Netz-Namensraums des Hosts. Wer im Server Code ausführen kann, kann über diesen Socket im Netz des Hosts
+senden, an der Grenze des Docker-Netzes vorbei. Das setzt eine Codeausführung im Server voraus, die schon für
+sich alles offenlegt, was der Server hält. Ein `shutdown(fd, SHUT_WR)` vor der Übergabe ist für einen nicht
+verbundenen UDP-Socket nicht geprüft und darum nicht gebaut. Das Risiko ist angenommen; der Begleiter läuft
+nur, wer Multicast nutzt (`compose.multicast.yaml`).
