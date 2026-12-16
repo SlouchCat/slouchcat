@@ -315,6 +315,15 @@ die des Radios ausserhalb von `queries/scoped/` (Regel 2 bleibt unberührt).
   gehört keinem Zuschauer, er liegt nie auf der Platte. Der Pause-Speicher (Abschnitt 12, seit dem 15. Dezember
   2026) ist kein Teil des Rings: Erst bei einer Pause liest ein eigener Leser aus dem Ring und schreibt in
   Dateien; der Ring selbst bleibt im Arbeitsspeicher und wird nicht länger.
+- **Halt für den Start einer Wandlung** (Nachtrag vom 16. Dezember 2026): Solange der Eingang einer Wandlung
+  startet, schneidet die Zeitgrenze von 8 s nichts ab, was dieser Eingang noch nicht gelesen hat; ffmpeg liest
+  beim Starten nichts, und ein Anbieter, der seinen Puffer schneller als in Echtzeit schickt, füllt den Ring in
+  dieser Zeit über die 8 s hinaus. Der Halt endet beim ersten von drei Ereignissen: Der Eingang liest am neuesten
+  Paket, nachdem er mehr weitergegeben hat, als die Leitung zu ffmpeg fasst (ffmpeg liest also und hat
+  aufgeholt); 10 s nach seinem Beginn (die Wartezeit, nach der ein Browser ohnehin aufgibt, `coldStartWait`; eine
+  daraus abgeleitete Einstellung, kein Befund); die Generation des Eingangs endet. Die Obergrenze von 32 MB geht
+  auch dem Halt vor. Danach fällt eine Wandlung, die langsamer als Echtzeit liest, wie jeder Zuschauer nach etwa
+  8 s aus dem Ring.
 - **Einstiegspunkte** sucht der Paketprüfer nur auf der Bild-PID und über Paketgrenzen hinweg: H.264 ein IDR-Bild,
   oder ein I-Bild mit Wiedereinstiegs-Hinweis (Recovery-Point-SEI), hilfsweise ein I-Bild allein; HEVC ein
   IRAP-Bild; MPEG-2 ein Sequenzkopf mit I-Bild. Ein wiederholter Parametersatz allein ist **kein** Einstiegspunkt.
@@ -360,6 +369,15 @@ Einzelheiten zu «Kompatibel» [E]:
   (`-f mpegts`) und knapp begrenzter Analyse. Den Rückstand arbeitet es schneller als in Echtzeit ab; nach
   geschätzt 0,3 bis 0,8 s liegen die ersten Segmente vor [A]. Das ist der Zuschlag für den **ersten** Zuschauer
   dieser Form; jeder weitere startet ohne ihn.
+  Nachtrag vom 16. Dezember 2026: Steht der Ring an seiner Obergrenze von 32 MB, beginnt der Eingang beim
+  ältesten Einstiegspunkt, den diese Grenze noch mindestens 2 s Strom lang hält (`feedMargin`, eine Einstellung
+  mit Raum für den Start des Prozesses, kein Befund), sonst beim jüngsten; gegen die Zeitgrenze schützt der Halt
+  aus 5.4. Grund war Marcos Test auf dev: Wandlungen endeten etwa 0,7 s nach einem kalten Start mit
+  «Could not open encoder before EOF», weil der Eingang von ffmpeg vor dem ersten Tonrahmen zu Ende ging. Die
+  Ursache ist nicht bestätigt; geschlossen sind drei Wege dahin: der älteste Einstiegspunkt eines vollen Rings,
+  der beim Start abgeschnitten wird, ein Anbieter, der beim Start schneller als in Echtzeit schickt, und eine
+  neue Generation, die als Absturz zählte. Die knappe Analyse ist nicht der Grund: Ein Sender, dessen Ton erst
+  nach der Analyse kommt, wird gewandelt (`TestLiveCompatLateSound`).
 - **Segmente (b):** je Bildgruppe eines, jedes beginnt mit einem Einstiegspunkt. Der Server hält den Kopf
   (`init`) des laufenden Prozesses und ein Fenster der letzten sechs Segmente im Arbeitsspeicher und führt die
   Playlist. Das Fenster ist ein Startpuffer wie der Ring, kein Zeitversatz: Es ist für alle gleich und reicht
@@ -368,7 +386,11 @@ Einzelheiten zu «Kompatibel» [E]:
   Wandlung auch für diese, innerhalb der Grenze gleichzeitiger Wandlungen. So ist Blättern im Browser auf
   Multicast-Quellen nicht bei jedem Schritt ein Prozessstart.
 - **Neue Generation** (5.7): Der Prozess startet neu; im Segmentfenster steht eine Nahtmarke
-  (`EXT-X-DISCONTINUITY`). Das zählt nicht als Absturz.
+  (`EXT-X-DISCONTINUITY`). Das zählt nicht als Absturz, auch dann nicht, wenn der Prozess noch kein Segment
+  geschrieben hat oder mit einem Fehler endet, weil sein Eingang früh abbricht (Nachtrag vom 16. Dezember 2026;
+  vorher zählte das als Absturz). Das Protokoll nennt den Neustart mit seinem Grund («live conversion
+  restarted»: neue Verbindung, andere Ströme, Zeitsprung), ein vom Server beendeter Abruf steht auf Stufe Debug
+  («live fetch ended by the server»).
 - **Absturz:** Abrufe dieser Form enden; neu gestartet wird höchstens dreimal in einer Minute, danach meldet der
   Sender «Wandlung gestört».
 - Die Wandlungen haben eine eigene Grenze (Vorgabe 4 gleichzeitig) und laufen mit niedriger Priorität. Sie

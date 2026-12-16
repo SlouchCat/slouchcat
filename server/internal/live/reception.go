@@ -618,7 +618,7 @@ func (rc *reception) loop() error {
 		if err == nil {
 			refusals = 0 // two refusals in a row end the reception, not two over its whole life
 			if connected {
-				rc.newGeneration() // a new connection is a new generation (5.7)
+				rc.newGenerationFor("reconnect") // a new connection is a new generation (5.7)
 			}
 			connected = true
 			if fault == problemNone && !rc.retryPending() {
@@ -704,9 +704,13 @@ func (rc *reception) faultAttrs(err error) []any {
 	return attrs
 }
 
-func (rc *reception) newGeneration() {
+func (rc *reception) newGeneration() { rc.newGenerationFor("") }
+
+// newGenerationFor starts a new generation and records why (ring.genReason).
+func (rc *reception) newGenerationFor(reason string) {
 	rc.ring.mu.Lock()
 	rc.ring.newGenerationLocked()
+	rc.ring.genReason = reason
 	rc.ring.mu.Unlock()
 	rc.ring.notify()
 }
@@ -854,11 +858,13 @@ func (f *feeder) packet(pkt []byte) {
 	r := f.ring
 	if res.FormatChange {
 		r.newGenerationLocked()
+		r.genReason = "format_change"
 		f.clock = streamClock{}
 	}
 	now := time.Now()
 	if f.clock.observe(now, res.PCR, res.HasPCR) {
 		r.newGenerationLocked()
+		r.genReason = "clock_jump"
 		f.clock = streamClock{}
 		f.clock.observe(now, res.PCR, res.HasPCR)
 	}

@@ -158,6 +158,17 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	served := own
 	own = nil
 	err = s.serveApp(ctx, w, wt, pk, ch.id, served)
+	if errors.Is(err, errGeneration) || errors.Is(err, errOverrun) {
+		// The server ended the fetch, the device comes back at once (5.7, 5.4).
+		reason, fname := "new_generation", "original"
+		if errors.Is(err, errOverrun) {
+			reason = "overrun"
+		}
+		if f == formCompatible {
+			fname = "compatible"
+		}
+		s.log.DebugContext(r.Context(), "live fetch ended by the server", "channel_id", ch.id, "form", fname, "reason", reason)
+	}
 	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, errGeneration) && !errors.Is(err, errOverrun) {
 		// The reception's error can carry text of the other side: only through the scrubber.
 		s.log.DebugContext(r.Context(), "live fetch ended", "channel_id", ch.id, "err", sc.text(err.Error()))
