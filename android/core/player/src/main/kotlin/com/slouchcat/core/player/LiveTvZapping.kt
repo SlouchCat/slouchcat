@@ -71,11 +71,11 @@ class LiveTvZapping(private val scope: CoroutineScope, private val controller: L
 
     /**
      * Up, Down, Channel +/−: [delta] channels on in the ring. [repeat]: a repeat of the system for a
-     * held key.
+     * held key. A press of its own ends a hold whose [release] never came.
      */
     fun step(delta: Int, repeat: Boolean = false) {
         if (ring.isEmpty()) return
-        if (repeat) held = true
+        held = repeat
         val current = mutable.value.channelId ?: controller.state.value.channelId
         choose(neighbour(current, delta), wait = true)
     }

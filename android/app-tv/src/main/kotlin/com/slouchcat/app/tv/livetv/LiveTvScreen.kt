@@ -188,7 +188,17 @@ fun LiveTvScreen(
         }
     }
     LaunchedEffect(listOpen) { events.onListShown(listOpen) }
-    Box(Modifier.fillMaxSize().background(c.bg).onPreviewKeyEvent(okPress::take).onKeyEvent { zapping && zapKey(it, events) }) {
+    Box(
+        Modifier.fillMaxSize().background(c.bg).onPreviewKeyEvent(okPress::take).onKeyEvent { event ->
+            // The release of a held Up or Down reaches the zapping also when it stopped during the hold
+            // (the guide, the list, a message came): the channel the key came to loads.
+            if (event.type == KeyEventType.KeyUp && stepDelta(event.key) != 0) {
+                events.onRelease()
+                return@onKeyEvent zapping
+            }
+            zapping && zapKey(event, events)
+        },
+    ) {
         if (ui.list == ChannelList.Loading) ListLoading()
         val channel = ui.channel
         if (ready && channel != null && message == null) {
@@ -210,16 +220,10 @@ fun LiveTvScreen(
 
 /** The keys that switch the channel in full screen (6.4, 11.5). */
 private fun zapKey(event: KeyEvent, events: LiveTvEvents): Boolean {
-    val delta = when (event.key) {
-        Key.DirectionUp, Key.ChannelUp -> 1
-        Key.DirectionDown, Key.ChannelDown -> -1
-        else -> 0
-    }
+    val delta = stepDelta(event.key)
     if (delta != 0) {
-        when (event.type) {
-            KeyEventType.KeyDown -> events.onStep(delta, event.nativeKeyEvent.repeatCount > 0)
-            KeyEventType.KeyUp -> events.onRelease()
-        }
+        // Their release goes to onRelease before this (LiveTvScreen).
+        if (event.type == KeyEventType.KeyDown) events.onStep(delta, event.nativeKeyEvent.repeatCount > 0)
         return true
     }
     val digit = DIGITS[event.key] ?: return false
@@ -250,6 +254,13 @@ private class OkPress {
             else -> false
         }
     }
+}
+
+/** Up and Channel + step on by one, Down and Channel − back; every other key 0. */
+private fun stepDelta(key: Key): Int = when (key) {
+    Key.DirectionUp, Key.ChannelUp -> 1
+    Key.DirectionDown, Key.ChannelDown -> -1
+    else -> 0
 }
 
 /** The picture as the one control of the full screen: OK and Left open the list, Back closes the overlay first. [onOk]: OK acted on its KeyDown. */

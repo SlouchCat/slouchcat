@@ -446,6 +446,26 @@ class LiveTvListScreenTest {
         assertEquals(player.opens.size - 1, player.stops)
     }
 
+    /** N4: the list opens during a hold; the release still loads the channel the key came to. */
+    @Test
+    fun aHeldKeyLoadsAtReleaseAlsoWhenTheListOpenedMeanwhile() {
+        channels = channels.map { it.copy(unplayable = null) }
+        openTv()
+        player.picture()
+        idle(FRAME)
+        compose.onRoot().performKeyInput {
+            keyDown(Key.DirectionUp)
+            advanceEventTime(HOLD_MS)
+        }
+        remote.settle()
+        val whileHeld = player.opens.size
+        remote.left()
+        assertTrue(panel().isNotEmpty())
+        compose.onRoot().performKeyInput { keyUp(Key.DirectionUp) }
+        remote.settle()
+        assertEquals(whileHeld + 1, player.opens.size)
+    }
+
     @Test
     fun busySlotsOfferTheChannelsThatRunToWatchAlong() {
         openTv()
