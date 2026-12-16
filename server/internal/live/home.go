@@ -42,15 +42,25 @@ func (s *Service) setHomeNets(nets []string) {
 // atHome reports whether the request comes from a device in the home network. It is the one place
 // that decides it for every viewer operation; without a request the device counts as away
 // («im Zweifel gesperrt», K31-S-10).
-func (s *Service) atHome(r *http.Request) bool {
+func (s *Service) atHome(r *http.Request) bool { return s.decideHome(r, true) }
+
+// awayAtAdmission is the verdict a fetch, a browser or a pause keeps from its admission, so that
+// the recheck ends it when its channel turns «Nur im Heimnetz» later (security review K31). It is
+// atHome's decision without reporting a proxy to the overview: that reports only what kept a
+// device from a channel «Nur im Heimnetz».
+func (s *Service) awayAtAdmission(r *http.Request) bool { return !s.decideHome(r, false) }
+
+// decideHome is atHome; report notes a proxy fault for the overview.
+func (s *Service) decideHome(r *http.Request, report bool) bool {
 	if r == nil {
 		return false
 	}
 	addr, ok, fault := deviceAddr(r, s.o.trusted)
-	switch fault {
-	case proxyUntrusted:
+	switch {
+	case !report:
+	case fault == proxyUntrusted:
 		s.untrusted.saw(s.now())
-	case proxyNamesNoDevice:
+	case fault == proxyNamesNoDevice:
 		s.nameless.saw(s.now())
 	}
 	if !ok {

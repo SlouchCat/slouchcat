@@ -23,6 +23,7 @@ type watcher struct {
 	since     time.Time // admitted at (the overview, 11.6)
 	form      string    // "original", "compatible" or "hls"; set under vmu
 	player    playerKey // the player of the fetch or browser (its pause, package 11)
+	away      bool      // the device was away from home at admission (awayAtAdmission)
 }
 
 // ended maps an error of the admission when the fetch's context ended: the device left (nil,
@@ -83,7 +84,7 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	}
 
 	wt := &watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, cancel: cancel,
-		since: s.now(), form: "original", player: pk}
+		since: s.now(), form: "original", player: pk, away: s.awayAtAdmission(r)}
 	s.addWatcher(wt) // counts from here on, so two starts at once cannot both pass the limit
 	defer s.endWatcher(wt)
 	if err := s.checkLimits(ctx, session); err != nil {

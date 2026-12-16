@@ -10,7 +10,8 @@ import (
 // recheck checks every running fetch against its login session, the rights of the account and of
 // the profile, and its channel (K31-S-04): one query for all, outside the data path, every
 // recheckEvery. A fetch whose session ended or changed its profile, whose right was taken away or
-// whose channel is gone or off ends. Without fetches it reads nothing.
+// whose channel is gone or off ends, and so does one of a device away from home at admission whose
+// channel is «Nur im Heimnetz» now (8.6). Without fetches it reads nothing.
 func (s *Service) recheck(ctx context.Context) {
 	s.vmu.Lock()
 	ids := make([]int64, 0, len(s.viewers))
@@ -44,6 +45,6 @@ func (s *Service) recheck(ctx context.Context) {
 		r, ok := rights[w.sessionID]
 		c := cat.byID[w.channelID]
 		return !ok || !r.ProfileID.Valid || r.ProfileID.Int64 != w.profile.ID ||
-			r.AccountLiveTv != 1 || r.ProfileLiveTv != 1 || c == nil || !c.enabled
+			r.AccountLiveTv != 1 || r.ProfileLiveTv != 1 || c == nil || !c.enabled || (c.onlyHome && w.away)
 	})
 }
