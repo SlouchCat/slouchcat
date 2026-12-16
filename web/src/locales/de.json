@@ -7488,6 +7488,7 @@
         "password": "Passwort",
         "passwordHelp": "Wird verschlüsselt gespeichert und nie mehr angezeigt.",
         "passwordKeep": "Leer lassen, um das gespeicherte Passwort zu behalten. Es wird nie angezeigt.",
+        "passwordOtherServer": "Für einen anderen Server gib das Passwort neu ein: Das gespeicherte gilt nur für den bisherigen Server. Es wird nie angezeigt.",
         "foundTitle": "Xtream-Zugang erkannt",
         "found": "Server {{server}}, Benutzer {{username}}. Das Passwort aus der Adresse übernimmt der Server beim Hinzufügen; es wird nie mehr angezeigt.",
         "discard": "Verwerfen",

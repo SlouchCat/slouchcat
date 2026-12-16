@@ -75,6 +75,29 @@ interface SourceDialogProps {
   onSaved: (source: LiveSource, note?: string) => void;
 }
 
+/**
+ * Whether two server addresses have the same scheme, host and port, a missing port being the
+ * scheme's (server/internal/live/xtream.go, sameOrigin): the server keeps the stored password of
+ * an Xtream source only for the same origin and wants a new one otherwise.
+ */
+export function sameOrigin(a: string, b: string): boolean {
+  let first: URL;
+  let second: URL;
+  try {
+    first = new URL(a.trim());
+    second = new URL(b.trim());
+  } catch {
+    return false;
+  }
+  if (first.host === '') return false;
+  const port = (url: URL) => url.port || (url.protocol === 'https:' ? '443' : '80');
+  return (
+    first.protocol === second.protocol &&
+    first.hostname === second.hostname &&
+    port(first) === port(second)
+  );
+}
+
 /** A list from a file: no address, so nothing is fetched (B.19). */
 const isFileList = (source: LiveSource) => source.kind === 'list' && source.origin === '';
 
@@ -119,6 +142,9 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const [password, setPassword] = useState('');
   const serverInput = useRef<HTMLInputElement>(null);
   const showLogin = xtreamMode || isXtream;
+  // Another server than the stored one needs the password again (the server keeps it only for
+  // the same origin and answers 422 on xtream.password otherwise).
+  const otherServer = isXtream && !sameOrigin(server, loginServer);
   const [leftOut, setLeftOut] = useState<readonly string[]>([]);
   const [slots, setSlots] = useState(source ? String(source.slots) : '');
   const [lock, setLock] = useState(source ? String(source.lockSeconds) : '');
@@ -209,7 +235,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
       const body: LiveSourceUpdate = {};
       if (trimmedName !== source.name) body.name = trimmedName;
       if (typed) body.address = typed;
-      // New login fields log in first; an empty password keeps the stored one.
+      // New login fields log in first; an empty password keeps the stored one (same server only).
       if (isXtream && (server.trim() !== loginServer || username !== loginUser || password)) {
         body.xtream = { server: server.trim(), username, ...(password ? { password } : {}) };
       }
@@ -418,7 +444,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
             onServer={change(setServer)}
             onUsername={change(setUsername)}
             onPassword={change(setPassword)}
-            required
+            passwordRule="new"
           />
         )}
         {!source && xtreamMode && (
@@ -511,6 +537,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
               onServer={change(setServer)}
               onUsername={change(setUsername)}
               onPassword={change(setPassword)}
+              passwordRule={otherServer ? 'otherServer' : 'keep'}
             />
           </DisclosureGroup>
         )}
@@ -640,8 +667,11 @@ interface LoginFieldsProps {
   onServer: (value: string) => void;
   onUsername: (value: string) => void;
   onPassword: (value: string) => void;
-  /** A new login needs all three; editing keeps the stored password when it stays empty. */
-  required?: boolean;
+  /**
+   * The password of the login: a new login needs it, editing keeps the stored one when the field
+   * stays empty, and another server than the stored one needs it again.
+   */
+  passwordRule: 'new' | 'keep' | 'otherServer';
 }
 
 /**
@@ -657,9 +687,15 @@ function LoginFields({
   onServer,
   onUsername,
   onPassword,
-  required = false,
+  passwordRule,
 }: LoginFieldsProps) {
   const { t } = useTranslation();
+  const required = passwordRule !== 'keep';
+  const passwordHelp = {
+    new: 'admin.tv.xtream.passwordHelp',
+    keep: 'admin.tv.xtream.passwordKeep',
+    otherServer: 'admin.tv.xtream.passwordOtherServer',
+  } as const;
   const needed = (value: string) => (value.trim() ? null : t('errors.field.required'));
   return (
     <div className={styles.form}>
@@ -694,7 +730,7 @@ function LoginFields({
         name="xtream.password"
         type="password"
         label={t('admin.tv.xtream.password')}
-        description={t(required ? 'admin.tv.xtream.passwordHelp' : 'admin.tv.xtream.passwordKeep')}
+        description={t(passwordHelp[passwordRule])}
         value={password}
         onChange={onPassword}
         autoComplete="new-password"

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
 import type { LiveSource } from './queries';
+import { sameOrigin } from './SourceDialog';
 
 // Xtream logins in the TV administration (concept 31, section 10, 11.6, K31-F-05, plan B.18 and
 // B.20): «Xtream-Zugang eingeben» with server, user and a write-only password; a check that finds a
@@ -212,5 +213,72 @@ describe('Xtream logins in the TV administration', () => {
         password: 'pw-FAKE',
       },
     });
+  });
+
+  // The server keeps the stored password only for the same origin (scheme, host, port with the
+  // scheme's default; xtream.go sameOrigin) and answers 422 on xtream.password otherwise.
+  async function editServer(server: string) {
+    const api = mockApi(routes([login], { 'PATCH /admin/live/sources/5': () => json(login) }));
+    renderApp('/admin/tv?tab=quellen');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Anbieter bearbeiten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Quelle bearbeiten' });
+    await user.click(within(dialog).getByRole('button', { name: /^Xtream-Zugang/ }));
+    const field = within(dialog).getByRole('textbox', { name: /^Server/ });
+    await user.clear(field);
+    await user.type(field, server);
+    const password = within(dialog).getByLabelText(/^Passwort/);
+    return { ...api, user, dialog, password };
+  }
+
+  it.each(['http://panel.example:8080/other', 'HTTP://Panel.Example:8080/portal'])(
+    'keeps the stored password for the same server (%s)',
+    async (server) => {
+      const { calls, user, dialog, password } = await editServer(server);
+      expect(password).not.toBeRequired();
+      expect(password).toHaveAccessibleDescription(/^Leer lassen, um das gespeicherte Passwort/);
+      await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+      expect(await screen.findByText('Anbieter ist gespeichert.')).toBeInTheDocument();
+      expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
+        xtream: { server, username: 'user' },
+      });
+    },
+  );
+
+  it.each([
+    ['another host', 'http://other.example:8080/portal'],
+    ['another port', 'http://panel.example:8081/portal'],
+    ['another scheme', 'https://panel.example:8080/portal'],
+    ['the default port', 'http://panel.example/portal'],
+  ])('wants the password again for %s', async (_case, server) => {
+    const { calls, user, dialog, password } = await editServer(server);
+    expect(password).toBeRequired();
+    expect(password).toHaveAccessibleDescription(/^Für einen anderen Server gib das Passwort neu/);
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(password).toHaveAttribute('aria-invalid', 'true');
+    expect(within(dialog).getByText('Pflichtfeld.')).toBeVisible();
+    expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+    await user.type(password, 'pw-FAKE');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Anbieter ist gespeichert.')).toBeInTheDocument();
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
+      xtream: { server, username: 'user', password: 'pw-FAKE' },
+    });
+  });
+});
+
+describe('sameOrigin', () => {
+  it.each([
+    ['http://host', 'http://host:80', true],
+    ['https://host/a', 'https://host:443/b', true],
+    ['http://Host:8080', 'http://host:8080/x', true],
+    ['http://host', 'https://host', false],
+    ['http://host:8080', 'http://host:8081', false],
+    ['http://host', 'http://other', false],
+    ['http://host:443', 'https://host', false],
+    ['panel', 'http://panel', false],
+    ['', 'http://panel', false],
+  ])('%s and %s: %s', (a, b, same) => {
+    expect(sameOrigin(a, b)).toBe(same);
   });
 });
