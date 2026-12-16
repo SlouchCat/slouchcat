@@ -253,9 +253,162 @@ test('now and next, logos and the programme guide by keyboard @keyboard', async 
     await expect(player.getByText('Jetzt · E2E Abendnachrichten', { exact: true })).toBeVisible();
     await page.keyboard.press('g');
     await expect(layer).toBeVisible();
+    // The guide takes the focus at once; the cell has it once the programmes are there.
+    await expectFocusOn(page, layer.getByRole('gridcell', { name: /^E2E Abendnachrichten, / }));
     await page.keyboard.press('Escape');
     await expect(layer).toHaveCount(0);
     await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('the guide over the picture by keyboard while it loads, after a load error and with data @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
+    await mockProgrammeData(page, programmeData());
+    // The guide's answers in three phases: held (loading), refused (503), then the data of
+    // mockProgrammeData (route.fallback, registered before).
+    let phase: 'hold' | 'fail' | 'data' = 'hold';
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => url.pathname === '/api/v1/live/guide',
+      async (route) => {
+        if (phase === 'hold') await held;
+        if (phase === 'data') {
+          await route.fallback();
+          return;
+        }
+        // A request of a guide closed while it was held is gone already.
+        await route
+          .fulfill({
+            status: 503,
+            contentType: 'application/problem+json',
+            body: JSON.stringify({ title: 'e2e', status: 503, code: 'unavailable' }),
+          })
+          .catch(() => {});
+      },
+    );
+
+    // Into the full screen by a click from the list.
+    await page.goto('/tv');
+    await page.getByRole('link', { name: /E2E Eins/ }).click();
+    await expect(page).toHaveURL(/\/tv\/\d+$/);
+    const einsUrl = page.url();
+    const listButton = page.getByRole('button', { name: 'Senderliste' });
+    // Entered by a pointer, the first focus shows no ring until a key is pressed.
+    await expect(listButton).toBeFocused();
+    const layer = page.getByRole('region', { name: 'Programmführer' });
+    const close = layer.getByRole('button', { name: 'Programmführer schliessen' });
+    const focusInLayer = () =>
+      layer.evaluate((element) => element.contains(document.activeElement));
+    const focusInFrame = () =>
+      page.evaluate(() => document.activeElement?.closest('[inert]') !== null);
+
+    // While it loads: the guide has the focus at once; Escape, `g` and Backspace close it, and
+    // the focus returns to where the guide was opened.
+    for (const key of ['Escape', 'g', 'Backspace']) {
+      await page.keyboard.press('g');
+      await expect(layer).toBeVisible();
+      await expect.poll(focusInLayer).toBe(true);
+      await page.keyboard.press(key);
+      await expect(layer).toHaveCount(0);
+      await expectFocusOn(page, listButton);
+    }
+
+    // Shift+Tab reaches «Programmführer schliessen» with a ring; Tab never enters the frame
+    // behind the layer, and Escape still closes it wherever the focus went.
+    await page.keyboard.press('g');
+    await expect.poll(focusInLayer).toBe(true);
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, close);
+    await expectNoFocusTrap(page);
+    expect(await focusInFrame()).toBe(false);
+    await page.keyboard.press('Tab');
+    expect(await focusInFrame()).toBe(false);
+    await page.keyboard.press('Escape');
+    await expect(layer).toHaveCount(0);
+    await expectFocusOn(page, listButton);
+
+    // After a load error: «Erneut versuchen» by Tab, the close button by Shift+Tab; Escape on the
+    // button closes the guide.
+    phase = 'fail';
+    release();
+    await page.keyboard.press('g');
+    const retry = layer.getByRole('button', { name: 'Erneut versuchen' });
+    await expect(retry).toBeVisible();
+    await expect.poll(focusInLayer).toBe(true);
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, retry);
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, close);
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, retry);
+    await expectNoFocusTrap(page);
+    await retry.focus();
+    await page.keyboard.press('Escape');
+    await expect(layer).toHaveCount(0);
+    await expectFocusOn(page, listButton);
+
+    // With data: the cell of the channel on screen; arrows move by programme and channel, one
+    // Tab stop, Shift+Tab to the close button and back, no trap, Enter switches and closes.
+    phase = 'data';
+    await page.keyboard.press('g');
+    const cell = (name: RegExp) => layer.getByRole('gridcell', { name });
+    await expectFocusOn(page, cell(/^E2E Abendnachrichten, /));
+    await page.keyboard.press('ArrowRight');
+    await expectFocusOn(page, cell(/^E2E Spielfilm, /));
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, cell(/^E2E Sportschau, /));
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, close);
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, cell(/^E2E Sportschau, /));
+    await expectNoFocusTrap(page);
+    expect(await focusInFrame()).toBe(false);
+    await cell(/^E2E Sportschau, /).focus();
+    await page.keyboard.press('Enter');
+    await expect(layer).toHaveCount(0);
+    await expect(page).not.toHaveURL(einsUrl);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('the guide page closes by keyboard while the channel list loads @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    // The list of the guide view stays unanswered: no guide yet, Escape still returns.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => url.pathname === '/api/v1/live/channels',
+      async (route) => {
+        await held;
+        await route.fallback().catch(() => {});
+      },
+    );
+    await page.goto('/tv?view=guide');
+    await expect(page.getByRole('heading', { level: 1, name: 'Programmführer' })).toBeVisible();
+    await expect(page.getByRole('grid', { name: 'Programmführer' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/tv$/);
+    release();
+    await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
   } finally {
     await removeSources(owner);
   }

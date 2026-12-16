@@ -27,14 +27,15 @@ const REFUSALS: readonly LivePauseRefusal[] = ['off', 'full', 'unusable', 'limit
 
 /**
  * A hint of the pause: the stored part played out (`toLive`), the server lost the pause
- * (`expired`), or it refused one, by its reason.
+ * (`expired`), it refused one by its reason (`refused.…`, the state of the pause store or the
+ * account), or the pause failed without such a reason (`failed`: the net, a 404, a 5xx).
  */
-export type LivePauseNotice = 'toLive' | 'expired' | `refused.${LivePauseRefusal}`;
+export type LivePauseNotice = 'toLive' | 'expired' | 'failed' | `refused.${LivePauseRefusal}`;
 
-/** Why the server refused a pause; `unusable` for anything without its reason (404, the net). */
-const refusalOf = (error: unknown): LivePauseRefusal => {
+/** Why a pause did not start: the server's reason, else `failed` (no word on the store). */
+const refusalOf = (error: unknown): LivePauseNotice => {
   const reason = isApiError(error, 409) ? error.problem?.reason : undefined;
-  return reason && REFUSALS.includes(reason) ? reason : 'unusable';
+  return reason && REFUSALS.includes(reason) ? `refused.${reason}` : 'failed';
 };
 
 export interface LivePlaybackState {
@@ -204,7 +205,7 @@ export class LivePlayback {
         }
         this.engine?.live();
         this.set({ ...this.state, ...atLive });
-        this.showNotice(`refused.${refusalOf(error)}`);
+        this.showNotice(refusalOf(error));
       },
     );
   }
@@ -253,11 +254,19 @@ export class LivePlayback {
 
   /**
    * `l` and «Zu Live»: ends the pause (`setLivePause live`), then a new request at the live edge;
-   * with `notice` the hint says why.
+   * with `notice` the hint says why. Between two attempts of the sequence (5.7) the waiting
+   * attempt goes at once and at the live edge, once the server ended the pause (else the new
+   * request of the player would go on from the pause store).
    */
   toLive(notice: LivePauseNotice | null = null): void {
     const { channelId } = this.state;
-    if (channelId === null || !this.engine || !this.open || !isBehind(this.state)) return;
+    if (channelId === null || !this.engine || !isBehind(this.state)) return;
+    const between = !this.open && this.wanted && this.retryTimer !== undefined;
+    if (!this.open && !between) return;
+    if (between) {
+      clearTimeout(this.retryTimer);
+      this.retryTimer = undefined;
+    }
     this.stopBeat();
     this.pauseLost = false;
     this.set({ ...this.state, ...atLive });
@@ -266,7 +275,9 @@ export class LivePlayback {
     const generation = this.generation;
     // The playlist is live once the server ended the pause; without an answer it ends by itself.
     const goLive = () => {
-      if (generation === this.generation && this.open) this.engine?.goLive(this.urlOf(channelId));
+      if (generation !== this.generation) return;
+      if (this.open) this.engine?.goLive(this.urlOf(channelId));
+      else if (between && this.wanted && this.retryTimer === undefined) this.request();
     };
     this.control(channelId, 'live').then(goLive, goLive);
   }
@@ -305,9 +316,10 @@ export class LivePlayback {
 
   readonly onFailure = (failure: LiveFailure): void => {
     if (!this.open) return;
-    if (failure.code === 'live_slots_busy') {
-      this.set({ ...this.state, running: failure.channels ?? [] });
-    }
+    // The running channels belong to the answer «Empfangsplätze belegt»: another answer of a later
+    // attempt (the net, a 5xx) takes them away, so the page no longer reads «belegt».
+    const running = failure.code === 'live_slots_busy' ? (failure.channels ?? []) : [];
+    if (running.length > 0 || this.state.running.length > 0) this.set({ ...this.state, running });
     const final = finalError(failure);
     if (final) this.fail(final);
     else this.recover(pendingError(failure));

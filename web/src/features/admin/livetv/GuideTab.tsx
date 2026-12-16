@@ -26,7 +26,7 @@ import {
   liveEpgQuery,
   liveEpgSearchQuery,
   liveSourcesQuery,
-  liveTvKeys,
+  invalidateLiveTv,
   refreshLiveEpg,
   setLiveChannelEpg,
   type LiveAdminChannel,
@@ -130,7 +130,7 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
     onSuccess: async () => {
       onMessage(t('admin.tv.guide.refreshing'));
       setWatchUntil(Date.now() + WATCH_FOR_MS);
-      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      await invalidateLiveTv(queryClient);
     },
   });
 
@@ -145,7 +145,7 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
           ? t('admin.tv.guide.mapped', { channel: suggestion.channelName, name: target.name })
           : t('admin.tv.guide.unmapped', { channel: suggestion.channelName }),
       );
-      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      await invalidateLiveTv(queryClient);
       // The decided row leaves its list, and its buttons with it: the focus goes to the first
       // button of the row now in its place (the next channel), else to the title.
       const signal = unmounted.current?.signal;

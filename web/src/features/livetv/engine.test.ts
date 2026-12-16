@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { finalError, offersRetry } from './failure';
+import { GIVE_UP_MS, LivePlayback } from './playback';
 import {
   createLiveEngine,
   failureOf,
@@ -32,6 +34,9 @@ const hlsMock = vi.hoisted(() => {
       MANIFEST_INCOMPATIBLE_CODECS_ERROR: 'manifestIncompatibleCodecsError',
       BUFFER_INCOMPATIBLE_CODECS_ERROR: 'bufferIncompatibleCodecsError',
       BUFFER_ADD_CODEC_ERROR: 'bufferAddCodecError',
+      MANIFEST_LOAD_ERROR: 'manifestLoadError',
+      LEVEL_LOAD_ERROR: 'levelLoadError',
+      FRAG_LOAD_ERROR: 'fragLoadError',
     };
     static last: FakeHls | null = null;
     readonly calls: string[] = [];
@@ -84,9 +89,10 @@ const hlsMock = vi.hoisted(() => {
 });
 
 vi.mock('hls.js/light', () => ({ default: hlsMock.FakeHls }));
+const platform = vi.hoisted((): { engine: 'hlsjs' | 'native' } => ({ engine: 'hlsjs' }));
 vi.mock('@/features/player/capabilities', () => ({
   browserPlatform: () => ({}),
-  hlsEngine: () => 'hlsjs',
+  hlsEngine: () => platform.engine,
 }));
 
 describe('the live setting of hls.js (11.3)', () => {
@@ -108,6 +114,13 @@ describe('the live setting of hls.js (11.3)', () => {
   it('leaves the attempts after a refused playlist to the page (5.7, B.12)', () => {
     expect(LIVE_HLS_CONFIG.manifestLoadPolicy.default.errorRetry).toBeNull();
     expect(LIVE_HLS_CONFIG.manifestLoadPolicy.default.timeoutRetry).toBeNull();
+  });
+
+  it('leaves the attempts after a failed reload, segment or init part to the page (5.7)', () => {
+    for (const policy of [LIVE_HLS_CONFIG.playlistLoadPolicy, LIVE_HLS_CONFIG.fragLoadPolicy]) {
+      expect(policy.default.errorRetry).toBeNull();
+      expect(policy.default.timeoutRetry).toBeNull();
+    }
   });
 
   it("waits for the server's answer to a cold start before it gives up", () => {
@@ -139,6 +152,36 @@ describe('the player header', () => {
       'open GET /api/v1/live/channels/3/hls/seg/7',
       `${PLAYER_HEADER}: player-1`,
     ]);
+  });
+});
+
+describe('the player a pause control names (W1)', () => {
+  const events = {
+    onPicture: () => {},
+    onStall: () => {},
+    onFailure: () => {},
+    onEndList: () => {},
+    onEnded: () => {},
+  };
+  afterEach(() => {
+    platform.engine = 'hlsjs';
+  });
+
+  it('is the header of hls.js', async () => {
+    const engine = await createLiveEngine(document.createElement('video'), 'player-1', events);
+    expect(engine.player).toBe('player-1');
+  });
+
+  it("is none on the platform's own HLS player, which cannot send the header", async () => {
+    platform.engine = 'native';
+    const video = document.createElement('video');
+    video.play = () => Promise.resolve();
+    video.load = () => {};
+    const engine = await createLiveEngine(video, 'player-1', events);
+    engine.load('/hls/1');
+    expect(video.getAttribute('src')).toBe('/hls/1');
+    expect(engine.player).toBeNull();
+    engine.destroy();
   });
 });
 
@@ -440,5 +483,84 @@ describe('the hls.js engine in the pause over the server (package 11)', () => {
     expect(events.onEndList).toHaveBeenCalledOnce();
     media.video.dispatchEvent(new Event('ended'));
     expect(events.onEnded).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a refused request of hls.js (5.7, W2)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const xhrWith = (body: string) => {
+    const xhr = Object.create(XMLHttpRequest.prototype) as XMLHttpRequest;
+    Object.defineProperty(xhr, 'responseType', { value: 'text' });
+    Object.defineProperty(xhr, 'responseText', { value: body });
+    return xhr;
+  };
+
+  /** The real engine on the fake hls.js under the page's sequence of attempts. */
+  async function watching() {
+    const playback = new LivePlayback((id) => `/hls/${id}`);
+    const engine = await createLiveEngine(fakeVideo().video, 'player-1', playback);
+    const hls = hlsMock.FakeHls.last!;
+    playback.attach(engine);
+    playback.start(7);
+    const loads = () => hls.calls.filter((call) => call.startsWith('loadSource')).length;
+    const refuse = (details: string, status: number, body = '', extra: object = {}) =>
+      hls.trigger(hlsMock.FakeHls.Events.ERROR, {
+        type: hlsMock.FakeHls.ErrorTypes.NETWORK_ERROR,
+        details,
+        fatal: true,
+        response: { code: status },
+        networkDetails: xhrWith(body),
+        ...extra,
+      });
+    return { playback, loads, refuse };
+  }
+
+  it('takes a 404 on a segment or init part as a disturbance: the sequence, then «Nochmals»', async () => {
+    for (const frag of [{ sn: 3 }, { sn: 'initSegment' }]) {
+      const { playback, loads, refuse } = await watching();
+      const { FRAG_LOAD_ERROR } = hlsMock.FakeHls.ErrorDetails;
+      // Every attempt gets the same answer: at once, after 0.5, 1 and 2 s, then every 5 s.
+      const times: number[] = [];
+      const started = Date.now();
+      let seen = loads();
+      refuse(FRAG_LOAD_ERROR, 404, '', { frag });
+      for (let ms = 0; ms < GIVE_UP_MS + 1_000; ms += 100) {
+        await vi.advanceTimersByTimeAsync(100);
+        if (loads() > seen) {
+          seen = loads();
+          times.push(Date.now() - started);
+          refuse(FRAG_LOAD_ERROR, 404, '', { frag });
+        }
+      }
+      expect(times.slice(0, 5)).toEqual([100, 600, 1_600, 3_600, 8_600]);
+      expect(times.at(-1)).toBeLessThan(GIVE_UP_MS);
+      const { error } = playback.getState();
+      expect(error).toBe('disturbed');
+      expect(offersRetry.disturbed).toBe(true);
+      playback.stop();
+    }
+  });
+
+  it('takes a refused playlist as the answer: 404 is final «nicht erlaubt»', async () => {
+    for (const details of ['manifestLoadError', 'levelLoadError']) {
+      const { playback, loads, refuse } = await watching();
+      const before = loads();
+      refuse(details, 404);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(playback.getState().error).toBe('notAllowed');
+      expect(offersRetry.notAllowed).toBe(false);
+      expect(loads()).toBe(before);
+    }
+  });
+
+  it('ends at once when a segment says the watch time is used up', async () => {
+    const { playback, refuse } = await watching();
+    refuse('fragLoadError', 403, JSON.stringify({ code: 'watch_limit_reached' }), {
+      frag: { sn: 3 },
+    });
+    expect(playback.getState().error).toBe('watchLimit');
+    expect(finalError({ status: 403, code: 'watch_limit_reached' })).toBe('watchLimit');
   });
 });

@@ -119,14 +119,19 @@ export type LivePauseControl = (
 /**
  * The pause of the player `playerId` over the server (package 11, `setLivePause`): `paused`
  * pauses (and is the sign of life), `playing` plays behind live from the pause store, `live` ends
- * the pause. A refused pause is 409 `live_pause_unavailable` with `reason`.
+ * the pause. A refused pause is 409 `live_pause_unavailable` with `reason`. `playerId` null sends
+ * no `X-Slouchcat-Player`: the session is the player, as for the platform's own HLS player, whose
+ * requests cannot carry the header (LiveEngine.player).
  */
 export const livePauseControl =
-  (playerId: string): LivePauseControl =>
+  (playerId: string | null): LivePauseControl =>
   (channelId, state, keepalive = false) =>
     request(
       api.POST('/live/channels/{channelId}/pause', {
-        params: { path: { channelId }, header: { [PLAYER_HEADER]: playerId } },
+        params: {
+          path: { channelId },
+          ...(playerId === null ? {} : { header: { [PLAYER_HEADER]: playerId } }),
+        },
         body: { state },
         ...(keepalive ? { keepalive: true } : {}),
       }),

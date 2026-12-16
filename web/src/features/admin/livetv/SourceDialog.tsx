@@ -39,6 +39,15 @@ export const PROBE_DELAY_MS = 700;
 /** An address worth checking: a scheme and something after it. */
 const CHECKABLE = /^[a-z][a-z0-9+.-]*:\/\/\S+$/i;
 
+/**
+ * An address with a login in it: a user (and password) before the host (`user:secret@host`; not
+ * the empty one of multicast, `udp://@group`) or a `password=` parameter (Xtream's `get.php`).
+ * A half-typed password would reach the provider as a failed login, again and again while
+ * typing, so such an address is checked only once the focus leaves its field.
+ */
+export const hasLogin = (address: string): boolean =>
+  /^[a-z][a-z0-9+.-]*:\/\/[^/?#@]+@/i.test(address) || /[?&;]password=/i.test(address);
+
 /** The upload frame of a list: 50 MB after unpacking plus 1 MB (B.19); larger never fits. */
 const MAX_FILE_BYTES = 51 * 1024 * 1024;
 
@@ -103,9 +112,10 @@ const isFileList = (source: LiveSource) => source.kind === 'list' && source.orig
 
 /**
  * «Quelle hinzufügen» and «Quelle bearbeiten» (concept 31, 9.1, 9.3 and 11.6): a name, and an
- * address or a file. The address is checked by itself once typing pauses, and one sentence under
- * it says what it is (a stream, a list with its channels and groups) or why it cannot become a
- * source; a list's groups can be left out before it comes in. «Empfangsplätze» (collapsed) holds
+ * address or a file. The address is checked by itself once typing pauses (an address with a login
+ * once the focus leaves its field, hasLogin), and one sentence under it says what it is (a stream,
+ * a list with its channels and groups) or why it cannot become a source; a list's groups can be
+ * left out before it comes in. «Empfangsplätze» (collapsed) holds
  * the slots, the lock time and «teilt Plätze mit» (5.6). The address is never shown again:
  * editing leaves it empty, and an empty field keeps the stored one. A list from a file gets a new
  * version from its row in «Quellen». A new source that needs network grants (8.4) is stored by
@@ -176,11 +186,19 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const hasAddress = !source || (source.origin !== '' && ['stream', 'list'].includes(source.kind));
   const typed = address.trim();
 
-  // The check runs by itself once typing pauses; a newer address aborts the older check, and an
-  // answer counts only for the address it was asked for. The three fields of a login are never
-  // checked by themselves.
+  // The address whose field the focus left: an address with a login is checked then (hasLogin).
+  const [left, setLeft] = useState<string | null>(null);
+  const withLogin = hasLogin(typed);
+  const leftNow = withLogin && left === typed;
+
+  // The check runs by itself once typing pauses, an address with a login only once the focus
+  // left its field (at once then); a newer address aborts the older check, and an answer counts
+  // only for the address it was asked for. The three fields of a login are never checked by
+  // themselves.
   useEffect(() => {
     if (file || xtreamMode || !CHECKABLE.test(typed)) return undefined;
+    if (withLogin && !leftNow) return undefined;
+    const wait = leftNow ? 0 : PROBE_DELAY_MS;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       setProbe({ address: typed, state: 'checking' });
@@ -201,12 +219,12 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
           if (!controller.signal.aborted) setProbe({ address: typed, state: 'failed', error });
         },
       );
-    }, PROBE_DELAY_MS);
+    }, wait);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [file, typed, xtreamMode]);
+  }, [file, leftNow, typed, withLogin, xtreamMode]);
   const current = !file && probe?.address === typed ? probe : null;
   const recognised = current?.state === 'done' ? current.result : undefined;
   const groups = recognised?.kind === 'list' ? (recognised.groups ?? []) : [];
@@ -424,6 +442,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
             }
             value={address}
             onChange={changeAddress}
+            onBlur={() => setLeft(typed)}
             inputRef={addressInput}
             autoComplete="off"
             spellCheck="false"

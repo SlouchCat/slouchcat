@@ -143,6 +143,7 @@ export function ProgrammeGuide({
   }, [channels, from, windows.loaded]);
   const labels = useMemo(() => columnLabels(halfHours(from, hours), locale), [from, hours, locale]);
 
+  const root = useRef<HTMLDivElement>(null);
   const grid = useRef<HTMLDivElement>(null);
   const [focus, setFocus] = useState<Focus | null>(null);
   // The time up and down keep (the start of the cell marked last by ← or →).
@@ -170,6 +171,13 @@ export function ProgrammeGuide({
     const count = rows[row]?.programmes.length ?? 0;
     return { row, index: count === 0 ? -1 : Math.min(Math.max(wanted.index, 0), count - 1) };
   }, [current, focus, loaded, openedAt, rows]);
+
+  // The guide takes the focus at once, before its programmes are there (loading, a failed load):
+  // its keys (Escape, `g`) close it from the first moment, and the focus is not left behind the
+  // layer. The marked cell takes it over once the grid is there.
+  useEffect(() => {
+    if (!grid.current) root.current?.focus({ preventScroll: true });
+  }, []);
 
   useEffect(() => {
     if (!marked || !moveFocus.current) return;
@@ -256,9 +264,12 @@ export function ProgrammeGuide({
   const tabStop = marked ?? { row: 0, index: -1 };
 
   return (
-    // Escape, Backspace and `g` from anywhere in the guide (its cells, its buttons) close it.
+    // Escape, Backspace and `g` from anywhere in the guide (its cells, its buttons, itself while
+    // it loads) close it. Not a stop of Tab: it holds the focus only until a cell takes it.
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions
     <div
+      ref={root}
+      tabIndex={-1}
       className={`${styles.guide} ${className ?? ''}`}
       onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;

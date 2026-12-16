@@ -35,8 +35,11 @@ const MEDIA_ERR_SRC_NOT_SUPPORTED = 4;
  * hls.js in the setting for live (11.3, [D Q30]): start two segments before the end of the
  * window, catch up through the playback rate (at most 1.03, the band of 11.1), jump back to the
  * start distance when the player lies more than three segments beyond it (11.1: «mehr als 5 s
- * über dem Ziel»), and a small buffer. The playlist's own retries are off: a refusal goes to the
- * sequence of attempts of the page (5.7), which also treats 429 like a 5xx (B.12).
+ * über dem Ziel»), and a small buffer. hls.js retries nothing itself, neither the first playlist
+ * nor its reloads nor a segment or init part (its defaults retry those up to 2 and 6 times, with
+ * waits up to 8 s): a refusal and a timeout go to the sequence of attempts of the page at once
+ * (5.7: at once, after 0.5, 1, 2 s, then every 5 s), which also treats 429 like a 5xx (B.12). The
+ * times of the reloads and the segments are those of hls.js 1.7.
  */
 export const LIVE_HLS_CONFIG = {
   liveSyncDurationCount: 2,
@@ -52,6 +55,22 @@ export const LIVE_HLS_CONFIG = {
       // within 10 s), so the player gets its answer (the playlist or 503 live_no_signal).
       maxTimeToFirstByteMs: 25_000,
       maxLoadTimeMs: 30_000,
+      timeoutRetry: null,
+      errorRetry: null,
+    },
+  },
+  playlistLoadPolicy: {
+    default: {
+      maxTimeToFirstByteMs: 10_000,
+      maxLoadTimeMs: 20_000,
+      timeoutRetry: null,
+      errorRetry: null,
+    },
+  },
+  fragLoadPolicy: {
+    default: {
+      maxTimeToFirstByteMs: 10_000,
+      maxLoadTimeMs: 120_000,
       timeoutRetry: null,
       errorRetry: null,
     },
@@ -73,6 +92,12 @@ export interface LiveEngineEvents {
 }
 
 export interface LiveEngine {
+  /**
+   * The value of `X-Slouchcat-Player` on the requests of this engine; null: it sends none (the
+   * platform's own HLS player cannot set a header), so the server keys its requests to the login
+   * session as the player, and the pause control must name no player either.
+   */
+  readonly player: string | null;
   /**
    * Ends the request before and loads `url`; the old picture goes at once. `behind`: the playlist
    * comes from the pause store of the server, so the catch-up rule rests from the start.
@@ -158,6 +183,7 @@ function nativeEngine(video: HTMLVideoElement, events: LiveEngineEvents): LiveEn
   };
   video.addEventListener('error', onError);
   return {
+    player: null,
     load: (url) => {
       video.src = url;
       startPlaying(video);
@@ -321,6 +347,20 @@ async function hlsJsEngine(
     waitingFor = null;
     hls.startLoad(next.start);
   });
+  /**
+   * The server decides on the playlist (rule 12): its refusal of the playlist (a manifest or a
+   * level reload) is the answer, final or not (failure.ts). A refused segment or init part is not:
+   * the server answers 404 for one when the browser is no longer a viewer (the administration ended
+   * it, a reload of the catalog, a restart, a tab the browser throttled) or the segment left the
+   * window. So it is a disturbance, and the next attempt asks for the playlist, which says what
+   * holds. Only the used-up watch time (403 `watch_limit_reached`) stays final from a segment.
+   */
+  const playlistErrors = new Set<string>([
+    Hls.ErrorDetails.MANIFEST_LOAD_ERROR,
+    Hls.ErrorDetails.LEVEL_LOAD_ERROR,
+  ]);
+  const networkFailure = (details: string, failure: LiveFailure): LiveFailure =>
+    playlistErrors.has(details) || failure.code === 'watch_limit_reached' ? failure : {};
   // A codec the browser cannot decode at all: no attempt changes it, final («nicht abspielbar»).
   const codecErrors = new Set<string>([
     Hls.ErrorDetails.MANIFEST_INCOMPATIBLE_CODECS_ERROR,
@@ -340,9 +380,10 @@ async function hlsJsEngine(
       mediaFailed();
       return;
     }
-    fail(failureOf(data.response, data.networkDetails));
+    fail(networkFailure(data.details, failureOf(data.response, data.networkDetails)));
   });
   return {
+    player: playerId,
     load: (url, behind = false) => {
       freshRequest();
       paused = false;

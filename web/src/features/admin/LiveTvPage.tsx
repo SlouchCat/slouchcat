@@ -22,7 +22,7 @@ import { OverviewTab } from './livetv/OverviewTab';
 import { SettingsTab } from './livetv/SettingsTab';
 import { SourceDialog } from './livetv/SourceDialog';
 import { SourcesTab } from './livetv/SourcesTab';
-import { liveTvKeys, type LiveSource } from './livetv/queries';
+import { invalidateLiveTv, type LiveSource } from './livetv/queries';
 
 /** The tabs of 11.6; the ids are part of links and stay stable. */
 const TABS = [
@@ -160,7 +160,7 @@ function LiveTvContent() {
             if (dialog === 'new' && saved.kind !== 'guide') setAdded(saved);
             // A programme source added from «Programmdaten» shows there; any other in «Quellen».
             if (dialog === 'new' && tab !== 'programmdaten') selectTab('quellen');
-            void queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+            void invalidateLiveTv(queryClient);
           }}
         />
       )}

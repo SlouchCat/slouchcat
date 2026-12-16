@@ -20,7 +20,7 @@ import styles from './LiveTv.module.css';
 import {
   liveSettingsQuery,
   liveSourcesQuery,
-  liveTvKeys,
+  invalidateLiveTv,
   updateLiveSettings,
   updateLiveSource,
   type LiveSettings,
@@ -243,7 +243,7 @@ function SettingsForm({
       if (outcome.settings?.status !== 'rejected' && Object.keys(refused).length === 0) {
         setMessage(t('admin.tv.settings.saved'));
       }
-      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      await invalidateLiveTv(queryClient);
     },
   });
 

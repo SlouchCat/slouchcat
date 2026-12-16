@@ -9,7 +9,7 @@ import styles from './LiveTv.module.css';
 import {
   liveChannelsQuery,
   liveGroupChannelsQuery,
-  liveTvKeys,
+  invalidateLiveTv,
   placeLiveGroupChannels,
   liveChannelsFailure,
   updateLiveChannels,
@@ -129,7 +129,7 @@ export function GroupColumns({ groups, left, right, onChoose, onMessage }: Group
       if (!keep) clear();
     },
     // Stored or refused: the columns show what the server has.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: liveTvKeys.all }),
+    onSettled: () => invalidateLiveTv(queryClient),
   });
   const busy = change.isPending;
 

@@ -9286,6 +9286,7 @@
     },
     "pauseSourceLost": "Die Quelle war unterbrochen. Das Gespeicherte spielt zu Ende, dann geht es live weiter.",
     "pauseExpired": "Die Pause ist verloren. Weiter geht es live.",
+    "pauseFailed": "Die Pause hat nicht geklappt. Das Bild läuft live weiter.",
     "audioTrack": "Tonspur",
     "audioTrackNumber": "Tonspur {{number}}",
     "tooManyRequests": "Zu viele Anfragen. Einen Moment, bitte.",

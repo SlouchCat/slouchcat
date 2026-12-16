@@ -1,5 +1,11 @@
 import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
-import { createLiveEngine, LiveUnsupported, newPlayerId, type LiveEngineFactory } from './engine';
+import {
+  createLiveEngine,
+  LiveUnsupported,
+  newPlayerId,
+  type LiveEngine,
+  type LiveEngineFactory,
+} from './engine';
 import { LivePlayback } from './playback';
 import { liveHlsUrl, livePauseControl } from './queries';
 import { LiveZapping, type ZapChannel } from './zapping';
@@ -25,7 +31,15 @@ export function useLiveTv(
   { channelId, channels, onChoose, engine = createLiveEngine }: LiveTvOptions,
 ) {
   const [playerId] = useState(newPlayerId);
-  const [playback] = useState(() => new LivePlayback(liveHlsUrl, livePauseControl(playerId)));
+  // The pause control names the player the engine's requests name (none on the platform's own
+  // HLS player): the server finds the pause only under the key of those requests.
+  const [shown] = useState<{ engine: LiveEngine | null }>(() => ({ engine: null }));
+  const [playback] = useState(
+    () =>
+      new LivePlayback(liveHlsUrl, (channel, wanted, keepalive) =>
+        livePauseControl(shown.engine ? shown.engine.player : playerId)(channel, wanted, keepalive),
+      ),
+  );
   const [zapping] = useState(() => new LiveZapping(playback));
   const state = useSyncExternalStore(playback.subscribe, playback.getState);
   const zap = useSyncExternalStore(zapping.subscribe, zapping.getState);
@@ -34,7 +48,7 @@ export function useLiveTv(
     const element = video.current;
     if (!element) return;
     let gone = false;
-    let attached: Awaited<ReturnType<LiveEngineFactory>> | undefined;
+    let attached: LiveEngine | undefined;
     engine(element, playerId, playback).then(
       (created) => {
         if (gone) {
@@ -42,6 +56,7 @@ export function useLiveTv(
           return;
         }
         attached = created;
+        shown.engine = created;
         playback.attach(created);
       },
       (error: unknown) => {
@@ -54,8 +69,9 @@ export function useLiveTv(
       zapping.cancel();
       playback.attach(null);
       attached?.destroy();
+      shown.engine = null;
     };
-  }, [engine, playback, playerId, video, zapping]);
+  }, [engine, playback, playerId, shown, video, zapping]);
 
   useEffect(() => {
     if (channels) zapping.channels(channels.all, channels.ring);

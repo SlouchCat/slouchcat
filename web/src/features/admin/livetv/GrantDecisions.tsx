@@ -11,7 +11,7 @@ import {
   decideLiveGrants,
   liveGrantsQuery,
   liveMulticastQuery,
-  liveTvKeys,
+  invalidateLiveTv,
   type LiveGrantProposal,
   type LiveMulticast,
   type LiveSource,
@@ -105,7 +105,7 @@ function Proposal({ source, proposal, multicast, onDecided }: ProposalProps) {
           : undefined,
       ),
     onSuccess: async (_data, decision) => {
-      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      await invalidateLiveTv(queryClient);
       const open = proposalsOf(
         queryClient.getQueryData(liveGrantsQuery.queryKey)?.proposals,
         source.id,

@@ -23,7 +23,7 @@ import {
   liveGrantsQuery,
   liveMulticastQuery,
   liveSourcesQuery,
-  liveTvKeys,
+  invalidateLiveTv,
   revokeLiveGrant,
   type LiveGrant,
 } from './queries';
@@ -69,7 +69,7 @@ export function GrantsPanel({ titleRef }: GrantsPanelProps) {
           target: grantText(t, grant),
         }),
       );
-      await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+      await invalidateLiveTv(queryClient);
       const signal = unmounted.current?.signal;
       await afterDialogsClosed(signal);
       await afterRender(signal);

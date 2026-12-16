@@ -17,6 +17,7 @@ function fakeEngine() {
   const calls: string[] = [];
   let stops = 0;
   const engine: LiveEngine = {
+    player: 'player-1',
     load: (url, behind) => loads.push(behind ? `${url} behind` : url),
     stop: () => {
       stops += 1;
@@ -192,6 +193,20 @@ describe('LivePlayback', () => {
     expect(live.getState()).toMatchObject({ error: null, running: [] });
   });
 
+  it('takes the running channels away when a later attempt gets another answer', () => {
+    const fake = fakeEngine();
+    const live = new LivePlayback(url);
+    live.attach(fake.engine);
+    live.start(1);
+    live.onFailure({ status: 409, code: 'live_slots_busy', channels: [{ id: 7, name: 'Sieben' }] });
+    expect(live.getState().running).toHaveLength(1);
+    vi.advanceTimersByTime(0);
+    live.onFailure({ status: 503 });
+    expect(live.getState()).toMatchObject({ running: [], error: null });
+    vi.advanceTimersByTime(GIVE_UP_MS);
+    expect(live.getState()).toMatchObject({ running: [], error: 'disturbed' });
+  });
+
   it('ignores events after the request ended and stops on leaving', () => {
     const fake = fakeEngine();
     const live = new LivePlayback(url);
@@ -287,12 +302,24 @@ describe('LivePlayback', () => {
       });
       await clock.pass(PAUSE_NOTICE_MS);
       expect(live.getState().notice).toBeNull();
-      // Without a reason (404, the net) it reads «nicht verfügbar».
-      server.answer = () => Promise.reject(new ApiError(404, null));
+      // Without a reason (404, the net, a 5xx) the pause failed: no word on the pause store.
+      for (const error of [
+        new ApiError(404, null),
+        new TypeError('offline'),
+        new ApiError(503, null),
+      ]) {
+        server.answer = () => Promise.reject(error);
+        live.pause();
+        await clock.pass(0);
+        expect(live.getState().notice).toBe('failed');
+        await clock.pass(PAUSE_NOTICE_MS);
+      }
+      // The store's own state still reads as its reason.
+      server.answer = () => refusal('unusable');
       live.pause();
       await clock.pass(0);
       expect(live.getState().notice).toBe('refused.unusable');
-      expect(server.calls).toEqual(['1 paused', '1 paused']);
+      expect(server.calls).toEqual(['1 paused', '1 paused', '1 paused', '1 paused', '1 paused']);
     });
 
     it('jumps to live with `l`: the server ends the pause, then a new request at the edge', async () => {
@@ -309,6 +336,30 @@ describe('LivePlayback', () => {
       // At live, `l` does nothing.
       live.toLive();
       expect(server.calls).toHaveLength(2);
+    });
+
+    it('jumps to live between two attempts: the waiting attempt goes at once, at the edge', async () => {
+      const { fake, server, live, clock } = playing();
+      live.pause();
+      await clock.pass(10_000);
+      live.resume();
+      await clock.pass(0);
+      expect(isBehind(live.getState())).toBe(true);
+      // Behind live the request drops twice: the second attempt waits 0.5 s.
+      live.onFailure({ status: 503 });
+      await clock.pass(0);
+      expect(fake.loads.at(-1)).toBe('/hls/1 behind');
+      live.onFailure({ status: 503 });
+      const loads = fake.loads.length;
+      live.toLive();
+      expect(live.getState()).toMatchObject({ paused: false, behindMs: 0 });
+      await clock.pass(0);
+      // The server ended the pause first, then the attempt at the live edge.
+      expect(server.calls.at(-1)).toBe('1 live');
+      expect(fake.loads.slice(loads)).toEqual(['/hls/1']);
+      // The wait of the sequence does not load a second time.
+      await clock.pass(1_000);
+      expect(fake.loads.slice(loads)).toEqual(['/hls/1']);
     });
 
     it('pauses only a running picture', () => {

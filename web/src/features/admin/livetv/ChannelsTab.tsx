@@ -24,7 +24,7 @@ import {
   liveChannelsQuery,
   liveGroupsQuery,
   liveSourcesQuery,
-  liveTvKeys,
+  invalidateLiveTv,
   updateLiveChannel,
   liveChannelsFailure,
   updateLiveChannels,
@@ -151,7 +151,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
 
   // After a change: the lists anew, and the focus on the h1 when its control left with its row.
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: liveTvKeys.all });
+    await invalidateLiveTv(queryClient);
     const signal = unmounted.current?.signal;
     await afterRender(signal);
     if (!signal?.aborted) focusTitleIfLost(titleRef);
@@ -181,7 +181,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
       await refresh();
     },
     // Parts stored before a refusal show at once (updateLiveChannels).
-    onError: () => queryClient.invalidateQueries({ queryKey: liveTvKeys.all }),
+    onError: () => invalidateLiveTv(queryClient),
   });
   const check = useMutation({
     mutationFn: (channel: LiveAdminChannel) => checkLiveChannel(channel.id),
