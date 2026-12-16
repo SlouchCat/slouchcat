@@ -195,3 +195,15 @@ Keine neuen Farben. Das Mockup nutzt `--sc-color-bg-*`, `--sc-color-surface-1..3
 wie in `web/src/ui/admin-look.css` gemischt. Neu wäre nur eine Grösse für Berührziele (44 px, etwa
 `--sc-size-touch-target`), falls es sie noch nicht gibt; Texte kämen nach `web/src/locales`
 (`admin.tv.*`). Das Gelb der Mockup-Leiste ist ein Wert nur des Mockups.
+
+## Marcos Antworten (16. Dezember 2026)
+
+- Herausnehmen aus einer gewählten Gruppe: **Ausnahme**, die Gruppe bleibt gewählt und folgt weiter.
+- Neue Sender einer gewählten Gruppe beim Abgleich: **ins Angebot, eingeschaltet**.
+- Gruppe für eine gewählte Gruppe der Quelle: **neue Gruppe mit dem Namen ohne Präfix** als Vorschlag,
+  im Dialog änderbar.
+- Reihenfolge: **nach dem Merge von PR #280** als eigenes Paket auf einem neuen Zweig, zuerst auf dev.
+- Nach Empfehlung gesetzt, von Marco noch nicht ausdrücklich bestätigt: «Auswählen …» ist ab 500 Sendern
+  vorgewählt; «neu» verschwindet erst, wenn er es gesehen hat; «Übernehmen» bleibt das Wort in Radio und
+  Fernsehen.
+
