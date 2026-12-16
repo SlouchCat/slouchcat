@@ -98,7 +98,7 @@ class OfflineFollowTest {
         server.syncAnswer = ApiResult.Ok(server.sync())
         graph.offline.syncAndFetch(graph, atStart = false)
         assertNull(graph.links.pending.value)
-        assertEquals(R.string.app_downloads_backOnline, graph.notices.pending.value)
+        assertEquals(R.string.app_downloads_backOnline, graph.notices.pending.value?.text)
     }
 
     @Test
