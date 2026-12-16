@@ -169,8 +169,8 @@ dev als `claude-fernsehen-paket-1-c1b9346`. Nicht gepusht, kein `task ci`, keine
   (Messverbot); die neuen Texte fehlen in den 19 weiteren Sprachen.
 
 Reviews und Senderlogo, 16. Dezember 2026 (Marcos Freigabe vom 15. Dezember für Reviews, `task ci` und Push;
-sein Wort zum Player: «Das Logo darf deutlich grösser sein»). Lokaler Stand 8837386a4 und dieser Eintrag, auf dev
-als `claude-fernsehen-paket-1-90e6234` (ohne die Firefox-Korrekturen).
+sein Wort zum Player: «Das Logo darf deutlich grösser sein»). Stand auf PR #280 mit diesem Eintrag; auf dev
+als `claude-fernsehen-paket-1-d8d26b6` (ohne die zwei Korrekturen aus der PR-CI).
 
 - **Senderlogo:** Ursache der kleinen Logos war der Server: Er speicherte jedes Logo als Quadrat von 256×256 mit
   durchsichtigem Rand. Neu speichert er es in seiner eigenen Form (`transcode.FitImage`, Datei
@@ -221,6 +221,18 @@ als `claude-fernsehen-paket-1-90e6234` (ohne die Firefox-Korrekturen).
   `keepPreviousData`). Fünf Tests nahmen Chromium-Verhalten an (Fokusring nach Mausklick, Tab springt am
   Seitenende an den Anfang, Auswahl bleibt nach dem Ziehen) und gehen jetzt mit der Tastatur hinein; nichts
   übersprungen, keine Frist verlängert. Die Bau-Agenten hatten `e2e:quick` nur in Chromium laufen lassen.
+- **PR-CI nach dem Push, Lauf 49786871786:** rot an `server tests (rest)`, sonst 27 Checks grün. (4)
+  `TestScrubLogAndState` stürzte mit einem Nil-Zugriff ab: Der Test startete den Empfang und hängte danach an;
+  seine Quelle scheitert sofort, ein beendeter Empfang nimmt keinen Zuschauer. Lokal in 3000 Wiederholungen nie,
+  mit erzwungener Reihenfolge belegt. Dieser Test und `TestRecoveryPanicEndsReception` hängen jetzt vor dem Start
+  an, wie `Service.attach` (642b606d4). (5) Beim Nachprüfen meldete die Race-Prüfung einen Wettlauf in
+  `TestXtreamLoginFailed`: Der Ende-Rückruf des Empfangs startete die Abfrage nach einer abgewiesenen
+  Xtream-Anmeldung erst nach dem Austragen aus `s.recs`. Der Test wartete zu früh, und `Stop` wartete auf einen
+  solchen Empfang gar nicht: Die Aufgabe konnte nach dem Stop starten. Jetzt fällt der Entscheid im selben
+  gesperrten Abschnitt wie das Austragen und entfällt nach dem Stop (25d68d9d7), mit `TestXtreamNoJobAfterStop`,
+  der ohne die Korrektur rot ist (0f6d9aea2). Belege: `go test -race ./internal/live -count=3` grün, 0 Wettläufe;
+  `-run TestXtream -count=50` grün. Nicht geändert: `queueLogos` und `RefreshEpg` starten ihre Aufgabe aus einem
+  API-Aufruf und prüfen `stopped` nicht (Reihenfolge beim Herunterfahren des HTTP-Servers, kein Empfangsende).
 - **Bewusst offen:** Die Zeit eines Pause-Abschnitts ist auf einen Ringblock genau (höchstens 512 Pakete; genauer
   ginge nur mit neuer Logik, die ohne Messung nicht prüfbar ist). Sind alle Nummern 1 bis 99999 vergeben, lehnt
   ein Abgleich einen neuen Sender ohne Nummer weiter ab (ein Sender ohne Nummer hiesse Vertrag, Web und Apps
