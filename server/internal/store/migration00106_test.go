@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"slices"
 	"testing"
@@ -43,7 +44,10 @@ func TestMigration00106LiveGroups(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	db, err = Open(ctx, testOptions(t, dir))
+	// Up to 00107: 00108 drops columns this test checks (TestFrozenFernsehen13Migrates covers it).
+	opts = testOptions(t, dir)
+	opts.migrations = migrationsBefore(t, "00108")
+	db, err = Open(ctx, opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +114,8 @@ func TestMigration00106LiveGroups(t *testing.T) {
 }
 
 // The queries of package 10 on the tables of 00106 (queries/live/groups.sql): a new group goes behind
-// the last one, the lookups ignore case, the assignments add, replace and remove.
+// the last one, the lookups ignore case, the assignments add, replace and remove. Since 00108 a group
+// names the source it came from, and the group of a source title stands on live_source_groups.
 func TestMigration00106LiveGroupQueries(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -129,21 +134,25 @@ func TestMigration00106LiveGroupQueries(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	news, err := q.InsertLiveGroup(ctx, liveq.InsertLiveGroupParams{Name: "News", SourceTitle: sql.NullString{String: "News", Valid: true}, Now: 1})
+	news, err := q.InsertLiveGroup(ctx, liveq.InsertLiveGroupParams{Name: "News", OriginSourceID: sql.NullInt64{Int64: 1, Valid: true}, Now: 1})
 	must(err)
 	own, err := q.InsertLiveGroup(ctx, liveq.InsertLiveGroupParams{Name: "Eigene", Now: 1})
 	must(err)
-	if news.Position != 0 || own.Position != 1 || own.SourceTitle.Valid {
-		t.Errorf("positions %d, %d, source title %v; want 0, 1, none", news.Position, own.Position, own.SourceTitle)
+	if news.Position != 0 || own.Position != 1 || own.OriginSourceID.Valid {
+		t.Errorf("positions %d, %d, origin %v; want 0, 1, none", news.Position, own.Position, own.OriginSourceID)
 	}
 	if id, err := q.LiveGroupWithName(ctx, "eigene"); err != nil || id != own.ID {
 		t.Errorf("LiveGroupWithName(eigene) = %d, %v; want %d", id, err, own.ID)
 	}
-	if id, err := q.LiveGroupBySourceTitle(ctx, sql.NullString{String: "NEWS", Valid: true}); err != nil || id != news.ID {
-		t.Errorf("LiveGroupBySourceTitle(NEWS) = %d, %v; want %d", id, err, news.ID)
+	sg, err := q.UpsertLiveSourceGroup(ctx, liveq.UpsertLiveSourceGroupParams{SourceID: 1, Title: "News", Chosen: 1, Now: 1})
+	must(err)
+	must(q.SetLiveSourceGroupTarget(ctx, liveq.SetLiveSourceGroupTargetParams{GroupID: sql.NullInt64{Int64: news.ID, Valid: true},
+		GroupName: sql.NullString{String: "News", Valid: true}, ID: sg.ID}))
+	if row, err := q.LiveGroupForSourceTitle(ctx, "NEWS"); err != nil || row.ID != news.ID {
+		t.Errorf("LiveGroupForSourceTitle(NEWS) = %d, %v; want %d", row.ID, err, news.ID)
 	}
-	if id, err := q.LiveGroupBySourceTitle(ctx, sql.NullString{String: "Sport", Valid: true}); err != nil || id != 0 {
-		t.Errorf("LiveGroupBySourceTitle(Sport) = %d, %v; want 0", id, err)
+	if _, err := q.LiveGroupForSourceTitle(ctx, "Sport"); !errors.Is(err, sql.ErrNoRows) {
+		t.Errorf("LiveGroupForSourceTitle(Sport) = %v; want no row", err)
 	}
 
 	n, err := q.AddLiveChannelsToGroup(ctx, liveq.AddLiveChannelsToGroupParams{GroupID: news.ID, ChannelIds: []int64{1, 2, 99}})
@@ -178,9 +187,9 @@ func TestMigration00106LiveGroupQueries(t *testing.T) {
 	must(err)
 	var got []string
 	for _, g := range groups {
-		got = append(got, fmt.Sprintf("%s/%s=%d", g.Name, g.SourceTitle.String, g.ChannelCount))
+		got = append(got, fmt.Sprintf("%s/%d=%d", g.Name, g.OriginSourceID.Int64, g.ChannelCount))
 	}
-	if want := []string{"Eigene/=2", "Nachrichten/News=1"}; !slices.Equal(got, want) {
+	if want := []string{"Eigene/0=2", "Nachrichten/1=1"}; !slices.Equal(got, want) {
 		t.Errorf("ListLiveGroups = %v, want %v", got, want)
 	}
 	pairs, err := q.ListLiveChannelGroups(ctx)

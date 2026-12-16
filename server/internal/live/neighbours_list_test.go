@@ -25,7 +25,7 @@ func (e *env) insertMulticastList(slots int, formats []string) []int64 {
 		}
 		src, err := q.InsertLiveSourceFull(ctx, liveq.InsertLiveSourceFullParams{Kind: kind, Name: kind, Origin: originOf(address),
 			AddressEnc: sql.NullString{String: enc, Valid: true}, Slots: sql.NullInt64{Int64: int64(slots), Valid: slots > 0},
-			DisabledGroups: "[]", Now: 1})
+			Now: 1})
 		if err != nil {
 			e.t.Fatal(err)
 		}

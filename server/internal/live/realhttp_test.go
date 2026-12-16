@@ -156,7 +156,7 @@ func (e *env) insertXtream(name string) int64 {
 	id, err := liveq.New(e.db.Write).InsertLiveXtreamSource(e.t.Context(), liveq.InsertLiveXtreamSourceParams{Name: name,
 		AddressEnc: sql.NullString{String: seal(xtreamServer), Valid: true}, Origin: originOf(xtreamServer),
 		XtreamUserEnc: sql.NullString{String: seal(xtreamUser), Valid: true}, XtreamPassEnc: sql.NullString{String: seal(xtreamPass), Valid: true},
-		DisabledGroups: "[]", Now: e.s.now().UnixMilli()})
+		Now: e.s.now().UnixMilli()})
 	if err != nil {
 		e.t.Fatal(err)
 	}

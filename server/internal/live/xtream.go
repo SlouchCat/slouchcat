@@ -328,13 +328,16 @@ func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (m
 		id, err = q.InsertLiveXtreamSource(ctx, liveq.InsertLiveXtreamSourceParams{Name: name,
 			AddressEnc: sql.NullString{String: sealed[0], Valid: true}, Origin: originOf(l.server),
 			XtreamUserEnc: nullString(sealed[1]), XtreamPassEnc: nullString(sealed[2]), Slots: f.Slots, SharesSlotsWith: f.SharesSlotsWith,
-			LockMs: f.LockMs, OnlyHome: f.OnlyHome, DisabledGroups: f.DisabledGroups, UserAgent: f.UserAgent, GuideTimezone: f.GuideTimezone,
+			LockMs: f.LockMs, OnlyHome: f.OnlyHome, UserAgent: f.UserAgent, GuideTimezone: f.GuideTimezone,
 			XtreamStatus: status, XtreamExpiresAt: expires, XtreamMaxConn: maxConn, XtreamActiveCons: active,
 			XtreamHttpOnly: boolInt(ans.httpOnly), Now: s.now().UnixMilli()})
 		if err != nil {
 			return fmt.Errorf("insert source: %w", err)
 		}
-		if _, err = s.syncLocked(ctx, q, id, groupSet(f.DisabledGroups), false, ans.list, ans.keys, true); err != nil {
+		if err := s.storeNotChosen(ctx, q, id, f); err != nil {
+			return err
+		}
+		if _, err = s.syncLocked(ctx, q, id, false, ans.list, ans.keys, true); err != nil {
 			return err
 		}
 		return s.ensureDerivedGuide(ctx, q, id, name, ans.guideURL) // xmltv.php (13.1)
@@ -447,7 +450,7 @@ func (s *Service) syncXtream(ctx context.Context, src liveq.LiveSource, l *xtrea
 			}
 		}
 		var err error
-		if res, err = s.syncLocked(ctx, q, src.ID, groupSet(src.DisabledGroups), true, ans.list, ans.keys, force); err != nil {
+		if res, err = s.syncLocked(ctx, q, src.ID, true, ans.list, ans.keys, force); err != nil {
 			return err
 		}
 		return s.ensureDerivedGuide(ctx, q, src.ID, src.Name, ans.guideURL)

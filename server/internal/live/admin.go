@@ -3,7 +3,6 @@ package live
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -152,14 +151,17 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	err = s.tx(ctx, func(q *liveq.Queries) error {
 		src, err := q.InsertLiveSourceFull(ctx, liveq.InsertLiveSourceFullParams{Kind: kind, Name: name,
 			AddressEnc: sql.NullString{String: enc, Valid: true}, Origin: originOf(address), Slots: f.Slots,
-			SharesSlotsWith: f.SharesSlotsWith, LockMs: f.LockMs, OnlyHome: f.OnlyHome, DisabledGroups: f.DisabledGroups,
+			SharesSlotsWith: f.SharesSlotsWith, LockMs: f.LockMs, OnlyHome: f.OnlyHome,
 			UserAgent: f.UserAgent, GuideTimezone: f.GuideTimezone, Now: now})
 		if err != nil {
 			return fmt.Errorf("insert source: %w", err)
 		}
 		id = src.ID
 		if kind == model.LiveSourceList {
-			_, err = s.syncLocked(ctx, q, id, groupSet(f.DisabledGroups), false, list, nil, true)
+			if err := s.storeNotChosen(ctx, q, id, f); err != nil {
+				return err
+			}
+			_, err = s.syncLocked(ctx, q, id, false, list, nil, true)
 			return err
 		}
 		if _, err = q.InsertLiveChannel(ctx, liveq.InsertLiveChannelParams{SourceID: id, Name: name, StreamUrlEnc: enc, Now: now}); err != nil {
@@ -200,7 +202,7 @@ func (s *Service) createMulticast(ctx context.Context, in model.LiveSourceInput,
 	err = s.tx(ctx, func(q *liveq.Queries) error {
 		src, err := q.InsertLiveSourceFull(ctx, liveq.InsertLiveSourceFullParams{Kind: model.LiveSourceMulticast, Name: name,
 			AddressEnc: sql.NullString{String: enc, Valid: true}, Origin: originOf(address), Slots: f.Slots,
-			SharesSlotsWith: f.SharesSlotsWith, LockMs: f.LockMs, OnlyHome: f.OnlyHome, DisabledGroups: f.DisabledGroups,
+			SharesSlotsWith: f.SharesSlotsWith, LockMs: f.LockMs, OnlyHome: f.OnlyHome,
 			UserAgent: f.UserAgent, GuideTimezone: f.GuideTimezone, Now: now})
 		if err != nil {
 			return fmt.Errorf("insert source: %w", err)
@@ -280,13 +282,18 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 	}
 	err = s.tx(ctx, func(q *liveq.Queries) error {
 		n, err := q.UpdateLiveSourceFields(ctx, liveq.UpdateLiveSourceFieldsParams{Name: name, AddressEnc: enc, Origin: origin,
-			Slots: f.Slots, SharesSlotsWith: f.SharesSlotsWith, LockMs: f.LockMs, OnlyHome: f.OnlyHome, DisabledGroups: f.DisabledGroups,
+			Slots: f.Slots, SharesSlotsWith: f.SharesSlotsWith, LockMs: f.LockMs, OnlyHome: f.OnlyHome,
 			UserAgent: f.UserAgent, GuideTimezone: f.GuideTimezone, Now: s.now().UnixMilli(), ID: sourceID})
 		if err != nil {
 			return fmt.Errorf("update source: %w", err)
 		}
 		if n == 0 {
 			return model.ErrNotFound
+		}
+		if old.Kind == model.LiveSourceList || old.Kind == model.LiveSourceXtream {
+			if err := s.storeNotChosen(ctx, q, sourceID, f); err != nil {
+				return err
+			}
 		}
 		if old.Kind == model.LiveSourceStream || multicast {
 			if _, err := q.UpdateLiveSourceChannel(ctx, liveq.UpdateLiveSourceChannelParams{Name: name, StreamUrlEnc: enc.String, SourceID: sourceID}); err != nil {
@@ -319,17 +326,41 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 // fieldsOf returns the stored fields of a source with a new name.
 func fieldsOf(src liveq.LiveSource, name string) liveq.UpdateLiveSourceFieldsParams {
 	return liveq.UpdateLiveSourceFieldsParams{Name: name, AddressEnc: src.AddressEnc, Origin: src.Origin, Slots: src.Slots,
-		SharesSlotsWith: src.SharesSlotsWith, LockMs: src.LockMs, OnlyHome: src.OnlyHome, DisabledGroups: src.DisabledGroups,
+		SharesSlotsWith: src.SharesSlotsWith, LockMs: src.LockMs, OnlyHome: src.OnlyHome,
 		UserAgent: src.UserAgent, GuideTimezone: src.GuideTimezone, Now: src.UpdatedAt, ID: src.ID}
 }
 
-// sourceSettings are the stored settings of a source after an input.
+// sourceSettings are the stored settings of a source after an input. DisabledGroups names the groups
+// of a list or a login that are not chosen (live_source_groups.chosen, package 14.1); it is stored
+// only when the input named them (SetGroups).
 type sourceSettings struct {
 	Slots, SharesSlotsWith sql.NullInt64
 	LockMs, OnlyHome       int64
-	DisabledGroups         string
+	DisabledGroups         []string
+	SetGroups              bool
 	UserAgent              sql.NullString
 	GuideTimezone          sql.NullString
+}
+
+// storeNotChosen stores the groups of the source the input names as not chosen and every other
+// group as chosen (disabledGroups until package 14.2, plan 20.3.10 row 14.1); a name the source does
+// not list yet gets its group, so the next sync brings its entries in off. Without SetGroups nothing
+// changes.
+func (s *Service) storeNotChosen(ctx context.Context, q *liveq.Queries, sourceID int64, f sourceSettings) error {
+	if !f.SetGroups {
+		return nil
+	}
+	if err := q.ChooseLiveSourceGroups(ctx, sourceID); err != nil {
+		return fmt.Errorf("choose groups: %w", err)
+	}
+	now := s.now().UnixMilli()
+	for _, title := range f.DisabledGroups {
+		if err := q.UnchooseLiveSourceGroup(ctx, liveq.UnchooseLiveSourceGroupParams{SourceID: sourceID, Title: title,
+			Prefix: namePrefix(title), Now: now}); err != nil {
+			return fmt.Errorf("group not chosen: %w", err)
+		}
+	}
+	return nil
 }
 
 // sourceFields validates the settings of an input against old (nil on create): slots 1 to 64 (0 in
@@ -339,10 +370,9 @@ type sourceSettings struct {
 func (s *Service) sourceFields(ctx context.Context, in model.LiveSourceInput, old *liveq.LiveSource, kind string) (sourceSettings, *model.ValidationError) {
 	var f sourceSettings
 	var verr *model.ValidationError
-	f.DisabledGroups = "[]"
 	if old != nil {
 		f = sourceSettings{Slots: old.Slots, SharesSlotsWith: old.SharesSlotsWith, LockMs: old.LockMs, OnlyHome: old.OnlyHome,
-			DisabledGroups: old.DisabledGroups, UserAgent: old.UserAgent, GuideTimezone: old.GuideTimezone}
+			UserAgent: old.UserAgent, GuideTimezone: old.GuideTimezone}
 	} else if kind == model.LiveSourceMulticast {
 		f.OnlyHome = 1
 	}
@@ -383,8 +413,7 @@ func (s *Service) sourceFields(ctx context.Context, in model.LiveSourceInput, ol
 		if len(*v) > groupsMax {
 			verr = verr.Add("disabledGroups", "invalid_value")
 		}
-		raw, _ := json.Marshal(groups)
-		f.DisabledGroups = string(raw)
+		f.DisabledGroups, f.SetGroups = groups, true
 	}
 	if v := in.GuideTimezone; v != nil {
 		switch _, err := time.LoadLocation(*v); {

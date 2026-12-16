@@ -1873,7 +1873,8 @@ Xtream unverändert bleiben. Der Abgleich hält beide in derselben Transaktion g
 | `created_at` | |
 
 Indexe: eindeutig `(source_id, source_key)` (Abgleich; Lesen der ganzen Senderliste über den Präfix
-`source_id`) und `(source_group_id)` (Zahlen je Gruppe).
+`source_id`) und `(source_group_id)` (Zahlen je Gruppe). Gebaut (14.1) dazu `live_source_groups (group_id)`
+(nur gesetzte Ziele; Umbenennen und Löschen einer Gruppe der Zuschauer) und eindeutig `live_channels (entry_id)`.
 
 **`live_source_groups`** (neu): eine Gruppe der Senderliste.
 
@@ -1904,13 +1905,15 @@ sagt.
 | Wert | Regel |
 |---|---|
 | Präfix | zwei Grossbuchstaben am Anfang, dann `:` oder `|`, davor höchstens ein Leerzeichen («DE:», «UK \|»); gespeichert ohne Zeichen («DE»). Dieselbe Regel für Sender und Gruppen der Quelle |
-| Qualität | letztes Wort des Namens, ohne Gross/Klein: `4K` oder `UHD` gibt 4K; `FHD`, `HD`, `SD`, `HEVC`; sonst leer («Ohne Angabe») |
+| Qualität | letztes Wort des Namens, ohne Gross/Klein: `4K` oder `UHD` gibt 4K; `FHD`, `HD`, `SD`, `HEVC`; sonst leer («Ohne Angabe»). Zeichen des Ersatzsenders am Ende («(backup)», «backup», «+1», «ALT») zählen nicht als letztes Wort: «Sport Alpin 1 HD (backup)» ist HD, wie in den Daten des Mockups (gebaut 14.1) |
 | Ersatzsender | der Name enthält das Wort «backup» (ohne Gross/Klein), «+1» oder das Wort «ALT» |
 | Vorschlag für den Gruppennamen | Titel ohne Präfix. Ein Titel ganz in Grossbuchstaben bekommt grosse Anfangsbuchstaben je Wort («CH\| SPORT ALPIN» wird «Sport Alpin»); Kürzel (TV, HD, FHD, UHD, SD, HEVC, 4K, 8K, VIP, PPV, XXL), Wörter mit Ziffern und Wörter unter zwei Zeichen bleiben; gemischte Schreibweise bleibt. Nicht gespeichert, beim Lesen gerechnet, eine Funktion in Go; der Browser rechnet nichts davon nach (Regel 12) |
 
 SQLite kennt keine regulären Ausdrücke. Darum füllt der Server die abgeleiteten Werte nach der Migration beim
 ersten Start in Portionen; derselbe Weg rechnet neu, wenn sich die Regeln einmal ändern (`derived` kleiner als
-die Fassung im Code).
+die Fassung im Code). Gebaut (14.1): Portionen von 500 je Schreibtransaktion, vor dem Laden des Katalogs. Den
+Präfix der Gruppen der Quelle rechnet Migration 00108 selbst mit `GLOB` (dieselbe Regel); der Abgleich rechnet
+ihn in Go für neue Gruppen.
 
 **Was «Aus dem Angebot nehmen» tut** (Dialog des Mockups): Die Zeile in `live_channels` wird gelöscht.
 Verloren gehen Nummer, Platz in Gruppen, Bereithalten, Favoriten der Profile (20.3.12, Punkt 3) und das Logo im
@@ -1930,15 +1933,19 @@ und `PRAGMA foreign_key_check`. Kein `UPDATE … FROM`, weil sqlc die Migratione
 korrelierte Unterabfragen oder eine Hilfstabelle.
 
 1. `live_source_groups`: je Quelle der Art Liste oder Xtream und je Wert `group_title` ihrer Sender eine Zeile
-   (ohne Gruppe: Titel leer). `chosen = 1`, ausser der Titel steht in `disabled_groups` dieser Quelle. Ziel ist
+   (ohne Gruppe: Titel leer). `chosen = 1`, ausser der Titel steht in `disabled_groups` dieser Quelle. Ein Name
+   aus `disabled_groups`, den noch kein Sender trägt, bekommt ebenfalls eine Zeile, nicht gewählt (gebaut 14.1:
+   sonst verlöre `LiveSource.disabledGroups` ihn bis 14.2, und der nächste Abgleich brächte seine Sender
+   eingeschaltet). Ziel ist
    die Gruppe, deren `source_title` dem Titel ohne Gross/Klein gleicht, `group_name` ihr Name. Hat Marco diese
    Gruppe gelöscht, bleibt `group_id` leer und `group_name` ist der Titel, so wie der Server sie bisher wieder
    anlegte. Titel leer: kein Ziel.
 2. `live_source_entries`: jeder Sender einer Liste oder eines Xtream-Zugangs wird ein Eintrag mit seinen
    Quellwerten, `missing_since` und `created_at`; `drm` aus `unplayable = 'drm'`; `is_new = 0`; `derived = 0`.
 3. `live_channels.entry_id` nach Quelle und Schlüssel.
-4. `live_groups` neu gebaut ohne `source_title`; `origin_source_id` ist die kleinste Quelle mit einem Sender
-   dieses Titels; Gruppen ohne `source_title` sind eigene.
+4. `live_groups` neu gebaut ohne `source_title`; `origin_source_id` ist die kleinste Quelle mit einer Gruppe
+   der Quelle, die diese Gruppe als Ziel hat (gebaut 14.1; das sind die Quellen mit einem Sender dieses Titels und
+   die mit dem Titel in `disabled_groups`); Gruppen ohne `source_title` sind eigene.
 5. `live_sources`: `disabled_groups` weg, `list_version = 0`, `sync_report` leer.
 
 **Danach** sind alle heutigen Sender im Angebot, mit Nummer, Gruppen, Platz in der Gruppe, Ein/Aus,
@@ -1952,9 +1959,10 @@ wie im Mockup). Der Weg danach: Senderliste, «Alle 470 abwählen», die gewüns
 Der Dialog nennt, was wegfällt; die Gruppen aus dieser Quelle, die dabei leer werden, fallen von selbst weg.
 Das löst Marcos ersten Satz ohne Handarbeit je Gruppe.
 
-**Eingefrorener Stand** (Regel 5): `testdata/db/fernsehen-13.sql`, der Stand nach Migration 00107, erzeugt mit
-`slouchcat dump` von einem Server dieses Zweigs vor 00108 und über die Verwaltung gefüllt mit erfundenen Listen
-aus Dateien (Adressen `.example`): eine Liste mit drei Gruppen, eine davon in `disabledGroups` (Sender
+**Eingefrorener Stand** (Regel 5): `testdata/db/fernsehen-13.sql`, der Stand nach Migration 00107. Gebaut
+(14.1) wie `fernsehen-1.sql`: `fernsehen-1.sql` eingespielt, mit `store.Open` bis 00107 migriert, per SQL mit
+erfundenen Zeilen gefüllt, wie die Verwaltung sie bis Paket 13 schrieb (Adressen `.example`, mit einem
+Wegwerfschlüssel verschlüsselt), dann `store.Dump`; Einzelheiten in `testdata/db/README.md`. Inhalt: eine Liste mit drei Gruppen, eine davon in `disabledGroups` (Sender
 ausgeschaltet, mit Nummer), ein Sender mit eigenem Namen, einer bereitgehalten, einer mit Zuordnung von Hand,
 ein Favorit, ein fehlender Sender, eine von Hand gelöschte Gruppe, eine eigene Gruppe, eine einzelne Adresse und
 ein Xtream-Zugang mit erfundenen Zugangsdaten. Test `TestFrozenFernsehen13Migrates` nach dem Muster der
@@ -2233,7 +2241,7 @@ gleichzeitig, nie zwei an denselben Dateien; parallele Pakete in eigenen Worktre
 
 | # | Paket | Bereich und Dateien | Fertig, wenn | Fasst nicht an | Nach |
 |---|---|---|---|---|---|
-| 14.1 | Datenmodell | `server/migrations/00108_live_source_list.sql`; `testdata/db/fernsehen-13.sql` mit Zeile im README; `internal/store/frozen_fernsehen_13_test.go`; `server/queries/live/entries.sql` (neu) und die Anpassungen in `lists.sql`, `groups.sql`; `internal/live/derive.go` (neu) mit dem Nachfüllen beim Start; ADR 0061 «Senderliste der Quelle neben dem Angebot». Übergang bis 14.2: Der Abgleich schreibt Einträge und Sender für jeden Eintrag wie bisher; `disabledGroups` beim Anlegen heisst «nicht gewählt», `LiveSource.disabledGroups` nennt die nicht gewählten Gruppen; der Vertrag ändert sich nicht | `TestFrozenFernsehen13Migrates`, `TestDeriveFromName`, `TestDeriveBackfill` und alle bisherigen Tests von `internal/live` grün | `api/`, `web/` | – |
+| 14.1 | Datenmodell (gebaut 17. Dezember 2026; bis 14.2 kommen neue Gruppen der Quelle beim Abgleich gewählt herein, weil neue Gruppen bisher eingeschaltet kamen) | `server/migrations/00108_live_source_list.sql`; `testdata/db/fernsehen-13.sql` mit Zeile im README; `internal/store/frozen_fernsehen_13_test.go`; `server/queries/live/entries.sql` (neu) und die Anpassungen in `lists.sql`, `groups.sql`; `internal/live/derive.go` (neu) mit dem Nachfüllen beim Start; ADR 0061 «Senderliste der Quelle neben dem Angebot». Übergang bis 14.2: Der Abgleich schreibt Einträge und Sender für jeden Eintrag wie bisher; `disabledGroups` beim Anlegen heisst «nicht gewählt», `LiveSource.disabledGroups` nennt die nicht gewählten Gruppen; der Vertrag ändert sich nicht | `TestFrozenFernsehen13Migrates`, `TestDeriveFromName`, `TestDeriveBackfill` und alle bisherigen Tests von `internal/live` grün | `api/`, `web/` | – |
 | 14.T | Texte | `web/src/locales/de.json`, `en.json`, `de-DE.json`: alle Texte der Bildschirme und Dialoge des Mockups unter `admin.tv.*`, Wörter nach der Tabelle der NOTIZEN, Pluralformen | Schlüssel für 14.4 bis 14.7 vollständig, `i18n.test.ts` grün | alles andere | – |
 | 14.U | Bausteine | `web/src/ui/ComboField`, `FacetPanel`, `BulkBar`, `DraftBar` (je `.tsx`, `.module.css`, `.stories.tsx`, `.test.tsx`), `web/src/ui/index.ts`, `web/src/lib/selection.ts` | Stories und Unit-Tests grün, `task storybook:test` | `features/`, Locales | – |
 | 14.2 | Abgleich | `internal/live/lists.go`, `xtream.go`, `groups.go` (Ziel und Wiederanlegen beim Abgleich), Anlegen mit «alles» oder «auswählen» im Dienst, `sync_report`; Abfragen in `server/queries/live/sync.sql` (neu) | alle `TestSync…`, `TestCreateSourceTakeAllOrChoose`, Teil Abgleich von `TestNewLifecycle` | `api/`, `web/`, Dateien von 14.3 | 14.1 |
