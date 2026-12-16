@@ -7521,9 +7521,17 @@
         "stale": "Stale",
         "sources": "Programme sources",
         "refresh": "Update now",
+        "refreshOne": "Update",
+        "refreshOneLabel": "Update {{name}}",
+        "refreshOneGone": "“{{name}}” no longer exists as a programme source. The list shows the current state.",
         "add": "Add a programme source",
         "noSources": "No programme source yet. Add an address with programme data (XMLTV); a channel list that refers to programme data and an Xtream login bring their own.",
         "refreshing": "The programme data is loading. The new state appears here once the fetch is done.",
+        "refreshingOne": "{{name}} is being loaded. The new state appears here once the fetch is done.",
+        "load": {
+          "queued": "Waiting",
+          "running": "Loading"
+        },
         "derived": "From “{{name}}”",
         "columns": {
           "origin": "Origin",

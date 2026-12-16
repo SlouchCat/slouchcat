@@ -770,7 +770,8 @@
         "suggestionsHelp": "Diese Sender konnte der Server nicht sicher zuordnen. Bestätige den Vorschlag, wähle einen anderen oder „Keine“.",
         "problems": {
           "too_large": "Datei zu groß"
-        }
+        },
+        "refreshOneGone": "„{{name}}“ gibt es als Programmquelle nicht mehr. Die Liste zeigt den aktuellen Stand."
       },
       "overview": {
         "endBody": "Das Bild von „{{channel}}“ stoppt auf dem Gerät innert Sekunden. Das Gerät kann den Sender danach wieder öffnen."

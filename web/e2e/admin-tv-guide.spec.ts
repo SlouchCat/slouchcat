@@ -7,7 +7,8 @@ import { addListFile, minutesFromNow, removeSources } from './livetv';
 // source (build plan B.32: no real guide address): the channels come from a list file through
 // the API, the overview of the programme data and the mapping from page.route. ←/→ reach the tab
 // (and the address follows); the counts and the programme source with its last fetch show what
-// the server says; «Jetzt aktualisieren» starts the load; «Bestätigen» stores the first
+// the server says; «Jetzt aktualisieren» starts the load, «Aktualisieren» of the row the load of
+// that source (the row says it waits); «Bestätigen» stores the first
 // candidate, «Anderer …» another one (Escape returns the focus), «Keine» no programme data;
 // «Zuordnen …» of a channel without programme data searches them (mocked: no real guide);
 // «Programmquelle hinzufügen» opens the source dialog. Visible focus, no focus trap, Back leaves.
@@ -54,6 +55,8 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
             ]
           : [candidate(`${index}.e2e`, `E2E Kanal ${name.slice(4)}`, 'E2E Abendnachrichten')],
     }));
+    // The load of the programme source the server reports (`LiveEpgSource.load`).
+    let load: 'queued' | undefined;
     await page.route('**/api/v1/admin/live/epg', async (route) => {
       await route.fulfill({
         json: {
@@ -64,6 +67,7 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
               channels: 120,
               programmes: 340,
               lastFetch: { at: minutesFromNow(-90), result: 'failed', problem: 'timeout' },
+              ...(load ? { load } : {}),
             },
           ],
           counts: { automatic: 248, manual: 2, suggested: open.length, none: 33, stale: 1 },
@@ -114,6 +118,12 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
       refreshed += 1;
       await route.fulfill({ status: 202, body: '' });
     });
+    const refreshedOne: number[] = [];
+    await page.route('**/api/v1/admin/live/epg/sources/*/refresh', async (route) => {
+      refreshedOne.push(Number(/\/sources\/(\d+)\/refresh/.exec(route.request().url())?.[1]));
+      load = 'queued';
+      await route.fulfill({ status: 202, body: '' });
+    });
 
     await page.goto('/admin');
     await page.goto('/admin/tv');
@@ -149,6 +159,24 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
       page.getByText('Die Programmdaten werden geladen.', { exact: false }),
     ).toBeVisible();
     expect(refreshed).toBe(1);
+
+    // «Aktualisieren» of the row loads this source alone. From the start of the page, by Tab;
+    // Enter starts the load, the row says it waits, and the button keeps the focus but takes no
+    // second press. The load ends (the next answer of the page's polling): the row is as before.
+    const loadOne = sources.getByRole('button', { name: 'E2E Programm aktualisieren' });
+    const sourceRow = sources.getByRole('row', { name: /E2E Programm/ });
+    await resetFocus(page);
+    await tabTo(page, loadOne, 40);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('E2E Programm wird geladen.', { exact: false })).toBeVisible();
+    await expect(sourceRow).toContainText('Wartet');
+    await expect(loadOne).toHaveAttribute('aria-disabled', 'true');
+    await expectFocusOn(page, loadOne);
+    await page.keyboard.press('Enter');
+    load = undefined;
+    await expect(sourceRow).not.toContainText('Wartet');
+    await expect(loadOne).not.toHaveAttribute('aria-disabled', 'true');
+    expect(refreshedOne).toEqual([GUIDE_ID]);
 
     // «Bestätigen» stores the first candidate; the row leaves the work list.
     const list = page.getByRole('table', { name: 'Vorschläge' });

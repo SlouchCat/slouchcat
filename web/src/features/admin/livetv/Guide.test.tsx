@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { json, mockApi, renderApp, signedIn, type Routes } from '@/test/api';
+import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
 import type { LiveAdminChannel, LiveEpgOverview } from './queries';
 
 // «Programmdaten» (concept 31, 11.6 and 13.2/13.3): a failed load names its class; «Anderer …»
@@ -75,8 +75,101 @@ const searches = (fetchMock: ReturnType<typeof mockApi>['fetchMock']) =>
     .filter((url) => url.pathname.endsWith('/admin/live/epg/channels'))
     .map((url) => url.searchParams.get('q'));
 
+/** The overview with the load of source 9 as given (absent: none waits or runs). */
+const withLoad = (load?: 'queued' | 'running'): LiveEpgOverview => ({
+  ...overview,
+  sources: overview.sources.map((source) => ({ ...source, ...(load ? { load } : {}) })),
+});
+
 describe('admin live TV programme data', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('loads one programme source by its button and says so', async () => {
+    const { calls } = mockApi(
+      routes({
+        'POST /admin/live/epg/sources/*/refresh': () => new Response(null, { status: 202 }),
+      }),
+    );
+    renderApp('/admin/tv?tab=programmdaten');
+    const user = userEvent.setup();
+    const table = await screen.findByRole('table', { name: 'Programmquellen' });
+    await user.click(within(table).getByRole('button', { name: 'Programm aktualisieren' }));
+    await waitFor(() =>
+      expect(calls.filter((call) => call.method === 'POST').map((call) => call.path)).toEqual([
+        '/admin/live/epg/sources/9/refresh',
+      ]),
+    );
+    expect(
+      await screen.findByText(
+        'Programm wird geladen. Der neue Stand erscheint hier, sobald der Abruf fertig ist.',
+      ),
+    ).toBeInTheDocument();
+    // The button for every source stays.
+    expect(screen.getByRole('button', { name: 'Jetzt aktualisieren' })).toBeEnabled();
+  });
+
+  it('names a load of one source refused because the source is gone', async () => {
+    mockApi(
+      routes({
+        'POST /admin/live/epg/sources/*/refresh': () =>
+          problem(422, 'validation_failed', {
+            errors: [{ field: 'sourceId', code: 'invalid_value' }],
+          }),
+      }),
+    );
+    renderApp('/admin/tv?tab=programmdaten');
+    const user = userEvent.setup();
+    const table = await screen.findByRole('table', { name: 'Programmquellen' });
+    await user.click(within(table).getByRole('button', { name: 'Programm aktualisieren' }));
+    // The tab's notice of a failure, as for «Jetzt aktualisieren», with what it means here.
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '«Programm» gibt es als Programmquelle nicht mehr. Die Liste zeigt den aktuellen Stand.',
+    );
+  });
+
+  it('shows a waiting or running load in its row and takes no press meanwhile', async () => {
+    const { calls } = mockApi(routes({ 'GET /admin/live/epg': () => json(withLoad('running')) }));
+    renderApp('/admin/tv?tab=programmdaten');
+    const user = userEvent.setup();
+    const table = await screen.findByRole('table', { name: 'Programmquellen' });
+    const row = within(table).getByRole('row', { name: /Programm/ });
+    expect(row).toHaveTextContent('Wird geladen');
+    const button = within(row).getByRole('button', { name: 'Programm aktualisieren' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await user.click(button);
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+  });
+
+  it('asks again while a load waits, stops when none does and refreshes the page then', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let answers = 0;
+    const { calls } = mockApi(
+      routes({
+        'GET /admin/live/epg': () => {
+          answers += 1;
+          return json(withLoad(answers === 1 ? 'queued' : undefined));
+        },
+      }),
+    );
+    const asked = (path: string) =>
+      calls.filter((call) => call.method === 'GET' && call.path === path).length;
+    renderApp('/admin/tv?tab=programmdaten');
+    const table = await screen.findByRole('table', { name: 'Programmquellen' });
+    expect(within(table).getByRole('row', { name: /Programm/ })).toHaveTextContent('Wartet');
+    const channelsBefore = asked('/admin/live/channels');
+    // The next answer has no load: the row says nothing more, and the page is asked again.
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    await waitFor(() =>
+      expect(within(table).getByRole('row', { name: /Programm/ })).not.toHaveTextContent('Wartet'),
+    );
+    await waitFor(() => expect(asked('/admin/live/channels')).toBeGreaterThan(channelsBefore));
+    const epgAsked = asked('/admin/live/epg');
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    expect(asked('/admin/live/epg')).toBe(epgAsked);
+  });
 
   it('names the class of a failed load', async () => {
     mockApi(routes());

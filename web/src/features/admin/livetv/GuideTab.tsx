@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { intlLocale } from '@/i18n';
 import { Chip, Notice, Skeleton, Text } from '@/ui';
@@ -28,6 +29,7 @@ import {
   liveSourcesQuery,
   invalidateLiveTv,
   refreshLiveEpg,
+  refreshLiveEpgSource,
   setLiveChannelEpg,
   type LiveAdminChannel,
   type LiveEpgCandidate,
@@ -36,9 +38,22 @@ import {
   type LiveEpgSuggestion,
 } from './queries';
 
-/** After «Jetzt aktualisieren» the tab asks again this often, this long, for the new state. */
+/**
+ * After «Jetzt aktualisieren» the tab asks again this often, this long, for the new state; and
+ * this often while a load of a source waits or runs (`LiveEpgSource.load`).
+ */
 const WATCH_EVERY_MS = 5_000;
 const WATCH_FOR_MS = 60_000;
+
+/** Whether a load that covers this programme source waits or runs. */
+const isLoading = (source: LiveEpgSource) => source.load !== undefined;
+
+/**
+ * A load of one source refused because the source is gone (404) or is no programme source
+ * (422 `validation_failed`, `sourceId`): removed or changed since the list was read.
+ */
+const isGone = (error: unknown) =>
+  isApiError(error) && (error.code === 'not_found' || error.code === 'validation_failed');
 
 /** The chip of the last fetch of a programme source. */
 const fetchTone = {
@@ -85,8 +100,10 @@ interface GuideTabProps {
  * «Programmdaten» (concept 31, 11.6 and 13): the counts of the mappings («248 automatisch, 31
  * Vorschläge, 33 ohne»), the programme sources with their last fetch and state as the server
  * reports them, «Jetzt aktualisieren» (the server loads every source; the tab asks again for a
- * minute) and «Programmquelle hinzufügen» (the source dialog: an XMLTV address, or a list whose
- * reference the server follows). Below, the work list of the suggestions: each channel with the
+ * minute), «Aktualisieren» per source (the server loads that one; «Wartet» and «Wird geladen»
+ * show its load, and the tab asks again while one waits or runs) and «Programmquelle
+ * hinzufügen» (the source dialog: an XMLTV address, or a list whose reference the server
+ * follows). Below, the work list of the suggestions: each channel with the
  * best candidate and what runs there now, «Bestätigen», «Anderer …» (another candidate of the
  * server, or any channel of the programme data found by the search) and «Keine». Below it the
  * channels without programme data and without a suggestion, each with «Zuordnen …» (the same
@@ -103,8 +120,19 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
   const [watchUntil, setWatchUntil] = useState(0);
   const epg = useQuery({
     ...liveEpgQuery,
-    refetchInterval: () => (Date.now() < watchUntil ? WATCH_EVERY_MS : false),
+    refetchInterval: (query) =>
+      Date.now() < watchUntil || query.state.data?.sources.some(isLoading) ? WATCH_EVERY_MS : false,
   });
+  // A load that ended brings new channels and programmes: the counts, the suggestions and the
+  // channels without programme data are asked again, as after «Jetzt aktualisieren».
+  const loading = useRef<ReadonlySet<number>>(new Set());
+  useEffect(() => {
+    if (!epg.data) return;
+    const now = new Set(epg.data.sources.filter(isLoading).map((source) => source.id));
+    const ended = [...loading.current].some((id) => !now.has(id));
+    loading.current = now;
+    if (ended) void invalidateLiveTv(queryClient);
+  }, [epg.data, queryClient]);
   // The state of a source and its problem class come with the sources; without them the table
   // still stands.
   const sources = useQuery(liveSourcesQuery);
@@ -133,6 +161,23 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
       await invalidateLiveTv(queryClient);
     },
   });
+
+  const refreshOne = useMutation({
+    mutationFn: (source: LiveEpgSource) => refreshLiveEpgSource(source.id),
+    onSuccess: async (_started, source) => {
+      onMessage(t('admin.tv.guide.refreshingOne', { name: source.name }));
+      await invalidateLiveTv(queryClient);
+    },
+    // A source removed or changed meanwhile: the list shows what the server has now.
+    onError: (error) => {
+      if (isGone(error)) void invalidateLiveTv(queryClient);
+    },
+  });
+  const refreshOneFailure = refreshOne.error
+    ? isGone(refreshOne.error)
+      ? t('admin.tv.guide.refreshOneGone', { name: refreshOne.variables?.name ?? '' })
+      : problemMessage(t, refreshOne.error)
+    : null;
 
   const decide = useMutation({
     mutationFn: ({ suggestion, target }: Decision) =>
@@ -176,11 +221,19 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
         })
       : t('liveTv.noInfo');
 
+  // Every column has a length: on a narrow screen the table scrolls sideways in its frame
+  // instead of squeezing the name to a letter per line (DataTable, `layout="fixed"`).
   const sourceColumns: DataColumn<LiveEpgSource>[] = [
-    { key: 'name', header: t('admin.tv.columns.name'), rowHeader: true, cell: (row) => row.name },
+    {
+      key: 'name',
+      width: '12rem',
+      header: t('admin.tv.columns.name'),
+      rowHeader: true,
+      cell: (row) => row.name,
+    },
     {
       key: 'origin',
-      width: '26%',
+      width: '14rem',
       header: t('admin.tv.guide.columns.origin'),
       cell: (row) => {
         const parent = row.derivedFrom !== undefined ? sourceById.get(row.derivedFrom) : undefined;
@@ -219,6 +272,7 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
         const failure = row.lastFetch?.result === 'failed' ? row.lastFetch.problem : undefined;
         return (
           <span className={styles.state}>
+            {row.load && <Chip tone="info">{t(`admin.tv.guide.load.${row.load}`)}</Chip>}
             {row.lastFetch ? (
               <>
                 <Chip tone={fetchTone[row.lastFetch.result]}>
@@ -236,6 +290,28 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
           </span>
         );
       },
+    },
+    {
+      key: 'actions',
+      width: '8rem',
+      header: t('admin.tv.columns.actions'),
+      hideHeader: true,
+      align: 'end',
+      // While a load of this source waits or runs, the button keeps its place and the focus but
+      // takes no press (the server would queue nothing anyway).
+      cell: (row) => (
+        <AriaButton
+          variant="ghost"
+          size="sm"
+          aria-label={t('admin.tv.guide.refreshOneLabel', { name: row.name })}
+          isPending={
+            row.load !== undefined || (refreshOne.isPending && refreshOne.variables.id === row.id)
+          }
+          onPress={() => refreshOne.mutate(row)}
+        >
+          {t('admin.tv.guide.refreshOne')}
+        </AriaButton>
+      ),
     },
   ];
 
@@ -380,6 +456,7 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
         ]}
       />
       {refresh.error && <Notice tone="danger">{problemMessage(t, refresh.error)}</Notice>}
+      {refreshOneFailure && <Notice tone="danger">{refreshOneFailure}</Notice>}
       {decide.error && <Notice tone="danger">{problemMessage(t, decide.error)}</Notice>}
 
       <BandPanel title={t('admin.tv.guide.sources')} icon="list">
