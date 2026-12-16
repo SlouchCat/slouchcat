@@ -180,7 +180,9 @@ nichts anderes in einem eigenen Ordner.
 - **«Nicht brauchbar»:** Besteht der Ordner die Prüfung beim Start oder vor einer Pause nicht, zeigt die
   Verwaltung beim Pause-Speicher diesen Zustand, und jede Pause antwortet 409 `live_pause_unavailable` mit
   `reason: unusable`. Den Grund nennt nur das Protokoll, Zeile `live pause store unusable`, Feld `problem`:
-  `relative`, `config`, `library`, `create` oder `writable`. Ordner oder Variable richten, Container neu starten.
+  `relative`, `config`, `library`, `create`, `writable` oder `shared`. `shared` heisst: Gruppe oder andere
+  dürfen im Ordner schreiben; der Server ändert die Rechte eines bestehenden Ordners nicht, er lehnt ihn ab
+  (`chmod 0700` oder `0750`). Ordner oder Variable richten, Container neu starten.
 
 ### Medien auf SMB-Freigaben (CIFS)
 

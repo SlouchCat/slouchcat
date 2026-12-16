@@ -390,7 +390,8 @@ services:
 SLOUCHCAT_LIVE_PAUSE_DIR=/live-pause
 ```
 
-Der Ordner auf dem Rechner muss dem Benutzer aus `PUID`/`PGID` gehören. Eine lokale, schnelle Platte ist am
+Der Ordner auf dem Rechner muss dem Benutzer aus `PUID`/`PGID` gehören, und Gruppe und andere dürfen darin
+nicht schreiben (etwa `chmod 0700`); sonst lehnt der Server ihn als «nicht brauchbar» ab. Eine lokale, schnelle Platte ist am
 besten: Je Pause schreibt der Server die Datenrate des Senders, beim Fortsetzen liest er ebenso viel. Ist der
 Ordner zu langsam, meldet die Pause früh «Pause-Speicher voll».
 
