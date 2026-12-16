@@ -3,7 +3,8 @@ import { getRouteApi } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { codeMessage } from '@/api/errors';
+import { isApiError } from '@/api/client';
+import { codeMessage, problemMessage } from '@/api/errors';
 import { paths, tvGroupOf, tvGroupSearch, type TvGroup } from '@/app/paths';
 import { useRadio } from '@/app/radio/useRadio';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
@@ -476,8 +477,10 @@ export function LiveTvChannelPage() {
     : state.running.length > 0
       ? t('liveTv.slotsBusyWatch')
       : null;
-  const unknown = list.isSuccess && !known;
-  const listFailed = list.isError;
+  // The list answers whether TV is allowed (rule 12): 404 reads «nicht erlaubt», as an unknown
+  // channel does; any other failure (the net, a 5xx) says what happened and offers «Nochmals».
+  const unknown = (list.isSuccess && !known) || (list.isError && isApiError(list.error, 404));
+  const listFailed = list.isError && !unknown;
 
   return (
     // A tap or a pointer move shows the overlay; the keyboard has → and Tab for it.
@@ -510,8 +513,17 @@ export function LiveTvChannelPage() {
             <p className={styles.messageTitle}>{t('liveTv.notPlayableHere')}</p>
           )}
           <p className={state.error === 'notPlayable' ? styles.messageDetail : styles.messageTitle}>
-            {unknown || listFailed ? t('liveTv.notAllowed') : message}
+            {unknown
+              ? t('liveTv.notAllowed')
+              : listFailed
+                ? problemMessage(t, list.error)
+                : message}
           </p>
+          {listFailed && (
+            <Button icon="refresh" onPress={() => void list.refetch()}>
+              {t('liveTv.retry')}
+            </Button>
+          )}
           {state.running.length > 0 && (state.error === null || state.error === 'slotsBusy') && (
             <ul className={styles.running}>
               {state.running.map((ref) => (
