@@ -314,6 +314,7 @@ func TestMulticastSilenceSaysWhatArrived(t *testing.T) {
 		for range multicastQueue + 3 { // nobody reads: the queue fills, the last three are dropped
 			c.in <- []byte("x")
 		}
+		synctest.Wait() // the receiver has queued or dropped every datagram before the first read frees a place
 		if se := read(t, s); se.Datagrams != multicastQueue+3 || se.Foreign != multicastQueue || se.ForeignType != -1 || se.QueueDropped != 3 {
 			t.Fatalf("full queue: %+v", *se)
 		}
