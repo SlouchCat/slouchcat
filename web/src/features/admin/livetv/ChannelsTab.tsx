@@ -26,6 +26,7 @@ import {
   liveSourcesQuery,
   liveTvKeys,
   updateLiveChannel,
+  liveChannelsFailure,
   updateLiveChannels,
   type LiveAdminChannel,
   type LiveAdminGroup,
@@ -53,13 +54,15 @@ type Filter = (typeof FILTERS)[number];
  * reason whatever code the field carries (the contract says `keep_warm_exceeds_slots`).
  */
 function switchFailure(t: TFunction, error: unknown): string {
-  const keepWarm =
-    isApiError(error) &&
-    (error.code === 'keep_warm_exceeds_slots' ||
-      (error.problem?.errors ?? []).some((entry) => entry.field === 'keepWarm'));
-  return keepWarm
-    ? t('admin.tv.channels.errors.keep_warm_exceeds_slots')
-    : firstErrorMessage(t, error);
+  return liveChannelsFailure(t, error, (cause) => {
+    const keepWarm =
+      isApiError(cause) &&
+      (cause.code === 'keep_warm_exceeds_slots' ||
+        (cause.problem?.errors ?? []).some((entry) => entry.field === 'keepWarm'));
+    return keepWarm
+      ? t('admin.tv.channels.errors.keep_warm_exceeds_slots')
+      : firstErrorMessage(t, cause);
+  });
 }
 
 /** A change of several channels at once. */
@@ -177,6 +180,8 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
       setSelected(new Set());
       await refresh();
     },
+    // Parts stored before a refusal show at once (updateLiveChannels).
+    onError: () => queryClient.invalidateQueries({ queryKey: liveTvKeys.all }),
   });
   const check = useMutation({
     mutationFn: (channel: LiveAdminChannel) => checkLiveChannel(channel.id),
