@@ -23,6 +23,16 @@ const (
 	keepAliveEvery = time.Second
 	// coldStartWait bounds the wait of a new viewer for a start point.
 	coldStartWait = 10 * time.Second
+	// startWaitMax bounds the wait of a new viewer for a start point when its reception first waits
+	// for the lock time of its login (startWait): 1 s under the read deadline of the devices (15 s,
+	// 5.7), so the answer reaches the device before it gives up. The browser waits 25 s for its
+	// playlist, of which the first segment may take coldStartWait: the same 15 s are left.
+	startWaitMax = 14 * time.Second
+	// lockStartHTTP is the longest cold start of an HTTP source after its connection opened (6.2:
+	// 0.8 to 2.5 s). A lock time that leaves less than this within startWaitMax is answered at once
+	// with «Empfangsplätze belegt»: a connection that opened only for the device to give up would
+	// start the lock anew.
+	lockStartHTTP = 2500 * time.Millisecond
 )
 
 // Errors that end a viewer.
@@ -55,16 +65,23 @@ type viewer struct {
 	byServer bool // the server ended the fetch (generation, overrun): the device comes back at once
 	oldest   bool // start at the oldest access point (the input of a conversion, 5.5), not the youngest
 	release  func(byServer bool)
+	// wait bounds the first waitStart instead of coldStartWait when it is not 0 (startWait: the
+	// lock time of the login comes on top).
+	wait time.Duration
 }
 
-// waitStart waits until the ring holds a start point, at most coldStartWait. Until then the viewer
-// follows new generations. It returns errNoSignal when the time runs out, the reception's error
-// when it ended.
+// waitStart waits until the ring holds a start point, at most coldStartWait (or wait). Until then
+// the viewer follows new generations. It returns errNoSignal when the time runs out, the
+// reception's error when it ended.
 func (v *viewer) waitStart(ctx context.Context) error {
 	if v.started {
 		return nil
 	}
-	t := time.NewTimer(coldStartWait)
+	budget := coldStartWait
+	if v.wait > 0 {
+		budget = v.wait
+	}
+	t := time.NewTimer(budget)
 	defer t.Stop()
 	for {
 		v.r.mu.RLock()

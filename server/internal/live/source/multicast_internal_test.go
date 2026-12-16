@@ -406,3 +406,33 @@ func TestMulticastLoopback(t *testing.T) {
 		t.Error("payload differs")
 	}
 }
+
+// TestMulticastReadTakesWaitingDatagrams: one Read returns the payload of every datagram that waits
+// (as far as the buffer holds), so the reception wakes once for them, not once per datagram.
+func TestMulticastReadTakesWaitingDatagrams(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := newFakeConn()
+		s, err := fakeMulticast(c).Open(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = s.Close() }()
+		for cc := range uint8(3) {
+			c.in <- tsPacket(256, cc)
+		}
+		synctest.Wait()
+		buf := make([]byte, 64<<10)
+		if n, err := s.Read(buf); err != nil || n != 3*188 {
+			t.Fatalf("Read = %d, %v; want the three waiting datagrams", n, err)
+		}
+		c.in <- slices.Concat(tsPacket(256, 3), tsPacket(256, 4))
+		c.in <- tsPacket(256, 5)
+		synctest.Wait()
+		if n, _ := s.Read(buf[:188]); n != 188 { // a short buffer keeps the rest for the next Read
+			t.Fatalf("short Read = %d", n)
+		}
+		if n, _ := s.Read(buf); n != 2*188 || buf[4] != 4 || buf[188+4] != 5 {
+			t.Fatalf("Read after a short one = %d bytes", n)
+		}
+	})
+}

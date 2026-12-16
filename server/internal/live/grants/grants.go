@@ -466,7 +466,8 @@ func (s *Set) Match(scheme string, ip netip.Addr, port uint16, path string) Verd
 }
 
 // pathMatches: grant is the exact path, or a folder (ending in "/") of which path is a file
-// directly inside, never "." or "..".
+// directly inside, never "." and never a name another server could read as a dot segment: one
+// that starts with ".." ("..;" for a servlet container) or holds a backslash ("..\" on Windows).
 func pathMatches(grant, path string) bool {
 	if grant == path {
 		return true
@@ -475,7 +476,7 @@ func pathMatches(grant, path string) bool {
 		return false
 	}
 	rest := path[len(grant):]
-	return rest != "" && rest != "." && rest != ".." && !strings.Contains(rest, "/")
+	return rest != "" && rest != "." && !strings.HasPrefix(rest, "..") && !strings.ContainsAny(rest, `/\`)
 }
 
 // targetKey carries the URL of the request a connection is dialled for.

@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -295,7 +296,7 @@ func (s *Service) SetPause(ctx context.Context, r *http.Request, session model.S
 				live.End = l.end
 				return live, nil
 			}
-			if p, err = s.newPause(ctx, session, pk, ch, f, b, s.awayAtAdmission(r)); err != nil {
+			if p, err = s.newPause(ctx, session, pk, ch, f, b, s.deviceAt(r)); err != nil {
 				return model.LivePause{}, err
 			}
 		} else {
@@ -328,7 +329,7 @@ func (s *Service) kickFetch(pk playerKey, channelID int64) {
 // newPause starts a pause: the checks of D12 and D13, the spool, then the tap. An app's fetch
 // starts its tap itself at its last position sent (the handover); the browser's tap starts here,
 // after its last segment delivered.
-func (s *Service) newPause(ctx context.Context, session model.Session, pk playerKey, ch *channel, f *appFetch, b *browser, away bool) (*livePause, error) {
+func (s *Service) newPause(ctx context.Context, session model.Session, pk playerKey, ch *channel, f *appFetch, b *browser, device netip.Addr) (*livePause, error) {
 	s.pmu.Lock()
 	most := s.pauseMax
 	s.pmu.Unlock()
@@ -363,7 +364,7 @@ func (s *Service) newPause(ctx context.Context, session model.Session, pk player
 	p := &livePause{key: pk, sp: sp, max: most, b: b, gone: make(chan struct{}), started: make(chan struct{}),
 		deleted: make(chan struct{}), state: model.LivePausePaused, beat: now, grown: make(chan struct{}),
 		tapWall: now, rIdx: 0, rOff: -1, sent: -1,
-		who: watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, player: pk, away: away}}
+		who: watcher{sessionID: session.ID, accountID: session.Account.ID, profile: session.Profile, channelID: ch.id, player: pk, device: device}}
 	s.pmu.Lock()
 	if cur := s.pauses[pk]; cur != nil || s.accountPausesLocked(session.Account.ID) >= pauseAccountMax || s.pauseStopped {
 		s.pmu.Unlock()
@@ -888,7 +889,7 @@ func (s *Service) readSpool(p *livePause, rd *pauseReader, buf []byte) (int, tim
 		p.sp.DropFront(idx) // the access point before the position stays for D5 (keepFrom)
 		return 0, 0, nil
 	}
-	now := time.Now()
+	now := s.now()
 	if !rd.anchored {
 		// The pace runs from where the device played last, not from what it got ahead (D4).
 		p.mu.Lock()
@@ -1226,7 +1227,7 @@ func (s *Service) pauseSegment(w http.ResponseWriter, p *livePause, n int64) (bo
 	}
 	last := p.end != "" && e.Index == ents[len(ents)-1].Index
 	p.mu.Unlock()
-	p.sp.DropFront(e.Index) // what came before was delivered
+	p.sp.DropFront(e.Index - 1) // what came before was delivered; the one before stays for a step back
 	writeSegment(w, data)
 	if last {
 		s.endPause(p, pauseEndPlayed)

@@ -475,3 +475,21 @@ func TestFrom(t *testing.T) {
 		}
 	})
 }
+
+// TestInputEnded: an input that ended for good ends the conversion with ErrInputEnded at once:
+// no process starts and no crash is counted.
+func TestInputEnded(t *testing.T) {
+	starts := 0
+	c := New(func(context.Context) (Process, error) {
+		starts++
+		return newFakeProc(), nil
+	}, func(context.Context) (io.ReadCloser, error) { return nil, ErrInputEnded }, nil)
+	c.Start()
+	<-c.Done()
+	if err := c.Err(); !errors.Is(err, ErrInputEnded) || starts != 0 {
+		t.Fatalf("ended with %v after %d starts", err, starts)
+	}
+	if _, err := c.OpenTS(t.Context()); !errors.Is(err, ErrInputEnded) {
+		t.Fatalf("OpenTS: %v", err)
+	}
+}

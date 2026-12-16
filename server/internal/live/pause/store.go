@@ -78,7 +78,8 @@ type Config struct {
 	Budget int64
 	// Now is the clock of Stats.FullSince; nil = time.Now.
 	Now func() time.Time
-	// Log receives the state and counts, never a path; nil = slog.Default().
+	// Log receives the state and counts, never a path; nil logs nothing (the default logger of
+	// slog would bypass the redaction handler, rule 10).
 	Log *slog.Logger
 }
 
@@ -123,7 +124,7 @@ func Open(cfg Config, roots []string) *Store {
 		s.now = time.Now
 	}
 	if s.log == nil {
-		s.log = slog.Default()
+		s.log = slog.New(slog.DiscardHandler)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

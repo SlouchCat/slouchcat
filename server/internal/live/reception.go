@@ -162,6 +162,9 @@ type reception struct {
 	// loss is what the reception lost over all its connections, for the line «live reception
 	// ended»; it belongs to the reception's goroutine.
 	loss losses
+	// opened is set once a connection of the reception opened (read by the admission of a viewer,
+	// startWait: before it the reception may still wait for the lock time of its login).
+	opened atomic.Bool
 }
 
 // losses are the losses of a reception: gaps of the video PID seen by the checker, access points
@@ -219,16 +222,17 @@ func prepare(sl *slots, key loginKey, p purpose, src receiver, open opener, sc *
 	}
 	if open == nil {
 		if src == nil {
-			sl.release(key)
+			sl.release(key, false)
 			return nil, errNoReceiver
 		}
 		open = src.Open
 	}
-	return newReception(gated(sl, key, open), log, sc.text, func(pr problem) {
+	var opened atomic.Bool
+	return newReception(gated(sl, key, open, &opened), log, sc.text, func(pr problem) {
 		if src != nil {
 			src.CloseIdle()
 		}
-		sl.release(key)
+		sl.release(key, opened.Load())
 		if onEnd != nil {
 			onEnd(pr)
 		}
@@ -236,14 +240,18 @@ func prepare(sl *slots, key loginKey, p purpose, src receiver, open opener, sc *
 }
 
 // gated sets every connection of open up through the queue and the lock time of its login, and
-// tells the login when the provider refused one for its limit.
-func gated(sl *slots, key loginKey, open opener) opener {
+// tells the login when the provider refused one for its limit. opened, if not nil, is set once a
+// connection opened: the slot then gives the lock time a new start when it is given back.
+func gated(sl *slots, key loginKey, open opener, opened *atomic.Bool) opener {
 	return func(ctx context.Context) (io.ReadCloser, error) {
 		done, err := sl.setup(ctx, key)
 		if err != nil {
 			return nil, err
 		}
 		body, err := open(ctx)
+		if err == nil && opened != nil {
+			opened.Store(true)
+		}
 		done(limitRefusal(err))
 		return body, err
 	}
@@ -295,7 +303,7 @@ func (rc *reception) attachFeed() (*viewer, bool) {
 	if rc.viewers == rc.feeds && rc.idleSince.IsZero() {
 		rc.idleSince = time.Now()
 	}
-	rc.stopRejoinLocked()
+	// A running linger goes on: a conversion keeps no reception warm beyond it (7.2).
 	return &viewer{r: rc.ring, release: rc.detachFeed}, true
 }
 
@@ -316,11 +324,10 @@ func (rc *reception) drop(byServer, feed bool) {
 	case idle:
 		rc.idleLocked(byServer)
 	case !feed && rc.viewers == rc.feeds && !rc.ending:
-		// Only conversions read it on: it runs on for them but is without a viewer from now (7.2).
+		// Only conversions read it on: it is without a viewer from now, and its linger starts now
+		// (7.2), not again when the conversions went.
 		idle = true
-		if rc.idleSince.IsZero() {
-			rc.idleSince = time.Now()
-		}
+		rc.idleLocked(byServer)
 	}
 	onIdle := rc.onIdle
 	rc.mu.Unlock()
@@ -380,13 +387,17 @@ func (rc *reception) setKept(on bool) {
 
 // idleLocked decides what a reception without a viewer does (7.2): kept warm or held by a
 // neighbour it runs on; otherwise it lingers for linger (after a fetch the server ended at least
-// rejoinWait, so the device can come back) and then ends, or it ends at once.
+// rejoinWait, so the device can come back) and then ends, or it ends at once. The inputs of
+// conversions (attachFeed) do not hold it beyond the linger.
 func (rc *reception) idleLocked(byServer bool) {
 	if rc.idleSince.IsZero() {
 		rc.idleSince = time.Now()
 	}
 	if rc.kept || rc.holds > 0 {
 		return
+	}
+	if rc.rejoin != nil {
+		return // the linger runs since the last viewer left; only conversions read on meanwhile
 	}
 	wait := rc.linger
 	if byServer {
@@ -400,7 +411,7 @@ func (rc *reception) idleLocked(byServer bool) {
 	rc.rejoin = time.AfterFunc(wait, func() {
 		rc.mu.Lock()
 		defer rc.mu.Unlock()
-		if rc.viewers == 0 && rc.holds == 0 && !rc.kept {
+		if rc.viewers == rc.feeds && rc.holds == 0 && !rc.kept {
 			rc.stopLocked(endIdle)
 		}
 	})
@@ -587,9 +598,11 @@ func (rc *reception) loop() error {
 	for {
 		body, err := rc.open(rc.ctx)
 		if err == nil {
+			rc.opened.Store(true)
 			rc.joinGroup()
 		}
-		if rc.ctx.Err() != nil || errors.Is(err, source.ErrClosed) {
+		// A conversion whose original reception ended ends as stopped (compat.ErrInputEnded).
+		if rc.ctx.Err() != nil || errors.Is(err, source.ErrClosed) || errors.Is(err, compat.ErrInputEnded) {
 			if err == nil {
 				_ = body.Close()
 			}
@@ -603,6 +616,7 @@ func (rc *reception) loop() error {
 			continue
 		}
 		if err == nil {
+			refusals = 0 // two refusals in a row end the reception, not two over its whole life
 			if connected {
 				rc.newGeneration() // a new connection is a new generation (5.7)
 			}
@@ -614,7 +628,7 @@ func (rc *reception) loop() error {
 			var started bool
 			started, err = rc.pump(body)
 			_ = body.Close()
-			if rc.ctx.Err() != nil {
+			if rc.ctx.Err() != nil || errors.Is(err, compat.ErrInputEnded) {
 				return errStopped
 			}
 			if started && time.Since(began) >= recoveredAfter {

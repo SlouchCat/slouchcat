@@ -128,7 +128,8 @@ func (p *LiveRepack) Close() error {
 	return p.closeErr
 }
 
-// liveTSReader reads the output pipe and closes it at its end.
+// liveTSReader reads the TS output pipe of a live ffmpeg (repack, conversion) and closes it at its
+// end.
 type liveTSReader struct {
 	f    *os.File
 	once sync.Once
@@ -139,7 +140,7 @@ func (r *liveTSReader) Read(b []byte) (int, error) {
 	if err != nil {
 		r.once.Do(func() { _ = r.f.Close() })
 		if !errors.Is(err, io.EOF) {
-			err = fmt.Errorf("ffmpeg live repack output: %w", err)
+			err = fmt.Errorf("ffmpeg live output: %w", err)
 		}
 	}
 	return n, err

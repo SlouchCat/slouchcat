@@ -365,3 +365,34 @@ func TestTransport(t *testing.T) {
 		t.Errorf("urls on the context: %v", rec.urls)
 	}
 }
+
+// TestPathMatches: a folder grant lets through only a file directly inside it. A rest that another
+// server could read as a dot segment (a backslash, a segment that starts with "..", such as the
+// decoded "/live/%2e%2e%5cadmin" or "/live/..;") is refused; its neighbours stay allowed.
+func TestPathMatches(t *testing.T) {
+	for _, tc := range []struct {
+		grant, path string
+		want        bool
+	}{
+		{"/live/index.m3u8", "/live/index.m3u8", true},
+		{"/live/", "/live/", true},
+		{"/live/", "/live/seg-1.ts", true},
+		{"/live/", "/live/a..b.ts", true},
+		{"/live/", "/live/.hidden", true},
+		{"/live/", "/live/a;b.ts", true},
+		{"/live/", "/live/sub/seg.ts", false},
+		{"/live/", "/live/.", false},
+		{"/live/", "/live/..", false},
+		{"/live/", `/live/..\admin`, false}, // /live/%2e%2e%5cadmin decoded
+		{"/live/", "/live/..;", false},
+		{"/live/", "/live/..;/admin", false},
+		{"/live/", "/live/...", false},
+		{"/live/", `/live/seg\1.ts`, false},
+		{"/live/", "/other/seg.ts", false},
+		{"/live/index.m3u8", "/live/index.m3u8x", false},
+	} {
+		if got := pathMatches(tc.grant, tc.path); got != tc.want {
+			t.Errorf("pathMatches(%q, %q) = %v, want %v", tc.grant, tc.path, got, tc.want)
+		}
+	}
+}

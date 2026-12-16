@@ -372,7 +372,8 @@ func (s *Service) stopConversionLocked(id int64) {
 
 // conversionInput opens the input of a conversion process: a viewer of the original reception
 // from the oldest entry point of its ring (5.5). It never starts a reception; without one the
-// process cannot start (and counts as a crash of the conversion).
+// conversion ends with compat.ErrInputEnded (its second reception ends as stopped, the source
+// keeps the problem of the original).
 func (s *Service) conversionInput(id int64) compat.Input {
 	return func(ctx context.Context) (io.ReadCloser, error) {
 		s.mu.Lock()
@@ -384,7 +385,7 @@ func (s *Service) conversionInput(id int64) compat.Input {
 		}
 		s.mu.Unlock()
 		if !ok {
-			return nil, errStopped
+			return nil, compat.ErrInputEnded
 		}
 		v.oldest = true
 		rctx, cancel := context.WithCancel(ctx)

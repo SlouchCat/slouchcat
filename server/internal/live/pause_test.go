@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -722,5 +723,144 @@ func TestPauseLostApp(t *testing.T) {
 			t.Fatalf("a pause on the new stream: %+v %v", p, err)
 		}
 		g.stop(t)
+	})
+}
+
+// TestPauseBrowserStepBack: in a pause of the browser a delivered segment keeps the one before it
+// in the store, so a player that skips back by a segment still gets it.
+func TestPauseBrowserStepBack(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		e := newPauseEnv(t, WithCompat(run.start))
+		e.setPauseMax(4 * time.Second)
+		viewer := viewerSession(1, 1, 10)
+		w, err := e.hlsCall(viewer, e.ch, "tab", "index.m3u8")
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := segLine.FindAllStringSubmatch(w.Body.String(), -1)
+		if _, err := e.hlsCall(viewer, e.ch, "tab", "seg/"+m[len(m)-1][1]); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.setPause(viewer, e.ch, "tab", model.LivePausePaused); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(6 * time.Second)
+		settle()
+		if _, err := e.setPause(viewer, e.ch, "tab", model.LivePausePlaying); err != nil {
+			t.Fatal(err)
+		}
+		w, err = e.hlsCall(viewer, e.ch, "tab", "index.m3u8")
+		if err != nil {
+			t.Fatal(err)
+		}
+		segs := segLine.FindAllStringSubmatch(w.Body.String(), -1)
+		if len(segs) < 3 {
+			t.Fatalf("%d segments in the pause", len(segs))
+		}
+		for _, n := range []string{segs[1][1], segs[0][1]} {
+			if w, err := e.hlsCall(viewer, e.ch, "tab", "seg/"+n); err != nil || !strings.HasPrefix(w.Body.String(), "moof-") {
+				t.Fatalf("segment %s after the one behind it: %v", n, err)
+			}
+		}
+	})
+}
+
+// TestPausePaceOnServiceClock (D4): the real-time pace of a stream behind live runs on the clock
+// of the service, like every other time of the pause: while that clock stands, nothing beyond
+// the lead is sent.
+func TestPausePaceOnServiceClock(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		dir := filepath.Join(t.TempDir(), "live-pause")
+		st := pause.Open(pause.Config{Dir: dir, ConfigDir: filepath.Join(t.TempDir(), "config"), Budget: 1 << 30, Log: discardLog()}, nil)
+		t.Cleanup(func() { _ = st.Close() })
+		e := newEnv(t, false, WithPauseStore(st, nil))
+		var stand atomic.Pointer[time.Time]
+		e.s.now = func() time.Time {
+			if at := stand.Load(); at != nil {
+				return *at
+			}
+			return time.Now()
+		}
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 3, 2, 1)[0]
+		viewer := viewerSession(1, 1, 10)
+		f := e.fetch(viewer, ch, playerHeader, "phone")
+		f.waitData(t)
+		if _, err := e.setPause(viewer, ch, "phone", model.LivePausePaused); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(10 * time.Second)
+		if _, err := e.setPause(viewer, ch, "phone", model.LivePausePlaying); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(time.Second)
+		settle()
+		at := time.Now()
+		stand.Store(&at)
+		time.Sleep(pauseLead + time.Second) // the lead is used up
+		settle()
+		before := len(esPackets(t, f.d.bytes()))
+		time.Sleep(5 * time.Second)
+		settle()
+		if after := len(esPackets(t, f.d.bytes())); after != before {
+			t.Fatalf("%d packets of the stream while the clock of the service stood", after-before)
+		}
+		f.stop(t)
+	})
+}
+
+// TestStopEndsPauses (D7): Stop with running pauses of the app and of the browser ends their taps,
+// their streams and their receptions, and removes every pause folder before it returns.
+func TestStopEndsPauses(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		run := &fakeRunner{}
+		e := newPauseEnv(t, WithCompat(run.start))
+		viewer := viewerSession(1, 1, 10)
+		f := e.fetch(viewer, e.ch, playerHeader, "phone")
+		f.waitData(t)
+		if _, err := e.setPause(viewer, e.ch, "phone", model.LivePausePaused); err != nil {
+			t.Fatal(err)
+		}
+		browser := viewerSession(2, 2, 20)
+		if _, err := e.hlsCall(browser, e.ch, "tab", "index.m3u8"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.setPause(browser, e.ch, "tab", model.LivePausePaused); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Second)
+		settle()
+		var taps []chan struct{}
+		e.s.pmu.Lock()
+		for _, p := range e.s.pauses {
+			p.mu.Lock()
+			if p.tapping {
+				taps = append(taps, p.tapDone)
+			}
+			p.mu.Unlock()
+		}
+		e.s.pmu.Unlock()
+		if len(taps) != 2 || len(e.spools()) != 2 {
+			t.Fatalf("%d taps, pause folders %v", len(taps), e.spools())
+		}
+		e.s.Stop()
+		if got := e.spools(); len(got) != 0 {
+			t.Fatalf("pause folders after Stop: %v", got)
+		}
+		for _, done := range taps {
+			select {
+			case <-done:
+			default:
+				t.Fatal("a tap runs after Stop")
+			}
+		}
+		if err := <-f.done; err != nil {
+			t.Fatalf("the paused fetch: %v", err)
+		}
+		if n := e.receptions(); n != 0 || e.st.Usage().Active != 0 {
+			t.Fatalf("%d receptions and %d spools after Stop", n, e.st.Usage().Active)
+		}
 	})
 }

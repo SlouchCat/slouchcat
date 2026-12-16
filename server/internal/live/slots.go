@@ -44,6 +44,7 @@ type slots struct {
 	started time.Time
 	// learned, if not nil, stores a lock time the login learned (in the sources of the login).
 	learned func(key loginKey, lock time.Duration)
+	storeMu sync.Mutex // one store of a learned lock at a time (store)
 
 	mu     sync.Mutex
 	logins map[loginKey]*loginSlots
@@ -138,8 +139,11 @@ func (s *slots) boundUseLocked(k loginKey) int {
 	return n
 }
 
-// release gives a slot of the login back.
-func (s *slots) release(k loginKey) {
+// release gives a slot of the login back. opened tells that the slot had an open connection to the
+// provider: only then does the lock time run from now. A slot whose setup never got a connection
+// (a viewer that left while it waited for the lock) leaves the lock where it was, or every retry
+// inside the lock would push it on and the channel would never start.
+func (s *slots) release(k loginKey, opened bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	l := s.logins[k]
@@ -147,7 +151,21 @@ func (s *slots) release(k loginKey) {
 		return
 	}
 	l.inUse--
-	l.lastFree = time.Now()
+	if opened {
+		l.lastFree = time.Now()
+	}
+}
+
+// lockLeft returns how long the next connection of a limited login still waits for the lock time
+// after its last closed connection; 0 for a login without a limit or without a lock.
+func (s *slots) lockLeft(k loginKey) time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l := s.logins[k]
+	if l == nil || !l.limited {
+		return 0
+	}
+	return max(0, time.Until(l.lastFree.Add(l.lock)))
 }
 
 // setup waits until the connection of a limited login may be set up: the setups before it in the
@@ -206,16 +224,20 @@ func (s *slots) setup(ctx context.Context, k loginKey) (func(refusedByLimit bool
 	}
 	return func(refusedByLimit bool) {
 		if refusedByLimit {
-			s.learn(k, l)
+			s.learn(l)
 		}
 		leave()
+		if refusedByLimit {
+			s.store(k) // after leave: the queue does not wait for the database
+		}
 	}, nil
 }
 
 // learn doubles the lock time of a login after a refusal for its limit (first lockFirst, at most
-// lockMax) and stores it.
-func (s *slots) learn(k loginKey, l *loginSlots) {
+// lockMax); the next setup waits for it from now.
+func (s *slots) learn(l *loginSlots) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	switch {
 	case l.lock <= 0:
 		l.lock = lockFirst
@@ -223,11 +245,17 @@ func (s *slots) learn(k loginKey, l *loginSlots) {
 		l.lock = min(2*l.lock, lockMax)
 	}
 	l.lastFree = time.Now()
-	lock, learned := l.lock, s.learned
-	s.mu.Unlock()
-	if learned != nil {
-		learned(k, lock)
+}
+
+// store hands the current lock time of a login to learned. Stores run one at a time and each
+// hands the value of its moment, so the last one stored is the current one.
+func (s *slots) store(k loginKey) {
+	if s.learned == nil {
+		return
 	}
+	s.storeMu.Lock()
+	defer s.storeMu.Unlock()
+	s.learned(k, s.lockOf(k))
 }
 
 // inUse returns the slots taken in total.

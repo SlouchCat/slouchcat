@@ -312,3 +312,26 @@ func readAll(t *testing.T, sp *Spool, index int64) []byte {
 	}
 	return b
 }
+
+// Rule 10: without a logger the store logs nothing, never past the redaction handler through the
+// default logger of slog.
+func TestOpenWithoutLogger(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(w, nil)))
+	base := t.TempDir()
+	config := filepath.Join(base, "config")
+	s := Open(Config{Dir: filepath.Join(config, "pause"), ConfigDir: config, Budget: testBudget}, nil) // unusable: inside the config folder
+	slog.SetDefault(prev)
+	_ = w.Close()
+	_ = s.Close()
+	if s.Usage().State != StateUnusable {
+		t.Fatalf("state %q", s.Usage().State)
+	}
+	if out, _ := io.ReadAll(r); len(out) != 0 {
+		t.Fatalf("logged through the default logger: %s", out)
+	}
+}

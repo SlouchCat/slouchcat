@@ -583,3 +583,23 @@ func firstVideoFrame(t *testing.T, r Runner, data []byte) string {
 	}
 	return strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0])
 }
+
+// TestLiveCompatTSOutlivesClose: Close waits for ffmpeg, and what ffmpeg wrote last to its TS
+// output is still read afterwards (compat drains the output while it closes the process).
+func TestLiveCompatTSOutlivesClose(t *testing.T) {
+	r := fakeFFmpeg(t, "read line\ncat\n")
+	c, err := r.StartLiveCompat(context.Background(), LiveCompatInput{Video: "h264"}, t.TempDir(), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Write([]byte("go\nthe-last-packets")); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	b, err := io.ReadAll(c.TS())
+	if err != nil || string(b) != "the-last-packets" {
+		t.Fatalf("TS output after Close: %q, %v", b, err)
+	}
+}

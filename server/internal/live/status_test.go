@@ -157,6 +157,9 @@ func TestStatusViewerLogoAndNow(t *testing.T) {
 			ch[0]: {running, {Title: "Wetter", Start: running.End, End: running.End.Add(5 * time.Minute)}},
 			ch[2]: {{Title: "Später", Start: now.Add(time.Hour), End: now.Add(2 * time.Hour)}}, // nothing runs now
 		}
+		// The service loop reads the table once when it starts and then only every nowNextEvery:
+		// its first read must be done, or it overwrites the table set here.
+		synctest.Wait()
 		e.s.nowNext.Store(&table)
 
 		var fs []*fetch
