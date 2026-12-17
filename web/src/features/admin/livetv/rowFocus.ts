@@ -1,3 +1,4 @@
+import { focusLost } from '@/ui/aria';
 import { windowCovers } from '@/ui';
 
 // Where the focus goes when the bulk bar takes its control away («Auswahl aufheben», a finished
@@ -51,4 +52,82 @@ export function focusRowInView(
   if (!control) return false;
   control.focus({ preventScroll: true });
   return true;
+}
+
+/**
+ * Gives the focus, never with a scroll, to a row in view (`focusRowInView`, the acted rows
+ * first); else to the list's Tab stop, also outside the window; only when the list has no row at
+ * all, to `fallback` (the h1 or the search). Never the h1 or the search while the list has rows:
+ * focusing them scrolled the page to its top (QA D2, review of round 5).
+ */
+export function placeFocusInList(
+  list: HTMLElement | null,
+  fallback: HTMLElement | null,
+  prefer?: ReadonlySet<string>,
+): void {
+  if (focusRowInView(list, prefer)) return;
+  const rows = [...(list?.querySelectorAll<HTMLElement>(RECORD_ROWS) ?? [])];
+  const stop =
+    rows.map(controlOf).find((control) => control && control.getAttribute('tabindex') !== '-1') ??
+    (rows[0] ? controlOf(rows[0]) : null);
+  (stop ?? fallback)?.focus({ preventScroll: true });
+}
+
+/**
+ * `placeFocusInList` for a focus lost after an action in the list; nothing when the focus is not
+ * lost (another path placed it already, or the reader moved on).
+ */
+export function refocusAfterListAction(
+  list: HTMLElement | null,
+  fallback: HTMLElement | null,
+  prefer?: ReadonlySet<string>,
+): void {
+  if (focusLost()) placeFocusInList(list, fallback, prefer);
+}
+
+/**
+ * «Schliessen» of the dock's quiet line, never with a scroll: the focus goes back to `back`
+ * (where the reader worked before, e.g. a button of «Sender ordnen» below the list) while it is
+ * enabled and stands in the window; else to a row in view; else to the nearest control in view
+ * around `back` (a column of «Sender ordnen» when its button turned off); else as
+ * `placeFocusInList`. Nothing when the focus is not lost.
+ */
+export function refocusAfterClose(
+  back: HTMLElement | null,
+  list: HTMLElement | null,
+  fallback: HTMLElement | null,
+): void {
+  if (!focusLost()) return;
+  if (back?.isConnected && !back.matches(':disabled') && inWindow(back)) {
+    back.focus({ preventScroll: true });
+    if (document.activeElement === back) return;
+  }
+  if (focusRowInView(list)) return;
+  for (let node = back?.parentElement; node && node !== document.body; node = node.parentElement) {
+    const near = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].find(
+      (control) =>
+        !control.closest('[data-bulk-dock]') &&
+        control.getAttribute('tabindex') !== '-1' &&
+        inWindow(control),
+    );
+    if (near) {
+      near.focus({ preventScroll: true });
+      if (document.activeElement === near) return;
+    }
+  }
+  placeFocusInList(list, fallback);
+}
+
+const FOCUSABLE =
+  'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex]';
+
+/** Whole in the window between the header and what covers the bottom. */
+function inWindow(element: HTMLElement): boolean {
+  const cover = windowCovers();
+  const box = element.getBoundingClientRect();
+  return (
+    box.height > 0 &&
+    box.top >= cover.top - 1 &&
+    box.bottom <= window.innerHeight - cover.bottom + 1
+  );
 }

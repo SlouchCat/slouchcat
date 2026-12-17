@@ -153,6 +153,47 @@ describe('arranging channels in groups (concept 31 package 12)', () => {
     expect(within(column).getByRole('button', { name: 'Nach unten' })).toBeDisabled();
   });
 
+  it('says its result above the bar while groups of the list stay selected', async () => {
+    const { routes } = server();
+    mockApi(routes);
+    renderApp('/admin/tv?tab=gruppen&links=4&rechts=7');
+    const user = userEvent.setup();
+    await screen.findByRole('grid', { name: 'Sender in Sport' });
+    await waitFor(() => expect(rows('Sender in Schweiz')).toHaveLength(3));
+    // A group of the list stands selected: the bar holds the place at the bottom.
+    await user.click(screen.getByRole('checkbox', { name: 'Schweiz auswählen' }));
+    const bar = screen.getByRole('region', { name: 'Aktionen für die ausgewählten Gruppen' });
+    await choose(user, 'Sender in Schweiz', ['SRF 1']);
+    const left = screen.getByRole('region', { name: 'Sender in Schweiz' });
+    await user.click(within(left).getByRole('button', { name: 'Nach rechts verschieben' }));
+    // The message is not lost: a line of the dock above the bar, in its status (said once).
+    const status = document.querySelector('[data-bulk-dock] p[role="status"]')!;
+    await waitFor(() => expect(status).toHaveTextContent('1 Sender nach Sport verschoben.'));
+    expect(screen.getAllByText('1 Sender nach Sport verschoben.')).toHaveLength(1);
+    expect(bar).toBeVisible();
+    expect(status.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // «Schliessen» of the line takes it away; the bar stays.
+    const line = status.parentElement as HTMLElement;
+    // The column's controls stand in the window, the group rows do not (the list is scrolled
+    // away): the focus goes back into the column, without a scroll, not to the search.
+    const box = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return left.contains(this) ? new DOMRect(0, 300, 200, 30) : new DOMRect();
+      });
+    await user.click(within(line).getByRole('button', { name: 'Schliessen' }));
+    expect(status).toHaveTextContent('');
+    expect(bar).toBeVisible();
+    await waitFor(() => expect(left).toContainElement(document.activeElement as HTMLElement));
+    box.mockRestore();
+    // Said again, the next change of the selection takes it away.
+    await choose(user, 'Sender in Schweiz', ['SRF zwei']);
+    await user.click(within(left).getByRole('button', { name: 'Nach rechts verschieben' }));
+    await waitFor(() => expect(status).toHaveTextContent('1 Sender nach Sport verschoben.'));
+    await user.click(screen.getByRole('checkbox', { name: 'Schweiz auswählen' }));
+    expect(status).toHaveTextContent('');
+  });
+
   it('moves, also adds and removes the selected channels between two groups', async () => {
     const { routes, members } = server();
     const { calls } = mockApi(routes);

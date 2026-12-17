@@ -28,8 +28,6 @@ import {
   TextField,
   type BulkAction,
   type SummaryChip,
-  focusLost,
-  focusTitleIfLost,
 } from '@/ui/aria';
 import { BulkGroupDialog } from './BulkGroupDialog';
 import { ChannelDialog } from './ChannelDialog';
@@ -55,7 +53,12 @@ import {
   type LiveAdminChannelSort,
   type LiveOutsideCount,
 } from './queries';
-import { chosenRowKeys, focusRowInView } from './rowFocus';
+import {
+  chosenRowKeys,
+  focusRowInView,
+  refocusAfterClose,
+  refocusAfterListAction,
+} from './rowFocus';
 import { listErrorText } from './listErrors';
 import { useSettledText } from './useSettledText';
 
@@ -157,16 +160,21 @@ export function ChannelsTab({ titleRef }: ChannelsTabProps) {
   // Leiste»). The newest line wins over «Die Auswahl ist aufgehoben …». It belongs to the
   // selection and the filter it was said with: the next change of either clears it, so no
   // sentence outlives its moment (the mockup: a short message, never a lasting notice).
+  // While rows stay chosen it stands above the bar: no message is lost. Each message has its own
+  // id, so the same text twice is said twice.
   const [said, setSaid] = useState<{
     text: string;
+    id: number;
     selection: unknown;
     filter: unknown;
   } | null>(null);
+  const sayings = useRef(0);
   const say = useCallback((text: string) => {
-    setSaid({ text, selection: 'next', filter: 'next' });
+    sayings.current += 1;
+    setSaid({ text, id: sayings.current, selection: 'next', filter: 'next' });
   }, []);
   // Said in the same render as the change it reports (the selection lifted): it takes that one.
-  if (said?.selection === 'next') setSaid({ text: said.text, selection, filter });
+  if (said?.selection === 'next') setSaid({ ...said, selection, filter });
   else if (said && (said.selection !== selection || said.filter !== filter)) setSaid(null);
   const result = said?.text ?? null;
   // What a press on the bar's links did, for screen readers (the bar shows it by its count); it
@@ -243,8 +251,14 @@ export function ChannelsTab({ titleRef }: ChannelsTabProps) {
   // The list's frame: when the bar takes its control away, the focus goes to a row in view
   // (rowFocus), not to the h1 at the top of the page.
   const listRef = useRef<HTMLDivElement>(null);
+  // A focus lost by an action in the list: a row, never the h1 while the list has rows.
+  const refocus = useCallback(
+    (prefer?: ReadonlySet<string>) =>
+      refocusAfterListAction(listRef.current, titleRef.current, prefer),
+    [titleRef],
+  );
   const work = useChannelBulk({
-    titleRef,
+    refocus,
     onMessage: say,
     sources: sourceList,
     selection,
@@ -253,10 +267,7 @@ export function ChannelsTab({ titleRef }: ChannelsTabProps) {
     facets: page?.facets,
     slots: list.slots,
     clearSelection: view.clear,
-    keepFocus: () => {
-      const acted = chosenRowKeys(listRef.current);
-      return () => focusRowInView(listRef.current, acted);
-    },
+    actedRows: () => chosenRowKeys(listRef.current),
   });
   const { dialog, setDialog, finished, doneText, refresh } = work;
 
@@ -529,14 +540,16 @@ export function ChannelsTab({ titleRef }: ChannelsTabProps) {
               until closed or the next change; outside the branches, so it stays (and is said)
               when the new filter has no hits or loads anew. */}
           <BulkDock
-            note={chosen === 0 ? (result ?? view.status) : undefined}
+            note={result ?? (chosen === 0 ? view.status : undefined)}
+            noteKey={said ? said.id : 'status'}
             closeLabel={t('common.close')}
-            onCloseNote={() => {
+            onCloseNote={(back) => {
               setSaid(null);
-              view.dismissInfo();
-              void afterRender().then(() => {
-                if (focusLost() && !focusRowInView(listRef.current)) focusTitleIfLost(titleRef);
-              });
+              // The bar's own line after a filter change stays while the bar stands.
+              if (chosen === 0) view.dismissInfo();
+              void afterRender().then(() =>
+                refocusAfterClose(back, listRef.current, titleRef.current),
+              );
             }}
           >
             {chosen > 0 && showList && (
@@ -573,9 +586,7 @@ export function ChannelsTab({ titleRef }: ChannelsTabProps) {
                   onPress: () => {
                     view.clear();
                     work.setRefusal(null);
-                    if (!focusRowInView(listRef.current)) {
-                      void afterRender().then(() => focusTitleIfLost(titleRef));
-                    }
+                    if (!focusRowInView(listRef.current)) void afterRender().then(() => refocus());
                     setPressed({
                       text: t('admin.tv.channelList.selection.clearedSaid'),
                       selection: 'next',

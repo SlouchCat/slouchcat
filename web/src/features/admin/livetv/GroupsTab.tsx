@@ -55,7 +55,7 @@ import {
 import { GroupColumns, type ColumnChoice } from './GroupColumns';
 import { DeleteGroupsDialog, GroupDialog, MoveGroupDialog } from './GroupDialog';
 import { listErrorText } from './listErrors';
-import { chosenRowKeys, focusRowInView } from './rowFocus';
+import { chosenRowKeys, placeFocusInList, refocusAfterClose } from './rowFocus';
 import { useSegmentsFit } from './useSegmentsFit';
 import own from './GroupsTab.module.css';
 import styles from './LiveTv.module.css';
@@ -166,12 +166,16 @@ export function GroupsTab({ titleRef }: GroupsTabProps) {
   // What was done here (groups hidden, a group moved, renamed, deleted, channels ordered) stands
   // as the quiet line at the bottom, in the place of the bulk bar, with «Schliessen»: nothing in
   // the list moves when it comes or goes (Marco's decision of 17 December 2026, «unten, am Platz
-  // der Leiste»). The newest line wins over the line of groups a filter dropped; a new selection
-  // or filter clears it.
-  const [result, setResult] = useState<string | null>(null);
+  // der Leiste»). The newest line wins over the line of groups a filter dropped; the next change
+  // of the selection or the filter clears it.
+  // While a selection stands it stands above the bar, so no message is lost; the bar's line of
+  // the dropped groups stays independent of it. Each message has its own id, so the same text
+  // twice («Die Reihenfolge … ist gespeichert.») is said twice.
+  const [said, setSaid] = useState<{ text: string; id: number; selection: unknown } | null>(null);
+  const sayings = useRef(0);
   const onMessage = useCallback((text: string) => {
-    setResult(text);
-    setDropped(0);
+    sayings.current += 1;
+    setSaid({ text, id: sayings.current, selection: 'next' });
   }, []);
   const [refusal, setRefusal] = useState<BulkRefusal | null>(null);
   const changeFilter = (next: GroupFilter) => {
@@ -185,14 +189,17 @@ export function GroupsTab({ titleRef }: GroupsTabProps) {
       setSelection(kept.selection);
       setDropped(kept.dropped);
     }
-    setResult(null);
+    setSaid(null);
     setFilter(next);
     setShown(GROUPS_WINDOW);
   };
   const chosen = list.filter((group) => isSelected(selection, group.id));
   const chosenCount = selectedCount(selection, list.length);
-  // A new selection takes the place of what was done (the bar stands there).
-  if (chosenCount > 0 && result !== null) setResult(null);
+  // Said in the same render as the change it reports (the selection lifted): it takes that one;
+  // the next change of the selection takes the line away.
+  if (said?.selection === 'next') setSaid({ ...said, selection });
+  else if (said && said.selection !== selection) setSaid(null);
+  const result = said?.text ?? null;
 
   // The rows drawn: a window that grows as its end comes near, or as a key goes past it.
   const [shown, setShown] = useState(GROUPS_WINDOW);
@@ -400,10 +407,12 @@ export function GroupsTab({ titleRef }: GroupsTabProps) {
 
   // The search field takes the focus when the bar of the selection goes with its control.
   const searchRef = useRef<HTMLInputElement>(null);
-  /** When the bar takes its control away: a row in view takes the focus, else the search. */
-  const focusInView = (acted?: ReadonlySet<string>) => {
-    if (!focusRowInView(table.current, acted)) searchRef.current?.focus();
-  };
+  /**
+   * When an action takes the focused control away: a row in view, the acted rows first, else the
+   * list's Tab stop; the search (or the h1) only when the list has no row (rowFocus).
+   */
+  const focusInView = (acted?: ReadonlySet<string>) =>
+    placeFocusInList(table.current, searchRef.current ?? titleRef.current, acted);
   // The rows a finished bulk action acted on: one of them takes the focus once the list is new
   // (the page stays where it is; the search at the top would scroll it there, QA D2).
   const acted = useRef<ReadonlySet<string> | null>(null);
@@ -767,14 +776,16 @@ export function GroupsTab({ titleRef }: GroupsTabProps) {
           them. Once nothing is chosen, the line of the groups that fell out of the selection
           stands in its place until closed or the next change. */}
       <BulkDock
-        note={chosenCount === 0 ? (result ?? droppedLine) : undefined}
+        note={result ?? (chosenCount === 0 ? droppedLine : undefined)}
+        noteKey={said ? said.id : 'dropped'}
         closeLabel={t('common.close')}
-        onCloseNote={() => {
-          setResult(null);
-          setDropped(0);
-          void afterRender().then(() => {
-            if (focusLost()) focusInView();
-          });
+        onCloseNote={(back) => {
+          setSaid(null);
+          // The bar's line of the dropped groups stays while the bar stands.
+          if (chosenCount === 0) setDropped(0);
+          void afterRender().then(() =>
+            refocusAfterClose(back, table.current, searchRef.current ?? titleRef.current),
+          );
         }}
       >
         {chosenCount > 0 && !groups.isPending && stored.length > 0 && (
@@ -872,8 +883,7 @@ export function GroupsTab({ titleRef }: GroupsTabProps) {
             void invalidateLiveTv(queryClient)
               .then(() => afterDialogsClosed())
               .then(() => {
-                if (searchRef.current) searchRef.current.focus();
-                else titleRef.current?.focus();
+                if (focusLost()) focusInView();
               });
           }}
         />

@@ -71,13 +71,23 @@ interface BulkDockProps {
   /** The BulkBar while rows are chosen; nothing otherwise. */
   children?: ReactNode;
   /**
-   * The quiet line once nothing is chosen («Die Auswahl … ist aufgehoben»), in the bar's place;
-   * it goes with the next change. Said politely: its status region is always there.
+   * The quiet line: what was done («2 Sender eingeschaltet.»), or once nothing is chosen «Die
+   * Auswahl … ist aufgehoben»; in the bar's place, above the bar while it stands. It goes with the
+   * next change. Said politely: its status region is always there.
    */
   note?: string;
+  /**
+   * The identity of the line: a new key draws the text anew, so the same text twice in a row is
+   * said and shown twice (as StatusRegion does).
+   */
+  noteKey?: string | number;
   /** «Schliessen» of the line (with `onCloseNote`); without, the line has no button. */
   closeLabel?: string;
-  onCloseNote?: () => void;
+  /**
+   * «Schliessen» pressed. `back` is the element that had the focus last outside the dock (where
+   * the reader worked before going to «Schliessen»), when it is still in the page.
+   */
+  onCloseNote?: (back: HTMLElement | null) => void;
 }
 
 /**
@@ -98,8 +108,10 @@ interface BulkDockProps {
  * the focus, or over the row a pointer just acted on (a click on a box), that row comes up above
  * it, as with the DraftBar: not the page itself, nothing in the bar, nothing in a dialog.
  */
-export function BulkDock({ children, note, closeLabel, onCloseNote }: BulkDockProps) {
+export function BulkDock({ children, note, noteKey, closeLabel, onCloseNote }: BulkDockProps) {
   const dockRef = useRef<HTMLDivElement>(null);
+  // The last element focused outside the dock: «Schliessen» gives it back the focus.
+  const lastOutside = useRef<HTMLElement | null>(null);
   const stackRef = useRef<HTMLDivElement>(null);
   const covers = Children.toArray(children).length > 0 || Boolean(note);
 
@@ -115,6 +127,11 @@ export function BulkDock({ children, note, closeLabel, onCloseNote }: BulkDockPr
     let pointed: Element | null = null;
     const onPointerDown = (event: PointerEvent) => {
       pointed = event.target instanceof Element ? event.target.closest('tr') : null;
+    };
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement && !dock.contains(event.target)) {
+        lastOutside.current = event.target;
+      }
     };
     const onKeyDown = () => {
       pointed = null;
@@ -170,7 +187,9 @@ export function BulkDock({ children, note, closeLabel, onCloseNote }: BulkDockPr
     window.addEventListener('resize', fit);
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown, true);
+    document.addEventListener('focusin', onFocusIn, true);
     return () => {
+      document.removeEventListener('focusin', onFocusIn, true);
       observer?.disconnect();
       window.removeEventListener('scroll', fit);
       window.removeEventListener('resize', fit);
@@ -188,18 +207,27 @@ export function BulkDock({ children, note, closeLabel, onCloseNote }: BulkDockPr
       data-bulk-cover={covers ? '' : undefined}
     >
       <div ref={stackRef} className={styles.stack}>
-        {children}
-        {/* The status is there before its line: a screen reader hears each new line once. */}
+        {/* The status is there before its line: a screen reader hears each new line once. With
+            the bar it stands above it, a line of the stack (a message is never lost while a
+            selection stands); without the bar it stands in the bar's place. */}
         <div className={note ? styles.quiet : styles.quietEmpty}>
           <p className={styles.quietText} role="status">
-            {note}
+            {note && <span key={noteKey}>{note}</span>}
           </p>
           {note && onCloseNote && closeLabel && (
-            <AriaButton variant="ghost" size="sm" onPress={onCloseNote}>
+            <AriaButton
+              variant="ghost"
+              size="sm"
+              onPress={() => {
+                const back = lastOutside.current;
+                onCloseNote(back?.isConnected ? back : null);
+              }}
+            >
               {closeLabel}
             </AriaButton>
           )}
         </div>
+        {children}
       </div>
     </div>
   );

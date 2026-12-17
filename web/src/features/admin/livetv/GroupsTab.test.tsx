@@ -350,6 +350,10 @@ describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
     const dock = status!.closest('[data-bulk-dock]') as HTMLElement;
     await user.click(within(dock).getByRole('button', { name: 'Schliessen' }));
     expect(status).toHaveTextContent('');
+    // The focus goes to the list (no row stands in jsdom's window: its Tab stop, without a
+    // scroll), never to the search or the h1 at the top of the page.
+    await waitFor(() => expect(document.activeElement?.closest('tbody')).not.toBeNull());
+    expect(table).toContainElement(document.activeElement as HTMLElement);
     expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
       ids: [2],
       hidden: false,

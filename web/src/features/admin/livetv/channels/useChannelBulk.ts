@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Selection } from '@/lib/selection';
-import { afterRender, focusLost, focusTitleIfLost } from '@/ui/aria';
+import { afterRender } from '@/ui/aria';
 import type { GroupShare } from '../BulkGroupDialog';
 import {
   invalidateLiveTv,
@@ -59,8 +59,11 @@ export interface RowChannel {
 }
 
 interface Options {
-  /** The page's h1: it takes the focus when its control went (a row left the list, ALL-2). */
-  titleRef: RefObject<HTMLHeadingElement | null>;
+  /**
+   * Places a focus lost by an action in the list, without a scroll: a row in view, the acted
+   * rows first (rowFocus `refocusAfterListAction`); never the h1 while the list has rows.
+   */
+  refocus: (prefer?: ReadonlySet<string>) => void;
   /** What was done, for the quiet line at the bottom (a polite status). */
   onMessage: (text: string) => void;
   sources: readonly LiveSource[];
@@ -73,15 +76,12 @@ interface Options {
   slots: readonly (LiveAdminChannel | undefined)[];
   /** Lifts the selection after a finished bulk action. */
   clearSelection: () => void;
-  /**
-   * Called before a finished bulk action lifts the selection: returns what gives the focus back
-   * once the lists are new (a row in view; false when there is none, then the h1 takes it).
-   */
-  keepFocus?: () => () => boolean;
+  /** The rows a bulk action acts on, read before the selection goes: they take the focus. */
+  actedRows?: () => ReadonlySet<string>;
 }
 
 export function useChannelBulk({
-  titleRef,
+  refocus,
   onMessage,
   sources,
   selection,
@@ -90,7 +90,7 @@ export function useChannelBulk({
   facets,
   slots,
   clearSelection,
-  keepFocus,
+  actedRows,
 }: Options) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -113,18 +113,18 @@ export function useChannelBulk({
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [rowRefusal, setRowRefusal] = useState<RowRefusal | null>(null);
 
-  // After a change: the lists anew, and the focus on the h1 when its control left with its row;
-  // with `restore` first where that puts it (a row in view: the h1 would scroll the page up).
+  // After a change: the lists anew; a focus lost meanwhile (its control left with its row, or
+  // «Schliessen» of the quiet line went while the lists came) goes to a row, the acted ones
+  // first, never to the h1, which scrolled the page to its top (QA D2, review of round 5).
   const refresh = useCallback(
-    async (restore?: () => boolean) => {
+    async (acted?: ReadonlySet<string>) => {
       await invalidateLiveTv(queryClient);
       const signal = unmounted.current?.signal;
       await afterRender(signal);
       if (signal?.aborted) return;
-      if (restore && focusLost() && restore()) return;
-      focusTitleIfLost(titleRef);
+      refocus(acted);
     },
-    [queryClient, titleRef],
+    [queryClient, refocus],
   );
 
   const doneText = (
@@ -167,12 +167,12 @@ export function useChannelBulk({
 
   /** A finished bulk action: its line, the selection gone, the lists anew, the focus in view. */
   const finished = (text: string) => {
-    const restore = keepFocus?.();
+    const acted = actedRows?.();
     onMessage(text);
     clearSelection();
     setRefusal(null);
     setDialog(null);
-    void refresh(restore);
+    void refresh(acted);
   };
 
   /** A refused bulk action: in the bar; changed hits reload the list and its counts. */
@@ -278,7 +278,7 @@ export function useChannelBulk({
     setRowRefusal(null);
     queueMicrotask(() => {
       if (back?.isConnected) back.focus();
-      else focusTitleIfLost(titleRef);
+      else refocus();
     });
   };
 

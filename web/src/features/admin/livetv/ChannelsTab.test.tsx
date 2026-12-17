@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterRender } from '@/ui/aria';
 import { json, mockApi, problem, renderApp, signedIn, type Call, type Routes } from '@/test/api';
 import type {
   LiveAdminChannel,
@@ -109,9 +110,6 @@ const MANY = 190;
 /** Page 0 of a search answers; the other pages stay on their way. */
 const firstPageOnly = (answer: (call: Call) => Response) => (call: Call) =>
   (call.body as { offset?: number }).offset ? new Promise<Response>(() => {}) : answer(call);
-
-/** Real time passes (afterRender waits for a task and a frame, which fake waits do not give). */
-const realTime = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** The status of the bulk bar's place at the bottom (BulkDock): what was done stands there. */
 const dockStatus = () => document.querySelector<HTMLElement>('[data-bulk-dock] p[role="status"]');
@@ -413,7 +411,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const line = 'Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben.';
     // Nothing chosen: the bar is gone and its line stands where it stood, said politely.
     const said = await screen.findByText(line);
-    expect(said).toHaveAttribute('role', 'status');
+    expect(said.closest('p')).toHaveAttribute('role', 'status');
     expect(screen.queryByRole('region', { name: 'Aktionen für die Auswahl' })).toBeNull();
     expect(screen.queryByText(`Alle ${MANY} Treffer sind ausgewählt.`)).toBeNull();
     // «Schliessen» takes it away; so does the next choice.
@@ -457,7 +455,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await user.keyboard('zzz');
     await screen.findByText('Kein Sender passt zu den Filtern.');
     const line = 'Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben.';
-    expect(await screen.findByText(line)).toBe(before);
+    expect((await screen.findByText(line)).closest('p')).toBe(before);
     expect(before).toHaveAttribute('role', 'status');
   });
 
@@ -1098,31 +1096,72 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
   });
 
   it("takes the result of a row's switch to the bottom too, and «Schliessen» takes it away", async () => {
-    mockApi(routes({ 'PATCH /admin/live/channels': () => json({ updated: 1 }) }));
+    // The reload after the switch is held until released: «Schliessen» comes while it runs.
+    let release: (() => void) | null = null;
+    let held = false;
+    const page = searchPage(channels);
+    mockApi(
+      routes({
+        'PATCH /admin/live/channels': () => {
+          held = true;
+          return json({ updated: 1 });
+        },
+        'POST /admin/live/channels/search': (call) =>
+          held
+            ? new Promise<Response>((done) => {
+                release = () => done(page(call));
+              })
+            : page(call),
+      }),
+    );
     const { queryClient } = renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
+    const title = await screen.findByRole('heading', { level: 1 });
+    let titleFocused = 0;
+    title.addEventListener('focus', () => (titleFocused += 1));
     await user.click(await screen.findByRole('switch', { name: 'Zwei eingeschaltet' }));
     await waitFor(() => expect(dockStatus()).toHaveTextContent(/^Zwei ist (ein|aus)geschaltet\.$/));
     expect(screen.getAllByText(/^Zwei ist (ein|aus)geschaltet\.$/)).toHaveLength(1);
+    await waitFor(() => expect(release).not.toBeNull());
+    // No row stands in the window yet (jsdom lays nothing out): the lost focus goes to the list's
+    // Tab stop, without a scroll, never to the h1.
     const dock = dockStatus()!.closest('[data-bulk-dock]') as HTMLElement;
-    // The switch's own reload has to end first: it gives a lost focus to the title.
-    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-    await realTime(150);
-    // Rows that stand in the window (jsdom lays nothing out): the focus goes to one of them.
+    await user.click(within(dock).getByRole('button', { name: 'Schliessen' }));
+    expect(dockStatus()).toHaveTextContent('');
+    await waitFor(() => expect(document.activeElement?.closest('tbody')).not.toBeNull());
+    // Now the reload ends with the rows in the window: the switch's own refresh leaves the focus
+    // where it is; the h1 never had it (it scrolled the page to its top, QA D2).
     const box = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockImplementation(function (this: HTMLElement) {
         return this.tagName === 'TR' ? new DOMRect(0, 200, 400, 40) : new DOMRect();
       });
-    await user.click(within(dock).getByRole('button', { name: 'Schliessen' }));
-    expect(dockStatus()).toHaveTextContent('');
-    // The focus goes to a row in view, not to the page's title, once the page has drawn
-    // (afterRender: a task, then a frame; waited for in real time, as user-event does).
-    for (let round = 0; round < 50 && !document.activeElement?.closest('tbody'); round += 1) {
-      await realTime(20);
-    }
-    expect(document.activeElement?.closest('tbody')).not.toBeNull();
+    const before = document.activeElement;
+    release!();
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    await act(() => afterRender());
+    expect(document.activeElement).toBe(before);
+    expect(titleFocused).toBe(0);
     box.mockRestore();
+  });
+
+  it('says the result of a row above the bar while other rows stay chosen', async () => {
+    mockApi(routes({ 'PATCH /admin/live/channels': () => json({ updated: 1 }) }));
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('checkbox', { name: 'Eins auswählen' }));
+    const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
+    await user.click(screen.getByRole('switch', { name: 'Zwei eingeschaltet' }));
+    // Not lost behind the bar: a line of the dock above it, in its status.
+    await waitFor(() => expect(dockStatus()).toHaveTextContent(/^Zwei ist (ein|aus)geschaltet\.$/));
+    expect(bar).toBeVisible();
+    expect(
+      dockStatus()!.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // The next change of the selection takes it away; the bar stays.
+    await user.click(screen.getByRole('checkbox', { name: 'Zwei auswählen' }));
+    expect(dockStatus()).toHaveTextContent('');
+    expect(within(bar).getByText('2 ausgewählt')).toBeVisible();
   });
 
   it('confirms the suggestions of programme data; the result names what changed, also 0', async () => {
