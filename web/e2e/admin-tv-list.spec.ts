@@ -15,6 +15,7 @@ import {
   BIG_PER_GROUP,
   addBigListFile,
   bigGroup,
+  expectBarStaysOnFocus,
   removeSources,
 } from './livetv';
 
@@ -229,6 +230,8 @@ test('choose a group of a big source, make an exception and take it by keyboard 
     await resetFocus(page);
     await tabTo(page, channels.getByRole('checkbox').first(), 60);
     await walkRows(page, 22);
+    // Into the bar of the draft and back: the page does not scroll (QA D5 on the bulk bar).
+    await expectBarStaysOnFocus(page, bar, 'the bar of the draft');
 
     // Leaving with a draft asks first: Enter stays (the default) and the draft stays.
     const crumb = page
