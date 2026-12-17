@@ -515,6 +515,17 @@ test('rows and the head box stay in place while the bulk bar and the lines chang
     ] as const) {
       await page.setViewportSize({ width, height });
       const at = Math.round(height * 0.6);
+      if (width === 1440) {
+        // The table fits its frame: no sideways scroll of 2 px for «Bearbeiten» (QA N4).
+        await expect
+          .poll(() =>
+            table.evaluate((element) => {
+              const frame = element.parentElement;
+              return frame ? frame.scrollWidth - frame.clientWidth : -1;
+            }),
+          )
+          .toBe(0);
+      }
 
       // 1. Ticking a row: the bar comes above the list, the row stays.
       await scrollToY(row('011'), at);

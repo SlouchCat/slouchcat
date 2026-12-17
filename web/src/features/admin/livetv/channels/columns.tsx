@@ -221,7 +221,9 @@ export function channelColumns({
     },
     {
       key: 'actions',
-      width: '7rem',
+      // «Bearbeiten» (about 6.2rem as a small ghost button) and the cell's padding of 2rem: at
+      // 7rem it stood 2 px past the frame at 1440 (QA N4).
+      width: '8.5rem',
       header: t('admin.tv.channels.columns.actions'),
       hideHeader: true,
       align: 'end',
