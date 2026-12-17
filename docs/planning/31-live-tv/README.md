@@ -2290,11 +2290,12 @@ für Gruppen und das Wegfallen leerer Gruppen aus der Quelle.
 |---|---|---|
 | Migration 00108 auf Marcos dev-Instanz: 25 000 Zeilen kopieren, `live_groups` neu bauen | Dauer unbekannt (nicht gemessen); ein Fehler bricht den Start ab | eine Transaktion; vorher `VACUUM INTO`; der eingefrorene Stand prüft die Richtigkeit, nur an kleinen Daten |
 | Ein Übernehmen nimmt rund 24 000 Sender heraus | eine lange Schreibtransaktion; andere Schreiber (Jobs) warten so lange; Dauer unbekannt | eine Transaktion statt vieler kleiner, weil ein halbes Aufräumen schlimmer wäre; die Logo-Ordner löscht der Server erst nach dem Speichern, ohne die Datenbank. Bricht das ab, bleiben Ordner liegen, ohne Schaden |
-| Stand einer Quelle im Speicher | Rechnung 2,5 MB je Quelle [A] | nur eine Quelle, 10 Minuten |
+| Stand einer Quelle im Speicher | Rechnung rund 4 MB je Quelle [A] | nur eine Quelle, 10 Minuten |
 | Abgleich schreibt Einträge und Sender | wie bisher 25 000 Zeilen je Abgleich, jetzt in zwei Tabellen | nur geänderte Zeilen werden geschrieben, wie bisher |
 | Regeln für Präfix, Qualität, Ersatzsender stammen aus den erfundenen Daten des Mockups | echte Listen schreiben Präfixe anders (etwa drei Buchstaben oder «\|DE\|»); die Filter sind dann weniger nützlich, nichts bricht | nachrechenbar über `derived`; Versuche gegen echte Listen sind verboten |
 | Geplanter Abgleich (03:30 bis 05:30) während eines Entwurfs | 409 beim Übernehmen | Schritte sind relativ; Vorschau neu holen |
 | Favoriten gehen beim Herausnehmen verloren | ein Profil vermisst einen Stern | der Dialog nennt es (20.3.12, Punkt 3) |
+| Der Anbieter benennt eine Gruppe der Quelle um | Der Titel ist der Schlüssel: Die Einträge wandern in eine neue Gruppe (nicht gewählt, «neu»), die alte fällt leer weg (`dropEmptied`). Die Wahl und die Ausnahmen gehen verloren; die Sender im Angebot bleiben, neue Einträge der Gruppe kommen aber nicht mehr von selbst ins Angebot | offen, Frage an Marco; bis dahin zeigt der Bericht des Abgleichs die neue Gruppe |
 
 Ungeprüft ohne Gerät oder Messung: Dauer von Migration, Übernehmen und Lesen der Senderliste bei 25 000
 Einträgen; Scrollen der virtuellen Listen mit 25 000 Zeilen (e2e prüft rund 600); das Verhalten echter

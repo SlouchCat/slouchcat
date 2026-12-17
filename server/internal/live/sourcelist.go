@@ -690,8 +690,8 @@ func (g *listGroup) suggestion(byName map[string]int64, names map[int64]string) 
 		return model.LiveGroupTarget{Kind: model.LiveTargetGroup, GroupID: g.targetID, Name: g.targetName}
 	}
 	name := g.keptName
-	if name == "" {
-		name = suggestGroupName(g.title)
+	if name == "" && g.title != "" {
+		name = truncateRunes(suggestGroupName(g.title), nameMaxLen) // as the sync names it (entryGroup)
 	}
 	if name == "" {
 		return model.LiveGroupTarget{Kind: model.LiveTargetNone}
@@ -1176,8 +1176,8 @@ func resolveTarget(ctx context.Context, q *liveq.Queries, sourceID int64, t mode
 			return id, names[id], false, nil
 		}
 		id, err := offerGroup(ctx, q, sourceID, offerTarget{NewName: t.Name}, now)
-		if err != nil || id == 0 { // beyond groupsMax: no group
-			return 0, "", false, err
+		if err != nil || id == 0 { // beyond groupsMax: no group now, the name stays for a later sync
+			return 0, t.Name, false, err
 		}
 		byName[asciiLower(t.Name)], names[id] = id, t.Name
 		return id, t.Name, true, nil

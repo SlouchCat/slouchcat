@@ -95,8 +95,8 @@ var keepCaps = map[string]bool{"TV": true, "HD": true, "FHD": true, "UHD": true,
 // suggestGroupName returns the suggested name of a viewers' group for a group title: the title
 // without its prefix; a title all in capitals gets a capital at the start of every word («CH| SPORT
 // ALPIN» becomes «Sport Alpin»), short forms (keepCaps), words with digits and words under two
-// characters stay; a mixed spelling stays as it is. Computed when read, never stored; the browser
-// computes none of it (rule 12).
+// characters stay; a mixed spelling stays as it is; a title that is only a prefix («DE:») stays the
+// title. Computed when read, never stored; the browser computes none of it (rule 12).
 func suggestGroupName(title string) string {
 	s := title
 	if namePrefix(s) != "" {
@@ -104,6 +104,9 @@ func suggestGroupName(title string) string {
 		s = s[1:] // the ':' or '|'
 	}
 	s = strings.TrimSpace(s)
+	if s == "" {
+		return strings.TrimSpace(title)
+	}
 	if s != strings.ToUpper(s) || !hasCapitalRun(s, 3) {
 		return s
 	}

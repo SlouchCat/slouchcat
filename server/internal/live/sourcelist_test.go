@@ -1089,3 +1089,58 @@ func TestListStateRebuiltOnlyByListWrites(t *testing.T) {
 		}
 	}
 }
+
+// TestApplyTargetFollowsSync: the target «Übernehmen» stores for a chosen group also holds for a
+// group without a title, so a later new entry of it lands there; beyond groupsMax the named target
+// keeps its name (no group now) for a later sync instead of forgetting it.
+func TestApplyTargetFollowsSync(t *testing.T) {
+	e := newEnv(t, false)
+	e.start()
+	list := syncList("/Lokal Eins", "News/Nachrichten Eins")
+	e.answer().set(listAddress, list)
+	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
+	untitled, _ := strconv.ParseInt(e.text(`SELECT id FROM live_source_groups WHERE title = ''`), 10, 64)
+	lokal := e.channelsOf(src.ID)["Lokal Eins"]
+	if _, err := e.s.TakeOutChannels(t.Context(), []int64{lokal.id}, false); err != nil {
+		t.Fatal(err)
+	}
+	entry, _ := strconv.ParseInt(e.text(`SELECT id FROM live_source_entries WHERE name = 'Lokal Eins'`), 10, 64)
+	p, err := e.s.PreviewSourceList(t.Context(), src.ID, model.LiveListQuery{Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.ApplySourceList(t.Context(), src.ID, model.LiveListApply{ListVersion: p.ListVersion,
+		Steps:   []model.LiveListStep{{Kind: model.LiveStepMark, EntryIDs: []int64{entry}}},
+		Targets: map[int64]model.LiveGroupTarget{untitled: {Kind: model.LiveTargetNew, Name: "Lokal"}}}); err != nil {
+		t.Fatal(err)
+	}
+	e.refresh(src.ID, list+syncList("/Lokal Zwei")[len("#EXTM3U url-tvg=\"http://198.51.100.9/epg.xml\"\n"):])
+	if got := e.text(`SELECT group_concat(c.name, ',') FROM live_channels AS c JOIN live_channel_groups AS cg ON cg.channel_id = c.id
+		JOIN live_groups AS g ON g.id = cg.group_id WHERE g.name = 'Lokal' ORDER BY c.id`); got != "Lokal Eins,Lokal Zwei" {
+		t.Fatalf("group «Lokal» %q", got)
+	}
+
+	// No room for a new group: the name stays on the group of the source, no group now.
+	if _, err := e.db.Write.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+		INSERT INTO live_groups (name, position, created_at) SELECT 'G' || i, 100 + i, 1 FROM n`, groupsMax); err != nil {
+		t.Fatal(err)
+	}
+	news, _ := strconv.ParseInt(e.text(`SELECT id FROM live_source_groups WHERE title = 'News'`), 10, 64)
+	nachrichten := e.channelsOf(src.ID)["Nachrichten Eins"]
+	if _, err := e.s.TakeOutChannels(t.Context(), []int64{nachrichten.id}, false); err != nil {
+		t.Fatal(err)
+	}
+	entry, _ = strconv.ParseInt(e.text(`SELECT id FROM live_source_entries WHERE name = 'Nachrichten Eins'`), 10, 64)
+	p, err = e.s.PreviewSourceList(t.Context(), src.ID, model.LiveListQuery{Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.ApplySourceList(t.Context(), src.ID, model.LiveListApply{ListVersion: p.ListVersion,
+		Steps:   []model.LiveListStep{{Kind: model.LiveStepMark, EntryIDs: []int64{entry}}},
+		Targets: map[int64]model.LiveGroupTarget{news: {Kind: model.LiveTargetNew, Name: "Voll"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.text(`SELECT coalesce(group_id, '-') || ':' || coalesce(group_name, '-') FROM live_source_groups WHERE id = ?`, news); got != "-:Voll" {
+		t.Fatalf("target beyond the limit %s", got)
+	}
+}
