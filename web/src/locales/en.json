@@ -7168,7 +7168,8 @@
           "addGroup": "Add group",
           "groupsHelp": "Viewers choose channels by group; a channel can be in several.",
           "noGroups": "No group yet. You add groups in “Groups”.",
-          "groupHidden": "Every group of this channel is hidden. It is off until one of them is shown again or it goes into a shown group."
+          "groupHidden": "Every group of this channel is hidden. It is off until one of them is shown again or it goes into a shown group.",
+          "groupGone": "Group no longer exists"
         },
         "errors": {
           "number_taken": "Another channel has this number already.",

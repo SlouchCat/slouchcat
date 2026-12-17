@@ -664,7 +664,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
       {editing && (
         <ChannelDialog
           channel={editing}
-          groups={groupList}
+          groups={groups.data}
           sourceName={sourceName(editing.sourceId)}
           onClose={() => setEditing(null)}
           onMessage={say}

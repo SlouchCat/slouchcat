@@ -7168,7 +7168,8 @@
           "addGroup": "Gruppe hinzufügen",
           "groupsHelp": "Zuschauer wählen Sender nach Gruppe; ein Sender kann in mehreren sein.",
           "noGroups": "Noch keine Gruppe. Gruppen legst du im Bereich «Gruppen» an.",
-          "groupHidden": "Alle Gruppen dieses Senders sind ausgeblendet. Er ist aus, bis eine davon wieder eingeblendet ist oder er in eine eingeblendete Gruppe kommt."
+          "groupHidden": "Alle Gruppen dieses Senders sind ausgeblendet. Er ist aus, bis eine davon wieder eingeblendet ist oder er in eine eingeblendete Gruppe kommt.",
+          "groupGone": "Gruppe gibt es nicht mehr"
         },
         "errors": {
           "number_taken": "Diese Nummer hat schon ein anderer Sender.",
