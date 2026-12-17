@@ -2,8 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
+import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
-import { Chip, Notice, Skeleton, Text } from '@/ui';
+import { ButtonLink, Chip, Notice, ProgressBar, Skeleton, Text } from '@/ui';
 import {
   AriaButton,
   ConfirmDialog,
@@ -16,9 +17,12 @@ import {
 } from '@/ui/aria';
 import { proposalsOf } from './GrantDecisions';
 import { GrantDialog } from './GrantDialog';
+import { reportLine, whenText } from './list/syncReport';
 import styles from './LiveTv.module.css';
+import own from './SourcesTab.module.css';
 import {
   deleteLiveSource,
+  dismissLiveSyncReport,
   liveGrantsQuery,
   liveSourcesQuery,
   invalidateLiveTv,
@@ -38,6 +42,15 @@ interface Sync {
 
 /** A list from a file: no address, so no sync by hand, only a new file (B.19). */
 const isFileList = (source: LiveSource) => source.kind === 'list' && source.origin === '';
+
+/** A source with a channel list of its own (package 14): a list by address or file, a login. */
+const hasList = (source: LiveSource) => source.kind === 'list' || source.kind === 'xtream';
+
+/** Whether a sync report names something new to look at in the channel list. */
+const hasNew = (report: NonNullable<LiveSource['syncReport']>) =>
+  [report.newChosen, report.newMarked, report.newOther, report.newGroups].some(
+    (part) => (part?.channels ?? 0) > 0,
+  );
 
 /** An Xtream login warns this long before its end (10.2). */
 const EXPIRY_WARNING_MS = 14 * 24 * 60 * 60 * 1000;
@@ -70,6 +83,10 @@ interface SourcesTabProps {
  * user, state, end and the provider's connections in its row and «Anmeldung prüfen», which logs
  * in and syncs; a refused or ended
  * login, an end within 14 days and a provider with plain HTTP stand in a notice above the table.
+ *
+ * Package 14 (20.3.4, mockup «Quellen»): a source with a channel list shows how much of it is in
+ * the offer, its chosen and partly marked groups with what is new, the last sync, and «Senderliste»;
+ * the result of its last sync stands below the table until it is closed, with «Neue zeigen».
  */
 export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
   const { t, i18n } = useTranslation();
@@ -120,6 +137,16 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
     ? (errorVerdict(t, sync.error)?.text ?? problemMessage(t, sync.error))
     : null;
 
+  const dismiss = useMutation({
+    mutationFn: (source: LiveSource) => dismissLiveSyncReport(source.id),
+    onSuccess: async () => {
+      await invalidateLiveTv(queryClient);
+      const signal = unmounted.current?.signal;
+      await afterRender(signal);
+      if (!signal?.aborted) focusTitleIfLost(titleRef);
+    },
+  });
+
   const remove = useMutation({
     mutationFn: (source: LiveSource) => deleteLiveSource(source.id),
     onSuccess: async (_data, source) => {
@@ -141,7 +168,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
     {
       // The kind and, below it, where the source comes from (origin only, never the address).
       key: 'kind',
-      width: '24%',
+      width: '16%',
       header: t('admin.tv.columns.kind'),
       cell: (source) => (
         <span className={styles.kindCell}>
@@ -156,16 +183,72 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
       ),
     },
     {
+      // How much of the channel list is in the offer; a single address has its one channel.
       key: 'channels',
-      width: '5rem',
-      header: t('admin.tv.columns.channels'),
-      align: 'end',
-      cell: (source) => source.channelCount,
+      width: '9rem',
+      header: t('admin.tv.sources.columns.offer'),
+      cell: (source) =>
+        hasList(source) && source.offer ? (
+          <span className={own.share}>
+            <span>
+              {t('admin.tv.sources.shareMeter', {
+                taken: source.offer.offered,
+                total: source.offer.total,
+              })}
+            </span>
+            <ProgressBar
+              value={source.offer.total > 0 ? (source.offer.offered / source.offer.total) * 100 : 0}
+              label={t('admin.tv.sources.share', {
+                taken: source.offer.offered,
+                total: source.offer.total,
+              })}
+            />
+          </span>
+        ) : (
+          t('admin.tv.sources.channels', { count: source.channelCount })
+        ),
+    },
+    {
+      // The groups of the source: chosen, partly marked, and what came new.
+      key: 'groups',
+      width: '9rem',
+      header: t('admin.tv.sources.columns.sourceGroups'),
+      cell: (source) => {
+        const offer = source.offer;
+        if (!hasList(source) || !offer) return '–';
+        const words = [
+          offer.chosenGroups > 0
+            ? t('admin.tv.sources.chosen', { count: offer.chosenGroups })
+            : null,
+          offer.markedGroups > 0
+            ? t('admin.tv.sources.partly', { count: offer.markedGroups })
+            : null,
+        ].filter((word): word is string => word !== null);
+        return (
+          <span className={styles.kindCell}>
+            <span>{words.length > 0 ? words.join(' · ') : '–'}</span>
+            {(offer.newGroups > 0 || offer.newEntries > 0) && (
+              <span className={own.fresh}>
+                {offer.newGroups > 0 && (
+                  <Chip tone="info">
+                    {t('admin.tv.sources.newGroups', { count: offer.newGroups })}
+                  </Chip>
+                )}
+                {offer.newEntries > 0 && (
+                  <Chip tone="info">
+                    {t('admin.tv.sources.newChannels', { count: offer.newEntries })}
+                  </Chip>
+                )}
+              </span>
+            )}
+          </span>
+        );
+      },
     },
     {
       key: 'slots',
-      width: '8rem',
-      header: t('admin.tv.columns.slots'),
+      width: '7rem',
+      header: t('admin.tv.sources.columns.slots'),
       cell: (source) =>
         source.kind === 'guide'
           ? '–'
@@ -181,17 +264,34 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
           {source.problem && (
             <span className={styles.problem}>{t(`admin.tv.problems.${source.problem}`)}</span>
           )}
+          {hasList(source) && source.lastSync && (
+            <span className={styles.problem}>
+              {t('admin.tv.sources.lastSync', {
+                when: whenText(t, source.lastSync.at, intlLocale(i18n.language)),
+              })}
+            </span>
+          )}
         </span>
       ),
     },
     {
       key: 'actions',
-      width: '12rem',
+      width: '14rem',
       header: t('admin.tv.columns.actions'),
       hideHeader: true,
       align: 'end',
       cell: (source) => (
         <span className={styles.actions}>
+          {hasList(source) && (
+            <ButtonLink
+              variant="secondary"
+              size="sm"
+              href={paths.adminTvSource(source.id)}
+              aria-label={t('admin.tv.sources.listLabel', { name: source.name })}
+            >
+              {t('admin.tv.sources.list')}
+            </ButtonLink>
+          )}
           {source.kind === 'xtream' && (
             <AriaButton
               variant="ghost"
@@ -221,11 +321,11 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
               <AriaButton
                 variant="ghost"
                 size="sm"
-                aria-label={t('admin.tv.sync.refreshLabel', { name: source.name })}
+                aria-label={t('admin.tv.sources.syncLabel', { name: source.name })}
                 isPending={sync.isPending && sync.variables.source.id === source.id}
                 onPress={() => sync.mutate({ source, force: false })}
               >
-                {t('admin.tv.sync.refresh')}
+                {t('admin.tv.sources.sync')}
               </AriaButton>
             ))}
           <AriaButton
@@ -300,6 +400,9 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
     const warnings = loginWarnings(source);
     return warnings.texts.length > 0 ? [{ source, ...warnings }] : [];
   });
+  const reports = list.flatMap((source) =>
+    hasList(source) && source.syncReport ? [{ source, report: source.syncReport }] : [],
+  );
   const waiting = list.flatMap((source) => {
     const open = proposalsOf(grants.data?.proposals, source.id).length > 0;
     const fault = networkProblem(t, source.problem);
@@ -392,7 +495,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
       ) : list.length === 0 ? (
         !sources.isError && <Text tone="secondary">{t('admin.tv.empty')}</Text>
       ) : (
-        <div className={styles.sourcesTable}>
+        <div className={`${styles.sourcesTable} ${own.table}`}>
           <DataTable
             caption={t('admin.tv.list')}
             columns={columns}
@@ -400,6 +503,43 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
             rowKey={(source) => String(source.id)}
             layout="fixed"
           />
+        </div>
+      )}
+      {dismiss.error && <Notice tone="danger">{problemMessage(t, dismiss.error)}</Notice>}
+      {reports.length > 0 && (
+        <div className={styles.notices}>
+          {reports.map(({ source, report }) => (
+            <Notice
+              key={source.id}
+              tone="info"
+              live={false}
+              title={source.name}
+              actions={
+                <>
+                  {hasNew(report) && (
+                    <ButtonLink
+                      size="sm"
+                      href={paths.adminTvSource(source.id)}
+                      aria-label={t('admin.tv.syncReport.showNewLabel', { name: source.name })}
+                    >
+                      {t('admin.tv.syncReport.showNew')}
+                    </ButtonLink>
+                  )}
+                  <AriaButton
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t('admin.tv.syncReport.dismissLabel', { name: source.name })}
+                    isPending={dismiss.isPending && dismiss.variables.id === source.id}
+                    onPress={() => dismiss.mutate(source)}
+                  >
+                    {t('common.close')}
+                  </AriaButton>
+                </>
+              }
+            >
+              {reportLine(t, report, intlLocale(i18n.language))}
+            </Notice>
+          ))}
         </div>
       )}
       {granting && (

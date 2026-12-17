@@ -3,79 +3,285 @@ import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { firstErrorMessage, problemMessage } from '@/api/errors';
+import { problemMessage } from '@/api/errors';
 import type { AdminTvSearch } from '@/app/router';
-import { Chip, DisclosureTile, Notice, Skeleton, Text, VisuallyHidden } from '@/ui';
+import { intlLocale } from '@/i18n';
+import {
+  clearSelection,
+  emptySelection,
+  headState,
+  isSelected,
+  keepMatching,
+  offersAllHits,
+  selectAllHits,
+  selectRange,
+  selectedCount,
+  toggleRow,
+  type Selection,
+} from '@/lib/selection';
+import {
+  Chip,
+  DisclosureTile,
+  Notice,
+  SearchField,
+  SelectField,
+  Skeleton,
+  Text,
+  VisuallyHidden,
+  useNearEnd,
+} from '@/ui';
 import {
   AriaButton,
-  ConfirmDialog,
+  BulkBar,
   DataTable,
-  Switch,
   afterDialogsClosed,
-  afterRender,
-  focusTitleIfLost,
+  SelectCheck,
+  Switch,
+  ToggleToolbar,
+  type BulkRefusal,
   type DataColumn,
   type StatusMessage,
 } from '@/ui/aria';
 import { GroupColumns, type ColumnChoice } from './GroupColumns';
-import { GroupDialog } from './GroupDialog';
+import { DeleteGroupsDialog, GroupDialog, MoveGroupDialog, groupsFailure } from './GroupDialog';
+import own from './GroupsTab.module.css';
 import styles from './LiveTv.module.css';
 import {
-  deleteLiveGroup,
-  liveGroupsQuery,
   invalidateLiveTv,
-  setLiveGroupOrder,
+  liveGroupsQuery,
+  liveSourcesQuery,
+  moveLiveGroup,
   updateLiveGroup,
+  updateLiveGroups,
   type LiveAdminGroup,
 } from './queries';
 
 /** The id of the region «Sender ordnen» opens. */
 const TOOL_ID = 'live-groups-arrange';
 
+/** Rows drawn at first and added each time the end of the list comes near (mockup: 100). */
+export const GROUPS_WINDOW = 100;
+
+/** Rows Page Up and Page Down move (the mockup's long lists). */
+const PAGE_STEP = 10;
+
+/** The controls of a row that take the focus (DataTable's own list). */
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), [tabindex]';
+
+/** «Alle / Eingeblendete / Ausgeblendete / Leere». */
+export type GroupShow = 'all' | 'shown' | 'hidden' | 'empty';
+
+/** The filter of the list, applied in the browser: the list holds at most 2 000 groups. */
+export interface GroupFilter {
+  q: string;
+  /** '' every group, 'own' the own ones, else the id of the source they come from. */
+  origin: string;
+  show: GroupShow;
+}
+
+const NO_FILTER: GroupFilter = { q: '', origin: '', show: 'all' };
+
+/** The groups of the filter, in the order of the administration. */
+export function filterGroups(
+  groups: readonly LiveAdminGroup[],
+  { q, origin, show }: GroupFilter,
+): LiveAdminGroup[] {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  return groups.filter((group) => {
+    const name = group.name.toLowerCase();
+    if (!words.every((word) => name.includes(word))) return false;
+    if (origin === 'own' && group.originSourceId !== undefined) return false;
+    if (origin !== '' && origin !== 'own' && String(group.originSourceId) !== origin) return false;
+    if (show === 'shown' && group.hidden) return false;
+    if (show === 'hidden' && !group.hidden) return false;
+    if (show === 'empty' && group.channelCount > 0) return false;
+    return true;
+  });
+}
+
+const isFiltered = (filter: GroupFilter) =>
+  filter.q.trim() !== '' || filter.origin !== '' || filter.show !== 'all';
+
+/** A refused change of one row: it stands below the row's name until closed. */
+interface RowRefusal {
+  id: number;
+  text: string;
+}
+
 interface GroupsTabProps {
-  /** The page's h1: it takes the focus when its control went (a row left the list, ALL-2). */
+  /** The page's h1: it takes the focus when its control went (ALL-2). */
   titleRef: RefObject<HTMLHeadingElement | null>;
   /** The page's status line. */
   onMessage: (text: ReactNode, tone?: StatusMessage['tone']) => void;
 }
 
 /**
- * «Gruppen» (concept 31 package 10, 11.6): the channel groups in the order the viewers see them,
- * each with its number of channels. «nach oben» and «nach unten» move a group (the order is
- * stored at once, like the rows of the start page; the focus stays on the pressed button, or on
- * the other one at an end), «Umbenennen» and «Löschen» (after a question: the channels stay) per
- * row, «Gruppe hinzufügen» puts a new one at the end. The channels go into groups in «Sender».
- * Package 12: the switch «Ausgeblendet» per row hides a group from the viewers at once (its
- * channels are off while they stand in no shown group; a refusal puts the switch back), and
- * «Sender ordnen» opens the two columns below the list (GroupColumns), kept in the address as
+ * «Gruppen» (concept 31 packages 10, 12 and 14, mockup «Gruppen»): hundreds of groups from big
+ * sources, so the list has a search, the filter «Herkunft» (own, or from a source) and «Alle /
+ * Eingeblendete / Ausgeblendete / Leere», all applied in the browser (at most 2 000 groups). A
+ * selection reaches every hit; the bar above the list hides, shows or deletes them by id (deleting
+ * after a dry run that names the channels and the groups a source makes again, 9.3). The list is
+ * one Tab stop: ↑/↓, Page Up/Down, Home and End move between rows in the same column, Space
+ * selects, Shift+Space selects up to the row chosen last. It draws 100 rows and more as its end
+ * comes near. The arrows reorder only the unfiltered list; «Verschieben …» puts a group at a place
+ * by number at any time. A refused change stands below its row and stays until closed. «Sender
+ * ordnen» opens the two columns below the list (GroupColumns), kept in the address as
  * `?links=<id>&rechts=<id|alle>`.
  */
 export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const count = new Intl.NumberFormat(intlLocale(i18n.language));
   const queryClient = useQueryClient();
   const groups = useQuery(liveGroupsQuery);
-  // Ends the focus waits with the component, so no timer outlives it.
-  const unmounted = useRef<AbortController | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    unmounted.current = controller;
-    return () => controller.abort();
-  }, []);
+  const sources = useQuery(liveSourcesQuery);
+  const stored = useMemo(() => groups.data ?? [], [groups.data]);
 
-  // The order shown while a move is on its way to the server.
+  const [filter, setFilter] = useState<GroupFilter>(NO_FILTER);
+  const filtered = isFiltered(filter);
+  const list = useMemo(() => filterGroups(stored, filter), [stored, filter]);
+  // The order shown while a move by arrow is on its way to the server.
   const [order, setOrder] = useState<number[] | null>(null);
-  const stored = groups.data ?? [];
-  const list = order
-    ? order
-        .map((id) => stored.find((group) => group.id === id))
-        .filter((group): group is LiveAdminGroup => group !== undefined)
-    : stored;
+  // The places as shown: with a move on its way, an arrow at the new end turns off at once, so the
+  // focus moves on before the server's list arrives.
+  const position = useMemo(
+    () => new Map((order ?? stored.map((group) => group.id)).map((id, index) => [id, index + 1])),
+    [order, stored],
+  );
+
+  // The selection over every hit, and the line after a filter change.
+  const [selection, setSelection] = useState<Selection<number>>(emptySelection);
+  const [dropped, setDropped] = useState(0);
+  const [refusal, setRefusal] = useState<BulkRefusal | null>(null);
+  const changeFilter = (next: GroupFilter) => {
+    const nextIds = new Set(filterGroups(stored, next).map((group) => group.id));
+    if (selectedCount(selection, list.length) > 0) {
+      const kept = keepMatching(selection, {
+        oldTotal: list.length,
+        oldHits: list.map((group) => group.id),
+        matches: (id) => nextIds.has(id),
+      });
+      setSelection(kept.selection);
+      setDropped(kept.dropped);
+    }
+    setFilter(next);
+    setShown(GROUPS_WINDOW);
+  };
+  const chosen = list.filter((group) => isSelected(selection, group.id));
+  const chosenCount = selectedCount(selection, list.length);
+
+  // The rows drawn: a window that grows as its end comes near, or as a key goes past it.
+  const [shown, setShown] = useState(GROUPS_WINDOW);
+  const drawn = list.slice(0, shown);
+  const [end, nearEnd] = useNearEnd();
+  useEffect(() => {
+    if (nearEnd && shown < list.length) setShown((value) => value + GROUPS_WINDOW);
+  }, [nearEnd, shown, list.length]);
+
+  // One Tab stop: the controls of the active row are in the Tab order, the others only by arrows.
+  const [active, setActive] = useState<number | null>(null);
+  const activeId = drawn.some((group) => group.id === active) ? active : (drawn[0]?.id ?? null);
+  const skip = (group: LiveAdminGroup) => group.id !== activeId;
+  const table = useRef<HTMLDivElement>(null);
+  const pending = useRef<{ id: number; column: number } | null>(null);
+  useLayoutEffect(() => {
+    const move = pending.current;
+    if (!move) return;
+    const row = table.current?.querySelector<HTMLTableRowElement>(`tr[data-row-key="${move.id}"]`);
+    if (!row) return;
+    pending.current = null;
+    const control =
+      row.cells[move.column]?.querySelector<HTMLElement>(FOCUSABLE) ??
+      row.querySelector<HTMLElement>(FOCUSABLE);
+    control?.focus();
+    control?.scrollIntoView({ block: 'nearest' });
+  });
+  const shift = useRef(false);
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('input:not([type="checkbox"]), select, textarea')) return;
+    const row = target.closest<HTMLTableRowElement>('tr[data-row-key]');
+    const cell = target.closest('td, th');
+    if (!row || !(cell instanceof HTMLTableCellElement)) return;
+    const index = list.findIndex((group) => String(group.id) === row.dataset.rowKey);
+    if (index < 0) return;
+    let next: number;
+    switch (event.key) {
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = list.length - 1;
+        break;
+      case 'PageDown':
+        next = Math.min(list.length - 1, index + PAGE_STEP);
+        break;
+      case 'PageUp':
+        next = Math.max(0, index - PAGE_STEP);
+        break;
+      // ↓ past the drawn rows (DataTable moves within them and marks the key as handled).
+      case 'ArrowDown':
+        if (event.shiftKey || index + 1 < drawn.length || index + 1 >= list.length) return;
+        next = index + 1;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    if (next === index) return;
+    const id = list[next]!.id;
+    if (next >= shown) setShown(next + 1);
+    setActive(id);
+    pending.current = { id, column: cell.cellIndex };
+    // A row already drawn takes the focus at once (no render needed).
+    const drawnRow = table.current?.querySelector(`tr[data-row-key="${id}"]`);
+    if (drawnRow) {
+      pending.current = null;
+      const control =
+        (drawnRow as HTMLTableRowElement).cells[cell.cellIndex]?.querySelector<HTMLElement>(
+          FOCUSABLE,
+        ) ?? drawnRow.querySelector<HTMLElement>(FOCUSABLE);
+      control?.focus();
+      control?.scrollIntoView({ block: 'nearest' });
+    }
+  };
+  const onFocus = (event: FocusEvent) => {
+    const row = (event.target as HTMLElement).closest<HTMLTableRowElement>('tr[data-row-key]');
+    if (row) setActive(Number(row.dataset.rowKey));
+  };
+  // Native listeners on the frame of the table: the rows are not widgets, only their controls.
+  // Shift is read in the capture phase, before a box takes the press (Shift+Space, Shift+click).
+  const handlers = useRef({ onKeyDown, onFocus });
+  useLayoutEffect(() => {
+    handlers.current = { onKeyDown, onFocus };
+  });
+  const listReady = list.length > 0;
+  useEffect(() => {
+    const node = table.current;
+    if (!node) return;
+    const remember = (event: KeyboardEvent | PointerEvent) => {
+      shift.current = event.shiftKey;
+    };
+    const keyDown = (event: KeyboardEvent) => handlers.current.onKeyDown(event);
+    const focusIn = (event: FocusEvent) => handlers.current.onFocus(event);
+    node.addEventListener('keydown', remember, true);
+    node.addEventListener('pointerdown', remember, true);
+    node.addEventListener('keydown', keyDown);
+    node.addEventListener('focusin', focusIn);
+    return () => {
+      node.removeEventListener('keydown', remember, true);
+      node.removeEventListener('pointerdown', remember, true);
+      node.removeEventListener('keydown', keyDown);
+      node.removeEventListener('focusin', focusIn);
+    };
+  }, [listReady, groups.isPending]);
 
   // The columns of «Sender ordnen» in the address; closed without `links`.
   const search: AdminTvSearch = useSearch({ strict: false });
@@ -86,8 +292,6 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
       replace: true,
       search: ((previous: AdminTvSearch) => ({ ...previous, links, rechts })) as never,
     });
-  // A group the list no longer has falls back to the first one; the right column never shows
-  // the left group.
   const left = stored.find((group) => group.id === search.links) ?? stored[0];
   const right: ColumnChoice =
     search.rechts !== undefined &&
@@ -99,17 +303,25 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   const arrange = (group: LiveAdminGroup) =>
     setColumns(group.id, right === group.id ? 'alle' : right);
 
+  // A refused change of a row; the server's list stands again.
+  const [rowRefusal, setRowRefusal] = useState<RowRefusal | null>(null);
+  const refuse = (group: LiveAdminGroup, error: unknown, max?: number) =>
+    setRowRefusal({ id: group.id, text: groupsFailure(t, error, max) });
+
   // The switch while its change is on its way; a refusal drops it, so the switch goes back.
   const [hiding, setHiding] = useState<ReadonlyMap<number, boolean>>(() => new Map());
   const hide = useMutation({
     mutationFn: ({ group, hidden }: { group: LiveAdminGroup; hidden: boolean }) =>
       updateLiveGroup(group.id, { hidden }),
-    onMutate: ({ group, hidden }) =>
-      setHiding((previous) => new Map(previous).set(group.id, hidden)),
+    onMutate: ({ group, hidden }) => {
+      setRowRefusal(null);
+      setHiding((previous) => new Map(previous).set(group.id, hidden));
+    },
     onSuccess: (_saved, { group, hidden }) =>
       onMessage(
         t(hidden ? 'admin.tv.groups.hiddenOn' : 'admin.tv.groups.hiddenOff', { name: group.name }),
       ),
+    onError: (error, { group }) => refuse(group, error),
     onSettled: async (_saved, _error, { group }) => {
       await invalidateLiveTv(queryClient);
       setHiding((previous) => {
@@ -120,111 +332,131 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
     },
   });
 
-  const [editing, setEditing] = useState<LiveAdminGroup | 'new' | null>(null);
-  const [removing, setRemoving] = useState<LiveAdminGroup | null>(null);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-
-  // After a change: the lists anew (the channels show the group names), and the focus on the h1
-  // when its control left with its row.
-  const refresh = async () => {
-    await invalidateLiveTv(queryClient);
-    const signal = unmounted.current?.signal;
-    await afterRender(signal);
-    if (!signal?.aborted) focusTitleIfLost(titleRef);
-  };
-
-  const move = useMutation({
-    mutationFn: ({ ids }: { ids: number[]; group: LiveAdminGroup; position: number }) =>
-      setLiveGroupOrder(ids),
-    onSuccess: async (_done, { group, position }) => {
-      onMessage(t('admin.tv.groups.moved', { name: group.name, position }));
+  // The drawn rows in that order.
+  const rows = order
+    ? order
+        .map((id) => drawn.find((group) => group.id === id))
+        .filter((group): group is LiveAdminGroup => group !== undefined)
+    : drawn;
+  const step = useMutation({
+    mutationFn: ({ group, to }: { group: LiveAdminGroup; to: number; ids: number[] }) =>
+      moveLiveGroup(group.id, to),
+    onMutate: () => setRowRefusal(null),
+    onSuccess: async (_done, { group, to }) => {
+      onMessage(t('admin.tv.groups.moved', { name: group.name, position: to }));
       await invalidateLiveTv(queryClient);
     },
-    // Refused or not: the list shows what the server has.
+    onError: (error, { group }) => refuse(group, error, stored.length),
+    // Stored or refused: the list shows what the server has.
     onSettled: (_done, _error, { ids }) =>
       setOrder((current) => (current?.join() === ids.join() ? null : current)),
   });
-  const remove = useMutation({
-    mutationFn: (group: LiveAdminGroup) => deleteLiveGroup(group.id),
-    onSuccess: async (_done, group) => {
-      onMessage(t('admin.tv.groups.removed', { name: group.name }));
-      await invalidateLiveTv(queryClient);
-      const signal = unmounted.current?.signal;
-      await afterDialogsClosed(signal);
-      if (!signal?.aborted) focusTitleIfLost(titleRef);
-    },
-  });
-
-  // The pressed arrow keeps the focus once the rows swapped (ProviderList), or the other arrow of
-  // the row when the pressed one is disabled at an end of the list.
+  // The pressed arrow keeps the focus once the rows swapped, or the other arrow of the row when the
+  // pressed one turned off at an end of the list.
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const pressed = useRef<{ id: number; delta: -1 | 1 } | null>(null);
-  const shownOrder = list.map((group) => group.id).join();
+  const shownOrder = rows.map((group) => group.id).join();
   useLayoutEffect(() => {
     const last = pressed.current;
     if (!last) return;
     pressed.current = null;
-    const own = buttons.current.get(`${last.id}:${last.delta}`);
+    const mine = buttons.current.get(`${last.id}:${last.delta}`);
     const other = buttons.current.get(`${last.id}:${-last.delta}`);
-    (own && !own.disabled ? own : other)?.focus();
+    (mine && !mine.disabled ? mine : other)?.focus();
   }, [shownOrder]);
   const buttonRef = (id: number, delta: -1 | 1) => (node: HTMLButtonElement | null) => {
     if (node) buttons.current.set(`${id}:${delta}`, node);
     else buttons.current.delete(`${id}:${delta}`);
   };
-  const shift = (group: LiveAdminGroup, delta: -1 | 1) => {
-    const ids = list.map((entry) => entry.id);
+  const arrow = (group: LiveAdminGroup, delta: -1 | 1) => {
+    if (step.isPending) return;
+    const ids = stored.map((entry) => entry.id);
     const index = ids.indexOf(group.id);
     const target = index + delta;
     if (index < 0 || target < 0 || target >= ids.length) return;
     [ids[index], ids[target]] = [ids[target]!, ids[index]!];
     pressed.current = { id: group.id, delta };
     setOrder(ids);
-    move.mutate({ ids, group, position: target + 1 });
+    step.mutate({ group, to: target + 1, ids });
   };
+
+  // The search field takes the focus when the bar of the selection goes with its control.
+  const searchRef = useRef<HTMLInputElement>(null);
+  const bulk = useMutation({
+    mutationFn: ({ ids, hidden }: { ids: number[]; hidden: boolean }) =>
+      updateLiveGroups(ids, hidden),
+    onMutate: () => setRefusal(null),
+    onSuccess: (_done, { ids, hidden }) => {
+      onMessage(
+        t(hidden ? 'admin.tv.groupList.bulk.hidden' : 'admin.tv.groupList.bulk.shown', {
+          count: ids.length,
+        }),
+      );
+      setSelection(clearSelection());
+      setDropped(0);
+      searchRef.current?.focus();
+    },
+    onError: (error) =>
+      setRefusal({
+        title: t('admin.tv.channelList.bulk.refused'),
+        text: groupsFailure(t, error),
+      }),
+    onSettled: () => invalidateLiveTv(queryClient),
+  });
+
+  const [editing, setEditing] = useState<LiveAdminGroup | 'new' | null>(null);
+  const [moving, setMoving] = useState<LiveAdminGroup | null>(null);
+  const [deleting, setDeleting] = useState<readonly LiveAdminGroup[] | null>(null);
+
+  const select = (group: LiveAdminGroup, on: boolean) => {
+    const index = list.indexOf(group);
+    setDropped(0);
+    setSelection((current) =>
+      shift.current
+        ? selectRange(
+            current,
+            index,
+            list.map((entry) => entry.id),
+            on,
+          )
+        : toggleRow(current, group.id, index, on),
+    );
+  };
+
+  const originName = (id: number) =>
+    sources.data?.find((source) => source.id === id)?.name ?? String(id);
+  const origins = [
+    ...new Set(stored.map((group) => group.originSourceId).filter((id) => id !== undefined)),
+  ];
+  const hiddenCount = stored.filter((group) => group.hidden).length;
+  const emptyCount = stored.filter((group) => group.channelCount === 0).length;
 
   const columns: DataColumn<LiveAdminGroup>[] = [
     {
-      key: 'name',
-      header: t('admin.tv.channels.columns.name'),
-      rowHeader: true,
+      key: 'select',
+      width: '3.5rem',
+      header: t('admin.tv.channels.columns.select'),
+      hideHeader: true,
       cell: (group) => (
-        <span className={styles.nameCell}>
-          <span className={styles.clip}>{group.name}</span>
-          {group.hidden && <Chip tone="warning">{t('admin.tv.groups.hiddenMark')}</Chip>}
+        <span className={own.selectCell}>
+          <SelectCheck
+            label={t('admin.tv.channels.selectLabel', { name: group.name })}
+            isSelected={isSelected(selection, group.id)}
+            onChange={(on) => select(group, on)}
+            excludeFromTabOrder={skip(group)}
+          />
         </span>
       ),
     },
     {
-      key: 'channels',
-      width: '9rem',
-      header: t('admin.tv.channels.caption'),
-      align: 'end',
-      cell: (group) => t('admin.tv.groups.channels', { count: group.channelCount }),
-    },
-    {
-      key: 'hidden',
-      width: '8rem',
-      header: t('admin.tv.groups.hiddenColumn'),
-      cell: (group) => (
-        <Switch
-          isSelected={hiding.get(group.id) ?? group.hidden}
-          onChange={(hidden) => hide.mutate({ group, hidden })}
-        >
-          <VisuallyHidden>{t('admin.tv.groups.hiddenLabel', { name: group.name })}</VisuallyHidden>
-        </Switch>
-      ),
-    },
-    {
-      key: 'actions',
-      width: '28rem',
-      header: t('admin.tv.channels.columns.actions'),
+      key: 'order',
+      width: '6rem',
+      header: t('admin.tv.groupList.columns.order'),
       hideHeader: true,
-      align: 'end',
       cell: (group) => {
-        const index = list.indexOf(group);
+        const at = position.get(group.id) ?? 0;
         return (
-          <span className={styles.actions}>
+          <span className={own.arrows}>
             <AriaButton
               ref={buttonRef(group.id, -1)}
               variant="ghost"
@@ -232,8 +464,9 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
               icon="chevronUp"
               iconOnly
               aria-label={t('admin.tv.groups.moveUp', { name: group.name })}
-              isDisabled={index <= 0}
-              onPress={() => shift(group, -1)}
+              isDisabled={filtered || at <= 1}
+              excludeFromTabOrder={skip(group)}
+              onPress={() => arrow(group, -1)}
             />
             <AriaButton
               ref={buttonRef(group.id, 1)}
@@ -242,68 +475,283 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
               icon="chevronDown"
               iconOnly
               aria-label={t('admin.tv.groups.moveDown', { name: group.name })}
-              isDisabled={index === list.length - 1}
-              onPress={() => shift(group, 1)}
+              isDisabled={filtered || at >= stored.length}
+              excludeFromTabOrder={skip(group)}
+              onPress={() => arrow(group, 1)}
             />
-            <AriaButton
-              variant="ghost"
-              size="sm"
-              aria-label={t('admin.tv.groups.arrangeLabel', { name: group.name })}
-              aria-controls={toolOpen ? TOOL_ID : undefined}
-              onPress={() => arrange(group)}
-            >
-              {t('admin.tv.groups.arrange')}
-            </AriaButton>
-            <AriaButton
-              variant="ghost"
-              size="sm"
-              aria-label={t('admin.tv.groups.renameLabel', { name: group.name })}
-              onPress={() => setEditing(group)}
-            >
-              {t('admin.tv.groups.rename')}
-            </AriaButton>
-            <AriaButton
-              variant="ghost"
-              size="sm"
-              aria-label={t('admin.tv.groups.removeLabel', { name: group.name })}
-              onPress={() => {
-                setRemoving(group);
-                setConfirmOpen(true);
-              }}
-            >
-              {t('admin.tv.groups.remove')}
-            </AriaButton>
           </span>
         );
       },
     },
+    {
+      key: 'name',
+      header: t('admin.tv.channels.columns.name'),
+      rowHeader: true,
+      cell: (group) => (
+        <span className={own.name}>
+          <span className={styles.nameCell}>
+            <span className={own.position} aria-hidden="true">
+              {position.get(group.id)}
+            </span>
+            <span className={styles.clip}>{group.name}</span>
+            {group.hidden && <Chip tone="warning">{t('admin.tv.groups.hiddenMark')}</Chip>}
+          </span>
+          <span className={own.origin}>
+            {group.originSourceId === undefined
+              ? t('admin.tv.groupList.origin.rowOwn')
+              : t('admin.tv.groupList.origin.rowFrom', { name: originName(group.originSourceId) })}
+          </span>
+          {rowRefusal?.id === group.id && (
+            <Notice
+              tone="danger"
+              title={rowRefusal.text}
+              actions={
+                <AriaButton
+                  variant="secondary"
+                  size="sm"
+                  excludeFromTabOrder={skip(group)}
+                  onPress={() => setRowRefusal(null)}
+                >
+                  {t('common.close')}
+                </AriaButton>
+              }
+            />
+          )}
+        </span>
+      ),
+    },
+    {
+      key: 'channels',
+      width: '7rem',
+      header: t('admin.tv.channels.caption'),
+      align: 'end',
+      cell: (group) => count.format(group.channelCount),
+    },
+    {
+      key: 'hidden',
+      width: '8rem',
+      header: t('admin.tv.groups.hiddenColumn'),
+      cell: (group) => (
+        <Switch
+          isSelected={hiding.get(group.id) ?? group.hidden}
+          excludeFromTabOrder={skip(group)}
+          onChange={(hidden) => hide.mutate({ group, hidden })}
+        >
+          <VisuallyHidden>{t('admin.tv.groups.hiddenLabel', { name: group.name })}</VisuallyHidden>
+        </Switch>
+      ),
+    },
+    {
+      key: 'actions',
+      width: '31rem',
+      header: t('admin.tv.channels.columns.actions'),
+      hideHeader: true,
+      align: 'end',
+      cell: (group) => (
+        <span className={own.rowActions}>
+          <AriaButton
+            variant="ghost"
+            size="sm"
+            aria-label={t('admin.tv.groupList.move.label', {
+              name: group.name,
+              position: position.get(group.id) ?? 0,
+            })}
+            excludeFromTabOrder={skip(group)}
+            onPress={() => setMoving(group)}
+          >
+            {t('admin.tv.groupList.move.action')}
+          </AriaButton>
+          <AriaButton
+            variant="ghost"
+            size="sm"
+            aria-label={t('admin.tv.groupList.arrangeLabel', { name: group.name })}
+            aria-controls={toolOpen ? TOOL_ID : undefined}
+            excludeFromTabOrder={skip(group)}
+            onPress={() => arrange(group)}
+          >
+            {t('admin.tv.groups.arrange')}
+          </AriaButton>
+          <AriaButton
+            variant="ghost"
+            size="sm"
+            aria-label={t('admin.tv.groupList.renameLabel', { name: group.name })}
+            excludeFromTabOrder={skip(group)}
+            onPress={() => setEditing(group)}
+          >
+            {t('admin.tv.groups.rename')}
+          </AriaButton>
+          <AriaButton
+            variant="ghost"
+            size="sm"
+            aria-label={t('admin.tv.groupList.deleteLabel', { name: group.name })}
+            excludeFromTabOrder={skip(group)}
+            onPress={() => setDeleting([group])}
+          >
+            {t('admin.tv.groups.remove')}
+          </AriaButton>
+        </span>
+      ),
+    },
   ];
 
-  const failure = move.error ?? remove.error ?? hide.error;
+  const head = headState(selection, list.length);
+  const droppedLine =
+    dropped > 0 ? t('admin.tv.groupList.selection.dropped', { count: dropped }) : undefined;
+
   return (
     <div className={styles.tab}>
-      <div className={styles.toolbar}>
-        <Text tone="secondary">{t('admin.tv.groups.help')}</Text>
-        <AriaButton icon="plus" onPress={() => setEditing('new')}>
+      <Text tone="secondary">{t('admin.tv.groupList.lead')}</Text>
+      <div className={own.toolbar}>
+        <div className={own.search}>
+          <SearchField
+            ref={searchRef}
+            label={t('admin.tv.sourceList.groups.search')}
+            placeholder={t('admin.tv.sourceList.groups.search')}
+            value={filter.q}
+            onChange={(q) => changeFilter({ ...filter, q })}
+          />
+        </div>
+        <SelectField
+          label={t('admin.tv.groupList.origin.label')}
+          value={filter.origin}
+          options={[
+            { value: '', label: t('admin.tv.groupList.origin.all') },
+            { value: 'own', label: t('admin.tv.groupList.origin.own') },
+            ...origins.map((id) => ({
+              value: String(id),
+              label: t('admin.tv.groupList.origin.from', { name: originName(id) }),
+            })),
+          ]}
+          onChange={(origin) => changeFilter({ ...filter, origin })}
+        />
+        <ToggleToolbar
+          label={t('admin.tv.sourceList.groups.show.label')}
+          value={filter.show}
+          onChange={(show) => changeFilter({ ...filter, show: show as GroupShow })}
+          options={[
+            {
+              value: 'all',
+              label: t('admin.tv.sourceList.groups.show.all', { count: stored.length }),
+              count: '',
+            },
+            {
+              value: 'shown',
+              label: t('admin.tv.groupList.show.shown'),
+              count: '',
+            },
+            {
+              value: 'hidden',
+              label: t('admin.tv.groupList.show.hidden', { count: hiddenCount }),
+              count: '',
+            },
+            {
+              value: 'empty',
+              label: t('admin.tv.groupList.show.empty', { count: emptyCount }),
+              count: '',
+            },
+          ]}
+        />
+        <AriaButton variant="primary" icon="plus" onPress={() => setEditing('new')}>
           {t('admin.tv.groups.add')}
         </AriaButton>
       </div>
-      {failure && <Notice tone="danger" title={firstErrorMessage(t, failure)} />}
       {groups.isError && <Notice tone="danger" title={problemMessage(t, groups.error)} />}
       {groups.isPending ? (
         <Skeleton shape="block" />
-      ) : list.length === 0 ? (
+      ) : stored.length === 0 ? (
         !groups.isError && <Text tone="secondary">{t('admin.tv.groups.empty')}</Text>
       ) : (
-        <div className={styles.groupsTable}>
-          <DataTable
-            caption={t('admin.tv.groups.caption')}
-            columns={columns}
-            rows={list}
-            rowKey={(group) => String(group.id)}
-            layout="fixed"
-          />
-        </div>
+        <>
+          <div className={own.countRow}>
+            {list.length > 0 && (
+              <SelectCheck
+                label={t('admin.tv.channelList.selection.allHits', { count: list.length })}
+                isSelected={head === true}
+                isIndeterminate={head === 'mixed'}
+                onChange={(on) => {
+                  setDropped(0);
+                  setSelection(on ? selectAllHits() : clearSelection());
+                }}
+              />
+            )}
+            <p className={own.count} aria-live="polite">
+              <strong>{t('admin.tv.groupList.count', { count: list.length })}</strong>
+              {filtered && ` ${t('admin.tv.groupList.ofTotal', { total: stored.length })}`}
+            </p>
+            {filtered && <span className={own.hint}>{t('admin.tv.groupList.arrowsHint')}</span>}
+          </div>
+          {chosenCount === 0 && droppedLine && <p className={own.hint}>{droppedLine}</p>}
+          {chosenCount > 0 && (
+            <BulkBar
+              label={t('admin.tv.groupList.bulk.label')}
+              countLabel={t('admin.tv.groupList.selection.selected', { count: chosenCount })}
+              {...(selection.mode === 'filter'
+                ? { note: t('admin.tv.channelList.selection.allNote') }
+                : {})}
+              {...(offersAllHits(
+                selection,
+                drawn.map((group) => group.id),
+                list.length,
+              )
+                ? {
+                    selectAll: {
+                      label: t('admin.tv.channelList.selection.allHits', { count: list.length }),
+                      onPress: () => setSelection(selectAllHits()),
+                    },
+                  }
+                : {})}
+              clear={{
+                label: t('admin.tv.channels.selectNone'),
+                onPress: () => {
+                  setSelection(clearSelection());
+                  setDropped(0);
+                  searchRef.current?.focus();
+                },
+              }}
+              {...(droppedLine ? { info: droppedLine } : {})}
+              refusal={refusal}
+              onCloseRefusal={() => setRefusal(null)}
+              closeLabel={t('common.close')}
+              actions={[
+                { key: 'hide', label: t('admin.tv.groupList.bulk.hide') },
+                { key: 'show', label: t('admin.tv.groupList.bulk.show') },
+                {
+                  key: 'delete',
+                  label: t('admin.tv.groupList.bulk.delete'),
+                  shortLabel: t('admin.tv.groups.remove'),
+                  variant: 'dangerQuiet',
+                },
+              ]}
+              onAction={(key) => {
+                if (key === 'delete') setDeleting(chosen);
+                else bulk.mutate({ ids: chosen.map((group) => group.id), hidden: key === 'hide' });
+              }}
+              pickLabel={t('admin.tv.channelList.bulk.pick')}
+              runLabel={t('admin.tv.channelList.bulk.run')}
+              isPending={bulk.isPending}
+            />
+          )}
+          {list.length === 0 ? (
+            <Text tone="secondary">{t('admin.tv.sourceList.groups.empty')}</Text>
+          ) : (
+            <div ref={table} className={styles.groupsTable}>
+              <DataTable
+                caption={t('admin.tv.groups.caption')}
+                columns={columns}
+                rows={rows}
+                rowKey={(group) => String(group.id)}
+                layout="fixed"
+              />
+            </div>
+          )}
+          {list.length > 0 && (
+            <p ref={end} className={own.hint}>
+              {drawn.length < list.length
+                ? t('admin.tv.window.loadedSome', { shown: drawn.length, total: list.length })
+                : t('admin.tv.window.loadedAll', { count: list.length })}
+            </p>
+          )}
+        </>
       )}
       {stored.length > 0 && (
         <DisclosureTile
@@ -338,31 +786,43 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
               }),
             );
             setEditing(null);
-            void refresh();
+            void invalidateLiveTv(queryClient);
           }}
         />
       )}
-      {removing && (
-        <ConfirmDialog
-          isOpen={confirmOpen}
-          onOpenChange={(open) => {
-            setConfirmOpen(open);
-            if (open) return;
-            const signal = unmounted.current?.signal;
-            void afterDialogsClosed(signal).then(() => {
-              if (!signal?.aborted) focusTitleIfLost(titleRef);
-            });
+      {moving && (
+        <MoveGroupDialog
+          group={moving}
+          order={stored}
+          onClose={() => setMoving(null)}
+          onMoved={(group, to) => {
+            onMessage(t('admin.tv.groups.moved', { name: group.name, position: to }));
+            // The moved row stays drawn, so «Verschieben …» of its row gets the focus back.
+            const at = filterGroups(stored, filter).findIndex((entry) => entry.id === group.id);
+            if (!filtered) setShown((value) => Math.max(value, to));
+            else if (at >= 0) setShown((value) => Math.max(value, at + 1));
+            setActive(group.id);
+            setMoving(null);
+            void invalidateLiveTv(queryClient);
           }}
-          title={t('admin.tv.groups.confirm.title', { name: removing.name })}
-          body={
-            removing.channelCount === 0
-              ? t('admin.tv.groups.confirm.bodyEmpty')
-              : t('admin.tv.groups.confirm.body', { count: removing.channelCount })
-          }
-          confirmLabel={t('admin.tv.groups.confirm.confirm')}
-          cancelLabel={t('common.cancel')}
-          tone="danger"
-          onConfirm={() => remove.mutate(removing)}
+        />
+      )}
+      {deleting && (
+        <DeleteGroupsDialog
+          groups={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={(result) => {
+            onMessage(t('admin.tv.groupList.bulk.deleted', { count: result.deleted }));
+            setDeleting(null);
+            setSelection(clearSelection());
+            setDropped(0);
+            void invalidateLiveTv(queryClient)
+              .then(() => afterDialogsClosed())
+              .then(() => {
+                if (searchRef.current) searchRef.current.focus();
+                else titleRef.current?.focus();
+              });
+          }}
         />
       )}
     </div>

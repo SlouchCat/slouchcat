@@ -98,6 +98,12 @@ async function addMulticast() {
 const decisions = (calls: { method: string; path: string; body: unknown }[]) =>
   calls.filter((call) => call.path === '/admin/live/sources/7/grants').map((call) => call.body);
 
+/** After the network step: the step «ist hinzugefügt» (package 14.5); «Schliessen» ends the dialog. */
+async function closeDone(user: ReturnType<typeof userEvent.setup>) {
+  const done = await screen.findByRole('dialog', { name: '«Kabel Multicast» ist hinzugefügt' });
+  await user.click(within(done).getByRole('button', { name: 'Schliessen' }));
+}
+
 describe('the network grants of live TV', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -140,6 +146,7 @@ describe('the network grants of live TV', () => {
     const grant = within(proposal).getByRole('button', { name: 'Freigeben' });
     expect(grant).toHaveFocus();
     await user.keyboard('{Enter}');
+    await closeDone(user);
     expect(
       await screen.findByText(
         'Kabel Multicast ist hinzugefügt. Die Multicast-Gruppen von Kabel Multicast sind freigegeben.',
@@ -174,6 +181,7 @@ describe('the network grants of live TV', () => {
     );
     expect(within(step).getByRole('region', { name: 'Multicast-Gruppen' })).toBeVisible();
     await user.click(within(step).getByRole('button', { name: 'Später entscheiden' }));
+    await closeDone(user);
     expect(
       await screen.findByText(
         'Kabel Multicast ist hinzugefügt. Die Adressen im Heimnetz von Kabel Multicast sind abgelehnt; ihre Sender bleiben aus.',
@@ -208,6 +216,7 @@ describe('the network grants of live TV', () => {
     await user.selectOptions(select, 'eth1');
     expect(within(proposal).getByText(/über Schnittstelle eth1, für 1 Sender\.$/)).toBeVisible();
     await user.click(within(proposal).getByRole('button', { name: 'Freigeben' }));
+    await closeDone(user);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(decisions(calls)).toEqual([{ kind: 'multicast', decision: 'grant', interface: 'eth1' }]);
   });

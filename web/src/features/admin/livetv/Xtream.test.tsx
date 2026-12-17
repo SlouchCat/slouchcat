@@ -86,7 +86,11 @@ describe('Xtream logins in the TV administration', () => {
     expect(document.body.outerHTML).not.toContain(SECRET);
     expect(window.location.href).not.toContain(SECRET);
 
+    // A login has no count before «Hinzufügen»: the reader chooses what comes in.
+    await user.click(within(dialog).getByRole('radio', { name: /^Alles übernehmen/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
+    const done = await screen.findByRole('dialog', { name: '«Anbieter» ist hinzugefügt' });
+    await user.click(within(done).getByRole('button', { name: 'Schliessen' }));
     expect(await screen.findByText('Anbieter ist hinzugefügt.')).toBeInTheDocument();
     const created = calls.filter(
       (call) => call.method === 'POST' && call.path === '/admin/live/sources',
@@ -137,6 +141,7 @@ describe('Xtream logins in the TV administration', () => {
     const password = within(dialog).getByLabelText(/^Passwort/);
     expect(password).toHaveAttribute('type', 'password');
     await user.type(password, SECRET);
+    await user.click(within(dialog).getByRole('radio', { name: /^Alles übernehmen/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
     expect(
       await within(dialog).findByText(

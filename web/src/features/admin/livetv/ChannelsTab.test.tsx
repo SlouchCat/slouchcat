@@ -370,7 +370,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const link = await screen.findByRole('link', {
       name: '4 Sender mit «zwei» bei «Anbieter Süd»',
     });
-    expect(link).toHaveAttribute('href', '/admin/tv/sources/2/list?q=zwei');
+    expect(link).toHaveAttribute('href', '/admin/tv/sources/2?q=zwei');
   });
 
   it('edits name, number and groups; the facts of the source stand on top', async () => {
@@ -565,7 +565,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     ).toBeVisible();
     expect(screen.getByRole('link', { name: 'In der Senderliste aufräumen' })).toHaveAttribute(
       'href',
-      '/admin/tv/sources/1/list',
+      '/admin/tv/sources/1',
     );
   });
 
@@ -608,12 +608,12 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Sender ins Angebot nehmen' });
     expect(
       within(dialog).getByRole('link', { name: 'Senderliste öffnen: Anbieter Nord' }),
-    ).toHaveAttribute('href', '/admin/tv/sources/1/list');
+    ).toHaveAttribute('href', '/admin/tv/sources/1');
     await user.type(within(dialog).getByRole('searchbox', { name: 'Sender suchen' }), 'kino');
     expect(await within(dialog).findByText('7 Treffer ausserhalb des Angebots')).toBeVisible();
     expect(within(dialog).getByRole('link', { name: 'Dort suchen: Anbieter Süd' })).toHaveAttribute(
       'href',
-      '/admin/tv/sources/2/list?q=kino',
+      '/admin/tv/sources/2?q=kino',
     );
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

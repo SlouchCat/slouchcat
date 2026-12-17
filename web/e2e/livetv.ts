@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { CSRF } from './catalog';
 import { expect } from './fixtures';
 
@@ -271,20 +271,132 @@ const PIXEL_PNG = Buffer.from(
 export const minutesFromNow = (minutes: number): string =>
   new Date(Date.now() + minutes * 60_000).toISOString();
 
+// --- 14.7: «Gruppen» for hundreds of groups (concept 31 package 14.7) ---------------------------
+
+/** The invented groups of the page «Gruppen» beside the two of E2E_LIST: «E2E Gruppe 01» … */
+export const E2E_GROUP_COUNT = 36;
+
+export const e2eGroupName = (index: number): string =>
+  `E2E Gruppe ${String(index + 1).padStart(2, '0')}`;
+
+/**
+ * Adds E2E_GROUP_COUNT own groups without channels at the end of the order (removeSources deletes
+ * them with the other groups named «E2E »).
+ */
+export async function addGroups(owner: APIRequestContext): Promise<void> {
+  for (let index = 0; index < E2E_GROUP_COUNT; index += 1) {
+    const response = await owner.post('/api/v1/admin/live/groups', {
+      headers: CSRF,
+      data: { name: e2eGroupName(index) },
+    });
+    expect(response.status(), await response.text()).toBe(201);
+  }
+}
+
+/** The groups named «E2E …» in the order of the administration, with what the page shows. */
+export async function e2eGroups(
+  owner: APIRequestContext,
+): Promise<{ id: number; name: string; channelCount: number; hidden: boolean }[]> {
+  const response = await owner.get('/api/v1/admin/live/groups');
+  expect(response.status(), await response.text()).toBe(200);
+  const { groups } = (await response.json()) as {
+    groups: { id: number; name: string; channelCount: number; hidden: boolean }[];
+  };
+  return groups.filter((group) => group.name.startsWith('E2E '));
+}
+
+/**
+ * Moves the focus into the row of the group `name` of a list that is one Tab stop (the page
+ * «Gruppen»): Tab until the focus is in the table, Home to its first row, ↓ until the row, then Tab
+ * to `control` of that row. Each step by keyboard.
+ */
+export async function focusGroupRow(
+  page: Page,
+  name: string,
+  control: Locator,
+  maxTabs = 80,
+): Promise<void> {
+  const table = page.getByRole('table', { name: 'Gruppen' });
+  let inTable = false;
+  for (let presses = 0; presses < maxTabs && !inTable; presses += 1) {
+    await page.keyboard.press('Tab');
+    inTable = await table.evaluate((node) => node.contains(document.activeElement));
+  }
+  expect(inTable, 'Tab reaches the list of groups').toBe(true);
+  await page.keyboard.press('Home');
+  const rowName = () =>
+    page.evaluate(
+      () =>
+        document.activeElement
+          ?.closest('tr')
+          ?.querySelector('th, [role="rowheader"]')
+          ?.textContent?.replace(/^\d+/, '') ?? '',
+    );
+  for (let presses = 0; presses < 400 && !(await rowName()).startsWith(name); presses += 1) {
+    await page.keyboard.press('ArrowDown');
+  }
+  expect(await rowName()).toMatch(new RegExp(`^${name}`));
+  for (let presses = 0; presses < 12; presses += 1) {
+    if (await control.evaluate((element) => element === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  await expect(control).toBeFocused();
+}
+
+// Package 14.5 (web: sources and channel list): a big invented list for the page «Senderliste».
+
+/** The groups of BIG_LIST: «XA: E2E Gruppe 01» …, their channels «E2E Kanal 01-01» …. */
+export const BIG_GROUPS = 30;
+export const BIG_PER_GROUP = 20;
+
+/** The title of group `n` (1-based) of BIG_LIST; the prefix alternates between two codes. */
+export const bigGroup = (n: number): string =>
+  `${n % 2 === 1 ? 'XA' : 'XB'}: E2E Gruppe ${String(n).padStart(2, '0')}`;
+
+/** A list of BIG_GROUPS × BIG_PER_GROUP channels, every address under `tv.example`. */
+export const BIG_LIST = [
+  '#EXTM3U',
+  ...Array.from({ length: BIG_GROUPS }, (_, g) =>
+    Array.from({ length: BIG_PER_GROUP }, (_, i) => {
+      const id = `${String(g + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
+      return [
+        `#EXTINF:-1 tvg-id="e2e.${id}" group-title="${bigGroup(g + 1)}",E2E Kanal ${id}`,
+        `https://tv.example/gross/${id}.ts`,
+      ];
+    }).flat(),
+  ).flat(),
+  '',
+].join('\n');
+
+/** Uploads BIG_LIST as a list from a file with «Auswählen …» (nothing in the offer yet). */
+export async function addBigListFile(owner: APIRequestContext, name: string): Promise<number> {
+  const response = await owner.post('/api/v1/admin/live/sources/file', {
+    headers: CSRF,
+    multipart: {
+      name,
+      take: 'choose',
+      file: { name: 'e2e-gross.m3u', mimeType: 'audio/x-mpegurl', buffer: Buffer.from(BIG_LIST) },
+    },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  return ((await response.json()) as { id: number }).id;
+}
+// End of package 14.5.
+
 // --- Package 14.6 «Sender» (appended): a list of several hundred invented channels ---
 
-/** The groups of BIG_LIST, in turn. */
-export const BIG_GROUPS = ['E2E Gruppe A', 'E2E Gruppe B', 'E2E Gruppe C'] as const;
+/** The groups of offerList, in turn. */
+export const OFFER_GROUPS = ['E2E Gruppe A', 'E2E Gruppe B', 'E2E Gruppe C'] as const;
 
 /**
  * A list file with `count` invented channels «E2E Kanal 001» … under `.example` addresses,
- * numbered from 2001, in BIG_GROUPS in turn; every tenth one carries « HD» (quality facet).
+ * numbered from 2001, in OFFER_GROUPS in turn; every tenth one carries « HD» (quality facet).
  */
-export function bigList(count: number): string {
+export function offerList(count: number): string {
   const lines = ['#EXTM3U'];
   for (let i = 1; i <= count; i += 1) {
     const n = String(i).padStart(3, '0');
-    const group = BIG_GROUPS[(i - 1) % BIG_GROUPS.length];
+    const group = OFFER_GROUPS[(i - 1) % OFFER_GROUPS.length];
     const name = `E2E Kanal ${n}${i % 10 === 0 ? ' HD' : ''}`;
     lines.push(
       `#EXTINF:-1 tvg-id="e2e.kanal${n}" tvg-chno="${2000 + i}" group-title="${group}",${name}`,
@@ -295,8 +407,8 @@ export function bigList(count: number): string {
   return lines.join('\n');
 }
 
-/** Uploads bigList(count) as a list from a file named `name`, everything in the offer. */
-export async function addBigListFile(
+/** Uploads offerList(count) as a list from a file named `name`, everything in the offer. */
+export async function addOfferListFile(
   owner: APIRequestContext,
   name: string,
   count: number,
@@ -309,7 +421,7 @@ export async function addBigListFile(
       file: {
         name: 'e2e-viele.m3u',
         mimeType: 'audio/x-mpegurl',
-        buffer: Buffer.from(bigList(count)),
+        buffer: Buffer.from(offerList(count)),
       },
     },
   });

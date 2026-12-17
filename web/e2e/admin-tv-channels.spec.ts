@@ -8,7 +8,7 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
-import { addBigListFile, addListFile, groupChannels, groupIdOf, removeSources } from './livetv';
+import { addOfferListFile, addListFile, groupChannels, groupIdOf, removeSources } from './livetv';
 
 // /admin/tv «Sender» (concept 31 package 14, 20.3.5 to 20.3.8) and «Einstellungen» (11.6, 7.2) by
 // keyboard (rule 8) against the real administration API, without a stream (build plan B.32). A
@@ -92,7 +92,7 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
 }) => {
   await removeSources(owner);
   try {
-    await addBigListFile(owner, BIG, BIG_COUNT);
+    await addOfferListFile(owner, BIG, BIG_COUNT);
     await page.goto('/admin');
     await page.goto('/admin/tv');
     await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();

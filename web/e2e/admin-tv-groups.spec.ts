@@ -6,42 +6,48 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
-import { addListFile, adminChannels, groupChannels, groupIdOf, removeSources } from './livetv';
+import {
+  E2E_GROUP_COUNT,
+  addGroups,
+  addListFile,
+  adminChannels,
+  e2eGroups,
+  focusGroupRow,
+  groupChannels,
+  groupIdOf,
+  removeSources,
+} from './livetv';
 
-// /admin/tv «Gruppen» (concept 31 package 10, 11.6) by keyboard (rule 8) against the real
-// administration API, without a stream (build plan B.32): a list file brings the groups «E2E
-// Nachrichten» (two channels) and «E2E Sport» (one). →/← reach the tab between «Sender» and
-// «Programmdaten» (the address follows); Enter on «nach oben» moves a group and the focus stays
-// in its row, ↓ goes to the same control of the next row; «Umbenennen» refuses a name another
-// group has at the field (Escape returns the focus first); «Gruppe hinzufügen» puts a new one at
-// the end; «Löschen» asks first and says the channels stay. Visible focus, no focus trap, Back
-// leaves.
+// /admin/tv «Gruppen» (concept 31 packages 10 and 14.7, mockup «Gruppen») by keyboard (rule 8)
+// against the real administration API, without a stream (build plan B.32): a list file brings the
+// groups «E2E Nachrichten» (two channels) and «E2E Sport» (one), and E2E_GROUP_COUNT own groups
+// «E2E Gruppe 01» … stand behind them. →/← reach the tab between «Sender» and «Programmdaten» (the
+// address follows). The list is one Tab stop: Tab enters it on one row, Home, End and ↓ move
+// between rows in the same column. Enter on «nach oben» moves a group and the focus stays on the
+// arrow; «Verschieben …» puts a group at a place by number («Ganz nach unten», Escape returns the
+// focus); «Umbenennen» refuses a name another group has at the field; «Gruppe hinzufügen» puts a
+// new one at the end; the search filters, Space on the box of every hit selects them, and the bar
+// above the list (reached before it) hides them and shows them again; «Löschen» asks after the
+// dry run and says the channels stay; the bar deletes the selection. Visible focus, no focus
+// trap, Back leaves.
 
 const SOURCE = 'E2E Gruppen';
 
-interface Group {
-  id: number;
-  name: string;
-  channelCount: number;
-}
-
-test('order, rename, add and delete channel groups by keyboard @keyboard', async ({
+test('order, move, rename, add, select and delete channel groups by keyboard @keyboard', async ({
   page,
   owner,
 }) => {
   await removeSources(owner);
-  const stored = async (): Promise<Group[]> => {
-    const response = await owner.get('/api/v1/admin/live/groups');
-    expect(response.status(), await response.text()).toBe(200);
-    const { groups } = (await response.json()) as { groups: Group[] };
-    return groups.filter((group) => group.name.startsWith('E2E '));
-  };
+  const names = async () => (await e2eGroups(owner)).map((group) => group.name);
   try {
     await addListFile(owner, SOURCE);
-    expect((await stored()).map((group) => [group.name, group.channelCount])).toEqual([
+    await addGroups(owner);
+    const start = await e2eGroups(owner);
+    expect(start.slice(0, 2).map((group) => [group.name, group.channelCount])).toEqual([
       ['E2E Nachrichten', 2],
       ['E2E Sport', 1],
     ]);
+    expect(start).toHaveLength(E2E_GROUP_COUNT + 2);
     await page.goto('/admin');
     await page.goto('/admin/tv');
     await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
@@ -60,30 +66,73 @@ test('order, rename, add and delete channel groups by keyboard @keyboard', async
 
     const table = page.getByRole('table', { name: 'Gruppen' });
     const row = (name: string) =>
-      table.getByRole('row').filter({ has: page.getByRole('rowheader', { name, exact: true }) });
-    await expect(row('E2E Nachrichten')).toContainText('2 Sender');
-    await expect(row('E2E Sport')).toContainText('1 Sender');
+      table.getByRole('row').filter({
+        has: page.getByRole('rowheader', {
+          name: new RegExp(`^${name}\\s*(Ausgeblendet)?\\s*(eigene|aus «.*»)$`),
+        }),
+      });
+    await expect(
+      row('E2E Nachrichten').getByRole('cell', { name: '2', exact: true }),
+    ).toBeVisible();
+    await expect(row('E2E Sport').getByRole('cell', { name: '1', exact: true })).toBeVisible();
+    await expect(row('E2E Gruppe 01')).toContainText('eigene');
 
-    // «E2E Sport nach oben»: the order is stored at once, the focus stays in the row.
+    // One Tab stop: End reaches the last group, Home the first, in the same column.
+    await resetFocus(page);
+    await focusGroupRow(
+      page,
+      'E2E Nachrichten',
+      table.getByRole('checkbox', { name: 'E2E Nachrichten auswählen' }),
+    );
+    await expectVisibleFocus(page);
+    await page.keyboard.press('End');
+    await expect(page.locator(':focus')).toHaveAccessibleName(/ auswählen$/);
+    await page.keyboard.press('Home');
+    await expect(page.locator(':focus')).toHaveAccessibleName(/ auswählen$/);
+
+    // «E2E Sport nach oben»: the order is stored at once, the focus stays on the arrow.
     const up = table.getByRole('button', { name: 'E2E Sport nach oben' });
     await resetFocus(page);
-    await tabTo(page, up, 60);
+    await focusGroupRow(page, 'E2E Sport', up);
     await page.keyboard.press('Enter');
     await expect(page.getByText(/^E2E Sport steht jetzt an Stelle \d+\.$/)).toBeVisible();
     await expect(page.locator(':focus')).toHaveAccessibleName(/^E2E Sport nach (oben|unten)$/);
     await expectVisibleFocus(page);
     await expect
-      .poll(async () => (await stored()).map((group) => group.name))
+      .poll(async () => (await names()).slice(0, 2))
       .toEqual(['E2E Sport', 'E2E Nachrichten']);
-    // ↓ goes to the first control of the same column in the next row, «E2E Nachrichten».
+    // ↓ goes to the same control of the next row, «E2E Nachrichten».
     await page.keyboard.press('ArrowDown');
     await expectFocusOn(page, table.getByRole('button', { name: 'E2E Nachrichten nach oben' }));
 
+    // «Verschieben …»: Escape returns the focus; «Ganz nach unten» and Enter put the group last.
+    const move = table.getByRole('button', { name: /^Verschieben: E2E Sport, jetzt an Stelle/ });
+    await resetFocus(page);
+    await focusGroupRow(page, 'E2E Sport', move);
+    await page.keyboard.press('Enter');
+    const moveDialog = page.getByRole('dialog', { name: '«E2E Sport» verschieben' });
+    const place = moveDialog.getByRole('textbox', { name: /^An Stelle/ });
+    await expectFocusOn(page, place);
+    await page.keyboard.press('Escape');
+    await expect(moveDialog).toHaveCount(0);
+    await expectFocusOn(page, move);
+    await page.keyboard.press('Enter');
+    await expectFocusOn(page, place);
+    await tabTo(page, moveDialog.getByRole('button', { name: 'Ganz nach unten' }), 5);
+    await page.keyboard.press('Enter');
+    const last = await place.inputValue();
+    await tabTo(page, moveDialog.getByRole('button', { name: `An Stelle ${last} verschieben` }), 5);
+    await page.keyboard.press('Enter');
+    await expect(moveDialog).toHaveCount(0);
+    await expect(page.getByText(`E2E Sport steht jetzt an Stelle ${last}.`)).toBeVisible();
+    await expect.poll(async () => (await names()).at(-1)).toBe('E2E Sport');
+    await expect(page.locator(':focus')).toHaveAccessibleName(/^Verschieben: E2E Sport/);
+
     // «Umbenennen»: Escape closes onto the row's button; a name another group has (without
     // regard to case) stays at the field, then the new name is saved with Enter.
-    const rename = table.getByRole('button', { name: 'E2E Sport umbenennen' });
+    const rename = table.getByRole('button', { name: 'Umbenennen: E2E Sport' });
     await resetFocus(page);
-    await tabTo(page, rename, 60);
+    await focusGroupRow(page, 'E2E Sport', rename);
     await page.keyboard.press('Enter');
     const renameDialog = page.getByRole('dialog', { name: 'E2E Sport umbenennen' });
     const name = renameDialog.getByRole('textbox', { name: /^Name/ });
@@ -102,7 +151,7 @@ test('order, rename, add and delete channel groups by keyboard @keyboard', async
     await page.keyboard.press('Enter');
     await expect(renameDialog).toHaveCount(0);
     await expect(page.getByText('Umbenannt in E2E Sport HD.')).toBeVisible();
-    await expect(row('E2E Sport HD')).toContainText('1 Sender');
+    await expect(row('E2E Sport HD').getByRole('cell', { name: '1', exact: true })).toBeVisible();
 
     // «Gruppe hinzufügen»: the new group stands at the end, without channels.
     const add = page.getByRole('button', { name: 'Gruppe hinzufügen' });
@@ -115,28 +164,86 @@ test('order, rename, add and delete channel groups by keyboard @keyboard', async
     await page.keyboard.press('Enter');
     await expect(addDialog).toHaveCount(0);
     await expect(page.getByText('E2E Kinder ist hinzugefügt.')).toBeVisible();
-    await expect(row('E2E Kinder')).toContainText('0 Sender');
+    await expect(row('E2E Kinder').getByRole('cell', { name: '0', exact: true })).toBeVisible();
     await expect
-      .poll(async () => (await stored()).map((group) => group.name))
-      .toEqual(['E2E Sport HD', 'E2E Nachrichten', 'E2E Kinder']);
+      .poll(async () => (await names()).slice(-2))
+      .toEqual(['E2E Sport HD', 'E2E Kinder']);
 
-    // «Löschen» asks first and says the channels stay; Escape keeps the group, Enter deletes it.
-    const remove = table.getByRole('button', { name: 'E2E Nachrichten löschen' });
+    // The search keeps the own groups; Space on the box of every hit selects them, the bar
+    // above the list hides them by their ids and shows them again.
+    const search = page.getByRole('searchbox', { name: 'Gruppen suchen' });
     await resetFocus(page);
-    await tabTo(page, remove, 60);
+    await tabTo(page, search, 40);
+    await page.keyboard.type('E2E Gruppe');
+    await expect(page.getByText(`${E2E_GROUP_COUNT} Gruppen`, { exact: true })).toBeVisible();
+    const every = page.getByRole('checkbox', {
+      name: `Alle ${E2E_GROUP_COUNT} Treffer auswählen`,
+    });
+    await tabTo(page, every, 20);
+    await page.keyboard.press('Space');
+    const bar = page.getByRole('region', { name: 'Aktionen für die ausgewählten Gruppen' });
+    await expect(bar.getByText(`${E2E_GROUP_COUNT} Gruppen ausgewählt`)).toBeVisible();
+    // The bar comes before the list.
+    const hideAll = bar.getByRole('button', { name: 'Ausblenden' });
+    await tabTo(page, hideAll, 10);
+    expect(
+      await table.evaluate((node) => node.contains(document.activeElement)),
+      'the bar is reached before the list',
+    ).toBe(false);
     await page.keyboard.press('Enter');
-    const question = page.getByRole('alertdialog', { name: 'E2E Nachrichten löschen?' });
+    await expect(page.getByText(`${E2E_GROUP_COUNT} Gruppen ausgeblendet.`)).toBeVisible();
+    await expect(bar).toHaveCount(0);
+    await expectFocusOn(page, search);
+    await expect
+      .poll(async () =>
+        (await e2eGroups(owner)).filter((group) => group.hidden).map((group) => group.name),
+      )
+      .toHaveLength(E2E_GROUP_COUNT);
+    await tabTo(page, every, 20);
+    await page.keyboard.press('Space');
+    await tabTo(page, bar.getByRole('button', { name: 'Einblenden' }), 10);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(`${E2E_GROUP_COUNT} Gruppen eingeblendet.`)).toBeVisible();
+    await expect
+      .poll(async () => (await e2eGroups(owner)).some((group) => group.hidden))
+      .toBe(false);
+
+    // The bar deletes the selection after the dry run: own groups, no channels.
+    await tabTo(page, every, 20);
+    await page.keyboard.press('Space');
+    await tabTo(page, bar.getByRole('button', { name: 'Löschen …' }), 10);
+    await page.keyboard.press('Enter');
+    const many = page.getByRole('dialog', { name: `${E2E_GROUP_COUNT} Gruppen löschen?` });
+    await expect(many.getByText('In den Gruppen ist kein Sender.')).toBeVisible();
+    await tabTo(page, many.getByRole('button', { name: `${E2E_GROUP_COUNT} löschen` }), 5);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(`${E2E_GROUP_COUNT} Gruppen gelöscht.`)).toBeVisible();
+    await expect.poll(names).toEqual(['E2E Nachrichten', 'E2E Sport HD', 'E2E Kinder']);
+    await expectFocusOn(page, search);
+    await page.keyboard.press('ControlOrMeta+A');
+    await page.keyboard.press('Backspace');
+
+    // «Löschen» of a row asks after the dry run and says the channels stay; Escape keeps the
+    // group, «Löschen» deletes it.
+    const remove = table.getByRole('button', { name: 'Löschen: E2E Nachrichten' });
+    await resetFocus(page);
+    await focusGroupRow(page, 'E2E Nachrichten', remove);
+    await page.keyboard.press('Enter');
+    const question = page.getByRole('dialog', { name: 'E2E Nachrichten löschen?' });
     await expect(
-      question.getByText('Die 2 Sender bleiben; sie sind danach nur nicht mehr in dieser Gruppe.'),
+      question.getByText(
+        '2 Sender bleiben im Angebot; sie stehen danach nur nicht mehr in dieser Gruppe.',
+      ),
     ).toBeVisible();
-    await expectFocusOn(page, question.getByRole('button', { name: 'Löschen' }));
     await page.keyboard.press('Escape');
     await expect(question).toHaveCount(0);
     await expectFocusOn(page, remove);
     await page.keyboard.press('Enter');
-    await expectFocusOn(page, question.getByRole('button', { name: 'Löschen' }));
+    const confirm = question.getByRole('button', { name: 'Löschen' });
+    await expect(confirm).toBeEnabled();
+    await tabTo(page, confirm, 5);
     await page.keyboard.press('Enter');
-    await expect(page.getByText('E2E Nachrichten ist gelöscht.')).toBeVisible();
+    await expect(page.getByText('1 Gruppe gelöscht.')).toBeVisible();
     await expect(row('E2E Nachrichten')).toHaveCount(0);
     // The channels stay.
     const left = await adminChannels(owner, { q: 'E2E' });
@@ -184,13 +291,13 @@ test('arrange channels in two columns and hide a group by keyboard @keyboard', a
     const table = page.getByRole('table', { name: 'Gruppen' });
     const row = (name: RegExp) =>
       table.getByRole('row').filter({ has: page.getByRole('rowheader', { name }) });
-    await expect(row(/^E2E Sport/)).toContainText('1 Sender');
+    await expect(row(/^E2E Sport/).getByRole('cell', { name: '1', exact: true })).toBeVisible();
 
     // «Ausgeblendet»: Space stores it at once; the row says so, the viewers lose the group and
     // its only channel. Space again shows it again.
     const hide = table.getByRole('switch', { name: 'E2E Sport ausgeblendet' });
     await resetFocus(page);
-    await tabTo(page, hide, 60);
+    await focusGroupRow(page, 'E2E Sport', hide);
     await page.keyboard.press('Space');
     await expect(
       page.getByText(
@@ -212,12 +319,12 @@ test('arrange channels in two columns and hide a group by keyboard @keyboard', a
       .toContain('E2E Sport');
 
     // «Sender ordnen» of «E2E Nachrichten»: the columns open, the address names them.
-    const arrange = table.getByRole('button', { name: 'Sender von E2E Nachrichten ordnen' });
+    const arrange = table.getByRole('button', { name: 'Sender ordnen: E2E Nachrichten' });
     await resetFocus(page);
-    await tabTo(page, arrange, 80);
+    await focusGroupRow(page, 'E2E Nachrichten', arrange);
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(new RegExp(`[?&]links=${news}&rechts=alle$`));
-    await expect(page.getByRole('button', { name: /^Sender ordnen/ })).toHaveAttribute(
+    await expect(page.getByRole('button', { name: /^Sender ordnen(?!:)/ })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
