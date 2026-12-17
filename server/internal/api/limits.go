@@ -8,14 +8,16 @@ import (
 )
 
 // MaxBodyBytes caps request bodies (JSON endpoints take a few hundred bytes; the largest is the
-// setup wizard), so a client cannot make the server buffer or decode megabytes.
+// setup wizard), so a client cannot make the server buffer or decode megabytes. It also bounds
+// searchLiveAdminChannels: a filter with three lists of 500 ids, 500 prefixes and a search text is
+// about 40 KB (reasoned, not measured).
 const MaxBodyBytes = 64 << 10
 
 // MaxBatchBodyBytes caps the bodies of the offline batch operations, which carry lists the
 // contract bounds: up to 500 offline events of about 300 bytes (uploadOfflineEvents), 2000 held
 // downloads (syncOffline) or 2000 download ids (checkOfflineRevocations); also the channel lists
 // of the TV administration, up to 5000 ids (updateLiveChannels, also a selection: a filter with up
-// to 500 values per list and 5000 exceptions; searchLiveAdminChannels) or 50000 ids
+// to 500 values per list and 5000 exceptions) or 50000 ids
 // (placeLiveGroupChannels).
 const MaxBatchBodyBytes = 1 << 20
 
@@ -55,7 +57,6 @@ var largeBodies = map[string]int64{
 	http.MethodPost + " " + BasePath + liveSourceFilePath:                            MaxLiveListBodyBytes,
 	http.MethodPut + " " + BasePath + liveSourceUpdateFilePath:                       MaxLiveListBodyBytes,
 	http.MethodPatch + " " + BasePath + "/admin/live/channels":                       MaxBatchBodyBytes,
-	http.MethodPost + " " + BasePath + "/admin/live/channels/search":                 MaxBatchBodyBytes,
 	http.MethodPost + " " + BasePath + "/admin/live/sources/{sourceId}/list/groups":  MaxLiveDraftBodyBytes,
 	http.MethodPost + " " + BasePath + "/admin/live/sources/{sourceId}/list/preview": MaxLiveDraftBodyBytes,
 	http.MethodPost + " " + BasePath + "/admin/live/sources/{sourceId}/list/apply":   MaxLiveDraftBodyBytes,
