@@ -17,5 +17,5 @@
 /* Two more columns than package 13 (offer, groups of the source): the least width before the table
    scrolls in its frame grows with them, so the name keeps its room. */
 .table {
-  --sc-table-fixed-min-width: 80rem;
+  --sc-table-fixed-min-width: 70rem;
 }

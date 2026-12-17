@@ -163,9 +163,11 @@ test('choose a group of a big source, make an exception and take it by keyboard 
       .poll(() =>
         page.evaluate(() => {
           const element = document.activeElement;
+          // Not the page itself, whose text also holds the sentence.
+          if (!element || element === document.body || element.id === 'content') return false;
           return (
-            element?.id === 'source-list-title' ||
-            element?.textContent?.includes('Sender neu im Angebot') === true
+            element.id === 'source-list-title' ||
+            element.textContent?.includes('Sender neu im Angebot') === true
           );
         }),
       )

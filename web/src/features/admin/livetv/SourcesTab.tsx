@@ -168,7 +168,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
     {
       // The kind and, below it, where the source comes from (origin only, never the address).
       key: 'kind',
-      width: '18%',
+      width: '16%',
       header: t('admin.tv.columns.kind'),
       cell: (source) => (
         <span className={styles.kindCell}>
@@ -211,7 +211,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
     {
       // The groups of the source: chosen, partly marked, and what came new.
       key: 'groups',
-      width: '11rem',
+      width: '9rem',
       header: t('admin.tv.sources.columns.sourceGroups'),
       cell: (source) => {
         const offer = source.offer;
@@ -276,7 +276,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
     },
     {
       key: 'actions',
-      width: '17rem',
+      width: '14rem',
       header: t('admin.tv.columns.actions'),
       hideHeader: true,
       align: 'end',
