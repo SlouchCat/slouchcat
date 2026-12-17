@@ -472,3 +472,31 @@ func TestLogoHomePrefix(t *testing.T) {
 		t.Fatalf("logo outside the home prefixes: %v, %d requests", err, u.Requests())
 	}
 }
+
+// TestLookupFailureResolvedOnce: a host name that does not resolve is asked once per proposal, not
+// once per channel. A list of thousands of channels on one host that the resolver cannot answer
+// would otherwise wait for the resolver once per channel, inside the request that added the source.
+func TestLookupFailureResolvedOnce(t *testing.T) {
+	e := listFixture(t)
+	var mu sync.Mutex
+	asked := map[string]int{}
+	e.s.lookup = func(_ context.Context, host string) ([]netip.Addr, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		asked[host]++
+		return nil, errors.New("no such host")
+	}
+	if err := e.s.reloadAdopting(t.Context(), 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.ListGrants(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	// reloadAdopting and ListGrants each resolve once: the address of the list and its five
+	// channels share the host liste.example.
+	if asked["liste.example"] != 2 {
+		t.Fatalf("asked %v", asked)
+	}
+}
