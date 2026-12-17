@@ -839,6 +839,7 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 		Groups: []model.LiveListApplyGroup{}}
 	counts := d.groupCounts()
 	var removes []int64
+	var freed []int // numbers of the removals: free for the adds of the same draft, as in the apply
 	for g := range d.st.groups {
 		grp := &d.st.groups[g]
 		ref := model.LiveListGroupRef{ID: grp.id, Title: grp.title}
@@ -860,6 +861,9 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 				added++
 			case !d.marked[i] && offered:
 				removes = append(removes, d.st.entries[i].channelID)
+				if n := d.st.entries[i].number; n > 0 {
+					freed = append(freed, n)
+				}
 			}
 		}
 		sum.Added += added
@@ -876,7 +880,7 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 		}
 	}
 	sum.Removed = len(removes)
-	if sum.NumberFrom, sum.NumberLast, sum.NumbersExceedMax, err = planNumbers(ctx, q, from, sum.Added); err != nil {
+	if sum.NumberFrom, sum.NumberLast, sum.NumbersExceedMax, err = planNumbers(ctx, q, from, sum.Added, freed); err != nil {
 		return nil, err
 	}
 	if len(removes) == 0 {
@@ -897,8 +901,9 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 
 // planNumbers returns the numbers n new channels get from «Nummern ab» from (0: behind the last
 // number), as offerNumbers hands them out, without storing anything: the first, the last and
-// whether the last would lie past 99999.
-func planNumbers(ctx context.Context, q *liveq.Queries, from, n int) (first, last int, exceed bool, err error) {
+// whether the last would lie past 99999. freed are numbers the same draft takes out first: the apply
+// runs takeOutTx before offerEntries, so they are free here too.
+func planNumbers(ctx context.Context, q *liveq.Queries, from, n int, freed []int) (first, last int, exceed bool, err error) {
 	if from == 0 {
 		if from, err = defaultNumberFrom(ctx, q); err != nil {
 			return 0, 0, false, err
@@ -913,6 +918,9 @@ func planNumbers(ctx context.Context, q *liveq.Queries, from, n int) (first, las
 	numbers, err := newOfferNumbers(ctx, q, from, nil)
 	if err != nil {
 		return 0, 0, false, fmt.Errorf("live: %w", err)
+	}
+	for _, f := range freed {
+		delete(numbers.taken, f)
 	}
 	for range n {
 		v, terr := numbers.take(0) // its only error: no number left up to 99999

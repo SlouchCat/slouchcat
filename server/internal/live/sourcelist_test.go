@@ -468,6 +468,29 @@ func TestApplyNumbersFrom(t *testing.T) {
 	if _, err := apply(t, e, model.LiveListApply{NumberFrom: -1}); err == nil {
 		t.Error("numbers from -1 accepted")
 	}
+
+	// One draft takes 102 (number 2) out and brings 301 in from 2: the number it frees is free, in the
+	// preview as in the apply.
+	e = listFixture(t)
+	swap := []model.LiveListStep{{Kind: model.LiveStepDemark, EntryIDs: []int64{102}}, {Kind: model.LiveStepMark, EntryIDs: []int64{301}}}
+	s := preview(t, e, model.LiveListQuery{Steps: swap, NumberFrom: 2}).Summary
+	if _, err := apply(t, e, model.LiveListApply{Steps: swap, NumberFrom: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := channelOfEntry(t, e, 301), strconv.Itoa(s.NumberLast)+":1:"; s.NumberFrom != 2 || got != want || s.NumberLast != 2 {
+		t.Fatalf("preview %d to %d, applied %s", s.NumberFrom, s.NumberLast, got)
+	}
+	// From 99999 the one number it frees is enough: no refusal in the preview.
+	if _, err := e.db.Write.ExecContext(t.Context(), `UPDATE live_channels SET number = 99999 WHERE id = 1001`); err != nil {
+		t.Fatal(err)
+	}
+	drop := []model.LiveListStep{{Kind: model.LiveStepDemark, EntryIDs: []int64{101}}, {Kind: model.LiveStepMark, EntryIDs: []int64{302}}}
+	if s := preview(t, e, model.LiveListQuery{Steps: drop, NumberFrom: 99999}).Summary; s.NumbersExceedMax || s.NumberLast != 99999 {
+		t.Fatalf("from 99999 with 99999 freed: %+v", s)
+	}
+	if _, err := apply(t, e, model.LiveListApply{Steps: drop, NumberFrom: 99999}); err != nil || channelOfEntry(t, e, 302) != "99999:1:" {
+		t.Fatalf("apply from 99999: %v %s", err, channelOfEntry(t, e, 302))
+	}
 }
 
 // TestApplyTargets: a named existing group, a new name (made, with the source as its origin), a name
