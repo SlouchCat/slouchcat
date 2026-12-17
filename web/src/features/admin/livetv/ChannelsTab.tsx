@@ -18,6 +18,7 @@ import {
 } from '@/ui/aria';
 import { BulkGroupDialog } from './BulkGroupDialog';
 import { ChannelDialog } from './ChannelDialog';
+import { Underway } from './Underway';
 import styles from './LiveTv.module.css';
 import {
   checkLiveChannel,
@@ -334,6 +335,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
           onChange={setFilter}
         />
       </div>
+      <Underway />
       {failure && <Notice tone="danger" title={switchFailure(t, failure)} />}
       {checkFailure && <Notice tone="warning" title={checkFailure} />}
       {channels.isError && <Notice tone="danger" title={problemMessage(t, channels.error)} />}
