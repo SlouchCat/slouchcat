@@ -345,6 +345,42 @@ test('rows and the head box of «Gruppen» stay in place while the bulk bar chan
   }
 });
 
+test('«Gruppen» keeps room for the names and a filter on one line at 768 and 1024', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    await addGroups(owner);
+    await page.goto('/admin/tv?tab=gruppen');
+    const table = page.getByRole('table', { name: 'Gruppen' });
+    const filter = page.getByRole('radiogroup', { name: 'Gruppen zeigen' });
+    await expect(table.getByRole('rowheader').first()).toBeVisible();
+    for (const width of [768, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      // The name keeps 12rem; the table scrolls sideways in its frame below that (QA N10).
+      await expect
+        .poll(async () => (await table.getByRole('rowheader').first().boundingBox())?.width ?? 0)
+        .toBeGreaterThanOrEqual(191);
+      // The segments stand on one line, or the filter is the list of radios.
+      await expect
+        .poll(() =>
+          filter.evaluate((group) => {
+            if (group.getAttribute('aria-orientation') === 'vertical') return 'list';
+            const tops = [...group.querySelectorAll('label')].map((label) =>
+              Math.round(label.getBoundingClientRect().top),
+            );
+            return new Set(tops).size === 1 ? 'one line' : `wrapped: ${tops.join(', ')}`;
+          }),
+        )
+        .toMatch(/^(list|one line)$/);
+    }
+  } finally {
+    await removeSources(owner);
+  }
+});
+
 test('arrange channels in two columns and hide a group by keyboard @keyboard', async ({
   page,
   owner,

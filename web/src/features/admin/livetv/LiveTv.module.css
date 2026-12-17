@@ -186,7 +186,9 @@
 .groupsTable {
   display: contents;
 
-  --sc-table-fixed-min-width: 56rem;
+  /* The fixed columns take 54.5rem; the name keeps at least 12rem, and below that the table
+     scrolls sideways instead of cutting every name to an ellipsis (QA N10 at 768 px). */
+  --sc-table-fixed-min-width: 66.5rem;
 }
 
 /* «Sender ordnen» (package 12): the help, a refusal and the two columns. */

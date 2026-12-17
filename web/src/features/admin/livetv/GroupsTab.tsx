@@ -54,6 +54,7 @@ import { GroupColumns, type ColumnChoice } from './GroupColumns';
 import { DeleteGroupsDialog, GroupDialog, MoveGroupDialog } from './GroupDialog';
 import { listErrorText } from './listErrors';
 import { useKeepInPlace } from './useKeepInPlace';
+import { useSegmentsFit } from './useSegmentsFit';
 import own from './GroupsTab.module.css';
 import styles from './LiveTv.module.css';
 import {
@@ -142,6 +143,9 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   const { t, i18n } = useTranslation();
   const count = new Intl.NumberFormat(intlLocale(i18n.language));
   const wide = useWideScreen();
+  // The segments «Alle / Eingeblendete / …» while they fit on one line beside the count, else
+  // the list of radios (also from 768 px, when the pane is narrow).
+  const [segmentsFit, showRef] = useSegmentsFit();
   const queryClient = useQueryClient();
   const groups = useQuery(liveGroupsQuery);
   const sources = useQuery(liveSourcesQuery);
@@ -614,7 +618,7 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
       <Text tone="secondary">{t('admin.tv.groupList.lead')}</Text>
       {/* The look of the Senderliste's filters (list/GroupPane.tsx): a labelled search here, the
           segments «Alle / Eingeblendete / Ausgeblendete / Leere» beside the count (a list of
-          radio buttons below 768 px, where four segments with counts would wrap). */}
+          radio buttons below 768 px and wherever four segments with counts would wrap). */}
       <div className={own.toolbar}>
         <div className={own.search}>
           <TextField
@@ -673,11 +677,11 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
               {filtered && ` ${t('admin.tv.groupList.ofTotal', { total: stored.length })}`}
             </p>
             {filtered && <span className={own.hint}>{t('admin.tv.groupList.arrowsHint')}</span>}
-            <div className={own.show}>
+            <div ref={showRef} className={own.show}>
               <RadioGroup
                 label={t('admin.tv.sourceList.groups.show.label')}
                 hideLabel
-                orientation={wide ? 'horizontal' : 'vertical'}
+                orientation={wide && segmentsFit ? 'horizontal' : 'vertical'}
                 value={filter.show}
                 onChange={(show) => changeFilter({ ...filter, show: show as GroupShow })}
                 options={[
