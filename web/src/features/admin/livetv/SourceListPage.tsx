@@ -177,7 +177,8 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
   const number = useMemo(() => new Intl.NumberFormat(intlLocale(i18n.language)), [i18n.language]);
   // A step of the draft and other short confirmations are spoken only: the bar of the draft
   // shows the fact, and nothing appears above the panes (mockup: short messages are no notice on
-  // top). The result of «Übernehmen» stays visible, by the bar where it was asked for.
+  // top). The result of «Übernehmen» stays visible under the head, beside the report of the last
+  // update, where the focus goes after it (below the groups it stood off screen, QA N3).
   const [said, speak] = useStatusMessage();
   const [appliedSaid, setApplied] = useStatusMessage();
   /** Speaks a short confirmation; the result of the last «Übernehmen» goes with the next step. */
@@ -664,6 +665,8 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
               )}
             </div>
           )}
+          {/* Mounted always, so the result is announced once when it comes. */}
+          <StatusRegion message={appliedSaid} />
           {taken === 0 && (
             <p className={styles.firstHint}>
               <strong>{t('admin.tv.sourceList.head.firstTitle')}</strong>{' '}
@@ -757,7 +760,6 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
             />
           </div>
         </div>
-        <StatusRegion message={appliedSaid} />
         <DraftBar
           label={t('admin.tv.sourceList.bar.label')}
           draft={barDraft}

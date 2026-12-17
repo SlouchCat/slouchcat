@@ -320,11 +320,15 @@ test('choose a group of a big source, make an exception and take it by keyboard 
     await tabTo(page, confirm, 20);
     await page.keyboard.press('Enter');
     await expect(apply).toHaveCount(0);
-    await expect(
-      page.getByText(
-        `Übernommen: ${BIG_PER_GROUP - 1} Sender neu im Angebot. Logos und Programmdaten sind unterwegs.`,
-      ),
-    ).toBeVisible();
+    const result = page.getByText(
+      `Übernommen: ${BIG_PER_GROUP - 1} Sender neu im Angebot. Logos und Programmdaten sind unterwegs.`,
+    );
+    await expect(result).toBeVisible();
+    // Under the head, in the window, not after the long list of groups (QA N3).
+    await expect(result).toBeInViewport();
+    await expect(page.locator('section[aria-labelledby="source-list-title"]')).toContainText(
+      'Übernommen:',
+    );
     // The focus lands on the title of «Unterwegs» while the strip stands, else on the list's
     // title (the strip leaves once nothing was seen under way).
     const stripTitle = page.getByText(
