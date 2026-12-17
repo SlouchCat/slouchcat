@@ -403,7 +403,51 @@ describe('DataTable bringing a row into view (QA 3, D6 and D8)', () => {
     second.focus();
     expect(reveal).toHaveBeenCalledOnce();
     expect(reveal.mock.contexts[0]).toBe(second.closest('tr'));
-    expect(second.closest('tr')!.style.getPropertyValue('scroll-margin-block-start')).toBe('');
+  });
+
+  /** The fixed header as the token gives it: 64 px tall (jsdom lays nothing out). */
+  const header = () =>
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const tall = this.style.height.includes('--sc-size-header-height');
+      return new DOMRect(0, 0, 100, tall ? 64 : 20);
+    });
+  /** The row's top margin while it is scrolled into view, by keyboard. */
+  const marginWhileRevealed = (field: HTMLElement) => {
+    let margin = 'not called';
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      margin = this.style.getPropertyValue('scroll-margin-block-start');
+    };
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    field.focus();
+    return margin;
+  };
+  /** Gives `element` a vertical overflow that scrolls (or seems to). */
+  const overflowing = (element: HTMLElement) => {
+    element.style.overflowY = 'auto';
+    Object.defineProperty(element, 'scrollHeight', { configurable: true, value: 101 });
+    Object.defineProperty(element, 'clientHeight', { configurable: true, value: 100 });
+  };
+
+  it('keeps the header clear while a row comes into view, also with a pixel of overflow in its frame (D3, L-5)', () => {
+    const box = header();
+    fields();
+    const field = screen.getByLabelText('Zeit von Metadaten auffüllen');
+    // The table's frame scrolls sideways; its overflow-y computes to auto as well.
+    overflowing(field.closest('table')!.parentElement!);
+    expect(marginWhileRevealed(field)).toBe('64px');
+    // Taken off again after the scroll.
+    expect(field.closest('tr')!.style.getPropertyValue('scroll-margin-block-start')).toBe('');
+    box.mockRestore();
+  });
+
+  it('takes no header margin for a row in a pane that scrolls itself', () => {
+    const box = header();
+    const { container } = fields();
+    overflowing(container);
+    expect(marginWhileRevealed(screen.getByLabelText('Zeit von Metadaten auffüllen'))).toBe('');
+    box.mockRestore();
   });
 
   it('keeps the focus and the page with ↑ at the first row and ↓ at the last', () => {
@@ -420,5 +464,7 @@ describe('DataTable bringing a row into view (QA 3, D6 and D8)', () => {
     expect(first).toHaveFocus();
     expect(press(last, 'ArrowDown')).toBe(true);
     expect(last).toHaveFocus();
+    // A time field keeps its arrows, also at the first row: they change its value.
+    expect(press(screen.getByLabelText('Zeit von Bibliotheksscan'), 'ArrowUp')).toBe(false);
   });
 });
