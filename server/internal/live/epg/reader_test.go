@@ -64,8 +64,8 @@ const basic = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE tv SYSTEM "xmltv.dtd">
 <tv generator-info-name="test">
   <!-- a comment with <channel id="fake"> inside -->
-  <channel id=" eins.de "><display-name>Das Erste HD</display-name><display-name>Das&#160;Erste&nbsp;HD</display-name><display-name>ARD&#x202e;</display-name></channel>
-  <channel id="zwei.de"><display-name lang="de">ZDF &amp; mehr</display-name></channel>
+  <channel id=" eins.de "><display-name>Das Neue HD</display-name><display-name>Das&#160;Neue&nbsp;HD</display-name><display-name>QRT&#x202e;</display-name></channel>
+  <channel id="zwei.de"><display-name lang="de">XKT &amp; mehr</display-name></channel>
   <channel id="drei.de"><display-name>Drei</display-name></channel>
   <channel id=""><display-name>no id</display-name></channel>
   <programme start="20261211070000 +0000" stop="20261211083000 +0000" channel="eins.de"><title>Too old</title></programme>
@@ -102,10 +102,10 @@ func TestReaderBasic(t *testing.T) {
 		t.Fatalf("channels %v, want %v", ids, want)
 	}
 	eins := channel(g, "eins.de")
-	if want := []string{"Das Erste HD", "ARD"}; !slices.Equal(eins.Names, want) {
+	if want := []string{"Das Neue HD", "QRT"}; !slices.Equal(eins.Names, want) {
 		t.Errorf("names %q, want %q", eins.Names, want)
 	}
-	if n := channel(g, "zwei.de").Names; !slices.Equal(n, []string{"ZDF & mehr"}) {
+	if n := channel(g, "zwei.de").Names; !slices.Equal(n, []string{"XKT & mehr"}) {
 		t.Errorf("names %q", n)
 	}
 	want := []prog{

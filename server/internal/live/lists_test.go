@@ -58,10 +58,10 @@ const listAddress = "http://iptvuser:pw-FAKE@198.51.100.9/liste.m3u?token=tok-FA
 
 // tvList is a list of five channels in two groups: one with DRM, one without number.
 const tvList = "#EXTM3U url-tvg=\"http://198.51.100.9/epg.xml\"\n" +
-	"#EXTINF:-1 tvg-id=\"srf1.ch\" tvg-chno=\"1\" group-title=\"Schweiz\",SRF 1\nhttp://198.51.100.9/live/u/pw-FAKE/1.ts\n" +
-	"#EXTINF:-1 tvg-id=\"srf2.ch\" tvg-chno=\"2\" group-title=\"Schweiz\",SRF zwei\nhttp://198.51.100.9/live/u/pw-FAKE/2.ts\n" +
-	"#EXTINF:-1 tvg-id=\"zdf.de\" tvg-chno=\"20\" group-title=\"Deutschland\",ZDF\nhttp://198.51.100.9/live/u/pw-FAKE/20.ts\n" +
-	"#EXTINF:-1 group-title=\"Deutschland\",Arte\nhttp://198.51.100.9/live/u/pw-FAKE/21.ts\n" +
+	"#EXTINF:-1 tvg-id=\"alpen1.example\" tvg-chno=\"1\" group-title=\"Schweiz\",Alpen 1\nhttp://198.51.100.9/live/u/pw-FAKE/1.ts\n" +
+	"#EXTINF:-1 tvg-id=\"alpen2.example\" tvg-chno=\"2\" group-title=\"Schweiz\",Alpen zwei\nhttp://198.51.100.9/live/u/pw-FAKE/2.ts\n" +
+	"#EXTINF:-1 tvg-id=\"xkt.example\" tvg-chno=\"20\" group-title=\"Deutschland\",XKT\nhttp://198.51.100.9/live/u/pw-FAKE/20.ts\n" +
+	"#EXTINF:-1 group-title=\"Deutschland\",Atelier\nhttp://198.51.100.9/live/u/pw-FAKE/21.ts\n" +
 	"#EXTINF:-1 tvg-id=\"pay.tv\" drm-type=\"widevine\" group-title=\"Schweiz\",Pay\nhttp://198.51.100.9/live/u/pw-FAKE/99.ts\n"
 
 // groupNames lists the groups of the administration as name:channels.
@@ -148,11 +148,11 @@ func TestListFromAddress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := names(list); strings.Join(got, ",") != "SRF 1,SRF zwei,Einzeln" {
+	if got := names(list); strings.Join(got, ",") != "Alpen 1,Alpen zwei,Einzeln" {
 		t.Fatalf("channels %q", got)
 	}
-	// The groups are chosen through the channel list (package 14.4): «Übernehmen» numbers SRF 1 and
-	// SRF zwei from the list and Pay behind them (3), so the single channel comes after it (4).
+	// The groups are chosen through the channel list (package 14.4): «Übernehmen» numbers Alpen 1 and
+	// Alpen zwei from the list and Pay behind them (3), so the single channel comes after it (4).
 	if list[2].ID != single.ChannelID || list[2].Number != 4 || list[0].Number != 1 || len(list[0].GroupIDs) != 1 || len(list[2].GroupIDs) != 0 {
 		t.Fatalf("numbers %+v", list)
 	}
@@ -164,13 +164,13 @@ func TestListFromAddress(t *testing.T) {
 		shown.Groups[0].ID != list[0].GroupIDs[0] {
 		t.Fatalf("viewers' groups %+v", shown.Groups)
 	}
-	var drm, arte string
+	var drm, atelier string
 	if err := e.db.Read.QueryRow(`SELECT coalesce(unplayable, '') || enabled FROM live_channels WHERE name = 'Pay'`).Scan(&drm); err != nil || drm != "drm0" {
 		t.Fatalf("drm entry: %q %v", drm, err)
 	}
 	if err := e.db.Read.QueryRow(`SELECT e.name || ':' || e.is_new || ':' || count(c.id) FROM live_source_entries AS e
-		LEFT JOIN live_channels AS c ON c.entry_id = e.id WHERE e.name = 'Arte'`).Scan(&arte); err != nil || arte != "Arte:0:0" {
-		t.Fatalf("entry of a disabled group: %q %v", arte, err)
+		LEFT JOIN live_channels AS c ON c.entry_id = e.id WHERE e.name = 'Atelier'`).Scan(&atelier); err != nil || atelier != "Atelier:0:0" {
+		t.Fatalf("entry of a disabled group: %q %v", atelier, err)
 	}
 	// Nothing of the list's secrets reaches an answer.
 	sources, err := e.s.ListSources(t.Context())
@@ -294,7 +294,7 @@ func TestListFile(t *testing.T) {
 	if _, err := e.s.RefreshSource(t.Context(), src.ID, false); !errors.As(err, &pe) || pe.Code != model.LiveProbeNotSyncable {
 		t.Fatalf("refresh of a file: %v", err)
 	}
-	next := strings.Replace(tvList, "SRF zwei", "SRF 2", 1)
+	next := strings.Replace(tvList, "Alpen zwei", "Alpen 2", 1)
 	res, err := e.s.UpdateSourceFile(t.Context(), src.ID, model.LiveSourceFile{File: strings.NewReader(next)})
 	if err != nil || res.Changed != 1 || res.Added != 0 || res.Missing != 0 || res.Refused != "" {
 		t.Fatalf("update: %+v %v", res, err)
@@ -331,24 +331,24 @@ func TestRefreshKeepsOwnSettings(t *testing.T) {
 	a := e.answer()
 	a.set(listAddress, tvList)
 	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
-	if _, err := e.db.Write.Exec(`UPDATE live_channels SET own_name = 'Eigen', number = 500, keep_warm = 1 WHERE name = 'SRF 1';
-		UPDATE live_channels SET enabled = 0 WHERE name = 'ZDF'`); err != nil {
+	if _, err := e.db.Write.Exec(`UPDATE live_channels SET own_name = 'Eigen', number = 500, keep_warm = 1 WHERE name = 'Alpen 1';
+		UPDATE live_channels SET enabled = 0 WHERE name = 'XKT'`); err != nil {
 		t.Fatal(err)
 	}
 	mine, err := e.s.CreateGroup(t.Context(), "Meine")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var srf1 int64
-	if err := e.db.Read.QueryRow(`SELECT id FROM live_channels WHERE source_key = 'id:srf1.ch'`).Scan(&srf1); err != nil {
+	var alpen1 int64
+	if err := e.db.Read.QueryRow(`SELECT id FROM live_channels WHERE source_key = 'id:alpen1.example'`).Scan(&alpen1); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.s.UpdateChannel(t.Context(), srf1, model.LiveChannelInput{GroupIDs: &[]int64{mine.ID}}); err != nil {
+	if _, err := e.s.UpdateChannel(t.Context(), alpen1, model.LiveChannelInput{GroupIDs: &[]int64{mine.ID}}); err != nil {
 		t.Fatal(err)
 	}
-	moved := strings.NewReplacer("/1.ts", "/101.ts", "/20.ts", "/120.ts", "SRF zwei", "SRF 2").Replace(tvList)
+	moved := strings.NewReplacer("/1.ts", "/101.ts", "/20.ts", "/120.ts", "Alpen zwei", "Alpen 2").Replace(tvList)
 	lines := strings.SplitAfter(moved, "\n")
-	reordered := lines[0] + strings.Join(lines[7:9], "") + strings.Join(lines[1:7], "") + strings.Join(lines[9:], "") // Arte first
+	reordered := lines[0] + strings.Join(lines[7:9], "") + strings.Join(lines[1:7], "") + strings.Join(lines[9:], "") // Atelier first
 	a.set(listAddress, reordered)
 	res, err := e.s.RefreshSource(t.Context(), src.ID, false)
 	if err != nil || res.Added != 0 || res.Changed != 3 || res.Missing != 0 || res.Refused != "" {
@@ -375,40 +375,40 @@ func TestRefreshKeepsOwnSettings(t *testing.T) {
 		return r
 	}
 	// The group in the source stays its own value (D3); the groups are the administrator's.
-	if r := read("id:srf1.ch"); r.own != "Eigen" || r.number != 500 || r.group != "Schweiz" || !r.warm || !r.enabled {
-		t.Fatalf("srf1 %+v", r)
+	if r := read("id:alpen1.example"); r.own != "Eigen" || r.number != 500 || r.group != "Schweiz" || !r.warm || !r.enabled {
+		t.Fatalf("alpen1 %+v", r)
 	}
-	if got := e.s.channelOf(srf1).groups; len(got) != 1 || got[0] != mine.ID {
-		t.Fatalf("srf1 groups %v, want only «Meine»", got)
+	if got := e.s.channelOf(alpen1).groups; len(got) != 1 || got[0] != mine.ID {
+		t.Fatalf("alpen1 groups %v, want only «Meine»", got)
 	}
-	if r := read("id:zdf.de"); r.enabled || r.number != 20 {
-		t.Fatalf("zdf %+v", r)
+	if r := read("id:xkt.example"); r.enabled || r.number != 20 {
+		t.Fatalf("xkt %+v", r)
 	}
-	if r := read("id:srf2.ch"); r.name != "SRF 2" {
-		t.Fatalf("srf2 %+v", r)
+	if r := read("id:alpen2.example"); r.name != "Alpen 2" {
+		t.Fatalf("alpen2 %+v", r)
 	}
-	// ZDF goes missing: not watchable, kept; it comes back as it was.
-	without := strings.Replace(reordered, "#EXTINF:-1 tvg-id=\"zdf.de\" tvg-chno=\"20\" group-title=\"Deutschland\",ZDF\nhttp://198.51.100.9/live/u/pw-FAKE/120.ts\n", "", 1)
+	// XKT goes missing: not watchable, kept; it comes back as it was.
+	without := strings.Replace(reordered, "#EXTINF:-1 tvg-id=\"xkt.example\" tvg-chno=\"20\" group-title=\"Deutschland\",XKT\nhttp://198.51.100.9/live/u/pw-FAKE/120.ts\n", "", 1)
 	a.set(listAddress, without)
 	if res, err := e.s.RefreshSource(t.Context(), src.ID, false); err != nil || res.Missing != 1 {
 		t.Fatalf("missing: %+v %v", res, err)
 	}
-	if _, err := e.db.Write.Exec(`UPDATE live_channels SET enabled = 1 WHERE source_key = 'id:zdf.de'`); err != nil {
+	if _, err := e.db.Write.Exec(`UPDATE live_channels SET enabled = 1 WHERE source_key = 'id:xkt.example'`); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.s.reload(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	list, _ := e.channels(t.Context(), nil, viewerSession(1, 1, 10))
-	if strings.Contains(strings.Join(names(list), ","), "ZDF") {
+	if strings.Contains(strings.Join(names(list), ","), "XKT") {
 		t.Fatal("a missing channel is watchable")
 	}
 	a.set(listAddress, reordered)
 	if res, err := e.s.RefreshSource(t.Context(), src.ID, false); err != nil || res.Changed != 1 {
 		t.Fatalf("back: %+v %v", res, err)
 	}
-	if r := read("id:zdf.de"); r.number != 20 || !r.enabled {
-		t.Fatalf("zdf back %+v", r)
+	if r := read("id:xkt.example"); r.number != 20 || !r.enabled {
+		t.Fatalf("xkt back %+v", r)
 	}
 	// Missing for 14 days: removed.
 	a.set(listAddress, without)
@@ -418,7 +418,7 @@ func TestRefreshKeepsOwnSettings(t *testing.T) {
 	now = now.Add(missingKeep + time.Minute)
 	e.s.pruneMissing(t.Context())
 	var n int
-	if err := e.db.Read.QueryRow(`SELECT count(*) FROM live_channels WHERE source_key = 'id:zdf.de'`).Scan(&n); err != nil || n != 0 {
+	if err := e.db.Read.QueryRow(`SELECT count(*) FROM live_channels WHERE source_key = 'id:xkt.example'`).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("after 14 days: %d %v", n, err)
 	}
 }
@@ -432,8 +432,8 @@ func TestRefreshProtection(t *testing.T) {
 	a := e.answer()
 	a.set(listAddress, tvList)
 	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
-	half := "#EXTM3U\n#EXTINF:-1 tvg-id=\"srf1.ch\",SRF 1\nhttp://198.51.100.9/live/u/pw-FAKE/1.ts\n" +
-		"#EXTINF:-1 tvg-id=\"srf2.ch\",SRF zwei\nhttp://198.51.100.9/live/u/pw-FAKE/2.ts\n"
+	half := "#EXTM3U\n#EXTINF:-1 tvg-id=\"alpen1.example\",Alpen 1\nhttp://198.51.100.9/live/u/pw-FAKE/1.ts\n" +
+		"#EXTINF:-1 tvg-id=\"alpen2.example\",Alpen zwei\nhttp://198.51.100.9/live/u/pw-FAKE/2.ts\n"
 	cut := tvList + "#EXTINF:-1 tvg-id=\"neu\",Neu\n"
 	for _, tc := range []struct {
 		name, content, refused string
@@ -462,7 +462,7 @@ func TestRefreshProtection(t *testing.T) {
 		t.Fatalf("forced short list: %+v %v", res, err)
 	}
 	a.set(listAddress, tvList)
-	// The three missing come back; SRF 1 and SRF zwei get their group in the source again (the short
+	// The three missing come back; Alpen 1 and Alpen zwei get their group in the source again (the short
 	// list named none; the sync writes it, D3).
 	if res, err := e.s.RefreshSource(t.Context(), src.ID, false); err != nil || res.Changed != 5 || res.Added != 0 {
 		t.Fatalf("whole list again: %+v %v", res, err)
@@ -504,29 +504,29 @@ func TestSyncGroups(t *testing.T) {
 	entry := func(id, group, name string) string {
 		return "#EXTINF:-1 tvg-id=\"" + id + "\" group-title=\"" + group + "\"," + name + "\nhttp://198.51.100.9/live/u/pw-FAKE/" + id + ".ts\n"
 	}
-	// SRF zwei moves to «Sport» in the source; four new entries, two of them in chosen groups.
-	next := strings.Replace(tvList, "group-title=\"Schweiz\",SRF zwei", "group-title=\"Sport\",SRF zwei", 1) +
-		entry("rsi", "Schweiz", "RSI") + entry("sport1", "Sport", "Sport 1") + entry("kino1", "Kino", "Kino 1") + entry("3sat", "Deutschland", "3sat")
+	// Alpen zwei moves to «Sport» in the source; four new entries, two of them in chosen groups.
+	next := strings.Replace(tvList, "group-title=\"Schweiz\",Alpen zwei", "group-title=\"Sport\",Alpen zwei", 1) +
+		entry("tlx", "Schweiz", "TLX") + entry("sport1", "Sport", "Sport 1") + entry("kino1", "Kino", "Kino 1") + entry("3tal", "Deutschland", "3tal")
 	a.set(listAddress, next)
 	if res, err := e.s.RefreshSource(ctx, src.ID, false); err != nil || res.Added != 4 || res.Changed != 1 || res.Offered != 2 {
 		t.Fatalf("sync: %+v %v", res, err)
 	}
-	// CH: SRF 1, SRF zwei (kept), Pay, RSI (new, renamed group); Kino stays without channel; the
-	// deleted «Deutschland» is made again at the end for 3sat; «Sport» and «Kino» of the source
+	// CH: Alpen 1, Alpen zwei (kept), Pay, TLX (new, renamed group); Kino stays without channel; the
+	// deleted «Deutschland» is made again at the end for 3tal; «Sport» and «Kino» of the source
 	// make no group.
 	if got := groupNames(t, e); got != "CH:4,Kino:0,Deutschland:1" {
 		t.Fatalf("groups %s", got)
 	}
-	var rsi int64
-	if err := e.db.Read.QueryRow(`SELECT id FROM live_channels WHERE source_key = 'id:rsi'`).Scan(&rsi); err != nil {
+	var tlx int64
+	if err := e.db.Read.QueryRow(`SELECT id FROM live_channels WHERE source_key = 'id:tlx'`).Scan(&tlx); err != nil {
 		t.Fatal(err)
 	}
-	if want := append(append([]int64{last}, before[:len(before)-1]...), rsi); !slices.Equal(groupOrder(t, e, swiss.ID), want) {
-		t.Fatalf("order of CH %v, want %v (RSI last)", groupOrder(t, e, swiss.ID), want)
+	if want := append(append([]int64{last}, before[:len(before)-1]...), tlx); !slices.Equal(groupOrder(t, e, swiss.ID), want) {
+		t.Fatalf("order of CH %v, want %v (TLX last)", groupOrder(t, e, swiss.ID), want)
 	}
 	var title string
-	if err := e.db.Read.QueryRow(`SELECT group_title FROM live_channels WHERE source_key = 'id:srf2.ch'`).Scan(&title); err != nil || title != "Sport" {
-		t.Fatalf("group in the source of SRF zwei %q %v", title, err)
+	if err := e.db.Read.QueryRow(`SELECT group_title FROM live_channels WHERE source_key = 'id:alpen2.example'`).Scan(&title); err != nil || title != "Sport" {
+		t.Fatalf("group in the source of Alpen zwei %q %v", title, err)
 	}
 	var sourceGroups string
 	if err := e.db.Read.QueryRow(`SELECT group_concat(title || '=' || chosen || is_new, ' ') FROM (SELECT * FROM live_source_groups ORDER BY id)`).Scan(&sourceGroups); err != nil ||

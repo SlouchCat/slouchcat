@@ -15,7 +15,7 @@ func TestDeriveFromName(t *testing.T) {
 		quality string
 		backup  bool
 	}{
-		{"DE: Das Erste HD", "DE", "HD", false},
+		{"DE: Das Neue HD", "DE", "HD", false},
 		{"UK | News 24 FHD", "UK", "FHD", false},
 		{"CH|Sport Alpin 1 4K", "CH", "4K", false},
 		{"US: Movies uhd", "US", "4K", false},
@@ -33,7 +33,7 @@ func TestDeriveFromName(t *testing.T) {
 		{"DE  | Zwei Leerzeichen", "", "", false}, // at most one space before the '|'
 		{"DE", "", "", false},
 		{"HD", "", "HD", false},
-		{"Arte", "", "", false},
+		{"Atelier", "", "", false},
 		{"", "", "", false},
 	} {
 		got := deriveFromName(c.name)
@@ -51,7 +51,7 @@ func TestDeriveFromName(t *testing.T) {
 		"DE: Sport Alpin":     "Sport Alpin", // a mixed spelling stays
 		"FR: Cinéma":          "Cinéma",
 		"Sport":               "Sport",
-		"ARD":                 "Ard",
+		"QRT":                 "Qrt",
 		"TV":                  "TV",  // no run of three capitals
 		"DE:":                 "DE:", // only a prefix: the title
 		"CH|   MUSIK   ":      "Musik",

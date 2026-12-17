@@ -21,8 +21,8 @@ func TestServiceAdmin(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
 	ctx := t.Context()
-	src := e.addSource("  Das \u202eErste\u200b ", testAddress(1))
-	if src.Name != "Das Erste" || src.Origin != "http://198.51.100.7:8080" || src.Kind != model.LiveSourceStream ||
+	src := e.addSource("  Das \u202eNeue\u200b ", testAddress(1))
+	if src.Name != "Das Neue" || src.Origin != "http://198.51.100.7:8080" || src.Kind != model.LiveSourceStream ||
 		src.State != model.LiveStateIdle || src.ChannelID == 0 || src.Problem != "" {
 		t.Fatalf("created %+v", src)
 	}
@@ -31,7 +31,7 @@ func TestServiceAdmin(t *testing.T) {
 		t.Fatalf("list: %v %+v", err, list)
 	}
 	channels, err := e.channels(ctx, nil, viewerSession(1, 1, 10))
-	if err != nil || len(channels) != 1 || channels[0].ID != src.ChannelID || channels[0].Name != "Das Erste" {
+	if err != nil || len(channels) != 1 || channels[0].ID != src.ChannelID || channels[0].Name != "Das Neue" {
 		t.Fatalf("channels: %v %+v", err, channels)
 	}
 

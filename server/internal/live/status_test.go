@@ -152,7 +152,7 @@ func TestStatusViewerLogoAndNow(t *testing.T) {
 			t.Fatal(err)
 		}
 		now := e.s.now()
-		running := model.LiveProgramme{Title: "Tagesschau", Start: now.Add(-10 * time.Minute), End: now.Add(5 * time.Minute)}
+		running := model.LiveProgramme{Title: "Nachtjournal", Start: now.Add(-10 * time.Minute), End: now.Add(5 * time.Minute)}
 		table := nowNext{
 			ch[0]: {running, {Title: "Wetter", Start: running.End, End: running.End.Add(5 * time.Minute)}},
 			ch[2]: {{Title: "Später", Start: now.Add(time.Hour), End: now.Add(2 * time.Hour)}}, // nothing runs now
@@ -179,7 +179,7 @@ func TestStatusViewerLogoAndNow(t *testing.T) {
 		for _, v := range st.Viewers {
 			got[v.ChannelID] = v
 		}
-		if v := got[ch[0]]; v.LogoVersion != "abc" || v.Now == nil || v.Now.Title != "Tagesschau" ||
+		if v := got[ch[0]]; v.LogoVersion != "abc" || v.Now == nil || v.Now.Title != "Nachtjournal" ||
 			!v.Now.Start.Equal(running.Start) || !v.Now.End.Equal(running.End) {
 			t.Errorf("with logo and programme: %+v %+v", v, v.Now)
 		}

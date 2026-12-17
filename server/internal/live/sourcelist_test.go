@@ -678,13 +678,13 @@ func TestTakeOutMakesException(t *testing.T) {
 		e.start()
 		e.answer().set(listAddress, tvList)
 		src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
-		if _, err := e.s.TakeOutChannels(t.Context(), []int64{e.channelsOf(src.ID)["SRF zwei"].id}, false); err != nil {
+		if _, err := e.s.TakeOutChannels(t.Context(), []int64{e.channelsOf(src.ID)["Alpen zwei"].id}, false); err != nil {
 			t.Fatal(err)
 		}
 		if res := e.refresh(src.ID, tvList); res.Offered != 0 {
 			t.Fatalf("sync after the take-out: %+v", res)
 		}
-		if e.channelsOf(src.ID)["SRF zwei"] != nil {
+		if e.channelsOf(src.ID)["Alpen zwei"] != nil {
 			t.Fatal("the sync brought the channel back")
 		}
 		p, err := e.s.PreviewSourceList(t.Context(), src.ID, model.LiveListQuery{Filter: model.LiveChannelFilter{Q: "zwei"}})
