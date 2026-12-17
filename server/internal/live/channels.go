@@ -1515,12 +1515,13 @@ func (s *Service) searchGuideSource(ctx context.Context, ids []int64, sourceID i
 	if dryRun {
 		return out, nil
 	}
+	var still map[int64]bool // the channels still selected inside the write
 	err = s.tx(ctx, func(q *liveq.Queries) error {
 		again, err := recheck.apply(ids)
 		if err != nil {
 			return err
 		}
-		still := idSet(again)
+		still = idSet(again)
 		out.Updated = 0
 		for _, r := range mapped {
 			if !still[r.ChannelID] { // the selection holds as many channels, but not this one any more
@@ -1540,6 +1541,9 @@ func (s *Service) searchGuideSource(ctx context.Context, ids []int64, sourceID i
 	if err != nil {
 		return model.LiveChannelsResult{}, err
 	}
+	// Suggestions change only for the channels still selected: one that left the selection keeps its.
+	touched = slices.DeleteFunc(touched, func(id int64) bool { return !still[id] })
+	maps.DeleteFunc(suggestions, func(id int64, _ []epg.Candidate) bool { return !still[id] })
 	s.dropSuggestions(touched, suggestions)
 	if len(mapped) == 0 {
 		return out, nil

@@ -632,6 +632,27 @@ func TestBulkKeepWarmCheckedInsideTheWrite(t *testing.T) {
 	}
 }
 
+// TestSearchSourceKeepsSuggestionsOutsideTheSelection: a search in a programme source by selection
+// changes the suggestions only of the channels still selected inside its write; one that left the
+// selection meanwhile (another took its place, the count holds) keeps its suggestion.
+func TestSearchSourceKeepsSuggestionsOutsideTheSelection(t *testing.T) {
+	e := listFixture(t)
+	ctx := t.Context()
+	if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_sources SET sync_at = 1 WHERE id = 2`); err != nil {
+		t.Fatal(err)
+	}
+	// «Favoriten» holds 1004 and 1005; meanwhile 1005 leaves it and 1001 comes in.
+	e.s.suggest.Store(&map[int64][]epg.Candidate{1005: {{SourceID: 2, EpgID: "lokal.example", Name: "Lokal"}}})
+	meanwhileWrite(t, e, `UPDATE live_channel_groups SET channel_id = 1001 WHERE channel_id = 1005 AND group_id = 20`)
+	sel := &model.LiveChannelSelection{Filter: model.LiveAdminChannelFilter{GroupIDs: []int64{20}}, Expected: 2}
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: sel, Epg: &model.LiveChannelsEpg{Mode: model.LiveEpgBulkSearchSource, SourceID: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	if !e.s.suggested(1005) {
+		t.Fatal("the search dropped the suggestion of a channel no longer selected")
+	}
+}
+
 // TestNamesCollateAndFold: names sort by collation («Öko 1» before «XKT», not after it as bytes
 // would), and a name stored decomposed (NFD) is found by a word typed composed (NFC).
 func TestNamesCollateAndFold(t *testing.T) {
