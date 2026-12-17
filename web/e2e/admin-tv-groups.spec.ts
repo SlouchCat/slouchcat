@@ -12,10 +12,15 @@ import {
   addListFile,
   adminChannels,
   e2eGroups,
+  expectTop,
   focusGroupRow,
   groupChannels,
   groupIdOf,
+  pointAt,
+  pressBox,
   removeSources,
+  scrollToY,
+  topOf,
 } from './livetv';
 
 // /admin/tv «Gruppen» (concept 31 packages 10 and 14.7, mockup «Gruppen») by keyboard (rule 8)
@@ -268,6 +273,73 @@ test('order, move, rename, add, select and delete channel groups by keyboard @ke
 // oben» orders it there (the focus stays in the column), a keyboard drag from the grip (→, Enter,
 // Tab to the other list, Enter) moves «E2E Drei» to the left, Escape cancels a drag. Visible
 // focus, no focus trap, both widths (narrow: the columns stand one above the other).
+
+// What the pointer acts on stays where it is on the screen while the bar comes and goes (review
+// of package 14, M1, M4): a ticked row, the next row after an action with its line above the
+// tabs, the head box above the bar. At three widths, on a page that scrolls.
+test('rows and the head box of «Gruppen» stay in place while the bulk bar changes', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    await addGroups(owner);
+    await page.goto('/admin/tv?tab=gruppen');
+    const table = page.getByRole('table', { name: 'Gruppen' });
+    const box = (n: string) => table.getByRole('checkbox', { name: `E2E Gruppe ${n} auswählen` });
+    const row = (n: string) => box(n).locator('xpath=ancestor::tr[1]');
+    const bar = page.getByRole('region', { name: 'Aktionen für die ausgewählten Gruppen' });
+    const head = page.getByRole('checkbox', { name: /^Alle \d+ Treffer auswählen$/ });
+    await expect(box('05')).toBeVisible();
+
+    for (const [width, height] of [
+      [1440, 900],
+      [768, 1024],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const at = Math.round(height * 0.6);
+
+      // 1. Ticking a row: the bar comes above the list, the row stays.
+      await scrollToY(row('05'), at);
+      let before = await topOf(row('05'));
+      await pressBox(box('05'));
+      await expect(bar).toBeVisible();
+      await expectTop(row('05'), before, `${width}: ticked row`);
+
+      // 2. After an action its line stands above the tabs; the next ticked row stays.
+      const hide = bar.getByRole('button', { name: 'Ausblenden', exact: true });
+      if (await hide.isVisible()) await pointAt(page, hide);
+      else {
+        await bar.getByRole('combobox', { name: 'Aktion' }).selectOption('hide');
+        await pointAt(page, bar.getByRole('button', { name: 'Ausführen' }));
+      }
+      await expect(page.getByText('1 Gruppe ausgeblendet.', { exact: true })).toBeVisible();
+      await expect(bar).toHaveCount(0);
+      await scrollToY(row('07'), at);
+      before = await topOf(row('07'));
+      await pressBox(box('07'));
+      await expect(bar).toBeVisible();
+      await expectTop(row('07'), before, `${width}: next row after an action`);
+      await bar.getByRole('button', { name: 'Auswahl aufheben' }).click();
+      await expect(bar).toHaveCount(0);
+
+      // 3. The head box stands above the place of the bar: it stays under the pointer.
+      // (Its label, the box on the screen: the input in it is visually hidden.)
+      const headBox = head.locator('xpath=ancestor::label[1]');
+      await scrollToY(headBox, Math.round(height * 0.4));
+      before = await topOf(headBox);
+      await pressBox(head);
+      await expect(bar).toBeVisible();
+      await expectTop(headBox, before, `${width}: head box`);
+      await bar.getByRole('button', { name: 'Auswahl aufheben' }).click();
+      await expect(bar).toHaveCount(0);
+    }
+  } finally {
+    await removeSources(owner);
+  }
+});
 
 test('arrange channels in two columns and hide a group by keyboard @keyboard', async ({
   page,

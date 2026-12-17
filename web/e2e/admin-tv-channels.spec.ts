@@ -9,7 +9,18 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
-import { addOfferListFile, addListFile, groupChannels, groupIdOf, removeSources } from './livetv';
+import {
+  addListFile,
+  addOfferListFile,
+  expectTop,
+  groupChannels,
+  groupIdOf,
+  pointAt,
+  pressBox,
+  removeSources,
+  scrollToY,
+  topOf,
+} from './livetv';
 
 // /admin/tv «Sender» (concept 31 package 14, 20.3.5 to 20.3.8) and «Einstellungen» (11.6, 7.2) by
 // keyboard (rule 8) against the real administration API, without a stream (build plan B.32). A
@@ -462,6 +473,91 @@ test('the selection across a filter change: what still matches stays, «all hits
 
     await resetFocus(page);
     await expectNoFocusTrap(page);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+/** An action of the bulk bar by the pointer: its button, or below 600 px «Aktion» and «Ausführen». */
+async function runBulk(page: Page, bar: Locator, key: string, label: string): Promise<void> {
+  const button = bar.getByRole('button', { name: label, exact: true });
+  if (await button.isVisible()) {
+    await pointAt(page, button);
+    return;
+  }
+  await bar.getByRole('combobox', { name: 'Aktion' }).selectOption(key);
+  await pointAt(page, bar.getByRole('button', { name: 'Ausführen' }));
+}
+
+// What the pointer acts on stays where it is on the screen while the bar comes, goes or grows and
+// while the page's line goes (review of package 14, H1, M1, M2): a ticked row, the next row after
+// an action with its line above the tabs, the head box above the bar, a row while a refusal grows
+// the bar. At three widths, on a page that scrolls.
+test('rows and the head box stay in place while the bulk bar and the lines change', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addOfferListFile(owner, BIG, BIG_COUNT);
+    await page.goto('/admin/tv?tab=sender');
+    const table = page.getByRole('table', { name: 'Sender im Angebot' });
+    const box = (n: string) => table.getByRole('checkbox', { name: `E2E Kanal ${n} auswählen` });
+    const row = (n: string) => box(n).locator('xpath=ancestor::tr[1]');
+    const bar = page.getByRole('region', { name: 'Aktionen für die Auswahl' });
+    const head = page.getByRole('checkbox', { name: 'Geladene auswählen' });
+    await expect(box('001')).toBeVisible();
+
+    for (const [width, height] of [
+      [1440, 900],
+      [768, 1024],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      const at = Math.round(height * 0.6);
+
+      // 1. Ticking a row: the bar comes above the list, the row stays.
+      await scrollToY(row('011'), at);
+      let before = await topOf(row('011'));
+      await pressBox(box('011'));
+      await expect(bar.getByText('1 ausgewählt', { exact: true })).toBeVisible();
+      await expectTop(row('011'), before, `${width}: ticked row`);
+
+      // 2. After an action its line stands above the tabs; ticking the next row lifts the line
+      // one render after the bar came, and the row stays all the same.
+      await runBulk(page, bar, 'on', 'Einschalten');
+      const done = page.getByText(/^\d+ Sender eingeschaltet\.$/);
+      await expect(done).toBeVisible();
+      await expect(bar).toHaveCount(0);
+      await scrollToY(row('013'), at);
+      before = await topOf(row('013'));
+      await pressBox(box('013'));
+      await expect(bar.getByText('1 ausgewählt', { exact: true })).toBeVisible();
+      await expect(done).toHaveCount(0);
+      await expectTop(row('013'), before, `${width}: next row after an action`);
+
+      // 4. A refusal grows the bar (same selection): the rows stay.
+      before = await topOf(row('015'));
+      await runBulk(page, bar, 'warmOn', 'Bereithalten');
+      const refusal = bar.getByRole('alert');
+      await expect(refusal).toContainText('Bereithalten abgelehnt.');
+      await expectTop(row('015'), before, `${width}: row under a refused action`);
+      await refusal.getByRole('button', { name: 'Schliessen' }).click();
+      await expect(refusal).toHaveCount(0);
+      await bar.getByRole('button', { name: 'Auswahl aufheben' }).click();
+      await expect(bar).toHaveCount(0);
+
+      // 3. The head box stands above the place of the bar: it stays under the pointer.
+      // (Its label, the box on the screen: the input in it is visually hidden.)
+      const headBox = head.locator('xpath=ancestor::label[1]');
+      await scrollToY(headBox, Math.round(height * 0.4));
+      before = await topOf(headBox);
+      await pressBox(head);
+      await expect(bar).toBeVisible();
+      await expectTop(headBox, before, `${width}: head box`);
+      await bar.getByRole('button', { name: 'Auswahl aufheben' }).click();
+      await expect(bar).toHaveCount(0);
+    }
   } finally {
     await removeSources(owner);
   }

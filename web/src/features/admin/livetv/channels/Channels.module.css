@@ -34,10 +34,6 @@
   flex-direction: column;
   gap: var(--sc-space-3);
   min-width: 0;
-
-  /* ChannelsTab keeps the rows in place when the bulk bar comes (useKeepInPlace); the browser's
-     own anchoring would move the page a second time. */
-  overflow-anchor: none;
 }
 
 .head {

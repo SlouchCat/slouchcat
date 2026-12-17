@@ -2,12 +2,6 @@
    row that wraps, the count with the box for every hit, and the rows with their place, name and
    origin. */
 
-/* GroupsTab keeps the rows in place when the bulk bar comes (useKeepInPlace); the browser's own
-   anchoring would move the page a second time. */
-.page {
-  overflow-anchor: none;
-}
-
 /* The search, «Herkunft» and «Gruppe hinzufügen» on one line; the segments stand beside the count
    (one row less above the list than the mockup's two filter rows). */
 .toolbar {

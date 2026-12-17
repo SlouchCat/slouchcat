@@ -430,3 +430,36 @@ export async function addOfferListFile(
 }
 
 // --- end of package 14.6 ---
+
+// What stays in place (the review of package 14, M4): positions on the screen, never durations.
+
+/** The top of `locator` on the screen, rounded. */
+export const topOf = async (locator: Locator) => Math.round((await locator.boundingBox())?.y ?? -1);
+
+/**
+ * The control `locator` stands where it stood: `before`, within a pixel of rounding. Soft: a run
+ * names every place that moved, not only the first.
+ */
+export async function expectTop(locator: Locator, before: number, what: string): Promise<void> {
+  const after = await topOf(locator);
+  expect.soft(Math.abs(after - before), `${what}: ${before} → ${after}`).toBeLessThanOrEqual(1);
+}
+
+/** Scrolls the page so that the top of `locator` stands at `y` on the screen. */
+export const scrollToY = (locator: Locator, y: number) =>
+  locator.evaluate((node, at) => {
+    window.scrollBy({ top: node.getBoundingClientRect().top - at, behavior: 'instant' });
+  }, y);
+
+/** A box by the pointer: a press on its label (the input itself is visually hidden). */
+export const pressBox = (box: Locator) => box.locator('xpath=ancestor::label[1]').click();
+
+/**
+ * A press of the pointer where `locator` stands now. Playwright's own click first scrolls a
+ * control of a sticky box (the bulk bar) to the box's place in the flow, which no user does.
+ */
+export async function pointAt(page: Page, locator: Locator): Promise<void> {
+  const box = await locator.boundingBox();
+  expect(box, 'the control is drawn').not.toBeNull();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+}

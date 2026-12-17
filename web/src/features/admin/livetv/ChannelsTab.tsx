@@ -365,12 +365,13 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
   );
 
   const allChosenLoaded = allLoadedSelected(selection, view.loadedIds);
-  // The bar comes and goes above the list; the rows stay where they are on the screen.
+  // The bar comes and goes above the list; what the user acts on stays where it is on the screen.
+  const tabRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
-  useKeepInPlace(tableRef, chosen > 0 ? 'bar' : view.status ? 'line' : 'none');
+  useKeepInPlace(tabRef, tableRef);
 
   return (
-    <div className={styles.tab}>
+    <div ref={tabRef} className={styles.tab}>
       {/* The facets' headings are h3 (FacetPanel): the tab's own h2 comes first. */}
       <VisuallyHidden as="h2">{t('admin.tv.tabs.channels')}</VisuallyHidden>
       <CleanupNotices sources={sourceList} groups={groupList} />

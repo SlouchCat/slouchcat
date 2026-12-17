@@ -193,6 +193,7 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   const activeId = drawn.some((group) => group.id === active) ? active : (drawn[0]?.id ?? null);
   const skip = (group: LiveAdminGroup) => group.id !== activeId;
   const table = useRef<HTMLDivElement>(null);
+  const tabRef = useRef<HTMLDivElement>(null);
   const pending = useRef<{ id: number; column: number } | null>(null);
   useLayoutEffect(() => {
     const move = pending.current;
@@ -603,13 +604,13 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   ];
 
   const head = headState(selection, list.length);
-  // The bar comes and goes above the list; the rows stay where they are on the screen.
-  useKeepInPlace(table, chosenCount > 0 ? 'bar' : dropped > 0 ? 'line' : 'none');
+  // The bar comes and goes above the list; what the user acts on stays where it is on the screen.
+  useKeepInPlace(tabRef, table);
   const droppedLine =
     dropped > 0 ? t('admin.tv.groupList.selection.dropped', { count: dropped }) : undefined;
 
   return (
-    <div className={`${styles.tab} ${own.page}`}>
+    <div ref={tabRef} className={styles.tab}>
       <Text tone="secondary">{t('admin.tv.groupList.lead')}</Text>
       {/* The look of the Senderliste's filters (list/GroupPane.tsx): a labelled search here, the
           segments «Alle / Eingeblendete / Ausgeblendete / Leere» beside the count (a list of
