@@ -642,7 +642,15 @@ export function ChannelPane({
                 : t('admin.tv.sourceList.channels.table')
             }
             columns={
-              narrow ? columns.filter(({ key }) => key !== 'logo' && key !== 'epg') : columns
+              narrow
+                ? columns.flatMap((column) =>
+                    column.key === 'logo' || column.key === 'epg'
+                      ? []
+                      : column.key === 'state'
+                        ? [{ ...column, width: '7rem' }]
+                        : [column],
+                  )
+                : columns
             }
             rows={paged.slots}
             rowKey={(entry) => String(entry.id)}
