@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
-import { AppLink, Notice } from '@/ui';
+import { Notice, TextLink } from '@/ui';
 import type { LiveAdminGroup, LiveSource } from './queries';
 
 /** From this many channels of one source in the offer the page suggests tidying up (20.3.5). */
@@ -41,9 +41,9 @@ export function CleanupNotices({ sources, groups }: CleanupNoticesProps) {
               : t('admin.tv.channelList.cleanup.titleChannels', { name: source.name, channels })
           }
           actions={
-            <AppLink href={paths.adminTvSource(source.id)}>
+            <TextLink href={paths.adminTvSource(source.id)}>
               {t('admin.tv.channelList.cleanup.action')}
-            </AppLink>
+            </TextLink>
           }
         >
           {t('admin.tv.channelList.cleanup.body')}
