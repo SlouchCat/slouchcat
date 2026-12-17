@@ -45,6 +45,9 @@ export function Choices({
       value={value}
       onChange={onChange}
       isRequired={isRequired}
+      // The holder checks a required choice on submit and names it here (errorMessage); the
+      // browser's own check would stop the submit without a sentence.
+      validationBehavior="aria"
       isInvalid={Boolean(errorMessage)}
       name={name}
     >

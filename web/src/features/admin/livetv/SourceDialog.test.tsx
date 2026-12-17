@@ -238,6 +238,8 @@ describe('the source dialog of live TV', () => {
     // A login has no count before «Hinzufügen»: nothing is preselected, the choice is asked.
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
     expect(creates(calls)).toHaveLength(0);
+    expect(within(dialog).getByText('Pflichtfeld.')).toBeVisible();
+    expect(within(dialog).getByRole('radio', { name: /^Alles übernehmen/ })).toHaveFocus();
     await user.click(within(dialog).getByRole('radio', { name: /^Alles übernehmen/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
     await waitFor(() => expect(creates(calls)).toHaveLength(1));

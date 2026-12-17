@@ -374,7 +374,9 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
     // A second Enter while the first save runs would store the source twice.
     if (save.isPending || fileTooLarge) return;
     if (offersTake && !take) {
+      // The choice is asked: the focus goes to its first radio, where the message stands.
       setTakeMissing(true);
+      event.currentTarget.querySelector<HTMLInputElement>('input[name="take"]')?.focus();
       return;
     }
     save.mutate();

@@ -168,7 +168,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
     {
       // The kind and, below it, where the source comes from (origin only, never the address).
       key: 'kind',
-      width: '24%',
+      width: '18%',
       header: t('admin.tv.columns.kind'),
       cell: (source) => (
         <span className={styles.kindCell}>
@@ -495,7 +495,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
       ) : list.length === 0 ? (
         !sources.isError && <Text tone="secondary">{t('admin.tv.empty')}</Text>
       ) : (
-        <div className={styles.sourcesTable}>
+        <div className={`${styles.sourcesTable} ${own.table}`}>
           <DataTable
             caption={t('admin.tv.list')}
             columns={columns}
