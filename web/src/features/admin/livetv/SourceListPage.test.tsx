@@ -10,6 +10,7 @@ import type {
   LiveRemovalFacts,
   LiveSource,
 } from './queries';
+import { keepRowInView } from './SourceListPage';
 
 // The most steps of a draft for one test: 200 (LIST_STEPS_MAX) presses would take seconds, the
 // refusal is the same after two.
@@ -718,5 +719,37 @@ describe('the head of the channel list', () => {
     await waitFor(() => expect(screen.queryByText(/2 neue Sender in anderen Gruppen/)).toBeNull());
     // «Schliessen» went with its notice too (the click took the focus to it): the title again.
     await waitFor(() => expect(head).toHaveFocus());
+  });
+});
+
+describe('keepRowInView', () => {
+  /** A box in a row that the header covers half (above the scroll padding of 0). */
+  function coveredBox(focusVisible: boolean) {
+    const table = document.createElement('table');
+    const row = table.insertRow();
+    const box = document.createElement('input');
+    row.insertCell().append(box);
+    document.body.append(table);
+    vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -20, 100, 40));
+    const scroll = vi.fn();
+    row.scrollIntoView = scroll;
+    vi.spyOn(box, 'matches').mockImplementation(
+      (selector: string) => selector === ':focus-visible' && focusVisible,
+    );
+    return { box, scroll, done: () => table.remove() };
+  }
+
+  it('brings a half covered row into view for a focus by keyboard', () => {
+    const { box, scroll, done } = coveredBox(true);
+    keepRowInView(box);
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    done();
+  });
+
+  it('leaves the page where it is for a click', () => {
+    const { box, scroll, done } = coveredBox(false);
+    keepRowInView(box);
+    expect(scroll).not.toHaveBeenCalled();
+    done();
   });
 });

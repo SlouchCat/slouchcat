@@ -70,10 +70,11 @@ const MEMO_MAX = 5000;
  * Keeps the row with the focus between the fixed header and the bar of the draft. The page's
  * scroll padding names both (SourceList.module.css, DraftBar); a focus that lands on a row the
  * header or the bar half covers does not scroll by itself, so the row is brought into the free
- * band then (`scrollIntoView` keeps the scroll padding).
+ * band then (`scrollIntoView` keeps the scroll padding). Only a focus by keyboard: a click on a
+ * half covered row leaves the page where it is.
  */
 export function keepRowInView(target: EventTarget) {
-  if (!(target instanceof HTMLElement)) return;
+  if (!(target instanceof HTMLElement) || !target.matches(':focus-visible')) return;
   const row = target.closest('tr');
   if (!row) return;
   const padding = getComputedStyle(document.documentElement);
