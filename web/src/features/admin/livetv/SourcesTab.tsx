@@ -215,7 +215,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
       header: t('admin.tv.sources.columns.sourceGroups'),
       cell: (source) => {
         const offer = source.offer;
-        if (!hasList(source) || !offer) return '–';
+        if (!hasList(source) || !offer) return t('admin.tv.sources.none');
         const words = [
           offer.chosenGroups > 0
             ? t('admin.tv.sources.chosen', { count: offer.chosenGroups })
@@ -226,7 +226,9 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
         ].filter((word): word is string => word !== null);
         return (
           <span className={styles.kindCell}>
-            <span>{words.length > 0 ? words.join(' · ') : '–'}</span>
+            <span>
+              {words.length > 0 ? words.join(t('format.separator')) : t('admin.tv.sources.none')}
+            </span>
             {(offer.newGroups > 0 || offer.newEntries > 0) && (
               <span className={own.fresh}>
                 {offer.newGroups > 0 && (
@@ -251,7 +253,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
       header: t('admin.tv.sources.columns.slots'),
       cell: (source) =>
         source.kind === 'guide'
-          ? '–'
+          ? t('admin.tv.sources.none')
           : t('admin.tv.slotsValue', { inUse: source.slotsInUse, slots: source.slots }),
     },
     {
@@ -369,7 +371,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
         }),
       );
     }
-    return parts.join(' · ');
+    return parts.join(t('format.separator'));
   }
 
   /** The sentences of a login that needs attention: refused, ended, ending soon, plain HTTP. */

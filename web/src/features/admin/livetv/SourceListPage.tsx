@@ -13,9 +13,11 @@ import {
   afterDialogsClosed,
   afterRender,
   AriaButton,
+  ConfirmDialog,
   DraftBar,
   StatusRegion,
   useStatusMessage,
+  useUnsavedChanges,
 } from '@/ui/aria';
 import type { SourceListSearch } from './address';
 import { ApplyDialog } from './list/ApplyDialog';
@@ -55,6 +57,16 @@ export const startFilter = (start: SourceListSearch): EntryFilter => ({
 
 /** The most excepted entries remembered for a group while it is not «alle» (one step's ids). */
 const MEMO_MAX = 5000;
+
+/** The pane an action came from: its refusal stands there (both layouts show the pane then). */
+type Pane = 'groups' | 'channels';
+
+/** A refusal under the pane of its action, and the control that had the focus then. */
+interface Refusal {
+  pane: Pane;
+  text: string;
+  from: HTMLElement | null;
+}
 
 /**
  * «Senderliste» of one source (concept 31 package 14, 20.3.8; mockup «Senderliste»): which groups
@@ -131,11 +143,19 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
   const number = useMemo(() => new Intl.NumberFormat(intlLocale(i18n.language)), [i18n.language]);
   const [message, setMessage] = useStatusMessage();
   const draft = useListDraft(sourceId);
+  // Leaving the page (crumb, sidebar, Back, reload or closing the tab) asks while the draft has
+  // steps, as Radio's offer draft does; after «Übernehmen» or «Verwerfen» it is empty again.
+  const unsaved = useUnsavedChanges(draft.steps.length > 0);
+  // The reads of a group's exceptions while its mode changes (setMode): ended with the page.
+  const modeLoad = useRef<AbortController | null>(null);
   const unmounted = useRef<AbortController | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     unmounted.current = controller;
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      modeLoad.current?.abort();
+    };
   }, []);
   const signal = () => unmounted.current?.signal;
 
@@ -143,7 +163,7 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
   const channelTitleRef = useRef<HTMLHeadingElement>(null);
   const modeRef = useRef<HTMLDivElement>(null);
   const allRef = useRef<HTMLButtonElement>(null);
-  const underwayRef = useRef<HTMLDivElement>(null);
+  const underwayTitleRef = useRef<HTMLParagraphElement>(null);
   const groupSideRef = useRef<HTMLDivElement>(null);
 
   // What the panes show. The address may start them with the channel search across all groups
@@ -156,7 +176,9 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
   const [step, setStep] = useState<'groups' | 'channels'>(() =>
     filterActive(startFilter(start)) ? 'channels' : 'groups',
   );
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  // The group whose exceptions are read before its mode changes; its mode controls wait.
+  const [modeLoading, setModeLoading] = useState<number | null>(null);
   const [applying, setApplying] = useState(false);
   const [editing, setEditing] = useState(false);
 
@@ -227,7 +249,43 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
     });
   };
 
+  /** A refusal under the pane of the action, closable; the focus comes back to that action. */
+  const refuse = (pane: Pane, text: string) => {
+    const active = document.activeElement;
+    setRefusal({
+      pane,
+      text,
+      from: active instanceof HTMLElement && active !== document.body ? active : null,
+    });
+  };
+  const closeRefusal = () => {
+    const from = refusal?.from;
+    const pane = refusal?.pane;
+    setRefusal(null);
+    focusLater(() =>
+      from?.isConnected ? from : pane === 'groups' ? allRef.current : channelTitleRef.current,
+    );
+  };
+
+  /** Adds steps to the draft; a full draft (200 steps) says so under the pane of the action. */
+  const addSteps = (pane: Pane, ...args: Parameters<typeof draft.add>): boolean => {
+    if (draft.add(...args)) {
+      setRefusal((previous) => (previous?.pane === pane ? null : previous));
+      return true;
+    }
+    refuse(pane, t('admin.tv.listErrors.steps'));
+    return false;
+  };
+
+  const cancelModeLoad = () => {
+    modeLoad.current?.abort();
+    modeLoad.current = null;
+    setModeLoading(null);
+  };
+
   const open = (groupId: number | null, snapshot?: LiveListGroup) => {
+    // The open group goes away: the read of its exceptions for a change of mode ends with it.
+    if (modeLoading !== null && modeLoading === current && groupId !== current) cancelModeLoad();
     setCurrent(groupId);
     if (snapshot) setOpened(snapshot);
     setEntryFilter({});
@@ -248,27 +306,41 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
   };
 
   /** The excepted entries of a group, to restore them when it becomes «alle» again. */
-  const exceptedOf = async (groupId: number): Promise<number[]> => {
+  const exceptedOf = async (groupId: number, abort: AbortSignal): Promise<number[]> => {
+    const steps = [...draft.steps];
     const ids: number[] = [];
     for (let offset = 0; offset < MEMO_MAX; offset += 100) {
-      const page = await fetchLiveSourceList(sourceId, {
-        steps: [...draft.steps],
-        filter: { sourceGroupIds: [groupId], marks: ['excepted'] },
-        offset,
-        limit: 100,
-      });
+      const page = await fetchLiveSourceList(
+        sourceId,
+        {
+          steps,
+          filter: { sourceGroupIds: [groupId], marks: ['excepted'] },
+          offset,
+          limit: 100,
+        },
+        abort,
+      );
       ids.push(...page.entries.map((entry) => entry.id));
       if (offset + 100 >= page.matching) break;
     }
     return ids;
   };
 
-  const setMode = async (one: LiveListGroup, mode: LiveListGroupMode) => {
+  const setMode = async (pane: Pane, one: LiveListGroup, mode: LiveListGroupMode) => {
     const before = shownMode(one);
-    if (before === mode) return;
+    if (before === mode || modeLoading !== null) return;
     const remembered = draft.memo.get(one.id);
     if (before === 'all' && one.exceptions > 0) {
-      draft.remember(one.id, await exceptedOf(one.id).catch(() => null));
+      // The exceptions are read first (up to 50 pages); meanwhile the group's mode waits, and
+      // marks made meanwhile stay in the draft (`add` works from the draft as it stands then).
+      const controller = new AbortController();
+      modeLoad.current = controller;
+      setModeLoading(one.id);
+      const ids = await exceptedOf(one.id, controller.signal).catch(() => null);
+      if (controller.signal.aborted) return;
+      modeLoad.current = null;
+      setModeLoading(null);
+      draft.remember(one.id, ids);
     }
     const steps =
       mode === 'all' && remembered && remembered.length > 0
@@ -277,7 +349,7 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
             { kind: 'demark' as const, entryIds: [...remembered] },
           ]
         : [{ kind: 'groupMode' as const, groupId: one.id, mode }];
-    if (!draft.add(steps, [[`g:${one.id}`, mode]])) return;
+    if (!addSteps(pane, steps, [[`g:${one.id}`, mode]])) return;
     if (mode === 'all') draft.remember(one.id, null);
     setMessage(
       mode === 'all'
@@ -292,7 +364,8 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
     if (list.length === 0) return;
     const ids = list.map((entry) => entry.id);
     if (
-      !draft.add(
+      !addSteps(
+        'channels',
         { kind: on ? 'mark' : 'demark', entryIds: ids },
         ids.map((id) => [`e:${id}`, on] as const),
       )
@@ -321,28 +394,30 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
   });
 
   const seen = useMutation({
-    mutationFn: (count: number) =>
+    mutationFn: () =>
       markLiveSourceEntriesSeen(sourceId, {
         // The version the page shows; another one is 409 live_list_changed (handled below).
         listVersion: overview.data?.listVersion ?? 0,
         steps: [...draft.steps],
         filter: { ...entryScope(), new: [true] },
-      }).then(() => count),
-    onSuccess: (count) => {
+      }),
+    onSuccess: (result) => {
       setRefusal(null);
-      setMessage(t('admin.tv.sourceList.channels.seenDone', { count }));
+      // The server's count: the facet of the pane may be older than the list.
+      setMessage(t('admin.tv.sourceList.channels.seenDone', { count: result.updated }));
       void queryClient.invalidateQueries({ queryKey: listKey(sourceId) });
       void invalidateLiveTv(queryClient);
     },
     onError: (error) => {
       // The same refusal as on «Übernehmen»: the list changed, the panes read it anew.
-      setRefusal(listErrorText(t, error));
+      refuse('channels', listErrorText(t, error));
       if (listChanged(error)) void queryClient.invalidateQueries({ queryKey: listKey(sourceId) });
     },
   });
 
   const onApplied = (applied: LiveListApplied) => {
     setApplying(false);
+    cancelModeLoad();
     draft.reset();
     const parts = [
       applied.added > 0 ? t('admin.tv.sourceList.apply.doneAdded', { count: applied.added }) : null,
@@ -373,9 +448,10 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
       .then(() => afterDialogsClosed(abort))
       .then(() => {
         if (abort?.aborted) return;
-        // New channels: the focus goes to «Unterwegs», where their logos and guide data come.
-        const strip = underwayRef.current;
-        if (applied.added > 0 && strip && strip.childElementCount > 0) strip.focus();
+        // New channels: the focus goes to the title of «Unterwegs», where their logos and guide
+        // data come; else (or when nothing is under way) to the title of the list.
+        const strip = underwayTitleRef.current;
+        if (applied.added > 0 && strip?.isConnected) strip.focus();
         else headRef.current?.focus();
       });
   };
@@ -397,8 +473,8 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
       <div className={styles.page}>
         {crumb}
         <StatusRegion message={message} />
-        <div ref={underwayRef} tabIndex={-1} className={styles.underway}>
-          <Underway />
+        <div className={styles.underway}>
+          <Underway titleRef={underwayTitleRef} focusAfterHide={() => headRef.current} />
         </div>
         <section className={styles.head} aria-labelledby="source-list-title">
           <div className={styles.headTitle}>
@@ -412,10 +488,12 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
               })}
               {offer &&
                 offer.chosenGroups > 0 &&
-                ` · ${t('admin.tv.sourceList.head.chosen', { count: offer.chosenGroups })}`}
+                t('format.separator') +
+                  t('admin.tv.sourceList.head.chosen', { count: offer.chosenGroups })}
               {offer &&
                 offer.singles > 0 &&
-                ` · ${t('admin.tv.sourceList.head.singles', { count: offer.singles })}`}
+                t('format.separator') +
+                  t('admin.tv.sourceList.head.singles', { count: offer.singles })}
             </Text>
           </div>
           <div className={styles.share}>
@@ -453,9 +531,11 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
               onOpen={(groupId) =>
                 open(groupId, groups.slots.find((one) => one?.id === groupId) ?? undefined)
               }
-              onMode={(one, mode) => void setMode(one, mode)}
+              onMode={(one, mode) => void setMode('groups', one, mode)}
+              modeLoading={modeLoading}
               onModeMatching={(mode, count) => {
-                if (!draft.add({ kind: 'groupModeMatching', mode, groups: groupFilter })) return;
+                if (!addSteps('groups', { kind: 'groupModeMatching', mode, groups: groupFilter }))
+                  return;
                 setMessage(
                   t(
                     mode === 'all'
@@ -467,6 +547,8 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
               }}
               totalEntries={overview.data?.total ?? total}
               allRef={allRef}
+              refusal={refusal?.pane === 'groups' ? refusal.text : null}
+              onCloseRefusal={closeRefusal}
             />
           </div>
           <div className={styles.channelSide}>
@@ -483,14 +565,18 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
               onRange={setEntrySpan}
               number={number}
               mode={group ? shownMode(group) : null}
+              modeBusy={group !== null && modeLoading === group.id}
               onMode={(mode) => {
-                if (group) void setMode(group, mode);
+                if (group) void setMode('channels', group, mode);
               }}
               remembered={group ? (draft.memo.get(group.id)?.length ?? 0) : 0}
               onMark={mark}
               onMarkMatching={(on, count) => {
                 if (
-                  !draft.add({ kind: on ? 'markMatching' : 'demarkMatching', filter: entryScope() })
+                  !addSteps('channels', {
+                    kind: on ? 'markMatching' : 'demarkMatching',
+                    filter: entryScope(),
+                  })
                 )
                   return;
                 setMessage(
@@ -502,9 +588,9 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
                   ),
                 );
               }}
-              onSeen={(count) => seen.mutate(count)}
-              refusal={refusal}
-              onCloseRefusal={() => setRefusal(null)}
+              onSeen={() => seen.mutate()}
+              refusal={refusal?.pane === 'channels' ? refusal.text : null}
+              onCloseRefusal={closeRefusal}
               onBack={back}
               titleRef={channelTitleRef}
               modeAllRef={modeRef}
@@ -519,6 +605,7 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
           discard={{
             label: t('admin.radio.offer.bar.discard'),
             onPress: () => {
+              cancelModeLoad();
               draft.reset();
               setMessage(t('admin.tv.sourceList.bar.discarded'));
               focusLater(() => headRef.current);
@@ -551,6 +638,7 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
           }}
         />
       )}
+      <ConfirmDialog {...unsaved.dialog} />
     </AdminPage>
   );
 }

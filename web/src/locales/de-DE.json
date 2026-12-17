@@ -974,7 +974,7 @@
         "guideRunningNoSize": "„{{name}}“ wird geladen",
         "guideFailed": "„{{name}}“ misslungen",
         "searchedIn": "gesucht in „{{name}}“",
-        "hideLabel": "Hinweis „Unterwegs“ ausblenden",
+        "hideLabel": "Ausblenden: Hinweis „Unterwegs“",
         "sum": {
           "source": "„{{name}}“ {{percent}} %",
           "sourceWaiting": "„{{name}}“ wartet"

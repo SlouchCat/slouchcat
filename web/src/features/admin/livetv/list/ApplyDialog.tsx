@@ -14,7 +14,7 @@ import {
 } from '../queries';
 import { applyLabel, targetValue, valueTarget } from './draft';
 import { listChanged, listErrorText } from '../listErrors';
-import { RemovalFacts } from './RemovalFacts';
+import { RemovalFacts } from '../RemovalFacts';
 import styles from './SourceList.module.css';
 import { listKey } from './useListDraft';
 
@@ -76,7 +76,9 @@ function ApplyForm({ sourceId, steps, onApplied, onCancel }: ApplyFormProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [numberText, setNumberText] = useState('');
-  const numberFrom = /^\d{1,5}$/.test(numberText.trim()) ? Number(numberText.trim()) : undefined;
+  // «Nummern ab» takes 1 to 99999 (LiveListApply.numberFrom); «0» or «00000» is no number.
+  const typedNumber = /^\d{1,5}$/.test(numberText.trim()) ? Number(numberText.trim()) : 0;
+  const numberFrom = typedNumber >= 1 ? typedNumber : undefined;
   const numberInvalid = numberText.trim() !== '' && numberFrom === undefined;
   const [targets, setTargets] = useState<ReadonlyMap<number, string>>(() => new Map());
   const [single, setSingle] = useState<string | null>(null);
@@ -96,7 +98,7 @@ function ApplyForm({ sourceId, steps, onApplied, onCancel }: ApplyFormProps) {
   const items: ComboFieldItem[] = groups.map((group) => ({
     id: `g:${group.id}`,
     label: group.name,
-    detail: group.hidden ? `(${t('admin.tv.groups.hiddenMark')})` : undefined,
+    ...(group.hidden ? { detail: t('admin.tv.groups.hiddenMark') } : {}),
   }));
   const fixed = (typed: string): ComboFieldItem[] =>
     typed
@@ -106,7 +108,8 @@ function ApplyForm({ sourceId, steps, onApplied, onCancel }: ApplyFormProps) {
       : [
           {
             id: ASK,
-            label: `${t('admin.tv.groupPicker.newAsk')} ${t('admin.tv.groupPicker.newAskHint')}`,
+            label: t('admin.tv.groupPicker.newAsk'),
+            detail: t('admin.tv.groupPicker.newAskHint'),
           },
           { id: NONE, label: t('admin.tv.groupPicker.none') },
         ];
@@ -162,13 +165,15 @@ function ApplyForm({ sourceId, steps, onApplied, onCancel }: ApplyFormProps) {
   const removed = summary.removed;
   const restGroups = summary.groupsCount - summary.groups.length;
   const exceed = summary.numbersExceedMax;
+  // The same conditions as the button's: Enter in a field must not send a second apply.
+  const blocked = numberInvalid || exceed || preview.isFetching || apply.isPending;
 
   return (
     <form
       className={styles.applyForm}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!numberInvalid && !exceed) apply.mutate();
+        if (!blocked) apply.mutate();
       }}
     >
       {added > 0 && (
@@ -282,14 +287,11 @@ function ApplyForm({ sourceId, steps, onApplied, onCancel }: ApplyFormProps) {
         </section>
       )}
       {removed > 0 && summary.removal && (
-        <section
-          className={`${styles.applyPart} ${styles.removalPart}`}
-          aria-labelledby="apply-leaves"
-        >
+        <section className={styles.applyPart} aria-labelledby="apply-leaves">
           <h3 id="apply-leaves" className={styles.factTitle}>
             {t('admin.tv.sourceList.apply.leaves', { count: removed })}
           </h3>
-          <RemovalFacts facts={summary.removal} />
+          <RemovalFacts facts={summary.removal} headingLevel={4} />
         </section>
       )}
       {refusal && (
@@ -306,11 +308,7 @@ function ApplyForm({ sourceId, steps, onApplied, onCancel }: ApplyFormProps) {
       )}
       <div className={styles.dialogActions}>
         <AriaButton onPress={onCancel}>{t('common.cancel')}</AriaButton>
-        <AriaButton
-          type="submit"
-          variant={removed > 0 ? 'danger' : 'primary'}
-          isDisabled={numberInvalid || exceed || preview.isFetching || apply.isPending}
-        >
+        <AriaButton type="submit" variant={removed > 0 ? 'danger' : 'primary'} isDisabled={blocked}>
           {applyLabel(t, summary)}
         </AriaButton>
       </div>

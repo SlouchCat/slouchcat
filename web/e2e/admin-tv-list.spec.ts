@@ -1,4 +1,5 @@
-import type { Locator, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import { CSRF } from './catalog';
 import { expect, test } from './fixtures';
 import {
   expectFocusOn,
@@ -23,9 +24,11 @@ import {
 // The groups are one Tab stop with ↑/↓, Home and End inside; Space chooses a group, Enter on its
 // name opens its channels, Space there makes an exception; «Übernehmen …» opens the dialog, Escape
 // closes it onto its button, the confirming button names the action with its count, and the focus
-// lands on «Unterwegs» after it. Below 1100 px the channels are a step of their own with «Alle
-// Gruppen» back. Back leaves for «Quellen»; visible focus, no focus trap. Every address is a
-// `.example` name: nothing is received.
+// lands on the title of «Unterwegs» (or of the list) after it. Leaving with a draft asks first.
+// Taking a channel out shows the facts and a danger button with the count; a change of the list
+// meanwhile (through the API) is refused and keeps the draft. Below 1100 px the channels are a
+// step of their own with «Alle Gruppen» back. Back leaves for «Quellen»; visible focus, no focus
+// trap. Every address is a `.example` name: nothing is received.
 
 const NAME = 'E2E Gross';
 const TOTAL = BIG_GROUPS * BIG_PER_GROUP;
@@ -33,6 +36,30 @@ const TOTAL = BIG_GROUPS * BIG_PER_GROUP;
 /** The box of group `n` in the groups table. */
 const groupBox = (page: Page, n: number): Locator =>
   page.getByRole('checkbox', { name: `${bigGroup(n)} wählen: alle Sender, auch neue` });
+
+/**
+ * Another administrator changes the stored channel list meanwhile: one channel `name` is marked
+ * through the API, which gives the list a new version.
+ */
+async function markThroughApi(owner: APIRequestContext, sourceId: number, name: string) {
+  const base = `/api/v1/admin/live/sources/${sourceId}/list`;
+  const found = await owner.post(`${base}/preview`, {
+    headers: CSRF,
+    data: { steps: [], filter: { q: name }, limit: 10 },
+  });
+  expect(found.status(), await found.text()).toBe(200);
+  const page = (await found.json()) as {
+    listVersion: number;
+    entries: { id: number; name: string }[];
+  };
+  const id = page.entries.find((entry) => entry.name === name)?.id;
+  expect(id, name).toBeDefined();
+  const applied = await owner.post(`${base}/apply`, {
+    headers: CSRF,
+    data: { steps: [{ kind: 'mark', entryIds: [id] }], targets: [], listVersion: page.listVersion },
+  });
+  expect(applied.status(), await applied.text()).toBe(200);
+}
 
 /** Whether the focus is inside `locator`. */
 const focusIn = (locator: Locator) =>
@@ -45,7 +72,6 @@ test('choose a group of a big source, make an exception and take it by keyboard 
   await removeSources(owner);
   await page.setViewportSize({ width: 1440, height: 900 });
   try {
-    await page.goto('/admin');
     await page.goto('/admin/tv?tab=quellen');
     await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
 
@@ -79,9 +105,9 @@ test('choose a group of a big source, make an exception and take it by keyboard 
 
     // The channel list of the new source: nothing in the offer yet.
     await expect(page).toHaveURL(/\/admin\/tv\/sources\/\d+$/);
-    await expect(
-      page.getByRole('heading', { level: 2, name: `Senderliste von «${NAME}»` }),
-    ).toBeVisible();
+    const sourceId = Number(/\/sources\/(\d+)$/.exec(page.url())?.[1]);
+    const listTitle = page.getByRole('heading', { level: 2, name: `Senderliste von «${NAME}»` });
+    await expect(listTitle).toBeVisible();
     await expect(page.getByText('Noch nichts im Angebot.')).toBeVisible();
     await expect(page.getByText(`0 von ${TOTAL} Sendern im Angebot`).first()).toBeVisible();
     const groups = page.getByRole('table', { name: 'Gruppen der Quelle' });
@@ -111,6 +137,39 @@ test('choose a group of a big source, make an exception and take it by keyboard 
     const bar = page.getByRole('region', { name: 'Entwurf der Senderliste' });
     await expect(bar.getByText(`${BIG_PER_GROUP} kommen dazu`)).toBeVisible();
 
+    // Leaving with a draft asks first: Enter stays (the default) and the draft stays.
+    const crumb = page
+      .getByRole('list', { name: 'Pfad in Fernsehen' })
+      .getByRole('link', { name: 'Quellen' });
+    const question = page.getByRole('alertdialog', {
+      name: 'Seite mit ungespeicherten Änderungen verlassen?',
+    });
+    await resetFocus(page);
+    await tabTo(page, crumb, 60);
+    await page.keyboard.press('Enter');
+    await expectFocusOn(page, question.getByRole('button', { name: 'Auf der Seite bleiben' }));
+    await page.keyboard.press('Enter');
+    await expect(question).toHaveCount(0);
+    await expect(page).toHaveURL(/\/admin\/tv\/sources\/\d+$/);
+    await expect(bar.getByText(`${BIG_PER_GROUP} kommen dazu`)).toBeVisible();
+    // «Verwerfen und verlassen» leaves and drops it: Back finds the list without a draft.
+    await resetFocus(page);
+    await tabTo(page, crumb, 60);
+    await page.keyboard.press('Enter');
+    await tabTo(page, question.getByRole('button', { name: 'Verwerfen und verlassen' }), 4);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/admin\/tv\?tab=quellen$/);
+    await page.goBack();
+    await expect(listTitle).toBeVisible();
+    await expect(groupBox(page, 1)).not.toBeChecked();
+    await expect(bar.getByText(`${BIG_PER_GROUP} kommen dazu`)).toHaveCount(0);
+    // The group again, by keyboard.
+    await resetFocus(page);
+    await tabTo(page, groupBox(page, 1), 60);
+    await page.keyboard.press('Space');
+    await expect(groupBox(page, 1)).toBeChecked();
+    await expect(bar.getByText(`${BIG_PER_GROUP} kommen dazu`)).toBeVisible();
+
     // Tab reaches the group's name, the next Tab leaves the table.
     await page.keyboard.press('Tab');
     const name1 = groups.getByRole('button', { name: new RegExp(`^${bigGroup(1)}`) });
@@ -118,8 +177,10 @@ test('choose a group of a big source, make an exception and take it by keyboard 
     await page.keyboard.press('Tab');
     expect(await focusIn(groups)).toBe(false);
 
-    // Enter on the name opens its channels; the pane's title takes the focus.
-    await name1.focus();
+    // Shift+Tab comes back onto the name; Enter opens its channels, the pane's title takes the
+    // focus.
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, name1);
     await page.keyboard.press('Enter');
     const title = page.getByRole('heading', { level: 3, name: `«${bigGroup(1)}»` });
     await expect(title).toBeFocused();
@@ -165,21 +226,74 @@ test('choose a group of a big source, make an exception and take it by keyboard 
         `Übernommen: ${BIG_PER_GROUP - 1} Sender neu im Angebot. Logos und Programmdaten sind unterwegs.`,
       ),
     ).toBeVisible();
-    // The focus lands on «Unterwegs» (or the list's title when nothing is under way any more).
+    // The focus lands on the title of «Unterwegs» while the strip stands, else on the list's
+    // title (the strip leaves once nothing was seen under way).
+    const stripTitle = page.getByText(
+      /^(Unterwegs|Fertig vorbereitet): \d+ Sender neu im Angebot$/,
+    );
     await expect
       .poll(() =>
         page.evaluate(() => {
           const element = document.activeElement;
-          // Not the page itself, whose text also holds the sentence.
-          if (!element || element === document.body || element.id === 'content') return false;
           return (
-            element.id === 'source-list-title' ||
-            element.textContent?.includes('Sender neu im Angebot') === true
+            element?.id === 'source-list-title' ||
+            /^(Unterwegs|Fertig vorbereitet): \d+ Sender neu im Angebot$/.test(
+              element?.textContent ?? '',
+            )
           );
         }),
       )
       .toBe(true);
+    if ((await stripTitle.count()) > 0) await expect(stripTitle).toBeFocused();
+    else await expect(listTitle).toBeFocused();
     await expectVisibleFocus(page);
+    await expect(
+      page.getByText(`${BIG_PER_GROUP - 1} von ${TOTAL} Sendern im Angebot`).first(),
+    ).toBeVisible();
+
+    // Taking a channel out: Space in its row, then the facts before it leaves the offer.
+    const second = inGroup.getByRole('checkbox', { name: 'E2E Kanal 01-02 markieren' });
+    await tabTo(page, first, 40);
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, second);
+    await expect(second).toBeChecked();
+    await page.keyboard.press('Space');
+    await expect(second).not.toBeChecked();
+    await expect(bar.getByText('1 fällt weg')).toBeVisible();
+    await tabTo(page, applyOpen, 60);
+    await page.keyboard.press('Enter');
+    await expect(
+      apply.getByRole('heading', { name: '1 Sender fällt aus dem Angebot' }),
+    ).toBeVisible();
+    await expect(apply.getByRole('heading', { name: 'Geht verloren' })).toBeVisible();
+    await expect(apply.getByText(/^Die Nummer \d+ wird frei\.$/)).toBeVisible();
+    await expect(apply.getByRole('heading', { name: 'Bleibt gespeichert' })).toBeVisible();
+    await expect(
+      apply.getByText(
+        `«${bigGroup(1)}» bleibt gewählt; diese Sender werden dort Ausnahmen, neue Sender kommen weiter dazu.`,
+      ),
+    ).toBeVisible();
+    await expect(
+      apply.getByRole('heading', { name: `${BIG_PER_GROUP - 2} Sender bleiben im Angebot` }),
+    ).toBeVisible();
+    const takeOut = apply.getByRole('button', { name: '1 Sender aus dem Angebot nehmen' });
+    await expect(takeOut).toBeEnabled();
+
+    // Meanwhile the list changes through the API: the server refuses, the draft stays, and the
+    // dialog reads the list anew; the second press takes the channel out.
+    await markThroughApi(owner, sourceId, 'E2E Kanal 03-01');
+    await tabTo(page, takeOut, 30);
+    await page.keyboard.press('Enter');
+    await expect(apply.getByText(/^Inzwischen hat sich die Senderliste geändert/)).toBeVisible();
+    await expect(takeOut).toBeEnabled();
+    await tabTo(page, takeOut, 30);
+    await page.keyboard.press('Enter');
+    await expect(apply).toHaveCount(0);
+    await expect(page.getByText('Übernommen: 1 Sender aus dem Angebot genommen.')).toBeVisible();
+    // Nothing joined: the focus goes to the list's title.
+    await expectFocusOn(page, listTitle);
+    await expect(second).not.toBeChecked();
+    // 19 less the one taken out, plus the one marked through the API.
     await expect(
       page.getByText(`${BIG_PER_GROUP - 1} von ${TOTAL} Sendern im Angebot`).first(),
     ).toBeVisible();
@@ -224,6 +338,12 @@ test.describe('the ways into the channel list', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     try {
       const id = await addBigListFile(owner, NAME);
+      // The report goes once it is closed (the server's own DELETE, then no report any more).
+      let dismissed = false;
+      await page.route(`**/api/v1/admin/live/sources/${id}/sync-report`, async (route) => {
+        dismissed = true;
+        await route.fallback();
+      });
       await page.route('**/api/v1/admin/live/sources', async (route) => {
         const response = await route.fetch();
         const body = (await response.json()) as { sources: { id: number }[] };
@@ -231,7 +351,7 @@ test.describe('the ways into the channel list', () => {
           response,
           json: {
             sources: body.sources.map((source) =>
-              source.id === id
+              source.id === id && !dismissed
                 ? {
                     ...source,
                     syncReport: {
@@ -263,6 +383,17 @@ test.describe('the ways into the channel list', () => {
       ).toBeVisible();
       await page.goBack();
       await expect(page).toHaveURL(/\/admin\/tv\?tab=quellen$/);
+
+      // «Schliessen» closes the result of the sync; the focus goes to the page's title.
+      const close = page.getByRole('button', {
+        name: `Ergebnis des Abgleichs von ${NAME} schliessen`,
+      });
+      await resetFocus(page);
+      await tabTo(page, close, 60);
+      await page.keyboard.press('Enter');
+      await expect(close).toHaveCount(0);
+      await expect(showNew).toHaveCount(0);
+      await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeFocused();
 
       // «Sender» by arrows; nothing of the source is in the offer, so a search names the matches
       // in its channel list, and the address keeps the search.

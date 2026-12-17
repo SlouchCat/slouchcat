@@ -27,6 +27,7 @@ import { filterActive, type EntryFilter } from './draft';
 import { LIST_SEARCH_MAX } from './GroupPane';
 import styles from './SourceList.module.css';
 import { DRAFT_SETTLE_MS, type ListDraft } from './useListDraft';
+import { useSettledText } from '../useSettledText';
 import { listErrorText } from '../listErrors';
 
 /** The filters of the entries, in the mockup's order, with the field of `LiveListFilter`. */
@@ -167,6 +168,8 @@ interface ChannelPaneProps {
   /** The mode of the open group as the controls show it. */
   mode: LiveListGroupMode | null;
   onMode: (mode: LiveListGroupMode) => void;
+  /** Whether the group's exceptions are read before its mode changes: the modes wait. */
+  modeBusy: boolean;
   /** The exceptions remembered for the open group while it is not «alle». */
   remembered: number;
   /** Marks or demarks entries (single ones or a range of loaded ones). */
@@ -174,8 +177,8 @@ interface ChannelPaneProps {
   /** «Alle n markieren / demarkieren» for every hit of the filter. */
   onMarkMatching: (on: boolean, count: number) => void;
   /** «Bei n nicht mehr «neu» zeigen». */
-  onSeen: (count: number) => void;
-  /** A refusal of an action of this pane; stays until closed. */
+  onSeen: () => void;
+  /** A refusal of an action of this pane (also a full draft); stays until closed. */
   refusal: string | null;
   onCloseRefusal: () => void;
   /** «Alle Gruppen» of the narrow view. */
@@ -202,6 +205,7 @@ export function ChannelPane({
   number,
   mode,
   onMode,
+  modeBusy,
   remembered,
   onMark,
   onMarkMatching,
@@ -220,19 +224,14 @@ export function ChannelPane({
 
   // The search asks the server once typing rests.
   const [text, setText] = useState(filter.q ?? '');
-  const latest = useRef({ filter, onFilter });
-  useEffect(() => {
-    latest.current = { filter, onFilter };
-  });
-  useEffect(() => {
-    const q = text.trim() || undefined;
-    if (q === latest.current.filter.q) return undefined;
-    const timer = window.setTimeout(
-      () => latest.current.onFilter({ ...latest.current.filter, q }),
-      DRAFT_SETTLE_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [text]);
+  useSettledText(
+    text,
+    (typed) => {
+      const q = typed.trim() || undefined;
+      if (q !== filter.q) onFilter({ ...filter, q });
+    },
+    DRAFT_SETTLE_MS,
+  );
   // A reset from outside («Alle Filter zurücksetzen», a chip) empties the field too.
   const [shownQ, setShownQ] = useState(filter.q);
   if (shownQ !== filter.q) {
@@ -279,6 +278,11 @@ export function ChannelPane({
 
   // The row changed last, for Shift+Space.
   const last = useRef<{ index: number; on: boolean } | null>(null);
+  // Another group, filter or search holds other rows at those places: the range starts anew.
+  const scope = `${group?.id ?? ''}:${JSON.stringify(filter)}`;
+  useEffect(() => {
+    last.current = null;
+  }, [scope]);
   const mark = (entry: LiveListEntry, on: boolean) => {
     const index = paged.slots.indexOf(entry);
     if (index >= 0) last.current = { index, on };
@@ -412,11 +416,12 @@ export function ChannelPane({
         )}
       </div>
       {group && mode && (
-        <div className={styles.mode} ref={modeAllRef}>
+        <div className={styles.mode} ref={modeAllRef} aria-busy={modeBusy || undefined}>
           <Choices
             legend={t('admin.tv.sourceList.mode.legend')}
             value={mode}
             onChange={(value) => onMode(value as LiveListGroupMode)}
+            busy={modeBusy ? t('admin.tv.sourceList.mode.loading') : undefined}
             choices={[
               { value: 'all', label: t('admin.tv.sourceList.mode.all'), help: help('all') },
               {
@@ -539,7 +544,7 @@ export function ChannelPane({
             {t('admin.tv.sourceList.channels.demarkAll', { count: matching })}
           </AriaButton>
           {newHits > 0 && (
-            <AriaButton variant="ghost" size="sm" onPress={() => onSeen(newHits)}>
+            <AriaButton variant="ghost" size="sm" onPress={onSeen}>
               {t('admin.tv.sourceList.channels.seen', { count: newHits })}
             </AriaButton>
           )}
@@ -557,13 +562,6 @@ export function ChannelPane({
             }
           >
             {refusal}
-          </Notice>
-        </div>
-      )}
-      {draft.full && (
-        <div role="alert" className={styles.refusal}>
-          <Notice tone="danger" live={false}>
-            {t('admin.tv.listErrors.steps')}
           </Notice>
         </div>
       )}

@@ -27,6 +27,11 @@ interface ChoicesProps {
   errorMessage?: string;
   /** The value of every radio, for a test or a form. */
   name?: string;
+  /**
+   * While set, the choice waits for something it needs first (read-only) and this sentence says
+   * so under the choices; the holder marks its region `aria-busy`.
+   */
+  busy?: string;
 }
 
 export function Choices({
@@ -38,12 +43,14 @@ export function Choices({
   isRequired,
   errorMessage,
   name,
+  busy,
 }: ChoicesProps) {
   return (
     <RadioGroup
       className={styles.choices}
       value={value}
       onChange={onChange}
+      isReadOnly={busy !== undefined}
       isRequired={isRequired}
       // The holder checks a required choice on submit and names it here (errorMessage); the
       // browser's own check would stop the submit without a sentence.
@@ -61,9 +68,9 @@ export function Choices({
           </span>
         </Radio>
       ))}
-      {description && (
+      {(busy ?? description) && (
         <Text slot="description" className={styles.choiceHelp}>
-          {description}
+          {busy ?? description}
         </Text>
       )}
       {errorMessage && (
@@ -81,6 +88,8 @@ interface GroupCheckProps {
   /** `all` ticked, `marked` a dash (single channels), `none` empty. */
   state: 'all' | 'marked' | 'none';
   onChange: (chosen: boolean) => void;
+  /** The group's exceptions are read before its mode changes: the box waits (read-only). */
+  busy?: boolean;
 }
 
 /**
@@ -88,10 +97,11 @@ interface GroupCheckProps {
  * for single channels, empty for nothing. A press chooses the whole group, or from a tick takes
  * everything out; «Nur markierte» is a mode of its own in the group's head, never a side effect.
  */
-export function GroupCheck({ label, state, onChange }: GroupCheckProps) {
+export function GroupCheck({ label, state, onChange, busy = false }: GroupCheckProps) {
   return (
     <Checkbox
       aria-label={label}
+      isReadOnly={busy}
       isSelected={state === 'all'}
       isIndeterminate={state === 'marked'}
       onChange={() => onChange(state !== 'all')}

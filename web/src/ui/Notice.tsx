@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Icon } from './Icon';
 import styles from './Notice.module.css';
 
@@ -13,12 +13,24 @@ interface NoticeProps {
    * always there, which announces even the first message reliably.
    */
   live?: boolean;
+  /**
+   * The title, focusable by script (`tabIndex={-1}`): a page moves the focus there when the notice
+   * is where an action's result stands.
+   */
+  titleRef?: Ref<HTMLParagraphElement>;
 }
 
 /**
  * Inline message. Danger notices are announced immediately (role alert), the others politely.
  */
-export function Notice({ title, children, tone = 'info', actions, live = true }: NoticeProps) {
+export function Notice({
+  title,
+  children,
+  tone = 'info',
+  actions,
+  live = true,
+  titleRef,
+}: NoticeProps) {
   return (
     <div
       className={`${styles.notice} ${styles[tone]}`}
@@ -28,7 +40,11 @@ export function Notice({ title, children, tone = 'info', actions, live = true }:
         <Icon name={tone === 'info' ? 'info' : 'warning'} />
       </span>
       <div className={styles.body}>
-        {title && <p className={styles.title}>{title}</p>}
+        {title && (
+          <p ref={titleRef} tabIndex={titleRef ? -1 : undefined} className={styles.title}>
+            {title}
+          </p>
+        )}
         {children && <div className={styles.text}>{children}</div>}
         {actions && <div className={styles.actions}>{actions}</div>}
       </div>

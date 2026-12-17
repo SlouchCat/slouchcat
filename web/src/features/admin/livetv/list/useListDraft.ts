@@ -30,15 +30,16 @@ export interface ListDraft {
   settled: readonly LiveListStep[];
   /** The same for the page reads, which read it when they run. */
   stepsRef: { readonly current: readonly LiveListStep[] };
-  /** Adds a step; false when the draft is full (LIST_STEPS_MAX). */
+  /**
+   * Adds a step to the draft as it stands now (also after an await: a step added meanwhile
+   * stays); false when the draft would pass LIST_STEPS_MAX, which changes nothing.
+   */
   add: (
     step: LiveListStep | readonly LiveListStep[],
     shown?: readonly [string, boolean | LiveListGroupMode][],
   ) => boolean;
   /** Forgets the draft («Verwerfen», after «Übernehmen»). */
   reset: () => void;
-  /** Whether the last change was refused because the draft is full. */
-  full: boolean;
   /** What a control shows until the answer of its change: `e:<entry>` or `g:<group>`. */
   shown: (key: string) => boolean | LiveListGroupMode | undefined;
   /** The exceptions of a group remembered while it is «Nur markierte» or «Nichts». */
@@ -49,8 +50,10 @@ export interface ListDraft {
 export function useListDraft(sourceId: number): ListDraft {
   const queryClient = useQueryClient();
   const [steps, setSteps] = useState<readonly LiveListStep[]>(NO_STEPS);
-  const [full, setFull] = useState(false);
   const [gen, setGen] = useState(0);
+  // The draft and its generation as the last change left them, for `add` after an await: the
+  // state of a render may be older than a step added meanwhile.
+  const now = useRef<{ steps: readonly LiveListStep[]; gen: number }>({ steps: NO_STEPS, gen: 0 });
   const [overrides, setOverrides] = useState<ReadonlyMap<string, Shown>>(() => new Map());
   const [memo, setMemo] = useState<ReadonlyMap<number, readonly number[]>>(() => new Map());
 
@@ -86,35 +89,29 @@ export function useListDraft(sourceId: number): ListDraft {
     };
   }, [queryClient, settled, sourceId]);
 
-  const add = useCallback<ListDraft['add']>(
-    (step, shownValues = []) => {
-      let next: LiveListStep[] | null = [...steps];
-      const list: readonly LiveListStep[] = 'kind' in step ? [step] : step;
-      for (const one of list) {
-        next = next && withStep(next, one);
-      }
-      if (!next) {
-        setFull(true);
-        return false;
-      }
-      setFull(false);
-      const at = gen + 1;
-      setGen(at);
-      setOverrides((previous) => {
-        const map = new Map(previous);
-        for (const [key, value] of shownValues) map.set(key, { value, gen: at });
-        return map;
-      });
-      setSteps(next);
-      return true;
-    },
-    [gen, steps],
-  );
+  const add = useCallback<ListDraft['add']>((step, shownValues = []) => {
+    let next: LiveListStep[] | null = [...now.current.steps];
+    const list: readonly LiveListStep[] = 'kind' in step ? [step] : step;
+    for (const one of list) {
+      next = next && withStep(next, one);
+    }
+    if (!next) return false;
+    const at = now.current.gen + 1;
+    now.current = { steps: next, gen: at };
+    setGen(at);
+    setOverrides((previous) => {
+      const map = new Map(previous);
+      for (const [key, value] of shownValues) map.set(key, { value, gen: at });
+      return map;
+    });
+    setSteps(next);
+    return true;
+  }, []);
 
   const reset = useCallback(() => {
+    now.current = { steps: NO_STEPS, gen: now.current.gen + 1 };
     setSteps(NO_STEPS);
-    setFull(false);
-    setGen((g) => g + 1);
+    setGen(now.current.gen);
     setOverrides(new Map());
     setMemo(new Map());
   }, []);
@@ -134,7 +131,6 @@ export function useListDraft(sourceId: number): ListDraft {
     stepsRef,
     add,
     reset,
-    full,
     shown: (key) => overrides.get(key)?.value,
     memo,
     remember,

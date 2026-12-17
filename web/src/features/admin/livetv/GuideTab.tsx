@@ -60,6 +60,7 @@ import {
   type LiveEpgSuggestion,
 } from './queries';
 import { Underway } from './Underway';
+import { useSettledText } from './useSettledText';
 
 /**
  * After «Alle laden» the tab asks again this often, this long, for the new state; and this often
@@ -88,9 +89,6 @@ const fetchTone = {
   refused: 'warning',
   failed: 'danger',
 } as const satisfies Record<NonNullable<LiveEpgSource['lastFetch']>['result'], string>;
-
-/** Typing in the search of «Anderer …» waits this long before the server is asked. */
-const SEARCH_DELAY_MS = 300;
 
 /** The states of programme data a tile leads to (`LiveAdminChannelFilter.guide`). */
 type GuideState = NonNullable<LiveAdminChannelFilter['guide']>[number];
@@ -774,10 +772,7 @@ function OtherDialog({ suggestion, evidence, pending, onClose, onPick }: OtherDi
   });
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
-  useEffect(() => {
-    const timer = window.setTimeout(() => setQ(text.trim()), SEARCH_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [text]);
+  useSettledText(text, (typed) => setQ(typed.trim()));
   const search = useQuery(liveEpgSearchQuery(q));
   const searched = q.length >= EPG_SEARCH_MIN;
   const hits = searched ? (search.data ?? []) : [];

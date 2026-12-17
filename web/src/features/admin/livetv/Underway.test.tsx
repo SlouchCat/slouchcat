@@ -81,8 +81,13 @@ describe('admin live TV underway (concept 31 package 14)', () => {
     mockApi(routes({ 'GET /admin/live/underway': () => json(answer) }));
     const view = renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Hinweis «Unterwegs» ausblenden' }));
+    // The name begins with the visible word.
+    const hide = await screen.findByRole('button', { name: 'Ausblenden: Hinweis «Unterwegs»' });
+    hide.focus();
+    await user.keyboard('{Enter}');
     expect(screen.queryByText('Unterwegs: 12 Sender neu im Angebot')).toBeNull();
+    // The button left with the strip: the focus is on the page's title, not on the page.
+    expect(screen.getByRole('heading', { level: 1, name: 'Fernsehen' })).toHaveFocus();
     answer = { ...underway, since: '2026-12-17T09:00:00Z', channels: 3 };
     await act(() => view.queryClient.refetchQueries({ queryKey: liveUnderwayQuery.queryKey }));
     expect(await screen.findByText('Unterwegs: 3 Sender neu im Angebot')).toBeVisible();

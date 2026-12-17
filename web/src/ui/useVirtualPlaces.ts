@@ -102,7 +102,10 @@ interface Pending {
   control: Control;
   /** The column of a table row whose control takes the focus, if that row has one there. */
   column: number | null;
-  /** The element focused when the move began; another focus meanwhile cancels it. */
+  /**
+   * The element focused when the move began; another focus meanwhile cancels it, unless this
+   * element left the document and the focus fell to the page with it.
+   */
   from: Element | null;
 }
 
@@ -253,9 +256,13 @@ export function useVirtualPlaces({
     const move = pending.current;
     if (!move) return;
     // The row the move started in may leave the document on the way to a far place (End): the
-    // focus then falls to the page, which is no move of the reader's.
-    const lost = document.activeElement === null || document.activeElement === document.body;
-    if (move.from !== null && document.activeElement !== move.from && !lost) {
+    // focus then falls to the page, which is no move of the reader's. Only then: a focus on the
+    // page while that control still stands (a click on blank space, a dialog closed whose
+    // trigger is gone) is the reader's and ends the move.
+    const active = document.activeElement;
+    const sourceLeft =
+      move.from !== null && !move.from.isConnected && (active === null || active === document.body);
+    if (move.from !== null && active !== move.from && !sourceLeft) {
       pending.current = null; // the reader went elsewhere meanwhile
       return;
     }
