@@ -187,6 +187,12 @@ func (s *Service) UpdateChannel(ctx context.Context, id int64, in model.LiveChan
 		if refused != nil {
 			return refused
 		}
+		// Again against the database: two requests at once must not keep more than the slots allow.
+		if in.KeepWarm != nil && *in.KeepWarm && r.KeepWarm == 0 {
+			if err := s.keepWarmRefusedTx(ctx, q, "keepWarm", []int64{id}); err != nil {
+				return err
+			}
+		}
 		if _, err := q.UpdateLiveChannelAdmin(ctx, p); err != nil {
 			return fmt.Errorf("update channel: %w", err)
 		}

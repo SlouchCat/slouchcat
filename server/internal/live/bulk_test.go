@@ -623,6 +623,13 @@ func TestBulkKeepWarmCheckedInsideTheWrite(t *testing.T) {
 	if got := sqlText(t, e, `SELECT keep_warm FROM live_channels WHERE id = 1001`); got != "0" {
 		t.Fatalf("1001 kept warm although refused: %s", got)
 	}
+	// The dialog of one channel the same way: the catalog still knows only 1003 kept warm.
+	if _, err := e.s.UpdateChannel(ctx, 1001, model.LiveChannelInput{KeepWarm: &on}); fieldCode(err) != "keepWarm/keep_warm_exceeds_slots" {
+		t.Fatalf("one channel with a third kept warm meanwhile: %v", err)
+	}
+	if got := sqlText(t, e, `SELECT keep_warm FROM live_channels WHERE id = 1001`); got != "0" {
+		t.Fatalf("1001 kept warm by its dialog although refused: %s", got)
+	}
 }
 
 // TestNamesCollateAndFold: names sort by collation («Öko 1» before «XKT», not after it as bytes
