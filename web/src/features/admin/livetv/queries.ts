@@ -1,6 +1,5 @@
 import type { components } from '@slouchcat/api-client';
 import { keepPreviousData, queryOptions, type QueryClient } from '@tanstack/react-query';
-import type { TFunction } from 'i18next';
 import { api, apiUrl, request } from '@/api/client';
 
 // The TV administration (concept 31, 11.6; contract 1.59.0): the sources with their reception
@@ -18,47 +17,6 @@ export type LiveAdminGroup = components['schemas']['LiveAdminGroup'];
 export type LiveAdminChannelFilter = components['schemas']['LiveAdminChannelFilter'];
 export type LiveAdminChannelSearch = components['schemas']['LiveAdminChannelSearch'];
 export type LiveAdminChannelPage = components['schemas']['LiveAdminChannelPage'];
-
-/**
- * The narrowing the pages of package 13 use (source, search text, one state); liveChannelsQuery
- * maps it onto the filter of `searchLiveAdminChannels` until the page «Sender» filters by facets.
- */
-export interface LiveChannelFilter {
-  q?: string;
-  sourceId?: number;
-  filter?: LiveChannelFilterKind;
-}
-export type LiveChannelFilterKind =
-  'enabled' | 'disabled' | 'missing' | 'unplayable' | 'keep_warm' | 'no_guide' | 'guide_suggested';
-
-/** The filter of `searchLiveAdminChannels` for a narrowing of the pages of package 13. */
-const adminChannelFilter = ({ q, sourceId, filter }: LiveChannelFilter): LiveAdminChannelFilter => {
-  const out: LiveAdminChannelFilter = {};
-  if (q) out.q = q;
-  if (sourceId !== undefined) out.sourceIds = [sourceId];
-  switch (filter) {
-    case 'enabled':
-      out.states = ['on', 'unplayable'];
-      break;
-    case 'disabled':
-      out.states = ['off', 'hidden'];
-      break;
-    case 'missing':
-    case 'unplayable':
-      out.states = [filter];
-      break;
-    case 'keep_warm':
-      out.keepWarm = [true];
-      break;
-    case 'no_guide':
-      out.guide = ['none', 'suggested', 'loading'];
-      break;
-    case 'guide_suggested':
-      out.guide = ['suggested'];
-      break;
-  }
-  return out;
-};
 
 export const liveTvKeys = { all: ['admin', 'live'] as const };
 
@@ -94,28 +52,6 @@ export const searchLiveAdminChannels = (
 
 /** The longest page `searchLiveAdminChannels` answers (`LiveAdminChannelSearch.limit.maximum`). */
 export const LIVE_CHANNELS_PAGE = 100;
-
-/**
- * Every channel of the narrowing, ordered by number (the server sorts), read page by page from
- * `searchLiveAdminChannels`, for the pages of package 13 that still show the whole list.
- */
-export const liveChannelsQuery = (filter: LiveChannelFilter) =>
-  queryOptions({
-    queryKey: [...liveTvKeys.all, 'channels', filter],
-    queryFn: async ({ signal }): Promise<LiveAdminChannel[]> => {
-      const out: LiveAdminChannel[] = [];
-      const narrowed = adminChannelFilter(filter);
-      for (;;) {
-        // One page after the other: the next offset depends on the answer before.
-        const page = await searchLiveAdminChannels(
-          { filter: narrowed, offset: out.length, limit: LIVE_CHANNELS_PAGE },
-          signal,
-        );
-        out.push(...page.channels);
-        if (page.channels.length === 0 || out.length >= page.matching) return out;
-      }
-    },
-  });
 
 export const liveSettingsQuery = queryOptions({
   queryKey: [...liveTvKeys.all, 'settings'],
@@ -207,88 +143,12 @@ export type LiveChannelSelection = components['schemas']['LiveChannelSelection']
 export type LiveNumberPlan = components['schemas']['LiveNumberPlan'];
 export type LiveRemovalFacts = components['schemas']['LiveRemovalFacts'];
 
-/** A change of several channels at once (`updateLiveChannels`). */
-export type LiveChannelsChange =
-  { enabled: boolean } | { keepWarm: boolean } | { addGroupId: number } | { removeGroupId: number };
-
 /**
  * One request of `updateLiveChannels` as the contract has it (package 14.4): ids or a selection
  * (the filter now, except some ids), exactly one change, and `dryRun` for the plan without storing.
  */
 export const updateLiveChannelsOnce = (body: LiveChannelsUpdate): Promise<LiveChannelsUpdated> =>
   request(api.PATCH('/admin/live/channels', { body }));
-
-/**
- * The most ids one `updateLiveChannels` request takes: `LiveChannelsUpdate.ids.maxItems` in
- * api/openapi.yaml (the server answers 422 above it). A source can have tens of thousands of
- * channels, so a longer selection goes in parts of this size.
- */
-export const LIVE_CHANNELS_PER_REQUEST = 5000;
-
-/**
- * A change of several channels that failed after earlier parts were stored: `stored` of `total`
- * ids went through, `cause` is the refusal of the next part.
- */
-export class LiveChannelsPartlyStored extends Error {
-  constructor(
-    readonly stored: number,
-    readonly total: number,
-    readonly cause: unknown,
-  ) {
-    super('updateLiveChannels stopped after a stored part', { cause });
-    this.name = 'LiveChannelsPartlyStored';
-  }
-}
-
-/** The refusal behind a failed change of several channels, for the existing error texts. */
-export const liveChannelsCause = (error: unknown): unknown =>
-  error instanceof LiveChannelsPartlyStored ? error.cause : error;
-
-/**
- * The text of a failed change of several channels: `message` names the refusal; after a stored
- * part the text says how many went through, so it never reads as if nothing changed.
- */
-export const liveChannelsFailure = (
-  t: TFunction,
-  error: unknown,
-  message: (cause: unknown) => string,
-): string =>
-  error instanceof LiveChannelsPartlyStored
-    ? t('admin.tv.channels.bulkPartlyStored', {
-        message: message(error.cause),
-        stored: error.stored,
-        total: error.total,
-      })
-    : message(error);
-
-/**
- * Switches several channels on or off, keeps them warm, or puts them into a group or takes them
- * out of it, at once; the number of channels changed. More ids than one request takes go in
- * parts of LIVE_CHANNELS_PER_REQUEST, one after the other in the given order: adding to a group
- * orders the new members by number within one request only, so parallel parts could store them
- * out of order. The first refusal stops; after a stored part it comes as LiveChannelsPartlyStored.
- * No ids send nothing (the contract wants at least one).
- */
-export const updateLiveChannels = async (
-  ids: readonly number[],
-  change: LiveChannelsChange,
-): Promise<number> => {
-  let updated = 0;
-  for (let start = 0; start < ids.length; start += LIVE_CHANNELS_PER_REQUEST) {
-    const part = ids.slice(start, start + LIVE_CHANNELS_PER_REQUEST);
-    try {
-      // One part after the other, never in parallel (see above).
-      const result = await request(
-        api.PATCH('/admin/live/channels', { body: { ids: part, ...change } }),
-      );
-      updated += result.updated;
-    } catch (error) {
-      if (start === 0) throw error;
-      throw new LiveChannelsPartlyStored(start, ids.length, error);
-    }
-  }
-  return updated;
-};
 
 // The channel list of a source (concept 31 package 14, 20.3.6): the groups of the source and the
 // entries as a draft of steps has them, «Übernehmen» with the list version, entries seen, the
@@ -600,3 +460,136 @@ export const placeLiveGroupChannels = (groupId: number, body: LiveGroupPlace) =>
   request(
     api.POST('/admin/live/groups/{groupId}/channels', { params: { path: { groupId } }, body }),
   );
+
+// Package 14.5 (web: sources and channel list): the schema types the pages of the channel list name.
+export type LiveSyncPart = components['schemas']['LiveSyncPart'];
+export type LiveListSummary = components['schemas']['LiveListSummary'];
+export type LiveListApplyGroup = components['schemas']['LiveListApplyGroup'];
+export type LiveListGroupMode = components['schemas']['LiveListGroupMode'];
+export type LiveListGroupFilter = components['schemas']['LiveListGroupFilter'];
+export type LiveListFacets = components['schemas']['LiveListFacets'];
+export type LiveSourceOffer = components['schemas']['LiveSourceOffer'];
+export type LiveQuality = components['schemas']['LiveQuality'];
+
+/** One page of the groups of a channel list as the steps have them, for a paged list. */
+export const fetchLiveSourceGroups = (
+  sourceId: number,
+  body: LiveListGroupQuery,
+  signal?: AbortSignal,
+): Promise<LiveListGroupPage> =>
+  request(
+    api.POST('/admin/live/sources/{sourceId}/list/groups', {
+      params: { path: { sourceId } },
+      body,
+      signal,
+    }),
+  );
+
+/** One page of the entries of a channel list as the steps have them, for a paged list. */
+export const fetchLiveSourceList = (
+  sourceId: number,
+  body: LiveListQuery,
+  signal?: AbortSignal,
+): Promise<LiveListPage> =>
+  request(
+    api.POST('/admin/live/sources/{sourceId}/list/preview', {
+      params: { path: { sourceId } },
+      body,
+      signal,
+    }),
+  );
+// End of package 14.5.
+
+// --- Package 14.6 «Sender» (appended; the page lists the offer in windows, never whole) ---
+
+/**
+ * The channels of the offer for a search as a windowed list (`usePagedList`): page 0 carries the
+ * hit count, the count in the offer, the counts per facet value and, with a search text, the
+ * entries outside the offer per source.
+ */
+export const adminChannelsSource = (
+  filter: LiveAdminChannelFilter,
+  sort: LiveAdminChannelSort,
+) => ({
+  key: [...liveTvKeys.all, 'channels', 'search', filter, sort] as const,
+  fetch: (offset: number, limit: number, signal: AbortSignal) =>
+    searchLiveAdminChannels({ filter, sort, offset, limit }, signal),
+  items: (page: LiveAdminChannelPage) => page.channels,
+  total: (page: LiveAdminChannelPage) => page.matching,
+  id: (channel: LiveAdminChannel) => channel.id,
+  pageSize: LIVE_CHANNELS_PAGE,
+});
+
+export type LiveAdminChannelSort = NonNullable<LiveAdminChannelSearch['sort']>;
+
+/**
+ * The titles of the groups of a source's channel list that have channels in the offer, by id (the
+ * facet «Gruppe der Quelle» counts ids). Read page by page from `listLiveSourceGroups` with
+ * «Im Angebot»: at most one entry per group of the source, never the channels.
+ */
+export const liveOfferedSourceGroupsQuery = (sourceId: number) =>
+  queryOptions({
+    queryKey: [...liveTvKeys.all, 'sources', sourceId, 'list', 'offeredGroups'],
+    queryFn: async ({ signal }): Promise<Record<string, string>> => {
+      const out: Record<string, string> = {};
+      let read = 0;
+      for (;;) {
+        // One page after the other: the next offset depends on the answer before.
+        const page = await request(
+          api.POST('/admin/live/sources/{sourceId}/list/groups', {
+            params: { path: { sourceId } },
+            body: { filter: { show: 'offered' }, offset: read, limit: LIVE_CHANNELS_PAGE },
+            signal,
+          }),
+        );
+        for (const group of page.groups) out[String(group.id)] = group.title;
+        read += page.groups.length;
+        if (page.groups.length === 0 || read >= page.matching) return out;
+      }
+    },
+  });
+
+export type LiveRemovalViewer = components['schemas']['LiveRemovalViewer'];
+export type LiveAdminChannelFacets = components['schemas']['LiveAdminChannelFacets'];
+export type LiveOutsideCount = components['schemas']['LiveOutsideCount'];
+
+/** The dry run of a bulk change: the plan, nothing stored (`updateLiveChannels` with `dryRun`). */
+export const liveChannelsDryRunQuery = (body: LiveChannelsUpdate, enabled = true) =>
+  queryOptions({
+    // Outside liveTvKeys: a change's refresh must not run the plan of a closing dialog again.
+    queryKey: ['liveChannelsDryRun', body],
+    queryFn: (): Promise<LiveChannelsUpdated> => updateLiveChannelsOnce({ ...body, dryRun: true }),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+
+/** The highest number in the offer (the default of «Nummerieren …»: that plus one). */
+export const liveLastNumberQuery = queryOptions({
+  queryKey: [...liveTvKeys.all, 'channels', 'lastNumber'],
+  queryFn: async ({ signal }): Promise<number> => {
+    const head = await searchLiveAdminChannels({ sort: 'number', limit: 1 }, signal);
+    if (head.total === 0) return 0;
+    const last = await searchLiveAdminChannels(
+      { sort: 'number', offset: head.total - 1, limit: 1 },
+      signal,
+    );
+    return last.channels[0]?.number ?? 0;
+  },
+  staleTime: 0,
+});
+
+/** The entries outside the offer that match `q`, per source (`outside` of the search's page 0). */
+export const liveOutsideQuery = (q: string) =>
+  queryOptions({
+    queryKey: [...liveTvKeys.all, 'channels', 'outside', q],
+    queryFn: ({ signal }): Promise<LiveOutsideCount[]> =>
+      searchLiveAdminChannels({ filter: { q }, limit: 1 }, signal).then(
+        (page) => page.outside ?? [],
+      ),
+    enabled: q.trim() !== '',
+    placeholderData: keepPreviousData,
+  });
+
+// --- end of package 14.6 ---

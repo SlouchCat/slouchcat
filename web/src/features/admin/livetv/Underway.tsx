@@ -57,15 +57,43 @@ function guideLine(t: TFunction, guide: LiveUnderwayGuide): string | null {
   }
 }
 
+/** Where «Ausblenden» keeps the `since` it hid, for the session (a new `since` shows again). */
+const HIDDEN_KEY = 'slouchcat.admin.liveUnderway.hidden';
+
+function readHidden(): string | null {
+  try {
+    return window.sessionStorage.getItem(HIDDEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeHidden(since: string) {
+  try {
+    window.sessionStorage.setItem(HIDDEN_KEY, since);
+  } catch {
+    // Without storage it stays hidden only while the page is open.
+  }
+}
+
+interface UnderwayProps {
+  /** «Diese Sender zeigen»: «Sender» narrowed to the channels new since `since`. */
+  onShow?: (since: string) => void;
+}
+
 /**
  * «Unterwegs» (concept 31 package 14, 20.3.5): what the server still prepares for the channels new
  * in the offer, in one line with «Einzelheiten», collapsed at first. It is asked again while
- * something is under way and stands only while there are new channels. Every number comes from the
- * server (`getLiveUnderway`).
+ * something is under way and stands while something is under way; once that ends it says
+ * «Fertig vorbereitet» until «Ausblenden», and opening the page later shows nothing. «Ausblenden»
+ * holds until newer channels are under way. Every number comes from the server (`getLiveUnderway`).
  */
-export function Underway() {
+export function Underway({ onShow }: UnderwayProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(readHidden);
+  // Seen at work while the page is open: then the end shows as «Fertig vorbereitet».
+  const [watched, setWatched] = useState<string | null>(null);
   const detailsId = useId();
   const underway = useQuery({
     ...liveUnderwayQuery,
@@ -73,42 +101,75 @@ export function Underway() {
       query.state.data && busy(query.state.data) ? LIVE_UNDERWAY_POLL_MS : false,
   });
   const u = underway.data;
-  if (!u || u.channels === 0) return null;
+  const working = u !== undefined && busy(u);
+  const since = u?.since ?? null;
+  if (working && since !== null && watched !== since) setWatched(since);
+  if (!u || u.channels === 0 || since === null) return null;
+  if (hidden === since) return null;
+  if (!working && watched !== since) return null;
   const { ok, pending, none, failed } = u.logos;
-  const lines = [
-    t('admin.tv.underway.logos') +
-      t('admin.tv.underway.partSeparator') +
-      t('admin.tv.underway.logosProgress', {
-        done: ok + none + failed,
-        total: ok + pending + none + failed,
-      }),
-    ...(none > 0 ? [t('admin.tv.underway.noLogo', { count: none })] : []),
-    ...(failed > 0 ? [t('admin.tv.underway.logosFailed', { count: failed })] : []),
-    ...u.guides.map((g) => guideLine(t, g)).filter((line): line is string => line !== null),
+  const lines: { key: string; text: string }[] = [
+    {
+      key: 'logos',
+      text:
+        t('admin.tv.underway.logos') +
+        t('admin.tv.underway.partSeparator') +
+        t('admin.tv.underway.logosProgress', {
+          done: ok + none + failed,
+          total: ok + pending + none + failed,
+        }),
+    },
+    ...(none > 0 ? [{ key: 'none', text: t('admin.tv.underway.noLogo', { count: none }) }] : []),
+    ...(failed > 0
+      ? [{ key: 'failed', text: t('admin.tv.underway.logosFailed', { count: failed }) }]
+      : []),
+    ...u.guides.flatMap((g) => {
+      const text = guideLine(t, g);
+      return text === null ? [] : [{ key: `guide-${g.sourceId}`, text }];
+    }),
   ];
+  const hide = () => {
+    writeHidden(since);
+    setHidden(since);
+  };
   return (
     <Notice
       tone="info"
       live={false}
-      title={t(busy(u) ? 'admin.tv.underway.titleNew' : 'admin.tv.underway.titleDone', {
+      title={t(working ? 'admin.tv.underway.titleNew' : 'admin.tv.underway.titleDone', {
         count: u.channels,
       })}
       actions={
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-expanded={open}
-          aria-controls={detailsId}
-          onPress={() => setOpen(!open)}
-        >
-          {t('admin.tv.underway.details')}
-        </Button>
+        <>
+          {onShow && (
+            <Button variant="secondary" size="sm" onPress={() => onShow(since)}>
+              {t('admin.tv.underway.show')}
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            onPress={() => setOpen(!open)}
+          >
+            {t('admin.tv.underway.details')}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={t('admin.tv.underway.hideLabel')}
+            onPress={hide}
+          >
+            {t('admin.tv.underway.hide')}
+          </Button>
+        </>
       }
     >
       <p>{summary(t, u)}</p>
       <ul id={detailsId} className={styles.details} hidden={!open}>
         {lines.map((line) => (
-          <li key={line}>{line}</li>
+          <li key={line.key}>{line.text}</li>
         ))}
       </ul>
     </Notice>

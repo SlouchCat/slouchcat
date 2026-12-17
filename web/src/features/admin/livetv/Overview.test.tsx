@@ -155,7 +155,10 @@ describe('the overview and the last settings of live TV', () => {
     );
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Eins prüfen' }));
+    // «Sender prüfen» stands in the channel's dialog since package 14.
+    await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
+    await user.click(within(dialog).getByRole('button', { name: 'Sender prüfen' }));
     expect(
       await screen.findByText('«Eins» wird geprüft, sobald ein Empfangsplatz frei ist.'),
     ).toBeInTheDocument();

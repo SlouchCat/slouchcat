@@ -123,7 +123,8 @@ describe('admin live TV (concept 31 package 1)', () => {
         .map((cell) => cell.textContent),
     ).toEqual([
       'Streamhttp://tv.example:8080',
-      '1',
+      '1 Sender',
+      '–',
       '0 von 1 belegt',
       'GestörtAnmeldung abgelehnt',
       'BearbeitenEntfernen',
@@ -157,232 +158,17 @@ describe('admin live TV (concept 31 package 1)', () => {
     renderApp('/admin/tv?tab=quellen');
     const table = await screen.findByRole('table', { name: 'Quellen' });
     const row = within(table).getByRole('rowheader', { name: 'Meine Liste' }).closest('tr')!;
-    expect(within(row).getByText('Senderliste')).toBeVisible();
+    // The kind, and «Senderliste» leads into the channel list of the source (package 14.5).
+    expect(within(row).getAllByText('Senderliste')).toHaveLength(2);
+    expect(within(row).getByRole('link', { name: 'Senderliste von Meine Liste' })).toHaveAttribute(
+      'href',
+      '/admin/tv/sources/5',
+    );
     expect(within(row).getByText('Aus einer Datei')).toBeVisible();
-    expect(within(row).getByText('248')).toBeVisible();
+    expect(within(row).getByText('248 Sender')).toBeVisible();
   });
 
-  it('keeps the tab in the address: «Sender» lists every channel by number', async () => {
-    mockApi(routes());
-    renderApp('/admin/tv?tab=sender');
-    expect(await screen.findByRole('tab', { name: 'Sender' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
-    const table = await screen.findByRole('table', { name: 'Sender' });
-    expect(screen.getByText('3 Sender')).toBeVisible();
-    const arte = within(table)
-      .getByRole('rowheader', { name: /^Arte HD/ })
-      .closest('tr')!;
-    expect(within(arte).getByText('Nicht abspielbar')).toBeVisible();
-    const srf = within(table).getByRole('rowheader', { name: 'SRF 1' }).closest('tr')!;
-    expect(within(srf).getByText('Schweiz')).toBeVisible();
-    expect(within(srf).getByRole('switch', { name: 'SRF 1 eingeschaltet' })).toBeChecked();
-    expect(within(srf).getByRole('switch', { name: 'SRF 1 bereithalten' })).not.toBeChecked();
-  });
-
-  it('switches a channel off and keeps another warm, each at once', async () => {
-    const { calls } = mockApi(
-      routes({
-        'PATCH /admin/live/channels/*': (call) =>
-          json({ ...channels[0], ...(call.body as object) }),
-      }),
-    );
-    renderApp('/admin/tv?tab=sender');
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('switch', { name: 'SRF 1 eingeschaltet' }));
-    expect(await screen.findByText('SRF 1 ist ausgeschaltet.')).toBeInTheDocument();
-    await user.click(screen.getByRole('switch', { name: 'Arte bereithalten' }));
-    expect(await screen.findByText('Arte wird bereitgehalten.')).toBeInTheDocument();
-    expect(
-      calls.filter((call) => call.method === 'PATCH').map((call) => [call.path, call.body]),
-    ).toEqual([
-      ['/admin/live/channels/11', { enabled: false }],
-      ['/admin/live/channels/12', { keepWarm: true }],
-    ]);
-  });
-
-  it('says why keeping warm is refused', async () => {
-    mockApi(
-      routes({
-        'PATCH /admin/live/channels/12': () =>
-          problem(422, 'validation_failed', {
-            errors: [{ field: 'keepWarm', code: 'too_many' }],
-          }),
-      }),
-    );
-    renderApp('/admin/tv?tab=sender');
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('switch', { name: 'Arte bereithalten' }));
-    expect(
-      await screen.findByText(
-        'Bereithalten geht je Zugang nur für so viele Sender, wie er Empfangsplätze hat, weniger einen.',
-      ),
-    ).toBeVisible();
-  });
-
-  it('switches the selected channels together', async () => {
-    const { calls } = mockApi(routes({ 'PATCH /admin/live/channels': () => json({ updated: 2 }) }));
-    renderApp('/admin/tv?tab=sender');
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('checkbox', { name: 'Arte auswählen' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Arte HD auswählen' }));
-    expect(screen.getByText('2 ausgewählt')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Einschalten' }));
-    expect(await screen.findByText('2 Sender geändert.')).toBeInTheDocument();
-    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
-      ids: [12, 13],
-      enabled: true,
-    });
-    await waitFor(() => expect(screen.queryByText('2 ausgewählt')).toBeNull());
-  });
-
-  it('names «Gruppe ausgeblendet» at a channel whose groups are all hidden', async () => {
-    mockApi(
-      routes({
-        'POST /admin/live/channels/search': () =>
-          searchPage([channel({ groupIds: [4], groupHidden: true })]),
-      }),
-    );
-    renderApp('/admin/tv?tab=sender');
-    const table = await screen.findByRole('table', { name: 'Sender' });
-    const srf = within(table)
-      .getByRole('rowheader', { name: /^SRF 1/ })
-      .closest('tr')!;
-    expect(within(srf).getByText('Gruppe ausgeblendet')).toBeVisible();
-    // Its own switch stays as it is.
-    expect(within(srf).getByRole('switch', { name: 'SRF 1 eingeschaltet' })).toBeChecked();
-  });
-
-  it('searches and narrows the channels on the server', async () => {
-    const { calls } = mockApi(routes());
-    renderApp('/admin/tv?tab=sender');
-    const user = userEvent.setup();
-    await screen.findByRole('table', { name: 'Sender' });
-    await user.type(screen.getByRole('textbox', { name: /^Suchen/ }), 'arte');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Zeigen' }), [
-      'Nicht abspielbar',
-    ]);
-    await waitFor(() =>
-      expect(
-        calls.some(
-          (call) =>
-            call.method === 'POST' &&
-            call.path === '/admin/live/channels/search' &&
-            JSON.stringify((call.body as { filter?: unknown }).filter) ===
-              JSON.stringify({ q: 'arte', states: ['unplayable'] }),
-        ),
-      ).toBe(true),
-    );
-  });
-
-  it('edits name, number and groups of a channel; a taken number stays at its field', async () => {
-    let tries = 0;
-    const { calls } = mockApi(
-      routes({
-        'PATCH /admin/live/channels/11': () => {
-          tries += 1;
-          // The server of package 3 answers `validation_failed` with the field code `taken`.
-          return tries === 1
-            ? problem(422, 'validation_failed', { errors: [{ field: 'number', code: 'taken' }] })
-            : json({ ...channels[0], ownName: 'SRF eins', name: 'SRF eins', number: 7 });
-        },
-      }),
-    );
-    renderApp('/admin/tv?tab=sender');
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'SRF 1 bearbeiten' }));
-    const dialog = await screen.findByRole('dialog', { name: 'SRF 1 bearbeiten' });
-    expect(within(dialog).getByText('Leer: der Name aus der Quelle, «SRF 1».')).toBeVisible();
-    await user.type(within(dialog).getByRole('textbox', { name: /^Eigener Name/ }), 'SRF eins');
-    const number = within(dialog).getByRole('textbox', { name: /^Nummer/ });
-    await user.clear(number);
-    await user.type(number, '2');
-    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
-    expect(
-      await within(dialog).findByText('Diese Nummer hat schon ein anderer Sender.'),
-    ).toBeVisible();
-    await user.clear(number);
-    await user.type(number, '7');
-    // The groups are a choice of several, in the order of the administration.
-    const choice = within(dialog).getByRole('group', { name: /^Gruppen/ });
-    expect(
-      within(choice)
-        .getAllByRole('checkbox')
-        .map((box) => box.closest('label')?.textContent),
-    ).toEqual(['Schweiz', 'Sport']);
-    expect(within(choice).getByRole('checkbox', { name: 'Schweiz' })).toBeChecked();
-    await user.click(within(choice).getByRole('checkbox', { name: 'Schweiz' }));
-    await user.click(within(choice).getByRole('checkbox', { name: 'Sport' }));
-    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
-    expect(await screen.findByText('SRF eins ist gespeichert.')).toBeInTheDocument();
-    expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({
-      name: 'SRF eins',
-      number: 7,
-      groupIds: [5],
-    });
-  });
-
-  it('sends no groups when they are unchanged', async () => {
-    const { calls } = mockApi(
-      routes({ 'PATCH /admin/live/channels/11': () => json({ ...channels[0], number: 8 }) }),
-    );
-    renderApp('/admin/tv?tab=sender');
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'SRF 1 bearbeiten' }));
-    const dialog = await screen.findByRole('dialog', { name: 'SRF 1 bearbeiten' });
-    const number = within(dialog).getByRole('textbox', { name: /^Nummer/ });
-    await user.clear(number);
-    await user.type(number, '8');
-    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
-    await screen.findByText('SRF 1 ist gespeichert.');
-    expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({ number: 8 });
-  });
-
-  it('puts the selected channels into a group and takes them out of one', async () => {
-    const { calls } = mockApi(routes({ 'PATCH /admin/live/channels': () => json({ updated: 2 }) }));
-    renderApp('/admin/tv?tab=sender');
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('checkbox', { name: 'Arte auswählen' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Arte HD auswählen' }));
-    await user.click(screen.getByRole('button', { name: 'Zu Gruppe hinzufügen …' }));
-    let dialog = await screen.findByRole('dialog', {
-      name: '2 Sender zu einer Gruppe hinzufügen',
-    });
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Gruppe' }), ['Sport']);
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
-    expect(await screen.findByText('2 Sender geändert.')).toBeInTheDocument();
-    expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({
-      ids: [12, 13],
-      addGroupId: 5,
-    });
-
-    await user.click(screen.getByRole('checkbox', { name: 'SRF 1 auswählen' }));
-    await user.click(screen.getByRole('button', { name: 'Aus Gruppe entfernen …' }));
-    dialog = await screen.findByRole('dialog', { name: '1 Sender aus einer Gruppe entfernen' });
-    await user.click(within(dialog).getByRole('button', { name: 'Entfernen' }));
-    await waitFor(() =>
-      expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({
-        ids: [11],
-        removeGroupId: 4,
-      }),
-    );
-  });
-
-  it('names the groups of a channel in its row', async () => {
-    mockApi(
-      routes({
-        'POST /admin/live/channels/search': () =>
-          searchPage([channel({ groupIds: [5, 4] }), channels[1]]),
-      }),
-    );
-    renderApp('/admin/tv?tab=sender');
-    const table = await screen.findByRole('table', { name: 'Sender' });
-    const srf = within(table).getByRole('rowheader', { name: 'SRF 1' }).closest('tr')!;
-    expect(within(srf).getByText('Sport, Schweiz')).toBeVisible();
-    const arte = within(table).getByRole('rowheader', { name: 'Arte' }).closest('tr')!;
-    expect(within(arte).getByText('–')).toBeVisible();
-  });
+  // The tab «Sender» (concept 31 package 14) has its tests in livetv/ChannelsTab.test.tsx.
 
   it('saves run-on and the limit of channels without viewers', async () => {
     const { calls } = mockApi(
@@ -845,15 +631,18 @@ describe('admin live TV (concept 31 package 1)', () => {
     await user.clear(address);
     await user.type(address, 'https://stream.example/live.ts');
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
+    // The dialog ends in the step «ist hinzugefügt»; «Schliessen» says it on the page.
+    const done = await screen.findByRole('dialog', { name: '«Neu» ist hinzugefügt' });
+    await user.click(within(done).getByRole('button', { name: 'Schliessen' }));
     expect(await screen.findByText('Neu ist hinzugefügt.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // A single address takes no choice of what comes in.
     expect(
       calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources').at(-1)
         ?.body,
     ).toEqual({
       name: 'Neu',
       address: 'https://stream.example/live.ts',
-      take: 'all', // ignored for a single address (package 14.4)
     });
   });
 
@@ -914,7 +703,7 @@ describe('admin live TV (concept 31 package 1)', () => {
       calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources'),
     ).toHaveLength(1);
     answer(json({ ...sources[0], id: 3, name: 'Eins', state: 'idle' }, 201));
-    expect(await screen.findByText('Eins ist hinzugefügt.')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: '«Eins» ist hinzugefügt' })).toBeVisible();
     expect(
       calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources'),
     ).toHaveLength(1);

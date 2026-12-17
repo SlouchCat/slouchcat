@@ -43,6 +43,11 @@ interface VirtualPlacesOptions {
   ready: (index: number) => boolean;
   /** Arrow keys between places (spatial navigation, a table's rows); Tab always. */
   arrows?: boolean;
+  /**
+   * Tab past the last control of a place goes on to the next place, also one not drawn (the
+   * default). Off for a list that is one stop in the Tab order (DataTable `rowKeys`): Tab leaves.
+   */
+  tabPlaces?: boolean;
 }
 
 /** A row to draw: its index and the room to leave above it for the rows that are not drawn. */
@@ -64,16 +69,18 @@ export interface VirtualPlaces {
   measure: (element: Element | null) => void;
   /**
    * Scrolls place `index` into view and focuses one of its controls once its entry is there: the
-   * first, the last, or the one at this position (the last of fewer).
+   * first, the last, or the one at this position (the last of fewer); in a table row the control
+   * in cell `column` when the row has one there.
    */
-  go: (index: number, control?: Control) => void;
+  go: (index: number, control?: Control, column?: number | null) => void;
 }
 
 /** A control of a place: the first, the last, or the one at this position among its controls. */
 export type Control = 'first' | 'last' | number;
 
 /** The controls of a place that take the focus. */
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]';
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"], [data-row-tab="0"]';
 
 /**
  * The height of what covers the top of the window in px: the app's fixed header (the token) and a
@@ -120,6 +127,7 @@ export function useVirtualPlaces({
   onRange,
   ready,
   arrows = false,
+  tabPlaces = true,
 }: VirtualPlacesOptions): VirtualPlaces {
   const rowCount = Math.ceil(count / Math.max(1, columns));
 
@@ -244,7 +252,10 @@ export function useVirtualPlaces({
   const settle = () => {
     const move = pending.current;
     if (!move) return;
-    if (move.from !== null && document.activeElement !== move.from) {
+    // The row the move started in may leave the document on the way to a far place (End): the
+    // focus then falls to the page, which is no move of the reader's.
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (move.from !== null && document.activeElement !== move.from && !lost) {
       pending.current = null; // the reader went elsewhere meanwhile
       return;
     }
@@ -279,6 +290,7 @@ export function useVirtualPlaces({
       const index = Number(place.dataset.place);
       const { count: total, columns: perRow } = live.current;
       if (event.key === 'Tab') {
+        if (!tabPlaces) return;
         // Past the last control of a place, or before the first, onto a place that is not drawn
         // or still empty: that place comes into view and takes the focus. The list's end lets go.
         const list = controls(place);

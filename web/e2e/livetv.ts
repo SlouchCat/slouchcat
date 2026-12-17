@@ -342,3 +342,91 @@ export async function focusGroupRow(
   }
   await expect(control).toBeFocused();
 }
+
+// Package 14.5 (web: sources and channel list): a big invented list for the page «Senderliste».
+
+/** The groups of BIG_LIST: «XA: E2E Gruppe 01» …, their channels «E2E Kanal 01-01» …. */
+export const BIG_GROUPS = 30;
+export const BIG_PER_GROUP = 20;
+
+/** The title of group `n` (1-based) of BIG_LIST; the prefix alternates between two codes. */
+export const bigGroup = (n: number): string =>
+  `${n % 2 === 1 ? 'XA' : 'XB'}: E2E Gruppe ${String(n).padStart(2, '0')}`;
+
+/** A list of BIG_GROUPS × BIG_PER_GROUP channels, every address under `tv.example`. */
+export const BIG_LIST = [
+  '#EXTM3U',
+  ...Array.from({ length: BIG_GROUPS }, (_, g) =>
+    Array.from({ length: BIG_PER_GROUP }, (_, i) => {
+      const id = `${String(g + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
+      return [
+        `#EXTINF:-1 tvg-id="e2e.${id}" group-title="${bigGroup(g + 1)}",E2E Kanal ${id}`,
+        `https://tv.example/gross/${id}.ts`,
+      ];
+    }).flat(),
+  ).flat(),
+  '',
+].join('\n');
+
+/** Uploads BIG_LIST as a list from a file with «Auswählen …» (nothing in the offer yet). */
+export async function addBigListFile(owner: APIRequestContext, name: string): Promise<number> {
+  const response = await owner.post('/api/v1/admin/live/sources/file', {
+    headers: CSRF,
+    multipart: {
+      name,
+      take: 'choose',
+      file: { name: 'e2e-gross.m3u', mimeType: 'audio/x-mpegurl', buffer: Buffer.from(BIG_LIST) },
+    },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  return ((await response.json()) as { id: number }).id;
+}
+// End of package 14.5.
+
+// --- Package 14.6 «Sender» (appended): a list of several hundred invented channels ---
+
+/** The groups of offerList, in turn. */
+export const OFFER_GROUPS = ['E2E Gruppe A', 'E2E Gruppe B', 'E2E Gruppe C'] as const;
+
+/**
+ * A list file with `count` invented channels «E2E Kanal 001» … under `.example` addresses,
+ * numbered from 2001, in OFFER_GROUPS in turn; every tenth one carries « HD» (quality facet).
+ */
+export function offerList(count: number): string {
+  const lines = ['#EXTM3U'];
+  for (let i = 1; i <= count; i += 1) {
+    const n = String(i).padStart(3, '0');
+    const group = OFFER_GROUPS[(i - 1) % OFFER_GROUPS.length];
+    const name = `E2E Kanal ${n}${i % 10 === 0 ? ' HD' : ''}`;
+    lines.push(
+      `#EXTINF:-1 tvg-id="e2e.kanal${n}" tvg-chno="${2000 + i}" group-title="${group}",${name}`,
+      `https://viele.example/${n}.ts`,
+    );
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+/** Uploads offerList(count) as a list from a file named `name`, everything in the offer. */
+export async function addOfferListFile(
+  owner: APIRequestContext,
+  name: string,
+  count: number,
+): Promise<number> {
+  const response = await owner.post('/api/v1/admin/live/sources/file', {
+    headers: CSRF,
+    multipart: {
+      name,
+      take: 'all', // before the file: the server reads the parts in order
+      file: {
+        name: 'e2e-viele.m3u',
+        mimeType: 'audio/x-mpegurl',
+        buffer: Buffer.from(offerList(count)),
+      },
+    },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  return ((await response.json()) as { id: number }).id;
+}
+
+// --- end of package 14.6 ---
