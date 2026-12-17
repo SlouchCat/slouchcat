@@ -7165,6 +7165,7 @@
           "numberHelp": "Jede Nummer gibt es nur einmal; die Senderliste der Zuschauer folgt ihr.",
           "numberRange": "Eine ganze Zahl von 1 bis 99999.",
           "groups": "Gruppen",
+          "addGroup": "Gruppe hinzufügen",
           "groupsHelp": "Zuschauer wählen Sender nach Gruppe; ein Sender kann in mehreren sein.",
           "noGroups": "Noch keine Gruppe. Gruppen legst du im Bereich «Gruppen» an.",
           "groupHidden": "Alle Gruppen dieses Senders sind ausgeblendet. Er ist aus, bis eine davon wieder eingeblendet ist oder er in eine eingeblendete Gruppe kommt."
@@ -8123,6 +8124,7 @@
         "listHintItem_other": "{{count, number}} Sender mit «{{query}}» bei «{{source}}»",
         "cleanup": {
           "title": "Von «{{name}}» sind {{channels, number}} Sender und {{groups, number}} Gruppen im Angebot.",
+          "titleChannels": "Von «{{name}}» sind {{channels, number}} Sender im Angebot.",
           "body": "So kam es vor der Senderliste: alles herein. In der Senderliste alle Gruppen abwählen, die gewünschten wählen, übernehmen. Der Rest bleibt in der Senderliste und kostet nichts.",
           "action": "In der Senderliste aufräumen"
         },
