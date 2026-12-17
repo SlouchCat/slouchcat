@@ -210,7 +210,7 @@ func (s *Service) fetchLogoPortion(ctx context.Context, after int64) (next int64
 		}
 	}
 	if changed > 0 {
-		if err := s.reload(ctx); err != nil {
+		if err := s.reloadCatalog(ctx); err != nil { // logo states are not in the channel list
 			return 0, false, 0, err
 		}
 	}

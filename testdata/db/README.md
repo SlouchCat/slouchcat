@@ -514,3 +514,9 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   dass nach 00108 jeder Sender mit Nummer, Gruppen, Platz, Ein/Aus, Bereithalten, Zuordnung und Favorit im
   Angebot bleibt, jeder Sender einer Liste oder eines Zugangs genau einen Eintrag hat, alle Gruppen der
   Quellen ausser «Ausland» gewählt sind und Ziel, Name zum Wiederanlegen und Herkunft der Gruppen stimmen.
+  Nachtrag vom 17. Dezember 2026 (Durchsicht der Pakete 14.1 bis 14.3), im selben Stand vor 00108 ergänzt: der
+  Gruppentitel «Doku» in beiden Quellen (Herkunft ist die kleinere Quelle), in der Liste dazu «DOKU» (Titel, die
+  sich nur in der Gross- und Kleinschreibung unterscheiden), der Name «Erwachsene» in `disabled_groups` ohne
+  Sender und eine Gruppe «Alt» mit `source_title`, aber ohne Sender (wird eine eigene Gruppe). Die drei neuen
+  Sender tragen die verschlüsselte Adresse eines Senders derselben Quelle, weil der Wegwerfschlüssel nicht mehr
+  da ist; die Migration entschlüsselt nichts.

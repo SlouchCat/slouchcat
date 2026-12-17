@@ -2793,7 +2793,7 @@ CREATE TABLE "live_sources" (
     CHECK (shares_slots_with IS NULL OR shares_slots_with <> id)
 ) STRICT;
 INSERT INTO "live_sources" VALUES (1, 'stream', 'Eins', 'v1:xG1sXt9nsDMk5QLbg7EM0Ll4Rz3UrJ8_teiFDtMNrEk6Lqtd9Voo4uFVOXKRHpkOBvJiB3S3hHA', 'https://203.0.113.10', NULL, NULL, NULL, NULL, NULL, 0, 0, '[]', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 0, 1796990400000, 1796990400000);
-INSERT INTO "live_sources" VALUES (2, 'list', 'Anbieter Nord', 'v1:cBp8xreb2vc_n48y2MtiEOkill-0qwH8XSdJimWSmYfhLuLZKqoWeiHNBqYwCpn-A5K_UqOdB-FmEZDvtkyTvbDN8KwFwsXCAL6Fn_P8IVxrIVE', 'http://tv-nord.example', NULL, NULL, NULL, NULL, NULL, 0, 0, '["Ausland"]', NULL, NULL, 1797076800000, 'ok', NULL, NULL, NULL, NULL, NULL, NULL, 0, 1797076800000, 1797076800000);
+INSERT INTO "live_sources" VALUES (2, 'list', 'Anbieter Nord', 'v1:cBp8xreb2vc_n48y2MtiEOkill-0qwH8XSdJimWSmYfhLuLZKqoWeiHNBqYwCpn-A5K_UqOdB-FmEZDvtkyTvbDN8KwFwsXCAL6Fn_P8IVxrIVE', 'http://tv-nord.example', NULL, NULL, NULL, NULL, NULL, 0, 0, '["Ausland","Erwachsene"]', NULL, NULL, 1797076800000, 'ok', NULL, NULL, NULL, NULL, NULL, NULL, 0, 1797076800000, 1797076800000);
 INSERT INTO "live_sources" VALUES (3, 'guide', 'Anbieter Nord (Programm)', 'v1:4kH7PYjbJUNlNOfguSZiSd0J5bnG6TaGplNB_WOTwZcbZjoryJniEervY0-JmlyWvNPJlWTvFJmx2w', 'http://tv-nord.example', NULL, NULL, NULL, NULL, NULL, 0, 0, '[]', 2, NULL, 1797076800000, 'ok', NULL, NULL, NULL, NULL, NULL, NULL, 0, 1797076800000, 1797076800000);
 INSERT INTO "live_sources" VALUES (4, 'xtream', 'Login Süd', 'v1:TKWznMZFkc330241IlOHREZTrUU3UfBa3kiUHGa33HsH7CAJrJg9ORtPKNah-cl0weyZ-6WzJX6E2X4', 'http://xtream-sued.example:8080', 'v1:d6j6GkukvDBJdX-V0Pdhc500mcXnMN_gpvhgyE3s3zrc2a01hw', 'v1:5Ax7j4nW9HeySdRIozHXJEfuvBLFEustYwF-yxQEroe-REG8hw', NULL, NULL, NULL, 0, 0, '[]', NULL, NULL, 1797076800000, 'ok', NULL, NULL, 'active', 1830297600000, 1, 0, 0, 1797076800000, 1797076800000);
 CREATE TABLE "live_channels" (
@@ -2834,9 +2834,12 @@ INSERT INTO "live_channels" VALUES (14, 2, 'id:sport3.example', 'Sport Drei (bac
 INSERT INTO "live_channels" VALUES (15, 2, 'id:ausland1.example', 'UK | Ausland Eins SD', NULL, 7, 'Ausland', 'ausland1.example', NULL, NULL, 'none', NULL, NULL, NULL, 'v1:L2DeBJXKX12XRDyl4L3OFEupGtyGuMTIJL2v3eNBlHDOdkC5LT6OrN7S3Tri5nYiLK2E9Scf6wCzqo-ob0nIdLCJWmQjKozgMrw', 0, 0, NULL, NULL, 'none', NULL, NULL, NULL, 1797076800000);
 INSERT INTO "live_channels" VALUES (16, 2, 'id:ausland2.example', 'UK | Ausland Pay', NULL, 8, 'Ausland', 'ausland2.example', NULL, NULL, 'none', NULL, NULL, NULL, 'v1:6l9yR9dliTJm1Ip1j--WF4gAfcdBi9mhGa5UkEvWLS4YSXbpmAZJ34jYa8B3rtpPd_QgEPKvWGHFJQGIl3r6qjg7Ij-vWAdChdg', 0, 0, NULL, NULL, 'none', NULL, NULL, 'drm', 1797076800000);
 INSERT INTO "live_channels" VALUES (17, 2, 'name:Ohne Gruppe TV', 'Ohne Gruppe TV', NULL, 9, NULL, NULL, NULL, NULL, 'none', NULL, NULL, NULL, 'v1:lCQ-3MUtEHmxkiz9WZ9_SZD6vcmnEQ6_4BEKwEKzB9izHJ8ar5dJS1sb-G6yTPDIRjrT1V78zg6vicjQKNPFZAJ3R4613tWMlZg', 1, 0, NULL, NULL, 'none', NULL, NULL, NULL, 1797076800000);
+INSERT INTO "live_channels" VALUES (18, 2, 'id:doku1.example', 'Doku Eins', NULL, 10, 'Doku', 'doku1.example', NULL, NULL, 'none', NULL, NULL, NULL, 'v1:lCQ-3MUtEHmxkiz9WZ9_SZD6vcmnEQ6_4BEKwEKzB9izHJ8ar5dJS1sb-G6yTPDIRjrT1V78zg6vicjQKNPFZAJ3R4613tWMlZg', 1, 0, NULL, NULL, 'none', NULL, NULL, NULL, 1797076800000);
+INSERT INTO "live_channels" VALUES (19, 2, 'id:doku2.example', 'Doku Zwei', NULL, 11, 'DOKU', 'doku2.example', NULL, NULL, 'none', NULL, NULL, NULL, 'v1:lCQ-3MUtEHmxkiz9WZ9_SZD6vcmnEQ6_4BEKwEKzB9izHJ8ar5dJS1sb-G6yTPDIRjrT1V78zg6vicjQKNPFZAJ3R4613tWMlZg', 1, 0, NULL, NULL, 'none', NULL, NULL, NULL, 1797076800000);
 INSERT INTO "live_channels" VALUES (20, 4, '101', 'Film Eins HD', NULL, 20, 'Filme', NULL, NULL, NULL, 'none', NULL, NULL, NULL, 'v1:RAAKa8Yd34q00Mb67hOP2011cEq8yZ-HPySiprWt4-2rmyzyPihiMyOHy8aGR5WQ1vfyV6tZ0r4zV3lEN9Skm1KGGAgcI6tHEpIuSAvFRIo8FDNeyHscotu1cQ', 1, 0, NULL, NULL, 'none', NULL, NULL, NULL, 1797076800000);
 INSERT INTO "live_channels" VALUES (21, 4, '102', 'Film Zwei 4K', NULL, 21, 'Filme', NULL, NULL, NULL, 'none', NULL, NULL, NULL, 'v1:26JVWbqOohvvClzK9L2Kf85Fy0aCmdAG_e0fu--0yTfU9JICGidRZBQF27WbiduhsuhsXmp_NRlXR5PbDaXenPpD-MYta6HOlFU1fPIejGD90jbEgxGEw4JbFQ', 1, 0, NULL, NULL, 'none', NULL, NULL, NULL, 1797076800000);
 INSERT INTO "live_channels" VALUES (22, 4, '103', 'Kinder Kanal', NULL, 22, 'Kinder', NULL, NULL, NULL, 'none', NULL, NULL, NULL, 'v1:HNOXYjc0TFWAi7ar7KJf7lRS2UmE5G7mGI-7EzqpWtR6ceF1gc5yPjitA9Om22AuTjtcX3IUcy1gkZAJO9OEZEj_TW2m5g7cWxO3Sg7_AFL5a6Bv6NxKbyoPSA', 1, 0, NULL, NULL, 'none', NULL, NULL, NULL, 1797076800000);
+INSERT INTO "live_channels" VALUES (23, 4, '104', 'Doku Süd', NULL, 23, 'Doku', NULL, NULL, NULL, 'none', NULL, NULL, NULL, 'v1:HNOXYjc0TFWAi7ar7KJf7lRS2UmE5G7mGI-7EzqpWtR6ceF1gc5yPjitA9Om22AuTjtcX3IUcy1gkZAJO9OEZEj_TW2m5g7cWxO3Sg7_AFL5a6Bv6NxKbyoPSA', 1, 0, NULL, NULL, 'none', NULL, NULL, NULL, 1797076800000);
 CREATE TABLE live_grants (
     id         INTEGER PRIMARY KEY,
     source_id  INTEGER NOT NULL REFERENCES live_sources (id) ON DELETE CASCADE,
@@ -2895,6 +2898,8 @@ INSERT INTO "live_groups" VALUES (2, 'Ausland', 1, 'Ausland', 1797076800000, 0);
 INSERT INTO "live_groups" VALUES (3, 'Familie', 2, NULL, 1797076800000, 0);
 INSERT INTO "live_groups" VALUES (4, 'Filme', 3, 'Filme', 1797076800000, 0);
 INSERT INTO "live_groups" VALUES (5, 'Kinder', 4, 'Kinder', 1797076800000, 1);
+INSERT INTO "live_groups" VALUES (6, 'Doku', 5, 'Doku', 1797076800000, 0);
+INSERT INTO "live_groups" VALUES (7, 'Alt', 6, 'Alt', 1797076800000, 0);
 CREATE TABLE live_channel_groups (
     channel_id INTEGER NOT NULL REFERENCES live_channels (id) ON DELETE CASCADE,
     group_id   INTEGER NOT NULL REFERENCES live_groups (id) ON DELETE CASCADE, position INTEGER NOT NULL DEFAULT 0,
@@ -2909,6 +2914,9 @@ INSERT INTO "live_channel_groups" VALUES (10, 3, 1);
 INSERT INTO "live_channel_groups" VALUES (21, 4, 0);
 INSERT INTO "live_channel_groups" VALUES (20, 4, 1);
 INSERT INTO "live_channel_groups" VALUES (22, 5, 0);
+INSERT INTO "live_channel_groups" VALUES (18, 6, 0);
+INSERT INTO "live_channel_groups" VALUES (19, 6, 1);
+INSERT INTO "live_channel_groups" VALUES (23, 6, 2);
 INSERT INTO "search_index"("search_index") VALUES ('rebuild');
 CREATE UNIQUE INDEX jobs_active_idempotency_key ON jobs (idempotency_key)
     WHERE state IN ('queued', 'running');

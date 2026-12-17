@@ -182,9 +182,10 @@ func TestListStepsDraft(t *testing.T) {
 		newlyChosen  []int64
 		noLongerUsed []int64
 	}{
-		// all: chosen, every entry marked except the missing one, which becomes an exception.
+		// all: chosen, every entry marked except the missing one, which cannot be marked and is no
+		// exception either.
 		{"group all", []model.LiveListStep{mode(2, model.LiveGroupModeAll)},
-			map[int64]string{201: "in", 202: "in", 203: "excepted"}, 1, 0, []int64{2}, nil},
+			map[int64]string{201: "in", 202: "in", 203: "out"}, 1, 0, []int64{2}, nil},
 		// marked: not chosen, the marks stay; the exception is simply not marked.
 		{"group marked", []model.LiveListStep{mode(1, model.LiveGroupModeMarked)},
 			map[int64]string{101: "in", 103: "out", 104: "in"}, 0, 0, nil, []int64{1}},
@@ -230,6 +231,16 @@ func TestListStepsDraft(t *testing.T) {
 				t.Errorf("chosen anew %v, no longer %v", refs(s.NewlyChosen), refs(s.NoLongerChosen))
 			}
 		})
+	}
+
+	// The missing entry of group 2 is no exception in the count of the group either.
+	g, err := e.s.ListSourceGroups(t.Context(), 1, model.LiveListGroupQuery{Steps: []model.LiveListStep{mode(2, model.LiveGroupModeAll)},
+		Filter: model.LiveListGroupFilter{Prefixes: []string{"DE"}}})
+	if err != nil || g.Groups[0].Exceptions != 0 || g.Groups[0].Marked != 2 {
+		t.Fatalf("group 2 all: %+v %v", g.Groups, err)
+	}
+	if s := preview(t, e, model.LiveListQuery{Steps: []model.LiveListStep{mode(2, model.LiveGroupModeAll)}}).Summary; s.Groups[0].Exceptions != 0 {
+		t.Fatalf("summary of group 2: %+v", s.Groups)
 	}
 
 	// The stored state is unchanged by every preview.
@@ -299,6 +310,26 @@ func TestListFacetsCountWithoutOwnChoice(t *testing.T) {
 	var verr *model.ValidationError
 	if _, err := e.s.PreviewSourceList(t.Context(), 1, model.LiveListQuery{Filter: model.LiveChannelFilter{Qualities: []string{"8K"}}}); !errors.As(err, &verr) {
 		t.Errorf("unknown quality: %v", err)
+	}
+	// Bounds of the search text and of the value lists (model.LiveSearchMaxLen and so on).
+	for name, f := range map[string]model.LiveChannelFilter{
+		"q":       {Q: strings.Repeat("x", model.LiveSearchMaxLen+1)},
+		"q ":      {Q: strings.Repeat("a ", model.LiveSearchMaxWords+1)},
+		"filter":  {Prefixes: make([]string, model.LiveFilterValuesMax+1)},
+		"filter ": {New: []bool{true, false, true}},
+	} {
+		_, err := e.s.PreviewSourceList(t.Context(), 1, model.LiveListQuery{Filter: f})
+		if !errors.As(err, &verr) || verr.Fields[0].Field != strings.TrimSpace(name) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := e.s.PreviewSourceList(t.Context(), 1, model.LiveListQuery{Filter: model.LiveChannelFilter{
+		Q: strings.Repeat("a ", model.LiveSearchMaxWords)}}); err != nil {
+		t.Errorf("ten words: %v", err)
+	}
+	_, err := e.s.ListSourceGroups(t.Context(), 1, model.LiveListGroupQuery{Filter: model.LiveListGroupFilter{Q: strings.Repeat("x", 201)}})
+	if !errors.As(err, &verr) || verr.Fields[0].Field != "q" {
+		t.Errorf("long group search: %v", err)
 	}
 }
 
@@ -468,6 +499,29 @@ func TestApplyNumbersFrom(t *testing.T) {
 	if _, err := apply(t, e, model.LiveListApply{NumberFrom: -1}); err == nil {
 		t.Error("numbers from -1 accepted")
 	}
+
+	// One draft takes 102 (number 2) out and brings 301 in from 2: the number it frees is free, in the
+	// preview as in the apply.
+	e = listFixture(t)
+	swap := []model.LiveListStep{{Kind: model.LiveStepDemark, EntryIDs: []int64{102}}, {Kind: model.LiveStepMark, EntryIDs: []int64{301}}}
+	s := preview(t, e, model.LiveListQuery{Steps: swap, NumberFrom: 2}).Summary
+	if _, err := apply(t, e, model.LiveListApply{Steps: swap, NumberFrom: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := channelOfEntry(t, e, 301), strconv.Itoa(s.NumberLast)+":1:"; s.NumberFrom != 2 || got != want || s.NumberLast != 2 {
+		t.Fatalf("preview %d to %d, applied %s", s.NumberFrom, s.NumberLast, got)
+	}
+	// From 99999 the one number it frees is enough: no refusal in the preview.
+	if _, err := e.db.Write.ExecContext(t.Context(), `UPDATE live_channels SET number = 99999 WHERE id = 1001`); err != nil {
+		t.Fatal(err)
+	}
+	drop := []model.LiveListStep{{Kind: model.LiveStepDemark, EntryIDs: []int64{101}}, {Kind: model.LiveStepMark, EntryIDs: []int64{302}}}
+	if s := preview(t, e, model.LiveListQuery{Steps: drop, NumberFrom: 99999}).Summary; s.NumbersExceedMax || s.NumberLast != 99999 {
+		t.Fatalf("from 99999 with 99999 freed: %+v", s)
+	}
+	if _, err := apply(t, e, model.LiveListApply{Steps: drop, NumberFrom: 99999}); err != nil || channelOfEntry(t, e, 302) != "99999:1:" {
+		t.Fatalf("apply from 99999: %v %s", err, channelOfEntry(t, e, 302))
+	}
 }
 
 // TestApplyTargets: a named existing group, a new name (made, with the source as its origin), a name
@@ -548,6 +602,19 @@ func TestApplyVersionConflict(t *testing.T) {
 	res, err := e.s.ApplySourceList(t.Context(), 1, model.LiveListApply{Steps: steps, ListVersion: v + 1})
 	if err != nil || res.Removed != 3 || res.ListVersion != v+2 {
 		t.Fatalf("apply on the new version: %+v %v", res, err)
+	}
+	// The daily purge of entries missing for 14 days raises the version of the source it touched.
+	v = preview(t, e, model.LiveListQuery{}).ListVersion
+	old := time.Now().Add(-15 * 24 * time.Hour).UnixMilli()
+	if _, err := e.db.Write.ExecContext(t.Context(), `UPDATE live_source_entries SET missing_since = ? WHERE id = 203`, old); err != nil {
+		t.Fatal(err)
+	}
+	e.s.pruneMissing(t.Context())
+	if got := sqlText(t, e, `SELECT count(*) FROM live_source_entries WHERE id = 203`); got != "0" {
+		t.Fatalf("entry 203 not purged")
+	}
+	if _, err := e.s.ApplySourceList(t.Context(), 1, model.LiveListApply{ListVersion: v}); !errors.Is(err, model.ErrLiveListChanged) {
+		t.Fatalf("apply after the purge: %v", err)
 	}
 	for id, want := range map[int64]error{3: model.ErrLiveNoSourceList, 99: model.ErrNotFound} {
 		if _, err := e.s.ApplySourceList(t.Context(), id, model.LiveListApply{}); !errors.Is(err, want) {
@@ -778,6 +845,12 @@ func TestRemovalFacts(t *testing.T) {
 		!slices.Equal(s.Removal.DroppedGroups, []string{"Sport Alpin"}) {
 		t.Fatalf("preview facts %+v", s.Removal)
 	}
+	// A draft that empties «Sport Alpin» and brings the exception 103 into it: the group does not go.
+	s = preview(t, e, model.LiveListQuery{Steps: []model.LiveListStep{{Kind: model.LiveStepDemark, EntryIDs: []int64{101, 102, 104}},
+		{Kind: model.LiveStepMark, EntryIDs: []int64{103}}}}).Summary
+	if s.Removal == nil || s.Removal.Channels != 3 || len(s.Removal.DroppedGroups) != 0 || s.Removal.DroppedGroupsCount != 0 {
+		t.Fatalf("facts of a draft that refills the group: %+v", s.Removal)
+	}
 }
 
 func equalAny(a, b any) bool {
@@ -971,4 +1044,140 @@ func TestOnlyOfferedGetLogosAndGuide(t *testing.T) {
 			t.Fatal("no programmes for the channel back in the offer")
 		}
 	})
+}
+
+// TestListStateRebuiltOnlyByListWrites: the state in memory survives the reload of a logo portion
+// and is rebuilt after each write the list shows: own name, number, groups of a channel, a group's
+// name, a sync, «Übernehmen», the take-out and «Nicht mehr als neu zeigen».
+func TestListStateRebuiltOnlyByListWrites(t *testing.T) {
+	e, c, chs := logoEnv(t, 3, nil)
+	ctx := t.Context()
+	src, _ := strconv.ParseInt(sqlText(t, e, `SELECT id FROM live_sources WHERE kind = 'list'`), 10, 64)
+	group, err := e.s.CreateGroup(ctx, "Eigene")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := func() *listState {
+		t.Helper()
+		st, err := e.s.listState(ctx, src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+	if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_channels SET logo_state = 'none'`); err != nil {
+		t.Fatal(err)
+	}
+	before := state()
+	c.reset(nil)
+	if err := e.s.FetchLogos(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.counts()) != 3 || logoState(t, e, chs[0]) != logoOK {
+		t.Fatalf("logos fetched %v", c.counts())
+	}
+	if state() != before {
+		t.Fatal("the reload of a logo portion rebuilt the state")
+	}
+	name, number, entry := "Mein K", 77, sqlText(t, e, `SELECT entry_id FROM live_channels WHERE id = ?`, chs[2])
+	entryID, _ := strconv.ParseInt(entry, 10, 64)
+	for _, w := range []struct {
+		name  string
+		write func() error
+	}{
+		{"own name", func() error {
+			_, err := e.s.UpdateChannel(ctx, chs[0], model.LiveChannelInput{Name: &name})
+			return err
+		}},
+		{"number", func() error {
+			_, err := e.s.UpdateChannel(ctx, chs[0], model.LiveChannelInput{Number: &number})
+			return err
+		}},
+		{"groups of a channel", func() error {
+			_, err := e.s.UpdateChannel(ctx, chs[0], model.LiveChannelInput{GroupIDs: &[]int64{group.ID}})
+			return err
+		}},
+		{"group in bulk", func() error {
+			_, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{chs[1]}, AddGroupID: &group.ID})
+			return err
+		}},
+		{"group name", func() error { n := "Andere"; _, err := e.s.UpdateGroup(ctx, group.ID, &n, nil); return err }},
+		{"sync", func() error { _, err := e.s.RefreshSource(ctx, src, false); return err }},
+		{"take-out", func() error { _, err := e.s.TakeOutChannels(ctx, []int64{chs[2]}, false); return err }},
+		{"apply", func() error {
+			_, err := e.s.ApplySourceList(ctx, src, model.LiveListApply{ListVersion: state().version,
+				Steps: []model.LiveListStep{{Kind: model.LiveStepMark, EntryIDs: []int64{entryID}}}})
+			return err
+		}},
+		{"seen", func() error {
+			if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_source_entries SET is_new = 1`); err != nil {
+				return err
+			}
+			_, err := e.s.MarkSourceEntriesSeen(ctx, src, model.LiveSeenInput{IDs: []int64{entryID}})
+			return err
+		}},
+	} {
+		st := state()
+		if err := w.write(); err != nil {
+			t.Fatalf("%s: %v", w.name, err)
+		}
+		if state() == st {
+			t.Errorf("%s: the state was not rebuilt", w.name)
+		}
+	}
+}
+
+// TestApplyTargetFollowsSync: the target «Übernehmen» stores for a chosen group also holds for a
+// group without a title, so a later new entry of it lands there; beyond groupsMax the named target
+// keeps its name (no group now) for a later sync instead of forgetting it.
+func TestApplyTargetFollowsSync(t *testing.T) {
+	e := newEnv(t, false)
+	e.start()
+	list := syncList("/Lokal Eins", "News/Nachrichten Eins")
+	e.answer().set(listAddress, list)
+	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
+	untitled, _ := strconv.ParseInt(e.text(`SELECT id FROM live_source_groups WHERE title = ''`), 10, 64)
+	lokal := e.channelsOf(src.ID)["Lokal Eins"]
+	if _, err := e.s.TakeOutChannels(t.Context(), []int64{lokal.id}, false); err != nil {
+		t.Fatal(err)
+	}
+	entry, _ := strconv.ParseInt(e.text(`SELECT id FROM live_source_entries WHERE name = 'Lokal Eins'`), 10, 64)
+	p, err := e.s.PreviewSourceList(t.Context(), src.ID, model.LiveListQuery{Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.ApplySourceList(t.Context(), src.ID, model.LiveListApply{ListVersion: p.ListVersion,
+		Steps:   []model.LiveListStep{{Kind: model.LiveStepMark, EntryIDs: []int64{entry}}},
+		Targets: map[int64]model.LiveGroupTarget{untitled: {Kind: model.LiveTargetNew, Name: "Lokal"}}}); err != nil {
+		t.Fatal(err)
+	}
+	e.refresh(src.ID, list+syncList("/Lokal Zwei")[len("#EXTM3U url-tvg=\"http://198.51.100.9/epg.xml\"\n"):])
+	if got := e.text(`SELECT group_concat(c.name, ',') FROM live_channels AS c JOIN live_channel_groups AS cg ON cg.channel_id = c.id
+		JOIN live_groups AS g ON g.id = cg.group_id WHERE g.name = 'Lokal' ORDER BY c.id`); got != "Lokal Eins,Lokal Zwei" {
+		t.Fatalf("group «Lokal» %q", got)
+	}
+
+	// No room for a new group: the name stays on the group of the source, no group now.
+	if _, err := e.db.Write.Exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?)
+		INSERT INTO live_groups (name, position, created_at) SELECT 'G' || i, 100 + i, 1 FROM n`, groupsMax); err != nil {
+		t.Fatal(err)
+	}
+	news, _ := strconv.ParseInt(e.text(`SELECT id FROM live_source_groups WHERE title = 'News'`), 10, 64)
+	nachrichten := e.channelsOf(src.ID)["Nachrichten Eins"]
+	if _, err := e.s.TakeOutChannels(t.Context(), []int64{nachrichten.id}, false); err != nil {
+		t.Fatal(err)
+	}
+	entry, _ = strconv.ParseInt(e.text(`SELECT id FROM live_source_entries WHERE name = 'Nachrichten Eins'`), 10, 64)
+	p, err = e.s.PreviewSourceList(t.Context(), src.ID, model.LiveListQuery{Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.s.ApplySourceList(t.Context(), src.ID, model.LiveListApply{ListVersion: p.ListVersion,
+		Steps:   []model.LiveListStep{{Kind: model.LiveStepMark, EntryIDs: []int64{entry}}},
+		Targets: map[int64]model.LiveGroupTarget{news: {Kind: model.LiveTargetNew, Name: "Voll"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.text(`SELECT coalesce(group_id, '-') || ':' || coalesce(group_name, '-') FROM live_source_groups WHERE id = ?`, news); got != "-:Voll" {
+		t.Fatalf("target beyond the limit %s", got)
+	}
 }

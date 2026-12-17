@@ -39,6 +39,9 @@ und übernimmt.
    anlegt, wenn sie gelöscht ist. Ausnahmen («gewählt, aber dieser nicht») und «teils markiert» werden gezählt,
    nie gespeichert.
 4. **`live_groups.source_title` entfällt**, dafür `origin_source_id` (Herkunft, `NULL` = von Hand angelegt).
+   Eine Gruppe, deren `source_title` nach der Migration 00108 zu keiner Gruppe einer Quelle passt (etwa weil
+   ihr kein Sender mehr gehört), bekommt `origin_source_id = NULL`: Sie gilt als eigene Gruppe und fällt auch
+   leer nie von selbst weg.
    `live_sources.disabled_groups` entfällt, dafür `list_version` (Schutz von «Übernehmen» gegen einen Abgleich
    dazwischen) und `sync_report` (Ergebnis des letzten Abgleichs).
 5. **Aus dem Namen abgeleitet** werden Präfix, Qualität und Ersatzsender beim Abgleich gespeichert, mit der

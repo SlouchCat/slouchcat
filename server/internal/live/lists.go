@@ -537,7 +537,7 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 	if err := groups.dropEmptied(ctx); err != nil {
 		return model.LiveSyncResult{}, err
 	}
-	removed, err := deleteMissing(ctx, q, now)
+	purged, err := deleteMissing(ctx, q, now, sourceID)
 	if err != nil {
 		return model.LiveSyncResult{}, err
 	}
@@ -562,7 +562,7 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 	if err := result(state); err != nil {
 		return model.LiveSyncResult{}, fmt.Errorf("sync state: %w", err)
 	}
-	finish := liveq.FinishLiveSourceSyncParams{Changed: boolInt(wrote || state == model.LiveSyncOK || removed > 0), ID: sourceID}
+	finish := liveq.FinishLiveSourceSyncParams{Changed: boolInt(wrote || state == model.LiveSyncOK || slices.Contains(purged, sourceID)), ID: sourceID}
 	if !mode.first() {
 		rep := report.out(now, mode == syncScheduled)
 		raw, err := json.Marshal(rep)
@@ -707,22 +707,41 @@ func stableKeys(entries []m3u.Entry) []string {
 // deleteMissing removes the entries and channels missing in their source for 14 days (9.3); an
 // entry takes its channel along (entry_id ON DELETE CASCADE), a group of a source whose entries all
 // go takes them along, and a channel stored without an entry goes by its own mark. It returns how
-// many rows went (a group counts as one).
-func deleteMissing(ctx context.Context, q *liveq.Queries, now time.Time) (int64, error) {
+// the sources whose rows went; list_version of each but self (0 for none; the sync of self raises
+// its own) goes up here, so a draft of its channel list gets the 409.
+func deleteMissing(ctx context.Context, q *liveq.Queries, now time.Time, self int64) ([]int64, error) {
 	before := sql.NullInt64{Int64: now.Add(-missingKeep).UnixMilli(), Valid: true}
+	sources, err := q.ListLiveSourcesMissingBefore(ctx, before)
+	if err != nil {
+		return nil, fmt.Errorf("sources with missing rows: %w", err)
+	}
+	if len(sources) == 0 {
+		return nil, nil
+	}
 	groups, err := q.DeleteLiveSourceGroupsMissingBefore(ctx, before)
 	if err != nil {
-		return 0, fmt.Errorf("remove missing source groups: %w", err)
+		return nil, fmt.Errorf("remove missing source groups: %w", err)
 	}
 	entries, err := q.DeleteLiveSourceEntriesMissingBefore(ctx, before)
 	if err != nil {
-		return 0, fmt.Errorf("remove missing entries: %w", err)
+		return nil, fmt.Errorf("remove missing entries: %w", err)
 	}
 	channels, err := q.DeleteLiveChannelsMissingBefore(ctx, before)
 	if err != nil {
-		return 0, fmt.Errorf("remove missing: %w", err)
+		return nil, fmt.Errorf("remove missing: %w", err)
 	}
-	return groups + entries + channels, nil
+	if groups+entries+channels == 0 {
+		return nil, nil
+	}
+	for _, id := range sources {
+		if id == self {
+			continue // FinishLiveSourceSync raises it
+		}
+		if err := q.BumpLiveSourceListVersion(ctx, id); err != nil {
+			return nil, fmt.Errorf("list version: %w", err)
+		}
+	}
+	return sources, nil
 }
 
 // channelParams returns the sealed values of an entry.
@@ -769,17 +788,17 @@ func (s *Service) entryChanged(c liveq.ListLiveSourceEntriesForSyncRow, e m3u.En
 
 // pruneMissing removes channels missing in their source for 14 days (9.3); once a day.
 func (s *Service) pruneMissing(ctx context.Context) {
-	var n int64
+	var purged []int64
 	err := s.tx(ctx, func(q *liveq.Queries) error {
 		var err error
-		n, err = deleteMissing(ctx, q, s.now())
+		purged, err = deleteMissing(ctx, q, s.now(), 0)
 		return err
 	})
 	if err != nil {
 		s.log.WarnContext(ctx, "live remove missing channels", "err", err)
 		return
 	}
-	if n > 0 {
+	if len(purged) > 0 {
 		if err := s.reload(ctx); err != nil {
 			s.log.WarnContext(ctx, "live reload", "err", err)
 		}

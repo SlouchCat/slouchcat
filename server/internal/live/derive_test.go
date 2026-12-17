@@ -52,8 +52,8 @@ func TestDeriveFromName(t *testing.T) {
 		"FR: Cinéma":          "Cinéma",
 		"Sport":               "Sport",
 		"ARD":                 "Ard",
-		"TV":                  "TV", // no run of three capitals
-		"DE:":                 "",
+		"TV":                  "TV",  // no run of three capitals
+		"DE:":                 "DE:", // only a prefix: the title
 		"CH|   MUSIK   ":      "Musik",
 		"De: SPORT":           "De: SPORT", // no prefix, a mixed spelling
 		"XXL PPV":             "XXL PPV",

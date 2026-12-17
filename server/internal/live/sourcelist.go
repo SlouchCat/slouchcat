@@ -31,9 +31,8 @@ import (
 // are one pass in Go. An entry holds two ids, a few ints and flags (about 50 bytes) and its name, the
 // own name and the lower-case search text (about 100 bytes for names of some 30 characters), so
 // roughly 150 bytes, about 4 MB for 25 000 entries. The state of the source read last stays in
-// memory, marked with list_version, the catalog it was read with and a generation of the writes of
-// this file, until another source is read, one of them changes or 10 minutes pass without a
-// request; otherwise every page while scrolling would read the same 25 000 rows again. The counts
+// memory, marked with list_version and a generation of the writes it depends on (sourceListCache),
+// until another source is read, one of them changes or 10 minutes pass without a request; otherwise every page while scrolling would read the same 25 000 rows again. The counts
 // per filter value «without the filter's own choice» would need a grouping per filter over every row
 // in SQL, some twelve queries per page, and the draft is not in the database anyway.
 
@@ -91,7 +90,6 @@ type listGroup struct {
 // listState is the stored channel list of one source, never changed once built.
 type listState struct {
 	sourceID, version int64
-	cat               *catalog // the catalog it was read with (own names and groups of channels)
 	gen               uint64
 	groups            []listGroup
 	entries           []listEntry
@@ -99,17 +97,24 @@ type listState struct {
 	entryIdx          map[int64]int
 }
 
-// sourceListCache holds the state of the source read last (see the head of the file).
+// sourceListCache holds the state of the source read last (see the head of the file). The state
+// depends on the entries and groups of the source (a sync raises list_version) and on the channels
+// of its entries: whether there is one, its number, its own name, the names of its viewers' groups.
+// Every write of these calls touch after its commit: the apply, the take-out, «Nicht mehr als neu
+// zeigen» here, and every write followed by Service.reload (channels, groups, sources), because
+// reload touches. The logo job reloads the catalog after each portion through reloadCatalog, which
+// does not touch: logo states are not part of the list. A new write of the list's values without a
+// reload calls s.list.touch() itself.
 type sourceListCache struct {
 	mu    sync.Mutex
 	st    *listState
-	gen   uint64 // counts the writes of this file; a state read before one is stale
+	gen   uint64 // counts the writes above; a state read before one is stale
 	used  time.Time
 	timer *time.Timer
 }
 
-// invalidate drops the state after a write of the channel list.
-func (c *sourceListCache) invalidate() {
+// touch drops the state after a write it depends on (see sourceListCache).
+func (c *sourceListCache) touch() {
 	c.mu.Lock()
 	c.gen++
 	c.st = nil
@@ -157,12 +162,11 @@ func (s *Service) listState(ctx context.Context, sourceID int64) (*listState, er
 	if err != nil {
 		return nil, err
 	}
-	cat := s.cat.Load()
 	now := s.now()
 	c := &s.list
 	c.mu.Lock()
 	gen, st := c.gen, c.st
-	if st != nil && st.sourceID == sourceID && st.version == version && st.cat == cat && st.gen == gen && now.Sub(c.used) < listKeep {
+	if st != nil && st.sourceID == sourceID && st.version == version && st.gen == gen && now.Sub(c.used) < listKeep {
 		c.touchLocked(now)
 		c.mu.Unlock()
 		return st, nil
@@ -174,11 +178,15 @@ func (s *Service) listState(ctx context.Context, sourceID int64) (*listState, er
 		return nil, fmt.Errorf("live: begin read: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	st, err = loadList(ctx, liveq.New(tx), sourceID, version)
+	q := liveq.New(tx)
+	if version, err = listHead(ctx, q, sourceID); err != nil { // the version of the state read
+		return nil, err
+	}
+	st, err = loadList(ctx, q, sourceID, version)
 	if err != nil {
 		return nil, err
 	}
-	st.cat, st.gen = cat, gen
+	st.gen = gen
 	c.mu.Lock()
 	if c.gen == gen {
 		c.st = st
@@ -288,12 +296,13 @@ func (d *draft) groupMode(g int, mode string) {
 	}
 }
 
-// markOf returns the mark of an entry (model.LiveMark*).
+// markOf returns the mark of an entry (model.LiveMark*); an entry that cannot be marked is never an
+// exception.
 func (d *draft) markOf(i int) string {
 	switch {
 	case d.marked[i]:
 		return model.LiveMarkIn
-	case d.chosen[d.st.entries[i].group]:
+	case d.chosen[d.st.entries[i].group] && d.markable(i):
 		return model.LiveMarkExcepted
 	}
 	return model.LiveMarkOut
@@ -305,15 +314,19 @@ func (d *draft) changed(i int) bool {
 	return d.marked[i] != e.has(entOffered) || d.chosen[e.group] != d.st.groups[e.group].chosen
 }
 
-// groupCount is the state of one group in a draft.
-type groupCount struct{ marked, isNew int }
+// groupCount is the state of one group in a draft; exceptions counts the entries of a chosen group
+// that could be marked and are not.
+type groupCount struct{ marked, isNew, exceptions int }
 
 func (d *draft) groupCounts() []groupCount {
 	out := make([]groupCount, len(d.st.groups))
 	for i := range d.st.entries {
 		g := d.st.entries[i].group
-		if d.marked[i] {
+		switch {
+		case d.marked[i]:
 			out[g].marked++
+		case d.chosen[g] && d.markable(i):
+			out[g].exceptions++
 		}
 		if d.st.entries[i].has(entNew) {
 			out[g].isNew++
@@ -385,7 +398,8 @@ type listQuery struct{ inc, exc []string }
 
 func parseListQuery(q string) listQuery {
 	var out listQuery
-	for _, w := range strings.Fields(strings.ToLower(q)) {
+	words := strings.Fields(strings.ToLower(q))
+	for _, w := range words[:min(len(words), model.LiveSearchMaxWords)] { // validated before; a bound all the same
 		switch {
 		case strings.HasPrefix(w, "-") && len(w) > 1:
 			out.exc = append(out.exc, w[1:])
@@ -583,9 +597,19 @@ func (d *draft) scan(f *entryFilter, counts *[facetCount]map[string]int, visit f
 // validQualities are the qualities derive.go stores.
 var validQualities = map[string]bool{"": true, "4K": true, "FHD": true, "HD": true, "SD": true, "HEVC": true}
 
-// validateFilter adds the problems of a filter to verr on field.
+// validateFilter adds the problems of a filter to verr: on field, or on q for the search text of the
+// filter of a request (field filter).
 func validateFilter(verr *model.ValidationError, field string, f model.LiveChannelFilter) *model.ValidationError {
-	bad := len(f.SourceGroupIDs) > listIDsMax || len(f.Prefixes) > listIDsMax || len(f.Marks) > 3
+	if !model.LiveSearchValid(f.Q) {
+		qField := field
+		if field == "filter" {
+			qField = "q"
+		}
+		verr = verr.Add(qField, "invalid_value")
+	}
+	bad := len(f.SourceGroupIDs) > model.LiveFilterValuesMax || len(f.Prefixes) > model.LiveFilterValuesMax ||
+		len(f.Qualities) > len(validQualities) || len(f.Marks) > 3 || len(f.Backup) > 2 || len(f.New) > 2 ||
+		len(f.Changed) > 2 || len(f.SourceLogo) > 2 || len(f.TvgID) > 2
 	for _, q := range f.Qualities {
 		bad = bad || !validQualities[q]
 	}
@@ -601,7 +625,7 @@ func validateFilter(verr *model.ValidationError, field string, f model.LiveChann
 func validGroupFilter(f model.LiveListGroupFilter) bool {
 	switch f.Show {
 	case "", model.LiveShowAll, model.LiveShowOffered, model.LiveShowNew:
-		return len(f.Prefixes) <= listIDsMax
+		return len(f.Prefixes) <= model.LiveFilterValuesMax && model.LiveSearchValid(f.Q)
 	}
 	return false
 }
@@ -682,8 +706,8 @@ func (g *listGroup) suggestion(byName map[string]int64, names map[int64]string) 
 		return model.LiveGroupTarget{Kind: model.LiveTargetGroup, GroupID: g.targetID, Name: g.targetName}
 	}
 	name := g.keptName
-	if name == "" {
-		name = suggestGroupName(g.title)
+	if name == "" && g.title != "" {
+		name = truncateRunes(suggestGroupName(g.title), nameMaxLen) // as the sync names it (entryGroup)
 	}
 	if name == "" {
 		return model.LiveGroupTarget{Kind: model.LiveTargetNone}
@@ -699,7 +723,10 @@ func (g *listGroup) suggestion(byName map[string]int64, names map[int64]string) 
 // filter, offset, limit).
 func (s *Service) ListSourceGroups(ctx context.Context, sourceID int64, in model.LiveListGroupQuery) (model.LiveListGroupPage, error) {
 	verr := validateSteps(nil, in.Steps)
-	if !validGroupFilter(in.Filter) {
+	switch {
+	case !model.LiveSearchValid(in.Filter.Q):
+		verr = verr.Add("q", "invalid_value")
+	case !validGroupFilter(in.Filter):
 		verr = verr.Add("filter", "invalid_value")
 	}
 	verr, limit := validatePage(verr, in.Offset, in.Limit)
@@ -746,10 +773,8 @@ func (s *Service) ListSourceGroups(ctx context.Context, sourceID int64, in model
 		c := counts[g]
 		n := grp.end - grp.first
 		lg := model.LiveListGroup{ID: grp.id, Title: grp.title, Prefix: grp.prefix, Entries: n, Marked: c.marked, New: c.isNew,
-			IsNew: grp.isNew, Mode: d.modeOf(g, c), Changed: d.chosen[g] != grp.chosen, Suggestion: grp.suggestion(byName, names)}
-		if d.chosen[g] {
-			lg.Exceptions = n - c.marked
-		}
+			IsNew: grp.isNew, Mode: d.modeOf(g, c), Changed: d.chosen[g] != grp.chosen, Suggestion: grp.suggestion(byName, names),
+			Exceptions: c.exceptions}
 		for i := grp.first; i < grp.end && !lg.Changed; i++ {
 			lg.Changed = d.marked[i] != st.entries[i].has(entOffered)
 		}
@@ -839,6 +864,10 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 		Groups: []model.LiveListApplyGroup{}}
 	counts := d.groupCounts()
 	var removes []int64
+	// freed: numbers of the removals, free for the adds of the same draft as in the apply; refill:
+	// viewers' groups the adds go into by default, which do not become empty.
+	var freed []int
+	refill := map[int64]bool{}
 	for g := range d.st.groups {
 		grp := &d.st.groups[g]
 		ref := model.LiveListGroupRef{ID: grp.id, Title: grp.title}
@@ -860,6 +889,9 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 				added++
 			case !d.marked[i] && offered:
 				removes = append(removes, d.st.entries[i].channelID)
+				if n := d.st.entries[i].number; n > 0 {
+					freed = append(freed, n)
+				}
 			}
 		}
 		sum.Added += added
@@ -868,15 +900,19 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 		case !d.chosen[g]:
 			sum.Singles += added
 		default:
+			sugg := grp.suggestion(byName, names)
+			if sugg.Kind == model.LiveTargetGroup {
+				refill[sugg.GroupID] = true
+			}
 			if sum.GroupsCount++; len(sum.Groups) < previewGroupsMax {
 				n := grp.end - grp.first
 				sum.Groups = append(sum.Groups, model.LiveListApplyGroup{ID: grp.id, Title: grp.title, Entries: n,
-					Marked: counts[g].marked, Exceptions: n - counts[g].marked, Added: added, Suggestion: grp.suggestion(byName, names)})
+					Marked: counts[g].marked, Exceptions: counts[g].exceptions, Added: added, Suggestion: sugg})
 			}
 		}
 	}
 	sum.Removed = len(removes)
-	if sum.NumberFrom, sum.NumberLast, sum.NumbersExceedMax, err = planNumbers(ctx, q, from, sum.Added); err != nil {
+	if sum.NumberFrom, sum.NumberLast, sum.NumbersExceedMax, err = planNumbers(ctx, q, from, sum.Added, freed); err != nil {
 		return nil, err
 	}
 	if len(removes) == 0 {
@@ -891,14 +927,15 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 			return d.chosen[g]
 		}
 		return stored
-	})
+	}, refill)
 	return sum, err
 }
 
 // planNumbers returns the numbers n new channels get from «Nummern ab» from (0: behind the last
 // number), as offerNumbers hands them out, without storing anything: the first, the last and
-// whether the last would lie past 99999.
-func planNumbers(ctx context.Context, q *liveq.Queries, from, n int) (first, last int, exceed bool, err error) {
+// whether the last would lie past 99999. freed are numbers the same draft takes out first: the apply
+// runs takeOutTx before offerEntries, so they are free here too.
+func planNumbers(ctx context.Context, q *liveq.Queries, from, n int, freed []int) (first, last int, exceed bool, err error) {
 	if from == 0 {
 		if from, err = defaultNumberFrom(ctx, q); err != nil {
 			return 0, 0, false, err
@@ -913,6 +950,9 @@ func planNumbers(ctx context.Context, q *liveq.Queries, from, n int) (first, las
 	numbers, err := newOfferNumbers(ctx, q, from, nil)
 	if err != nil {
 		return 0, 0, false, fmt.Errorf("live: %w", err)
+	}
+	for _, f := range freed {
+		delete(numbers.taken, f)
 	}
 	for range n {
 		v, terr := numbers.take(0) // its only error: no number left up to 99999
@@ -1064,7 +1104,7 @@ func (s *Service) ApplySourceList(ctx context.Context, sourceID int64, in model.
 	if err != nil {
 		return model.LiveListApplied{}, err
 	}
-	s.list.invalidate()
+	s.list.touch()
 	s.removeLogos(ctx, removed)
 	if err := s.reloadAdopting(ctx, sourceID); err != nil {
 		return model.LiveListApplied{}, err
@@ -1160,8 +1200,8 @@ func resolveTarget(ctx context.Context, q *liveq.Queries, sourceID int64, t mode
 			return id, names[id], false, nil
 		}
 		id, err := offerGroup(ctx, q, sourceID, offerTarget{NewName: t.Name}, now)
-		if err != nil || id == 0 { // beyond groupsMax: no group
-			return 0, "", false, err
+		if err != nil || id == 0 { // beyond groupsMax: no group now, the name stays for a later sync
+			return 0, t.Name, false, err
 		}
 		byName[asciiLower(t.Name)], names[id] = id, t.Name
 		return id, t.Name, true, nil
@@ -1332,7 +1372,7 @@ func (s *Service) TakeOutChannels(ctx context.Context, ids []int64, dryRun bool)
 			offered = append(offered, r)
 		}
 		out.Channels = len(offered)
-		out.Facts, err = s.removalFacts(ctx, q, offered, nil)
+		out.Facts, err = s.removalFacts(ctx, q, offered, nil, nil)
 		return out, err
 	}
 	var taken []int64
@@ -1356,16 +1396,17 @@ func (s *Service) TakeOutChannels(ctx context.Context, ids []int64, dryRun bool)
 		return model.LiveTakeOut{}, err
 	}
 	out.Channels = len(taken)
-	s.list.invalidate()
+	s.list.touch()
 	s.removeLogos(ctx, taken)
 	return out, s.reload(ctx)
 }
 
 // removalFacts are the facts of channels with an entry that would leave the offer (20.3.5).
 // chosen tells whether a group of the source is chosen (the draft of the preview); nil takes the
-// stored choice.
+// stored choice. refill are viewers' groups the same draft brings new channels into: they do not
+// become empty (the apply drops empty groups after the adds).
 func (s *Service) removalFacts(ctx context.Context, q *liveq.Queries, rows []liveq.ListLiveTakeOutChannelsRow,
-	chosen func(sourceGroupID int64, stored bool) bool) (*model.LiveRemovalFacts, error) {
+	chosen func(sourceGroupID int64, stored bool) bool, refill map[int64]bool) (*model.LiveRemovalFacts, error) {
 	f := &model.LiveRemovalFacts{Channels: len(rows), Watching: []model.LiveRemovalViewer{}, OwnGroups: []model.LiveGroupCount{},
 		DroppedGroups: []string{}, Exceptions: []model.LiveListGroupRef{}, Remaining: []model.LiveRemovalRemaining{}}
 	ids := make([]int64, 0, len(rows))
@@ -1415,7 +1456,7 @@ func (s *Service) removalFacts(ctx context.Context, q *liveq.Queries, rows []liv
 		}
 	}
 	s.watchingFacts(f, idSet(ids))
-	if err := groupFacts(ctx, q, f, ids, sourceOf, bySource, sourceName); err != nil {
+	if err := groupFacts(ctx, q, f, ids, sourceOf, bySource, sourceName, refill); err != nil {
 		return nil, err
 	}
 	profiles := map[int64]bool{}
@@ -1464,7 +1505,7 @@ func (s *Service) watchingFacts(f *model.LiveRemovalFacts, channels map[int64]bo
 // groupFacts adds the places in own groups, the groups from a source that become empty and what of
 // each source stays in the offer.
 func groupFacts(ctx context.Context, q *liveq.Queries, f *model.LiveRemovalFacts, ids []int64, sourceOf map[int64]int64,
-	bySource map[int64]int, sourceName map[int64]string) error {
+	bySource map[int64]int, sourceName map[int64]string, refill map[int64]bool) error {
 	type group struct {
 		name            string
 		origin          bool
@@ -1496,7 +1537,7 @@ func groupFacts(ctx context.Context, q *liveq.Queries, f *model.LiveRemovalFacts
 			if f.OwnGroupsCount++; len(f.OwnGroups) < factsTop {
 				f.OwnGroups = append(f.OwnGroups, model.LiveGroupCount{ID: id, Name: g.name, Channels: g.leaves})
 			}
-		case g.leaves == g.members:
+		case g.leaves == g.members && !refill[id]:
 			if f.DroppedGroupsCount++; len(f.DroppedGroups) < factsTop {
 				f.DroppedGroups = append(f.DroppedGroups, g.name)
 			}
@@ -1576,7 +1617,7 @@ func (s *Service) MarkSourceEntriesSeen(ctx context.Context, sourceID int64, in 
 	if err != nil {
 		return 0, err
 	}
-	s.list.invalidate()
+	s.list.touch()
 	return int(n), nil
 }
 
