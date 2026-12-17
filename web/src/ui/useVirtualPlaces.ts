@@ -252,7 +252,10 @@ export function useVirtualPlaces({
   const settle = () => {
     const move = pending.current;
     if (!move) return;
-    if (move.from !== null && document.activeElement !== move.from) {
+    // The row the move started in may leave the document on the way to a far place (End): the
+    // focus then falls to the page, which is no move of the reader's.
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (move.from !== null && document.activeElement !== move.from && !lost) {
       pending.current = null; // the reader went elsewhere meanwhile
       return;
     }

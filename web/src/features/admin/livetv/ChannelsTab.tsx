@@ -67,6 +67,7 @@ import {
 } from './channels/filter';
 import { GuideDialog } from './channels/GuideDialog';
 import { sourceListHref } from './channels/links';
+import { filterFromSearch } from './channels/search';
 import { idsMatching } from './channels/matching';
 import { NumberDialog } from './channels/NumberDialog';
 import { OffDialog } from './channels/OffDialog';
@@ -96,7 +97,9 @@ const Q_MAX_WORDS = 10;
 const CLEANUP_FROM = 2000;
 const DAY_MS = 86_400_000;
 /** The Gruppen column needs this width; narrower, the groups stand in the line below the name. */
-const GROUPS_COLUMN = '(width >= 1100px)';
+const GROUPS_COLUMN = '(width >= 1400px)';
+/** The filter column stands beside the list from here (the administration's sidebar takes room). */
+const FILTER_COLUMN = '(width >= 1400px)';
 
 const SORTS = ['number', 'name', 'source'] as const satisfies readonly LiveAdminChannelSort[];
 
@@ -185,6 +188,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     [i18n.language],
   );
   const groupsColumn = useMatches(GROUPS_COLUMN);
+  const filterColumn = useMatches(FILTER_COLUMN);
   // «Fehlt seit n Tagen» counts from the page's opening.
   const [now] = useState(() => Date.now());
 
@@ -197,9 +201,13 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
   }, []);
 
   // The search field and the filter; the search follows the typing after a pause.
-  const [text, setText] = useState('');
+  // The filter at entry from the address (the tiles of «Programmdaten» link with `?epg=`).
+  const [entry] = useState(() =>
+    filterFromSearch(Object.fromEntries(new URLSearchParams(window.location.search))),
+  );
+  const [text, setText] = useState(entry.q);
   const tooManyWords = words(text) > Q_MAX_WORDS;
-  const [filter, setFilter] = useState<ChannelFilter>(emptyFilter);
+  const [filter, setFilter] = useState<ChannelFilter>(entry);
   const [sort, setSort] = useState<LiveAdminChannelSort>('number');
   const request = useMemo(() => requestFilter(filter), [filter]);
   const filterKey = JSON.stringify(request);
@@ -355,10 +363,10 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     const main = (() => {
       switch (key) {
         case 'takeOut':
-          return result.groupsDropped
+          return result.groupsDropped?.length
             ? t(`${base}.takeOutDropped`, {
                 count,
-                groups: t(`${base}.groups`, { count: result.groupsDropped }),
+                groups: t(`${base}.groups`, { count: result.groupsDropped.length }),
               })
             : t(`${base}.takeOut`, { count });
         case 'addGroup':
@@ -670,7 +678,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
       : []),
     {
       key: 'guide',
-      width: '10rem',
+      width: '8.5rem',
       header: t('admin.tv.channelList.columns.guide'),
       cell: (channel) => {
         const from = guideSourceName(channel.epgSourceId);
@@ -707,7 +715,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     },
     {
       key: 'keepWarm',
-      width: '7.5rem',
+      width: '7rem',
       header: t('admin.tv.channels.columns.keepWarm'),
       cell: (channel) => (
         <Switch
@@ -728,7 +736,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     },
     {
       key: 'actions',
-      width: '7rem',
+      width: '6.5rem',
       header: t('admin.tv.channels.columns.actions'),
       hideHeader: true,
       align: 'end',
@@ -852,6 +860,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
           <FacetPanel
             facets={facets}
             onChange={onFacet}
+            layout={filterColumn ? 'auto' : 'compact'}
             formatCount={(count) => number.format(count)}
             search={searchField}
             labels={{
@@ -1006,6 +1015,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
                 />
               )}
               <div
+                className={styles.tableFrame}
                 onKeyDownCapture={onTableKey}
                 onKeyUpCapture={onTableKey}
                 onPointerDownCapture={(event) => {
