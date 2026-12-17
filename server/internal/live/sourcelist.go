@@ -410,8 +410,18 @@ func idSet(ids []int64) map[int64]bool {
 // linear in its length and allocate like strings.ToLower did, some 100 000 short texts for 25 000
 // channels per request.
 func foldText(s string) string {
-	return norm.NFC.String(cases.Fold().String(s))
+	c := folders.Get().(*cases.Caser)
+	defer folders.Put(c)
+	return norm.NFC.String(c.String(s))
 }
+
+// folders keeps the casers of foldText: building one per text allocates its tables each time, and
+// a cases.Caser is not safe for concurrent use, so each call takes one of its own from the pool
+// (String resets it). Reasoned, not measured.
+var folders = sync.Pool{New: func() any {
+	c := cases.Fold()
+	return &c
+}}
 
 // newCollator returns a collator for the order of names (German rules: «Ö1» before «ZDF»). A
 // collator keeps state: one per sort, never shared between goroutines.

@@ -594,6 +594,40 @@ func TestApplyTargets(t *testing.T) {
 	}
 }
 
+// TestApplyChecksInsideTheWrite: «Übernehmen» works the draft out before its write; the write checks
+// the list version again (a sync in between refuses it, nothing changes) and reads the targets of
+// the source's groups again (a viewers' group deleted in between: the channels go to the group made
+// again by the kept name, not to the stale id).
+func TestApplyChecksInsideTheWrite(t *testing.T) {
+	mark := []model.LiveListStep{{Kind: model.LiveStepMark, EntryIDs: []int64{103}}}
+	t.Run("version", func(t *testing.T) {
+		e := listFixture(t)
+		v := listVersion(t, e, 1)
+		meanwhileWrite(t, e, `UPDATE live_sources SET list_version = list_version + 1 WHERE id = 1`)
+		if _, err := e.s.ApplySourceList(t.Context(), 1, model.LiveListApply{Steps: mark, ListVersion: v}); !errors.Is(err, model.ErrLiveListChanged) {
+			t.Fatalf("apply with a sync in between: %v", err)
+		}
+		if got := sqlText(t, e, `SELECT count(*) || ':' || (SELECT count(*) FROM live_channels WHERE entry_id = 103) FROM live_channels`); got != "6:0" {
+			t.Fatalf("after the refusal: %s", got)
+		}
+	})
+	t.Run("target", func(t *testing.T) {
+		e := listFixture(t)
+		v := listVersion(t, e, 1)
+		// As DeleteGroups does it: the source groups keep the name, the target id goes (SET NULL).
+		meanwhileWrite(t, e, `UPDATE live_source_groups SET group_name = 'Sport Alpin' WHERE group_id = 10;
+			DELETE FROM live_groups WHERE id = 10`)
+		res, err := e.s.ApplySourceList(t.Context(), 1, model.LiveListApply{Steps: mark, ListVersion: v})
+		if err != nil || res.Added != 1 {
+			t.Fatalf("apply with the target deleted in between: %+v %v", res, err)
+		}
+		if got := sqlText(t, e, `SELECT g.name || ':' || (g.id != 10) FROM live_channels AS c
+			JOIN live_channel_groups AS cg ON cg.channel_id = c.id JOIN live_groups AS g ON g.id = cg.group_id WHERE c.entry_id = 103`); got != "Sport Alpin:1" {
+			t.Fatalf("group of the new channel: %q", got)
+		}
+	})
+}
+
 // TestApplyVersionConflict: a sync between preview and «Übernehmen» (a new list_version) refuses the
 // draft with model.ErrLiveListChanged and changes nothing; the same steps on the new version pass.
 func TestApplyVersionConflict(t *testing.T) {

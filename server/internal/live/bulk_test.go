@@ -433,12 +433,12 @@ func TestDeleteGroupKeepsNameForRecreation(t *testing.T) {
 // if another request had committed between the read of a request and its write.
 func meanwhileWrite(t *testing.T, e *env, query string, args ...any) {
 	t.Helper()
-	e.s.txBegin = func() {
-		e.s.txBegin = nil
+	f := func() {
 		if _, err := e.db.Write.Exec(query, args...); err != nil {
 			t.Error(err)
 		}
 	}
+	e.s.txBegin.Store(&f)
 }
 
 // TestBulkSelectionChanged: a bulk change by selection resolves the selection again inside its
@@ -623,6 +623,34 @@ func TestBulkKeepWarmCheckedInsideTheWrite(t *testing.T) {
 	if got := sqlText(t, e, `SELECT keep_warm FROM live_channels WHERE id = 1001`); got != "0" {
 		t.Fatalf("1001 kept warm although refused: %s", got)
 	}
+	// The dialog of one channel the same way: the catalog still knows only 1003 kept warm.
+	if _, err := e.s.UpdateChannel(ctx, 1001, model.LiveChannelInput{KeepWarm: &on}); fieldCode(err) != "keepWarm/keep_warm_exceeds_slots" {
+		t.Fatalf("one channel with a third kept warm meanwhile: %v", err)
+	}
+	if got := sqlText(t, e, `SELECT keep_warm FROM live_channels WHERE id = 1001`); got != "0" {
+		t.Fatalf("1001 kept warm by its dialog although refused: %s", got)
+	}
+}
+
+// TestSearchSourceKeepsSuggestionsOutsideTheSelection: a search in a programme source by selection
+// changes the suggestions only of the channels still selected inside its write; one that left the
+// selection meanwhile (another took its place, the count holds) keeps its suggestion.
+func TestSearchSourceKeepsSuggestionsOutsideTheSelection(t *testing.T) {
+	e := listFixture(t)
+	ctx := t.Context()
+	if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_sources SET sync_at = 1 WHERE id = 2`); err != nil {
+		t.Fatal(err)
+	}
+	// «Favoriten» holds 1004 and 1005; meanwhile 1005 leaves it and 1001 comes in.
+	e.s.suggest.Store(&map[int64][]epg.Candidate{1005: {{SourceID: 2, EpgID: "lokal.example", Name: "Lokal"}}})
+	meanwhileWrite(t, e, `UPDATE live_channel_groups SET channel_id = 1001 WHERE channel_id = 1005 AND group_id = 20`)
+	sel := &model.LiveChannelSelection{Filter: model.LiveAdminChannelFilter{GroupIDs: []int64{20}}, Expected: 2}
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: sel, Epg: &model.LiveChannelsEpg{Mode: model.LiveEpgBulkSearchSource, SourceID: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	if !e.s.suggested(1005) {
+		t.Fatal("the search dropped the suggestion of a channel no longer selected")
+	}
 }
 
 // TestNamesCollateAndFold: names sort by collation («Öko 1» before «XKT», not after it as bytes
@@ -657,7 +685,8 @@ func TestGuideTilesAddUpToTheFacet(t *testing.T) {
 	if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_channels SET missing_since = ? WHERE id = 1002`, time.Now().UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
-	e.s.dropSuggestions(nil, map[int64][]epg.Candidate{1004: {{SourceID: 2, EpgID: "kino.example", Name: "Kino", Score: 0.8}}})
+	e.s.dropSuggestions(nil, map[int64][]epg.Candidate{1004: {{SourceID: 2, EpgID: "kino.example", Name: "Kino", Score: 0.8}},
+		1002: {{SourceID: 2, EpgID: "sport.example", Name: "Sport", Score: 0.8}}})
 	if err := e.s.reload(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -679,8 +708,12 @@ func TestGuideTilesAddUpToTheFacet(t *testing.T) {
 			t.Errorf("%s: tile %d, facet %d", way, n, g[way])
 		}
 	}
-	if sum != page.Total || c.Manual != 1 || c.Suggested != 1 {
+	if sum != page.Total || c.Manual != 1 || c.Suggested != 2 {
 		t.Fatalf("tiles %+v add up to %d of %d channels", c, sum, page.Total)
+	}
+	// The list «Vorschläge» leaves out the channel missing at the source; the tile still counts it.
+	if len(ov.Suggestions) != 1 || ov.Suggestions[0].ChannelID != 1004 {
+		t.Fatalf("suggestions %+v", ov.Suggestions)
 	}
 }
 
