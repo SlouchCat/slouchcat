@@ -363,6 +363,26 @@ describe('admin live TV programme data', () => {
     expect(screen.queryByText(said)).toBeNull();
   });
 
+  it('leaves its line behind also when «Sender» comes by an address or by Back/Forward', async () => {
+    mockApi(routes({ 'POST /admin/live/epg/refresh': () => new Response(null, { status: 202 }) }));
+    const { history } = renderApp('/admin/tv?tab=programmdaten');
+    const user = userEvent.setup();
+    const said = 'Alle Programmquellen werden nacheinander geladen.';
+    await user.click(await screen.findByRole('button', { name: 'Alle laden' }));
+    expect(await screen.findByText(said)).toBeInTheDocument();
+    // A link (or selectTab from code) to «Sender»: the line goes.
+    act(() => history.push('/admin/tv?tab=sender'));
+    await screen.findByRole('table', { name: 'Sender im Angebot' });
+    expect(screen.queryByText(said)).toBeNull();
+    // Back to «Programmdaten», the line said again; Forward to «Sender»: it goes again.
+    act(() => history.back());
+    await user.click(await screen.findByRole('button', { name: 'Alle laden' }));
+    expect(await screen.findByText(said)).toBeInTheDocument();
+    act(() => history.forward());
+    await screen.findByRole('table', { name: 'Sender im Angebot' });
+    expect(screen.queryByText(said)).toBeNull();
+  });
+
   it('confirms a suggestion', async () => {
     const { calls } = mockApi(routes());
     renderApp('/admin/tv?tab=programmdaten');
