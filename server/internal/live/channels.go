@@ -617,15 +617,21 @@ func (s *Service) guideLoading(ctx context.Context) (bool, error) {
 
 // adminRows reads every channel with the values of its facets, in the order of numbers.
 func (s *Service) adminRows(ctx context.Context) ([]adminRow, error) {
+	loading, err := s.guideLoading(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.adminRowsLoading(ctx, loading)
+}
+
+// adminRowsLoading is adminRows with the state of programme loads given. Inside s.tx only this one
+// may run: the job queue reads through the write pool, whose one connection the transaction holds.
+func (s *Service) adminRowsLoading(ctx context.Context, loading bool) ([]adminRow, error) {
 	rows, err := liveq.New(s.db.Read).ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{})
 	if err != nil {
 		return nil, fmt.Errorf("live: list channels: %w", err)
 	}
 	groups, names, hidden, err := s.channelGroups(ctx)
-	if err != nil {
-		return nil, err
-	}
-	loading, err := s.guideLoading(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -886,7 +892,16 @@ func (s *Service) selectedChannels(ctx context.Context, in model.LiveChannelsInp
 	if in.Selection == nil {
 		return slices.Compact(slices.Sorted(slices.Values(in.IDs))), nil
 	}
-	rows, err := s.adminRows(ctx)
+	loading, err := s.guideLoading(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s.selectedLoading(ctx, in, loading)
+}
+
+// selectedLoading is selectedChannels of a selection with the state of programme loads given.
+func (s *Service) selectedLoading(ctx context.Context, in model.LiveChannelsInput, loading bool) ([]int64, error) {
+	rows, err := s.adminRowsLoading(ctx, loading)
 	if err != nil {
 		return nil, err
 	}
@@ -913,8 +928,15 @@ func (s *Service) selectionRecheck(ctx context.Context, in model.LiveChannelsInp
 	if in.Selection == nil || in.DryRun {
 		return nil
 	}
+	// Programme loads are read before the write: the job queue reads through the write pool, whose
+	// one connection the transaction holds. A load that starts or ends in between only moves
+	// channels into or out of the guide value «loading».
+	loading, loadErr := s.guideLoading(ctx)
 	return func() ([]int64, error) {
-		ids, err := s.selectedChannels(ctx, in)
+		if loadErr != nil {
+			return nil, loadErr
+		}
+		ids, err := s.selectedLoading(ctx, in, loading)
 		if err != nil {
 			return nil, err
 		}

@@ -1,6 +1,7 @@
 package live
 
 import (
+	"context"
 	"errors"
 	"math"
 	"reflect"
@@ -9,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
@@ -508,7 +510,11 @@ func TestBulkSelectionChanged(t *testing.T) {
 // keeping warm, out of a group, numbering.
 func TestBulkBySelectionChanges(t *testing.T) {
 	e := listFixture(t)
-	ctx := t.Context()
+	// With the job queue as in the server: it reads through the write pool, so the selection
+	// resolved again inside the write must not ask it (a deadlock until the request ends).
+	e.s.o.queue = jobs.NewQueue(e.db.Write, time.Now)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
 	by := func(f model.LiveAdminChannelFilter, n int) *model.LiveChannelSelection {
 		return &model.LiveChannelSelection{Filter: f, Expected: n}
 	}
