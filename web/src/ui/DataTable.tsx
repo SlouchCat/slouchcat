@@ -2,6 +2,7 @@ import {
   Fragment,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -70,12 +71,55 @@ interface DataTableProps<T> {
   virtual?: boolean;
   /** The places to read (a virtual table, useVirtualPlaces). */
   onRange?: (span: PlaceSpan) => void;
+  /**
+   * The table is one stop in the Tab order (concept 31, 20.3.8): only the controls of the row
+   * with the focus (else the first drawn row) are tabbable, Tab from its last control leaves the
+   * table. ↑/↓ as always; Page up/down move by a screen of rows, Home and End to the first and
+   * the last row, in the same column, also to rows not loaded yet (useVirtualPlaces). Space stays
+   * with the cell's control. The row follows any focus, also one set by script.
+   */
+  rowKeys?: boolean;
 }
 
 /** The expected height of a row of a virtual table in px, until it is measured. */
 const ROW_ESTIMATE = 48;
 
-const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), [tabindex="0"]';
+const FOCUSABLE =
+  'a[href], button:not(:disabled), input:not(:disabled), [tabindex="0"], [data-row-tab="0"]';
+
+/**
+ * Every control of a row whose place in the Tab order `rowKeys` manages. `data-row-tab` keeps
+ * what the control had: "0" for an explicit tabindex 0, "none" for none.
+ */
+const ROW_CONTROLS = 'a[href], button, input, select, textarea, [tabindex="0"], [data-row-tab]';
+
+/** Keys of `rowKeys` that move by more than one row. */
+const JUMPS = new Set(['PageUp', 'PageDown', 'Home', 'End']);
+
+/**
+ * Makes the controls of the record row at place `active` tabbable and takes the others out of
+ * the Tab order; the first drawn row stands in when that row is not drawn.
+ */
+function rovingTabs(body: HTMLTableSectionElement, active: number) {
+  const rows = [...body.querySelectorAll<HTMLTableRowElement>('tr[data-place]')].filter(
+    (row) => row.querySelector(ROW_CONTROLS) !== null,
+  );
+  const current = rows.find((row) => Number(row.dataset.place) === active) ?? rows[0];
+  for (const row of rows) {
+    for (const control of row.querySelectorAll<HTMLElement>(ROW_CONTROLS)) {
+      if (row === current) {
+        const kept = control.dataset.rowTab;
+        if (kept === undefined) continue;
+        if (kept === '0') control.setAttribute('tabindex', '0');
+        else control.removeAttribute('tabindex');
+        delete control.dataset.rowTab;
+      } else if (control.dataset.rowTab === undefined) {
+        control.dataset.rowTab = control.getAttribute('tabindex') === '0' ? '0' : 'none';
+        control.setAttribute('tabindex', '-1');
+      }
+    }
+  }
+}
 
 /**
  * Controls that use ↑ and ↓ themselves (a select picks, a field moves the caret). A checkbox
@@ -134,6 +178,7 @@ export function DataTable<T>({
   layout = 'auto',
   virtual = false,
   onRange,
+  rowKeys = false,
 }: DataTableProps<T>) {
   const id = useId();
   const [ownExpanded, setOwnExpanded] = useState<ReadonlySet<string>>(() => new Set());
@@ -166,7 +211,65 @@ export function DataTable<T>({
     onRange,
     ready: (index) => rows[index] !== undefined,
     arrows: true,
+    tabPlaces: !rowKeys,
   });
+
+  // `rowKeys`: the row with the focus is the table's one stop in the Tab order. Set on the drawn
+  // controls after every render (rows come and go while the window scrolls).
+  const active = useRef(0);
+  useLayoutEffect(() => {
+    if (rowKeys && body.current) rovingTabs(body.current, active.current);
+  });
+  const go = useRef(places.go);
+  useEffect(() => {
+    go.current = places.go;
+  });
+  useEffect(() => {
+    const node = body.current;
+    if (!node || !rowKeys) return;
+    const onFocusIn = (event: FocusEvent) => {
+      const row = (event.target as HTMLElement).closest<HTMLElement>('tr[data-place]');
+      if (!row) return;
+      active.current = Number(row.dataset.place);
+      rovingTabs(node, active.current);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!JUMPS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.shiftKey) return;
+      const target = event.target as HTMLElement;
+      if (target.closest(OWN_ARROWS)) return;
+      const cell = target.closest('td, th');
+      const row = cell?.parentElement;
+      if (!(cell instanceof HTMLTableCellElement) || !(row instanceof HTMLTableRowElement)) return;
+      const index = Number(row.dataset.place);
+      if (Number.isNaN(index)) return;
+      const total = node.closest('table')?.getAttribute('aria-rowcount');
+      const count =
+        total === null || total === undefined
+          ? node.querySelectorAll('tr[data-place]').length
+          : Number(total) - 1;
+      const height = Math.max(1, row.getBoundingClientRect().height);
+      const page = Math.max(1, Math.floor((window.innerHeight * 0.8) / height));
+      const next =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? count - 1
+            : event.key === 'PageUp'
+              ? Math.max(0, index - page)
+              : Math.min(count - 1, index + page);
+      event.preventDefault();
+      if (next === index) return;
+      const position = Math.max(0, [...row.querySelectorAll(FOCUSABLE)].indexOf(target));
+      go.current(next, position, cell.cellIndex);
+    };
+    node.addEventListener('focusin', onFocusIn);
+    node.addEventListener('keydown', onKeyDown);
+    return () => {
+      node.removeEventListener('focusin', onFocusIn);
+      node.removeEventListener('keydown', onKeyDown);
+    };
+  }, [rowKeys]);
   // Room for the rows that are not drawn: a row of its own above and below them.
   const spacer = (height: number, end: number) =>
     height > 0 ? (

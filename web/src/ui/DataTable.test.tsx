@@ -232,3 +232,78 @@ describe('DataTable with a fixed layout (K12-9)', () => {
     expect(cols).toEqual([]);
   });
 });
+
+describe('DataTable with rowKeys (concept 31, 20.3.8)', () => {
+  interface Channel {
+    id: string;
+    name: string;
+  }
+  const channels: Channel[] = ['Eins', 'Zwei', 'Drei', 'Vier'].map((name) => ({ id: name, name }));
+  const channelColumns: DataColumn<Channel>[] = [
+    {
+      key: 'pick',
+      header: 'Auswahl',
+      hideHeader: true,
+      cell: (row) => <input type="checkbox" aria-label={`${row.name} auswählen`} />,
+    },
+    { key: 'name', header: 'Name', rowHeader: true, cell: (row) => row.name },
+    {
+      key: 'edit',
+      header: 'Aktionen',
+      hideHeader: true,
+      cell: (row) => <button type="button">Bearbeiten {row.name}</button>,
+    },
+  ];
+  const draw = () =>
+    render(
+      <>
+        <button type="button">Davor</button>
+        <DataTable
+          caption="Sender"
+          columns={channelColumns}
+          rows={channels}
+          rowKey={(row) => row.id}
+          rowKeys
+        />
+        <button type="button">Danach</button>
+      </>,
+    );
+
+  it('is one stop in the Tab order: the first row, then out of the table', async () => {
+    const user = userEvent.setup();
+    draw();
+    screen.getByRole('button', { name: 'Davor' }).focus();
+    await user.tab();
+    expect(screen.getByRole('checkbox', { name: 'Eins auswählen' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Bearbeiten Eins' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Danach' })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Bearbeiten Eins' })).toHaveFocus();
+  });
+
+  it('follows the focus, also one set by script, and keeps the column with End and Home', async () => {
+    const user = userEvent.setup();
+    draw();
+    screen.getByRole('button', { name: 'Bearbeiten Zwei' }).focus();
+    expect(screen.getByRole('checkbox', { name: 'Eins auswählen' })).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+    expect(screen.getByRole('checkbox', { name: 'Zwei auswählen' })).not.toHaveAttribute(
+      'tabindex',
+    );
+    await user.keyboard('{End}');
+    expect(screen.getByRole('button', { name: 'Bearbeiten Vier' })).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(screen.getByRole('button', { name: 'Bearbeiten Eins' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('button', { name: 'Bearbeiten Zwei' })).toHaveFocus();
+    await user.keyboard('{PageDown}');
+    expect(screen.getByRole('button', { name: 'Bearbeiten Vier' })).toHaveFocus();
+    screen.getByRole('button', { name: 'Davor' }).focus();
+    await user.tab();
+    expect(screen.getByRole('checkbox', { name: 'Vier auswählen' })).toHaveFocus();
+  });
+});

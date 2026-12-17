@@ -509,6 +509,18 @@ const adminTvRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/admin/LiveTvPage'), 'LiveTvPage'),
 });
 
+// The channel list of one TV source (concept 31 package 14, 20.3.8): its groups, its entries and
+// the draft with «Übernehmen …».
+const adminTvSourceRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/tv/sources/$sourceId',
+  validateSearch: adminSearch,
+  component: lazyRouteComponent(
+    () => import('@/features/admin/livetv/SourceListPage'),
+    'SourceListPage',
+  ),
+});
+
 // The "Zugriff" page became part of "Konten" (ADR 0014): the invitations sit below the account
 // list, where the account an invitation creates is managed. Old links and bookmarks go there.
 const accessRoute = createRoute({
@@ -925,6 +937,7 @@ export const routeTree = rootRoute.addChildren([
           podcastRoute,
           adminRadioRoute,
           adminTvRoute,
+          adminTvSourceRoute,
           // admin M7
           picksRoute,
           collectionsAdminRoute,
