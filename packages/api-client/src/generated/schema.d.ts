@@ -16087,6 +16087,7 @@ export interface components {
          *     source, the own name, the title of the group of the source and the viewers' groups.
          */
         LiveListFilter: {
+            /** @description At most 200 characters and 10 words (more is 422 invalid_value on q, in a step on steps). */
             q?: string;
             sourceGroupIds?: number[];
             /** @description Prefixes of the name («DE»); an empty string is «Ohne Präfix». */
@@ -16106,6 +16107,7 @@ export interface components {
         LiveQuality: "" | "4K" | "FHD" | "HD" | "SD" | "HEVC";
         /** @description Since concept 31 package 14. The filter of the groups of a channel list. */
         LiveListGroupFilter: {
+            /** @description At most 200 characters and 10 words (more is 422 invalid_value on q, in a step on steps). */
             q?: string;
             /**
              * @description «Alle / Im Angebot / Mit Neuem»; absent = all.
@@ -16407,6 +16409,7 @@ export interface components {
          *     `addedSince` keeps the channels that came into the offer at or after it («Diese Sender zeigen»).
          */
         LiveAdminChannelFilter: {
+            /** @description At most 200 characters and 10 words (more is 422 invalid_value on q, in a step on steps). */
             q?: string;
             sourceIds?: number[];
             sourceGroupIds?: number[];

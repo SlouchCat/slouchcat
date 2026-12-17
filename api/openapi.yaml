@@ -28900,15 +28900,16 @@ components:
         q:
           type: string
           maxLength: 200
+          description: At most 200 characters and 10 words (more is 422 invalid_value on q, in a step on steps).
         sourceGroupIds:
           type: array
-          maxItems: 5000
+          maxItems: 500
           items:
             type: integer
             format: int64
         prefixes:
           type: array
-          maxItems: 5000
+          maxItems: 500
           description: Prefixes of the name («DE»); an empty string is «Ohne Präfix».
           items:
             type: string
@@ -28963,13 +28964,14 @@ components:
         q:
           type: string
           maxLength: 200
+          description: At most 200 characters and 10 words (more is 422 invalid_value on q, in a step on steps).
         show:
           type: string
           enum: [all, offered, new]
           description: «Alle / Im Angebot / Mit Neuem»; absent = all.
         prefixes:
           type: array
-          maxItems: 5000
+          maxItems: 500
           items:
             type: string
             maxLength: 8
@@ -29607,21 +29609,22 @@ components:
         q:
           type: string
           maxLength: 200
+          description: At most 200 characters and 10 words (more is 422 invalid_value on q, in a step on steps).
         sourceIds:
           type: array
-          maxItems: 1000
+          maxItems: 500
           items:
             type: integer
             format: int64
         sourceGroupIds:
           type: array
-          maxItems: 5000
+          maxItems: 500
           items:
             type: integer
             format: int64
         groupIds:
           type: array
-          maxItems: 2001
+          maxItems: 500
           items:
             type: integer
             format: int64
@@ -29651,7 +29654,7 @@ components:
             type: boolean
         prefixes:
           type: array
-          maxItems: 5000
+          maxItems: 500
           items:
             type: string
             maxLength: 8
