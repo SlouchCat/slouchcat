@@ -750,6 +750,22 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     expect(within(dialog).queryByText('4')).toBeNull();
   });
 
+  it('says so when the groups do not load, instead of a skeleton for ever', async () => {
+    mockApi(routes({ 'GET /admin/live/groups': () => problem(500, 'internal') }));
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
+    // A notice where the groups stand, not the id of the channel's group «Nord».
+    expect(
+      await within(dialog).findByText('Etwas ist schiefgelaufen. Versuche es erneut.'),
+    ).toBeVisible();
+    expect(within(dialog).queryByRole('group', { name: /^Gruppen/ })).toBeNull();
+    expect(within(dialog).queryByText('4')).toBeNull();
+    // The rest of the dialog works: name and number stay editable.
+    expect(within(dialog).getByRole('textbox', { name: /^Nummer/ })).toBeEnabled();
+  });
+
   it('takes a typed name once, without regard to case', async () => {
     mockApi(routes());
     renderApp('/admin/tv?tab=sender');

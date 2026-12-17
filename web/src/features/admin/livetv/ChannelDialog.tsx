@@ -40,6 +40,8 @@ interface ChannelDialogProps {
   channel: LiveAdminChannel;
   /** Every group, in the order of the administration; undefined while they load. */
   groups: readonly LiveAdminGroup[] | undefined;
+  /** Why the groups did not load; the dialog says so instead of waiting for them. */
+  groupsError?: unknown;
   /** The name of the channel's source (the facts at the top). */
   sourceName: string;
   onClose: () => void;
@@ -60,6 +62,7 @@ interface ChannelDialogProps {
 export function ChannelDialog({
   channel,
   groups: loaded,
+  groupsError,
   sourceName,
   onClose,
   onMessage,
@@ -223,7 +226,12 @@ export function ChannelDialog({
         <div className={styles.groupSet}>
           {/* The names of the channel's groups come with the groups. */}
           {loaded === undefined && listed.some((id) => newGroupName(id) === null) ? (
-            <Skeleton shape="block" />
+            groupsError === undefined ? (
+              <Skeleton shape="block" />
+            ) : (
+              // Not for ever a skeleton: the groups failed. The channel keeps its groups.
+              <Notice tone="warning" title={problemMessage(t, groupsError)} />
+            )
           ) : (
             <CheckboxGroup
               name="groupIds"
