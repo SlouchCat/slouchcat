@@ -96,16 +96,31 @@ async function walkRows(page: Page, steps: number) {
   for (const key of ['ArrowDown', 'ArrowUp']) {
     for (let step = 0; step < steps; step += 1) {
       await page.keyboard.press(key);
-      await expect
-        .poll(async () => {
-          const band = await focusedRowBand(page);
-          return band !== null && band.top >= band.headerBottom && band.bottom <= band.barTop
-            ? 'inside'
-            : JSON.stringify(band);
-        })
-        .toBe('inside');
+      await expectRowInside(page);
     }
   }
+}
+
+/** The focused row stands fully between the fixed header and the bar of the draft. */
+async function expectRowInside(page: Page) {
+  await expect
+    .poll(async () => {
+      const band = await focusedRowBand(page);
+      return band !== null && band.top >= band.headerBottom && band.bottom <= band.barTop
+        ? 'inside'
+        : JSON.stringify(band);
+    })
+    .toBe('inside');
+}
+
+/**
+ * Space on a row that starts the draft, and ↓ at once, before the bar of the draft is drawn (QA
+ * N1): the row the focus went to does not stay under the bar when it comes.
+ */
+async function chooseAndStep(page: Page) {
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowDown');
+  await expectRowInside(page);
 }
 
 /** The top of the first record row of each table, rounded. */
@@ -241,10 +256,16 @@ test('choose a group of a big source, make an exception and take it by keyboard 
     await expect(listTitle).toBeVisible();
     await expect(groupBox(page, 1)).not.toBeChecked();
     await expect(bar.getByText(`${BIG_PER_GROUP} kommen dazu`)).toHaveCount(0);
-    // The group again, by keyboard.
+    // The group again, by keyboard, at 1100 px where the next row stands where the bar comes: ↓
+    // right after Space brings that row into view above the bar.
+    await page.setViewportSize({ width: 1100, height: 900 });
     await resetFocus(page);
     await tabTo(page, groupBox(page, 1), 60);
-    await page.keyboard.press('Space');
+    await chooseAndStep(page);
+    await expectFocusOn(page, groupBox(page, 2));
+    await page.keyboard.press('ArrowUp');
+    await expectFocusOn(page, groupBox(page, 1));
+    await page.setViewportSize({ width: 1440, height: 900 });
     await expect(groupBox(page, 1)).toBeChecked();
     await expect(bar.getByText(`${BIG_PER_GROUP} kommen dazu`)).toBeVisible();
 

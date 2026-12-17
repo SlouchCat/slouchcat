@@ -87,4 +87,27 @@ describe('DraftBar', () => {
     expect(document.documentElement.style.getPropertyValue('--draft-bar-height')).toBe('');
     unmount();
   });
+
+  it('brings a focused row it covers when it comes up above it', () => {
+    const table = document.createElement('table');
+    const row = table.insertRow();
+    const box = document.createElement('input');
+    row.insertCell().append(box);
+    document.body.append(table);
+    box.focus();
+    // The row stands where the bar comes (the bar's top at 700, the row 680 to 740).
+    vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 680, 100, 60));
+    const scroll = vi.fn();
+    row.scrollIntoView = scroll;
+    const top = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 700, 400, 80));
+    const { unmount } = render(
+      <DraftBar {...texts} draft={{ headline: '2 fallen weg' }} {...actions()} />,
+    );
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    unmount();
+    top.mockRestore();
+    table.remove();
+  });
 });
