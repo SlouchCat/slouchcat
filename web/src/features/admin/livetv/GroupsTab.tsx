@@ -143,9 +143,6 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   const { t, i18n } = useTranslation();
   const count = new Intl.NumberFormat(intlLocale(i18n.language));
   const wide = useWideScreen();
-  // The segments «Alle / Eingeblendete / …» while they fit on one line beside the count, else
-  // the list of radios (also from 768 px, when the pane is narrow).
-  const [segmentsFit, showRef] = useSegmentsFit();
   const queryClient = useQueryClient();
   const groups = useQuery(liveGroupsQuery);
   const sources = useQuery(liveSourcesQuery);
@@ -439,6 +436,16 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   ];
   const hiddenCount = stored.filter((group) => group.hidden).length;
   const emptyCount = stored.filter((group) => group.channelCount === 0).length;
+  // The segments «Alle / Eingeblendete / …» while they fit on one line beside the count, else
+  // the list of radios (also from 768 px, when the pane is narrow). Their width on one line is
+  // measured anew whenever a label (a count) changes.
+  const showOptions = [
+    { value: 'all', label: t('admin.tv.sourceList.groups.show.all', { count: stored.length }) },
+    { value: 'shown', label: t('admin.tv.groupList.show.shown') },
+    { value: 'hidden', label: t('admin.tv.groupList.show.hidden', { count: hiddenCount }) },
+    { value: 'empty', label: t('admin.tv.groupList.show.empty', { count: emptyCount }) },
+  ];
+  const [segmentsFit, showRef] = useSegmentsFit(showOptions.map((o) => o.label).join('\n'));
 
   const columns: DataColumn<LiveAdminGroup>[] = [
     {
@@ -684,21 +691,7 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
                 orientation={wide && segmentsFit ? 'horizontal' : 'vertical'}
                 value={filter.show}
                 onChange={(show) => changeFilter({ ...filter, show: show as GroupShow })}
-                options={[
-                  {
-                    value: 'all',
-                    label: t('admin.tv.sourceList.groups.show.all', { count: stored.length }),
-                  },
-                  { value: 'shown', label: t('admin.tv.groupList.show.shown') },
-                  {
-                    value: 'hidden',
-                    label: t('admin.tv.groupList.show.hidden', { count: hiddenCount }),
-                  },
-                  {
-                    value: 'empty',
-                    label: t('admin.tv.groupList.show.empty', { count: emptyCount }),
-                  },
-                ]}
+                options={showOptions}
               />
             </div>
           </div>
