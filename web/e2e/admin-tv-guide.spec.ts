@@ -1,7 +1,7 @@
 import type { APIRequestContext } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { expectFocusOn, expectNoFocusTrap, resetFocus, tabTo } from './keyboard';
-import { addListFile, minutesFromNow, removeSources } from './livetv';
+import { addListFile, adminChannels, minutesFromNow, removeSources } from './livetv';
 
 // /admin/tv «Programmdaten» (concept 31, 11.6 and 13) by keyboard (rule 8), without a programme
 // source (build plan B.32: no real guide address): the channels come from a list file through
@@ -20,9 +20,7 @@ const GUIDE_ID = 9001;
 test.use({ serviceWorkers: 'block' });
 
 async function channelIds(owner: APIRequestContext): Promise<Record<string, number>> {
-  const response = await owner.get('/api/v1/admin/live/channels');
-  expect(response.status(), await response.text()).toBe(200);
-  const { channels } = (await response.json()) as { channels: { id: number; name: string }[] };
+  const channels = await adminChannels(owner);
   return Object.fromEntries(channels.map((channel) => [channel.name, channel.id]));
 }
 
