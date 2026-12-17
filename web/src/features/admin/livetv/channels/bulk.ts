@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import { isApiError } from '@/api/client';
 import { problemExtension } from '@/api/errors';
 import { selectionRequest, type Selection } from '@/lib/selection';
+import { listErrorText } from '../listErrors';
 import type { LiveAdminChannelFilter, LiveChannelsUpdate, LiveSource } from '../queries';
 
 // The one way a change of «Sender» reaches the server (concept 31, 20.3.6): the chosen ids, or
@@ -45,13 +46,6 @@ export interface Refusal {
 export const selectionChanged = (error: unknown): boolean =>
   isApiError(error) && error.status === 409 && error.code === 'live_selection_changed';
 
-/** Fields of `updateLiveChannels` with a sentence of their own under `admin.tv.listErrors`. */
-const FIELD_TEXTS = {
-  filter: 'admin.tv.listErrors.filter',
-  numberFrom: 'admin.tv.listErrors.numberFrom',
-  change: 'admin.tv.listErrors.change',
-} as const;
-
 /**
  * The refusal of a change of channels. «Bereithalten» beyond the slots names the source and its
  * slots (the server's extensions); a group deleted meanwhile, a number past 99999 and a filter
@@ -79,18 +73,6 @@ export function bulkRefusal(t: TFunction, error: unknown, sources: readonly Live
       }),
     };
   }
-  if (selectionChanged(error)) {
-    // The hits changed meanwhile: nothing changed, the selection stays.
-    return { ...generic, text: t('admin.tv.listErrors.live_selection_changed') };
-  }
-  if (error.status === 404) return { ...generic, text: t('admin.tv.listErrors.groupGone') };
-  const fields = error.problem?.errors ?? [];
-  if (fields.some((f) => f.code === 'numbers_exceed_max')) {
-    return { ...generic, text: t('admin.tv.listErrors.numbers_exceed_max') };
-  }
-  const known = fields
-    .map((f) => f.field)
-    .find((f): f is keyof typeof FIELD_TEXTS => Object.hasOwn(FIELD_TEXTS, f));
-  if (known !== undefined) return { ...generic, text: t(FIELD_TEXTS[known]) };
-  return generic;
+  // The hits changed meanwhile (live_selection_changed), a group gone, a field with a sentence.
+  return { ...generic, text: listErrorText(t, error, { notFound: 'groupGone' }) };
 }
