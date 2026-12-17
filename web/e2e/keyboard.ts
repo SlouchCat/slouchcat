@@ -46,11 +46,19 @@ export async function expectFocusOn(page: Page, locator: Locator): Promise<void>
   await expectVisibleFocus(page);
 }
 
-/** Presses Tab until `locator` has focus; fails after `max` presses. Checks the ring on the way. */
-export async function tabTo(page: Page, locator: Locator, max = 40): Promise<void> {
+/**
+ * Presses Tab (or Shift+Tab with `key`) until `locator` has focus; fails after `max` presses.
+ * Checks the ring on the way.
+ */
+export async function tabTo(
+  page: Page,
+  locator: Locator,
+  max = 40,
+  key: 'Tab' | 'Shift+Tab' = 'Tab',
+): Promise<void> {
   const seen: string[] = [];
   for (let presses = 0; presses < max; presses += 1) {
-    await page.keyboard.press('Tab');
+    await page.keyboard.press(key);
     if (await locator.evaluate((element) => element === document.activeElement)) {
       await expectVisibleFocus(page);
       return;
@@ -59,7 +67,7 @@ export async function tabTo(page: Page, locator: Locator, max = 40): Promise<voi
     seen.push(`${now.tag}:${now.name}`);
   }
   throw new Error(
-    `Tab did not reach the element within ${max} presses: ${seen.slice(0, 12).join(' | ')} ... ${seen.slice(-4).join(' | ')}`,
+    `${key} did not reach the element within ${max} presses: ${seen.slice(0, 12).join(' | ')} ... ${seen.slice(-4).join(' | ')}`,
   );
 }
 

@@ -224,12 +224,17 @@ export function ChannelDialog({
           </Notice>
         )}
         <div className={styles.groupSet}>
-          {groupsError !== undefined ? (
-            // The groups failed: no list to tick and no picker (it could not tell an existing
-            // name from a new one). The channel keeps its groups; the other fields still save.
+          {groupsError !== undefined && loaded === undefined ? (
+            // The groups failed and none are known: no list to tick and no picker (it could not
+            // tell an existing name from a new one). The channel keeps its groups; the other
+            // fields still save.
             <Notice tone="warning" title={problemMessage(t, groupsError)} />
           ) : (
             <>
+              {/* A reload failed while the groups are known: say so, keep list and picker. */}
+              {groupsError !== undefined && (
+                <Notice tone="warning" title={problemMessage(t, groupsError)} />
+              )}
               {/* The names of the channel's groups come with the groups. */}
               {loaded === undefined && listed.some((id) => newGroupName(id) === null) ? (
                 <Skeleton shape="block" />

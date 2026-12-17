@@ -581,6 +581,41 @@ const scrollYNextFrame = (page: Page) =>
       new Promise<number>((done) => requestAnimationFrame(() => done(Math.round(window.scrollY)))),
   );
 
+/** Whether `locator` stands whole in the window, below the app's header. */
+export const inWindow = (locator: Locator) =>
+  locator.evaluate((node) => {
+    const box = node.getBoundingClientRect();
+    const header = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+    return box.top >= header && box.bottom <= window.innerHeight;
+  });
+
+/**
+ * From the very end of the page with the room of a bar that went: scrolls up in steps of 24 px
+ * until the room is gone and three steps more. Each step moves the page by exactly its 24 px; a
+ * page that got shorter by more than what lay below the window would clamp the scroll position
+ * (review 4, M-1). Positions only.
+ */
+export async function scrollUpFromEnd(page: Page, what: string): Promise<void> {
+  const room = () =>
+    page.evaluate(
+      () =>
+        document
+          .querySelector<HTMLElement>('[data-bulk-dock]')
+          ?.style.getPropertyValue('--bulk-dock-room') ?? '',
+    );
+  expect(await room(), `${what}: room left at the end`).not.toBe('0px');
+  let after = 3;
+  for (let step = 0; step < 200 && after > 0; step += 1) {
+    const start = await scrollYNextFrame(page);
+    await page.evaluate(() => window.scrollBy({ top: -24, behavior: 'instant' }));
+    expect(start - (await scrollYNextFrame(page)), `${what}: step ${step + 1} from ${start}`).toBe(
+      24,
+    );
+    if ((await room()) === '0px') after -= 1;
+  }
+  expect(await room(), `${what}: the room is gone`).toBe('0px');
+}
+
 /**
  * Scrolls the page to its very end; again while the end moves away (a virtual list measures the
  * rows it draws there, taller than their estimate), until it stays there over three frames.

@@ -88,7 +88,9 @@ interface BulkDockProps {
  * as what it shows, so the last rows can scroll up above it. The room grows with the bar at once;
  * it shrinks only by what lies below the window, so the page never gets shorter under the eyes
  * (the bar going at the very end of the page moves nothing) and the room catches up when the page
- * scrolls away from its end. Without any room the dock stands out of the flow (no gap of its own).
+ * scrolls away from its end. Until it first shows something the dock stands out of the flow (no
+ * gap of its own); from then on it stays in the flow, with no room at all too, so the page never
+ * gets shorter by more than the room (review 4, M-1).
  *
  * While it shows something, its height goes into the page's scroll padding at the bottom
  * (`--bulk-bar-height` on <html>), so a focused row never hides under it (WCAG 2.2, 2.4.11);
@@ -121,7 +123,9 @@ export function BulkDock({ children, note, closeLabel, onCloseNote }: BulkDockPr
       if (next === room) return;
       room = next;
       dock.style.setProperty(ROOM_VAR, `${room}px`);
-      dock.toggleAttribute('data-room', room > 0);
+      // Once in the flow it stays there: leaving it would take the gap before it along with the
+      // room, more than what lies below the window (the page would clamp the scroll position).
+      if (room > 0) dock.setAttribute('data-room', '');
     };
     // The room follows the bar: up at once; down only by what lies below the window.
     const fit = () => {
@@ -146,16 +150,18 @@ export function BulkDock({ children, note, closeLabel, onCloseNote }: BulkDockPr
       return place.bottom > top && place.top < window.innerHeight ? target : null;
     };
     const update = () => {
-      const box = stack.getBoundingClientRect();
-      const height = Math.ceil(box.height);
+      const height = Math.ceil(stack.getBoundingClientRect().height);
       const grew = height > shown;
       shown = height;
       root.style.setProperty(HEIGHT_VAR, `${height}px`);
       if (height > room) setRoom(height);
       else fit();
       // Came or grew over the row being worked on: it comes up above the bar (the scroll padding
-      // takes the new height already).
-      if (grew && height > 0) covered(box.top)?.scrollIntoView({ block: 'nearest' });
+      // takes the new height already). Its top is read after the room put the dock into the flow,
+      // where it stands at the window's bottom (review 4, L-1).
+      if (grew && height > 0) {
+        covered(stack.getBoundingClientRect().top)?.scrollIntoView({ block: 'nearest' });
+      }
     };
     update();
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;

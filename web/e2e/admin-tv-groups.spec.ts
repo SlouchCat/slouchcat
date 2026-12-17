@@ -16,6 +16,7 @@ import {
   focusGroupRow,
   groupChannels,
   groupIdOf,
+  inWindow,
   expectRowInBand,
   focusedRowBand,
   pointAt,
@@ -24,6 +25,7 @@ import {
   removeSources,
   scrollToEnd,
   scrollToY,
+  scrollUpFromEnd,
   scrollYOf,
   settle,
   topOf,
@@ -212,16 +214,17 @@ test('order, move, rename, add, select and delete channel groups by keyboard @ke
     await expect(page.getByText(`${E2E_GROUP_COUNT} Gruppen ausgeblendet.`)).toBeVisible();
     await expect(bar).toHaveCount(0);
     // The focus goes to a hidden row in view, not up to the search (QA D2: the page jumped).
-    await expect(table.locator('tbody input[type="checkbox"]:focus')).toHaveCount(1);
+    await expect(
+      table.locator('tbody input[type="checkbox"]:not([role="switch"]):focus'),
+    ).toHaveCount(1);
     await expectVisibleFocus(page);
     await expect
       .poll(async () =>
         (await e2eGroups(owner)).filter((group) => group.hidden).map((group) => group.name),
       )
       .toHaveLength(E2E_GROUP_COUNT);
-    // «Alle … auswählen» stands before the list: back to the search, then Tab.
-    await search.focus();
-    await tabTo(page, every, 20);
+    // «Alle … auswählen» stands before the list: Shift+Tab from the row back up to it.
+    await tabTo(page, every, 20, 'Shift+Tab');
     await page.keyboard.press('Space');
     await tabTo(page, bar.getByRole('button', { name: 'Einblenden' }), 30);
     await page.keyboard.press('Enter');
@@ -230,9 +233,9 @@ test('order, move, rename, add, select and delete channel groups by keyboard @ke
       .poll(async () => (await e2eGroups(owner)).some((group) => group.hidden))
       .toBe(false);
 
-    // The bar deletes the selection after the dry run: own groups, no channels.
-    await search.focus();
-    await tabTo(page, every, 20);
+    // The bar deletes the selection after the dry run: own groups, no channels (from the row
+    // the focus stayed on, Shift+Tab back up to «Alle … auswählen»).
+    await tabTo(page, every, 20, 'Shift+Tab');
     await page.keyboard.press('Space');
     await tabTo(page, bar.getByRole('button', { name: 'Löschen …' }), 30);
     await page.keyboard.press('Enter');
@@ -448,6 +451,8 @@ test.describe('«Gruppen» with the bulk bar at the bottom', () => {
         await pointAt(page, clear);
         await expect(bar).toHaveCount(0);
         await expectSame(last, before, 'end, the bar goes');
+        // Up from the end the room goes out of sight; nothing in the window moves.
+        await scrollUpFromEnd(page, 'up from the end');
       } finally {
         await removeSources(owner);
       }
@@ -542,34 +547,85 @@ test.describe('«Gruppen» with the bulk bar at the bottom', () => {
       page,
       owner,
     }) => {
-      try {
-        const { box, row, bar } = await openGroups(page, owner, width, height);
-        await scrollToY(row('20'), Math.round(height * 0.4));
-        await settle(page);
+      await actDeep(page, owner, width, height, 'pointer');
+    });
+  }
+
+  // The same by keyboard (review 4, L-6): Space on the two rows, Tab into the bar, Enter.
+  test('a bulk action by keyboard deep in the list leaves the page where it was @keyboard', async ({
+    page,
+    owner,
+  }) => {
+    await actDeep(page, owner, 1440, 900, 'keyboard');
+  });
+
+  /**
+   * «Einblenden» on rows 20 and 21 with row 20 at 40 % of the window. The page does not jump: the
+   * acted row moves by exactly what the tab list moves, the status line of the page coming above
+   * the tabs (not built, put to Marco), nothing else (review 4, L-7). Measured just before the
+   * action: by keyboard the way to the bar passes «Sender ordnen», whose focus scrolls the page.
+   */
+  async function actDeep(
+    page: Page,
+    owner: APIRequestContext,
+    width: number,
+    height: number,
+    by: 'pointer' | 'keyboard',
+  ) {
+    try {
+      const { box, row, bar } = await openGroups(page, owner, width, height);
+      await scrollToY(row('20'), Math.round(height * 0.4));
+      await settle(page);
+      if (by === 'pointer') {
         await pressBox(box('20'));
         await pressBox(box('21'));
-        await expect(bar).toBeVisible();
-        const place = await row('20').getAttribute('data-place');
-        const rowHeight = (await row('20').boundingBox())?.height ?? 0;
-        const before = await scrollYOf(page);
-        const show = bar.getByRole('button', { name: 'Einblenden', exact: true });
-        if (await show.isVisible()) await pointAt(page, show);
-        else {
-          await bar.getByRole('combobox', { name: 'Aktion' }).selectOption('show');
-          await pointAt(page, bar.getByRole('button', { name: 'Ausführen' }));
-        }
-        await expect(page.getByText(/^2 Gruppen eingeblendet\.$/)).toBeVisible();
-        await expect(bar).toHaveCount(0);
-        await expect.poll(async () => (await focusedRowBand(page))?.place).toBe(place);
-        await settle(page);
-        expect
-          .soft(Math.abs((await scrollYOf(page)) - before), 'the page stays (within a row)')
-          .toBeLessThanOrEqual(rowHeight);
-        await expectRowInBand(page, 'the focus after the action');
-      } finally {
-        await removeSources(owner);
+      } else {
+        await box('20').focus();
+        await page.keyboard.press('Space');
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Space');
       }
-    });
+      await expect(bar).toBeVisible();
+      const place = await row('20').getAttribute('data-place');
+      const tabs = page.getByRole('tablist').first();
+      const show = bar.getByRole('button', { name: 'Einblenden', exact: true });
+      if (by === 'keyboard') await tabTo(page, show, 30);
+      const top = await topOf(row('20'));
+      const tabsTop = await topOf(tabs);
+      const scrollTop = await scrollYOf(page);
+      const inView = await inWindow(row('20'));
+      if (by === 'keyboard') {
+        await page.keyboard.press('Enter');
+      } else if (await show.isVisible()) await pointAt(page, show);
+      else {
+        await bar.getByRole('combobox', { name: 'Aktion' }).selectOption('show');
+        await pointAt(page, bar.getByRole('button', { name: 'Ausführen' }));
+      }
+      await expect(page.getByText(/^2 Gruppen eingeblendet\.$/)).toBeVisible();
+      await expect(bar).toHaveCount(0);
+      if (inView) await expect.poll(async () => (await focusedRowBand(page))?.place).toBe(place);
+      await settle(page);
+      // In the document the row moves as the tabs do (the line above them, nothing else), and the
+      // page scrolls not at all, or by that line when the browser anchors the rows.
+      const scrolled = (await scrollYOf(page)) - scrollTop;
+      const line = (await topOf(tabs)) - tabsTop + scrolled;
+      expect
+        .soft(
+          Math.abs((await topOf(row('20'))) - top + scrolled - line),
+          'the acted row moves as the tabs do (rounding: 1 px)',
+        )
+        .toBeLessThanOrEqual(1);
+      expect
+        .soft(
+          [0, line].some((value) => Math.abs(scrolled - value) <= 1),
+          `the page stays: scrolled ${scrolled}, line ${line}`,
+        )
+        .toBe(true);
+      await expectRowInBand(page, 'the focus after the action');
+      if (by === 'keyboard') await expectVisibleFocus(page);
+    } finally {
+      await removeSources(owner);
+    }
   }
 });
 

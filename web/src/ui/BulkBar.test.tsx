@@ -193,20 +193,65 @@ describe('BulkDock', () => {
     window.dispatchEvent(new Event('scroll'));
     expect(room()).toBe('90px');
 
-    // The bar goes while the end is in view: the room stays; later it goes too, and the dock
-    // leaves the flow.
+    // The bar goes while the end is in view: the room stays; scrolled up step by step it goes
+    // only by what lies below the window, and at 0 the dock stays in the flow, so the gap before
+    // it does not go too (review 4, M-1: the page would clamp the scroll position).
     height = 0;
     rerender(<BulkDock />);
     pageAt(3090, 3090 - 768);
     resize();
     expect(dock).not.toHaveAttribute('data-bulk-cover');
     expect(room()).toBe('90px');
-    pageAt(3090, 0);
+    pageAt(3090, 3090 - 768 - 40);
+    window.dispatchEvent(new Event('scroll'));
+    expect(room()).toBe('50px');
+    pageAt(3050, 3050 - 768 - 50);
     window.dispatchEvent(new Event('scroll'));
     expect(room()).toBe('0px');
-    expect(dock).not.toHaveAttribute('data-room');
+    expect(dock).toHaveAttribute('data-room');
     unmount();
     expect(root.style.getPropertyValue('--bulk-bar-height')).toBe('');
+    box.mockRestore();
+  });
+
+  it('reads where the bar stands after it took its room, not before (review 4, L-1)', () => {
+    const reveal = vi.fn();
+    HTMLElement.prototype.scrollIntoView = reveal;
+    // Out of the flow (no room yet) the stack would lie below the window, as under a positioned
+    // ancestor; in the flow it stands at the window's bottom, over the row.
+    let height = 0;
+    const box = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.tagName === 'TR') return new DOMRect(0, 700, 400, 60);
+        const dock = this.closest('[data-bulk-dock]');
+        const top = dock?.hasAttribute('data-room') ? 768 - height : 2000;
+        return new DOMRect(0, top, 400, height);
+      });
+    function Page({ chosen }: { chosen: boolean }) {
+      return (
+        <>
+          <table>
+            <tbody>
+              <tr>
+                <td>
+                  <input type="checkbox" aria-label="Eins auswählen" />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <BulkDock>{chosen && <BulkBar {...base} onAction={() => undefined} />}</BulkDock>
+        </>
+      );
+    }
+    const { rerender } = render(<Page chosen={false} />);
+    const row = screen.getByRole('checkbox', { name: 'Eins auswählen' });
+    row.focus();
+    height = 90;
+    rerender(<Page chosen />);
+    resize();
+    expect(reveal).toHaveBeenCalledOnce();
+    expect(reveal.mock.contexts[0]).toBe(row.closest('tr'));
     box.mockRestore();
   });
 

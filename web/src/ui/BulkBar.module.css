@@ -13,7 +13,8 @@
   pointer-events: none;
 }
 
-/* No room yet (nothing shown on this page so far): out of the flow, no gap at the column's end. */
+/* No room yet (nothing shown on this page so far): out of the flow, no gap at the column's end.
+   Once the bar came the dock stays in the flow (BulkDock keeps the attribute). */
 .dock:not([data-room]) {
   position: absolute;
 }

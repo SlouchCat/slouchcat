@@ -157,7 +157,9 @@ function moveBetweenRows(event: KeyboardEvent) {
   if (isSpacer(next)) return;
   // The list's first or last row: the focus stays and the page stays too. The browser would
   // scroll the page by a line per press and carry the focused row under a bar or the header
-  // (QA D8: five presses in Firefox moved the first row of «Gruppen» under the bulk bar).
+  // (QA D8: five presses in Firefox moved the first row of «Gruppen» under the bulk bar). The
+  // price, on purpose: ↓ at the last row no longer scrolls on to what follows the table; Page
+  // down, Space on the page and Tab still do (review 4, L-2).
   if (!(next instanceof HTMLTableRowElement)) {
     event.preventDefault();
     return;
@@ -195,10 +197,19 @@ function watchModality() {
   );
 }
 
-/** Whether an element between `node` and the page scrolls (a dialog, a pane): it scrolls there. */
+/**
+ * Whether an element between the table and the page scrolls (a dialog, a pane): the row scrolls
+ * there. The table's own frame is left out: its `overflow-x: auto` computes `overflow-y` to
+ * `auto` as well, and a pixel of vertical overflow would switch the header margin off (review 4,
+ * L-5).
+ */
 function scrollsInside(node: Element): boolean {
+  const table = node.closest('table');
+  const frameClass = styles.frame;
+  const frame =
+    frameClass && table?.parentElement?.classList.contains(frameClass) ? table.parentElement : null;
   for (
-    let element = node.parentElement;
+    let element = (frame ?? table ?? node).parentElement;
     element && element !== document.body && element !== document.documentElement;
     element = element.parentElement
   ) {
