@@ -52,13 +52,14 @@ func (s *Service) ListEpg(ctx context.Context) (model.LiveEpgOverview, error) {
 		src.Progress, _ = s.guideProg.progress(r.ID) // nil unless it downloads with a known size
 		out.Sources = append(out.Sources, src)
 	}
-	chans, err := q.ListLiveEpgMappings(ctx)
+	// The counters count the channels the page «Sender» shows, missing ones too, by the same guideWay
+	// as the filter «Programmdaten» there, so the tiles add up to its counts.
+	chans, err := q.ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{})
 	if err != nil {
-		return model.LiveEpgOverview{}, fmt.Errorf("live: list mappings: %w", err)
+		return model.LiveEpgOverview{}, fmt.Errorf("live: list channels: %w", err)
 	}
 	sug := s.suggest.Load()
 	now := s.now().UnixMilli()
-	numbers := s.numbers(ctx)
 	loading := len(loads) > 0
 	for _, c := range chans {
 		switch guideWay(c.EpgMode, c.EpgSourceID.Valid, sug != nil && len((*sug)[c.ID]) > 0, loading) {
@@ -80,7 +81,7 @@ func (s *Service) ListEpg(ctx context.Context) (model.LiveEpgOverview, error) {
 			if c.OwnName.Valid {
 				name = c.OwnName.String
 			}
-			item := model.LiveEpgSuggestion{ChannelID: c.ID, ChannelName: name, Number: numbers[c.ID]}
+			item := model.LiveEpgSuggestion{ChannelID: c.ID, ChannelName: name, Number: int(c.Number.Int64)}
 			for _, cand := range (*sug)[c.ID] {
 				lc := model.LiveEpgCandidate{EpgSourceID: cand.SourceID, EpgChannelID: cand.EpgID, Name: cand.Name}
 				p, err := q.GetLiveEpgNow(ctx, liveq.GetLiveEpgNowParams{SourceID: cand.SourceID, EpgChannelID: cand.EpgID, Now: now})
@@ -97,19 +98,6 @@ func (s *Service) ListEpg(ctx context.Context) (model.LiveEpgOverview, error) {
 		}
 	}
 	return out, nil
-}
-
-// numbers returns the channel numbers of the administration by id.
-func (s *Service) numbers(ctx context.Context) map[int64]int {
-	rows, err := liveq.New(s.db.Read).ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{})
-	out := make(map[int64]int, len(rows))
-	if err != nil {
-		return out
-	}
-	for _, r := range rows {
-		out[r.ID] = int(r.Number.Int64)
-	}
-	return out
 }
 
 // SetChannelEpg answers setLiveChannelEpg: a programme channel of a programme source, or both
