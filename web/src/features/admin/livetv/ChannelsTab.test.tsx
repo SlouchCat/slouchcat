@@ -82,6 +82,25 @@ const searchPage =
     });
   };
 
+/**
+ * The search with `withinIds`: page 0 names the asked ids that are hits of the request's filter,
+ * in the order asked (`withinMatching`).
+ */
+const searchWithin =
+  (hitsOf: (filter?: LiveAdminChannelFilter) => readonly LiveAdminChannel[]) => (call: Call) => {
+    const body = call.body as { filter?: LiveAdminChannelFilter; withinIds?: number[] };
+    const hits = hitsOf(body.filter);
+    const ids = new Set(hits.map((c) => c.id));
+    return searchPage(
+      hits,
+      body.withinIds ? { withinMatching: body.withinIds.filter((id) => ids.has(id)) } : {},
+    )(call);
+  };
+
+/** Page 0 of a search answers; the other pages stay on their way. */
+const firstPageOnly = (answer: (call: Call) => Response) => (call: Call) =>
+  (call.body as { offset?: number }).offset ? new Promise<Response>(() => {}) : answer(call);
+
 const routes = (extra: Routes = {}): Routes => ({
   ...signedIn,
   'GET /admin/live/sources': () => json({ sources }),
@@ -107,6 +126,18 @@ const rowOf = (name: string) =>
     .getAllByRole('rowheader')
     .find((header) => header.querySelector('span span span')?.textContent === name)!
     .closest('tr')!;
+
+// The limit of single ids, made small for one test (5000 in the product).
+const limit = vi.hoisted(() => ({ max: 5000 }));
+vi.mock('@/lib/selection', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/lib/selection')>();
+  return {
+    ...original,
+    get SELECTION_IDS_MAX() {
+      return limit.max;
+    },
+  };
+});
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -276,34 +307,143 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     expect(within(bar).getByText('1 ausgewählt')).toBeVisible();
   });
 
-  it('keeps what still matches after a search and says how many fell out', async () => {
+  it('keeps what still matches after a search, from the one request of the list', async () => {
     const hitsOf = (filter?: LiveAdminChannelFilter) =>
       filter?.q === 'hd' ? channels.filter((c) => c.name.endsWith('HD')) : channels;
-    const { calls } = mockApi(
-      routes({
-        'POST /admin/live/channels/search': (call) =>
-          searchPage(hitsOf((call.body as { filter?: LiveAdminChannelFilter }).filter))(call),
-        'PATCH /admin/live/channels': (call) => {
-          const body = call.body as LiveChannelsUpdate;
-          const hits = hitsOf(body.selection?.filter).map((c) => c.id);
-          const except = new Set(body.selection?.exceptIds ?? []);
-          return json({ updated: hits.filter((id) => !except.has(id)).length });
-        },
-      }),
-    );
+    const { calls } = mockApi(routes({ 'POST /admin/live/channels/search': searchWithin(hitsOf) }));
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('checkbox', { name: 'Zwei auswählen' }));
     await user.click(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' }));
     await user.type(screen.getByRole('searchbox', { name: /^Suchen/ }), 'hd');
+    const line =
+      '1 ausgewählter Sender passt nicht zum neuen Filter und ist abgewählt; 1 bleibt ausgewählt.';
+    expect(await screen.findByText(line)).toBeVisible();
+    // Said politely, in the bar's status.
+    const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
+    expect(within(bar).getByRole('status')).toHaveTextContent(line);
+    expect(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' })).toBeChecked();
+    expect(within(bar).getByText('1 ausgewählt')).toBeVisible();
+    // No dry run and no second request: page 0 of the new filter carried the chosen ids.
+    expect(patches(calls)).toEqual([]);
+    const searches = calls.filter(
+      (call) => (call.body as { filter?: LiveAdminChannelFilter } | null)?.filter?.q === 'hd',
+    );
+    expect(searches.map((call) => (call.body as { withinIds?: number[] }).withinIds)).toEqual([
+      [12, 13],
+    ]);
+  });
+
+  it('keeps «all hits» through a narrowing filter, with its exceptions and the right count', async () => {
+    const many = Array.from({ length: 150 }, (_, i) =>
+      channel({
+        id: 100 + i,
+        name: `Kanal ${i}${i % 10 === 0 ? ' HD' : ''}`,
+        sourceName: `Kanal ${i}`,
+        number: i + 1,
+      }),
+    );
+    const hitsOf = (filter?: LiveAdminChannelFilter) =>
+      filter?.q === 'hd' ? many.filter((c) => c.name.endsWith('HD')) : many;
+    const { calls } = mockApi(
+      routes({
+        // Only page 0 arrives: not every hit is loaded, so the bar offers all hits.
+        'POST /admin/live/channels/search': firstPageOnly(searchWithin(hitsOf)),
+        'PATCH /admin/live/channels': () => json({ updated: 14 }),
+      }),
+    );
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await screen.findByText('150 Sender');
+    await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
+    await user.click(await screen.findByRole('button', { name: 'Alle 150 Treffer auswählen' }));
+    // Two taken out by hand: «Kanal 60 HD» (still a hit after the search) and «Kanal 61» (not).
+    await user.click(screen.getByRole('checkbox', { name: 'Kanal 60 HD auswählen' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Kanal 61 auswählen' }));
+    const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
+    expect(within(bar).getByText('148 ausgewählt')).toBeVisible();
+    await user.type(screen.getByRole('searchbox', { name: /^Suchen/ }), 'hd');
+    // 15 hits without the one exception that is still a hit: 14; 148 - 14 fell out.
     expect(
-      await screen.findByText(
-        '1 ausgewählter Sender passt nicht zum neuen Filter und ist abgewählt; 1 bleibt ausgewählt.',
+      await within(bar).findByText(
+        '134 ausgewählte Sender passen nicht zum neuen Filter und sind abgewählt; 14 bleiben ausgewählt.',
       ),
     ).toBeVisible();
-    // Only dry runs: nothing changed on the server.
-    expect(patches(calls).every((body) => body.dryRun === true)).toBe(true);
-    expect(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' })).toBeChecked();
+    expect(within(bar).getByText('14 ausgewählt')).toBeVisible();
+    expect(within(bar).getByText('Alle Treffer dieses Filters, ohne 1 abgewählten.')).toBeVisible();
+    await user.click(within(bar).getByRole('button', { name: 'Bereithalten' }));
+    await screen.findByText('14 Sender werden bereitgehalten.');
+    expect(patches(calls)).toEqual([
+      { selection: { filter: { q: 'hd' }, exceptIds: [160], expected: 14 }, keepWarm: true },
+    ]);
+  });
+
+  it('lifts «all hits» when the filter widens, and says so', async () => {
+    const many = Array.from({ length: 150 }, (_, i) =>
+      channel({ id: 100 + i, name: `Kanal ${i}`, sourceName: `Kanal ${i}`, number: i + 1 }),
+    );
+    const { calls } = mockApi(
+      routes({ 'POST /admin/live/channels/search': firstPageOnly(searchWithin(() => many)) }),
+    );
+    renderApp('/admin/tv?tab=sender&q=kanal');
+    const user = userEvent.setup();
+    await screen.findByText('150 Sender');
+    await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
+    await user.click(await screen.findByRole('button', { name: 'Alle 150 Treffer auswählen' }));
+    const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
+    // The search replaced: the old hits cannot be named any more.
+    await user.click(screen.getByRole('button', { name: 'Suche «kanal» entfernen' }));
+    const line = 'Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben.';
+    expect(await within(bar).findByRole('status')).toHaveTextContent(line);
+    expect(within(bar).getByText('0 ausgewählt')).toBeVisible();
+    expect(within(bar).getByRole('button', { name: 'Einschalten' })).toBeDisabled();
+    // Nothing was asked about rows nobody checked.
+    expect(calls.some((call) => (call.body as { withinIds?: number[] } | null)?.withinIds)).toBe(
+      false,
+    );
+  });
+
+  it('stops at the limit of single ids, says why and offers all hits', async () => {
+    // The limit made small: three loaded rows go past it.
+    limit.max = 2;
+    try {
+      mockApi(routes());
+      renderApp('/admin/tv?tab=sender');
+      const user = userEvent.setup();
+      await screen.findByRole('table', { name: 'Sender im Angebot' });
+      await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
+      const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
+      expect(within(bar).getByText('2 ausgewählt')).toBeVisible();
+      expect(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' })).not.toBeChecked();
+      expect(within(bar).getByRole('status')).toHaveTextContent(
+        'Einzeln lassen sich höchstens 2 Sender auswählen. Für mehr: «Alle 3 Treffer auswählen».',
+      );
+      // One more by hand is not taken either.
+      await user.click(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' }));
+      expect(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' })).not.toBeChecked();
+      await user.click(within(bar).getByRole('button', { name: 'Alle 3 Treffer auswählen' }));
+      expect(within(bar).getByText('3 ausgewählt')).toBeVisible();
+      expect(within(bar).getByRole('status')).toBeEmptyDOMElement();
+    } finally {
+      limit.max = 5000;
+    }
+  });
+
+  it('names the limit when the server refuses too many ids', async () => {
+    mockApi(
+      routes({
+        'PATCH /admin/live/channels': () =>
+          problem(422, 'validation_failed', { errors: [{ field: 'ids', code: 'too_long' }] }),
+      }),
+    );
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('checkbox', { name: 'Zwei auswählen' }));
+    await user.click(screen.getByRole('button', { name: 'Einschalten' }));
+    const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
+    expect(await within(bar).findByRole('alert')).toHaveTextContent(
+      /Einzeln lassen sich höchstens 5.000 Sender auswählen\./,
+    );
   });
 
   it('narrows by a facet and a search; the chips undo them', async () => {
@@ -447,6 +587,14 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
       name: '4 Sender mit «zwei» bei «Anbieter Süd»',
     });
     expect(link).toHaveAttribute('href', '/admin/tv/sources/2?q=zwei');
+    // The links stand where the sentence puts them (one text with a place for them).
+    expect(link.closest('p')).toHaveTextContent(
+      'Nicht im Angebot, aber in der Senderliste: 4 Sender mit «zwei» bei «Anbieter Süd»',
+    );
+    // A new render keeps the link (its focus would go with it otherwise).
+    const kept = screen.getByRole('link', { name: '4 Sender mit «zwei» bei «Anbieter Süd»' });
+    await user.click(screen.getByRole('checkbox', { name: 'Zwei auswählen' }));
+    expect(kept.isConnected).toBe(true);
   });
 
   it('edits name, number and groups; the facts of the source stand on top', async () => {

@@ -490,18 +490,54 @@ export const fetchLiveSourceList = (
 
 // --- Package 14.6 «Sender» (appended; the page lists the offer in windows, never whole) ---
 
+/** Ids page 0 of the list checks against its filter (`withinIds`), under a key of their own. */
+export interface WithinIds {
+  /**
+   * Stands in the list's key for the ids (one per filter change; the ids stay out of the key), so
+   * page 0 is read anew for the change even without ids.
+   */
+  token: number;
+  /** Sent as `withinIds` when there are any. */
+  ids: readonly number[];
+  /** Gets each page 0 read under this token as it arrives (a cancelled read never arrives). */
+  onAnswer?: (page: LiveAdminChannelPage) => void;
+}
+
 /**
  * The channels of the offer for a search as a windowed list (`usePagedList`): page 0 carries the
  * hit count, the count in the offer, the counts per facet value and, with a search text, the
- * entries outside the offer per source.
+ * entries outside the offer per source. With `within`, page 0 also names which of those ids
+ * match the filter (`withinMatching`): the chosen channels after a filter change, in the same
+ * request as the rows and the counts, cancelled with it through its signal.
  */
 export const adminChannelsSource = (
   filter: LiveAdminChannelFilter,
   sort: LiveAdminChannelSort,
+  within?: WithinIds,
 ) => ({
-  key: [...liveTvKeys.all, 'channels', 'search', filter, sort] as const,
-  fetch: (offset: number, limit: number, signal: AbortSignal) =>
-    searchLiveAdminChannels({ filter, sort, offset, limit }, signal),
+  key: [
+    ...liveTvKeys.all,
+    'channels',
+    'search',
+    filter,
+    sort,
+    ...(within ? [{ within: within.token }] : []),
+  ] as const,
+  fetch: async (offset: number, limit: number, signal: AbortSignal) => {
+    const first = within !== undefined && offset === 0;
+    const page = await searchLiveAdminChannels(
+      {
+        filter,
+        sort,
+        offset,
+        limit,
+        ...(first && within.ids.length > 0 ? { withinIds: [...within.ids] } : {}),
+      },
+      signal,
+    );
+    if (first) within.onAnswer?.(page);
+    return page;
+  },
   items: (page: LiveAdminChannelPage) => page.channels,
   total: (page: LiveAdminChannelPage) => page.matching,
   id: (channel: LiveAdminChannel) => channel.id,

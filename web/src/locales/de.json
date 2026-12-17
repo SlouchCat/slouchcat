@@ -8092,7 +8092,8 @@
         "add": "Sender hinzufügen …",
         "columns": {
           "number": "Nr.",
-          "guide": "Programmdaten"
+          "guide": "Programmdaten",
+          "groupsEmpty": "–"
         },
         "table": "Sender im Angebot",
         "selectAllHits": "Alle Treffer auswählen ({{count, number}})",
@@ -8111,7 +8112,7 @@
           "toSources": "Zu den Quellen",
           "filtered": "Kein Sender passt zu den Filtern."
         },
-        "listHint": "Nicht im Angebot, aber in der Senderliste: {{links}}",
+        "listHint": "Nicht im Angebot, aber in der Senderliste: <links/>",
         "listHintItem_one": "{{count, number}} Sender mit «{{query}}» bei «{{source}}»",
         "listHintItem_other": "{{count, number}} Sender mit «{{query}}» bei «{{source}}»",
         "cleanup": {
@@ -8133,7 +8134,11 @@
           "allSaid": "Alle {{count, number}} Treffer sind ausgewählt.",
           "clearedSaid": "Auswahl aufgehoben.",
           "count_one": "{{count, number}} ausgewählt",
-          "count_other": "{{count, number}} ausgewählt"
+          "count_other": "{{count, number}} ausgewählt",
+          "lifted": "Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben.",
+          "idLimit": "Einzeln lassen sich höchstens {{max, number}} Sender auswählen. Für mehr: «{{allHits}}».",
+          "idLimitOnly": "Einzeln lassen sich höchstens {{max, number}} Sender auswählen.",
+          "exceptLimit": "Einzeln abwählen lassen sich höchstens {{max, number}} Sender."
         },
         "bulk": {
           "label": "Aktionen für die Auswahl",

@@ -927,6 +927,10 @@
         },
         "channelDialog": {
           "noGroup": "In keiner Gruppe: nur in „Alle“."
+        },
+        "selection": {
+          "lifted": "Die Auswahl „alle Treffer“ galt für den vorherigen Filter und ist aufgehoben.",
+          "idLimit": "Einzeln lassen sich höchstens {{max, number}} Sender auswählen. Für mehr: „{{allHits}}“."
         }
       },
       "groupList": {

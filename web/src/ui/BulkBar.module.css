@@ -90,6 +90,11 @@
   font-size: var(--sc-font-size-sm);
 }
 
+/* Without a line the status stays in place for screen readers but takes no row of the bar. */
+.info:empty {
+  position: absolute;
+}
+
 .info > :first-child {
   flex: none;
   margin-top: 2px;

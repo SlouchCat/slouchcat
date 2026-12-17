@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   allLoadedSelected,
+  capSelection,
   clearSelection,
   emptySelection,
-  exceedsIdLimit,
   headState,
   isSelected,
   keepMatching,
+  keepWithin,
   offersAllHits,
   SELECTION_IDS_MAX,
   selectAllHits,
@@ -15,6 +16,7 @@ import {
   selectLoaded,
   selectRange,
   toggleRow,
+  withoutAnchor,
   type Selection,
 } from './selection';
 
@@ -147,13 +149,73 @@ describe('after a filter change', () => {
 });
 
 describe('id limit', () => {
-  it('knows when a list of ids is too long for one request', () => {
-    const many = selectLoaded(
-      emptySelection<number>(),
-      Array.from({ length: SELECTION_IDS_MAX + 1 }, (_, i) => i),
+  const range = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => from + i);
+
+  it('stops adding ids at the limit of one request, keeping the ones chosen before', () => {
+    const before = selectLoaded(emptySelection<number>(), range(1, SELECTION_IDS_MAX - 2));
+    const { selection, capped } = capSelection(
+      before,
+      selectLoaded(before, range(1, SELECTION_IDS_MAX + 10)),
     );
-    expect(exceedsIdLimit(many)).toBe(true);
-    expect(exceedsIdLimit(selectAllHits<number>())).toBe(false);
-    expect(exceedsIdLimit(toggleRow(emptySelection<number>(), 1, 0))).toBe(false);
+    expect(capped).toBe(true);
+    expect(selectedCount(selection, 0)).toBe(SELECTION_IDS_MAX);
+    expect(isSelected(selection, SELECTION_IDS_MAX - 2)).toBe(true);
+    // The first new ones fill the room, in the order the change added them.
+    expect(isSelected(selection, SELECTION_IDS_MAX)).toBe(true);
+    expect(isSelected(selection, SELECTION_IDS_MAX + 1)).toBe(false);
+  });
+
+  it('holds the exceptions of «all hits» to the same limit', () => {
+    const all = selectAllHits<number>();
+    let out = all;
+    for (const id of range(1, 3)) out = toggleRow(out, id, id, false);
+    const { selection, capped } = capSelection(all, out, 2);
+    expect(capped).toBe(true);
+    expect(selection).toMatchObject({ mode: 'filter', except: new Set([1, 2]) });
+  });
+
+  it('leaves a change within the limit and a change of form alone', () => {
+    const one = toggleRow(emptySelection<number>(), 1, 0);
+    expect(capSelection(emptySelection<number>(), one, 1)).toEqual({
+      selection: one,
+      capped: false,
+    });
+    const all = selectAllHits<number>();
+    expect(capSelection(one, all, 0)).toEqual({ selection: all, capped: false });
+  });
+});
+
+describe('the answer to a filter change', () => {
+  it('keeps the chosen ids that match and drops the others', () => {
+    const chosen = selectLoaded(emptySelection<number>(), [1, 2, 3]);
+    const next = keepWithin(chosen, 'ids', [1, 2, 3], new Set([2]), new Set());
+    expect(next).toEqual({ mode: 'ids', ids: new Set([2]), anchor: null });
+  });
+
+  it('lets a row changed by hand after the request win', () => {
+    // Asked for 1, 2, 3; meanwhile 1 was dropped and 3 dropped and chosen again, 9 chosen.
+    let chosen = selectLoaded(emptySelection<number>(), [1, 2, 3]);
+    chosen = toggleRow(toggleRow(toggleRow(chosen, 1, 0, false), 3, 2, false), 3, 2, true);
+    chosen = toggleRow(chosen, 9, 8, true);
+    const next = keepWithin(chosen, 'ids', [1, 2, 3], new Set([1]), new Set([1, 3]));
+    expect(next).toMatchObject({ mode: 'ids', ids: new Set([3, 9]) });
+  });
+
+  it('keeps the exceptions of «all hits» that are still hits', () => {
+    const all = toggleRow(toggleRow(selectAllHits<number>(), 4, 0, false), 5, 1, false);
+    const next = keepWithin(all, 'filter', [4, 5], new Set([5]), new Set());
+    expect(next).toEqual({ mode: 'filter', except: new Set([5]), anchor: null });
+  });
+
+  it('leaves a selection alone that changed its form meanwhile', () => {
+    const all = selectAllHits<number>();
+    expect(keepWithin(all, 'ids', [1], new Set(), new Set())).toBe(all);
+  });
+
+  it('forgets the anchor of a range', () => {
+    const one = toggleRow(emptySelection<number>(), 1, 4);
+    expect(withoutAnchor(one).anchor).toBeNull();
+    expect(withoutAnchor(emptySelection<number>())).toEqual(emptySelection<number>());
   });
 });

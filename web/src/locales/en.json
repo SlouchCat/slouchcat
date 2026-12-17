@@ -8092,7 +8092,8 @@
         "add": "Add channels …",
         "columns": {
           "number": "No.",
-          "guide": "Programme data"
+          "guide": "Programme data",
+          "groupsEmpty": "–"
         },
         "table": "Channels in the offer",
         "selectAllHits": "Select all matches ({{count, number}})",
@@ -8111,7 +8112,7 @@
           "toSources": "To the sources",
           "filtered": "No channel matches the filters."
         },
-        "listHint": "Not in the offer, but in the channel list: {{links}}",
+        "listHint": "Not in the offer, but in the channel list: <links/>",
         "listHintItem_one": "{{count, number}} channel with \"{{query}}\" at \"{{source}}\"",
         "listHintItem_other": "{{count, number}} channels with \"{{query}}\" at \"{{source}}\"",
         "cleanup": {
@@ -8133,7 +8134,11 @@
           "allSaid": "All {{count, number}} matches are selected.",
           "clearedSaid": "Selection cleared.",
           "count_one": "{{count, number}} selected",
-          "count_other": "{{count, number}} selected"
+          "count_other": "{{count, number}} selected",
+          "lifted": "The selection \"all matches\" applied to the previous filter and has been lifted.",
+          "idLimit": "At most {{max, number}} channels can be selected one by one. For more: \"{{allHits}}\".",
+          "idLimitOnly": "At most {{max, number}} channels can be selected one by one.",
+          "exceptLimit": "At most {{max, number}} channels can be deselected one by one."
         },
         "bulk": {
           "label": "Actions for the selection",

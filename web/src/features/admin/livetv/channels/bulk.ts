@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { isApiError } from '@/api/client';
 import { problemExtension } from '@/api/errors';
-import { selectionRequest, type Selection } from '@/lib/selection';
+import { SELECTION_IDS_MAX, selectionRequest, type Selection } from '@/lib/selection';
 import { listErrorText } from '../listErrors';
 import type { LiveAdminChannelFilter, LiveChannelsUpdate, LiveSource } from '../queries';
 
@@ -71,6 +71,13 @@ export function bulkRefusal(t: TFunction, error: unknown, sources: readonly Live
         source,
         slots: t('admin.tv.channelList.keepWarmRefused.slots', { count: slots }),
       }),
+    };
+  }
+  // More ids than one request takes (the page stops at the limit; a guard all the same).
+  if (error.problem?.errors?.some((field) => field.field === 'ids' && field.code === 'too_long')) {
+    return {
+      ...generic,
+      text: t('admin.tv.channelList.selection.idLimitOnly', { max: SELECTION_IDS_MAX }),
     };
   }
   // The hits changed meanwhile (live_selection_changed), a group gone, a field with a sentence.
