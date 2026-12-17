@@ -139,7 +139,6 @@ export const updateLiveChannel = (
 
 export type LiveChannelsUpdate = components['schemas']['LiveChannelsUpdate'];
 export type LiveChannelsUpdated = components['schemas']['LiveChannelsUpdated'];
-export type LiveChannelSelection = components['schemas']['LiveChannelSelection'];
 export type LiveNumberPlan = components['schemas']['LiveNumberPlan'];
 export type LiveRemovalFacts = components['schemas']['LiveRemovalFacts'];
 
@@ -406,10 +405,6 @@ export type LiveGroupUpdate = components['schemas']['LiveGroupUpdate'];
 export const updateLiveGroup = (groupId: number, body: LiveGroupUpdate): Promise<LiveAdminGroup> =>
   request(api.PATCH('/admin/live/groups/{groupId}', { params: { path: { groupId } }, body }));
 
-/** Deletes a group; its channels stay. */
-export const deleteLiveGroup = (groupId: number) =>
-  request(api.DELETE('/admin/live/groups/{groupId}', { params: { path: { groupId } } }));
-
 export type LiveGroupsDeleted = components['schemas']['LiveGroupsDeleted'];
 
 /** Hides or shows several groups at once (`updateLiveGroups`); unknown ids are left out. */
@@ -431,10 +426,6 @@ export const moveLiveGroup = (groupId: number, position: number) =>
       body: { position },
     }),
   );
-
-/** The complete new order of the groups. */
-export const setLiveGroupOrder = (groupIds: number[]) =>
-  request(api.PUT('/admin/live/groups/order', { body: { groupIds } }));
 
 // Arranging the channels of a group (concept 31 package 12, D8): the channels of a group in the
 // order of the administration, and one call that puts channels in front of another one of the
@@ -464,12 +455,9 @@ export const placeLiveGroupChannels = (groupId: number, body: LiveGroupPlace) =>
 // Package 14.5 (web: sources and channel list): the schema types the pages of the channel list name.
 export type LiveSyncPart = components['schemas']['LiveSyncPart'];
 export type LiveListSummary = components['schemas']['LiveListSummary'];
-export type LiveListApplyGroup = components['schemas']['LiveListApplyGroup'];
 export type LiveListGroupMode = components['schemas']['LiveListGroupMode'];
 export type LiveListGroupFilter = components['schemas']['LiveListGroupFilter'];
 export type LiveListFacets = components['schemas']['LiveListFacets'];
-export type LiveSourceOffer = components['schemas']['LiveSourceOffer'];
-export type LiveQuality = components['schemas']['LiveQuality'];
 
 /** One page of the groups of a channel list as the steps have them, for a paged list. */
 export const fetchLiveSourceGroups = (
