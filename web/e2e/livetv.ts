@@ -684,12 +684,13 @@ export async function expectBarStaysOnFocus(page: Page, bar: Locator, what: stri
  */
 export async function expectResultAtBottom(
   page: Page,
-  text: RegExp,
+  text: RegExp | string,
   row: Locator,
   measured: { top: number; scrollY: number },
   close: { reach?: (button: Locator) => Promise<void>; press: (button: Locator) => Promise<void> },
 ): Promise<void> {
-  const status = page.locator('[data-bulk-dock] p[role="status"]');
+  // The dock's own line (the bar has a status of its own further in).
+  const status = page.locator('[data-bulk-dock] > div > div > p[role="status"]');
   await expect(status).toHaveText(text);
   await expect(status).toBeInViewport();
   const box = await status.boundingBox();
@@ -702,9 +703,15 @@ export async function expectResultAtBottom(
   await expectInPlace(page, row, measured, 'as the line comes');
 
   const button = page.locator('[data-bulk-dock]').getByRole('button', { name: 'Schliessen' });
-  await close.reach?.(button);
-  await settle(page);
-  const before = await measurePlace(page, row);
+  // By pointer nothing comes between: the place read before the action is the measure still (a
+  // late move, e.g. from the reload, would show). By keyboard the way to «Schliessen» may pass a
+  // control that scrolls («Sender ordnen»): measured again just before the press.
+  let before = measured;
+  if (close.reach) {
+    await close.reach(button);
+    await settle(page);
+    before = await measurePlace(page, row);
+  }
   await close.press(button);
   await expect(status).toHaveText('');
   await expectInPlace(page, row, before, 'as «Schliessen» takes the line away');

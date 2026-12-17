@@ -751,6 +751,51 @@ test('a bulk action by keyboard deep in the list leaves the page where it was @k
   await actDeep(page, owner, 1440, 900, 'keyboard');
 });
 
+// The message of a row's switch and of a dialog stand at the bottom too, in the bar's place:
+// nothing in the list moves as they come or as «Schliessen» takes them away (review 5, L-6).
+for (const [width, height] of [[1440, 900]] as const) {
+  test(`a row's and a dialog's message stand at the bottom without a move at ${width} @keyboard`, async ({
+    page,
+    owner,
+  }) => {
+    try {
+      const { table, box, row } = await openBulkPage(page, owner, width, height);
+      for (let i = 0; i < 60 && (await box('041').count()) === 0; i += 1) {
+        await page.mouse.wheel(0, 400);
+        await settle(page);
+      }
+      await scrollToY(row('041'), Math.round(height * 0.4));
+      await settle(page);
+      const press = (button: Locator) => pointAt(page, button);
+
+      // The switch «Eingeschaltet» of a row (nobody watches: no question, off at once).
+      let measured = await measurePlace(page, row('041'));
+      // The switch's input is hidden; its label is what a pointer hits.
+      await pointAt(
+        page,
+        table
+          .getByRole('switch', { name: 'E2E Kanal 041 eingeschaltet' })
+          .locator('xpath=ancestor::label[1]'),
+      );
+      await expectResultAtBottom(page, /^E2E Kanal 041 ist ausgeschaltet\./, row('041'), measured, {
+        press,
+      });
+
+      // The dialog of a row: a name of its own, «Speichern»; row 042 keeps its place.
+      measured = await measurePlace(page, row('042'));
+      await pointAt(page, table.getByRole('button', { name: 'Bearbeiten: E2E Kanal 041' }));
+      const dialog = page.getByRole('dialog', { name: 'E2E Kanal 041 bearbeiten' });
+      await dialog.getByRole('textbox', { name: /^Eigener Name/ }).fill('E2E Kanal 041 neu');
+      await pointAt(page, dialog.getByRole('button', { name: 'Speichern' }));
+      await expect(dialog).toHaveCount(0);
+      await expectResultAtBottom(page, /ist gespeichert\.$/, row('042'), measured, { press });
+      await expect(page.locator('#content')).not.toContainText('{{');
+    } finally {
+      await removeSources(owner);
+    }
+  });
+}
+
 /**
  * «Einschalten» on rows 041 and 042 with 041 at 40 % of the window. The page does not jump: the
  * message stands at the bottom, in the bar's place (Marco's decision of 17 December 2026), and
