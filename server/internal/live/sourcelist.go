@@ -864,8 +864,10 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 		Groups: []model.LiveListApplyGroup{}}
 	counts := d.groupCounts()
 	var removes []int64
-	var freed []int // numbers of the removals: free for the adds of the same draft, as in the apply
-	refill := map[int64]bool{} // viewers' groups the adds go into by default: they do not become empty
+	// freed: numbers of the removals, free for the adds of the same draft as in the apply; refill:
+	// viewers' groups the adds go into by default, which do not become empty.
+	var freed []int
+	refill := map[int64]bool{}
 	for g := range d.st.groups {
 		grp := &d.st.groups[g]
 		ref := model.LiveListGroupRef{ID: grp.id, Title: grp.title}
