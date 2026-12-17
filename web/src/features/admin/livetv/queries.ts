@@ -600,3 +600,42 @@ export const placeLiveGroupChannels = (groupId: number, body: LiveGroupPlace) =>
   request(
     api.POST('/admin/live/groups/{groupId}/channels', { params: { path: { groupId } }, body }),
   );
+
+// Package 14.5 (web: sources and channel list): the schema types the pages of the channel list name.
+export type LiveSyncPart = components['schemas']['LiveSyncPart'];
+export type LiveListSummary = components['schemas']['LiveListSummary'];
+export type LiveListApplyGroup = components['schemas']['LiveListApplyGroup'];
+export type LiveListGroupMode = components['schemas']['LiveListGroupMode'];
+export type LiveListGroupFilter = components['schemas']['LiveListGroupFilter'];
+export type LiveListFacets = components['schemas']['LiveListFacets'];
+export type LiveSourceOffer = components['schemas']['LiveSourceOffer'];
+export type LiveQuality = components['schemas']['LiveQuality'];
+
+/** One page of the groups of a channel list as the steps have them, for a paged list. */
+export const fetchLiveSourceGroups = (
+  sourceId: number,
+  body: LiveListGroupQuery,
+  signal?: AbortSignal,
+): Promise<LiveListGroupPage> =>
+  request(
+    api.POST('/admin/live/sources/{sourceId}/list/groups', {
+      params: { path: { sourceId } },
+      body,
+      signal,
+    }),
+  );
+
+/** One page of the entries of a channel list as the steps have them, for a paged list. */
+export const fetchLiveSourceList = (
+  sourceId: number,
+  body: LiveListQuery,
+  signal?: AbortSignal,
+): Promise<LiveListPage> =>
+  request(
+    api.POST('/admin/live/sources/{sourceId}/list/preview', {
+      params: { path: { sourceId } },
+      body,
+      signal,
+    }),
+  );
+// End of package 14.5.

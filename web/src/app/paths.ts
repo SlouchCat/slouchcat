@@ -81,6 +81,10 @@ export const paths = {
   adminRadio: '/admin/radio',
   /** Live TV in the administration (concept 31 package 1): the TV sources. */
   adminTv: '/admin/tv',
+  /** The tab «Quellen» of live TV in the administration. */
+  adminTvSources: '/admin/tv?tab=quellen',
+  /** The channel list of one TV source (concept 31 package 14, 20.3.8). */
+  adminTvSource: (sourceId: number) => `/admin/tv/sources/${sourceId}`,
   /** Discover and curation (M7). */
   search: '/search',
   watchlist: '/watchlist',
