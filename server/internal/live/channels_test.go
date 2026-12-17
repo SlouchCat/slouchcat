@@ -11,6 +11,22 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
+// adminChannels reads every page of searchLiveAdminChannels for a filter.
+func (e *env) adminChannels(f model.LiveAdminChannelFilter) ([]model.LiveAdminChannel, error) {
+	e.t.Helper()
+	var out []model.LiveAdminChannel
+	for {
+		page, err := e.s.SearchAdminChannels(e.t.Context(), model.LiveAdminChannelQuery{Filter: f, Offset: len(out)})
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, page.Channels...)
+		if len(page.Channels) == 0 || len(out) >= page.Matching {
+			return out, nil
+		}
+	}
+}
+
 func fieldCode(err error) string {
 	var refused *model.LiveFieldError
 	if errors.As(err, &refused) {
@@ -78,10 +94,10 @@ func TestChannelAdmin(t *testing.T) {
 	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[1], ch[2]}, KeepWarm: &on}); fieldCode(err) != "keepWarm/keep_warm_exceeds_slots" {
 		t.Fatalf("bulk keep warm: %v", err)
 	}
-	if n, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[1], 999}, Enabled: &off}); err != nil || n != 1 {
-		t.Fatalf("bulk off: %d %v", n, err)
+	if n, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[1], 999}, Enabled: &off}); err != nil || n.Updated != 1 {
+		t.Fatalf("bulk off: %+v %v", n, err)
 	}
-	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[1]}}); fieldCode(err) != "enabled/required" {
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[1]}}); fieldCode(err) != "change/required" {
 		t.Fatalf("bulk without a change: %v", err)
 	}
 	shown, err := e.s.ListChannels(ctx, nil, viewerSession(1, 1, 10))
@@ -93,36 +109,47 @@ func TestChannelAdmin(t *testing.T) {
 	if want := []model.LiveGroup{{ID: fav.ID, Name: "Favoriten", ChannelIDs: []int64{ch[2]}}}; !reflect.DeepEqual(shown.Groups, want) { // not «Kinder»: no channel
 		t.Fatalf("viewers' groups %+v, want %+v", shown.Groups, want)
 	}
-	for filter, want := range map[string]int{"": 4, "enabled": 3, "disabled": 1, "keep_warm": 1, "missing": 0, "no_guide": 4, "guide_suggested": 0} {
-		got, err := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{Filter: filter})
-		if err != nil || len(got) != want {
-			t.Errorf("filter %q: %d channels, want %d (%v)", filter, len(got), want, err)
+	for name, c := range map[string]struct {
+		f    model.LiveAdminChannelFilter
+		want int
+	}{
+		"all":       {model.LiveAdminChannelFilter{}, 4},
+		"on":        {model.LiveAdminChannelFilter{States: []string{model.LiveChannelStateOn, model.LiveChannelStateUnplayable}}, 3},
+		"off":       {model.LiveAdminChannelFilter{States: []string{model.LiveChannelStateOff, model.LiveChannelStateHidden, model.LiveChannelStateMissing}}, 1},
+		"keepWarm":  {model.LiveAdminChannelFilter{KeepWarm: []bool{true}}, 1},
+		"missing":   {model.LiveAdminChannelFilter{States: []string{model.LiveChannelStateMissing}}, 0},
+		"no guide":  {model.LiveAdminChannelFilter{Guide: []string{model.LiveWayNone, model.LiveWaySuggested, model.LiveWayLoading}}, 4},
+		"suggested": {model.LiveAdminChannelFilter{Guide: []string{model.LiveWaySuggested}}, 0},
+	} {
+		got, err := e.adminChannels(c.f)
+		if err != nil || len(got) != c.want {
+			t.Errorf("filter %s: %d channels, want %d (%v)", name, len(got), c.want, err)
 		}
 	}
-	if got, _ := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{Q: "sender 1"}); len(got) != 2 { // Sender 1 and Sender 10
+	if got, _ := e.adminChannels(model.LiveAdminChannelFilter{Q: "sender 1"}); len(got) != 2 { // Sender 1 and Sender 10
 		t.Errorf("search: %d", len(got))
 	}
-	if got, _ := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{Q: "FAVORIT"}); len(got) != 1 || got[0].ID != ch[2] { // found by its group only
+	if got, _ := e.adminChannels(model.LiveAdminChannelFilter{Q: "FAVORIT"}); len(got) != 1 || got[0].ID != ch[2] { // found by its group only
 		t.Errorf("search by group: %+v", got)
 	}
-	if got, _ := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{Q: "kinder"}); len(got) != 0 { // a word of another group
+	if got, _ := e.adminChannels(model.LiveAdminChannelFilter{Q: "kinder"}); len(got) != 0 { // a word of another group
 		t.Errorf("search by another group: %+v", got)
 	}
-	if got, _ := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{SourceID: e.s.channelOf(single[0]).sourceID}); len(got) != 1 {
+	if got, _ := e.adminChannels(model.LiveAdminChannelFilter{SourceIDs: []int64{e.s.channelOf(single[0]).sourceID}}); len(got) != 1 {
 		t.Errorf("by source: %d", len(got))
 	}
 
 	// The bulk change puts channels into a group and takes them out of one (package 10).
-	if n, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[0], ch[2], 999}, AddGroupID: &fav.ID}); err != nil || n != 1 {
-		t.Fatalf("bulk into a group: %d %v", n, err)
+	if n, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[0], ch[2], 999}, AddGroupID: &fav.ID}); err != nil || n.Updated != 1 {
+		t.Fatalf("bulk into a group: %+v %v", n, err)
 	}
 	if got := e.s.channelOf(ch[0]).groups; !slices.Equal(got, []int64{fav.ID}) {
 		t.Fatalf("groups in the catalog after the bulk change: %v", got)
 	}
-	if n, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[0], ch[2]}, RemoveGroupID: &fav.ID}); err != nil || n != 2 {
-		t.Fatalf("bulk out of a group: %d %v", n, err)
+	if n, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{ch[0], ch[2]}, RemoveGroupID: &fav.ID}); err != nil || n.Updated != 2 {
+		t.Fatalf("bulk out of a group: %+v %v", n, err)
 	}
-	if got, _ := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{Q: "favorit"}); len(got) != 0 {
+	if got, _ := e.adminChannels(model.LiveAdminChannelFilter{Q: "favorit"}); len(got) != 0 {
 		t.Errorf("search after leaving the group: %+v", got)
 	}
 	missing := int64(999)

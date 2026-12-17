@@ -298,6 +298,9 @@ func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (m
 	if ferr != nil {
 		verr = mergeValidation(verr, ferr)
 	}
+	if in.TakeMissing {
+		verr = mergeValidation(verr, (&model.ValidationError{}).Add("take", "required"))
+	}
 	if verr != nil {
 		return model.LiveSource{}, verr
 	}
@@ -334,9 +337,6 @@ func (s *Service) createXtream(ctx context.Context, in model.LiveSourceInput) (m
 			XtreamHttpOnly: boolInt(ans.httpOnly), Now: s.now().UnixMilli()})
 		if err != nil {
 			return fmt.Errorf("insert source: %w", err)
-		}
-		if err := s.storeNotChosen(ctx, q, id, f); err != nil {
-			return err
 		}
 		if res, err = s.syncLocked(ctx, q, id, createMode(in.Choose), ans.list, ans.keys, true); err != nil {
 			return err

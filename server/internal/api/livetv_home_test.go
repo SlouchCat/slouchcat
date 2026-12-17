@@ -53,6 +53,7 @@ func TestOnlyAtHomeViewerOperations(t *testing.T) {
 	upload := func(name, group string, host int) int64 {
 		t.Helper()
 		body := "--registry\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\n" + name + "\r\n" +
+			"--registry\r\nContent-Disposition: form-data; name=\"take\"\r\n\r\nall\r\n" +
 			"--registry\r\nContent-Disposition: form-data; name=\"file\"; filename=\"liste.m3u\"\r\n" +
 			"Content-Type: audio/x-mpegurl\r\n\r\n#EXTM3U\n#EXTINF:-1 group-title=\"" + group + "\"," + name + "\n" +
 			"https://198.51.100." + strconv.Itoa(host) + "/eins.ts\n\r\n--registry--\r\n"

@@ -143,12 +143,12 @@ func TestMigration00106LiveGroupQueries(t *testing.T) {
 	if id, err := q.LiveGroupWithName(ctx, "eigene"); err != nil || id != own.ID {
 		t.Errorf("LiveGroupWithName(eigene) = %d, %v; want %d", id, err, own.ID)
 	}
-	sg, err := q.UpsertLiveSourceGroup(ctx, liveq.UpsertLiveSourceGroupParams{SourceID: 1, Title: "News", Chosen: 1, Now: 1})
+	sg, err := q.InsertLiveSourceGroup(ctx, liveq.InsertLiveSourceGroupParams{SourceID: 1, Title: "News", Chosen: 1, Now: 1})
 	must(err)
 	must(q.SetLiveSourceGroupTarget(ctx, liveq.SetLiveSourceGroupTargetParams{GroupID: sql.NullInt64{Int64: news.ID, Valid: true},
-		GroupName: sql.NullString{String: "News", Valid: true}, ID: sg.ID}))
-	if rows, err := q.ListLiveSourceGroups(ctx, 1); err != nil || len(rows) != 1 || rows[0].GroupID.Int64 != news.ID {
-		t.Errorf("ListLiveSourceGroups = %+v, %v; want the target %d", rows, err, news.ID)
+		GroupName: sql.NullString{String: "News", Valid: true}, ID: sg}))
+	if rows, err := q.ListLiveSourceGroupsForSync(ctx, 1); err != nil || len(rows) != 1 || rows[0].GroupID.Int64 != news.ID {
+		t.Errorf("ListLiveSourceGroupsForSync = %+v, %v; want the target %d", rows, err, news.ID)
 	}
 
 	n, err := q.AddLiveChannelsToGroup(ctx, liveq.AddLiveChannelsToGroupParams{GroupID: news.ID, ChannelIds: []int64{1, 2, 99}})

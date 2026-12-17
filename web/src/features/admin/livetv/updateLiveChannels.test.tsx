@@ -82,7 +82,7 @@ describe('BulkGroupDialog with more than one part', () => {
         <BulkGroupDialog
           action="add"
           ids={ids(12000)}
-          groups={[{ id: 4, name: 'Schweiz', channelCount: 0, hidden: false }]}
+          groups={[{ id: 4, name: 'Schweiz', channelCount: 0, hidden: false, recreatedBy: 0 }]}
           onClose={() => {}}
           onDone={onDone}
         />

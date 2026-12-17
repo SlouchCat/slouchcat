@@ -233,7 +233,9 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const save = useMutation({
     mutationFn: (): Promise<LiveSource> => {
       const trimmedName = name.trim();
-      if (!source && file) return createLiveSourceFile(trimmedName, file);
+      // A list is taken whole («Alles übernehmen»); the groups are chosen in the channel list of the
+      // source since package 14.4.
+      if (!source && file) return createLiveSourceFile(trimmedName, file, 'all');
       if (!source) {
         const body: LiveSourceCreate = { name: trimmedName };
         if (xtreamMode) body.xtream = { server: server.trim(), username, password };
@@ -241,8 +243,10 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
           body.address = found.address;
           body.asXtream = true;
         } else body.address = typed;
+        // Groups left out mean «Auswählen …»: nothing is taken until the channel list of the source
+        // chooses (package 14.4, `take`); a source other than a list or login ignores it.
         const out = leftOut.filter((group) => groups.includes(group));
-        if (out.length > 0) body.disabledGroups = out;
+        body.take = out.length > 0 ? 'choose' : 'all';
         if (slots.trim()) body.slots = Number(slots);
         if (lock.trim()) body.lockSeconds = Number(lock);
         if (shares) body.sharesSlotsWith = Number(shares);

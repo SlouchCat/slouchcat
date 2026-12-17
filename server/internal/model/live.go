@@ -73,6 +73,10 @@ const (
 // with Field as the field error): number_taken, keep_warm_exceeds_slots.
 type LiveFieldError struct {
 	Field, Code string
+	// SourceID and Slots name the source and its reception slots of keep_warm_exceeds_slots (package
+	// 14.4); zero for the other codes.
+	SourceID int64
+	Slots    int
 }
 
 func (e *LiveFieldError) Error() string { return "live: " + e.Field + ": " + e.Code }
@@ -179,6 +183,19 @@ type LiveAdminGroup struct {
 	Name         string
 	ChannelCount int
 	Hidden       bool // hidden from the viewers (package 12, D3)
+	// Package 14.4: the source it was made for (0 = own or gone) and the chosen groups of sources
+	// that target it, which make it again when it is deleted (9.3).
+	OriginSourceID int64
+	RecreatedBy    int
+}
+
+// LiveGroupsDeleted is the answer of deleteLiveGroups (package 14.4): the groups deleted (or that
+// would be), the channels in them, those left in no group, and the groups a sync makes again (at
+// most three names and the count).
+type LiveGroupsDeleted struct {
+	Deleted, Channels, Orphans int
+	Recreated                  []string
+	RecreatedCount             int
 }
 
 // LiveGroupPlace is the body of placeLiveGroupChannels (package 12, D8): the channels in their new
@@ -211,12 +228,22 @@ type LiveSource struct {
 	LockSeconds     int
 	SharesSlotsWith int64 // 0 = own slots
 	ChannelCount    int
-	DisabledGroups  []string
-	LastSync        *LiveSyncState
-	Xtream          *LiveXtreamState
-	GuideTimezone   string // "" = UTC
-	OnlyAtHome      bool
-	UserAgent       string
+	// Package 14.4, only for a list or a login (Offer nil otherwise): the channel list against the
+	// offer, the report of the last sync (nil: none or closed) and the version of the list.
+	Offer         *LiveSourceOffer
+	SyncReport    *LiveSyncReport
+	ListVersion   int64
+	LastSync      *LiveSyncState
+	Xtream        *LiveXtreamState
+	GuideTimezone string // "" = UTC
+	OnlyAtHome    bool
+	UserAgent     string
+}
+
+// LiveSourceOffer is the channel list of a list or a login against the offer (contract
+// LiveSourceOffer, 20.3.8).
+type LiveSourceOffer struct {
+	Total, Offered, ChosenGroups, MarkedGroups, Singles, NewGroups, NewEntries int
 }
 
 // LiveSyncState is the last sync of a list or a login, or the last fetch of programme data.
@@ -279,14 +306,15 @@ type LiveSourceInput struct {
 	Slots           *int
 	LockSeconds     *int
 	SharesSlotsWith *int64
-	DisabledGroups  *[]string
 	GuideTimezone   *string
 	OnlyAtHome      *bool
 	UserAgent       *string
 	// Choose creates a list or a login with «Auswählen …»: no group chosen, nothing in the offer.
-	// false is «Alles übernehmen»: every group chosen (but DisabledGroups) and every entry in the
-	// offer (package 14.2, plan 20.3.4; the contract carries it from package 14.4).
-	Choose bool
+	// false is «Alles übernehmen»: every group chosen and every entry in the offer (package 14.2,
+	// plan 20.3.4; LiveSourceCreate.take). TakeMissing: the input named no take, which a list or a
+	// login refuses (422 take required, package 14.4).
+	Choose      bool
+	TakeMissing bool
 }
 
 // LiveXtreamInput is the three fields of an Xtream login; Password nil keeps the stored one.
@@ -302,8 +330,9 @@ type LiveSourceFile struct {
 	Name  *string
 	File  io.Reader
 	Force bool
-	// Choose as in LiveSourceInput (create only).
-	Choose bool
+	// Choose and TakeMissing as in LiveSourceInput (create only).
+	Choose      bool
+	TakeMissing bool
 }
 
 // MaxLiveListBytes caps an M3U list after unpacking (section 9.2, K31-S-05).
@@ -344,6 +373,9 @@ type LiveSyncResult struct {
 	Added, Changed, Missing int
 	Refused                 string
 	Offered                 int
+	// Report is what the sync stored as LiveSource.syncReport (package 14.4); nil for the first read
+	// and a refused sync.
+	Report *LiveSyncReport
 }
 
 // LiveSyncReport is the result of the last sync of a list or a login that read the list (plan
@@ -382,11 +414,82 @@ const (
 	LiveRefusedShrunk    = "shrunk"
 )
 
-// LiveAdminChannelFilter narrows listLiveAdminChannels; zero values do not narrow.
+// LiveAdminChannelFilter is the filter of searchLiveAdminChannels (concept 31 package 14, 20.3.5):
+// within a field «or», between fields «and»; an empty field does not narrow. Q searches as
+// LiveChannelFilter.Q. GroupIDs 0 is «in no group». States, Guide and Logos take the LiveChannelState*,
+// LiveWay* and LiveLogo* values. A zero AddedSince does not narrow.
 type LiveAdminChannelFilter struct {
-	SourceID int64
-	Q        string
-	Filter   string // contract ListLiveAdminChannelsParamsFilter, "" = all
+	Q                                   string
+	SourceIDs, SourceGroupIDs, GroupIDs []int64
+	States, Guide, Logos                []string
+	KeepWarm, Backup                    []bool
+	Prefixes, Qualities                 []string
+	AddedSince                          time.Time
+}
+
+// The one state of a channel in the administration (LiveAdminChannelFilter.States), by priority.
+const (
+	LiveChannelStateMissing    = "missing"
+	LiveChannelStateOff        = "off"
+	LiveChannelStateHidden     = "hidden"
+	LiveChannelStateUnplayable = "unplayable"
+	LiveChannelStateOn         = "on"
+)
+
+// The one way of the programme data of a channel (LiveAdminChannelFilter.Guide, LiveEpgCounts).
+const (
+	LiveWayByID      = "byId"
+	LiveWayByName    = "byName"
+	LiveWayManual    = "manual"
+	LiveWayStale     = "stale"
+	LiveWaySuggested = "suggested"
+	LiveWayLoading   = "loading"
+	LiveWayNone      = "none"
+)
+
+// The state of the logo of a channel (LiveAdminChannel.Logo).
+const (
+	LiveLogoOK      = "ok"
+	LiveLogoPending = "pending"
+	LiveLogoNone    = "none"
+	LiveLogoFailed  = "failed"
+)
+
+// Sort orders of searchLiveAdminChannels.
+const (
+	LiveSortNumber = "number"
+	LiveSortName   = "name"
+	LiveSortSource = "source"
+)
+
+// LiveAdminChannelQuery is the body of searchLiveAdminChannels; Sort "" is LiveSortNumber, Limit 0
+// the longest page.
+type LiveAdminChannelQuery struct {
+	Filter        LiveAdminChannelFilter
+	Sort          string
+	Offset, Limit int
+}
+
+// LiveAdminChannelPage is the answer of searchLiveAdminChannels; Facets and Outside only on the page
+// at offset 0 (Outside only with a search text).
+type LiveAdminChannelPage struct {
+	Total, Matching int
+	Facets          *LiveAdminChannelFacets
+	Outside         []LiveOutsideCount
+	Channels        []LiveAdminChannel
+}
+
+// LiveAdminChannelFacets counts the matching channels per value of every filter, each without the
+// filter's own choice (keys as LiveFacetCounts of the contract).
+type LiveAdminChannelFacets struct {
+	Sources, SourceGroups, Groups, States, Guide, Logos, KeepWarm, Prefixes, Qualities, Backup map[string]int
+}
+
+// LiveOutsideCount: entries of the channel list of a source outside the offer that match the search.
+type LiveOutsideCount struct {
+	SourceID   int64
+	SourceName string
+	Entries    int
 }
 
 // LiveAdminChannel is a channel as the administration sees it (contract LiveAdminChannel).
@@ -408,6 +511,14 @@ type LiveAdminChannel struct {
 	Formats            []string
 	GenerationsPerHour int
 	EntriesWithoutIDR  int
+	// Package 14.4: the group of the source of its entry (HasSourceGroup false for a single address),
+	// when it came into the offer and its logo (LiveLogo*).
+	HasSourceGroup    bool
+	SourceGroupID     int64
+	SourceGroupTitle  string
+	SourceGroupChosen bool
+	AddedAt           time.Time
+	Logo              string
 }
 
 // LiveChannelInput is the body of updateLiveChannel; nil keeps the value, an empty Name goes back
@@ -420,13 +531,74 @@ type LiveChannelInput struct {
 	KeepWarm *bool
 }
 
-// LiveChannelsInput is the body of updateLiveChannels.
+// LiveChannelsInput is the body of updateLiveChannels: IDs or Selection, and exactly one change
+// (package 14.4, 20.3.6).
 type LiveChannelsInput struct {
-	IDs      []int64
-	Enabled  *bool
-	KeepWarm *bool
+	IDs       []int64
+	Selection *LiveChannelSelection
+	Enabled   *bool
+	KeepWarm  *bool
 	// AddGroupID puts the channels into a group too, RemoveGroupID takes them out of one (package 10).
 	AddGroupID, RemoveGroupID *int64
+	// AddGroupName puts them into the group of that name, made when missing (package 14.4).
+	AddGroupName *string
+	// NumberFrom numbers them from there in NumberOrder (LiveSortNumber, LiveSortName; "" = number).
+	NumberFrom  *int
+	NumberOrder string
+	Epg         *LiveChannelsEpg
+	TakeOut     bool
+	DryRun      bool
+}
+
+// LiveChannelSelection is «every channel matching Filter, except ExceptIDs».
+type LiveChannelSelection struct {
+	Filter    LiveAdminChannelFilter
+	ExceptIDs []int64
+}
+
+// LiveChannelsEpg is the programme-data change of updateLiveChannels: Mode is one of LiveEpgBulk*,
+// SourceID the programme source of LiveEpgBulkSearchSource.
+type LiveChannelsEpg struct {
+	Mode     string
+	SourceID int64
+}
+
+// Modes of LiveChannelsEpg.
+const (
+	LiveEpgBulkConfirm      = "confirmSuggestions"
+	LiveEpgBulkSearchSource = "searchSource"
+	LiveEpgBulkNone         = "none"
+)
+
+// LiveChannelsResult is the answer of updateLiveChannels: how many changed, or with DryRun would
+// change, and what the change did besides or plans.
+type LiveChannelsResult struct {
+	Updated, Skipped int
+	GroupID          int64 // the group of AddGroupName
+	GroupsDropped    []string
+	Numbers          *LiveNumberPlan
+	Removal          *LiveRemovalFacts
+	Watching         []LiveRemovalViewer // nil = not asked
+	WatchingCount    int
+	Suggested        *int
+	LoadQueued       bool
+}
+
+// LiveNumberPlan is the plan of NumberFrom: the first four channels and the last with their numbers
+// before and after, the numbers of other channels skipped in the range, and whether the last lies
+// past 99999.
+type LiveNumberPlan struct {
+	First      []LiveNumberItem
+	Last       *LiveNumberItem
+	Skipped    int
+	ExceedsMax bool
+}
+
+// LiveNumberItem is one channel of a LiveNumberPlan; Before 0 = no number so far.
+type LiveNumberItem struct {
+	ChannelID      int64
+	Name           string
+	Before, Number int
 }
 
 // LiveSettings are the settings of live TV (contract LiveSettings), stored in the table settings
@@ -544,11 +716,16 @@ type LiveEpgSource struct {
 	LastFetch            *LiveSyncState
 	Channels, Programmes int
 	Load                 string // "queued", "running" or "" (LiveEpgSource.load)
+	// Progress: the share of the download read while it loads with a known size (package 14.4).
+	Progress *float64
 }
 
 // LiveEpgCounts counts the channels per way of mapping.
 type LiveEpgCounts struct {
 	Automatic, Manual, Suggested, None, Stale int
+	// Package 14.4: Automatic split by its way, and the channels without a mapping while a load
+	// waits or runs (not in None).
+	ByID, ByName, Loading int
 }
 
 // LiveEpgSuggestion is a channel whose mapping waits for a decision, with its candidates by

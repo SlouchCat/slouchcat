@@ -49,6 +49,7 @@ func (s *Service) ListEpg(ctx context.Context) (model.LiveEpgOverview, error) {
 			src.LastFetch = &model.LiveSyncState{At: time.UnixMilli(r.SyncAt.Int64), Result: r.SyncResult.String}
 			s.withGuideProblem(r.ID, src.LastFetch)
 		}
+		src.Progress, _ = s.guideProg.progress(r.ID) // nil unless it downloads with a known size
 		out.Sources = append(out.Sources, src)
 	}
 	chans, err := q.ListLiveEpgMappings(ctx)
@@ -58,15 +59,22 @@ func (s *Service) ListEpg(ctx context.Context) (model.LiveEpgOverview, error) {
 	sug := s.suggest.Load()
 	now := s.now().UnixMilli()
 	numbers := s.numbers(ctx)
+	loading := len(loads) > 0
 	for _, c := range chans {
-		switch {
-		case c.EpgMode == model.LiveEpgByID || c.EpgMode == model.LiveEpgByName:
+		switch guideWay(c.EpgMode, c.EpgSourceID.Valid, sug != nil && len((*sug)[c.ID]) > 0, loading) {
+		case model.LiveWayByID:
 			out.Counts.Automatic++
-		case c.EpgMode == model.LiveEpgManual && c.EpgSourceID.Valid:
+			out.Counts.ByID++
+		case model.LiveWayByName:
+			out.Counts.Automatic++
+			out.Counts.ByName++
+		case model.LiveWayManual:
 			out.Counts.Manual++
-		case c.EpgMode == model.LiveEpgStale:
+		case model.LiveWayStale:
 			out.Counts.Stale++
-		case c.EpgMode == model.LiveEpgNone && sug != nil && len((*sug)[c.ID]) > 0:
+		case model.LiveWayLoading:
+			out.Counts.Loading++
+		case model.LiveWaySuggested:
 			out.Counts.Suggested++
 			name := c.Name
 			if c.OwnName.Valid {
@@ -93,13 +101,13 @@ func (s *Service) ListEpg(ctx context.Context) (model.LiveEpgOverview, error) {
 
 // numbers returns the channel numbers of the administration by id.
 func (s *Service) numbers(ctx context.Context) map[int64]int {
-	rows, err := s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{})
+	rows, err := liveq.New(s.db.Read).ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{})
 	out := make(map[int64]int, len(rows))
 	if err != nil {
 		return out
 	}
 	for _, r := range rows {
-		out[r.ID] = r.Number
+		out[r.ID] = int(r.Number.Int64)
 	}
 	return out
 }

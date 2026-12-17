@@ -240,7 +240,8 @@ func (q *Queries) ListLiveGroupMembers(ctx context.Context, groupID int64) ([]Li
 const listLiveGroups = `-- name: ListLiveGroups :many
 
 SELECT g.id, g.name, g.position, g.origin_source_id, g.hidden,
-       CAST((SELECT count(*) FROM live_channel_groups AS cg WHERE cg.group_id = g.id) AS INTEGER) AS channel_count
+       CAST((SELECT count(*) FROM live_channel_groups AS cg WHERE cg.group_id = g.id) AS INTEGER) AS channel_count,
+       CAST((SELECT count(*) FROM live_source_groups AS sg WHERE sg.group_id = g.id AND sg.chosen = 1) AS INTEGER) AS recreated_by
 FROM live_groups AS g
 ORDER BY g.position, g.id
 `
@@ -252,6 +253,7 @@ type ListLiveGroupsRow struct {
 	OriginSourceID sql.NullInt64
 	Hidden         int64
 	ChannelCount   int64
+	RecreatedBy    int64
 }
 
 // Channel groups as a managed list, package 10 of concept 31 (plan k31-paket-10, D1, D3, D4, D8, D9).
@@ -262,7 +264,8 @@ type ListLiveGroupsRow struct {
 // Package 12 (plan k31-paket-12, D1 and D2): hidden hides a group from the viewers; position is the
 // place of a channel in a group (only rising, gaps allowed, a tie by number, then id). A channel new
 // to a group comes at its end.
-// Every group in the administrator's order with the count of its channels (listLiveGroups).
+// Every group in the administrator's order with the count of its channels (listLiveGroups) and of
+// the chosen groups of sources that target it, which make it again when it is deleted (9.3).
 func (q *Queries) ListLiveGroups(ctx context.Context) ([]ListLiveGroupsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveGroups)
 	if err != nil {
@@ -279,6 +282,7 @@ func (q *Queries) ListLiveGroups(ctx context.Context) ([]ListLiveGroupsRow, erro
 			&i.OriginSourceID,
 			&i.Hidden,
 			&i.ChannelCount,
+			&i.RecreatedBy,
 		); err != nil {
 			return nil, err
 		}

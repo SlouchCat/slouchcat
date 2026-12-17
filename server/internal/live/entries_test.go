@@ -2,7 +2,6 @@ package live
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 
@@ -10,21 +9,16 @@ import (
 )
 
 // TestSyncWritesEntries (plan 20.3.4): a sync writes every entry to the channel list of the source
-// and a channel only for the entries of chosen groups; disabledGroups at creation are the groups not
-// chosen (a name the list does not carry yet too, which stays without entries),
-// LiveSource.disabledGroups names them, and an update replaces them; a missing entry is marked with
-// its channel.
+// and a channel only for the entries of chosen groups; a missing entry is marked with its channel;
+// an update of the source keeps the choice of its groups (package 14.4: the groups are chosen in the
+// channel list, not with the source).
 func TestSyncWritesEntries(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
 	ctx := t.Context()
 	a := e.answer()
 	a.set(listAddress, tvList)
-	disabled := []string{"Deutschland", "Kino"}
-	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{DisabledGroups: &disabled})
-	if !slices.Equal(src.DisabledGroups, disabled) {
-		t.Fatalf("disabled groups %v, want %v", src.DisabledGroups, disabled)
-	}
+	src := e.createListWithout("Anbieter", listAddress, "Deutschland")
 	text := func(query string) string {
 		t.Helper()
 		var s string
@@ -40,7 +34,7 @@ func TestSyncWritesEntries(t *testing.T) {
 			AND e.source_id = c.source_id AND e.source_key = c.source_key AND e.name = c.name AND e.stream_url_enc = c.stream_url_enc`: "3",
 		// The groups of the source: chosen unless disabled; the target of the chosen one is the
 		// viewers' group of that name, which names this source as its origin.
-		`SELECT group_concat(title || '=' || chosen || ':' || coalesce(group_name, '-'), ' ') FROM (SELECT * FROM live_source_groups ORDER BY title)`: "Deutschland=0:- Kino=0:- Schweiz=1:Schweiz",
+		`SELECT group_concat(title || '=' || chosen || ':' || coalesce(group_name, '-'), ' ') FROM (SELECT * FROM live_source_groups ORDER BY title)`: "Deutschland=0:- Schweiz=1:Schweiz",
 		`SELECT count(*) FROM live_source_groups AS sg JOIN live_groups AS g ON g.id = sg.group_id AND g.name = sg.group_name
 			AND g.origin_source_id = sg.source_id`: "1",
 		// Values of the source and what the name gives.
@@ -63,18 +57,12 @@ func TestSyncWritesEntries(t *testing.T) {
 		t.Errorf("missing entries: %s", got)
 	}
 
-	// An update names other groups: every other one is chosen again.
-	only := []string{"Schweiz"}
-	got, err := e.s.UpdateSource(ctx, src.ID, model.LiveSourceInput{DisabledGroups: &only})
-	if err != nil || !slices.Equal(got.DisabledGroups, only) {
-		t.Fatalf("update: %v %v", got.DisabledGroups, err)
-	}
-	if got := text(`SELECT group_concat(title || '=' || chosen, ' ') FROM (SELECT * FROM live_source_groups ORDER BY title)`); got != "Deutschland=1 Kino=1 Schweiz=0" {
-		t.Errorf("groups after the update %s", got)
-	}
-	// An update without disabledGroups keeps them.
+	// An update of the source keeps the choice of its groups.
 	name := "Anbieter 2"
-	if got, err := e.s.UpdateSource(ctx, src.ID, model.LiveSourceInput{Name: &name}); err != nil || !slices.Equal(got.DisabledGroups, only) {
-		t.Fatalf("update of the name: %v %v", got.DisabledGroups, err)
+	if _, err := e.s.UpdateSource(ctx, src.ID, model.LiveSourceInput{Name: &name}); err != nil {
+		t.Fatalf("update of the name: %v", err)
+	}
+	if got := text(`SELECT group_concat(title || '=' || chosen, ' ') FROM (SELECT * FROM live_source_groups ORDER BY title)`); got != "Deutschland=0 Schweiz=1" {
+		t.Errorf("groups after the update %s", got)
 	}
 }

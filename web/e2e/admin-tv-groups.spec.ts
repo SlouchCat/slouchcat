@@ -6,7 +6,7 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
-import { addListFile, groupChannels, groupIdOf, removeSources } from './livetv';
+import { addListFile, adminChannels, groupChannels, groupIdOf, removeSources } from './livetv';
 
 // /admin/tv «Gruppen» (concept 31 package 10, 11.6) by keyboard (rule 8) against the real
 // administration API, without a stream (build plan B.32): a list file brings the groups «E2E
@@ -139,8 +139,7 @@ test('order, rename, add and delete channel groups by keyboard @keyboard', async
     await expect(page.getByText('E2E Nachrichten ist gelöscht.')).toBeVisible();
     await expect(row('E2E Nachrichten')).toHaveCount(0);
     // The channels stay.
-    const channels = await owner.get('/api/v1/admin/live/channels?q=E2E');
-    const { channels: left } = (await channels.json()) as { channels: { name: string }[] };
+    const left = await adminChannels(owner, { q: 'E2E' });
     expect(left.map((channel) => channel.name)).toEqual(['E2E Eins', 'E2E Zwei', 'E2E Drei']);
     await expect(page.locator('#content')).not.toContainText('{{');
 

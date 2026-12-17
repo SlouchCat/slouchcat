@@ -4,6 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
 import type { LiveAdminChannel, LiveAdminGroup, LiveSettings, LiveSource } from './livetv/queries';
 
+/** An answer of `searchLiveAdminChannels` with every channel on one page. */
+const searchPage = (list: readonly unknown[]) =>
+  json({ total: list.length, matching: list.length, channels: list });
+
 // /admin/tv (concept 31, 11.6): the tabs «Quellen», «Sender» and «Einstellungen» in `?tab=`; the
 // TV sources with kind, origin, channels, reception slots, state and problem class, «Quelle
 // hinzufügen» with name and address, editing with an empty address that keeps the stored one,
@@ -46,6 +50,8 @@ const sources: LiveSource[] = [
 const channel = (overrides: Partial<LiveAdminChannel> = {}): LiveAdminChannel => ({
   id: 11,
   sourceId: 1,
+  addedAt: '2026-12-01T08:00:00Z',
+  logo: 'none',
   sourceName: 'SRF 1',
   name: 'SRF 1',
   number: 1,
@@ -74,8 +80,8 @@ const channels: LiveAdminChannel[] = [
 ];
 
 const groups: LiveAdminGroup[] = [
-  { id: 4, name: 'Schweiz', channelCount: 1, hidden: false },
-  { id: 5, name: 'Sport', channelCount: 0, hidden: false },
+  { id: 4, name: 'Schweiz', channelCount: 1, hidden: false, recreatedBy: 0 },
+  { id: 5, name: 'Sport', channelCount: 0, hidden: false, recreatedBy: 0 },
 ];
 
 const settings: LiveSettings = {
@@ -92,7 +98,7 @@ const settings: LiveSettings = {
 const routes = (extra: Routes = {}): Routes => ({
   ...signedIn,
   'GET /admin/live/sources': () => json({ sources }),
-  'GET /admin/live/channels': () => json({ channels }),
+  'POST /admin/live/channels/search': () => searchPage(channels),
   'GET /admin/live/settings': () => json(settings),
   'GET /admin/live/groups': () => json({ groups }),
   'POST /admin/live/sources/probe': () => json({ kind: 'stream' }),
@@ -234,8 +240,8 @@ describe('admin live TV (concept 31 package 1)', () => {
   it('names «Gruppe ausgeblendet» at a channel whose groups are all hidden', async () => {
     mockApi(
       routes({
-        'GET /admin/live/channels': () =>
-          json({ channels: [channel({ groupIds: [4], groupHidden: true })] }),
+        'POST /admin/live/channels/search': () =>
+          searchPage([channel({ groupIds: [4], groupHidden: true })]),
       }),
     );
     renderApp('/admin/tv?tab=sender');
@@ -249,7 +255,7 @@ describe('admin live TV (concept 31 package 1)', () => {
   });
 
   it('searches and narrows the channels on the server', async () => {
-    const { fetchMock } = mockApi(routes());
+    const { calls } = mockApi(routes());
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
     await screen.findByRole('table', { name: 'Sender' });
@@ -259,14 +265,13 @@ describe('admin live TV (concept 31 package 1)', () => {
     ]);
     await waitFor(() =>
       expect(
-        fetchMock.mock.calls.some(([request]) => {
-          const url = new URL(request.url);
-          return (
-            url.pathname === '/api/v1/admin/live/channels' &&
-            url.searchParams.get('q') === 'arte' &&
-            url.searchParams.get('filter') === 'unplayable'
-          );
-        }),
+        calls.some(
+          (call) =>
+            call.method === 'POST' &&
+            call.path === '/admin/live/channels/search' &&
+            JSON.stringify((call.body as { filter?: unknown }).filter) ===
+              JSON.stringify({ q: 'arte', states: ['unplayable'] }),
+        ),
       ).toBe(true),
     );
   });
@@ -367,8 +372,8 @@ describe('admin live TV (concept 31 package 1)', () => {
   it('names the groups of a channel in its row', async () => {
     mockApi(
       routes({
-        'GET /admin/live/channels': () =>
-          json({ channels: [channel({ groupIds: [5, 4] }), channels[1]] }),
+        'POST /admin/live/channels/search': () =>
+          searchPage([channel({ groupIds: [5, 4] }), channels[1]]),
       }),
     );
     renderApp('/admin/tv?tab=sender');
@@ -848,6 +853,7 @@ describe('admin live TV (concept 31 package 1)', () => {
     ).toEqual({
       name: 'Neu',
       address: 'https://stream.example/live.ts',
+      take: 'all', // ignored for a single address (package 14.4)
     });
   });
 

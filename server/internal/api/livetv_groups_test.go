@@ -58,6 +58,7 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 	}
 
 	body := "--registry\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nListe\r\n" +
+		"--registry\r\nContent-Disposition: form-data; name=\"take\"\r\n\r\nall\r\n" +
 		"--registry\r\nContent-Disposition: form-data; name=\"file\"; filename=\"liste.m3u\"\r\n" +
 		"Content-Type: audio/x-mpegurl\r\n\r\n#EXTM3U\n" +
 		"#EXTINF:-1 tvg-chno=\"1\" group-title=\"Nachrichten\",Eins\nhttps://198.51.100.7/eins.ts\n" +
@@ -108,7 +109,7 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 		} `json:"groups"`
 	}
 	var admin channels
-	decodeJSON(t, call(http.MethodGet, "/admin/live/channels", "", http.StatusOK), &admin)
+	decodeJSON(t, call(http.MethodPost, "/admin/live/channels/search", `{}`, http.StatusOK), &admin)
 	if len(admin.Channels) != 2 || len(admin.Channels[0].GroupIDs) != 1 || admin.Channels[0].GroupIDs[0] != news.ID {
 		t.Fatalf("administration's channels %+v", admin)
 	}
@@ -129,7 +130,7 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 		!strings.Contains(rec.Body.String(), `"groupIds":[]`) {
 		t.Fatalf("no group: status %d (%s)", rec.Code, rec.Body.String())
 	}
-	decodeJSON(t, call(http.MethodGet, "/admin/live/channels?q=sport", "", http.StatusOK), &admin)
+	decodeJSON(t, call(http.MethodPost, "/admin/live/channels/search", `{"filter":{"q":"sport"}}`, http.StatusOK), &admin)
 	if len(admin.Channels) != 1 || strconv.FormatInt(admin.Channels[0].ID, 10) != two {
 		t.Fatalf("search by group name %+v", admin)
 	}
@@ -183,7 +184,7 @@ func TestLiveGroupsThroughTheContract(t *testing.T) {
 	if len(viewer.Groups) != 0 || len(viewer.Channels) != 0 {
 		t.Fatalf("viewers' list with News hidden %+v", viewer)
 	}
-	if rec := send(t, h, http.MethodGet, BasePath+"/admin/live/channels?filter=disabled", "p18", "", nil); rec.Code != http.StatusOK ||
+	if rec := send(t, h, http.MethodPost, BasePath+"/admin/live/channels/search", "p18", `{"filter":{"states":["off","hidden","missing"]}}`, nil); rec.Code != http.StatusOK ||
 		strings.Count(rec.Body.String(), `"groupHidden":true`) != 2 {
 		t.Fatalf("hidden channels for the administration: status %d (%s)", rec.Code, rec.Body.String())
 	}

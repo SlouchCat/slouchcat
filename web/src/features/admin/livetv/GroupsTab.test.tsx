@@ -10,9 +10,9 @@ import type { LiveAdminGroup } from './queries';
 // «Löschen» after a question that says the channels stay.
 
 const groups: LiveAdminGroup[] = [
-  { id: 4, name: 'Schweiz', channelCount: 3, hidden: false },
-  { id: 7, name: 'Sport', channelCount: 1, hidden: false },
-  { id: 2, name: 'Nachrichten', channelCount: 0, hidden: false },
+  { id: 4, name: 'Schweiz', channelCount: 3, hidden: false, recreatedBy: 0 },
+  { id: 7, name: 'Sport', channelCount: 1, hidden: false, recreatedBy: 0 },
+  { id: 2, name: 'Nachrichten', channelCount: 0, hidden: false, recreatedBy: 0 },
 ];
 
 const routes = (extra: Routes = {}): Routes => ({

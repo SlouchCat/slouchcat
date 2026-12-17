@@ -96,6 +96,7 @@ describe('Xtream logins in the TV administration', () => {
         name: 'Anbieter',
         address: `http://panel.example/get.php?username=user&password=${SECRET}`,
         asXtream: true,
+        take: 'all',
       },
     ]);
     expect(document.body.outerHTML).not.toContain(SECRET);
@@ -148,6 +149,7 @@ describe('Xtream logins in the TV administration', () => {
     ).toEqual({
       name: 'Anbieter',
       xtream: { server: 'http://panel.example:8080', username: 'user', password: SECRET },
+      take: 'all',
     });
     expect(outsidePasswordFields()).not.toContain(SECRET);
 

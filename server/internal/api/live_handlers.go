@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"strconv"
@@ -103,9 +104,19 @@ func (s *server) CreateLiveSource(ctx context.Context, req gen.CreateLiveSourceR
 		return s.problem(ctx, (&model.ValidationError{}).Add("address", "required")), nil
 	}
 	name := b.Name
-	src, err := s.opts.Live.CreateSource(ctx, model.LiveSourceInput{Name: &name, Address: b.Address, AsXtream: deref(b.AsXtream),
+	in := model.LiveSourceInput{Name: &name, Address: b.Address, AsXtream: deref(b.AsXtream),
 		Xtream: toLiveXtreamInput(b.Xtream), Slots: b.Slots, LockSeconds: b.LockSeconds, SharesSlotsWith: b.SharesSlotsWith,
-		DisabledGroups: b.DisabledGroups, GuideTimezone: b.GuideTimezone, OnlyAtHome: b.OnlyAtHome, UserAgent: b.UserAgent})
+		GuideTimezone: b.GuideTimezone, OnlyAtHome: b.OnlyAtHome, UserAgent: b.UserAgent, TakeMissing: b.Take == nil}
+	if b.Take != nil {
+		switch *b.Take {
+		case gen.LiveSourceTakeAll:
+		case gen.LiveSourceTakeChoose:
+			in.Choose = true
+		default:
+			return s.problem(ctx, (&model.ValidationError{}).Add("take", "invalid_value")), nil
+		}
+	}
+	src, err := s.opts.Live.CreateSource(ctx, in)
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
@@ -122,7 +133,7 @@ func (s *server) UpdateLiveSource(ctx context.Context, req gen.UpdateLiveSourceR
 	b := req.Body
 	src, err := s.opts.Live.UpdateSource(ctx, req.SourceId, model.LiveSourceInput{Name: b.Name, Address: b.Address,
 		Xtream: toLiveXtreamInput(b.Xtream), Slots: b.Slots, LockSeconds: b.LockSeconds, SharesSlotsWith: b.SharesSlotsWith,
-		DisabledGroups: b.DisabledGroups, GuideTimezone: b.GuideTimezone, OnlyAtHome: b.OnlyAtHome, UserAgent: b.UserAgent})
+		GuideTimezone: b.GuideTimezone, OnlyAtHome: b.OnlyAtHome, UserAgent: b.UserAgent})
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
@@ -150,9 +161,12 @@ func toLiveSource(src model.LiveSource) gen.LiveSource {
 		p := gen.LiveSourceProblem(src.Problem)
 		out.Problem = &p
 	}
-	if src.DisabledGroups != nil {
-		groups := append([]string{}, src.DisabledGroups...)
-		out.DisabledGroups = &groups
+	if o := src.Offer; o != nil {
+		out.Offer = &gen.LiveSourceOffer{Total: o.Total, Offered: o.Offered, ChosenGroups: o.ChosenGroups, MarkedGroups: o.MarkedGroups,
+			Singles: o.Singles, NewGroups: o.NewGroups, NewEntries: o.NewEntries}
+		v := src.ListVersion
+		out.ListVersion = &v
+		out.SyncReport = toLiveSyncReport(src.SyncReport)
 	}
 	if x := src.Xtream; x != nil {
 		out.Xtream = &gen.LiveXtreamState{Status: gen.LiveXtreamStateStatus(x.Status), Username: x.Username, ExpiresAt: optTime(x.ExpiresAt),
@@ -203,9 +217,6 @@ func (e serviceProblem) VisitDecideLiveGrantsResponse(w http.ResponseWriter) err
 func (e serviceProblem) VisitListLiveGrantsResponse(w http.ResponseWriter) error   { return e.visit(w) }
 func (e serviceProblem) VisitRevokeLiveGrantResponse(w http.ResponseWriter) error  { return e.visit(w) }
 func (e serviceProblem) VisitGetLiveMulticastResponse(w http.ResponseWriter) error { return e.visit(w) }
-func (e serviceProblem) VisitListLiveAdminChannelsResponse(w http.ResponseWriter) error {
-	return e.visit(w)
-}
 func (e serviceProblem) VisitUpdateLiveChannelsResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
@@ -280,8 +291,18 @@ func (p problems) writeLive(w http.ResponseWriter, r *http.Request, err error) b
 			status = http.StatusConflict
 		}
 		p.write(w, r, status, probe.Code, "")
+	case errors.As(err, &field) && field.SourceID != 0:
+		// keep_warm_exceeds_slots of a bulk change: the sentence names the source and its slots.
+		body := problemBody(r, http.StatusUnprocessableEntity, field.Code, "", []gen.FieldError{{Field: field.Field, Code: field.Code}}, nil)
+		ext := map[string]int{"sourceId": int(field.SourceID), "slots": field.Slots}
+		body.Extensions = &ext
+		p.send(w, http.StatusUnprocessableEntity, body)
 	case errors.As(err, &field):
 		p.writeProblem(w, r, http.StatusUnprocessableEntity, field.Code, "", []gen.FieldError{{Field: field.Field, Code: field.Code}}, nil)
+	case errors.Is(err, model.ErrLiveNoSourceList):
+		p.write(w, r, http.StatusConflict, "no_source_list", "This source has no channel list.")
+	case errors.Is(err, model.ErrLiveListChanged):
+		p.write(w, r, http.StatusConflict, "live_list_changed", "The channel list changed meanwhile; check the draft again.")
 	default:
 		return false
 	}
@@ -434,14 +455,15 @@ func (s *server) ProbeLiveSource(ctx context.Context, req gen.ProbeLiveSourceReq
 	return gen.ProbeLiveSource200JSONResponse(out), nil
 }
 
-// readLiveListUpload reads the parts of a list upload in order: name and force are collected, the
-// file part goes to use as a stream without being buffered, later parts are ignored. A client
-// therefore sends name and force before the file (the contract names the parts).
+// readLiveListUpload reads the parts of a list upload in order: name, force and take (package 14.4)
+// are collected, the file part goes to use as a stream without being buffered, later parts are
+// ignored. A client therefore sends them before the file (the contract names the parts).
 func readLiveListUpload(body *multipart.Reader, use func(model.LiveSourceFile) error) error {
 	if body == nil {
 		return (&model.ValidationError{}).Add("file", "required")
 	}
 	var in model.LiveSourceFile
+	taken := false // a take part came; createLiveSourceFile refuses a list without one
 	for {
 		part, err := body.NextPart()
 		if errors.Is(err, io.EOF) {
@@ -451,20 +473,31 @@ func readLiveListUpload(body *multipart.Reader, use func(model.LiveSourceFile) e
 			return (&model.ValidationError{}).Add("file", "invalid_value")
 		}
 		switch part.FormName() {
-		case "name", "force":
+		case "name", "force", "take":
 			raw, err := io.ReadAll(io.LimitReader(part, maxLiveNameBytes+1))
 			_ = part.Close()
 			if err != nil || len(raw) > maxLiveNameBytes {
 				return (&model.ValidationError{}).Add(part.FormName(), "invalid_value")
 			}
-			if part.FormName() == "name" {
+			switch part.FormName() {
+			case "name":
 				name := string(raw)
 				in.Name = &name
-			} else {
+			case "take":
+				switch gen.LiveSourceTake(raw) {
+				case gen.LiveSourceTakeAll:
+					in.Choose = false
+				case gen.LiveSourceTakeChoose:
+					in.Choose = true
+				default:
+					return (&model.ValidationError{}).Add("take", "invalid_value")
+				}
+				taken = true
+			default:
 				in.Force = string(raw) == "true"
 			}
 		case "file":
-			in.File = part
+			in.File, in.TakeMissing = part, !taken
 			err := use(in)
 			_ = part.Close()
 			return err
@@ -593,25 +626,6 @@ func (s *server) GetLiveMulticast(ctx context.Context, _ gen.GetLiveMulticastReq
 	return gen.GetLiveMulticast200JSONResponse(out), nil
 }
 
-func (s *server) ListLiveAdminChannels(ctx context.Context, req gen.ListLiveAdminChannelsRequestObject) (gen.ListLiveAdminChannelsResponseObject, error) {
-	if s.opts.Live == nil {
-		return s.problem(ctx, model.ErrNotImplemented), nil
-	}
-	f := model.LiveAdminChannelFilter{SourceID: deref(req.Params.SourceId), Q: deref(req.Params.Q)}
-	if req.Params.Filter != nil {
-		f.Filter = string(*req.Params.Filter)
-	}
-	list, err := s.opts.Live.ListAdminChannels(ctx, f)
-	if err != nil {
-		return s.problem(ctx, err), nil
-	}
-	out := gen.LiveAdminChannelList{Channels: make([]gen.LiveAdminChannel, 0, len(list))}
-	for _, c := range list {
-		out.Channels = append(out.Channels, toLiveAdminChannel(c))
-	}
-	return gen.ListLiveAdminChannels200JSONResponse(out), nil
-}
-
 func (s *server) UpdateLiveChannels(ctx context.Context, req gen.UpdateLiveChannelsRequestObject) (gen.UpdateLiveChannelsResponseObject, error) {
 	if s.opts.Live == nil {
 		return s.problem(ctx, model.ErrNotImplemented), nil
@@ -619,12 +633,81 @@ func (s *server) UpdateLiveChannels(ctx context.Context, req gen.UpdateLiveChann
 	if req.Body == nil {
 		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
 	}
-	n, err := s.opts.Live.UpdateChannels(ctx, model.LiveChannelsInput{IDs: req.Body.Ids, Enabled: req.Body.Enabled, KeepWarm: req.Body.KeepWarm,
-		AddGroupID: req.Body.AddGroupId, RemoveGroupID: req.Body.RemoveGroupId})
+	b := req.Body
+	in := model.LiveChannelsInput{IDs: deref(b.Ids), Enabled: b.Enabled, KeepWarm: b.KeepWarm, AddGroupID: b.AddGroupId,
+		AddGroupName: b.AddGroupName, RemoveGroupID: b.RemoveGroupId, NumberFrom: b.NumberFrom, TakeOut: b.TakeOut != nil && bool(*b.TakeOut),
+		DryRun: deref(b.DryRun)}
+	if b.Selection != nil {
+		in.Selection = &model.LiveChannelSelection{Filter: toAdminChannelFilter(b.Selection.Filter), ExceptIDs: deref(b.Selection.ExceptIds)}
+	}
+	if b.NumberOrder != nil {
+		in.NumberOrder = string(*b.NumberOrder)
+	}
+	if b.Epg != nil {
+		in.Epg = &model.LiveChannelsEpg{Mode: string(b.Epg.Mode), SourceID: deref(b.Epg.SourceId)}
+	}
+	res, err := s.opts.Live.UpdateChannels(ctx, in)
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
-	return gen.UpdateLiveChannels200JSONResponse{Updated: n}, nil
+	out := gen.UpdateLiveChannels200JSONResponse{Updated: res.Updated, GroupId: optID(res.GroupID), Removal: toLiveRemovalFacts(res.Removal),
+		Suggested: res.Suggested}
+	if in.TakeOut {
+		skipped, dropped := res.Skipped, append([]string{}, res.GroupsDropped...)
+		out.Skipped, out.GroupsDropped = &skipped, &dropped
+	}
+	if res.LoadQueued {
+		out.LoadQueued = &res.LoadQueued
+	}
+	if res.Watching != nil {
+		watching := toLiveRemovalViewers(res.Watching)
+		out.Watching, out.WatchingCount = &watching, &res.WatchingCount
+	}
+	if n := res.Numbers; n != nil {
+		plan := gen.LiveNumberPlan{First: make([]gen.LiveNumberItem, 0, len(n.First)), Skipped: n.Skipped, ExceedsMax: n.ExceedsMax}
+		for _, it := range n.First {
+			plan.First = append(plan.First, toLiveNumberItem(it))
+		}
+		if n.Last != nil {
+			last := toLiveNumberItem(*n.Last)
+			plan.Last = &last
+		}
+		out.Numbers = &plan
+	}
+	return out, nil
+}
+
+func toLiveNumberItem(it model.LiveNumberItem) gen.LiveNumberItem {
+	out := gen.LiveNumberItem{ChannelId: it.ChannelID, Name: it.Name, Number: it.Number}
+	if it.Before > 0 {
+		before := it.Before
+		out.Before = &before
+	}
+	return out
+}
+
+// toAdminChannelFilter maps the filter of the page «Sender»; the service checks the values.
+func toAdminChannelFilter(f gen.LiveAdminChannelFilter) model.LiveAdminChannelFilter {
+	out := model.LiveAdminChannelFilter{Q: deref(f.Q), SourceIDs: deref(f.SourceIds), SourceGroupIDs: deref(f.SourceGroupIds),
+		GroupIDs: deref(f.GroupIds), KeepWarm: deref(f.KeepWarm), Backup: deref(f.Backup), Prefixes: deref(f.Prefixes),
+		Qualities: enumStrings(deref(f.Qualities)), States: enumStrings(deref(f.States)), Guide: enumStrings(deref(f.Guide)),
+		Logos: enumStrings(deref(f.Logos))}
+	if f.AddedSince != nil {
+		out.AddedSince = *f.AddedSince
+	}
+	return out
+}
+
+// enumStrings converts a list of contract enum values to strings.
+func enumStrings[T ~string](v []T) []string {
+	if v == nil {
+		return nil
+	}
+	out := make([]string, len(v))
+	for i, x := range v {
+		out[i] = string(x)
+	}
+	return out
 }
 
 func (s *server) UpdateLiveChannel(ctx context.Context, req gen.UpdateLiveChannelRequestObject) (gen.UpdateLiveChannelResponseObject, error) {
@@ -771,7 +854,8 @@ func (s *server) PlaceLiveGroupChannels(ctx context.Context, req gen.PlaceLiveGr
 }
 
 func toLiveAdminGroup(g model.LiveAdminGroup) gen.LiveAdminGroup {
-	return gen.LiveAdminGroup{Id: g.ID, Name: g.Name, ChannelCount: g.ChannelCount, Hidden: g.Hidden}
+	return gen.LiveAdminGroup{Id: g.ID, Name: g.Name, ChannelCount: g.ChannelCount, Hidden: g.Hidden,
+		OriginSourceId: optID(g.OriginSourceID), RecreatedBy: g.RecreatedBy}
 }
 
 func (s *server) GetLiveSettings(ctx context.Context, _ gen.GetLiveSettingsRequestObject) (gen.GetLiveSettingsResponseObject, error) {
@@ -816,11 +900,12 @@ func (s *server) ListLiveEpg(ctx context.Context, _ gen.ListLiveEpgRequestObject
 	}
 	c := o.Counts
 	out := gen.LiveEpgOverview{Sources: make([]gen.LiveEpgSource, 0, len(o.Sources)), Suggestions: make([]gen.LiveEpgSuggestion, 0, len(o.Suggestions)),
-		Counts: gen.LiveEpgCounts{Automatic: c.Automatic, Manual: c.Manual, Suggested: c.Suggested, None: c.None, Stale: c.Stale}}
+		Counts: gen.LiveEpgCounts{Automatic: c.Automatic, ById: c.ByID, ByName: c.ByName, Manual: c.Manual, Suggested: c.Suggested,
+			None: c.None, Stale: c.Stale, Loading: c.Loading}}
 	for _, src := range o.Sources {
 		out.Sources = append(out.Sources, gen.LiveEpgSource{Id: src.ID, Name: src.Name, DerivedFrom: optID(src.DerivedFrom),
 			LastFetch: toLiveSyncState(src.LastFetch), Channels: src.Channels, Programmes: src.Programmes,
-			Load: liveEpgLoad(src.Load)})
+			Load: liveEpgLoad(src.Load), Progress: optShare(src.Progress)})
 	}
 	for _, sug := range o.Suggestions {
 		candidates := make([]gen.LiveEpgCandidate, 0, len(sug.Candidates))
@@ -924,6 +1009,11 @@ func toLiveAdminChannel(c model.LiveAdminChannel) gen.LiveAdminChannel {
 		formats := append([]string{}, c.Formats...)
 		out.Formats = &formats
 	}
+	out.AddedAt, out.Logo = c.AddedAt.UTC(), gen.LiveAdminChannelLogo(c.Logo)
+	if c.HasSourceGroup {
+		title, chosen := c.SourceGroupTitle, c.SourceGroupChosen
+		out.SourceGroupTitle, out.SourceGroupChosen = &title, &chosen
+	}
 	return out
 }
 
@@ -934,7 +1024,7 @@ func toLiveSettings(st model.LiveSettings) gen.LiveSettings {
 }
 
 func toLiveSyncResult(r model.LiveSyncResult) gen.LiveSyncResult {
-	out := gen.LiveSyncResult{Added: r.Added, Changed: r.Changed, Missing: r.Missing}
+	out := gen.LiveSyncResult{Added: r.Added, Changed: r.Changed, Missing: r.Missing, Report: toLiveSyncReport(r.Report)}
 	if r.Refused != "" {
 		refused := gen.LiveSyncResultRefused(r.Refused)
 		out.Refused = &refused
@@ -984,4 +1074,405 @@ func liveEpgLoad(v string) *gen.LiveEpgSourceLoad {
 	}
 	l := gen.LiveEpgSourceLoad(v)
 	return &l
+}
+
+// Package 14.4 (plan 20.3.6): the channel list of a source, the search of the page «Sender», the
+// groups in bulk and the strip «Unterwegs». Nothing here sends outward (rule 13): every operation
+// reads or writes the database of the installation, the logo folders of channels taken out
+// included.
+
+func (e serviceProblem) VisitListLiveSourceGroupsResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e serviceProblem) VisitPreviewLiveSourceListResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e serviceProblem) VisitApplyLiveSourceListResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e serviceProblem) VisitMarkLiveSourceEntriesSeenResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e serviceProblem) VisitDismissLiveSyncReportResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e serviceProblem) VisitSearchLiveAdminChannelsResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e serviceProblem) VisitMoveLiveGroupResponse(w http.ResponseWriter) error    { return e.visit(w) }
+func (e serviceProblem) VisitUpdateLiveGroupsResponse(w http.ResponseWriter) error { return e.visit(w) }
+func (e serviceProblem) VisitDeleteLiveGroupsResponse(w http.ResponseWriter) error { return e.visit(w) }
+func (e serviceProblem) VisitGetLiveUnderwayResponse(w http.ResponseWriter) error  { return e.visit(w) }
+
+// listTargetsMax bounds the targets of an apply (contract LiveListApply.targets).
+const listTargetsMax = 5000
+
+func (s *server) ListLiveSourceGroups(ctx context.Context, req gen.ListLiveSourceGroupsRequestObject) (gen.ListLiveSourceGroupsResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if req.Body == nil {
+		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
+	}
+	b := req.Body
+	in := model.LiveListGroupQuery{Steps: toListSteps(b.Steps), Offset: deref(b.Offset), Limit: deref(b.Limit)}
+	if b.Filter != nil {
+		in.Filter = toListGroupFilter(*b.Filter)
+	}
+	page, err := s.opts.Live.ListSourceGroups(ctx, req.SourceId, in)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	out := gen.ListLiveSourceGroups200JSONResponse{ListVersion: page.ListVersion, Total: page.Total, Matching: page.Matching,
+		Groups: make([]gen.LiveListGroup, 0, len(page.Groups))}
+	if page.Prefixes != nil {
+		prefixes := maps.Clone(page.Prefixes)
+		out.Prefixes = &prefixes
+	}
+	for _, g := range page.Groups {
+		out.Groups = append(out.Groups, gen.LiveListGroup{Id: g.ID, Title: g.Title, Prefix: g.Prefix, Entries: g.Entries, Marked: g.Marked,
+			Exceptions: g.Exceptions, New: g.New, IsNew: g.IsNew, Mode: gen.LiveListGroupMode(g.Mode), Changed: g.Changed,
+			Suggestion: toGenTarget(g.Suggestion)})
+	}
+	return out, nil
+}
+
+func (s *server) PreviewLiveSourceList(ctx context.Context, req gen.PreviewLiveSourceListRequestObject) (gen.PreviewLiveSourceListResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if req.Body == nil {
+		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
+	}
+	b := req.Body
+	in := model.LiveListQuery{Steps: toListSteps(b.Steps), Offset: deref(b.Offset), Limit: deref(b.Limit), NumberFrom: deref(b.NumberFrom)}
+	if b.Filter != nil {
+		in.Filter = toListFilter(*b.Filter)
+	}
+	page, err := s.opts.Live.PreviewSourceList(ctx, req.SourceId, in)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	out := gen.PreviewLiveSourceList200JSONResponse{ListVersion: page.ListVersion, Total: page.Total, Matching: page.Matching,
+		Entries: make([]gen.LiveListEntry, 0, len(page.Entries))}
+	for _, e := range page.Entries {
+		entry := gen.LiveListEntry{Id: e.ID, Name: e.Name, OwnName: optString(e.OwnName), SourceGroupId: e.SourceGroupID,
+			SourceGroupTitle: e.SourceGroupTitle, ChannelId: optID(e.ChannelID), Offered: e.Offered, Marked: e.Marked,
+			Mark: gen.LiveListEntryMark(e.Mark), New: e.New, Missing: e.Missing, Changed: e.Changed, Prefix: e.Prefix,
+			Quality: gen.LiveQuality(e.Quality), Backup: e.Backup, SourceLogo: e.SourceLogo, TvgId: e.TvgID}
+		if e.Number > 0 {
+			n := e.Number
+			entry.Number = &n
+		}
+		out.Entries = append(out.Entries, entry)
+	}
+	if f := page.Facets; f != nil {
+		out.Facets = &gen.LiveListFacets{SourceGroups: idCounts(f.SourceGroups), Prefixes: maps.Clone(f.Prefixes),
+			Qualities: maps.Clone(f.Qualities), Marks: maps.Clone(f.Marks), Backup: boolCounts(f.Backup), New: boolCounts(f.New),
+			Changed: boolCounts(f.Changed), SourceLogo: boolCounts(f.SourceLogo), TvgId: boolCounts(f.TvgID)}
+	}
+	if sm := page.Summary; sm != nil {
+		sum := gen.LiveListSummary{Added: sm.Added, Removed: sm.Removed, NewlyChosen: toGroupRefs(sm.NewlyChosen),
+			NewlyChosenCount: sm.NewlyChosenCount, NoLongerChosen: toGroupRefs(sm.NoLongerChosen), NoLongerChosenCount: sm.NoLongerChosenCount,
+			Groups: make([]gen.LiveListApplyGroup, 0, len(sm.Groups)), GroupsCount: sm.GroupsCount, Singles: sm.Singles,
+			NumberFrom: sm.NumberFrom, NumbersExceedMax: sm.NumbersExceedMax, Removal: toLiveRemovalFacts(sm.Removal)}
+		if sm.NumberLast > 0 {
+			last := sm.NumberLast
+			sum.NumberLast = &last
+		}
+		for _, g := range sm.Groups {
+			sum.Groups = append(sum.Groups, gen.LiveListApplyGroup{Id: g.ID, Title: g.Title, Entries: g.Entries, Marked: g.Marked,
+				Exceptions: g.Exceptions, Added: g.Added, Suggestion: toGenTarget(g.Suggestion)})
+		}
+		out.Summary = &sum
+	}
+	return out, nil
+}
+
+func (s *server) ApplyLiveSourceList(ctx context.Context, req gen.ApplyLiveSourceListRequestObject) (gen.ApplyLiveSourceListResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if req.Body == nil {
+		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
+	}
+	b := req.Body
+	in := model.LiveListApply{Steps: toListSteps(b.Steps), NumberFrom: deref(b.NumberFrom), ListVersion: b.ListVersion}
+	if b.Single != nil {
+		in.Single = toModelTarget(*b.Single)
+	}
+	if b.Targets != nil {
+		if len(*b.Targets) > listTargetsMax {
+			return s.problem(ctx, (&model.ValidationError{}).Add("targets", "invalid_value")), nil
+		}
+		in.Targets = make(map[int64]model.LiveGroupTarget, len(*b.Targets))
+		for _, t := range *b.Targets {
+			in.Targets[t.SourceGroupId] = toModelTarget(t.Target)
+		}
+	}
+	res, err := s.opts.Live.ApplySourceList(ctx, req.SourceId, in)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.ApplyLiveSourceList200JSONResponse{Added: res.Added, Removed: res.Removed, GroupsCreated: append([]string{}, res.GroupsCreated...),
+		GroupsDropped: append([]string{}, res.GroupsDropped...), ListVersion: res.ListVersion}, nil
+}
+
+func (s *server) MarkLiveSourceEntriesSeen(ctx context.Context, req gen.MarkLiveSourceEntriesSeenRequestObject) (gen.MarkLiveSourceEntriesSeenResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if req.Body == nil {
+		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
+	}
+	b := req.Body
+	in := model.LiveSeenInput{Steps: toListSteps(b.Steps), ExceptIDs: deref(b.ExceptIds), IDs: deref(b.Ids)}
+	if b.Filter != nil {
+		in.Filter = toListFilter(*b.Filter)
+	}
+	n, err := s.opts.Live.MarkSourceEntriesSeen(ctx, req.SourceId, in)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.MarkLiveSourceEntriesSeen200JSONResponse{Updated: n}, nil
+}
+
+func (s *server) DismissLiveSyncReport(ctx context.Context, req gen.DismissLiveSyncReportRequestObject) (gen.DismissLiveSyncReportResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if err := s.opts.Live.DismissSyncReport(ctx, req.SourceId); err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.DismissLiveSyncReport204Response{}, nil
+}
+
+func (s *server) SearchLiveAdminChannels(ctx context.Context, req gen.SearchLiveAdminChannelsRequestObject) (gen.SearchLiveAdminChannelsResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	var in model.LiveAdminChannelQuery
+	if b := req.Body; b != nil {
+		in = model.LiveAdminChannelQuery{Offset: deref(b.Offset), Limit: deref(b.Limit)}
+		if b.Filter != nil {
+			in.Filter = toAdminChannelFilter(*b.Filter)
+		}
+		if b.Sort != nil {
+			in.Sort = string(*b.Sort)
+		}
+	}
+	page, err := s.opts.Live.SearchAdminChannels(ctx, in)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	out := gen.SearchLiveAdminChannels200JSONResponse{Total: page.Total, Matching: page.Matching,
+		Channels: make([]gen.LiveAdminChannel, 0, len(page.Channels))}
+	for _, c := range page.Channels {
+		out.Channels = append(out.Channels, toLiveAdminChannel(c))
+	}
+	if f := page.Facets; f != nil {
+		out.Facets = &gen.LiveAdminChannelFacets{Sources: f.Sources, SourceGroups: f.SourceGroups, Groups: f.Groups, States: f.States,
+			Guide: f.Guide, Logos: f.Logos, KeepWarm: f.KeepWarm, Prefixes: f.Prefixes, Qualities: f.Qualities, Backup: f.Backup}
+	}
+	if page.Outside != nil {
+		outside := make([]gen.LiveOutsideCount, 0, len(page.Outside))
+		for _, o := range page.Outside {
+			outside = append(outside, gen.LiveOutsideCount{SourceId: o.SourceID, SourceName: o.SourceName, Entries: o.Entries})
+		}
+		out.Outside = &outside
+	}
+	return out, nil
+}
+
+func (s *server) MoveLiveGroup(ctx context.Context, req gen.MoveLiveGroupRequestObject) (gen.MoveLiveGroupResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if req.Body == nil {
+		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
+	}
+	if err := s.opts.Live.MoveGroup(ctx, req.GroupId, req.Body.Position); err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.MoveLiveGroup204Response{}, nil
+}
+
+func (s *server) UpdateLiveGroups(ctx context.Context, req gen.UpdateLiveGroupsRequestObject) (gen.UpdateLiveGroupsResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if req.Body == nil {
+		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
+	}
+	n, err := s.opts.Live.UpdateGroups(ctx, req.Body.Ids, req.Body.Hidden)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.UpdateLiveGroups200JSONResponse{Updated: n}, nil
+}
+
+func (s *server) DeleteLiveGroups(ctx context.Context, req gen.DeleteLiveGroupsRequestObject) (gen.DeleteLiveGroupsResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if req.Body == nil {
+		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
+	}
+	res, err := s.opts.Live.DeleteGroups(ctx, req.Body.Ids, deref(req.Body.DryRun))
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.DeleteLiveGroups200JSONResponse{Deleted: res.Deleted, Channels: res.Channels, Orphans: res.Orphans,
+		Recreated: append([]string{}, res.Recreated...), RecreatedCount: res.RecreatedCount}, nil
+}
+
+func (s *server) GetLiveUnderway(ctx context.Context, _ gen.GetLiveUnderwayRequestObject) (gen.GetLiveUnderwayResponseObject, error) {
+	if s.opts.Live == nil {
+		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	u, err := s.opts.Live.Underway(ctx)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	out := gen.GetLiveUnderway200JSONResponse{Since: optTime(u.Since), Channels: u.Channels, LogosOutstanding: u.LogosOutstanding,
+		Logos:  gen.LiveLogoCounts{Ok: u.Logos.OK, Pending: u.Logos.Pending, None: u.Logos.None, Failed: u.Logos.Failed},
+		Guides: make([]gen.LiveUnderwayGuide, 0, len(u.Guides))}
+	for _, g := range u.Guides {
+		out.Guides = append(out.Guides, gen.LiveUnderwayGuide{SourceId: g.SourceID, Name: g.Name, State: gen.LiveUnderwayGuideState(g.State),
+			Progress: optShare(g.Progress)})
+	}
+	return out, nil
+}
+
+// toListSteps maps the steps of a draft; the service checks kinds, modes and bounds.
+func toListSteps(steps *[]gen.LiveListStep) []model.LiveListStep {
+	if steps == nil {
+		return nil
+	}
+	out := make([]model.LiveListStep, 0, len(*steps))
+	for _, st := range *steps {
+		m := model.LiveListStep{Kind: string(st.Kind), GroupID: deref(st.GroupId), EntryIDs: deref(st.EntryIds), ExceptIDs: deref(st.ExceptIds)}
+		if st.Mode != nil {
+			m.Mode = string(*st.Mode)
+		}
+		if st.Groups != nil {
+			m.Groups = toListGroupFilter(*st.Groups)
+		}
+		if st.Filter != nil {
+			m.Filter = toListFilter(*st.Filter)
+		}
+		out = append(out, m)
+	}
+	return out
+}
+
+func toListFilter(f gen.LiveListFilter) model.LiveChannelFilter {
+	return model.LiveChannelFilter{Q: deref(f.Q), SourceGroupIDs: deref(f.SourceGroupIds), Prefixes: deref(f.Prefixes),
+		Qualities: enumStrings(deref(f.Qualities)), Backup: deref(f.Backup), Marks: enumStrings(deref(f.Marks)), New: deref(f.New),
+		Changed: deref(f.Changed), SourceLogo: deref(f.SourceLogo), TvgID: deref(f.TvgId)}
+}
+
+func toListGroupFilter(f gen.LiveListGroupFilter) model.LiveListGroupFilter {
+	out := model.LiveListGroupFilter{Q: deref(f.Q), Prefixes: deref(f.Prefixes)}
+	if f.Show != nil {
+		out.Show = string(*f.Show)
+	}
+	return out
+}
+
+func toModelTarget(t gen.LiveGroupTarget) model.LiveGroupTarget {
+	return model.LiveGroupTarget{Kind: string(t.Kind), GroupID: deref(t.GroupId), Name: deref(t.Name)}
+}
+
+func toGenTarget(t model.LiveGroupTarget) gen.LiveGroupTarget {
+	return gen.LiveGroupTarget{Kind: gen.LiveGroupTargetKind(t.Kind), GroupId: optID(t.GroupID), Name: optString(t.Name)}
+}
+
+func toGroupRefs(refs []model.LiveListGroupRef) []gen.LiveListGroupRef {
+	out := make([]gen.LiveListGroupRef, 0, len(refs))
+	for _, r := range refs {
+		out = append(out, gen.LiveListGroupRef{Id: r.ID, Title: r.Title})
+	}
+	return out
+}
+
+// idCounts and boolCounts write facet counts with string keys (LiveFacetCounts).
+func idCounts(m map[int64]int) gen.LiveFacetCounts {
+	out := make(gen.LiveFacetCounts, len(m))
+	for k, v := range m {
+		out[strconv.FormatInt(k, 10)] = v
+	}
+	return out
+}
+
+func boolCounts(m map[bool]int) gen.LiveFacetCounts {
+	out := make(gen.LiveFacetCounts, len(m))
+	for k, v := range m {
+		out[strconv.FormatBool(k)] = v
+	}
+	return out
+}
+
+func toLiveRemovalViewers(v []model.LiveRemovalViewer) []gen.LiveRemovalViewer {
+	out := make([]gen.LiveRemovalViewer, 0, len(v))
+	for _, w := range v {
+		out = append(out, gen.LiveRemovalViewer{ProfileName: w.ProfileName, ChannelName: w.ChannelName, Since: w.Since.UTC()})
+	}
+	return out
+}
+
+func toLiveGroupCounts(v []model.LiveGroupCount) []gen.LiveGroupCount {
+	out := make([]gen.LiveGroupCount, 0, len(v))
+	for _, g := range v {
+		out = append(out, gen.LiveGroupCount{Id: g.ID, Name: g.Name, Channels: g.Channels})
+	}
+	return out
+}
+
+func toLiveRemovalFacts(f *model.LiveRemovalFacts) *gen.LiveRemovalFacts {
+	if f == nil {
+		return nil
+	}
+	out := &gen.LiveRemovalFacts{Channels: f.Channels, Watching: toLiveRemovalViewers(f.Watching), WatchingCount: f.WatchingCount,
+		Numbers: f.Numbers, OwnGroups: toLiveGroupCounts(f.OwnGroups), OwnGroupsCount: f.OwnGroupsCount, KeepWarm: f.KeepWarm,
+		Favorites: f.Favorites, FavoriteProfiles: f.FavoriteProfiles, DroppedGroups: append([]string{}, f.DroppedGroups...),
+		DroppedGroupsCount: f.DroppedGroupsCount, Exceptions: toGroupRefs(f.Exceptions), ExceptionsCount: f.ExceptionsCount,
+		KeptNames: f.KeptNames, KeptMappings: f.KeptMappings, Remaining: make([]gen.LiveRemovalRemaining, 0, len(f.Remaining))}
+	if f.Numbers > 0 {
+		low, high := f.NumberLow, f.NumberHigh
+		out.NumberLow, out.NumberHigh = &low, &high
+	}
+	for _, r := range f.Remaining {
+		out.Remaining = append(out.Remaining, gen.LiveRemovalRemaining{SourceId: r.SourceID, SourceName: r.SourceName, Channels: r.Channels,
+			Groups: toLiveGroupCounts(r.Groups)})
+	}
+	return out
+}
+
+func toLiveSyncReport(r *model.LiveSyncReport) *gen.LiveSyncReport {
+	if r == nil {
+		return nil
+	}
+	part := func(p *model.LiveSyncPart) *gen.LiveSyncPart {
+		if p == nil {
+			return nil
+		}
+		out := &gen.LiveSyncPart{Channels: p.Channels, Groups: append([]string{}, p.Groups...)}
+		if p.MoreGroups > 0 {
+			more := p.MoreGroups
+			out.MoreGroups = &more
+		}
+		return out
+	}
+	return &gen.LiveSyncReport{At: r.At.UTC(), Scheduled: r.Scheduled, NewChosen: part(r.NewChosen), NewMarked: part(r.NewMarked),
+		NewOther: part(r.NewOther), NewGroups: part(r.NewGroups), Missing: part(r.Missing)}
+}
+
+// optShare is a share 0..1 of the contract (number, float32), nil when unknown.
+func optShare(v *float64) *float32 {
+	if v == nil {
+		return nil
+	}
+	f := float32(*v)
+	return &f
 }

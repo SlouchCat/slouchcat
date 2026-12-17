@@ -157,6 +157,9 @@ func (s *Service) CreateSourceFile(ctx context.Context, in model.LiveSourceFile)
 		name = *in.Name
 	}
 	name, _, verr := s.validate(ctx, name, "", true, false)
+	if in.TakeMissing {
+		verr = mergeValidation(verr, (&model.ValidationError{}).Add("take", "required"))
+	}
 	if verr != nil {
 		return model.LiveSource{}, verr
 	}
@@ -561,11 +564,13 @@ func (s *Service) syncLocked(ctx context.Context, q *liveq.Queries, sourceID int
 	}
 	finish := liveq.FinishLiveSourceSyncParams{Changed: boolInt(wrote || state == model.LiveSyncOK || slices.Contains(purged, sourceID)), ID: sourceID}
 	if !mode.first() {
-		raw, err := json.Marshal(report.out(now, mode == syncScheduled))
+		rep := report.out(now, mode == syncScheduled)
+		raw, err := json.Marshal(rep)
 		if err != nil {
 			return model.LiveSyncResult{}, fmt.Errorf("sync report: %w", err)
 		}
 		finish.Report = sql.NullString{String: string(raw), Valid: true}
+		res.Report = &rep
 	}
 	if err := q.FinishLiveSourceSync(ctx, finish); err != nil {
 		return model.LiveSyncResult{}, fmt.Errorf("finish sync: %w", err)
@@ -801,12 +806,3 @@ func (s *Service) pruneMissing(ctx context.Context) {
 }
 
 func nullString(v string) sql.NullString { return sql.NullString{String: v, Valid: v != ""} }
-
-// decodeGroups reads the JSON array of disabled groups.
-func decodeGroups(raw string) []string {
-	var groups []string
-	if err := json.Unmarshal([]byte(raw), &groups); err != nil {
-		return nil
-	}
-	return groups
-}

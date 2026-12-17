@@ -4,6 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Call, type Routes } from '@/test/api';
 import type { LiveAdminChannel, LiveAdminGroup, LiveGroupPlace } from './queries';
 
+/** An answer of `searchLiveAdminChannels` with every channel on one page. */
+const searchPage = (list: readonly unknown[]) =>
+  json({ total: list.length, matching: list.length, channels: list });
+
+/** The search of the channels is a POST too; the changes are the other POST calls. */
+const SEARCH = '/admin/live/channels/search';
+
 // «Sender ordnen» in /admin/tv «Gruppen» (concept 31 package 12, D10/D11): a group on the left,
 // a second group or «Alle Sender» on the right, kept in the address; the buttons move, also add,
 // remove and order the selected channels, each stored at once; a keyboard drag into the other
@@ -12,6 +19,8 @@ import type { LiveAdminChannel, LiveAdminGroup, LiveGroupPlace } from './queries
 const channel = (id: number, name: string, number: number): LiveAdminChannel => ({
   id,
   sourceId: 1,
+  addedAt: '2026-12-01T08:00:00Z',
+  logo: 'none',
   sourceName: 'Liste',
   name,
   number,
@@ -39,8 +48,8 @@ function server(extra: Routes = {}) {
     [7, [4]],
   ]);
   const groups = (): LiveAdminGroup[] => [
-    { id: 4, name: 'Schweiz', channelCount: members.get(4)!.length, hidden: false },
-    { id: 7, name: 'Sport', channelCount: members.get(7)!.length, hidden: true },
+    { id: 4, name: 'Schweiz', channelCount: members.get(4)!.length, hidden: false, recreatedBy: 0 },
+    { id: 7, name: 'Sport', channelCount: members.get(7)!.length, hidden: true, recreatedBy: 0 },
   ];
   const list = (id: number) => members.get(id)!.map((member) => all.find((c) => c.id === member)!);
   const groupOf = (call: Call) => Number(/groups\/(\d+)/.exec(call.path)![1]);
@@ -49,7 +58,7 @@ function server(extra: Routes = {}) {
     'GET /admin/live/sources': () => json({ sources: [] }),
     'GET /admin/live/groups': () => json({ groups: groups() }),
     'GET /admin/live/groups/*/channels': (call) => json({ channels: list(groupOf(call)) }),
-    'GET /admin/live/channels': () => json({ channels: all }),
+    'POST /admin/live/channels/search': () => searchPage(all),
     'POST /admin/live/groups/*/channels': (call) => {
       const id = groupOf(call);
       const body = call.body as LiveGroupPlace;
@@ -132,7 +141,7 @@ describe('arranging channels in groups (concept 31 package 12)', () => {
     const down = within(column).getByRole('button', { name: 'Nach unten' });
     await user.click(down);
     expect(await screen.findByText('Die Reihenfolge von Schweiz ist gespeichert.')).toBeVisible();
-    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+    expect(calls.find((call) => call.method === 'POST' && call.path !== SEARCH)?.body).toEqual({
       channelIds: [1],
       fromGroupId: 4,
     });
@@ -158,7 +167,9 @@ describe('arranging channels in groups (concept 31 package 12)', () => {
     expect(within(left).getByText('2 ausgewählt')).toBeVisible();
     await user.click(within(left).getByRole('button', { name: 'Nach rechts verschieben' }));
     expect(await screen.findByText('2 Sender nach Sport verschoben.')).toBeVisible();
-    expect(calls.filter((call) => call.method === 'POST').at(-1)?.body).toEqual({
+    expect(
+      calls.filter((call) => call.method === 'POST' && call.path !== SEARCH).at(-1)?.body,
+    ).toEqual({
       channelIds: [1, 2],
       fromGroupId: 4,
     });
@@ -170,7 +181,9 @@ describe('arranging channels in groups (concept 31 package 12)', () => {
     await choose(user, 'Sender in Sport', ['Sport Eins']);
     await user.click(within(right).getByRole('button', { name: 'Links zusätzlich aufnehmen' }));
     expect(await screen.findByText('1 Sender in Schweiz aufgenommen.')).toBeVisible();
-    expect(calls.filter((call) => call.method === 'POST').at(-1)?.body).toEqual({
+    expect(
+      calls.filter((call) => call.method === 'POST' && call.path !== SEARCH).at(-1)?.body,
+    ).toEqual({
       channelIds: [4],
     });
     await waitFor(() => expect(rows('Sender in Schweiz')).toEqual(['RTS 1', 'Sport Eins']));
@@ -196,7 +209,9 @@ describe('arranging channels in groups (concept 31 package 12)', () => {
     const right = screen.getByRole('region', { name: 'Alle Sender' });
     await user.click(within(right).getByRole('button', { name: 'In Sport aufnehmen' }));
     expect(await screen.findByText('1 Sender in Sport aufgenommen.')).toBeVisible();
-    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({ channelIds: [5] });
+    expect(calls.find((call) => call.method === 'POST' && call.path !== SEARCH)?.body).toEqual({
+      channelIds: [5],
+    });
     expect(members.get(7)).toEqual([4, 5]);
   });
 
@@ -221,7 +236,7 @@ describe('arranging channels in groups (concept 31 package 12)', () => {
     act(() => place.focus());
     await user.keyboard('{Enter}');
     expect(await screen.findByText('1 Sender nach Sport verschoben.')).toBeVisible();
-    expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
+    expect(calls.find((call) => call.method === 'POST' && call.path !== SEARCH)?.body).toEqual({
       channelIds: [3],
       beforeChannelId: 4,
       fromGroupId: 4,

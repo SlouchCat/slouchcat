@@ -4,6 +4,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
 import type { LiveAdminChannel, LiveEpgOverview } from './queries';
 
+/** An answer of `searchLiveAdminChannels` with every channel on one page. */
+const searchPage = (list: readonly unknown[]) =>
+  json({ total: list.length, matching: list.length, channels: list });
+
+/** The search of the channels is a POST too; the changes are the other POST calls. */
+const SEARCH = '/admin/live/channels/search';
+
 // «Programmdaten» (concept 31, 11.6 and 13.2/13.3): a failed load names its class; «Anderer …»
 // offers the server's candidates and a search over every channel of the programme data
 // (`searchLiveEpgChannels`, from two characters on), for every suggestion; the channels without
@@ -19,7 +26,16 @@ const overview: LiveEpgOverview = {
       lastFetch: { at: '2026-12-11T08:00:00Z', result: 'failed', problem: 'truncated' },
     },
   ],
-  counts: { automatic: 2, manual: 0, suggested: 1, none: 2, stale: 0 },
+  counts: {
+    automatic: 2,
+    byId: 2,
+    byName: 0,
+    loading: 0,
+    manual: 0,
+    suggested: 1,
+    none: 2,
+    stale: 0,
+  },
   suggestions: [
     {
       channelId: 21,
@@ -33,6 +49,8 @@ const overview: LiveEpgOverview = {
 const adminChannel = (id: number, name: string, number: number): LiveAdminChannel => ({
   id,
   sourceId: 1,
+  addedAt: '2026-12-01T08:00:00Z',
+  logo: 'none',
   sourceName: name,
   name,
   number,
@@ -50,8 +68,8 @@ const routes = (extra: Routes = {}): Routes => ({
   'GET /admin/live/sources': () => json({ sources: [] }),
   'GET /admin/live/epg': () => json(overview),
   // `filter=no_guide`: the channel with a suggestion is among them as well.
-  'GET /admin/live/channels': () =>
-    json({ channels: [adminChannel(21, 'Eins', 1), adminChannel(22, 'Zwei', 2)] }),
+  'POST /admin/live/channels/search': () =>
+    searchPage([adminChannel(21, 'Eins', 1), adminChannel(22, 'Zwei', 2)]),
   'GET /admin/live/epg/channels': () =>
     json({
       channels: [
@@ -98,9 +116,11 @@ describe('admin live TV programme data', () => {
     const table = await screen.findByRole('table', { name: 'Programmquellen' });
     await user.click(within(table).getByRole('button', { name: 'Programm aktualisieren' }));
     await waitFor(() =>
-      expect(calls.filter((call) => call.method === 'POST').map((call) => call.path)).toEqual([
-        '/admin/live/epg/sources/9/refresh',
-      ]),
+      expect(
+        calls
+          .filter((call) => call.method === 'POST' && call.path !== SEARCH)
+          .map((call) => call.path),
+      ).toEqual(['/admin/live/epg/sources/9/refresh']),
     );
     expect(
       await screen.findByText(
@@ -140,7 +160,7 @@ describe('admin live TV programme data', () => {
     const button = within(row).getByRole('button', { name: 'Programm aktualisieren' });
     expect(button).toHaveAttribute('aria-disabled', 'true');
     await user.click(button);
-    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+    expect(calls.filter((call) => call.method === 'POST' && call.path !== SEARCH)).toEqual([]);
   });
 
   it('asks again while a load waits, stops when none does and refreshes the page then', async () => {
@@ -154,18 +174,20 @@ describe('admin live TV programme data', () => {
         },
       }),
     );
-    const asked = (path: string) =>
-      calls.filter((call) => call.method === 'GET' && call.path === path).length;
+    const asked = (path: string, method = 'GET') =>
+      calls.filter((call) => call.method === method && call.path === path).length;
     renderApp('/admin/tv?tab=programmdaten');
     const table = await screen.findByRole('table', { name: 'Programmquellen' });
     expect(within(table).getByRole('row', { name: /Programm/ })).toHaveTextContent('Wartet');
-    const channelsBefore = asked('/admin/live/channels');
+    const channelsBefore = asked('/admin/live/channels/search', 'POST');
     // The next answer has no load: the row says nothing more, and the page is asked again.
     await act(() => vi.advanceTimersByTimeAsync(5_000));
     await waitFor(() =>
       expect(within(table).getByRole('row', { name: /Programm/ })).not.toHaveTextContent('Wartet'),
     );
-    await waitFor(() => expect(asked('/admin/live/channels')).toBeGreaterThan(channelsBefore));
+    await waitFor(() =>
+      expect(asked('/admin/live/channels/search', 'POST')).toBeGreaterThan(channelsBefore),
+    );
     const epgAsked = asked('/admin/live/epg');
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     expect(asked('/admin/live/epg')).toBe(epgAsked);

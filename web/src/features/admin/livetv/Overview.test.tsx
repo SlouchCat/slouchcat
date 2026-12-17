@@ -4,6 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, renderApp, signedIn, type Routes } from '@/test/api';
 import type { LiveAdminChannel, LiveSettings, LiveSource, LiveStatus } from './queries';
 
+/** An answer of `searchLiveAdminChannels` with every channel on one page. */
+const searchPage = (list: readonly unknown[]) =>
+  json({ total: list.length, matching: list.length, channels: list });
+
 // «Übersicht» and the last settings of live TV (concept 31, 11.6, 8.6, 5.6): the problems with
 // label and hint by kind (a kind the page does not know gets a neutral label), viewers with
 // «Beenden» after a confirmation, the device's fallback, open grants with the way to them;
@@ -87,7 +91,7 @@ const routes = (extra: Routes = {}): Routes => ({
   ...signedIn,
   'GET /admin/live/status': () => json(status),
   'GET /admin/live/sources': () => json({ sources: [source] }),
-  'GET /admin/live/channels': () => json({ channels: [channel] }),
+  'POST /admin/live/channels/search': () => searchPage([channel]),
   'GET /admin/live/settings': () => json(settings),
   'GET /admin/live/groups': () => json({ groups: [] }),
   ...extra,

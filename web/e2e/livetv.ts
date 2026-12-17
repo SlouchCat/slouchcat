@@ -55,15 +55,37 @@ export async function groupIdOf(owner: APIRequestContext, name: string): Promise
   return group!.id;
 }
 
+/**
+ * The channels of the administration matching `filter`, every page of searchLiveAdminChannels
+ * (package 14.4) in the order of numbers.
+ */
+export async function adminChannels(
+  owner: APIRequestContext,
+  filter: Record<string, unknown> = {},
+): Promise<{ id: number; name: string }[]> {
+  const out: { id: number; name: string }[] = [];
+  for (;;) {
+    const response = await owner.post('/api/v1/admin/live/channels/search', {
+      headers: CSRF,
+      data: { filter, offset: out.length },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+    const page = (await response.json()) as {
+      matching: number;
+      channels: { id: number; name: string }[];
+    };
+    out.push(...page.channels);
+    if (page.channels.length === 0 || out.length >= page.matching) return out;
+  }
+}
+
 /** Puts the channels named in `names` into the group `groupId` too (the bulk action). */
 export async function addToGroup(
   owner: APIRequestContext,
   names: string[],
   groupId: number,
 ): Promise<void> {
-  const listed = await owner.get('/api/v1/admin/live/channels');
-  expect(listed.status(), await listed.text()).toBe(200);
-  const { channels } = (await listed.json()) as { channels: { id: number; name: string }[] };
+  const channels = await adminChannels(owner);
   const ids = channels.filter((channel) => names.includes(channel.name)).map((item) => item.id);
   expect(ids).toHaveLength(names.length);
   const response = await owner.patch('/api/v1/admin/live/channels', {
@@ -91,9 +113,7 @@ export async function placeInGroup(
   names: string[],
   before: string,
 ): Promise<void> {
-  const listed = await owner.get('/api/v1/admin/live/channels');
-  expect(listed.status(), await listed.text()).toBe(200);
-  const { channels } = (await listed.json()) as { channels: { id: number; name: string }[] };
+  const channels = await adminChannels(owner);
   const idOf = (name: string) => channels.find((channel) => channel.name === name)!.id;
   const response = await owner.post(`/api/v1/admin/live/groups/${groupId}/channels`, {
     headers: CSRF,
@@ -108,6 +128,7 @@ export async function addListFile(owner: APIRequestContext, name: string): Promi
     headers: CSRF,
     multipart: {
       name,
+      take: 'all', // before the file: the server reads the parts in order
       file: { name: 'e2e-liste.m3u', mimeType: 'audio/x-mpegurl', buffer: Buffer.from(E2E_LIST) },
     },
   });
