@@ -6,12 +6,14 @@ import { addListFile, adminChannels, minutesFromNow, removeSources } from './liv
 // /admin/tv «Programmdaten» (concept 31, 11.6 and 13) by keyboard (rule 8), without a programme
 // source (build plan B.32: no real guide address): the channels come from a list file through
 // the API, the overview of the programme data and the mapping from page.route. ←/→ reach the tab
-// (and the address follows); the counts and the programme source with its last fetch show what
-// the server says; «Jetzt aktualisieren» starts the load, «Aktualisieren» of the row the load of
-// that source (the row says it waits); «Bestätigen» stores the first
-// candidate, «Anderer …» another one (Escape returns the focus), «Keine» no programme data;
-// «Zuordnen …» of a channel without programme data searches them (mocked: no real guide);
-// «Programmquelle hinzufügen» opens the source dialog. Visible focus, no focus trap, Back leaves.
+// (and the address follows); the tiles show the server's counts and lead into «Sender» with
+// `?epg=`; the programme source with its last fetch shows what the server says; «Alle laden»
+// starts the loads, «Nochmals laden» of the row the load of that source (the row says it waits);
+// in the band of the suggestions (collapsed at first, Enter opens it) «Bestätigen» stores the
+// first candidate, «Anderer …» another one (Escape returns the focus), «Keine» no programme data;
+// «Zuordnen …» of a channel without programme data (its band read page by page from the server)
+// searches them (mocked: no real guide); «Programmquelle hinzufügen» opens the source dialog.
+// Visible focus, no focus trap, Back leaves.
 
 const SOURCE = 'E2E Programmdaten';
 const GUIDE_ID = 9001;
@@ -68,7 +70,16 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
               ...(load ? { load } : {}),
             },
           ],
-          counts: { automatic: 248, manual: 2, suggested: open.length, none: 33, stale: 1 },
+          counts: {
+            automatic: 248,
+            byId: 200,
+            byName: 48,
+            manual: 2,
+            loading: 0,
+            suggested: open.length,
+            none: 33,
+            stale: 1,
+          },
           suggestions: open,
         },
       });
@@ -140,33 +151,36 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     await expect(tab).toHaveAttribute('aria-selected', 'true');
     await expect(page).toHaveURL(/\/admin\/tv\?tab=programmdaten$/);
 
-    // The counts and the programme source as the server reports them.
-    const counts = page.getByRole('group', { name: 'Zuordnung der Programmdaten' });
-    await expect(counts).toContainText('248');
-    await expect(counts).toContainText('Vorschläge');
+    // The tiles and the programme source as the server reports them; `automatic` is already
+    // byId + byName, so «Zugeordnet» is 200 + 48 + 2.
+    const mappedTile = page.getByRole('link', {
+      name: 'Zugeordnet: 250 Sender (200 aus Kennung · 48 aus Namen · 2 von Hand). In «Sender» zeigen',
+    });
+    await expect(mappedTile).toHaveAttribute('href', '/admin/tv?tab=sender&epg=byId,byName,manual');
+    await expect(
+      page.getByRole('link', { name: 'Keine: 33 Sender. In «Sender» zeigen' }),
+    ).toHaveAttribute('href', '/admin/tv?tab=sender&epg=none');
     const sources = page.getByRole('table', { name: 'Programmquellen' });
     await expect(sources.getByRole('rowheader', { name: 'E2E Programm' })).toBeVisible();
     await expect(sources).toContainText('Fehlgeschlagen');
     await expect(sources).toContainText('Zeitüberschreitung beim Laden');
     await expect(sources).toContainText('340');
 
-    // «Jetzt aktualisieren» starts the load.
-    await tabTo(page, page.getByRole('button', { name: 'Jetzt aktualisieren' }), 10);
+    // «Alle laden» has the server load every source, one after the other.
+    await tabTo(page, page.getByRole('button', { name: 'Alle laden' }), 20);
     await page.keyboard.press('Enter');
-    await expect(
-      page.getByText('Die Programmdaten werden geladen.', { exact: false }),
-    ).toBeVisible();
+    await expect(page.getByText('Alle Programmquellen werden nacheinander geladen.')).toBeVisible();
     expect(refreshed).toBe(1);
 
-    // «Aktualisieren» of the row loads this source alone. From the start of the page, by Tab;
+    // «Nochmals laden» of the row loads this source alone. From the start of the page, by Tab;
     // Enter starts the load, the row says it waits, and the button keeps the focus but takes no
     // second press. The load ends (the next answer of the page's polling): the row is as before.
-    const loadOne = sources.getByRole('button', { name: 'E2E Programm aktualisieren' });
+    const loadOne = sources.getByRole('button', { name: 'E2E Programm nochmals laden' });
     const sourceRow = sources.getByRole('row', { name: /E2E Programm/ });
     await resetFocus(page);
     await tabTo(page, loadOne, 40);
     await page.keyboard.press('Enter');
-    await expect(page.getByText('E2E Programm wird geladen.', { exact: false })).toBeVisible();
+    await expect(page.getByText('«E2E Programm» wird geladen.')).toBeVisible();
     await expect(sourceRow).toContainText('Wartet');
     await expect(loadOne).toHaveAttribute('aria-disabled', 'true');
     await expectFocusOn(page, loadOne);
@@ -176,11 +190,19 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     await expect(loadOne).not.toHaveAttribute('aria-disabled', 'true');
     expect(refreshedOne).toEqual([GUIDE_ID]);
 
-    // «Bestätigen» stores the first candidate; the row leaves the work list.
+    // The band of the suggestions opens with Enter; «Bestätigen» stores the first candidate and
+    // the row leaves the work list.
+    const band = page.getByRole('button', { name: /^Vorschläge und veraltete Zuordnungen/ });
+    await resetFocus(page);
+    await tabTo(page, band, 40);
+    await expect(band).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(band).toHaveAttribute('aria-expanded', 'true');
     const list = page.getByRole('table', { name: 'Vorschläge' });
     await expect(list.getByRole('rowheader')).toHaveText(names);
     await expect(list).toContainText('Jetzt: E2E Abendnachrichten');
-    const confirm = list.getByRole('button', { name: 'E2E Kanal Eins für E2E Eins bestätigen' });
+    await expect(list).toContainText('Vorschlag: E2E Kanal Eins');
+    const confirm = list.getByRole('button', { name: 'Bestätigen: Vorschlag für E2E Eins' });
     await tabTo(page, confirm, 10);
     await page.keyboard.press('Enter');
     await expect(
@@ -194,11 +216,11 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     // The focus goes on to the next suggestion.
     await expectFocusOn(
       page,
-      list.getByRole('button', { name: 'E2E Kanal Zwei für E2E Zwei bestätigen' }),
+      list.getByRole('button', { name: 'Bestätigen: Vorschlag für E2E Zwei' }),
     );
 
     // «Anderer …»: the server's candidates; Escape returns the focus, ↓ and Enter pick one.
-    const other = list.getByRole('button', { name: 'Anderen Vorschlag für E2E Zwei wählen' });
+    const other = list.getByRole('button', { name: 'Anderer Vorschlag für E2E Zwei' });
     await resetFocus(page);
     await tabTo(page, other, 40);
     await page.keyboard.press('Enter');
@@ -237,8 +259,13 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     expect(mapped.at(-1)).toEqual({ channelId: ids['E2E Drei'], body: {} });
     await expect(page.getByText('Keine offenen Vorschläge.')).toBeVisible();
 
-    // A channel without programme data and without a suggestion: «Zuordnen …» searches every
-    // channel of the programme data; Space picks a hit, «Übernehmen» stores it.
+    // A channel without programme data and without a suggestion: its band opens with Enter and
+    // reads the channels from the server; «Zuordnen …» searches every channel of the programme
+    // data; Space picks a hit, «Übernehmen» stores it.
+    const unmappedBand = page.getByRole('button', { name: /^Ohne Programmdaten/ });
+    await resetFocus(page);
+    await tabTo(page, unmappedBand, 60);
+    await page.keyboard.press('Enter');
     const unmapped = page.getByRole('table', { name: 'Ohne Programmdaten' });
     const assign = unmapped.getByRole('button', { name: 'Programmdaten für E2E Eins wählen' });
     await resetFocus(page);
@@ -275,6 +302,7 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     // start of the walk below the button.
     const add = page.getByRole('button', { name: 'Programmquelle hinzufügen' });
     await page.reload();
+    // The bands are collapsed again after the reload.
     await expect(add).toBeVisible();
     await resetFocus(page);
     await tabTo(page, add, 40);

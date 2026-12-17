@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { CSRF } from './catalog';
 import { expect } from './fixtures';
 
@@ -270,3 +270,75 @@ const PIXEL_PNG = Buffer.from(
 /** An instant `minutes` from now as the server writes it. */
 export const minutesFromNow = (minutes: number): string =>
   new Date(Date.now() + minutes * 60_000).toISOString();
+
+// --- 14.7: «Gruppen» for hundreds of groups (concept 31 package 14.7) ---------------------------
+
+/** The invented groups of the page «Gruppen» beside the two of E2E_LIST: «E2E Gruppe 01» … */
+export const E2E_GROUP_COUNT = 36;
+
+export const e2eGroupName = (index: number): string =>
+  `E2E Gruppe ${String(index + 1).padStart(2, '0')}`;
+
+/**
+ * Adds E2E_GROUP_COUNT own groups without channels at the end of the order (removeSources deletes
+ * them with the other groups named «E2E »).
+ */
+export async function addGroups(owner: APIRequestContext): Promise<void> {
+  for (let index = 0; index < E2E_GROUP_COUNT; index += 1) {
+    const response = await owner.post('/api/v1/admin/live/groups', {
+      headers: CSRF,
+      data: { name: e2eGroupName(index) },
+    });
+    expect(response.status(), await response.text()).toBe(201);
+  }
+}
+
+/** The groups named «E2E …» in the order of the administration, with what the page shows. */
+export async function e2eGroups(
+  owner: APIRequestContext,
+): Promise<{ id: number; name: string; channelCount: number; hidden: boolean }[]> {
+  const response = await owner.get('/api/v1/admin/live/groups');
+  expect(response.status(), await response.text()).toBe(200);
+  const { groups } = (await response.json()) as {
+    groups: { id: number; name: string; channelCount: number; hidden: boolean }[];
+  };
+  return groups.filter((group) => group.name.startsWith('E2E '));
+}
+
+/**
+ * Moves the focus into the row of the group `name` of a list that is one Tab stop (the page
+ * «Gruppen»): Tab until the focus is in the table, Home to its first row, ↓ until the row, then Tab
+ * to `control` of that row. Each step by keyboard.
+ */
+export async function focusGroupRow(
+  page: Page,
+  name: string,
+  control: Locator,
+  maxTabs = 80,
+): Promise<void> {
+  const table = page.getByRole('table', { name: 'Gruppen' });
+  let inTable = false;
+  for (let presses = 0; presses < maxTabs && !inTable; presses += 1) {
+    await page.keyboard.press('Tab');
+    inTable = await table.evaluate((node) => node.contains(document.activeElement));
+  }
+  expect(inTable, 'Tab reaches the list of groups').toBe(true);
+  await page.keyboard.press('Home');
+  const rowName = () =>
+    page.evaluate(
+      () =>
+        document.activeElement
+          ?.closest('tr')
+          ?.querySelector('th, [role="rowheader"]')
+          ?.textContent?.replace(/^\d+/, '') ?? '',
+    );
+  for (let presses = 0; presses < 400 && !(await rowName()).startsWith(name); presses += 1) {
+    await page.keyboard.press('ArrowDown');
+  }
+  expect(await rowName()).toMatch(new RegExp(`^${name}`));
+  for (let presses = 0; presses < 12; presses += 1) {
+    if (await control.evaluate((element) => element === document.activeElement)) return;
+    await page.keyboard.press('Tab');
+  }
+  await expect(control).toBeFocused();
+}
