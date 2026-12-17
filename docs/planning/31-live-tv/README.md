@@ -2116,12 +2116,29 @@ Liste. Die Vorwahl «unter 200 Sendern ‹Alles übernehmen›, ab 200 ‹Auswä
 Formular; entscheiden tut Marco. `listLiveGroups` bleibt ganz (höchstens 2 000 Gruppen nach
 `createLiveGroup`); die Gruppen filtert der Browser selbst, Sammeländerungen gehen über Kennungen.
 
+**Beim Bau festgelegt (Paket 14.4):**
+
+- `markLiveSourceEntriesSeen` und `updateLiveGroups` antworten mit `LiveChannelsUpdated` (`updated` ist die
+  Zahl); ein eigenes Schema hätte dasselbe Feld getragen.
+- `dismissLiveSyncReport` antwortet für jede bestehende Quelle mit 204, auch für eine einzelne Adresse oder eine
+  Programmquelle (es gibt dort keinen Bericht zu schliessen); nur eine unbekannte Quelle ist 404.
+- Sortierung `source` von `searchLiveAdminChannels`: nach Quelle (Kennung), dann Titel der Gruppe der Quelle,
+  dann Nummer.
+- `take` gibt es nur beim Anlegen (`LiveSourceCreate`, Teil `take` von `createLiveSourceFile`);
+  `LiveSourceUpdate` hat keins. Bei einer einzelnen Adresse übergeht der Server `take`.
+- Suchtext und Wertelisten der Filter (Senderliste und «Sender») haben gemeinsame Grenzen: höchstens 200 Zeichen
+  und 10 Wörter, höchstens 500 Werte je Liste; mehr ist 422 `invalid_value` auf `q`, `filter` oder, in einem
+  Schritt, `steps` (bei `selection` auf `selection`).
+- Grenze des Körpers: 4 MiB für die vier Operationen der Senderliste (bis 200 Schritte mit je bis zu 5 000
+  Kennungen), 1 MiB für `searchLiveAdminChannels` und wie bisher für `updateLiveChannels`; die übrigen bleiben
+  bei 64 KiB (2 000 Kennungen von Gruppen sind etwa 24 KB). Überlegt, nicht gemessen.
+
 #### 20.3.7 Ablehnungen und Fehler
 
 | Handlung | Antwort |
 |---|---|
 | Senderliste lesen, Vorschau, Übernehmen, «neu» zurücksetzen, Ergebnis schliessen: unbekannte Quelle | 404 `not_found` |
-| dieselben bei einer einzelnen Adresse oder einer Programmquelle | 409 `no_source_list` (neu) |
+| dieselben (ausser «Ergebnis schliessen», das 204 antwortet) bei einer einzelnen Adresse oder einer Programmquelle | 409 `no_source_list` (neu) |
 | Übernehmen, während sich die Senderliste geändert hat | 409 `live_list_changed` (neu); der Browser holt die Vorschau mit denselben Schritten und zeigt den Dialog wieder |
 | ein Schritt ungültig, zu viele Schritte oder Kennungen, Filter ungültig | 422 `validation_failed`, Felder `steps`, `filter` |
 | «Nummern ab» ausserhalb 1 bis 99999, oder die letzte Nummer läge darüber | 422 `validation_failed`, Feld `numberFrom`, Codes `invalid_value` und `numbers_exceed_max` (neu) |
