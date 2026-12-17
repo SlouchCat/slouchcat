@@ -11,16 +11,6 @@ import (
 	"strings"
 )
 
-const chooseLiveSourceGroups = `-- name: ChooseLiveSourceGroups :exec
-UPDATE live_source_groups SET chosen = 1 WHERE source_id = ?1
-`
-
-// Every group of a source chosen (the first half of storing the groups not chosen).
-func (q *Queries) ChooseLiveSourceGroups(ctx context.Context, sourceID int64) error {
-	_, err := q.db.ExecContext(ctx, chooseLiveSourceGroups, sourceID)
-	return err
-}
-
 const deleteLiveSourceEntriesMissingBefore = `-- name: DeleteLiveSourceEntriesMissingBefore :execrows
 DELETE FROM live_source_entries WHERE missing_since IS NOT NULL AND missing_since < ?1
 `
@@ -64,56 +54,6 @@ func (q *Queries) ListLiveSourceEntriesToDerive(ctx context.Context, arg ListLiv
 	for rows.Next() {
 		var i ListLiveSourceEntriesToDeriveRow
 		if err := rows.Scan(&i.ID, &i.Name); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listLiveSourceGroups = `-- name: ListLiveSourceGroups :many
-
-SELECT id, title, chosen, group_id, group_name
-FROM live_source_groups
-WHERE source_id = ?1
-ORDER BY id
-`
-
-type ListLiveSourceGroupsRow struct {
-	ID        int64
-	Title     string
-	Chosen    int64
-	GroupID   sql.NullInt64
-	GroupName sql.NullString
-}
-
-// The channel list of a source next to the offer, package 14 of concept 31 (package store/liveq, plan
-// section 20.3.2, ADR 0061). live_source_entries holds every entry of a list or an Xtream login,
-// live_source_groups its groups; live_channels stays the offer. Addresses are stored encrypted; the
-// queries never decrypt. Times are Unix milliseconds. Keep these comments ASCII: sqlc counts bytes.
-// The groups of one source for a sync, by their title.
-func (q *Queries) ListLiveSourceGroups(ctx context.Context, sourceID int64) ([]ListLiveSourceGroupsRow, error) {
-	rows, err := q.db.QueryContext(ctx, listLiveSourceGroups, sourceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []ListLiveSourceGroupsRow{}
-	for rows.Next() {
-		var i ListLiveSourceGroupsRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Title,
-			&i.Chosen,
-			&i.GroupID,
-			&i.GroupName,
-		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -180,6 +120,7 @@ func (q *Queries) SetLiveSourceEntryDerived(ctx context.Context, arg SetLiveSour
 }
 
 const setLiveSourceGroupTarget = `-- name: SetLiveSourceGroupTarget :exec
+
 UPDATE live_source_groups SET group_id = ?1, group_name = ?2 WHERE id = ?3
 `
 
@@ -189,76 +130,12 @@ type SetLiveSourceGroupTargetParams struct {
 	ID        int64
 }
 
+// The channel list of a source next to the offer, package 14 of concept 31 (package store/liveq, plan
+// section 20.3.2, ADR 0061). live_source_entries holds every entry of a list or an Xtream login,
+// live_source_groups its groups; live_channels stays the offer. Addresses are stored encrypted; the
+// queries never decrypt. Times are Unix milliseconds. Keep these comments ASCII: sqlc counts bytes.
 // The viewers' group new channels of a group of a source go to, and the name it is made again with.
 func (q *Queries) SetLiveSourceGroupTarget(ctx context.Context, arg SetLiveSourceGroupTargetParams) error {
 	_, err := q.db.ExecContext(ctx, setLiveSourceGroupTarget, arg.GroupID, arg.GroupName, arg.ID)
 	return err
-}
-
-const unchooseLiveSourceGroup = `-- name: UnchooseLiveSourceGroup :exec
-INSERT INTO live_source_groups (source_id, title, prefix, chosen, created_at)
-VALUES (?1, ?2, ?3, 0, ?4)
-ON CONFLICT (source_id, title) DO UPDATE SET chosen = 0
-`
-
-type UnchooseLiveSourceGroupParams struct {
-	SourceID int64
-	Title    string
-	Prefix   string
-	Now      int64
-}
-
-// One group of a source not chosen; a title the source does not list yet gets its row, so no sync
-// brings its entries into the offer (disabledGroups of a source until package 14.4).
-func (q *Queries) UnchooseLiveSourceGroup(ctx context.Context, arg UnchooseLiveSourceGroupParams) error {
-	_, err := q.db.ExecContext(ctx, unchooseLiveSourceGroup,
-		arg.SourceID,
-		arg.Title,
-		arg.Prefix,
-		arg.Now,
-	)
-	return err
-}
-
-const upsertLiveSourceGroup = `-- name: UpsertLiveSourceGroup :one
-INSERT INTO live_source_groups (source_id, title, prefix, chosen, created_at)
-VALUES (?1, ?2, ?3, ?4, ?5)
-ON CONFLICT (source_id, title) DO UPDATE SET prefix = excluded.prefix
-RETURNING id, title, chosen, group_id, group_name
-`
-
-type UpsertLiveSourceGroupParams struct {
-	SourceID int64
-	Title    string
-	Prefix   string
-	Chosen   int64
-	Now      int64
-}
-
-type UpsertLiveSourceGroupRow struct {
-	ID        int64
-	Title     string
-	Chosen    int64
-	GroupID   sql.NullInt64
-	GroupName sql.NullString
-}
-
-// A group of a source, made when it is missing; an existing row keeps its choice and its target.
-func (q *Queries) UpsertLiveSourceGroup(ctx context.Context, arg UpsertLiveSourceGroupParams) (UpsertLiveSourceGroupRow, error) {
-	row := q.db.QueryRowContext(ctx, upsertLiveSourceGroup,
-		arg.SourceID,
-		arg.Title,
-		arg.Prefix,
-		arg.Chosen,
-		arg.Now,
-	)
-	var i UpsertLiveSourceGroupRow
-	err := row.Scan(
-		&i.ID,
-		&i.Title,
-		&i.Chosen,
-		&i.GroupID,
-		&i.GroupName,
-	)
-	return i, err
 }

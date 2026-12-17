@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -138,6 +139,9 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 	case model.LiveProbeGuide:
 		return s.createGuide(ctx, name, address, f)
 	case model.LiveProbeList:
+		if in.TakeMissing {
+			return model.LiveSource{}, (&model.ValidationError{}).Add("take", "required")
+		}
 	default: // stream or HLS: a single address
 		kind = model.LiveSourceStream
 	}
@@ -159,9 +163,6 @@ func (s *Service) CreateSource(ctx context.Context, in model.LiveSourceInput) (m
 		}
 		id = src.ID
 		if kind == model.LiveSourceList {
-			if err := s.storeNotChosen(ctx, q, id, f); err != nil {
-				return err
-			}
 			res, err = s.syncLocked(ctx, q, id, createMode(in.Choose), list, nil, true)
 			return err
 		}
@@ -292,11 +293,6 @@ func (s *Service) UpdateSource(ctx context.Context, sourceID int64, in model.Liv
 		if n == 0 {
 			return model.ErrNotFound
 		}
-		if old.Kind == model.LiveSourceList || old.Kind == model.LiveSourceXtream {
-			if err := s.storeNotChosen(ctx, q, sourceID, f); err != nil {
-				return err
-			}
-		}
 		if old.Kind == model.LiveSourceStream || multicast {
 			if _, err := q.UpdateLiveSourceChannel(ctx, liveq.UpdateLiveSourceChannelParams{Name: name, StreamUrlEnc: enc.String, SourceID: sourceID}); err != nil {
 				return fmt.Errorf("update channel: %w", err)
@@ -332,42 +328,17 @@ func fieldsOf(src liveq.LiveSource, name string) liveq.UpdateLiveSourceFieldsPar
 		UserAgent: src.UserAgent, GuideTimezone: src.GuideTimezone, Now: src.UpdatedAt, ID: src.ID}
 }
 
-// sourceSettings are the stored settings of a source after an input. DisabledGroups names the groups
-// of a list or a login that are not chosen (live_source_groups.chosen, package 14.1); it is stored
-// only when the input named them (SetGroups).
+// sourceSettings are the stored settings of a source after an input.
 type sourceSettings struct {
 	Slots, SharesSlotsWith sql.NullInt64
 	LockMs, OnlyHome       int64
-	DisabledGroups         []string
-	SetGroups              bool
 	UserAgent              sql.NullString
 	GuideTimezone          sql.NullString
 }
 
-// storeNotChosen stores the groups of the source the input names as not chosen and every other
-// group as chosen (disabledGroups until package 14.4 replaces it, plan 20.3.10); a name the source
-// does not list yet gets its group, so no sync brings its entries into the offer (20.3.4). Without
-// SetGroups nothing changes.
-func (s *Service) storeNotChosen(ctx context.Context, q *liveq.Queries, sourceID int64, f sourceSettings) error {
-	if !f.SetGroups {
-		return nil
-	}
-	if err := q.ChooseLiveSourceGroups(ctx, sourceID); err != nil {
-		return fmt.Errorf("choose groups: %w", err)
-	}
-	now := s.now().UnixMilli()
-	for _, title := range f.DisabledGroups {
-		if err := q.UnchooseLiveSourceGroup(ctx, liveq.UnchooseLiveSourceGroupParams{SourceID: sourceID, Title: title,
-			Prefix: namePrefix(title), Now: now}); err != nil {
-			return fmt.Errorf("group not chosen: %w", err)
-		}
-	}
-	return nil
-}
-
 // sourceFields validates the settings of an input against old (nil on create): slots 1 to 64 (0 in
 // an update goes back to the default), the lock time 0 to 30 s, «teilt Plätze mit» an existing
-// other source (0 = own slots), the disabled groups, the time zone and the User-Agent ("" in an
+// other source (0 = own slots), the time zone and the User-Agent ("" in an
 // update goes back to the default). «Nur im Heimnetz» defaults to on for multicast (21.4 B).
 func (s *Service) sourceFields(ctx context.Context, in model.LiveSourceInput, old *liveq.LiveSource, kind string) (sourceSettings, *model.ValidationError) {
 	var f sourceSettings
@@ -404,18 +375,6 @@ func (s *Service) sourceFields(ctx context.Context, in model.LiveSourceInput, ol
 		default:
 			f.SharesSlotsWith = sql.NullInt64{Int64: *v, Valid: true}
 		}
-	}
-	if v := in.DisabledGroups; v != nil {
-		groups := make([]string, 0, len(*v))
-		for _, g := range *v {
-			if g = model.CleanDeviceName(g, 0); g != "" && utf8.RuneCountInString(g) <= nameMaxLen {
-				groups = append(groups, g)
-			}
-		}
-		if len(*v) > groupsMax {
-			verr = verr.Add("disabledGroups", "invalid_value")
-		}
-		f.DisabledGroups, f.SetGroups = groups, true
 	}
 	if v := in.GuideTimezone; v != nil {
 		switch _, err := time.LoadLocation(*v); {
@@ -544,7 +503,16 @@ func (s *Service) sourceOut(r liveq.ListLiveSourcesAdminRow) model.LiveSource {
 		out.UserAgent = r.UserAgent.String
 	}
 	if r.Kind == model.LiveSourceList || r.Kind == model.LiveSourceXtream {
-		out.DisabledGroups = append([]string{}, decodeGroups(r.DisabledGroups)...)
+		out.Offer = &model.LiveSourceOffer{Total: int(r.OfferTotal), Offered: int(r.OfferOffered), ChosenGroups: int(r.OfferChosenGroups),
+			MarkedGroups: int(r.OfferMarkedGroups), Singles: int(r.OfferSingles), NewGroups: int(r.OfferNewGroups),
+			NewEntries: int(r.OfferNewEntries)}
+		out.ListVersion = r.ListVersion
+		if r.SyncReport.Valid {
+			var rep model.LiveSyncReport
+			if err := json.Unmarshal([]byte(r.SyncReport.String), &rep); err == nil { // written by syncLocked
+				out.SyncReport = &rep
+			}
+		}
 	}
 	if r.Kind == model.LiveSourceXtream {
 		out.Xtream = s.xtreamStateOut(r)
@@ -620,6 +588,23 @@ func (s *Service) tx(ctx context.Context, fn func(q *liveq.Queries) error) error
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("live: commit: %w", err)
+	}
+	return nil
+}
+
+// DismissSyncReport answers dismissLiveSyncReport (package 14.4): the report of the last sync goes
+// until the next sync writes one; a report gone already and a source of another kind are fine.
+// model.ErrNotFound for an unknown source.
+func (s *Service) DismissSyncReport(ctx context.Context, sourceID int64) error {
+	if sourceID < 1 {
+		return model.ErrNotFound
+	}
+	n, err := liveq.New(s.db.Write).DismissLiveSyncReport(ctx, sourceID)
+	if err != nil {
+		return fmt.Errorf("live: close sync report: %w", err)
+	}
+	if n == 0 {
+		return model.ErrNotFound
 	}
 	return nil
 }

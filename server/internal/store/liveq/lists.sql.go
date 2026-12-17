@@ -24,6 +24,19 @@ func (q *Queries) DeleteLiveChannelsMissingBefore(ctx context.Context, before sq
 	return result.RowsAffected()
 }
 
+const dismissLiveSyncReport = `-- name: DismissLiveSyncReport :execrows
+UPDATE live_sources SET sync_report = NULL WHERE id = ?1
+`
+
+// Closes the report of the last sync (dismissLiveSyncReport); 0 rows: no such source.
+func (q *Queries) DismissLiveSyncReport(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, dismissLiveSyncReport, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const insertLiveListChannel = `-- name: InsertLiveListChannel :one
 INSERT INTO live_channels (source_id, entry_id, source_key, name, number, group_title, tvg_id, tvg_name, logo_url_enc,
                            http_user_agent, http_referrer, stream_url_enc, enabled, unplayable, created_at)
@@ -179,8 +192,18 @@ func (q *Queries) ListLiveChannelNumbers(ctx context.Context) ([]sql.NullInt64, 
 
 const listLiveSourcesAdmin = `-- name: ListLiveSourcesAdmin :many
 SELECT s.id, s.kind, s.name, s.origin, s.slots, s.shares_slots_with, s.lock_ms, s.only_home,
-       CAST((SELECT json_group_array(g.title) FROM (SELECT title FROM live_source_groups
-             WHERE source_id = s.id AND chosen = 0 AND title <> '' ORDER BY id) AS g) AS TEXT) AS disabled_groups,
+       CAST((SELECT count(*) FROM live_source_entries AS e WHERE e.source_id = s.id) AS INTEGER) AS offer_total,
+       CAST((SELECT count(*) FROM live_channels AS c WHERE c.source_id = s.id AND c.entry_id IS NOT NULL) AS INTEGER) AS offer_offered,
+       CAST((SELECT count(*) FROM live_source_groups AS g WHERE g.source_id = s.id AND g.chosen = 1) AS INTEGER) AS offer_chosen_groups,
+       CAST((SELECT count(*) FROM live_source_groups AS g WHERE g.source_id = s.id AND g.chosen = 0
+             AND EXISTS (SELECT 1 FROM live_source_entries AS e JOIN live_channels AS c ON c.entry_id = e.id
+                         WHERE e.source_group_id = g.id)) AS INTEGER) AS offer_marked_groups,
+       CAST((SELECT count(*) FROM live_channels AS c JOIN live_source_entries AS e ON e.id = c.entry_id
+             JOIN live_source_groups AS g ON g.id = e.source_group_id
+             WHERE c.source_id = s.id AND g.chosen = 0) AS INTEGER) AS offer_singles,
+       CAST((SELECT count(*) FROM live_source_groups AS g WHERE g.source_id = s.id AND g.is_new = 1) AS INTEGER) AS offer_new_groups,
+       CAST((SELECT count(*) FROM live_source_entries AS e WHERE e.source_id = s.id AND e.is_new = 1) AS INTEGER) AS offer_new_entries,
+       s.list_version, s.sync_report,
        s.user_agent, s.guide_timezone, s.sync_at, s.sync_result, s.created_at, s.address_enc IS NULL AS from_file,
        s.xtream_user_enc, s.xtream_status, s.xtream_expires_at, s.xtream_max_conn, s.xtream_active_cons, s.xtream_http_only,
        s.address_enc AS xtream_server_enc,
@@ -192,37 +215,47 @@ ORDER BY s.name, s.id
 `
 
 type ListLiveSourcesAdminRow struct {
-	ID               int64
-	Kind             string
-	Name             string
-	Origin           string
-	Slots            sql.NullInt64
-	SharesSlotsWith  sql.NullInt64
-	LockMs           int64
-	OnlyHome         int64
-	DisabledGroups   string
-	UserAgent        sql.NullString
-	GuideTimezone    sql.NullString
-	SyncAt           sql.NullInt64
-	SyncResult       sql.NullString
-	CreatedAt        int64
-	FromFile         bool
-	XtreamUserEnc    sql.NullString
-	XtreamStatus     sql.NullString
-	XtreamExpiresAt  sql.NullInt64
-	XtreamMaxConn    sql.NullInt64
-	XtreamActiveCons sql.NullInt64
-	XtreamHttpOnly   int64
-	XtreamServerEnc  sql.NullString
-	ChannelCount     int64
-	ChannelID        int64
+	ID                int64
+	Kind              string
+	Name              string
+	Origin            string
+	Slots             sql.NullInt64
+	SharesSlotsWith   sql.NullInt64
+	LockMs            int64
+	OnlyHome          int64
+	OfferTotal        int64
+	OfferOffered      int64
+	OfferChosenGroups int64
+	OfferMarkedGroups int64
+	OfferSingles      int64
+	OfferNewGroups    int64
+	OfferNewEntries   int64
+	ListVersion       int64
+	SyncReport        sql.NullString
+	UserAgent         sql.NullString
+	GuideTimezone     sql.NullString
+	SyncAt            sql.NullInt64
+	SyncResult        sql.NullString
+	CreatedAt         int64
+	FromFile          bool
+	XtreamUserEnc     sql.NullString
+	XtreamStatus      sql.NullString
+	XtreamExpiresAt   sql.NullInt64
+	XtreamMaxConn     sql.NullInt64
+	XtreamActiveCons  sql.NullInt64
+	XtreamHttpOnly    int64
+	XtreamServerEnc   sql.NullString
+	ChannelCount      int64
+	ChannelID         int64
 }
 
 // Every source (id 0) or one, with the count of its channels and the one channel of a single address,
 // ordered by name, then id (listLiveSources). Of the secrets the user of an Xtream login is read (the
 // administration shows it, section 10.3) and the server of a login, shown without user info and
-// query (only for the kind xtream, in Go); never another address or a password. disabled_groups
-// are the groups of the source that are not chosen (package 14.1, until 14.2 replaces the field).
+// query (only for the kind xtream, in Go); never another address or a password. Package 14.4: the
+// channel list against the offer (LiveSourceOffer: entries, those in the offer, chosen groups, groups
+// not chosen with channels in the offer and those channels, new groups, new entries), the version of
+// the list and the report of the last sync.
 func (q *Queries) ListLiveSourcesAdmin(ctx context.Context, id int64) ([]ListLiveSourcesAdminRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveSourcesAdmin, id)
 	if err != nil {
@@ -241,7 +274,15 @@ func (q *Queries) ListLiveSourcesAdmin(ctx context.Context, id int64) ([]ListLiv
 			&i.SharesSlotsWith,
 			&i.LockMs,
 			&i.OnlyHome,
-			&i.DisabledGroups,
+			&i.OfferTotal,
+			&i.OfferOffered,
+			&i.OfferChosenGroups,
+			&i.OfferMarkedGroups,
+			&i.OfferSingles,
+			&i.OfferNewGroups,
+			&i.OfferNewEntries,
+			&i.ListVersion,
+			&i.SyncReport,
 			&i.UserAgent,
 			&i.GuideTimezone,
 			&i.SyncAt,
