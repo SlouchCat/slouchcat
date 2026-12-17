@@ -82,21 +82,38 @@ export type Control = 'first' | 'last' | number;
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"], [data-row-tab="0"]';
 
+/** The page's scroll padding at the top or the bottom in px (0 where it has none). */
+function rootPadding(side: 'start' | 'end'): number {
+  const style = getComputedStyle(document.documentElement);
+  const value = Number.parseFloat(
+    side === 'start' ? style.scrollPaddingBlockStart : style.scrollPaddingBlockEnd,
+  );
+  return Number.isFinite(value) ? value : 0;
+}
+
 /**
- * The height of what covers the top of the window in px: the app's fixed header (the token), or
- * a sticking BulkBar down to its bottom (`--bulk-bar-bottom`, which the bar writes on <html>); 0
- * without either.
+ * What covers the window in px, as the browser's own focus scroll takes it, so both stop a row at
+ * the same place: at the top the app's fixed header (the token) or the page's scroll padding
+ * there, the larger; at the bottom the page's scroll padding, which a bar stuck there sets while
+ * it shows (DraftBar, BulkDock, SaveBar); 0 without.
  */
-function headerHeight(): number {
+function covers(): Cover {
   const probe = document.createElement('div');
   probe.style.cssText =
     'position:absolute;visibility:hidden;pointer-events:none;' +
-    'height:max(var(--sc-size-header-height, 0px), var(--bulk-bar-bottom, 0px))';
+    'height:var(--sc-size-header-height, 0px)';
   document.body.append(probe);
-  const height = probe.getBoundingClientRect().height;
+  const header = probe.getBoundingClientRect().height;
   probe.remove();
-  return height;
+  return { top: Math.max(header, rootPadding('start')), bottom: rootPadding('end') };
 }
+
+interface Cover {
+  top: number;
+  bottom: number;
+}
+
+const sameCover = (a: Cover, b: Cover) => a.top === b.top && a.bottom === b.bottom;
 
 interface Pending {
   index: number;
@@ -136,15 +153,17 @@ export function useVirtualPlaces({
   const rowCount = Math.ceil(count / Math.max(1, columns));
 
   // The list's top in the document: the window's scroll margin. It follows what stands above.
-  // The fixed header covers the top of the window: a row scrolled up into view stops below it.
+  // The fixed header covers the top of the window, a bar stuck to the bottom its bottom: a row
+  // scrolled into view stops between them.
   const [margin, setMargin] = useState(0);
-  const [header, setHeader] = useState(0);
+  const [cover, setCover] = useState<Cover>({ top: 0, bottom: 0 });
   useLayoutEffect(() => {
     const node = root.current;
     if (!node || !virtual) return;
     const update = () => {
       setMargin(Math.round(node.getBoundingClientRect().top + window.scrollY));
-      setHeader(headerHeight());
+      const next = covers();
+      setCover((previous) => (sameCover(previous, next) ? previous : next));
     };
     update();
     if (typeof ResizeObserver === 'undefined') return;
@@ -174,7 +193,8 @@ export function useVirtualPlaces({
     gap,
     overscan,
     scrollMargin: margin,
-    scrollPaddingStart: header,
+    scrollPaddingStart: cover.top,
+    scrollPaddingEnd: cover.bottom,
     rangeExtractor,
     // Rows measured while React commits: no synchronous re-render from inside it.
     useFlushSync: false,
@@ -283,7 +303,21 @@ export function useVirtualPlaces({
     pending.current = { index, control, column, from: document.activeElement };
     const row = Math.floor(index / live.current.columns);
     focusedRow.current = row;
-    if (live.current.virtual) virtualizer.scrollToIndex(row, { align: 'auto' });
+    if (live.current.virtual) {
+      // A bar at the bottom may have come or grown since the last render: the cover as it is now,
+      // for this scroll and the renders after it.
+      const now = covers();
+      const { scrollPaddingStart, scrollPaddingEnd } = virtualizer.options;
+      if (now.top !== scrollPaddingStart || now.bottom !== scrollPaddingEnd) {
+        virtualizer.setOptions({
+          ...virtualizer.options,
+          scrollPaddingStart: now.top,
+          scrollPaddingEnd: now.bottom,
+        });
+        setCover(now);
+      }
+      virtualizer.scrollToIndex(row, { align: 'auto' });
+    }
     settle();
   };
 

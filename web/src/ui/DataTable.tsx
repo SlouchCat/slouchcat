@@ -164,6 +164,20 @@ function moveBetweenRows(event: KeyboardEvent) {
 }
 
 /**
+ * A row that takes the focus by keyboard comes whole into view, not only its control (the
+ * browser scrolls just the control into view): ↑/↓, Page up/down, Home, End and Tab never leave
+ * the focused row cut at the bottom or under the header or a bar (WCAG 2.2, 2.4.11; the page's
+ * scroll padding says what covers the window). Not for a pointer: a row half in view that is
+ * clicked stays under the pointer.
+ */
+function revealRow(event: FocusEvent) {
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || !target.matches(':focus-visible')) return;
+  const row = target.closest('tr');
+  if (row && typeof row.scrollIntoView === 'function') row.scrollIntoView({ block: 'nearest' });
+}
+
+/**
  * A table of records (devices, streams) with header row and row headers. Each row's controls
  * (buttons, links) are in the Tab order; ↑/↓ jump between rows. On narrow screens the table
  * scrolls sideways inside its frame instead of widening the page. With `expand` a row folds out
@@ -200,7 +214,11 @@ export function DataTable<T>({
     const node = body.current;
     if (!node) return;
     node.addEventListener('keydown', moveBetweenRows);
-    return () => node.removeEventListener('keydown', moveBetweenRows);
+    node.addEventListener('focusin', revealRow);
+    return () => {
+      node.removeEventListener('keydown', moveBetweenRows);
+      node.removeEventListener('focusin', revealRow);
+    };
   }, []);
   // The rows start at the body, below the header row: its top is the scroll margin.
   const places = useVirtualPlaces({
