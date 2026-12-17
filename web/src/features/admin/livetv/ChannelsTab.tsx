@@ -1,4 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
   useCallback,
   useEffect,
@@ -12,6 +13,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
+import type { AdminTvSearch } from '@/app/router';
 import { intlLocale } from '@/i18n';
 import {
   allLoadedSelected,
@@ -66,8 +68,7 @@ import {
   type ChannelFilter,
 } from './channels/filter';
 import { GuideDialog } from './channels/GuideDialog';
-import { sourceListHref } from './channels/links';
-import { filterFromSearch } from './channels/search';
+import { filterFromSearch, searchFromFilter, searchKey } from './channels/search';
 import { idsMatching } from './channels/matching';
 import { NumberDialog } from './channels/NumberDialog';
 import { OffDialog } from './channels/OffDialog';
@@ -200,11 +201,11 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     return () => controller.abort();
   }, []);
 
-  // The search field and the filter; the search follows the typing after a pause.
-  // The filter at entry from the address (the tiles of «Programmdaten» link with `?epg=`).
-  const [entry] = useState(() =>
-    filterFromSearch(Object.fromEntries(new URLSearchParams(window.location.search))),
-  );
+  // The search field and the filter; the search follows the typing after a pause. The filter
+  // starts from the address (the tiles of «Programmdaten» link with `?epg=`) and stands in it.
+  const address: AdminTvSearch = useSearch({ strict: false });
+  const navigate = useNavigate();
+  const [entry] = useState(() => filterFromSearch(address));
   const [text, setText] = useState(entry.q);
   const tooManyWords = words(text) > Q_MAX_WORDS;
   const [filter, setFilter] = useState<ChannelFilter>(entry);
@@ -278,6 +279,44 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
           : null,
     );
   }, []);
+
+  // The filter in the address: a change of the page replaces the entry (no step of Back per
+  // keystroke); a change of the address from outside (Back, Forward, a link) becomes the filter.
+  const addressKey = searchKey(address);
+  const filterAddress = useMemo(() => searchFromFilter(filter), [filter]);
+  const filterAddressKey = searchKey(filterAddress);
+  const written = useRef({
+    filter: filterAddressKey,
+    address: addressKey,
+    ours: new Set<string>(),
+  });
+  useEffect(() => {
+    const seen = written.current;
+    if (filterAddressKey === seen.filter) return;
+    seen.filter = filterAddressKey;
+    if (filterAddressKey === seen.address) return;
+    seen.ours.add(filterAddressKey);
+    void navigate({
+      to: '.',
+      replace: true,
+      search: ((previous: AdminTvSearch) => ({
+        ...previous,
+        q: filterAddress.q,
+        epg: filterAddress.epg,
+        addedSince: filterAddress.addedSince,
+      })) as never,
+    });
+  }, [filterAddress, filterAddressKey, navigate]);
+  useEffect(() => {
+    const seen = written.current;
+    if (addressKey === seen.address) return;
+    seen.address = addressKey;
+    if (seen.ours.delete(addressKey) || addressKey === seen.filter) return;
+    const next = filterFromSearch(address);
+    setText(next.q);
+    changeFilter(() => next);
+  }, [address, addressKey, changeFilter]);
+
   useEffect(() => {
     if (tooManyWords) return;
     const timer = window.setTimeout(() => {
@@ -844,7 +883,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
             groups: groupList.filter((g) => g.originSourceId === s.id).length,
           })}
           actions={
-            <AppLink href={sourceListHref(s.id)}>
+            <AppLink href={paths.adminTvSource(s.id)}>
               {t('admin.tv.channelList.cleanup.action')}
             </AppLink>
           }
@@ -922,7 +961,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
               {outside.map((o, index) => (
                 <span key={o.sourceId}>
                   {index > 0 && t('format.listSeparator')}
-                  <AppLink href={sourceListHref(o.sourceId, filter.q)}>
+                  <AppLink href={paths.adminTvSource(o.sourceId, { q: filter.q })}>
                     {t('admin.tv.channelList.listHintItem', {
                       count: o.entries,
                       query: filter.q,

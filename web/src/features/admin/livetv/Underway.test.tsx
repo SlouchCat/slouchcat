@@ -109,6 +109,36 @@ describe('admin live TV underway (concept 31 package 14)', () => {
     ).toBeVisible();
   });
 
+  it('leads from «Programmdaten» into «Sender» narrowed to the new channels', async () => {
+    const counts = { automatic: 0, byId: 0, byName: 0, manual: 0, loading: 0, suggested: 0 };
+    const { calls } = mockApi(
+      routes({
+        'GET /admin/live/epg': () =>
+          json({ sources: [], counts: { ...counts, none: 0, stale: 0 }, suggestions: [] }),
+      }),
+    );
+    const { router } = renderApp('/admin/tv?tab=programmdaten');
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: 'Diese Sender zeigen' }));
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ tab: 'sender', addedSince: underway.since }),
+    );
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (call) =>
+            call.path === '/admin/live/channels/search' &&
+            (call.body as { filter?: { addedSince?: string } }).filter?.addedSince ===
+              underway.since,
+        ),
+      ).toBe(true),
+    );
+    expect(
+      await screen.findByRole('button', { name: /^Filter Neu im Angebot seit: .* entfernen$/ }),
+    ).toBeVisible();
+  });
+
   it('stops asking when the server says nothing is pending', async () => {
     const { calls } = mockApi(routes({ 'GET /admin/live/underway': () => json(done) }));
     vi.useFakeTimers({ shouldAdvanceTime: true });

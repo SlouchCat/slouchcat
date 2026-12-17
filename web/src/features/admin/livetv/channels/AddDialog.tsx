@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { paths } from '@/app/paths';
 import { AppLink, Text } from '@/ui';
 import { AriaButton, FormDialog, TextField } from '@/ui/aria';
 import { liveOutsideQuery, type LiveSource } from '../queries';
-import { sourceListHref } from './links';
 import styles from './Channels.module.css';
 
 /** Typing waits this long before the counts follow. */
@@ -71,7 +71,7 @@ export function AddDialog({ sources, onClose }: AddDialogProps) {
                     </span>
                   </span>
                   <AppLink
-                    href={sourceListHref(hit.sourceId, q)}
+                    href={paths.adminTvSource(hit.sourceId, { q })}
                     aria-label={t('admin.tv.channelList.addDialog.searchThereLabel', {
                       name: hit.sourceName,
                     })}
@@ -93,7 +93,7 @@ export function AddDialog({ sources, onClose }: AddDialogProps) {
                     )}
                   </span>
                   <AppLink
-                    href={sourceListHref(source.id)}
+                    href={paths.adminTvSource(source.id)}
                     aria-label={t('admin.tv.channelList.addDialog.openListLabel', {
                       name: source.name,
                     })}

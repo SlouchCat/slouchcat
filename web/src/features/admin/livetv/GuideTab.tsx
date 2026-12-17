@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import {
   useEffect,
   useMemo,
@@ -101,6 +102,10 @@ type GuideState = NonNullable<LiveAdminChannelFilter['guide']>[number];
 export const channelsWithGuide = (states: readonly GuideState[]) =>
   `${paths.adminTv}?tab=sender&epg=${states.join(',')}`;
 
+/** «Sender» narrowed to the channels new in the offer since `since` («Diese Sender zeigen»). */
+export const channelsAddedSince = (since: string) =>
+  `${paths.adminTv}?tab=sender&addedSince=${encodeURIComponent(since)}`;
+
 /** The channels without programme data, a page at a time (never the whole offer at once). */
 const unmappedSource: PagedSource<LiveAdminChannelPage, LiveAdminChannel> = {
   key: [...liveTvKeys.all, 'channels', 'search', 'guide', 'none'],
@@ -161,6 +166,7 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
   const moment = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' });
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [watchUntil, setWatchUntil] = useState(0);
   const epg = useQuery({
     ...liveEpgQuery,
@@ -541,7 +547,7 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
 
   return (
     <div className={styles.tab}>
-      <Underway />
+      <Underway onShow={(since) => void navigate({ href: channelsAddedSince(since) })} />
       <StatusStrip
         label={t('admin.tv.guide.counts')}
         heading

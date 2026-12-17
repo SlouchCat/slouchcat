@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Call, type Routes } from '@/test/api';
@@ -354,6 +354,82 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
     await user.click(within(chips).getByRole('button', { name: 'Suche «zwei» entfernen' }));
     expect(await screen.findByText('Kein Filter aktiv.')).toBeVisible();
+  });
+
+  it('starts from the filter in the address and writes its changes back without a step', async () => {
+    const { calls } = mockApi(routes());
+    const { router, history } = renderApp('/admin/tv?tab=sender&epg=stale');
+    const user = userEvent.setup();
+    await screen.findByRole('table', { name: 'Sender im Angebot' });
+    expect(
+      screen.getByRole('button', { name: 'Filter Programmdaten: Veraltet entfernen' }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (call) =>
+            call.path === '/admin/live/channels/search' &&
+            JSON.stringify((call.body as { filter?: unknown }).filter) ===
+              JSON.stringify({ guide: ['stale'] }),
+        ),
+      ).toBe(true),
+    );
+    const steps = history.length;
+    await user.type(screen.getByRole('searchbox', { name: /^Suchen/ }), 'zwei');
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ tab: 'sender', epg: 'stale', q: 'zwei' }),
+    );
+    // Replaced, not pushed: Back leaves the page as before.
+    expect(history.length).toBe(steps);
+    await user.click(
+      screen.getByRole('button', { name: 'Filter Programmdaten: Veraltet entfernen' }),
+    );
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'sender', q: 'zwei' }));
+  });
+
+  it('follows the address when it changes from outside, as on Back', async () => {
+    mockApi(routes());
+    const { router } = renderApp('/admin/tv?tab=sender');
+    await screen.findByRole('table', { name: 'Sender im Angebot' });
+    expect(screen.getByText('Kein Filter aktiv.')).toBeVisible();
+    await act(() => router.navigate({ href: '/admin/tv?tab=sender&q=eins&epg=none' }));
+    expect(await screen.findByRole('button', { name: 'Suche «eins» entfernen' })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Filter Programmdaten: Keine entfernen' }),
+    ).toBeVisible();
+    expect(screen.getByRole('searchbox', { name: /^Suchen/ })).toHaveValue('eins');
+  });
+
+  it('lands on the filtered list from a tile of «Programmdaten» inside the page', async () => {
+    mockApi(
+      routes({
+        'GET /admin/live/epg': () =>
+          json({
+            sources: [],
+            counts: {
+              automatic: 0,
+              byId: 0,
+              byName: 0,
+              manual: 0,
+              loading: 0,
+              suggested: 0,
+              none: 3,
+              stale: 0,
+            },
+            suggestions: [],
+          }),
+      }),
+    );
+    const { router } = renderApp('/admin/tv?tab=programmdaten');
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('link', { name: 'Keine: 3 Sender. In «Sender» zeigen' }),
+    );
+    expect(await screen.findByRole('table', { name: 'Sender im Angebot' })).toBeVisible();
+    expect(router.state.location.search).toEqual({ tab: 'sender', epg: 'none' });
+    expect(
+      screen.getByRole('button', { name: 'Filter Programmdaten: Keine entfernen' }),
+    ).toBeVisible();
   });
 
   it('names the matches outside the offer and links into the source list', async () => {
