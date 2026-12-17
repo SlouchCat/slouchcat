@@ -845,6 +845,12 @@ func TestRemovalFacts(t *testing.T) {
 		!slices.Equal(s.Removal.DroppedGroups, []string{"Sport Alpin"}) {
 		t.Fatalf("preview facts %+v", s.Removal)
 	}
+	// A draft that empties «Sport Alpin» and brings the exception 103 into it: the group does not go.
+	s = preview(t, e, model.LiveListQuery{Steps: []model.LiveListStep{{Kind: model.LiveStepDemark, EntryIDs: []int64{101, 102, 104}},
+		{Kind: model.LiveStepMark, EntryIDs: []int64{103}}}}).Summary
+	if s.Removal == nil || s.Removal.Channels != 3 || len(s.Removal.DroppedGroups) != 0 || s.Removal.DroppedGroupsCount != 0 {
+		t.Fatalf("facts of a draft that refills the group: %+v", s.Removal)
+	}
 }
 
 func equalAny(a, b any) bool {

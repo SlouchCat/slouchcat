@@ -865,6 +865,7 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 	counts := d.groupCounts()
 	var removes []int64
 	var freed []int // numbers of the removals: free for the adds of the same draft, as in the apply
+	refill := map[int64]bool{} // viewers' groups the adds go into by default: they do not become empty
 	for g := range d.st.groups {
 		grp := &d.st.groups[g]
 		ref := model.LiveListGroupRef{ID: grp.id, Title: grp.title}
@@ -897,10 +898,14 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 		case !d.chosen[g]:
 			sum.Singles += added
 		default:
+			sugg := grp.suggestion(byName, names)
+			if sugg.Kind == model.LiveTargetGroup {
+				refill[sugg.GroupID] = true
+			}
 			if sum.GroupsCount++; len(sum.Groups) < previewGroupsMax {
 				n := grp.end - grp.first
 				sum.Groups = append(sum.Groups, model.LiveListApplyGroup{ID: grp.id, Title: grp.title, Entries: n,
-					Marked: counts[g].marked, Exceptions: counts[g].exceptions, Added: added, Suggestion: grp.suggestion(byName, names)})
+					Marked: counts[g].marked, Exceptions: counts[g].exceptions, Added: added, Suggestion: sugg})
 			}
 		}
 	}
@@ -920,7 +925,7 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 			return d.chosen[g]
 		}
 		return stored
-	})
+	}, refill)
 	return sum, err
 }
 
@@ -1365,7 +1370,7 @@ func (s *Service) TakeOutChannels(ctx context.Context, ids []int64, dryRun bool)
 			offered = append(offered, r)
 		}
 		out.Channels = len(offered)
-		out.Facts, err = s.removalFacts(ctx, q, offered, nil)
+		out.Facts, err = s.removalFacts(ctx, q, offered, nil, nil)
 		return out, err
 	}
 	var taken []int64
@@ -1396,9 +1401,10 @@ func (s *Service) TakeOutChannels(ctx context.Context, ids []int64, dryRun bool)
 
 // removalFacts are the facts of channels with an entry that would leave the offer (20.3.5).
 // chosen tells whether a group of the source is chosen (the draft of the preview); nil takes the
-// stored choice.
+// stored choice. refill are viewers' groups the same draft brings new channels into: they do not
+// become empty (the apply drops empty groups after the adds).
 func (s *Service) removalFacts(ctx context.Context, q *liveq.Queries, rows []liveq.ListLiveTakeOutChannelsRow,
-	chosen func(sourceGroupID int64, stored bool) bool) (*model.LiveRemovalFacts, error) {
+	chosen func(sourceGroupID int64, stored bool) bool, refill map[int64]bool) (*model.LiveRemovalFacts, error) {
 	f := &model.LiveRemovalFacts{Channels: len(rows), Watching: []model.LiveRemovalViewer{}, OwnGroups: []model.LiveGroupCount{},
 		DroppedGroups: []string{}, Exceptions: []model.LiveListGroupRef{}, Remaining: []model.LiveRemovalRemaining{}}
 	ids := make([]int64, 0, len(rows))
@@ -1448,7 +1454,7 @@ func (s *Service) removalFacts(ctx context.Context, q *liveq.Queries, rows []liv
 		}
 	}
 	s.watchingFacts(f, idSet(ids))
-	if err := groupFacts(ctx, q, f, ids, sourceOf, bySource, sourceName); err != nil {
+	if err := groupFacts(ctx, q, f, ids, sourceOf, bySource, sourceName, refill); err != nil {
 		return nil, err
 	}
 	profiles := map[int64]bool{}
@@ -1497,7 +1503,7 @@ func (s *Service) watchingFacts(f *model.LiveRemovalFacts, channels map[int64]bo
 // groupFacts adds the places in own groups, the groups from a source that become empty and what of
 // each source stays in the offer.
 func groupFacts(ctx context.Context, q *liveq.Queries, f *model.LiveRemovalFacts, ids []int64, sourceOf map[int64]int64,
-	bySource map[int64]int, sourceName map[int64]string) error {
+	bySource map[int64]int, sourceName map[int64]string, refill map[int64]bool) error {
 	type group struct {
 		name            string
 		origin          bool
@@ -1529,7 +1535,7 @@ func groupFacts(ctx context.Context, q *liveq.Queries, f *model.LiveRemovalFacts
 			if f.OwnGroupsCount++; len(f.OwnGroups) < factsTop {
 				f.OwnGroups = append(f.OwnGroups, model.LiveGroupCount{ID: id, Name: g.name, Channels: g.leaves})
 			}
-		case g.leaves == g.members:
+		case g.leaves == g.members && !refill[id]:
 			if f.DroppedGroupsCount++; len(f.DroppedGroups) < factsTop {
 				f.DroppedGroups = append(f.DroppedGroups, g.name)
 			}
