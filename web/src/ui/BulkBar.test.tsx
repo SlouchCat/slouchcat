@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { BulkBar, type BulkAction, type BulkRefusal } from './BulkBar';
+import { BulkBar, BulkDock, type BulkAction, type BulkRefusal } from './BulkBar';
 
 // The bar of a selection (concept 31, 20.3.8): count, «Alle n Treffer auswählen», «Auswahl
 // aufheben», the line after a filter change, the refusal that stays until closed, the actions as
@@ -125,13 +125,56 @@ describe('BulkBar', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     await waitFor(() => expect(warm).toHaveFocus());
   });
+});
 
-  it('writes its bottom for the scroll padding while mounted and clears it after', () => {
-    const { unmount } = render(<BulkBar {...base} onAction={() => undefined} />);
-    // jsdom has no layout: not sticky, so the bottom is 0, but the property is there.
-    expect(document.documentElement.style.getPropertyValue('--bulk-bar-bottom')).toBe('0px');
-    expect(document.querySelector('[data-bulk-bar]')).not.toBeNull();
+describe('BulkDock', () => {
+  it('holds the bar out of the flow and keeps the largest room it needed at the end of the page', () => {
+    // The height of what the dock shows, as the layout would give it.
+    let height = 90;
+    const box = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(() => new DOMRect(0, 0, 400, height));
+    const { rerender, unmount } = render(
+      <BulkDock>
+        <BulkBar {...base} onAction={() => undefined} />
+      </BulkDock>,
+    );
+    const dock = document.querySelector<HTMLElement>('[data-bulk-dock]');
+    const root = document.documentElement;
+    expect(dock).not.toBeNull();
+    expect(dock).toHaveAttribute('data-bulk-cover');
+    expect(dock!.style.getPropertyValue('--bulk-dock-room')).toBe('90px');
+    expect(root.style.getPropertyValue('--bulk-bar-height')).toBe('90px');
+
+    // The bar goes: the room stays (the page gets no shorter), the cover is gone.
+    height = 0;
+    rerender(<BulkDock />);
+    expect(dock).not.toHaveAttribute('data-bulk-cover');
+    expect(dock!.style.getPropertyValue('--bulk-dock-room')).toBe('90px');
     unmount();
-    expect(document.documentElement.style.getPropertyValue('--bulk-bar-bottom')).toBe('');
+    expect(root.style.getPropertyValue('--bulk-bar-height')).toBe('');
+    box.mockRestore();
+  });
+
+  it("shows the quiet line in the bar's place, in a status that is always there", async () => {
+    const user = userEvent.setup();
+    const close = vi.fn();
+    const { rerender } = render(<BulkDock closeLabel="Schliessen" onCloseNote={close} />);
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+    expect(screen.queryByRole('button', { name: 'Schliessen' })).toBeNull();
+    rerender(
+      <BulkDock
+        note="Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben."
+        closeLabel="Schliessen"
+        onCloseNote={close}
+      />,
+    );
+    // The same element: a live region announces a change of its content, not its arrival.
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('galt für den vorherigen Filter');
+    expect(document.querySelector('[data-bulk-dock]')).toHaveAttribute('data-bulk-cover');
+    await user.click(screen.getByRole('button', { name: 'Schliessen' }));
+    expect(close).toHaveBeenCalledOnce();
   });
 });

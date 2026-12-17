@@ -260,27 +260,6 @@
   gap: var(--sc-space-3);
 }
 
-/*
- * The bar's line once nothing is chosen, where the bar stood. Empty, it leaves the flow (no gap of
- * the column) and stays a live region (StatusRegion does the same).
- */
-.selectionNote {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sc-space-1) var(--sc-space-3);
-}
-
-.selectionNote:has(> .selectionLine:empty) {
-  position: absolute;
-}
-
-.selectionLine {
-  margin: 0;
-  color: var(--sc-color-text-secondary);
-  font-size: var(--sc-font-size-sm);
-}
-
 /* «Bearbeiten» of a row is quiet next to the name: the regular weight, not the semibold. */
 .rowAction > button {
   font-weight: var(--sc-font-weight-regular);

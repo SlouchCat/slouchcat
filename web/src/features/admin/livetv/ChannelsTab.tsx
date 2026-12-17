@@ -21,6 +21,7 @@ import {
   afterRender,
   AriaButton,
   BulkBar,
+  BulkDock,
   DataTable,
   FacetPanel,
   FacetSummary,
@@ -55,8 +56,8 @@ import {
   type LiveAdminChannelSort,
   type LiveOutsideCount,
 } from './queries';
+import { focusActiveRow } from './focusActiveRow';
 import { listErrorText } from './listErrors';
-import { useKeepInPlace } from './useKeepInPlace';
 import { useSettledText } from './useSettledText';
 
 /** Typing waits this long before the list follows. */
@@ -370,13 +371,11 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     !list.first.isPending &&
     !(offered === 0 && !list.first.isError) &&
     !(matching === 0 && isFiltered(filter));
-  // The bar comes and goes above the list; what the user acts on stays where it is on the screen.
-  const tabRef = useRef<HTMLDivElement>(null);
-  const tableRef = useRef<HTMLDivElement>(null);
-  useKeepInPlace(tabRef, tableRef);
+  // The list's frame: «Auswahl aufheben» gives the focus back to its row (focusActiveRow).
+  const listRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div ref={tabRef} className={styles.tab}>
+    <div className={styles.tab}>
       {/* The facets' headings are h3 (FacetPanel): the tab's own h2 comes first. */}
       <VisuallyHidden as="h2">{t('admin.tv.tabs.channels')}</VisuallyHidden>
       <CleanupNotices sources={sourceList} groups={groupList} />
@@ -472,103 +471,30 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
               </AriaButton>
             </div>
           ) : (
-            <>
-              <div className={styles.headTools}>
-                {/* A 44 px target below 600 px, as the boxes of the rows (styles.touch). */}
-                <span className={styles.touch}>
-                  <SelectCheck
-                    label={t('admin.tv.channelList.selectLoaded')}
-                    isSelected={allChosenLoaded}
-                    // Mixed: some chosen, but not every loaded row.
-                    isIndeterminate={!allChosenLoaded && chosen > 0}
-                    // The rows drawn while a filter change waits belong to the old filter.
-                    isDisabled={view.keeping}
-                    onChange={view.chooseLoaded}
-                  />
-                </span>
-                {/* The box's name says the same: the screen reader hears it once. */}
-                <span aria-hidden="true">
-                  <Text tone="secondary">{t('admin.tv.channelList.selectLoaded')}</Text>
-                </span>
-              </div>
-              {chosen > 0 && (
-                <BulkBar
-                  label={t('admin.tv.channelList.bulk.label')}
-                  countLabel={t('admin.tv.channelList.selection.count', { count: chosen })}
-                  note={
-                    selection.mode === 'filter'
-                      ? selection.except.size > 0
-                        ? t('admin.tv.channelList.selection.allNoteExcept', {
-                            count: selection.except.size,
-                          })
-                        : t('admin.tv.channelList.selection.allNote')
-                      : undefined
-                  }
-                  selectAll={
-                    view.offerAllHits
-                      ? {
-                          label: view.allHitsLabel,
-                          onPress: () => {
-                            view.chooseAllHits();
-                            setPressed({
-                              text: t('admin.tv.channelList.selection.allSaid', {
-                                count: matching,
-                              }),
-                              selection: 'next',
-                            });
-                          },
-                        }
-                      : undefined
-                  }
-                  clear={{
-                    label: t('admin.tv.channels.selectNone'),
-                    onPress: () => {
-                      view.clear();
-                      work.setRefusal(null);
-                      setPressed({
-                        text: t('admin.tv.channelList.selection.clearedSaid'),
-                        selection: 'next',
-                      });
-                    },
-                  }}
-                  info={view.status}
-                  refusal={work.refusal}
-                  onCloseRefusal={() => work.setRefusal(null)}
-                  closeLabel={t('common.close')}
-                  actions={actions}
-                  onAction={work.onBulk}
-                  pickLabel={t('admin.tv.channelList.bulk.pick')}
-                  runLabel={t('admin.tv.channelList.bulk.run')}
-                  isPending={work.isPending || view.keeping}
+            <div className={styles.headTools}>
+              {/* A 44 px target below 600 px, as the boxes of the rows (styles.touch). */}
+              <span className={styles.touch}>
+                <SelectCheck
+                  label={t('admin.tv.channelList.selectLoaded')}
+                  isSelected={allChosenLoaded}
+                  // Mixed: some chosen, but not every loaded row.
+                  isIndeterminate={!allChosenLoaded && chosen > 0}
+                  // The rows drawn while a filter change waits belong to the old filter.
+                  isDisabled={view.keeping}
+                  onChange={view.chooseLoaded}
                 />
-              )}
-            </>
+              </span>
+              {/* The box's name says the same: the screen reader hears it once. */}
+              <span aria-hidden="true">
+                <Text tone="secondary">{t('admin.tv.channelList.selectLoaded')}</Text>
+              </span>
+            </div>
           )}
-          {/* The bar's line once nothing is chosen («… ist aufgehoben»): once, where the bar
-              stood, until closed or the next change; said politely. Outside the branches, so it
-              stays in place (and is said) when the new filter has no hits or loads anew. */}
-          <div className={styles.selectionNote}>
-            <p role="status" className={styles.selectionLine}>
-              {chosen === 0 ? view.status : undefined}
-            </p>
-            {chosen === 0 && view.status && (
-              <AriaButton
-                variant="ghost"
-                size="sm"
-                onPress={() => {
-                  view.dismissInfo();
-                  void afterRender().then(() => focusTitleIfLost(titleRef));
-                }}
-              >
-                {t('common.close')}
-              </AriaButton>
-            )}
-          </div>
           <VisuallyHidden role="status">{pressedText}</VisuallyHidden>
           {showList && (
             <>
               <div
-                ref={tableRef}
+                ref={listRef}
                 onKeyDownCapture={onTableKey}
                 onKeyUpCapture={onTableKey}
                 onPointerDownCapture={(event) => view.markShift(event.shiftKey)}
@@ -597,6 +523,73 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
               )}
             </>
           )}
+          {/* The bar at the bottom of the window (BulkDock): it covers the rows, it does not
+              push them. Once nothing is chosen, the line «… ist aufgehoben» stands in its place
+              until closed or the next change; outside the branches, so it stays (and is said)
+              when the new filter has no hits or loads anew. */}
+          <BulkDock
+            note={chosen === 0 ? view.status : undefined}
+            closeLabel={t('common.close')}
+            onCloseNote={() => {
+              view.dismissInfo();
+              void afterRender().then(() => focusTitleIfLost(titleRef));
+            }}
+          >
+            {chosen > 0 && showList && (
+              <BulkBar
+                label={t('admin.tv.channelList.bulk.label')}
+                countLabel={t('admin.tv.channelList.selection.count', { count: chosen })}
+                note={
+                  selection.mode === 'filter'
+                    ? selection.except.size > 0
+                      ? t('admin.tv.channelList.selection.allNoteExcept', {
+                          count: selection.except.size,
+                        })
+                      : t('admin.tv.channelList.selection.allNote')
+                    : undefined
+                }
+                selectAll={
+                  view.offerAllHits
+                    ? {
+                        label: view.allHitsLabel,
+                        onPress: () => {
+                          view.chooseAllHits();
+                          setPressed({
+                            text: t('admin.tv.channelList.selection.allSaid', {
+                              count: matching,
+                            }),
+                            selection: 'next',
+                          });
+                        },
+                      }
+                    : undefined
+                }
+                clear={{
+                  label: t('admin.tv.channels.selectNone'),
+                  onPress: () => {
+                    view.clear();
+                    work.setRefusal(null);
+                    if (!focusActiveRow(listRef.current)) {
+                      void afterRender().then(() => focusTitleIfLost(titleRef));
+                    }
+                    setPressed({
+                      text: t('admin.tv.channelList.selection.clearedSaid'),
+                      selection: 'next',
+                    });
+                  },
+                }}
+                info={view.status}
+                refusal={work.refusal}
+                onCloseRefusal={() => work.setRefusal(null)}
+                closeLabel={t('common.close')}
+                actions={actions}
+                onAction={work.onBulk}
+                pickLabel={t('admin.tv.channelList.bulk.pick')}
+                runLabel={t('admin.tv.channelList.bulk.run')}
+                isPending={work.isPending || view.keeping}
+              />
+            )}
+          </BulkDock>
         </div>
       </div>
       {dialog?.kind === 'group' && (
