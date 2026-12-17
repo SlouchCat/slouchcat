@@ -129,12 +129,19 @@ WHERE group_id IN (SELECT g.id FROM live_groups AS g WHERE g.id IN (sqlc.slice('
 
 -- name: ListLiveChannelGroupFacts :many
 -- The groups of channels with their origin and how many channels each holds, for the facts of a
--- take-out.
-SELECT cg.channel_id, g.id, g.name, g.origin_source_id,
-       (SELECT count(*) FROM live_channel_groups AS x WHERE x.group_id = g.id) AS members
-FROM live_channel_groups AS cg
+-- take-out. The members are counted once per group over its index rows, not once per channel and
+-- group (reasoning, not measured: a take-out of 24 000 channels of one group would count that group
+-- 24 000 times).
+WITH cg AS (
+    SELECT c.channel_id, c.group_id FROM live_channel_groups AS c WHERE c.channel_id IN (sqlc.slice('ids'))
+), members AS (
+    SELECT x.group_id, count(*) AS n FROM live_channel_groups AS x
+    WHERE x.group_id IN (SELECT cg.group_id FROM cg) GROUP BY x.group_id
+)
+SELECT cg.channel_id, g.id, g.name, g.origin_source_id, CAST(m.n AS INTEGER) AS members
+FROM cg
 JOIN live_groups AS g ON g.id = cg.group_id
-WHERE cg.channel_id IN (sqlc.slice('ids'))
+JOIN members AS m ON m.group_id = g.id
 ORDER BY g.position, g.id;
 
 -- name: ListLiveFavoritesOfChannels :many
