@@ -17,9 +17,10 @@ import {
   StatusRegion,
   useStatusMessage,
 } from '@/ui/aria';
+import type { SourceListSearch } from './address';
 import { ApplyDialog } from './list/ApplyDialog';
 import { ChannelPane } from './list/ChannelPane';
-import { draftOf, type EntryFilter } from './list/draft';
+import { draftOf, filterActive, type EntryFilter } from './list/draft';
 import { GroupPane } from './list/GroupPane';
 import { listChanged, listErrorText } from './list/listErrors';
 import styles from './list/SourceList.module.css';
@@ -45,6 +46,12 @@ import { SourceDialog } from './SourceDialog';
 import { Underway } from './Underway';
 
 const route = getRouteApi('/_authed/_active/_chrome/admin/tv/sources/$sourceId');
+
+/** The channels the page starts with: every group, searched for `q` and/or only the new ones. */
+export const startFilter = (start: SourceListSearch): EntryFilter => ({
+  ...(start.q ? { q: start.q } : {}),
+  ...(start.new ? { new: [true] } : {}),
+});
 
 /** The most excepted entries remembered for a group while it is not «alle» (one step's ids). */
 const MEMO_MAX = 5000;
@@ -139,12 +146,16 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
   const underwayRef = useRef<HTMLDivElement>(null);
   const groupSideRef = useRef<HTMLDivElement>(null);
 
-  // What the panes show.
+  // What the panes show. The address may start them with the channel search across all groups
+  // (`?q=`, the hint of «Sender») or with the filter «Neu» (`?new=true`, «Neue zeigen»).
+  const start = route.useSearch();
   const [groupFilter, setGroupFilter] = useState<LiveListGroupFilter>({});
-  const [entryFilter, setEntryFilter] = useState<EntryFilter>({});
+  const [entryFilter, setEntryFilter] = useState<EntryFilter>(() => startFilter(start));
   const [current, setCurrent] = useState<number | null>(null);
   const [opened, setOpened] = useState<LiveListGroup | null>(null);
-  const [step, setStep] = useState<'groups' | 'channels'>('groups');
+  const [step, setStep] = useState<'groups' | 'channels'>(() =>
+    filterActive(startFilter(start)) ? 'channels' : 'groups',
+  );
   const [refusal, setRefusal] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
   const [editing, setEditing] = useState(false);
