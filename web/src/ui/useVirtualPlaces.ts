@@ -83,7 +83,7 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"], [data-row-tab="0"]';
 
 /** The page's scroll padding at the top or the bottom in px (0 where it has none). */
-function rootPadding(side: 'start' | 'end'): number {
+export function rootPadding(side: 'start' | 'end'): number {
   const style = getComputedStyle(document.documentElement);
   const value = Number.parseFloat(
     side === 'start' ? style.scrollPaddingBlockStart : style.scrollPaddingBlockEnd,
@@ -97,7 +97,7 @@ function rootPadding(side: 'start' | 'end'): number {
  * there, the larger; at the bottom the page's scroll padding, which a bar stuck there sets while
  * it shows (DraftBar, BulkDock, SaveBar); 0 without.
  */
-function covers(): Cover {
+export function windowCovers(): Cover {
   const probe = document.createElement('div');
   probe.style.cssText =
     'position:absolute;visibility:hidden;pointer-events:none;' +
@@ -108,7 +108,7 @@ function covers(): Cover {
   return { top: Math.max(header, rootPadding('start')), bottom: rootPadding('end') };
 }
 
-interface Cover {
+export interface Cover {
   top: number;
   bottom: number;
 }
@@ -162,7 +162,7 @@ export function useVirtualPlaces({
     if (!node || !virtual) return;
     const update = () => {
       setMargin(Math.round(node.getBoundingClientRect().top + window.scrollY));
-      const next = covers();
+      const next = windowCovers();
       setCover((previous) => (sameCover(previous, next) ? previous : next));
     };
     update();
@@ -306,7 +306,7 @@ export function useVirtualPlaces({
     if (live.current.virtual) {
       // A bar at the bottom may have come or grown since the last render: the cover as it is now,
       // for this scroll and the renders after it.
-      const now = covers();
+      const now = windowCovers();
       const { scrollPaddingStart, scrollPaddingEnd } = virtualizer.options;
       if (now.top !== scrollPaddingStart || now.bottom !== scrollPaddingEnd) {
         virtualizer.setOptions({

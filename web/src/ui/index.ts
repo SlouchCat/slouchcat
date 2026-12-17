@@ -81,7 +81,7 @@ export { TextLink } from './TextLink';
 export { TitleOrLogo } from './TitleOrLogo';
 export { VirtualList } from './VirtualList';
 export { useNearEnd } from './useNearEnd';
-export { useVirtualPlaces, type PlaceSpan } from './useVirtualPlaces';
+export { useVirtualPlaces, windowCovers, type PlaceSpan } from './useVirtualPlaces';
 export { VisuallyHidden } from './VisuallyHidden';
 export { VolumeRow } from './VolumeRow';
 export { WatchedToggle, type WatchedState } from './WatchedToggle';

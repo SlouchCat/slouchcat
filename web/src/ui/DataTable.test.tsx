@@ -359,3 +359,66 @@ describe('DataTable that stops being virtual', () => {
     expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('Missing attribute name'));
   });
 });
+
+describe('DataTable bringing a row into view (QA 3, D6 and D8)', () => {
+  const fields = () =>
+    render(
+      <DataTable
+        caption="Notizen"
+        columns={[
+          { key: 'name', header: 'Jobart', rowHeader: true, cell: (row: Job) => row.name },
+          {
+            key: 'note',
+            header: 'Notiz',
+            cell: (row: Job) => <input type="time" aria-label={`Zeit von ${row.name}`} />,
+          },
+          {
+            key: 'actions',
+            header: 'Aktionen',
+            hideHeader: true,
+            cell: (row: Job) => <button type="button">Starten {row.name}</button>,
+          },
+        ]}
+        rows={rows}
+        rowKey={(row) => row.id}
+      />,
+    );
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+  });
+
+  it('brings the row of a keyboard focus into view, never after a pointer press', () => {
+    const reveal = vi.fn();
+    HTMLElement.prototype.scrollIntoView = reveal;
+    fields();
+    const first = screen.getByLabelText('Zeit von Bibliotheksscan');
+    const second = screen.getByLabelText('Zeit von Metadaten auffüllen');
+    // A click into a time field: it matches :focus-visible, yet the page stays.
+    document.dispatchEvent(new Event('pointerdown'));
+    first.focus();
+    expect(reveal).not.toHaveBeenCalled();
+    // By keyboard the row comes whole into view.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    second.focus();
+    expect(reveal).toHaveBeenCalledOnce();
+    expect(reveal.mock.contexts[0]).toBe(second.closest('tr'));
+    expect(second.closest('tr')!.style.getPropertyValue('scroll-margin-block-start')).toBe('');
+  });
+
+  it('keeps the focus and the page with ↑ at the first row and ↓ at the last', () => {
+    fields();
+    const press = (button: HTMLElement, key: string) => {
+      button.focus();
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      button.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const first = screen.getByRole('button', { name: 'Starten Bibliotheksscan' });
+    const last = screen.getByRole('button', { name: 'Starten Metadaten auffüllen' });
+    expect(press(first, 'ArrowUp')).toBe(true);
+    expect(first).toHaveFocus();
+    expect(press(last, 'ArrowDown')).toBe(true);
+    expect(last).toHaveFocus();
+  });
+});
