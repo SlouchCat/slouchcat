@@ -53,6 +53,12 @@ export const searchLiveAdminChannels = (
 /** The longest page `searchLiveAdminChannels` answers (`LiveAdminChannelSearch.limit.maximum`). */
 export const LIVE_CHANNELS_PAGE = 100;
 
+/**
+ * Rows of «Gruppen» drawn at first and added each time the end of the list comes near (mockup:
+ * 100). Beside the page of the channels, so a unit test can make both small through this module.
+ */
+export const GROUPS_WINDOW = 100;
+
 export const liveSettingsQuery = queryOptions({
   queryKey: [...liveTvKeys.all, 'settings'],
   queryFn: ({ signal }): Promise<LiveSettings> =>

@@ -60,6 +60,7 @@ import { useSegmentsFit } from './useSegmentsFit';
 import own from './GroupsTab.module.css';
 import styles from './LiveTv.module.css';
 import {
+  GROUPS_WINDOW,
   invalidateLiveTv,
   liveGroupsQuery,
   liveSourcesQuery,
@@ -71,9 +72,6 @@ import {
 
 /** The id of the region «Sender ordnen» opens. */
 const TOOL_ID = 'live-groups-arrange';
-
-/** Rows drawn at first and added each time the end of the list comes near (mockup: 100). */
-export const GROUPS_WINDOW = 100;
 
 /** Rows Page Up and Page Down move (the mockup's long lists). */
 const PAGE_STEP = 10;

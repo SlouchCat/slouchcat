@@ -1,8 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
-import { GROUPS_WINDOW, filterGroups } from './GroupsTab';
+import { filterGroups } from './GroupsTab';
 import type { LiveAdminGroup } from './queries';
 
 // «Gruppen» in /admin/tv (concept 31 packages 10, 12 and 14, mockup «Gruppen»): the groups in the
@@ -65,8 +65,25 @@ describe('filterGroups', () => {
   });
 });
 
+// The window of «Gruppen» (100 in the product), made small for the test of the rows beyond it:
+// the window works the same at any size, and 100 drawn rows, each drawn again on every key, made
+// the test slow in jsdom (round 6b).
+const groupsWindow = vi.hoisted(() => ({ size: 100 }));
+vi.mock('./queries', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./queries')>();
+  return {
+    ...original,
+    get GROUPS_WINDOW() {
+      return groupsWindow.size;
+    },
+  };
+});
+
 describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    groupsWindow.size = 100;
+  });
 
   it('lists the groups in the order of the server with place, origin and channels', async () => {
     mockApi(routes());
@@ -457,20 +474,21 @@ describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
   });
 
   it('is one Tab stop; End reaches the last group beyond the drawn rows', async () => {
-    const lots = many(GROUPS_WINDOW + 30);
+    groupsWindow.size = 20;
+    const lots = many(50);
     mockApi(routes({ 'GET /admin/live/groups': () => json({ groups: lots }) }));
     renderApp('/admin/tv?tab=gruppen');
     const user = userEvent.setup();
     const table = await screen.findByRole('table', { name: 'Gruppen' });
-    expect(within(table).getAllByRole('rowheader')).toHaveLength(GROUPS_WINDOW);
+    expect(within(table).getAllByRole('rowheader')).toHaveLength(20);
     // Only the first row's controls are in the Tab order.
     const first = within(table).getByRole('checkbox', { name: 'Gruppe 001 auswählen' });
     const second = within(table).getByRole('checkbox', { name: 'Gruppe 002 auswählen' });
     expect(first).not.toHaveAttribute('tabindex', '-1');
     expect(second).toHaveAttribute('tabindex', '-1');
-    first.focus();
+    act(() => first.focus());
     await user.keyboard('{End}');
-    const last = await within(table).findByRole('checkbox', { name: 'Gruppe 130 auswählen' });
+    const last = await within(table).findByRole('checkbox', { name: 'Gruppe 050 auswählen' });
     await waitFor(() => expect(last).toHaveFocus());
     expect(last).not.toHaveAttribute('tabindex', '-1');
     await user.keyboard('{Home}');
@@ -484,7 +502,7 @@ describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
     renderApp('/admin/tv?tab=gruppen');
     const user = userEvent.setup();
     const table = await screen.findByRole('table', { name: 'Gruppen' });
-    within(table).getByRole('checkbox', { name: 'Gruppe 001 auswählen' }).focus();
+    act(() => within(table).getByRole('checkbox', { name: 'Gruppe 001 auswählen' }).focus());
     await user.keyboard(' ');
     await user.keyboard('{ArrowDown}{ArrowDown}');
     await user.keyboard('{Shift>} {/Shift}');
