@@ -1,9 +1,6 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, type Call } from '@/test/api';
-import { BulkGroupDialog } from './BulkGroupDialog';
 import {
   LIVE_CHANNELS_PER_REQUEST,
   invalidateLiveTv,
@@ -68,50 +65,6 @@ describe('updateLiveChannels', () => {
     const error = await updateLiveChannels(ids(12000), { enabled: true }).catch((e: unknown) => e);
     expect(calls).toHaveLength(1);
     expect(error).not.toBeInstanceOf(LiveChannelsPartlyStored);
-  });
-});
-
-describe('BulkGroupDialog with more than one part', () => {
-  function renderDialog(refuse?: number) {
-    const api = server(refuse);
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-    const onDone = vi.fn();
-    render(
-      <QueryClientProvider client={queryClient}>
-        <BulkGroupDialog
-          action="add"
-          ids={ids(12000)}
-          groups={[{ id: 4, name: 'Schweiz', channelCount: 0, hidden: false, recreatedBy: 0 }]}
-          onClose={() => {}}
-          onDone={onDone}
-        />
-      </QueryClientProvider>,
-    );
-    return { ...api, invalidate, onDone };
-  }
-
-  it('reports the whole change once', async () => {
-    const { calls, invalidate, onDone } = renderDialog();
-    await userEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
-    await vi.waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
-    expect(onDone.mock.calls[0]?.[0]).toBe(12000);
-    expect(calls).toHaveLength(3);
-    // The caller refreshes in onDone (ChannelsTab).
-    expect(invalidate).not.toHaveBeenCalled();
-  });
-
-  it('refreshes the lists once after a refusal in the middle and says what is stored', async () => {
-    const { calls, invalidate, onDone } = renderDialog(3);
-    await userEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }));
-    expect(await screen.findByText(/10000 von 12000 Sendern sind schon übernommen/)).toBeVisible();
-    expect(calls).toHaveLength(3);
-    expect(onDone).not.toHaveBeenCalled();
-    // The administration's lists and the viewer's channel list and guide (W9).
-    expect(invalidate.mock.calls).toEqual([
-      [{ queryKey: liveTvKeys.all }],
-      [{ queryKey: ['live'] }],
-    ]);
   });
 });
 

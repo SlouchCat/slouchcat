@@ -600,3 +600,97 @@ export const placeLiveGroupChannels = (groupId: number, body: LiveGroupPlace) =>
   request(
     api.POST('/admin/live/groups/{groupId}/channels', { params: { path: { groupId } }, body }),
   );
+
+// --- Package 14.6 «Sender» (appended; the page lists the offer in windows, never whole) ---
+
+/**
+ * The channels of the offer for a search as a windowed list (`usePagedList`): page 0 carries the
+ * hit count, the count in the offer, the counts per facet value and, with a search text, the
+ * entries outside the offer per source.
+ */
+export const adminChannelsSource = (
+  filter: LiveAdminChannelFilter,
+  sort: LiveAdminChannelSort,
+) => ({
+  key: [...liveTvKeys.all, 'channels', 'search', filter, sort] as const,
+  fetch: (offset: number, limit: number, signal: AbortSignal) =>
+    searchLiveAdminChannels({ filter, sort, offset, limit }, signal),
+  items: (page: LiveAdminChannelPage) => page.channels,
+  total: (page: LiveAdminChannelPage) => page.matching,
+  id: (channel: LiveAdminChannel) => channel.id,
+  pageSize: LIVE_CHANNELS_PAGE,
+});
+
+export type LiveAdminChannelSort = NonNullable<LiveAdminChannelSearch['sort']>;
+
+/**
+ * The titles of the groups of a source's channel list that have channels in the offer, by id (the
+ * facet «Gruppe der Quelle» counts ids). Read page by page from `listLiveSourceGroups` with
+ * «Im Angebot»: at most one entry per group of the source, never the channels.
+ */
+export const liveOfferedSourceGroupsQuery = (sourceId: number) =>
+  queryOptions({
+    queryKey: [...liveTvKeys.all, 'sources', sourceId, 'list', 'offeredGroups'],
+    queryFn: async ({ signal }): Promise<Record<string, string>> => {
+      const out: Record<string, string> = {};
+      let read = 0;
+      for (;;) {
+        // One page after the other: the next offset depends on the answer before.
+        const page = await request(
+          api.POST('/admin/live/sources/{sourceId}/list/groups', {
+            params: { path: { sourceId } },
+            body: { filter: { show: 'offered' }, offset: read, limit: LIVE_CHANNELS_PAGE },
+            signal,
+          }),
+        );
+        for (const group of page.groups) out[String(group.id)] = group.title;
+        read += page.groups.length;
+        if (page.groups.length === 0 || read >= page.matching) return out;
+      }
+    },
+  });
+
+export type LiveRemovalViewer = components['schemas']['LiveRemovalViewer'];
+export type LiveAdminChannelFacets = components['schemas']['LiveAdminChannelFacets'];
+export type LiveOutsideCount = components['schemas']['LiveOutsideCount'];
+
+/** The dry run of a bulk change: the plan, nothing stored (`updateLiveChannels` with `dryRun`). */
+export const liveChannelsDryRunQuery = (body: LiveChannelsUpdate, enabled = true) =>
+  queryOptions({
+    // Outside liveTvKeys: a change's refresh must not run the plan of a closing dialog again.
+    queryKey: ['liveChannelsDryRun', body],
+    queryFn: (): Promise<LiveChannelsUpdated> => updateLiveChannelsOnce({ ...body, dryRun: true }),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+
+/** The highest number in the offer (the default of «Nummerieren …»: that plus one). */
+export const liveLastNumberQuery = queryOptions({
+  queryKey: [...liveTvKeys.all, 'channels', 'lastNumber'],
+  queryFn: async ({ signal }): Promise<number> => {
+    const head = await searchLiveAdminChannels({ sort: 'number', limit: 1 }, signal);
+    if (head.total === 0) return 0;
+    const last = await searchLiveAdminChannels(
+      { sort: 'number', offset: head.total - 1, limit: 1 },
+      signal,
+    );
+    return last.channels[0]?.number ?? 0;
+  },
+  staleTime: 0,
+});
+
+/** The entries outside the offer that match `q`, per source (`outside` of the search's page 0). */
+export const liveOutsideQuery = (q: string) =>
+  queryOptions({
+    queryKey: [...liveTvKeys.all, 'channels', 'outside', q],
+    queryFn: ({ signal }): Promise<LiveOutsideCount[]> =>
+      searchLiveAdminChannels({ filter: { q }, limit: 1 }, signal).then(
+        (page) => page.outside ?? [],
+      ),
+    enabled: q.trim() !== '',
+    placeholderData: keepPreviousData,
+  });
+
+// --- end of package 14.6 ---
