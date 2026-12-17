@@ -12,10 +12,10 @@ import { Notice } from './Notice';
 // 640 px of its own width.
 //
 // It sticks below the header at every width (the mockup), in its compact form (the select and
-// «Ausführen») where it is narrow. While it sticks, its measured height
-// stands in `--bulk-bar-height` on <html>: the page's scroll padding takes it
-// (`:root:has([data-bulk-bar])` in BulkBar.module.css), and so do the virtual lists
-// (useVirtualPlaces), so a focused row never hides under the bar.
+// «Ausführen») where it is narrow. While it sticks, the bottom of the stuck bar (its `top` below
+// the header plus its height) stands in `--bulk-bar-bottom` on <html>: the page's scroll padding
+// takes it (`:root:has([data-bulk-bar])` in BulkBar.module.css), and so do the virtual lists
+// (useVirtualPlaces), so a focused row never hides under the bar, nor under the gap above it.
 
 export interface BulkAction {
   key: string;
@@ -63,21 +63,23 @@ interface BulkBarProps {
   isPending?: boolean;
 }
 
-/** The custom property on <html> with the bar's height while it sticks (0 otherwise). */
-const HEIGHT_VAR = '--bulk-bar-height';
+/** The custom property on <html> with the stuck bar's bottom in the window (0 otherwise). */
+const BOTTOM_VAR = '--bulk-bar-bottom';
 
-/** Writes the bar's height while it sticks, and 0 when it is static or gone. */
+/** Writes where the stuck bar ends (its `top` and its height), and 0 when it is static. */
 function useStickyHeight(ref: RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
     const root = document.documentElement;
     const update = () => {
-      const sticky = getComputedStyle(node).position === 'sticky';
-      root.style.setProperty(
-        HEIGHT_VAR,
-        `${sticky ? Math.ceil(node.getBoundingClientRect().height) : 0}px`,
-      );
+      const style = getComputedStyle(node);
+      const sticky = style.position === 'sticky';
+      // `top` resolves to px: the header and the gap above the bar (8 px the old height missed).
+      const bottom = sticky
+        ? Math.ceil((Number.parseFloat(style.top) || 0) + node.getBoundingClientRect().height)
+        : 0;
+      root.style.setProperty(BOTTOM_VAR, `${bottom}px`);
     };
     update();
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
@@ -86,7 +88,7 @@ function useStickyHeight(ref: RefObject<HTMLElement | null>) {
     return () => {
       observer?.disconnect();
       window.removeEventListener('resize', update);
-      root.style.removeProperty(HEIGHT_VAR);
+      root.style.removeProperty(BOTTOM_VAR);
     };
   }, [ref]);
 }

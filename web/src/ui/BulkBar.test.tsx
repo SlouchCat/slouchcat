@@ -126,12 +126,12 @@ describe('BulkBar', () => {
     await waitFor(() => expect(warm).toHaveFocus());
   });
 
-  it('writes its height for the scroll padding while mounted and clears it after', () => {
+  it('writes its bottom for the scroll padding while mounted and clears it after', () => {
     const { unmount } = render(<BulkBar {...base} onAction={() => undefined} />);
-    // jsdom has no layout: not sticky, so the height is 0, but the property is there.
-    expect(document.documentElement.style.getPropertyValue('--bulk-bar-height')).toBe('0px');
+    // jsdom has no layout: not sticky, so the bottom is 0, but the property is there.
+    expect(document.documentElement.style.getPropertyValue('--bulk-bar-bottom')).toBe('0px');
     expect(document.querySelector('[data-bulk-bar]')).not.toBeNull();
     unmount();
-    expect(document.documentElement.style.getPropertyValue('--bulk-bar-height')).toBe('');
+    expect(document.documentElement.style.getPropertyValue('--bulk-bar-bottom')).toBe('');
   });
 });

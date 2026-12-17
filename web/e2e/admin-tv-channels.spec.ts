@@ -523,6 +523,23 @@ test('rows and the head box stay in place while the bulk bar and the lines chang
       await expect(bar.getByText('1 ausgewählt', { exact: true })).toBeVisible();
       await expectTop(row('011'), before, `${width}: ticked row`);
 
+      // Home and Page up keep the focused row below the stuck bar, not in the gap above it.
+      const underBar = () =>
+        page.evaluate(() => {
+          const focused = document.activeElement?.closest('tr');
+          const stuck = document.querySelector('[data-bulk-bar]');
+          return focused && stuck
+            ? Math.round(focused.getBoundingClientRect().top - stuck.getBoundingClientRect().bottom)
+            : null;
+        });
+      await box('011').focus();
+      await page.keyboard.press('Home');
+      await expect(box('001')).toBeFocused();
+      await expect.poll(underBar, `${width}: Home`).toBeGreaterThanOrEqual(0);
+      await page.keyboard.press('PageDown');
+      await page.keyboard.press('PageUp');
+      await expect.poll(underBar, `${width}: Page up`).toBeGreaterThanOrEqual(0);
+
       // 2. After an action its line stands above the tabs; ticking the next row lifts the line
       // one render after the bar came, and the row stays all the same.
       await runBulk(page, bar, 'on', 'Einschalten');

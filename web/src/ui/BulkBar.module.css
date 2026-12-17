@@ -19,11 +19,13 @@
 
 /*
  * A focused row never hides under the sticking bar (WCAG 2.2, 2.4.11): the page's scroll padding
- * takes the header and the bar's measured height (BulkBar.tsx writes --bulk-bar-height).
+ * starts below the stuck bar's bottom (BulkBar.tsx writes --bulk-bar-bottom), or below the header
+ * while the bar does not stick.
  */
 :global(:root:has([data-bulk-bar])) {
   scroll-padding-block-start: calc(
-    var(--sc-size-header-height) + var(--bulk-bar-height, 0px) + var(--sc-space-4)
+    max(var(--sc-size-header-height) + var(--sc-space-2), var(--bulk-bar-bottom, 0px)) +
+      var(--sc-space-2)
   );
 }
 

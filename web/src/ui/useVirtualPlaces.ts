@@ -83,14 +83,15 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"], [data-row-tab="0"]';
 
 /**
- * The height of what covers the top of the window in px: the app's fixed header (the token) and a
- * sticking BulkBar (`--bulk-bar-height`, which the bar writes on <html>); 0 without either.
+ * The height of what covers the top of the window in px: the app's fixed header (the token), or
+ * a sticking BulkBar down to its bottom (`--bulk-bar-bottom`, which the bar writes on <html>); 0
+ * without either.
  */
 function headerHeight(): number {
   const probe = document.createElement('div');
   probe.style.cssText =
     'position:absolute;visibility:hidden;pointer-events:none;' +
-    'height:calc(var(--sc-size-header-height, 0px) + var(--bulk-bar-height, 0px))';
+    'height:max(var(--sc-size-header-height, 0px), var(--bulk-bar-bottom, 0px))';
   document.body.append(probe);
   const height = probe.getBoundingClientRect().height;
   probe.remove();
