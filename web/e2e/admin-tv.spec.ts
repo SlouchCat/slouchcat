@@ -14,7 +14,9 @@ import { E2E_LIST, removeSources } from './livetv';
 // administration API, without a stream (build plan B.32): Tab to «Quelle hinzufügen», Enter opens
 // the dialog on its name; an address under the reserved name `.example` is checked by itself and
 // its sentence names the class «Nicht erreichbar»; Escape closes the dialog onto its button. A
-// list file goes up by the file chooser and brings its channels; «Neue Datei» with a much shorter
+// list file goes up by the file chooser; the form asks «Alles übernehmen» or «Auswählen …» (a file
+// has no count, so nothing is preselected), and «Alles übernehmen» ends in the step «ist
+// hinzugefügt» with «Ersten Sender abspielen» focused (package 14.5); «Neue Datei» with a much shorter
 // list is refused by the protection rule until «Trotzdem übernehmen»; «Bearbeiten» and «Entfernen»
 // of the row by keyboard; the browser's Back leaves for the page before; visible focus, no focus
 // trap. Every address of the list is a `.example` name: nothing is received without a viewer.
@@ -109,15 +111,35 @@ test('add a list by file, sync it and remove it by keyboard; an address names it
     await expect(dialog.getByText(/^e2e-liste\.m3u \(\d+ kB\): /)).toBeVisible();
     await expect(address).toHaveCount(0);
     await expectFocusOn(page, dialog.getByRole('button', { name: 'Andere Datei wählen …' }));
-    await tabTo(page, dialog.getByRole('button', { name: 'Hinzufügen' }), 6);
+    // A file has no count before it goes up: «Hinzufügen» first asks what comes in.
+    const add2 = dialog.getByRole('button', { name: 'Hinzufügen' });
+    await tabTo(page, add2, 8);
     await page.keyboard.press('Enter');
-    await expect(dialog).toHaveCount(0);
+    await expect(dialog.getByText('Pflichtfeld.')).toBeVisible();
+    // The focus goes to the choice, one Tab stop; Space takes «Alles übernehmen».
+    const takeAll = dialog.getByRole('radio', { name: /^Alles übernehmen/ });
+    await expectFocusOn(page, takeAll);
+    await page.keyboard.press('Space');
+    await expect(takeAll).toBeChecked();
+    await tabTo(page, add2, 8);
+    await page.keyboard.press('Enter');
+    // The step «ist hinzugefügt»: what is in the offer, and the first channel one Enter away.
+    const done = page.getByRole('dialog', { name: `«${NAME}» ist hinzugefügt` });
+    await expect(
+      done.getByText(/^3 Sender sind im Angebot, in 2 Gruppen\. Nummern /),
+    ).toBeVisible();
+    await expectFocusOn(page, done.getByRole('link', { name: 'Ersten Sender abspielen' }));
+    // Escape closes the step onto «Quelle hinzufügen» and says it on the page.
+    await page.keyboard.press('Escape');
+    await expect(done).toHaveCount(0);
     await expect(page.getByText(`${NAME} ist hinzugefügt.`)).toBeVisible();
+    await expectFocusOn(page, add);
     const table = page.getByRole('table', { name: 'Quellen' });
     const row = table.getByRole('row').filter({ hasText: NAME });
     await expect(row).toContainText('Senderliste');
     await expect(row).toContainText('Aus einer Datei');
-    await expect(row.getByRole('cell').nth(1)).toHaveText('3');
+    await expect(row.getByRole('cell').nth(1)).toHaveText('3 von 3');
+    await expect(row.getByRole('link', { name: `Senderliste von ${NAME}` })).toBeVisible();
     // No address of the list is ever shown.
     await expect(page.locator('#content')).not.toContainText('tv.example');
 
@@ -132,7 +154,7 @@ test('add a list by file, sync it and remove it by keyboard; an address names it
         exact: false,
       }),
     ).toBeVisible();
-    await expect(row.getByRole('cell').nth(1)).toHaveText('3');
+    await expect(row.getByRole('cell').nth(1)).toHaveText('3 von 3');
     const force = page.getByRole('button', { name: 'Trotzdem übernehmen' });
     await resetFocus(page);
     await tabTo(page, force, 60);
@@ -251,14 +273,18 @@ test('grant the multicast group of a new source and revoke it by keyboard @keybo
     await expectVisibleFocus(page);
     await page.keyboard.press('Enter');
     await expect(step).toHaveCount(0);
+    // The step «ist hinzugefügt»: «Ersten Sender abspielen» (K31-F-53) takes the focus, so the
+    // picture is one Enter away (package 14.5: inside the dialog).
+    const done = page.getByRole('dialog', { name: `«${MULTICAST}» ist hinzugefügt` });
+    await expectFocusOn(page, done.getByRole('link', { name: 'Ersten Sender abspielen' }));
+    await expectVisibleFocus(page);
+    await page.keyboard.press('Escape');
+    await expect(done).toHaveCount(0);
     await expect(
       page.getByText(
         `${MULTICAST} ist hinzugefügt. Die Multicast-Gruppen von ${MULTICAST} sind freigegeben.`,
       ),
     ).toBeVisible();
-    // «Ersten Sender abspielen» (K31-F-53) takes the focus: the picture is one Enter away.
-    await expectFocusOn(page, page.getByRole('link', { name: 'Ersten Sender abspielen' }));
-    await expectVisibleFocus(page);
     await expect(page.getByText(`${MULTICAST} wartet auf eine Netzwerkfreigabe`)).toHaveCount(0);
 
     // «Einstellungen» by arrows; the grant stands in the collapsed group of its source.
@@ -393,6 +419,11 @@ test('an Xtream login from an address and from its three fields, the password wr
     await expect(address).toHaveValue('');
     await expectFocusOn(page, dialog.getByRole('button', { name: 'Datei wählen …' }));
     expect(await leaks(page, SECRET)).toBe(false);
+    // A login has no count before «Hinzufügen»: the reader chooses what comes in (package 14.5).
+    const takeAll = dialog.getByRole('radio', { name: /^Alles übernehmen/ });
+    await tabTo(page, takeAll, 10);
+    await page.keyboard.press('Space');
+    await expect(takeAll).toBeChecked();
 
     // «Hinzufügen» sends the address with asXtream; the server cannot reach the panel.
     const created = page.waitForRequest(
@@ -401,7 +432,11 @@ test('an Xtream login from an address and from its three fields, the password wr
     await tabTo(page, dialog.getByRole('button', { name: 'Hinzufügen' }), 10);
     await expectVisibleFocus(page);
     await page.keyboard.press('Enter');
-    expect((await created).postDataJSON()).toMatchObject({ name: XTREAM, asXtream: true });
+    expect((await created).postDataJSON()).toMatchObject({
+      name: XTREAM,
+      asXtream: true,
+      take: 'all',
+    });
     await expect(dialog.getByRole('alert')).toBeVisible();
     expect(await leaks(page, SECRET)).toBe(false);
 

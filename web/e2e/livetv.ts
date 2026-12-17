@@ -270,3 +270,43 @@ const PIXEL_PNG = Buffer.from(
 /** An instant `minutes` from now as the server writes it. */
 export const minutesFromNow = (minutes: number): string =>
   new Date(Date.now() + minutes * 60_000).toISOString();
+
+// Package 14.5 (web: sources and channel list): a big invented list for the page «Senderliste».
+
+/** The groups of BIG_LIST: «XA: E2E Gruppe 01» …, their channels «E2E Kanal 01-01» …. */
+export const BIG_GROUPS = 30;
+export const BIG_PER_GROUP = 20;
+
+/** The title of group `n` (1-based) of BIG_LIST; the prefix alternates between two codes. */
+export const bigGroup = (n: number): string =>
+  `${n % 2 === 1 ? 'XA' : 'XB'}: E2E Gruppe ${String(n).padStart(2, '0')}`;
+
+/** A list of BIG_GROUPS × BIG_PER_GROUP channels, every address under `tv.example`. */
+export const BIG_LIST = [
+  '#EXTM3U',
+  ...Array.from({ length: BIG_GROUPS }, (_, g) =>
+    Array.from({ length: BIG_PER_GROUP }, (_, i) => {
+      const id = `${String(g + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
+      return [
+        `#EXTINF:-1 tvg-id="e2e.${id}" group-title="${bigGroup(g + 1)}",E2E Kanal ${id}`,
+        `https://tv.example/gross/${id}.ts`,
+      ];
+    }).flat(),
+  ).flat(),
+  '',
+].join('\n');
+
+/** Uploads BIG_LIST as a list from a file with «Auswählen …» (nothing in the offer yet). */
+export async function addBigListFile(owner: APIRequestContext, name: string): Promise<number> {
+  const response = await owner.post('/api/v1/admin/live/sources/file', {
+    headers: CSRF,
+    multipart: {
+      name,
+      take: 'choose',
+      file: { name: 'e2e-gross.m3u', mimeType: 'audio/x-mpegurl', buffer: Buffer.from(BIG_LIST) },
+    },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  return ((await response.json()) as { id: number }).id;
+}
+// End of package 14.5.
