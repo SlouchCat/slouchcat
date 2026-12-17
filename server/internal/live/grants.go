@@ -150,22 +150,25 @@ func (s *Service) refreshHome(ctx context.Context) {
 }
 
 // lookupMemo resolves each host name once per call of its user (a list names one host hundreds of
-// times).
+// times). A failure is kept as well: a host the resolver cannot answer would otherwise be asked
+// again for every channel, each time waiting for the resolver, inside the request that added or
+// synced the source.
 func lookupMemo(lookup grants.Lookup) grants.Lookup {
+	type answer struct {
+		addrs []netip.Addr
+		err   error
+	}
 	var mu sync.Mutex
-	memo := map[string][]netip.Addr{}
+	memo := map[string]answer{}
 	return func(ctx context.Context, host string) ([]netip.Addr, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		if a, ok := memo[host]; ok {
-			return a, nil
+			return a.addrs, a.err
 		}
 		a, err := lookup(ctx, host)
-		if err != nil {
-			return nil, err
-		}
-		memo[host] = a
-		return a, nil
+		memo[host] = answer{addrs: a, err: err}
+		return a, err
 	}
 }
 
