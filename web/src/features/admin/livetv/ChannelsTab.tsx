@@ -838,12 +838,12 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
   ];
 
   const actions: BulkAction[] = [
-    { key: 'on', label: t('admin.tv.channels.bulk.on') },
-    { key: 'off', label: t('admin.tv.channels.bulk.off') },
+    { key: 'on', label: t('admin.tv.channelList.bulk.on') },
+    { key: 'off', label: t('admin.tv.channelList.bulk.off') },
     { key: 'addGroup', label: t('admin.tv.channelList.bulk.addGroup') },
     { key: 'removeGroup', label: t('admin.tv.channelList.bulk.removeGroup') },
-    { key: 'warmOn', label: t('admin.tv.channels.bulk.warmOn') },
-    { key: 'warmOff', label: t('admin.tv.channels.bulk.warmOff') },
+    { key: 'warmOn', label: t('admin.tv.channelList.bulk.warmOn') },
+    { key: 'warmOff', label: t('admin.tv.channelList.bulk.warmOff') },
     { key: 'number', label: t('admin.tv.channelList.bulk.number') },
     { key: 'guide', label: t('admin.tv.channelList.bulk.guide') },
     { key: 'takeOut', label: t('admin.tv.channelList.bulk.takeOut'), variant: 'dangerQuiet' },
@@ -995,7 +995,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
             <>
               <div className={styles.headTools}>
                 <SelectCheck
-                  label={t('admin.tv.channels.selectAll')}
+                  label={t('admin.tv.channelList.selectLoaded')}
                   isSelected={allChosenLoaded}
                   // Mixed: some chosen, but not every loaded row.
                   isIndeterminate={!allChosenLoaded && chosen > 0}
@@ -1006,12 +1006,12 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
                     );
                   }}
                 />
-                <Text tone="secondary">{t('admin.tv.channels.selectAll')}</Text>
+                <Text tone="secondary">{t('admin.tv.channelList.selectLoaded')}</Text>
               </div>
               {(chosen > 0 || info) && (
                 <BulkBar
                   label={t('admin.tv.channelList.bulk.label')}
-                  countLabel={t('admin.tv.channels.selected', { count: chosen })}
+                  countLabel={t('admin.tv.channelList.selection.count', { count: chosen })}
                   note={
                     selection.mode === 'filter'
                       ? selection.except.size > 0

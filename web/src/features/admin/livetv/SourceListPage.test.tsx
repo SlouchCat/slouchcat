@@ -272,7 +272,7 @@ describe('the channel list of a source', () => {
         json({ added: 3, removed: 0, groupsCreated: 1, groupsDropped: 0, listVersion: 4 }),
     });
     const { user, calls } = await openList(routes);
-    const crumb = screen.getByRole('list', { name: 'Pfad' });
+    const crumb = screen.getByRole('list', { name: 'Pfad in Fernsehen' });
     expect(within(crumb).getByRole('link', { name: 'Quellen' })).toHaveAttribute(
       'href',
       '/admin/tv?tab=quellen',
@@ -344,7 +344,10 @@ describe('the channel list of a source', () => {
     });
     expect(within(dialog).getByText('1 Sender fällt aus dem Angebot')).toBeVisible();
     expect(within(dialog).getByText('Gerade geschaut')).toBeVisible();
-    expect(within(dialog).getByText(/^Anna schaut gerade «Sender 5»/)).toBeVisible();
+    // The contract names no number of the watched channel: the sentence goes without one.
+    expect(
+      within(dialog).getByText('Anna schaut gerade «Sender 5». Das Bild stoppt innert Sekunden.'),
+    ).toBeVisible();
     expect(within(dialog).getByText('Die Nummer 7 wird frei.')).toBeVisible();
     expect(within(dialog).getByText('Von dieser Quelle bleibt nichts im Angebot')).toBeVisible();
     const confirm = within(dialog).getByRole('button', { name: '1 Sender aus dem Angebot nehmen' });

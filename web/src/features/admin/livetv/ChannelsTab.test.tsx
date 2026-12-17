@@ -242,7 +242,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const user = userEvent.setup();
     await screen.findByText('150 Sender');
     // The head box takes what is loaded (page 0), not all 150.
-    await user.click(screen.getByRole('checkbox', { name: 'Alle auswählen' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
     await user.click(await screen.findByRole('button', { name: 'Alle 150 Treffer auswählen' }));
     const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
     expect(within(bar).getByText('150 ausgewählt')).toBeVisible();
@@ -665,6 +665,20 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
         name: 'Vorschläge bestätigen (1 der Auswahl hat einen)',
       }),
     ).toBeChecked();
+    // The search in one programme source says what it touches: only channels without data.
+    await user.click(
+      within(dialog).getByRole('radio', { name: 'In einer bestimmten Programmquelle suchen' }),
+    );
+    expect(
+      within(dialog).getByText(
+        /^Der Server sucht in dieser Quelle die ausgewählten Sender ohne Programmdaten\./,
+      ),
+    ).toBeVisible();
+    await user.click(
+      within(dialog).getByRole('radio', {
+        name: 'Vorschläge bestätigen (1 der Auswahl hat einen)',
+      }),
+    );
     await user.click(within(dialog).getByRole('button', { name: '1 Vorschlag bestätigen' }));
     expect(await screen.findByText('1 Vorschlag bestätigt.')).toBeInTheDocument();
     expect(patches(calls).at(-1)).toEqual({ ids: [12, 13], epg: { mode: 'confirmSuggestions' } });

@@ -89,7 +89,7 @@ function SourceListContent() {
   // The step below «Fernsehen» (mockup: «Quellen › Senderliste»); the header's breadcrumb is the
   // page's one navigation landmark «Pfad», so this is a list, not a second landmark.
   const crumb = (
-    <ol className={styles.crumb} aria-label={t('admin.nav.breadcrumb')}>
+    <ol className={styles.crumb} aria-label={t('admin.tv.sourceList.crumbLabel')}>
       <li>
         <TextLink href={paths.adminTvSources}>{t('admin.tv.tabs.sources')}</TextLink>
       </li>

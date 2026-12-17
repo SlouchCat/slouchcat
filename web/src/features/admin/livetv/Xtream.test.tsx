@@ -87,6 +87,9 @@ describe('Xtream logins in the TV administration', () => {
     expect(window.location.href).not.toContain(SECRET);
 
     // A login has no count before «Hinzufügen»: the reader chooses what comes in.
+    expect(
+      within(dialog).getByText('Wie viele Sender es sind, zeigt sich erst danach.'),
+    ).toBeVisible();
     await user.click(within(dialog).getByRole('radio', { name: /^Alles übernehmen/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
     const done = await screen.findByRole('dialog', { name: '«Anbieter» ist hinzugefügt' });

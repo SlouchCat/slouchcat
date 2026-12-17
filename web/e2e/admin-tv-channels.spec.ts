@@ -182,7 +182,7 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
 
     // The head box chooses the loaded rows; «Alle 300 Treffer auswählen» all hits of the search.
     // They go into a new group in one request: the group picker takes a new name.
-    const head = page.getByRole('checkbox', { name: 'Alle auswählen' });
+    const head = page.getByRole('checkbox', { name: 'Geladene auswählen' });
     await resetFocus(page);
     await tabTo(page, head, 90);
     await page.keyboard.press('Space');

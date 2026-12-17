@@ -157,6 +157,12 @@ describe('admin live TV (concept 31 package 1)', () => {
       'href',
       '/admin/tv/sources/7?new=true',
     );
+    // Several partly marked groups: their number, never their titles as if they were one.
+    expect(
+      screen.getByText(
+        /: neue Sender in 3 teilweise gewählten Gruppen; 3 neue Sender in anderen Gruppen/,
+      ),
+    ).toBeVisible();
   });
 
   it('names a list from a file by its kind, without an origin', async () => {
