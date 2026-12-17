@@ -11,7 +11,8 @@ import { Notice } from './Notice';
 // role=alert), and the actions: buttons where the bar is wide, a select with «Ausführen» below
 // 640 px of its own width.
 //
-// It sticks below the header from 640 px of the window. While it sticks, its measured height
+// It sticks below the header at every width (the mockup), in its compact form (the select and
+// «Ausführen») where it is narrow. While it sticks, its measured height
 // stands in `--bulk-bar-height` on <html>: the page's scroll padding takes it
 // (`:root:has([data-bulk-bar])` in BulkBar.module.css), and so do the virtual lists
 // (useVirtualPlaces), so a focused row never hides under the bar.

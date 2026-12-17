@@ -6,21 +6,15 @@
   --sc-bulk-tint: color-mix(in srgb, var(--sc-accent) 12%, var(--sc-color-bg-elevated));
   --sc-bulk-shadow: 0 6px 18px var(--sc-color-scrim-medium);
 
+  position: sticky;
+  top: calc(var(--sc-size-header-height) + var(--sc-space-2));
   z-index: 2;
   min-width: 0;
   padding: var(--sc-space-2) var(--sc-space-3);
   border: 1px solid var(--sc-accent);
   border-radius: var(--sc-radius-lg);
   background-color: var(--sc-bulk-tint);
-}
-
-/* Sticks below the header from 640 px; on a phone it stays in the flow above the list. */
-@media (width >= 640px) {
-  .bar {
-    position: sticky;
-    top: calc(var(--sc-size-header-height) + var(--sc-space-2));
-    box-shadow: var(--sc-bulk-shadow);
-  }
+  box-shadow: var(--sc-bulk-shadow);
 }
 
 /*
@@ -119,7 +113,7 @@
 }
 
 .select {
-  flex: 1 1 10rem;
+  flex: 1 1 8rem;
   min-width: 0;
   min-height: var(--sc-control-height);
   padding: 0 var(--sc-space-3);
