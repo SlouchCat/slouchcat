@@ -141,6 +141,15 @@
   display: none;
 }
 
+/* Names that belong to one line of .details, nested under its bullet. */
+.detailNames {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  margin-block: var(--sc-space-1) 0;
+  padding-inline-start: var(--sc-space-5);
+}
+
 /* The notices of the sources that wait for a decision or name a network fault. */
 .notices {
   display: flex;

@@ -250,11 +250,12 @@ export function DeleteGroupsDialog({ groups, onClose, onDeleted }: DeleteGroupsD
     gcTime: 0,
   });
   const plan = facts.data;
-  const lines: string[] = [];
+  // One line per consequence; the line of the groups the source makes again names them below it.
+  const lines: { text: string; names?: readonly string[] }[] = [];
   if (plan) {
     if (plan.channels > 0) {
-      lines.push(
-        t(
+      lines.push({
+        text: t(
           one
             ? 'admin.tv.groupList.deleteDialog.staysOne'
             : 'admin.tv.groupList.deleteDialog.staysMany',
@@ -262,26 +263,33 @@ export function DeleteGroupsDialog({ groups, onClose, onDeleted }: DeleteGroupsD
             count: plan.channels,
           },
         ),
-      );
+      });
     } else {
-      lines.push(
-        one
+      lines.push({
+        text: one
           ? t('admin.tv.groups.confirm.bodyEmpty')
           : t('admin.tv.groupList.deleteDialog.emptyMany'),
-      );
+      });
     }
     if (plan.orphans > 0) {
-      lines.push(t('admin.tv.groupList.deleteDialog.orphans', { count: plan.orphans }));
+      lines.push({ text: t('admin.tv.groupList.deleteDialog.orphans', { count: plan.orphans }) });
     }
     // One line per consequence: channels only in hidden groups become visible to viewers.
     if (plan.becomeVisible > 0) {
-      lines.push(t('admin.tv.groupList.deleteDialog.becomeVisible', { count: plan.becomeVisible }));
+      lines.push({
+        text: t('admin.tv.groupList.deleteDialog.becomeVisible', { count: plan.becomeVisible }),
+      });
     }
     if (plan.recreatedCount > 0) {
       lines.push(
         one
-          ? t('admin.tv.groupList.deleteDialog.recreateOne', { name: one.name })
-          : t('admin.tv.groupList.deleteDialog.recreateMany', { count: plan.recreatedCount }),
+          ? { text: t('admin.tv.groupList.deleteDialog.recreateOne', { name: one.name }) }
+          : {
+              text: t('admin.tv.groupList.deleteDialog.recreateMany', {
+                count: plan.recreatedCount,
+              }),
+              names: plan.recreated,
+            },
       );
     }
   }
@@ -305,14 +313,17 @@ export function DeleteGroupsDialog({ groups, onClose, onDeleted }: DeleteGroupsD
         {lines.length > 0 && (
           <ul className={styles.details}>
             {lines.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        )}
-        {plan && !one && plan.recreated.length > 0 && (
-          <ul className={styles.details}>
-            {plan.recreated.map((name) => (
-              <li key={name}>{t('admin.tv.quoted', { name })}</li>
+              <li key={line.text}>
+                {line.text}
+                {/* The groups the source makes again, under the bullet that names them. */}
+                {line.names && line.names.length > 0 && (
+                  <ul className={styles.detailNames}>
+                    {line.names.map((name) => (
+                      <li key={name}>{t('admin.tv.quoted', { name })}</li>
+                    ))}
+                  </ul>
+                )}
+              </li>
             ))}
           </ul>
         )}
