@@ -1,5 +1,63 @@
 # Aktueller Stand
 
+## Live-TV: Paket 14 «Senderverwaltung für grosse Quellen» lokal gebaut, wartet auf Abnahme (17. Dezember 2026)
+
+Zweig `claude/fernsehen-paket-1`, lokal, **nicht gepusht**; PR #280 zeigt die Pakete 1 bis 13 auf 203750df7
+(Gate `ci` dort grün). Marcos Auftrag vom 16. Dezember 2026 nach dem Anlegen einer Quelle mit rund 25 000
+Sendern in mehreren hundert Gruppen: «Bevor wir mergen und CI Test möchte ich, dass du das umsetzt» und «auf
+dev einspielst». Also: bauen, auf dev zeigen (`--keep-data`), `task ci`, Push, PR-CI und Merge erst auf sein
+Wort. Bauplan im Konzept, Abschnitt 20.3; Entscheide im Entscheidungsprotokoll (16. Dezember 2026); ADR 0061;
+Mockup `docs/planning/mockups/31-live-tv-senderverwaltung/`. Vertrag bleibt 1.59.0 (unveröffentlicht; keine
+Operation mit `x-clients` ändert sich), Migration 00108, eingefrorener Stand `testdata/db/fernsehen-13.sql`.
+
+**Was gebaut ist**
+
+- **Senderliste neben dem Angebot:** `live_source_entries` und `live_source_groups` halten, was eine Quelle
+  bringt; `live_channels` ist das Angebot. Eine gewählte Gruppe folgt der Quelle (neue Sender kommen
+  eingeschaltet dazu), ein herausgenommener Sender ist eine Ausnahme. Nichts kommt von selbst herein: Eine
+  Quelle wird mit «Alles übernehmen» oder «Auswählen …» angelegt («Auswählen …» ist vorgewählt ab 200 Sendern
+  und wenn die Zahl unbekannt ist). Migration 00108 lässt alles Bestehende im Angebot.
+- **Seiten der Verwaltung:** «Quellen» (Formular ohne Gruppenhaken, Abgleich einzeln, Abgleich-Ergebnis),
+  «Senderliste» einer Quelle (`/admin/tv/sources/$sourceId`: Gruppen und Sender wählen, Entwurf mit
+  «Übernehmen …», Vorschau der Wirkung), «Sender» (Filter in der Adresse, Facetten, Suche mit `-wort`,
+  Auswahl geladener Zeilen oder aller Treffer, Sammelaktionen), «Gruppen» (Suche, Filter, Sammel-Löschen mit
+  Probelauf, Verschieben), «Programmdaten» (Kacheln, Quellen einzeln laden, Vorschläge).
+- **Schnittstelle:** elf Operationen `admin` (Liste, Vorschau, Übernehmen, «gesehen», Suche im Angebot,
+  Sammeländerung, Gruppen, «Unterwegs»). Eine Auswahl «alle Treffer» nennt die erwartete Zahl; weicht sie beim
+  Schreiben ab, antwortet der Server 409 `live_selection_changed`. «Übernehmen» prüft die Fassung der Liste
+  (409 `live_list_changed`).
+
+**Prüfungen**
+
+- Unabhängige Reviews, alle eingearbeitet: Server 14.1 bis 14.3 (2 gross), Schnittstelle (Code und Sicherheit),
+  Web-Code (5 gross), Nachprüfung der Server-Korrekturen, QA im Browser (Chromium bei 1440, 768, 390 px;
+  Firefox bei 1440 px) und Gestaltungsprüfung («erst korrigieren»: sechs Punkte vor dem Zeigen, alle behoben).
+- Ein Fehler, den erst die e2e fand: Die Nachprüfung der Auswahl las Ladezustände in der Schreibtransaktion
+  über die Job-Queue und wartete auf sich selbst (PATCH hing 26 s). Die Zustände werden jetzt vorher gelesen.
+- Lokal grün auf dem Gesamtstand 37be19558: `task web:check:fast BASE=65861c6e1` (120 Dateien, 1629 Tests),
+  `task storybook:test` (607), `task build`, `task e2e:quick -- admin-tv admin-tv-list admin-tv-channels
+  admin-tv-groups admin-tv-guide admin-tv-overview tv tv-channel --project=chromium --project=firefox`
+  (53 bestanden). Server auf 368aa0e16 (seither nur Web-Änderungen): `task server:test` unter `-race`
+  (61 Pakete), `task server:lint` (0), `task gen` ohne Unterschied.
+- **Nicht gelaufen:** `task ci`, die ganze e2e-Suite, Android. Das folgt auf Marcos Wort vor dem Push.
+
+**Bekannte Grenzen und Offenes**
+
+- Alle Aussagen über 25 000 Sender sind begründet, nicht gemessen (Messverbot des Auftrags). dev ist der
+  erste Lauf mit echten Mengen, auch für Migration 00108.
+- Benennt der Anbieter eine Gruppe um, ist sie eine neue, nicht gewählte Gruppe; Wahl und Ausnahmen der alten
+  gehen verloren (der Titel ist der Schlüssel).
+- «Alle Treffer» bleibt nur, wenn der neue Filter den alten einengt; sonst wird die Auswahl mit einem Satz
+  aufgehoben.
+- Die Liste «Vorschläge» zeigt keine Sender, die an der Quelle fehlen; die Kachel zählt sie mit.
+- Nicht gebaut: Zahlen auf den Reitern (keine Abfrage, die zählt, ohne Listen zu lesen), ein Zeilenmenü auf
+  «Gruppen» (`ActionMenu` lässt sich nicht aus der Tab-Reihenfolge nehmen), Reiter bei 390 px bleiben 37 px.
+- Nicht geprüft: Abgleich-Ergebnis, Filter «Neu» und Streifen «Unterwegs» mit echten Daten (die Testdaten
+  haben keinen Abgleich), Firefox bei 768 und 390 px, Screenreader, echte Berührung. Die 20 weiteren
+  Sprachen haben die neuen Texte noch nicht.
+- Auffällig unter Last: `useRadio.test.tsx` («stops on a profile change and on logout») fiel einmal bei hoher
+  Last aus, einzeln und in den späteren Läufen grün; Ursache nicht untersucht.
+
 ## Live-TV: Pakete 2 bis 8 von Konzept 31 lokal gebaut, warten auf Abnahme (11. Dezember 2026)
 
 Zweig `claude/fernsehen-paket-1`, lokal, **nicht gepusht**; PR #280 zeigt noch Paket 1 auf ea35df682.
