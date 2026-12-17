@@ -475,7 +475,16 @@ describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
     expect(last).not.toHaveAttribute('tabindex', '-1');
     await user.keyboard('{Home}');
     await waitFor(() => expect(first).toHaveFocus());
-    // Space selects, Shift+Space selects up to the row chosen last.
+  });
+
+  // Apart from the long list above: selecting by keys needs a few rows, not 130 drawn ones that
+  // each key press draws anew (round 6).
+  it('selects with Space and up to the row chosen last with Shift+Space', async () => {
+    mockApi(routes({ 'GET /admin/live/groups': () => json({ groups: many(5) }) }));
+    renderApp('/admin/tv?tab=gruppen');
+    const user = userEvent.setup();
+    const table = await screen.findByRole('table', { name: 'Gruppen' });
+    within(table).getByRole('checkbox', { name: 'Gruppe 001 auswählen' }).focus();
     await user.keyboard(' ');
     await user.keyboard('{ArrowDown}{ArrowDown}');
     await user.keyboard('{Shift>} {/Shift}');
