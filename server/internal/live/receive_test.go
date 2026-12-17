@@ -59,6 +59,17 @@ const testAddressPath = "/live/user42/secretpw/7.ts?token=tok123"
 // startReceive starts a reception of u through the slots of sl.
 func startReceive(t *testing.T, u *livetest.Upstream, sl *slots, sourceID int64) (*reception, chan problem, error) {
 	t.Helper()
+	rc, ended, err := prepareReceive(t, u, sl, sourceID)
+	if err == nil {
+		rc.start() // these receptions keep running until a test stops them: viewers may come later
+	}
+	return rc, ended, err
+}
+
+// prepareReceive is startReceive without the start: a test attaches its viewer first when the
+// reception may end at once (a refused login), so attach cannot find it ending already.
+func prepareReceive(t *testing.T, u *livetest.Upstream, sl *slots, sourceID int64) (*reception, chan problem, error) {
+	t.Helper()
 	address := u.URL + testAddressPath
 	src, err := source.NewHTTP(address, allowUpstream(u))
 	if err != nil {
@@ -66,9 +77,6 @@ func startReceive(t *testing.T, u *livetest.Upstream, sl *slots, sourceID int64)
 	}
 	ended := make(chan problem, 1)
 	rc, err := prepare(sl, srcLogin(sourceID), forViewer, src, nil, newScrubber(address), discardLog(), func(p problem) { ended <- p })
-	if err == nil {
-		rc.start() // these receptions keep running until a test stops them: viewers may come later
-	}
 	return rc, ended, err
 }
 
@@ -112,6 +120,7 @@ func TestReceiveOneConnectionForManyViewers(t *testing.T) {
 		}
 		<-handlerDone
 		<-rc.done
+		u.WaitClosed() // the handler signals before the provider counts its request down
 		if sl.inUse() != 0 || u.Open() != 0 {
 			t.Fatalf("after the last viewer: %d slots, %d open requests", sl.inUse(), u.Open())
 		}
@@ -124,11 +133,13 @@ func TestReceiveReleasesEverything(t *testing.T) {
 	cases := []struct {
 		name     string
 		upstream func(t *testing.T) (*livetest.Upstream, chan struct{})
-		end      func(t *testing.T, rc *reception)
-		want     problem
+		// first: the viewer is attached before the reception starts and handed to end.
+		first bool
+		end   func(t *testing.T, rc *reception, v *viewer)
+		want  problem
 	}{
-		{"viewer leaves", streamingUpstream, func(t *testing.T, rc *reception) { watch(t, rc).close() }, problemNone},
-		{"fetch aborted", streamingUpstream, func(t *testing.T, rc *reception) {
+		{"viewer leaves", streamingUpstream, false, func(t *testing.T, rc *reception, _ *viewer) { watch(t, rc).close() }, problemNone},
+		{"fetch aborted", streamingUpstream, false, func(t *testing.T, rc *reception, _ *viewer) {
 			v := watch(t, rc)
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
@@ -145,8 +156,7 @@ func TestReceiveReleasesEverything(t *testing.T) {
 			}))
 			t.Cleanup(u.Close)
 			return u, done
-		}, func(t *testing.T, rc *reception) {
-			v, _ := rc.attach()
+		}, true, func(t *testing.T, _ *reception, v *viewer) {
 			if err := v.waitStart(context.Background()); classify(err) != problemAuthRejected {
 				t.Fatalf("WaitStart: %v", err)
 			}
@@ -157,16 +167,25 @@ func TestReceiveReleasesEverything(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			u, handlerDone := tc.upstream(t)
 			sl := newSlots()
-			rc, ended, err := startReceive(t, u, sl, 1)
+			rc, ended, err := prepareReceive(t, u, sl, 1)
 			if err != nil {
 				t.Fatal(err)
 			}
-			tc.end(t, rc)
+			var v *viewer
+			if tc.first {
+				// The refused login may end the reception before a later attach could find it.
+				if v, _ = rc.attach(); v == nil {
+					t.Fatal("attach before the start")
+				}
+			}
+			rc.start()
+			tc.end(t, rc, v)
 			if p := <-ended; p != tc.want {
 				t.Fatalf("ended with %q, want %q", p, tc.want)
 			}
 			<-handlerDone
 			<-rc.done
+			u.WaitClosed() // the handler signals before the provider counts its request down
 			rc.mu.Lock()
 			viewers := rc.viewers
 			rc.mu.Unlock()
