@@ -412,7 +412,9 @@ export function ChannelPane({
       hideHeader: true,
       cell: (entry) => {
         const state = stateText(entry);
-        return state ? <span className={styles[state.tone]}>{state.text}</span> : null;
+        return state ? (
+          <span className={`${styles[state.tone]} ${styles.state}`}>{state.text}</span>
+        ) : null;
       },
     },
   ];
@@ -647,7 +649,8 @@ export function ChannelPane({
                     column.key === 'logo' || column.key === 'epg'
                       ? []
                       : column.key === 'state'
-                        ? [{ ...column, width: '7rem' }]
+                        ? // «wird Ausnahme» on one line in the medium weight, with the padding.
+                          [{ ...column, width: '8.5rem' }]
                         : [column],
                   )
                 : columns

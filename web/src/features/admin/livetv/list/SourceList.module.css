@@ -282,8 +282,16 @@
 }
 
 .groupMeta {
+  /* The second line under a name («20 Sender», «Logo: nein · Programmkennung: ja»): quiet beside
+     the name, not in the weight of the row header or the button around it (design review N-4). */
   color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-regular);
+}
+
+/* A channel's state («kommt dazu», «im Angebot») on one line in its column. */
+.state {
+  white-space: nowrap;
 }
 
 .taken {

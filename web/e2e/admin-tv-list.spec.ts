@@ -329,6 +329,24 @@ test('choose a group of a big source, make an exception and take it by keyboard 
     await expect(page.locator('section[aria-labelledby="source-list-title"]')).toContainText(
       'Übernommen:',
     );
+    // Both panes fit their frames and a channel's state stands on one line (design review N-4).
+    const offered = inGroup.getByText('im Angebot', { exact: true }).first();
+    await expect(offered).toBeVisible();
+    for (const width of [1100, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            [...document.querySelectorAll('table')].map((table) => {
+              const frame = table.parentElement;
+              return frame ? frame.scrollWidth - frame.clientWidth : -1;
+            }),
+          ),
+        )
+        .toEqual([0, 0]);
+      expect(await offered.evaluate((state) => state.getClientRects().length), `${width}`).toBe(1);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
     // The focus lands on the title of «Unterwegs» while the strip stands, else on the list's
     // title (the strip leaves once nothing was seen under way).
     const stripTitle = page.getByText(
