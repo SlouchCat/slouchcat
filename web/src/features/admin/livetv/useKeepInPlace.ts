@@ -32,7 +32,7 @@ function inSticky(node: Element, root: Element): boolean {
  * Nothing is measured while React renders (review L8). The hook takes over the browser's own
  * scroll anchoring for the page while the tab is open (`overflow-anchor: none` on the root), or
  * the page would move twice; it compensates every change of size instead (review M3). A page too
- * short to scroll keeps the rest of the move.
+ * short to scroll keeps the rest of the move; a new window size keeps nothing until the next act.
  */
 export function useKeepInPlace(
   rootRef: RefObject<HTMLElement | null>,
@@ -44,6 +44,9 @@ export function useKeepInPlace(
     // The element acted on, and whether it stands in a sticky box (checked once, when it is set).
     let acted: { node: Element; sticky: boolean } | null = null;
     let last: Anchor | null = null;
+    // A new size of the window moves everything, as the user wanted: nothing is kept until the
+    // next press, focus or key (the layouts of the new width come over several frames).
+    let resized = false;
 
     const list = (): Element | null => {
       // A frame with `display: contents` has no box of its own: its first child stands for it.
@@ -68,7 +71,7 @@ export function useKeepInPlace(
         return;
       }
       const top = documentTop(node);
-      if (last && last.node === node && top !== last.top) {
+      if (!resized && last && last.node === node && top !== last.top) {
         window.scrollBy({ top: top - last.top, behavior: 'instant' });
       }
       last = { node, top: documentTop(node) };
@@ -79,6 +82,7 @@ export function useKeepInPlace(
       // A change may have come before this event and its observer (the focus moving into a
       // refusal after it was drawn): it is kept for the old anchor first.
       keep();
+      resized = false;
       // The row or the label stands for its control: a visually hidden input may move inside
       // its label when the box changes its look.
       const node = target.closest('tr') ?? target.closest('label') ?? target;
@@ -89,6 +93,10 @@ export function useKeepInPlace(
     root.addEventListener('pointerdown', act, true);
     root.addEventListener('focusin', act, true);
     root.addEventListener('keydown', act, true);
+    const resize = () => {
+      resized = true;
+    };
+    window.addEventListener('resize', resize);
 
     const observer = new ResizeObserver(keep);
     // The tab (the bar, the lines, the list) and the page (its status line above the tabs).
@@ -103,6 +111,7 @@ export function useKeepInPlace(
       root.removeEventListener('pointerdown', act, true);
       root.removeEventListener('focusin', act, true);
       root.removeEventListener('keydown', act, true);
+      window.removeEventListener('resize', resize);
       html.style.overflowAnchor = anchoring;
     };
   }, [rootRef, listRef]);
