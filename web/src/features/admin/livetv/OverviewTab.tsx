@@ -16,9 +16,11 @@ import {
   type DataColumn,
   type StatusMessage,
 } from '@/ui/aria';
+import { CleanupNotices } from './CleanupNotices';
 import styles from './LiveTv.module.css';
 import {
   LIVE_STATUS_POLL_MS,
+  liveSourcesQuery,
   endLiveViewer,
   liveStatusQuery,
   invalidateLiveTv,
@@ -77,6 +79,8 @@ export function OverviewTab({ titleRef, onMessage, onShowGrants }: OverviewTabPr
     await afterDialogsClosed(signal);
     if (!signal?.aborted) focusTitleIfLost(titleRef);
   };
+  // The offer of each source, for the way into the clean-up (its count, no list of channels).
+  const offers = useQuery(liveSourcesQuery);
   const status = useQuery({
     ...liveStatusQuery,
     refetchInterval: confirmOpen ? false : LIVE_STATUS_POLL_MS,
@@ -256,6 +260,7 @@ export function OverviewTab({ titleRef, onMessage, onShowGrants }: OverviewTabPr
 
   return (
     <div className={styles.tab}>
+      <CleanupNotices sources={offers.data ?? []} />
       <StatusStrip
         label={t('admin.tv.overview.summary')}
         heading

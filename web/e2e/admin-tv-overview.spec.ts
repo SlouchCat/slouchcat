@@ -7,7 +7,7 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
-import { addListFile, removeSources } from './livetv';
+import { addListFile, addOfferListFile, removeSources } from './livetv';
 
 // «Übersicht» of /admin/tv and the stars of /tv (concept 31, 11.5 and 11.6, K31-F-52) by keyboard
 // (rule 8), without a stream (build plan B.32). The overview is the page's default tab; its
@@ -96,6 +96,7 @@ test('the overview of live TV by keyboard: end a viewer, open a problem, go to t
   await removeSources(owner);
   try {
     await addListFile(owner, SOURCE);
+    const big = await addOfferListFile(owner, 'E2E Viele', 2000);
     const status = await mockStatus(page);
     await page.goto('/admin');
     await page.goto('/admin/tv');
@@ -114,6 +115,17 @@ test('the overview of live TV by keyboard: end a viewer, open a problem, go to t
     ).toBeVisible();
     await expect(page.getByText('1 von 2 belegt')).toBeVisible();
     await expect(page.getByText('Gerät unbekannt')).toBeVisible();
+
+    // A source with 2000 channels in the offer: the way into its channel list, by Enter.
+    await expect(page.getByText(/^Von «E2E Viele» sind 2.000 Sender im Angebot\.$/)).toBeVisible();
+    const tidy = page.getByRole('link', { name: 'In der Senderliste aufräumen' });
+    await resetFocus(page);
+    await tabTo(page, tidy, 40);
+    await expectVisibleFocus(page);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/admin/tv/sources/${big}$`));
+    await page.goBack();
+    await expect(page).toHaveURL(/\/admin\/tv$/);
 
     // «Beenden» asks first; Escape keeps the viewer and returns to the button.
     const end = page.getByRole('button', { name: 'Fernsehen von Lena auf E2E Eins beenden' });

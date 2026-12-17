@@ -140,6 +140,40 @@ describe('the overview and the last settings of live TV', () => {
     ).toBe(true);
   });
 
+  it('leads into the channel list of a source with 2000 or more channels in the offer', async () => {
+    const offer = (offered: number) => ({
+      total: offered,
+      offered,
+      chosenGroups: 0,
+      markedGroups: 0,
+      singles: 0,
+      newGroups: 0,
+      newEntries: 0,
+    });
+    const { calls } = mockApi(
+      routes({
+        'GET /admin/live/sources': () =>
+          json({
+            sources: [
+              { ...source, id: 3, name: 'Anbieter Nord', kind: 'xtream', offer: offer(2000) },
+              { ...source, id: 4, name: 'Anbieter Süd', kind: 'xtream', offer: offer(1999) },
+            ],
+          }),
+      }),
+    );
+    renderApp('/admin/tv');
+    const title = await screen.findByText(/^Von «Anbieter Nord» sind 2.000 Sender im Angebot\.$/);
+    expect(title).toBeVisible();
+    expect(screen.queryByText(/Anbieter Süd» sind/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'In der Senderliste aufräumen' })).toHaveAttribute(
+      'href',
+      '/admin/tv/sources/3',
+    );
+    // From the sources' own counts: no list of channels or groups is read for it.
+    expect(calls.some((call) => call.path === '/admin/live/channels/search')).toBe(false);
+    expect(calls.some((call) => call.path === '/admin/live/groups')).toBe(false);
+  });
+
   it('leads from the open grants to «Quellen»', async () => {
     mockApi(routes());
     const { router } = renderApp('/admin/tv');

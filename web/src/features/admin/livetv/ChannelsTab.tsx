@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -15,8 +16,9 @@ import type { AdminTvSearch } from '@/app/router';
 import { intlLocale } from '@/i18n';
 import { allLoadedSelected } from '@/lib/selection';
 import { type PlaceRange } from '@/lib/pagedList';
-import { AppLink, Notice, SelectField, Skeleton, Text } from '@/ui';
+import { AppLink, Notice, SelectField, Skeleton, Text, VisuallyHidden } from '@/ui';
 import {
+  afterRender,
   AriaButton,
   BulkBar,
   DataTable,
@@ -27,9 +29,11 @@ import {
   type BulkAction,
   type StatusMessage,
   type SummaryChip,
+  focusTitleIfLost,
 } from '@/ui/aria';
 import { BulkGroupDialog } from './BulkGroupDialog';
 import { ChannelDialog } from './ChannelDialog';
+import { CleanupNotices } from './CleanupNotices';
 import { Underway } from './Underway';
 import { AddDialog, hasList } from './channels/AddDialog';
 import { channelColumns } from './channels/columns';
@@ -52,14 +56,13 @@ import {
   type LiveOutsideCount,
 } from './queries';
 import { listErrorText } from './listErrors';
+import { useKeepInPlace } from './useKeepInPlace';
 import { useSettledText } from './useSettledText';
 
 /** Typing waits this long before the list follows. */
 /** The search's limits (contract: 200 characters, 10 words). */
 const Q_MAX_LENGTH = 200;
 const Q_MAX_WORDS = 10;
-/** From this many channels of one source in the offer the page suggests tidying up (20.3.5). */
-const CLEANUP_FROM = 2000;
 /** The Gruppen column needs this width; narrower, the groups stand in the line below the name. */
 const GROUPS_COLUMN = '(width >= 1400px)';
 /** The filter column stands beside the list from here (the administration's sidebar takes room). */
@@ -150,6 +153,35 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
   const view = useChannelSelection(entry, span);
   const { filter, changeFilter, list, page, matching, offered, selection, chosen } = view;
 
+  // The page's line for what was done here («3 Sender eingeschaltet.») belongs to the selection
+  // and the filter it was said with: the next change of either clears it, so no sentence outlives
+  // its moment (the mockup: a short message, never a lasting notice at the top).
+  const said = useRef<'pending' | { selection: unknown; filter: unknown } | null>(null);
+  const say = useCallback(
+    (text: ReactNode, tone?: StatusMessage['tone']) => {
+      said.current = text === null ? null : 'pending';
+      onMessage(text, tone);
+    },
+    [onMessage],
+  );
+  useEffect(() => {
+    const line = said.current;
+    if (line === 'pending') said.current = { selection, filter };
+    else if (line && (line.selection !== selection || line.filter !== filter)) {
+      said.current = null;
+      onMessage(null);
+    }
+  });
+  // What a press on the bar's links did, for screen readers (the bar shows it by its count); it
+  // belongs to the selection it was said for and goes with the next change.
+  const [pressed, setPressed] = useState<{ text: string; selection: unknown } | null>(null);
+  // A press changes the selection in the same render: the text takes the selection it made.
+  if (pressed?.selection === 'next') setPressed({ text: pressed.text, selection });
+  const pressedText =
+    pressed && (pressed.selection === selection || pressed.selection === 'next')
+      ? pressed.text
+      : '';
+
   const sources = useQuery(liveSourcesQuery);
   const sourceList = useMemo(() => sources.data ?? [], [sources.data]);
   const groups = useQuery(liveGroupsQuery);
@@ -213,7 +245,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
   const [adding, setAdding] = useState(false);
   const work = useChannelBulk({
     titleRef,
-    onMessage,
+    onMessage: say,
     sources: sourceList,
     selection,
     request: view.request,
@@ -315,8 +347,6 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     { key: 'takeOut', label: t('admin.tv.channelList.bulk.takeOut'), variant: 'dangerQuiet' },
   ];
 
-  // Sources with very much in the offer: the way to tidy up in their channel list.
-  const crowded = sourceList.filter((s) => (s.offer?.offered ?? 0) >= CLEANUP_FROM);
   const outside = filter.q ? (page?.outside ?? []).filter((o) => o.entries > 0) : [];
 
   const searchField = (
@@ -335,28 +365,15 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
   );
 
   const allChosenLoaded = allLoadedSelected(selection, view.loadedIds);
+  // The bar comes and goes above the list; the rows stay where they are on the screen.
+  const tableRef = useRef<HTMLDivElement>(null);
+  useKeepInPlace(tableRef, chosen > 0 ? 'bar' : view.status ? 'line' : 'none');
 
   return (
     <div className={styles.tab}>
-      {crowded.map((s) => (
-        <Notice
-          key={s.id}
-          tone="info"
-          live={false}
-          title={t('admin.tv.channelList.cleanup.title', {
-            name: s.name,
-            channels: s.offer?.offered ?? 0,
-            groups: groupList.filter((g) => g.originSourceId === s.id).length,
-          })}
-          actions={
-            <AppLink href={paths.adminTvSource(s.id)}>
-              {t('admin.tv.channelList.cleanup.action')}
-            </AppLink>
-          }
-        >
-          {t('admin.tv.channelList.cleanup.body')}
-        </Notice>
-      ))}
+      {/* The facets' headings are h3 (FacetPanel): the tab's own h2 comes first. */}
+      <VisuallyHidden as="h2">{t('admin.tv.tabs.channels')}</VisuallyHidden>
+      <CleanupNotices sources={sourceList} groups={groupList} />
       <Underway
         onShow={(since) => changeFilter((previous) => ({ ...previous, addedSince: since }))}
       />
@@ -465,7 +482,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
                   <Text tone="secondary">{t('admin.tv.channelList.selectLoaded')}</Text>
                 </span>
               </div>
-              {(chosen > 0 || view.status) && (
+              {chosen > 0 && (
                 <BulkBar
                   label={t('admin.tv.channelList.bulk.label')}
                   countLabel={t('admin.tv.channelList.selection.count', { count: chosen })}
@@ -484,9 +501,12 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
                           label: view.allHitsLabel,
                           onPress: () => {
                             view.chooseAllHits();
-                            onMessage(
-                              t('admin.tv.channelList.selection.allSaid', { count: matching }),
-                            );
+                            setPressed({
+                              text: t('admin.tv.channelList.selection.allSaid', {
+                                count: matching,
+                              }),
+                              selection: 'next',
+                            });
                           },
                         }
                       : undefined
@@ -496,21 +516,45 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
                     onPress: () => {
                       view.clear();
                       work.setRefusal(null);
-                      onMessage(t('admin.tv.channelList.selection.clearedSaid'));
+                      setPressed({
+                        text: t('admin.tv.channelList.selection.clearedSaid'),
+                        selection: 'next',
+                      });
                     },
                   }}
                   info={view.status}
                   refusal={work.refusal}
                   onCloseRefusal={() => work.setRefusal(null)}
                   closeLabel={t('common.close')}
-                  actions={actions.map((a) => ({ ...a, isDisabled: chosen === 0 }))}
+                  actions={actions}
                   onAction={work.onBulk}
                   pickLabel={t('admin.tv.channelList.bulk.pick')}
                   runLabel={t('admin.tv.channelList.bulk.run')}
                   isPending={work.isPending || view.keeping}
                 />
               )}
+              {/* The bar's line once nothing is chosen («… ist aufgehoben»): once, where the bar
+                  stood, until closed or the next change; said politely. */}
+              <div className={styles.selectionNote}>
+                <p role="status" className={styles.selectionLine}>
+                  {chosen === 0 ? view.status : undefined}
+                </p>
+                {chosen === 0 && view.status && (
+                  <AriaButton
+                    variant="ghost"
+                    size="sm"
+                    onPress={() => {
+                      view.dismissInfo();
+                      void afterRender().then(() => focusTitleIfLost(titleRef));
+                    }}
+                  >
+                    {t('common.close')}
+                  </AriaButton>
+                )}
+              </div>
+              <VisuallyHidden role="status">{pressedText}</VisuallyHidden>
               <div
+                ref={tableRef}
                 onKeyDownCapture={onTableKey}
                 onKeyUpCapture={onTableKey}
                 onPointerDownCapture={(event) => view.markShift(event.shiftKey)}
@@ -600,7 +644,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
           onDone={(result) => {
             if (dialog.fromRow) {
               setDialog(null);
-              onMessage(t('admin.tv.channels.switchedOff', { name: dialog.name }));
+              say(t('admin.tv.channels.switchedOff', { name: dialog.name }));
               void refresh();
             } else finished(doneText('off', result));
           }}
@@ -612,10 +656,10 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
           groups={groupList}
           sourceName={sourceName(editing.sourceId)}
           onClose={() => setEditing(null)}
-          onMessage={onMessage}
+          onMessage={say}
           onSaved={(saved) => {
             setEditing(null);
-            onMessage(t('admin.tv.saved', { name: saved.name }));
+            say(t('admin.tv.saved', { name: saved.name }));
             void refresh();
           }}
         />
