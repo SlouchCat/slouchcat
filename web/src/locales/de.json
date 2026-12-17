@@ -7851,7 +7851,11 @@
           "showChanges": "Nur Änderungen zeigen",
           "apply": "Übernehmen …",
           "empty": "Kein Entwurf. Markieren und Wählen ändert das Angebot erst mit «Übernehmen».",
-          "discarded": "Entwurf verworfen."
+          "discarded": "Entwurf verworfen.",
+          "shortAdded_one": "{{count, number}} dazu",
+          "shortAdded_other": "{{count, number}} dazu",
+          "shortRemoved_one": "{{count, number}} weg",
+          "shortRemoved_other": "{{count, number}} weg"
         },
         "apply": {
           "title": "Senderliste von «{{name}}» übernehmen",

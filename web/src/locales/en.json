@@ -7851,7 +7851,11 @@
           "showChanges": "Show changes only",
           "apply": "Apply …",
           "empty": "No draft. Marking and choosing change the offer only with \"Apply\".",
-          "discarded": "Draft discarded."
+          "discarded": "Draft discarded.",
+          "shortAdded_one": "{{count, number}} in",
+          "shortAdded_other": "{{count, number}} in",
+          "shortRemoved_one": "{{count, number}} out",
+          "shortRemoved_other": "{{count, number}} out"
         },
         "apply": {
           "title": "Apply the channel list of \"{{name}}\"",

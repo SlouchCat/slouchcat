@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PAGED_LIST_VIRTUAL_FROM, type PagedList, type PlaceRange } from '@/lib/pagedList';
+import { useWideScreen } from '@/lib/useWideScreen';
 import { Chip, Icon, Notice, SelectField, Skeleton, Text } from '@/ui';
 import { AriaButton, DataTable, RadioGroup, TextField, type DataColumn } from '@/ui/aria';
 import {
@@ -64,6 +65,7 @@ export function GroupPane({
   allRef,
 }: GroupPaneProps) {
   const { t } = useTranslation();
+  const wide = useWideScreen();
   const [text, setText] = useState(filter.q ?? '');
   // The search asks the server once typing rests.
   const latest = useRef({ filter, onFilter });
@@ -188,6 +190,9 @@ export function GroupPane({
         <RadioGroup
           label={t('admin.tv.sourceList.groups.show.label')}
           hideLabel
+          // Below 768 px the three segments with their counts wrap inside their frame: a plain
+          // list of radio buttons there (RadioGroup `vertical`), the segments from 768 px.
+          orientation={wide ? 'horizontal' : 'vertical'}
           value={filter.show ?? 'all'}
           onChange={(value) => onFilter({ ...filter, show: value as GroupShow })}
           options={[

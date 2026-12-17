@@ -134,9 +134,17 @@ export function draftDetails(t: TFunction, summary: LiveListSummary): string[] {
 export function draftOf(t: TFunction, summary: LiveListSummary | undefined): Draft | null {
   if (!summary || !summaryChanges(summary)) return null;
   const headline = draftHeadline(t, summary);
+  // The narrow bar (below 700 px) has one line beside «Mehr» and «Übernehmen …»: the counts in
+  // the fewest words, «20 dazu, 3 weg»; «Mehr» shows the whole headline.
+  const shortParts = [
+    summary.added > 0 ? t('admin.tv.sourceList.bar.shortAdded', { count: summary.added }) : null,
+    summary.removed > 0
+      ? t('admin.tv.sourceList.bar.shortRemoved', { count: summary.removed })
+      : null,
+  ].filter((part): part is string => part !== null);
   const short =
-    summary.added > 0 && summary.removed > 0
-      ? t('admin.tv.sourceList.bar.removed', { count: summary.removed })
+    shortParts.length > 0
+      ? shortParts.join(t('admin.tv.sourceList.apply.doneSeparator'))
       : undefined;
   return {
     headline,

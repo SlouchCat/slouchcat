@@ -88,6 +88,7 @@ Schlüssel ohne Verwender gingen weg (in jeder Sprachdatei, die sie hatte).
 | `admin.tv.channelList.selectLoaded` | «Geladene auswählen» (Kopf der Tabelle von «Sender») |
 | `admin.tv.channelList.guideDialog.searchHintNone` | Hinweis zu «In einer bestimmten Programmquelle suchen»: nur Sender ohne Programmdaten |
 | `admin.tv.channelList.bulk.on`, `.off`, `.warmOn`, `.warmOff` | Aktionen der Leiste von «Sender» (vorher `admin.tv.channels.bulk.*`) |
+| `admin.tv.sourceList.bar.shortAdded_one`, `_other`, `.shortRemoved_one`, `_other` | die eine Zeile der schmalen Leiste des Entwurfs (unter 700 px): «20 dazu, 3 weg»; «Mehr» zeigt die ganze Zeile |
 
 ### Entfernt
 
