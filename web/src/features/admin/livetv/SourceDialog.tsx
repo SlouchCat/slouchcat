@@ -255,6 +255,21 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
       recognised?.kind === 'xtream');
   const count = recognised?.kind === 'list' ? recognised.channels : undefined;
   const preset = count === undefined ? null : count >= TAKE_CHOOSE_FROM ? 'choose' : 'all';
+  // A choice belongs to the source it was made for: another address, file or login forgets it,
+  // so a newly checked big list gets its preselection again.
+  const takeFor: File | string = file
+    ? file
+    : xtreamMode
+      ? `xtream:${server.trim()}\n${username}`
+      : found
+        ? `found:${found.server}\n${found.username}`
+        : `address:${current?.state === 'done' ? current.address : ''}`;
+  const [takeChoiceFor, setTakeChoiceFor] = useState(takeFor);
+  if (takeChoiceFor !== takeFor) {
+    setTakeChoiceFor(takeFor);
+    setTakeChoice(null);
+    setTakeMissing(false);
+  }
   const take = offersTake ? (takeChoice ?? preset) : null;
   const atHome = onlyAtHome ?? recognised?.kind === 'multicast';
 

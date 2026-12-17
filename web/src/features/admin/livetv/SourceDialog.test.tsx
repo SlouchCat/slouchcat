@@ -116,6 +116,30 @@ describe('the source dialog of live TV', () => {
     });
   });
 
+  it('forgets a choice of what comes in when another address is checked', async () => {
+    mockApi(
+      routes({
+        'POST /admin/live/sources/probe': () =>
+          json({ kind: 'list', channels: 248, groups: ['Schweiz', 'Sport', 'Kinder'] }),
+      }),
+    );
+    const { user, dialog } = await openAdd();
+    const field = within(dialog).getByRole('textbox', { name: /^Adresse oder Datei/ });
+    await user.type(field, 'https://list.example/eins.m3u');
+    const choose = await within(dialog).findByRole('radio', { name: /^Auswählen …/ }, AFTER_PAUSE);
+    expect(choose).toBeChecked();
+    await user.click(within(dialog).getByRole('radio', { name: /^Alles übernehmen/ }));
+    expect(choose).not.toBeChecked();
+
+    // Another big list: its preselection again, not the choice made for the first.
+    await user.clear(field);
+    await user.type(field, 'https://list.example/zwei.m3u');
+    await waitFor(
+      () => expect(within(dialog).getByRole('radio', { name: /^Auswählen …/ })).toBeChecked(),
+      AFTER_PAUSE,
+    );
+  });
+
   it('takes a small list whole and ends in «Ersten Sender abspielen»', async () => {
     const { calls } = mockApi(
       routes({
