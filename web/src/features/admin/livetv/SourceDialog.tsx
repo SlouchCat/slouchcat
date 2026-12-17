@@ -255,18 +255,13 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
       recognised?.kind === 'xtream');
   const count = recognised?.kind === 'list' ? recognised.channels : undefined;
   const preset = count === undefined ? null : count >= TAKE_CHOOSE_FROM ? 'choose' : 'all';
-  // A choice belongs to the source it was made for: another address, file or login forgets it,
-  // so a newly checked big list gets its preselection again.
-  const takeFor: File | string = file
-    ? file
-    : xtreamMode
-      ? `xtream:${server.trim()}\n${username}`
-      : found
-        ? `found:${found.server}\n${found.username}`
-        : `address:${current?.state === 'done' ? current.address : ''}`;
-  const [takeChoiceFor, setTakeChoiceFor] = useState(takeFor);
-  if (takeChoiceFor !== takeFor) {
-    setTakeChoiceFor(takeFor);
+  // A choice belongs to the checked address it was made for: the answer of a check for another
+  // address forgets it, so a newly checked big list gets its preselection again. A file or a
+  // login has no count and no preselection; their choice stays while they are typed or swapped.
+  const checked = current?.state === 'done' ? current.address : null;
+  const [takeChoiceFor, setTakeChoiceFor] = useState(checked);
+  if (checked !== null && takeChoiceFor !== checked) {
+    setTakeChoiceFor(checked);
     setTakeChoice(null);
     setTakeMissing(false);
   }
