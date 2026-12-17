@@ -224,42 +224,47 @@ export function ChannelDialog({
           </Notice>
         )}
         <div className={styles.groupSet}>
-          {/* The names of the channel's groups come with the groups. */}
-          {loaded === undefined && listed.some((id) => newGroupName(id) === null) ? (
-            groupsError === undefined ? (
-              <Skeleton shape="block" />
-            ) : (
-              // Not for ever a skeleton: the groups failed. The channel keeps its groups.
-              <Notice tone="warning" title={problemMessage(t, groupsError)} />
-            )
+          {groupsError !== undefined ? (
+            // The groups failed: no list to tick and no picker (it could not tell an existing
+            // name from a new one). The channel keeps its groups; the other fields still save.
+            <Notice tone="warning" title={problemMessage(t, groupsError)} />
           ) : (
-            <CheckboxGroup
-              name="groupIds"
-              label={t('admin.tv.channels.dialog.groups')}
-              description={
-                groupIds.length === 0 ? t('admin.tv.channelList.channelDialog.noGroup') : undefined
-              }
-              options={listed.map((id) => ({ value: id, label: rowLabel(id) }))}
-              value={groupIds}
-              onChange={change(setGroupIds)}
-            />
+            <>
+              {/* The names of the channel's groups come with the groups. */}
+              {loaded === undefined && listed.some((id) => newGroupName(id) === null) ? (
+                <Skeleton shape="block" />
+              ) : (
+                <CheckboxGroup
+                  name="groupIds"
+                  label={t('admin.tv.channels.dialog.groups')}
+                  description={
+                    groupIds.length === 0
+                      ? t('admin.tv.channelList.channelDialog.noGroup')
+                      : undefined
+                  }
+                  options={listed.map((id) => ({ value: id, label: rowLabel(id) }))}
+                  value={groupIds}
+                  onChange={change(setGroupIds)}
+                />
+              )}
+              <div ref={pickerRef}>
+                <ComboField
+                  key={picks}
+                  label={t('admin.tv.channels.dialog.addGroup')}
+                  description={t('admin.tv.channelList.channelDialog.groupsHint')}
+                  placeholder={texts.placeholder}
+                  items={groupItems(t, addable)}
+                  fixedItems={newGroupItems(t, groups)}
+                  promptIds={texts.promptIds}
+                  value={null}
+                  onChange={addGroup}
+                  openLabel={texts.openLabel}
+                  emptyLabel={texts.emptyLabel}
+                  moreLabel={texts.moreLabel}
+                />
+              </div>
+            </>
           )}
-          <div ref={pickerRef}>
-            <ComboField
-              key={picks}
-              label={t('admin.tv.channels.dialog.addGroup')}
-              description={t('admin.tv.channelList.channelDialog.groupsHint')}
-              placeholder={texts.placeholder}
-              items={groupItems(t, addable)}
-              fixedItems={newGroupItems(t, groups)}
-              promptIds={texts.promptIds}
-              value={null}
-              onChange={addGroup}
-              openLabel={texts.openLabel}
-              emptyLabel={texts.emptyLabel}
-              moreLabel={texts.moreLabel}
-            />
-          </div>
         </div>
         {check.error && <Notice tone="warning" title={problemMessage(t, check.error)} />}
         <div className={styles.dialogActions}>

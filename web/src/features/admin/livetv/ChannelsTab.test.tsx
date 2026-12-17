@@ -750,7 +750,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     expect(within(dialog).queryByText('4')).toBeNull();
   });
 
-  it('says so when the groups do not load, instead of a skeleton for ever', async () => {
+  it('says so when the groups do not load, instead of a skeleton or a picker', async () => {
     mockApi(routes({ 'GET /admin/live/groups': () => problem(500, 'internal') }));
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
@@ -762,6 +762,8 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     ).toBeVisible();
     expect(within(dialog).queryByRole('group', { name: /^Gruppen/ })).toBeNull();
     expect(within(dialog).queryByText('4')).toBeNull();
+    // No picker either: it could not tell an existing name from a new one (review L1).
+    expect(within(dialog).queryByRole('combobox', { name: 'Gruppe hinzufügen' })).toBeNull();
     // The rest of the dialog works: name and number stay editable.
     expect(within(dialog).getByRole('textbox', { name: /^Nummer/ })).toBeEnabled();
   });
