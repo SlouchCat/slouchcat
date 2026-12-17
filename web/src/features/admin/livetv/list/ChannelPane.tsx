@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { PAGED_LIST_VIRTUAL_FROM, type PagedList, type PlaceRange } from '@/lib/pagedList';
@@ -29,6 +29,31 @@ import styles from './SourceList.module.css';
 import { DRAFT_SETTLE_MS, type ListDraft } from './useListDraft';
 import { useSettledText } from '../useSettledText';
 import { listErrorText } from '../listErrors';
+
+/**
+ * Below this width of its frame (px) the table of channels leaves out «Logo» and
+ * «Programmkennung» and names both under the channel's name: the checkbox, the name and the state
+ * keep their room in a pane from 1100 px (mockup: a narrow table stacks those two).
+ */
+export const NARROW_TABLE = 640;
+
+/** Whether the element is narrower than NARROW_TABLE; unmeasured (0, as in tests) is wide. */
+function useNarrow(node: HTMLElement | null): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    if (!node) return undefined;
+    const update = () => {
+      const width = node.clientWidth;
+      setNarrow(width > 0 && width < NARROW_TABLE);
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [node]);
+  return narrow;
+}
 
 /** The filters of the entries, in the mockup's order, with the field of `LiveListFilter`. */
 const FACETS = [
@@ -220,6 +245,8 @@ export function ChannelPane({
   const first = paged.first.data;
   const matching = first?.matching ?? 0;
   const inGroup = group !== null;
+  const [tableNode, setTableNode] = useState<HTMLDivElement | null>(null);
+  const narrow = useNarrow(tableNode);
   const facets = entryFacets(t, first?.facets, filter, inGroup);
 
   // The search asks the server once typing rests.
@@ -326,13 +353,31 @@ export function ChannelPane({
       cell: (entry) => (
         <span className={styles.entryName}>
           <span className={styles.groupTitle}>
-            <span className={styles.clip}>{entry.ownName || entry.name}</span>
+            <span className={styles.clip} title={entry.ownName || entry.name}>
+              {entry.ownName || entry.name}
+            </span>
             {entry.new && <Chip tone="info">{t('admin.tv.sourceList.groups.new')}</Chip>}
             {entry.missing && (
               <Chip tone="warning">{t('admin.tv.filter.facets.state.missing')}</Chip>
             )}
           </span>
           {!inGroup && <span className={styles.groupMeta}>{entry.sourceGroupTitle}</span>}
+          {narrow && (
+            <span className={styles.groupMeta}>
+              {t('admin.tv.sourceList.channels.facts', {
+                logo: t(
+                  entry.sourceLogo
+                    ? 'admin.tv.sourceList.channels.yes'
+                    : 'admin.tv.sourceList.channels.no',
+                ),
+                epg: t(
+                  entry.tvgId
+                    ? 'admin.tv.sourceList.channels.yes'
+                    : 'admin.tv.sourceList.channels.no',
+                ),
+              })}
+            </span>
+          )}
         </span>
       ),
     },
@@ -585,6 +630,7 @@ export function ChannelPane({
         </div>
       ) : (
         <div
+          ref={setTableNode}
           className={styles.entryTable}
           onKeyDownCapture={onRangeKey}
           onKeyUpCapture={onRangeKey}
@@ -595,7 +641,9 @@ export function ChannelPane({
                 ? t('admin.tv.sourceList.channels.tableGroup', { name: group.title })
                 : t('admin.tv.sourceList.channels.table')
             }
-            columns={columns}
+            columns={
+              narrow ? columns.filter(({ key }) => key !== 'logo' && key !== 'epg') : columns
+            }
             rows={paged.slots}
             rowKey={(entry) => String(entry.id)}
             layout="fixed"

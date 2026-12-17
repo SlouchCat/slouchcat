@@ -7,7 +7,7 @@ import { useActiveSession } from '@/app/session';
 import { intlLocale } from '@/i18n';
 import { rangeBySize, usePagedList, type PlaceRange } from '@/lib/pagedList';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
-import { Notice, ProgressBar, Skeleton, Text, TextLink } from '@/ui';
+import { Notice, ProgressBar, Skeleton, Text, TextLink, VisuallyHidden } from '@/ui';
 import {
   AdminPage,
   afterDialogsClosed,
@@ -57,6 +57,25 @@ export const startFilter = (start: SourceListSearch): EntryFilter => ({
 
 /** The most excepted entries remembered for a group while it is not «alle» (one step's ids). */
 const MEMO_MAX = 5000;
+
+/**
+ * Keeps the row with the focus between the fixed header and the bar of the draft. The page's
+ * scroll padding names both (SourceList.module.css, DraftBar); a focus that lands on a row the
+ * header or the bar half covers does not scroll by itself, so the row is brought into the free
+ * band then (`scrollIntoView` keeps the scroll padding).
+ */
+export function keepRowInView(target: EventTarget) {
+  if (!(target instanceof HTMLElement)) return;
+  const row = target.closest('tr');
+  if (!row) return;
+  const padding = getComputedStyle(document.documentElement);
+  const top = Number.parseFloat(padding.scrollPaddingTop) || 0;
+  const bottom = Number.parseFloat(padding.scrollPaddingBottom) || 0;
+  const rect = row.getBoundingClientRect();
+  if (rect.top < top || rect.bottom > window.innerHeight - bottom) {
+    row.scrollIntoView({ block: 'nearest' });
+  }
+}
 
 /** The pane an action came from: its refusal stands there (both layouts show the pane then). */
 type Pane = 'groups' | 'channels';
@@ -141,7 +160,16 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
   const queryClient = useQueryClient();
   const sourceId = source.id;
   const number = useMemo(() => new Intl.NumberFormat(intlLocale(i18n.language)), [i18n.language]);
-  const [message, setMessage] = useStatusMessage();
+  // A step of the draft and other short confirmations are spoken only: the bar of the draft
+  // shows the fact, and nothing appears above the panes (mockup: short messages are no notice on
+  // top). The result of «Übernehmen» stays visible, by the bar where it was asked for.
+  const [said, speak] = useStatusMessage();
+  const [appliedSaid, setApplied] = useStatusMessage();
+  /** Speaks a short confirmation; the result of the last «Übernehmen» goes with the next step. */
+  const setMessage = (text: string) => {
+    setApplied(null);
+    speak(text);
+  };
   const draft = useListDraft(sourceId);
   // Leaving the page (crumb, sidebar, Back, reload or closing the tab) asks while the draft has
   // steps, as Radio's offer draft does; after «Übernehmen» or «Verwerfen» it is empty again.
@@ -429,7 +457,7 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
       parts.length > 0
         ? parts.join(t('admin.tv.sourceList.apply.doneSeparator'))
         : t('admin.tv.sourceList.apply.doneGroups');
-    setMessage(
+    setApplied(
       t(
         applied.added > 0
           ? 'admin.tv.sourceList.apply.doneUnderway'
@@ -472,7 +500,9 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
     <AdminPage title={t('admin.tv.title')} titleRef={pageTitleRef}>
       <div className={styles.page}>
         {crumb}
-        <StatusRegion message={message} />
+        <VisuallyHidden role="status">
+          {said && <span key={said.key}>{said.text}</span>}
+        </VisuallyHidden>
         <div className={styles.underway}>
           <Underway titleRef={underwayTitleRef} focusAfterHide={() => headRef.current} />
         </div>
@@ -515,7 +545,11 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
             </p>
           )}
         </section>
-        <div className={styles.offer} data-step={step}>
+        <div
+          className={styles.offer}
+          data-step={step}
+          onFocus={(event) => keepRowInView(event.target)}
+        >
           <div className={styles.groupSide} ref={groupSideRef}>
             <GroupPane
               sourceId={sourceId}
@@ -597,6 +631,7 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
             />
           </div>
         </div>
+        <StatusRegion message={appliedSaid} />
         <DraftBar
           label={t('admin.tv.sourceList.bar.label')}
           draft={barDraft}

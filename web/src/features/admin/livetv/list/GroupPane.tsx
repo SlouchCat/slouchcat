@@ -127,6 +127,7 @@ export function GroupPane({
     {
       key: 'name',
       header: t('admin.tv.columns.name'),
+      hideHeader: true,
       rowHeader: true,
       cell: (group) => {
         const shownMode = mode(group);
@@ -143,7 +144,9 @@ export function GroupPane({
             onClick={() => onOpen(group.id)}
           >
             <span className={styles.groupTitle}>
-              <span className={styles.clip}>{group.title}</span>
+              <span className={styles.clip} title={group.title}>
+                {group.title}
+              </span>
               {group.isNew ? (
                 <Chip tone="info">{t('admin.tv.sourceList.groups.new')}</Chip>
               ) : group.new > 0 ? (
