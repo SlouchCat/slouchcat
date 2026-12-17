@@ -150,7 +150,7 @@ export function draftOf(t: TFunction, summary: LiveListSummary | undefined): Dra
     headline,
     short,
     status: t('admin.tv.sourceList.bar.notApplied'),
-    details: draftDetails(t, summary).join(' · ') || undefined,
+    details: draftDetails(t, summary).join(t('format.separator')) || undefined,
   };
 }
 
