@@ -103,9 +103,11 @@ describe('selection of all hits', () => {
   it('is sent as the filter with the exceptions, never as a list of ids', () => {
     const filter = { q: 'sport', groups: ['ch'] };
     const less = toggleRow(selectAllHits<number>(), 9, 0, false);
-    expect(selectionRequest(less, filter)).toEqual({ selection: { filter, exceptIds: [9] } });
+    expect(selectionRequest(less, filter, 4)).toEqual({
+      selection: { filter, exceptIds: [9], expected: 4 },
+    });
     const byId = toggleRow(emptySelection<number>(), 4, 0);
-    expect(selectionRequest(byId, filter)).toEqual({ ids: [4] });
+    expect(selectionRequest(byId, filter, 1)).toEqual({ ids: [4] });
   });
 
   it('clears to nothing', () => {

@@ -7142,7 +7142,8 @@ export interface paths {
          * No longer show entries of a channel list as new (contract 1.59.0)
          * @description Since concept 31 package 14 (section 20.3.5, «Bei n nicht mehr «neu» zeigen»). At once, without a
          *     draft: the entries `ids`, or without `ids` every entry matching `filter` as the draft `steps` has
-         *     it, except `exceptIds`. A group of the source is no longer new once it has no new entry.
+         *     it, except `exceptIds`. A group of the source is no longer new once it has no new entry. A
+         *     sync since `listVersion` answers 409 `live_list_changed` and nothing changes.
          */
         post: operations["markLiveSourceEntriesSeen"];
         delete?: never;
@@ -7278,7 +7279,8 @@ export interface paths {
          * Change several TV channels at once (contract 1.59.0)
          * @description Since contract 1.59.0 (concept 31 packages 3, 10 and 12, section 11.6).
          *
-         *     Since concept 31 package 14 (section 20.3.6) the channels are either `ids` (at most 5000) or
+         *     Since concept 31 package 14 (section 20.3.6) the channels are either `ids` (at most 5000; more
+         *     is 422 `validation_failed`, field `ids`, code `too_long`) or
          *     `selection` («Alle n Treffer auswählen»: every channel matching `selection.filter` as
          *     `searchLiveAdminChannels` finds it now, except `selection.exceptIds`), never both. Exactly one
          *     change per request (422 `validation_failed`, field `change`, code `required` without one,
@@ -7296,15 +7298,18 @@ export interface paths {
          *       422 `validation_failed` (`numberFrom`, `numbers_exceed_max`);
          *     - `epg`: `confirmSuggestions` maps every channel with a suggestion to its best candidate by
          *       hand; `searchSource` maps the channels in the programme source `epg.sourceId` by id, then by
-         *       the full name, the rest become suggestions, mappings by hand stay (a source never loaded is
-         *       queued for loading, `loadQueued`); `none` is «Keine»;
+         *       the full name, the rest become suggestions (a source never loaded is queued for loading,
+         *       `loadQueued`); mappings by hand stay, also «Keine» and a stale mapping (one by hand whose
+         *       programme channel is gone); `none` is «Keine»;
          *     - `takeOut`: «Aus dem Angebot nehmen» (section 20.3.2); channels of a single address go only
          *       with their source and are skipped and counted (`skipped`).
          *
          *     `dryRun` answers with the plan and stores nothing: `updated` the channels it would change, for
          *     `numberFrom` the numbers (`numbers`), for `takeOut` the facts (`removal`), for `enabled: false`
          *     who is watching (`watching`), for `epg.confirmSuggestions` how many have a suggestion
-         *     (`suggested`). Unknown ids are skipped; an unknown group answers 404 and nothing changes.
+         *     (`suggested`). Unknown ids are skipped; an unknown group answers 404 and nothing changes. A
+         *     `selection` whose channels are no longer `selection.expected` many when the change is stored
+         *     answers 409 `live_selection_changed` and nothing changes.
          */
         patch: operations["updateLiveChannels"];
         trace?: never;
@@ -15919,10 +15924,16 @@ export interface components {
             /** @description Since concept 31 package 14. Answer with the plan, store nothing. */
             dryRun?: boolean;
         };
-        /** @description Since concept 31 package 14. Every channel matching `filter`, except `exceptIds`. */
+        /**
+         * @description Since concept 31 package 14. Every channel matching `filter`, except `exceptIds`. `expected` is
+         *     the number of channels the dialog showed: the server resolves the selection again inside the
+         *     write, and a different number answers 409 `live_selection_changed` and changes nothing. A dry
+         *     run ignores `expected` and answers with what it finds.
+         */
         LiveChannelSelection: {
             filter: components["schemas"]["LiveAdminChannelFilter"];
             exceptIds?: number[];
+            expected: number;
         };
         /** @description Since concept 31 package 14. The programme data of the channels (`updateLiveChannels`). */
         LiveChannelsEpg: {
@@ -16315,8 +16326,14 @@ export interface components {
             /** Format: int64 */
             listVersion: number;
         };
-        /** @description Since concept 31 package 14. The body of `markLiveSourceEntriesSeen`. */
+        /**
+         * @description Since concept 31 package 14. The body of `markLiveSourceEntriesSeen`. `listVersion` is the
+         *     version of the channel list the page showed (`LiveListPage.listVersion`); a different version
+         *     answers 409 `live_list_changed` and nothing changes.
+         */
         LiveListSeen: {
+            /** Format: int64 */
+            listVersion: number;
             steps?: components["schemas"]["LiveListStep"][];
             filter?: components["schemas"]["LiveListFilter"];
             exceptIds?: number[];
@@ -16435,6 +16452,14 @@ export interface components {
             offset?: number;
             /** @description Absent = 100. */
             limit?: number;
+            /**
+             * @description Channel ids, at most 5000 (more: 422 `validation_failed`, field `withinIds`, code `too_long`),
+             *     each once and positive (else code `invalid_value`). The page
+             *     at offset 0 then carries `withinMatching`: those of them that match `filter`. For the page
+             *     «Sender» after a change of the filter: which of the chosen channels are still hits, in one
+             *     request.
+             */
+            withinIds?: number[];
         };
         LiveAdminChannelPage: {
             /** @description The channels in the offer. */
@@ -16446,6 +16471,12 @@ export interface components {
              *     channel list outside the offer that match the text.
              */
             outside?: components["schemas"]["LiveOutsideCount"][];
+            /**
+             * @description Only on the page at offset 0 of a request with `withinIds`: the ids of `withinIds` that match
+             *     `filter`, all of them (not only those of the page), in the order of `withinIds`; offset,
+             *     limit and sort do not change it. Unknown ids are left out.
+             */
+            withinMatching?: number[];
             channels: components["schemas"]["LiveAdminChannel"][];
         };
         /** @description Only on the page at offset 0 of `searchLiveAdminChannels`. */
@@ -16497,8 +16528,11 @@ export interface components {
          * @description The groups deleted (or, with `dryRun`, that would be), the channels in them, those left in no
          *     group afterwards, and the groups a chosen group of a source has as its target (the next sync
          *     that brings it a new channel makes them again): at most three names and the count.
+         *     `becomeVisible` counts the channels switched on and listed by their source whose every group
+         *     is hidden and among the deleted ones: in no group afterwards, viewers see them.
          */
         LiveGroupsDeleted: {
+            becomeVisible: number;
             deleted: number;
             channels: number;
             orphans: number;
@@ -30810,7 +30844,18 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveAdminNotFound"];
-            409: components["responses"]["LiveNoSourceList"];
+            /**
+             * @description The source has no channel list (`no_source_list`), or the list changed since `listVersion`
+             *     (`live_list_changed`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["LiveListInvalid"];
         };
     };
@@ -30971,6 +31016,18 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
             404: components["responses"]["LiveAdminNotFound"];
+            /**
+             * @description Since concept 31 package 14 (section 20.3.7). The channels of `selection` are no longer
+             *     `selection.expected` many (`live_selection_changed`); nothing changed.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["LiveChannelInvalid"];
         };
     };

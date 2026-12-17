@@ -15,23 +15,23 @@ import (
 func TestReadAttributes(t *testing.T) {
 	list := "\ufeff#EXTM3U url-tvg=\"http://198.51.100.9/a.xml, http://198.51.100.9/b.xml\" x-tvg-url='http://198.51.100.9/c.xml'\r\n" +
 		"\r\n" +
-		"#EXTINF:-1 tvg-id=\"srf1.ch\" tvg-name=\"SRF 1\" tvg-logo=\"http://198.51.100.9/srf1.png\" group-title=\"Schweiz;News\" tvg-chno=\"3\",SRF 1 HD\r\n" +
+		"#EXTINF:-1 tvg-id=\"alpen1.example\" tvg-name=\"Alpen 1\" tvg-logo=\"http://198.51.100.9/alpen1.png\" group-title=\"Schweiz;News\" tvg-chno=\"3\",Alpen 1 HD\r\n" +
 		"http://198.51.100.7:8080/live/u/pw-FAKE/1.ts\r\n" +
-		"#EXTINF:-1 tvg-id='zdf.de' group-title='Deutschland' channel-number=12,ZDF, das Zweite\n" +
+		"#EXTINF:-1 tvg-id='xkt.example' group-title='Deutschland' channel-number=12,XKT, das Andere\n" +
 		"#EXTGRP:Ignored because group-title came first\n" +
 		"#EXTVLCOPT:http-user-agent=FakeBox/1.0\n" +
 		"#EXTVLCOPT:http-referrer=http://198.51.100.9/\n" +
 		"#EXTVLCOPT:network-caching=1000\n" +
 		"http://198.51.100.7:8080/live/u/pw-FAKE/2.ts\n" +
-		"#EXTINF:-1,Arte\n" +
+		"#EXTINF:-1,Atelier\n" +
 		"#EXTGRP:Kultur\n" +
 		"#KODIPROP:inputstream.adaptive.manifest_type=hls\n" +
-		"https://198.51.100.8/arte/index.m3u8\n" +
+		"https://198.51.100.8/atelier/index.m3u8\n" +
 		"#EXTINF:-1 tvg-id=\"pay.tv\" catchup=\"default\" catchup-source=\"http://198.51.100.9/cu\",Pay\n" +
 		"#KODIPROP:inputstream.adaptive.license_type=com.widevine.alpha\n" +
 		"#KODIPROP:inputstream.adaptive.license_key=http://198.51.100.9/lic\n" +
 		"http://198.51.100.7/pay.mpd\n" +
-		"#EXTINF:-1 tvg-id=\"srf1.ch\" drm-type=\"x\" tvg-chno=\"0\",Doppelt\n" +
+		"#EXTINF:-1 tvg-id=\"alpen1.example\" drm-type=\"x\" tvg-chno=\"0\",Doppelt\n" +
 		"http://198.51.100.7/dup.ts\n"
 	l, err := Read(strings.NewReader(list))
 	if err != nil {
@@ -44,13 +44,13 @@ func TestReadAttributes(t *testing.T) {
 		t.Fatalf("guide addresses %q", l.GuideURLs)
 	}
 	want := []Entry{
-		{Name: "SRF 1 HD", TvgID: "srf1.ch", TvgName: "SRF 1", Logo: "http://198.51.100.9/srf1.png", Group: "Schweiz", Number: 3,
+		{Name: "Alpen 1 HD", TvgID: "alpen1.example", TvgName: "Alpen 1", Logo: "http://198.51.100.9/alpen1.png", Group: "Schweiz", Number: 3,
 			URL: "http://198.51.100.7:8080/live/u/pw-FAKE/1.ts"},
-		{Name: "ZDF, das Zweite", TvgID: "zdf.de", Group: "Deutschland", Number: 12, URL: "http://198.51.100.7:8080/live/u/pw-FAKE/2.ts",
+		{Name: "XKT, das Andere", TvgID: "xkt.example", Group: "Deutschland", Number: 12, URL: "http://198.51.100.7:8080/live/u/pw-FAKE/2.ts",
 			UserAgent: "FakeBox/1.0", Referrer: "http://198.51.100.9/"},
-		{Name: "Arte", Group: "Kultur", URL: "https://198.51.100.8/arte/index.m3u8", HLS: true},
+		{Name: "Atelier", Group: "Kultur", URL: "https://198.51.100.8/atelier/index.m3u8", HLS: true},
 		{Name: "Pay", TvgID: "pay.tv", URL: "http://198.51.100.7/pay.mpd", DRM: true},
-		{Name: "Doppelt", TvgID: "srf1.ch", URL: "http://198.51.100.7/dup.ts", DRM: true},
+		{Name: "Doppelt", TvgID: "alpen1.example", URL: "http://198.51.100.7/dup.ts", DRM: true},
 	}
 	if !reflect.DeepEqual(l.Entries, want) {
 		t.Fatalf("entries\n got %+v\nwant %+v", l.Entries, want)

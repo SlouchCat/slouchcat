@@ -323,6 +323,8 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
   const seen = useMutation({
     mutationFn: (count: number) =>
       markLiveSourceEntriesSeen(sourceId, {
+        // The version the page shows; another one is 409 live_list_changed (handled below).
+        listVersion: overview.data?.listVersion ?? 0,
         steps: [...draft.steps],
         filter: { ...entryScope(), new: [true] },
       }).then(() => count),

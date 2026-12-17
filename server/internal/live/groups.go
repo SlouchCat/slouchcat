@@ -243,7 +243,8 @@ func (s *Service) MoveGroup(ctx context.Context, id int64, position int) error {
 // DeleteGroups answers deleteLiveGroups (package 14.4): the groups of ids and their assignments go
 // through dropGroups, so a group a chosen group of a source targets keeps its name there and the next
 // sync that brings it a new channel makes it again (9.3). Unknown ids are left out. With dryRun
-// nothing is deleted. *model.ValidationError (ids).
+// nothing is deleted. BecomeVisible counts the channels switched on and listed whose every group is
+// hidden and deleted: effectiveOn turns them on, as in no group. *model.ValidationError (ids).
 func (s *Service) DeleteGroups(ctx context.Context, ids []int64, dryRun bool) (model.LiveGroupsDeleted, error) {
 	if verr := validGroupIDs(ids); verr != nil {
 		return model.LiveGroupsDeleted{}, verr
@@ -256,12 +257,16 @@ func (s *Service) DeleteGroups(ctx context.Context, ids []int64, dryRun bool) (m
 		}
 		chosen := idSet(ids)
 		var found []int64
+		hiddenGone := map[int64]bool{} // the hidden groups among those deleted
 		out = model.LiveGroupsDeleted{Recreated: []string{}}
 		for _, r := range rows {
 			if !chosen[r.ID] {
 				continue
 			}
 			found = append(found, r.ID)
+			if r.Hidden == 1 {
+				hiddenGone[r.ID] = true
+			}
 			if r.RecreatedBy > 0 {
 				if out.RecreatedCount++; len(out.Recreated) < factsTop {
 					out.Recreated = append(out.Recreated, r.Name)
@@ -273,17 +278,37 @@ func (s *Service) DeleteGroups(ctx context.Context, ids []int64, dryRun bool) (m
 			return nil, fmt.Errorf("list channel groups: %w", err)
 		}
 		in, other := map[int64]bool{}, map[int64]bool{}
+		shown := map[int64]bool{} // in a group that is not hidden or not deleted
 		for _, a := range assigned {
 			if chosen[a.GroupID] {
 				in[a.ChannelID] = true
 			} else {
 				other[a.ChannelID] = true
 			}
+			if !hiddenGone[a.GroupID] {
+				shown[a.ChannelID] = true
+			}
 		}
 		out.Deleted, out.Channels = len(found), len(in)
+		var hiddenOnly []int64 // every group hidden and deleted
 		for c := range in {
 			if !other[c] {
 				out.Orphans++
+			}
+			if !shown[c] {
+				hiddenOnly = append(hiddenOnly, c)
+			}
+		}
+		if len(hiddenOnly) > 0 {
+			on, err := q.ListLiveChannelsSwitchedOn(ctx)
+			if err != nil {
+				return nil, fmt.Errorf("channels switched on: %w", err)
+			}
+			switched := idSet(on)
+			for _, c := range hiddenOnly {
+				if switched[c] {
+					out.BecomeVisible++
+				}
 			}
 		}
 		return found, nil

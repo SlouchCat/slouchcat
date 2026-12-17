@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -160,5 +161,27 @@ func TestRadioOfferBodyLimit(t *testing.T) {
 	rec := send(t, pf.h, http.MethodPost, BasePath+"/admin/radio/offer/apply", "p18", body, nil)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"version":1`) {
 		t.Fatalf("apply of 15,000 ids: status %d (%s)", rec.Code, rec.Body.String()[:min(rec.Body.Len(), 300)])
+	}
+}
+
+// searchLiveAdminChannels takes MaxLiveSearchBodyBytes: the largest body the contract allows (three
+// lists of 500 ids, 500 prefixes of 8 characters, a search text of 200, 5000 withinIds) fits it.
+func TestLiveChannelSearchBodyLimit(t *testing.T) {
+	t.Parallel()
+	if got := bodyLimit(http.MethodPost + " " + BasePath + "/admin/live/channels/search"); got != MaxLiveSearchBodyBytes {
+		t.Fatalf("limit of the search = %d, want %d", got, MaxLiveSearchBodyBytes)
+	}
+	ids := make([]string, 500)
+	prefixes := make([]string, 500)
+	for i := range ids {
+		ids[i] = fmt.Sprint(int64(1) << 53)
+		prefixes[i] = `"ABCDEFGH"`
+	}
+	list := "[" + strings.Join(ids, ",") + "]"
+	body := `{"filter":{"q":"` + strings.Repeat("a", 200) + `","sourceIds":` + list + `,"sourceGroupIds":` + list + `,"groupIds":` + list +
+		`,"prefixes":[` + strings.Join(prefixes, ",") + `]},"sort":"number","offset":1000000,"limit":100,"withinIds":[` +
+		strings.Join(slices.Repeat(ids, 10), ",") + `]}`
+	if len(body) > MaxLiveSearchBodyBytes {
+		t.Fatalf("the largest search body has %d bytes, more than %d", len(body), MaxLiveSearchBodyBytes)
 	}
 }

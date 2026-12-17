@@ -282,8 +282,9 @@ func (s *Service) fetchGuide(ctx context.Context, r liveq.ListLiveGuideSourcesRo
 	case resp.StatusCode < 200 || resp.StatusCode >= 300:
 		return nil, &source.StatusError{Code: resp.StatusCode}
 	}
-	defer s.guideProg.done(r.ID) // «Unterwegs» shows how far the download is (sourcelist.go)
-	file, err := epg.Spool(ctx, s.guideProg.track(r.ID, resp.ContentLength, resp.Body), s.spoolDir(), epg.DefaultLimits)
+	body, done := s.guideProg.track(r.ID, resp.ContentLength, resp.Body) // «Unterwegs» shows how far the download is (sourcelist.go)
+	defer done()
+	file, err := epg.Spool(ctx, body, s.spoolDir(), epg.DefaultLimits)
 	if err != nil {
 		return nil, err
 	}

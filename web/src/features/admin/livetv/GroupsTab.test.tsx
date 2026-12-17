@@ -259,6 +259,7 @@ describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
             orphans: 1,
             recreated: ['Sport'],
             recreatedCount: 1,
+            becomeVisible: 0,
           });
         },
       }),
@@ -280,6 +281,7 @@ describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
     expect(
       within(dialog).getByText(/^«Sport» kommt aus einer gewählten Gruppe der Quelle\./),
     ).toBeVisible();
+    expect(within(dialog).queryByText(/für Zuschauer sichtbar/)).toBeNull();
     expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([
       { ids: [7], dryRun: true },
     ]);
@@ -293,7 +295,14 @@ describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
       routes({
         'POST /admin/live/groups/delete': (call) =>
           (call.body as { dryRun?: boolean }).dryRun
-            ? json({ deleted: 0, channels: 0, orphans: 0, recreated: [], recreatedCount: 0 })
+            ? json({
+                deleted: 0,
+                channels: 0,
+                orphans: 0,
+                recreated: [],
+                recreatedCount: 0,
+                becomeVisible: 0,
+              })
             : problem(500, 'internal'),
       }),
     );
@@ -362,6 +371,7 @@ describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
             orphans: 0,
             recreated: ['Sport'],
             recreatedCount: 1,
+            becomeVisible: 3,
           }),
       }),
     );
@@ -378,6 +388,11 @@ describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
       ),
     ).toBeVisible();
     expect(within(dialog).getByText(/^1 davon kommen aus gewählten Gruppen/)).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        '3 Sender waren nur in ausgeblendeten Gruppen und werden für Zuschauer sichtbar.',
+      ),
+    ).toBeVisible();
     expect(within(dialog).getByText('«Sport»')).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: '2 löschen' }));
     expect(await screen.findByText('2 Gruppen gelöscht.')).toBeInTheDocument();

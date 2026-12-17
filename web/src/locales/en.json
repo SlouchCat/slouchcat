@@ -8342,6 +8342,8 @@
           "orphans_one": "{{count, number}} channel is then in no group and only under \"All\".",
           "orphans_other": "{{count, number}} channels are then in no group and only under \"All\".",
           "recreateOne": "\"{{name}}\" comes from a chosen source group. When a sync brings a new channel there, the server creates the group again at the end. If you do not want that: choose \"Only marked ones\" in the channel list.",
+          "becomeVisible_one": "{{count, number}} channel was only in hidden groups and becomes visible to viewers.",
+          "becomeVisible_other": "{{count, number}} channels were only in hidden groups and become visible to viewers.",
           "recreateMany": "{{count, number}} of them come from chosen source groups. When a sync brings a new channel there, the server creates the group again at the end. If you do not want that: choose \"Only marked ones\" in the channel list.",
           "confirmMany": "Delete {{count, number}}"
         }
@@ -8445,6 +8447,7 @@
         "not_found": "This source no longer exists. The list shows the current state.",
         "no_source_list": "This source has no channel list: a single address and a programme source bring none.",
         "live_list_changed": "The channel list changed meanwhile, for example through a sync. The preview is computed again; check it and apply once more.",
+        "live_selection_changed": "The hits have changed meanwhile. The selection stays; check the count and try again.",
         "steps": "The draft could not be used: a step is invalid, or there are too many. Discard it and try again.",
         "filter": "This filter does not work. Reset the filters and try again.",
         "numberFrom": "\"Numbers from\" must be a whole number from 1 to 99999.",

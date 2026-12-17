@@ -3,9 +3,10 @@ import type { TFunction } from 'i18next';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
-import { formErrors, problemMessage } from '@/api/errors';
+import { formErrors } from '@/api/errors';
 import { Notice, Skeleton } from '@/ui';
 import { AriaButton, Form, FormDialog, TextField } from '@/ui/aria';
+import { listErrorText } from './listErrors';
 import styles from './LiveTv.module.css';
 import {
   createLiveGroup,
@@ -109,16 +110,7 @@ export function GroupDialog({ group, onClose, onSaved }: GroupDialogProps) {
  * sentence when `max` is given; any other field (`ids`) gets the general sentence of the problem.
  */
 export function groupsFailure(t: TFunction, error: unknown, max?: number): string {
-  if (isApiError(error)) {
-    if (error.code === 'not_found') return t('admin.tv.listErrors.groupGone');
-    if (
-      max !== undefined &&
-      (error.problem?.errors ?? []).some((entry) => entry.field === 'position')
-    ) {
-      return t('admin.tv.listErrors.position', { max });
-    }
-  }
-  return problemMessage(t, error);
+  return listErrorText(t, error, { notFound: 'groupGone', max });
 }
 
 interface MoveGroupDialogProps {
@@ -281,8 +273,10 @@ export function DeleteGroupsDialog({ groups, onClose, onDeleted }: DeleteGroupsD
     if (plan.orphans > 0) {
       lines.push(t('admin.tv.groupList.deleteDialog.orphans', { count: plan.orphans }));
     }
-    // One line per consequence; a further count of the dry run (channels that become visible to
-    // viewers when a hidden group goes) is one more line here.
+    // One line per consequence: channels only in hidden groups become visible to viewers.
+    if (plan.becomeVisible > 0) {
+      lines.push(t('admin.tv.groupList.deleteDialog.becomeVisible', { count: plan.becomeVisible }));
+    }
     if (plan.recreatedCount > 0) {
       lines.push(
         one

@@ -339,7 +339,8 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     const countOutside = async (ids: readonly number[]) =>
       (
         await updateLiveChannelsOnce({
-          selection: { filter: request, exceptIds: [...ids] },
+          // A dry run ignores `expected`.
+          selection: { filter: request, exceptIds: [...ids], expected: 0 },
           enabled: true,
           dryRun: true,
         })

@@ -91,16 +91,16 @@ func TestSyncChosenGroupFollows(t *testing.T) {
 		t.Fatalf("groups %+v %v", groups, err)
 	}
 	e.s.o.queue = jobs.NewQueue(e.db.Write, time.Now)
-	res := e.refresh(src.ID, tvList+syncList("Schweiz/RSI/30", "Schweiz/RTS"))
+	res := e.refresh(src.ID, tvList+syncList("Schweiz/TLX/30", "Schweiz/TLY"))
 	if res.Added != 2 || res.Offered != 2 || res.Changed != 0 {
 		t.Fatalf("sync %+v", res)
 	}
 	if got := e.text(`SELECT group_concat(c.name || ':' || c.enabled || ':' || c.number || ':' || e.is_new, ' ') FROM
-		(SELECT * FROM live_channels ORDER BY id) AS c JOIN live_source_entries AS e ON e.id = c.entry_id WHERE c.name IN ('RSI', 'RTS')`); got != "RSI:1:30:0 RTS:1:31:0" {
+		(SELECT * FROM live_channels ORDER BY id) AS c JOIN live_source_entries AS e ON e.id = c.entry_id WHERE c.name IN ('TLX', 'TLY')`); got != "TLX:1:30:0 TLY:1:31:0" {
 		t.Fatalf("new channels %s", got)
 	}
 	order := groupOrder(t, e, groups[0].ID)
-	if got := e.text(`SELECT group_concat(name, ',') FROM live_channels WHERE id IN (?, ?)`, order[len(order)-2], order[len(order)-1]); got != "RSI,RTS" {
+	if got := e.text(`SELECT group_concat(name, ',') FROM live_channels WHERE id IN (?, ?)`, order[len(order)-2], order[len(order)-1]); got != "TLX,TLY" {
 		t.Fatalf("end of «Schweiz» %s", got)
 	}
 	if got := e.text(`SELECT count(*) FROM jobs WHERE type = ?`, JobEpgLoad); got != "1" {
@@ -110,7 +110,7 @@ func TestSyncChosenGroupFollows(t *testing.T) {
 	if _, err := e.db.Write.Exec(`DELETE FROM jobs`); err != nil {
 		t.Fatal(err)
 	}
-	e.refresh(src.ID, tvList+syncList("Schweiz/RSI/30", "Schweiz/RTS"))
+	e.refresh(src.ID, tvList+syncList("Schweiz/TLX/30", "Schweiz/TLY"))
 	if got := e.text(`SELECT count(*) FROM jobs WHERE type = ?`, JobEpgLoad); got != "0" {
 		t.Fatalf("programme loads after a sync without new channels %s", got)
 	}
@@ -123,18 +123,18 @@ func TestSyncKeepsExceptions(t *testing.T) {
 	e.start()
 	e.answer().set(listAddress, tvList)
 	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
-	if _, err := e.db.Write.Exec(`DELETE FROM live_channels WHERE name = 'SRF zwei'`); err != nil {
+	if _, err := e.db.Write.Exec(`DELETE FROM live_channels WHERE name = 'Alpen zwei'`); err != nil {
 		t.Fatal(err)
 	}
 	if res := e.refresh(src.ID, tvList); res.Added+res.Changed+res.Offered != 0 {
 		t.Fatalf("same list: %+v", res)
 	}
-	res := e.refresh(src.ID, strings.Replace(tvList, "SRF zwei", "SRF 2", 1))
+	res := e.refresh(src.ID, strings.Replace(tvList, "Alpen zwei", "Alpen 2", 1))
 	if res.Changed != 1 || res.Offered != 0 {
 		t.Fatalf("changed entry: %+v", res)
 	}
 	if got := e.text(`SELECT e.name || ':' || e.is_new || ':' || count(c.id) FROM live_source_entries AS e
-		LEFT JOIN live_channels AS c ON c.entry_id = e.id WHERE e.source_key = 'id:srf2.ch'`); got != "SRF 2:0:0" {
+		LEFT JOIN live_channels AS c ON c.entry_id = e.id WHERE e.source_key = 'id:alpen2.example'`); got != "Alpen 2:0:0" {
 		t.Fatalf("exception %s", got)
 	}
 }
@@ -146,14 +146,14 @@ func TestSyncMarkedGroupDoesNotFollow(t *testing.T) {
 	e.start()
 	e.answer().set(listAddress, tvList)
 	src := e.createListWithout("Anbieter", listAddress, "Deutschland")
-	e.offerByName("ZDF")
-	res := e.refresh(src.ID, tvList+syncList("Deutschland/3sat"))
+	e.offerByName("XKT")
+	res := e.refresh(src.ID, tvList+syncList("Deutschland/3tal"))
 	if res.Added != 1 || res.Offered != 0 {
 		t.Fatalf("sync %+v", res)
 	}
 	if got := e.text(`SELECT e.is_new || ':' || count(c.id) FROM live_source_entries AS e LEFT JOIN live_channels AS c ON c.entry_id = e.id
-		WHERE e.name = '3sat'`); got != "1:0" {
-		t.Fatalf("3sat %s", got)
+		WHERE e.name = '3tal'`); got != "1:0" {
+		t.Fatalf("3tal %s", got)
 	}
 	if r := e.report(src.ID); r == nil || r.NewMarked == nil || r.NewMarked.Channels != 1 || r.NewChosen != nil || r.NewOther != nil {
 		t.Fatalf("report %+v", r)
@@ -191,7 +191,7 @@ func TestSyncRecreatesDeletedGroup(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
 	ctx := t.Context()
-	first := syncList("Schweiz/SRF 1/1", "Deutschland/ZDF/20", "Sport/Sport 1/30")
+	first := syncList("Schweiz/Alpen 1/1", "Deutschland/XKT/20", "Sport/Sport 1/30")
 	e.answer().set(listAddress, first)
 	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
 	groups, err := e.s.ListGroups(ctx)
@@ -210,7 +210,7 @@ func TestSyncRecreatesDeletedGroup(t *testing.T) {
 	if _, err := e.db.Write.Exec(`UPDATE live_source_groups SET group_id = NULL, group_name = NULL WHERE title = 'Sport'`); err != nil {
 		t.Fatal(err)
 	}
-	res := e.refresh(src.ID, first+syncList("Schweiz/RSI", "Deutschland/3sat", "Sport/Sport 2"))
+	res := e.refresh(src.ID, first+syncList("Schweiz/TLX", "Deutschland/3tal", "Sport/Sport 2"))
 	if res.Offered != 3 {
 		t.Fatalf("sync %+v", res)
 	}
@@ -280,7 +280,7 @@ func TestSyncProtectionCountsWholeList(t *testing.T) {
 	if src.ChannelCount != 0 {
 		t.Fatalf("source %+v", src)
 	}
-	e.answer().set(listAddress, syncList("Schweiz/SRF 1/1", "Schweiz/SRF zwei/2"))
+	e.answer().set(listAddress, syncList("Schweiz/Alpen 1/1", "Schweiz/Alpen zwei/2"))
 	res, err := e.s.RefreshSource(t.Context(), src.ID, false)
 	if err != nil || res.Refused != model.LiveRefusedShrunk {
 		t.Fatalf("two of five entries: %+v %v", res, err)
@@ -300,11 +300,11 @@ func TestSyncCarriesSourceValues(t *testing.T) {
 	e.start()
 	e.answer().set(listAddress, tvList)
 	src := e.createListWithout("Anbieter", listAddress, "Deutschland")
-	if _, err := e.db.Write.Exec(`UPDATE live_channels SET own_name = 'Eigen', number = 500 WHERE name = 'SRF 1'`); err != nil {
+	if _, err := e.db.Write.Exec(`UPDATE live_channels SET own_name = 'Eigen', number = 500 WHERE name = 'Alpen 1'`); err != nil {
 		t.Fatal(err)
 	}
 	changed := strings.NewReplacer(
-		"tvg-id=\"srf1.ch\"", "tvg-id=\"srf1.ch\" tvg-logo=\"http://198.51.100.9/logo/srf1.png\"",
+		"tvg-id=\"alpen1.example\"", "tvg-id=\"alpen1.example\" tvg-logo=\"http://198.51.100.9/logo/alpen1.png\"",
 		"pw-FAKE/1.ts", "pw-FAKE/101.ts", "pw-FAKE/21.ts", "pw-FAKE/121.ts").Replace(tvList)
 	if res := e.refresh(src.ID, changed); res.Changed != 2 || res.Added != 0 {
 		t.Fatalf("sync %+v", res)
@@ -322,17 +322,17 @@ func TestSyncCarriesSourceValues(t *testing.T) {
 	var entryStream, entryLogo, chStream, chLogo, own string
 	var number int
 	if err := e.db.Read.QueryRow(`SELECT e.stream_url_enc, coalesce(e.logo_url_enc, ''), c.stream_url_enc, coalesce(c.logo_url_enc, ''), c.own_name, c.number
-		FROM live_source_entries AS e JOIN live_channels AS c ON c.entry_id = e.id WHERE e.name = 'SRF 1'`).Scan(&entryStream, &entryLogo, &chStream, &chLogo, &own, &number); err != nil {
+		FROM live_source_entries AS e JOIN live_channels AS c ON c.entry_id = e.id WHERE e.name = 'Alpen 1'`).Scan(&entryStream, &entryLogo, &chStream, &chLogo, &own, &number); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"http://198.51.100.9/live/u/pw-FAKE/101.ts", "http://198.51.100.9/logo/srf1.png"}
+	want := []string{"http://198.51.100.9/live/u/pw-FAKE/101.ts", "http://198.51.100.9/logo/alpen1.png"}
 	if got := []string{open(entryStream), open(entryLogo)}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("entry %v", got)
 	}
 	if got := []string{open(chStream), open(chLogo)}; !reflect.DeepEqual(got, want) || own != "Eigen" || number != 500 {
 		t.Fatalf("channel %v %s %d", got, own, number)
 	}
-	if got := open(e.text(`SELECT stream_url_enc FROM live_source_entries WHERE name = 'Arte'`)); got != "http://198.51.100.9/live/u/pw-FAKE/121.ts" {
+	if got := open(e.text(`SELECT stream_url_enc FROM live_source_entries WHERE name = 'Atelier'`)); got != "http://198.51.100.9/live/u/pw-FAKE/121.ts" {
 		t.Fatalf("entry outside the offer %s", got)
 	}
 }
@@ -350,9 +350,9 @@ func TestSyncReport(t *testing.T) {
 	if r := e.report(src.ID); r != nil {
 		t.Fatalf("report after the first read %+v", r)
 	}
-	e.offerByName("ZDF") // «Deutschland» is partly marked
-	without := strings.Replace(tvList, "#EXTINF:-1 group-title=\"Deutschland\",Arte\nhttp://198.51.100.9/live/u/pw-FAKE/21.ts\n", "", 1)
-	list := without + syncList("Kino/Kino 1", "Musik/Musik 1", "Schweiz/RSI", "Deutschland/3sat", "Deutschland/Phoenix", "Kino/Kino 2",
+	e.offerByName("XKT") // «Deutschland» is partly marked
+	without := strings.Replace(tvList, "#EXTINF:-1 group-title=\"Deutschland\",Atelier\nhttp://198.51.100.9/live/u/pw-FAKE/21.ts\n", "", 1)
+	list := without + syncList("Kino/Kino 1", "Musik/Musik 1", "Schweiz/TLX", "Deutschland/3tal", "Deutschland/Falke", "Kino/Kino 2",
 		"N1/N1 a", "N2/N2 a", "N2/N2 b", "N3/N3 a", "N4/N4 a", "N5/N5 a")
 	e.refresh(src.ID, list)
 	want := model.LiveSyncReport{At: now, Scheduled: false,
@@ -454,7 +454,7 @@ func TestNewLifecycleSync(t *testing.T) {
 	if got := e.text(newOnes); got != ";" {
 		t.Fatalf("«neu» after the first read %s", got)
 	}
-	list := tvList + syncList("Kino/Kino 1", "Deutschland/3sat", "Schweiz/RSI")
+	list := tvList + syncList("Kino/Kino 1", "Deutschland/3tal", "Schweiz/TLX")
 	e.refresh(src.ID, list)
 	if got := e.text(newOnes); got != "Kino 1;Kino" {
 		t.Fatalf("«neu» after a sync %s", got)

@@ -45,8 +45,8 @@ WHERE EXISTS (SELECT 1 FROM live_source_entries AS e WHERE e.source_group_id = l
 `
 
 // A group of a source whose every entry is missing since before the time goes with its entries and
-// their channels (9.3; source_group_id and entry_id cascade). A group without any entry stays: a
-// name of disabledGroups the source does not list yet.
+// their channels (9.3; source_group_id and entry_id cascade). A group without any entry stays: only
+// groups whose entries went missing go here (a group a sync emptied goes by DeleteEmptyLiveSourceGroups).
 func (q *Queries) DeleteLiveSourceGroupsMissingBefore(ctx context.Context, before sql.NullInt64) (int64, error) {
 	result, err := q.db.ExecContext(ctx, deleteLiveSourceGroupsMissingBefore, before)
 	if err != nil {

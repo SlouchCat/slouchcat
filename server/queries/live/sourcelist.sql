@@ -166,10 +166,12 @@ ORDER BY g.position, g.id;
 SELECT CAST(coalesce(max(created_at), 0) AS INTEGER) FROM live_channels;
 
 -- name: CountLiveLogosSince :many
--- The logos of the channels made at one time: ok, pending (not fetched yet or being fetched),
--- failed, none (the source names no logo).
+-- The logos of the channels made at one time: ok, pending (not fetched yet or being fetched, only
+-- where the logo job fetches it: switched on and listed, as ListLiveLogosDue), failed, none (the
+-- source names no logo, or the channel is switched off or missing and its logo not fetched yet).
 SELECT CAST(CASE WHEN logo_url_enc IS NULL THEN 'none'
-                 WHEN logo_state IN ('none', 'pending') THEN 'pending'
+                 WHEN logo_state IN ('none', 'pending') AND enabled = 1 AND missing_since IS NULL THEN 'pending'
+                 WHEN logo_state IN ('none', 'pending') THEN 'none'
                  ELSE logo_state END AS TEXT) AS logo,
        count(*) AS channels
 FROM live_channels

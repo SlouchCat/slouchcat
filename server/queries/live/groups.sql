@@ -112,3 +112,8 @@ ON CONFLICT (channel_id, group_id) DO UPDATE SET position = excluded.position;
 -- Takes channels out of one group (updateLiveChannels removeGroupId).
 DELETE FROM live_channel_groups
 WHERE live_channel_groups.group_id = @group_id AND live_channel_groups.channel_id IN (sqlc.slice('channel_ids'));
+
+-- name: ListLiveChannelsSwitchedOn :many
+-- The channels switched on and listed by their source (deleteLiveGroups counts those of them that
+-- deleting hidden groups makes visible).
+SELECT id FROM live_channels WHERE enabled = 1 AND missing_since IS NULL;

@@ -145,14 +145,14 @@ func TestLiveSourceListOverHTTP(t *testing.T) {
 	var seen struct {
 		Updated int `json:"updated"`
 	}
-	decodeJSON(t, liveCall(t, h, http.MethodPost, base+"/seen", `{"filter":{}}`, http.StatusOK), &seen)
+	version := strconv.FormatInt(groups.ListVersion, 10)
+	decodeJSON(t, liveCall(t, h, http.MethodPost, base+"/seen", `{"filter":{},"listVersion":`+version+`}`, http.StatusOK), &seen)
 	if seen.Updated != 0 { // the first sync marks no entry new, so none was to be seen
 		t.Fatalf("seen %+v", seen)
 	}
 	many := strings.Repeat("1,", 5000) + "1"
 	refusedWith(t, h, http.MethodPost, base+"/seen", `{"ids":[`+many+`]}`, http.StatusUnprocessableEntity, "validation_failed", "ids")
 
-	version := strconv.FormatInt(groups.ListVersion, 10)
 	var applied struct {
 		Added         int      `json:"added"`
 		GroupsCreated []string `json:"groupsCreated"`
@@ -177,7 +177,7 @@ func TestLiveSourceListOverHTTP(t *testing.T) {
 	unknown := "/admin/live/sources/9999"
 	for _, c := range [][3]string{
 		{http.MethodPost, unknown + "/list/groups", `{}`}, {http.MethodPost, unknown + "/list/preview", `{}`},
-		{http.MethodPost, unknown + "/list/apply", `{"listVersion":1}`}, {http.MethodPost, unknown + "/list/seen", `{"ids":[1]}`},
+		{http.MethodPost, unknown + "/list/apply", `{"listVersion":1}`}, {http.MethodPost, unknown + "/list/seen", `{"ids":[1],"listVersion":1}`},
 		{http.MethodDelete, unknown + "/sync-report", ""},
 	} {
 		refusedWith(t, h, c[0], c[1], c[2], http.StatusNotFound, "not_found", "")
@@ -244,6 +244,32 @@ func TestLiveAdminChannelsAndGroupsOverHTTP(t *testing.T) {
 		http.StatusUnprocessableEntity, "validation_failed", "q")
 	refusedWith(t, h, http.MethodPost, "/admin/live/channels/search", `{"filter":{"states":["gone"]}}`,
 		http.StatusUnprocessableEntity, "validation_failed", "filter")
+	// withinIds: which of the given channels match the filter.
+	var within struct {
+		WithinMatching []int64 `json:"withinMatching"`
+	}
+	ids := make([]string, 0, len(found.Channels))
+	for _, c := range found.Channels {
+		ids = append(ids, strconv.FormatInt(c.ID, 10))
+	}
+	decodeJSON(t, liveCall(t, h, http.MethodPost, "/admin/live/channels/search",
+		`{"filter":{"prefixes":["CH"]},"limit":1,"withinIds":[`+strings.Join(ids, ",")+`,999999]}`, http.StatusOK), &within)
+	if len(within.WithinMatching) != 2 || within.WithinMatching[0] != found.Channels[0].ID {
+		t.Fatalf("within %+v", within)
+	}
+	refusedWith(t, h, http.MethodPost, "/admin/live/channels/search", `{"withinIds":[1,1]}`,
+		http.StatusUnprocessableEntity, "validation_failed", "withinIds")
+	// A bulk change by selection names how many channels the dialog showed: another number is 409.
+	refusedWith(t, h, http.MethodPatch, "/admin/live/channels", `{"selection":{"filter":{"prefixes":["CH"]},"expected":3},"keepWarm":false}`,
+		http.StatusConflict, "live_selection_changed", "")
+	var bySelection struct {
+		Updated int `json:"updated"`
+	}
+	decodeJSON(t, liveCall(t, h, http.MethodPatch, "/admin/live/channels", `{"selection":{"filter":{"prefixes":["CH"]},"expected":2},"keepWarm":false}`,
+		http.StatusOK), &bySelection)
+	if bySelection.Updated != 2 {
+		t.Fatalf("by selection %+v", bySelection)
+	}
 
 	var plan struct {
 		Updated int `json:"updated"`

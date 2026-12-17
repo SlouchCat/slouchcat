@@ -191,11 +191,13 @@ type LiveAdminGroup struct {
 
 // LiveGroupsDeleted is the answer of deleteLiveGroups (package 14.4): the groups deleted (or that
 // would be), the channels in them, those left in no group, and the groups a sync makes again (at
-// most three names and the count).
+// most three names and the count). BecomeVisible counts the channels switched on and listed whose
+// every group is hidden and deleted: in no group afterwards, the viewers see them.
 type LiveGroupsDeleted struct {
 	Deleted, Channels, Orphans int
 	Recreated                  []string
 	RecreatedCount             int
+	BecomeVisible              int
 }
 
 // LiveGroupPlace is the body of placeLiveGroupChannels (package 12, D8): the channels in their new
@@ -468,6 +470,8 @@ type LiveAdminChannelQuery struct {
 	Filter        LiveAdminChannelFilter
 	Sort          string
 	Offset, Limit int
+	// WithinIDs asks which of these channels match Filter (LiveAdminChannelPage.WithinMatching).
+	WithinIDs []int64
 }
 
 // LiveAdminChannelPage is the answer of searchLiveAdminChannels; Facets and Outside only on the page
@@ -477,6 +481,9 @@ type LiveAdminChannelPage struct {
 	Facets          *LiveAdminChannelFacets
 	Outside         []LiveOutsideCount
 	Channels        []LiveAdminChannel
+	// WithinMatching: on the page at offset 0 with WithinIDs, those of them that match, in their
+	// order; nil without WithinIDs.
+	WithinMatching []int64
 }
 
 // LiveAdminChannelFacets counts the matching channels per value of every filter, each without the
@@ -550,10 +557,12 @@ type LiveChannelsInput struct {
 	DryRun      bool
 }
 
-// LiveChannelSelection is «every channel matching Filter, except ExceptIDs».
+// LiveChannelSelection is «every channel matching Filter, except ExceptIDs»; Expected is how many
+// channels the dialog showed (a write that finds another number is ErrLiveSelectionChanged).
 type LiveChannelSelection struct {
 	Filter    LiveAdminChannelFilter
 	ExceptIDs []int64
+	Expected  int
 }
 
 // LiveChannelsEpg is the programme-data change of updateLiveChannels: Mode is one of LiveEpgBulk*,

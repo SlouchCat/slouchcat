@@ -13,6 +13,12 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
+
+	"golang.org/x/text/cases"
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/live/logo"
@@ -41,8 +47,13 @@ const (
 	// a step or a list of exceptions.
 	listStepsMax = 200
 	listIDsMax   = bulkMax
-	// listPageMax is the longest page (offset and limit as web/src/lib/pagedList.ts).
-	listPageMax = 100
+	// listPageMax is the longest page (offset and limit as web/src/lib/pagedList.ts); pageOffsetMax
+	// the largest offset, far beyond any list (m3u.MaxEntries per source), so offset plus limit
+	// never overflows.
+	listPageMax   = 100
+	pageOffsetMax = 1_000_000
+	// prefixMaxLen bounds a prefix of a filter (the contract's maxLength; namePrefix makes two).
+	prefixMaxLen = 8
 	// listKeep: the state of a source stays this long after its last request.
 	listKeep = 10 * time.Minute
 	// previewGroupsMax: the dialog «Übernehmen» names at most five groups of each kind.
@@ -209,7 +220,7 @@ func loadList(ctx context.Context, q *liveq.Queries, sourceID, version int64) (*
 	st := &listState{sourceID: sourceID, version: version, groups: make([]listGroup, len(grows)),
 		entries: make([]listEntry, len(erows)), groupIdx: make(map[int64]int, len(grows)), entryIdx: make(map[int64]int, len(erows))}
 	for i, r := range grows {
-		st.groups[i] = listGroup{id: r.ID, title: r.Title, prefix: r.Prefix, hay: strings.ToLower(r.Title), chosen: r.Chosen == 1,
+		st.groups[i] = listGroup{id: r.ID, title: r.Title, prefix: r.Prefix, hay: foldText(r.Title), chosen: r.Chosen == 1,
 			isNew: r.IsNew == 1, targetID: r.GroupID.Int64, targetName: r.TargetName, keptName: r.GroupName.String}
 		st.groupIdx[r.ID] = i
 	}
@@ -238,7 +249,7 @@ func loadList(ctx context.Context, q *liveq.Queries, sourceID, version int64) (*
 				e.flags |= f.flag
 			}
 		}
-		e.hay = strings.ToLower(strings.Join([]string{r.Name, r.OwnName, r.GroupNames}, " "))
+		e.hay = foldText(strings.Join([]string{r.Name, r.OwnName, r.GroupNames}, " "))
 		st.entries[i] = e
 		st.entryIdx[r.ID] = i
 		if g != last { // entries come by group in the order of the groups
@@ -393,12 +404,27 @@ func idSet(ids []int64) map[int64]bool {
 	return out
 }
 
+// foldText prepares a text of the search, the texts searched and the words typed alike: case folded
+// with x/text (so «ß» also matches «ss») and then in NFC, so a name stored decomposed matches a
+// word typed composed. Cost by reasoning, not measured: a fold and a normalisation per text are
+// linear in its length and allocate like strings.ToLower did, some 100 000 short texts for 25 000
+// channels per request.
+func foldText(s string) string {
+	return norm.NFC.String(cases.Fold().String(s))
+}
+
+// newCollator returns a collator for the order of names (German rules: «Ö1» before «ZDF»). A
+// collator keeps state: one per sort, never shared between goroutines.
+func newCollator() *collate.Collator {
+	return collate.New(language.German)
+}
+
 // listQuery is a parsed search: every word of inc must be in the text, none of exc.
 type listQuery struct{ inc, exc []string }
 
 func parseListQuery(q string) listQuery {
 	var out listQuery
-	words := strings.Fields(strings.ToLower(q))
+	words := strings.Fields(foldText(q))
 	for _, w := range words[:min(len(words), model.LiveSearchMaxWords)] { // validated before; a bound all the same
 		switch {
 		case strings.HasPrefix(w, "-") && len(w) > 1:
@@ -607,7 +633,7 @@ func validateFilter(verr *model.ValidationError, field string, f model.LiveChann
 		}
 		verr = verr.Add(qField, "invalid_value")
 	}
-	bad := len(f.SourceGroupIDs) > model.LiveFilterValuesMax || len(f.Prefixes) > model.LiveFilterValuesMax ||
+	bad := len(f.SourceGroupIDs) > model.LiveFilterValuesMax || !validPrefixes(f.Prefixes) ||
 		len(f.Qualities) > len(validQualities) || len(f.Marks) > 3 || len(f.Backup) > 2 || len(f.New) > 2 ||
 		len(f.Changed) > 2 || len(f.SourceLogo) > 2 || len(f.TvgID) > 2
 	for _, q := range f.Qualities {
@@ -622,10 +648,24 @@ func validateFilter(verr *model.ValidationError, field string, f model.LiveChann
 	return verr
 }
 
+// validPrefixes: at most LiveFilterValuesMax prefixes of at most prefixMaxLen characters each (the
+// contract's maxLength).
+func validPrefixes(prefixes []string) bool {
+	if len(prefixes) > model.LiveFilterValuesMax {
+		return false
+	}
+	for _, p := range prefixes {
+		if utf8.RuneCountInString(p) > prefixMaxLen {
+			return false
+		}
+	}
+	return true
+}
+
 func validGroupFilter(f model.LiveListGroupFilter) bool {
 	switch f.Show {
 	case "", model.LiveShowAll, model.LiveShowOffered, model.LiveShowNew:
-		return len(f.Prefixes) <= model.LiveFilterValuesMax && model.LiveSearchValid(f.Q)
+		return validPrefixes(f.Prefixes) && model.LiveSearchValid(f.Q)
 	}
 	return false
 }
@@ -661,7 +701,7 @@ func validateSteps(verr *model.ValidationError, steps []model.LiveListStep) *mod
 
 // validatePage checks offset and limit and returns the limit (0 is listPageMax).
 func validatePage(verr *model.ValidationError, offset, limit int) (*model.ValidationError, int) {
-	if offset < 0 {
+	if offset < 0 || offset > pageOffsetMax {
 		verr = verr.Add("offset", "invalid_value")
 	}
 	if limit < 0 || limit > listPageMax {
@@ -1023,13 +1063,35 @@ func (s *Service) ApplySourceList(ctx context.Context, sourceID int64, in model.
 	if verr != nil {
 		return model.LiveListApplied{}, verr
 	}
-	if _, err := listHead(ctx, liveq.New(s.db.Read), sourceID); err != nil {
+	// The draft is worked out before the write, on the list state of the version the draft names
+	// (listState): the same version means the same entries, groups, marks and choice, since every
+	// write of them raises list_version. Inside the write only the version is checked.
+	st, err := s.listState(ctx, sourceID)
+	if err != nil {
 		return model.LiveListApplied{}, err
+	}
+	if st.version != in.ListVersion {
+		return model.LiveListApplied{}, model.ErrLiveListChanged
+	}
+	d := st.draft()
+	d.apply(in.Steps)
+	adds := make([][]int64, len(st.groups)) // entry ids per group, in list order
+	var removeIDs []int64
+	total := 0
+	for i := range st.entries {
+		e := &st.entries[i]
+		switch offered := e.has(entOffered); {
+		case d.marked[i] && !offered:
+			adds[e.group] = append(adds[e.group], e.id)
+			total++
+		case !d.marked[i] && offered:
+			removeIDs = append(removeIDs, e.channelID)
+		}
 	}
 	out := model.LiveListApplied{GroupsCreated: []string{}, GroupsDropped: []string{}}
 	var removed []int64
 	now := s.now().UnixMilli()
-	err := s.tx(ctx, func(q *liveq.Queries) error {
+	err = s.tx(ctx, func(q *liveq.Queries) error {
 		version, err := listHead(ctx, q, sourceID)
 		if err != nil {
 			return err
@@ -1042,24 +1104,8 @@ func (s *Service) ApplySourceList(ctx context.Context, sourceID int64, in model.
 		} else if err != nil {
 			return err
 		}
-		st, err := loadList(ctx, q, sourceID, version)
-		if err != nil {
+		if d.st, err = withTargets(ctx, q, st); err != nil {
 			return err
-		}
-		d := st.draft()
-		d.apply(in.Steps)
-		adds := make([][]int64, len(st.groups)) // entry ids per group, in list order
-		var removeIDs []int64
-		total := 0
-		for i := range st.entries {
-			e := &st.entries[i]
-			switch offered := e.has(entOffered); {
-			case d.marked[i] && !offered:
-				adds[e.group] = append(adds[e.group], e.id)
-				total++
-			case !d.marked[i] && offered:
-				removeIDs = append(removeIDs, e.channelID)
-			}
 		}
 		// «Nummern ab» is preset from the state before the take-out, as the preview showed it.
 		from := in.NumberFrom
@@ -1114,6 +1160,30 @@ func (s *Service) ApplySourceList(ctx context.Context, sourceID int64, in model.
 		s.queueLogos(ctx)
 	}
 	return out, nil
+}
+
+// withTargets returns a copy of st whose groups carry their targets as q reads them now: a target
+// changes without a new list_version (deleting a viewers' group clears it and keeps its name,
+// renaming one renames it). Groups other than those of st mean another version
+// (model.ErrLiveListChanged).
+func withTargets(ctx context.Context, q *liveq.Queries, st *listState) (*listState, error) {
+	rows, err := q.ListLiveSourceListGroups(ctx, st.sourceID)
+	if err != nil {
+		return nil, fmt.Errorf("live: list source groups: %w", err)
+	}
+	if len(rows) != len(st.groups) {
+		return nil, model.ErrLiveListChanged
+	}
+	cp := *st
+	cp.groups = slices.Clone(st.groups)
+	for i, r := range rows {
+		g := &cp.groups[i]
+		if g.id != r.ID {
+			return nil, model.ErrLiveListChanged
+		}
+		g.targetID, g.targetName, g.keptName = r.GroupID.Int64, r.TargetName, r.GroupName.String
+	}
+	return &cp, nil
 }
 
 // offerPlan is what offerDraft needs of «Übernehmen».
@@ -1352,9 +1422,15 @@ func (s *Service) removeLogos(ctx context.Context, ids []int64) {
 // After the commit list_version of every source touched goes up, the catalog is reloaded (fetches,
 // conversions, keeping warm and pauses of the channels end at once) and their logo folders go.
 func (s *Service) TakeOutChannels(ctx context.Context, ids []int64, dryRun bool) (model.LiveTakeOut, error) {
+	return s.takeOutChannels(ctx, ids, dryRun, nil)
+}
+
+// takeOutChannels is TakeOutChannels; recheck resolves the channels of a selection again inside the
+// write (selectionRecheck, nil for ids).
+func (s *Service) takeOutChannels(ctx context.Context, ids []int64, dryRun bool, recheck recheckFunc) (model.LiveTakeOut, error) {
 	ids = slices.Compact(slices.Sorted(slices.Values(ids)))
 	out := model.LiveTakeOut{GroupsDropped: []string{}}
-	if len(ids) == 0 {
+	if len(ids) == 0 && recheck == nil {
 		return out, nil
 	}
 	if dryRun {
@@ -1379,6 +1455,10 @@ func (s *Service) TakeOutChannels(ctx context.Context, ids []int64, dryRun bool)
 	err := s.tx(ctx, func(q *liveq.Queries) error {
 		var touched, sources []int64
 		var err error
+		if ids, err = recheck.apply(ids); err != nil {
+			return err
+		}
+		ids = slices.Compact(slices.Sorted(slices.Values(ids)))
 		if taken, touched, out.Skipped, sources, err = takeOutTx(ctx, q, ids); err != nil {
 			return err
 		}
@@ -1573,8 +1653,9 @@ func groupFacts(ctx context.Context, q *liveq.Queries, f *model.LiveRemovalFacts
 // MarkSourceEntriesSeen answers markLiveSourceEntriesSeen («Nicht mehr als neu zeigen», at once and
 // without a draft): the entries in.IDs, or without ids every entry matching in.Filter as the draft
 // in.Steps has it, except in.ExceptIDs, are no longer new; a group is no longer new once it has no new
-// entry. It returns how many entries changed. model.ErrNotFound, model.ErrLiveNoSourceList,
-// *model.ValidationError (steps, filter, ids).
+// entry. It returns how many entries changed. A list_version other than in.ListVersion, before or
+// inside the write, is model.ErrLiveListChanged and changes nothing. model.ErrNotFound,
+// model.ErrLiveNoSourceList, *model.ValidationError (steps, filter, ids).
 func (s *Service) MarkSourceEntriesSeen(ctx context.Context, sourceID int64, in model.LiveSeenInput) (int, error) {
 	verr := validateFilter(validateSteps(nil, in.Steps), "filter", in.Filter)
 	if len(in.IDs) > listIDsMax || len(in.ExceptIDs) > listIDsMax {
@@ -1589,6 +1670,9 @@ func (s *Service) MarkSourceEntriesSeen(ctx context.Context, sourceID int64, in 
 		if err != nil {
 			return 0, err
 		}
+		if st.version != in.ListVersion {
+			return 0, model.ErrLiveListChanged
+		}
 		d := st.draft()
 		d.apply(in.Steps)
 		except := idSet(in.ExceptIDs)
@@ -1597,11 +1681,20 @@ func (s *Service) MarkSourceEntriesSeen(ctx context.Context, sourceID int64, in 
 				ids = append(ids, e.id)
 			}
 		})
-	} else if _, err := listHead(ctx, liveq.New(s.db.Read), sourceID); err != nil {
+	} else if version, err := listHead(ctx, liveq.New(s.db.Read), sourceID); err != nil {
 		return 0, err
+	} else if version != in.ListVersion {
+		return 0, model.ErrLiveListChanged
 	}
 	var n int64
 	err := s.tx(ctx, func(q *liveq.Queries) error {
+		version, err := listHead(ctx, q, sourceID)
+		if err != nil {
+			return err
+		}
+		if version != in.ListVersion { // a sync committed after the read above
+			return model.ErrLiveListChanged
+		}
 		for part := range slices.Chunk(ids, bulkMax) {
 			c, err := q.ClearLiveSourceEntriesNew(ctx, liveq.ClearLiveSourceEntriesNewParams{SourceID: sourceID, Ids: part})
 			if err != nil {
@@ -1702,8 +1795,10 @@ type guideRead struct {
 	active bool
 }
 
-// track starts counting a download of a programme source; done ends it.
-func (p *guideProgress) track(sourceID, size int64, body io.Reader) io.Reader {
+// track starts counting a download of a programme source; the function it returns ends this
+// download only: an older download that overlaps a newer one of the same source ends without
+// marking the newer one done.
+func (p *guideProgress) track(sourceID, size int64, body io.Reader) (io.Reader, func()) {
 	r := &guideRead{size: max(size, 0), active: true}
 	p.mu.Lock()
 	if p.by == nil {
@@ -1711,15 +1806,12 @@ func (p *guideProgress) track(sourceID, size int64, body io.Reader) io.Reader {
 	}
 	p.by[sourceID] = r
 	p.mu.Unlock()
-	return countingReader{r: body, n: &r.read}
-}
-
-func (p *guideProgress) done(sourceID int64) {
-	p.mu.Lock()
-	if r := p.by[sourceID]; r != nil {
+	done := func() {
+		p.mu.Lock()
 		r.active = false
+		p.mu.Unlock()
 	}
-	p.mu.Unlock()
+	return countingReader{r: body, n: &r.read}, done
 }
 
 // progress returns the read share of a running download (nil when its size is unknown) and whether

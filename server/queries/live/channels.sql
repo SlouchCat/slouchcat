@@ -5,12 +5,14 @@
 -- Every channel, or those of one source (source_id 0: all), or one channel (id 0: all), by number.
 -- Package 14.4: with the group of the source of its entry (none for a single address), the values
 -- derived from the name as the entry stores them (derived 0 = not yet, the server derives them), when
--- it came into the offer and the state of its logo as getLiveUnderway counts it.
+-- it came into the offer and the state of its logo as getLiveUnderway counts it: pending only for a
+-- logo the logo job will fetch (switched on and listed), else a logo not fetched yet is none.
 SELECT c.id, c.source_id, c.name, c.own_name, c.number, c.group_title, c.enabled, c.keep_warm,
        c.unplayable, c.missing_since, c.epg_mode, c.epg_source_id, c.epg_channel_id, c.formats,
        c.created_at,
        CAST(CASE WHEN c.logo_url_enc IS NULL THEN 'none'
-                 WHEN c.logo_state IN ('none', 'pending') THEN 'pending'
+                 WHEN c.logo_state IN ('none', 'pending') AND c.enabled = 1 AND c.missing_since IS NULL THEN 'pending'
+                 WHEN c.logo_state IN ('none', 'pending') THEN 'none'
                  ELSE c.logo_state END AS TEXT) AS logo,
        CAST(coalesce(e.source_group_id, 0) AS INTEGER) AS source_group_id,
        CAST(coalesce(sg.title, '') AS TEXT) AS source_group_title,
@@ -82,3 +84,7 @@ SELECT key, value FROM settings WHERE key LIKE 'live.%';
 -- name: SetLiveSetting :exec
 INSERT INTO settings (key, value, updated_at) VALUES (@key, @value, @now)
 ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;
+
+-- name: ListLiveKeptWarm :many
+-- The channels kept warm, for the check of a bulk change inside its write.
+SELECT id FROM live_channels WHERE keep_warm = 1;

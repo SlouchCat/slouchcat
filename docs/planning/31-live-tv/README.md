@@ -2130,8 +2130,19 @@ Formular; entscheiden tut Marco. `listLiveGroups` bleibt ganz (höchstens 2 000 
   und 10 Wörter, höchstens 500 Werte je Liste; mehr ist 422 `invalid_value` auf `q`, `filter` oder, in einem
   Schritt, `steps` (bei `selection` auf `selection`).
 - Grenze des Körpers: 4 MiB für die vier Operationen der Senderliste (bis 200 Schritte mit je bis zu 5 000
-  Kennungen), 1 MiB für `searchLiveAdminChannels` und wie bisher für `updateLiveChannels`; die übrigen bleiben
-  bei 64 KiB (2 000 Kennungen von Gruppen sind etwa 24 KB). Überlegt, nicht gemessen.
+  Kennungen), 1 MiB wie bisher für `updateLiveChannels`; die übrigen bleiben bei 64 KiB (2 000 Kennungen von
+  Gruppen sind etwa 24 KB); `searchLiveAdminChannels` 256 KiB (der grösste Filter, drei Listen mit je 500
+  Kennungen, 500 Präfixe und der Suchtext, sind etwa 40 KB, dazu `withinIds` mit bis zu 5 000 Kennungen
+  etwa 100 KB; Nachtrag nach der Prüfung vom 17. Dezember 2026). Überlegt, nicht gemessen.
+- Nachtrag nach der Prüfung vom 17. Dezember 2026: `LiveChannelSelection.expected` (Pflicht) ist die Zahl der
+  Sender, die der Dialog zeigte; der Server löst die Auswahl in der Schreibtransaktion neu auf. Ein Probelauf
+  übergeht `expected`. `LiveListSeen.listVersion` (Pflicht) wie beim Übernehmen. `LiveGroupsDeleted` trägt
+  `becomeVisible`: eingeschaltete Sender, deren Gruppen alle ausgeblendet sind und gelöscht werden. `offset`
+  der drei Seitenabfragen höchstens 1 000 000, ein Präfix im Filter höchstens 8 Zeichen. Mehr als 5 000 `ids`
+  sind 422 auf `ids` mit dem Code `too_long`. `searchLiveAdminChannels` nimmt `withinIds` (bis 5 000
+  Kennungen, je einmal): Die erste Seite nennt in `withinMatching` die davon, die zum Filter passen, in der
+  gegebenen Reihenfolge. Damit prüft «Sender» nach einem Filterwechsel die Auswahl in einer Abfrage statt
+  mit Probeläufen.
 
 #### 20.3.7 Ablehnungen und Fehler
 
@@ -2140,6 +2151,9 @@ Formular; entscheiden tut Marco. `listLiveGroups` bleibt ganz (höchstens 2 000 
 | Senderliste lesen, Vorschau, Übernehmen, «neu» zurücksetzen, Ergebnis schliessen: unbekannte Quelle | 404 `not_found` |
 | dieselben (ausser «Ergebnis schliessen», das 204 antwortet) bei einer einzelnen Adresse oder einer Programmquelle | 409 `no_source_list` (neu) |
 | Übernehmen, während sich die Senderliste geändert hat | 409 `live_list_changed` (neu); der Browser holt die Vorschau mit denselben Schritten und zeigt den Dialog wieder |
+| «Nicht mehr als neu zeigen» mit einer anderen `listVersion` | 409 `live_list_changed`, nichts geändert |
+| Sammeländerung nach Auswahl: beim Schreiben passen nicht mehr `expected` Sender | 409 `live_selection_changed` (neu), nichts geändert; ein Probelauf antwortet mit dem, was er findet |
+| Seiten: `offset` über 1 000 000; Filter: ein Präfix über 8 Zeichen | 422 `validation_failed`, Feld `offset` oder `filter` (`q` bei der Suche) |
 | ein Schritt ungültig, zu viele Schritte oder Kennungen, Filter ungültig | 422 `validation_failed`, Felder `steps`, `filter` |
 | «Nummern ab» ausserhalb 1 bis 99999, oder die letzte Nummer läge darüber | 422 `validation_failed`, Feld `numberFrom`, Codes `invalid_value` und `numbers_exceed_max` (neu) |
 | Ziel ist eine unbekannte Gruppe | 422 `validation_failed`, Feld `targets` |

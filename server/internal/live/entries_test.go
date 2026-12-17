@@ -38,22 +38,22 @@ func TestSyncWritesEntries(t *testing.T) {
 		`SELECT count(*) FROM live_source_groups AS sg JOIN live_groups AS g ON g.id = sg.group_id AND g.name = sg.group_name
 			AND g.origin_source_id = sg.source_id`: "1",
 		// Values of the source and what the name gives.
-		`SELECT group_concat(name || ':' || coalesce(list_number, '-') || ':' || drm || ':' || derived, ' ') FROM (SELECT * FROM live_source_entries ORDER BY id)`: fmt.Sprintf("SRF 1:1:0:%[1]d SRF zwei:2:0:%[1]d ZDF:20:0:%[1]d Arte:-:0:%[1]d Pay:-:1:%[1]d", deriveVersion),
-		`SELECT group_concat(name || ':' || enabled, ' ') FROM (SELECT * FROM live_channels ORDER BY id)`:                                                          "SRF 1:1 SRF zwei:1 Pay:0",
+		`SELECT group_concat(name || ':' || coalesce(list_number, '-') || ':' || drm || ':' || derived, ' ') FROM (SELECT * FROM live_source_entries ORDER BY id)`: fmt.Sprintf("Alpen 1:1:0:%[1]d Alpen zwei:2:0:%[1]d XKT:20:0:%[1]d Atelier:-:0:%[1]d Pay:-:1:%[1]d", deriveVersion),
+		`SELECT group_concat(name || ':' || enabled, ' ') FROM (SELECT * FROM live_channels ORDER BY id)`:                                                          "Alpen 1:1 Alpen zwei:1 Pay:0",
 	} {
 		if got := text(query); got != want {
 			t.Errorf("%s = %s, want %s", query, got, want)
 		}
 	}
 
-	// SRF zwei and Arte leave the list: both entries are missing, and the channel of SRF zwei.
-	a.set(listAddress, strings.NewReplacer("#EXTINF:-1 group-title=\"Deutschland\",Arte\nhttp://198.51.100.9/live/u/pw-FAKE/21.ts\n", "",
-		"#EXTINF:-1 tvg-id=\"srf2.ch\" tvg-chno=\"2\" group-title=\"Schweiz\",SRF zwei\nhttp://198.51.100.9/live/u/pw-FAKE/2.ts\n", "").Replace(tvList))
+	// Alpen zwei and Atelier leave the list: both entries are missing, and the channel of Alpen zwei.
+	a.set(listAddress, strings.NewReplacer("#EXTINF:-1 group-title=\"Deutschland\",Atelier\nhttp://198.51.100.9/live/u/pw-FAKE/21.ts\n", "",
+		"#EXTINF:-1 tvg-id=\"alpen2.example\" tvg-chno=\"2\" group-title=\"Schweiz\",Alpen zwei\nhttp://198.51.100.9/live/u/pw-FAKE/2.ts\n", "").Replace(tvList))
 	if res, err := e.s.RefreshSource(ctx, src.ID, false); err != nil || res.Missing != 2 {
 		t.Fatalf("sync: %+v %v", res, err)
 	}
 	if got := text(`SELECT group_concat(e.name || ':' || coalesce(c.missing_since = e.missing_since, '-'), ' ') FROM live_source_entries AS e
-		LEFT JOIN live_channels AS c ON c.entry_id = e.id WHERE e.missing_since IS NOT NULL`); got != "SRF zwei:1 Arte:-" {
+		LEFT JOIN live_channels AS c ON c.entry_id = e.id WHERE e.missing_since IS NOT NULL`); got != "Alpen zwei:1 Atelier:-" {
 		t.Errorf("missing entries: %s", got)
 	}
 
