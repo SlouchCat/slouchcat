@@ -4,8 +4,9 @@
 
 Zweig `claude/fernsehen-paket-1`, **gepusht auf Marcos Wort vom 17. Dezember 2026** («Jetzt auf PR #280»); PR #280
 zeigt die Pakete 1 bis 14. Erster Lauf auf e5e66836b rot (50064318079): das Anlegen einer Quelle mit 2000 Sendern
-hing im Server, zwei Unit-Tests lagen am Zeitlimit; beides ist behoben (siehe «Prüfungen»). Auf dev (CT 192)
-läuft der Zweig mit `--keep-data`. Merge erst auf Marcos Wort und mit grünem Gate `ci`. Kein Tag, kein Release.
+hing im Server, zwei Unit-Tests lagen am Zeitlimit; beides ist behoben (siehe «Prüfungen»), der zweite Lauf
+auf aecd744cc ist grün (50071738777). Auf dev (CT 192) läuft der Zweig mit `--keep-data`, seit 16:09 Uhr mit
+den Meldungen unten. Merge erst auf Marcos Wort und mit grünem Gate `ci`. Kein Tag, kein Release.
 Marcos Auftrag vom 16. Dezember 2026 nach dem Anlegen einer Quelle mit rund 25 000 Sendern in mehreren hundert
 Gruppen: «Bevor wir mergen und CI Test möchte ich, dass du das umsetzt» und «auf dev einspielst». Bauplan im
 Konzept, Abschnitt 20.3; Entscheide im Entscheidungsprotokoll (16. und 17. Dezember 2026); ADR 0061; Mockup
@@ -68,9 +69,22 @@ Operation mit `x-clients` ändert sich), Migration 00108, eingefrorener Stand `t
 
 - Alle Aussagen über 25 000 Sender sind begründet, nicht gemessen (Messverbot des Auftrags). dev ist der
   erste Lauf mit echten Mengen, auch für Migration 00108.
-- **Marco vorgelegt, nicht gebaut:** Die Statuszeile über den Reitern («2 Sender eingeschaltet.») schiebt die
-  Zeilen um ihre Höhe nach unten, wenn sie kommt oder geht (82 px bei 1440 und 768, 98 px bei 390), auch tief
-  in der Liste.
+- **Meldungen unten** (Marcos Entscheid vom 17. Dezember 2026, «Unten, am Platz der Leiste»): Die
+  Erfolgsmeldungen der Reiter «Sender» und «Gruppen» stehen nicht mehr über den Reitern (dort schoben sie die
+  Liste um 82 bis 98 px), sondern unten in der ruhigen Zeile der Leiste, mit «Schliessen»; bei stehender
+  Auswahl als eigene Zeile über der Leiste. Marco entschied es für Sammelaktionen; die Meldungen einzelner
+  Zeilen, der Dialoge und von «Sender ordnen» folgen nach Lesart des Koordinators (Marco gemeldet).
+  «Schliessen» gibt den Fokus ohne Scrollen zurück; beim Wechsel auf diese Reiter leert sich die Statuszeile
+  der Seite. Unabhängig gelesen: «freigegeben mit Kleinigkeiten», kein hoher oder mittlerer Befund.
+- Offen aus dieser Runde: Die Statuszeile der Seite leert sich nur beim Klick auf den Reiter, nicht bei
+  Zurück oder einem Link `?tab=sender`. Die Meldung von «Prüfen» im Senderdialog erreicht Screenreader nicht,
+  solange der Dialog offen ist (wie vorher). Am Seitenende rückt ein fokussierter Knopf von «Sender ordnen»
+  21 px hoch, wenn die Meldung ihn verdecken würde.
+- Wackliger e2e-Schritt, zweimal gesehen: Firefox bei 390 px, «moves nothing above it», Schritt «end, the bar
+  comes», `scrollY` +142 und +114 nach dem Klick, in Wiederholungen grün. Lesart des Reviews (nicht belegt):
+  Die virtuelle Liste misst nach dem Sprung ans Ende noch Zeilen nach und gleicht `scrollY` aus, die Zeilen im
+  Fenster bleiben stehen; eine gesetzte Liste kann sich so nicht bewegen. Der Test braucht eine Bedingung, die
+  das Setzen abwartet; noch nicht gebaut.
 - **Marcos Entscheid vom 17. Dezember 2026:** Eine Ablehnung, die am Seitenende mit dem Fokus in der Leiste
   erscheint, darf die letzte Zeile verdecken, bis man scrollt.
 - Viele verschiedene nicht auflösbare Hosts in einer Liste kosten weiter je Host eine DNS-Anfrage im Request.
