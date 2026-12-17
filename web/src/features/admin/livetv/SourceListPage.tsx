@@ -516,6 +516,8 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
       } else {
         setSyncRefused(null);
         setMessage(syncMessage(t, source.name, result));
+        // «Trotzdem übernehmen» went with its notice: the focus goes to the title of the list.
+        if (request.force) focusLater(() => headRef.current);
       }
       await invalidateLiveTv(queryClient);
     },
