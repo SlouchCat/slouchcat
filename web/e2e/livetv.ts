@@ -515,31 +515,71 @@ export async function expectRowInBand(page: Page, what: string): Promise<void> {
 }
 
 /**
- * Presses `key` in a table and waits until the focus has gone to another row (a row not drawn
- * takes it once it is there), unless `stays`; then the focused row stands in the band.
+ * The place a key sends the focus to from the focused row, as DataTable counts it: ↑/↓ one row
+ * (the list's edge keeps it), Home and End the first and last row, Page up/down as many rows as
+ * fill 80 % of the window (or `pageStep` rows, for a list with its own step). Null without a
+ * focused row with a place.
+ */
+const expectedPlace = (page: Page, key: string, pageStep?: number) =>
+  page.evaluate(
+    ([pressed, step]) => {
+      const row = document.activeElement?.closest<HTMLElement>('tr[data-place]');
+      if (!row) return null;
+      const index = Number(row.dataset.place);
+      const table = row.closest('table');
+      const total = table?.getAttribute('aria-rowcount');
+      const count = total
+        ? Number(total) - 1
+        : (row.closest('tbody')?.querySelectorAll('tr[data-place]').length ?? 0);
+      const page =
+        step ??
+        Math.max(
+          1,
+          Math.floor((window.innerHeight * 0.8) / Math.max(1, row.getBoundingClientRect().height)),
+        );
+      const next: Record<string, number> = {
+        ArrowDown: Math.min(count - 1, index + 1),
+        ArrowUp: Math.max(0, index - 1),
+        Home: 0,
+        End: count - 1,
+        PageDown: Math.min(count - 1, index + page),
+        PageUp: Math.max(0, index - page),
+      };
+      return String(next[pressed] ?? index);
+    },
+    [key, pageStep] as const,
+  );
+
+/**
+ * Presses `key` in a table, waits until the focus stands on the row the key sends it to (a row
+ * not drawn takes it once it is there; at the list's edge it stays), then the focused row stands
+ * in the band.
  */
 export async function pressInBand(
   page: Page,
   key: string,
   what: string,
-  stays = false,
+  pageStep?: number,
 ): Promise<void> {
-  const from = (await focusedRowBand(page))?.place;
+  const expected = await expectedPlace(page, key, pageStep);
+  expect(expected, `${what}: a focused row before the key`).not.toBeNull();
   await page.keyboard.press(key);
-  if (!stays) {
-    // (On the way to a row not drawn the focus may fall to the page for a moment.)
-    await expect
-      .poll(async () => {
-        const place = (await focusedRowBand(page))?.place;
-        return place !== undefined && place !== null && place !== from ? 'moved' : place;
-      }, `${what}: the focus moves to another row`)
-      .toBe('moved');
-  }
+  // (On the way to a row not drawn the focus may fall to the page for a moment.)
+  await expect
+    .poll(async () => (await focusedRowBand(page))?.place, `${what}: the focus on row ${expected}`)
+    .toBe(expected);
   await expectRowInBand(page, what);
 }
 
 /** The page's scroll position, rounded. */
 export const scrollYOf = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+
+/** The page's scroll position one frame on (a scroll a frame after a press shows). */
+const scrollYNextFrame = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<number>((done) => requestAnimationFrame(() => done(Math.round(window.scrollY)))),
+  );
 
 /**
  * Scrolls the page to its very end; again while the end moves away (a virtual list measures the
@@ -581,7 +621,7 @@ export async function settle(page: Page): Promise<void> {
  * (QA D5: Chromium scrolled 378 px per Shift+Tab into the bar on top).
  */
 export async function expectBarStaysOnFocus(page: Page, bar: Locator, what: string): Promise<void> {
-  // An arrow at the list's edge scrolls the page as the browser does, smoothly: that ends first.
+  // A row just brought into view may still settle: that ends first.
   await settle(page);
   const start = await scrollYOf(page);
   const row = (await focusedRowBand(page))?.place;
@@ -589,12 +629,12 @@ export async function expectBarStaysOnFocus(page: Page, bar: Locator, what: stri
   let presses = 0;
   for (; presses < 16 && !(await inBar()); presses += 1) {
     await page.keyboard.press('Tab');
-    expect.soft(await scrollYOf(page), `${what}: Tab ${presses + 1}`).toBe(start);
+    expect.soft(await scrollYNextFrame(page), `${what}: Tab ${presses + 1}`).toBe(start);
   }
   expect(await inBar(), `${what}: Tab reaches the bar`).toBe(true);
   for (let back = 0; back < 16 && (await focusedRowBand(page)) === null; back += 1) {
     await page.keyboard.press('Shift+Tab');
-    expect.soft(await scrollYOf(page), `${what}: Shift+Tab ${back + 1}`).toBe(start);
+    expect.soft(await scrollYNextFrame(page), `${what}: Shift+Tab ${back + 1}`).toBe(start);
   }
   expect((await focusedRowBand(page))?.place, `${what}: back in the row`).toBe(row);
 }

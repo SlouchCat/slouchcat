@@ -17,6 +17,7 @@ import {
   groupChannels,
   groupIdOf,
   expectRowInBand,
+  focusedRowBand,
   pointAt,
   pressBox,
   pressInBand,
@@ -42,6 +43,8 @@ import {
 // trap, Back leaves.
 
 const SOURCE = 'E2E Gruppen';
+/** Rows per Page up/down on «Gruppen» (GroupsTab's PAGE_STEP). */
+const GROUP_PAGE_STEP = 10;
 
 test('order, move, rename, add, select and delete channel groups by keyboard @keyboard', async ({
   page,
@@ -418,13 +421,24 @@ test.describe('«Gruppen» with the bulk bar at the bottom', () => {
         await pointAt(page, box('35').locator('xpath=ancestor::label[1]'));
         await expect(bar).toBeVisible();
         await expectSame(last, before, 'end, the bar comes');
-        // The page keeps room at its end for the bar: scrolled down into it, the last rows stand
-        // above the bar; the bar going leaves that room, so nothing moves.
-        await scrollToEnd(page);
-        const lastBox = await last.last.boundingBox();
-        expect
-          .soft((lastBox?.y ?? 0) + (lastBox?.height ?? 0), 'the last row above the bar')
-          .toBeLessThanOrEqual((await topOf(bar)) + 1);
+        // The page keeps room at its end as high as the bar, also once a refusal grows it (QA
+        // D4): scrolled down into it, the last rows stand above the bar.
+        const lastAboveBar = async (what: string) => {
+          await scrollToEnd(page);
+          const lastBox = await last.last.boundingBox();
+          expect
+            .soft((lastBox?.y ?? 0) + (lastBox?.height ?? 0), `${what}: the last row above the bar`)
+            .toBeLessThanOrEqual((await topOf(bar)) + 1);
+        };
+        await lastAboveBar('end');
+        refuse = true;
+        await hide();
+        const refusal = bar.getByRole('alert');
+        await expect(refusal).toBeVisible();
+        refuse = false;
+        await lastAboveBar('end, with the refusal');
+        await pointAt(page, refusal.getByRole('button', { name: 'Schliessen' }));
+        await expect(refusal).toHaveCount(0);
         before = await where(last);
         await pointAt(page, clear);
         await expect(bar).toHaveCount(0);
@@ -449,11 +463,16 @@ test.describe('«Gruppen» with the bulk bar at the bottom', () => {
         await expect(bar).toBeVisible();
         await expectRowInBand(page, 'Space');
         for (let i = 0; i < 20; i += 1) await pressInBand(page, 'ArrowDown', `↓ ${i + 1}`);
-        await pressInBand(page, 'PageDown', 'Page down');
+        await pressInBand(page, 'PageDown', 'Page down', GROUP_PAGE_STEP);
         await pressInBand(page, 'End', 'End');
-        for (let i = 0; i < 3; i += 1) await pressInBand(page, 'PageUp', `Page up ${i + 1}`);
+        for (let i = 0; i < 3; i += 1)
+          await pressInBand(page, 'PageUp', `Page up ${i + 1}`, GROUP_PAGE_STEP);
         await pressInBand(page, 'Home', 'Home');
-        await pressInBand(page, 'ArrowUp', '↑ at the first row', true);
+        // ↑ at the first row keeps the focus and the page (QA D8: Firefox scrolled 69 px per
+        // press and carried the row under the bar at 390).
+        for (let i = 0; i < 5; i += 1) {
+          await pressInBand(page, 'ArrowUp', `↑ at the first row ${i + 1}`);
+        }
         // Tab leaves the list onto the control before the bar (it may scroll into view), then
         // into the bar and back: no scroll.
         const inBar = () => bar.evaluate((node) => node.contains(document.activeElement));
@@ -470,6 +489,78 @@ test.describe('«Gruppen» with the bulk bar at the bottom', () => {
         expect.soft(await scrollYOf(page), 'Shift+Tab out of the bar').toBe(start);
         await pointAt(page, clear);
         await expect(bar).toHaveCount(0);
+      } finally {
+        await removeSources(owner);
+      }
+    });
+
+    // The bar coming over the row being worked on brings it up above it (QA D1, review H1), by
+    // Space and by the pointer, with the row's bottom near the window's bottom.
+    test(`the bulk bar brings the row it would cover into view at ${width} @keyboard`, async ({
+      page,
+      owner,
+    }) => {
+      try {
+        const { box, row, bar, clear } = await openGroups(page, owner, width, height);
+        const nearBottom = async (locator: Locator) => {
+          const rowHeight = (await locator.boundingBox())?.height ?? 0;
+          await scrollToY(locator, Math.round(height - rowHeight - 8));
+          await settle(page);
+        };
+        await nearBottom(row('05'));
+        await box('05').focus();
+        await expectRowInBand(page, 'the row near the bottom, before');
+        await page.keyboard.press('Space');
+        await expect(bar).toBeVisible();
+        await expectRowInBand(page, 'Space near the bottom');
+        await pointAt(page, clear);
+        await expect(bar).toHaveCount(0);
+
+        await nearBottom(row('08'));
+        await pointAt(page, box('08').locator('xpath=ancestor::label[1]'));
+        await expect(bar).toBeVisible();
+        await settle(page);
+        const ticked = await row('08').boundingBox();
+        expect
+          .soft((ticked?.y ?? 0) + (ticked?.height ?? 0), 'the clicked row above the bar')
+          .toBeLessThanOrEqual((await topOf(bar)) + 1);
+        await pointAt(page, clear);
+        await expect(bar).toHaveCount(0);
+      } finally {
+        await removeSources(owner);
+      }
+    });
+
+    // After a bulk action deep in the list the page stays and the focus lands on the acted row
+    // in view (QA D2: the search at the top took it and the page went there).
+    test(`a bulk action deep in the list leaves the page where it was at ${width} @keyboard`, async ({
+      page,
+      owner,
+    }) => {
+      try {
+        const { box, row, bar } = await openGroups(page, owner, width, height);
+        await scrollToY(row('20'), Math.round(height * 0.4));
+        await settle(page);
+        await pressBox(box('20'));
+        await pressBox(box('21'));
+        await expect(bar).toBeVisible();
+        const place = await row('20').getAttribute('data-place');
+        const rowHeight = (await row('20').boundingBox())?.height ?? 0;
+        const before = await scrollYOf(page);
+        const show = bar.getByRole('button', { name: 'Einblenden', exact: true });
+        if (await show.isVisible()) await pointAt(page, show);
+        else {
+          await bar.getByRole('combobox', { name: 'Aktion' }).selectOption('show');
+          await pointAt(page, bar.getByRole('button', { name: 'Ausführen' }));
+        }
+        await expect(page.getByText(/^2 Gruppen eingeblendet\.$/)).toBeVisible();
+        await expect(bar).toHaveCount(0);
+        await expect.poll(async () => (await focusedRowBand(page))?.place).toBe(place);
+        await settle(page);
+        expect
+          .soft(Math.abs((await scrollYOf(page)) - before), 'the page stays (within a row)')
+          .toBeLessThanOrEqual(rowHeight);
+        await expectRowInBand(page, 'the focus after the action');
       } finally {
         await removeSources(owner);
       }

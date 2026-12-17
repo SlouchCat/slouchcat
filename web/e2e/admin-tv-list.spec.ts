@@ -349,20 +349,34 @@ test('choose a group of a big source, make an exception and take it by keyboard 
         .toEqual([0, 0]);
       expect(await offered.evaluate((state) => state.getClientRects().length), `${width}`).toBe(1);
     }
-    // At 390 the channels are a step of their own: no sideways scroll either, a long state wraps
-    // and a long name ends with an ellipsis below 768 px (QA D7: «wird Ausnahme» 330/357).
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(offered).toBeVisible();
-    await expect
-      .poll(() =>
-        page.evaluate(() =>
-          [...document.querySelectorAll('table')].map((table) => {
-            const frame = table.parentElement;
-            return frame ? frame.scrollWidth - frame.clientWidth : -1;
-          }),
+    // At 768 and 390 no sideways scroll either: below 768 px a long state wraps and a long name
+    // ends with an ellipsis (QA D7: «wird Ausnahme» 330/357), and no cell cuts its text (the
+    // facts line under the name, 15 px at 390 in QA 3).
+    for (const [width, height] of [
+      [768, 1024],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(offered).toBeVisible();
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            [...document.querySelectorAll('table')].map((table) => {
+              const frame = table.parentElement;
+              return frame ? frame.scrollWidth - frame.clientWidth : -1;
+            }),
+          ),
+        )
+        .toEqual([0, 0]);
+      expect(
+        await page.evaluate(() =>
+          [...document.querySelectorAll('td, th')]
+            .filter((cell) => cell.scrollWidth > cell.clientWidth + 1)
+            .map((cell) => (cell.textContent ?? '').slice(0, 40)),
         ),
-      )
-      .toEqual([0, 0]);
+        `${width}: cells that cut their text`,
+      ).toEqual([]);
+    }
     await page.setViewportSize({ width: 1440, height: 900 });
     // The focus lands on the title of «Unterwegs» while the strip stands, else on the list's
     // title (the strip leaves once nothing was seen under way).
