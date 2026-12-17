@@ -2,12 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
 import { useActiveSession } from '@/app/session';
 import { intlLocale } from '@/i18n';
 import { rangeBySize, usePagedList, type PlaceRange } from '@/lib/pagedList';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
-import { Notice, ProgressBar, Skeleton, Text, TextLink } from '@/ui';
+import { Notice, ProgressBar, Skeleton, Text, TextLink, VisuallyHidden } from '@/ui';
 import {
   AdminPage,
   afterDialogsClosed,
@@ -25,9 +26,12 @@ import { ChannelPane } from './list/ChannelPane';
 import { draftOf, filterActive, type EntryFilter } from './list/draft';
 import { GroupPane } from './list/GroupPane';
 import { listChanged, listErrorText } from './listErrors';
+import { whenText } from './list/syncReport';
+import { SyncReportNotice } from './list/SyncReportNotice';
 import styles from './list/SourceList.module.css';
 import { listKey, useListDraft } from './list/useListDraft';
 import {
+  dismissLiveSyncReport,
   fetchLiveSourceGroups,
   fetchLiveSourceList,
   invalidateLiveTv,
@@ -35,6 +39,8 @@ import {
   liveUnderwayQuery,
   markLiveSourceEntriesSeen,
   previewLiveSourceListQuery,
+  refreshLiveSource,
+  updateLiveSourceFile,
   type LiveListApplied,
   type LiveListEntry,
   type LiveListGroup,
@@ -43,8 +49,10 @@ import {
   type LiveListGroupPage,
   type LiveListPage,
   type LiveSource,
+  type LiveSyncResult,
 } from './queries';
 import { SourceDialog } from './SourceDialog';
+import { errorVerdict, syncMessage } from './verdict';
 import { Underway } from './Underway';
 
 const route = getRouteApi('/_authed/_active/_chrome/admin/tv/sources/$sourceId');
@@ -57,6 +65,31 @@ export const startFilter = (start: SourceListSearch): EntryFilter => ({
 
 /** The most excepted entries remembered for a group while it is not «alle» (one step's ids). */
 const MEMO_MAX = 5000;
+
+/**
+ * Keeps the row with the focus between the fixed header and the bar of the draft. The page's
+ * scroll padding names both (SourceList.module.css, DraftBar); a focus that lands on a row the
+ * header or the bar half covers does not scroll by itself, so the row is brought into the free
+ * band then (`scrollIntoView` keeps the scroll padding).
+ */
+export function keepRowInView(target: EventTarget) {
+  if (!(target instanceof HTMLElement)) return;
+  const row = target.closest('tr');
+  if (!row) return;
+  const padding = getComputedStyle(document.documentElement);
+  const top = Number.parseFloat(padding.scrollPaddingTop) || 0;
+  const bottom = Number.parseFloat(padding.scrollPaddingBottom) || 0;
+  const rect = row.getBoundingClientRect();
+  if (rect.top < top || rect.bottom > window.innerHeight - bottom) {
+    row.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+/** A sync by hand from the head: by the address or login, or by a new file of a list from a file. */
+interface Sync {
+  file?: File;
+  force: boolean;
+}
 
 /** The pane an action came from: its refusal stands there (both layouts show the pane then). */
 type Pane = 'groups' | 'channels';
@@ -141,7 +174,16 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
   const queryClient = useQueryClient();
   const sourceId = source.id;
   const number = useMemo(() => new Intl.NumberFormat(intlLocale(i18n.language)), [i18n.language]);
-  const [message, setMessage] = useStatusMessage();
+  // A step of the draft and other short confirmations are spoken only: the bar of the draft
+  // shows the fact, and nothing appears above the panes (mockup: short messages are no notice on
+  // top). The result of «Übernehmen» stays visible, by the bar where it was asked for.
+  const [said, speak] = useStatusMessage();
+  const [appliedSaid, setApplied] = useStatusMessage();
+  /** Speaks a short confirmation; the result of the last «Übernehmen» goes with the next step. */
+  const setMessage = (text: string) => {
+    setApplied(null);
+    speak(text);
+  };
   const draft = useListDraft(sourceId);
   // Leaving the page (crumb, sidebar, Back, reload or closing the tab) asks while the draft has
   // steps, as Radio's offer draft does; after «Übernehmen» or «Verwerfen» it is empty again.
@@ -429,7 +471,7 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
       parts.length > 0
         ? parts.join(t('admin.tv.sourceList.apply.doneSeparator'))
         : t('admin.tv.sourceList.apply.doneGroups');
-    setMessage(
+    setApplied(
       t(
         applied.added > 0
           ? 'admin.tv.sourceList.apply.doneUnderway'
@@ -456,6 +498,40 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
       });
   };
 
+  // «Abgleichen» in the head (mockup «Senderliste»): the same action as the row in «Quellen» (a
+  // list by address, a login, or a new file of a list from a file). A sync the protection rule
+  // refuses keeps the old state and says why under the head; «Trotzdem übernehmen» takes it.
+  const fileInput = useRef<HTMLInputElement>(null);
+  const isFile = source.kind === 'list' && source.origin === '';
+  const [syncRefused, setSyncRefused] = useState<{
+    sync: Sync;
+    reason: NonNullable<LiveSyncResult['refused']>;
+  } | null>(null);
+  const sync = useMutation({
+    mutationFn: ({ file, force }: Sync): Promise<LiveSyncResult> =>
+      file ? updateLiveSourceFile(sourceId, file, force) : refreshLiveSource(sourceId, force),
+    onSuccess: async (result, request) => {
+      if (result.refused) {
+        setSyncRefused({ sync: request, reason: result.refused });
+      } else {
+        setSyncRefused(null);
+        setMessage(syncMessage(t, source.name, result));
+      }
+      await invalidateLiveTv(queryClient);
+    },
+  });
+  const syncFailure = sync.error
+    ? (errorVerdict(t, sync.error)?.text ?? problemMessage(t, sync.error))
+    : null;
+  const dismiss = useMutation({
+    mutationFn: () => dismissLiveSyncReport(sourceId),
+    onSuccess: async () => {
+      await invalidateLiveTv(queryClient);
+      // «Schliessen» went with its notice: the focus goes to the title of the list.
+      focusLater(() => headRef.current);
+    },
+  });
+
   const offer = source.offer;
   const groupsTotal = groups.first.data?.total;
   const taken = offer?.offered ?? 0;
@@ -472,7 +548,9 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
     <AdminPage title={t('admin.tv.title')} titleRef={pageTitleRef}>
       <div className={styles.page}>
         {crumb}
-        <StatusRegion message={message} />
+        <VisuallyHidden role="status">
+          {said && <span key={said.key}>{said.text}</span>}
+        </VisuallyHidden>
         <div className={styles.underway}>
           <Underway titleRef={underwayTitleRef} focusAfterHide={() => headRef.current} />
         </div>
@@ -494,6 +572,11 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
                 offer.singles > 0 &&
                 t('format.separator') +
                   t('admin.tv.sourceList.head.singles', { count: offer.singles })}
+              {source.lastSync &&
+                t('format.separator') +
+                  t('admin.tv.sources.lastSync', {
+                    when: whenText(t, source.lastSync.at, intlLocale(i18n.language)),
+                  })}
             </Text>
           </div>
           <div className={styles.share}>
@@ -504,10 +587,80 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
             />
           </div>
           <div className={styles.headActions}>
+            {isFile ? (
+              <AriaButton
+                size="sm"
+                icon="refresh"
+                aria-label={t('admin.tv.sync.fileLabel', { name: source.name })}
+                isPending={sync.isPending}
+                onPress={() => fileInput.current?.click()}
+              >
+                {t('admin.tv.sync.file')}
+              </AriaButton>
+            ) : (
+              <AriaButton
+                size="sm"
+                icon="refresh"
+                aria-label={t(
+                  source.kind === 'xtream'
+                    ? 'admin.tv.xtream.checkLabel'
+                    : 'admin.tv.sources.syncLabel',
+                  { name: source.name },
+                )}
+                isPending={sync.isPending}
+                onPress={() => sync.mutate({ force: false })}
+              >
+                {t(source.kind === 'xtream' ? 'admin.tv.xtream.check' : 'admin.tv.sources.sync')}
+              </AriaButton>
+            )}
             <AriaButton size="sm" icon="pen" onPress={() => setEditing(true)}>
               {t('admin.tv.sourceList.head.edit')}
             </AriaButton>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".m3u,.m3u8,.txt,.gz,audio/x-mpegurl,application/vnd.apple.mpegurl"
+              hidden
+              aria-label={t('admin.tv.sync.file')}
+              onChange={(event) => {
+                const picked = event.currentTarget.files?.[0];
+                // The same file again is a new choice.
+                event.currentTarget.value = '';
+                if (picked) sync.mutate({ file: picked, force: false });
+              }}
+            />
           </div>
+          {(syncFailure || syncRefused || source.syncReport) && (
+            <div className={styles.headNotes}>
+              {syncFailure && <Notice tone="danger">{syncFailure}</Notice>}
+              {syncRefused && (
+                <Notice
+                  tone="warning"
+                  title={t('admin.tv.sync.refusedTitle', { name: source.name })}
+                  actions={
+                    <AriaButton
+                      size="sm"
+                      isPending={sync.isPending}
+                      onPress={() => sync.mutate({ ...syncRefused.sync, force: true })}
+                    >
+                      {t('admin.tv.sync.force')}
+                    </AriaButton>
+                  }
+                >
+                  {`${t(`admin.tv.sync.refused.${syncRefused.reason}`)} ${t('admin.tv.sync.refusedKept')}`}
+                </Notice>
+              )}
+              {source.syncReport && (
+                <SyncReportNotice
+                  source={source}
+                  report={source.syncReport}
+                  dismissing={dismiss.isPending}
+                  onDismiss={() => dismiss.mutate()}
+                  showNew={false}
+                />
+              )}
+            </div>
+          )}
           {taken === 0 && (
             <p className={styles.firstHint}>
               <strong>{t('admin.tv.sourceList.head.firstTitle')}</strong>{' '}
@@ -515,7 +668,11 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
             </p>
           )}
         </section>
-        <div className={styles.offer} data-step={step}>
+        <div
+          className={styles.offer}
+          data-step={step}
+          onFocus={(event) => keepRowInView(event.target)}
+        >
           <div className={styles.groupSide} ref={groupSideRef}>
             <GroupPane
               sourceId={sourceId}
@@ -597,6 +754,7 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
             />
           </div>
         </div>
+        <StatusRegion message={appliedSaid} />
         <DraftBar
           label={t('admin.tv.sourceList.bar.label')}
           draft={barDraft}

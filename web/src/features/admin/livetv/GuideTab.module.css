@@ -26,3 +26,15 @@
 
   --sc-table-fixed-min-width: 48rem;
 }
+
+/* The tiles start at the top alike: «Zugeordnet» has a note of two lines, the others none. */
+.tiles dl {
+  justify-content: flex-start;
+}
+
+/* Under 600 px the buttons of the page are touch targets of 44 px (mockup «Tastatur und Fokus»). */
+@media (width < 600px) {
+  .page button {
+    min-height: var(--sc-size-control-height);
+  }
+}

@@ -11,9 +11,9 @@ import { addListFile, adminChannels, minutesFromNow, removeSources } from './liv
 // starts the loads, «Nochmals laden» of the row the load of that source (the row says it waits);
 // in the band of the suggestions (collapsed at first, Enter opens it) «Bestätigen» stores the
 // first candidate, «Anderer …» another one (Escape returns the focus), «Keine» no programme data;
-// «Zuordnen …» of a channel without programme data (its band read page by page from the server)
-// searches them (mocked: no real guide); «Programmquelle hinzufügen» opens the source dialog.
-// Visible focus, no focus trap, Back leaves.
+// «Zuordnen …» of a channel without programme data (its band shows the first six from the server)
+// searches them (mocked: no real guide); each of the two lists is one Tab stop with ↑/↓ inside;
+// «Programmquelle hinzufügen» opens the source dialog. Visible focus, no focus trap, Back leaves.
 
 const SOURCE = 'E2E Programmdaten';
 const GUIDE_ID = 9001;
@@ -222,6 +222,26 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     await expect(list).toContainText('Vorschlag: E2E Kanal Eins');
     const confirm = list.getByRole('button', { name: 'Bestätigen: Vorschlag für E2E Eins' });
     await tabTo(page, confirm, 10);
+    // The list is one Tab stop: ↓ and ↑ change the row, Tab goes through the row's three
+    // buttons and then out of the list; Shift+Tab comes back to the same row.
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(
+      page,
+      list.getByRole('button', { name: 'Bestätigen: Vorschlag für E2E Zwei' }),
+    );
+    await page.keyboard.press('ArrowUp');
+    await expectFocusOn(page, confirm);
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, list.getByRole('button', { name: 'Anderer Vorschlag für E2E Eins' }));
+    await page.keyboard.press('Tab');
+    await expectFocusOn(
+      page,
+      list.getByRole('button', { name: 'Keine Programmdaten für E2E Eins' }),
+    );
+    await page.keyboard.press('Tab');
+    expect(await list.evaluate((element) => element.contains(document.activeElement))).toBe(false);
+    for (let back = 0; back < 3; back += 1) await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, confirm);
     await page.keyboard.press('Enter');
     await expect(
       page.getByText('E2E Eins bekommt die Programmdaten von E2E Kanal Eins.'),
@@ -286,6 +306,9 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     await page.keyboard.press('Enter');
     const unmapped = page.getByRole('table', { name: 'Ohne Programmdaten' });
     const assign = unmapped.getByRole('button', { name: 'Programmdaten für E2E Eins wählen' });
+    // One Tab stop as well: only one row's button is in the Tab order.
+    await expect(unmapped.getByRole('button')).toHaveCount(3);
+    await expect(unmapped.locator('button[tabindex="-1"]')).toHaveCount(2);
     await resetFocus(page);
     await tabTo(page, assign, 60);
     await page.keyboard.press('Enter');

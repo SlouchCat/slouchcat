@@ -61,6 +61,61 @@ async function markThroughApi(owner: APIRequestContext, sourceId: number, name: 
   expect(applied.status(), await applied.text()).toBe(200);
 }
 
+/**
+ * Where the row with the focus stands: its top and bottom, the bottom of the fixed header and the
+ * top of the bar of the draft (the window's bottom without a bar).
+ */
+const focusedRowBand = (page: Page) =>
+  page.evaluate(() => {
+    const row = document.activeElement?.closest('tr');
+    if (!row) return null;
+    const box = row.getBoundingClientRect();
+    const fixed = (element: Element) =>
+      ['fixed', 'sticky'].includes(getComputedStyle(element).position);
+    const headerBottom = Math.max(
+      0,
+      ...[...document.querySelectorAll('header')]
+        .filter(fixed)
+        .map((header) => header.getBoundingClientRect().bottom),
+    );
+    const bar = document.querySelector('[data-draft-bar]');
+    const barTop = bar ? bar.getBoundingClientRect().top : window.innerHeight;
+    return {
+      top: Math.round(box.top),
+      bottom: Math.round(box.bottom),
+      headerBottom: Math.round(headerBottom),
+      barTop: Math.round(barTop),
+    };
+  });
+
+/**
+ * Walks `steps` rows down and back up with the arrows; after every step the focused row stands
+ * fully between the fixed header and the bar of the draft (scroll padding, WCAG 2.2 2.4.11).
+ */
+async function walkRows(page: Page, steps: number) {
+  for (const key of ['ArrowDown', 'ArrowUp']) {
+    for (let step = 0; step < steps; step += 1) {
+      await page.keyboard.press(key);
+      await expect
+        .poll(async () => {
+          const band = await focusedRowBand(page);
+          return band !== null && band.top >= band.headerBottom && band.bottom <= band.barTop
+            ? 'inside'
+            : JSON.stringify(band);
+        })
+        .toBe('inside');
+    }
+  }
+}
+
+/** The top of the first record row of each table, rounded. */
+const firstRowTops = (tables: Locator[]) =>
+  Promise.all(
+    tables.map(async (table) =>
+      Math.round((await table.locator('tbody tr[data-row-key]').first().boundingBox())?.y ?? -1),
+    ),
+  );
+
 /** Whether the focus is inside `locator`. */
 const focusIn = (locator: Locator) =>
   locator.evaluate((element) => element.contains(document.activeElement));
@@ -94,12 +149,10 @@ test('choose a group of a big source, make an exception and take it by keyboard 
       buffer: Buffer.from(BIG_LIST),
     });
     await expect(dialog.getByText(/^e2e-gross\.m3u \(\d+ kB\): /)).toBeVisible();
-    // The choice is one Tab stop; ↓ takes «Auswählen …», and the button says where it leads.
-    const takeAll = dialog.getByRole('radio', { name: /^Alles übernehmen/ });
+    // Without a count «Auswählen …» is preselected, and the button says where it leads.
     const choose = dialog.getByRole('radio', { name: /^Auswählen …/ });
-    await tabTo(page, takeAll, 8);
-    await page.keyboard.press('ArrowDown');
     await expect(choose).toBeChecked();
+    await tabTo(page, choose, 8);
     await tabTo(page, dialog.getByRole('button', { name: 'Hinzufügen und auswählen' }), 8);
     await page.keyboard.press('Enter');
 
@@ -119,6 +172,21 @@ test('choose a group of a big source, make an exception and take it by keyboard 
       expect(box).not.toBeNull();
       expect(box!.y + box!.height).toBeLessThanOrEqual(900);
     }
+    // From 1100 px both tables fit their panes: no sideways scroll that would hide a box or the
+    // state of a channel.
+    for (const width of [1100, 1280, 1920, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const table of [groups, channels]) {
+        await expect
+          .poll(() =>
+            table.evaluate((element) => {
+              const frame = element.parentElement;
+              return frame ? frame.scrollWidth - frame.clientWidth : -1;
+            }),
+          )
+          .toBe(0);
+      }
+    }
 
     // The groups are one Tab stop: ↓, End and Home move inside, Tab leaves after the row.
     await resetFocus(page);
@@ -130,12 +198,22 @@ test('choose a group of a big source, make an exception and take it by keyboard 
     await page.keyboard.press('Home');
     await expectFocusOn(page, groupBox(page, 1));
 
-    // Space chooses the group: all its channels, new ones come along; nothing is applied yet.
+    // Space chooses the group: all its channels, new ones come along; nothing is applied yet. The
+    // step is spoken, not shown above the panes: no list moves under the pointer.
+    const before = await firstRowTops([groups, channels]);
     await page.keyboard.press('Space');
     await expect(groupBox(page, 1)).toBeChecked();
     await expect(groups.getByText('Entwurf: alle, neue kommen dazu')).toBeVisible();
     const bar = page.getByRole('region', { name: 'Entwurf der Senderliste' });
     await expect(bar.getByText(`${BIG_PER_GROUP} kommen dazu`)).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: /gewählt: / })).toHaveCount(1);
+    expect(await firstRowTops([groups, channels])).toEqual(before);
+
+    // The channels by keyboard: down and up again, the focused row never under the header or
+    // under the bar of the draft.
+    await resetFocus(page);
+    await tabTo(page, channels.getByRole('checkbox').first(), 60);
+    await walkRows(page, 22);
 
     // Leaving with a draft asks first: Enter stays (the default) and the draft stays.
     const crumb = page
@@ -310,6 +388,12 @@ test('choose a group of a big source, make an exception and take it by keyboard 
     await page.keyboard.press('Enter');
     await expect(title).toBeFocused();
     await expect(groups).toBeHidden();
+    // The rows of the step by keyboard: never under the fixed header. The table's one Tab stop is
+    // the row used last; Home goes to the first.
+    await tabTo(page, second, 40);
+    await page.keyboard.press('Home');
+    await expectFocusOn(page, first);
+    await walkRows(page, BIG_PER_GROUP - 1);
     await expect(page.locator('#content')).not.toContainText('{{');
     await expect(page.locator('#content')).not.toContainText('tv.example');
 

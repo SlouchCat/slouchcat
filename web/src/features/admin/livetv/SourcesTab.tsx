@@ -17,7 +17,8 @@ import {
 } from '@/ui/aria';
 import { proposalsOf } from './GrantDecisions';
 import { GrantDialog } from './GrantDialog';
-import { reportLine, whenText } from './list/syncReport';
+import { whenText } from './list/syncReport';
+import { SyncReportNotice } from './list/SyncReportNotice';
 import styles from './LiveTv.module.css';
 import own from './SourcesTab.module.css';
 import {
@@ -45,12 +46,6 @@ const isFileList = (source: LiveSource) => source.kind === 'list' && source.orig
 
 /** A source with a channel list of its own (package 14): a list by address or file, a login. */
 const hasList = (source: LiveSource) => source.kind === 'list' || source.kind === 'xtream';
-
-/** Whether a sync report names something new to look at in the channel list. */
-const hasNew = (report: NonNullable<LiveSource['syncReport']>) =>
-  [report.newChosen, report.newMarked, report.newOther, report.newGroups].some(
-    (part) => (part?.channels ?? 0) > 0,
-  );
 
 /** An Xtream login warns this long before its end (10.2). */
 const EXPIRY_WARNING_MS = 14 * 24 * 60 * 60 * 1000;
@@ -511,36 +506,13 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
       {reports.length > 0 && (
         <div className={styles.notices}>
           {reports.map(({ source, report }) => (
-            <Notice
+            <SyncReportNotice
               key={source.id}
-              tone="info"
-              live={false}
-              title={source.name}
-              actions={
-                <>
-                  {hasNew(report) && (
-                    <ButtonLink
-                      size="sm"
-                      href={paths.adminTvSource(source.id, { isNew: true })}
-                      aria-label={t('admin.tv.syncReport.showNewLabel', { name: source.name })}
-                    >
-                      {t('admin.tv.syncReport.showNew')}
-                    </ButtonLink>
-                  )}
-                  <AriaButton
-                    variant="ghost"
-                    size="sm"
-                    aria-label={t('admin.tv.syncReport.dismissLabel', { name: source.name })}
-                    isPending={dismiss.isPending && dismiss.variables.id === source.id}
-                    onPress={() => dismiss.mutate(source)}
-                  >
-                    {t('common.close')}
-                  </AriaButton>
-                </>
-              }
-            >
-              {reportLine(t, report, intlLocale(i18n.language))}
-            </Notice>
+              source={source}
+              report={report}
+              dismissing={dismiss.isPending && dismiss.variables.id === source.id}
+              onDismiss={() => dismiss.mutate(source)}
+            />
           ))}
         </div>
       )}

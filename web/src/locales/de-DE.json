@@ -799,7 +799,9 @@
       "sourceForm": {
         "take": {
           "presetBig": "Ab {{threshold, number}} Sendern ist „Auswählen …“ vorgewählt.",
-          "presetSmall": "Unter {{threshold, number}} Sendern ist „Alles übernehmen“ vorgewählt."
+          "presetSmall": "Unter {{threshold, number}} Sendern ist „Alles übernehmen“ vorgewählt.",
+          "missing": "Wähle „Alles übernehmen“ oder „Auswählen …“.",
+          "unknownCount": "Wie viele Sender es sind, zeigt sich erst danach; darum ist „Auswählen …“ vorgewählt."
         },
         "nameHelp": "So heißt die Quelle in der Verwaltung.",
         "done": {
@@ -966,6 +968,9 @@
         "suggestions": {
           "help": "Diese Sender konnte der Server nicht sicher zuordnen, oder ihre Zuordnung passt nicht mehr. Bestätige den Vorschlag, wähle einen anderen oder „Keine“. Viele auf einmal: in „Sender“ filtern und „Programmdaten …“.",
           "showAll": "Alle {{count, number}} mit Vorschlag in „Sender“ zeigen"
+        },
+        "unmapped": {
+          "showAll": "Alle {{count, number}} ohne Programmdaten in „Sender“ zeigen"
         }
       },
       "underway": {

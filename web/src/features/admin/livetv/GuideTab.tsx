@@ -14,13 +14,6 @@ import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
-import {
-  PAGED_LIST_VIRTUAL_FROM,
-  rangeBySize,
-  usePagedList,
-  type PagedSource,
-  type PlaceRange,
-} from '@/lib/pagedList';
 import { AppLink, Chip, Notice, ProgressBar, Skeleton, Text } from '@/ui';
 import {
   AriaButton,
@@ -41,7 +34,6 @@ import own from './GuideTab.module.css';
 import styles from './LiveTv.module.css';
 import {
   EPG_SEARCH_MIN,
-  LIVE_CHANNELS_PAGE,
   liveEpgQuery,
   liveEpgSearchQuery,
   liveSourcesQuery,
@@ -53,7 +45,6 @@ import {
   setLiveChannelEpg,
   type LiveAdminChannel,
   type LiveAdminChannelFilter,
-  type LiveAdminChannelPage,
   type LiveEpgCandidate,
   type LiveEpgChannelHit,
   type LiveEpgSource,
@@ -104,15 +95,17 @@ export const channelsWithGuide = (states: readonly GuideState[]) =>
 export const channelsAddedSince = (since: string) =>
   `${paths.adminTv}?tab=sender&addedSince=${encodeURIComponent(since)}`;
 
-/** The channels without programme data, a page at a time (never the whole offer at once). */
-const unmappedSource: PagedSource<LiveAdminChannelPage, LiveAdminChannel> = {
-  key: [...liveTvKeys.all, 'channels', 'search', 'guide', 'none'],
-  fetch: (offset, limit, signal) =>
-    searchLiveAdminChannels({ filter: { guide: ['none'] }, offset, limit }, signal),
-  items: (page) => page.channels,
-  total: (page) => page.matching,
-  id: (channel) => channel.id,
-  pageSize: LIVE_CHANNELS_PAGE,
+/**
+ * The first channels without programme data (as many as the suggestions shown); all of them are a
+ * link to «Sender» away (`?epg=none`), so the band never pages through the whole offer.
+ */
+export const unmappedQuery = {
+  queryKey: [...liveTvKeys.all, 'channels', 'search', 'guide', 'none', 'first'],
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    searchLiveAdminChannels(
+      { filter: { guide: ['none'] }, offset: 0, limit: SUGGESTIONS_SHOWN },
+      signal,
+    ),
 };
 
 /** A channel of the programme data to map to: a candidate or a hit of the search. */
@@ -153,8 +146,8 @@ interface GuideTabProps {
  * (Wartet …, Lädt … with the percentage while the size is known, Geladen, Fehlgeschlagen with the
  * reason and «Nochmals laden»); «Alle laden» has the server load them one after the other. Below,
  * collapsed with their counts in the head: the suggestions (the first six with «Bestätigen»,
- * «Anderer …» and «Keine»; all of them in «Sender») and the channels without programme data, read
- * page by page, each with «Zuordnen …». A refusal stands where it happened until closed. The client
+ * «Anderer …» and «Keine»; all of them in «Sender») and the channels without programme data (the
+ * first six with «Zuordnen …»; all of them in «Sender»), each list one stop in the Tab order. A refusal stands where it happened until closed. The client
  * suggests nothing itself; a mapping is what the server stores.
  */
 export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
@@ -186,15 +179,12 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
   const sources = useQuery(liveSourcesQuery);
   const sourceById = new Map((sources.data ?? []).map((source) => [source.id, source]));
 
-  // The channels without programme data: read only while their band is open, a page at a time.
+  // The first channels without programme data: read only while their band is open.
   const [unmappedOpen, setUnmappedOpen] = useState(false);
-  const [span, setSpan] = useState<PlaceRange>({ start: 0, end: 0 });
-  const unmappedList = usePagedList(unmappedSource, rangeBySize(span), {
-    enabled: unmappedOpen,
-  });
+  const unmappedList = useQuery({ ...unmappedQuery, enabled: unmappedOpen });
   const unmappedRows = useMemo(
-    () => unmappedList.slots.map((channel) => (channel ? asSuggestion(channel) : undefined)),
-    [unmappedList.slots],
+    () => (unmappedList.data?.channels ?? []).map(asSuggestion),
+    [unmappedList.data],
   );
 
   const [other, setOther] = useState<{
@@ -248,8 +238,7 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
     mutationFn: ({ suggestion, target }: Decision) =>
       setLiveChannelEpg(suggestion.channelId, target),
     onSuccess: async (_channel, { suggestion, target, list }) => {
-      const rowsBefore =
-        list === 'suggestions' ? (epg.data?.suggestions ?? []) : unmappedRows.filter(Boolean);
+      const rowsBefore = list === 'suggestions' ? (epg.data?.suggestions ?? []) : unmappedRows;
       const place = rowsBefore.findIndex((entry) => entry?.channelId === suggestion.channelId);
       onMessage(
         target
@@ -544,78 +533,80 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
   const open = counts.suggested + counts.stale;
 
   return (
-    <div className={styles.tab}>
+    <div className={`${styles.tab} ${own.page}`}>
       <Underway onShow={(since) => void navigate({ href: channelsAddedSince(since) })} />
-      <StatusStrip
-        label={t('admin.tv.guide.counts')}
-        heading
-        tiles={[
-          {
-            key: 'mapped',
-            label: t('admin.tv.guidePage.tiles.mapped'),
-            value: count.format(mapped),
-            note: t('admin.tv.guidePage.tiles.mappedDetail', {
-              byId: counts.byId,
-              byName: counts.byName,
-              manual: counts.manual,
-            }),
-            href: channelsWithGuide(['byId', 'byName', 'manual']),
-            linkLabel: t('admin.tv.guidePage.tiles.labelDetail', {
-              title: t('admin.tv.guidePage.tiles.mapped'),
-              count: mapped,
-              detail: t('admin.tv.guidePage.tiles.mappedDetail', {
+      <div className={own.tiles}>
+        <StatusStrip
+          label={t('admin.tv.guide.counts')}
+          heading
+          tiles={[
+            {
+              key: 'mapped',
+              label: t('admin.tv.guidePage.tiles.mapped'),
+              value: count.format(mapped),
+              note: t('admin.tv.guidePage.tiles.mappedDetail', {
                 byId: counts.byId,
                 byName: counts.byName,
                 manual: counts.manual,
               }),
-            }),
-          },
-          {
-            key: 'stale',
-            label: t('admin.tv.guidePage.tiles.stale'),
-            value: count.format(counts.stale),
-            note: t('admin.tv.guidePage.tiles.staleDetail'),
-            tone: counts.stale > 0 ? 'warning' : 'neutral',
-            href: channelsWithGuide(['stale']),
-            linkLabel: t('admin.tv.guidePage.tiles.labelDetail', {
-              title: t('admin.tv.guidePage.tiles.stale'),
-              count: counts.stale,
-              detail: t('admin.tv.guidePage.tiles.staleDetail'),
-            }),
-          },
-          {
-            key: 'suggested',
-            label: t('admin.tv.guidePage.tiles.suggested'),
-            value: count.format(counts.suggested),
-            tone: counts.suggested > 0 ? 'warning' : 'neutral',
-            href: channelsWithGuide(['suggested']),
-            linkLabel: t('admin.tv.guidePage.tiles.label', {
-              title: t('admin.tv.guidePage.tiles.suggested'),
-              count: counts.suggested,
-            }),
-          },
-          {
-            key: 'none',
-            label: t('admin.tv.guidePage.tiles.none'),
-            value: count.format(counts.none),
-            href: channelsWithGuide(['none']),
-            linkLabel: t('admin.tv.guidePage.tiles.label', {
-              title: t('admin.tv.guidePage.tiles.none'),
-              count: counts.none,
-            }),
-          },
-          {
-            key: 'loading',
-            label: t('admin.tv.guidePage.tiles.loading'),
-            value: count.format(counts.loading),
-            href: channelsWithGuide(['loading']),
-            linkLabel: t('admin.tv.guidePage.tiles.label', {
-              title: t('admin.tv.guidePage.tiles.loading'),
-              count: counts.loading,
-            }),
-          },
-        ]}
-      />
+              href: channelsWithGuide(['byId', 'byName', 'manual']),
+              linkLabel: t('admin.tv.guidePage.tiles.labelDetail', {
+                title: t('admin.tv.guidePage.tiles.mapped'),
+                count: mapped,
+                detail: t('admin.tv.guidePage.tiles.mappedDetail', {
+                  byId: counts.byId,
+                  byName: counts.byName,
+                  manual: counts.manual,
+                }),
+              }),
+            },
+            {
+              key: 'stale',
+              label: t('admin.tv.guidePage.tiles.stale'),
+              value: count.format(counts.stale),
+              note: t('admin.tv.guidePage.tiles.staleDetail'),
+              tone: counts.stale > 0 ? 'warning' : 'neutral',
+              href: channelsWithGuide(['stale']),
+              linkLabel: t('admin.tv.guidePage.tiles.labelDetail', {
+                title: t('admin.tv.guidePage.tiles.stale'),
+                count: counts.stale,
+                detail: t('admin.tv.guidePage.tiles.staleDetail'),
+              }),
+            },
+            {
+              key: 'suggested',
+              label: t('admin.tv.guidePage.tiles.suggested'),
+              value: count.format(counts.suggested),
+              tone: counts.suggested > 0 ? 'warning' : 'neutral',
+              href: channelsWithGuide(['suggested']),
+              linkLabel: t('admin.tv.guidePage.tiles.label', {
+                title: t('admin.tv.guidePage.tiles.suggested'),
+                count: counts.suggested,
+              }),
+            },
+            {
+              key: 'none',
+              label: t('admin.tv.guidePage.tiles.none'),
+              value: count.format(counts.none),
+              href: channelsWithGuide(['none']),
+              linkLabel: t('admin.tv.guidePage.tiles.label', {
+                title: t('admin.tv.guidePage.tiles.none'),
+                count: counts.none,
+              }),
+            },
+            {
+              key: 'loading',
+              label: t('admin.tv.guidePage.tiles.loading'),
+              value: count.format(counts.loading),
+              href: channelsWithGuide(['loading']),
+              linkLabel: t('admin.tv.guidePage.tiles.label', {
+                title: t('admin.tv.guidePage.tiles.loading'),
+                count: counts.loading,
+              }),
+            },
+          ]}
+        />
+      </div>
       <Text tone="secondary">{t('admin.tv.guidePage.countedNote')}</Text>
 
       <BandPanel title={t('admin.tv.guide.sources')} icon="list">
@@ -682,6 +673,7 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
                 rows={suggestions.slice(0, SUGGESTIONS_SHOWN)}
                 rowKey={(row) => String(row.channelId)}
                 layout="fixed"
+                rowKeys
               />
             </div>
             {counts.suggested > SUGGESTIONS_SHOWN && (
@@ -701,15 +693,13 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
         onExpandedChange={setUnmappedOpen}
         meta={t('admin.tv.channelList.count', { count: counts.none })}
       >
-        {unmappedList.first.isError && (
-          <Notice tone="danger" title={problemMessage(t, unmappedList.first.error)} />
+        {unmappedList.isError && (
+          <Notice tone="danger" title={problemMessage(t, unmappedList.error)} />
         )}
-        {unmappedOpen && unmappedList.first.isPending ? (
+        {unmappedOpen && unmappedList.isPending ? (
           <Skeleton shape="block" />
-        ) : unmappedList.total === 0 ? (
-          !unmappedList.first.isError && (
-            <Text tone="secondary">{t('admin.tv.guide.noUnmapped')}</Text>
-          )
+        ) : unmappedRows.length === 0 ? (
+          !unmappedList.isError && <Text tone="secondary">{t('admin.tv.guide.noUnmapped')}</Text>
         ) : (
           <>
             <Text tone="secondary">{t('admin.tv.guide.unmappedHelp')}</Text>
@@ -720,10 +710,16 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
                 rows={unmappedRows}
                 rowKey={(row) => String(row.channelId)}
                 layout="fixed"
-                virtual={unmappedList.total > PAGED_LIST_VIRTUAL_FROM}
-                onRange={setSpan}
+                rowKeys
               />
             </div>
+            {(unmappedList.data?.matching ?? 0) > unmappedRows.length && (
+              <AppLink className={own.link} href={channelsWithGuide(['none'])}>
+                {t('admin.tv.guidePage.unmapped.showAll', {
+                  count: unmappedList.data?.matching ?? 0,
+                })}
+              </AppLink>
+            )}
           </>
         )}
       </BandPanel>

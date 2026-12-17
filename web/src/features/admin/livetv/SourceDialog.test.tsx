@@ -259,11 +259,10 @@ describe('the source dialog of live TV', () => {
         AFTER_PAUSE,
       ),
     ).toBeVisible();
-    // A login has no count before «Hinzufügen»: nothing is preselected, the choice is asked.
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
-    expect(creates(calls)).toHaveLength(0);
-    expect(within(dialog).getByText('Pflichtfeld.')).toBeVisible();
-    expect(within(dialog).getByRole('radio', { name: /^Alles übernehmen/ })).toHaveFocus();
+    // A login has no count before «Hinzufügen»: «Auswählen …» is preselected (never a big list
+    // whole by a hasty «Hinzufügen»); «Alles übernehmen» is a choice of its own.
+    expect(within(dialog).getByRole('radio', { name: /^Auswählen …/ })).toBeChecked();
+    expect(within(dialog).getByRole('button', { name: 'Hinzufügen und auswählen' })).toBeVisible();
     await user.click(within(dialog).getByRole('radio', { name: /^Alles übernehmen/ }));
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
     await waitFor(() => expect(creates(calls)).toHaveLength(1));
@@ -370,16 +369,22 @@ describe('the source dialog of live TV', () => {
       new File(['#EXTM3U\n'], 'senderliste.m3u', { type: 'audio/x-mpegurl' }),
     );
     expect(within(dialog).getByRole('textbox', { name: /^Name/ })).toHaveValue('senderliste');
+    expect(within(dialog).getByRole('textbox', { name: /^Name/ })).toHaveAccessibleDescription(
+      'So heisst die Quelle in der Verwaltung.',
+    );
     expect(within(dialog).queryByRole('textbox', { name: /^Adresse/ })).toBeNull();
     expect(
       within(dialog).getByText(/^senderliste\.m3u \(1 kB\): Der Server liest die Datei/),
     ).toBeVisible();
     // A list from a file has no reception slots to set here.
     expect(within(dialog).queryByRole('button', { name: 'Empfangsplätze' })).toBeNull();
-    // A file has no count before it goes up: the choice is asked, «Auswählen …» is no default.
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
-    expect(uploads).toEqual([]);
-    await user.click(within(dialog).getByRole('radio', { name: /^Auswählen …/ }));
+    // A file has no count before it goes up: «Auswählen …» is preselected and says why.
+    expect(within(dialog).getByRole('radio', { name: /^Auswählen …/ })).toBeChecked();
+    expect(
+      within(dialog).getByText(
+        'Wie viele Sender es sind, zeigt sich erst danach; darum ist «Auswählen …» vorgewählt.',
+      ),
+    ).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen und auswählen' }));
     await waitFor(() => expect(history.location.pathname).toBe('/admin/tv/sources/9'));
     expect(uploads).toEqual([['name', 'take', 'file']]);
@@ -394,7 +399,7 @@ describe('the source dialog of live TV', () => {
       new File([new Uint8Array(51 * 1024 * 1024 + 1)], 'gross.m3u'),
     );
     expect(within(dialog).getByText('Die Datei ist grösser als 50 MB.')).toBeVisible();
-    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen und auswählen' }));
     expect(
       fetchMock.mock.calls.some(([request]) => request.url.endsWith('/admin/live/sources/file')),
     ).toBe(false);

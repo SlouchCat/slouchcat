@@ -6,7 +6,7 @@ import { fieldMessage, formErrors } from '@/api/errors';
 import { isApiError } from '@/api/client';
 import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
-import { Notice, SelectField, Text } from '@/ui';
+import { Notice, SelectField, Text, VisuallyHidden } from '@/ui';
 import {
   afterRender,
   AriaButton,
@@ -244,8 +244,9 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const current = !file && probe?.address === typed ? probe : null;
   const recognised = current?.state === 'done' ? current.result : undefined;
   // What the source holds decides the take choice: a list or a login offers it. The check counts
-  // the channels of an address; a file or the three login fields have no count before «Hinzufügen»,
-  // so nothing is preselected there and the reader chooses.
+  // the channels of an address; a file, a login or the three login fields have no count before
+  // «Hinzufügen», so «Auswählen …» is preselected there as from TAKE_CHOOSE_FROM channels: a hasty
+  // «Hinzufügen» never takes a big list whole. «Alles übernehmen» only for a counted small list.
   const offersTake =
     !source &&
     (Boolean(file) ||
@@ -254,10 +255,10 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
       recognised?.kind === 'list' ||
       recognised?.kind === 'xtream');
   const count = recognised?.kind === 'list' ? recognised.channels : undefined;
-  const preset = count === undefined ? null : count >= TAKE_CHOOSE_FROM ? 'choose' : 'all';
+  const preset = count !== undefined && count < TAKE_CHOOSE_FROM ? 'all' : 'choose';
   // A choice belongs to the checked address it was made for: the answer of a check for another
-  // address forgets it, so a newly checked big list gets its preselection again. A file or a
-  // login has no count and no preselection; their choice stays while they are typed or swapped.
+  // address forgets it, so a newly checked list gets its preselection again. A file or a login
+  // has no count; a choice made for them stays while they are typed or swapped.
   const checked = current?.state === 'done' ? current.address : null;
   const [takeChoiceFor, setTakeChoiceFor] = useState(checked);
   if (checked !== null && takeChoiceFor !== checked) {
@@ -498,7 +499,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
         <TextField
           name="name"
           label={t('admin.tv.dialog.name')}
-          description={t('admin.tv.dialog.nameHelp')}
+          description={t('admin.tv.sourceForm.nameHelp')}
           value={name}
           onChange={change(setName)}
           isRequired
@@ -598,6 +599,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
           </div>
         )}
         <div aria-live="polite">
+          {save.isPending && <VisuallyHidden>{t('admin.tv.dialog.saving')}</VisuallyHidden>}
           {verdict && (
             <Notice tone={verdict.tone} live={false}>
               {verdict.text}
@@ -648,8 +650,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
               setTakeChoice(value === 'choose' ? 'choose' : 'all');
               setTakeMissing(false);
             }}
-            isRequired={preset === null}
-            errorMessage={takeMissing && !take ? t('errors.field.required') : undefined}
+            errorMessage={takeMissing && !take ? t('admin.tv.sourceForm.take.missing') : undefined}
             description={
               count === undefined
                 ? t('admin.tv.sourceForm.take.unknownCount')
@@ -767,12 +768,11 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
           <AriaButton variant="ghost" onPress={onClose}>
             {t('common.cancel')}
           </AriaButton>
-          <AriaButton
-            type="submit"
-            variant="primary"
-            icon={source ? undefined : 'plus'}
-            isPending={save.isPending}
-          >
+          {/* No `isPending`: react-aria would announce the button by its id, and the button is gone
+              with the form a moment later (the step «ist hinzugefügt», a closed dialog), which
+              leaves an image without a name in the announcer (axe role-img-alt). The label
+              changes, the live region above says it, and onSubmit takes no second press. */}
+          <AriaButton type="submit" variant="primary" icon={source ? undefined : 'plus'}>
             {save.isPending
               ? t('admin.tv.dialog.saving')
               : take === 'choose'
