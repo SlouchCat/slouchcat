@@ -393,7 +393,8 @@ type listQuery struct{ inc, exc []string }
 
 func parseListQuery(q string) listQuery {
 	var out listQuery
-	for _, w := range strings.Fields(strings.ToLower(q)) {
+	words := strings.Fields(strings.ToLower(q))
+	for _, w := range words[:min(len(words), model.LiveSearchMaxWords)] { // validated before; a bound all the same
 		switch {
 		case strings.HasPrefix(w, "-") && len(w) > 1:
 			out.exc = append(out.exc, w[1:])
@@ -591,9 +592,19 @@ func (d *draft) scan(f *entryFilter, counts *[facetCount]map[string]int, visit f
 // validQualities are the qualities derive.go stores.
 var validQualities = map[string]bool{"": true, "4K": true, "FHD": true, "HD": true, "SD": true, "HEVC": true}
 
-// validateFilter adds the problems of a filter to verr on field.
+// validateFilter adds the problems of a filter to verr: on field, or on q for the search text of the
+// filter of a request (field filter).
 func validateFilter(verr *model.ValidationError, field string, f model.LiveChannelFilter) *model.ValidationError {
-	bad := len(f.SourceGroupIDs) > listIDsMax || len(f.Prefixes) > listIDsMax || len(f.Marks) > 3
+	if !model.LiveSearchValid(f.Q) {
+		qField := field
+		if field == "filter" {
+			qField = "q"
+		}
+		verr = verr.Add(qField, "invalid_value")
+	}
+	bad := len(f.SourceGroupIDs) > model.LiveFilterValuesMax || len(f.Prefixes) > model.LiveFilterValuesMax ||
+		len(f.Qualities) > len(validQualities) || len(f.Marks) > 3 || len(f.Backup) > 2 || len(f.New) > 2 ||
+		len(f.Changed) > 2 || len(f.SourceLogo) > 2 || len(f.TvgID) > 2
 	for _, q := range f.Qualities {
 		bad = bad || !validQualities[q]
 	}
@@ -609,7 +620,7 @@ func validateFilter(verr *model.ValidationError, field string, f model.LiveChann
 func validGroupFilter(f model.LiveListGroupFilter) bool {
 	switch f.Show {
 	case "", model.LiveShowAll, model.LiveShowOffered, model.LiveShowNew:
-		return len(f.Prefixes) <= listIDsMax
+		return len(f.Prefixes) <= model.LiveFilterValuesMax && model.LiveSearchValid(f.Q)
 	}
 	return false
 }
@@ -707,7 +718,10 @@ func (g *listGroup) suggestion(byName map[string]int64, names map[int64]string) 
 // filter, offset, limit).
 func (s *Service) ListSourceGroups(ctx context.Context, sourceID int64, in model.LiveListGroupQuery) (model.LiveListGroupPage, error) {
 	verr := validateSteps(nil, in.Steps)
-	if !validGroupFilter(in.Filter) {
+	switch {
+	case !model.LiveSearchValid(in.Filter.Q):
+		verr = verr.Add("q", "invalid_value")
+	case !validGroupFilter(in.Filter):
 		verr = verr.Add("filter", "invalid_value")
 	}
 	verr, limit := validatePage(verr, in.Offset, in.Limit)

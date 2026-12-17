@@ -2,7 +2,9 @@ package model
 
 import (
 	"errors"
+	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // The channel list of a source in the administration (concept 31 package 14, plan section 20.3.5,
@@ -19,6 +21,21 @@ var (
 	// between (409 live_list_changed); the browser fetches the preview again with the same steps.
 	ErrLiveListChanged = errors.New("live channel list changed")
 )
+
+// Bounds of a search text and of the value lists of a filter, for the channel list of a source and
+// the search of channels alike (more is 422 invalid_value on the field). They are settings, not
+// measured: a search box holds a few words, and a list of chosen values beyond a few hundred is a
+// mistake or an attack, never a choice made by hand.
+const (
+	LiveSearchMaxLen    = 200 // characters
+	LiveSearchMaxWords  = 10
+	LiveFilterValuesMax = 500
+)
+
+// LiveSearchValid reports whether a search text keeps the bounds.
+func LiveSearchValid(q string) bool {
+	return utf8.RuneCountInString(q) <= LiveSearchMaxLen && len(strings.Fields(q)) <= LiveSearchMaxWords
+}
 
 // Field code of «Nummern ab» when the last number of the new channels would lie past 99999 (422 on
 // numberFrom).

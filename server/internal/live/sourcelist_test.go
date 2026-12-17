@@ -300,6 +300,26 @@ func TestListFacetsCountWithoutOwnChoice(t *testing.T) {
 	if _, err := e.s.PreviewSourceList(t.Context(), 1, model.LiveListQuery{Filter: model.LiveChannelFilter{Qualities: []string{"8K"}}}); !errors.As(err, &verr) {
 		t.Errorf("unknown quality: %v", err)
 	}
+	// Bounds of the search text and of the value lists (model.LiveSearchMaxLen and so on).
+	for name, f := range map[string]model.LiveChannelFilter{
+		"q":       {Q: strings.Repeat("x", model.LiveSearchMaxLen+1)},
+		"q ":      {Q: strings.Repeat("a ", model.LiveSearchMaxWords+1)},
+		"filter":  {Prefixes: make([]string, model.LiveFilterValuesMax+1)},
+		"filter ": {New: []bool{true, false, true}},
+	} {
+		_, err := e.s.PreviewSourceList(t.Context(), 1, model.LiveListQuery{Filter: f})
+		if !errors.As(err, &verr) || verr.Fields[0].Field != strings.TrimSpace(name) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := e.s.PreviewSourceList(t.Context(), 1, model.LiveListQuery{Filter: model.LiveChannelFilter{
+		Q: strings.Repeat("a ", model.LiveSearchMaxWords)}}); err != nil {
+		t.Errorf("ten words: %v", err)
+	}
+	_, err := e.s.ListSourceGroups(t.Context(), 1, model.LiveListGroupQuery{Filter: model.LiveListGroupFilter{Q: strings.Repeat("x", 201)}})
+	if !errors.As(err, &verr) || verr.Fields[0].Field != "q" {
+		t.Errorf("long group search: %v", err)
+	}
 }
 
 // TestListSearchWords: several words must all match, «-word» excludes, the title of the group of the
