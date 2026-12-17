@@ -1,6 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
 import type {
   LiveListEntry,
@@ -10,6 +10,20 @@ import type {
   LiveRemovalFacts,
   LiveSource,
 } from './queries';
+
+// The most steps of a draft for one test: 200 (LIST_STEPS_MAX) presses would take seconds, the
+// refusal is the same after two.
+const limit = vi.hoisted(() => ({ steps: Number.POSITIVE_INFINITY }));
+vi.mock('./list/draft', async (original) => {
+  const actual = await original<typeof import('./list/draft')>();
+  return {
+    ...actual,
+    withStep: (...args: Parameters<typeof actual.withStep>) => {
+      const next = actual.withStep(...args);
+      return next && next.length > limit.steps ? null : next;
+    },
+  };
+});
 
 // «Senderliste» of one source (concept 31 package 14, 20.3.8): the groups with three honest states,
 // the channels of a group with its modes, the draft in the bar, and «Übernehmen …» with the group
@@ -386,6 +400,10 @@ describe('the channel list of a source', () => {
 });
 
 describe('the draft of the channel list', () => {
+  afterEach(() => {
+    limit.steps = Number.POSITIVE_INFINITY;
+  });
+
   it('asks before leaving while the draft has steps; staying keeps it, leaving drops it', async () => {
     const { routes } = server({
       'POST /admin/live/sources/4/list/apply': () =>
@@ -557,11 +575,12 @@ describe('the draft of the channel list', () => {
   });
 
   it('says where a full draft refused the step, and gives the focus back on «Schliessen»', async () => {
+    limit.steps = 2;
     await openList(server().routes);
     const user = userEvent.setup();
     const chooseAll = await screen.findByRole('button', { name: 'Alle 2 wählen' });
-    // 200 steps are the most one draft takes (LIST_STEPS_MAX).
-    for (let n = 0; n < 200; n += 1) fireEvent.click(chooseAll);
+    await user.click(chooseAll);
+    await user.click(screen.getByRole('button', { name: 'Alle 2 abwählen' }));
     chooseAll.focus();
     await user.keyboard('{Enter}');
     const groups = screen.getByRole('region', { name: 'Gruppen der Quelle' });
