@@ -7800,7 +7800,7 @@
           "no": "no",
           "state": {
             "joins": "joins",
-            "becomesException": "becomes an exception",
+            "becomesException": "new exception",
             "leaves": "leaves",
             "offered": "in the offer",
             "leftOut": "left out"
