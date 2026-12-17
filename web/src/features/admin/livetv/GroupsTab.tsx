@@ -50,7 +50,8 @@ import {
   type StatusMessage,
 } from '@/ui/aria';
 import { GroupColumns, type ColumnChoice } from './GroupColumns';
-import { DeleteGroupsDialog, GroupDialog, MoveGroupDialog, groupsFailure } from './GroupDialog';
+import { DeleteGroupsDialog, GroupDialog, MoveGroupDialog } from './GroupDialog';
+import { listErrorText } from './listErrors';
 import own from './GroupsTab.module.css';
 import styles from './LiveTv.module.css';
 import {
@@ -306,7 +307,7 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   // A refused change of a row; the server's list stands again.
   const [rowRefusal, setRowRefusal] = useState<RowRefusal | null>(null);
   const refuse = (group: LiveAdminGroup, error: unknown, max?: number) =>
-    setRowRefusal({ id: group.id, text: groupsFailure(t, error, max) });
+    setRowRefusal({ id: group.id, text: listErrorText(t, error, { notFound: 'groupGone', max }) });
 
   // The switch while its change is on its way; a refusal drops it, so the switch goes back.
   const [hiding, setHiding] = useState<ReadonlyMap<number, boolean>>(() => new Map());
@@ -399,7 +400,7 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
     onError: (error) =>
       setRefusal({
         title: t('admin.tv.channelList.bulk.refused'),
-        text: groupsFailure(t, error),
+        text: listErrorText(t, error, { notFound: 'groupGone' }),
       }),
     onSettled: () => invalidateLiveTv(queryClient),
   });

@@ -11,7 +11,6 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
 import type { AdminTvSearch } from '@/app/router';
 import { intlLocale } from '@/i18n';
@@ -88,6 +87,7 @@ import {
   type LiveChannelsUpdated,
   type LiveRemovalViewer,
 } from './queries';
+import { listErrorText } from './listErrors';
 
 /** Typing waits this long before the list follows. */
 const DEBOUNCE_MS = 300;
@@ -863,7 +863,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
       maxLength={Q_MAX_LENGTH}
       isInvalid={tooManyWords}
       validationBehavior="aria"
-      validate={() => (tooManyWords ? t('admin.tv.listErrors.filter') : null)}
+      validate={() => (tooManyWords ? t('admin.tv.filter.tooManyWords') : null)}
       autoComplete="off"
     />
   );
@@ -973,7 +973,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
             </p>
           )}
           {list.first.isError && (
-            <Notice tone="danger" title={problemMessage(t, list.first.error)} />
+            <Notice tone="danger" title={listErrorText(t, list.first.error)} />
           )}
           {list.first.isPending ? (
             <Skeleton shape="block" />

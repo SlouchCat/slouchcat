@@ -8112,7 +8112,8 @@
             "title": "Neu im Angebot seit",
             "value": "{{when}}"
           }
-        }
+        },
+        "tooManyWords": "Höchstens 10 Wörter."
       },
       "window": {
         "gapChannels_one": "{{count, number}} Sender dazwischen ist nicht geladen",
@@ -8501,7 +8502,9 @@
         "targets": "Eine gewählte Gruppe gibt es nicht mehr. Wähle die Gruppe neu.",
         "change": "Wähle genau eine Aktion für die Auswahl.",
         "groupGone": "Diese Gruppe gibt es nicht mehr. Die Liste zeigt den aktuellen Stand.",
-        "position": "Diese Stelle gibt es nicht. Wähle eine Stelle von 1 bis {{max, number}}."
+        "position": "Diese Stelle gibt es nicht. Wähle eine Stelle von 1 bis {{max, number}}.",
+        "q": "Diese Suche geht nicht: höchstens 200 Zeichen und 10 Wörter.",
+        "selection": "Die Auswahl geht nicht. Wähle neu und versuch es noch einmal."
       }
     }
   },

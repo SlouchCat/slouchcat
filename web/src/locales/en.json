@@ -8112,7 +8112,8 @@
             "title": "New in the offer since",
             "value": "{{when}}"
           }
-        }
+        },
+        "tooManyWords": "At most 10 words."
       },
       "window": {
         "gapChannels_one": "{{count, number}} channel in between is not loaded",
@@ -8501,7 +8502,9 @@
         "targets": "A chosen group no longer exists. Choose the group again.",
         "change": "Choose exactly one action for the selection.",
         "groupGone": "This group no longer exists. The list shows the current state.",
-        "position": "This place does not exist. Choose a place from 1 to {{max, number}}."
+        "position": "This place does not exist. Choose a place from 1 to {{max, number}}.",
+        "q": "This search does not work: at most 200 characters and 10 words.",
+        "selection": "This selection does not work. Choose again and try once more."
       }
     }
   },

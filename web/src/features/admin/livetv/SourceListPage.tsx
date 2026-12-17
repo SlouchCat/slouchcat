@@ -22,7 +22,7 @@ import { ApplyDialog } from './list/ApplyDialog';
 import { ChannelPane } from './list/ChannelPane';
 import { draftOf, filterActive, type EntryFilter } from './list/draft';
 import { GroupPane } from './list/GroupPane';
-import { listChanged, listErrorText } from './list/listErrors';
+import { listChanged, listErrorText } from './listErrors';
 import styles from './list/SourceList.module.css';
 import { listKey, useListDraft } from './list/useListDraft';
 import {
