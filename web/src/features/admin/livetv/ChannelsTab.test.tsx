@@ -410,6 +410,42 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
   });
 
+  it('says the lifted «all hits» also when the new filter has no hits', async () => {
+    const many = Array.from({ length: 150 }, (_, i) =>
+      channel({ id: 100 + i, name: `Kanal ${i}`, sourceName: `Kanal ${i}`, number: i + 1 }),
+    );
+    mockApi(
+      routes({
+        // «zzz» matches none of the 150 in the offer.
+        'POST /admin/live/channels/search': firstPageOnly((call) =>
+          (call.body as { filter?: LiveAdminChannelFilter }).filter?.q === 'zzz'
+            ? json({ total: many.length, matching: 0, channels: [] })
+            : searchWithin(() => many)(call),
+        ),
+      }),
+    );
+    renderApp('/admin/tv?tab=sender&q=kanal');
+    const user = userEvent.setup();
+    await screen.findByText('150 Sender');
+    // The line's status stands outside the bar before anything is lifted.
+    const lineStatus = () =>
+      [...document.querySelectorAll('p[role="status"]')].find(
+        (node) => !node.closest('[role="region"]'),
+      );
+    const before = lineStatus();
+    expect(before).toBeDefined();
+    await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
+    await user.click(await screen.findByRole('button', { name: 'Alle 150 Treffer auswählen' }));
+    // Another search with no hits: the empty state, and the line is said in the same region.
+    const search = screen.getByRole('searchbox', { name: /^Suchen/ });
+    await user.tripleClick(search);
+    await user.keyboard('zzz');
+    await screen.findByText('Kein Sender passt zu den Filtern.');
+    const line = 'Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben.';
+    expect(await screen.findByText(line)).toBe(before);
+    expect(before).toHaveAttribute('role', 'status');
+  });
+
   it('stops at the limit of single ids, says why and offers all hits', async () => {
     // The limit made small: three loaded rows go past it.
     limit.max = 2;

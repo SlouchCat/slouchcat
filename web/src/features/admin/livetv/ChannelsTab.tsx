@@ -365,6 +365,11 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
   );
 
   const allChosenLoaded = allLoadedSelected(selection, view.loadedIds);
+  // The list, not the skeleton or one of the empty states.
+  const showList =
+    !list.first.isPending &&
+    !(offered === 0 && !list.first.isError) &&
+    !(matching === 0 && isFiltered(filter));
   // The bar comes and goes above the list; what the user acts on stays where it is on the screen.
   const tabRef = useRef<HTMLDivElement>(null);
   const tableRef = useRef<HTMLDivElement>(null);
@@ -534,26 +539,31 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
                   isPending={work.isPending || view.keeping}
                 />
               )}
-              {/* The bar's line once nothing is chosen («… ist aufgehoben»): once, where the bar
-                  stood, until closed or the next change; said politely. */}
-              <div className={styles.selectionNote}>
-                <p role="status" className={styles.selectionLine}>
-                  {chosen === 0 ? view.status : undefined}
-                </p>
-                {chosen === 0 && view.status && (
-                  <AriaButton
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => {
-                      view.dismissInfo();
-                      void afterRender().then(() => focusTitleIfLost(titleRef));
-                    }}
-                  >
-                    {t('common.close')}
-                  </AriaButton>
-                )}
-              </div>
-              <VisuallyHidden role="status">{pressedText}</VisuallyHidden>
+            </>
+          )}
+          {/* The bar's line once nothing is chosen («… ist aufgehoben»): once, where the bar
+              stood, until closed or the next change; said politely. Outside the branches, so it
+              stays in place (and is said) when the new filter has no hits or loads anew. */}
+          <div className={styles.selectionNote}>
+            <p role="status" className={styles.selectionLine}>
+              {chosen === 0 ? view.status : undefined}
+            </p>
+            {chosen === 0 && view.status && (
+              <AriaButton
+                variant="ghost"
+                size="sm"
+                onPress={() => {
+                  view.dismissInfo();
+                  void afterRender().then(() => focusTitleIfLost(titleRef));
+                }}
+              >
+                {t('common.close')}
+              </AriaButton>
+            )}
+          </div>
+          <VisuallyHidden role="status">{pressedText}</VisuallyHidden>
+          {showList && (
+            <>
               <div
                 ref={tableRef}
                 onKeyDownCapture={onTableKey}
