@@ -308,9 +308,6 @@ export function useChannelBulk({
     }
   };
 
-  const numberOf = (channelName: string) =>
-    [...seen.current.values()].find((c) => c.name === channelName)?.number;
-
   return {
     dialog,
     setDialog,
@@ -324,7 +321,6 @@ export function useChannelBulk({
     doneText,
     finished,
     refresh,
-    numberOf,
     /** A bulk action or its question is on its way. */
     isPending: bulk.isPending || offCheck.isPending,
   };

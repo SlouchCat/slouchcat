@@ -15,11 +15,6 @@ import styles from './Channels.module.css';
 
 interface TakeOutDialogProps {
   target: BulkTarget;
-  /**
-   * Not read: the facts name a watched channel only by its name, which sources repeat, so the
-   * dialog shows no number. Kept until «Sender» (ChannelsTab) stops passing it.
-   */
-  numberOf?: (channelName: string) => number | undefined;
   sources: readonly LiveSource[];
   onClose: () => void;
   onDone: (result: LiveChannelsUpdated) => void;

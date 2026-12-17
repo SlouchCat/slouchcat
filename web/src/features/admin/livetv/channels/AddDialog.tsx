@@ -1,14 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { AppLink, Text } from '@/ui';
 import { AriaButton, FormDialog, TextField } from '@/ui/aria';
 import { liveOutsideQuery, type LiveSource } from '../queries';
+import { useSettledText } from '../useSettledText';
 import styles from './Channels.module.css';
-
-/** Typing waits this long before the counts follow. */
-const DEBOUNCE_MS = 300;
 
 /** Sources that bring a channel list (a single address and a programme source bring none). */
 export const hasList = (source: LiveSource) => source.kind === 'list' || source.kind === 'xtream';
@@ -28,10 +26,8 @@ export function AddDialog({ sources, onClose }: AddDialogProps) {
   const { t } = useTranslation();
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
-  useEffect(() => {
-    const timer = window.setTimeout(() => setQ(text.trim()), DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [text]);
+  // Typing waits before the counts follow.
+  useSettledText(text, (settled) => setQ(settled.trim()));
   const outside = useQuery(liveOutsideQuery(q));
   const hits = q === '' ? [] : (outside.data ?? []);
   const total = hits.reduce((sum, hit) => sum + hit.entries, 0);

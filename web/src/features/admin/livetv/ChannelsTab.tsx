@@ -52,9 +52,9 @@ import {
   type LiveOutsideCount,
 } from './queries';
 import { listErrorText } from './listErrors';
+import { useSettledText } from './useSettledText';
 
 /** Typing waits this long before the list follows. */
-const DEBOUNCE_MS = 300;
 /** The search's limits (contract: 200 characters, 10 words). */
 const Q_MAX_LENGTH = 200;
 const Q_MAX_WORDS = 10;
@@ -203,14 +203,11 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     changeFilter(() => next);
   }, [address, addressKey, changeFilter]);
 
-  useEffect(() => {
+  useSettledText(text, (settled) => {
     if (tooManyWords) return;
-    const timer = window.setTimeout(() => {
-      const q = text.trim();
-      changeFilter((previous) => (previous.q === q ? previous : { ...previous, q }));
-    }, DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [changeFilter, text, tooManyWords]);
+    const q = settled.trim();
+    changeFilter((previous) => (previous.q === q ? previous : { ...previous, q }));
+  });
 
   const [editing, setEditing] = useState<LiveAdminChannel | null>(null);
   const [adding, setAdding] = useState(false);
@@ -225,7 +222,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     slots: list.slots,
     clearSelection: view.clear,
   });
-  const { dialog, setDialog, finished, doneText, refresh, numberOf } = work;
+  const { dialog, setDialog, finished, doneText, refresh } = work;
 
   // Shift+Space in a row: the range from the last chosen row (Shift with a click: markShift).
   const onTableKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -587,7 +584,6 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
       {dialog?.kind === 'takeOut' && (
         <TakeOutDialog
           target={dialog.target}
-          numberOf={numberOf}
           sources={sourceList}
           onClose={() => setDialog(null)}
           onDone={(result) => finished(doneText('takeOut', result))}
@@ -599,7 +595,6 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
           {...(dialog.name !== undefined ? { name: dialog.name } : {})}
           watching={dialog.watching}
           watchingCount={dialog.watchingCount}
-          numberOf={numberOf}
           sources={sourceList}
           onClose={() => setDialog(null)}
           onDone={(result) => {
