@@ -373,13 +373,13 @@ test('the selection across a filter change: what still matches stays, «all hits
     for (let i = 1; i < 10; i += 1) await page.keyboard.press('ArrowDown');
     await expectFocusOn(page, box('010 HD'));
     await page.keyboard.press('Space');
-    await expect(bar.getByText('2 ausgewählt')).toBeVisible();
+    await expect(bar.getByText('2 ausgewählt', { exact: true })).toBeVisible();
     await flipFacetValue(page, quality, /^HD\b/);
     await expect(page.getByText('30 Sender', { exact: true })).toBeVisible();
     await expect(status).toHaveText(
       '1 ausgewählter Sender passt nicht zum neuen Filter und ist abgewählt; 1 bleibt ausgewählt.',
     );
-    await expect(bar.getByText('1 ausgewählt')).toBeVisible();
+    await expect(bar.getByText('1 ausgewählt', { exact: true })).toBeVisible();
     await expect(box('010 HD')).toBeChecked();
 
     // «Auswahl aufheben», the filter off again: nothing chosen, nothing said.
@@ -401,11 +401,11 @@ test('the selection across a filter change: what still matches stays, «all hits
     await page.keyboard.press('Space');
     await tabTo(page, bar.getByRole('button', { name: `Alle ${BIG_COUNT} Treffer auswählen` }), 6);
     await page.keyboard.press('Enter');
-    await expect(bar.getByText(`${BIG_COUNT} ausgewählt`)).toBeVisible();
+    await expect(bar.getByText(`${BIG_COUNT} ausgewählt`, { exact: true })).toBeVisible();
     await toBox(page, table, 20);
     await expectFocusOn(page, box('020 HD'));
     await page.keyboard.press('Space');
-    await expect(bar.getByText(`${BIG_COUNT - 1} ausgewählt`)).toBeVisible();
+    await expect(bar.getByText(`${BIG_COUNT - 1} ausgewählt`, { exact: true })).toBeVisible();
 
     // A narrowing filter keeps «all hits» with the exception: 30 hits without 020 HD are 29.
     await flipFacetValue(page, quality, /^HD\b/);
@@ -413,7 +413,7 @@ test('the selection across a filter change: what still matches stays, «all hits
     await expect(status).toHaveText(
       '270 ausgewählte Sender passen nicht zum neuen Filter und sind abgewählt; 29 bleiben ausgewählt.',
     );
-    await expect(bar.getByText('29 ausgewählt')).toBeVisible();
+    await expect(bar.getByText('29 ausgewählt', { exact: true })).toBeVisible();
     await expect(bar.getByText('Alle Treffer dieses Filters, ohne 1 abgewählten.')).toBeVisible();
     await expect(box('020 HD')).not.toBeChecked();
     await expect(box('030 HD')).toBeChecked();
@@ -426,7 +426,7 @@ test('the selection across a filter change: what still matches stays, «all hits
     await expect(status).toHaveText(
       'Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben.',
     );
-    await expect(bar.getByText('0 ausgewählt')).toBeVisible();
+    await expect(bar.getByText('0 ausgewählt', { exact: true })).toBeVisible();
     await expect(box('001')).not.toBeChecked();
     await expect(page.locator('#content')).not.toContainText('{{');
 
