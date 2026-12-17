@@ -81,7 +81,12 @@ function LiveTvContent() {
       <Tabs
         label={t('admin.tv.tabs.label')}
         selectedKey={tab}
-        onSelectionChange={selectTab}
+        onSelectionChange={(key) => {
+          // «Sender» and «Gruppen» say what was done at the bottom, in the bar's place; a line of
+          // another tab would stand stale above their tabs (nothing there replaces it any more).
+          if (key === 'sender' || key === 'gruppen') setMessage(null);
+          selectTab(key);
+        }}
         tabs={[
           {
             id: 'uebersicht',
