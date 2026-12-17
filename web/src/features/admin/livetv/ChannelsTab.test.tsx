@@ -768,6 +768,28 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     expect(within(dialog).getByRole('textbox', { name: /^Nummer/ })).toBeEnabled();
   });
 
+  it('keeps the known groups and the picker when only a reload of the groups fails', async () => {
+    let failing = false;
+    mockApi(
+      routes({
+        'GET /admin/live/groups': () => (failing ? problem(500, 'internal') : json({ groups })),
+      }),
+    );
+    const { queryClient } = renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
+    expect(await within(dialog).findByRole('group', { name: /^Gruppen/ })).toBeVisible();
+    // A reload in the background fails while the dialog is open (review 4, L-3).
+    failing = true;
+    await act(() => queryClient.refetchQueries());
+    expect(
+      await within(dialog).findByText('Etwas ist schiefgelaufen. Versuche es erneut.'),
+    ).toBeVisible();
+    expect(within(dialog).getByRole('group', { name: /^Gruppen/ })).toBeVisible();
+    expect(within(dialog).getByRole('combobox', { name: 'Gruppe hinzufügen' })).toBeVisible();
+  });
+
   it('takes a typed name once, without regard to case', async () => {
     mockApi(routes());
     renderApp('/admin/tv?tab=sender');
