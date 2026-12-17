@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { adminArea, adminEntry } from './admin';
 import { CSRF } from './catalog';
 import { expect, test } from './fixtures';
 import {
@@ -86,6 +87,57 @@ async function toBox(page: Page, table: Locator, row: number): Promise<void> {
   for (let i = 1; i < row; i += 1) await page.keyboard.press('ArrowDown');
 }
 
+/**
+ * From the administration's overview through the sidebar's tree to «Fernsehen» by arrows, then by
+ * → along its tabs to `tab` (`steps` to the right of «Übersicht»). One `goto` only: a second one
+ * right after the first is aborted by Firefox under load (NS_BINDING_ABORTED).
+ */
+async function openTv(page: Page, tab?: { name: string; steps: number }): Promise<void> {
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { level: 1, name: 'Alles im Blick' })).toBeVisible();
+  await resetFocus(page);
+  await tabTo(page, adminEntry(page, 'Übersicht'));
+  await page.keyboard.press('ArrowDown');
+  const media = adminArea(page, 'Medien');
+  await expectFocusOn(page, media);
+  if ((await media.getAttribute('aria-expanded')) !== 'true') await page.keyboard.press('Enter');
+  await expect(media).toHaveAttribute('aria-expanded', 'true');
+  const entry = adminEntry(page, 'Fernsehen');
+  for (let presses = 0; presses < 15; presses += 1) {
+    if (await entry.evaluate((element) => element === document.activeElement)) break;
+    await page.keyboard.press('ArrowDown');
+  }
+  await expectFocusOn(page, entry);
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/admin\/tv$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
+  if (!tab) return;
+  await resetFocus(page);
+  await tabTo(page, page.getByRole('tab', { name: 'Übersicht' }), 30);
+  for (let i = 0; i < tab.steps; i += 1) await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: tab.name })).toHaveAttribute('aria-selected', 'true');
+}
+
+/**
+ * Chooses or clears a value of a facet by keyboard: «Filter» opens the column (folded at 1280 px),
+ * Enter opens the facet, Space flips the value.
+ */
+async function flipFacetValue(page: Page, facet: string, value: RegExp): Promise<void> {
+  const toggle = page.getByRole('button', { name: 'Filter', exact: true });
+  await resetFocus(page);
+  await tabTo(page, toggle, 40);
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await page.keyboard.press('Enter');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const head = page
+    .getByRole('button', { name: new RegExp(`^${facet}`) })
+    .and(page.locator('[aria-expanded]'));
+  await tabTo(page, head, 30);
+  if ((await head.getAttribute('aria-expanded')) !== 'true') await page.keyboard.press('Enter');
+  const box = page.getByRole('group', { name: facet }).getByRole('checkbox', { name: value });
+  await tabTo(page, box, 12);
+  await page.keyboard.press('Space');
+}
+
 test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by keyboard @keyboard', async ({
   page,
   owner,
@@ -93,9 +145,7 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
   await removeSources(owner);
   try {
     await addOfferListFile(owner, BIG, BIG_COUNT);
-    await page.goto('/admin');
-    await page.goto('/admin/tv');
-    await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
+    await openTv(page);
 
     // The tabs by arrows: Tab reaches the selected one («Übersicht»), → → selects «Sender».
     const overview = page.getByRole('tab', { name: 'Übersicht' });
@@ -299,6 +349,94 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
   }
 });
 
+test('the selection across a filter change: what still matches stays, «all hits» narrows or is lifted @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addOfferListFile(owner, BIG, BIG_COUNT);
+    await openTv(page, { name: 'Sender', steps: 2 });
+    const table = page.getByRole('table', { name: 'Sender im Angebot' });
+    const box = (n: string) => table.getByRole('checkbox', { name: `E2E Kanal ${n} auswählen` });
+    const bar = page.getByRole('region', { name: 'Aktionen für die Auswahl' });
+    // The bar's line after a filter change, said politely.
+    const status = bar.getByRole('status');
+    const quality = 'Qualität im Namen';
+    await expect(page.getByText(`${BIG_COUNT} Sender`, { exact: true })).toBeVisible();
+
+    // Chosen one by one: 001 and 010 HD. The quality «HD» keeps 010 HD and drops 001; the page
+    // asked the server for exactly these two in the list's own request.
+    await toBox(page, table, 1);
+    await expectFocusOn(page, box('001'));
+    await page.keyboard.press('Space');
+    for (let i = 1; i < 10; i += 1) await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, box('010 HD'));
+    await page.keyboard.press('Space');
+    await expect(bar.getByText('2 ausgewählt')).toBeVisible();
+    await flipFacetValue(page, quality, /^HD\b/);
+    await expect(page.getByText('30 Sender', { exact: true })).toBeVisible();
+    await expect(status).toHaveText(
+      '1 ausgewählter Sender passt nicht zum neuen Filter und ist abgewählt; 1 bleibt ausgewählt.',
+    );
+    await expect(bar.getByText('1 ausgewählt')).toBeVisible();
+    await expect(box('010 HD')).toBeChecked();
+
+    // «Auswahl aufheben», the filter off again: nothing chosen, nothing said.
+    const clear = bar.getByRole('button', { name: 'Auswahl aufheben' });
+    await resetFocus(page);
+    await tabTo(page, clear, 80);
+    await page.keyboard.press('Enter');
+    await expect(bar).toHaveCount(0);
+    const chip = page.getByRole('button', { name: `Filter ${quality}: HD entfernen` });
+    await resetFocus(page);
+    await tabTo(page, chip, 80);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(`${BIG_COUNT} Sender`, { exact: true })).toBeVisible();
+
+    // «Alle 300 Treffer auswählen», 020 HD taken out by hand: 299 chosen.
+    const head = page.getByRole('checkbox', { name: 'Geladene auswählen' });
+    await resetFocus(page);
+    await tabTo(page, head, 90);
+    await page.keyboard.press('Space');
+    await tabTo(page, bar.getByRole('button', { name: `Alle ${BIG_COUNT} Treffer auswählen` }), 6);
+    await page.keyboard.press('Enter');
+    await expect(bar.getByText(`${BIG_COUNT} ausgewählt`)).toBeVisible();
+    await toBox(page, table, 20);
+    await expectFocusOn(page, box('020 HD'));
+    await page.keyboard.press('Space');
+    await expect(bar.getByText(`${BIG_COUNT - 1} ausgewählt`)).toBeVisible();
+
+    // A narrowing filter keeps «all hits» with the exception: 30 hits without 020 HD are 29.
+    await flipFacetValue(page, quality, /^HD\b/);
+    await expect(page.getByText('30 Sender', { exact: true })).toBeVisible();
+    await expect(status).toHaveText(
+      '270 ausgewählte Sender passen nicht zum neuen Filter und sind abgewählt; 29 bleiben ausgewählt.',
+    );
+    await expect(bar.getByText('29 ausgewählt')).toBeVisible();
+    await expect(bar.getByText('Alle Treffer dieses Filters, ohne 1 abgewählten.')).toBeVisible();
+    await expect(box('020 HD')).not.toBeChecked();
+    await expect(box('030 HD')).toBeChecked();
+
+    // A widening change: the old hits cannot be named any more, so the selection is lifted.
+    await resetFocus(page);
+    await tabTo(page, chip, 80);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(`${BIG_COUNT} Sender`, { exact: true })).toBeVisible();
+    await expect(status).toHaveText(
+      'Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben.',
+    );
+    await expect(bar.getByText('0 ausgewählt')).toBeVisible();
+    await expect(box('001')).not.toBeChecked();
+    await expect(page.locator('#content')).not.toContainText('{{');
+
+    await resetFocus(page);
+    await expectNoFocusTrap(page);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
 test('the reception settings: slots, «Schnelles Zappen» and run-on by keyboard @keyboard', async ({
   page,
   owner,
@@ -309,10 +447,8 @@ test('the reception settings: slots, «Schnelles Zappen» and run-on by keyboard
   const settings = (await before.json()) as Settings;
   try {
     await addListFile(owner, SOURCE);
-    await page.goto('/admin');
-    await page.goto('/admin/tv?tab=sender');
+    await openTv(page, { name: 'Sender', steps: 2 });
     const channels = page.getByRole('tab', { name: 'Sender' });
-    await expect(channels).toHaveAttribute('aria-selected', 'true');
 
     // «Einstellungen» by →: the run-on, saved with «Speichern».
     await resetFocus(page);
@@ -393,8 +529,7 @@ test('the pause settings: fold, fields, refusal at the field and saving by keybo
   expect(settings.pauseStore.dir).toMatch(/[/\\]cache[/\\]live-pause$/);
   expect(settings.pauseStore).toMatchObject({ state: 'ok', active: 0 });
   try {
-    await page.goto('/admin');
-    await page.goto('/admin/tv?tab=einstellungen');
+    await openTv(page, { name: 'Einstellungen', steps: 5 });
     const band = page.getByRole('button', { name: 'Pause', exact: true });
     await expect(band).toHaveAccessibleDescription('In Ordnung');
     await resetFocus(page);
