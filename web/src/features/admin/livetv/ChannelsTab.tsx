@@ -958,6 +958,8 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
                 <SelectCheck
                   label={t('admin.tv.channels.selectAll')}
                   isSelected={allChosenLoaded}
+                  // Mixed: some chosen, but not every loaded row.
+                  isIndeterminate={!allChosenLoaded && chosen > 0}
                   onChange={(on) => {
                     setInfo(undefined);
                     setSelection((previous) =>
