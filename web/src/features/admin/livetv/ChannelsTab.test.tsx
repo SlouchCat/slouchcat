@@ -153,16 +153,36 @@ vi.mock('@/lib/selection', async (importOriginal) => {
   };
 });
 
+// The search asks at once instead of after its quiet time (SEARCH_SETTLE_MS of real time per
+// search): what the quiet time does is the test of useSettledText.
+vi.mock('./useSettledText', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./useSettledText')>();
+  return {
+    ...original,
+    useSettledText: (text: string, onSettled: (text: string) => void) =>
+      original.useSettledText(text, onSettled, 0),
+  };
+});
+
 // The window and its rows have a size (jsdom has none): the list draws a window of rows as in a
 // browser, not every place up to the last (test/virtual.ts).
-let layout: ReturnType<typeof virtualRows>;
 beforeEach(() => {
-  layout = virtualRows();
+  virtualRows({ viewport: { width: 1280, height: 600 } });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+/**
+ * Types `text` into the search field (or `field`) without a pause between the keys, as a fast
+ * typist: with the quiet time at 0 only the whole text is searched, not each letter.
+ */
+async function search(text: string, field?: HTMLElement) {
+  await userEvent
+    .setup({ delay: null })
+    .type(field ?? screen.getByRole('searchbox', { name: /^Suchen/ }), text);
+}
 
 describe('admin live TV «Sender» (concept 31 package 14)', () => {
   it('lists the offer with the hit count, marks, groups and switches', async () => {
@@ -338,7 +358,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('checkbox', { name: 'Zwei auswählen' }));
     await user.click(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' }));
-    await user.type(screen.getByRole('searchbox', { name: /^Suchen/ }), 'hd');
+    await search('hd');
     const line =
       '1 ausgewählter Sender passt nicht zum neuen Filter und ist abgewählt; 1 bleibt ausgewählt.';
     expect(await screen.findByText(line)).toBeVisible();
@@ -380,14 +400,12 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await screen.findByText(`${MANY} Sender`);
     await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
     await user.click(await screen.findByRole('button', { name: `Alle ${MANY} Treffer auswählen` }));
-    // Two taken out by hand: «Kanal 98 HD» (still a hit after the search) and «Kanal 99» (not),
-    // down the list where the reader scrolls to them.
-    act(() => layout.scroll(98 * layout.rowHeight - 200));
-    await user.click(await screen.findByRole('checkbox', { name: 'Kanal 98 HD auswählen' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Kanal 99 auswählen' }));
+    // Two taken out by hand: «Kanal 8 HD» (still a hit after the search) and «Kanal 9» (not).
+    await user.click(within(rowOf('Kanal 8 HD')).getByRole('checkbox'));
+    await user.click(within(rowOf('Kanal 9')).getByRole('checkbox'));
     const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
     expect(within(bar).getByText('188 ausgewählt')).toBeVisible();
-    await user.type(screen.getByRole('searchbox', { name: /^Suchen/ }), 'hd');
+    await search('hd');
     // 19 hits without the one exception that is still a hit: 18; 188 - 18 fell out.
     expect(
       await within(bar).findByText(
@@ -399,7 +417,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await user.click(within(bar).getByRole('button', { name: 'Bereithalten' }));
     await screen.findByText('18 Sender werden bereitgehalten.');
     expect(patches(calls)).toEqual([
-      { selection: { filter: { q: 'hd' }, exceptIds: [198], expected: 18 }, keepWarm: true },
+      { selection: { filter: { q: 'hd' }, exceptIds: [108], expected: 18 }, keepWarm: true },
     ]);
   });
 
@@ -462,9 +480,9 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
     await user.click(await screen.findByRole('button', { name: `Alle ${MANY} Treffer auswählen` }));
     // Another search with no hits: the empty state, and the line is said in the same region.
-    const search = screen.getByRole('searchbox', { name: /^Suchen/ });
-    await user.tripleClick(search);
-    await user.keyboard('zzz');
+    const field = screen.getByRole('searchbox', { name: /^Suchen/ });
+    await user.tripleClick(field);
+    await userEvent.setup({ delay: null }).keyboard('zzz');
     await screen.findByText('Kein Sender passt zu den Filtern.');
     const line = 'Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben.';
     expect((await screen.findByText(line)).closest('p')).toBe(before);
@@ -536,7 +554,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
     await screen.findByRole('table', { name: 'Sender im Angebot' });
-    await user.type(screen.getByRole('searchbox', { name: /^Suchen/ }), 'zwei');
+    await search('zwei');
     const head = screen
       .getAllByRole('button', { name: /^Zustand/ })
       .find((button) => button.hasAttribute('aria-expanded'))!;
@@ -583,7 +601,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
       ).toBe(true),
     );
     const steps = history.length;
-    await user.type(screen.getByRole('searchbox', { name: /^Suchen/ }), 'zwei');
+    await search('zwei');
     await waitFor(() =>
       expect(router.state.location.search).toEqual({ tab: 'sender', epg: 'stale', q: 'zwei' }),
     );
@@ -650,7 +668,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
-    await user.type(await screen.findByRole('searchbox', { name: /^Suchen/ }), 'zwei');
+    await search('zwei', await screen.findByRole('searchbox', { name: /^Suchen/ }));
     const link = await screen.findByRole('link', {
       name: '4 Sender mit «zwei» bei «Anbieter Süd»',
     });
@@ -1230,7 +1248,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     expect(
       within(dialog).getByRole('link', { name: 'Senderliste öffnen: Anbieter Nord' }),
     ).toHaveAttribute('href', '/admin/tv/sources/1');
-    await user.type(within(dialog).getByRole('searchbox', { name: 'Sender suchen' }), 'kino');
+    await search('kino', within(dialog).getByRole('searchbox', { name: 'Sender suchen' }));
     expect(await within(dialog).findByText('7 Treffer ausserhalb des Angebots')).toBeVisible();
     expect(within(dialog).getByRole('link', { name: 'Dort suchen: Anbieter Süd' })).toHaveAttribute(
       'href',
