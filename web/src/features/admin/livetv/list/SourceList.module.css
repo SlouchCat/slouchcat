@@ -538,3 +538,16 @@
     min-height: var(--sc-size-control-height);
   }
 }
+
+/* Below 768 px the table lays out from its content: a long state («wird Ausnahme») wraps and a
+   name asks for no width of its own (it takes what is left and ends with an ellipsis) instead of
+   widening the pane past its frame (QA D7). */
+@media (width < 768px) {
+  .state {
+    white-space: normal;
+  }
+
+  .entryName {
+    contain: inline-size;
+  }
+}

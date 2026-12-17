@@ -346,6 +346,20 @@ test('choose a group of a big source, make an exception and take it by keyboard 
         .toEqual([0, 0]);
       expect(await offered.evaluate((state) => state.getClientRects().length), `${width}`).toBe(1);
     }
+    // At 390 the channels are a step of their own: no sideways scroll either, a long state wraps
+    // and a long name ends with an ellipsis below 768 px (QA D7: «wird Ausnahme» 330/357).
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(offered).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          [...document.querySelectorAll('table')].map((table) => {
+            const frame = table.parentElement;
+            return frame ? frame.scrollWidth - frame.clientWidth : -1;
+          }),
+        ),
+      )
+      .toEqual([0, 0]);
     await page.setViewportSize({ width: 1440, height: 900 });
     // The focus lands on the title of «Unterwegs» while the strip stands, else on the list's
     // title (the strip leaves once nothing was seen under way).
