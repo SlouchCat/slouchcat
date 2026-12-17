@@ -1,13 +1,21 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
-import { formErrors } from '@/api/errors';
+import { formErrors, problemMessage } from '@/api/errors';
 import { Notice } from '@/ui';
 import { Text } from '@/ui';
-import { AriaButton, CheckboxGroup, Form, FormDialog, TextField } from '@/ui/aria';
-import styles from './LiveTv.module.css';
 import {
+  AriaButton,
+  CheckboxGroup,
+  Form,
+  FormDialog,
+  TextField,
+  type StatusMessage,
+} from '@/ui/aria';
+import styles from './channels/Channels.module.css';
+import {
+  checkLiveChannel,
   updateLiveChannel,
   type LiveAdminChannel,
   type LiveAdminGroup,
@@ -21,7 +29,11 @@ interface ChannelDialogProps {
   channel: LiveAdminChannel;
   /** Every group, in the order of the administration. */
   groups: readonly LiveAdminGroup[];
+  /** The name of the channel's source (the facts at the top). */
+  sourceName: string;
   onClose: () => void;
+  /** The page's status line («Sender prüfen»). */
+  onMessage: (text: ReactNode, tone?: StatusMessage['tone']) => void;
   /** The channel as the server stored it. */
   onSaved: (channel: LiveAdminChannel) => void;
 }
@@ -31,8 +43,17 @@ interface ChannelDialogProps {
  * the source), the number (unique over every source; the server refuses a taken one at the field)
  * and the groups (none, one or several; package 10). The own settings hang on the channel's stable key and survive every
  * sync. A channel whose groups are all hidden says so (package 12): it is off until one is shown.
+ * At the top the facts from the source (package 14, the mockup's dialog «channel»): its source,
+ * its name there and «Gruppe der Quelle … (gewählt)»; «Sender prüfen» receives it once (5.6).
  */
-export function ChannelDialog({ channel, groups, onClose, onSaved }: ChannelDialogProps) {
+export function ChannelDialog({
+  channel,
+  groups,
+  sourceName,
+  onClose,
+  onMessage,
+  onSaved,
+}: ChannelDialogProps) {
   const { t } = useTranslation();
   const [name, setName] = useState(channel.ownName ?? '');
   const [number, setNumber] = useState(String(channel.number));
@@ -48,6 +69,11 @@ export function ChannelDialog({ channel, groups, onClose, onSaved }: ChannelDial
       return updateLiveChannel(channel.id, body);
     },
     onSuccess: onSaved,
+  });
+  const check = useMutation({
+    mutationFn: () => checkLiveChannel(channel.id),
+    onSuccess: (result) =>
+      onMessage(t(`admin.tv.channels.check.${result.state}`, { name: channel.name })),
   });
   const errors = save.error ? formErrors(t, save.error) : null;
   // A number another channel has: the contract's `number_taken`, or the field code `taken` of a
@@ -85,6 +111,21 @@ export function ChannelDialog({ channel, groups, onClose, onSaved }: ChannelDial
     >
       <Form className={styles.form} onSubmit={onSubmit} validationErrors={fields}>
         {errors?.form && <Notice tone="danger">{errors.form}</Notice>}
+        <dl className={styles.dialogFacts}>
+          <dt>{t('admin.tv.channels.source')}</dt>
+          <dd>{sourceName}</dd>
+          <dt>{t('admin.tv.channelList.channelDialog.sourceName')}</dt>
+          <dd>{channel.sourceName}</dd>
+          {channel.sourceGroupTitle && (
+            <>
+              <dt>{t('admin.tv.filter.facets.sourceGroup.title')}</dt>
+              <dd>
+                {channel.sourceGroupTitle}
+                {channel.sourceGroupChosen && ` ${t('admin.tv.channelList.channelDialog.chosen')}`}
+              </dd>
+            </>
+          )}
+        </dl>
         <TextField
           name="name"
           label={t('admin.tv.channels.dialog.name')}
@@ -119,13 +160,25 @@ export function ChannelDialog({ channel, groups, onClose, onSaved }: ChannelDial
           <CheckboxGroup
             name="groupIds"
             label={t('admin.tv.channels.dialog.groups')}
-            description={t('admin.tv.channels.dialog.groupsHelp')}
+            description={
+              groupIds.length === 0
+                ? `${t('admin.tv.channels.dialog.groupsHelp')} ${t('admin.tv.channelList.channelDialog.noGroup')}`
+                : t('admin.tv.channels.dialog.groupsHelp')
+            }
             options={groups.map((group) => ({ value: String(group.id), label: group.name }))}
             value={groupIds}
             onChange={change(setGroupIds)}
           />
         )}
+        {check.error && <Notice tone="warning" title={problemMessage(t, check.error)} />}
         <div className={styles.dialogActions}>
+          <AriaButton
+            variant="secondary"
+            isPending={check.isPending}
+            onPress={() => check.mutate()}
+          >
+            {t('admin.tv.channelList.channelDialog.check')}
+          </AriaButton>
           <AriaButton variant="ghost" onPress={onClose}>
             {t('common.cancel')}
           </AriaButton>

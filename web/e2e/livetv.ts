@@ -382,3 +382,51 @@ export async function addBigListFile(owner: APIRequestContext, name: string): Pr
   return ((await response.json()) as { id: number }).id;
 }
 // End of package 14.5.
+
+// --- Package 14.6 «Sender» (appended): a list of several hundred invented channels ---
+
+/** The groups of offerList, in turn. */
+export const OFFER_GROUPS = ['E2E Gruppe A', 'E2E Gruppe B', 'E2E Gruppe C'] as const;
+
+/**
+ * A list file with `count` invented channels «E2E Kanal 001» … under `.example` addresses,
+ * numbered from 2001, in OFFER_GROUPS in turn; every tenth one carries « HD» (quality facet).
+ */
+export function offerList(count: number): string {
+  const lines = ['#EXTM3U'];
+  for (let i = 1; i <= count; i += 1) {
+    const n = String(i).padStart(3, '0');
+    const group = OFFER_GROUPS[(i - 1) % OFFER_GROUPS.length];
+    const name = `E2E Kanal ${n}${i % 10 === 0 ? ' HD' : ''}`;
+    lines.push(
+      `#EXTINF:-1 tvg-id="e2e.kanal${n}" tvg-chno="${2000 + i}" group-title="${group}",${name}`,
+      `https://viele.example/${n}.ts`,
+    );
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+/** Uploads offerList(count) as a list from a file named `name`, everything in the offer. */
+export async function addOfferListFile(
+  owner: APIRequestContext,
+  name: string,
+  count: number,
+): Promise<number> {
+  const response = await owner.post('/api/v1/admin/live/sources/file', {
+    headers: CSRF,
+    multipart: {
+      name,
+      take: 'all', // before the file: the server reads the parts in order
+      file: {
+        name: 'e2e-viele.m3u',
+        mimeType: 'audio/x-mpegurl',
+        buffer: Buffer.from(offerList(count)),
+      },
+    },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  return ((await response.json()) as { id: number }).id;
+}
+
+// --- end of package 14.6 ---

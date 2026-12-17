@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test';
 import { CSRF } from './catalog';
 import { expect, test } from './fixtures';
 import {
@@ -7,20 +8,23 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
-import { addListFile, removeSources } from './livetv';
+import { addOfferListFile, addListFile, groupChannels, groupIdOf, removeSources } from './livetv';
 
-// /admin/tv «Sender» and «Einstellungen» (concept 31, 11.6 and 7.2) by keyboard (rule 8) against
-// the real administration API, without a stream (build plan B.32): a list file with three
-// channels under `.example` names comes in through the API; ←/→ move between the tabs (and the
-// address follows), the search narrows the table, Space switches a channel off, ↓ goes to the same
-// switch of the next row, «Bereithalten» of a source with one slot is refused with its reason,
-// two selected channels switch on together, a selected one goes into a group too («Zu Gruppe
-// hinzufügen …», package 10), «Bearbeiten» changes name, number and groups (Escape returns the
-// focus), and «Einstellungen» saves the source's reception slots, «Schnelles Zappen» (chosen
-// by arrow key, it survives a reload) and the run-on with one «Speichern». Visible focus, no focus
+// /admin/tv «Sender» (concept 31 package 14, 20.3.5 to 20.3.8) and «Einstellungen» (11.6, 7.2) by
+// keyboard (rule 8) against the real administration API, without a stream (build plan B.32). A
+// list file with 300 invented channels under `.example` addresses comes in through the API; the
+// page reads it in windows. ←/→ move between the tabs (the address follows); the search narrows
+// the list on the server; the list is one Tab stop in which ↑/↓, Page up/down, Home and End keep
+// the column; Space chooses a row, Shift+Space the range; Shift+Tab from the list reaches the bulk
+// bar; «Alle n Treffer auswählen» chooses beyond the loaded rows; a refused action of the bar
+// stands in the bar, one of a row under the row, both until closed; dialogs close with Escape
+// onto their button; a facet narrows and its chip undoes it. «Einstellungen» saves the source's
+// reception slots, «Schnelles Zappen» and the run-on with one «Speichern». Visible focus, no focus
 // trap, Back leaves.
 
 const SOURCE = 'E2E Kanäle';
+const BIG = 'E2E Viele';
+const BIG_COUNT = 300;
 
 const ZAPPING = ['off', 'next', 'direction', 'both'] as const;
 
@@ -33,7 +37,267 @@ interface Settings {
   pauseStore: { dir: string; state: string; active: number };
 }
 
-test('switch, select, edit channels and save the settings by keyboard @keyboard', async ({
+/** The accessible name of the focused box (react-aria puts it on the input or its label). */
+const focusedLabel = (page: Page) =>
+  page.evaluate(() => {
+    const active = document.activeElement;
+    return (
+      active?.getAttribute('aria-label') ??
+      active?.closest('[aria-label]')?.getAttribute('aria-label') ??
+      `${active?.tagName ?? ''}`
+    );
+  });
+
+/** Shift+Tab until the focus is inside `region` (at most `max` presses). */
+async function shiftTabInto(page: Page, region: string, max = 4): Promise<void> {
+  for (let i = 0; i < max; i += 1) {
+    await page.keyboard.press('Shift+Tab');
+    const inside = await page.evaluate(
+      (name) => !!document.activeElement?.closest(`[role="region"][aria-label="${name}"]`),
+      region,
+    );
+    if (inside) return;
+  }
+  throw new Error(`Shift+Tab did not reach ${region}`);
+}
+
+/** Shift+Tab until `locator` has the focus (at most `max` presses). */
+async function shiftTabTo(page: Page, locator: Locator, max = 12): Promise<void> {
+  for (let i = 0; i < max; i += 1) {
+    if (await locator.evaluate((node) => node === document.activeElement)) return;
+    await page.keyboard.press('Shift+Tab');
+  }
+  await expect(locator).toBeFocused();
+}
+
+/**
+ * Into the list by Tab (one stop: the row last focused), then Home and ↓ to the box of row
+ * `row` (1-based) of the list.
+ */
+async function toBox(page: Page, table: Locator, row: number): Promise<void> {
+  await resetFocus(page);
+  for (let i = 0; i < 90; i += 1) {
+    await page.keyboard.press('Tab');
+    if (await table.evaluate((node) => node.contains(document.activeElement))) break;
+  }
+  await expect(table.locator(':focus')).toHaveCount(1);
+  // The row's first control is its box; Home keeps that column.
+  await page.keyboard.press('Home');
+  for (let i = 1; i < row; i += 1) await page.keyboard.press('ArrowDown');
+}
+
+test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by keyboard @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addOfferListFile(owner, BIG, BIG_COUNT);
+    await page.goto('/admin');
+    await page.goto('/admin/tv');
+    await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
+
+    // The tabs by arrows: Tab reaches the selected one («Übersicht»), → → selects «Sender».
+    const overview = page.getByRole('tab', { name: 'Übersicht' });
+    await resetFocus(page);
+    await tabTo(page, overview, 30);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    const channels = page.getByRole('tab', { name: 'Sender' });
+    await expectFocusOn(page, channels);
+    await expect(page).toHaveURL(/\/admin\/tv\?tab=sender$/);
+
+    // The search narrows on the server; the hit count stands in the head.
+    const search = page.getByRole('searchbox', { name: /^Suchen/ });
+    await tabTo(page, search, 6);
+    await page.keyboard.type('E2E Kanal');
+    // The search follows the typing after a pause: its chip says it is applied.
+    await expect(page.getByRole('button', { name: 'Suche «E2E Kanal» entfernen' })).toBeVisible();
+    await expect(page.getByText(`${BIG_COUNT} Sender`, { exact: true })).toBeVisible();
+    const table = page.getByRole('table', { name: 'Sender im Angebot' });
+    const box = (n: string) => table.getByRole('checkbox', { name: `E2E Kanal ${n} auswählen` });
+    await expect(box('001')).toBeVisible();
+
+    // One Tab stop: Tab from the head reaches the first row's box; End, Home and Page down keep
+    // the column, also to rows not loaded yet.
+    await tabTo(page, box('001'), 40);
+    await expectVisibleFocus(page);
+    await page.keyboard.press('End');
+    await expectFocusOn(page, box('300 HD'));
+    await page.keyboard.press('Home');
+    await expectFocusOn(page, box('001'));
+    await page.keyboard.press('PageDown');
+    await expect
+      .poll(() => focusedLabel(page))
+      .toMatch(/^E2E Kanal (0[1-9]\d|00[2-9]).* auswählen$/);
+    await page.keyboard.press('Home');
+    await expectFocusOn(page, box('001'));
+
+    // Space chooses, ↓ ↓ and Shift+Space choose the range: three chosen.
+    await page.keyboard.press('Space');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, box('003'));
+    await page.keyboard.press('Shift+Space');
+    const bar = page.getByRole('region', { name: 'Aktionen für die Auswahl' });
+    await expect(bar.getByText('3 ausgewählt')).toBeVisible();
+    await expect(box('002')).toBeChecked();
+
+    // Shift+Tab from the list reaches the bar. «Bereithalten» on a source with one slot is
+    // refused in the bar until closed; closing returns the focus to the action.
+    await shiftTabInto(page, 'Aktionen für die Auswahl');
+    const warm = bar.getByRole('button', { name: 'Bereithalten', exact: true });
+    await shiftTabTo(page, warm, 12);
+    await page.keyboard.press('Enter');
+    const refusal = bar.getByRole('alert');
+    await expect(refusal).toContainText('Bereithalten abgelehnt.');
+    await shiftTabTo(page, refusal.getByRole('button', { name: 'Schliessen' }), 12);
+    await page.keyboard.press('Enter');
+    await expect(refusal).toHaveCount(0);
+    await expectFocusOn(page, warm);
+
+    // «Ausschalten» asks only while someone watches: nobody does, so it runs at once.
+    const off = bar.getByRole('button', { name: 'Ausschalten', exact: true });
+    await shiftTabTo(page, off, 12);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('3 Sender ausgeschaltet.')).toBeVisible();
+    await expect(
+      table.getByRole('switch', { name: 'E2E Kanal 002 eingeschaltet' }),
+    ).not.toBeChecked();
+
+    // A dialog of the bar closes with Escape onto its button.
+    await toBox(page, table, 4);
+    await expectFocusOn(page, box('004'));
+    await page.keyboard.press('Space');
+    await shiftTabInto(page, 'Aktionen für die Auswahl');
+    const numbering = bar.getByRole('button', { name: 'Nummerieren …' });
+    await shiftTabTo(page, numbering, 12);
+    await page.keyboard.press('Enter');
+    const numberDialog = page.getByRole('dialog', { name: '1 Sender nummerieren' });
+    await expect(numberDialog).toBeVisible();
+    await expect(numberDialog.getByText('Vorschau')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(numberDialog).toHaveCount(0);
+    await expectFocusOn(page, numbering);
+
+    // The head box chooses the loaded rows; «Alle 300 Treffer auswählen» all hits of the search.
+    // They go into a new group in one request: the group picker takes a new name.
+    const head = page.getByRole('checkbox', { name: 'Alle auswählen' });
+    await resetFocus(page);
+    await tabTo(page, head, 90);
+    await page.keyboard.press('Space');
+    const allHits = bar.getByRole('button', { name: `Alle ${BIG_COUNT} Treffer auswählen` });
+    await tabTo(page, allHits, 6);
+    await page.keyboard.press('Enter');
+    await expect(bar.getByText(`${BIG_COUNT} ausgewählt`)).toBeVisible();
+    // The pressed link left with the offer; Tab goes on from the bar's head.
+    const toGroup = bar.getByRole('button', { name: 'Zu Gruppe …' });
+    await resetFocus(page);
+    await tabTo(page, toGroup, 80);
+    await page.keyboard.press('Enter');
+    const groupDialog = page.getByRole('dialog', {
+      name: `${BIG_COUNT} Sender zu einer Gruppe hinzufügen`,
+    });
+    const picker = groupDialog.getByRole('combobox', { name: 'Gruppe' });
+    await expectFocusOn(page, picker);
+    await page.keyboard.type('E2E Alle');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(picker).toHaveValue('Neue Gruppe «E2E Alle»');
+    await tabTo(
+      page,
+      groupDialog.getByRole('button', { name: `Gruppe anlegen und ${BIG_COUNT} hinzufügen` }),
+      6,
+    );
+    await page.keyboard.press('Enter');
+    await expect(groupDialog).toHaveCount(0);
+    await expect(page.getByText(`${BIG_COUNT} Sender in «E2E Alle».`)).toBeVisible();
+    expect(await groupChannels(owner, await groupIdOf(owner, 'E2E Alle'))).toHaveLength(BIG_COUNT);
+
+    // A refused switch of a row stands under the row until closed; the focus goes back to it.
+    const rowWarm = table.getByRole('switch', { name: 'E2E Kanal 005 bereithalten' });
+    await toBox(page, table, 5);
+    await expectFocusOn(page, box('005'));
+    await tabTo(page, rowWarm, 8);
+    await page.keyboard.press('Space');
+    // The notice stands in the row of the switch (under the channel's name).
+    const rowAlert = table.getByRole('alert');
+    await expect(rowAlert).toContainText('Bereithalten abgelehnt.');
+    expect(
+      await rowAlert.evaluate(
+        (node) =>
+          node.closest('tr')?.querySelector('[aria-label]')?.getAttribute('aria-label') ?? '',
+      ),
+    ).toBe('E2E Kanal 005 auswählen');
+    await shiftTabTo(page, rowAlert.getByRole('button', { name: 'Schliessen' }), 8);
+    await page.keyboard.press('Enter');
+    await expect(rowAlert).toHaveCount(0);
+    await expectFocusOn(page, rowWarm);
+
+    // «Bearbeiten» names the group of the source; Escape returns the focus to the row's button.
+    const edit = table.getByRole('button', { name: 'Bearbeiten: E2E Kanal 005' });
+    await tabTo(page, edit, 8);
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'E2E Kanal 005 bearbeiten' });
+    await expect(dialog.getByText('E2E Gruppe B (gewählt)')).toBeVisible();
+    await expectFocusOn(page, dialog.getByRole('textbox', { name: /^Eigener Name/ }));
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expectFocusOn(page, edit);
+
+    // A facet: «Zustand» opens by Enter, «Ausgeschaltet» narrows to the three switched off; the
+    // chip takes it away again.
+    // At 1280 px the facets fold behind «Filter» (beside the list from 1400 px).
+    const toggle = page.getByRole('button', { name: 'Filter', exact: true });
+    await resetFocus(page);
+    await tabTo(page, toggle, 40);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const facet = page
+      .getByRole('button', { name: /^Zustand/ })
+      .and(page.locator('[aria-expanded]'));
+    await tabTo(page, facet, 12);
+    await page.keyboard.press('Enter');
+    const offValue = page
+      .getByRole('group', { name: 'Zustand' })
+      .getByRole('checkbox', { name: /^Ausgeschaltet/ });
+    await tabTo(page, offValue, 10);
+    await page.keyboard.press('Space');
+    await expect(page.getByText('3 Sender', { exact: true })).toBeVisible();
+    const chip = page.getByRole('button', { name: 'Filter Zustand: Ausgeschaltet entfernen' });
+    await tabTo(page, chip, 40);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(`${BIG_COUNT} Sender`, { exact: true })).toBeVisible();
+
+    // «Aus dem Angebot nehmen …» always shows the facts; the button names action and count.
+    await toBox(page, table, 1);
+    await expectFocusOn(page, box('001'));
+    await page.keyboard.press('Space');
+    await shiftTabInto(page, 'Aktionen für die Auswahl');
+    await shiftTabTo(page, bar.getByRole('button', { name: 'Aus dem Angebot nehmen …' }), 12);
+    await page.keyboard.press('Enter');
+    const takeOut = page.getByRole('dialog', { name: '1 Sender aus dem Angebot nehmen?' });
+    await expect(takeOut.getByText('Geht verloren')).toBeVisible();
+    await expectFocusOn(page, takeOut.getByRole('button', { name: 'Abbrechen' }));
+    await tabTo(page, takeOut.getByRole('button', { name: '1 Sender aus dem Angebot nehmen' }), 4);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('1 Sender aus dem Angebot genommen.')).toBeVisible();
+    await expect(page.getByText(`${BIG_COUNT - 1} Sender`, { exact: true })).toBeVisible();
+    await expect(page.locator('#content')).not.toContainText('{{');
+
+    await resetFocus(page);
+    await expectNoFocusTrap(page);
+
+    // Back leaves the page: the tabs replaced their entries.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/admin$/);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('the reception settings: slots, «Schnelles Zappen» and run-on by keyboard @keyboard', async ({
   page,
   owner,
 }) => {
@@ -44,137 +308,9 @@ test('switch, select, edit channels and save the settings by keyboard @keyboard'
   try {
     await addListFile(owner, SOURCE);
     await page.goto('/admin');
-    await page.goto('/admin/tv');
-    await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
-
-    // The tabs by arrows: Tab reaches the selected one («Übersicht», the default), → → selects
-    // «Sender», the address follows.
-    const overview = page.getByRole('tab', { name: 'Übersicht' });
-    await resetFocus(page);
-    await tabTo(page, overview, 30);
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowRight');
+    await page.goto('/admin/tv?tab=sender');
     const channels = page.getByRole('tab', { name: 'Sender' });
-    await expectFocusOn(page, channels);
     await expect(channels).toHaveAttribute('aria-selected', 'true');
-    await expect(page).toHaveURL(/\/admin\/tv\?tab=sender$/);
-
-    // The search narrows the list on the server.
-    const search = page.getByRole('textbox', { name: /^Suchen/ });
-    await tabTo(page, search, 6);
-    await page.keyboard.type('E2E');
-    const table = page.getByRole('table', { name: 'Sender' });
-    await expect(page.getByText('3 Sender', { exact: true })).toBeVisible();
-    await expect(table.getByRole('rowheader')).toHaveText(['E2E Eins', 'E2E Zwei', 'E2E Drei']);
-    // The column «Gruppen» names the groups the list brought.
-    const row = (name: string) =>
-      table.getByRole('row').filter({ has: page.getByRole('rowheader', { name }) });
-    await expect(row('E2E Eins')).toContainText('E2E Nachrichten');
-    await expect(row('E2E Drei')).toContainText('E2E Sport');
-
-    // Space switches «E2E Eins» off at once; ↓ goes to the same switch of the next row.
-    const eins = table.getByRole('switch', { name: 'E2E Eins eingeschaltet' });
-    await tabTo(page, eins, 30);
-    await expect(eins).toBeChecked();
-    await page.keyboard.press('Space');
-    await expect(page.getByText('E2E Eins ist ausgeschaltet.')).toBeVisible();
-    await expect(eins).not.toBeChecked();
-    await page.keyboard.press('ArrowDown');
-    await expectFocusOn(page, table.getByRole('switch', { name: 'E2E Zwei eingeschaltet' }));
-    await expectVisibleFocus(page);
-
-    // A list from a file has one reception slot: keeping a channel warm needs slots minus one.
-    await page.keyboard.press('Tab');
-    const warm = table.getByRole('switch', { name: 'E2E Zwei bereithalten' });
-    await expectFocusOn(page, warm);
-    await page.keyboard.press('Space');
-    await expect(
-      page.getByText(
-        'Bereithalten geht je Zugang nur für so viele Sender, wie er Empfangsplätze hat, weniger einen.',
-      ),
-    ).toBeVisible();
-    await expect(warm).not.toBeChecked();
-
-    // Two selected channels switch on together.
-    await resetFocus(page);
-    await tabTo(page, table.getByRole('checkbox', { name: 'E2E Eins auswählen' }), 40);
-    await page.keyboard.press('Space');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('ArrowDown');
-    await expectFocusOn(page, table.getByRole('checkbox', { name: 'E2E Drei auswählen' }));
-    await page.keyboard.press('Space');
-    await expect(page.getByText('2 ausgewählt')).toBeVisible();
-    await resetFocus(page);
-    await tabTo(page, page.getByRole('button', { name: 'Einschalten', exact: true }), 40);
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('2 Sender geändert.')).toBeVisible();
-    await expect(eins).toBeChecked();
-
-    // «Zu Gruppe hinzufügen …»: «E2E Drei» goes into «E2E Nachrichten» too; Escape closes the
-    // dialog onto its button first.
-    await resetFocus(page);
-    await tabTo(page, table.getByRole('checkbox', { name: 'E2E Drei auswählen' }), 40);
-    await page.keyboard.press('Space');
-    await expect(page.getByText('1 ausgewählt')).toBeVisible();
-    const addToGroup = page.getByRole('button', { name: 'Zu Gruppe hinzufügen …' });
-    await resetFocus(page);
-    await tabTo(page, addToGroup, 40);
-    await page.keyboard.press('Enter');
-    const groupDialog = page.getByRole('dialog', { name: '1 Sender zu einer Gruppe hinzufügen' });
-    await expect(groupDialog).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(groupDialog).toHaveCount(0);
-    await expectFocusOn(page, addToGroup);
-    await page.keyboard.press('Enter');
-    const groupSelect = groupDialog.getByRole('combobox', { name: 'Gruppe' });
-    await tabTo(page, groupSelect, 4);
-    await expectVisibleFocus(page);
-    await groupSelect.selectOption({ label: 'E2E Nachrichten' });
-    await tabTo(page, groupDialog.getByRole('button', { name: 'Hinzufügen' }), 4);
-    await page.keyboard.press('Enter');
-    await expect(groupDialog).toHaveCount(0);
-    await expect(page.getByText('1 Sender geändert.')).toBeVisible();
-    await expect(row('E2E Drei')).toContainText('E2E Nachrichten');
-    await expect(row('E2E Drei')).toContainText('E2E Sport');
-
-    // «Bearbeiten»: Escape closes onto the row's button; then own name and number by Enter.
-    const edit = table.getByRole('button', { name: 'E2E Zwei bearbeiten' });
-    await resetFocus(page);
-    await tabTo(page, edit, 60);
-    await page.keyboard.press('Enter');
-    const dialog = page.getByRole('dialog', { name: 'E2E Zwei bearbeiten' });
-    const own = dialog.getByRole('textbox', { name: /^Eigener Name/ });
-    await expectFocusOn(page, own);
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-    await expectFocusOn(page, edit);
-    await page.keyboard.press('Enter');
-    await expectFocusOn(page, own);
-    await page.keyboard.type('E2E Zwo');
-    await page.keyboard.press('Tab');
-    await expectFocusOn(page, dialog.getByRole('textbox', { name: /^Nummer/ }));
-    await page.keyboard.press('ControlOrMeta+A');
-    await page.keyboard.type('950');
-    // The groups are checkboxes: Space takes «E2E Zwei» out of «E2E Nachrichten» and puts it
-    // into «E2E Sport»; Enter in the number saves.
-    const news = dialog.getByRole('checkbox', { name: 'E2E Nachrichten' });
-    await tabTo(page, news, 4);
-    await expect(news).toBeChecked();
-    await page.keyboard.press('Space');
-    await expect(news).not.toBeChecked();
-    const sport = dialog.getByRole('checkbox', { name: 'E2E Sport' });
-    await tabTo(page, sport, 4);
-    await page.keyboard.press('Space');
-    await expect(sport).toBeChecked();
-    await expectVisibleFocus(page);
-    await dialog.getByRole('textbox', { name: /^Nummer/ }).focus();
-    await page.keyboard.press('Enter');
-    await expect(dialog).toHaveCount(0);
-    await expect(page.getByText('E2E Zwo ist gespeichert.')).toBeVisible();
-    // The list follows the number: «E2E Zwo» is last now, in «E2E Sport» only.
-    await expect(table.getByRole('rowheader')).toHaveText(['E2E Eins', 'E2E Drei', 'E2E Zwo']);
-    await expect(row('E2E Zwo')).toContainText('E2E Sport');
-    await expect(row('E2E Zwo')).not.toContainText('E2E Nachrichten');
 
     // «Einstellungen» by →: the run-on, saved with «Speichern».
     await resetFocus(page);

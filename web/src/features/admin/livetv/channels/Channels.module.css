@@ -1,0 +1,296 @@
+/* «Sender» (concept 31 package 14, the mockup's 31-live-tv-senderverwaltung): the filter column
+   beside the results from 1100 px, the result head, the rows, the dialogs. Muted text is
+   text-secondary (at least 8:1), frames border-frame (at least 3:1). */
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-section-gap);
+}
+
+.work {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  min-width: 0;
+}
+
+@media (width >= 1400px) {
+  .work {
+    display: grid;
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: var(--sc-space-6);
+  }
+
+  .filterColumn {
+    position: sticky;
+    top: var(--sc-space-4);
+  }
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+}
+
+.headTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sc-space-2);
+}
+
+/* The name cell: logo tile, name, the line below, the marks and a refusal under it. */
+.nameCell {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sc-space-2);
+  min-width: 0;
+}
+
+.logo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  overflow: hidden;
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-sm);
+  background: var(--sc-color-surface-2);
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.logo img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: contain;
+}
+
+.nameText {
+  display: flex;
+  font-weight: var(--sc-font-weight-regular);
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+  flex: 1;
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-medium);
+}
+
+.sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-1);
+}
+
+/* A refused row action: under the row's name, until closed. */
+.rowRefusal {
+  margin-block-start: var(--sc-space-2);
+  white-space: normal;
+}
+
+.clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.muted {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-6);
+  border: 1px dashed var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-lg);
+}
+
+.hint {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.hintLinks {
+  display: inline;
+}
+
+/* Dialogs. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sc-space-2);
+}
+
+.plain {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+}
+
+.fact[data-tone='danger'] {
+  border-color: var(--sc-color-state-danger);
+}
+
+.fact[data-tone='ok'] {
+  border-color: var(--sc-color-state-success);
+}
+
+.factTitle {
+  margin: 0;
+  color: var(--sc-color-text-primary);
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.factText {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+}
+
+.previewTitle {
+  margin: 0;
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan li {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: baseline;
+}
+
+.planNumber {
+  min-inline-size: 3.5rem;
+  font-family: var(--sc-font-family-mono);
+  text-align: end;
+}
+
+.gap {
+  color: var(--sc-color-text-secondary);
+}
+
+.error {
+  margin: 0;
+  color: var(--sc-color-state-danger);
+  font-weight: var(--sc-font-weight-medium);
+}
+
+.sourceHits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sourceHit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+}
+
+.facts dl,
+.dialogFacts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--sc-space-1) var(--sc-space-3);
+  margin: 0;
+}
+
+.dialogFacts dt {
+  color: var(--sc-color-text-secondary);
+}
+
+.dialogFacts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
