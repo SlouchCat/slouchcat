@@ -168,7 +168,6 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const otherServer = isXtream && !sameOrigin(server, loginServer);
   // «Alles übernehmen» / «Auswählen …» of a new list or login; null keeps the preselection.
   const [takeChoice, setTakeChoice] = useState<'all' | 'choose' | null>(null);
-  const [takeMissing, setTakeMissing] = useState(false);
   const [slots, setSlots] = useState(source ? String(source.slots) : '');
   const [lock, setLock] = useState(source ? String(source.lockSeconds) : '');
   const [shares, setShares] = useState(
@@ -264,7 +263,6 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   if (checked !== null && takeChoiceFor !== checked) {
     setTakeChoiceFor(checked);
     setTakeChoice(null);
-    setTakeMissing(false);
   }
   const take = offersTake ? (takeChoice ?? preset) : null;
   const atHome = onlyAtHome ?? recognised?.kind === 'multicast';
@@ -384,12 +382,6 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
     event.preventDefault();
     // A second Enter while the first save runs would store the source twice.
     if (save.isPending || fileTooLarge) return;
-    if (offersTake && !take) {
-      // The choice is asked: the focus goes to its first radio, where the message stands.
-      setTakeMissing(true);
-      event.currentTarget.querySelector<HTMLInputElement>('input[name="take"]')?.focus();
-      return;
-    }
     save.mutate();
   };
 
@@ -646,11 +638,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
             legend={t('admin.tv.sourceForm.take.legend')}
             name="take"
             value={take}
-            onChange={(value) => {
-              setTakeChoice(value === 'choose' ? 'choose' : 'all');
-              setTakeMissing(false);
-            }}
-            errorMessage={takeMissing && !take ? t('admin.tv.sourceForm.take.missing') : undefined}
+            onChange={(value) => setTakeChoice(value === 'choose' ? 'choose' : 'all')}
             description={
               count === undefined
                 ? t('admin.tv.sourceForm.take.unknownCount')
@@ -768,11 +756,17 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
           <AriaButton variant="ghost" onPress={onClose}>
             {t('common.cancel')}
           </AriaButton>
-          {/* No `isPending`: react-aria would announce the button by its id, and the button is gone
-              with the form a moment later (the step «ist hinzugefügt», a closed dialog), which
-              leaves an image without a name in the announcer (axe role-img-alt). The label
-              changes, the live region above says it, and onSubmit takes no second press. */}
-          <AriaButton type="submit" variant="primary" icon={source ? undefined : 'plus'}>
+          {/* Disabled while it saves, not `isPending`: react-aria would announce the button by its
+              id, and the button is gone with the form a moment later (the step «ist hinzugefügt»,
+              a closed dialog), which leaves an image without a name in the announcer (axe
+              role-img-alt). The label changes, the live region above says it, and onSubmit takes
+              no second press (Enter in a field). */}
+          <AriaButton
+            type="submit"
+            variant="primary"
+            icon={source ? undefined : 'plus'}
+            isDisabled={save.isPending}
+          >
             {save.isPending
               ? t('admin.tv.dialog.saving')
               : take === 'choose'

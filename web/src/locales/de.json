@@ -7061,7 +7061,6 @@
         "createTitle": "Quelle hinzufügen",
         "editTitle": "Quelle bearbeiten",
         "name": "Name",
-        "nameHelp": "So heisst der Sender für alle Profile.",
         "address": "Adresse",
         "addressHelp": "Ein Stream oder eine Senderliste (M3U) mit http oder https, auch mit Benutzer und Passwort, oder Multicast mit udp oder rtp. Die Adresse wird verschlüsselt gespeichert und nie mehr angezeigt. Multicast und Adressen im Heimnetz brauchen deine Freigabe.",
         "addressEditHelp": "Leer lassen, um die gespeicherte Adresse zu behalten.",
@@ -7166,8 +7165,6 @@
           "numberRange": "Eine ganze Zahl von 1 bis 99999.",
           "groups": "Gruppen",
           "addGroup": "Gruppe hinzufügen",
-          "groupsHelp": "Zuschauer wählen Sender nach Gruppe; ein Sender kann in mehreren sein.",
-          "noGroups": "Noch keine Gruppe. Gruppen legst du im Bereich «Gruppen» an.",
           "groupHidden": "Alle Gruppen dieses Senders sind ausgeblendet. Er ist aus, bis eine davon wieder eingeblendet ist oder er in eine eingeblendete Gruppe kommt.",
           "groupGone": "Gruppe gibt es nicht mehr"
         },
@@ -7683,8 +7680,7 @@
           "chooseHelp": "Danach öffnet sich die Senderliste der Quelle. Bis du übernimmst, kommt nichts ins Angebot.",
           "presetBig": "Ab {{threshold, number}} Sendern ist «Auswählen …» vorgewählt.",
           "presetSmall": "Unter {{threshold, number}} Sendern ist «Alles übernehmen» vorgewählt.",
-          "unknownCount": "Wie viele Sender es sind, zeigt sich erst danach; darum ist «Auswählen …» vorgewählt.",
-          "missing": "Wähle «Alles übernehmen» oder «Auswählen …»."
+          "unknownCount": "Wie viele Sender es sind, zeigt sich erst danach; darum ist «Auswählen …» vorgewählt."
         },
         "addAndChoose": "Hinzufügen und auswählen",
         "nameHelp": "So heisst die Quelle in der Verwaltung.",

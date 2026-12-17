@@ -749,7 +749,6 @@
     },
     "tv": {
       "dialog": {
-        "nameHelp": "So heißt der Sender für alle Profile.",
         "fileTooLarge": "Die Datei ist größer als 50 MB.",
         "lockHelp": "So lange wartet der Server nach dem Schließen einer Verbindung, bevor er eine neue öffnet. Leer oder 0: Der Server lernt sie selbst.",
         "homeOff": "auch außer Haus",
@@ -757,8 +756,7 @@
       },
       "channels": {
         "dialog": {
-          "nameHelp": "Leer: der Name aus der Quelle, „{{name}}“.",
-          "noGroups": "Noch keine Gruppe. Gruppen legst du im Bereich „Gruppen“ an."
+          "nameHelp": "Leer: der Name aus der Quelle, „{{name}}“."
         },
         "check": {
           "queued": "„{{name}}“ wird geprüft, sobald ein Empfangsplatz frei ist.",
@@ -800,7 +798,6 @@
         "take": {
           "presetBig": "Ab {{threshold, number}} Sendern ist „Auswählen …“ vorgewählt.",
           "presetSmall": "Unter {{threshold, number}} Sendern ist „Alles übernehmen“ vorgewählt.",
-          "missing": "Wähle „Alles übernehmen“ oder „Auswählen …“.",
           "unknownCount": "Wie viele Sender es sind, zeigt sich erst danach; darum ist „Auswählen …“ vorgewählt."
         },
         "nameHelp": "So heißt die Quelle in der Verwaltung.",
