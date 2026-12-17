@@ -995,3 +995,78 @@ func TestOnlyOfferedGetLogosAndGuide(t *testing.T) {
 		}
 	})
 }
+
+// TestListStateRebuiltOnlyByListWrites: the state in memory survives the reload of a logo portion
+// and is rebuilt after each write the list shows: own name, number, groups of a channel, a group's
+// name, a sync, «Übernehmen», the take-out and «Nicht mehr als neu zeigen».
+func TestListStateRebuiltOnlyByListWrites(t *testing.T) {
+	e, c, chs := logoEnv(t, 3, nil)
+	ctx := t.Context()
+	src, _ := strconv.ParseInt(sqlText(t, e, `SELECT id FROM live_sources WHERE kind = 'list'`), 10, 64)
+	group, err := e.s.CreateGroup(ctx, "Eigene")
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := func() *listState {
+		t.Helper()
+		st, err := e.s.listState(ctx, src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return st
+	}
+	if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_channels SET logo_state = 'none'`); err != nil {
+		t.Fatal(err)
+	}
+	before := state()
+	c.reset(nil)
+	if err := e.s.FetchLogos(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.counts()) != 3 || logoState(t, e, chs[0]) != logoOK {
+		t.Fatalf("logos fetched %v", c.counts())
+	}
+	if state() != before {
+		t.Fatal("the reload of a logo portion rebuilt the state")
+	}
+	name, number, entry := "Mein K", 77, sqlText(t, e, `SELECT entry_id FROM live_channels WHERE id = ?`, chs[2])
+	entryID, _ := strconv.ParseInt(entry, 10, 64)
+	for _, w := range []struct {
+		name  string
+		write func() error
+	}{
+		{"own name", func() error { _, err := e.s.UpdateChannel(ctx, chs[0], model.LiveChannelInput{Name: &name}); return err }},
+		{"number", func() error { _, err := e.s.UpdateChannel(ctx, chs[0], model.LiveChannelInput{Number: &number}); return err }},
+		{"groups of a channel", func() error {
+			_, err := e.s.UpdateChannel(ctx, chs[0], model.LiveChannelInput{GroupIDs: &[]int64{group.ID}})
+			return err
+		}},
+		{"group in bulk", func() error {
+			_, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{chs[1]}, AddGroupID: &group.ID})
+			return err
+		}},
+		{"group name", func() error { n := "Andere"; _, err := e.s.UpdateGroup(ctx, group.ID, &n, nil); return err }},
+		{"sync", func() error { _, err := e.s.RefreshSource(ctx, src, false); return err }},
+		{"take-out", func() error { _, err := e.s.TakeOutChannels(ctx, []int64{chs[2]}, false); return err }},
+		{"apply", func() error {
+			_, err := e.s.ApplySourceList(ctx, src, model.LiveListApply{ListVersion: state().version,
+				Steps: []model.LiveListStep{{Kind: model.LiveStepMark, EntryIDs: []int64{entryID}}}})
+			return err
+		}},
+		{"seen", func() error {
+			if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_source_entries SET is_new = 1`); err != nil {
+				return err
+			}
+			_, err := e.s.MarkSourceEntriesSeen(ctx, src, model.LiveSeenInput{IDs: []int64{entryID}})
+			return err
+		}},
+	} {
+		st := state()
+		if err := w.write(); err != nil {
+			t.Fatalf("%s: %v", w.name, err)
+		}
+		if state() == st {
+			t.Errorf("%s: the state was not rebuilt", w.name)
+		}
+	}
+}

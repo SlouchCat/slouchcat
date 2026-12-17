@@ -31,9 +31,8 @@ import (
 // are one pass in Go. An entry holds two ids, a few ints and flags (about 50 bytes) and its name, the
 // own name and the lower-case search text (about 100 bytes for names of some 30 characters), so
 // roughly 150 bytes, about 4 MB for 25 000 entries. The state of the source read last stays in
-// memory, marked with list_version, the catalog it was read with and a generation of the writes of
-// this file, until another source is read, one of them changes or 10 minutes pass without a
-// request; otherwise every page while scrolling would read the same 25 000 rows again. The counts
+// memory, marked with list_version and a generation of the writes it depends on (sourceListCache),
+// until another source is read, one of them changes or 10 minutes pass without a request; otherwise every page while scrolling would read the same 25 000 rows again. The counts
 // per filter value «without the filter's own choice» would need a grouping per filter over every row
 // in SQL, some twelve queries per page, and the draft is not in the database anyway.
 
@@ -91,7 +90,6 @@ type listGroup struct {
 // listState is the stored channel list of one source, never changed once built.
 type listState struct {
 	sourceID, version int64
-	cat               *catalog // the catalog it was read with (own names and groups of channels)
 	gen               uint64
 	groups            []listGroup
 	entries           []listEntry
@@ -99,17 +97,24 @@ type listState struct {
 	entryIdx          map[int64]int
 }
 
-// sourceListCache holds the state of the source read last (see the head of the file).
+// sourceListCache holds the state of the source read last (see the head of the file). The state
+// depends on the entries and groups of the source (a sync raises list_version) and on the channels
+// of its entries: whether there is one, its number, its own name, the names of its viewers' groups.
+// Every write of these calls touch after its commit: the apply, the take-out, «Nicht mehr als neu
+// zeigen» here, and every write followed by Service.reload (channels, groups, sources), because
+// reload touches. The logo job reloads the catalog after each portion through reloadCatalog, which
+// does not touch: logo states are not part of the list. A new write of the list's values without a
+// reload calls s.list.touch() itself.
 type sourceListCache struct {
 	mu    sync.Mutex
 	st    *listState
-	gen   uint64 // counts the writes of this file; a state read before one is stale
+	gen   uint64 // counts the writes above; a state read before one is stale
 	used  time.Time
 	timer *time.Timer
 }
 
-// invalidate drops the state after a write of the channel list.
-func (c *sourceListCache) invalidate() {
+// touch drops the state after a write it depends on (see sourceListCache).
+func (c *sourceListCache) touch() {
 	c.mu.Lock()
 	c.gen++
 	c.st = nil
@@ -157,12 +162,11 @@ func (s *Service) listState(ctx context.Context, sourceID int64) (*listState, er
 	if err != nil {
 		return nil, err
 	}
-	cat := s.cat.Load()
 	now := s.now()
 	c := &s.list
 	c.mu.Lock()
 	gen, st := c.gen, c.st
-	if st != nil && st.sourceID == sourceID && st.version == version && st.cat == cat && st.gen == gen && now.Sub(c.used) < listKeep {
+	if st != nil && st.sourceID == sourceID && st.version == version && st.gen == gen && now.Sub(c.used) < listKeep {
 		c.touchLocked(now)
 		c.mu.Unlock()
 		return st, nil
@@ -174,11 +178,15 @@ func (s *Service) listState(ctx context.Context, sourceID int64) (*listState, er
 		return nil, fmt.Errorf("live: begin read: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	st, err = loadList(ctx, liveq.New(tx), sourceID, version)
+	q := liveq.New(tx)
+	if version, err = listHead(ctx, q, sourceID); err != nil { // the version of the state read
+		return nil, err
+	}
+	st, err = loadList(ctx, q, sourceID, version)
 	if err != nil {
 		return nil, err
 	}
-	st.cat, st.gen = cat, gen
+	st.gen = gen
 	c.mu.Lock()
 	if c.gen == gen {
 		c.st = st
@@ -1072,7 +1080,7 @@ func (s *Service) ApplySourceList(ctx context.Context, sourceID int64, in model.
 	if err != nil {
 		return model.LiveListApplied{}, err
 	}
-	s.list.invalidate()
+	s.list.touch()
 	s.removeLogos(ctx, removed)
 	if err := s.reloadAdopting(ctx, sourceID); err != nil {
 		return model.LiveListApplied{}, err
@@ -1364,7 +1372,7 @@ func (s *Service) TakeOutChannels(ctx context.Context, ids []int64, dryRun bool)
 		return model.LiveTakeOut{}, err
 	}
 	out.Channels = len(taken)
-	s.list.invalidate()
+	s.list.touch()
 	s.removeLogos(ctx, taken)
 	return out, s.reload(ctx)
 }
@@ -1584,7 +1592,7 @@ func (s *Service) MarkSourceEntriesSeen(ctx context.Context, sourceID int64, in 
 	if err != nil {
 		return 0, err
 	}
-	s.list.invalidate()
+	s.list.touch()
 	return int(n), nil
 }
 
