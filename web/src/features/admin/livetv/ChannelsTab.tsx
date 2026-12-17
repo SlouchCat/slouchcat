@@ -736,7 +736,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     },
     {
       key: 'actions',
-      width: '6.5rem',
+      width: '8rem',
       header: t('admin.tv.channels.columns.actions'),
       hideHeader: true,
       align: 'end',
@@ -1015,7 +1015,6 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
                 />
               )}
               <div
-                className={styles.tableFrame}
                 onKeyDownCapture={onTableKey}
                 onKeyUpCapture={onTableKey}
                 onPointerDownCapture={(event) => {

@@ -294,9 +294,3 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-
-/* The table beside the filter column: narrower than the tables' default least width (48rem),
-   so the row actions stay in view at 1280 px; below it the frame scrolls sideways. */
-.tableFrame {
-  --sc-table-fixed-min-width: 40rem;
-}
