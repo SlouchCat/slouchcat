@@ -256,6 +256,34 @@ describe('admin live TV programme data', () => {
     expect(calls.find((call) => call.method === 'PUT')?.path).toBe('/admin/live/channels/22/epg');
   });
 
+  it('shows the first six channels without programme data, the others in «Sender»', async () => {
+    const { calls } = mockApi(
+      routes({
+        'POST /admin/live/channels/search': () =>
+          json({
+            total: 300,
+            matching: 300,
+            channels: Array.from({ length: 6 }, (_, n) => adminChannel(30 + n, `Ohne ${n}`, n + 1)),
+          }),
+      }),
+    );
+    renderApp('/admin/tv?tab=programmdaten');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^Ohne Programmdaten/ }));
+    const table = await screen.findByRole('table', { name: 'Ohne Programmdaten' });
+    expect(within(table).getAllByRole('rowheader')).toHaveLength(6);
+    // One read of six, never a page through the whole offer.
+    const reads = calls.filter((call) => call.path === SEARCH);
+    expect(reads).toHaveLength(1);
+    expect(reads[0]?.body).toMatchObject({ filter: { guide: ['none'] }, offset: 0, limit: 6 });
+    expect(
+      screen.getByRole('link', { name: 'Alle 300 ohne Programmdaten in «Sender» zeigen' }),
+    ).toHaveAttribute('href', '/admin/tv?tab=sender&epg=none');
+    // One Tab stop for the list: only the first row's button is in the Tab order.
+    const buttons = within(table).getAllByRole('button', { name: /^Programmdaten für Ohne/ });
+    expect(buttons.filter((button) => button.tabIndex === 0)).toHaveLength(1);
+  });
+
   it('counts from the server in tiles that lead into «Sender» with their filter', async () => {
     const { calls } = mockApi(
       routes({
