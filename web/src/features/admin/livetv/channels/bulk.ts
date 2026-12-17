@@ -26,7 +26,7 @@ export function bulkTarget(
   filter: LiveAdminChannelFilter,
   count: number,
 ): BulkTarget {
-  return { body: selectionRequest(selection, filter), count };
+  return { body: selectionRequest(selection, filter, count), count };
 }
 
 /** A target of single channels (a row's switch, the dialog of one channel). */
@@ -80,8 +80,8 @@ export function bulkRefusal(t: TFunction, error: unknown, sources: readonly Live
     };
   }
   if (selectionChanged(error)) {
-    // The hits changed meanwhile: the closest sentence there is (key missing, see the report).
-    return { ...generic, text: t('admin.tv.listErrors.live_list_changed') };
+    // The hits changed meanwhile: nothing changed, the selection stays.
+    return { ...generic, text: t('admin.tv.listErrors.live_selection_changed') };
   }
   if (error.status === 404) return { ...generic, text: t('admin.tv.listErrors.groupGone') };
   const fields = error.problem?.errors ?? [];

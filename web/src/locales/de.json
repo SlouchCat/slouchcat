@@ -8391,6 +8391,8 @@
           "orphans_one": "{{count, number}} Sender steht danach in keiner Gruppe mehr und ist nur noch unter «Alle» zu finden.",
           "orphans_other": "{{count, number}} Sender stehen danach in keiner Gruppe mehr und sind nur noch unter «Alle» zu finden.",
           "recreateOne": "«{{name}}» kommt aus einer gewählten Gruppe der Quelle. Bringt der Abgleich dort einen neuen Sender, legt der Server die Gruppe am Ende wieder an. Soll das nicht sein: in der Senderliste «Nur markierte» wählen.",
+          "becomeVisible_one": "{{count, number}} Sender war nur in ausgeblendeten Gruppen und wird für Zuschauer sichtbar.",
+          "becomeVisible_other": "{{count, number}} Sender waren nur in ausgeblendeten Gruppen und werden für Zuschauer sichtbar.",
           "recreateMany": "{{count, number}} davon kommen aus gewählten Gruppen der Quelle. Bringt der Abgleich dort einen neuen Sender, legt der Server die Gruppe am Ende wieder an. Soll das nicht sein: in der Senderliste «Nur markierte» wählen.",
           "confirmMany": "{{count, number}} löschen"
         }
@@ -8494,6 +8496,7 @@
         "not_found": "Diese Quelle gibt es nicht mehr. Die Liste zeigt den aktuellen Stand.",
         "no_source_list": "Diese Quelle hat keine Senderliste: Eine einzelne Adresse und eine Programmquelle bringen keine mit.",
         "live_list_changed": "Inzwischen hat sich die Senderliste geändert, etwa durch einen Abgleich. Die Vorschau ist neu gerechnet; prüfe sie und übernimm noch einmal.",
+        "live_selection_changed": "Inzwischen haben sich die Treffer geändert. Die Auswahl bleibt; prüfe die Zahl und wiederhole die Änderung.",
         "steps": "Der Entwurf liess sich nicht anwenden: Ein Schritt ist ungültig, oder es sind zu viele. Verwirf ihn und versuch es noch einmal.",
         "filter": "Dieser Filter geht nicht. Setz die Filter zurück und versuch es noch einmal.",
         "numberFrom": "«Nummern ab» muss eine ganze Zahl von 1 bis 99999 sein.",

@@ -13,7 +13,8 @@ export type Selection<Id> =
   | { readonly mode: 'filter'; readonly except: ReadonlySet<Id>; readonly anchor: number | null };
 
 /** What the server gets for a bulk change: ids, or the filter with the ids left out. */
-export type SelectionRequest<Id, F> = { ids: Id[] } | { selection: { filter: F; exceptIds: Id[] } };
+export type SelectionRequest<Id, F> =
+  { ids: Id[] } | { selection: { filter: F; exceptIds: Id[]; expected: number } };
 
 /** The most ids one request may carry (`updateLiveChannels`, concept 31, 20.3.6). */
 export const SELECTION_IDS_MAX = 5000;
@@ -179,14 +180,18 @@ export function keepMatching<Id>(
   };
 }
 
-/** The selection as the server takes it: the ids, or the current filter and its exceptions. */
+/**
+ * The selection as the server takes it: the ids, or the current filter, its exceptions and how many
+ * channels the page showed (`expected`; another number at the write is 409).
+ */
 export function selectionRequest<Id, F>(
   selection: Selection<Id>,
   filter: F,
+  expected: number,
 ): SelectionRequest<Id, F> {
   return selection.mode === 'ids'
     ? { ids: [...selection.ids] }
-    : { selection: { filter, exceptIds: [...selection.except] } };
+    : { selection: { filter, exceptIds: [...selection.except], expected } };
 }
 
 /** Whether the selection is too large to send as ids (SELECTION_IDS_MAX). */

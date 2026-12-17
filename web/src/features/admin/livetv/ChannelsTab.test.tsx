@@ -255,7 +255,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await user.click(within(bar).getByRole('button', { name: 'Bereithalten' }));
     await screen.findByText('149 Sender werden bereitgehalten.');
     expect(patches(calls)).toEqual([
-      { selection: { filter: {}, exceptIds: [out] }, keepWarm: true },
+      { selection: { filter: {}, exceptIds: [out], expected: 149 }, keepWarm: true },
     ]);
   });
 
@@ -272,7 +272,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
     const alert = await within(bar).findByRole('alert');
     expect(alert).toHaveTextContent('Die Aktion ist abgelehnt.');
-    expect(alert).toHaveTextContent('Inzwischen hat sich die Senderliste geändert');
+    expect(alert).toHaveTextContent('Inzwischen haben sich die Treffer geändert');
     expect(within(bar).getByText('1 ausgewählt')).toBeVisible();
   });
 

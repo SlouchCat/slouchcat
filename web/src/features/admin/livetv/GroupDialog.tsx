@@ -281,8 +281,10 @@ export function DeleteGroupsDialog({ groups, onClose, onDeleted }: DeleteGroupsD
     if (plan.orphans > 0) {
       lines.push(t('admin.tv.groupList.deleteDialog.orphans', { count: plan.orphans }));
     }
-    // One line per consequence; a further count of the dry run (channels that become visible to
-    // viewers when a hidden group goes) is one more line here.
+    // One line per consequence: channels only in hidden groups become visible to viewers.
+    if (plan.becomeVisible > 0) {
+      lines.push(t('admin.tv.groupList.deleteDialog.becomeVisible', { count: plan.becomeVisible }));
+    }
     if (plan.recreatedCount > 0) {
       lines.push(
         one
