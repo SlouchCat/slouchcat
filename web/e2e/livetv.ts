@@ -620,19 +620,63 @@ export async function scrollUpFromEnd(page: Page, what: string): Promise<void> {
  * Scrolls the page to its very end; again while the end moves away (a virtual list measures the
  * rows it draws there, taller than their estimate), until it stays there over three frames.
  */
-export const scrollToEnd = (page: Page) =>
-  page.evaluate(async () => {
+export async function scrollToEnd(page: Page): Promise<void> {
+  for (let round = 0; round < 5; round += 1) {
+    await page.evaluate(async () => {
+      const frame = () => new Promise((done) => requestAnimationFrame(() => done(null)));
+      const end = () => document.documentElement.scrollHeight - window.innerHeight;
+      let still = 0;
+      for (let frames = 0; frames < 240 && still < 3; frames += 1) {
+        if (window.scrollY < end() - 1) {
+          window.scrollTo({ top: end(), behavior: 'instant' });
+          still = 0;
+        } else still += 1;
+        await frame();
+      }
+    });
+    // Rows drawn after the jump are measured late and may make the page longer again: once the
+    // list is settled, still at the end, or to the end once more.
+    await settleList(page);
+    const atEnd = await page.evaluate(
+      () => window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 1,
+    );
+    if (atEnd) return;
+  }
+}
+
+/**
+ * Waits for a settled virtual list before positions are measured, by a condition: the fonts
+ * loaded, then `scrollHeight`, `scrollY`, the set of drawn rows (`tr[data-place]`) and the height
+ * of each drawn row the same over five frames in a row. After a far jump TanStack Virtual measures
+ * the rows it just drew in later ResizeObserver rounds (Firefox schedules them after layout) and
+ * corrects `scrollY` by each difference for rows above the window; a measurement taken meanwhile
+ * sees a scroll that no click caused (review 5b, point 6). This is not a raised timeout: the frame
+ * limit only ends a wait that never settles, and then the test fails here, saying so.
+ */
+export async function settleList(page: Page): Promise<void> {
+  const settled = await page.evaluate(async () => {
+    await document.fonts.ready;
     const frame = () => new Promise((done) => requestAnimationFrame(() => done(null)));
-    const end = () => document.documentElement.scrollHeight - window.innerHeight;
+    const signature = () =>
+      [
+        document.documentElement.scrollHeight,
+        window.scrollY,
+        ...[...document.querySelectorAll<HTMLElement>('tr[data-place]')].map(
+          (row) => `${row.dataset.place}:${row.getBoundingClientRect().height}`,
+        ),
+      ].join('|');
+    let last = signature();
     let still = 0;
-    for (let frames = 0; frames < 240 && still < 3; frames += 1) {
-      if (window.scrollY < end() - 1) {
-        window.scrollTo({ top: end(), behavior: 'instant' });
-        still = 0;
-      } else still += 1;
+    for (let frames = 0; frames < 600 && still < 5; frames += 1) {
       await frame();
+      const now = signature();
+      still = now === last ? still + 1 : 0;
+      last = now;
     }
+    return still >= 5;
   });
+  expect(settled, 'the virtual list settles (five frames without a change)').toBe(true);
+}
 
 /**
  * Waits until the page has stopped scrolling by itself (a virtual list measuring the rows it just

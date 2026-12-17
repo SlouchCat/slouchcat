@@ -64,6 +64,15 @@ function LiveTvContent() {
   const queryClient = useQueryClient();
   const [message, setMessage] = useStatusMessage();
   const [tab, selectTab] = useSearchSelection('tab', TABS, 'uebersicht', { normalise: true });
+  // «Sender» and «Gruppen» say what was done at the bottom, in the bar's place: a line of another
+  // tab would stand stale above their tabs, since nothing there replaces it any more. Whenever the
+  // shown tab becomes one of them (a click, Back/Forward, a link, selectTab), the line goes; derived
+  // from the tab in render, so it holds for every way the tab changes.
+  const [shownTab, setShownTab] = useState(tab);
+  if (shownTab !== tab) {
+    setShownTab(tab);
+    if (tab === 'sender' || tab === 'gruppen') setMessage(null);
+  }
   // «Quelle hinzufügen»: the dialog of a new source; editing opens from a row of «Quellen».
   const [dialog, setDialog] = useState<LiveSource | 'new' | null>(null);
   return (
@@ -81,12 +90,7 @@ function LiveTvContent() {
       <Tabs
         label={t('admin.tv.tabs.label')}
         selectedKey={tab}
-        onSelectionChange={(key) => {
-          // «Sender» and «Gruppen» say what was done at the bottom, in the bar's place; a line of
-          // another tab would stand stale above their tabs (nothing there replaces it any more).
-          if (key === 'sender' || key === 'gruppen') setMessage(null);
-          selectTab(key);
-        }}
+        onSelectionChange={selectTab}
         tabs={[
           {
             id: 'uebersicht',

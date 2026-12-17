@@ -29,6 +29,7 @@ import {
   scrollUpFromEnd,
   scrollYOf,
   settle,
+  settleList,
   topOf,
 } from './livetv';
 
@@ -609,6 +610,7 @@ for (const [width, height] of SIZES) {
         await settle(page);
       }
       await scrollToY(row('041'), Math.round(height * 0.4));
+      await settleList(page);
       await comeGrowGo(
         () => pressBox(box('041')),
         { ticked: row('041'), above: row('040 HD') },
@@ -627,13 +629,39 @@ for (const [width, height] of SIZES) {
         .toBe(1);
       await scrollToEnd(page);
       await expect(row('300 HD')).toBeInViewport();
-      await settle(page);
       const last = { last: row('300 HD'), before: row('299') };
-      let before = await where(last);
+      // «Moves nothing» is what the reader sees: the clicked row, the last row and the row above
+      // it keep their place on the screen. The scroll is recorded beside them: a list still
+      // measuring rows above the window corrects scrollY without moving anything on the screen
+      // (review 5b, point 6), which a settled list (settleList in scrollToEnd) no longer does.
+      const seen = { clicked: row('296'), ...last };
+      const onScreen = async () => {
+        const tops = await where(seen);
+        const { scrollY, ...rest } = tops;
+        return { scrollY, tops: rest };
+      };
+      const atClick = await onScreen();
       // A row the bar does not cover (one it covers comes up above it, the test below).
       await pointAt(page, box('296').locator('xpath=ancestor::label[1]'));
       await expect(bar).toBeVisible();
-      await expectSame(last, before, 'end, the bar comes');
+      await settle(page);
+      const afterClick = await onScreen();
+      const step = `end, the bar comes (scrollY ${atClick.scrollY} → ${afterClick.scrollY})`;
+      for (const name of Object.keys(atClick.tops)) {
+        expect
+          .soft(
+            Math.abs(afterClick.tops[name] - atClick.tops[name]),
+            `${step}: ${name} on the screen ${atClick.tops[name]} → ${afterClick.tops[name]}`,
+          )
+          .toBeLessThanOrEqual(1);
+      }
+      if (afterClick.scrollY !== atClick.scrollY) {
+        test.info().annotations.push({
+          type: 'scroll without a move',
+          description: `${step}: the rows kept their place on the screen`,
+        });
+      }
+      let before = await where(last);
       // The page keeps room at its end as high as the bar, also once a refusal grows it (QA D4):
       // scrolled down into it, the last rows stand above the bar.
       const lastAboveBar = async (what: string) => {
@@ -765,6 +793,7 @@ for (const [width, height] of [[1440, 900]] as const) {
         await settle(page);
       }
       await scrollToY(row('041'), Math.round(height * 0.4));
+      await settleList(page);
       await settle(page);
       const press = (button: Locator) => pointAt(page, button);
 
@@ -816,7 +845,7 @@ async function actDeep(
       await settle(page);
     }
     await scrollToY(row('041'), Math.round(height * 0.4));
-    await settle(page);
+    await settleList(page);
     if (by === 'pointer') {
       await pressBox(box('041'));
       await pressBox(box('042'));
