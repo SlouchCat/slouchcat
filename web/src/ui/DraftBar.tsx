@@ -73,8 +73,10 @@ export function DraftBar({
       root.style.setProperty(HEIGHT_VAR, `${Math.ceil(box.height)}px`);
       // The focus may have moved before the bar came or grew (↓ right after the press that made
       // the draft): a row it now covers comes up above it, with the new scroll padding.
+      // Not the page itself (no focus) and not a field of a dialog: it stands above the bar.
       const active = document.activeElement;
-      if (!(active instanceof HTMLElement) || node.contains(active)) return;
+      if (!(active instanceof HTMLElement) || active === document.body) return;
+      if (node.contains(active) || active.closest('[role="dialog"], [role="alertdialog"]')) return;
       const target = active.closest('tr') ?? active;
       const place = target.getBoundingClientRect();
       if (place.bottom > box.top && place.top < window.innerHeight) {

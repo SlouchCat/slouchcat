@@ -110,4 +110,38 @@ describe('DraftBar', () => {
     top.mockRestore();
     table.remove();
   });
+
+  it('leaves the page alone for no focus or a focus in a dialog', () => {
+    const body = vi.fn();
+    document.body.scrollIntoView = body;
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const field = document.createElement('input');
+    dialog.append(field);
+    document.body.append(dialog);
+    const scroll = vi.fn();
+    field.scrollIntoView = scroll;
+    // Everything stands where the bar comes: only the place of the focus decides.
+    const top = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 700, 400, 80));
+    // No focus: the page itself (document.body) is the active element.
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    const first = render(
+      <DraftBar {...texts} draft={{ headline: '2 fallen weg' }} {...actions()} />,
+    );
+    first.unmount();
+    // A field of a dialog: it stands above the bar.
+    field.focus();
+    const second = render(
+      <DraftBar {...texts} draft={{ headline: '2 fallen weg' }} {...actions()} />,
+    );
+    expect(scroll).not.toHaveBeenCalled();
+    expect(body).not.toHaveBeenCalled();
+    second.unmount();
+    top.mockRestore();
+    Reflect.deleteProperty(document.body, 'scrollIntoView');
+    dialog.remove();
+  });
 });

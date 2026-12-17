@@ -40,8 +40,10 @@
   box-shadow: var(--sc-draft-shadow);
 }
 
-/* A focused row never hides under the bar (WCAG 2.2, 2.4.11). */
-:global(:root:has([data-draft-bar])) {
+/* A focused row never hides under the bar (WCAG 2.2, 2.4.11). Not while the focus is in the bar:
+   Chromium would scroll the focused control out of that padding, so Tab into the bar moved the
+   page (QA D5). */
+:global(:root:has([data-draft-bar]:not(:focus-within))) {
   scroll-padding-block-end: calc(var(--draft-bar-height, 0px) + var(--sc-space-6));
 }
 
