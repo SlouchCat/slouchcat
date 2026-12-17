@@ -26,11 +26,11 @@ import {
   toggleRow,
   type Selection,
 } from '@/lib/selection';
+import { useWideScreen } from '@/lib/useWideScreen';
 import {
   Chip,
   DisclosureTile,
   Notice,
-  SearchField,
   SelectField,
   Skeleton,
   Text,
@@ -42,9 +42,10 @@ import {
   BulkBar,
   DataTable,
   afterDialogsClosed,
+  RadioGroup,
   SelectCheck,
   Switch,
-  ToggleToolbar,
+  TextField,
   type BulkRefusal,
   type DataColumn,
   type StatusMessage,
@@ -52,6 +53,7 @@ import {
 import { GroupColumns, type ColumnChoice } from './GroupColumns';
 import { DeleteGroupsDialog, GroupDialog, MoveGroupDialog } from './GroupDialog';
 import { listErrorText } from './listErrors';
+import { useKeepInPlace } from './useKeepInPlace';
 import own from './GroupsTab.module.css';
 import styles from './LiveTv.module.css';
 import {
@@ -139,6 +141,7 @@ interface GroupsTabProps {
 export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   const { t, i18n } = useTranslation();
   const count = new Intl.NumberFormat(intlLocale(i18n.language));
+  const wide = useWideScreen();
   const queryClient = useQueryClient();
   const groups = useQuery(liveGroupsQuery);
   const sources = useQuery(liveSourcesQuery);
@@ -533,18 +536,22 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
       width: '8rem',
       header: t('admin.tv.groups.hiddenColumn'),
       cell: (group) => (
-        <Switch
-          isSelected={hiding.get(group.id) ?? group.hidden}
-          excludeFromTabOrder={skip(group)}
-          onChange={(hidden) => hide.mutate({ group, hidden })}
-        >
-          <VisuallyHidden>{t('admin.tv.groups.hiddenLabel', { name: group.name })}</VisuallyHidden>
-        </Switch>
+        <span className={own.switchCell}>
+          <Switch
+            isSelected={hiding.get(group.id) ?? group.hidden}
+            excludeFromTabOrder={skip(group)}
+            onChange={(hidden) => hide.mutate({ group, hidden })}
+          >
+            <VisuallyHidden>
+              {t('admin.tv.groups.hiddenLabel', { name: group.name })}
+            </VisuallyHidden>
+          </Switch>
+        </span>
       ),
     },
     {
       key: 'actions',
-      width: '31rem',
+      width: '30rem',
       header: t('admin.tv.channels.columns.actions'),
       hideHeader: true,
       align: 'end',
@@ -596,20 +603,27 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   ];
 
   const head = headState(selection, list.length);
+  // The bar comes and goes above the list; the rows stay where they are on the screen.
+  useKeepInPlace(table, chosenCount > 0 ? 'bar' : dropped > 0 ? 'line' : 'none');
   const droppedLine =
     dropped > 0 ? t('admin.tv.groupList.selection.dropped', { count: dropped }) : undefined;
 
   return (
-    <div className={styles.tab}>
+    <div className={`${styles.tab} ${own.page}`}>
       <Text tone="secondary">{t('admin.tv.groupList.lead')}</Text>
+      {/* The look of the Senderliste's filters (list/GroupPane.tsx): a labelled search here, the
+          segments «Alle / Eingeblendete / Ausgeblendete / Leere» beside the count (a list of
+          radio buttons below 768 px, where four segments with counts would wrap). */}
       <div className={own.toolbar}>
         <div className={own.search}>
-          <SearchField
-            ref={searchRef}
+          <TextField
+            inputRef={searchRef}
+            type="search"
             label={t('admin.tv.sourceList.groups.search')}
-            placeholder={t('admin.tv.sourceList.groups.search')}
+            placeholder={t('admin.tv.sourceList.groups.searchPlaceholder')}
             value={filter.q}
             onChange={(q) => changeFilter({ ...filter, q })}
+            autoComplete="off"
           />
         </div>
         <SelectField
@@ -625,36 +639,11 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
           ]}
           onChange={(origin) => changeFilter({ ...filter, origin })}
         />
-        <ToggleToolbar
-          label={t('admin.tv.sourceList.groups.show.label')}
-          value={filter.show}
-          onChange={(show) => changeFilter({ ...filter, show: show as GroupShow })}
-          options={[
-            {
-              value: 'all',
-              label: t('admin.tv.sourceList.groups.show.all', { count: stored.length }),
-              count: '',
-            },
-            {
-              value: 'shown',
-              label: t('admin.tv.groupList.show.shown'),
-              count: '',
-            },
-            {
-              value: 'hidden',
-              label: t('admin.tv.groupList.show.hidden', { count: hiddenCount }),
-              count: '',
-            },
-            {
-              value: 'empty',
-              label: t('admin.tv.groupList.show.empty', { count: emptyCount }),
-              count: '',
-            },
-          ]}
-        />
-        <AriaButton variant="primary" icon="plus" onPress={() => setEditing('new')}>
-          {t('admin.tv.groups.add')}
-        </AriaButton>
+        <div className={own.add}>
+          <AriaButton variant="primary" icon="plus" onPress={() => setEditing('new')}>
+            {t('admin.tv.groups.add')}
+          </AriaButton>
+        </div>
       </div>
       {groups.isError && <Notice tone="danger" title={problemMessage(t, groups.error)} />}
       {groups.isPending ? (
@@ -680,6 +669,30 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
               {filtered && ` ${t('admin.tv.groupList.ofTotal', { total: stored.length })}`}
             </p>
             {filtered && <span className={own.hint}>{t('admin.tv.groupList.arrowsHint')}</span>}
+            <div className={own.show}>
+              <RadioGroup
+                label={t('admin.tv.sourceList.groups.show.label')}
+                hideLabel
+                orientation={wide ? 'horizontal' : 'vertical'}
+                value={filter.show}
+                onChange={(show) => changeFilter({ ...filter, show: show as GroupShow })}
+                options={[
+                  {
+                    value: 'all',
+                    label: t('admin.tv.sourceList.groups.show.all', { count: stored.length }),
+                  },
+                  { value: 'shown', label: t('admin.tv.groupList.show.shown') },
+                  {
+                    value: 'hidden',
+                    label: t('admin.tv.groupList.show.hidden', { count: hiddenCount }),
+                  },
+                  {
+                    value: 'empty',
+                    label: t('admin.tv.groupList.show.empty', { count: emptyCount }),
+                  },
+                ]}
+              />
+            </div>
           </div>
           {chosenCount === 0 && droppedLine && <p className={own.hint}>{droppedLine}</p>}
           {chosenCount > 0 && (

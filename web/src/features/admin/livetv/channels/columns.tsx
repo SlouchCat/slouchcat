@@ -73,11 +73,13 @@ export function channelColumns({
       hideHeader: true,
       width: '3rem',
       cell: (channel) => (
-        <SelectCheck
-          label={t('admin.tv.channels.selectLabel', { name: channel.name })}
-          isSelected={isSelected(selection, channel.id)}
-          onChange={(on) => onChoose(channel.id, slots.indexOf(channel), on)}
-        />
+        <span className={styles.touch}>
+          <SelectCheck
+            label={t('admin.tv.channels.selectLabel', { name: channel.name })}
+            isSelected={isSelected(selection, channel.id)}
+            onChange={(on) => onChoose(channel.id, slots.indexOf(channel), on)}
+          />
+        </span>
       ),
     },
     {
@@ -191,43 +193,49 @@ export function channelColumns({
       width: '4.5rem',
       header: t('admin.tv.channels.columns.enabled'),
       cell: (channel) => (
-        <Switch
-          isSelected={channel.enabled}
-          onChange={(enabled) => onSwitchEnabled(channel, enabled)}
-        >
-          <VisuallyHidden>
-            {t('admin.tv.channels.enabledLabel', { name: channel.name })}
-          </VisuallyHidden>
-        </Switch>
+        <span className={styles.touch}>
+          <Switch
+            isSelected={channel.enabled}
+            onChange={(enabled) => onSwitchEnabled(channel, enabled)}
+          >
+            <VisuallyHidden>
+              {t('admin.tv.channels.enabledLabel', { name: channel.name })}
+            </VisuallyHidden>
+          </Switch>
+        </span>
       ),
     },
     {
       key: 'keepWarm',
-      width: '7rem',
+      width: '6.5rem',
       header: t('admin.tv.channels.columns.keepWarm'),
       cell: (channel) => (
-        <Switch isSelected={channel.keepWarm} onChange={(on) => onSwitchWarm(channel, on)}>
-          <VisuallyHidden>
-            {t('admin.tv.channels.keepWarmLabel', { name: channel.name })}
-          </VisuallyHidden>
-        </Switch>
+        <span className={styles.touch}>
+          <Switch isSelected={channel.keepWarm} onChange={(on) => onSwitchWarm(channel, on)}>
+            <VisuallyHidden>
+              {t('admin.tv.channels.keepWarmLabel', { name: channel.name })}
+            </VisuallyHidden>
+          </Switch>
+        </span>
       ),
     },
     {
       key: 'actions',
-      width: '8rem',
+      width: '7rem',
       header: t('admin.tv.channels.columns.actions'),
       hideHeader: true,
       align: 'end',
       cell: (channel) => (
-        <AriaButton
-          variant="ghost"
-          size="sm"
-          aria-label={t('admin.tv.channelList.row.editLabel', { name: channel.name })}
-          onPress={() => onEdit(channel)}
-        >
-          {t('admin.tv.edit')}
-        </AriaButton>
+        <span className={styles.rowAction}>
+          <AriaButton
+            variant="ghost"
+            size="sm"
+            aria-label={t('admin.tv.channelList.row.editLabel', { name: channel.name })}
+            onPress={() => onEdit(channel)}
+          >
+            {t('admin.tv.edit')}
+          </AriaButton>
+        </span>
       ),
     },
   ];

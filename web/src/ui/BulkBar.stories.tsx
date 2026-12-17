@@ -85,6 +85,35 @@ export const Narrow: Story = {
   ],
 };
 
+/**
+ * Narrow and scrolled: the compact bar sticks below the header at every width (the mockup), above
+ * the rows that scroll under it.
+ */
+export const NarrowSticky: Story = {
+  args: {
+    countLabel: `${nf.format(300)} ausgewählt`,
+    note: 'Alle Treffer dieses Filters.',
+    selectAll: undefined,
+  },
+  decorators: [
+    (Story) => (
+      <div
+        style={{ width: '22rem', height: '30rem', overflow: 'auto' }}
+        ref={(node) => {
+          if (node) node.scrollTop = 600;
+        }}
+      >
+        <Story />
+        {Array.from({ length: 40 }, (_, index) => (
+          <p key={index} style={{ margin: 0, padding: 'var(--sc-space-3)' }}>
+            {`E2E Kanal ${String(index + 1).padStart(3, '0')}`}
+          </p>
+        ))}
+      </div>
+    ),
+  ],
+};
+
 /** The focus ring on the first action. */
 export const Focused: Story = { tags: ['press:Tab+Tab+Tab'] };
 

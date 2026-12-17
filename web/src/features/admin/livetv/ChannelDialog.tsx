@@ -1,21 +1,23 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { formErrors, problemMessage } from '@/api/errors';
 import { Notice } from '@/ui';
-import { Text } from '@/ui';
 import {
   AriaButton,
   CheckboxGroup,
+  ComboField,
   Form,
   FormDialog,
   TextField,
   type StatusMessage,
 } from '@/ui/aria';
+import { groupItems, newGroupItems, newGroupName, pickerTexts } from './channels/groupPicker';
 import styles from './channels/Channels.module.css';
 import {
   checkLiveChannel,
+  createLiveGroup,
   updateLiveChannel,
   type LiveAdminChannel,
   type LiveAdminGroup,
@@ -57,13 +59,43 @@ export function ChannelDialog({
   const { t } = useTranslation();
   const [name, setName] = useState(channel.ownName ?? '');
   const [number, setNumber] = useState(String(channel.number));
+  // The rows of the short list: the channel's groups and every one added here (ids, or `new:` and
+  // a typed name); a row stays when its box is unticked, so the focus keeps its place.
+  const [listed, setListed] = useState(() => channel.groupIds.map(String));
   const [groupIds, setGroupIds] = useState(() => channel.groupIds.map(String));
+  // A new picker after each pick: the field is empty again and takes the focus back.
+  const [picks, setPicks] = useState(0);
+  const pickerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (picks > 0) pickerRef.current?.querySelector('input')?.focus();
+  }, [picks]);
+  // Groups made by an earlier try of this form, by name: a second try does not make them again.
+  const made = useRef(new Map<string, number>());
+  const byId = useMemo(() => new Map(groups.map((group) => [String(group.id), group])), [groups]);
+  const addable = useMemo(
+    () => groups.filter((group) => !listed.includes(String(group.id))),
+    [groups, listed],
+  );
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const body: LiveChannelUpdate = {};
       if (name.trim() !== (channel.ownName ?? '')) body.name = name.trim();
       if (Number(number) !== channel.number) body.number = Number(number);
-      const chosen = groupIds.map(Number).sort((a, b) => a - b);
+      const ids: number[] = [];
+      for (const id of groupIds) {
+        const typed = newGroupName(id);
+        if (typed === null) {
+          ids.push(Number(id));
+          continue;
+        }
+        let groupId = made.current.get(typed);
+        if (groupId === undefined) {
+          groupId = (await createLiveGroup(typed)).id;
+          made.current.set(typed, groupId);
+        }
+        ids.push(groupId);
+      }
+      const chosen = ids.sort((a, b) => a - b);
       const before = [...channel.groupIds].sort((a, b) => a - b);
       if (chosen.join() !== before.join()) body.groupIds = chosen;
       return updateLiveChannel(channel.id, body);
@@ -94,6 +126,21 @@ export function ChannelDialog({
       // A server error sits on its field until the value changes (CreateStationDialog).
       if (save.error) save.reset();
     };
+
+  const texts = pickerTexts(t);
+  const addGroup = (id: string | null) => {
+    if (id === null) return;
+    if (!listed.includes(id)) setListed((rows) => [...rows, id]);
+    if (!groupIds.includes(id)) change(setGroupIds)([...groupIds, id]);
+    setPicks((n) => n + 1);
+  };
+  const rowLabel = (id: string) => {
+    const typed = newGroupName(id);
+    if (typed !== null) return t('admin.tv.groupPicker.newNamed', { name: typed });
+    const group = byId.get(id);
+    if (!group) return id;
+    return group.hidden ? `${group.name} (${t('admin.tv.groups.hiddenMark')})` : group.name;
+  };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -154,22 +201,34 @@ export function ChannelDialog({
             {t('admin.tv.channels.dialog.groupHidden')}
           </Notice>
         )}
-        {groups.length === 0 ? (
-          <Text tone="secondary">{t('admin.tv.channels.dialog.noGroups')}</Text>
-        ) : (
+        <div className={styles.groupSet}>
           <CheckboxGroup
             name="groupIds"
             label={t('admin.tv.channels.dialog.groups')}
             description={
-              groupIds.length === 0
-                ? `${t('admin.tv.channels.dialog.groupsHelp')} ${t('admin.tv.channelList.channelDialog.noGroup')}`
-                : t('admin.tv.channels.dialog.groupsHelp')
+              groupIds.length === 0 ? t('admin.tv.channelList.channelDialog.noGroup') : undefined
             }
-            options={groups.map((group) => ({ value: String(group.id), label: group.name }))}
+            options={listed.map((id) => ({ value: id, label: rowLabel(id) }))}
             value={groupIds}
             onChange={change(setGroupIds)}
           />
-        )}
+          <div ref={pickerRef}>
+            <ComboField
+              key={picks}
+              label={t('admin.tv.channels.dialog.addGroup')}
+              description={t('admin.tv.channelList.channelDialog.groupsHint')}
+              placeholder={texts.placeholder}
+              items={groupItems(t, addable)}
+              fixedItems={newGroupItems(t, groups)}
+              promptIds={texts.promptIds}
+              value={null}
+              onChange={addGroup}
+              openLabel={texts.openLabel}
+              emptyLabel={texts.emptyLabel}
+              moreLabel={texts.moreLabel}
+            />
+          </div>
+        </div>
         {check.error && <Notice tone="warning" title={problemMessage(t, check.error)} />}
         <div className={styles.dialogActions}>
           <AriaButton

@@ -286,13 +286,36 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
     await expect(rowAlert).toHaveCount(0);
     await expectFocusOn(page, rowWarm);
 
-    // «Bearbeiten» names the group of the source; Escape returns the focus to the row's button.
+    // «Bearbeiten» names the group of the source. Its groups are a short list of boxes; one more
+    // comes from the searchable picker, a typed name makes a new group when the form is saved.
     const edit = table.getByRole('button', { name: 'Bearbeiten: E2E Kanal 005' });
     await tabTo(page, edit, 8);
     await page.keyboard.press('Enter');
     const dialog = page.getByRole('dialog', { name: 'E2E Kanal 005 bearbeiten' });
     await expect(dialog.getByText('E2E Gruppe B (gewählt)')).toBeVisible();
     await expectFocusOn(page, dialog.getByRole('textbox', { name: /^Eigener Name/ }));
+    const groupPicker = dialog.getByRole('combobox', { name: 'Gruppe hinzufügen' });
+    await tabTo(page, groupPicker, 8);
+    await page.keyboard.type('E2E Neu');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    const ownGroups = dialog.getByRole('group', { name: /^Gruppen/ });
+    await expect(ownGroups.getByRole('checkbox', { name: 'Neue Gruppe «E2E Neu»' })).toBeChecked();
+    // The picker is empty again and keeps the focus for the next group.
+    await expectFocusOn(page, groupPicker);
+    await expect(groupPicker).toHaveValue('');
+    await expectVisibleFocus(page);
+    await tabTo(page, dialog.getByRole('button', { name: 'Speichern' }), 8);
+    await page.keyboard.press('Enter');
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText(/^E2E Kanal 005 ist gespeichert\.$/)).toBeVisible();
+    expect(await groupChannels(owner, await groupIdOf(owner, 'E2E Neu'))).toEqual([
+      'E2E Kanal 005',
+    ]);
+    // Escape returns the focus to the row's button.
+    await expectFocusOn(page, edit);
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
     await expectFocusOn(page, edit);
@@ -423,11 +446,18 @@ test('the selection across a filter change: what still matches stays, «all hits
     await tabTo(page, chip, 80);
     await page.keyboard.press('Enter');
     await expect(page.getByText(`${BIG_COUNT} Sender`, { exact: true })).toBeVisible();
-    await expect(status).toHaveText(
-      'Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben.',
-    );
-    await expect(bar.getByText('0 ausgewählt', { exact: true })).toBeVisible();
+    // Nothing chosen: the bar went, its line stands where it stood until closed.
+    const lifted = page.getByRole('status').filter({
+      hasText: 'Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben.',
+    });
+    await expect(lifted).toBeVisible();
+    await expect(bar).toHaveCount(0);
     await expect(box('001')).not.toBeChecked();
+    const closeLine = page.getByRole('button', { name: 'Schliessen' });
+    await tabTo(page, closeLine, 80);
+    await expectVisibleFocus(page);
+    await page.keyboard.press('Enter');
+    await expect(lifted).toHaveCount(0);
     await expect(page.locator('#content')).not.toContainText('{{');
 
     await resetFocus(page);

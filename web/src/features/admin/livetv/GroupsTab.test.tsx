@@ -86,9 +86,9 @@ describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
     expect(within(row).getByRole('button', { name: 'Schweiz nach oben' })).toBeDisabled();
     expect(within(table).getByRole('button', { name: 'Nachrichten nach unten' })).toBeDisabled();
     expect(screen.getByText('3 Gruppen')).toBeVisible();
-    expect(screen.getByRole('button', { name: /^Ausgeblendete 1/ })).toBeVisible();
-    expect(screen.getByRole('button', { name: /^Alle 3/ })).toBeVisible();
-    expect(screen.getByRole('button', { name: /^Leere 1/ })).toBeVisible();
+    expect(screen.getByRole('radio', { name: /^Ausgeblendete 1/ })).toBeVisible();
+    expect(screen.getByRole('radio', { name: /^Alle 3/ })).toBeVisible();
+    expect(screen.getByRole('radio', { name: /^Leere 1/ })).toBeVisible();
   });
 
   it('says so without a group', async () => {
@@ -113,9 +113,9 @@ describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
       screen.getByText('Pfeile gehen in der ungefilterten Liste; «Verschieben …» geht immer.'),
     ).toBeVisible();
     expect(within(table).getByRole('button', { name: 'Sport nach unten' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: /^Ausgeblendete/ }));
+    await user.click(screen.getByRole('radio', { name: /^Ausgeblendete/ }));
     expect(names(table)).toEqual(['Nachrichten']);
-    await user.click(screen.getByRole('button', { name: /^Alle/ }));
+    await user.click(screen.getByRole('radio', { name: /^Alle/ }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Herkunft' }), '');
     await user.type(screen.getByRole('searchbox', { name: 'Gruppen suchen' }), 'xyz');
     expect(await screen.findByText('Keine Gruppe passt.')).toBeVisible();
@@ -333,7 +333,7 @@ describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
     // Sport out of the selection, then the filter «Ausgeblendete»: Schweiz falls out.
     await user.click(within(table).getByRole('checkbox', { name: 'Sport auswählen' }));
     expect(within(bar).getByText('2 Gruppen ausgewählt')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: /^Ausgeblendete/ }));
+    await user.click(screen.getByRole('radio', { name: /^Ausgeblendete/ }));
     expect(
       screen.getByText('1 ausgewählte Gruppe passt nicht zum neuen Filter und ist abgewählt.'),
     ).toBeVisible();

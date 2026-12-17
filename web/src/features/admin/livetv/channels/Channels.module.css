@@ -34,6 +34,10 @@
   flex-direction: column;
   gap: var(--sc-space-3);
   min-width: 0;
+
+  /* ChannelsTab keeps the rows in place when the bulk bar comes (useKeepInPlace); the browser's
+     own anchoring would move the page a second time. */
+  overflow-anchor: none;
 }
 
 .head {
@@ -97,10 +101,9 @@
   font-weight: var(--sc-font-weight-medium);
 }
 
+/* The line below the name wraps instead of being cut: source, group of the source, groups. */
 .sub {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-sm);
 }
@@ -253,4 +256,54 @@
 .dialogFacts dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* The groups of the channel dialog: its own groups as boxes, the picker for one more below. */
+.groupSet {
+  display: grid;
+  gap: var(--sc-space-3);
+}
+
+/*
+ * The bar's line once nothing is chosen, where the bar stood. Empty, it leaves the flow (no gap of
+ * the column) and stays a live region (StatusRegion does the same).
+ */
+.selectionNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-1) var(--sc-space-3);
+}
+
+.selectionNote:has(> .selectionLine:empty) {
+  position: absolute;
+}
+
+.selectionLine {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+/* «Bearbeiten» of a row is quiet next to the name: the regular weight, not the semibold. */
+.rowAction > button {
+  font-weight: var(--sc-font-weight-regular);
+}
+
+/* On a phone every control of a row is a touch target (NOTIZEN: 44 px below 600 px). */
+@media (width < 600px) {
+  .touch > label {
+    justify-content: center;
+    min-width: var(--sc-size-control-height);
+    min-height: var(--sc-size-control-height);
+  }
+
+  .rowAction > button {
+    min-height: var(--sc-size-control-height);
+  }
+}
+
+.touch {
+  display: inline-flex;
+  align-items: center;
 }

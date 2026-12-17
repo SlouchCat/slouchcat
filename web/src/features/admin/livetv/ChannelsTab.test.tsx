@@ -390,13 +390,20 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await screen.findByText('150 Sender');
     await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
     await user.click(await screen.findByRole('button', { name: 'Alle 150 Treffer auswählen' }));
-    const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
+    // Said to screen readers once, not as a notice on top of the page.
+    expect(screen.getByText('Alle 150 Treffer sind ausgewählt.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Treffer sind ausgewählt/ })).toBeNull();
     // The search replaced: the old hits cannot be named any more.
     await user.click(screen.getByRole('button', { name: 'Suche «kanal» entfernen' }));
     const line = 'Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben.';
-    expect(await within(bar).findByRole('status')).toHaveTextContent(line);
-    expect(within(bar).getByText('0 ausgewählt')).toBeVisible();
-    expect(within(bar).getByRole('button', { name: 'Einschalten' })).toBeDisabled();
+    // Nothing chosen: the bar is gone and its line stands where it stood, said politely.
+    const said = await screen.findByText(line);
+    expect(said).toHaveAttribute('role', 'status');
+    expect(screen.queryByRole('region', { name: 'Aktionen für die Auswahl' })).toBeNull();
+    expect(screen.queryByText('Alle 150 Treffer sind ausgewählt.')).toBeNull();
+    // «Schliessen» takes it away; so does the next choice.
+    await user.click(screen.getByRole('button', { name: 'Schliessen' }));
+    expect(screen.queryByText(line)).toBeNull();
     // Nothing was asked about rows nobody checked.
     expect(calls.some((call) => (call.body as { withinIds?: number[] } | null)?.withinIds)).toBe(
       false,
@@ -625,9 +632,22 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     ).toBeVisible();
     await user.clear(number);
     await user.type(number, '7');
+    // The own groups as boxes: unticking takes «Nord» out; «Sport» comes from the picker.
     const choice = within(dialog).getByRole('group', { name: /^Gruppen/ });
+    expect(
+      within(choice)
+        .getAllByRole('checkbox')
+        .map((box) => box.getAttribute('name')),
+    ).toEqual(['groupIds']);
     await user.click(within(choice).getByRole('checkbox', { name: 'Nord' }));
-    await user.click(within(choice).getByRole('checkbox', { name: 'Sport' }));
+    await user.click(within(dialog).getByRole('combobox', { name: 'Gruppe hinzufügen' }));
+    await user.keyboard('Spo{ArrowDown}{ArrowDown}{Enter}');
+    expect(within(choice).getByRole('checkbox', { name: 'Sport' })).toBeChecked();
+    // The picker is empty again and keeps the focus, for the next group.
+    const picker = within(dialog).getByRole('combobox', { name: 'Gruppe hinzufügen' });
+    expect(picker).toHaveValue('');
+    expect(picker).toHaveFocus();
+    expect(within(choice).getByRole('checkbox', { name: 'Nord' })).not.toBeChecked();
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
     expect(await screen.findByText('Eins plus ist gespeichert.')).toBeInTheDocument();
     expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({
@@ -635,6 +655,66 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
       number: 7,
       groupIds: [5],
     });
+  });
+
+  it('makes a group typed in the channel dialog when it is saved, once', async () => {
+    let tries = 0;
+    const { calls } = mockApi(
+      routes({
+        'POST /admin/live/groups': () =>
+          json({ id: 9, name: 'Kino', channelCount: 0, hidden: false, recreatedBy: 0 }, 201),
+        'PATCH /admin/live/channels/11': () => {
+          tries += 1;
+          return tries === 1
+            ? problem(500, 'internal')
+            : json({ ...channels[0], groupIds: [4, 9] });
+        },
+      }),
+    );
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
+    await user.click(within(dialog).getByRole('combobox', { name: 'Gruppe hinzufügen' }));
+    await user.keyboard('Kino{ArrowDown}{Enter}');
+    const choice = within(dialog).getByRole('group', { name: /^Gruppen/ });
+    expect(within(choice).getByRole('checkbox', { name: 'Neue Gruppe «Kino»' })).toBeChecked();
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText(/ist gespeichert\.$/)).toBeInTheDocument();
+    // The group is made once, though the form was sent twice.
+    expect(
+      calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/groups'),
+    ).toHaveLength(1);
+    expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({
+      groupIds: [4, 9],
+    });
+  });
+
+  it('draws the channel dialog for hundreds of groups with its own groups only', async () => {
+    const many: LiveAdminGroup[] = Array.from({ length: 400 }, (_, index) => ({
+      id: 100 + index,
+      name: `Gruppe ${String(index + 1).padStart(3, '0')}`,
+      channelCount: 1,
+      hidden: false,
+      recreatedBy: 0,
+    }));
+    mockApi(
+      routes({
+        'GET /admin/live/groups': () => json({ groups: [...groups, ...many] }),
+      }),
+    );
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
+    expect(within(dialog).getAllByRole('checkbox')).toHaveLength(1);
+    await user.click(within(dialog).getByRole('combobox', { name: 'Gruppe hinzufügen' }));
+    await user.keyboard('Gruppe');
+    const list = await screen.findByRole('listbox');
+    // A bounded list with the rest counted, not 400 options.
+    expect(within(list).getAllByRole('option').length).toBeLessThanOrEqual(51);
+    expect(screen.getByText('350 weitere; tippe weiter.')).toBeInTheDocument();
   });
 
   it('puts the chosen channels into a group, a new one too, and takes them out of one', async () => {
@@ -844,6 +924,19 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
       'href',
       '/admin/tv/sources/1',
     );
+  });
+
+  it('says the result of a bulk action until the next change of the selection', async () => {
+    mockApi(routes({ 'PATCH /admin/live/channels': () => json({ updated: 1 }) }));
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('checkbox', { name: 'Zwei auswählen' }));
+    await user.click(screen.getByRole('button', { name: 'Einschalten' }));
+    expect(await screen.findByText('1 Sender eingeschaltet.')).toBeInTheDocument();
+    // The bar went with the selection; the next choice takes the line away.
+    expect(screen.queryByRole('region', { name: 'Aktionen für die Auswahl' })).toBeNull();
+    await user.click(screen.getByRole('checkbox', { name: 'Eins auswählen' }));
+    expect(screen.queryByText('1 Sender eingeschaltet.')).toBeNull();
   });
 
   it('confirms the suggestions of programme data; the result names what changed, also 0', async () => {

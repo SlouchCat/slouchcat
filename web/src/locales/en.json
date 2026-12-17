@@ -7165,6 +7165,7 @@
           "numberHelp": "Every number exists only once; the viewers' channel list follows it.",
           "numberRange": "A whole number from 1 to 99999.",
           "groups": "Groups",
+          "addGroup": "Add group",
           "groupsHelp": "Viewers choose channels by group; a channel can be in several.",
           "noGroups": "No group yet. You add groups in “Groups”.",
           "groupHidden": "Every group of this channel is hidden. It is off until one of them is shown again or it goes into a shown group."
@@ -8125,6 +8126,7 @@
         "listHintItem_other": "{{count, number}} channels with \"{{query}}\" at \"{{source}}\"",
         "cleanup": {
           "title": "{{channels, number}} channels and {{groups, number}} groups of \"{{name}}\" are in the offer.",
+          "titleChannels": "{{channels, number}} channels of \"{{name}}\" are in the offer.",
           "body": "That is how it came before the channel list: everything in. In the channel list deselect all groups, choose the ones you want, apply. The rest stays in the channel list and costs nothing.",
           "action": "Tidy up in the channel list"
         },

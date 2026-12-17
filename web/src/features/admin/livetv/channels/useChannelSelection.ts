@@ -126,6 +126,8 @@ export function useChannelSelection(entry: ChannelFilter, span: PlaceRange) {
       }
       commit(next);
       setLimit(capped ? next.mode : null);
+      // The line of a filter change belongs to that change; the next choice by hand ends it.
+      setInfo(undefined);
     },
     [commit],
   );
@@ -288,6 +290,8 @@ export function useChannelSelection(entry: ChannelFilter, span: PlaceRange) {
       setLimit(null);
       commit(selectAllHits());
     },
+    /** «Schliessen» of the line that stands in the bar's place once nothing is chosen. */
+    dismissInfo: () => setInfo(undefined),
     /** «Auswahl aufheben», and after a bulk action. */
     clear: () => {
       setInfo(undefined);
