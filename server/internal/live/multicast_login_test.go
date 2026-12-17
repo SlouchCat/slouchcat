@@ -134,7 +134,9 @@ func TestMulticastListLoginIsNotLimited(t *testing.T) {
 		if slots, inUse := e.statusSlots(srcID); slots != defaultSlotsMulticast || inUse != 4 {
 			t.Fatalf("overview: %d of %d slots taken, want 4 of %d", inUse, slots, defaultSlotsMulticast)
 		}
-		if !e.s.mayKeepWarm(ch[:7]) || e.s.mayKeepWarm(ch[:8]) {
+		seven, _, _ := e.s.mayKeepWarm(ch[:7])
+		eight, _, _ := e.s.mayKeepWarm(ch[:8])
+		if !seven || eight {
 			t.Fatal("keeping warm is not bounded by slots minus one of the multicast login")
 		}
 	})

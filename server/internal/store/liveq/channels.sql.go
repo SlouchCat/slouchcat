@@ -11,11 +11,45 @@ import (
 	"strings"
 )
 
+const clearLiveChannelNumbers = `-- name: ClearLiveChannelNumbers :exec
+UPDATE live_channels SET number = NULL WHERE live_channels.id IN (/*SLICE:ids*/?)
+`
+
+// First half of numbering channels anew (updateLiveChannels numberFrom): their numbers become free,
+// so the caller can give them consecutive numbers in the same transaction.
+func (q *Queries) ClearLiveChannelNumbers(ctx context.Context, ids []int64) error {
+	query := clearLiveChannelNumbers
+	var queryParams []interface{}
+	if len(ids) > 0 {
+		for _, v := range ids {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:ids*/?", strings.Repeat(",?", len(ids))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:ids*/?", "NULL", 1)
+	}
+	_, err := q.db.ExecContext(ctx, query, queryParams...)
+	return err
+}
+
 const listLiveAdminChannels = `-- name: ListLiveAdminChannels :many
 
 SELECT c.id, c.source_id, c.name, c.own_name, c.number, c.group_title, c.enabled, c.keep_warm,
-       c.unplayable, c.missing_since, c.epg_mode, c.epg_source_id, c.epg_channel_id, c.formats
+       c.unplayable, c.missing_since, c.epg_mode, c.epg_source_id, c.epg_channel_id, c.formats,
+       c.created_at,
+       CAST(CASE WHEN c.logo_url_enc IS NULL THEN 'none'
+                 WHEN c.logo_state IN ('none', 'pending') THEN 'pending'
+                 ELSE c.logo_state END AS TEXT) AS logo,
+       CAST(coalesce(e.source_group_id, 0) AS INTEGER) AS source_group_id,
+       CAST(coalesce(sg.title, '') AS TEXT) AS source_group_title,
+       CAST(coalesce(sg.chosen, 0) AS INTEGER) AS source_group_chosen,
+       CAST(coalesce(e.prefix, '') AS TEXT) AS entry_prefix,
+       CAST(coalesce(e.quality, '') AS TEXT) AS entry_quality,
+       CAST(coalesce(e.backup, 0) AS INTEGER) AS entry_backup,
+       CAST(coalesce(e.derived, 0) AS INTEGER) AS entry_derived
 FROM live_channels AS c
+LEFT JOIN live_source_entries AS e ON e.id = c.entry_id
+LEFT JOIN live_source_groups AS sg ON sg.id = e.source_group_id
 WHERE (c.source_id = ?1 OR ?1 = 0) AND (c.id = ?2 OR ?2 = 0)
 ORDER BY c.number IS NULL, c.number, c.id
 `
@@ -26,25 +60,37 @@ type ListLiveAdminChannelsParams struct {
 }
 
 type ListLiveAdminChannelsRow struct {
-	ID           int64
-	SourceID     int64
-	Name         string
-	OwnName      sql.NullString
-	Number       sql.NullInt64
-	GroupTitle   sql.NullString
-	Enabled      int64
-	KeepWarm     int64
-	Unplayable   sql.NullString
-	MissingSince sql.NullInt64
-	EpgMode      string
-	EpgSourceID  sql.NullInt64
-	EpgChannelID sql.NullString
-	Formats      sql.NullString
+	ID                int64
+	SourceID          int64
+	Name              string
+	OwnName           sql.NullString
+	Number            sql.NullInt64
+	GroupTitle        sql.NullString
+	Enabled           int64
+	KeepWarm          int64
+	Unplayable        sql.NullString
+	MissingSince      sql.NullInt64
+	EpgMode           string
+	EpgSourceID       sql.NullInt64
+	EpgChannelID      sql.NullString
+	Formats           sql.NullString
+	CreatedAt         int64
+	Logo              string
+	SourceGroupID     int64
+	SourceGroupTitle  string
+	SourceGroupChosen int64
+	EntryPrefix       string
+	EntryQuality      string
+	EntryBackup       int64
+	EntryDerived      int64
 }
 
 // The administration of channels and the settings of live TV (concept 31 package 3, sections
 // 9.3 and 11.6).
 // Every channel, or those of one source (source_id 0: all), or one channel (id 0: all), by number.
+// Package 14.4: with the group of the source of its entry (none for a single address), the values
+// derived from the name as the entry stores them (derived 0 = not yet, the server derives them), when
+// it came into the offer and the state of its logo as getLiveUnderway counts it.
 func (q *Queries) ListLiveAdminChannels(ctx context.Context, arg ListLiveAdminChannelsParams) ([]ListLiveAdminChannelsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveAdminChannels, arg.SourceID, arg.ID)
 	if err != nil {
@@ -69,6 +115,63 @@ func (q *Queries) ListLiveAdminChannels(ctx context.Context, arg ListLiveAdminCh
 			&i.EpgSourceID,
 			&i.EpgChannelID,
 			&i.Formats,
+			&i.CreatedAt,
+			&i.Logo,
+			&i.SourceGroupID,
+			&i.SourceGroupTitle,
+			&i.SourceGroupChosen,
+			&i.EntryPrefix,
+			&i.EntryQuality,
+			&i.EntryBackup,
+			&i.EntryDerived,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveOutsideEntries = `-- name: ListLiveOutsideEntries :many
+SELECT e.source_id, s.name AS source_name, e.name, e.kept_own_name, g.title
+FROM live_source_entries AS e
+JOIN live_source_groups AS g ON g.id = e.source_group_id
+JOIN live_sources AS s ON s.id = e.source_id
+WHERE NOT EXISTS (SELECT 1 FROM live_channels AS c WHERE c.entry_id = e.id)
+ORDER BY e.source_id, e.id
+`
+
+type ListLiveOutsideEntriesRow struct {
+	SourceID    int64
+	SourceName  string
+	Name        string
+	KeptOwnName sql.NullString
+	Title       string
+}
+
+// The entries of the channel lists outside the offer with the texts the search of the administration
+// reads (searchLiveAdminChannels, "Nicht im Angebot, aber in der Senderliste"), by source.
+func (q *Queries) ListLiveOutsideEntries(ctx context.Context) ([]ListLiveOutsideEntriesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveOutsideEntries)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveOutsideEntriesRow{}
+	for rows.Next() {
+		var i ListLiveOutsideEntriesRow
+		if err := rows.Scan(
+			&i.SourceID,
+			&i.SourceName,
+			&i.Name,
+			&i.KeptOwnName,
+			&i.Title,
 		); err != nil {
 			return nil, err
 		}
@@ -142,6 +245,20 @@ type SetLiveChannelFormatsParams struct {
 // contract's names); a sync keeps them.
 func (q *Queries) SetLiveChannelFormats(ctx context.Context, arg SetLiveChannelFormatsParams) error {
 	_, err := q.db.ExecContext(ctx, setLiveChannelFormats, arg.Formats, arg.ID)
+	return err
+}
+
+const setLiveChannelNumber = `-- name: SetLiveChannelNumber :exec
+UPDATE live_channels SET number = ?1 WHERE id = ?2
+`
+
+type SetLiveChannelNumberParams struct {
+	Number sql.NullInt64
+	ID     int64
+}
+
+func (q *Queries) SetLiveChannelNumber(ctx context.Context, arg SetLiveChannelNumberParams) error {
+	_, err := q.db.ExecContext(ctx, setLiveChannelNumber, arg.Number, arg.ID)
 	return err
 }
 
