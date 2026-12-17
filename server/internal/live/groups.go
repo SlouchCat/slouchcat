@@ -49,7 +49,8 @@ func (s *Service) ListGroups(ctx context.Context) ([]model.LiveAdminGroup, error
 	}
 	out := make([]model.LiveAdminGroup, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, model.LiveAdminGroup{ID: r.ID, Name: r.Name, ChannelCount: int(r.ChannelCount), Hidden: r.Hidden == 1})
+		out = append(out, model.LiveAdminGroup{ID: r.ID, Name: r.Name, ChannelCount: int(r.ChannelCount), Hidden: r.Hidden == 1,
+			OriginSourceID: r.OriginSourceID.Int64, RecreatedBy: int(r.RecreatedBy)})
 	}
 	return out, nil
 }
@@ -149,19 +150,161 @@ func (s *Service) UpdateGroup(ctx context.Context, id int64, name *string, hidde
 }
 
 // DeleteGroup answers deleteLiveGroup: the group and its assignments go, the channels stay. A later
-// sync makes the group again for a new channel of its group in the source (Marco's answer F1).
+// sync makes the group again for a new channel of its group in the source (Marco's answer F1), under
+// the name it had (dropGroups, package 14.4).
 func (s *Service) DeleteGroup(ctx context.Context, id int64) error {
 	if id < 1 {
 		return model.ErrNotFound
 	}
-	n, err := liveq.New(s.db.Write).DeleteLiveGroup(ctx, id)
+	err := s.tx(ctx, func(q *liveq.Queries) error {
+		if err := s.groupsExist(ctx, q, []int64{id}); err != nil {
+			return err
+		}
+		return dropGroups(ctx, q, []int64{id})
+	})
 	if err != nil {
-		return fmt.Errorf("live: delete group: %w", err)
+		return err
 	}
-	if n == 0 {
+	s.list.invalidate() // group membership is a text of the search of the channel list
+	return s.reload(ctx)
+}
+
+// groupBulkMax caps the ids of updateLiveGroups and deleteLiveGroups (contract: as many as groups).
+const groupBulkMax = groupsMax
+
+// validGroupIDs is the check of the ids of a bulk change of groups (field ids).
+func validGroupIDs(ids []int64) *model.ValidationError {
+	if len(ids) == 0 || len(ids) > groupBulkMax {
+		return (&model.ValidationError{}).Add("ids", "invalid_value")
+	}
+	return nil
+}
+
+// UpdateGroups answers updateLiveGroups (package 14.4): hides or shows every group of ids; unknown
+// ids are left out. It returns how many groups changed. *model.ValidationError (ids).
+func (s *Service) UpdateGroups(ctx context.Context, ids []int64, hidden bool) (int, error) {
+	if verr := validGroupIDs(ids); verr != nil {
+		return 0, verr
+	}
+	var n int64
+	err := s.tx(ctx, func(q *liveq.Queries) error {
+		for _, id := range slices.Compact(slices.Sorted(slices.Values(ids))) {
+			c, err := q.SetLiveGroupHidden(ctx, liveq.SetLiveGroupHiddenParams{Hidden: boolInt(hidden), ID: id})
+			if err != nil {
+				return fmt.Errorf("hide group: %w", err)
+			}
+			n += c
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return int(n), s.reload(ctx)
+}
+
+// MoveGroup answers moveLiveGroup (package 14.4, «Verschieben …»): the group goes to place position
+// (1 to the number of groups), the others keep their order. model.ErrNotFound, *model.ValidationError
+// (position).
+func (s *Service) MoveGroup(ctx context.Context, id int64, position int) error {
+	if id < 1 {
 		return model.ErrNotFound
 	}
+	err := s.tx(ctx, func(q *liveq.Queries) error {
+		rows, err := q.ListLiveGroups(ctx)
+		if err != nil {
+			return fmt.Errorf("list groups: %w", err)
+		}
+		order := make([]int64, 0, len(rows))
+		for _, r := range rows {
+			if r.ID != id {
+				order = append(order, r.ID)
+			}
+		}
+		if len(order) == len(rows) {
+			return model.ErrNotFound
+		}
+		if position < 1 || position > len(rows) {
+			return (&model.ValidationError{}).Add("position", "invalid_value")
+		}
+		order = slices.Insert(order, position-1, id)
+		for i, g := range order {
+			if _, err := q.SetLiveGroupPosition(ctx, liveq.SetLiveGroupPositionParams{Position: int64(i), ID: g}); err != nil {
+				return fmt.Errorf("set group position: %w", err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
 	return s.reload(ctx)
+}
+
+// DeleteGroups answers deleteLiveGroups (package 14.4): the groups of ids and their assignments go
+// through dropGroups, so a group a chosen group of a source targets keeps its name there and the next
+// sync that brings it a new channel makes it again (9.3). Unknown ids are left out. With dryRun
+// nothing is deleted. *model.ValidationError (ids).
+func (s *Service) DeleteGroups(ctx context.Context, ids []int64, dryRun bool) (model.LiveGroupsDeleted, error) {
+	if verr := validGroupIDs(ids); verr != nil {
+		return model.LiveGroupsDeleted{}, verr
+	}
+	var out model.LiveGroupsDeleted
+	facts := func(q *liveq.Queries) ([]int64, error) {
+		rows, err := q.ListLiveGroups(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("list groups: %w", err)
+		}
+		chosen := idSet(ids)
+		var found []int64
+		out = model.LiveGroupsDeleted{Recreated: []string{}}
+		for _, r := range rows {
+			if !chosen[r.ID] {
+				continue
+			}
+			found = append(found, r.ID)
+			if r.RecreatedBy > 0 {
+				if out.RecreatedCount++; len(out.Recreated) < factsTop {
+					out.Recreated = append(out.Recreated, r.Name)
+				}
+			}
+		}
+		assigned, err := q.ListLiveChannelGroups(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("list channel groups: %w", err)
+		}
+		in, other := map[int64]bool{}, map[int64]bool{}
+		for _, a := range assigned {
+			if chosen[a.GroupID] {
+				in[a.ChannelID] = true
+			} else {
+				other[a.ChannelID] = true
+			}
+		}
+		out.Deleted, out.Channels = len(found), len(in)
+		for c := range in {
+			if !other[c] {
+				out.Orphans++
+			}
+		}
+		return found, nil
+	}
+	if dryRun {
+		_, err := facts(liveq.New(s.db.Read))
+		return out, err
+	}
+	err := s.tx(ctx, func(q *liveq.Queries) error {
+		found, err := facts(q)
+		if err != nil {
+			return err
+		}
+		return dropGroups(ctx, q, found)
+	})
+	if err != nil {
+		return model.LiveGroupsDeleted{}, err
+	}
+	s.list.invalidate() // group membership is a text of the search of the channel list
+	return out, s.reload(ctx)
 }
 
 // SetGroupOrder answers setLiveGroupOrder: ids is the new order; a group it leaves out (one a sync

@@ -8,9 +8,11 @@
 -- to a group comes at its end.
 
 -- name: ListLiveGroups :many
--- Every group in the administrator's order with the count of its channels (listLiveGroups).
+-- Every group in the administrator's order with the count of its channels (listLiveGroups) and of
+-- the chosen groups of sources that target it, which make it again when it is deleted (9.3).
 SELECT g.id, g.name, g.position, g.origin_source_id, g.hidden,
-       CAST((SELECT count(*) FROM live_channel_groups AS cg WHERE cg.group_id = g.id) AS INTEGER) AS channel_count
+       CAST((SELECT count(*) FROM live_channel_groups AS cg WHERE cg.group_id = g.id) AS INTEGER) AS channel_count,
+       CAST((SELECT count(*) FROM live_source_groups AS sg WHERE sg.group_id = g.id AND sg.chosen = 1) AS INTEGER) AS recreated_by
 FROM live_groups AS g
 ORDER BY g.position, g.id;
 
