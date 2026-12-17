@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PAGED_LIST_VIRTUAL_FROM, type PagedList, type PlaceRange } from '@/lib/pagedList';
 import { useWideScreen } from '@/lib/useWideScreen';
@@ -16,6 +16,7 @@ import { GroupCheck } from './Choices';
 import { groupWords } from './draft';
 import styles from './SourceList.module.css';
 import { DRAFT_SETTLE_MS, type ListDraft } from './useListDraft';
+import { useSettledText } from '../useSettledText';
 import { listErrorText } from '../listErrors';
 
 /** The longest search text the server takes (`LiveListGroupFilter.q.maxLength`). */
@@ -68,19 +69,14 @@ export function GroupPane({
   const wide = useWideScreen();
   const [text, setText] = useState(filter.q ?? '');
   // The search asks the server once typing rests.
-  const latest = useRef({ filter, onFilter });
-  useEffect(() => {
-    latest.current = { filter, onFilter };
-  });
-  useEffect(() => {
-    const q = text.trim() || undefined;
-    if (q === latest.current.filter.q) return undefined;
-    const timer = window.setTimeout(
-      () => latest.current.onFilter({ ...latest.current.filter, q }),
-      DRAFT_SETTLE_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [text]);
+  useSettledText(
+    text,
+    (typed) => {
+      const q = typed.trim() || undefined;
+      if (q !== filter.q) onFilter({ ...filter, q });
+    },
+    DRAFT_SETTLE_MS,
+  );
 
   const first = paged.first.data;
   const groupsTotal = first?.total ?? 0;

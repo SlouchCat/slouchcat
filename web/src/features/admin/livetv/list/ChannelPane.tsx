@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { PAGED_LIST_VIRTUAL_FROM, type PagedList, type PlaceRange } from '@/lib/pagedList';
@@ -27,6 +27,7 @@ import { filterActive, type EntryFilter } from './draft';
 import { LIST_SEARCH_MAX } from './GroupPane';
 import styles from './SourceList.module.css';
 import { DRAFT_SETTLE_MS, type ListDraft } from './useListDraft';
+import { useSettledText } from '../useSettledText';
 import { listErrorText } from '../listErrors';
 
 /** The filters of the entries, in the mockup's order, with the field of `LiveListFilter`. */
@@ -220,19 +221,14 @@ export function ChannelPane({
 
   // The search asks the server once typing rests.
   const [text, setText] = useState(filter.q ?? '');
-  const latest = useRef({ filter, onFilter });
-  useEffect(() => {
-    latest.current = { filter, onFilter };
-  });
-  useEffect(() => {
-    const q = text.trim() || undefined;
-    if (q === latest.current.filter.q) return undefined;
-    const timer = window.setTimeout(
-      () => latest.current.onFilter({ ...latest.current.filter, q }),
-      DRAFT_SETTLE_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [text]);
+  useSettledText(
+    text,
+    (typed) => {
+      const q = typed.trim() || undefined;
+      if (q !== filter.q) onFilter({ ...filter, q });
+    },
+    DRAFT_SETTLE_MS,
+  );
   // A reset from outside («Alle Filter zurücksetzen», a chip) empties the field too.
   const [shownQ, setShownQ] = useState(filter.q);
   if (shownQ !== filter.q) {
