@@ -113,6 +113,8 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
     await page.keyboard.type('E2E Kanal');
     // The search follows the typing after a pause: its chip says it is applied.
     await expect(page.getByRole('button', { name: 'Suche «E2E Kanal» entfernen' })).toBeVisible();
+    // The address keeps the search (replaced: Back still leaves the page, see the end).
+    await expect(page).toHaveURL(/\/admin\/tv\?tab=sender&q=E2E(%20|\+)Kanal$/);
     await expect(page.getByText(`${BIG_COUNT} Sender`, { exact: true })).toBeVisible();
     const table = page.getByRole('table', { name: 'Sender im Angebot' });
     const box = (n: string) => table.getByRole('checkbox', { name: `E2E Kanal ${n} auswählen` });
@@ -182,7 +184,7 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
 
     // The head box chooses the loaded rows; «Alle 300 Treffer auswählen» all hits of the search.
     // They go into a new group in one request: the group picker takes a new name.
-    const head = page.getByRole('checkbox', { name: 'Alle auswählen' });
+    const head = page.getByRole('checkbox', { name: 'Geladene auswählen' });
     await resetFocus(page);
     await tabTo(page, head, 90);
     await page.keyboard.press('Space');

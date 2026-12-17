@@ -8,7 +8,14 @@ import {
   tabTo,
 } from './keyboard';
 import { TABS_TO_PAGE_ACTION } from './admin';
-import { BIG_GROUPS, BIG_LIST, BIG_PER_GROUP, bigGroup, removeSources } from './livetv';
+import {
+  BIG_GROUPS,
+  BIG_LIST,
+  BIG_PER_GROUP,
+  addBigListFile,
+  bigGroup,
+  removeSources,
+} from './livetv';
 
 // «Senderliste» of one source (concept 31 package 14, 20.3.8) by keyboard (rule 8) against the
 // real administration API: a list file of 600 invented channels in 30 groups goes up with
@@ -202,4 +209,100 @@ test('choose a group of a big source, make an exception and take it by keyboard 
   } finally {
     await removeSources(owner);
   }
+});
+
+test.describe('the ways into the channel list', () => {
+  // The result of a sync comes from page.route (a list from a file is never synced); requests
+  // through the service worker would pass it by.
+  test.use({ serviceWorkers: 'block' });
+
+  test('«Neue zeigen» starts it with the filter «Neu», the hint of «Sender» with its search @keyboard', async ({
+    page,
+    owner,
+  }) => {
+    await removeSources(owner);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    try {
+      const id = await addBigListFile(owner, NAME);
+      await page.route('**/api/v1/admin/live/sources', async (route) => {
+        const response = await route.fetch();
+        const body = (await response.json()) as { sources: { id: number }[] };
+        await route.fulfill({
+          response,
+          json: {
+            sources: body.sources.map((source) =>
+              source.id === id
+                ? {
+                    ...source,
+                    syncReport: {
+                      at: new Date().toISOString(),
+                      scheduled: true,
+                      newOther: { channels: 3, groups: [bigGroup(2)] },
+                    },
+                  }
+                : source,
+            ),
+          },
+        });
+      });
+      await page.goto('/admin/tv?tab=quellen');
+      await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
+
+      // «Neue zeigen» below the result of the sync: the channels of every group, only the new.
+      const showNew = page.getByRole('link', { name: `Neue in ${NAME} zeigen` });
+      await resetFocus(page);
+      await tabTo(page, showNew, 60);
+      await expectVisibleFocus(page);
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(new RegExp(`/admin/tv/sources/${id}\\?new=true$`));
+      await expect(
+        page.getByRole('heading', { level: 3, name: 'Alle Sender der Quelle' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Filter Neu: Ja, seit einem Abgleich entfernen' }),
+      ).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(/\/admin\/tv\?tab=quellen$/);
+
+      // «Sender» by arrows; nothing of the source is in the offer, so a search names the matches
+      // in its channel list, and the address keeps the search.
+      const sources = page.getByRole('tab', { name: 'Quellen' });
+      await resetFocus(page);
+      await tabTo(page, sources, 30);
+      await page.keyboard.press('ArrowRight');
+      await expectFocusOn(page, page.getByRole('tab', { name: 'Sender' }));
+      const search = page.getByRole('searchbox', { name: /^Suchen/ });
+      await tabTo(page, search, 10);
+      await page.keyboard.type('Kanal 07-1');
+      await expect(page).toHaveURL(/\/admin\/tv\?tab=sender&q=Kanal(%20|\+)07-1$/);
+      const hint = page.getByRole('link', {
+        name: new RegExp(`Sender mit «Kanal 07-1» bei «${NAME}»$`),
+      });
+      await tabTo(page, hint, 20);
+      await expectVisibleFocus(page);
+      await page.keyboard.press('Enter');
+
+      // The channel list starts with that search across all groups; each hit names its group.
+      await expect(page).toHaveURL(new RegExp(`/admin/tv/sources/${id}\\?q=Kanal(%20|\\+)07-1$`));
+      await expect(
+        page.getByRole('heading', { level: 3, name: 'Alle Sender der Quelle' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('searchbox', { name: /In der ganzen Senderliste suchen/ }),
+      ).toHaveValue('Kanal 07-1');
+      const hits = page.getByRole('table', { name: 'Sender der Quelle' });
+      await expect(hits.getByText('E2E Kanal 07-10')).toBeVisible();
+      await expect(hits.getByText(bigGroup(7)).first()).toBeVisible();
+      await expect(page.locator('#content')).not.toContainText('{{');
+      await resetFocus(page);
+      await expectNoFocusTrap(page, 120);
+
+      // Back returns to «Sender» with its search.
+      await page.goBack();
+      await expect(page).toHaveURL(/\/admin\/tv\?tab=sender&q=Kanal(%20|\+)07-1$/);
+      await expect(page.getByRole('searchbox', { name: /^Suchen/ })).toHaveValue('Kanal 07-1');
+    } finally {
+      await removeSources(owner);
+    }
+  });
 });

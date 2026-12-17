@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
-import { problemMessage } from '@/api/errors';
 import { PAGED_LIST_VIRTUAL_FROM, type PagedList, type PlaceRange } from '@/lib/pagedList';
 import { Chip, Notice, Skeleton, Text } from '@/ui';
 import {
@@ -28,6 +27,7 @@ import { filterActive, type EntryFilter } from './draft';
 import { LIST_SEARCH_MAX } from './GroupPane';
 import styles from './SourceList.module.css';
 import { DRAFT_SETTLE_MS, type ListDraft } from './useListDraft';
+import { listErrorText } from '../listErrors';
 
 /** The filters of the entries, in the mockup's order, with the field of `LiveListFilter`. */
 const FACETS = [
@@ -567,7 +567,7 @@ export function ChannelPane({
           </Notice>
         </div>
       )}
-      {paged.first.isError && <Notice tone="danger" title={problemMessage(t, paged.first.error)} />}
+      {paged.first.isError && <Notice tone="danger" title={listErrorText(t, paged.first.error)} />}
       {paged.first.isPending ? (
         <Skeleton shape="block" />
       ) : matching === 0 ? (

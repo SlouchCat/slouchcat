@@ -290,7 +290,7 @@ describe('arranging channels in groups (concept 31 package 12)', () => {
     await waitFor(() => expect(rows('Alle Sender')).toHaveLength(100));
     const searches = () => calls.filter((call) => call.path === SEARCH).map((call) => call.body);
     expect(searches()).toEqual([{ offset: 0, limit: 100 }]);
-    expect(screen.getByText('100 von 130')).toBeVisible();
+    expect(screen.getByText('100 von 130 geladen.')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Weitere 30 laden' }));
     await waitFor(() => expect(rows('Alle Sender')).toHaveLength(130));
     expect(screen.getByText('Alle 130 geladen.')).toBeVisible();

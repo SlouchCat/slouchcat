@@ -39,6 +39,27 @@ describe('the result of a sync', () => {
     ]);
   });
 
+  it('names one partly marked group by its title and several by their number', () => {
+    const at = new Date().toISOString();
+    expect(
+      reportParts(t, { at, scheduled: false, newMarked: { channels: 2, groups: ['DE: Kino'] } }),
+    ).toEqual(['2 neue Sender in der teils markierten Gruppe «DE: Kino», nur in der Senderliste']);
+    expect(
+      reportParts(t, {
+        at,
+        scheduled: false,
+        newMarked: { channels: 5, groups: ['DE: Kino', 'CH: Sport', 'AT: News'], moreGroups: 2 },
+      }),
+    ).toEqual(['neue Sender in 5 teilweise gewählten Gruppen']);
+    expect(
+      reportParts(t, {
+        at,
+        scheduled: false,
+        newMarked: { channels: 1, groups: [], moreGroups: 1 },
+      }),
+    ).toEqual(['neue Sender in einer teilweise gewählten Gruppe']);
+  });
+
   it('says «nichts Neues» for a sync without news, planned in the heading', () => {
     const line = reportLine(t, { at: new Date().toISOString(), scheduled: true }, 'de-CH');
     expect(line).toMatch(/^Abgleich heute, \d\d:\d\d \(geplant\): nichts Neues\.$/);

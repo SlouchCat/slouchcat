@@ -767,7 +767,6 @@
       },
       "guide": {
         "derived": "Aus „{{name}}“",
-        "suggestionsHelp": "Diese Sender konnte der Server nicht sicher zuordnen. Bestätige den Vorschlag, wähle einen anderen oder „Keine“.",
         "problems": {
           "too_large": "Datei zu groß"
         },
@@ -789,9 +788,6 @@
         "zappingHelp": "Diese Nachbarn des laufenden Senders empfängt der Server im Voraus, damit das Umschalten zu ihnen schnell geht. Jeder belegt einen Empfangsplatz und zählt zu „Sender ohne Zuschauer“. Gilt für alle Geräte, ab dem nächsten Senderwechsel."
       },
       "quoted": "„{{name}}“",
-      "sources": {
-        "syncingSaid": "Abgleich von „{{name}}“ läuft."
-      },
       "syncReport": {
         "newInChosen_one": "{{count, number}} neuer Sender in der gewählten Gruppe „{{group}}“, im Angebot und eingeschaltet",
         "newInChosen_other": "{{count, number}} neue Sender in der gewählten Gruppe „{{group}}“, im Angebot und eingeschaltet",
@@ -865,7 +861,8 @@
         "watching": "{{who}} schaut gerade „{{channel}}“ (Nr. {{number}}). Das Bild stoppt innert Sekunden.",
         "watchingOn": "{{who}} schaut gerade „{{channel}}“ (Nr. {{number}}). Das Bild stoppt innert Sekunden auf „{{device}}“.",
         "ownGroup": "{{count, number}} in „{{name}}“",
-        "exceptionsOne": "„{{name}}“ bleibt gewählt; diese Sender werden dort Ausnahmen, neue Sender kommen weiter dazu."
+        "exceptionsOne": "„{{name}}“ bleibt gewählt; diese Sender werden dort Ausnahmen, neue Sender kommen weiter dazu.",
+        "watchingNoNumber": "{{who}} schaut gerade „{{channel}}“. Das Bild stoppt innert Sekunden."
       },
       "filter": {
         "searchHelp": "Name, eigener Name und Gruppen. Mehrere Wörter: alle müssen passen; „-backup“ schließt aus.",

@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
-import { problemMessage } from '@/api/errors';
 import { PAGED_LIST_VIRTUAL_FROM, type PagedList, type PlaceRange } from '@/lib/pagedList';
+import { useWideScreen } from '@/lib/useWideScreen';
 import { Chip, Icon, Notice, SelectField, Skeleton, Text } from '@/ui';
 import { AriaButton, DataTable, RadioGroup, TextField, type DataColumn } from '@/ui/aria';
 import {
@@ -16,6 +16,7 @@ import { GroupCheck } from './Choices';
 import { groupWords } from './draft';
 import styles from './SourceList.module.css';
 import { DRAFT_SETTLE_MS, type ListDraft } from './useListDraft';
+import { listErrorText } from '../listErrors';
 
 /** The longest search text the server takes (`LiveListGroupFilter.q.maxLength`). */
 export const LIST_SEARCH_MAX = 200;
@@ -64,6 +65,7 @@ export function GroupPane({
   allRef,
 }: GroupPaneProps) {
   const { t } = useTranslation();
+  const wide = useWideScreen();
   const [text, setText] = useState(filter.q ?? '');
   // The search asks the server once typing rests.
   const latest = useRef({ filter, onFilter });
@@ -188,6 +190,9 @@ export function GroupPane({
         <RadioGroup
           label={t('admin.tv.sourceList.groups.show.label')}
           hideLabel
+          // Below 768 px the three segments with their counts wrap inside their frame: a plain
+          // list of radio buttons there (RadioGroup `vertical`), the segments from 768 px.
+          orientation={wide ? 'horizontal' : 'vertical'}
           value={filter.show ?? 'all'}
           onChange={(value) => onFilter({ ...filter, show: value as GroupShow })}
           options={[
@@ -260,7 +265,7 @@ export function GroupPane({
         <Icon name="search" size="sm" />
         <span>{t('admin.tv.sourceList.groups.searchAll', { count: totalEntries })}</span>
       </button>
-      {paged.first.isError && <Notice tone="danger" title={problemMessage(t, paged.first.error)} />}
+      {paged.first.isError && <Notice tone="danger" title={listErrorText(t, paged.first.error)} />}
       {paged.first.isPending ? (
         <Skeleton shape="block" />
       ) : matching === 0 ? (

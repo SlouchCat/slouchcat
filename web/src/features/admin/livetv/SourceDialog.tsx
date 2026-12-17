@@ -642,7 +642,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
             errorMessage={takeMissing && !take ? t('errors.field.required') : undefined}
             description={
               count === undefined
-                ? undefined
+                ? t('admin.tv.sourceForm.take.unknownCount')
                 : t(
                     count >= TAKE_CHOOSE_FROM
                       ? 'admin.tv.sourceForm.take.presetBig'

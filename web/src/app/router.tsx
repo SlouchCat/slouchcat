@@ -17,6 +17,12 @@ import { validateLibraryParams } from '@/features/catalog/libraryParams';
 import { validateHomeListSearch } from '@/features/catalog/homeListParams';
 import { validateCollectionsParams } from '@/features/discover/collectionsParams';
 import { validateSearchParams } from '@/features/discover/searchParams';
+import {
+  channelSearch,
+  sourceListSearch,
+  type ChannelSearch,
+  type SourceListSearch,
+} from '@/features/admin/livetv/address';
 import { validateWatchedParams } from '@/features/discover/watchedParams';
 import {
   validateTitlesParams,
@@ -480,10 +486,11 @@ const adminRadioRoute = createRoute({
 });
 
 /**
- * The search of /admin/tv: the tab, and the columns of «Sender ordnen» (concept 31 package 12,
- * D11): `links` a group id, `rechts` a group id or `alle`. A number arrives parsed as a number.
+ * The search of /admin/tv: the tab, the columns of «Sender ordnen» (concept 31 package 12, D11):
+ * `links` a group id, `rechts` a group id or `alle`, and the filter of «Sender» (package 14: `q`,
+ * `epg`, `addedSince`). A number arrives parsed as a number.
  */
-export interface AdminTvSearch extends AdminSearch {
+export interface AdminTvSearch extends AdminSearch, ChannelSearch {
   links?: number;
   rechts?: number | 'alle';
 }
@@ -504,17 +511,22 @@ const adminTvRoute = createRoute({
       ...adminSearch(search),
       ...(links === undefined ? {} : { links }),
       ...(rechts === undefined ? {} : { rechts }),
+      ...channelSearch(search),
     };
   },
   component: lazyRouteComponent(() => import('@/features/admin/LiveTvPage'), 'LiveTvPage'),
 });
 
 // The channel list of one TV source (concept 31 package 14, 20.3.8): its groups, its entries and
-// the draft with «Übernehmen …».
+// the draft with «Übernehmen …». `q` starts it with the channel search across all groups (the
+// hint of «Sender»), `new` with the filter «Neu» («Neue zeigen» after a sync).
 const adminTvSourceRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/tv/sources/$sourceId',
-  validateSearch: adminSearch,
+  validateSearch: (search: Record<string, unknown>): AdminSearch & SourceListSearch => ({
+    ...adminSearch(search),
+    ...sourceListSearch(search),
+  }),
   component: lazyRouteComponent(
     () => import('@/features/admin/livetv/SourceListPage'),
     'SourceListPage',

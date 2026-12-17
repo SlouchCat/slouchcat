@@ -107,10 +107,17 @@ describe('the words of the draft', () => {
     );
     expect(bar).toEqual({
       headline: '14 kommen dazu, 2 fallen weg',
-      short: '2 fallen weg',
+      // The narrow bar's one line: the counts in the fewest words.
+      short: '14 dazu, 2 weg',
       status: 'noch nicht übernommen',
       details: '«CH: Sport» alle ausser 1, neue kommen dazu',
     });
+  });
+
+  it('gives the narrow bar a short line for what comes and what goes', () => {
+    expect(draftOf(t, summary({ added: 20 }))?.short).toBe('20 dazu');
+    expect(draftOf(t, summary({ removed: 1 }))?.short).toBe('1 weg');
+    expect(draftOf(t, summary({ newlyChosenCount: 1 }))?.short).toBeUndefined();
   });
 
   it('names the action of «Übernehmen» with its count', () => {

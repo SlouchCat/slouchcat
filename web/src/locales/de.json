@@ -7130,7 +7130,6 @@
           "number": "Nummer",
           "name": "Name",
           "groups": "Gruppen",
-          "source": "Quelle",
           "select": "Auswahl",
           "enabled": "Ein",
           "keepWarm": "Bereithalten",
@@ -7144,47 +7143,16 @@
         "selectLabel": "{{name}} auswählen",
         "enabledLabel": "{{name}} eingeschaltet",
         "keepWarmLabel": "{{name}} bereithalten",
-        "editLabel": "{{name}} bearbeiten",
-        "search": "Suchen",
-        "searchHelp": "Im Namen, im eigenen Namen und in den Gruppen.",
         "source": "Quelle",
-        "allSources": "Alle Quellen",
-        "show": "Zeigen",
-        "filters": {
-          "all": "Alle Sender",
-          "enabled": "Eingeschaltete",
-          "disabled": "Ausgeschaltete",
-          "missing": "Fehlen in der Quelle",
-          "unplayable": "Nicht abspielbar",
-          "keep_warm": "Bereitgehaltene",
-          "no_guide": "Ohne Programmdaten",
-          "guide_suggested": "Mit Vorschlag"
-        },
-        "noMatch": "Kein Sender passt zur Suche.",
-        "selected_one": "{{count}} ausgewählt",
-        "selected_other": "{{count}} ausgewählt",
-        "selectAll": "Alle auswählen",
         "selectNone": "Auswahl aufheben",
-        "bulk": {
-          "on": "Einschalten",
-          "off": "Ausschalten",
-          "warmOn": "Bereithalten",
-          "warmOff": "Nicht bereithalten",
-          "addGroup": "Zu Gruppe hinzufügen …",
-          "removeGroup": "Aus Gruppe entfernen …"
-        },
         "groupDialog": {
           "addTitle_one": "{{count}} Sender zu einer Gruppe hinzufügen",
           "addTitle_other": "{{count}} Sender zu einer Gruppe hinzufügen",
-          "removeTitle_one": "{{count}} Sender aus einer Gruppe entfernen",
-          "removeTitle_other": "{{count}} Sender aus einer Gruppe entfernen",
           "group": "Gruppe",
-          "add": "Hinzufügen",
-          "remove": "Entfernen"
+          "add": "Hinzufügen"
         },
         "bulkDone_one": "{{count}} Sender geändert.",
         "bulkDone_other": "{{count}} Sender geändert.",
-        "bulkPartlyStored": "{{message}} {{stored}} von {{total}} Sendern sind schon übernommen, die übrigen nicht.",
         "switchedOn": "{{name}} ist eingeschaltet.",
         "switchedOff": "{{name}} ist ausgeschaltet.",
         "warmOn": "{{name}} wird bereitgehalten.",
@@ -7214,17 +7182,12 @@
       },
       "groups": {
         "caption": "Gruppen",
-        "help": "Zuschauer wählen Sender nach Gruppe, in dieser Reihenfolge; ein Sender kann in mehreren Gruppen sein. Ein neuer Sender einer Quelle kommt in die Gruppe, die seine Quelle nennt; fehlt sie, entsteht sie am Ende.",
         "empty": "Noch keine Gruppe. Neue Sender einer Quelle bringen ihre Gruppen mit.",
         "add": "Gruppe hinzufügen",
-        "channels_one": "{{count}} Sender",
-        "channels_other": "{{count}} Sender",
         "moveUp": "{{name}} nach oben",
         "moveDown": "{{name}} nach unten",
         "rename": "Umbenennen",
-        "renameLabel": "{{name}} umbenennen",
         "remove": "Löschen",
-        "removeLabel": "{{name}} löschen",
         "dialog": {
           "addTitle": "Gruppe hinzufügen",
           "renameTitle": "{{name}} umbenennen",
@@ -7233,14 +7196,11 @@
         },
         "confirm": {
           "title": "{{name}} löschen?",
-          "body_one": "Der Sender bleibt; er ist danach nur nicht mehr in dieser Gruppe.",
-          "body_other": "Die {{count}} Sender bleiben; sie sind danach nur nicht mehr in dieser Gruppe.",
           "bodyEmpty": "In der Gruppe ist kein Sender.",
           "confirm": "Löschen"
         },
         "created": "{{name}} ist hinzugefügt.",
         "renamed": "Umbenannt in {{name}}.",
-        "removed": "{{name}} ist gelöscht.",
         "moved": "{{name}} steht jetzt an Stelle {{position}}.",
         "errors": {
           "taken": "Diese Gruppe gibt es schon.",
@@ -7252,7 +7212,6 @@
         "hiddenOn": "{{name}} ist ausgeblendet. Ihre Sender sind aus, solange sie in keiner eingeblendeten Gruppe stehen.",
         "hiddenOff": "{{name}} ist wieder eingeblendet.",
         "arrange": "Sender ordnen",
-        "arrangeLabel": "Sender von {{name}} ordnen",
         "tool": {
           "title": "Sender ordnen",
           "summary": "Links eine Gruppe, rechts eine zweite Gruppe oder alle Sender",
@@ -7265,7 +7224,6 @@
           "listGroup": "Sender in {{name}}",
           "empty": "In dieser Gruppe ist kein Sender. Zieh Sender hierher oder nimm sie mit einem Knopf auf.",
           "noMatch": "Kein Sender passt zur Suche.",
-          "noGroup": "Noch keine Gruppe. Leg zuerst eine an.",
           "selected_one": "{{count}} ausgewählt",
           "selected_other": "{{count}} ausgewählt",
           "actions": "Aktionen der Spalte {{name}}",
@@ -7514,30 +7472,17 @@
       },
       "guide": {
         "counts": "Zuordnung der Programmdaten",
-        "automatic": "Automatisch",
-        "manual": "Von Hand",
-        "suggested": "Vorschläge",
-        "without": "Ohne",
-        "stale": "Veraltet",
         "sources": "Programmquellen",
-        "refresh": "Jetzt aktualisieren",
-        "refreshOne": "Aktualisieren",
-        "refreshOneLabel": "{{name}} aktualisieren",
         "refreshOneGone": "«{{name}}» gibt es als Programmquelle nicht mehr. Die Liste zeigt den aktuellen Stand.",
         "add": "Programmquelle hinzufügen",
         "noSources": "Noch keine Programmquelle. Füge eine Adresse mit Programmdaten (XMLTV) hinzu; eine Senderliste mit Verweis auf Programmdaten und ein Xtream-Zugang bringen ihre eigene mit.",
-        "refreshing": "Die Programmdaten werden geladen. Der neue Stand erscheint hier, sobald der Abruf fertig ist.",
-        "refreshingOne": "{{name}} wird geladen. Der neue Stand erscheint hier, sobald der Abruf fertig ist.",
         "load": {
-          "queued": "Wartet",
           "running": "Wird geladen"
         },
         "derived": "Aus «{{name}}»",
         "columns": {
-          "origin": "Herkunft",
           "channels": "Kanäle",
           "programmes": "Sendungen",
-          "fetch": "Letzter Abruf",
           "channel": "Sender",
           "candidate": "Vorschlag"
         },
@@ -7549,13 +7494,10 @@
           "never": "Noch nie abgerufen"
         },
         "suggestions": "Vorschläge",
-        "suggestionsHelp": "Diese Sender konnte der Server nicht sicher zuordnen. Bestätige den Vorschlag, wähle einen anderen oder «Keine».",
         "noSuggestions": "Keine offenen Vorschläge.",
         "running": "Jetzt: {{title}}, {{start}} – {{end}}",
         "confirm": "Bestätigen",
-        "confirmLabel": "{{name}} für {{channel}} bestätigen",
         "other": "Anderer …",
-        "otherLabel": "Anderen Vorschlag für {{channel}} wählen",
         "none": "Keine",
         "noneLabel": "Keine Programmdaten für {{channel}}",
         "otherTitle": "Programmdaten für {{channel}}",
@@ -7662,7 +7604,6 @@
       },
       "quoted": "«{{name}}»",
       "sources": {
-        "lead": "Eine Quelle bringt ihre Senderliste mit. Ins Angebot kommt nur, was du daraus markierst und übernimmst.",
         "columns": {
           "offer": "Im Angebot",
           "sourceGroups": "Gruppen der Quelle",
@@ -7676,24 +7617,15 @@
         "chosen_other": "{{count, number}} gewählt",
         "partly_one": "{{count, number}} teils markiert",
         "partly_other": "{{count, number}} teils markiert",
-        "inList_one": "{{count, number}} in der Senderliste",
-        "inList_other": "{{count, number}} in der Senderliste",
         "newGroups_one": "{{count, number}} neue Gruppe",
         "newGroups_other": "{{count, number}} neue Gruppen",
         "newChannels_one": "{{count, number}} neuer Sender",
         "newChannels_other": "{{count, number}} neue Sender",
-        "newLabel": "Neue in {{name}} zeigen",
-        "fresh": "neu hinzugefügt",
-        "kindList": "Senderliste (M3U)",
-        "kindStream": "Einzelner Strom",
-        "syncing": "Abgleich läuft",
-        "syncingSaid": "Abgleich von «{{name}}» läuft.",
         "lastSync": "Abgleich {{when}}",
         "when": {
           "today": "heute, {{time}}",
           "yesterday": "gestern, {{time}}",
-          "date": "{{date}}, {{time}}",
-          "never": "noch nie"
+          "date": "{{date}}, {{time}}"
         },
         "list": "Senderliste",
         "listLabel": "Senderliste von {{name}}",
@@ -7722,7 +7654,9 @@
         "showNew": "Neue zeigen",
         "showNewLabel": "Neue in {{name}} zeigen",
         "dismissLabel": "Ergebnis des Abgleichs von {{name}} schliessen",
-        "doneSaid": "Abgleich von «{{name}}» fertig: {{parts}}."
+        "doneSaid": "Abgleich von «{{name}}» fertig: {{parts}}.",
+        "newInPartlyGroups_one": "neue Sender in einer teilweise gewählten Gruppe",
+        "newInPartlyGroups_other": "neue Sender in {{count, number}} teilweise gewählten Gruppen"
       },
       "sourceForm": {
         "checking": "Adresse wird geprüft …",
@@ -7745,7 +7679,8 @@
           "choose": "Auswählen …",
           "chooseHelp": "Danach öffnet sich die Senderliste der Quelle. Bis du übernimmst, kommt nichts ins Angebot.",
           "presetBig": "Ab {{threshold, number}} Sendern ist «Auswählen …» vorgewählt.",
-          "presetSmall": "Unter {{threshold, number}} Sendern ist «Alles übernehmen» vorgewählt."
+          "presetSmall": "Unter {{threshold, number}} Sendern ist «Alles übernehmen» vorgewählt.",
+          "unknownCount": "Wie viele Sender es sind, zeigt sich erst danach."
         },
         "addAndChoose": "Hinzufügen und auswählen",
         "nameHelp": "So heisst die Quelle in der Verwaltung.",
@@ -7916,7 +7851,11 @@
           "showChanges": "Nur Änderungen zeigen",
           "apply": "Übernehmen …",
           "empty": "Kein Entwurf. Markieren und Wählen ändert das Angebot erst mit «Übernehmen».",
-          "discarded": "Entwurf verworfen."
+          "discarded": "Entwurf verworfen.",
+          "shortAdded_one": "{{count, number}} dazu",
+          "shortAdded_other": "{{count, number}} dazu",
+          "shortRemoved_one": "{{count, number}} weg",
+          "shortRemoved_other": "{{count, number}} weg"
         },
         "apply": {
           "title": "Senderliste von «{{name}}» übernehmen",
@@ -7952,7 +7891,8 @@
           "doneRemoved_other": "{{count, number}} Sender aus dem Angebot genommen",
           "doneGroups": "gewählte Gruppen geändert",
           "doneSeparator": ", "
-        }
+        },
+        "crumbLabel": "Pfad in Fernsehen"
       },
       "removal": {
         "watchingTitle": "Gerade geschaut",
@@ -7990,7 +7930,8 @@
         "staysGroup": "{{name}} ({{count, number}})",
         "staysMore_one": "{{list}} und {{count, number}} weitere Gruppe",
         "staysMore_other": "{{list}} und {{count, number}} weitere Gruppen",
-        "listSeparator": ", "
+        "listSeparator": ", ",
+        "watchingNoNumber": "{{who}} schaut gerade «{{channel}}». Das Bild stoppt innert Sekunden."
       },
       "filter": {
         "search": "Suchen",
@@ -8112,7 +8053,8 @@
             "title": "Neu im Angebot seit",
             "value": "{{when}}"
           }
-        }
+        },
+        "tooManyWords": "Höchstens 10 Wörter."
       },
       "window": {
         "gapChannels_one": "{{count, number}} Sender dazwischen ist nicht geladen",
@@ -8123,7 +8065,8 @@
         "loadMore": "Weitere {{count, number}} laden",
         "loadedSplit": "Geladen: Zeilen 1 bis {{headEnd, number}} und {{tailStart, number}} bis {{total, number}} von {{total, number}}.",
         "loadedAll": "Alle {{count, number}} geladen.",
-        "loadedSome": "{{shown, number}} von {{total, number}} geladen · weitere laden beim Scrollen"
+        "loadedSome": "{{shown, number}} von {{total, number}} geladen · weitere laden beim Scrollen",
+        "loadedPart": "{{shown, number}} von {{total, number}} geladen."
       },
       "groupPicker": {
         "placeholder": "Gruppe suchen oder neuen Namen tippen",
@@ -8188,7 +8131,9 @@
           "cleared_one": "Die Auswahl ist aufgehoben: Der ausgewählte Sender passt nicht zum neuen Filter.",
           "cleared_other": "Die Auswahl ist aufgehoben: Keiner der {{count, number}} ausgewählten Sender passt zum neuen Filter.",
           "allSaid": "Alle {{count, number}} Treffer sind ausgewählt.",
-          "clearedSaid": "Auswahl aufgehoben."
+          "clearedSaid": "Auswahl aufgehoben.",
+          "count_one": "{{count, number}} ausgewählt",
+          "count_other": "{{count, number}} ausgewählt"
         },
         "bulk": {
           "label": "Aktionen für die Auswahl",
@@ -8229,7 +8174,11 @@
             "groups_other": "{{count, number}} Gruppen",
             "skippedSingle_one": "{{count, number}} Sender einer einzelnen Adresse ist übersprungen; er gehört zu keiner Senderliste.",
             "skippedSingle_other": "{{count, number}} Sender einzelner Adressen sind übersprungen; sie gehören zu keiner Senderliste."
-          }
+          },
+          "on": "Einschalten",
+          "off": "Ausschalten",
+          "warmOn": "Bereithalten",
+          "warmOff": "Nicht bereithalten"
         },
         "keepWarmRefused": {
           "title": "Bereithalten abgelehnt.",
@@ -8294,7 +8243,8 @@
           "actionConfirm_one": "{{count, number}} Vorschlag bestätigen",
           "actionConfirm_other": "{{count, number}} Vorschläge bestätigen",
           "actionNone": "Programmdaten entfernen",
-          "actionSearch": "Zuordnen"
+          "actionSearch": "Zuordnen",
+          "searchHintNone": "Der Server sucht in dieser Quelle die ausgewählten Sender ohne Programmdaten. Sender mit einer Zuordnung, auch einer veralteten, bleiben, wie sie sind."
         },
         "takeOutDialog": {
           "title_one": "{{count, number}} Sender aus dem Angebot nehmen?",
@@ -8321,7 +8271,8 @@
           "noGroup": "In keiner Gruppe: nur in «Alle».",
           "groupsHint": "Zuschauer wählen Sender nach Gruppe; ein Sender kann in mehreren sein. Einen neuen Namen tippen legt die Gruppe an.",
           "check": "Sender prüfen"
-        }
+        },
+        "selectLoaded": "Geladene auswählen"
       },
       "groupList": {
         "lead": "Zuschauer wählen Sender nach Gruppe, in dieser Reihenfolge. Eine Gruppe entsteht, wenn du sie anlegst oder in der Senderliste eine Gruppe der Quelle wählst.",
@@ -8504,7 +8455,9 @@
         "targets": "Eine gewählte Gruppe gibt es nicht mehr. Wähle die Gruppe neu.",
         "change": "Wähle genau eine Aktion für die Auswahl.",
         "groupGone": "Diese Gruppe gibt es nicht mehr. Die Liste zeigt den aktuellen Stand.",
-        "position": "Diese Stelle gibt es nicht. Wähle eine Stelle von 1 bis {{max, number}}."
+        "position": "Diese Stelle gibt es nicht. Wähle eine Stelle von 1 bis {{max, number}}.",
+        "q": "Diese Suche geht nicht: höchstens 200 Zeichen und 10 Wörter.",
+        "selection": "Die Auswahl geht nicht. Wähle neu und versuch es noch einmal."
       }
     }
   },
