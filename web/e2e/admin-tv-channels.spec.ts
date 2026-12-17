@@ -17,12 +17,14 @@ import {
   focusedRowBand,
   groupChannels,
   groupIdOf,
+  inWindow,
   pointAt,
   pressBox,
   pressInBand,
   removeSources,
   scrollToEnd,
   scrollToY,
+  scrollUpFromEnd,
   scrollYOf,
   settle,
   topOf,
@@ -651,19 +653,9 @@ for (const [width, height] of SIZES) {
       await pointAt(page, clear);
       await expect(bar).toHaveCount(0);
       await expectSame(last, before, 'end, the bar goes');
-      // Away from the end the room follows the bar again (none): it shrinks out of sight.
-      await page.evaluate(() =>
-        window.scrollBy({ top: -2 * window.innerHeight, behavior: 'instant' }),
-      );
-      await expect
-        .poll(() =>
-          page.evaluate(() =>
-            document
-              .querySelector<HTMLElement>('[data-bulk-dock]')
-              ?.style.getPropertyValue('--bulk-dock-room'),
-          ),
-        )
-        .toBe('0px');
+      // Away from the end the room follows the bar again (none): it shrinks out of sight, and
+      // nothing in the window moves when it goes.
+      await scrollUpFromEnd(page, 'up from the end');
     } finally {
       await removeSources(owner);
     }
@@ -745,32 +737,84 @@ for (const [width, height] of SIZES) {
     page,
     owner,
   }) => {
-    try {
-      const { box, row, bar } = await openBulkPage(page, owner, width, height);
-      for (let i = 0; i < 60 && (await box('041').count()) === 0; i += 1) {
-        await page.mouse.wheel(0, 400);
-        await settle(page);
-      }
-      await scrollToY(row('041'), Math.round(height * 0.4));
+    await actDeep(page, owner, width, height, 'pointer');
+  });
+}
+
+// The same by keyboard (review 4, L-6): Space on the two rows, Tab into the bar, Enter.
+test('a bulk action by keyboard deep in the list leaves the page where it was @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await actDeep(page, owner, 1440, 900, 'keyboard');
+});
+
+/**
+ * «Einschalten» on rows 041 and 042 with 041 at 40 % of the window. The page does not jump: the
+ * acted row moves by exactly what the tab list moves, the status line of the page coming above
+ * the tabs (not built, put to Marco), nothing else (review 4, L-7). Measured just before the
+ * action.
+ */
+async function actDeep(
+  page: Page,
+  owner: APIRequestContext,
+  width: number,
+  height: number,
+  by: 'pointer' | 'keyboard',
+) {
+  try {
+    const { box, row, bar } = await openBulkPage(page, owner, width, height);
+    for (let i = 0; i < 60 && (await box('041').count()) === 0; i += 1) {
+      await page.mouse.wheel(0, 400);
       await settle(page);
+    }
+    await scrollToY(row('041'), Math.round(height * 0.4));
+    await settle(page);
+    if (by === 'pointer') {
       await pressBox(box('041'));
       await pressBox(box('042'));
-      await expect(bar).toBeVisible();
-      const rowHeight = (await row('041').boundingBox())?.height ?? 0;
-      const before = await scrollYOf(page);
-      await runBulk(page, bar, 'on', 'Einschalten');
-      await expect(page.getByText(/^2 Sender eingeschaltet\.$/)).toBeVisible();
-      await expect(bar).toHaveCount(0);
-      await expect.poll(async () => (await focusedRowBand(page))?.place).toBe('40');
-      await settle(page);
-      expect
-        .soft(Math.abs((await scrollYOf(page)) - before), 'the page stays (within a row)')
-        .toBeLessThanOrEqual(rowHeight);
-      await expectRowInBand(page, 'the focus after the action');
-    } finally {
-      await removeSources(owner);
+    } else {
+      await box('041').focus();
+      await page.keyboard.press('Space');
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('Space');
     }
-  });
+    await expect(bar).toBeVisible();
+    const tabs = page.getByRole('tablist').first();
+    if (by === 'keyboard') {
+      await tabTo(page, bar.getByRole('button', { name: 'Einschalten', exact: true }), 30);
+    }
+    const top = await topOf(row('041'));
+    const tabsTop = await topOf(tabs);
+    const scrollTop = await scrollYOf(page);
+    const inView = await inWindow(row('041'));
+    if (by === 'keyboard') await page.keyboard.press('Enter');
+    else await runBulk(page, bar, 'on', 'Einschalten');
+    await expect(page.getByText(/^2 Sender eingeschaltet\.$/)).toBeVisible();
+    await expect(bar).toHaveCount(0);
+    if (inView) await expect.poll(async () => (await focusedRowBand(page))?.place).toBe('40');
+    await settle(page);
+    // In the document the row moves as the tabs do (the line above them, nothing else), and the
+    // page scrolls not at all, or by that line when the browser anchors the rows.
+    const scrolled = (await scrollYOf(page)) - scrollTop;
+    const line = (await topOf(tabs)) - tabsTop + scrolled;
+    expect
+      .soft(
+        Math.abs((await topOf(row('041'))) - top + scrolled - line),
+        'the acted row moves as the tabs do (rounding: 1 px)',
+      )
+      .toBeLessThanOrEqual(1);
+    expect
+      .soft(
+        [0, line].some((value) => Math.abs(scrolled - value) <= 1),
+        `the page stays: scrolled ${scrolled}, line ${line}`,
+      )
+      .toBe(true);
+    await expectRowInBand(page, 'the focus after the action');
+    if (by === 'keyboard') await expectVisibleFocus(page);
+  } finally {
+    await removeSources(owner);
+  }
 }
 
 test('the reception settings: slots, «Schnelles Zappen» and run-on by keyboard @keyboard', async ({
