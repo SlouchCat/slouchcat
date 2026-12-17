@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
@@ -223,13 +223,19 @@ function server(extra: Routes = {}) {
 
 async function openList(routes: Routes, path = '/admin/tv/sources/4') {
   const api = mockApi(routes);
-  renderApp(path);
+  const { router } = renderApp(path);
   const user = userEvent.setup();
   expect(
     await screen.findByRole('heading', { level: 2, name: 'Senderliste von «Kabel»' }),
   ).toBeVisible();
-  return { user, ...api };
+  return { user, router, ...api };
 }
+
+/** The steps of the reads, in order (each read sends the draft as it rested). */
+const stepsRead = (calls: { path: string; body: unknown }[]) =>
+  calls
+    .filter((call) => call.path.startsWith('/admin/live/sources/4/list/'))
+    .map((call) => (call.body as { steps?: LiveListStep[] } | null)?.steps ?? []);
 
 const applies = (calls: { method: string; path: string; body: unknown }[]) =>
   calls.filter((call) => call.path === '/admin/live/sources/4/list/apply');
@@ -376,5 +382,260 @@ describe('the channel list of a source', () => {
     });
     renderApp('/admin/tv/sources/4');
     expect(await screen.findByText(/^Diese Quelle hat keine Senderliste/)).toBeVisible();
+  });
+});
+
+describe('the draft of the channel list', () => {
+  it('asks before leaving while the draft has steps; staying keeps it, leaving drops it', async () => {
+    const { routes } = server({
+      'POST /admin/live/sources/4/list/apply': () =>
+        json({ added: 3, removed: 0, groupsCreated: [], groupsDropped: [], listVersion: 4 }),
+    });
+    const { user, router } = await openList(routes);
+    // Nothing in the draft: leaving does not ask.
+    await router.navigate({ to: '/admin/tv', search: { tab: 'quellen' } });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/tv'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await router.navigate({ to: '/admin/tv/sources/$sourceId', params: { sourceId: '4' } });
+
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'CH: Sport wählen: alle Sender, auch neue' }),
+    );
+    const bar = await screen.findByRole('region', { name: 'Entwurf der Senderliste' });
+    expect(await within(bar).findByText('3 kommen dazu')).toBeVisible();
+
+    void router.navigate({ to: '/admin/tv', search: { tab: 'quellen' } });
+    const question = await screen.findByRole('alertdialog', {
+      name: 'Seite mit ungespeicherten Änderungen verlassen?',
+    });
+    const stay = within(question).getByRole('button', { name: 'Auf der Seite bleiben' });
+    expect(stay).toHaveFocus();
+    await user.click(stay);
+    await waitFor(() => expect(question).not.toBeInTheDocument());
+    expect(router.state.location.pathname).toBe('/admin/tv/sources/4');
+    expect(within(bar).getByText('3 kommen dazu')).toBeVisible();
+
+    // «Übernehmen» empties the draft: leaving no longer asks.
+    await user.click(within(bar).getByRole('button', { name: 'Übernehmen …' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Senderliste von «Kabel» übernehmen',
+    });
+    await user.click(within(dialog).getByRole('button', { name: '3 Sender ins Angebot nehmen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // Nothing is under way (the strip stands not): the focus goes to the title of the list.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Senderliste von «Kabel»' }),
+      ).toHaveFocus(),
+    );
+    await router.navigate({ to: '/admin/tv', search: { tab: 'quellen' } });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/tv'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+
+    // A new draft, then «Verwerfen und verlassen»: the page goes and the draft with it.
+    await router.navigate({ to: '/admin/tv/sources/$sourceId', params: { sourceId: '4' } });
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'CH: Sport wählen: alle Sender, auch neue' }),
+    );
+    void router.navigate({ to: '/admin/tv', search: { tab: 'quellen' } });
+    await user.click(await screen.findByRole('button', { name: 'Verwerfen und verlassen' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/tv'));
+    await router.navigate({ to: '/admin/tv/sources/$sourceId', params: { sourceId: '4' } });
+    expect(
+      await screen.findByRole('checkbox', { name: 'CH: Sport wählen: alle Sender, auch neue' }),
+    ).not.toBeChecked();
+  });
+
+  it('puts the focus on the title of «Unterwegs» after new channels', async () => {
+    const { routes } = server({
+      'POST /admin/live/sources/4/list/apply': () =>
+        json({ added: 3, removed: 0, groupsCreated: [], groupsDropped: [], listVersion: 4 }),
+      'GET /admin/live/underway': () =>
+        json({
+          since: '2026-12-17T08:00:00Z',
+          channels: 3,
+          logos: { ok: 0, pending: 3, none: 0, failed: 0 },
+          logosOutstanding: 3,
+          guides: [],
+        }),
+    });
+    const { user } = await openList(routes);
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'CH: Sport wählen: alle Sender, auch neue' }),
+    );
+    const bar = await screen.findByRole('region', { name: 'Entwurf der Senderliste' });
+    await within(bar).findByText('3 kommen dazu');
+    await user.click(within(bar).getByRole('button', { name: 'Übernehmen …' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Senderliste von «Kabel» übernehmen',
+    });
+    await user.click(within(dialog).getByRole('button', { name: '3 Sender ins Angebot nehmen' }));
+    await waitFor(() =>
+      expect(screen.getByText('Unterwegs: 3 Sender neu im Angebot')).toHaveFocus(),
+    );
+  });
+
+  it("keeps a mark made while a group's exceptions are read for its new mode", async () => {
+    let release: (() => void) | null = null;
+    const sport: LiveListGroup = {
+      id: 1,
+      title: 'CH: Sport',
+      prefix: 'CH',
+      entries: 3,
+      marked: 2,
+      exceptions: 1,
+      new: 0,
+      isNew: false,
+      mode: 'all',
+      changed: false,
+      suggestion: { kind: 'new', name: 'Sport' },
+    };
+    const rows = [
+      entry(1, 1, { offered: true, marked: true, mark: 'in' }),
+      entry(2, 1, { offered: true, marked: true, mark: 'in' }),
+      entry(3, 1, { mark: 'excepted' }),
+    ];
+    const { calls } = await openList({
+      ...signedIn,
+      'GET /admin/live/sources': () => json({ sources: [source] }),
+      'GET /admin/live/groups': () => json({ groups: [] }),
+      'POST /admin/live/sources/4/list/groups': () =>
+        json({ listVersion: 3, total: 1, matching: 1, groups: [sport], prefixes: { CH: 1 } }),
+      'POST /admin/live/sources/4/list/preview': async (call) => {
+        const body = call.body as { limit?: number; filter?: { marks?: string[] } };
+        const excepted = body.filter?.marks?.includes('excepted') ?? false;
+        // The read of setMode (pages of 100) waits until the test lets it go.
+        if (excepted && body.limit === 100) {
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        }
+        const hits = excepted ? rows.filter((one) => one.mark === 'excepted') : rows;
+        return json({ listVersion: 3, total: 3, matching: hits.length, entries: hits });
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^CH: Sport/ }));
+    const modes = await screen.findByRole('radiogroup', {
+      name: 'Was aus dieser Gruppe ins Angebot kommt',
+    });
+    await user.click(within(modes).getByRole('radio', { name: /^Nur markierte/ }));
+    // The modes wait for the exceptions and say so.
+    const region = modes.closest('[aria-busy]');
+    expect(region).not.toBeNull();
+    expect(within(modes).getByText('Die Ausnahmen der Gruppe werden gelesen …')).toBeVisible();
+    // Meanwhile a channel is taken out.
+    const channels = screen.getByRole('table', { name: 'Sender in CH: Sport' });
+    await user.click(within(channels).getByRole('checkbox', { name: 'Sender 1 markieren' }));
+    await waitFor(() => expect(release).not.toBeNull());
+    act(() => release?.());
+    await waitFor(() => expect(region).not.toHaveAttribute('aria-busy'));
+    // Both stay in the draft: the mark made during the wait and the new mode.
+    await waitFor(() =>
+      expect(stepsRead(calls).at(-1)).toEqual([
+        { kind: 'demark', entryIds: [1] },
+        { kind: 'groupMode', groupId: 1, mode: 'marked' },
+      ]),
+    );
+  });
+
+  it('starts Shift+Space anew in another group', async () => {
+    const { calls } = await openList(server().routes);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^CH: Sport/ }));
+    const sport = await screen.findByRole('table', { name: 'Sender in CH: Sport' });
+    await user.click(within(sport).getByRole('checkbox', { name: 'Sender 1 markieren' }));
+    await user.click(screen.getByRole('button', { name: /^DE: Kino/ }));
+    const kino = await screen.findByRole('table', { name: 'Sender in DE: Kino' });
+    const five = within(kino).getByRole('checkbox', { name: 'Sender 5 markieren' });
+    five.focus();
+    // From the first row of «CH: Sport» this would reach Sender 4 as well.
+    fireEvent.keyDown(five, { key: ' ', shiftKey: true });
+    await waitFor(() =>
+      expect(stepsRead(calls).at(-1)).toEqual([{ kind: 'mark', entryIds: [1, 5] }]),
+    );
+  });
+
+  it('says where a full draft refused the step, and gives the focus back on «Schliessen»', async () => {
+    await openList(server().routes);
+    const user = userEvent.setup();
+    const chooseAll = await screen.findByRole('button', { name: 'Alle 2 wählen' });
+    // 200 steps are the most one draft takes (LIST_STEPS_MAX).
+    for (let n = 0; n < 200; n += 1) fireEvent.click(chooseAll);
+    chooseAll.focus();
+    await user.keyboard('{Enter}');
+    const groups = screen.getByRole('region', { name: 'Gruppen der Quelle' });
+    const refusal = await within(groups).findByRole('alert');
+    expect(refusal).toHaveTextContent(/^Der Entwurf liess sich nicht anwenden/);
+    await user.click(within(refusal).getByRole('button', { name: 'Schliessen' }));
+    expect(within(groups).queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(chooseAll).toHaveFocus());
+  });
+
+  it('names the count the server marked as seen', async () => {
+    const base = server({
+      'POST /admin/live/sources/4/list/seen': () => json({ updated: 2 }),
+    });
+    const preview = base.routes['POST /admin/live/sources/4/list/preview'] as (
+      call: unknown,
+    ) => Promise<Response> | Response;
+    const { user } = await openList({
+      ...base.routes,
+      'POST /admin/live/sources/4/list/preview': async (call) => {
+        const body = (await (await preview(call)).json()) as { facets?: { new: object } };
+        if (body.facets) body.facets.new = { true: 4 };
+        return json(body);
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: /^DE: Kino/ }));
+    await user.click(await screen.findByRole('button', { name: 'Bei 4 nicht mehr «neu» zeigen' }));
+    expect(
+      await screen.findByText('2 Sender zeigen nicht mehr «neu». Sie bleiben in der Senderliste.'),
+    ).toBeInTheDocument();
+  });
+
+  it('sends one apply for Enter in «Nummern ab» and takes no number below 1', async () => {
+    let answer: (() => void) | null = null;
+    const { routes } = server({
+      'POST /admin/live/sources/4/list/apply': async () => {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return json({ added: 3, removed: 0, groupsCreated: [], groupsDropped: [], listVersion: 4 });
+      },
+    });
+    const { user, calls } = await openList(routes);
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'CH: Sport wählen: alle Sender, auch neue' }),
+    );
+    const bar = await screen.findByRole('region', { name: 'Entwurf der Senderliste' });
+    await within(bar).findByText('3 kommen dazu');
+    await user.click(within(bar).getByRole('button', { name: 'Übernehmen …' }));
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Senderliste von «Kabel» übernehmen',
+    });
+    const numbers = within(dialog).getByRole('textbox', { name: /^Nummern ab/ });
+    await user.type(numbers, '0');
+    expect(numbers).toHaveAttribute('aria-invalid', 'true');
+    expect(
+      within(dialog).getByText('«Nummern ab» muss eine ganze Zahl von 1 bis 99999 sein.'),
+    ).toBeVisible();
+    await user.keyboard('{Enter}');
+    expect(applies(calls)).toHaveLength(0);
+    await user.clear(numbers);
+    await user.type(numbers, '201');
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole('button', { name: '3 Sender ins Angebot nehmen' }),
+      ).toBeEnabled(),
+    );
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(applies(calls)).toHaveLength(1));
+    // A second Enter while the first apply is on its way sends nothing.
+    await user.keyboard('{Enter}');
+    act(() => answer?.());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(applies(calls)).toHaveLength(1);
+    expect(applies(calls)[0]?.body).toMatchObject({ numberFrom: 201 });
   });
 });

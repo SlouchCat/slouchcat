@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useState, type Ref } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Button, Notice } from '@/ui';
@@ -79,6 +79,13 @@ function writeHidden(since: string) {
 interface UnderwayProps {
   /** «Diese Sender zeigen»: «Sender» narrowed to the channels new since `since`. */
   onShow?: (since: string) => void;
+  /** The strip's title, focusable by script: where a page puts the focus after new channels. */
+  titleRef?: Ref<HTMLParagraphElement>;
+  /**
+   * Where the focus goes after «Ausblenden» (the strip and its button leave the page); without
+   * it the page's title (the h1 of the page around the strip).
+   */
+  focusAfterHide?: () => HTMLElement | null | undefined;
 }
 
 /**
@@ -88,7 +95,7 @@ interface UnderwayProps {
  * «Fertig vorbereitet» until «Ausblenden», and opening the page later shows nothing. «Ausblenden»
  * holds until newer channels are under way. Every number comes from the server (`getLiveUnderway`).
  */
-export function Underway({ onShow }: UnderwayProps) {
+export function Underway({ onShow, titleRef, focusAfterHide }: UnderwayProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(readHidden);
@@ -131,11 +138,16 @@ export function Underway({ onShow }: UnderwayProps) {
   const hide = () => {
     writeHidden(since);
     setHidden(since);
+    // The button leaves the page with the strip: the focus goes to a named place, not to body.
+    const target =
+      focusAfterHide?.() ?? document.querySelector<HTMLElement>('#content h1[tabindex="-1"]');
+    target?.focus();
   };
   return (
     <Notice
       tone="info"
       live={false}
+      titleRef={titleRef}
       title={t(working ? 'admin.tv.underway.titleNew' : 'admin.tv.underway.titleDone', {
         count: u.channels,
       })}

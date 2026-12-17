@@ -37,12 +37,17 @@ interface GroupPaneProps {
   onOpen: (groupId: number | null) => void;
   /** The mode of a group from its box (with the exceptions it had). */
   onMode: (group: LiveListGroup, mode: LiveListGroupMode) => void;
+  /** The group whose exceptions are read before its mode changes: its box waits. */
+  modeLoading: number | null;
   /** «Alle n wählen / abwählen» for the groups of the filter. */
   onModeMatching: (mode: LiveListGroupMode, count: number) => void;
   /** The entries of the source, for «Alle n Sender der Quelle durchsuchen». */
   totalEntries: number;
   /** The button «Alle … durchsuchen», for the way back of the narrow view. */
   allRef: RefObject<HTMLButtonElement | null>;
+  /** A refusal of an action of this pane (a full draft); stays until closed. */
+  refusal: string | null;
+  onCloseRefusal: () => void;
 }
 
 /**
@@ -61,9 +66,12 @@ export function GroupPane({
   current,
   onOpen,
   onMode,
+  modeLoading,
   onModeMatching,
   totalEntries,
   allRef,
+  refusal,
+  onCloseRefusal,
 }: GroupPaneProps) {
   const { t } = useTranslation();
   const wide = useWideScreen();
@@ -111,6 +119,7 @@ export function GroupPane({
         <GroupCheck
           label={t('admin.tv.sourceList.groups.choose', { name: group.title })}
           state={mode(group)}
+          busy={modeLoading === group.id}
           onChange={(chosen) => onMode(group, chosen ? 'all' : 'none')}
         />
       ),
@@ -121,6 +130,7 @@ export function GroupPane({
       rowHeader: true,
       cell: (group) => {
         const shownMode = mode(group);
+        const busy = modeLoading === group.id;
         const words = groupWords(t, { ...group, mode: shownMode });
         const changed = group.changed || shownMode !== group.mode;
         return (
@@ -129,6 +139,7 @@ export function GroupPane({
             className={styles.groupName}
             aria-current={current === group.id ? 'true' : undefined}
             data-group-id={group.id}
+            aria-busy={busy || undefined}
             onClick={() => onOpen(group.id)}
           >
             <span className={styles.groupTitle}>
@@ -143,8 +154,11 @@ export function GroupPane({
             </span>
             <span className={styles.groupMeta}>
               {t('admin.tv.sourceList.groups.channels', { count: group.entries })}
-              {(words || changed) && ' · '}
-              {changed ? (
+              {(busy || words || changed) && t('format.separator')}
+              {busy ? (
+                // Its exceptions are read for a change of mode: the row says so meanwhile.
+                <span className={styles.muted}>{t('admin.tv.sourceList.mode.loading')}</span>
+              ) : changed ? (
                 <span className={styles.changed}>
                   {words
                     ? t('admin.tv.sourceList.groups.draft', { words })
@@ -261,6 +275,21 @@ export function GroupPane({
         <Icon name="search" size="sm" />
         <span>{t('admin.tv.sourceList.groups.searchAll', { count: totalEntries })}</span>
       </button>
+      {refusal && (
+        <div role="alert" className={styles.refusal}>
+          <Notice
+            tone="danger"
+            live={false}
+            actions={
+              <AriaButton variant="ghost" size="sm" onPress={onCloseRefusal}>
+                {t('common.close')}
+              </AriaButton>
+            }
+          >
+            {refusal}
+          </Notice>
+        </div>
+      )}
       {paged.first.isError && <Notice tone="danger" title={listErrorText(t, paged.first.error)} />}
       {paged.first.isPending ? (
         <Skeleton shape="block" />
