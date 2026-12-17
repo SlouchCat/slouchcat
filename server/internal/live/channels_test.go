@@ -225,12 +225,12 @@ func TestChecksInsideTheWrite(t *testing.T) {
 	ctx := t.Context()
 	ch := e.insertChannels(model.LiveSourceList, 0, 2, 1)
 	meanwhile := func(query string, args ...any) {
-		e.s.txBegin = func() {
-			e.s.txBegin = nil
+		f := func() {
 			if _, err := e.db.Write.Exec(query, args...); err != nil {
 				t.Error(err)
 			}
 		}
+		e.s.txBegin.Store(&f)
 	}
 	group := func(name string) int64 {
 		g, err := e.s.CreateGroup(ctx, name)

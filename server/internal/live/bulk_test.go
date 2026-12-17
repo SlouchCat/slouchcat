@@ -433,12 +433,12 @@ func TestDeleteGroupKeepsNameForRecreation(t *testing.T) {
 // if another request had committed between the read of a request and its write.
 func meanwhileWrite(t *testing.T, e *env, query string, args ...any) {
 	t.Helper()
-	e.s.txBegin = func() {
-		e.s.txBegin = nil
+	f := func() {
 		if _, err := e.db.Write.Exec(query, args...); err != nil {
 			t.Error(err)
 		}
 	}
+	e.s.txBegin.Store(&f)
 }
 
 // TestBulkSelectionChanged: a bulk change by selection resolves the selection again inside its
