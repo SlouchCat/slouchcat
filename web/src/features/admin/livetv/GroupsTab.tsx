@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type ReactNode,
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -51,7 +51,6 @@ import {
   TextField,
   type BulkRefusal,
   type DataColumn,
-  type StatusMessage,
 } from '@/ui/aria';
 import { GroupColumns, type ColumnChoice } from './GroupColumns';
 import { DeleteGroupsDialog, GroupDialog, MoveGroupDialog } from './GroupDialog';
@@ -125,8 +124,6 @@ interface RowRefusal {
 interface GroupsTabProps {
   /** The page's h1: it takes the focus when its control went (ALL-2). */
   titleRef: RefObject<HTMLHeadingElement | null>;
-  /** The page's status line. */
-  onMessage: (text: ReactNode, tone?: StatusMessage['tone']) => void;
 }
 
 /**
@@ -142,7 +139,7 @@ interface GroupsTabProps {
  * ordnen» opens the two columns below the list (GroupColumns), kept in the address as
  * `?links=<id>&rechts=<id|alle>`.
  */
-export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
+export function GroupsTab({ titleRef }: GroupsTabProps) {
   const { t, i18n } = useTranslation();
   const count = new Intl.NumberFormat(intlLocale(i18n.language));
   const wide = useWideScreen();
@@ -166,6 +163,16 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   // The selection over every hit, and the line after a filter change.
   const [selection, setSelection] = useState<Selection<number>>(emptySelection);
   const [dropped, setDropped] = useState(0);
+  // What was done here (groups hidden, a group moved, renamed, deleted, channels ordered) stands
+  // as the quiet line at the bottom, in the place of the bulk bar, with «Schliessen»: nothing in
+  // the list moves when it comes or goes (Marco's decision of 17 December 2026, «unten, am Platz
+  // der Leiste»). The newest line wins over the line of groups a filter dropped; a new selection
+  // or filter clears it.
+  const [result, setResult] = useState<string | null>(null);
+  const onMessage = useCallback((text: string) => {
+    setResult(text);
+    setDropped(0);
+  }, []);
   const [refusal, setRefusal] = useState<BulkRefusal | null>(null);
   const changeFilter = (next: GroupFilter) => {
     const nextIds = new Set(filterGroups(stored, next).map((group) => group.id));
@@ -178,11 +185,14 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
       setSelection(kept.selection);
       setDropped(kept.dropped);
     }
+    setResult(null);
     setFilter(next);
     setShown(GROUPS_WINDOW);
   };
   const chosen = list.filter((group) => isSelected(selection, group.id));
   const chosenCount = selectedCount(selection, list.length);
+  // A new selection takes the place of what was done (the bar stands there).
+  if (chosenCount > 0 && result !== null) setResult(null);
 
   // The rows drawn: a window that grows as its end comes near, or as a key goes past it.
   const [shown, setShown] = useState(GROUPS_WINDOW);
@@ -757,9 +767,10 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
           them. Once nothing is chosen, the line of the groups that fell out of the selection
           stands in its place until closed or the next change. */}
       <BulkDock
-        note={chosenCount === 0 ? droppedLine : undefined}
+        note={chosenCount === 0 ? (result ?? droppedLine) : undefined}
         closeLabel={t('common.close')}
         onCloseNote={() => {
+          setResult(null);
           setDropped(0);
           void afterRender().then(() => {
             if (focusLost()) focusInView();

@@ -7,7 +7,6 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type ReactNode,
   type RefObject,
 } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
@@ -28,7 +27,6 @@ import {
   SelectCheck,
   TextField,
   type BulkAction,
-  type StatusMessage,
   type SummaryChip,
   focusLost,
   focusTitleIfLost,
@@ -112,8 +110,6 @@ function OutsideLinks({ outside, query }: { outside: readonly LiveOutsideCount[]
 interface ChannelsTabProps {
   /** The page's h1: it takes the focus when its control went (a row left the list, ALL-2). */
   titleRef: RefObject<HTMLHeadingElement | null>;
-  /** The page's status line. */
-  onMessage: (text: ReactNode, tone?: StatusMessage['tone']) => void;
 }
 
 /**
@@ -125,7 +121,7 @@ interface ChannelsTabProps {
  * one request each; a refusal of a row stands under it, one of the bar in the bar
  * (channels/useChannelBulk.ts).
  */
-export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
+export function ChannelsTab({ titleRef }: ChannelsTabProps) {
   const { t, i18n } = useTranslation();
   const number = useMemo(() => new Intl.NumberFormat(intlLocale(i18n.language)), [i18n.language]);
   const day = useMemo(
@@ -155,25 +151,24 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
   const view = useChannelSelection(entry, span);
   const { filter, changeFilter, list, page, matching, offered, selection, chosen } = view;
 
-  // The page's line for what was done here («3 Sender eingeschaltet.») belongs to the selection
-  // and the filter it was said with: the next change of either clears it, so no sentence outlives
-  // its moment (the mockup: a short message, never a lasting notice at the top).
-  const said = useRef<'pending' | { selection: unknown; filter: unknown } | null>(null);
-  const say = useCallback(
-    (text: ReactNode, tone?: StatusMessage['tone']) => {
-      said.current = text === null ? null : 'pending';
-      onMessage(text, tone);
-    },
-    [onMessage],
-  );
-  useEffect(() => {
-    const line = said.current;
-    if (line === 'pending') said.current = { selection, filter };
-    else if (line && (line.selection !== selection || line.filter !== filter)) {
-      said.current = null;
-      onMessage(null);
-    }
-  });
+  // What was done here («3 Sender eingeschaltet.», a row switched, a dialog saved) stands as the
+  // quiet line at the bottom, in the place of the bulk bar, with «Schliessen»: nothing in the list
+  // moves when it comes or goes (Marco's decision of 17 December 2026, «unten, am Platz der
+  // Leiste»). The newest line wins over «Die Auswahl ist aufgehoben …». It belongs to the
+  // selection and the filter it was said with: the next change of either clears it, so no
+  // sentence outlives its moment (the mockup: a short message, never a lasting notice).
+  const [said, setSaid] = useState<{
+    text: string;
+    selection: unknown;
+    filter: unknown;
+  } | null>(null);
+  const say = useCallback((text: string) => {
+    setSaid({ text, selection: 'next', filter: 'next' });
+  }, []);
+  // Said in the same render as the change it reports (the selection lifted): it takes that one.
+  if (said?.selection === 'next') setSaid({ text: said.text, selection, filter });
+  else if (said && (said.selection !== selection || said.filter !== filter)) setSaid(null);
+  const result = said?.text ?? null;
   // What a press on the bar's links did, for screen readers (the bar shows it by its count); it
   // belongs to the selection it was said for and goes with the next change.
   const [pressed, setPressed] = useState<{ text: string; selection: unknown } | null>(null);
@@ -534,9 +529,10 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
               until closed or the next change; outside the branches, so it stays (and is said)
               when the new filter has no hits or loads anew. */}
           <BulkDock
-            note={chosen === 0 ? view.status : undefined}
+            note={chosen === 0 ? (result ?? view.status) : undefined}
             closeLabel={t('common.close')}
             onCloseNote={() => {
+              setSaid(null);
               view.dismissInfo();
               void afterRender().then(() => {
                 if (focusLost() && !focusRowInView(listRef.current)) focusTitleIfLost(titleRef);

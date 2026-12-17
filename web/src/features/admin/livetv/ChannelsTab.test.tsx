@@ -110,6 +110,12 @@ const MANY = 190;
 const firstPageOnly = (answer: (call: Call) => Response) => (call: Call) =>
   (call.body as { offset?: number }).offset ? new Promise<Response>(() => {}) : answer(call);
 
+/** Real time passes (afterRender waits for a task and a frame, which fake waits do not give). */
+const realTime = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** The status of the bulk bar's place at the bottom (BulkDock): what was done stands there. */
+const dockStatus = () => document.querySelector<HTMLElement>('[data-bulk-dock] p[role="status"]');
+
 const routes = (extra: Routes = {}): Routes => ({
   ...signedIn,
   'GET /admin/live/sources': () => json({ sources }),
@@ -1075,17 +1081,48 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
   });
 
-  it('says the result of a bulk action until the next change of the selection', async () => {
+  it("says the result of a bulk action at the bottom, in the bar's place, until the next change", async () => {
     mockApi(routes({ 'PATCH /admin/live/channels': () => json({ updated: 1 }) }));
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
     await user.click(await screen.findByRole('checkbox', { name: 'Zwei auswählen' }));
     await user.click(screen.getByRole('button', { name: 'Einschalten' }));
-    expect(await screen.findByText('1 Sender eingeschaltet.')).toBeInTheDocument();
+    // In the dock's status, there before the line (said once), and nowhere else: not in the
+    // page's line above the tabs (Marco's decision of 17 December 2026).
+    await waitFor(() => expect(dockStatus()).toHaveTextContent('1 Sender eingeschaltet.'));
+    expect(screen.getAllByText('1 Sender eingeschaltet.')).toHaveLength(1);
     // The bar went with the selection; the next choice takes the line away.
     expect(screen.queryByRole('region', { name: 'Aktionen für die Auswahl' })).toBeNull();
     await user.click(screen.getByRole('checkbox', { name: 'Eins auswählen' }));
     expect(screen.queryByText('1 Sender eingeschaltet.')).toBeNull();
+  });
+
+  it("takes the result of a row's switch to the bottom too, and «Schliessen» takes it away", async () => {
+    mockApi(routes({ 'PATCH /admin/live/channels': () => json({ updated: 1 }) }));
+    const { queryClient } = renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('switch', { name: 'Zwei eingeschaltet' }));
+    await waitFor(() => expect(dockStatus()).toHaveTextContent(/^Zwei ist (ein|aus)geschaltet\.$/));
+    expect(screen.getAllByText(/^Zwei ist (ein|aus)geschaltet\.$/)).toHaveLength(1);
+    const dock = dockStatus()!.closest('[data-bulk-dock]') as HTMLElement;
+    // The switch's own reload has to end first: it gives a lost focus to the title.
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    await realTime(150);
+    // Rows that stand in the window (jsdom lays nothing out): the focus goes to one of them.
+    const box = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.tagName === 'TR' ? new DOMRect(0, 200, 400, 40) : new DOMRect();
+      });
+    await user.click(within(dock).getByRole('button', { name: 'Schliessen' }));
+    expect(dockStatus()).toHaveTextContent('');
+    // The focus goes to a row in view, not to the page's title, once the page has drawn
+    // (afterRender: a task, then a frame; waited for in real time, as user-event does).
+    for (let round = 0; round < 50 && !document.activeElement?.closest('tbody'); round += 1) {
+      await realTime(20);
+    }
+    expect(document.activeElement?.closest('tbody')).not.toBeNull();
+    box.mockRestore();
   });
 
   it('confirms the suggestions of programme data; the result names what changed, also 0', async () => {

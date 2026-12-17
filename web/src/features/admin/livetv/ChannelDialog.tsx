@@ -1,18 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { formErrors, problemMessage } from '@/api/errors';
 import { Notice, Skeleton } from '@/ui';
-import {
-  AriaButton,
-  CheckboxGroup,
-  ComboField,
-  Form,
-  FormDialog,
-  TextField,
-  type StatusMessage,
-} from '@/ui/aria';
+import { AriaButton, CheckboxGroup, ComboField, Form, FormDialog, TextField } from '@/ui/aria';
 import {
   groupItems,
   listedAs,
@@ -45,8 +37,8 @@ interface ChannelDialogProps {
   /** The name of the channel's source (the facts at the top). */
   sourceName: string;
   onClose: () => void;
-  /** The page's status line («Sender prüfen»). */
-  onMessage: (text: ReactNode, tone?: StatusMessage['tone']) => void;
+  /** Where «Sender prüfen» says what it started: the quiet line at the bottom of «Sender». */
+  onMessage: (text: string) => void;
   /** The channel as the server stored it. */
   onSaved: (channel: LiveAdminChannel) => void;
 }

@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Selection } from '@/lib/selection';
-import { afterRender, focusLost, focusTitleIfLost, type StatusMessage } from '@/ui/aria';
+import { afterRender, focusLost, focusTitleIfLost } from '@/ui/aria';
 import type { GroupShare } from '../BulkGroupDialog';
 import {
   invalidateLiveTv,
@@ -61,7 +61,8 @@ export interface RowChannel {
 interface Options {
   /** The page's h1: it takes the focus when its control went (a row left the list, ALL-2). */
   titleRef: RefObject<HTMLHeadingElement | null>;
-  onMessage: (text: ReactNode, tone?: StatusMessage['tone']) => void;
+  /** What was done, for the quiet line at the bottom (a polite status). */
+  onMessage: (text: string) => void;
   sources: readonly LiveSource[];
   selection: Selection<number>;
   request: LiveAdminChannelFilter;

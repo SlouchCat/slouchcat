@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Key } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { firstErrorMessage, problemMessage } from '@/api/errors';
 import { usePagedList, type PagedSource } from '@/lib/pagedList';
 import { Chip, Notice, SearchField, SelectField, Skeleton, Text } from '@/ui';
-import { AriaButton, DragList, type DragListDrop, type StatusMessage } from '@/ui/aria';
+import { AriaButton, DragList, type DragListDrop } from '@/ui/aria';
 import styles from './LiveTv.module.css';
 import {
   LIVE_CHANNELS_PAGE,
@@ -81,7 +81,8 @@ interface GroupColumnsProps {
   right: ColumnChoice;
   /** A new choice of a column; the page keeps both in its address. */
   onChoose: (left: number, right: ColumnChoice) => void;
-  onMessage: (text: ReactNode, tone?: StatusMessage['tone']) => void;
+  /** What was done, for the quiet line at the bottom of «Gruppen» (a polite status). */
+  onMessage: (text: string) => void;
 }
 
 /**

@@ -102,12 +102,12 @@ function LiveTvContent() {
           {
             id: 'sender',
             label: t('admin.tv.tabs.channels'),
-            content: <ChannelsTab titleRef={titleRef} onMessage={setMessage} />,
+            content: <ChannelsTab titleRef={titleRef} />,
           },
           {
             id: 'gruppen',
             label: t('admin.tv.tabs.groups'),
-            content: <GroupsTab titleRef={titleRef} onMessage={setMessage} />,
+            content: <GroupsTab titleRef={titleRef} />,
           },
           {
             id: 'programmdaten',
