@@ -1,13 +1,15 @@
 # Aktueller Stand
 
-## Live-TV: Paket 14 «Senderverwaltung für grosse Quellen» lokal gebaut, wartet auf Abnahme (17. Dezember 2026)
+## Live-TV: Paket 14 «Senderverwaltung für grosse Quellen» auf PR #280 und auf dev, wartet auf Abnahme (17. Dezember 2026)
 
-Zweig `claude/fernsehen-paket-1`, lokal, **nicht gepusht**; PR #280 zeigt die Pakete 1 bis 13 auf 203750df7
-(Gate `ci` dort grün). Marcos Auftrag vom 16. Dezember 2026 nach dem Anlegen einer Quelle mit rund 25 000
-Sendern in mehreren hundert Gruppen: «Bevor wir mergen und CI Test möchte ich, dass du das umsetzt» und «auf
-dev einspielst». Also: bauen, auf dev zeigen (`--keep-data`), `task ci`, Push, PR-CI und Merge erst auf sein
-Wort. Bauplan im Konzept, Abschnitt 20.3; Entscheide im Entscheidungsprotokoll (16. Dezember 2026); ADR 0061;
-Mockup `docs/planning/mockups/31-live-tv-senderverwaltung/`. Vertrag bleibt 1.59.0 (unveröffentlicht; keine
+Zweig `claude/fernsehen-paket-1`, **gepusht auf Marcos Wort vom 17. Dezember 2026** («Jetzt auf PR #280»); PR #280
+zeigt die Pakete 1 bis 14. Erster Lauf auf e5e66836b rot (50064318079): das Anlegen einer Quelle mit 2000 Sendern
+hing im Server, zwei Unit-Tests lagen am Zeitlimit; beides ist behoben (siehe «Prüfungen»). Auf dev (CT 192)
+läuft der Zweig mit `--keep-data`. Merge erst auf Marcos Wort und mit grünem Gate `ci`. Kein Tag, kein Release.
+Marcos Auftrag vom 16. Dezember 2026 nach dem Anlegen einer Quelle mit rund 25 000 Sendern in mehreren hundert
+Gruppen: «Bevor wir mergen und CI Test möchte ich, dass du das umsetzt» und «auf dev einspielst». Bauplan im
+Konzept, Abschnitt 20.3; Entscheide im Entscheidungsprotokoll (16. und 17. Dezember 2026); ADR 0061; Mockup
+`docs/planning/mockups/31-live-tv-senderverwaltung/`. Vertrag bleibt 1.59.0 (unveröffentlicht; keine
 Operation mit `x-clients` ändert sich), Migration 00108, eingefrorener Stand `testdata/db/fernsehen-13.sql`.
 
 **Was gebaut ist**
@@ -26,6 +28,13 @@ Operation mit `x-clients` ändert sich), Migration 00108, eingefrorener Stand `t
   Sammeländerung, Gruppen, «Unterwegs»). Eine Auswahl «alle Treffer» nennt die erwartete Zahl; weicht sie beim
   Schreiben ab, antwortet der Server 409 `live_selection_changed`. «Übernehmen» prüft die Fassung der Liste
   (409 `live_list_changed`).
+- **Sammelleiste unten** (Marcos Entscheid vom 17. Dezember 2026, weicht vom Mockup ab): Auf «Sender» und
+  «Gruppen» klebt die Leiste unten wie die Entwurfsleiste; nichts darüber bewegt sich, kein Skript gleicht die
+  Scrolllage aus (zwei Anläufe dafür fielen in unabhängigen Prüfungen durch und sind entfernt). Eine Zeile, die
+  die Leiste verdecken würde, kommt hoch; nach einer Sammelaktion bleiben Seite und Fokus auf der Zeile.
+- **Gemeinsame Tabelle (`DataTable`), alle Tabellen der Verwaltung:** Eine per Tastatur fokussierte Zeile steht
+  ganz unter dem festen Kopf und über einer Leiste unten; ein Zeigerklick scrollt dadurch nie; ↑ an der ersten
+  und ↓ an der letzten Zeile scrollen die Seite nicht mehr (bewusster Preis).
 
 **Prüfungen**
 
@@ -34,17 +43,37 @@ Operation mit `x-clients` ändert sich), Migration 00108, eingefrorener Stand `t
   Firefox bei 1440 px) und Gestaltungsprüfung («erst korrigieren»: sechs Punkte vor dem Zeigen, alle behoben).
 - Ein Fehler, den erst die e2e fand: Die Nachprüfung der Auswahl las Ladezustände in der Schreibtransaktion
   über die Job-Queue und wartete auf sich selbst (PATCH hing 26 s). Die Zustände werden jetzt vorher gelesen.
-- Lokal grün auf dem Gesamtstand 37be19558: `task web:check:fast BASE=65861c6e1` (120 Dateien, 1629 Tests),
-  `task storybook:test` (607), `task build`, `task e2e:quick -- admin-tv admin-tv-list admin-tv-channels
-  admin-tv-groups admin-tv-guide admin-tv-overview tv tv-channel --project=chromium --project=firefox`
-  (53 bestanden). Server auf 368aa0e16 (seither nur Web-Änderungen): `task server:test` unter `-race`
-  (61 Pakete), `task server:lint` (0), `task gen` ohne Unterschied.
-- **Nicht gelaufen:** `task ci`, die ganze e2e-Suite, Android. Das folgt auf Marcos Wort vor dem Push.
+- Nach dem ersten Zeigen vier weitere Runden an den Gestaltungskorrekturen, jede mit unabhängigem Code-Review
+  und Prüfung im Browser (Chromium und Firefox, bis sechs Breiten). Letztes Review (Runde 4): «freigegeben mit
+  Kleinigkeiten», kein hoher Befund; die Kleinigkeiten sind eingearbeitet (Web-Zweig 40bbabc38), diese letzte
+  Einarbeitung hat kein Unabhängiger mehr gelesen.
+- **Hänger beim Anlegen einer Quelle (erster PR-Lauf):** `lookupMemo` (`server/internal/live/grants.go`) merkte
+  sich nur gelungene DNS-Antworten; ein nicht auflösbarer Stream-Host wurde für jeden Sender neu gefragt, im
+  Request selbst (2000 Sender auf einem Host: 30 s auf dem Runner). Fehlschläge werden jetzt je Aufruf gemerkt;
+  `TestLookupFailureResolvedOnce`. Betrifft auch echte Instanzen (toter Anbieter, Host nur per VPN auflösbar).
+- **Unit-Tests am Zeitlimit (erster PR-Lauf):** drei Tests von `ChannelsTab.test.tsx` zeichneten in jsdom 42
+  geladene Zeilen bei jedem Tastendruck; jetzt 22 (190 Sender, Seite 0 unverändert 100). Kein Zeitlimit
+  angehoben; ob es auf dem Runner reicht, zeigt der nächste Lauf.
+- Lokal grün: Web-Zweig 40bbabc38 `task web:check:fast BASE=3b6eca372`, e2e `admin-tv-channels admin-tv-groups
+  admin-jobs` in Chromium und Firefox (76 bestanden); auf 34a9083f8 `task storybook:test` (608) und 16 e2e-Specs
+  in beiden Browsern; Gesamtstand e5e66836b `task web:check:fast` (2830 Tests) und `task build`. Server-Zweig
+  a0a651c9b: `task server:lint` (0), `go test ./internal/live/...` ok.
+- **Nicht gelaufen:** `task ci` lokal auf diesem Stand; die PR-CI prüft das Ganze.
+- Ungeklärt: Ein `-race`-Lauf von `internal/live` endete lokal einmal mit `FAIL` (Ausgabe verloren, zwei
+  weitere Läufe grün). Einmal bewegte sich in Firefox bei 390 px die Seite im e2e-Schritt «end, the bar comes»
+  um 142 px (16 Wiederholungen grün). `android-emulator (flow, informational)` war im ersten Lauf rot (nicht
+  im Gate, fehlender Test nicht gelesen).
 
 **Bekannte Grenzen und Offenes**
 
 - Alle Aussagen über 25 000 Sender sind begründet, nicht gemessen (Messverbot des Auftrags). dev ist der
   erste Lauf mit echten Mengen, auch für Migration 00108.
+- **Marco vorgelegt, nicht gebaut:** Die Statuszeile über den Reitern («2 Sender eingeschaltet.») schiebt die
+  Zeilen um ihre Höhe nach unten, wenn sie kommt oder geht (82 px bei 1440 und 768, 98 px bei 390), auch tief
+  in der Liste.
+- **Marcos Entscheid vom 17. Dezember 2026:** Eine Ablehnung, die am Seitenende mit dem Fokus in der Leiste
+  erscheint, darf die letzte Zeile verdecken, bis man scrollt.
+- Viele verschiedene nicht auflösbare Hosts in einer Liste kosten weiter je Host eine DNS-Anfrage im Request.
 - Benennt der Anbieter eine Gruppe um, ist sie eine neue, nicht gewählte Gruppe; Wahl und Ausnahmen der alten
   gehen verloren (der Titel ist der Schlüssel).
 - «Alle Treffer» bleibt nur, wenn der neue Filter den alten einengt; sonst wird die Auswahl mit einem Satz
