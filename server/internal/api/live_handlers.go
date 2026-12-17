@@ -303,6 +303,8 @@ func (p problems) writeLive(w http.ResponseWriter, r *http.Request, err error) b
 		p.write(w, r, http.StatusConflict, "no_source_list", "This source has no channel list.")
 	case errors.Is(err, model.ErrLiveListChanged):
 		p.write(w, r, http.StatusConflict, "live_list_changed", "The channel list changed meanwhile; check the draft again.")
+	case errors.Is(err, model.ErrLiveSelectionChanged):
+		p.write(w, r, http.StatusConflict, "live_selection_changed", "The matching channels changed meanwhile; check the selection again.")
 	default:
 		return false
 	}
@@ -638,7 +640,8 @@ func (s *server) UpdateLiveChannels(ctx context.Context, req gen.UpdateLiveChann
 		AddGroupName: b.AddGroupName, RemoveGroupID: b.RemoveGroupId, NumberFrom: b.NumberFrom, TakeOut: b.TakeOut != nil && bool(*b.TakeOut),
 		DryRun: deref(b.DryRun)}
 	if b.Selection != nil {
-		in.Selection = &model.LiveChannelSelection{Filter: toAdminChannelFilter(b.Selection.Filter), ExceptIDs: deref(b.Selection.ExceptIds)}
+		in.Selection = &model.LiveChannelSelection{Filter: toAdminChannelFilter(b.Selection.Filter), ExceptIDs: deref(b.Selection.ExceptIds),
+			Expected: b.Selection.Expected}
 	}
 	if b.NumberOrder != nil {
 		in.NumberOrder = string(*b.NumberOrder)
@@ -1226,7 +1229,7 @@ func (s *server) MarkLiveSourceEntriesSeen(ctx context.Context, req gen.MarkLive
 		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
 	}
 	b := req.Body
-	in := model.LiveSeenInput{Steps: toListSteps(b.Steps), ExceptIDs: deref(b.ExceptIds), IDs: deref(b.Ids)}
+	in := model.LiveSeenInput{ListVersion: b.ListVersion, Steps: toListSteps(b.Steps), ExceptIDs: deref(b.ExceptIds), IDs: deref(b.Ids)}
 	if b.Filter != nil {
 		in.Filter = toListFilter(*b.Filter)
 	}
@@ -1323,7 +1326,7 @@ func (s *server) DeleteLiveGroups(ctx context.Context, req gen.DeleteLiveGroupsR
 		return s.problem(ctx, err), nil
 	}
 	return gen.DeleteLiveGroups200JSONResponse{Deleted: res.Deleted, Channels: res.Channels, Orphans: res.Orphans,
-		Recreated: append([]string{}, res.Recreated...), RecreatedCount: res.RecreatedCount}, nil
+		Recreated: append([]string{}, res.Recreated...), RecreatedCount: res.RecreatedCount, BecomeVisible: res.BecomeVisible}, nil
 }
 
 func (s *server) GetLiveUnderway(ctx context.Context, _ gen.GetLiveUnderwayRequestObject) (gen.GetLiveUnderwayResponseObject, error) {

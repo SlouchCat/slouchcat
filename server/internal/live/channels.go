@@ -1,6 +1,7 @@
 package live
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"golang.org/x/text/collate"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -256,6 +259,12 @@ func (s *Service) adminChannelOf(ctx context.Context, id int64) (model.LiveAdmin
 // most its slots minus one (7.2), none on a login with one slot (7.3). When not, it also returns a
 // source of the login refused and the slots of that login (the sentence of the refusal names both).
 func (s *Service) mayKeepWarm(ids []int64) (ok bool, sourceID int64, slots int) {
+	return s.mayKeepWarmWith(ids, nil)
+}
+
+// mayKeepWarmWith is mayKeepWarm with the channels kept warm so far as the database has them inside
+// a write (stored); nil takes those of the catalog.
+func (s *Service) mayKeepWarmWith(ids []int64, stored map[int64]bool) (ok bool, sourceID int64, slots int) {
 	cat := s.cat.Load()
 	adding := map[int64]bool{}
 	for _, id := range ids {
@@ -263,7 +272,11 @@ func (s *Service) mayKeepWarm(ids []int64) (ok bool, sourceID int64, slots int) 
 	}
 	kept := map[loginKey]int{}
 	for _, c := range cat.byID {
-		if c.keepWarm || adding[c.id] {
+		warm := c.keepWarm
+		if stored != nil {
+			warm = stored[c.id]
+		}
+		if warm || adding[c.id] {
 			kept[cat.boundOf(c.login)]++
 		}
 	}
@@ -287,6 +300,19 @@ func (s *Service) mayKeepWarm(ids []int64) (ok bool, sourceID int64, slots int) 
 // keepWarmRefused is the refusal of mayKeepWarm on field.
 func (s *Service) keepWarmRefused(field string, ids []int64) error {
 	if ok, src, slots := s.mayKeepWarm(ids); !ok {
+		return &model.LiveFieldError{Field: field, Code: model.LiveKeepWarmExceedsSlots, SourceID: src, Slots: slots}
+	}
+	return nil
+}
+
+// keepWarmRefusedTx is keepWarmRefused inside a write: the channels kept warm so far come from the
+// database, so one kept warm meanwhile (and not reloaded yet) counts.
+func (s *Service) keepWarmRefusedTx(ctx context.Context, q *liveq.Queries, field string, ids []int64) error {
+	rows, err := q.ListLiveKeptWarm(ctx)
+	if err != nil {
+		return fmt.Errorf("channels kept warm: %w", err)
+	}
+	if ok, src, slots := s.mayKeepWarmWith(ids, idSet(rows)); !ok {
 		return &model.LiveFieldError{Field: field, Code: model.LiveKeepWarmExceedsSlots, SourceID: src, Slots: slots}
 	}
 	return nil
@@ -479,9 +505,9 @@ func (s *Service) adminChannel(r liveq.ListLiveAdminChannelsRow, groups map[int6
 // over the rows. The facets need «the matching channels per value, each without the filter's own
 // choice»; with ten facets that is one pass that counts a row for every facet when it passes all
 // filters and only for the one it fails when it fails exactly one. Sorting by number is free (the
-// query's order), by name or source O(n log n) on 25 000 short strings. No SQL is built from the
-// input and nothing uses LIKE: the search words are matched with strings.Contains on lower-case
-// texts. There is no cache: the logo job and the programme loads write channel rows without a reload
+// query's order), by name or source O(n log n) on 25 000 collation keys, computed once per request
+// for the matching rows only. No SQL is built from the input and nothing uses LIKE: the search words
+// are matched with strings.Contains on texts folded by foldText. There is no cache: the logo job and the programme loads write channel rows without a reload
 // of the catalog, so a cache would show stale states; a request is cheap enough to read afresh.
 
 // adminFacets indexes the facets of the page «Sender» (LiveAdminChannelFacets).
@@ -542,9 +568,8 @@ func validateAdminFilter(verr *model.ValidationError, field string, f model.Live
 // adminRow is a channel of the search with the values its facets read.
 type adminRow struct {
 	c      model.LiveAdminChannel
-	text   []string // lower case: the name from the source, the own name, the group of the source, the viewers' groups
+	text   []string // folded (foldText): the name from the source, the own name, the group of the source, the viewers' groups
 	values [afCount][]string
-	sortBy string // lower-case name
 }
 
 // channelState is the one state of a channel (LiveAdminChannelFilter.States), by priority.
@@ -604,9 +629,9 @@ func (s *Service) adminRows(ctx context.Context) ([]adminRow, error) {
 	if err != nil {
 		return nil, err
 	}
-	lowerNames := make(map[int64]string, len(names))
+	foldedNames := make(map[int64]string, len(names))
 	for id, n := range names {
-		lowerNames[id] = strings.ToLower(n)
+		foldedNames[id] = foldText(n)
 	}
 	out := make([]adminRow, len(rows))
 	for i, r := range rows {
@@ -614,9 +639,9 @@ func (s *Service) adminRows(ctx context.Context) ([]adminRow, error) {
 		c.GroupIDs = append(c.GroupIDs, groups[c.ID]...)
 		c.GroupHidden = c.Enabled && !effectiveOn(true, false, c.GroupIDs, hidden)
 		a := &out[i]
-		a.c, a.sortBy = c, strings.ToLower(c.Name)
-		a.text = append(make([]string, 0, 3+len(c.GroupIDs)), strings.ToLower(c.SourceName), strings.ToLower(c.OwnName),
-			strings.ToLower(c.SourceGroupTitle))
+		a.c = c
+		a.text = append(make([]string, 0, 3+len(c.GroupIDs)), foldText(c.SourceName), foldText(c.OwnName),
+			foldText(c.SourceGroupTitle))
 		d := derived{prefix: r.EntryPrefix, quality: r.EntryQuality, backup: r.EntryBackup == 1}
 		if r.EntryDerived != deriveVersion { // a single address, or an entry the backfill has not reached
 			d = deriveFromName(r.Name)
@@ -630,7 +655,7 @@ func (s *Service) adminRows(ctx context.Context) ([]adminRow, error) {
 		}
 		for _, g := range c.GroupIDs {
 			a.values[afGroup] = append(a.values[afGroup], strconv.FormatInt(g, 10))
-			a.text = append(a.text, lowerNames[g])
+			a.text = append(a.text, foldedNames[g])
 		}
 		a.values[afState] = []string{channelState(c)}
 		a.values[afGuide] = []string{guideWay(c.EpgMode, c.EpgSourceID != 0, s.suggested(c.ID), loading)}
@@ -734,20 +759,27 @@ func scanAdmin(rows []adminRow, f *adminFilter, counts *[afCount]map[string]int)
 }
 
 // sortAdmin orders the hits: by number (the order of the rows), by name, or by source, group of the
-// source and number. Channels without a number come last, a tie goes by id.
+// source and number. Channels without a number come last, a tie goes by id. Names and titles compare
+// by their collation keys (newCollator), computed once per hit before sorting.
 func sortAdmin(rows []adminRow, hits []int, by string) {
-	switch by {
-	case model.LiveSortName:
-		slices.SortStableFunc(hits, func(a, b int) int { return strings.Compare(rows[a].sortBy, rows[b].sortBy) })
-	case model.LiveSortSource:
-		slices.SortStableFunc(hits, func(a, b int) int {
-			x, y := &rows[a].c, &rows[b].c
-			if x.SourceID != y.SourceID {
-				return cmpInt64(x.SourceID, y.SourceID)
-			}
-			return strings.Compare(strings.ToLower(x.SourceGroupTitle), strings.ToLower(y.SourceGroupTitle))
-		})
+	if by != model.LiveSortName && by != model.LiveSortSource {
+		return
 	}
+	col, buf := newCollator(), &collate.Buffer{}
+	keys := make([][]byte, len(rows))
+	for _, i := range hits {
+		text := rows[i].c.Name
+		if by == model.LiveSortSource {
+			text = rows[i].c.SourceGroupTitle
+		}
+		keys[i] = col.KeyFromString(buf, text)
+	}
+	slices.SortStableFunc(hits, func(a, b int) int {
+		if x, y := rows[a].c.SourceID, rows[b].c.SourceID; by == model.LiveSortSource && x != y {
+			return cmpInt64(x, y)
+		}
+		return bytes.Compare(keys[a], keys[b])
+	})
 }
 
 func cmpInt64(a, b int64) int {
@@ -790,7 +822,8 @@ func (s *Service) SearchAdminChannels(ctx context.Context, in model.LiveAdminCha
 	hits := scanAdmin(rows, &f, counts)
 	sortAdmin(rows, hits, in.Sort)
 	out := model.LiveAdminChannelPage{Total: len(rows), Matching: len(hits), Channels: []model.LiveAdminChannel{}}
-	for _, i := range hits[min(in.Offset, len(hits)):min(in.Offset+limit, len(hits))] {
+	start := min(in.Offset, len(hits)) // in.Offset is at most pageOffsetMax (validatePage)
+	for _, i := range hits[start : start+min(limit, len(hits)-start)] {
 		c := rows[i].c
 		c.GenerationsPerHour, c.EntriesWithoutIDR = s.countsRead(c.ID)
 		out.Channels = append(out.Channels, c)
@@ -817,7 +850,7 @@ func (s *Service) outsideCounts(ctx context.Context, q listQuery) ([]model.LiveO
 	}
 	out := []model.LiveOutsideCount{}
 	for _, r := range rows {
-		if !q.match(strings.ToLower(r.Name), strings.ToLower(r.KeptOwnName.String), strings.ToLower(r.Title)) {
+		if !q.match(foldText(r.Name), foldText(r.KeptOwnName.String), foldText(r.Title)) {
 			continue
 		}
 		if n := len(out); n == 0 || out[n-1].SourceID != r.SourceID {
@@ -849,6 +882,38 @@ func (s *Service) selectedChannels(ctx context.Context, in model.LiveChannelsInp
 	return ids, nil
 }
 
+// recheckFunc returns the channels of a bulk change again inside its write (selectionRecheck).
+type recheckFunc func() ([]int64, error)
+
+// selectionRecheck returns, for a bulk change by selection that stores, what its write calls first
+// inside the transaction: the selection resolved again, refused with model.ErrLiveSelectionChanged
+// when it no longer takes Selection.Expected channels; nil for ids and for a dry run, which answers
+// with what it finds. Inside s.tx the read pool sees the state the write starts from: the write
+// connection holds the only write lock (_txlock immediate), so nothing commits in between.
+func (s *Service) selectionRecheck(ctx context.Context, in model.LiveChannelsInput) recheckFunc {
+	if in.Selection == nil || in.DryRun {
+		return nil
+	}
+	return func() ([]int64, error) {
+		ids, err := s.selectedChannels(ctx, in)
+		if err != nil {
+			return nil, err
+		}
+		if len(ids) != in.Selection.Expected {
+			return nil, model.ErrLiveSelectionChanged
+		}
+		return ids, nil
+	}
+}
+
+// apply returns the channels resolved again; a nil recheckFunc keeps ids.
+func (r recheckFunc) apply(ids []int64) ([]int64, error) {
+	if r == nil {
+		return ids, nil
+	}
+	return r()
+}
+
 // validateBulk checks a bulk change (20.3.6): ids or a selection, exactly one change, its values.
 func validateBulk(in model.LiveChannelsInput) *model.ValidationError {
 	var verr *model.ValidationError
@@ -860,7 +925,7 @@ func validateBulk(in model.LiveChannelsInput) *model.ValidationError {
 	}
 	if in.Selection != nil {
 		verr = validateAdminFilter(verr, "selection", in.Selection.Filter)
-		if len(in.Selection.ExceptIDs) > bulkMax {
+		if len(in.Selection.ExceptIDs) > bulkMax || in.Selection.Expected < 0 {
 			verr = verr.Add("selection", "invalid_value")
 		}
 	}
@@ -908,9 +973,10 @@ func validateBulk(in model.LiveChannelsInput) *model.ValidationError {
 }
 
 // UpdateChannels answers updateLiveChannels (package 14.4, 20.3.6): one change for the channels of
-// ids or of a selection; with DryRun the plan without storing. Unknown ids are left out, an unknown
-// group is model.ErrNotFound. *model.ValidationError, *model.LiveFieldError (keep_warm_exceeds_slots,
-// too_many_groups).
+// ids or of a selection; with DryRun the plan without storing. A selection is resolved again inside
+// the write (selectionRecheck). Unknown ids are left out, an unknown group is model.ErrNotFound.
+// *model.ValidationError, *model.LiveFieldError (keep_warm_exceeds_slots, too_many_groups),
+// model.ErrLiveSelectionChanged.
 func (s *Service) UpdateChannels(ctx context.Context, in model.LiveChannelsInput) (model.LiveChannelsResult, error) {
 	if verr := validateBulk(in); verr != nil {
 		return model.LiveChannelsResult{}, verr
@@ -919,21 +985,42 @@ func (s *Service) UpdateChannels(ctx context.Context, in model.LiveChannelsInput
 	if err != nil {
 		return model.LiveChannelsResult{}, err
 	}
+	recheck := s.selectionRecheck(ctx, in)
 	switch {
 	case in.TakeOut:
-		t, err := s.TakeOutChannels(ctx, ids, in.DryRun)
+		t, err := s.takeOutChannels(ctx, ids, in.DryRun, recheck)
 		if err != nil {
 			return model.LiveChannelsResult{}, err
 		}
 		return model.LiveChannelsResult{Updated: t.Channels, Skipped: t.Skipped, GroupsDropped: t.GroupsDropped, Removal: t.Facts}, nil
 	case in.NumberFrom != nil:
-		return s.numberChannels(ctx, ids, *in.NumberFrom, in.NumberOrder, in.DryRun)
+		return s.numberChannels(ctx, ids, *in.NumberFrom, in.NumberOrder, in.DryRun, recheck)
 	case in.Epg != nil:
-		return s.bulkEpg(ctx, ids, *in.Epg, in.DryRun)
+		return s.bulkEpg(ctx, ids, *in.Epg, in.DryRun, recheck)
 	case in.AddGroupName != nil:
-		return s.addToNamedGroup(ctx, ids, *in.AddGroupName, in.DryRun)
+		return s.addToNamedGroup(ctx, ids, *in.AddGroupName, in.DryRun, recheck)
 	}
-	return s.bulkSwitches(ctx, ids, in)
+	return s.bulkSwitches(ctx, ids, in, recheck)
+}
+
+// groupDryCount is what a dry run of a change into a group (add) or out of it says: the known
+// channels of ids not in the group yet, or those in it, as the write counts the rows it changes.
+func (s *Service) groupDryCount(ctx context.Context, ids []int64, group int64, add bool) (int, error) {
+	rows, err := liveq.New(s.db.Read).ListLiveGroupMembers(ctx, group)
+	if err != nil {
+		return 0, fmt.Errorf("live: group members: %w", err)
+	}
+	in := make(map[int64]bool, len(rows))
+	for _, r := range rows {
+		in[r.ChannelID] = true
+	}
+	n := 0
+	for _, id := range s.knownChannels(ids) {
+		if in[id] != add {
+			n++
+		}
+	}
+	return n, nil
 }
 
 // knownChannels returns those of the ids the catalog holds.
@@ -949,7 +1036,7 @@ func (s *Service) knownChannels(ids []int64) []int64 {
 }
 
 // bulkSwitches is the change of on and off, keeping warm, into a group or out of one.
-func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveChannelsInput) (model.LiveChannelsResult, error) {
+func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveChannelsInput, recheck recheckFunc) (model.LiveChannelsResult, error) {
 	var out model.LiveChannelsResult
 	var groups []int64
 	for _, g := range []*int64{in.AddGroupID, in.RemoveGroupID} {
@@ -957,7 +1044,8 @@ func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveCh
 			groups = append(groups, *g)
 		}
 	}
-	if in.KeepWarm != nil && *in.KeepWarm {
+	warm := in.KeepWarm != nil && *in.KeepWarm
+	if warm {
 		if err := s.keepWarmRefused("keepWarm", ids); err != nil {
 			return out, err
 		}
@@ -968,6 +1056,13 @@ func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveCh
 		}
 		known := s.knownChannels(ids)
 		out.Updated = len(known)
+		if len(groups) == 1 {
+			n, err := s.groupDryCount(ctx, ids, groups[0], in.AddGroupID != nil)
+			if err != nil {
+				return out, err
+			}
+			out.Updated = n
+		}
 		if in.Enabled != nil && !*in.Enabled {
 			f := &model.LiveRemovalFacts{Watching: []model.LiveRemovalViewer{}}
 			s.watchingFacts(f, idSet(known))
@@ -977,8 +1072,17 @@ func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveCh
 	}
 	var n int64
 	err := s.tx(ctx, func(q *liveq.Queries) error {
+		var err error
+		if ids, err = recheck.apply(ids); err != nil {
+			return err
+		}
 		if err := s.groupsExist(ctx, q, groups); err != nil { // inside the write: a group deleted meanwhile is 404
 			return err
+		}
+		if warm { // again inside the write, against the database: one kept warm meanwhile counts
+			if err := s.keepWarmRefusedTx(ctx, q, "keepWarm", ids); err != nil {
+				return err
+			}
 		}
 		for part := range slices.Chunk(ids, bulkMax) {
 			var c int64
@@ -1015,7 +1119,7 @@ func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveCh
 
 // addToNamedGroup puts the channels into the group of that name without regard to case, made as an
 // own group at the end when missing (*model.LiveFieldError too_many_groups beyond groupsMax).
-func (s *Service) addToNamedGroup(ctx context.Context, ids []int64, name string, dryRun bool) (model.LiveChannelsResult, error) {
+func (s *Service) addToNamedGroup(ctx context.Context, ids []int64, name string, dryRun bool, recheck recheckFunc) (model.LiveChannelsResult, error) {
 	name, _ = groupName(name) // validated by validateBulk
 	var out model.LiveChannelsResult
 	find := func(q *liveq.Queries) (id int64, count int, err error) {
@@ -1039,10 +1143,19 @@ func (s *Service) addToNamedGroup(ctx context.Context, ids []int64, name string,
 			return out, &model.LiveFieldError{Field: "addGroupName", Code: model.LiveTooManyGroups}
 		}
 		out.GroupID, out.Updated = id, len(s.knownChannels(ids))
+		if id != 0 { // as the write counts: the channels not in the group yet
+			if out.Updated, err = s.groupDryCount(ctx, ids, id, true); err != nil {
+				return out, err
+			}
+		}
 		return out, nil
 	}
 	var n int64
 	err := s.tx(ctx, func(q *liveq.Queries) error {
+		var err error
+		if ids, err = recheck.apply(ids); err != nil {
+			return err
+		}
 		id, count, err := find(q)
 		if err != nil {
 			return err
@@ -1079,13 +1192,14 @@ type numbering struct {
 	id     int64
 	name   string
 	before int
+	key    []byte // the collation key of name, when sorting by name
 }
 
 // numberChannels gives the channels consecutive numbers from `from` in the order of their numbers so
 // far or of their names; the numbers of the other channels are skipped. The plan names the first four
 // and the last; past 99999 it is a dry run's ExceedsMax and a write's 422 (numberFrom,
 // numbers_exceed_max). The plan is made inside the write, so a number taken meanwhile is skipped.
-func (s *Service) numberChannels(ctx context.Context, ids []int64, from int, order string, dryRun bool) (model.LiveChannelsResult, error) {
+func (s *Service) numberChannels(ctx context.Context, ids []int64, from int, order string, dryRun bool, recheck recheckFunc) (model.LiveChannelsResult, error) {
 	var out model.LiveChannelsResult
 	plan := func(q *liveq.Queries) ([]numbering, []int, error) {
 		rows, err := q.ListLiveAdminChannels(ctx, liveq.ListLiveAdminChannelsParams{})
@@ -1106,7 +1220,11 @@ func (s *Service) numberChannels(ctx context.Context, ids []int64, from int, ord
 			list = append(list, numbering{id: r.ID, name: c.Name, before: c.Number})
 		}
 		if order == model.LiveSortName {
-			slices.SortStableFunc(list, func(a, b numbering) int { return strings.Compare(strings.ToLower(a.name), strings.ToLower(b.name)) })
+			col, buf := newCollator(), &collate.Buffer{}
+			for i := range list {
+				list[i].key = col.KeyFromString(buf, list[i].name)
+			}
+			slices.SortStableFunc(list, func(a, b numbering) int { return bytes.Compare(a.key, b.key) })
 		}
 		numbers := make([]int, len(list))
 		n, skipped := from, 0
@@ -1137,6 +1255,10 @@ func (s *Service) numberChannels(ctx context.Context, ids []int64, from int, ord
 		return out, err
 	}
 	err := s.tx(ctx, func(q *liveq.Queries) error {
+		var err error
+		if ids, err = recheck.apply(ids); err != nil {
+			return err
+		}
 		list, numbers, err := plan(q)
 		if err != nil {
 			return err
@@ -1171,7 +1293,7 @@ func (s *Service) numberChannels(ctx context.Context, ids []int64, from int, ord
 // candidate becomes a mapping by hand), «Keine» (a mapping by hand without a source), or a search in
 // one programme source (epg.Match of the channels against what the source stored; a source never
 // loaded is queued instead).
-func (s *Service) bulkEpg(ctx context.Context, ids []int64, in model.LiveChannelsEpg, dryRun bool) (model.LiveChannelsResult, error) {
+func (s *Service) bulkEpg(ctx context.Context, ids []int64, in model.LiveChannelsEpg, dryRun bool, recheck recheckFunc) (model.LiveChannelsResult, error) {
 	var out model.LiveChannelsResult
 	sug := map[int64][]epg.Candidate{}
 	if m := s.suggest.Load(); m != nil {
@@ -1179,18 +1301,27 @@ func (s *Service) bulkEpg(ctx context.Context, ids []int64, in model.LiveChannel
 	}
 	switch in.Mode {
 	case model.LiveEpgBulkConfirm:
-		var with []int64
-		for _, id := range ids {
-			if len(sug[id]) > 0 {
-				with = append(with, id)
+		withSuggestion := func(ids []int64) []int64 {
+			var with []int64
+			for _, id := range ids {
+				if len(sug[id]) > 0 {
+					with = append(with, id)
+				}
 			}
+			return with
 		}
+		with := withSuggestion(ids)
 		n := len(with)
 		out.Suggested, out.Updated = &n, n
-		if dryRun || n == 0 {
+		if dryRun || (n == 0 && recheck == nil) {
 			return out, nil
 		}
 		err := s.tx(ctx, func(q *liveq.Queries) error {
+			again, err := recheck.apply(ids)
+			if err != nil {
+				return err
+			}
+			with = withSuggestion(again)
 			for _, id := range with {
 				c := sug[id][0] // the most similar first (epg.Match)
 				if err := q.SetLiveChannelEpgMapping(ctx, liveq.SetLiveChannelEpgMappingParams{EpgMode: model.LiveEpgManual,
@@ -1203,15 +1334,25 @@ func (s *Service) bulkEpg(ctx context.Context, ids []int64, in model.LiveChannel
 		if err != nil {
 			return model.LiveChannelsResult{}, err
 		}
+		n = len(with)
+		out.Suggested, out.Updated = &n, n
+		if n == 0 {
+			return out, nil
+		}
 		s.dropSuggestions(with, nil)
 		return out, s.RefreshEpg(ctx) // the programmes of the new mappings come with the load
 	case model.LiveEpgBulkNone:
 		known := s.knownChannels(ids)
 		out.Updated = len(known)
-		if dryRun || len(known) == 0 {
+		if dryRun || (len(known) == 0 && recheck == nil) {
 			return out, nil
 		}
 		err := s.tx(ctx, func(q *liveq.Queries) error {
+			again, err := recheck.apply(ids)
+			if err != nil {
+				return err
+			}
+			known = s.knownChannels(again)
 			for _, id := range known {
 				if err := q.SetLiveChannelEpgMapping(ctx, liveq.SetLiveChannelEpgMappingParams{EpgMode: model.LiveEpgManual, ID: id}); err != nil {
 					return fmt.Errorf("store mapping: %w", err)
@@ -1222,11 +1363,12 @@ func (s *Service) bulkEpg(ctx context.Context, ids []int64, in model.LiveChannel
 		if err != nil {
 			return model.LiveChannelsResult{}, err
 		}
+		out.Updated = len(known)
 		s.dropSuggestions(known, nil)
 		s.refreshNowNext(ctx)
 		return out, nil
 	}
-	return s.searchGuideSource(ctx, ids, in.SourceID, dryRun)
+	return s.searchGuideSource(ctx, ids, in.SourceID, dryRun, recheck)
 }
 
 // dropSuggestions replaces the suggestions of the channels by next (nil: none).
@@ -1249,7 +1391,7 @@ func (s *Service) dropSuggestions(ids []int64, next map[int64][]epg.Candidate) {
 // the rest get suggestions of that source; mappings by hand stay). Updated counts the channels
 // mapped. A source never loaded is queued (LoadQueued) and nothing is mapped; an unknown source or one
 // of another kind is a *model.ValidationError on epg.
-func (s *Service) searchGuideSource(ctx context.Context, ids []int64, sourceID int64, dryRun bool) (model.LiveChannelsResult, error) {
+func (s *Service) searchGuideSource(ctx context.Context, ids []int64, sourceID int64, dryRun bool, recheck recheckFunc) (model.LiveChannelsResult, error) {
 	var out model.LiveChannelsResult
 	src, err := s.sourceRow(ctx, sourceID)
 	if errors.Is(err, model.ErrNotFound) || (err == nil && src.Kind != model.LiveSourceGuide) {
@@ -1311,7 +1453,7 @@ func (s *Service) searchGuideSource(ctx context.Context, ids []int64, sourceID i
 	for _, r := range epg.Match(ours, theirs) {
 		c := byID[r.ChannelID]
 		if c.EpgMode == model.LiveEpgManual || c.EpgMode == model.LiveEpgStale {
-			continue // a mapping by hand, and «Keine», stay
+			continue // a mapping by hand stays, also «Keine» and a stale one (as epg.Match keeps them)
 		}
 		touched = append(touched, r.ChannelID)
 		if r.Mode == model.LiveEpgByID || r.Mode == model.LiveEpgByName {
@@ -1325,7 +1467,17 @@ func (s *Service) searchGuideSource(ctx context.Context, ids []int64, sourceID i
 		return out, nil
 	}
 	err = s.tx(ctx, func(q *liveq.Queries) error {
+		again, err := recheck.apply(ids)
+		if err != nil {
+			return err
+		}
+		still := idSet(again)
+		out.Updated = 0
 		for _, r := range mapped {
+			if !still[r.ChannelID] { // the selection holds as many channels, but not this one any more
+				continue
+			}
+			out.Updated++
 			c := byID[r.ChannelID]
 			// Only while the channel has the mapping read above: one set by hand meanwhile stays.
 			if err := q.SetLiveChannelEpgMappingIfUnchanged(ctx, liveq.SetLiveChannelEpgMappingIfUnchangedParams{EpgMode: r.Mode,

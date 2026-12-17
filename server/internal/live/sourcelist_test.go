@@ -111,6 +111,16 @@ func listFixture(t *testing.T, opts ...Option) *env {
 	return e
 }
 
+// listVersion returns the list_version of a source, as the page of its channel list shows it.
+func listVersion(t *testing.T, e *env, sourceID int64) int64 {
+	t.Helper()
+	v, err := strconv.ParseInt(sqlText(t, e, `SELECT list_version FROM live_sources WHERE id = ?`, sourceID), 10, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
 // sqlText returns the one value of a query as text.
 func sqlText(t *testing.T, e *env, query string, args ...any) string {
 	t.Helper()
@@ -893,15 +903,15 @@ func TestNewLifecycle(t *testing.T) {
 	}
 	// By filter with an exception: «UK» and «DE» except 202.
 	n, err := e.s.MarkSourceEntriesSeen(t.Context(), 1, model.LiveSeenInput{Filter: model.LiveChannelFilter{Prefixes: []string{"UK", "DE"}},
-		ExceptIDs: []int64{202}})
+		ExceptIDs: []int64{202}, ListVersion: listVersion(t, e, 1)})
 	if err != nil || n != 1 {
 		t.Fatalf("seen by filter: %d %v", n, err)
 	}
 	// By ids: group 6 stays new while one entry of it is.
-	if n, err := e.s.MarkSourceEntriesSeen(t.Context(), 1, model.LiveSeenInput{IDs: []int64{601}}); err != nil || n != 1 || newGroups() != "6" {
+	if n, err := e.s.MarkSourceEntriesSeen(t.Context(), 1, model.LiveSeenInput{IDs: []int64{601}, ListVersion: listVersion(t, e, 1)}); err != nil || n != 1 || newGroups() != "6" {
 		t.Fatalf("seen 601: %d %v, groups %s", n, err, newGroups())
 	}
-	if n, err := e.s.MarkSourceEntriesSeen(t.Context(), 1, model.LiveSeenInput{IDs: []int64{602, 101}}); err != nil || n != 1 || newGroups() != "" {
+	if n, err := e.s.MarkSourceEntriesSeen(t.Context(), 1, model.LiveSeenInput{IDs: []int64{602, 101}, ListVersion: listVersion(t, e, 1)}); err != nil || n != 1 || newGroups() != "" {
 		t.Fatalf("seen 602: %d %v, groups %s", n, err, newGroups())
 	}
 	// No time limit: a year later 202 is still new.
@@ -949,14 +959,14 @@ func TestUnderway(t *testing.T) {
 		t.Fatalf("states before %s", got)
 	}
 	// A download of C with a known size: loading with its share.
-	body := e.s.guideProg.track(5, 200, strings.NewReader(strings.Repeat("x", 200)))
+	body, done := e.s.guideProg.track(5, 200, strings.NewReader(strings.Repeat("x", 200)))
 	if _, err := body.Read(make([]byte, 50)); err != nil {
 		t.Fatal(err)
 	}
 	if got := states(); got != "A=waiting B=failed C=loading@0.25" {
 		t.Fatalf("states while C downloads %s", got)
 	}
-	e.s.guideProg.done(5)
+	done()
 
 	at := time.UnixMilli(1_800_000_000_000)
 	e.s.now = func() time.Time { return at }
@@ -985,6 +995,22 @@ func TestUnderway(t *testing.T) {
 		`{"sourceId":4}`: "A=waiting B=loading C=waiting", `{"sourceId":5}`: "A=waiting B=waiting C=loading"}
 	if got := states(); got != want[string(j.Payload)] {
 		t.Fatalf("states with job %s running: %s", j.Payload, got)
+	}
+	// Switched off, the channel of 301 is no longer fetched: its logo is none, nothing is due.
+	exec(`UPDATE live_channels SET enabled = 0 WHERE entry_id = 301`)
+	if u, err = e.s.Underway(t.Context()); err != nil || u.Logos != (model.LiveLogoCounts{None: 2}) || u.LogosOutstanding != 0 {
+		t.Fatalf("underway with the channel switched off %+v %v", u, err)
+	}
+	// An older download of C that ends after a newer one began leaves the newer one loading.
+	_, oldDone := e.s.guideProg.track(5, 0, strings.NewReader(""))
+	_, newDone := e.s.guideProg.track(5, 0, strings.NewReader(""))
+	oldDone()
+	if _, reading := e.s.guideProg.progress(5); !reading {
+		t.Fatal("the end of the older download ended the newer one")
+	}
+	newDone()
+	if _, reading := e.s.guideProg.progress(5); reading {
+		t.Fatal("the newer download still reads after its end")
 	}
 }
 
@@ -1113,7 +1139,7 @@ func TestListStateRebuiltOnlyByListWrites(t *testing.T) {
 			if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_source_entries SET is_new = 1`); err != nil {
 				return err
 			}
-			_, err := e.s.MarkSourceEntriesSeen(ctx, src, model.LiveSeenInput{IDs: []int64{entryID}})
+			_, err := e.s.MarkSourceEntriesSeen(ctx, src, model.LiveSeenInput{IDs: []int64{entryID}, ListVersion: listVersion(t, e, src)})
 			return err
 		}},
 	} {
@@ -1179,5 +1205,35 @@ func TestApplyTargetFollowsSync(t *testing.T) {
 	}
 	if got := e.text(`SELECT coalesce(group_id, '-') || ':' || coalesce(group_name, '-') FROM live_source_groups WHERE id = ?`, news); got != "-:Voll" {
 		t.Fatalf("target beyond the limit %s", got)
+	}
+}
+
+// TestSeenVersionConflict: «Nicht mehr als neu zeigen» names the list_version the page showed; by
+// filter or by ids, another version (also one a sync commits right before the write) is
+// ErrLiveListChanged and no entry changes.
+func TestSeenVersionConflict(t *testing.T) {
+	e := listFixture(t)
+	ctx := t.Context()
+	newCount := func() string { return sqlText(t, e, `SELECT count(*) FROM live_source_entries WHERE is_new = 1`) }
+	before := newCount()
+	v := listVersion(t, e, 1)
+	for label, in := range map[string]model.LiveSeenInput{
+		"filter": {ListVersion: v + 1, Filter: model.LiveChannelFilter{Prefixes: []string{"UK"}}},
+		"ids":    {ListVersion: v + 1, IDs: []int64{301}},
+	} {
+		if _, err := e.s.MarkSourceEntriesSeen(ctx, 1, in); !errors.Is(err, model.ErrLiveListChanged) {
+			t.Errorf("%s with another version: %v", label, err)
+		}
+	}
+	meanwhileWrite(t, e, `UPDATE live_sources SET list_version = list_version + 1 WHERE id = 1`)
+	if _, err := e.s.MarkSourceEntriesSeen(ctx, 1, model.LiveSeenInput{ListVersion: v, Filter: model.LiveChannelFilter{Prefixes: []string{"UK"}}}); !errors.Is(err, model.ErrLiveListChanged) {
+		t.Fatalf("a sync right before the write: %v", err)
+	}
+	if got := newCount(); got != before {
+		t.Fatalf("new entries %s, before %s", got, before)
+	}
+	n, err := e.s.MarkSourceEntriesSeen(ctx, 1, model.LiveSeenInput{ListVersion: v + 1, Filter: model.LiveChannelFilter{Prefixes: []string{"UK"}}})
+	if err != nil || n != 2 {
+		t.Fatalf("the current version: %d %v", n, err)
 	}
 }

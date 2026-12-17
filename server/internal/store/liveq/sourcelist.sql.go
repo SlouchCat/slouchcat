@@ -101,7 +101,8 @@ func (q *Queries) CountLiveLogosOutstanding(ctx context.Context) (int64, error) 
 
 const countLiveLogosSince = `-- name: CountLiveLogosSince :many
 SELECT CAST(CASE WHEN logo_url_enc IS NULL THEN 'none'
-                 WHEN logo_state IN ('none', 'pending') THEN 'pending'
+                 WHEN logo_state IN ('none', 'pending') AND enabled = 1 AND missing_since IS NULL THEN 'pending'
+                 WHEN logo_state IN ('none', 'pending') THEN 'none'
                  ELSE logo_state END AS TEXT) AS logo,
        count(*) AS channels
 FROM live_channels
@@ -114,8 +115,9 @@ type CountLiveLogosSinceRow struct {
 	Channels int64
 }
 
-// The logos of the channels made at one time: ok, pending (not fetched yet or being fetched),
-// failed, none (the source names no logo).
+// The logos of the channels made at one time: ok, pending (not fetched yet or being fetched, only
+// where the logo job fetches it: switched on and listed, as ListLiveLogosDue), failed, none (the
+// source names no logo, or the channel is switched off or missing and its logo not fetched yet).
 func (q *Queries) CountLiveLogosSince(ctx context.Context, createdAt int64) ([]CountLiveLogosSinceRow, error) {
 	rows, err := q.db.QueryContext(ctx, countLiveLogosSince, createdAt)
 	if err != nil {

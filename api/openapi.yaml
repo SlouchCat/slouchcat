@@ -13913,7 +13913,8 @@ paths:
       description: |
         Since concept 31 package 14 (section 20.3.5, «Bei n nicht mehr «neu» zeigen»). At once, without a
         draft: the entries `ids`, or without `ids` every entry matching `filter` as the draft `steps` has
-        it, except `exceptIds`. A group of the source is no longer new once it has no new entry.
+        it, except `exceptIds`. A group of the source is no longer new once it has no new entry. A
+        sync since `listVersion` answers 409 `live_list_changed` and nothing changes.
       tags: [admin]
       x-visibility: admin
       parameters:
@@ -13938,7 +13939,13 @@ paths:
         "404":
           $ref: "#/components/responses/LiveAdminNotFound"
         "409":
-          $ref: "#/components/responses/LiveNoSourceList"
+          description: |
+            The source has no channel list (`no_source_list`), or the list changed since `listVersion`
+            (`live_list_changed`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/LiveListInvalid"
 
@@ -14098,15 +14105,18 @@ paths:
           422 `validation_failed` (`numberFrom`, `numbers_exceed_max`);
         - `epg`: `confirmSuggestions` maps every channel with a suggestion to its best candidate by
           hand; `searchSource` maps the channels in the programme source `epg.sourceId` by id, then by
-          the full name, the rest become suggestions, mappings by hand stay (a source never loaded is
-          queued for loading, `loadQueued`); `none` is «Keine»;
+          the full name, the rest become suggestions (a source never loaded is queued for loading,
+          `loadQueued`); mappings by hand stay, also «Keine» and a stale mapping (one by hand whose
+          programme channel is gone); `none` is «Keine»;
         - `takeOut`: «Aus dem Angebot nehmen» (section 20.3.2); channels of a single address go only
           with their source and are skipped and counted (`skipped`).
 
         `dryRun` answers with the plan and stores nothing: `updated` the channels it would change, for
         `numberFrom` the numbers (`numbers`), for `takeOut` the facts (`removal`), for `enabled: false`
         who is watching (`watching`), for `epg.confirmSuggestions` how many have a suggestion
-        (`suggested`). Unknown ids are skipped; an unknown group answers 404 and nothing changes.
+        (`suggested`). Unknown ids are skipped; an unknown group answers 404 and nothing changes. A
+        `selection` whose channels are no longer `selection.expected` many when the change is stored
+        answers 409 `live_selection_changed` and nothing changes.
       tags: [admin]
       x-visibility: admin
       requestBody:
@@ -14128,6 +14138,14 @@ paths:
           $ref: "#/components/responses/AdminOnly"
         "404":
           $ref: "#/components/responses/LiveAdminNotFound"
+        "409":
+          description: |
+            Since concept 31 package 14 (section 20.3.7). The channels of `selection` are no longer
+            `selection.expected` many (`live_selection_changed`); nothing changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/LiveChannelInvalid"
 
@@ -28604,8 +28622,12 @@ components:
 
     LiveChannelSelection:
       type: object
-      description: Since concept 31 package 14. Every channel matching `filter`, except `exceptIds`.
-      required: [filter]
+      description: |
+        Since concept 31 package 14. Every channel matching `filter`, except `exceptIds`. `expected` is
+        the number of channels the dialog showed: the server resolves the selection again inside the
+        write, and a different number answers 409 `live_selection_changed` and changes nothing. A dry
+        run ignores `expected` and answers with what it finds.
+      required: [filter, expected]
       properties:
         filter:
           $ref: "#/components/schemas/LiveAdminChannelFilter"
@@ -28615,6 +28637,9 @@ components:
           items:
             type: integer
             format: int64
+        expected:
+          type: integer
+          minimum: 0
 
     LiveChannelsEpg:
       type: object
@@ -29047,6 +29072,7 @@ components:
         offset:
           type: integer
           minimum: 0
+          maximum: 1000000
         limit:
           type: integer
           minimum: 1
@@ -29129,6 +29155,7 @@ components:
         offset:
           type: integer
           minimum: 0
+          maximum: 1000000
         limit:
           type: integer
           minimum: 1
@@ -29395,8 +29422,15 @@ components:
 
     LiveListSeen:
       type: object
-      description: Since concept 31 package 14. The body of `markLiveSourceEntriesSeen`.
+      description: |
+        Since concept 31 package 14. The body of `markLiveSourceEntriesSeen`. `listVersion` is the
+        version of the channel list the page showed (`LiveListPage.listVersion`); a different version
+        answers 409 `live_list_changed` and nothing changes.
+      required: [listVersion]
       properties:
+        listVersion:
+          type: integer
+          format: int64
         steps:
           type: array
           maxItems: 200
@@ -29685,6 +29719,7 @@ components:
         offset:
           type: integer
           minimum: 0
+          maximum: 1000000
         limit:
           type: integer
           minimum: 1
@@ -29827,8 +29862,13 @@ components:
         The groups deleted (or, with `dryRun`, that would be), the channels in them, those left in no
         group afterwards, and the groups a chosen group of a source has as its target (the next sync
         that brings it a new channel makes them again): at most three names and the count.
-      required: [deleted, channels, orphans, recreated, recreatedCount]
+        `becomeVisible` counts the channels switched on and listed by their source whose every group
+        is hidden and among the deleted ones: in no group afterwards, viewers see them.
+      required: [deleted, channels, orphans, recreated, recreatedCount, becomeVisible]
       properties:
+        becomeVisible:
+          type: integer
+          minimum: 0
         deleted:
           type: integer
           minimum: 0

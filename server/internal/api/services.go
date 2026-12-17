@@ -815,7 +815,8 @@ type LiveService interface {
 	UpdateChannel(ctx context.Context, channelID int64, in model.LiveChannelInput) (model.LiveAdminChannel, error)
 	// UpdateChannels makes one change for several channels (ids or a selection), or with DryRun
 	// plans it; unknown ids are skipped; model.ErrNotFound for an unknown group,
-	// *model.ValidationError, *model.LiveFieldError (keep_warm_exceeds_slots, too_many_groups)
+	// *model.ValidationError, *model.LiveFieldError (keep_warm_exceeds_slots, too_many_groups),
+	// model.ErrLiveSelectionChanged (a selection found another number inside the write)
 	// (package 3, groups 10, bulk 14.4).
 	UpdateChannels(ctx context.Context, in model.LiveChannelsInput) (model.LiveChannelsResult, error)
 	// UpdateGroups, MoveGroup and DeleteGroups change groups in bulk (package 14.4):
@@ -825,7 +826,7 @@ type LiveService interface {
 	DeleteGroups(ctx context.Context, ids []int64, dryRun bool) (model.LiveGroupsDeleted, error)
 	// ListSourceGroups, PreviewSourceList, ApplySourceList and MarkSourceEntriesSeen work on the
 	// channel list of a list or a login (package 14.3): model.ErrNotFound, model.ErrLiveNoSourceList,
-	// model.ErrLiveListChanged (apply), *model.ValidationError.
+	// model.ErrLiveListChanged (apply, «nicht mehr als neu»), *model.ValidationError.
 	ListSourceGroups(ctx context.Context, sourceID int64, in model.LiveListGroupQuery) (model.LiveListGroupPage, error)
 	PreviewSourceList(ctx context.Context, sourceID int64, in model.LiveListQuery) (model.LiveListPage, error)
 	ApplySourceList(ctx context.Context, sourceID int64, in model.LiveListApply) (model.LiveListApplied, error)

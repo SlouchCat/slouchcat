@@ -197,6 +197,35 @@ func (q *Queries) ListLiveChannelGroups(ctx context.Context) ([]ListLiveChannelG
 	return items, nil
 }
 
+const listLiveChannelsSwitchedOn = `-- name: ListLiveChannelsSwitchedOn :many
+SELECT id FROM live_channels WHERE enabled = 1 AND missing_since IS NULL
+`
+
+// The channels switched on and listed by their source (deleteLiveGroups counts those of them that
+// deleting hidden groups makes visible).
+func (q *Queries) ListLiveChannelsSwitchedOn(ctx context.Context) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveChannelsSwitchedOn)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLiveGroupMembers = `-- name: ListLiveGroupMembers :many
 SELECT cg.group_id, cg.channel_id, cg.position
 FROM live_channel_groups AS cg

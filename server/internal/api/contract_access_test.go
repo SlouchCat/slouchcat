@@ -581,7 +581,7 @@ var adminRegistry = map[string]adminCall{
 	"applyLiveSourceList": {contract: "POST /admin/live/sources/{sourceId}/list/apply", path: "/admin/live/sources/9999/list/apply",
 		body: `{"listVersion":1}`, ownerStatus: http.StatusNotFound},
 	"markLiveSourceEntriesSeen": {contract: "POST /admin/live/sources/{sourceId}/list/seen", path: "/admin/live/sources/9999/list/seen",
-		body: `{"ids":[1]}`, ownerStatus: http.StatusNotFound},
+		body: `{"ids":[1],"listVersion":1}`, ownerStatus: http.StatusNotFound},
 	"dismissLiveSyncReport": {contract: "DELETE /admin/live/sources/{sourceId}/sync-report", path: "/admin/live/sources/9999/sync-report",
 		ownerStatus: http.StatusNotFound},
 	"getLiveUnderway": {contract: "GET /admin/live/underway", path: "/admin/live/underway", ownerStatus: http.StatusOK},

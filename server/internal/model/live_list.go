@@ -20,6 +20,9 @@ var (
 	// ErrLiveListChanged: the channel list changed since the version the draft names, a sync in
 	// between (409 live_list_changed); the browser fetches the preview again with the same steps.
 	ErrLiveListChanged = errors.New("live channel list changed")
+	// ErrLiveSelectionChanged: a bulk change by selection found another number of channels inside
+	// the write than the dialog showed (409 live_selection_changed); nothing changed.
+	ErrLiveSelectionChanged = errors.New("live channel selection changed")
 )
 
 // Bounds of a search text and of the value lists of a filter, for the channel list of a source and
@@ -301,12 +304,13 @@ type LiveListApplied struct {
 }
 
 // LiveSeenInput is «Nicht mehr als neu zeigen»: for IDs, or (without IDs) for every entry matching
-// Filter as the draft Steps has it, except ExceptIDs.
+// Filter as the draft Steps has it, except ExceptIDs; ListVersion is the version the page showed.
 type LiveSeenInput struct {
-	Steps     []LiveListStep
-	Filter    LiveChannelFilter
-	ExceptIDs []int64
-	IDs       []int64
+	ListVersion int64
+	Steps       []LiveListStep
+	Filter      LiveChannelFilter
+	ExceptIDs   []int64
+	IDs         []int64
 }
 
 // LiveTakeOut is the answer of taking channels out of the offer: Channels taken out (or, in a dry

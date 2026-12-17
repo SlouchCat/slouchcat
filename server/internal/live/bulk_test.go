@@ -2,9 +2,11 @@ package live
 
 import (
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/epg"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -90,6 +92,38 @@ func TestAdminChannelSearch(t *testing.T) {
 	if !slices.Equal(channelIDs(page.Channels), []int64{1003, 1004}) || page.Facets != nil || page.Matching != 6 {
 		t.Fatalf("page 2: %v facets %v", channelIDs(page.Channels), page.Facets)
 	}
+	// By source: the source, then the title of its group (none first), then the number.
+	bySource := search(model.LiveAdminChannelQuery{Sort: model.LiveSortSource})
+	if got := channelIDs(bySource.Channels); !slices.Equal(got, []int64{1005, 1001, 1002, 1003, 1004, 1100}) {
+		t.Errorf("by source %v", got)
+	}
+	// «-wort» leaves out what holds the word: «Mein Sport» (1003) is out.
+	if got := channelIDs(search(model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Q: "sport -mein"}}).Channels); !slices.Equal(got, []int64{1001, 1002}) {
+		t.Errorf("sport -mein: %v", got)
+	}
+	// An offset past the end: an empty page, the counts stay.
+	past := search(model.LiveAdminChannelQuery{Offset: 10, Limit: 5})
+	if len(past.Channels) != 0 || past.Matching != 6 {
+		t.Fatalf("past the end: %v matching %d", channelIDs(past.Channels), past.Matching)
+	}
+	// The logo filter: a logo not fetched yet is pending while the logo job will fetch it (on and
+	// listed), else none.
+	if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_channels SET logo_url_enc = 'x', logo_state = 'none' WHERE id IN (1002, 1004);
+		UPDATE live_channels SET enabled = 0 WHERE id = 1004`); err != nil {
+		t.Fatal(err)
+	}
+	logos := search(model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Logos: []string{model.LiveLogoPending}}})
+	if got := channelIDs(logos.Channels); !slices.Equal(got, []int64{1002}) || logos.Facets.Logos[model.LiveLogoNone] != 4 {
+		t.Fatalf("pending logos %v, facets %+v", got, logos.Facets.Logos)
+	}
+	// «Diese Sender zeigen»: the channels that came into the offer at or after a time.
+	if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_channels SET created_at = 5000 WHERE id = 1005`); err != nil {
+		t.Fatal(err)
+	}
+	since := search(model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{AddedSince: time.UnixMilli(5000)}})
+	if got := channelIDs(since.Channels); !slices.Equal(got, []int64{1005}) || since.Total != 6 {
+		t.Errorf("added since: %v total %d", got, since.Total)
+	}
 
 	many := make([]int64, model.LiveFilterValuesMax+1)
 	for i := range many {
@@ -109,6 +143,8 @@ func TestAdminChannelSearch(t *testing.T) {
 		"quality":     {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Qualities: []string{"8K"}}}, "filter/invalid_value"},
 		"sort":        {model.LiveAdminChannelQuery{Sort: "random"}, "sort/invalid_value"},
 		"negative":    {model.LiveAdminChannelQuery{Offset: -1}, "offset/invalid_value"},
+		"huge offset": {model.LiveAdminChannelQuery{Offset: math.MaxInt}, "offset/invalid_value"},
+		"long prefix": {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Prefixes: []string{"ABCDEFGHI"}}}, "filter/invalid_value"},
 		"large limit": {model.LiveAdminChannelQuery{Limit: 100000}, "limit/invalid_value"},
 	} {
 		if _, err := e.s.SearchAdminChannels(ctx, c.in); fieldCode(err) != c.want {
@@ -124,7 +160,7 @@ func TestBulkBySelectionExcept(t *testing.T) {
 	e := listFixture(t)
 	ctx := t.Context()
 	off := false
-	sel := &model.LiveChannelSelection{Filter: model.LiveAdminChannelFilter{Prefixes: []string{"CH"}}, ExceptIDs: []int64{1002}}
+	sel := &model.LiveChannelSelection{Filter: model.LiveAdminChannelFilter{Prefixes: []string{"CH"}}, ExceptIDs: []int64{1002}, Expected: 2}
 	dry, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: sel, Enabled: &off, DryRun: true})
 	if err != nil || dry.Updated != 2 || dry.Watching == nil {
 		t.Fatalf("dry run: %+v %v", dry, err)
@@ -354,5 +390,290 @@ func TestDeleteGroupKeepsNameForRecreation(t *testing.T) {
 	}
 	if _, err := e.s.DeleteGroups(ctx, nil, true); fieldCode(err) != "ids/invalid_value" {
 		t.Fatalf("no ids: %v", err)
+	}
+}
+
+// meanwhileWrite runs a statement right before the next write transaction of the service begins, as
+// if another request had committed between the read of a request and its write.
+func meanwhileWrite(t *testing.T, e *env, query string, args ...any) {
+	t.Helper()
+	e.s.txBegin = func() {
+		e.s.txBegin = nil
+		if _, err := e.db.Write.Exec(query, args...); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// TestBulkSelectionChanged: a bulk change by selection resolves the selection again inside its
+// write; a channel that came in between the count of the dialog and the write answers
+// ErrLiveSelectionChanged and nothing changes; the matching count goes through; a dry run ignores
+// the count.
+func TestBulkSelectionChanged(t *testing.T) {
+	e := listFixture(t)
+	ctx := t.Context()
+	off := false
+	sel := &model.LiveChannelSelection{Filter: model.LiveAdminChannelFilter{Prefixes: []string{"CH"}}, Expected: 3}
+	enabled := func() string {
+		t.Helper()
+		return sqlText(t, e, `SELECT group_concat(enabled, '') FROM (SELECT enabled FROM live_channels WHERE id IN (1001, 1002, 1003, 1006) ORDER BY id)`)
+	}
+	// Entry 103 («CH: …», prefix CH) comes into the offer as channel 1006 between count and write.
+	meanwhileWrite(t, e, `INSERT INTO live_channels (id, source_id, entry_id, source_key, name, number, stream_url_enc, created_at)
+		SELECT 1006, 1, id, source_key, name, 40, stream_url_enc, 1 FROM live_source_entries WHERE id = 103`)
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: sel, Enabled: &off}); !errors.Is(err, model.ErrLiveSelectionChanged) {
+		t.Fatalf("a channel added meanwhile: %v, want ErrLiveSelectionChanged", err)
+	}
+	if got := enabled(); got != "1111" {
+		t.Fatalf("changed although refused: %s", got)
+	}
+	// The other changes check inside their write too.
+	state := func() string {
+		t.Helper()
+		return sqlText(t, e, `SELECT group_concat(id || ':' || number || ':' || epg_mode, ' ') || ' groups ' || (SELECT count(*) FROM live_groups)
+			FROM (SELECT * FROM live_channels ORDER BY id)`)
+	}
+	before := state()
+	from, name := 50, "Neu"
+	for label, in := range map[string]model.LiveChannelsInput{
+		"number":  {Selection: sel, NumberFrom: &from},
+		"group":   {Selection: sel, AddGroupName: &name},
+		"epg":     {Selection: sel, Epg: &model.LiveChannelsEpg{Mode: model.LiveEpgBulkNone}},
+		"takeOut": {Selection: sel, TakeOut: true},
+	} {
+		if _, err := e.s.UpdateChannels(ctx, in); !errors.Is(err, model.ErrLiveSelectionChanged) {
+			t.Errorf("%s with a stale count: %v", label, err)
+		}
+	}
+	if got := state(); got != before {
+		t.Fatalf("a refused change stored: %s, before %s", got, before)
+	}
+	// A dry run answers with what it finds, whatever the count (the write that added 1006 reloads).
+	if err := e.s.reload(ctx); err != nil {
+		t.Fatal(err)
+	}
+	dry, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: &model.LiveChannelSelection{Filter: sel.Filter}, Enabled: &off, DryRun: true})
+	if err != nil || dry.Updated != 4 {
+		t.Fatalf("dry run: %+v %v", dry, err)
+	}
+	sel.Expected = 4
+	res, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: sel, Enabled: &off})
+	if err != nil || res.Updated != 4 {
+		t.Fatalf("matching count: %+v %v", res, err)
+	}
+	if got := enabled(); got != "0000" {
+		t.Fatalf("enabled after the change: %s", got)
+	}
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: &model.LiveChannelSelection{Expected: -1}, Enabled: &off}); fieldCode(err) != "selection/invalid_value" {
+		t.Fatalf("a negative count: %v", err)
+	}
+}
+
+// TestBulkBySelectionChanges: the changes of plan 20.3.9 through UpdateChannels by selection: taking
+// out (single addresses skipped and counted, a group from the source that becomes empty dropped),
+// keeping warm, out of a group, numbering.
+func TestBulkBySelectionChanges(t *testing.T) {
+	e := listFixture(t)
+	ctx := t.Context()
+	by := func(f model.LiveAdminChannelFilter, n int) *model.LiveChannelSelection {
+		return &model.LiveChannelSelection{Filter: f, Expected: n}
+	}
+
+	// «Kino» (from the source) holds only 1004; 1100 is a single address in no group.
+	out, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: by(model.LiveAdminChannelFilter{GroupIDs: []int64{21, 0}}, 2), TakeOut: true})
+	if err != nil || out.Updated != 1 || out.Skipped != 1 || !slices.Equal(out.GroupsDropped, []string{"Kino"}) {
+		t.Fatalf("take out by selection: %+v %v", out, err)
+	}
+	if got := sqlText(t, e, `SELECT count(*) FROM live_channels WHERE id IN (1004, 1100)`); got != "1" {
+		t.Fatalf("channels left of 1004 and 1100: %s", got)
+	}
+
+	// Keeping warm: 1003 is kept warm; with three slots one more may be.
+	if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_sources SET slots = 3 WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.reload(ctx); err != nil {
+		t.Fatal(err)
+	}
+	on := true
+	warm, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: by(model.LiveAdminChannelFilter{Q: "sport 1"}, 1), KeepWarm: &on})
+	if err != nil || warm.Updated != 1 || !e.s.channelOf(1001).keepWarm {
+		t.Fatalf("keep warm by selection: %+v %v", warm, err)
+	}
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: by(model.LiveAdminChannelFilter{Q: "sport 2"}, 1), KeepWarm: &on}); fieldCode(err) != "keepWarm/keep_warm_exceeds_slots" {
+		t.Fatalf("a third kept warm of three slots: %v", err)
+	}
+
+	// Out of a group: the dry run says what the write does.
+	sportAlpin := int64(10)
+	sel := by(model.LiveAdminChannelFilter{Prefixes: []string{"CH"}}, 2)
+	sel.ExceptIDs = []int64{1003}
+	dry, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: sel, RemoveGroupID: &sportAlpin, DryRun: true})
+	if err != nil || dry.Updated != 2 {
+		t.Fatalf("out of a group, dry: %+v %v", dry, err)
+	}
+	gone, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: sel, RemoveGroupID: &sportAlpin})
+	if err != nil || gone.Updated != 2 || !slices.Equal(groupOrder(t, e, sportAlpin), []int64{1003}) {
+		t.Fatalf("out of a group: %+v %v, left %v", gone, err, groupOrder(t, e, sportAlpin))
+	}
+
+	// Numbering: the CH channels from 100 in the order of their numbers.
+	from := 100
+	num, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{Selection: by(model.LiveAdminChannelFilter{Prefixes: []string{"CH"}}, 3), NumberFrom: &from})
+	if err != nil || num.Updated != 3 || num.Numbers == nil || num.Numbers.Last == nil || num.Numbers.Last.Number != 102 {
+		t.Fatalf("numbering by selection: %+v %v", num, err)
+	}
+	if got := sqlText(t, e, `SELECT group_concat(number, ',') FROM (SELECT number FROM live_channels WHERE id IN (1001, 1002, 1003) ORDER BY id)`); got != "100,101,102" {
+		t.Fatalf("numbers: %s", got)
+	}
+}
+
+// TestBulkGroupDryRunCounts: the dry run of a change into a group (by id or by name) and out of one
+// counts what the write changes: only channels not in the group yet, or only those in it.
+func TestBulkGroupDryRunCounts(t *testing.T) {
+	e := listFixture(t)
+	ctx := t.Context()
+	ids := []int64{1001, 1004, 1005, 9999} // 1001 is in «Sport Alpin» (10) already
+	g := int64(10)
+	name := "sport alpin"
+	for label, in := range map[string]model.LiveChannelsInput{
+		"addGroupId":   {IDs: ids, AddGroupID: &g},
+		"addGroupName": {IDs: ids, AddGroupName: &name},
+	} {
+		t.Run(label, func(t *testing.T) {
+			e := listFixture(t)
+			dryIn := in
+			dryIn.DryRun = true
+			dry, err := e.s.UpdateChannels(t.Context(), dryIn)
+			if err != nil {
+				t.Fatal(err)
+			}
+			res, err := e.s.UpdateChannels(t.Context(), in)
+			if err != nil || dry.Updated != 2 || res.Updated != dry.Updated {
+				t.Fatalf("dry run %d, write %+v %v; want 2 both", dry.Updated, res, err)
+			}
+		})
+	}
+	dry, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: ids, RemoveGroupID: &g, DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: ids, RemoveGroupID: &g})
+	if err != nil || dry.Updated != 1 || res.Updated != 1 {
+		t.Fatalf("out of a group: dry run %d, write %+v %v; want 1 both", dry.Updated, res, err)
+	}
+}
+
+// TestBulkKeepWarmCheckedInsideTheWrite: keeping warm is checked again inside the write against the
+// database: a channel kept warm meanwhile (the catalog not reloaded yet) counts.
+func TestBulkKeepWarmCheckedInsideTheWrite(t *testing.T) {
+	e := listFixture(t)
+	ctx := t.Context()
+	if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_sources SET slots = 3 WHERE id = 1`); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.reload(ctx); err != nil {
+		t.Fatal(err)
+	}
+	on := true
+	meanwhileWrite(t, e, `UPDATE live_channels SET keep_warm = 1 WHERE id = 1002`) // 1003 is kept warm already
+	if _, err := e.s.UpdateChannels(ctx, model.LiveChannelsInput{IDs: []int64{1001}, KeepWarm: &on}); fieldCode(err) != "keepWarm/keep_warm_exceeds_slots" {
+		t.Fatalf("a third kept warm meanwhile: %v", err)
+	}
+	if got := sqlText(t, e, `SELECT keep_warm FROM live_channels WHERE id = 1001`); got != "0" {
+		t.Fatalf("1001 kept warm although refused: %s", got)
+	}
+}
+
+// TestNamesCollateAndFold: names sort by collation («Öko 1» before «XKT», not after it as bytes
+// would), and a name stored decomposed (NFD) is found by a word typed composed (NFC).
+func TestNamesCollateAndFold(t *testing.T) {
+	e := listFixture(t)
+	ctx := t.Context()
+	for id, own := range map[int64]string{1001: "XKT", 1002: "Öko 1", 1004: "Münster TV"} {
+		if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_channels SET own_name = ? WHERE id = ?`, own, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	byName, err := e.s.SearchAdminChannels(ctx, model.LiveAdminChannelQuery{Sort: model.LiveSortName})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Einzeln, Lokal TV, Mein Sport, Münster TV, Öko 1, XKT.
+	if got := channelIDs(byName.Channels); !slices.Equal(got, []int64{1100, 1005, 1003, 1004, 1002, 1001}) {
+		t.Errorf("by name %v", got)
+	}
+	found, err := e.s.SearchAdminChannels(ctx, model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Q: "MÜNSTER"}})
+	if err != nil || !slices.Equal(channelIDs(found.Channels), []int64{1004}) {
+		t.Fatalf("NFD name by an NFC word: %v %v", channelIDs(found.Channels), err)
+	}
+}
+
+// TestGuideTilesAddUpToTheFacet: the counters of the programme data count the channels of the page
+// «Sender», missing ones too, as its filter «Programmdaten» does.
+func TestGuideTilesAddUpToTheFacet(t *testing.T) {
+	e := listFixture(t)
+	ctx := t.Context()
+	if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_channels SET missing_since = ? WHERE id = 1002`, time.Now().UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	e.s.dropSuggestions(nil, map[int64][]epg.Candidate{1004: {{SourceID: 2, EpgID: "kino.example", Name: "Kino", Score: 0.8}}})
+	if err := e.s.reload(ctx); err != nil {
+		t.Fatal(err)
+	}
+	ov, err := e.s.ListEpg(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := e.s.SearchAdminChannels(ctx, model.LiveAdminChannelQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, c := page.Facets.Guide, ov.Counts
+	tiles := map[string]int{model.LiveWayByID: c.ByID, model.LiveWayByName: c.ByName, model.LiveWayManual: c.Manual, model.LiveWayStale: c.Stale,
+		model.LiveWaySuggested: c.Suggested, model.LiveWayLoading: c.Loading, model.LiveWayNone: c.None}
+	sum := 0
+	for way, n := range tiles {
+		sum += n
+		if g[way] != n {
+			t.Errorf("%s: tile %d, facet %d", way, n, g[way])
+		}
+	}
+	if sum != page.Total || c.Manual != 1 || c.Suggested != 1 {
+		t.Fatalf("tiles %+v add up to %d of %d channels", c, sum, page.Total)
+	}
+}
+
+// TestDeleteHiddenGroupsBecomeVisible: deleting hidden groups counts the channels switched on whose
+// every group is hidden and deleted (in the dry run and in the result): they become visible.
+func TestDeleteHiddenGroupsBecomeVisible(t *testing.T) {
+	e := listFixture(t)
+	ctx := t.Context()
+	if _, err := e.s.UpdateGroups(ctx, []int64{10, 21}, true); err != nil {
+		t.Fatal(err)
+	}
+	// 1001 to 1003 are only in «Sport Alpin» (hidden), 1002 switched off; 1004 is also in «Favoriten».
+	if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_channels SET enabled = 0 WHERE id = 1002`); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.reload(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if e.s.channelOf(1001).enabled {
+		t.Fatal("a channel only in hidden groups is on")
+	}
+	dry, err := e.s.DeleteGroups(ctx, []int64{10, 21}, true)
+	if err != nil || dry.BecomeVisible != 2 {
+		t.Fatalf("dry run %+v %v, want 2 becoming visible", dry, err)
+	}
+	if shown, err := e.s.DeleteGroups(ctx, []int64{20}, true); err != nil || shown.BecomeVisible != 0 {
+		t.Fatalf("a group that is not hidden: %+v %v", shown, err)
+	}
+	res, err := e.s.DeleteGroups(ctx, []int64{10, 21}, false)
+	if err != nil || res.BecomeVisible != 2 {
+		t.Fatalf("delete %+v %v", res, err)
+	}
+	if !e.s.channelOf(1001).enabled || !e.s.channelOf(1003).enabled || e.s.channelOf(1002).enabled {
+		t.Fatal("after the deletion 1001 and 1003 are on, 1002 stays off")
 	}
 }
