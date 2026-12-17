@@ -221,9 +221,9 @@ function server(extra: Routes = {}) {
   return { routes, bump: () => (version += 1) };
 }
 
-async function openList(routes: Routes) {
+async function openList(routes: Routes, path = '/admin/tv/sources/4') {
   const api = mockApi(routes);
-  renderApp('/admin/tv/sources/4');
+  renderApp(path);
   const user = userEvent.setup();
   expect(
     await screen.findByRole('heading', { level: 2, name: 'Senderliste von «Kabel»' }),
@@ -234,14 +234,45 @@ async function openList(routes: Routes) {
 const applies = (calls: { method: string; path: string; body: unknown }[]) =>
   calls.filter((call) => call.path === '/admin/live/sources/4/list/apply');
 
+/** The filters the entries were read with (the preview of the channels, not of the summary). */
+const entryFilters = (calls: { path: string; body: unknown }[]) =>
+  calls
+    .filter((call) => call.path === '/admin/live/sources/4/list/preview')
+    .map((call) => call.body as { filter?: object; limit?: number })
+    .filter((body) => body.limit !== 1)
+    .map((body) => body.filter);
+
 describe('the channel list of a source', () => {
+  it('starts with the channel search across all groups from the address', async () => {
+    const { calls } = await openList(server().routes, '/admin/tv/sources/4?q=kino');
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Alle Sender der Quelle' }),
+    ).toBeVisible();
+    expect(screen.getByRole('searchbox', { name: /In der ganzen Senderliste suchen/ })).toHaveValue(
+      'kino',
+    );
+    expect(screen.getByRole('button', { name: 'Suche «kino» entfernen' })).toBeVisible();
+    await waitFor(() => expect(entryFilters(calls)).toContainEqual({ q: 'kino' }));
+  });
+
+  it('starts with the filter «Neu» from the address («Neue zeigen»)', async () => {
+    const { calls } = await openList(server().routes, '/admin/tv/sources/4?new=true');
+    expect(
+      await screen.findByRole('heading', { level: 3, name: 'Alle Sender der Quelle' }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Filter Neu: Ja, seit einem Abgleich entfernen' }),
+    ).toBeVisible();
+    await waitFor(() => expect(entryFilters(calls)).toContainEqual({ new: [true] }));
+  });
+
   it('chooses a group, shows the draft, and takes it with the group of the viewers', async () => {
     const { routes } = server({
       'POST /admin/live/sources/4/list/apply': () =>
         json({ added: 3, removed: 0, groupsCreated: 1, groupsDropped: 0, listVersion: 4 }),
     });
     const { user, calls } = await openList(routes);
-    const crumb = screen.getByRole('list', { name: 'Pfad' });
+    const crumb = screen.getByRole('list', { name: 'Pfad in Fernsehen' });
     expect(within(crumb).getByRole('link', { name: 'Quellen' })).toHaveAttribute(
       'href',
       '/admin/tv?tab=quellen',
@@ -313,7 +344,10 @@ describe('the channel list of a source', () => {
     });
     expect(within(dialog).getByText('1 Sender fällt aus dem Angebot')).toBeVisible();
     expect(within(dialog).getByText('Gerade geschaut')).toBeVisible();
-    expect(within(dialog).getByText(/^Anna schaut gerade «Sender 5»/)).toBeVisible();
+    // The contract names no number of the watched channel: the sentence goes without one.
+    expect(
+      within(dialog).getByText('Anna schaut gerade «Sender 5». Das Bild stoppt innert Sekunden.'),
+    ).toBeVisible();
     expect(within(dialog).getByText('Die Nummer 7 wird frei.')).toBeVisible();
     expect(within(dialog).getByText('Von dieser Quelle bleibt nichts im Angebot')).toBeVisible();
     const confirm = within(dialog).getByRole('button', { name: '1 Sender aus dem Angebot nehmen' });

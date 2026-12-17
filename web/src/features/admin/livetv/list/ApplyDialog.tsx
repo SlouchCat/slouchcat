@@ -13,7 +13,7 @@ import {
   type LiveListSummary,
 } from '../queries';
 import { applyLabel, targetValue, valueTarget } from './draft';
-import { listChanged, listErrorText } from './listErrors';
+import { listChanged, listErrorText } from '../listErrors';
 import { RemovalFacts } from './RemovalFacts';
 import styles from './SourceList.module.css';
 import { listKey } from './useListDraft';

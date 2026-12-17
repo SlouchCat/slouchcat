@@ -134,6 +134,37 @@ describe('admin live TV (concept 31 package 1)', () => {
     expect(within(first).getByText('1 von 1 belegt')).toBeVisible();
   });
 
+  it('opens the channel list with the filter «Neu» from the result of a sync', async () => {
+    const list: LiveSource = {
+      ...sources[0]!,
+      id: 7,
+      kind: 'list',
+      name: 'Kabel',
+      origin: 'https://list.example',
+      channelId: undefined,
+      channelCount: 40,
+      listVersion: 2,
+      syncReport: {
+        at: '2026-12-17T03:00:00Z',
+        scheduled: true,
+        newOther: { channels: 3, groups: ['DE: Kino'] },
+        newMarked: { channels: 4, groups: ['CH: Sport', 'CH: News'], moreGroups: 1 },
+      },
+    };
+    mockApi(routes({ 'GET /admin/live/sources': () => json({ sources: [list] }) }));
+    renderApp('/admin/tv?tab=quellen');
+    expect(await screen.findByRole('link', { name: 'Neue in Kabel zeigen' })).toHaveAttribute(
+      'href',
+      '/admin/tv/sources/7?new=true',
+    );
+    // Several partly marked groups: their number, never their titles as if they were one.
+    expect(
+      screen.getByText(
+        /: neue Sender in 3 teilweise gewählten Gruppen; 3 neue Sender in anderen Gruppen/,
+      ),
+    ).toBeVisible();
+  });
+
   it('names a list from a file by its kind, without an origin', async () => {
     mockApi(
       routes({

@@ -45,15 +45,17 @@ export function RemovalFacts({
         <section className={styles.fact} data-tone="danger">
           <h3 className={styles.factTitle}>{t('admin.tv.removal.watchingTitle')}</h3>
           <ul className={styles.plain}>
-            {facts.watching.map((viewer) => (
-              <li key={`${viewer.profileName}-${viewer.channelName}-${viewer.since}`}>
-                {t('admin.tv.removal.watching', {
-                  who: viewer.profileName,
-                  channel: viewer.channelName,
-                  number: numberOf(viewer.channelName) ?? '–',
-                })}
-              </li>
-            ))}
+            {facts.watching.map((viewer) => {
+              const number = numberOf(viewer.channelName);
+              const words = { who: viewer.profileName, channel: viewer.channelName };
+              return (
+                <li key={`${viewer.profileName}-${viewer.channelName}-${viewer.since}`}>
+                  {number === undefined
+                    ? t('admin.tv.removal.watchingNoNumber', words)
+                    : t('admin.tv.removal.watching', { ...words, number })}
+                </li>
+              );
+            })}
             {moreWatching > 0 && (
               <li>{t('admin.tv.removal.watchingMore', { count: moreWatching })}</li>
             )}

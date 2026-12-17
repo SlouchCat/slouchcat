@@ -113,8 +113,7 @@ export function GuideDialog({ target, sources, onClose, onDone }: GuideDialogPro
               }))}
               onChange={setPicked}
             />
-            {/* `guideDialog.searchHint` promises every channel; the server only searches those
-                without programme data (stale mappings stay): its sentence waits for a new key. */}
+            <Text tone="secondary">{t('admin.tv.channelList.guideDialog.searchHintNone')}</Text>
             {never && (
               <Notice tone="info" live={false}>
                 {t('admin.tv.channelList.guideDialog.neverLoaded', { name: source.name })}

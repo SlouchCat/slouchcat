@@ -122,11 +122,10 @@ export function RemovalFacts({ facts }: RemovalFactsProps) {
           <ul className={styles.factList}>
             {facts.watching.map((viewer) => (
               <li key={`${viewer.profileName}-${viewer.channelName}-${viewer.since}`}>
-                {t('admin.tv.removal.watching', {
+                {/* The contract names no number of the watched channel (LiveRemovalViewer). */}
+                {t('admin.tv.removal.watchingNoNumber', {
                   who: viewer.profileName,
                   channel: viewer.channelName,
-                  // The contract names no number of the watched channel (LiveRemovalViewer).
-                  number: '–',
                 })}
               </li>
             ))}

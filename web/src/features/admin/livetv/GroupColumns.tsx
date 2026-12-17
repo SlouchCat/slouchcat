@@ -323,7 +323,7 @@ export function GroupColumns({ groups, left, right, onChoose, onMessage }: Group
           <div className={styles.actions}>
             <span className={styles.problem}>
               {all.loaded < all.total
-                ? t('admin.tv.sourceList.groups.count', { shown: all.loaded, total: all.total })
+                ? t('admin.tv.window.loadedPart', { shown: all.loaded, total: all.total })
                 : t('admin.tv.window.loadedAll', { count: all.total })}
             </span>
             {all.loaded < all.total && (

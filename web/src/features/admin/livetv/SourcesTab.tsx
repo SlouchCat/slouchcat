@@ -519,7 +519,7 @@ export function SourcesTab({ titleRef, onEdit, onMessage }: SourcesTabProps) {
                   {hasNew(report) && (
                     <ButtonLink
                       size="sm"
-                      href={paths.adminTvSource(source.id)}
+                      href={paths.adminTvSource(source.id, { isNew: true })}
                       aria-label={t('admin.tv.syncReport.showNewLabel', { name: source.name })}
                     >
                       {t('admin.tv.syncReport.showNew')}

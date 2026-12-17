@@ -7,7 +7,7 @@ import { addListFile, adminChannels, minutesFromNow, removeSources } from './liv
 // source (build plan B.32: no real guide address): the channels come from a list file through
 // the API, the overview of the programme data and the mapping from page.route. ←/→ reach the tab
 // (and the address follows); the tiles show the server's counts and lead into «Sender» with
-// `?epg=`; the programme source with its last fetch shows what the server says; «Alle laden»
+// `?epg=` (Enter on one shows the list filtered, its chip included, and Back returns); the programme source with its last fetch shows what the server says; «Alle laden»
 // starts the loads, «Nochmals laden» of the row the load of that source (the row says it waits);
 // in the band of the suggestions (collapsed at first, Enter opens it) «Bestätigen» stores the
 // first candidate, «Anderer …» another one (Escape returns the focus), «Keine» no programme data;
@@ -166,8 +166,26 @@ test('confirm, choose another and refuse a programme suggestion by keyboard @key
     await expect(sources).toContainText('Zeitüberschreitung beim Laden');
     await expect(sources).toContainText('340');
 
+    // A tile leads into «Sender» inside the page: Enter on «Keine» shows the list with its filter
+    // as a chip, Back returns to «Programmdaten».
+    const noneTile = page.getByRole('link', { name: 'Keine: 33 Sender. In «Sender» zeigen' });
+    await resetFocus(page);
+    await tabTo(page, noneTile, 40);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/admin\/tv\?tab=sender&epg=none$/);
+    await expect(page.getByRole('tab', { name: 'Sender' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(
+      page.getByRole('button', { name: 'Filter Programmdaten: Keine entfernen' }),
+    ).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/admin\/tv\?tab=programmdaten$/);
+
     // «Alle laden» has the server load every source, one after the other.
-    await tabTo(page, page.getByRole('button', { name: 'Alle laden' }), 20);
+    await resetFocus(page);
+    await tabTo(page, page.getByRole('button', { name: 'Alle laden' }), 40);
     await page.keyboard.press('Enter');
     await expect(page.getByText('Alle Programmquellen werden nacheinander geladen.')).toBeVisible();
     expect(refreshed).toBe(1);
