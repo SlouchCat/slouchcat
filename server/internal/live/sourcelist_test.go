@@ -182,9 +182,10 @@ func TestListStepsDraft(t *testing.T) {
 		newlyChosen  []int64
 		noLongerUsed []int64
 	}{
-		// all: chosen, every entry marked except the missing one, which becomes an exception.
+		// all: chosen, every entry marked except the missing one, which cannot be marked and is no
+		// exception either.
 		{"group all", []model.LiveListStep{mode(2, model.LiveGroupModeAll)},
-			map[int64]string{201: "in", 202: "in", 203: "excepted"}, 1, 0, []int64{2}, nil},
+			map[int64]string{201: "in", 202: "in", 203: "out"}, 1, 0, []int64{2}, nil},
 		// marked: not chosen, the marks stay; the exception is simply not marked.
 		{"group marked", []model.LiveListStep{mode(1, model.LiveGroupModeMarked)},
 			map[int64]string{101: "in", 103: "out", 104: "in"}, 0, 0, nil, []int64{1}},
@@ -230,6 +231,16 @@ func TestListStepsDraft(t *testing.T) {
 				t.Errorf("chosen anew %v, no longer %v", refs(s.NewlyChosen), refs(s.NoLongerChosen))
 			}
 		})
+	}
+
+	// The missing entry of group 2 is no exception in the count of the group either.
+	g, err := e.s.ListSourceGroups(t.Context(), 1, model.LiveListGroupQuery{Steps: []model.LiveListStep{mode(2, model.LiveGroupModeAll)},
+		Filter: model.LiveListGroupFilter{Prefixes: []string{"DE"}}})
+	if err != nil || g.Groups[0].Exceptions != 0 || g.Groups[0].Marked != 2 {
+		t.Fatalf("group 2 all: %+v %v", g.Groups, err)
+	}
+	if s := preview(t, e, model.LiveListQuery{Steps: []model.LiveListStep{mode(2, model.LiveGroupModeAll)}}).Summary; s.Groups[0].Exceptions != 0 {
+		t.Fatalf("summary of group 2: %+v", s.Groups)
 	}
 
 	// The stored state is unchanged by every preview.

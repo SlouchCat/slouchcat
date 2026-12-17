@@ -296,12 +296,13 @@ func (d *draft) groupMode(g int, mode string) {
 	}
 }
 
-// markOf returns the mark of an entry (model.LiveMark*).
+// markOf returns the mark of an entry (model.LiveMark*); an entry that cannot be marked is never an
+// exception.
 func (d *draft) markOf(i int) string {
 	switch {
 	case d.marked[i]:
 		return model.LiveMarkIn
-	case d.chosen[d.st.entries[i].group]:
+	case d.chosen[d.st.entries[i].group] && d.markable(i):
 		return model.LiveMarkExcepted
 	}
 	return model.LiveMarkOut
@@ -313,15 +314,19 @@ func (d *draft) changed(i int) bool {
 	return d.marked[i] != e.has(entOffered) || d.chosen[e.group] != d.st.groups[e.group].chosen
 }
 
-// groupCount is the state of one group in a draft.
-type groupCount struct{ marked, isNew int }
+// groupCount is the state of one group in a draft; exceptions counts the entries of a chosen group
+// that could be marked and are not.
+type groupCount struct{ marked, isNew, exceptions int }
 
 func (d *draft) groupCounts() []groupCount {
 	out := make([]groupCount, len(d.st.groups))
 	for i := range d.st.entries {
 		g := d.st.entries[i].group
-		if d.marked[i] {
+		switch {
+		case d.marked[i]:
 			out[g].marked++
+		case d.chosen[g] && d.markable(i):
+			out[g].exceptions++
 		}
 		if d.st.entries[i].has(entNew) {
 			out[g].isNew++
@@ -768,10 +773,8 @@ func (s *Service) ListSourceGroups(ctx context.Context, sourceID int64, in model
 		c := counts[g]
 		n := grp.end - grp.first
 		lg := model.LiveListGroup{ID: grp.id, Title: grp.title, Prefix: grp.prefix, Entries: n, Marked: c.marked, New: c.isNew,
-			IsNew: grp.isNew, Mode: d.modeOf(g, c), Changed: d.chosen[g] != grp.chosen, Suggestion: grp.suggestion(byName, names)}
-		if d.chosen[g] {
-			lg.Exceptions = n - c.marked
-		}
+			IsNew: grp.isNew, Mode: d.modeOf(g, c), Changed: d.chosen[g] != grp.chosen, Suggestion: grp.suggestion(byName, names),
+			Exceptions: c.exceptions}
 		for i := grp.first; i < grp.end && !lg.Changed; i++ {
 			lg.Changed = d.marked[i] != st.entries[i].has(entOffered)
 		}
@@ -897,7 +900,7 @@ func (s *Service) summary(ctx context.Context, d *draft, from int) (*model.LiveL
 			if sum.GroupsCount++; len(sum.Groups) < previewGroupsMax {
 				n := grp.end - grp.first
 				sum.Groups = append(sum.Groups, model.LiveListApplyGroup{ID: grp.id, Title: grp.title, Entries: n,
-					Marked: counts[g].marked, Exceptions: n - counts[g].marked, Added: added, Suggestion: grp.suggestion(byName, names)})
+					Marked: counts[g].marked, Exceptions: counts[g].exceptions, Added: added, Suggestion: grp.suggestion(byName, names)})
 			}
 		}
 	}
