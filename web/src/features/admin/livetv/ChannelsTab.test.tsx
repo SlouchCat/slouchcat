@@ -97,6 +97,15 @@ const searchWithin =
     )(call);
   };
 
+/**
+ * The offer of the tests of «all hits»: more than page 0 holds (LIVE_CHANNELS_PAGE, 100), so not
+ * every hit is loaded. jsdom measures every row 0 px tall, so the virtual table draws a window up
+ * to the last place; with 190 it holds 22 loaded rows (places 78 to 99), with 150 it held 42, and
+ * their controls were drawn again on every click and key (the tests ran out of time on the CI
+ * runner).
+ */
+const MANY = 190;
+
 /** Page 0 of a search answers; the other pages stay on their way. */
 const firstPageOnly = (answer: (call: Call) => Response) => (call: Call) =>
   (call.body as { offset?: number }).offset ? new Promise<Response>(() => {}) : answer(call);
@@ -335,10 +344,10 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
   });
 
   it('keeps «all hits» through a narrowing filter, with its exceptions and the right count', async () => {
-    const many = Array.from({ length: 150 }, (_, i) =>
+    const many = Array.from({ length: MANY }, (_, i) =>
       channel({
         id: 100 + i,
-        name: `Kanal ${i}${i % 10 === 0 ? ' HD' : ''}`,
+        name: `Kanal ${i}${i % 10 === 8 ? ' HD' : ''}`,
         sourceName: `Kanal ${i}`,
         number: i + 1,
       }),
@@ -349,37 +358,37 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
       routes({
         // Only page 0 arrives: not every hit is loaded, so the bar offers all hits.
         'POST /admin/live/channels/search': firstPageOnly(searchWithin(hitsOf)),
-        'PATCH /admin/live/channels': () => json({ updated: 14 }),
+        'PATCH /admin/live/channels': () => json({ updated: 18 }),
       }),
     );
     renderApp('/admin/tv?tab=sender');
     const user = userEvent.setup();
-    await screen.findByText('150 Sender');
+    await screen.findByText(`${MANY} Sender`);
     await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
-    await user.click(await screen.findByRole('button', { name: 'Alle 150 Treffer auswählen' }));
-    // Two taken out by hand: «Kanal 60 HD» (still a hit after the search) and «Kanal 61» (not).
-    await user.click(screen.getByRole('checkbox', { name: 'Kanal 60 HD auswählen' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Kanal 61 auswählen' }));
+    await user.click(await screen.findByRole('button', { name: `Alle ${MANY} Treffer auswählen` }));
+    // Two taken out by hand: «Kanal 98 HD» (still a hit after the search) and «Kanal 99» (not).
+    await user.click(screen.getByRole('checkbox', { name: 'Kanal 98 HD auswählen' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Kanal 99 auswählen' }));
     const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
-    expect(within(bar).getByText('148 ausgewählt')).toBeVisible();
+    expect(within(bar).getByText('188 ausgewählt')).toBeVisible();
     await user.type(screen.getByRole('searchbox', { name: /^Suchen/ }), 'hd');
-    // 15 hits without the one exception that is still a hit: 14; 148 - 14 fell out.
+    // 19 hits without the one exception that is still a hit: 18; 188 - 18 fell out.
     expect(
       await within(bar).findByText(
-        '134 ausgewählte Sender passen nicht zum neuen Filter und sind abgewählt; 14 bleiben ausgewählt.',
+        '170 ausgewählte Sender passen nicht zum neuen Filter und sind abgewählt; 18 bleiben ausgewählt.',
       ),
     ).toBeVisible();
-    expect(within(bar).getByText('14 ausgewählt')).toBeVisible();
+    expect(within(bar).getByText('18 ausgewählt')).toBeVisible();
     expect(within(bar).getByText('Alle Treffer dieses Filters, ohne 1 abgewählten.')).toBeVisible();
     await user.click(within(bar).getByRole('button', { name: 'Bereithalten' }));
-    await screen.findByText('14 Sender werden bereitgehalten.');
+    await screen.findByText('18 Sender werden bereitgehalten.');
     expect(patches(calls)).toEqual([
-      { selection: { filter: { q: 'hd' }, exceptIds: [160], expected: 14 }, keepWarm: true },
+      { selection: { filter: { q: 'hd' }, exceptIds: [198], expected: 18 }, keepWarm: true },
     ]);
   });
 
   it('lifts «all hits» when the filter widens, and says so', async () => {
-    const many = Array.from({ length: 150 }, (_, i) =>
+    const many = Array.from({ length: MANY }, (_, i) =>
       channel({ id: 100 + i, name: `Kanal ${i}`, sourceName: `Kanal ${i}`, number: i + 1 }),
     );
     const { calls } = mockApi(
@@ -387,11 +396,11 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
     renderApp('/admin/tv?tab=sender&q=kanal');
     const user = userEvent.setup();
-    await screen.findByText('150 Sender');
+    await screen.findByText(`${MANY} Sender`);
     await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
-    await user.click(await screen.findByRole('button', { name: 'Alle 150 Treffer auswählen' }));
+    await user.click(await screen.findByRole('button', { name: `Alle ${MANY} Treffer auswählen` }));
     // Said to screen readers once, not as a notice on top of the page.
-    expect(screen.getByText('Alle 150 Treffer sind ausgewählt.')).toBeInTheDocument();
+    expect(screen.getByText(`Alle ${MANY} Treffer sind ausgewählt.`)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Treffer sind ausgewählt/ })).toBeNull();
     // The search replaced: the old hits cannot be named any more.
     await user.click(screen.getByRole('button', { name: 'Suche «kanal» entfernen' }));
@@ -400,7 +409,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const said = await screen.findByText(line);
     expect(said).toHaveAttribute('role', 'status');
     expect(screen.queryByRole('region', { name: 'Aktionen für die Auswahl' })).toBeNull();
-    expect(screen.queryByText('Alle 150 Treffer sind ausgewählt.')).toBeNull();
+    expect(screen.queryByText(`Alle ${MANY} Treffer sind ausgewählt.`)).toBeNull();
     // «Schliessen» takes it away; so does the next choice.
     await user.click(screen.getByRole('button', { name: 'Schliessen' }));
     expect(screen.queryByText(line)).toBeNull();
@@ -411,12 +420,12 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
   });
 
   it('says the lifted «all hits» also when the new filter has no hits', async () => {
-    const many = Array.from({ length: 150 }, (_, i) =>
+    const many = Array.from({ length: MANY }, (_, i) =>
       channel({ id: 100 + i, name: `Kanal ${i}`, sourceName: `Kanal ${i}`, number: i + 1 }),
     );
     mockApi(
       routes({
-        // «zzz» matches none of the 150 in the offer.
+        // «zzz» matches none of the offer.
         'POST /admin/live/channels/search': firstPageOnly((call) =>
           (call.body as { filter?: LiveAdminChannelFilter }).filter?.q === 'zzz'
             ? json({ total: many.length, matching: 0, channels: [] })
@@ -426,7 +435,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
     renderApp('/admin/tv?tab=sender&q=kanal');
     const user = userEvent.setup();
-    await screen.findByText('150 Sender');
+    await screen.findByText(`${MANY} Sender`);
     // The line's status stands outside the bar before anything is lifted.
     const lineStatus = () =>
       [...document.querySelectorAll('p[role="status"]')].find(
@@ -435,7 +444,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     const before = lineStatus();
     expect(before).toBeDefined();
     await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
-    await user.click(await screen.findByRole('button', { name: 'Alle 150 Treffer auswählen' }));
+    await user.click(await screen.findByRole('button', { name: `Alle ${MANY} Treffer auswählen` }));
     // Another search with no hits: the empty state, and the line is said in the same region.
     const search = screen.getByRole('searchbox', { name: /^Suchen/ });
     await user.tripleClick(search);
