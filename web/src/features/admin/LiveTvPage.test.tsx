@@ -123,7 +123,8 @@ describe('admin live TV (concept 31 package 1)', () => {
         .map((cell) => cell.textContent),
     ).toEqual([
       'Streamhttp://tv.example:8080',
-      '1',
+      '1 Sender',
+      '–',
       '0 von 1 belegt',
       'GestörtAnmeldung abgelehnt',
       'BearbeitenEntfernen',
@@ -157,9 +158,14 @@ describe('admin live TV (concept 31 package 1)', () => {
     renderApp('/admin/tv?tab=quellen');
     const table = await screen.findByRole('table', { name: 'Quellen' });
     const row = within(table).getByRole('rowheader', { name: 'Meine Liste' }).closest('tr')!;
-    expect(within(row).getByText('Senderliste')).toBeVisible();
+    // The kind, and «Senderliste» leads into the channel list of the source (package 14.5).
+    expect(within(row).getAllByText('Senderliste')).toHaveLength(2);
+    expect(within(row).getByRole('link', { name: 'Senderliste von Meine Liste' })).toHaveAttribute(
+      'href',
+      '/admin/tv/sources/5',
+    );
     expect(within(row).getByText('Aus einer Datei')).toBeVisible();
-    expect(within(row).getByText('248')).toBeVisible();
+    expect(within(row).getByText('248 Sender')).toBeVisible();
   });
 
   it('keeps the tab in the address: «Sender» lists every channel by number', async () => {
@@ -845,15 +851,18 @@ describe('admin live TV (concept 31 package 1)', () => {
     await user.clear(address);
     await user.type(address, 'https://stream.example/live.ts');
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
+    // The dialog ends in the step «ist hinzugefügt»; «Schliessen» says it on the page.
+    const done = await screen.findByRole('dialog', { name: '«Neu» ist hinzugefügt' });
+    await user.click(within(done).getByRole('button', { name: 'Schliessen' }));
     expect(await screen.findByText('Neu ist hinzugefügt.')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // A single address takes no choice of what comes in.
     expect(
       calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources').at(-1)
         ?.body,
     ).toEqual({
       name: 'Neu',
       address: 'https://stream.example/live.ts',
-      take: 'all', // ignored for a single address (package 14.4)
     });
   });
 
@@ -914,7 +923,7 @@ describe('admin live TV (concept 31 package 1)', () => {
       calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources'),
     ).toHaveLength(1);
     answer(json({ ...sources[0], id: 3, name: 'Eins', state: 'idle' }, 201));
-    expect(await screen.findByText('Eins ist hinzugefügt.')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: '«Eins» ist hinzugefügt' })).toBeVisible();
     expect(
       calls.filter((call) => call.method === 'POST' && call.path === '/admin/live/sources'),
     ).toHaveLength(1);

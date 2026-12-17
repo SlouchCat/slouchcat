@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { fieldMessage, formErrors } from '@/api/errors';
 import { isApiError } from '@/api/client';
+import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
 import { Notice, SelectField, Text } from '@/ui';
 import {
   afterRender,
   AriaButton,
-  CheckboxGroup,
   DisclosureGroup,
   Form,
   FormDialog,
@@ -16,7 +17,9 @@ import {
   TextField,
 } from '@/ui/aria';
 import { proposalsOf } from './GrantDecisions';
+import { FirstChannel } from './FirstChannel';
 import { GrantStep } from './GrantDialog';
+import { Choices } from './list/Choices';
 import styles from './LiveTv.module.css';
 import {
   createLiveSource,
@@ -50,6 +53,12 @@ export const hasLogin = (address: string): boolean =>
 
 /** The upload frame of a list: 50 MB after unpacking plus 1 MB (B.19); larger never fits. */
 const MAX_FILE_BYTES = 51 * 1024 * 1024;
+
+/**
+ * From this many channels «Auswählen …» is preselected (concept 31 package 14, the owner's
+ * decision); below it «Alles übernehmen».
+ */
+export const TAKE_CHOOSE_FROM = 200;
 
 /** The lock time a source may have (contract 1.59.0); its slots are in `slots.ts`. */
 const LOCK_MAX = 30;
@@ -114,8 +123,10 @@ const isFileList = (source: LiveSource) => source.kind === 'list' && source.orig
  * «Quelle hinzufügen» and «Quelle bearbeiten» (concept 31, 9.1, 9.3 and 11.6): a name, and an
  * address or a file. The address is checked by itself once typing pauses (an address with a login
  * once the focus leaves its field, hasLogin), and one sentence under it says what it is (a stream,
- * a list with its channels and groups) or why it cannot become a source; a list's groups can be
- * left out before it comes in. «Empfangsplätze» (collapsed) holds
+ * a list with its channels and groups) or why it cannot become a source. A list, a file or a
+ * login then asks «Alles übernehmen» or «Auswählen …» (preselected from TAKE_CHOOSE_FROM channels);
+ * «Auswählen …» leads into the channel list of the new source, «Alles übernehmen» ends in the step
+ * «ist hinzugefügt» with «Ersten Sender abspielen» (FirstChannel). «Empfangsplätze» (collapsed) holds
  * the slots, the lock time and «teilt Plätze mit» (5.6). The address is never shown again:
  * editing leaves it empty, and an empty field keeps the stored one. A list from a file gets a new
  * version from its row in «Quellen». A new source that needs network grants (8.4) is stored by
@@ -155,7 +166,9 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   // Another server than the stored one needs the password again (the server keeps it only for
   // the same origin and answers 422 on xtream.password otherwise).
   const otherServer = isXtream && !sameOrigin(server, loginServer);
-  const [leftOut, setLeftOut] = useState<readonly string[]>([]);
+  // «Alles übernehmen» / «Auswählen …» of a new list or login; null keeps the preselection.
+  const [takeChoice, setTakeChoice] = useState<'all' | 'choose' | null>(null);
+  const [takeMissing, setTakeMissing] = useState(false);
   const [slots, setSlots] = useState(source ? String(source.slots) : '');
   const [lock, setLock] = useState(source ? String(source.lockSeconds) : '');
   const [shares, setShares] = useState(
@@ -168,6 +181,9 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const queryClient = useQueryClient();
   // The new source while its network proposals wait for a decision.
   const [created, setCreated] = useState<LiveSource | null>(null);
+  // The new source taken whole: the step «ist hinzugefügt» with «Ersten Sender abspielen».
+  const [done, setDone] = useState<LiveSource | null>(null);
+  const router = useRouter();
   const introRef = useRef<HTMLParagraphElement>(null);
   // Ends the focus waits with the component, so no timer outlives it.
   const unmounted = useRef<AbortController | null>(null);
@@ -227,15 +243,27 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   }, [file, leftNow, typed, withLogin, xtreamMode]);
   const current = !file && probe?.address === typed ? probe : null;
   const recognised = current?.state === 'done' ? current.result : undefined;
-  const groups = recognised?.kind === 'list' ? (recognised.groups ?? []) : [];
+  // What the source holds decides the take choice: a list or a login offers it. The check counts
+  // the channels of an address; a file or the three login fields have no count before «Hinzufügen»,
+  // so nothing is preselected there and the reader chooses.
+  const offersTake =
+    !source &&
+    (Boolean(file) ||
+      xtreamMode ||
+      Boolean(found) ||
+      recognised?.kind === 'list' ||
+      recognised?.kind === 'xtream');
+  const count = recognised?.kind === 'list' ? recognised.channels : undefined;
+  const preset = count === undefined ? null : count >= TAKE_CHOOSE_FROM ? 'choose' : 'all';
+  const take = offersTake ? (takeChoice ?? preset) : null;
   const atHome = onlyAtHome ?? recognised?.kind === 'multicast';
 
   const save = useMutation({
     mutationFn: (): Promise<LiveSource> => {
       const trimmedName = name.trim();
-      // A list is taken whole («Alles übernehmen»); the groups are chosen in the channel list of the
-      // source since package 14.4.
-      if (!source && file) return createLiveSourceFile(trimmedName, file, 'all');
+      // «Alles übernehmen» or «Auswählen …»: the groups are chosen in the channel list of the source
+      // (package 14.4); the form asks before a list comes in.
+      if (!source && file) return createLiveSourceFile(trimmedName, file, take ?? 'choose');
       if (!source) {
         const body: LiveSourceCreate = { name: trimmedName };
         if (xtreamMode) body.xtream = { server: server.trim(), username, password };
@@ -243,10 +271,9 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
           body.address = found.address;
           body.asXtream = true;
         } else body.address = typed;
-        // Groups left out mean «Auswählen …»: nothing is taken until the channel list of the source
-        // chooses (package 14.4, `take`); a source other than a list or login ignores it.
-        const out = leftOut.filter((group) => groups.includes(group));
-        body.take = out.length > 0 ? 'choose' : 'all';
+        // «Auswählen …»: nothing is taken until the channel list of the source chooses (package
+        // 14.4, `take`); a source other than a list or login takes no choice.
+        if (take) body.take = take;
         if (slots.trim()) body.slots = Number(slots);
         if (lock.trim()) body.lockSeconds = Number(lock);
         if (shares) body.sharesSlotsWith = Number(shares);
@@ -285,7 +312,7 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
         .fetchQuery({ ...liveGrantsQuery, staleTime: 0 })
         .catch(() => undefined);
       if (proposalsOf(overview?.proposals, saved.id).length === 0) {
-        onSaved(saved);
+        next(saved, []);
         return;
       }
       setCreated(saved);
@@ -346,6 +373,10 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
     event.preventDefault();
     // A second Enter while the first save runs would store the source twice.
     if (save.isPending || fileTooLarge) return;
+    if (offersTake && !take) {
+      setTakeMissing(true);
+      return;
+    }
     save.mutate();
   };
 
@@ -383,12 +414,44 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
   const showHome = source?.kind !== 'guide' && recognised?.kind !== 'guide';
   const showUserAgent = !file && !(source && isFileList(source));
 
+  /**
+   * After «Hinzufügen» (and its network step): «Auswählen …» leads into the channel list of the
+   * new source; a source taken whole shows the step «ist hinzugefügt» with its first channel.
+   */
+  function next(stored: LiveSource, all: readonly string[]) {
+    setCreated(null);
+    if (take === 'choose') {
+      finish(stored, all);
+      void router.navigate({ href: paths.adminTvSource(stored.id) });
+      return;
+    }
+    if (stored.kind === 'guide') {
+      finish(stored, all);
+      return;
+    }
+    setNotes(all);
+    setDone(stored);
+  }
+
   const close = (open: boolean) => {
     if (open) return;
     // Closing the step keeps the stored source; its proposals stay open.
-    if (created) finish(created, notes);
+    if (done) finish(done, notes);
+    else if (created) finish(created, notes);
     else onClose();
   };
+
+  if (done) {
+    return (
+      <FormDialog
+        isOpen
+        onOpenChange={close}
+        title={t('admin.tv.sourceForm.done.title', { name: done.name })}
+      >
+        <FirstChannel source={done} onClose={() => finish(done, notes)} />
+      </FormDialog>
+    );
+  }
 
   if (created) {
     return (
@@ -404,9 +467,9 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
           onDecided={(sentence, open) => {
             const all = [...notes, sentence];
             setNotes(all);
-            if (open === 0) finish(created, all);
+            if (open === 0) next(created, all);
           }}
-          onLater={() => finish(created, notes)}
+          onLater={() => next(created, notes)}
         />
       </FormDialog>
     );
@@ -564,22 +627,48 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
             />
           </DisclosureGroup>
         )}
-        {groups.length > 0 && (
-          <DisclosureGroup
-            title={t('admin.tv.dialog.groups')}
-            count={t('admin.tv.dialog.groupsIn', {
-              in: groups.length - leftOut.filter((group) => groups.includes(group)).length,
-              all: groups.length,
-            })}
-          >
-            <CheckboxGroup
-              label={t('admin.tv.dialog.groupsLabel')}
-              description={t('admin.tv.dialog.groupsHelp')}
-              options={groups.map((group) => ({ value: group, label: group }))}
-              value={groups.filter((group) => !leftOut.includes(group))}
-              onChange={(kept) => setLeftOut(groups.filter((group) => !kept.includes(group)))}
-            />
-          </DisclosureGroup>
+        {offersTake && (
+          <Choices
+            legend={t('admin.tv.sourceForm.take.legend')}
+            name="take"
+            value={take}
+            onChange={(value) => {
+              setTakeChoice(value === 'choose' ? 'choose' : 'all');
+              setTakeMissing(false);
+            }}
+            isRequired={preset === null}
+            errorMessage={takeMissing && !take ? t('errors.field.required') : undefined}
+            description={
+              count === undefined
+                ? undefined
+                : t(
+                    count >= TAKE_CHOOSE_FROM
+                      ? 'admin.tv.sourceForm.take.presetBig'
+                      : 'admin.tv.sourceForm.take.presetSmall',
+                    { threshold: TAKE_CHOOSE_FROM },
+                  )
+            }
+            choices={[
+              {
+                value: 'all',
+                label: t('admin.tv.sourceForm.take.all'),
+                help:
+                  count === undefined
+                    ? undefined
+                    : t(
+                        count >= TAKE_CHOOSE_FROM
+                          ? 'admin.tv.sourceForm.take.allHelpBig'
+                          : 'admin.tv.sourceForm.take.allHelpSmall',
+                        { count },
+                      ),
+              },
+              {
+                value: 'choose',
+                label: t('admin.tv.sourceForm.take.choose'),
+                help: t('admin.tv.sourceForm.take.chooseHelp'),
+              },
+            ]}
+          />
         )}
         {showSlots && (
           <DisclosureGroup title={t('admin.tv.dialog.slotsSection')}>
@@ -674,7 +763,9 @@ export function SourceDialog({ source, onClose, onSaved }: SourceDialogProps) {
           >
             {save.isPending
               ? t('admin.tv.dialog.saving')
-              : t(source ? 'admin.tv.dialog.save' : 'admin.tv.dialog.create')}
+              : take === 'choose'
+                ? t('admin.tv.sourceForm.addAndChoose')
+                : t(source ? 'admin.tv.dialog.save' : 'admin.tv.dialog.create')}
           </AriaButton>
         </div>
       </Form>
