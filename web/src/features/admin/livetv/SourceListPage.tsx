@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
 import { useActiveSession } from '@/app/session';
 import { intlLocale } from '@/i18n';
@@ -25,9 +26,12 @@ import { ChannelPane } from './list/ChannelPane';
 import { draftOf, filterActive, type EntryFilter } from './list/draft';
 import { GroupPane } from './list/GroupPane';
 import { listChanged, listErrorText } from './listErrors';
+import { whenText } from './list/syncReport';
+import { SyncReportNotice } from './list/SyncReportNotice';
 import styles from './list/SourceList.module.css';
 import { listKey, useListDraft } from './list/useListDraft';
 import {
+  dismissLiveSyncReport,
   fetchLiveSourceGroups,
   fetchLiveSourceList,
   invalidateLiveTv,
@@ -35,6 +39,8 @@ import {
   liveUnderwayQuery,
   markLiveSourceEntriesSeen,
   previewLiveSourceListQuery,
+  refreshLiveSource,
+  updateLiveSourceFile,
   type LiveListApplied,
   type LiveListEntry,
   type LiveListGroup,
@@ -43,8 +49,10 @@ import {
   type LiveListGroupPage,
   type LiveListPage,
   type LiveSource,
+  type LiveSyncResult,
 } from './queries';
 import { SourceDialog } from './SourceDialog';
+import { errorVerdict, syncMessage } from './verdict';
 import { Underway } from './Underway';
 
 const route = getRouteApi('/_authed/_active/_chrome/admin/tv/sources/$sourceId');
@@ -75,6 +83,12 @@ export function keepRowInView(target: EventTarget) {
   if (rect.top < top || rect.bottom > window.innerHeight - bottom) {
     row.scrollIntoView({ block: 'nearest' });
   }
+}
+
+/** A sync by hand from the head: by the address or login, or by a new file of a list from a file. */
+interface Sync {
+  file?: File;
+  force: boolean;
 }
 
 /** The pane an action came from: its refusal stands there (both layouts show the pane then). */
@@ -484,6 +498,40 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
       });
   };
 
+  // «Abgleichen» in the head (mockup «Senderliste»): the same action as the row in «Quellen» (a
+  // list by address, a login, or a new file of a list from a file). A sync the protection rule
+  // refuses keeps the old state and says why under the head; «Trotzdem übernehmen» takes it.
+  const fileInput = useRef<HTMLInputElement>(null);
+  const isFile = source.kind === 'list' && source.origin === '';
+  const [syncRefused, setSyncRefused] = useState<{
+    sync: Sync;
+    reason: NonNullable<LiveSyncResult['refused']>;
+  } | null>(null);
+  const sync = useMutation({
+    mutationFn: ({ file, force }: Sync): Promise<LiveSyncResult> =>
+      file ? updateLiveSourceFile(sourceId, file, force) : refreshLiveSource(sourceId, force),
+    onSuccess: async (result, request) => {
+      if (result.refused) {
+        setSyncRefused({ sync: request, reason: result.refused });
+      } else {
+        setSyncRefused(null);
+        setMessage(syncMessage(t, source.name, result));
+      }
+      await invalidateLiveTv(queryClient);
+    },
+  });
+  const syncFailure = sync.error
+    ? (errorVerdict(t, sync.error)?.text ?? problemMessage(t, sync.error))
+    : null;
+  const dismiss = useMutation({
+    mutationFn: () => dismissLiveSyncReport(sourceId),
+    onSuccess: async () => {
+      await invalidateLiveTv(queryClient);
+      // «Schliessen» went with its notice: the focus goes to the title of the list.
+      focusLater(() => headRef.current);
+    },
+  });
+
   const offer = source.offer;
   const groupsTotal = groups.first.data?.total;
   const taken = offer?.offered ?? 0;
@@ -524,6 +572,11 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
                 offer.singles > 0 &&
                 t('format.separator') +
                   t('admin.tv.sourceList.head.singles', { count: offer.singles })}
+              {source.lastSync &&
+                t('format.separator') +
+                  t('admin.tv.sources.lastSync', {
+                    when: whenText(t, source.lastSync.at, intlLocale(i18n.language)),
+                  })}
             </Text>
           </div>
           <div className={styles.share}>
@@ -534,10 +587,80 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
             />
           </div>
           <div className={styles.headActions}>
+            {isFile ? (
+              <AriaButton
+                size="sm"
+                icon="refresh"
+                aria-label={t('admin.tv.sync.fileLabel', { name: source.name })}
+                isPending={sync.isPending}
+                onPress={() => fileInput.current?.click()}
+              >
+                {t('admin.tv.sync.file')}
+              </AriaButton>
+            ) : (
+              <AriaButton
+                size="sm"
+                icon="refresh"
+                aria-label={t(
+                  source.kind === 'xtream'
+                    ? 'admin.tv.xtream.checkLabel'
+                    : 'admin.tv.sources.syncLabel',
+                  { name: source.name },
+                )}
+                isPending={sync.isPending}
+                onPress={() => sync.mutate({ force: false })}
+              >
+                {t(source.kind === 'xtream' ? 'admin.tv.xtream.check' : 'admin.tv.sources.sync')}
+              </AriaButton>
+            )}
             <AriaButton size="sm" icon="pen" onPress={() => setEditing(true)}>
               {t('admin.tv.sourceList.head.edit')}
             </AriaButton>
+            <input
+              ref={fileInput}
+              type="file"
+              accept=".m3u,.m3u8,.txt,.gz,audio/x-mpegurl,application/vnd.apple.mpegurl"
+              hidden
+              aria-label={t('admin.tv.sync.file')}
+              onChange={(event) => {
+                const picked = event.currentTarget.files?.[0];
+                // The same file again is a new choice.
+                event.currentTarget.value = '';
+                if (picked) sync.mutate({ file: picked, force: false });
+              }}
+            />
           </div>
+          {(syncFailure || syncRefused || source.syncReport) && (
+            <div className={styles.headNotes}>
+              {syncFailure && <Notice tone="danger">{syncFailure}</Notice>}
+              {syncRefused && (
+                <Notice
+                  tone="warning"
+                  title={t('admin.tv.sync.refusedTitle', { name: source.name })}
+                  actions={
+                    <AriaButton
+                      size="sm"
+                      isPending={sync.isPending}
+                      onPress={() => sync.mutate({ ...syncRefused.sync, force: true })}
+                    >
+                      {t('admin.tv.sync.force')}
+                    </AriaButton>
+                  }
+                >
+                  {`${t(`admin.tv.sync.refused.${syncRefused.reason}`)} ${t('admin.tv.sync.refusedKept')}`}
+                </Notice>
+              )}
+              {source.syncReport && (
+                <SyncReportNotice
+                  source={source}
+                  report={source.syncReport}
+                  dismissing={dismiss.isPending}
+                  onDismiss={() => dismiss.mutate()}
+                  showNew={false}
+                />
+              )}
+            </div>
+          )}
           {taken === 0 && (
             <p className={styles.firstHint}>
               <strong>{t('admin.tv.sourceList.head.firstTitle')}</strong>{' '}

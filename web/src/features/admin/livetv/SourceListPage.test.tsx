@@ -658,3 +658,65 @@ describe('the draft of the channel list', () => {
     expect(applies(calls)[0]?.body).toMatchObject({ numberFrom: 201 });
   });
 });
+
+describe('the head of the channel list', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('syncs from the head like «Quellen» and shows the last result until it is closed', async () => {
+    let report = true;
+    const { routes } = server({
+      'GET /admin/live/sources': () =>
+        json({
+          sources: [
+            {
+              ...source,
+              lastSync: { at: new Date().toISOString(), result: 'ok' },
+              ...(report
+                ? {
+                    syncReport: {
+                      at: new Date().toISOString(),
+                      scheduled: false,
+                      newOther: { channels: 2, groups: ['DE: Kino'] },
+                    },
+                  }
+                : {}),
+            },
+          ],
+        }),
+      'POST /admin/live/sources/4/refresh': (call) =>
+        (call.body as { force?: boolean } | null)?.force
+          ? json({ added: 0, changed: 1, missing: 3 })
+          : json({ added: 0, changed: 0, missing: 0, refused: 'shrunk' }),
+      'DELETE /admin/live/sources/4/sync-report': () => {
+        report = false;
+        return new Response(null, { status: 204 });
+      },
+    });
+    const { user, calls } = await openList(routes);
+    // The last sync in the head's line, and its result below it.
+    expect(screen.getByText(/· Abgleich heute, \d\d:\d\d$/)).toBeVisible();
+    expect(screen.getByText(/2 neue Sender in anderen Gruppen/)).toBeVisible();
+    // The page itself is the channel list: no «Neue zeigen» there.
+    expect(screen.queryByRole('link', { name: /Neue zeigen/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Kabel abgleichen' }));
+    expect(await screen.findByText('Abgleich von Kabel verworfen')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Trotzdem übernehmen' }));
+    await waitFor(() => expect(screen.queryByText('Abgleich von Kabel verworfen')).toBeNull());
+    expect(
+      screen.getByText('Kabel ist abgeglichen: 0 neu, 1 geändert, 3 fehlen in der Quelle.'),
+    ).toBeInTheDocument();
+    const refreshes = calls.filter((call) => call.path === '/admin/live/sources/4/refresh');
+    expect(refreshes.map((call) => call.body)).toEqual([{}, { force: true }]);
+    await user.click(
+      screen.getByRole('button', { name: 'Ergebnis des Abgleichs von Kabel schliessen' }),
+    );
+    await waitFor(() => expect(screen.queryByText(/2 neue Sender in anderen Gruppen/)).toBeNull());
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Senderliste von «Kabel»' }),
+      ).toHaveFocus(),
+    );
+  });
+});

@@ -77,6 +77,14 @@
   gap: var(--sc-space-1);
 }
 
+/* The result of the last sync, a refused or failed sync: under the head's line, full width. */
+.headNotes {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+}
+
 .firstHint {
   grid-column: 1 / -1;
   color: var(--sc-color-text-secondary);
