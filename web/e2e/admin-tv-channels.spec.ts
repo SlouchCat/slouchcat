@@ -612,9 +612,15 @@ for (const [width, height] of SIZES) {
       );
 
       // 3. At the very end of the page: the bar going does not move the rows (review H-B).
-      // The last page of rows arrives once the end is near; then the end again.
-      await scrollToEnd(page);
-      await expect(box('300 HD')).toBeAttached();
+      // The last page of rows arrives once the end is near and its rows measure taller than
+      // their estimate, so the end moves away again (Firefox at 768): to the end until the last
+      // row is there.
+      await expect
+        .poll(async () => {
+          await scrollToEnd(page);
+          return box('300 HD').count();
+        })
+        .toBe(1);
       await scrollToEnd(page);
       await expect(row('300 HD')).toBeInViewport();
       await settle(page);

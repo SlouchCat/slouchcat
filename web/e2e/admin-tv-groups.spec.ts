@@ -211,12 +211,16 @@ test('order, move, rename, add, select and delete channel groups by keyboard @ke
     await page.keyboard.press('Enter');
     await expect(page.getByText(`${E2E_GROUP_COUNT} Gruppen ausgeblendet.`)).toBeVisible();
     await expect(bar).toHaveCount(0);
-    await expectFocusOn(page, search);
+    // The focus goes to a hidden row in view, not up to the search (QA D2: the page jumped).
+    await expect(table.locator('tbody input[type="checkbox"]:focus')).toHaveCount(1);
+    await expectVisibleFocus(page);
     await expect
       .poll(async () =>
         (await e2eGroups(owner)).filter((group) => group.hidden).map((group) => group.name),
       )
       .toHaveLength(E2E_GROUP_COUNT);
+    // «Alle … auswählen» stands before the list: back to the search, then Tab.
+    await search.focus();
     await tabTo(page, every, 20);
     await page.keyboard.press('Space');
     await tabTo(page, bar.getByRole('button', { name: 'Einblenden' }), 30);
@@ -227,6 +231,7 @@ test('order, move, rename, add, select and delete channel groups by keyboard @ke
       .toBe(false);
 
     // The bar deletes the selection after the dry run: own groups, no channels.
+    await search.focus();
     await tabTo(page, every, 20);
     await page.keyboard.press('Space');
     await tabTo(page, bar.getByRole('button', { name: 'Löschen …' }), 30);
