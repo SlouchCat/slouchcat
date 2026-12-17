@@ -194,7 +194,68 @@ export function selectionRequest<Id, F>(
     : { selection: { filter, exceptIds: [...selection.except], expected } };
 }
 
-/** Whether the selection is too large to send as ids (SELECTION_IDS_MAX). */
-export function exceedsIdLimit<Id>(selection: Selection<Id>): boolean {
-  return selection.mode === 'ids' && selection.ids.size > SELECTION_IDS_MAX;
+/** The ids a selection lists by hand: the chosen ones, or the exceptions of «all hits». */
+const listed = <Id>(selection: Selection<Id>): ReadonlySet<Id> =>
+  selection.mode === 'ids' ? selection.ids : selection.except;
+
+const withListed = <Id>(selection: Selection<Id>, set: ReadonlySet<Id>): Selection<Id> =>
+  selection.mode === 'ids' ? { ...selection, ids: set } : { ...selection, except: set };
+
+/** The selection with the start of the next Shift range forgotten (a new sort or filter). */
+export function withoutAnchor<Id>(selection: Selection<Id>): Selection<Id> {
+  return selection.anchor === null ? selection : { ...selection, anchor: null };
+}
+
+/** A change of the selection held to the limit of one request. */
+export interface CappedSelection<Id> {
+  selection: Selection<Id>;
+  /** The change wanted more ids than `max`: only the first ones up to `max` were taken. */
+  capped: boolean;
+}
+
+/**
+ * Holds `next` (a change of `previous`) to at most `max` ids listed by hand: chosen ids, or the
+ * exceptions of «all hits» (the server takes no more in one request: 422 `too_long`). Ids already
+ * listed in `previous` stay; of the new ones only the first, in the order the change added them,
+ * fill the room up to `max`. A change between the two forms is never capped.
+ */
+export function capSelection<Id>(
+  previous: Selection<Id>,
+  next: Selection<Id>,
+  max: number = SELECTION_IDS_MAX,
+): CappedSelection<Id> {
+  const set = listed(next);
+  if (previous.mode !== next.mode || set.size <= max) return { selection: next, capped: false };
+  const before = listed(previous);
+  const kept = new Set<Id>();
+  for (const id of set) if (before.has(id)) kept.add(id);
+  for (const id of set) {
+    if (kept.size >= max) break;
+    kept.add(id);
+  }
+  return { selection: withListed(next, kept), capped: true };
+}
+
+/**
+ * After a filter change the server named which ids of `within` match the new filter (the ids
+ * listed by hand at the change, in the selection's form `mode`). The listed ids keep those that
+ * match and drop the others, except the ids in `touched`: a row changed by hand after the request
+ * went out keeps the state it was given. Ids listed after the request stay as they are. A
+ * selection that changed its form meanwhile is left alone. The anchor is gone (a new list).
+ */
+export function keepWithin<Id>(
+  selection: Selection<Id>,
+  mode: Selection<Id>['mode'],
+  within: Iterable<Id>,
+  matching: ReadonlySet<Id>,
+  touched: ReadonlySet<Id>,
+): Selection<Id> {
+  if (selection.mode !== mode) return selection;
+  const set = new Set(listed(selection));
+  for (const id of within) {
+    if (touched.has(id)) continue;
+    if (matching.has(id)) set.add(id);
+    else set.delete(id);
+  }
+  return { ...withListed(selection, set), anchor: null };
 }
