@@ -43,7 +43,10 @@ interface BulkBarProps {
   selectAll?: { label: string; onPress: () => void };
   /** «Auswahl aufheben». */
   clear: { label: string; onPress: () => void };
-  /** The line after a filter change («1'342 … abgewählt; 1'969 bleiben ausgewählt»). */
+  /**
+   * The line after a filter change («1'342 … abgewählt; 1'969 bleiben ausgewählt») or at a limit;
+   * announced politely (role=status).
+   */
   info?: string;
   /** The refusal of the last bulk action; stays until closed (role=alert). */
   refusal?: BulkRefusal | null;
@@ -144,12 +147,15 @@ export function BulkBar({
             {clear.label}
           </button>
         </div>
-        {info && (
-          <p className={styles.info}>
-            <Icon name="info" size="sm" />
-            <span>{info}</span>
-          </p>
-        )}
+        {/* A polite status, there before its line: a screen reader hears each new line once. */}
+        <p className={styles.info} role="status">
+          {info && (
+            <>
+              <Icon name="info" size="sm" />
+              <span>{info}</span>
+            </>
+          )}
+        </p>
         {refusal && (
           <Notice
             tone="danger"

@@ -75,6 +75,22 @@ describe('BulkBar', () => {
     expect(screen.getByRole('button', { name: 'Ausführen' })).toBeDisabled();
   });
 
+  it('says the line in a polite status that is there before the line', () => {
+    const { rerender } = render(<BulkBar {...base} onAction={() => undefined} />);
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+    rerender(
+      <BulkBar
+        {...base}
+        info="Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben."
+        onAction={() => undefined}
+      />,
+    );
+    // The same element: a live region announces a change of its content, not its arrival.
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('galt für den vorherigen Filter');
+  });
+
   it('keeps a refusal until it is closed and gives the focus back to the refused action', async () => {
     const user = userEvent.setup();
     function Page() {
