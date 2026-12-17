@@ -205,7 +205,9 @@ function watchModality() {
  */
 function scrollsInside(node: Element): boolean {
   const table = node.closest('table');
-  const frame = table?.parentElement?.classList.contains(styles.frame) ? table.parentElement : null;
+  const frameClass = styles.frame;
+  const frame =
+    frameClass && table?.parentElement?.classList.contains(frameClass) ? table.parentElement : null;
   for (
     let element = (frame ?? table ?? node).parentElement;
     element && element !== document.body && element !== document.documentElement;
