@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BulkBar, BulkDock, type BulkAction, type BulkRefusal } from './BulkBar';
 
 // The bar of a selection (concept 31, 20.3.8): count, «Alle n Treffer auswählen», «Auswahl
@@ -128,31 +128,157 @@ describe('BulkBar', () => {
 });
 
 describe('BulkDock', () => {
-  it('holds the bar out of the flow and keeps the largest room it needed at the end of the page', () => {
+  /** A ResizeObserver that the test calls; the layout effect observes the dock's stack. */
+  const observed: (() => void)[] = [];
+  class Observer {
+    constructor(private readonly callback: () => void) {}
+    observe() {
+      observed.push(this.callback);
+    }
+    disconnect() {}
+  }
+  const resize = () => {
+    for (const callback of observed) callback();
+  };
+  /** The page: its height and scroll position (the window is jsdom's 768 px). */
+  const pageAt = (scrollHeight: number, scrollY: number) => {
+    Object.defineProperty(document.documentElement, 'scrollHeight', {
+      configurable: true,
+      value: scrollHeight,
+    });
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: scrollY });
+  };
+
+  beforeEach(() => {
+    observed.length = 0;
+    vi.stubGlobal('ResizeObserver', Observer);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(document.documentElement, 'scrollHeight');
+    Reflect.deleteProperty(window, 'scrollY');
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+  });
+
+  it('keeps room at the end as high as the bar, lowered only below the window', () => {
     // The height of what the dock shows, as the layout would give it.
     let height = 90;
     const box = vi
       .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockImplementation(() => new DOMRect(0, 0, 400, height));
+      .mockImplementation(() => new DOMRect(0, 768 - height, 400, height));
+    pageAt(3000, 3000 - 768);
     const { rerender, unmount } = render(
       <BulkDock>
         <BulkBar {...base} onAction={() => undefined} />
       </BulkDock>,
     );
-    const dock = document.querySelector<HTMLElement>('[data-bulk-dock]');
+    const dock = document.querySelector<HTMLElement>('[data-bulk-dock]')!;
     const root = document.documentElement;
-    expect(dock).not.toBeNull();
+    const room = () => dock.style.getPropertyValue('--bulk-dock-room');
     expect(dock).toHaveAttribute('data-bulk-cover');
-    expect(dock!.style.getPropertyValue('--bulk-dock-room')).toBe('90px');
+    expect(dock).toHaveAttribute('data-room');
+    expect(room()).toBe('90px');
     expect(root.style.getPropertyValue('--bulk-bar-height')).toBe('90px');
 
-    // The bar goes: the room stays (the page gets no shorter), the cover is gone.
+    // A refusal grows the bar: the room grows with it at once (QA D4).
+    height = 300;
+    resize();
+    expect(room()).toBe('300px');
+    // It shrinks again at the very end of the page: the room stays, nothing above moves.
+    height = 90;
+    resize();
+    expect(room()).toBe('300px');
+    // Scrolled away from the end the room follows the bar, out of sight.
+    pageAt(3300, 1000);
+    window.dispatchEvent(new Event('scroll'));
+    expect(room()).toBe('90px');
+
+    // The bar goes while the end is in view: the room stays; later it goes too, and the dock
+    // leaves the flow.
     height = 0;
     rerender(<BulkDock />);
+    pageAt(3090, 3090 - 768);
+    resize();
     expect(dock).not.toHaveAttribute('data-bulk-cover');
-    expect(dock!.style.getPropertyValue('--bulk-dock-room')).toBe('90px');
+    expect(room()).toBe('90px');
+    pageAt(3090, 0);
+    window.dispatchEvent(new Event('scroll'));
+    expect(room()).toBe('0px');
+    expect(dock).not.toHaveAttribute('data-room');
     unmount();
     expect(root.style.getPropertyValue('--bulk-bar-height')).toBe('');
+    box.mockRestore();
+  });
+
+  it('brings the row it comes over into view: the focused one, or the one a pointer pressed', () => {
+    const reveal = vi.fn();
+    HTMLElement.prototype.scrollIntoView = reveal;
+    // The bar stands from 678 to 768; the row from 700 to 760, under it.
+    let height = 0;
+    const box = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.tagName === 'TR') return new DOMRect(0, 700, 400, 60);
+        return new DOMRect(0, 768 - height, 400, height);
+      });
+    function Page({ chosen, dialog = false }: { chosen: boolean; dialog?: boolean }) {
+      return (
+        <>
+          <table>
+            <tbody>
+              <tr>
+                <td>
+                  <input type="checkbox" aria-label="Eins auswählen" />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          {dialog && (
+            <div role="dialog" aria-label="Dialog">
+              <input aria-label="Feld" />
+            </div>
+          )}
+          <BulkDock>{chosen && <BulkBar {...base} onAction={() => undefined} />}</BulkDock>
+        </>
+      );
+    }
+    const { rerender } = render(<Page chosen={false} />);
+    const row = screen.getByRole('checkbox', { name: 'Eins auswählen' });
+    const comes = (props: { chosen: boolean; dialog?: boolean }) => {
+      height = 0;
+      rerender(<Page chosen={false} dialog={props.dialog} />);
+      resize();
+      height = 90;
+      rerender(<Page {...props} />);
+      resize();
+    };
+
+    // By keyboard: the focused row comes up.
+    row.focus();
+    comes({ chosen: true });
+    expect(reveal).toHaveBeenCalledOnce();
+    expect(reveal.mock.contexts[0]).toBe(row.closest('tr'));
+    // The focus in the bar: nothing moves.
+    comes({ chosen: true });
+    reveal.mockClear();
+    screen.getAllByRole('button')[0]!.focus();
+    height = 200;
+    resize();
+    expect(reveal).not.toHaveBeenCalled();
+    // In a dialog: nothing moves.
+    comes({ chosen: true, dialog: true });
+    reveal.mockClear();
+    screen.getByRole('textbox', { name: 'Feld' }).focus();
+    height = 300;
+    resize();
+    expect(reveal).not.toHaveBeenCalled();
+    // A pointer press on the row with the focus on the page: that row comes up.
+    (document.activeElement as HTMLElement | null)?.blur();
+    reveal.mockClear();
+    row.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    comes({ chosen: true });
+    expect(reveal).toHaveBeenCalledOnce();
+    expect(reveal.mock.contexts[0]).toBe(row.closest('tr'));
     box.mockRestore();
   });
 

@@ -1,6 +1,6 @@
 /*
  * The dock (BulkDock): at the end of the list's column, as high as the room it keeps at the end
- * of the page (the largest bar so far, BulkDock writes it). From 700 px it sticks to the bottom
+ * of the page (as high as the bar; BulkDock writes it and lowers it only below the window). From 700 px it sticks to the bottom
  * edge within the column (a sticky box only moves inside its parent), as the DraftBar does; what
  * it shows stands at its bottom, out of the flow, and covers the rows instead of pushing them.
  * Its empty part lets the pointer through to the rows.
@@ -11,6 +11,11 @@
   z-index: 2;
   height: var(--bulk-dock-room, 0);
   pointer-events: none;
+}
+
+/* No room yet (nothing shown on this page so far): out of the flow, no gap at the column's end. */
+.dock:not([data-room]) {
+  position: absolute;
 }
 
 .stack {
@@ -89,6 +94,10 @@
   .dock {
     position: static;
     height: calc(var(--bulk-dock-room, 0px) + var(--sc-space-4));
+  }
+
+  .dock:not([data-room]) {
+    position: absolute;
   }
 
   .stack {

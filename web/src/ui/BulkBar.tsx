@@ -84,14 +84,17 @@ interface BulkDockProps {
  * The place of the bulk bar at the bottom of the window, at the end of the list's column: from
  * 700 px it sticks to the bottom edge within the column, below it is fixed to the edge (the
  * DraftBar's distances, frame and layers). It is out of the flow: what it shows covers the rows
- * at the bottom instead of pushing them. In the flow it keeps room at the end of the page, so the
- * last rows can scroll up above it; that room only grows while the page stays (the largest bar so
- * far), so the page never gets shorter when the bar goes, shrinks or its line leaves, and the rows
- * at the very end of the page stay where they are.
+ * at the bottom instead of pushing them. In the flow it keeps room at the end of the page as high
+ * as what it shows, so the last rows can scroll up above it. The room grows with the bar at once;
+ * it shrinks only by what lies below the window, so the page never gets shorter under the eyes
+ * (the bar going at the very end of the page moves nothing) and the room catches up when the page
+ * scrolls away from its end. Without any room the dock stands out of the flow (no gap of its own).
  *
  * While it shows something, its height goes into the page's scroll padding at the bottom
  * (`--bulk-bar-height` on <html>), so a focused row never hides under it (WCAG 2.2, 2.4.11);
- * not while the focus is in it (BulkBar.module.css).
+ * not while the focus is in it (BulkBar.module.css). When it comes or grows over the row with
+ * the focus, or over the row a pointer just acted on (a click on a box), that row comes up above
+ * it, as with the DraftBar: not the page itself, nothing in the bar, nothing in a dialog.
  */
 export function BulkDock({ children, note, closeLabel, onCloseNote }: BulkDockProps) {
   const dockRef = useRef<HTMLDivElement>(null);
@@ -104,19 +107,69 @@ export function BulkDock({ children, note, closeLabel, onCloseNote }: BulkDockPr
     if (!dock || !stack) return;
     const root = document.documentElement;
     let room = 0;
-    const update = () => {
-      const height = Math.ceil(stack.getBoundingClientRect().height);
-      root.style.setProperty(HEIGHT_VAR, `${height}px`);
-      if (height > room) {
-        room = height;
-        dock.style.setProperty(ROOM_VAR, `${room}px`);
+    let shown = 0;
+    // The row a pointer acted on last (a click on its box): the row to keep in view when the
+    // focus did not go with the click. A key press makes the focus the measure again.
+    let pointed: Element | null = null;
+    const onPointerDown = (event: PointerEvent) => {
+      pointed = event.target instanceof Element ? event.target.closest('tr') : null;
+    };
+    const onKeyDown = () => {
+      pointed = null;
+    };
+    const setRoom = (next: number) => {
+      if (next === room) return;
+      room = next;
+      dock.style.setProperty(ROOM_VAR, `${room}px`);
+      dock.toggleAttribute('data-room', room > 0);
+    };
+    // The room follows the bar: up at once; down only by what lies below the window.
+    const fit = () => {
+      if (room <= shown) return;
+      const below = Math.max(0, root.scrollHeight - window.scrollY - window.innerHeight);
+      setRoom(Math.max(shown, room - Math.floor(below)));
+    };
+    /** The row of the focus (or of the last pointer press) when the bar now covers it. */
+    const covered = (top: number): Element | null => {
+      const active = document.activeElement;
+      let target: Element | null = null;
+      if (active instanceof HTMLElement && active !== document.body) {
+        if (stack.contains(active) || active.closest('[role="dialog"], [role="alertdialog"]')) {
+          return null;
+        }
+        target = active.closest('tr') ?? active;
+      } else if (pointed?.isConnected) {
+        target = pointed;
       }
+      if (!target) return null;
+      const place = target.getBoundingClientRect();
+      return place.bottom > top && place.top < window.innerHeight ? target : null;
+    };
+    const update = () => {
+      const box = stack.getBoundingClientRect();
+      const height = Math.ceil(box.height);
+      const grew = height > shown;
+      shown = height;
+      root.style.setProperty(HEIGHT_VAR, `${height}px`);
+      if (height > room) setRoom(height);
+      else fit();
+      // Came or grew over the row being worked on: it comes up above the bar (the scroll padding
+      // takes the new height already).
+      if (grew && height > 0) covered(box.top)?.scrollIntoView({ block: 'nearest' });
     };
     update();
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
     observer?.observe(stack);
+    window.addEventListener('scroll', fit, { passive: true });
+    window.addEventListener('resize', fit);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
     return () => {
       observer?.disconnect();
+      window.removeEventListener('scroll', fit);
+      window.removeEventListener('resize', fit);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
       root.style.removeProperty(HEIGHT_VAR);
     };
   }, []);
