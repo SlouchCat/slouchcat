@@ -261,9 +261,7 @@ export function useVirtualPlaces({
     // trigger is gone) is the reader's and ends the move.
     const active = document.activeElement;
     const sourceLeft =
-      move.from !== null &&
-      !move.from.isConnected &&
-      (active === null || active === document.body);
+      move.from !== null && !move.from.isConnected && (active === null || active === document.body);
     if (move.from !== null && active !== move.from && !sourceLeft) {
       pending.current = null; // the reader went elsewhere meanwhile
       return;
