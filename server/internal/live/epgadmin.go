@@ -77,6 +77,9 @@ func (s *Service) ListEpg(ctx context.Context) (model.LiveEpgOverview, error) {
 			out.Counts.Loading++
 		case model.LiveWaySuggested:
 			out.Counts.Suggested++
+			if c.MissingSince.Valid { // counted as on «Sender», but no suggestion to act on in the list
+				continue
+			}
 			name := c.Name
 			if c.OwnName.Valid {
 				name = c.OwnName.String

@@ -685,7 +685,8 @@ func TestGuideTilesAddUpToTheFacet(t *testing.T) {
 	if _, err := e.db.Write.ExecContext(ctx, `UPDATE live_channels SET missing_since = ? WHERE id = 1002`, time.Now().UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
-	e.s.dropSuggestions(nil, map[int64][]epg.Candidate{1004: {{SourceID: 2, EpgID: "kino.example", Name: "Kino", Score: 0.8}}})
+	e.s.dropSuggestions(nil, map[int64][]epg.Candidate{1004: {{SourceID: 2, EpgID: "kino.example", Name: "Kino", Score: 0.8}},
+		1002: {{SourceID: 2, EpgID: "sport.example", Name: "Sport", Score: 0.8}}})
 	if err := e.s.reload(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -707,8 +708,12 @@ func TestGuideTilesAddUpToTheFacet(t *testing.T) {
 			t.Errorf("%s: tile %d, facet %d", way, n, g[way])
 		}
 	}
-	if sum != page.Total || c.Manual != 1 || c.Suggested != 1 {
+	if sum != page.Total || c.Manual != 1 || c.Suggested != 2 {
 		t.Fatalf("tiles %+v add up to %d of %d channels", c, sum, page.Total)
+	}
+	// The list «Vorschläge» leaves out the channel missing at the source; the tile still counts it.
+	if len(ov.Suggestions) != 1 || ov.Suggestions[0].ChannelID != 1004 {
+		t.Fatalf("suggestions %+v", ov.Suggestions)
 	}
 }
 
