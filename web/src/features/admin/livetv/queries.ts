@@ -1,5 +1,5 @@
-import type { components, paths } from '@slouchcat/api-client';
-import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import type { components } from '@slouchcat/api-client';
+import { keepPreviousData, queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { api, apiUrl, request } from '@/api/client';
 
@@ -15,11 +15,50 @@ export type LiveSettings = components['schemas']['LiveSettings'];
 export type LiveZapping = components['schemas']['LiveZapping'];
 export type LiveAdminGroup = components['schemas']['LiveAdminGroup'];
 
-/** The narrowing of `listLiveAdminChannels`: source, search text, filter. */
-export type LiveChannelFilter = NonNullable<
-  paths['/admin/live/channels']['get']['parameters']['query']
->;
-export type LiveChannelFilterKind = NonNullable<LiveChannelFilter['filter']>;
+export type LiveAdminChannelFilter = components['schemas']['LiveAdminChannelFilter'];
+export type LiveAdminChannelSearch = components['schemas']['LiveAdminChannelSearch'];
+export type LiveAdminChannelPage = components['schemas']['LiveAdminChannelPage'];
+
+/**
+ * The narrowing the pages of package 13 use (source, search text, one state); liveChannelsQuery
+ * maps it onto the filter of `searchLiveAdminChannels` until the page «Sender» filters by facets.
+ */
+export interface LiveChannelFilter {
+  q?: string;
+  sourceId?: number;
+  filter?: LiveChannelFilterKind;
+}
+export type LiveChannelFilterKind =
+  'enabled' | 'disabled' | 'missing' | 'unplayable' | 'keep_warm' | 'no_guide' | 'guide_suggested';
+
+/** The filter of `searchLiveAdminChannels` for a narrowing of the pages of package 13. */
+const adminChannelFilter = ({ q, sourceId, filter }: LiveChannelFilter): LiveAdminChannelFilter => {
+  const out: LiveAdminChannelFilter = {};
+  if (q) out.q = q;
+  if (sourceId !== undefined) out.sourceIds = [sourceId];
+  switch (filter) {
+    case 'enabled':
+      out.states = ['on', 'unplayable'];
+      break;
+    case 'disabled':
+      out.states = ['off', 'hidden'];
+      break;
+    case 'missing':
+    case 'unplayable':
+      out.states = [filter];
+      break;
+    case 'keep_warm':
+      out.keepWarm = [true];
+      break;
+    case 'no_guide':
+      out.guide = ['none', 'suggested', 'loading'];
+      break;
+    case 'guide_suggested':
+      out.guide = ['suggested'];
+      break;
+  }
+  return out;
+};
 
 export const liveTvKeys = { all: ['admin', 'live'] as const };
 
@@ -43,14 +82,39 @@ export const liveSourcesQuery = queryOptions({
     request(api.GET('/admin/live/sources', { signal })).then((list) => list.sources),
 });
 
-/** Every channel of the filter, ordered by number (the server sorts). */
+/**
+ * One page of the channels in the offer (`searchLiveAdminChannels`, package 14.4): the filter, the
+ * counts per facet value on the first page, and with a search text the entries outside the offer.
+ */
+export const searchLiveAdminChannels = (
+  body: LiveAdminChannelSearch,
+  signal?: AbortSignal,
+): Promise<LiveAdminChannelPage> =>
+  request(api.POST('/admin/live/channels/search', { body, signal }));
+
+/** The longest page `searchLiveAdminChannels` answers (`LiveAdminChannelSearch.limit.maximum`). */
+export const LIVE_CHANNELS_PAGE = 100;
+
+/**
+ * Every channel of the narrowing, ordered by number (the server sorts), read page by page from
+ * `searchLiveAdminChannels`, for the pages of package 13 that still show the whole list.
+ */
 export const liveChannelsQuery = (filter: LiveChannelFilter) =>
   queryOptions({
     queryKey: [...liveTvKeys.all, 'channels', filter],
-    queryFn: ({ signal }): Promise<LiveAdminChannel[]> =>
-      request(api.GET('/admin/live/channels', { params: { query: filter }, signal })).then(
-        (list) => list.channels,
-      ),
+    queryFn: async ({ signal }): Promise<LiveAdminChannel[]> => {
+      const out: LiveAdminChannel[] = [];
+      const narrowed = adminChannelFilter(filter);
+      for (;;) {
+        // One page after the other: the next offset depends on the answer before.
+        const page = await searchLiveAdminChannels(
+          { filter: narrowed, offset: out.length, limit: LIVE_CHANNELS_PAGE },
+          signal,
+        );
+        out.push(...page.channels);
+        if (page.channels.length === 0 || out.length >= page.matching) return out;
+      }
+    },
   });
 
 export const liveSettingsQuery = queryOptions({
@@ -83,10 +147,20 @@ export const probeLiveSource = (address: string, signal?: AbortSignal): Promise<
 type FileUpload = components['schemas']['LiveSourceFileUpload'];
 type FileUpdate = components['schemas']['LiveSourceFileUpdate'];
 
-/** A list from an uploaded M3U file (B.19): no address, no sync. */
-export const createLiveSourceFile = (name: string, file: File): Promise<LiveSource> => {
+export type LiveSourceTake = components['schemas']['LiveSourceTake'];
+
+/**
+ * A list from an uploaded M3U file (B.19): no address, no sync. `take` is «Alles übernehmen» or
+ * «Auswählen …» (package 14.4); the part goes before the file, as the server reads the parts in order.
+ */
+export const createLiveSourceFile = (
+  name: string,
+  file: File,
+  take: LiveSourceTake,
+): Promise<LiveSource> => {
   const form = new FormData();
   form.append('name', name);
+  form.append('take', take);
   form.append('file', file);
   return request(api.POST('/admin/live/sources/file', { body: form as unknown as FileUpload }));
 };
@@ -127,9 +201,22 @@ export const updateLiveChannel = (
 ): Promise<LiveAdminChannel> =>
   request(api.PATCH('/admin/live/channels/{channelId}', { params: { path: { channelId } }, body }));
 
+export type LiveChannelsUpdate = components['schemas']['LiveChannelsUpdate'];
+export type LiveChannelsUpdated = components['schemas']['LiveChannelsUpdated'];
+export type LiveChannelSelection = components['schemas']['LiveChannelSelection'];
+export type LiveNumberPlan = components['schemas']['LiveNumberPlan'];
+export type LiveRemovalFacts = components['schemas']['LiveRemovalFacts'];
+
 /** A change of several channels at once (`updateLiveChannels`). */
 export type LiveChannelsChange =
   { enabled: boolean } | { keepWarm: boolean } | { addGroupId: number } | { removeGroupId: number };
+
+/**
+ * One request of `updateLiveChannels` as the contract has it (package 14.4): ids or a selection
+ * (the filter now, except some ids), exactly one change, and `dryRun` for the plan without storing.
+ */
+export const updateLiveChannelsOnce = (body: LiveChannelsUpdate): Promise<LiveChannelsUpdated> =>
+  request(api.PATCH('/admin/live/channels', { body }));
 
 /**
  * The most ids one `updateLiveChannels` request takes: `LiveChannelsUpdate.ids.maxItems` in
@@ -202,6 +289,95 @@ export const updateLiveChannels = async (
   }
   return updated;
 };
+
+// The channel list of a source (concept 31 package 14, 20.3.6): the groups of the source and the
+// entries as a draft of steps has them, «Übernehmen» with the list version, entries seen, the
+// report of the last sync. The server computes every value; the browser only sends the steps.
+
+export type LiveListStep = components['schemas']['LiveListStep'];
+export type LiveListFilter = components['schemas']['LiveListFilter'];
+export type LiveListGroupQuery = components['schemas']['LiveListGroupQuery'];
+export type LiveListGroupPage = components['schemas']['LiveListGroupPage'];
+export type LiveListGroup = components['schemas']['LiveListGroup'];
+export type LiveListQuery = components['schemas']['LiveListQuery'];
+export type LiveListPage = components['schemas']['LiveListPage'];
+export type LiveListEntry = components['schemas']['LiveListEntry'];
+export type LiveListApply = components['schemas']['LiveListApply'];
+export type LiveListApplied = components['schemas']['LiveListApplied'];
+export type LiveListSeen = components['schemas']['LiveListSeen'];
+export type LiveSyncReport = components['schemas']['LiveSyncReport'];
+export type LiveGroupTarget = components['schemas']['LiveGroupTarget'];
+
+/** A page of the groups of the source as the steps have them (`listLiveSourceGroups`). */
+export const liveSourceGroupsQuery = (sourceId: number, body: LiveListGroupQuery) =>
+  queryOptions({
+    queryKey: [...liveTvKeys.all, 'sources', sourceId, 'list', 'groups', body],
+    queryFn: ({ signal }): Promise<LiveListGroupPage> =>
+      request(
+        api.POST('/admin/live/sources/{sourceId}/list/groups', {
+          params: { path: { sourceId } },
+          body,
+          signal,
+        }),
+      ),
+    placeholderData: keepPreviousData,
+  });
+
+/** A page of the entries as the steps have them, with facets and the summary (`previewLiveSourceList`). */
+export const previewLiveSourceListQuery = (sourceId: number, body: LiveListQuery) =>
+  queryOptions({
+    queryKey: [...liveTvKeys.all, 'sources', sourceId, 'list', 'preview', body],
+    queryFn: ({ signal }): Promise<LiveListPage> =>
+      request(
+        api.POST('/admin/live/sources/{sourceId}/list/preview', {
+          params: { path: { sourceId } },
+          body,
+          signal,
+        }),
+      ),
+    placeholderData: keepPreviousData,
+  });
+
+/**
+ * «Übernehmen»: the draft against the list version it was made on; a sync in between is 409
+ * `live_list_changed`, and the page fetches the preview again with the same steps.
+ */
+export const applyLiveSourceList = (
+  sourceId: number,
+  body: LiveListApply,
+): Promise<LiveListApplied> =>
+  request(
+    api.POST('/admin/live/sources/{sourceId}/list/apply', { params: { path: { sourceId } }, body }),
+  );
+
+/** «Als gesehen markieren»: the entries of ids, or of the filter except some, are no longer new. */
+export const markLiveSourceEntriesSeen = (
+  sourceId: number,
+  body: LiveListSeen,
+): Promise<LiveChannelsUpdated> =>
+  request(
+    api.POST('/admin/live/sources/{sourceId}/list/seen', { params: { path: { sourceId } }, body }),
+  );
+
+/** Closes the report of the last sync of a source. */
+export const dismissLiveSyncReport = (sourceId: number) =>
+  request(
+    api.DELETE('/admin/live/sources/{sourceId}/sync-report', { params: { path: { sourceId } } }),
+  );
+
+// «Unterwegs» (20.3.5): what the server still prepares for the channels new in the offer.
+
+export type LiveUnderway = components['schemas']['LiveUnderway'];
+export type LiveUnderwayGuide = components['schemas']['LiveUnderwayGuide'];
+
+/** The strip «Unterwegs» is asked again this often while something is under way. */
+export const LIVE_UNDERWAY_POLL_MS = 5_000;
+
+export const liveUnderwayQuery = queryOptions({
+  queryKey: [...liveTvKeys.all, 'underway'],
+  queryFn: ({ signal }): Promise<LiveUnderway> =>
+    request(api.GET('/admin/live/underway', { signal })),
+});
 
 export const updateLiveSettings = (body: LiveSettingsUpdate): Promise<LiveSettings> =>
   request(api.PATCH('/admin/live/settings', { body }));
@@ -373,6 +549,28 @@ export const updateLiveGroup = (groupId: number, body: LiveGroupUpdate): Promise
 /** Deletes a group; its channels stay. */
 export const deleteLiveGroup = (groupId: number) =>
   request(api.DELETE('/admin/live/groups/{groupId}', { params: { path: { groupId } } }));
+
+export type LiveGroupsDeleted = components['schemas']['LiveGroupsDeleted'];
+
+/** Hides or shows several groups at once (`updateLiveGroups`); unknown ids are left out. */
+export const updateLiveGroups = (ids: number[], hidden: boolean): Promise<LiveChannelsUpdated> =>
+  request(api.PATCH('/admin/live/groups', { body: { ids, hidden } }));
+
+/**
+ * Deletes several groups (`deleteLiveGroups`); with `dryRun` only the facts: channels, those left
+ * without a group, the groups a source makes again with its next sync.
+ */
+export const deleteLiveGroups = (ids: number[], dryRun = false): Promise<LiveGroupsDeleted> =>
+  request(api.POST('/admin/live/groups/delete', { body: { ids, ...(dryRun ? { dryRun } : {}) } }));
+
+/** «Verschieben …»: the group to place `position` (from 1), the others keep their order. */
+export const moveLiveGroup = (groupId: number, position: number) =>
+  request(
+    api.PUT('/admin/live/groups/{groupId}/position', {
+      params: { path: { groupId } },
+      body: { position },
+    }),
+  );
 
 /** The complete new order of the groups. */
 export const setLiveGroupOrder = (groupIds: number[]) =>

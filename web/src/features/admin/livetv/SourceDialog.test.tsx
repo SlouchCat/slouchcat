@@ -101,7 +101,7 @@ describe('the source dialog of live TV', () => {
     expect(creates(calls)[0]?.body).toEqual({
       name: 'Neu',
       address: 'https://list.example/tv.m3u',
-      disabledGroups: ['Sport'],
+      take: 'choose', // a group left out: the groups are chosen in the channel list (package 14.4)
     });
   });
 
@@ -230,6 +230,7 @@ describe('the source dialog of live TV', () => {
       slots: 2,
       lockSeconds: 3,
       sharesSlotsWith: 2,
+      take: 'all',
     });
   });
 
@@ -276,7 +277,7 @@ describe('the source dialog of live TV', () => {
     expect(within(dialog).queryByRole('button', { name: 'Empfangsplätze' })).toBeNull();
     await user.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
     expect(await screen.findByText('senderliste ist hinzugefügt.')).toBeInTheDocument();
-    expect(uploads).toEqual([['name', 'file']]);
+    expect(uploads).toEqual([['name', 'take', 'file']]);
   });
 
   it('refuses a file larger than the upload allows without sending it', async () => {
