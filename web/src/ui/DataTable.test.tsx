@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataTable, type DataColumn } from './DataTable';
 
 interface Job {
@@ -305,5 +305,57 @@ describe('DataTable with rowKeys (concept 31, 20.3.8)', () => {
     screen.getByRole('button', { name: 'Davor' }).focus();
     await user.tab();
     expect(screen.getByRole('checkbox', { name: 'Vier auswählen' })).toHaveFocus();
+  });
+});
+
+describe('DataTable that stops being virtual', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('leaves no row observed without its index (TanStack «Missing attribute name»)', () => {
+    // A ResizeObserver that keeps what it observes and reports a new size of each on demand.
+    const observed = new Map<Element, ResizeObserverCallback>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe(target: Element) {
+          observed.set(target, this.callback);
+        }
+        unobserve(target: Element) {
+          observed.delete(target);
+        }
+        disconnect() {
+          for (const [target, callback] of observed) {
+            if (callback === this.callback) observed.delete(target);
+          }
+        }
+      },
+    );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const many: Job[] = Array.from({ length: 30 }, (_, index) => ({
+      id: `job-${index}`,
+      name: `Job ${index}`,
+      state: 'Bereit',
+    }));
+    const view = (virtual: boolean) => (
+      <DataTable
+        caption="Jobarten"
+        columns={columns}
+        rows={many}
+        rowKey={(row) => row.id}
+        virtual={virtual}
+      />
+    );
+    const { rerender } = render(view(true));
+    expect(document.querySelectorAll('tr[data-index]').length).toBeGreaterThan(0);
+    // A search narrows the list below the virtual threshold: the same rows stay drawn.
+    rerender(view(false));
+    for (const [target, callback] of [...observed]) {
+      callback([{ target } as unknown as ResizeObserverEntry], {} as ResizeObserver);
+    }
+    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('Missing attribute name'));
   });
 });

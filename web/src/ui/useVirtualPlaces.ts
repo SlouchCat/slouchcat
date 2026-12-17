@@ -165,6 +165,10 @@ export function useVirtualPlaces({
   const overscan = Math.max(1, Math.ceil(viewport() / Math.max(1, estimate)));
   const virtualizer = useWindowVirtualizer<Element>({
     count: virtual ? rowCount : 0,
+    // Off, it lets go of the rows it measured: a list that stops being virtual (a search narrows
+    // it) keeps the same rows drawn without `data-index`, and the library would still observe them
+    // and warn «Missing attribute name 'data-index={index}'» at each new size.
+    enabled: virtual,
     estimateSize: () => estimate,
     gap,
     overscan,
