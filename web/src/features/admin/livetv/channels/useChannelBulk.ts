@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Selection } from '@/lib/selection';
-import { afterRender, focusTitleIfLost, type StatusMessage } from '@/ui/aria';
+import { afterRender, focusLost, focusTitleIfLost, type StatusMessage } from '@/ui/aria';
 import type { GroupShare } from '../BulkGroupDialog';
 import {
   invalidateLiveTv,
@@ -72,6 +72,11 @@ interface Options {
   slots: readonly (LiveAdminChannel | undefined)[];
   /** Lifts the selection after a finished bulk action. */
   clearSelection: () => void;
+  /**
+   * Called before a finished bulk action lifts the selection: returns what gives the focus back
+   * once the lists are new (a row in view; false when there is none, then the h1 takes it).
+   */
+  keepFocus?: () => () => boolean;
 }
 
 export function useChannelBulk({
@@ -84,6 +89,7 @@ export function useChannelBulk({
   facets,
   slots,
   clearSelection,
+  keepFocus,
 }: Options) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -106,13 +112,19 @@ export function useChannelBulk({
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [rowRefusal, setRowRefusal] = useState<RowRefusal | null>(null);
 
-  // After a change: the lists anew, and the focus on the h1 when its control left with its row.
-  const refresh = useCallback(async () => {
-    await invalidateLiveTv(queryClient);
-    const signal = unmounted.current?.signal;
-    await afterRender(signal);
-    if (!signal?.aborted) focusTitleIfLost(titleRef);
-  }, [queryClient, titleRef]);
+  // After a change: the lists anew, and the focus on the h1 when its control left with its row;
+  // with `restore` first where that puts it (a row in view: the h1 would scroll the page up).
+  const refresh = useCallback(
+    async (restore?: () => boolean) => {
+      await invalidateLiveTv(queryClient);
+      const signal = unmounted.current?.signal;
+      await afterRender(signal);
+      if (signal?.aborted) return;
+      if (restore && focusLost() && restore()) return;
+      focusTitleIfLost(titleRef);
+    },
+    [queryClient, titleRef],
+  );
 
   const doneText = (
     key: BulkKey,
@@ -152,13 +164,14 @@ export function useChannelBulk({
       : main;
   };
 
-  /** A finished bulk action: its line, the selection gone, the lists anew. */
+  /** A finished bulk action: its line, the selection gone, the lists anew, the focus in view. */
   const finished = (text: string) => {
+    const restore = keepFocus?.();
     onMessage(text);
     clearSelection();
     setRefusal(null);
     setDialog(null);
-    void refresh();
+    void refresh(restore);
   };
 
   /** A refused bulk action: in the bar; changed hits reload the list and its counts. */

@@ -15,6 +15,16 @@ export const newGroupName = (id: string | null): string | null =>
     ? id.slice(NEW_PREFIX.length)
     : null;
 
+/**
+ * The row of the short list a pick stands for: a typed name another listed typed name has
+ * without regard to case («kino», «Kino») is that row, not a second new group; else `id` itself.
+ */
+export const listedAs = (listed: readonly string[], id: string): string => {
+  const typed = newGroupName(id)?.toLocaleLowerCase();
+  if (typed === undefined) return id;
+  return listed.find((row) => newGroupName(row)?.toLocaleLowerCase() === typed) ?? id;
+};
+
 /** The groups as entries of the picker; a hidden one says so. */
 export const groupItems = (t: TFunction, groups: readonly LiveAdminGroup[]): ComboFieldItem[] =>
   groups.map((group) => ({

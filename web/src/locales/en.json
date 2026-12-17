@@ -7061,7 +7061,6 @@
         "createTitle": "Add source",
         "editTitle": "Edit source",
         "name": "Name",
-        "nameHelp": "The name of the channel for every profile.",
         "address": "Address",
         "addressHelp": "A stream or a channel list (M3U) with http or https, also with user and password, or multicast with udp or rtp. The address is stored encrypted and never shown again. Multicast and addresses in the home network need your grant.",
         "addressEditHelp": "Leave empty to keep the stored address.",
@@ -7166,9 +7165,8 @@
           "numberRange": "A whole number from 1 to 99999.",
           "groups": "Groups",
           "addGroup": "Add group",
-          "groupsHelp": "Viewers choose channels by group; a channel can be in several.",
-          "noGroups": "No group yet. You add groups in “Groups”.",
-          "groupHidden": "Every group of this channel is hidden. It is off until one of them is shown again or it goes into a shown group."
+          "groupHidden": "Every group of this channel is hidden. It is off until one of them is shown again or it goes into a shown group.",
+          "groupGone": "Group no longer exists"
         },
         "errors": {
           "number_taken": "Another channel has this number already.",
@@ -7682,8 +7680,7 @@
           "chooseHelp": "The source's channel list opens next. Nothing joins the offer until you apply.",
           "presetBig": "From {{threshold, number}} channels on, \"Choose …\" is preselected.",
           "presetSmall": "Below {{threshold, number}} channels, \"Take everything\" is preselected.",
-          "unknownCount": "How many channels there are shows only afterwards, so \"Choose …\" is preselected.",
-          "missing": "Choose \"Take everything\" or \"Choose …\"."
+          "unknownCount": "How many channels there are shows only afterwards, so \"Choose …\" is preselected."
         },
         "addAndChoose": "Add and choose",
         "nameHelp": "The source's name in the administration.",
@@ -7803,7 +7800,7 @@
           "no": "no",
           "state": {
             "joins": "joins",
-            "becomesException": "becomes an exception",
+            "becomesException": "new exception",
             "leaves": "leaves",
             "offered": "in the offer",
             "leftOut": "left out"

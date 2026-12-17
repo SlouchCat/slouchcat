@@ -349,6 +349,25 @@ describe('the source dialog of live TV', () => {
     expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ slots: 0 });
   });
 
+  it('disables «Speichern» while it saves, without a busy announcement', async () => {
+    let answer: (response: Response) => void = () => {};
+    mockApi(
+      routes({
+        'PATCH /admin/live/sources/2': () => new Promise<Response>((resolve) => (answer = resolve)),
+      }),
+    );
+    renderApp('/admin/tv?tab=quellen');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Kabel bearbeiten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Quelle bearbeiten' });
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    const busy = await within(dialog).findByRole('button', { name: 'Wird gespeichert …' });
+    expect(busy).toBeDisabled();
+    expect(busy).not.toHaveAttribute('aria-busy');
+    answer(json({ ...list }));
+    expect(await screen.findByText('Kabel ist gespeichert.')).toBeInTheDocument();
+  });
+
   it('adds a list from a file: name and file go up, the name from the file', async () => {
     const { fetchMock } = mockApi(routes());
     // The upload is multipart (mockApi reads JSON bodies): this route keeps the parts' names.

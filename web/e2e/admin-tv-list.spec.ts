@@ -15,6 +15,7 @@ import {
   BIG_PER_GROUP,
   addBigListFile,
   bigGroup,
+  expectBarStaysOnFocus,
   removeSources,
 } from './livetv';
 
@@ -96,16 +97,31 @@ async function walkRows(page: Page, steps: number) {
   for (const key of ['ArrowDown', 'ArrowUp']) {
     for (let step = 0; step < steps; step += 1) {
       await page.keyboard.press(key);
-      await expect
-        .poll(async () => {
-          const band = await focusedRowBand(page);
-          return band !== null && band.top >= band.headerBottom && band.bottom <= band.barTop
-            ? 'inside'
-            : JSON.stringify(band);
-        })
-        .toBe('inside');
+      await expectRowInside(page);
     }
   }
+}
+
+/** The focused row stands fully between the fixed header and the bar of the draft. */
+async function expectRowInside(page: Page) {
+  await expect
+    .poll(async () => {
+      const band = await focusedRowBand(page);
+      return band !== null && band.top >= band.headerBottom && band.bottom <= band.barTop
+        ? 'inside'
+        : JSON.stringify(band);
+    })
+    .toBe('inside');
+}
+
+/**
+ * Space on a row that starts the draft, and ↓ at once, before the bar of the draft is drawn (QA
+ * N1): the row the focus went to does not stay under the bar when it comes.
+ */
+async function chooseAndStep(page: Page) {
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowDown');
+  await expectRowInside(page);
 }
 
 /** The top of the first record row of each table, rounded. */
@@ -214,6 +230,8 @@ test('choose a group of a big source, make an exception and take it by keyboard 
     await resetFocus(page);
     await tabTo(page, channels.getByRole('checkbox').first(), 60);
     await walkRows(page, 22);
+    // Into the bar of the draft and back: the page does not scroll (QA D5 on the bulk bar).
+    await expectBarStaysOnFocus(page, bar, 'the bar of the draft');
 
     // Leaving with a draft asks first: Enter stays (the default) and the draft stays.
     const crumb = page
@@ -241,10 +259,16 @@ test('choose a group of a big source, make an exception and take it by keyboard 
     await expect(listTitle).toBeVisible();
     await expect(groupBox(page, 1)).not.toBeChecked();
     await expect(bar.getByText(`${BIG_PER_GROUP} kommen dazu`)).toHaveCount(0);
-    // The group again, by keyboard.
+    // The group again, by keyboard, at 1100 px where the next row stands where the bar comes: ↓
+    // right after Space brings that row into view above the bar.
+    await page.setViewportSize({ width: 1100, height: 900 });
     await resetFocus(page);
     await tabTo(page, groupBox(page, 1), 60);
-    await page.keyboard.press('Space');
+    await chooseAndStep(page);
+    await expectFocusOn(page, groupBox(page, 2));
+    await page.keyboard.press('ArrowUp');
+    await expectFocusOn(page, groupBox(page, 1));
+    await page.setViewportSize({ width: 1440, height: 900 });
     await expect(groupBox(page, 1)).toBeChecked();
     await expect(bar.getByText(`${BIG_PER_GROUP} kommen dazu`)).toBeVisible();
 
@@ -299,11 +323,61 @@ test('choose a group of a big source, make an exception and take it by keyboard 
     await tabTo(page, confirm, 20);
     await page.keyboard.press('Enter');
     await expect(apply).toHaveCount(0);
-    await expect(
-      page.getByText(
-        `Übernommen: ${BIG_PER_GROUP - 1} Sender neu im Angebot. Logos und Programmdaten sind unterwegs.`,
-      ),
-    ).toBeVisible();
+    const result = page.getByText(
+      `Übernommen: ${BIG_PER_GROUP - 1} Sender neu im Angebot. Logos und Programmdaten sind unterwegs.`,
+    );
+    await expect(result).toBeVisible();
+    // Under the head, in the window, not after the long list of groups (QA N3).
+    await expect(result).toBeInViewport();
+    await expect(page.locator('section[aria-labelledby="source-list-title"]')).toContainText(
+      'Übernommen:',
+    );
+    // Both panes fit their frames and a channel's state stands on one line (design review N-4).
+    const offered = inGroup.getByText('im Angebot', { exact: true }).first();
+    await expect(offered).toBeVisible();
+    for (const width of [1100, 1280, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            [...document.querySelectorAll('table')].map((table) => {
+              const frame = table.parentElement;
+              return frame ? frame.scrollWidth - frame.clientWidth : -1;
+            }),
+          ),
+        )
+        .toEqual([0, 0]);
+      expect(await offered.evaluate((state) => state.getClientRects().length), `${width}`).toBe(1);
+    }
+    // At 768 and 390 no sideways scroll either: below 768 px a long state wraps and a long name
+    // ends with an ellipsis (QA D7: «wird Ausnahme» 330/357), and no cell cuts its text (the
+    // facts line under the name, 15 px at 390 in QA 3).
+    for (const [width, height] of [
+      [768, 1024],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(offered).toBeVisible();
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            [...document.querySelectorAll('table')].map((table) => {
+              const frame = table.parentElement;
+              return frame ? frame.scrollWidth - frame.clientWidth : -1;
+            }),
+          ),
+        )
+        .toEqual([0, 0]);
+      expect(
+        await page.evaluate(() =>
+          [...document.querySelectorAll('td, th')]
+            .filter((cell) => cell.scrollWidth > cell.clientWidth + 1)
+            .map((cell) => (cell.textContent ?? '').slice(0, 40)),
+        ),
+        `${width}: cells that cut their text`,
+      ).toEqual([]);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
     // The focus lands on the title of «Unterwegs» while the strip stands, else on the list's
     // title (the strip leaves once nothing was seen under way).
     const stripTitle = page.getByText(

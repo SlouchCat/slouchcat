@@ -1,21 +1,20 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Children, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AriaButton } from './AriaButton';
 import type { ButtonVariant } from './Button';
 import styles from './BulkBar.module.css';
 import { Icon } from './Icon';
 import { Notice } from './Notice';
 
-// The bar above a list with a selection (concept 31, 20.3.8: «Sender» and «Gruppen»; the mockup's
-// .bulk): «n ausgewählt», «Alle n Treffer auswählen» once every loaded row is chosen, «Auswahl
-// aufheben», the line after a filter change, the refusal of a bulk action (it stays until closed,
+// The bar of a selection (concept 31, 20.3.8: «Sender» and «Gruppen»; the mockup's .bulk): «n
+// ausgewählt», «Alle n Treffer auswählen» once every loaded row is chosen, «Auswahl aufheben»,
+// the line after a filter change, the refusal of a bulk action (it stays until closed,
 // role=alert), and the actions: buttons where the bar is wide, a select with «Ausführen» below
 // 640 px of its own width.
 //
-// It sticks below the header at every width (the mockup), in its compact form (the select and
-// «Ausführen») where it is narrow. While it sticks, its measured height
-// stands in `--bulk-bar-height` on <html>: the page's scroll padding takes it
-// (`:root:has([data-bulk-bar])` in BulkBar.module.css), and so do the virtual lists
-// (useVirtualPlaces), so a focused row never hides under the bar.
+// It stands in a BulkDock at the bottom of the window, like the DraftBar of the Senderliste
+// (decision of 17 December 2026, against the mockup's bar on top): a bar on top pushed the list
+// down when it came, and keeping the rows in place by script failed twice. At the bottom nothing
+// above it moves when it comes, grows or goes.
 
 export interface BulkAction {
   key: string;
@@ -63,32 +62,141 @@ interface BulkBarProps {
   isPending?: boolean;
 }
 
-/** The custom property on <html> with the bar's height while it sticks (0 otherwise). */
+/** The custom property on <html> with the height of what the dock shows (0 without). */
 const HEIGHT_VAR = '--bulk-bar-height';
+/** The custom property on the dock with the room it keeps at the end of the page. */
+const ROOM_VAR = '--bulk-dock-room';
 
-/** Writes the bar's height while it sticks, and 0 when it is static or gone. */
-function useStickyHeight(ref: RefObject<HTMLElement | null>) {
+interface BulkDockProps {
+  /** The BulkBar while rows are chosen; nothing otherwise. */
+  children?: ReactNode;
+  /**
+   * The quiet line once nothing is chosen («Die Auswahl … ist aufgehoben»), in the bar's place;
+   * it goes with the next change. Said politely: its status region is always there.
+   */
+  note?: string;
+  /** «Schliessen» of the line (with `onCloseNote`); without, the line has no button. */
+  closeLabel?: string;
+  onCloseNote?: () => void;
+}
+
+/**
+ * The place of the bulk bar at the bottom of the window, at the end of the list's column: from
+ * 700 px it sticks to the bottom edge within the column, below it is fixed to the edge (the
+ * DraftBar's distances, frame and layers). It is out of the flow: what it shows covers the rows
+ * at the bottom instead of pushing them. In the flow it keeps room at the end of the page as high
+ * as what it shows, so the last rows can scroll up above it. The room grows with the bar at once;
+ * it shrinks only by what lies below the window, so the page never gets shorter under the eyes
+ * (the bar going at the very end of the page moves nothing) and the room catches up when the page
+ * scrolls away from its end. Without any room the dock stands out of the flow (no gap of its own).
+ *
+ * While it shows something, its height goes into the page's scroll padding at the bottom
+ * (`--bulk-bar-height` on <html>), so a focused row never hides under it (WCAG 2.2, 2.4.11);
+ * not while the focus is in it (BulkBar.module.css). When it comes or grows over the row with
+ * the focus, or over the row a pointer just acted on (a click on a box), that row comes up above
+ * it, as with the DraftBar: not the page itself, nothing in the bar, nothing in a dialog.
+ */
+export function BulkDock({ children, note, closeLabel, onCloseNote }: BulkDockProps) {
+  const dockRef = useRef<HTMLDivElement>(null);
+  const stackRef = useRef<HTMLDivElement>(null);
+  const covers = Children.toArray(children).length > 0 || Boolean(note);
+
   useLayoutEffect(() => {
-    const node = ref.current;
-    if (!node) return;
+    const dock = dockRef.current;
+    const stack = stackRef.current;
+    if (!dock || !stack) return;
     const root = document.documentElement;
+    let room = 0;
+    let shown = 0;
+    // The row a pointer acted on last (a click on its box): the row to keep in view when the
+    // focus did not go with the click. A key press makes the focus the measure again.
+    let pointed: Element | null = null;
+    const onPointerDown = (event: PointerEvent) => {
+      pointed = event.target instanceof Element ? event.target.closest('tr') : null;
+    };
+    const onKeyDown = () => {
+      pointed = null;
+    };
+    const setRoom = (next: number) => {
+      if (next === room) return;
+      room = next;
+      dock.style.setProperty(ROOM_VAR, `${room}px`);
+      dock.toggleAttribute('data-room', room > 0);
+    };
+    // The room follows the bar: up at once; down only by what lies below the window.
+    const fit = () => {
+      if (room <= shown) return;
+      const below = Math.max(0, root.scrollHeight - window.scrollY - window.innerHeight);
+      setRoom(Math.max(shown, room - Math.floor(below)));
+    };
+    /** The row of the focus (or of the last pointer press) when the bar now covers it. */
+    const covered = (top: number): Element | null => {
+      const active = document.activeElement;
+      let target: Element | null = null;
+      if (active instanceof HTMLElement && active !== document.body) {
+        if (stack.contains(active) || active.closest('[role="dialog"], [role="alertdialog"]')) {
+          return null;
+        }
+        target = active.closest('tr') ?? active;
+      } else if (pointed?.isConnected) {
+        target = pointed;
+      }
+      if (!target) return null;
+      const place = target.getBoundingClientRect();
+      return place.bottom > top && place.top < window.innerHeight ? target : null;
+    };
     const update = () => {
-      const sticky = getComputedStyle(node).position === 'sticky';
-      root.style.setProperty(
-        HEIGHT_VAR,
-        `${sticky ? Math.ceil(node.getBoundingClientRect().height) : 0}px`,
-      );
+      const box = stack.getBoundingClientRect();
+      const height = Math.ceil(box.height);
+      const grew = height > shown;
+      shown = height;
+      root.style.setProperty(HEIGHT_VAR, `${height}px`);
+      if (height > room) setRoom(height);
+      else fit();
+      // Came or grew over the row being worked on: it comes up above the bar (the scroll padding
+      // takes the new height already).
+      if (grew && height > 0) covered(box.top)?.scrollIntoView({ block: 'nearest' });
     };
     update();
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
-    observer?.observe(node);
-    window.addEventListener('resize', update);
+    observer?.observe(stack);
+    window.addEventListener('scroll', fit, { passive: true });
+    window.addEventListener('resize', fit);
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', onKeyDown, true);
     return () => {
       observer?.disconnect();
-      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', fit);
+      window.removeEventListener('resize', fit);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown, true);
       root.style.removeProperty(HEIGHT_VAR);
     };
-  }, [ref]);
+  }, []);
+
+  return (
+    <div
+      ref={dockRef}
+      className={styles.dock}
+      data-bulk-dock=""
+      data-bulk-cover={covers ? '' : undefined}
+    >
+      <div ref={stackRef} className={styles.stack}>
+        {children}
+        {/* The status is there before its line: a screen reader hears each new line once. */}
+        <div className={note ? styles.quiet : styles.quietEmpty}>
+          <p className={styles.quietText} role="status">
+            {note}
+          </p>
+          {note && onCloseNote && closeLabel && (
+            <AriaButton variant="ghost" size="sm" onPress={onCloseNote}>
+              {closeLabel}
+            </AriaButton>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function BulkBar({
@@ -107,13 +215,11 @@ export function BulkBar({
   runLabel,
   isPending = false,
 }: BulkBarProps) {
-  const barRef = useRef<HTMLDivElement>(null);
   const pickId = useId();
   const [picked, setPicked] = useState(actions[0]?.key ?? '');
   // The control of the last action: «Schliessen» of its refusal gives the focus back to it.
   const lastControl = useRef<HTMLElement | null>(null);
   const runRef = useRef<HTMLButtonElement>(null);
-  useStickyHeight(barRef);
 
   const run = (key: string, control: HTMLElement | null) => {
     lastControl.current = control;
@@ -134,7 +240,7 @@ export function BulkBar({
   };
 
   return (
-    <div ref={barRef} className={styles.bar} role="region" aria-label={label} data-bulk-bar="">
+    <div className={styles.bar} role="region" aria-label={label} data-bulk-bar="">
       <div className={styles.inner}>
         <div className={styles.head}>
           <strong className={styles.count}>{countLabel}</strong>

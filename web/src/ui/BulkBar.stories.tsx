@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { BulkBar, type BulkAction } from './BulkBar';
+import type { ReactNode } from 'react';
+import { BulkBar, BulkDock, type BulkAction } from './BulkBar';
 
 const nf = new Intl.NumberFormat('de-CH');
 
@@ -85,9 +86,28 @@ export const Narrow: Story = {
   ],
 };
 
+/** Rows that scroll past a dock at the end of the list, in a frame of 22rem × 30rem scrolled down. */
+function ScrolledList({ children }: { children: ReactNode }) {
+  return (
+    <div
+      style={{ width: '22rem', height: '30rem', overflow: 'auto' }}
+      ref={(node) => {
+        if (node) node.scrollTop = 600;
+      }}
+    >
+      {Array.from({ length: 40 }, (_, index) => (
+        <p key={index} style={{ margin: 0, padding: 'var(--sc-space-3)' }}>
+          {`E2E Kanal ${String(index + 1).padStart(3, '0')}`}
+        </p>
+      ))}
+      {children}
+    </div>
+  );
+}
+
 /**
- * Narrow and scrolled: the compact bar sticks below the header at every width (the mockup), above
- * the rows that scroll under it.
+ * Narrow and scrolled: the compact bar in its dock sticks at the bottom of the frame (decision of
+ * 17 December 2026, like the draft bar), above the rows that scroll under it.
  */
 export const NarrowSticky: Story = {
   args: {
@@ -97,21 +117,26 @@ export const NarrowSticky: Story = {
   },
   decorators: [
     (Story) => (
-      <div
-        style={{ width: '22rem', height: '30rem', overflow: 'auto' }}
-        ref={(node) => {
-          if (node) node.scrollTop = 600;
-        }}
-      >
-        <Story />
-        {Array.from({ length: 40 }, (_, index) => (
-          <p key={index} style={{ margin: 0, padding: 'var(--sc-space-3)' }}>
-            {`E2E Kanal ${String(index + 1).padStart(3, '0')}`}
-          </p>
-        ))}
-      </div>
+      <ScrolledList>
+        <BulkDock>
+          <Story />
+        </BulkDock>
+      </ScrolledList>
     ),
   ],
+};
+
+/** No selection left: the dock keeps the quiet line «Auswahl aufgehoben …» in the bar's place. */
+export const SelectionLifted: Story = {
+  render: () => (
+    <ScrolledList>
+      <BulkDock
+        note={`${nf.format(12)} ausgewählte Sender passen nicht zum neuen Filter; die Auswahl ist aufgehoben.`}
+        closeLabel="Schliessen"
+        onCloseNote={() => undefined}
+      />
+    </ScrolledList>
+  ),
 };
 
 /** The focus ring on the first action. */

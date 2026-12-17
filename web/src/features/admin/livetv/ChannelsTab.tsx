@@ -21,6 +21,7 @@ import {
   afterRender,
   AriaButton,
   BulkBar,
+  BulkDock,
   DataTable,
   FacetPanel,
   FacetSummary,
@@ -29,6 +30,7 @@ import {
   type BulkAction,
   type StatusMessage,
   type SummaryChip,
+  focusLost,
   focusTitleIfLost,
 } from '@/ui/aria';
 import { BulkGroupDialog } from './BulkGroupDialog';
@@ -55,8 +57,8 @@ import {
   type LiveAdminChannelSort,
   type LiveOutsideCount,
 } from './queries';
+import { chosenRowKeys, focusRowInView } from './rowFocus';
 import { listErrorText } from './listErrors';
-import { useKeepInPlace } from './useKeepInPlace';
 import { useSettledText } from './useSettledText';
 
 /** Typing waits this long before the list follows. */
@@ -243,6 +245,9 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
 
   const [editing, setEditing] = useState<LiveAdminChannel | null>(null);
   const [adding, setAdding] = useState(false);
+  // The list's frame: when the bar takes its control away, the focus goes to a row in view
+  // (rowFocus), not to the h1 at the top of the page.
+  const listRef = useRef<HTMLDivElement>(null);
   const work = useChannelBulk({
     titleRef,
     onMessage: say,
@@ -253,6 +258,10 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     facets: page?.facets,
     slots: list.slots,
     clearSelection: view.clear,
+    keepFocus: () => {
+      const acted = chosenRowKeys(listRef.current);
+      return () => focusRowInView(listRef.current, acted);
+    },
   });
   const { dialog, setDialog, finished, doneText, refresh } = work;
 
@@ -365,9 +374,11 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
   );
 
   const allChosenLoaded = allLoadedSelected(selection, view.loadedIds);
-  // The bar comes and goes above the list; the rows stay where they are on the screen.
-  const tableRef = useRef<HTMLDivElement>(null);
-  useKeepInPlace(tableRef, chosen > 0 ? 'bar' : view.status ? 'line' : 'none');
+  // The list, not the skeleton or one of the empty states.
+  const showList =
+    !list.first.isPending &&
+    !(offered === 0 && !list.first.isError) &&
+    !(matching === 0 && isFiltered(filter));
 
   return (
     <div className={styles.tab}>
@@ -466,8 +477,9 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
               </AriaButton>
             </div>
           ) : (
-            <>
-              <div className={styles.headTools}>
+            <div className={styles.headTools}>
+              {/* A 44 px target below 600 px, as the boxes of the rows (styles.touch). */}
+              <span className={styles.touch}>
                 <SelectCheck
                   label={t('admin.tv.channelList.selectLoaded')}
                   isSelected={allChosenLoaded}
@@ -477,84 +489,18 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
                   isDisabled={view.keeping}
                   onChange={view.chooseLoaded}
                 />
-                {/* The box's name says the same: the screen reader hears it once. */}
-                <span aria-hidden="true">
-                  <Text tone="secondary">{t('admin.tv.channelList.selectLoaded')}</Text>
-                </span>
-              </div>
-              {chosen > 0 && (
-                <BulkBar
-                  label={t('admin.tv.channelList.bulk.label')}
-                  countLabel={t('admin.tv.channelList.selection.count', { count: chosen })}
-                  note={
-                    selection.mode === 'filter'
-                      ? selection.except.size > 0
-                        ? t('admin.tv.channelList.selection.allNoteExcept', {
-                            count: selection.except.size,
-                          })
-                        : t('admin.tv.channelList.selection.allNote')
-                      : undefined
-                  }
-                  selectAll={
-                    view.offerAllHits
-                      ? {
-                          label: view.allHitsLabel,
-                          onPress: () => {
-                            view.chooseAllHits();
-                            setPressed({
-                              text: t('admin.tv.channelList.selection.allSaid', {
-                                count: matching,
-                              }),
-                              selection: 'next',
-                            });
-                          },
-                        }
-                      : undefined
-                  }
-                  clear={{
-                    label: t('admin.tv.channels.selectNone'),
-                    onPress: () => {
-                      view.clear();
-                      work.setRefusal(null);
-                      setPressed({
-                        text: t('admin.tv.channelList.selection.clearedSaid'),
-                        selection: 'next',
-                      });
-                    },
-                  }}
-                  info={view.status}
-                  refusal={work.refusal}
-                  onCloseRefusal={() => work.setRefusal(null)}
-                  closeLabel={t('common.close')}
-                  actions={actions}
-                  onAction={work.onBulk}
-                  pickLabel={t('admin.tv.channelList.bulk.pick')}
-                  runLabel={t('admin.tv.channelList.bulk.run')}
-                  isPending={work.isPending || view.keeping}
-                />
-              )}
-              {/* The bar's line once nothing is chosen («… ist aufgehoben»): once, where the bar
-                  stood, until closed or the next change; said politely. */}
-              <div className={styles.selectionNote}>
-                <p role="status" className={styles.selectionLine}>
-                  {chosen === 0 ? view.status : undefined}
-                </p>
-                {chosen === 0 && view.status && (
-                  <AriaButton
-                    variant="ghost"
-                    size="sm"
-                    onPress={() => {
-                      view.dismissInfo();
-                      void afterRender().then(() => focusTitleIfLost(titleRef));
-                    }}
-                  >
-                    {t('common.close')}
-                  </AriaButton>
-                )}
-              </div>
-              <VisuallyHidden role="status">{pressedText}</VisuallyHidden>
+              </span>
+              {/* The box's name says the same: the screen reader hears it once. */}
+              <span aria-hidden="true">
+                <Text tone="secondary">{t('admin.tv.channelList.selectLoaded')}</Text>
+              </span>
+            </div>
+          )}
+          <VisuallyHidden role="status">{pressedText}</VisuallyHidden>
+          {showList && (
+            <>
               <div
-                ref={tableRef}
+                ref={listRef}
                 onKeyDownCapture={onTableKey}
                 onKeyUpCapture={onTableKey}
                 onPointerDownCapture={(event) => view.markShift(event.shiftKey)}
@@ -583,6 +529,75 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
               )}
             </>
           )}
+          {/* The bar at the bottom of the window (BulkDock): it covers the rows, it does not
+              push them. Once nothing is chosen, the line «… ist aufgehoben» stands in its place
+              until closed or the next change; outside the branches, so it stays (and is said)
+              when the new filter has no hits or loads anew. */}
+          <BulkDock
+            note={chosen === 0 ? view.status : undefined}
+            closeLabel={t('common.close')}
+            onCloseNote={() => {
+              view.dismissInfo();
+              void afterRender().then(() => {
+                if (focusLost() && !focusRowInView(listRef.current)) focusTitleIfLost(titleRef);
+              });
+            }}
+          >
+            {chosen > 0 && showList && (
+              <BulkBar
+                label={t('admin.tv.channelList.bulk.label')}
+                countLabel={t('admin.tv.channelList.selection.count', { count: chosen })}
+                note={
+                  selection.mode === 'filter'
+                    ? selection.except.size > 0
+                      ? t('admin.tv.channelList.selection.allNoteExcept', {
+                          count: selection.except.size,
+                        })
+                      : t('admin.tv.channelList.selection.allNote')
+                    : undefined
+                }
+                selectAll={
+                  view.offerAllHits
+                    ? {
+                        label: view.allHitsLabel,
+                        onPress: () => {
+                          view.chooseAllHits();
+                          setPressed({
+                            text: t('admin.tv.channelList.selection.allSaid', {
+                              count: matching,
+                            }),
+                            selection: 'next',
+                          });
+                        },
+                      }
+                    : undefined
+                }
+                clear={{
+                  label: t('admin.tv.channels.selectNone'),
+                  onPress: () => {
+                    view.clear();
+                    work.setRefusal(null);
+                    if (!focusRowInView(listRef.current)) {
+                      void afterRender().then(() => focusTitleIfLost(titleRef));
+                    }
+                    setPressed({
+                      text: t('admin.tv.channelList.selection.clearedSaid'),
+                      selection: 'next',
+                    });
+                  },
+                }}
+                info={view.status}
+                refusal={work.refusal}
+                onCloseRefusal={() => work.setRefusal(null)}
+                closeLabel={t('common.close')}
+                actions={actions}
+                onAction={work.onBulk}
+                pickLabel={t('admin.tv.channelList.bulk.pick')}
+                runLabel={t('admin.tv.channelList.bulk.run')}
+                isPending={work.isPending || view.keeping}
+              />
+            )}
+          </BulkDock>
         </div>
       </div>
       {dialog?.kind === 'group' && (
@@ -653,7 +668,8 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
       {editing && (
         <ChannelDialog
           channel={editing}
-          groups={groupList}
+          groups={groups.data}
+          groupsError={groups.isError ? groups.error : undefined}
           sourceName={sourceName(editing.sourceId)}
           onClose={() => setEditing(null)}
           onMessage={say}

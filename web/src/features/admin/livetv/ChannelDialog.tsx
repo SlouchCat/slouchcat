@@ -1,9 +1,9 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { formErrors, problemMessage } from '@/api/errors';
-import { Notice } from '@/ui';
+import { Notice, Skeleton } from '@/ui';
 import {
   AriaButton,
   CheckboxGroup,
@@ -13,11 +13,18 @@ import {
   TextField,
   type StatusMessage,
 } from '@/ui/aria';
-import { groupItems, newGroupItems, newGroupName, pickerTexts } from './channels/groupPicker';
+import {
+  groupItems,
+  listedAs,
+  newGroupItems,
+  newGroupName,
+  pickerTexts,
+} from './channels/groupPicker';
 import styles from './channels/Channels.module.css';
 import {
   checkLiveChannel,
   createLiveGroup,
+  invalidateLiveTv,
   updateLiveChannel,
   type LiveAdminChannel,
   type LiveAdminGroup,
@@ -27,10 +34,14 @@ import {
 /** The highest channel number (contract 1.59.0). */
 const NUMBER_MAX = 99999;
 
+const NO_GROUPS: readonly LiveAdminGroup[] = [];
+
 interface ChannelDialogProps {
   channel: LiveAdminChannel;
-  /** Every group, in the order of the administration. */
-  groups: readonly LiveAdminGroup[];
+  /** Every group, in the order of the administration; undefined while they load. */
+  groups: readonly LiveAdminGroup[] | undefined;
+  /** Why the groups did not load; the dialog says so instead of waiting for them. */
+  groupsError?: unknown;
   /** The name of the channel's source (the facts at the top). */
   sourceName: string;
   onClose: () => void;
@@ -50,13 +61,16 @@ interface ChannelDialogProps {
  */
 export function ChannelDialog({
   channel,
-  groups,
+  groups: loaded,
+  groupsError,
   sourceName,
   onClose,
   onMessage,
   onSaved,
 }: ChannelDialogProps) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const groups = loaded ?? NO_GROUPS;
   const [name, setName] = useState(channel.ownName ?? '');
   const [number, setNumber] = useState(String(channel.number));
   // The rows of the short list: the channel's groups and every one added here (ids, or `new:` and
@@ -128,8 +142,9 @@ export function ChannelDialog({
     };
 
   const texts = pickerTexts(t);
-  const addGroup = (id: string | null) => {
-    if (id === null) return;
+  const addGroup = (picked: string | null) => {
+    if (picked === null) return;
+    const id = listedAs(listed, picked);
     if (!listed.includes(id)) setListed((rows) => [...rows, id]);
     if (!groupIds.includes(id)) change(setGroupIds)([...groupIds, id]);
     setPicks((n) => n + 1);
@@ -138,8 +153,15 @@ export function ChannelDialog({
     const typed = newGroupName(id);
     if (typed !== null) return t('admin.tv.groupPicker.newNamed', { name: typed });
     const group = byId.get(id);
-    if (!group) return id;
+    // Deleted meanwhile: never its bare id.
+    if (!group) return t('admin.tv.channels.dialog.groupGone');
     return group.hidden ? `${group.name} (${t('admin.tv.groups.hiddenMark')})` : group.name;
+  };
+
+  // Closed after a refused save: a group made by it shows in the lists all the same.
+  const close = () => {
+    if (made.current.size > 0) void invalidateLiveTv(queryClient);
+    onClose();
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -152,7 +174,7 @@ export function ChannelDialog({
     <FormDialog
       isOpen
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
       title={t('admin.tv.channels.dialog.title', { name: channel.name })}
     >
@@ -202,32 +224,47 @@ export function ChannelDialog({
           </Notice>
         )}
         <div className={styles.groupSet}>
-          <CheckboxGroup
-            name="groupIds"
-            label={t('admin.tv.channels.dialog.groups')}
-            description={
-              groupIds.length === 0 ? t('admin.tv.channelList.channelDialog.noGroup') : undefined
-            }
-            options={listed.map((id) => ({ value: id, label: rowLabel(id) }))}
-            value={groupIds}
-            onChange={change(setGroupIds)}
-          />
-          <div ref={pickerRef}>
-            <ComboField
-              key={picks}
-              label={t('admin.tv.channels.dialog.addGroup')}
-              description={t('admin.tv.channelList.channelDialog.groupsHint')}
-              placeholder={texts.placeholder}
-              items={groupItems(t, addable)}
-              fixedItems={newGroupItems(t, groups)}
-              promptIds={texts.promptIds}
-              value={null}
-              onChange={addGroup}
-              openLabel={texts.openLabel}
-              emptyLabel={texts.emptyLabel}
-              moreLabel={texts.moreLabel}
-            />
-          </div>
+          {groupsError !== undefined ? (
+            // The groups failed: no list to tick and no picker (it could not tell an existing
+            // name from a new one). The channel keeps its groups; the other fields still save.
+            <Notice tone="warning" title={problemMessage(t, groupsError)} />
+          ) : (
+            <>
+              {/* The names of the channel's groups come with the groups. */}
+              {loaded === undefined && listed.some((id) => newGroupName(id) === null) ? (
+                <Skeleton shape="block" />
+              ) : (
+                <CheckboxGroup
+                  name="groupIds"
+                  label={t('admin.tv.channels.dialog.groups')}
+                  description={
+                    groupIds.length === 0
+                      ? t('admin.tv.channelList.channelDialog.noGroup')
+                      : undefined
+                  }
+                  options={listed.map((id) => ({ value: id, label: rowLabel(id) }))}
+                  value={groupIds}
+                  onChange={change(setGroupIds)}
+                />
+              )}
+              <div ref={pickerRef}>
+                <ComboField
+                  key={picks}
+                  label={t('admin.tv.channels.dialog.addGroup')}
+                  description={t('admin.tv.channelList.channelDialog.groupsHint')}
+                  placeholder={texts.placeholder}
+                  items={groupItems(t, addable)}
+                  fixedItems={newGroupItems(t, groups)}
+                  promptIds={texts.promptIds}
+                  value={null}
+                  onChange={addGroup}
+                  openLabel={texts.openLabel}
+                  emptyLabel={texts.emptyLabel}
+                  moreLabel={texts.moreLabel}
+                />
+              </div>
+            </>
+          )}
         </div>
         {check.error && <Notice tone="warning" title={problemMessage(t, check.error)} />}
         <div className={styles.dialogActions}>
@@ -238,7 +275,7 @@ export function ChannelDialog({
           >
             {t('admin.tv.channelList.channelDialog.check')}
           </AriaButton>
-          <AriaButton variant="ghost" onPress={onClose}>
+          <AriaButton variant="ghost" onPress={close}>
             {t('common.cancel')}
           </AriaButton>
           <AriaButton type="submit" variant="primary" isPending={save.isPending}>

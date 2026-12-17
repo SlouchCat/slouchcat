@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { Icon } from './Icon';
 import { Skeleton } from './Skeleton';
-import { useVirtualPlaces, type PlaceSpan } from './useVirtualPlaces';
+import { rootPadding, useVirtualPlaces, windowCovers, type PlaceSpan } from './useVirtualPlaces';
 import styles from './DataTable.module.css';
 
 export interface DataColumn<T> {
@@ -155,12 +155,84 @@ function moveBetweenRows(event: KeyboardEvent) {
     next = step(next);
   }
   if (isSpacer(next)) return;
-  if (!(next instanceof HTMLTableRowElement)) return;
+  // The list's first or last row: the focus stays and the page stays too. The browser would
+  // scroll the page by a line per press and carry the focused row under a bar or the header
+  // (QA D8: five presses in Firefox moved the first row of «Gruppen» under the bulk bar).
+  if (!(next instanceof HTMLTableRowElement)) {
+    event.preventDefault();
+    return;
+  }
   const sameColumn = next.cells[cell.cellIndex]?.querySelector<HTMLElement>(FOCUSABLE);
   const destination = sameColumn ?? next.querySelector<HTMLElement>(FOCUSABLE);
   if (!destination) return;
   event.preventDefault();
   destination.focus();
+}
+
+/**
+ * Whether the last input was a pointer (a press) rather than a key: one pair of listeners for the
+ * whole app, set up by the first table. `:focus-visible` cannot tell: a text field, a time field
+ * or a select matches it after a click as well (QA D6).
+ */
+let pointerLast = false;
+let watching = false;
+function watchModality() {
+  if (watching || typeof document === 'undefined') return;
+  watching = true;
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      pointerLast = true;
+    },
+    true,
+  );
+  document.addEventListener(
+    'keydown',
+    () => {
+      pointerLast = false;
+    },
+    true,
+  );
+}
+
+/** Whether an element between `node` and the page scrolls (a dialog, a pane): it scrolls there. */
+function scrollsInside(node: Element): boolean {
+  for (
+    let element = node.parentElement;
+    element && element !== document.body && element !== document.documentElement;
+    element = element.parentElement
+  ) {
+    const { overflowY } = getComputedStyle(element);
+    if (
+      (overflowY === 'auto' || overflowY === 'scroll') &&
+      element.scrollHeight > element.clientHeight
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * A row that takes the focus by keyboard comes whole into view, not only its control (the
+ * browser scrolls just the control into view): ↑/↓, Page up/down, Home, End and Tab never leave
+ * the focused row cut at the bottom or under the header or a bar (WCAG 2.2, 2.4.11). What covers
+ * the window is what the virtual lists take (`windowCovers`): the app's fixed header at
+ * the top, which most pages give no scroll padding for, and the page's scroll padding at the
+ * bottom. Not after a pointer press: a row half in view, or a field in a fold-out, that is clicked
+ * stays under the pointer.
+ */
+function revealRow(event: FocusEvent) {
+  const target = event.target;
+  if (pointerLast || !(target instanceof HTMLElement)) return;
+  const row = target.closest('tr');
+  if (!row || typeof row.scrollIntoView !== 'function') return;
+  // In the window the header covers more than the page's padding says: the row keeps that much
+  // more room above it while it is brought into view.
+  const extra = scrollsInside(row) ? 0 : Math.max(0, windowCovers().top - rootPadding('start'));
+  if (extra > 0) row.style.setProperty('scroll-margin-block-start', `${extra}px`);
+  row.scrollIntoView({ block: 'nearest' });
+  if (extra > 0) row.style.removeProperty('scroll-margin-block-start');
 }
 
 /**
@@ -199,8 +271,13 @@ export function DataTable<T>({
   useEffect(() => {
     const node = body.current;
     if (!node) return;
+    watchModality();
     node.addEventListener('keydown', moveBetweenRows);
-    return () => node.removeEventListener('keydown', moveBetweenRows);
+    node.addEventListener('focusin', revealRow);
+    return () => {
+      node.removeEventListener('keydown', moveBetweenRows);
+      node.removeEventListener('focusin', revealRow);
+    };
   }, []);
   // The rows start at the body, below the header row: its top is the scroll margin.
   const places = useVirtualPlaces({

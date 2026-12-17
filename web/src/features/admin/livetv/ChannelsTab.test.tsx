@@ -410,6 +410,42 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     );
   });
 
+  it('says the lifted «all hits» also when the new filter has no hits', async () => {
+    const many = Array.from({ length: 150 }, (_, i) =>
+      channel({ id: 100 + i, name: `Kanal ${i}`, sourceName: `Kanal ${i}`, number: i + 1 }),
+    );
+    mockApi(
+      routes({
+        // «zzz» matches none of the 150 in the offer.
+        'POST /admin/live/channels/search': firstPageOnly((call) =>
+          (call.body as { filter?: LiveAdminChannelFilter }).filter?.q === 'zzz'
+            ? json({ total: many.length, matching: 0, channels: [] })
+            : searchWithin(() => many)(call),
+        ),
+      }),
+    );
+    renderApp('/admin/tv?tab=sender&q=kanal');
+    const user = userEvent.setup();
+    await screen.findByText('150 Sender');
+    // The line's status stands outside the bar before anything is lifted.
+    const lineStatus = () =>
+      [...document.querySelectorAll('p[role="status"]')].find(
+        (node) => !node.closest('[role="region"]'),
+      );
+    const before = lineStatus();
+    expect(before).toBeDefined();
+    await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
+    await user.click(await screen.findByRole('button', { name: 'Alle 150 Treffer auswählen' }));
+    // Another search with no hits: the empty state, and the line is said in the same region.
+    const search = screen.getByRole('searchbox', { name: /^Suchen/ });
+    await user.tripleClick(search);
+    await user.keyboard('zzz');
+    await screen.findByText('Kein Sender passt zu den Filtern.');
+    const line = 'Die Auswahl «alle Treffer» galt für den vorherigen Filter und ist aufgehoben.';
+    expect(await screen.findByText(line)).toBe(before);
+    expect(before).toHaveAttribute('role', 'status');
+  });
+
   it('stops at the limit of single ids, says why and offers all hits', async () => {
     // The limit made small: three loaded rows go past it.
     limit.max = 2;
@@ -689,6 +725,88 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     expect(calls.filter((call) => call.method === 'PATCH').at(-1)?.body).toEqual({
       groupIds: [4, 9],
     });
+  });
+
+  it('names no group by its bare id: a skeleton while they load, a text when one is gone', async () => {
+    let answer: (response: Response) => void = () => {};
+    mockApi(
+      routes({
+        'GET /admin/live/groups': () => new Promise<Response>((resolve) => (answer = resolve)),
+      }),
+    );
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
+    // Loading: no box named «4» (the id of the channel's group «Nord»).
+    expect(within(dialog).queryByRole('checkbox')).toBeNull();
+    expect(within(dialog).queryByText('4')).toBeNull();
+    // Loaded without «Nord» (deleted meanwhile): a text, not the id.
+    act(() => answer(json({ groups: [groups[1]] })));
+    const choice = await within(dialog).findByRole('group', { name: /^Gruppen/ });
+    expect(
+      within(choice).getByRole('checkbox', { name: 'Gruppe gibt es nicht mehr' }),
+    ).toBeChecked();
+    expect(within(dialog).queryByText('4')).toBeNull();
+  });
+
+  it('says so when the groups do not load, instead of a skeleton or a picker', async () => {
+    mockApi(routes({ 'GET /admin/live/groups': () => problem(500, 'internal') }));
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
+    // A notice where the groups stand, not the id of the channel's group «Nord».
+    expect(
+      await within(dialog).findByText('Etwas ist schiefgelaufen. Versuche es erneut.'),
+    ).toBeVisible();
+    expect(within(dialog).queryByRole('group', { name: /^Gruppen/ })).toBeNull();
+    expect(within(dialog).queryByText('4')).toBeNull();
+    // No picker either: it could not tell an existing name from a new one (review L1).
+    expect(within(dialog).queryByRole('combobox', { name: 'Gruppe hinzufügen' })).toBeNull();
+    // The rest of the dialog works: name and number stay editable.
+    expect(within(dialog).getByRole('textbox', { name: /^Nummer/ })).toBeEnabled();
+  });
+
+  it('takes a typed name once, without regard to case', async () => {
+    mockApi(routes());
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
+    await user.click(within(dialog).getByRole('combobox', { name: 'Gruppe hinzufügen' }));
+    await user.keyboard('Kino{ArrowDown}{Enter}');
+    await user.keyboard('kino{ArrowDown}{Enter}');
+    const choice = within(dialog).getByRole('group', { name: /^Gruppen/ });
+    expect(
+      within(choice)
+        .getAllByRole('checkbox')
+        .map((box) => box.getAttribute('value')),
+    ).toEqual(['4', 'new:Kino']);
+  });
+
+  it('reloads the groups when the dialog closes after a group was made by a refused save', async () => {
+    const { calls } = mockApi(
+      routes({
+        'POST /admin/live/groups': () =>
+          json({ id: 9, name: 'Kino', channelCount: 0, hidden: false, recreatedBy: 0 }, 201),
+        'PATCH /admin/live/channels/11': () => problem(500, 'internal'),
+      }),
+    );
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Bearbeiten: Eins' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Eins bearbeiten' });
+    await user.click(within(dialog).getByRole('combobox', { name: 'Gruppe hinzufügen' }));
+    await user.keyboard('Kino{ArrowDown}{Enter}');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await within(dialog).findByRole('button', { name: 'Speichern' });
+    await waitFor(() => expect(calls.filter((call) => call.method === 'PATCH')).toHaveLength(1));
+    const reads = () =>
+      calls.filter((call) => call.method === 'GET' && call.path === '/admin/live/groups').length;
+    const before = reads();
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(reads()).toBeGreaterThan(before));
   });
 
   it('draws the channel dialog for hundreds of groups with its own groups only', async () => {

@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { adminArea, adminEntry } from './admin';
 import { CSRF } from './catalog';
 import { expect, test } from './fixtures';
@@ -9,17 +9,34 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
-import { addOfferListFile, addListFile, groupChannels, groupIdOf, removeSources } from './livetv';
+import {
+  addListFile,
+  addOfferListFile,
+  expectBarStaysOnFocus,
+  expectRowInBand,
+  focusedRowBand,
+  groupChannels,
+  groupIdOf,
+  pointAt,
+  pressBox,
+  pressInBand,
+  removeSources,
+  scrollToEnd,
+  scrollToY,
+  scrollYOf,
+  settle,
+  topOf,
+} from './livetv';
 
 // /admin/tv «Sender» (concept 31 package 14, 20.3.5 to 20.3.8) and «Einstellungen» (11.6, 7.2) by
 // keyboard (rule 8) against the real administration API, without a stream (build plan B.32). A
 // list file with 300 invented channels under `.example` addresses comes in through the API; the
 // page reads it in windows. ←/→ move between the tabs (the address follows); the search narrows
 // the list on the server; the list is one Tab stop in which ↑/↓, Page up/down, Home and End keep
-// the column; Space chooses a row, Shift+Space the range; Shift+Tab from the list reaches the bulk
-// bar; «Alle n Treffer auswählen» chooses beyond the loaded rows; a refused action of the bar
-// stands in the bar, one of a row under the row, both until closed; dialogs close with Escape
-// onto their button; a facet narrows and its chip undoes it. «Einstellungen» saves the source's
+// the column; Space chooses a row, Shift+Space the range; Tab from the list reaches the bulk bar
+// at the bottom of the window; «Alle n Treffer auswählen» chooses beyond the loaded rows; a
+// refused action of the bar stands in the bar, one of a row under the row, both until closed;
+// dialogs close with Escape onto their button; a facet narrows and its chip undoes it. «Einstellungen» saves the source's
 // reception slots, «Schnelles Zappen» and the run-on with one «Speichern». Visible focus, no focus
 // trap, Back leaves.
 
@@ -49,17 +66,20 @@ const focusedLabel = (page: Page) =>
     );
   });
 
-/** Shift+Tab until the focus is inside `region` (at most `max` presses). */
-async function shiftTabInto(page: Page, region: string, max = 4): Promise<void> {
+/**
+ * Tab until the focus is inside `region` (at most `max` presses): the bar at the bottom comes
+ * after the list, which is one Tab stop (its row's controls, then the bar).
+ */
+async function tabInto(page: Page, region: string, max = 12): Promise<void> {
   for (let i = 0; i < max; i += 1) {
-    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
     const inside = await page.evaluate(
       (name) => !!document.activeElement?.closest(`[role="region"][aria-label="${name}"]`),
       region,
     );
     if (inside) return;
   }
-  throw new Error(`Shift+Tab did not reach ${region}`);
+  throw new Error(`Tab did not reach ${region}`);
 }
 
 /** Shift+Tab until `locator` has the focus (at most `max` presses). */
@@ -195,11 +215,11 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
     await expect(bar.getByText('3 ausgewählt')).toBeVisible();
     await expect(box('002')).toBeChecked();
 
-    // Shift+Tab from the list reaches the bar. «Bereithalten» on a source with one slot is
-    // refused in the bar until closed; closing returns the focus to the action.
-    await shiftTabInto(page, 'Aktionen für die Auswahl');
+    // Tab from the list reaches the bar at the bottom. «Bereithalten» on a source with one slot
+    // is refused in the bar until closed; closing returns the focus to the action.
+    await tabInto(page, 'Aktionen für die Auswahl');
     const warm = bar.getByRole('button', { name: 'Bereithalten', exact: true });
-    await shiftTabTo(page, warm, 12);
+    await tabTo(page, warm, 12);
     await page.keyboard.press('Enter');
     const refusal = bar.getByRole('alert');
     await expect(refusal).toContainText('Bereithalten abgelehnt.');
@@ -221,9 +241,9 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
     await toBox(page, table, 4);
     await expectFocusOn(page, box('004'));
     await page.keyboard.press('Space');
-    await shiftTabInto(page, 'Aktionen für die Auswahl');
+    await tabInto(page, 'Aktionen für die Auswahl');
     const numbering = bar.getByRole('button', { name: 'Nummerieren …' });
-    await shiftTabTo(page, numbering, 12);
+    await tabTo(page, numbering, 12);
     await page.keyboard.press('Enter');
     const numberDialog = page.getByRole('dialog', { name: '1 Sender nummerieren' });
     await expect(numberDialog).toBeVisible();
@@ -239,7 +259,7 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
     await tabTo(page, head, 90);
     await page.keyboard.press('Space');
     const allHits = bar.getByRole('button', { name: `Alle ${BIG_COUNT} Treffer auswählen` });
-    await tabTo(page, allHits, 6);
+    await tabTo(page, allHits, 16);
     await page.keyboard.press('Enter');
     await expect(bar.getByText(`${BIG_COUNT} ausgewählt`)).toBeVisible();
     // The pressed link left with the offer; Tab goes on from the bar's head.
@@ -349,8 +369,8 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
     await toBox(page, table, 1);
     await expectFocusOn(page, box('001'));
     await page.keyboard.press('Space');
-    await shiftTabInto(page, 'Aktionen für die Auswahl');
-    await shiftTabTo(page, bar.getByRole('button', { name: 'Aus dem Angebot nehmen …' }), 12);
+    await tabInto(page, 'Aktionen für die Auswahl');
+    await tabTo(page, bar.getByRole('button', { name: 'Aus dem Angebot nehmen …' }), 12);
     await page.keyboard.press('Enter');
     const takeOut = page.getByRole('dialog', { name: '1 Sender aus dem Angebot nehmen?' });
     await expect(takeOut.getByText('Geht verloren')).toBeVisible();
@@ -422,7 +442,7 @@ test('the selection across a filter change: what still matches stays, «all hits
     await resetFocus(page);
     await tabTo(page, head, 90);
     await page.keyboard.press('Space');
-    await tabTo(page, bar.getByRole('button', { name: `Alle ${BIG_COUNT} Treffer auswählen` }), 6);
+    await tabTo(page, bar.getByRole('button', { name: `Alle ${BIG_COUNT} Treffer auswählen` }), 16);
     await page.keyboard.press('Enter');
     await expect(bar.getByText(`${BIG_COUNT} ausgewählt`, { exact: true })).toBeVisible();
     await toBox(page, table, 20);
@@ -466,6 +486,292 @@ test('the selection across a filter change: what still matches stays, «all hits
     await removeSources(owner);
   }
 });
+
+/** An action of the bulk bar by the pointer: its button, or below 600 px «Aktion» and «Ausführen». */
+async function runBulk(page: Page, bar: Locator, key: string, label: string): Promise<void> {
+  const button = bar.getByRole('button', { name: label, exact: true });
+  if (await button.isVisible()) {
+    await pointAt(page, button);
+    return;
+  }
+  await bar.getByRole('combobox', { name: 'Aktion' }).selectOption(key);
+  await pointAt(page, bar.getByRole('button', { name: 'Ausführen' }));
+}
+
+// The bulk bar sticks at the bottom of the window (decision of 17 December 2026): nothing above it
+// moves when it comes, grows (a refusal) or goes, at the top of the page, deep in the list and at
+// its very end; a focused row never stands under it or under the header, for every key of the
+// list; the focus going into the bar and out of it, or a refusal closing, scrolls nothing. At
+// three widths, a test each, in Chromium and Firefox. Positions only.
+const SIZES = [
+  [1440, 900],
+  [768, 1024],
+  [390, 844],
+] as const;
+
+/** «Sender» with BIG_COUNT channels at `width` × `height`, and what the tests below measure. */
+async function openBulkPage(page: Page, owner: APIRequestContext, width: number, height: number) {
+  await removeSources(owner);
+  await addOfferListFile(owner, BIG, BIG_COUNT);
+  await page.setViewportSize({ width, height });
+  await page.goto('/admin/tv?tab=sender');
+  const table = page.getByRole('table', { name: 'Sender im Angebot' });
+  const box = (n: string) => table.getByRole('checkbox', { name: `E2E Kanal ${n} auswählen` });
+  const bar = page.getByRole('region', { name: 'Aktionen für die Auswahl' });
+  await expect(box('001')).toBeAttached();
+  return {
+    table,
+    box,
+    row: (n: string) => box(n).locator('xpath=ancestor::tr[1]'),
+    bar,
+    clear: bar.getByRole('button', { name: 'Auswahl aufheben' }),
+  };
+}
+
+for (const [width, height] of SIZES) {
+  test(`the bulk bar at the bottom moves nothing above it at ${width} @keyboard`, async ({
+    page,
+    owner,
+  }) => {
+    try {
+      const { table, box, row, bar, clear } = await openBulkPage(page, owner, width, height);
+      const headBox = page.getByRole('checkbox', { name: 'Geladene auswählen' });
+      // The head box: its label, the box on the screen (the input in it is visually hidden).
+      const head = headBox.locator('xpath=ancestor::label[1]');
+      const search = page.getByRole('searchbox', { name: /^Suchen/ });
+      type Places = Record<string, Locator>;
+
+      /** The tops of `places` and the page's scroll position. */
+      const where = async (places: Places) => {
+        const tops: Record<string, number> = { scrollY: await scrollYOf(page) };
+        for (const [name, locator] of Object.entries(places)) tops[name] = await topOf(locator);
+        return tops;
+      };
+      /** Every place stands where it stood (within a pixel), the page did not scroll. */
+      const expectSame = async (places: Places, before: Record<string, number>, what: string) => {
+        const after = await where(places);
+        for (const name of Object.keys(before)) {
+          expect
+            .soft(
+              Math.abs(after[name] - before[name]),
+              `${what}: ${name} ${before[name]} → ${after[name]}`,
+            )
+            .toBeLessThanOrEqual(1);
+        }
+      };
+      /** The bar comes (by `press`), grows by a refusal that closes, and goes (by the pointer). */
+      const comeGrowGo = async (press: () => Promise<void>, places: Places, what: string) => {
+        let before = await where(places);
+        await press();
+        await expect(bar).toBeVisible();
+        await expectSame(places, before, `${what}, the bar comes`);
+        before = await where(places);
+        await runBulk(page, bar, 'warmOn', 'Bereithalten');
+        const refusal = bar.getByRole('alert');
+        await expect(refusal).toContainText('Bereithalten abgelehnt.');
+        await expectSame(places, before, `${what}, a refusal grows it`);
+        await pointAt(page, refusal.getByRole('button', { name: 'Schliessen' }));
+        await expect(refusal).toHaveCount(0);
+        await expectSame(places, before, `${what}, the refusal closes`);
+        await pointAt(page, clear);
+        await expect(bar).toHaveCount(0);
+        await expectSame(places, before, `${what}, the bar goes`);
+      };
+
+      if (width === 1440) {
+        // The table fits its frame: no sideways scroll of 2 px for «Bearbeiten» (QA N4).
+        await expect
+          .poll(() =>
+            table.evaluate((element) => {
+              const frame = element.parentElement;
+              return frame ? frame.scrollWidth - frame.clientWidth : -1;
+            }),
+          )
+          .toBe(0);
+      }
+      if (width === 390) {
+        // A touch target of 44 px below 600 px (QA N8).
+        expect((await head.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+
+      // 1. Near the top of the page: the head box (in the window) chooses the loaded rows.
+      await scrollToY(head, Math.round(height * 0.6));
+      await comeGrowGo(() => pressBox(headBox), { search, head, first: row('001') }, 'top');
+
+      // 2. Deep in the list: a ticked row at 40 % of the window (down the page until the
+      // virtual list draws it).
+      for (let i = 0; i < 60 && (await box('041').count()) === 0; i += 1) {
+        await page.mouse.wheel(0, 400);
+        await settle(page);
+      }
+      await scrollToY(row('041'), Math.round(height * 0.4));
+      await comeGrowGo(
+        () => pressBox(box('041')),
+        { ticked: row('041'), above: row('040 HD') },
+        'deep',
+      );
+
+      // 3. At the very end of the page: the bar going does not move the rows (review H-B).
+      // The last page of rows arrives once the end is near and its rows measure taller than
+      // their estimate, so the end moves away again (Firefox at 768): to the end until the last
+      // row is there.
+      await expect
+        .poll(async () => {
+          await scrollToEnd(page);
+          return box('300 HD').count();
+        })
+        .toBe(1);
+      await scrollToEnd(page);
+      await expect(row('300 HD')).toBeInViewport();
+      await settle(page);
+      const last = { last: row('300 HD'), before: row('299') };
+      let before = await where(last);
+      // A row the bar does not cover (one it covers comes up above it, the test below).
+      await pointAt(page, box('296').locator('xpath=ancestor::label[1]'));
+      await expect(bar).toBeVisible();
+      await expectSame(last, before, 'end, the bar comes');
+      // The page keeps room at its end as high as the bar, also once a refusal grows it (QA D4):
+      // scrolled down into it, the last rows stand above the bar.
+      const lastAboveBar = async (what: string) => {
+        await scrollToEnd(page);
+        const lastBox = await last.last.boundingBox();
+        expect
+          .soft((lastBox?.y ?? 0) + (lastBox?.height ?? 0), `${what}: the last row above the bar`)
+          .toBeLessThanOrEqual((await topOf(bar)) + 1);
+      };
+      await lastAboveBar('end');
+      await runBulk(page, bar, 'warmOn', 'Bereithalten');
+      const refusal = bar.getByRole('alert');
+      await expect(refusal).toContainText('Bereithalten abgelehnt.');
+      await lastAboveBar('end, with the refusal');
+      await pointAt(page, refusal.getByRole('button', { name: 'Schliessen' }));
+      await expect(refusal).toHaveCount(0);
+      // The bar shrinks and goes at the very end: the room stays while it shows, nothing moves.
+      before = await where(last);
+      await pointAt(page, clear);
+      await expect(bar).toHaveCount(0);
+      await expectSame(last, before, 'end, the bar goes');
+      // Away from the end the room follows the bar again (none): it shrinks out of sight.
+      await page.evaluate(() =>
+        window.scrollBy({ top: -2 * window.innerHeight, behavior: 'instant' }),
+      );
+      await expect
+        .poll(() =>
+          page.evaluate(() =>
+            document
+              .querySelector<HTMLElement>('[data-bulk-dock]')
+              ?.style.getPropertyValue('--bulk-dock-room'),
+          ),
+        )
+        .toBe('0px');
+    } finally {
+      await removeSources(owner);
+    }
+  });
+
+  test(`the bulk bar at the bottom never covers the focused row at ${width} @keyboard`, async ({
+    page,
+    owner,
+  }) => {
+    try {
+      const { box, row, bar, clear } = await openBulkPage(page, owner, width, height);
+      // With a selection: the focused row stands between the header and the bar after every
+      // key; into the bar and out of it the page does not scroll.
+      await scrollToY(row('011'), Math.round(height * 0.4));
+      await box('011').focus();
+      await page.keyboard.press('Space');
+      await expect(bar).toBeVisible();
+      await expectRowInBand(page, 'Space');
+      for (let i = 0; i < 30; i += 1) await pressInBand(page, 'ArrowDown', `↓ ${i + 1}`);
+      for (let i = 0; i < 5; i += 1) await pressInBand(page, 'PageDown', `Page down ${i + 1}`);
+      await pressInBand(page, 'End', 'End');
+      await expectBarStaysOnFocus(page, bar, 'at the end');
+      for (let i = 0; i < 5; i += 1) await pressInBand(page, 'PageUp', `Page up ${i + 1}`);
+      await pressInBand(page, 'Home', 'Home');
+      // ↑ at the first row keeps the focus and the page (QA D8: the browser scrolled a line per
+      // press and carried the row under the bar).
+      for (let i = 0; i < 5; i += 1)
+        await pressInBand(page, 'ArrowUp', `↑ at the first row ${i + 1}`);
+      await expectBarStaysOnFocus(page, bar, 'at the top');
+      await pointAt(page, clear);
+      await expect(bar).toHaveCount(0);
+    } finally {
+      await removeSources(owner);
+    }
+  });
+
+  // The bar coming over the row being worked on brings that row up above it (QA D1, review H1):
+  // the row ticked by Space with its bottom near the window's bottom, and the row ticked by the
+  // pointer there. A row it does not cover stays where it is (the tests above).
+  test(`the bulk bar brings the row it would cover into view at ${width} @keyboard`, async ({
+    page,
+    owner,
+  }) => {
+    try {
+      const { box, row, bar, clear } = await openBulkPage(page, owner, width, height);
+      const nearBottom = async (locator: Locator) => {
+        const rowHeight = (await locator.boundingBox())?.height ?? 0;
+        await scrollToY(locator, Math.round(height - rowHeight - 8));
+        await settle(page);
+      };
+      await nearBottom(row('011'));
+      await box('011').focus();
+      await expectRowInBand(page, 'the row near the bottom, before');
+      await page.keyboard.press('Space');
+      await expect(bar).toBeVisible();
+      await expectRowInBand(page, 'Space near the bottom');
+      await pointAt(page, clear);
+      await expect(bar).toHaveCount(0);
+
+      await nearBottom(row('013'));
+      await pointAt(page, box('013').locator('xpath=ancestor::label[1]'));
+      await expect(bar).toBeVisible();
+      await settle(page);
+      const ticked = await row('013').boundingBox();
+      expect
+        .soft((ticked?.y ?? 0) + (ticked?.height ?? 0), 'the clicked row above the bar')
+        .toBeLessThanOrEqual((await topOf(bar)) + 1);
+      await pointAt(page, clear);
+      await expect(bar).toHaveCount(0);
+    } finally {
+      await removeSources(owner);
+    }
+  });
+
+  // After a bulk action deep in the list the page stays where it was and the focus lands on a
+  // row in view, the acted one while it is there (QA D2: the h1 took it and the page jumped to
+  // its top).
+  test(`a bulk action deep in the list leaves the page where it was at ${width} @keyboard`, async ({
+    page,
+    owner,
+  }) => {
+    try {
+      const { box, row, bar } = await openBulkPage(page, owner, width, height);
+      for (let i = 0; i < 60 && (await box('041').count()) === 0; i += 1) {
+        await page.mouse.wheel(0, 400);
+        await settle(page);
+      }
+      await scrollToY(row('041'), Math.round(height * 0.4));
+      await settle(page);
+      await pressBox(box('041'));
+      await pressBox(box('042'));
+      await expect(bar).toBeVisible();
+      const rowHeight = (await row('041').boundingBox())?.height ?? 0;
+      const before = await scrollYOf(page);
+      await runBulk(page, bar, 'on', 'Einschalten');
+      await expect(page.getByText(/^2 Sender eingeschaltet\.$/)).toBeVisible();
+      await expect(bar).toHaveCount(0);
+      await expect.poll(async () => (await focusedRowBand(page))?.place).toBe('40');
+      await settle(page);
+      expect
+        .soft(Math.abs((await scrollYOf(page)) - before), 'the page stays (within a row)')
+        .toBeLessThanOrEqual(rowHeight);
+      await expectRowInBand(page, 'the focus after the action');
+    } finally {
+      await removeSources(owner);
+    }
+  });
+}
 
 test('the reception settings: slots, «Schnelles Zappen» and run-on by keyboard @keyboard', async ({
   page,

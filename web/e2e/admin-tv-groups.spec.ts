@@ -1,3 +1,4 @@
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
   expectFocusOn,
@@ -15,7 +16,17 @@ import {
   focusGroupRow,
   groupChannels,
   groupIdOf,
+  expectRowInBand,
+  focusedRowBand,
+  pointAt,
+  pressBox,
+  pressInBand,
   removeSources,
+  scrollToEnd,
+  scrollToY,
+  scrollYOf,
+  settle,
+  topOf,
 } from './livetv';
 
 // /admin/tv «Gruppen» (concept 31 packages 10 and 14.7, mockup «Gruppen») by keyboard (rule 8)
@@ -27,11 +38,13 @@ import {
 // arrow; «Verschieben …» puts a group at a place by number («Ganz nach unten», Escape returns the
 // focus); «Umbenennen» refuses a name another group has at the field; «Gruppe hinzufügen» puts a
 // new one at the end; the search filters, Space on the box of every hit selects them, and the bar
-// above the list (reached before it) hides them and shows them again; «Löschen» asks after the
+// at the bottom of the window (reached after the list) hides them and shows them again; «Löschen» asks after the
 // dry run and says the channels stay; the bar deletes the selection. Visible focus, no focus
 // trap, Back leaves.
 
 const SOURCE = 'E2E Gruppen';
+/** Rows per Page up/down on «Gruppen» (GroupsTab's PAGE_STEP). */
+const GROUP_PAGE_STEP = 10;
 
 test('order, move, rename, add, select and delete channel groups by keyboard @keyboard', async ({
   page,
@@ -169,8 +182,8 @@ test('order, move, rename, add, select and delete channel groups by keyboard @ke
       .poll(async () => (await names()).slice(-2))
       .toEqual(['E2E Sport HD', 'E2E Kinder']);
 
-    // The search keeps the own groups; Space on the box of every hit selects them, the bar
-    // above the list hides them by their ids and shows them again.
+    // The search keeps the own groups; Space on the box of every hit selects them, the bar at
+    // the bottom hides them by their ids and shows them again.
     const search = page.getByRole('searchbox', { name: 'Gruppen suchen' });
     await resetFocus(page);
     await tabTo(page, search, 40);
@@ -183,25 +196,34 @@ test('order, move, rename, add, select and delete channel groups by keyboard @ke
     await page.keyboard.press('Space');
     const bar = page.getByRole('region', { name: 'Aktionen für die ausgewählten Gruppen' });
     await expect(bar.getByText(`${E2E_GROUP_COUNT} Gruppen ausgewählt`)).toBeVisible();
-    // The bar comes before the list.
+    // The bar stands at the bottom of the window, after the list in the Tab order.
     const hideAll = bar.getByRole('button', { name: 'Ausblenden' });
-    await tabTo(page, hideAll, 10);
+    await tabTo(page, hideAll, 30);
     expect(
-      await table.evaluate((node) => node.contains(document.activeElement)),
-      'the bar is reached before the list',
-    ).toBe(false);
+      await table.evaluate(
+        (node) =>
+          (node.compareDocumentPosition(document.activeElement!) &
+            Node.DOCUMENT_POSITION_FOLLOWING) !==
+          0,
+      ),
+      'the bar is reached after the list',
+    ).toBe(true);
     await page.keyboard.press('Enter');
     await expect(page.getByText(`${E2E_GROUP_COUNT} Gruppen ausgeblendet.`)).toBeVisible();
     await expect(bar).toHaveCount(0);
-    await expectFocusOn(page, search);
+    // The focus goes to a hidden row in view, not up to the search (QA D2: the page jumped).
+    await expect(table.locator('tbody input[type="checkbox"]:focus')).toHaveCount(1);
+    await expectVisibleFocus(page);
     await expect
       .poll(async () =>
         (await e2eGroups(owner)).filter((group) => group.hidden).map((group) => group.name),
       )
       .toHaveLength(E2E_GROUP_COUNT);
+    // «Alle … auswählen» stands before the list: back to the search, then Tab.
+    await search.focus();
     await tabTo(page, every, 20);
     await page.keyboard.press('Space');
-    await tabTo(page, bar.getByRole('button', { name: 'Einblenden' }), 10);
+    await tabTo(page, bar.getByRole('button', { name: 'Einblenden' }), 30);
     await page.keyboard.press('Enter');
     await expect(page.getByText(`${E2E_GROUP_COUNT} Gruppen eingeblendet.`)).toBeVisible();
     await expect
@@ -209,9 +231,10 @@ test('order, move, rename, add, select and delete channel groups by keyboard @ke
       .toBe(false);
 
     // The bar deletes the selection after the dry run: own groups, no channels.
+    await search.focus();
     await tabTo(page, every, 20);
     await page.keyboard.press('Space');
-    await tabTo(page, bar.getByRole('button', { name: 'Löschen …' }), 10);
+    await tabTo(page, bar.getByRole('button', { name: 'Löschen …' }), 30);
     await page.keyboard.press('Enter');
     const many = page.getByRole('dialog', { name: `${E2E_GROUP_COUNT} Gruppen löschen?` });
     await expect(many.getByText('In den Gruppen ist kein Sender.')).toBeVisible();
@@ -268,6 +291,323 @@ test('order, move, rename, add, select and delete channel groups by keyboard @ke
 // oben» orders it there (the focus stays in the column), a keyboard drag from the grip (→, Enter,
 // Tab to the other list, Enter) moves «E2E Drei» to the left, Escape cancels a drag. Visible
 // focus, no focus trap, both widths (narrow: the columns stand one above the other).
+
+// The bulk bar sticks at the bottom of the window (decision of 17 December 2026): nothing above it
+// moves when it comes, grows (a refusal) or goes, at the top of the page, deep in the list and at
+// its very end; a focused row never stands under it or under the header; the focus going into
+// the bar and out of it, or a refusal closing, scrolls nothing. At three widths, a test each, in
+// Chromium and Firefox. Positions only. The refusal comes from an answer of the test (the server
+// skips unknown ids and refuses nothing a test can provoke), so the service worker stays out.
+test.describe('«Gruppen» with the bulk bar at the bottom', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  /** «Gruppen» with the groups of the list and E2E_GROUP_COUNT own ones at `width` × `height`. */
+  const openGroups = async (
+    page: Page,
+    owner: APIRequestContext,
+    width: number,
+    height: number,
+  ) => {
+    await removeSources(owner);
+    await addListFile(owner, SOURCE);
+    await addGroups(owner);
+    await page.setViewportSize({ width, height });
+    await page.goto('/admin/tv?tab=gruppen');
+    const table = page.getByRole('table', { name: 'Gruppen' });
+    const box = (n: string) => table.getByRole('checkbox', { name: `E2E Gruppe ${n} auswählen` });
+    const bar = page.getByRole('region', { name: 'Aktionen für die ausgewählten Gruppen' });
+    await expect(box('05')).toBeAttached();
+    return {
+      table,
+      box,
+      row: (n: string) => box(n).locator('xpath=ancestor::tr[1]'),
+      bar,
+      clear: bar.getByRole('button', { name: 'Auswahl aufheben' }),
+    };
+  };
+
+  for (const [width, height] of [
+    [1440, 900],
+    [768, 1024],
+    [390, 844],
+  ] as const) {
+    test(`the bulk bar at the bottom moves nothing above it at ${width} @keyboard`, async ({
+      page,
+      owner,
+    }) => {
+      try {
+        const { box, row, bar, clear } = await openGroups(page, owner, width, height);
+        const headInput = page.getByRole('checkbox', { name: /^Alle \d+ Treffer auswählen$/ });
+        // The head box: its label, the box on the screen (the input in it is visually hidden).
+        const head = headInput.locator('xpath=ancestor::label[1]');
+        const search = page.getByRole('searchbox', { name: 'Gruppen suchen' });
+        // «Ausblenden» is refused while `refuse` is on.
+        let refuse = false;
+        await page.route('**/api/v1/admin/live/groups', async (route) => {
+          if (!refuse || route.request().method() !== 'PATCH') return route.fallback();
+          await route.fulfill({
+            status: 422,
+            contentType: 'application/problem+json',
+            body: JSON.stringify({
+              type: 'about:blank',
+              title: 'validation_failed',
+              status: 422,
+              code: 'validation_failed',
+              errors: [{ field: 'ids', code: 'too_long' }],
+            }),
+          });
+        });
+        type Places = Record<string, Locator>;
+        const where = async (places: Places) => {
+          const tops: Record<string, number> = { scrollY: await scrollYOf(page) };
+          for (const [name, locator] of Object.entries(places)) tops[name] = await topOf(locator);
+          return tops;
+        };
+        const expectSame = async (places: Places, before: Record<string, number>, what: string) => {
+          const after = await where(places);
+          for (const name of Object.keys(before)) {
+            expect
+              .soft(
+                Math.abs(after[name] - before[name]),
+                `${what}: ${name} ${before[name]} → ${after[name]}`,
+              )
+              .toBeLessThanOrEqual(1);
+          }
+        };
+        const hide = async () => {
+          const button = bar.getByRole('button', { name: 'Ausblenden', exact: true });
+          if (await button.isVisible()) return pointAt(page, button);
+          await bar.getByRole('combobox', { name: 'Aktion' }).selectOption('hide');
+          await pointAt(page, bar.getByRole('button', { name: 'Ausführen' }));
+        };
+        /** The bar comes (by `press`), grows by a refusal that closes, and goes (by the pointer). */
+        const comeGrowGo = async (press: () => Promise<void>, places: Places, what: string) => {
+          let before = await where(places);
+          await press();
+          await expect(bar).toBeVisible();
+          await expectSame(places, before, `${what}, the bar comes`);
+          before = await where(places);
+          refuse = true;
+          await hide();
+          const refusal = bar.getByRole('alert');
+          await expect(refusal).toBeVisible();
+          refuse = false;
+          await expectSame(places, before, `${what}, a refusal grows it`);
+          await pointAt(page, refusal.getByRole('button', { name: 'Schliessen' }));
+          await expect(refusal).toHaveCount(0);
+          await expectSame(places, before, `${what}, the refusal closes`);
+          await pointAt(page, clear);
+          await expect(bar).toHaveCount(0);
+          await expectSame(places, before, `${what}, the bar goes`);
+        };
+
+        if (width === 390) {
+          // A touch target of 44 px below 600 px (QA N8).
+          expect((await head.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        }
+
+        // 1. Near the top of the page: the head box (in the window) chooses every hit.
+        await scrollToY(head, Math.round(height * 0.6));
+        await comeGrowGo(() => pressBox(headInput), { search, head, first: row('01') }, 'top');
+
+        // 2. Deep in the list: a ticked row at 40 % of the window.
+        await scrollToY(row('20'), Math.round(height * 0.4));
+        await comeGrowGo(
+          () => pressBox(box('20')),
+          { ticked: row('20'), above: row('19') },
+          'deep',
+        );
+
+        // 3. At the very end of the page: the bar going does not move the rows (review H-B).
+        await scrollToEnd(page);
+        await settle(page);
+        const last = { last: row('36'), before: row('35') };
+        let before = await where(last);
+        await pointAt(page, box('35').locator('xpath=ancestor::label[1]'));
+        await expect(bar).toBeVisible();
+        await expectSame(last, before, 'end, the bar comes');
+        // The page keeps room at its end as high as the bar, also once a refusal grows it (QA
+        // D4): scrolled down into it, the last rows stand above the bar.
+        const lastAboveBar = async (what: string) => {
+          await scrollToEnd(page);
+          const lastBox = await last.last.boundingBox();
+          expect
+            .soft((lastBox?.y ?? 0) + (lastBox?.height ?? 0), `${what}: the last row above the bar`)
+            .toBeLessThanOrEqual((await topOf(bar)) + 1);
+        };
+        await lastAboveBar('end');
+        refuse = true;
+        await hide();
+        const refusal = bar.getByRole('alert');
+        await expect(refusal).toBeVisible();
+        refuse = false;
+        await lastAboveBar('end, with the refusal');
+        await pointAt(page, refusal.getByRole('button', { name: 'Schliessen' }));
+        await expect(refusal).toHaveCount(0);
+        before = await where(last);
+        await pointAt(page, clear);
+        await expect(bar).toHaveCount(0);
+        await expectSame(last, before, 'end, the bar goes');
+      } finally {
+        await removeSources(owner);
+      }
+    });
+
+    test(`the bulk bar at the bottom never covers the focused row at ${width} @keyboard`, async ({
+      page,
+      owner,
+    }) => {
+      try {
+        const { table, box, row, bar, clear } = await openGroups(page, owner, width, height);
+        // With a selection: the focused row stands between the header and the bar after every
+        // key (38 rows: fewer presses than on «Sender»); the focus going from the control before
+        // the bar into it and back scrolls nothing.
+        await scrollToY(row('05'), Math.round(height * 0.4));
+        await box('05').focus();
+        await page.keyboard.press('Space');
+        await expect(bar).toBeVisible();
+        await expectRowInBand(page, 'Space');
+        for (let i = 0; i < 20; i += 1) await pressInBand(page, 'ArrowDown', `↓ ${i + 1}`);
+        await pressInBand(page, 'PageDown', 'Page down', GROUP_PAGE_STEP);
+        await pressInBand(page, 'End', 'End');
+        for (let i = 0; i < 3; i += 1)
+          await pressInBand(page, 'PageUp', `Page up ${i + 1}`, GROUP_PAGE_STEP);
+        await pressInBand(page, 'Home', 'Home');
+        // ↑ at the first row keeps the focus and the page (QA D8: Firefox scrolled 69 px per
+        // press and carried the row under the bar at 390).
+        for (let i = 0; i < 5; i += 1) {
+          await pressInBand(page, 'ArrowUp', `↑ at the first row ${i + 1}`);
+        }
+        // Tab leaves the list onto the control before the bar (it may scroll into view), then
+        // into the bar and back: no scroll.
+        const inBar = () => bar.evaluate((node) => node.contains(document.activeElement));
+        const inTable = () => table.evaluate((node) => node.contains(document.activeElement));
+        for (let i = 0; i < 16 && (await inTable()); i += 1) await page.keyboard.press('Tab');
+        expect(await inTable(), 'Tab leaves the list').toBe(false);
+        await settle(page);
+        const start = await scrollYOf(page);
+        for (let i = 0; i < 4 && !(await inBar()); i += 1) await page.keyboard.press('Tab');
+        expect(await inBar(), 'Tab reaches the bar').toBe(true);
+        expect.soft(await scrollYOf(page), 'Tab into the bar').toBe(start);
+        await page.keyboard.press('Shift+Tab');
+        expect(await inBar(), 'Shift+Tab leaves the bar').toBe(false);
+        expect.soft(await scrollYOf(page), 'Shift+Tab out of the bar').toBe(start);
+        await pointAt(page, clear);
+        await expect(bar).toHaveCount(0);
+      } finally {
+        await removeSources(owner);
+      }
+    });
+
+    // The bar coming over the row being worked on brings it up above it (QA D1, review H1), by
+    // Space and by the pointer, with the row's bottom near the window's bottom.
+    test(`the bulk bar brings the row it would cover into view at ${width} @keyboard`, async ({
+      page,
+      owner,
+    }) => {
+      try {
+        const { box, row, bar, clear } = await openGroups(page, owner, width, height);
+        const nearBottom = async (locator: Locator) => {
+          const rowHeight = (await locator.boundingBox())?.height ?? 0;
+          await scrollToY(locator, Math.round(height - rowHeight - 8));
+          await settle(page);
+        };
+        await nearBottom(row('05'));
+        await box('05').focus();
+        await expectRowInBand(page, 'the row near the bottom, before');
+        await page.keyboard.press('Space');
+        await expect(bar).toBeVisible();
+        await expectRowInBand(page, 'Space near the bottom');
+        await pointAt(page, clear);
+        await expect(bar).toHaveCount(0);
+
+        await nearBottom(row('08'));
+        await pointAt(page, box('08').locator('xpath=ancestor::label[1]'));
+        await expect(bar).toBeVisible();
+        await settle(page);
+        const ticked = await row('08').boundingBox();
+        expect
+          .soft((ticked?.y ?? 0) + (ticked?.height ?? 0), 'the clicked row above the bar')
+          .toBeLessThanOrEqual((await topOf(bar)) + 1);
+        await pointAt(page, clear);
+        await expect(bar).toHaveCount(0);
+      } finally {
+        await removeSources(owner);
+      }
+    });
+
+    // After a bulk action deep in the list the page stays and the focus lands on the acted row
+    // in view (QA D2: the search at the top took it and the page went there).
+    test(`a bulk action deep in the list leaves the page where it was at ${width} @keyboard`, async ({
+      page,
+      owner,
+    }) => {
+      try {
+        const { box, row, bar } = await openGroups(page, owner, width, height);
+        await scrollToY(row('20'), Math.round(height * 0.4));
+        await settle(page);
+        await pressBox(box('20'));
+        await pressBox(box('21'));
+        await expect(bar).toBeVisible();
+        const place = await row('20').getAttribute('data-place');
+        const rowHeight = (await row('20').boundingBox())?.height ?? 0;
+        const before = await scrollYOf(page);
+        const show = bar.getByRole('button', { name: 'Einblenden', exact: true });
+        if (await show.isVisible()) await pointAt(page, show);
+        else {
+          await bar.getByRole('combobox', { name: 'Aktion' }).selectOption('show');
+          await pointAt(page, bar.getByRole('button', { name: 'Ausführen' }));
+        }
+        await expect(page.getByText(/^2 Gruppen eingeblendet\.$/)).toBeVisible();
+        await expect(bar).toHaveCount(0);
+        await expect.poll(async () => (await focusedRowBand(page))?.place).toBe(place);
+        await settle(page);
+        expect
+          .soft(Math.abs((await scrollYOf(page)) - before), 'the page stays (within a row)')
+          .toBeLessThanOrEqual(rowHeight);
+        await expectRowInBand(page, 'the focus after the action');
+      } finally {
+        await removeSources(owner);
+      }
+    });
+  }
+});
+
+test('«Gruppen» keeps room for the names and a filter on one line at 768 and 1024', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    await addGroups(owner);
+    await page.goto('/admin/tv?tab=gruppen');
+    const table = page.getByRole('table', { name: 'Gruppen' });
+    const filter = page.getByRole('radiogroup', { name: 'Gruppen zeigen' });
+    await expect(table.getByRole('rowheader').first()).toBeVisible();
+    for (const width of [768, 1024]) {
+      await page.setViewportSize({ width, height: 900 });
+      // The name keeps 12rem; the table scrolls sideways in its frame below that (QA N10).
+      await expect
+        .poll(async () => (await table.getByRole('rowheader').first().boundingBox())?.width ?? 0)
+        .toBeGreaterThanOrEqual(191);
+      // The segments stand on one line, or the filter is the list of radios.
+      await expect
+        .poll(() =>
+          filter.evaluate((group) => {
+            if (group.getAttribute('aria-orientation') === 'vertical') return 'list';
+            const tops = [...group.querySelectorAll('label')].map((label) =>
+              Math.round(label.getBoundingClientRect().top),
+            );
+            return new Set(tops).size === 1 ? 'one line' : `wrapped: ${tops.join(', ')}`;
+          }),
+        )
+        .toMatch(/^(list|one line)$/);
+    }
+  } finally {
+    await removeSources(owner);
+  }
+});
 
 test('arrange channels in two columns and hide a group by keyboard @keyboard', async ({
   page,

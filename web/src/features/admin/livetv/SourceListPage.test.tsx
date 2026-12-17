@@ -10,6 +10,7 @@ import type {
   LiveRemovalFacts,
   LiveSource,
 } from './queries';
+import { keepRowInView } from './SourceListPage';
 
 // The most steps of a draft for one test: 200 (LIST_STEPS_MAX) presses would take seconds, the
 // refusal is the same after two.
@@ -707,16 +708,48 @@ describe('the head of the channel list', () => {
     expect(
       screen.getByText('Kabel ist abgeglichen: 0 neu, 1 geändert, 3 fehlen in der Quelle.'),
     ).toBeInTheDocument();
+    // The pressed button went with its notice: the focus is on the title of the list.
+    const head = screen.getByRole('heading', { level: 2, name: 'Senderliste von «Kabel»' });
+    await waitFor(() => expect(head).toHaveFocus());
     const refreshes = calls.filter((call) => call.path === '/admin/live/sources/4/refresh');
     expect(refreshes.map((call) => call.body)).toEqual([{}, { force: true }]);
     await user.click(
       screen.getByRole('button', { name: 'Ergebnis des Abgleichs von Kabel schliessen' }),
     );
     await waitFor(() => expect(screen.queryByText(/2 neue Sender in anderen Gruppen/)).toBeNull());
-    await waitFor(() =>
-      expect(
-        screen.getByRole('heading', { level: 2, name: 'Senderliste von «Kabel»' }),
-      ).toHaveFocus(),
+    // «Schliessen» went with its notice too (the click took the focus to it): the title again.
+    await waitFor(() => expect(head).toHaveFocus());
+  });
+});
+
+describe('keepRowInView', () => {
+  /** A box in a row that the header covers half (above the scroll padding of 0). */
+  function coveredBox(focusVisible: boolean) {
+    const table = document.createElement('table');
+    const row = table.insertRow();
+    const box = document.createElement('input');
+    row.insertCell().append(box);
+    document.body.append(table);
+    vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -20, 100, 40));
+    const scroll = vi.fn();
+    row.scrollIntoView = scroll;
+    vi.spyOn(box, 'matches').mockImplementation(
+      (selector: string) => selector === ':focus-visible' && focusVisible,
     );
+    return { box, scroll, done: () => table.remove() };
+  }
+
+  it('brings a half covered row into view for a focus by keyboard', () => {
+    const { box, scroll, done } = coveredBox(true);
+    keepRowInView(box);
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    done();
+  });
+
+  it('leaves the page where it is for a click', () => {
+    const { box, scroll, done } = coveredBox(false);
+    keepRowInView(box);
+    expect(scroll).not.toHaveBeenCalled();
+    done();
   });
 });

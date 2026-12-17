@@ -394,6 +394,10 @@ describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
       ),
     ).toBeVisible();
     expect(within(dialog).getByText('«Sport»')).toBeVisible();
+    // The name stands under the bullet of the groups the source makes again.
+    expect(within(dialog).getByText('«Sport»').parentElement?.closest('li')).toHaveTextContent(
+      /^1 davon kommen aus gewählten Gruppen/,
+    );
     await user.click(within(dialog).getByRole('button', { name: '2 löschen' }));
     expect(await screen.findByText('2 Gruppen gelöscht.')).toBeInTheDocument();
     expect(calls.filter((call) => call.method === 'POST').at(-1)?.body).toEqual({ ids: [4, 7] });

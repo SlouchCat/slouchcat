@@ -59,6 +59,14 @@
   gap: var(--sc-space-2);
 }
 
+/* Under 600 px «Datei wählen …», «Datei entfernen» and the login switch are touch targets of
+   44 px (as the row actions of «Quellen»). */
+@media (width < 600px) {
+  .fileRow > button {
+    min-height: var(--sc-size-control-height);
+  }
+}
+
 /* The count, the selection and the actions for the selected channels above the table. */
 .toolbar {
   display: flex;
@@ -133,6 +141,15 @@
   display: none;
 }
 
+/* Names that belong to one line of .details, nested under its bullet. */
+.detailNames {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  margin-block: var(--sc-space-1) 0;
+  padding-inline-start: var(--sc-space-5);
+}
+
 /* The notices of the sources that wait for a decision or name a network fault. */
 .notices {
   display: flex;
@@ -178,7 +195,9 @@
 .groupsTable {
   display: contents;
 
-  --sc-table-fixed-min-width: 56rem;
+  /* The fixed columns take 54.5rem; the name keeps at least 12rem, and below that the table
+     scrolls sideways instead of cutting every name to an ellipsis (QA N10 at 768 px). */
+  --sc-table-fixed-min-width: 66.5rem;
 }
 
 /* «Sender ordnen» (package 12): the help, a refusal and the two columns. */

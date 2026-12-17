@@ -70,10 +70,11 @@ const MEMO_MAX = 5000;
  * Keeps the row with the focus between the fixed header and the bar of the draft. The page's
  * scroll padding names both (SourceList.module.css, DraftBar); a focus that lands on a row the
  * header or the bar half covers does not scroll by itself, so the row is brought into the free
- * band then (`scrollIntoView` keeps the scroll padding).
+ * band then (`scrollIntoView` keeps the scroll padding). Only a focus by keyboard: a click on a
+ * half covered row leaves the page where it is.
  */
 export function keepRowInView(target: EventTarget) {
-  if (!(target instanceof HTMLElement)) return;
+  if (!(target instanceof HTMLElement) || !target.matches(':focus-visible')) return;
   const row = target.closest('tr');
   if (!row) return;
   const padding = getComputedStyle(document.documentElement);
@@ -176,7 +177,8 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
   const number = useMemo(() => new Intl.NumberFormat(intlLocale(i18n.language)), [i18n.language]);
   // A step of the draft and other short confirmations are spoken only: the bar of the draft
   // shows the fact, and nothing appears above the panes (mockup: short messages are no notice on
-  // top). The result of «Übernehmen» stays visible, by the bar where it was asked for.
+  // top). The result of «Übernehmen» stays visible under the head, beside the report of the last
+  // update, where the focus goes after it (below the groups it stood off screen, QA N3).
   const [said, speak] = useStatusMessage();
   const [appliedSaid, setApplied] = useStatusMessage();
   /** Speaks a short confirmation; the result of the last «Übernehmen» goes with the next step. */
@@ -516,6 +518,8 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
       } else {
         setSyncRefused(null);
         setMessage(syncMessage(t, source.name, result));
+        // «Trotzdem übernehmen» went with its notice: the focus goes to the title of the list.
+        if (request.force) focusLater(() => headRef.current);
       }
       await invalidateLiveTv(queryClient);
     },
@@ -661,6 +665,8 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
               )}
             </div>
           )}
+          {/* Mounted always, so the result is announced once when it comes. */}
+          <StatusRegion message={appliedSaid} />
           {taken === 0 && (
             <p className={styles.firstHint}>
               <strong>{t('admin.tv.sourceList.head.firstTitle')}</strong>{' '}
@@ -754,7 +760,6 @@ function SourceList({ source, crumb, pageTitleRef }: SourceListProps) {
             />
           </div>
         </div>
-        <StatusRegion message={appliedSaid} />
         <DraftBar
           label={t('admin.tv.sourceList.bar.label')}
           draft={barDraft}

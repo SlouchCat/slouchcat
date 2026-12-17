@@ -87,4 +87,61 @@ describe('DraftBar', () => {
     expect(document.documentElement.style.getPropertyValue('--draft-bar-height')).toBe('');
     unmount();
   });
+
+  it('brings a focused row it covers when it comes up above it', () => {
+    const table = document.createElement('table');
+    const row = table.insertRow();
+    const box = document.createElement('input');
+    row.insertCell().append(box);
+    document.body.append(table);
+    box.focus();
+    // The row stands where the bar comes (the bar's top at 700, the row 680 to 740).
+    vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 680, 100, 60));
+    const scroll = vi.fn();
+    row.scrollIntoView = scroll;
+    const top = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 700, 400, 80));
+    const { unmount } = render(
+      <DraftBar {...texts} draft={{ headline: '2 fallen weg' }} {...actions()} />,
+    );
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+    unmount();
+    top.mockRestore();
+    table.remove();
+  });
+
+  it('leaves the page alone for no focus or a focus in a dialog', () => {
+    const body = vi.fn();
+    document.body.scrollIntoView = body;
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const field = document.createElement('input');
+    dialog.append(field);
+    document.body.append(dialog);
+    const scroll = vi.fn();
+    field.scrollIntoView = scroll;
+    // Everything stands where the bar comes: only the place of the focus decides.
+    const top = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue(new DOMRect(0, 700, 400, 80));
+    // No focus: the page itself (document.body) is the active element.
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    const first = render(
+      <DraftBar {...texts} draft={{ headline: '2 fallen weg' }} {...actions()} />,
+    );
+    first.unmount();
+    // A field of a dialog: it stands above the bar.
+    field.focus();
+    const second = render(
+      <DraftBar {...texts} draft={{ headline: '2 fallen weg' }} {...actions()} />,
+    );
+    expect(scroll).not.toHaveBeenCalled();
+    expect(body).not.toHaveBeenCalled();
+    second.unmount();
+    top.mockRestore();
+    Reflect.deleteProperty(document.body, 'scrollIntoView');
+    dialog.remove();
+  });
 });

@@ -11,7 +11,8 @@ import styles from './DraftBar.module.css';
 //
 // While a draft is there, the bar's height goes into the page's scroll padding at the bottom
 // (`--draft-bar-height` on <html>, `:root:has([data-draft-bar])` in the CSS), so a focused row
-// never hides under it; below 700 px the bar keeps that room at the end of the page as well.
+// never hides under it; below 700 px the bar keeps that room at the end of the page as well. A
+// focused row the bar covers when it comes or grows is brought up above it in the same frame.
 
 interface DraftAction {
   label: string;
@@ -67,8 +68,21 @@ export function DraftBar({
     const node = barRef.current;
     if (!node || !active) return;
     const root = document.documentElement;
-    const update = () =>
-      root.style.setProperty(HEIGHT_VAR, `${Math.ceil(node.getBoundingClientRect().height)}px`);
+    const update = () => {
+      const box = node.getBoundingClientRect();
+      root.style.setProperty(HEIGHT_VAR, `${Math.ceil(box.height)}px`);
+      // The focus may have moved before the bar came or grew (↓ right after the press that made
+      // the draft): a row it now covers comes up above it, with the new scroll padding.
+      // Not the page itself (no focus) and not a field of a dialog: it stands above the bar.
+      const active = document.activeElement;
+      if (!(active instanceof HTMLElement) || active === document.body) return;
+      if (node.contains(active) || active.closest('[role="dialog"], [role="alertdialog"]')) return;
+      const target = active.closest('tr') ?? active;
+      const place = target.getBoundingClientRect();
+      if (place.bottom > box.top && place.top < window.innerHeight) {
+        target.scrollIntoView({ block: 'nearest' });
+      }
+    };
     update();
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
     observer?.observe(node);

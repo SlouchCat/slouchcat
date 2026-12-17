@@ -40,8 +40,11 @@ import {
 import {
   AriaButton,
   BulkBar,
+  BulkDock,
   DataTable,
   afterDialogsClosed,
+  afterRender,
+  focusLost,
   RadioGroup,
   SelectCheck,
   Switch,
@@ -53,7 +56,8 @@ import {
 import { GroupColumns, type ColumnChoice } from './GroupColumns';
 import { DeleteGroupsDialog, GroupDialog, MoveGroupDialog } from './GroupDialog';
 import { listErrorText } from './listErrors';
-import { useKeepInPlace } from './useKeepInPlace';
+import { chosenRowKeys, focusRowInView } from './rowFocus';
+import { useSegmentsFit } from './useSegmentsFit';
 import own from './GroupsTab.module.css';
 import styles from './LiveTv.module.css';
 import {
@@ -386,6 +390,13 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
 
   // The search field takes the focus when the bar of the selection goes with its control.
   const searchRef = useRef<HTMLInputElement>(null);
+  /** When the bar takes its control away: a row in view takes the focus, else the search. */
+  const focusInView = (acted?: ReadonlySet<string>) => {
+    if (!focusRowInView(table.current, acted)) searchRef.current?.focus();
+  };
+  // The rows a finished bulk action acted on: one of them takes the focus once the list is new
+  // (the page stays where it is; the search at the top would scroll it there, QA D2).
+  const acted = useRef<ReadonlySet<string> | null>(null);
   const bulk = useMutation({
     mutationFn: ({ ids, hidden }: { ids: number[]; hidden: boolean }) =>
       updateLiveGroups(ids, hidden),
@@ -396,16 +407,23 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
           count: ids.length,
         }),
       );
+      acted.current = chosenRowKeys(table.current);
       setSelection(clearSelection());
       setDropped(0);
-      searchRef.current?.focus();
     },
     onError: (error) =>
       setRefusal({
         title: t('admin.tv.channelList.bulk.refused'),
         text: listErrorText(t, error, { notFound: 'groupGone' }),
       }),
-    onSettled: () => invalidateLiveTv(queryClient),
+    onSettled: async () => {
+      await invalidateLiveTv(queryClient);
+      const rows = acted.current;
+      acted.current = null;
+      if (!rows) return;
+      await afterRender();
+      if (focusLost()) focusInView(rows);
+    },
   });
 
   const [editing, setEditing] = useState<LiveAdminGroup | 'new' | null>(null);
@@ -434,6 +452,16 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   ];
   const hiddenCount = stored.filter((group) => group.hidden).length;
   const emptyCount = stored.filter((group) => group.channelCount === 0).length;
+  // The segments «Alle / Eingeblendete / …» while they fit on one line beside the count, else
+  // the list of radios (also from 768 px, when the pane is narrow). Their width on one line is
+  // measured anew whenever a label (a count) changes.
+  const showOptions = [
+    { value: 'all', label: t('admin.tv.sourceList.groups.show.all', { count: stored.length }) },
+    { value: 'shown', label: t('admin.tv.groupList.show.shown') },
+    { value: 'hidden', label: t('admin.tv.groupList.show.hidden', { count: hiddenCount }) },
+    { value: 'empty', label: t('admin.tv.groupList.show.empty', { count: emptyCount }) },
+  ];
+  const [segmentsFit, showRef] = useSegmentsFit(showOptions.map((o) => o.label).join('\n'));
 
   const columns: DataColumn<LiveAdminGroup>[] = [
     {
@@ -603,17 +631,15 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   ];
 
   const head = headState(selection, list.length);
-  // The bar comes and goes above the list; the rows stay where they are on the screen.
-  useKeepInPlace(table, chosenCount > 0 ? 'bar' : dropped > 0 ? 'line' : 'none');
   const droppedLine =
     dropped > 0 ? t('admin.tv.groupList.selection.dropped', { count: dropped }) : undefined;
 
   return (
-    <div className={`${styles.tab} ${own.page}`}>
+    <div className={styles.tab}>
       <Text tone="secondary">{t('admin.tv.groupList.lead')}</Text>
       {/* The look of the Senderliste's filters (list/GroupPane.tsx): a labelled search here, the
           segments «Alle / Eingeblendete / Ausgeblendete / Leere» beside the count (a list of
-          radio buttons below 768 px, where four segments with counts would wrap). */}
+          radio buttons below 768 px and wherever four segments with counts would wrap). */}
       <div className={own.toolbar}>
         <div className={own.search}>
           <TextField
@@ -654,97 +680,35 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
         <>
           <div className={own.countRow}>
             {list.length > 0 && (
-              <SelectCheck
-                label={t('admin.tv.channelList.selection.allHits', { count: list.length })}
-                isSelected={head === true}
-                isIndeterminate={head === 'mixed'}
-                onChange={(on) => {
-                  setDropped(0);
-                  setSelection(on ? selectAllHits() : clearSelection());
-                }}
-              />
+              // A 44 px target below 600 px, as the boxes of the rows (own.selectCell).
+              <span className={own.selectCell}>
+                <SelectCheck
+                  label={t('admin.tv.channelList.selection.allHits', { count: list.length })}
+                  isSelected={head === true}
+                  isIndeterminate={head === 'mixed'}
+                  onChange={(on) => {
+                    setDropped(0);
+                    setSelection(on ? selectAllHits() : clearSelection());
+                  }}
+                />
+              </span>
             )}
             <p className={own.count} aria-live="polite">
               <strong>{t('admin.tv.groupList.count', { count: list.length })}</strong>
               {filtered && ` ${t('admin.tv.groupList.ofTotal', { total: stored.length })}`}
             </p>
             {filtered && <span className={own.hint}>{t('admin.tv.groupList.arrowsHint')}</span>}
-            <div className={own.show}>
+            <div ref={showRef} className={own.show}>
               <RadioGroup
                 label={t('admin.tv.sourceList.groups.show.label')}
                 hideLabel
-                orientation={wide ? 'horizontal' : 'vertical'}
+                orientation={wide && segmentsFit ? 'horizontal' : 'vertical'}
                 value={filter.show}
                 onChange={(show) => changeFilter({ ...filter, show: show as GroupShow })}
-                options={[
-                  {
-                    value: 'all',
-                    label: t('admin.tv.sourceList.groups.show.all', { count: stored.length }),
-                  },
-                  { value: 'shown', label: t('admin.tv.groupList.show.shown') },
-                  {
-                    value: 'hidden',
-                    label: t('admin.tv.groupList.show.hidden', { count: hiddenCount }),
-                  },
-                  {
-                    value: 'empty',
-                    label: t('admin.tv.groupList.show.empty', { count: emptyCount }),
-                  },
-                ]}
+                options={showOptions}
               />
             </div>
           </div>
-          {chosenCount === 0 && droppedLine && <p className={own.hint}>{droppedLine}</p>}
-          {chosenCount > 0 && (
-            <BulkBar
-              label={t('admin.tv.groupList.bulk.label')}
-              countLabel={t('admin.tv.groupList.selection.selected', { count: chosenCount })}
-              {...(selection.mode === 'filter'
-                ? { note: t('admin.tv.channelList.selection.allNote') }
-                : {})}
-              {...(offersAllHits(
-                selection,
-                drawn.map((group) => group.id),
-                list.length,
-              )
-                ? {
-                    selectAll: {
-                      label: t('admin.tv.channelList.selection.allHits', { count: list.length }),
-                      onPress: () => setSelection(selectAllHits()),
-                    },
-                  }
-                : {})}
-              clear={{
-                label: t('admin.tv.channels.selectNone'),
-                onPress: () => {
-                  setSelection(clearSelection());
-                  setDropped(0);
-                  searchRef.current?.focus();
-                },
-              }}
-              {...(droppedLine ? { info: droppedLine } : {})}
-              refusal={refusal}
-              onCloseRefusal={() => setRefusal(null)}
-              closeLabel={t('common.close')}
-              actions={[
-                { key: 'hide', label: t('admin.tv.groupList.bulk.hide') },
-                { key: 'show', label: t('admin.tv.groupList.bulk.show') },
-                {
-                  key: 'delete',
-                  label: t('admin.tv.groupList.bulk.delete'),
-                  shortLabel: t('admin.tv.groups.remove'),
-                  variant: 'dangerQuiet',
-                },
-              ]}
-              onAction={(key) => {
-                if (key === 'delete') setDeleting(chosen);
-                else bulk.mutate({ ids: chosen.map((group) => group.id), hidden: key === 'hide' });
-              }}
-              pickLabel={t('admin.tv.channelList.bulk.pick')}
-              runLabel={t('admin.tv.channelList.bulk.run')}
-              isPending={bulk.isPending}
-            />
-          )}
           {list.length === 0 ? (
             <Text tone="secondary">{t('admin.tv.sourceList.groups.empty')}</Text>
           ) : (
@@ -789,6 +753,70 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
           />
         </div>
       )}
+      {/* The bar at the bottom of the window (BulkDock): it covers the rows, it does not push
+          them. Once nothing is chosen, the line of the groups that fell out of the selection
+          stands in its place until closed or the next change. */}
+      <BulkDock
+        note={chosenCount === 0 ? droppedLine : undefined}
+        closeLabel={t('common.close')}
+        onCloseNote={() => {
+          setDropped(0);
+          void afterRender().then(() => {
+            if (focusLost()) focusInView();
+          });
+        }}
+      >
+        {chosenCount > 0 && !groups.isPending && stored.length > 0 && (
+          <BulkBar
+            label={t('admin.tv.groupList.bulk.label')}
+            countLabel={t('admin.tv.groupList.selection.selected', { count: chosenCount })}
+            {...(selection.mode === 'filter'
+              ? { note: t('admin.tv.channelList.selection.allNote') }
+              : {})}
+            {...(offersAllHits(
+              selection,
+              drawn.map((group) => group.id),
+              list.length,
+            )
+              ? {
+                  selectAll: {
+                    label: t('admin.tv.channelList.selection.allHits', { count: list.length }),
+                    onPress: () => setSelection(selectAllHits()),
+                  },
+                }
+              : {})}
+            clear={{
+              label: t('admin.tv.channels.selectNone'),
+              onPress: () => {
+                setSelection(clearSelection());
+                setDropped(0);
+                focusInView();
+              },
+            }}
+            {...(droppedLine ? { info: droppedLine } : {})}
+            refusal={refusal}
+            onCloseRefusal={() => setRefusal(null)}
+            closeLabel={t('common.close')}
+            actions={[
+              { key: 'hide', label: t('admin.tv.groupList.bulk.hide') },
+              { key: 'show', label: t('admin.tv.groupList.bulk.show') },
+              {
+                key: 'delete',
+                label: t('admin.tv.groupList.bulk.delete'),
+                shortLabel: t('admin.tv.groups.remove'),
+                variant: 'dangerQuiet',
+              },
+            ]}
+            onAction={(key) => {
+              if (key === 'delete') setDeleting(chosen);
+              else bulk.mutate({ ids: chosen.map((group) => group.id), hidden: key === 'hide' });
+            }}
+            pickLabel={t('admin.tv.channelList.bulk.pick')}
+            runLabel={t('admin.tv.channelList.bulk.run')}
+            isPending={bulk.isPending}
+          />
+        )}
+      </BulkDock>
       {editing !== null && (
         <GroupDialog
           group={editing === 'new' ? undefined : editing}
