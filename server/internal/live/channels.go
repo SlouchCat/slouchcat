@@ -499,16 +499,13 @@ const (
 	afCount
 )
 
-// adminSearchQMax bounds the search text (contract LiveAdminChannelFilter.q).
-const adminSearchQMax = 200
-
-// Bounds of the value lists of LiveAdminChannelFilter that validateFilter does not check.
+// Bounds of the value lists of LiveAdminChannelFilter with a fixed set of values; the search text
+// and the open lists keep the shared bounds of model (LiveSearchValid, LiveFilterValuesMax).
 const (
-	adminSourcesMax = 1000
-	adminStatesMax  = 5
-	adminGuideMax   = 7
-	adminLogosMax   = 4
-	adminBoolsMax   = 2
+	adminStatesMax = 5
+	adminGuideMax  = 7
+	adminLogosMax  = 4
+	adminBoolsMax  = 2
 )
 
 var (
@@ -519,16 +516,14 @@ var (
 	validLogos = map[string]bool{model.LiveLogoOK: true, model.LiveLogoPending: true, model.LiveLogoNone: true, model.LiveLogoFailed: true}
 )
 
-// validateAdminFilter adds the problems of a filter of the page «Sender» to verr on field: the fields
-// it shares with the channel list through validateFilter, the others here.
+// validateAdminFilter adds the problems of a filter of the page «Sender» to verr on field (the
+// search text on q, as validateFilter does for the field filter): the fields it shares with the
+// channel list through validateFilter, the others here.
 func validateAdminFilter(verr *model.ValidationError, field string, f model.LiveAdminChannelFilter) *model.ValidationError {
 	shared := model.LiveChannelFilter{Q: f.Q, SourceGroupIDs: f.SourceGroupIDs, Prefixes: f.Prefixes, Qualities: f.Qualities, Backup: f.Backup}
-	if v := validateFilter(nil, field, shared); v != nil {
-		return verr.Add(field, "invalid_value")
-	}
-	bad := utf8.RuneCountInString(f.Q) > adminSearchQMax || len(f.SourceIDs) > adminSourcesMax || len(f.GroupIDs) > groupsMax+1 ||
-		len(f.States) > adminStatesMax || len(f.Guide) > adminGuideMax || len(f.Logos) > adminLogosMax ||
-		len(f.KeepWarm) > adminBoolsMax || len(f.Backup) > adminBoolsMax
+	verr = validateFilter(verr, field, shared)
+	bad := len(f.SourceIDs) > model.LiveFilterValuesMax || len(f.GroupIDs) > model.LiveFilterValuesMax ||
+		len(f.States) > adminStatesMax || len(f.Guide) > adminGuideMax || len(f.Logos) > adminLogosMax || len(f.KeepWarm) > adminBoolsMax
 	for _, v := range f.States {
 		bad = bad || !validStates[v]
 	}
@@ -1008,9 +1003,6 @@ func (s *Service) bulkSwitches(ctx context.Context, ids []int64, in model.LiveCh
 	if err != nil {
 		return out, err
 	}
-	if in.AddGroupID != nil || in.RemoveGroupID != nil {
-		s.list.invalidate() // group membership is a text of the search of the channel list
-	}
 	if err := s.reload(ctx); err != nil {
 		return out, err
 	}
@@ -1078,7 +1070,6 @@ func (s *Service) addToNamedGroup(ctx context.Context, ids []int64, name string,
 	if err != nil {
 		return model.LiveChannelsResult{}, err
 	}
-	s.list.invalidate() // group membership is a text of the search of the channel list
 	out.Updated = int(n)
 	return out, s.reload(ctx)
 }
@@ -1173,7 +1164,6 @@ func (s *Service) numberChannels(ctx context.Context, ids []int64, from int, ord
 	if err != nil {
 		return model.LiveChannelsResult{}, err
 	}
-	s.list.invalidate() // the channel list shows the numbers of its entries
 	return out, s.reload(ctx)
 }
 

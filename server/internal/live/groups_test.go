@@ -306,7 +306,7 @@ func TestGroupHidden(t *testing.T) {
 		t.Fatalf("channel only in the hidden group is on: %+v", c)
 	}
 
-	admin, err := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{})
+	admin, err := e.adminChannels(model.LiveAdminChannelFilter{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,9 +315,9 @@ func TestGroupHidden(t *testing.T) {
 			t.Errorf("channel %d: groupHidden %v, enabled %v", c.ID, c.GroupHidden, c.Enabled)
 		}
 	}
-	for filter, want := range map[string]int{"enabled": 2, "disabled": 1} {
-		if got, err := e.s.ListAdminChannels(ctx, model.LiveAdminChannelFilter{Filter: filter}); err != nil || len(got) != want {
-			t.Errorf("filter %s: %d, want %d (%v)", filter, len(got), want, err)
+	for state, want := range map[string]int{model.LiveChannelStateOn: 2, model.LiveChannelStateHidden: 1} {
+		if got, err := e.adminChannels(model.LiveAdminChannelFilter{States: []string{state}}); err != nil || len(got) != want {
+			t.Errorf("state %s: %d, want %d (%v)", state, len(got), want, err)
 		}
 	}
 

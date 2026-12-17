@@ -165,7 +165,6 @@ func (s *Service) DeleteGroup(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
-	s.list.invalidate() // group membership is a text of the search of the channel list
 	return s.reload(ctx)
 }
 
@@ -303,7 +302,6 @@ func (s *Service) DeleteGroups(ctx context.Context, ids []int64, dryRun bool) (m
 	if err != nil {
 		return model.LiveGroupsDeleted{}, err
 	}
-	s.list.invalidate() // group membership is a text of the search of the channel list
 	return out, s.reload(ctx)
 }
 

@@ -145,8 +145,7 @@ func TestSyncMarkedGroupDoesNotFollow(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
 	e.answer().set(listAddress, tvList)
-	disabled := []string{"Deutschland"}
-	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{DisabledGroups: &disabled})
+	src := e.createListWithout("Anbieter", listAddress, "Deutschland")
 	e.offerByName("ZDF")
 	res := e.refresh(src.ID, tvList+syncList("Deutschland/3sat"))
 	if res.Added != 1 || res.Offered != 0 {
@@ -300,8 +299,7 @@ func TestSyncCarriesSourceValues(t *testing.T) {
 	e := newEnv(t, false)
 	e.start()
 	e.answer().set(listAddress, tvList)
-	disabled := []string{"Deutschland"}
-	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{DisabledGroups: &disabled})
+	src := e.createListWithout("Anbieter", listAddress, "Deutschland")
 	if _, err := e.db.Write.Exec(`UPDATE live_channels SET own_name = 'Eigen', number = 500 WHERE name = 'SRF 1'`); err != nil {
 		t.Fatal(err)
 	}
@@ -348,8 +346,7 @@ func TestSyncReport(t *testing.T) {
 	e.s.now = func() time.Time { return now }
 	e.start()
 	e.answer().set(listAddress, tvList+syncList("Kino/Kino 1", "Musik/Musik 1"))
-	disabled := []string{"Deutschland", "Kino"}
-	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{DisabledGroups: &disabled})
+	src := e.createListWithout("Anbieter", listAddress, "Deutschland", "Kino")
 	if r := e.report(src.ID); r != nil {
 		t.Fatalf("report after the first read %+v", r)
 	}

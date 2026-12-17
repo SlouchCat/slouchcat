@@ -48,7 +48,7 @@ func TestEpgAdmin(t *testing.T) {
 	}
 	ch := e.channelsOf(list.ID)
 	eins, drei := ch["Eins"].id, ch["Drei"].id
-	if got, err := e.s.ListAdminChannels(t.Context(), model.LiveAdminChannelFilter{Filter: "guide_suggested"}); err != nil || len(got) != 1 || got[0].ID != eins {
+	if got, err := e.adminChannels(model.LiveAdminChannelFilter{Guide: []string{model.LiveWaySuggested}}); err != nil || len(got) != 1 || got[0].ID != eins {
 		t.Fatalf("filter guide_suggested: %+v %v", got, err)
 	}
 

@@ -225,7 +225,7 @@ func TestFormLearned(t *testing.T) {
 		f.waitData(t)
 		f.stop(t)
 		settle()
-		got, err := e.s.ListAdminChannels(t.Context(), model.LiveAdminChannelFilter{})
+		got, err := e.adminChannels(model.LiveAdminChannelFilter{})
 		if err != nil || len(got) != 1 || fmt.Sprint(got[0].Formats) != "[h264 aac]" {
 			t.Fatalf("learned %+v %v", got, err)
 		}

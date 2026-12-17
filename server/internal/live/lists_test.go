@@ -86,6 +86,39 @@ func names(list []model.LiveChannel) []string {
 	return out
 }
 
+// createListWithout creates a list with «Auswählen …» and then, through the channel list, chooses
+// every group of the source but the titles named («Übernehmen» with the suggested targets), as
+// disabledGroups at creation did before package 14.4.
+func (e *env) createListWithout(name, address string, without ...string) model.LiveSource {
+	e.t.Helper()
+	ctx := e.t.Context()
+	src := e.createList(name, address, model.LiveSourceInput{Choose: true})
+	page, err := e.s.ListSourceGroups(ctx, src.ID, model.LiveListGroupQuery{})
+	if err != nil {
+		e.t.Fatalf("groups of the list: %v", err)
+	}
+	var steps []model.LiveListStep
+	for _, g := range page.Groups {
+		if !slices.Contains(without, g.Title) {
+			steps = append(steps, model.LiveListStep{Kind: model.LiveStepGroupMode, GroupID: g.ID, Mode: model.LiveGroupModeAll})
+		}
+	}
+	if _, err := e.s.ApplySourceList(ctx, src.ID, model.LiveListApply{Steps: steps, ListVersion: page.ListVersion}); err != nil {
+		e.t.Fatalf("choose the groups: %v", err)
+	}
+	all, err := e.s.ListSources(ctx)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	for _, s := range all {
+		if s.ID == src.ID {
+			return s
+		}
+	}
+	e.t.Fatalf("source %d gone", src.ID)
+	return model.LiveSource{}
+}
+
 func (e *env) createList(name, address string, in model.LiveSourceInput) model.LiveSource {
 	e.t.Helper()
 	in.Name, in.Address = &name, &address
@@ -105,11 +138,10 @@ func TestListFromAddress(t *testing.T) {
 	e.start()
 	a := e.answer()
 	a.set(listAddress, tvList)
-	groups := []string{"Deutschland"}
-	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{DisabledGroups: &groups})
+	src := e.createListWithout("Anbieter", listAddress, "Deutschland")
 	single := e.addSource("Einzeln", testAddress(1))
 	if src.Kind != model.LiveSourceList || src.ChannelCount != 3 || src.ChannelID != 0 || src.LastSync == nil ||
-		src.LastSync.Result != model.LiveSyncOK || len(src.DisabledGroups) != 1 || src.Origin != "http://198.51.100.9" {
+		src.LastSync.Result != model.LiveSyncOK || src.Offer == nil || src.Offer.ChosenGroups != 1 || src.Origin != "http://198.51.100.9" {
 		t.Fatalf("source %+v", src)
 	}
 	list, err := e.channels(t.Context(), nil, viewerSession(1, 1, 10))
@@ -119,7 +151,9 @@ func TestListFromAddress(t *testing.T) {
 	if got := names(list); strings.Join(got, ",") != "SRF 1,SRF zwei,Einzeln" {
 		t.Fatalf("channels %q", got)
 	}
-	if list[2].ID != single.ChannelID || list[2].Number != 22 || list[0].Number != 1 || len(list[0].GroupIDs) != 1 || len(list[2].GroupIDs) != 0 {
+	// The groups are chosen through the channel list (package 14.4): «Übernehmen» numbers SRF 1 and
+	// SRF zwei from the list and Pay behind them (3), so the single channel comes after it (4).
+	if list[2].ID != single.ChannelID || list[2].Number != 4 || list[0].Number != 1 || len(list[0].GroupIDs) != 1 || len(list[2].GroupIDs) != 0 {
 		t.Fatalf("numbers %+v", list)
 	}
 	// A group per chosen group of the list; «Deutschland» is not chosen and makes none.

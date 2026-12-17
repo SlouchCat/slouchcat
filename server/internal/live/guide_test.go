@@ -131,7 +131,7 @@ func TestGuideFromEveryOrigin(t *testing.T) {
 	}
 	// eins.de is in all three sources: rule 1 maps only an id of exactly one source, so both
 	// channels «Eins» wait as suggestions (13.3 rule 3).
-	sug, err := e.s.ListAdminChannels(t.Context(), model.LiveAdminChannelFilter{Filter: "guide_suggested"})
+	sug, err := e.adminChannels(model.LiveAdminChannelFilter{Guide: []string{model.LiveWaySuggested}})
 	if err != nil || len(sug) != 2 {
 		t.Fatalf("suggested: %+v %v", sug, err)
 	}
@@ -206,7 +206,7 @@ func TestEpgJob(t *testing.T) {
 	if err := e.s.handleEpgLoad(t.Context(), nil); err != nil {
 		t.Fatal(err)
 	}
-	chs, err := e.s.ListAdminChannels(t.Context(), model.LiveAdminChannelFilter{SourceID: list.ID})
+	chs, err := e.adminChannels(model.LiveAdminChannelFilter{SourceIDs: []int64{list.ID}})
 	if err != nil || len(chs) != 1 || chs[0].EpgMode != model.LiveEpgByName || chs[0].EpgChannelID != "andere.de" {
 		t.Fatalf("mapping by name: %+v %v", chs, err)
 	}

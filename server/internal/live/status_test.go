@@ -76,7 +76,7 @@ func TestStatus(t *testing.T) {
 		if len(st.Problems) != 2 || st.Problems[1].Kind != "unsteady" || st.Problems[1].Channels != 1 {
 			t.Fatalf("unsteady: %+v", st.Problems)
 		}
-		chs, err := e.s.ListAdminChannels(t.Context(), model.LiveAdminChannelFilter{})
+		chs, err := e.adminChannels(model.LiveAdminChannelFilter{})
 		if err != nil || chs[0].GenerationsPerHour != unsteadyPerHour || chs[0].EntriesWithoutIDR != 1 || chs[1].GenerationsPerHour != 0 {
 			t.Fatalf("counters: %+v %v", chs, err)
 		}
