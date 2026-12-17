@@ -804,6 +804,13 @@ func (s *Service) SearchAdminChannels(ctx context.Context, in model.LiveAdminCha
 		verr = verr.Add("sort", "invalid_value")
 	}
 	verr, limit := validatePage(verr, in.Offset, in.Limit)
+	switch {
+	case len(in.WithinIDs) > bulkMax:
+		verr = verr.Add("withinIds", "too_long")
+	case len(slices.Compact(slices.Sorted(slices.Values(in.WithinIDs)))) != len(in.WithinIDs),
+		slices.ContainsFunc(in.WithinIDs, func(id int64) bool { return id < 1 }):
+		verr = verr.Add("withinIds", "invalid_value")
+	}
 	if verr != nil {
 		return model.LiveAdminChannelPage{}, verr
 	}
@@ -827,6 +834,18 @@ func (s *Service) SearchAdminChannels(ctx context.Context, in model.LiveAdminCha
 		c := rows[i].c
 		c.GenerationsPerHour, c.EntriesWithoutIDR = s.countsRead(c.ID)
 		out.Channels = append(out.Channels, c)
+	}
+	if counts != nil && in.WithinIDs != nil { // one pass over the hits: which of WithinIDs match
+		hit := make(map[int64]bool, len(hits))
+		for _, i := range hits {
+			hit[rows[i].c.ID] = true
+		}
+		out.WithinMatching = []int64{}
+		for _, id := range in.WithinIDs {
+			if hit[id] {
+				out.WithinMatching = append(out.WithinMatching, id)
+			}
+		}
 	}
 	if counts != nil {
 		out.Facets = &model.LiveAdminChannelFacets{Sources: counts[afSource], SourceGroups: counts[afSourceGroup], Groups: counts[afGroup],
@@ -920,8 +939,10 @@ func validateBulk(in model.LiveChannelsInput) *model.ValidationError {
 	switch {
 	case in.Selection == nil && len(in.IDs) == 0:
 		verr = verr.Add("ids", "required")
-	case in.Selection != nil && len(in.IDs) > 0, len(in.IDs) > bulkMax:
+	case in.Selection != nil && len(in.IDs) > 0:
 		verr = verr.Add("ids", "invalid_value")
+	case len(in.IDs) > bulkMax: // its own code: the page says «höchstens 5000»
+		verr = verr.Add("ids", "too_long")
 	}
 	if in.Selection != nil {
 		verr = validateAdminFilter(verr, "selection", in.Selection.Filter)

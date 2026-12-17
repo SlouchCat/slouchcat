@@ -3,6 +3,7 @@ package live
 import (
 	"errors"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -125,27 +126,60 @@ func TestAdminChannelSearch(t *testing.T) {
 		t.Errorf("added since: %v total %d", got, since.Total)
 	}
 
+	// withinIds: which of the given channels match the filter, all of them in their order, on the
+	// first page only, whatever the page, the sort and the limit; unknown ids are left out.
+	within := func(q model.LiveAdminChannelQuery) []int64 {
+		t.Helper()
+		page := search(q)
+		return page.WithinMatching
+	}
+	sport := model.LiveAdminChannelFilter{Q: "sport"}
+	if got := within(model.LiveAdminChannelQuery{Filter: sport, Sort: "name", Limit: 1, WithinIDs: []int64{1003, 9999, 1004, 1001}}); !slices.Equal(got, []int64{1003, 1001}) {
+		t.Errorf("within some: %v", got)
+	}
+	if got := within(model.LiveAdminChannelQuery{Filter: sport, WithinIDs: []int64{1004, 1005}}); got == nil || len(got) != 0 {
+		t.Errorf("within none: %#v", got)
+	}
+	if got := within(model.LiveAdminChannelQuery{Filter: sport}); got != nil {
+		t.Errorf("without withinIds: %v", got)
+	}
+	if got := within(model.LiveAdminChannelQuery{Filter: sport, Offset: 1, WithinIDs: []int64{1001}}); got != nil {
+		t.Errorf("within on a later page: %v", got)
+	}
+	plain, withIDs := search(model.LiveAdminChannelQuery{Filter: sport}), search(model.LiveAdminChannelQuery{Filter: sport, WithinIDs: []int64{1001}})
+	withIDs.WithinMatching = nil
+	if !reflect.DeepEqual(plain, withIDs) {
+		t.Errorf("withinIds changed the answer: %+v / %+v", plain, withIDs)
+	}
+
 	many := make([]int64, model.LiveFilterValuesMax+1)
 	for i := range many {
 		many[i] = int64(i + 1)
+	}
+	tooMany := make([]int64, bulkMax+1)
+	for i := range tooMany {
+		tooMany[i] = int64(i + 1)
 	}
 	for name, c := range map[string]struct {
 		in   model.LiveAdminChannelQuery
 		want string
 	}{
-		"long text":   {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Q: strings.Repeat("a", model.LiveSearchMaxLen+1)}}, "q/invalid_value"},
-		"many words":  {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Q: strings.Repeat("a ", model.LiveSearchMaxWords+1)}}, "q/invalid_value"},
-		"sources":     {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{SourceIDs: many}}, "filter/invalid_value"},
-		"groups":      {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{GroupIDs: many}}, "filter/invalid_value"},
-		"state":       {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{States: []string{"gone"}}}, "filter/invalid_value"},
-		"guide":       {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Guide: []string{"auto"}}}, "filter/invalid_value"},
-		"logo":        {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Logos: []string{"maybe"}}}, "filter/invalid_value"},
-		"quality":     {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Qualities: []string{"8K"}}}, "filter/invalid_value"},
-		"sort":        {model.LiveAdminChannelQuery{Sort: "random"}, "sort/invalid_value"},
-		"negative":    {model.LiveAdminChannelQuery{Offset: -1}, "offset/invalid_value"},
-		"huge offset": {model.LiveAdminChannelQuery{Offset: math.MaxInt}, "offset/invalid_value"},
-		"long prefix": {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Prefixes: []string{"ABCDEFGHI"}}}, "filter/invalid_value"},
-		"large limit": {model.LiveAdminChannelQuery{Limit: 100000}, "limit/invalid_value"},
+		"long text":    {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Q: strings.Repeat("a", model.LiveSearchMaxLen+1)}}, "q/invalid_value"},
+		"many words":   {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Q: strings.Repeat("a ", model.LiveSearchMaxWords+1)}}, "q/invalid_value"},
+		"sources":      {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{SourceIDs: many}}, "filter/invalid_value"},
+		"groups":       {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{GroupIDs: many}}, "filter/invalid_value"},
+		"state":        {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{States: []string{"gone"}}}, "filter/invalid_value"},
+		"guide":        {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Guide: []string{"auto"}}}, "filter/invalid_value"},
+		"logo":         {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Logos: []string{"maybe"}}}, "filter/invalid_value"},
+		"quality":      {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Qualities: []string{"8K"}}}, "filter/invalid_value"},
+		"sort":         {model.LiveAdminChannelQuery{Sort: "random"}, "sort/invalid_value"},
+		"negative":     {model.LiveAdminChannelQuery{Offset: -1}, "offset/invalid_value"},
+		"huge offset":  {model.LiveAdminChannelQuery{Offset: math.MaxInt}, "offset/invalid_value"},
+		"long prefix":  {model.LiveAdminChannelQuery{Filter: model.LiveAdminChannelFilter{Prefixes: []string{"ABCDEFGHI"}}}, "filter/invalid_value"},
+		"large limit":  {model.LiveAdminChannelQuery{Limit: 100000}, "limit/invalid_value"},
+		"within many":  {model.LiveAdminChannelQuery{WithinIDs: tooMany}, "withinIds/too_long"},
+		"within twice": {model.LiveAdminChannelQuery{WithinIDs: []int64{1001, 1001}}, "withinIds/invalid_value"},
+		"within zero":  {model.LiveAdminChannelQuery{WithinIDs: []int64{0}}, "withinIds/invalid_value"},
 	} {
 		if _, err := e.s.SearchAdminChannels(ctx, c.in); fieldCode(err) != c.want {
 			t.Errorf("%s: %v, want %s", name, err, c.want)
@@ -199,7 +233,7 @@ func TestBulkBySelectionExcept(t *testing.T) {
 	}{
 		"nothing":      {model.LiveChannelsInput{Enabled: &on}, "ids/required"},
 		"both":         {model.LiveChannelsInput{IDs: []int64{1001}, Selection: sel, Enabled: &on}, "ids/invalid_value"},
-		"too many":     {model.LiveChannelsInput{IDs: many, Enabled: &on}, "ids/invalid_value"},
+		"too many":     {model.LiveChannelsInput{IDs: many, Enabled: &on}, "ids/too_long"},
 		"exceptions":   {model.LiveChannelsInput{Selection: &model.LiveChannelSelection{ExceptIDs: many}, Enabled: &on}, "selection/invalid_value"},
 		"long text":    {model.LiveChannelsInput{Selection: &model.LiveChannelSelection{Filter: model.LiveAdminChannelFilter{Q: strings.Repeat("a", 201)}}, Enabled: &on}, "selection/invalid_value"},
 		"no change":    {model.LiveChannelsInput{IDs: []int64{1001}}, "change/required"},

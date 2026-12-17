@@ -7279,7 +7279,8 @@ export interface paths {
          * Change several TV channels at once (contract 1.59.0)
          * @description Since contract 1.59.0 (concept 31 packages 3, 10 and 12, section 11.6).
          *
-         *     Since concept 31 package 14 (section 20.3.6) the channels are either `ids` (at most 5000) or
+         *     Since concept 31 package 14 (section 20.3.6) the channels are either `ids` (at most 5000; more
+         *     is 422 `validation_failed`, field `ids`, code `too_long`) or
          *     `selection` («Alle n Treffer auswählen»: every channel matching `selection.filter` as
          *     `searchLiveAdminChannels` finds it now, except `selection.exceptIds`), never both. Exactly one
          *     change per request (422 `validation_failed`, field `change`, code `required` without one,
@@ -16451,6 +16452,14 @@ export interface components {
             offset?: number;
             /** @description Absent = 100. */
             limit?: number;
+            /**
+             * @description Channel ids, at most 5000 (more: 422 `validation_failed`, field `withinIds`, code `too_long`),
+             *     each once and positive (else code `invalid_value`). The page
+             *     at offset 0 then carries `withinMatching`: those of them that match `filter`. For the page
+             *     «Sender» after a change of the filter: which of the chosen channels are still hits, in one
+             *     request.
+             */
+            withinIds?: number[];
         };
         LiveAdminChannelPage: {
             /** @description The channels in the offer. */
@@ -16462,6 +16471,12 @@ export interface components {
              *     channel list outside the offer that match the text.
              */
             outside?: components["schemas"]["LiveOutsideCount"][];
+            /**
+             * @description Only on the page at offset 0 of a request with `withinIds`: the ids of `withinIds` that match
+             *     `filter`, all of them (not only those of the page), in the order of `withinIds`; offset,
+             *     limit and sort do not change it. Unknown ids are left out.
+             */
+            withinMatching?: number[];
             channels: components["schemas"]["LiveAdminChannel"][];
         };
         /** @description Only on the page at offset 0 of `searchLiveAdminChannels`. */

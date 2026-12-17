@@ -470,6 +470,8 @@ type LiveAdminChannelQuery struct {
 	Filter        LiveAdminChannelFilter
 	Sort          string
 	Offset, Limit int
+	// WithinIDs asks which of these channels match Filter (LiveAdminChannelPage.WithinMatching).
+	WithinIDs []int64
 }
 
 // LiveAdminChannelPage is the answer of searchLiveAdminChannels; Facets and Outside only on the page
@@ -479,6 +481,9 @@ type LiveAdminChannelPage struct {
 	Facets          *LiveAdminChannelFacets
 	Outside         []LiveOutsideCount
 	Channels        []LiveAdminChannel
+	// WithinMatching: on the page at offset 0 with WithinIDs, those of them that match, in their
+	// order; nil without WithinIDs.
+	WithinMatching []int64
 }
 
 // LiveAdminChannelFacets counts the matching channels per value of every filter, each without the

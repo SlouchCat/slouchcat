@@ -1257,6 +1257,9 @@ func (s *server) SearchLiveAdminChannels(ctx context.Context, req gen.SearchLive
 	var in model.LiveAdminChannelQuery
 	if b := req.Body; b != nil {
 		in = model.LiveAdminChannelQuery{Offset: deref(b.Offset), Limit: deref(b.Limit)}
+		if b.WithinIds != nil {
+			in.WithinIDs = append([]int64{}, *b.WithinIds...)
+		}
 		if b.Filter != nil {
 			in.Filter = toAdminChannelFilter(*b.Filter)
 		}
@@ -1283,6 +1286,10 @@ func (s *server) SearchLiveAdminChannels(ctx context.Context, req gen.SearchLive
 			outside = append(outside, gen.LiveOutsideCount{SourceId: o.SourceID, SourceName: o.SourceName, Entries: o.Entries})
 		}
 		out.Outside = &outside
+	}
+	if page.WithinMatching != nil {
+		within := append([]int64{}, page.WithinMatching...)
+		out.WithinMatching = &within
 	}
 	return out, nil
 }

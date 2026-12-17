@@ -244,6 +244,21 @@ func TestLiveAdminChannelsAndGroupsOverHTTP(t *testing.T) {
 		http.StatusUnprocessableEntity, "validation_failed", "q")
 	refusedWith(t, h, http.MethodPost, "/admin/live/channels/search", `{"filter":{"states":["gone"]}}`,
 		http.StatusUnprocessableEntity, "validation_failed", "filter")
+	// withinIds: which of the given channels match the filter.
+	var within struct {
+		WithinMatching []int64 `json:"withinMatching"`
+	}
+	ids := make([]string, 0, len(found.Channels))
+	for _, c := range found.Channels {
+		ids = append(ids, strconv.FormatInt(c.ID, 10))
+	}
+	decodeJSON(t, liveCall(t, h, http.MethodPost, "/admin/live/channels/search",
+		`{"filter":{"prefixes":["CH"]},"limit":1,"withinIds":[`+strings.Join(ids, ",")+`,999999]}`, http.StatusOK), &within)
+	if len(within.WithinMatching) != 2 || within.WithinMatching[0] != found.Channels[0].ID {
+		t.Fatalf("within %+v", within)
+	}
+	refusedWith(t, h, http.MethodPost, "/admin/live/channels/search", `{"withinIds":[1,1]}`,
+		http.StatusUnprocessableEntity, "validation_failed", "withinIds")
 	// A bulk change by selection names how many channels the dialog showed: another number is 409.
 	refusedWith(t, h, http.MethodPatch, "/admin/live/channels", `{"selection":{"filter":{"prefixes":["CH"]},"expected":3},"keepWarm":false}`,
 		http.StatusConflict, "live_selection_changed", "")

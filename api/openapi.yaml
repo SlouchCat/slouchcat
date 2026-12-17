@@ -14087,7 +14087,8 @@ paths:
       description: |
         Since contract 1.59.0 (concept 31 packages 3, 10 and 12, section 11.6).
 
-        Since concept 31 package 14 (section 20.3.6) the channels are either `ids` (at most 5000) or
+        Since concept 31 package 14 (section 20.3.6) the channels are either `ids` (at most 5000; more
+        is 422 `validation_failed`, field `ids`, code `too_long`) or
         `selection` («Alle n Treffer auswählen»: every channel matching `selection.filter` as
         `searchLiveAdminChannels` finds it now, except `selection.exceptIds`), never both. Exactly one
         change per request (422 `validation_failed`, field `change`, code `required` without one,
@@ -29725,6 +29726,20 @@ components:
           minimum: 1
           maximum: 100
           description: Absent = 100.
+        withinIds:
+          type: array
+          maxItems: 5000
+          uniqueItems: true
+          description: |
+            Channel ids, at most 5000 (more: 422 `validation_failed`, field `withinIds`, code `too_long`),
+            each once and positive (else code `invalid_value`). The page
+            at offset 0 then carries `withinMatching`: those of them that match `filter`. For the page
+            «Sender» after a change of the filter: which of the chosen channels are still hits, in one
+            request.
+          items:
+            type: integer
+            format: int64
+            minimum: 1
 
     LiveAdminChannelPage:
       type: object
@@ -29746,6 +29761,16 @@ components:
             channel list outside the offer that match the text.
           items:
             $ref: "#/components/schemas/LiveOutsideCount"
+        withinMatching:
+          type: array
+          maxItems: 5000
+          description: |
+            Only on the page at offset 0 of a request with `withinIds`: the ids of `withinIds` that match
+            `filter`, all of them (not only those of the page), in the order of `withinIds`; offset,
+            limit and sort do not change it. Unknown ids are left out.
+          items:
+            type: integer
+            format: int64
         channels:
           type: array
           maxItems: 100

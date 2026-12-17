@@ -2131,14 +2131,18 @@ Formular; entscheiden tut Marco. `listLiveGroups` bleibt ganz (höchstens 2 000 
   Schritt, `steps` (bei `selection` auf `selection`).
 - Grenze des Körpers: 4 MiB für die vier Operationen der Senderliste (bis 200 Schritte mit je bis zu 5 000
   Kennungen), 1 MiB wie bisher für `updateLiveChannels`; die übrigen bleiben bei 64 KiB (2 000 Kennungen von
-  Gruppen sind etwa 24 KB), auch `searchLiveAdminChannels` (der grösste Filter, drei Listen mit je 500
-  Kennungen, 500 Präfixe und der Suchtext, sind etwa 40 KB; Nachtrag nach der Prüfung vom 17. Dezember 2026).
-  Überlegt, nicht gemessen.
+  Gruppen sind etwa 24 KB); `searchLiveAdminChannels` 256 KiB (der grösste Filter, drei Listen mit je 500
+  Kennungen, 500 Präfixe und der Suchtext, sind etwa 40 KB, dazu `withinIds` mit bis zu 5 000 Kennungen
+  etwa 100 KB; Nachtrag nach der Prüfung vom 17. Dezember 2026). Überlegt, nicht gemessen.
 - Nachtrag nach der Prüfung vom 17. Dezember 2026: `LiveChannelSelection.expected` (Pflicht) ist die Zahl der
   Sender, die der Dialog zeigte; der Server löst die Auswahl in der Schreibtransaktion neu auf. Ein Probelauf
   übergeht `expected`. `LiveListSeen.listVersion` (Pflicht) wie beim Übernehmen. `LiveGroupsDeleted` trägt
   `becomeVisible`: eingeschaltete Sender, deren Gruppen alle ausgeblendet sind und gelöscht werden. `offset`
-  der drei Seitenabfragen höchstens 1 000 000, ein Präfix im Filter höchstens 8 Zeichen.
+  der drei Seitenabfragen höchstens 1 000 000, ein Präfix im Filter höchstens 8 Zeichen. Mehr als 5 000 `ids`
+  sind 422 auf `ids` mit dem Code `too_long`. `searchLiveAdminChannels` nimmt `withinIds` (bis 5 000
+  Kennungen, je einmal): Die erste Seite nennt in `withinMatching` die davon, die zum Filter passen, in der
+  gegebenen Reihenfolge. Damit prüft «Sender» nach einem Filterwechsel die Auswahl in einer Abfrage statt
+  mit Probeläufen.
 
 #### 20.3.7 Ablehnungen und Fehler
 
