@@ -17,13 +17,23 @@ interface StatTileProps {
    * build plan 3); the label, number and note make its name.
    */
   href?: string;
+  /** The name of the link when label, number and note do not say where it leads. */
+  linkLabel?: string;
 }
 
 /**
  * A number with its label (dashboard counters, statistics): a description list of its own, so
  * the label is the term and the number its value; the number shows large, the label below it.
  */
-export function StatTile({ label, value, note, tone = 'neutral', compact, href }: StatTileProps) {
+export function StatTile({
+  label,
+  value,
+  note,
+  tone = 'neutral',
+  compact,
+  href,
+  linkLabel,
+}: StatTileProps) {
   const tile = (
     <dl className={`${styles.tile} ${styles[tone]} ${compact ? styles.compact : ''}`}>
       <dt className={styles.label}>{label}</dt>
@@ -33,7 +43,7 @@ export function StatTile({ label, value, note, tone = 'neutral', compact, href }
   );
   if (href === undefined) return tile;
   return (
-    <AppLink href={href} className={styles.link}>
+    <AppLink href={href} className={styles.link} aria-label={linkLabel}>
       {tile}
     </AppLink>
   );

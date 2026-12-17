@@ -1,10 +1,26 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
+import { paths } from '@/app/paths';
 import { intlLocale } from '@/i18n';
-import { Chip, Notice, Skeleton, Text } from '@/ui';
+import {
+  PAGED_LIST_VIRTUAL_FROM,
+  rangeBySize,
+  usePagedList,
+  type PagedSource,
+  type PlaceRange,
+} from '@/lib/pagedList';
+import { AppLink, Chip, Notice, ProgressBar, Skeleton, Text } from '@/ui';
 import {
   AriaButton,
   BandPanel,
@@ -20,30 +36,39 @@ import {
   type DataColumn,
   type StatusMessage,
 } from '@/ui/aria';
+import own from './GuideTab.module.css';
 import styles from './LiveTv.module.css';
 import {
   EPG_SEARCH_MIN,
-  liveChannelsQuery,
+  LIVE_CHANNELS_PAGE,
   liveEpgQuery,
   liveEpgSearchQuery,
   liveSourcesQuery,
+  liveTvKeys,
   invalidateLiveTv,
   refreshLiveEpg,
   refreshLiveEpgSource,
+  searchLiveAdminChannels,
   setLiveChannelEpg,
   type LiveAdminChannel,
+  type LiveAdminChannelFilter,
+  type LiveAdminChannelPage,
   type LiveEpgCandidate,
   type LiveEpgChannelHit,
   type LiveEpgSource,
   type LiveEpgSuggestion,
 } from './queries';
+import { Underway } from './Underway';
 
 /**
- * After «Jetzt aktualisieren» the tab asks again this often, this long, for the new state; and
- * this often while a load of a source waits or runs (`LiveEpgSource.load`).
+ * After «Alle laden» the tab asks again this often, this long, for the new state; and this often
+ * while a load of a source waits or runs (`LiveEpgSource.load`).
  */
 const WATCH_EVERY_MS = 5_000;
 const WATCH_FOR_MS = 60_000;
+
+/** The suggestions shown on the page; the others are a link to «Sender» away (mockup: 6). */
+export const SUGGESTIONS_SHOWN = 6;
 
 /** Whether a load that covers this programme source waits or runs. */
 const isLoading = (source: LiveEpgSource) => source.load !== undefined;
@@ -66,6 +91,27 @@ const fetchTone = {
 /** Typing in the search of «Anderer …» waits this long before the server is asked. */
 const SEARCH_DELAY_MS = 300;
 
+/** The states of programme data a tile leads to (`LiveAdminChannelFilter.guide`). */
+type GuideState = NonNullable<LiveAdminChannelFilter['guide']>[number];
+
+/**
+ * «Sender» with the filter of a tile: `?epg=` names the states of programme data, several by comma
+ * (the page «Sender» reads it into its filter «Programmdaten»).
+ */
+export const channelsWithGuide = (states: readonly GuideState[]) =>
+  `${paths.adminTv}?tab=sender&epg=${states.join(',')}`;
+
+/** The channels without programme data, a page at a time (never the whole offer at once). */
+const unmappedSource: PagedSource<LiveAdminChannelPage, LiveAdminChannel> = {
+  key: [...liveTvKeys.all, 'channels', 'search', 'guide', 'none'],
+  fetch: (offset, limit, signal) =>
+    searchLiveAdminChannels({ filter: { guide: ['none'] }, offset, limit }, signal),
+  items: (page) => page.channels,
+  total: (page) => page.matching,
+  id: (channel) => channel.id,
+  pageSize: LIVE_CHANNELS_PAGE,
+};
+
 /** A channel of the programme data to map to: a candidate or a hit of the search. */
 type Target = Pick<LiveEpgCandidate, 'epgSourceId' | 'epgChannelId' | 'name'>;
 
@@ -82,7 +128,7 @@ interface Decision {
 /** A channel without programme data as a suggestion without candidates, for the same dialog. */
 const asSuggestion = (channel: LiveAdminChannel): LiveEpgSuggestion => ({
   channelId: channel.id,
-  channelName: channel.name,
+  channelName: channel.ownName ?? channel.name,
   number: channel.number,
   candidates: [],
 });
@@ -97,18 +143,16 @@ interface GuideTabProps {
 }
 
 /**
- * «Programmdaten» (concept 31, 11.6 and 13): the counts of the mappings («248 automatisch, 31
- * Vorschläge, 33 ohne»), the programme sources with their last fetch and state as the server
- * reports them, «Jetzt aktualisieren» (the server loads every source; the tab asks again for a
- * minute), «Aktualisieren» per source (the server loads that one; «Wartet» and «Wird geladen»
- * show its load, and the tab asks again while one waits or runs) and «Programmquelle
- * hinzufügen» (the source dialog: an XMLTV address, or a list whose reference the server
- * follows). Below, the work list of the suggestions: each channel with the
- * best candidate and what runs there now, «Bestätigen», «Anderer …» (another candidate of the
- * server, or any channel of the programme data found by the search) and «Keine». Below it the
- * channels without programme data and without a suggestion, each with «Zuordnen …» (the same
- * dialog, the search alone). A failed load names its class (13.2). The client suggests nothing
- * itself; a mapping is what the server stores.
+ * «Programmdaten» (concept 31, 11.6, 13 and package 14, mockup «Programmdaten»): «Unterwegs» on top;
+ * the tiles Zugeordnet (aus Kennung · aus Namen · von Hand), Veraltet, Mit Vorschlag, Keine and Wird
+ * geladen, each a link into «Sender» with that filter (`?epg=`); every count comes from the server
+ * and counts only the offer. The programme sources each load alone with their state in the row
+ * (Wartet …, Lädt … with the percentage while the size is known, Geladen, Fehlgeschlagen with the
+ * reason and «Nochmals laden»); «Alle laden» has the server load them one after the other. Below,
+ * collapsed with their counts in the head: the suggestions (the first six with «Bestätigen»,
+ * «Anderer …» and «Keine»; all of them in «Sender») and the channels without programme data, read
+ * page by page, each with «Zuordnen …». A refusal stands where it happened until closed. The client
+ * suggests nothing itself; a mapping is what the server stores.
  */
 export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
   const { t, i18n } = useTranslation();
@@ -124,7 +168,7 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
       Date.now() < watchUntil || query.state.data?.sources.some(isLoading) ? WATCH_EVERY_MS : false,
   });
   // A load that ended brings new channels and programmes: the counts, the suggestions and the
-  // channels without programme data are asked again, as after «Jetzt aktualisieren».
+  // channels without programme data are asked again.
   const loading = useRef<ReadonlySet<number>>(new Set());
   useEffect(() => {
     if (!epg.data) return;
@@ -137,8 +181,18 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
   // still stands.
   const sources = useQuery(liveSourcesQuery);
   const sourceById = new Map((sources.data ?? []).map((source) => [source.id, source]));
-  // The channels without programme data; those with a suggestion stand in the work list.
-  const none = useQuery(liveChannelsQuery({ filter: 'no_guide' }));
+
+  // The channels without programme data: read only while their band is open, a page at a time.
+  const [unmappedOpen, setUnmappedOpen] = useState(false);
+  const [span, setSpan] = useState<PlaceRange>({ start: 0, end: 0 });
+  const unmappedList = usePagedList(unmappedSource, rangeBySize(span), {
+    enabled: unmappedOpen,
+  });
+  const unmappedRows = useMemo(
+    () => unmappedList.slots.map((channel) => (channel ? asSuggestion(channel) : undefined)),
+    [unmappedList.slots],
+  );
+
   const [other, setOther] = useState<{
     suggestion: LiveEpgSuggestion;
     list: Decision['list'];
@@ -151,12 +205,12 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
     return () => controller.abort();
   }, []);
   const worklist = useRef<HTMLDivElement>(null);
-  const unmappedList = useRef<HTMLDivElement>(null);
+  const unmappedTable = useRef<HTMLDivElement>(null);
 
   const refresh = useMutation({
     mutationFn: refreshLiveEpg,
     onSuccess: async () => {
-      onMessage(t('admin.tv.guide.refreshing'));
+      onMessage(t('admin.tv.guidePage.said.all'));
       setWatchUntil(Date.now() + WATCH_FOR_MS);
       await invalidateLiveTv(queryClient);
     },
@@ -165,7 +219,14 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
   const refreshOne = useMutation({
     mutationFn: (source: LiveEpgSource) => refreshLiveEpgSource(source.id),
     onSuccess: async (_started, source) => {
-      onMessage(t('admin.tv.guide.refreshingOne', { name: source.name }));
+      const busy = (epg.data?.sources ?? []).some(
+        (entry) => entry.id !== source.id && entry.load === 'running',
+      );
+      onMessage(
+        t(busy ? 'admin.tv.guidePage.said.queued' : 'admin.tv.guidePage.said.loading', {
+          name: source.name,
+        }),
+      );
       await invalidateLiveTv(queryClient);
     },
     // A source removed or changed meanwhile: the list shows what the server has now.
@@ -183,8 +244,9 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
     mutationFn: ({ suggestion, target }: Decision) =>
       setLiveChannelEpg(suggestion.channelId, target),
     onSuccess: async (_channel, { suggestion, target, list }) => {
-      const rowsBefore = list === 'suggestions' ? (epg.data?.suggestions ?? []) : unmapped;
-      const place = rowsBefore.findIndex((entry) => entry.channelId === suggestion.channelId);
+      const rowsBefore =
+        list === 'suggestions' ? (epg.data?.suggestions ?? []) : unmappedRows.filter(Boolean);
+      const place = rowsBefore.findIndex((entry) => entry?.channelId === suggestion.channelId);
       onMessage(
         target
           ? t('admin.tv.guide.mapped', { channel: suggestion.channelName, name: target.name })
@@ -197,8 +259,8 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
       await afterDialogsClosed(signal);
       await afterRender(signal);
       if (signal?.aborted) return;
-      const container = list === 'suggestions' ? worklist.current : unmappedList.current;
-      const rows = container?.querySelectorAll('tbody tr');
+      const container = list === 'suggestions' ? worklist.current : unmappedTable.current;
+      const rows = container?.querySelectorAll('tbody tr[data-row-key]');
       const next = rows && rows.length > 0 ? rows[Math.min(place, rows.length - 1)] : undefined;
       const button = next?.querySelector('button');
       if (button) button.focus();
@@ -221,31 +283,106 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
         })
       : t('liveTv.noInfo');
 
+  /** «Schliessen» of a refusal: it goes, and the focus stays on the control that was refused. */
+  const closeButton = (reset: () => void) => (
+    <AriaButton variant="secondary" size="sm" onPress={reset}>
+      {t('common.close')}
+    </AriaButton>
+  );
+
+  /** The state of a programme source as the server reports it (the mockup's column «Zustand»). */
+  const stateOf = (row: LiveEpgSource) => {
+    const problem = sourceById.get(row.id)?.problem;
+    if (row.load === 'running') {
+      const percent = row.progress === undefined ? undefined : Math.round(row.progress * 100);
+      const text =
+        percent === undefined
+          ? t('admin.tv.guide.load.running')
+          : t('admin.tv.guidePage.state.running', { percent });
+      return (
+        <span className={own.loading}>
+          {percent !== undefined && <ProgressBar value={percent} label={text} />}
+          <span>{text}</span>
+        </span>
+      );
+    }
+    if (row.load === 'queued') return <span>{t('admin.tv.guidePage.state.queued')}</span>;
+    if (!row.lastFetch) {
+      return <span className={styles.problem}>{t('admin.tv.guidePage.state.never')}</span>;
+    }
+    // Why the last load failed (13.2); absent after a restart until the next load.
+    const failure = row.lastFetch.result === 'failed' ? row.lastFetch.problem : undefined;
+    return (
+      <span className={styles.state}>
+        <Chip tone={fetchTone[row.lastFetch.result]}>
+          {t(`admin.tv.guide.fetch.${row.lastFetch.result}`)}
+        </Chip>
+        <span className={styles.problem}>
+          {failure && `${t(`admin.tv.guide.problems.${failure}`)} · `}
+          {moment.format(new Date(row.lastFetch.at))}
+        </span>
+        {problem && <span className={styles.problem}>{t(`admin.tv.problems.${problem}`)}</span>}
+      </span>
+    );
+  };
+
+  /** The button of a programme source: «Laden», «Nochmals laden», or its load under way. */
+  const actionOf = (row: LiveEpgSource) => {
+    const starting = refreshOne.isPending && refreshOne.variables.id === row.id;
+    const busy = row.load !== undefined || starting;
+    const failed = row.lastFetch?.result === 'failed';
+    const never = row.lastFetch === undefined;
+    // One button through every state: it keeps its place, its name and the focus, and takes no
+    // press while a load waits or runs (the server queues nothing twice).
+    return (
+      <AriaButton
+        variant={never && !busy ? 'primary' : 'secondary'}
+        size="sm"
+        aria-label={t(
+          failed
+            ? 'admin.tv.guidePage.actions.retryLabel'
+            : never
+              ? 'admin.tv.guidePage.actions.loadLabel'
+              : 'admin.tv.guidePage.actions.loadNowLabel',
+          { name: row.name },
+        )}
+        isPending={busy}
+        onPress={() => refreshOne.mutate(row)}
+      >
+        {row.load === 'running'
+          ? t('admin.tv.guidePage.actions.loading')
+          : busy
+            ? t('admin.tv.guidePage.actions.waiting')
+            : failed
+              ? t('admin.tv.guidePage.actions.retry')
+              : t('admin.tv.guidePage.actions.load')}
+      </AriaButton>
+    );
+  };
+
   // Every column has a length: on a narrow screen the table scrolls sideways in its frame
   // instead of squeezing the name to a letter per line (DataTable, `layout="fixed"`).
   const sourceColumns: DataColumn<LiveEpgSource>[] = [
     {
       key: 'name',
-      width: '12rem',
+      width: '14rem',
       header: t('admin.tv.columns.name'),
       rowHeader: true,
-      cell: (row) => row.name,
-    },
-    {
-      key: 'origin',
-      width: '14rem',
-      header: t('admin.tv.guide.columns.origin'),
       cell: (row) => {
         const parent = row.derivedFrom !== undefined ? sourceById.get(row.derivedFrom) : undefined;
-        if (row.derivedFrom !== undefined) {
-          return (
-            <span className={styles.problem}>
-              {t('admin.tv.guide.derived', { name: parent?.name ?? '' })}
-            </span>
-          );
-        }
         const origin = sourceById.get(row.id)?.origin;
-        return origin ? <span className={styles.origin}>{origin}</span> : null;
+        return (
+          <span className={styles.kindCell}>
+            <span>{row.name}</span>
+            {row.derivedFrom !== undefined ? (
+              <span className={styles.problem}>
+                {t('admin.tv.guide.derived', { name: parent?.name ?? '' })}
+              </span>
+            ) : (
+              origin && <span className={styles.origin}>{origin}</span>
+            )}
+          </span>
+        );
       },
     },
     {
@@ -263,55 +400,29 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
       cell: (row) => count.format(row.programmes),
     },
     {
-      key: 'fetch',
-      width: '14rem',
-      header: t('admin.tv.guide.columns.fetch'),
-      cell: (row) => {
-        const problem = sourceById.get(row.id)?.problem;
-        // Why the last load failed (13.2); absent after a restart until the next load.
-        const failure = row.lastFetch?.result === 'failed' ? row.lastFetch.problem : undefined;
-        return (
-          <span className={styles.state}>
-            {row.load && <Chip tone="info">{t(`admin.tv.guide.load.${row.load}`)}</Chip>}
-            {row.lastFetch ? (
-              <>
-                <Chip tone={fetchTone[row.lastFetch.result]}>
-                  {t(`admin.tv.guide.fetch.${row.lastFetch.result}`)}
-                </Chip>
-                <span className={styles.problem}>{moment.format(new Date(row.lastFetch.at))}</span>
-              </>
-            ) : (
-              <span className={styles.problem}>{t('admin.tv.guide.fetch.never')}</span>
-            )}
-            {failure && (
-              <span className={styles.problem}>{t(`admin.tv.guide.problems.${failure}`)}</span>
-            )}
-            {problem && <span className={styles.problem}>{t(`admin.tv.problems.${problem}`)}</span>}
-          </span>
-        );
-      },
+      key: 'state',
+      width: '16rem',
+      header: t('admin.tv.columns.state'),
+      cell: (row) => (
+        <span className={own.stateCell}>
+          {stateOf(row)}
+          {refreshOneFailure && refreshOne.variables?.id === row.id && (
+            <Notice
+              tone="danger"
+              title={refreshOneFailure}
+              actions={closeButton(() => refreshOne.reset())}
+            />
+          )}
+        </span>
+      ),
     },
     {
       key: 'actions',
-      width: '8rem',
+      width: '9rem',
       header: t('admin.tv.columns.actions'),
       hideHeader: true,
       align: 'end',
-      // While a load of this source waits or runs, the button keeps its place and the focus but
-      // takes no press (the server would queue nothing anyway).
-      cell: (row) => (
-        <AriaButton
-          variant="ghost"
-          size="sm"
-          aria-label={t('admin.tv.guide.refreshOneLabel', { name: row.name })}
-          isPending={
-            row.load !== undefined || (refreshOne.isPending && refreshOne.variables.id === row.id)
-          }
-          onPress={() => refreshOne.mutate(row)}
-        >
-          {t('admin.tv.guide.refreshOne')}
-        </AriaButton>
-      ),
+      cell: actionOf,
     },
   ];
 
@@ -340,7 +451,7 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
         if (!best) return null;
         return (
           <span className={styles.kindCell}>
-            <span>{best.name}</span>
+            <span>{t('admin.tv.guidePage.suggestions.suggestion', { name: best.name })}</span>
             <span className={styles.problem}>{evidence(best)}</span>
           </span>
         );
@@ -361,9 +472,8 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
               <AriaButton
                 variant="ghost"
                 size="sm"
-                aria-label={t('admin.tv.guide.confirmLabel', {
+                aria-label={t('admin.tv.guidePage.suggestions.confirmLabel', {
                   channel: row.channelName,
-                  name: best.name,
                 })}
                 isPending={pending !== undefined && pending !== null}
                 onPress={() =>
@@ -376,7 +486,9 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
             <AriaButton
               variant="ghost"
               size="sm"
-              aria-label={t('admin.tv.guide.otherLabel', { channel: row.channelName })}
+              aria-label={t('admin.tv.guidePage.suggestions.otherLabel', {
+                channel: row.channelName,
+              })}
               onPress={() => setOther({ suggestion: row, list: 'suggestions' })}
             >
               {t('admin.tv.guide.other')}
@@ -418,110 +530,194 @@ export function GuideTab({ titleRef, onAdd, onMessage }: GuideTabProps) {
       ),
     },
   ];
-  const suggested = new Set((epg.data?.suggestions ?? []).map((entry) => entry.channelId));
-  const unmapped = (none.data ?? [])
-    .filter((channel) => !suggested.has(channel.id))
-    .map(asSuggestion);
 
   if (epg.isPending) return <Skeleton shape="block" />;
   if (epg.isError) return <Notice tone="danger" title={problemMessage(t, epg.error)} />;
   const { counts, suggestions } = epg.data;
   const guides = epg.data.sources;
+  // `automatic` is already byId + byName (LiveEpgCounts): the tile adds the mappings by hand.
+  const mapped = counts.byId + counts.byName + counts.manual;
+  const open = counts.suggested + counts.stale;
 
   return (
     <div className={styles.tab}>
+      <Underway />
       <StatusStrip
         label={t('admin.tv.guide.counts')}
         heading
         tiles={[
           {
-            key: 'automatic',
-            label: t('admin.tv.guide.automatic'),
-            value: count.format(counts.automatic),
+            key: 'mapped',
+            label: t('admin.tv.guidePage.tiles.mapped'),
+            value: count.format(mapped),
+            note: t('admin.tv.guidePage.tiles.mappedDetail', {
+              byId: counts.byId,
+              byName: counts.byName,
+              manual: counts.manual,
+            }),
+            href: channelsWithGuide(['byId', 'byName', 'manual']),
+            linkLabel: t('admin.tv.guidePage.tiles.labelDetail', {
+              title: t('admin.tv.guidePage.tiles.mapped'),
+              count: mapped,
+              detail: t('admin.tv.guidePage.tiles.mappedDetail', {
+                byId: counts.byId,
+                byName: counts.byName,
+                manual: counts.manual,
+              }),
+            }),
           },
-          { key: 'manual', label: t('admin.tv.guide.manual'), value: count.format(counts.manual) },
-          {
-            key: 'suggested',
-            label: t('admin.tv.guide.suggested'),
-            value: count.format(counts.suggested),
-            tone: counts.suggested > 0 ? 'warning' : 'neutral',
-          },
-          { key: 'none', label: t('admin.tv.guide.without'), value: count.format(counts.none) },
           {
             key: 'stale',
-            label: t('admin.tv.guide.stale'),
+            label: t('admin.tv.guidePage.tiles.stale'),
             value: count.format(counts.stale),
+            note: t('admin.tv.guidePage.tiles.staleDetail'),
             tone: counts.stale > 0 ? 'warning' : 'neutral',
+            href: channelsWithGuide(['stale']),
+            linkLabel: t('admin.tv.guidePage.tiles.labelDetail', {
+              title: t('admin.tv.guidePage.tiles.stale'),
+              count: counts.stale,
+              detail: t('admin.tv.guidePage.tiles.staleDetail'),
+            }),
+          },
+          {
+            key: 'suggested',
+            label: t('admin.tv.guidePage.tiles.suggested'),
+            value: count.format(counts.suggested),
+            tone: counts.suggested > 0 ? 'warning' : 'neutral',
+            href: channelsWithGuide(['suggested']),
+            linkLabel: t('admin.tv.guidePage.tiles.label', {
+              title: t('admin.tv.guidePage.tiles.suggested'),
+              count: counts.suggested,
+            }),
+          },
+          {
+            key: 'none',
+            label: t('admin.tv.guidePage.tiles.none'),
+            value: count.format(counts.none),
+            href: channelsWithGuide(['none']),
+            linkLabel: t('admin.tv.guidePage.tiles.label', {
+              title: t('admin.tv.guidePage.tiles.none'),
+              count: counts.none,
+            }),
+          },
+          {
+            key: 'loading',
+            label: t('admin.tv.guidePage.tiles.loading'),
+            value: count.format(counts.loading),
+            href: channelsWithGuide(['loading']),
+            linkLabel: t('admin.tv.guidePage.tiles.label', {
+              title: t('admin.tv.guidePage.tiles.loading'),
+              count: counts.loading,
+            }),
           },
         ]}
       />
-      {refresh.error && <Notice tone="danger">{problemMessage(t, refresh.error)}</Notice>}
-      {refreshOneFailure && <Notice tone="danger">{refreshOneFailure}</Notice>}
-      {decide.error && <Notice tone="danger">{problemMessage(t, decide.error)}</Notice>}
+      <Text tone="secondary">{t('admin.tv.guidePage.countedNote')}</Text>
 
       <BandPanel title={t('admin.tv.guide.sources')} icon="list">
         <div className={styles.toolbar}>
-          <AriaButton
-            icon="refresh"
-            isPending={refresh.isPending}
-            isDisabled={guides.length === 0}
-            onPress={() => refresh.mutate()}
-          >
-            {t('admin.tv.guide.refresh')}
-          </AriaButton>
-          <AriaButton icon="plus" onPress={onAdd}>
-            {t('admin.tv.guide.add')}
-          </AriaButton>
+          <Text tone="secondary">{t('admin.tv.guidePage.sourcesNote')}</Text>
+          <span className={styles.actions}>
+            <AriaButton
+              icon="refresh"
+              isPending={refresh.isPending}
+              isDisabled={guides.length === 0}
+              onPress={() => refresh.mutate()}
+            >
+              {t('admin.tv.guidePage.loadAll')}
+            </AriaButton>
+            <AriaButton variant="primary" icon="plus" onPress={onAdd}>
+              {t('admin.tv.guide.add')}
+            </AriaButton>
+          </span>
         </div>
+        {refresh.error && (
+          <Notice
+            tone="danger"
+            title={problemMessage(t, refresh.error)}
+            actions={closeButton(() => refresh.reset())}
+          />
+        )}
         {guides.length === 0 ? (
           <Text tone="secondary">{t('admin.tv.guide.noSources')}</Text>
         ) : (
-          <DataTable
-            caption={t('admin.tv.guide.sources')}
-            columns={sourceColumns}
-            rows={guides}
-            rowKey={(row) => String(row.id)}
-            layout="fixed"
-          />
+          <div className={own.sourcesTable}>
+            <DataTable
+              caption={t('admin.tv.guide.sources')}
+              columns={sourceColumns}
+              rows={guides}
+              rowKey={(row) => String(row.id)}
+              layout="fixed"
+            />
+          </div>
         )}
       </BandPanel>
 
-      <BandPanel title={t('admin.tv.guide.suggestions')} icon="check">
+      <BandPanel
+        title={t('admin.tv.guidePage.suggestions.title')}
+        icon="check"
+        collapsible
+        meta={t('admin.tv.guidePage.suggestions.open', { count: open })}
+      >
+        {decide.error && (
+          <Notice
+            tone="danger"
+            title={problemMessage(t, decide.error)}
+            actions={closeButton(() => decide.reset())}
+          />
+        )}
         {suggestions.length === 0 ? (
           <Text tone="secondary">{t('admin.tv.guide.noSuggestions')}</Text>
         ) : (
           <>
-            <Text tone="secondary">{t('admin.tv.guide.suggestionsHelp')}</Text>
+            <Text tone="secondary">{t('admin.tv.guidePage.suggestions.help')}</Text>
             <div ref={worklist}>
               <DataTable
                 caption={t('admin.tv.guide.suggestions')}
                 columns={suggestionColumns}
-                rows={suggestions}
+                rows={suggestions.slice(0, SUGGESTIONS_SHOWN)}
                 rowKey={(row) => String(row.channelId)}
                 layout="fixed"
               />
             </div>
+            {counts.suggested > SUGGESTIONS_SHOWN && (
+              <AppLink className={own.link} href={channelsWithGuide(['suggested'])}>
+                {t('admin.tv.guidePage.suggestions.showAll', { count: counts.suggested })}
+              </AppLink>
+            )}
           </>
         )}
       </BandPanel>
 
-      <BandPanel title={t('admin.tv.guide.unmappedTitle')} icon="list">
-        {none.isError && <Notice tone="danger" title={problemMessage(t, none.error)} />}
-        {none.isPending ? (
+      <BandPanel
+        title={t('admin.tv.guide.unmappedTitle')}
+        icon="list"
+        collapsible
+        isExpanded={unmappedOpen}
+        onExpandedChange={setUnmappedOpen}
+        meta={t('admin.tv.channelList.count', { count: counts.none })}
+      >
+        {unmappedList.first.isError && (
+          <Notice tone="danger" title={problemMessage(t, unmappedList.first.error)} />
+        )}
+        {unmappedOpen && unmappedList.first.isPending ? (
           <Skeleton shape="block" />
-        ) : unmapped.length === 0 ? (
-          !none.isError && <Text tone="secondary">{t('admin.tv.guide.noUnmapped')}</Text>
+        ) : unmappedList.total === 0 ? (
+          !unmappedList.first.isError && (
+            <Text tone="secondary">{t('admin.tv.guide.noUnmapped')}</Text>
+          )
         ) : (
           <>
             <Text tone="secondary">{t('admin.tv.guide.unmappedHelp')}</Text>
-            <div ref={unmappedList}>
+            <div ref={unmappedTable}>
               <DataTable
                 caption={t('admin.tv.guide.unmappedTitle')}
                 columns={unmappedColumns}
-                rows={unmapped}
+                rows={unmappedRows}
                 rowKey={(row) => String(row.channelId)}
                 layout="fixed"
-                virtual
+                virtual={unmappedList.total > PAGED_LIST_VIRTUAL_FROM}
+                onRange={setSpan}
               />
             </div>
           </>

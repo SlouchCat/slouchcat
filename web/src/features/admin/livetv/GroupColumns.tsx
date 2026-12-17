@@ -1,19 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Key } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
 import { firstErrorMessage, problemMessage } from '@/api/errors';
+import { usePagedList, type PagedSource } from '@/lib/pagedList';
 import { Chip, Notice, SearchField, SelectField, Skeleton, Text } from '@/ui';
 import { AriaButton, DragList, type DragListDrop, type StatusMessage } from '@/ui/aria';
 import styles from './LiveTv.module.css';
 import {
-  liveChannelsQuery,
+  LIVE_CHANNELS_PAGE,
   liveGroupChannelsQuery,
+  liveTvKeys,
   invalidateLiveTv,
   placeLiveGroupChannels,
-  liveChannelsFailure,
-  updateLiveChannels,
+  searchLiveAdminChannels,
+  updateLiveChannelsOnce,
   type LiveAdminChannel,
+  type LiveAdminChannelPage,
   type LiveAdminGroup,
 } from './queries';
 
@@ -22,6 +25,22 @@ const DRAG_TYPE = 'application/x-slouchcat-live-channel';
 
 /** Typing waits this long before the column «Alle Sender» follows. */
 const DEBOUNCE_MS = 300;
+
+/**
+ * The channels of the offer for the column «Alle Sender», a page of LIVE_CHANNELS_PAGE at a time
+ * (`searchLiveAdminChannels`, ordered by number): a source of 25 000 channels is never read whole.
+ */
+export const allChannelsSource = (
+  q: string,
+): PagedSource<LiveAdminChannelPage, LiveAdminChannel> => ({
+  key: [...liveTvKeys.all, 'channels', 'search', 'arrange', q],
+  fetch: (offset, limit, signal) =>
+    searchLiveAdminChannels({ ...(q ? { filter: { q } } : {}), offset, limit }, signal),
+  items: (page) => page.channels,
+  total: (page) => page.matching,
+  id: (channel) => channel.id,
+  pageSize: LIVE_CHANNELS_PAGE,
+});
 
 /** What a column shows: a group, or every channel (right only). */
 export type ColumnChoice = number | 'alle';
@@ -93,13 +112,27 @@ export function GroupColumns({ groups, left, right, onChoose, onMessage }: Group
     ...liveGroupChannelsQuery(rightGroup?.id ?? 0),
     enabled: rightGroup !== undefined,
   });
-  const allChannels = useQuery({
-    ...liveChannelsQuery(q ? { q } : {}),
-    enabled: right === 'alle',
-  });
+  // «Alle Sender»: the first page, and a page more with each «Weitere 100 laden».
+  // A new search starts at the first page again.
+  const [more, setMore] = useState({ q, pages: 1 });
+  const pages = more.q === q ? more.pages : 1;
+  const source = useMemo(() => allChannelsSource(q), [q]);
+  const all = usePagedList(
+    source,
+    { start: 0, end: pages * LIVE_CHANNELS_PAGE - 1 },
+    { enabled: right === 'alle' },
+  );
+  const allLoaded = useMemo(
+    () =>
+      all.slots
+        .slice(0, all.loaded)
+        .filter((channel): channel is LiveAdminChannel => channel !== undefined),
+    [all.slots, all.loaded],
+  );
+  const allChannels = all.first;
   const lists: Record<Side, LiveAdminChannel[]> = {
     links: leftChannels.data ?? [],
-    rechts: (right === 'alle' ? allChannels.data : rightChannels.data) ?? [],
+    rechts: right === 'alle' ? allLoaded : (rightChannels.data ?? []),
   };
 
   // The selection of each column, with what the column showed: a new group starts without one.
@@ -117,7 +150,7 @@ export function GroupColumns({ groups, left, right, onChoose, onMessage }: Group
   const change = useMutation({
     mutationFn: async ({ change: next }: { change: Change; done: string; keep: boolean }) => {
       if (next.kind === 'remove')
-        return updateLiveChannels(next.ids, { removeGroupId: next.group.id });
+        return updateLiveChannelsOnce({ ids: next.ids, removeGroupId: next.group.id });
       return placeLiveGroupChannels(next.group.id, {
         channelIds: next.ids,
         ...(next.before === null ? {} : { beforeChannelId: next.before }),
@@ -286,6 +319,27 @@ export function GroupColumns({ groups, left, right, onChoose, onMessage }: Group
             isDisabled={busy}
           />
         )}
+        {!own && all.total > 0 && (
+          <div className={styles.actions}>
+            <span className={styles.problem}>
+              {all.loaded < all.total
+                ? t('admin.tv.sourceList.groups.count', { shown: all.loaded, total: all.total })
+                : t('admin.tv.window.loadedAll', { count: all.total })}
+            </span>
+            {all.loaded < all.total && (
+              <AriaButton
+                size="sm"
+                variant="ghost"
+                isPending={all.loaded < Math.min(all.total, pages * LIVE_CHANNELS_PAGE)}
+                onPress={() => setMore({ q, pages: pages + 1 })}
+              >
+                {t('admin.tv.window.loadMore', {
+                  count: Math.min(LIVE_CHANNELS_PAGE, all.total - all.loaded),
+                })}
+              </AriaButton>
+            )}
+          </div>
+        )}
         <span className={styles.problem} aria-live="polite">
           {chosen.length > 0 && t('admin.tv.groups.tool.selected', { count: chosen.length })}
         </span>
@@ -378,7 +432,12 @@ export function GroupColumns({ groups, left, right, onChoose, onMessage }: Group
       {change.error && (
         <Notice
           tone="danger"
-          title={liveChannelsFailure(t, change.error, (cause) => firstErrorMessage(t, cause))}
+          title={firstErrorMessage(t, change.error)}
+          actions={
+            <AriaButton variant="secondary" size="sm" onPress={() => change.reset()}>
+              {t('common.close')}
+            </AriaButton>
+          }
         />
       )}
       <div className={styles.columns}>

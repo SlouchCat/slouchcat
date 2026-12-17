@@ -2,50 +2,93 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
+import { GROUPS_WINDOW, filterGroups } from './GroupsTab';
 import type { LiveAdminGroup } from './queries';
 
-// «Gruppen» in /admin/tv (concept 31 package 10, 11.6): the groups in the order of the
-// administration with their number of channels, the arrows that store the order at once and
-// keep the focus, «Umbenennen» and «Gruppe hinzufügen» with the server's refusals at the field,
-// «Löschen» after a question that says the channels stay.
+// «Gruppen» in /admin/tv (concept 31 packages 10, 12 and 14, mockup «Gruppen»): the groups in the
+// order of the administration with their place, origin and channels; search, «Herkunft» and
+// «Alle / Eingeblendete / Ausgeblendete / Leere» in the browser; a selection over every hit with
+// the bar (hide, show, delete after a dry run); arrows only in the unfiltered list, «Verschieben …»
+// to a place by number; a refusal below its row; the list as one Tab stop.
 
 const groups: LiveAdminGroup[] = [
   { id: 4, name: 'Schweiz', channelCount: 3, hidden: false, recreatedBy: 0 },
-  { id: 7, name: 'Sport', channelCount: 1, hidden: false, recreatedBy: 0 },
-  { id: 2, name: 'Nachrichten', channelCount: 0, hidden: false, recreatedBy: 0 },
+  { id: 7, name: 'Sport', channelCount: 1, hidden: false, recreatedBy: 1, originSourceId: 3 },
+  { id: 2, name: 'Nachrichten', channelCount: 0, hidden: true, recreatedBy: 0, originSourceId: 3 },
 ];
 
 const routes = (extra: Routes = {}): Routes => ({
   ...signedIn,
-  'GET /admin/live/sources': () => json({ sources: [] }),
+  'GET /admin/live/sources': () => json({ sources: [{ id: 3, name: 'Anbieter Nord' }] }),
   'GET /admin/live/groups': () => json({ groups }),
   ...extra,
 });
 
+/** The names of the rows: the row header holds the place, the name and the origin. */
 const names = (table: HTMLElement) =>
   within(table)
     .getAllByRole('rowheader')
-    .map((cell) => cell.textContent);
+    .map((cell) =>
+      (cell.textContent ?? '').replace(/^\d+/, '').replace(/(Ausgeblendet)?(eigene|aus «.*»)$/, ''),
+    );
 
-describe('admin live TV groups (concept 31 package 10)', () => {
+const many = (count: number): LiveAdminGroup[] =>
+  Array.from({ length: count }, (_, index) => ({
+    id: 100 + index,
+    name: `Gruppe ${String(index + 1).padStart(3, '0')}`,
+    channelCount: index % 3,
+    hidden: false,
+    recreatedBy: 0,
+  }));
+
+describe('filterGroups', () => {
+  it('searches all words, by origin and by what is shown', () => {
+    expect(filterGroups(groups, { q: 'sch', origin: '', show: 'all' }).map((g) => g.id)).toEqual([
+      4,
+    ]);
+    expect(filterGroups(groups, { q: '', origin: 'own', show: 'all' }).map((g) => g.id)).toEqual([
+      4,
+    ]);
+    expect(filterGroups(groups, { q: '', origin: '3', show: 'all' }).map((g) => g.id)).toEqual([
+      7, 2,
+    ]);
+    expect(filterGroups(groups, { q: '', origin: '', show: 'hidden' }).map((g) => g.id)).toEqual([
+      2,
+    ]);
+    expect(filterGroups(groups, { q: '', origin: '', show: 'shown' }).map((g) => g.id)).toEqual([
+      4, 7,
+    ]);
+    expect(filterGroups(groups, { q: '', origin: '', show: 'empty' }).map((g) => g.id)).toEqual([
+      2,
+    ]);
+    expect(filterGroups(groups, { q: 'sport xyz', origin: '', show: 'all' })).toEqual([]);
+  });
+});
+
+describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('lists the groups in the order of the server with their channels', async () => {
+  it('lists the groups in the order of the server with place, origin and channels', async () => {
     mockApi(routes());
     renderApp('/admin/tv?tab=gruppen');
     expect(await screen.findByRole('tab', { name: 'Gruppen' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
-    const tabs = screen.getAllByRole('tab').map((tab) => tab.textContent);
-    expect(tabs.indexOf('Gruppen')).toBe(tabs.indexOf('Sender') + 1);
-    expect(tabs.indexOf('Programmdaten')).toBe(tabs.indexOf('Gruppen') + 1);
     const table = await screen.findByRole('table', { name: 'Gruppen' });
     expect(names(table)).toEqual(['Schweiz', 'Sport', 'Nachrichten']);
-    const row = within(table).getByRole('rowheader', { name: 'Schweiz' }).closest('tr')!;
-    expect(within(row).getByText('3 Sender')).toBeVisible();
+    const row = within(table)
+      .getByRole('rowheader', { name: /^Schweiz/ })
+      .closest('tr')!;
+    expect(within(row).getByRole('cell', { name: '3' })).toBeVisible();
+    expect(within(row).getByText('eigene')).toBeVisible();
+    expect(within(table).getAllByText('aus «Anbieter Nord»')).toHaveLength(2);
     expect(within(row).getByRole('button', { name: 'Schweiz nach oben' })).toBeDisabled();
     expect(within(table).getByRole('button', { name: 'Nachrichten nach unten' })).toBeDisabled();
+    expect(screen.getByText('3 Gruppen')).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Ausgeblendete 1/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Alle 3/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Leere 1/ })).toBeVisible();
   });
 
   it('says so without a group', async () => {
@@ -58,14 +101,33 @@ describe('admin live TV groups (concept 31 package 10)', () => {
     ).toBeVisible();
   });
 
-  it('moves a group and stores the whole order; the focus stays on the arrow', async () => {
+  it('filters by search, origin and what is shown; the arrows wait for the whole list', async () => {
+    mockApi(routes());
+    renderApp('/admin/tv?tab=gruppen');
+    const user = userEvent.setup();
+    const table = await screen.findByRole('table', { name: 'Gruppen' });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Herkunft' }), '3');
+    expect(names(table)).toEqual(['Sport', 'Nachrichten']);
+    expect(screen.getByText('von 3', { exact: false })).toBeVisible();
+    expect(
+      screen.getByText('Pfeile gehen in der ungefilterten Liste; «Verschieben …» geht immer.'),
+    ).toBeVisible();
+    expect(within(table).getByRole('button', { name: 'Sport nach unten' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /^Ausgeblendete/ }));
+    expect(names(table)).toEqual(['Nachrichten']);
+    await user.click(screen.getByRole('button', { name: /^Alle/ }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Herkunft' }), '');
+    await user.type(screen.getByRole('searchbox', { name: 'Gruppen suchen' }), 'xyz');
+    expect(await screen.findByText('Keine Gruppe passt.')).toBeVisible();
+  });
+
+  it('moves a group by arrow to its place; the focus stays on the arrow', async () => {
     let stored = groups;
     const { calls } = mockApi(
       routes({
         'GET /admin/live/groups': () => json({ groups: stored }),
-        'PUT /admin/live/groups/order': (call) => {
-          const { groupIds } = call.body as { groupIds: number[] };
-          stored = groupIds.map((id) => groups.find((group) => group.id === id)!);
+        'PUT /admin/live/groups/4/position': () => {
+          stored = [groups[1]!, groups[0]!, groups[2]!];
           return new Response(null, { status: 204 });
         },
       }),
@@ -73,27 +135,53 @@ describe('admin live TV groups (concept 31 package 10)', () => {
     renderApp('/admin/tv?tab=gruppen');
     const user = userEvent.setup();
     const table = await screen.findByRole('table', { name: 'Gruppen' });
-    const down = within(table).getByRole('button', { name: 'Schweiz nach unten' });
-    await user.click(down);
+    await user.click(within(table).getByRole('button', { name: 'Schweiz nach unten' }));
     expect(names(table)).toEqual(['Sport', 'Schweiz', 'Nachrichten']);
     expect(within(table).getByRole('button', { name: 'Schweiz nach unten' })).toHaveFocus();
     expect(await screen.findByText('Schweiz steht jetzt an Stelle 2.')).toBeInTheDocument();
-    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ groupIds: [7, 4, 2] });
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ position: 2 });
   });
 
-  it('puts the order back with a message when the server refuses it', async () => {
+  it('puts the order back and names the refusal below its row until closed', async () => {
     mockApi(
       routes({
-        'PUT /admin/live/groups/order': () =>
-          problem(422, 'validation_failed', { errors: [{ field: 'groupIds', code: 'invalid' }] }),
+        'PUT /admin/live/groups/7/position': () =>
+          problem(422, 'validation_failed', { errors: [{ field: 'position', code: 'invalid' }] }),
       }),
     );
     renderApp('/admin/tv?tab=gruppen');
     const user = userEvent.setup();
     const table = await screen.findByRole('table', { name: 'Gruppen' });
     await user.click(within(table).getByRole('button', { name: 'Sport nach oben' }));
-    await waitFor(() => expect(names(table)).toEqual(['Schweiz', 'Sport', 'Nachrichten']));
-    expect(await screen.findByRole('alert')).toBeVisible();
+    await waitFor(() => expect(names(table)[1]).toMatch(/^Sport/));
+    const row = within(table).getByRole('rowheader', { name: /^Sport/ });
+    const alert = await within(row).findByRole('alert');
+    await user.click(within(alert).getByRole('button', { name: 'Schliessen' }));
+    expect(within(row).queryByRole('alert')).toBeNull();
+  });
+
+  it('moves a group to a place by number with «Verschieben …»', async () => {
+    const { calls } = mockApi(
+      routes({ 'PUT /admin/live/groups/2/position': () => new Response(null, { status: 204 }) }),
+    );
+    renderApp('/admin/tv?tab=gruppen');
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', { name: 'Verschieben: Nachrichten, jetzt an Stelle 3' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: '«Nachrichten» verschieben' });
+    expect(within(dialog).getByText('Jetzt an Stelle 3 von 3.')).toBeVisible();
+    const field = within(dialog).getByRole('textbox', { name: /^An Stelle/ });
+    expect(within(dialog).getByRole('button', { name: 'An Stelle 3 verschieben' })).toBeDisabled();
+    await user.clear(field);
+    await user.type(field, '9');
+    expect(within(dialog).getByText('Eine ganze Zahl von 1 bis 3.')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Ganz nach oben' }));
+    expect(field).toHaveValue('1');
+    expect(within(dialog).getByText('Danach zwischen dem Anfang und «Schweiz».')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'An Stelle 1 verschieben' }));
+    expect(await screen.findByText('Nachrichten steht jetzt an Stelle 1.')).toBeInTheDocument();
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({ position: 1 });
   });
 
   it('renames a group; a name another group has stays at the field', async () => {
@@ -104,13 +192,13 @@ describe('admin live TV groups (concept 31 package 10)', () => {
           tries += 1;
           return tries === 1
             ? problem(422, 'validation_failed', { errors: [{ field: 'name', code: 'taken' }] })
-            : json({ id: 7, name: 'Sport HD', channelCount: 1, hidden: false });
+            : json({ ...groups[1], name: 'Sport HD' });
         },
       }),
     );
     renderApp('/admin/tv?tab=gruppen');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Sport umbenennen' }));
+    await user.click(await screen.findByRole('button', { name: 'Umbenennen: Sport' }));
     const dialog = await screen.findByRole('dialog', { name: 'Sport umbenennen' });
     const name = within(dialog).getByRole('textbox', { name: /^Name/ });
     expect(name).toHaveValue('Sport');
@@ -138,7 +226,7 @@ describe('admin live TV groups (concept 31 package 10)', () => {
             ? problem(422, 'validation_failed', {
                 errors: [{ field: 'name', code: 'too_many_groups' }],
               })
-            : json({ id: 9, name: 'Kinder', channelCount: 0, hidden: false }, 201);
+            : json({ id: 9, name: 'Kinder', channelCount: 0, hidden: false, recreatedBy: 0 }, 201);
         },
       }),
     );
@@ -160,36 +248,140 @@ describe('admin live TV groups (concept 31 package 10)', () => {
     });
   });
 
-  it('deletes a group after a question that says its channels stay', async () => {
+  it('deletes one group after its dry run: channels stay, the source makes it again', async () => {
     const { calls } = mockApi(
-      routes({ 'DELETE /admin/live/groups/4': () => new Response(null, { status: 204 }) }),
+      routes({
+        'POST /admin/live/groups/delete': (call) => {
+          const body = call.body as { ids: number[]; dryRun?: boolean };
+          return json({
+            deleted: body.dryRun ? 0 : 1,
+            channels: 1,
+            orphans: 1,
+            recreated: ['Sport'],
+            recreatedCount: 1,
+          });
+        },
+      }),
     );
     renderApp('/admin/tv?tab=gruppen');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Schweiz löschen' }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Schweiz löschen?' });
+    await user.click(await screen.findByRole('button', { name: 'Löschen: Sport' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sport löschen?' });
     expect(
-      within(dialog).getByText(
-        'Die 3 Sender bleiben; sie sind danach nur nicht mehr in dieser Gruppe.',
+      await within(dialog).findByText(
+        '1 Sender bleibt im Angebot; er steht danach nur nicht mehr in dieser Gruppe.',
       ),
     ).toBeVisible();
-    expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
-    await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
-    expect(await screen.findByText('Schweiz ist gelöscht.')).toBeInTheDocument();
     expect(
-      calls.some((call) => call.method === 'DELETE' && call.path === '/admin/live/groups/4'),
-    ).toBe(true);
+      within(dialog).getByText(
+        '1 Sender steht danach in keiner Gruppe mehr und ist nur noch unter «Alle» zu finden.',
+      ),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByText(/^«Sport» kommt aus einer gewählten Gruppe der Quelle\./),
+    ).toBeVisible();
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([
+      { ids: [7], dryRun: true },
+    ]);
+    await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
+    expect(await screen.findByText('1 Gruppe gelöscht.')).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'POST').at(-1)?.body).toEqual({ ids: [7] });
   });
 
-  it('names a group that is gone when deleting it fails', async () => {
-    mockApi(routes({ 'DELETE /admin/live/groups/2': () => problem(404, 'not_found') }));
+  it('keeps a refused deletion in its dialog until closed', async () => {
+    mockApi(
+      routes({
+        'POST /admin/live/groups/delete': (call) =>
+          (call.body as { dryRun?: boolean }).dryRun
+            ? json({ deleted: 0, channels: 0, orphans: 0, recreated: [], recreatedCount: 0 })
+            : problem(500, 'internal'),
+      }),
+    );
     renderApp('/admin/tv?tab=gruppen');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Nachrichten löschen' }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Nachrichten löschen?' });
-    expect(within(dialog).getByText('In der Gruppe ist kein Sender.')).toBeVisible();
+    await user.click(await screen.findByRole('button', { name: 'Löschen: Nachrichten' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nachrichten löschen?' });
+    expect(await within(dialog).findByText('In der Gruppe ist kein Sender.')).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
-    expect(await screen.findByRole('alert')).toBeVisible();
+    const alert = await within(dialog).findByRole('alert');
+    await user.click(within(alert).getByRole('button', { name: 'Schliessen' }));
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+  });
+
+  it('selects every hit and hides them by ids; a filter change drops what no longer fits', async () => {
+    const { calls } = mockApi(
+      routes({
+        'PATCH /admin/live/groups': (call) =>
+          json({ updated: (call.body as { ids: number[] }).ids.length }),
+      }),
+    );
+    renderApp('/admin/tv?tab=gruppen');
+    const user = userEvent.setup();
+    const table = await screen.findByRole('table', { name: 'Gruppen' });
+    await user.click(screen.getByRole('checkbox', { name: 'Alle 3 Treffer auswählen' }));
+    const bar = screen.getByRole('region', { name: 'Aktionen für die ausgewählten Gruppen' });
+    expect(within(bar).getByText('3 Gruppen ausgewählt')).toBeVisible();
+    // Sport out of the selection, then the filter «Ausgeblendete»: Schweiz falls out.
+    await user.click(within(table).getByRole('checkbox', { name: 'Sport auswählen' }));
+    expect(within(bar).getByText('2 Gruppen ausgewählt')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: /^Ausgeblendete/ }));
+    expect(
+      screen.getByText('1 ausgewählte Gruppe passt nicht zum neuen Filter und ist abgewählt.'),
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Einblenden' }));
+    expect(await screen.findByText('1 Gruppe eingeblendet.')).toBeInTheDocument();
+    expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
+      ids: [2],
+      hidden: false,
+    });
+    expect(screen.queryByRole('region', { name: 'Aktionen für die ausgewählten Gruppen' })).toBe(
+      null,
+    );
+  });
+
+  it('keeps a refused bulk action in the bar until closed', async () => {
+    mockApi(routes({ 'PATCH /admin/live/groups': () => problem(500, 'internal') }));
+    renderApp('/admin/tv?tab=gruppen');
+    const user = userEvent.setup();
+    const table = await screen.findByRole('table', { name: 'Gruppen' });
+    await user.click(within(table).getByRole('checkbox', { name: 'Schweiz auswählen' }));
+    await user.click(screen.getByRole('button', { name: 'Ausblenden' }));
+    const bar = screen.getByRole('region', { name: 'Aktionen für die ausgewählten Gruppen' });
+    expect(await within(bar).findByText('Die Aktion ist abgelehnt.')).toBeVisible();
+    await user.click(within(bar).getByRole('button', { name: 'Schliessen' }));
+    expect(within(bar).queryByText('Die Aktion ist abgelehnt.')).toBeNull();
+  });
+
+  it('deletes the selection after the dry run names the groups a source makes again', async () => {
+    const { calls } = mockApi(
+      routes({
+        'POST /admin/live/groups/delete': (call) =>
+          json({
+            deleted: (call.body as { dryRun?: boolean }).dryRun ? 0 : 2,
+            channels: 4,
+            orphans: 0,
+            recreated: ['Sport'],
+            recreatedCount: 1,
+          }),
+      }),
+    );
+    renderApp('/admin/tv?tab=gruppen');
+    const user = userEvent.setup();
+    const table = await screen.findByRole('table', { name: 'Gruppen' });
+    await user.click(within(table).getByRole('checkbox', { name: 'Schweiz auswählen' }));
+    await user.click(within(table).getByRole('checkbox', { name: 'Sport auswählen' }));
+    await user.click(screen.getByRole('button', { name: 'Löschen …' }));
+    const dialog = await screen.findByRole('dialog', { name: '2 Gruppen löschen?' });
+    expect(
+      await within(dialog).findByText(
+        '4 Sender bleiben im Angebot; sie stehen danach nur nicht mehr in diesen Gruppen.',
+      ),
+    ).toBeVisible();
+    expect(within(dialog).getByText(/^1 davon kommen aus gewählten Gruppen/)).toBeVisible();
+    expect(within(dialog).getByText('«Sport»')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: '2 löschen' }));
+    expect(await screen.findByText('2 Gruppen gelöscht.')).toBeInTheDocument();
+    expect(calls.filter((call) => call.method === 'POST').at(-1)?.body).toEqual({ ids: [4, 7] });
   });
 
   it('hides a group at once with its mark; a refusal puts the switch back', async () => {
@@ -219,17 +411,40 @@ describe('admin live TV groups (concept 31 package 10)', () => {
       ),
     ).toBeInTheDocument();
     expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({ hidden: true });
-    const row = within(table)
-      .getByRole('rowheader', { name: /^Sport/ })
-      .closest('tr')!;
-    await waitFor(() => expect(within(row).getByText('Ausgeblendet')).toBeVisible());
-    expect(sport).toBeChecked();
+    await waitFor(() => expect(sport).toBeChecked());
 
-    // Refused: the switch goes back to what the server has.
+    // Refused: the switch goes back to what the server has, the refusal stands below the row.
     await user.click(within(table).getByRole('switch', { name: 'Sport ausgeblendet' }));
-    expect(await screen.findByRole('alert')).toBeVisible();
+    const row = within(table).getByRole('rowheader', { name: /^Sport/ });
+    expect(await within(row).findByRole('alert')).toBeVisible();
     await waitFor(() =>
       expect(within(table).getByRole('switch', { name: 'Sport ausgeblendet' })).toBeChecked(),
     );
+  });
+
+  it('is one Tab stop; End reaches the last group beyond the drawn rows', async () => {
+    const lots = many(GROUPS_WINDOW + 30);
+    mockApi(routes({ 'GET /admin/live/groups': () => json({ groups: lots }) }));
+    renderApp('/admin/tv?tab=gruppen');
+    const user = userEvent.setup();
+    const table = await screen.findByRole('table', { name: 'Gruppen' });
+    expect(within(table).getAllByRole('rowheader')).toHaveLength(GROUPS_WINDOW);
+    // Only the first row's controls are in the Tab order.
+    const first = within(table).getByRole('checkbox', { name: 'Gruppe 001 auswählen' });
+    const second = within(table).getByRole('checkbox', { name: 'Gruppe 002 auswählen' });
+    expect(first).not.toHaveAttribute('tabindex', '-1');
+    expect(second).toHaveAttribute('tabindex', '-1');
+    first.focus();
+    await user.keyboard('{End}');
+    const last = await within(table).findByRole('checkbox', { name: 'Gruppe 130 auswählen' });
+    await waitFor(() => expect(last).toHaveFocus());
+    expect(last).not.toHaveAttribute('tabindex', '-1');
+    await user.keyboard('{Home}');
+    await waitFor(() => expect(first).toHaveFocus());
+    // Space selects, Shift+Space selects up to the row chosen last.
+    await user.keyboard(' ');
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    await user.keyboard('{Shift>} {/Shift}');
+    expect(screen.getByText('3 Gruppen ausgewählt')).toBeVisible();
   });
 });
