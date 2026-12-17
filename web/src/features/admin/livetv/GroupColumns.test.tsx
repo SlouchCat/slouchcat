@@ -103,8 +103,25 @@ async function choose(user: ReturnType<typeof userEvent.setup>, list: string, na
   }
 }
 
+// The page of «Alle Sender» (100 in the product), made small for the test of its pages: the paging
+// is the same at any size, and a page of 100 rows of the column, each with its drag handle and
+// box, is what made the test slow in jsdom (round 6).
+const page = vi.hoisted(() => ({ size: 100 }));
+vi.mock('./queries', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./queries')>();
+  return {
+    ...original,
+    get LIVE_CHANNELS_PAGE() {
+      return page.size;
+    },
+  };
+});
+
 describe('arranging channels in groups (concept 31 package 12)', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    page.size = 100;
+  });
 
   it('opens from a group row with the address and shows the group in its own order', async () => {
     mockApi(server().routes);
@@ -310,7 +327,8 @@ describe('arranging channels in groups (concept 31 package 12)', () => {
   });
 
   it('reads «Alle Sender» a page at a time with its own search, never the whole offer', async () => {
-    const offer = Array.from({ length: 130 }, (_, index) =>
+    page.size = 20;
+    const offer = Array.from({ length: 26 }, (_, index) =>
       channel(100 + index, `Kanal ${index + 1}`, index + 1),
     );
     const { routes } = server({
@@ -328,13 +346,13 @@ describe('arranging channels in groups (concept 31 package 12)', () => {
     renderApp('/admin/tv?tab=gruppen&links=4&rechts=alle');
     const user = userEvent.setup();
     await screen.findByRole('grid', { name: 'Alle Sender' });
-    await waitFor(() => expect(rows('Alle Sender')).toHaveLength(100));
+    await waitFor(() => expect(rows('Alle Sender')).toHaveLength(20));
     const searches = () => calls.filter((call) => call.path === SEARCH).map((call) => call.body);
-    expect(searches()).toEqual([{ offset: 0, limit: 100 }]);
-    expect(screen.getByText('100 von 130 geladen.')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Weitere 30 laden' }));
-    await waitFor(() => expect(rows('Alle Sender')).toHaveLength(130));
-    expect(screen.getByText('Alle 130 geladen.')).toBeVisible();
-    expect(searches().at(-1)).toEqual({ offset: 100, limit: 100 });
+    expect(searches()).toEqual([{ offset: 0, limit: 20 }]);
+    expect(screen.getByText('20 von 26 geladen.')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Weitere 6 laden' }));
+    await waitFor(() => expect(rows('Alle Sender')).toHaveLength(26));
+    expect(screen.getByText('Alle 26 geladen.')).toBeVisible();
+    expect(searches().at(-1)).toEqual({ offset: 20, limit: 20 });
   });
 });

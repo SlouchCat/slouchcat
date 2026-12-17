@@ -101,12 +101,13 @@ const JUMPS = new Set(['PageUp', 'PageDown', 'Home', 'End']);
  * the Tab order; the first drawn row stands in when that row is not drawn.
  */
 function rovingTabs(body: HTMLTableSectionElement, active: number) {
-  const rows = [...body.querySelectorAll<HTMLTableRowElement>('tr[data-place]')].filter(
-    (row) => row.querySelector(ROW_CONTROLS) !== null,
-  );
-  const current = rows.find((row) => Number(row.dataset.place) === active) ?? rows[0];
-  for (const row of rows) {
-    for (const control of row.querySelectorAll<HTMLElement>(ROW_CONTROLS)) {
+  // Each row's controls read once: this runs after every render of the table.
+  const rows = [...body.querySelectorAll<HTMLTableRowElement>('tr[data-place]')]
+    .map((row) => ({ row, controls: row.querySelectorAll<HTMLElement>(ROW_CONTROLS) }))
+    .filter(({ controls }) => controls.length > 0);
+  const current = rows.find(({ row }) => Number(row.dataset.place) === active)?.row ?? rows[0]?.row;
+  for (const { row, controls } of rows) {
+    for (const control of controls) {
       if (row === current) {
         const kept = control.dataset.rowTab;
         if (kept === undefined) continue;

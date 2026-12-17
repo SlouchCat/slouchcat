@@ -1,7 +1,8 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { afterRender } from '@/ui/aria';
+import { virtualRows } from '@/test/virtual';
 import { json, mockApi, problem, renderApp, signedIn, type Call, type Routes } from '@/test/api';
 import type {
   LiveAdminChannel,
@@ -152,7 +153,16 @@ vi.mock('@/lib/selection', async (importOriginal) => {
   };
 });
 
-afterEach(() => vi.unstubAllGlobals());
+// The window and its rows have a size (jsdom has none): the list draws a window of rows as in a
+// browser, not every place up to the last (test/virtual.ts).
+let layout: ReturnType<typeof virtualRows>;
+beforeEach(() => {
+  layout = virtualRows();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe('admin live TV «Sender» (concept 31 package 14)', () => {
   it('lists the offer with the hit count, marks, groups and switches', async () => {
@@ -370,8 +380,10 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await screen.findByText(`${MANY} Sender`);
     await user.click(screen.getByRole('checkbox', { name: 'Geladene auswählen' }));
     await user.click(await screen.findByRole('button', { name: `Alle ${MANY} Treffer auswählen` }));
-    // Two taken out by hand: «Kanal 98 HD» (still a hit after the search) and «Kanal 99» (not).
-    await user.click(screen.getByRole('checkbox', { name: 'Kanal 98 HD auswählen' }));
+    // Two taken out by hand: «Kanal 98 HD» (still a hit after the search) and «Kanal 99» (not),
+    // down the list where the reader scrolls to them.
+    act(() => layout.scroll(98 * layout.rowHeight - 200));
+    await user.click(await screen.findByRole('checkbox', { name: 'Kanal 98 HD auswählen' }));
     await user.click(screen.getByRole('checkbox', { name: 'Kanal 99 auswählen' }));
     const bar = screen.getByRole('region', { name: 'Aktionen für die Auswahl' });
     expect(within(bar).getByText('188 ausgewählt')).toBeVisible();
