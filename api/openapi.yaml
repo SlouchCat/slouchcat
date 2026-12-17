@@ -13478,10 +13478,15 @@ paths:
 
         Since contract 1.59.0 (concept 31 packages 2 to 8): also a multicast address (`udp`, `rtp`), a
         list, programme data or an Xtream login (`asXtream` or `xtream`); the kind follows from the
-        input as `probeLiveSource` tells. A list or a login brings its channels at once (new channels
-        enabled unless their group is in `disabledGroups`) and proposes the network grants it needs;
-        a channel without its grant stays off. Fetching a list or logging in takes a reception slot of
-        the login (409 `live_slots_busy`).
+        input as `probeLiveSource` tells. A list or a login reads its channel list at once and proposes
+        the network grants it needs; a channel without its grant stays off. Fetching a list or logging
+        in takes a reception slot of the login (409 `live_slots_busy`).
+
+        Since concept 31 package 14 (section 20.3.4) `take` decides what comes into the offer: `all`
+        («Alles übernehmen») chooses every group of the source and brings every entry in, `choose`
+        («Auswählen …») chooses nothing; the administrator then chooses in the channel list. A list or
+        a login without `take` answers 422 (`take`, `required`); the other kinds ignore it. Nothing
+        of the first read is «neu».
       tags: [admin]
       x-visibility: admin
       requestBody:
@@ -13532,7 +13537,8 @@ paths:
         once and closes the connections of the source.
 
         Since contract 1.59.0 with the fields of packages 2 to 8; the kind of a source does not change.
-        A new address or new Xtream fields log in again.
+        A new address or new Xtream fields log in again. Since concept 31 package 14 the groups of a list
+        or a login are chosen in its channel list, not here.
       tags: [admin]
       x-visibility: admin
       parameters:
@@ -13652,6 +13658,9 @@ paths:
         parts `name` and `file` (the list, at most 50 MB after unpacking; gzip is recognised by its
         content). A list from a file has no address and no sync; a new version is uploaded with
         `updateLiveSourceFile`.
+
+        Since concept 31 package 14 (section 20.3.4) also the part `take` (`all` or `choose`, as
+        `LiveSourceCreate.take`), sent before `file`; without it 422 (`take`, `required`).
       tags: [admin]
       x-visibility: admin
       requestBody:
@@ -13677,7 +13686,8 @@ paths:
         "422":
           description: |
             A part is missing or invalid (`validation_failed`: `name`, `file` with `required`,
-            `too_large`), or the file is no list (`not_tv_data`, `html_page`).
+            `too_large`; since package 14 `take` with `required` or `invalid_value`), or the file is no
+            list (`not_tv_data`, `html_page`).
           content:
             application/problem+json:
               schema:
@@ -13767,6 +13777,192 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/LiveProbeFailed"
+
+  /admin/live/sources/{sourceId}/list/groups:
+    post:
+      operationId: listLiveSourceGroups
+      summary: The groups of the channel list of a TV source as a draft has them (contract 1.59.0)
+      description: |
+        Since concept 31 package 14 (section 20.3.5, ADR 0061). The server keeps no draft: the body
+        carries the draft as `steps`, applied in order to a copy of the stored channel list. A page of
+        the groups of the source (`offset`, `limit` up to 100) narrowed by `filter`; each group with its
+        entries, how many the draft marks, the exceptions of a chosen group, the new entries, the mode
+        (`all`, `marked`, `none`) and the target its new channels get when nothing else is named. The
+        page at offset 0 counts the matching groups per prefix (without the filter's own prefixes).
+        At most 200 steps; unknown ids change nothing.
+      tags: [admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveSourceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveListGroupQuery"
+      responses:
+        "200":
+          description: The page of groups.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveListGroupPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveAdminNotFound"
+        "409":
+          $ref: "#/components/responses/LiveNoSourceList"
+        "422":
+          $ref: "#/components/responses/LiveListInvalid"
+
+  /admin/live/sources/{sourceId}/list/preview:
+    post:
+      operationId: previewLiveSourceList
+      summary: The entries of the channel list of a TV source as a draft has them (contract 1.59.0)
+      description: |
+        Since concept 31 package 14 (section 20.3.5). A page of the entries (`offset`, `limit` up to 100)
+        as the draft `steps` has them, narrowed by `filter`. The page at offset 0 also carries the count
+        of the matching entries per value of every filter (each without the filter's own choice) and the
+        summary of the bar of the draft and of the dialog «Übernehmen»: added and removed channels, the
+        groups chosen anew and no longer, the chosen groups with new channels and their suggested
+        targets, the singly marked new channels, the numbers from `numberFrom` (0: behind the last
+        number) and, for channels that leave the offer, the facts of the take-out. Nothing is stored.
+      tags: [admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveSourceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveListQuery"
+      responses:
+        "200":
+          description: The page of entries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveListPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveAdminNotFound"
+        "409":
+          $ref: "#/components/responses/LiveNoSourceList"
+        "422":
+          $ref: "#/components/responses/LiveListInvalid"
+
+  /admin/live/sources/{sourceId}/list/apply:
+    post:
+      operationId: applyLiveSourceList
+      summary: Store the draft of the channel list of a TV source («Übernehmen», contract 1.59.0)
+      description: |
+        Since concept 31 package 14 (section 20.3.5). The same steps as the preview, the target per
+        chosen group with new channels (a group left out gets its suggestion), the target of the singly
+        marked channels, `numberFrom` and the `listVersion` the draft was made on, in one transaction.
+        Entries the draft unmarks leave the offer: number, places in groups, keeping warm and the
+        favourites of the profiles go; the own name and a mapping by hand stay on the entry. Groups
+        from a source that become empty go. Marked entries come into the offer numbered from
+        `numberFrom` in the order group of the source, then entry. Afterwards the programme sources and
+        the logo job are queued. A sync in between answers 409 `live_list_changed` and nothing changes;
+        the browser fetches the preview with the same steps again.
+      tags: [admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveSourceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveListApply"
+      responses:
+        "200":
+          description: What changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveListApplied"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveAdminNotFound"
+        "409":
+          description: |
+            The source has no channel list (`no_source_list`), or the list changed since `listVersion`
+            (`live_list_changed`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          $ref: "#/components/responses/LiveListInvalid"
+
+  /admin/live/sources/{sourceId}/list/seen:
+    post:
+      operationId: markLiveSourceEntriesSeen
+      summary: No longer show entries of a channel list as new (contract 1.59.0)
+      description: |
+        Since concept 31 package 14 (section 20.3.5, «Bei n nicht mehr «neu» zeigen»). At once, without a
+        draft: the entries `ids`, or without `ids` every entry matching `filter` as the draft `steps` has
+        it, except `exceptIds`. A group of the source is no longer new once it has no new entry.
+      tags: [admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveSourceID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveListSeen"
+      responses:
+        "200":
+          description: How many entries are no longer new.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveChannelsUpdated"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveAdminNotFound"
+        "409":
+          $ref: "#/components/responses/LiveNoSourceList"
+        "422":
+          $ref: "#/components/responses/LiveListInvalid"
+
+  /admin/live/sources/{sourceId}/sync-report:
+    delete:
+      operationId: dismissLiveSyncReport
+      summary: Close the result of the last sync of a TV source (contract 1.59.0)
+      description: |
+        Since concept 31 package 14 (section 20.3.4). `LiveSource.syncReport` is absent afterwards until
+        the next sync writes one. A result that is gone already, and a source of a kind without sync
+        results, answer 204 as well.
+      tags: [admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveSourceID"
+      responses:
+        "204":
+          description: Closed.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveAdminNotFound"
 
   /admin/live/sources/{sourceId}/grants:
     post:
@@ -13878,68 +14074,39 @@ paths:
           $ref: "#/components/responses/AdminOnly"
 
   /admin/live/channels:
-    get:
-      operationId: listLiveAdminChannels
-      summary: The TV channels of the administration (contract 1.59.0)
-      description: |
-        Since contract 1.59.0 (concept 31 packages 3 and 8, section 11.6). Every channel, also the
-        disabled and the missing ones, ordered by number, then id; `sourceId`, `q` (in the name from the
-        source, the own name and the names of its groups, without regard to case) and `filter` narrow the
-        list.
-      tags: [admin]
-      x-visibility: admin
-      parameters:
-        - name: sourceId
-          in: query
-          required: false
-          description: Only the channels of this source.
-          schema:
-            type: integer
-            format: int64
-            minimum: 1
-        - name: q
-          in: query
-          required: false
-          description: Search text.
-          schema:
-            type: string
-            maxLength: 100
-        - name: filter
-          in: query
-          required: false
-          description: |
-            `enabled`, `disabled`, `missing` (missing in the source), `unplayable`, `keep_warm`, `no_guide`
-            (no programme data mapped), `guide_suggested` (a mapping waits for a decision). Since contract
-            1.59.0 (concept 31 package 12) `enabled` and `disabled` mean in effect: switched on, not missing
-            and not only in hidden groups.
-          schema:
-            type: string
-            enum: [enabled, disabled, missing, unplayable, keep_warm, no_guide, guide_suggested]
-      responses:
-        "200":
-          description: The channels.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/LiveAdminChannelList"
-        "401":
-          $ref: "#/components/responses/Unauthenticated"
-        "403":
-          $ref: "#/components/responses/AdminOnly"
     patch:
       operationId: updateLiveChannels
-      summary: Switch several TV channels at once (contract 1.59.0)
+      summary: Change several TV channels at once (contract 1.59.0)
       description: |
-        Since contract 1.59.0 (concept 31 package 3, section 11.6). Sets `enabled` or `keepWarm` of every
-        channel in `ids`; unknown ids are skipped. Nothing changes when keeping warm would exceed the
-        reception slots of a source minus one (422 `keep_warm_exceeds_slots`).
+        Since contract 1.59.0 (concept 31 packages 3, 10 and 12, section 11.6).
 
-        Since contract 1.59.0 (concept 31 package 10): `addGroupId` puts every channel into the group too,
-        `removeGroupId` takes them out of it; `updated` counts the channels whose groups changed as well.
-        An unknown group answers 404 `not_found` and nothing changes.
+        Since concept 31 package 14 (section 20.3.6) the channels are either `ids` (at most 5000) or
+        `selection` («Alle n Treffer auswählen»: every channel matching `selection.filter` as
+        `searchLiveAdminChannels` finds it now, except `selection.exceptIds`), never both. Exactly one
+        change per request (422 `validation_failed`, field `change`, code `required` without one,
+        `invalid_value` with more):
 
-        Since contract 1.59.0 (concept 31 package 12): `addGroupId` puts the channels new to the group at
-        its end, by number. A channel left without effect ends its streams and pauses at once.
+        - `enabled`; a channel left without effect ends its streams and pauses at once;
+        - `keepWarm`; nothing changes when keeping warm would exceed the reception slots of a source
+          minus one (422 `keep_warm_exceeds_slots`, with `extensions.sourceId` and `extensions.slots`);
+        - `addGroupId` (to the end of the group, by number) or `addGroupName` (the group of that name
+          without regard to case, else a new own group at the end; 2000 groups already: 422
+          `too_many_groups` on `addGroupName`);
+        - `removeGroupId`;
+        - `numberFrom` with `numberOrder` (`number`: as numbered so far, `name`): the channels get
+          consecutive numbers from `numberFrom`, numbers of other channels are skipped; past 99999
+          422 `validation_failed` (`numberFrom`, `numbers_exceed_max`);
+        - `epg`: `confirmSuggestions` maps every channel with a suggestion to its best candidate by
+          hand; `searchSource` maps the channels in the programme source `epg.sourceId` by id, then by
+          the full name, the rest become suggestions, mappings by hand stay (a source never loaded is
+          queued for loading, `loadQueued`); `none` is «Keine»;
+        - `takeOut`: «Aus dem Angebot nehmen» (section 20.3.2); channels of a single address go only
+          with their source and are skipped and counted (`skipped`).
+
+        `dryRun` answers with the plan and stores nothing: `updated` the channels it would change, for
+        `numberFrom` the numbers (`numbers`), for `takeOut` the facts (`removal`), for `enabled: false`
+        who is watching (`watching`), for `epg.confirmSuggestions` how many have a suggestion
+        (`suggested`). Unknown ids are skipped; an unknown group answers 404 and nothing changes.
       tags: [admin]
       x-visibility: admin
       requestBody:
@@ -13950,7 +14117,7 @@ paths:
               $ref: "#/components/schemas/LiveChannelsUpdate"
       responses:
         "200":
-          description: How many channels changed.
+          description: What changed, or with `dryRun` what would change.
           content:
             application/json:
               schema:
@@ -13963,6 +14130,46 @@ paths:
           $ref: "#/components/responses/LiveAdminNotFound"
         "422":
           $ref: "#/components/responses/LiveChannelInvalid"
+
+  /admin/live/channels/search:
+    post:
+      operationId: searchLiveAdminChannels
+      summary: Search the TV channels of the administration (contract 1.59.0)
+      description: |
+        Since concept 31 package 14 (section 20.3.6); replaces `listLiveAdminChannels`. The channels in
+        the offer narrowed by `filter` (within a filter «or», between filters «and»), sorted by `sort`
+        (`number`; `name`; `source`: source, group of the source, number), a page from `offset` with at
+        most `limit` (1 to 100) channels. The page at offset 0 carries `total` (channels in the offer),
+        and the count of the matching channels per value of every filter, each without the filter's
+        own choice; with a search text also, per source, the entries of its channel list outside the
+        offer that match the text («Nicht im Angebot, aber in der Senderliste …»).
+      tags: [admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveAdminChannelSearch"
+      responses:
+        "200":
+          description: The page.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveAdminChannelPage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          description: |
+            A value is invalid (`validation_failed`): `filter`, `sort`, `offset` or `limit`
+            (`invalid_value`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /admin/live/channels/{channelId}:
     patch:
@@ -14158,6 +14365,74 @@ paths:
         "422":
           $ref: "#/components/responses/LiveGroupInvalid"
 
+    patch:
+      operationId: updateLiveGroups
+      summary: Hide or show several TV channel groups at once (contract 1.59.0)
+      description: |
+        Since concept 31 package 14 (section 20.3.6). Sets `hidden` of every group in `ids`, as
+        `updateLiveGroup` does for one; unknown ids are skipped. `updated` counts the groups changed.
+      tags: [admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveGroupsUpdate"
+      responses:
+        "200":
+          description: How many groups changed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveChannelsUpdated"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          description: No id or more than 2000 (`validation_failed`, field `ids`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /admin/live/groups/delete:
+    post:
+      operationId: deleteLiveGroups
+      summary: Delete several TV channel groups at once (contract 1.59.0)
+      description: |
+        Since concept 31 package 14 (section 20.3.6). Deletes the groups in `ids` and their assignments;
+        the channels stay. A group a chosen group of a source has as its target keeps its name there, so
+        the next sync that brings a new channel of that group makes it again at the end (9.3). Unknown
+        ids are skipped. With `dryRun` nothing is deleted and the answer names the channels in the
+        groups, those left in no group, and the groups the server would make again.
+      tags: [admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveGroupsDelete"
+      responses:
+        "200":
+          description: What was deleted, or with `dryRun` what would be.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveGroupsDeleted"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "422":
+          description: No id or more than 2000 (`validation_failed`, field `ids`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /admin/live/groups/order:
     put:
       operationId: setLiveGroupOrder
@@ -14246,6 +14521,40 @@ paths:
           $ref: "#/components/responses/AdminOnly"
         "404":
           $ref: "#/components/responses/LiveAdminNotFound"
+
+  /admin/live/groups/{groupId}/position:
+    put:
+      operationId: moveLiveGroup
+      summary: Move a TV channel group to a place (contract 1.59.0)
+      description: |
+        Since concept 31 package 14 (section 20.3.6, «Verschieben …»). The group goes to `position`
+        (1 to the number of groups; «Ganz nach oben» is 1, «Ganz nach unten» the number of groups);
+        the others keep their order.
+      tags: [admin]
+      x-visibility: admin
+      parameters:
+        - $ref: "#/components/parameters/LiveGroupID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveGroupPosition"
+      responses:
+        "204":
+          description: Moved.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          $ref: "#/components/responses/LiveAdminNotFound"
+        "422":
+          description: The place lies outside 1 to the number of groups (`validation_failed`, field `position`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /admin/live/groups/{groupId}/channels:
     get:
@@ -14495,6 +14804,29 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /admin/live/underway:
+    get:
+      operationId: getLiveUnderway
+      summary: What is still being prepared for new TV channels («Unterwegs», contract 1.59.0)
+      description: |
+        Since concept 31 package 14 (section 20.3.5). `since` is the time of the newest channels in the
+        offer (an «Übernehmen» writes all of its channels with one time), `channels` how many came then
+        and the state of their logos; every programme source with its state and, while it downloads
+        with a known size, its progress; and the logos still due for the whole offer.
+      tags: [admin]
+      x-visibility: admin
+      responses:
+        "200":
+          description: The strip.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveUnderway"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+
   /admin/live/status:
     get:
       operationId: getLiveStatus
@@ -14584,11 +14916,32 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    LiveNoSourceList:
+      description: |
+        Since concept 31 package 14 (section 20.3.7). The source is a single address or a programme
+        source, which have no channel list (`no_source_list`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    LiveListInvalid:
+      description: |
+        Since concept 31 package 14 (section 20.3.7). A value is invalid (`validation_failed`): a step
+        invalid or more than 200 steps or 5000 ids in one (`steps`), the filter (`filter`), `offset`,
+        `limit`, `ids`, `numberFrom` outside 0 to 99999 (`invalid_value`) or the last number of the new
+        channels past 99999 (`numbers_exceed_max`), a target naming an unknown group (`targets`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     LiveChannelInvalid:
       description: |
         A value is invalid (`validation_failed`), the number belongs to another channel
         (`number_taken`), or keeping warm would exceed the reception slots of the source minus one
-        (`keep_warm_exceeds_slots`).
+        (`keep_warm_exceeds_slots`). Since concept 31 package 14 a bulk change also answers
+        `validation_failed` on `ids`, `selection`, `change`, `numberFrom` (`invalid_value`,
+        `numbers_exceed_max`), `numberOrder` and `epg`, `too_many_groups` on `addGroupName`, and
+        `keep_warm_exceeds_slots` carries `extensions.sourceId` and `extensions.slots` of the source.
       content:
         application/problem+json:
           schema:
@@ -15270,7 +15623,9 @@ components:
           type: object
           description: |
             Whole-number details of a limit problem: `limitMinutes` and `usedMinutes` for `watch_limit_reached`,
-            `maxStreams` and `activeStreams` for `stream_limit_reached`. Absent for other problems.
+            `maxStreams` and `activeStreams` for `stream_limit_reached`; since contract 1.59.0 (concept 31
+            package 14) `sourceId` and `slots` for `keep_warm_exceeds_slots` of a bulk change. Absent for
+            other problems.
           additionalProperties:
             type: integer
           examples: [{"maxStreams": 1, "activeStreams": 1}]
@@ -27788,11 +28143,17 @@ components:
           type: integer
           minimum: 0
           description: Since contract 1.59.0. The channels of the source.
-        disabledGroups:
-          type: array
-          description: Since contract 1.59.0. The groups of a list or a login that do not come in.
-          items:
-            type: string
+        offer:
+          $ref: "#/components/schemas/LiveSourceOffer"
+        syncReport:
+          $ref: "#/components/schemas/LiveSyncReport"
+        listVersion:
+          type: integer
+          format: int64
+          minimum: 0
+          description: |
+            Since concept 31 package 14 (section 20.3.2). Counts every change of the channel list of a list
+            or a login; `applyLiveSourceList` names it. Absent for the other kinds.
         lastSync:
           $ref: "#/components/schemas/LiveSyncState"
         xtream:
@@ -27884,13 +28245,8 @@ components:
           format: int64
           minimum: 1
           description: Since contract 1.59.0. Share the reception slots of this source (the same login).
-        disabledGroups:
-          type: array
-          maxItems: 2000
-          items:
-            type: string
-            maxLength: 100
-          description: Since contract 1.59.0. Groups of a list or a login that do not come in.
+        take:
+          $ref: "#/components/schemas/LiveSourceTake"
         guideTimezone:
           type: string
           maxLength: 64
@@ -27935,12 +28291,6 @@ components:
           type: integer
           format: int64
           minimum: 0
-        disabledGroups:
-          type: array
-          maxItems: 2000
-          items:
-            type: string
-            maxLength: 100
         guideTimezone:
           type: string
           maxLength: 64
@@ -27952,12 +28302,14 @@ components:
 
     LiveSourceFileUpload:
       type: object
-      required: [name, file]
+      required: [name, take, file]
       properties:
         name:
           type: string
           minLength: 1
           maxLength: 100
+        take:
+          $ref: "#/components/schemas/LiveSourceTake"
         file:
           type: string
           format: binary
@@ -28066,6 +28418,8 @@ components:
           description: |
             The protection rule refused the sync and nothing changed: an empty answer, no list, an end in
             the middle of an entry, less than half of the channels so far.
+        report:
+          $ref: "#/components/schemas/LiveSyncReport"
 
     LiveEpgMode:
       type: string
@@ -28077,7 +28431,7 @@ components:
     LiveAdminChannel:
       type: object
       description: Since contract 1.59.0 (concept 31 packages 3, 6 and 8, section 11.6). A channel as the administration sees it.
-      required: [id, sourceId, sourceName, name, number, groupIds, enabled, groupHidden, keepWarm, epgMode, generationsPerHour, entriesWithoutIdr]
+      required: [id, sourceId, sourceName, name, number, groupIds, enabled, groupHidden, keepWarm, epgMode, generationsPerHour, entriesWithoutIdr, addedAt, logo]
       properties:
         id:
           type: integer
@@ -28141,6 +28495,24 @@ components:
           type: integer
           minimum: 0
           description: Entry points without a key frame within the last hour.
+        sourceGroupTitle:
+          type: string
+          description: |
+            Since concept 31 package 14. The group of the source the channel's entry is in (empty for
+            entries without a group); absent for a channel of a single address.
+        sourceGroupChosen:
+          type: boolean
+          description: Since concept 31 package 14. That group of the source is chosen; absent with `sourceGroupTitle`.
+        addedAt:
+          type: string
+          format: date-time
+          description: Since concept 31 package 14. When the channel came into the offer.
+        logo:
+          type: string
+          enum: [ok, pending, none, failed]
+          description: |
+            Since concept 31 package 14. Its logo: in the cache, still to be fetched, none named by the
+            source, failed.
 
     LiveAdminChannelList:
       type: object
@@ -28180,7 +28552,8 @@ components:
 
     LiveChannelsUpdate:
       type: object
-      required: [ids]
+      description: |
+        Since concept 31 package 14 (section 20.3.6): `ids` or `selection`, and exactly one change.
       properties:
         ids:
           type: array
@@ -28189,6 +28562,8 @@ components:
           items:
             type: integer
             format: int64
+        selection:
+          $ref: "#/components/schemas/LiveChannelSelection"
         enabled:
           type: boolean
         keepWarm:
@@ -28197,17 +28572,68 @@ components:
           type: integer
           format: int64
           minimum: 1
-          description: Since contract 1.59.0 (concept 31 package 10). Puts every channel in `ids` into this group too.
+          description: Since contract 1.59.0 (concept 31 package 10). Puts every channel into this group too.
+        addGroupName:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Since concept 31 package 14. Puts every channel into the group of this name, made when missing.
         removeGroupId:
           type: integer
           format: int64
           minimum: 1
-          description: Since contract 1.59.0 (concept 31 package 10). Takes every channel in `ids` out of this group.
+          description: Since contract 1.59.0 (concept 31 package 10). Takes every channel out of this group.
+        numberFrom:
+          type: integer
+          minimum: 1
+          maximum: 99999
+          description: Since concept 31 package 14. Numbers the channels from here (with `numberOrder`).
+        numberOrder:
+          type: string
+          enum: [number, name]
+          description: The order of `numberFrom`; absent = `number`.
+        epg:
+          $ref: "#/components/schemas/LiveChannelsEpg"
+        takeOut:
+          type: boolean
+          enum: [true]
+          description: Since concept 31 package 14. Takes the channels out of the offer.
+        dryRun:
+          type: boolean
+          description: Since concept 31 package 14. Answer with the plan, store nothing.
+
+    LiveChannelSelection:
+      type: object
+      description: Since concept 31 package 14. Every channel matching `filter`, except `exceptIds`.
+      required: [filter]
+      properties:
+        filter:
+          $ref: "#/components/schemas/LiveAdminChannelFilter"
+        exceptIds:
+          type: array
+          maxItems: 5000
+          items:
+            type: integer
+            format: int64
+
+    LiveChannelsEpg:
+      type: object
+      description: Since concept 31 package 14. The programme data of the channels (`updateLiveChannels`).
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          enum: [confirmSuggestions, searchSource, none]
+        sourceId:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The programme source of `searchSource` (`LiveSource.id` of the kind `guide`).
 
     LiveAdminGroup:
       type: object
       description: Since contract 1.59.0 (concept 31 package 10, section 11.6). A channel group as the administration sees it.
-      required: [id, name, channelCount, hidden]
+      required: [id, name, channelCount, hidden, recreatedBy]
       properties:
         id:
           type: integer
@@ -28216,6 +28642,18 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+        originSourceId:
+          type: integer
+          format: int64
+          description: |
+            Since concept 31 package 14. The source the group was made for (filter «Herkunft»); absent for
+            an own group or when that source is gone.
+        recreatedBy:
+          type: integer
+          minimum: 0
+          description: |
+            Since concept 31 package 14. The chosen groups of sources with this group as their target: when
+            it is deleted, the next sync that brings a new channel of one of them makes it again (9.3).
         channelCount:
           type: integer
           minimum: 0
@@ -28302,11 +28740,48 @@ components:
 
     LiveChannelsUpdated:
       type: object
+      description: |
+        How many changed. Since concept 31 package 14 also the plan of a dry run and what a bulk change
+        did besides (`updateLiveChannels`); `markLiveSourceEntriesSeen` and `updateLiveGroups` answer
+        `updated` only.
       required: [updated]
       properties:
         updated:
           type: integer
           minimum: 0
+        skipped:
+          type: integer
+          minimum: 0
+          description: Channels of a single address a `takeOut` left out.
+        groupId:
+          type: integer
+          format: int64
+          description: The group of `addGroupName`.
+        groupsDropped:
+          type: array
+          description: Groups from a source that became empty by a `takeOut` and went.
+          items:
+            type: string
+        numbers:
+          $ref: "#/components/schemas/LiveNumberPlan"
+        removal:
+          $ref: "#/components/schemas/LiveRemovalFacts"
+        watching:
+          type: array
+          maxItems: 4
+          description: Who watches a channel that `enabled` false switches off (dry run), at most four.
+          items:
+            $ref: "#/components/schemas/LiveRemovalViewer"
+        watchingCount:
+          type: integer
+          minimum: 0
+        suggested:
+          type: integer
+          minimum: 0
+          description: Channels with a suggestion (`epg.confirmSuggestions`, dry run).
+        loadQueued:
+          type: boolean
+          description: The programme source of `epg.searchSource` was never loaded and is queued.
 
     LiveChannelEpgMapping:
       type: object
@@ -28328,6 +28803,1055 @@ components:
         state:
           type: string
           enum: [queued, running]
+
+    LiveSourceTake:
+      type: string
+      enum: [all, choose]
+      description: |
+        Since concept 31 package 14 (section 20.3.4). What the first read of a list or a login brings into
+        the offer: `all` («Alles übernehmen»), `choose` («Auswählen …», nothing).
+
+    LiveSourceOffer:
+      type: object
+      description: |
+        Since concept 31 package 14 (section 20.3.8). The channel list of a list or a login against the
+        offer: its entries, those in the offer, the chosen groups, the groups that are not chosen but have
+        channels in the offer («teils markiert»), the channels in the offer from such groups («einzeln
+        markiert»), the new groups and the new entries. Absent for the other kinds.
+      required: [total, offered, chosenGroups, markedGroups, singles, newGroups, newEntries]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+        offered:
+          type: integer
+          minimum: 0
+        chosenGroups:
+          type: integer
+          minimum: 0
+        markedGroups:
+          type: integer
+          minimum: 0
+        singles:
+          type: integer
+          minimum: 0
+        newGroups:
+          type: integer
+          minimum: 0
+        newEntries:
+          type: integer
+          minimum: 0
+
+    LiveSyncReport:
+      type: object
+      description: |
+        Since concept 31 package 14 (section 20.3.4). The result of the last sync of a list or a login,
+        kept until `dismissLiveSyncReport` or the next sync. A part with nothing in it is absent; none at
+        all is «nichts Neues». The browser builds the sentence from the numbers.
+      required: [at, scheduled]
+      properties:
+        at:
+          type: string
+          format: date-time
+        scheduled:
+          type: boolean
+          description: The schedule ran it, not the administrator.
+        newChosen:
+          $ref: "#/components/schemas/LiveSyncPart"
+        newMarked:
+          $ref: "#/components/schemas/LiveSyncPart"
+        newOther:
+          $ref: "#/components/schemas/LiveSyncPart"
+        newGroups:
+          $ref: "#/components/schemas/LiveSyncPart"
+        missing:
+          $ref: "#/components/schemas/LiveSyncPart"
+
+    LiveSyncPart:
+      type: object
+      description: |
+        One part of a `LiveSyncReport`: `newChosen` new entries of chosen groups (in the offer, switched
+        on), `newMarked` of «teils markiert» groups and `newOther` of the other groups (only in the
+        channel list), `newGroups` groups named for the first time (`channels` counts their entries),
+        `missing` entries missing since this sync. At most three titles of groups of the source and the
+        count of the others.
+      required: [channels, groups]
+      properties:
+        channels:
+          type: integer
+          minimum: 0
+        groups:
+          type: array
+          maxItems: 3
+          items:
+            type: string
+        moreGroups:
+          type: integer
+          minimum: 0
+
+    LiveListFilter:
+      type: object
+      description: |
+        Since concept 31 package 14 (section 20.3.5). The filter of the entries of a channel list: within
+        a filter «or», between filters «and»; absent or empty filters take everything. `q` is the search:
+        several words, all must match, «-word» excludes, without regard to case, in the name from the
+        source, the own name, the title of the group of the source and the viewers' groups.
+      properties:
+        q:
+          type: string
+          maxLength: 200
+        sourceGroupIds:
+          type: array
+          maxItems: 5000
+          items:
+            type: integer
+            format: int64
+        prefixes:
+          type: array
+          maxItems: 5000
+          description: Prefixes of the name («DE»); an empty string is «Ohne Präfix».
+          items:
+            type: string
+            maxLength: 8
+        qualities:
+          type: array
+          maxItems: 6
+          items:
+            $ref: "#/components/schemas/LiveQuality"
+        backup:
+          type: array
+          maxItems: 2
+          items:
+            type: boolean
+        marks:
+          type: array
+          maxItems: 3
+          items:
+            type: string
+            enum: [in, excepted, out]
+        new:
+          type: array
+          maxItems: 2
+          items:
+            type: boolean
+        changed:
+          type: array
+          maxItems: 2
+          items:
+            type: boolean
+        sourceLogo:
+          type: array
+          maxItems: 2
+          items:
+            type: boolean
+        tvgId:
+          type: array
+          maxItems: 2
+          items:
+            type: boolean
+
+    LiveQuality:
+      type: string
+      enum: ["", "4K", "FHD", "HD", "SD", "HEVC"]
+      x-enum-varnames: [LiveQualityNone, LiveQuality4K, LiveQualityFHD, LiveQualityHD, LiveQualitySD, LiveQualityHEVC]
+      description: The quality read from the end of a name; empty is «Ohne Angabe».
+
+    LiveListGroupFilter:
+      type: object
+      description: Since concept 31 package 14. The filter of the groups of a channel list.
+      properties:
+        q:
+          type: string
+          maxLength: 200
+        show:
+          type: string
+          enum: [all, offered, new]
+          description: «Alle / Im Angebot / Mit Neuem»; absent = all.
+        prefixes:
+          type: array
+          maxItems: 5000
+          items:
+            type: string
+            maxLength: 8
+
+    LiveListStep:
+      type: object
+      description: |
+        Since concept 31 package 14 (section 20.3.5). One step of a draft: `groupMode` (`groupId`, `mode`:
+        `all` chosen with every entry marked, `marked` not chosen with the marks kept, `none` nothing),
+        `groupModeMatching` (`mode` for every group matching `groups` except `exceptIds`), `mark` and
+        `demark` (`entryIds`; demarking in a chosen group makes an exception), `markMatching` and
+        `demarkMatching` (every entry matching `filter`, also those not loaded, except `exceptIds`).
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [groupMode, groupModeMatching, mark, demark, markMatching, demarkMatching]
+        groupId:
+          type: integer
+          format: int64
+        mode:
+          $ref: "#/components/schemas/LiveListGroupMode"
+        groups:
+          $ref: "#/components/schemas/LiveListGroupFilter"
+        entryIds:
+          type: array
+          maxItems: 5000
+          items:
+            type: integer
+            format: int64
+        filter:
+          $ref: "#/components/schemas/LiveListFilter"
+        exceptIds:
+          type: array
+          maxItems: 5000
+          items:
+            type: integer
+            format: int64
+
+    LiveListGroupMode:
+      type: string
+      enum: [all, marked, none]
+
+    LiveGroupTarget:
+      type: object
+      description: |
+        Since concept 31 package 14. The viewers' group new channels go to: `group` an existing group
+        (`groupId`, with its `name` in answers), `new` the group named `name` without regard to case,
+        else a new one at the end, `none` no group (only in «Alle»).
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [group, new, none]
+        groupId:
+          type: integer
+          format: int64
+        name:
+          type: string
+          maxLength: 100
+
+    LiveListGroupQuery:
+      type: object
+      description: Since concept 31 package 14. The body of `listLiveSourceGroups`.
+      properties:
+        steps:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/LiveListStep"
+        filter:
+          $ref: "#/components/schemas/LiveListGroupFilter"
+        offset:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Absent = 100.
+
+    LiveListGroupPage:
+      type: object
+      required: [listVersion, total, matching, groups]
+      properties:
+        listVersion:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          minimum: 0
+          description: The groups of the source.
+        matching:
+          type: integer
+          minimum: 0
+        prefixes:
+          type: object
+          description: Only on the page at offset 0. Matching groups per prefix ("" = without).
+          additionalProperties:
+            type: integer
+        groups:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/LiveListGroup"
+
+    LiveListGroup:
+      type: object
+      required: [id, title, prefix, entries, marked, exceptions, new, isNew, mode, changed, suggestion]
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+          description: As the source names it; empty for entries without a group.
+        prefix:
+          type: string
+        entries:
+          type: integer
+          minimum: 0
+        marked:
+          type: integer
+          minimum: 0
+        exceptions:
+          type: integer
+          minimum: 0
+          description: Unmarked entries of a chosen group.
+        new:
+          type: integer
+          minimum: 0
+          description: Its new entries.
+        isNew:
+          type: boolean
+          description: The group came with a sync.
+        mode:
+          $ref: "#/components/schemas/LiveListGroupMode"
+        changed:
+          type: boolean
+          description: The draft changes its choice or a mark of one of its entries.
+        suggestion:
+          $ref: "#/components/schemas/LiveGroupTarget"
+
+    LiveListQuery:
+      type: object
+      description: Since concept 31 package 14. The body of `previewLiveSourceList`.
+      properties:
+        steps:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/LiveListStep"
+        filter:
+          $ref: "#/components/schemas/LiveListFilter"
+        offset:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Absent = 100.
+        numberFrom:
+          type: integer
+          minimum: 0
+          maximum: 99999
+          description: «Nummern ab»; absent or 0 = behind the last number.
+
+    LiveListPage:
+      type: object
+      required: [listVersion, total, matching, entries]
+      properties:
+        listVersion:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          minimum: 0
+          description: The entries of the source.
+        matching:
+          type: integer
+          minimum: 0
+        facets:
+          $ref: "#/components/schemas/LiveListFacets"
+        summary:
+          $ref: "#/components/schemas/LiveListSummary"
+        entries:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/LiveListEntry"
+
+    LiveFacetCounts:
+      type: object
+      description: |
+        The matching items per value of a filter, without the filter's own choice: ids in decimal,
+        booleans as `true` and `false`, the empty string for «Ohne».
+      additionalProperties:
+        type: integer
+
+    LiveListFacets:
+      type: object
+      description: Only on the page at offset 0 of `previewLiveSourceList`.
+      required: [sourceGroups, prefixes, qualities, marks, backup, new, changed, sourceLogo, tvgId]
+      properties:
+        sourceGroups:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        prefixes:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        qualities:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        marks:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        backup:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        new:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        changed:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        sourceLogo:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        tvgId:
+          $ref: "#/components/schemas/LiveFacetCounts"
+
+    LiveListEntry:
+      type: object
+      description: |
+        An entry as the draft has it. `channelId` and `number` belong to its channel when it is in the
+        offer now; `marked` and `mark` to the draft.
+      required: [id, name, sourceGroupId, sourceGroupTitle, offered, marked, mark, new, missing, changed, prefix, quality, backup, sourceLogo, tvgId]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          description: The name from the source.
+        ownName:
+          type: string
+        sourceGroupId:
+          type: integer
+          format: int64
+        sourceGroupTitle:
+          type: string
+        channelId:
+          type: integer
+          format: int64
+        number:
+          type: integer
+          minimum: 1
+        offered:
+          type: boolean
+        marked:
+          type: boolean
+        mark:
+          type: string
+          enum: [in, excepted, out]
+        new:
+          type: boolean
+        missing:
+          type: boolean
+        changed:
+          type: boolean
+        prefix:
+          type: string
+        quality:
+          $ref: "#/components/schemas/LiveQuality"
+        backup:
+          type: boolean
+        sourceLogo:
+          type: boolean
+        tvgId:
+          type: boolean
+
+    LiveListGroupRef:
+      type: object
+      required: [id, title]
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+
+    LiveListApplyGroup:
+      type: object
+      description: A chosen group with new channels in the dialog «Übernehmen».
+      required: [id, title, entries, marked, exceptions, added, suggestion]
+      properties:
+        id:
+          type: integer
+          format: int64
+        title:
+          type: string
+        entries:
+          type: integer
+          minimum: 0
+        marked:
+          type: integer
+          minimum: 0
+        exceptions:
+          type: integer
+          minimum: 0
+        added:
+          type: integer
+          minimum: 0
+        suggestion:
+          $ref: "#/components/schemas/LiveGroupTarget"
+
+    LiveListSummary:
+      type: object
+      description: |
+        Only on the page at offset 0 of `previewLiveSourceList`: what the bar of the draft and the dialog
+        «Übernehmen» say. The lists name at most five groups, the counts all of them.
+      required: [added, removed, newlyChosen, newlyChosenCount, noLongerChosen, noLongerChosenCount, groups, groupsCount, singles, numberFrom, numbersExceedMax]
+      properties:
+        added:
+          type: integer
+          minimum: 0
+        removed:
+          type: integer
+          minimum: 0
+        newlyChosen:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/LiveListGroupRef"
+        newlyChosenCount:
+          type: integer
+          minimum: 0
+        noLongerChosen:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/LiveListGroupRef"
+        noLongerChosenCount:
+          type: integer
+          minimum: 0
+        groups:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/LiveListApplyGroup"
+        groupsCount:
+          type: integer
+          minimum: 0
+        singles:
+          type: integer
+          minimum: 0
+          description: New channels marked singly (in groups that are not chosen).
+        numberFrom:
+          type: integer
+          minimum: 0
+        numberLast:
+          type: integer
+          minimum: 0
+          description: The last number of the new channels; absent without new channels or past 99999.
+        numbersExceedMax:
+          type: boolean
+        removal:
+          $ref: "#/components/schemas/LiveRemovalFacts"
+
+    LiveListApplyTarget:
+      type: object
+      required: [sourceGroupId, target]
+      properties:
+        sourceGroupId:
+          type: integer
+          format: int64
+        target:
+          $ref: "#/components/schemas/LiveGroupTarget"
+
+    LiveListApply:
+      type: object
+      description: Since concept 31 package 14. The body of `applyLiveSourceList`.
+      required: [listVersion]
+      properties:
+        steps:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/LiveListStep"
+        targets:
+          type: array
+          maxItems: 5000
+          description: The target per chosen group of the source with new channels; one left out gets its suggestion.
+          items:
+            $ref: "#/components/schemas/LiveListApplyTarget"
+        single:
+          $ref: "#/components/schemas/LiveGroupTarget"
+        numberFrom:
+          type: integer
+          minimum: 0
+          maximum: 99999
+        listVersion:
+          type: integer
+          format: int64
+          minimum: 0
+
+    LiveListApplied:
+      type: object
+      required: [added, removed, groupsCreated, groupsDropped, listVersion]
+      properties:
+        added:
+          type: integer
+          minimum: 0
+        removed:
+          type: integer
+          minimum: 0
+        groupsCreated:
+          type: array
+          items:
+            type: string
+        groupsDropped:
+          type: array
+          items:
+            type: string
+        listVersion:
+          type: integer
+          format: int64
+
+    LiveListSeen:
+      type: object
+      description: Since concept 31 package 14. The body of `markLiveSourceEntriesSeen`.
+      properties:
+        steps:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/LiveListStep"
+        filter:
+          $ref: "#/components/schemas/LiveListFilter"
+        exceptIds:
+          type: array
+          maxItems: 5000
+          items:
+            type: integer
+            format: int64
+        ids:
+          type: array
+          maxItems: 5000
+          items:
+            type: integer
+            format: int64
+
+    LiveRemovalFacts:
+      type: object
+      description: |
+        Since concept 31 package 14 (section 20.3.5). The facts of channels that leave the offer: who is
+        watching them (at most four rows and the count), the numbers that become free, places in own
+        groups (at most three groups and the count), channels kept warm, favourites and the profiles
+        with them, groups from a source that become empty and go (at most three and the count), chosen
+        groups of a source in which they become exceptions (at most three and the count), own names and
+        mappings by hand that stay stored on the entry, and what of each source stays in the offer.
+      required: [channels, watching, watchingCount, numbers, ownGroups, ownGroupsCount, keepWarm, favorites, favoriteProfiles, droppedGroups, droppedGroupsCount, exceptions, exceptionsCount, keptNames, keptMappings, remaining]
+      properties:
+        channels:
+          type: integer
+          minimum: 0
+        watching:
+          type: array
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/LiveRemovalViewer"
+        watchingCount:
+          type: integer
+          minimum: 0
+        numbers:
+          type: integer
+          minimum: 0
+        numberLow:
+          type: integer
+          minimum: 1
+        numberHigh:
+          type: integer
+          minimum: 1
+        ownGroups:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/LiveGroupCount"
+        ownGroupsCount:
+          type: integer
+          minimum: 0
+        keepWarm:
+          type: integer
+          minimum: 0
+        favorites:
+          type: integer
+          minimum: 0
+        favoriteProfiles:
+          type: integer
+          minimum: 0
+        droppedGroups:
+          type: array
+          maxItems: 3
+          items:
+            type: string
+        droppedGroupsCount:
+          type: integer
+          minimum: 0
+        exceptions:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/LiveListGroupRef"
+        exceptionsCount:
+          type: integer
+          minimum: 0
+        keptNames:
+          type: integer
+          minimum: 0
+        keptMappings:
+          type: integer
+          minimum: 0
+        remaining:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveRemovalRemaining"
+
+    LiveRemovalViewer:
+      type: object
+      required: [profileName, channelName, since]
+      properties:
+        profileName:
+          type: string
+        channelName:
+          type: string
+        since:
+          type: string
+          format: date-time
+
+    LiveGroupCount:
+      type: object
+      required: [id, name, channels]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        channels:
+          type: integer
+          minimum: 0
+
+    LiveRemovalRemaining:
+      type: object
+      required: [sourceId, sourceName, channels, groups]
+      properties:
+        sourceId:
+          type: integer
+          format: int64
+        sourceName:
+          type: string
+        channels:
+          type: integer
+          minimum: 0
+        groups:
+          type: array
+          maxItems: 3
+          items:
+            $ref: "#/components/schemas/LiveGroupCount"
+
+    LiveUnderway:
+      type: object
+      description: Since concept 31 package 14 (section 20.3.5). The answer of `getLiveUnderway`.
+      required: [channels, logos, guides, logosOutstanding]
+      properties:
+        since:
+          type: string
+          format: date-time
+          description: The time of the newest channels; absent without channels.
+        channels:
+          type: integer
+          minimum: 0
+        logos:
+          $ref: "#/components/schemas/LiveLogoCounts"
+        guides:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveUnderwayGuide"
+        logosOutstanding:
+          type: integer
+          minimum: 0
+          description: The logos the logo job still has to fetch for the whole offer.
+
+    LiveLogoCounts:
+      type: object
+      required: [ok, pending, none, failed]
+      properties:
+        ok:
+          type: integer
+          minimum: 0
+        pending:
+          type: integer
+          minimum: 0
+        none:
+          type: integer
+          minimum: 0
+          description: The source names no logo.
+        failed:
+          type: integer
+          minimum: 0
+
+    LiveUnderwayGuide:
+      type: object
+      required: [sourceId, name, state]
+      properties:
+        sourceId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        state:
+          type: string
+          enum: [waiting, loading, done, failed]
+        progress:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Only while it downloads with a known size.
+
+    LiveAdminChannelFilter:
+      type: object
+      description: |
+        Since concept 31 package 14 (section 20.3.5). The filter of the page «Sender»: within a filter
+        «or», between filters «and»; absent or empty filters take everything. `q` searches as
+        `LiveListFilter.q`. `groupIds` 0 is «In keiner Gruppe». `states` is the one state of a channel:
+        `missing` in the source, else `off` (its own switch), else `hidden` (only in hidden groups), else
+        `unplayable`, else `on`. `guide` is the one way of its programme data: `byId`, `byName`,
+        `manual`, `stale`, `suggested` (none, with a suggestion), `loading` (none, without a suggestion,
+        while a programme load waits or runs), `none`. `logos` as `LiveAdminChannel.logo`.
+        `addedSince` keeps the channels that came into the offer at or after it («Diese Sender zeigen»).
+      properties:
+        q:
+          type: string
+          maxLength: 200
+        sourceIds:
+          type: array
+          maxItems: 1000
+          items:
+            type: integer
+            format: int64
+        sourceGroupIds:
+          type: array
+          maxItems: 5000
+          items:
+            type: integer
+            format: int64
+        groupIds:
+          type: array
+          maxItems: 2001
+          items:
+            type: integer
+            format: int64
+        states:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+            enum: ["on", "off", hidden, missing, unplayable]
+            x-enum-varnames: [LiveChannelStateOn, LiveChannelStateOff, LiveChannelStateHidden, LiveChannelStateMissing, LiveChannelStateUnplayable]
+        guide:
+          type: array
+          maxItems: 7
+          items:
+            type: string
+            enum: [byId, byName, manual, stale, suggested, loading, none]
+        logos:
+          type: array
+          maxItems: 4
+          items:
+            type: string
+            enum: [ok, pending, none, failed]
+        keepWarm:
+          type: array
+          maxItems: 2
+          items:
+            type: boolean
+        prefixes:
+          type: array
+          maxItems: 5000
+          items:
+            type: string
+            maxLength: 8
+        qualities:
+          type: array
+          maxItems: 6
+          items:
+            $ref: "#/components/schemas/LiveQuality"
+        backup:
+          type: array
+          maxItems: 2
+          items:
+            type: boolean
+        addedSince:
+          type: string
+          format: date-time
+
+    LiveAdminChannelSearch:
+      type: object
+      description: Since concept 31 package 14. The body of `searchLiveAdminChannels`.
+      properties:
+        filter:
+          $ref: "#/components/schemas/LiveAdminChannelFilter"
+        sort:
+          type: string
+          enum: [number, name, source]
+          description: Absent = `number`.
+        offset:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Absent = 100.
+
+    LiveAdminChannelPage:
+      type: object
+      required: [total, matching, channels]
+      properties:
+        total:
+          type: integer
+          minimum: 0
+          description: The channels in the offer.
+        matching:
+          type: integer
+          minimum: 0
+        facets:
+          $ref: "#/components/schemas/LiveAdminChannelFacets"
+        outside:
+          type: array
+          description: |
+            Only on the page at offset 0 with a search text: per source with a match, the entries of its
+            channel list outside the offer that match the text.
+          items:
+            $ref: "#/components/schemas/LiveOutsideCount"
+        channels:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/LiveAdminChannel"
+
+    LiveAdminChannelFacets:
+      type: object
+      description: Only on the page at offset 0 of `searchLiveAdminChannels`.
+      required: [sources, sourceGroups, groups, states, guide, logos, keepWarm, prefixes, qualities, backup]
+      properties:
+        sources:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        sourceGroups:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        groups:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        states:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        guide:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        logos:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        keepWarm:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        prefixes:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        qualities:
+          $ref: "#/components/schemas/LiveFacetCounts"
+        backup:
+          $ref: "#/components/schemas/LiveFacetCounts"
+
+    LiveOutsideCount:
+      type: object
+      required: [sourceId, sourceName, entries]
+      properties:
+        sourceId:
+          type: integer
+          format: int64
+        sourceName:
+          type: string
+        entries:
+          type: integer
+          minimum: 1
+
+    LiveNumberPlan:
+      type: object
+      description: |
+        Since concept 31 package 14. The plan of `numberFrom` (dry run): the first four channels and the
+        last with their numbers before and after, the numbers of other channels skipped in the range,
+        and whether the last would lie past 99999.
+      required: [first, skipped, exceedsMax]
+      properties:
+        first:
+          type: array
+          maxItems: 4
+          items:
+            $ref: "#/components/schemas/LiveNumberItem"
+        last:
+          $ref: "#/components/schemas/LiveNumberItem"
+        skipped:
+          type: integer
+          minimum: 0
+        exceedsMax:
+          type: boolean
+
+    LiveNumberItem:
+      type: object
+      required: [channelId, name, number]
+      properties:
+        channelId:
+          type: integer
+          format: int64
+        name:
+          type: string
+        before:
+          type: integer
+          minimum: 1
+        number:
+          type: integer
+          minimum: 1
+
+    LiveGroupsUpdate:
+      type: object
+      required: [ids, hidden]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items:
+            type: integer
+            format: int64
+        hidden:
+          type: boolean
+
+    LiveGroupsDelete:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 2000
+          items:
+            type: integer
+            format: int64
+        dryRun:
+          type: boolean
+
+    LiveGroupsDeleted:
+      type: object
+      description: |
+        The groups deleted (or, with `dryRun`, that would be), the channels in them, those left in no
+        group afterwards, and the groups a chosen group of a source has as its target (the next sync
+        that brings it a new channel makes them again): at most three names and the count.
+      required: [deleted, channels, orphans, recreated, recreatedCount]
+      properties:
+        deleted:
+          type: integer
+          minimum: 0
+        channels:
+          type: integer
+          minimum: 0
+        orphans:
+          type: integer
+          minimum: 0
+        recreated:
+          type: array
+          maxItems: 3
+          items:
+            type: string
+        recreatedCount:
+          type: integer
+          minimum: 0
+
+    LiveGroupPosition:
+      type: object
+      required: [position]
+      properties:
+        position:
+          type: integer
+          minimum: 1
+          maximum: 2000
 
     LiveSettings:
       type: object
@@ -28636,9 +30160,22 @@ components:
 
     LiveEpgCounts:
       type: object
-      required: [automatic, manual, suggested, none, stale]
+      required: [automatic, byId, byName, manual, suggested, none, stale, loading]
+      description: |
+        The channels per way of mapping. Since concept 31 package 14 `automatic` splits into `byId` and
+        `byName`, and `loading` counts the channels without a mapping while a programme load waits or
+        runs (they are not counted in `none`).
       properties:
         automatic:
+          type: integer
+          minimum: 0
+        byId:
+          type: integer
+          minimum: 0
+        byName:
+          type: integer
+          minimum: 0
+        loading:
           type: integer
           minimum: 0
         manual:
@@ -28685,6 +30222,13 @@ components:
             Since contract 1.59.0 (concept 31 section 13.2). A load that covers this source waits
             (`queued`) or runs (`running`): one of this source (`refreshLiveEpgSource`) or one of every
             source (`refreshLiveEpg`, the schedule). Absent when none does.
+        progress:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: |
+            Since concept 31 package 14. The share of the download read while the source loads and its
+            size is known; absent otherwise.
 
     LiveEpgCandidate:
       type: object
