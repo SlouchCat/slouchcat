@@ -350,10 +350,11 @@ type sourceGroups struct {
 	byID     map[int64]*sourceGroup
 }
 
-// sourceGroup is a group of the source; created marks one this sync made, named one the list names.
+// sourceGroup is a group of the source; created marks one this sync made, named one the list names,
+// noGroup one whose target name found no room this sync (groupsMax), so of does not look again.
 type sourceGroup struct {
 	liveq.ListLiveSourceGroupsForSyncRow
-	created, named bool
+	created, named, noGroup bool
 }
 
 func newSourceGroups(q *liveq.Queries, sourceID int64, mode syncMode, now int64) *sourceGroups {
@@ -394,9 +395,6 @@ func (g *sourceGroups) entryGroup(ctx context.Context, title string) (*sourceGro
 	name := sql.NullString{}
 	if chosen && title != "" {
 		name = sql.NullString{String: truncateRunes(suggestGroupName(title), nameMaxLen), Valid: true}
-		if name.String == "" {
-			name.String = title
-		}
 	}
 	id, err := g.q.InsertLiveSourceGroup(ctx, liveq.InsertLiveSourceGroupParams{SourceID: g.sourceID, Title: title,
 		Prefix: namePrefix(title), Chosen: boolInt(chosen), IsNew: boolInt(!g.mode.first()), GroupName: name, Now: g.now})
@@ -434,16 +432,18 @@ func (g *sourceGroups) dropEmptied(ctx context.Context) error {
 // target.
 func (g *sourceGroups) of(ctx context.Context, sg *sourceGroup) (int64, error) {
 	switch {
-	case sg.Title == "":
-		return 0, nil
-	case sg.GroupID.Valid:
+	case sg.GroupID.Valid: // also for a group without a title: «Übernehmen» may give it a target
 		return sg.GroupID.Int64, nil
-	case !sg.GroupName.Valid:
+	case sg.Title == "" || !sg.GroupName.Valid || sg.noGroup:
 		return 0, nil
 	}
 	id, err := offerGroup(ctx, g.q, g.sourceID, offerTarget{NewName: sg.GroupName.String}, g.now)
-	if err != nil || id == 0 {
+	if err != nil {
 		return 0, err
+	}
+	if id == 0 { // no room for a new group (groupsMax): the name stays for a later sync
+		sg.noGroup = true
+		return 0, nil
 	}
 	sg.GroupID = sql.NullInt64{Int64: id, Valid: true}
 	if err := g.q.SetLiveSourceGroupTarget(ctx, liveq.SetLiveSourceGroupTargetParams{GroupID: sg.GroupID, GroupName: sg.GroupName, ID: sg.ID}); err != nil {

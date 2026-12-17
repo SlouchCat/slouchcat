@@ -102,6 +102,13 @@ func (rt *chanRT) close() {
 // committed a change, and a request that ends after its commit (tab closed, connection lost) must
 // not leave the catalog at the old state (D9).
 func (s *Service) reload(ctx context.Context) error {
+	s.list.touch() // the write before it may change the channel list of a source (sourceListCache)
+	return s.reloadCatalog(ctx)
+}
+
+// reloadCatalog is reload without touching the channel list in memory, for writes the list does not
+// show (the logo states of the logo job).
+func (s *Service) reloadCatalog(ctx context.Context) error {
 	ctx = context.WithoutCancel(ctx)
 	s.reloadMu.Lock()
 	defer s.reloadMu.Unlock()
