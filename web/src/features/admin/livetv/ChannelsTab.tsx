@@ -30,6 +30,7 @@ import {
   type BulkAction,
   type StatusMessage,
   type SummaryChip,
+  focusLost,
   focusTitleIfLost,
 } from '@/ui/aria';
 import { BulkGroupDialog } from './BulkGroupDialog';
@@ -56,7 +57,7 @@ import {
   type LiveAdminChannelSort,
   type LiveOutsideCount,
 } from './queries';
-import { focusActiveRow } from './focusActiveRow';
+import { chosenRowKeys, focusRowInView } from './rowFocus';
 import { listErrorText } from './listErrors';
 import { useSettledText } from './useSettledText';
 
@@ -244,6 +245,9 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
 
   const [editing, setEditing] = useState<LiveAdminChannel | null>(null);
   const [adding, setAdding] = useState(false);
+  // The list's frame: when the bar takes its control away, the focus goes to a row in view
+  // (rowFocus), not to the h1 at the top of the page.
+  const listRef = useRef<HTMLDivElement>(null);
   const work = useChannelBulk({
     titleRef,
     onMessage: say,
@@ -254,6 +258,10 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     facets: page?.facets,
     slots: list.slots,
     clearSelection: view.clear,
+    keepFocus: () => {
+      const acted = chosenRowKeys(listRef.current);
+      return () => focusRowInView(listRef.current, acted);
+    },
   });
   const { dialog, setDialog, finished, doneText, refresh } = work;
 
@@ -371,8 +379,6 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
     !list.first.isPending &&
     !(offered === 0 && !list.first.isError) &&
     !(matching === 0 && isFiltered(filter));
-  // The list's frame: «Auswahl aufheben» gives the focus back to its row (focusActiveRow).
-  const listRef = useRef<HTMLDivElement>(null);
 
   return (
     <div className={styles.tab}>
@@ -532,7 +538,9 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
             closeLabel={t('common.close')}
             onCloseNote={() => {
               view.dismissInfo();
-              void afterRender().then(() => focusTitleIfLost(titleRef));
+              void afterRender().then(() => {
+                if (focusLost() && !focusRowInView(listRef.current)) focusTitleIfLost(titleRef);
+              });
             }}
           >
             {chosen > 0 && showList && (
@@ -569,7 +577,7 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
                   onPress: () => {
                     view.clear();
                     work.setRefusal(null);
-                    if (!focusActiveRow(listRef.current)) {
+                    if (!focusRowInView(listRef.current)) {
                       void afterRender().then(() => focusTitleIfLost(titleRef));
                     }
                     setPressed({

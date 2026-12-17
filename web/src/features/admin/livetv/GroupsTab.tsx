@@ -43,6 +43,8 @@ import {
   BulkDock,
   DataTable,
   afterDialogsClosed,
+  afterRender,
+  focusLost,
   RadioGroup,
   SelectCheck,
   Switch,
@@ -54,7 +56,7 @@ import {
 import { GroupColumns, type ColumnChoice } from './GroupColumns';
 import { DeleteGroupsDialog, GroupDialog, MoveGroupDialog } from './GroupDialog';
 import { listErrorText } from './listErrors';
-import { focusActiveRow } from './focusActiveRow';
+import { chosenRowKeys, focusRowInView } from './rowFocus';
 import { useSegmentsFit } from './useSegmentsFit';
 import own from './GroupsTab.module.css';
 import styles from './LiveTv.module.css';
@@ -388,6 +390,13 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
 
   // The search field takes the focus when the bar of the selection goes with its control.
   const searchRef = useRef<HTMLInputElement>(null);
+  /** When the bar takes its control away: a row in view takes the focus, else the search. */
+  const focusInView = (acted?: ReadonlySet<string>) => {
+    if (!focusRowInView(table.current, acted)) searchRef.current?.focus();
+  };
+  // The rows a finished bulk action acted on: one of them takes the focus once the list is new
+  // (the page stays where it is; the search at the top would scroll it there, QA D2).
+  const acted = useRef<ReadonlySet<string> | null>(null);
   const bulk = useMutation({
     mutationFn: ({ ids, hidden }: { ids: number[]; hidden: boolean }) =>
       updateLiveGroups(ids, hidden),
@@ -398,16 +407,23 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
           count: ids.length,
         }),
       );
+      acted.current = chosenRowKeys(table.current);
       setSelection(clearSelection());
       setDropped(0);
-      searchRef.current?.focus();
     },
     onError: (error) =>
       setRefusal({
         title: t('admin.tv.channelList.bulk.refused'),
         text: listErrorText(t, error, { notFound: 'groupGone' }),
       }),
-    onSettled: () => invalidateLiveTv(queryClient),
+    onSettled: async () => {
+      await invalidateLiveTv(queryClient);
+      const rows = acted.current;
+      acted.current = null;
+      if (!rows) return;
+      await afterRender();
+      if (focusLost()) focusInView(rows);
+    },
   });
 
   const [editing, setEditing] = useState<LiveAdminGroup | 'new' | null>(null);
@@ -739,8 +755,17 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
       )}
       {/* The bar at the bottom of the window (BulkDock): it covers the rows, it does not push
           them. Once nothing is chosen, the line of the groups that fell out of the selection
-          stands in its place until the next change. */}
-      <BulkDock note={chosenCount === 0 ? droppedLine : undefined}>
+          stands in its place until closed or the next change. */}
+      <BulkDock
+        note={chosenCount === 0 ? droppedLine : undefined}
+        closeLabel={t('common.close')}
+        onCloseNote={() => {
+          setDropped(0);
+          void afterRender().then(() => {
+            if (focusLost()) focusInView();
+          });
+        }}
+      >
         {chosenCount > 0 && !groups.isPending && stored.length > 0 && (
           <BulkBar
             label={t('admin.tv.groupList.bulk.label')}
@@ -765,7 +790,7 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
               onPress: () => {
                 setSelection(clearSelection());
                 setDropped(0);
-                if (!focusActiveRow(table.current)) searchRef.current?.focus();
+                focusInView();
               },
             }}
             {...(droppedLine ? { info: droppedLine } : {})}
