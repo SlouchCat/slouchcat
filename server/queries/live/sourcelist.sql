@@ -173,3 +173,11 @@ GROUP BY 1;
 -- The logos the logo job still has to fetch for the whole offer.
 SELECT count(*) FROM live_channels
 WHERE logo_url_enc IS NOT NULL AND enabled = 1 AND missing_since IS NULL AND logo_state IN ('none', 'pending');
+
+-- name: ListLiveSourcesMissingBefore :many
+-- The sources whose entries or channels deleteMissing removes (missing since before the time; a
+-- group of a source goes only with entries of it), so their list_version goes up.
+SELECT e.source_id FROM live_source_entries AS e WHERE e.missing_since IS NOT NULL AND e.missing_since < @before
+UNION
+SELECT c.source_id FROM live_channels AS c WHERE c.missing_since IS NOT NULL AND c.missing_since < @before
+ORDER BY 1;

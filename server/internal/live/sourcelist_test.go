@@ -572,6 +572,19 @@ func TestApplyVersionConflict(t *testing.T) {
 	if err != nil || res.Removed != 3 || res.ListVersion != v+2 {
 		t.Fatalf("apply on the new version: %+v %v", res, err)
 	}
+	// The daily purge of entries missing for 14 days raises the version of the source it touched.
+	v = preview(t, e, model.LiveListQuery{}).ListVersion
+	old := time.Now().Add(-15 * 24 * time.Hour).UnixMilli()
+	if _, err := e.db.Write.ExecContext(t.Context(), `UPDATE live_source_entries SET missing_since = ? WHERE id = 203`, old); err != nil {
+		t.Fatal(err)
+	}
+	e.s.pruneMissing(t.Context())
+	if got := sqlText(t, e, `SELECT count(*) FROM live_source_entries WHERE id = 203`); got != "0" {
+		t.Fatalf("entry 203 not purged")
+	}
+	if _, err := e.s.ApplySourceList(t.Context(), 1, model.LiveListApply{ListVersion: v}); !errors.Is(err, model.ErrLiveListChanged) {
+		t.Fatalf("apply after the purge: %v", err)
+	}
 	for id, want := range map[int64]error{3: model.ErrLiveNoSourceList, 99: model.ErrNotFound} {
 		if _, err := e.s.ApplySourceList(t.Context(), id, model.LiveListApply{}); !errors.Is(err, want) {
 			t.Errorf("source %d: %v, want %v", id, err, want)
@@ -1035,8 +1048,14 @@ func TestListStateRebuiltOnlyByListWrites(t *testing.T) {
 		name  string
 		write func() error
 	}{
-		{"own name", func() error { _, err := e.s.UpdateChannel(ctx, chs[0], model.LiveChannelInput{Name: &name}); return err }},
-		{"number", func() error { _, err := e.s.UpdateChannel(ctx, chs[0], model.LiveChannelInput{Number: &number}); return err }},
+		{"own name", func() error {
+			_, err := e.s.UpdateChannel(ctx, chs[0], model.LiveChannelInput{Name: &name})
+			return err
+		}},
+		{"number", func() error {
+			_, err := e.s.UpdateChannel(ctx, chs[0], model.LiveChannelInput{Number: &number})
+			return err
+		}},
 		{"groups of a channel", func() error {
 			_, err := e.s.UpdateChannel(ctx, chs[0], model.LiveChannelInput{GroupIDs: &[]int64{group.ID}})
 			return err

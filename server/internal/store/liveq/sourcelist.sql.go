@@ -685,6 +685,38 @@ func (q *Queries) ListLiveSourceListGroups(ctx context.Context, sourceID int64) 
 	return items, nil
 }
 
+const listLiveSourcesMissingBefore = `-- name: ListLiveSourcesMissingBefore :many
+SELECT e.source_id FROM live_source_entries AS e WHERE e.missing_since IS NOT NULL AND e.missing_since < ?1
+UNION
+SELECT c.source_id FROM live_channels AS c WHERE c.missing_since IS NOT NULL AND c.missing_since < ?1
+ORDER BY 1
+`
+
+// The sources whose entries or channels deleteMissing removes (missing since before the time; a
+// group of a source goes only with entries of it), so their list_version goes up.
+func (q *Queries) ListLiveSourcesMissingBefore(ctx context.Context, before sql.NullInt64) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveSourcesMissingBefore, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var source_id int64
+		if err := rows.Scan(&source_id); err != nil {
+			return nil, err
+		}
+		items = append(items, source_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLiveTakeOutChannels = `-- name: ListLiveTakeOutChannels :many
 SELECT c.id, c.source_id, s.name AS source_name, CAST(coalesce(c.entry_id, 0) AS INTEGER) AS entry_id,
        c.number, c.own_name, c.keep_warm, c.epg_mode, c.epg_source_id,
