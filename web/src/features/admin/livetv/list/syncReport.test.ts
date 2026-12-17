@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import i18n from '@/i18n';
 import type { LiveRemovalFacts } from '../queries';
-import { exceptions, kept, losses, remaining } from './RemovalFacts';
+import { exceptions, kept, losses, remaining } from '../RemovalFacts';
 import { reportLine, reportParts, whenText } from './syncReport';
 
 // The result of a sync and the removal facts in the mockup's words (concept 31 package 14, 20.3.4
@@ -91,10 +91,23 @@ const facts = (extra: Partial<LiveRemovalFacts> = {}): LiveRemovalFacts => ({
 describe('the removal facts', () => {
   it('names what is lost, the numbers first and the fetching last', () => {
     expect(
-      losses(t, facts({ keepWarm: 1, droppedGroups: ['Sport'], droppedGroupsCount: 1 })),
+      losses(
+        t,
+        facts({
+          keepWarm: 1,
+          favorites: 2,
+          favoriteProfiles: 1,
+          ownGroups: [{ id: 3, name: 'Abend', channels: 2 }],
+          ownGroupsCount: 2,
+          droppedGroups: ['Sport'],
+          droppedGroupsCount: 1,
+        }),
+      ),
     ).toEqual([
       '3 Nummern zwischen 104 und 109 werden frei.',
+      'Der Platz in eigenen Gruppen: 2 in «Abend» und 1 weitere Gruppe.',
       'Bereithalten für 1 Sender.',
+      'In den Favoriten: 2 Sender bei 1 Profil.',
       '1 Gruppe, die aus der Quelle entstanden ist und leer wird, fällt weg: «Sport». Eigene Gruppen bleiben, auch leer.',
       'Logos und Programmdaten holt der Server für sie nicht mehr.',
     ]);
@@ -123,6 +136,25 @@ describe('the removal facts', () => {
           ],
         }),
       ),
-    ).toEqual(['Von dieser Quelle bleibt nichts im Angebot', '12 Sender bleiben im Angebot']);
+    ).toEqual([
+      { sourceId: 1, title: 'Von dieser Quelle bleibt nichts im Angebot · Kabel' },
+      { sourceId: 2, title: '12 Sender bleiben im Angebot · Liste' },
+    ]);
+    // One source (its own channel list): the box needs no name; the first groups follow.
+    expect(
+      remaining(
+        t,
+        facts({
+          remaining: [
+            {
+              sourceId: 2,
+              sourceName: 'Liste',
+              channels: 12,
+              groups: [{ id: 7, name: 'Sport', channels: 9 }],
+            },
+          ],
+        }),
+      ),
+    ).toEqual([{ sourceId: 2, title: '12 Sender bleiben im Angebot', groups: 'Sport (9)' }]);
   });
 });

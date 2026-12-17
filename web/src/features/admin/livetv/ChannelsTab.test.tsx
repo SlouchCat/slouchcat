@@ -215,7 +215,7 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Eins auswählen' }));
     await user.click(screen.getByRole('button', { name: 'Ausschalten' }));
     const dialog = await screen.findByRole('dialog', { name: '1 Sender ausschalten?' });
-    expect(within(dialog).getByText('Eins (Nr. 1): Mia')).toBeVisible();
+    expect(within(dialog).getByText('Eins: Mia')).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: '1 Sender ausschalten' }));
     expect(await screen.findByText('1 Sender ausgeschaltet.')).toBeInTheDocument();
     expect(patches(calls)).toEqual([
@@ -568,6 +568,59 @@ describe('admin live TV «Sender» (concept 31 package 14)', () => {
       await screen.findByText(/^2 Sender aus dem Angebot genommen\. 1 Sender/),
     ).toBeInTheDocument();
     expect(patches(calls).at(-1)).toEqual({ ids: [12, 13], takeOut: true });
+  });
+
+  it('names viewers without a number and closes a refused take-out onto «Abbrechen»', async () => {
+    mockApi(
+      routes({
+        'PATCH /admin/live/channels': (call) =>
+          (call.body as LiveChannelsUpdate).dryRun
+            ? json({
+                updated: 2,
+                removal: {
+                  channels: 2,
+                  watching: [
+                    { profileName: 'Mia', channelName: 'Zwei', since: '2026-12-17T10:00:00Z' },
+                  ],
+                  watchingCount: 1,
+                  numbers: 2,
+                  numberLow: 2,
+                  numberHigh: 3,
+                  ownGroups: [],
+                  ownGroupsCount: 0,
+                  keepWarm: 0,
+                  favorites: 2,
+                  favoriteProfiles: 1,
+                  droppedGroups: [],
+                  droppedGroupsCount: 0,
+                  exceptions: [],
+                  exceptionsCount: 0,
+                  keptNames: 0,
+                  keptMappings: 0,
+                  remaining: [{ sourceId: 2, sourceName: 'Anbieter Süd', channels: 0, groups: [] }],
+                },
+              })
+            : problem(503, 'unavailable'),
+      }),
+    );
+    renderApp('/admin/tv?tab=sender');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('checkbox', { name: 'Zwei auswählen' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Zwei HD auswählen' }));
+    await user.click(screen.getByRole('button', { name: 'Aus dem Angebot nehmen …' }));
+    const dialog = await screen.findByRole('dialog', { name: '2 Sender aus dem Angebot nehmen?' });
+    // Sources repeat names: the facts name the channel, never a number looked up by its name.
+    expect(
+      await within(dialog).findByText('Mia schaut gerade «Zwei». Das Bild stoppt innert Sekunden.'),
+    ).toBeVisible();
+    expect(within(dialog).getByText('In den Favoriten: 2 Sender bei 1 Profil.')).toBeVisible();
+    await user.click(
+      within(dialog).getByRole('button', { name: '2 Sender aus dem Angebot nehmen' }),
+    );
+    const refusal = await within(dialog).findByRole('alert');
+    await user.click(within(refusal).getByRole('button', { name: 'Schliessen' }));
+    expect(within(dialog).queryByRole('alert')).toBeNull();
+    expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
   });
 
   it('numbers the chosen channels with the preview of the server', async () => {

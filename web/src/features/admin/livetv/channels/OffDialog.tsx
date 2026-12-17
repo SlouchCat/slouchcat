@@ -18,8 +18,11 @@ interface OffDialogProps {
   /** Who watches, from the dry run (at most four), and how many in all. */
   watching: readonly LiveRemovalViewer[];
   watchingCount: number;
-  /** The number of a channel by its name, where the page knows it. */
-  numberOf: (channelName: string) => number | undefined;
+  /**
+   * Not read: the dry run names a watched channel only by its name, which sources repeat, so the
+   * dialog shows no number. Kept until «Sender» (ChannelsTab) stops passing it.
+   */
+  numberOf?: (channelName: string) => number | undefined;
   sources: readonly LiveSource[];
   onClose: () => void;
   onDone: (result: LiveChannelsUpdated) => void;
@@ -34,7 +37,6 @@ export function OffDialog({
   name,
   watching,
   watchingCount,
-  numberOf,
   sources,
   onClose,
   onDone,
@@ -69,9 +71,8 @@ export function OffDialog({
         <ul className={styles.plain}>
           {watching.map((viewer) => (
             <li key={`${viewer.profileName}-${viewer.channelName}-${viewer.since}`}>
-              {t('admin.tv.channelList.offDialog.item', {
+              {t('admin.tv.channelList.offDialog.itemNoNumber', {
                 name: viewer.channelName,
-                number: numberOf(viewer.channelName) ?? '–',
                 who: viewer.profileName,
               })}
             </li>

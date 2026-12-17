@@ -7621,6 +7621,7 @@
         "newGroups_other": "{{count, number}} new groups",
         "newChannels_one": "{{count, number}} new channel",
         "newChannels_other": "{{count, number}} new channels",
+        "none": "–",
         "lastSync": "Synced {{when}}",
         "when": {
           "today": "today, {{time}}",
@@ -7822,7 +7823,8 @@
           "none": "Nothing",
           "allSaid": "\"{{name}}\": every channel, new ones join.",
           "markedSaid": "\"{{name}}\": only the marked ones; new ones no longer join.",
-          "noneSaid": "\"{{name}}\": nothing."
+          "noneSaid": "\"{{name}}\": nothing.",
+          "loading": "Reading the group's exceptions …"
         },
         "exceptions": {
           "title": "Left out ({{count, number}})",
@@ -7931,7 +7933,11 @@
         "staysMore_one": "{{list}} and {{count, number}} more group",
         "staysMore_other": "{{list}} and {{count, number}} more groups",
         "listSeparator": ", ",
-        "watchingNoNumber": "{{who}} is watching \"{{channel}}\". The picture stops within seconds."
+        "watchingNoNumber": "{{who}} is watching \"{{channel}}\". The picture stops within seconds.",
+        "favorites": "In favourites: {{channels}}.",
+        "favoritesOf": "In favourites: {{channels}} of {{profiles}}.",
+        "favoriteProfiles_one": "{{count, number}} profile",
+        "favoriteProfiles_other": "{{count, number}} profiles"
       },
       "filter": {
         "search": "Search",
@@ -8192,7 +8198,7 @@
           "titleOne": "Switch off \"{{name}}\"?",
           "titleMany": "Switch off {{count, number}} channels?",
           "body": "Someone is watching. The picture stops on these devices within seconds:",
-          "item": "{{name}} (no. {{number}}): {{who}}",
+          "itemNoNumber": "{{name}}: {{who}}",
           "restore": "Switching on restores everything.",
           "confirm_one": "Switch off {{count, number}} channel",
           "confirm_other": "Switch off {{count, number}} channels"
@@ -8430,7 +8436,7 @@
         "show": "Show these channels",
         "details": "Details",
         "hide": "Hide",
-        "hideLabel": "Hide the note \"Underway\"",
+        "hideLabel": "Hide: the note \"Underway\"",
         "jobs": "Background jobs",
         "sum": {
           "logos": "Logos {{done, number}} of {{total, number}}",

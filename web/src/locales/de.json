@@ -7621,6 +7621,7 @@
         "newGroups_other": "{{count, number}} neue Gruppen",
         "newChannels_one": "{{count, number}} neuer Sender",
         "newChannels_other": "{{count, number}} neue Sender",
+        "none": "–",
         "lastSync": "Abgleich {{when}}",
         "when": {
           "today": "heute, {{time}}",
@@ -7822,7 +7823,8 @@
           "none": "Nichts",
           "allSaid": "«{{name}}»: alle Sender, neue kommen dazu.",
           "markedSaid": "«{{name}}»: nur die markierten; neue kommen nicht mehr dazu.",
-          "noneSaid": "«{{name}}»: nichts."
+          "noneSaid": "«{{name}}»: nichts.",
+          "loading": "Die Ausnahmen der Gruppe werden gelesen …"
         },
         "exceptions": {
           "title": "Ausgenommen ({{count, number}})",
@@ -7931,7 +7933,11 @@
         "staysMore_one": "{{list}} und {{count, number}} weitere Gruppe",
         "staysMore_other": "{{list}} und {{count, number}} weitere Gruppen",
         "listSeparator": ", ",
-        "watchingNoNumber": "{{who}} schaut gerade «{{channel}}». Das Bild stoppt innert Sekunden."
+        "watchingNoNumber": "{{who}} schaut gerade «{{channel}}». Das Bild stoppt innert Sekunden.",
+        "favorites": "In den Favoriten: {{channels}}.",
+        "favoritesOf": "In den Favoriten: {{channels}} bei {{profiles}}.",
+        "favoriteProfiles_one": "{{count, number}} Profil",
+        "favoriteProfiles_other": "{{count, number}} Profilen"
       },
       "filter": {
         "search": "Suchen",
@@ -8192,7 +8198,7 @@
           "titleOne": "«{{name}}» ausschalten?",
           "titleMany": "{{count, number}} Sender ausschalten?",
           "body": "Gerade wird geschaut. Das Bild stoppt auf diesen Geräten innert Sekunden:",
-          "item": "{{name}} (Nr. {{number}}): {{who}}",
+          "itemNoNumber": "{{name}}: {{who}}",
           "restore": "Einschalten stellt alles wieder her.",
           "confirm_one": "{{count, number}} Sender ausschalten",
           "confirm_other": "{{count, number}} Sender ausschalten"
@@ -8430,7 +8436,7 @@
         "show": "Diese Sender zeigen",
         "details": "Einzelheiten",
         "hide": "Ausblenden",
-        "hideLabel": "Hinweis «Unterwegs» ausblenden",
+        "hideLabel": "Ausblenden: Hinweis «Unterwegs»",
         "jobs": "Hintergrundjobs",
         "sum": {
           "logos": "Logos {{done, number}} von {{total, number}}",
