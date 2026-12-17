@@ -328,6 +328,10 @@ test('rows and the head box of «Gruppen» stay in place while the bulk bar chan
       // 3. The head box stands above the place of the bar: it stays under the pointer.
       // (Its label, the box on the screen: the input in it is visually hidden.)
       const headBox = head.locator('xpath=ancestor::label[1]');
+      if (width === 390) {
+        // A touch target of 44 px below 600 px (QA N8).
+        expect((await headBox.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
       await scrollToY(headBox, Math.round(height * 0.4));
       before = await topOf(headBox);
       await pressBox(head);

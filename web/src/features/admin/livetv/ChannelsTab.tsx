@@ -474,15 +474,18 @@ export function ChannelsTab({ titleRef, onMessage }: ChannelsTabProps) {
           ) : (
             <>
               <div className={styles.headTools}>
-                <SelectCheck
-                  label={t('admin.tv.channelList.selectLoaded')}
-                  isSelected={allChosenLoaded}
-                  // Mixed: some chosen, but not every loaded row.
-                  isIndeterminate={!allChosenLoaded && chosen > 0}
-                  // The rows drawn while a filter change waits belong to the old filter.
-                  isDisabled={view.keeping}
-                  onChange={view.chooseLoaded}
-                />
+                {/* A 44 px target below 600 px, as the boxes of the rows (styles.touch). */}
+                <span className={styles.touch}>
+                  <SelectCheck
+                    label={t('admin.tv.channelList.selectLoaded')}
+                    isSelected={allChosenLoaded}
+                    // Mixed: some chosen, but not every loaded row.
+                    isIndeterminate={!allChosenLoaded && chosen > 0}
+                    // The rows drawn while a filter change waits belong to the old filter.
+                    isDisabled={view.keeping}
+                    onChange={view.chooseLoaded}
+                  />
+                </span>
                 {/* The box's name says the same: the screen reader hears it once. */}
                 <span aria-hidden="true">
                   <Text tone="secondary">{t('admin.tv.channelList.selectLoaded')}</Text>

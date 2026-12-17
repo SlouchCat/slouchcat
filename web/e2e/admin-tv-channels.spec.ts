@@ -534,23 +534,6 @@ test('rows and the head box stay in place while the bulk bar and the lines chang
       await expect(bar.getByText('1 ausgewählt', { exact: true })).toBeVisible();
       await expectTop(row('011'), before, `${width}: ticked row`);
 
-      // Home and Page up keep the focused row below the stuck bar, not in the gap above it.
-      const underBar = () =>
-        page.evaluate(() => {
-          const focused = document.activeElement?.closest('tr');
-          const stuck = document.querySelector('[data-bulk-bar]');
-          return focused && stuck
-            ? Math.round(focused.getBoundingClientRect().top - stuck.getBoundingClientRect().bottom)
-            : null;
-        });
-      await box('011').focus();
-      await page.keyboard.press('Home');
-      await expect(box('001')).toBeFocused();
-      await expect.poll(underBar, `${width}: Home`).toBeGreaterThanOrEqual(0);
-      await page.keyboard.press('PageDown');
-      await page.keyboard.press('PageUp');
-      await expect.poll(underBar, `${width}: Page up`).toBeGreaterThanOrEqual(0);
-
       // 2. After an action its line stands above the tabs; ticking the next row lifts the line
       // one render after the bar came, and the row stays all the same.
       await runBulk(page, bar, 'on', 'Einschalten');
@@ -578,12 +561,47 @@ test('rows and the head box stay in place while the bulk bar and the lines chang
       // 3. The head box stands above the place of the bar: it stays under the pointer.
       // (Its label, the box on the screen: the input in it is visually hidden.)
       const headBox = head.locator('xpath=ancestor::label[1]');
+      if (width === 390) {
+        // A touch target of 44 px below 600 px (QA N8).
+        expect((await headBox.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
       await scrollToY(headBox, Math.round(height * 0.4));
       before = await topOf(headBox);
       await pressBox(head);
       await expect(bar).toBeVisible();
       await expectTop(headBox, before, `${width}: head box`);
       await bar.getByRole('button', { name: 'Auswahl aufheben' }).click();
+      await expect(bar).toHaveCount(0);
+    }
+
+    // Home and Page up keep the focused row below the stuck bar, not in the gap above it (QA N2).
+    // A loop of its own: the list goes on scrolling to the row a moment (useVirtualPlaces), which
+    // would move the places the steps above measure.
+    for (const [width, height] of [
+      [1440, 900],
+      [768, 1024],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await scrollToY(row('011'), Math.round(height * 0.6));
+      await pressBox(box('011'));
+      await expect(bar).toBeVisible();
+      const underBar = () =>
+        page.evaluate(() => {
+          const focused = document.activeElement?.closest('tr');
+          const stuck = document.querySelector('[data-bulk-bar]');
+          return focused && stuck
+            ? Math.round(focused.getBoundingClientRect().top - stuck.getBoundingClientRect().bottom)
+            : null;
+        });
+      await box('011').focus();
+      await page.keyboard.press('Home');
+      await expect(box('001')).toBeFocused();
+      await expect.poll(underBar, `${width}: Home`).toBeGreaterThanOrEqual(0);
+      await page.keyboard.press('PageDown');
+      await page.keyboard.press('PageUp');
+      await expect.poll(underBar, `${width}: Page up`).toBeGreaterThanOrEqual(0);
+      await pressBox(box('011'));
       await expect(bar).toHaveCount(0);
     }
   } finally {

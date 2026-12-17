@@ -655,15 +655,18 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
         <>
           <div className={own.countRow}>
             {list.length > 0 && (
-              <SelectCheck
-                label={t('admin.tv.channelList.selection.allHits', { count: list.length })}
-                isSelected={head === true}
-                isIndeterminate={head === 'mixed'}
-                onChange={(on) => {
-                  setDropped(0);
-                  setSelection(on ? selectAllHits() : clearSelection());
-                }}
-              />
+              // A 44 px target below 600 px, as the boxes of the rows (own.selectCell).
+              <span className={own.selectCell}>
+                <SelectCheck
+                  label={t('admin.tv.channelList.selection.allHits', { count: list.length })}
+                  isSelected={head === true}
+                  isIndeterminate={head === 'mixed'}
+                  onChange={(on) => {
+                    setDropped(0);
+                    setSelection(on ? selectAllHits() : clearSelection());
+                  }}
+                />
+              </span>
             )}
             <p className={own.count} aria-live="polite">
               <strong>{t('admin.tv.groupList.count', { count: list.length })}</strong>
