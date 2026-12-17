@@ -806,17 +806,34 @@ type LiveService interface {
 	// RefreshSource syncs a list or a login by hand; model.ErrNotFound,
 	// *model.LiveProbeError (not_syncable answers 409) (package 3, Xtream 5).
 	RefreshSource(ctx context.Context, sourceID int64, force bool) (model.LiveSyncResult, error)
-	// ListAdminChannels lists every channel by number, then id, narrowed by filter (package 3,
-	// search and filter 8).
-	ListAdminChannels(ctx context.Context, filter model.LiveAdminChannelFilter) ([]model.LiveAdminChannel, error)
+	// SearchAdminChannels answers a page of the channels narrowed by a filter, with the counts per
+	// filter value on the first page; *model.ValidationError (package 14.4).
+	SearchAdminChannels(ctx context.Context, in model.LiveAdminChannelQuery) (model.LiveAdminChannelPage, error)
 	// UpdateChannel changes the set fields; model.ErrNotFound (also an unknown group),
 	// *model.ValidationError, *model.LiveFieldError (number_taken, keep_warm_exceeds_slots)
 	// (package 3, groups 10).
 	UpdateChannel(ctx context.Context, channelID int64, in model.LiveChannelInput) (model.LiveAdminChannel, error)
-	// UpdateChannels switches several channels, puts them into a group or takes them out of one and
-	// returns how many changed; unknown ids are skipped; model.ErrNotFound for an unknown group,
-	// *model.LiveFieldError (keep_warm_exceeds_slots) (package 3, groups 10).
-	UpdateChannels(ctx context.Context, in model.LiveChannelsInput) (int, error)
+	// UpdateChannels makes one change for several channels (ids or a selection), or with DryRun
+	// plans it; unknown ids are skipped; model.ErrNotFound for an unknown group,
+	// *model.ValidationError, *model.LiveFieldError (keep_warm_exceeds_slots, too_many_groups)
+	// (package 3, groups 10, bulk 14.4).
+	UpdateChannels(ctx context.Context, in model.LiveChannelsInput) (model.LiveChannelsResult, error)
+	// UpdateGroups, MoveGroup and DeleteGroups change groups in bulk (package 14.4):
+	// model.ErrNotFound (MoveGroup), *model.ValidationError (ids, position).
+	UpdateGroups(ctx context.Context, ids []int64, hidden bool) (int, error)
+	MoveGroup(ctx context.Context, groupID int64, position int) error
+	DeleteGroups(ctx context.Context, ids []int64, dryRun bool) (model.LiveGroupsDeleted, error)
+	// ListSourceGroups, PreviewSourceList, ApplySourceList and MarkSourceEntriesSeen work on the
+	// channel list of a list or a login (package 14.3): model.ErrNotFound, model.ErrLiveNoSourceList,
+	// model.ErrLiveListChanged (apply), *model.ValidationError.
+	ListSourceGroups(ctx context.Context, sourceID int64, in model.LiveListGroupQuery) (model.LiveListGroupPage, error)
+	PreviewSourceList(ctx context.Context, sourceID int64, in model.LiveListQuery) (model.LiveListPage, error)
+	ApplySourceList(ctx context.Context, sourceID int64, in model.LiveListApply) (model.LiveListApplied, error)
+	MarkSourceEntriesSeen(ctx context.Context, sourceID int64, in model.LiveSeenInput) (int, error)
+	// DismissSyncReport closes the report of the last sync; model.ErrNotFound (package 14.4).
+	DismissSyncReport(ctx context.Context, sourceID int64) error
+	// Underway reports what is still prepared for new channels (package 14.3).
+	Underway(ctx context.Context) (model.LiveUnderway, error)
 	// ListGroups, CreateGroup, UpdateGroup, DeleteGroup and SetGroupOrder manage the channel groups
 	// (package 10; UpdateGroup renames or hides, package 12): model.ErrNotFound for an unknown group,
 	// *model.ValidationError (name, groupIds), *model.LiveFieldError (name taken, too_many_groups).
