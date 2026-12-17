@@ -677,7 +677,11 @@ test.describe('«Gruppen» with the bulk bar at the bottom', () => {
       // By pointer the focus goes back to the acted row; by keyboard to where Tab came from on the
       // way to «Schliessen» («Sender ordnen»), visibly.
       if (by === 'pointer') await expectRowInBand(page, 'the focus after «Schliessen»');
-      else await expectVisibleFocus(page);
+      else {
+        // The element Tab came from on the way to «Schliessen» (refocusAfterClose's `back`).
+        await expect(page.getByRole('button', { name: /^Sender ordnen(?!:)/ })).toBeFocused();
+        await expectVisibleFocus(page);
+      }
     } finally {
       await removeSources(owner);
     }
