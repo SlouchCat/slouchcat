@@ -129,6 +129,21 @@ func (e *env) createList(name, address string, in model.LiveSourceInput) model.L
 	return src
 }
 
+// TestListTakeAllNumbersFromList: «Alles übernehmen» at creation numbers the channels by tvg-chno of
+// the list, the others behind the last number in the order of the list.
+func TestListTakeAllNumbersFromList(t *testing.T) {
+	e := newEnv(t, false)
+	e.start()
+	e.answer().set(listAddress, tvList)
+	src := e.createList("Anbieter", listAddress, model.LiveSourceInput{})
+	if src.ChannelCount != 5 {
+		t.Fatalf("source %+v", src)
+	}
+	if got := e.text(`SELECT group_concat(name || '=' || number, ',') FROM (SELECT * FROM live_channels ORDER BY id)`); got != "Alpen 1=1,Alpen zwei=2,XKT=20,Atelier=21,Pay=22" {
+		t.Fatalf("numbers %s", got)
+	}
+}
+
 // TestListFromAddress is K31-F-02: an address that answers with a list becomes a list source with
 // its channels: numbers from the list, else behind the last one; groups; a disabled group is not
 // chosen and its entries stay in the channel list only (20.3.4); an entry with DRM comes in off and
