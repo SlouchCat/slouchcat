@@ -7681,7 +7681,8 @@
           "chooseHelp": "Danach öffnet sich die Senderliste der Quelle. Bis du übernimmst, kommt nichts ins Angebot.",
           "presetBig": "Ab {{threshold, number}} Sendern ist «Auswählen …» vorgewählt.",
           "presetSmall": "Unter {{threshold, number}} Sendern ist «Alles übernehmen» vorgewählt.",
-          "unknownCount": "Wie viele Sender es sind, zeigt sich erst danach."
+          "unknownCount": "Wie viele Sender es sind, zeigt sich erst danach; darum ist «Auswählen …» vorgewählt.",
+          "missing": "Wähle «Alles übernehmen» oder «Auswählen …»."
         },
         "addAndChoose": "Hinzufügen und auswählen",
         "nameHelp": "So heisst die Quelle in der Verwaltung.",
@@ -7808,7 +7809,8 @@
           },
           "emptyFiltered": "Kein Sender passt zu Suche und Filtern.",
           "emptyGroup": "In dieser Gruppe ist kein Sender.",
-          "pendingSaid": "Gezeigt werden nur Gruppen und Sender mit Änderungen. Der Filter «Entwurf» steht bei den Chips."
+          "pendingSaid": "Gezeigt werden nur Gruppen und Sender mit Änderungen. Der Filter «Entwurf» steht bei den Chips.",
+          "facts": "Logo: {{logo}} · Programmkennung: {{epg}}"
         },
         "mode": {
           "legend": "Was aus dieser Gruppe ins Angebot kommt",
@@ -8407,6 +8409,9 @@
           "showAll": "Alle {{count, number}} mit Vorschlag in «Sender» zeigen",
           "confirmLabel": "Bestätigen: Vorschlag für {{channel}}",
           "otherLabel": "Anderer Vorschlag für {{channel}}"
+        },
+        "unmapped": {
+          "showAll": "Alle {{count, number}} ohne Programmdaten in «Sender» zeigen"
         }
       },
       "underway": {

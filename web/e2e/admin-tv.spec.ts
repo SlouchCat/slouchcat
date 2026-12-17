@@ -15,7 +15,7 @@ import { E2E_LIST, removeSources } from './livetv';
 // the dialog on its name; an address under the reserved name `.example` is checked by itself and
 // its sentence names the class «Nicht erreichbar»; Escape closes the dialog onto its button. A
 // list file goes up by the file chooser; the form asks «Alles übernehmen» or «Auswählen …» (a file
-// has no count, so nothing is preselected), and «Alles übernehmen» ends in the step «ist
+// has no count, so «Auswählen …» is preselected), and «Alles übernehmen» ends in the step «ist
 // hinzugefügt» with «Ersten Sender abspielen» focused (package 14.5); «Neue Datei» with a much shorter
 // list is refused by the protection rule until «Trotzdem übernehmen»; «Bearbeiten» and «Entfernen»
 // of the row by keyboard; the browser's Back leaves for the page before; visible focus, no focus
@@ -111,16 +111,17 @@ test('add a list by file, sync it and remove it by keyboard; an address names it
     await expect(dialog.getByText(/^e2e-liste\.m3u \(\d+ kB\): /)).toBeVisible();
     await expect(address).toHaveCount(0);
     await expectFocusOn(page, dialog.getByRole('button', { name: 'Andere Datei wählen …' }));
-    // A file has no count before it goes up: «Hinzufügen» first asks what comes in.
-    const add2 = dialog.getByRole('button', { name: 'Hinzufügen' });
-    await tabTo(page, add2, 8);
-    await page.keyboard.press('Enter');
-    await expect(dialog.getByText('Pflichtfeld.')).toBeVisible();
-    // The focus goes to the choice, one Tab stop; Space takes «Alles übernehmen».
+    // A file has no count before it goes up: «Auswählen …» is preselected, so a hasty Enter
+    // never takes a big list whole. The choice is one Tab stop; ↑ takes «Alles übernehmen».
+    const choose = dialog.getByRole('radio', { name: /^Auswählen …/ });
+    await expect(choose).toBeChecked();
+    await expect(dialog.getByRole('button', { name: 'Hinzufügen und auswählen' })).toBeVisible();
+    await tabTo(page, choose, 8);
+    await page.keyboard.press('ArrowUp');
     const takeAll = dialog.getByRole('radio', { name: /^Alles übernehmen/ });
-    await expectFocusOn(page, takeAll);
-    await page.keyboard.press('Space');
     await expect(takeAll).toBeChecked();
+    await expectFocusOn(page, takeAll);
+    const add2 = dialog.getByRole('button', { name: 'Hinzufügen' });
     await tabTo(page, add2, 8);
     await page.keyboard.press('Enter');
     // The step «ist hinzugefügt»: what is in the offer, and the first channel one Enter away.
@@ -419,10 +420,13 @@ test('an Xtream login from an address and from its three fields, the password wr
     await expect(address).toHaveValue('');
     await expectFocusOn(page, dialog.getByRole('button', { name: 'Datei wählen …' }));
     expect(await leaks(page, SECRET)).toBe(false);
-    // A login has no count before «Hinzufügen»: the reader chooses what comes in (package 14.5).
+    // A login has no count before «Hinzufügen»: «Auswählen …» is preselected (package 14.5);
+    // ↑ in the choice takes «Alles übernehmen».
+    const choose = dialog.getByRole('radio', { name: /^Auswählen …/ });
+    await expect(choose).toBeChecked();
+    await tabTo(page, choose, 10);
+    await page.keyboard.press('ArrowUp');
     const takeAll = dialog.getByRole('radio', { name: /^Alles übernehmen/ });
-    await tabTo(page, takeAll, 10);
-    await page.keyboard.press('Space');
     await expect(takeAll).toBeChecked();
 
     // «Hinzufügen» sends the address with asXtream; the server cannot reach the panel.

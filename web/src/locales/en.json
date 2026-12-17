@@ -7681,7 +7681,8 @@
           "chooseHelp": "The source's channel list opens next. Nothing joins the offer until you apply.",
           "presetBig": "From {{threshold, number}} channels on, \"Choose …\" is preselected.",
           "presetSmall": "Below {{threshold, number}} channels, \"Take everything\" is preselected.",
-          "unknownCount": "How many channels there are shows only afterwards."
+          "unknownCount": "How many channels there are shows only afterwards, so \"Choose …\" is preselected.",
+          "missing": "Choose \"Take everything\" or \"Choose …\"."
         },
         "addAndChoose": "Add and choose",
         "nameHelp": "The source's name in the administration.",
@@ -7808,7 +7809,8 @@
           },
           "emptyFiltered": "No channel matches the search and filters.",
           "emptyGroup": "This group has no channels.",
-          "pendingSaid": "Only groups and channels with changes are shown. The filter \"Draft\" is among the chips."
+          "pendingSaid": "Only groups and channels with changes are shown. The filter \"Draft\" is among the chips.",
+          "facts": "Logo: {{logo}} · Programme ID: {{epg}}"
         },
         "mode": {
           "legend": "What joins the offer from this group",
@@ -8407,6 +8409,9 @@
           "showAll": "Show all {{count, number}} with a suggestion in \"Channels\"",
           "confirmLabel": "Confirm: suggestion for {{channel}}",
           "otherLabel": "Another suggestion for {{channel}}"
+        },
+        "unmapped": {
+          "showAll": "Show all {{count, number}} without programme data in \"Channels\""
         }
       },
       "underway": {
