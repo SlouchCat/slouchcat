@@ -111,9 +111,9 @@ describe('arranging channels in groups (concept 31 package 12)', () => {
     const { router } = renderApp('/admin/tv?tab=gruppen');
     const user = userEvent.setup();
     const table = await screen.findByRole('table', { name: 'Gruppen' });
-    const tile = screen.getByRole('button', { name: /^Sender ordnen/ });
+    const tile = screen.getByRole('button', { name: /^Sender ordnen(?!:)/ });
     expect(tile).toHaveAttribute('aria-expanded', 'false');
-    await user.click(within(table).getByRole('button', { name: 'Sender von Schweiz ordnen' }));
+    await user.click(within(table).getByRole('button', { name: 'Sender ordnen: Schweiz' }));
     await waitFor(() =>
       expect(router.state.location.search).toMatchObject({ links: 4, rechts: 'alle' }),
     );
@@ -266,5 +266,34 @@ describe('arranging channels in groups (concept 31 package 12)', () => {
     // The column is loaded again and keeps the order of the server.
     await waitFor(() => expect(loads()).toBeGreaterThan(before));
     expect(rows('Sender in Schweiz')).toEqual(['RTS 1', 'SRF 1', 'SRF zwei']);
+  });
+
+  it('reads «Alle Sender» a page at a time with its own search, never the whole offer', async () => {
+    const offer = Array.from({ length: 130 }, (_, index) =>
+      channel(100 + index, `Kanal ${index + 1}`, index + 1),
+    );
+    const { routes } = server({
+      'POST /admin/live/channels/search': (call) => {
+        const body = call.body as { offset: number; limit: number; filter?: { q?: string } };
+        const hits = offer.filter((entry) => entry.name.includes(body.filter?.q ?? ''));
+        return json({
+          total: offer.length,
+          matching: hits.length,
+          channels: hits.slice(body.offset, body.offset + body.limit),
+        });
+      },
+    });
+    const { calls } = mockApi(routes);
+    renderApp('/admin/tv?tab=gruppen&links=4&rechts=alle');
+    const user = userEvent.setup();
+    await screen.findByRole('grid', { name: 'Alle Sender' });
+    await waitFor(() => expect(rows('Alle Sender')).toHaveLength(100));
+    const searches = () => calls.filter((call) => call.path === SEARCH).map((call) => call.body);
+    expect(searches()).toEqual([{ offset: 0, limit: 100 }]);
+    expect(screen.getByText('100 von 130')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Weitere 30 laden' }));
+    await waitFor(() => expect(rows('Alle Sender')).toHaveLength(130));
+    expect(screen.getByText('Alle 130 geladen.')).toBeVisible();
+    expect(searches().at(-1)).toEqual({ offset: 100, limit: 100 });
   });
 });

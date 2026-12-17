@@ -67,9 +67,8 @@ const routes = (extra: Routes = {}): Routes => ({
   ...signedIn,
   'GET /admin/live/sources': () => json({ sources: [] }),
   'GET /admin/live/epg': () => json(overview),
-  // `filter=no_guide`: the channel with a suggestion is among them as well.
-  'POST /admin/live/channels/search': () =>
-    searchPage([adminChannel(21, 'Eins', 1), adminChannel(22, 'Zwei', 2)]),
+  // `guide: ['none']`: the channel with a suggestion is not among them.
+  'POST /admin/live/channels/search': () => searchPage([adminChannel(22, 'Zwei', 2)]),
   'GET /admin/live/epg/channels': () =>
     json({
       channels: [
@@ -114,7 +113,7 @@ describe('admin live TV programme data', () => {
     renderApp('/admin/tv?tab=programmdaten');
     const user = userEvent.setup();
     const table = await screen.findByRole('table', { name: 'Programmquellen' });
-    await user.click(within(table).getByRole('button', { name: 'Programm aktualisieren' }));
+    await user.click(within(table).getByRole('button', { name: 'Programm nochmals laden' }));
     await waitFor(() =>
       expect(
         calls
@@ -122,13 +121,9 @@ describe('admin live TV programme data', () => {
           .map((call) => call.path),
       ).toEqual(['/admin/live/epg/sources/9/refresh']),
     );
-    expect(
-      await screen.findByText(
-        'Programm wird geladen. Der neue Stand erscheint hier, sobald der Abruf fertig ist.',
-      ),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('«Programm» wird geladen.')).toBeInTheDocument();
     // The button for every source stays.
-    expect(screen.getByRole('button', { name: 'Jetzt aktualisieren' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Alle laden' })).toBeEnabled();
   });
 
   it('names a load of one source refused because the source is gone', async () => {
@@ -143,11 +138,14 @@ describe('admin live TV programme data', () => {
     renderApp('/admin/tv?tab=programmdaten');
     const user = userEvent.setup();
     const table = await screen.findByRole('table', { name: 'Programmquellen' });
-    await user.click(within(table).getByRole('button', { name: 'Programm aktualisieren' }));
-    // The tab's notice of a failure, as for «Jetzt aktualisieren», with what it means here.
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    await user.click(within(table).getByRole('button', { name: 'Programm nochmals laden' }));
+    // The notice stands in the row of the source until it is closed.
+    const alert = await within(table).findByRole('alert');
+    expect(alert).toHaveTextContent(
       '«Programm» gibt es als Programmquelle nicht mehr. Die Liste zeigt den aktuellen Stand.',
     );
+    await user.click(within(alert).getByRole('button', { name: 'Schliessen' }));
+    expect(within(table).queryByRole('alert')).toBeNull();
   });
 
   it('shows a waiting or running load in its row and takes no press meanwhile', async () => {
@@ -157,7 +155,8 @@ describe('admin live TV programme data', () => {
     const table = await screen.findByRole('table', { name: 'Programmquellen' });
     const row = within(table).getByRole('row', { name: /Programm/ });
     expect(row).toHaveTextContent('Wird geladen');
-    const button = within(row).getByRole('button', { name: 'Programm aktualisieren' });
+    expect(row).toHaveTextContent('Lädt …');
+    const button = within(row).getByRole('button', { name: 'Programm nochmals laden' });
     expect(button).toHaveAttribute('aria-disabled', 'true');
     await user.click(button);
     expect(calls.filter((call) => call.method === 'POST' && call.path !== SEARCH)).toEqual([]);
@@ -179,15 +178,13 @@ describe('admin live TV programme data', () => {
     renderApp('/admin/tv?tab=programmdaten');
     const table = await screen.findByRole('table', { name: 'Programmquellen' });
     expect(within(table).getByRole('row', { name: /Programm/ })).toHaveTextContent('Wartet');
-    const channelsBefore = asked('/admin/live/channels/search', 'POST');
+    const groupsBefore = asked('/admin/live/sources');
     // The next answer has no load: the row says nothing more, and the page is asked again.
     await act(() => vi.advanceTimersByTimeAsync(5_000));
     await waitFor(() =>
       expect(within(table).getByRole('row', { name: /Programm/ })).not.toHaveTextContent('Wartet'),
     );
-    await waitFor(() =>
-      expect(asked('/admin/live/channels/search', 'POST')).toBeGreaterThan(channelsBefore),
-    );
+    await waitFor(() => expect(asked('/admin/live/sources')).toBeGreaterThan(groupsBefore));
     const epgAsked = asked('/admin/live/epg');
     await act(() => vi.advanceTimersByTimeAsync(20_000));
     expect(asked('/admin/live/epg')).toBe(epgAsked);
@@ -206,10 +203,11 @@ describe('admin live TV programme data', () => {
     const { calls, fetchMock } = mockApi(routes());
     renderApp('/admin/tv?tab=programmdaten');
     const user = userEvent.setup();
-    // «Anderer …» with a single candidate as well.
+    // «Anderer …» with a single candidate as well, in the band of the suggestions.
     await user.click(
-      await screen.findByRole('button', { name: 'Anderen Vorschlag für Eins wählen' }),
+      await screen.findByRole('button', { name: /^Vorschläge und veraltete Zuordnungen/ }),
     );
+    await user.click(await screen.findByRole('button', { name: 'Anderer Vorschlag für Eins' }));
     const dialog = await screen.findByRole('dialog', { name: 'Programmdaten für Eins' });
     expect(within(dialog).getAllByRole('radio')).toHaveLength(1);
     const field = within(dialog).getByRole('textbox', { name: /^Kanal suchen/ });
@@ -239,6 +237,7 @@ describe('admin live TV programme data', () => {
     const { calls } = mockApi(routes());
     renderApp('/admin/tv?tab=programmdaten');
     const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^Ohne Programmdaten/ }));
     const table = await screen.findByRole('table', { name: 'Ohne Programmdaten' });
     // The channel with a suggestion stands in the work list only.
     expect(
@@ -255,5 +254,89 @@ describe('admin live TV programme data', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Übernehmen' }));
     expect(await screen.findByText('Zwei bekommt die Programmdaten von Kanal Zwei.')).toBeVisible();
     expect(calls.find((call) => call.method === 'PUT')?.path).toBe('/admin/live/channels/22/epg');
+  });
+
+  it('counts from the server in tiles that lead into «Sender» with their filter', async () => {
+    const { calls } = mockApi(
+      routes({
+        'GET /admin/live/epg': () =>
+          json({
+            ...overview,
+            counts: { ...overview.counts, automatic: 5, byId: 3, byName: 2, manual: 1, stale: 4 },
+          }),
+      }),
+    );
+    renderApp('/admin/tv?tab=programmdaten');
+    const mapped = await screen.findByRole('link', {
+      name: 'Zugeordnet: 6 Sender (3 aus Kennung · 2 aus Namen · 1 von Hand). In «Sender» zeigen',
+    });
+    expect(mapped).toHaveAttribute('href', '/admin/tv?tab=sender&epg=byId,byName,manual');
+    expect(
+      screen.getByRole('link', {
+        name: 'Veraltet: 4 Sender (Zuordnung passt nicht mehr). In «Sender» zeigen',
+      }),
+    ).toHaveAttribute('href', '/admin/tv?tab=sender&epg=stale');
+    expect(
+      screen.getByRole('link', { name: 'Keine: 2 Sender. In «Sender» zeigen' }),
+    ).toHaveAttribute('href', '/admin/tv?tab=sender&epg=none');
+    expect(screen.getByText('5 offen')).toBeVisible();
+    // The page reads no channel list while its bands are closed.
+    expect(calls.some((call) => call.path === SEARCH)).toBe(false);
+  });
+
+  it('shows the percentage of a running load when its size is known', async () => {
+    mockApi(
+      routes({
+        'GET /admin/live/epg': () =>
+          json({
+            ...overview,
+            sources: [{ ...overview.sources[0]!, load: 'running', progress: 0.42 }],
+          }),
+      }),
+    );
+    renderApp('/admin/tv?tab=programmdaten');
+    const table = await screen.findByRole('table', { name: 'Programmquellen' });
+    expect(within(table).getByRole('progressbar', { name: 'Wird geladen, 42 %' })).toBeVisible();
+  });
+
+  it('loads all sources one after the other and names a refusal until closed', async () => {
+    let tries = 0;
+    const { calls } = mockApi(
+      routes({
+        'POST /admin/live/epg/refresh': () => {
+          tries += 1;
+          return tries === 1 ? problem(500, 'internal') : new Response(null, { status: 202 });
+        },
+      }),
+    );
+    renderApp('/admin/tv?tab=programmdaten');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Alle laden' }));
+    const alert = await screen.findByRole('alert');
+    await user.click(within(alert).getByRole('button', { name: 'Schliessen' }));
+    await user.click(screen.getByRole('button', { name: 'Alle laden' }));
+    expect(
+      await screen.findByText('Alle Programmquellen werden nacheinander geladen.'),
+    ).toBeInTheDocument();
+    expect(calls.filter((call) => call.path === '/admin/live/epg/refresh')).toHaveLength(2);
+  });
+
+  it('confirms a suggestion', async () => {
+    const { calls } = mockApi(routes());
+    renderApp('/admin/tv?tab=programmdaten');
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', { name: /^Vorschläge und veraltete Zuordnungen/ }),
+    );
+    expect(screen.getByText('Vorschlag: Kanal Eins')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Bestätigen: Vorschlag für Eins' }));
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'PUT')).toEqual(
+        expect.objectContaining({
+          path: '/admin/live/channels/21/epg',
+          body: { epgSourceId: 9, epgChannelId: 'eins.tv' },
+        }),
+      ),
+    );
   });
 });

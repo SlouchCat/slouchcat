@@ -1,0 +1,28 @@
+/* «Programmdaten» (concept 31 package 14, mockup «Programmdaten»): the state of a programme source
+   with its bar while it loads, and a refusal below it. */
+
+.stateCell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  min-width: 0;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+}
+
+.link {
+  align-self: flex-start;
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-medium);
+}
+
+/* The least width of the table of programme sources: it scrolls in its frame on a phone. */
+.sourcesTable {
+  display: contents;
+
+  --sc-table-fixed-min-width: 48rem;
+}

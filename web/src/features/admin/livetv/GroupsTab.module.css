@@ -1,0 +1,85 @@
+/* «Gruppen» for hundreds of groups (concept 31 package 14, mockup «Gruppen»): the filters in one
+   row that wraps, the count with the box for every hit, and the rows with their place, name and
+   origin. */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--sc-space-3) var(--sc-space-4);
+}
+
+.search {
+  flex: 1 1 16rem;
+  min-width: min(100%, 14rem);
+}
+
+.countRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2) var(--sc-space-4);
+}
+
+.count {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+}
+
+.count strong {
+  color: var(--sc-color-text-primary);
+  font-size: var(--sc-font-size-lg);
+}
+
+.hint {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.selectCell,
+.arrows {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-1);
+}
+
+/* The four buttons of a row stay on one line (mockup); the table scrolls in its frame instead. */
+.rowActions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: var(--sc-space-1);
+  white-space: nowrap;
+}
+
+/* The name, the origin below it and a refusal of the row below that. */
+.name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.position {
+  flex: none;
+  min-width: 3ch;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.origin {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-regular);
+}
+
+/* On a phone the box of a row is a touch target (NOTIZEN: 44 px below 600 px). */
+@media (width < 600px) {
+  .selectCell > label {
+    justify-content: center;
+    min-width: var(--sc-size-control-height);
+    min-height: var(--sc-size-control-height);
+  }
+}
