@@ -139,6 +139,29 @@ export const SelectionLifted: Story = {
   ),
 };
 
+/**
+ * A message while rows stay chosen (round 5b): it stands above the bar as a line of the dock, in
+ * the look of the quiet line, with «Schliessen»; the bar keeps its place at the bottom.
+ */
+export const ResultAboveBar: Story = {
+  args: {
+    countLabel: `${nf.format(3)} ausgewählt`,
+    selectAll: undefined,
+  },
+  render: (args) => (
+    <ScrolledList>
+      <BulkDock
+        note="1 Sender in E2E Sport aufgenommen."
+        noteKey={1}
+        closeLabel="Schliessen"
+        onCloseNote={() => undefined}
+      >
+        <BulkBar {...args} />
+      </BulkDock>
+    </ScrolledList>
+  ),
+};
+
 /** The focus ring on the first action. */
 export const Focused: Story = { tags: ['press:Tab+Tab+Tab'] };
 

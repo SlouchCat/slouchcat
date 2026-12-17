@@ -18,7 +18,9 @@ import {
   groupIdOf,
   inWindow,
   expectRowInBand,
+  expectResultAtBottom,
   focusedRowBand,
+  measurePlace,
   pointAt,
   pressBox,
   pressInBand,
@@ -559,11 +561,75 @@ test.describe('«Gruppen» with the bulk bar at the bottom', () => {
     await actDeep(page, owner, 1440, 900, 'keyboard');
   });
 
+  // A selection of groups stands, the work goes on in «Sender ordnen» below the list, no group
+  // row in the window: the columns' message is not lost behind the bar, it stands above it; the
+  // pressed button and the page stay as it comes; «Schliessen» by keyboard gives the focus back
+  // in the columns, visibly, and the page does not jump to the search at the top (review 5,
+  // round 5b A and D).
+  test('a message of «Sender ordnen» stands above the bar, and «Schliessen» keeps the place @keyboard', async ({
+    page,
+    owner,
+  }) => {
+    try {
+      // Narrow, the columns stand one above the other: the left one has room below it, so its
+      // buttons can stand in the middle of the window (at the end of the page the line coming
+      // over the focused button would bring it up above the stack, WCAG 2.4.11, as built).
+      const { box, bar, table } = await openGroups(page, owner, 390, 844);
+      const source = (await e2eGroups(owner)).find(
+        (group) => group.channelCount >= 2 && !group.name.startsWith('E2E Gruppe 0'),
+      )!;
+      await page.goto(`/admin/tv?tab=gruppen&links=${source.id}&rechts=alle`);
+      await pressBox(box('01'));
+      await expect(bar).toBeVisible();
+      const column = page.getByRole('region', { name: `Sender in ${source.name}`, exact: true });
+      const grid = column.getByRole('grid');
+      await expect(grid.getByRole('row').first()).toBeVisible();
+      await scrollToY(column, 120);
+      await settle(page);
+      const groupRowsInWindow = () =>
+        table.evaluate((node) => {
+          const rows = [...node.querySelectorAll('tbody tr')];
+          return rows.filter((row) => {
+            const place = row.getBoundingClientRect();
+            return place.bottom > 64 && place.top < window.innerHeight;
+          }).length;
+        });
+      await pointAt(page, grid.getByRole('row').first().getByRole('checkbox'));
+      const add = column.getByRole('button', { name: 'Nach unten' });
+      await scrollToY(add, 300);
+      await settle(page);
+      expect(await groupRowsInWindow(), 'no group row stands in the window').toBe(0);
+      const measured = await measurePlace(page, add);
+      await pointAt(page, add);
+      const status = page.locator('[data-bulk-dock] > div > div > p[role="status"]');
+      await expect(status).toHaveText(/^Die Reihenfolge von .+ ist gespeichert\.$/);
+      const said = (await status.textContent()) ?? '';
+      // Above the bar, which stays.
+      await expect(bar).toBeVisible();
+      const line = (await status.boundingBox())!;
+      expect(line.y + line.height).toBeLessThanOrEqual((await bar.boundingBox())!.y);
+      await expectResultAtBottom(page, said, add, measured, {
+        reach: (button: Locator) => tabTo(page, button, 30),
+        press: () => page.keyboard.press('Enter'),
+      });
+      expect(await groupRowsInWindow(), 'the page did not jump to the list').toBe(0);
+      await expectVisibleFocus(page);
+      expect(
+        await page.evaluate(() => Boolean(document.activeElement?.closest('section'))),
+        'the focus is back in the columns',
+      ).toBe(true);
+      await expect(bar).toBeVisible();
+    } finally {
+      await removeSources(owner);
+    }
+  });
+
   /**
    * «Einblenden» on rows 20 and 21 with row 20 at 40 % of the window. The page does not jump: the
-   * acted row moves by exactly what the tab list moves, the status line of the page coming above
-   * the tabs (not built, put to Marco), nothing else (review 4, L-7). Measured just before the
-   * action: by keyboard the way to the bar passes «Sender ordnen», whose focus scrolls the page.
+   * message stands at the bottom, in the bar's place (Marco's decision of 17 December 2026), and
+   * the acted row keeps its place on the screen and the page its scroll, as the message comes and
+   * as «Schliessen» takes it away (review 4, L-7). Measured just before the action: by keyboard
+   * the way to the bar passes «Sender ordnen», whose focus scrolls the page.
    */
   async function actDeep(
     page: Page,
@@ -587,12 +653,9 @@ test.describe('«Gruppen» with the bulk bar at the bottom', () => {
       }
       await expect(bar).toBeVisible();
       const place = await row('20').getAttribute('data-place');
-      const tabs = page.getByRole('tablist').first();
       const show = bar.getByRole('button', { name: 'Einblenden', exact: true });
       if (by === 'keyboard') await tabTo(page, show, 30);
-      const top = await topOf(row('20'));
-      const tabsTop = await topOf(tabs);
-      const scrollTop = await scrollYOf(page);
+      const measured = await measurePlace(page, row('20'));
       const inView = await inWindow(row('20'));
       if (by === 'keyboard') {
         await page.keyboard.press('Enter');
@@ -601,28 +664,20 @@ test.describe('«Gruppen» with the bulk bar at the bottom', () => {
         await bar.getByRole('combobox', { name: 'Aktion' }).selectOption('show');
         await pointAt(page, bar.getByRole('button', { name: 'Ausführen' }));
       }
-      await expect(page.getByText(/^2 Gruppen eingeblendet\.$/)).toBeVisible();
       await expect(bar).toHaveCount(0);
       if (inView) await expect.poll(async () => (await focusedRowBand(page))?.place).toBe(place);
-      await settle(page);
-      // In the document the row moves as the tabs do (the line above them, nothing else), and the
-      // page scrolls not at all, or by that line when the browser anchors the rows.
-      const scrolled = (await scrollYOf(page)) - scrollTop;
-      const line = (await topOf(tabs)) - tabsTop + scrolled;
-      expect
-        .soft(
-          Math.abs((await topOf(row('20'))) - top + scrolled - line),
-          'the acted row moves as the tabs do (rounding: 1 px)',
-        )
-        .toBeLessThanOrEqual(1);
-      expect
-        .soft(
-          [0, line].some((value) => Math.abs(scrolled - value) <= 1),
-          `the page stays: scrolled ${scrolled}, line ${line}`,
-        )
-        .toBe(true);
       await expectRowInBand(page, 'the focus after the action');
       if (by === 'keyboard') await expectVisibleFocus(page);
+      // The line stands at the bottom; the row and the page stay, as it comes and as it goes.
+      await expectResultAtBottom(page, /^2 Gruppen eingeblendet\.$/, row('20'), measured, {
+        ...(by === 'keyboard' ? { reach: (button: Locator) => tabTo(page, button, 30) } : {}),
+        press: (button: Locator) =>
+          by === 'keyboard' ? page.keyboard.press('Enter') : pointAt(page, button),
+      });
+      // By pointer the focus goes back to the acted row; by keyboard to where Tab came from on the
+      // way to «Schliessen» («Sender ordnen»), visibly.
+      if (by === 'pointer') await expectRowInBand(page, 'the focus after «Schliessen»');
+      else await expectVisibleFocus(page);
     } finally {
       await removeSources(owner);
     }

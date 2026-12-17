@@ -81,7 +81,12 @@ function LiveTvContent() {
       <Tabs
         label={t('admin.tv.tabs.label')}
         selectedKey={tab}
-        onSelectionChange={selectTab}
+        onSelectionChange={(key) => {
+          // «Sender» and «Gruppen» say what was done at the bottom, in the bar's place; a line of
+          // another tab would stand stale above their tabs (nothing there replaces it any more).
+          if (key === 'sender' || key === 'gruppen') setMessage(null);
+          selectTab(key);
+        }}
         tabs={[
           {
             id: 'uebersicht',
@@ -102,12 +107,12 @@ function LiveTvContent() {
           {
             id: 'sender',
             label: t('admin.tv.tabs.channels'),
-            content: <ChannelsTab titleRef={titleRef} onMessage={setMessage} />,
+            content: <ChannelsTab titleRef={titleRef} />,
           },
           {
             id: 'gruppen',
             label: t('admin.tv.tabs.groups'),
-            content: <GroupsTab titleRef={titleRef} onMessage={setMessage} />,
+            content: <GroupsTab titleRef={titleRef} />,
           },
           {
             id: 'programmdaten',

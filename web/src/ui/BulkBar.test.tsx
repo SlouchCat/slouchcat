@@ -348,4 +348,44 @@ describe('BulkDock', () => {
     await user.click(screen.getByRole('button', { name: 'Schliessen' }));
     expect(close).toHaveBeenCalledOnce();
   });
+
+  it('draws the same text anew under a new key, so it is said twice', () => {
+    const { rerender } = render(<BulkDock note="Die Reihenfolge ist gespeichert." noteKey={1} />);
+    const status = screen.getByRole('status');
+    const first = status.firstChild;
+    rerender(<BulkDock note="Die Reihenfolge ist gespeichert." noteKey={1} />);
+    expect(status.firstChild).toBe(first);
+    rerender(<BulkDock note="Die Reihenfolge ist gespeichert." noteKey={2} />);
+    expect(screen.getByRole('status')).toBe(status);
+    expect(status.firstChild).not.toBe(first);
+    expect(status).toHaveTextContent('Die Reihenfolge ist gespeichert.');
+  });
+
+  it('stands above the bar while it stands, and names where the focus was outside', async () => {
+    const user = userEvent.setup();
+    const close = vi.fn();
+    render(
+      <>
+        <button type="button">Spalte</button>
+        <BulkDock note="1 Sender verschoben." closeLabel="Schliessen" onCloseNote={close}>
+          <BulkBar
+            label="Aktionen"
+            countLabel="1 ausgewählt"
+            clear={{ label: 'Auswahl aufheben', onPress: () => undefined }}
+            actions={[{ key: 'on', label: 'Einschalten' }]}
+            onAction={() => undefined}
+            pickLabel="Aktion"
+            runLabel="Ausführen"
+            closeLabel="Schliessen"
+          />
+        </BulkDock>
+      </>,
+    );
+    const status = screen.getByText('1 Sender verschoben.').closest('[role="status"]')!;
+    const bar = screen.getByRole('region', { name: 'Aktionen' });
+    expect(status.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Spalte' }));
+    await user.click(screen.getByRole('button', { name: 'Schliessen' }));
+    expect(close).toHaveBeenCalledWith(screen.getByRole('button', { name: 'Spalte' }));
+  });
 });

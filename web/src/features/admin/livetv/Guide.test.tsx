@@ -349,6 +349,20 @@ describe('admin live TV programme data', () => {
     expect(calls.filter((call) => call.path === '/admin/live/epg/refresh')).toHaveLength(2);
   });
 
+  it('leaves its line above the tabs behind on the way to «Sender», not to «Quellen»', async () => {
+    mockApi(routes({ 'POST /admin/live/epg/refresh': () => new Response(null, { status: 202 }) }));
+    renderApp('/admin/tv?tab=programmdaten');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Alle laden' }));
+    const said = 'Alle Programmquellen werden nacheinander geladen.';
+    expect(await screen.findByText(said)).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Quellen' }));
+    expect(screen.getByText(said)).toBeInTheDocument();
+    // «Sender» says what was done at the bottom: a stale line of another tab goes (review 5, L-1).
+    await user.click(screen.getByRole('tab', { name: 'Sender' }));
+    expect(screen.queryByText(said)).toBeNull();
+  });
+
   it('confirms a suggestion', async () => {
     const { calls } = mockApi(routes());
     renderApp('/admin/tv?tab=programmdaten');

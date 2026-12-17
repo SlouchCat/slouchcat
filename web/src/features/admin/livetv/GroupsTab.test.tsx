@@ -339,6 +339,21 @@ describe('admin live TV groups (concept 31 packages 10 and 14)', () => {
     ).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Einblenden' }));
     expect(await screen.findByText('1 Gruppe eingeblendet.')).toBeInTheDocument();
+    // At the bottom, in the bar's place and its status (said once), replacing the line of the
+    // dropped group: not in the page's line above the tabs (Marco's decision of 17 December 2026).
+    const status = document.querySelector('[data-bulk-dock] p[role="status"]');
+    expect(status).toHaveTextContent('1 Gruppe eingeblendet.');
+    expect(screen.getAllByText('1 Gruppe eingeblendet.')).toHaveLength(1);
+    expect(
+      screen.queryByText('1 ausgewählte Gruppe passt nicht zum neuen Filter und ist abgewählt.'),
+    ).toBeNull();
+    const dock = status!.closest('[data-bulk-dock]') as HTMLElement;
+    await user.click(within(dock).getByRole('button', { name: 'Schliessen' }));
+    expect(status).toHaveTextContent('');
+    // The focus goes to the list (no row stands in jsdom's window: its Tab stop, without a
+    // scroll), never to the search or the h1 at the top of the page.
+    await waitFor(() => expect(document.activeElement?.closest('tbody')).not.toBeNull());
+    expect(table).toContainElement(document.activeElement as HTMLElement);
     expect(calls.find((call) => call.method === 'PATCH')?.body).toEqual({
       ids: [2],
       hidden: false,

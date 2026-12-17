@@ -673,3 +673,69 @@ export async function expectBarStaysOnFocus(page: Page, bar: Locator, what: stri
   }
   expect((await focusedRowBand(page))?.place, `${what}: back in the row`).toBe(row);
 }
+
+/**
+ * What a bulk action or a row did stands at the bottom, in the bar's place (BulkDock's status,
+ * Marco's decision of 17 December 2026 «unten, am Platz der Leiste»): visible in the lower half of
+ * the window. Nothing in the list moves when it comes or when «Schliessen» takes it away: `row`
+ * keeps its place on the screen (rounding: 1 px) and the page does not scroll. `measured` is what
+ * was read just before the action; `close` reaches and presses «Schliessen» (by pointer or by
+ * keyboard), measured again just before the press, since Tab may pass a control that scrolls.
+ */
+export async function expectResultAtBottom(
+  page: Page,
+  text: RegExp | string,
+  row: Locator,
+  measured: { top: number; scrollY: number },
+  close: { reach?: (button: Locator) => Promise<void>; press: (button: Locator) => Promise<void> },
+): Promise<void> {
+  // The dock's own line (the bar has a status of its own further in).
+  const status = page.locator('[data-bulk-dock] > div > div > p[role="status"]');
+  await expect(status).toHaveText(text);
+  await expect(status).toBeInViewport();
+  const box = await status.boundingBox();
+  const height = page.viewportSize()?.height ?? 0;
+  expect
+    .soft(box!.y, 'the line stands in the lower half of the window')
+    .toBeGreaterThan(height / 2);
+  // The page's line above the tabs says nothing of it (said once, at the bottom).
+  await expect(page.getByText(text)).toHaveCount(1);
+  await expectInPlace(page, row, measured, 'as the line comes');
+
+  const button = page.locator('[data-bulk-dock]').getByRole('button', { name: 'Schliessen' });
+  // By pointer nothing comes between: the place read before the action is the measure still (a
+  // late move, e.g. from the reload, would show). By keyboard the way to «Schliessen» may pass a
+  // control that scrolls («Sender ordnen»): measured again just before the press.
+  let before = measured;
+  if (close.reach) {
+    await close.reach(button);
+    await settle(page);
+    before = await measurePlace(page, row);
+  }
+  await close.press(button);
+  await expect(status).toHaveText('');
+  await expectInPlace(page, row, before, 'as «Schliessen» takes the line away');
+}
+
+async function expectInPlace(
+  page: Page,
+  row: Locator,
+  measured: { top: number; scrollY: number },
+  when: string,
+): Promise<void> {
+  await settle(page);
+  const top = await topOf(row);
+  expect
+    .soft(
+      Math.abs(top - measured.top),
+      `the acted row stays where it stood ${when}: ${top}, was ${measured.top}`,
+    )
+    .toBeLessThanOrEqual(1);
+  expect.soft(await scrollYOf(page), `the page does not scroll ${when}`).toBe(measured.scrollY);
+}
+
+/** The place of `row` on the screen and the page's scroll, read just before an action. */
+export const measurePlace = async (page: Page, row: Locator) => ({
+  top: await topOf(row),
+  scrollY: await scrollYOf(page),
+});

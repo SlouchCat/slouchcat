@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type ReactNode,
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -51,12 +51,11 @@ import {
   TextField,
   type BulkRefusal,
   type DataColumn,
-  type StatusMessage,
 } from '@/ui/aria';
 import { GroupColumns, type ColumnChoice } from './GroupColumns';
 import { DeleteGroupsDialog, GroupDialog, MoveGroupDialog } from './GroupDialog';
 import { listErrorText } from './listErrors';
-import { chosenRowKeys, focusRowInView } from './rowFocus';
+import { chosenRowKeys, placeFocusInList, refocusAfterClose } from './rowFocus';
 import { useSegmentsFit } from './useSegmentsFit';
 import own from './GroupsTab.module.css';
 import styles from './LiveTv.module.css';
@@ -125,8 +124,6 @@ interface RowRefusal {
 interface GroupsTabProps {
   /** The page's h1: it takes the focus when its control went (ALL-2). */
   titleRef: RefObject<HTMLHeadingElement | null>;
-  /** The page's status line. */
-  onMessage: (text: ReactNode, tone?: StatusMessage['tone']) => void;
 }
 
 /**
@@ -142,7 +139,7 @@ interface GroupsTabProps {
  * ordnen» opens the two columns below the list (GroupColumns), kept in the address as
  * `?links=<id>&rechts=<id|alle>`.
  */
-export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
+export function GroupsTab({ titleRef }: GroupsTabProps) {
   const { t, i18n } = useTranslation();
   const count = new Intl.NumberFormat(intlLocale(i18n.language));
   const wide = useWideScreen();
@@ -166,6 +163,20 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
   // The selection over every hit, and the line after a filter change.
   const [selection, setSelection] = useState<Selection<number>>(emptySelection);
   const [dropped, setDropped] = useState(0);
+  // What was done here (groups hidden, a group moved, renamed, deleted, channels ordered) stands
+  // as the quiet line at the bottom, in the place of the bulk bar, with «Schliessen»: nothing in
+  // the list moves when it comes or goes (Marco's decision of 17 December 2026, «unten, am Platz
+  // der Leiste»). The newest line wins over the line of groups a filter dropped; the next change
+  // of the selection or the filter clears it.
+  // While a selection stands it stands above the bar, so no message is lost; the bar's line of
+  // the dropped groups stays independent of it. Each message has its own id, so the same text
+  // twice («Die Reihenfolge … ist gespeichert.») is said twice.
+  const [said, setSaid] = useState<{ text: string; id: number; selection: unknown } | null>(null);
+  const sayings = useRef(0);
+  const onMessage = useCallback((text: string) => {
+    sayings.current += 1;
+    setSaid({ text, id: sayings.current, selection: 'next' });
+  }, []);
   const [refusal, setRefusal] = useState<BulkRefusal | null>(null);
   const changeFilter = (next: GroupFilter) => {
     const nextIds = new Set(filterGroups(stored, next).map((group) => group.id));
@@ -178,11 +189,17 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
       setSelection(kept.selection);
       setDropped(kept.dropped);
     }
+    setSaid(null);
     setFilter(next);
     setShown(GROUPS_WINDOW);
   };
   const chosen = list.filter((group) => isSelected(selection, group.id));
   const chosenCount = selectedCount(selection, list.length);
+  // Said in the same render as the change it reports (the selection lifted): it takes that one;
+  // the next change of the selection takes the line away.
+  if (said?.selection === 'next') setSaid({ ...said, selection });
+  else if (said && said.selection !== selection) setSaid(null);
+  const result = said?.text ?? null;
 
   // The rows drawn: a window that grows as its end comes near, or as a key goes past it.
   const [shown, setShown] = useState(GROUPS_WINDOW);
@@ -390,10 +407,12 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
 
   // The search field takes the focus when the bar of the selection goes with its control.
   const searchRef = useRef<HTMLInputElement>(null);
-  /** When the bar takes its control away: a row in view takes the focus, else the search. */
-  const focusInView = (acted?: ReadonlySet<string>) => {
-    if (!focusRowInView(table.current, acted)) searchRef.current?.focus();
-  };
+  /**
+   * When an action takes the focused control away: a row in view, the acted rows first, else the
+   * list's Tab stop; the search (or the h1) only when the list has no row (rowFocus).
+   */
+  const focusInView = (acted?: ReadonlySet<string>) =>
+    placeFocusInList(table.current, searchRef.current ?? titleRef.current, acted);
   // The rows a finished bulk action acted on: one of them takes the focus once the list is new
   // (the page stays where it is; the search at the top would scroll it there, QA D2).
   const acted = useRef<ReadonlySet<string> | null>(null);
@@ -757,13 +776,16 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
           them. Once nothing is chosen, the line of the groups that fell out of the selection
           stands in its place until closed or the next change. */}
       <BulkDock
-        note={chosenCount === 0 ? droppedLine : undefined}
+        note={result ?? (chosenCount === 0 ? droppedLine : undefined)}
+        noteKey={said ? said.id : 'dropped'}
         closeLabel={t('common.close')}
-        onCloseNote={() => {
-          setDropped(0);
-          void afterRender().then(() => {
-            if (focusLost()) focusInView();
-          });
+        onCloseNote={(back) => {
+          setSaid(null);
+          // The bar's line of the dropped groups stays while the bar stands.
+          if (chosenCount === 0) setDropped(0);
+          void afterRender().then(() =>
+            refocusAfterClose(back, table.current, searchRef.current ?? titleRef.current),
+          );
         }}
       >
         {chosenCount > 0 && !groups.isPending && stored.length > 0 && (
@@ -861,8 +883,7 @@ export function GroupsTab({ titleRef, onMessage }: GroupsTabProps) {
             void invalidateLiveTv(queryClient)
               .then(() => afterDialogsClosed())
               .then(() => {
-                if (searchRef.current) searchRef.current.focus();
-                else titleRef.current?.focus();
+                if (focusLost()) focusInView();
               });
           }}
         />
