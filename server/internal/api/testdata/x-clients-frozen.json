@@ -1,7 +1,7 @@
 {
   "format": "slouchcat-x-clients-v1",
-  "source": "v1.45.0",
-  "contractVersion": "1.45.0",
+  "source": "v1.59.0",
+  "contractVersion": "1.59.0",
   "operations": {
     "ackAnnouncement": {
       "method": "POST",
@@ -93,10 +93,12 @@
             "$.session.account.isOwner": "boolean",
             "$.session.account.libraryIds": "array",
             "$.session.account.libraryIds[]": "integer",
+            "$.session.account.liveTv": "boolean",
             "$.session.account.maxRating": "integer",
             "$.session.account.role": "string",
             "$.session.availableMetadataLanguages": "array",
             "$.session.availableMetadataLanguages[]": "string",
+            "$.session.liveTv": "boolean",
             "$.session.profile": "object",
             "$.session.profile.accent": "string",
             "$.session.profile.allLibraries": "boolean",
@@ -121,6 +123,7 @@
             "$.session.profile.limits.maxHeight": "integer",
             "$.session.profile.limits.maxStreams": "integer",
             "$.session.profile.limits.watchLimitMinutes": "integer",
+            "$.session.profile.liveTv": "boolean",
             "$.session.profile.maxRating": "integer",
             "$.session.profile.metadataLanguage": "string",
             "$.session.profile.name": "string",
@@ -498,6 +501,7 @@
         "body.$.limits.maxHeight": "integer",
         "body.$.limits.maxStreams": "integer",
         "body.$.limits.watchLimitMinutes": "integer",
+        "body.$.liveTv": "boolean",
         "body.$.maxRating": "integer",
         "body.$.name": "string",
         "body.$.pin": "string",
@@ -586,6 +590,7 @@
             "$.limits.maxHeight": "integer",
             "$.limits.maxStreams": "integer",
             "$.limits.watchLimitMinutes": "integer",
+            "$.liveTv": "boolean",
             "$.maxRating": "integer",
             "$.metadataLanguage": "string",
             "$.name": "string",
@@ -1377,6 +1382,22 @@
       },
       "requestRequired": [
         "path.id"
+      ],
+      "requestEnums": {},
+      "responses": {}
+    },
+    "deleteLiveFavorite": {
+      "method": "DELETE",
+      "path": "/live/favorites/{channelId}",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "path.channelId": "integer"
+      },
+      "requestRequired": [
+        "path.channelId"
       ],
       "requestEnums": {},
       "responses": {}
@@ -6473,6 +6494,135 @@
         }
       }
     },
+    "getLiveChannelLogo": {
+      "method": "GET",
+      "path": "/live/channels/{channelId}/logo",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "path.channelId": "integer",
+        "query.v": "string"
+      },
+      "requestRequired": [
+        "path.channelId"
+      ],
+      "requestEnums": {},
+      "responses": {}
+    },
+    "getLiveChannelStream": {
+      "method": "GET",
+      "path": "/live/channels/{channelId}/stream",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "header.X-Slouchcat-Player": "string",
+        "path.channelId": "integer",
+        "query.codecs": "string",
+        "query.next": "integer",
+        "query.prev": "integer"
+      },
+      "requestRequired": [
+        "path.channelId"
+      ],
+      "requestEnums": {},
+      "responses": {}
+    },
+    "getLiveGuide": {
+      "method": "GET",
+      "path": "/live/guide",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "query.from": "string",
+        "query.hours": "integer"
+      },
+      "requestRequired": [],
+      "requestEnums": {},
+      "responses": {
+        "200": {
+          "fields": {
+            "$": "object",
+            "$.channels": "array",
+            "$.channels[]": "object",
+            "$.channels[].id": "integer",
+            "$.channels[].programmes": "array",
+            "$.channels[].programmes[]": "object",
+            "$.channels[].programmes[].description": "string",
+            "$.channels[].programmes[].end": "string",
+            "$.channels[].programmes[].start": "string",
+            "$.channels[].programmes[].subtitle": "string",
+            "$.channels[].programmes[].title": "string"
+          },
+          "required": [
+            "$.channels",
+            "$.channels[].id",
+            "$.channels[].programmes",
+            "$.channels[].programmes[].end",
+            "$.channels[].programmes[].start",
+            "$.channels[].programmes[].title"
+          ]
+        }
+      }
+    },
+    "getLiveHlsInit": {
+      "method": "GET",
+      "path": "/live/channels/{channelId}/hls/init/{gen}",
+      "clients": [
+        "app"
+      ],
+      "requestFields": {
+        "header.X-Slouchcat-Player": "string",
+        "path.channelId": "integer",
+        "path.gen": "integer"
+      },
+      "requestRequired": [
+        "path.channelId",
+        "path.gen"
+      ],
+      "requestEnums": {},
+      "responses": {}
+    },
+    "getLiveHlsPlaylist": {
+      "method": "GET",
+      "path": "/live/channels/{channelId}/hls/index.m3u8",
+      "clients": [
+        "app"
+      ],
+      "requestFields": {
+        "header.X-Slouchcat-Player": "string",
+        "path.channelId": "integer",
+        "query.codecs": "string"
+      },
+      "requestRequired": [
+        "path.channelId"
+      ],
+      "requestEnums": {},
+      "responses": {}
+    },
+    "getLiveHlsSegment": {
+      "method": "GET",
+      "path": "/live/channels/{channelId}/hls/seg/{n}",
+      "clients": [
+        "app"
+      ],
+      "requestFields": {
+        "header.X-Slouchcat-Player": "string",
+        "path.channelId": "integer",
+        "path.n": "integer"
+      },
+      "requestRequired": [
+        "path.channelId",
+        "path.n"
+      ],
+      "requestEnums": {},
+      "responses": {}
+    },
     "getMyChannels": {
       "method": "GET",
       "path": "/me/channels",
@@ -7313,10 +7463,12 @@
             "$.account.isOwner": "boolean",
             "$.account.libraryIds": "array",
             "$.account.libraryIds[]": "integer",
+            "$.account.liveTv": "boolean",
             "$.account.maxRating": "integer",
             "$.account.role": "string",
             "$.availableMetadataLanguages": "array",
             "$.availableMetadataLanguages[]": "string",
+            "$.liveTv": "boolean",
             "$.profile": "object",
             "$.profile.accent": "string",
             "$.profile.allLibraries": "boolean",
@@ -7341,6 +7493,7 @@
             "$.profile.limits.maxHeight": "integer",
             "$.profile.limits.maxStreams": "integer",
             "$.profile.limits.watchLimitMinutes": "integer",
+            "$.profile.liveTv": "boolean",
             "$.profile.maxRating": "integer",
             "$.profile.metadataLanguage": "string",
             "$.profile.name": "string",
@@ -9031,6 +9184,68 @@
         }
       }
     },
+    "listLiveChannels": {
+      "method": "GET",
+      "path": "/live/channels",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {},
+      "requestRequired": [],
+      "requestEnums": {},
+      "responses": {
+        "200": {
+          "fields": {
+            "$": "object",
+            "$.channels": "array",
+            "$.channels[]": "object",
+            "$.channels[].favorite": "boolean",
+            "$.channels[].groupIds": "array",
+            "$.channels[].groupIds[]": "integer",
+            "$.channels[].id": "integer",
+            "$.channels[].logoVersion": "string",
+            "$.channels[].name": "string",
+            "$.channels[].next": "object",
+            "$.channels[].next.end": "string",
+            "$.channels[].next.start": "string",
+            "$.channels[].next.title": "string",
+            "$.channels[].now": "object",
+            "$.channels[].now.end": "string",
+            "$.channels[].now.start": "string",
+            "$.channels[].now.title": "string",
+            "$.channels[].number": "integer",
+            "$.channels[].scarce": "boolean",
+            "$.channels[].unplayable": "string",
+            "$.groups": "array",
+            "$.groups[]": "object",
+            "$.groups[].channelIds": "array",
+            "$.groups[].channelIds[]": "integer",
+            "$.groups[].id": "integer",
+            "$.groups[].name": "string"
+          },
+          "required": [
+            "$.channels",
+            "$.channels[].favorite",
+            "$.channels[].groupIds",
+            "$.channels[].id",
+            "$.channels[].name",
+            "$.channels[].next.end",
+            "$.channels[].next.start",
+            "$.channels[].next.title",
+            "$.channels[].now.end",
+            "$.channels[].now.start",
+            "$.channels[].now.title",
+            "$.channels[].number",
+            "$.channels[].scarce",
+            "$.groups",
+            "$.groups[].channelIds",
+            "$.groups[].id",
+            "$.groups[].name"
+          ]
+        }
+      }
+    },
     "listMyAnnouncements": {
       "method": "GET",
       "path": "/announcements",
@@ -9995,6 +10210,7 @@
             "$[].limits.maxHeight": "integer",
             "$[].limits.maxStreams": "integer",
             "$[].limits.watchLimitMinutes": "integer",
+            "$[].liveTv": "boolean",
             "$[].maxRating": "integer",
             "$[].metadataLanguage": "string",
             "$[].name": "string",
@@ -12080,6 +12296,22 @@
         }
       }
     },
+    "putLiveFavorite": {
+      "method": "PUT",
+      "path": "/live/favorites/{channelId}",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "path.channelId": "integer"
+      },
+      "requestRequired": [
+        "path.channelId"
+      ],
+      "requestEnums": {},
+      "responses": {}
+    },
     "putMyPlaybackPrefs": {
       "method": "PUT",
       "path": "/me/playback-prefs",
@@ -13405,10 +13637,12 @@
             "$.account.isOwner": "boolean",
             "$.account.libraryIds": "array",
             "$.account.libraryIds[]": "integer",
+            "$.account.liveTv": "boolean",
             "$.account.maxRating": "integer",
             "$.account.role": "string",
             "$.availableMetadataLanguages": "array",
             "$.availableMetadataLanguages[]": "string",
+            "$.liveTv": "boolean",
             "$.profile": "object",
             "$.profile.accent": "string",
             "$.profile.allLibraries": "boolean",
@@ -13433,6 +13667,7 @@
             "$.profile.limits.maxHeight": "integer",
             "$.profile.limits.maxStreams": "integer",
             "$.profile.limits.watchLimitMinutes": "integer",
+            "$.profile.liveTv": "boolean",
             "$.profile.maxRating": "integer",
             "$.profile.metadataLanguage": "string",
             "$.profile.name": "string",
@@ -13586,6 +13821,48 @@
       ],
       "requestEnums": {},
       "responses": {}
+    },
+    "setLivePause": {
+      "method": "POST",
+      "path": "/live/channels/{channelId}/pause",
+      "clients": [
+        "app",
+        "tv"
+      ],
+      "requestFields": {
+        "body.$": "object",
+        "body.$.state": "string",
+        "header.X-Slouchcat-Player": "string",
+        "path.channelId": "integer"
+      },
+      "requestRequired": [
+        "body.$",
+        "body.$.state",
+        "path.channelId"
+      ],
+      "requestEnums": {
+        "body.$.state": [
+          "paused",
+          "playing",
+          "live"
+        ]
+      },
+      "responses": {
+        "200": {
+          "fields": {
+            "$": "object",
+            "$.behindSeconds": "integer",
+            "$.end": "string",
+            "$.state": "string",
+            "$.storedSeconds": "integer"
+          },
+          "required": [
+            "$.behindSeconds",
+            "$.state",
+            "$.storedSeconds"
+          ]
+        }
+      }
     },
     "setOfflinePin": {
       "method": "PUT",
@@ -15010,10 +15287,12 @@
             "$.account.isOwner": "boolean",
             "$.account.libraryIds": "array",
             "$.account.libraryIds[]": "integer",
+            "$.account.liveTv": "boolean",
             "$.account.maxRating": "integer",
             "$.account.role": "string",
             "$.availableMetadataLanguages": "array",
             "$.availableMetadataLanguages[]": "string",
+            "$.liveTv": "boolean",
             "$.profile": "object",
             "$.profile.accent": "string",
             "$.profile.allLibraries": "boolean",
@@ -15038,6 +15317,7 @@
             "$.profile.limits.maxHeight": "integer",
             "$.profile.limits.maxStreams": "integer",
             "$.profile.limits.watchLimitMinutes": "integer",
+            "$.profile.liveTv": "boolean",
             "$.profile.maxRating": "integer",
             "$.profile.metadataLanguage": "string",
             "$.profile.name": "string",
@@ -15199,6 +15479,7 @@
         "body.$.limits.maxHeight": "integer",
         "body.$.limits.maxStreams": "integer",
         "body.$.limits.watchLimitMinutes": "integer",
+        "body.$.liveTv": "boolean",
         "body.$.maxRating": "integer",
         "body.$.metadataLanguage": "string",
         "body.$.name": "string",
@@ -15288,6 +15569,7 @@
             "$.limits.maxHeight": "integer",
             "$.limits.maxStreams": "integer",
             "$.limits.watchLimitMinutes": "integer",
+            "$.liveTv": "boolean",
             "$.maxRating": "integer",
             "$.metadataLanguage": "string",
             "$.name": "string",

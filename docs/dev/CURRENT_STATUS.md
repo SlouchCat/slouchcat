@@ -1,5 +1,21 @@
 # Aktueller Stand
 
+## Release 1.59.0 ist freigegeben und «latest» (18. Dezember 2026)
+
+Marco hat den Kandidaten 1.59.0 auf test (CT 191) über Verwaltung › Server installiert (test meldete danach
+Version und Vertrag 1.59.0, Testbetrieb an) und **Freigabe 2** erteilt. `promote.yml` lief zuerst als Probelauf
+(Lauf 50394730273, alle sechs Prüfungen bestanden, nichts geändert), dann scharf (Lauf 50395594163, grün):
+`:latest` beider Images zeigt auf die Digests des Releases, `v1.59.0` ist keine Vorabversion mehr und
+«latest» (vorher 1.45.1). Der Zeiger `candidate` bleibt auf 1.59.0 stehen.
+
+Danach eingefroren: `task server:freeze:x-clients REF=v1.59.0` schrieb 134 Operationen mit `x-clients` des
+Vertrags 1.59.0 nach `server/internal/api/testdata/x-clients-frozen.json`; `TestXClientsCompatibility` ist
+gegen diesen Stand grün.
+
+**Nicht in 1.59.0:** die Korrektur der Radio-Senderliste (PR #283, Merge-Commit f562aeb87, nach dem Tag
+gemergt; nächster Abschnitt) und neue Versionen der Handy- und der Fernseher-App für das Fernsehen.
+**Offen:** produktiv (CT 190) läuft weiter auf 1.45.1, bis Marco dort über die Update-Funktion hebt.
+
 ## Release 1.59.0 ist Kandidat; Radio-Verwaltung: Senderliste nach einem Schritt neu gelesen (18. Dezember 2026)
 
 **Release 1.59.0 (Fernsehen, Konzept 31) ist seit dem 18. Dezember 2026 Kandidat**, auf Marcos Wort «Mach einen
@@ -10,9 +26,9 @@ Korrekturen an den Quelltexten in `de`, `de-DE` und `en`, den Abschnitt 12 «Fer
 50323433707 grün: Vorabversion, der Zeiger `candidate` nennt 1.59.0, «latest» bleibt 1.45.1. test (CT 191) ist
 aufgefrischt (Kopie von produktiv, 1.45.1, Testbetrieb an, Kanal `candidate`).
 
-**Offen:** Marcos Abnahme auf test (Teststufe 4) und Freigabe 2. `promote.yml` läuft nur auf dieses Wort; danach
-`task server:freeze:x-clients` mit dem freigegebenen Tag. Neue Versionen der Handy- und der Fernseher-App für
-das Fernsehen gehören nicht zu 1.59.0.
+**Damals offen, seither erledigt (Abschnitt oben):** Marcos Abnahme auf test (Teststufe 4) und Freigabe 2.
+`promote.yml` läuft nur auf dieses Wort; danach `task server:freeze:x-clients` mit dem freigegebenen Tag. Neue
+Versionen der Handy- und der Fernseher-App für das Fernsehen gehören nicht zu 1.59.0.
 
 **Prüfungen des Release-Zweigs (Commit 9fc2a429e):** `task i18n:check` grün, `task i18n:status` 0 fehlende
 Texte in 22 Dateien. `task ci` lokal in Teilen: `ci:workflows`, `ci:server`, `ci:relay`, `ci:android`, `ci:web`
