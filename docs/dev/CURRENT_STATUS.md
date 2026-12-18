@@ -1,5 +1,25 @@
 # Aktueller Stand
 
+## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
+
+Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
+installiert (test meldete danach Version 1.59.1, Vertrag 1.59.0, Testbetrieb an) und **Freigabe 2** erteilt.
+PR #285 (Merge-Commit b54bab095, Kopf 7147c92d7, Gate `ci` grün) trug die Versionsstellen; Tag `v1.59.1`
+auf dem Merge-Commit, Release-Lauf 50406294911 grün. `promote.yml`: Probelauf 50408382501 (alle sechs
+Prüfungen bestanden), scharfer Lauf 50408976394 grün, von Marco selbst gestartet. `:latest` beider Images
+zeigt auf die Digests aus dem Manifest von `v1.59.1`, das Release ist keine Vorabversion mehr und «latest»
+(vorher 1.59.0).
+
+Ein zweiter scharfer Lauf (50409632304), vier Minuten später gestartet, endete rot an Prüfung 5 («1.59.1 is
+not higher than latest 1.59.1; a step back is refused»). Das ist der in `docs/dev/HANDOVER.md` beschriebene
+Fall einer schon fertigen Freigabe; er hat nichts geändert.
+
+Der Stand der Operationen mit `x-clients` bleibt der von `v1.59.0` (PR #284): 1.59.1 ändert den Vertrag
+nicht.
+
+**Offen:** produktiv (CT 190) läuft auf 1.45.1, bis Marco dort über die Update-Funktion direkt auf 1.59.1
+hebt. dev (CT 192) bleibt auf Marcos Wort auf dem Zweig-Image des Fernsehens.
+
 ## Patch-Release 1.59.1: die Korrektur der Radio-Senderliste (18. Dezember 2026)
 
 Auf Marcos Wort «Mach einen Patch-Release 1.59.1 mit der Radio-Korrektur». 1.59.1 bringt gegenüber 1.59.0
@@ -12,7 +32,7 @@ Migration, Vertrag unverändert 1.59.0, keine neuen Texte (`task i18n:status`: 0
 
 Der Tag `v1.59.1` kommt auf den Merge-Commit dieses PR und ist ein **Kandidat**: Vorabversion, «latest»
 bleibt 1.59.0, bis Marco nach der Abnahme auf test Freigabe 2 gibt und `promote.yml` läuft. Vor der Abnahme
-wird test aufgefrischt.
+wird test aufgefrischt. Seither erledigt, siehe den Abschnitt oben.
 
 **Geprüft auf dem Zweig:** `task check:fast` und die Übersetzungsprüfung. `task ci` lief lokal nicht noch
 einmal: Der Zweig ändert gegenüber `main` nur die fünf Versionszeilen und diesen Eintrag, und den Inhalt
