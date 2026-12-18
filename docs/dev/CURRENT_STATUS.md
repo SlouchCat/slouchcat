@@ -1,12 +1,16 @@
 # Aktueller Stand
 
-## Live-TV: Paket 14 «Senderverwaltung für grosse Quellen» auf PR #280 und auf dev, wartet auf Abnahme (17. Dezember 2026)
+## Live-TV: Konzept 31, Pakete 1 bis 14, in `main` (PR #280 gemergt am 18. Dezember 2026)
 
-Zweig `claude/fernsehen-paket-1`, **gepusht auf Marcos Wort vom 17. Dezember 2026** («Jetzt auf PR #280»); PR #280
-zeigt die Pakete 1 bis 14. Erster Lauf auf e5e66836b rot (50064318079): das Anlegen einer Quelle mit 2000 Sendern
-hing im Server, zwei Unit-Tests lagen am Zeitlimit; beides ist behoben (siehe «Prüfungen»), der zweite Lauf
-auf aecd744cc ist grün (50071738777). Auf dev (CT 192) läuft der Zweig mit `--keep-data`, seit 16:09 Uhr mit
-den Meldungen unten. Merge erst auf Marcos Wort und mit grünem Gate `ci`. Kein Tag, kein Release.
+**PR #280 ist am 18. Dezember 2026 gemergt** (Merge-Commit e185944e4, Kopf 38b9937be, PR-Lauf 50253014837
+grün), auf Marcos Wort vom 17. Dezember 2026 («merge»). Der PR bringt die Pakete 1 bis 14 nach `main`. Kein
+Tag, kein Release. Auf dev (CT 192) läuft noch das Zweig-Image `claude-fernsehen-paket-1-3dba1ef`; sein
+Produktcode ist der des Merge (danach kam nur eine Teständerung).
+Verlauf der PR-Läufe auf Paket 14: e5e66836b rot (50064318079: das Anlegen einer Quelle mit 2000 Sendern hing
+im Server, zwei Unit-Tests am Zeitlimit), aecd744cc grün (50071738777), f1d52b157 rot (50088336534: zwei
+Unit-Tests am Zeitlimit), fe2e0164a rot (50094526052: Testrennen im Server), 3dba1ef86 rot (50098994520:
+zweites Testrennen im Server), 38b9937be grün. Jeder rote Lauf ist an der Ursache behoben (siehe
+«Prüfungen»); kein Lauf wurde neu gestartet, kein Zeitlimit gehoben, kein Test übersprungen.
 Marcos Auftrag vom 16. Dezember 2026 nach dem Anlegen einer Quelle mit rund 25 000 Sendern in mehreren hundert
 Gruppen: «Bevor wir mergen und CI Test möchte ich, dass du das umsetzt» und «auf dev einspielst». Bauplan im
 Konzept, Abschnitt 20.3; Entscheide im Entscheidungsprotokoll (16. und 17. Dezember 2026); ADR 0061; Mockup
@@ -54,16 +58,28 @@ Operation mit `x-clients` ändert sich), Migration 00108, eingefrorener Stand `t
   `TestLookupFailureResolvedOnce`. Betrifft auch echte Instanzen (toter Anbieter, Host nur per VPN auflösbar).
 - **Unit-Tests am Zeitlimit (erster PR-Lauf):** drei Tests von `ChannelsTab.test.tsx` zeichneten in jsdom 42
   geladene Zeilen bei jedem Tastendruck; jetzt 22 (190 Sender, Seite 0 unverändert 100). Kein Zeitlimit
-  angehoben; ob es auf dem Runner reicht, zeigt der nächste Lauf.
+  angehoben. Das reichte auf dem Runner nicht (Lauf 50088336534: zwei Tests bei 5139 und 5067 ms). Ursache: Ohne
+  Geometrie zeichnet die virtuelle Liste in jsdom alle Zeilen. Jetzt gibt `web/src/test/virtual.ts`
+  (`virtualRows()`) den Tests Zeilenhöhe und Fenster (gezeichnete Zeilen 112 → 26), die Wartezeit der Suche ist
+  im Test 0, und `rovingTabs` in `DataTable` liest die Bedienelemente jeder Zeile nur noch einmal. Im Lauf
+  danach brauchten die drei schwersten Tests 2938, 2424 und 2002 ms.
+- **Zwei Testrennen im Server (`internal/live`), kein Produktfehler:** (1) `TestReceiveReleasesEverything`: Die
+  Anbieter-Attrappe zählte eine Verbindung erst nach dem Ende des Handlers herunter, der Test las vorher
+  (`Upstream.WaitClosed()`); im Fall «source rejects the login» hängt der Zuschauer jetzt vor dem Start an.
+  (2) `TestHLSSource`: Die Test-Playlist endete mit `#EXT-X-ENDLIST`; der Empfang gab alle Segmente auf einmal
+  weiter, verband neu und begann eine neue Generation, ein eben angehängter Zuschauer bekam das saubere Ende
+  nach 5.7 ohne Bytes. Die Attrappe liefert jetzt eine Live-Playlist. Reproduziert mit einem Test auf zwei
+  Kernen unter `-race` (vorher 2 Fehler in 300 Läufen, nachher 0 in 1100).
 - Lokal grün: Web-Zweig 40bbabc38 `task web:check:fast BASE=3b6eca372`, e2e `admin-tv-channels admin-tv-groups
   admin-jobs` in Chromium und Firefox (76 bestanden); auf 34a9083f8 `task storybook:test` (608) und 16 e2e-Specs
   in beiden Browsern; Gesamtstand e5e66836b `task web:check:fast` (2830 Tests) und `task build`. Server-Zweig
   a0a651c9b: `task server:lint` (0), `go test ./internal/live/...` ok.
-- **Nicht gelaufen:** `task ci` lokal auf diesem Stand; die PR-CI prüft das Ganze.
-- Ungeklärt: Ein `-race`-Lauf von `internal/live` endete lokal einmal mit `FAIL` (Ausgabe verloren, zwei
-  weitere Läufe grün). Einmal bewegte sich in Firefox bei 390 px die Seite im e2e-Schritt «end, the bar comes»
-  um 142 px (16 Wiederholungen grün). `android-emulator (flow, informational)` war im ersten Lauf rot (nicht
-  im Gate, fehlender Test nicht gelesen).
+- **Nicht gelaufen:** `task ci` lokal auf dem letzten Stand; die PR-CI hat das Ganze geprüft.
+- Die Runden nach dem letzten Review (Statuszeile beim Reiterwechsel, leichtere Unit-Tests, `rovingTabs`, die
+  zwei Testrennen) hat kein unabhängiger Reviewer gelesen.
+- `android-emulator (flow, informational)` war im ersten Lauf rot (nicht im Gate, fehlender Test nicht
+  gelesen), in den späteren grün. Der frühere lokale `FAIL` eines `-race`-Laufs von `internal/live` (Ausgabe
+  verloren) passt zu den zwei behobenen Testrennen; belegt ist das nicht.
 
 **Bekannte Grenzen und Offenes**
 
@@ -76,15 +92,19 @@ Operation mit `x-clients` ändert sich), Migration 00108, eingefrorener Stand `t
   Zeilen, der Dialoge und von «Sender ordnen» folgen nach Lesart des Koordinators (Marco gemeldet).
   «Schliessen» gibt den Fokus ohne Scrollen zurück; beim Wechsel auf diese Reiter leert sich die Statuszeile
   der Seite. Unabhängig gelesen: «freigegeben mit Kleinigkeiten», kein hoher oder mittlerer Befund.
-- Offen aus dieser Runde: Die Statuszeile der Seite leert sich nur beim Klick auf den Reiter, nicht bei
-  Zurück oder einem Link `?tab=sender`. Die Meldung von «Prüfen» im Senderdialog erreicht Screenreader nicht,
+- Offen aus dieser Runde: Die Meldung von «Prüfen» im Senderdialog erreicht Screenreader nicht,
   solange der Dialog offen ist (wie vorher). Am Seitenende rückt ein fokussierter Knopf von «Sender ordnen»
   21 px hoch, wenn die Meldung ihn verdecken würde.
 - Wackliger e2e-Schritt, zweimal gesehen: Firefox bei 390 px, «moves nothing above it», Schritt «end, the bar
   comes», `scrollY` +142 und +114 nach dem Klick, in Wiederholungen grün. Lesart des Reviews (nicht belegt):
   Die virtuelle Liste misst nach dem Sprung ans Ende noch Zeilen nach und gleicht `scrollY` aus, die Zeilen im
-  Fenster bleiben stehen; eine gesetzte Liste kann sich so nicht bewegen. Der Test braucht eine Bedingung, die
-  das Setzen abwartet; noch nicht gebaut.
+  Fenster bleiben stehen; eine gesetzte Liste kann sich so nicht bewegen. Der Test wartet jetzt, bis die Liste
+  steht (`settleList` in `web/e2e/livetv.ts`: Schriften geladen, fünf Bilder ohne Änderung), und urteilt über
+  die Lage der Zeilen im Fenster; seither in allen PR-Läufen grün.
+- Ein Zuschauer, der sich kurz vor einem Neuverbinden anhängt, kann eine Antwort 200 ohne Bytes bekommen
+  (sauberes Ende nach 5.7, bei jeder Quellenart). Ob die Apps danach sofort neu abrufen, ist nicht geprüft.
+- Jeder Klick auf eine Auswahl zeichnet alle sichtbaren Zeilen neu; eine Zeilen-Memoisierung in der geteilten
+  `DataTable` ist eine offene Frage an Marco, nicht gebaut.
 - **Marcos Entscheid vom 17. Dezember 2026:** Eine Ablehnung, die am Seitenende mit dem Fokus in der Leiste
   erscheint, darf die letzte Zeile verdecken, bis man scrollt.
 - Viele verschiedene nicht auflösbare Hosts in einer Liste kosten weiter je Host eine DNS-Anfrage im Request.
