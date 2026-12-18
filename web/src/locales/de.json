@@ -6113,7 +6113,7 @@
         "live_epg_load": {
           "name": "Programmdaten laden",
           "description": "Lädt die Programmdaten aller Programmquellen, ordnet die Sender zu und erneuert Jetzt und Danach.",
-          "trigger": "alle 12 Stunden, «Jetzt aktualisieren» bei den Programmdaten"
+          "trigger": "alle 12 Stunden, «Alle laden» bei den Programmdaten"
         },
         "live_logos_fetch": {
           "name": "Senderlogos holen",
@@ -7830,7 +7830,7 @@
           "title": "Ausgenommen ({{count, number}})",
           "remark": "Wieder markieren",
           "remarkLabel": "Wieder markieren: {{name}}",
-          "more": "und {{count, number}} weitere; Filter «Markierung: Ausgenommen».",
+          "more": "und {{count, number}} weitere; Filter «Markierung: Ausgenommen aus gewählter Gruppe».",
           "said": "«{{name}}» ist eine Ausnahme in «{{group}}». Neue Sender der Gruppe kommen weiter dazu."
         },
         "bar": {
@@ -8042,7 +8042,7 @@
             "title": "Neu",
             "yes": "Ja, seit einem Abgleich",
             "no": "Nein, schon bekannt",
-            "hint": "«Neu» bleibt, bis du den Sender markierst oder «Nicht mehr als neu zeigen» wählst."
+            "hint": "«Neu» bleibt, bis du den Sender markierst oder «… nicht mehr ‹neu› zeigen» wählst."
           },
           "sourceLogo": {
             "title": "Logo in der Quelle",

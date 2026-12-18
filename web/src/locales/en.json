@@ -6113,7 +6113,7 @@
         "live_epg_load": {
           "name": "Load programme data",
           "description": "Loads the programme data of every programme source, maps the channels and renews now and next.",
-          "trigger": "every 12 hours, «Update now» on the programme data"
+          "trigger": "every 12 hours, «Load all» on the programme data"
         },
         "live_logos_fetch": {
           "name": "Fetch channel logos",
@@ -7445,7 +7445,7 @@
         "password": "Password",
         "passwordHelp": "Stored encrypted and never shown again.",
         "passwordKeep": "Leave empty to keep the stored password. It is never shown.",
-        "passwordOtherServer": "For another server, enter the password again: the stored one is kept only for the same server. It is never shown.",
+        "passwordOtherServer": "For another server, enter the password again: the stored one is valid only for the previous server. It is never shown.",
         "foundTitle": "Xtream login recognised",
         "found": "Server {{server}}, user {{username}}. The server takes the password from the address when you add the source; it is never shown again.",
         "discard": "Discard",
@@ -7830,7 +7830,7 @@
           "title": "Left out ({{count, number}})",
           "remark": "Mark again",
           "remarkLabel": "Mark again: {{name}}",
-          "more": "and {{count, number}} more; filter \"Mark: Left out\".",
+          "more": "and {{count, number}} more; filter \"Mark: Left out of a chosen group\".",
           "said": "\"{{name}}\" is an exception in \"{{group}}\". New channels of the group keep joining."
         },
         "bar": {
@@ -8042,7 +8042,7 @@
             "title": "New",
             "yes": "Yes, since a sync",
             "no": "No, known already",
-            "hint": "\"New\" stays until you mark the channel or choose \"Stop showing as new\"."
+            "hint": "\"New\" stays until you mark the channel or choose \"Stop showing 'new' …\"."
           },
           "sourceLogo": {
             "title": "Logo in the source",

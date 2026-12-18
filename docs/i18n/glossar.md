@@ -400,3 +400,56 @@ Diese Namen und Zeichenfolgen bleiben in jeder Sprache genau so, wie sie in `en.
   Form bleiben unverändert, die Stellung im Satz richtet sich nach der Sprache.
 - **Sprachnamen** in `language.*`: Sie stehen in der eigenen Sprache («Deutsch», «English») und gelten
   für alle Oberflächensprachen gleich. Nicht übersetzen.
+
+## 12. Fernsehen (Konzept 31)
+
+Die Begriffe des Bereichs «Fernsehen» (Konzept 31, `docs/planning/31-live-tv/`, Schlüssel `liveTv.*` und
+`admin.tv.*`). Die 1182 Texte wurden am 18. Dezember 2026 in allen zwanzig Sprachen übersetzt und von
+einem zweiten Leser je Sprache geprüft; die Tabelle hält fest, was dabei geprägt wurde. Die Zeilen bis
+«Zu Live» stehen so in den Sprachdateien, die letzten fünf sind Nennformen.
+
+- **Sender** ist der Fernsehsender. Er trägt das Wort, das die Fernseh-Apps der Sprache verwenden
+  (meist «Kanal»), nie das Wort für Radiosender. Die Kanäle der Programmdaten (XMLTV) heissen in vielen
+  Sprachen gleich; wo es darauf ankommt, steht «Kanal der Programmdaten».
+- **Senderliste** und **Angebot** sind zweierlei: Die Senderliste ist alles, was eine Quelle bringt; im
+  Angebot ist, was der Administrator übernommen hat und was Zuschauer sehen. Wo der Bereich Radio schon
+  ein Wort für das Angebot hat, gilt dieses (ja, ko, zh-CN, zh-TW).
+- **Zugang** ist das Konto beim Anbieter. Er heisst nie wie das Slouchcat-**Konto** und nie wie die
+  **Anmeldung** («Anmeldung prüfen» prüft den Zugang, ist aber das Wort für das Anmelden).
+- **Netzwerkfreigabe** ist eine Erlaubnis für lokale Adressen und Multicast. Sie trägt ein eigenes Wort,
+  nie das der Altersfreigabe und nie das der Freigabe eines Wunsches (Abschnitt 10).
+- **Programmdaten** sind die Daten (Verwaltung), der **Programmführer** ist die Seite der Zuschauer.
+- **«Beim Abgleich»** heisst bei jedem Abgleich: «Neue kommen beim Abgleich dazu» sagt, dass neue Sender
+  jedes Mal dazukommen.
+- **Heimnetz** ist das Heimnetzwerk, nie «zu Hause».
+- **Zitierte Bedienelemente** tragen genau den Schriftzug des Knopfs oder Filters in derselben Sprache.
+- **Zählstücke in Sätzen** («{{channels}} in {{groups}}»): Der Fall richtet sich nach dem Satz, in den die
+  App das Stück einbaut. Sprachen mit Fällen (pl, cs, ru, uk, hu, fi) prüfen jede Zusammensetzung im Code.
+- **Nicht übersetzen** (wie Abschnitt 11): Multicast, HLS, MPEG-TS, M3U, Xtream, XMLTV, HEVC, MPEG-2,
+  `SLOUCHCAT_LIVE_PAUSE_DIR` und die Qualitätskürzel UHD, FHD, HD, SD.
+
+| de | en | fr | es | it | nl | pt-BR | pt-PT | pl | sv | da | nb | fi | cs | hu | tr | ru | uk | ja | ko | zh-CN | zh-TW |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Fernsehen | TV | TV | TV | TV | Tv | TV | TV | TV | Tv | TV | TV | TV | TV | TV | TV | ТВ | Телебачення | テレビ | TV | 电视 | 電視 |
+| Sender (Mehrzahl; Fernsehsender, nie das Wort für Radiosender) | Channels | Chaînes | Canales | Canali | Zenders | Canais | Canais | Kanały | Kanaler | Kanaler | Kanaler | Kanavat | Kanály | Csatornák | Kanallar | Каналы | Канали | チャンネル | 채널 | 频道 | 頻道 |
+| Quelle | Source | Source | Fuente | Sorgente | Bron | Fonte | Fonte | Źródło | Källa | Kilde | Kilde | Lähde | Zdroj | Forrás | Kaynak | Источник | Джерело | ソース | 소스 | 来源 | 來源 |
+| Senderliste (alles, was eine Quelle bringt) | Channel list | Liste de chaînes | Lista de canales | Elenco canali | Zenderlijst | Lista de canais | Lista de canais | Lista kanałów | Kanallista | Kanalliste | Kanalliste | Kanavaluettelo | Seznam kanálů | Csatornalista | Kanal listesi | Список каналов | Список каналів | チャンネルリスト | 채널 목록 | 频道列表 | 頻道目錄 |
+| Im Angebot (was Zuschauer sehen) | In the offer | Dans l’offre | En la oferta | Nell’offerta | In het aanbod | No catálogo | Na oferta | W ofercie | I utbudet | I tilbuddet | I tilbudet | Tarjonnassa | V nabídce | A kínálatban | Katalogda | В подборке | У добірці | ラインナップ | 제공 목록 | 已上架 | 在頻道清單中 |
+| Gruppe | Group | Groupe | Grupo | Gruppo | Groep | Grupo | Grupo | Grupa | Grupp | Gruppe | Gruppe | Ryhmä | Skupina | Csoport | Grup | Группа | Група | グループ | 그룹 | 分组 | 群組 |
+| Programmdaten (Verwaltung) | Programme data | Guide des programmes | Guía de programación | Dati della guida | Programmagegevens | Guia de programação | Dados de programação | Dane programu | Programdata | Programdata | Programdata | Ohjelmatiedot | Programová data | Műsoradatok | Program verileri | Программа передач | Телепрограма | 番組表データ | 편성표 | 节目单 | 節目表 |
+| Programmführer (Zuschauerseite) | Programme guide | Guide des programmes | Guía de programación | Guida TV | Tv-gids | Guia de programação | Guia de programação | Program TV | Programguide | Programoversigt | TV-guide | Ohjelmaopas | Programový průvodce | Műsorfüzet | Program rehberi | Программа передач | Телепрограма | 番組表 | 편성표 | 节目指南 | 節目表 |
+| Abgleichen | Sync | Synchroniser | Sincronizar | Sincronizza | Synchroniseren | Sincronizar | Sincronizar | Synchronizuj | Synkronisera | Synkroniser | Synkroniser | Synkronoi | Synchronizovat | Szinkronizálás | Eşitle | Синхронизировать | Синхронізувати | 同期 | 동기화 | 同步 | 同步 |
+| Empfangsplätze | Reception slots | Emplacements de réception | Plazas de recepción | Slot di ricezione | Ontvangstplekken | Vagas de recepção | Lugares de receção | Miejsca odbioru | Mottagningsplatser | Modtagerpladser | Mottaksplasser | Vastaanottopaikat | Místa příjmu | Vételi helyek | Alım yuvaları | Слоты приема | Слоти прийому | 受信枠 | 수신 슬롯 | 接收名额 | 接收名額 |
+| Xtream-Zugang (Zugang beim Anbieter) | Xtream login | Accès Xtream | Acceso Xtream | Accesso Xtream | Xtream-toegang | Login Xtream | Acesso Xtream | Dostęp Xtream | Xtream-inloggning | Xtream-adgang | Xtream-tilgang | Xtream-tunnukset | Přístup Xtream | Xtream-hozzáférés | Xtream girişi | Доступ Xtream | Доступ Xtream | Xtreamログイン | Xtream 로그인 정보 | Xtream 账号 | Xtream 帳號 |
+| Entwurf | Draft | Brouillon | Borrador | Bozza | Concept | Rascunho | Rascunho | Wersja robocza | Utkast | Kladde | Utkast | Luonnos | Koncept | Piszkozat | Taslak | Черновик | Чернетка | 下書き | 초안 | 草稿 | 草稿 |
+| Vorschläge | Suggestions | Suggestions | Sugerencias | Suggerimenti | Suggesties | Sugestões | Sugestões | Propozycje | Förslag | Forslag | Forslag | Ehdotukset | Návrhy | Javaslatok | Öneriler | Предложения | Пропозиції | 候補 | 제안 | 建议 | 建議 |
+| Ausgeblendet | Hidden | Masqué | Oculto | Nascosto | Verborgen | Oculto | Oculto | Ukryta | Dold | Skjult | Skjult | Piilotettu | Skryto | Elrejtve | Gizli | Скрыта | Приховано | 非表示 | 숨김 | 已隐藏 | 已隱藏 |
+| Bereithalten | Keep warm | Garder prête | Mantener listo | Tieni pronto | Klaarhouden | Manter pronto | Manter pronto | Gotowość | Håll redo | Hold klar | Hold klar | Valmiina | Pohotovost | Készenlét | Hazır tutma | Наготове | Напоготові | 常時受信 | 상시 수신 | 保持就绪 | 保持待命 |
+| Netzwerkfreigaben | Network grants | Autorisations réseau | Autorizaciones de red | Autorizzazioni di rete | Netwerktoestemmingen | Autorizações de rede | Autorizações de rede | Zgody sieciowe | Nätverksgodkännanden | Netværkstilladelser | Nettverkstillatelser | Verkkoluvat | Síťová povolení | Hálózati engedélyek | Ağ izinleri | Сетевые разрешения | Мережеві дозволи | ネットワーク許可 | 네트워크 허용 | 网络授权 | 網路授權 |
+| Pause | Pause | Pause | Pausa | Pausa | Pauzeren | Pausar | Pausa | Wstrzymaj | Pausa | Pause | Pause | Tauko | Pozastavit | Szünet | Duraklat | Пауза | Пауза | 一時停止 | 일시정지 | 暂停 | 暫停 |
+| Zu Live | Go live | Retour au direct | Ir al directo | Vai in diretta | Naar live | Voltar ao vivo | Ir para o direto | Na żywo | Till live | Gå live | Til live | Siirry liveen | Zpět na živě | Élő adásra | Canlıya dön | В эфир | До ефіру | ライブへ | 실시간으로 | 回到直播 | 回到直播 |
+| Anbieter | Provider | fournisseur | proveedor | fornitore | aanbieder | provedor | fornecedor | dostawca | leverantör | udbyder | leverandør | palveluntarjoaja | poskytovatel | szolgáltató | sağlayıcı | провайдер | провайдер | プロバイダー | 제공자 | 提供商 | 提供者 |
+| Ausnahme (Sender, aus einer gewählten Gruppe genommen) | Exception | exception | excepción | eccezione | uitzondering | exceção | exceção | wyjątek | undantag | undtagelse | unntak | poikkeus | výjimka | kivétel | istisna | исключение | виняток | 例外 | 예외 | 例外 | 例外 |
+| Zuordnung (Programmdaten zu Sender) | Mapping | association | asignación | associazione | toewijzing | associação | associação | przypisanie | matchning | kobling | tilordning | kohdistus | přiřazení | megfeleltetés | eşleştirme | сопоставление | зіставлення | 割り当て | 매핑 | 匹配 | 對應 |
+| Unterwegs (Arbeit im Hintergrund) | Underway | en cours | en curso | in corso | onderweg | em andamento | em curso | w toku | pågår | undervejs | pågår | käynnissä | probíhá | folyamatban | devam ediyor | в работе | у роботі | 進行中 | 진행 중 | 进行中 | 進行中 |
+| Alle Treffer | All matches | tous les résultats | todos los resultados | tutti i risultati | alle resultaten | todos os resultados | todos os resultados | wszystkie wyniki | alla träffar | alle resultater | alle treff | kaikki osumat | všechny nalezené | minden találat | tüm eşleşmeler | все найденные | усі збіги | 該当するすべて | 모든 결과 | 全部结果 | 所有結果 |
