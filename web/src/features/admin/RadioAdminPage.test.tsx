@@ -975,4 +975,82 @@ describe('radio administration', () => {
       expect(screen.getByText('Radio Swiss Pop ist nicht mehr im Angebot.')).toBeVisible(),
     );
   });
+
+  /**
+   * The station list as the server holds it: in the offer until a step is stored. The first read
+   * answers at once; every later one is held and answers on `release` with what the server held
+   * when it was asked (`asked`) or holds now.
+   */
+  function stationListRoutes(when: 'asked' | 'now', listed: AdminRadioStation = station) {
+    let offered = true;
+    let reads = 0;
+    const held: (() => void)[] = [];
+    const page = () =>
+      offered ? { items: [listed], total: 1, offset: 0 } : { items: [], total: 0, offset: 0 };
+    mockApi(
+      radioRoutes({
+        'GET /admin/radio/stations': () => {
+          reads += 1;
+          if (reads === 1) return json(page());
+          const asked = page();
+          return new Promise<Response>((resolve) => {
+            held.push(() => resolve(json(when === 'asked' ? asked : page())));
+          });
+        },
+        'POST /admin/radio/offer/apply': () => {
+          offered = false;
+          return json({ offer: offer({ version: 5 }), queuedLogos: 0, demarkedStationIds: [] });
+        },
+      }),
+    );
+    return held;
+  }
+
+  it('reads the list again after a step stored while a search was on its first read', async () => {
+    // The search's first read is asked before the step and answers after it, with the station
+    // still in the offer. Invalidating alone keeps that read, and its answer clears the mark.
+    const held = stationListRoutes('asked');
+    await renderAdminPage('/admin/radio?tab=sender');
+    const user = userEvent.setup();
+    const out = await screen.findByRole('button', {
+      name: 'Radio Swiss Pop aus dem Angebot nehmen',
+    });
+    await user.type(screen.getByRole('textbox', { name: 'Sender suchen' }), 'Swiss');
+    await waitFor(() => expect(held).toHaveLength(1));
+    await user.click(out);
+    expect(await screen.findByText('Radio Swiss Pop ist nicht mehr im Angebot.')).toBeVisible();
+    // The read from before the step answers; the read after the step, asked anew, as well.
+    await waitFor(() => expect(held).toHaveLength(2));
+    held.forEach((release) => release());
+    expect(await screen.findByText('Keine Sender gefunden.')).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: 'Radio' })).toHaveFocus(),
+    );
+  });
+
+  it('moves the focus to the h1 once the list of a filter set during the read after the step arrived', async () => {
+    // The list is read again after the step; a filter set meanwhile replaces that read with its
+    // own (the invalidation ends there), and the row leaves only with the filter's answer.
+    const held = stationListRoutes('now', { ...station, provider: 'srg-ssr.ch' });
+    await renderAdminPage('/admin/radio?tab=sender');
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', { name: 'Radio Swiss Pop aus dem Angebot nehmen' }),
+    );
+    expect(await screen.findByText('Radio Swiss Pop ist nicht mehr im Angebot.')).toBeVisible();
+    // The read after the step is on its way; the filter by the row's provider starts its own.
+    await waitFor(() => expect(held).toHaveLength(1));
+    const filter = screen.getByRole('button', { name: 'Nach Anbieter srg-ssr.ch filtern' });
+    await user.click(filter);
+    await waitFor(() => expect(held).toHaveLength(2));
+    // The filter's answer takes its time: a focus judged when the replaced read ended (a frame or
+    // 100 ms later, afterRender) would find the row still there and leave the focus to the body.
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(filter).toHaveFocus();
+    held[1]?.();
+    expect(await screen.findByText('Keine Sender gefunden.')).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { level: 1, name: 'Radio' })).toHaveFocus(),
+    );
+  });
 });
