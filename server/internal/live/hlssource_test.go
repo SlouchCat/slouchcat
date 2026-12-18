@@ -16,7 +16,7 @@ import (
 // HLS sources (concept 31 section 5.3, package 5) against a fake provider of playlists and TS
 // segments, and the scheduled sync of lists and logins (5.10, K31-F-03, F-04).
 
-// fakeHLS answers /a.m3u8 with a playlist of four TS segments of 2 s (or the playlist set), and
+// fakeHLS answers /a.m3u8 with a live playlist of four TS segments of 2 s (or the playlist set), and
 // every segment with a few MPEG-TS pictures.
 type fakeHLS struct {
 	mu       sync.Mutex
@@ -36,8 +36,13 @@ func (f *fakeHLS) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(append(st.Tables(), st.Frames(5)...))
 }
 
+// hlsPlaylist is a live playlist, without #EXT-X-ENDLIST: with it the receiver hands on the four
+// segments at once and ends with io.EOF, and the reconnect that follows starts a new generation
+// within milliseconds. A viewer that found its start point just before then ends with
+// errGeneration before its first byte (a clean end, 5.7) and waitData fails, though nothing is
+// wrong. Live, the stream stays in its generation and the reload waits for hlsMinReload.
 const hlsPlaylist = "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n#EXT-X-MEDIA-SEQUENCE:7\n" +
-	"#EXTINF:2.0,\ns7.ts\n#EXTINF:2.0,\ns8.ts\n#EXTINF:2.0,\ns9.ts\n#EXTINF:2.0,\ns10.ts\n#EXT-X-ENDLIST\n"
+	"#EXTINF:2.0,\ns7.ts\n#EXTINF:2.0,\ns8.ts\n#EXTINF:2.0,\ns9.ts\n#EXTINF:2.0,\ns10.ts\n"
 
 // TestHLSSource: a single address of an HLS playlist is received over its segments through the
 // source's guarded transport; an encrypted HLS source and one with separate sound end with their
