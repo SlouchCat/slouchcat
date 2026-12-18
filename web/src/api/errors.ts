@@ -134,6 +134,14 @@ const problemKeys = {
   // Sandbox mode (concept 29, 8.1; contract 1.45.0): the server is a copy and refuses what would
   // send something or change something in Seerr, Radarr and Sonarr.
   sandbox: 'errors.code.sandbox',
+  // Live TV (concept 31 package 1, contract 1.58.0): every reception slot is taken, the channel
+  // delivers no picture.
+  live_slots_busy: 'errors.code.live_slots_busy',
+  live_no_signal: 'errors.code.live_no_signal',
+  // The channels of the administration (concept 31, 11.6, contract 1.59.0): a number another
+  // channel has, more channels kept warm than the login has slots minus one.
+  number_taken: 'admin.tv.channels.errors.number_taken',
+  keep_warm_exceeds_slots: 'admin.tv.channels.errors.keep_warm_exceeds_slots',
 } as const;
 
 /** The reasons of `wish_not_allowed` (createWish, withdrawWish), each with its own sentence. */
@@ -211,6 +219,12 @@ const fieldKeys = {
   not_own: 'errors.field.not_own',
   // The address of Seerr (concept 25): http or https without user info, query or fragment.
   seerr_url_invalid: 'errors.field.seerr_url_invalid',
+  // The address of a TV source (concept 31 package 1): unreadable, not http or https, local.
+  invalid_address: 'admin.tv.addressErrors.invalid_address',
+  scheme_not_supported: 'admin.tv.addressErrors.scheme_not_supported',
+  local_not_allowed: 'admin.tv.addressErrors.local_not_allowed',
+  // «Bereithalten» of a TV channel beyond the slots of its login minus one (concept 31, 7.2).
+  keep_warm_exceeds_slots: 'admin.tv.channels.errors.keep_warm_exceeds_slots',
 } as const;
 
 const has = <K extends string>(map: Record<K, string>, key: string): key is K =>
@@ -249,6 +263,8 @@ export function fieldMessage(t: TFunction, code: string): string {
  */
 const fieldOfCode: Record<string, string> = {
   library_path_invalid: 'library.path',
+  // The number of a TV channel belongs to another channel (concept 31, 9.3).
+  number_taken: 'number',
   tmdb_key_invalid: 'tmdbApiKey',
   tmdb_unreachable: 'tmdbApiKey',
   feed_unreachable: 'feedUrl',

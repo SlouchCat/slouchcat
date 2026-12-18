@@ -192,3 +192,130 @@ kommt mit Stufe 2:
 - **Riegel im Netzwerkweg aller Clients:** von Marco verworfen (F-11).
 - **Eine Operation mit Sitzung statt `Health`:** Die Marke fehlte vor der Anmeldung, wo die
   Verwechslung beginnt.
+
+## Nachtrag vom 10. Dezember 2026: Empfänge von Fernsehen (Konzept 31)
+
+> **Überholt** durch den Nachtrag vom 14. Dezember 2026: Fernsehen läuft im Testbetrieb wie produktiv.
+> Die Regeln unten gelten nicht mehr; sie stehen hier zur Nachvollziehbarkeit.
+
+**Anlass:** Konzept 31 (Live-TV, Frage 40) holt Sender als Strom von einem Anbieter. Ein Stromabruf ist
+ein GET und fiele nach diesem ADR unter «liest nur». Er nimmt aber dem Haushalt einen Empfangsplatz
+seines Abonnements weg, wenn die Instanz eine Kopie von produktiv ist, und der Anbieter kann ihn zählen.
+Test und dev laufen im Testbetrieb, und dort nimmt Marco jedes Paket ab; ganz sperren ginge also nicht
+(Konzept 31, Abschnitt 5.11).
+
+**Entscheid:**
+
+- Im Testbetrieb gibt es beim Fernsehen nichts ohne Zuschauer: kein Bereithalten, kein Nachlauf, keine
+  Nachbarn.
+- Empfänge öffnet der Server im Testbetrieb nur bis `SLOUCHCAT_SANDBOX_LIVE_SLOTS`, zusammen über alle
+  Quellen. Ohne Angabe gilt 0: Der Abruf antwortet 409 `sandbox`, bevor eine Verbindung aufgeht. Der Wert
+  kommt wie der Schalter selbst nur aus der Umgebung, nie aus der Datenbank oder der Verwaltung.
+- `sandboxguard` kennt dafür eine neue Art von Stelle, **`live`**: in Paketen unter `internal/live` jeder
+  Aufruf von `Do`, `Get` und `Head` eines `*http.Client` (und des Standard-Clients), von `RoundTrip`,
+  von `Dial` und `DialContext` eines `*net.Dialer` und von `net.Dial…`, auch als GET. Jede solche Stelle
+  steht in `sites.txt`, gesperrt mit den Tests `TestSandboxLiveNoSlotsNoReception`,
+  `TestSandboxLiveCapHolds` und `TestSandboxLiveNothingWithoutViewer`. Der Test
+  `TestSandboxLiveFinderReportsNewSite` schleust einen Empfang in ein Paket unter `internal/live` und in
+  ein anderes ein und prüft, dass nur der erste als Stelle gilt.
+- Tabelle 8.1 von Konzept 29 hat dafür Zeile 11, `rows.txt` und `tableRows` zählen mit.
+
+**Grenzen:** Die Art `live` gilt nur unter `internal/live`. Ein Empfang, den jemand ausserhalb dieses
+Pakets baut, findet der Sucher nicht; das verbietet die Gliederung von Konzept 31 und prüft die
+Durchsicht. Die Anmeldung bei Xtream (Punkt 3 von 5.11) und Multicast kommen mit späteren Paketen; sie
+fallen dann unter dieselbe Art.
+
+## Nachtrag vom 11. Dezember 2026: Fernsehen, Pakete 2 bis 8 (Konzept 31)
+
+> **Überholt** durch den Nachtrag vom 14. Dezember 2026: Die Stellen der Art `live` sind nicht mehr
+> gesperrt, und die genannten Tests `TestSandboxLive…` gibt es nicht mehr (ausser
+> `TestSandboxLiveFinderReportsNewSite`). Der Text unten beschreibt den Stand bis dahin.
+
+**Anlass:** Die Pakete 2 bis 8 von Konzept 31 bringen Multicast, Senderlisten, HLS-Quellen, Xtream,
+Programmdaten und Logos. Der Nachtrag vom 10. Dezember liess Xtream und Multicast für später offen. Hier
+steht, wie die Stellen gebaut sind; massgeblich ist `server/internal/sandboxguard/sites.txt`.
+
+**Die Art `live`** findet unter `internal/live` jeden Aufruf von `Do`, `Get` und `Head` eines
+`*http.Client`, von `RoundTrip`, von `Dial` und `DialContext` eines `*net.Dialer` und von `net.Dial`,
+`DialTimeout`, `DialTCP`, `DialUDP`, `DialIP` und `DialUnix`. Gebaut sind diese Stellen:
+
+| Stelle | Klasse | Im Testbetrieb | Tests |
+|---|---|---|---|
+| `source.NewHTTP` (Wähler), `(*HTTP).Open`, `grants.(Transport).RoundTrip` | gesperrt | jeder Abruf einer Adresse mit `http` oder `https` belegt vorher einen Platz (`slots.acquire`): der Strom eines Senders, die Prüfung einer Adresse, das Laden einer Senderliste, jeder Xtream-Aufruf. Zusammen höchstens `SLOUCHCAT_SANDBOX_LIVE_SLOTS`, ohne Angabe keiner (`model.ErrSandbox`, 409 `sandbox`); nie ein Platz ohne Zuschauer | `TestSandboxLiveNoSlotsNoReception`, `TestSandboxLiveCapHolds`, `TestSandboxLiveNothingWithoutViewer`, `TestSandboxLiveProbeNeedsSlot` |
+| `source.(*HLS).get` | gesperrt | Playlist und Segmente einer HLS-Quelle nur in einem Empfang für einen Zuschauer | wie oben |
+| `xtream.(*Client).fetch` | gesperrt | jeder Aufruf von `player_api.php` gilt als Anmeldung und läuft nur auf einen Knopf (Hinzufügen, Speichern mit neuen Zugangsdaten, `refreshLiveSource`); der Job `live.sources.sync` lässt Xtream-Zugänge aus und endet `model.ErrSandbox` «übersprungen»; die Prüfung einer Adresse mit Xtream-Merkmalen meldet sich nicht an, und ein abgewiesener Strom fragt das Panel nicht von selbst | `TestSandboxLiveXtreamOnlyByHand` |
+| `live.(*Service).fetchGuide` | gesperrt | `xmltv.php` eines Xtream-Zugangs nur, wenn der Administrator das Laden startet; der Job `live.epg.load` lässt es aus und endet «übersprungen». Eigene Adressen und `url-tvg` einer Liste laden wie sonst | `TestSandboxLiveGuideXtreamByHand` |
+| `companion.NewClient` | `inside` | Unix-Socket zum Multicast-Begleiter derselben Installation; nichts verlässt den Rechner, der Begleiter sendet nichts | – |
+| `logo.Fetch` | `reads` | GET eines Logos ohne Zugangsdaten und ohne Platz, nur im Hintergrundjob | – |
+
+Dazu bleiben in der Installation (Art `file`, Klasse `inside`): der Socket des Begleiters
+(`companion.Listen`), die Zwischendatei der Programmdaten (`epg.Spool`, `(*File).Close`) und die Logos
+unter `<cacheDir>/images/live/` (`logo.Store`, `logo.Remove`).
+
+**Was sonst gilt:**
+
+- Multicast belegt keinen Platz der Umgebung: Der Beitritt geschieht im Begleiter, der Server liest den
+  übergebenen Socket. Ein Multicast-Sender läuft aber auch im Testbetrieb nur mit Zuschauer; die Prüfung
+  eines Senders nach einer Multicast-Freigabe entfällt.
+- Ohne Zuschauer läuft nichts: kein Bereithalten, kein Nachlauf, keine Nachbarn, und ein Empfang endet
+  sofort mit seinem letzten Abruf (`TestSandboxLiveNoRejoinWait`). Ohne Plätze bekommt auch die Playlist
+  des Browsers 409 `sandbox` (`TestSandboxLiveBrowser`).
+- Tabelle 8.1 von Konzept 29 behält elf Zeilen; Zeile 11 nennt die Empfänge und die drei Tests aus
+  `rows.txt`. Die übrigen Stellen belegen ihre Tests über `sites.txt`.
+
+**Abweichung vom Konzept:** 5.11 Punkt 4 sagt, Listen liefen im Testbetrieb wie sonst. Gebaut belegt das
+Laden einer Senderliste über eine Adresse einen Platz wie eine Prüfung (Bauplan B.17): Ohne
+`SLOUCHCAT_SANDBOX_LIVE_SLOTS` lädt eine Testinstanz keine Liste von einer Adresse, und der Abgleich nach
+Zeitplan endet «übersprungen». Hochgeladene Listen lesen nichts von aussen.
+
+**Grenzen:** Wie im Nachtrag vom 10. Dezember: Die Art `live` gilt nur unter `internal/live`.
+`os/exec` für ffmpeg liegt in `transcode` und öffnet keine Verbindung; ffmpeg bekommt nie eine Adresse.
+
+## Nachtrag vom 14. Dezember 2026: Fernsehen wie produktiv (Konzept 31)
+
+**Anlass:** Bei der Abnahme der Pakete 2 bis 8 auf dev startete jeder Senderwechsel im Browser kalt,
+weil der Testbetrieb Bereithalten, Nachlauf und Nachbarn abschaltete; das Umschalten liess sich dort
+nicht beurteilen. Marco hat am 14. Dezember 2026 entschieden, dass der Testbetrieb beim Fernsehen
+genau wie der produktive Betrieb funktioniert, und von drei Angeboten «Alles wie produktiv» gewählt
+(`docs/planning/04-entscheidungen.md`, Nachtrag zu Frage 40).
+
+**Entscheid:**
+
+- Die Nachträge vom 10. und 11. Dezember 2026 sind aufgehoben, ebenso Abschnitt 5.11 und der Entscheid
+  21.5 (B) von Konzept 31. Bereithalten, Nachlauf, Nachbarn, das Halten nach eigenem Ende und die Prüfung
+  nach einer Multicast-Freigabe laufen im Testbetrieb wie produktiv, für alle Quellen.
+- `SLOUCHCAT_SANDBOX_LIVE_SLOTS` entfällt. Die Zahl der Empfänge begrenzen nur die Plätze je Quelle. Ein
+  Container, der die Variable noch setzt, startet normal: Der Server liest nur Variablen, die er kennt.
+- Xtream (`player_api.php`, `xmltv.php`) läuft auch nach Zeitplan.
+- Für Fernsehen gilt Regel 13 nach ihrem Wortlaut: Empfänge, Listen, Programmdaten und Xtream-Aufrufe
+  sind GET und «lesen nur». Der Dienst `live` hat keinen Schalter für den Testbetrieb und antwortet nie
+  `model.ErrSandbox`.
+- Alles andere am Testbetrieb bleibt, wie es ist: E-Mail, Push, Telegram, Seerr, Radarr, Sonarr,
+  Podcast-Downloads und das Löschen von Dateien der Bibliothek sind weiter gesperrt.
+
+**Wie die Stellen jetzt eingeordnet sind** (`server/internal/sandboxguard/sites.txt`): Die Art `live`
+bleibt, damit der Sucher jeden Abruf unter `internal/live` meldet und ein neuer beurteilt werden muss
+(`TestSandboxLiveFinderReportsNewSite`). Keine dieser Stellen ist gesperrt:
+
+| Stelle | Klasse | Grund |
+|---|---|---|
+| `source.NewHTTP` (Wähler), `source.(*HTTP).Open`, `grants.(Transport).RoundTrip` | `reads` | GET des Stroms eines Empfangs und einer Prüfung |
+| `source.(*HLS).get` | `reads` | GET von Playlist und Segmenten einer HLS-Quelle |
+| `xtream.(*Client).fetch` | `reads` | GET von `player_api.php`, auch nach Zeitplan |
+| `live.(*Service).fetchGuide` | `reads` | GET von Programmdaten, auch `xmltv.php` nach Zeitplan |
+| `logo.Fetch` | `reads` | GET eines Logos (unverändert) |
+| `companion.NewClient` | `inside` | Unix-Socket zum Begleiter derselben Installation (unverändert) |
+
+Sendete eine Stelle unter `internal/live` mit einer anderen Methode als GET oder HEAD, wäre sie zugleich
+eine Stelle der Art `http` und bräuchte eine eigene Zeile. Zeile 11 der Tabelle 8.1 von Konzept 29 prüft
+jetzt `TestSandboxLiveAsInProduction`: Kein Code unter `internal/live` hat eine Funktion `WithSandbox`
+oder benutzt `model.ErrSandbox`. Entfallen sind mit der Regel `TestSandboxLiveNoSlotsNoReception`,
+`TestSandboxLiveCapHolds`, `TestSandboxLiveNothingWithoutViewer`, `TestSandboxLiveXtreamOnlyByHand`,
+`TestSandboxLiveGuideXtreamByHand` und `TestSandboxLiveBrowser`. `TestSandboxLiveProbeNeedsSlot` und
+`TestSandboxLiveNoRejoinWait` prüfen ihren produktiven Teil weiter als `TestProbeRealReceiverTakesASlot`
+und `TestRejoinWaitAfterNewGeneration`; Xtream nach Zeitplan prüfen neu `TestXtreamScheduledSync` und
+`TestGuideXtreamScheduled`.
+
+**Genannt und in Kauf genommen:** Test und dev sind Kopien von produktiv mit denselben Zugangsdaten. Ein
+Empfang dort belegt beim Anbieter einen Platz des Haushalts; bei einem Anbieter mit ein bis zwei Plätzen
+kann das den Haushalt aussperren.

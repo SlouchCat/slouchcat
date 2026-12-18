@@ -157,6 +157,7 @@ type authEnv struct {
 	tmdb *authTestTMDB
 	libs *authTestLibraries
 	logs *bytes.Buffer
+	adm  *admin.Service
 }
 
 func newAuthEnv(t *testing.T) *authEnv { return newAuthEnvAt(t, &stepClock{now: time.Now()}) }
@@ -192,7 +193,7 @@ func newAuthEnvAt(t *testing.T, clock *stepClock, wire ...func(*admin.Service)) 
 	h := NewHandler(Options{
 		Version: "test", Started: time.Now(), Logger: log, Web: http.NotFoundHandler(), Auth: a, Profiles: a, Access: a, Admin: adm,
 	})
-	return &authEnv{h: h, db: db, auth: a, tmdb: tmdb, libs: libs, logs: &logs}
+	return &authEnv{h: h, db: db, auth: a, tmdb: tmdb, libs: libs, logs: &logs, adm: adm}
 }
 
 // call sends a request with an optional JSON body and cookie; POSTs carry the CSRF header.

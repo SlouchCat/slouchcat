@@ -47,3 +47,11 @@ output-options:
     - getExternalTitleImage
     - getAdminExternalTitleImage
     - getWishGenreBackdrop
+    # Live TV (concept 31 package 1, contract 1.58.0): the long MPEG-TS response of a channel.
+    - getLiveChannelStream
+    # Live TV (concept 31 packages 4 and 6, contract 1.59.0): the HLS of the browser and the channel logo.
+    - getLiveHlsPlaylist
+    - getLiveHlsInit
+    - getLiveHlsSegment
+    - getLiveChannelLogo
+    - getAdminLiveChannelLogo

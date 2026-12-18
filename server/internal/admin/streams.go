@@ -38,6 +38,14 @@ func (s *Service) WithStreams(st Streams) *Service {
 	return s
 }
 
+// WithSessionsRevoked runs fn after DeleteDevice revoked the sessions of the device, with their
+// ids (the live TV service ends their streams, concept 31 section 14). fn must not block. It
+// returns the receiver.
+func (s *Service) WithSessionsRevoked(fn func(ctx context.Context, sessionIDs []int64)) *Service {
+	s.sessionsRevoked = fn
+	return s
+}
+
 // ListDevices returns every device, last contact first, with the owner of its last playback start
 // (account e-mail and profile name), its capability profile and its running streams (W-7).
 func (s *Service) ListDevices(ctx context.Context) ([]model.AdminDevice, error) {
@@ -91,8 +99,12 @@ func (s *Service) DeleteDevice(ctx context.Context, id string) error {
 	}
 	now := sql.NullInt64{Int64: s.now().UnixMilli(), Valid: true}
 	device := sql.NullString{String: id, Valid: true}
-	if _, err := s.write.RevokeDeviceSessions(ctx, appq.RevokeDeviceSessionsParams{DeviceID: device, Now: now}); err != nil {
+	revoked, err := s.write.RevokeDeviceSessions(ctx, appq.RevokeDeviceSessionsParams{DeviceID: device, Now: now})
+	if err != nil {
 		return fmt.Errorf("revoke device sessions: %w", err)
+	}
+	if s.sessionsRevoked != nil && len(revoked) > 0 {
+		s.sessionsRevoked(ctx, revoked)
 	}
 	if s.streams != nil {
 		if err := s.streams.EndDevice(ctx, id); err != nil {

@@ -8,6 +8,7 @@ import {
   resetFocus,
   tabTo,
 } from './keyboard';
+import { expectRowInBand, pointAt, pressInBand, scrollYOf, settle } from './livetv';
 
 // /admin/jobs (concept 09, ADR 0017; concept 12 variant C) by keyboard (rule 8): the page is
 // reached through the admin navigation, the group tabs move with the arrow keys and live in
@@ -713,4 +714,52 @@ test.describe('failures', () => {
     await expect(dismissDialog).toHaveCount(0);
     await expectNoFocusTrap(page);
   });
+});
+
+// The jobs' table by keyboard and by pointer (QA 3, D3 and D6): ↓ through every row and ↑ back,
+// the focused row stands whole below the app's fixed header after every key (the page has no
+// scroll padding for it; DataTable takes the header itself); a click into a field of an open
+// fold-out near the bottom of the window does not scroll the page (a text or time field matches
+// :focus-visible after a click as well, so the table goes by the last input instead).
+test('the jobs table keeps the focused row below the header, and a click in a fold-out does not scroll @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await resumeAll(owner);
+  await restoreSweep(owner);
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await page.goto('/admin/jobs');
+  await expect(page.getByRole('heading', { level: 1, name: 'Hintergrundjobs' })).toBeVisible();
+  const rows = page.locator('tbody tr[data-place]');
+  await expect(rows.first()).toBeVisible();
+  const count = await rows.count();
+  expect(count, 'rows to walk').toBeGreaterThan(5);
+  await rows.first().locator('button').first().focus();
+  await expectRowInBand(page, 'the first row');
+  for (let i = 1; i < count; i += 1) await pressInBand(page, 'ArrowDown', `↓ ${i}`);
+  for (let i = 1; i < count; i += 1) await pressInBand(page, 'ArrowUp', `↑ ${i}`);
+  // At the first row ↑ keeps the focus and the page.
+  const top = await scrollYOf(page);
+  await pressInBand(page, 'ArrowUp', '↑ at the first row');
+  expect(await scrollYOf(page), '↑ at the first row scrolls nothing').toBe(top);
+
+  // By pointer: the sweep's fold-out, its date field near the bottom of the window.
+  const toggle = page.getByRole('button', { name: SWEEP_NAME, exact: true });
+  await pointAt(page, toggle);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  const once = foldOut(page, SWEEP_NAME)
+    .getByRole('region', { name: `Zeitplan von ${SWEEP_NAME}` })
+    .getByLabel('Einmalig am');
+  await once.evaluate((field) =>
+    window.scrollBy({
+      top: field.getBoundingClientRect().bottom - (window.innerHeight - 24),
+      behavior: 'instant',
+    }),
+  );
+  await settle(page);
+  const before = await scrollYOf(page);
+  await pointAt(page, once);
+  await expect(once).toBeFocused();
+  await settle(page);
+  expect(await scrollYOf(page), 'a click into the field scrolls nothing').toBe(before);
 });

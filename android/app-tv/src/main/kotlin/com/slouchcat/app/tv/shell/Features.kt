@@ -4,6 +4,7 @@ import com.slouchcat.app.tv.audio.AudioFeature
 import com.slouchcat.app.tv.home.HomeFeature
 import com.slouchcat.app.tv.item.ItemFeature
 import com.slouchcat.app.tv.library.LibraryFeature
+import com.slouchcat.app.tv.livetv.LiveTvFeature
 import com.slouchcat.app.tv.notifications.NotificationsFeature
 import com.slouchcat.app.tv.lists.ListsFeature
 import com.slouchcat.app.tv.person.PersonFeature
@@ -35,4 +36,5 @@ val features: List<TvFeature> = listOf(
     AudioFeature(),
     WishesFeature(),
     NotificationsFeature(),
+    LiveTvFeature(),
 )

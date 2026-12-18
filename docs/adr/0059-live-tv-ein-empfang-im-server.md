@@ -94,3 +94,87 @@ Players füllen, Decoder starten. Die ersten zwei Posten sind die grössten, und
 - Mit der Annahme dieses ADR ändern sich CLAUDE.md (Regel 11), die Spec und der Plan. Die Regeln 10 (neue
   Schlüsselnamen der Redaction) und 13 (neue Art von Stelle im Testbetrieb) und der Nachtrag zu ADR 0057 kommen
   mit dem Paket, das sie umsetzt, zusammen mit Code und Test.
+
+## Nachtrag vom 11. Dezember 2026: gebaut in den Paketen 2 bis 8
+
+Der Status bleibt «angenommen». Gebaut sind die Entscheide 5, 9 und 10 so; Abweichungen vom Konzept sind
+benannt. Die übrigen Entscheide des Baus stehen im Konzept, Abschnitt 20.2.
+
+**Begleiter (Entscheid 9).** Unterbefehl `slouchcat multicast` (`server/cmd/slouchcat/multicast.go`,
+Paket `server/internal/live/companion`), gestartet von `deploy/compose.multicast.yaml`: im Netz des
+Rechners (`network_mode: host`), als `PUID:PGID`, `cap_drop: [ALL]`, `no-new-privileges`, nur lesbares
+Dateisystem, eingehängt nur `./multicast` unter `/run/slouchcat-multicast`, in der Umgebung nur `TZ` und
+`SLOUCHCAT_MULTICAST_INTERFACES`. Der Socket `multicast.sock` (`SLOUCHCAT_MULTICAST_SOCKET`, bei beiden
+derselbe Standard) hat die Rechte `0600`; der Begleiter nimmt nur ein Gegenüber mit derselben
+Benutzernummer an (`SO_PEERCRED`). Je Verbindung eine JSON-Zeile hin und zurück (`join`, `interfaces`),
+bei `join` mit dem Socket als `SCM_RIGHTS`. Er prüft selbst: nur Multicast, nie `224.0.0.0/24`,
+`239.255.255.250` und link- oder schnittstellenlokale IPv6-Gruppen, Ports ab 1024, nur seine
+Schnittstellen (ohne Liste die mit der Standardroute), höchstens 60 Beitritte je Minute. Auf
+`interfaces` meldet er die globalen IPv6-Präfixe seiner Schnittstellen; der Server zählt sie zum
+Heimnetz. Ohne Begleiter: Problem `companion_missing`.
+
+- Abweichung von 8.3: Die Prüfung probiert nicht jede erlaubte Schnittstelle aus. Die Schnittstelle
+  wählt der Administrator bei der Freigabe; vorgeschlagen ist die mit der Standardroute.
+- Nach einer Multicast-Freigabe empfängt der Server den ersten Sender ohne Zuschauer kurz über einen
+  Platz (8.5), damit die Verwaltung das Fehlerbild nennt; im Testbetrieb nicht.
+- Der Rückfall aus R-15 (Begleiter reicht die Daten selbst durch) ist nicht gebaut.
+
+**Formen (Entscheid 5).** Die Form wählt der Server je Abruf aus dem Query `codecs` des Geräts
+(`h264`, `hevc`, `mpeg2`, `aac`, `ac3`, `eac3`, `mp2`) und den gelernten Formaten des Senders
+(`live_channels.formats`). Ohne `codecs` oder solange die Formate unbekannt sind: «Original». Ein Bild,
+das das Gerät nicht dekodiert, antwortet 415 `live_not_playable`; Bilder wandelt der Server nicht
+(Paket 9). Fehlt nur der Ton und kann das Gerät AAC: «Kompatibel». Der Browser holt immer HLS
+(`/live/channels/{id}/hls/…`) in der Form «Kompatibel»; Zuschauer ist er, solange er die Playlist in den
+letzten drei Zieldauern geholt hat. Eine Wandlung je Sender, höchstens `maxConversions` gleichzeitig
+(Vorgabe 4, 0 bis 16), darüber 409 `live_conversions_busy`. Die zwei ffmpeg-Aufrufe stehen in
+`transcode` (`StartLiveCompat`, `StartLiveRepack`; CLAUDE.md Regel 3).
+
+**Freigaben (Entscheid 10).** Zwei Arten je Quelle: `multicast` (Gruppe, Port, Schnittstelle, bei
+fester Quelle deren Adresse) und `local` (Schema, IP, Port, Pfad; bei HLS die Playlist und der Ordner
+ihrer Segmente bis zum letzten `/`). `netguard.RefuseLocalUnless` prüft jede Verbindung an der
+aufgelösten Adresse; nie freigebbar sind die Bereiche von `netguard.NeverGrantable` und die Netze der
+eigenen Schnittstellen des Servers. Ein Transport mit einer Freigabe im Heimnetz hält keine ruhenden
+Verbindungen (`DisableKeepAlives`). Eine Adresse im Heimnetz wird vor ihrer Freigabe nicht abgerufen:
+Prüfen und Anlegen antworten mit der Art `stream` und `grantsNeeded.local`; eine Senderliste im
+Heimnetz lädt der Administrator als Datei hoch. Multicast-Freigaben derselben Gruppe und Schnittstelle
+übernimmt eine zweite Quelle von selbst, Adressen im Heimnetz nicht. Ändert ein freigegebener Name seine
+Adresse: Problem `address_changed`; ohne Freigabe: `grant_missing`.
+
+## Nachtrag vom 15. Dezember 2026: Bild-Umwandlung (Paket 9)
+
+Der Satz «Bilder wandelt der Server nicht (Paket 9)» im Nachtrag vom 11. Dezember gilt nicht mehr. Auf Marcos
+Wort vom 15. Dezember 2026 ist Paket 9 gebaut (Konzept 31, Abschnitt 20.2 «Paket 9», Entscheid 21.3 B):
+
+- Die Wandlung «Kompatibel» gibt es je Sender in zwei Varianten: Bild kopiert, oder Bild als H.264 neu
+  kodiert (entflochten, höchstens 720 Zeilen). Beide zählen zu `maxConversions`; es gibt keine zweite Grenze.
+- Das neu kodierte Bild bekommt der Browser bei MPEG-2, bei HEVC ohne `hevc` im Query `codecs` der Playlist
+  und bei H.264 mit Zeilensprung; das Handy, wenn es das Bildformat des Senders nicht meldet. Der Fernseher
+  bleibt unverändert. Der Entscheid fällt im Server (Regel 12), nach dem ersten Einstiegspunkt des Empfangs.
+- Der Aufruf bleibt in `transcode` (`StartLiveCompat` mit `LiveCompatInput.Encode`, Regel 3) und nutzt die
+  dort erkannte Hardware und die Encoder-Schalter der Bibliothek. Ohne H.264-Encoder bleibt es bei 415
+  `live_not_playable`.
+- Die kodierte Variante läuft ohne Adressraum-Grenze (Marcos Entscheid vom 15. Dezember 2026: QSV startete
+  unter 1 GiB bei HD nicht); 64 offene Dateien und leere Umgebung bleiben, die kopierte Variante behält
+  1 GiB. Sie läuft mit nice 19 und belegt kein Budget der Bibliothek.
+- Keine neue Stelle für Regel 13: ffmpeg liest und schreibt nur Pipes und den eigenen Arbeitsordner.
+
+Nichts davon ist gemessen (Auftrag vom 10. Dezember 2026); die offenen Punkte stehen im Konzept.
+
+## Nachtrag vom 15. Dezember 2026: Pause über den Server (Paket 11)
+
+Entscheid 11 («Pause nur im Gerät») und die Zeile «Puffer je Zuschauer im Server» der Tabelle «Verworfen» gelten
+nicht mehr. Auf Marcos Entscheid vom 15. Dezember 2026 pausieren alle Geräte über einen Pause-Speicher im Server;
+der Pause-Speicher der Android-Apps aus Paket 7 entfällt. Entscheid, verworfene Wege und Folgen stehen in
+[ADR 0060](0060-pause-im-live-tv-ueber-den-server.md), das Verfahren im Konzept, Abschnitt 12. Der Ring
+(Entscheid 3) bleibt im Arbeitsspeicher und gehört keinem Zuschauer.
+
+## Nachtrag vom 16. Dezember 2026: Restrisiko des Sockets aus dem Begleiter
+
+Die Sicherheitsprüfung von Konzept 31 (16. Dezember 2026, Befund 7) hält ein Restrisiko fest, das bleibt: Der
+Multicast-Begleiter tritt der Gruppe im Netz des Hosts bei und reicht dem Server den UDP-Socket als
+Dateideskriptor weiter (`companion/join.go`, `companion/server.go`). Der Server hält damit einen Socket des
+Netz-Namensraums des Hosts. Wer im Server Code ausführen kann, kann über diesen Socket im Netz des Hosts
+senden, an der Grenze des Docker-Netzes vorbei. Das setzt eine Codeausführung im Server voraus, die schon für
+sich alles offenlegt, was der Server hält. Ein `shutdown(fd, SHUT_WR)` vor der Übergabe ist für einen nicht
+verbundenen UDP-Socket nicht geprüft und darum nicht gebaut. Das Risiko ist angenommen; der Begleiter läuft
+nur, wer Multicast nutzt (`compose.multicast.yaml`).

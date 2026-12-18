@@ -78,6 +78,9 @@ func (s *server) SignOutMyDevice(ctx context.Context, req gen.SignOutMyDeviceReq
 					return err
 				}
 			}
+			if s.opts.Live != nil {
+				s.opts.Live.EndSession(ctx, id)
+			}
 		}
 		return nil
 	}

@@ -172,6 +172,37 @@ describe('VirtualList', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Eintrag 3' })).toHaveFocus());
   });
 
+  it('a move still waiting ends when the reader puts the focus on the page', async () => {
+    const { rerender } = render(<List slots={entries(2_000, (index) => index === 3)} virtual />);
+    await waitFor(() => expect(screen.getByText('Platz 3')).toBeInTheDocument());
+    const button = screen.getByRole('button', { name: 'Eintrag 2' });
+    button.focus();
+    fireEvent.keyDown(button, { key: 'ArrowDown' });
+    // A click on blank space: the focus goes to the page while the row of the move still stands.
+    button.blur();
+    expect(document.activeElement).toBe(document.body);
+    rerender(<List slots={entries(2_000)} virtual />);
+    await screen.findByRole('button', { name: 'Eintrag 3' });
+    await act(async () => {
+      await new Promise((resolve) => window.setTimeout(resolve, 20));
+    });
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('a move still waiting goes on when the row it started in left the document', async () => {
+    const { rerender } = render(<List slots={entries(2_000, (index) => index === 3)} virtual />);
+    await waitFor(() => expect(screen.getByText('Platz 3')).toBeInTheDocument());
+    const button = screen.getByRole('button', { name: 'Eintrag 2' });
+    button.focus();
+    fireEvent.keyDown(button, { key: 'ArrowDown' });
+    // The row of the move turns empty (its page left), the focus falls to the page with it.
+    rerender(<List slots={entries(2_000, (index) => index === 2 || index === 3)} virtual />);
+    expect(button.isConnected).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+    rerender(<List slots={entries(2_000, (index) => index === 2)} virtual />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Eintrag 3' })).toHaveFocus());
+  });
+
   it('an arrow onto a place that is not drawn focuses the same control of it', async () => {
     render(<List slots={entries(2_000)} virtual two />);
     await waitFor(() => expect(drawn().at(-1)).toBeGreaterThan(16));

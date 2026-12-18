@@ -38,6 +38,11 @@ services:
     # Without it radio plays live only and the administration warns.
     tmpfs:
       - /run/slouchcat/radio:size=564m,mode=0700,uid=${PUID:-1000},gid=${PGID:-1000}
+      # Live TV pause in RAM instead of on disk (concept 31 package 11, D10), optional: uncomment
+      # and set SLOUCHCAT_LIVE_PAUSE_DIR=/run/slouchcat/live-pause in .env. Size for the pauses at
+      # the same time: 30 min x 8 Mbit/s = about 1.8 GB per pause (calculated, not measured); the
+      # server keeps 2 GiB of the folder's file system free and refuses a pause when it is full.
+      # - /run/slouchcat/live-pause:size=4g,mode=0700,uid=${PUID:-1000},gid=${PGID:-1000}
     environment:
       TZ: ${TZ:-Europe/Zurich}
       SLOUCHCAT_LOG_FORMAT: ${SLOUCHCAT_LOG_FORMAT:-json}
@@ -77,6 +82,9 @@ services:
       # Empty = ignore X-Forwarded-For; "private" = RFC 1918, loopback and fc00::/7; or a CIDR list.
       # Set it to "private" when the https profile or another reverse proxy is in front (README).
       SLOUCHCAT_TRUSTED_PROXIES: ${SLOUCHCAT_TRUSTED_PROXIES:-}
+      # Folder of the live TV pause (concept 31 package 11). Empty = /cache/live-pause. Never
+      # /config or a media folder: the server refuses it there and live TV runs without pause.
+      SLOUCHCAT_LIVE_PAUSE_DIR: ${SLOUCHCAT_LIVE_PAUSE_DIR:-}
       # Test instances only (concept 29, ADR 0056 and ADR 0057); empty on a normal installation.
       # Update channel (empty/stable or candidate), sandbox "Testbetrieb" (on, off or empty) and a
       # name shown in the header. A value outside the allowed ones prevents the start.

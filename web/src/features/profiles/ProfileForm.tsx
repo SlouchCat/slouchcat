@@ -110,6 +110,19 @@ export function ProfileForm({
       : crossing
         ? 'profiles.settings.form.canRequestReturns'
         : 'profiles.settings.form.canRequestHelp';
+  // «Darf fernsehen» (concept 31 section 14): the primary profile switches it, also for a child (no
+  // age rule). Until it is touched it shows what the server keeps or gives a new profile: on without
+  // an age limit, off with one; and only a change is sent. The account's right caps it: without it
+  // (session.account.liveTv) the switch is off and locked up front; the server's refusal (422 liveTv
+  // account_not_allowed, a right withdrawn meanwhile) locks it as well.
+  const showLiveTv = session.profile.isPrimary;
+  const [liveTv, setLiveTv] = useState<boolean | undefined>(undefined);
+  const [liveTvRefused, setLiveTvRefused] = useState(false);
+  const liveTvCapped = liveTvRefused || session.account.liveTv === false;
+  const storedLiveTv = profile ? (profile.liveTv ?? false) : ratingOf(rating) >= NO_AGE_LIMIT;
+  const liveTvShown = !liveTvCapped && (liveTv ?? storedLiveTv);
+  const liveTvChanged =
+    liveTv !== undefined && (profile === undefined || liveTv !== profile.liveTv);
   // The playback preferences as the profile holds them. A new profile leaves them to the server
   // until they are changed: it starts them from the language chosen above (F-12), so the fields
   // follow that language meanwhile.
@@ -159,6 +172,12 @@ export function ProfileForm({
       (error) => error.field === 'canRequest' && error.code === 'account_not_allowed',
     );
   if (refusedRight && !accountRefused) setAccountRefused(true);
+  const refusedLiveTv =
+    isApiError(save.error) &&
+    (save.error.problem?.errors ?? []).some(
+      (error) => error.field === 'liveTv' && error.code === 'account_not_allowed',
+    );
+  if (refusedLiveTv && !liveTvRefused) setLiveTvRefused(true);
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -174,6 +193,7 @@ export function ProfileForm({
       limits: limitsOf(limits),
       ...(prefs ?? {}),
       ...(showRequest && !requestLocked ? { canRequest } : {}),
+      ...(showLiveTv && !liveTvCapped && liveTvChanged ? { liveTv } : {}),
       ...(!profile && pin ? { pin } : {}),
     });
   };
@@ -248,6 +268,9 @@ export function ProfileForm({
       <fieldset className={styles.group}>
         <legend className={styles.legend}>{t('limits.title')}</legend>
         <LimitFields value={limits} onChange={setLimits} />
+        <Text tone="secondary" variant="caption">
+          {t('limits.liveTvHint')}
+        </Text>
         {profile && isCapped(profile.limits, profile.effectiveLimits) && (
           <Notice>
             {t('limits.capped', { summary: limitParts(t, profile.effectiveLimits).join(' · ') })}
@@ -267,6 +290,22 @@ export function ProfileForm({
           </Switch>
           <Text tone="secondary" variant="caption">
             {t(requestHint)}
+          </Text>
+        </fieldset>
+      )}
+      {showLiveTv && (
+        <fieldset className={styles.group}>
+          <legend className={styles.legend}>{t('profiles.liveTv.title')}</legend>
+          <Switch
+            name="liveTv"
+            isSelected={liveTvShown}
+            isDisabled={liveTvCapped}
+            onChange={setLiveTv}
+          >
+            {t('profiles.liveTv.label')}
+          </Switch>
+          <Text tone="secondary" variant="caption">
+            {t(liveTvCapped ? 'profiles.liveTv.capped' : 'profiles.liveTv.help')}
           </Text>
         </fieldset>
       )}

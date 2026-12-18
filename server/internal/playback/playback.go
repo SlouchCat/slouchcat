@@ -88,6 +88,9 @@ type Service struct {
 	// ends its listen sessions too); nil = none. Guarded by hookMu.
 	hookMu       sync.Mutex
 	onProfileEnd func(ctx context.Context, profileID int64, stoppedBy string) error
+	// extraStreams counts the streams outside playback that count toward the stream limits
+	// (OnExtraStreams: live TV, concept 31 section 14); nil = none. Guarded by hookMu.
+	extraStreams func(profileID, accountID int64) (profile, account int)
 
 	// chapterSince is the end (Unix ms) of the last time span whose ended playbacks the sweep
 	// handed to the chapter images (sweepChapterImages); 0 before the first sweep.

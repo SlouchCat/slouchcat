@@ -39,6 +39,8 @@ export interface AccessDraft {
   canRequest: boolean;
   /** The wish limit; absent while the server names none (Seerr not set up). */
   wishLimit?: WishLimitDraft;
+  /** «Darf fernsehen» (concept 31 section 14): the cap of all the account's profiles, no age rule. */
+  liveTv: boolean;
 }
 
 export const accessDraftOf = (account: AdminAccount): AccessDraft => ({
@@ -47,6 +49,7 @@ export const accessDraftOf = (account: AdminAccount): AccessDraft => ({
   ids: account.libraryIds.map(String).sort(),
   limits: limitValues(account.limits),
   canRequest: account.canRequest ?? false,
+  liveTv: account.liveTv ?? false,
   ...(account.wishLimit
     ? { wishLimit: wishLimitDraftOf(account.wishLimit, account.wishLimit.effective) }
     : {}),
@@ -160,6 +163,7 @@ export function AccessForm({
         ...(!requestLocked && value.canRequest !== stored.canRequest
           ? { canRequest: value.canRequest }
           : {}),
+        ...(value.liveTv !== stored.liveTv ? { liveTv: value.liveTv } : {}),
       },
       sent: value,
     });
@@ -200,6 +204,9 @@ export function AccessForm({
               <legend>{t('limits.title')}</legend>
               <Text tone="secondary" variant="caption">
                 {t('admin.accounts.access.limitsHint')}
+              </Text>
+              <Text tone="secondary" variant="caption">
+                {t('limits.liveTvHint')}
               </Text>
               <LimitFields
                 value={value.limits}
@@ -252,6 +259,15 @@ export function AccessForm({
                 }
               />
             )}
+          </fieldset>
+          <fieldset className={styles.fieldset}>
+            <legend>{t('admin.accounts.liveTv.title')}</legend>
+            <Switch name="liveTv" isSelected={value.liveTv} onChange={(liveTv) => set({ liveTv })}>
+              {t('admin.accounts.liveTv.label')}
+            </Switch>
+            <Text tone="secondary" variant="caption">
+              {t('admin.accounts.liveTv.help')}
+            </Text>
           </fieldset>
           <div className={styles.formActions}>
             {dirty && (

@@ -65,6 +65,7 @@ func (s *Service) SetAccountRole(ctx context.Context, id int64, role string) err
 	if n == 0 {
 		return model.ErrNotFound
 	}
+	var revoked []int64
 	if demotion {
 		// The push subscriptions of the phones and TVs whose sessions go, as with a new password
 		// (security review L-5 of stage 1); KeepID 0 keeps none. Browsers keep theirs (F-40).
@@ -73,7 +74,7 @@ func (s *Service) SetAccountRole(ctx context.Context, id int64, role string) err
 		}); err != nil {
 			return fmt.Errorf("delete push subscriptions: %w", err)
 		}
-		if _, err := q.RevokeAccountSessions(ctx, appq.RevokeAccountSessionsParams{AccountID: acc.ID, Now: nullInt(now)}); err != nil {
+		if revoked, err = q.RevokeAccountSessions(ctx, appq.RevokeAccountSessionsParams{AccountID: acc.ID, Now: nullInt(now)}); err != nil {
 			return fmt.Errorf("revoke sessions: %w", err)
 		}
 	}
@@ -81,6 +82,7 @@ func (s *Service) SetAccountRole(ctx context.Context, id int64, role string) err
 		return fmt.Errorf("commit: %w", err)
 	}
 	s.log.InfoContext(ctx, "account role changed", "account_id", acc.ID, "role", role, "sessions_revoked", demotion)
+	s.revoked(ctx, revoked)
 	// The appointment lifts an account with an age limit to 18, and the request right comes with it
 	// (question 36, ADR 0045; the trigger of migration 00086).
 	if role == model.RoleAdmin && acc.MaxRating < model.MaxRatingAge {

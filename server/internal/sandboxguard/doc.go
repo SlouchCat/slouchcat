@@ -19,6 +19,14 @@
 //     Truncate and the others named in fileFuncs in sites_test.go), the same-named methods of
 //     *os.Root, and Chmod, Chown and Truncate of *os.File. A function used as a value, not called,
 //     is a site as well.
+//   - live: in a package below internal/live only, every call of Do, Get and Head of *http.Client
+//     and of the package-level client, of RoundTrip of http.RoundTripper and *http.Transport, of
+//     Dial and DialContext of *net.Dialer and of net.Dial, DialTimeout, DialTCP, DialUDP, DialIP
+//     and DialUnix, a GET too (concept 31; ADR 0057, addenda): every request of live TV is judged.
+//     Since the decision of 14 December 2026 live TV runs in sandbox mode as in production; its
+//     sites are classed by rule 13's wording (GET: reads; the companion socket: inside).
+//     TestSandboxLiveFinderReportsNewSite injects such a reception into a live package and into
+//     another one and checks that only the first is a site.
 //
 // A site is identified by kind, package path below the module and the enclosing function or method
 // (for example "file internal/library (*Service).writePodcastMetadata"), never by a line number.
@@ -71,10 +79,10 @@
 // # Excluded packages and limits
 //
 // Not scanned are the developer tools (tools/..., cmd/apicheck) and the test helper packages named
-// in testHelperPackages (arrtest, radiotest, seerrtest, storetest, vistest). A non-test file of a
-// scanned package that imports an excluded package fails the test. The scan does not follow
-// interface dispatch, build tags other than the default, raw system calls or the files a child
-// process (ffmpeg) writes at a path it is given.
+// in testHelperPackages (arrtest, livetest, radiotest, seerrtest, storetest, vistest). A non-test
+// file of a scanned package that imports an excluded package fails the test. The scan does not
+// follow interface dispatch, build tags other than the default, raw system calls or the files a
+// child process (ffmpeg) writes at a path it is given.
 //
 // # How to add a site
 //

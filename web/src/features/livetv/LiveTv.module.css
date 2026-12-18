@@ -1,0 +1,909 @@
+/* «Fernsehen» (concept 31, 11.5): the channel list page and the full screen. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-6);
+  min-height: 100dvh;
+  padding: calc(var(--sc-size-header-height) + var(--sc-space-10)) var(--page-gutter)
+    var(--sc-space-16);
+}
+
+.title {
+  font-size: clamp(var(--sc-font-size-2xl), 4.5vw, var(--sc-font-size-display));
+  font-weight: var(--sc-font-weight-bold);
+  line-height: var(--sc-font-line-height-tight);
+  letter-spacing: var(--sc-font-letter-spacing-display);
+}
+
+/* ---------- the list ---------- */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  max-width: var(--sc-size-content-max);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rowItem {
+  position: relative;
+  min-width: 0;
+}
+
+/* The star over the end of a line (11.5): a button beside the link, so the line keeps room for it. */
+.star {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--sc-space-2);
+  display: flex;
+  align-items: center;
+}
+
+.star [aria-pressed='true'] {
+  color: var(--sc-accent);
+}
+
+.star [aria-pressed='true'] path {
+  fill: currentcolor;
+}
+
+/* A refused star: one sentence above the lines; empty, it takes no room (and stays a live region). */
+.favoriteNote {
+  margin: 0;
+  color: var(--sc-color-state-warning);
+  font-size: var(--sc-font-size-sm);
+}
+
+.favoriteNote:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-4);
+  min-height: var(--sc-size-control-height);
+  padding: var(--sc-space-3) var(--sc-space-4);
+  padding-inline-end: calc(var(--sc-size-control-height) + var(--sc-space-4));
+  border-inline-start: 3px solid transparent;
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+  color: var(--sc-color-text-primary);
+  text-decoration: none;
+  transition: background-color var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
+}
+
+.row:hover,
+.row:focus-visible {
+  background-color: var(--sc-color-surface-2);
+}
+
+.row[aria-current='true'] {
+  border-inline-start-color: var(--sc-accent);
+}
+
+.number {
+  flex: none;
+  min-width: 3ch;
+  color: var(--sc-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.rowName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--sc-font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowNote {
+  flex: none;
+  color: var(--sc-color-state-warning);
+  font-size: var(--sc-font-size-xs);
+}
+
+.empty {
+  color: var(--sc-color-text-secondary);
+}
+
+/* ---------- the full screen ---------- */
+
+.player {
+  /* The two lines of the frame's title block: the channel (lg) and «Jetzt · …» (sm). The logo is
+     a square this tall beside them, and the direct entry stands below them. */
+  --frame-lines: calc(
+    var(--sc-font-size-lg) * var(--sc-font-line-height-normal) + var(--sc-space-1) +
+      var(--sc-font-size-sm) * var(--sc-font-line-height-normal)
+  );
+
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--sc-color-media-backdrop);
+  color: var(--sc-color-text-primary);
+}
+
+.player[data-overlay='hidden'] {
+  cursor: none;
+}
+
+.video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background-color: var(--sc-color-media-backdrop);
+}
+
+.center {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sc-space-3);
+  width: min(var(--sc-size-form-max), calc(100% - 2 * var(--page-gutter)));
+  padding: var(--sc-space-6);
+  border-radius: var(--sc-radius-xl);
+  background-color: var(--sc-color-bg-overlay);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.messageTitle {
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.messageDetail {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.running {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The direct entry: under the frame's top row (its padding, the heading's padding, the two lines
+   of the title block, a gap), so it covers no button and no text of the row, and over the
+   frame's scrim. */
+.digits {
+  position: absolute;
+  inset-block-start: calc(
+    var(--sc-space-4) + var(--sc-space-2) + var(--frame-lines) + var(--sc-space-4)
+  );
+  inset-inline-end: var(--page-gutter);
+  z-index: var(--sc-z-raised);
+  padding: var(--sc-space-2) var(--sc-space-4);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-bg-overlay);
+  font-size: var(--sc-font-size-xl);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--sc-font-weight-bold);
+}
+
+/* The frame of the full screen (decision of 15 December 2026, variant A): the library player's
+   frame, value for value from PlayerChrome.module.css (scrims, padding, title, fade, the phone's
+   layout), with logical properties; the live content in it. */
+.frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+/* Text and buttons lie on scrim.strong; the scrims fade out only in the padding towards the
+   picture (concept 24 Z-6). */
+.frameTop,
+.frameBottom {
+  display: flex;
+  padding: var(--sc-space-4) var(--page-gutter);
+  pointer-events: auto;
+  transition:
+    opacity var(--sc-motion-duration-chrome) var(--sc-motion-easing-standard),
+    transform var(--sc-motion-duration-chrome) var(--sc-motion-easing-standard);
+}
+
+.frameTop {
+  gap: var(--sc-space-3);
+  align-items: flex-start;
+  padding-block-end: var(--sc-space-16);
+  background-image: linear-gradient(
+    to bottom,
+    var(--sc-color-scrim-strong) 0%,
+    var(--sc-color-scrim-strong) calc(100% - var(--sc-space-16)),
+    var(--sc-color-scrim-clear) 100%
+  );
+}
+
+.frameBottom {
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  padding-block: var(--sc-space-16) var(--sc-space-6);
+  background-image: linear-gradient(
+    to top,
+    var(--sc-color-scrim-strong) 0%,
+    var(--sc-color-scrim-strong) calc(100% - var(--sc-space-16)),
+    var(--sc-color-scrim-clear) 100%
+  );
+}
+
+.frame[data-hidden] .frameTop {
+  opacity: 0;
+  transform: translateY(calc(-1 * var(--sc-space-2)));
+  pointer-events: none;
+}
+
+.frame[data-hidden] .frameBottom {
+  opacity: 0;
+  transform: translateY(var(--sc-space-2));
+  pointer-events: none;
+}
+
+/* The logo at the start of the title block, a square as tall as its two lines; without a logo the
+   text starts where the logo would. */
+.frameHeading {
+  display: flex;
+  flex: 1;
+  gap: var(--sc-space-3);
+  align-items: center;
+  min-width: 0;
+  padding-block-start: var(--sc-space-2);
+}
+
+.frameText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+/* Number, logo, name and «LIVE» or the lag in the film's title type. */
+.frameTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-3);
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--sc-font-size-lg);
+  font-weight: var(--sc-font-weight-semibold);
+  line-height: var(--sc-font-line-height-normal);
+  white-space: nowrap;
+}
+
+/* The logo at the height of the two lines, as wide as its own proportion asks, up to 2.5 times
+   that height; a tall logo is simply narrower. The height is fixed, so the row never jumps in
+   height while the picture loads. */
+.frameLogo {
+  flex: none;
+  block-size: var(--frame-lines);
+  inline-size: auto;
+  max-inline-size: calc(var(--frame-lines) * 2.5);
+  object-fit: contain;
+}
+
+/* At phone width a wide logo leaves a long name a readable rest beside number and chip. */
+.frame[data-layout='phone'] .frameLogo {
+  max-inline-size: calc(var(--frame-lines) * 1.75);
+}
+
+.frameDetail {
+  margin: 0;
+  line-height: var(--sc-font-line-height-normal);
+  overflow: hidden;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* «Pausiert» (or why the pause stopped) and «Zu Live» where the film has its skip button. */
+.frameState {
+  display: flex;
+  gap: var(--sc-space-3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--sc-size-control-height);
+}
+
+/* Empty, the row takes no room but stays rendered: its status line is a live region that must be
+   there before its text, or screen readers stay silent. */
+.frameState[data-empty] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* «Danach» on the left, the times of the programme now on the right, above its progress. */
+.frameLine {
+  display: flex;
+  gap: var(--sc-space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.frameNext {
+  overflow: hidden;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.frameNextLabel {
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+/* In line with the label of the film's time button. */
+.frameTimes {
+  flex: none;
+  padding-inline: var(--sc-space-5);
+  font-size: var(--sc-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The programme's progress in the seek bar's look (SeekBar.module.css), not a slider. */
+.progress {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: var(--sc-space-6);
+}
+
+.progressTrack {
+  position: relative;
+  width: 100%;
+  height: var(--sc-space-1);
+  border-radius: var(--sc-radius-full);
+  background-color: var(--sc-color-state-track);
+}
+
+.progressShown,
+.progressAhead {
+  position: absolute;
+  inset-block: 0;
+  border-radius: inherit;
+}
+
+.progressShown {
+  inset-inline-start: 0;
+  background-color: var(--sc-accent);
+}
+
+.progressAhead {
+  background-color: var(--sc-color-state-buffered);
+}
+
+/* The live edge behind live. */
+.progressEdge {
+  position: absolute;
+  inset-block: calc(-1 * var(--sc-space-1));
+  width: 2px;
+  border-radius: 1px;
+  background-color: var(--sc-color-text-primary);
+  transform: translateX(-50%);
+}
+
+.frameBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.frameGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+}
+
+/* A phone: the options at the top right, previous, pause and next large in the middle. */
+.frameOptions {
+  display: flex;
+  gap: var(--sc-space-1);
+  align-items: center;
+}
+
+.frameCenter {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  display: flex;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+  transition: opacity var(--sc-motion-duration-chrome) var(--sc-motion-easing-standard);
+}
+
+.frameCenter .frameGroup {
+  flex-wrap: nowrap;
+  gap: var(--sc-space-6);
+}
+
+.frame[data-hidden] .frameCenter {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.frame[data-layout='phone'] .frameTop {
+  flex-wrap: wrap;
+}
+
+.frame[data-layout='phone'] .frameOptions {
+  margin-inline-start: auto;
+}
+
+.frame[data-layout='phone'] .frameHeading {
+  flex-basis: 100%;
+  padding-block-start: 0;
+}
+
+.frame[data-layout='phone'] .frameLine {
+  flex-wrap: wrap;
+}
+
+.frame[data-layout='phone'] .frameTimes {
+  margin-inline-start: auto;
+  padding-inline: 0;
+}
+
+/* On a phone the title block has a line of its own under the options (the row's gap between
+   them): the entry goes below it. */
+.player[data-layout='phone'] .digits {
+  inset-block-start: calc(
+    var(--sc-space-4) + var(--sc-size-control-height) + var(--sc-space-3) + var(--frame-lines) +
+      var(--sc-space-4)
+  );
+}
+
+/* On a phone the transport lies in the middle: a message stands above it. */
+.player[data-layout='phone'] .center {
+  transform: translate(-50%, calc(-100% - var(--sc-size-control-height)));
+}
+
+.channelNumber {
+  color: var(--sc-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.channelName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live {
+  align-self: center;
+  padding: var(--sc-space-1) var(--sc-space-2);
+  border-radius: var(--sc-radius-sm);
+  background-color: var(--sc-accent);
+  color: var(--sc-color-text-on-accent);
+  font-size: var(--sc-font-size-xs);
+  letter-spacing: var(--sc-font-letter-spacing-caps);
+}
+
+/* The channel list over the picture, on the left (11.5); the whole width on a phone. */
+.layer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: var(--sc-z-overlay);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  width: min(28rem, 100%);
+  padding: var(--sc-space-6) var(--page-gutter);
+  overflow-y: auto;
+  background-color: var(--sc-color-bg-overlay);
+}
+
+.layerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+}
+
+.layerTitle {
+  font-size: var(--sc-font-size-lg);
+  font-weight: var(--sc-font-weight-bold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frameTop,
+  .frameBottom,
+  .frameCenter,
+  .row {
+    transition: none;
+  }
+}
+
+/* The lag behind live in place of «LIVE» (11.5, 12.1): «−4:12». */
+.lag {
+  align-self: center;
+  padding: var(--sc-space-1) var(--sc-space-2);
+  border: 1px solid currentcolor;
+  border-radius: var(--sc-radius-sm);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* «Pausiert», «Pause-Speicher voll» and the hint of the jump to live (12.2). */
+.pauseState {
+  display: inline-flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+  margin: 0;
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+/* ---------- now and next, logos (package 6) ---------- */
+
+/* A channel's logo from the server's cache; absent without one (never a broken picture). */
+.logo {
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 1.75rem;
+  object-fit: contain;
+}
+
+.rowMain {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.nowNextList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sc-space-1);
+  min-width: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-regular);
+}
+
+.nowLine,
+.nextLine {
+  display: flex;
+  gap: var(--sc-space-2);
+  min-width: 0;
+}
+
+.nowLine {
+  color: var(--sc-color-text-primary);
+}
+
+.programmeLabel {
+  flex: none;
+  color: var(--sc-color-text-secondary);
+}
+
+.programmeTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.programmeProgress {
+  display: block;
+  max-inline-size: 16rem;
+}
+
+/* ---------- the programme guide (11.5) ---------- */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3);
+}
+
+.guide {
+  --guide-hour: 16rem;
+  --guide-channel: 13rem;
+  --guide-row: 3.5rem;
+  --guide-head: 3rem;
+  --guide-now-label: 1.5rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The guide holds the focus only while no cell can (loading, a failed load); the cells show it. */
+.guide:focus {
+  outline: none;
+}
+
+/* The page's view: as high as the screen leaves below the title. */
+.guidePage {
+  block-size: max(24rem, calc(100dvh - var(--sc-size-header-height) - 14rem));
+}
+
+/* Over the picture: the whole layer. */
+.guideLayer {
+  flex: 1;
+}
+
+.guideInfo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-block-size: 5.5rem;
+  max-inline-size: var(--sc-size-content-max);
+}
+
+.guideInfo p {
+  margin: 0;
+}
+
+.guideInfoTime {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.guideInfoTitle {
+  font-size: var(--sc-font-size-lg);
+  font-weight: var(--sc-font-weight-bold);
+}
+
+.guideInfoSubtitle {
+  color: var(--sc-color-text-secondary);
+}
+
+.guideInfoText {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* The grid scrolls in both directions inside itself; the page never gets wider than the screen. */
+.guideScroller {
+  flex: 1;
+  min-block-size: 0;
+  max-inline-size: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+  scroll-padding-block-start: var(--guide-head);
+  scroll-padding-inline-start: var(--guide-channel);
+}
+
+.guideGrid {
+  position: relative;
+  inline-size: calc(var(--guide-channel) + var(--guide-hours) * var(--guide-hour));
+}
+
+.guideHead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--sc-z-sticky);
+  display: flex;
+  block-size: var(--guide-head);
+  background-color: var(--sc-color-surface-2);
+}
+
+.guideCorner {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: var(--sc-z-raised);
+  flex: none;
+  inline-size: var(--guide-channel);
+  background-color: var(--sc-color-surface-2);
+}
+
+.guideAxis {
+  position: relative;
+  flex: none;
+  inline-size: calc(var(--guide-hours) * var(--guide-hour));
+}
+
+.guideSlot {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--offset) * var(--guide-hour));
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sc-space-1);
+  padding-block-start: var(--sc-space-1);
+  padding-inline-start: var(--sc-space-2);
+  border-inline-start: 1px solid var(--sc-color-border-subtle);
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.guideDay {
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.guideRow {
+  display: flex;
+  block-size: var(--guide-row);
+  border-block-start: 1px solid var(--sc-color-border-subtle);
+  content-visibility: auto;
+  contain-intrinsic-size: auto var(--guide-row);
+}
+
+.guideChannel {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: var(--sc-z-raised);
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sc-space-2);
+  inline-size: var(--guide-channel);
+  padding-inline: var(--sc-space-3);
+  background-color: var(--sc-color-surface-2);
+}
+
+.guideChannelName {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--sc-font-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guideTrack {
+  position: relative;
+  flex: none;
+  inline-size: calc(var(--guide-hours) * var(--guide-hour));
+}
+
+.guideCell {
+  position: absolute;
+  inset-block: var(--sc-space-1);
+  inset-inline-start: calc(var(--offset) * var(--guide-hour));
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  inline-size: calc(var(--length) * var(--guide-hour) - var(--sc-space-1));
+  min-inline-size: 0;
+  padding-inline: var(--sc-space-2);
+  overflow: hidden;
+  border-radius: var(--sc-radius-sm);
+  background-color: var(--sc-color-surface-2);
+  cursor: pointer;
+  transition: background-color var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
+}
+
+.guideCell[data-running] {
+  background-color: var(--sc-color-surface-3);
+}
+
+.guideCell[data-none] {
+  color: var(--sc-color-text-secondary);
+  background-color: transparent;
+}
+
+.guideCell:hover,
+.guideCell:focus-visible {
+  background-color: var(--sc-color-surface-3);
+}
+
+/* The ring inside the cell: the scroller would cut one outside it. */
+.guideCell:focus-visible {
+  outline-offset: calc(-1 * var(--sc-focus-ring-width));
+}
+
+.guideCellTitle,
+.guideCellTime {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.guideCellTitle {
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-medium);
+}
+
+.guideCellTime {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The line «jetzt» across every row. */
+.guideNow {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--guide-channel) + var(--offset) * var(--guide-hour));
+  z-index: var(--sc-z-sticky);
+  inline-size: 2px;
+  background-color: var(--sc-accent);
+  pointer-events: none;
+}
+
+/* Below the clock times of the axis, so it never covers one. */
+.guideNowLabel {
+  position: sticky;
+  inset-block-start: var(--guide-now-label);
+  margin-block-start: var(--guide-now-label);
+  display: block;
+  inline-size: max-content;
+  padding: 0 var(--sc-space-1);
+  border-radius: var(--sc-radius-sm);
+  background-color: var(--sc-accent);
+  color: var(--sc-color-text-on-accent);
+  font-size: var(--sc-font-size-xs);
+}
+
+/* The guide over the picture: the whole screen. */
+.guideLayerFrame {
+  position: absolute;
+  inset: 0;
+  z-index: var(--sc-z-overlay);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+  padding: var(--sc-space-6) var(--page-gutter);
+  background-color: var(--sc-color-bg-overlay);
+}
+
+@media (width < 768px) {
+  .guide {
+    --guide-hour: 12rem;
+    --guide-channel: 7.5rem;
+  }
+
+  .guideChannel .logo {
+    display: none;
+  }
+
+  .row {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guideCell {
+    transition: none;
+  }
+}

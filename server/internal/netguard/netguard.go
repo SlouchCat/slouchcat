@@ -6,8 +6,9 @@
 // the household runs on its LAN on purpose; its enclosures and covers may then be local too).
 //
 // Feed and enclosure URLs may carry credentials in their path or query (private feeds), so fetch
-// errors name only the scheme and host of a URL (Clean, CLAUDE.md rule 10). The package has no
-// database access.
+// errors name only the scheme and host of a URL (Clean, CLAUDE.md rule 10). Live TV asks the grants
+// of a source before it refuses a local address (RefuseLocalUnless, concept 31 section 8.4). The
+// package has no database access.
 package netguard
 
 import (
@@ -28,7 +29,8 @@ var ErrRefused = errors.New("address in the local network refused")
 
 // localPrefixes are the ranges Local refuses beyond the standard library's classes: shared
 // address space of carrier-grade NAT (also Tailscale), benchmarking, "this network", the IPv6
-// prefixes that embed an IPv4 address (NAT64, IPv4-compatible, 6to4) and deprecated site-local.
+// prefixes that embed an IPv4 address (NAT64 with the well-known and the local-use prefix,
+// IPv4-compatible, 6to4, Teredo), the discard-only prefix and deprecated site-local.
 // An embedding prefix may carry a local IPv4 address the dialer cannot see, so the whole prefix
 // is refused; there are no public servers a household needs on them.
 var localPrefixes = []netip.Prefix{
@@ -36,8 +38,11 @@ var localPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("198.18.0.0/15"),
 	netip.MustParsePrefix("0.0.0.0/8"),
 	netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
 	netip.MustParsePrefix("::/96"),
 	netip.MustParsePrefix("2002::/16"),
+	netip.MustParsePrefix("2001::/32"),
+	netip.MustParsePrefix("100::/64"),
 	netip.MustParsePrefix("fec0::/10"),
 }
 
@@ -79,6 +84,55 @@ func RefuseLocal(_, address string, _ syscall.RawConn) error {
 		return fmt.Errorf("%w: %s", ErrRefused, ap.Addr())
 	}
 	return nil
+}
+
+// neverGrantablePrefixes are the ranges NeverGrantable refuses beyond the standard library's
+// classes: "this network" and the IPv6 prefixes that embed an IPv4 address (NAT64 with the
+// well-known and the local-use prefix, IPv4-compatible, 6to4, Teredo), which may carry a loopback
+// or link-local address the guard cannot see.
+var neverGrantablePrefixes = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),
+	netip.MustParsePrefix("64:ff9b::/96"),
+	netip.MustParsePrefix("64:ff9b:1::/48"),
+	netip.MustParsePrefix("::/96"),
+	netip.MustParsePrefix("2002::/16"),
+	netip.MustParsePrefix("2001::/32"),
+}
+
+// NeverGrantable reports whether ip is a local address no grant can open (concept 31 section
+// 8.4): loopback (the server itself), link-local unicast and multicast (with the cloud metadata
+// address 169.254.169.254), interface-local multicast, unspecified, and the ranges of
+// neverGrantablePrefixes. An IPv4 address in IPv6 notation is unmapped first, so
+// ::ffff:127.0.0.1 is loopback. The networks of the server's own interfaces are refused by the
+// caller, which knows them.
+func NeverGrantable(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	if !ip.IsValid() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		ip.IsInterfaceLocalMulticast() || ip.IsUnspecified() {
+		return true
+	}
+	return slices.ContainsFunc(neverGrantablePrefixes, func(p netip.Prefix) bool { return p.Contains(ip) })
+}
+
+// RefuseLocalUnless returns the Control function of a dialer that refuses a Local address like
+// RefuseLocal, unless allow grants exactly that address and port (live TV, concept 31 section
+// 8.4: the grants of one source). A NeverGrantable address is refused whatever allow says; a nil
+// allow grants nothing. The address handed to allow is unmapped.
+func RefuseLocalUnless(allow func(netip.AddrPort) bool) func(network, address string, c syscall.RawConn) error {
+	return func(network, address string, c syscall.RawConn) error {
+		ap, err := netip.ParseAddrPort(address)
+		if err != nil {
+			return fmt.Errorf("%w: unparsable address %q", ErrRefused, address)
+		}
+		ap = netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port())
+		if !Local(ap.Addr()) {
+			return nil
+		}
+		if NeverGrantable(ap.Addr()) || allow == nil || !allow(ap) {
+			return fmt.Errorf("%w: %s", ErrRefused, ap.Addr())
+		}
+		return nil
+	}
 }
 
 // Clients are two HTTP clients with one policy (timeout and redirect rule of the caller): public

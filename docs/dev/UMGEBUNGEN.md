@@ -403,6 +403,20 @@ Auch ein Start von Hand in dieser Lücke liefe im Testbetrieb.
 Der Stack auf dem Entwicklungsrechner (Port 8096) bleibt die schnellste Schleife. Dev ist für das,
 was er nicht kann: echte Daten, NAS, Grafikeinheit und Marco am Handy.
 
+### Fernsehen auf dev und test (Konzept 31, Abschnitt 5.11)
+
+Fernsehen läuft im Testbetrieb genau wie produktiv (Marcos Entscheid vom 14. Dezember 2026): Bereithalten,
+Nachlauf, Nachbarn, die Prüfung nach einer Multicast-Freigabe und Xtream nach Zeitplan laufen auch auf dev
+und test, und die Zahl der Empfänge begrenzen nur die Plätze je Quelle. `SLOUCHCAT_SANDBOX_LIVE_SLOTS`
+gibt es nicht mehr; ein Eintrag in `compose.env.yaml` wirkt nicht mehr, stört aber den Start nicht und
+kann weg.
+
+**Die Folge:** dev und test sind Kopien von produktiv und kennen dieselben Fernseh-Quellen mit denselben
+Zugangsdaten. Jeder Empfang dort belegt beim Anbieter einen Platz des Haushalts, auch ein bereitgehaltener
+Sender ohne Zuschauer. Bei einem Anbieter mit ein bis zwei Plätzen kann eine laufende Kopie den Haushalt
+aussperren. Wer das nicht will, schaltet die Quelle oder ihre bereitgehaltenen Sender auf der Kopie aus
+oder hält die Kopie an.
+
 ## Wenn etwas schiefgeht: Abbruch und Wiederaufnahme
 
 Jedes Skript sagt bei einem Abbruch in einer Zeile `FAIL`, was es gesehen hat und was zu tun ist;

@@ -1,6 +1,533 @@
 # Aktueller Stand
 
-## Live-TV: Konzept 31 freigegeben, Bau wartet auf Marcos Bauauftrag (10. Dezember 2026)
+## Live-TV: Paket 14 «Senderverwaltung für grosse Quellen» auf PR #280 und auf dev, wartet auf Abnahme (17. Dezember 2026)
+
+Zweig `claude/fernsehen-paket-1`, **gepusht auf Marcos Wort vom 17. Dezember 2026** («Jetzt auf PR #280»); PR #280
+zeigt die Pakete 1 bis 14. Erster Lauf auf e5e66836b rot (50064318079): das Anlegen einer Quelle mit 2000 Sendern
+hing im Server, zwei Unit-Tests lagen am Zeitlimit; beides ist behoben (siehe «Prüfungen»), der zweite Lauf
+auf aecd744cc ist grün (50071738777). Auf dev (CT 192) läuft der Zweig mit `--keep-data`, seit 16:09 Uhr mit
+den Meldungen unten. Merge erst auf Marcos Wort und mit grünem Gate `ci`. Kein Tag, kein Release.
+Marcos Auftrag vom 16. Dezember 2026 nach dem Anlegen einer Quelle mit rund 25 000 Sendern in mehreren hundert
+Gruppen: «Bevor wir mergen und CI Test möchte ich, dass du das umsetzt» und «auf dev einspielst». Bauplan im
+Konzept, Abschnitt 20.3; Entscheide im Entscheidungsprotokoll (16. und 17. Dezember 2026); ADR 0061; Mockup
+`docs/planning/mockups/31-live-tv-senderverwaltung/`. Vertrag bleibt 1.59.0 (unveröffentlicht; keine
+Operation mit `x-clients` ändert sich), Migration 00108, eingefrorener Stand `testdata/db/fernsehen-13.sql`.
+
+**Was gebaut ist**
+
+- **Senderliste neben dem Angebot:** `live_source_entries` und `live_source_groups` halten, was eine Quelle
+  bringt; `live_channels` ist das Angebot. Eine gewählte Gruppe folgt der Quelle (neue Sender kommen
+  eingeschaltet dazu), ein herausgenommener Sender ist eine Ausnahme. Nichts kommt von selbst herein: Eine
+  Quelle wird mit «Alles übernehmen» oder «Auswählen …» angelegt («Auswählen …» ist vorgewählt ab 200 Sendern
+  und wenn die Zahl unbekannt ist). Migration 00108 lässt alles Bestehende im Angebot.
+- **Seiten der Verwaltung:** «Quellen» (Formular ohne Gruppenhaken, Abgleich einzeln, Abgleich-Ergebnis),
+  «Senderliste» einer Quelle (`/admin/tv/sources/$sourceId`: Gruppen und Sender wählen, Entwurf mit
+  «Übernehmen …», Vorschau der Wirkung), «Sender» (Filter in der Adresse, Facetten, Suche mit `-wort`,
+  Auswahl geladener Zeilen oder aller Treffer, Sammelaktionen), «Gruppen» (Suche, Filter, Sammel-Löschen mit
+  Probelauf, Verschieben), «Programmdaten» (Kacheln, Quellen einzeln laden, Vorschläge).
+- **Schnittstelle:** elf Operationen `admin` (Liste, Vorschau, Übernehmen, «gesehen», Suche im Angebot,
+  Sammeländerung, Gruppen, «Unterwegs»). Eine Auswahl «alle Treffer» nennt die erwartete Zahl; weicht sie beim
+  Schreiben ab, antwortet der Server 409 `live_selection_changed`. «Übernehmen» prüft die Fassung der Liste
+  (409 `live_list_changed`).
+- **Sammelleiste unten** (Marcos Entscheid vom 17. Dezember 2026, weicht vom Mockup ab): Auf «Sender» und
+  «Gruppen» klebt die Leiste unten wie die Entwurfsleiste; nichts darüber bewegt sich, kein Skript gleicht die
+  Scrolllage aus (zwei Anläufe dafür fielen in unabhängigen Prüfungen durch und sind entfernt). Eine Zeile, die
+  die Leiste verdecken würde, kommt hoch; nach einer Sammelaktion bleiben Seite und Fokus auf der Zeile.
+- **Gemeinsame Tabelle (`DataTable`), alle Tabellen der Verwaltung:** Eine per Tastatur fokussierte Zeile steht
+  ganz unter dem festen Kopf und über einer Leiste unten; ein Zeigerklick scrollt dadurch nie; ↑ an der ersten
+  und ↓ an der letzten Zeile scrollen die Seite nicht mehr (bewusster Preis).
+
+**Prüfungen**
+
+- Unabhängige Reviews, alle eingearbeitet: Server 14.1 bis 14.3 (2 gross), Schnittstelle (Code und Sicherheit),
+  Web-Code (5 gross), Nachprüfung der Server-Korrekturen, QA im Browser (Chromium bei 1440, 768, 390 px;
+  Firefox bei 1440 px) und Gestaltungsprüfung («erst korrigieren»: sechs Punkte vor dem Zeigen, alle behoben).
+- Ein Fehler, den erst die e2e fand: Die Nachprüfung der Auswahl las Ladezustände in der Schreibtransaktion
+  über die Job-Queue und wartete auf sich selbst (PATCH hing 26 s). Die Zustände werden jetzt vorher gelesen.
+- Nach dem ersten Zeigen vier weitere Runden an den Gestaltungskorrekturen, jede mit unabhängigem Code-Review
+  und Prüfung im Browser (Chromium und Firefox, bis sechs Breiten). Letztes Review (Runde 4): «freigegeben mit
+  Kleinigkeiten», kein hoher Befund; die Kleinigkeiten sind eingearbeitet (Web-Zweig 40bbabc38), diese letzte
+  Einarbeitung hat kein Unabhängiger mehr gelesen.
+- **Hänger beim Anlegen einer Quelle (erster PR-Lauf):** `lookupMemo` (`server/internal/live/grants.go`) merkte
+  sich nur gelungene DNS-Antworten; ein nicht auflösbarer Stream-Host wurde für jeden Sender neu gefragt, im
+  Request selbst (2000 Sender auf einem Host: 30 s auf dem Runner). Fehlschläge werden jetzt je Aufruf gemerkt;
+  `TestLookupFailureResolvedOnce`. Betrifft auch echte Instanzen (toter Anbieter, Host nur per VPN auflösbar).
+- **Unit-Tests am Zeitlimit (erster PR-Lauf):** drei Tests von `ChannelsTab.test.tsx` zeichneten in jsdom 42
+  geladene Zeilen bei jedem Tastendruck; jetzt 22 (190 Sender, Seite 0 unverändert 100). Kein Zeitlimit
+  angehoben; ob es auf dem Runner reicht, zeigt der nächste Lauf.
+- Lokal grün: Web-Zweig 40bbabc38 `task web:check:fast BASE=3b6eca372`, e2e `admin-tv-channels admin-tv-groups
+  admin-jobs` in Chromium und Firefox (76 bestanden); auf 34a9083f8 `task storybook:test` (608) und 16 e2e-Specs
+  in beiden Browsern; Gesamtstand e5e66836b `task web:check:fast` (2830 Tests) und `task build`. Server-Zweig
+  a0a651c9b: `task server:lint` (0), `go test ./internal/live/...` ok.
+- **Nicht gelaufen:** `task ci` lokal auf diesem Stand; die PR-CI prüft das Ganze.
+- Ungeklärt: Ein `-race`-Lauf von `internal/live` endete lokal einmal mit `FAIL` (Ausgabe verloren, zwei
+  weitere Läufe grün). Einmal bewegte sich in Firefox bei 390 px die Seite im e2e-Schritt «end, the bar comes»
+  um 142 px (16 Wiederholungen grün). `android-emulator (flow, informational)` war im ersten Lauf rot (nicht
+  im Gate, fehlender Test nicht gelesen).
+
+**Bekannte Grenzen und Offenes**
+
+- Alle Aussagen über 25 000 Sender sind begründet, nicht gemessen (Messverbot des Auftrags). dev ist der
+  erste Lauf mit echten Mengen, auch für Migration 00108.
+- **Meldungen unten** (Marcos Entscheid vom 17. Dezember 2026, «Unten, am Platz der Leiste»): Die
+  Erfolgsmeldungen der Reiter «Sender» und «Gruppen» stehen nicht mehr über den Reitern (dort schoben sie die
+  Liste um 82 bis 98 px), sondern unten in der ruhigen Zeile der Leiste, mit «Schliessen»; bei stehender
+  Auswahl als eigene Zeile über der Leiste. Marco entschied es für Sammelaktionen; die Meldungen einzelner
+  Zeilen, der Dialoge und von «Sender ordnen» folgen nach Lesart des Koordinators (Marco gemeldet).
+  «Schliessen» gibt den Fokus ohne Scrollen zurück; beim Wechsel auf diese Reiter leert sich die Statuszeile
+  der Seite. Unabhängig gelesen: «freigegeben mit Kleinigkeiten», kein hoher oder mittlerer Befund.
+- Offen aus dieser Runde: Die Statuszeile der Seite leert sich nur beim Klick auf den Reiter, nicht bei
+  Zurück oder einem Link `?tab=sender`. Die Meldung von «Prüfen» im Senderdialog erreicht Screenreader nicht,
+  solange der Dialog offen ist (wie vorher). Am Seitenende rückt ein fokussierter Knopf von «Sender ordnen»
+  21 px hoch, wenn die Meldung ihn verdecken würde.
+- Wackliger e2e-Schritt, zweimal gesehen: Firefox bei 390 px, «moves nothing above it», Schritt «end, the bar
+  comes», `scrollY` +142 und +114 nach dem Klick, in Wiederholungen grün. Lesart des Reviews (nicht belegt):
+  Die virtuelle Liste misst nach dem Sprung ans Ende noch Zeilen nach und gleicht `scrollY` aus, die Zeilen im
+  Fenster bleiben stehen; eine gesetzte Liste kann sich so nicht bewegen. Der Test braucht eine Bedingung, die
+  das Setzen abwartet; noch nicht gebaut.
+- **Marcos Entscheid vom 17. Dezember 2026:** Eine Ablehnung, die am Seitenende mit dem Fokus in der Leiste
+  erscheint, darf die letzte Zeile verdecken, bis man scrollt.
+- Viele verschiedene nicht auflösbare Hosts in einer Liste kosten weiter je Host eine DNS-Anfrage im Request.
+- Benennt der Anbieter eine Gruppe um, ist sie eine neue, nicht gewählte Gruppe; Wahl und Ausnahmen der alten
+  gehen verloren (der Titel ist der Schlüssel).
+- «Alle Treffer» bleibt nur, wenn der neue Filter den alten einengt; sonst wird die Auswahl mit einem Satz
+  aufgehoben.
+- Die Liste «Vorschläge» zeigt keine Sender, die an der Quelle fehlen; die Kachel zählt sie mit.
+- Nicht gebaut: Zahlen auf den Reitern (keine Abfrage, die zählt, ohne Listen zu lesen), ein Zeilenmenü auf
+  «Gruppen» (`ActionMenu` lässt sich nicht aus der Tab-Reihenfolge nehmen), Reiter bei 390 px bleiben 37 px.
+- Nicht geprüft: Abgleich-Ergebnis, Filter «Neu» und Streifen «Unterwegs» mit echten Daten (die Testdaten
+  haben keinen Abgleich), Firefox bei 768 und 390 px, Screenreader, echte Berührung. Die 20 weiteren
+  Sprachen haben die neuen Texte noch nicht.
+- Auffällig unter Last: `useRadio.test.tsx` («stops on a profile change and on logout») fiel einmal bei hoher
+  Last aus, einzeln und in den späteren Läufen grün; Ursache nicht untersucht.
+
+## Live-TV: Pakete 2 bis 8 von Konzept 31 lokal gebaut, warten auf Abnahme (11. Dezember 2026)
+
+Zweig `claude/fernsehen-paket-1`, lokal, **nicht gepusht**; PR #280 zeigt noch Paket 1 auf ea35df682.
+Marcos Auftrag vom 11. Dezember 2026: alles fertig bauen, auf dev zeigen, CI erst nach seiner Freigabe.
+Vertrag 1.59.0 (additiv, 1.58.0 nie veröffentlicht), Migrationen 00102 bis 00105. Kein Tag, kein Release,
+nichts auf produktiv oder test. Die Entscheide beim Bau und alle Abweichungen stehen im Konzept, Abschnitt
+20.2. Auf dev (CT 192) läuft seit dem 11. Dezember 2026 der Stand 93c8390f7 mit den Daten aus Paket 1
+(`--keep-data`, Image `claude-fernsehen-paket-1-93c8390`, Vertrag 1.59.0, Testbetrieb mit einem Empfangsplatz).
+Erste Abnahme am 14. Dezember 2026, mit vier Korrekturen und einem Entscheid; seither läuft auf dev der Stand
+947939912 (`claude-fernsehen-paket-1-9479399`, `--keep-data`):
+- Eine HTTP-Adresse, deren Antwort mit `#EXTM3U` beginnt, wird als HLS gelesen; relative Adressen einer
+  Wiedergabeliste gelten ab der Adresse, die nach Umleitungen geantwortet hat. Beides ist nur gegen Attrappen
+  geprüft: Marco hat die Liste auf dev während der Abnahme durch eine reine Multicast-Liste ersetzt.
+- Das Nachladen der Liste eines laufenden Senders im Browser zählt nicht ans Limit «20 Abrufe in 10 s».
+- Ein Browser, dessen erster Abruf der Liste vor dem ersten Segment endete, hinterliess eine Wandlung ohne
+  Ablaufzeit (auf dev lief ein ffmpeg ohne Zuschauer weiter). Jeder Abruf der Liste startet jetzt die Ablaufzeit.
+- Das Protokoll nennt bei «kein MPEG-TS» die Art der Antwort.
+- **Entscheid:** Fernsehen läuft im Testbetrieb genau wie produktiv (Entscheidungsprotokoll, 14. Dezember 2026;
+  Konzept 5.11 und 21.5 aufgehoben, Nachtrag in ADR 0057). `SLOUCHCAT_SANDBOX_LIVE_SLOTS` gibt es nicht mehr.
+Je Korrektur lokal grün: `go test ./internal/live/... -count=1` und `golangci-lint`; für den Entscheid dazu
+`task gen:check`, `task server:lint`, die Tests von `config`, `sandboxguard`, `api` und `cmd`, der Wächterlauf
+`go test ./... -run '^TestSandbox'` (46 Tests) und `task web:check:fast`. Auf dev läuft seit dem 14. Dezember auf
+Marcos Wort der Multicast-Begleiter (`compose.multicast.yaml`).
+Offen aus der Abnahme: Die Wandlung für den Browser schneidet ein Segment je Bildgruppe (kurze Segmente, kurze
+Liste). Web und Android behandeln noch ein
+409 `sandbox` von Fernsehen, das der Server nicht mehr sendet.
+Zweite Abnahme am 15. Dezember 2026 (Stand 1d7804349, `claude-fernsehen-paket-1-1d78043`): Zappen und Senderstart
+sind laut Marco deutlich schneller. Befund: Nach vier Sendern in 14 s meldete der Browser 409
+`live_conversions_busy`, obwohl niemand sonst schaute; Nachlauf und Nachbarn belegten alle vier Wandlungen.
+Korrigiert: Eine Wandlung ohne Zuschauer weicht einem Zuschauer in der Reihenfolge aus 7.2 (Nachbarn, dann
+Nachlauf, älteste zuerst); abgelehnt wird nur, wenn jede Wandlung einen Zuschauer hat. Ein Empfang, den nur
+noch eine Wandlung liest, gilt als ohne Zuschauer, weicht samt Wandlung und zählt zur Grenze warmer Sender.
+Die Protokollzeilen eines Empfangs nennen den Sender (`channel_id`, bei der Wandlung `form=compatible`).
+Lokal grün: `go build ./...`, `go vet` und `go test ./internal/live/... -count=1`, die neuen Tests unter `-race`.
+Auf dev meldet ein bereitgehaltener Sender seit dem 14. Dezember abends jede Minute `no_multicast_data`.
+Die Grenze der Wandlungen (K31-N-10) hatte in der Verwaltung kein Feld; es steht jetzt unter «Einstellungen»
+(Karte «Umwandlung für den Browser», 0 bis 16). Lokal grün: `task web:check:fast`, `task e2e:quick --
+admin-tv-channels.spec.ts`. Auf dev seither der Stand 072359f57 (`claude-fernsehen-paket-1-072359f`).
+Dritter Befund am 15. Dezember: Sender mit MPEG-2-Bild (RTL, SAT.1, ProSieben Schweiz) meldet der Browser als
+«Hier nicht abspielbar»; das ist der Stand bis Paket 9. Dazu bekam auf dev jeweils der zuletzt beigetretene
+Multicast-Empfang keine Daten (über Nacht einer von acht). Die Ursachensuche fand im Server keinen Auslöser; am
+besten passt eine Grenze von etwa sieben gleichzeitig gelieferten Gruppen im Netz, belegt ist sie nicht.
+Korrigiert (Stand 45f985c76, `claude-fernsehen-paket-1-45f985c`): Die Zeilen eines gestörten Multicast-Empfangs
+nennen `datagrams`, `foreign`, `queue_dropped`, `groups_open` und `groups_delivering`, und jedes Ende eines
+Empfangs steht mit `reason` und `delivered` im Protokoll. Ein bereitgehaltener Sender ohne Signal wird je Lauf
+einmal und still neu versucht (Konzept 5.7), statt mit sieben Beitritten je Minute. Der Browser wartet auf die
+erste Liste 25 s statt 10 s, damit die Antwort des Servers (bis 20 s) ankommt. Ein Abruf, den das Gerät
+abbrach, steht im Protokoll als `status=499` statt 200. Lokal grün: `go test ./internal/live/...
+./internal/api/...`, `task server:lint`, `task web:check:fast`.
+Das Protokoll von dev belegte danach zweimal, dass das Netz von acht beigetretenen Gruppen sieben liefert
+(`datagrams=0 foreign=0 groups_open=8 groups_delivering=7`); wo die Grenze sitzt (Router, Anbieter, Switch), ist
+offen. Marco setzte die «Plätze» der Quelle auf 7.
+Vierter Befund am 15. Dezember: Zappen wieder langsam, die Nachbarsender liefen nie vor. Ursache: Die Regel
+prüfte die Art der Quelle (`multicast`) statt die Adresse des Senders; eine echte Multicast-Installation ist
+aber eine Liste mit `udp://`-Einträgen. Korrigiert (0a02aa9bd, Stand 294a45bca): Nachbarn und ihre Wandlungen
+richten sich nach der Adresse, und Debug-Zeilen nennen, warum ein Nachbar nicht gehalten wird. Dazu
+(0eee0a9ae, Stand 7be17e1da, `claude-fernsehen-paket-1-7be17e1`): Die Multicast-Sender einer Liste sind ein
+eigener Zugang ohne Anbieterlimit: Vorgabe 8 Plätze, keine Sperre nach dem Start, Aufbau nebeneinander; eine
+eingetragene Zahl begrenzt weiter (bei einer gemischten Liste beide Arten zusammen). Geprüft mit Tests in der
+Form von Marcos Quelle, nicht an der Quelle selbst.
+**Paket 9 (Bild-Umwandlung) ist auf Marcos Wort vom 15. Dezember vorgezogen und gebaut** (Entscheidungsprotokoll,
+zwei Zeilen vom 15. Dezember; Konzept 20.2 «Paket 9»; ADR 0059, Nachtrag; Stand e2a08ae07,
+`claude-fernsehen-paket-1-e2a08ae`): für Browser MPEG-2, HEVC ohne Decoder und H.264 mit Zeilensprung; Nachbarn
+mit neu kodierter Fassung werden vorgeladen; das Handy bekommt sie, wenn es das Bildformat nicht meldet; der
+Fernseher bleibt unberührt. Die Wandlung gibt es je Sender in zwei Varianten (Bild kopiert, Bild neu kodiert),
+beide zählen zu `maxConversions`. Der Browser meldet `codecs` an der Playlist, den Zeilensprung liest der
+Empfang aus dem SPS. Lokal grün je Schritt: `go test ./internal/live/... ./internal/transcode/`
+(`TestLiveCompatPicture` mit echtem ffmpeg unter den Live-Grenzen), Vertragstests, `task gen:check`,
+`task server:lint`, `task web:check:fast`. Erste Abnahme am 15. Dezember (Marco: «grundsätzlich läuft alles»): MPEG-2-Sender laufen mit QSV; 3+ und zwei
+weitere HD-Sender mit Zeilensprung stürzten ab (`Error initializing an MFX session: -4`). Ursache nach dem
+Befund: 1 GiB Adressraum. Auf Marcos Entscheid läuft die neu kodierte Fassung ohne Adressraum-Grenze, die festen
+Thread-Zahlen entfallen. **Nicht belegt:** die Last. Für die Reviews: Scheitert der Encoder, startet jeder neue
+Versuch des Browsers (alle rund 3 s) wieder bis zu vier ffmpeg-Prozesse, weil die Regel «dreimal je Minute» je
+Wandlung zählt und nicht je Sender; Reihenfolge der Nachbarn an der Grenze ist
+nicht fest; ein 409 kann nach dem Öffnen des Empfangs kommen; eine laufende Variante wechselt nicht.
+Auf Marcos Wunsch vom 15. Dezember stehen die Empfangsplätze je Quelle auch unter «Einstellungen» (Karte
+«Empfangsplätze», 0074ef50b): je Quelle «x von y belegt» und das Feld «Plätze», gespeichert mit demselben
+«Speichern»; Sperrzeit und «Teilt Plätze mit» bleiben im Dialog der Quelle. Lokal grün: `task web:check:fast`,
+`task e2e:quick -- e2e/admin-tv-channels.spec.ts`. Offen: Sichtprüfung (design-qa), die vier neuen Texte in den
+20 weiteren Sprachen. Ein Werkzeug, das optimale Einstellungen ermittelt, hat Marco am selben Tag erwogen und
+wieder gestrichen; nichts gebaut.
+Funktionstest am 15. Dezember auf dev (Stand a55f797c3) im Browser, auf Marcos Wort («Teste bitte du alles mal
+durch. Deaktiviere bei den Tests jedoch den Sound.»), stumm, ohne Zeit- oder Lastmessung: Senderstart per
+Adresse, Zappen vor und zurück über die Sender 1 bis 10, ein nie empfangener Sender aus der Senderliste, Pause
+und Fortsetzen, Programmführer, Übersicht, Karte «Empfangsplätze» samt Bereichsprüfung (nichts gespeichert). Alle
+elf Sender spielten: H.264 kopiert (1280×720), MPEG-2 neu kodiert (1024×576), 3+, Das Erste und ZDF neu kodiert
+mit QSV (1280×720). Im Protokoll von dev dazu: je Sender ein Start der Wandlung, kein Absturz, keine Warnung,
+alle Live-Abrufe 200. Nicht geprüft: Handy- und TV-App, Ton, Bildqualität, Last, mehrere Zuschauer. Aufgefallen
+für die Reviews: Nach einem Browser-Zuschauer läuft der Nachlauf zweimal (erst die Wandlung, dann der Empfang),
+also bis rund doppelt so lang wie eingestellt; Das Erste und ZDF gelten als Zeilensprung, weil ihr SPS ihn
+zulässt.
+Zwei weitere Aufträge vom 15. Dezember (Entscheidungsprotokoll, Konzept 20.2 «Nachträge»): Lautstärke und Stumm
+im Live-Player der Web-App (92a646b9f, auf dev seit `claude-fernsehen-paket-1-36e7b30`) und die Einstellung
+«Schnelles Zappen» mit vier Stufen (Vertrag und Server 00088b658, ebfcd51ff; Feld in der Verwaltung
+ece4cb5f6, in der Karte «Empfang ohne Zuschauer»).
+Lokal grün je Schritt: `go test ./internal/live/... ./internal/api/`, `task gen:check`, `task server:lint`,
+`task web:check:fast`, `task e2e:quick -- e2e/tv-channel.spec.ts`. Für die Reviews: Stumm im Live-Player merkt
+sich die Sitzung, der Player der Bibliothek nicht; das Popover des Reglers überdeckt «Senderliste»; der e2e-Helfer
+`web/e2e/livetv.ts` traf die Playlist seit dem Query `codecs` nicht mehr und ist korrigiert.
+Zweiter Funktionstest am 15. Dezember auf dev (`claude-fernsehen-paket-1-110a220`) im Browser, auf Marcos Wort
+(«Teste bitte du wieder alles durch, ohne Ton»), ohne Zeit- oder Lastmessung. Geprüft: Zappen über die Sender 1
+bis 10 und zurück, Senderliste, Programmführer, alle fünf Reiter der Verwaltung; Lautstärke und Stumm (Regler mit
+Pos1, Ende, Pfeilen und Mausrad, Taste `m`, Stumm-Knopf, Tab verlässt den Regler, Pfeile am Regler zappen nicht,
+Stumm und Lautstärke bleiben über Senderwechsel und Neuladen); «Schnelles Zappen» in allen vier Stufen, je
+gespeichert und an `GET /admin/live/status` abgelesen: `both` hält beide Nachbarn, `next` nur den nächsten,
+`direction` den Sender in Zapprichtung (3→2 hält 1, 2→3 hält 4, 3→4 hält 5, 4→3 hält 2), `off` keinen; danach
+wieder `both`. Protokoll von dev: kein Absturz einer Wandlung, keine Warnung zum Fernsehen, alle Abrufe 200.
+Befunde für die Reviews: (1) Ein Kaltstart von fünf blieb stehen (SRF zwei nach «Vorheriger Sender» unter `next`):
+Der Browser holte die Stücke 0 bis 3 innert einer halben Sekunde dreimal neu und rief dann nichts mehr ab; der
+Server meldete nichts; in drei weiteren Versuchen nicht wiederholt, Ursache offen. (2) Hat der Regler den Fokus
+und blendet die Leiste aus, bleibt der Regler allein sichtbar (gesehen nach Fokus per Skript, mit der Tastatur
+nicht nachgeprüft). Nicht geprüft: Handy- und TV-App, Ton, Bildqualität, Last, mehrere Zuschauer.
+Vor dem Einspielen lokal grün auf diesem Stand: `task gen:check`, `task server:check:fast`, `task server:lint`,
+`task web:check:fast`, `task android:check:fast` (alle mit `BASE=ea35df682`); kein `task ci`.
+Der stehengebliebene Start, am 15. Dezember auf Marcos Wort untersucht und behoben («Können wir evaluieren
+weshalb? Und das Problem lösen?»). Ursache, im Browser an einem zweiten Fall belegt: Im ersten Bild (IDR) von
+Stück 0 fehlten Pakete. Der Server hatte den Zugriffspunkt trotzdem als Startpunkt behalten, Chrome meldete
+`PIPELINE_ERROR_DECODE`, die Bibliothek lud dasselbe Stück neu und meldete nach dem letzten Fehler nichts mehr:
+Die Seite blieb bei «Sender wird geladen …». Zwei Korrekturen: (1) Server (`784b3d285`): Ein Zugriffspunkt ist
+erst Startpunkt, wenn seine Zugriffseinheit vollständig ist; fehlt darin ein Paket, fällt er weg, und der
+Zuschauer wartet auf den nächsten. Die Schlusszeile «live reception ended» nennt neu `video_gaps` und
+`damaged_raps`, bei Multicast dazu `source_gaps` und `queue_dropped`. (2) Web (`dec9b739e`): Ein Bildfehler
+(Element oder hls.js) überspringt das beschädigte Stück, höchstens dreimal in 30 Sekunden; danach übernimmt die
+Versuchsfolge der Seite. Andere fatale Medienfehler von hls.js zählen neu als Beschädigung statt als «nicht
+abspielbar»; Codec-Fehler bleiben endgültig. Nach dem Merge grün: `go build ./...`, `go vet ./internal/live/...`,
+`go test ./internal/live/...`; die Web-Lane meldete `engine.test.ts`, `failure.test.ts`, `playback.test.ts` grün.
+Auf dev (`claude-fernsehen-paket-1-41ab307`) ohne Ton nachgeprüft, ohne Zeit- oder Lastmessung: 35 Starts der
+Sender 2, 10, 26, 40, 60 und 80, alle spielten. Drei Empfänge hatten je eine Lücke (`source_gaps=7`,
+`video_gaps=1`), bei allen `queue_dropped=0`. Bei ZDFneo traf sie das Startbild (`damaged_raps=1`): Der Start
+spielte ohne Bildfehler. Bei SRF zwei lag sie ausserhalb des Startbilds: Der Browser meldete einen Bildfehler,
+der Player übersprang das Stück und spielte. Der dritte war ein Nachbar ohne Zuschauer. Quelle der Lücken: nicht
+der eigene Empfang (`queue_dropped=0`; Kernel auf dev: `rmem_max` 4 MiB, also gilt der gewünschte Puffer,
+`RcvbufErrors` 0). Der Kernel zählt seit dem Start des Containers 743 Datagramme mit falscher Prüfsumme
+(`InCsumErrors`), die er verwirft. Ob das die Lücken sind, ist nicht belegt: Ein Kontrolllauf mit 27 Empfängen
+hatte keine Lücke und keinen neuen Zählerstand. Offen für die Reviews: Eine Lücke nach dem Startbild erreicht
+einen neuen Zuschauer weiterhin (der Browser überspringt, die Apps sind nicht geprüft); in einer Pause verliert
+der Player beim Überspringen den gespeicherten Puffer.
+
+Pakete 10 und 11, Marcos Auftrag vom 15. Dezember («Kanal Gruppen erstellen und ändern», «Pause über den
+Server»; Entscheid mit sieben Antworten in `docs/planning/04-entscheidungen.md`): gebaut, lokal im Zweig, auf
+dev als `claude-fernsehen-paket-1-c1b9346`. Nicht gepusht, kein `task ci`, keine Reviews.
+
+- **Sendergruppen (Paket 10):** Migration 00106 (`live_groups`, `live_channel_groups`), Dienst und fünf
+  Verwaltungs-Operationen, Reiter «Gruppen», Spalte und Sammelaktionen bei den Sendern, Gruppenwahl der
+  Zuschauer nach id in Web und beiden Apps. Belege der Agenten: Go-Tests des Pakets `live`, Vertragstests,
+  Vitest, sechs e2e-Specs (`admin-tv-groups`, `admin-tv-channels`, `tv`, `tv-channel`, `admin-tv`,
+  `admin-tv-guide`), Live-TV-Tests beider Apps. Auf dev: 17 Gruppen aus den bisherigen Gruppennamen, kein Sender
+  ohne Gruppe; Zuschauer sehen 14 (drei ohne gezeigten Sender). Auf dev nichts angelegt, umbenannt oder gelöscht.
+- **Streams-Kachel:** Senderlogo und laufende Sendung am Fernseh-Zuschauer (`getAdminLiveChannelLogo`).
+- **Pause über den Server (Paket 11, ADR 0060):** Paket `live/pause` (Ordner aus
+  `SLOUCHCAT_LIVE_PAUSE_DIR`, Vorgabe `/cache/live-pause`), Operation `setLivePause`, Kopf
+  `X-Slouchcat-Live-Behind`, Einstellungen `pauseMinutes` (30) und `pauseBudgetGb` (10, der Server rechnet GiB),
+  Web-Player und beide Apps umgestellt, der Pause-Speicher der Apps aus Paket 7 entfernt. Belege der Agenten:
+  Go-Tests (auch `-race` für die Pause), Vertragstests, Vitest 326, `tv-channel` und `admin-tv-channels` e2e,
+  Live-TV-Tests beider Apps, `fastCheck`, `lintDebug`. Im Integrationsstand: `go build ./...`, `task gen:check`,
+  `tsc` grün.
+- **Funktionslauf auf dev, Browser, ohne Ton (15. Dezember):** Pause auf SRF 1 (Ordner belegt, Status «pausiert»),
+  Fortsetzen an der Pausenstelle ohne Sprung, «Zu Live», Senderwechsel und Verlassen in der Pause: jedes Mal
+  endet die Pause, der Ordner ist danach leer. Band «Pause» in den Einstellungen zeigt Ordner, Zustand, Belegung
+  und laufende Pausen. Nicht gelaufen: Höchstdauer, voller Ordner, Quellverlust, 409-Gründe, 90 s ohne
+  Lebenszeichen, Safari, die Apps am Gerät, die Kachel «Pausiert» in «Streams» (nur der Status dahinter).
+- **Offen für die Reviews:** Im Browser steht hinter Live kein sichtbarer Rückstand unter einer Minute, nur
+  «Zu Live»; `behindSeconds` zählt im Browser das Ausgelieferte (in der Pause um den Puffer zu klein); ein
+  Abbruch ohne Meldung hält Pause und Empfangsplatz bis zu 90 s; der Grund für «nicht brauchbar» steht nur im
+  Log; Budget «GB» in den Texten, GiB im Server; Safaris eigener Player lädt in der Pause weiter; die Grenze
+  von 2000 Gruppen ist nur mit Attrappe getestet; Media3 in einer langen Pause am Gerät ist nicht belegt
+  (Messverbot); die neuen Texte fehlen in den 19 weiteren Sprachen.
+
+Reviews und Senderlogo, 16. Dezember 2026 (Marcos Freigabe vom 15. Dezember für Reviews, `task ci` und Push;
+sein Wort zum Player: «Das Logo darf deutlich grösser sein»). Stand auf PR #280 mit diesem Eintrag; auf dev
+als `claude-fernsehen-paket-1-d17de9c`.
+
+- **Senderlogo:** Ursache der kleinen Logos war der Server: Er speicherte jedes Logo als Quadrat von 256×256 mit
+  durchsichtigem Rand. Neu speichert er es in seiner eigenen Form (`transcode.FitImage`, Datei
+  `logo-fit256.webp`, `logo_hash` mit Vorsatz `fit-`, damit kein Gerät die alte Datei aus dem Cache nimmt). Schon
+  gespeicherte Logos ersetzt die Aufgabe `live.logos.fetch` beim nächsten Lauf (täglich oder nach einem Abgleich),
+  ohne Migration; schlägt der Abruf fehl, bleibt das alte Logo. Im Rahmen des Players steht das Logo vorne über
+  beide Zeilen, die Breite folgt dem Bild: Web 55 px hoch, höchstens 137 px breit (Handy-Breite 96 px), Handy-App
+  48 dp und höchstens 96 dp, TV-App 72 dp und höchstens 180 dp. Senderliste und Programmführer behalten ihr festes
+  Feld. Die Reihenfolge im Rahmen ist Zurück, Logo, Nummer und Name (im Mockup stand die Nummer vor dem Logo).
+  Auf dev nicht gesehen: Das Browserfenster des Agenten war abgemeldet; der Lauf der Logo-Aufgabe steht aus.
+- **Sechs Reviews, je unabhängig vom Bau** (Befunde und Entscheide in `.omc/plans/k31-reviews-befunde.md`, nicht
+  im Repo): Sicherheit (Risiko mittel, 0 kritisch, 0 hoch, 2 mittel, 9 tief), Server Empfang/Wandlung/Pause
+  («REQUEST CHANGES», 1 gross), Server Katalog/Verwaltung/Vertrag («APPROVE WITH CHANGES», 3 gross), Web
+  («REQUEST CHANGES», 3 gross), Android («REQUEST CHANGES», 2 gross), Gestaltung von Paket 13 (siehe unten). Alle
+  bestätigten Befunde sind behoben, jeder mit einem Test, der ohne die Korrektur fehlschlägt. Die Korrekturen
+  selbst sind nicht noch einmal unabhängig gelesen.
+- **Was sich im Verhalten ändert:** Ohne eingetragene Heimnetze zählen Loopback und die eigenen Netze des Servers
+  als unterwegs (Docker-Gateway, rootless Docker, Podman, Docker Desktop, Host-Netz: Heimnetze eintragen;
+  `deploy/README.md`, `docs/INSTALLATION.md`). Stellt die Verwaltung eine Quelle auf «Nur im Heimnetz» oder
+  engt sie die Heimnetze ein, endet ein Gerät von aussen bei der nächsten Nachprüfung. Das gespeicherte
+  Xtream-Passwort gilt nur für denselben Server (Schema, Host, Port); sonst 422 am Feld `xtream.password`, das
+  Formular verlangt es dann. Passt die gelernte Sperrzeit eines Anbieters nicht in die Wartefrist des Geräts,
+  antwortet der Server sofort 409 `live_slots_busy`; die Sperrzeit läuft nur nach einer echten Verbindung neu an.
+  `SessionInfo.liveTv` ist unterwegs falsch, wenn alle Sender «Nur im Heimnetz» sind. `updateLiveChannels` nimmt
+  höchstens 5000 Sender je Aufruf (Vertrag 1.59.0, unveröffentlicht), die Web-Verwaltung sendet in Teilen. Ein
+  Pause-Ordner, in den Gruppe oder andere schreiben dürfen, gilt als nicht brauchbar. Der Quellen-Dialog prüft
+  eine Adresse mit Zugangsdaten erst beim Verlassen des Felds. Pause am iPhone und iPad (Safaris eigener Player)
+  geht über den Server; ein fehlendes Stück im Browser ist eine Störung mit «Nochmals», kein «nicht erlaubt».
+  TV-App: OK öffnet die Liste, ohne dass das Loslassen sie schliesst (auch Programmführer und Meldung); aus einer
+  Meldung sind Senderliste und Programmführer erreichbar. Nimmt eine andere App den Ton, bietet der Player
+  «Fortsetzen» und fragt keine Pause beim Server an. Nach 429 beginnt die Versuchsfolge der Apps bei 2 s.
+- **Belege:** je Korrektur die Tests der berührten Pakete und `task server:check:fast`, `task web:check:fast`,
+  die e2e-Specs `tv`, `tv-channel`, `admin-tv`, `admin-tv-channels`, `admin-tv-groups`, die gefilterten Tests und
+  Lint beider Apps und von `core/player` (Meldungen der Agenten). Im zusammengeführten Stand: `go build ./...`,
+  `go vet`, `go test ./internal/live/...` und `go test ./internal/api -run 'Live|Contract'` grün. Der Test
+  `tv.spec.ts` «programme guide by keyboard» schlug einmal um 23:49 fehl; Ursache war der Fokus (Escape wirkte
+  nur im Raster), behoben mit dem Web-Befund zum Programmführer.
+- **`task ci` am 16. Dezember, in sieben Teilen nacheinander, gedrosselt:** grün. `ci:workflows` 102 s (auf
+  36faab919), `ci:server` 93 s, `ci:relay` 5 s, `ci:android` 326 s (auf 0d0933233; der Lauf davor brauchte für
+  `ci:server` 1258 s und war an einem Test rot, siehe unten), `ci:web` 181 s, `ci:storybook` 132 s, `build` 4 s,
+  `ci:e2e:parallel` 1405 s mit 2 Shards, 459 und 403 bestanden (auf 8837386a4; seit 0d0933233 nur `web/src` und
+  `web/e2e` geändert). Drei rote Anläufe davor: (1) `server:lint`, zwei ungelesene Rückgaben und eine Formatierung
+  in Testdateien (75b4b6821). (2) `TestMulticastSilenceSaysWhatArrived`: Der Test las, bevor der Empfänger alle
+  Datagramme eingereiht hatte; vor der Sammel-Lesung 1 von 100 Läufen rot, danach häufiger; jetzt wartet er
+  (0d0933233, 300 Läufe und 100 mit `-race` grün). (3) Sieben e2e-Tests der Fernseh-Seiten nur in Firefox rot.
+  Zwei waren Fehler der Seite: Das Videobild war in Firefox ein Tab-Halt ohne Namen (jetzt `tabIndex={-1}`), und
+  die Sendertabelle wich beim Eintreffen einer Suchantwort dem Gerüst, der Fokus ging verloren (jetzt
+  `keepPreviousData`). Fünf Tests nahmen Chromium-Verhalten an (Fokusring nach Mausklick, Tab springt am
+  Seitenende an den Anfang, Auswahl bleibt nach dem Ziehen) und gehen jetzt mit der Tastatur hinein; nichts
+  übersprungen, keine Frist verlängert. Die Bau-Agenten hatten `e2e:quick` nur in Chromium laufen lassen.
+- **PR-CI nach dem Push, Lauf 49786871786:** rot an `server tests (rest)`, sonst 27 Checks grün. (4)
+  `TestScrubLogAndState` stürzte mit einem Nil-Zugriff ab: Der Test startete den Empfang und hängte danach an;
+  seine Quelle scheitert sofort, ein beendeter Empfang nimmt keinen Zuschauer. Lokal in 3000 Wiederholungen nie,
+  mit erzwungener Reihenfolge belegt. Dieser Test und `TestRecoveryPanicEndsReception` hängen jetzt vor dem Start
+  an, wie `Service.attach` (642b606d4). (5) Beim Nachprüfen meldete die Race-Prüfung einen Wettlauf in
+  `TestXtreamLoginFailed`: Der Ende-Rückruf des Empfangs startete die Abfrage nach einer abgewiesenen
+  Xtream-Anmeldung erst nach dem Austragen aus `s.recs`. Der Test wartete zu früh, und `Stop` wartete auf einen
+  solchen Empfang gar nicht: Die Aufgabe konnte nach dem Stop starten. Jetzt fällt der Entscheid im selben
+  gesperrten Abschnitt wie das Austragen und entfällt nach dem Stop (25d68d9d7), mit `TestXtreamNoJobAfterStop`,
+  der ohne die Korrektur rot ist (0f6d9aea2). Belege: `go test -race ./internal/live -count=3` grün, 0 Wettläufe;
+  `-run TestXtream -count=50` grün. Nicht geändert: `queueLogos` und `RefreshEpg` starten ihre Aufgabe aus einem
+  API-Aufruf und prüfen `stopped` nicht (Reihenfolge beim Herunterfahren des HTTP-Servers, kein Empfangsende).
+- **PR-CI, zweiter Lauf 49800034213:** rot an drei anderen Stellen. (6) `errcheck` im neuen Test
+  `TestXtreamNoJobAfterStop` (`task server:check:fast` prüft keinen Lint; nach Go-Änderungen gehört
+  `task server:lint` dazu). (7) `LiveTvLogoTest > theFrameLogoKeepsItsProportion` (Handy-App) las die Breite des
+  zweiten Logos, bevor dessen Bild geladen war; lokal nicht nachstellbar, Korrektur nach Codelesung: beide
+  Logo-Tests warten auf jedes Logo, das sie prüfen, und `LiveLogoRatios.clear()` trennt die Tests. (8)
+  `admin-tv-groups.spec.ts` in Chromium: Nach dem Ziehen per Tastatur liegt der Tab-Halt der linken Liste auf
+  der eingefügten Zeile, der Test suchte die erste; lokal vorher 6 von 30 Läufen rot, danach 30 von 30 grün.
+  Offen: derselbe Test scheitert in Firefox unter Last etwa einmal in 15 Läufen mit
+  `page.goto: NS_BINDING_ABORTED` (zwei direkte Aufrufe hintereinander, Muster an 28 Stellen der e2e-Tests,
+  Ursache nicht gefunden).
+- **Marcos Test auf dev mit einer grossen Quelle, 16. Dezember abends** (rund 25 000 Sender, 470 Gruppen, er
+  braucht etwa zehn): «keine Bilder und EPG Daten», «Ich möchte die EPG Quellen einzeln abrufen können», die
+  Gruppen- und Senderverwaltung «bedarf einer Überarbeitung». Befund aus Log und Zwischenspeicher von dev: Der
+  Logo-Job holte 24 Minuten lang die Logos aller Sender, auch der inzwischen ausgeschalteten, und der Programm-Job
+  wartete dahinter, weil dev mit einem Worker läuft (`SLOUCHCAT_WORKERS: "1"` in `compose.env.yaml`). Gebaut:
+  eine Programmquelle einzeln laden (Operation `refreshLiveEpgSource`, `LiveEpgSource.load`, Knopf und Zustand
+  je Zeile unter «Programmdaten»); der Logo-Job in Portionen von 100, nur für Sender, die noch an sind, und
+  sofort beim Einschalten. Dazu die Wandlung für Browser: Bei fünf von sieben Starts endete ffmpeg nach rund
+  einer Sekunde («Neither number of channels nor channel layout specified», die Eingabe endete vor dem ersten
+  Tonbild), jeweils bei frisch eingeschalteten Sendern. Die Ursache auf dev ist **nicht bestätigt** (der Log ging
+  mit dem Neueinspielen verloren, ein Auszug von 22 Zeilen unterscheidet die Wege nicht). Geschlossen sind drei
+  Wege, die so enden: (a) Ein Anbieter schickt beim Start schneller als in Echtzeit, und der Ring räumte weg,
+  was ffmpeg noch nicht gelesen hatte; jetzt hält der Ring für den Eingang einer Wandlung, solange sie startet
+  (bis ffmpeg aufgeholt hat, höchstens 10 s = `coldStartWait`, nie über die 32 MB hinaus). (b) Eine neue
+  Generation des Senders zählte als Absturz der Wandlung; jetzt ein Neustart ohne Zählung (Konzept 5.5). (c) An
+  der Obergrenze von 32 MB begann der Eingang am Einstiegspunkt, der als nächster wegfällt (`feedMargin`, 2 s,
+  eine Einstellung, kein Messwert). Dazu zwei Log-Zeilen für die Diagnose: «live conversion restarted» mit Grund
+  (`reconnect`, `format_change`, `clock_jump`) und auf Stufe Debug «live fetch ended by the server». Unabhängig
+  geprüft in zwei Lesungen: Die erste Fassung von (a) hielt den Ring über die ganze Laufzeit einer Wandlung
+  (bis 32 MB Rückstand statt 8 s, gegen Konzept 5.4) und ist auf den Start begrenzt worden; Urteil danach
+  «merge». Offen als Grenze: Die Erkennung «ffmpeg hat aufgeholt» nimmt die Linux-Vorgabe von 64 KiB für eine
+  Leitung an; auf einem Kernel mit 64-KiB-Seiten endet der Halt zu früh (Verhalten wie vor der Korrektur).
+  Konzept 5.4 und 5.5 tragen den Nachtrag. Auf dev als `claude-fernsehen-paket-1-d17de9c`.
+- **Senderverwaltung für grosse Quellen:** Mockup und Notizen auf dem Zweig `claude/fernsehen-senderverwaltung`
+  (`docs/planning/mockups/31-live-tv-senderverwaltung/`), nach einer unabhängigen Prüfung überarbeitet. Kern: Von
+  einer Quelle kommt nichts von selbst herein; aus ihrer Senderliste markiert der Betreiber Gruppen oder Sender.
+  Marcos Entscheide vom 16. Dezember: Herausnehmen aus einer gewählten Gruppe ist eine Ausnahme, die Gruppe folgt
+  weiter; neue Sender einer gewählten Gruppe kommen eingeschaltet ins Angebot; eine gewählte Gruppe bekommt den
+  Vorschlag einer neuen Gruppe mit dem Namen ohne Präfix; gebaut wird nach dem Merge dieses Pull Requests als
+  eigenes Paket.
+- **Bewusst offen:** Die Zeit eines Pause-Abschnitts ist auf einen Ringblock genau (höchstens 512 Pakete; genauer
+  ginge nur mit neuer Logik, die ohne Messung nicht prüfbar ist). Sind alle Nummern 1 bis 99999 vergeben, lehnt
+  ein Abgleich einen neuen Sender ohne Nummer weiter ab (ein Sender ohne Nummer hiesse Vertrag, Web und Apps
+  ändern). «Zu Live» in den Apps bricht eine hängende Pause-Meldung ab; hat der Server sie schon gelesen, kann er
+  sie nach «live» verarbeiten. Das Logo im Rahmen ändert beim ersten Laden seine Breite (danach merkt sich die
+  App die Form). Die Senderliste hält im Web einen Platz fürs Logo frei, in den Apps nicht. `LiveTvViewModel.kt`
+  und `LiveTvProgramme.kt` sind zwischen den Apps kopiert (Zusammenlegen nach dem PR). Der Film-Player der
+  Handy-App liest TalkBack nur beim Öffnen. Der Begleiter reicht dem Server einen UDP-Socket aus dem Netz des
+  Hosts (Restrisiko im Nachtrag zu ADR 0059). Zwei Befunde des Empfangs-Reviews trafen nicht zu (Wandlung nach
+  Stop, Beitrittsgrenze des Begleiters), mit Begründung im Bericht. In Firefox sieht, wer erst klickt und dann
+  mit den Pfeiltasten weitergeht, keinen Fokusring (Fokus per Skript; betrifft das geteilte `web/src/ui/spatial.tsx`,
+  eigener Entscheid). Firefox hebt im Gruppen-Werkzeug die Auswahl nach dem Ziehen auf, Chromium behält sie.
+- **Für Marco zu entscheiden, eilt nicht:** Ein Konto kann mit vier Pausen das ganze Pause-Budget belegen. Test
+  und dev tragen nach dem Auffrischen die IPTV-Zugangsdaten von produktiv.
+- **Nicht geprüft:** nichts davon auf einem Gerät (Handy, Fernseher, iPhone); laut Android-Review ohne Gerät nicht
+  verlässlich: Loslassen von OK auf echten Fernbedienungen, Ton-Verlust an eine andere App, Media3 in einer langen
+  Pause, Netzwechsel, Schriftgrösse 200 % am Bildschirm. Keine Messung (Messverbot).
+
+Paket 13, Marcos Auftrag vom 15. Dezember nach der Abnahme der Pakete 10 bis 12 am Handy («Ich möchte, dass der
+LiveTV Player sich an dem orientiert wie bei normalen Medien. Es soll überall gleich oder zumindest ähnlich
+aussehen.»; Entscheidungsprotokoll, letzte Zeile; Konzept 11.5 «Form» und Nachtragstabelle), gebaut am
+16. Dezember 2026, lokaler Stand 536bb914e und dieser Eintrag:
+
+- **Weg:** Vergleich der beiden Player im Code, Mockup-Vergleich `docs/planning/mockups/31-live-tv-player/`
+  (Film-Player heute, Live-TV heute, A «Gleicher Rahmen», B «Nur Feinschliff»), Marcos Wahl «Variante A: Das
+  Senderlogo soll angezeigt werden.», dazu Vollbild-Knopf im Browser «Ja» und die übrigen Punkte «wie im
+  Mockup». Am Tag davor hatte Marco auf Rückfrage Reviews, `task ci` und Push freigegeben («Ja, freigeben»);
+  der Start der Reviews wurde für diesen Wunsch angehalten und folgt danach.
+- **Web:** `LiveFrame` ersetzt die alte Einblendung: oben Zurück, Nummer, Senderlogo, Name, «LIVE» oder
+  Rückstand, «Jetzt · Sendung», rechts Vollbild (neu, Knopf und `f`); unten Pausenzustand mit «Zu Live»,
+  «Danach», Fortschritt der Sendung mit Marke für Live (`progressbar`, nicht ziehbar), Knopfleiste; schmale
+  Fenster im Handy-Layout des Players. Werte aus `PlayerChrome` übernommen, `web/src/ui` unverändert.
+- **Android:** Die Teile des Film-Players liegen je App in `player/PlayerChrome.kt` und tragen beide
+  Bildschirme; der Film-Player sieht aus wie zuvor. Handy: Rahmen des Players, hochkant bleibt Bild oben und
+  Liste unten. TV: nur das Aussehen (Verlauf, Titel, Uhr mit «Endet um», Balken), nichts fokussierbar, Tasten
+  unverändert. `core/player` unberührt, keine neuen Texte.
+- **Belege der Agenten:** Web `task web:check:fast` grün, `vitest run src/features/livetv` 133 Tests,
+  `E2E_PORT=8497 task e2e:quick -- e2e/tv-channel.spec.ts e2e/tv.spec.ts` 10 von 10 (neuer Tastaturtest des
+  Rahmens). Handy `:app-mobile:testPlayDebugUnitTest --tests '*LiveTv*' --tests '*Player*'` grün
+  (`LiveTvScreenTest` 51), `lintPlayDebug` 0 Fehler; TV `:app-tv:testDebugUnitTest` mit demselben Filter grün
+  (`LiveTvScreenTest` 23), `lintDebug` 0 Fehler. Die Tests des Film-Players blieben grün.
+- **Durchsicht, getrennt vom Bau:** design-reviewer «ACCEPT WITH CHANGES», kein Blocker; behoben: Handy
+  hochkant sprang beim Ein- und Ausblenden (Rahmen bleibt jetzt im Layout), Sendername schrumpfte hinter Live
+  (Abzeichen in der zweiten Zeile), Ladetext verdrängte «Nächster Sender» bei 200 %; TV: Einblendung blieb
+  neben der offenen Senderliste, Ziffernfeld verdeckte die Uhr, «Pausiert» wurde nicht angesagt; Web:
+  Ziffernfeld verdeckte Vollbild, Einblendung bei Fokus per Code, Pausenzustand und Rückstand für
+  Screenreader. Die Korrekturen hat noch niemand unabhängig nachgeprüft.
+- **Auf dev gesehen (Browser, stumm, ein Sender):** der Rahmen mit Senderlogo, «LIVE», «Jetzt», «Danach»,
+  Balken und Knopfleiste, Stand vor den Korrekturen der Durchsicht.
+- **Nicht geprüft:** Kein Android-Bildschirm wurde auf einem Gerät oder Emulator angesehen; Abstände,
+  Einblenden und die Marke am Balken stehen dort nur im Code und in Robolectric-Tests. Im Browser ungeprüft
+  mit echtem Bild: Pause und Rückstand, schmale Ansicht, Vollbild; Firefox und Safari. Die e2e-Umgebung hat
+  kein Bild und ein Logo von 1 Pixel.
+- **Offen für die Reviews:** Der Rückstand am Balken im Browser liess sich ohne Bild nicht durchgängig testen;
+  die mittleren Knöpfe in der schmalen Browser-Ansicht haben über hellem Bild keinen Grund (wie beim
+  Film-Player); dunkle Senderlogos haben keine Unterlage; Vollbild sitzt schmal oben rechts (Mockup), beim
+  Film neben der Zeit; «LIVE» gefüllt im Browser, umrandet in den Apps; Rückstand «−4:12» im Browser,
+  «4:12 hinter Live» in den Apps; hochkant ist der Bildbereich am Handy etwas höher als 16:9; im Browser
+  kann bei Handybreite ein sehr langer Sendername unter dem Ziffernfeld laufen (nur Text, kein Knopf).
+
+Paket 12, Marcos Auftrag vom 15. Dezember nach dem Ansehen des Reiters «Gruppen» («besseres Tool um die Sender
+in den Gruppen zu verschieben», «Gruppen komplett ausblenden»; Entscheid mit drei Antworten in
+`docs/planning/04-entscheidungen.md`): gebaut, lokal im Zweig, auf dev als `claude-fernsehen-paket-1-d4fd698`.
+
+- **Gebaut:** Migration 00107 (`live_channel_groups.position`, `live_groups.hidden`), `effectiveOn` als eine
+  Stelle für «wirksam an», sofortiges Ende von Abrufen und Pausen bei jedem Neuladen des Katalogs (behebt auch:
+  ein ausgeschalteter Sender endete bisher erst über die Nachprüfung), `LiveGroup.channelIds`,
+  `listLiveGroupChannels`, `placeLiveGroupChannels`; im Web der Baustein `DragList`, das Werkzeug mit zwei
+  Spalten und der Schalter «ausgeblendet» im Reiter «Gruppen», Marke «Gruppe ausgeblendet» am Sender; Web-Player
+  und beide Apps ordnen eine Gruppe nach `channelIds`.
+- **Belege der Agenten:** Go-Tests `live`, `store` (00106, 00107), Vertragstests, `task gen:check`; Vitest 310,
+  `task storybook:test` 582, e2e `admin-tv-groups`, `tv`, `tv-channel`, `admin-tv-channels`; Live-TV-Tests
+  beider Apps, `task android:check:fast`. Im Integrationsstand `0d8ac44b7`: `task server:check:fast` grün
+  (61 Pakete; ein erster Lauf des Agenten war rot, das Paket ist nicht festgehalten, nicht wiederholt).
+- **Funktionslauf auf dev (Browser, an einer eigenen Testgruppe, danach gelöscht):** zwei Sender per Knopf
+  aufgenommen, einen dritten mit der Maus aus «Alle Sender» gezogen, in der Gruppe mit der Maus geordnet (die
+  Zuschauerliste lieferte die neue Folge), Gruppe ausgeblendet (fehlt bei den Zuschauern, die Sender bleiben
+  über ihre andere Gruppe an). Marcos Gruppen und ihre Reihenfolge blieben unverändert.
+- **Nicht gelaufen:** ein Sender, dessen einzige Gruppe ausgeblendet wird (nur in Go-Tests); Ziehen mit der
+  Tastatur ausserhalb der e2e-Specs; Firefox und Safari; Zappen in einer umgeordneten Gruppe mit Bild; die Apps
+  am Gerät.
+- **Offen für die Reviews:** Ablegen zwischen zwei Zeilen landete beim Ziehen aus der anderen Spalte am Ende
+  (einmal versucht, Ablagestelle nicht sicher getroffen); nach dem Löschen der links gewählten Gruppe bleibt
+  ihre id in der Adresse; `placeLiveGroupChannels` nummeriert je Sender in einer eigenen Anweisung (nicht
+  gemessen); das Vorladen im Browser folgt der Quelle, nicht der Gruppe; Kopieren nur per Knopf; die neuen
+  Texte nur in de und en; 11.6 des Konzepts beschreibt das Werkzeug noch als Soll.
+
+- **Server:** Multicast über den Begleiter `slouchcat multicast` (`deploy/compose.multicast.yaml`) mit
+  Freigaben je Quelle; M3U per Adresse und Datei, Xtream, HLS-Quellen, Abgleich von Hand und nach Zeitplan;
+  Empfangsplätze je Zugang, Bereithalten, Nachlauf, Nachbarn; Form «Kompatibel» und HLS für den Browser;
+  Programmdaten, Logos; Übersicht mit Problemen, Favoriten, «Nur im Heimnetz», Kennung je Quelle.
+- **Web:** Verwaltung `/admin/tv` mit Übersicht (Zustand, Plätze, Zuschauer mit «Beenden», Probleme), Quellen,
+  Freigaben, Sendern (Suche, Filter, «Prüfen»), Programmdaten und Einstellungen; `/tv` und `/tv/$channelId`
+  mit hls.js, Zappen, Jetzt/Danach, Programmführer, kurzer Pause und Favoriten; Fernsehzuschauer auf «Streams».
+- **TV-App:** Liste über dem Bild, Zappen mit Tasten und Ziffern, Jetzt/Danach, Logos, Programmführer,
+  Pause bis 30 min, Favoriten (langes OK), Tonspur.
+- **Handy-App:** Liste und Vollbild, Wischen, Jetzt/Danach, Programmführer, Pause solange die App sichtbar
+  ist, Favoriten, Tonspur.
+- **Offen:** Abnahme auf dev durch Marco. Nach seiner Freigabe: unabhängige Durchsichten, `task ci`,
+  Push, PR-CI. Paket 9 erst nach der Abnahme der Pakete 1 bis 8. Offene Frage an Marco: Mit
+  `SLOUCHCAT_TRUSTED_PROXIES=private` gelten Geräte, die direkt auf den Server zugreifen, als ausser Haus.
+- **Grenzen:** Nichts lief auf einem Gerät, einem Emulator oder mit einem echten Strom im Browser; kein
+  echter Anbieter, keine echte Multicast-Gruppe, kein echter Begleiter-Container, kein Image-Bau mit ihm.
+  In den Tests des Dienstes lief statt ffmpeg eine Attrappe (Form «Kompatibel», Logos); Firefox und
+  Safari ungeprüft.
+  Für keine Zahl gibt es einen Messwert (Konzept 20.2, «Nicht geprüft»).
+
+## Live-TV: Paket 1 von Konzept 31 gebaut, wartet auf Abnahme und Merge (10. Dezember 2026)
+
+Zweig `claude/fernsehen-paket-1`. Marcos Bauauftrag vom 10. Dezember 2026 gilt für **Paket 1 (Kern:
+ein Sender auf dem Fernseher)**; die Pakete 2 bis 9 brauchen je ein eigenes Wort. Vertrag 1.58.0
+(additiv), Migration 00101. Kein Tag, kein Release, nichts auf produktiv oder test; auf dev läuft
+der Zweig seit dem 11. Dezember 2026 zur Abnahme. **Nichts
+gemessen, nichts ausprobiert, kein echter Anbieter**: geprüft ist mit Tests an nachgestellten
+Gegenübern und einer Uhr-Attrappe; wie schnell ein Sender startet, zeigt erst Marcos Abnahme.
+
+- **Server** (`server/internal/live`): Empfänger für MPEG-TS über HTTP, Paketprüfer, Ring im
+  Arbeitsspeicher (rund 8 s, höchstens 32 MB), Verteilung an Zuschauer, Generationen,
+  Lebenszeichen, Erholung mit begrenzten Versuchen, Empfangsplätze. Strom-Endpunkt
+  `GET /live/channels/{channelId}/stream` (`video/mp2t`, `scoped`, `app` und `tv`) mit der
+  Reihenfolge der Prüfungen aus 5.8 (404 zuerst), Senderliste `GET /live/channels`, Verwaltung
+  `/admin/live/sources`. Schauzeit in `live_watch_time`, Fernsehen zählt als Strom für das Limit.
+- **Recht «Fernsehen»** auf Konto, Profil und Einladung (`live_tv`; Administratoren an, Gäste aus,
+  Profile mit Altersgrenze aus). Entzug, Abmelden, Profilwechsel, Löschen und widerrufene
+  Sitzungen beenden den Strom sofort, sonst die Nachprüfung alle 60 s.
+- **Verwaltung:** Seite `/admin/tv` mit einem Feld (Name, Adresse); die Adresse wird versiegelt
+  gespeichert und nie zurückgegeben. Schalter in Konto, Einladung und Profil.
+- **TV-App:** Eintrag «Fernsehen» in der Leiste (nur mit Recht) spielt den ersten Sender über einen
+  langen Abruf; eigene Versuchsfolge, Meldungen, Abstand zu Live über das Tempo. Die Handy-App und
+  der Browser spielen noch nicht (Pakete 3 und 4).
+- **Sicherheit:** Zugangsdaten in keiner Antwort und keinem Log (Schwärzung in `logging`, Scrubber
+  in `live`), Verbindungen nur über `netguard` mit Prüfung jeder Verbindung, im Testbetrieb
+  Empfänge nur nach `SLOUCHCAT_SANDBOX_LIVE_SLOTS` (Vorgabe 0; Art `live` im Wächter, Zeile 11 in
+  Konzept 29 Tabelle 8.1, Nachtrag zu ADR 0057, Regeln 10 und 13).
+- **Grenzen von Paket 1** (Konzept, Abschnitt 20.1): Adressen im Heimnetz werden abgewiesen
+  (Freigaben und Multicast kommen mit Paket 2), ein Empfangsplatz je Quelle, kein Zappen, keine
+  Liste, kein «Nur im Heimnetz». Globale IPv6-Adressen des Heimnetzes gelten erst mit Paket 2 als
+  lokal. Profile mit Schauzeit- oder Stromgrenze lesen beim Zulassen bis zu zweimal aus der
+  Datenbank.
+- **Geprüft:** vier unabhängige Prüfungen (Code und Sicherheit am Kern, API/Rechte/Web, TV-App);
+  alle Befunde behoben oder in 20.1 begründet zurückgestellt. `task ci` auf dem fertigen Zweig.
+- **Abnahme auf dev:** Auf Marcos Wort am 11. Dezember 2026 mit
+  `scripts/env/dev-deploy.sh claude/fernsehen-paket-1 --replace` eingespielt (frische Kopie von
+  produktiv, Migration 00101 angewendet, healthz mit Vertrag 1.58.0). Weil dev im Testbetrieb
+  läuft, steht `SLOUCHCAT_SANDBOX_LIVE_SLOTS: "1"` in der `compose.env.yaml` von dev. Die Abnahme
+  braucht eine frei erreichbare Adresse eines MPEG-TS-Stroms. Nur am echten Gerät zu sehen: ob
+  die Tempo-Regelung bei diesem Strom greift. Der erste Versuch am 10. Dezember brach vor der
+  ersten Änderung ab, weil produktiv (CT 190) seit dem Neustart von pve2 am 5. Dezember gestoppt
+  war; Marco liess CT 190 am 11. Dezember starten.
+- **Nebenbei behoben:** Die Liste der Einladungen trug Wunschrecht und Wunschlimit nicht mit.
+  Go 1.27.5 und `golang.org/x/net` 0.64.0 wegen GO-2026-7037, -7038, -7039, -7049, -7051 und
+  -7052 (seit dem 11. Dezember 2026 von `govulncheck` gemeldet, auch auf `main`).
+
+## Live-TV: Konzept 31 freigegeben (10. Dezember 2026)
 
 Zweig `claude/fernsehen-neustart`, PR #279 (Aufräumen, Konzept, Freigabe). Marco hat Konzept 31 am
 10. Dezember 2026 mit den fünf Empfehlungen freigegeben (Frage 40 im Entscheidungsprotokoll).
@@ -22,12 +549,8 @@ Zweig `claude/fernsehen-neustart`, PR #279 (Aufräumen, Konzept, Freigabe). Marc
   (21.1), hls.js und kurze Pause im Browser (21.2), Bild-Umwandlung für Browser als Paket 9 nach
   den Paketen 1 bis 8 (21.3), Schalter «Nur im Heimnetz» je Quelle (21.4), im Testbetrieb Empfänge
   nach `SLOUCHCAT_SANDBOX_LIVE_SLOTS` (21.5).
-- **Nächster Schritt:** Marcos Bauauftrag. Dann Paket 1 des Entwicklungsplans (Abschnitt 20): Kern,
-  ein Sender auf dem Fernseher. Keine Mess-, Versuchs- oder Prototypenphase davor. Die Regeln 10
-  und 13 und der Nachtrag zu ADR 0057 kommen mit dem Paket, das sie umsetzt.
-- **Lokal noch vorhanden, nicht im Repository:** die Arbeitszweige und Worktrees des verworfenen
-  Konzepts 30 und seine Mess- und Rechercheunterlagen. Sie waren keine Grundlage; gelöscht wird
-  auf Marcos Wort.
+- **Danach:** Bauauftrag für Paket 1 am selben Tag (Abschnitt oben). Die Arbeitszweige und
+  Unterlagen des verworfenen Konzepts 30 sind auf Marcos Wort gelöscht.
 
 ## Live-TV: Konzept 30 verworfen, Altlasten entfernt (10. Dezember 2026)
 

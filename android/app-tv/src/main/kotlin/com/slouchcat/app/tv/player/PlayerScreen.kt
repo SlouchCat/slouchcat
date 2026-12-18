@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -433,41 +432,24 @@ private fun Controls(
     val c = SlouchcatTheme.colors
     val shown by animateFloatAsState(if (visible) 1f else 0f, label = "")
     val item = state.item
-    Box(Modifier.fillMaxSize().alpha(shown).testTag(if (visible) PlayerKeys.CONTROLS_SHOWN else PlayerKeys.CONTROLS_HIDDEN)) {
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    0f to SlouchcatTokens.Tv.Color.ShadeStrong,
-                    TOP_MID to SlouchcatTokens.Tv.Color.ShadeMid,
-                    TOP_END to SlouchcatTokens.Tv.Color.ShadeNone,
-                    BOTTOM_START to SlouchcatTokens.Tv.Color.ShadeNone,
-                    BOTTOM_MID to SlouchcatTokens.Tv.Color.ShadeMid,
-                    1f to SlouchcatTokens.Tv.Color.ShadeStrong,
-                ),
-            ),
-        )
-        // Title and clock (mockup `.br-ptop`).
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = TvDimens.safeX, vertical = TvDimens.safeY),
-            horizontalArrangement = Arrangement.spacedBy(P.TitleGap),
-        ) {
-            Column(Modifier.weight(1f)) {
-                if (item != null) {
-                    overLine(item, state.durationMs)?.let { Text(it, style = TvType.largeStrong, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    Text(
-                        titleLine(item),
-                        style = TvType.h1,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = P.OverGap).semantics { heading() },
-                    )
-                }
+    // Title and clock at the top, state, bar, times and buttons at the bottom.
+    PlayerOverlayFrame(
+        Modifier.alpha(shown).testTag(if (visible) PlayerKeys.CONTROLS_SHOWN else PlayerKeys.CONTROLS_HIDDEN),
+        titles = {
+            if (item != null) {
+                overLine(item, state.durationMs)?.let { Text(it, style = TvType.largeStrong, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                Text(
+                    titleLine(item),
+                    style = TvType.h1,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = P.OverGap).semantics { heading() },
+                )
             }
-            Clock(state, wallClock)
-        }
-        // State, bar, times, buttons (mockup `.br-pbot`).
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = TvDimens.safeX, vertical = TvDimens.safeY)) {
-            Row(Modifier.heightIn(min = P.State), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.m)) {
+        },
+        clock = { Clock(state, wallClock) },
+    ) {
+            PlayerStateRow {
                 val paused = !state.playing && !state.loading && !state.buffering
                 if (state.ended || paused) {
                     TvIcon(if (state.ended) SlouchcatIcon.Check else SlouchcatIcon.Pause, P.StateIcon)
@@ -480,19 +462,14 @@ private fun Controls(
             }
             SeekBar(state, focus, scrub, scrubbed, thumbnail, onSpool, onToggle, onDown = { onShow(row) })
             val position = scrub.targetMs ?: state.positionMs
-            Row(Modifier.fillMaxWidth().padding(top = P.TimesTop)) {
-                Text(timecode(position), style = TvType.bodyStrong, modifier = Modifier.weight(1f))
-                Text(stringResource(R.string.app_player_remaining, timecode((state.durationMs - position).coerceAtLeast(0))), style = TvType.bodyStrong, color = c.tx2)
-            }
+            PlayerTimes(timecode(position), stringResource(R.string.app_player_remaining, timecode((state.durationMs - position).coerceAtLeast(0))))
             Buttons(state, focus, info, events, onRow, onMenu, onInfo, Modifier.padding(top = P.ButtonsTop))
-        }
     }
 }
 
 /** The time of day and «Endet um …» (mockup `.br-pclock`). */
 @Composable
 private fun Clock(state: PlayerState, wallClock: () -> Long) {
-    val c = SlouchcatTheme.colors
     val context = LocalContext.current
     val now by produceState(wallClock()) {
         while (true) {
@@ -502,10 +479,7 @@ private fun Clock(state: PlayerState, wallClock: () -> Long) {
     }
     val format = remember(context) { DateFormat.getTimeFormat(context) }
     val left = ((state.durationMs - state.positionMs).coerceAtLeast(0) / state.speed.coerceAtLeast(MIN_SPEED)).toLong()
-    Column(horizontalAlignment = Alignment.End) {
-        Text(format.format(Date(now)), style = TvType.largeStrong)
-        if (state.durationMs > 0) Text(stringResource(R.string.tv_player_endsAt, format.format(Date(now + left))), style = TvType.small, color = c.tx2)
-    }
+    PlayerClock(format.format(Date(now)), if (state.durationMs > 0) format.format(Date(now + left)) else null)
 }
 
 /**
@@ -570,9 +544,7 @@ private fun SeekBar(
         contentAlignment = Alignment.CenterStart,
     ) {
         val track = if (focused) P.TrackFocus else P.Track
-        val shape = RoundedCornerShape(track / 2)
-        Box(Modifier.fillMaxWidth().height(track).clip(shape).background(SlouchcatTokens.Tv.Color.GlassStrong))
-        Box(Modifier.fillMaxWidth(share).height(track).clip(shape).background(c.accent))
+        PlayerTrack(share, track)
         // The chapters (paper 5.1, web SeekBar `.mark`): a gap in the bar where each one begins.
         // At least three marks wide apart (code review L-1).
         val gap = (state.durationMs * (P.ChapterMark * MARK_SPACING / maxWidth)).toLong()
@@ -869,10 +841,6 @@ private const val MIN_SPEED = 0.25f
 private const val SECOND_MS = 1_000L
 private const val MINUTE_MS = 60_000L
 private const val WIDE = 16f / 9f
-private const val TOP_MID = 0.12f
-private const val TOP_END = 0.3f
-private const val BOTTOM_START = 0.48f
-private const val BOTTOM_MID = 0.76f
 
 /** Chapter marks lie at least this many mark widths apart. */
 private const val MARK_SPACING = 3

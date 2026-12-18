@@ -121,6 +121,10 @@ data object PodcastsRoute
 @Serializable
 data object RadioRoute
 
+/** «Fernsehen» (concept 31, 11.2 and 11.5): the picture and the channel list, without the shell. */
+@Serializable
+data object LiveTvRoute
+
 /** The route that plays [itemId]: the audio player for audiobooks and podcast episodes, the video player else. */
 fun playRoute(itemId: String, kind: ItemKind?, startAtMs: Long = PlayerRoute.NO_POSITION, fromStart: Boolean = false): Any =
     if (kind != null && isAudio(kind)) ListenRoute(itemId, startAtMs, fromStart) else PlayerRoute(itemId, startAtMs, fromStart)

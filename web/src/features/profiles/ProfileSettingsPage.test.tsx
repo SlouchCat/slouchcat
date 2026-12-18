@@ -646,3 +646,61 @@ describe('profile settings page', () => {
     expect(holdsPin()).toBe(false);
   });
 });
+
+// «Darf fernsehen» (concept 31 section 14): the account's own right caps the profile switch.
+describe('the live TV switch of a profile', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  async function editLena(user: UserEvent) {
+    const lena = await screen.findByRole('article', { name: 'Lena' });
+    await user.click(within(lena).getByRole('button', { name: 'Bearbeiten' }));
+    return screen.findByRole('dialog', { name: 'Profil bearbeiten' });
+  }
+
+  it('is off and locked up front for an account without the right, and never sent', async () => {
+    const { calls } = mockApi({
+      ...manage,
+      'GET /auth/session': () =>
+        json({ ...session, account: { ...session.account, liveTv: false } }),
+      'GET /profiles': () => json(profiles.map((p) => ({ ...p, liveTv: true }))),
+      'PATCH /profiles/2': () => json(profiles[1]),
+    });
+    renderApp('/settings/profiles');
+    const user = userEvent.setup();
+    const dialog = await editLena(user);
+    const tv = within(dialog).getByRole('switch', { name: 'Darf fernsehen' });
+    expect(tv).not.toBeChecked();
+    expect(tv).toBeDisabled();
+    expect(
+      within(dialog).getByText(
+        'Dieses Konto darf nicht fernsehen. Das Recht setzt ein Administrator unter Konten.',
+      ),
+    ).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(calls.find((call) => call.method === 'PATCH')?.body).not.toHaveProperty('liveTv');
+  });
+
+  it('can be switched for an account with the right; the server refusal still locks it', async () => {
+    mockApi({
+      ...manage,
+      'GET /auth/session': () =>
+        json({ ...session, account: { ...session.account, liveTv: true } }),
+      'PATCH /profiles/2': () =>
+        problem(422, 'validation_failed', {
+          errors: [{ field: 'liveTv', code: 'account_not_allowed' }],
+        }),
+    });
+    renderApp('/settings/profiles');
+    const user = userEvent.setup();
+    const dialog = await editLena(user);
+    const tv = within(dialog).getByRole('switch', { name: 'Darf fernsehen' });
+    expect(tv).toBeEnabled();
+    expect(within(dialog).getByText('Fernsehen kennt keine Altersfreigaben.')).toBeVisible();
+    await user.click(tv);
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    // The right was withdrawn meanwhile: the answer locks the switch.
+    await waitFor(() => expect(tv).toBeDisabled());
+    expect(tv).not.toBeChecked();
+  });
+});

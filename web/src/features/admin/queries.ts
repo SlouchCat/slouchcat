@@ -1084,6 +1084,10 @@ export const setSeerrPasswordMode = (
 export const setAccountCanRequest = (id: number, canRequest: boolean) =>
   request(api.PATCH('/admin/accounts/{id}', { params: { path: { id } }, body: { canRequest } }));
 
+/** The TV right of an account (concept 31 section 14); an administrator account takes it alone. */
+export const setAccountLiveTv = (id: number, liveTv: boolean) =>
+  request(api.PATCH('/admin/accounts/{id}', { params: { path: { id } }, body: { liveTv } }));
+
 /** The wish limit of an account (Konten › Zugriff); Slouchcat writes it into the Seerr user. */
 export const setAccountWishLimit = (
   id: number,

@@ -38,7 +38,13 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
    `visible_items` enthalten. Nicht sichtbar heisst 404, nie 403.
 3. **`os/exec` nur im Paket `transcode`**, immer `exec.CommandContext` mit Argumentliste, nie Shell
    (`forbidigo`). Einzige benannte Ausnahme: der Updater-Begleiter `server/cmd/updater` ruft
-   `docker compose` auf (ADR 0024), mit denselben Bedingungen.
+   `docker compose` auf (ADR 0024), mit denselben Bedingungen. Für Fernsehen (Konzept 31) hat
+   `transcode` zwei ffmpeg-Aufrufe: die Wandlung «Kompatibel» (`StartLiveCompat` mit `LiveCompatArgs`,
+   Bild kopiert, Ton AAC, über `tee` als MPEG-TS auf `pipe:1` und fMP4 auf `pipe:3`) und das Umpacken
+   «HLS-fMP4 → TS» (`StartLiveRepack` mit `LiveRepackArgs`). Beide lesen und schreiben nur über Pipes
+   (`-protocol_whitelist pipe`, festes Eingabeformat), mit leerer Umgebung, leerem Arbeitsordner unter dem
+   Cache und Grenzen für Adressraum und offene Dateien direkt nach dem Start; ffmpeg bekommt nie eine
+   Adresse.
 4. **Dateizugriff mit Benutzerdaten nur über `paths`.** Relativ zu registrierten Wurzeln, `..` wird
    verworfen, Symlinks nur innerhalb der Wurzeln.
 5. **Migrationen nur vorwärts, nach Vorlage** (`server/migrations/TEMPLATE.sql.txt`):
@@ -71,7 +77,12 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     `newpassword`, `radarrapikey`, `sonarrapikey`, seit Konzept 27 `apptoken`, `devicetoken` und
     `slouchcatdevice` für App- und Gerätetoken und die Gerätekennung, `voucher` für den Kopplungsgutschein,
     `pickup`, `pickuphash` für das Abholgeheimnis, `pairid`, `meetingpointid` für die Treffpunkt-Kennung,
-    `packet`, `sealedtoken` und `fcmtoken` für das Google-Token; `password` steht schon drin). In `android/`
+    `packet`, `sealedtoken` und `fcmtoken` für das Google-Token, seit Konzept 31 `streamurl`, `sourceurl` und
+    `sourceaddress` für die Adressen von Fernsehquellen, `guideurl` für Programmdaten, `playlisturl` und
+    `segmenturl` für HLS-Quellen und `logourl` für Senderlogos; `password` steht schon drin). Seit Konzept 31 maskiert die
+    Redaction auch die Parameter `username`, `password`, `user`, `pass`, Benutzerangaben vor dem Host
+    (`://benutzer:passwort@`) und das Xtream-Pfadmuster `/live/<benutzer>/<passwort>/<id>.ts`; Fehlertexte
+    einer Fernsehquelle gehen zusätzlich durch deren Wäscher (`internal/live/scrub.go`). In `android/`
     nur über `com.slouchcat.core.api.log.Log` (gleiche Schlüsselendungen wie der Server, Werte als Felder);
     `android.util.Log`, `println` und `printStackTrace` meldet die Lint-Regel `SlouchcatDirectLog`.
 11. **Keine Nicht-Ziele bauen** (Spec "Non-Goals": Musik (ausser Live-Webradio, Frage 23), Fotos, Live-TV
@@ -105,7 +116,12 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     Gegenüber, kein Aufruf kommt an), begründet als «liest nur» oder «bleibt in der Installation», oder
     als Helfer, dessen Aufrufer einzeln beurteilt werden; sonst schlägt
     `TestSandboxCoversEveryOutwardSite` fehl. Der Schalter kommt nur aus der Umgebung, nie aus der
-    Datenbank oder der Verwaltung.
+    Datenbank oder der Verwaltung. Fernsehen läuft im Testbetrieb genau wie produktiv (Entscheid vom
+    14. Dezember 2026, Nachtrag in ADR 0057): Empfänge, Listen, Programmdaten und Xtream-Aufrufe sind
+    GET und «lesen nur», es gibt keine Sperre und kein `SLOUCHCAT_SANDBOX_LIVE_SLOTS`, nur die Plätze je
+    Quelle. Jeder Abruf unter `internal/live` bleibt eine Stelle der eigenen Art `live` in `sites.txt`
+    (GET als «liest nur», der Weg zum Multicast-Begleiter als «bleibt in der Installation»), damit ein
+    neuer beurteilt wird.
 
 ## Arbeitsweise
 

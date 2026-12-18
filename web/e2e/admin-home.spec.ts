@@ -42,9 +42,9 @@ const AREA_HEADINGS: Record<string, string> = {
 /**
  * The sheet on a phone: back, the overview and every page of the five areas (11.1: 19 pages;
  * concept 16 adds «Radio», concept 21 «Meine Medien», the redesign «Hörbuch-Quellen» and
- * «Server», concept 25 «Wünsche»).
+ * «Server», concept 25 «Wünsche», concept 31 «Fernsehen»).
  */
-const SHEET_LINKS = 24;
+const SHEET_LINKS = 25;
 
 /** An entry of the sidebar by its label; numbers and pills may follow in its spoken name. */
 const entry = (page: Page, name: string) =>
@@ -82,10 +82,10 @@ async function openOverview(page: Page) {
 
 /**
  * Presses ↓ in the sidebar until `link` has the focus. The guard is the most items the column can
- * show: back, the overview, the five areas and their 22 pages.
+ * show: back, the overview, the five areas and their 23 pages.
  */
 async function arrowTo(page: Page, link: Locator): Promise<void> {
-  for (let presses = 0; presses < 29; presses += 1) {
+  for (let presses = 0; presses < 30; presses += 1) {
     if (await link.evaluate((element) => element === document.activeElement)) break;
     await page.keyboard.press('ArrowDown');
   }

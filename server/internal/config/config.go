@@ -34,6 +34,14 @@ const EnvPrefix = "SLOUCHCAT_"
 // DefaultRadioDir is the tmpfs of the webradio buffers in deploy/compose.yaml.
 const DefaultRadioDir = "/run/slouchcat/radio"
 
+// livePauseSubdir is the folder of the live TV pause store below the cache folder when
+// SLOUCHCAT_LIVE_PAUSE_DIR is not set (concept 31 package 11, D10, question F1).
+const livePauseSubdir = "live-pause"
+
+// DefaultLivePauseDir is the pause folder of live TV when none is configured: <cacheDir>/live-pause.
+// The one place of that default.
+func DefaultLivePauseDir(cacheDir string) string { return filepath.Join(cacheDir, livePauseSubdir) }
+
 // Config is the validated server configuration.
 type Config struct {
 	Listen    string // TCP address of the HTTP server, for example ":8096".
@@ -148,6 +156,15 @@ type Config struct {
 	// environment only: never from the database, never from the administration, so a copied
 	// database can neither switch it on nor off.
 	Sandbox bool
+	// MulticastSocket is the Unix socket of the multicast companion of live TV
+	// (SLOUCHCAT_MULTICAST_SOCKET, concept 31 section 8.2, build plan B.8): an absolute path, by
+	// default DefaultMulticastSocket. Without a companion listening there, multicast sources answer
+	// «Begleiter fehlt».
+	MulticastSocket string
+	// LivePauseDir is the folder of the live TV pause store (concept 31 package 11, D10): the
+	// streams of paused players, one folder p-<hex> per pause. Default DefaultLivePauseDir; a tmpfs
+	// mounted there keeps them in RAM. The store refuses it inside or above /config or a library.
+	LivePauseDir string
 	// InstanceName is the name of this instance (SLOUCHCAT_INSTANCE_NAME, concept 29 section 9),
 	// shown as a badge so that copies of one server can be told apart; empty = no name. At most
 	// InstanceNameMaxLen printable characters.
@@ -166,6 +183,10 @@ const CandidateUpdateManifestURL = "https://github.com/SlouchCat/slouchcat/relea
 
 // InstanceNameMaxLen is the longest SLOUCHCAT_INSTANCE_NAME in characters (runes).
 const InstanceNameMaxLen = 20
+
+// DefaultMulticastSocket is where the server looks for the multicast companion (the socket folder
+// that deploy/compose.multicast.yaml mounts into both containers).
+const DefaultMulticastSocket = "/run/slouchcat-multicast/multicast.sock"
 
 // SandboxMarkerFile is the marker of a copy in the config directory: with it the server starts only
 // in sandbox mode (concept 29 section 8, CheckSandboxMarker).
@@ -368,6 +389,8 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	configDir := fs.String("config-dir", env("CONFIG_DIR", "/config"), "persistent data directory (env SLOUCHCAT_CONFIG_DIR)")
 	cacheDir := fs.String("cache-dir", env("CACHE_DIR", "/cache"), "cache directory (env SLOUCHCAT_CACHE_DIR)")
 	radioDir := fs.String("radio-dir", env("RADIO_DIR", DefaultRadioDir), "webradio buffer directory, a tmpfs (env SLOUCHCAT_RADIO_DIR)")
+	livePauseDir := fs.String("live-pause-dir", env("LIVE_PAUSE_DIR", ""),
+		"live TV pause folder, default <cache-dir>/live-pause (env SLOUCHCAT_LIVE_PAUSE_DIR)")
 	logLevel := fs.String("log-level", env("LOG_LEVEL", "info"), "debug, info, warn or error (env SLOUCHCAT_LOG_LEVEL)")
 	logFormat := fs.String("log-format", env("LOG_FORMAT", string(logging.FormatJSON)), "json or text (env SLOUCHCAT_LOG_FORMAT)")
 	devDefault, err := parseBool(env("DEV", "false"))
@@ -481,6 +504,10 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	if cfg.Sandbox, err = parseSandbox(getenv(EnvPrefix + "SANDBOX")); err != nil {
 		return Config{}, err
 	}
+	cfg.MulticastSocket = env("MULTICAST_SOCKET", DefaultMulticastSocket)
+	if !filepath.IsAbs(cfg.MulticastSocket) {
+		return Config{}, fmt.Errorf("%sMULTICAST_SOCKET %q: want an absolute path", EnvPrefix, cfg.MulticastSocket)
+	}
 	if cfg.InstanceName, err = parseInstanceName(getenv(EnvPrefix + "INSTANCE_NAME")); err != nil {
 		return Config{}, err
 	}
@@ -532,6 +559,12 @@ func Load(args []string, getenv func(string) string) (Config, error) {
 	if cfg.RadioDir, err = absDir("radio dir", *radioDir); err != nil {
 		return Config{}, err
 	}
+	if *livePauseDir == "" {
+		*livePauseDir = DefaultLivePauseDir(cfg.CacheDir)
+	}
+	if cfg.LivePauseDir, err = absDir("live pause dir", *livePauseDir); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
 }
 
@@ -542,6 +575,7 @@ func (c Config) LogValue() slog.Value {
 		slog.String("config_dir", c.ConfigDir),
 		slog.String("cache_dir", c.CacheDir),
 		slog.String("radio_dir", c.RadioDir),
+		slog.String("live_pause_dir", c.LivePauseDir),
 		slog.String("log_level", c.LogLevel.String()),
 		slog.String("log_format", string(c.LogFormat)),
 		slog.Bool("dev", c.Dev),
@@ -567,6 +601,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("update_manifest_default", c.ManifestURL() == DefaultUpdateManifestURL),
 		slog.String("update_channel", c.UpdateChannel),
 		slog.Bool("sandbox", c.Sandbox),
+		slog.String("multicast_socket", c.MulticastSocket),
 		slog.String("instance_name", c.InstanceName),
 		slog.String("updater_url", c.UpdaterURL),
 		slog.String("updater_dir", c.UpdaterDir()),

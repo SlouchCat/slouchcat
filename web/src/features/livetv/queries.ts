@@ -1,0 +1,138 @@
+import type { components } from '@slouchcat/api-client';
+import { queryOptions } from '@tanstack/react-query';
+import { api, apiUrl, request } from '@/api/client';
+import { TV_FAVORITES, type TvGroup } from '@/app/paths';
+import { playbackCapabilities, type MediaPlatform } from '../player/capabilities';
+import { PLAYER_HEADER } from './engine';
+
+// Watching TV (concept 31, 11.1 and 11.5; contract 1.59.0): the channels the active profile may
+// watch, by number, and the HLS playlist the browser plays (11.3). The server decides what is
+// listed and what plays (rule 12); the client shows its answers.
+
+export type LiveChannel = components['schemas']['LiveChannel'];
+export type LiveChannelList = components['schemas']['LiveChannelList'];
+export type LiveChannelRef = components['schemas']['LiveChannelRef'];
+export type LiveGroup = components['schemas']['LiveGroup'];
+
+/** The channel list, loaded once when «Fernsehen» opens (11.1). */
+export const liveTvChannelsQuery = queryOptions({
+  queryKey: ['live', 'channels'],
+  queryFn: ({ signal }): Promise<LiveChannelList> => request(api.GET('/live/channels', { signal })),
+  staleTime: 60_000,
+});
+
+/**
+ * The decoders this browser names on the live playlist (`LiveCodecs`): `h264` and `hevc` as far as
+ * the capability probe finds them, and `aac`. The server reads only whether `hevc` is there.
+ */
+export const liveCodecs = (platform?: MediaPlatform): string => {
+  const video = playbackCapabilities(platform).video.filter(
+    (codec) => codec === 'h264' || codec === 'hevc',
+  );
+  return [...video, 'aac'].join(',');
+};
+
+let pageCodecs: string | undefined;
+
+/**
+ * The live playlist of a channel for the browser (`getLiveHlsPlaylist`); no secret in it
+ * (K31-S-01). The codecs are probed once per page, so the address stays the same on every reload.
+ */
+export const liveHlsUrl = (channelId: number): string =>
+  apiUrl(`/live/channels/${channelId}/hls/index.m3u8?codecs=${(pageCodecs ??= liveCodecs())}`);
+
+/**
+ * The channels of `group`: «Alle» (undefined) and «Favoriten» in list order (by number), a group
+ * in the order the administrator gave it (`groups[].channelIds`, package 12, D6). The server
+ * decides who is in it (rule 12); a channel in several groups is in each of them.
+ */
+export const channelsOf = (
+  channels: readonly LiveChannel[],
+  group: TvGroup,
+  groups: readonly LiveGroup[],
+): LiveChannel[] => {
+  if (group === undefined) return [...channels];
+  if (group === TV_FAVORITES) return channels.filter((channel) => channel.favorite);
+  const byId = new Map(channels.map((channel) => [channel.id, channel]));
+  return (groups.find((entry) => entry.id === group)?.channelIds ?? [])
+    .map((id) => byId.get(id))
+    .filter((channel): channel is LiveChannel => channel !== undefined);
+};
+
+/**
+ * The group a page shows for the group of its address: «Favoriten» while chosen, a group the list
+ * still has, else «Alle» (a group deleted in the administration, or one without a channel here).
+ */
+export const shownGroupOf = (group: TvGroup, groups: readonly LiveGroup[]): TvGroup =>
+  group === TV_FAVORITES || (group !== undefined && groups.some((entry) => entry.id === group))
+    ? group
+    : undefined;
+
+export type LiveGuide = components['schemas']['LiveGuide'];
+
+/**
+ * One window of the programme guide (`getLiveGuide`, 11.5): the programmes of every channel from
+ * `from` for `hours` hours. Programme data never comes with a channel change (K31-F-44); the guide
+ * asks for it when it opens and when it reaches the end of what it has.
+ */
+export const liveGuideQuery = (from: number, hours: number) =>
+  queryOptions({
+    queryKey: ['live', 'guide', from, hours],
+    queryFn: ({ signal }): Promise<LiveGuide> =>
+      request(
+        api.GET('/live/guide', {
+          params: { query: { from: new Date(from).toISOString(), hours } },
+          signal,
+        }),
+      ),
+    staleTime: 5 * 60_000,
+  });
+
+/**
+ * The logo of a channel from the server's cache (`getLiveChannelLogo`), with the session's cookie
+ * like every image of the app; `v` makes it cacheable for good. Undefined without a logo.
+ */
+export const liveLogoUrl = (
+  channel: Pick<LiveChannel, 'id' | 'logoVersion'>,
+): string | undefined =>
+  channel.logoVersion
+    ? apiUrl(`/live/channels/${channel.id}/logo?v=${encodeURIComponent(channel.logoVersion)}`)
+    : undefined;
+
+/** The star of a channel for the active profile (K31-F-52); both calls are idempotent. */
+export const setLiveFavorite = (channelId: number, favorite: boolean) =>
+  favorite
+    ? request(api.PUT('/live/favorites/{channelId}', { params: { path: { channelId } } }))
+    : request(api.DELETE('/live/favorites/{channelId}', { params: { path: { channelId } } }));
+
+export type LivePause = components['schemas']['LivePause'];
+export type LivePauseRequestState = components['schemas']['LivePauseRequest']['state'];
+export type LivePauseRefusal = NonNullable<components['schemas']['Problem']['reason']>;
+
+/** `setLivePause` of one player on a channel; `keepalive` lets it outlive the page. */
+export type LivePauseControl = (
+  channelId: number,
+  state: LivePauseRequestState,
+  keepalive?: boolean,
+) => Promise<LivePause>;
+
+/**
+ * The pause of the player `playerId` over the server (package 11, `setLivePause`): `paused`
+ * pauses (and is the sign of life), `playing` plays behind live from the pause store, `live` ends
+ * the pause. A refused pause is 409 `live_pause_unavailable` with `reason`. `playerId` null sends
+ * no `X-Slouchcat-Player`: the session is the player, as for the platform's own HLS player, whose
+ * requests cannot carry the header (LiveEngine.player).
+ */
+export const livePauseControl =
+  (playerId: string | null): LivePauseControl =>
+  (channelId, state, keepalive = false) =>
+    request(
+      api.POST('/live/channels/{channelId}/pause', {
+        params: {
+          path: { channelId },
+          ...(playerId === null ? {} : { header: { [PLAYER_HEADER]: playerId } }),
+        },
+        body: { state },
+        ...(keepalive ? { keepalive: true } : {}),
+      }),
+    );

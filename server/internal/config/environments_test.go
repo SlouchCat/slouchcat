@@ -90,6 +90,20 @@ func TestSandboxValues(t *testing.T) {
 	}
 }
 
+// SLOUCHCAT_SANDBOX_LIVE_SLOTS is gone since the decision of 14 December 2026 (live TV runs in
+// sandbox mode as in production). A container that still sets it, with any value, starts normally:
+// the server reads only the variables it knows.
+func TestRemovedSandboxLiveSlotsIgnored(t *testing.T) {
+	for _, sandbox := range []string{"on", ""} {
+		for _, value := range []string{"", "0", "1", "16", "17", "eins"} {
+			cfg, err := Load(nil, envMap(map[string]string{"SLOUCHCAT_SANDBOX": sandbox, "SLOUCHCAT_SANDBOX_LIVE_SLOTS": value}))
+			if err != nil || cfg.Sandbox != (sandbox == "on") {
+				t.Errorf("sandbox %q, slots %q: sandbox %v, err %v", sandbox, value, cfg.Sandbox, err)
+			}
+		}
+	}
+}
+
 func TestInstanceName(t *testing.T) {
 	for value, want := range map[string]string{
 		"":                     "",
@@ -272,5 +286,23 @@ func TestCheckSandboxMarkerStatError(t *testing.T) {
 	// <file>/sandbox-required fails with ENOTDIR, not with "does not exist".
 	if err := (Config{ConfigDir: blocker}).CheckSandboxMarker(); err == nil {
 		t.Error("stat error: nil, want an error")
+	}
+}
+
+// TestConfigMulticastSocket (concept 31 section 8.2, plan B.8): the server finds the multicast
+// companion at the socket of compose.multicast.yaml, SLOUCHCAT_MULTICAST_SOCKET moves it, and a
+// relative path stops the start.
+func TestConfigMulticastSocket(t *testing.T) {
+	cfg, err := Load(nil, envMap(nil))
+	if err != nil || cfg.MulticastSocket != DefaultMulticastSocket || DefaultMulticastSocket != "/run/slouchcat-multicast/multicast.sock" {
+		t.Fatalf("default: %q, %v", cfg.MulticastSocket, err)
+	}
+	cfg, err = Load(nil, envMap(map[string]string{"SLOUCHCAT_MULTICAST_SOCKET": "/srv/mc/m.sock"}))
+	if err != nil || cfg.MulticastSocket != "/srv/mc/m.sock" {
+		t.Fatalf("set: %q, %v", cfg.MulticastSocket, err)
+	}
+	if _, err := Load(nil, envMap(map[string]string{"SLOUCHCAT_MULTICAST_SOCKET": "mc/m.sock"})); err == nil ||
+		!strings.Contains(err.Error(), "SLOUCHCAT_MULTICAST_SOCKET") {
+		t.Fatalf("relative path: %v", err)
 	}
 }

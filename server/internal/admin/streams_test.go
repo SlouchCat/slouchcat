@@ -202,12 +202,23 @@ func TestChapterAt(t *testing.T) {
 func ptr64(v int64) *int64 { return &v }
 
 // W-7: devices with owner, capabilities and running streams; forgetting one revokes its sessions,
-// ends its playback and deletes its PIN counters and row.
+// ends its playback and deletes its PIN counters and row. The revoked sessions go to the hook of
+// the live TV service, after their revocation is stored (concept 31 section 14).
 func TestAdminDevices(t *testing.T) {
 	m := newMaintFixture(t)
 	f := m.f
 	fs := &fakeStreams{}
 	m.svc.WithStreams(fs)
+	var revokedIDs []int64
+	m.svc.WithSessionsRevoked(func(_ context.Context, ids []int64) {
+		for _, id := range ids {
+			var n int
+			if err := f.DB.Read.QueryRow(`SELECT count(*) FROM sessions WHERE id = ? AND revoked_at IS NOT NULL`, id).Scan(&n); err != nil || n != 1 {
+				t.Errorf("hook for session %d before its revocation was stored (%v)", id, err)
+			}
+		}
+		revokedIDs = append(revokedIDs, ids...)
+	})
 	now := time.Now()
 	m.exec(t, `INSERT INTO devices (id, user_agent, created_at, last_seen_at, name, type, account_id, profile_id, capabilities, capabilities_at)
 	           VALUES (?, 'Mozilla/5.0', 1, ?, 'Chrome 156 · Linux', 'desktop', ?, ?, '{"video":["h264","hevc"],"audio":["aac"],"hls":"mse","maxHeight":1440,"hdr":true}', 5)`,
@@ -254,6 +265,9 @@ func TestAdminDevices(t *testing.T) {
 	}
 	if revoked != 1 || pins != 0 || rows != 0 || len(fs.ended) != 1 || fs.ended[0] != testDevice {
 		t.Errorf("after delete: revoked %d, pins %d, rows %d, ended %v", revoked, pins, rows, fs.ended)
+	}
+	if len(revokedIDs) != 1 || revokedIDs[0] != session.ID {
+		t.Errorf("sessions handed to the live TV hook %v, want [%d]", revokedIDs, session.ID)
 	}
 	if err := m.svc.DeleteDevice(m.ctx, testDevice); !errors.Is(err, model.ErrNotFound) {
 		t.Errorf("second delete: %v", err)

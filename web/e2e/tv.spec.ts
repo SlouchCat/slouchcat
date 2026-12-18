@@ -1,0 +1,445 @@
+import { expect, test } from './fixtures';
+import { expectFocusOn, expectNoFocusTrap, expectVisibleFocus, resetFocus } from './keyboard';
+import {
+  addListFile,
+  addToGroup,
+  groupIdOf,
+  minutesFromNow,
+  mockPlaylist,
+  mockProgrammeData,
+  removeSources,
+  type E2EProgramme,
+} from './livetv';
+
+// «Fernsehen» (concept 31, 11.5) by keyboard (rule 8) against the real API, without a stream
+// (build plan B.32): a list file with three channels under `.example` names comes in through the
+// administration API. The side navigation has «Fernsehen» before «Radio»; on /tv the first arrow
+// lands on the first channel, ↑ goes to the group choice, a group narrows the list (and the
+// address follows with the group's id; a channel in two groups is in both), digits jump to a number, Enter opens the channel in full screen, the
+// browser's Back returns. Visible focus, no focus trap. A group lists its channels in the
+// administrator's order (package 12): «E2E Zwei», added to «E2E Sport» last, comes after «E2E
+// Drei» there, while «Alle» stays by number.
+
+const SOURCE = 'E2E Fernsehen';
+
+// The playlist answers come from page.route; requests through the service worker would pass it by.
+test.use({ serviceWorkers: 'block' });
+
+test('the channel list by keyboard @keyboard', async ({ page, owner }) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    // «E2E Zwei» is in «E2E Nachrichten» from its list and in «E2E Sport» too (package 10).
+    const sportId = await groupIdOf(owner, 'E2E Sport');
+    await addToGroup(owner, ['E2E Zwei'], sportId);
+    await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
+
+    await page.goto('/');
+    const media = page.getByRole('list', { name: 'Meine Medien' });
+    const links = media.getByRole('link');
+    await expect(media.getByRole('link', { name: 'Fernsehen' })).toBeVisible();
+    const names = await links.evaluateAll((all) => all.map((link) => link.textContent ?? ''));
+    const tv = names.findIndex((name) => name.startsWith('Fernsehen'));
+    const radio = names.findIndex((name) => name.startsWith('Radio'));
+    expect(tv).toBeGreaterThanOrEqual(0);
+    if (radio >= 0) expect(tv).toBe(radio - 1);
+
+    await page.goto('/tv');
+    await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
+    const eins = page.getByRole('link', { name: /E2E Eins/ });
+    const zwei = page.getByRole('link', { name: /E2E Zwei/ });
+    const drei = page.getByRole('link', { name: /E2E Drei/ });
+    await expect(drei).toBeVisible();
+
+    // The first arrow lands on the first line of the list (no other channels in the e2e data).
+    await resetFocus(page);
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, eins);
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, zwei);
+
+    // ↑ from the first line goes to the group choice; → picks «E2E Sport», Enter shows it.
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    const all = page.getByRole('button', { name: 'Alle' });
+    await expectFocusOn(page, all);
+    await expect(all).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    const sport = page.getByRole('button', { name: 'E2E Sport' });
+    await expectFocusOn(page, sport);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/tv\\?group=${sportId}$`));
+    await expect(sport).toHaveAttribute('aria-pressed', 'true');
+    await expect(eins).toHaveCount(0);
+    await expect(zwei).toBeVisible();
+    await expect(drei).toBeVisible();
+    // The group's order: a new member comes at the end (Drei, then Zwei), not by number.
+    expect((await drei.boundingBox())!.y).toBeLessThan((await zwei.boundingBox())!.y);
+
+    // ← on a line goes back to the group chosen; «Alle» shows every channel again.
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, drei);
+    await page.keyboard.press('ArrowLeft');
+    await expectFocusOn(page, sport);
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expectFocusOn(page, all);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/tv$/);
+    await expect(eins).toBeVisible();
+
+    // ↓ returns to the line left last; digits jump to the channel with that number.
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, drei);
+    const number = await eins.getAttribute('data-channel-number');
+    expect(number).toBeTruthy();
+    await page.keyboard.type(number ?? '');
+    await expectFocusOn(page, eins);
+
+    // Enter opens it in full screen; the browser's Back returns to the list.
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/tv\/\d+$/);
+    await expect(page.getByText('E2E Eins', { exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/tv$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
+
+    await page.keyboard.press('ArrowDown');
+    await expectVisibleFocus(page);
+    await expectNoFocusTrap(page);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+/** The programmes of the guide tests: two channels with data, «E2E Drei» without. */
+function programmeData() {
+  const evening: E2EProgramme = {
+    title: 'E2E Abendnachrichten',
+    start: minutesFromNow(-20),
+    end: minutesFromNow(25),
+    description: 'E2E Die Meldungen des Tages.',
+  };
+  const film: E2EProgramme = {
+    title: 'E2E Spielfilm',
+    start: minutesFromNow(25),
+    end: minutesFromNow(145),
+    subtitle: 'E2E Teil eins',
+    description: 'E2E Ein langer Film.',
+  };
+  const late: E2EProgramme = {
+    title: 'E2E Spätprogramm',
+    start: minutesFromNow(145),
+    end: minutesFromNow(205),
+  };
+  const sport: E2EProgramme = {
+    title: 'E2E Sportschau',
+    start: minutesFromNow(-50),
+    end: minutesFromNow(40),
+  };
+  const talk: E2EProgramme = {
+    title: 'E2E Talk',
+    start: minutesFromNow(40),
+    end: minutesFromNow(100),
+  };
+  return {
+    extras: {
+      'E2E Eins': { logoVersion: 'e2e-logo-1', now: evening, next: film },
+      'E2E Zwei': { logoVersion: 'e2e-logo-2', now: sport, next: talk },
+    },
+    programmes: { 'E2E Eins': [evening, film, late], 'E2E Zwei': [sport, talk] },
+    logos: ['E2E Eins'],
+  };
+}
+
+test('now and next, logos and the programme guide by keyboard @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
+    const asked = await mockProgrammeData(page, programmeData());
+
+    // The list: now with its progress and next; a logo where the cache has one, nothing where
+    // its request fails (no broken picture), number and name as before without programme data.
+    await page.goto('/tv');
+    const eins = page.getByRole('link', { name: /E2E Eins/ });
+    await expect(eins).toContainText('E2E Abendnachrichten');
+    await expect(eins).toContainText('E2E Spielfilm');
+    await expect(eins.getByRole('progressbar')).toBeVisible();
+    await expect(eins.locator('img')).toHaveCount(1);
+    await expect
+      .poll(() => eins.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth))
+      .toBe(1);
+    const zwei = page.getByRole('link', { name: /E2E Zwei/ });
+    await expect(zwei).toContainText('E2E Sportschau');
+    await expect(zwei.locator('img')).toHaveCount(0);
+    const drei = page.getByRole('link', { name: /E2E Drei/ });
+    await expect(drei.getByRole('progressbar')).toHaveCount(0);
+    // The names line up: a line without a logo keeps the logo's place while another has one.
+    const left = async (name: string) =>
+      (await page.getByText(name, { exact: true }).first().boundingBox())?.x;
+    expect(await left('E2E Zwei')).toBe(await left('E2E Eins'));
+    expect(await left('E2E Drei')).toBe(await left('E2E Eins'));
+
+    // `g` opens the guide as the page's view; the mark is the programme running now in the
+    // first row, its description above the grid.
+    await resetFocus(page);
+    await page.keyboard.press('g');
+    await expect(page).toHaveURL(/\/tv\?view=guide$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Programmführer' })).toBeVisible();
+    const grid = page.getByRole('grid', { name: 'Programmführer' });
+    const cell = (name: RegExp) => grid.getByRole('gridcell', { name });
+    await expectFocusOn(page, cell(/^E2E Abendnachrichten, /));
+    await expect(page.getByText('E2E Die Meldungen des Tages.')).toBeVisible();
+    expect(asked.guideWindows.length).toBeGreaterThan(0);
+
+    // → the next programme, ↓ the next channel at that time, ↓ a channel without programme data.
+    await page.keyboard.press('ArrowRight');
+    await expectFocusOn(page, cell(/^E2E Spielfilm, /));
+    await expect(page.getByText('E2E Teil eins')).toBeVisible();
+    // «E2E Sportschau» still runs when «E2E Spielfilm» starts.
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, cell(/^E2E Sportschau, /));
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, cell(/^E2E Drei: Keine Programmdaten$/));
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowRight');
+    await expectFocusOn(page, cell(/^E2E Talk, /));
+    await page.keyboard.press('ArrowLeft');
+    await expectFocusOn(page, cell(/^E2E Sportschau, /));
+
+    // Tab leaves the grid (one stop), Shift+Tab comes back; no trap.
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, page.getByRole('link', { name: 'Senderliste' }));
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, cell(/^E2E Sportschau, /));
+    await expectNoFocusTrap(page);
+
+    // Escape returns to the list, the focus on «Programmführer» where the guide was opened.
+    await cell(/^E2E Sportschau, /).focus();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/tv$/);
+    const toGuide = page.getByRole('link', { name: 'Programmführer' });
+    await expectFocusOn(page, toGuide);
+
+    // Enter on a cell watches its channel.
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/tv\?view=guide$/);
+    await expectFocusOn(page, cell(/^E2E Abendnachrichten, /));
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/tv\/\d+$/);
+
+    // The overlay shows now under the channel, its times and progress, and next; `g` opens the guide over the
+    // picture at the channel on screen, ↓ and Enter switch, Escape closes it again.
+    const player = page.locator('[data-overlay]');
+    await expect(player.getByText('Jetzt · E2E Sportschau', { exact: true })).toBeVisible();
+    await expect(player.getByText(/^Danach \d\d:\d\d · E2E Talk$/)).toBeVisible();
+    await expect(player.getByRole('progressbar')).toBeVisible();
+    const zweiUrl = page.url();
+    await page.keyboard.press('g');
+    const layer = page.getByRole('region', { name: 'Programmführer' });
+    await expect(layer).toBeVisible();
+    await expectFocusOn(page, layer.getByRole('gridcell', { name: /^E2E Sportschau, / }));
+    await page.keyboard.press('ArrowUp');
+    await expectFocusOn(page, layer.getByRole('gridcell', { name: /^E2E Abendnachrichten, / }));
+    await page.keyboard.press('Enter');
+    await expect(layer).toHaveCount(0);
+    await expect(page).not.toHaveURL(zweiUrl);
+    await expect(player.getByText('Jetzt · E2E Abendnachrichten', { exact: true })).toBeVisible();
+    await page.keyboard.press('g');
+    await expect(layer).toBeVisible();
+    // The guide takes the focus at once; the cell has it once the programmes are there.
+    await expectFocusOn(page, layer.getByRole('gridcell', { name: /^E2E Abendnachrichten, / }));
+    await page.keyboard.press('Escape');
+    await expect(layer).toHaveCount(0);
+    await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('the guide over the picture by keyboard while it loads, after a load error and with data @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
+    await mockProgrammeData(page, programmeData());
+    // The guide's answers in three phases: held (loading), refused (503), then the data of
+    // mockProgrammeData (route.fallback, registered before).
+    let phase: 'hold' | 'fail' | 'data' = 'hold';
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => url.pathname === '/api/v1/live/guide',
+      async (route) => {
+        if (phase === 'hold') await held;
+        if (phase === 'data') {
+          await route.fallback();
+          return;
+        }
+        // A request of a guide closed while it was held is gone already.
+        await route
+          .fulfill({
+            status: 503,
+            contentType: 'application/problem+json',
+            body: JSON.stringify({ title: 'e2e', status: 503, code: 'unavailable' }),
+          })
+          .catch(() => {});
+      },
+    );
+
+    // Into the full screen from the list by keyboard.
+    await page.goto('/tv');
+    const eins = page.getByRole('link', { name: /E2E Eins/ });
+    await expect(eins).toBeVisible();
+    await resetFocus(page);
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, eins);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/tv\/\d+$/);
+    const einsUrl = page.url();
+    const listButton = page.getByRole('button', { name: 'Senderliste' });
+    await expectFocusOn(page, listButton);
+    const layer = page.getByRole('region', { name: 'Programmführer' });
+    const close = layer.getByRole('button', { name: 'Programmführer schliessen' });
+    const focusInLayer = () =>
+      layer.evaluate((element) => element.contains(document.activeElement));
+    const focusInFrame = () =>
+      page.evaluate(() => document.activeElement?.closest('[inert]') !== null);
+
+    // While it loads: the guide has the focus at once; Escape, `g` and Backspace close it, and
+    // the focus returns to where the guide was opened.
+    for (const key of ['Escape', 'g', 'Backspace']) {
+      await page.keyboard.press('g');
+      await expect(layer).toBeVisible();
+      await expect.poll(focusInLayer).toBe(true);
+      await page.keyboard.press(key);
+      await expect(layer).toHaveCount(0);
+      await expectFocusOn(page, listButton);
+    }
+
+    // Shift+Tab reaches «Programmführer schliessen» with a ring; Tab never enters the frame
+    // behind the layer, and Escape still closes it wherever the focus went.
+    await page.keyboard.press('g');
+    await expect.poll(focusInLayer).toBe(true);
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, close);
+    await expectNoFocusTrap(page);
+    expect(await focusInFrame()).toBe(false);
+    await page.keyboard.press('Tab');
+    expect(await focusInFrame()).toBe(false);
+    await page.keyboard.press('Escape');
+    await expect(layer).toHaveCount(0);
+    await expectFocusOn(page, listButton);
+
+    // After a load error: «Erneut versuchen» by Tab, the close button by Shift+Tab; Escape on the
+    // button closes the guide.
+    phase = 'fail';
+    release();
+    await page.keyboard.press('g');
+    const retry = layer.getByRole('button', { name: 'Erneut versuchen' });
+    await expect(retry).toBeVisible();
+    await expect.poll(focusInLayer).toBe(true);
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, retry);
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, close);
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, retry);
+    await expectNoFocusTrap(page);
+    await retry.focus();
+    await page.keyboard.press('Escape');
+    await expect(layer).toHaveCount(0);
+    await expectFocusOn(page, listButton);
+
+    // With data: the cell of the channel on screen; arrows move by programme and channel, one
+    // Tab stop, Shift+Tab to the close button and back, no trap, Enter switches and closes.
+    phase = 'data';
+    await page.keyboard.press('g');
+    const cell = (name: RegExp) => layer.getByRole('gridcell', { name });
+    await expectFocusOn(page, cell(/^E2E Abendnachrichten, /));
+    await page.keyboard.press('ArrowRight');
+    await expectFocusOn(page, cell(/^E2E Spielfilm, /));
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, cell(/^E2E Sportschau, /));
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, close);
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, cell(/^E2E Sportschau, /));
+    await expectNoFocusTrap(page);
+    expect(await focusInFrame()).toBe(false);
+    await cell(/^E2E Sportschau, /).focus();
+    await page.keyboard.press('Enter');
+    await expect(layer).toHaveCount(0);
+    await expect(page).not.toHaveURL(einsUrl);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('the guide page closes by keyboard while the channel list loads @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    // The list of the guide view stays unanswered: no guide yet, Escape still returns.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      (url) => url.pathname === '/api/v1/live/channels',
+      async (route) => {
+        await held;
+        await route.fallback().catch(() => {});
+      },
+    );
+    await page.goto('/tv?view=guide');
+    await expect(page.getByRole('heading', { level: 1, name: 'Programmführer' })).toBeVisible();
+    await expect(page.getByRole('grid', { name: 'Programmführer' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/tv$/);
+    release();
+    await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('the guide fits a phone: the grid scrolls, the page does not', async ({ page, owner }) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    await mockProgrammeData(page, programmeData());
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/tv?view=guide');
+    const grid = page.getByRole('grid', { name: 'Programmführer' });
+    await expect(grid.getByRole('gridcell', { name: /^E2E Abendnachrichten, / })).toBeFocused();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+    const scroller = grid.locator('xpath=..');
+    expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
+      true,
+    );
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(grid.getByRole('gridcell', { name: /^E2E Spätprogramm, / })).toBeFocused();
+    await expect(grid.getByRole('gridcell', { name: /^E2E Spätprogramm, / })).toBeInViewport();
+  } finally {
+    await removeSources(owner);
+  }
+});

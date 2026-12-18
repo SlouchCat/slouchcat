@@ -17,6 +17,12 @@ import { validateLibraryParams } from '@/features/catalog/libraryParams';
 import { validateHomeListSearch } from '@/features/catalog/homeListParams';
 import { validateCollectionsParams } from '@/features/discover/collectionsParams';
 import { validateSearchParams } from '@/features/discover/searchParams';
+import {
+  channelSearch,
+  sourceListSearch,
+  type ChannelSearch,
+  type SourceListSearch,
+} from '@/features/admin/livetv/address';
 import { validateWatchedParams } from '@/features/discover/watchedParams';
 import {
   validateTitlesParams,
@@ -479,6 +485,54 @@ const adminRadioRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/admin/RadioAdminPage'), 'RadioAdminPage'),
 });
 
+/**
+ * The search of /admin/tv: the tab, the columns of «Sender ordnen» (concept 31 package 12, D11):
+ * `links` a group id, `rechts` a group id or `alle`, and the filter of «Sender» (package 14: `q`,
+ * `epg`, `addedSince`). A number arrives parsed as a number.
+ */
+export interface AdminTvSearch extends AdminSearch, ChannelSearch {
+  links?: number;
+  rechts?: number | 'alle';
+}
+
+const groupIdOf = (value: unknown): number | undefined => {
+  const id = typeof value === 'string' && /^\d{1,15}$/.test(value) ? Number(value) : value;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : undefined;
+};
+
+// admin concept 31: live TV with its tabs in `?tab=` (11.6).
+const adminTvRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/tv',
+  validateSearch: (search: Record<string, unknown>): AdminTvSearch => {
+    const links = groupIdOf(search.links);
+    const rechts = search.rechts === 'alle' ? 'alle' : groupIdOf(search.rechts);
+    return {
+      ...adminSearch(search),
+      ...(links === undefined ? {} : { links }),
+      ...(rechts === undefined ? {} : { rechts }),
+      ...channelSearch(search),
+    };
+  },
+  component: lazyRouteComponent(() => import('@/features/admin/LiveTvPage'), 'LiveTvPage'),
+});
+
+// The channel list of one TV source (concept 31 package 14, 20.3.8): its groups, its entries and
+// the draft with «Übernehmen …». `q` starts it with the channel search across all groups (the
+// hint of «Sender»), `new` with the filter «Neu» («Neue zeigen» after a sync).
+const adminTvSourceRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: '/tv/sources/$sourceId',
+  validateSearch: (search: Record<string, unknown>): AdminSearch & SourceListSearch => ({
+    ...adminSearch(search),
+    ...sourceListSearch(search),
+  }),
+  component: lazyRouteComponent(
+    () => import('@/features/admin/livetv/SourceListPage'),
+    'SourceListPage',
+  ),
+});
+
 // The "Zugriff" page became part of "Konten" (ADR 0014): the invitations sit below the account
 // list, where the account an invitation creates is managed. Old links and bookmarks go there.
 const accessRoute = createRoute({
@@ -799,6 +853,35 @@ const radioRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/radio/RadioPage'), 'RadioPage'),
 });
 
+/**
+ * `group`: the id of a group of the channel list (concept 31, 11.5 and package 10), or
+ * `favorites=1` for «Favoriten» (which wins over a group); anything else is dropped, so an old
+ * address with a group's name shows «Alle».
+ */
+const tvSearch = (search: Record<string, unknown>): { group?: number; favorites?: 1 } => {
+  if (search.favorites === 1 || search.favorites === '1' || search.favorites === true) {
+    return { favorites: 1 };
+  }
+  const group = typeof search.group === 'string' ? Number(search.group) : search.group;
+  return typeof group === 'number' && Number.isSafeInteger(group) && group > 0 ? { group } : {};
+};
+
+/** `/tv` also takes `view=guide`: the programme guide as the page's view (11.5). */
+const tvListSearch = (
+  search: Record<string, unknown>,
+): { group?: number; favorites?: 1; view?: 'guide' } => ({
+  ...tvSearch(search),
+  ...(search.view === 'guide' ? { view: 'guide' as const } : {}),
+});
+
+// concept 31: «Fernsehen», the channel list; the channel itself plays full screen (tvChannelRoute).
+const tvRoute = createRoute({
+  getParentRoute: () => chromeRoute,
+  path: '/tv',
+  validateSearch: tvListSearch,
+  component: lazyRouteComponent(() => import('@/features/livetv/LiveTvPage'), 'LiveTvPage'),
+});
+
 const picksPageRoute = createRoute({
   getParentRoute: () => chromeRoute,
   path: '/picks',
@@ -829,6 +912,19 @@ const playRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/player/PlayerPage'), 'PlayerPage'),
 });
 
+// concept 31: a TV channel full screen without the app header; the channel list over the picture
+// navigates with norigin.
+const tvChannelRoute = createRoute({
+  getParentRoute: () => activeRoute,
+  path: '/tv/$channelId',
+  validateSearch: tvSearch,
+  beforeLoad: () => loadSpatialNavigation(),
+  component: lazyRouteComponent(
+    () => import('@/features/livetv/LiveTvChannelPage'),
+    'LiveTvChannelPage',
+  ),
+});
+
 // Home and detail are in the main bundle (LCP, P-10); the form pages (setup, login, admin) and the
 // player load on demand, and with them react-aria.
 export const routeTree = rootRoute.addChildren([
@@ -852,6 +948,8 @@ export const routeTree = rootRoute.addChildren([
           podcastsRoute,
           podcastRoute,
           adminRadioRoute,
+          adminTvRoute,
+          adminTvSourceRoute,
           // admin M7
           picksRoute,
           collectionsAdminRoute,
@@ -896,6 +994,8 @@ export const routeTree = rootRoute.addChildren([
         audioSeriesRoute,
         // concept 16
         radioRoute,
+        // concept 31
+        tvRoute,
         // concept 25
         titleRoute,
         wishesViewerRoute,
@@ -905,6 +1005,7 @@ export const routeTree = rootRoute.addChildren([
         discoverSearchRoute,
       ]),
       playRoute,
+      tvChannelRoute,
       setupStepRoute,
     ]),
   ]),

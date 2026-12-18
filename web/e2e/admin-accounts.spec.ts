@@ -729,6 +729,51 @@ test('concept 25: request right and limit in «Zugriff», the invitation and the
   }
 });
 
+test('concept 31: «Darf fernsehen» in «Zugriff» by keyboard, kept after a reload @keyboard', async ({
+  page,
+  owner,
+  playwright,
+  baseURL,
+  extraHTTPHeaders,
+}) => {
+  const anonymous = await anonymousApi(playwright, baseURL!, extraHTTPHeaders);
+  try {
+    // A guest account starts without TV (concept 31 section 14); an age limit does not matter.
+    await inviteGuest(owner, anonymous);
+    await openAccounts(page);
+    let detail = await openRowByKeyboard(page, GUEST.email);
+    let access = detail.getByRole('region', { name: `Zugriff von ${GUEST.email}` });
+    let tv = access.getByRole('switch', { name: 'Darf fernsehen' });
+    await tabTo(page, tv, 40);
+    await expect(tv).not.toBeChecked();
+    await expect(access.getByText(/Fernsehen kennt keine Altersfreigaben\./)).toBeVisible();
+    await page.keyboard.press('Space');
+    await expect(tv).toBeChecked();
+    const save = access.getByRole('button', { name: 'Zugriff speichern' });
+    await tabTo(page, save, 10);
+    const patched = page.waitForResponse(
+      (r) => r.request().method() === 'PATCH' && r.url().includes('/admin/accounts/'),
+    );
+    await page.keyboard.press('Enter');
+    const response = await patched;
+    expect(response.status()).toBe(204);
+    expect(response.request().postDataJSON()).toMatchObject({ liveTv: true });
+    await expect(page.getByText(`Zugriff von ${GUEST.email} gespeichert.`)).toBeVisible();
+
+    // After a reload the account still has the right.
+    await page.reload();
+    detail = await openRowByKeyboard(page, GUEST.email);
+    access = detail.getByRole('region', { name: `Zugriff von ${GUEST.email}` });
+    tv = access.getByRole('switch', { name: 'Darf fernsehen' });
+    await expect(tv).toBeChecked();
+    await expect(page.locator('#content')).not.toContainText('{{');
+    await expectNoFocusTrap(page, 120);
+  } finally {
+    await revokeInvitations(owner);
+    await anonymous.dispose();
+  }
+});
+
 test.describe('at desktop width', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 

@@ -1,0 +1,468 @@
+import { useQueries, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+  type UIEvent,
+} from 'react';
+import { useTranslation } from 'react-i18next';
+import { problemMessage } from '@/api/errors';
+import { intlLocale } from '@/i18n';
+import { Button, Notice, Skeleton } from '@/ui';
+import { ChannelLogo, useProgrammeTimes } from './NowNext';
+import {
+  GUIDE_MAX_HOURS,
+  HOUR_MS,
+  anchorOf,
+  clockTime,
+  columnLabels,
+  halfHourStart,
+  halfHours,
+  placeOf,
+  programmeAt,
+  programmesFrom,
+  type LiveProgramme,
+} from './programme';
+import { liveGuideQuery, type LiveChannel, type LiveGuide } from './queries';
+import { useProgrammeClock } from './useProgrammeClock';
+import styles from './LiveTv.module.css';
+
+// The programme guide (concept 31, 11.5): rows are channels, columns half hours on the browser's
+// clock, a line «jetzt», and above the grid the description of the marked programme. Enter (or a
+// click) on any cell watches its channel. It asks the server for six hours at a time and for more
+// when the focus or the scrolling nears the end, 24 hours at most. ←/→ move by programme, ↑/↓ by
+// channel at the same time, Page keys by several channels, digits jump to a number; Escape and `g`
+// close it. The grid is one stop of Tab (one cell holds the tab stop), so Tab leaves it.
+
+/** One request of the guide covers this many hours. */
+const WINDOW_HOURS = 6;
+const MAX_WINDOWS = GUIDE_MAX_HOURS / WINDOW_HOURS;
+/** The next window loads when the marked programme ends within this much of the loaded end. */
+const PRELOAD_MS = 2 * HOUR_MS;
+/** Page Up and Page Down move this many channels. */
+const PAGE_ROWS = 5;
+/** A direct entry waits this long for the next digit. */
+const JUMP_DIGIT_MS = 1_500;
+
+/** The marked cell: a row and the programme in it; -1 is the cell «Keine Programmdaten». */
+interface Focus {
+  row: number;
+  index: number;
+}
+
+interface Row {
+  channel: LiveChannel;
+  programmes: LiveProgramme[];
+}
+
+interface Windows {
+  /** The answers of the windows in order, up to the first that is missing. */
+  loaded: LiveGuide[];
+  pending: boolean;
+  fetching: boolean;
+  error: unknown;
+}
+
+const combine = (results: UseQueryResult<LiveGuide>[]): Windows => {
+  const loaded: LiveGuide[] = [];
+  for (const result of results) {
+    if (!result.data) break;
+    loaded.push(result.data);
+  }
+  return {
+    loaded,
+    pending: results[0]?.isPending ?? true,
+    fetching: results.some((result) => result.isFetching),
+    error: results.find((result) => result.isError)?.error ?? null,
+  };
+};
+
+const cellSelector = (focus: Focus) => `[data-row="${focus.row}"][data-index="${focus.index}"]`;
+
+interface ProgrammeGuideProps {
+  /** The rows, in the order of the list (the chosen group). */
+  channels: readonly LiveChannel[];
+  /** The channel whose row is marked first: the one on screen. Without it, the first row. */
+  current?: number;
+  /** A cell chosen: watch its channel. */
+  onWatch: (channel: LiveChannel) => void;
+  /** Escape or `g`: back to where the guide was opened. */
+  onClose: () => void;
+  /** The frame's size: the page or the layer over the picture. */
+  className?: string;
+}
+
+export function ProgrammeGuide({
+  channels,
+  current,
+  onWatch,
+  onClose,
+  className,
+}: ProgrammeGuideProps) {
+  const { t, i18n } = useTranslation();
+  const locale = intlLocale(i18n.language);
+  const times = useProgrammeTimes();
+  const clock = useProgrammeClock();
+  const queryClient = useQueryClient();
+  const infoId = useId();
+  // The instant the guide opened: its first mark is the programme running then.
+  const [openedAt] = useState(() => Date.now());
+  const from = halfHourStart(openedAt);
+  const [windowCount, setWindowCount] = useState(1);
+  const windows = useQueries({
+    queries: Array.from({ length: windowCount }, (_, index) =>
+      liveGuideQuery(from + index * WINDOW_HOURS * HOUR_MS, WINDOW_HOURS),
+    ),
+    combine,
+  });
+  const hours = Math.max(1, windows.loaded.length) * WINDOW_HOURS;
+  const until = from + hours * HOUR_MS;
+  const canLoadMore = windowCount < MAX_WINDOWS && windows.loaded.length === windowCount;
+  const loadMore = () => {
+    if (canLoadMore) setWindowCount((count) => Math.min(MAX_WINDOWS, count + 1));
+  };
+
+  const rows = useMemo((): Row[] => {
+    const byChannel = new Map<number, LiveProgramme[]>();
+    for (const window of windows.loaded) {
+      for (const entry of window.channels) {
+        const list = byChannel.get(entry.id) ?? [];
+        list.push(...entry.programmes);
+        byChannel.set(entry.id, list);
+      }
+    }
+    return channels.map((channel) => ({
+      channel,
+      programmes: programmesFrom(byChannel.get(channel.id) ?? [], from),
+    }));
+  }, [channels, from, windows.loaded]);
+  const labels = useMemo(() => columnLabels(halfHours(from, hours), locale), [from, hours, locale]);
+
+  const root = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
+  const [focus, setFocus] = useState<Focus | null>(null);
+  // The time up and down keep (the start of the cell marked last by ← or →).
+  const anchor = useRef(openedAt);
+  // The focus moves to the marked cell after a key or on opening, not after a click or a tick.
+  const moveFocus = useRef(true);
+  const typed = useRef('');
+  const typedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(typedTimer.current), []);
+
+  const loaded = windows.loaded.length > 0;
+  // The mark: at first the channel on screen (or the first row) at the programme running when
+  // the guide opened; a shorter list (a refetch) keeps it inside.
+  const marked: Focus | null = useMemo(() => {
+    if (!loaded || rows.length === 0) return null;
+    const first = Math.max(
+      0,
+      rows.findIndex((entry) => entry.channel.id === current),
+    );
+    const wanted = focus ?? {
+      row: first,
+      index: programmeAt(rows[first]?.programmes ?? [], openedAt),
+    };
+    const row = Math.min(wanted.row, rows.length - 1);
+    const count = rows[row]?.programmes.length ?? 0;
+    return { row, index: count === 0 ? -1 : Math.min(Math.max(wanted.index, 0), count - 1) };
+  }, [current, focus, loaded, openedAt, rows]);
+
+  // The guide takes the focus at once, before its programmes are there (loading, a failed load):
+  // its keys (Escape, `g`) close it from the first moment, and the focus is not left behind the
+  // layer. The marked cell takes it over once the grid is there.
+  useEffect(() => {
+    if (!grid.current) root.current?.focus({ preventScroll: true });
+  }, []);
+
+  useEffect(() => {
+    if (!marked || !moveFocus.current) return;
+    moveFocus.current = false;
+    const cell = grid.current?.querySelector<HTMLElement>(cellSelector(marked));
+    cell?.focus({ preventScroll: true });
+    cell?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [marked]);
+
+  /** Marks a cell; a programme near the end of what is loaded asks for the next window. */
+  const mark = (next: Focus, keepTime: boolean) => {
+    const programme = rows[next.row]?.programmes[next.index];
+    if (!keepTime && programme) anchor.current = anchorOf(programme, from);
+    if (programme && Date.parse(programme.end) > until - PRELOAD_MS) loadMore();
+    moveFocus.current = true;
+    setFocus(next);
+  };
+
+  const onCellKey = (event: KeyboardEvent<HTMLElement>, row: Row, here: Focus) => {
+    const count = row.programmes.length;
+    const toRow = (target: number) => {
+      const index = Math.min(rows.length - 1, Math.max(0, target));
+      mark({ row: index, index: programmeAt(rows[index]?.programmes ?? [], anchor.current) }, true);
+    };
+    if (/^[0-9]$/.test(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      clearTimeout(typedTimer.current);
+      typed.current = `${typed.current}${event.key}`;
+      typedTimer.current = setTimeout(() => {
+        typed.current = '';
+      }, JUMP_DIGIT_MS);
+      const prefix = typed.current.replace(/^0+/, '');
+      const target = rows.findIndex((entry) => String(entry.channel.number).startsWith(prefix));
+      if (target >= 0) toRow(target);
+    } else {
+      switch (event.key) {
+        case 'ArrowRight':
+          // At the end of what is loaded the next window comes; the next press goes on.
+          if (here.index + 1 < count) mark({ row: here.row, index: here.index + 1 }, false);
+          else loadMore();
+          break;
+        case 'ArrowLeft':
+          if (here.index > 0) mark({ row: here.row, index: here.index - 1 }, false);
+          break;
+        case 'ArrowDown':
+          toRow(here.row + 1);
+          break;
+        case 'ArrowUp':
+          toRow(here.row - 1);
+          break;
+        case 'PageDown':
+          toRow(here.row + PAGE_ROWS);
+          break;
+        case 'PageUp':
+          toRow(here.row - PAGE_ROWS);
+          break;
+        case 'Home':
+          if (count > 0) mark({ row: here.row, index: 0 }, false);
+          break;
+        case 'End':
+          if (count > 0) mark({ row: here.row, index: count - 1 }, false);
+          break;
+        case 'Enter':
+        case ' ':
+          onWatch(row.channel);
+          break;
+        default:
+          return;
+      }
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  };
+
+  // Scrolling by pointer near the end asks for the next window too.
+  const onScroll = (event: UIEvent<HTMLDivElement>) => {
+    const box = event.currentTarget;
+    if (box.scrollWidth - box.scrollLeft - box.clientWidth < box.clientWidth / 2) loadMore();
+  };
+
+  const markedRow = marked ? rows[marked.row] : undefined;
+  const markedProgramme = marked && markedRow ? markedRow.programmes[marked.index] : undefined;
+  const nowOffset = (clock - from) / HOUR_MS;
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+  const tabStop = marked ?? { row: 0, index: -1 };
+
+  return (
+    // Escape, Backspace and `g` from anywhere in the guide (its cells, its buttons, itself while
+    // it loads) close it. Not a stop of Tab: it holds the focus only until a cell takes it.
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions
+    <div
+      ref={root}
+      tabIndex={-1}
+      className={`${styles.guide} ${className ?? ''}`}
+      onKeyDown={(event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        if (!['Escape', 'Backspace', 'g', 'Guide'].includes(event.key)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
+    >
+      <div className={styles.guideInfo} id={infoId}>
+        {markedRow &&
+          (markedProgramme ? (
+            <>
+              <p className={styles.guideInfoTime}>
+                {`${markedRow.channel.name} · ${weekday.format(Date.parse(markedProgramme.start))} ${times(markedProgramme)}`}
+              </p>
+              <p className={styles.guideInfoTitle}>{markedProgramme.title}</p>
+              {markedProgramme.subtitle && (
+                <p className={styles.guideInfoSubtitle}>{markedProgramme.subtitle}</p>
+              )}
+              {markedProgramme.description && (
+                <p className={styles.guideInfoText}>{markedProgramme.description}</p>
+              )}
+            </>
+          ) : (
+            <>
+              <p className={styles.guideInfoTime}>{markedRow.channel.name}</p>
+              <p className={styles.guideInfoTitle}>{t('liveTv.noGuide')}</p>
+            </>
+          ))}
+      </div>
+
+      {windows.pending && !windows.error && <Skeleton shape="block" />}
+      {windows.error !== null && !loaded && (
+        <Notice
+          tone="danger"
+          title={problemMessage(t, windows.error)}
+          actions={
+            <Button
+              icon="refresh"
+              onPress={() => void queryClient.refetchQueries({ queryKey: ['live', 'guide'] })}
+            >
+              {t('common.retry')}
+            </Button>
+          }
+        />
+      )}
+      {loaded && (
+        // Not a stop of Tab itself (Firefox makes a scroller one): the cells hold the stop.
+        <div
+          tabIndex={-1}
+          className={styles.guideScroller}
+          style={{ '--guide-hours': hours } as CSSProperties}
+          onScroll={onScroll}
+          aria-busy={windows.fetching || undefined}
+        >
+          <div
+            ref={grid}
+            role="grid"
+            aria-label={t('liveTv.guide')}
+            aria-rowcount={rows.length}
+            aria-describedby={infoId}
+            className={styles.guideGrid}
+          >
+            {/* The time axis repeats what every cell says; screen readers read the cells. */}
+            <div className={styles.guideHead} aria-hidden="true">
+              <span className={styles.guideCorner} />
+              <span className={styles.guideAxis}>
+                {labels.map((label) => (
+                  <span
+                    key={label.at}
+                    className={styles.guideSlot}
+                    style={{ '--offset': (label.at - from) / HOUR_MS } as CSSProperties}
+                  >
+                    {label.day && <span className={styles.guideDay}>{label.day}</span>}
+                    {label.time}
+                  </span>
+                ))}
+              </span>
+            </div>
+            {rows.map((row, rowIndex) => (
+              <div
+                key={row.channel.id}
+                role="row"
+                aria-rowindex={rowIndex + 1}
+                className={styles.guideRow}
+              >
+                <div role="rowheader" className={styles.guideChannel}>
+                  <span className={styles.number}>{row.channel.number}</span>
+                  <ChannelLogo channel={row.channel} />
+                  <span className={styles.guideChannelName}>{row.channel.name}</span>
+                </div>
+                <div className={styles.guideTrack}>
+                  {row.programmes.length === 0 ? (
+                    <GuideCell
+                      focus={{ row: rowIndex, index: -1 }}
+                      tabStop={tabStop}
+                      label={`${row.channel.name}: ${t('liveTv.noGuide')}`}
+                      place={{ offset: 0, length: hours }}
+                      none
+                      onKey={(event, here) => onCellKey(event, row, here)}
+                      onMark={setFocus}
+                      onWatch={() => onWatch(row.channel)}
+                    >
+                      <span className={styles.guideCellTitle}>{t('liveTv.noGuide')}</span>
+                    </GuideCell>
+                  ) : (
+                    row.programmes.map((programme, index) => {
+                      const start = Date.parse(programme.start);
+                      return (
+                        <GuideCell
+                          key={programme.start}
+                          focus={{ row: rowIndex, index }}
+                          tabStop={tabStop}
+                          label={`${programme.title}, ${times(programme)}`}
+                          place={placeOf(programme, from, until)}
+                          running={start <= clock && Date.parse(programme.end) > clock}
+                          onKey={(event, here) => onCellKey(event, row, here)}
+                          onMark={(next) => {
+                            anchor.current = anchorOf(programme, from);
+                            setFocus(next);
+                          }}
+                          onWatch={() => onWatch(row.channel)}
+                        >
+                          <span className={styles.guideCellTitle}>{programme.title}</span>
+                          <span className={styles.guideCellTime}>{clockTime(start, locale)}</span>
+                        </GuideCell>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            ))}
+            {nowOffset >= 0 && nowOffset <= hours && (
+              <span
+                className={styles.guideNow}
+                style={{ '--offset': nowOffset } as CSSProperties}
+                aria-hidden="true"
+              >
+                <span className={styles.guideNowLabel}>{t('liveTv.guideNow')}</span>
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface GuideCellProps {
+  focus: Focus;
+  tabStop: Focus;
+  label: string;
+  place: { offset: number; length: number };
+  running?: boolean;
+  /** The cell «Keine Programmdaten» of a row without programmes. */
+  none?: boolean;
+  onKey: (event: KeyboardEvent<HTMLElement>, here: Focus) => void;
+  onMark: (focus: Focus) => void;
+  onWatch: () => void;
+  children: ReactNode;
+}
+
+function GuideCell({
+  focus,
+  tabStop,
+  label,
+  place,
+  running = false,
+  none = false,
+  onKey,
+  onMark,
+  onWatch,
+  children,
+}: GuideCellProps) {
+  const stop = tabStop.row === focus.row && tabStop.index === focus.index;
+  return (
+    <div
+      role="gridcell"
+      tabIndex={stop ? 0 : -1}
+      aria-label={label}
+      aria-selected={stop}
+      data-row={focus.row}
+      data-index={focus.index}
+      data-running={running || undefined}
+      data-none={none || undefined}
+      className={styles.guideCell}
+      style={{ '--offset': place.offset, '--length': place.length } as CSSProperties}
+      onKeyDown={(event) => onKey(event, focus)}
+      onFocus={() => onMark(focus)}
+      onClick={onWatch}
+    >
+      {children}
+    </div>
+  );
+}

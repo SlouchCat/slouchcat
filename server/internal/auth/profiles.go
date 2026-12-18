@@ -158,6 +158,7 @@ func (s *Service) CreateProfile(ctx context.Context, session model.Session, in m
 		}
 	}
 	p.Now = s.now().UnixMilli()
+	p.LiveTv = liveTVDefault(p.MaxRating)
 
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -180,6 +181,11 @@ func (s *Service) CreateProfile(ctx context.Context, session model.Session, in m
 	}
 	if in.CanRequest != nil {
 		if row.CanRequest, err = s.setProfileCanRequest(ctx, q, acc.ID, row.ID, p.MaxRating, *in.CanRequest, p.Now); err != nil {
+			return model.Profile{}, err
+		}
+	}
+	if in.LiveTV != nil {
+		if row.LiveTv, err = setProfileLiveTV(ctx, q, acc.ID, row.ID, *in.LiveTV, p.Now); err != nil {
 			return model.Profile{}, err
 		}
 	}
@@ -283,6 +289,12 @@ func (s *Service) UpdateProfile(ctx context.Context, session model.Session, id i
 			return model.Profile{}, err
 		}
 	}
+	// The TV switch does not follow the rating (concept 31 section 14): only a sent value changes it.
+	if in.LiveTV != nil {
+		if row.LiveTv, err = setProfileLiveTV(ctx, q, acc.ID, row.ID, *in.LiveTV, p.Now); err != nil {
+			return model.Profile{}, err
+		}
+	}
 	if err := q.DeleteProfileLibraries(ctx, row.ID); err != nil {
 		return model.Profile{}, fmt.Errorf("replace profile libraries: %w", err)
 	}
@@ -320,6 +332,31 @@ func (s *Service) setProfileCanRequest(ctx context.Context, q *appq.Queries, acc
 	}
 	if err := q.SetProfileCanRequest(ctx, appq.SetProfileCanRequestParams{CanRequest: boolInt(on), Now: now, ID: profileID}); err != nil {
 		return 0, fmt.Errorf("set request right: %w", err)
+	}
+	return boolInt(on), nil
+}
+
+// liveTVDefault is the TV switch a new profile starts with (concept 31 section 14): on without an
+// age limit, off with one. It is only a default: the primary profile may switch TV on for a child.
+func liveTVDefault(maxRating int64) int64 {
+	return boolInt(maxRating >= model.MaxRatingAge)
+}
+
+// setProfileLiveTV writes the TV switch of a profile inside the transaction. Switching it on needs
+// the account's right (*model.ValidationError liveTv account_not_allowed, as canRequest in concept
+// 25); there is no age rule (concept 31 section 14, K31-F-60). Switching it off always works.
+func setProfileLiveTV(ctx context.Context, q *appq.Queries, accountID, profileID int64, on bool, now int64) (int64, error) {
+	if on {
+		acc, err := q.GetAccount(ctx, accountID)
+		if err != nil {
+			return 0, notFoundOr(err, "get account")
+		}
+		if acc.LiveTv != 1 {
+			return 0, (&model.ValidationError{}).Add("liveTv", "account_not_allowed")
+		}
+	}
+	if err := q.SetProfileLiveTV(ctx, appq.SetProfileLiveTVParams{LiveTv: boolInt(on), Now: now, ID: profileID}); err != nil {
+		return 0, fmt.Errorf("set TV switch: %w", err)
 	}
 	return boolInt(on), nil
 }

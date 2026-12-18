@@ -203,35 +203,38 @@ type TMDBChecker interface {
 
 // Service implements api.AdminService and is the KeySource of package metadata.
 type Service struct {
-	db             *sql.DB // writer, for the rating override transaction
-	write          *appq.Queries
-	read           *appq.Queries
-	sys            *systemq.Queries // unfiltered reads of the administration views (reader pool)
-	auth           *auth.Service
-	vis            *visibility.Reader // system-scope read of the rating override
-	queue          Enqueuer           // metadata refresh after a cleared override; nil = none
-	schedules      Schedules          // nil until WithSchedules or WithJobControl
-	jobctl         *jobControl        // nil until WithJobControl (concept 09, step 3)
-	libraries      Libraries
-	trickplay      TrickplayUsage     // nil: no stored bytes and no free space in the estimate
-	maint          LibraryMaintenance // nil until WithLibraryMaintenance
-	deletion       TitleDeletion      // nil until WithTitleDeletion (concept 20 P-9)
-	meta           Metadata           // nil until WithMetadata
-	imageRemove    ImageRemover       // nil until WithImageRemoval
-	streams        Streams            // nil until WithStreams
-	podcasts       Podcasts           // nil until WithPodcasts
-	podcastStorage PodcastStorage     // nil until WithPodcastStorage (concept 19 part A)
-	books          BookSources        // nil until WithBooks (concept 19 D6)
-	trakt          Trakt              // nil until WithTrakt
-	ops            opsState           // M8: system state, jobs, errors, notification settings, update check (dashboard.go)
-	backups        backupState        // directory and version from WithBackups, restart from WithRestart
-	keyring        *secrets.Keyring
-	tmdb           TMDBChecker
-	getenv         func(string) string
-	log            *slog.Logger
-	now            func() time.Time
-	zone           *time.Location // time zone of the watch-time grid (stats.go); UTC until WithLocation
-	anilist        bool           // AniList switched on (SLOUCHCAT_ANILIST, WithAniList); true until set
+	db          *sql.DB // writer, for the rating override transaction
+	write       *appq.Queries
+	read        *appq.Queries
+	sys         *systemq.Queries // unfiltered reads of the administration views (reader pool)
+	auth        *auth.Service
+	vis         *visibility.Reader // system-scope read of the rating override
+	queue       Enqueuer           // metadata refresh after a cleared override; nil = none
+	schedules   Schedules          // nil until WithSchedules or WithJobControl
+	jobctl      *jobControl        // nil until WithJobControl (concept 09, step 3)
+	libraries   Libraries
+	trickplay   TrickplayUsage     // nil: no stored bytes and no free space in the estimate
+	maint       LibraryMaintenance // nil until WithLibraryMaintenance
+	deletion    TitleDeletion      // nil until WithTitleDeletion (concept 20 P-9)
+	meta        Metadata           // nil until WithMetadata
+	imageRemove ImageRemover       // nil until WithImageRemoval
+	streams     Streams            // nil until WithStreams
+	// sessionsRevoked gets the sessions a forgotten device lost (the live TV service ends their
+	// streams at once, concept 31 section 14); nil = none.
+	sessionsRevoked func(ctx context.Context, sessionIDs []int64)
+	podcasts        Podcasts       // nil until WithPodcasts
+	podcastStorage  PodcastStorage // nil until WithPodcastStorage (concept 19 part A)
+	books           BookSources    // nil until WithBooks (concept 19 D6)
+	trakt           Trakt          // nil until WithTrakt
+	ops             opsState       // M8: system state, jobs, errors, notification settings, update check (dashboard.go)
+	backups         backupState    // directory and version from WithBackups, restart from WithRestart
+	keyring         *secrets.Keyring
+	tmdb            TMDBChecker
+	getenv          func(string) string
+	log             *slog.Logger
+	now             func() time.Time
+	zone            *time.Location // time zone of the watch-time grid (stats.go); UTC until WithLocation
+	anilist         bool           // AniList switched on (SLOUCHCAT_ANILIST, WithAniList); true until set
 	// spotlightGap replaces the minute between two manual spotlight fetches; 0 = the minute
 	// (WithSpotlightRefreshGap, e2e suite only).
 	spotlightGap time.Duration

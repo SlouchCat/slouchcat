@@ -1,0 +1,28 @@
+/* What «Quellen» adds for a source with a channel list (concept 31 package 14, mockup «Quellen»):
+   the share in the offer with its meter, and the chips of what came new. */
+
+.share {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.fresh {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-1);
+}
+
+/* Two more columns than package 13 (offer, groups of the source): the least width before the table
+   scrolls in its frame grows with them, so the name keeps its room. */
+.table {
+  --sc-table-fixed-min-width: 70rem;
+}
+
+/* Under 600 px the row actions are touch targets of 44 px (mockup «Tastatur und Fokus»). */
+@media (width < 600px) {
+  .table :is(button, a[href]) {
+    min-height: var(--sc-size-control-height);
+  }
+}

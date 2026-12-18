@@ -6593,6 +6593,1201 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/live/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The TV channels the active profile may watch (contract 1.58.0)
+         * @description Since contract 1.58.0 (concept 31 package 1, section 5.8). Only enabled channels, ordered by name,
+         *     then id. Without the right of the account and of the profile (`liveTv`) the answer is 404
+         *     `not_found`. Later packages add fields (number, group, logo, now and next, favourite) as new
+         *     response fields.
+         *
+         *     Since contract 1.59.0 (concept 31 packages 3, 6 and 8, sections 9.3, 11.5 and 13.4): ordered by
+         *     number, then id; each channel carries its number, its group, `scarce`, a reason it cannot play
+         *     here, the version of its logo, the programme now and next from the in-memory table and the
+         *     favourite of the profile. Channels outside the home network of a source with «only at home» are
+         *     left out (8.6).
+         *
+         *     Since contract 1.59.0 (concept 31 package 10, section 9.3): groups are managed by the
+         *     administration (`listLiveGroups`). Each channel names its groups in `groupIds` (a channel may be in
+         *     several or none); `groups` names, in the order of the administration, only the groups with at least
+         *     one channel of this answer, so no group name gives away a channel left out here.
+         *
+         *     Since contract 1.59.0 (concept 31 package 12, section 9.3): each group lists its channels of this
+         *     answer in `channelIds`, in the order the administrator gave the group; zapping within a group
+         *     follows it, «Alle» and «Favoriten» stay ordered by number. A group the administrator hid is
+         *     missing in `groups` and in every `groupIds`; a channel only in hidden groups is off and missing
+         *     here.
+         */
+        get: operations["listLiveChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/channels/{channelId}/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One TV channel as a long MPEG-TS response (binary, contract 1.58.0)
+         * @description Since contract 1.58.0 (concept 31 package 1, sections 5.4 and 5.8). Implemented as an
+         *     `http.Handler`. Authorised like every scoped route (cookie or bearer `app`/`tv`), without a
+         *     stream token. The server checks in this order and answers 404 `not_found` when one check fails:
+         *     session and profile, the right of the account and of the profile (`liveTv`), the channel known
+         *     and enabled; a request with the cookie whose `Sec-Fetch-Site` is present and neither
+         *     `same-origin` nor `none` is 404 as well. Only then come 409 `live_slots_busy`,
+         *     403 `watch_limit_reached`, 409 `stream_limit_reached` and 503 `live_no_signal`.
+         *
+         *     The body has no length: the packets of the channel from its newest entry point on, the program
+         *     tables first, then the live packets as they arrive. During a short break of the source the server
+         *     sends a null packet (PID 0x1FFF) every second. The response ends when the source changes its
+         *     programs or restarts (a new generation), when the viewer falls too far behind, when the reception
+         *     ends, and when the right goes; the client requests the stream again. A stream counts as one
+         *     stream of the profile and towards its daily watch time; the limits of bitrate and picture height
+         *     do not apply.
+         *
+         *     Since contract 1.59.0 (concept 31 packages 3 and 4, sections 5.5, 5.6, 6.4 and 11.4): the device
+         *     names its decoders in `codecs` (absent: everything the channel has) and the neighbours of the
+         *     channel in the chosen group in `prev` and `next` (kept warm only for multicast sources). Per
+         *     player (`X-Slouchcat-Player`; without it the session is one player) only the newest request
+         *     runs: an older one of the same player ends. The 21st request of a player within 10 s answers
+         *     429 `live_too_many_requests`. 409 `live_slots_busy` names the channels that run without a new
+         *     slot in `channels`. A channel whose form the device cannot decode answers 415
+         *     `live_not_playable`; 409 `live_conversions_busy` when the conversion «compatible» is needed and
+         *     the limit of conversions is reached. The body is then the converted MPEG-TS (picture copied, audio
+         *     as AAC). A phone (bearer `app`) whose `codecs` do not name the channel's picture but name `h264`
+         *     and `aac` gets the picture re-encoded as H.264 instead of 415, when the server can encode; the TV
+         *     (bearer `tv`) gets the picture as it is. A channel of a
+         *     source with «only at home» asked for from outside the home network answers 404 like an unknown
+         *     one (section 8.6).
+         *
+         *     Since contract 1.59.0 (concept 31 package 11, pause over the server): `setLivePause` pauses the
+         *     running stream of the player. While paused the response stays open and carries one null packet
+         *     per second; after `playing` it continues from the packet after the last one sent before the pause,
+         *     from the server's pause store in real time (at most 2 s ahead), and the stream is behind live by
+         *     the pause. When the store is played out after it stopped (full, or the source changed) and after
+         *     `live`, the response ends cleanly; the client requests the stream again and gets live. When the
+         *     response of a player in a pause breaks off, a new request of the same player for the same channel
+         *     within 90 s continues the pause at the entry point before the last position sent, the program
+         *     tables first. The header `X-Slouchcat-Live-Behind` tells how far behind live the response starts.
+         */
+        get: operations["getLiveChannelStream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/channels/{channelId}/hls/index.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * HLS playlist of a TV channel for the browser (binary, contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 4, sections 5.5, 5.8 and 11.3). Implemented as an
+         *     `http.Handler`, authorised like every scoped route, without a stream token; every request checks
+         *     in the order of `getLiveChannelStream` and answers 404 `not_found` when one check fails. A
+         *     sliding window of the last six fMP4 segments of the form «compatible» (H.264 picture, audio as
+         *     AAC), one segment per group of pictures, with an `EXT-X-DISCONTINUITY` per generation. The picture
+         *     is copied when it is H.264, unless the server can encode and the picture is interlaced: then it is
+         *     re-encoded and deinterlaced; a channel with an HEVC picture is delivered with the picture
+         *     re-encoded as H.264 unless `codecs` names `hevc`; a channel with an MPEG-2 picture always is. Segment and init
+         *     URIs are relative. A player (`X-Slouchcat-Player`) that fetched the playlist within the last
+         *     three target durations counts as one viewer and one stream of the profile; the watch time is the
+         *     sum of the delivered segment durations. `Cache-Control: no-store`.
+         *
+         *     Since contract 1.59.0 (concept 31 package 11): while the player is in a pause (`setLivePause`) the
+         *     playlist comes from the server's pause store: six segments from the oldest one not yet delivered,
+         *     numbered on from the segments before the pause, without a discontinuity mark; the rule of three
+         *     target durations rests, and the pause ends 90 s without a playlist, segment or `setLivePause`.
+         *     Once the store stopped (full, or the source changed) and its rest fits into the playlist, it ends
+         *     with `#EXT-X-ENDLIST`; after its last segment the pause ends and the next playlist is live.
+         */
+        get: operations["getLiveHlsPlaylist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/channels/{channelId}/hls/init/{gen}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * fMP4 initialisation segment of a TV channel for the browser (binary, contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 4, section 5.5). Implemented as an `http.Handler`,
+         *     checked per request like `getLiveHlsPlaylist`. `ftyp` and `moov` of one generation of the
+         *     conversion; an unknown or past generation answers 404.
+         */
+        get: operations["getLiveHlsInit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/channels/{channelId}/hls/seg/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * fMP4 segment of a TV channel for the browser (binary, contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 4, sections 5.5 and 14). Implemented as an
+         *     `http.Handler`, checked per request like `getLiveHlsPlaylist`. Segment numbers rise across
+         *     generations; a segment outside the window answers 404. `Cache-Control: private, immutable`.
+         *     A delivered segment counts once per player towards the watch time of the profile. Since contract
+         *     1.59.0 (package 11) the segments and init parts of a pause come from the pause store.
+         */
+        get: operations["getLiveHlsSegment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/channels/{channelId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause, continue or leave the pause of the player's live stream (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 11, pause over the server). Only for the running stream
+         *     (`getLiveChannelStream`) or the HLS (`getLiveHlsPlaylist`) of this player (`X-Slouchcat-Player`)
+         *     on this channel; otherwise, or without the right, 404 `not_found`. `paused` starts a pause: the
+         *     server writes the stream from the last position sent into its pause store; repeated, it is the sign
+         *     of life of the pause (every 30 s; without a sign, a running stream or a playlist for 90 s the pause
+         *     ends and its store is deleted); in a pause that plays behind live it pauses again. `playing` lets
+         *     the pause play behind live. `live` ends the pause and deletes its store; the stream of the player
+         *     ends and the client requests it again. A new pause is refused with 409 `live_pause_unavailable` and
+         *     `reason`: `off` (the pause is switched off), `full` (the budget or the free space of the store is
+         *     used up), `unusable` (the folder of the store failed its check) or `limit` (the account has four
+         *     pauses at the same time). A pause stops writing when it holds the most minutes of the settings,
+         *     reaches the budget, or the source changes (`end`); what it holds still plays. Per player one pause.
+         */
+        post: operations["setLivePause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/channels/{channelId}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The logo of a TV channel from the server's cache (binary, contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 6, section 15 K31-S-05). Implemented as an
+         *     `http.Handler`, checked like `getLiveChannelStream` (404 when one check fails). The server
+         *     fetched the logo itself in the background and encoded it anew as WebP; a channel without a
+         *     logo in the cache answers 404 and the request never reaches the provider. `v` is
+         *     `LiveChannel.logoVersion`; with it the answer is `Cache-Control: private, max-age=31536000,
+         *     immutable`.
+         */
+        get: operations["getLiveChannelLogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/guide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The programme guide of the channels the profile may watch (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 6, sections 11.5 and 13). The programmes of every
+         *     channel of `listLiveChannels` that has programme data, in the window from `from` (default now)
+         *     for `hours` hours, ordered like the channel list; each programme once, by start. Times are UTC,
+         *     the device shows them in its time zone. A description is cut to 1000 characters. Without the
+         *     right of the account and of the profile the answer is 404 `not_found`.
+         */
+        get: operations["getLiveGuide"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/favorites/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark a TV channel as a favourite of the profile (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 8, section 11.5, K31-F-52). Idempotent. A channel the
+         *     profile may not watch answers 404 `not_found`, like an unknown one.
+         */
+        put: operations["putLiveFavorite"];
+        post?: never;
+        /**
+         * Remove a TV channel from the favourites of the profile (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 8). Idempotent; 404 `not_found` as on `putLiveFavorite`.
+         */
+        delete: operations["deleteLiveFavorite"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The TV sources with their state (contract 1.58.0)
+         * @description Since contract 1.58.0 (concept 31 package 1, section 11.6). Every source, ordered by name, then
+         *     id. `state` and `problem` are the runtime state of the server; the address never appears.
+         */
+        get: operations["listLiveSources"];
+        put?: never;
+        /**
+         * Add a TV source of the kind «single address» (contract 1.58.0)
+         * @description Since contract 1.58.0. Creates the source and its one channel (enabled, named like the source).
+         *     The address is stored encrypted and never returned. Nothing is received until a viewer asks.
+         *
+         *     Since contract 1.59.0 (concept 31 packages 2 to 8): also a multicast address (`udp`, `rtp`), a
+         *     list, programme data or an Xtream login (`asXtream` or `xtream`); the kind follows from the
+         *     input as `probeLiveSource` tells. A list or a login reads its channel list at once and proposes
+         *     the network grants it needs; a channel without its grant stays off. Fetching a list or logging
+         *     in takes a reception slot of the login (409 `live_slots_busy`).
+         *
+         *     Since concept 31 package 14 (section 20.3.4) `take` decides what comes into the offer: `all`
+         *     («Alles übernehmen») chooses every group of the source and brings every entry in, `choose`
+         *     («Auswählen …») chooses nothing; the administrator then chooses in the channel list. A list or
+         *     a login without `take` answers 422 (`take`, `required`); the other kinds ignore it. Nothing
+         *     of the first read is «neu».
+         */
+        post: operations["createLiveSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources/{sourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a TV source (contract 1.58.0)
+         * @description Since contract 1.58.0. Removes the source and its channel; a running reception ends at once and
+         *     the connections of the source close.
+         */
+        delete: operations["deleteLiveSource"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a TV source (contract 1.58.0)
+         * @description Since contract 1.58.0. Absent fields keep their value. A new address ends a running reception at
+         *     once and closes the connections of the source.
+         *
+         *     Since contract 1.59.0 with the fields of packages 2 to 8; the kind of a source does not change.
+         *     A new address or new Xtream fields log in again. Since concept 31 package 14 the groups of a list
+         *     or a login are chosen in its channel list, not here.
+         */
+        patch: operations["updateLiveSource"];
+        trace?: never;
+    };
+    "/admin/live/sources/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tell what an address is, without storing it (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 packages 3, 5 and 6, section 9.1, K31-F-01). Checks the input in
+         *     the order of 9.1: the scheme (`udp`, `rtp`: multicast; `rtsp`, `rtmp`, `mms`: not supported),
+         *     the marks of an Xtream login (then `player_api.php` is asked), else the first bytes (gzip, HLS,
+         *     list, `<tv`, MPEG-TS, an error page). Every fetch has a time limit and reads at most 64 KiB; a
+         *     check of an `http(s)` address takes a reception slot of its login (409 `live_slots_busy`). At most 10 checks per minute and administrator (429
+         *     `live_too_many_requests`). For a target in the home network only the class of the failure is named,
+         *     never a text of the other side. Nothing is stored. An Xtream login answers with server and
+         *     user only; the password never comes back.
+         */
+        post: operations["probeLiveSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a TV list from an uploaded M3U file (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 3, sections 9.2 and 9.3). `multipart/form-data` with the
+         *     parts `name` and `file` (the list, at most 50 MB after unpacking; gzip is recognised by its
+         *     content). A list from a file has no address and no sync; a new version is uploaded with
+         *     `updateLiveSourceFile`.
+         *
+         *     Since concept 31 package 14 (section 20.3.4) also the part `take` (`all` or `choose`, as
+         *     `LiveSourceCreate.take`), sent before `file`; without it 422 (`take`, `required`).
+         */
+        post: operations["createLiveSourceFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources/{sourceId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload a new version of a TV list from a file (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 3, section 9.3). `multipart/form-data` with the parts
+         *     `file`, and optionally `name` and `force` (`true`: take the list although the protection rule
+         *     refuses it, «Trotzdem übernehmen»). Own settings of the channels stay with their stable key.
+         *     Only for a list from a file; another source answers 422 `validation_failed` (`file`,
+         *     `not_a_file_source`).
+         */
+        put: operations["updateLiveSourceFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources/{sourceId}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync a TV source by hand (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 packages 3 and 5, section 9.3, K31-F-03, K31-F-04). Fetches the
+         *     list (or `get_live_categories` and `get_live_streams` of an Xtream login) and syncs the channels
+         *     by their stable key. The protection rule refuses a sync whose answer is empty, no list, ends in
+         *     the middle of an entry or holds less than half of the channels so far (`refused`; the old state
+         *     stays); `force` takes it anyway.
+         */
+        post: operations["refreshLiveSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources/{sourceId}/list/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The groups of the channel list of a TV source as a draft has them (contract 1.59.0)
+         * @description Since concept 31 package 14 (section 20.3.5, ADR 0061). The server keeps no draft: the body
+         *     carries the draft as `steps`, applied in order to a copy of the stored channel list. A page of
+         *     the groups of the source (`offset`, `limit` up to 100) narrowed by `filter`; each group with its
+         *     entries, how many the draft marks, the exceptions of a chosen group, the new entries, the mode
+         *     (`all`, `marked`, `none`) and the target its new channels get when nothing else is named. The
+         *     page at offset 0 counts the matching groups per prefix (without the filter's own prefixes).
+         *     At most 200 steps; unknown ids change nothing.
+         */
+        post: operations["listLiveSourceGroups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources/{sourceId}/list/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The entries of the channel list of a TV source as a draft has them (contract 1.59.0)
+         * @description Since concept 31 package 14 (section 20.3.5). A page of the entries (`offset`, `limit` up to 100)
+         *     as the draft `steps` has them, narrowed by `filter`. The page at offset 0 also carries the count
+         *     of the matching entries per value of every filter (each without the filter's own choice) and the
+         *     summary of the bar of the draft and of the dialog «Übernehmen»: added and removed channels, the
+         *     groups chosen anew and no longer, the chosen groups with new channels and their suggested
+         *     targets, the singly marked new channels, the numbers from `numberFrom` (0: behind the last
+         *     number) and, for channels that leave the offer, the facts of the take-out. Nothing is stored.
+         */
+        post: operations["previewLiveSourceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources/{sourceId}/list/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Store the draft of the channel list of a TV source («Übernehmen», contract 1.59.0)
+         * @description Since concept 31 package 14 (section 20.3.5). The same steps as the preview, the target per
+         *     chosen group with new channels (a group left out gets its suggestion), the target of the singly
+         *     marked channels, `numberFrom` and the `listVersion` the draft was made on, in one transaction.
+         *     Entries the draft unmarks leave the offer: number, places in groups, keeping warm and the
+         *     favourites of the profiles go; the own name and a mapping by hand stay on the entry. Groups
+         *     from a source that become empty go. Marked entries come into the offer numbered from
+         *     `numberFrom` in the order group of the source, then entry. Afterwards the programme sources and
+         *     the logo job are queued. A sync in between answers 409 `live_list_changed` and nothing changes;
+         *     the browser fetches the preview with the same steps again.
+         */
+        post: operations["applyLiveSourceList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources/{sourceId}/list/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * No longer show entries of a channel list as new (contract 1.59.0)
+         * @description Since concept 31 package 14 (section 20.3.5, «Bei n nicht mehr «neu» zeigen»). At once, without a
+         *     draft: the entries `ids`, or without `ids` every entry matching `filter` as the draft `steps` has
+         *     it, except `exceptIds`. A group of the source is no longer new once it has no new entry. A
+         *     sync since `listVersion` answers 409 `live_list_changed` and nothing changes.
+         */
+        post: operations["markLiveSourceEntriesSeen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources/{sourceId}/sync-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Close the result of the last sync of a TV source (contract 1.59.0)
+         * @description Since concept 31 package 14 (section 20.3.4). `LiveSource.syncReport` is absent afterwards until
+         *     the next sync writes one. A result that is gone already, and a source of a kind without sync
+         *     results, answer 204 as well.
+         */
+        delete: operations["dismissLiveSyncReport"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/sources/{sourceId}/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grant or refuse the proposed network access of a source (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 2, section 8.4). Decides the open proposal of one kind:
+         *     `multicast` (the groups with port and interface) or `local` (scheme, address, port and path in
+         *     the home network). Exactly what the proposal names is stored; names are resolved now and the
+         *     addresses shown are granted. Never grantable: loopback, link-local, unspecified addresses and
+         *     the networks of the server's own interfaces.
+         */
+        post: operations["decideLiveGrants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The proposed and decided network grants of all TV sources (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 2, section 8.4). One proposal per source and kind,
+         *     with the summarised range as text and every target; and every decided grant.
+         */
+        get: operations["listLiveGrants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/grants/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a network grant (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 2, section 8.4). Ends the receptions that need it and
+         *     closes the idle connections of the source; its channels are off with «Netzwerkfreigabe fehlt».
+         *     A refused grant is removed, so the target is proposed again.
+         */
+        delete: operations["revokeLiveGrant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/multicast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The state of the multicast companion (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 2, sections 8.2 and 8.5). Whether the companion answers
+         *     on its socket, and the interfaces it allows.
+         */
+        get: operations["getLiveMulticast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change several TV channels at once (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 packages 3, 10 and 12, section 11.6).
+         *
+         *     Since concept 31 package 14 (section 20.3.6) the channels are either `ids` (at most 5000; more
+         *     is 422 `validation_failed`, field `ids`, code `too_long`) or
+         *     `selection` («Alle n Treffer auswählen»: every channel matching `selection.filter` as
+         *     `searchLiveAdminChannels` finds it now, except `selection.exceptIds`), never both. Exactly one
+         *     change per request (422 `validation_failed`, field `change`, code `required` without one,
+         *     `invalid_value` with more):
+         *
+         *     - `enabled`; a channel left without effect ends its streams and pauses at once;
+         *     - `keepWarm`; nothing changes when keeping warm would exceed the reception slots of a source
+         *       minus one (422 `keep_warm_exceeds_slots`, with `extensions.sourceId` and `extensions.slots`);
+         *     - `addGroupId` (to the end of the group, by number) or `addGroupName` (the group of that name
+         *       without regard to case, else a new own group at the end; 2000 groups already: 422
+         *       `too_many_groups` on `addGroupName`);
+         *     - `removeGroupId`;
+         *     - `numberFrom` with `numberOrder` (`number`: as numbered so far, `name`): the channels get
+         *       consecutive numbers from `numberFrom`, numbers of other channels are skipped; past 99999
+         *       422 `validation_failed` (`numberFrom`, `numbers_exceed_max`);
+         *     - `epg`: `confirmSuggestions` maps every channel with a suggestion to its best candidate by
+         *       hand; `searchSource` maps the channels in the programme source `epg.sourceId` by id, then by
+         *       the full name, the rest become suggestions (a source never loaded is queued for loading,
+         *       `loadQueued`); mappings by hand stay, also «Keine» and a stale mapping (one by hand whose
+         *       programme channel is gone); `none` is «Keine»;
+         *     - `takeOut`: «Aus dem Angebot nehmen» (section 20.3.2); channels of a single address go only
+         *       with their source and are skipped and counted (`skipped`).
+         *
+         *     `dryRun` answers with the plan and stores nothing: `updated` the channels it would change, for
+         *     `numberFrom` the numbers (`numbers`), for `takeOut` the facts (`removal`), for `enabled: false`
+         *     who is watching (`watching`), for `epg.confirmSuggestions` how many have a suggestion
+         *     (`suggested`). Unknown ids are skipped; an unknown group answers 404 and nothing changes. A
+         *     `selection` whose channels are no longer `selection.expected` many when the change is stored
+         *     answers 409 `live_selection_changed` and nothing changes.
+         */
+        patch: operations["updateLiveChannels"];
+        trace?: never;
+    };
+    "/admin/live/channels/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search the TV channels of the administration (contract 1.59.0)
+         * @description Since concept 31 package 14 (section 20.3.6); replaces `listLiveAdminChannels`. The channels in
+         *     the offer narrowed by `filter` (within a filter «or», between filters «and»), sorted by `sort`
+         *     (`number`; `name`; `source`: source, group of the source, number), a page from `offset` with at
+         *     most `limit` (1 to 100) channels. The page at offset 0 carries `total` (channels in the offer),
+         *     and the count of the matching channels per value of every filter, each without the filter's
+         *     own choice; with a search text also, per source, the entries of its channel list outside the
+         *     offer that match the text («Nicht im Angebot, aber in der Senderliste …»).
+         */
+        post: operations["searchLiveAdminChannels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/channels/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a TV channel (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 3, sections 9.3 and 11.6). Absent fields keep their
+         *     value; an empty `name` goes back to the name from the source. The own settings hang on the stable
+         *     key and survive every sync. Switching the channel off ends its streams at once.
+         *
+         *     Since contract 1.59.0 (concept 31 package 10): `groupIds` replaces the groups of the channel; an
+         *     unknown group answers 404 `not_found`. A sync never changes them again.
+         *
+         *     Since contract 1.59.0 (concept 31 package 12): a group the channel stays in keeps its place there;
+         *     a new group takes it at its end. Whatever leaves a channel without effect (switched off, in hidden
+         *     groups only) ends its streams, conversions, keeping warm and pauses at once.
+         */
+        patch: operations["updateLiveChannel"];
+        trace?: never;
+    };
+    "/admin/live/channels/{channelId}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The logo of any TV channel for the administration (binary, contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 section 11.6, the page «Streams»). Implemented as an
+         *     `http.Handler`; like `getLiveChannelLogo`, but without the rights of the active profile and
+         *     the place of the device: the administration sees the logo of every channel a viewer watches.
+         *     It only reads the cache and never reaches the provider; a channel without a logo in the cache
+         *     answers 404. `v` is `LiveViewer.logoVersion`; with it the answer is `Cache-Control: private,
+         *     max-age=31536000, immutable`.
+         */
+        get: operations["getAdminLiveChannelLogo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/channels/{channelId}/epg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Map a TV channel to programme data by hand (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 6, section 13.3, K31-F-41, K31-F-42). Both fields name
+         *     a channel of a programme source; neither field means «Keine» (no programme data). A mapping by
+         *     hand is never overwritten by a load.
+         */
+        put: operations["setLiveChannelEpg"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/channels/{channelId}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a TV channel as soon as a reception slot is free (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 8, sections 5.6 and 11.6). Receives the channel briefly
+         *     and records what it delivers (formats, a reason it cannot play); it waits in memory for a free
+         *     slot (`queued`), not across a restart.
+         */
+        post: operations["checkLiveChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The TV channel groups of the administration (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 10, section 11.6). Every group with the number of its
+         *     channels, in the order the viewers see them. A sync puts a new channel into the group made for
+         *     its group in the source, and makes that group at the end when it is missing.
+         */
+        get: operations["listLiveGroups"];
+        put?: never;
+        /**
+         * Add a TV channel group (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 10, section 11.6). The new group comes last and holds
+         *     no channel. At most 2000 groups.
+         */
+        post: operations["createLiveGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Hide or show several TV channel groups at once (contract 1.59.0)
+         * @description Since concept 31 package 14 (section 20.3.6). Sets `hidden` of every group in `ids`, as
+         *     `updateLiveGroup` does for one; unknown ids are skipped. `updated` counts the groups changed.
+         */
+        patch: operations["updateLiveGroups"];
+        trace?: never;
+    };
+    "/admin/live/groups/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete several TV channel groups at once (contract 1.59.0)
+         * @description Since concept 31 package 14 (section 20.3.6). Deletes the groups in `ids` and their assignments;
+         *     the channels stay. A group a chosen group of a source has as its target keeps its name there, so
+         *     the next sync that brings a new channel of that group makes it again at the end (9.3). Unknown
+         *     ids are skipped. With `dryRun` nothing is deleted and the answer names the channels in the
+         *     groups, those left in no group, and the groups the server would make again.
+         */
+        post: operations["deleteLiveGroups"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/groups/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder the TV channel groups (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 10, section 11.6). `groupIds` is the new order of the
+         *     groups as `listLiveGroups` returns them. A group it leaves out (such as one a sync made after the
+         *     list was read) goes behind the named groups in its previous order; read `listLiveGroups` again
+         *     for the stored order. No id, an unknown id or one twice answers 422.
+         */
+        put: operations["setLiveGroupOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/groups/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a TV channel group (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 10, section 11.6). Removes the group and its
+         *     assignments; the channels stay. A later sync makes the group again when the source brings a new
+         *     channel of it.
+         */
+        delete: operations["deleteLiveGroup"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename or hide a TV channel group (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 10, section 11.6). New channels of the same group in the
+         *     source still go into the renamed group.
+         *
+         *     Since contract 1.59.0 (concept 31 package 12): `hidden` hides the group from the viewers; its
+         *     channels are off while they are in no group that is shown (their own switch stays as it is), and
+         *     their streams and pauses end at once. Showing the group again restores them. At least one of
+         *     `name` and `hidden` (422 `validation_failed`, field `name`, code `required`).
+         */
+        patch: operations["updateLiveGroup"];
+        trace?: never;
+    };
+    "/admin/live/groups/{groupId}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Move a TV channel group to a place (contract 1.59.0)
+         * @description Since concept 31 package 14 (section 20.3.6, «Verschieben …»). The group goes to `position`
+         *     (1 to the number of groups; «Ganz nach oben» is 1, «Ganz nach unten» the number of groups);
+         *     the others keep their order.
+         */
+        put: operations["moveLiveGroup"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/groups/{groupId}/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The channels of a TV channel group in its order (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 12, section 11.6). Every channel of the group, also the
+         *     disabled and the missing ones, in the order the administrator gave the group. An unknown group
+         *     answers 404 `not_found`.
+         */
+        get: operations["listLiveGroupChannels"];
+        put?: never;
+        /**
+         * Place TV channels in a group (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 12, section 11.6). Puts the channels of `channelIds`,
+         *     in that order, in front of `beforeChannelId`, or at the end of the group without it. A channel
+         *     already in the group moves to the place. With `fromGroupId` the channels leave that group in the
+         *     same step (a move between two groups); `fromGroupId` = `groupId` or no `fromGroupId` keeps
+         *     them in their other groups (ordering, adding). Unknown channel ids are skipped. Taking a channel
+         *     out of a group stays `updateLiveChannels` `removeGroupId`. A channel left without effect ends its
+         *     streams and pauses at once.
+         */
+        post: operations["placeLiveGroupChannels"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The settings of live TV (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 packages 3, 4 and 8, sections 7.2, 5.5 and 8.6).
+         */
+        get: operations["getLiveSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the settings of live TV (contract 1.59.0)
+         * @description Since contract 1.59.0. Absent fields keep their value; the change takes effect at once (`zapping`
+         *     from the next channel a viewer starts).
+         */
+        patch: operations["updateLiveSettings"];
+        trace?: never;
+    };
+    "/admin/live/epg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The programme sources, their counts and the open mapping suggestions (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 6, sections 11.6 and 13.3). Every programme source with
+         *     its last fetch, the counts of the mappings («248 automatisch, 31 Vorschläge, 33 ohne») and the
+         *     work list of the suggestions, each with its candidates ordered by similarity and the programme
+         *     running there as evidence.
+         */
+        get: operations["listLiveEpg"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/epg/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find channels of the programme data for a mapping (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 6, section 13.3 point 3, K31-F-41). The administrator
+         *     chooses another channel than the suggested ones: the channels of the programme sources whose id
+         *     or display name contains `q` (without case, punctuation and white space), ordered by similarity
+         *     like the candidates of a suggestion, with the programme running there. Reads only what the last
+         *     loads stored; no programme source is asked. A `sourceId` that is no programme source finds
+         *     nothing. Every channel found can be given to `setLiveChannelEpg`.
+         */
+        get: operations["searchLiveEpgChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/epg/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Load the programme data now (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 6, section 13.2). Starts the job `live.epg.load` for
+         *     every programme source; the answer comes before it ends.
+         */
+        post: operations["refreshLiveEpg"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/epg/sources/{sourceId}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Load the programme data of one programme source now (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 section 13.2). Starts the job `live.epg.load` for one programme
+         *     source (a `LiveSource` of the kind `guide`, also one that follows a list or a login) and fetches it
+         *     anew; the channels are mapped as after every load. The answer comes before the load ends. A load
+         *     of the same source that waits or runs already is not queued again; loads of different sources
+         *     wait side by side. `LiveEpgSource.load` of `listLiveEpg` shows that it waits or runs.
+         */
+        post: operations["refreshLiveEpgSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/underway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What is still being prepared for new TV channels («Unterwegs», contract 1.59.0)
+         * @description Since concept 31 package 14 (section 20.3.5). `since` is the time of the newest channels in the
+         *     offer (an «Übernehmen» writes all of its channels with one time), `channels` how many came then
+         *     and the state of their logos; every programme source with its state and, while it downloads
+         *     with a known size, its progress; and the logos still due for the whole offer.
+         */
+        get: operations["getLiveUnderway"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The overview of live TV (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 8, sections 11.6 and 17.3). The sources with their
+         *     reception slots, who watches what, the channels kept warm, the open grants and the problems: one
+         *     line per cause, not per channel. `detail` is the last technical message without credentials;
+         *     for a target in the home network only the class of the failure.
+         */
+        get: operations["getLiveStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/status/viewers/{viewerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End what a viewer watches (contract 1.59.0)
+         * @description Since contract 1.59.0 (concept 31 package 8, section 11.6). Ends the stream of the viewer at once;
+         *     its device may ask again.
+         */
+        delete: operations["endLiveViewer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6671,7 +7866,9 @@ export interface components {
             retryAfterSeconds?: number;
             /**
              * @description Whole-number details of a limit problem: `limitMinutes` and `usedMinutes` for `watch_limit_reached`,
-             *     `maxStreams` and `activeStreams` for `stream_limit_reached`. Absent for other problems.
+             *     `maxStreams` and `activeStreams` for `stream_limit_reached`; since contract 1.59.0 (concept 31
+             *     package 14) `sourceId` and `slots` for `keep_warm_exceeds_slots` of a bulk change. Absent for
+             *     other problems.
              * @example {
              *       "maxStreams": 1,
              *       "activeStreams": 1
@@ -6685,6 +7882,18 @@ export interface components {
              *     O-13), by name, each once. Absent for other problems.
              */
             playingProfiles?: string[];
+            /**
+             * @description Since contract 1.59.0 (concept 31 package 3, section 5.6). The TV channels that run without a new
+             *     reception slot, for `live_slots_busy`: the viewer may watch one of them. Absent for other
+             *     problems.
+             */
+            channels?: components["schemas"]["LiveChannelRef"][];
+            /**
+             * @description Since contract 1.59.0 (concept 31 package 11). Why a pause is refused, for
+             *     `live_pause_unavailable`. Absent for other problems.
+             * @enum {string}
+             */
+            reason?: "off" | "full" | "unusable" | "limit";
         };
         FieldError: {
             /** @description JSON pointer-like field name, for example `email` or `library.path`. */
@@ -6877,6 +8086,15 @@ export interface components {
              *     «Meine Wünsche», F-9, concept 4.5). Absent without an active profile.
              */
             wishes?: components["schemas"]["WishRights"];
+            /**
+             * @description Since contract 1.58.0 (concept 31, section 14): the active profile may watch TV: the
+             *     account's right, the profile's switch and at least one enabled channel. The server decides
+             *     (rule 12); the client shows the entry «Fernsehen» only when it is true. Absent without an
+             *     active profile. Since contract 1.59.0 (concept 31 section 8.6): at least one enabled channel
+             *     the device sees where it is, as `listLiveChannels` decides it; away from home the channels
+             *     «Nur im Heimnetz» do not count.
+             */
+            liveTv?: boolean;
         };
         Account: {
             /** Format: int64 */
@@ -6900,6 +8118,12 @@ export interface components {
             allLibraries: boolean;
             /** @description Libraries the account may see; empty when `allLibraries` is true. */
             libraryIds: number[];
+            /**
+             * @description The account's own TV right (concept 31 section 14): the cap of every profile's switch
+             *     «Darf fernsehen». Unlike `SessionInfo.liveTv` it does not depend on the active profile
+             *     or on an enabled channel. Since 1.58.0.
+             */
+            liveTv?: boolean;
         };
         /** @description A viewing profile with its settings. Profiles carry no e-mail and no password (K-1); only `name` is required. */
         Profile: {
@@ -6952,6 +8176,12 @@ export interface components {
              *     loses the right, and when the limit goes the right comes back.
              */
             canRequest?: boolean;
+            /**
+             * @description Since contract 1.58.0 (concept 31, section 14). The TV switch of the profile, set by the
+             *     primary profile; it applies only when the account has the right too. TV has no age ratings,
+             *     and the switch does not follow `maxRating`.
+             */
+            liveTv?: boolean;
         };
         /** @description A profile as the picker shows it; carries no settings beyond the look and whether a PIN is set. */
         ProfileSummary: {
@@ -7005,6 +8235,14 @@ export interface components {
              *     ignored.
              */
             canRequest?: boolean;
+            /**
+             * @description Since contract 1.58.0 (concept 31, section 14). The TV switch of the profile; only the
+             *     primary profile sets it. Absent on creation: on without an age limit (the effective limit,
+             *     also the account's, is 18), off with one. `true` with an age limit is allowed: TV has no age
+             *     ratings. `true` while the account has no right is refused (422 `liveTv`
+             *     `account_not_allowed`). A change of `maxRating` never changes it.
+             */
+            liveTv?: boolean;
         };
         /** @description Partial update; every field is optional and only sent fields change. */
         ProfileUpdate: {
@@ -7039,6 +8277,14 @@ export interface components {
              *     ignored.
              */
             canRequest?: boolean;
+            /**
+             * @description Since contract 1.58.0 (concept 31, section 14). The TV switch of the profile; only the
+             *     primary profile sets it. Absent on creation: on without an age limit (the effective limit,
+             *     also the account's, is 18), off with one. `true` with an age limit is allowed: TV has no age
+             *     ratings. `true` while the account has no right is refused (422 `liveTv`
+             *     `account_not_allowed`). A change of `maxRating` never changes it.
+             */
+            liveTv?: boolean;
         };
         /**
          * @description A language of the playback preferences as an ISO 639-1 code (`de`, `en`), like `Profile.language`
@@ -7149,6 +8395,11 @@ export interface components {
             canRequest?: boolean;
             /** @description Since contract 1.41.0. The wish limit the new account gets; absent = `default`. */
             wishLimit?: components["schemas"]["InvitationWishLimit"];
+            /**
+             * @description Since contract 1.58.0 (concept 31, section 14). The TV right the new account gets; absent =
+             *     `false` (guest accounts start without it).
+             */
+            liveTv?: boolean;
         };
         /** @enum {string} */
         InvitationState: "open" | "used" | "expired" | "revoked";
@@ -7177,6 +8428,8 @@ export interface components {
              */
             canRequest?: boolean;
             wishLimit?: components["schemas"]["InvitationWishLimit"];
+            /** @description Since contract 1.58.0 (concept 31, section 14). The TV right the account of this invitation gets. */
+            liveTv?: boolean;
         };
         InvitationCreated: components["schemas"]["Invitation"] & {
             /**
@@ -7242,6 +8495,12 @@ export interface components {
              *     right and this field is ignored.
              */
             canRequest?: boolean;
+            /**
+             * @description Since contract 1.58.0 (concept 31, section 14): the TV right of the account, the cap of all
+             *     its profiles. Like `canRequest` also taken for an administrator account. No age rule: TV has
+             *     no age ratings. Taking it away ends the running TV streams of the account.
+             */
+            liveTv?: boolean;
         };
         ItemRatingRequest: {
             /** @description New own rating, or null to drop the manual override. */
@@ -13144,6 +14403,8 @@ export interface components {
              *     1.44.0 always off while the account has an age limit (ADR 0045).
              */
             canRequest?: boolean;
+            /** @description Since contract 1.58.0 (concept 31, section 14). The TV right of the account. */
+            liveTv?: boolean;
             /**
              * @description Since contract 1.41.0. The chip of the account: `allowed` (right and a ready Seerr user),
              *     `not_allowed` (no right), `mapping_missing` (right, but no ready Seerr user: it sends through
@@ -14181,8 +15442,1551 @@ export interface components {
             relays: components["schemas"]["RadioRelay"][];
             load: components["schemas"]["RadioLoad"];
         };
+        /**
+         * @description A TV channel as a viewer sees it (contract 1.58.0, concept 31 package 1). Since contract 1.59.0
+         *     with number, groups, `scarce`, `unplayable` (package 3), logo version, now and next (package 6)
+         *     and the favourite of the profile (package 8).
+         */
+        LiveChannel: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** @description Since contract 1.59.0. The channel number, unique across all sources; the list is ordered by it. */
+            number: number;
+            /**
+             * @description Since contract 1.59.0 (concept 31 package 10). The groups of the channel (`LiveGroup.id` of
+             *     `LiveChannelList.groups`), in no particular order; empty without a group.
+             */
+            groupIds: number[];
+            /**
+             * @description Since contract 1.59.0 (section 6.4). The login of the source has at most two reception slots:
+             *     the device waits 0.4 s after the last key press before it asks for the channel.
+             */
+            scarce: boolean;
+            unplayable?: components["schemas"]["LiveUnplayable"];
+            /** @description Since contract 1.59.0. The version of the logo in the cache (`getLiveChannelLogo?v=`); absent without a logo. */
+            logoVersion?: string;
+            now?: components["schemas"]["LiveProgrammeBrief"];
+            next?: components["schemas"]["LiveProgrammeBrief"];
+            /** @description Since contract 1.59.0. A favourite of the active profile. */
+            favorite: boolean;
+        };
+        LiveChannelList: {
+            channels: components["schemas"]["LiveChannel"][];
+            /**
+             * @description Since contract 1.59.0 (concept 31 package 10, section 9.3). The groups with at least one channel
+             *     of `channels`, each once, in the order of the administration. «Favoriten» and «Alle» are not in
+             *     it; the client adds them.
+             */
+            groups: components["schemas"]["LiveGroup"][];
+        };
+        /** @description Since contract 1.59.0 (concept 31 package 10). A channel group as a viewer sees it. */
+        LiveGroup: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /**
+             * @description Since contract 1.59.0 (concept 31 package 12). The channels of `LiveChannelList.channels` in
+             *     this group, in the order the administrator gave it; zapping within the group follows it.
+             */
+            channelIds: number[];
+        };
+        /**
+         * @description Since contract 1.59.0 (concept 31 package 3, sections 9.2 and 9.4). Why the channel cannot play
+         *     here: `encrypted` (an encrypted programme), `drm` (the list names a DRM; the channel stays off),
+         *     `not_mpegts`, `separate_audio` (HLS with a separate audio track), `encrypted_hls`. Absent when
+         *     it plays.
+         * @enum {string}
+         */
+        LiveUnplayable: "encrypted" | "drm" | "not_mpegts" | "separate_audio" | "encrypted_hls";
+        /** @description Since contract 1.59.0 (concept 31 package 6, section 13.4). A programme now or next. */
+        LiveProgrammeBrief: {
+            title: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+        };
+        /** @description Since contract 1.59.0. A channel by id and name, such as one that runs without a new reception slot. */
+        LiveChannelRef: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        /** @description Since contract 1.59.0 (concept 31 package 6). The programmes per channel in the window asked for. */
+        LiveGuide: {
+            channels: components["schemas"]["LiveGuideChannel"][];
+        };
+        LiveGuideChannel: {
+            /**
+             * Format: int64
+             * @description The channel (`LiveChannel.id`).
+             */
+            id: number;
+            programmes: components["schemas"]["LiveProgramme"][];
+        };
+        LiveProgramme: {
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            title: string;
+            subtitle?: string;
+            /** @description Cut to 1000 characters. */
+            description?: string;
+        };
+        /**
+         * @description Runtime state of a source (contract 1.58.0): `idle` (no reception), `receiving`, `recovering`
+         *     (the connection broke and the server tries again), `disturbed` (the last attempt failed; the next
+         *     viewer request tries again).
+         * @enum {string}
+         */
+        LiveSourceState: "idle" | "receiving" | "recovering" | "disturbed";
+        /**
+         * @description The class of the last failure of a disturbed source (contract 1.58.0); never a text of the other
+         *     side. `unreachable` (no connection), `local_address_refused` (the address or a redirect leads to a
+         *     local address), `not_mpegts` (the answer is no MPEG-TS), `auth_rejected` (401 or 403; no further
+         *     attempt), `http_status` (another error status), `no_data` (10 s without data), `encrypted` (the
+         *     programme is encrypted).
+         *
+         *     Since contract 1.59.0 (concept 31 packages 2 to 5, sections 8.4, 8.5, 9.3 and 10.2):
+         *     `grant_missing` (a target in the home network or a multicast group has no grant),
+         *     `address_changed` (a granted name resolves to another address), `companion_missing` (the
+         *     multicast companion does not answer), `no_multicast_data` (joined, but 5 s without data),
+         *     `multicast_stopped` (the data stopped while receiving), `some_groups_silent` (some groups of
+         *     the source deliver, others not), `sync_refused` (the protection rule refused the last sync),
+         *     `unsupported` (the source delivers a form that is not supported), `login_failed`,
+         *     `account_expired` (Xtream; no automatic retry), `conversion_failed` (the conversion
+         *     «compatible» or the repack of HLS fails).
+         * @enum {string}
+         */
+        LiveSourceProblem: "unreachable" | "local_address_refused" | "not_mpegts" | "auth_rejected" | "http_status" | "no_data" | "encrypted" | "grant_missing" | "address_changed" | "companion_missing" | "no_multicast_data" | "multicast_stopped" | "some_groups_silent" | "sync_refused" | "unsupported" | "login_failed" | "account_expired" | "conversion_failed";
+        /**
+         * @description `stream`: a single address of an MPEG-TS stream over HTTP or HTTPS (since contract 1.59.0 also an
+         *     HLS address). Since contract 1.59.0: `multicast` (a single `udp://` or `rtp://` stream), `list`
+         *     (an M3U list by address or from a file), `xtream` (an Xtream login), `guide` (programme data,
+         *     XMLTV).
+         * @enum {string}
+         */
+        LiveSourceKind: "stream" | "multicast" | "list" | "xtream" | "guide";
+        /** @description Since contract 1.59.0 (concept 31 package 3, section 9.3). The last sync of a list or a login. */
+        LiveSyncState: {
+            /** Format: date-time */
+            at: string;
+            /**
+             * @description `refused`: the protection rule kept the old state; `failed`: the fetch failed, the old state stays.
+             * @enum {string}
+             */
+            result: "ok" | "unchanged" | "refused" | "failed";
+            /**
+             * @description Since contract 1.59.0 (concept 31 section 13.2). Only for a programme source (kind `guide`)
+             *     whose last load failed (`result` `failed`): the class of the failure. Absent after a restart of
+             *     the server until the next load.
+             */
+            problem?: components["schemas"]["LiveGuideProblem"];
+        };
+        /**
+         * @description Since contract 1.59.0 (concept 31 sections 13.2, K31-S-06). The class of a failed load of programme
+         *     data; never a text of the other side and never the address. `unreachable` (no connection),
+         *     `timeout` (the load took too long), `local_not_allowed` (the address or a redirect leads to a
+         *     local address without a grant), `login_failed` (401 or 403), `http_status` (another error
+         *     status), `too_large` (more than the limit, packed or unpacked), `truncated` (the file does not
+         *     end with `</tv>`), `not_tv_data` (no readable XMLTV data).
+         * @enum {string}
+         */
+        LiveGuideProblem: "unreachable" | "timeout" | "local_not_allowed" | "login_failed" | "http_status" | "too_large" | "truncated" | "not_tv_data";
+        /**
+         * @description Since contract 1.59.0 (concept 31 package 5, sections 10.1 to 10.3). The state of an Xtream login;
+         *     the password never appears.
+         */
+        LiveXtreamState: {
+            /** @enum {string} */
+            status: "active" | "login_failed" | "expired" | "unknown";
+            username: string;
+            /**
+             * Format: date-time
+             * @description Absent when the provider names no end.
+             */
+            expiresAt?: string;
+            maxConnections?: number;
+            /** @description The connections the provider counts, also those of other devices of the login. */
+            activeConnections?: number;
+            /** @description The provider speaks only HTTP; the credentials go to it unencrypted. */
+            httpOnly: boolean;
+            /**
+             * @description Since contract 1.59.0. The stored server of the login (scheme, host, port and path), never
+             *     with user info or a query; the edit dialog shows it, an update without login fields keeps it.
+             */
+            readonly server?: string;
+        };
+        /**
+         * @description A TV source as the administration sees it (contract 1.58.0); the address never appears. Since
+         *     contract 1.59.0 with the reception slots, the sync and the channel count (package 3), the
+         *     Xtream state (package 5), the programme time zone (package 6), «only at home» and the user
+         *     agent (package 8).
+         */
+        LiveSource: {
+            /** Format: int64 */
+            id: number;
+            kind: components["schemas"]["LiveSourceKind"];
+            name: string;
+            /**
+             * @description `scheme://host[:port]` of the address, without user, password, path and query. Since contract
+             *     1.59.0 empty for a list from a file.
+             */
+            origin: string;
+            /**
+             * Format: int64
+             * @description The one channel of the source. Since contract 1.59.0 only for the kinds `stream` and
+             *     `multicast`; the other kinds have many channels (`channelCount`).
+             */
+            channelId?: number;
+            state: components["schemas"]["LiveSourceState"];
+            /** @description Only while `state` is `disturbed`. */
+            problem?: components["schemas"]["LiveSourceProblem"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * @description Since contract 1.59.0 (section 5.6). The reception slots of the login: the stored value or the
+             *     default of the kind (HTTP and HLS 1, multicast 8, Xtream `max_connections`). 0 for `guide`.
+             */
+            slots: number;
+            slotsInUse: number;
+            /** @description Since contract 1.59.0. The lock time after a closed connection, learned or set. */
+            lockSeconds: number;
+            /**
+             * Format: int64
+             * @description Since contract 1.59.0. The source whose reception slots this one shares; absent when it has its own.
+             */
+            sharesSlotsWith?: number;
+            /** @description Since contract 1.59.0. The channels of the source. */
+            channelCount: number;
+            offer?: components["schemas"]["LiveSourceOffer"];
+            syncReport?: components["schemas"]["LiveSyncReport"];
+            /**
+             * Format: int64
+             * @description Since concept 31 package 14 (section 20.3.2). Counts every change of the channel list of a list
+             *     or a login; `applyLiveSourceList` names it. Absent for the other kinds.
+             */
+            listVersion?: number;
+            lastSync?: components["schemas"]["LiveSyncState"];
+            xtream?: components["schemas"]["LiveXtreamState"];
+            /** @description Since contract 1.59.0 (section 13.2). The time zone for times without one, IANA name; absent = UTC. */
+            guideTimezone?: string;
+            /** @description Since contract 1.59.0 (section 8.6). Viewers outside the home network do not see the channels. */
+            onlyAtHome: boolean;
+            /** @description Since contract 1.59.0 (section 10.2). The user agent towards the provider; never empty. */
+            userAgent: string;
+        };
+        LiveSourceList: {
+            sources: components["schemas"]["LiveSource"][];
+        };
+        /**
+         * @description Since contract 1.59.0 (concept 31 package 5, K31-F-05). The three fields of an Xtream login. The
+         *     password is write-only and stored encrypted; `createLiveSource` needs it, `updateLiveSource`
+         *     keeps the stored one when it is absent.
+         */
+        LiveXtreamInput: {
+            /** @description `http(s)://host[:port]` of the provider, as the administrator typed it. */
+            server: string;
+            username: string;
+            password?: string;
+        };
+        /**
+         * @description Since contract 1.59.0 the kind follows from the input: `address` (a stream, a multicast address,
+         *     a list or programme data, as `probeLiveSource` tells), `address` with `asXtream` (the login is
+         *     read from the address, the password stays in the server), or `xtream`. Exactly one of `address`
+         *     and `xtream`.
+         */
+        LiveSourceCreate: {
+            /** @description Shown as plain text; control and direction characters are removed. */
+            name: string;
+            /**
+             * @description The address of the stream, `http` or `https` only; it may carry a user and a password. Stored
+             *     encrypted, never returned and never logged. Since contract 1.59.0 also `udp://[source@]group:port`
+             *     and `rtp://…` (package 2), a list or programme data (packages 3 and 6).
+             */
+            address?: string;
+            /** @description Since contract 1.59.0. Take `address` as an Xtream login (`probeLiveSource` found one). */
+            asXtream?: boolean;
+            xtream?: components["schemas"]["LiveXtreamInput"];
+            /** @description Since contract 1.59.0. Reception slots; absent = the default of the kind. Xtream can only go lower than `max_connections`. */
+            slots?: number;
+            /** @description Since contract 1.59.0. The lock time after a closed connection; absent = learned. */
+            lockSeconds?: number;
+            /**
+             * Format: int64
+             * @description Since contract 1.59.0. Share the reception slots of this source (the same login).
+             */
+            sharesSlotsWith?: number;
+            take?: components["schemas"]["LiveSourceTake"];
+            /** @description Since contract 1.59.0. IANA time zone for programme times without a zone. */
+            guideTimezone?: string;
+            /** @description Since contract 1.59.0. Absent = on for multicast, off for the other kinds. */
+            onlyAtHome?: boolean;
+            /** @description Since contract 1.59.0. Absent = `Slouchcat/<version>`. */
+            userAgent?: string;
+        };
+        /**
+         * @description Partial update; only sent fields change. Since contract 1.59.0 `slots` 0 goes back to the default
+         *     of the kind, `lockSeconds` 0 back to learning, `sharesSlotsWith` 0 to own slots, an empty
+         *     `guideTimezone` to UTC and an empty `userAgent` to the default.
+         */
+        LiveSourceUpdate: {
+            name?: string;
+            /** @description A new address (like `LiveSourceCreate.address`); absent keeps the stored one. */
+            address?: string;
+            xtream?: components["schemas"]["LiveXtreamInput"];
+            slots?: number;
+            lockSeconds?: number;
+            /** Format: int64 */
+            sharesSlotsWith?: number;
+            guideTimezone?: string;
+            onlyAtHome?: boolean;
+            userAgent?: string;
+        };
+        LiveSourceFileUpload: {
+            name: string;
+            take: components["schemas"]["LiveSourceTake"];
+            /**
+             * Format: binary
+             * @description The M3U list, at most 50 MB after unpacking.
+             */
+            file: string;
+        };
+        LiveSourceFileUpdate: {
+            name?: string;
+            /** @description Take the list although the protection rule refuses it. */
+            force?: boolean;
+            /** Format: binary */
+            file: string;
+        };
+        LiveProbeRequest: {
+            /** @description The address as typed; never logged, never returned. */
+            address: string;
+        };
+        /**
+         * @description Since contract 1.59.0 (concept 31 section 9.1). What the input is, for the one sentence under the
+         *     field: `stream` (MPEG-TS), `hls` (an HLS stream; stored as kind `stream`), `multicast`, `list`,
+         *     `xtream`, `guide`.
+         */
+        LiveProbe: {
+            /** @enum {string} */
+            kind: "stream" | "hls" | "multicast" | "list" | "xtream" | "guide";
+            /** @description The channels of a list or a login, or of the programme data. */
+            channels?: number;
+            /** @description The groups of a list or a login, in the order of the list. */
+            groups?: string[];
+            grantsNeeded?: components["schemas"]["LiveProbeGrants"];
+            xtream?: components["schemas"]["LiveProbeXtream"];
+        };
+        /** @description An Xtream login found by the probe, to fill in the fields; never the password. */
+        LiveProbeXtream: {
+            server: string;
+            username: string;
+        };
+        /** @description The targets that need a network grant (section 8.4). */
+        LiveProbeGrants: {
+            /** @description Multicast groups. */
+            multicast: number;
+            /** @description Addresses in the home network. */
+            local: number;
+        };
+        LiveRefreshRequest: {
+            /** @description Take the answer although the protection rule refuses it («Trotzdem übernehmen»). */
+            force?: boolean;
+        };
+        /** @description Since contract 1.59.0 (concept 31 section 9.3). The result of a sync. */
+        LiveSyncResult: {
+            added: number;
+            changed: number;
+            /** @description Channels now missing in the source; removed after 14 days. */
+            missing: number;
+            /**
+             * @description The protection rule refused the sync and nothing changed: an empty answer, no list, an end in
+             *     the middle of an entry, less than half of the channels so far.
+             * @enum {string}
+             */
+            refused?: "empty" | "not_a_list" | "truncated" | "shrunk";
+            report?: components["schemas"]["LiveSyncReport"];
+        };
+        /**
+         * @description Since contract 1.59.0 (section 13.3). How a channel got its programme data: by id, by name, by
+         *     hand, none, or stale (the id disappeared from the programme data).
+         * @enum {string}
+         */
+        LiveEpgMode: "id" | "name" | "manual" | "none" | "stale";
+        /** @description Since contract 1.59.0 (concept 31 packages 3, 6 and 8, section 11.6). A channel as the administration sees it. */
+        LiveAdminChannel: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            sourceId: number;
+            /** @description The name of the channel in the source. */
+            sourceName: string;
+            /** @description The own name; absent when the name of the source applies. */
+            ownName?: string;
+            /** @description The name viewers see. */
+            name: string;
+            number: number;
+            /** @description Since contract 1.59.0 (concept 31 package 10). The groups of the channel (`LiveAdminGroup.id`); empty without a group. */
+            groupIds: number[];
+            /** @description The own switch of the channel. */
+            enabled: boolean;
+            /**
+             * @description Since contract 1.59.0 (concept 31 package 12). The own switch is on, but every group of the
+             *     channel is hidden, so it is off for the viewers.
+             */
+            groupHidden: boolean;
+            keepWarm: boolean;
+            unplayable?: components["schemas"]["LiveUnplayable"];
+            /**
+             * Format: date-time
+             * @description Missing in the source since then; removed after 14 days.
+             */
+            missingSince?: string;
+            epgMode: components["schemas"]["LiveEpgMode"];
+            /** Format: int64 */
+            epgSourceId?: number;
+            epgChannelId?: string;
+            /** @description The formats learned at the first reception (`h264`, `hevc`, `mpeg2`, `aac`, `ac3`, `eac3`, `mp2`). */
+            formats?: string[];
+            /** @description New generations of the reception within the last hour (an unsteady source restarts often). */
+            generationsPerHour: number;
+            /** @description Entry points without a key frame within the last hour. */
+            entriesWithoutIdr: number;
+            /**
+             * @description Since concept 31 package 14. The group of the source the channel's entry is in (empty for
+             *     entries without a group); absent for a channel of a single address.
+             */
+            sourceGroupTitle?: string;
+            /** @description Since concept 31 package 14. That group of the source is chosen; absent with `sourceGroupTitle`. */
+            sourceGroupChosen?: boolean;
+            /**
+             * Format: date-time
+             * @description Since concept 31 package 14. When the channel came into the offer.
+             */
+            addedAt: string;
+            /**
+             * @description Since concept 31 package 14. Its logo: in the cache, still to be fetched, none named by the
+             *     source, failed.
+             * @enum {string}
+             */
+            logo: "ok" | "pending" | "none" | "failed";
+        };
+        LiveAdminChannelList: {
+            channels: components["schemas"]["LiveAdminChannel"][];
+        };
+        /** @description Partial update; only sent fields change. */
+        LiveChannelUpdate: {
+            /** @description The own name; empty goes back to the name from the source. */
+            name?: string;
+            number?: number;
+            /**
+             * @description Since contract 1.59.0 (concept 31 package 10). Replaces the groups of the channel; empty = no
+             *     group. An unknown group answers 404 `not_found`.
+             */
+            groupIds?: number[];
+            enabled?: boolean;
+            keepWarm?: boolean;
+        };
+        /** @description Since concept 31 package 14 (section 20.3.6): `ids` or `selection`, and exactly one change. */
+        LiveChannelsUpdate: {
+            ids?: number[];
+            selection?: components["schemas"]["LiveChannelSelection"];
+            enabled?: boolean;
+            keepWarm?: boolean;
+            /**
+             * Format: int64
+             * @description Since contract 1.59.0 (concept 31 package 10). Puts every channel into this group too.
+             */
+            addGroupId?: number;
+            /** @description Since concept 31 package 14. Puts every channel into the group of this name, made when missing. */
+            addGroupName?: string;
+            /**
+             * Format: int64
+             * @description Since contract 1.59.0 (concept 31 package 10). Takes every channel out of this group.
+             */
+            removeGroupId?: number;
+            /** @description Since concept 31 package 14. Numbers the channels from here (with `numberOrder`). */
+            numberFrom?: number;
+            /**
+             * @description The order of `numberFrom`; absent = `number`.
+             * @enum {string}
+             */
+            numberOrder?: "number" | "name";
+            epg?: components["schemas"]["LiveChannelsEpg"];
+            /**
+             * @description Since concept 31 package 14. Takes the channels out of the offer.
+             * @enum {boolean}
+             */
+            takeOut?: true;
+            /** @description Since concept 31 package 14. Answer with the plan, store nothing. */
+            dryRun?: boolean;
+        };
+        /**
+         * @description Since concept 31 package 14. Every channel matching `filter`, except `exceptIds`. `expected` is
+         *     the number of channels the dialog showed: the server resolves the selection again inside the
+         *     write, and a different number answers 409 `live_selection_changed` and changes nothing. A dry
+         *     run ignores `expected` and answers with what it finds.
+         */
+        LiveChannelSelection: {
+            filter: components["schemas"]["LiveAdminChannelFilter"];
+            exceptIds?: number[];
+            expected: number;
+        };
+        /** @description Since concept 31 package 14. The programme data of the channels (`updateLiveChannels`). */
+        LiveChannelsEpg: {
+            /** @enum {string} */
+            mode: "confirmSuggestions" | "searchSource" | "none";
+            /**
+             * Format: int64
+             * @description The programme source of `searchSource` (`LiveSource.id` of the kind `guide`).
+             */
+            sourceId?: number;
+        };
+        /** @description Since contract 1.59.0 (concept 31 package 10, section 11.6). A channel group as the administration sees it. */
+        LiveAdminGroup: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /**
+             * Format: int64
+             * @description Since concept 31 package 14. The source the group was made for (filter «Herkunft»); absent for
+             *     an own group or when that source is gone.
+             */
+            originSourceId?: number;
+            /**
+             * @description Since concept 31 package 14. The chosen groups of sources with this group as their target: when
+             *     it is deleted, the next sync that brings a new channel of one of them makes it again (9.3).
+             */
+            recreatedBy: number;
+            /** @description The channels in the group, also the disabled and the missing ones. */
+            channelCount: number;
+            /**
+             * @description Since contract 1.59.0 (concept 31 package 12). Hidden from the viewers; its channels are off
+             *     while they are in no group that is shown.
+             */
+            hidden: boolean;
+        };
+        LiveGroupList: {
+            /** @description Every group, in the order of the administration. */
+            groups: components["schemas"]["LiveAdminGroup"][];
+        };
+        LiveGroupCreate: {
+            /** @description Unique without regard to case; surrounding spaces are dropped. */
+            name: string;
+        };
+        /**
+         * @description Partial update; only sent fields change, at least one of them (since contract 1.59.0, concept 31
+         *     package 12).
+         */
+        LiveGroupUpdate: {
+            /** @description Unique without regard to case; surrounding spaces are dropped. */
+            name?: string;
+            /** @description Since contract 1.59.0 (concept 31 package 12). Hides the group from the viewers or shows it again. */
+            hidden?: boolean;
+        };
+        /** @description Since contract 1.59.0 (concept 31 package 12). Channels to place in a group (`placeLiveGroupChannels`). */
+        LiveGroupPlace: {
+            /** @description The channels in the order they take; a repeat counts once. */
+            channelIds: number[];
+            /**
+             * Format: int64
+             * @description A channel of the group the channels go in front of; absent = at the end. When it is one of
+             *     `channelIds`, the channels go in front of the next channel of the group that is not.
+             */
+            beforeChannelId?: number;
+            /**
+             * Format: int64
+             * @description The group the channels leave in the same step (a move); equal to the group = ordering.
+             */
+            fromGroupId?: number;
+        };
+        LiveGroupOrder: {
+            groupIds: number[];
+        };
+        /**
+         * @description How many changed. Since concept 31 package 14 also the plan of a dry run and what a bulk change
+         *     did besides (`updateLiveChannels`); `markLiveSourceEntriesSeen` and `updateLiveGroups` answer
+         *     `updated` only.
+         */
+        LiveChannelsUpdated: {
+            updated: number;
+            /** @description Channels of a single address a `takeOut` left out. */
+            skipped?: number;
+            /**
+             * Format: int64
+             * @description The group of `addGroupName`.
+             */
+            groupId?: number;
+            /** @description Groups from a source that became empty by a `takeOut` and went. */
+            groupsDropped?: string[];
+            numbers?: components["schemas"]["LiveNumberPlan"];
+            removal?: components["schemas"]["LiveRemovalFacts"];
+            /** @description Who watches a channel that `enabled` false switches off (dry run), at most four. */
+            watching?: components["schemas"]["LiveRemovalViewer"][];
+            watchingCount?: number;
+            /** @description Channels with a suggestion (`epg.confirmSuggestions`, dry run). */
+            suggested?: number;
+            /** @description The programme source of `epg.searchSource` was never loaded and is queued. */
+            loadQueued?: boolean;
+        };
+        /** @description Both fields, or neither for «Keine». */
+        LiveChannelEpgMapping: {
+            /** Format: int64 */
+            epgSourceId?: number;
+            epgChannelId?: string;
+        };
+        LiveChannelCheck: {
+            /** @enum {string} */
+            state: "queued" | "running";
+        };
+        /**
+         * @description Since concept 31 package 14 (section 20.3.4). What the first read of a list or a login brings into
+         *     the offer: `all` («Alles übernehmen»), `choose` («Auswählen …», nothing).
+         * @enum {string}
+         */
+        LiveSourceTake: "all" | "choose";
+        /**
+         * @description Since concept 31 package 14 (section 20.3.8). The channel list of a list or a login against the
+         *     offer: its entries, those in the offer, the chosen groups, the groups that are not chosen but have
+         *     channels in the offer («teils markiert»), the channels in the offer from such groups («einzeln
+         *     markiert»), the new groups and the new entries. Absent for the other kinds.
+         */
+        LiveSourceOffer: {
+            total: number;
+            offered: number;
+            chosenGroups: number;
+            markedGroups: number;
+            singles: number;
+            newGroups: number;
+            newEntries: number;
+        };
+        /**
+         * @description Since concept 31 package 14 (section 20.3.4). The result of the last sync of a list or a login,
+         *     kept until `dismissLiveSyncReport` or the next sync. A part with nothing in it is absent; none at
+         *     all is «nichts Neues». The browser builds the sentence from the numbers.
+         */
+        LiveSyncReport: {
+            /** Format: date-time */
+            at: string;
+            /** @description The schedule ran it, not the administrator. */
+            scheduled: boolean;
+            newChosen?: components["schemas"]["LiveSyncPart"];
+            newMarked?: components["schemas"]["LiveSyncPart"];
+            newOther?: components["schemas"]["LiveSyncPart"];
+            newGroups?: components["schemas"]["LiveSyncPart"];
+            missing?: components["schemas"]["LiveSyncPart"];
+        };
+        /**
+         * @description One part of a `LiveSyncReport`: `newChosen` new entries of chosen groups (in the offer, switched
+         *     on), `newMarked` of «teils markiert» groups and `newOther` of the other groups (only in the
+         *     channel list), `newGroups` groups named for the first time (`channels` counts their entries),
+         *     `missing` entries missing since this sync. At most three titles of groups of the source and the
+         *     count of the others.
+         */
+        LiveSyncPart: {
+            channels: number;
+            groups: string[];
+            moreGroups?: number;
+        };
+        /**
+         * @description Since concept 31 package 14 (section 20.3.5). The filter of the entries of a channel list: within
+         *     a filter «or», between filters «and»; absent or empty filters take everything. `q` is the search:
+         *     several words, all must match, «-word» excludes, without regard to case, in the name from the
+         *     source, the own name, the title of the group of the source and the viewers' groups.
+         */
+        LiveListFilter: {
+            /** @description At most 200 characters and 10 words (more is 422 invalid_value on q, in a step on steps). */
+            q?: string;
+            sourceGroupIds?: number[];
+            /** @description Prefixes of the name («DE»); an empty string is «Ohne Präfix». */
+            prefixes?: string[];
+            qualities?: components["schemas"]["LiveQuality"][];
+            backup?: boolean[];
+            marks?: ("in" | "excepted" | "out")[];
+            new?: boolean[];
+            changed?: boolean[];
+            sourceLogo?: boolean[];
+            tvgId?: boolean[];
+        };
+        /**
+         * @description The quality read from the end of a name; empty is «Ohne Angabe».
+         * @enum {string}
+         */
+        LiveQuality: "" | "4K" | "FHD" | "HD" | "SD" | "HEVC";
+        /** @description Since concept 31 package 14. The filter of the groups of a channel list. */
+        LiveListGroupFilter: {
+            /** @description At most 200 characters and 10 words (more is 422 invalid_value on q, in a step on steps). */
+            q?: string;
+            /**
+             * @description «Alle / Im Angebot / Mit Neuem»; absent = all.
+             * @enum {string}
+             */
+            show?: "all" | "offered" | "new";
+            prefixes?: string[];
+        };
+        /**
+         * @description Since concept 31 package 14 (section 20.3.5). One step of a draft: `groupMode` (`groupId`, `mode`:
+         *     `all` chosen with every entry marked, `marked` not chosen with the marks kept, `none` nothing),
+         *     `groupModeMatching` (`mode` for every group matching `groups` except `exceptIds`), `mark` and
+         *     `demark` (`entryIds`; demarking in a chosen group makes an exception), `markMatching` and
+         *     `demarkMatching` (every entry matching `filter`, also those not loaded, except `exceptIds`).
+         */
+        LiveListStep: {
+            /** @enum {string} */
+            kind: "groupMode" | "groupModeMatching" | "mark" | "demark" | "markMatching" | "demarkMatching";
+            /** Format: int64 */
+            groupId?: number;
+            mode?: components["schemas"]["LiveListGroupMode"];
+            groups?: components["schemas"]["LiveListGroupFilter"];
+            entryIds?: number[];
+            filter?: components["schemas"]["LiveListFilter"];
+            exceptIds?: number[];
+        };
+        /** @enum {string} */
+        LiveListGroupMode: "all" | "marked" | "none";
+        /**
+         * @description Since concept 31 package 14. The viewers' group new channels go to: `group` an existing group
+         *     (`groupId`, with its `name` in answers), `new` the group named `name` without regard to case,
+         *     else a new one at the end, `none` no group (only in «Alle»).
+         */
+        LiveGroupTarget: {
+            /** @enum {string} */
+            kind: "group" | "new" | "none";
+            /** Format: int64 */
+            groupId?: number;
+            name?: string;
+        };
+        /** @description Since concept 31 package 14. The body of `listLiveSourceGroups`. */
+        LiveListGroupQuery: {
+            steps?: components["schemas"]["LiveListStep"][];
+            filter?: components["schemas"]["LiveListGroupFilter"];
+            offset?: number;
+            /** @description Absent = 100. */
+            limit?: number;
+        };
+        LiveListGroupPage: {
+            /** Format: int64 */
+            listVersion: number;
+            /** @description The groups of the source. */
+            total: number;
+            matching: number;
+            /** @description Only on the page at offset 0. Matching groups per prefix ("" = without). */
+            prefixes?: {
+                [key: string]: number;
+            };
+            groups: components["schemas"]["LiveListGroup"][];
+        };
+        LiveListGroup: {
+            /** Format: int64 */
+            id: number;
+            /** @description As the source names it; empty for entries without a group. */
+            title: string;
+            prefix: string;
+            entries: number;
+            marked: number;
+            /** @description Unmarked entries of a chosen group. */
+            exceptions: number;
+            /** @description Its new entries. */
+            new: number;
+            /** @description The group came with a sync. */
+            isNew: boolean;
+            mode: components["schemas"]["LiveListGroupMode"];
+            /** @description The draft changes its choice or a mark of one of its entries. */
+            changed: boolean;
+            suggestion: components["schemas"]["LiveGroupTarget"];
+        };
+        /** @description Since concept 31 package 14. The body of `previewLiveSourceList`. */
+        LiveListQuery: {
+            steps?: components["schemas"]["LiveListStep"][];
+            filter?: components["schemas"]["LiveListFilter"];
+            offset?: number;
+            /** @description Absent = 100. */
+            limit?: number;
+            /** @description «Nummern ab»; absent or 0 = behind the last number. */
+            numberFrom?: number;
+        };
+        LiveListPage: {
+            /** Format: int64 */
+            listVersion: number;
+            /** @description The entries of the source. */
+            total: number;
+            matching: number;
+            facets?: components["schemas"]["LiveListFacets"];
+            summary?: components["schemas"]["LiveListSummary"];
+            entries: components["schemas"]["LiveListEntry"][];
+        };
+        /**
+         * @description The matching items per value of a filter, without the filter's own choice: ids in decimal,
+         *     booleans as `true` and `false`, the empty string for «Ohne».
+         */
+        LiveFacetCounts: {
+            [key: string]: number;
+        };
+        /** @description Only on the page at offset 0 of `previewLiveSourceList`. */
+        LiveListFacets: {
+            sourceGroups: components["schemas"]["LiveFacetCounts"];
+            prefixes: components["schemas"]["LiveFacetCounts"];
+            qualities: components["schemas"]["LiveFacetCounts"];
+            marks: components["schemas"]["LiveFacetCounts"];
+            backup: components["schemas"]["LiveFacetCounts"];
+            new: components["schemas"]["LiveFacetCounts"];
+            changed: components["schemas"]["LiveFacetCounts"];
+            sourceLogo: components["schemas"]["LiveFacetCounts"];
+            tvgId: components["schemas"]["LiveFacetCounts"];
+        };
+        /**
+         * @description An entry as the draft has it. `channelId` and `number` belong to its channel when it is in the
+         *     offer now; `marked` and `mark` to the draft.
+         */
+        LiveListEntry: {
+            /** Format: int64 */
+            id: number;
+            /** @description The name from the source. */
+            name: string;
+            ownName?: string;
+            /** Format: int64 */
+            sourceGroupId: number;
+            sourceGroupTitle: string;
+            /** Format: int64 */
+            channelId?: number;
+            number?: number;
+            offered: boolean;
+            marked: boolean;
+            /** @enum {string} */
+            mark: "in" | "excepted" | "out";
+            new: boolean;
+            missing: boolean;
+            changed: boolean;
+            prefix: string;
+            quality: components["schemas"]["LiveQuality"];
+            backup: boolean;
+            sourceLogo: boolean;
+            tvgId: boolean;
+        };
+        LiveListGroupRef: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+        };
+        /** @description A chosen group with new channels in the dialog «Übernehmen». */
+        LiveListApplyGroup: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            entries: number;
+            marked: number;
+            exceptions: number;
+            added: number;
+            suggestion: components["schemas"]["LiveGroupTarget"];
+        };
+        /**
+         * @description Only on the page at offset 0 of `previewLiveSourceList`: what the bar of the draft and the dialog
+         *     «Übernehmen» say. The lists name at most five groups, the counts all of them.
+         */
+        LiveListSummary: {
+            added: number;
+            removed: number;
+            newlyChosen: components["schemas"]["LiveListGroupRef"][];
+            newlyChosenCount: number;
+            noLongerChosen: components["schemas"]["LiveListGroupRef"][];
+            noLongerChosenCount: number;
+            groups: components["schemas"]["LiveListApplyGroup"][];
+            groupsCount: number;
+            /** @description New channels marked singly (in groups that are not chosen). */
+            singles: number;
+            numberFrom: number;
+            /** @description The last number of the new channels; absent without new channels or past 99999. */
+            numberLast?: number;
+            numbersExceedMax: boolean;
+            removal?: components["schemas"]["LiveRemovalFacts"];
+        };
+        LiveListApplyTarget: {
+            /** Format: int64 */
+            sourceGroupId: number;
+            target: components["schemas"]["LiveGroupTarget"];
+        };
+        /** @description Since concept 31 package 14. The body of `applyLiveSourceList`. */
+        LiveListApply: {
+            steps?: components["schemas"]["LiveListStep"][];
+            /** @description The target per chosen group of the source with new channels; one left out gets its suggestion. */
+            targets?: components["schemas"]["LiveListApplyTarget"][];
+            single?: components["schemas"]["LiveGroupTarget"];
+            numberFrom?: number;
+            /** Format: int64 */
+            listVersion: number;
+        };
+        LiveListApplied: {
+            added: number;
+            removed: number;
+            groupsCreated: string[];
+            groupsDropped: string[];
+            /** Format: int64 */
+            listVersion: number;
+        };
+        /**
+         * @description Since concept 31 package 14. The body of `markLiveSourceEntriesSeen`. `listVersion` is the
+         *     version of the channel list the page showed (`LiveListPage.listVersion`); a different version
+         *     answers 409 `live_list_changed` and nothing changes.
+         */
+        LiveListSeen: {
+            /** Format: int64 */
+            listVersion: number;
+            steps?: components["schemas"]["LiveListStep"][];
+            filter?: components["schemas"]["LiveListFilter"];
+            exceptIds?: number[];
+            ids?: number[];
+        };
+        /**
+         * @description Since concept 31 package 14 (section 20.3.5). The facts of channels that leave the offer: who is
+         *     watching them (at most four rows and the count), the numbers that become free, places in own
+         *     groups (at most three groups and the count), channels kept warm, favourites and the profiles
+         *     with them, groups from a source that become empty and go (at most three and the count), chosen
+         *     groups of a source in which they become exceptions (at most three and the count), own names and
+         *     mappings by hand that stay stored on the entry, and what of each source stays in the offer.
+         */
+        LiveRemovalFacts: {
+            channels: number;
+            watching: components["schemas"]["LiveRemovalViewer"][];
+            watchingCount: number;
+            numbers: number;
+            numberLow?: number;
+            numberHigh?: number;
+            ownGroups: components["schemas"]["LiveGroupCount"][];
+            ownGroupsCount: number;
+            keepWarm: number;
+            favorites: number;
+            favoriteProfiles: number;
+            droppedGroups: string[];
+            droppedGroupsCount: number;
+            exceptions: components["schemas"]["LiveListGroupRef"][];
+            exceptionsCount: number;
+            keptNames: number;
+            keptMappings: number;
+            remaining: components["schemas"]["LiveRemovalRemaining"][];
+        };
+        LiveRemovalViewer: {
+            profileName: string;
+            channelName: string;
+            /** Format: date-time */
+            since: string;
+        };
+        LiveGroupCount: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            channels: number;
+        };
+        LiveRemovalRemaining: {
+            /** Format: int64 */
+            sourceId: number;
+            sourceName: string;
+            channels: number;
+            groups: components["schemas"]["LiveGroupCount"][];
+        };
+        /** @description Since concept 31 package 14 (section 20.3.5). The answer of `getLiveUnderway`. */
+        LiveUnderway: {
+            /**
+             * Format: date-time
+             * @description The time of the newest channels; absent without channels.
+             */
+            since?: string;
+            channels: number;
+            logos: components["schemas"]["LiveLogoCounts"];
+            guides: components["schemas"]["LiveUnderwayGuide"][];
+            /** @description The logos the logo job still has to fetch for the whole offer. */
+            logosOutstanding: number;
+        };
+        LiveLogoCounts: {
+            ok: number;
+            pending: number;
+            /** @description The source names no logo. */
+            none: number;
+            failed: number;
+        };
+        LiveUnderwayGuide: {
+            /** Format: int64 */
+            sourceId: number;
+            name: string;
+            /** @enum {string} */
+            state: "waiting" | "loading" | "done" | "failed";
+            /** @description Only while it downloads with a known size. */
+            progress?: number;
+        };
+        /**
+         * @description Since concept 31 package 14 (section 20.3.5). The filter of the page «Sender»: within a filter
+         *     «or», between filters «and»; absent or empty filters take everything. `q` searches as
+         *     `LiveListFilter.q`. `groupIds` 0 is «In keiner Gruppe». `states` is the one state of a channel:
+         *     `missing` in the source, else `off` (its own switch), else `hidden` (only in hidden groups), else
+         *     `unplayable`, else `on`. `guide` is the one way of its programme data: `byId`, `byName`,
+         *     `manual`, `stale`, `suggested` (none, with a suggestion), `loading` (none, without a suggestion,
+         *     while a programme load waits or runs), `none`. `logos` as `LiveAdminChannel.logo`.
+         *     `addedSince` keeps the channels that came into the offer at or after it («Diese Sender zeigen»).
+         */
+        LiveAdminChannelFilter: {
+            /** @description At most 200 characters and 10 words (more is 422 invalid_value on q, in a step on steps). */
+            q?: string;
+            sourceIds?: number[];
+            sourceGroupIds?: number[];
+            groupIds?: number[];
+            states?: ("on" | "off" | "hidden" | "missing" | "unplayable")[];
+            guide?: ("byId" | "byName" | "manual" | "stale" | "suggested" | "loading" | "none")[];
+            logos?: ("ok" | "pending" | "none" | "failed")[];
+            keepWarm?: boolean[];
+            prefixes?: string[];
+            qualities?: components["schemas"]["LiveQuality"][];
+            backup?: boolean[];
+            /** Format: date-time */
+            addedSince?: string;
+        };
+        /** @description Since concept 31 package 14. The body of `searchLiveAdminChannels`. */
+        LiveAdminChannelSearch: {
+            filter?: components["schemas"]["LiveAdminChannelFilter"];
+            /**
+             * @description Absent = `number`.
+             * @enum {string}
+             */
+            sort?: "number" | "name" | "source";
+            offset?: number;
+            /** @description Absent = 100. */
+            limit?: number;
+            /**
+             * @description Channel ids, at most 5000 (more: 422 `validation_failed`, field `withinIds`, code `too_long`),
+             *     each once and positive (else code `invalid_value`). The page
+             *     at offset 0 then carries `withinMatching`: those of them that match `filter`. For the page
+             *     «Sender» after a change of the filter: which of the chosen channels are still hits, in one
+             *     request.
+             */
+            withinIds?: number[];
+        };
+        LiveAdminChannelPage: {
+            /** @description The channels in the offer. */
+            total: number;
+            matching: number;
+            facets?: components["schemas"]["LiveAdminChannelFacets"];
+            /**
+             * @description Only on the page at offset 0 with a search text: per source with a match, the entries of its
+             *     channel list outside the offer that match the text.
+             */
+            outside?: components["schemas"]["LiveOutsideCount"][];
+            /**
+             * @description Only on the page at offset 0 of a request with `withinIds`: the ids of `withinIds` that match
+             *     `filter`, all of them (not only those of the page), in the order of `withinIds`; offset,
+             *     limit and sort do not change it. Unknown ids are left out.
+             */
+            withinMatching?: number[];
+            channels: components["schemas"]["LiveAdminChannel"][];
+        };
+        /** @description Only on the page at offset 0 of `searchLiveAdminChannels`. */
+        LiveAdminChannelFacets: {
+            sources: components["schemas"]["LiveFacetCounts"];
+            sourceGroups: components["schemas"]["LiveFacetCounts"];
+            groups: components["schemas"]["LiveFacetCounts"];
+            states: components["schemas"]["LiveFacetCounts"];
+            guide: components["schemas"]["LiveFacetCounts"];
+            logos: components["schemas"]["LiveFacetCounts"];
+            keepWarm: components["schemas"]["LiveFacetCounts"];
+            prefixes: components["schemas"]["LiveFacetCounts"];
+            qualities: components["schemas"]["LiveFacetCounts"];
+            backup: components["schemas"]["LiveFacetCounts"];
+        };
+        LiveOutsideCount: {
+            /** Format: int64 */
+            sourceId: number;
+            sourceName: string;
+            entries: number;
+        };
+        /**
+         * @description Since concept 31 package 14. The plan of `numberFrom` (dry run): the first four channels and the
+         *     last with their numbers before and after, the numbers of other channels skipped in the range,
+         *     and whether the last would lie past 99999.
+         */
+        LiveNumberPlan: {
+            first: components["schemas"]["LiveNumberItem"][];
+            last?: components["schemas"]["LiveNumberItem"];
+            skipped: number;
+            exceedsMax: boolean;
+        };
+        LiveNumberItem: {
+            /** Format: int64 */
+            channelId: number;
+            name: string;
+            before?: number;
+            number: number;
+        };
+        LiveGroupsUpdate: {
+            ids: number[];
+            hidden: boolean;
+        };
+        LiveGroupsDelete: {
+            ids: number[];
+            dryRun?: boolean;
+        };
+        /**
+         * @description The groups deleted (or, with `dryRun`, that would be), the channels in them, those left in no
+         *     group afterwards, and the groups a chosen group of a source has as its target (the next sync
+         *     that brings it a new channel makes them again): at most three names and the count.
+         *     `becomeVisible` counts the channels switched on and listed by their source whose every group
+         *     is hidden and among the deleted ones: in no group afterwards, viewers see them.
+         */
+        LiveGroupsDeleted: {
+            becomeVisible: number;
+            deleted: number;
+            channels: number;
+            orphans: number;
+            recreated: string[];
+            recreatedCount: number;
+        };
+        LiveGroupPosition: {
+            position: number;
+        };
+        /** @description Since contract 1.59.0 (concept 31 packages 3, 4, 8 and 11). */
+        LiveSettings: {
+            /** @description How long a channel stays received after its last viewer (default 60). */
+            lingerSeconds: number;
+            /** @description Channels received without a viewer, at most (default 8). */
+            maxWarm: number;
+            /** @description Conversions «compatible» at the same time, including those with a re-encoded picture (default 4). */
+            maxConversions: number;
+            /**
+             * @description Networks of the home network in CIDR notation (section 8.6). Entries replace the default; an
+             *     empty list is the default: the private ranges `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`,
+             *     link-local `169.254.0.0/16` and `fe80::/10`, and `fc00::/7`, but not loopback and not the
+             *     networks of the server's own interfaces (there the server often sees a gateway that forwards
+             *     any client, such as the Docker bridge): a device there counts as away until the list names
+             *     its network. The global IPv6 prefixes of the home network count in either case.
+             */
+            homeNetworks: string[];
+            zapping: components["schemas"]["LiveZapping"];
+            /**
+             * @description Package 11. The most minutes one pause holds (its distance to live); 0 switches the pause off
+             *     (default 30).
+             */
+            pauseMinutes: number;
+            /** @description Package 11. The most GiB all pauses together hold in the pause store (default 10). */
+            pauseBudgetGb: number;
+            pauseStore: components["schemas"]["LivePauseStore"];
+        };
+        /** @description Partial update; only sent fields change. */
+        LiveSettingsUpdate: {
+            lingerSeconds?: number;
+            maxWarm?: number;
+            maxConversions?: number;
+            homeNetworks?: string[];
+            zapping?: components["schemas"]["LiveZapping"];
+            pauseMinutes?: number;
+            pauseBudgetGb?: number;
+        };
+        /**
+         * @description Since contract 1.59.0 (concept 31 package 11). The pause store, read-only: its folder comes from
+         *     the environment (`SLOUCHCAT_LIVE_PAUSE_DIR`) and is only shown here.
+         */
+        LivePauseStore: {
+            /** @description The folder of the pause store on the server. */
+            dir: string;
+            /**
+             * @description `ok` the store takes pauses; `off` the pause is switched off (`pauseMinutes` 0); `unusable`
+             *     the folder failed its check (not absolute, in or above the config folder or a library, or not
+             *     writable).
+             * @enum {string}
+             */
+            state: "ok" | "off" | "unusable";
+            /** Format: int64 */
+            usedBytes: number;
+            /**
+             * Format: int64
+             * @description Free bytes of the file system of the folder; absent when unknown.
+             */
+            freeBytes?: number;
+            /** @description Pauses that hold a store now. */
+            active: number;
+        };
+        /** @description Since contract 1.59.0 (concept 31 package 11). */
+        LivePauseRequest: {
+            /**
+             * @description `paused` pause (or the sign of life of a pause), `playing` play behind live, `live` leave the pause.
+             * @enum {string}
+             */
+            state: "paused" | "playing" | "live";
+        };
+        /** @description Since contract 1.59.0 (concept 31 package 11). The pause of a player. */
+        LivePause: {
+            /**
+             * @description `live` no pause, `paused` paused, `behind` playing behind live from the pause store.
+             * @enum {string}
+             */
+            state: "live" | "paused" | "behind";
+            /** @description Whole seconds the player is behind live. */
+            behindSeconds: number;
+            /** @description Whole seconds of the stream the pause store holds for the player. */
+            storedSeconds: number;
+            /**
+             * @description Absent while the pause store writes. `full` it stopped at the most minutes, the budget or the
+             *     free space; `source` the source changed or ended. What it holds still plays, then the stream
+             *     ends and the client goes live.
+             * @enum {string}
+             */
+            end?: "full" | "source";
+        };
+        /**
+         * @description Since contract 1.59.0 (section 7.2 point 4, «Schnelles Zappen»). Which neighbours of a watched
+         *     multicast channel the server keeps warm, with their conversions, for every device alike: `off`
+         *     none; `next` only the next channel of the list (the one «Nächster Sender» leads to; for an app
+         *     the channel it names in `next`); `direction` only the channel that follows in the direction the
+         *     viewer last zapped, the next of the list when the viewer came from no neighbour; `both` the
+         *     previous and the next channel (the default). The server decides; the devices name their
+         *     neighbours as before. A change applies from the next channel a viewer starts.
+         * @default both
+         * @enum {string}
+         */
+        LiveZapping: "off" | "next" | "direction" | "both";
+        /**
+         * @description Since contract 1.59.0 (section 8.4): `multicast` groups, or `local` addresses in the home network.
+         * @enum {string}
+         */
+        LiveGrantKind: "multicast" | "local";
+        LiveGrantTarget: {
+            /** @description The IP address (a multicast group, or an address in the home network). */
+            target: string;
+            port: number;
+            /** @description `http`, `https` for `local`; `udp`, `rtp` for `multicast`. */
+            scheme?: string;
+            /** @description The path (for HLS the folder of the segments) of a `local` target. */
+            path?: string;
+            /** @description The source of a source-specific multicast group (SSM). */
+            sourceAddress?: string;
+            /** @description The channels that need the target. */
+            channels: number;
+        };
+        LiveGrantProposal: {
+            /** Format: int64 */
+            sourceId: number;
+            kind: components["schemas"]["LiveGrantKind"];
+            /** @description The summarised range for the display only, such as `239.192.0.0/22, Port 5000`. */
+            summary: string;
+            /** @description The channels of the proposal. */
+            count: number;
+            /** @description The interface of a multicast proposal. */
+            interface?: string;
+            items: components["schemas"]["LiveGrantTarget"][];
+        };
+        LiveGrant: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            sourceId: number;
+            kind: components["schemas"]["LiveGrantKind"];
+            /** @enum {string} */
+            state: "granted" | "refused";
+            target: string;
+            port: number;
+            scheme?: string;
+            path?: string;
+            sourceAddress?: string;
+            interface?: string;
+            /** @description The e-mail of the administrator who decided; absent when the account is gone. */
+            decidedBy?: string;
+            /** Format: date-time */
+            decidedAt: string;
+        };
+        LiveGrantOverview: {
+            proposals: components["schemas"]["LiveGrantProposal"][];
+            grants: components["schemas"]["LiveGrant"][];
+        };
+        LiveGrantDecision: {
+            kind: components["schemas"]["LiveGrantKind"];
+            /** @enum {string} */
+            decision: "grant" | "refuse";
+            /** @description The interface of a multicast grant; absent = the one of the proposal. */
+            interface?: string;
+        };
+        /** @description Since contract 1.59.0 (concept 31 package 2). */
+        LiveMulticast: {
+            /** @enum {string} */
+            companion: "running" | "missing";
+            interfaces: components["schemas"]["LiveMulticastInterface"][];
+        };
+        LiveMulticastInterface: {
+            name: string;
+            /** @description The interface of the default route. */
+            isDefault: boolean;
+        };
+        /**
+         * @description The channels per way of mapping. Since concept 31 package 14 `automatic` splits into `byId` and
+         *     `byName`, and `loading` counts the channels without a mapping while a programme load waits or
+         *     runs (they are not counted in `none`).
+         */
+        LiveEpgCounts: {
+            automatic: number;
+            byId: number;
+            byName: number;
+            loading: number;
+            manual: number;
+            suggested: number;
+            none: number;
+            stale: number;
+        };
+        LiveEpgSource: {
+            /**
+             * Format: int64
+             * @description The programme source (`LiveSource.id` of the kind `guide`).
+             */
+            id: number;
+            name: string;
+            /**
+             * Format: int64
+             * @description The list or login whose reference (`url-tvg`, `xmltv.php`) the source follows.
+             */
+            derivedFrom?: number;
+            lastFetch?: components["schemas"]["LiveSyncState"];
+            /** @description The channels in the programme data. */
+            channels: number;
+            /** @description The programmes stored (3 hours back to 48 hours ahead). */
+            programmes: number;
+            /**
+             * @description Since contract 1.59.0 (concept 31 section 13.2). A load that covers this source waits
+             *     (`queued`) or runs (`running`): one of this source (`refreshLiveEpgSource`) or one of every
+             *     source (`refreshLiveEpg`, the schedule). Absent when none does.
+             * @enum {string}
+             */
+            load?: "queued" | "running";
+            /**
+             * @description Since concept 31 package 14. The share of the download read while the source loads and its
+             *     size is known; absent otherwise.
+             */
+            progress?: number;
+        };
+        LiveEpgCandidate: {
+            /** Format: int64 */
+            epgSourceId: number;
+            epgChannelId: string;
+            /** @description The display name in the programme data. */
+            name: string;
+            now?: components["schemas"]["LiveProgrammeBrief"];
+        };
+        /** @description Since contract 1.59.0 (concept 31 section 13.3). A channel of the programme data. */
+        LiveEpgChannelHit: {
+            /**
+             * Format: int64
+             * @description The programme source; `epgSourceId` of `setLiveChannelEpg`.
+             */
+            sourceId: number;
+            sourceName: string;
+            /** @description The id of the channel in the programme data; `epgChannelId` of `setLiveChannelEpg`. */
+            id: string;
+            /** @description The display name most similar to `q` (the first when none is). */
+            name: string;
+            now?: components["schemas"]["LiveProgrammeBrief"];
+        };
+        /** @description Since contract 1.59.0 (concept 31 section 13.3). The answer of `searchLiveEpgChannels`. */
+        LiveEpgChannelHits: {
+            channels: components["schemas"]["LiveEpgChannelHit"][];
+        };
+        LiveEpgSuggestion: {
+            /** Format: int64 */
+            channelId: number;
+            channelName: string;
+            number: number;
+            /** @description Ordered by similarity, the best first. */
+            candidates: components["schemas"]["LiveEpgCandidate"][];
+        };
+        LiveEpgOverview: {
+            sources: components["schemas"]["LiveEpgSource"][];
+            counts: components["schemas"]["LiveEpgCounts"];
+            suggestions: components["schemas"]["LiveEpgSuggestion"][];
+        };
+        LiveStatusSource: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+            kind: components["schemas"]["LiveSourceKind"];
+            state: components["schemas"]["LiveSourceState"];
+            slots: number;
+            slotsInUse: number;
+            /**
+             * @description `active_cons`: the provider counts more connections of the login than this server holds (other devices use it).
+             * @enum {string}
+             */
+            notice?: "active_cons";
+        };
+        LiveViewer: {
+            /** Format: int64 */
+            id: number;
+            /** @description Since contract 1.59.0 (package 11). The viewer is in a pause and gets nothing. */
+            paused: boolean;
+            /** @description Since contract 1.59.0 (package 11). Whole seconds the viewer is behind live (0 live). */
+            behindSeconds: number;
+            /** Format: int64 */
+            channelId: number;
+            channelName: string;
+            profileName: string;
+            /**
+             * @description The name of the device or the browser, as `AdminStream.device.name` names it (the name an
+             *     app or TV gave at its login, the name a browser reported); absent when the device of the
+             *     session has no name. Never the device id.
+             */
+            device?: string;
+            /** Format: date-time */
+            since: string;
+            /**
+             * @description `original` (the stream as received), `compatible` (converted MPEG-TS), `hls` (the browser).
+             * @enum {string}
+             */
+            form: "original" | "compatible" | "hls";
+            /**
+             * @description The version of the channel's logo in the cache, as `LiveChannel.logoVersion`
+             *     (`getAdminLiveChannelLogo?v=`); absent without a logo.
+             */
+            logoVersion?: string;
+            now?: components["schemas"]["LiveProgrammeBrief"];
+        };
+        LiveWarmChannel: {
+            /** Format: int64 */
+            channelId: number;
+            channelName: string;
+            /** @enum {string} */
+            reason: "keep_warm" | "linger" | "neighbour";
+        };
+        LiveStatusProblem: {
+            /**
+             * @description A `LiveSourceProblem` value, or `unsteady` (a source that restarts often).
+             *
+             *     Since contract 1.59.0 (concept 31 section 8.6): `untrusted_proxy` (in the last hour a
+             *     request came through a reverse proxy that is not entered in `SLOUCHCAT_TRUSTED_PROXIES`;
+             *     such a device counts as away from home and does not see the channels «Nur im Heimnetz»).
+             *     It has no `sourceId`; `channels` counts the channels «Nur im Heimnetz»; `since` is the
+             *     first such request after an hour without one. Neither the address of the device nor a
+             *     header value is reported.
+             *
+             *     Since contract 1.59.0 (concept 31 section 8.6): `proxy_names_no_device` (in the last hour a
+             *     request came from a peer entered in `SLOUCHCAT_TRUSTED_PROXIES` that sent no
+             *     `X-Forwarded-For`; the device is unknown, counts as away from home and does not see the
+             *     channels «Nur im Heimnetz»). Typical causes: a proxy that does not set the header, or a list
+             *     of trusted proxies so wide that it contains ordinary devices (such as `private`) while
+             *     devices connect directly to the server. Same fields as `untrusted_proxy`; both can stand
+             *     side by side.
+             *
+             *     Since contract 1.59.0 (concept 31 section 13.2): `guide_failed` (the last load of a programme
+             *     source failed). `sourceId` is the programme source, `detail` the class of the failure (a
+             *     `LiveGuideProblem` value), `channels` the enabled channels that follow its programme data,
+             *     `since` the first failed load after the last good one.
+             */
+            kind: string;
+            /** Format: date-time */
+            since: string;
+            /** Format: int64 */
+            sourceId?: number;
+            /** @description The channels affected. */
+            channels: number;
+            /** @description The last technical message, without credentials; for a target in the home network only the class. */
+            detail?: string;
+        };
+        /** @description Since contract 1.59.0 (concept 31 package 8, section 11.6). */
+        LiveStatus: {
+            sources: components["schemas"]["LiveStatusSource"][];
+            viewers: components["schemas"]["LiveViewer"][];
+            warm: components["schemas"]["LiveWarmChannel"][];
+            /** @description Open proposals of network grants. */
+            openGrants: number;
+            problems: components["schemas"]["LiveStatusProblem"][];
+        };
     };
     responses: {
+        /**
+         * @description No right of the account or the profile, an unknown or disabled channel, a channel of a source
+         *     with «only at home» from outside the home network, or a request with the cookie from another
+         *     site (`not_found`, section 5.8).
+         */
+        LiveChannelNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Unknown source, channel, grant or viewer (`not_found`). */
+        LiveAdminNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since contract 1.59.0 (concept 31 section 9.1). The input cannot become a source; the code names
+         *     the class, never a text of the other side: `rtsp_not_supported` (RTSP, RTMP, MMS), `not_tv_data`
+         *     (neither a stream, a list, HLS, a guide nor an Xtream login), `html_page` (a web or error page),
+         *     `encrypted_hls`, `separate_audio` (HLS with a separate audio track), `local_not_allowed` (a local
+         *     target without a grant of this source), `unreachable`, `timeout`; for an Xtream login also
+         *     `login_failed` and `account_expired`. A malformed input is `validation_failed` (`address`).
+         */
+        LiveProbeFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since contract 1.59.0 (concept 31 package 10). The name is empty or too long
+         *     (`validation_failed`, field `name`), another group has it without regard to case (field `name`,
+         *     code `taken`), or there are 2000 groups already (field `name`, code `too_many_groups`).
+         */
+        LiveGroupInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since concept 31 package 14 (section 20.3.7). The source is a single address or a programme
+         *     source, which have no channel list (`no_source_list`).
+         */
+        LiveNoSourceList: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since concept 31 package 14 (section 20.3.7). A value is invalid (`validation_failed`): a step
+         *     invalid or more than 200 steps or 5000 ids in one (`steps`), the filter (`filter`), `offset`,
+         *     `limit`, `ids`, `numberFrom` outside 0 to 99999 (`invalid_value`) or the last number of the new
+         *     channels past 99999 (`numbers_exceed_max`), a target naming an unknown group (`targets`).
+         */
+        LiveListInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description A value is invalid (`validation_failed`), the number belongs to another channel
+         *     (`number_taken`), or keeping warm would exceed the reception slots of the source minus one
+         *     (`keep_warm_exceeds_slots`). Since concept 31 package 14 a bulk change also answers
+         *     `validation_failed` on `ids`, `selection`, `change`, `numberFrom` (`invalid_value`,
+         *     `numbers_exceed_max`), `numberOrder` and `epg`, `too_many_groups` on `addGroupName`, and
+         *     `keep_warm_exceeds_slots` carries `extensions.sourceId` and `extensions.slots` of the source.
+         */
+        LiveChannelInvalid: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /**
          * @description The app is older than the server accepts (`app_too_old`, header `X-Slouchcat-Client`, contract 1.42.0).
          *     Every operation an app may call can answer it, except `getHealth`, `checkOfflineRevocations` and
@@ -14360,6 +17164,20 @@ export interface components {
         };
     };
     parameters: {
+        /**
+         * @description Since contract 1.59.0 (concept 31 package 4, section 11.4). The decoders of the device, comma
+         *     separated, from `h264`, `hevc`, `mpeg2`, `aac`, `ac3`, `eac3`, `mp2`; unknown names are ignored.
+         *     Absent: everything the channel has (the behaviour of contract 1.58.0). On
+         *     `getLiveHlsPlaylist` the server reads from it only whether the browser decodes `hevc`; without
+         *     it, or without `hevc`, a channel with an HEVC picture is delivered with the picture re-encoded as
+         *     H.264; a channel with an MPEG-2 picture always is.
+         */
+        LiveCodecs: string;
+        /**
+         * @description Since contract 1.59.0 (concept 31 package 3, section 6.4). A random value per player instance;
+         *     only the newest request of a player runs. Absent: the session is one player.
+         */
+        LivePlayerHeader: string;
         /** @description Film (`movie`) or series (`show`) of TMDB. */
         ExternalMediaPath: components["schemas"]["ExternalMedia"];
         TmdbIdPath: number;
@@ -14405,6 +17223,12 @@ export interface components {
         IntegrationID: number;
         ChannelName: components["schemas"]["Channel"];
         PushSubscriptionID: number;
+        /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+        LiveChannelID: number;
+        /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
+        LiveGroupID: number;
+        /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+        LiveSourceID: number;
         /** @description Station id (`RadioStation.id`), stable across catalog syncs. */
         RadioStationID: number;
         /** @description Station id (`RadioStation.id`). */
@@ -27068,6 +29892,1870 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    listLiveChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channels. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveChannelList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The account or the profile may not watch TV (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveChannelStream: {
+        parameters: {
+            query?: {
+                /** @description Since contract 1.59.0. The previous channel in the group the device shows. */
+                prev?: number;
+                /** @description Since contract 1.59.0. The next channel in the group the device shows. */
+                next?: number;
+                /**
+                 * @description Since contract 1.59.0 (concept 31 package 4, section 11.4). The decoders of the device, comma
+                 *     separated, from `h264`, `hevc`, `mpeg2`, `aac`, `ac3`, `eac3`, `mp2`; unknown names are ignored.
+                 *     Absent: everything the channel has (the behaviour of contract 1.58.0). On
+                 *     `getLiveHlsPlaylist` the server reads from it only whether the browser decodes `hevc`; without
+                 *     it, or without `hevc`, a channel with an HEVC picture is delivered with the picture re-encoded as
+                 *     H.264; a channel with an MPEG-2 picture always is.
+                 */
+                codecs?: components["parameters"]["LiveCodecs"];
+            };
+            header?: {
+                /**
+                 * @description Since contract 1.59.0 (concept 31 package 3, section 6.4). A random value per player instance;
+                 *     only the newest request of a player runs. Absent: the session is one player.
+                 */
+                "X-Slouchcat-Player"?: components["parameters"]["LivePlayerHeader"];
+            };
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live MPEG-TS stream of the channel, without a length. */
+            200: {
+                headers: {
+                    /**
+                     * @description Since contract 1.59.0 (package 11). Whole seconds the response starts behind live: 0 for
+                     *     live, more when it continues a pause of the player.
+                     */
+                    "X-Slouchcat-Live-Behind"?: number;
+                    "Cache-Control"?: "no-store";
+                    "X-Accel-Buffering"?: "no";
+                    "X-Content-Type-Options"?: "nosniff";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp2t": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile's daily watch time is used up (`watch_limit_reached`, extensions `limitMinutes`, `usedMinutes`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No right of the account or the profile, an unknown or disabled channel, or a request with the
+             *     cookie from another site (`not_found`).
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The channel is not received yet and no reception slot is free (`live_slots_busy`; since
+             *     contract 1.59.0 with `channels`, the channels that run without a new slot); the profile
+             *     already runs as many streams as its limit allows (`stream_limit_reached`, extensions
+             *     `maxStreams`, `activeStreams`).
+             *     Since contract 1.59.0 the limit of conversions is reached (`live_conversions_busy`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description Since contract 1.59.0. The device cannot decode the channel and the server cannot convert it
+             *     (`live_not_playable`): a picture the device does not name in `codecs`, when the device is the TV,
+             *     a phone that does not name `h264` and `aac`, or the server cannot encode the picture.
+             */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+            /** @description Since contract 1.59.0. More than 20 requests of the player within 10 s (`live_too_many_requests`). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The channel delivers no picture (`live_no_signal`): no entry point within the start time, the
+             *     source is disturbed, refused the login, delivers no MPEG-TS or an encrypted programme.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getLiveHlsPlaylist: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Since contract 1.59.0 (concept 31 package 4, section 11.4). The decoders of the device, comma
+                 *     separated, from `h264`, `hevc`, `mpeg2`, `aac`, `ac3`, `eac3`, `mp2`; unknown names are ignored.
+                 *     Absent: everything the channel has (the behaviour of contract 1.58.0). On
+                 *     `getLiveHlsPlaylist` the server reads from it only whether the browser decodes `hevc`; without
+                 *     it, or without `hevc`, a channel with an HEVC picture is delivered with the picture re-encoded as
+                 *     H.264; a channel with an MPEG-2 picture always is.
+                 */
+                codecs?: components["parameters"]["LiveCodecs"];
+            };
+            header?: {
+                /**
+                 * @description Since contract 1.59.0 (concept 31 package 3, section 6.4). A random value per player instance;
+                 *     only the newest request of a player runs. Absent: the session is one player.
+                 */
+                "X-Slouchcat-Player"?: components["parameters"]["LivePlayerHeader"];
+            };
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Live playlist. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.apple.mpegurl": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile's daily watch time is used up (`watch_limit_reached`, extensions `limitMinutes`, `usedMinutes`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveChannelNotFound"];
+            /**
+             * @description `live_slots_busy` (with `channels`), `stream_limit_reached` (extensions `maxStreams`,
+             *     `activeStreams`) or `live_conversions_busy`, as on `getLiveChannelStream`.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The picture needs to be re-encoded for the browser and the server cannot encode it (`live_not_playable`). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+            /** @description More than 20 requests of the player within 10 s (`live_too_many_requests`). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The channel delivers no picture (`live_no_signal`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getLiveHlsInit: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Since contract 1.59.0 (concept 31 package 3, section 6.4). A random value per player instance;
+                 *     only the newest request of a player runs. Absent: the session is one player.
+                 */
+                "X-Slouchcat-Player"?: components["parameters"]["LivePlayerHeader"];
+            };
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+                /** @description Generation number, from 0. */
+                gen: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Initialisation segment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveChannelNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveHlsSegment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Since contract 1.59.0 (concept 31 package 3, section 6.4). A random value per player instance;
+                 *     only the newest request of a player runs. Absent: the session is one player.
+                 */
+                "X-Slouchcat-Player"?: components["parameters"]["LivePlayerHeader"];
+            };
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+                /** @description Segment number. */
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Media segment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile's daily watch time is used up (`watch_limit_reached`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveChannelNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    setLivePause: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Since contract 1.59.0 (concept 31 package 3, section 6.4). A random value per player instance;
+                 *     only the newest request of a player runs. Absent: the session is one player.
+                 */
+                "X-Slouchcat-Player"?: components["parameters"]["LivePlayerHeader"];
+            };
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LivePauseRequest"];
+            };
+        };
+        responses: {
+            /** @description The pause of the player as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LivePause"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveChannelNotFound"];
+            /** @description A new pause is not possible now (`live_pause_unavailable` with `reason`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation failed (`validation_failed`; field `state`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveChannelLogo: {
+        parameters: {
+            query?: {
+                /** @description The version of the logo (`LiveChannel.logoVersion`). */
+                v?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The logo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveChannelNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveGuide: {
+        parameters: {
+            query?: {
+                /** @description Start of the window; default now. At most 3 hours back and 48 hours ahead. */
+                from?: string;
+                /** @description Length of the window in hours. */
+                hours?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guide. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveGuide"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveChannelNotFound"];
+            /** @description A value is invalid (`validation_failed`): `from` outside the window, `hours` outside 1..24. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    putLiveFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel is a favourite. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveChannelNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    deleteLiveFavorite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel is no favourite. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveChannelNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    listLiveSources: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sources. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSourceList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    createLiveSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSourceCreate"];
+            };
+        };
+        responses: {
+            /** @description The new source. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSource"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description Since contract 1.59.0. No reception slot of the login is free (`live_slots_busy`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description A value is invalid (`validation_failed`): `name` outside 1..100 characters, or `address` with
+             *     the codes `invalid_address` (not readable, no host, a fragment, longer than 2048 characters),
+             *     `scheme_not_supported` (anything but `http` and `https`) or `local_not_allowed` (the host is
+             *     local or resolves to a local address). Since contract 1.59.0 `udp` and `rtp` are supported,
+             *     `local_not_allowed` applies only where no grant of the source can allow it, `address` and
+             *     `xtream` together or neither is `required` on `address`, and the codes of `probeLiveSource`
+             *     (`rtsp_not_supported`, `not_tv_data`, `html_page`, `encrypted_hls`, `separate_audio`,
+             *     `unreachable`, `timeout`, `login_failed`, `account_expired`) come as problem codes.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteLiveSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description Unknown source (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateLiveSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSourceUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSource"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description Unknown source (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Since contract 1.59.0. As on `createLiveSource` (`live_slots_busy`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A value is invalid (`validation_failed`), with the same field codes as `createLiveSource`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    probeLiveSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveProbeRequest"];
+            };
+        };
+        responses: {
+            /** @description What the input is. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveProbe"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description No reception slot of the login is free (`live_slots_busy`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["LiveProbeFailed"];
+            /** @description More than 10 checks within a minute (`live_too_many_requests`). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    createLiveSourceFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["LiveSourceFileUpload"];
+            };
+        };
+        responses: {
+            /** @description The new source. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSource"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /**
+             * @description A part is missing or invalid (`validation_failed`: `name`, `file` with `required`,
+             *     `too_large`; since package 14 `take` with `required` or `invalid_value`), or the file is no
+             *     list (`not_tv_data`, `html_page`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateLiveSourceFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["LiveSourceFileUpdate"];
+            };
+        };
+        responses: {
+            /** @description The result of the sync; with `refused` nothing changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSyncResult"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            /** @description As on `createLiveSourceFile`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    refreshLiveSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LiveRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description The result of the sync; with `refused` nothing changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSyncResult"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            /** @description The source has nothing to sync, a single address or a list from a file (`not_syncable`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["LiveProbeFailed"];
+        };
+    };
+    listLiveSourceGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveListGroupQuery"];
+            };
+        };
+        responses: {
+            /** @description The page of groups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveListGroupPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            409: components["responses"]["LiveNoSourceList"];
+            422: components["responses"]["LiveListInvalid"];
+        };
+    };
+    previewLiveSourceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveListQuery"];
+            };
+        };
+        responses: {
+            /** @description The page of entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveListPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            409: components["responses"]["LiveNoSourceList"];
+            422: components["responses"]["LiveListInvalid"];
+        };
+    };
+    applyLiveSourceList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveListApply"];
+            };
+        };
+        responses: {
+            /** @description What changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveListApplied"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            /**
+             * @description The source has no channel list (`no_source_list`), or the list changed since `listVersion`
+             *     (`live_list_changed`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["LiveListInvalid"];
+        };
+    };
+    markLiveSourceEntriesSeen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveListSeen"];
+            };
+        };
+        responses: {
+            /** @description How many entries are no longer new. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveChannelsUpdated"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            /**
+             * @description The source has no channel list (`no_source_list`), or the list changed since `listVersion`
+             *     (`live_list_changed`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["LiveListInvalid"];
+        };
+    };
+    dismissLiveSyncReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Closed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+        };
+    };
+    decideLiveGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveGrantDecision"];
+            };
+        };
+        responses: {
+            /** @description Decided. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            /**
+             * @description A value is invalid (`validation_failed`): `kind` without an open proposal (`no_proposal`), an
+             *     `interface` the companion does not allow (`unknown_interface`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listLiveGrants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposals and grants. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveGrantOverview"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    revokeLiveGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Grant id (`LiveGrant.id`). */
+                grantId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+        };
+    };
+    getLiveMulticast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The companion. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveMulticast"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    updateLiveChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveChannelsUpdate"];
+            };
+        };
+        responses: {
+            /** @description What changed, or with `dryRun` what would change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveChannelsUpdated"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            /**
+             * @description Since concept 31 package 14 (section 20.3.7). The channels of `selection` are no longer
+             *     `selection.expected` many (`live_selection_changed`); nothing changed.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["LiveChannelInvalid"];
+        };
+    };
+    searchLiveAdminChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveAdminChannelSearch"];
+            };
+        };
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveAdminChannelPage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /**
+             * @description A value is invalid (`validation_failed`): `filter`, `sort`, `offset` or `limit`
+             *     (`invalid_value`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateLiveChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveChannelUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed channel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveAdminChannel"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            422: components["responses"]["LiveChannelInvalid"];
+        };
+    };
+    getAdminLiveChannelLogo: {
+        parameters: {
+            query?: {
+                /** @description The version of the logo (`LiveViewer.logoVersion`). */
+                v?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The logo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+        };
+    };
+    setLiveChannelEpg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveChannelEpgMapping"];
+            };
+        };
+        responses: {
+            /** @description The changed channel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveAdminChannel"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            /**
+             * @description A value is invalid (`validation_failed`): only one of the two fields, or a programme channel
+             *     that the programme source does not have; both as field `epgChannelId` with code
+             *     `invalid_value`.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    checkLiveChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
+                channelId: components["parameters"]["LiveChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The check waits or runs. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveChannelCheck"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+        };
+    };
+    listLiveGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveGroupList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    createLiveGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveGroupCreate"];
+            };
+        };
+        responses: {
+            /** @description The new group. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveAdminGroup"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            422: components["responses"]["LiveGroupInvalid"];
+        };
+    };
+    updateLiveGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveGroupsUpdate"];
+            };
+        };
+        responses: {
+            /** @description How many groups changed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveChannelsUpdated"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description No id or more than 2000 (`validation_failed`, field `ids`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteLiveGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveGroupsDelete"];
+            };
+        };
+        responses: {
+            /** @description What was deleted, or with `dryRun` what would be. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveGroupsDeleted"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description No id or more than 2000 (`validation_failed`, field `ids`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setLiveGroupOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveGroupOrder"];
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description No id, an unknown id or one twice (`validation_failed`, field `groupIds`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteLiveGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
+                groupId: components["parameters"]["LiveGroupID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+        };
+    };
+    updateLiveGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
+                groupId: components["parameters"]["LiveGroupID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveGroupUpdate"];
+            };
+        };
+        responses: {
+            /** @description The changed group. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveAdminGroup"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            422: components["responses"]["LiveGroupInvalid"];
+        };
+    };
+    moveLiveGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
+                groupId: components["parameters"]["LiveGroupID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveGroupPosition"];
+            };
+        };
+        responses: {
+            /** @description Moved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            /** @description The place lies outside 1 to the number of groups (`validation_failed`, field `position`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listLiveGroupChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
+                groupId: components["parameters"]["LiveGroupID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channels of the group. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveAdminChannelList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+        };
+    };
+    placeLiveGroupChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
+                groupId: components["parameters"]["LiveGroupID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveGroupPlace"];
+            };
+        };
+        responses: {
+            /** @description Stored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description The group or `fromGroupId` is unknown (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `channelIds` is empty or too long (`validation_failed`, field `channelIds`), or
+             *     `beforeChannelId` is not in the group (`validation_failed`, field `beforeChannelId`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getLiveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    updateLiveSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /**
+             * @description A value is invalid (`validation_failed`): a number outside its range, an unknown `zapping`, a home network that is
+             *     no network in CIDR notation (`invalid_network`) or one that may never be local (`not_local`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listLiveEpg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The programme data. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveEpgOverview"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    searchLiveEpgChannels: {
+        parameters: {
+            query: {
+                q: string;
+                /** @description Only the channels of this programme source (`LiveSource.id` of the kind `guide`). */
+                sourceId?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channels found, the most similar first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveEpgChannelHits"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /**
+             * @description Validation failed (`validation_failed`; `q` `too_short` or `too_long`, `limit` or `sourceId`
+             *     `invalid_value`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    refreshLiveEpg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The load is started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    refreshLiveEpgSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Source id (`LiveSource.id`, contract 1.58.0). */
+                sourceId: components["parameters"]["LiveSourceID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The load is started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
+            /** @description The source is not a programme source (`validation_failed`, field `sourceId`, code `invalid_value`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getLiveUnderway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The strip. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveUnderway"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    getLiveStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The overview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveStatus"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    endLiveViewer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Viewer id (`LiveViewer.id`), valid while the viewer watches. */
+                viewerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            404: components["responses"]["LiveAdminNotFound"];
         };
     };
 }

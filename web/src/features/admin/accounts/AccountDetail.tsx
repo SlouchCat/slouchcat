@@ -9,6 +9,7 @@ import { manageProfilesQuery } from '../../profiles/queries';
 import type { LibraryOptions } from '../../shared/useLibraryOptions';
 import { AccessForm, type AccessDraft } from './AccessForm';
 import { OwnAccountForm, type OwnAccountDraft } from './OwnAccountForm';
+import { AdminLiveTvBlock } from './liveTv';
 import { AdminWishesBlock } from './wishes';
 import styles from './Accounts.module.css';
 
@@ -72,6 +73,7 @@ export function OwnAccountDetail({
         {...draft}
       />
       {account.role === 'admin' && <AdminWishesBlock account={account} />}
+      {account.role === 'admin' && <AdminLiveTvBlock account={account} />}
       <section
         ref={profiles}
         id={MY_PROFILES}
@@ -127,6 +129,7 @@ export function OtherAccountDetail({
       <>
         <Text tone="secondary">{t('admin.accounts.access.adminHint')}</Text>
         <AdminWishesBlock account={account} />
+        <AdminLiveTvBlock account={account} />
       </>
     );
   } else if (access && libraries.isReady) {

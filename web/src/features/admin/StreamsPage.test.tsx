@@ -117,6 +117,8 @@ const swissPop: RadioRelays['relays'][number] = {
 const tileOf = (profile: string) =>
   screen.getByRole('button', { name: `Stream von ${profile} beenden` }).closest('article')!;
 
+const noLive = { sources: [], viewers: [], warm: [], openGrants: 0, problems: [] };
+
 /** The list of tiles, in its section «Läuft gerade» (the admin sidebar has lists too). */
 const tiles = () => screen.getByRole('region', { name: 'Läuft gerade' });
 
@@ -137,6 +139,8 @@ describe('admin streams (W-6)', () => {
     'GET /admin/streams': () => json(list()),
     // The radio's listeners come from its relays (concept 16 stage 2, D-11); none by default.
     'GET /admin/radio/relays': () => json(relays([])),
+    // The TV viewers come from the overview of live TV (concept 31, 11.6); none by default.
+    'GET /admin/live/status': () => json(noLive),
     ...extra,
   });
 
@@ -308,6 +312,135 @@ describe('admin streams (W-6)', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { level: 1, name: 'Streams' })).toHaveFocus(),
     );
+  });
+
+  it('shows a TV viewer as a tile and ends it after the confirmation (concept 31, 11.6)', async () => {
+    let viewers = [
+      {
+        id: 7,
+        channelId: 11,
+        channelName: 'Eins',
+        profileName: 'Lena',
+        since: '2026-12-11T08:00:00Z',
+        form: 'compatible' as const,
+      },
+    ];
+    const { calls } = mockApi(
+      routes(() => [], {
+        'GET /admin/live/status': () => json({ ...noLive, viewers }),
+        'DELETE /admin/live/status/viewers/7': () => {
+          viewers = [];
+          return new Response(null, { status: 204 });
+        },
+      }),
+    );
+    renderApp('/admin/streams');
+    const user = userEvent.setup();
+    const stop = await screen.findByRole('button', { name: 'Fernsehen von Lena beenden' });
+    const tile = stop.closest('article')!;
+    expect(tile).toHaveTextContent('Eins');
+    expect(tile).toHaveTextContent('Fernsehen');
+    expect(tile).toHaveTextContent('Umgewandelt');
+    expect(tile).toHaveTextContent('Unbekanntes Gerät');
+    await user.click(stop);
+    const dialog = await screen.findByRole('alertdialog', { name: 'Fernsehen von Lena beenden?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Fernsehen beenden' }));
+    expect(await screen.findByText('Fernsehen von Lena beendet.')).toBeInTheDocument();
+    expect(
+      calls.some(
+        (call) => call.method === 'DELETE' && call.path === '/admin/live/status/viewers/7',
+      ),
+    ).toBe(true);
+  });
+
+  it('shows the channel logo and the programme now on a TV tile, neither without them', async () => {
+    mockApi(
+      routes(() => [], {
+        'GET /admin/live/status': () =>
+          json({
+            ...noLive,
+            viewers: [
+              {
+                id: 7,
+                channelId: 11,
+                channelName: 'Eins',
+                profileName: 'Lena',
+                since: '2026-12-11T08:00:00Z',
+                form: 'original',
+                paused: false,
+                behindSeconds: 0,
+                logoVersion: 'a b',
+                now: {
+                  title: 'Tagesschau',
+                  start: '2026-12-11T08:00:00Z',
+                  end: '2026-12-11T08:15:00Z',
+                },
+              },
+              {
+                id: 8,
+                channelId: 12,
+                channelName: 'Zwei',
+                profileName: 'Marco',
+                since: '2026-12-11T08:00:00Z',
+                form: 'original',
+                paused: false,
+                behindSeconds: 0,
+              },
+            ],
+          }),
+      }),
+    );
+    renderApp('/admin/streams');
+    const withBoth = (
+      await screen.findByRole('button', { name: 'Fernsehen von Lena beenden' })
+    ).closest('article')!;
+    // The logo comes through the administration's route, not the profile's.
+    const sources = [...withBoth.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+    expect(sources.length).toBeGreaterThan(0);
+    for (const src of sources) expect(src).toMatch(/\/admin\/live\/channels\/11\/logo\?v=a%20b$/);
+    expect(within(withBoth).getByText('Tagesschau')).toBeVisible();
+    expect(within(withBoth).getByText('Sendung')).toBeInTheDocument();
+
+    const without = screen
+      .getByRole('button', { name: 'Fernsehen von Marco beenden' })
+      .closest('article')!;
+    expect(without.querySelector('img')).toBeNull();
+    expect(without.querySelector('[data-initials]')).not.toBeNull(); // the placeholder stays
+    expect(within(without).queryByText('Sendung')).toBeNull();
+  });
+
+  it('says on a TV tile whether the viewer paused or how far behind live it plays', async () => {
+    const viewer = (id: number, profileName: string, paused: boolean, behindSeconds: number) => ({
+      id,
+      channelId: 11,
+      channelName: 'Eins',
+      profileName,
+      since: '2026-12-11T08:00:00Z',
+      form: 'hls',
+      paused,
+      behindSeconds,
+    });
+    mockApi(
+      routes(() => [], {
+        'GET /admin/live/status': () =>
+          json({
+            ...noLive,
+            viewers: [
+              viewer(7, 'Lena', true, 42),
+              viewer(8, 'Marco', false, 130),
+              viewer(9, 'Nina', false, 0),
+            ],
+          }),
+      }),
+    );
+    renderApp('/admin/streams');
+    const tile = async (profile: string) =>
+      (await screen.findByRole('button', { name: `Fernsehen von ${profile} beenden` })).closest(
+        'article',
+      )!;
+    expect(within(await tile('Lena')).getByText('Pausiert')).toBeInTheDocument();
+    expect(within(await tile('Marco')).getByText('3 Min. hinter Live')).toBeInTheDocument();
+    expect(within(await tile('Nina')).getByText('Live')).toBeInTheDocument();
   });
 
   it('shows the error when stopping fails and keeps the tile', async () => {

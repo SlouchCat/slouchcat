@@ -100,7 +100,15 @@ class RegistryTest {
         assertEquals(setOf("settings"), registry.badges.keys)
         assertTrue(registry.manageProfiles != null)
         // The players of stage 3 and 4 draw without rail and clock.
-        assertEquals(setOf(com.slouchcat.app.tv.browse.PlayerRoute::class, com.slouchcat.app.tv.browse.ListenRoute::class, com.slouchcat.app.tv.browse.RadioListenRoute::class), registry.fullScreen)
+        assertEquals(
+            setOf(
+                com.slouchcat.app.tv.browse.PlayerRoute::class,
+                com.slouchcat.app.tv.browse.ListenRoute::class,
+                com.slouchcat.app.tv.browse.RadioListenRoute::class,
+                com.slouchcat.app.tv.browse.LiveTvRoute::class,
+            ),
+            registry.fullScreen,
+        )
     }
 
     @Test
@@ -171,8 +179,9 @@ class RegistryTest {
     @Test
     fun stage4BringsTheSoundAndItsPlayers() {
         val registry = TvRegistry(features)
-        // The audio players draw without rail and clock; «Läuft gerade» draws above the pages.
-        assertEquals(1, registry.overlays.size)
+        // The audio players draw without rail and clock; «Läuft gerade» draws above the pages, and
+        // live TV (concept 31) reads there whether the profile may watch TV.
+        assertEquals(2, registry.overlays.size)
         // Podcasts and the radio count as media; the radio stands after every library, also without one.
         val libraries = listOf(LibraryNav(5, "Podcasts", LibraryKind.PODCASTS, emptyList(), 1))
         assertEquals(listOf("library-5", "radio"), registry.mediaEntries(libraries).map { it.key })

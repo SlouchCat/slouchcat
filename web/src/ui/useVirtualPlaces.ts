@@ -43,6 +43,11 @@ interface VirtualPlacesOptions {
   ready: (index: number) => boolean;
   /** Arrow keys between places (spatial navigation, a table's rows); Tab always. */
   arrows?: boolean;
+  /**
+   * Tab past the last control of a place goes on to the next place, also one not drawn (the
+   * default). Off for a list that is one stop in the Tab order (DataTable `rowKeys`): Tab leaves.
+   */
+  tabPlaces?: boolean;
 }
 
 /** A row to draw: its index and the room to leave above it for the rows that are not drawn. */
@@ -64,34 +69,61 @@ export interface VirtualPlaces {
   measure: (element: Element | null) => void;
   /**
    * Scrolls place `index` into view and focuses one of its controls once its entry is there: the
-   * first, the last, or the one at this position (the last of fewer).
+   * first, the last, or the one at this position (the last of fewer); in a table row the control
+   * in cell `column` when the row has one there.
    */
-  go: (index: number, control?: Control) => void;
+  go: (index: number, control?: Control, column?: number | null) => void;
 }
 
 /** A control of a place: the first, the last, or the one at this position among its controls. */
 export type Control = 'first' | 'last' | number;
 
 /** The controls of a place that take the focus. */
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"]';
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), [tabindex="0"], [data-row-tab="0"]';
 
-/** The height of the app's fixed header in px (the token), 0 without one. */
-function headerHeight(): number {
+/** The page's scroll padding at the top or the bottom in px (0 where it has none). */
+export function rootPadding(side: 'start' | 'end'): number {
+  const style = getComputedStyle(document.documentElement);
+  const value = Number.parseFloat(
+    side === 'start' ? style.scrollPaddingBlockStart : style.scrollPaddingBlockEnd,
+  );
+  return Number.isFinite(value) ? value : 0;
+}
+
+/**
+ * What covers the window in px, as the browser's own focus scroll takes it, so both stop a row at
+ * the same place: at the top the app's fixed header (the token) or the page's scroll padding
+ * there, the larger; at the bottom the page's scroll padding, which a bar stuck there sets while
+ * it shows (DraftBar, BulkDock, SaveBar); 0 without.
+ */
+export function windowCovers(): Cover {
   const probe = document.createElement('div');
   probe.style.cssText =
-    'position:absolute;visibility:hidden;pointer-events:none;height:var(--sc-size-header-height)';
+    'position:absolute;visibility:hidden;pointer-events:none;' +
+    'height:var(--sc-size-header-height, 0px)';
   document.body.append(probe);
-  const height = probe.getBoundingClientRect().height;
+  const header = probe.getBoundingClientRect().height;
   probe.remove();
-  return height;
+  return { top: Math.max(header, rootPadding('start')), bottom: rootPadding('end') };
 }
+
+export interface Cover {
+  top: number;
+  bottom: number;
+}
+
+const sameCover = (a: Cover, b: Cover) => a.top === b.top && a.bottom === b.bottom;
 
 interface Pending {
   index: number;
   control: Control;
   /** The column of a table row whose control takes the focus, if that row has one there. */
   column: number | null;
-  /** The element focused when the move began; another focus meanwhile cancels it. */
+  /**
+   * The element focused when the move began; another focus meanwhile cancels it, unless this
+   * element left the document and the focus fell to the page with it.
+   */
   from: Element | null;
 }
 
@@ -116,19 +148,22 @@ export function useVirtualPlaces({
   onRange,
   ready,
   arrows = false,
+  tabPlaces = true,
 }: VirtualPlacesOptions): VirtualPlaces {
   const rowCount = Math.ceil(count / Math.max(1, columns));
 
   // The list's top in the document: the window's scroll margin. It follows what stands above.
-  // The fixed header covers the top of the window: a row scrolled up into view stops below it.
+  // The fixed header covers the top of the window, a bar stuck to the bottom its bottom: a row
+  // scrolled into view stops between them.
   const [margin, setMargin] = useState(0);
-  const [header, setHeader] = useState(0);
+  const [cover, setCover] = useState<Cover>({ top: 0, bottom: 0 });
   useLayoutEffect(() => {
     const node = root.current;
     if (!node || !virtual) return;
     const update = () => {
       setMargin(Math.round(node.getBoundingClientRect().top + window.scrollY));
-      setHeader(headerHeight());
+      const next = windowCovers();
+      setCover((previous) => (sameCover(previous, next) ? previous : next));
     };
     update();
     if (typeof ResizeObserver === 'undefined') return;
@@ -150,11 +185,16 @@ export function useVirtualPlaces({
   const overscan = Math.max(1, Math.ceil(viewport() / Math.max(1, estimate)));
   const virtualizer = useWindowVirtualizer<Element>({
     count: virtual ? rowCount : 0,
+    // Off, it lets go of the rows it measured: a list that stops being virtual (a search narrows
+    // it) keeps the same rows drawn without `data-index`, and the library would still observe them
+    // and warn «Missing attribute name 'data-index={index}'» at each new size.
+    enabled: virtual,
     estimateSize: () => estimate,
     gap,
     overscan,
     scrollMargin: margin,
-    scrollPaddingStart: header,
+    scrollPaddingStart: cover.top,
+    scrollPaddingEnd: cover.bottom,
     rangeExtractor,
     // Rows measured while React commits: no synchronous re-render from inside it.
     useFlushSync: false,
@@ -240,7 +280,14 @@ export function useVirtualPlaces({
   const settle = () => {
     const move = pending.current;
     if (!move) return;
-    if (move.from !== null && document.activeElement !== move.from) {
+    // The row the move started in may leave the document on the way to a far place (End): the
+    // focus then falls to the page, which is no move of the reader's. Only then: a focus on the
+    // page while that control still stands (a click on blank space, a dialog closed whose
+    // trigger is gone) is the reader's and ends the move.
+    const active = document.activeElement;
+    const sourceLeft =
+      move.from !== null && !move.from.isConnected && (active === null || active === document.body);
+    if (move.from !== null && active !== move.from && !sourceLeft) {
       pending.current = null; // the reader went elsewhere meanwhile
       return;
     }
@@ -256,7 +303,21 @@ export function useVirtualPlaces({
     pending.current = { index, control, column, from: document.activeElement };
     const row = Math.floor(index / live.current.columns);
     focusedRow.current = row;
-    if (live.current.virtual) virtualizer.scrollToIndex(row, { align: 'auto' });
+    if (live.current.virtual) {
+      // A bar at the bottom may have come or grown since the last render: the cover as it is now,
+      // for this scroll and the renders after it.
+      const now = windowCovers();
+      const { scrollPaddingStart, scrollPaddingEnd } = virtualizer.options;
+      if (now.top !== scrollPaddingStart || now.bottom !== scrollPaddingEnd) {
+        virtualizer.setOptions({
+          ...virtualizer.options,
+          scrollPaddingStart: now.top,
+          scrollPaddingEnd: now.bottom,
+        });
+        setCover(now);
+      }
+      virtualizer.scrollToIndex(row, { align: 'auto' });
+    }
     settle();
   };
 
@@ -275,6 +336,7 @@ export function useVirtualPlaces({
       const index = Number(place.dataset.place);
       const { count: total, columns: perRow } = live.current;
       if (event.key === 'Tab') {
+        if (!tabPlaces) return;
         // Past the last control of a place, or before the first, onto a place that is not drawn
         // or still empty: that place comes into view and takes the focus. The list's end lets go.
         const list = controls(place);

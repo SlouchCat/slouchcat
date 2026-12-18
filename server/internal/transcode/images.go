@@ -139,6 +139,27 @@ func (r Runner) ScaleImage(ctx context.Context, inPath, inFormat string, outs []
 // station logos of the webradio, concept 16 section 6). The source comes from a station's site,
 // so ffmpeg reads it with the named demuxer inFormat (no probing) and only from a local file.
 func SquareImageArgs(inPath, inFormat string, outs []ImageOutput) ([]string, error) {
+	return boxImageArgs(inPath, inFormat, outs, func(ws string) string {
+		return "scale=" + ws + ":" + ws + ":force_original_aspect_ratio=decrease:flags=lanczos," +
+			"pad=" + ws + ":" + ws + ":(ow-iw)/2:(oh-ih)/2:color=0x00000000"
+	})
+}
+
+// FitImageArgs builds the ffmpeg argument list of FitImage: like SquareImageArgs, but without the
+// padding: the image keeps its own proportion and is scaled so that its longer side is the width
+// (the channel logos of live TV, concept 31 section 10.3). The shorter side is rounded and at
+// least 1 px, so an extreme proportion (1000:1) still gives a valid picture where
+// force_original_aspect_ratio would compute 0 px and ffmpeg would fail.
+func FitImageArgs(inPath, inFormat string, outs []ImageOutput) ([]string, error) {
+	return boxImageArgs(inPath, inFormat, outs, func(ws string) string {
+		return "scale=w='if(gte(iw,ih)," + ws + ",max(1,round(" + ws + "*iw/ih)))'" +
+			":h='if(gte(iw,ih),max(1,round(" + ws + "*ih/iw))," + ws + ")':flags=lanczos"
+	})
+}
+
+// boxImageArgs builds the argument list of SquareImageArgs and FitImageArgs; filter returns the
+// filters of one width (as a decimal string) before its split.
+func boxImageArgs(inPath, inFormat string, outs []ImageOutput, filter func(ws string) string) ([]string, error) {
 	if len(outs) == 0 {
 		return nil, errors.New("no image outputs")
 	}
@@ -162,10 +183,8 @@ func SquareImageArgs(inPath, inFormat string, outs []ImageOutput) ([]string, err
 		graph.WriteString("[s" + strconv.Itoa(wi) + "]")
 	}
 	for wi, w := range widths {
-		ws := strconv.Itoa(w)
 		idx := perWidth[w]
-		graph.WriteString(";[s" + strconv.Itoa(wi) + "]scale=" + ws + ":" + ws + ":force_original_aspect_ratio=decrease:flags=lanczos," +
-			"pad=" + ws + ":" + ws + ":(ow-iw)/2:(oh-ih)/2:color=0x00000000,split=" + strconv.Itoa(len(idx)))
+		graph.WriteString(";[s" + strconv.Itoa(wi) + "]" + filter(strconv.Itoa(w)) + ",split=" + strconv.Itoa(len(idx)))
 		for _, i := range idx {
 			graph.WriteString("[o" + strconv.Itoa(i) + "]")
 		}
@@ -189,6 +208,17 @@ func SquareImageArgs(inPath, inFormat string, outs []ImageOutput) ([]string, err
 // in a single ffmpeg run.
 func (r Runner) SquareImage(ctx context.Context, inPath, inFormat string, outs []ImageOutput) error {
 	args, err := SquareImageArgs(inPath, inFormat, outs)
+	if err != nil {
+		return err
+	}
+	_, err = r.runImageFFmpeg(ctx, args...)
+	return err
+}
+
+// FitImage writes every output of the image at inPath, read with the demuxer inFormat, fitted
+// into a square of its width in its own proportion (FitImageArgs), in a single ffmpeg run.
+func (r Runner) FitImage(ctx context.Context, inPath, inFormat string, outs []ImageOutput) error {
+	args, err := FitImageArgs(inPath, inFormat, outs)
 	if err != nil {
 		return err
 	}

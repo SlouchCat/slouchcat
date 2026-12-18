@@ -98,7 +98,7 @@ func (s *Service) UpdateAccount(ctx context.Context, session model.Session, upd 
 		}
 		session.Account.Email = email
 	}
-	revoked := int64(0)
+	var revoked []int64
 	if hash != "" {
 		if _, err := q.UpdateAccountPassword(ctx, appq.UpdateAccountPasswordParams{PasswordHash: hash, Now: now, ID: acc.ID}); err != nil {
 			return model.Session{}, fmt.Errorf("update password: %w", err)
@@ -125,7 +125,8 @@ func (s *Service) UpdateAccount(ctx context.Context, session model.Session, upd 
 		return model.Session{}, fmt.Errorf("commit: %w", err)
 	}
 	s.log.InfoContext(ctx, "account updated", "account_id", acc.ID, "email_changed", emailChanged,
-		"password_changed", hash != "", "sessions_revoked", revoked)
+		"password_changed", hash != "", "sessions_revoked", len(revoked))
+	s.revoked(ctx, revoked)
 	switch {
 	case emailChanged && upd.NewPassword != nil:
 		s.seen(ctx, acc.ID, email, *upd.NewPassword, PasswordMomentEmailChange)

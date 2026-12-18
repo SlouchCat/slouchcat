@@ -113,14 +113,15 @@ fun PlayerSheetHost(sheet: PlayerSheet, state: PlayerState, events: PlayerEvents
     }
 }
 
+/** The choices of a sheet as one group (the live TV sound tracks use them, too). */
 @Composable
-private fun Choices(content: @Composable () -> Unit) {
+internal fun Choices(content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().selectableGroup()) { content() }
 }
 
 /** `.li.bx-opt`: a radio row, the chosen one in the accent colour with a check mark. */
 @Composable
-private fun Choice(label: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
+internal fun Choice(label: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
     val c = SlouchcatTheme.colors
     Row(
         Modifier

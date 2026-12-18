@@ -490,3 +490,33 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   Push-Weiterleitung und die Meldung `device_linked` per E-Mail und per Push mit `pushed_to` (Stichtag
   21. November 2026, 12:00 UTC). Dann `store.Dump`. `TestFrozenStatesMigrate` prüft mit `frozenAndroidCoversTheStage`, dass jede
   dieser Datenarten nach den späteren Migrationen vorhanden ist.
+- `fernsehen-1.sql`: Stand nach Paket 1 von Konzept 31 «Fernsehen» (Migration 00101), für den Umbau von
+  `live_sources` und `live_channels` in 00102. Erzeugt am 11. Dezember 2026 aus `android.sql`: Stand
+  eingespielt, mit `store.Open` bis 00101 migriert, dann per SQL nur erfundene Daten: das Recht auch für das
+  Gastkonto und die Profile «Kind» und «Gast» (Konten von Eigentümer und Administratoren hat die Migration
+  schon eingeschaltet), eine Quelle «Eins» der Art `stream` auf `https://203.0.113.10/eins.ts` (TEST-NET-3,
+  mit einem Wegwerfschlüssel verschlüsselt, der Schlüssel liegt nicht im Stand) mit ihrem einen Sender und
+  Schauzeit zweier Profile in zwei Viertelstunden (Stichtag 11. Dezember 2026, 12:00 UTC). Dann
+  `store.Dump`. `TestFrozenStatesMigrate` prüft mit `frozenFernsehen1CoversTheStage`, dass Quelle, Sender
+  (mit Nummer 1), Schauzeit und Rechte nach den späteren Migrationen vorhanden sind.
+- `fernsehen-13.sql`: Stand nach Paket 13 von Konzept 31 «Fernsehen» (Migration 00107), für die Senderliste
+  der Quelle in 00108 (Konzept 20.3.3, ADR 0061). Erzeugt am 17. Dezember 2026 aus `fernsehen-1.sql`: Stand
+  eingespielt, mit `store.Open` bis 00107 migriert, dann per SQL nur erfundene Daten, so wie die Verwaltung
+  sie bis Paket 13 schrieb (wie bei `fernsehen-1.sql` per SQL statt über die Verwaltung): eine Liste «Anbieter Nord» (`tv-nord.example`) mit den Gruppen
+  «DE: Nachrichten» (umbenannt in «Nachrichten»), «Sport» (Gruppe von Hand gelöscht) und «Ausland» in
+  `disabled_groups` (zwei Sender ausgeschaltet hereingekommen, mit Nummer, einer davon DRM) und einem Sender
+  ohne Gruppe; darin ein Sender mit eigenem Namen, einer bereitgehalten, einer mit Zuordnung von Hand auf die
+  abgeleitete Programmquelle, ein Favorit, ein fehlender Sender. Dazu eine eigene Gruppe «Familie» mit der
+  einzelnen Adresse «Eins» aus `fernsehen-1.sql` und ein Xtream-Zugang «Login Süd» (`xtream-sued.example`,
+  erfundene Zugangsdaten) mit den Kategorien «Filme» und «Kinder» (ausgeblendet) und einem Favoriten.
+  Adressen und Zugangsdaten sind mit einem Wegwerfschlüssel verschlüsselt, der Schlüssel liegt nicht im
+  Stand (Stichtag 12. Dezember 2026, 12:00 UTC). Dann `store.Dump`. `TestFrozenFernsehen13Migrates` prüft,
+  dass nach 00108 jeder Sender mit Nummer, Gruppen, Platz, Ein/Aus, Bereithalten, Zuordnung und Favorit im
+  Angebot bleibt, jeder Sender einer Liste oder eines Zugangs genau einen Eintrag hat, alle Gruppen der
+  Quellen ausser «Ausland» gewählt sind und Ziel, Name zum Wiederanlegen und Herkunft der Gruppen stimmen.
+  Nachtrag vom 17. Dezember 2026 (Durchsicht der Pakete 14.1 bis 14.3), im selben Stand vor 00108 ergänzt: der
+  Gruppentitel «Doku» in beiden Quellen (Herkunft ist die kleinere Quelle), in der Liste dazu «DOKU» (Titel, die
+  sich nur in der Gross- und Kleinschreibung unterscheiden), der Name «Erwachsene» in `disabled_groups` ohne
+  Sender und eine Gruppe «Alt» mit `source_title`, aber ohne Sender (wird eine eigene Gruppe). Die drei neuen
+  Sender tragen die verschlüsselte Adresse eines Senders derselben Quelle, weil der Wegwerfschlüssel nicht mehr
+  da ist; die Migration entschlüsselt nichts.

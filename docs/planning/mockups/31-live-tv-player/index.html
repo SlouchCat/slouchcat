@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Live-Player wie Film-Player · Mockup-Vergleich Konzept 31</title>
+<link rel="stylesheet" href="css/tokens.css?v=1">
+<link rel="stylesheet" href="css/shell.css?v=1">
+<link rel="stylesheet" href="css/web.css?v=1">
+<link rel="stylesheet" href="css/phone.css?v=1">
+<link rel="stylesheet" href="css/tv.css?v=1">
+</head>
+<body>
+<header id="bar">
+  <div class="sh-title">
+    <span class="mk">Mockup</span>
+    <h1>Live-Player wie Film-Player</h1>
+    <p>Konzept 31 · derselbe Moment in vier Fassungen · Tippen aufs Bild blendet ein und aus</p>
+  </div>
+  <div id="controls"></div>
+</header>
+
+<main>
+  <section id="compare" aria-label="Vergleich"></section>
+
+  <section id="legend" class="sh-text" aria-live="polite"></section>
+
+  <section class="sh-text" id="questions">
+    <h2>Offene Fragen an Marco</h2>
+    <p class="sh-intro">Das Konzept beantwortet diese Punkte nicht. Je Frage steht meine Empfehlung.</p>
+    <ol class="sh-q">
+      <li>
+        <b>Welche Variante?</b> A (gleicher Rahmen wie der Film) oder B (heutige Anordnung, nur das Aussehen angeglichen); gleich auf allen drei Geräten oder je Gerät anders?
+        <span class="sh-rec">Empfehlung: A auf allen drei Geräten. Nur A erfüllt «überall gleich»: Wer vom Film kommt, findet Titel oben, Zeitleiste und Knöpfe unten am selben Ort. B macht es ähnlicher, aber nicht gleich.</span>
+      </li>
+      <li>
+        <b>Vollbild-Knopf im Browser.</b> Der Film hat ihn oben rechts, das Konzept für Live nicht. Im Mockup lässt er sich mit «Vollbild-Knopf in A» zeigen (gelb gestrichelt: neu).
+        <span class="sh-rec">Empfehlung: aufnehmen. Sonst bleibt oben rechts eine Lücke, und Vollbild geht heute nur über die Taste F11 des Browsers.</span>
+      </li>
+      <li>
+        <b>Verlauf hinter Live (A).</b> Soll die Leiste zeigen, wo das Bild steht und wo live ist (heller Abschnitt bis zu einem Strich), oder nur den Fortschritt der Sendung?
+        <span class="sh-rec">Empfehlung: zeigen, nicht ziehbar. Das macht «−4:12» sichtbar, ohne Spulen anzubieten.</span>
+      </li>
+      <li>
+        <b>Wo steht «Zu Live»?</b> In A steht es rechts über der Leiste, wo der Film «Intro überspringen» zeigt, und verschwindet mit der Einblendung.
+        <span class="sh-rec">Empfehlung: so lassen. Ein Knopf, der auch ohne Einblendung stehen bliebe, läge dauernd auf dem Bild.</span>
+      </li>
+      <li>
+        <b>Senderliste über dem Bild (Browser und Handy quer, A).</b> Soll der Rahmen beim Öffnen der Liste zurücktreten oder rechts daneben stehen bleiben?
+        <span class="sh-rec">Empfehlung: zurücktreten. Die Liste deckt sonst «Zurück» und den Sendernamen halb ab und hat ihr eigenes «Schliessen».</span>
+      </li>
+      <li>
+        <b>Pausenansicht des Films.</b> Nach 5 s Pause dunkelt der Film das Bild ab und zeigt links Titel und Beschreibung. Auch für Live, mit Sender und Sendung?
+        <span class="sh-rec">Empfehlung: vorerst nein. Bei Live bleibt die Einblendung während der Pause ohnehin stehen; eine zweite Pausenebene brächte Programmtexte, die nicht jeder Sender liefert.</span>
+      </li>
+      <li>
+        <b>«Danach» in A.</b> Browser: in der Zeile über dem Verlauf, links. Handy und Fernseher: unter dem Verlauf (am Fernseher dort, wo der Film seine Knöpfe hat). Passt das, oder soll «Danach» oben unter der laufenden Sendung stehen?
+        <span class="sh-rec">Empfehlung: unten lassen. Oben steht, was läuft; unten, wie lange noch und was folgt.</span>
+      </li>
+    </ol>
+  </section>
+
+  <section class="sh-text" id="notes">
+    <h2>Was nicht genau gezeichnet ist</h2>
+    <ul>
+      <li>Die Android-Apps haben eigene Symbole (SlouchcatIcon); hier stehen überall die Symbole der Web-App. «Qualität» und «Geschwindigkeit» am Handy sind nachgezeichnet.</li>
+      <li>Schrift: die Systemschrift des Rechners statt Roboto auf Android; Zeilenumbrüche können am Gerät leicht anders fallen.</li>
+      <li>Übergänge der Apps sind angenähert (Compose-Vorgaben, rund 220 bis 300 ms). Die Web-Werte stammen aus den Tokens (300 ms, 8 px).</li>
+      <li>Der Lautstärkeregler des Browsers erscheint erst bei Zeigen auf den Stumm-Knopf; gezeichnet ist nur der Knopf. Hover- und Fokuszustände sind nicht gezeichnet, ausser der Leiste des Fernsehers im Fokus (so erscheint sie beim Film).</li>
+      <li>Das Bild ist ein Standbild aus dem Bildsatz, nicht Fernsehen. Sender, Logos (gezeichnete Kürzel) und Programme sind erfunden.</li>
+      <li>«Tonspur» erscheint nur, wenn ein Sender mehr als eine Tonspur sendet; gezeichnet ist der Fall mit zwei.</li>
+      <li>Statusleiste und Navigationsleiste des Handys sind vereinfacht; im Querformat ohne Systemleisten.</li>
+    </ul>
+  </section>
+</main>
+
+<script src="js/core.js?v=1"></script>
+<script src="js/web.js?v=1"></script>
+<script src="js/phone.js?v=1"></script>
+<script src="js/tv.js?v=1"></script>
+<script src="js/app.js?v=1"></script>
+</body>
+</html>

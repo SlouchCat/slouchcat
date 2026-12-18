@@ -401,3 +401,83 @@ func TestSquareImagePads(t *testing.T) {
 		t.Fatalf("webp output: %v", err)
 	}
 }
+
+func TestFitImageArgs(t *testing.T) {
+	got, err := FitImageArgs("/c/in.png", "png_pipe", []ImageOutput{
+		{Path: "/c/a", Width: 256, Format: ImageWebP},
+		{Path: "/c/b", Width: 64, Format: ImagePNG},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	graph := got[slices.Index(got, "-filter_complex")+1]
+	want := "[0:v]format=rgba,split=2[s0][s1];" +
+		"[s0]scale=w='if(gte(iw,ih),256,max(1,round(256*iw/ih)))':h='if(gte(iw,ih),max(1,round(256*ih/iw)),256)':flags=lanczos,split=1[o0];" +
+		"[s1]scale=w='if(gte(iw,ih),64,max(1,round(64*iw/ih)))':h='if(gte(iw,ih),max(1,round(64*ih/iw)),64)':flags=lanczos,split=1[o1]"
+	if graph != want {
+		t.Fatalf("graph\n%s\nwant\n%s", graph, want)
+	}
+	if strings.Contains(graph, "pad") || strings.Contains(graph, "force_original_aspect_ratio") {
+		t.Fatalf("graph pads or may compute 0 px: %s", graph)
+	}
+	in := slices.Index(got, "-i")
+	if w := slices.Index(got, "-protocol_whitelist"); w < 0 || w > in || got[w+1] != "file" {
+		t.Fatalf("args without -protocol_whitelist file before the input: %v", got)
+	}
+	if f := slices.Index(got, "-f"); f < 0 || f > in || got[f+1] != "png_pipe" {
+		t.Fatalf("args without the input format before the input: %v", got)
+	}
+	if m := slices.Index(got, "-max_pixels"); m < 0 || m > in || got[m+1] != strconv.Itoa(MaxImagePixels) {
+		t.Fatalf("args without -max_pixels before the input: %v", got)
+	}
+	if _, err := FitImageArgs("/c/in.png", "png_pipe", nil); err == nil {
+		t.Fatal("no outputs accepted")
+	}
+	if _, err := FitImageArgs("/c/in.png", "", []ImageOutput{{Path: "/c/a", Width: 96, Format: ImagePNG}}); err == nil {
+		t.Fatal("no input format accepted")
+	}
+}
+
+// TestFitImageKeepsProportion runs ffmpeg: the longer side becomes the width, the picture keeps its
+// own proportion without transparent bands, a small source is enlarged like SquareImage does, and an
+// extreme proportion still gives a picture with a shorter side of at least 1 px.
+func TestFitImageKeepsProportion(t *testing.T) {
+	r := ffmpegRunner(t)
+	for _, c := range []struct{ w, h, wantW, wantH int }{
+		{200, 100, 256, 128}, // wide
+		{100, 200, 128, 256}, // tall
+		{300, 300, 256, 256}, // square
+		{32, 16, 256, 128},   // small: enlarged as by SquareImage
+		{2000, 2, 256, 1},    // 1000:1: rounds to 0, kept at 1 px
+		{2, 2000, 1, 256},    // 1:1000
+		{2000, 100, 256, 13}, // 20:1
+	} {
+		dir := t.TempDir()
+		in := filepath.Join(dir, "in.jpg")
+		writeJPEG(t, in, c.w, c.h, color.NRGBA{R: 255, A: 255})
+		outs := []ImageOutput{{Path: filepath.Join(dir, "fit.png"), Width: 256, Format: ImagePNG},
+			{Path: filepath.Join(dir, "fit.webp"), Width: 256, Format: ImageWebP}}
+		if err := r.FitImage(context.Background(), in, "jpeg_pipe", outs); err != nil {
+			t.Fatalf("%d×%d: %v", c.w, c.h, err)
+		}
+		f, err := os.Open(outs[0].Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		img, _, err := image.Decode(f)
+		_ = f.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b := img.Bounds(); b.Dx() != c.wantW || b.Dy() != c.wantH {
+			t.Fatalf("%d×%d: size %v, want %d×%d", c.w, c.h, b, c.wantW, c.wantH)
+		}
+		// No padding: the corners are the picture itself (opaque), not a transparent band.
+		if _, _, _, a := img.At(0, 0).RGBA(); a != 0xFFFF {
+			t.Fatalf("%d×%d: corner alpha %d, want opaque", c.w, c.h, a)
+		}
+		if st, err := os.Stat(outs[1].Path); err != nil || st.Size() == 0 {
+			t.Fatalf("%d×%d: webp output: %v", c.w, c.h, err)
+		}
+	}
+}

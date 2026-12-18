@@ -229,6 +229,7 @@ type Account struct {
 	LibraryIDs   []int64        // libraries of the account; empty when AllLibraries
 	Limits       PlaybackLimits // W-8 caps of the account (WatchLimitMinutes unused)
 	CanRequest   bool           // may request titles through Seerr: the cap of its profiles (concept 25)
+	LiveTV       bool           // may watch TV: the cap of its profiles (concept 31 section 14)
 }
 
 // Role values of Account.Role. The owner is not a third value: it is an administrator with
@@ -256,6 +257,7 @@ type Profile struct {
 	HasOfflinePin    bool // a separate offline PIN is set (AN-19)
 	IsPrimary        bool // the account's primary profile: manages profiles, cannot be deleted
 	CanRequest       bool // the request right of the profile; effective only with the account's (concept 25)
+	LiveTV           bool // the TV switch of the profile; effective only with the account's (concept 31 section 14)
 	// Limits are the profile's own W-8/K-5 limits (zero = none); Effective applies the account's caps.
 	Limits    PlaybackLimits
 	Effective PlaybackLimits
@@ -366,6 +368,7 @@ type ProfileInput struct {
 	PIN              *string         // create only
 	Limits           *PlaybackLimits // replaces all limits at once; nil keeps them
 	CanRequest       *bool           // the request right (concept 25); never above the account's
+	LiveTV           *bool           // the TV switch (concept 31 section 14); never above the account's, no age rule
 	// The playback preferences (concept 13); each nil field keeps its value (update) or takes the
 	// column default (create).
 	AudioLanguages    *[]string
@@ -380,7 +383,8 @@ type AccountAccessUpdate struct {
 	AllLibraries *bool
 	LibraryIDs   *[]int64
 	Limits       *PlaybackLimits // replaces the three W-8 caps at once; nil keeps them
-	CanRequest   *bool           // the request right (concept 25); the only field an administrator account takes
+	CanRequest   *bool           // the request right (concept 25); an administrator account takes it and LiveTV only
+	LiveTV       *bool           // the TV right (concept 31 section 14); no age rule
 }
 
 // InvitationRequest creates an invitation link.
@@ -390,6 +394,7 @@ type InvitationRequest struct {
 	AllLibraries bool
 	LibraryIDs   []int64
 	CanRequest   *bool                // nil: the setting «Neue Konten dürfen anfordern» (concept 25)
+	LiveTV       *bool                // nil: off, guest accounts do not watch TV by default (concept 31 section 14)
 	WishLimit    *InvitationWishLimit // nil: the default limit
 }
 
@@ -415,6 +420,7 @@ type Invitation struct {
 	UsedByEmail  string
 	Token        string
 	CanRequest   bool
+	LiveTV       bool // the TV right the new account starts with (concept 31 section 14)
 	WishLimit    InvitationWishLimit
 }
 

@@ -1,0 +1,231 @@
+/* The live TV administration (concept 31, 11.6): the tabs, their tables and the source dialog. */
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-section-gap);
+}
+
+/* The kind of a source and its origin below it. */
+.kindCell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+}
+
+/* The state chip and, while disturbed, the problem class beside it. */
+.state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2);
+}
+
+.problem {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.origin {
+  font-family: var(--sc-font-family-mono);
+  font-size: var(--sc-font-size-xs);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sc-space-2);
+}
+
+/* «oder» and the file buttons under the address. */
+.fileRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2);
+}
+
+/* Under 600 px «Datei wählen …», «Datei entfernen» and the login switch are touch targets of
+   44 px (as the row actions of «Quellen»). */
+@media (width < 600px) {
+  .fileRow > button {
+    min-height: var(--sc-size-control-height);
+  }
+}
+
+/* The count, the selection and the actions for the selected channels above the table. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-3) var(--sc-space-6);
+}
+
+/* A channel's name and its mark on one line (the rows of a virtual table are measured). */
+.nameCell {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+  min-width: 0;
+}
+
+.clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A network proposal (8.4): framed and tinted like a warning callout, because granting opens the
+   home network; what it opens reads in the primary text colour, the reasons in the secondary. */
+.proposal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-4);
+  border: var(--sc-notice-warning-border, var(--sc-notice-border, 0));
+  border-radius: var(--sc-radius-lg);
+  background-color: var(--sc-notice-warning-background, var(--sc-color-surface-1));
+}
+
+.proposalTitle {
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.opens {
+  color: var(--sc-color-text-primary);
+  font-weight: var(--sc-font-weight-medium);
+}
+
+.targets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An address, a port and a path: mono, in full, never cut. */
+.target {
+  color: var(--sc-color-text-primary);
+  font-family: var(--sc-font-family-mono);
+  font-size: var(--sc-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.details[hidden] {
+  display: none;
+}
+
+/* Names that belong to one line of .details, nested under its bullet. */
+.detailNames {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  margin-block: var(--sc-space-1) 0;
+  padding-inline-start: var(--sc-space-5);
+}
+
+/* The notices of the sources that wait for a decision or name a network fault. */
+.notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+/* The sentence above the proposals; it takes the focus, so it shows the focus outline only when
+   the keyboard put it there. */
+.intro {
+  color: var(--sc-color-text-primary);
+}
+
+.intro:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* The target in the table of grants: on one line, so a narrow table scrolls instead of breaking
+   an address into single characters. */
+.targetCell {
+  color: var(--sc-color-text-primary);
+  font-family: var(--sc-font-family-mono);
+  font-size: var(--sc-font-size-sm);
+  white-space: nowrap;
+}
+
+/* «Nur im Heimnetz» with its help sentence below the switch. */
+.switchField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+}
+
+/* The least width of the wide tables (K12-9 sets 48rem): their columns of a fixed width add up to
+   nearly that, so beside the sidebar of a tablet the name column would get no room and break
+   letter by letter. With a larger least width the table scrolls in its frame instead. */
+.sourcesTable {
+  display: contents;
+
+  --sc-table-fixed-min-width: 60rem;
+}
+
+.groupsTable {
+  display: contents;
+
+  /* The fixed columns take 54.5rem; the name keeps at least 12rem, and below that the table
+     scrolls sideways instead of cutting every name to an ellipsis (QA N10 at 768 px). */
+  --sc-table-fixed-min-width: 66.5rem;
+}
+
+/* «Sender ordnen» (package 12): the help, a refusal and the two columns. */
+.tool {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+}
+
+/* Two columns side by side; narrower than two least widths they stand one above the other. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--sc-space-6);
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  min-width: 0;
+}
+
+/* A channel's number in a column, the names aligned behind it. */
+.number {
+  flex: none;
+  min-width: 3ch;
+  color: var(--sc-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}

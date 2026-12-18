@@ -1,0 +1,45 @@
+/* The facts before channels leave the offer (RemovalFacts): one box per kind of fact. */
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+}
+
+.fact[data-tone='danger'] {
+  border-color: var(--sc-color-state-danger);
+}
+
+.fact[data-tone='ok'] {
+  border-color: var(--sc-color-state-success);
+}
+
+.title {
+  margin: 0;
+  color: var(--sc-color-text-primary);
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.text {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+}

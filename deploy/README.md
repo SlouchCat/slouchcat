@@ -9,10 +9,11 @@ Slouchcat läuft als ein Container (Plan 3.7, ADR 0001 "Auslieferung"). Dieser O
 | `compose.yaml` | Standardbetrieb ohne GPU |
 | `compose.nvidia.yaml`, `compose.intel.yaml`, `compose.amd.yaml` | GPU-Overrides |
 | `compose.podcasts.yaml` | Freiwillig: legt nur den Podcast-Ordner schreibbar über `/media` (`PODCAST_DIR`, `PODCAST_TARGET`), damit der Server neue Folgen speichern kann (Konzept 19 Teil A, ADR 0029) |
+| `compose.multicast.yaml` | Freiwillig: der Multicast-Begleiter von Fernsehen im Netz des Rechners, nur für Multicast-Quellen (Konzept 31, Abschnitt 8.2, ADR 0059); siehe «Multicast-Begleiter» |
 | `.env.example` | Vorlage für `.env` (Medienordner, Benutzer, Render-Gruppe, Zeitzone); am Release als `env.example` |
 | `licenses/FFMPEG-NOTICE.md` | GPL-Hinweis und schriftliches Quellcode-Angebot für ffmpeg, landet in `/licenses` |
 | `scripts/measure-healthy.sh` | Misst Zeit bis `healthy` und Leerlauf-RSS (DoD M0) |
-| `Taskfile.yml` | `task deploy:build`, `deploy:build:arm64`, `deploy:build:multi`, `deploy:binfmt`, `deploy:up`, `deploy:down`, `deploy:config` (prüft auch `compose.podcasts.yaml` und `demo/compose.yaml`), `deploy:healthy-time`, `deploy:healthy-time:arm64` |
+| `Taskfile.yml` | `task deploy:build`, `deploy:build:arm64`, `deploy:build:multi`, `deploy:binfmt`, `deploy:up`, `deploy:down`, `deploy:config` (prüft auch `compose.podcasts.yaml`, `compose.multicast.yaml` und `demo/compose.yaml`), `deploy:healthy-time`, `deploy:healthy-time:arm64` |
 | `demo/` | Vorführserver für Googles Prüfung der Android-Apps mit offenen Filmen der Blender Foundation (`demo/README.md`, Konzept 27 F-10) |
 
 ## Image bauen
@@ -131,7 +132,7 @@ curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/Cadd
 ```
 
 Die übrigen Compose-Dateien (`compose.nvidia.yaml`, `compose.intel.yaml`, `compose.amd.yaml`,
-`compose.podcasts.yaml`, `compose.https-only.yaml`, `compose.updater.yaml`) liegen unter derselben
+`compose.podcasts.yaml`, `compose.multicast.yaml`, `compose.https-only.yaml`, `compose.updater.yaml`) liegen unter derselben
 Adresse. Die heruntergeladene `.env` trägt schon die Fassung des Releases in `SLOUCHCAT_VERSION`. Die Fassung ist bewusst festgenagelt: eine
 Aktualisierung ist ein eigener Schritt (`SLOUCHCAT_VERSION` in `.env` ändern, dann
 `docker compose pull && docker compose up -d`), die Update-Prüfung sagt nur, dass es eine gibt.
@@ -151,9 +152,37 @@ nur, wenn ein Release neuer ist als die eingebaute Version.
 | `/media` | `${MEDIA_DIR:-/srv/media}` | Medien, nur lesend (`:ro`); darf auf SMB/NFS liegen |
 | `${PODCAST_TARGET}` | `${PODCAST_DIR}` | Nur mit `compose.podcasts.yaml`: der Podcast-Ordner schreibbar, genau unter dem Pfad, unter dem er in Slouchcat eingetragen ist; er muss unter `/media` schon bestehen (`docs/INSTALLATION.md`, «Podcast-Folgen speichern») |
 | `/run/slouchcat/radio` | tmpfs (RAM, 564 MB) | Puffer des Webradios (Konzept 16); ohne tmpfs spielt Radio nur live, und die Verwaltung warnt |
+| `/cache/live-pause` | in `./cache` | Pause-Speicher von Fernsehen (Konzept 31, Abschnitt 12, ADR 0060), nur solange eine Pause läuft: je Pause ein Ordner `p-…`, Ende der Pause und Start des Servers löschen ihn. Anderer Ort über `SLOUCHCAT_LIVE_PAUSE_DIR`; als RAM das auskommentierte tmpfs `/run/slouchcat/live-pause` aus `compose.yaml`, übernommen in `compose.override.yaml` (siehe «Pause-Speicher von Fernsehen») |
+| `/run/slouchcat-multicast` | `./multicast` | Nur mit `compose.multicast.yaml`: der Unix-Socket des Multicast-Begleiters (`multicast.sock`), bei Server und Begleiter eingehängt; Eigentümer `PUID:PGID` |
 
 Der Container läuft als `${PUID:-1000}:${PGID:-1000}`; `./config` und `./cache` müssen diesem Benutzer
 gehören (`sudo chown -R 1000:1000 config cache`, falls Docker sie als root angelegt hat).
+
+### Pause-Speicher von Fernsehen
+
+Pausiert ein Gerät beim Fernsehen, schreibt der Server den Sender ab dieser Stelle in den Ordner aus
+`SLOUCHCAT_LIVE_PAUSE_DIR` (Vorgabe `/cache/live-pause`, Konzept 31, Abschnitt 12, ADR 0060). Ohne Pause
+liest und schreibt er dort nichts. Der Ordner hat die Rechte `0700`, je Pause einen Unterordner
+`p-<16 Zufallshex>` mit Dateien `0600`; die Namen sind Zähler. Beim Start löscht der Server nur Einträge `p-*`,
+nichts anderes in einem eigenen Ordner.
+
+- **Platzbedarf:** je Pause die Datenrate des Senders mal die Dauer, bei 8 Mbit/s rund 60 MB je Minute und rund
+  1,8 GB für 30 Minuten (gerechnet, nicht gemessen). Höchstdauer je Pause (Vorgabe 30 min, 0 = aus) und Budget
+  aller Pausen (Vorgabe 10 GiB) stehen in der Verwaltung unter Fernsehen → Einstellungen. Der Server lässt im
+  Dateisystem des Ordners immer 2 GiB frei; darunter lehnt er neue Pausen ab, und laufende halten an («voll»).
+- **Eigener Ordner:** in `compose.override.yaml` einhängen (z. B. `/srv/slouchcat-pause:/live-pause`), in `.env`
+  `SLOUCHCAT_LIVE_PAUSE_DIR=/live-pause` setzen, Eigentümer `PUID:PGID`. Eine lokale Platte; ein langsamer Ordner
+  macht die Pause früh «voll».
+- **tmpfs:** das auskommentierte Beispiel aus `compose.yaml`
+  (`/run/slouchcat/live-pause:size=4g,mode=0700,uid=${PUID:-1000},gid=${PGID:-1000}`) in `compose.override.yaml`
+  unter `tmpfs:` eintragen und `SLOUCHCAT_LIVE_PAUSE_DIR=/run/slouchcat/live-pause` setzen. Grösse =
+  gleichzeitige Pausen mal Platz je Pause plus 2 GiB; `size=4g` reicht damit für etwa eine HD-Pause von 30 min.
+- **«Nicht brauchbar»:** Besteht der Ordner die Prüfung beim Start oder vor einer Pause nicht, zeigt die
+  Verwaltung beim Pause-Speicher diesen Zustand, und jede Pause antwortet 409 `live_pause_unavailable` mit
+  `reason: unusable`. Den Grund nennt nur das Protokoll, Zeile `live pause store unusable`, Feld `problem`:
+  `relative`, `config`, `library`, `create`, `writable` oder `shared`. `shared` heisst: Gruppe oder andere
+  dürfen im Ordner schreiben; der Server ändert die Rechte eines bestehenden Ordners nicht, er lehnt ihn ab
+  (`chmod 0700` oder `0750`). Ordner oder Variable richten, Container neu starten.
 
 ### Medien auf SMB-Freigaben (CIFS)
 
@@ -183,10 +212,13 @@ betroffen (gemessen: 48 s bis zur Sichtbarkeit, `docs/perf/M1a.md` 1a).
 | `SLOUCHCAT_CONFIG_DIR` | `/config` | Konfigurations- und Datenbankordner |
 | `SLOUCHCAT_CACHE_DIR` | `/cache` | Cache-Ordner |
 | `SLOUCHCAT_RADIO_DIR` | `/run/slouchcat/radio` | Puffer des Webradios, ein tmpfs |
+| `SLOUCHCAT_LIVE_PAUSE_DIR` | `/cache/live-pause` (`<SLOUCHCAT_CACHE_DIR>/live-pause`) | Ordner des Pause-Speichers von Fernsehen (Flag `-live-pause-dir`). Absolut, nicht `/`, nicht gleich, in oder über `/config` oder einer Bibliothek, beschreibbar; sonst lehnt der Server jede Pause ab, und Fernsehen läuft ohne Pause. Die Verwaltung zeigt den Ordner nur an. Siehe «Pause-Speicher von Fernsehen» |
 | `SLOUCHCAT_LOG_FORMAT` | `json` | `json` oder `text` |
 | `SLOUCHCAT_LOG_LEVEL` | `info` | Log-Stufe |
 | `SLOUCHCAT_HW` | leer | Grafikchip fürs Umwandeln: `auto`, `nvenc`, `qsv`, `vaapi` oder `software`. Leer = die Wahl aus dem Einrichtungsassistenten oder der Verwaltung (Integrationen › Server), sonst `auto`. Ein Wert hier hat Vorrang |
-| `SLOUCHCAT_TRUSTED_PROXIES` | leer | Welche Proxys `X-Forwarded-For` setzen dürfen: leer = niemand, `private` = RFC-1918-Netze, Loopback und `fc00::/7`, sonst eine kommagetrennte CIDR-Liste. Siehe «HTTPS mit Caddy» |
+| `SLOUCHCAT_TRUSTED_PROXIES` | leer | Welche Proxys `X-Forwarded-For` setzen dürfen: leer = niemand, `private` = RFC-1918-Netze, Loopback und `fc00::/7`, sonst eine kommagetrennte CIDR-Liste. Siehe «HTTPS mit Caddy». Fernsehen «Nur im Heimnetz» entscheidet mit derselben Liste, wo ein Gerät ist (siehe «Eigener Reverse-Proxy»): Ein eingetragener Proxy muss `X-Forwarded-For` setzen, sonst gilt jedes Gerät dahinter als ausser Haus. Wer «Nur im Heimnetz» nutzt und Geräte des Heimnetzes direkt auf den Port des Servers lässt, trägt die genaue Adresse des Proxys ein (z. B. `192.168.1.10/32`), nicht `private` |
+| `SLOUCHCAT_MULTICAST_SOCKET` | `/run/slouchcat-multicast/multicast.sock` | Unix-Socket des Multicast-Begleiters, ein absoluter Pfad, sonst kein Start; lesen Server und Begleiter. Die mitgelieferten Compose-Dateien reichen die Variable nicht durch, es gilt dort immer der Standard |
+| `SLOUCHCAT_MULTICAST_INTERFACES` | leer | Nur beim Begleiter (`compose.multicast.yaml`): Schnittstellen, auf denen er Gruppen beitreten darf, kommagetrennt (`eth0,eth0.20`). Leer = die Schnittstelle mit der Standardroute. Eine Schnittstelle, die es nicht gibt, oder keine Standardroute verhindert seinen Start |
 | `SLOUCHCAT_DEPLOY_DIR`, `SLOUCHCAT_UPDATER_VERSION` | (nur Compose, `.env`) | Absoluter Host-Pfad von `deploy/` und Tag des Updater-Images; nur mit `compose.updater.yaml`, siehe «Updater-Begleiter» |
 | `SLOUCHCAT_DOMAIN`, `ACME_EMAIL` | (nur Compose, `.env`) | Host-Name und ACME-Adresse für das Profil `https`; sie lesen Caddy, nicht der Server |
 | `SLOUCHCAT_TMDB_API_KEY` | leer | TMDB-Lesetoken; übersteuert den im Assistenten gespeicherten Schlüssel |
@@ -205,7 +237,7 @@ betroffen (gemessen: 48 s bis zur Sichtbarkeit, `docs/perf/M1a.md` 1a).
 | `SLOUCHCAT_UPDATE_MANIFEST_URL` | Release-Manifest auf GitHub | Quelle der Update-Prüfung (M8); ein anderer Wert gilt nur mit `--dev` (Tests mit Mock) |
 | `SLOUCHCAT_UPDATER_URL` | leer | Adresse des Updater-Begleiters im internen Docker-Netz, z. B. `http://slouchcat-updater:8099` (optional, Konzept 15, ADR 0024); setzt `compose.updater.yaml`. Leer: kein Begleiter, die Karte «Server» zeigt die Schritte für das Update von Hand |
 | `SLOUCHCAT_UPDATE_CHANNEL` | leer | Nur für Testinstanzen (Konzept 29, ADR 0056): leer oder `stable` = Release «latest», `candidate` = Kandidat vor der Freigabe. Lesen Server und Updater-Begleiter; ein anderer Wert verhindert den Start, im Begleiter auch zusammen mit `SLOUCHCAT_UPDATE_MANIFEST_URL` |
-| `SLOUCHCAT_SANDBOX` | leer | Nur für Testinstanzen (Konzept 29, ADR 0057): `on` = «Testbetrieb», nichts nach aussen (E-Mail, Push, Telegram), keine Änderung in Seerr, Radarr, Sonarr, keine Podcast-Downloads, kein Löschen von Dateien der Bibliothek. Nur `on`, `off` oder leer, sonst kein Start; mit `config/sandbox-required` startet der Server nur mit `on` |
+| `SLOUCHCAT_SANDBOX` | leer | Nur für Testinstanzen (Konzept 29, ADR 0057): `on` = «Testbetrieb», nichts nach aussen (E-Mail, Push, Telegram), keine Änderung in Seerr, Radarr, Sonarr, keine Podcast-Downloads, kein Löschen von Dateien der Bibliothek. Fernsehen läuft wie produktiv (Entscheid vom 14. Dezember 2026): Ein Empfang belegt beim Anbieter einen Platz des Haushalts. Nur `on`, `off` oder leer, sonst kein Start; mit `config/sandbox-required` startet der Server nur mit `on` |
 | `SLOUCHCAT_INSTANCE_NAME` | leer | Nur für Testinstanzen (Konzept 29): höchstens 20 Zeichen, als Marke in der Kopfzeile und vor dem Seitentitel |
 | `SLOUCHCAT_TEST_UPDATER_DIR` | leer (`/run/slouchcat-updater`) | Anderer geteilter Ordner des Updaters (`token`, `state.json`, `server.json`); gilt nur mit `--dev` (Tests), sonst Warnung im Log |
 | `SLOUCHCAT_TELEGRAM_BASE_URL` | leer | Basis-URL eines Telegram-Mocks; gilt nur mit `--dev` (Tests) |
@@ -384,6 +416,64 @@ Manifest der Update-Prüfung; nur `https`, auch bei Weiterleitungen, höchstens 
 ändern), `SLOUCHCAT_LOG_FORMAT` (`json` oder `text`).
 `task deploy:build:updater` baut das Image lokal, `task deploy:config` prüft die Override-Datei mit.
 
+## Multicast-Begleiter (`compose.multicast.yaml`, freiwillig)
+
+Nur für Multicast-Quellen von Fernsehen (`udp://[quelle@]gruppe:port`, `rtp://…`; Konzept 31,
+Abschnitte 8.2 und 8.3, ADR 0059). HTTP-, HLS-, Xtream- und M3U-Quellen brauchen ihn nicht. Der Weg für
+Betreiber, mit den Schritten an Router, Bridge und `rp_filter`, steht in `docs/INSTALLATION.md`,
+«Fernsehen über Multicast».
+
+**Warum getrennt.** Ein Container im Bridge-Netz von Docker empfängt kein Multicast von aussen. Der
+Server bleibt im Bridge-Netz; der Begleiter (`slouchcat multicast`, dasselbe Image) läuft im Netz des
+Rechners, tritt auf Anfrage einer Gruppe bei und reicht den offenen UDP-Socket über einen Unix-Socket
+weiter (`SCM_RIGHTS`). Der Server liest den Socket selbst; durch den Begleiter fliesst kein Paket, und
+er führt keinen Zustand.
+
+**Einrichten** (aus `deploy/`):
+
+```bash
+mkdir multicast && sudo chown 1000:1000 multicast   # PUID:PGID aus .env
+docker compose -f compose.yaml [-f …] -f compose.multicast.yaml up -d
+```
+
+oder `compose.multicast.yaml` hinten an `COMPOSE_FILE` in `.env`. Die Datei gibt dem Dienst `slouchcat`
+den Ordner `./multicast` unter `/run/slouchcat-multicast` und `depends_on: multicast`; am Server ändert
+sich sonst nichts.
+
+**Was die Datei dem Begleiter gibt und nimmt:**
+
+| | |
+|---|---|
+| Netz | `network_mode: host`; kein veröffentlichter Port, er öffnet auch selbst keinen |
+| Benutzer | `${PUID:-1000}:${PGID:-1000}`, nicht root |
+| Rechte | `cap_drop: [ALL]`, `no-new-privileges:true`, `read_only: true`; nicht privilegiert |
+| Dateien | nur `./multicast` unter `/run/slouchcat-multicast`; nicht `./config`, nicht `./cache`, keine Medien |
+| Umgebung | nur `TZ` und `SLOUCHCAT_MULTICAST_INTERFACES`; kein Schlüssel des Servers |
+| Healthcheck | aus (`healthcheck: disable: true`): Der Healthcheck des Images fragt den HTTP-Port des Servers, den der Begleiter nicht hat |
+
+**Was der Begleiter selbst prüft** (`server/internal/live/companion`), unabhängig vom Server:
+
+- Der Socket `multicast.sock` hat die Rechte `0600`; ein alter Socket wird beim Start ersetzt. Eine
+  Verbindung wird nur angenommen, wenn das Gegenüber dieselbe Benutzernummer hat (`SO_PEERCRED`).
+- Je Verbindung eine Anfrage als JSON-Zeile (`join` mit Gruppe, Quelle, Port, Schnittstelle;
+  `interfaces`), die Antwort eine JSON-Zeile, bei `join` mit dem Socket.
+- Nur Multicast-Gruppen, nie `224.0.0.0/24`, `239.255.255.250` und die link- und
+  schnittstellenlokalen IPv6-Bereiche (`ff02::/16`, `ff01::/16`); nur Ports ab 1024; eine feste Quelle
+  nur als gewöhnliche Adresse derselben Familie; nur Schnittstellen aus `SLOUCHCAT_MULTICAST_INTERFACES`
+  (ohne Angabe die mit der Standardroute); höchstens 60 Beitritte je Minute.
+- Er sendet nie Daten und kennt keine Zugangsdaten. Auf `interfaces` nennt er seine Schnittstellen mit
+  ihren globalen IPv6-Präfixen; der Server zählt Adressen darin zum Heimnetz.
+
+Welche Gruppen der Server anfragt, bestimmen die Freigaben je Quelle in der Verwaltung (Gruppe, Port,
+Schnittstelle). Läuft kein Begleiter am Socket, melden Multicast-Quellen das Problem
+`companion_missing` («Multicast-Begleiter fehlt»); `GET /api/v1/admin/live/multicast` nennt den Zustand
+und die Schnittstellen.
+
+**Update.** Der Updater-Begleiter zieht und startet nur den Dienst `slouchcat` neu (`--no-deps`). Der
+Multicast-Begleiter läuft danach mit der alten Fassung weiter, bis du `docker compose up -d` aufrufst.
+
+`task deploy:config` prüft `compose.yaml` zusammen mit `compose.multicast.yaml`.
+
 ## HTTPS mit Caddy (Compose-Profil `https`)
 
 Das Profil `https` startet zusätzlich zum Server einen Caddy (`caddy:2.10`), der TLS beendet und an
@@ -503,9 +593,9 @@ diese Anforderungen:
 |---|---|
 | `X-Forwarded-Proto: https` weiterreichen | Der Server setzt das Sitzungs-Cookie nur dann mit `Secure`, wenn die Anfrage über HTTPS kam; ohne den Header bekommt der Browser ein unsicheres Cookie |
 | `X-Forwarded-For` setzen (am besten überschreiben, nicht anhängen) und `SLOUCHCAT_TRUSTED_PROXIES` auf die Adresse des Proxys setzen | Sonst sieht der Server nur die Proxy-Adresse als Client. Eine Adresse oder ein Netz als CIDR (`172.18.0.0/16`), im privaten Netz `private`. Nie `0.0.0.0/0` eintragen: dann kann jeder Aufrufer seine Adresse fälschen |
-| Keine Pufferung von Antworten für `/api/v1/items/*/stream` und `/api/v1/playback/*` | Range-Anfragen (Spulen) und lange HLS-Antworten sollen sofort durchlaufen; Pufferung füllt die Platte des Proxys und verzögert den Start |
-| Anfragekörper mindestens 1 MB erlauben | nginx begrenzt standardmässig auf 1 MB (`client_max_body_size`) |
-| Lese- und Leerlauf-Timeouts mindestens 60 s | Segmentantworten warten auf den Transcoder; nginx `proxy_read_timeout` steht auf 60 s |
+| Keine Pufferung von Antworten für `/api/v1/items/*/stream`, `/api/v1/playback/*` und `/api/v1/live/*` | Range-Anfragen (Spulen) und lange HLS-Antworten sollen sofort durchlaufen; Pufferung füllt die Platte des Proxys und verzögert den Start. Ein Sender (`/api/v1/live/channels/<id>/stream`) ist eine Antwort ohne Ende; der Server setzt dort `X-Accel-Buffering: no` und schickt in Pausen der Quelle jede Sekunde ein Füllpaket |
+| Anfragekörper mindestens 1 MB erlauben, 51 MiB für Senderlisten als Datei | nginx begrenzt standardmässig auf 1 MB (`client_max_body_size`). Eine M3U-Liste von Fernsehen darf 50 MiB gross sein, dazu 1 MiB Formularrahmen (`/api/v1/admin/live/sources/file`) |
+| Lese- und Leerlauf-Timeouts mindestens 60 s | Segmentantworten warten auf den Transcoder; nginx `proxy_read_timeout` steht auf 60 s. Ein Sender liefert spätestens jede Sekunde Daten, solange er läuft |
 | HTTP/2 und HTTP/3 zum Browser sind in Ordnung | Zum Server genügt HTTP/1.1 |
 | Kein WebSocket nötig | Der Server nutzt keine WebSockets |
 | Keine zusätzliche Kompression nötig | Der Server komprimiert selbst, was sich lohnt; Bilder und Video sind bereits komprimiert |
@@ -523,7 +613,7 @@ server {
     server_name media.example.org;
     # ssl_certificate / ssl_certificate_key ...
 
-    client_max_body_size 10m;
+    client_max_body_size 51m;   # Senderlisten von Fernsehen als Datei
 
     location / {
         proxy_pass http://192.168.1.50:8096;
@@ -536,7 +626,7 @@ server {
         proxy_send_timeout 300s;
     }
 
-    location ~ ^/api/v1/(items/[^/]+/stream|playback/) {
+    location ~ ^/api/v1/(items/[^/]+/stream|playback/|live/) {
         proxy_pass http://192.168.1.50:8096;
         proxy_http_version 1.1;
         proxy_buffering off;
@@ -553,6 +643,24 @@ server {
 
 `$remote_addr` statt `$proxy_add_x_forwarded_for`: ein Aufrufer kann sonst eigene Einträge vorne anhängen.
 Steht vor nginx noch ein weiterer Proxy, gehört dessen Adresse in `SLOUCHCAT_TRUSTED_PROXIES`.
+
+### Nginx Proxy Manager
+
+Ein Proxy Host mit Schema `http`, der Adresse des Docker-Hosts und Port `8096`; «Cache Assets» aus.
+Nginx Proxy Manager setzt `X-Forwarded-For` und `X-Forwarded-Proto` selbst. Im Reiter «Advanced»
+kommen die Zeilen für lange Antworten und grosse Senderlisten dazu; sie gelten für den ganzen Host:
+
+```nginx
+proxy_buffering off;
+proxy_request_buffering off;
+client_max_body_size 51m;
+proxy_read_timeout 300s;
+proxy_send_timeout 300s;
+```
+
+Auf dem Slouchcat-Host `SLOUCHCAT_TRUSTED_PROXIES` auf die Adresse von Nginx Proxy Manager setzen
+(z. B. `192.168.1.10/32`). Hängt dieser `X-Forwarded-For` an, statt ihn zu überschreiben, schadet das
+nicht: Der Server nimmt den letzten Eintrag, der nicht selbst ein eingetragener Proxy ist.
 
 ### Traefik
 
@@ -613,6 +721,53 @@ media.example.org {
 Caddy setzt `X-Forwarded-For` und `X-Forwarded-Proto` selbst und hat standardmässig weder Körpergrenze
 noch Lese-Timeout. Auf dem Slouchcat-Host `SLOUCHCAT_TRUSTED_PROXIES` auf die Adresse dieses Caddy setzen
 (z. B. `192.168.1.10/32` oder `private`).
+
+### Fernsehen: «Nur im Heimnetz» und fremde Proxys
+
+Der Schalter «Nur im Heimnetz» einer Quelle (Konzept 31, Abschnitt 8.6; ab Werk an bei Multicast,
+sonst aus) entscheidet nach der Adresse des Geräts. Der Server bestimmt sie wie bei der Anmeldung: der
+Absender, oder hinter einem Proxy aus `SLOUCHCAT_TRUSTED_PROXIES` der letzte Eintrag in
+`X-Forwarded-For`, der nicht selbst ein eingetragener Proxy ist. Im Heimnetz ist, wer in den Netzen
+des Heimnetzes aus den Einstellungen von Fernsehen liegt (ohne Eintrag: `10.0.0.0/8`, `172.16.0.0/12`,
+`192.168.0.0/16`, `169.254.0.0/16`, `fc00::/7`, `fe80::/10`; ein Eintrag ersetzt diese Liste) oder in
+einem globalen IPv6-Präfix, das der Multicast-Begleiter meldet. Ausser Haus gibt es die Sender dieser
+Quellen nicht (Liste ohne sie, Abruf 404).
+
+- **Ohne eigene Liste: Loopback und die Netze des Servers zählen nicht.** Ohne Eintrag in den
+  Einstellungen gilt ein Gerät auf Loopback (`127.0.0.0/8`, `::1`) oder in einem Netz der eigenen
+  Schnittstellen des Servers (etwa dem Docker-Netz `172.18.0.0/16`) als ausser Haus. Dort sieht der
+  Server oft nicht das Gerät, sondern ein Gateway, das jeden Client weiterreicht: docker-proxy bei
+  IPv6-Clients an einem Docker-Netz ohne IPv6, rootless Docker, Podman und Docker Desktop. Wer «Nur im
+  Heimnetz» nutzt und den Server so betreibt oder im Netz des Hosts (`network_mode: host`) laufen lässt,
+  trägt die Netze seines Heimnetzes in den Einstellungen von Fernsehen ein (z. B. `192.168.1.0/24`);
+  dann entscheidet allein diese Liste. Ein eingetragener Proxy im Docker-Netz ist davon nicht betroffen:
+  Hinter ihm zählt die Adresse aus `X-Forwarded-For`.
+
+- **Ein Proxy, der nicht eingetragen ist:** Trägt eine Anfrage `X-Forwarded-For` oder `Forwarded`
+  und kommt nicht von einer Adresse aus `SLOUCHCAT_TRUSTED_PROXIES`, gilt das Gerät als ausser Haus.
+  Die Übersicht von Fernsehen meldet dann das Problem `untrusted_proxy`, bis eine Stunde nach der
+  letzten solchen Anfrage, ohne Adresse und ohne Kopfzeile. Die Verwaltung zeigt es als «Anfragen
+  über einen nicht eingetragenen Proxy».
+- **Ein eingetragener Proxy ohne Angabe des Geräts:** Ein Proxy aus `SLOUCHCAT_TRUSTED_PROXIES` muss
+  `X-Forwarded-For` setzen. Fehlt die Kopfzeile, kennt der Server das Gerät nicht (seine eigene
+  Adresse sagt nichts darüber, `Forwarded` allein liest der Server nicht), und jedes Gerät dahinter
+  gilt als ausser Haus. Die Übersicht meldet dann das Problem `proxy_names_no_device`, ebenso bis eine
+  Stunde nach der letzten solchen Anfrage und ohne Adresse und Kopfzeile; die Verwaltung zeigt es als
+  «Anfragen von einem eingetragenen Proxy ohne Angabe des Geräts». Die zweite Ursache ist eine zu
+  weite Liste: Mit `SLOUCHCAT_TRUSTED_PROXIES=private` ist jedes Gerät des Heimnetzes ein
+  eingetragener Proxy, und wer direkt auf den Port des Servers geht, schickt kein `X-Forwarded-For`
+  und gilt als ausser Haus. Wer «Nur im Heimnetz» nutzt und Geräte direkt auf den Port lässt, trägt
+  deshalb die genaue Adresse des Proxys ein (z. B. `192.168.1.10/32`), nicht `private`.
+- **Cloudflare und ähnliche Dienste** (Risiko R-10 des Konzepts): Mit dem Proxy von Cloudflare (orange
+  Wolke) geht jeder Fernsehstrom durch Cloudflare, und die Bedingungen der Tarife ohne Enterprise
+  schliessen Video über das normale CDN aus. Die Entscheidung liegt beim Betreiber. Slouchcat baut kein
+  VPN und ändert kein Netz. Wege ausserhalb von Slouchcat: ein Name ohne zwischengeschalteten Proxy
+  («DNS only») oder ein eigener Tunnel.
+- **Zu Hause über den öffentlichen Namen:** Kommen die Geräte zu Hause über einen fremden Proxy, sieht
+  der Server die öffentliche Adresse des Anschlusses, und sie gelten als ausser Haus. Ein lokaler
+  Namenseintrag im DNS des Heimnetzes (der öffentliche Name zeigt auf die LAN-Adresse des eigenen
+  Reverse Proxys) behebt das und hält ihren Strom vom fremden Dienst fern; mit Unbound etwa
+  `local-data: "media.example.org. IN A 192.168.1.10"`.
 
 ### Prüfen
 

@@ -29,12 +29,17 @@ func (s *server) UpdateAccountAccess(ctx context.Context, req gen.UpdateAccountA
 	b := deref(req.Body)
 	upd := model.AccountAccessUpdate{
 		MaxRating: ratingPtr(b.MaxRating), AllLibraries: b.AllLibraries, LibraryIDs: b.LibraryIds,
-		Limits: fromPlaybackLimits(b.Limits), CanRequest: b.CanRequest,
+		Limits: fromPlaybackLimits(b.Limits), CanRequest: b.CanRequest, LiveTV: b.LiveTv,
 	}
 	err = svc.UpdateAccountAccess(ctx, req.Id, upd)
 	s.forgetDashboardCounts()
 	if err != nil {
 		return s.problem(ctx, err), nil
+	}
+	// A withdrawn TV right ends the account's TV streams at once (concept 31 section 14). It only
+	// touches the live service's memory and comes first, so a failed recheck cannot skip it.
+	if s.opts.Live != nil && b.LiveTv != nil && !*b.LiveTv {
+		s.opts.Live.EndAccount(ctx, req.Id)
 	}
 	// A lowered ceiling or a withdrawn library hides titles at once, so a running direct stream
 	// that it covers has to end (ADR 0005).
@@ -53,13 +58,17 @@ func (s *server) DeleteAccount(ctx context.Context, req gen.DeleteAccountRequest
 		return nil, err
 	}
 	var end func(context.Context, int64) error
-	if s.opts.Playback != nil || s.opts.Radio != nil {
-		// Playback and the radio's listen sessions (concept 16, 3.7) end before the account goes.
+	if s.opts.Playback != nil || s.opts.Radio != nil || s.opts.Live != nil {
+		// Playback, the radio's listen sessions (concept 16, 3.7) and the TV streams (concept 31
+		// section 14) end before the account goes.
 		end = func(ctx context.Context, accountID int64) error {
 			if s.opts.Playback != nil {
 				if err := s.opts.Playback.EndAccount(ctx, accountID); err != nil {
 					return err
 				}
+			}
+			if s.opts.Live != nil {
+				s.opts.Live.EndAccount(ctx, accountID)
 			}
 			if s.opts.Radio != nil {
 				return s.opts.Radio.EndAccount(ctx, accountID)

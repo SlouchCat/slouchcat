@@ -32,17 +32,23 @@ func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.Ac
 	}
 	now := s.now().UnixMilli()
 	if acc.Role == model.RoleAdmin {
-		// An administrator has no access limits; only the request right (block «Wünsche»).
-		if in.MaxRating != nil || in.AllLibraries != nil || in.LibraryIDs != nil || in.Limits != nil || in.CanRequest == nil {
+		// An administrator has no access limits; only the request right (block «Wünsche») and the TV
+		// right (concept 31 section 14).
+		if in.MaxRating != nil || in.AllLibraries != nil || in.LibraryIDs != nil || in.Limits != nil || (in.CanRequest == nil && in.LiveTV == nil) {
 			return model.ErrAdminLimitsFixed
 		}
-		if _, err := q.SetAccountCanRequest(ctx, appq.SetAccountCanRequestParams{CanRequest: boolInt(*in.CanRequest), Now: now, ID: acc.ID}); err != nil {
-			return fmt.Errorf("set request right: %w", err)
+		if in.CanRequest != nil {
+			if _, err := q.SetAccountCanRequest(ctx, appq.SetAccountCanRequestParams{CanRequest: boolInt(*in.CanRequest), Now: now, ID: acc.ID}); err != nil {
+				return fmt.Errorf("set request right: %w", err)
+			}
+		}
+		if err := setAccountLiveTV(ctx, q, acc.ID, in.LiveTV, now); err != nil {
+			return err
 		}
 		if err := tx.Commit(); err != nil {
 			return fmt.Errorf("commit: %w", err)
 		}
-		if boolInt(*in.CanRequest) != acc.CanRequest {
+		if in.CanRequest != nil && boolInt(*in.CanRequest) != acc.CanRequest {
 			s.rightChanged(ctx, acc.ID)
 		}
 		return nil
@@ -126,11 +132,26 @@ func (s *Service) UpdateAccountAccess(ctx context.Context, id int64, in model.Ac
 		}
 		after = boolInt(*canRequest)
 	}
+	if err := setAccountLiveTV(ctx, q, acc.ID, in.LiveTV, now); err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
 	if after != acc.CanRequest {
 		s.rightChanged(ctx, acc.ID)
+	}
+	return nil
+}
+
+// setAccountLiveTV writes the TV right of an account when on is set (concept 31 section 14). Unlike
+// the request right it does not follow the rating: no age rule, no trigger.
+func setAccountLiveTV(ctx context.Context, q *appq.Queries, accountID int64, on *bool, now int64) error {
+	if on == nil {
+		return nil
+	}
+	if _, err := q.SetAccountLiveTV(ctx, appq.SetAccountLiveTVParams{LiveTv: boolInt(*on), Now: now, ID: accountID}); err != nil {
+		return fmt.Errorf("set TV right: %w", err)
 	}
 	return nil
 }

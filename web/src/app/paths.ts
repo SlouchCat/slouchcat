@@ -1,5 +1,29 @@
 import type { HomeListKey } from '@slouchcat/api-client';
 
+/**
+ * The group «Favoriten» of the TV channel list (concept 31, 11.5, K31-F-52): `?favorites=1` in
+ * the address, never a group name (a list may name a group «Favoriten» itself).
+ */
+export const TV_FAVORITES: unique symbol = Symbol('favorites');
+/**
+ * A group of the TV channel list: a group's id (`LiveGroup.id`, concept 31 package 10),
+ * «Favoriten», or undefined for «Alle».
+ */
+export type TvGroup = number | typeof TV_FAVORITES | undefined;
+
+/** The search of `/tv` and `/tv/$channelId` for a group (the router's `tvSearch`). */
+export const tvGroupSearch = (group: TvGroup): { group?: number; favorites?: 1 } =>
+  group === undefined ? {} : group === TV_FAVORITES ? { favorites: 1 } : { group };
+
+/** The group of a search of `/tv` or `/tv/$channelId`. */
+export const tvGroupOf = (search: { group?: number; favorites?: 1 }): TvGroup =>
+  search.favorites === 1 ? TV_FAVORITES : search.group;
+
+const tvQuery = (group: TvGroup): string[] =>
+  group === undefined ? [] : [group === TV_FAVORITES ? 'favorites=1' : `group=${group}`];
+const tvHref = (path: string, parts: string[]) =>
+  parts.length === 0 ? path : `${path}?${parts.join('&')}`;
+
 // Route paths as plain strings for links (AppLink hands them to the router).
 export const paths = {
   home: '/',
@@ -55,6 +79,21 @@ export const paths = {
   adminPodcast: (id: string) => `/admin/podcasts/${encodeURIComponent(id)}`,
   /** Webradio in the administration (concept 16, 11): catalog, relays, stations, settings. */
   adminRadio: '/admin/radio',
+  /** Live TV in the administration (concept 31 package 1): the TV sources. */
+  adminTv: '/admin/tv',
+  /** The tab «Quellen» of live TV in the administration. */
+  adminTvSources: '/admin/tv?tab=quellen',
+  /**
+   * The channel list of one TV source (concept 31 package 14, 20.3.8); `q` starts it with the
+   * channel search across all groups, `isNew` with the filter «Neu».
+   */
+  adminTvSource: (sourceId: number, start: { q?: string; isNew?: boolean } = {}) => {
+    const query = [
+      ...(start.q ? [`q=${encodeURIComponent(start.q)}`] : []),
+      ...(start.isNew ? ['new=true'] : []),
+    ].join('&');
+    return `/admin/tv/sources/${sourceId}${query ? `?${query}` : ''}`;
+  },
   /** Discover and curation (M7). */
   search: '/search',
   watchlist: '/watchlist',
@@ -62,6 +101,12 @@ export const paths = {
   watched: '/watched',
   /** Webradio (concept 16): the station catalog with filters, search and favourites. */
   radio: '/radio',
+  /** «Fernsehen» (concept 31, 11.5): the channel list; `group` the group shown. */
+  tv: (group?: TvGroup) => tvHref('/tv', tvQuery(group)),
+  /** The programme guide as the view of «Fernsehen»; `group` the group shown (11.5). */
+  tvGuide: (group?: TvGroup) => tvHref('/tv', [...tvQuery(group), 'view=guide']),
+  /** A channel in full screen; `group` is the ring of up and down (11.5). */
+  tvChannel: (channelId: number, group?: TvGroup) => tvHref(`/tv/${channelId}`, tvQuery(group)),
   /** A library with every title the active profile may see (concept 08). */
   library: (id: number) => `/libraries/${id}`,
   /** An audiobook series of a library with its volumes (concept 19 D4.3). */

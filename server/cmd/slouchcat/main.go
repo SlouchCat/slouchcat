@@ -24,6 +24,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -40,6 +41,11 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/integrations"
 	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/library"
+	"github.com/slouchcat/slouchcat/server/internal/live"
+	"github.com/slouchcat/slouchcat/server/internal/live/companion"
+	"github.com/slouchcat/slouchcat/server/internal/live/compat"
+	"github.com/slouchcat/slouchcat/server/internal/live/pause"
+	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/logging"
 	"github.com/slouchcat/slouchcat/server/internal/metadata"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -51,6 +57,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/seerr"
 	"github.com/slouchcat/slouchcat/server/internal/store"
+	"github.com/slouchcat/slouchcat/server/internal/store/appq"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
 	"github.com/slouchcat/slouchcat/server/internal/updater"
 	"github.com/slouchcat/slouchcat/server/internal/visibility"
@@ -60,6 +67,9 @@ import (
 
 // The radio service implements the API's webradio (package radio must not import api).
 var _ api.RadioService = (*radio.Service)(nil)
+
+// The live TV service implements the API's live TV (concept 31; package live must not import api).
+var _ api.LiveService = (*live.Service)(nil)
 
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
@@ -90,6 +100,9 @@ func run(args []string) int {
 	if cmd == "scanbench" {
 		return scanbench(args) // own flags, temporary database
 	}
+	if cmd == "multicast" {
+		return multicast(args) // the multicast companion of live TV, own environment (concept 31 section 8.2)
+	}
 	cfg, err := config.Load(args, os.Getenv)
 	if errors.Is(err, flag.ErrHelp) {
 		fmt.Fprintln(os.Stderr, "usage: slouchcat [serve|healthcheck] [flags]")
@@ -109,7 +122,7 @@ func run(args []string) int {
 	case "watchbench":
 		return watchbench(args)
 	default:
-		fmt.Fprintf(os.Stderr, "slouchcat: unknown command %q (want serve, healthcheck or dump)\n", cmd)
+		fmt.Fprintf(os.Stderr, "slouchcat: unknown command %q (want serve, healthcheck, dump or multicast)\n", cmd)
 		return 2
 	}
 }
@@ -274,7 +287,9 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		stop()
 	}
 
-	for _, dir := range []string{cfg.ConfigDir, cfg.CacheDir} {
+	// <cache>/live holds the empty working folders of the live TV conversions (K31-S-11).
+	liveWork := filepath.Join(cfg.CacheDir, "live")
+	for _, dir := range []string{cfg.ConfigDir, cfg.CacheDir, liveWork} {
 		if err := os.MkdirAll(dir, 0o750); err != nil {
 			return fmt.Errorf("create directory: %w", err)
 		}
@@ -508,6 +523,61 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			return langs[0]
 		}))
 	playbackSvc.OnProfileEnd(radioSvc.EndProfile)
+	// Live TV (concept 31): MPEG-TS sources passed through, received only while someone watches.
+	// Its streams count toward the stream limits of playback and its time toward the daily watch
+	// time. Start only loads the catalog and runs the bookkeeping: without a viewer no reception,
+	// no process (K31-N-09); its jobs are the scheduled sync of lists and logins. Stop runs before the database closes (it writes the
+	// credited watch time) and after the HTTP server's shutdown (deferred, so in reverse order).
+	// The pause over the server (concept 31 package 11, D10, D11): the folder only from the
+	// environment, checked against /config and every library root at start and before every pause.
+	// An unusable folder leaves live TV without pause; the store is closed after the service.
+	libraryRoots := func(ctx context.Context) ([]string, error) {
+		rows, err := appq.New(db.Read).ListAllLibraryRoots(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("library roots: %w", err)
+		}
+		roots := make([]string, 0, len(rows))
+		for _, r := range rows {
+			roots = append(roots, r.Path)
+		}
+		return roots, nil
+	}
+	startRoots, err := libraryRoots(ctx)
+	if err != nil {
+		return err
+	}
+	pauseStore := pause.Open(pause.Config{Dir: cfg.LivePauseDir, ConfigDir: cfg.ConfigDir, Budget: 10 << 30, Log: log}, startRoots)
+	defer func() { _ = pauseStore.Close() }()
+	liveSvc := live.New(db, keyring, log, live.WithWatch(playbackSvc), live.WithPauseStore(pauseStore, libraryRoots),
+		// Live TV runs in sandbox mode as in production (decision of 14 December 2026, ADR 0057).
+		live.WithUserAgent("Slouchcat/"+version),
+		live.WithMulticast(companion.NewClient(cfg.MulticastSocket)),
+		// Programme downloads are spooled below the cache (13.2).
+		live.WithCacheDir(cfg.CacheDir),
+		// The programme load and the logo job run through the queue; logos are encoded anew (10.3).
+		live.WithQueue(queue), live.WithLogoRecoder(runner),
+		// «Nur im Heimnetz» (8.6): the device address after the trusted proxies.
+		live.WithTrustedProxies(cfg.TrustedProxies),
+		// The form «Kompatibel» (5.5): one ffmpeg per channel and variant, only on pipes, in an
+		// empty folder. The variant with the picture encoded anew (package 9) runs on the detected
+		// backend, and only when that backend has its H.264 encoder.
+		live.WithCompat(func(ctx context.Context, in transcode.LiveCompatInput) (compat.Process, error) {
+			in.Caps = caps
+			p, err := runner.StartLiveCompat(ctx, in, liveWork, log)
+			if err != nil {
+				return nil, err
+			}
+			return p, nil
+		}),
+		live.WithPictureConversion(transcode.LiveCanEncode(caps)),
+		// HLS sources in fMP4 (5.3): ffmpeg only repacks, on pipes, in an empty folder.
+		live.WithRepack(func(ctx context.Context) (source.RepackProcess, error) {
+			p, err := runner.StartLiveRepack(ctx, liveWork, log)
+			if err != nil {
+				return nil, err
+			}
+			return p, nil
+		}))
 	libSvc.RegisterTypes(registry)
 	metaSvc.RegisterTypes(registry)
 	adminSvc.RegisterTypes(registry)
@@ -515,6 +585,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	notifySvc.RegisterTypes(registry)
 	radioSvc.RegisterTypes(registry)
 	wishSvc.RegisterTypes(registry)
+	liveSvc.RegisterTypes(registry)
 	if err := scheduler.Start(ctx); err != nil {
 		return fmt.Errorf("start job scheduler: %w", err)
 	}
@@ -522,6 +593,20 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	if err := radioSvc.Start(ctx); err != nil {
 		return fmt.Errorf("start radio: %w", err)
 	}
+	playbackSvc.OnExtraStreams(liveSvc.ActiveStreams)
+	// A session revoked outside the handlers that end streams (password change, demotion, a new
+	// app sign-in on the device, a forgotten device) ends its TV fetches at once (concept 31, 14).
+	endLive := func(ctx context.Context, ids []int64) {
+		for _, id := range ids {
+			liveSvc.EndSession(ctx, id)
+		}
+	}
+	authSvc.WithSessionsRevoked(endLive)
+	adminSvc.WithSessionsRevoked(endLive)
+	if err := liveSvc.Start(ctx); err != nil {
+		return fmt.Errorf("start live tv: %w", err)
+	}
+	defer liveSvc.Stop()
 	poolCounts := poolWorkers(cfg.Workers)
 	adminSvc.WithJobControl(registry, scheduler, poolCounts)
 
@@ -628,6 +713,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			Offline:  offlineSvc,
 			Notify:   notifySvc,
 			Radio:    radioSvc,
+			Live:     liveSvc,
 			Wishes:   wishSvc,
 
 			Integrations: integrationSvc,
@@ -636,6 +722,11 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		IdleTimeout:       2 * time.Minute,
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 	}
+	// A TV response never ends by itself: without this, Shutdown would wait its whole timeout for
+	// them and the deferred Stop (which writes the credited watch time) might never run before the
+	// container is killed. Shutdown runs Stop at its start, which ends every fetch; the deferred Stop
+	// stays for the error paths. Stop is idempotent and safe to call twice and concurrently.
+	srv.RegisterOnShutdown(liveSvc.Stop)
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
 	log.Info("listening", "addr", ln.Addr().String(), "startup_ms", time.Since(started).Milliseconds())

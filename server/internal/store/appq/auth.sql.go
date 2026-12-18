@@ -56,7 +56,7 @@ func (q *Queries) DeleteSetting(ctx context.Context, key string) error {
 }
 
 const getAccount = `-- name: GetAccount :one
-SELECT id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request FROM accounts WHERE id = ?1
+SELECT id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, live_tv FROM accounts WHERE id = ?1
 `
 
 func (q *Queries) GetAccount(ctx context.Context, id int64) (Account, error) {
@@ -78,12 +78,13 @@ func (q *Queries) GetAccount(ctx context.Context, id int64) (Account, error) {
 		&i.MaxHeight,
 		&i.MaxStreams,
 		&i.CanRequest,
+		&i.LiveTv,
 	)
 	return i, err
 }
 
 const getAccountByEmail = `-- name: GetAccountByEmail :one
-SELECT id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request FROM accounts WHERE email = ?1
+SELECT id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, live_tv FROM accounts WHERE email = ?1
 `
 
 func (q *Queries) GetAccountByEmail(ctx context.Context, email string) (Account, error) {
@@ -105,12 +106,13 @@ func (q *Queries) GetAccountByEmail(ctx context.Context, email string) (Account,
 		&i.MaxHeight,
 		&i.MaxStreams,
 		&i.CanRequest,
+		&i.LiveTv,
 	)
 	return i, err
 }
 
 const getDefaultProfile = `-- name: GetDefaultProfile :one
-SELECT id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request FROM profiles WHERE account_id = ?1 ORDER BY is_default DESC, id LIMIT 1
+SELECT id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request, live_tv FROM profiles WHERE account_id = ?1 ORDER BY is_default DESC, id LIMIT 1
 `
 
 func (q *Queries) GetDefaultProfile(ctx context.Context, accountID int64) (Profile, error) {
@@ -140,12 +142,13 @@ func (q *Queries) GetDefaultProfile(ctx context.Context, accountID int64) (Profi
 		&i.SubtitleMode,
 		&i.SubtitleLanguages,
 		&i.CanRequest,
+		&i.LiveTv,
 	)
 	return i, err
 }
 
 const getProfile = `-- name: GetProfile :one
-SELECT id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request FROM profiles WHERE id = ?1
+SELECT id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request, live_tv FROM profiles WHERE id = ?1
 `
 
 func (q *Queries) GetProfile(ctx context.Context, id int64) (Profile, error) {
@@ -175,6 +178,7 @@ func (q *Queries) GetProfile(ctx context.Context, id int64) (Profile, error) {
 		&i.SubtitleMode,
 		&i.SubtitleLanguages,
 		&i.CanRequest,
+		&i.LiveTv,
 	)
 	return i, err
 }
@@ -219,9 +223,9 @@ func (q *Queries) GetSetting(ctx context.Context, key string) (string, error) {
 }
 
 const insertAccount = `-- name: InsertAccount :one
-INSERT INTO accounts (email, password_hash, role, is_owner, can_request, created_at, updated_at)
-VALUES (?1, ?2, ?3, ?4, 1, ?5, ?5)
-RETURNING id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request
+INSERT INTO accounts (email, password_hash, role, is_owner, can_request, live_tv, created_at, updated_at)
+VALUES (?1, ?2, ?3, ?4, 1, CAST(?3 = 'admin' AS INTEGER), ?5, ?5)
+RETURNING id, email, password_hash, role, is_owner, created_at, updated_at, max_rating, all_libraries, invited_by, last_seen_at, max_bitrate_kbps, max_height, max_streams, can_request, live_tv
 `
 
 type InsertAccountParams struct {
@@ -235,7 +239,7 @@ type InsertAccountParams struct {
 // The setup wizard's account is the owner; every other account comes from an invitation and is
 // inserted by InsertInvitedAccount, which writes its role as a literal (ADR 0014).
 // The account starts at 18 and may request titles (question 36, ADR 0045: every account without an
-// age limit).
+// age limit). An administrator may watch TV (concept 31 section 14).
 func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (Account, error) {
 	row := q.db.QueryRowContext(ctx, insertAccount,
 		arg.Email,
@@ -261,18 +265,19 @@ func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (A
 		&i.MaxHeight,
 		&i.MaxStreams,
 		&i.CanRequest,
+		&i.LiveTv,
 	)
 	return i, err
 }
 
 const insertProfile = `-- name: InsertProfile :one
-INSERT INTO profiles (account_id, name, max_rating, language, accent, all_libraries, is_default, can_request, pin_hash,
+INSERT INTO profiles (account_id, name, max_rating, language, accent, all_libraries, is_default, can_request, live_tv, pin_hash,
                       max_bitrate_kbps, max_height, max_streams, watch_limit_minutes,
                       audio_languages, subtitle_mode, subtitle_languages, created_at, updated_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, CAST(?3 >= 18 AS INTEGER), ?8,
-        ?9, ?10, ?11, ?12,
-        ?13, ?14, ?15, ?16, ?16)
-RETURNING id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, CAST(?3 >= 18 AS INTEGER), ?8, ?9,
+        ?10, ?11, ?12, ?13,
+        ?14, ?15, ?16, ?17, ?17)
+RETURNING id, account_id, name, image, max_rating, language, accent, all_libraries, is_default, created_at, updated_at, pin_hash, max_bitrate_kbps, max_height, max_streams, watch_limit_minutes, pin_salt, offline_pin, metadata_language, audio_languages, subtitle_mode, subtitle_languages, can_request, live_tv
 `
 
 type InsertProfileParams struct {
@@ -283,6 +288,7 @@ type InsertProfileParams struct {
 	Accent            sql.NullString
 	AllLibraries      int64
 	IsDefault         int64
+	LiveTv            int64
 	PinHash           sql.NullString
 	MaxBitrateKbps    sql.NullInt64
 	MaxHeight         sql.NullInt64
@@ -295,7 +301,9 @@ type InsertProfileParams struct {
 }
 
 // A profile without an age limit may request titles, one with an age limit may not (question 36,
-// ADR 0045): can_request follows max_rating; the account's right still caps it.
+// ADR 0045): can_request follows max_rating; the account's right still caps it. live_tv is the TV
+// switch the caller decides (concept 31 section 14: on without an age limit, off with one, unless
+// the request sets it); it does not follow max_rating.
 func (q *Queries) InsertProfile(ctx context.Context, arg InsertProfileParams) (Profile, error) {
 	row := q.db.QueryRowContext(ctx, insertProfile,
 		arg.AccountID,
@@ -305,6 +313,7 @@ func (q *Queries) InsertProfile(ctx context.Context, arg InsertProfileParams) (P
 		arg.Accent,
 		arg.AllLibraries,
 		arg.IsDefault,
+		arg.LiveTv,
 		arg.PinHash,
 		arg.MaxBitrateKbps,
 		arg.MaxHeight,
@@ -340,6 +349,7 @@ func (q *Queries) InsertProfile(ctx context.Context, arg InsertProfileParams) (P
 		&i.SubtitleMode,
 		&i.SubtitleLanguages,
 		&i.CanRequest,
+		&i.LiveTv,
 	)
 	return i, err
 }
@@ -391,8 +401,9 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (S
 	return i, err
 }
 
-const revokeAccountSessions = `-- name: RevokeAccountSessions :execrows
+const revokeAccountSessions = `-- name: RevokeAccountSessions :many
 UPDATE sessions SET revoked_at = ?1 WHERE account_id = ?2 AND revoked_at IS NULL
+RETURNING id
 `
 
 type RevokeAccountSessionsParams struct {
@@ -400,12 +411,28 @@ type RevokeAccountSessionsParams struct {
 	AccountID int64
 }
 
-func (q *Queries) RevokeAccountSessions(ctx context.Context, arg RevokeAccountSessionsParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, revokeAccountSessions, arg.Now, arg.AccountID)
+// The ids of the revoked sessions go to the live TV service (demotion; concept 31, 14).
+func (q *Queries) RevokeAccountSessions(ctx context.Context, arg RevokeAccountSessionsParams) ([]int64, error) {
+	rows, err := q.db.QueryContext(ctx, revokeAccountSessions, arg.Now, arg.AccountID)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
-	return result.RowsAffected()
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const revokeOlderBearerSessionsOnDevice = `-- name: RevokeOlderBearerSessionsOnDevice :many

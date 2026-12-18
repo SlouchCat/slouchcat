@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataTable, type DataColumn } from './DataTable';
 
 interface Job {
@@ -230,5 +230,241 @@ describe('DataTable with a fixed layout (K12-9)', () => {
     const { grid, cols } = widthsOf('Jobarten');
     expect(grid).not.toHaveClass('fixed');
     expect(cols).toEqual([]);
+  });
+});
+
+describe('DataTable with rowKeys (concept 31, 20.3.8)', () => {
+  interface Channel {
+    id: string;
+    name: string;
+  }
+  const channels: Channel[] = ['Eins', 'Zwei', 'Drei', 'Vier'].map((name) => ({ id: name, name }));
+  const channelColumns: DataColumn<Channel>[] = [
+    {
+      key: 'pick',
+      header: 'Auswahl',
+      hideHeader: true,
+      cell: (row) => <input type="checkbox" aria-label={`${row.name} auswählen`} />,
+    },
+    { key: 'name', header: 'Name', rowHeader: true, cell: (row) => row.name },
+    {
+      key: 'edit',
+      header: 'Aktionen',
+      hideHeader: true,
+      cell: (row) => <button type="button">Bearbeiten {row.name}</button>,
+    },
+  ];
+  const draw = () =>
+    render(
+      <>
+        <button type="button">Davor</button>
+        <DataTable
+          caption="Sender"
+          columns={channelColumns}
+          rows={channels}
+          rowKey={(row) => row.id}
+          rowKeys
+        />
+        <button type="button">Danach</button>
+      </>,
+    );
+
+  it('is one stop in the Tab order: the first row, then out of the table', async () => {
+    const user = userEvent.setup();
+    draw();
+    screen.getByRole('button', { name: 'Davor' }).focus();
+    await user.tab();
+    expect(screen.getByRole('checkbox', { name: 'Eins auswählen' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Bearbeiten Eins' })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Danach' })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Bearbeiten Eins' })).toHaveFocus();
+  });
+
+  it('follows the focus, also one set by script, and keeps the column with End and Home', async () => {
+    const user = userEvent.setup();
+    draw();
+    screen.getByRole('button', { name: 'Bearbeiten Zwei' }).focus();
+    expect(screen.getByRole('checkbox', { name: 'Eins auswählen' })).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+    expect(screen.getByRole('checkbox', { name: 'Zwei auswählen' })).not.toHaveAttribute(
+      'tabindex',
+    );
+    await user.keyboard('{End}');
+    expect(screen.getByRole('button', { name: 'Bearbeiten Vier' })).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(screen.getByRole('button', { name: 'Bearbeiten Eins' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('button', { name: 'Bearbeiten Zwei' })).toHaveFocus();
+    await user.keyboard('{PageDown}');
+    expect(screen.getByRole('button', { name: 'Bearbeiten Vier' })).toHaveFocus();
+    screen.getByRole('button', { name: 'Davor' }).focus();
+    await user.tab();
+    expect(screen.getByRole('checkbox', { name: 'Vier auswählen' })).toHaveFocus();
+  });
+});
+
+describe('DataTable that stops being virtual', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('leaves no row observed without its index (TanStack «Missing attribute name»)', () => {
+    // A ResizeObserver that keeps what it observes and reports a new size of each on demand.
+    const observed = new Map<Element, ResizeObserverCallback>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe(target: Element) {
+          observed.set(target, this.callback);
+        }
+        unobserve(target: Element) {
+          observed.delete(target);
+        }
+        disconnect() {
+          for (const [target, callback] of observed) {
+            if (callback === this.callback) observed.delete(target);
+          }
+        }
+      },
+    );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const many: Job[] = Array.from({ length: 30 }, (_, index) => ({
+      id: `job-${index}`,
+      name: `Job ${index}`,
+      state: 'Bereit',
+    }));
+    const view = (virtual: boolean) => (
+      <DataTable
+        caption="Jobarten"
+        columns={columns}
+        rows={many}
+        rowKey={(row) => row.id}
+        virtual={virtual}
+      />
+    );
+    const { rerender } = render(view(true));
+    expect(document.querySelectorAll('tr[data-index]').length).toBeGreaterThan(0);
+    // A search narrows the list below the virtual threshold: the same rows stay drawn.
+    rerender(view(false));
+    for (const [target, callback] of [...observed]) {
+      callback([{ target } as unknown as ResizeObserverEntry], {} as ResizeObserver);
+    }
+    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('Missing attribute name'));
+  });
+});
+
+describe('DataTable bringing a row into view (QA 3, D6 and D8)', () => {
+  const fields = () =>
+    render(
+      <DataTable
+        caption="Notizen"
+        columns={[
+          { key: 'name', header: 'Jobart', rowHeader: true, cell: (row: Job) => row.name },
+          {
+            key: 'note',
+            header: 'Notiz',
+            cell: (row: Job) => <input type="time" aria-label={`Zeit von ${row.name}`} />,
+          },
+          {
+            key: 'actions',
+            header: 'Aktionen',
+            hideHeader: true,
+            cell: (row: Job) => <button type="button">Starten {row.name}</button>,
+          },
+        ]}
+        rows={rows}
+        rowKey={(row) => row.id}
+      />,
+    );
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+  });
+
+  it('brings the row of a keyboard focus into view, never after a pointer press', () => {
+    const reveal = vi.fn();
+    HTMLElement.prototype.scrollIntoView = reveal;
+    fields();
+    const first = screen.getByLabelText('Zeit von Bibliotheksscan');
+    const second = screen.getByLabelText('Zeit von Metadaten auffüllen');
+    // A click into a time field: it matches :focus-visible, yet the page stays.
+    document.dispatchEvent(new Event('pointerdown'));
+    first.focus();
+    expect(reveal).not.toHaveBeenCalled();
+    // By keyboard the row comes whole into view.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    second.focus();
+    expect(reveal).toHaveBeenCalledOnce();
+    expect(reveal.mock.contexts[0]).toBe(second.closest('tr'));
+  });
+
+  /** The fixed header as the token gives it: 64 px tall (jsdom lays nothing out). */
+  const header = () =>
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const tall = this.style.height.includes('--sc-size-header-height');
+      return new DOMRect(0, 0, 100, tall ? 64 : 20);
+    });
+  /** The row's top margin while it is scrolled into view, by keyboard. */
+  const marginWhileRevealed = (field: HTMLElement) => {
+    let margin = 'not called';
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      margin = this.style.getPropertyValue('scroll-margin-block-start');
+    };
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }));
+    field.focus();
+    return margin;
+  };
+  /** Gives `element` a vertical overflow that scrolls (or seems to). */
+  const overflowing = (element: HTMLElement) => {
+    element.style.overflowY = 'auto';
+    Object.defineProperty(element, 'scrollHeight', { configurable: true, value: 101 });
+    Object.defineProperty(element, 'clientHeight', { configurable: true, value: 100 });
+  };
+
+  it('keeps the header clear while a row comes into view, also with a pixel of overflow in its frame (D3, L-5)', () => {
+    const box = header();
+    fields();
+    const field = screen.getByLabelText('Zeit von Metadaten auffüllen');
+    // The table's frame scrolls sideways; its overflow-y computes to auto as well.
+    overflowing(field.closest('table')!.parentElement!);
+    expect(marginWhileRevealed(field)).toBe('64px');
+    // Taken off again after the scroll.
+    expect(field.closest('tr')!.style.getPropertyValue('scroll-margin-block-start')).toBe('');
+    box.mockRestore();
+  });
+
+  it('takes no header margin for a row in a pane that scrolls itself', () => {
+    const box = header();
+    const { container } = fields();
+    overflowing(container);
+    expect(marginWhileRevealed(screen.getByLabelText('Zeit von Metadaten auffüllen'))).toBe('');
+    box.mockRestore();
+  });
+
+  it('keeps the focus and the page with ↑ at the first row and ↓ at the last', () => {
+    fields();
+    const press = (button: HTMLElement, key: string) => {
+      button.focus();
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      button.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    const first = screen.getByRole('button', { name: 'Starten Bibliotheksscan' });
+    const last = screen.getByRole('button', { name: 'Starten Metadaten auffüllen' });
+    expect(press(first, 'ArrowUp')).toBe(true);
+    expect(first).toHaveFocus();
+    expect(press(last, 'ArrowDown')).toBe(true);
+    expect(last).toHaveFocus();
+    // A time field keeps its arrows, also at the first row: they change its value.
+    expect(press(screen.getByLabelText('Zeit von Bibliotheksscan'), 'ArrowUp')).toBe(false);
   });
 });

@@ -45,6 +45,9 @@ class FakeAuth : AuthRepository {
     var select: (Long, String?) -> ApiResult<SessionInfo> = { _, _ -> ApiResult.Ok(sessionInfo()) }
     var logout: ApiResult<Unit> = ApiResult.Ok(Unit)
     var update: ApiResult<SessionInfo> = ApiResult.Ok(sessionInfo())
+
+    /** The answer of `getSession` (live TV reads `liveTv` from it). */
+    var info: ApiResult<SessionInfo> = ApiResult.Ok(sessionInfo())
     var lastPassword: String? = null
     var lastDeviceId: String? = null
 
@@ -55,7 +58,7 @@ class FakeAuth : AuthRepository {
         return login
     }
 
-    override suspend fun session(server: HttpUrl): ApiResult<SessionInfo> = ApiResult.Ok(sessionInfo())
+    override suspend fun session(server: HttpUrl): ApiResult<SessionInfo> = info
 
     override suspend fun profiles(server: HttpUrl) = profiles.also { calls += "profiles" }
 

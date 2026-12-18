@@ -19,7 +19,7 @@ const section = (key: AdminSection['key']): AdminSection => {
 const current = (pathname: string) => currentSection(pathname)?.key;
 
 describe('the areas (build plan section 1)', () => {
-  it('holds the 22 pages in the order of the plan', () => {
+  it('holds the 23 pages in the order of the plan', () => {
     expect(
       Object.fromEntries(adminAreas.map((area) => [area, sectionsOf(area).map((s) => s.key)])),
     ).toEqual({
@@ -29,6 +29,7 @@ describe('the areas (build plan section 1)', () => {
         'maintenance',
         'wishes',
         'podcasts',
+        'tv',
         'radio',
         'audiobookSources',
       ],
@@ -37,7 +38,7 @@ describe('the areas (build plan section 1)', () => {
       automation: ['jobs', 'integrations', 'notifications'],
       system: ['stats', 'backup', 'server'],
     });
-    expect(adminSections).toHaveLength(22);
+    expect(adminSections).toHaveLength(23);
     // The sections are listed area by area, so the sheet and the palette keep the plan's order.
     expect(adminSections.map((entry) => entry.key)).toEqual(
       adminAreas.flatMap((area) => sectionsOf(area).map((entry) => entry.key)),

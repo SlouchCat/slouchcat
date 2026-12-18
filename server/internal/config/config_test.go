@@ -27,12 +27,31 @@ func TestDefaults(t *testing.T) {
 		LogFormat: logging.FormatJSON, FFmpeg: "ffmpeg", FFprobe: "ffprobe", Workers: cfg.Workers, HW: "auto", HDRTonemap: "auto", TrailerAI: "off", AniList: true,
 		DownloadBudgetGB: DefaultDownloadBudgetGB, SMTPTLS: "starttls", UpdateManifestURL: DefaultUpdateManifestURL,
 		BrowseRoots: []string{DefaultBrowseRoots}, HeroStart: -1, PushRelay: push.DefaultRelayOrigin,
-		UpdateChannel: UpdateChannelStable}
+		UpdateChannel: UpdateChannelStable, MulticastSocket: DefaultMulticastSocket, LivePauseDir: "/cache/live-pause"}
 	if cfg.Workers < 2 || cfg.Workers > 4 {
 		t.Fatalf("automatic workers = %d, want 2..4", cfg.Workers)
 	}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Fatalf("got %+v, want %+v", cfg, want)
+	}
+}
+
+// Concept 31 package 11, D10: the pause folder of live TV comes from SLOUCHCAT_LIVE_PAUSE_DIR or
+// --live-pause-dir (the flag wins), made absolute; without either it follows the cache folder.
+func TestLivePauseDir(t *testing.T) {
+	cfg, err := Load([]string{"--cache-dir", "/srv/cache"}, envMap(nil))
+	if err != nil || cfg.LivePauseDir != "/srv/cache/live-pause" || DefaultLivePauseDir("/srv/cache") != cfg.LivePauseDir {
+		t.Errorf("default: %q, %v", cfg.LivePauseDir, err)
+	}
+	cfg, err = Load(nil, envMap(map[string]string{"SLOUCHCAT_LIVE_PAUSE_DIR": "/run/slouchcat/live-pause"}))
+	if err != nil || cfg.LivePauseDir != "/run/slouchcat/live-pause" {
+		t.Errorf("environment: %q, %v", cfg.LivePauseDir, err)
+	}
+	cfg, err = Load([]string{"--live-pause-dir", "rel/pause"},
+		envMap(map[string]string{"SLOUCHCAT_LIVE_PAUSE_DIR": "/run/slouchcat/live-pause"}))
+	abs, _ := filepath.Abs("rel/pause")
+	if err != nil || cfg.LivePauseDir != abs {
+		t.Errorf("flag: %q, %v, want %q", cfg.LivePauseDir, err, abs)
 	}
 }
 
@@ -105,7 +124,8 @@ func TestPrecedenceFlagsOverEnv(t *testing.T) {
 		TelegramBaseURL: "http://127.0.0.1:9/telegram", UpdateManifestURL: "http://127.0.0.1:9/manifest.json",
 		UpdaterURL: "http://slouchcat-updater:8099", TestUpdaterDir: "/tmp/updater",
 		PublicURL: "https://media.example.test", BrowseRoots: []string{DefaultBrowseRoots}, HeroStart: 0,
-		PushRelay: "https://push.example.test,https://push2.example.test", UpdateChannel: UpdateChannelStable}
+		PushRelay: "https://push.example.test,https://push2.example.test", UpdateChannel: UpdateChannelStable,
+		MulticastSocket: DefaultMulticastSocket, LivePauseDir: filepath.Join(absCache, "live-pause")}
 	if !reflect.DeepEqual(cfg, want) {
 		t.Fatalf("got %+v, want %+v", cfg, want)
 	}
