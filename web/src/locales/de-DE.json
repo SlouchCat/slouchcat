@@ -603,7 +603,7 @@
           "trigger": "täglich ab 03:30, „Aktualisieren“ bei den TV-Quellen"
         },
         "live_epg_load": {
-          "trigger": "alle 12 Stunden, „Jetzt aktualisieren“ bei den Programmdaten"
+          "trigger": "alle 12 Stunden, „Alle laden“ bei den Programmdaten"
         }
       }
     },
@@ -839,7 +839,7 @@
           "noneSaid": "„{{name}}“: nichts."
         },
         "exceptions": {
-          "more": "und {{count, number}} weitere; Filter „Markierung: Ausgenommen“.",
+          "more": "und {{count, number}} weitere; Filter „Markierung: Ausgenommen aus gewählter Gruppe“.",
           "said": "„{{name}}“ ist eine Ausnahme in „{{group}}“. Neue Sender der Gruppe kommen weiter dazu."
         },
         "bar": {
@@ -878,7 +878,7 @@
             "hint": "Namen mit „backup“, „+1“ oder „ALT“."
           },
           "isNew": {
-            "hint": "„Neu“ bleibt, bis du den Sender markierst oder „Nicht mehr als neu zeigen“ wählst."
+            "hint": "„Neu“ bleibt, bis du den Sender markierst oder „… nicht mehr ‚neu‘ zeigen“ wählst."
           }
         }
       },

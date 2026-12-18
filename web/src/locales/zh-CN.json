@@ -747,7 +747,8 @@
       "admin": "服务器管理员"
     },
     "wishes": "心愿",
-    "wishesLabel_other": "{{name}}，{{count}} 个未完成的心愿"
+    "wishesLabel_other": "{{name}}，{{count}} 个未完成的心愿",
+    "liveTv": "电视"
   },
   "system": {
     "server": {
@@ -948,7 +949,25 @@
       "seerr_failed": "Seerr 返回了错误。",
       "seerr_instance_changed": "另一个 Seerr 实例正在“集成 › Seerr”中等待你的决定。",
       "tag_name_taken": "另一个个人资料已在使用此标签名称。",
-      "sandbox": "此功能在测试模式下已关闭：此服务器不发送任何内容，也不会更改 Seerr、Radarr 和 Sonarr 中的任何内容。"
+      "sandbox": "此功能在测试模式下已关闭：此服务器不发送任何内容，也不会更改 Seerr、Radarr 和 Sonarr 中的任何内容。",
+      "live_slots_busy": "目前所有接收名额都已占用。请观看已在播放的频道，或稍后再试。",
+      "live_no_signal": "此频道目前没有画面。",
+      "live_too_many_requests": "请求过多，请稍候。",
+      "live_not_playable": "此频道无法在此设备上播放。",
+      "live_conversions_busy": "服务器正在转换的频道数量已达上限。请稍后再试。",
+      "rtsp_not_supported": "Slouchcat 无法接收 RTSP 地址。",
+      "not_tv_data": "此地址下没有电视数据。",
+      "html_page": "此地址是网页，不是频道，也不是列表。",
+      "encrypted_hls": "此频道已加密，无法接收。",
+      "separate_audio": "此频道的画面和声音是分开传送的，Slouchcat 无法接收。",
+      "local_not_allowed": "本地网络中的地址需要先获得授权。",
+      "unreachable": "无法访问此地址。",
+      "timeout": "此地址没有及时响应。",
+      "login_failed": "登录提供商失败。请检查用户名和密码。",
+      "account_expired": "提供商的账号已过期。",
+      "not_syncable": "此来源无法同步。",
+      "number_taken": "此编号已被其他频道使用。",
+      "keep_warm_exceeds_slots": "无法让这么多频道保持就绪：接收名额不够。"
     },
     "field": {
       "required": "必填。",
@@ -3218,7 +3237,8 @@
         "audiobook": "有声书",
         "podcast": "播客",
         "radio": "广播",
-        "unknown": "数量未知"
+        "unknown": "数量未知",
+        "tv": "电视"
       },
       "kinds": {
         "movie": "电影",
@@ -3226,11 +3246,13 @@
         "extra": "花絮",
         "audiobook": "有声书",
         "podcast": "播客",
-        "radio": "广播"
+        "radio": "广播",
+        "tv": "电视"
       },
       "partial": {
         "streams": "在请求再次成功之前，列表中会缺少部分播放。",
-        "radio": "在请求再次成功之前，列表中会缺少广播听众。"
+        "radio": "在请求再次成功之前，列表中会缺少广播听众。",
+        "tv": "在请求再次成功之前，列表中不会显示电视观众。"
       },
       "facts": {
         "device": "设备",
@@ -3238,7 +3260,8 @@
         "reason": "原因",
         "format": "格式",
         "source": "来源",
-        "listeners": "听众"
+        "listeners": "听众",
+        "programme": "节目"
       },
       "unknownDevice": "未知设备",
       "original": "原画",
@@ -3294,6 +3317,10 @@
         "radio": {
           "label": "广播",
           "note": "听众，无转码"
+        },
+        "tv": {
+          "label": "电视",
+          "note": "观众"
         }
       },
       "radio": {
@@ -3308,6 +3335,16 @@
         "stopBody": "“{{station}}”的播放将在几秒内在设备上停止。",
         "stopConfirm": "停止广播",
         "stopped": "已停止 {{profile}} 的广播。"
+      },
+      "tv": {
+        "live": "直播",
+        "paused": "已暂停",
+        "behind": "落后直播 {{minutes}} 分钟",
+        "stopLabel": "结束 {{profile}} 的电视观看",
+        "stopTitle": "要结束 {{profile}} 的电视观看吗？",
+        "stopBody": "设备上“{{channel}}”的画面将在几秒内停止。",
+        "stopConfirm": "结束观看",
+        "stopped": "{{profile}} 的电视观看已结束。"
       }
     },
     "podcasts": {
@@ -4149,6 +4186,9 @@
       },
       "wishes": {
         "title": "心愿"
+      },
+      "tv": {
+        "title": "电视"
       }
     },
     "server": {
@@ -5106,6 +5146,15 @@
         "limitFixed": "限额：{{limit}}。管理员的限额无法在此更改。",
         "savedOn": "{{email}} 现在可以请求作品。",
         "savedOff": "{{email}} 不能再请求作品。"
+      },
+      "liveTv": {
+        "title": "电视",
+        "of": "{{email}} 的电视权限",
+        "label": "可以看电视",
+        "help": "这是所有个人资料的上限。哪些个人资料可以看电视，由账户的主个人资料决定。电视没有年龄分级。",
+        "savedOn": "{{email}} 现在可以看电视了。",
+        "savedOff": "{{email}} 不能再看电视了。",
+        "invitationHelp": "新账户可以看电视。不勾选则新账户不能看电视。"
       }
     },
     "backup": {
@@ -5835,6 +5884,21 @@
           "name": "删除媒体库",
           "description": "删除媒体库及其所有作品和相关数据，但从不删除文件；删除前先备份数据库。",
           "trigger": "管理中的“删除媒体库…”；如果运行失败，媒体库会恢复"
+        },
+        "live_sources_sync": {
+          "name": "同步电视来源",
+          "description": "按地址获取列表和 Xtream 账号的频道，并同步频道；如果某次响应会丢失一半以上的频道，则予以拒绝。",
+          "trigger": "每天 03:30 起，电视来源中的“刷新”"
+        },
+        "live_epg_load": {
+          "name": "加载节目单",
+          "description": "加载所有节目单来源的节目单，将其匹配到频道，并更新“当前”和“接下来”。",
+          "trigger": "每 12 小时，节目单中的“全部加载”"
+        },
+        "live_logos_fetch": {
+          "name": "获取频道台标",
+          "description": "为尚无台标的电视频道获取台标，并保存在缓存中。",
+          "trigger": "每天，以及每次同步电视来源之后"
         }
       },
       "tabs": {
@@ -6685,6 +6749,1331 @@
         "seerr": "Seerr 未提供 {{service}} 的地址和密钥。",
         "other": "错误：{{error}}"
       }
+    },
+    "tv": {
+      "title": "电视",
+      "intro": "电视的来源和频道。来源可以是单个串流，也可以是频道列表。只有在有人观看时，服务器才会接收频道。",
+      "add": "添加来源",
+      "list": "来源",
+      "empty": "还没有来源。",
+      "columns": {
+        "name": "名称",
+        "state": "状态",
+        "actions": "操作",
+        "kind": "类型和地址",
+        "channels": "频道",
+        "slots": "接收名额"
+      },
+      "states": {
+        "idle": "就绪",
+        "receiving": "正在接收",
+        "recovering": "正在重新连接",
+        "disturbed": "故障"
+      },
+      "problems": {
+        "unreachable": "无法访问",
+        "local_address_refused": "本地网络中的地址",
+        "not_mpegts": "不是 MPEG-TS",
+        "auth_rejected": "登录被拒绝",
+        "http_status": "来源出错",
+        "no_data": "没有数据",
+        "encrypted": "已加密",
+        "grant_missing": "缺少授权",
+        "address_changed": "地址已更改",
+        "companion_missing": "缺少 Multicast 辅助程序",
+        "no_multicast_data": "没有 Multicast 数据",
+        "multicast_stopped": "Multicast 已中断",
+        "some_groups_silent": "部分 Multicast 组无数据",
+        "sync_refused": "同步被拒绝",
+        "unsupported": "不支持",
+        "login_failed": "登录失败",
+        "account_expired": "账号已过期",
+        "conversion_failed": "转换失败",
+        "unsteady": "来源不稳定",
+        "untrusted_proxy": "请求经由未登记的代理",
+        "proxy_names_no_device": "来自已登记代理的请求未注明设备",
+        "guide_failed": "节目单未加载",
+        "other": "其他问题"
+      },
+      "edit": "编辑",
+      "editLabel": "编辑 {{name}}",
+      "remove": {
+        "action": "移除",
+        "label": "移除 {{name}}",
+        "title": "要移除 {{name}} 吗？",
+        "body": "此来源的频道将对所有个人资料消失。正在观看其中某个频道的人会被断开。",
+        "confirm": "移除",
+        "done": "{{name}} 已移除。"
+      },
+      "dialog": {
+        "createTitle": "添加来源",
+        "editTitle": "编辑来源",
+        "name": "名称",
+        "address": "地址",
+        "addressHelp": "使用 http 或 https 的串流或频道列表（M3U），也可以带用户名和密码；或使用 udp 或 rtp 的 Multicast。地址加密保存，之后不再显示。Multicast 和家庭网络中的地址需要你授权。",
+        "addressEditHelp": "留空则保留已保存的地址。",
+        "create": "添加",
+        "save": "保存",
+        "saving": "正在保存…",
+        "addressOrFile": "地址或文件",
+        "fileOr": "或",
+        "filePick": "选择文件…",
+        "filePickOther": "选择其他文件…",
+        "fileRemove": "移除文件",
+        "fileTooLarge": "文件大于 50 MB。",
+        "groups": "分组",
+        "groupsIn": "{{in}} / {{all}}",
+        "groupsLabel": "要导入的分组",
+        "groupsHelp": "未选中分组的频道不会导入，以后同步时也不会。",
+        "slotsSection": "接收名额",
+        "slots": "名额",
+        "slotsHelp": "提供商允许的同时连接数。留空：使用该类型的默认值，通常为 1。",
+        "slotsRange": "1 到 64 之间的整数。",
+        "lock": "锁定时间（秒）",
+        "lockHelp": "服务器关闭一个连接后，等待多久才打开新连接。留空或 0：由服务器自行学习。",
+        "lockRange": "0 到 30 之间的整数。",
+        "shares": "与以下来源共用名额",
+        "sharesNone": "独立名额",
+        "sharesHelp": "在提供商处使用同一账号的来源合并计算名额。相同的主机和用户，服务器会自动识别。",
+        "homeSection": "家庭网络和标识",
+        "homeOn": "仅限家庭网络",
+        "homeOff": "外出时也可用",
+        "onlyAtHome": "仅限家庭网络",
+        "onlyAtHomeHelp": "提供商的条款是否允许在家中和外出时观看，需要你作为运营者自行确认。开启此开关后，不在家庭网络中的设备看不到这些频道。",
+        "userAgent": "标识（User-Agent）",
+        "userAgentHelp": "Slouchcat 向提供商报告的标识。留空：使用默认值 Slouchcat/版本号。"
+      },
+      "created": "{{name}} 已添加。",
+      "saved": "{{name}} 已保存。",
+      "addressErrors": {
+        "invalid_address": "这不是有效的地址。",
+        "scheme_not_supported": "只能使用 http、https、udp 或 rtp 地址。",
+        "local_not_allowed": "此地址永远无法授权：它是服务器本身、其 Docker 网络或链路本地地址。"
+      },
+      "tabs": {
+        "label": "电视的各部分",
+        "sources": "来源",
+        "channels": "频道",
+        "settings": "设置",
+        "guide": "节目单",
+        "overview": "概览",
+        "groups": "分组"
+      },
+      "kinds": {
+        "stream": "串流",
+        "multicast": "Multicast",
+        "list": "频道列表",
+        "xtream": "Xtream 账号",
+        "guide": "节目单"
+      },
+      "fromFile": "来自文件",
+      "slotsValue": "已占用 {{inUse}} / {{slots}}",
+      "channels": {
+        "caption": "频道",
+        "empty": "还没有频道。",
+        "count_other": "{{count}} 个频道",
+        "columns": {
+          "number": "编号",
+          "name": "名称",
+          "groups": "分组",
+          "select": "选择",
+          "enabled": "开启",
+          "keepWarm": "保持就绪",
+          "actions": "操作"
+        },
+        "states": {
+          "missing": "来源中缺失",
+          "unplayable": "无法播放",
+          "groupHidden": "分组已隐藏"
+        },
+        "selectLabel": "选择 {{name}}",
+        "enabledLabel": "已开启 {{name}}",
+        "keepWarmLabel": "让 {{name}} 保持就绪",
+        "source": "来源",
+        "selectNone": "取消选择",
+        "groupDialog": {
+          "addTitle_other": "将 {{count}} 个频道添加到分组",
+          "group": "分组",
+          "add": "添加"
+        },
+        "bulkDone_other": "已更改 {{count}} 个频道。",
+        "switchedOn": "{{name}} 已开启。",
+        "switchedOff": "{{name}} 已关闭。",
+        "warmOn": "{{name}} 将保持就绪。",
+        "warmOff": "{{name}} 不再保持就绪。",
+        "dialog": {
+          "title": "编辑 {{name}}",
+          "name": "自定义名称",
+          "nameHelp": "留空：使用来源中的名称“{{name}}”。",
+          "number": "编号",
+          "numberHelp": "每个编号只能使用一次；观众的频道列表按编号排列。",
+          "numberRange": "1 到 99999 之间的整数。",
+          "groups": "分组",
+          "addGroup": "添加分组",
+          "groupHidden": "此频道所在的分组全部已隐藏。在其中某个分组重新显示，或频道被放入显示的分组之前，频道保持关闭。",
+          "groupGone": "分组已不存在"
+        },
+        "errors": {
+          "number_taken": "此编号已被其他频道使用。",
+          "keep_warm_exceeds_slots": "每个账号可保持就绪的频道数，最多为其接收名额数减一。"
+        },
+        "check": {
+          "action": "检查",
+          "label": "检查 {{name}}",
+          "queued": "一旦有空闲的接收名额，就会检查“{{name}}”。",
+          "running": "正在检查“{{name}}”。"
+        }
+      },
+      "groups": {
+        "caption": "分组",
+        "empty": "还没有分组。来源的新频道会带来各自的分组。",
+        "add": "添加分组",
+        "moveUp": "上移 {{name}}",
+        "moveDown": "下移 {{name}}",
+        "rename": "重命名",
+        "remove": "删除",
+        "dialog": {
+          "addTitle": "添加分组",
+          "renameTitle": "重命名 {{name}}",
+          "name": "名称",
+          "nameHelp": "每个名称只能使用一次。"
+        },
+        "confirm": {
+          "title": "要删除 {{name}} 吗？",
+          "bodyEmpty": "此分组中没有频道。",
+          "confirm": "删除"
+        },
+        "created": "{{name}} 已添加。",
+        "renamed": "已重命名为 {{name}}。",
+        "moved": "{{name}} 现在位于第 {{position}} 位。",
+        "errors": {
+          "taken": "此分组已存在。",
+          "too_many_groups": "分组不能超过 2000 个。"
+        },
+        "hiddenColumn": "已隐藏",
+        "hiddenLabel": "{{name}} 已隐藏",
+        "hiddenMark": "已隐藏",
+        "hiddenOn": "{{name}} 已隐藏。只要其中的频道不在任何显示的分组中，就保持关闭。",
+        "hiddenOff": "{{name}} 已重新显示。",
+        "arrange": "整理频道",
+        "tool": {
+          "title": "整理频道",
+          "summary": "左侧为一个分组，右侧为另一个分组或全部频道",
+          "help": "将频道拖到另一栏即可移动，在分组内拖动即可排序。使用键盘：空格键选择，右方向键移到该行的拖动手柄，在手柄上按 Enter 开始拖动，Tab 选择位置，Enter 放下，Escape 取消。每个操作也有对应按钮；更改立即保存。",
+          "left": "左栏",
+          "right": "右栏",
+          "all": "全部频道",
+          "search": "搜索频道",
+          "hiddenOption": "{{name}}（已隐藏）",
+          "listGroup": "{{name}} 中的频道",
+          "empty": "此分组中没有频道。将频道拖到这里，或用按钮添加。",
+          "noMatch": "没有符合搜索的频道。",
+          "selected_other": "已选择 {{count}} 个",
+          "actions": "{{name}} 栏的操作",
+          "moveRight": "移到右侧",
+          "moveLeft": "移到左侧",
+          "copyRight": "同时添加到右侧",
+          "copyLeft": "同时添加到左侧",
+          "take": "添加到 {{name}}",
+          "remove": "从分组中移除",
+          "up": "上移",
+          "down": "下移",
+          "moved_other": "已将 {{count}} 个频道移到 {{name}}。",
+          "copied_other": "已将 {{count}} 个频道添加到 {{name}}。",
+          "removed_other": "已从 {{name}} 移除 {{count}} 个频道。",
+          "ordered": "{{name}} 的顺序已保存。",
+          "off": "已关闭"
+        }
+      },
+      "settings": {
+        "slotsCard": "接收名额",
+        "slotsHelp": "接收名额：无论谁在观看，服务器从一个来源同时接收的频道数；留空则使用该类型的默认值。“无观众频道”限制其中可以在无人观看时运行的数量，“浏览器转换”限制 ffmpeg 进程数。",
+        "slotsOf": "{{name}} 的名额",
+        "slotsEmpty": "没有带接收名额的来源。可在“来源”中添加来源。",
+        "warmCard": "无观众时的接收",
+        "linger": "延续时间（秒）",
+        "maxWarm": "无观众频道上限",
+        "lingerHelp": "最后一位观众离开后，频道继续接收多长时间；切回来的人立即就有画面。0 到 300 秒，默认 60。",
+        "lingerRange": "0 到 300 之间的整数。",
+        "maxWarmHelp": "保持就绪的频道和处于延续时间的频道合并计算。观众需要接收名额时，它们会让出。默认 8。",
+        "maxWarmRange": "0 到 64 之间的整数。",
+        "zapping": "快速换台",
+        "zappingHelp": "服务器会提前接收正在观看频道的这些相邻频道，以便快速切换过去。每个相邻频道占用一个接收名额，并计入“无观众频道”。适用于所有设备，从下一次换台起生效。",
+        "zappingLevels": {
+          "off": "关闭",
+          "next": "仅列表中的下一个频道",
+          "direction": "换台方向上的下一个频道",
+          "both": "下一个和上一个频道"
+        },
+        "conversionsCard": "浏览器转换",
+        "maxConversions": "浏览器转换上限",
+        "maxConversionsHelp": "服务器同时为浏览器转换的频道数。每个转换都是独立进程，会消耗算力。无观众的转换会让位给观众。默认 4。",
+        "maxConversionsRange": "0 到 16 之间的整数。",
+        "saved": "设置已保存。",
+        "homeCard": "家庭网络",
+        "homeNetworks": "家庭网络的网段",
+        "homeNetworksHelp": "每行一个网段。来自这些网段的设备视为在家。填写的列表会替换默认值；留空则使用默认值：私有地址段 10.0.0.0/8、172.16.0.0/12、192.168.0.0/16 和 fc00::/7，以及链路本地地址 169.254.0.0/16 和 fe80::/10，不含环回地址，也不含服务器自身网络接口的网段（例如 Docker 网络）。家庭网络的公网 IPv6 前缀在两种情况下都计算在内。",
+        "homeNetworksPlaceholder": "192.168.1.0/24",
+        "homeNetworksInvalid": "某个条目不是类似 192.168.1.0/24 的网段，或条目超过 64 个。",
+        "pauseCard": "暂停",
+        "pauseMinutes": "最长暂停时间（分钟）",
+        "pauseMinutesHelp": "一次暂停最长可持续多久，也就是之后最多落后直播多久。0 表示关闭暂停。0 到 240 分钟，默认 30。",
+        "pauseMinutesRange": "0 到 240 之间的整数。",
+        "pauseBudget": "暂停存储空间（GB）",
+        "pauseBudgetHelp": "所有暂停合计最多占用的空间。码率为 8 Mbit/s 时，一分钟约需 60 MB。1 到 2000 GB，默认 10。",
+        "pauseBudgetRange": "1 到 2000 之间的整数。",
+        "pauseDir": "文件夹",
+        "pauseDirHelp": "文件夹来自 compose 中的 SLOUCHCAT_LIVE_PAUSE_DIR，此处仅供查看。",
+        "pauseState": "状态",
+        "pauseStates": {
+          "ok": "正常",
+          "off": "已关闭",
+          "unusable": "不可用"
+        },
+        "pauseUnusable": "此文件夹不可用，因此服务器会拒绝所有暂停。请检查 compose 中的文件夹：它必须是可写的绝对路径，且不能位于 /config 或任何媒体库中。",
+        "pauseUsage": "已占用",
+        "pauseUsed": "已占用 {{used}}，可用 {{free}}",
+        "pauseUsedOnly": "已占用 {{used}}",
+        "pauseActive": "进行中的暂停"
+      },
+      "verdict": {
+        "checking": "正在检查…",
+        "stream": "已识别：单个串流（MPEG-TS），含一个频道。",
+        "hls": "已识别：HLS 串流，含一个频道。",
+        "multicast": "已识别：Multicast 串流，含一个频道。",
+        "list_other": "已识别：频道列表，含 {{count}} 个频道。",
+        "listWithGroups_other": "已识别：频道列表，含 {{count}} 个频道，分为 {{groups}}。",
+        "groups_other": "{{count}} 个分组",
+        "xtream": "已识别：{{username}} 的 Xtream 账号。",
+        "guide": "已识别：节目单（XMLTV）。",
+        "file": "{{name}}（{{size}}）：添加时，服务器会将此文件作为频道列表读取。",
+        "failed": "检查失败：服务器无法检查此地址。",
+        "unreachable": "无法访问：服务器无法连接到此地址。",
+        "timeout": "超时：此地址没有及时响应。",
+        "not_tv_data": "没有电视数据：这里既没有串流，也没有频道列表。",
+        "html_page": "网页：此地址返回的是网页或错误页面，而不是电视数据。",
+        "rtsp_not_supported": "不支持：Slouchcat 无法接收 RTSP、RTMP 和 MMS。",
+        "encrypted_hls": "已加密：Slouchcat 不会解密串流。",
+        "separate_audio": "不支持：此 HLS 串流使用单独的音轨。",
+        "local_not_allowed": "无法授权：Slouchcat 永远不允许服务器本身、其 Docker 网络和链路本地地址。",
+        "login_failed": "登录失败：提供商拒绝了用户名或密码。",
+        "account_expired": "已过期：提供商的账号已过期。",
+        "live_slots_busy": "所有接收名额都已占用：有空闲名额后即可检查此地址。",
+        "live_too_many_requests": "检查次数过多：一分钟后即可再试。",
+        "needs": "添加后，Slouchcat 会请求授权：{{what}}。",
+        "needsBoth": "添加后，Slouchcat 会请求授权：{{groups}}，以及{{addresses}}。",
+        "localStream": "位于家庭网络中：Slouchcat 只在你授权后才访问此地址，并将其作为单个串流；家庭网络中的频道列表请作为文件上传。"
+      },
+      "sync": {
+        "refresh": "刷新",
+        "refreshLabel": "刷新 {{name}}",
+        "file": "新文件",
+        "fileLabel": "{{name}} 的新文件",
+        "done": "{{name}} 已同步：新增 {{added}} 个，更改 {{changed}} 个，来源中缺失 {{missing}} 个。",
+        "refusedTitle": "{{name}} 的同步已被拒绝",
+        "refused": {
+          "empty": "响应为空。",
+          "not_a_list": "响应不是频道列表。",
+          "truncated": "列表在某个条目中间中断。",
+          "shrunk": "新列表的频道数不到原来的一半。"
+        },
+        "refusedKept": "保留原有状态。",
+        "force": "仍然采用"
+      },
+      "grants": {
+        "heading": {
+          "multicast": "Multicast 组",
+          "local": "家庭网络中的地址"
+        },
+        "multicastWhat_other": "授权后将开放 {{range}} 中的 {{count}} 个 Multicast 组（{{ports}}），经由网络接口 {{iface}}，涉及 {{channels}}。",
+        "multicastWhatNoInterface_other": "授权后将开放 {{range}} 中的 {{count}} 个 Multicast 组（{{ports}}），涉及 {{channels}}。",
+        "localWhat_other": "授权后将开放家庭网络中的 {{count}} 个地址，每个地址都精确到端口和路径，涉及 {{channels}}：",
+        "mixedRange": "IPv4 和 IPv6",
+        "ports_other": "端口 {{ports}}",
+        "portsMany_other": "{{count}} 个不同端口",
+        "moreInDetails_other": "另有 {{count}} 个地址，列在“详情”中。",
+        "reason": {
+          "multicast": "原因：接收此来源的频道。未经授权，Slouchcat 不会加入任何 Multicast 组。",
+          "local": "原因：接收此来源的频道。未经授权，Slouchcat 会阻止家庭网络中的地址。"
+        },
+        "why": {
+          "multicast": "Slouchcat 会阻止 Multicast 和家庭网络中的地址，因为频道列表来自提供商，可能包含数百个地址。",
+          "local": "Slouchcat 会阻止家庭网络中的地址，因为频道列表来自提供商：如果不阻止，它可能让服务器访问你网络中的设备。"
+        },
+        "allows": {
+          "multicast": "此授权只允许在此网络接口上以此端口加入这些组。接收 Multicast 组不会影响家庭网络中的任何设备。",
+          "local": "此授权只允许为此来源的频道访问这些地址（含端口和路径）。同一设备的其他路径和端口仍被阻止。"
+        },
+        "companionMissingTitle": "缺少辅助程序",
+        "companionMissing": "没有 Multicast 辅助程序，即使已授权也收不到任何数据：请设置附加文件 compose.multicast.yaml。",
+        "interface": "网络接口",
+        "interfaceDefault": "{{name}}（默认路由）",
+        "grant": "授权",
+        "refuse": "拒绝",
+        "details": "详情",
+        "granted": {
+          "multicast": "{{name}} 的 Multicast 组已授权。",
+          "local": "{{name}} 在家庭网络中的地址已授权。"
+        },
+        "refused": {
+          "multicast": "{{name}} 的 Multicast 组已被拒绝；相关频道保持关闭。",
+          "local": "{{name}} 在家庭网络中的地址已被拒绝；相关频道保持关闭。"
+        },
+        "onInterface": "{{target}}，经由 {{iface}}",
+        "later": "稍后决定",
+        "revokeLater": "你可以随时在“设置”中撤销授权。",
+        "dialogTitle": "{{name}} 的网络授权",
+        "intro": "需要这些授权之一的频道将保持关闭，直到你做出决定。",
+        "introCreated": "{{name}} 已添加。需要这些授权之一的频道将保持关闭，直到你做出决定。",
+        "waitingTitle": "{{name}} 正在等待网络授权",
+        "waiting": "需要 Multicast 或家庭网络地址的频道将保持关闭，直到你做出决定。",
+        "open": "查看授权",
+        "openLabel": "查看 {{name}} 的授权",
+        "groupCount_other": "{{count}} 个 Multicast 组",
+        "addressCount_other": "家庭网络中的 {{count}} 个地址",
+        "title": "网络授权",
+        "count_other": "{{count}} 项授权",
+        "help": "按来源列出 Slouchcat 可以加入哪些 Multicast 组、可以访问家庭网络中的哪些地址。撤销授权会立即结束正在进行的接收。",
+        "empty": "还没有授权。",
+        "caption": "{{name}} 的授权",
+        "unknownSource": "已移除的来源",
+        "columns": {
+          "target": "目标",
+          "state": "决定",
+          "decided": "决定时间"
+        },
+        "states": {
+          "granted": "已授权",
+          "refused": "已拒绝"
+        },
+        "revoke": "撤销",
+        "revokeLabel": "撤销授权 {{target}}",
+        "lift": "解除",
+        "liftLabel": "解除拒绝 {{target}}",
+        "revokeTitle": "要撤销授权 {{target}} 吗？",
+        "revokeBody": "需要此授权的接收将立即结束。{{name}} 的相关频道将保持关闭，直到你再次授权。",
+        "revoked": "授权 {{target}} 已撤销。",
+        "lifted": "已解除拒绝 {{target}}；该目标重新列入建议。"
+      },
+      "networkTitle": "{{name}}：{{problem}}",
+      "networkProblems": {
+        "grant_missing": "缺少网络授权：相关频道将保持关闭，直到你授权，或在“设置”中解除拒绝。",
+        "address_changed": "某个已授权的名称现在指向另一个地址：相关频道将保持关闭，直到你授权新地址。",
+        "companion_missing": "Multicast 辅助程序没有响应：请设置附加文件 compose.multicast.yaml，或重启辅助程序。",
+        "no_multicast_data": "没有任何组提供数据：请检查网络接口、路由器的 IGMP 代理和防火墙。",
+        "multicast_stopped": "接收几分钟后就会中断：请在交换机或主机的网桥上开启 IGMP 查询器，或在那里关闭 IGMP 侦听。",
+        "some_groups_silent": "部分组没有数据：频道已停播或其地址已更改；请同步来源。"
+      },
+      "xtream": {
+        "enter": "输入 Xtream 账号",
+        "leave": "输入地址或文件",
+        "section": "Xtream 账号",
+        "server": "服务器",
+        "serverHelp": "提供商的地址，使用 http 或 https，例如 http://provider.example:8080。",
+        "username": "用户名",
+        "password": "密码",
+        "passwordHelp": "加密保存，之后不再显示。",
+        "passwordKeep": "留空则保留已保存的密码。密码永远不会显示。",
+        "passwordOtherServer": "如果换成其他服务器，请重新输入密码：已保存的密码只适用于原来的服务器。密码永远不会显示。",
+        "foundTitle": "已识别 Xtream 账号",
+        "found": "服务器 {{server}}，用户 {{username}}。添加来源时，服务器会采用地址中的密码；之后不再显示。",
+        "discard": "放弃",
+        "check": "检查登录",
+        "checkLabel": "检查 {{name}} 的登录",
+        "user": "用户 {{username}}",
+        "status": {
+          "active": "已登录",
+          "login_failed": "登录失败",
+          "expired": "已过期",
+          "unknown": "状态未知"
+        },
+        "until": "至 {{date}}",
+        "connections_other": "提供商处 {{active}} / {{count}} 个连接",
+        "noticeTitle": "Xtream 账号 {{name}}",
+        "warn": {
+          "login_failed": "提供商拒绝了用户名或密码。为避免提供商锁定账号，Slouchcat 不会自动重试：请在“编辑”中更正账号，或选择“检查登录”。",
+          "expired": "提供商的账号已过期。请在提供商处续期，然后选择“检查登录”。",
+          "expiring": "账号将于 {{date}} 到期。",
+          "httpOnly": "提供商只支持 HTTP：登录信息会以未加密方式发送给提供商。"
+        }
+      },
+      "guide": {
+        "counts": "节目单匹配",
+        "sources": "节目单来源",
+        "refreshOneGone": "节目单来源“{{name}}”已不存在。列表显示当前状态。",
+        "add": "添加节目单来源",
+        "noSources": "还没有节目单来源。请添加包含节目单（XMLTV）的地址；引用了节目单的频道列表和 Xtream 账号会自带节目单。",
+        "load": {
+          "running": "正在加载"
+        },
+        "derived": "来自“{{name}}”",
+        "columns": {
+          "channels": "频道",
+          "programmes": "节目",
+          "channel": "频道",
+          "candidate": "建议"
+        },
+        "fetch": {
+          "ok": "已加载",
+          "unchanged": "无变化",
+          "refused": "已拒绝",
+          "failed": "失败",
+          "never": "从未获取"
+        },
+        "suggestions": "建议",
+        "noSuggestions": "没有待处理的建议。",
+        "running": "正在播出：{{title}}，{{start}} – {{end}}",
+        "confirm": "确认",
+        "other": "其他…",
+        "none": "无",
+        "noneLabel": "{{channel}} 不使用节目单",
+        "otherTitle": "{{channel}} 的节目单",
+        "candidates": "节目单中的频道",
+        "take": "采用",
+        "mapped": "{{channel}} 将使用 {{name}} 的节目单。",
+        "unmapped": "{{channel}} 没有节目单。",
+        "problems": {
+          "unreachable": "无法访问",
+          "timeout": "加载超时",
+          "local_not_allowed": "本地网络地址未获授权",
+          "login_failed": "登录被拒绝",
+          "http_status": "提供商返回错误",
+          "too_large": "文件过大",
+          "truncated": "文件不完整",
+          "not_tv_data": "没有可读取的节目单"
+        },
+        "searchLabel": "搜索节目单频道",
+        "searchHelp": "至少 2 个字符，在所有节目单来源中搜索。",
+        "hits": "找到的频道",
+        "hitCount_other": "找到 {{count}} 个频道。",
+        "noHits": "没有符合搜索的频道。",
+        "searching": "正在搜索…",
+        "hit": "{{name}} · {{source}} · {{evidence}}",
+        "unmappedHelp": "这些频道既没有节目单，也没有建议。请从节目单来源中选择一个频道。",
+        "noUnmapped": "每个频道都有节目单或建议。",
+        "assign": "匹配…",
+        "assignLabel": "为 {{channel}} 选择节目单",
+        "unmappedTitle": "无节目单"
+      },
+      "overview": {
+        "summary": "电视一览",
+        "sources": "来源状态",
+        "viewers": "观众",
+        "warm": "无观众接收",
+        "problems": "问题",
+        "grants": "待处理的授权",
+        "noProblems": "没有问题。",
+        "noViewers": "目前没有人在看电视。",
+        "noWarm": "没有在无观众状态下接收的频道。",
+        "activeCons": "提供商报告的连接数多于 Slouchcat 占用的连接数：另一台设备正在使用同一账号。",
+        "columns": {
+          "profile": "个人资料",
+          "channel": "频道",
+          "device": "设备",
+          "form": "形式",
+          "since": "开始时间",
+          "reason": "原因",
+          "problem": "问题",
+          "affected": "受影响",
+          "todo": "处理方法"
+        },
+        "unknownDevice": "未知设备",
+        "forms": {
+          "original": "原始",
+          "compatible": "已转换",
+          "hls": "HLS"
+        },
+        "reasons": {
+          "keep_warm": "已开启保持就绪",
+          "linger": "最后一位观众离开后继续接收",
+          "neighbour": "正在观看频道的相邻频道"
+        },
+        "end": "结束",
+        "endLabel": "结束 {{profile}} 在 {{channel}} 上的电视观看",
+        "endTitle": "要结束 {{profile}} 的电视观看吗？",
+        "endBody": "设备上“{{channel}}”的画面将在几秒内停止。之后设备可以重新打开此频道。",
+        "endConfirm": "结束观看",
+        "ended": "{{profile}} 在 {{channel}} 上的电视观看已结束。",
+        "channels_other": "{{count}} 个频道",
+        "homeChannels_other": "{{count}} 个仅限家庭网络的频道",
+        "withClass": "{{label}}：{{cause}}",
+        "detail": "最后一条消息",
+        "grantsOpen_other": "{{count}} 项网络授权等待你处理",
+        "grantsHelp": "在授权之前，相关频道保持关闭。建议列在各自的来源旁。",
+        "grantsShow": "前往来源"
+      },
+      "hints": {
+        "unreachable": "来源没有响应：请检查地址，以及服务器能否访问它。",
+        "local_address_refused": "此地址位于本地网络中：请在来源处为它授权。",
+        "not_mpegts": "来源提供的不是 MPEG-TS：请在提供商处选择其他地址或格式。",
+        "auth_rejected": "来源拒绝了登录：请在“编辑”中更正账号。",
+        "http_status": "来源返回错误：请检查地址；最后一条消息在“详情”中。",
+        "no_data": "连接已建立，但没有收到数据：请在提供商处检查此频道。",
+        "encrypted": "此频道已加密：Slouchcat 不播放加密频道。",
+        "sync_refused": "此次同步会移除过多频道：请在提供商处检查列表，然后再次同步。",
+        "unsupported": "不支持此类型的来源。",
+        "login_failed": "提供商拒绝了用户名或密码：请在“编辑”中更正账号，或选择“检查登录”。",
+        "account_expired": "提供商的账号已过期：请在提供商处续期，然后选择“检查登录”。",
+        "conversion_failed": "服务器无法转换此频道：最后一条消息在“详情”中。",
+        "unsteady": "此来源的频道在过去一小时内经常中断：请检查与提供商的连接。",
+        "untrusted_proxy": "此代理后面的设备会被视为不在家：请将此代理添加到 SLOUCHCAT_TRUSTED_PROXIES。",
+        "proxy_names_no_device": "代理没有转发设备的地址：请让它设置 X-Forwarded-For 标头。在此之前，这些设备会被视为不在家。",
+        "guide_failed": "请在“节目单”标签页中检查节目单的地址。"
+      },
+      "first": {
+        "title": "“{{name}}”已设置完成",
+        "body": "第一个频道是 {{number}} {{name}}。",
+        "play": "播放第一个频道"
+      },
+      "quoted": "“{{name}}”",
+      "sources": {
+        "columns": {
+          "offer": "已上架",
+          "sourceGroups": "来源分组",
+          "slots": "名额"
+        },
+        "share": "已上架 {{taken, number}} / {{total, number}}",
+        "shareMeter": "{{taken, number}} / {{total, number}}",
+        "channels_other": "{{count, number}} 个频道",
+        "chosen_other": "已选 {{count, number}} 个",
+        "partly_other": "{{count, number}} 个部分选中",
+        "newGroups_other": "{{count, number}} 个新分组",
+        "newChannels_other": "{{count, number}} 个新频道",
+        "none": "–",
+        "lastSync": "同步于 {{when}}",
+        "when": {
+          "today": "今天 {{time}}",
+          "yesterday": "昨天 {{time}}",
+          "date": "{{date}} {{time}}"
+        },
+        "list": "频道列表",
+        "listLabel": "{{name}} 的频道列表",
+        "sync": "同步",
+        "syncLabel": "同步 {{name}}"
+      },
+      "syncReport": {
+        "heading": "同步 {{when}}",
+        "headingPlanned": "计划同步 {{when}}",
+        "line": "{{heading}}：{{parts}}。",
+        "partSeparator": "；",
+        "newInChosen_other": "已选分组“{{group}}”中有 {{count, number}} 个新频道，已上架并开启",
+        "newInChosenGroups": "{{groups, number}} 个已选分组中有 {{count, number}} 个新频道，已上架并开启",
+        "newInPartly_other": "部分选中的分组“{{group}}”中有 {{count, number}} 个新频道，仅在频道列表中",
+        "newElsewhere_other": "其他分组中有 {{count, number}} 个新频道，仅在频道列表中",
+        "newGroups_other": "{{count, number}} 个新分组，含 {{channels}}，仅在频道列表中",
+        "withChannels_other": "{{count, number}} 个频道",
+        "missing_other": "{{count, number}} 个频道在来源中缺失，将在 {{days, number}} 天后移除",
+        "nothing": "没有新内容",
+        "showNew": "显示新内容",
+        "showNewLabel": "显示 {{name}} 中的新内容",
+        "dismissLabel": "关闭 {{name}} 的同步结果",
+        "doneSaid": "“{{name}}”同步完成：{{parts}}。",
+        "newInPartlyGroups_other": "{{count, number}} 个部分选中的分组中有新频道"
+      },
+      "sourceForm": {
+        "checking": "正在检查地址…",
+        "checkingLogin": "正在检查登录…",
+        "checkBusy": "正在检查…",
+        "autoCheck": "输入地址后会自动开始检查。",
+        "found": "已识别{{kind}}：{{channels}}，分为 {{groups}}。",
+        "foundChannels_other": "{{count, number}} 个频道",
+        "foundGroups_other": "{{count, number}} 个分组",
+        "foundSaid": "已识别频道列表：{{channels}}，分为 {{groups}}。",
+        "take": {
+          "legend": "哪些频道上架？",
+          "all": "全部采用",
+          "allHelpBig_other": "{{count, number}} 个频道；服务器会为所有频道获取台标和节目单。",
+          "allHelpSmall_other": "{{count, number}} 个频道，选中所有分组；同步时会加入新频道。",
+          "choose": "选择…",
+          "chooseHelp": "接下来会打开来源的频道列表。在你应用之前，不会有任何频道上架。",
+          "presetBig": "频道数达到 {{threshold, number}} 个时，默认选中“选择…”。",
+          "presetSmall": "频道数少于 {{threshold, number}} 个时，默认选中“全部采用”。",
+          "unknownCount": "频道数量要稍后才能知道，因此默认选中“选择…”。"
+        },
+        "addAndChoose": "添加并选择",
+        "nameHelp": "来源在管理中显示的名称。",
+        "listRow": {
+          "title": "频道列表",
+          "summary": "已上架 {{taken, number}} / {{total, number}} 个频道，已选 {{groups}}。",
+          "groups_other": "{{count, number}} 个分组",
+          "open": "打开频道列表"
+        },
+        "done": {
+          "title": "“{{name}}”已添加",
+          "head": "{{channels}}，分为 {{groups}}。",
+          "channels_other": "{{count, number}} 个频道已上架",
+          "groups_other": "{{count, number}} 个分组",
+          "numberOne": "编号 {{number}}。",
+          "numbers": "编号 {{from}} 到 {{to}}。",
+          "body": "已选中所有分组；同步时会加入新频道。台标和节目单正在获取中。",
+          "said": "“{{name}}”已添加。所有频道均已上架。"
+        }
+      },
+      "sourceList": {
+        "crumb": "频道列表",
+        "title": "“{{name}}”的频道列表",
+        "head": {
+          "size": "{{channels}}，分为 {{groups}}",
+          "channels_other": "{{count, number}} 个频道",
+          "groups_other": "{{count, number}} 个分组",
+          "chosen_other": "已选 {{count, number}} 个分组",
+          "singles_other": "单独标记 {{count, number}} 个",
+          "share": "已上架 {{taken, number}} / {{total, number}} 个频道",
+          "edit": "编辑来源",
+          "firstTitle": "尚未上架任何频道。",
+          "firstText": "选择分组或标记频道，然后点击“应用”。"
+        },
+        "groups": {
+          "title": "来源分组",
+          "count": "{{shown, number}} / {{total, number}}",
+          "search": "搜索分组",
+          "searchPlaceholder": "搜索分组，例如“体育”",
+          "show": {
+            "label": "显示分组",
+            "all": "全部 {{count, number}}",
+            "offered": "已上架 {{count, number}}",
+            "new": "有新内容 {{count, number}}"
+          },
+          "prefix": {
+            "label": "前缀",
+            "all": "全部（{{count, number}}）",
+            "value_other": "“{{prefix}}” · {{count, number}} 个分组",
+            "none_other": "无前缀 · {{count, number}} 个分组"
+          },
+          "chooseAll": "全选 {{count, number}} 个",
+          "unchooseAll": "取消全选 {{count, number}} 个",
+          "searchAll": "搜索来源的全部 {{count, number}} 个频道",
+          "choose": "选择 {{name}}：所有频道，包括新频道",
+          "new": "新",
+          "newCount": "新增 {{count, number}} 个",
+          "channels_other": "{{count, number}} 个频道",
+          "draft": "草稿：{{words}}",
+          "draftNothing": "草稿：无",
+          "empty": "没有符合的分组。",
+          "chosenSaid_other": "已选择“{{name}}”：{{count, number}} 个频道，同步时会加入新频道。尚未应用。",
+          "noneSaid": "“{{name}}”：已没有标记。尚未应用。",
+          "allChosenSaid_other": "已选择 {{count, number}} 个分组。尚未应用。",
+          "allUnchosenSaid_other": "已取消选择 {{count, number}} 个分组。尚未应用。"
+        },
+        "words": {
+          "all": "全部，新频道会加入",
+          "allBut": "除 {{count, number}} 个外全部，新频道会加入",
+          "marked": "已标记 {{marked, number}} / {{total, number}}，新频道不加入"
+        },
+        "channels": {
+          "back": "全部分组",
+          "allTitle": "来源的全部频道",
+          "groupTitle": "“{{name}}”",
+          "count_other": "{{count, number}} 个频道",
+          "searchGroup": "在此分组中搜索",
+          "searchAll": "在整个频道列表中搜索",
+          "searchPlaceholder": "名称",
+          "searchHelp": "多个词：须全部匹配；“-backup”表示排除。",
+          "hits_other": "{{count, number}} 个频道",
+          "hitsInGroup": "在此分组中",
+          "hitsInList": "在频道列表中",
+          "markAll": "标记全部 {{count, number}} 个",
+          "demarkAll": "取消标记全部 {{count, number}} 个",
+          "seen": "不再显示为新（{{count, number}} 个）",
+          "seenDone_other": "{{count, number}} 个频道不再显示“新”。它们仍保留在频道列表中。",
+          "markedSaid_other": "已标记 {{count, number}} 个频道。尚未应用。",
+          "demarkedSaid_other": "已取消标记 {{count, number}} 个频道。尚未应用。",
+          "table": "来源的频道",
+          "tableGroup": "{{name}} 中的频道",
+          "columns": {
+            "marked": "已标记",
+            "logo": "台标",
+            "epgId": "节目单 ID"
+          },
+          "mark": "标记 {{name}}",
+          "yes": "是",
+          "no": "否",
+          "state": {
+            "joins": "将加入",
+            "becomesException": "将成为例外",
+            "leaves": "将移出",
+            "offered": "已上架",
+            "leftOut": "已排除"
+          },
+          "emptyFiltered": "没有符合搜索和筛选条件的频道。",
+          "emptyGroup": "此分组中没有频道。",
+          "pendingSaid": "仅显示有更改的分组和频道。“草稿”筛选器位于筛选标签中。",
+          "facts": "台标：{{logo}} · 节目单 ID：{{epg}}"
+        },
+        "mode": {
+          "legend": "此分组中哪些频道上架",
+          "all": "所有频道，取消标记的除外",
+          "allHelp": "同步时会加入新频道。",
+          "restored_other": "之前的 {{count, number}} 个例外仍保持排除。",
+          "marked": "仅已标记的",
+          "markedHelp": "新频道不会加入。",
+          "kept_other": "这 {{count, number}} 个例外会被记住，以便你切换回来。",
+          "none": "无",
+          "allSaid": "“{{name}}”：所有频道，新频道会加入。",
+          "markedSaid": "“{{name}}”：仅已标记的；新频道不再加入。",
+          "noneSaid": "“{{name}}”：无。",
+          "loading": "正在读取分组的例外…"
+        },
+        "exceptions": {
+          "title": "已排除（{{count, number}}）",
+          "remark": "重新标记",
+          "remarkLabel": "重新标记：{{name}}",
+          "more": "另有 {{count, number}} 个；请使用筛选“标记：从已选分组中排除”。",
+          "said": "“{{name}}”是“{{group}}”中的例外。该分组的新频道仍会继续加入。"
+        },
+        "bar": {
+          "label": "频道列表草稿",
+          "added_other": "{{count, number}} 个将加入",
+          "removed_other": "{{count, number}} 个将移出",
+          "groupsOnly": "已选分组有变化",
+          "notApplied": "尚未应用",
+          "group": "“{{name}}”{{words}}",
+          "moreChosen_other": "另选了 {{count, number}} 个分组",
+          "stopsFollowing": "“{{name}}”不再加入新频道",
+          "moreUnchosen_other": "另有 {{count, number}} 个分组不再选中",
+          "singles_other": "单独标记了 {{count, number}} 个频道",
+          "more": "更多",
+          "showChanges": "仅显示更改",
+          "apply": "应用…",
+          "empty": "没有草稿。标记和选择只有在点击“应用”后才会改变上架内容。",
+          "discarded": "草稿已放弃。",
+          "shortAdded_other": "+{{count, number}}",
+          "shortRemoved_other": "−{{count, number}}"
+        },
+        "apply": {
+          "title": "应用“{{name}}”的频道列表",
+          "joins_other": "{{count, number}} 个频道将上架",
+          "viaGroups_other": "{{count, number}} 个频道通过已选分组加入；这些分组的新频道会在同步时加入。放入哪个分组？",
+          "groupFor": "{{name}} 的分组",
+          "restGroups_other": "其余 {{count, number}} 个分组将各自获得一个新分组，名称为去掉前缀的原名。之后可在“分组”中更改。",
+          "singlesGroup_other": "{{count, number}} 个单独标记频道的分组",
+          "singlesHint": "单独标记的频道只加入自身；其所在分组的新频道不会跟随加入。",
+          "numbersFrom": "起始编号",
+          "numberOne": "新频道的编号为 {{number}}；已使用的编号会被跳过。",
+          "numbers": "新频道的编号为 {{from}} 到 {{to}}；已使用的编号会被跳过。",
+          "fetch_other": "之后服务器只为这 {{count, number}} 个频道获取台标和节目单。进度显示在上方的“进行中”。",
+          "followOffTitle": "已选分组",
+          "followOff": "“{{name}}”不再加入新频道；已标记的频道仍保持上架。",
+          "leaves_other": "{{count, number}} 个频道将下架",
+          "confirmBoth": "应用：加入 {{added, number}} 个，移出 {{removed, number}} 个",
+          "confirmAdd_other": "上架 {{count, number}} 个频道",
+          "confirmRemove_other": "下架 {{count, number}} 个频道",
+          "done": "已应用：{{parts}}。",
+          "doneUnderway": "已应用：{{parts}}。台标和节目单正在获取中。",
+          "doneAdded_other": "新上架 {{count, number}} 个频道",
+          "doneRemoved_other": "下架 {{count, number}} 个频道",
+          "doneGroups": "已选分组已更改",
+          "doneSeparator": "，"
+        },
+        "crumbLabel": "电视中的路径"
+      },
+      "removal": {
+        "watchingTitle": "正在观看",
+        "watching": "{{who}} 正在观看“{{channel}}”（{{number}} 号）。画面将在几秒内停止。",
+        "watchingOn": "{{who}} 正在观看“{{channel}}”（{{number}} 号）。“{{device}}”上的画面将在几秒内停止。",
+        "watchingMore_other": "另有 {{count, number}} 个播放",
+        "losesTitle": "将丢失",
+        "numberFree": "编号 {{number}} 将空出。",
+        "numbersFree": "{{from}} 到 {{to}} 之间的 {{count, number}} 个编号将空出。",
+        "ownGroups": "在自建分组中的位置：{{list}}。",
+        "ownGroup": "“{{name}}”中 {{count, number}} 个",
+        "keepWarm_other": "{{count, number}} 个频道的保持就绪。",
+        "emptyGroups_other": "由来源产生且将变空的 {{count, number}} 个分组会被移除。自建分组即使为空也会保留。",
+        "emptyGroupsNamed_other": "由来源产生且将变空的 {{count, number}} 个分组会被移除：{{names}}。自建分组即使为空也会保留。",
+        "noFetch": "服务器不再为它们获取台标和节目单。",
+        "keptTitle": "保留",
+        "kept": "{{items}}，以便你重新标记时使用。",
+        "keptAnd": "{{first}}和 {{second}}",
+        "keptNames_other": "{{count, number}} 个自定义名称",
+        "keptMappings_other": "{{count, number}} 个已确认的节目单匹配",
+        "keptGeneric": "自定义名称和已确认的节目单，以便你重新标记时使用。",
+        "stillInList": "频道本身仍保留在其来源的频道列表中。",
+        "exceptionsOne": "“{{name}}”仍保持选中；这些频道在其中成为例外，新频道仍会继续加入。",
+        "exceptionsMany": "{{names}} 仍保持选中；这些频道在其中成为例外，新频道仍会继续加入。",
+        "exceptionsMore": "{{names}} 和另外 {{count, number}} 个分组仍保持选中；这些频道在其中成为例外，新频道仍会继续加入。",
+        "stays_other": "{{count, number}} 个频道保持上架",
+        "staysNone": "此来源的频道将全部下架",
+        "staysGroup": "{{name}}（{{count, number}}）",
+        "staysMore_other": "{{list}} 和另外 {{count, number}} 个分组",
+        "listSeparator": "、",
+        "watchingNoNumber": "{{who}} 正在观看“{{channel}}”。画面将在几秒内停止。",
+        "favorites": "在收藏中：{{channels}}。",
+        "favoritesOf": "在 {{profiles}}的收藏中：{{channels}}。",
+        "favoriteProfiles_other": "{{count, number}} 个个人资料"
+      },
+      "filter": {
+        "search": "搜索",
+        "searchHelp": "名称、自定义名称和分组。多个词：须全部匹配；“-backup”表示排除。",
+        "toggle": "筛选",
+        "toggleActive_other": "筛选 · {{count, number}} 项生效",
+        "panel": "筛选",
+        "summaryAll": "全部",
+        "summaryMore": "{{names}} +{{count, number}}",
+        "facetSearch": "搜索{{facet}}",
+        "facetPlaceholder": "搜索{{facet}}",
+        "noValue": "没有符合的值。",
+        "showAll": "显示全部 {{count, number}} 个",
+        "showLess": "收起",
+        "chips": {
+          "label": "生效的筛选",
+          "search": "搜索：“{{query}}”",
+          "searchRemove": "移除搜索“{{query}}”",
+          "value": "{{facet}}：{{value}}",
+          "valueRemove": "移除筛选 {{facet}}：{{value}}",
+          "onlyRemove": "移除筛选 {{label}}",
+          "none": "没有生效的筛选。"
+        },
+        "reset": "重置所有筛选",
+        "onlyNewWithoutGuide": "新上架、无节目单（{{count, number}}）",
+        "facets": {
+          "source": {
+            "title": "来源"
+          },
+          "sourceGroup": {
+            "title": "来源分组"
+          },
+          "group": {
+            "title": "分组",
+            "none": "不在任何分组中"
+          },
+          "state": {
+            "title": "状态",
+            "on": "实际开启",
+            "off": "已关闭",
+            "hidden": "分组已隐藏",
+            "missing": "来源中缺失",
+            "unplayable": "无法播放"
+          },
+          "guide": {
+            "title": "节目单",
+            "byId": "按 ID",
+            "byName": "按名称",
+            "manual": "手动",
+            "stale": "已过时",
+            "suggested": "有建议",
+            "none": "无",
+            "loading": "正在加载"
+          },
+          "logo": {
+            "title": "台标",
+            "ok": "有台标",
+            "pending": "正在获取台标",
+            "none": "无台标",
+            "failed": "台标获取失败"
+          },
+          "keepWarm": {
+            "title": "保持就绪",
+            "yes": "保持就绪",
+            "no": "未保持就绪"
+          },
+          "prefix": {
+            "title": "名称前缀",
+            "value": "“{{prefix}}”",
+            "none": "无前缀",
+            "hint": "服务器从名称开头读取，例如“DE:”或“UK |”。"
+          },
+          "quality": {
+            "title": "名称中的画质",
+            "uhd": "4K / UHD",
+            "fhd": "FHD",
+            "hd": "HD",
+            "sd": "SD",
+            "hevc": "HEVC",
+            "none": "未注明",
+            "hint": "名称末尾的 HD、FHD、4K、SD、HEVC。"
+          },
+          "backup": {
+            "title": "备用频道",
+            "yes": "仅备用频道",
+            "no": "不含备用频道",
+            "hint": "名称中含“backup”“+1”或“ALT”。"
+          },
+          "mark": {
+            "title": "标记",
+            "marked": "已标记",
+            "excepted": "从已选分组中排除",
+            "unmarked": "未标记"
+          },
+          "draft": {
+            "title": "草稿",
+            "changed": "已更改，未应用",
+            "unchanged": "未更改"
+          },
+          "isNew": {
+            "title": "新",
+            "yes": "是，同步后新增",
+            "no": "否，已知",
+            "hint": "“新”会一直显示，直到你标记该频道或选择“不再显示为新”。"
+          },
+          "sourceLogo": {
+            "title": "来源中的台标",
+            "yes": "提供台标",
+            "no": "无台标"
+          },
+          "epgId": {
+            "title": "节目单 ID",
+            "yes": "有",
+            "no": "缺失",
+            "hint": "有 ID 时，服务器能可靠地找到节目单。"
+          },
+          "addedSince": {
+            "title": "上架时间晚于",
+            "value": "{{when}}"
+          }
+        },
+        "tooManyWords": "最多 10 个词。"
+      },
+      "window": {
+        "gapChannels_other": "中间有 {{count, number}} 个频道未加载",
+        "gapGroups_other": "中间有 {{count, number}} 个分组未加载",
+        "gapRows": "（第 {{from, number}} 到 {{to, number}} 行，共 {{total, number}} 行）。",
+        "loadMore": "再加载 {{count, number}} 个",
+        "loadedSplit": "已加载：第 1 到 {{headEnd, number}} 行和第 {{tailStart, number}} 到 {{total, number}} 行，共 {{total, number}} 行。",
+        "loadedAll": "已全部加载 {{count, number}} 个。",
+        "loadedSome": "已加载 {{shown, number}} / {{total, number}} · 滚动时继续加载",
+        "loadedPart": "已加载 {{shown, number}} / {{total, number}}。"
+      },
+      "groupPicker": {
+        "placeholder": "搜索分组或输入新名称",
+        "toggle": "显示全部分组",
+        "newNamed": "新分组“{{name}}”",
+        "newAsk": "新分组…",
+        "newAskHint": "（输入名称）",
+        "none": "无分组（仅在“全部”中）",
+        "more_other": "另有 {{count, number}} 个；请继续输入。",
+        "typeName": "输入新分组的名称。"
+      },
+      "channelList": {
+        "count_other": "{{count, number}} 个频道",
+        "ofTotal": "（已上架共 {{total, number}} 个）",
+        "sort": {
+          "label": "排序",
+          "number": "编号",
+          "name": "名称",
+          "source": "来源和分组"
+        },
+        "add": "添加频道…",
+        "columns": {
+          "number": "编号",
+          "guide": "节目单",
+          "groupsEmpty": "–"
+        },
+        "table": "已上架的频道",
+        "selectAllHits": "选择全部结果（{{count, number}}）",
+        "row": {
+          "inSource": "在来源“{{name}}”中",
+          "groups": "分组：{{list}}",
+          "groupsNone": "无",
+          "watched": "正在观看",
+          "missingSince_other": "来源中已缺失 {{count, number}} 天",
+          "suggestion": "建议",
+          "editLabel": "编辑：{{name}}"
+        },
+        "empty": {
+          "none": "尚未上架任何频道。请打开某个来源的频道列表，选择你需要的频道。",
+          "toSources": "前往来源",
+          "filtered": "没有符合筛选条件的频道。"
+        },
+        "listHint": "未上架，但在频道列表中：<links/>",
+        "listHintItem_other": "“{{source}}”中含“{{query}}”的 {{count, number}} 个频道",
+        "cleanup": {
+          "title": "“{{name}}”有 {{channels, number}} 个频道和 {{groups, number}} 个分组已上架。",
+          "titleChannels": "“{{name}}”有 {{channels, number}} 个频道已上架。",
+          "body": "这是有频道列表之前的方式：全部导入。在频道列表中取消选择所有分组，选择需要的分组，然后应用。其余频道留在频道列表中，不占用任何资源。",
+          "action": "在频道列表中整理"
+        },
+        "selection": {
+          "allHits": "选择全部 {{count, number}} 个结果",
+          "allNote": "此筛选的全部结果。",
+          "allNoteExcept_other": "此筛选的全部结果，不含已取消选择的 {{count, number}} 个。",
+          "dropped_other": "{{count, number}} 个已选频道不符合新筛选，已取消选择；{{kept}}。",
+          "kept_other": "{{count, number}} 个仍保持选中",
+          "cleared_other": "选择已清除：已选的 {{count, number}} 个频道均不符合新筛选。",
+          "allSaid": "已选择全部 {{count, number}} 个结果。",
+          "clearedSaid": "选择已清除。",
+          "count_other": "已选择 {{count, number}} 个",
+          "lifted": "“全部结果”选择适用于之前的筛选，现已取消。",
+          "idLimit": "最多可逐个选择 {{max, number}} 个频道。如需更多：请使用“{{allHits}}”。",
+          "idLimitOnly": "最多可逐个选择 {{max, number}} 个频道。",
+          "exceptLimit": "最多可逐个取消选择 {{max, number}} 个频道。"
+        },
+        "bulk": {
+          "label": "对所选项的操作",
+          "addGroup": "添加到分组…",
+          "removeGroup": "从分组移除…",
+          "number": "重新编号…",
+          "guide": "节目单…",
+          "takeOut": "下架…",
+          "pick": "操作",
+          "run": "执行",
+          "refused": "操作被拒绝。",
+          "done": {
+            "on_other": "已开启 {{count, number}} 个频道。",
+            "off_other": "已关闭 {{count, number}} 个频道。",
+            "warmOn_other": "{{count, number}} 个频道将保持就绪。",
+            "warmOff_other": "{{count, number}} 个频道不再保持就绪。",
+            "addGroup_other": "已将 {{count, number}} 个频道添加到“{{name}}”。",
+            "removeGroup_other": "已从“{{name}}”移除 {{count, number}} 个频道。",
+            "number_other": "已从 {{number}} 起为 {{count, number}} 个频道编号。",
+            "guideConfirmed_other": "已确认 {{count, number}} 条建议。",
+            "guideNone_other": "{{count, number}} 个频道不再使用节目单。",
+            "guideSearch_other": "{{count, number}} 个频道将在“{{name}}”中查找节目单。",
+            "takeOut_other": "已下架 {{count, number}} 个频道。",
+            "takeOutDropped_other": "已下架 {{count, number}} 个频道，移除了 {{groups}}。",
+            "groups_other": "{{count, number}} 个分组",
+            "skippedSingle_other": "已跳过 {{count, number}} 个单独地址的频道；它们不属于任何频道列表。"
+          },
+          "on": "开启",
+          "off": "关闭",
+          "warmOn": "保持就绪",
+          "warmOff": "不保持就绪"
+        },
+        "keepWarmRefused": {
+          "title": "保持就绪被拒绝。",
+          "text_other": "“{{source}}”有 {{slots}}，因此最多可让 {{count, number}} 个频道保持就绪，且已全部占用。请先取消另一个频道的保持就绪。",
+          "slots_other": "{{count, number}} 个接收名额",
+          "oneSlot": "“{{source}}”只有一个接收名额，无法使用保持就绪。"
+        },
+        "offDialog": {
+          "titleOne": "要关闭“{{name}}”吗？",
+          "titleMany": "要关闭 {{count, number}} 个频道吗？",
+          "body": "有人正在观看。以下设备上的画面将在几秒内停止：",
+          "itemNoNumber": "{{name}}：{{who}}",
+          "restore": "重新开启后一切都会恢复。",
+          "confirm_other": "关闭 {{count, number}} 个频道"
+        },
+        "groupDialog": {
+          "removeTitle_other": "将 {{count, number}} 个频道移出分组",
+          "addHint": "一个频道可以属于多个分组。新加入的频道排在分组末尾。输入新名称即可创建分组。",
+          "removeHint": "仅显示包含所选频道的分组。频道仍保持上架。",
+          "removeCount_other": "所选频道中有 {{count, number}} 个在“{{name}}”中。",
+          "noGroups": "所选频道都不在任何分组中。",
+          "addNew_other": "创建分组并添加 {{count, number}} 个",
+          "removeConfirm": "移出分组"
+        },
+        "numberDialog": {
+          "title_other": "为 {{count, number}} 个频道重新编号",
+          "first": "起始编号",
+          "hint": "观众的频道列表按编号排列。",
+          "order": "顺序",
+          "orderNumber": "按现有编号",
+          "orderName": "按名称",
+          "preview": "预览",
+          "before": "原为 {{number}}",
+          "ellipsis": "…",
+          "skipped_other": "{{count, number}} 个编号已被其他频道使用，将被跳过。",
+          "noneSkipped": "没有编号已被占用。",
+          "confirm_other": "为 {{count, number}} 个频道重新编号"
+        },
+        "guideDialog": {
+          "title_other": "{{count, number}} 个频道的节目单",
+          "legend": "要执行什么操作？",
+          "confirm": "确认建议",
+          "confirmCount_other": "（所选频道中有 {{count, number}} 个有建议）",
+          "search": "在指定节目单来源中查找",
+          "none": "不使用节目单",
+          "source": "节目单来源",
+          "sourceNever": "{{name}}（从未加载）",
+          "searchHint": "服务器会在此来源中查找每个频道：先按 ID，再按完整名称。无法确定匹配的会成为建议。已确认的匹配保持不变。",
+          "neverLoaded": "“{{name}}”从未加载过，现在开始加载；在此之前，频道显示“正在加载”。",
+          "noneHint": "之后这些频道不再显示当前节目，下次加载后也不会显示。",
+          "actionConfirm_other": "确认 {{count, number}} 条建议",
+          "actionNone": "移除节目单",
+          "actionSearch": "匹配",
+          "searchHintNone": "服务器会在此来源中查找所选频道中没有节目单的频道。已有匹配（包括已过时的匹配）的频道保持不变。"
+        },
+        "takeOutDialog": {
+          "title_other": "要下架 {{count, number}} 个频道吗？",
+          "confirm_other": "下架 {{count, number}} 个频道"
+        },
+        "addDialog": {
+          "title": "上架频道",
+          "intro": "频道来自其来源的频道列表。请在那里搜索、标记并应用。",
+          "search": "搜索频道",
+          "placeholder": "名称",
+          "hits_other": "未上架的 {{count, number}} 个结果",
+          "notOffered_other": "{{count, number}} 个频道未上架",
+          "searchThere": "在那里搜索",
+          "searchThereLabel": "在那里搜索：{{name}}",
+          "openListLabel": "打开频道列表：{{name}}"
+        },
+        "channelDialog": {
+          "chosen": "（已选）",
+          "sourceName": "来源中的名称",
+          "noGroup": "不在任何分组中：仅在“全部”中。",
+          "groupsHint": "观众按分组选择频道；一个频道可以属于多个分组。输入新名称即可创建分组。",
+          "check": "检查频道"
+        },
+        "selectLoaded": "选择已加载的"
+      },
+      "groupList": {
+        "lead": "观众按分组、依此顺序选择频道。你创建分组，或在频道列表中选择来源分组时，就会产生分组。",
+        "origin": {
+          "label": "出处",
+          "all": "全部",
+          "own": "自建",
+          "from": "来自“{{name}}”",
+          "rowFrom": "来自“{{name}}”",
+          "rowOwn": "自建"
+        },
+        "show": {
+          "shown": "已显示",
+          "hidden": "已隐藏 {{count, number}}",
+          "empty": "空 {{count, number}}"
+        },
+        "count_other": "{{count, number}} 个分组",
+        "ofTotal": "（共 {{total, number}} 个）",
+        "arrowsHint": "箭头只在未筛选的列表中可用；“移动…”始终可用。",
+        "selection": {
+          "selected_other": "已选择 {{count, number}} 个分组",
+          "dropped_other": "{{count, number}} 个已选分组不符合新筛选，已取消选择。"
+        },
+        "bulk": {
+          "label": "对所选分组的操作",
+          "hide": "隐藏",
+          "show": "显示",
+          "delete": "删除…",
+          "hidden_other": "已隐藏 {{count, number}} 个分组。",
+          "shown_other": "已显示 {{count, number}} 个分组。",
+          "deleted_other": "已删除 {{count, number}} 个分组。"
+        },
+        "columns": {
+          "order": "顺序"
+        },
+        "arrangeLabel": "整理频道：{{name}}",
+        "renameLabel": "重命名：{{name}}",
+        "deleteLabel": "删除：{{name}}",
+        "move": {
+          "action": "移动…",
+          "label": "移动：{{name}}，当前位于第 {{position, number}} 位",
+          "title": "移动“{{name}}”",
+          "now": "当前位于第 {{position, number}} 位，共 {{total, number}} 位。",
+          "field": "移到第几位",
+          "between": "移动后位于 {{before}} 和 {{after}} 之间。",
+          "start": "开头",
+          "end": "末尾",
+          "range": "1 到 {{max, number}} 之间的整数。",
+          "top": "移到最上面",
+          "bottom": "移到最下面",
+          "confirm": "移到第 {{position, number}} 位",
+          "confirmPlain": "移动"
+        },
+        "deleteDialog": {
+          "titleMany": "要删除 {{count, number}} 个分组吗？",
+          "staysOne_other": "{{count, number}} 个频道仍保持上架，只是不再属于此分组。",
+          "staysMany_other": "{{count, number}} 个频道仍保持上架，只是不再属于这些分组。",
+          "emptyMany": "这些分组中没有频道。",
+          "orphans_other": "之后 {{count, number}} 个频道将不属于任何分组，只能在“全部”中找到。",
+          "recreateOne": "“{{name}}”来自一个已选的来源分组。如果同步时该分组带来新频道，服务器会在末尾重新创建此分组。如果不希望这样：请在频道列表中选择“仅已标记的”。",
+          "becomeVisible_other": "{{count, number}} 个频道原先只在已隐藏的分组中，现在将对观众可见。",
+          "recreateMany": "其中 {{count, number}} 个来自已选的来源分组。如果同步时这些分组带来新频道，服务器会在末尾重新创建分组。如果不希望这样：请在频道列表中选择“仅已标记的”。",
+          "confirmMany": "删除 {{count, number}} 个"
+        }
+      },
+      "guidePage": {
+        "tiles": {
+          "mapped": "已匹配",
+          "mappedDetail": "按 ID {{byId, number}} 个 · 按名称 {{byName, number}} 个 · 手动 {{manual, number}} 个",
+          "stale": "已过时",
+          "staleDetail": "匹配已不再适用",
+          "suggested": "有建议",
+          "none": "无",
+          "loading": "正在加载",
+          "label_other": "{{title}}：{{count, number}} 个频道。在“频道”中显示",
+          "labelDetail_other": "{{title}}：{{count, number}} 个频道（{{detail}}）。在“频道”中显示"
+        },
+        "countedNote": "只统计已上架的频道。点击后会在“频道”中显示它们，你可以在那里批量匹配。",
+        "loadAll": "全部加载",
+        "sourcesNote": "每个来源都可以单独加载；多个来源会依次加载。只保存已上架频道的节目。",
+        "state": {
+          "running": "正在加载，{{percent}}%",
+          "queued": "正在排队",
+          "never": "从未加载",
+          "waiting_other": "{{count, number}} 个频道在等待"
+        },
+        "actions": {
+          "loading": "正在加载…",
+          "waiting": "正在等待…",
+          "retry": "重新加载",
+          "retryLabel": "重新加载 {{name}}",
+          "load": "加载",
+          "loadLabel": "加载 {{name}}",
+          "loadNowLabel": "立即加载 {{name}}"
+        },
+        "said": {
+          "loading": "正在加载“{{name}}”。",
+          "queued": "“{{name}}”正在等待当前来源加载完毕。",
+          "all": "所有节目单来源将依次加载。",
+          "loaded_other": "“{{name}}”已加载：{{count, number}} 个频道中有 {{mapped, number}} 个有节目单。"
+        },
+        "suggestions": {
+          "title": "建议和已过时的匹配",
+          "open": "{{count, number}} 个待处理",
+          "help": "服务器无法确定这些频道的匹配，或其匹配已不再适用。请确认建议、选择其他项或“无”。如需批量处理：在“频道”中筛选，然后使用“节目单…”。",
+          "suggestion": "建议：{{name}}",
+          "showAll": "在“频道”中显示全部 {{count, number}} 个有建议的频道",
+          "confirmLabel": "确认：{{channel}} 的建议",
+          "otherLabel": "为 {{channel}} 选择其他建议"
+        },
+        "unmapped": {
+          "showAll": "在“频道”中显示全部 {{count, number}} 个无节目单的频道"
+        }
+      },
+      "underway": {
+        "titleNew_other": "进行中：{{count, number}} 个新上架频道",
+        "titleDone_other": "已准备就绪：{{count, number}} 个新上架频道",
+        "titleGuide": "进行中：节目单",
+        "titleLogos": "进行中：台标",
+        "logos": "台标",
+        "logosProgress": "已获取 {{done, number}} / {{total, number}}",
+        "logosOffer": "已获取 {{done, number}} / {{total, number}} 个频道",
+        "noLogo_other": "{{count, number}} 个频道在来源中没有台标",
+        "logosFailed_other": "{{count, number}} 个失败",
+        "guide": "节目单",
+        "guideQueued": "“{{name}}”正在排队",
+        "guideRunning": "正在加载“{{name}}”，{{percent}}%",
+        "guideRunningNoSize": "正在加载“{{name}}”",
+        "guideFailed": "“{{name}}”失败",
+        "guideFor_other": "用于 {{count, number}} 个频道",
+        "mapped": "{{count, number}} 个已匹配",
+        "suggested": "{{count, number}} 个有建议",
+        "without": "{{count, number}} 个无节目单",
+        "from": "来自 {{names}}",
+        "searchedIn": "已在“{{name}}”中查找",
+        "namesAnd": "{{first}} 和 {{second}}",
+        "partSeparator": "，",
+        "noGuide_other": "{{count, number}} 个频道还没有节目单。也许其他节目单来源有。",
+        "searchOther": "在其他节目单来源中查找…",
+        "show": "显示这些频道",
+        "details": "详情",
+        "hide": "隐藏",
+        "hideLabel": "隐藏：“进行中”提示",
+        "jobs": "后台任务",
+        "sum": {
+          "logos": "台标 {{done, number}} / {{total, number}}",
+          "guideDone": "节目单已匹配",
+          "guidePercent": "节目单 {{percent}}%",
+          "guideWaiting": "节目单等待中",
+          "source": "“{{name}}” {{percent}}%",
+          "sourceWaiting": "“{{name}}”等待中"
+        }
+      },
+      "listErrors": {
+        "not_found": "此来源已不存在。列表显示当前状态。",
+        "no_source_list": "此来源没有频道列表：单个地址和节目单来源不带频道列表。",
+        "live_list_changed": "频道列表在此期间已更改，例如因为同步。预览已重新计算；请检查后再次应用。",
+        "live_selection_changed": "结果在此期间已更改。选择保持不变；请检查数量后重试。",
+        "steps": "无法应用草稿：某个步骤无效，或步骤过多。请放弃草稿后重试。",
+        "filter": "此筛选无效。请重置筛选后重试。",
+        "numberFrom": "“起始编号”必须是 1 到 99999 之间的整数。",
+        "numbers_exceed_max": "最后一个编号将大于 99999。请选择较小的起始编号。",
+        "targets": "某个已选分组已不存在。请重新选择分组。",
+        "change": "请为所选项选择且仅选择一个操作。",
+        "groupGone": "此分组已不存在。列表显示当前状态。",
+        "position": "此位置不存在。请选择 1 到 {{max, number}} 之间的位置。",
+        "q": "此搜索无效：最多 200 个字符、10 个词。",
+        "selection": "此选择无效。请重新选择后重试。"
+      }
     }
   },
   "language": {
@@ -6815,6 +8204,12 @@
         "tooltip": "{{date}}：{{value}}"
       },
       "metadataLanguageChip": "简介语言：{{language}}"
+    },
+    "liveTv": {
+      "title": "电视",
+      "label": "可以看电视",
+      "help": "电视没有年龄分级。",
+      "capped": "此账户不能看电视。管理员可在“账户”中设置此权限。"
     }
   },
   "invite": {
@@ -6925,7 +8320,8 @@
     "bitrateValue": "{{value}} kbit/s",
     "streamsValue_other": "{{count}} 个串流",
     "watchValue": "每天 {{count}} 分钟",
-    "capped": "此个人资料受账户限制：{{summary}}。"
+    "capped": "此个人资料受账户限制：{{summary}}。",
+    "liveTvHint": "带宽和最高画质不适用于电视，观看时长和同时串流数则适用。"
   },
   "offline": {
     "unknownTitle": "未知作品",
@@ -8207,5 +9603,69 @@
       "unwatched": "已移除已观看标记：{{title}}",
       "listed": "已将 {{count}} 部作品加入我的片单"
     }
+  },
+  "liveTv": {
+    "title": "电视",
+    "live": "直播",
+    "loading": "正在加载频道…",
+    "disturbed": "频道信号受干扰。",
+    "retry": "重试",
+    "slotsBusy": "所有接收名额都已占用。请稍后再试。",
+    "notAllowed": "此个人资料未获准看电视。",
+    "noChannel": "尚未设置任何频道。",
+    "noSignal": "此频道目前没有画面。",
+    "notPlayable": "此频道无法在此设备上播放。",
+    "noGuide": "暂无节目单",
+    "noInfo": "暂无信息",
+    "paused": "已暂停",
+    "behindLive": "落后直播 {{time}}",
+    "pause": "暂停",
+    "resume": "继续",
+    "toLive": "回到直播",
+    "channelList": "频道列表",
+    "groups": "分组",
+    "favorites": "收藏",
+    "all": "全部",
+    "noFavorites": "还没有收藏。用星标标记频道。",
+    "emptyGroup": "此分组中没有频道。",
+    "addFavorite": "添加到收藏",
+    "removeFavorite": "从收藏中移除",
+    "number": "频道 {{number}}",
+    "directEntry": "直接选台 {{digits}}",
+    "now": "当前",
+    "next": "接下来",
+    "times": "{{start}} – {{end}}",
+    "previousChannel": "上一个频道",
+    "nextChannel": "下一个频道",
+    "guide": "节目指南",
+    "guideClose": "关闭节目指南",
+    "guideNow": "现在",
+    "guideEarlier": "上一个节目",
+    "guideLater": "下一个节目",
+    "watchChannel": "观看此频道",
+    "slotsBusyWatch": "所有接收名额都已占用。以下频道已在播放，可以一起观看：",
+    "notPlayableHere": "无法在此播放",
+    "pauseBufferFull": "暂停缓存已满",
+    "pauseToLive": "已存储的部分已播放完毕，继续直播。",
+    "pauseRefused": {
+      "off": "此服务器已关闭暂停功能。画面继续直播。",
+      "full": "暂停缓存已满。画面继续直播。",
+      "unusable": "暂停缓存目前不可用。画面继续直播。",
+      "limit": "此账户已有四个暂停在进行。画面继续直播。"
+    },
+    "pauseSourceLost": "来源曾中断。已存储的部分会播放完毕，然后继续直播。",
+    "pauseExpired": "暂停已丢失，继续直播。",
+    "pauseFailed": "暂停未成功。画面继续直播。",
+    "audioTrack": "音轨",
+    "audioTrackNumber": "音轨 {{number}}",
+    "tooManyRequests": "请求过多，请稍候。",
+    "conversionsBusy": "服务器正在转换的频道数量已达上限。请稍后再试。",
+    "lag": "−{{time}}",
+    "progress": "{{title}} 的进度",
+    "nowTitle": "当前 · {{title}}",
+    "nextAt": "{{time}} · {{title}}",
+    "noChannelHere": "目前此处没有可用的频道；部分频道仅在家庭网络中可用。",
+    "favoriteLabel": "{{name}}：收藏",
+    "favoriteFailed": "无法更改“{{name}}”的星标。请重试。"
   }
 }
