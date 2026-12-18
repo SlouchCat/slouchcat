@@ -6,6 +6,7 @@ import { problemMessage } from '@/api/errors';
 import { countryName, stationPlace } from '@/app/radio/labels';
 import { radioKeys } from '@/app/radio/queries';
 import { usePagedList, type PlaceRange } from '@/lib/pagedList';
+import { invalidateAfterChange, queriesAtRest } from '@/lib/queryRefresh';
 import { Chip, Notice, SelectField, Skeleton, StationLogo, Text } from '@/ui';
 import {
   AriaButton,
@@ -109,9 +110,12 @@ export function StationsTab({ onEdit, titleRef }: StationsTabProps) {
 
   // After a step: the lists anew, and the focus on the h1 when its control went with them (a
   // row out of the offer view, the undo with its message, the button that turned disabled).
+  // A search typed right before the step: its first read on its way is asked again, and when it
+  // starts while the lists are read anew, the focus is judged only once they rest (queryRefresh).
   const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: radioAdminKeys.all });
+    await invalidateAfterChange(queryClient, { queryKey: radioAdminKeys.all });
     await queryClient.invalidateQueries({ queryKey: radioKeys.all });
+    await queriesAtRest(queryClient, { queryKey: radioAdminKeys.all });
     await afterRender();
     focusTitleIfLost(titleRef);
   };
