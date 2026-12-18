@@ -1,5 +1,54 @@
 # Aktueller Stand
 
+## Release 1.59.0 ist Kandidat; Radio-Verwaltung: Senderliste nach einem Schritt neu gelesen (18. Dezember 2026)
+
+**Release 1.59.0 (Fernsehen, Konzept 31) ist seit dem 18. Dezember 2026 Kandidat**, auf Marcos Wort «Mach einen
+Release». PR #282 (Merge-Commit 98e70b23f, Kopf 9fc2a429e, Gate `ci` grün) brachte die 1182 Texte des Fernsehens
+in die zwanzig übrigen Sprachen (je Sprache übersetzt und von einem zweiten Agenten gegengelesen), vier
+Korrekturen an den Quelltexten in `de`, `de-DE` und `en`, den Abschnitt 12 «Fernsehen» im Glossar
+(`docs/i18n/glossar.md`) und die Versionsstellen in `deploy/`. Tag `v1.59.0` auf dem Merge-Commit, Release-Lauf
+50323433707 grün: Vorabversion, der Zeiger `candidate` nennt 1.59.0, «latest» bleibt 1.45.1. test (CT 191) ist
+aufgefrischt (Kopie von produktiv, 1.45.1, Testbetrieb an, Kanal `candidate`).
+
+**Offen:** Marcos Abnahme auf test (Teststufe 4) und Freigabe 2. `promote.yml` läuft nur auf dieses Wort; danach
+`task server:freeze:x-clients` mit dem freigegebenen Tag. Neue Versionen der Handy- und der Fernseher-App für
+das Fernsehen gehören nicht zu 1.59.0.
+
+**Prüfungen des Release-Zweigs (Commit 9fc2a429e):** `task i18n:check` grün, `task i18n:status` 0 fehlende
+Texte in 22 Dateien. `task ci` lokal in Teilen: `ci:workflows`, `ci:server`, `ci:relay`, `ci:android`, `ci:web`
+(2842 Tests), `ci:storybook` (609), `build` grün; e2e 928 bestanden, 1 rot
+(`web/e2e/admin-radio.spec.ts:345`). Ein erster Lauf von `task ci` als ein Befehl endete mit `oom-kill` (Vitest
+neben dem Gradle-Daemon im Speicherkäfig), ohne Testfehler; darum die Teile nacheinander.
+
+**Der rote Radio-Test war ein Fehler im Produkt, nicht nur im Test.** Auf «Sender» der Radio-Verwaltung liess
+eine Suche, die direkt vor «Aus dem Angebot nehmen» getippt wurde, den Sender in der Liste stehen oder den
+Fokus auf dem `body`:
+
+- `invalidateQueries` startet einen laufenden Abruf nur neu, wenn die Abfrage schon Daten hat (query-core
+  5.104.2, `Query.fetch`, `cancelRefetch`). Der erste Abruf der gesuchten Ansicht, vor dem Schritt gefragt,
+  lief weiter; seine Antwort löschte die Markierung «veraltet». Die Liste zeigte den Sender weiter als «im
+  Angebot» (Trace des roten Laufs: nach dem `POST …/offer/apply` kein Abruf der Senderliste mehr).
+- Wechselte die Ansicht, während die Liste nach dem Schritt neu gelesen wurde (das Tippen ruhte erst dann,
+  oder ein Filter kam dazu), ersetzte sie den Abruf der Invalidierung; die endete früh, und der Fokus wurde
+  beurteilt, bevor die Zeile ging.
+
+Korrektur: `web/src/lib/queryRefresh.ts` mit `invalidateAfterChange` (bricht erste Abrufe der Abfragen ab,
+die die Invalidierung neu liest, bevor es invalidiert) und `queriesAtRest` (wartet, bis kein Abruf mehr
+läuft); `StationsTab` nutzt beide nach jedem Schritt. Der e2e-Test bleibt unverändert. Belege: zwei neue
+Komponententests in `web/src/features/admin/RadioAdminPage.test.tsx` und neun Tests der Helfer, darunter einer,
+der das Verhalten der Bibliothek festhält und rot wird, sollte `invalidateQueries` erste Abrufe einmal selbst
+neu starten. Gegenprobe: Beide Komponententests sind am alten `StationsTab` rot, der Test zum Ansichtswechsel
+ist ohne die verzögerte Prüfung in `queriesAtRest` rot. `task web:check:fast` grün (105 betroffene Testdateien,
+1531 Tests); `task e2e:quick -- e2e/admin-radio.spec.ts -g "unreachable ones removed" --repeat-each 20` 20 von
+20 grün (vorher im selben Lauf der dritte von drei rot); `task e2e -- e2e/admin-radio.spec.ts` in Chromium und
+Firefox 11 von 11 grün. Eine unabhängige Durchsicht (code-reviewer) fand keinen Blocker; ihre zwei Punkte
+(`queriesAtRest` sah die Lücke zwischen altem und neuem Abruf eines Ansichtswechsels als Ruhe; der Abbruch traf
+mehr Abfragen, als die Invalidierung neu liest) sind eingearbeitet und je mit einem Test belegt.
+
+Dieselbe Lücke haben grundsätzlich alle Stellen, die nach einem Speichern nur `invalidateQueries` rufen,
+während eine neue Ansicht ihren ersten Abruf macht. Geändert ist nur «Sender» (Suche mit Entprellung und
+Aktion je Zeile); die anderen Stellen sind nicht durchgesehen.
+
 ## Live-TV: Konzept 31, Pakete 1 bis 14, in `main` (PR #280 gemergt am 18. Dezember 2026)
 
 **PR #280 ist am 18. Dezember 2026 gemergt** (Merge-Commit e185944e4, Kopf 38b9937be, PR-Lauf 50253014837
