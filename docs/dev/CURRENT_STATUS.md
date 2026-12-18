@@ -1,5 +1,23 @@
 # Aktueller Stand
 
+## Patch-Release 1.59.1: die Korrektur der Radio-Senderliste (18. Dezember 2026)
+
+Auf Marcos Wort «Mach einen Patch-Release 1.59.1 mit der Radio-Korrektur». 1.59.1 bringt gegenüber 1.59.0
+genau eine Änderung am Produkt: die Korrektur aus PR #283 (`web/src/lib/queryRefresh.ts`, genutzt in
+`StationsTab`; Abschnitt «Release 1.59.0 ist Kandidat; Radio-Verwaltung …» weiter unten). Dazu kommen der
+eingefrorene Stand der Operationen mit `x-clients` (PR #284, nur Testdaten) und die Versionsstellen in
+`deploy/` (`.env.example`, `compose.yaml`, `compose.updater.yaml`, `compose.multicast.yaml`). Keine
+Migration, Vertrag unverändert 1.59.0, keine neuen Texte (`task i18n:status`: 0 fehlende Texte in 22 Dateien,
+`task i18n:check` grün).
+
+Der Tag `v1.59.1` kommt auf den Merge-Commit dieses PR und ist ein **Kandidat**: Vorabversion, «latest»
+bleibt 1.59.0, bis Marco nach der Abnahme auf test Freigabe 2 gibt und `promote.yml` läuft. Vor der Abnahme
+wird test aufgefrischt.
+
+**Geprüft auf dem Zweig:** `task check:fast` und die Übersetzungsprüfung. `task ci` lief lokal nicht noch
+einmal: Der Zweig ändert gegenüber `main` nur die fünf Versionszeilen und diesen Eintrag, und den Inhalt
+von `main` hat der volle PR-Lauf von PR #284 geprüft; die CI prüft diesen PR vollständig.
+
 ## Release 1.59.0 ist freigegeben und «latest» (18. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.0 auf test (CT 191) über Verwaltung › Server installiert (test meldete danach
