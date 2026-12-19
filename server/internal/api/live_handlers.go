@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -46,10 +47,25 @@ func (s *server) ListLiveChannels(ctx context.Context, _ gen.ListLiveChannelsReq
 	// «Wird aufgenommen» (concept 32 section 9.3): the recording service says which programmes of
 	// the account the profile may see marked; package live knows nothing of recordings.
 	marks := s.recordingMarks(ctx, session)
+	var from, until time.Time // the programmes shown, for the marks of the series rules
+	for _, c := range list.Channels {
+		for _, p := range []*model.LiveProgrammeBrief{c.Now, c.Next} {
+			if p != nil {
+				if from.IsZero() || p.Start.Before(from) {
+					from = p.Start
+				}
+				if p.End.After(until) {
+					until = p.End
+				}
+			}
+		}
+	}
+	rules := s.ruleMarks(ctx, session, from, until)
 	brief := func(channel int64, p *model.LiveProgrammeBrief) *gen.LiveProgrammeBrief {
 		out := toLiveProgrammeBrief(p)
 		if out != nil {
-			out.Recording = marks[recordingMarkKey{channel, p.Start.UnixMilli()}]
+			key := recordingMarkKey{channel, p.Start.UnixMilli()}
+			out.Recording, out.SeriesRule = marks[key], rules[key]
 		}
 		return out
 	}
@@ -402,13 +418,26 @@ func (s *server) GetLiveGuide(ctx context.Context, req gen.GetLiveGuideRequestOb
 		return s.problem(ctx, err), nil
 	}
 	marks := s.recordingMarks(ctx, session) // «wird aufgenommen», filtered by the recording service
+	var from, until time.Time               // the programmes shown, for the marks of the series rules
+	for _, c := range list {
+		for _, p := range c.Programmes {
+			if from.IsZero() || p.Start.Before(from) {
+				from = p.Start
+			}
+			if p.End.After(until) {
+				until = p.End
+			}
+		}
+	}
+	rules := s.ruleMarks(ctx, session, from, until) // «Serie wird aufgenommen»
 	out := gen.LiveGuide{Channels: make([]gen.LiveGuideChannel, 0, len(list))}
 	for _, c := range list {
 		programmes := make([]gen.LiveProgramme, 0, len(c.Programmes))
 		for _, p := range c.Programmes {
+			key := recordingMarkKey{c.ChannelID, p.Start.UnixMilli()}
 			programmes = append(programmes, gen.LiveProgramme{Start: p.Start.UTC(), End: p.End.UTC(), Title: p.Title,
 				Subtitle: optString(p.Subtitle), Description: optString(p.Description),
-				Recording: marks[recordingMarkKey{c.ChannelID, p.Start.UnixMilli()}]})
+				Recording: marks[key], SeriesRule: rules[key]})
 		}
 		out.Channels = append(out.Channels, gen.LiveGuideChannel{Id: c.ChannelID, Programmes: programmes})
 	}

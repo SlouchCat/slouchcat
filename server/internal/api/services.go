@@ -929,4 +929,25 @@ type RecordingService interface {
 	// Marks returns the programmes of the account that are planned, wait or run, as far as the
 	// profile may see their recording; none without the TV right.
 	Marks(ctx context.Context, r *http.Request, session model.Session) ([]model.RecordingMark, error)
+
+	// Package 3b part 2: the series rules, the groups of the library and a deleted account.
+
+	// SeriesRecordings answers listLiveRecordings with series: model.ErrNotFound without the TV
+	// right, *model.ValidationError for a key or cursor that is none.
+	SeriesRecordings(ctx context.Context, r *http.Request, session model.Session, key, cursor string, limit int) (model.RecordingList, error)
+	// CreateRule answers createLiveRecordingRule. It returns the rule and whether it was created; a
+	// nil rule without an error is a rule the profile may not see (202). Errors: model.ErrNotFound,
+	// model.ErrProgrammeChanged, model.ErrRecordingStorage, *model.ValidationError.
+	CreateRule(ctx context.Context, r *http.Request, session model.Session, in model.RecordingRuleInput) (*model.RecordingRule, bool, error)
+	// Rules answers listLiveRecordingRules: model.ErrNotFound without the TV right.
+	Rules(ctx context.Context, r *http.Request, session model.Session) ([]model.RecordingRule, error)
+	// DeleteRule answers deleteLiveRecordingRule: model.ErrNotFound, model.ErrRecordingNotYours,
+	// model.ErrSandbox.
+	DeleteRule(ctx context.Context, r *http.Request, session model.Session, id string) error
+	// RuleMarks returns the programmes between from and until that belong to a series rule the
+	// profile may see; none without the TV right.
+	RuleMarks(ctx context.Context, r *http.Request, session model.Session, from, until time.Time) ([]model.RecordingRuleMark, error)
+	// EndAccount ends the running recordings of an account before it is deleted and waits for
+	// their end state.
+	EndAccount(ctx context.Context, accountID int64) error
 }

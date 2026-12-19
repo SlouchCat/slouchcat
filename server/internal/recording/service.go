@@ -471,11 +471,28 @@ func (s *Service) Accounts(ctx context.Context) ([]model.RecordingAccount, error
 	if err != nil {
 		return nil, err
 	}
+	rules, err := s.ruleCounts(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]model.RecordingAccount, 0, len(rows))
 	for _, r := range rows {
 		a := account(r.ID, r.Email, r.RecordingQuotaGb, st.quota)
-		a.UsedBytes, a.Recordings = usage[r.ID].Used, int(usage[r.ID].Recordings)
+		a.UsedBytes, a.Recordings, a.Rules = usage[r.ID].Used, int(usage[r.ID].Recordings), rules[r.ID]
 		out = append(out, a)
+	}
+	return out, nil
+}
+
+// ruleCounts returns how many series rules each account has (section 13.2: a number, no title).
+func (s *Service) ruleCounts(ctx context.Context, q *recordingq.Queries) (map[int64]int, error) {
+	rows, err := q.CountRecordingRulesByAccount(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("recording: rules: %w", err)
+	}
+	out := make(map[int64]int, len(rows))
+	for _, r := range rows {
+		out[r.AccountID] = int(r.Rules)
 	}
 	return out, nil
 }
@@ -523,8 +540,12 @@ func (s *Service) SetQuota(ctx context.Context, accountID int64, quotaGb *int) (
 	if err != nil {
 		return model.RecordingAccount{}, err
 	}
+	rules, err := s.ruleCounts(ctx, q)
+	if err != nil {
+		return model.RecordingAccount{}, err
+	}
 	a := account(r.ID, r.Email, r.RecordingQuotaGb, st.quota)
-	a.UsedBytes, a.Recordings = usage[r.ID].Used, int(usage[r.ID].Recordings)
+	a.UsedBytes, a.Recordings, a.Rules = usage[r.ID].Used, int(usage[r.ID].Recordings), rules[r.ID]
 	return a, nil
 }
 

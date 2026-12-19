@@ -6872,6 +6872,13 @@ export interface paths {
          *     recording without a known rating counts as 18) and, on a device away from home, without the
          *     recordings of a source «Nur im Heimnetz». Without the TV right of the account and of the
          *     profile the answer is 404 `not_found`.
+         *
+         *     Since package 3b part 2 (K32-T-55) the view `library` groups a series: a recording with a
+         *     `seriesKey` stands for its series when it is the newest of the series the profile sees, with
+         *     the number of its recordings the profile sees (`episodes`); `total` counts the entries. With
+         *     `series` (only with `view=library`) the answer lists the recordings of that group instead, by
+         *     season and episode (unknown ones last), then by broadcast; a key the profile sees nothing of
+         *     is an empty list.
          */
         get: operations["listLiveRecordings"];
         put?: never;
@@ -6970,6 +6977,68 @@ export interface paths {
          */
         post: operations["stopLiveRecording"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The series rules of the account the profile may see (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b part 2, sections 7.6, 9.3 and 13.1). The series
+         *     rules of the account of the session, oldest first, with their hints and the next recording.
+         *     A profile whose age limit (the lower of profile and account) is below 18 sees a rule only when
+         *     it may see at least one recording of it; `next` and `recordings` count only recordings the
+         *     profile may see. On a device away from home the rules of a channel «Nur im Heimnetz» are not
+         *     listed. Without the TV right the answer is 404 `not_found`.
+         */
+        get: operations["listLiveRecordingRules"];
+        put?: never;
+        /**
+         * Record a series from one of its programmes (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b part 2, section 7.6). The rule names the channel
+         *     and the start of a programme of the guide that has not ended; the server finds the programme
+         *     and its series itself and plans every future programme of the series on this channel, each
+         *     episode once, without the episodes the account has completed with the whole programme. A rule
+         *     has nothing to set and cannot be changed (O-12).
+         *
+         *     Per account there is one rule of a series on a channel: a second order, also by another
+         *     profile of the account, creates nothing and answers 200 with the rule that exists. A profile
+         *     that may not see the rule (section 9.3) gets 202 without content, whether the rule was new or
+         *     not. The order is checked in this order: the TV right and the channel (404), the folder and
+         *     the programme (409), the limit of 100 rules (422).
+         */
+        post: operations["createLiveRecordingRule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a series rule (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b part 2, sections 7.6 and 9.2). The rule goes;
+         *     its planned and waiting recordings are cancelled, running recordings and those with data stay.
+         *     Only the profile that created the rule and the primary profile of the account may do this;
+         *     the check comes after every check of the visibility.
+         */
+        delete: operations["deleteLiveRecordingRule"];
         options?: never;
         head?: never;
         patch?: never;
@@ -15741,6 +15810,11 @@ export interface components {
              *     only for a recording the profile may see; absent otherwise.
              */
             recording?: components["schemas"]["LiveRecordingMark"];
+            /**
+             * @description Since contract 1.60.0 (package 3b part 2): the programme belongs to a series rule of the
+             *     account on its channel. Only in `listLiveChannels` and only for a rule the profile may see.
+             */
+            seriesRule?: components["schemas"]["LiveRecordingRuleMark"];
         };
         /** @description Since contract 1.59.0. A channel by id and name, such as one that runs without a new reception slot. */
         LiveChannelRef: {
@@ -15774,6 +15848,11 @@ export interface components {
              *     Only for a recording the profile may see; absent otherwise.
              */
             recording?: components["schemas"]["LiveRecordingMark"];
+            /**
+             * @description Since contract 1.60.0 (package 3b part 2): the programme belongs to a series rule of the
+             *     account on its channel («Serie wird aufgenommen»). Only for a rule the profile may see.
+             */
+            seriesRule?: components["schemas"]["LiveRecordingRuleMark"];
         };
         /**
          * @description Runtime state of a source (contract 1.58.0): `idle` (no reception), `receiving`, `recovering`
@@ -16956,6 +17035,8 @@ export interface components {
             usedBytes: number;
             /** @description Its recordings that run or have ended with data. */
             recordings: number;
+            /** @description Its series rules (package 3b part 2); a number, no title. */
+            rules: number;
         };
         /** @description Since contract 1.60.0. */
         LiveRecordingQuotaRequest: {
@@ -17076,6 +17157,22 @@ export interface components {
             notRunHere: boolean;
             /** @description The profile may cancel or stop the recording (`stopLiveRecording`). */
             canEdit: boolean;
+            /**
+             * @description Since package 3b part 2 (section 7.4): the programme data no longer show the programme for
+             *     sure («Sendung in den Programmdaten nicht mehr gefunden»); the recording keeps its times.
+             *     Absent when false.
+             */
+            programmeLost?: boolean;
+            /**
+             * @description Since package 3b part 2 (K32-T-55): the group of a recording of a series, from the programme
+             *     data; pass it as `series` of `listLiveRecordings`. Absent for a recording that stands alone.
+             */
+            seriesKey?: string;
+            /**
+             * @description Only in the view `library` without `series`, on an entry that stands for its series: how
+             *     many recordings of the series the profile sees.
+             */
+            episodes?: number;
         };
         /**
          * @description Since contract 1.60.0 (concept 32 section 7.5). A single recording (`programmeStart`) or an
@@ -17140,6 +17237,71 @@ export interface components {
             id: string;
             /** @enum {string} */
             state: "planned" | "waiting" | "recording";
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 package 3b part 2, section 7.6). One series rule as the
+         *     profile sees it. Times are UTC.
+         */
+        LiveRecordingRule: {
+            id: string;
+            /**
+             * Format: int64
+             * @description Absent when the channel no longer exists.
+             */
+            channelId?: number;
+            /** @description The name of the channel when the rule was created. */
+            channelName: string;
+            /** @description The title of the series as the programme data named it. */
+            title: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The profile may delete the rule (`deleteLiveRecordingRule`). */
+            canEdit: boolean;
+            /** @description Created in the other mode (section 17.2): this server never applies it. */
+            notRunHere: boolean;
+            /** @description «Sender fehlt»: the channel is gone or switched off; the rule plans nothing. */
+            channelMissing: boolean;
+            /** @description The last application stopped at the limit of 500 planned recordings of the account. */
+            limitReached: boolean;
+            /** @description A rule of sandbox mode older than 48 hours: it plans nothing any more (section 17.2). */
+            resting: boolean;
+            next?: components["schemas"]["LiveRecordingRuleNext"];
+            /** @description Its recordings with data the profile may see. */
+            recordings: number;
+        };
+        /** @description Since contract 1.60.0. The next recording of a rule that is planned, waits or runs. */
+        LiveRecordingRuleNext: {
+            /** @description The recording (`getLiveRecording`). */
+            id: string;
+            /**
+             * Format: date-time
+             * @description Start of its broadcast.
+             */
+            start: string;
+            /** @enum {string} */
+            state: "planned" | "waiting" | "recording";
+        };
+        /** @description Since contract 1.60.0. The answer of `listLiveRecordingRules`. */
+        LiveRecordingRuleList: {
+            items: components["schemas"]["LiveRecordingRule"][];
+        };
+        /** @description Since contract 1.60.0 (concept 32 section 7.6). A programme of the guide whose series is to be recorded. */
+        LiveRecordingRuleCreate: {
+            /** Format: int64 */
+            channelId: number;
+            /**
+             * Format: date-time
+             * @description The start of a programme of the channel that has not ended, as the guide shows it.
+             */
+            programmeStart: string;
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 section 9.3). The mark of a programme of a series rule the
+         *     profile sees.
+         */
+        LiveRecordingRuleMark: {
+            /** @description The rule (`deleteLiveRecordingRule`). */
+            id: string;
         };
         /** @description Since contract 1.60.0 (concept 32 section 13.2). What the recordings do now; no titles. */
         LiveRecordingActivity: {
@@ -17812,6 +17974,8 @@ export interface components {
         PushSubscriptionID: number;
         /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
         LiveChannelID: number;
+        /** @description Series rule id (`LiveRecordingRule.id`, contract 1.60.0). */
+        LiveRecordingRuleID: string;
         /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
         LiveRecordingID: string;
         /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
@@ -30928,6 +31092,8 @@ export interface operations {
         parameters: {
             query: {
                 view: components["schemas"]["LiveRecordingView"];
+                /** @description The group of a series (`LiveRecording.seriesKey`); only with `view=library`. */
+                series?: string;
                 /** @description `nextCursor` of the page before; it belongs to its view. */
                 cursor?: string;
                 /** @description Entries per page; a larger value counts as 100. */
@@ -30950,7 +31116,10 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["LiveRecordingNotFound"];
-            /** @description An unknown `view` or a `cursor` that is none of this view (`validation_failed`). */
+            /**
+             * @description An unknown `view`, a `cursor` that is none of this view or series, or `series` with another
+             *     view than `library` (field `series`, `not_allowed`) (`validation_failed`).
+             */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -31129,6 +31298,164 @@ export interface operations {
             /**
              * @description The recording was ordered in the other mode (`sandbox`, section 17.2): this server never
              *     begins or changes it.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    listLiveRecordingRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingRuleList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    createLiveRecordingRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingRuleCreate"];
+            };
+        };
+        responses: {
+            /** @description The account has a rule of this series on this channel already; nothing was created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingRule"];
+                };
+            };
+            /** @description The new rule; what it planned is listed in `listLiveRecordings`. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingRule"];
+                };
+            };
+            /** @description The rule stands, but the profile may not see it (section 9.3). No content. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /**
+             * @description No TV right of the account or the profile, an unknown or switched-off channel, or a channel
+             *     of a source «Nur im Heimnetz» on a device away from home (`not_found`).
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `programme_changed`: no programme of the channel that has not ended starts at
+             *     `programmeStart`. `recording_storage_unavailable`: no recording folder is set. Nothing was
+             *     created.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `validation_failed`: the account has 100 series rules (field `programmeStart`,
+             *     `rule_limit_reached`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    deleteLiveRecordingRule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Series rule id (`LiveRecordingRule.id`, contract 1.60.0). */
+                ruleId: components["parameters"]["LiveRecordingRuleID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile neither created the rule nor is the primary profile (`recording_not_yours`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description No TV right of the account or the profile, a rule of another account, a rule the profile
+             *     may not see, or no such rule (`not_found`, concept 32 section 9.6).
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description The rule was created in the other mode (`sandbox`, section 17.2): this server never
+             *     applies or changes it.
              */
             409: {
                 headers: {

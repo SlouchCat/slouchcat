@@ -58,12 +58,18 @@ func (s *server) DeleteAccount(ctx context.Context, req gen.DeleteAccountRequest
 		return nil, err
 	}
 	var end func(context.Context, int64) error
-	if s.opts.Playback != nil || s.opts.Radio != nil || s.opts.Live != nil {
-		// Playback, the radio's listen sessions (concept 16, 3.7) and the TV streams (concept 31
-		// section 14) end before the account goes.
+	if s.opts.Playback != nil || s.opts.Radio != nil || s.opts.Live != nil || s.opts.Recording != nil {
+		// Playback, the radio's listen sessions (concept 16, 3.7), the TV streams (concept 31
+		// section 14) and the running recordings (concept 32 section 9.4) end before the account
+		// goes.
 		end = func(ctx context.Context, accountID int64) error {
 			if s.opts.Playback != nil {
 				if err := s.opts.Playback.EndAccount(ctx, accountID); err != nil {
+					return err
+				}
+			}
+			if s.opts.Recording != nil {
+				if err := s.opts.Recording.EndAccount(ctx, accountID); err != nil {
 					return err
 				}
 			}

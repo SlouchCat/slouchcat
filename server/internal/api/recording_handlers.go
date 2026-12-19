@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/api/gen"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -42,6 +43,15 @@ func (e serviceProblem) VisitStopLiveRecordingResponse(w http.ResponseWriter) er
 	return e.visit(w)
 }
 func (e serviceProblem) VisitGetLiveRecordingStorageResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e serviceProblem) VisitListLiveRecordingRulesResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e serviceProblem) VisitCreateLiveRecordingRuleResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e serviceProblem) VisitDeleteLiveRecordingRuleResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
 
@@ -153,7 +163,7 @@ func toLiveRecordingSettings(st model.RecordingSettings) gen.LiveRecordingSettin
 
 func toLiveRecordingAccount(a model.RecordingAccount) gen.LiveRecordingAccount {
 	return gen.LiveRecordingAccount{AccountId: a.ID, Email: a.Email, QuotaGb: a.QuotaGb, QuotaCustom: a.Custom,
-		UsedBytes: a.UsedBytes, Recordings: a.Recordings}
+		UsedBytes: a.UsedBytes, Recordings: a.Recordings, Rules: a.Rules}
 }
 
 func (s *server) GetLiveRecordingActivity(ctx context.Context, _ gen.GetLiveRecordingActivityRequestObject) (gen.GetLiveRecordingActivityResponseObject, error) {
@@ -189,7 +199,16 @@ func (s *server) ListLiveRecordings(ctx context.Context, req gen.ListLiveRecordi
 	if s.opts.Recording == nil {
 		return s.problem(ctx, model.ErrNotFound), nil
 	}
-	list, err := s.opts.Recording.Recordings(ctx, requestFrom(ctx), session, string(req.Params.View), deref(req.Params.Cursor), deref(req.Params.Limit))
+	var list model.RecordingList
+	var err error
+	switch {
+	case req.Params.Series == nil:
+		list, err = s.opts.Recording.Recordings(ctx, requestFrom(ctx), session, string(req.Params.View), deref(req.Params.Cursor), deref(req.Params.Limit))
+	case req.Params.View != gen.LiveRecordingViewLibrary:
+		err = (&model.ValidationError{}).Add("series", "not_allowed")
+	default:
+		list, err = s.opts.Recording.SeriesRecordings(ctx, requestFrom(ctx), session, *req.Params.Series, deref(req.Params.Cursor), deref(req.Params.Limit))
+	}
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
@@ -293,7 +312,12 @@ func toLiveRecording(rec model.Recording) gen.LiveRecording {
 		ChannelId: optID(rec.ChannelID), ChannelName: rec.ChannelName, ChannelNumber: optInt(rec.ChannelNumber),
 		Start: rec.Start.UTC(), End: rec.End.UTC(), WindowStart: rec.WindowStart.UTC(), WindowEnd: rec.WindowEnd.UTC(),
 		StartedAt: optTime(rec.StartedAt), EndedAt: optTime(rec.EndedAt), SizeBytes: rec.SizeBytes,
-		MissingSeconds: int((rec.MissingMs + 500) / 1000), Seams: rec.Seams, NotRunHere: rec.NotRunHere, CanEdit: rec.CanEdit}
+		MissingSeconds: int((rec.MissingMs + 500) / 1000), Seams: rec.Seams, NotRunHere: rec.NotRunHere, CanEdit: rec.CanEdit,
+		SeriesKey: optString(rec.SeriesKey), Episodes: optInt(rec.Episodes)}
+	if rec.ProgrammeLost {
+		lost := true
+		out.ProgrammeLost = &lost
+	}
 	out.Reason, out.WaitReason = recordingReasons(rec.State, rec.Reason)
 	if p := rec.Programme; p != nil {
 		out.Programme = &gen.LiveRecordingProgramme{Start: p.Start.UTC(), End: p.End.UTC(), Title: p.Title,
@@ -326,8 +350,99 @@ func (s *server) recordingMarks(ctx context.Context, session model.Session) map[
 	return out
 }
 
+// ruleMarks returns the marks «Serie wird aufgenommen» of the programmes between from and until
+// for the session by channel and programme start (section 9.3), filtered by the service like
+// recordingMarks; a failure costs only the marks.
+func (s *server) ruleMarks(ctx context.Context, session model.Session, from, until time.Time) map[recordingMarkKey]*gen.LiveRecordingRuleMark {
+	if s.opts.Recording == nil || !until.After(from) {
+		return nil
+	}
+	marks, err := s.opts.Recording.RuleMarks(ctx, requestFrom(ctx), session, from, until)
+	if err != nil {
+		if ctx.Err() == nil {
+			s.opts.Logger.WarnContext(ctx, "recording rule marks not read", "err", err)
+		}
+		return nil
+	}
+	out := make(map[recordingMarkKey]*gen.LiveRecordingRuleMark, len(marks))
+	for _, m := range marks {
+		out[recordingMarkKey{m.ChannelID, m.ProgrammeStart.UnixMilli()}] = &gen.LiveRecordingRuleMark{Id: m.ID}
+	}
+	return out
+}
+
 // recordingMarkKey is a programme of the guide: its channel and its start in Unix milliseconds.
 type recordingMarkKey struct {
 	channel int64
 	start   int64
+}
+
+// The series rules (package 3b part 2, section 7.6). Without the service every operation answers
+// 404, like without the TV right.
+
+func (s *server) ListLiveRecordingRules(ctx context.Context, _ gen.ListLiveRecordingRulesRequestObject) (gen.ListLiveRecordingRulesResponseObject, error) {
+	session, found := sessionFrom(ctx)
+	if !found {
+		return nil, errNoSession
+	}
+	if s.opts.Recording == nil {
+		return s.problem(ctx, model.ErrNotFound), nil
+	}
+	rules, err := s.opts.Recording.Rules(ctx, requestFrom(ctx), session)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	out := gen.ListLiveRecordingRules200JSONResponse{Items: make([]gen.LiveRecordingRule, 0, len(rules))}
+	for _, u := range rules {
+		out.Items = append(out.Items, toLiveRecordingRule(u))
+	}
+	return out, nil
+}
+
+func (s *server) CreateLiveRecordingRule(ctx context.Context, req gen.CreateLiveRecordingRuleRequestObject) (gen.CreateLiveRecordingRuleResponseObject, error) {
+	session, found := sessionFrom(ctx)
+	if !found {
+		return nil, errNoSession
+	}
+	if s.opts.Recording == nil {
+		return s.problem(ctx, model.ErrNotFound), nil
+	}
+	if req.Body == nil {
+		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
+	}
+	u, created, err := s.opts.Recording.CreateRule(ctx, requestFrom(ctx), session,
+		model.RecordingRuleInput{ChannelID: req.Body.ChannelId, ProgrammeStart: req.Body.ProgrammeStart})
+	switch {
+	case err != nil:
+		return s.problem(ctx, err), nil
+	case u == nil:
+		return gen.CreateLiveRecordingRule202Response{}, nil // the rule stands, the profile may not see it (O-4)
+	case created:
+		return gen.CreateLiveRecordingRule201JSONResponse(toLiveRecordingRule(*u)), nil
+	}
+	return gen.CreateLiveRecordingRule200JSONResponse(toLiveRecordingRule(*u)), nil
+}
+
+func (s *server) DeleteLiveRecordingRule(ctx context.Context, req gen.DeleteLiveRecordingRuleRequestObject) (gen.DeleteLiveRecordingRuleResponseObject, error) {
+	session, found := sessionFrom(ctx)
+	if !found {
+		return nil, errNoSession
+	}
+	if s.opts.Recording == nil {
+		return s.problem(ctx, model.ErrNotFound), nil
+	}
+	if err := s.opts.Recording.DeleteRule(ctx, requestFrom(ctx), session, req.RuleId); err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.DeleteLiveRecordingRule204Response{}, nil
+}
+
+func toLiveRecordingRule(u model.RecordingRule) gen.LiveRecordingRule {
+	out := gen.LiveRecordingRule{Id: u.ID, ChannelId: optID(u.ChannelID), ChannelName: u.ChannelName, Title: u.Title,
+		CreatedAt: u.CreatedAt.UTC(), CanEdit: u.CanEdit, NotRunHere: u.NotRunHere, ChannelMissing: u.ChannelMissing,
+		LimitReached: u.LimitReached, Resting: u.Resting, Recordings: u.Recordings}
+	if n := u.Next; n != nil {
+		out.Next = &gen.LiveRecordingRuleNext{Id: n.ID, Start: n.Start.UTC(), State: gen.LiveRecordingRuleNextState(n.State)}
+	}
+	return out
 }
