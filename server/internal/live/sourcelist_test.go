@@ -1002,7 +1002,10 @@ func TestUnderway(t *testing.T) {
 	}
 	done()
 
-	at := time.UnixMilli(1_800_000_000_000)
+	// The time of the service stays near the real one: with a far one, a prune of the service's loop
+	// that runs late takes entry 203 as missing for long, removes it, and the list changes between
+	// the preview and «Übernehmen». Whole milliseconds, as the database keeps them.
+	at := time.UnixMilli(time.Now().UnixMilli())
 	e.s.now = func() time.Time { return at }
 	e.s.o.queue = queue
 	res, err := apply(t, e, model.LiveListApply{Steps: []model.LiveListStep{{Kind: model.LiveStepGroupMode, GroupID: 3, Mode: model.LiveGroupModeAll}}})
