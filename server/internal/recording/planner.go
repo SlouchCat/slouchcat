@@ -610,6 +610,10 @@ func (s *Service) admit(ctx context.Context, id, accountID int64, storeID string
 	if n != 1 {
 		return false, false, nil
 	}
+	// Its row of the history begins with it (K32-T-51).
+	if err := q.RecordHistory(ctx, recordingq.RecordHistoryParams{Now: s.now().UnixMilli(), ID: id}); err != nil {
+		return false, false, fmt.Errorf("recording: history: %w", err)
+	}
 	if err := tx.Commit(); err != nil {
 		return false, false, fmt.Errorf("recording: commit: %w", err)
 	}
@@ -625,7 +629,9 @@ func (s *Service) wait(ctx context.Context, row recordingq.Recording, reason str
 	if _, err := recordingq.New(s.db.Write).WaitRecording(ctx, recordingq.WaitRecordingParams{
 		ID: row.ID, Reason: sql.NullString{String: reason, Valid: true}, Now: s.now().UnixMilli()}); err != nil {
 		s.warn(ctx, "wait reason not stored", row.ID, err)
+		return
 	}
+	s.storageProblem(ctx, reason)
 }
 
 // fail ends a recording that never began.
@@ -639,6 +645,7 @@ func (s *Service) fail(ctx context.Context, row recordingq.Recording, reason str
 	if n == 1 {
 		s.log.InfoContext(ctx, "recording ended", "recording", row.ID, "account_id", row.AccountID,
 			"state", model.RecordingFailed, "reason", reason)
+		s.ended(ctx, row, model.RecordingFailed, reason)
 		s.ruleAfterEnd(ctx, row.RuleID)
 	}
 }
@@ -736,10 +743,18 @@ func (s *Service) conclude(ctx context.Context, id int64, res Result, byUser, af
 	}
 	if n == 1 {
 		s.log.InfoContext(ctx, "recording ended", "recording", id, "state", state, "reason", reason, "kept", !remove)
-		if state != model.RecordingCompleted {
-			if row, err := q.GetRecording(ctx, id); err == nil {
-				s.ruleAfterEnd(ctx, row.RuleID)
+		if remove {
+			// No recording activity (K32-T-51): a marker «abgesagt» keeps its row, its history goes.
+			if err := q.ForgetRecordingHistory(ctx, sql.NullInt64{Int64: id, Valid: true}); err != nil {
+				s.warn(ctx, "history not removed", id, err)
 			}
+		}
+		row, err := q.GetRecording(ctx, id)
+		if err == nil && !remove {
+			s.ended(ctx, row, state, reason)
+		}
+		if err == nil && state != model.RecordingCompleted {
+			s.ruleAfterEnd(ctx, row.RuleID)
 		}
 	}
 }
@@ -794,6 +809,7 @@ func (s *Service) storage(ctx context.Context) (storageState, error) {
 		return storageState{}, err
 	}
 	out.state = recstore.StateOf(st.folder, recstore.Inspect(st.folder, env))
+	s.observeState(out.state)
 	if out.state == recstore.StateOK {
 		if free, _, err := s.space(st.folder, env); err == nil {
 			out.free = free

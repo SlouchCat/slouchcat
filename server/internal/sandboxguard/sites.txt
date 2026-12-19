@@ -48,6 +48,8 @@ file  internal/paths  remove  helper  removes the file rel below the root its ca
 file  internal/paths  Remove  helper  removes the file rel below the root its caller passes (through remove)
 file  internal/paths  RemoveExpected  helper  removes the file rel below the root its caller passes when its identity matches (through remove)
 file  internal/paths  RemoveEmptyDir  helper  removes the empty directory rel below the root its caller passes
+file  internal/paths  RemoveFileIn  helper  removes the regular file name directly in the directory root its caller opened (never a symlink)
+file  internal/paths  RemoveEmptyDirIn  helper  removes the empty directory name directly in the directory root its caller opened (never a symlink, never recursive)
 file  internal/fetch  Fetch  helper  downloads into the part file below the root its caller passes, then renames it into place
 file  internal/fetch  complete  helper  renames the part file to the final name below the caller's root and drops the validator
 
@@ -141,6 +143,8 @@ file  internal/metadata  (*Service).OpenGenreBackdrop  inside  fetches a missing
 file  internal/recording/store  CreateMarkerAfter  marked  TestSandboxRecordingNoMarkerInAFolderOfProduction,TestSandboxRecordingNoStoreInsideAFolderOfProduction  writes a new marker (O_EXCL) only into an empty folder the operator sets (CreateMarker checks first; the service checks before its transaction), with the running mode; never into a folder with an entry, never over a marker, never below a folder with a marker
 file  internal/recording/store  OpenAccount  marked  TestSandboxRecordingNoAccountFolderInAFolderOfProduction,TestSandboxRecordingProductionFolderIsReadonly,TestSandboxRecordingNoStoreInsideAFolderOfProduction  creates accounts/ and the account folder (0700) only in the state ok, after the marker was read again and carries the store id of the setting and the running mode; never below a folder with a marker
 file  internal/recording/store  (*Account).OpenRecording  marked  TestSandboxRecordingWriterKeepsOutOfProduction  creates the folder of a recording (0700) and its file and index (0600, O_NOFOLLOW, regular files only) only inside an account folder that OpenAccount opened (state ok, the marker of the running mode); appends, and cuts only an unfinished packet and index entries the checks of section 6.5 refuse; never a second file
+file  internal/recording/store  (Sweeper).RemoveRecording  marked  TestSandboxRecordingSweeperKeepsOutOfProduction  deletes exactly aufnahme.ts and index of a recording on the delete list (paths.RemoveFileIn, regular files only) and then its empty folder (removeDir), only in the state ok and after reading the marker again before every delete (the store id of the setting, the running mode); never recursive, never through a symlink, never the marker
+file  internal/recording/store  removeDir  marked  TestSandboxRecordingSweeperKeepsOutOfProduction  removes the empty folder name of a parent its callers RemoveRecording and RemoveAccount opened behind the marker check (paths.RemoveEmptyDirIn); a folder with an entry stays
 
 # --- file: other packages that handle no library root for writing ----------------------------------
 

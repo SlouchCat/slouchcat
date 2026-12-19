@@ -68,15 +68,26 @@ func (s *Service) EndAccount(ctx context.Context, accountID int64) error {
 
 // AccountDeleting is the hook of the deletion of an account. The rows of its recordings and rules
 // go with the account in the same transaction (ON DELETE CASCADE), the planner finds nothing of it
-// afterwards; its running recordings were ended before the transaction (EndAccount). What it
-// returns runs after the commit: it ends a run that began in between and wakes the planner.
-//
-// The files of the recordings stay on the storage: package 4c deletes them (section 9.4).
-func (s *Service) AccountDeleting(_ context.Context, accountID int64, _ *sql.Tx) (func(context.Context), error) {
+// afterwards; its running recordings were ended before the transaction (EndAccount). In the
+// transaction the places of its recordings and the folder of the account go on the delete list
+// (section 9.4, K32-T-18), so the files go even across a restart. What it returns runs after the
+// commit: it ends a run that began in between, wakes the planner and works off the delete list.
+func (s *Service) AccountDeleting(ctx context.Context, accountID int64, tx *sql.Tx) (func(context.Context), error) {
+	n := 0
+	if tx != nil { // the transaction of package auth; a caller without one has nothing to put on the list
+		var err error
+		if n, err = deletionsAtAccount(ctx, recordingq.New(tx), accountID, s.now().UnixMilli()); err != nil {
+			return nil, fmt.Errorf("recording: delete list of the account: %w", err)
+		}
+	}
 	return func(ctx context.Context) {
 		if err := s.EndAccount(ctx, accountID); err != nil && ctx.Err() == nil {
 			s.log.WarnContext(ctx, "recordings of a deleted account not ended", "account_id", accountID, "err", err)
 		}
+		if n > 0 {
+			s.log.InfoContext(ctx, "recordings of a deleted account on the delete list", "account_id", accountID, "recordings", n)
+		}
 		s.signal()
+		s.kickSweep()
 	}, nil
 }

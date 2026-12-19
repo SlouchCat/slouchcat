@@ -6119,6 +6119,11 @@
           "name": "Senderlogos holen",
           "description": "Holt die Logos der Fernsehsender, die noch keines haben, und legt sie im Zwischenspeicher ab.",
           "trigger": "täglich und nach jedem Abgleich der TV-Quellen"
+        },
+        "recording_maintain": {
+          "name": "Aufnahmen pflegen",
+          "description": "Arbeitet die Löschliste der Aufnahmen ab, prüft den Aufnahmeordner, gleicht ihn mit der Datenbank ab und entfernt alte Einträge des Verlaufs. Löscht nie eine Aufnahme von selbst.",
+          "trigger": "täglich und kurz nach dem Start"
         }
       },
       "tabs": {

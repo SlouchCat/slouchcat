@@ -436,6 +436,16 @@ func TestRecordingQueriesCarryTheRules(t *testing.T) {
 		"FindRuleRecording":         "applying a rule, a number",
 		"CancelRuleRecordings":      "deleting a rule after GetVisibleRecordingRule found it",
 		"HandRecordingsOver":        "the deletion of a profile, inside the transaction of auth",
+		// Package 4c: deleting, the comparison, the history and the messages.
+		"MarkRecordingDeleting":       "a delete after GetVisibleRecording found the row, a conditional change by row id",
+		"DeleteRecordingWithoutFiles": "as MarkRecordingDeleting",
+		"DeleteDeletedRecording":      "the last step of a delete from the delete list, inside the server",
+		"ListAccountRecordingPlaces":  "the deletion of an account, inside the transaction of auth",
+		"ListStoredRecordings":        "the comparison with the folder, inside the server",
+		"ListKnownRecordingFolders":   "as ListStoredRecordings",
+		"SetRecordingFile":            "the comparison, a conditional change by row id",
+		"RecordHistory":               "the history (K32-T-51) by row id: no title and no profile leave the row",
+		"GetRecordingNoticeProfile":   "the profile of a message (K32-S-08), checked against visible_recordings in the query",
 	}
 	name := regexp.MustCompile(`(?m)^-- name: (\w+) :\w+$`)
 	table := regexp.MustCompile(`\brecordings\b`)

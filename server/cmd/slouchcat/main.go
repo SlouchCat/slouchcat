@@ -607,6 +607,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	radioSvc.RegisterTypes(registry)
 	wishSvc.RegisterTypes(registry)
 	liveSvc.RegisterTypes(registry)
+	recordingSvc.RegisterTypes(registry) // the daily upkeep: delete list, comparison, history (concept 32 package 4c)
 	if err := scheduler.Start(ctx); err != nil {
 		return fmt.Errorf("start job scheduler: %w", err)
 	}

@@ -767,15 +767,16 @@ type MyMedium struct {
 }
 
 type Notification struct {
-	ID        int64
-	ProfileID int64
-	Kind      string
-	ItemID    sql.NullString
-	ParentID  sql.NullString
-	WishID    sql.NullInt64
-	DedupeKey string
-	CreatedAt int64
-	ReadAt    sql.NullInt64
+	ID          int64
+	ProfileID   int64
+	Kind        string
+	ItemID      sql.NullString
+	ParentID    sql.NullString
+	WishID      sql.NullInt64
+	DedupeKey   string
+	CreatedAt   int64
+	ReadAt      sql.NullInt64
+	RecordingID sql.NullInt64
 }
 
 type PairingVoucher struct {
@@ -1192,6 +1193,34 @@ type Recording struct {
 	AgeRating       sql.NullInt64
 	CreatedAt       int64
 	UpdatedAt       int64
+}
+
+type RecordingDeletion struct {
+	ID            int64
+	Kind          string
+	StoreID       string
+	RelPath       string
+	SandboxOrigin int64
+	CreatedAt     int64
+}
+
+type RecordingHistory struct {
+	ID          int64
+	AccountID   int64
+	RecordingID sql.NullInt64
+	ChannelID   sql.NullInt64
+	ChannelName string
+	Kind        string
+	Outcome     sql.NullString
+	Reason      sql.NullString
+	StartedAt   sql.NullInt64
+	EndedAt     sql.NullInt64
+	DurationMs  int64
+	Bytes       int64
+	PlayedMs    int64
+	DeletedAt   sql.NullInt64
+	CreatedAt   int64
+	UpdatedAt   int64
 }
 
 type RecordingRule struct {

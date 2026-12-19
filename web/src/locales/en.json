@@ -6119,6 +6119,11 @@
           "name": "Fetch channel logos",
           "description": "Fetches the logos of the TV channels that have none yet and keeps them in the cache.",
           "trigger": "daily and after every sync of the TV sources"
+        },
+        "recording_maintain": {
+          "name": "Maintain recordings",
+          "description": "Works off the delete list of the recordings, checks the recording folder, compares it with the database and removes old entries of the history. Never deletes a recording by itself.",
+          "trigger": "daily and shortly after the start"
         }
       },
       "tabs": {

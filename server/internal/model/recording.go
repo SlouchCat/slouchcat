@@ -50,6 +50,10 @@ type RecordingSettings struct {
 	TotalBytes     int64 // -1 when unknown
 	UsedBytes      int64 // the bytes of the recordings of every account in the store set now
 	QuotaDefaultGb int
+	// UnknownFiles and UnknownBytes are what the last comparison found in the folder that the server
+	// did not create (K32-T-19); nothing of it is ever deleted.
+	UnknownFiles int
+	UnknownBytes int64
 }
 
 // RecordingFolderInput is a folder from a request: a configured root by id and a relative path.

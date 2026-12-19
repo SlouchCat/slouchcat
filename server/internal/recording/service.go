@@ -93,6 +93,18 @@ type Service struct {
 
 	// seriesSecret is the key of outKey (WithSeriesSecret).
 	seriesSecret []byte
+
+	// The delete list (delete.go). smu serialises its passes; sweeping, sweepAgain and lastState
+	// (the state of the folder seen last, observeState) are guarded by pmu; sweeps counts the
+	// passes in the background.
+	smu        sync.Mutex
+	sweeping   bool
+	sweepAgain bool
+	sweeps     sync.WaitGroup
+	lastState  recstore.State
+
+	// notifier sends the messages of section 15 (WithNotifier); nil sends nothing.
+	notifier Notifier
 }
 
 // Option configures a Service.
@@ -237,7 +249,10 @@ func (s *Service) Settings(ctx context.Context) (model.RecordingSettings, error)
 		return model.RecordingSettings{}, err
 	}
 	rep := recstore.Inspect(st.folder, env)
-	out.State = string(recstore.StateOf(st.folder, rep))
+	state := recstore.StateOf(st.folder, rep)
+	s.observeState(state)
+	out.State = string(state)
+	out.UnknownFiles, out.UnknownBytes = s.unknownOf(ctx, st.store)
 	out.Folder = &model.RecordingFolder{RootPath: st.folder.Root, Rel: st.folder.Rel, Path: st.folder.Path()}
 	for _, r := range s.roots {
 		if filepath.Clean(r.Path) == st.folder.Root {

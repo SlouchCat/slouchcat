@@ -37,29 +37,11 @@ func OpenAccount(f Folder, env Env, key string) (*Account, error) {
 	if !ValidKey(key) {
 		return nil, ErrBadKey
 	}
-	rep := Inspect(f, env)
-	switch st := StateOf(f, rep); st {
-	case StateOK:
-	case StateReadonly:
-		return nil, fmt.Errorf("recording store: a folder of production in sandbox mode: %w", model.ErrSandbox)
-	default:
-		return nil, fmt.Errorf("%w: state %s", ErrNotUsable, st)
-	}
-	dir, err := openFolder(f, env, rep.dir)
+	dir, err := openMarked(f, env)
 	if err != nil {
 		return nil, err
 	}
 	defer dir.Close()
-	m, err := readMarker(dir)
-	if err != nil {
-		return nil, fmt.Errorf("%w: marker", ErrNotUsable)
-	}
-	if st := m.Compare(env.Store, env.Sandbox); st != MarkerMatch {
-		if st == MarkerOtherMode && m.Mode == ModeProduction {
-			return nil, fmt.Errorf("recording store: a folder of production in sandbox mode: %w", model.ErrSandbox)
-		}
-		return nil, fmt.Errorf("%w: marker %s", ErrNotUsable, st)
-	}
 	// subdir opens the real directory name of parent as a root, created with mode 0700 when
 	// missing. A literal, so its one write stays a site of OpenAccount, behind the marker check.
 	subdir := func(parent *os.Root, name string) (*os.Root, error) {
@@ -84,4 +66,44 @@ func OpenAccount(f Folder, env Env, key string) (*Account, error) {
 		return nil, err
 	}
 	return &Account{root: root}, nil
+}
+
+// openMarked opens the recording folder f for a write or a delete: it must be in the state ok, and
+// its marker, read right now, must carry the store id of the setting and the running mode. In
+// sandbox mode the folder of this installation's production answers model.ErrSandbox, everything
+// else ErrNotUsable. It writes nothing.
+func openMarked(f Folder, env Env) (*os.Root, error) {
+	rep := Inspect(f, env)
+	switch st := StateOf(f, rep); st {
+	case StateOK:
+	case StateReadonly:
+		return nil, fmt.Errorf("recording store: a folder of production in sandbox mode: %w", model.ErrSandbox)
+	default:
+		return nil, fmt.Errorf("%w: state %s", ErrNotUsable, st)
+	}
+	dir, err := openFolder(f, env, rep.dir)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkMarker(dir, env); err != nil {
+		_ = dir.Close()
+		return nil, err
+	}
+	return dir, nil
+}
+
+// checkMarker reads the marker of the opened folder dir again and compares it with the store id of
+// the setting and the running mode (K32-S-02).
+func checkMarker(dir *os.Root, env Env) error {
+	m, err := readMarker(dir)
+	if err != nil {
+		return fmt.Errorf("%w: marker", ErrNotUsable)
+	}
+	if st := m.Compare(env.Store, env.Sandbox); st != MarkerMatch {
+		if st == MarkerOtherMode && m.Mode == ModeProduction {
+			return fmt.Errorf("recording store: a folder of production in sandbox mode: %w", model.ErrSandbox)
+		}
+		return fmt.Errorf("%w: marker %s", ErrNotUsable, st)
+	}
+	return nil
 }
