@@ -200,11 +200,15 @@ type Recording struct {
 }
 
 // RecordingProgress is the progress of a profile in a recording (recording_progress): the last
-// position, the duration known at that time and whether it is watched (the library's rule, 90 % of
-// the duration, applied to recordings with an end state).
+// position, the duration known at that time and the marks of the library (Progress, K32-T-49):
+// Completed by the newest report (90 % of the duration of a recording with an end state; a later
+// report below reopens it), WatchedAt when it was last finished, which stays. Watched is the check
+// mark «gesehen»: WatchedAt is set.
 type RecordingProgress struct {
 	PositionMs int64
 	DurationMs int64
+	Completed  bool
+	WatchedAt  *time.Time
 	Watched    bool
 	UpdatedAt  time.Time
 }

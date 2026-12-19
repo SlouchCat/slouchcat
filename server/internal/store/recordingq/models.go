@@ -1254,7 +1254,8 @@ type RecordingProgress struct {
 	RecordingID int64
 	PositionMs  int64
 	DurationMs  int64
-	Watched     int64
+	Completed   int64
+	WatchedAt   sql.NullInt64
 	UpdatedAt   int64
 }
 

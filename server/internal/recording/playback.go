@@ -752,8 +752,8 @@ func (s *Service) ReportProgress(ctx context.Context, r *http.Request, session m
 	s.plmu.Unlock()
 	if accepted {
 		position := min(in.PositionMs, duration)
-		watched := finalState(row.State) && playback.Completed(position, duration)
-		if err := s.credit(ctx, session.Profile.ID, row.ID, now, played, position, duration, watched); err != nil {
+		completed := finalState(row.State) && playback.Completed(position, duration)
+		if err := s.credit(ctx, session.Profile.ID, row.ID, now, played, position, duration, completed); err != nil {
 			return err
 		}
 	}
@@ -773,8 +773,9 @@ func (s *Service) ReportProgress(ctx context.Context, r *http.Request, session m
 }
 
 // credit writes one report in one transaction: the played time per quarter hour backwards from now
-// (each quarter at most 15 minutes), its sum in the history row and the progress of the profile.
-func (s *Service) credit(ctx context.Context, profileID, recordingID int64, now time.Time, played, position, duration int64, watched bool) error {
+// (each quarter at most 15 minutes), its sum in the history row and the progress of the profile with
+// the marks of the library (completed follows the report, the check mark stays, W-3).
+func (s *Service) credit(ctx context.Context, profileID, recordingID int64, now time.Time, played, position, duration int64, completed bool) error {
 	tx, err := s.db.Write.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("recording: begin: %w", err)
@@ -797,7 +798,7 @@ func (s *Service) credit(ctx context.Context, profileID, recordingID int64, now 
 		}
 	}
 	if err := q.SetRecordingProgress(ctx, recordingq.SetRecordingProgressParams{ProfileID: profileID, RecordingID: recordingID,
-		PositionMs: position, DurationMs: duration, Watched: flag(watched), Now: at}); err != nil {
+		PositionMs: position, DurationMs: duration, Completed: flag(completed), WatchedAt: sql.NullInt64{Int64: at, Valid: completed}, Now: at}); err != nil {
 		return fmt.Errorf("recording: progress: %w", err)
 	}
 	if s.creditHook != nil {

@@ -64,7 +64,7 @@ func (q *Queries) DeleteOldRecordingWatchTime(ctx context.Context, beforeQuarter
 }
 
 const getRecordingProgress = `-- name: GetRecordingProgress :one
-SELECT position_ms, duration_ms, watched, updated_at FROM recording_progress
+SELECT position_ms, duration_ms, completed, watched_at, updated_at FROM recording_progress
 WHERE profile_id = ?1 AND recording_id = ?2
 `
 
@@ -76,7 +76,8 @@ type GetRecordingProgressParams struct {
 type GetRecordingProgressRow struct {
 	PositionMs int64
 	DurationMs int64
-	Watched    int64
+	Completed  int64
+	WatchedAt  sql.NullInt64
 	UpdatedAt  int64
 }
 
@@ -86,14 +87,15 @@ func (q *Queries) GetRecordingProgress(ctx context.Context, arg GetRecordingProg
 	err := row.Scan(
 		&i.PositionMs,
 		&i.DurationMs,
-		&i.Watched,
+		&i.Completed,
+		&i.WatchedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
 }
 
 const listRecordingProgress = `-- name: ListRecordingProgress :many
-SELECT recording_id, position_ms, duration_ms, watched, updated_at FROM recording_progress
+SELECT recording_id, position_ms, duration_ms, completed, watched_at, updated_at FROM recording_progress
 WHERE profile_id = ?1 AND recording_id IN (/*SLICE:recording_ids*/?)
 `
 
@@ -106,7 +108,8 @@ type ListRecordingProgressRow struct {
 	RecordingID int64
 	PositionMs  int64
 	DurationMs  int64
-	Watched     int64
+	Completed   int64
+	WatchedAt   sql.NullInt64
 	UpdatedAt   int64
 }
 
@@ -135,7 +138,8 @@ func (q *Queries) ListRecordingProgress(ctx context.Context, arg ListRecordingPr
 			&i.RecordingID,
 			&i.PositionMs,
 			&i.DurationMs,
-			&i.Watched,
+			&i.Completed,
+			&i.WatchedAt,
 			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
@@ -193,11 +197,13 @@ func (q *Queries) SetRecordingProbe(ctx context.Context, arg SetRecordingProbePa
 }
 
 const setRecordingProgress = `-- name: SetRecordingProgress :exec
-INSERT INTO recording_progress (profile_id, recording_id, position_ms, duration_ms, watched, updated_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+INSERT INTO recording_progress (profile_id, recording_id, position_ms, duration_ms, completed, watched_at, updated_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
 ON CONFLICT (profile_id, recording_id) DO UPDATE SET
     position_ms = excluded.position_ms, duration_ms = excluded.duration_ms,
-    watched = excluded.watched, updated_at = excluded.updated_at
+    completed = excluded.completed, updated_at = excluded.updated_at,
+    watched_at = CASE WHEN recording_progress.watched_at IS NULL OR excluded.watched_at > recording_progress.watched_at
+                      THEN COALESCE(excluded.watched_at, recording_progress.watched_at) ELSE recording_progress.watched_at END
 `
 
 type SetRecordingProgressParams struct {
@@ -205,18 +211,23 @@ type SetRecordingProgressParams struct {
 	RecordingID int64
 	PositionMs  int64
 	DurationMs  int64
-	Watched     int64
+	Completed   int64
+	WatchedAt   sql.NullInt64
 	Now         int64
 }
 
-// The last position of a profile in a recording, the duration at that time and whether it is watched.
+// The last position of a profile in a recording and the duration at that time, with the marks of the
+// library (UpsertProgress): completed follows the newest report; watched_at is the time of a report
+// that meets the 90 % rule, NULL for one that does not, and the later of it and the stored one
+// stays, so a report below 90 % reopens the recording but never clears its check mark.
 func (q *Queries) SetRecordingProgress(ctx context.Context, arg SetRecordingProgressParams) error {
 	_, err := q.db.ExecContext(ctx, setRecordingProgress,
 		arg.ProfileID,
 		arg.RecordingID,
 		arg.PositionMs,
 		arg.DurationMs,
-		arg.Watched,
+		arg.Completed,
+		arg.WatchedAt,
 		arg.Now,
 	)
 	return err

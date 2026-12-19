@@ -197,8 +197,13 @@ func (s *Service) progressOf(ctx context.Context, profileID int64, ids []int64) 
 	}
 	out := make(map[int64]*model.RecordingProgress, len(rows))
 	for _, r := range rows {
-		out[r.RecordingID] = &model.RecordingProgress{PositionMs: r.PositionMs, DurationMs: r.DurationMs, Watched: r.Watched == 1,
+		p := &model.RecordingProgress{PositionMs: r.PositionMs, DurationMs: r.DurationMs, Completed: r.Completed == 1,
 			UpdatedAt: time.UnixMilli(r.UpdatedAt).UTC()}
+		if r.WatchedAt.Valid {
+			at := time.UnixMilli(r.WatchedAt.Int64).UTC()
+			p.WatchedAt, p.Watched = &at, true
+		}
+		out[r.RecordingID] = p
 	}
 	return out, nil
 }

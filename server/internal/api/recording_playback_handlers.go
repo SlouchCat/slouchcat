@@ -126,10 +126,13 @@ func (s *server) getLiveRecordingSegment(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-// toLiveRecordingProgress maps the progress of the profile; nil without one.
-func toLiveRecordingProgress(p *model.RecordingProgress) *gen.LiveRecordingProgress {
+// toLiveRecordingProgress maps the progress of the profile as the library's Progress (W-3); nil
+// without one.
+func toLiveRecordingProgress(p *model.RecordingProgress) *gen.Progress {
 	if p == nil {
 		return nil
 	}
-	return &gen.LiveRecordingProgress{PositionMs: p.PositionMs, DurationMs: p.DurationMs, Watched: p.Watched, UpdatedAt: p.UpdatedAt.UTC()}
+	out := toProgress(model.Progress{PositionMs: p.PositionMs, DurationMs: p.DurationMs, Completed: p.Completed,
+		UpdatedAt: p.UpdatedAt, WatchedAt: p.WatchedAt})
+	return &out
 }

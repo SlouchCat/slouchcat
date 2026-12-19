@@ -104,7 +104,7 @@ INSERT INTO "goose_db_version" VALUES (97, 111, 1, '2026-12-19 13:33:44 +0000 UT
 INSERT INTO "goose_db_version" VALUES (98, 112, 1, '2026-12-19 15:29:28 +0000 UTC');
 INSERT INTO "goose_db_version" VALUES (99, 113, 1, '2026-12-19 17:32:01 +0000 UTC');
 INSERT INTO "goose_db_version" VALUES (100, 114, 1, '2026-12-19 19:06:11 +0000 UTC');
-INSERT INTO "goose_db_version" VALUES (101, 115, 1, '2026-12-19 20:36:45 +0000 UTC');
+INSERT INTO "goose_db_version" VALUES (101, 115, 1, '2026-12-19 21:45:08 +0000 UTC');
 CREATE TABLE jobs (
     id              INTEGER PRIMARY KEY,
     type            TEXT    NOT NULL,
@@ -3167,12 +3167,13 @@ CREATE TABLE recording_progress (
     recording_id INTEGER NOT NULL REFERENCES recordings (id) ON DELETE CASCADE,
     position_ms  INTEGER NOT NULL CHECK (position_ms >= 0),
     duration_ms  INTEGER NOT NULL CHECK (duration_ms >= 0),
-    watched      INTEGER NOT NULL DEFAULT 0 CHECK (watched IN (0, 1)),
+    completed    INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
+    watched_at   INTEGER,
     updated_at   INTEGER NOT NULL,
     PRIMARY KEY (profile_id, recording_id)
 ) STRICT, WITHOUT ROWID;
-INSERT INTO "recording_progress" VALUES (1, 2, 600000, 4200000, 0, 1797610500000);
-INSERT INTO "recording_progress" VALUES (2, 2, 3800000, 4200000, 1, 1797610000000);
+INSERT INTO "recording_progress" VALUES (1, 2, 600000, 4200000, 0, 1797605000000, 1797610500000);
+INSERT INTO "recording_progress" VALUES (2, 2, 3800000, 4200000, 1, 1797610000000, 1797610000000);
 CREATE TABLE recording_watch_time (
     profile_id INTEGER NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
     quarter    INTEGER NOT NULL,

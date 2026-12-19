@@ -236,8 +236,9 @@ func frozenAufnahmen5aCoversTheStage(t *testing.T, db *DB) {
 
 // aufnahmen-5b.sql (concept 32 package 5b, migration 00115): aufnahmen-5a.sql migrated to 00115, then
 // what the playback writes: the probe of a completed recording (once), the progress of two profiles
-// in it (one watched past 90 %, one not), their played time per quarter hour and its sum in the
-// history row. After the later migrations every value is still there.
+// in it with the marks of the library (one finished past 90 %, one reopened below 90 % after it was
+// finished once: completed 0, its check mark stays), their played time per quarter hour and its sum
+// in the history row. After the later migrations every value is still there.
 func frozenAufnahmen5bCoversTheStage(t *testing.T, db *DB) {
 	t.Helper()
 	for what, query := range map[string]string{
@@ -245,9 +246,9 @@ func frozenAufnahmen5bCoversTheStage(t *testing.T, db *DB) {
 		"the probe of the completed recording": `SELECT count(*) FROM recordings WHERE id = 2
 			AND json_extract(probe, '$.format.name') = 'mpegts' AND json_array_length(probe, '$.streams') = 2`,
 		"the watched progress of a profile": `SELECT count(*) FROM recording_progress WHERE profile_id = 2 AND recording_id = 2
-			AND position_ms = 3800000 AND duration_ms = 4200000 AND watched = 1`,
-		"the open progress of another profile": `SELECT count(*) FROM recording_progress WHERE profile_id = 1 AND recording_id = 2
-			AND position_ms = 600000 AND watched = 0`,
+			AND position_ms = 3800000 AND duration_ms = 4200000 AND completed = 1 AND watched_at = 1797610000000`,
+		"the reopened progress of another profile": `SELECT count(*) FROM recording_progress WHERE profile_id = 1 AND recording_id = 2
+			AND position_ms = 600000 AND completed = 0 AND watched_at = 1797605000000`,
 		"the played time per quarter hour": `SELECT count(*) = 3 FROM recording_watch_time WHERE (profile_id = 2 AND quarter IN (1997344, 1997345))
 			OR (profile_id = 1 AND quarter = 1997346 AND played_ms = 600000)`,
 		"the sum in the history row": `SELECT count(*) FROM recording_history WHERE recording_id = 2

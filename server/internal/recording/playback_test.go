@@ -576,7 +576,7 @@ func TestPlaybackPlayedTime(t *testing.T) {
 	if got := e.count(`SELECT played_ms FROM recording_history WHERE recording_id = ?`, rid); got != 34_000 {
 		t.Errorf("history sum: %d", got)
 	}
-	if got := e.count(`SELECT watched FROM recording_progress WHERE profile_id = ? AND recording_id = ?`, pSecond, rid); got != 1 {
+	if got := e.count(`SELECT watched_at IS NOT NULL AND completed FROM recording_progress WHERE profile_id = ? AND recording_id = ?`, pSecond, rid); got != 1 {
 		t.Errorf("more than 90 %% of a completed recording is not watched")
 	}
 	if got := e.count(`SELECT position_ms FROM recording_progress WHERE profile_id = ? AND recording_id = ?`, pPrimary, rid); got != 10_000 {
@@ -1011,5 +1011,36 @@ func TestPlaybackReadsTheIndexOnce(t *testing.T) {
 	}
 	if got := e.svc.indexReads.Load(); got != reads {
 		t.Errorf("%d reads of the index of an ended recording after its end", got-reads)
+	}
+}
+
+// W-3: the marks of the library. A report beyond 90 % of an ended recording finishes it; after a
+// restart a report at 10 % reopens it for «Weiterschauen» (completed), but the check mark «gesehen»
+// (watched_at) stays.
+func TestPlaybackWatchedStays(t *testing.T) {
+	e := newPlayEnv(t)
+	id, _ := e.recorded(1, model.RecordingCompleted, 13)
+	s := login(pPrimary, 1)
+	sid := e.mustStart(s, id).SessionID
+	e.advance(10 * time.Second)
+	if err := e.report(s, sid, 1, 12_500, 10_000); err != nil {
+		t.Fatal(err)
+	}
+	rec, err := e.svc.Recording(e.ctx, nil, s, id)
+	if err != nil || rec.Progress == nil || !rec.Progress.Completed || rec.Progress.WatchedAt == nil || !rec.Progress.Watched {
+		t.Fatalf("beyond 90 %%: %+v, %v", rec.Progress, err)
+	}
+	finished := *rec.Progress.WatchedAt
+	sid = e.mustStart(s, id).SessionID
+	e.advance(10 * time.Second)
+	if err := e.report(s, sid, 1, 1300, 1000); err != nil {
+		t.Fatal(err)
+	}
+	rec, err = e.svc.Recording(e.ctx, nil, s, id)
+	if err != nil || rec.Progress == nil {
+		t.Fatal(err)
+	}
+	if p := rec.Progress; p.Completed || p.WatchedAt == nil || !p.WatchedAt.Equal(finished) || !p.Watched || p.PositionMs != 1300 {
+		t.Errorf("at 10 %% after a restart: %+v, want reopened, the check mark of %v kept", p, finished)
 	}
 }

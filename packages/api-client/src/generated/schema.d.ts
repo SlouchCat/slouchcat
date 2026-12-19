@@ -17432,28 +17432,13 @@ export interface components {
              */
             episodes?: number;
             metadata?: components["schemas"]["LiveRecordingMetadata"];
-            progress?: components["schemas"]["LiveRecordingProgress"];
-        };
-        /**
-         * @description Since contract 1.60.0 (concept 32 package 5b, K32-T-49): where the profile stopped in the
-         *     recording, for «Weiterschauen» and the bar of a card. Absent before the profile's first
-         *     progress report.
-         */
-        LiveRecordingProgress: {
-            /** Format: int64 */
-            positionMs: number;
             /**
-             * Format: int64
-             * @description The recorded time the playback knew at the report.
+             * @description Since contract 1.60.0 (concept 32 package 5b, K32-T-49): where the profile stopped in the
+             *     recording, with the marks of the library: `completed` for «Weiterschauen» (a later report
+             *     below 90 % reopens it), `watchedAt` for the check mark «gesehen», which stays. Absent before
+             *     the profile's first progress report. `playbackRate` and `watchTime` are never set here.
              */
-            durationMs: number;
-            /**
-             * @description The library's rule: the recording has ended and the position is at 90 % of the duration or
-             *     beyond; a later report before that mark reopens it.
-             */
-            watched: boolean;
-            /** Format: date-time */
-            updatedAt: string;
+            progress?: components["schemas"]["Progress"];
         };
         /** @description Since contract 1.60.0 (concept 32 package 5b). What the device plays. */
         LiveRecordingPlayRequest: {

@@ -4,9 +4,11 @@
 -- limit (queries/app/progress.sql, SumPlayedMs and SumPlayedMsByQuarterHour) read
 -- recording_watch_time as their fourth source. The sessions of the playback live in memory only.
 --
--- recording_progress: per profile and recording the last position, the duration at that time and
--- whether the recording is watched (K32-T-49: the library's rule, 90 % of the duration, applied to
--- recordings with an end state; a later report before the mark reopens it). Gone with the profile
+-- recording_progress: per profile and recording the last position and the duration at that time,
+-- with the two marks of the library (K32-T-49, queries/app/progress.sql, concept 20 section 6.3):
+-- completed, at or beyond 90 % of the duration of a recording with an end state by the newest
+-- report (a later report below reopens it for «Weiterschauen»), and watched_at, when it was last
+-- finished, which stays (the check mark «gesehen»; NULL when it never was). Gone with the profile
 -- or the recording (ON DELETE CASCADE); a recording handed over to the main profile keeps the
 -- progress of the profiles that still exist.
 --
@@ -25,7 +27,8 @@ CREATE TABLE recording_progress (
     recording_id INTEGER NOT NULL REFERENCES recordings (id) ON DELETE CASCADE,
     position_ms  INTEGER NOT NULL CHECK (position_ms >= 0),
     duration_ms  INTEGER NOT NULL CHECK (duration_ms >= 0),
-    watched      INTEGER NOT NULL DEFAULT 0 CHECK (watched IN (0, 1)),
+    completed    INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
+    watched_at   INTEGER,
     updated_at   INTEGER NOT NULL,
     PRIMARY KEY (profile_id, recording_id)
 ) STRICT, WITHOUT ROWID;
