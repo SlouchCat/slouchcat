@@ -134,6 +134,10 @@ func (s *Service) Stop() {
 	s.pmu.Unlock()
 	cancel()
 	<-done
+	// A begin that is under way (an order's kick, a stop) holds s.begin; once it is through, every
+	// later one sees closing and begins nothing, so no watcher is added after watchers.Wait.
+	s.begin.Lock()
+	s.begin.Unlock() //nolint:staticcheck // an empty critical section: the barrier is the point
 	s.pmu.Lock()
 	runs := make([]*activeRun, 0, len(s.runs))
 	for _, ar := range s.runs {
@@ -381,21 +385,43 @@ func (s *Service) attempt(ctx context.Context, row recordingq.Recording, now tim
 }
 
 // resume continues a recording that was found running while its window is open (K32-T-25). It was
-// admitted when it began: neither the quota nor the state is checked again (K32-T-38).
+// admitted when it began: neither the quota nor the state is checked again (K32-T-38). The TV right
+// of the account and the channel are checked as before a begin (K32-T-26 check 2, section 9.4):
+// without them it ends by the withdrawal, with what is on disk (K32-T-21).
+//
+// Without a slot or a folder it keeps the state recording, like a recording whose reception is
+// disturbed (O-8, K32-T-53): the planner tries again at every round, at the signal «Platz
+// verfügbar» and every 10 s, and at the end of the window advance settles it after K32-T-21.
 func (s *Service) resume(ctx context.Context, row recordingq.Recording, now time.Time) time.Duration {
 	engine, planCtx := s.planner()
 	if engine == nil {
 		return 0
 	}
 	job := s.job(row, row.StoreID.String, true)
+	settle := func(reason string) {
+		res := engine.Settle(ctx, job)
+		if res.Reason == "" {
+			res.Reason = reason
+		}
+		s.conclude(ctx, row.ID, res, false, false)
+	}
+	right, err := recordingq.New(s.db.Write).GetRecordingAccountRight(ctx, row.AccountID)
+	if err != nil {
+		s.warn(ctx, "account not read", row.ID, err)
+		return min(retryInterval, until(now, ms(row.WindowEnd)))
+	}
+	if right != 1 {
+		settle(model.RecordingNoRight)
+		return 0
+	}
+	if ch, ok := s.channel(row.ChannelID); !ok || !ch.Enabled {
+		settle(model.RecordingChannelGone)
+		return 0
+	}
 	ar, reason := s.open(planCtx, engine, row.ID, job)
 	if ar == nil {
 		if reason == model.RecordingChannelGone || reason == model.RecordingSourceRefused {
-			res := engine.Settle(ctx, job)
-			if res.Reason == "" {
-				res.Reason = reason
-			}
-			s.conclude(ctx, row.ID, res, false, false)
+			settle(reason)
 			return 0
 		}
 		return min(retryInterval, until(now, ms(row.WindowEnd))) // it keeps its state and tries again
@@ -495,7 +521,11 @@ func (s *Service) admit(ctx context.Context, id, accountID int64, storeID string
 	if err != nil {
 		return false, false, err
 	}
-	st.store = storeID
+	if st.store != storeID {
+		// The folder changed to another store since the round read it (section 6.7): the recording
+		// is not admitted into the old one and tries again in the next round.
+		return false, false, nil
+	}
 	used, quota, err := usageOf(ctx, q, accountID, st)
 	if err != nil {
 		return false, false, err
