@@ -194,6 +194,7 @@ type playSession struct {
 	credited                time.Time     // the last accepted report, or the start (the bound of the played time)
 	seq                     int64         // the sequence number of the last accepted report
 	begun                   uint64        // the order of the start among all playbacks (playSeq)
+	admitted                bool          // the stream limits let it in (guarded by plmu, R-6)
 	pieces                  []piece       // the segments known so far
 	ended                   bool          // the recording has its end state: the playlist has its end
 	duration                time.Duration // the duration of the row (the end of the last segment)
@@ -325,6 +326,16 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 		return model.RecordingPlayback{}, ErrConversionPending
 	}
 	id := newSessionID()
+	// The starts of recordings with a stream limit pass one at a time per key of the library's start
+	// lock (the account with an account limit, else the profile), from their registration to their
+	// admission (R-6): no start counts another that is not admitted yet, so concurrent starts at a
+	// limit of one admit exactly one, and a second start of the same login is not registered while
+	// the first one is counted.
+	unlock, err := s.lockStart(ctx, session)
+	if err != nil {
+		return model.RecordingPlayback{}, err
+	}
+	defer unlock()
 	// The playback registers before it counts, like a TV fetch (H-6, K32-S-07): a TV start counts it
 	// from here on, and the library's count under its start lock includes it, so a TV start and this
 	// one never both take the last stream. Refused, it goes again.
@@ -350,7 +361,7 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 		s.sweepIdle(now)
 		var replaced []string
 		for pid, p := range s.plays {
-			if pid != id && p.login == ps.login && p.recording == ps.recording {
+			if pid != id && p.admitted && p.login == ps.login && p.recording == ps.recording {
 				replaced = append(replaced, pid)
 			}
 		}
@@ -366,6 +377,7 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 		for _, pid := range replaced {
 			delete(s.plays, pid)
 		}
+		ps.admitted = true
 		s.capLogin(ps.login)
 		return nil
 	}
@@ -393,6 +405,48 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 	}
 	s.log.InfoContext(ctx, "recording playback started", "recording", row.ID, "profile_id", sc.profile, "form", out.Form)
 	return out, nil
+}
+
+// startKey is the key under which the starts of recordings pass one at a time (lockStart): the
+// key of the library's start lock.
+type startKey struct {
+	account bool
+	id      int64
+}
+
+// lockStart waits until no other start of a recording with the same key is between its
+// registration and its admission, and takes the key (R-6); a session without a stream limit, or a
+// service without the library, takes none. The returned function gives the key back.
+func (s *Service) lockStart(ctx context.Context, session model.Session) (func(), error) {
+	profileMax, accountMax := session.Profile.Effective.MaxStreams, session.Account.Limits.MaxStreams
+	if s.pb == nil || (profileMax <= 0 && accountMax <= 0) {
+		return func() {}, nil
+	}
+	key := startKey{id: session.Profile.ID}
+	if accountMax > 0 {
+		key = startKey{account: true, id: session.Account.ID}
+	}
+	for {
+		s.startMu.Lock()
+		busy, ok := s.starting[key]
+		if !ok {
+			done := make(chan struct{})
+			s.starting[key] = done
+			s.startMu.Unlock()
+			return func() {
+				s.startMu.Lock()
+				delete(s.starting, key)
+				s.startMu.Unlock()
+				close(done)
+			}, nil
+		}
+		s.startMu.Unlock()
+		select {
+		case <-busy:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 }
 
 // watchLimit is 403 watch_limit_reached once the profile used its daily watch time (K-5).
@@ -677,8 +731,8 @@ func (s *Service) capLogin(login int64) {
 	for {
 		n, oldest, at := 0, "", uint64(0)
 		for id, p := range s.plays {
-			if p.login != login {
-				continue
+			if p.login != login || !p.admitted {
+				continue // a start that is not admitted yet is never pushed out (R-6)
 			}
 			n++
 			if oldest == "" || p.begun < at {

@@ -154,6 +154,8 @@ type Service struct {
 	prober      Prober
 	plmu        sync.Mutex
 	plays       map[string]*playSession
+	startMu     sync.Mutex                 // guards starting
+	starting    map[startKey]chan struct{} // the starts of recordings between registration and admission (R-6)
 	playClosed  bool
 	playSeq     uint64 // the order of the starts (the oldest of a login goes first, maxPlaysPerLogin)
 	playCtx     context.Context
@@ -213,7 +215,7 @@ func WithSpace(space func(recstore.Folder, recstore.Env) (free, total int64, err
 // New returns the service.
 func New(db *store.DB, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, log: log, now: time.Now, space: recstore.Space, wake: make(chan struct{}, 1),
-		begin: make(chan struct{}, 1), runs: map[int64]*activeRun{}, plays: map[string]*playSession{},
+		begin: make(chan struct{}, 1), runs: map[int64]*activeRun{}, plays: map[string]*playSession{}, starting: map[startKey]chan struct{}{},
 		probing: map[int64]*probeCall{}, probeFailed: map[int64]time.Time{}, probeSlots: make(chan struct{}, maxProbes), correct: auth.NewLimiter(correctPerMin, correctPerMin), matchPause: matchPause}
 	s.sweepCtx, s.sweepCancel = context.WithCancel(context.Background())
 	s.playCtx, s.playCancel = context.WithCancel(context.Background())
