@@ -246,3 +246,47 @@ func TestRecordingEnv(t *testing.T) {
 		}
 	}
 }
+
+// TestRecordingSharesTheBudget: the form Wandlung of a recording takes the one budget of the
+// library's transcoder: while a library session holds it, a recording waits and is refused with
+// ErrBusy, and the other way round; once one stops the other starts.
+func TestRecordingSharesTheBudget(t *testing.T) {
+	m, err := NewManager(ManagerOptions{
+		Runner: Runner{FFmpegPath: fakeBinary(t, segmentScript(30, "0.1"))}, WorkDir: filepath.Join(t.TempDir(), "transcode"),
+		Backend: BackendSoftware, Budget: 3,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(m.Close)
+	m.admitWait = 200 * time.Millisecond
+	src := videoSource("hevc", 1920, 1080, "", sec(120))
+	libPlan := testPlan(t, src)
+	pr, segs, data := fakeRecording()
+	recPlan, err := NewRecordingPlan(pr, Target{Mode: ModeTranscode, AudioStream: -1}, segs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.cost(libPlan)+m.cost(recPlan) <= 3 || m.cost(libPlan) > 3 || m.cost(recPlan) > 3 {
+		t.Fatalf("costs %v and %v: want each within the budget of 3, both together above it", m.cost(libPlan), m.cost(recPlan))
+	}
+	var open atomic.Int64
+	if _, err := m.Start(context.Background(), "lib", src, libPlan, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.StartRecording(context.Background(), "rec", pr, recPlan, countingFeed(data, &open), true, 0, nil); !errors.Is(err, ErrBusy) {
+		t.Fatalf("recording beside the library's session: %v, want ErrBusy", err)
+	}
+	if open.Load() != 0 {
+		t.Errorf("a refused recording keeps %d readers open", open.Load())
+	}
+	m.Stop("lib")
+	if _, err := m.StartRecording(context.Background(), "rec", pr, recPlan, countingFeed(data, &open), true, 0, nil); err != nil {
+		t.Fatalf("recording after the library's session: %v", err)
+	}
+	if _, err := m.Start(context.Background(), "lib2", src, libPlan, 0); !errors.Is(err, ErrBusy) {
+		t.Errorf("library beside the recording: %v, want ErrBusy", err)
+	}
+	m.Stop("rec")
+	waitOpen(t, &open)
+}
