@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -211,17 +212,27 @@ func (p *playSession) available() time.Duration {
 }
 
 // bitrate is the bit rate of the recording in bit/s: the bytes of the known segments by the time
-// they cover, else the bytes and the duration of the row; 0 when neither is known.
+// they cover, else the bytes and the duration of the row; 0 when neither is known. The recording
+// time leaves out the gaps (it goes on across a seam without them), so a gap does not lower it.
 func (p *playSession) bitrate(row recordingq.Recording) int64 {
 	if n := len(p.pieces); n > 0 {
 		if d := p.available(); d > 0 {
-			return (p.pieces[n-1].end - p.pieces[0].start) * 8 * int64(time.Second) / int64(d)
+			return bitsPerSecond(p.pieces[n-1].end-p.pieces[0].start, d)
 		}
 	}
 	if row.DurationMs > 0 && row.Bytes > 0 {
-		return row.Bytes * 8 * 1000 / row.DurationMs
+		return bitsPerSecond(row.Bytes, time.Duration(row.DurationMs)*time.Millisecond)
 	}
 	return 0
+}
+
+// bitsPerSecond is bytes over d in bit/s, in floating point: bytes·8·10⁹ would leave int64 from
+// about 1.15 GB on (R-1). Never negative.
+func bitsPerSecond(bytes int64, d time.Duration) int64 {
+	if bytes <= 0 || d <= 0 {
+		return 0
+	}
+	return int64(min(float64(bytes)*8/d.Seconds(), math.MaxInt64/2))
 }
 
 // finalState reports whether a recording state is final (the playlist ends, «gesehen» counts).

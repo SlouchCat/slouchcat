@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/slouchcat/slouchcat/server/internal/store/recordingq"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -1201,5 +1202,46 @@ func TestPlaybackStopCancelsAndWaits(t *testing.T) {
 	e.svc.creditHook = nil
 	if err := e.report(s, sid, 2, 4000, 5000); !errors.Is(err, model.ErrNotFound) {
 		t.Errorf("a report after Stop: %v, want not found", err)
+	}
+}
+
+// R-1: the bit rate of a large recording: 4 GiB in 3600 s is about 9.54 Mbit/s and positive, beyond
+// the bound of int64 the product bytes·8·10⁹ had; a profile with a limit of 5000 kbit/s does not get
+// the form Original.
+func TestPlaybackBitrateLargeRecording(t *testing.T) {
+	ps := &playSession{pieces: []piece{{start: 0, end: 4 << 30, at: 0, dur: time.Hour}}}
+	got := ps.bitrate(recordingq.Recording{})
+	if want := int64(4<<30) * 8 / 3600; got < want-1000 || got > want+1000 {
+		t.Errorf("bit rate of 4 GiB in an hour: %d, want about %d", got, want)
+	}
+	row := recordingq.Recording{Bytes: 4 << 30, DurationMs: 3_600_000}
+	if got := (&playSession{}).bitrate(row); got < 9_000_000 || got > 10_000_000 {
+		t.Errorf("bit rate from the row: %d, want about 9.54 Mbit/s", got)
+	}
+
+	probe := transcode.Probe{Format: transcode.Format{Name: "mpegts", BitRate: got}, Streams: []transcode.Stream{
+		{Index: 0, Type: "video", Codec: "h264", Width: 1280, Height: 720, PixFmt: "yuv420p"},
+		{Index: 1, Type: "audio", Codec: "aac", Channels: 2}}}
+	if d := playback.DecideRecording(probe, appCaps, model.PlaybackLimits{MaxBitrateKbps: 5000}, transcode.Capabilities{}); d.Mode == playback.ModeDirect {
+		t.Error("9.54 Mbit/s against a limit of 5000 kbit/s got the form Original")
+	}
+}
+
+// R-3: a recording with a gap as long as its data (50 %). The writer goes on with the recording time
+// across the seam without the gap (the entry after it carries the gap in Gap, its Time continues,
+// writer.go fileWriter.base), so the measured bit rate is that of the data, not half of it.
+func TestPlaybackBitrateWithAGap(t *testing.T) {
+	const perSecond = 125_000 // 1 Mbit/s
+	var entries []recstore.IndexEntry
+	for i := range 41 {
+		e := recstore.IndexEntry{Offset: int64(i) * perSecond, Time: time.Duration(i) * time.Second, Kind: 1}
+		if i == 20 {
+			e.Seam, e.Gap = true, 20*time.Second // 20 s of data, 20 s missing, 20 s of data
+		}
+		entries = append(entries, e)
+	}
+	ps := &playSession{pieces: pieces(entries)}
+	if got := ps.bitrate(recordingq.Recording{}); got < 990_000 || got > 1_010_000 {
+		t.Errorf("bit rate with a gap of 50 %%: %d, want about 1 Mbit/s", got)
 	}
 }
