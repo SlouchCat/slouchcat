@@ -1614,12 +1614,40 @@ func (q *Queries) MoveRecording(ctx context.Context, arg MoveRecordingParams) (i
 	return result.RowsAffected()
 }
 
+const parkRecording = `-- name: ParkRecording :execrows
+UPDATE recordings SET programme_start = -id
+WHERE id = ?1 AND state = ?2 AND cancelled_marker = ?3 AND programme_start = ?4
+`
+
+type ParkRecordingParams struct {
+	ID              int64
+	State           string
+	CancelledMarker int64
+	OldStart        sql.NullInt64
+}
+
+// Following writes in one transaction after every row has its target (section 7.4): a row that
+// moves first leaves its start for a value no programme has (the negative row id), then takes its
+// new one, so a chain or a swap of programmes never meets a unique condition on the way.
+func (q *Queries) ParkRecording(ctx context.Context, arg ParkRecordingParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, parkRecording,
+		arg.ID,
+		arg.State,
+		arg.CancelledMarker,
+		arg.OldStart,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const removeMovedRecording = `-- name: RemoveMovedRecording :execrows
 DELETE FROM recordings WHERE id = ?1 AND (state = 'planned' OR cancelled_marker = 1)
 `
 
-// A planned recording or a marker that would meet another recording of the same programme goes
-// (section 7.4): the one that was there stays.
+// A planned recording or a marker that would meet another row of the same programme after
+// following goes (section 7.4).
 func (q *Queries) RemoveMovedRecording(ctx context.Context, id int64) (int64, error) {
 	result, err := q.db.ExecContext(ctx, removeMovedRecording, id)
 	if err != nil {

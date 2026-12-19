@@ -427,6 +427,7 @@ func TestRecordingQueriesCarryTheRules(t *testing.T) {
 		"DeleteExpiredMarkers":      "the planner and the programme load: markers are no recordings of any list",
 		"ListFollowedRecordings":    "following the programme data, inside the server",
 		"MoveRecording":             "following the programme data, a conditional change by row id",
+		"ParkRecording":             "as MoveRecording, the first half of a move inside one transaction",
 		"ExtendRecording":           "as MoveRecording",
 		"SetRecordingProgrammeLost": "as MoveRecording",
 		"RemoveMovedRecording":      "as MoveRecording",

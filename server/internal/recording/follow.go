@@ -1,9 +1,11 @@
 package recording
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live"
@@ -37,22 +39,236 @@ func (s *Service) GuidesLoaded(ctx context.Context, _ []int64) {
 	s.signal()
 }
 
-// follow lets every open row of the running mode follow the programme data. A row of the other mode
-// stays as it is while its window is open (section 17.2).
+// target is what following makes of a row (first step, nothing written yet).
+type target struct {
+	row    recordingq.Recording
+	read   bool  // the programmes of the row were read; a row without them stays as it is
+	found  bool  // its programme was found again for sure
+	start  int64 // the programme start after following: a planned row or a marker takes the new one
+	end    int64 // the programme end after following
+	moves  bool  // a planned row or a marker that takes other times
+	extend bool  // a waiting or running row whose window gets longer
+	window int64 // the new end of the window of a row that gets longer
+}
+
+// begun reports a row that waits or runs: it keeps its start (section 7.4).
+func (g *target) begun() bool {
+	return g.row.CancelledMarker == 0 && (g.row.State == model.RecordingWaiting || g.row.State == model.RecordingRunning)
+}
+
+// follow lets every open row of the running mode follow the programme data in two steps (section
+// 7.4): first every row gets its target from the new data, nothing written; then one write
+// transaction resolves the meetings and writes. A meeting is two rows of the account that have the
+// same programme (channel and start) after following, not a row that only has not followed yet. A
+// row of the other mode stays as it is while its window is open (section 17.2).
 func (s *Service) follow(ctx context.Context) {
 	rows, err := recordingq.New(s.db.Read).ListFollowedRecordings(ctx, flag(s.sandbox))
 	if err != nil {
 		s.log.WarnContext(ctx, "recordings not followed", "err", err)
 		return
 	}
+	targets := make(map[int64]*target, len(rows))
 	for _, row := range rows {
 		if ctx.Err() != nil {
 			return
 		}
-		if err := s.followRow(ctx, row); err != nil && ctx.Err() == nil {
+		g, err := s.targetOf(ctx, row)
+		if err != nil {
 			s.warn(ctx, "recording not followed", row.ID, err)
 		}
+		targets[row.ID] = g
 	}
+	changed, err := s.applyFollow(ctx, targets)
+	if err != nil {
+		if ctx.Err() == nil {
+			s.log.WarnContext(ctx, "recordings not followed", "err", err)
+		}
+		return
+	}
+	if changed {
+		s.signal()
+	}
+}
+
+// targetOf reads the programmes of a row and finds its target (section 7.4). A planned recording and
+// a marker take the new times in both directions; a waiting or running one only gets longer, up to
+// the limit of 12 hours (K32-T-54). Without its programme the row keeps its times.
+func (s *Service) targetOf(ctx context.Context, row recordingq.Recording) (*target, error) {
+	g := &target{row: row, start: row.ProgrammeStart.Int64, end: row.ProgrammeEnd.Int64}
+	start := ms(row.ProgrammeStart.Int64)
+	list, err := s.live.RecordingProgrammes(ctx, row.ChannelID.Int64, row.EpgSourceID.Int64, row.EpgChannelID.String,
+		start.Add(-followDistance), ms(row.ProgrammeEnd.Int64).Add(followDistance))
+	if err != nil {
+		return g, fmt.Errorf("programmes: %w", err)
+	}
+	g.read = true
+	p, found := findAgain(row, list)
+	if !found {
+		return g, nil
+	}
+	g.found = true
+	pStart, pEnd := p.Start.UnixMilli(), p.End.UnixMilli()
+	switch {
+	case g.begun():
+		window := earlier(p.End.Add(Lag), ms(row.WindowStart).Add(MaxWindow)).UnixMilli()
+		if window > row.WindowEnd { // never shorter
+			g.extend, g.window, g.end = true, window, pEnd
+		}
+	case pStart != g.start || pEnd != g.end:
+		g.moves, g.start, g.end = true, pStart, pEnd
+	}
+	return g, nil
+}
+
+// placeKey is a place two rows of the account cannot share: the programme of a recording that is
+// planned, waits or runs (recordings_one_per_programme) and the airing of a rule
+// (rule_recordings_one_per_airing), the marker «abgesagt» included.
+type placeKey struct {
+	rule, account, channel, start int64
+}
+
+func (g *target) places() []placeKey {
+	var keys []placeKey
+	if g.row.CancelledMarker == 0 {
+		keys = append(keys, placeKey{account: g.row.AccountID, channel: g.row.ChannelID.Int64, start: g.start})
+	}
+	if g.row.RuleID.Valid {
+		keys = append(keys, placeKey{rule: g.row.RuleID.Int64, start: g.start})
+	}
+	return keys
+}
+
+// rank orders the rows that want the same place (section 7.4 and the decision M-3 of the
+// coordinator): a row that has begun or was not read keeps its place; a recording before a marker
+// «abgesagt» (a marker never takes the place of a recording); a row found again for sure before one
+// whose programme is no longer found (there the programme of the first one runs); the row that was
+// there before the one that moves there; the older row.
+func rank(a, b *target) int {
+	fixed := func(g *target) bool { return g.begun() || !g.read }
+	switch {
+	case fixed(a) != fixed(b):
+		return boolFirst(fixed(a))
+	case (a.row.CancelledMarker == 0) != (b.row.CancelledMarker == 0):
+		return boolFirst(a.row.CancelledMarker == 0)
+	case a.found != b.found:
+		return boolFirst(a.found)
+	case a.moves != b.moves:
+		return boolFirst(!a.moves)
+	}
+	return cmp.Compare(a.row.ID, b.row.ID)
+}
+
+// boolFirst sorts a true before a false.
+func boolFirst(first bool) int {
+	if first {
+		return -1
+	}
+	return 1
+}
+
+// applyFollow is the second step of following: in one write transaction it reads the rows again
+// (a row that changed since the first step stays as it is), gives every place to the first row by
+// rank that wants it, removes the rows that lose their place and have not begun, and writes the
+// new times. It reports whether a row changed.
+func (s *Service) applyFollow(ctx context.Context, targets map[int64]*target) (bool, error) {
+	tx, err := s.db.Write.BeginTx(ctx, nil)
+	if err != nil {
+		return false, fmt.Errorf("begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := recordingq.New(tx)
+	rows, err := q.ListFollowedRecordings(ctx, flag(s.sandbox))
+	if err != nil {
+		return false, fmt.Errorf("rows: %w", err)
+	}
+	all := make([]*target, 0, len(rows))
+	for _, row := range rows {
+		g, ok := targets[row.ID]
+		if !ok || g.row.State != row.State || g.row.CancelledMarker != row.CancelledMarker ||
+			g.row.ProgrammeStart != row.ProgrammeStart || g.row.ProgrammeEnd != row.ProgrammeEnd || g.row.WindowEnd != row.WindowEnd {
+			g = &target{row: row, start: row.ProgrammeStart.Int64, end: row.ProgrammeEnd.Int64} // changed meanwhile: stays
+		}
+		all = append(all, g)
+	}
+	slices.SortFunc(all, rank)
+	taken := map[placeKey]bool{}
+	var keep, lose []*target
+	for _, g := range all {
+		keys := g.places()
+		if slices.ContainsFunc(keys, func(k placeKey) bool { return taken[k] }) && !g.begun() && g.read {
+			lose = append(lose, g)
+			continue
+		}
+		for _, k := range keys {
+			taken[k] = true
+		}
+		keep = append(keep, g)
+	}
+	now := s.now().UnixMilli()
+	changed := false
+	for _, g := range lose {
+		if _, err := q.RemoveMovedRecording(ctx, g.row.ID); err != nil {
+			return false, fmt.Errorf("remove: %w", err)
+		}
+		changed = true
+		s.log.InfoContext(ctx, "recording met another one of its programme and went", "recording", g.row.ID,
+			"account_id", g.row.AccountID, "found", g.found)
+	}
+	// Every row that moves leaves its start first, then takes the new one.
+	for _, g := range keep {
+		if !g.moves {
+			continue
+		}
+		if _, err := q.ParkRecording(ctx, recordingq.ParkRecordingParams{ID: g.row.ID, State: g.row.State,
+			CancelledMarker: g.row.CancelledMarker, OldStart: g.row.ProgrammeStart}); err != nil {
+			return false, fmt.Errorf("park: %w", err)
+		}
+	}
+	for _, g := range keep {
+		switch {
+		case g.moves:
+			windowStart := ms(g.start).Add(-Lead)
+			windowEnd := earlier(ms(g.end).Add(Lag), windowStart.Add(MaxWindow))
+			_, err := q.MoveRecording(ctx, recordingq.MoveRecordingParams{Now: now,
+				ProgrammeStart: sql.NullInt64{Int64: g.start, Valid: true}, ProgrammeEnd: sql.NullInt64{Int64: g.end, Valid: true},
+				AirStart: g.start, AirEnd: g.end, WindowStart: windowStart.UnixMilli(), WindowEnd: windowEnd.UnixMilli(),
+				ID: g.row.ID, State: g.row.State, CancelledMarker: g.row.CancelledMarker,
+				OldStart: sql.NullInt64{Int64: -g.row.ID, Valid: true}})
+			if uniqueViolation(err) {
+				// A row that does not follow holds the airing (a recording of the rule that has
+				// ended): the one that was there stays.
+				if _, err := q.RemoveMovedRecording(ctx, g.row.ID); err != nil {
+					return false, fmt.Errorf("remove: %w", err)
+				}
+				s.log.InfoContext(ctx, "recording met another one of its programme and went", "recording", g.row.ID,
+					"account_id", g.row.AccountID, "found", true)
+			} else if err != nil {
+				return false, fmt.Errorf("move: %w", err)
+			} else {
+				s.log.InfoContext(ctx, "recording followed the programme data", "recording", g.row.ID)
+			}
+			changed = true
+		case g.extend:
+			n, err := q.ExtendRecording(ctx, recordingq.ExtendRecordingParams{Now: now, ProgrammeEnd: sql.NullInt64{Int64: g.end, Valid: true},
+				AirEnd: max(g.end, g.row.AirEnd), WindowEnd: g.window, ID: g.row.ID})
+			if err != nil {
+				return false, fmt.Errorf("extend: %w", err)
+			}
+			if n == 1 {
+				s.log.InfoContext(ctx, "recording extended by the programme data", "recording", g.row.ID)
+				changed = true
+			}
+		case g.read:
+			if _, err := q.SetRecordingProgrammeLost(ctx, recordingq.SetRecordingProgrammeLostParams{Now: now,
+				ProgrammeLost: flag(!g.found), ID: g.row.ID}); err != nil {
+				return false, fmt.Errorf("hint: %w", err)
+			}
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return false, fmt.Errorf("commit: %w", err)
+	}
+	return changed, nil
 }
 
 // dropMarkers removes the markers «abgesagt» whose window is over (section 7.1).
@@ -63,27 +279,31 @@ func (s *Service) dropMarkers(ctx context.Context) {
 }
 
 // findAgain looks for the programme of a row among the programmes of the new data (section 7.4):
-// the same programme at the same start (the same title); else found again for sure within three
-// hours (exactly one with the same episode id; else exactly one with the same title and the same
-// episode, by season and number or by subtitle; else, for a row without an episode datum, exactly one
+// the same programme at the same start (the same title, and no common episode key names another
+// episode: decision M-4 of the coordinator); else found again for sure within three hours (exactly
+// one with the same episode id; else exactly one with the same title that is the same episode by
+// the strongest key both have, section 7.7; else, for a row without an episode datum, exactly one
 // with the same title). The first of these that names a programme decides: one is found, more are
 // uncertain. Never another programme takes the row's place.
 func findAgain(row recordingq.Recording, list []live.ChannelProgramme) (live.ChannelProgramme, bool) {
 	start := ms(row.ProgrammeStart.Int64)
 	title := foldTitle(row.Title.String)
+	own := episodeOf(row.EpisodeID.String, int(row.Season.Int64), int(row.Episode.Int64), row.Title.String, row.Subtitle.String)
 	var near []live.ChannelProgramme
 	for _, p := range list {
 		if p.Title == "" || !p.End.After(p.Start) {
 			continue
 		}
 		if p.Start.Equal(start) && foldTitle(p.Title) == title {
-			return p, true
+			e := episodeOf(p.EpisodeID, p.Season, p.Episode, p.Title, p.Subtitle)
+			if !commonKey(own, e) || sameEpisode(own, e) {
+				return p, true
+			}
 		}
 		if d := p.Start.Sub(start); d <= followDistance && d >= -followDistance {
 			near = append(near, p)
 		}
 	}
-	own := episodeOf(row.EpisodeID.String, int(row.Season.Int64), int(row.Episode.Int64), row.Title.String, row.Subtitle.String)
 	pick := func(match func(live.ChannelProgramme) bool) (live.ChannelProgramme, bool, bool) {
 		var hit []live.ChannelProgramme
 		for _, p := range near {
@@ -102,12 +322,7 @@ func findAgain(row recordingq.Recording, list []live.ChannelProgramme) (live.Cha
 	}
 	if own.season > 0 || own.subtitle != "" {
 		steps = append(steps, func(p live.ChannelProgramme) bool {
-			if foldTitle(p.Title) != title {
-				return false
-			}
-			e := episodeOf(p.EpisodeID, p.Season, p.Episode, p.Title, p.Subtitle)
-			return (own.season > 0 && e.season == own.season && e.episode == own.episode) ||
-				(own.subtitle != "" && e.subtitle == own.subtitle)
+			return foldTitle(p.Title) == title && sameEpisode(own, episodeOf(p.EpisodeID, p.Season, p.Episode, p.Title, p.Subtitle))
 		})
 	}
 	if !own.hasKey() {
@@ -119,73 +334,6 @@ func findAgain(row recordingq.Recording, list []live.ChannelProgramme) (live.Cha
 		}
 	}
 	return live.ChannelProgramme{}, false
-}
-
-// followRow lets one row follow the programme data. A planned recording and a marker take the new
-// times in both directions; a waiting or running one only gets longer, up to the limit of 12 hours
-// (K32-T-54). A planned recording or a marker that would meet another recording of the account for
-// the same programme goes; the one that was there stays (section 7.4). Without its programme the row
-// keeps its times and gets the hint «Sendung in den Programmdaten nicht mehr gefunden».
-func (s *Service) followRow(ctx context.Context, row recordingq.Recording) error {
-	start := ms(row.ProgrammeStart.Int64)
-	list, err := s.live.RecordingProgrammes(ctx, row.ChannelID.Int64, row.EpgSourceID.Int64, row.EpgChannelID.String,
-		start.Add(-followDistance), ms(row.ProgrammeEnd.Int64).Add(followDistance))
-	if err != nil {
-		return fmt.Errorf("programmes: %w", err)
-	}
-	q := recordingq.New(s.db.Write)
-	now := s.now().UnixMilli()
-	p, found := findAgain(row, list)
-	if !found {
-		_, err := q.SetRecordingProgrammeLost(ctx, recordingq.SetRecordingProgrammeLostParams{Now: now, ProgrammeLost: 1, ID: row.ID})
-		return err
-	}
-	pStart, pEnd := p.Start.UnixMilli(), p.End.UnixMilli()
-	var n int64
-	switch {
-	case row.State == model.RecordingPlanned || row.CancelledMarker == 1:
-		if pStart == row.ProgrammeStart.Int64 && pEnd == row.ProgrammeEnd.Int64 {
-			break
-		}
-		windowStart := p.Start.Add(-Lead)
-		windowEnd := earlier(p.End.Add(Lag), windowStart.Add(MaxWindow))
-		n, err = q.MoveRecording(ctx, recordingq.MoveRecordingParams{Now: now,
-			ProgrammeStart: sql.NullInt64{Int64: pStart, Valid: true}, ProgrammeEnd: sql.NullInt64{Int64: pEnd, Valid: true},
-			AirStart: pStart, AirEnd: pEnd, WindowStart: windowStart.UnixMilli(), WindowEnd: windowEnd.UnixMilli(),
-			ID: row.ID, State: row.State, CancelledMarker: row.CancelledMarker, OldStart: row.ProgrammeStart})
-		if uniqueViolation(err) {
-			if _, err := q.RemoveMovedRecording(ctx, row.ID); err != nil {
-				return fmt.Errorf("remove: %w", err)
-			}
-			s.log.InfoContext(ctx, "recording met another one of its programme and went", "recording", row.ID, "account_id", row.AccountID)
-			return nil
-		}
-		if err != nil {
-			return fmt.Errorf("move: %w", err)
-		}
-		if n == 1 {
-			s.log.InfoContext(ctx, "recording followed the programme data", "recording", row.ID)
-			s.signal()
-			return nil
-		}
-	case row.State == model.RecordingWaiting || row.State == model.RecordingRunning:
-		windowEnd := earlier(p.End.Add(Lag), ms(row.WindowStart).Add(MaxWindow)).UnixMilli()
-		if windowEnd <= row.WindowEnd {
-			break // never shorter
-		}
-		n, err = q.ExtendRecording(ctx, recordingq.ExtendRecordingParams{Now: now, ProgrammeEnd: sql.NullInt64{Int64: pEnd, Valid: true},
-			AirEnd: max(pEnd, row.AirEnd), WindowEnd: windowEnd, ID: row.ID})
-		if err != nil {
-			return fmt.Errorf("extend: %w", err)
-		}
-		if n == 1 {
-			s.log.InfoContext(ctx, "recording extended by the programme data", "recording", row.ID)
-			s.signal()
-			return nil
-		}
-	}
-	_, err = q.SetRecordingProgrammeLost(ctx, recordingq.SetRecordingProgrammeLostParams{Now: now, ProgrammeLost: 0, ID: row.ID})
-	return err
 }
 
 // earlier is the earlier of two times.

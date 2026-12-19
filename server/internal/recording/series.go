@@ -80,6 +80,11 @@ func episodeOf(episodeID string, season, number int, title, subtitle string) epi
 // (K32-T-55).
 func (e episode) hasKey() bool { return e.id != "" || e.season > 0 || e.subtitle != "" }
 
+// commonKey reports whether two airings have a kind of episode key in common.
+func commonKey(a, b episode) bool {
+	return (a.id != "" && b.id != "") || (a.season > 0 && b.season > 0) || (a.subtitle != "" && b.subtitle != "")
+}
+
 // sameEpisode reports whether two airings are the same episode: they have a kind of key in common
 // and their strongest common key is equal (K32-T-34). Without a common kind they are not known to
 // be the same, and the programme is recorded: no episode is skipped on suspicion.

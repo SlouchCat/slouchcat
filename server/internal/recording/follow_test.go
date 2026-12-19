@@ -1,6 +1,7 @@
 package recording
 
 import (
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -179,21 +180,140 @@ func TestFollowOnlyExtendsWhatRuns(t *testing.T) {
 	})
 }
 
-// A planned recording that would meet another recording of the account for the same start goes; the
-// one that was there stays (section 7.4).
+// A meeting is two rows of the account with the same programme after following (section 7.4, K-1 of
+// the review of package 3b part 2): the recording that was there stays, the one that moves there
+// goes.
 func TestFollowCollision(t *testing.T) {
 	t.Parallel()
 	e := newPlanEnv(t, false)
 	at := time.Now().Add(6 * time.Hour).UTC().Truncate(time.Millisecond)
-	a := e.order(pPrimary, chOne, e.programme(chOne, "Film", at, time.Hour))
-	b := e.order(pPrimary, chOne, e.programme(chOne, "Krimi", at.Add(time.Hour), time.Hour))
+	a := e.order(pPrimary, chOne, e.programme(chOne, "Krimi", at, time.Hour))
+	b := e.order(pPrimary, chOne, e.programme(chOne, "Krimi", at.Add(2*time.Hour), time.Hour))
 	e.replace(chOne, e.programmeOf(chOne, "Krimi", at, time.Hour))
 	e.svc.GuidesLoaded(e.ctx, nil)
-	if r := e.row(a); !r.found || r.airStart != at.UnixMilli() || !e.lost(a) {
-		t.Fatalf("the recording that was there: %+v", r)
+	if r := e.row(a); !r.found || r.airStart != at.UnixMilli() || e.lost(a) {
+		t.Fatalf("the recording that was there: %+v, lost %v", r, e.lost(a))
 	}
 	if e.row(b).found {
-		t.Fatal("the moved recording stays beside the one that was there")
+		t.Fatal("the recording that moved to the same programme stays beside the one that was there")
+	}
+}
+
+// A block of programmes moves an hour later: every recording follows its own programme, none meets
+// the one that has not followed yet (K-1, case 1).
+func TestFollowBlockMoves(t *testing.T) {
+	t.Parallel()
+	e := newPlanEnv(t, false)
+	at := time.Now().Add(6 * time.Hour).UTC().Truncate(time.Millisecond)
+	film := e.programme(chOne, "Film", at, time.Hour)
+	krimi := e.programme(chOne, "Krimi", at.Add(time.Hour), time.Hour)
+	a := e.order(pPrimary, chOne, film)
+	b := e.order(pPrimary, chOne, krimi)
+	for _, by := range []time.Duration{time.Hour, -time.Hour} {
+		film, krimi = moved(film, by, time.Hour), moved(krimi, by, time.Hour)
+		e.replace(chOne, film, krimi)
+		e.svc.GuidesLoaded(e.ctx, nil)
+		for id, p := range map[string]live.ChannelProgramme{a: film, b: krimi} {
+			if r := e.row(id); !r.found || r.airStart != p.Start.UnixMilli() || r.state != model.RecordingPlanned || e.lost(id) {
+				t.Fatalf("moved by %v: %s %+v, want %v", by, p.Title, r, p.Start)
+			}
+		}
+	}
+	// Two programmes swap their places: both follow.
+	film, krimi = moved(film, time.Hour, time.Hour), moved(krimi, -time.Hour, time.Hour)
+	e.replace(chOne, krimi, film)
+	e.svc.GuidesLoaded(e.ctx, nil)
+	if ra, rb := e.row(a), e.row(b); ra.airStart != film.Start.UnixMilli() || rb.airStart != krimi.Start.UnixMilli() {
+		t.Fatalf("swapped: film %+v, krimi %+v", ra, rb)
+	}
+}
+
+// A programme falls away and the next one takes its start: the recording of the next one follows,
+// the one whose programme is no longer found and has not begun goes (K-1, case 2, decision M-3); one
+// that has begun stays, and then the recording that would move there goes.
+func TestFollowProgrammeFallsAway(t *testing.T) {
+	t.Parallel()
+	for _, begun := range []bool{false, true} {
+		e := newPlanEnv(t, false)
+		at := time.Now().Add(6 * time.Hour).UTC().Truncate(time.Millisecond)
+		film := e.order(pPrimary, chOne, e.programme(chOne, "Film", at, time.Hour))
+		krimi := e.order(pPrimary, chOne, e.programme(chOne, "Krimi", at.Add(time.Hour), time.Hour))
+		if begun {
+			e.exec(`UPDATE recordings SET state = 'waiting', reason = 'no_slot' WHERE public_id = ?`, film)
+		}
+		e.replace(chOne, e.programmeOf(chOne, "Krimi", at, time.Hour))
+		e.svc.GuidesLoaded(e.ctx, nil)
+		rf, rk := e.row(film), e.row(krimi)
+		if !begun && (rf.found || !rk.found || rk.airStart != at.UnixMilli() || e.lost(krimi)) {
+			t.Fatalf("not begun: film %+v, krimi %+v", rf, rk)
+		}
+		if begun && (!rf.found || rf.state != model.RecordingWaiting || rf.airStart != at.UnixMilli() || !e.lost(film) || rk.found) {
+			t.Fatalf("begun: film %+v, krimi %+v", rf, rk)
+		}
+	}
+}
+
+// The marker «abgesagt» of an episode and the planned next episode of the same rule move an hour
+// by the length of one: the marker keeps its airing, and the cancelled airing is not planned again (K-1, case 3).
+func TestFollowMarkerBeforeAPlannedEpisode(t *testing.T) {
+	t.Parallel()
+	e := newPlanEnv(t, false)
+	at := time.Now().Add(2 * time.Hour)
+	p1 := e.episodeAt(chOne, "Die Reporter", at, 1, 1, "EP01234567.0001", "EP01234567")
+	p2 := e.episodeAt(chOne, "Die Reporter", p1.End, 1, 2, "EP01234567.0002", "EP01234567")
+	e.rule(pPrimary, chOne, p1)
+	marker := e.text(`SELECT public_id FROM recordings WHERE programme_start = ?`, p1.Start.UnixMilli())
+	if err := e.svc.StopRecording(e.ctx, nil, session(pPrimary), marker); err != nil {
+		t.Fatal(err)
+	}
+	q1, q2 := moved(p1, 45*time.Minute, 45*time.Minute), moved(p2, 45*time.Minute, 45*time.Minute)
+	e.replace(chOne, q1, q2)
+	e.svc.GuidesLoaded(e.ctx, nil)
+	if n := e.count(`SELECT count(*) FROM recordings WHERE public_id = ? AND cancelled_marker = 1 AND programme_start = ?`, marker, q1.Start.UnixMilli()); n != 1 {
+		t.Error("the marker did not keep its airing")
+	}
+	if got, want := e.ruleStarts(model.RecordingPlanned), starts(q2); !slices.Equal(got, want) {
+		t.Errorf("planned %v, want %v: the cancelled airing was planned again", got, want)
+	}
+}
+
+// Another episode at the same start is not the same programme (decision M-4): the recording follows
+// its episode, and the rule plans the episode that took the start.
+func TestFollowAnotherEpisodeAtTheStart(t *testing.T) {
+	t.Parallel()
+	e := newPlanEnv(t, false)
+	at := time.Now().Add(2 * time.Hour)
+	p4 := e.episodeAt(chOne, "Die Reporter", at, 1, 4, "EP01234567.0004", "EP01234567")
+	e.rule(pPrimary, chOne, p4)
+	p5 := p4
+	p5.Season, p5.Episode, p5.EpisodeID = 1, 5, "EP01234567.0005"
+	later := moved(p4, time.Hour, 45*time.Minute)
+	e.replace(chOne, p5, later)
+	e.svc.GuidesLoaded(e.ctx, nil)
+	if got, want := e.ruleStarts(model.RecordingPlanned), starts(p5, later); !slices.Equal(got, want) {
+		t.Fatalf("planned %v, want %v", got, want)
+	}
+	if n := e.count(`SELECT count(*) FROM recordings WHERE episode_id = 'EP01234567.0004' AND programme_start = ?`, later.Start.UnixMilli()); n != 1 {
+		t.Error("the recording of episode 4 did not follow its episode")
+	}
+}
+
+// The second stage compares by the strongest key both have (section 7.7): the same subtitle with
+// another season and episode is another episode.
+func TestFollowStrongestEpisodeKey(t *testing.T) {
+	t.Parallel()
+	e := newPlanEnv(t, false)
+	at := time.Now().Add(6 * time.Hour).UTC().Truncate(time.Millisecond)
+	p := e.programme(chOne, "Tatort", at, time.Hour)
+	p.Season, p.Episode, p.Subtitle = 1, 2, "Der Fall"
+	e.replace(chOne, p)
+	id := e.order(pPrimary, chOne, p)
+	other := moved(p, time.Hour, time.Hour)
+	other.Episode = 3
+	e.replace(chOne, other)
+	e.svc.GuidesLoaded(e.ctx, nil)
+	if r := e.row(id); !e.lost(id) || r.airStart != at.UnixMilli() {
+		t.Fatalf("same subtitle, another episode: lost %v, row %+v", e.lost(id), r)
 	}
 }
 

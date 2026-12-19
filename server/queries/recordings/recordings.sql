@@ -293,6 +293,13 @@ WHERE sandbox_origin = @sandbox_origin AND programme_start IS NOT NULL
   AND (state IN ('planned', 'waiting', 'recording') OR cancelled_marker = 1)
 ORDER BY id;
 
+-- name: ParkRecording :execrows
+-- Following writes in one transaction after every row has its target (section 7.4): a row that
+-- moves first leaves its start for a value no programme has (the negative row id), then takes its
+-- new one, so a chain or a swap of programmes never meets a unique condition on the way.
+UPDATE recordings SET programme_start = -id
+WHERE id = @id AND state = @state AND cancelled_marker = @cancelled_marker AND programme_start = @old_start;
+
 -- name: MoveRecording :execrows
 -- A planned recording or a marker takes the times the programme has now, in both directions; the
 -- row must still be in the state and at the start the caller saw.
@@ -312,8 +319,8 @@ UPDATE recordings SET updated_at = @now, programme_lost = @programme_lost
 WHERE id = @id AND programme_lost <> @programme_lost;
 
 -- name: RemoveMovedRecording :execrows
--- A planned recording or a marker that would meet another recording of the same programme goes
--- (section 7.4): the one that was there stays.
+-- A planned recording or a marker that would meet another row of the same programme after
+-- following goes (section 7.4).
 DELETE FROM recordings WHERE id = @id AND (state = 'planned' OR cancelled_marker = 1);
 
 -- name: ListRuleEpisodes :many
