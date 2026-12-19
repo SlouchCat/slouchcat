@@ -707,6 +707,10 @@ Start fortsetzt. Eine fortgesetzte Aufnahme behält ihren Platz (K32-T-53). An e
 ihre Verbindung aber erst nach der vorhandenen Wartezeit von 60 s nach dem Start des Servers (dieselbe, die für
 bereitgehaltene Sender gilt): Anbieter zählen hart getrennte Verbindungen noch eine Weile, und eine abgewiesene
 Verbindung verlängerte die Sperrzeit für die Zuschauer. Die Aufnahme hat durch den Neustart ohnehin eine Naht.
+Findet die Fortsetzung keinen Platz oder keinen Ordner, bleibt sie «Läuft» wie eine gestörte Aufnahme: Der
+Planer versucht es in jeder Runde wieder (beim Signal «Platz verfügbar» und alle 10 s) und schliesst sie am
+Ende des Fensters nach K32-T-21 ab. Vor der Fortsetzung prüft er wie vor jedem Beginn das Fernsehrecht des
+Kontos und den Sender (K32-T-26, zweite Prüfung); fehlt eines, endet sie nach K32-T-21 mit dem, was da ist.
 
 **K32-T-26** [E]. Vor jedem Beginn prüft der Planer in dieser Reihenfolge:
 
@@ -799,6 +803,8 @@ wartende Sofortaufnahme je Sender. Ein zweiter Auftrag, auch von einem anderen P
 nichts an und gibt die vorhandene Aufnahme zurück (soweit das Profil sie sehen darf, 9.3). Zwei eindeutige
 Bedingungen in der Datenbank sichern das gegen gleichzeitige Aufrufe: eine für Aufnahmen mit Sendungsbeginn, eine
 eigene für Sofortaufnahmen ohne Sendung (ein leerer Sendungsbeginn gälte sonst als immer verschieden).
+Beide gelten je Herkunft (17.2): Auf einer Kopie kann eine eigene Zeile neben der fremden derselben Sendung
+stehen, und nur die eigene läuft.
 
 ### 7.6 Serienregeln
 
@@ -1693,6 +1699,8 @@ Folgen für Serienregeln:
   lesbar eingehängt ist.
 
 Was Marco auf test oder dev selbst anlegt, läuft, wie das Schauen dort läuft, und ist damit kontrolliert.
+Die Eindeutigkeit nach K32-T-30 gilt je Herkunft: Auf einer Kopie kann eine eigene Zeile neben der fremden
+derselben Sendung stehen; die fremde bleibt und beginnt nie.
 
 **K32-S-23** [O-14]. **Serienregeln im Testbetrieb ruhen nach 48 Stunden.** Eine Regel, die im Testbetrieb
 angelegt wurde, plant dort nur in den ersten 48 Stunden nach dem Anlegen und zeigt danach «ruht im
