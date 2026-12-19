@@ -146,7 +146,9 @@ type Service struct {
 	// a second start of the same recording waits for) and probeFailed (when a probe of a recording
 	// failed: no new probe for probeRetry, S-3); probeSlots bounds the probes running at once.
 	// creditHook, when set (tests), runs in the transaction of a report after its writes, before the
-	// commit. Lock order: the library's start lock before plmu; nothing is called while plmu or probeMu
+	// commit. playCtx ends with Stop and cancels a running probe; playWork counts the probes and
+	// credits under way, which Stop waits for (H-7); both begin only under plmu while playClosed is
+	// false. Lock order: the library's start lock before plmu; nothing is called while plmu or probeMu
 	// is held.
 	pb          Playback
 	prober      Prober
@@ -154,6 +156,9 @@ type Service struct {
 	plays       map[string]*playSession
 	playClosed  bool
 	playSeq     uint64 // the order of the starts (the oldest of a login goes first, maxPlaysPerLogin)
+	playCtx     context.Context
+	playCancel  context.CancelFunc
+	playWork    sync.WaitGroup
 	probeMu     sync.Mutex
 	probing     map[int64]*probeCall
 	probeFailed map[int64]time.Time
@@ -211,6 +216,7 @@ func New(db *store.DB, log *slog.Logger, opts ...Option) *Service {
 		begin: make(chan struct{}, 1), runs: map[int64]*activeRun{}, plays: map[string]*playSession{},
 		probing: map[int64]*probeCall{}, probeFailed: map[int64]time.Time{}, probeSlots: make(chan struct{}, maxProbes), correct: auth.NewLimiter(correctPerMin, correctPerMin), matchPause: matchPause}
 	s.sweepCtx, s.sweepCancel = context.WithCancel(context.Background())
+	s.playCtx, s.playCancel = context.WithCancel(context.Background())
 	for _, o := range opts {
 		o(s)
 	}

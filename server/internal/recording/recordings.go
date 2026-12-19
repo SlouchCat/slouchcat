@@ -375,6 +375,12 @@ func (s *Service) order(ctx context.Context, session model.Session, sc scope, in
 	return id, nil, nil
 }
 
+// foreignKeyViolation reports an error of a foreign key of the database, by the code of the driver.
+func foreignKeyViolation(err error) bool {
+	var se *sqlite.Error
+	return errors.As(err, &se) && se.Code() == sqlite3.SQLITE_CONSTRAINT_FOREIGNKEY
+}
+
 // uniqueViolation reports an error of a unique condition of the database, by the code of the driver.
 func uniqueViolation(err error) bool {
 	var se *sqlite.Error

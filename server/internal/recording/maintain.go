@@ -31,6 +31,9 @@ const (
 	maintainEvery = 24 * time.Hour
 	// historyKeep is how long a row of the history is kept after its end (section 16.4).
 	historyKeep = 400 * 24 * time.Hour
+	// watchTimeKeep is how long the played time per quarter hour of recordings is kept, as for the
+	// library and live TV (the K-5 report reaches 90 days back).
+	watchTimeKeep = 90 * 24 * time.Hour
 	// settingUnknown keeps what the last comparison found that the server did not create (JSON).
 	settingUnknown = "recording.unknown"
 )
@@ -82,6 +85,10 @@ func (s *Service) Maintain(ctx context.Context) error {
 	q := recordingq.New(s.db.Write)
 	if _, err := q.DeleteOldRecordingHistory(ctx, sql.NullInt64{Int64: now.Add(-historyKeep).UnixMilli(), Valid: true}); err != nil {
 		errs = append(errs, fmt.Errorf("history: %w", err))
+	}
+	// The daily job is the once per 24 hours of the pruning of live TV (live/watchtime.go, H-1).
+	if _, err := q.DeleteOldRecordingWatchTime(ctx, now.Add(-watchTimeKeep).UnixMilli()/quarterMs); err != nil {
+		errs = append(errs, fmt.Errorf("watch time: %w", err))
 	}
 	if _, err := q.DeleteExpiredMarkers(ctx, now.UnixMilli()); err != nil {
 		errs = append(errs, fmt.Errorf("markers: %w", err))

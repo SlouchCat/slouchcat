@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -943,7 +944,7 @@ func TestPiecesTargetAndSeams(t *testing.T) {
 	all = append(all, whole.finish(int64(len(entries)+1)*1880, 0)...)
 	for i, p := range all {
 		single := i > 0 && p.start == all[i-1].end && p.dur > targetDuration*time.Second
-		if p.dur > targetDuration*time.Second && !(p.start == 8*1880 || single) {
+		if p.dur > targetDuration*time.Second && p.start != 8*1880 && !single {
 			t.Errorf("segment %d is %v long: %+v", i, p.dur, p)
 		}
 		if p.dur <= 0 || p.end <= p.start {
@@ -1064,5 +1065,141 @@ func TestPlaybackBitrateFromTheIndex(t *testing.T) {
 	s.Profile.Effective.MaxBitrateKbps = 16
 	if _, err := e.start(s, id, appCaps); err != nil {
 		t.Errorf("15 kbit/s against a limit of 16: %v, want the form Original", err)
+	}
+}
+
+// H-1: the daily upkeep deletes played time of recordings older than 90 days and keeps the rest.
+func TestMaintainDeletesOldRecordingWatchTime(t *testing.T) {
+	e := newPlayEnv(t)
+	now := e.svc.now().UnixMilli() / quarterMs
+	old, kept := now-int64(91*24*4), now-int64(89*24*4)
+	e.exec(`INSERT INTO recording_watch_time (profile_id, quarter, played_ms) VALUES (?, ?, 1000), (?, ?, 2000)`, pPrimary, old, pPrimary, kept)
+	if err := e.svc.Maintain(e.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM recording_watch_time WHERE quarter = ?`, old); n != 0 {
+		t.Errorf("played time of 91 days ago: %d rows, want none", n)
+	}
+	if n := e.count(`SELECT count(*) FROM recording_watch_time WHERE quarter = ? AND played_ms = 2000`, kept); n != 1 {
+		t.Errorf("played time of 89 days ago: %d rows, want it kept", n)
+	}
+}
+
+// H-3: once the recording is visible and the segment exists, a file that cannot be read here is
+// 409 recording_not_playable; a segment beyond the index stays 404.
+func TestPlaybackSegmentOfAnUnreadableFile(t *testing.T) {
+	e := newPlayEnv(t)
+	id, dir := e.recorded(1, model.RecordingCompleted, 8)
+	s := login(pPrimary, 1)
+	sid := e.mustStart(s, id).SessionID
+	e.playlist(s, sid)
+	if _, _, err := e.get(s, sid, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.get(s, sid, 99); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("beyond the index: %v, want not found", err)
+	}
+	if err := os.Rename(dir, dir+".away"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := e.get(s, sid, 0); !errors.Is(err, model.ErrRecordingNotPlayable) {
+		t.Errorf("a file that cannot be read: %v, want recording_not_playable", err)
+	}
+}
+
+// S-4: a recheck whose read fails logs the class of the error, never its text.
+func TestRecheckPlaybackLogsTheErrorClass(t *testing.T) {
+	e := newPlayEnv(t)
+	var out lockedBuffer
+	e.svc.log = slog.New(slog.NewTextHandler(&out, nil))
+	id, _ := e.recorded(1, model.RecordingCompleted, 8)
+	e.mustStart(login(pPrimary, 1), id)
+	ctx, cancel := context.WithCancel(e.ctx)
+	cancel()
+	e.svc.RecheckPlayback(ctx, e.row(id).id)
+	if log := out.String(); !strings.Contains(log, "error_class=") || strings.Contains(log, "canceled") {
+		t.Errorf("log %q, want the class of the error without its text", log)
+	}
+}
+
+// H-9: a report that races with the deletion of its profile (the profile goes between the checks of
+// the report and its write) is 404, the playback ends and the log names only the class.
+func TestPlaybackReportRacesTheProfileDeletion(t *testing.T) {
+	e := newPlayEnv(t)
+	var out lockedBuffer
+	e.svc.log = slog.New(slog.NewTextHandler(&out, nil))
+	id, _ := e.recorded(1, model.RecordingCompleted, 8)
+	s := login(pSecond, 1)
+	sid := e.mustStart(s, id).SessionID
+	e.advance(5 * time.Second)
+	// The deletion comes in the write itself, after every check of the report.
+	e.exec(`CREATE TEMP TRIGGER profile_goes BEFORE INSERT ON recording_watch_time
+		BEGIN DELETE FROM profiles WHERE id = NEW.profile_id; END`)
+	err := e.report(s, sid, 1, 4000, 5000)
+	if !errors.Is(err, model.ErrNotFound) {
+		t.Fatalf("report after the deletion: %v, want not found", err)
+	}
+	if p, _ := e.svc.ActiveStreams(pSecond, 1); p != 0 {
+		t.Errorf("%d playbacks of the deleted profile, want none", p)
+	}
+	if log := out.String(); strings.Contains(log, "FOREIGN KEY") || !strings.Contains(log, `error_class="foreign key"`) {
+		t.Errorf("log %q, want the class only", log)
+	}
+}
+
+// H-7: Stop cancels a probe under way and waits for a credit under way; after it nothing of the
+// playback writes: the probe stays unstored and a later report finds nothing.
+func TestPlaybackStopCancelsAndWaits(t *testing.T) {
+	e := newPlayEnv(t)
+	probing, credit, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	e.svc.prober = func(ctx context.Context, _ string, _ []byte) (transcode.Probe, error) {
+		close(probing)
+		<-ctx.Done()
+		return transcode.Probe{}, ctx.Err()
+	}
+	probed, _ := e.recorded(1, model.RecordingCompleted, 8)
+	known, _ := e.recorded(2, model.RecordingCompleted, 8)
+	e.exec(`UPDATE recordings SET probe = '{"format":{"name":"mpegts"},"streams":[{"index":0,"type":"video","codec":"h264","width":1280,"height":720,"pixFmt":"yuv420p"},{"index":1,"type":"audio","codec":"aac","channels":2}]}' WHERE public_id = ?`, known)
+	s := login(pPrimary, 1)
+	sid := e.mustStart(s, known).SessionID
+	e.advance(5 * time.Second)
+	e.svc.creditHook = func() error {
+		close(credit)
+		<-release
+		return nil
+	}
+	reported := make(chan error, 1)
+	go func() { reported <- e.report(s, sid, 1, 4000, 5000) }()
+	<-credit
+	started := make(chan error, 1)
+	go func() {
+		_, err := e.start(login(pPrimary, 2), probed, appCaps)
+		started <- err
+	}()
+	<-probing
+	stopped := make(chan struct{})
+	go func() {
+		e.svc.Stop()
+		close(stopped)
+	}()
+	if err := <-started; err == nil {
+		t.Error("a start whose probe Stop cancelled went on")
+	}
+	select {
+	case <-stopped:
+		t.Fatal("Stop returned while a credit was under way")
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(release)
+	<-stopped
+	if err := <-reported; err != nil {
+		t.Errorf("the credit under way: %v", err)
+	}
+	if n := e.count(`SELECT count(*) FROM recordings WHERE public_id = ? AND probe IS NOT NULL`, probed); n != 0 {
+		t.Error("the cancelled probe was stored")
+	}
+	e.svc.creditHook = nil
+	if err := e.report(s, sid, 2, 4000, 5000); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("a report after Stop: %v, want not found", err)
 	}
 }

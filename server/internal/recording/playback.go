@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/http"
 	"strconv"
 	"strings"
@@ -313,24 +312,37 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 		return model.RecordingPlayback{}, ErrConversionPending
 	}
 	id := newSessionID()
+	// The playback registers before it counts, like a TV fetch (H-6, K32-S-07): a TV start counts it
+	// from here on, and the library's count under its start lock includes it, so a TV start and this
+	// one never both take the last stream. Refused, it goes again.
+	s.plmu.Lock()
+	if s.playClosed {
+		s.plmu.Unlock()
+		return model.RecordingPlayback{}, model.ErrNotFound
+	}
+	s.playSeq++
+	ps.begun = s.playSeq
+	s.plays[id] = ps
+	s.plmu.Unlock()
 	// register runs under the library's start lock: a playback of the same login and recording is
 	// replaced (W-2, like the library's endReplaced), so a restart of the same recording does not
-	// count against itself; it ends only when the new one is admitted.
+	// count against itself; it ends only when the new one is admitted. The counts of the library
+	// include this playback itself.
 	register := func(profile, account int) error {
 		s.plmu.Lock()
 		defer s.plmu.Unlock()
-		if s.playClosed {
+		if s.playClosed || s.plays[id] != ps {
 			return model.ErrNotFound
 		}
 		s.sweepIdle(now)
 		var replaced []string
 		for pid, p := range s.plays {
-			if p.login == ps.login && p.recording == ps.recording {
+			if pid != id && p.login == ps.login && p.recording == ps.recording {
 				replaced = append(replaced, pid)
 			}
 		}
 		if s.pb != nil {
-			profile, account = profile-len(replaced), account-len(replaced)
+			profile, account = profile-len(replaced)-1, account-len(replaced)-1
 		}
 		if m := session.Profile.Effective.MaxStreams; m > 0 && profile >= m {
 			return &model.StreamLimitError{MaxStreams: m, ActiveStreams: profile}
@@ -341,9 +353,6 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 		for _, pid := range replaced {
 			delete(s.plays, pid)
 		}
-		s.playSeq++
-		ps.begun = s.playSeq
-		s.plays[id] = ps
 		s.capLogin(ps.login)
 		return nil
 	}
@@ -353,6 +362,11 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 		err = register(0, 0)
 	}
 	if err != nil {
+		s.plmu.Lock()
+		if s.plays[id] == ps {
+			delete(s.plays, id)
+		}
+		s.plmu.Unlock()
 		return model.RecordingPlayback{}, err
 	}
 	out := model.RecordingPlayback{Form: model.RecordingFormOriginal, SessionID: id, AvailableMs: ps.available().Milliseconds(), Growing: !ps.ended}
@@ -483,7 +497,12 @@ func (s *Service) probeOf(ctx context.Context, row recordingq.Recording, ps *pla
 	s.probing[row.ID] = c
 	s.probeMu.Unlock()
 	var failed bool
-	c.p, failed, c.err = s.probe(ctx, row, ps)
+	if wctx, done, ok := s.beginPlayWork(ctx); ok {
+		c.p, failed, c.err = s.probe(wctx, row, ps)
+		done()
+	} else {
+		c.err = model.ErrNotFound
+	}
 	s.probeMu.Lock()
 	delete(s.probing, row.ID)
 	if failed {
@@ -682,7 +701,8 @@ func playlist(list []piece, ended bool) string {
 }
 
 // ServeSegment answers getLiveRecordingSegment: exactly the bytes of segment n as the index names
-// them; a segment beyond the index is model.ErrNotFound. Without a report for more than 60 s the
+// them; a segment beyond the index is model.ErrNotFound, a file that cannot be read here
+// model.ErrRecordingNotPlayable. Without a report for more than 60 s the
 // playback gets no segment (K32-S-22, 409 progress_required) until a report comes.
 func (s *Service) ServeSegment(w http.ResponseWriter, r *http.Request, session model.Session, id string, n int64) error {
 	ps, _, err := s.session(r.Context(), r, session, id)
@@ -707,17 +727,17 @@ func (s *Service) ServeSegment(w http.ResponseWriter, r *http.Request, session m
 	}
 	p := ps.pieces[n]
 	s.plmu.Unlock()
+	// The recording is visible and the segment exists: a file that cannot be read here is 409
+	// recording_not_playable, as for the playlist (H-3), not 404.
 	rd, err := s.openReader(r.Context(), ps)
 	if err != nil {
-		return model.ErrNotFound
+		return err
 	}
 	defer rd.Close()
 	sec, err := rd.Section(ps.publicID, p.start, p.end-p.start)
 	if err != nil {
-		if !errors.Is(err, fs.ErrNotExist) {
-			s.log.WarnContext(r.Context(), "recording segment not read", "recording", ps.recording, "err", errClass(err))
-		}
-		return model.ErrNotFound
+		s.log.WarnContext(r.Context(), "recording segment not read", "recording", ps.recording, "err", errClass(err))
+		return model.ErrRecordingNotPlayable
 	}
 	defer sec.Close()
 	w.Header().Set("Content-Type", "video/mp2t")
@@ -775,7 +795,21 @@ func (s *Service) ReportProgress(ctx context.Context, r *http.Request, session m
 	if accepted {
 		position := min(in.PositionMs, duration)
 		completed := finalState(row.State) && playback.Completed(position, duration)
-		if err := s.credit(ctx, session.Profile.ID, row.ID, now, played, position, duration, completed); err != nil {
+		_, done, ok := s.beginPlayWork(ctx)
+		if !ok {
+			return model.ErrNotFound
+		}
+		err := s.credit(ctx, session.Profile.ID, row.ID, now, played, position, duration, completed)
+		done()
+		if err != nil {
+			// The profile or the recording went between the check and the write (a deletion): the
+			// playback ends and the report finds nothing (H-9).
+			if foreignKeyViolation(err) {
+				s.endWhere(func(p *playSession) bool { return p == ps })
+				s.log.InfoContext(ctx, "recording playback ended, its profile or recording is gone", "recording", row.ID,
+					"error_class", "foreign key")
+				return model.ErrNotFound
+			}
 			return err
 		}
 	}
@@ -895,7 +929,7 @@ func (s *Service) RecheckPlayback(ctx context.Context, recordingID int64) {
 	for _, ps := range check {
 		n, err := q.RecordingVisibleToProfile(ctx, recordingq.RecordingVisibleToProfileParams{ProfileID: ps.profile, RecordingID: recordingID})
 		if err != nil {
-			s.log.WarnContext(ctx, "recording playback not checked", "recording", recordingID, "err", err)
+			s.log.WarnContext(ctx, "recording playback not checked", "recording", recordingID, "error_class", errClass(err))
 			continue
 		}
 		if n == 0 {
@@ -904,10 +938,46 @@ func (s *Service) RecheckPlayback(ctx context.Context, recordingID int64) {
 	}
 }
 
-// stopPlayback ends every playback and takes no new one (Stop).
+// stopPlayback ends every playback, takes no new one and cancels the probes under way (Stop).
 func (s *Service) stopPlayback() {
 	s.plmu.Lock()
 	s.playClosed = true
 	clear(s.plays)
 	s.plmu.Unlock()
+	s.playCancel()
+}
+
+// beginPlayWork begins a piece of the playback that writes to the database (a probe, the credit of
+// a report): Stop waits for done, and the returned context also ends with Stop (H-7). ok is false
+// once Stop has begun; then nothing is written.
+func (s *Service) beginPlayWork(ctx context.Context) (context.Context, func(), bool) {
+	s.plmu.Lock()
+	defer s.plmu.Unlock()
+	if s.playClosed {
+		return nil, nil, false
+	}
+	s.playWork.Add(1)
+	wctx, cancel := context.WithCancel(ctx)
+	unhook := context.AfterFunc(s.playCtx, cancel)
+	return wctx, func() {
+		unhook()
+		cancel()
+		s.playWork.Done()
+	}, true
+}
+
+// waitPlayWork waits until stopBy for the probes and credits of the playback under way (Stop).
+func (s *Service) waitPlayWork(stopBy time.Time) {
+	ended := make(chan struct{})
+	go func() {
+		s.playWork.Wait()
+		close(ended)
+	}()
+	limit := time.NewTimer(time.Until(stopBy))
+	defer limit.Stop()
+	select {
+	case <-ended:
+	case <-limit.C:
+		s.log.Warn("recording playback: the stop did not end in time")
+	}
 }

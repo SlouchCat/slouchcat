@@ -152,6 +152,7 @@ func (s *Service) Stop() {
 		// the one deadline (W-1).
 		s.pmu.Unlock()
 		s.waitSweeps(stopBy)
+		s.waitPlayWork(stopBy)
 		return
 	}
 	s.closing = true
@@ -199,6 +200,8 @@ func (s *Service) Stop() {
 	}
 	// A pass of the delete list under way: its context has ended; within the same deadline (H-4).
 	s.waitSweeps(stopBy)
+	// The probes and credits of the playback under way, within the same deadline (H-7).
+	s.waitPlayWork(stopBy)
 }
 
 // lockBegin takes s.begin; unlockBegin gives it back.

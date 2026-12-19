@@ -93,3 +93,18 @@ func (f *Fetch) Bytes() int { return len(f.f.d.bytes()) }
 
 // Stop ends the stream from the device and waits for its end.
 func (f *Fetch) Stop(t *testing.T) { f.f.stop(t) }
+
+// WatchAs starts a stream of the channel for session s (H-6 of the review of package 5b).
+func (p *PipedEnv) WatchAs(s model.Session, channelID int64) *Fetch {
+	return &Fetch{p.e.fetch(s, channelID)}
+}
+
+// Refusal reports, without waiting, whether the stream ended with an error and which.
+func (f *Fetch) Refusal() (error, bool) {
+	select {
+	case err := <-f.f.done:
+		return err, true
+	default:
+		return nil, false
+	}
+}

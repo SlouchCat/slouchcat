@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"sync"
 	"testing"
@@ -65,10 +66,10 @@ func TestRecordingPlaybackEndsAtEveryPlace(t *testing.T) {
 			t.Errorf("%s: calls %v, want %v", what, got, calls)
 		}
 	}
-	ok := func(what string, r interface{ Result() *http.Response }, status int) {
+	ok := func(what string, r *httptest.ResponseRecorder, status int) {
 		t.Helper()
-		if code := r.Result().StatusCode; code != status {
-			t.Fatalf("%s: status %d, want %d", what, code, status)
+		if r.Code != status {
+			t.Fatalf("%s: status %d, want %d: %s", what, r.Code, status, r.Body.String())
 		}
 	}
 
