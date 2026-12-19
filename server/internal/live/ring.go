@@ -97,6 +97,9 @@ type ring struct {
 	// genReason says why the current generation began (reconnect, format_change, clock_jump; ""
 	// for the first or another), for the log line of a conversion that restarts.
 	genReason string
+	// tablesFrom is the number of the packet with which tables became what they are; the stream
+	// before it followed others. Only the tap of a recording reads it (concept 32, tap.go).
+	tablesFrom uint64
 }
 
 // feedHold is the hold of one starting input: its generation and when it began.
@@ -241,8 +244,12 @@ func (r *ring) endRAPLocked(back uint64, damaged bool) bool {
 	return false
 }
 
-// setTablesLocked keeps a copy of the table packets.
+// setTablesLocked keeps a copy of the table packets, and from which packet on they hold when they
+// are other tables than before (not a repetition of the same ones, sameTables).
 func (r *ring) setTablesLocked(t []byte) {
+	if !sameTables(r.tables, t) {
+		r.tablesFrom = r.head
+	}
 	r.tables = append(r.tables[:0], t...)
 }
 

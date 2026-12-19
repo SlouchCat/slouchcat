@@ -127,7 +127,11 @@ type TapRun struct {
 	// has not ended is not in a run: the tap waits for it.
 	Starts []TapStart
 	// Tables are the PAT and PMT packets when they differ from the ones handed out last (always
-	// with the first run), else nil.
+	// with the first run), else nil. They hold for the run they come with: when the tables change
+	// in the stream, the run before ends at the change and the next one brings the new ones. Two
+	// bounds, since the ring keeps only its newest tables: of several changes within what the tap
+	// has not read yet only the last one is handed out, at its place; and a first run that lies
+	// before a change already carries the tables after it.
 	Tables []byte
 	// Seam is not empty when data is missing between the run before and this one.
 	Seam TapSeam
@@ -249,6 +253,12 @@ func (t *Tap) nextLocked(r *ring, p []byte) (TapRun, bool) {
 	if n := len(raps); n > 0 && raps[n-1].open && raps[n-1].num >= t.pos {
 		limit = min(limit, raps[n-1].num)
 	}
+	// The tables of the ring hold from tablesFrom on. What lies before it followed the tables before:
+	// the run ends there, and the new ones come with the run that begins there.
+	before := t.pos < r.tablesFrom
+	if before {
+		limit = min(limit, r.tablesFrom)
+	}
 	if limit <= t.pos {
 		return TapRun{}, false
 	}
@@ -270,7 +280,9 @@ func (t *Tap) nextLocked(r *ring, p []byte) (TapRun, bool) {
 		t.starts = append(t.starts, TapStart{Offset: at, Kind: raps[i].kind, At: raps[i].at})
 	}
 	run := TapRun{Data: p[:n], Generation: t.gen, At: b.at, Starts: t.starts}
-	if len(r.tables) > 0 && !sameTables(r.tables, t.tables) {
+	// A tap without tables yet gets the ones of the ring also before their place: the ring keeps
+	// none older.
+	if len(r.tables) > 0 && (!before || len(t.tables) == 0) && !sameTables(r.tables, t.tables) {
 		t.tables = append(t.tables[:0], r.tables...)
 		run.Tables = t.tables
 	}

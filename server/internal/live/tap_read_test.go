@@ -632,3 +632,60 @@ func TestTapNeverWatchedEndsWithItsTap(t *testing.T) {
 		}
 	})
 }
+
+// TestTapTablesComeAtTheirPlace: when the tables change within a generation (a new version of the
+// PMT with the same streams), a tap that lags behind does not get the new tables before the data
+// they belong to. The runs up to the change carry none, the last of them ends at the change, and
+// the run that begins with the packet of the new PMT brings them.
+func TestTapTablesComeAtTheirPlace(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rc, _, w := startPiped(t)
+		s := livetest.NewStream()
+		tap := tapOf(t, rc)
+		t.Cleanup(tap.Close)
+		language := []byte{0x0a, 0x04, 'd', 'e', 'u', 0x00} // a descriptor of the sound: the same streams
+		feedFrames(t, w, s, 2*s.GOP, nil, nil)
+		synctest.Wait()
+		buf := make([]byte, copyChunk)
+		first, err := tap.Read(t.Context(), buf)
+		if err != nil || first.Tables == nil || bytes.Contains(first.Tables, language) {
+			t.Fatalf("the first run: %v, tables %d bytes", err, len(first.Tables))
+		}
+
+		// The tap does not read while the stream goes on and changes its tables.
+		feedFrames(t, w, s, s.GOP, nil, nil)
+		s.PMT.Version, s.PMT.Streams[1].Desc = 1, language
+		feedFrames(t, w, s, 3*s.GOP, nil, nil)
+		synctest.Wait()
+		rc.ring.mu.RLock()
+		gen, newest := rc.ring.gen, bytes.Contains(rc.ring.tables, language)
+		rc.ring.mu.RUnlock()
+		if gen != first.Generation || !newest {
+			t.Fatalf("the change of the tables: generation %d after %d, new tables in the ring %v", gen, first.Generation, newest)
+		}
+		runs := 0
+		for {
+			run, err := tap.Read(t.Context(), buf)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if run.Tables == nil {
+				if bytes.Contains(run.Data, language) {
+					t.Fatalf("run %d holds the new PMT without the new tables", runs)
+				}
+				runs++
+				continue
+			}
+			if !bytes.Contains(run.Tables, language) {
+				t.Fatalf("run %d brought tables that are not the new ones", runs)
+			}
+			if pid := uint16(run.Data[1]&0x1f)<<8 | uint16(run.Data[2]); pid != s.PMTPID || !bytes.Contains(run.Data[:ts.PacketSize], language) {
+				t.Fatalf("the run with the new tables begins with a packet of PID %#x, want the new PMT", pid)
+			}
+			break
+		}
+		if runs == 0 {
+			t.Fatal("the new tables came with the first run after the change, before their data")
+		}
+	})
+}
