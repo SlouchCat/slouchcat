@@ -115,6 +115,12 @@ func WithServerFolders(config, cache, pause string) Option {
 // WithNow replaces the clock (tests).
 func WithNow(now func() time.Time) Option { return func(s *Service) { s.now = now } }
 
+// WithSpace replaces the reading of the free space of the folder's file system (tests: an instant
+// order must not depend on the disk of the machine).
+func WithSpace(space func(recstore.Folder, recstore.Env) (free, total int64, err error)) Option {
+	return func(s *Service) { s.space = space }
+}
+
 // New returns the service.
 func New(db *store.DB, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, log: log, now: time.Now, space: recstore.Space, wake: make(chan struct{}, 1),

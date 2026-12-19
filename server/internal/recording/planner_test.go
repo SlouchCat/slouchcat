@@ -804,3 +804,56 @@ func TestSandboxRecordingForeignNeverResumes(t *testing.T) {
 		})
 	}
 }
+
+// Two admissions of two recordings of one account at the same moment (K32-T-39): they are checked
+// one after the other on the one write connection, the result does not depend on the order of the
+// goroutines and there is never a half state. Below the quota both begin (K32-T-38, no
+// reservation); at the quota none does, and neither row changes.
+func TestPlannerConcurrentAdmissions(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newPlanEnv(t, false)
+		e.exec(`UPDATE accounts SET recording_quota_gb = 1 WHERE id = 1`)
+		old := e.insert(9, model.RecordingCompleted, time.Now().Add(-48*time.Hour), time.Now().Add(-47*time.Hour),
+			map[string]any{"store_id": e.store, "bytes": int64(1)<<30 - 1})
+		admitBoth := func(a, b string) [2]bool {
+			t.Helper()
+			var out [2]bool
+			var wg sync.WaitGroup
+			for i, id := range []string{a, b} {
+				wg.Go(func() {
+					admitted, _, err := e.svc.admit(t.Context(), e.row(id).id, 1, e.store)
+					if err != nil {
+						t.Error(err)
+					}
+					out[i] = admitted
+				})
+			}
+			wg.Wait()
+			return out
+		}
+		now := time.Now()
+		a := e.insert(1, model.RecordingPlanned, now.Add(-time.Minute), now.Add(time.Hour), nil)
+		b := e.insert(2, model.RecordingWaiting, now.Add(-time.Minute), now.Add(time.Hour), map[string]any{"channel_id": chTwo})
+		if got := admitBoth(a, b); got != [2]bool{true, true} {
+			t.Fatalf("one byte below the quota: admitted %v, want both", got)
+		}
+		for _, id := range []string{a, b} {
+			if r := e.row(id); r.state != model.RecordingRunning || r.store != e.store || r.started != now.UnixMilli() {
+				t.Fatalf("admitted row %+v", r)
+			}
+		}
+		e.exec(`UPDATE recordings SET bytes = bytes + 1 WHERE public_id = ?`, old)
+		c := e.insert(3, model.RecordingPlanned, now.Add(-time.Minute), now.Add(time.Hour), map[string]any{"channel_id": chHome})
+		d := e.insert(4, model.RecordingWaiting, now.Add(-time.Minute), now.Add(time.Hour),
+			map[string]any{"programme_start": now.Add(4 * time.Minute).UnixMilli()})
+		if got := admitBoth(c, d); got != [2]bool{false, false} {
+			t.Fatalf("at the quota: admitted %v, want none", got)
+		}
+		if r := e.row(c); r.state != model.RecordingPlanned || r.started != 0 || r.store != "" {
+			t.Fatalf("refused row %+v", r)
+		}
+		if r := e.row(d); r.state != model.RecordingWaiting || r.started != 0 || r.store != "" {
+			t.Fatalf("refused row %+v", r)
+		}
+	})
+}
