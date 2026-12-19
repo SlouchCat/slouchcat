@@ -13,6 +13,7 @@ import (
 
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
 	"github.com/slouchcat/slouchcat/server/internal/live/ts"
+	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // The read function of the tap of a recording (concept 32 section 5.1), on a reception whose
@@ -686,6 +687,34 @@ func TestTapTablesComeAtTheirPlace(t *testing.T) {
 		}
 		if runs == 0 {
 			t.Fatal("the new tables came with the first run after the change, before their data")
+		}
+	})
+}
+
+// lowRate makes the stream of the provider about 16 packets a second, an IDR picture with the
+// tables every second: a ring block spans more than ringSpan.
+func lowRate(s *livetest.Stream) {
+	s.FrameDur, s.GOP, s.FrameSize = 250*time.Millisecond, 4, 300
+}
+
+// TestTapLowRateWithoutOverrun: at a low rate the tap of a recording reads the stream without an
+// overrun and without a gap; the ring keeps the block behind its read pointer.
+func TestTapLowRateWithoutOverrun(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.picture = lowRate
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 1, 1, 1)
+		time.Sleep(restartHold)
+		l := readTap(t, e.openTap(ch[0]))
+		time.Sleep(3 * time.Minute)
+		synctest.Wait()
+		s := livetest.NewStream()
+		lowRate(s)
+		l.check(t, s.Frames(4*60*5))
+		if l.size() < 2*blockBytes {
+			t.Fatalf("the tap read %d bytes in 3 minutes, want more than two blocks", l.size())
 		}
 	})
 }
