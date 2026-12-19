@@ -1071,20 +1071,20 @@ func TestPlaybackBitrateFromTheIndex(t *testing.T) {
 	}
 }
 
-// H-1: the daily upkeep deletes played time of recordings older than 90 days and keeps the rest.
+// H-1: the daily upkeep deletes played time of recordings older than 400 days and keeps the rest (R-7).
 func TestMaintainDeletesOldRecordingWatchTime(t *testing.T) {
 	e := newPlayEnv(t)
 	now := e.svc.now().UnixMilli() / quarterMs
-	old, kept := now-int64(91*24*4), now-int64(89*24*4)
+	old, kept := now-int64(401*24*4), now-int64(399*24*4)
 	e.exec(`INSERT INTO recording_watch_time (profile_id, quarter, played_ms) VALUES (?, ?, 1000), (?, ?, 2000)`, pPrimary, old, pPrimary, kept)
 	if err := e.svc.Maintain(e.ctx); err != nil {
 		t.Fatal(err)
 	}
 	if n := e.count(`SELECT count(*) FROM recording_watch_time WHERE quarter = ?`, old); n != 0 {
-		t.Errorf("played time of 91 days ago: %d rows, want none", n)
+		t.Errorf("played time of 401 days ago: %d rows, want none", n)
 	}
 	if n := e.count(`SELECT count(*) FROM recording_watch_time WHERE quarter = ? AND played_ms = 2000`, kept); n != 1 {
-		t.Errorf("played time of 89 days ago: %d rows, want it kept", n)
+		t.Errorf("played time of 399 days ago: %d rows, want it kept", n)
 	}
 }
 
