@@ -304,21 +304,26 @@ func toLiveRecording(rec model.Recording) gen.LiveRecording {
 
 // recordingMarks returns the marks of the guide for the session by channel and programme start
 // (concept 32 section 9.3): the service filters them, the handlers of the channel list and of the
-// guide only attach them. Without the service there is none.
-func (s *server) recordingMarks(ctx context.Context, session model.Session) (map[recordingMarkKey]*gen.LiveRecordingMark, error) {
+// guide only attach them. Without the service there is none. A failure costs only the marks: the
+// two operations existed before the recordings and get no new error (section 13); it is logged
+// without a title.
+func (s *server) recordingMarks(ctx context.Context, session model.Session) map[recordingMarkKey]*gen.LiveRecordingMark {
 	if s.opts.Recording == nil {
-		return nil, nil
+		return nil
 	}
 	marks, err := s.opts.Recording.Marks(ctx, requestFrom(ctx), session)
 	if err != nil {
-		return nil, err
+		if ctx.Err() == nil {
+			s.opts.Logger.WarnContext(ctx, "recording marks not read", "err", err)
+		}
+		return nil
 	}
 	out := make(map[recordingMarkKey]*gen.LiveRecordingMark, len(marks))
 	for _, m := range marks {
 		out[recordingMarkKey{m.ChannelID, m.ProgrammeStart.UnixMilli()}] = &gen.LiveRecordingMark{Id: m.ID,
 			State: gen.LiveRecordingMarkState(m.State)}
 	}
-	return out, nil
+	return out
 }
 
 // recordingMarkKey is a programme of the guide: its channel and its start in Unix milliseconds.

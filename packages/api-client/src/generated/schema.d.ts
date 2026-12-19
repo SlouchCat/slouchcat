@@ -7773,8 +7773,9 @@ export interface paths {
          *     of the store set now is taken as it is, any other folder is refused. While recordings were
          *     written into the store, an empty folder is refused as well and gets no marker (section 6.7):
          *     the operator moves the content himself, and the server takes the folder that carries the
-         *     marker of the store. Nothing is moved, and an existing marker is never changed, replaced or
-         *     removed.
+         *     marker of the store. While a recording of the running mode runs, the folder does not change
+         *     at all (`recording_active`). Nothing is moved, and an existing marker is never changed,
+         *     replaced or removed.
          */
         put: operations["updateLiveRecordingSettings"];
         post?: never;
@@ -32426,7 +32427,9 @@ export interface operations {
              * @description The folder fails a check of K32-S-01 (`recording_folder_invalid`); `recordingChecks` names
              *     the failed checks (`empty_or_marked` also for an empty folder while recordings exist in the
              *     store). In sandbox mode a folder with the marker of production answers
-             *     `sandbox`: a copy never writes there (section 17.2). Nothing was stored.
+             *     `sandbox`: a copy never writes there (section 17.2). While a recording of the running
+             *     mode runs, any other folder answers `recording_active`, also one with the marker of the
+             *     store (section 6.7). Nothing was stored.
              */
             409: {
                 headers: {

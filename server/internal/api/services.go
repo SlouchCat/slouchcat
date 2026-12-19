@@ -900,7 +900,7 @@ type RecordingService interface {
 	Settings(ctx context.Context) (model.RecordingSettings, error)
 	// UpdateSettings sets the folder and the default quota: *model.ValidationError (quotaDefaultGb,
 	// folder.rootId, folder.rel), *model.RecordingFolderError (a failed check), model.ErrSandbox (a
-	// folder of production in sandbox mode).
+	// folder of production in sandbox mode), model.ErrRecordingActive (a recording runs).
 	UpdateSettings(ctx context.Context, in model.RecordingSettingsInput) (model.RecordingSettings, error)
 	// Accounts returns the quota of every account.
 	Accounts(ctx context.Context) ([]model.RecordingAccount, error)

@@ -45,10 +45,7 @@ func (s *server) ListLiveChannels(ctx context.Context, _ gen.ListLiveChannelsReq
 	}
 	// «Wird aufgenommen» (concept 32 section 9.3): the recording service says which programmes of
 	// the account the profile may see marked; package live knows nothing of recordings.
-	marks, err := s.recordingMarks(ctx, session)
-	if err != nil {
-		return s.problem(ctx, err), nil
-	}
+	marks := s.recordingMarks(ctx, session)
 	brief := func(channel int64, p *model.LiveProgrammeBrief) *gen.LiveProgrammeBrief {
 		out := toLiveProgrammeBrief(p)
 		if out != nil {
@@ -404,10 +401,7 @@ func (s *server) GetLiveGuide(ctx context.Context, req gen.GetLiveGuideRequestOb
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
-	marks, err := s.recordingMarks(ctx, session) // «wird aufgenommen», filtered by the recording service
-	if err != nil {
-		return s.problem(ctx, err), nil
-	}
+	marks := s.recordingMarks(ctx, session) // «wird aufgenommen», filtered by the recording service
 	out := gen.LiveGuide{Channels: make([]gen.LiveGuideChannel, 0, len(list))}
 	for _, c := range list {
 		programmes := make([]gen.LiveProgramme, 0, len(c.Programmes))
