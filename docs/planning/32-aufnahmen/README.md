@@ -1938,6 +1938,14 @@ Annahmen (19.3).
 - Ein Profil mit Altersgrenze sieht seine eigene Bestellung erst, wenn ihre Freigabe bekannt und erlaubt ist,
   und kann sie bis dahin nicht absagen (O-4).
 - Ein Wechsel des Aufnahmeordners mit Bestand verlangt, dass der Betreiber die Dateien selbst verschiebt (6.7).
+- Die Ordnermarke schützt den Speicher von produktiv nur, wo sie zu sehen ist. Hängt jemand auf einer Kopie
+  bewusst nur einen **Unterordner** dieses Speichers unter einem anderen Pfad ein, liegt die Marke über dem
+  Einhängepunkt, und ein leerer Ordner darin liesse sich als eigener Speicher festlegen. Weder die Marke noch
+  die Riegel der Skripte fangen das (Nachprüfung der Sicherheit zu Paket 2); die Skripte erkennen den Ordner von
+  produktiv nur am Host-Pfad und am Ziel `/recordings`.
+- Schreibt der Server die Einstellung des Aufnahmeordners und scheitert genau der Abschluss in der Datenbank,
+  nachdem die Marke angelegt ist, bleibt eine Marke mit einer Kennung liegen, die der Server nicht kennt. Der
+  Ordner gilt dann als fremd, bis der Betreiber die Marke von Hand entfernt. Der Server löscht nie eine Marke.
 - Liefert eine Programmquelle Zeiten ohne Zone, ist die doppelte Stunde bei der Umstellung auf Winterzeit
   mehrdeutig; das ist heute schon so (Leser der Programmdaten) und trifft dann auch Aufnahmen dieser Stunde.
 - Das Tageslimit hängt wie bei der Bibliothek an den Zeiten, die der Client meldet. Ein eigens gebauter Client,
