@@ -640,7 +640,9 @@ func TestStopEndsInTimeBehindAProfileStop(t *testing.T) {
 		if d := time.Since(began); d > shutdownWait || shutdownWait >= 10*time.Second {
 			t.Fatalf("Stop took %v, want at most %v below 10 s", d, shutdownWait)
 		}
-		<-stopped
+		if err := <-stopped; err == nil {
+			t.Error("the profile's stop of a run that does not answer reported success")
+		}
 		h.mu.Lock()
 		for _, r := range h.runs {
 			r.end()
