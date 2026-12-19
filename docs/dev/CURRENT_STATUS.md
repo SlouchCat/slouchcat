@@ -1224,8 +1224,9 @@ Meldepflicht), `252e8b620` (Fortschritt an den Antworten), `128f033ed` (Vertrag,
   `live.OnExtraStreams` lässt das Fernsehen die Wiedergaben der Aufnahmen mitzählen. Tests:
   `TestAdmitStreamCountsEverySource`, `TestAdmitStreamRace` (unter `-race`), `TestExtraStreamsCountForTV`,
   `TestPlaybackStreamLimits`.
-- **Migration 00115** (`server/migrations/00115_recording_playback.sql`): `recording_progress` (Stelle, Dauer,
-  gesehen je Profil und Aufnahme) und `recording_watch_time` (gespielte Zeit je Profil und Viertelstunde).
+- **Migration 00115** (`server/migrations/00115_recording_playback.sql`): `recording_progress` (Stelle, Dauer
+  und die zwei Angaben der Bibliothek je Profil und Aufnahme, seit der Korrekturrunde: `completed` und
+  `watched_at`) und `recording_watch_time` (gespielte Zeit je Profil und Viertelstunde).
   `SumPlayedMs` und `SumPlayedMsByQuarterHour` haben die Viertelstunden der Aufnahmen als vierte Quelle.
   Eingefrorener Stand `testdata/db/aufnahmen-5b.sql`.
 - **Probe über die Pipe** (`server/internal/transcode/probe_recording.go`, `Runner.ProbeRecording` mit
@@ -1280,8 +1281,18 @@ Meldepflicht), `252e8b620` (Fortschritt an den Antworten), `128f033ed` (Vertrag,
 
 **Bekannte Grenzen:**
 
-- Die Bytes nach dem letzten Einstiegspunkt nennt kein Segment. Einer beendeten Aufnahme fehlen am Ende
-  höchstens die letzten rund zwei Sekunden.
+- Seit der Korrekturrunde (W-1) gilt nicht mehr, dass einer beendeten Aufnahme das Ende fehlt: Ihr letztes Segment
+  reicht bis zum Ende der Daten (ganze Pakete). Einer laufenden Aufnahme fehlen weiterhin die Bytes nach dem
+  letzten Einstiegspunkt, bis der nächste kommt.
+- Ein einzelner Abstand von mehr als 10 s zwischen zwei Einstiegspunkten ergibt ein Segment über der Zieldauer
+  (Annahme 19.3 des Konzepts); sonst schliesst jedes Segment spätestens am letzten Eintrag davor.
+- Die Summe der gespielten Zeit in der Verlaufszeile ist nicht gekappt, die Viertelstunde schon (15 min). Zwei
+  Geräte zugleich laufen darum auseinander, bewusst wie in `live`: Der Verlauf zählt die gespielte Zeit je
+  Wiedergabe, das Tageslimit die Zeit des Profils.
+- Zwei gleichzeitige Wiedergaben eines Profils zählen je Viertelstunde zusammen höchstens 15 min (wie
+  `live_watch_time`); mit einem Stromlimit von 1 entfällt das.
+- Die Sitzungskennung steht im Zugriffslog (im Pfad), wie bei der Bibliothek (`/playback/sessions/{id}`). Sie gilt
+  nur zusammen mit der Anmeldung und dem Profil, die sie begonnen haben; bewusst so belassen.
 - Die Sitzungen leben im Speicher: Ein Neustart beendet sie, der Player startet neu.
 - Die Probe liest den Anfang der Aufnahme. Ändern sich die Spuren später (Naht), entscheidet die Form nach dem
   Anfang.
@@ -1292,11 +1303,104 @@ Meldepflicht), `252e8b620` (Fortschritt an den Antworten), `128f033ed` (Vertrag,
   der Start mit `recording.ErrConversionPending` (`model.ErrNotImplemented`, 501 `not_implemented`, kein neuer
   Code im Vertrag). Test: `TestPlaybackProbeAndForm`. Der Browser ohne MPEG-TS bekommt deshalb noch keine
   Wiedergabe. `getLiveRecordingInit` folgt mit 5c.
+- H-10 der Korrekturrunde: Die Fähigkeitsangaben der Geräte nennen nicht, ob ein Gerät HLS mit MPEG-TS-Stücken
+  abspielt. `model.PlaybackCapabilities` (`server/internal/model/model.go`, Typ `PlaybackCapabilities`) kennt
+  nur `containers` (Dateien, die Android-Apps melden `ts`) und `hls` (`native`, `mse`, `none`), Fernsehen und
+  Bibliothek fragen nichts anderes. `playback.DecideRecording` (`server/internal/playback/recording.go`)
+  wählt Original, wenn `ts` und die Codecs passen, auch bei `hls: none` (dort gilt in `playback.Decide`
+  «ohne HLS direkt»). Mit 5c zu entscheiden: eine Angabe für TS in HLS oder die Regel, dass Original HLS
+  verlangt.
 
 **Offen für Marco:**
 
 - Die zwei neuen Fehlercodes an den neuen Operationen, die das Konzept nicht nennt: 409
   `recording_not_playable` und 409 `progress_required`.
+- Meldepflicht (Entscheid des Koordinators, S-5): Sie begrenzt die Zeit, nicht die Menge, genau wie K32-S-22
+  («ohne Meldung in den letzten 60 s keine weiteren Segmente»). Ein eigens gebauter Client kann in diesen 60 s
+  beliebig viele Segmente laden. Das wird nicht zusätzlich begrenzt: Derselbe Client kann nach 19.2 auch zu
+  kleine Zeiten melden, eine Mengengrenze schlösse die Lücke nicht und könnte ehrliche Player stören
+  (Vorauspuffer, Spulen). Restrisiko zu 19.2.
+
+#### Korrekturrunde (Sicherheitsprüfung und Code-Review)
+
+Commits `b7192032b` (Meldepflicht und Limit), `f21911180` (Sitzungen), `3076ef114` (Probe), `27eb96bb1`
+(Stücke und Ende), `7562468a1` («gesehen», Migration, Vertrag), `b9ebf2f9a` (Bitrate), `2cad4f342` (Tests des
+Verteilers), `f7acdadb4` (Rest). Zu jedem Punkt ein Test; jede Gegenprobe (Korrektur kurz zurückgenommen) war rot.
+
+- **S-1** Nur eine angenommene Meldung erneuert die Meldepflicht. Eine wiederholte Nummer zählt nichts, prüft
+  aber das Tageslimit (403 beendet die Wiedergaben). Test `TestPlaybackRepeatedSeqKeepsNoDuty`.
+- **S-2, W-2** Ruhende Sitzungen räumt jeder Start und `ActiveStreams` weg. Je Anmeldung höchstens 8, die
+  älteste geht. Ein Neustart derselben Aufnahme durch dieselbe Anmeldung ersetzt die alte Sitzung unter der
+  Startsperre und zählt nicht gegen sich selbst. Tests `TestPlaybackIdleSessionsSwept`,
+  `TestPlaybackRestartReplaces`.
+- **S-3** Je Aufnahme läuft eine Probe, ein zweiter Start wartet auf ihr Ergebnis. Höchstens 2 Proben zugleich.
+  Eine gescheiterte Probe wird 5 Minuten nicht wiederholt. Eine hängende Probe von A hält B nicht auf. Test
+  `TestPlaybackProbeOncePerRecording`.
+- **S-4** `RecheckPlayback` loggt die Fehlerklasse statt des Texts. Test `TestRecheckPlaybackLogsTheErrorClass`.
+- **S-5** nur Doku, siehe «Bekannte Grenzen» und «Offen für Marco».
+- **W-1, W-6, H-4, H-8** (`recording/playback.go`, `cutter`; `recording/store`, `Reader.IndexAfter`):
+  - Das letzte Segment einer beendeten Aufnahme reicht bis zum Ende der Daten (ganze Pakete). Seine Dauer kommt
+    aus der Zeile (`duration_ms`); fehlt sie, wird sie aus der Datenrate geschätzt.
+  - Ein Segment schliesst spätestens am letzten Eintrag vor 10 s. Die Nummern bleiben fest: Wachsen ergibt
+    dieselben Segmente wie alles auf einmal.
+  - Ein Stück der Länge null an einer Naht geht im Stück davor auf, sonst mindestens 1 ms.
+  - Der Index wird nur ab dem bekannten Ende weitergelesen, bei einer beendeten Aufnahme nach dem ersten
+    vollständigen Lesen nie wieder.
+  - Die Probe einer laufenden Aufnahme liest weiterhin nur geschlossene Segmente.
+  - Tests `TestPlaybackEndsWithTheData`, `TestPiecesTargetAndSeams`, `TestPlaybackReadsTheIndexOnce`.
+- **W-3** «Gesehen» nach dem Muster der Bibliothek: `completed` folgt der neuesten Meldung (unter 90 % öffnet sie
+  für «Weiterschauen» wieder), `watched_at` bleibt. Migration 00115 an Ort geändert, `aufnahmen-5b.sql` neu
+  eingefroren (mit einem wieder geöffneten Fortschritt). `LiveRecording.progress` ist jetzt das `Progress` der
+  Bibliothek, das eigene Schema `LiveRecordingProgress` entfällt. Test `TestPlaybackWatchedStays`.
+- **W-4** ffprobe nennt für MPEG-TS über die Pipe keine Bitrate (echte Ausgabe im Test
+  `TestProbeRecordingOfTSHasNoBitRate`). Die Bitrate kommt aus dem Index, sonst aus Bytes und Dauer der Zeile.
+  Ohne jede Angabe gilt ein Bitratenlimit des Profils als nicht erfüllt. Test `TestPlaybackBitrateFromTheIndex`.
+- **W-5** Test `TestRecordingPlaybackEndsAtEveryPlace` mit einem zählenden Aufnahmedienst über alle Handler.
+  Er fand eine Lücke: Das Tageslimit der Bibliothek beendete die Wiedergaben der Aufnahmen nicht. `main` gibt
+  den Haken `OnProfileEnd` jetzt an `SessionEnds.ProfileEnded` (Radio wie bisher, Aufnahmen beim Tageslimit).
+  Gerät abmelden und Konto löschen beenden absichtlich zweimal: `auth` beendet vor und nach seiner Transaktion
+  (`auth/devices.go`, Review m-2; `auth/accounts.go`). Der Test erwartet genau diese zwei gleichen Aufrufe.
+- **H-1** Der tägliche Unterhalt löscht gespielte Zeit älter als 90 Tage. Test
+  `TestMaintainDeletesOldRecordingWatchTime`.
+- **H-3** Ein sichtbares Segment, dessen Datei hier nicht lesbar ist, gibt 409 `recording_not_playable`;
+  jenseits des Index bleibt 404. Test `TestPlaybackSegmentOfAnUnreadableFile`.
+- **H-6** Der Wettlauf zwischen Fernsehstart und Wiedergabestart war echt: Die Wiedergabe zählte vor dem
+  Eintragen, das Fernsehen trägt vor dem Zählen ein, so bekamen beide den letzten Strom. Die Wiedergabe trägt
+  sich jetzt vor dem Zählen ein (`recording/playback.go`), `live` ist unverändert. Test
+  `live/TestTVAndRecordingStartShareTheLastStream` unter `-race` mit den drei Haken wie in `main`; dazu zwei
+  Testhelfer in `live/export_test.go`.
+- **H-7** `Stop` bricht eine laufende Probe ab und wartet innerhalb seiner Frist auf Proben und Gutschriften.
+  Danach schreibt die Wiedergabe nichts mehr. Test `TestPlaybackStopCancelsAndWaits`.
+- **H-9** Eine Meldung im Wettlauf mit dem Löschen ihres Profils gibt 404 und beendet die Wiedergabe. Geloggt
+  wird nur die Fehlerklasse. Test `TestPlaybackReportRacesTheProfileDeletion`.
+- **H-10** nur Doku, siehe «Offen bis 5c».
+
+Mit Freigabe des Koordinators geänderte bestehende Tests (alle aus Paket 5b, sie schrieben das fehlende Ende fest):
+- `TestPlaybackPlaylistAndSegments`: `AvailableMs` 10 000 → 12 000; ein Segment `seg/3` (2 s) vor `ENDLIST`;
+  «jenseits des Index» `seg/3` → `seg/4`.
+- `TestPlaybackProbeAndForm`: Die Probe liest bei einer beendeten Aufnahme bis zum Ende der Daten. Dazu ein Fall
+  der laufenden Aufnahme mit der alten Erwartung (nur geschlossene Segmente).
+- `TestPlaybackPlayedTime`: Stelle 11 000 → 12 000 (Dauer jetzt 13 s, 90 % = 11,7 s). Die Prüfung «gesehen»
+  bleibt und liest `watched_at` und `completed` statt `watched`.
+- `TestPlaybackProgressInAnswers` (`progress_answer_test.go`): 11 500 → 12 000, Dauer 12 000 → 13 000; die
+  Prüfung «gesehen» bleibt.
+- 13 000: Die Zeile der Testaufnahme hat keine Dauer. 13 Einträge im Abstand von 1 s plus die Daten eines
+  weiteren Eintrags ergeben geschätzt 1 s nach dem letzten Eintrag, also 13 s. `TestPlaybackEndsWithTheData`
+  belegt die Schätzung und die Summe gleich `duration_ms`, wenn die Zeile eine Dauer hat.
+- `frozenAufnahmen5bCoversTheStage` (`store/frozen_aufnahmen_test.go`): Spalte `watched` → `completed` und
+  `watched_at` nach dem neuen Einfrieren (W-3); ein Fortschritt ist jetzt wieder geöffnet.
+
+**Belege der Korrekturrunde** (im Käfig, nacheinander, auf `f7acdadb4`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `recording/...`, `playback/...`, `live/...`, `transcode/...`, `api/...`, `store/...`,
+  `sandboxguard/...` und `./cmd/...`: alle «ok» (`recording` 90,0 s, `api` 59,4 s, `store` 178,2 s, `live`
+  44,0 s, `transcode` 63,2 s).
+- `go test -count=1 -race` für `recording/...` und `playback/...` grün (238,6 s und 61,4 s), dazu
+  `live/TestTVAndRecordingStartShareTheLastStream` (18,5 s).
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- `go tool golangci-lint run` für `recording`, `live`, `api`, `playback`, `transcode`, `model`, `store` und
+  `cmd/slouchcat`: «0 issues.».
+- `task web:check:fast` grün (der erzeugte Client hat sich mit W-3 geändert).
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
