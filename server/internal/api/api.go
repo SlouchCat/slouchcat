@@ -166,6 +166,9 @@ type Options struct {
 	// Live is live TV (concept 31 package 1, contract 1.58.0); nil answers 501 on the JSON
 	// operations and 404 on the stream.
 	Live LiveService
+	// Recording is the storage of the TV recordings (concept 32 package 2, contract 1.60.0): the
+	// recording folder and the quotas; nil answers 501 on its operations.
+	Recording RecordingService
 
 	// TrustedProxies are the networks whose X-Forwarded-For header is believed (config
 	// SLOUCHCAT_TRUSTED_PROXIES); empty ignores the header.

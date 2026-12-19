@@ -36,6 +36,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/offline"
 	"github.com/slouchcat/slouchcat/server/internal/playback"
 	"github.com/slouchcat/slouchcat/server/internal/radio"
+	recsvc "github.com/slouchcat/slouchcat/server/internal/recording"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/store/appq"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
@@ -1449,6 +1450,8 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		Notify:   pf.notifySvc,
 		Radio:    pf.radio,
 		Live:     pf.live,
+		// The storage of the TV recordings (concept 32 package 2) without a configured root.
+		Recording: recsvc.New(f.DB, log),
 
 		Integrations: pf.integrations,
 		Wishes:       pf.wishes,

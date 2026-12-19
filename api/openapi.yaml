@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Slouchcat API
-  version: 1.59.0
+  version: 1.60.0
   summary: Public API of the Slouchcat media server.
   description: |
     Contract-first API of Slouchcat. Server handlers and the web client are generated from this file.
@@ -14696,6 +14696,148 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /admin/live/recordings/settings:
+    get:
+      operationId: getLiveRecordingSettings
+      summary: The recording folder and the default quota (contract 1.60.0)
+      description: |
+        Since contract 1.60.0 (concept 32 package 2, sections 6.1 and 8.1). The recording folder with its
+        state (K32-T-12), the result of every check of K32-S-01 and the warnings, the space of its file
+        system and the default quota of the accounts. The server runs the checks on every call; none
+        of them writes.
+      tags: [admin]
+      x-visibility: admin
+      responses:
+        "200":
+          description: The settings of the recordings.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveRecordingSettings"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+    put:
+      operationId: updateLiveRecordingSettings
+      summary: Set the recording folder and the default quota (contract 1.60.0)
+      description: |
+        Since contract 1.60.0 (concept 32 package 2, sections 6.1, 6.7 and 8.1). Absent fields keep their
+        value. The folder is a root of `listBrowseRoots` from `SLOUCHCAT_BROWSE_ROOTS` (never a library
+        root, never an absolute path from the client) and a path relative to it. The server takes it
+        only when every check of K32-S-01 passes: an empty folder gets a new marker
+        (`.slouchcat-recordings`) with a new store id and the running mode, a folder with the marker
+        of the store set now is taken as it is, any other folder is refused. Nothing is moved, and an
+        existing marker is never changed, replaced or removed.
+      tags: [admin]
+      x-visibility: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveRecordingSettingsUpdate"
+      responses:
+        "200":
+          description: The settings of the recordings after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveRecordingSettings"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "409":
+          description: |
+            The folder fails a check of K32-S-01 (`recording_folder_invalid`); `recordingChecks` names
+            the failed checks. In sandbox mode a folder with the marker of production answers
+            `sandbox`: a copy never writes there (section 17.2). Nothing was stored.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: |
+            A value is invalid (`validation_failed`): `quotaDefaultGb` outside 1 to 100 000, a
+            `folder.rootId` that names no configured root, or a `folder.rel` that is absolute or holds
+            a `..` segment or a NUL byte.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /admin/live/recordings/accounts:
+    get:
+      operationId: listLiveRecordingAccounts
+      summary: The quota of every account (contract 1.60.0)
+      description: |
+        Since contract 1.60.0 (concept 32 package 2, section 8.1). Every account with the quota that
+        applies to it and whether that is an own value or the default.
+      tags: [admin]
+      x-visibility: admin
+      responses:
+        "200":
+          description: The accounts, by e-mail address.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LiveRecordingAccount"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+
+  /admin/live/recordings/accounts/{accountId}/quota:
+    put:
+      operationId: setLiveRecordingQuota
+      summary: Set the own quota of an account or return it to the default (contract 1.60.0)
+      description: |
+        Since contract 1.60.0 (concept 32 package 2, section 8.1). `quotaGb` sets an own value in whole
+        GB; `null` returns the account to the default. Only the administration changes a quota; no
+        account changes its own.
+      tags: [admin]
+      x-visibility: admin
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveRecordingQuotaRequest"
+      responses:
+        "200":
+          description: The account with its quota after the change.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveRecordingAccount"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/AdminOnly"
+        "404":
+          description: No such account (`not_found`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: "`quotaGb` outside 1 to 100 000 (`validation_failed`, field `quotaGb`)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /admin/live/epg:
     get:
       operationId: listLiveEpg
@@ -15670,6 +15812,13 @@ components:
           description: |
             Since contract 1.59.0 (concept 31 package 11). Why a pause is refused, for
             `live_pause_unavailable`. Absent for other problems.
+        recordingChecks:
+          type: array
+          description: |
+            Since contract 1.60.0 (concept 32 package 2). The failed checks of K32-S-01, for
+            `recording_folder_invalid`. Absent for other problems.
+          items:
+            $ref: "#/components/schemas/LiveRecordingFolderCheckName"
 
     FieldError:
       type: object
@@ -30035,6 +30184,170 @@ components:
           type: integer
           minimum: 0
           description: Pauses that hold a store now.
+
+    LiveRecordingSettings:
+      type: object
+      description: Since contract 1.60.0 (concept 32 package 2, sections 6.1 and 8.1).
+      required: [state, checks, warnings, quotaDefaultGb]
+      properties:
+        folder:
+          $ref: "#/components/schemas/LiveRecordingFolder"
+        state:
+          $ref: "#/components/schemas/LiveRecordingFolderState"
+        checks:
+          type: array
+          description: |
+            The six checks of K32-S-01 in their order, each with its result; empty while no folder is
+            set.
+          items:
+            $ref: "#/components/schemas/LiveRecordingFolderCheck"
+        warnings:
+          type: array
+          description: Findings that do not stop the folder (K32-S-01, last paragraph).
+          items:
+            $ref: "#/components/schemas/LiveRecordingFolderWarning"
+        freeBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Free bytes of the file system of the folder for the server; absent when unknown.
+        totalBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Size of the file system of the folder; absent when unknown.
+        quotaDefaultGb:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: The quota of every account without an own value, in whole GB (default 50).
+
+    LiveRecordingFolder:
+      type: object
+      description: |
+        Since contract 1.60.0. The recording folder as it is stored: a root of `SLOUCHCAT_BROWSE_ROOTS`
+        and a path relative to it. Absent while no folder is set (`unset`).
+      required: [rootPath, rel, path]
+      properties:
+        rootId:
+          type: string
+          description: The id of the root in `listBrowseRoots`; absent when the root is no longer configured.
+        rootPath:
+          type: string
+          description: Absolute path of the root.
+        rel:
+          type: string
+          description: The folder relative to the root; empty for the root itself.
+        path:
+          type: string
+          description: Absolute path of the folder, as it is shown to the administrator.
+
+    LiveRecordingFolderState:
+      type: string
+      enum: [unset, ok, unavailable, foreign, readonly]
+      x-enum-varnames: [LiveRecordingFolderStateUnset, LiveRecordingFolderStateOk, LiveRecordingFolderStateUnavailable,
+        LiveRecordingFolderStateForeign, LiveRecordingFolderStateReadonly]
+      description: |
+        Since contract 1.60.0 (K32-T-12). `unset` no folder is set (recording is off); `ok` the folder
+        passes every check and carries the marker of this store and mode; `unavailable` the folder or
+        its marker is missing or it cannot be written; `foreign` the marker belongs to another store;
+        `readonly` sandbox mode with a folder of production: it is read, never written.
+
+    LiveRecordingFolderCheck:
+      type: object
+      description: Since contract 1.60.0. One check of K32-S-01 with its result.
+      required: [check, result]
+      properties:
+        check:
+          $ref: "#/components/schemas/LiveRecordingFolderCheckName"
+        result:
+          type: string
+          enum: [passed, failed, skipped]
+          x-enum-varnames: [LiveRecordingCheckPassed, LiveRecordingCheckFailed, LiveRecordingCheckSkipped]
+          description: "`skipped`: not run, because an earlier check left nothing to look at."
+
+    LiveRecordingFolderCheckName:
+      type: string
+      enum: [below_root, not_reserved, not_library, directory, empty_or_marked, writable]
+      x-enum-varnames: [LiveRecordingCheckBelowRoot, LiveRecordingCheckNotReserved, LiveRecordingCheckNotLibrary,
+        LiveRecordingCheckDirectory, LiveRecordingCheckEmptyOrMarked, LiveRecordingCheckWritable]
+      description: |
+        Since contract 1.60.0. The checks of K32-S-01 in their order: `below_root` below a configured
+        root, also with its symlinks resolved; `not_reserved` not `/` and neither equal to, inside nor
+        above the config folder, the cache or the pause folder; `not_library` neither equal to, inside
+        nor above a library root, and no library root inside it; `directory` exists and is a real
+        directory; `empty_or_marked` empty, or it carries the marker of the store set now and of the
+        running mode; `writable` the server may write in it by rights and mount (checked without
+        writing).
+
+    LiveRecordingFolderWarning:
+      type: string
+      enum: [shared_writable, same_filesystem]
+      x-enum-varnames: [LiveRecordingWarnSharedWritable, LiveRecordingWarnSameFilesystem]
+      description: |
+        Since contract 1.60.0. `shared_writable` the group or others may write in the folder (usual on
+        a share of a NAS); `same_filesystem` the folder lies on the file system of the config folder or
+        the cache, so full recordings can reach the server (the reserve of 2 GiB protects it only that
+        far).
+
+    LiveRecordingSettingsUpdate:
+      type: object
+      description: Since contract 1.60.0. Absent fields keep their value.
+      properties:
+        folder:
+          $ref: "#/components/schemas/LiveRecordingFolderRequest"
+        quotaDefaultGb:
+          type: integer
+          minimum: 1
+          maximum: 100000
+
+    LiveRecordingFolderRequest:
+      type: object
+      description: Since contract 1.60.0. A folder below a configured root, never an absolute path.
+      required: [rootId]
+      properties:
+        rootId:
+          type: string
+          maxLength: 64
+          description: Id of a configured root from `listBrowseRoots` (`source` `configured`).
+        rel:
+          type: string
+          maxLength: 4096
+          description: |
+            The folder relative to the root, slash-separated; empty or absent for the root itself.
+            Absolute paths, `..` segments and NUL bytes are refused (`validation_failed`).
+
+    LiveRecordingAccount:
+      type: object
+      description: Since contract 1.60.0 (concept 32 package 2, section 8.1). The quota of one account.
+      required: [accountId, email, quotaGb, quotaCustom]
+      properties:
+        accountId:
+          type: integer
+          format: int64
+        email:
+          type: string
+        quotaGb:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          description: The quota that applies, in whole GB.
+        quotaCustom:
+          type: boolean
+          description: True for an own value of the account, false when the default applies.
+
+    LiveRecordingQuotaRequest:
+      type: object
+      description: Since contract 1.60.0.
+      required: [quotaGb]
+      properties:
+        quotaGb:
+          oneOf:
+            - type: integer
+              minimum: 1
+              maximum: 100000
+            - type: "null"
+          description: An own quota in whole GB; `null` returns the account to the default.
 
     LivePauseRequest:
       type: object

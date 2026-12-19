@@ -625,12 +625,15 @@ func (p problems) mapError(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	var verr *model.ValidationError
+	var folder *model.RecordingFolderError
 	switch {
 	// First: a refusal of sandbox mode may wrap a Seerr or wish error and must never read as one.
 	case errors.Is(err, model.ErrSandbox):
 		p.write(w, r, http.StatusConflict, "sandbox", "The server runs in sandbox mode: this action is switched off.")
 	case errors.Is(err, model.ErrNotFound):
 		p.write(w, r, http.StatusNotFound, "not_found", "")
+	case errors.As(err, &folder):
+		p.writeRecordingFolder(w, r, folder)
 	case errors.Is(err, model.ErrWebhookToken):
 		p.write(w, r, http.StatusUnauthorized, "invalid_webhook_token", "No integration uses this address.")
 	case errors.Is(err, model.ErrWebhookPathOutside):

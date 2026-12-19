@@ -888,3 +888,21 @@ type LiveService interface {
 	EndAccount(ctx context.Context, accountID int64)
 	EndProfile(ctx context.Context, profileID int64)
 }
+
+// RecordingService is the storage of the TV recordings (concept 32 package 2, contract 1.60.0):
+// the recording folder with its checks and state and the quotas of the accounts (package
+// recording).
+type RecordingService interface {
+	// Settings returns the folder, its state, the result of every check, the warnings, the space and
+	// the default quota.
+	Settings(ctx context.Context) (model.RecordingSettings, error)
+	// UpdateSettings sets the folder and the default quota: *model.ValidationError (quotaDefaultGb,
+	// folder.rootId, folder.rel), *model.RecordingFolderError (a failed check), model.ErrSandbox (a
+	// folder of production in sandbox mode).
+	UpdateSettings(ctx context.Context, in model.RecordingSettingsInput) (model.RecordingSettings, error)
+	// Accounts returns the quota of every account.
+	Accounts(ctx context.Context) ([]model.RecordingAccount, error)
+	// SetQuota sets an own quota or, with nil, the default: *model.ValidationError (quotaGb),
+	// model.ErrNotFound.
+	SetQuota(ctx context.Context, accountID int64, quotaGb *int) (model.RecordingAccount, error)
+}

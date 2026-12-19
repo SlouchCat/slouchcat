@@ -596,6 +596,16 @@ var adminRegistry = map[string]adminCall{
 	"getLiveSettings": {contract: "GET /admin/live/settings", path: "/admin/live/settings", ownerStatus: http.StatusOK},
 	"updateLiveSettings": {contract: "PATCH /admin/live/settings", path: "/admin/live/settings",
 		body: `{"lingerSeconds":30}`, ownerStatus: http.StatusOK, fresh: true},
+	// Concept 32 package 2: the fixture has no configured root, so the folder stays unset; an unknown
+	// account has no quota (404). TestRecordingAdministration sets a folder.
+	"getLiveRecordingSettings": {contract: "GET /admin/live/recordings/settings", path: "/admin/live/recordings/settings",
+		ownerStatus: http.StatusOK},
+	"updateLiveRecordingSettings": {contract: "PUT /admin/live/recordings/settings", path: "/admin/live/recordings/settings",
+		body: `{"quotaDefaultGb":60}`, ownerStatus: http.StatusOK, fresh: true},
+	"listLiveRecordingAccounts": {contract: "GET /admin/live/recordings/accounts", path: "/admin/live/recordings/accounts",
+		ownerStatus: http.StatusOK},
+	"setLiveRecordingQuota": {contract: "PUT /admin/live/recordings/accounts/{accountId}/quota",
+		path: "/admin/live/recordings/accounts/9999/quota", body: `{"quotaGb":10}`, ownerStatus: http.StatusNotFound},
 	"listLiveEpg":    {contract: "GET /admin/live/epg", path: "/admin/live/epg", ownerStatus: http.StatusOK},
 	"refreshLiveEpg": {contract: "POST /admin/live/epg/refresh", path: "/admin/live/epg/refresh", ownerStatus: http.StatusAccepted},
 	"refreshLiveEpgSource": {contract: "POST /admin/live/epg/sources/{sourceId}/refresh", path: "/admin/live/epg/sources/9999/refresh",

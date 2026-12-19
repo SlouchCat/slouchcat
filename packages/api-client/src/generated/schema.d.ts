@@ -7628,6 +7628,82 @@ export interface paths {
         patch: operations["updateLiveSettings"];
         trace?: never;
     };
+    "/admin/live/recordings/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recording folder and the default quota (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 2, sections 6.1 and 8.1). The recording folder with its
+         *     state (K32-T-12), the result of every check of K32-S-01 and the warnings, the space of its file
+         *     system and the default quota of the accounts. The server runs the checks on every call; none
+         *     of them writes.
+         */
+        get: operations["getLiveRecordingSettings"];
+        /**
+         * Set the recording folder and the default quota (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 2, sections 6.1, 6.7 and 8.1). Absent fields keep their
+         *     value. The folder is a root of `listBrowseRoots` from `SLOUCHCAT_BROWSE_ROOTS` (never a library
+         *     root, never an absolute path from the client) and a path relative to it. The server takes it
+         *     only when every check of K32-S-01 passes: an empty folder gets a new marker
+         *     (`.slouchcat-recordings`) with a new store id and the running mode, a folder with the marker
+         *     of the store set now is taken as it is, any other folder is refused. Nothing is moved, and an
+         *     existing marker is never changed, replaced or removed.
+         */
+        put: operations["updateLiveRecordingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/recordings/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The quota of every account (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 2, section 8.1). Every account with the quota that
+         *     applies to it and whether that is an own value or the default.
+         */
+        get: operations["listLiveRecordingAccounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/recordings/accounts/{accountId}/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the own quota of an account or return it to the default (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 2, section 8.1). `quotaGb` sets an own value in whole
+         *     GB; `null` returns the account to the default. Only the administration changes a quota; no
+         *     account changes its own.
+         */
+        put: operations["setLiveRecordingQuota"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/live/epg": {
         parameters: {
             query?: never;
@@ -7894,6 +7970,11 @@ export interface components {
              * @enum {string}
              */
             reason?: "off" | "full" | "unusable" | "limit";
+            /**
+             * @description Since contract 1.60.0 (concept 32 package 2). The failed checks of K32-S-01, for
+             *     `recording_folder_invalid`. Absent for other problems.
+             */
+            recordingChecks?: components["schemas"]["LiveRecordingFolderCheckName"][];
         };
         FieldError: {
             /** @description JSON pointer-like field name, for example `email` or `library.path`. */
@@ -16602,6 +16683,110 @@ export interface components {
             freeBytes?: number;
             /** @description Pauses that hold a store now. */
             active: number;
+        };
+        /** @description Since contract 1.60.0 (concept 32 package 2, sections 6.1 and 8.1). */
+        LiveRecordingSettings: {
+            folder?: components["schemas"]["LiveRecordingFolder"];
+            state: components["schemas"]["LiveRecordingFolderState"];
+            /**
+             * @description The six checks of K32-S-01 in their order, each with its result; empty while no folder is
+             *     set.
+             */
+            checks: components["schemas"]["LiveRecordingFolderCheck"][];
+            /** @description Findings that do not stop the folder (K32-S-01, last paragraph). */
+            warnings: components["schemas"]["LiveRecordingFolderWarning"][];
+            /**
+             * Format: int64
+             * @description Free bytes of the file system of the folder for the server; absent when unknown.
+             */
+            freeBytes?: number;
+            /**
+             * Format: int64
+             * @description Size of the file system of the folder; absent when unknown.
+             */
+            totalBytes?: number;
+            /** @description The quota of every account without an own value, in whole GB (default 50). */
+            quotaDefaultGb: number;
+        };
+        /**
+         * @description Since contract 1.60.0. The recording folder as it is stored: a root of `SLOUCHCAT_BROWSE_ROOTS`
+         *     and a path relative to it. Absent while no folder is set (`unset`).
+         */
+        LiveRecordingFolder: {
+            /** @description The id of the root in `listBrowseRoots`; absent when the root is no longer configured. */
+            rootId?: string;
+            /** @description Absolute path of the root. */
+            rootPath: string;
+            /** @description The folder relative to the root; empty for the root itself. */
+            rel: string;
+            /** @description Absolute path of the folder, as it is shown to the administrator. */
+            path: string;
+        };
+        /**
+         * @description Since contract 1.60.0 (K32-T-12). `unset` no folder is set (recording is off); `ok` the folder
+         *     passes every check and carries the marker of this store and mode; `unavailable` the folder or
+         *     its marker is missing or it cannot be written; `foreign` the marker belongs to another store;
+         *     `readonly` sandbox mode with a folder of production: it is read, never written.
+         * @enum {string}
+         */
+        LiveRecordingFolderState: "unset" | "ok" | "unavailable" | "foreign" | "readonly";
+        /** @description Since contract 1.60.0. One check of K32-S-01 with its result. */
+        LiveRecordingFolderCheck: {
+            check: components["schemas"]["LiveRecordingFolderCheckName"];
+            /**
+             * @description `skipped`: not run, because an earlier check left nothing to look at.
+             * @enum {string}
+             */
+            result: "passed" | "failed" | "skipped";
+        };
+        /**
+         * @description Since contract 1.60.0. The checks of K32-S-01 in their order: `below_root` below a configured
+         *     root, also with its symlinks resolved; `not_reserved` not `/` and neither equal to, inside nor
+         *     above the config folder, the cache or the pause folder; `not_library` neither equal to, inside
+         *     nor above a library root, and no library root inside it; `directory` exists and is a real
+         *     directory; `empty_or_marked` empty, or it carries the marker of the store set now and of the
+         *     running mode; `writable` the server may write in it by rights and mount (checked without
+         *     writing).
+         * @enum {string}
+         */
+        LiveRecordingFolderCheckName: "below_root" | "not_reserved" | "not_library" | "directory" | "empty_or_marked" | "writable";
+        /**
+         * @description Since contract 1.60.0. `shared_writable` the group or others may write in the folder (usual on
+         *     a share of a NAS); `same_filesystem` the folder lies on the file system of the config folder or
+         *     the cache, so full recordings can reach the server (the reserve of 2 GiB protects it only that
+         *     far).
+         * @enum {string}
+         */
+        LiveRecordingFolderWarning: "shared_writable" | "same_filesystem";
+        /** @description Since contract 1.60.0. Absent fields keep their value. */
+        LiveRecordingSettingsUpdate: {
+            folder?: components["schemas"]["LiveRecordingFolderRequest"];
+            quotaDefaultGb?: number;
+        };
+        /** @description Since contract 1.60.0. A folder below a configured root, never an absolute path. */
+        LiveRecordingFolderRequest: {
+            /** @description Id of a configured root from `listBrowseRoots` (`source` `configured`). */
+            rootId: string;
+            /**
+             * @description The folder relative to the root, slash-separated; empty or absent for the root itself.
+             *     Absolute paths, `..` segments and NUL bytes are refused (`validation_failed`).
+             */
+            rel?: string;
+        };
+        /** @description Since contract 1.60.0 (concept 32 package 2, section 8.1). The quota of one account. */
+        LiveRecordingAccount: {
+            /** Format: int64 */
+            accountId: number;
+            email: string;
+            /** @description The quota that applies, in whole GB. */
+            quotaGb: number;
+            /** @description True for an own value of the account, false when the default applies. */
+            quotaCustom: boolean;
+        };
+        /** @description Since contract 1.60.0. */
+        LiveRecordingQuotaRequest: {
+            /** @description An own quota in whole GB; `null` returns the account to the default. */
+            quotaGb: number | null;
         };
         /** @description Since contract 1.59.0 (concept 31 package 11). */
         LivePauseRequest: {
@@ -31566,6 +31751,148 @@ export interface operations {
              * @description A value is invalid (`validation_failed`): a number outside its range, an unknown `zapping`, a home network that is
              *     no network in CIDR notation (`invalid_network`) or one that may never be local (`not_local`).
              */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getLiveRecordingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings of the recordings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    updateLiveRecordingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingSettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description The settings of the recordings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /**
+             * @description The folder fails a check of K32-S-01 (`recording_folder_invalid`); `recordingChecks` names
+             *     the failed checks. In sandbox mode a folder with the marker of production answers
+             *     `sandbox`: a copy never writes there (section 17.2). Nothing was stored.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description A value is invalid (`validation_failed`): `quotaDefaultGb` outside 1 to 100 000, a
+             *     `folder.rootId` that names no configured root, or a `folder.rel` that is absolute or holds
+             *     a `..` segment or a NUL byte.
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listLiveRecordingAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts, by e-mail address. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingAccount"][];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+        };
+    };
+    setLiveRecordingQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                accountId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingQuotaRequest"];
+            };
+        };
+        responses: {
+            /** @description The account with its quota after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingAccount"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            /** @description No such account (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `quotaGb` outside 1 to 100 000 (`validation_failed`, field `quotaGb`). */
             422: {
                 headers: {
                     [name: string]: unknown;

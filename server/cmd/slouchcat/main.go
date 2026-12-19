@@ -54,6 +54,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/offline"
 	"github.com/slouchcat/slouchcat/server/internal/playback"
 	"github.com/slouchcat/slouchcat/server/internal/radio"
+	"github.com/slouchcat/slouchcat/server/internal/recording"
 	"github.com/slouchcat/slouchcat/server/internal/secrets"
 	"github.com/slouchcat/slouchcat/server/internal/seerr"
 	"github.com/slouchcat/slouchcat/server/internal/store"
@@ -70,6 +71,7 @@ var _ api.RadioService = (*radio.Service)(nil)
 
 // The live TV service implements the API's live TV (concept 31; package live must not import api).
 var _ api.LiveService = (*live.Service)(nil)
+var _ api.RecordingService = (*recording.Service)(nil)
 
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
@@ -424,7 +426,16 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	if mgr != nil {
 		load = mgr
 	}
+	// The browsable roots are classified once, here, not per request (idea 02, E5).
+	browseRoots := browse.ClassifyRoots(cfg.BrowseRoots, log)
+	// The storage of the TV recordings (concept 32 package 2): the recording folder lies below a
+	// configured root, away from config, cache and pause folder and from every library; a folder
+	// of production is never written in sandbox mode (section 17.2).
+	recordingSvc := recording.New(db, log, recording.WithSandbox(cfg.Sandbox), recording.WithBrowseRoots(browseRoots),
+		recording.WithServerFolders(cfg.ConfigDir, cfg.CacheDir, cfg.LivePauseDir))
+	recordingSvc.LogState(ctx)
 	libSvc = library.New(db, queue, runner, log, library.WithTrickplayLoad(load), library.WithSandbox(cfg.Sandbox),
+		library.WithRecordingFolder(recordingSvc.Folder),
 		library.WithImageCheck(metaSvc.QueueIncompleteImages),
 		library.WithMetadataCheck(metaSvc.QueuePendingMetadata),
 		library.WithNewEpisodes(notifySvc.NewEpisodes), library.WithScanAborted(notifySvc.ScanAborted),
@@ -442,8 +453,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	adminSvc.WithTrickplay(libSvc).WithPodcastStorage(libSvc).WithImageRemoval(metaSvc.RemoveItemImages)
 	adminSvc.WithAniList(cfg.AniList).WithQueue(queue).WithLibraryMaintenance(libSvc).WithTitleDeletion(libSvc).WithMetadata(metaSvc).WithStreams(playbackSvc).WithPodcasts(metaSvc).WithBooks(metaSvc).
 		WithTrakt(metaSvc).WithBackups(cfg.ConfigDir, version).WithRestart(requestRestart).
-		// The browsable roots are classified once, here, not per request (idea 02, E5).
-		WithBrowse(cfg.BrowseRoots, browse.ClassifyRoots(cfg.BrowseRoots, log),
+		WithBrowse(cfg.BrowseRoots, browseRoots,
 			browse.New(log, browse.WithConfinedTo(browse.ResolveRoots(cfg.BrowseRoots, log))))
 	wireAdmin(adminSvc, cfg, queue, errRing, libSvc, caps, hw, zoneName, started)
 	keys.admin = adminSvc
@@ -717,6 +727,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			Wishes:   wishSvc,
 
 			Integrations: integrationSvc,
+			Recording:    recordingSvc,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
