@@ -265,3 +265,29 @@ func frozenAufnahmen5bCoversTheStage(t *testing.T, db *DB) {
 		}
 	}
 }
+
+// aufnahmen-8.sql (concept 32 package 8, migration 00116): aufnahmen-5b.sql migrated to 00116. The
+// migration adds only the index on the quarter hour of the played time; the played time of the
+// stage before and its sum in the history row are still there.
+func frozenAufnahmen8CoversTheStage(t *testing.T, db *DB) {
+	t.Helper()
+	for what, query := range map[string]string{
+		"migration 00116 recorded as applied": `SELECT count(*) FROM goose_db_version WHERE version_id = 116 AND is_applied = 1`,
+		"the index on the quarter hour": `SELECT count(*) FROM sqlite_master WHERE type = 'index'
+			AND name = 'recording_watch_time_quarter' AND tbl_name = 'recording_watch_time'`,
+		"the played time per quarter hour": `SELECT count(*) = 3 FROM recording_watch_time WHERE (profile_id = 2 AND quarter IN (1997344, 1997345))
+			OR (profile_id = 1 AND quarter = 1997346 AND played_ms = 600000)`,
+		"the sum in the history row": `SELECT count(*) FROM recording_history WHERE recording_id = 2
+			AND played_ms = (SELECT SUM(played_ms) FROM recording_watch_time)`,
+		"foreign keys of the frozen state hold": `SELECT count(*) = 0 FROM pragma_foreign_key_check`,
+	} {
+		var n int
+		if err := db.Read.QueryRow(query).Scan(&n); err != nil {
+			t.Errorf("%s: %v", what, err)
+			continue
+		}
+		if n == 0 {
+			t.Errorf("frozen aufnahmen-8 state has no %s", what)
+		}
+	}
+}
