@@ -283,6 +283,80 @@ und wird aufgenommen. Die Serienkennung ist der Teil von `dd_progid` vor dem Pun
 (`EP`, `SH`, …); die Vereinheitlichung für den Vergleich macht Paket 3b. Der Rückruf kommt auch mit leerer
 Liste (Lauf ohne gespeicherte Sendungen); eine gut gelesene Quelle ohne zugeordneten Sender zählt als ersetzt.
 
+### Bau: Paket 3b, Teil 2 (Serienregeln, Nachziehen, Löschen von Profil und Konto)
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
+Vertrag 1.60.0, nur additiv (die Fassung ist noch nicht veröffentlicht).
+
+- **Rest aus der Nachprüfung (R-3):** Ein Auftrag ausser Haus, dessen vorhandene Aufnahme das Profil wegen
+  seiner Altersgrenze nicht sieht, entscheidet die Altersregel vor «Nur im Heimnetz»: Er bekommt die Antwort
+  eines neuen Auftrags (202), kein 404, und es entsteht keine zweite Zeile. Das Kennzeichen im Programmführer
+  nimmt bei zwei Zeilen derselben Sendung (Kopie im Testbetrieb) die des laufenden Betriebs.
+- **Migration 00112 (Abschnitt 12):** Tabelle `recording_rules` (Konto, erstellendes Profil, Herkunft, ein
+  Sender mit Kopie des Namens, Programmkanal, Titel, Serienkennung, Gruppenschlüssel, Hinweis «Grenze
+  erreicht»), eine Regel je Konto, Herkunft, Sender und Serie. `recordings` wird nicht neu gebaut: höchstens
+  eine Zeile je Regel und Sendungsbeginn (Markierung eingeschlossen), ein Trigger leert `rule_id`, wenn die
+  Regel geht, ein Index auf den Gruppenschlüssel. Die Sicht `visible_recording_rules` ist die eine Stelle der
+  Sichtbarkeit einer Regel (9.3): Ein Profil unter 18 sieht sie nur über eine Aufnahme, die es sehen darf.
+  Eingefrorener Stand `testdata/db/aufnahmen-3b2.sql`.
+- **Serie und Folge (`internal/recording/series.go`):** Serienkennungen der Form `EP`/`SH` mit nur Ziffern
+  zählen nach den Ziffern, alle anderen wie sie sind. Zugehörigkeit nach K32-T-34 (beide Kennungen, sonst der
+  Titel in NFKC, klein, Leerraum vereinheitlicht). Folgen vergleichen auf dem stärksten gemeinsamen Schlüssel
+  (Folgenkennung, Staffel × Folge, Untertitel, aber nicht gleich dem Titel); ohne gemeinsamen Schlüssel wird
+  aufgenommen. Der Gruppenschlüssel (K32-T-55) kommt aus den Programmdaten, als Prüfsumme mit 32 Zeichen,
+  damit kein Titel in Adressen oder Logs steht.
+- **Serienregeln (`internal/recording/rules.go`):** aus einer Sendung des Programmführers, an ihren Sender
+  gebunden; angewendet beim Anlegen, nach jedem Laden der Programmdaten (nach dem Nachziehen) und wenn eine
+  Aufnahme der Regel anders als «Abgeschlossen» endet. Jede Folge höchstens einmal; als vorhanden zählt nur
+  «Abgeschlossen» mit ganzer Sendung und vorhandener Datei, auf jedem Sender. Die Markierung «abgesagt»
+  (Absagen einer geplanten Aufnahme einer Regel) sperrt die Ausstrahlung bis zum Ende ihres Fensters und
+  erscheint in keiner Liste. Bei 500 geplanten hält die Regel an und zeigt den Hinweis. «Sender fehlt»: Die
+  Regel plant nichts. Höchstens 100 Regeln je Konto (422 `rule_limit_reached`). Löschen sagt Geplantes und
+  Wartendes ab, Laufendes und Vorhandenes bleibt ohne Regel. Regeln der anderen Herkunft werden nie
+  angewendet (`TestSandboxRecordingForeignRuleNeverPlans`), eine Regel des Testbetriebs plant nur in ihren
+  ersten 48 Stunden und ruht danach (`TestSandboxRecordingRuleRestsAfter48Hours`).
+- **Nachziehen (`internal/recording/follow.go`):** Rückruf `live.OnGuidesLoaded`, auch mit leerer Liste;
+  er prüft jedes Mal alle offenen Zeilen und alle Regeln und startet kein Laden. Erst ziehen alle Zeilen
+  (geplant, wartend, laufend, Markierungen) nach: gleicher Titel am gleichen Beginn; sonst innerhalb von
+  3 Stunden sicher eindeutig (Folgenkennung, Titel mit Folge, Titel allein nur ohne Folgenangabe); sonst
+  Hinweis `programmeLost` und die Zeiten bleiben. Geplante Zeilen und Markierungen wandern in beide
+  Richtungen, wartende und laufende werden nur länger, höchstens auf 12 Stunden. Nie eine andere Sendung.
+  Trifft eine verschobene Zeile eine vorhandene, bleibt die vorhandene. Gesucht wird über die heutige
+  Zuordnung des Senders (`live.RecordingProgrammes`), die Kopie des Programmkanals nur ohne Zuordnung.
+  Danach die Regeln.
+- **Löschen von Profil und Konto (9.4):** `auth.WithProfileDeleting` und `WithAccountDeleting` sind Ketten;
+  Wünsche und Aufnahmen laufen beide (`TestDeletingHooksChain`). Ein gelöschtes Profil gibt Aufnahmen und
+  Regeln an das Hauptprofil. Beim Löschen eines Kontos enden laufende Aufnahmen vor der Transaktion
+  (`EndAccount` im Handler `deleteAccount`), die Zeilen gehen in ihr mit dem Konto; nach dem Commit endet ein
+  Lauf, der dazwischen begann.
+- **Vertrag:** `listLiveRecordingRules`, `createLiveRecordingRule` (201, 200, 202, 404, 409, 422) und
+  `deleteLiveRecordingRule` (204, 403 `recording_not_yours`, 404, 409 `sandbox`), je `scoped` mit
+  `x-clients: [app, tv]`; kein Ändern (O-12). Kennzeichen `seriesRule` an `LiveProgramme` und
+  `LiveProgrammeBrief`. `LiveRecording` mit `seriesKey`, `episodes` und `programmeLost`; die Ansicht
+  `library` fasst eine Serie zusammen, `series=<Schlüssel>` listet ihre Folgen nach Staffel und Folge. Die
+  Verwaltung zählt die Regeln je Konto (`rules`), ohne Titel.
+
+**Für Paket 4c zu ergänzen:** Die Dateien der Aufnahmen eines gelöschten Kontos bleiben heute auf dem
+Speicher. 4c muss in `recording.AccountDeleting` (in der Transaktion, vor dem Löschen der Zeilen) die
+relativen Pfade der Aufnahmen des Kontos (`store_id`, `rel_path`) auf seine Löschliste setzen und den Ordner
+`accounts/<Kontoschlüssel>/` nach dem Commit entfernen. Für 4b: `Job.AirEnd` ist nach einer Verlängerung
+durch das Nachziehen veraltet; der Schreiber liest das Ende der Sendung aus der Zeile, nicht aus dem Job.
+
+**Bekannte Grenzen:** Eine erneute Ausstrahlung einer abgesagten Folge wird geplant (die Markierung sperrt
+nur ihre Ausstrahlung). Der Rückruf läuft auch ohne gestarteten Planer: Regeln planen Zeilen, die bis 4b
+«Geplant» bleiben. Die Kennzeichen der Regeln lesen die Sendungen jedes Senders mit Regel einzeln.
+
+**Offen für Marco (nicht gebaut):** die Grenze je Profil für offene Aufträge, die das Profil nicht sieht
+(N-4, R-1, R-2).
+
+**Nicht in diesem Teil:** Schreiber und Datei (4b); Löschen von Aufnahmen und deren Dateien (4c);
+Metadaten (5a); Wiedergabe; Oberflächen.
+
+**Geprüft (Stufe 1):** `go build ./...`; `task gen` ohne Änderung; `go test -count=1` für
+`./internal/recording/...`, `./internal/api/...`, `./internal/store/...`, `./internal/live/...`,
+`./internal/sandboxguard/...`, `./internal/auth/` und `./internal/wishes/`; `task server:check:fast`;
+`golangci-lint` ohne Befund für `recording`, `api`, `auth`, `live`, `store` und `cmd`.
+
 ### Bau: Paket 4a (Mitschnitt)
 
 Auf dem Zweig `claude/aufnahmen-4a` (ab `79369be0e`), lokal, **nicht gepusht, nicht in `main`**, nicht auf dev
