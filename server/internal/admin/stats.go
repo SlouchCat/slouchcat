@@ -39,6 +39,20 @@ func gridWindowDays(days int) int {
 // quarterMs is a quarter hour in milliseconds, the unit of StatsWatchTimeByQuarter.
 const quarterMs = int64(15 * time.Minute / time.Millisecond)
 
+// RecordingStats is implemented by package recording, which owns the tables of the TV recordings
+// (concept 32 sections 12 and 16): the section «Aufnahmen» for the period [fromMs, toMs) with its
+// calendar days in loc.
+type RecordingStats interface {
+	Stats(ctx context.Context, fromMs, toMs int64, loc *time.Location) (model.RecordingStats, error)
+}
+
+// WithRecordings sets the source of the section «Aufnahmen» and returns the receiver; without it
+// Stats has no such section.
+func (s *Service) WithRecordings(r RecordingStats) *Service {
+	s.recordings = r
+	return s
+}
+
 // Stats returns the statistics of the last days days (7, 30, 90 or 365) up to now.
 func (s *Service) Stats(ctx context.Context, days int) (model.Stats, error) {
 	switch days {
@@ -61,7 +75,9 @@ func (s *Service) Stats(ctx context.Context, days int) (model.Stats, error) {
 		modes                                     systemq.StatsPlaybackModesRow
 		devices                                   []systemq.StatsDevicesRow
 		quarters                                  []systemq.StatsWatchTimeByQuarterRow
+		recordings                                *model.RecordingStats
 		errTop, errProf, errMode, errDev, errQuar error
+		errRec                                    error
 	)
 	wg.Go(func() {
 		top, errTop = s.sys.StatsTopTitles(ctx, systemq.StatsTopTitlesParams{FromMs: from, ToMs: toMs, LimitCount: topTitlesLimit})
@@ -78,8 +94,16 @@ func (s *Service) Stats(ctx context.Context, days int) (model.Stats, error) {
 	wg.Go(func() {
 		quarters, errQuar = s.sys.StatsWatchTimeByQuarter(ctx, systemq.StatsWatchTimeByQuarterParams{FromMs: fromWindow, ToMs: toMs})
 	})
+	if s.recordings != nil {
+		// The recordings count only in their own section, from their own tables (section 16.5).
+		wg.Go(func() {
+			var r model.RecordingStats
+			r, errRec = s.recordings.Stats(ctx, from, toMs, s.zone)
+			recordings = &r
+		})
+	}
 	wg.Wait()
-	if err := errors.Join(errTop, errProf, errMode, errDev, errQuar); err != nil {
+	if err := errors.Join(errTop, errProf, errMode, errDev, errQuar, errRec); err != nil {
 		return model.Stats{}, fmt.Errorf("stats: %w", err)
 	}
 
@@ -96,6 +120,7 @@ func (s *Service) Stats(ctx context.Context, days int) (model.Stats, error) {
 		WatchTimeByQuarterHour: weekGrid(quarters, s.zone),
 		TimeWindowDays:         window,
 		TimeZone:               s.zone.String(),
+		Recordings:             recordings,
 	}
 	imageIDs := make([]string, 0, len(top))
 	for _, t := range top {

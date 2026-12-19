@@ -401,3 +401,70 @@ type RecordingRuleMark struct {
 	ProgrammeStart time.Time
 	ID             string // the rule
 }
+
+// RecordingStats is the section «Aufnahmen» of the statistics (concept 32 package 8, section 16):
+// the stock now, independent of the period, and the history of the period. It names no recording
+// title and no profile; accounts as the administration shows them (id and e-mail address).
+type RecordingStats struct {
+	Stock  RecordingStatsStock
+	Period RecordingStatsPeriod
+}
+
+// RecordingStatsStock is the stock (section 16.3): the recordings with data on the disk of the
+// store set now (running ones included; not failed ones, not «Datei fehlt», not deleted ones), the
+// sum of their sizes, the free and total space of the file system of the folder (-1 unknown), what
+// each account uses of its quota and the number of series rules.
+type RecordingStatsStock struct {
+	Recordings  int
+	Bytes       int64
+	FreeBytes   int64
+	TotalBytes  int64
+	Accounts    []RecordingStatsAccount
+	SeriesRules int
+}
+
+// RecordingStatsAccount is what one account uses of its quota (Share = UsedBytes / QuotaBytes).
+type RecordingStatsAccount struct {
+	AccountID  int64
+	Email      string
+	UsedBytes  int64
+	QuotaBytes int64
+	Share      float64
+}
+
+// RecordingStatsPeriod is the history of the period (section 16.3): every value counts the rows of
+// recording_history whose recording ended in the period, except PlayedMs and the accounts that
+// played, which count the played time of the quarter hours in the period.
+type RecordingStatsPeriod struct {
+	// Days has one entry per calendar day of the period in the server's time zone, oldest first,
+	// with the recordings that ended on it by outcome.
+	Days           []RecordingStatsDay
+	ActiveAccounts int
+	RecordedMs     int64 // recorded duration of the recordings that ended in the period
+	PlayedMs       int64 // played time of recordings in the period, every profile
+	// WithData counts the recordings with data that ended in the period, Watched those of them
+	// watched so far (WatchedShare = Watched / WithData, 0 without any).
+	WithData     int
+	Watched      int
+	WatchedShare float64
+	// The outcomes. The shares are of completed + incomplete + failed; cancelled is not in it.
+	Completed, Incomplete, Failed, Cancelled     int
+	CompletedShare, IncompleteShare, FailedShare float64
+	// Channels are the channels with the most recordings with data, at most RecordingStatsChannels.
+	Channels []RecordingStatsChannel
+}
+
+// RecordingStatsDay is one calendar day of the history (Date as YYYY-MM-DD).
+type RecordingStatsDay struct {
+	Date                                     string
+	Completed, Incomplete, Failed, Cancelled int
+}
+
+// RecordingStatsChannel is a channel with how many recordings with data ended in the period.
+type RecordingStatsChannel struct {
+	Name       string
+	Recordings int
+}
+
+// RecordingStatsChannels is the length of the list of channels (section 16.3: ten).
+const RecordingStatsChannels = 10

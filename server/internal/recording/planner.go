@@ -862,6 +862,7 @@ type storageState struct {
 	settings settings
 	state    recstore.State
 	free     int64
+	total    int64 // size of the file system of the folder, -1 unknown (the statistics)
 }
 
 // blocks returns the wait reason the storage gives a begin, or "".
@@ -882,7 +883,7 @@ func (s *Service) storage(ctx context.Context) (storageState, error) {
 	if err != nil {
 		return storageState{}, err
 	}
-	out := storageState{settings: st, state: recstore.StateUnset, free: -1}
+	out := storageState{settings: st, state: recstore.StateUnset, free: -1, total: -1}
 	if !st.folder.IsSet() {
 		return out, nil
 	}
@@ -893,8 +894,8 @@ func (s *Service) storage(ctx context.Context) (storageState, error) {
 	out.state = recstore.StateOf(st.folder, recstore.Inspect(st.folder, env))
 	s.observeState(out.state)
 	if out.state == recstore.StateOK {
-		if free, _, err := s.space(st.folder, env); err == nil {
-			out.free = free
+		if free, total, err := s.space(st.folder, env); err == nil {
+			out.free, out.total = free, total
 		}
 	}
 	return out, nil

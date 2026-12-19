@@ -745,6 +745,9 @@ type Stats struct {
 	WatchTimeByQuarterHour []int64
 	TimeWindowDays         int
 	TimeZone               string // IANA name
+	// Recordings is the section «Aufnahmen» (concept 32 section 16); nil without the recording
+	// service.
+	Recordings *RecordingStats
 }
 
 // StatsQuarterHours is the length of Stats.WatchTimeByQuarterHour: 7 days of 96 quarter hours.

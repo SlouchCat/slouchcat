@@ -458,6 +458,8 @@ func TestRecordingQueriesCarryTheRules(t *testing.T) {
 		"ClearRecordingSeriesKey": "the match and the correction, by row id: the group of a former series match",
 		// The playback (package 5b): the probe is written once, after GetVisibleRecording found the row.
 		"SetRecordingProbe": "the first playback after GetVisibleRecording found the row, a conditional change by row id",
+		// The statistics (package 8): a count and a sum for the administration, no title and no row.
+		"RecordingStatsStock": "the stock of the statistics (section 16.3), a count and a sum over every account",
 		// Not on this list because they do not read recordings: ListRecordingMetaOf and
 		// ListRecordingImageKindsOf read the metadata of a JSON array of row ids. Their ids come only
 		// from a query of a viewer: the rows of a page, and for the entries of the groups the column
