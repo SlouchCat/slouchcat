@@ -223,6 +223,9 @@ func (r *Recording) Close() error {
 // returns the entries that remain: the caller appends a new section with a seam after them. The
 // recording is never overwritten and never gets a second file. Class marked in
 // internal/sandboxguard/sites.txt: an Account exists only behind the marker check of OpenAccount.
+// openRace, when set (tests), runs between the Lstat of a file of a recording and its open.
+var openRace func(name string)
+
 func (a *Account) OpenRecording(key string) (*Recording, []IndexEntry, error) {
 	if !ValidKey(key) {
 		return nil, nil, ErrBadKey
@@ -249,7 +252,19 @@ func (a *Account) OpenRecording(key string) (*Recording, []IndexEntry, error) {
 		case !before.Mode().IsRegular():
 			return nil, fmt.Errorf("%w: %s is no regular file", ErrNotUsable, name)
 		}
-		f, err := dir.OpenFile(name, fileOpenFlags, 0o600)
+		flags := fileOpenFlags
+		if before == nil {
+			// A new file is created and never taken over: whatever appeared at its name since the
+			// Lstat (a link to a file elsewhere, a symlink) is refused.
+			flags |= os.O_EXCL
+		}
+		if openRace != nil {
+			openRace(name)
+		}
+		f, err := dir.OpenFile(name, flags, 0o600)
+		if errors.Is(err, fs.ErrExist) {
+			return nil, fmt.Errorf("%w: %s appeared while it was opened", ErrNotUsable, name)
+		}
 		if err != nil {
 			return nil, fmt.Errorf("recording store: open %s: %w", name, err)
 		}
