@@ -18,9 +18,13 @@ func mayWatch(session model.Session) bool {
 	return session.HasProfile() && session.Account.LiveTV && session.Profile.LiveTV
 }
 
-// crossSite reports a cookie request another site started: Sec-Fetch-Site is present and neither
+// crossSite reports a cookie request another site started; CrossSite.
+func crossSite(r *http.Request, session model.Session) bool { return CrossSite(r, session) }
+
+// CrossSite reports a cookie request another site started: Sec-Fetch-Site is present and neither
 // same-origin nor none. A bearer request (app, TV) carries no ambient credentials and is exempt.
-func crossSite(r *http.Request, session model.Session) bool {
+// Package recording checks the images and the playback of the recordings with it (K32-S-21).
+func CrossSite(r *http.Request, session model.Session) bool {
 	if session.IsBearer() {
 		return false
 	}
