@@ -7559,7 +7559,8 @@
         "reasons": {
           "keep_warm": "Bereithalten eingeschaltet",
           "linger": "Nachlauf nach dem letzten Zuschauer",
-          "neighbour": "Nachbar des geschauten Senders"
+          "neighbour": "Nachbar des geschauten Senders",
+          "recording": "Aufnahme"
         },
         "end": "Beenden",
         "endLabel": "Fernsehen von {{profile}} auf {{channel}} beenden",

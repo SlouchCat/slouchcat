@@ -365,6 +365,14 @@ func (rc *reception) untap() {
 	}
 }
 
+// recording reports a reception that only the tap of a recording holds: no viewer watches it. The
+// overview of the administration names it so (Status).
+func (rc *reception) recording() bool {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	return rc.taps > 0 && rc.viewers == rc.feeds && !rc.ending
+}
+
 // holdOn is asked when the reception would end disturbed with err: after the ladder of
 // recoveryWaits, or after the provider refused it twice for its limit. Without a tap it answers
 // false and the reception ends as ever. With one it holds on (concept 32, K32-T-06): the ring ends

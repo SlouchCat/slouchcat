@@ -31383,7 +31383,11 @@ components:
           type: string
         reason:
           type: string
-          enum: [keep_warm, linger, neighbour]
+          enum: [keep_warm, linger, neighbour, recording]
+          description: |
+            Why the channel is received without a viewer. `recording` since contract 1.60.0 (concept 32
+            package 4a, section 5.1): a recording holds the reception; it is no viewer and is not
+            listed among `viewers`.
 
     LiveStatusProblem:
       type: object

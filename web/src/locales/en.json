@@ -7559,7 +7559,8 @@
         "reasons": {
           "keep_warm": "Keep ready is on",
           "linger": "Linger after the last viewer",
-          "neighbour": "Neighbour of a watched channel"
+          "neighbour": "Neighbour of a watched channel",
+          "recording": "Recording"
         },
         "end": "End",
         "endLabel": "End TV of {{profile}} on {{channel}}",

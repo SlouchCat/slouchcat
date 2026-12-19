@@ -258,6 +258,43 @@ func TestTapAloneLeavesNoLinger(t *testing.T) {
 	})
 }
 
+// TestStatusNamesARecording is the overview of the administration (concept 32 section 5.1,
+// K32-T-02; contract 1.60.0): a channel that only a recording holds stands among the channels
+// received without a viewer with the reason «recording», and the tap is no viewer. While a viewer
+// watches the channel it is not listed; after the tap the linger of the viewer shows as ever.
+func TestStatusNamesARecording(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.seedViewer()
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 3, 2, 1)
+		time.Sleep(restartHold)
+		tap := e.openTap(ch[0])
+		status := func(when string, viewers int, warm ...model.LiveWarmChannel) {
+			t.Helper()
+			settle()
+			st, err := e.s.Status(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(st.Viewers) != viewers || !slices.Equal(st.Warm, warm) || st.Sources[0].SlotsInUse != 1 {
+				t.Fatalf("%s: %d viewers, without a viewer %+v, %d slots; want %d viewers, %+v, 1 slot",
+					when, len(st.Viewers), st.Warm, st.Sources[0].SlotsInUse, viewers, warm)
+			}
+		}
+		recording := model.LiveWarmChannel{ChannelID: ch[0], ChannelName: "Sender 1", Reason: "recording"}
+		status("a recording alone", 0, recording)
+		f := e.fetch(viewerSession(1, 1, 10), ch[0])
+		f.waitData(t)
+		status("a recording and a viewer", 1)
+		f.stop(t)
+		status("the viewer left", 0, recording)
+		tap.Close()
+		status("the recording ended", 0, model.LiveWarmChannel{ChannelID: ch[0], ChannelName: "Sender 1", Reason: "linger"})
+	})
+}
+
 // TestTapKeepsItsSlotAgainstAViewer is concept 32 section 5.2 (K32-T-53, A-20) on a login with one
 // slot: while a recording runs on channel A, a viewer of channel B gets «Empfangsplätze belegt»
 // with A to watch instead, and the recording goes on without a gap. That holds while the source of

@@ -17415,8 +17415,13 @@ export interface components {
             /** Format: int64 */
             channelId: number;
             channelName: string;
-            /** @enum {string} */
-            reason: "keep_warm" | "linger" | "neighbour";
+            /**
+             * @description Why the channel is received without a viewer. `recording` since contract 1.60.0 (concept 32
+             *     package 4a, section 5.1): a recording holds the reception; it is no viewer and is not
+             *     listed among `viewers`.
+             * @enum {string}
+             */
+            reason: "keep_warm" | "linger" | "neighbour" | "recording";
         };
         LiveStatusProblem: {
             /**

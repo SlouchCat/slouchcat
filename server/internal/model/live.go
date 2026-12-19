@@ -818,8 +818,8 @@ type LiveViewer struct {
 	BehindSeconds int
 }
 
-// LiveWarmChannel is a channel received without a viewer; Reason is "keep_warm", "linger" or
-// "neighbour".
+// LiveWarmChannel is a channel received without a viewer; Reason is "keep_warm", "linger",
+// "neighbour" or, for a channel a recording holds (concept 32), "recording".
 type LiveWarmChannel struct {
 	ChannelID   int64
 	ChannelName string

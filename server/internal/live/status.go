@@ -105,6 +105,10 @@ func (s *Service) Status(ctx context.Context) (model.LiveStatus, error) {
 	for id, rc := range s.recs {
 		rank, _, idle := rc.yieldRank()
 		if !idle {
+			// The tap of a recording holds it without a viewer (concept 32 section 5.1).
+			if rc.recording() {
+				out.Warm = append(out.Warm, model.LiveWarmChannel{ChannelID: id, ChannelName: name(id), Reason: "recording"})
+			}
 			continue
 		}
 		reason := "linger"
