@@ -1143,6 +1143,57 @@ type RadioTrack struct {
 	ExpiresAt int64
 }
 
+type Recording struct {
+	ID              int64
+	PublicID        string
+	AccountID       int64
+	ProfileID       sql.NullInt64
+	RuleID          sql.NullInt64
+	Kind            string
+	SandboxOrigin   int64
+	StoreID         sql.NullString
+	RelPath         sql.NullString
+	ChannelID       sql.NullInt64
+	ChannelName     string
+	ChannelNumber   sql.NullInt64
+	HomeOnly        int64
+	EpgSourceID     sql.NullInt64
+	EpgChannelID    sql.NullString
+	ProgrammeStart  sql.NullInt64
+	ProgrammeEnd    sql.NullInt64
+	Title           sql.NullString
+	Subtitle        sql.NullString
+	Description     sql.NullString
+	Season          sql.NullInt64
+	Episode         sql.NullInt64
+	EpisodeID       sql.NullString
+	SeriesID        sql.NullString
+	Categories      sql.NullString
+	Year            sql.NullInt64
+	SeriesKey       sql.NullString
+	AirStart        int64
+	AirEnd          int64
+	WindowStart     int64
+	WindowEnd       int64
+	State           string
+	Reason          sql.NullString
+	CancelledMarker int64
+	ProgrammeLost   int64
+	StartedAt       sql.NullInt64
+	EndedAt         sql.NullInt64
+	Bytes           int64
+	DurationMs      int64
+	Seams           int64
+	MissingMs       int64
+	WholeProgramme  int64
+	Probe           sql.NullString
+	FileMissing     int64
+	Deleting        int64
+	AgeRating       sql.NullInt64
+	CreatedAt       int64
+	UpdatedAt       int64
+}
+
 type SearchDoc struct {
 	ID     int64
 	Kind   string
@@ -1300,6 +1351,11 @@ type UserPick struct {
 type VisibleItem struct {
 	ProfileID int64
 	ItemID    string
+}
+
+type VisibleRecording struct {
+	ProfileID   int64
+	RecordingID int64
 }
 
 type Watchlist struct {

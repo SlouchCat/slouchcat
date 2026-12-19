@@ -537,3 +537,15 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   `store.Dump`. `TestFrozenStatesMigrate` prüft mit `frozenAufnahmen3aCoversTheStage`, dass die Sendung von
   vor 00110 alle Werte behält und keine Folgenangaben hat und dass die beiden anderen mit ihren Angaben nach
   den späteren Migrationen vorhanden sind.
+- `aufnahmen-3b1.sql`: Stand nach Paket 3b, Teil 1 von Konzept 32 «Aufnahmen» (Migration 00111), für die
+  späteren Pakete der Aufnahmen (Serienregeln, Schreiber, Löschen, Metadaten). Erzeugt am 19. Dezember 2026 aus
+  `aufnahmen-3a.sql`: Stand eingespielt, mit `store.Open` bis 00111 migriert, dann per SQL vier erfundene
+  Aufnahmen: eine geplante Einzelaufnahme des Eigentümers mit der Kopie ihrer Sendung «Die Reporter» (Staffel,
+  Folge, Kennungen, Kategorien, Jahr); eine abgeschlossene «Der Abendfilm» mit Speicherkennung, relativem Pfad,
+  Bytes, Dauer, einer Naht, 4 s fehlender Sendezeit, «ganze Sendung» und Altersfreigabe 12; eine wartende
+  Sofortaufnahme des Gastkontos ohne Sendung auf einem Sender «Nur im Heimnetz» (Wartegrund `no_slot`); eine
+  fehlgeschlagene «Spätfilm» mit der Herkunft Testbetrieb, deren Profil und Sender nicht mehr bestehen (Grund
+  `missed`) (Stichtag 19. Dezember 2026, 12:00 UTC). Dann `store.Dump`. `TestFrozenStatesMigrate` prüft mit
+  `frozenAufnahmen3b1CoversTheStage`, dass alle vier nach den späteren Migrationen unverändert vorhanden sind
+  und dass die Sicht `visible_recordings` dem Profil des Eigentümers drei, dem Kinderprofil und dem Gast keine
+  zeigt.
