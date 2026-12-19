@@ -220,9 +220,8 @@ Vertrag 1.60.0, nur additiv.
   Herkunft im Testbetrieb nach 17.2: Eine fremde Zeile beginnt nie, wird nie fortgesetzt und bleibt im
   offenen Fenster unberührt; danach schliesst die Kopie sie nur in der Datenbank ab.
 - **Engine:** eine schmale Schnittstelle (`Begin`, `Settle`, ein `Run` mit `Write`, `Stop`, `Done`,
-  `Result`), die nicht vom Mitschnitt in `live` abhängt. Die Attrappe gibt es nur in den Tests. **Der Planer
-  startet im Server mit Paket 4b**: Bis dahin bleiben Einzelaufnahmen «Geplant» und Sofortaufnahmen
-  «Wartend» (`no_slot`); es gibt keine Engine im Server, die «nicht gebaut» meldet.
+  `Result`), die nicht vom Mitschnitt in `live` abhängt. Die Attrappe gibt es nur in den Tests; die Engine
+  des Servers ist der Schreiber aus Paket 4b.
 - **Verwaltung:** `getLiveRecordingActivity` mit Sender, Zeit, Zustand und Konto, ohne Titel (O-13); Belegung
   und Zahl der Aufnahmen in `getLiveRecordingSettings`, `listLiveRecordingAccounts` und
   `setLiveRecordingQuota`. Sperre aus 6.7: Solange Aufnahmen des laufenden Betriebs in einen Speicher
@@ -252,13 +251,10 @@ Fehlercode des Treibers.
 
 **Bekannte Grenzen:**
 
-- Bis Paket 4b läuft der Planer im Server nicht: Eine wartende Sofortaufnahme bleibt über das Ende ihres
-  Fensters «Wartend», und ein weiterer Auftrag auf demselben Sender bekommt die abgelaufene Zeile zurück.
 - `CountStoredRecordings` zählt auch Zeilen ohne Datei: Ein leerer Ordner bleibt gesperrt, bis die Zeilen
   gelöscht sind (Löschen kommt mit 4c).
 - Jede Runde liest jede aktive Zeile einzeln neu, und `ListRecordingProblemActivity` sortiert ohne Index.
   Beides zählt erst bei einem grossen Bestand und ist unverändert.
-- Nach 4b verschoben: eine Frist für `Run.Stop`, weil `stopRunning` `s.begin` hält, bis `Run.Done` kommt.
 - Ein Beenden, das in das Herunterfahren fällt, antwortet 500; an `stopLiveRecording` ist 500 im Vertrag
   nicht beschrieben (wie an den anderen Operationen).
 
@@ -339,12 +335,11 @@ Vertrag 1.60.0, nur additiv (die Fassung ist noch nicht veröffentlicht).
 **Für Paket 4c zu ergänzen:** Die Dateien der Aufnahmen eines gelöschten Kontos bleiben heute auf dem
 Speicher. 4c muss in `recording.AccountDeleting` (in der Transaktion, vor dem Löschen der Zeilen) die
 relativen Pfade der Aufnahmen des Kontos (`store_id`, `rel_path`) auf seine Löschliste setzen und den Ordner
-`accounts/<Kontoschlüssel>/` nach dem Commit entfernen. Für 4b: `Job.AirEnd` ist nach einer Verlängerung
-durch das Nachziehen veraltet; der Schreiber liest das Ende der Sendung aus der Zeile, nicht aus dem Job.
+`accounts/<Kontoschlüssel>/` nach dem Commit entfernen. `Job.AirEnd` ist nach einer Verlängerung durch das
+Nachziehen veraltet; der Schreiber aus 4b liest das Ende der Sendung darum aus der Zeile.
 
 **Bekannte Grenzen:** Eine erneute Ausstrahlung einer abgesagten Folge wird geplant (die Markierung sperrt
-nur ihre Ausstrahlung). Der Rückruf läuft auch ohne gestarteten Planer: Regeln planen Zeilen, die bis 4b
-«Geplant» bleiben. Die Kennzeichen der Regeln lesen die Sendungen jedes Senders mit Regel einzeln.
+nur ihre Ausstrahlung). Die Kennzeichen der Regeln lesen die Sendungen jedes Senders mit Regel einzeln.
 
 **Offen für Marco (nicht gebaut):** die Grenze je Profil für offene Aufträge, die das Profil nicht sieht
 (N-4, R-1, R-2).
@@ -506,6 +501,78 @@ Sprache «1 missing» als Warnung).
   Tabellen danach.
 - **Zuschauer an einem haltenden Empfang:** Er bekommt nach 10 s «kein Signal», wie heute an einer Quelle ohne
   Signal.
+
+### Bau: Paket 4b (Schreiber und Start des Planers)
+
+Auf dem Zweig `claude/aufnahmen` (ab `cbf908462`), lokal, **nicht gepusht, nicht in `main`**, nicht auf dev
+eingespielt. Paket 4b baut den Schreiber, die Engine des Planers (Konzept 32, Abschnitte 5.4, 5.5, 6.3 bis
+6.5, 8.3), und startet den Planer im Server. Commit `8e0c0ec99`.
+
+- **Zwei Goroutinen je Aufnahme** (`server/internal/recording/writer.go`): Der Leser am Mitschnitt kopiert
+  jeden Lauf in einen Puffer fester Grösse (16 MiB, wächst nie) und wartet nie auf die Platte. Passt ein Lauf
+  nicht, geht er verloren; weiter geht es am nächsten Startpunkt mit Naht (K32-T-09). Der Schreiber schreibt
+  auf die Platte. Eine Panik endet nur ihre Aufnahme (`write_error`). Hängt die Platte, endet der Lauf trotzdem
+  zur Zeit: `Stop` gibt den Mitschnitt sofort zurück, `Done` folgt spätestens 5 s danach (K32-T-10).
+- **Datei** (`server/internal/recording/store/file.go`): `aufnahme.ts`, der unveränderte MPEG-TS-Strom, vor
+  jedem Startpunkt die Tabellen (K32-T-14), am endgültigen Ort angelegt (kein Umbenennen), Datei 0600, Ordner
+  0700, nur echte Ordner und Dateien (`O_NOFOLLOW`, kein FIFO). `Sync` alle 5 s und am Ende, nur aus der
+  Schreib-Goroutine. Die Datei entsteht erst mit den ersten Daten: Ein Lauf ohne Daten, ein Stopp davor und
+  eine gescheiterte Zulassung hinterlassen keinen Ordner.
+- **Index** `index`: Kopf mit Kennung und Fassung 1, Einträge zu 32 Byte (Versatz, Ankunft, Aufnahmezeit,
+  Lücke, Art, Naht, neue Tabellen, Prüfsumme). Prüfungen beim Lesen: Länge, Prüfsumme je Eintrag, wachsende
+  Versätze, nie fallende Zeiten.
+- **Fortsetzung nach einem Neustart** (6.5, K32-T-25): Der Index wird von hinten gegen die Datei geprüft
+  (Versatz in der Datei, Byte `0x47`), ungültige Einträge und alle danach werden abgeschnitten. Von der Datei
+  wird nur ein unvollständiges Paket abgeschnitten. Danach ein neuer Abschnitt mit Naht; nie überschreiben,
+  nie eine zweite Datei.
+- **Nähte und fehlende Zeit** (K32-T-16, K32-T-20): Vor- und Nachlauf zählen nicht. Eine Sofortaufnahme
+  zählt ab ihrem ersten Startpunkt. Das Kennzeichen «ganze Sendung» wird gesetzt. Die Zusammenfassung in der
+  Zeile (`UpdateRecordingProgress`) höchstens alle 10 s. Das Ende der Sendung liest der Schreiber aus der Zeile,
+  eine Verlängerung durch das Nachziehen gilt also sofort.
+- **Ende des Empfangs** (5.4): `shutdown` lässt den Zustand «Läuft»; `source_changed` öffnet nach der
+  Schonfrist neu (beim Hinweis «Platz verfügbar»); `disturbed` und `limit` nach 30 s; `final` wird
+  `source_refused`, `channel_gone` bleibt `channel_gone`. Kein Versuch nach dem Fenster, der Platz wird immer
+  frei. Ohne Platz versucht der Lauf es beim Hinweis oder alle 10 s; der Schreiber lehrt den Mitschnitt keine
+  Sperrzeit (K32-T-56).
+- **Platte und Ordner** (8.3): `disk_full` (auch bei weniger als 2 GiB frei, geprüft alle 10 s),
+  `write_error`, `storage_unavailable` (Ordner nicht mehr «ok»).
+- **Mehrere Konten auf einem Sender:** ein Empfang, je Aufnahme ein eigener Mitschnitt und Puffer.
+- **Schreiben nur über `recstore.Account`:** neue Stelle `(*Account).OpenRecording` in
+  `server/internal/sandboxguard/sites.txt` als `marked` mit `TestSandboxRecordingWriterKeepsOutOfProduction`.
+- **Planer:** `Stop` eines Profils wartet höchstens 15 s auf den Lauf und gibt dann einen Fehler zurück, damit
+  `s.begin` frei wird (die Absage wird gespeichert, sobald der Lauf endet); `Stop` des Dienstes wartet höchstens
+  15 s. `main.go`: Start nach dem Fernsehdienst, Stopp davor; beim Herunterfahren ein Haken, der erst die
+  Aufnahmen, dann den Fernsehdienst stoppt.
+
+**Tests** (`writer_test.go`, `writer_ends_test.go`, `store/file_test.go`): Ende zu Ende mit Vergleich Paket für
+Paket gegen den gesendeten Strom; drei Konten auf einem Sender; Störung über 10 s, bis 10 s, nur im Vor- und im
+Nachlauf; Quelle liefert nie; `final`, `channel_gone`, `source_changed`, `limit`; hängende Platte; überlaufender
+Puffer; volle Platte, Schreibfehler, Reserve erreicht; Ordner verschwindet; Panik; Neustart sauber, Index vor
+der Datei, kaputter Index; doppelter Start; Stopp durch ein Profil (jede Zelle der rechten Spalte von
+K32-T-21); Zulassung scheitert nach dem Öffnen; Sofortaufnahme ab dem ersten Startpunkt; verlängertes Ende;
+Ordnersperre während der Aufnahme; Frist für `Stop`; Testbetrieb. Erweitert: `TestRecordingQueriesCarryTheRules`
+(die neue Abfrage `UpdateRecordingProgress` als Abfrage ohne Profil).
+
+**Belege** (im Käfig, nacheinander, auf `8e0c0ec99`): `go build ./...` ohne Ausgabe; `task gen` ohne Änderung;
+`go test -count=1` für `./internal/recording/...`, `./internal/live/...`, `./internal/api/...`,
+`./internal/sandboxguard/...`, `./internal/store/...`, `./cmd/...` grün; `go test -count=1 -race
+./internal/recording/...` grün (165,1 s); `task server:check:fast` grün; `go tool golangci-lint run` für
+`recording`, `cmd/slouchcat` und `sandboxguard` «0 issues.».
+
+**Abweichung:** Die Tests des Schreibers laufen gegen nachgebaute Mitschnitte (`writer_env_test.go`, Bilder aus
+`livetest.Stream`), nicht gegen einen echten `live.Service` mit `livetest.Upstream`: Dessen Testumgebung ist
+intern in `live`, und `live` sollte nicht geändert werden. Den Mitschnitt selbst prüfen die Tests aus 4a.
+
+**Bekannte Grenzen:**
+
+- Nach einem Absturz zählt, was nach dem letzten Startpunkt auf der Platte stand, als fehlend: Die Lücke läuft
+  ab der Ankunft des letzten Eintrags. Nach einem beschädigten Index bleiben die Daten hinter dem letzten guten
+  Eintrag ohne Eintrag in der Datei.
+- Eine hängende Platte hält die Schreib-Goroutine und die offenen Dateien, bis der Schreibaufruf zurückkehrt;
+  der Platz beim Anbieter ist trotzdem frei.
+- Die Reserve wird alle 10 s geprüft; bis dahin kann die Aufnahme darüber hinaus schreiben.
+- Nicht gebaut (spätere Pakete): Löschen, Abgleich, Verlauf und Meldungen (4c), Metadaten (5a), Wiedergabe
+  (5b, 5c), Oberflächen.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
