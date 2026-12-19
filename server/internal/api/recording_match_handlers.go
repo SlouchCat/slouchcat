@@ -19,6 +19,11 @@ import (
 // recordingImagePath is getLiveRecordingImage (binary, CLAUDE.md rule 6).
 const recordingImagePath = "/live/recordings/{recordingId}/images/{kind}/{size}"
 
+// recordingImageCache: the browser asks again on every use (304 by the ETag), so the visibility of
+// the recording is checked each time; an image of a recording that went or that the profile may no
+// longer see is not shown from the cache (review of package 5a, H-12).
+const recordingImageCache = "private, no-cache"
+
 // recordingIDPattern is the pattern of LiveRecordingID.
 var recordingIDPattern = regexp.MustCompile(`^[0-9A-HJKMNP-TV-Z]{26}$`)
 
@@ -108,7 +113,7 @@ func (s *server) getLiveRecordingImage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Add("Vary", "Accept")
 	src, err := s.opts.Recording.RecordingImage(r.Context(), r, session, id, chi.URLParam(r, "kind"), chi.URLParam(r, "size"),
 		acceptsWebP(r.Header.Values("Accept")))
-	s.serveExternalImage(w, r, src, err)
+	s.serveImageCached(w, r, src, err, recordingImageCache)
 }
 
 // toLiveRecordingMetadata maps what the match found; nil without a match (none).

@@ -696,6 +696,11 @@ func externalImageParams(r *http.Request) (media string, tmdbID int64, kind, siz
 // serveExternalImage answers an opened image with its ETag for a day in the private cache, or
 // maps err (an unreachable TMDB is 503).
 func (s *server) serveExternalImage(w http.ResponseWriter, r *http.Request, src model.StreamSource, err error) {
+	s.serveImageCached(w, r, src, err, externalImageCache)
+}
+
+// serveImageCached is serveExternalImage with the Cache-Control value cache.
+func (s *server) serveImageCached(w http.ResponseWriter, r *http.Request, src model.StreamSource, err error, cache string) {
 	if errors.Is(err, model.ErrTMDBUnreachable) {
 		s.p.write(w, r, http.StatusServiceUnavailable, "tmdb_unreachable", "TMDB did not deliver the image; try again later.")
 		return
@@ -709,7 +714,7 @@ func (s *server) serveExternalImage(w http.ResponseWriter, r *http.Request, src 
 	if src.ETag != "" {
 		w.Header().Set("ETag", src.ETag)
 	}
-	w.Header().Set("Cache-Control", externalImageCache)
+	w.Header().Set("Cache-Control", cache)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	http.ServeContent(w, r, "", src.ModTime, src.File)
 }
