@@ -174,6 +174,30 @@ func NewManager(o ManagerOptions) (*Manager, error) {
 // first waiting Start preempts them, newest first, as far as that makes room, and is admitted
 // once they are released.
 func (m *Manager) Start(ctx context.Context, id string, src Source, plan Plan, startSegment int) (*Session, error) {
+	if plan.Pieces != nil {
+		return nil, errors.New("a recording's plan runs only through StartRecording")
+	}
+	return m.start(ctx, id, src, plan, startSegment, nil, false)
+}
+
+// StartRecording admits and starts the form Wandlung of a recording (concept 32 section 11.6) like
+// Start, with the same budget and hardware: plan comes from NewRecordingPlan, probe is the
+// recording's, feed hands its bytes, ended says the recording has ended. Its runs start through
+// startRecordingFFmpeg, never through the library's start. getenv (nil: os.Getenv) is read only for
+// the fixed list a hardware encoder needs.
+func (m *Manager) StartRecording(ctx context.Context, id string, probe Probe, plan Plan, feed Feeder, ended bool,
+	startSegment int, getenv func(string) string) (*Session, error) {
+	if feed == nil || len(plan.Pieces) != len(plan.Segments) {
+		return nil, errors.New("a recording's session needs its feed and a plan from NewRecordingPlan")
+	}
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	rec := &recordingInput{feed: feed, getenv: getenv, sections: map[int]sectionAnchor{}}
+	return m.start(ctx, id, Source{Probe: probe}, plan, startSegment, rec, ended)
+}
+
+func (m *Manager) start(ctx context.Context, id string, src Source, plan Plan, startSegment int, rec *recordingInput, ended bool) (*Session, error) {
 	if !validID.MatchString(id) {
 		return nil, fmt.Errorf("invalid transcode session id %q", id)
 	}
@@ -234,7 +258,7 @@ func (m *Manager) Start(ctx context.Context, id string, src Source, plan Plan, s
 		m: m, id: id, dir: filepath.Join(m.dir, id), src: src, plan: plan, log: m.log,
 		changed: make(chan struct{}), done: make([]bool, len(plan.Segments)), missing: map[int]bool{}, inits: map[int]bool{},
 		live: map[*run]struct{}{}, failures: map[int]failure{}, lastUse: time.Now(), active: true,
-		front: startSegment,
+		front: startSegment, rec: rec, ended: ended,
 	}
 	m.used += m.cost(plan)
 	m.sessions[id] = s

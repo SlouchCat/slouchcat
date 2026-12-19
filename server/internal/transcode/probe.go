@@ -82,6 +82,12 @@ type Stream struct {
 	// SAR is the sample aspect ratio of a video stream as ffprobe reports it ("32:27"; empty when
 	// unknown and in probes stored before contract 1.23.0); see SampleAspect.
 	SAR string `json:"sar,omitempty"`
+	// PID and FieldOrder are set by the probe of a recording only (ProbeRecording, concept 32
+	// section 11.6): the stream's PID in the transport stream and ffprobe's field order ("tt",
+	// "bb", "tb", "bt" for interlaced pictures, "progressive"). 0 and "" elsewhere and in probes
+	// of recordings stored before package 5c.
+	PID        int    `json:"pid,omitempty"`
+	FieldOrder string `json:"fieldOrder,omitempty"`
 }
 
 // HDR formats of HDRFormat.

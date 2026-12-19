@@ -64,24 +64,24 @@ type Session struct {
 
 	pub sync.Mutex // serializes publishing; the disk I/O runs outside mu
 
-	mu        sync.Mutex
-	changed   chan struct{} // closed and replaced on every state change
-	done      []bool        // segment published in dir
-	missing   map[int]bool  // a finished run did not produce these segments
-	inits     map[int]bool  // init segment of the section published in dir (a file: section 0)
-	ended     bool          // a recording has ended: its plan is complete
-	run       *run              // the current ffmpeg, nil when none runs
-	live      map[*run]struct{} // all processes not yet reaped (killed ones exit asynchronously)
-	runs      int               // run counter for directory names
-	gen       uint64            // ffmpeg starts; a waiter whose run was replaced backs off
-	front     int               // highest segment requested since the last start (MaxAhead)
-	failures  map[int]failure   // failed runs per start segment
-	err       error             // why the last run that ended on its own failed
-	lastUse   time.Time
-	cpu       time.Duration // CPU time of finished runs
-	active    bool          // holds plan.Cost of the manager's budget
-	cold      bool          // idle for RemoveAfterIdle: directory removed, restarts on demand
-	closed    bool
+	mu       sync.Mutex
+	changed  chan struct{}     // closed and replaced on every state change
+	done     []bool            // segment published in dir
+	missing  map[int]bool      // a finished run did not produce these segments
+	inits    map[int]bool      // init segment of the section published in dir (a file: section 0)
+	ended    bool              // a recording has ended: its plan is complete
+	run      *run              // the current ffmpeg, nil when none runs
+	live     map[*run]struct{} // all processes not yet reaped (killed ones exit asynchronously)
+	runs     int               // run counter for directory names
+	gen      uint64            // ffmpeg starts; a waiter whose run was replaced backs off
+	front    int               // highest segment requested since the last start (MaxAhead)
+	failures map[int]failure   // failed runs per start segment
+	err      error             // why the last run that ended on its own failed
+	lastUse  time.Time
+	cpu      time.Duration // CPU time of finished runs
+	active   bool          // holds plan.Cost of the manager's budget
+	cold     bool          // idle for RemoveAfterIdle: directory removed, restarts on demand
+	closed   bool
 }
 
 // failure counts the failed ffmpeg runs from one start segment.
@@ -107,6 +107,8 @@ type run struct {
 	// exitOK is set before the last collect when ffmpeg exited without an error.
 	split  *splitState
 	exitOK bool
+	// fed closes when the feeder of a recording's run has ended (nil for a file).
+	fed chan struct{}
 }
 
 // Plan returns the segment plan of the session (of a recording: the segments known now).
@@ -365,6 +367,15 @@ func (s *Session) startLocked(i int) error {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err
 	}
+	if s.rec != nil {
+		r, err := s.startRecordingRunLocked(i, dir)
+		if err != nil {
+			_ = os.RemoveAll(dir)
+			return err
+		}
+		s.beginRunLocked(r, nil)
+		return nil
+	}
 	if err := writeConcatList(s.src, dir); err != nil {
 		return err
 	}
@@ -442,6 +453,9 @@ func (s *Session) releaseLocked() {
 // watch polls the segment list of a run until the process exits.
 func (s *Session) watch(r *run, logf *os.File) {
 	err := pollUntilExit(r.cmd, func() { s.collect(r, false) })
+	if r.fed != nil {
+		<-r.fed // the feeder ends with the process: its pipe broke or the run's context closed it
+	}
 	r.exitOK = err == nil
 	s.collect(r, true)
 	s.finish(r, err)
@@ -632,7 +646,9 @@ func (s *Session) finish(r *run, waitErr error) {
 		return
 	}
 	for k := r.next; k < min(r.stop, len(s.done)); k++ {
-		if !s.done[k] {
+		// A recording's run that cut its segments differently (its stream time jumped without a
+		// seam) leaves the rest to a run that starts there; only its own first segment is missing.
+		if !s.done[k] && (s.rec == nil || k == r.start) {
 			s.missing[k] = true
 		}
 	}

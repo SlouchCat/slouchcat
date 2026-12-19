@@ -3,11 +3,13 @@ package transcode
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"strconv"
 	"syscall"
 	"time"
 )
@@ -94,6 +96,9 @@ func (r Runner) ProbeRecording(ctx context.Context, workRoot string, data []byte
 	if err != nil {
 		return Probe{}, err
 	}
+	if err := recordingStreamFields(out.buf.Bytes(), &p); err != nil {
+		return Probe{}, err
+	}
 	p.Format.Tags = nil
 	p.Format.Size = 0
 	p.Chapters = nil
@@ -119,4 +124,33 @@ func (w *capWriter) Write(b []byte) (int, error) {
 	}
 	w.buf.Write(keep)
 	return len(b), nil
+}
+
+// recordingStreamFields sets the PID and the field order of the streams of a recording's probe
+// from ffprobe's output (id "0x100", field_order), which ParseProbe does not keep for the library.
+func recordingStreamFields(raw []byte, p *Probe) error {
+	var out struct {
+		Streams []struct {
+			Index      int    `json:"index"`
+			ID         string `json:"id"`
+			FieldOrder string `json:"field_order"`
+		} `json:"streams"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return fmt.Errorf("parse ffprobe output: %w", err)
+	}
+	for _, r := range out.Streams {
+		for i := range p.Streams {
+			if p.Streams[i].Index != r.Index {
+				continue
+			}
+			if pid, err := strconv.ParseUint(r.ID, 0, 13); err == nil {
+				p.Streams[i].PID = int(pid)
+			}
+			if p.Streams[i].Type == "video" && r.FieldOrder != "unknown" {
+				p.Streams[i].FieldOrder = r.FieldOrder
+			}
+		}
+	}
+	return nil
 }

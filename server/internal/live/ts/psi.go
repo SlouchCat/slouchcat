@@ -172,6 +172,10 @@ type ES struct {
 	Codec string
 }
 
+// Video reports whether the stream is a picture whose access points the checker finds (H.264,
+// HEVC, MPEG-1 and MPEG-2 video).
+func (e ES) Video() bool { return codecOf(e.StreamType) != codecNone }
+
 // Stream types of the sound formats (ISO/IEC 13818-1, ATSC A/52).
 const (
 	streamMPEG1Audio = 0x03

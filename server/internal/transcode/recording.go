@@ -19,8 +19,11 @@ type Feeder func(ctx context.Context, off, n int64) (io.ReadCloser, error)
 // recordingInput is the input of a recording's session: the feed of its bytes and the environment
 // of its encodes (recordingEnv).
 type recordingInput struct {
-	feed Feeder
-	env  []string
+	feed   Feeder
+	getenv func(string) string // the server's environment, read only for hardwareEnv
+	// sections holds the anchor of the first entry point of each section read so far; guarded by
+	// the session's mu.
+	sections map[int]sectionAnchor
 }
 
 // RecordingSegment is one segment of a recording as the index cuts it (concept 32 sections 11.2
