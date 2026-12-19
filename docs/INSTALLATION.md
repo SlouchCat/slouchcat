@@ -429,6 +429,66 @@ Das Feld `problem` heisst `config` (zu nahe an `/config`), `library` (zu nahe an
 schreiben, meist falscher Eigentümer). Danach den Ordner oder `SLOUCHCAT_LIVE_PAUSE_DIR` richten und den
 Container neu starten (`docker compose up -d`).
 
+### Aufnahmen von Fernsehen: der Aufnahmeordner (freiwillig)
+
+Aufnahmen von Fernsehen (Konzept 32) speichert Slouchcat in **einem eigenen Ordner**, nie in einer
+Bibliothek und nie unter `/media`, das nur lesbar eingehängt ist. Ohne Aufnahmeordner ist die
+Aufnahmefunktion aus. Den Ordner hängst du mit einer Zusatzdatei schreibbar unter `/recordings` ein:
+
+```bash
+curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.recordings.yaml
+```
+
+In `.env` hängst du die Datei hinten an deine `COMPOSE_FILE`-Zeile an und nennst den Ordner auf deinem
+Rechner. `/recordings` gehört zu den freigegebenen Wurzeln:
+
+```bash
+COMPOSE_FILE=compose.yaml:compose.recordings.yaml
+# Der Aufnahmeordner auf deinem Rechner (leer, nur für Aufnahmen) …
+RECORDINGS_DIR=/srv/aufnahmen
+# … und /recordings als freigegebene Wurzel neben den Medien.
+SLOUCHCAT_BROWSE_ROOTS=/media,/recordings
+```
+
+Danach `docker compose up -d`. Den Ordner legst du als Administrator über die Schnittstelle fest
+(`PUT /api/v1/admin/live/recordings/settings` mit der Wurzel aus «Durchsuchen …» und dem Pfad darunter);
+eine Seite in der Verwaltung folgt mit einer späteren Stufe. Dort stellst du auch das Kontingent ein:
+ab Werk 50 GB je Konto, für einzelne Konten ein eigener Wert zwischen 1 und 100 000 GB.
+
+**Was der Server prüft.** Bevor er einen Ordner übernimmt, prüft er sechs Dinge, ohne dabei etwas zu
+schreiben: Der Ordner liegt unter einer freigegebenen Wurzel (auch nach Auflösen symbolischer Links), er ist
+nicht `/` und weder gleich, in noch über `/config`, dem Cache oder dem Pause-Speicher, er ist weder gleich,
+in noch über einem Bibliotheksordner, er besteht und ist ein echter Ordner, er ist leer oder trägt schon die
+Marke dieser Installation, und der Server darf darin schreiben. Fällt eine Prüfung durch, antwortet die
+Schnittstelle mit `recording_folder_invalid` und nennt die Prüfung; nichts wird gespeichert. Umgekehrt lehnt
+die Verwaltung eine neue Bibliothek gleich, in oder über dem Aufnahmeordner ab. Zwei Hinweise halten den
+Ordner nicht auf: wenn Gruppe oder andere darin schreiben dürfen (auf einer NAS-Freigabe üblich), und wenn er
+auf demselben Dateisystem wie `/config` oder der Cache liegt. Dann kann ein voller Aufnahmeordner auch den
+Server füllen; der Server lässt immer 2 GiB frei.
+
+**Die Marke.** In einen leeren Ordner legt der Server beim Festlegen die Datei `.slouchcat-recordings`. Sie
+nennt die Installation und ob sie im Testbetrieb läuft. Lösche oder ändere sie nicht: Ohne passende Marke
+schreibt der Server nichts in den Ordner (Zustand «nicht verfügbar» oder «fremd»). Ziehst du den Ordner samt
+Marke um, nimmt der Server den neuen Ort wieder an. Für die Konten legt er darunter `accounts/` mit einem
+Ordner je Konto an (Rechte `0700`).
+
+**Testinstanzen.** Eine Kopie von produktiv im Testbetrieb (`SLOUCHCAT_SANDBOX=on`) hängt den
+Aufnahmeordner von produktiv nie schreibbar ein; `scripts/env/refresh.sh` übernimmt
+`compose.recordings.yaml` nicht, und die Skripte halten an, wenn `/recordings` oder der Ordner von produktiv
+doch schreibbar eingehängt ist. Ist der Ordner von produktiv dort nur lesbar zu sehen, zeigt der Server den
+Zustand «nur lesen» und schreibt nichts hinein. Für eigene Versuche nimmst du einen eigenen, leeren Ordner an
+einem anderen Ort als `/recordings`; er bekommt die Marke des Testbetriebs.
+
+**Den Zustand sehen.** Beim Start schreibt der Server den Zustand ins Protokoll:
+
+```bash
+docker compose logs slouchcat | grep "recording folder"
+```
+
+`state` ist `unset` (kein Ordner), `ok`, `unavailable` (Ordner oder Marke fehlt, oder er ist nicht
+beschreibbar), `foreign` (die Marke gehört zu einer anderen Installation) oder `readonly` (Testbetrieb mit dem
+Ordner von produktiv); `failed_checks` nennt die Prüfungen, die durchfallen.
+
 ## 5. Einrichten
 
 Beim ersten Aufruf führt dich ein Assistent durch neun Schritte. Links stehen alle Schritte in einer

@@ -24,8 +24,8 @@ DVR-001 bis DVR-019) hebt den Ausschluss von Aufnahmen für genau diese Funktion
 - Nachgezogen: CLAUDE.md Regel 11, Nicht-Ziele in Spec und Plan, Konzept 31 (1.2, 5.9, 12, 13, 21.6),
   Entscheidungsprotokoll Frage 41.
 
-**Gebaut ist nichts.** Kein Code, keine Migration, kein Vertrag. Migrationen beginnen mit 00109, der Vertrag
-wird 1.60.0 (additiv).
+**Mit der Spezifikation war nichts gebaut.** Migrationen beginnen mit 00109, der Vertrag wird 1.60.0
+(additiv). Den Bau ab Paket 2 beschreiben die Unterabschnitte «Bau: …» unten.
 
 **Marcos Wort während der Analyse:** «Ich gehe schlafen. Mache einfach weiter und folge den Empfehlungen. Du
 bist autonom.» Die dreizehn Produktfragen aus Analyse und Prüfung (O-2 bis O-14, Konzept 32 Abschnitt 21.2)
@@ -50,6 +50,55 @@ hat Marco sie nicht; er kann jede umstossen. Die mit den spürbarsten Folgen:
 
 **Geprüft:** Nur Dokumente; kein Lauf von `task check:fast` oder `task ci`, weil der Zweig keinen Code ändert.
 Messungen, Prototypen und Läufe gegen echte Anbieter gab es auftragsgemäss nicht.
+
+### Bau: Paket 2 (Speicher)
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
+
+- **Vertrag 1.60.0** (additiv): vier Operationen der Verwaltung (`x-visibility: admin`):
+  `getLiveRecordingSettings`, `updateLiveRecordingSettings` (Ordner und Standard-Kontingent),
+  `listLiveRecordingAccounts`, `setLiveRecordingQuota` (eigener Wert 1 bis 100 000 GB, `null` zurück zum
+  Standard). Ein Ordner, der eine Prüfung nicht besteht, antwortet 409 `recording_folder_invalid` mit
+  `recordingChecks`; ein Ordner von produktiv im Testbetrieb 409 `sandbox`.
+- **Migration 00109:** `accounts.recording_key` (26 Zeichen, eindeutig) und `accounts.recording_quota_gb`;
+  die Einstellungen `recording.root`, `recording.store` und `recording.quota_default_gb` (ab Werk 50, im Code)
+  in `settings`. Eingefrorener Stand `testdata/db/aufnahmen-2.sql`. Abfragen in `server/queries/recordings/`,
+  erzeugt nach `store/recordingq`, nur aus `internal/recording` erlaubt (`depguard`).
+- **`internal/paths`:** `OpenDirIn` öffnet einen echten Unterordner als eigene Wurzel, `SpaceAt` liest den
+  freien Platz.
+- **`internal/recording/store`:** die Ordnerprüfung K32-S-01 (sechs Prüfungen, keine schreibt, zwei Hinweise),
+  die Marke `.slouchcat-recordings` (K32-S-02, angelegt nur mit `O_EXCL` in einem leeren Ordner, nie
+  geändert), die Zustände K32-T-12, der Kontoschlüssel K32-S-03 und der Kontoordner als eigene Wurzel
+  (K32-S-04), die Reserve von 2 GiB als Konstante.
+- **`internal/recording`:** der Dienst für die vier Operationen mit dem Ordnerwechsel nach 6.7 (leerer Ordner
+  bekommt eine neue Ablage-Kennung, ein Ordner mit der Marke der eingestellten Ablage wird wieder angenommen),
+  verdrahtet in `main` mit `cfg.Sandbox`, den Wurzeln und den Serverordnern; beim Start steht der Zustand im
+  Protokoll (`recording folder`).
+- **Gegenprüfung:** `library.ValidateNewRoot` lehnt eine Bibliothek gleich, in oder über dem Aufnahmeordner ab
+  (`ErrRecordingFolder`), die Ordnerprüfung das Umgekehrte.
+- **Testbetrieb:** neue Klasse `marked` im Wächter (`doc.go`, `sites_test.go`, eigener Test
+  `TestSandboxMarkedClassNeedsAGuardTest`); in `sites.txt` stehen `CreateMarker` und `OpenAccount` als
+  `marked` mit `TestSandboxRecordingNoMarkerInAFolderOfProduction`,
+  `TestSandboxRecordingNoAccountFolderInAFolderOfProduction` und `TestSandboxRecordingProductionFolderIsReadonly`
+  (falsches Gegenüber: ein Ordner mit der Marke von produktiv; kein Schreiben, kein neuer Eintrag, die Marke
+  bleibt Byte für Byte gleich). `TestSandboxLiveAsInProduction` unverändert grün.
+- **Skripte:** `refresh.sh` übernimmt `compose.recordings.yaml` nicht; Riegel (c) in `refresh.sh` und
+  `dev-deploy.sh` hält an, wenn `/recordings` oder der Ordner aus `RECORDINGS_DIR` von produktiv (gleich, darin
+  oder darüber) beschreibbar eingehängt ist. Neue Fälle in `refresh.test.sh` (26 bis 26i) und
+  `dev-deploy.test.sh` (5k bis 5p).
+- **Auslieferung:** `deploy/compose.recordings.yaml` (`${RECORDINGS_DIR:?}:/recordings`, beschreibbar,
+  ausserhalb von `/media`), Prüfung in `task deploy:config`, Abschnitt «Aufnahmen von Fernsehen: der
+  Aufnahmeordner» in `docs/INSTALLATION.md`, Zeilen in `deploy/README.md`.
+
+**Nicht gebaut** (spätere Pakete oder bewusst offen): die tägliche Prüfung des Ordners (es gibt noch keinen
+Job), Belegung, Zahl der Aufnahmen und Regeln in der Kontoliste (3b), unbekannte Dateien (4c), eine Seite in
+der Verwaltung (6). Die Funktion für den Kontoschlüssel hat noch keinen Aufrufer im Server. Regel 13 in
+`CLAUDE.md` ist nicht nachgezogen (Wortlaut im Bericht an den Koordinator).
+
+**Bekannte Grenzen:** Scheitert nach dem Anlegen der Marke das Speichern in der Datenbank, bleibt die Marke im
+Ordner liegen; ein zweiter Versuch mit demselben Ordner scheitert dann an «leer oder mit eigener Marke». Auf
+test und dev muss ein eigener Versuchsordner an einem anderen Ort als `/recordings` eingehängt werden, weil
+Riegel (c) jedes beschreibbare `/recordings` ablehnt.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 

@@ -9,11 +9,12 @@ Slouchcat läuft als ein Container (Plan 3.7, ADR 0001 "Auslieferung"). Dieser O
 | `compose.yaml` | Standardbetrieb ohne GPU |
 | `compose.nvidia.yaml`, `compose.intel.yaml`, `compose.amd.yaml` | GPU-Overrides |
 | `compose.podcasts.yaml` | Freiwillig: legt nur den Podcast-Ordner schreibbar über `/media` (`PODCAST_DIR`, `PODCAST_TARGET`), damit der Server neue Folgen speichern kann (Konzept 19 Teil A, ADR 0029) |
+| `compose.recordings.yaml` | Freiwillig: hängt den Aufnahmeordner schreibbar unter `/recordings` ein, ausserhalb von `/media` (`RECORDINGS_DIR`), für Aufnahmen von Fernsehen (Konzept 32, Abschnitt 6.1) |
 | `compose.multicast.yaml` | Freiwillig: der Multicast-Begleiter von Fernsehen im Netz des Rechners, nur für Multicast-Quellen (Konzept 31, Abschnitt 8.2, ADR 0059); siehe «Multicast-Begleiter» |
 | `.env.example` | Vorlage für `.env` (Medienordner, Benutzer, Render-Gruppe, Zeitzone); am Release als `env.example` |
 | `licenses/FFMPEG-NOTICE.md` | GPL-Hinweis und schriftliches Quellcode-Angebot für ffmpeg, landet in `/licenses` |
 | `scripts/measure-healthy.sh` | Misst Zeit bis `healthy` und Leerlauf-RSS (DoD M0) |
-| `Taskfile.yml` | `task deploy:build`, `deploy:build:arm64`, `deploy:build:multi`, `deploy:binfmt`, `deploy:up`, `deploy:down`, `deploy:config` (prüft auch `compose.podcasts.yaml`, `compose.multicast.yaml` und `demo/compose.yaml`), `deploy:healthy-time`, `deploy:healthy-time:arm64` |
+| `Taskfile.yml` | `task deploy:build`, `deploy:build:arm64`, `deploy:build:multi`, `deploy:binfmt`, `deploy:up`, `deploy:down`, `deploy:config` (prüft auch `compose.podcasts.yaml`, `compose.multicast.yaml`, `compose.recordings.yaml` und `demo/compose.yaml`), `deploy:healthy-time`, `deploy:healthy-time:arm64` |
 | `demo/` | Vorführserver für Googles Prüfung der Android-Apps mit offenen Filmen der Blender Foundation (`demo/README.md`, Konzept 27 F-10) |
 
 ## Image bauen
@@ -132,7 +133,7 @@ curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/Cadd
 ```
 
 Die übrigen Compose-Dateien (`compose.nvidia.yaml`, `compose.intel.yaml`, `compose.amd.yaml`,
-`compose.podcasts.yaml`, `compose.multicast.yaml`, `compose.https-only.yaml`, `compose.updater.yaml`) liegen unter derselben
+`compose.podcasts.yaml`, `compose.recordings.yaml`, `compose.multicast.yaml`, `compose.https-only.yaml`, `compose.updater.yaml`) liegen unter derselben
 Adresse. Die heruntergeladene `.env` trägt schon die Fassung des Releases in `SLOUCHCAT_VERSION`. Die Fassung ist bewusst festgenagelt: eine
 Aktualisierung ist ein eigener Schritt (`SLOUCHCAT_VERSION` in `.env` ändern, dann
 `docker compose pull && docker compose up -d`), die Update-Prüfung sagt nur, dass es eine gibt.
@@ -151,6 +152,7 @@ nur, wenn ein Release neuer ist als die eingebaute Version.
 | `/cache` | `./cache` | Regenerierbar (Transcodes, Bilder) |
 | `/media` | `${MEDIA_DIR:-/srv/media}` | Medien, nur lesend (`:ro`); darf auf SMB/NFS liegen |
 | `${PODCAST_TARGET}` | `${PODCAST_DIR}` | Nur mit `compose.podcasts.yaml`: der Podcast-Ordner schreibbar, genau unter dem Pfad, unter dem er in Slouchcat eingetragen ist; er muss unter `/media` schon bestehen (`docs/INSTALLATION.md`, «Podcast-Folgen speichern») |
+| `/recordings` | `${RECORDINGS_DIR}` | Nur mit `compose.recordings.yaml`: der Aufnahmeordner, schreibbar, ausserhalb von `/media`; gehört in `SLOUCHCAT_BROWSE_ROOTS` (`docs/INSTALLATION.md`, «Aufnahmen von Fernsehen: der Aufnahmeordner») |
 | `/run/slouchcat/radio` | tmpfs (RAM, 564 MB) | Puffer des Webradios (Konzept 16); ohne tmpfs spielt Radio nur live, und die Verwaltung warnt |
 | `/cache/live-pause` | in `./cache` | Pause-Speicher von Fernsehen (Konzept 31, Abschnitt 12, ADR 0060), nur solange eine Pause läuft: je Pause ein Ordner `p-…`, Ende der Pause und Start des Servers löschen ihn. Anderer Ort über `SLOUCHCAT_LIVE_PAUSE_DIR`; als RAM das auskommentierte tmpfs `/run/slouchcat/live-pause` aus `compose.yaml`, übernommen in `compose.override.yaml` (siehe «Pause-Speicher von Fernsehen») |
 | `/run/slouchcat-multicast` | `./multicast` | Nur mit `compose.multicast.yaml`: der Unix-Socket des Multicast-Begleiters (`multicast.sock`), bei Server und Begleiter eingehängt; Eigentümer `PUID:PGID` |
