@@ -1,8 +1,12 @@
 // Package recording is the service of the TV recordings (concept 32, ADR 0062) and the one owner of
 // their tables (store/recordingq, depguard rule "recordingq"). Package 2 builds the storage: the
 // recording folder with its check, marker and state, the default quota and the quota per account,
-// and the folder key of an account. The planner, the writer and the recordings themselves come
-// with the later packages.
+// and the folder key of an account. Package 3b part 1 builds the recordings: single and instant
+// recordings with the rights and the visibility of section 9 (recordings.go), the quota and the
+// admission (quota.go) and the planner with its states (planner.go). The planner records nothing
+// itself: an Engine holds the reception and writes, and package 4b supplies it; until then the
+// server does not start the planner. Series rules, the writer, deleting, the metadata and the
+// playback come with the later packages.
 //
 // The folder is a configured root of SLOUCHCAT_BROWSE_ROOTS plus a relative path (setting
 // recording.root as JSON), the store id of its marker is the setting recording.store, the default
@@ -59,6 +63,27 @@ type Service struct {
 	// mu serialises the changes of the folder: the check, the marker and the setting belong
 	// together.
 	mu sync.Mutex
+
+	// live is the TV service as the recordings need it (UseLive); nil until it is set.
+	live Live
+	// space reads the free bytes of the file system of the folder before a begin (recstore.Space;
+	// tests replace it).
+	space func(recstore.Folder, recstore.Env) (free, total int64, err error)
+
+	// The planner (planner.go). wake is its signal. begin serialises the rounds of the planner and
+	// every begin, so a recording never begins twice (K32-T-24). pmu guards the fields below it:
+	// the engine and the context of the planner (nil while it does not run), the table of the runs
+	// and closing, which is set when the planner stops.
+	wake     chan struct{}
+	begin    sync.Mutex
+	watchers sync.WaitGroup
+	pmu      sync.Mutex
+	engine   Engine
+	planCtx  context.Context
+	cancel   context.CancelFunc
+	done     chan struct{}
+	runs     map[int64]*activeRun
+	closing  bool
 }
 
 // Option configures a Service.
@@ -92,7 +117,8 @@ func WithNow(now func() time.Time) Option { return func(s *Service) { s.now = no
 
 // New returns the service.
 func New(db *store.DB, log *slog.Logger, opts ...Option) *Service {
-	s := &Service{db: db, log: log, now: time.Now}
+	s := &Service{db: db, log: log, now: time.Now, space: recstore.Space, wake: make(chan struct{}, 1),
+		runs: map[int64]*activeRun{}}
 	for _, o := range opts {
 		o(s)
 	}
@@ -113,8 +139,13 @@ type settings struct {
 }
 
 func (s *Service) settings(ctx context.Context) (settings, error) {
+	return readSettings(ctx, recordingq.New(s.db.Read))
+}
+
+// readSettings reads the stored values through q, which may be a transaction (the admission).
+func readSettings(ctx context.Context, q *recordingq.Queries) (settings, error) {
 	out := settings{quota: QuotaDefaultGb}
-	rows, err := recordingq.New(s.db.Read).ListRecordingSettings(ctx)
+	rows, err := q.ListRecordingSettings(ctx)
 	if err != nil {
 		return out, fmt.Errorf("recording: settings: %w", err)
 	}
@@ -158,7 +189,8 @@ func (s *Service) env(ctx context.Context, storeID string) (recstore.Env, error)
 
 // Settings answers getLiveRecordingSettings: the folder with its state, the result of every check
 // and the warnings, the space of its file system and the default quota. The checks run on every
-// call and write nothing.
+// call and write nothing. UsedBytes is what the recordings of every account use in the store set
+// now.
 func (s *Service) Settings(ctx context.Context) (model.RecordingSettings, error) {
 	st, err := s.settings(ctx)
 	if err != nil {
@@ -166,6 +198,13 @@ func (s *Service) Settings(ctx context.Context) (model.RecordingSettings, error)
 	}
 	out := model.RecordingSettings{State: string(recstore.StateUnset), Checks: []model.RecordingCheck{}, Warnings: []string{},
 		FreeBytes: -1, TotalBytes: -1, QuotaDefaultGb: st.quota}
+	usage, err := recordingq.New(s.db.Read).ListRecordingUsage(ctx, sql.NullString{String: st.store, Valid: st.store != ""})
+	if err != nil {
+		return model.RecordingSettings{}, fmt.Errorf("recording: usage: %w", err)
+	}
+	for _, u := range usage {
+		out.UsedBytes += u.Used
+	}
 	if !st.folder.IsSet() {
 		return out, nil
 	}
@@ -201,8 +240,10 @@ func (s *Service) Settings(ctx context.Context) (model.RecordingSettings, error)
 // leave it, and it must pass every check of K32-S-01 (section 6.7, as far as it can be decided
 // without recordings): an empty folder gets a new marker with a new store id and the running mode,
 // a folder with the marker of the store set now is taken as it is, any other is refused with a
-// *model.RecordingFolderError; in sandbox mode the folder of this installation's production (the
-// store id of the setting, the mode production) is refused with model.ErrSandbox. Nothing is moved,
+// *model.RecordingFolderError; so is an empty folder while recordings of the running mode were
+// written into a store (section 6.7, takeFolder). In sandbox mode the folder of this
+// installation's production (the store id of the setting, the mode production) is refused with
+// model.ErrSandbox. Nothing is moved,
 // and nothing is stored when a value is refused.
 //
 // The order keeps a failed write from leaving a marker nobody knows: the folder is checked and the
@@ -295,6 +336,17 @@ func (s *Service) takeFolder(ctx context.Context, folder recstore.Folder, curren
 	if !rep.Empty {
 		return current, env, rep, false, nil // the marker of this store and mode (check 5)
 	}
+	// Section 6.7: while recordings of the running mode were written into a store, only a folder
+	// with the marker of that store is taken. An empty folder, also the path set now (a mount that
+	// is missing leaves an empty folder behind), is refused and gets no marker: its new store would
+	// make every recording unreachable.
+	stored, err := recordingq.New(s.db.Read).CountStoredRecordings(ctx, flag(s.sandbox))
+	if err != nil {
+		return "", env, rep, false, fmt.Errorf("recording: stored recordings: %w", err)
+	}
+	if stored > 0 {
+		return "", env, rep, false, &model.RecordingFolderError{Failed: []string{string(recstore.CheckEmptyOrMarked)}}
+	}
 	id, err := recstore.NewKey()
 	if err != nil {
 		return "", env, rep, false, fmt.Errorf("recording: %w", err)
@@ -359,19 +411,40 @@ func (s *Service) storeSettings(ctx context.Context, values map[string]string, m
 	return nil
 }
 
-// Accounts answers listLiveRecordingAccounts: every account with the quota that applies to it.
+// Accounts answers listLiveRecordingAccounts: every account with the quota that applies to it,
+// what it uses of it and how many recordings it has.
 func (s *Service) Accounts(ctx context.Context) ([]model.RecordingAccount, error) {
 	st, err := s.settings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := recordingq.New(s.db.Read).ListRecordingAccounts(ctx)
+	q := recordingq.New(s.db.Read)
+	rows, err := q.ListRecordingAccounts(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("recording: accounts: %w", err)
 	}
+	usage, err := s.usage(ctx, q, st)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]model.RecordingAccount, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, account(r.ID, r.Email, r.RecordingQuotaGb, st.quota))
+		a := account(r.ID, r.Email, r.RecordingQuotaGb, st.quota)
+		a.UsedBytes, a.Recordings = usage[r.ID].Used, int(usage[r.ID].Recordings)
+		out = append(out, a)
+	}
+	return out, nil
+}
+
+// usage returns per account what it uses in the store set now and how many recordings it has.
+func (s *Service) usage(ctx context.Context, q *recordingq.Queries, st settings) (map[int64]recordingq.ListRecordingUsageRow, error) {
+	rows, err := q.ListRecordingUsage(ctx, sql.NullString{String: st.store, Valid: st.store != ""})
+	if err != nil {
+		return nil, fmt.Errorf("recording: usage: %w", err)
+	}
+	out := make(map[int64]recordingq.ListRecordingUsageRow, len(rows))
+	for _, r := range rows {
+		out[r.AccountID] = r
 	}
 	return out, nil
 }
@@ -397,11 +470,18 @@ func (s *Service) SetQuota(ctx context.Context, accountID int64, quotaGb *int) (
 	if err != nil {
 		return model.RecordingAccount{}, err
 	}
-	r, err := recordingq.New(s.db.Read).GetRecordingAccount(ctx, accountID)
+	q := recordingq.New(s.db.Read)
+	r, err := q.GetRecordingAccount(ctx, accountID)
 	if err != nil {
 		return model.RecordingAccount{}, fmt.Errorf("recording: account: %w", err)
 	}
-	return account(r.ID, r.Email, r.RecordingQuotaGb, st.quota), nil
+	usage, err := s.usage(ctx, q, st)
+	if err != nil {
+		return model.RecordingAccount{}, err
+	}
+	a := account(r.ID, r.Email, r.RecordingQuotaGb, st.quota)
+	a.UsedBytes, a.Recordings = usage[r.ID].Used, int(usage[r.ID].Recordings)
+	return a, nil
 }
 
 func account(id int64, email string, own sql.NullInt64, def int) model.RecordingAccount {

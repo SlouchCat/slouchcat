@@ -1,0 +1,195 @@
+-- The TV recordings (concept 32 package 3b part 1, sections 7, 8, 9 and 17.2; package recording only,
+-- store/recordingq). Times are Unix milliseconds in UTC. No query touches items, media_files or
+-- tracks (CLAUDE.md rule 2). The file is plain ASCII: sqlc counts bytes when it rewrites parameters.
+--
+-- Every query a viewer's answer comes from joins visible_recordings with the profile of the session
+-- and carries the account of the session (K32-S-05, K32-S-06, K32-S-09) and the rule "Nur im
+-- Heimnetz" (section 9.5): away from home (away = 1) a recording is hidden when its remembered value
+-- says so or its channel is one of hidden_channels, the channels whose source carries the switch
+-- today (a JSON array). The test in package recording checks that for every such query.
+-- The queries of the planner and of the administration read without a profile; the administration
+-- gets no title (section 9.2, O-13).
+
+-- name: InsertRecording :one
+INSERT INTO recordings (public_id, account_id, profile_id, kind, sandbox_origin, channel_id, channel_name, channel_number,
+                        home_only, programme_start, programme_end, title, subtitle, description, season, episode,
+                        episode_id, series_id, categories, year, air_start, air_end, window_start, window_end,
+                        state, reason, created_at, updated_at)
+VALUES (@public_id, @account_id, @profile_id, @kind, @sandbox_origin, @channel_id, @channel_name, @channel_number,
+        @home_only, @programme_start, @programme_end, @title, @subtitle, @description, @season, @episode,
+        @episode_id, @series_id, @categories, @year, @air_start, @air_end, @window_start, @window_end,
+        @state, @reason, @now, @now)
+RETURNING id;
+
+-- name: GetRecording :one
+-- One recording by its row id, for the planner.
+SELECT * FROM recordings WHERE id = @id;
+
+-- name: FindProgrammeRecording :one
+-- The recording of the account for a programme (channel and programme start) that is planned, waits
+-- or runs (K32-T-30). Only its public id: what a profile gets of it comes through GetVisibleRecording.
+SELECT public_id FROM recordings
+WHERE account_id = @account_id AND channel_id = @channel_id AND programme_start = @programme_start
+  AND state IN ('planned', 'waiting', 'recording');
+
+-- name: FindInstantRecording :one
+-- The instant recording without a programme of the account on the channel that waits or runs
+-- (K32-T-30). Only its public id, as above.
+SELECT public_id FROM recordings
+WHERE account_id = @account_id AND channel_id = @channel_id AND programme_start IS NULL
+  AND state IN ('waiting', 'recording');
+
+-- name: CountPlannedRecordings :one
+-- The planned recordings of an account (the protection limit of K32-S-15).
+SELECT COUNT(*) FROM recordings WHERE account_id = @account_id AND state = 'planned';
+
+-- name: GetVisibleRecording :one
+SELECT sqlc.embed(r) FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
+WHERE r.public_id = @public_id AND r.account_id = @account_id
+  AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))));
+
+-- name: ListVisibleRecordingsAscending :many
+-- The views upcoming (planned, waiting) and running, by the start of the window.
+SELECT sqlc.embed(r) FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
+WHERE r.account_id = @account_id
+  AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
+  AND ((CAST(@view AS TEXT) = 'upcoming' AND r.state IN ('planned', 'waiting'))
+    OR (CAST(@view AS TEXT) = 'running' AND r.state = 'recording'))
+  AND (r.window_start > @after_time OR (r.window_start = @after_time AND r.id > @after_id))
+ORDER BY r.window_start, r.id
+LIMIT @page;
+
+-- name: ListVisibleRecordingsDescending :many
+-- The view library (every end state), the newest broadcast first.
+SELECT sqlc.embed(r) FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
+WHERE r.account_id = @account_id
+  AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND (r.air_start < @before_time OR (r.air_start = @before_time AND r.id < @before_id))
+ORDER BY r.air_start DESC, r.id DESC
+LIMIT @page;
+
+-- name: CountVisibleRecordings :one
+-- How many recordings a view holds for the profile; only what it may see is counted (section 9.3).
+SELECT COUNT(*) FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
+WHERE r.account_id = @account_id
+  AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
+  AND ((CAST(@view AS TEXT) = 'upcoming' AND r.state IN ('planned', 'waiting'))
+    OR (CAST(@view AS TEXT) = 'running' AND r.state = 'recording')
+    OR (CAST(@view AS TEXT) = 'library' AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')));
+
+-- name: ListVisibleRecordingMarks :many
+-- The mark "wird aufgenommen" of the guide: the programmes of the account that are planned, wait or
+-- run, as far as the profile may see their recording (section 9.3).
+SELECT r.channel_id, r.programme_start, r.public_id, r.state FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
+WHERE r.account_id = @account_id
+  AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0
+       AND r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j)))
+  AND r.channel_id IS NOT NULL AND r.programme_start IS NOT NULL
+  AND r.state IN ('planned', 'waiting', 'recording');
+
+-- name: ListActiveRecordings :many
+-- What the planner works on: every recording that is planned, waits or runs, by the start of its
+-- window (waiting ones of one access get their turn in this order, section 5.3).
+SELECT * FROM recordings
+WHERE state IN ('planned', 'waiting', 'recording')
+ORDER BY window_start, id;
+
+-- name: GetRecordingAccountRight :one
+-- The TV right of the account of a recording (K32-T-26, check 2).
+SELECT live_tv FROM accounts WHERE id = @id;
+
+-- name: WaitRecording :execrows
+-- planned or waiting to waiting with its wait reason (K32-T-24: only when exactly one row is hit).
+UPDATE recordings SET state = 'waiting', reason = @reason, updated_at = @now
+WHERE id = @id AND state IN ('planned', 'waiting');
+
+-- name: FailRecording :execrows
+-- planned or waiting to failed with its reason.
+UPDATE recordings SET updated_at = @now, state = 'failed', reason = @reason, ended_at = @now
+WHERE id = @id AND state IN ('planned', 'waiting');
+
+-- name: AdmitRecording :execrows
+-- planned or waiting to recording, the second half of the admission (K32-T-39). The store is the
+-- one the recording is written into.
+UPDATE recordings SET updated_at = @now, state = 'recording', reason = NULL, store_id = @store_id,
+                      started_at = COALESCE(started_at, @now)
+WHERE id = @id AND state IN ('planned', 'waiting');
+
+-- name: FinishRecording :execrows
+-- recording to an end state with what the engine measured (K32-T-21).
+UPDATE recordings SET updated_at = @now, state = @state, reason = @reason, ended_at = @now, bytes = @bytes,
+                      duration_ms = @duration_ms, seams = @seams, missing_ms = @missing_ms,
+                      whole_programme = @whole_programme, rel_path = COALESCE(sqlc.narg('rel_path'), rel_path)
+WHERE id = @id AND state = 'recording';
+
+-- name: CancelForeignRecording :execrows
+-- A recording of the other mode that was copied as running, after its window: cancelled with data
+-- (section 17.2). Only the row changes; the file is never touched.
+UPDATE recordings SET updated_at = @now, state = 'cancelled', reason = 'sandbox', ended_at = @now
+WHERE id = @id AND state = 'recording';
+
+-- name: RemoveRecording :execrows
+-- "Abgebrochen" without data is no recording: its row goes at once (section 7.1). The state is the
+-- one the caller saw, so a row that moved on in between stays.
+DELETE FROM recordings WHERE id = @id AND state = @state AND cancelled_marker = 0;
+
+-- name: GetRecordingUsage :one
+-- What an account uses of its quota (K32-T-37): the bytes of its recordings in the store set now,
+-- running ones included; not those whose file is missing or that are being deleted.
+SELECT CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS used FROM recordings
+WHERE account_id = @account_id AND store_id = @store_id AND file_missing = 0 AND deleting = 0;
+
+-- name: ListRecordingUsage :many
+-- Per account what it uses (as GetRecordingUsage) and how many recordings it has that run or ended
+-- with data.
+SELECT account_id,
+       CAST(COALESCE(SUM(CASE WHEN store_id = @store_id AND file_missing = 0 AND deleting = 0 THEN bytes ELSE 0 END), 0) AS INTEGER) AS used,
+       CAST(COALESCE(SUM(CASE WHEN state IN ('recording', 'completed', 'incomplete', 'cancelled') AND cancelled_marker = 0
+                                   AND deleting = 0 THEN 1 ELSE 0 END), 0) AS INTEGER) AS recordings
+FROM recordings
+GROUP BY account_id;
+
+-- name: CountStoredRecordings :one
+-- The recordings of the running mode that were written into a store (section 6.7): while there is
+-- one, the folder changes only to a folder with the marker of the same store.
+SELECT COUNT(*) FROM recordings WHERE sandbox_origin = @sandbox_origin AND store_id IS NOT NULL;
+
+-- name: ListRunningRecordingActivity :many
+-- The administration's view (section 9.2, O-13): channel, time, state and account, never a title.
+SELECT r.channel_name, r.channel_number, r.account_id, a.email, r.air_start, r.air_end, r.state, r.reason,
+       r.sandbox_origin, r.ended_at
+FROM recordings AS r JOIN accounts AS a ON a.id = r.account_id
+WHERE r.state IN ('waiting', 'recording')
+ORDER BY r.window_start, r.id;
+
+-- name: ListPlannedRecordingActivity :many
+SELECT r.channel_name, r.channel_number, r.account_id, a.email, r.air_start, r.air_end, r.state, r.reason,
+       r.sandbox_origin, r.ended_at
+FROM recordings AS r JOIN accounts AS a ON a.id = r.account_id
+WHERE r.state = 'planned'
+ORDER BY r.window_start, r.id
+LIMIT @page;
+
+-- name: ListRecordingProblemActivity :many
+-- What ended failed or incomplete since the time given, the newest first.
+SELECT r.channel_name, r.channel_number, r.account_id, a.email, r.air_start, r.air_end, r.state, r.reason,
+       r.sandbox_origin, r.ended_at
+FROM recordings AS r JOIN accounts AS a ON a.id = r.account_id
+WHERE r.state IN ('failed', 'incomplete') AND r.ended_at >= @since AND r.deleting = 0
+ORDER BY r.ended_at DESC, r.id DESC
+LIMIT @page;
+
+-- name: CountHomeOnlyRecordings :one
+-- Whether the account has a recording that remembers "Nur im Heimnetz" (1 or 0): only then, or when
+-- a source carries the switch today, the place of a request matters at all.
+SELECT COUNT(*) FROM (SELECT 1 FROM recordings AS r WHERE r.account_id = @account_id AND r.home_only = 1 LIMIT 1);

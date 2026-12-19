@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"strings"
+	"time"
 )
 
 // TV recordings («Aufnahmen»), package 2 of concept 32 (sections 6.1, 6.7 and 8.1): the recording
@@ -47,6 +48,7 @@ type RecordingSettings struct {
 	Warnings       []string
 	FreeBytes      int64 // -1 when unknown
 	TotalBytes     int64 // -1 when unknown
+	UsedBytes      int64 // the bytes of the recordings of every account in the store set now
 	QuotaDefaultGb int
 }
 
@@ -61,10 +63,167 @@ type RecordingSettingsInput struct {
 	QuotaDefaultGb *int
 }
 
-// RecordingAccount is the quota of one account.
+// RecordingAccount is the quota of one account with what it uses of it.
 type RecordingAccount struct {
-	ID      int64
-	Email   string
-	QuotaGb int
-	Custom  bool // an own value; false when the default applies
+	ID         int64
+	Email      string
+	QuotaGb    int
+	Custom     bool  // an own value; false when the default applies
+	UsedBytes  int64 // the bytes of its recordings in the store set now (K32-T-37)
+	Recordings int   // its recordings that run or ended with data
+}
+
+// The recordings themselves, package 3b part 1 of concept 32 (sections 7, 8 and 9): the contract
+// schemas LiveRecording, LiveRecordingList, LiveRecordingStorage and LiveRecordingActivity.
+
+// Errors of the viewer operations of the recordings (section 13.1).
+var (
+	// ErrRecordingNotYours: the profile sees the recording but neither ordered it nor is the
+	// primary profile (403 recording_not_yours, section 9.2).
+	ErrRecordingNotYours = errors.New("recording of another profile")
+	// ErrProgrammeChanged: the programme named is no future programme of the channel any more
+	// (409 programme_changed, section 7.5).
+	ErrProgrammeChanged = errors.New("programme changed")
+	// ErrRecordingQuota: an instant recording while the quota of the account is reached (409
+	// recording_quota_reached, section 8.2).
+	ErrRecordingQuota = errors.New("recording quota reached")
+	// ErrRecordingStorage: no recording folder is set, or an instant recording while the folder is
+	// not ok or the disk is below its reserve (409 recording_storage_unavailable, section 8.3).
+	ErrRecordingStorage = errors.New("recording storage unavailable")
+	// ErrProgrammeTooLong: the window would be longer than twelve hours (422 programme_too_long,
+	// K32-T-54).
+	ErrProgrammeTooLong = errors.New("programme too long")
+)
+
+// The states of a recording (section 7.1).
+const (
+	RecordingPlanned    = "planned"
+	RecordingWaiting    = "waiting"
+	RecordingRunning    = "recording"
+	RecordingCompleted  = "completed"
+	RecordingIncomplete = "incomplete"
+	RecordingFailed     = "failed"
+	RecordingCancelled  = "cancelled"
+)
+
+// The reasons of a waiting recording and of every end state but completed, in the order of
+// section 7.1.
+const (
+	RecordingStoppedByUser      = "stopped_by_user"
+	RecordingSandbox            = "sandbox"
+	RecordingNoRight            = "no_right"
+	RecordingChannelGone        = "channel_gone"
+	RecordingSourceRefused      = "source_refused"
+	RecordingDiskFull           = "disk_full"
+	RecordingWriteError         = "write_error"
+	RecordingStorageUnavailable = "storage_unavailable"
+	RecordingQuota              = "quota"
+	RecordingNoSlot             = "no_slot"
+	RecordingMissed             = "missed"
+	RecordingSourceFailed       = "source_failed"
+	RecordingGap                = "gap"
+	RecordingLateStart          = "late_start"
+)
+
+// The kinds of a recording.
+const (
+	RecordingSingle  = "single"
+	RecordingInstant = "instant"
+	RecordingSeries  = "series"
+)
+
+// The views of listLiveRecordings.
+const (
+	RecordingsUpcoming = "upcoming"
+	RecordingsRunning  = "running"
+	RecordingsLibrary  = "library"
+)
+
+// The levels of the quota (section 8.4).
+const (
+	RecordingLevelOK      = "ok"
+	RecordingLevelNear    = "near"
+	RecordingLevelReached = "reached"
+)
+
+// Recording is one recording as a profile sees it (contract LiveRecording).
+type Recording struct {
+	ID            string // the public id, never the row id
+	Kind          string
+	State         string
+	Reason        string // "" = none
+	ChannelID     int64  // 0 when the channel is gone
+	ChannelName   string
+	ChannelNumber int                 // 0 = none
+	Programme     *RecordingProgramme // nil for an instant recording of a channel without a programme
+	Start, End    time.Time           // the broadcast time the missing time is measured against
+	WindowStart   time.Time
+	WindowEnd     time.Time
+	StartedAt     time.Time // zero until it begins
+	EndedAt       time.Time // zero until it ends
+	SizeBytes     int64
+	MissingMs     int64
+	Seams         int
+	NotRunHere    bool // ordered in the other mode: this server never begins or resumes it (section 17.2)
+	CanEdit       bool // the profile may cancel or stop it (section 9.2)
+}
+
+// RecordingProgramme is the recording's own copy of its programme (K32-T-27).
+type RecordingProgramme struct {
+	Start, End                   time.Time
+	Title, Subtitle, Description string
+	Season, Episode              int // 0 = unknown
+}
+
+// RecordingInput is createLiveRecording: a programme of the guide by its start, or an instant
+// recording, with Minutes only for a channel without a running programme.
+type RecordingInput struct {
+	ChannelID      int64
+	ProgrammeStart *time.Time
+	Instant        bool
+	Minutes        *int
+}
+
+// RecordingList is one page of listLiveRecordings; Total counts what the profile may see in the view.
+type RecordingList struct {
+	Items      []Recording
+	NextCursor string
+	Total      int
+}
+
+// RecordingStorage answers getLiveRecordingStorage: a sum over the account that names no recording.
+type RecordingStorage struct {
+	UsedBytes      int64
+	QuotaBytes     int64
+	AvailableBytes int64
+	Level          string // ok, near, reached
+	State          string // the state of the recording folder
+}
+
+// RecordingMark is the mark of the guide on a programme that is planned, waits or runs.
+type RecordingMark struct {
+	ChannelID      int64
+	ProgrammeStart time.Time
+	ID             string
+	State          string
+}
+
+// RecordingActivity answers getLiveRecordingActivity: what runs and waits, the next planned
+// recordings and what failed or stayed incomplete lately. Never a title (section 9.2, O-13).
+type RecordingActivity struct {
+	Active   []RecordingActivityEntry
+	Planned  []RecordingActivityEntry
+	Problems []RecordingActivityEntry
+}
+
+// RecordingActivityEntry is one recording as the administration sees it.
+type RecordingActivityEntry struct {
+	ChannelName   string
+	ChannelNumber int
+	AccountID     int64
+	Email         string
+	Start, End    time.Time
+	State, Reason string
+	NotRunHere    bool
+	EndedAt       time.Time // zero while it has not ended
 }
