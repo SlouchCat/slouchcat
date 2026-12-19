@@ -175,11 +175,25 @@ func tapRefusal(err error) string {
 	return model.RecordingNoSlot
 }
 
-// Begin opens the tap of the recording (K32-T-26, check 4) and writes nothing.
+// Begin checks the folder of the store of the job and the reserve, then opens the tap of the
+// recording (K32-T-26, check 4); nothing is created in the folder yet. Without the folder or the
+// reserve no connection to the provider is opened.
 func (w *Writer) Begin(ctx context.Context, job Job) (Run, string) {
 	if !recstore.ValidKey(job.RecordingID) {
 		return nil, model.RecordingStorageUnavailable
 	}
+	st, err := w.svc.storage(ctx)
+	if err != nil || st.settings.store != job.StoreID {
+		return nil, model.RecordingStorageUnavailable
+	}
+	if reason := st.blocks(); reason != "" {
+		return nil, reason
+	}
+	return w.begin(ctx, job)
+}
+
+// begin opens the tap of the recording and makes its run.
+func (w *Writer) begin(ctx context.Context, job Job) (Run, string) {
 	tap, err := w.taps.OpenTap(ctx, job.ChannelID)
 	if err != nil {
 		return nil, tapRefusal(err)

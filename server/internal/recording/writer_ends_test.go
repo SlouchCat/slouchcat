@@ -514,8 +514,17 @@ func TestSandboxRecordingWriterKeepsOutOfProduction(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		run, reason := w.Begin(e.ctx, Job{RecordingID: newKey(t), AccountID: e.owner, ChannelID: chOne, StoreID: prod.Store,
-			AirStart: time.Now(), AirEnd: time.Now().Add(time.Hour)})
+		job := Job{RecordingID: newKey(t), AccountID: e.owner, ChannelID: chOne, StoreID: prod.Store,
+			AirStart: time.Now(), AirEnd: time.Now().Add(time.Hour)}
+		// Begin refuses before the tap: the folder is readonly in sandbox mode.
+		if run, reason := w.Begin(e.ctx, job); run != nil || reason != model.RecordingStorageUnavailable {
+			t.Fatalf("begin: %v, %s; want no run and storage_unavailable", run, reason)
+		}
+		if tries, _, _ := taps.counts(); tries != 0 {
+			t.Fatal("the tap was opened for a folder that is not usable")
+		}
+		// And a run that got past it never opens the files of a recording there.
+		run, reason := w.begin(e.ctx, job)
 		if run == nil {
 			t.Fatalf("begin: %s", reason)
 		}
@@ -540,5 +549,60 @@ func TestSandboxRecordingWriterKeepsOutOfProduction(t *testing.T) {
 		if after, _ := os.ReadFile(filepath.Join(tv, recstore.MarkerName)); !bytes.Equal(marker, after) {
 			t.Fatal("the marker of production changed")
 		}
+	})
+}
+
+// K-1: after a restart the recording folder is not there yet (a share not mounted): the recording
+// keeps the state «Läuft», no tap is opened, and it is resumed with a seam once the folder is back
+// (K32-T-25). The begin of a new recording does not open a tap without the folder either.
+func TestWriterResumeWaitsForTheFolder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newWriterEnv(t, false)
+		e.start()
+		p := e.programme(chOne, "Tatort", time.Now().Add(10*time.Minute), 10*time.Minute)
+		id := e.order(pPrimary, chOne, p)
+		time.Sleep(13 * time.Minute)
+		synctest.Wait()
+		tv := filepath.Join(e.media, "tv")
+		e.restart(time.Minute, func() {
+			if err := os.Rename(tv, tv+"-away"); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(tv, 0o700); err != nil {
+				t.Fatal(err)
+			}
+		})
+		tries, _, _ := e.taps.counts()
+		time.Sleep(2 * time.Minute)
+		synctest.Wait()
+		if r := e.row(id); r.state != model.RecordingRunning || r.ended != 0 {
+			t.Fatalf("without the folder: %+v", r)
+		}
+		if n, _, open := e.taps.counts(); n != tries || open != 0 {
+			t.Fatalf("%d attempts, %d taps open without the folder; want %d and 0", n, open, tries)
+		}
+		if entries, _ := os.ReadDir(tv); len(entries) != 0 {
+			t.Fatalf("written into the empty mount point: %v", entries)
+		}
+		if err := os.Remove(tv); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(tv+"-away", tv); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(retryInterval + time.Second)
+		synctest.Wait()
+		if _, _, open := e.taps.counts(); open != 1 {
+			t.Fatal("not resumed once the folder was back")
+		}
+		time.Sleep(10 * time.Minute)
+		synctest.Wait()
+		r := e.row(id)
+		if r.state != model.RecordingIncomplete || r.reason != model.RecordingGap || r.seams != 1 ||
+			r.missing < (3*time.Minute).Milliseconds() || r.missing > (3*time.Minute+20*time.Second).Milliseconds() {
+			t.Fatalf("row %+v", r)
+		}
+		data, entries := e.files(id)
+		checkEntries(t, data, entries)
 	})
 }

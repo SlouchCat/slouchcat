@@ -324,7 +324,7 @@ func (s *Service) advance(ctx context.Context, id int64, now time.Time, c *round
 			s.conclude(ctx, id, engine.Settle(ctx, s.job(row, row.StoreID.String, true)), false, true)
 			return 0
 		}
-		return s.resume(ctx, row, now)
+		return s.resume(ctx, row, now, c)
 	}
 	return 0
 }
@@ -417,7 +417,7 @@ func (s *Service) attempt(ctx context.Context, row recordingq.Recording, now tim
 // Without a slot or a folder it keeps the state recording, like a recording whose reception is
 // disturbed (O-8, K32-T-53): the planner tries again at every round, at the signal «Platz
 // verfügbar» and every 10 s, and at the end of the window advance settles it after K32-T-21.
-func (s *Service) resume(ctx context.Context, row recordingq.Recording, now time.Time) time.Duration {
+func (s *Service) resume(ctx context.Context, row recordingq.Recording, now time.Time, c *roundCache) time.Duration {
 	engine, planCtx := s.planner()
 	if engine == nil {
 		return 0
@@ -443,13 +443,24 @@ func (s *Service) resume(ctx context.Context, row recordingq.Recording, now time
 		settle(model.RecordingChannelGone)
 		return 0
 	}
+	// The folder of its store before the reception (a share not mounted yet after a restart of the
+	// host): without it the recording keeps its state and no connection is opened.
+	retry := min(retryInterval, until(now, ms(row.WindowEnd)))
+	st, err := c.storage(ctx, s)
+	if err != nil {
+		s.warn(ctx, "storage not checked", row.ID, err)
+		return retry
+	}
+	if st.blocks() != "" || st.settings.store != row.StoreID.String {
+		return retry
+	}
 	ar, reason := s.open(planCtx, engine, row.ID, job)
 	if ar == nil {
 		if reason == model.RecordingChannelGone || reason == model.RecordingSourceRefused {
 			settle(reason)
 			return 0
 		}
-		return min(retryInterval, until(now, ms(row.WindowEnd))) // it keeps its state and tries again
+		return retry // it keeps its state and tries again
 	}
 	ar.run.Write()
 	s.watchers.Go(func() { s.watch(row.ID, ar) })
