@@ -350,6 +350,8 @@ type writerEnv struct {
 	*planEnv
 	taps *fakeTaps
 	w    *Writer
+	// trap is set as the trap of the writer of the next restart.
+	trap func(string)
 }
 
 func newWriterEnv(t *testing.T, sandbox bool) *writerEnv {
@@ -381,6 +383,7 @@ func (e *writerEnv) restart(d time.Duration, between func()) {
 	svc.UseLive(e.live)
 	e.svc = svc
 	e.w = newWriter(svc, e.taps)
+	e.w.trap = e.trap
 	e.start()
 }
 

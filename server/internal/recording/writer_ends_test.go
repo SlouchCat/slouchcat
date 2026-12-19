@@ -232,6 +232,12 @@ func TestWriterResumeAfterRestart(t *testing.T) {
 				if seam == nil || seam.offset < int64(len(before)) || seam.gap < 2*time.Minute {
 					t.Fatalf("the seam of the restart: %+v", seam)
 				}
+				// H-2: the recording time after the restart is greater than every time before.
+				for i := range entries {
+					if entries[i].seam && i > 0 && entries[i].time <= entries[i-1].time {
+						t.Fatalf("the first entry after the restart has the time %v, the one before %v", entries[i].time, entries[i-1].time)
+					}
+				}
 				if names := e.recordingFolders(); len(names) != 1 {
 					t.Fatalf("recording folders %v, want one", names)
 				}
@@ -548,6 +554,14 @@ func TestSandboxRecordingWriterKeepsOutOfProduction(t *testing.T) {
 		}
 		if after, _ := os.ReadFile(filepath.Join(tv, recstore.MarkerName)); !bytes.Equal(marker, after) {
 			t.Fatal("the marker of production changed")
+		}
+		// Settle reads what is on disk without creating anything there (H-5).
+		if res := w.Settle(e.ctx, job); res.Reason != model.RecordingStorageUnavailable || res.Data {
+			t.Fatalf("settle: %+v", res)
+		}
+		entries, err = os.ReadDir(tv)
+		if err != nil || len(entries) != 1 || entries[0].Name() != recstore.MarkerName {
+			t.Fatalf("entries of the folder of production after Settle %v, %v; want only the marker", entries, err)
 		}
 	})
 }

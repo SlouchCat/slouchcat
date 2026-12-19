@@ -9,6 +9,7 @@ import (
 	"path"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -47,6 +48,9 @@ const (
 	// stopGrace is how long a stopped run waits for its writer to close the file and the index;
 	// then it ends anyway (K32-T-10: a hanging disk never delays the end).
 	stopGrace = 5 * time.Second
+	// dbWait bounds every call of the database of a run, so its end never waits for a database
+	// that does not answer.
+	dbWait = 2 * time.Second
 )
 
 // Seams of the writer beside the seams of the tap (live.TapSeam).
@@ -100,9 +104,19 @@ type Writer struct {
 	grace time.Duration // stopGrace
 	// wrap, when set, wraps the files of every run (tests: a full, failing or hanging disk).
 	wrap func(sink) sink
+	// trap, when set (tests), runs at the named places: "disk" before a read of the folder of a
+	// recording, "finish" before the end of a run is computed, "hint" at a hint «Platz verfügbar»,
+	// "summary" before the summary is stored.
+	trap func(where string)
 
 	hmu  sync.Mutex
 	hint chan struct{} // closed at the next hint «Platz verfügbar»
+}
+
+func (w *Writer) at(where string) {
+	if w.trap != nil {
+		w.trap(where)
+	}
 }
 
 func newWriter(s *Service, taps Taps) *Writer {
@@ -129,9 +143,17 @@ func (s *Service) startWith(w *Writer) {
 	}
 	s.pmu.Unlock()
 	go func() {
+		// A panic here would end the server (K32-T-10): the hints end, the planner's own round
+		// and the retry of every run go on.
+		defer func() {
+			if p := recover(); p != nil {
+				s.log.Error("recording writer crashed", "in", "hint", "panic", fmt.Sprintf("%T", p))
+			}
+		}()
 		for {
 			select {
 			case <-hint:
+				w.at("hint")
 				w.notify()
 				s.SlotAvailable()
 			case <-quit:
@@ -199,30 +221,90 @@ func (w *Writer) begin(ctx context.Context, job Job) (Run, string) {
 		return nil, tapRefusal(err)
 	}
 	rctx, cancel := context.WithCancel(context.Background())
-	return &run{w: w, job: job, tap: tap, ctx: rctx, cancel: cancel, stop: make(chan struct{}), done: make(chan struct{}),
-		readerDone: make(chan struct{}), writerDone: make(chan struct{})}, ""
+	return &run{w: w, job: job, tap: tap, tapAt: w.svc.now(), ctx: rctx, cancel: cancel, stop: make(chan struct{}),
+		done: make(chan struct{}), readerDone: make(chan struct{}), writerDone: make(chan struct{}),
+		report: make(chan struct{}, 1), reportQuit: make(chan struct{}), reportDone: make(chan struct{})}, ""
 }
 
 // Settle reports what is on disk of a recording without a run; it takes no tap and writes nothing
-// into the recording. Without its folder it reports the summary of the database with the reason
-// storage_unavailable.
+// into the recording (the account folder may be created, see onDisk). Without its folder, or when
+// the disk does not answer within stopGrace, it reports the summary of the database with the
+// reason storage_unavailable.
 func (w *Writer) Settle(ctx context.Context, job Job) Result {
 	a, row, rowOK := w.air(ctx, job)
-	t, rel, err := w.onDisk(ctx, job)
+	t, rel, err := w.onDiskWithin(job, w.grace)
 	if err != nil {
-		w.svc.log.WarnContext(ctx, "recording writer: the recording was not read", "recording", job.id, "err", err)
-		res := Result{Reason: model.RecordingStorageUnavailable}
-		if rowOK {
-			res.Data, res.Bytes, res.Seams = row.Bytes > 0, row.Bytes, int(row.Seams)
-			res.Duration = time.Duration(row.DurationMs) * time.Millisecond
-			res.Missing = time.Duration(row.MissingMs)*time.Millisecond + max(a.end.Sub(ms(row.UpdatedAt)), 0)
-			res.RelPath = row.RelPath.String
-		}
-		return res
+		w.svc.log.WarnContext(ctx, "recording writer: the recording was not read", "recording", job.id, "err", errClass(err))
+		return fromRow(a, row, rowOK)
 	}
 	res := t.result(a, true)
 	res.RelPath = rel
 	return res
+}
+
+// fromRow is the Result from the summary in the row, for a recording whose disk cannot be read:
+// the time since the last summary counts as missing.
+func fromRow(a airTimes, row recordingq.Recording, rowOK bool) Result {
+	res := Result{Reason: model.RecordingStorageUnavailable}
+	if rowOK {
+		res.Data, res.Bytes, res.Seams = row.Bytes > 0, row.Bytes, int(row.Seams)
+		res.Duration = time.Duration(row.DurationMs) * time.Millisecond
+		res.Missing = time.Duration(row.MissingMs)*time.Millisecond + max(a.end.Sub(ms(row.UpdatedAt)), 0)
+		res.RelPath = row.RelPath.String
+	}
+	return res
+}
+
+// errClass names the class of an error for the log: the errno of the system, never the error
+// text, which carries the path with the account key and the key of the recording.
+func errClass(err error) string {
+	var errno syscall.Errno
+	switch {
+	case errors.As(err, &errno):
+		return errno.Error()
+	case errors.Is(err, recstore.ErrNotUsable):
+		return "not usable"
+	case errors.Is(err, errDiskTimeout):
+		return "no answer"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "timeout"
+	}
+	return "error"
+}
+
+// errDiskTimeout: the disk did not answer within its time.
+var errDiskTimeout = errors.New("recording writer: the disk did not answer")
+
+// onDiskWithin is onDisk within d: a disk that does not answer is errDiskTimeout, and the read is
+// left behind (its goroutine ends when the disk answers).
+func (w *Writer) onDiskWithin(job Job, d time.Duration) (tally, string, error) {
+	type answer struct {
+		t   tally
+		rel string
+		err error
+	}
+	c := make(chan answer, 1)
+	go func() {
+		var a answer
+		defer func() {
+			if p := recover(); p != nil {
+				w.svc.log.Error("recording writer crashed", "recording", job.id, "in", "disk", "panic", fmt.Sprintf("%T", p))
+				a = answer{err: errors.New("recording writer: the read of the disk crashed")}
+			}
+			c <- a
+		}()
+		ctx, cancel := context.WithTimeout(context.Background(), d)
+		defer cancel()
+		a.t, a.rel, a.err = w.onDisk(ctx, job)
+	}()
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case a := <-c:
+		return a.t, a.rel, a.err
+	case <-t.C:
+		return tally{}, "", errDiskTimeout
+	}
 }
 
 // air is the broadcast time of the recording as its row says now: the follow of section 7.4 may
@@ -260,12 +342,15 @@ func (w *Writer) place(ctx context.Context, job Job) (recstore.Folder, recstore.
 	return st.folder, env, key, nil
 }
 
-// onDisk reads the index and the file of a recording; nothing on disk is no error.
+// onDisk reads the index and the file of a recording; nothing on disk is no error. It writes nothing
+// into the recording; OpenAccount creates the account folder when it is missing, only behind the
+// marker check (so never in a folder of the other mode).
 func (w *Writer) onDisk(ctx context.Context, job Job) (tally, string, error) {
 	folder, env, key, err := w.place(ctx, job)
 	if err != nil {
 		return tally{}, "", err
 	}
+	w.at("disk")
 	acct, err := recstore.OpenAccount(folder, env, key)
 	if err != nil {
 		return tally{}, "", err
@@ -283,7 +368,8 @@ func (w *Writer) onDisk(ctx context.Context, job Job) (tally, string, error) {
 
 // progress stores the summary of a running recording (K32-T-15); a row that no longer runs is left.
 func (w *Writer) progress(job Job, res Result) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	w.at("summary")
+	ctx, cancel := context.WithTimeout(context.Background(), dbWait)
 	defer cancel()
 	if _, err := recordingq.New(w.svc.db.Write).UpdateRecordingProgress(ctx, recordingq.UpdateRecordingProgressParams{
 		ID: job.id, Now: w.svc.now().UnixMilli(), Bytes: max(res.Bytes, 0), DurationMs: max(res.Duration.Milliseconds(), 0),
@@ -312,15 +398,21 @@ type gapAt struct {
 type tally struct {
 	entries     int
 	first, last time.Time
-	gaps        []gapAt
-	seams       int
-	duration    time.Duration
-	bytes       int64
+	// excuse is the way from the first open of the tap to the first entry point: the gap of the
+	// first entry (K32-T-20). Only an instant recording is measured with it.
+	excuse   time.Duration
+	gaps     []gapAt
+	seams    int
+	duration time.Duration
+	bytes    int64
 }
 
 func (t *tally) add(e recstore.IndexEntry) {
 	if t.entries == 0 {
 		t.first = e.Received
+		if !e.Seam {
+			t.excuse = e.Gap
+		}
 	}
 	t.entries++
 	if e.Seam {
@@ -388,8 +480,10 @@ func (t tally) missing(begin, end time.Time, ended bool) (missing, late time.Dur
 	return missing, late
 }
 
-// result is the Result of the tally against the broadcast time a. An instant recording is measured
-// from its first entry point (K32-T-20, A-10); «ganze Sendung» from the start of the programme.
+// result is the Result of the tally against the broadcast time a. An instant recording is excused
+// only the way from the first open of its tap to its first entry point (K32-T-20, A-10): the time
+// it waited for a slot before counts as missing (late_start); «ganze Sendung» from the start of
+// the programme.
 func (t tally) result(a airTimes, ended bool) Result {
 	res := Result{Data: t.entries > 0, Bytes: t.bytes, Duration: t.duration, Seams: t.seams}
 	if !res.Data {
@@ -401,7 +495,7 @@ func (t tally) result(a airTimes, ended bool) Result {
 	}
 	begin := a.start
 	if a.instant {
-		begin = maxTime(a.start, t.first)
+		begin = maxTime(a.start, minTime(t.first, a.start.Add(t.excuse)))
 	}
 	res.Missing, res.Late = t.missing(begin, a.end, ended)
 	if ended && !a.programme.IsZero() {
@@ -538,6 +632,16 @@ type run struct {
 	readerDone, writerDone chan struct{}
 	sp                     *spool
 
+	// tapAt is when Begin opened the first tap (the excuse of an instant recording).
+	tapAt time.Time
+	// abandoned is set when the run ended without its writer (it hung): from then on the writer
+	// writes nothing, it only closes (section 6.5: the state alone says whether it is finished).
+	abandoned atomic.Bool
+	// report wakes the goroutine of the summary (H-6): the writer never waits for the database.
+	report                 chan struct{}
+	reportQuit, reportDone chan struct{}
+	doneOnce               sync.Once
+
 	mu      sync.Mutex
 	tap     TapReader // nil once closed
 	started bool
@@ -566,8 +670,39 @@ func (r *run) Write() {
 	r.mu.Unlock()
 	go r.read()
 	go r.write()
+	go r.reports()
 	go r.finish()
 }
+
+// reports stores the summary of the run whenever the writer asks for it (signal), the newest state
+// wins; it ends with reportQuit.
+func (r *run) reports() {
+	defer close(r.reportDone)
+	defer func() {
+		if p := recover(); p != nil {
+			r.w.svc.log.Error("recording writer crashed", "recording", r.job.id, "in", "summary", "panic", fmt.Sprintf("%T", p))
+		}
+	}()
+	for {
+		select {
+		case <-r.report:
+			r.w.progress(r.job, r.snapshot(false))
+		case <-r.reportQuit:
+			return
+		}
+	}
+}
+
+// signal asks for the summary without waiting.
+func (r *run) signal() {
+	select {
+	case r.report <- struct{}{}:
+	default:
+	}
+}
+
+// closeDone closes done once.
+func (r *run) closeDone() { r.doneOnce.Do(func() { close(r.done) }) }
 
 // Stop closes the tap at once (its slot is free) and lets the writer close the file and the index;
 // Done follows within stopGrace also when the writer hangs.
@@ -580,7 +715,7 @@ func (r *run) Stop() {
 		started := r.started
 		r.mu.Unlock()
 		if !started {
-			close(r.done) // never written: no file, nothing to wait for
+			r.closeDone() // never written: no file, nothing to wait for
 		}
 	})
 }
@@ -639,7 +774,8 @@ func (r *run) halt() {
 
 // crash catches a panic of the reader or the writer: it ends this recording only (K32-T-10).
 func (r *run) crash(where string, p any) {
-	r.w.svc.log.Error("recording writer crashed", "recording", r.job.id, "in", where, "panic", fmt.Sprint(p))
+	// The type of the value only: a panic value may carry a path or other data of the recording.
+	r.w.svc.log.Error("recording writer crashed", "recording", r.job.id, "in", where, "panic", fmt.Sprintf("%T", p))
 	r.end(model.RecordingWriteError)
 	r.halt()
 }
@@ -720,7 +856,10 @@ func (r *run) afterEnd(reason live.TapReason) (time.Duration, bool) {
 		// running, and the run ends with Stop (K32-T-25).
 		r.closeTap()
 		r.sp.close()
-		<-r.stop
+		select {
+		case <-r.stop:
+		case <-r.ctx.Done(): // the writer failed
+		}
 		return 0, false
 	case live.TapChannelGone:
 		r.end(model.RecordingChannelGone)
@@ -755,7 +894,13 @@ func (r *run) reopen(first time.Duration) TapReader {
 			case <-r.stop:
 				t.Stop()
 				return nil
+			case <-r.ctx.Done(): // the writer failed: no new connection (K32-T-53)
+				t.Stop()
+				return nil
 			}
+		}
+		if r.ctx.Err() != nil {
+			return nil
 		}
 		tap, err := r.w.taps.OpenTap(r.ctx, r.job.ChannelID)
 		if err == nil {
@@ -821,6 +966,9 @@ func (r *run) write() {
 		if ok {
 			err := fw.put(seg, data)
 			r.sp.release(seg)
+			if errors.Is(err, errAbandoned) {
+				return
+			}
 			if err != nil {
 				fw.fail(err)
 				return
@@ -830,6 +978,9 @@ func (r *run) write() {
 		}
 		if now := r.w.svc.now(); fw.f != nil && now.Sub(lastSync) >= syncEvery {
 			lastSync = now
+			if r.abandoned.Load() {
+				return
+			}
 			if err := fw.f.Sync(); err != nil {
 				fw.fail(failed(err))
 				return
@@ -840,7 +991,7 @@ func (r *run) write() {
 					fw.fail(err)
 					return
 				}
-				r.w.progress(r.job, r.snapshot(false))
+				r.signal()
 			}
 		}
 		if !ok {
@@ -850,12 +1001,15 @@ func (r *run) write() {
 			}
 		}
 	}
-	if fw.f != nil {
+	if fw.f != nil && !r.abandoned.Load() {
 		if err := fw.f.Sync(); err != nil {
 			fw.fail(failed(err))
 		}
 	}
 }
+
+// errAbandoned: the run ended without the writer, which writes nothing more.
+var errAbandoned = errors.New("recording writer: the run was abandoned")
 
 // fail ends the run with the reason of err and stops the reading.
 func (fw *fileWriter) fail(err error) {
@@ -864,11 +1018,9 @@ func (fw *fileWriter) fail(err error) {
 	if errors.As(err, &ee) {
 		reason = ee.reason
 	}
-	attrs := []any{"recording", fw.r.job.id, "reason", reason}
-	if reason != model.RecordingStorageUnavailable {
-		attrs = append(attrs, "err", err) // a write error names the file of the recording, not the folder
-	}
-	fw.r.w.svc.log.Warn("recording writer: the recording ends", attrs...)
+	// Only the class of the error: its text names the files with the account key and the key of
+	// the recording.
+	fw.r.w.svc.log.Warn("recording writer: the recording ends", "recording", fw.r.job.id, "reason", reason, "err", errClass(err))
 	fw.r.end(reason)
 	fw.r.halt()
 }
@@ -876,7 +1028,7 @@ func (fw *fileWriter) fail(err error) {
 func (fw *fileWriter) close() {
 	if fw.f != nil {
 		if err := fw.f.Close(); err != nil {
-			fw.r.w.svc.log.Warn("recording writer: the files were not closed", "recording", fw.r.job.id, "err", err)
+			fw.r.w.svc.log.Warn("recording writer: the files were not closed", "recording", fw.r.job.id, "err", errClass(err))
 		}
 	}
 }
@@ -911,20 +1063,40 @@ func (fw *fileWriter) open() error {
 	t := tallyOf(entries, rec.Size())
 	if len(entries) > 0 || rec.Size() > 0 {
 		// The server stopped in between: the next entry point follows a seam whose gap runs from the
-		// last entry point on disk (K32-T-25).
+		// last entry point on disk (K32-T-25). The data after that entry point holds recording time
+		// the index does not name; the new section begins after it, so its times are greater than
+		// every time before (estimated from the bytes, at least a millisecond).
 		fw.restart = true
 		fw.prev.recv = t.last
+		t.duration += tailTime(entries, rec.Size())
 		fw.lastTime = t.duration
 	}
 	r.mu.Lock()
 	r.t, r.rel, r.opened = t, path.Join(recstore.AccountsDir, key, r.job.RecordingID), true
 	r.mu.Unlock()
-	r.w.progress(r.job, r.snapshot(false))
+	r.signal()
 	return nil
 }
 
+// tailTime estimates the recording time of the bytes after the last entry point from the bytes per
+// recording time of the entries before; at least a millisecond.
+func tailTime(entries []recstore.IndexEntry, size int64) time.Duration {
+	n := len(entries)
+	if n < 2 {
+		return time.Millisecond
+	}
+	first, last := entries[0], entries[n-1]
+	if last.Offset <= first.Offset || last.Time <= first.Time || size <= last.Offset {
+		return time.Millisecond
+	}
+	d := float64(last.Time-first.Time) * float64(size-last.Offset) / float64(last.Offset-first.Offset)
+	return max(time.Duration(d), time.Millisecond)
+}
+
 // gapBefore is the gap of the seam before seg (K32-T-16): within one generation the stream time the
-// seam skipped, else the time in which nothing arrived.
+// seam skipped, else the time in which nothing arrived. Both are a little too large (H-1): the
+// stream time of a run is that of its ring block, not of its data end, and the arrival of a run
+// lags its data by the distance between two reads (a few 100 ms at most).
 func (fw *fileWriter) gapBefore(seg segment) time.Duration {
 	if fw.prev.valid && fw.prev.gen == seg.gen && (seg.seam == string(live.TapSeamOverrun) || seg.seam == seamSpool) {
 		at := seg.at
@@ -942,6 +1114,9 @@ func (fw *fileWriter) gapBefore(seg segment) time.Duration {
 // put writes one segment: the tables before every entry point (K32-T-14), the data, then the
 // entries (the index never points at bytes that are not written).
 func (fw *fileWriter) put(seg segment, data []byte) error {
+	if fw.r.abandoned.Load() {
+		return errAbandoned
+	}
 	if fw.f == nil {
 		if err := fw.open(); err != nil {
 			return err
@@ -950,6 +1125,9 @@ func (fw *fileWriter) put(seg segment, data []byte) error {
 	write := func(b []byte) error {
 		if len(b) == 0 {
 			return nil
+		}
+		if fw.r.abandoned.Load() {
+			return errAbandoned
 		}
 		if err := fw.f.Write(b); err != nil {
 			return failed(err)
@@ -971,7 +1149,7 @@ func (fw *fileWriter) put(seg segment, data []byte) error {
 	}
 	r := fw.r
 	r.mu.Lock()
-	duration := r.t.duration
+	duration, had := r.t.duration, r.t.entries
 	r.mu.Unlock()
 	var entries []recstore.IndexEntry
 	p := 0
@@ -988,14 +1166,23 @@ func (fw *fileWriter) put(seg segment, data []byte) error {
 			return err
 		}
 		fw.lastTime = max(fw.lastTime, fw.base+st.At-fw.firstAt)
-		entries = append(entries, recstore.IndexEntry{Offset: off, Received: seg.recv.UTC(), Time: fw.lastTime,
-			Kind: uint8(st.Kind), Seam: fw.seam, Gap: fw.gap, Tables: fw.tablesChanged})
+		e := recstore.IndexEntry{Offset: off, Received: seg.recv.UTC(), Time: fw.lastTime,
+			Kind: uint8(st.Kind), Seam: fw.seam, Gap: fw.gap, Tables: fw.tablesChanged}
+		if had == 0 && len(entries) == 0 {
+			// The first entry point of the recording: nothing lies before it, so no seam; its gap is
+			// the way from the open of the tap to it (the excuse of K32-T-20).
+			e.Seam, e.Gap = false, max(seg.recv.Sub(fw.r.tapAt), 0)
+		}
+		entries = append(entries, e)
 		fw.seam, fw.gap, fw.tablesChanged = false, 0, false
 	}
 	if err := write(data[p:]); err != nil {
 		return err
 	}
 	for _, e := range entries {
+		if fw.r.abandoned.Load() {
+			return errAbandoned
+		}
 		if err := fw.f.Append(e); err != nil {
 			return failed(err)
 		}
@@ -1035,56 +1222,114 @@ func (fw *fileWriter) check() error {
 	return nil
 }
 
-// snapshot is the Result so far (ended false) or at the end.
+// snapshot is the Result so far (ended false) or at the end, from what the run holds in memory
+// and the times of the row (read within dbWait).
 func (r *run) snapshot(ended bool) Result {
 	r.mu.Lock()
 	t, rel := r.t.clone(), r.rel
 	r.mu.Unlock()
-	a, _, _ := r.w.air(context.Background(), r.job)
+	ctx, cancel := context.WithTimeout(context.Background(), dbWait)
+	defer cancel()
+	a, _, _ := r.w.air(ctx, r.job)
 	res := t.result(a, ended)
 	res.RelPath = rel
 	return res
 }
 
-// finish ends the run: when the reader and the writer have ended, or stopGrace after Stop. The tap
-// is closed on every way.
-func (r *run) finish() {
-	both := make(chan struct{})
-	go func() {
-		<-r.readerDone
-		<-r.writerDone
-		close(both)
-	}()
-	select {
-	case <-both:
-	case <-r.stop:
-		t := time.NewTimer(r.w.grace)
+// waitEnds waits for the reader and the writer, after Stop at most stopGrace; false when it gave up.
+func (r *run) waitEnds() bool {
+	pending := []chan struct{}{r.readerDone, r.writerDone}
+	stop := r.stop
+	var timeout <-chan time.Time
+	for len(pending) > 0 {
 		select {
-		case <-both:
-			t.Stop()
-		case <-t.C:
-			r.w.svc.log.Warn("recording writer: the writer did not end in time", "recording", r.job.id)
+		case <-pending[0]:
+			pending = pending[1:]
+		case <-stop:
+			stop = nil
+			t := time.NewTimer(r.w.grace)
+			defer t.Stop()
+			timeout = t.C
+		case <-timeout:
+			return false
 		}
 	}
+	return true
+}
+
+// finish ends the run: when the reader and the writer have ended, or stopGrace after Stop. The tap
+// is closed on every way, and Done comes on every way: after the grace the run is abandoned (its
+// writer writes nothing more), the disk is not touched again, and every call of the database has
+// its time (dbWait). A panic here ends only this recording, with write_error (K32-T-10).
+func (r *run) finish() {
+	defer func() {
+		if p := recover(); p != nil {
+			r.w.svc.log.Error("recording writer crashed", "recording", r.job.id, "in", "finish", "panic", fmt.Sprintf("%T", p))
+			r.abandoned.Store(true)
+			r.closeTap()
+			a := airTimes{start: r.job.AirStart, end: r.job.AirEnd, programme: r.job.ProgrammeStart, instant: r.job.instant}
+			r.mu.Lock()
+			res := r.t.clone().result(a, true)
+			res.RelPath, res.Reason = r.rel, model.RecordingWriteError
+			r.res = res
+			r.mu.Unlock()
+			r.closeDone()
+		}
+	}()
+	gaveUp := !r.waitEnds()
+	if gaveUp {
+		r.abandoned.Store(true)
+		r.w.svc.log.Warn("recording writer: the writer did not end in time", "recording", r.job.id)
+	}
 	r.closeTap()
+	close(r.reportQuit)
+	t := time.NewTimer(2 * dbWait)
+	select {
+	case <-r.reportDone:
+	case <-t.C:
+	}
+	t.Stop()
+	r.w.at("finish")
 	r.mu.Lock()
 	opened, reason := r.opened, r.reason
 	r.mu.Unlock()
-	if !opened && r.job.Resume {
-		// Nothing new was written: what is on disk from before the restart.
-		if t, rel, err := r.w.onDisk(context.Background(), r.job); err == nil {
-			r.mu.Lock()
-			r.t, r.rel = t, rel
-			r.mu.Unlock()
+	var res Result
+	switch {
+	case !opened && r.job.Resume:
+		// Nothing new was written: what is on disk from before the restart, if the disk answers;
+		// else the summary of the row.
+		var err error
+		var tl tally
+		var rel string
+		if gaveUp {
+			err = errDiskTimeout
+		} else {
+			tl, rel, err = r.w.onDiskWithin(r.job, r.w.grace)
 		}
+		if err != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), dbWait)
+			a, row, rowOK := r.w.air(ctx, r.job)
+			cancel()
+			res = fromRow(a, row, rowOK)
+			if reason != "" {
+				res.Reason = reason
+			}
+			break
+		}
+		r.mu.Lock()
+		r.t, r.rel = tl, rel
+		r.mu.Unlock()
+		res = r.snapshot(true)
+		res.Reason = reason
+	default:
+		if opened {
+			r.w.progress(r.job, r.snapshot(false))
+		}
+		res = r.snapshot(true)
+		res.Reason = reason
 	}
-	if opened {
-		r.w.progress(r.job, r.snapshot(false))
-	}
-	res := r.snapshot(true)
-	res.Reason = reason
 	r.mu.Lock()
 	r.res = res
 	r.mu.Unlock()
-	close(r.done)
+	r.closeDone()
 }
