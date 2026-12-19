@@ -309,10 +309,6 @@ func (f *File) Read(ctx context.Context, opts Options) (*Guide, error) {
 				Title:       first(p.Titles, f.limits.Field),
 				Subtitle:    first(p.Subtitles, f.limits.Field),
 				Description: first(p.Descs, f.limits.Field)}, order: order}
-			r.Season, r.Episode = episodeNumbers(p.Episodes)
-			r.SeriesID, r.EpisodeID = progID(p.Episodes)
-			r.Categories = categories(p.Categories)
-			r.Year = year(p.Dates)
 			order++
 			if r.Title == "" {
 				continue
@@ -328,6 +324,12 @@ func (f *File) Read(ctx context.Context, opts Options) (*Guide, error) {
 			// up to a day before.
 			if start.Before(to) && (stop.After(from) || (stop.IsZero() && start.After(from.Add(-upcoming)))) &&
 				len(progs[id]) < 2*f.limits.Programmes {
+				// The episode data only of a programme that is kept: the mapping run (Want nil) and
+				// the programmes dropped above never pay for it.
+				r.Season, r.Episode = episodeNumbers(p.Episodes)
+				r.SeriesID, r.EpisodeID = progID(p.Episodes)
+				r.Categories = categories(p.Categories)
+				r.Year = year(p.Dates)
 				progs[id] = append(progs[id], r)
 			}
 		}

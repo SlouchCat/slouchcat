@@ -192,3 +192,64 @@ func TestReaderNoRatingNoIcon(t *testing.T) {
 			`<icon src="https://img.example/p.jpg"/><star-rating><value>4/5</value></star-rating>`,
 	}, map[string]episode{"rated": {}})
 }
+
+// TestReaderEpisodeNumBothSystems: xmltv_ns with season and episode holds; without a season, onscreen
+// with season and the same (or no other) episode holds; when the episode numbers differ, xmltv_ns stays.
+// The form «2x05» takes at most three digits of season and four of episode: resolutions stay empty.
+func TestReaderEpisodeNumBothSystems(t *testing.T) {
+	ns := func(v string) string { return `<episode-num system="xmltv_ns">` + v + `</episode-num>` }
+	on := func(v string) string { return `<episode-num system="onscreen">` + v + `</episode-num>` }
+	checkEpisodes(t, map[string]string{
+		"ns whole":       ns("0.3.") + on("S02E05"),
+		"ns no season":   ns(".4.") + on("S02E05"),
+		"ns other ep":    ns(".6.") + on("S02E05"),
+		"ns season only": ns("1..") + on("S02E05"),
+		"resolution":     on("1920x1080"),
+		"resolution 2":   on("1280x720"),
+		"x short":        on("2x05"),
+		"x long":         on("12x105"),
+	}, map[string]episode{
+		"ns whole":       {Season: 1, Episode: 4},
+		"ns no season":   {Season: 2, Episode: 5},
+		"ns other ep":    {Episode: 7},
+		"ns season only": {Season: 2},
+		"resolution":     {},
+		"resolution 2":   {},
+		"x short":        {Season: 2, Episode: 5},
+		"x long":         {Season: 12, Episode: 105},
+	})
+}
+
+// TestReaderEpisodeDataOnlyWhenKept: the episode data is read only for programmes that are kept; a
+// mapping run (no Want) and programmes outside the window give the same channels and summaries as a
+// file without episode data, and a kept programme still has it.
+func TestReaderEpisodeDataOnlyWhenKept(t *testing.T) {
+	file := func(extra string) []byte {
+		return []byte(`<?xml version="1.0" encoding="UTF-8"?><tv><channel id="eins.de"><display-name>Eins</display-name></channel>` +
+			`<programme start="20261211110000 +0000" stop="20261211130000 +0000" channel="eins.de"><title>Jetzt</title>` + extra + `</programme>` +
+			`<programme start="20261201110000 +0000" stop="20261201130000 +0000" channel="eins.de"><title>Alt</title>` + extra + `</programme>` +
+			`</tv>`)
+	}
+	extra := `<episode-num system="xmltv_ns">1.4.</episode-num><episode-num system="dd_progid">EP1.2</episode-num>` +
+		`<category>Krimi</category><date>2024</date>`
+	for _, want := range []func(string) bool{nil, all} {
+		plain, err := read(t, file(""), epg.DefaultLimits, epg.Options{Now: now, Want: want})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rich, err := read(t, file(extra), epg.DefaultLimits, epg.Options{Now: now, Want: want})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want == nil {
+			if !reflect.DeepEqual(plain, rich) {
+				t.Fatalf("mapping run differs:\n%+v\n%+v", plain, rich)
+			}
+			continue
+		}
+		ps := channel(rich, "eins.de").Programmes
+		if len(ps) != 1 || ps[0].Title != "Jetzt" || ps[0].Season != 2 || ps[0].SeriesID != "EP1" || ps[0].Year != 2024 {
+			t.Fatalf("kept programmes: %+v", ps)
+		}
+	}
+}

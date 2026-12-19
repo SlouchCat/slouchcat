@@ -12,7 +12,8 @@ import (
 // recordings) is told after every programme load which programme sources it stored, so it can follow
 // the new programme data without a fetch or a watch of its own.
 
-// guideHookWait bounds how long Stop waits for a running hook after cancelling its context.
+// guideHookWait bounds how long Stop waits for a running hook after cancelling its context (late in Stop,
+// after the receptions ended and the background work of the service returned).
 const guideHookWait = 10 * time.Second
 
 // guideHook runs the hook in a goroutine of its own, outside the lock of the load. Calls never overlap:
@@ -36,8 +37,11 @@ type guideHook struct {
 // that was cancelled or broke off, with the ids of the programme sources whose programmes that load
 // replaced, ascending (empty when none). It runs in a goroutine of its own after the load released its
 // lock; calls never overlap, and loads that end while it runs are merged into one later call with all
-// their sources. ctx ends when Stop begins; Stop waits for a running call at most 10 seconds. A panic
-// in the hook is caught and logged without its value. Set it before Start; nil removes it.
+// their sources. It runs under no lock of the service. ctx ends late in Stop, after the receptions ended
+// and the background work of the service (among it a load started by a button) returned; Stop then
+// waits for a running call at most 10 seconds. A panic in the hook is caught and logged without its
+// value. The hook must not start a programme load itself (LoadGuides, RefreshEpg, RefreshEpgSource):
+// every load calls it again. Set it before Start; nil removes it.
 func (s *Service) OnGuidesLoaded(f func(ctx context.Context, sourceIDs []int64)) {
 	s.guideHook.mu.Lock()
 	s.guideHook.f = f

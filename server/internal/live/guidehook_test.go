@@ -1,11 +1,13 @@
 package live
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -204,11 +206,12 @@ func TestGuideHookDoesNotHoldTheLoad(t *testing.T) {
 	if got := h.next(t); !slices.Equal(got, src[:]) {
 		t.Fatalf("first call: %v", got)
 	}
-	// The hook blocks; two more loads end anyway, one of the second source alone.
-	if err := e.s.loadGuides(ctx, true, src[1]); err != nil {
+	// The hook blocks; two more loads end anyway, one of each source alone: the next call has the
+	// sources of both (merged, not the last load's alone).
+	if err := e.s.loadGuides(ctx, true, src[0]); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.s.LoadGuides(ctx, true); err != nil {
+	if err := e.s.loadGuides(ctx, true, src[1]); err != nil {
 		t.Fatal(err)
 	}
 	h.none(t)
@@ -280,5 +283,36 @@ func TestGuideHookStop(t *testing.T) {
 	var h guideHook
 	if !h.stop(guideHookWait) {
 		t.Fatal("stop without a hook")
+	}
+}
+
+// TestGuideHookPanicNotLogged: a panic in the hook leaves only the fixed message in the log, neither the
+// panic's value nor a stack.
+func TestGuideHookPanicNotLogged(t *testing.T) {
+	var buf bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&buf, nil))
+	var h guideHook
+	called := make(chan struct{})
+	h.f = func(context.Context, []int64) {
+		defer close(called)
+		panic("secret-panic-value")
+	}
+	h.fire(log, []int64{1})
+	select {
+	case <-called:
+	case <-time.After(hookTimeout):
+		t.Fatal("the hook was not called")
+	}
+	if !h.stop(hookTimeout) { // waits for the goroutine, which logs before it ends
+		t.Fatal("the panicking call did not end")
+	}
+	out := buf.String()
+	if !strings.Contains(out, "live guide hook panicked") {
+		t.Fatalf("no log line: %q", out)
+	}
+	for _, leak := range []string{"secret-panic-value", "goroutine", "guidehook", ".go:"} {
+		if strings.Contains(out, leak) {
+			t.Fatalf("the log holds %q: %q", leak, out)
+		}
 	}
 }

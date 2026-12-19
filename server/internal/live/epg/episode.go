@@ -20,27 +20,32 @@ type episodeNum struct {
 
 var (
 	// onscreenSE and onscreenX are the two forms of an onscreen number that read safely: «S02E05»
-	// (also lower case, with one space between) and «2x05».
+	// (also lower case, with one space between) and «2x05». The second takes at most three digits of
+	// season and four of episode, so a resolution such as «1920x1080» is no episode.
 	onscreenSE = regexp.MustCompile(`^[Ss]([0-9]{1,4}) ?[Ee]([0-9]{1,5})$`)
-	onscreenX  = regexp.MustCompile(`^([0-9]{1,4})[xX]([0-9]{1,5})$`)
+	onscreenX  = regexp.MustCompile(`^([0-9]{1,3})[xX]([0-9]{1,4})$`)
 )
 
-// episodeNumbers is the one-based season and episode of a programme: from the first readable
-// episode-num of the system xmltv_ns or, without one, of the system onscreen; 0 when unknown.
+// episodeNumbers is the one-based season and episode of a programme from the first readable
+// episode-num of the system xmltv_ns and of the system onscreen; 0 when unknown. xmltv_ns goes first.
+// Only when it has no season and onscreen has season and episode with no other episode number does
+// onscreen hold; when the episode numbers of the two differ, xmltv_ns stays (nothing is guessed).
 func episodeNumbers(ns []episodeNum) (season, episode int) {
+	var nsS, nsE, onS, onE int
+	var nsOK, onOK bool
 	for _, n := range ns {
-		if strings.TrimSpace(n.System) == "xmltv_ns" {
-			if s, e, ok := xmltvNS(n.Value); ok {
-				return s, e
-			}
+		if !nsOK && strings.TrimSpace(n.System) == "xmltv_ns" {
+			nsS, nsE, nsOK = xmltvNS(n.Value)
+		}
+		if !onOK && strings.TrimSpace(n.System) == "onscreen" {
+			onS, onE, onOK = onscreen(n.Value)
 		}
 	}
-	for _, n := range ns {
-		if strings.TrimSpace(n.System) == "onscreen" {
-			if s, e, ok := onscreen(n.Value); ok {
-				return s, e
-			}
-		}
+	switch {
+	case nsOK && (nsS > 0 || !onOK || (nsE != 0 && nsE != onE)):
+		return nsS, nsE
+	case onOK:
+		return onS, onE
 	}
 	return 0, 0
 }
