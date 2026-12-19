@@ -635,6 +635,12 @@ type LiveProgramme struct {
 	Title        string
 	Subtitle     sql.NullString
 	Description  sql.NullString
+	Season       sql.NullInt64
+	Episode      sql.NullInt64
+	EpisodeID    sql.NullString
+	SeriesID     sql.NullString
+	Categories   sql.NullString
+	Year         sql.NullInt64
 }
 
 type LiveSource struct {

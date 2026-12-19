@@ -29,3 +29,34 @@ func frozenAufnahmen2CoversTheStage(t *testing.T, db *DB) {
 		}
 	}
 }
+
+// aufnahmen-3a.sql (concept 32 package 3a, migration 00110): aufnahmen-2.sql with a programme stored
+// before 00110 (it keeps every value and has no episode data), migrated to 00110, then two programmes with
+// the episode data of the reader: one with season, episode, both ids, categories and year, one with only
+// a series id and a category. After the later migrations all three are still there as they were.
+func frozenAufnahmen3aCoversTheStage(t *testing.T, db *DB) {
+	t.Helper()
+	for what, query := range map[string]string{
+		"migration 00110 recorded as applied": `SELECT count(*) FROM goose_db_version WHERE version_id = 110 AND is_applied = 1`,
+		"the programme stored before 00110": `SELECT count(*) FROM live_programmes WHERE source_id = 3 AND epg_channel_id = 'nachrichten24.example'
+			AND start_ms = 1797681600000 AND stop_ms = 1797683400000 AND title = 'Nachrichten am Mittag' AND subtitle IS NULL
+			AND description = 'Die Meldungen des Tages.' AND season IS NULL AND episode IS NULL AND episode_id IS NULL
+			AND series_id IS NULL AND categories IS NULL AND year IS NULL`,
+		"a programme with every episode datum": `SELECT count(*) FROM live_programmes WHERE source_id = 3 AND start_ms = 1797683400000
+			AND title = 'Die Reporter' AND subtitle = 'Spur im Schnee' AND season = 2 AND episode = 5
+			AND episode_id = 'EP01234567.0012' AND series_id = 'EP01234567' AND categories = '["Dokumentation","Serie"]' AND year = 2024`,
+		"a programme with only a series id": `SELECT count(*) FROM live_programmes WHERE source_id = 3 AND epg_channel_id = 'sport1.example'
+			AND series_id = 'SP07654321' AND episode_id IS NULL AND season IS NULL AND episode IS NULL AND categories = '["Sport"]'`,
+		"the folder key of aufnahmen-2.sql":     `SELECT count(*) FROM accounts WHERE id = 1 AND recording_key = '0123456789ABCDEFGHJKMNPQRS'`,
+		"foreign keys of the frozen state hold": `SELECT count(*) = 0 FROM pragma_foreign_key_check`,
+	} {
+		var n int
+		if err := db.Read.QueryRow(query).Scan(&n); err != nil {
+			t.Errorf("%s: %v", what, err)
+			continue
+		}
+		if n == 0 {
+			t.Errorf("frozen aufnahmen-3a state has no %s", what)
+		}
+	}
+}

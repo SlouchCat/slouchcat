@@ -11,9 +11,10 @@ import "testing"
 // frozenCoverage on that database: each of those rows must really be in it after the later
 // migrations (no second replay and migration of its own, which only cost time in the package).
 var frozenCoverage = map[string]func(*testing.T, *DB){
-	"android.sql":     frozenAndroidCoversTheStage,
-	"fernsehen-1.sql": frozenFernsehen1CoversTheStage,
-	"aufnahmen-2.sql": frozenAufnahmen2CoversTheStage,
+	"android.sql":      frozenAndroidCoversTheStage,
+	"fernsehen-1.sql":  frozenFernsehen1CoversTheStage,
+	"aufnahmen-2.sql":  frozenAufnahmen2CoversTheStage,
+	"aufnahmen-3a.sql": frozenAufnahmen3aCoversTheStage,
 }
 
 func frozenAndroidCoversTheStage(t *testing.T, db *DB) {

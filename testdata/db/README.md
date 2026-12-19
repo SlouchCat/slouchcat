@@ -528,3 +528,12 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   `recording.quota_default_gb` (80) (Stichtag 19. Dezember 2026, 12:00 UTC). Dann `store.Dump`.
   `TestFrozenStatesMigrate` prüft mit `frozenAufnahmen2CoversTheStage`, dass Schlüssel, Kontingente,
   Einstellungen und die Sender des Stands davor nach den späteren Migrationen vorhanden sind.
+- `aufnahmen-3a.sql`: Stand nach Paket 3a von Konzept 32 «Aufnahmen» (Migration 00110), für die späteren Pakete
+  der Aufnahmen (Folgenangaben der Programmdaten). Erzeugt am 19. Dezember 2026 aus `aufnahmen-2.sql`: Stand
+  eingespielt, mit `store.Open` bis 00109 migriert, dann per SQL eine erfundene Sendung «Nachrichten am Mittag»
+  der abgeleiteten Programmquelle; mit `store.Open` bis 00110 migriert, dann per SQL zwei erfundene Sendungen mit
+  Folgenangaben: «Die Reporter» mit Staffel 2, Folge 5, Folgen- und Serienkennung, zwei Kategorien und Jahr,
+  «Fussball live» nur mit Serienkennung und einer Kategorie (Stichtag 19. Dezember 2026, 12:00 UTC). Dann
+  `store.Dump`. `TestFrozenStatesMigrate` prüft mit `frozenAufnahmen3aCoversTheStage`, dass die Sendung von
+  vor 00110 alle Werte behält und keine Folgenangaben hat und dass die beiden anderen mit ihren Angaben nach
+  den späteren Migrationen vorhanden sind.
