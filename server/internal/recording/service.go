@@ -18,6 +18,7 @@ package recording
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -88,6 +89,9 @@ type Service struct {
 	unhint func()
 	// dropped is when the expired markers were last removed (dropMarkers).
 	dropped time.Time
+
+	// seriesSecret is the key of outKey (WithSeriesSecret).
+	seriesSecret []byte
 }
 
 // Option configures a Service.
@@ -116,6 +120,11 @@ func WithServerFolders(config, cache, pause string) Option {
 	return func(s *Service) { s.config, s.cache, s.pause = config, cache, pause }
 }
 
+// WithSeriesSecret sets the secret the keys of the groups are signed with as they leave the server
+// (outKey): the server derives it from its key file (secrets.Keyring.Derive), so it survives a
+// restart. Without it the service takes a random one that lives as long as the process (tests).
+func WithSeriesSecret(key []byte) Option { return func(s *Service) { s.seriesSecret = key } }
+
 // WithNow replaces the clock (tests).
 func WithNow(now func() time.Time) Option { return func(s *Service) { s.now = now } }
 
@@ -131,6 +140,10 @@ func New(db *store.DB, log *slog.Logger, opts ...Option) *Service {
 		runs: map[int64]*activeRun{}}
 	for _, o := range opts {
 		o(s)
+	}
+	if len(s.seriesSecret) == 0 {
+		s.seriesSecret = make([]byte, 32)
+		_, _ = rand.Read(s.seriesSecret) // crypto/rand.Read never fails (Go 1.24)
 	}
 	return s
 }

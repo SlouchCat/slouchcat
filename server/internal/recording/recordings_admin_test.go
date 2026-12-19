@@ -428,6 +428,7 @@ func TestRecordingQueriesCarryTheRules(t *testing.T) {
 		"ListFollowedRecordings":    "following the programme data, inside the server",
 		"MoveRecording":             "following the programme data, a conditional change by row id",
 		"ParkRecording":             "as MoveRecording, the first half of a move inside one transaction",
+		"ListAccountSeriesKeys":     "the stored group keys of the account, compared with a key from outside; the recordings come through ListVisibleSeriesRecordings",
 		"ExtendRecording":           "as MoveRecording",
 		"SetRecordingProgrammeLost": "as MoveRecording",
 		"RemoveMovedRecording":      "as MoveRecording",

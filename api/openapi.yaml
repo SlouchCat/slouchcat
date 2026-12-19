@@ -13440,7 +13440,9 @@ paths:
         - name: series
           in: query
           required: false
-          description: The group of a series (`LiveRecording.seriesKey`); only with `view=library`.
+          description: |
+            The group of a series (`LiveRecording.seriesKey`); only with `view=library`. A key of another
+            account is answered like an unknown one: an empty list.
           schema:
             type: string
             pattern: "^[0-9a-f]{32}$"
@@ -31006,6 +31008,8 @@ components:
           description: |
             Since package 3b part 2 (K32-T-55): the group of a recording of a series, from the programme
             data; pass it as `series` of `listLiveRecordings`. Absent for a recording that stands alone.
+            Signed by the server for the account (HMAC): it names no title, differs between accounts and
+            stays the same across restarts.
         episodes:
           type: integer
           minimum: 1

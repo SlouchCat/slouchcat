@@ -244,6 +244,12 @@ WHERE r.account_id = @account_id
   AND r.series_key IN (SELECT k.value FROM json_each(@series_keys) AS k)
 GROUP BY r.series_key;
 
+-- name: ListAccountSeriesKeys :many
+-- The group keys of the recordings of an account: a key from outside (an HMAC per account, never
+-- the stored key) is compared with each to find its group; the recordings then come through
+-- ListVisibleSeriesRecordings.
+SELECT DISTINCT series_key FROM recordings WHERE account_id = @account_id AND series_key IS NOT NULL;
+
 -- name: ListVisibleSeriesRecordings :many
 -- The recordings of one series in the view library by season and episode (unknown ones last), then
 -- by broadcast; the public id breaks a tie.

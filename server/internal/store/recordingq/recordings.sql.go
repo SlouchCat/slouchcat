@@ -703,6 +703,36 @@ func (q *Queries) InsertRecording(ctx context.Context, arg InsertRecordingParams
 	return id, err
 }
 
+const listAccountSeriesKeys = `-- name: ListAccountSeriesKeys :many
+SELECT DISTINCT series_key FROM recordings WHERE account_id = ?1 AND series_key IS NOT NULL
+`
+
+// The group keys of the recordings of an account: a key from outside (an HMAC per account, never
+// the stored key) is compared with each to find its group; the recordings then come through
+// ListVisibleSeriesRecordings.
+func (q *Queries) ListAccountSeriesKeys(ctx context.Context, accountID int64) ([]sql.NullString, error) {
+	rows, err := q.db.QueryContext(ctx, listAccountSeriesKeys, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []sql.NullString{}
+	for rows.Next() {
+		var series_key sql.NullString
+		if err := rows.Scan(&series_key); err != nil {
+			return nil, err
+		}
+		items = append(items, series_key)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActiveRecordings = `-- name: ListActiveRecordings :many
 SELECT id, public_id, account_id, profile_id, rule_id, kind, sandbox_origin, store_id, rel_path, channel_id, channel_name, channel_number, home_only, epg_source_id, epg_channel_id, programme_start, programme_end, title, subtitle, description, season, episode, episode_id, series_id, categories, year, series_key, air_start, air_end, window_start, window_end, state, reason, cancelled_marker, programme_lost, started_at, ended_at, bytes, duration_ms, seams, missing_ms, whole_programme, probe, file_missing, deleting, age_rating, created_at, updated_at FROM recordings
 WHERE state IN ('planned', 'waiting', 'recording')

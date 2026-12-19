@@ -473,6 +473,7 @@ func TestLibraryGroupsSeries(t *testing.T) {
 	e := newPlanEnv(t, false)
 	past := time.Now().Add(-72 * time.Hour)
 	key := seriesKey("EP01234567", "Die Reporter")
+	out := e.svc.outKey(1, key) // the key leaves the server signed for the account (W-3)
 	var ids []string
 	for i, ep := range []int{3, 1, 2} {
 		start := past.Add(time.Duration(i) * time.Hour)
@@ -485,7 +486,7 @@ func TestLibraryGroupsSeries(t *testing.T) {
 
 	list, err := e.svc.Recordings(e.ctx, nil, session(pPrimary), "library", "", 0)
 	if err != nil || list.Total != 2 || len(list.Items) != 2 || list.Items[0].ID != alone || list.Items[1].ID != hidden ||
-		list.Items[1].SeriesKey != key || list.Items[1].Episodes != 4 || list.Items[0].SeriesKey != "" || list.Items[0].Episodes != 0 {
+		list.Items[1].SeriesKey != out || list.Items[1].Episodes != 4 || list.Items[0].SeriesKey != "" || list.Items[0].Episodes != 0 {
 		t.Fatalf("library of the primary profile: %+v, %v", list, err)
 	}
 	list, err = e.svc.Recordings(e.ctx, nil, session(pTwelve), "library", "", 0)
@@ -493,25 +494,25 @@ func TestLibraryGroupsSeries(t *testing.T) {
 		t.Fatalf("library of profile 12 (the film without a rating is hidden): %+v, %v", list, err)
 	}
 	// The episodes of the series by season and episode, page by page.
-	series, err := e.svc.SeriesRecordings(e.ctx, nil, session(pPrimary), key, "", 2)
+	series, err := e.svc.SeriesRecordings(e.ctx, nil, session(pPrimary), out, "", 2)
 	if err != nil || series.Total != 4 || len(series.Items) != 2 || series.Items[0].ID != ids[1] || series.Items[1].ID != ids[2] || series.NextCursor == "" {
 		t.Fatalf("first page of the series: %+v, %v", series, err)
 	}
-	series, err = e.svc.SeriesRecordings(e.ctx, nil, session(pPrimary), key, series.NextCursor, 2)
+	series, err = e.svc.SeriesRecordings(e.ctx, nil, session(pPrimary), out, series.NextCursor, 2)
 	if err != nil || len(series.Items) != 2 || series.Items[0].ID != ids[0] || series.Items[1].ID != hidden || series.NextCursor != "" {
 		t.Fatalf("second page of the series: %+v, %v", series, err)
 	}
-	if series, err := e.svc.SeriesRecordings(e.ctx, nil, session(pTwelve), key, "", 0); err != nil || series.Total != 3 {
+	if series, err := e.svc.SeriesRecordings(e.ctx, nil, session(pTwelve), out, "", 0); err != nil || series.Total != 3 {
 		t.Errorf("series for profile 12: %+v, %v", series, err)
 	}
-	if series, err := e.svc.SeriesRecordings(e.ctx, nil, session(pGuest), key, "", 0); err != nil || series.Total != 0 || len(series.Items) != 0 {
+	if series, err := e.svc.SeriesRecordings(e.ctx, nil, session(pGuest), out, "", 0); err != nil || series.Total != 0 || len(series.Items) != 0 {
 		t.Errorf("series of another account: %+v, %v", series, err)
 	}
-	for _, bad := range []string{"", "x", key[:31], key + "0", "ZZ" + key[2:]} {
+	for _, bad := range []string{"", "x", out[:31], out + "0", "ZZ" + out[2:]} {
 		_, err := e.svc.SeriesRecordings(e.ctx, nil, session(pPrimary), bad, "", 0)
 		wantValidation(t, "series key "+bad, err, "series", "invalid_value")
 	}
-	_, err = e.svc.SeriesRecordings(e.ctx, nil, session(pPrimary), key, "bad", 0)
+	_, err = e.svc.SeriesRecordings(e.ctx, nil, session(pPrimary), out, "bad", 0)
 	wantValidation(t, "bad cursor", err, "cursor", "invalid_value")
 }
 

@@ -916,9 +916,11 @@ type RecordingService interface {
 	// model.ErrProgrammeTooLong, model.ErrRecordingStorage, model.ErrRecordingQuota,
 	// model.ErrSandbox.
 	Create(ctx context.Context, r *http.Request, session model.Session, in model.RecordingInput) (*model.Recording, bool, error)
-	// Recordings answers listLiveRecordings: model.ErrNotFound without the TV right,
-	// *model.ValidationError for an unknown view or cursor.
-	Recordings(ctx context.Context, r *http.Request, session model.Session, view, cursor string, limit int) (model.RecordingList, error)
+	// ListRecordings answers listLiveRecordings, with a group key (series) the recordings of a
+	// series: model.ErrNotFound without the TV right (before every other check),
+	// *model.ValidationError for an unknown view, a cursor or key that is none, or a key with
+	// another view than library.
+	ListRecordings(ctx context.Context, r *http.Request, session model.Session, view, series, cursor string, limit int) (model.RecordingList, error)
 	// Recording answers getLiveRecording: model.ErrNotFound for everything the profile may not see.
 	Recording(ctx context.Context, r *http.Request, session model.Session, id string) (model.Recording, error)
 	// StopRecording answers stopLiveRecording: model.ErrNotFound, model.ErrRecordingNotYours,
@@ -932,9 +934,6 @@ type RecordingService interface {
 
 	// Package 3b part 2: the series rules, the groups of the library and a deleted account.
 
-	// SeriesRecordings answers listLiveRecordings with series: model.ErrNotFound without the TV
-	// right, *model.ValidationError for a key or cursor that is none.
-	SeriesRecordings(ctx context.Context, r *http.Request, session model.Session, key, cursor string, limit int) (model.RecordingList, error)
 	// CreateRule answers createLiveRecordingRule. It returns the rule and whether it was created; a
 	// nil rule without an error is a rule the profile may not see (202). Errors: model.ErrNotFound,
 	// model.ErrProgrammeChanged, model.ErrRecordingStorage, *model.ValidationError.

@@ -17166,6 +17166,8 @@ export interface components {
             /**
              * @description Since package 3b part 2 (K32-T-55): the group of a recording of a series, from the programme
              *     data; pass it as `series` of `listLiveRecordings`. Absent for a recording that stands alone.
+             *     Signed by the server for the account (HMAC): it names no title, differs between accounts and
+             *     stays the same across restarts.
              */
             seriesKey?: string;
             /**
@@ -31092,7 +31094,10 @@ export interface operations {
         parameters: {
             query: {
                 view: components["schemas"]["LiveRecordingView"];
-                /** @description The group of a series (`LiveRecording.seriesKey`); only with `view=library`. */
+                /**
+                 * @description The group of a series (`LiveRecording.seriesKey`); only with `view=library`. A key of another
+                 *     account is answered like an unknown one: an empty list.
+                 */
                 series?: string;
                 /** @description `nextCursor` of the page before; it belongs to its view. */
                 cursor?: string;

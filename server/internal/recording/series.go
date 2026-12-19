@@ -1,8 +1,10 @@
 package recording
 
 import (
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -43,10 +45,10 @@ func inSeries(ruleSeriesID, ruleTitle, seriesID, title string) bool {
 	return foldTitle(ruleTitle) != "" && foldTitle(ruleTitle) == foldTitle(title)
 }
 
-// seriesKey is the key of the series of a programme (K32-T-55): its normalised series id, or
-// without one its folded title, as a digest of 32 hex characters. A digest keeps titles out of
-// addresses and logs (the key is a parameter of listLiveRecordings) and gives the column a fixed
-// size.
+// seriesKey is the stored key of the series of a programme (K32-T-55): its normalised series id, or
+// without one its folded title, as a digest of 32 hex characters with a fixed size. It never leaves
+// the server: a plain digest of a title can be tried against the titles of the guide and is the
+// same in every account. Outside it is outKey.
 func seriesKey(seriesID, title string) string {
 	src := "title:" + foldTitle(title)
 	if seriesID != "" {
@@ -54,6 +56,16 @@ func seriesKey(seriesID, title string) string {
 	}
 	sum := sha256.Sum256([]byte(src))
 	return hex.EncodeToString(sum[:16])
+}
+
+// outKey is the key of a group as it leaves the server (LiveRecording.seriesKey, the parameter
+// series of listLiveRecordings): an HMAC-SHA256 of the account and the stored key with the secret
+// of the server (WithSeriesSecret), 32 hex characters. It names no title and differs between
+// accounts; the same secret keeps it across restarts.
+func (s *Service) outKey(account int64, key string) string {
+	mac := hmac.New(sha256.New, s.seriesSecret)
+	mac.Write([]byte(strconv.FormatInt(account, 10) + ":" + key))
+	return hex.EncodeToString(mac.Sum(nil)[:16])
 }
 
 // episode is what tells an episode apart, from the strongest key to the weakest (K32-T-34): the

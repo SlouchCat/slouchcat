@@ -2,6 +2,7 @@ package recording
 
 import (
 	"context"
+	"crypto/hmac"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
@@ -437,7 +438,9 @@ func (s *Service) toRecording(session model.Session, row recordingq.Recording) m
 		Start: ms(row.AirStart), End: ms(row.AirEnd), WindowStart: ms(row.WindowStart), WindowEnd: ms(row.WindowEnd),
 		SizeBytes: row.Bytes, MissingMs: row.MissingMs, Seams: int(row.Seams),
 		NotRunHere: s.foreign(row), CanEdit: canEdit(session, row), ProgrammeLost: row.ProgrammeLost == 1,
-		SeriesKey: row.SeriesKey.String,
+	}
+	if row.SeriesKey.Valid {
+		rec.SeriesKey = s.outKey(row.AccountID, row.SeriesKey.String)
 	}
 	if row.StartedAt.Valid {
 		rec.StartedAt = ms(row.StartedAt.Int64)
@@ -542,7 +545,7 @@ func (s *Service) Recordings(ctx context.Context, r *http.Request, session model
 		out.Items = append(out.Items, s.toRecording(session, row))
 	}
 	if descending {
-		if err := s.countEpisodes(ctx, q, sc, out.Items); err != nil {
+		if err := s.countEpisodes(ctx, q, sc, rows, out.Items); err != nil {
 			return model.RecordingList{}, err
 		}
 	}
@@ -550,12 +553,12 @@ func (s *Service) Recordings(ctx context.Context, r *http.Request, session model
 }
 
 // countEpisodes sets how many recordings of its group the profile sees on every entry of the
-// grouped view library that stands for a series.
-func (s *Service) countEpisodes(ctx context.Context, q *recordingq.Queries, sc scope, items []model.Recording) error {
+// grouped view library that stands for a series; items are the rows mapped, in the same order.
+func (s *Service) countEpisodes(ctx context.Context, q *recordingq.Queries, sc scope, rows []recordingq.Recording, items []model.Recording) error {
 	keys := []string{}
-	for _, it := range items {
-		if it.SeriesKey != "" {
-			keys = append(keys, it.SeriesKey)
+	for _, row := range rows {
+		if row.SeriesKey.Valid {
+			keys = append(keys, row.SeriesKey.String)
 		}
 	}
 	if len(keys) == 0 {
@@ -565,18 +568,18 @@ func (s *Service) countEpisodes(ctx context.Context, q *recordingq.Queries, sc s
 	if err != nil {
 		return fmt.Errorf("recording: groups: %w", err)
 	}
-	rows, err := q.CountVisibleGroupEpisodes(ctx, recordingq.CountVisibleGroupEpisodesParams{ProfileID: sc.profile,
+	counts, err := q.CountVisibleGroupEpisodes(ctx, recordingq.CountVisibleGroupEpisodesParams{ProfileID: sc.profile,
 		AccountID: sc.account, Away: sc.away, HiddenChannels: sc.hidden, SeriesKeys: string(raw)})
 	if err != nil {
 		return fmt.Errorf("recording: groups: %w", err)
 	}
-	n := make(map[string]int, len(rows))
-	for _, r := range rows {
+	n := make(map[string]int, len(counts))
+	for _, r := range counts {
 		n[r.SeriesKey.String] = int(r.Episodes)
 	}
-	for i := range items {
-		if items[i].SeriesKey != "" {
-			items[i].Episodes = n[items[i].SeriesKey]
+	for i, row := range rows {
+		if row.SeriesKey.Valid {
+			items[i].Episodes = n[row.SeriesKey.String]
 		}
 	}
 	return nil
@@ -585,10 +588,26 @@ func (s *Service) countEpisodes(ctx context.Context, q *recordingq.Queries, sc s
 // seriesView is the view of the cursor of SeriesRecordings.
 const seriesView = "series"
 
-// SeriesRecordings answers listLiveRecordings with series: the recordings of the group key in the
-// view library that the profile may see, by season and episode (unknown ones last), then by
-// broadcast, with their number. A key the profile sees nothing of is an empty list, like an unknown
-// one.
+// ListRecordings answers listLiveRecordings: Recordings, or with a group key SeriesRecordings. The
+// right comes first (K32-S-05, section 9.6): a group key with another view than library is refused
+// only for a session with the TV right; without it the answer is model.ErrNotFound.
+func (s *Service) ListRecordings(ctx context.Context, r *http.Request, session model.Session, view, series, cursor string, limit int) (model.RecordingList, error) {
+	if series == "" {
+		return s.Recordings(ctx, r, session, view, cursor, limit)
+	}
+	if view != model.RecordingsLibrary {
+		if _, err := s.scopeOf(ctx, r, session); err != nil {
+			return model.RecordingList{}, err
+		}
+		return model.RecordingList{}, (&model.ValidationError{}).Add("series", "not_allowed")
+	}
+	return s.SeriesRecordings(ctx, r, session, series, cursor, limit)
+}
+
+// SeriesRecordings answers listLiveRecordings with series: the recordings of the group key (outKey,
+// the key of the account) in the view library that the profile may see, by season and episode
+// (unknown ones last), then by broadcast, with their number. A key the profile sees nothing of is
+// an empty list, like an unknown one or the key of another account.
 func (s *Service) SeriesRecordings(ctx context.Context, r *http.Request, session model.Session, key, cursor string, limit int) (model.RecordingList, error) {
 	sc, err := s.scopeOf(ctx, r, session)
 	if err != nil {
@@ -609,7 +628,20 @@ func (s *Service) SeriesRecordings(ctx context.Context, r *http.Request, session
 		}
 	}
 	q := recordingq.New(s.db.Read)
-	sk := sql.NullString{String: key, Valid: true}
+	stored, err := q.ListAccountSeriesKeys(ctx, sc.account)
+	if err != nil {
+		return model.RecordingList{}, fmt.Errorf("recording: series: %w", err)
+	}
+	var sk sql.NullString
+	for _, k := range stored {
+		if hmac.Equal([]byte(s.outKey(sc.account, k.String)), []byte(key)) {
+			sk = k
+			break
+		}
+	}
+	if !sk.Valid {
+		return model.RecordingList{Items: []model.Recording{}}, nil
+	}
 	page, err := q.ListVisibleSeriesRecordings(ctx, recordingq.ListVisibleSeriesRecordingsParams{ProfileID: sc.profile,
 		AccountID: sc.account, Away: sc.away, HiddenChannels: sc.hidden, SeriesKey: sk, AfterSeason: after[0],
 		AfterEpisode: after[1], AfterTime: after[2], AfterPublicID: id, Page: int64(limit) + 1})

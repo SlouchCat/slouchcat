@@ -199,16 +199,8 @@ func (s *server) ListLiveRecordings(ctx context.Context, req gen.ListLiveRecordi
 	if s.opts.Recording == nil {
 		return s.problem(ctx, model.ErrNotFound), nil
 	}
-	var list model.RecordingList
-	var err error
-	switch {
-	case req.Params.Series == nil:
-		list, err = s.opts.Recording.Recordings(ctx, requestFrom(ctx), session, string(req.Params.View), deref(req.Params.Cursor), deref(req.Params.Limit))
-	case req.Params.View != gen.LiveRecordingViewLibrary:
-		err = (&model.ValidationError{}).Add("series", "not_allowed")
-	default:
-		list, err = s.opts.Recording.SeriesRecordings(ctx, requestFrom(ctx), session, *req.Params.Series, deref(req.Params.Cursor), deref(req.Params.Limit))
-	}
+	list, err := s.opts.Recording.ListRecordings(ctx, requestFrom(ctx), session, string(req.Params.View), deref(req.Params.Series),
+		deref(req.Params.Cursor), deref(req.Params.Limit))
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
