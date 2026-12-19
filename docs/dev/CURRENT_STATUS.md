@@ -1072,6 +1072,94 @@ erlaubt die Korrektur von Hand (Konzept 32, Abschnitte 9.3 und 10, K32-T-41 bis 
 - **TVDB und fanart.tv:** ob Aufnahmen später auch dort nach Bildern fragen sollen (Konzept 10.4 nennt «den
   vorhandenen Bildabruf»; gebaut ist der von TMDB).
 
+**Korrekturrunde nach dem Review** (Auftrag `.omc/handoffs/k32/brief-paket5a-korrektur.md`, W-1 bis W-4,
+H-1 bis H-13). Commits auf `claude/aufnahmen` nach `903d0371c`: `3d1b8874f` (metadata), `2207de2ae` (live),
+`3c75fd0a0` (recording), `cf87a6db2` (api).
+
+- **W-1 Altersfreigabe nach neuem Freigabeland:** `storeMeta` rechnet die Freigabe beim Speichern aus den
+  Freigaben je Land mit `RecordingAge`, unter der Sperre `ageMu`. `RatingCountryChanged` hält dieselbe Sperre
+  für den ganzen Lauf. Nichts kommt mehr aus dem `MinAge` eines gemerkten Titels. Suche und Setzen der
+  Korrektur filtern ebenso über `RecordingAge`. `metadata.RecordingTitle` merkt sich einen Titel je
+  Freigabeland. Tests: `TestMatchAgeFollowsTheCountry`, `TestMatchCountryChangesDuringARun`,
+  `TestRecordingTitleAgePerCountry`.
+- **W-2 Neurechnen wiederholt:** Der tägliche Job `recording.maintain` rechnet alle Freigaben neu (ohne
+  Anfrage), also auch der erste nach einem Start (2 Minuten danach). Ein halb gescheiterter Lauf wird so
+  vervollständigt. Test: `TestMatchAgesCompletedByTheUpkeep`.
+- **W-3 Gelöschte Zeile:** `storeMeta` prüft in der Transaktion, dass die Zeile da ist und nicht «wird
+  gelöscht» trägt; sonst schreibt es nichts. `Match` zählt Fehler je Aufnahme und läuft weiter, `SetMatch`
+  und `ClearMatch` antworten 404. Test: `TestMatchGoesOnAfterAGoneRecording` (gelöscht und «wird gelöscht»).
+- **W-4 DVR-009:** `TestRecordingMatchStaysOutOfTheLibrary`. Eine Aufnahme mit der TMDB-Kennung eines Films
+  der Bibliothek ändert keine Antwort von Startseite, Zeile, Bibliotheken, Titelliste, Titel und Suche. Die
+  Zeilen von `items` und `media_files` bleiben gleich. Der alte Test in `recording` bleibt stehen.
+- **H-1, Entscheid des Koordinators:** Ein unvollständiger automatischer Treffer ist wieder fällig. Das ist
+  eine Serie ohne Staffel und Folge oder ein Treffer ohne Altersfreigabe. Fällig wird er am Ende und täglich
+  bis sieben Tage danach. Ersetzt wird er nur durch einen eindeutigen. Vollständige automatische Treffer,
+  `manual` und `manual_none` nie. Test: `TestMatchRetriesAnIncompleteAutoMatch`.
+- **H-2:** bleibt (nur TMDB), siehe «Offen für Marco».
+- **H-3, Entscheid des Koordinators:** Staffel und Folge, die eine Aufnahme nur aus dem Treffer hat, machen
+  eine Sendung nur dann zur selben Folge, wenn die Untertitel der Programmdaten nicht abweichen
+  (`sameRuleEpisode`). Kommentar an `findAgain`: Beim Nachziehen zählt der Schlüssel aus dem Treffer nicht.
+  Test: `TestMatchEpisodeKeyYieldsToSubtitles` (Untertitel «B» wird geplant, «A» und ohne nicht).
+- **H-4:** Der Begrenzer der Wunschsuche zählt je Profil, nicht je Konto. Ihn zu teilen hiesse, `wishes` in
+  `recording` zu reichen. Darum bleibt der eigene Begrenzer (30 je Minute je Konto). Suche und Setzen
+  zählen jetzt beide dagegen.
+- **H-5:** Ein Treffer als Film oder das Entfernen nimmt die Gruppe wieder weg, wenn die Aufnahme sonst
+  nicht serienartig ist: kein Folgenschlüssel, keine Serienregel. Neue Abfrage `ClearRecordingSeriesKey`.
+  Test: `TestMatchGroupFollowsTheMatch`.
+- **H-6:** Der Gruppeneintrag der Bibliothek zeigt Titel, Texte und Bilder der jüngsten für das Profil
+  sichtbaren Folge mit Treffer, ohne deren Folgenangaben. Ohne Treffer zeigt er die Programmdaten. Die
+  Abfrage `CountVisibleGroupEpisodes` liefert diese Folge mit, eine neue Zuschauerabfrage gibt es nicht.
+  Die Bildroute des Eintrags greift auf ihre Bilder zurück. Test: `TestMatchGroupEntryAndAgeRule`.
+- **H-7:** `live.CrossSite` gibt es einmal; `recording` nutzt es, `live` unverändert.
+- **H-8:** Die automatische Suche liest bis zu drei Ergebnisseiten (`SearchRecordingMatches`). Hat TMDB
+  mehr, ist kein Kandidat eindeutig. Tests: `TestRecordingSearchPages`, `TestMatchNeedsAllPages`.
+- **H-9:** nur Doku, siehe «Bekannte Grenzen».
+- **H-10:** Die Altersregel für Gruppeneintrag, Zählung und `SeriesRecordings` (Grenze 12 und 6) prüft
+  `TestMatchGroupEntryAndAgeRule`.
+- **H-12:** Die Bildroute antwortet mit `Cache-Control: private, no-cache` und `ETag`. Der Browser fragt so
+  bei jeder Verwendung, die Sichtbarkeit wird jedes Mal geprüft. Test: `TestRecordingImageAsksEveryTime`
+  (304 mit Validator, nach dem Entfernen 404 trotz `If-None-Match`).
+- **H-13:**
+  - Befund: `mapError` schreibt für `ErrTMDBUnreachable` einen festen Text. Der `*url.Error` (Adresse mit
+    `query=`) konnte aber in Fehlertexten von Jobs und in Logs landen.
+  - Die Redaction maskiert `query` nicht. Der TMDB-Schlüssel geht im Kopf, nicht in der Adresse.
+  - Jetzt behält `send` nur den inneren Fehler.
+  - Test: `TestRecordingSearchErrorNamesNoTerm` (weder Suchbegriff noch Schlüssel im Fehler oder im Log).
+- Gegenproben: Je W-1, W-2, W-3, H-3, H-5, H-6, H-8, H-13 und der Merkmalsspeicher je Land wurde die
+  Korrektur kurz zurückgenommen; der zugehörige Test war dann rot.
+- Ergänzt, nichts geändert:
+  - `TestRecordingQueriesCarryTheRules`: `ClearRecordingSeriesKey` als Abfrage ohne Profil;
+  - der falsche TMDB-Server in `metadata_test.go`: Suchen mit mehreren Seiten;
+  - die Fakes von `metadata` in `match_test.go` (Haken `partial`, `onTitle`, `ageHook`, Methode
+    `SearchRecordingMatches`) und `recording_match_test.go`. Dort rechnet `RecordingAge` jetzt aus dem
+    Zertifikat, wie der Dienst; das feste `nil` ist weg.
+- Migration 00114 unverändert, `aufnahmen-5a.sql` nicht neu eingefroren.
+
+**Belege der Korrekturrunde** (im Käfig, nacheinander, auf `cf87a6db2`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `./internal/recording/...`, `./internal/metadata/...`, `./internal/api/...`,
+  `./internal/store/...`, `./internal/sandboxguard/...`, `./internal/live/...` und `./cmd/...`: 22 Pakete
+  «ok» (`recording` 87,8 s, `metadata` 20,8 s, `api` 57,7 s, `store` 176,5 s, `live` 42,7 s).
+- `go test -count=1 -race ./internal/recording/...` grün (232,3 s).
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- `go tool golangci-lint run` für `recording`, `metadata`, `api` und `live`: «0 issues.».
+- Jeder der vier Commits baut für sich (`go build ./...` und `go vet` der berührten Pakete auf dem Stand
+  jedes Commits).
+
+**Bekannte Grenzen (Nachtrag):**
+
+- Ersetzt «Ein automatischer Treffer wird nicht neu versucht» und «Gruppe in der Bibliothek» oben: beide
+  sind behoben (H-1, H-6).
+- **H-9 Folge über den Untertitel:** liest bis zu 40 Staffeln je Textsprache, je Lauf einmal je Staffel.
+- **Gruppeneintrag:** Die Bildroute greift nur auf die Folge mit Treffer zurück, wenn der Eintrag selbst kein
+  Bild dieser Art hat. Die Freigabe im Eintrag ist die jener Folge.
+- **Neurechnen:** läuft jetzt auch täglich über alle Treffer, ohne Anfrage, in Seiten zu 500.
+- **Begrenzer:** eigener, je Konto, nicht der der Wunschsuche (H-4).
+
+**Offen für Marco (Nachtrag):** die zwei Entscheide des Koordinators, H-1 (unvollständige automatische
+Treffer bis sieben Tage neu versuchen) und H-3 (Folgenschlüssel aus dem Treffer weicht abweichenden
+Untertiteln). Weiter offen: «Nur TMDB» (H-2).
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
