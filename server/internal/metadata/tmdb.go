@@ -3,6 +3,7 @@ package metadata
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -358,10 +359,20 @@ func (c *Client) Search(ctx context.Context, kind, query string, year *int, incl
 // a title of the programme data in that language can be compared with them (the recordings, concept
 // 32 section 10.2).
 func (c *Client) SearchIn(ctx context.Context, kind, query, lang string, year *int, includeAdult bool) ([]SearchResult, error) {
+	list, _, err := c.SearchPage(ctx, kind, query, lang, year, includeAdult, 1)
+	return list, err
+}
+
+// SearchPage is SearchIn for page n (from 1) of the results, with the number of pages TMDB has.
+func (c *Client) SearchPage(ctx context.Context, kind, query, lang string, year *int, includeAdult bool, n int) ([]SearchResult, int, error) {
 	var res struct {
-		Results []SearchResult `json:"results"`
+		Results    []SearchResult `json:"results"`
+		TotalPages int            `json:"total_pages"`
 	}
 	q := url.Values{"query": {query}, "language": {lang}}
+	if n > 1 {
+		q.Set("page", strconv.Itoa(n))
+	}
 	if includeAdult {
 		q.Set("include_adult", "true") // metadata.tmdb_include_adult (concept 10 4.1)
 	}
@@ -373,9 +384,9 @@ func (c *Client) SearchIn(ctx context.Context, kind, query, lang string, year *i
 		}
 	}
 	if err := c.getJSON(ctx, "/search/"+kind, q, &res); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return res.Results, nil
+	return res.Results, res.TotalPages, nil
 }
 
 // Video is one entry of /movie/{id}/videos or /tv/{id}/videos. Lang is empty for a video without
@@ -580,6 +591,12 @@ func (c *Client) send(ctx context.Context, req *http.Request) (*http.Response, e
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, ctxErr
+		}
+		// The *url.Error names the whole address with its query, a search term among it (rule 10):
+		// only the error inside it is kept.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
 		}
 		return nil, fmt.Errorf("%w: %s: %w", model.ErrTMDBUnreachable, req.URL.Path, err)
 	}

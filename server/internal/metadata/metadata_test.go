@@ -18,6 +18,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -272,6 +273,14 @@ func newFakeTMDB(t *testing.T) *fakeTMDB {
 			results = append(results,
 				map[string]any{"id": 999, "release_date": "1990-01-01"},
 				map[string]any{"id": 601, "release_date": "2002-05-01"})
+		}
+		// Searches with several pages of results (the recordings, package 5a H-8): one film per page.
+		if pages := map[string]int{"Two Pages": 2, "Many Pages": 5}[q.Get("query")]; pages > 0 {
+			page, _ := strconv.Atoi(q.Get("page"))
+			page = max(page, 1)
+			writeJSON(w, map[string]any{"results": []any{map[string]any{"id": 700 + page, "title": "Page", "release_date": "2000-01-01"}},
+				"total_pages": pages})
+			return
 		}
 		writeJSON(w, map[string]any{"results": results})
 	}))

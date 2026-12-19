@@ -113,7 +113,7 @@ func (c *ttlCache[V]) put(key string, v V, now time.Time) {
 
 // recordingCaches are the answers kept for the recordings.
 type recordingCaches struct {
-	search  ttlCache[[]ExternalHit]
+	search  ttlCache[recordingSearch]
 	titles  ttlCache[RecordingTitle]
 	seasons ttlCache[[]RecordingEpisode]
 }
@@ -147,21 +147,43 @@ func (s *Service) recordingLangs(ctx context.Context) ([]string, error) {
 // model.ErrProviderNotConfigured without a TMDB key, model.ErrTMDBKeyInvalid and
 // model.ErrTMDBUnreachable as TMDB answered.
 func (s *Service) SearchRecordingTitles(ctx context.Context, media, query string) ([]ExternalHit, error) {
+	hits, _, err := s.searchRecordings(ctx, media, query, 1)
+	return hits, err
+}
+
+// recordingMatchPages is how many pages of results SearchRecordingMatches reads at most.
+const recordingMatchPages = 3
+
+// SearchRecordingMatches is SearchRecordingTitles for the automatic match: it reads the further
+// pages of the results too, up to recordingMatchPages, so a second candidate with the same title on a
+// later page is seen (K32-T-42). complete is false when TMDB has more pages than that: the match
+// then counts no candidate as unique.
+func (s *Service) SearchRecordingMatches(ctx context.Context, media, query string) (hits []ExternalHit, complete bool, err error) {
+	return s.searchRecordings(ctx, media, query, recordingMatchPages)
+}
+
+// recordingSearch is what the cache keeps of a search: the hits and whether they are all.
+type recordingSearch struct {
+	hits     []ExternalHit
+	complete bool
+}
+
+func (s *Service) searchRecordings(ctx context.Context, media, query string, pages int) ([]ExternalHit, bool, error) {
 	query = strings.Join(strings.Fields(query), " ")
 	langs, err := s.recordingLangs(ctx)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	lang := tmdbLang(langs[0])
-	key := media + "\x00" + lang + "\x00" + strings.ToLower(query)
-	if hits, ok := s.recording.search.get(key, s.now()); ok {
-		return hits, nil
+	key := fmt.Sprintf("%s\x00%s\x00%d\x00%s", media, lang, pages, strings.ToLower(query))
+	if r, ok := s.recording.search.get(key, s.now()); ok {
+		return r.hits, r.complete, nil
 	}
 	c, err := s.tmdb.keyed(ctx)
 	if err != nil {
-		return nil, recordingError(err)
+		return nil, false, recordingError(err)
 	}
-	hits := []ExternalHit{}
+	hits, complete := []ExternalHit{}, true
 	for _, m := range []string{MediaMovie, MediaShow} {
 		if media != "" && media != m {
 			continue
@@ -170,22 +192,31 @@ func (s *Service) SearchRecordingTitles(ctx context.Context, media, query string
 		if m == MediaShow {
 			kind = "tv"
 		}
-		rs, err := c.SearchIn(ctx, kind, query, lang, nil, s.tmdb.adult(ctx))
-		if err != nil {
-			return nil, recordingError(err)
-		}
-		for _, r := range rs {
-			h := ExternalHit{Media: m, TMDBID: r.ID, Title: r.Title, OriginalTitle: r.OriginalTitle, Year: hitYear(r.ReleaseDate)}
-			if m == MediaShow {
-				h.Title, h.OriginalTitle, h.Year = r.Name, r.OriginalName, hitYear(r.FirstAirDate)
+		for n := 1; ; n++ {
+			rs, total, err := c.SearchPage(ctx, kind, query, lang, nil, s.tmdb.adult(ctx), n)
+			if err != nil {
+				return nil, false, recordingError(err)
 			}
-			if h.TMDBID > 0 {
-				hits = append(hits, h)
+			for _, r := range rs {
+				h := ExternalHit{Media: m, TMDBID: r.ID, Title: r.Title, OriginalTitle: r.OriginalTitle, Year: hitYear(r.ReleaseDate)}
+				if m == MediaShow {
+					h.Title, h.OriginalTitle, h.Year = r.Name, r.OriginalName, hitYear(r.FirstAirDate)
+				}
+				if h.TMDBID > 0 {
+					hits = append(hits, h)
+				}
+			}
+			if n >= total || len(rs) == 0 {
+				break
+			}
+			if n == pages {
+				complete = false
+				break
 			}
 		}
 	}
-	s.recording.search.put(key, hits, s.now())
-	return hits, nil
+	s.recording.search.put(key, recordingSearch{hits: hits, complete: complete}, s.now())
+	return hits, complete, nil
 }
 
 // RecordingTitle reads a film or a series from TMDB in every text language of the server: texts,
@@ -197,17 +228,18 @@ func (s *Service) RecordingTitle(ctx context.Context, media string, tmdbID int64
 	if !validExternal(media, tmdbID) {
 		return RecordingTitle{}, model.ErrNotFound
 	}
-	key := externalKey(media, tmdbID)
+	st, err := s.Settings(ctx)
+	if err != nil {
+		return RecordingTitle{}, err
+	}
+	// MinAge depends on the rating country: a title read for another country is read again.
+	key := externalKey(media, tmdbID) + "\x00" + st.RatingCountry
 	if t, ok := s.recording.titles.get(key, s.now()); ok {
 		return t, nil
 	}
 	c, err := s.tmdb.keyed(ctx)
 	if err != nil {
 		return RecordingTitle{}, recordingError(err)
-	}
-	st, err := s.Settings(ctx)
-	if err != nil {
-		return RecordingTitle{}, err
 	}
 	langs, err := s.recordingLangs(ctx)
 	if err != nil {
