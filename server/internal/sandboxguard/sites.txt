@@ -3,7 +3,7 @@
 # <kind>  <package>  <function>  <class>  [<guard tests>]  <reason>
 #
 # Kinds: http (non-GET request), smtp, webpush, file (creates, changes or removes in the file
-# system), live (a request, round trip or dial below internal/live, GET included). Classes: blocked (with the TestSandbox… tests that prove it), reads, inside, helper.
+# system), live (a request, round trip or dial below internal/live, GET included). Classes: blocked (with the TestSandbox… tests that prove it), reads, inside, helper, marked (writes only into a folder whose marker belongs to the running mode, with its TestSandbox… tests).
 
 # --- http ------------------------------------------------------------------------------------------
 
@@ -132,6 +132,14 @@ file  internal/metadata  (*Service).SweepOrphanImages  inside  removes orphaned 
 file  internal/metadata  (*Service).RemoveItemImages  inside  removes the image folders of removed items below the cache root it opens (paths.Open(s.cache))
 file  internal/metadata  (*Service).ClearItemImage  inside  removes the cleared image of an item below the cache root it opens (paths.Open(s.cache))
 file  internal/metadata  (*Service).OpenGenreBackdrop  inside  fetches a missing genre backdrop below the cache root it opens (paths.Open(s.cache))
+
+# --- file: recordings (concept 32, K32-S-20): class marked ------------------------------------------
+# The recording folder is written only where its marker .slouchcat-recordings belongs to the running
+# mode; an existing marker is never changed. In sandbox mode a folder with the marker of production
+# is read-only (K32-S-18).
+
+file  internal/recording/store  CreateMarker  marked  TestSandboxRecordingNoMarkerInAFolderOfProduction  writes a new marker (O_EXCL) only into an empty folder the operator sets, with the running mode; never into a folder with an entry, never over a marker
+file  internal/recording/store  OpenAccount  marked  TestSandboxRecordingNoAccountFolderInAFolderOfProduction,TestSandboxRecordingProductionFolderIsReadonly  creates accounts/ and the account folder (0700) only in the state ok, after the marker was read again and carries the store id of the setting and the running mode
 
 # --- file: other packages that handle no library root for writing ----------------------------------
 

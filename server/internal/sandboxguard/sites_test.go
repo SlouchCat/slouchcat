@@ -48,7 +48,7 @@ var (
 	liveDialer    = setOf("Dial", "DialContext")
 	liveDial      = setOf("Dial", "DialTimeout", "DialTCP", "DialUDP", "DialIP", "DialUnix")
 	kinds         = setOf("http", "smtp", "webpush", "file", "live")
-	classes       = setOf("blocked", "reads", "inside", "helper")
+	classes       = setOf("blocked", "reads", "inside", "helper", "marked")
 )
 
 // testHelperPackages are the packages of fakes and fixtures that only tests import, by path below
@@ -166,9 +166,16 @@ func parseSites(t *testing.T) []entry {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return parseSiteLines(t.Errorf, tests, readList(t, "sites.txt"))
+}
+
+// parseSiteLines parses the lines of sites.txt against the existing TestSandbox… tests and reports
+// every malformed line through errorf.
+func parseSiteLines(errorf func(string, ...any), tests map[string]bool, lines []string) []entry {
+	t := struct{ Errorf func(string, ...any) }{errorf}
 	var out []entry
 	seen := map[site]int{}
-	for i, raw := range readList(t, "sites.txt") {
+	for i, raw := range lines {
 		n := i + 1
 		line := strings.TrimSpace(raw)
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -181,7 +188,7 @@ func parseSites(t *testing.T) []entry {
 		}
 		e := entry{site: site{f[0], f[1], f[2]}, class: f[3], line: n}
 		rest := f[4:]
-		if e.class == "blocked" && len(rest) > 0 {
+		if guarded(e.class) && len(rest) > 0 {
 			e.tests, rest = strings.Split(rest[0], ","), rest[1:]
 		}
 		e.reason = strings.Join(rest, " ")
@@ -193,7 +200,7 @@ func parseSites(t *testing.T) []entry {
 			t.Errorf("sites.txt:%d: unknown kind %q (http, smtp, webpush, file)", n, e.kind)
 			valid = false
 		case !classes[e.class]:
-			t.Errorf("sites.txt:%d: unknown class %q (blocked, reads, inside, helper)", n, e.class)
+			t.Errorf("sites.txt:%d: unknown class %q (blocked, reads, inside, helper, marked)", n, e.class)
 			valid = false
 		case e.reason == "":
 			t.Errorf("sites.txt:%d: %s has no reason", n, e.site)
@@ -204,14 +211,17 @@ func parseSites(t *testing.T) []entry {
 		case e.class == "helper" && e.kind != "file":
 			t.Errorf("sites.txt:%d: only a file site can be a helper", n)
 			valid = false
+		case e.class == "marked" && e.kind != "file":
+			t.Errorf("sites.txt:%d: only a file site can be marked", n)
+			valid = false
 		}
 		for _, name := range e.tests {
 			if !strings.HasPrefix(name, "TestSandbox") || !tests[name] {
-				t.Errorf("sites.txt:%d: blocked site %s names guard test %q, which does not exist under server/", n, e.site, name)
+				t.Errorf("sites.txt:%d: %s site %s names guard test %q, which does not exist under server/", n, e.class, e.site, name)
 			}
 		}
-		if e.class == "blocked" && len(e.tests) == 0 {
-			t.Errorf("sites.txt:%d: blocked site %s names no guard test", n, e.site)
+		if guarded(e.class) && len(e.tests) == 0 {
+			t.Errorf("sites.txt:%d: %s site %s names no guard test", n, e.class, e.site)
 		}
 		if prev, dup := seen[e.site]; dup {
 			t.Errorf("sites.txt:%d: %s is listed already on line %d", n, e.site, prev)
@@ -224,6 +234,11 @@ func parseSites(t *testing.T) []entry {
 	}
 	return out
 }
+
+// guarded reports whether a class names its TestSandbox… guard tests in the fifth field: blocked
+// (refused in sandbox mode) and marked (writes only into a folder whose marker belongs to the
+// running mode, concept 32 K32-S-20).
+func guarded(class string) bool { return class == "blocked" || class == "marked" }
 
 // funcKey names a function the way the list does: "Name" or "(*T).Name" / "(T).Name".
 func funcKey(fn *types.Func) string {
