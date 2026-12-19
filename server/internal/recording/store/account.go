@@ -43,24 +43,24 @@ func OpenAccount(f Folder, env Env, key string) (*os.Root, error) {
 		}
 		return nil, fmt.Errorf("%w: marker %s", ErrNotUsable, st)
 	}
+	// subdir opens the real directory name of parent as a root, created with mode 0700 when
+	// missing. A literal, so its one write stays a site of OpenAccount, behind the marker check.
+	subdir := func(parent *os.Root, name string) (*os.Root, error) {
+		if _, err := parent.Lstat(name); errors.Is(err, fs.ErrNotExist) {
+			if err := parent.Mkdir(name, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
+				return nil, fmt.Errorf("recording store: create folder: %w", err)
+			}
+		}
+		sub, err := paths.OpenDirIn(parent, name)
+		if err != nil {
+			return nil, fmt.Errorf("recording store: open folder: %w", err)
+		}
+		return sub, nil
+	}
 	accounts, err := subdir(dir, AccountsDir)
 	if err != nil {
 		return nil, err
 	}
 	defer accounts.Close()
 	return subdir(accounts, key)
-}
-
-// subdir opens the real directory name of parent as a root, created with mode 0700 when missing.
-func subdir(parent *os.Root, name string) (*os.Root, error) {
-	if _, err := parent.Lstat(name); errors.Is(err, fs.ErrNotExist) {
-		if err := parent.Mkdir(name, 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
-			return nil, fmt.Errorf("recording store: create folder: %w", err)
-		}
-	}
-	sub, err := paths.OpenDirIn(parent, name)
-	if err != nil {
-		return nil, fmt.Errorf("recording store: open folder: %w", err)
-	}
-	return sub, nil
 }

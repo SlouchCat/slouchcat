@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
-
-	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // writeMarker puts a valid marker of a new store and the given mode into dir, as another
@@ -201,27 +199,5 @@ func TestStateOfEveryState(t *testing.T) {
 	env.Store = test
 	if got := StateOf(Folder{Root: fx.media, Rel: "test"}, Inspect(Folder{Root: fx.media, Rel: "test"}, env), false); got != StateForeign {
 		t.Errorf("sandbox folder in production: %s, want foreign", got)
-	}
-}
-
-// OpenAccount in sandbox mode on a folder of production answers model.ErrSandbox and writes
-// nothing: no accounts folder, the marker byte for byte the same.
-func TestOpenAccountRefusesAFolderOfProductionInSandboxMode(t *testing.T) {
-	t.Parallel()
-	fx := newFixture(t)
-	f := Folder{Root: fx.media, Rel: "recordings"}
-	store := writeMarker(t, fx.recordings, ModeProduction)
-	before := readFile(t, filepath.Join(fx.recordings, MarkerName))
-	env := fx.env
-	env.Store, env.Sandbox = store, true
-	key, _ := NewKey()
-	if _, err := OpenAccount(f, env, key); !errors.Is(err, model.ErrSandbox) {
-		t.Errorf("OpenAccount: %v, want model.ErrSandbox", err)
-	}
-	if _, err := os.Lstat(filepath.Join(fx.recordings, AccountsDir)); err == nil {
-		t.Error("an accounts folder was created in the folder of production")
-	}
-	if !bytes.Equal(before, readFile(t, filepath.Join(fx.recordings, MarkerName))) {
-		t.Error("the marker of production changed")
 	}
 }

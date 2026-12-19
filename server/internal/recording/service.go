@@ -1,0 +1,441 @@
+// Package recording is the service of the TV recordings (concept 32, ADR 0062) and the one owner of
+// their tables (store/recordingq, depguard rule "recordingq"). Package 2 builds the storage: the
+// recording folder with its check, marker and state, the default quota and the quota per account,
+// and the folder key of an account. The planner, the writer and the recordings themselves come
+// with the later packages.
+//
+// The folder is a configured root of SLOUCHCAT_BROWSE_ROOTS plus a relative path (setting
+// recording.root as JSON), the store id of its marker is the setting recording.store, the default
+// quota recording.quota_default_gb. Every write into the folder goes through package
+// recording/store, which writes only into an empty folder the operator sets (the marker) or into a
+// folder whose marker carries the store id and the running mode (section 17.2, class marked in
+// internal/sandboxguard/sites.txt).
+package recording
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"path/filepath"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	recstore "github.com/slouchcat/slouchcat/server/internal/recording/store"
+	"github.com/slouchcat/slouchcat/server/internal/store"
+	"github.com/slouchcat/slouchcat/server/internal/store/appq"
+	"github.com/slouchcat/slouchcat/server/internal/store/recordingq"
+)
+
+// Keys of the settings in the table settings.
+const (
+	settingRoot         = "recording.root"
+	settingStore        = "recording.store"
+	settingQuotaDefault = "recording.quota_default_gb"
+)
+
+// Limits of a quota in whole GB (K32-T-36) and the default (O-11).
+const (
+	QuotaMinGb     = 1
+	QuotaMaxGb     = 100000
+	QuotaDefaultGb = 50
+)
+
+// Service is the recording service. Safe for concurrent use.
+type Service struct {
+	db      *store.DB
+	log     *slog.Logger
+	now     func() time.Time
+	sandbox bool
+	roots   []model.BrowseRoot // the configured roots (Source configured)
+	config  string
+	cache   string
+	pause   string
+
+	// mu serialises the changes of the folder: the check, the marker and the setting belong
+	// together.
+	mu sync.Mutex
+}
+
+// Option configures a Service.
+type Option func(*Service)
+
+// WithSandbox sets the running mode (SLOUCHCAT_SANDBOX): the marker of a new folder carries it, and
+// a folder whose marker carries the other mode is never written (section 17.2).
+func WithSandbox(on bool) Option { return func(s *Service) { s.sandbox = on } }
+
+// WithBrowseRoots sets the roots a recording folder lies below: the configured roots of the folder
+// browser (browse.ClassifyRoots); roots of libraries are left out.
+func WithBrowseRoots(roots []model.BrowseRoot) Option {
+	return func(s *Service) {
+		s.roots = nil
+		for _, r := range roots {
+			if r.Source == model.BrowseRootConfigured {
+				s.roots = append(s.roots, r)
+			}
+		}
+	}
+}
+
+// WithServerFolders sets the config folder, the cache and the pause folder, which the recording
+// folder must keep away from (K32-S-01, check 2).
+func WithServerFolders(config, cache, pause string) Option {
+	return func(s *Service) { s.config, s.cache, s.pause = config, cache, pause }
+}
+
+// WithNow replaces the clock (tests).
+func WithNow(now func() time.Time) Option { return func(s *Service) { s.now = now } }
+
+// New returns the service.
+func New(db *store.DB, log *slog.Logger, opts ...Option) *Service {
+	s := &Service{db: db, log: log, now: time.Now}
+	for _, o := range opts {
+		o(s)
+	}
+	return s
+}
+
+// storedRoot is the JSON of the setting recording.root.
+type storedRoot struct {
+	Root string `json:"root"`
+	Rel  string `json:"rel"`
+}
+
+// settings are the stored values with their defaults.
+type settings struct {
+	folder recstore.Folder
+	store  string
+	quota  int
+}
+
+func (s *Service) settings(ctx context.Context) (settings, error) {
+	out := settings{quota: QuotaDefaultGb}
+	rows, err := recordingq.New(s.db.Read).ListRecordingSettings(ctx)
+	if err != nil {
+		return out, fmt.Errorf("recording: settings: %w", err)
+	}
+	for _, r := range rows {
+		switch r.Key {
+		case settingRoot:
+			var v storedRoot
+			if json.Unmarshal([]byte(r.Value), &v) == nil && filepath.IsAbs(v.Root) {
+				if rel, err := recstore.CleanRel(v.Rel); err == nil {
+					out.folder = recstore.Folder{Root: filepath.Clean(v.Root), Rel: rel}
+				}
+			}
+		case settingStore:
+			if recstore.ValidKey(r.Value) {
+				out.store = r.Value
+			}
+		case settingQuotaDefault:
+			if n, err := strconv.Atoi(r.Value); err == nil && n >= QuotaMinGb && n <= QuotaMaxGb {
+				out.quota = n
+			}
+		}
+	}
+	return out, nil
+}
+
+// env is what the checks compare a folder with, for the store id given.
+func (s *Service) env(ctx context.Context, storeID string) (recstore.Env, error) {
+	libs, err := appq.New(s.db.Read).ListAllLibraryRoots(ctx)
+	if err != nil {
+		return recstore.Env{}, fmt.Errorf("recording: library roots: %w", err)
+	}
+	env := recstore.Env{ConfigDir: s.config, CacheDir: s.cache, PauseDir: s.pause, Store: storeID, Sandbox: s.sandbox}
+	for _, r := range s.roots {
+		env.BrowseRoots = append(env.BrowseRoots, r.Path)
+	}
+	for _, l := range libs {
+		env.LibraryRoots = append(env.LibraryRoots, l.Path)
+	}
+	return env, nil
+}
+
+// Settings answers getLiveRecordingSettings: the folder with its state, the result of every check
+// and the warnings, the space of its file system and the default quota. The checks run on every
+// call and write nothing.
+func (s *Service) Settings(ctx context.Context) (model.RecordingSettings, error) {
+	st, err := s.settings(ctx)
+	if err != nil {
+		return model.RecordingSettings{}, err
+	}
+	out := model.RecordingSettings{State: string(recstore.StateUnset), Checks: []model.RecordingCheck{}, Warnings: []string{},
+		FreeBytes: -1, TotalBytes: -1, QuotaDefaultGb: st.quota}
+	if !st.folder.IsSet() {
+		return out, nil
+	}
+	env, err := s.env(ctx, st.store)
+	if err != nil {
+		return model.RecordingSettings{}, err
+	}
+	rep := recstore.Inspect(st.folder, env)
+	out.State = string(recstore.StateOf(st.folder, rep, s.sandbox))
+	out.Folder = &model.RecordingFolder{RootPath: st.folder.Root, Rel: st.folder.Rel, Path: st.folder.Path()}
+	for _, r := range s.roots {
+		if filepath.Clean(r.Path) == st.folder.Root {
+			out.Folder.RootID = r.ID
+			break
+		}
+	}
+	for _, c := range recstore.Checks {
+		out.Checks = append(out.Checks, model.RecordingCheck{Check: string(c), Result: string(rep.Result(c))})
+	}
+	for _, w := range rep.Warnings {
+		out.Warnings = append(out.Warnings, string(w))
+	}
+	if rep.Result(recstore.CheckDirectory) == recstore.Passed {
+		if free, total, err := recstore.Space(st.folder, env); err == nil {
+			out.FreeBytes, out.TotalBytes = free, total
+		}
+	}
+	return out, nil
+}
+
+// UpdateSettings answers updateLiveRecordingSettings. The default quota must lie between 1 and
+// 100 000 GB. A folder must be below a configured root (by id) with a relative path that cannot
+// leave it, and it must pass every check of K32-S-01 (section 6.7, as far as it can be decided
+// without recordings): an empty folder gets a new marker with a new store id and the running mode,
+// a folder with the marker of the store set now is taken as it is, any other is refused with a
+// *model.RecordingFolderError; in sandbox mode a folder of production is refused with
+// model.ErrSandbox. Nothing is moved, and nothing is stored when a value is refused.
+func (s *Service) UpdateSettings(ctx context.Context, in model.RecordingSettingsInput) (model.RecordingSettings, error) {
+	var verr *model.ValidationError
+	if in.QuotaDefaultGb != nil && (*in.QuotaDefaultGb < QuotaMinGb || *in.QuotaDefaultGb > QuotaMaxGb) {
+		verr = verr.Add("quotaDefaultGb", "invalid_value")
+	}
+	var folder recstore.Folder
+	if in.Folder != nil {
+		root, ok := s.rootByID(in.Folder.RootID)
+		if !ok {
+			verr = verr.Add("folder.rootId", "unknown_root")
+		}
+		rel, err := recstore.CleanRel(in.Folder.Rel)
+		if err != nil {
+			verr = verr.Add("folder.rel", "invalid_path")
+		}
+		folder = recstore.Folder{Root: filepath.Clean(root.Path), Rel: rel}
+	}
+	if verr != nil {
+		return model.RecordingSettings{}, verr
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, err := s.settings(ctx)
+	if err != nil {
+		return model.RecordingSettings{}, err
+	}
+	values := map[string]string{}
+	if in.QuotaDefaultGb != nil {
+		values[settingQuotaDefault] = strconv.Itoa(*in.QuotaDefaultGb)
+	}
+	if in.Folder != nil {
+		storeID, err := s.takeFolder(ctx, folder, st.store)
+		if err != nil {
+			return model.RecordingSettings{}, err
+		}
+		raw, err := json.Marshal(storedRoot{Root: folder.Root, Rel: folder.Rel})
+		if err != nil {
+			return model.RecordingSettings{}, fmt.Errorf("recording: folder: %w", err)
+		}
+		values[settingRoot], values[settingStore] = string(raw), storeID
+	}
+	if err := s.storeSettings(ctx, values); err != nil {
+		return model.RecordingSettings{}, err
+	}
+	if in.Folder != nil {
+		s.log.Info("recording folder set", "sandbox", s.sandbox)
+	}
+	return s.Settings(ctx)
+}
+
+// takeFolder checks a new folder and returns the store id it carries: the current one for a folder
+// with its marker, a new one for an empty folder, which gets its marker now.
+func (s *Service) takeFolder(ctx context.Context, folder recstore.Folder, current string) (string, error) {
+	env, err := s.env(ctx, current)
+	if err != nil {
+		return "", err
+	}
+	rep := recstore.Inspect(folder, env)
+	if s.sandbox && rep.Marker.Mode == recstore.ModeProduction && rep.MarkerStatus != recstore.MarkerMissing &&
+		rep.MarkerStatus != recstore.MarkerInvalid {
+		return "", fmt.Errorf("recording: a folder of production in sandbox mode: %w", model.ErrSandbox)
+	}
+	if !rep.Accepts() {
+		failed := []string{}
+		for _, c := range rep.Failed() {
+			failed = append(failed, string(c))
+		}
+		return "", &model.RecordingFolderError{Failed: failed}
+	}
+	if !rep.Empty {
+		return current, nil // the marker of this store and mode (check 5)
+	}
+	m, err := recstore.CreateMarker(folder, env, s.now())
+	switch {
+	case errors.Is(err, recstore.ErrNotEmpty):
+		return "", &model.RecordingFolderError{Failed: []string{string(recstore.CheckEmptyOrMarked)}}
+	case errors.Is(err, recstore.ErrNotUsable):
+		return "", &model.RecordingFolderError{Failed: []string{string(recstore.CheckDirectory)}}
+	case err != nil:
+		return "", fmt.Errorf("recording: %w", err)
+	}
+	return m.Store, nil
+}
+
+// rootByID returns the configured root with id.
+func (s *Service) rootByID(id string) (model.BrowseRoot, bool) {
+	for _, r := range s.roots {
+		if r.ID == id && filepath.IsAbs(r.Path) {
+			return r, true
+		}
+	}
+	return model.BrowseRoot{}, false
+}
+
+func (s *Service) storeSettings(ctx context.Context, values map[string]string) error {
+	if len(values) == 0 {
+		return nil
+	}
+	tx, err := s.db.Write.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("recording: begin: %w", err)
+	}
+	q := recordingq.New(tx)
+	now := s.now().UnixMilli()
+	for k, v := range values {
+		if err := q.SetRecordingSetting(ctx, recordingq.SetRecordingSettingParams{Key: k, Value: v, Now: now}); err != nil {
+			_ = tx.Rollback()
+			return fmt.Errorf("recording: store setting: %w", err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("recording: commit: %w", err)
+	}
+	return nil
+}
+
+// Accounts answers listLiveRecordingAccounts: every account with the quota that applies to it.
+func (s *Service) Accounts(ctx context.Context) ([]model.RecordingAccount, error) {
+	st, err := s.settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := recordingq.New(s.db.Read).ListRecordingAccounts(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("recording: accounts: %w", err)
+	}
+	out := make([]model.RecordingAccount, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, account(r.ID, r.Email, r.RecordingQuotaGb, st.quota))
+	}
+	return out, nil
+}
+
+// SetQuota answers setLiveRecordingQuota: an own quota (1 to 100 000 GB) or, with nil, the default.
+// model.ErrNotFound for an unknown account.
+func (s *Service) SetQuota(ctx context.Context, accountID int64, quotaGb *int) (model.RecordingAccount, error) {
+	if quotaGb != nil && (*quotaGb < QuotaMinGb || *quotaGb > QuotaMaxGb) {
+		return model.RecordingAccount{}, (&model.ValidationError{}).Add("quotaGb", "invalid_value")
+	}
+	var v sql.NullInt64
+	if quotaGb != nil {
+		v = sql.NullInt64{Int64: int64(*quotaGb), Valid: true}
+	}
+	n, err := recordingq.New(s.db.Write).SetRecordingQuota(ctx, recordingq.SetRecordingQuotaParams{QuotaGb: v, Now: s.now().UnixMilli(), ID: accountID})
+	if err != nil {
+		return model.RecordingAccount{}, fmt.Errorf("recording: set quota: %w", err)
+	}
+	if n == 0 {
+		return model.RecordingAccount{}, model.ErrNotFound
+	}
+	st, err := s.settings(ctx)
+	if err != nil {
+		return model.RecordingAccount{}, err
+	}
+	r, err := recordingq.New(s.db.Read).GetRecordingAccount(ctx, accountID)
+	if err != nil {
+		return model.RecordingAccount{}, fmt.Errorf("recording: account: %w", err)
+	}
+	return account(r.ID, r.Email, r.RecordingQuotaGb, st.quota), nil
+}
+
+func account(id int64, email string, own sql.NullInt64, def int) model.RecordingAccount {
+	a := model.RecordingAccount{ID: id, Email: email, QuotaGb: def}
+	if own.Valid {
+		a.QuotaGb, a.Custom = int(own.Int64), true
+	}
+	return a
+}
+
+// AccountKey returns the folder key of the account (K32-S-03), drawn and stored at its first use.
+// A stored key without the form of a key is an error and never becomes part of a path.
+// model.ErrNotFound for an unknown account.
+func (s *Service) AccountKey(ctx context.Context, accountID int64) (string, error) {
+	for range 2 {
+		r, err := recordingq.New(s.db.Read).GetRecordingAccount(ctx, accountID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", model.ErrNotFound
+		}
+		if err != nil {
+			return "", fmt.Errorf("recording: account: %w", err)
+		}
+		if r.RecordingKey.Valid {
+			if !recstore.ValidKey(r.RecordingKey.String) {
+				return "", fmt.Errorf("recording: account %d: %w", accountID, recstore.ErrBadKey)
+			}
+			return r.RecordingKey.String, nil
+		}
+		key, err := recstore.NewKey()
+		if err != nil {
+			return "", err
+		}
+		// Stored only while the account has none; a key another caller stored first wins, and the
+		// next round reads it.
+		if _, err := recordingq.New(s.db.Write).SetRecordingKey(ctx, recordingq.SetRecordingKeyParams{
+			RecordingKey: sql.NullString{String: key, Valid: true}, ID: accountID}); err != nil {
+			return "", fmt.Errorf("recording: store account key: %w", err)
+		}
+	}
+	return "", errors.New("recording: the account key could not be stored")
+}
+
+// Folder returns the absolute path of the recording folder when one is set, for package library:
+// no new library root in, equal to or above it (K32-S-01, check 3).
+func (s *Service) Folder(ctx context.Context) (string, bool, error) {
+	st, err := s.settings(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	if !st.folder.IsSet() {
+		return "", false, nil
+	}
+	p := st.folder.Path()
+	return p, p != "", nil
+}
+
+// LogState runs the checks once and logs the state of the folder, at the start of the server
+// (section 6.1: the folder may have changed since it was set). Never a path (rule 10 keeps logs
+// free of what they need not carry).
+func (s *Service) LogState(ctx context.Context) {
+	set, err := s.Settings(ctx)
+	if err != nil {
+		s.log.Warn("recording folder not checked", "err", err)
+		return
+	}
+	failed := []string{}
+	for _, c := range set.Checks {
+		if c.Result == string(recstore.Failed) {
+			failed = append(failed, c.Check)
+		}
+	}
+	level := slog.LevelInfo
+	if set.State != string(recstore.StateOK) && set.State != string(recstore.StateUnset) {
+		level = slog.LevelWarn
+	}
+	s.log.Log(ctx, level, "recording folder", "state", set.State, "failed_checks", failed, "warnings", set.Warnings)
+}
