@@ -548,4 +548,6 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   `missed`) (Stichtag 19. Dezember 2026, 12:00 UTC). Dann `store.Dump`. `TestFrozenStatesMigrate` prüft mit
   `frozenAufnahmen3b1CoversTheStage`, dass alle vier nach den späteren Migrationen unverändert vorhanden sind
   und dass die Sicht `visible_recordings` dem Profil des Eigentümers drei, dem Kinderprofil und dem Gast keine
-  zeigt.
+  zeigt. Am selben Tag auf demselben Weg neu erzeugt, nachdem 00111 (noch nicht veröffentlicht) die beiden
+  Eindeutigkeiten um die Herkunft `sandbox_origin` erweitert hat; sonst unterscheidet sich nur der Zeitstempel
+  von 00111 in `goose_db_version`. Die Prüfung verlangt auch, dass beide Eindeutigkeiten je Herkunft gelten.

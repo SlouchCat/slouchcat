@@ -28,8 +28,8 @@ func recordingRow(n int, set map[string]string) string {
 }
 
 // Migration 00111 (concept 32 package 3b part 1, sections 7, 9 and 12): the table of the recordings
-// with its limits, the two unique conditions of K32-T-30, what happens when account, profile or
-// channel go, and the view of the visibility rule.
+// with its limits, the two unique conditions of K32-T-30 (per origin, section 17.2), what happens
+// when account, profile or channel go, and the view of the visibility rule.
 func TestMigration00111Recordings(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -121,6 +121,19 @@ func TestMigration00111Recordings(t *testing.T) {
 			t.Errorf("%s was accepted", what)
 		}
 	}
+	// Both conditions hold per origin: on a copy an own order stands beside the planned one of
+	// production (section 17.2).
+	for _, index := range []string{"recordings_one_per_programme", "recordings_one_instant"} {
+		if n := count(`SELECT count(*) FROM pragma_index_info(?) WHERE name = 'sandbox_origin'`, index); n != 1 {
+			t.Errorf("%s does not hold per origin", index)
+		}
+	}
+	mustExec(t, db.Write, recordingRow(9, map[string]string{"sandbox_origin": "1"}))
+	if _, err := db.Write.ExecContext(ctx, recordingRow(10, map[string]string{"sandbox_origin": "1", "state": "'waiting'", "reason": "'no_slot'"})); err == nil {
+		t.Error("a second order of the programme in the same origin was accepted")
+	}
+	mustExec(t, db.Write, `DELETE FROM recordings WHERE public_id = ?`, fmt.Sprintf("01KD%022d", 9))
+
 	// The same programme for another account, on another channel and after the first one ended.
 	mustExec(t, db.Write, recordingRow(2, map[string]string{"account_id": "2", "profile_id": "4"}))
 	mustExec(t, db.Write, recordingRow(3, map[string]string{"channel_id": "2", "channel_name": "'Zwei'"}))
@@ -145,6 +158,8 @@ func TestMigration00111Recordings(t *testing.T) {
 		t.Error("a second instant recording without a programme on the channel was accepted")
 	}
 	mustExec(t, db.Write, recordingRow(6, with(map[string]string{"channel_id": "2"})))
+	mustExec(t, db.Write, recordingRow(9, with(map[string]string{"sandbox_origin": "1"})))
+	mustExec(t, db.Write, `DELETE FROM recordings WHERE public_id = ?`, fmt.Sprintf("01KD%022d", 9))
 	mustExec(t, db.Write, recordingRow(7, with(map[string]string{"account_id": "2", "profile_id": "4"})))
 	mustExec(t, db.Write, `UPDATE recordings SET state = 'failed' WHERE public_id = ?`, fmt.Sprintf("01KD%022d", 5))
 	mustExec(t, db.Write, recordingRow(8, instant))

@@ -44,7 +44,9 @@
 --
 -- Unique (K32-T-30): per account, channel and programme start at most one recording that is planned,
 -- waiting or running; for instant recordings without a programme a condition of its own, because an
--- empty programme start would always count as different.
+-- empty programme start would always count as different. Both hold per origin (sandbox_origin,
+-- section 17.2): on a copy a row of production never runs, so an order of the running mode stands
+-- beside it.
 --
 -- visible_recordings: the one place of the visibility rule (K32-S-05, K32-S-06, K32-S-09), after the
 -- model of visible_items. A profile sees a recording of its own account when account and profile
@@ -115,10 +117,10 @@ CREATE TABLE recordings (
     CHECK (state NOT IN ('waiting', 'incomplete', 'failed', 'cancelled') OR reason IS NOT NULL)
 ) STRICT;
 
-CREATE UNIQUE INDEX recordings_one_per_programme ON recordings (account_id, channel_id, programme_start)
+CREATE UNIQUE INDEX recordings_one_per_programme ON recordings (account_id, sandbox_origin, channel_id, programme_start)
     WHERE programme_start IS NOT NULL AND state IN ('planned', 'waiting', 'recording');
 
-CREATE UNIQUE INDEX recordings_one_instant ON recordings (account_id, channel_id)
+CREATE UNIQUE INDEX recordings_one_instant ON recordings (account_id, sandbox_origin, channel_id)
     WHERE programme_start IS NULL AND state IN ('waiting', 'recording');
 
 -- The planner: what is planned, waiting or running, by the start of its window.

@@ -100,7 +100,7 @@ INSERT INTO "goose_db_version" VALUES (93, 107, 1, '2026-12-16 23:22:00 +0000 UT
 INSERT INTO "goose_db_version" VALUES (94, 108, 1, '2026-12-19 01:48:33 +0000 UTC');
 INSERT INTO "goose_db_version" VALUES (95, 109, 1, '2026-12-19 01:48:33 +0000 UTC');
 INSERT INTO "goose_db_version" VALUES (96, 110, 1, '2026-12-19 02:53:16 +0000 UTC');
-INSERT INTO "goose_db_version" VALUES (97, 111, 1, '2026-12-19 03:38:31 +0000 UTC');
+INSERT INTO "goose_db_version" VALUES (97, 111, 1, '2026-12-19 13:33:44 +0000 UTC');
 CREATE TABLE jobs (
     id              INTEGER PRIMARY KEY,
     type            TEXT    NOT NULL,
@@ -3617,9 +3617,9 @@ CREATE INDEX live_source_groups_target ON live_source_groups (group_id) WHERE gr
 CREATE INDEX live_source_entries_group ON live_source_entries (source_group_id);
 CREATE UNIQUE INDEX live_channels_entry ON live_channels (entry_id) WHERE entry_id IS NOT NULL;
 CREATE UNIQUE INDEX accounts_recording_key ON accounts (recording_key) WHERE recording_key IS NOT NULL;
-CREATE UNIQUE INDEX recordings_one_per_programme ON recordings (account_id, channel_id, programme_start)
+CREATE UNIQUE INDEX recordings_one_per_programme ON recordings (account_id, sandbox_origin, channel_id, programme_start)
     WHERE programme_start IS NOT NULL AND state IN ('planned', 'waiting', 'recording');
-CREATE UNIQUE INDEX recordings_one_instant ON recordings (account_id, channel_id)
+CREATE UNIQUE INDEX recordings_one_instant ON recordings (account_id, sandbox_origin, channel_id)
     WHERE programme_start IS NULL AND state IN ('waiting', 'recording');
 CREATE INDEX recordings_active ON recordings (state, window_start)
     WHERE state IN ('planned', 'waiting', 'recording');

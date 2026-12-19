@@ -95,6 +95,9 @@ func frozenAufnahmen3b1CoversTheStage(t *testing.T, db *DB) {
 		"the folder key of aufnahmen-2.sql":           `SELECT count(*) FROM accounts WHERE id = 1 AND recording_key = '0123456789ABCDEFGHJKMNPQRS'`,
 		"foreign keys of the frozen state hold":       `SELECT count(*) = 0 FROM pragma_foreign_key_check`,
 		"the two unique conditions of the recordings": `SELECT count(*) = 2 FROM pragma_index_list('recordings') WHERE "unique" = 1 AND partial = 1`,
+		"both unique conditions hold per origin": `SELECT count(*) = 2 FROM pragma_index_list('recordings') AS l
+			WHERE l.name IN ('recordings_one_per_programme', 'recordings_one_instant')
+			AND EXISTS (SELECT 1 FROM pragma_index_info(l.name) WHERE name = 'sandbox_origin')`,
 	} {
 		var n int
 		if err := db.Read.QueryRow(query).Scan(&n); err != nil {
