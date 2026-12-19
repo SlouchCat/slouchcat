@@ -156,7 +156,8 @@ type reception struct {
 	// that wait early, and onPark tells the service the problem (outside the lock). mayTry, if not
 	// nil, is asked before the attempt that follows a wait of the hold (outside the lock); heldErr
 	// and heldWait are the error and the wait of the last hold, and heldErr marks a reception that
-	// held on once (attemptCtx). watched: a viewer attached at some time (untap).
+	// held on once: its attempts while it runs for its taps alone, the one after a wait of the hold
+	// included, are those of a hold (attemptCtx). watched: a viewer attached at some time (untap).
 	taps     int
 	parked   bool
 	wake     chan struct{}
@@ -165,9 +166,6 @@ type reception struct {
 	heldErr  error
 	heldWait time.Duration
 	watched  bool
-	// heldTry marks the next connection attempt as the one that follows a wait of the hold
-	// (attemptCtx).
-	heldTry bool
 
 	// groups, if not nil (a multicast reception), counts the joined groups of the service and those
 	// that delivered since their join. joined, joinDelivered and delivered belong to the

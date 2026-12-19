@@ -404,7 +404,7 @@ func (rc *reception) recording() bool {
 // slot (K32-T-53), stays disturbed with the problem and waits wait for one attempt, without the
 // ladder, logged at Debug after the first time (as the quiet retry of a kept-warm channel, 5.7).
 //
-// That attempt is the one of a hold (attemptCtx, openHeld): it teaches the login no lock time and
+// That attempt is one of a hold, marked through heldErr (attemptCtx, openHeld): it teaches the login no lock time and
 // never stands before a viewer. It begins only when mayTry allows it, else the round is skipped and
 // the next one follows after wait; one that gave way (errTapYielded) is a failed round with the
 // error and the wait of before. A viewer who attaches meanwhile gets the whole ladder at once
@@ -453,12 +453,11 @@ func (rc *reception) holdOn(err error, wait time.Duration) error {
 	}
 	t := time.NewTimer(wait)
 	defer t.Stop()
-	due := false
 	for waiting := true; waiting; {
 		select {
 		case <-t.C:
 			if mayTry == nil || mayTry() {
-				due, waiting = true, false
+				waiting = false
 			} else {
 				t.Reset(wait) // a viewer of the login starts, or a connection of it is being set up
 			}
@@ -478,8 +477,7 @@ func (rc *reception) holdOn(err error, wait time.Duration) error {
 		rc.parked, rc.wake, rc.ending = false, nil, true
 		return err
 	}
-	rc.heldTry = due && rc.parked // not when a viewer came just now: its attempts are as ever
-	rc.resumeLocked()             // nothing to do when a viewer came (attach)
+	rc.resumeLocked() // nothing to do when a viewer came (attach)
 	return nil
 }
 
@@ -488,8 +486,8 @@ func (rc *reception) holdOn(err error, wait time.Duration) error {
 type heldAttempt struct{}
 
 // attemptCtx returns the context of the next connection attempt: the reception's own, marked as an
-// attempt of a hold for the one that follows a wait of holdOn, and for every one of a reception
-// that held on once and runs for its taps alone. The opener of a slot sets a marked attempt up
+// attempt of a hold for every one of a reception that held on once (heldErr) and runs for its taps
+// alone, the one that follows a wait of holdOn included. The opener of a slot sets a marked attempt up
 // apart (gated, openHeld).
 //
 // Such a reception teaches its login no lock time until it ends, also on the ladder after it
@@ -500,8 +498,7 @@ type heldAttempt struct{}
 // reception's goroutine.
 func (rc *reception) attemptCtx() context.Context {
 	rc.mu.Lock()
-	held := (rc.heldTry || rc.heldErr != nil) && rc.taps > 0 && rc.viewers == rc.feeds
-	rc.heldTry = false
+	held := rc.heldErr != nil && rc.taps > 0 && rc.viewers == rc.feeds
 	rc.mu.Unlock()
 	if !held {
 		return rc.ctx

@@ -23,7 +23,7 @@ import (
 
 // heldCtx marks ctx as the one attempt of a hold, as reception.attemptCtx does.
 func heldCtx(ctx context.Context) context.Context {
-	return context.WithValue(ctx, heldAttempt{}, true)
+	return context.WithValue(ctx, heldAttempt{}, func() bool { return false })
 }
 
 func (c *connCount) add(n int) {
@@ -932,7 +932,7 @@ func TestAttemptAfterAViewerCameBehindTheHold(t *testing.T) {
 	rc.linger = time.Minute
 	tap := tapOf(t, rc)
 	rc.mu.Lock()
-	rc.heldErr, rc.heldTry = errGone, true // as holdOn leaves it for the attempt after its wait
+	rc.heldErr = errGone // as holdOn leaves it for the attempt after its wait
 	rc.mu.Unlock()
 	v, ok := rc.attach()
 	if !ok {
