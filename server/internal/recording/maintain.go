@@ -65,7 +65,9 @@ func runMaintain(ctx context.Context, q *jobs.Queue, prio int) ([]int64, error) 
 // of the history and the expired markers. Each part runs even when one before it failed.
 func (s *Service) Maintain(ctx context.Context) error {
 	var errs []error
-	if err := s.SweepDeletions(ctx); err != nil {
+	// A folder that is not usable is no failure of the job (H-8): the entries wait for it, and the
+	// comparison tells the administrators once.
+	if err := s.SweepDeletions(ctx); err != nil && !folderWaits(err) {
 		errs = append(errs, fmt.Errorf("delete list: %w", err))
 	}
 	if err := s.Compare(ctx); err != nil {
@@ -82,6 +84,21 @@ func (s *Service) Maintain(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
+// folderWaits reports an error of the delete list that only says the folder is not usable now (not
+// mounted, not ok, the folder of the other mode): every error it joins is one of them.
+func folderWaits(err error) bool {
+	var joined interface{ Unwrap() []error }
+	if errors.As(err, &joined) {
+		for _, e := range joined.Unwrap() {
+			if !folderWaits(e) {
+				return false
+			}
+		}
+		return true
+	}
+	return errors.Is(err, recstore.ErrNotUsable) || errors.Is(err, model.ErrSandbox)
+}
+
 // storedUnknown is the JSON of the setting recording.unknown: what the last comparison of the store
 // found that the server did not create.
 type storedUnknown struct {
@@ -95,7 +112,14 @@ type storedUnknown struct {
 // its file gets «Datei fehlt» (and loses it when the file is back), a size that differs is followed,
 // and what the server did not create is counted, never deleted. In every other state nothing
 // changes; a folder that is set but not usable is a storage problem for the administrators.
+//
+// It runs apart from the delete list (s.smu), so a folder being deleted is never counted as unknown.
+// It reads the rows before it looks at the folder and changes only a row that is still as it was
+// read (W-3): a recording that ends or is deleted meanwhile keeps what its end wrote; a running one
+// is never looked at.
 func (s *Service) Compare(ctx context.Context) error {
+	s.smu.Lock()
+	defer s.smu.Unlock()
 	st, err := s.settings(ctx)
 	if err != nil || !st.folder.IsSet() || st.store == "" {
 		return err
@@ -115,42 +139,40 @@ func (s *Service) Compare(ctx context.Context) error {
 		s.storageProblem(ctx, model.RecordingStorageUnavailable)
 		return nil
 	}
-	survey, err := recstore.SurveyFolder(st.folder, env)
-	if err != nil {
-		return err
-	}
 	q := recordingq.New(s.db.Write)
-	known := map[string]bool{}
-	folders, err := q.ListKnownRecordingFolders(ctx, sql.NullString{String: st.store, Valid: true})
-	if err != nil {
-		return err
-	}
-	for _, f := range folders {
-		known[recstore.RecordingPath(f.RecordingKey.String, f.PublicID)] = true
-	}
-	for _, origin := range []int64{0, 1} {
-		list, err := q.ListRecordingDeletions(ctx, recordingq.ListRecordingDeletionsParams{SandboxOrigin: origin, StoreID: st.store})
-		if err != nil {
-			return err
-		}
-		for _, e := range list {
-			known[e.RelPath] = true
-		}
-	}
-	unknown := storedUnknown{Store: st.store, Files: survey.Unknown, Bytes: survey.UnknownBytes}
-	for rel, found := range survey.Recordings {
-		if known[rel] {
-			unknown.Files += found.Unknown
-			unknown.Bytes += found.UnknownBytes
-		} else {
-			unknown.Files++ // the whole folder, once
-			unknown.Bytes += found.Bytes
-		}
-	}
 	rows, err := q.ListStoredRecordings(ctx, recordingq.ListStoredRecordingsParams{
 		StoreID: sql.NullString{String: st.store, Valid: true}, SandboxOrigin: flag(s.sandbox)})
 	if err != nil {
 		return err
+	}
+	knownBefore, err := s.knownFolders(ctx, q, st.store)
+	if err != nil {
+		return err
+	}
+	if s.compareHook != nil {
+		s.compareHook()
+	}
+	survey, err := recstore.SurveyFolderKnowing(st.folder, env, knownBefore)
+	if err != nil {
+		return err
+	}
+	// Read again after the survey: a folder of a recording that began meanwhile is not unknown.
+	known, err := s.knownFolders(ctx, q, st.store)
+	if err != nil {
+		return err
+	}
+	unknown := storedUnknown{Store: st.store, Files: survey.Unknown, Bytes: survey.UnknownBytes}
+	for rel, found := range survey.Recordings {
+		switch {
+		case found.Unreadable:
+			unknown.Files++ // a folder that cannot be read counts once (H-5)
+		case known[rel]:
+			unknown.Files += found.Unknown
+			unknown.Bytes += found.UnknownBytes
+		default:
+			unknown.Files++ // the whole folder, once
+			unknown.Bytes += found.Bytes
+		}
 	}
 	now := s.now().UnixMilli()
 	changed := 0
@@ -159,13 +181,20 @@ func (s *Service) Compare(ctx context.Context) error {
 			continue
 		}
 		found, ok := survey.Recordings[recstore.RecordingPath(r.RecordingKey.String, r.PublicID)]
+		if ok && found.Unreadable {
+			continue // nothing is known of its file
+		}
 		hasFile := ok && found.Size >= 0
 		if !hasFile && r.FileMissing == 0 && !r.RelPath.Valid && r.Bytes == 0 {
 			continue // ended without data: there is no file to miss
 		}
-		p := recordingq.SetRecordingFileParams{ID: r.ID, SandboxOrigin: flag(s.sandbox), Now: now, FileMissing: 1, Bytes: r.Bytes}
+		p := recordingq.SetRecordingFileParams{ID: r.ID, SandboxOrigin: flag(s.sandbox), Now: now, FileMissing: 1, Bytes: r.Bytes,
+			SeenAt: r.UpdatedAt, SeenMissing: r.FileMissing, SeenBytes: r.Bytes}
 		if hasFile {
 			p.FileMissing, p.Bytes = 0, found.Size
+		}
+		if p.FileMissing == r.FileMissing && p.Bytes == r.Bytes {
+			continue // nothing to write (H-6)
 		}
 		n, err := q.SetRecordingFile(ctx, p)
 		if err != nil {
@@ -183,6 +212,29 @@ func (s *Service) Compare(ctx context.Context) error {
 	s.log.InfoContext(ctx, "recording folder compared", "recordings", len(rows), "changed", changed,
 		"unknown_files", unknown.Files, "unknown_bytes", unknown.Bytes)
 	return nil
+}
+
+// knownFolders are the folders of the store the database knows: every recording of either origin
+// and every entry of the delete list.
+func (s *Service) knownFolders(ctx context.Context, q *recordingq.Queries, store string) (map[string]bool, error) {
+	known := map[string]bool{}
+	folders, err := q.ListKnownRecordingFolders(ctx, sql.NullString{String: store, Valid: true})
+	if err != nil {
+		return nil, err
+	}
+	for _, f := range folders {
+		known[recstore.RecordingPath(f.RecordingKey.String, f.PublicID)] = true
+	}
+	for _, origin := range []int64{0, 1} {
+		list, err := q.ListRecordingDeletions(ctx, recordingq.ListRecordingDeletionsParams{SandboxOrigin: origin, StoreID: store})
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range list {
+			known[e.RelPath] = true
+		}
+	}
+	return known, nil
 }
 
 // unknownOf reads what the last comparison of the store found that the server did not create.

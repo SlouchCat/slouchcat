@@ -264,7 +264,7 @@ func (q *Queries) ListRecordingDeletions(ctx context.Context, arg ListRecordingD
 }
 
 const listStoredRecordings = `-- name: ListStoredRecordings :many
-SELECT r.id, r.public_id, r.bytes, r.file_missing, r.rel_path, a.recording_key FROM recordings AS r
+SELECT r.id, r.public_id, r.bytes, r.file_missing, r.rel_path, r.updated_at, a.recording_key FROM recordings AS r
 JOIN accounts AS a ON a.id = r.account_id
 WHERE r.store_id = ?1 AND r.sandbox_origin = ?2 AND r.deleting = 0 AND r.cancelled_marker = 0
   AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
@@ -281,11 +281,13 @@ type ListStoredRecordingsRow struct {
 	Bytes        int64
 	FileMissing  int64
 	RelPath      sql.NullString
+	UpdatedAt    int64
 	RecordingKey sql.NullString
 }
 
 // What the comparison looks at (K32-T-19): the recordings of the running mode in the store given that
-// are not running and not being deleted, with the folder key of their account.
+// are not running and not being deleted, with the folder key of their account and the time of their
+// last change (SetRecordingFile changes only a row that is as it was read).
 func (q *Queries) ListStoredRecordings(ctx context.Context, arg ListStoredRecordingsParams) ([]ListStoredRecordingsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listStoredRecordings, arg.StoreID, arg.SandboxOrigin)
 	if err != nil {
@@ -301,6 +303,7 @@ func (q *Queries) ListStoredRecordings(ctx context.Context, arg ListStoredRecord
 			&i.Bytes,
 			&i.FileMissing,
 			&i.RelPath,
+			&i.UpdatedAt,
 			&i.RecordingKey,
 		); err != nil {
 			return nil, err
@@ -367,6 +370,7 @@ const setRecordingFile = `-- name: SetRecordingFile :execrows
 UPDATE recordings SET file_missing = ?1, bytes = ?2, updated_at = ?3
 WHERE id = ?4 AND sandbox_origin = ?5 AND deleting = 0
   AND state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND updated_at = ?6 AND file_missing = ?7 AND bytes = ?8
   AND (file_missing <> ?1 OR bytes <> ?2)
 `
 
@@ -376,10 +380,14 @@ type SetRecordingFileParams struct {
 	Now           int64
 	ID            int64
 	SandboxOrigin int64
+	SeenAt        int64
+	SeenMissing   int64
+	SeenBytes     int64
 }
 
 // The comparison sets or clears "Datei fehlt" and follows the size on disk. Only a row of the running
-// mode with an end state that is not being deleted.
+// mode with an end state that is not being deleted, and only while it is as the comparison read it
+// before it looked at the folder (W-3): a row that changed since (it ended, it was deleted) stays.
 func (q *Queries) SetRecordingFile(ctx context.Context, arg SetRecordingFileParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setRecordingFile,
 		arg.FileMissing,
@@ -387,6 +395,9 @@ func (q *Queries) SetRecordingFile(ctx context.Context, arg SetRecordingFilePara
 		arg.Now,
 		arg.ID,
 		arg.SandboxOrigin,
+		arg.SeenAt,
+		arg.SeenMissing,
+		arg.SeenBytes,
 	)
 	if err != nil {
 		return 0, err

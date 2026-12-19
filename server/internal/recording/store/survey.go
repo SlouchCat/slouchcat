@@ -22,18 +22,25 @@ type Survey struct {
 }
 
 // Found is one recording folder of a Survey: the size of its file, the bytes of every regular file
-// in it, and its entries but its file and its index with their bytes.
+// in it (only for a folder outside known, SurveyFolderKnowing), and its entries but its file and its
+// index with their bytes. Unreadable: the folder could not be read; nothing else of it is known.
 type Found struct {
 	Size         int64
 	Bytes        int64
 	Unknown      int
 	UnknownBytes int64
+	Unreadable   bool
 }
 
-// SurveyFolder reads the recording folder f (the state ok, the marker of the setting and the running
-// mode, as for every write) and lists the recording folders and the unknown entries. It deletes and
-// writes nothing and follows no symlink.
-func SurveyFolder(f Folder, env Env) (Survey, error) {
+// SurveyFolder is SurveyFolderKnowing with the bytes of every recording folder.
+func SurveyFolder(f Folder, env Env) (Survey, error) { return SurveyFolderKnowing(f, env, nil) }
+
+// SurveyFolderKnowing reads the recording folder f (the state ok, the marker of the setting and the
+// running mode, as for every write) and lists the recording folders and the unknown entries. The
+// bytes of all files of a recording folder are summed only for one that known does not hold (H-5).
+// A folder that cannot be read is counted and the survey goes on. It deletes and writes nothing and
+// follows no symlink.
+func SurveyFolderKnowing(f Folder, env Env, known map[string]bool) (Survey, error) {
 	dir, err := openMarked(f, env)
 	if err != nil {
 		return Survey{}, err
@@ -64,13 +71,15 @@ func SurveyFolder(f Folder, env Env) (Survey, error) {
 	for _, a := range accounts {
 		recs, err := readDirs(tree, a, unknown)
 		if err != nil {
-			return Survey{}, err
+			out.Unknown++ // an account folder that cannot be read counts once (H-5)
+			continue
 		}
 		for _, r := range recs {
 			found := Found{Size: -1}
 			entries, err := fs.ReadDir(tree, r)
 			if err != nil {
-				return Survey{}, fmt.Errorf("recording store: read a recording folder: %w", errClassOnly(err))
+				out.Recordings[r] = Found{Size: -1, Unreadable: true}
+				continue
 			}
 			for _, e := range entries {
 				name := path.Join(r, e.Name())
@@ -85,7 +94,9 @@ func SurveyFolder(f Folder, env Env) (Survey, error) {
 					found.UnknownBytes += bytesOf(tree, name, e)
 				}
 			}
-			found.Bytes = bytesBelow(tree, r)
+			if !known[r] {
+				found.Bytes = bytesBelow(tree, r)
+			}
 			out.Recordings[r] = found
 		}
 	}

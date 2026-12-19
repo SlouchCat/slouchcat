@@ -50,8 +50,9 @@ WHERE account_id = @account_id AND store_id IS NOT NULL;
 
 -- name: ListStoredRecordings :many
 -- What the comparison looks at (K32-T-19): the recordings of the running mode in the store given that
--- are not running and not being deleted, with the folder key of their account.
-SELECT r.id, r.public_id, r.bytes, r.file_missing, r.rel_path, a.recording_key FROM recordings AS r
+-- are not running and not being deleted, with the folder key of their account and the time of their
+-- last change (SetRecordingFile changes only a row that is as it was read).
+SELECT r.id, r.public_id, r.bytes, r.file_missing, r.rel_path, r.updated_at, a.recording_key FROM recordings AS r
 JOIN accounts AS a ON a.id = r.account_id
 WHERE r.store_id = @store_id AND r.sandbox_origin = @sandbox_origin AND r.deleting = 0 AND r.cancelled_marker = 0
   AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled');
@@ -65,10 +66,12 @@ WHERE r.store_id = @store_id AND a.recording_key IS NOT NULL;
 
 -- name: SetRecordingFile :execrows
 -- The comparison sets or clears "Datei fehlt" and follows the size on disk. Only a row of the running
--- mode with an end state that is not being deleted.
+-- mode with an end state that is not being deleted, and only while it is as the comparison read it
+-- before it looked at the folder (W-3): a row that changed since (it ended, it was deleted) stays.
 UPDATE recordings SET file_missing = @file_missing, bytes = @bytes, updated_at = @now
 WHERE id = @id AND sandbox_origin = @sandbox_origin AND deleting = 0
   AND state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND updated_at = @seen_at AND file_missing = @seen_missing AND bytes = @seen_bytes
   AND (file_missing <> @file_missing OR bytes <> @bytes);
 
 -- name: RecordHistory :exec

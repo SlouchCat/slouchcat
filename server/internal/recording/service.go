@@ -110,6 +110,8 @@ type Service struct {
 	stopBy time.Time
 	// sweepEntryHook, when set (tests), runs before every entry of a pass of the delete list.
 	sweepEntryHook func()
+	// compareHook, when set (tests), runs in Compare between reading the rows and the survey.
+	compareHook func()
 
 	// notifier sends the messages of section 15 (WithNotifier); nil sends nothing.
 	notifier Notifier
