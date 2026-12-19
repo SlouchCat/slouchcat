@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/metadata"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -14,8 +15,9 @@ import (
 )
 
 // withMeta gives the recordings of a page (items, mapped from rows in the same order) what their
-// match found (section 10.3), in the metadata language of the profile: one query for the metadata
-// and one for the kinds of images, whatever the size of the page.
+// match found (section 10.3), in the metadata language of the profile, and the progress of the
+// profile in them (K32-T-49, package 5b): one query for the metadata, one for the kinds of images and
+// one for the progress, whatever the size of the page.
 func (s *Service) withMeta(ctx context.Context, session model.Session, rows []recordingq.Recording, items []model.Recording) error {
 	if len(rows) == 0 {
 		return nil
@@ -28,8 +30,13 @@ func (s *Service) withMeta(ctx context.Context, session model.Session, rows []re
 	if err != nil {
 		return err
 	}
+	progress, err := s.progressOf(ctx, session.Profile.ID, ids)
+	if err != nil {
+		return err
+	}
 	for i, row := range rows {
 		items[i].Meta = toMeta(session, row, byID[row.ID], images[row.ID])
+		items[i].Progress = progress[row.ID]
 	}
 	return nil
 }
@@ -174,4 +181,22 @@ func pickLangOf(session model.Session, names map[string]string) string {
 		return ""
 	}
 	return keys[0]
+}
+
+// progressOf returns the progress of the profile in the recordings of ids (getLiveRecording, the
+// lists), by row id.
+func (s *Service) progressOf(ctx context.Context, profileID int64, ids []int64) (map[int64]*model.RecordingProgress, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := recordingq.New(s.db.Read).ListRecordingProgress(ctx, recordingq.ListRecordingProgressParams{ProfileID: profileID, RecordingIds: ids})
+	if err != nil {
+		return nil, fmt.Errorf("recording: progress: %w", err)
+	}
+	out := make(map[int64]*model.RecordingProgress, len(rows))
+	for _, r := range rows {
+		out[r.RecordingID] = &model.RecordingProgress{PositionMs: r.PositionMs, DurationMs: r.DurationMs, Watched: r.Watched == 1,
+			UpdatedAt: time.UnixMilli(r.UpdatedAt).UTC()}
+	}
+	return out, nil
 }
