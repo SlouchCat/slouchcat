@@ -355,6 +355,34 @@ unverändert). Je Korrektur eine Gegenprobe: Ohne die Korrektur wird ihr Test ro
   Platz (bis zu 2 s, das Signal fängt es auf), damit Zuschauer, deren Empfänge dieselbe Änderung beendete,
   zuerst wieder an ihre Plätze kommen.
 
+**Restbefund R-1 der Architekturprüfung (mittel), behoben** (`cc190871f`): Ein Empfang mit Mitschnitt lernte
+nach einer gelungenen Halteverbindung wieder Sperrzeit. Brach die Verbindung danach ab, lief die Leiter mit
+normalen Versuchen, und zwei Limit-Absagen verlängerten und speicherten die Sperrzeit, bevor der Empfang
+wieder in den Dauerversuch ging; ein Anbieter, der abwechselnd annimmt und ablehnt, trieb sie so in drei
+Runden auf 30 s. Jetzt ist jeder Versuch eines Empfangs, der einmal im Dauerversuch war und nur noch von
+Mitschnitten gehalten wird, ein Versuch des Dauerversuchs, auch auf der Leiter nach einer Rückkehr: Er lernt
+nichts, beginnt nur bei leerer Warteschlange, wartet die Sperrzeit seit der letzten geschlossenen Verbindung
+ab und bricht seinen Aufbau ab, sobald sich jemand anstellt. Nach einer Limit-Absage eines solchen Versuchs
+wartet der nächste die Sperrzeit des Logins ab, mindestens 1 s; kein anderer Aufbau wartet dafür. Kommt ein
+Zuschauer dazu, gelten wieder die normalen Versuche. Die erste Leiter eines Empfangs und alles ohne Mitschnitt
+bleiben, wie sie waren. Test `TestTapHoldTeachesNothingAfterItRecovered` (drei Runden «annehmen, abbrechen,
+zweimal 509»: Sperrzeit und gespeicherter Wert bleiben bei 2 s, ein Zuschauer eines anderen Senders desselben
+Logins öffnet direkt nach einer Absage ohne Wartezeit) und `TestAttemptOfAHeldReception`. Gegenprobe: Ohne
+die Markierung auf der Leiter lernt der Empfang (zweiter Versuch nach 4 s statt 2 s), ohne die Wartezeit nach
+der Absage folgt der zweite Versuch sofort; beide Male wird der Test rot. Belege (im Käfig, nacheinander, auf
+`cc190871f`): beide Tests einzeln grün; `go test -count=1 ./internal/live/...` grün (`live` 23,7 s, alle
+Unterpakete `ok`); `go test -count=1 -race ./internal/live/` grün (130,4 s);
+`go tool golangci-lint run ./internal/live/...` «0 issues.»; `go build ./...` ohne Ausgabe.
+
+**Abgebrochener Aufbau eines Halteversuchs** (gelesen, ohne Änderung): Ein Zuschauer, der sich anstellt,
+wartet auf die Rückkehr des abgebrochenen Halteversuchs. Alle Öffner achten den Abbruch sofort, eine längere
+Wartezeit ergibt sich nicht. HTTP-TS und Xtream (`/live/…/<id>.ts` über `source.Detecting.Open` und
+`source.HTTP.Open`): Die Anfrage trägt den Kontext, `net/http` kehrt beim Abbruch sofort aus Verbindungsaufbau,
+TLS und dem Warten auf die Antwort zurück und bricht das Lesen der ersten Bytes ab (`sniffTimeout` 10 s greift
+dann nicht). HLS (`source.HLS.Open`): die Abrufe der Wiedergabelisten mit demselben Kontext, die Segmente erst
+nach `Open`. Multicast über den Begleiter: Das Login hat kein Limit, ein Halteversuch steht also in keiner
+Warteschlange; der Aufruf des Begleiters bricht über `DialContext` und eine Frist in der Vergangenheit ab.
+
 **Nicht gebaut:** alles ausserhalb des Mitschnitts (Paket `recording`, Datei, Planer, Oberflächen); die
 Übersetzung von `recording` in die 20 weiteren Sprachen (`de` und `en` stehen, `task web:check:fast` meldet je
 Sprache «1 missing» als Warnung).
@@ -374,6 +402,10 @@ Sprache «1 missing» als Warnung).
   an und braucht trotzdem einen eigenen Wiederholtakt.
 - **Dauerversuch hinter Zuschauern:** Solange Zuschauer des Logins starten oder Verbindungen aufbauen,
   entfallen Runden; die Aufnahme bleibt dann länger gestört.
+- **Leiter nach einer Rückkehr:** Ihre Versuche prüfen nur die Warteschlange, nicht ob gerade ein Zuschauer
+  des Logins startet (das prüft nur der Versuch nach einer Runde). Ein Versuch kann darum beginnen, kurz bevor
+  sich ein startender Zuschauer anstellt, und bricht dann seinen Aufbau ab. Ein abgebrochener oder wegen der
+  Warteschlange ausgelassener Versuch zählt als gescheiterter Versuch der Leiter.
 - **Tabellen:** Der Ring hält nur seine neuesten. Von mehreren Änderungen innerhalb dessen, was der Mitschnitt
   noch nicht gelesen hat, kommt nur die letzte; ein erster Lauf, der vor einer Änderung liegt, trägt schon die
   Tabellen danach.
