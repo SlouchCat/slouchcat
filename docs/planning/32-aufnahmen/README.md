@@ -401,7 +401,10 @@ des Pause-Ordners (K31-S-15). **Keine dieser Prüfungen schreibt**:
    lehnt `library.ValidateNewRoot` eine neue Bibliothek in oder über dem Aufnahmeordner ab. So wird eine
    Aufnahme nie zum Bibliothekstitel (DVR-009).
 4. Er existiert und ist ein echter Ordner.
-5. Er ist leer oder trägt eine passende Marke (K32-S-02).
+5. Er ist leer oder trägt eine passende Marke (K32-S-02), und **kein Ordner über ihm** trägt eine Marke: Ein
+   Speicher liegt nie in einem anderen Speicher. Geprüft wird der aufgelöste Pfad bis `/`, auch über die
+   freigegebene Wurzel hinaus (Befund der Sicherheitsprüfung von Paket 2: Sonst legte eine Kopie in einem
+   leeren Unterordner des Speichers von produktiv ihren eigenen an und schriebe in dessen Baum).
 6. Er lässt sich nach Rechten und Einhängung beschreiben. Geprüft wird das ohne Schreibprobe, nach dem Vorbild
    von `paths.MayDeleteIn`; ob das Schreiben wirklich gelingt, zeigt die erste Aufnahme, und ein Fehler dort
    trifft nur sie (8.3).
@@ -440,8 +443,9 @@ Das hat drei Wirkungen:
 
 **K32-T-12** [E]. Zustände des Aufnahmeordners, wie die Verwaltung und die Clients sie sehen: `unset` (nicht
 festgelegt: die Aufnahmefunktion ist aus, die Clients zeigen keine Aufnahme-Knöpfe), `ok`, `unavailable` (Ordner
-oder Marke fehlt, nicht beschreibbar), `foreign` (Marke passt nicht), `readonly` (Testbetrieb mit Ordner von
-produktiv). In allen Zuständen ausser `ok` beginnt keine Aufnahme (fällige warten, 7.3); vorhandene Aufnahmen
+oder Marke fehlt, nicht beschreibbar), `foreign` (Marke passt nicht, oder der Ordner liegt im Speicher eines
+anderen), `readonly` (Testbetrieb mit dem Ordner von produktiv **dieser** Installation: gleiche Kennung, anderer
+Betrieb; eine andere Kennung ist `foreign`). In allen Zuständen ausser `ok` beginnt keine Aufnahme (fällige warten, 7.3); vorhandene Aufnahmen
 bleiben abspielbar, soweit ihre Dateien lesbar sind. Im Zustand `unset` nimmt der Server keine Bestellung an
 (409 `recording_storage_unavailable`).
 
@@ -1694,7 +1698,12 @@ leeren Ordner fest (6.7); der bekommt die Marke «Testbetrieb».
 
 **K32-S-19** [E]. **Skripte.** `scripts/env/refresh.sh` und `scripts/env/dev-deploy.sh` übernehmen
 `compose.recordings.yaml` nicht von produktiv (wie heute `compose.podcasts.yaml`), und ihr Riegel (c) prüft
-zusätzlich, dass der Aufnahmeordner von produktiv auf der Kopie nicht beschreibbar eingehängt ist.
+zusätzlich, dass der Aufnahmeordner von produktiv auf der Kopie nicht beschreibbar eingehängt ist. Gebaut ist
+der Riegel strenger [E]: Er hält bei **jeder** beschreibbaren Einhängung am Ziel `/recordings` an, auch bei
+einem eigenen Ordner der Kopie, und beim Ordner aus `RECORDINGS_DIR` von produktiv an jedem Ziel. Ein eigener
+Versuchsordner wird darum an einem anderen Ziel eingehängt (Rezept in `docs/dev/UMGEBUNGEN.md`). Der Riegel
+erkennt den Ordner von produktiv nur am Host-Pfad und am Ziel; liegt dieselbe Freigabe unter einem anderen Pfad,
+fängt sie allein die Marke (K32-S-18, K32-S-01 Punkt 5).
 
 **K32-S-20** [M]. **Liste des Testbetriebs.** Die Stellen in `internal/recording`, die im Aufnahmeordner
 schreiben oder löschen, passen in keine der vorhandenen Klassen von `sites.txt`: Sie sind im Testbetrieb nicht

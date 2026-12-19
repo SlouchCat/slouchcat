@@ -130,7 +130,15 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     GET und «lesen nur», es gibt keine Sperre und kein `SLOUCHCAT_SANDBOX_LIVE_SLOTS`, nur die Plätze je
     Quelle. Jeder Abruf unter `internal/live` bleibt eine Stelle der eigenen Art `live` in `sites.txt`
     (GET als «liest nur», der Weg zum Multicast-Begleiter als «bleibt in der Installation»), damit ein
-    neuer beurteilt wird.
+    neuer beurteilt wird. Der Aufnahmeordner (Konzept 32, K32-S-01, K32-S-02, K32-S-18 bis S-20) hat die
+    eigene Klasse `marked`: Jede Stelle, die dort schreibt oder löscht, steht so in `sites.txt` mit ihren
+    Tests `TestSandboxRecording…` (falsches Gegenüber: ein Ordner mit der Marke von produktiv; nichts
+    wird geschrieben, die Marke bleibt Byte für Byte gleich). Geschrieben und gelöscht wird nur über den
+    Typ `store.Account` und nur, wenn die Marke `.slouchcat-recordings` die Kennung aus
+    `recording.store` und den laufenden Betrieb trägt. Eine Marke entsteht nur in einem leeren Ordner,
+    den der Betreiber festlegt, nie in einem Ordner, über dem schon eine Marke liegt; eine vorhandene
+    wird nie geändert, ersetzt oder gelöscht. `refresh.sh` und `dev-deploy.sh` übernehmen
+    `compose.recordings.yaml` nicht, und ihr Riegel (c) hält bei einem beschreibbaren `/recordings` an.
 
 ## Arbeitsweise
 
