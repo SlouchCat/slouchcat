@@ -921,10 +921,20 @@ Commits auf `claude/aufnahmen` nach `d7da394e9`:
     warnt ohne Kennungen (`TestInboxWithAPlaceThatFails`).
   - Die Meldung ohne Profil hält die öffentliche Kennung der Aufnahme zurück, nicht die Zeilennummer
     (`TestRecordingProblemWithoutAProfileAfterARowIDCameBack`).
-- **Rest 1, nicht ganz:** Ein Kontext ganz ohne Ort gilt weiter als «unterwegs», nicht als «unbekannt».
-  Sonst müssten bestehende Tests in `notify/recordings_test.go` geändert werden (Hilfe `recordingInbox`
-  und `MarkRead` mit leerem Kontext). Über die API kommt kein Aufruf ohne Ort an: die Handler setzen
-  immer einen, ohne Aufnahmedienst oder bei einem Fehler «unbekannt».
+- **Rest 1, jetzt ganz** (`7d10c4248`, Entscheid des Koordinators): Ein Kontext ganz ohne Ort gilt als
+  «unbekannt»; ein Aufrufer, der den Ort vergisst, verrät nichts. Einträge anderer Arten bleiben
+  (`TestRecordingEntryWithAnUnknownPlace`, Fall «Kontext ganz ohne Ort»). Über die API kommt kein Aufruf
+  ohne Ort an. Freigegeben angepasst, Erwartungen unverändert: In `notify/recordings_test.go` geben die
+  Hilfe `recordingInbox` (genutzt von `TestRecordingProblemInboxAndChannels` und
+  `TestRecordingEntryFollowsTheVisibility`) und der Aufruf von `MarkRead` in
+  `TestRecordingEntryFollowsTheVisibility` ausdrücklich den Ort «zu Hause» mit. Die übrigen Aufrufer in
+  Tests (`notify_test.go`, `wishes_test.go`) lesen nur Einträge ohne Aufnahme und bleiben unverändert.
+  Belege auf `7d10c4248`: `go build ./...` grün; `go test -count=1` für `notify`, `api`, `model` und
+  `recording` (je mit Unterpaketen) grün; golangci-lint für `notify`, `model` und `api` «0 issues.»;
+  `task server:check:fast` im zweiten Lauf grün. Der erste Lauf scheiterte an
+  `live/TestConversionStartsBeforeTheRingTrims` («the fetch of the conversion ended»), während andere
+  Testläufe auf der Maschine liefen; das Paket `live` ist hier nicht berührt, der Test allein mit
+  `-count=5` grün.
 
 Belege (im Käfig, nacheinander, auf `554997ea2`): `go build ./...` grün; `task gen` ohne Änderung;
 `go test -count=1` für `recording`, `notify`, `api`, `sandboxguard`, `model` und `store` (je mit
