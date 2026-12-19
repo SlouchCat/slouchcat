@@ -129,7 +129,9 @@ type placeKey struct {
 
 func (g *target) places() []placeKey {
 	var keys []placeKey
-	if g.row.CancelledMarker == 0 {
+	// A row without a channel has no programme to share: it ends with channel_gone, it does not
+	// meet another row without a channel.
+	if g.row.CancelledMarker == 0 && g.row.ChannelID.Valid {
 		keys = append(keys, placeKey{account: g.row.AccountID, channel: g.row.ChannelID.Int64, start: g.start})
 	}
 	if g.row.RuleID.Valid {
@@ -138,8 +140,43 @@ func (g *target) places() []placeKey {
 	return keys
 }
 
+// stays reports a row that keeps its place without having begun: its programmes were not read, or
+// it changed since the first step. Following does not know where it goes.
+func (g *target) stays() bool { return !g.read && !g.begun() }
+
+// hold keeps a row as it is in this run: it does not move, and nothing is written for it.
+func (g *target) hold() {
+	g.read, g.found, g.moves, g.extend = false, false, false, false
+	g.start, g.end = g.row.ProgrammeStart.Int64, g.row.ProgrammeEnd.Int64
+}
+
+// holdMovers keeps every row that would move to a place of a row that stays without having begun:
+// nothing is removed for such a row, the next run decides. A row kept so stays itself, so its old
+// place may keep another mover; this repeats until no mover meets such a row. A row that has begun
+// keeps its place as before, and the row moving there loses (rank, applyFollow).
+func holdMovers(all []*target) {
+	for again := true; again; {
+		again = false
+		held := map[placeKey]bool{}
+		for _, g := range all {
+			if g.stays() {
+				for _, k := range g.places() {
+					held[k] = true
+				}
+			}
+		}
+		for _, g := range all {
+			if g.moves && slices.ContainsFunc(g.places(), func(k placeKey) bool { return held[k] }) {
+				g.hold()
+				again = true
+			}
+		}
+	}
+}
+
 // rank orders the rows that want the same place (section 7.4 and the decision M-3 of the
-// coordinator): a row that has begun or was not read keeps its place; a recording before a marker
+// coordinator): a row that has begun or was not read keeps its place (a row that would move to the
+// place of one that was not read and has not begun is held before, holdMovers); a recording before a marker
 // «abgesagt» (a marker never takes the place of a recording); a row found again for sure before one
 // whose programme is no longer found (there the programme of the first one runs); the row that was
 // there before the one that moves there; the older row.
@@ -190,6 +227,7 @@ func (s *Service) applyFollow(ctx context.Context, targets map[int64]*target) (b
 		}
 		all = append(all, g)
 	}
+	holdMovers(all)
 	slices.SortFunc(all, rank)
 	taken := map[placeKey]bool{}
 	var keep, lose []*target
@@ -229,7 +267,7 @@ func (s *Service) applyFollow(ctx context.Context, targets map[int64]*target) (b
 		case g.moves:
 			windowStart := ms(g.start).Add(-Lead)
 			windowEnd := earlier(ms(g.end).Add(Lag), windowStart.Add(MaxWindow))
-			_, err := q.MoveRecording(ctx, recordingq.MoveRecordingParams{Now: now,
+			n, err := q.MoveRecording(ctx, recordingq.MoveRecordingParams{Now: now,
 				ProgrammeStart: sql.NullInt64{Int64: g.start, Valid: true}, ProgrammeEnd: sql.NullInt64{Int64: g.end, Valid: true},
 				AirStart: g.start, AirEnd: g.end, WindowStart: windowStart.UnixMilli(), WindowEnd: windowEnd.UnixMilli(),
 				ID: g.row.ID, State: g.row.State, CancelledMarker: g.row.CancelledMarker,
@@ -242,12 +280,13 @@ func (s *Service) applyFollow(ctx context.Context, targets map[int64]*target) (b
 				}
 				s.log.InfoContext(ctx, "recording met another one of its programme and went", "recording", g.row.ID,
 					"account_id", g.row.AccountID, "found", true)
+				changed = true
 			} else if err != nil {
 				return false, fmt.Errorf("move: %w", err)
-			} else {
+			} else if n == 1 {
 				s.log.InfoContext(ctx, "recording followed the programme data", "recording", g.row.ID)
+				changed = true
 			}
-			changed = true
 		case g.extend:
 			n, err := q.ExtendRecording(ctx, recordingq.ExtendRecordingParams{Now: now, ProgrammeEnd: sql.NullInt64{Int64: g.end, Valid: true},
 				AirEnd: max(g.end, g.row.AirEnd), WindowEnd: g.window, ID: g.row.ID})

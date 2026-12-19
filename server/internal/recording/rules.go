@@ -403,7 +403,7 @@ func (s *Service) applyRule(ctx context.Context, id int64) error {
 	}
 	planned, limited := 0, false
 	if plans {
-		planned, limited, err = s.planRule(ctx, q, u, ch, todo, now)
+		planned, limited, err = s.planRule(ctx, q, again, ch, todo, now)
 		if err != nil {
 			return err
 		}
