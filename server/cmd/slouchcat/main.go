@@ -540,7 +540,9 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			}
 			return langs[0]
 		}))
-	playbackSvc.OnProfileEnd(radioSvc.EndProfile)
+	// The library's end of a profile (its daily limit, its deletion) ends its listen sessions and
+	// its playbacks of recordings too.
+	playbackSvc.OnProfileEnd(api.SessionEnds{Radio: radioSvc, Recording: recordingSvc}.ProfileEnded)
 	// Live TV (concept 31): MPEG-TS sources passed through, received only while someone watches.
 	// Its streams count toward the stream limits of playback and its time toward the daily watch
 	// time. Start only loads the catalog and runs the bookkeeping: without a viewer no reception,

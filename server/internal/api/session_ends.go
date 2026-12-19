@@ -1,6 +1,10 @@
 package api
 
-import "context"
+import (
+	"context"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
+)
 
 // SessionEnds is the one dispatcher «end the sessions of this login, profile or account» (concept 32
 // section 11.1): every place where playback ends calls it once instead of calling the library, the
@@ -95,6 +99,21 @@ func (e SessionEnds) Profile() func(context.Context, int64) error {
 		return nil
 	}
 	return e.Playback.EndProfile
+}
+
+// ProfileEnded is the library's hook OnProfileEnd (playback.Service): after the library ended the
+// playback of a profile at its daily limit or before its deletion, the radio's listen sessions
+// (concept 16, 3.7) of the profile end too, and at the daily limit its playbacks of recordings
+// (concept 32 K32-S-07). A deleted profile's playbacks of recordings end in DeletedProfile, after
+// its rows are gone, so they end once.
+func (e SessionEnds) ProfileEnded(ctx context.Context, profileID int64, stoppedBy string) error {
+	if e.Recording != nil && stoppedBy == model.StoppedByLimit {
+		e.Recording.EndProfilePlayback(ctx, profileID)
+	}
+	if e.Radio != nil {
+		return e.Radio.EndProfile(ctx, profileID, stoppedBy)
+	}
+	return nil
 }
 
 // DeletedProfile ends the TV streams (concept 31 section 14) and the playbacks of recordings
