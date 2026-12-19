@@ -215,7 +215,10 @@ func TestDeleteRecordingRefusesActiveAndForeign(t *testing.T) {
 	running := e.insert(1, model.RecordingRunning, now.Add(-time.Minute), now.Add(time.Hour), map[string]any{"sandbox_origin": 1})
 	planned := e.insert(2, model.RecordingPlanned, now.Add(time.Hour), now.Add(2*time.Hour), map[string]any{"sandbox_origin": 1})
 	foreign, dir := e.stored(3, pPrimary, 188, map[string]any{"sandbox_origin": 0})
-	for id, want := range map[string]error{running: model.ErrRecordingActive, planned: model.ErrRecordingActive, foreign: model.ErrSandbox} {
+	// Of the other mode and running: recording_active comes before sandbox (section 9.6, H-1).
+	foreignRunning := e.insert(4, model.RecordingRunning, now.Add(-time.Minute), now.Add(time.Hour), map[string]any{"sandbox_origin": 0})
+	for id, want := range map[string]error{running: model.ErrRecordingActive, planned: model.ErrRecordingActive, foreign: model.ErrSandbox,
+		foreignRunning: model.ErrRecordingActive} {
 		if err := e.svc.DeleteRecording(e.ctx, nil, session(pPrimary), id); !errors.Is(err, want) {
 			t.Errorf("%v, want %v", err, want)
 		}

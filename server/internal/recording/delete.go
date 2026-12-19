@@ -49,12 +49,13 @@ func (s *Service) DeleteRecording(ctx context.Context, r *http.Request, session 
 	if !canEdit(session, row) {
 		return model.ErrRecordingNotYours
 	}
-	if s.foreign(row) {
-		return fmt.Errorf("recording: ordered in the other mode: %w", model.ErrSandbox)
-	}
+	// The order of section 9.6: recording_active before sandbox, sandbox last (H-1).
 	switch row.State {
 	case model.RecordingPlanned, model.RecordingWaiting, model.RecordingRunning:
 		return model.ErrRecordingActive
+	}
+	if s.foreign(row) {
+		return fmt.Errorf("recording: ordered in the other mode: %w", model.ErrSandbox)
 	}
 	gone, err := s.markDeleting(ctx, row.ID)
 	if err != nil {
