@@ -5,8 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/ts"
@@ -53,6 +55,10 @@ var (
 	ErrTapNotReady = errors.New("live: the service does not run")
 	// ErrTapClosed: the tap was closed.
 	ErrTapClosed = errors.New("live: the tap is closed")
+	// errTapYielded: the attempt of a reception that holds on did not begin, or was given up before
+	// its connection stood, because another connection of its login was being set up or waited for
+	// its turn (openHeld). The round counts as failed, with the problem of before.
+	errTapYielded = errors.New("live: the attempt of a held reception gave way")
 )
 
 // TapReason is why the reception of a tap ended: a fixed value, never a text of the other side
@@ -304,10 +310,10 @@ func (t *Tap) Close() {
 
 // tap adds the tap of a recording: from now on the reception gives way to nobody, does not linger
 // and holds on when its source is disturbed (holdOn). It returns the number of the next packet of
-// the ring and its generation; false when the reception is ending. onPark and onRecover are kept
-// when the reception has none yet: they tell the service that it holds on with a problem and that
-// data came back.
-func (rc *reception) tap(onPark func(problem), onRecover func()) (from, gen uint64, ok bool) {
+// the ring and its generation; false when the reception is ending. onPark, mayTry and onRecover are
+// kept when the reception has none yet: they tell the service that it holds on with a problem, ask
+// it whether an attempt of the hold may begin, and tell it that data came back.
+func (rc *reception) tap(onPark func(problem), mayTry func() bool, onRecover func()) (from, gen uint64, ok bool) {
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
 	if rc.ending {
@@ -317,6 +323,9 @@ func (rc *reception) tap(onPark func(problem), onRecover func()) (from, gen uint
 	rc.stopRejoinLocked()
 	if rc.onPark == nil {
 		rc.onPark = onPark
+	}
+	if rc.mayTry == nil {
+		rc.mayTry = mayTry
 	}
 	if rc.onRecover == nil {
 		rc.onRecover = onRecover
@@ -374,26 +383,37 @@ func (rc *reception) recording() bool {
 }
 
 // holdOn is asked when the reception would end disturbed with err: after the ladder of
-// recoveryWaits, or after the provider refused it twice for its limit. Without a tap it answers
-// false and the reception ends as ever. With one it holds on (concept 32, K32-T-06): the ring ends
-// with err, so viewers, conversions and pauses see the end they see today; the reception keeps its
-// slot (K32-T-53), stays disturbed with the problem and waits wait for one more attempt, without
-// the ladder, logged at Debug after the first time (as the quiet retry of a kept-warm channel,
-// 5.7). A viewer who attaches meanwhile gets the whole ladder at once (attach). It answers true
-// when the reception goes on, false when its last tap went and nobody waits any more. It runs on
-// the reception's goroutine.
-func (rc *reception) holdOn(err error, wait time.Duration) bool {
+// recoveryWaits, or after the provider refused it twice for its limit. It returns the error the
+// reception ends with, or nil when it goes on with one more attempt. Without a tap it returns err
+// and the reception ends as ever. With one it holds on (concept 32, K32-T-06): the ring ends with
+// err, so viewers, conversions and pauses see the end they see today; the reception keeps its
+// slot (K32-T-53), stays disturbed with the problem and waits wait for one attempt, without the
+// ladder, logged at Debug after the first time (as the quiet retry of a kept-warm channel, 5.7).
+//
+// That attempt is the one of a hold (attemptCtx, openHeld): it teaches the login no lock time and
+// never stands before a viewer. It begins only when mayTry allows it, else the round is skipped and
+// the next one follows after wait; one that gave way (errTapYielded) is a failed round with the
+// error and the wait of before. A viewer who attaches meanwhile gets the whole ladder at once
+// (attach), with attempts as ever.
+//
+// A reception that was stopped while it waited ends as stopped. When the last tap went and nobody
+// waits any more it ends with err, as without a tap. It runs on the reception's goroutine.
+func (rc *reception) holdOn(err error, wait time.Duration) error {
 	rc.mu.Lock()
+	if errors.Is(err, errTapYielded) && rc.heldErr != nil {
+		err, wait = rc.heldErr, rc.heldWait
+	}
 	if rc.taps == 0 || rc.ending {
 		rc.mu.Unlock()
-		return false
+		return err
 	}
 	was, p := rc.quiet, classify(err)
 	rc.parked, rc.quiet, rc.pending = true, true, true
 	rc.state, rc.problem = stateDisturbed, p
+	rc.heldErr, rc.heldWait = err, wait
 	wake := make(chan struct{})
 	rc.wake = wake
-	onPark := rc.onPark
+	onPark, mayTry := rc.onPark, rc.mayTry
 	// A viewer who comes now is admitted as to a reception without a connection (startWait).
 	rc.opened.Store(false)
 	rc.ring.end(err)
@@ -411,20 +431,48 @@ func (rc *reception) holdOn(err error, wait time.Duration) bool {
 	}
 	t := time.NewTimer(wait)
 	defer t.Stop()
-	select {
-	case <-t.C:
-	case <-wake:
-	case <-rc.ctx.Done():
+	due := false
+	for waiting := true; waiting; {
+		select {
+		case <-t.C:
+			if mayTry == nil || mayTry() {
+				due, waiting = true, false
+			} else {
+				t.Reset(wait) // a viewer of the login starts, or a connection of it is being set up
+			}
+		case <-wake:
+			waiting = false
+		case <-rc.ctx.Done():
+			waiting = false
+		}
 	}
 	rc.mu.Lock()
 	defer rc.mu.Unlock()
-	if rc.taps == 0 && rc.viewers == rc.feeds && rc.ctx.Err() == nil {
+	switch {
+	case rc.ctx.Err() != nil:
+		return errStopped
+	case rc.taps == 0 && rc.viewers == rc.feeds:
 		// It ends disturbed, as without a tap; nobody attaches to it any more.
 		rc.parked, rc.wake, rc.ending = false, nil, true
-		return false
+		return err
 	}
-	rc.resumeLocked() // nothing to do when a viewer came (attach)
-	return true
+	rc.heldTry = due && rc.parked // not when a viewer came just now: its attempts are as ever
+	rc.resumeLocked()             // nothing to do when a viewer came (attach)
+	return nil
+}
+
+// heldAttempt is the key that marks the context of the one attempt of a hold (attemptCtx).
+type heldAttempt struct{}
+
+// attemptCtx returns the context of the next connection attempt: the reception's own, marked for
+// the attempt that follows a wait of holdOn. The opener of a slot sets that one up apart (gated,
+// openHeld). It runs on the reception's goroutine.
+func (rc *reception) attemptCtx() context.Context {
+	if !rc.heldTry {
+		return rc.ctx
+	}
+	rc.heldTry = false
+	return context.WithValue(rc.ctx, heldAttempt{}, true)
 }
 
 // resumeLocked ends the wait of holdOn: the ring takes data again and the reception tries now.
@@ -483,6 +531,109 @@ func (s *slots) settled(k loginKey, d time.Duration) bool {
 		}
 	}
 	return true
+}
+
+// queued reports whether a connection of the login is being set up or waits for its turn (setup).
+func (s *slots) queued(k loginKey) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l := s.logins[k]
+	return l != nil && len(l.queue) > 0
+}
+
+// openHeld opens the connection of the one attempt of a reception that holds on for a recording
+// (holdOn), in place of setup and done of gated. It differs in two ways, both for the viewers of
+// the login (concept 32, K32-T-06):
+//
+// It teaches the login nothing. A provider that refuses the attempt for its limit does not make the
+// lock time longer, start it anew or store it: the hold tries without end, and every lesson would
+// hold the lock time of the login at lockMax, for every viewer of it and beyond the recording. The
+// attempts wait their own time (tapRetryEvery, lockMax), and the ladder before them learned what
+// a reception without a tap learns.
+//
+// It never stands before another setup of the login. It begins only when the queue is empty, and
+// when another setup joins the queue while it waits for the lock time or its connection is not
+// up yet, it is given up (yield, set under the lock of the slots): its context ends, the connection
+// attempt returns, and the queue goes on. The context is one of the setup alone: once the
+// connection is up nobody ends it any more, a stream that stands is never cut. It then lives as
+// long as the context of the reception. Either way the attempt answers errTapYielded and the
+// round counts as failed.
+//
+// Logins without a limit set up side by side and learn nothing (setup): there it only opens.
+func (s *slots) openHeld(ctx context.Context, k loginKey, open opener, opened *atomic.Bool) (io.ReadCloser, error) {
+	s.mu.Lock()
+	l := s.loginLocked(k)
+	if !l.limited {
+		s.mu.Unlock()
+		body, err := open(ctx)
+		if err == nil && opened != nil {
+			opened.Store(true)
+		}
+		return body, err
+	}
+	if len(l.queue) > 0 {
+		s.mu.Unlock()
+		return nil, errTapYielded
+	}
+	sctx, cancel := context.WithCancel(ctx)
+	turn := make(chan struct{})
+	close(turn)
+	l.queue = append(l.queue, turn)
+	l.yield = cancel
+	s.mu.Unlock()
+
+	// The lock time since the last closed connection, as setup waits for it.
+	for sctx.Err() == nil {
+		s.mu.Lock()
+		wait := time.Until(l.lastFree.Add(l.lock))
+		s.mu.Unlock()
+		if wait <= 0 {
+			break
+		}
+		t := time.NewTimer(wait)
+		select {
+		case <-t.C:
+		case <-sctx.Done():
+			t.Stop()
+		}
+	}
+	var body io.ReadCloser
+	err := sctx.Err()
+	if err == nil {
+		body, err = open(sctx)
+	}
+
+	s.mu.Lock()
+	yielded := sctx.Err() != nil
+	l.yield = nil // from here on nobody ends sctx
+	for i, q := range l.queue {
+		if q == turn {
+			l.queue = append(l.queue[:i], l.queue[i+1:]...)
+			if i == 0 && len(l.queue) > 0 {
+				close(l.queue[0])
+			}
+			break
+		}
+	}
+	s.mu.Unlock()
+	switch {
+	case yielded:
+		if body != nil {
+			_ = body.Close()
+		}
+		cancel()
+		if ctx.Err() != nil {
+			return nil, ctx.Err() // the reception was stopped
+		}
+		return nil, errTapYielded
+	case err != nil:
+		cancel()
+		return nil, err
+	}
+	if opened != nil {
+		opened.Store(true)
+	}
+	return body, nil
 }
 
 // --- the service --------------------------------------------------------------------------------
@@ -582,6 +733,7 @@ func (s *Service) OpenTap(ctx context.Context, channelID int64) (*Tap, error) {
 func (s *Service) tapLocked(rc *reception, ch *channel, rt *chanRT) (*Tap, bool) {
 	from, gen, ok := rc.tap(
 		func(p problem) { s.tapParked(ch, rt, p) },
+		func() bool { return s.tapMayRetry(ch) },
 		func() { s.retryRecovered(ch.id, rt, ch.sourceID) })
 	if !ok {
 		return nil, false
@@ -606,6 +758,19 @@ func (s *Service) tapMayStartLocked(ch *channel, displaced bool) bool {
 		return false
 	}
 	return displaced || s.slots.settled(ch.login, tapGrace)
+}
+
+// tapMayRetry reports whether a reception that holds on for a recording may try its source now
+// (holdOn): not while a viewer of its login starts, and not while a connection of the login is
+// being set up or waits for its turn. Its attempt would hold the queue of the login for as long as
+// the provider takes to answer, every tapRetryEvery without end; a viewer never waits for that.
+// It takes no lock of a reception.
+func (s *Service) tapMayRetry(ch *channel) bool {
+	key := s.cat.Load().boundOf(ch.login)
+	s.tmu.Lock()
+	starting := s.starting[key] > 0
+	s.tmu.Unlock()
+	return !starting && !s.slots.queued(ch.login)
 }
 
 // tapParked records the problem of a reception that holds on for its taps, as the end of a

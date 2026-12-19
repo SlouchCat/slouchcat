@@ -153,11 +153,19 @@ type reception struct {
 	// The taps of recordings (concept 32 section 5.1, tap.go): taps counts them. A reception with a
 	// tap gives way to nobody, does not linger and, when its source stays disturbed after the ladder,
 	// holds on instead of ending (holdOn): parked while it waits for its next attempt, wake ends
-	// that wait early, and onPark tells the service the problem (outside the lock).
-	taps   int
-	parked bool
-	wake   chan struct{}
-	onPark func(problem)
+	// that wait early, and onPark tells the service the problem (outside the lock). mayTry, if not
+	// nil, is asked before an attempt of the hold (outside the lock); heldErr and heldWait are the
+	// error and the wait of the last hold.
+	taps     int
+	parked   bool
+	wake     chan struct{}
+	onPark   func(problem)
+	mayTry   func() bool
+	heldErr  error
+	heldWait time.Duration
+	// heldTry marks the next connection attempt as the one attempt of a hold (attemptCtx); it
+	// belongs to the reception's goroutine.
+	heldTry bool
 
 	// groups, if not nil (a multicast reception), counts the joined groups of the service and those
 	// that delivered since their join. joined, joinDelivered and delivered belong to the
@@ -252,6 +260,11 @@ func prepare(sl *slots, key loginKey, p purpose, src receiver, open opener, sc *
 // connection opened: the slot then gives the lock time a new start when it is given back.
 func gated(sl *slots, key loginKey, open opener, opened *atomic.Bool) opener {
 	return func(ctx context.Context) (io.ReadCloser, error) {
+		if ctx.Value(heldAttempt{}) != nil {
+			// The attempt of a reception that holds on for a recording teaches the login no lock
+			// time and gives the queue up to any other setup (concept 32, tap.go).
+			return sl.openHeld(ctx, key, open, opened)
+		}
 		done, err := sl.setup(ctx, key)
 		if err != nil {
 			return nil, err
@@ -607,7 +620,7 @@ func (rc *reception) loop() error {
 	connected := false
 	fault := problemNone // the multicast fault of the last attempt (8.5)
 	for {
-		body, err := rc.open(rc.ctx)
+		body, err := rc.open(rc.attemptCtx())
 		if err == nil {
 			rc.opened.Store(true)
 			rc.joinGroup()
@@ -624,8 +637,8 @@ func (rc *reception) loop() error {
 			if refusals++; refusals >= 2 {
 				err = fmt.Errorf("%w: %w", errLimitRefused, err)
 				// With the tap of a recording it holds on: one attempt after the highest lock time.
-				if !rc.holdOn(err, max(tapRetryEvery, lockMax)) {
-					return err
+				if end := rc.holdOn(err, max(tapRetryEvery, lockMax)); end != nil {
+					return end
 				}
 				refusals, failures = 1, 0
 			}
@@ -654,8 +667,11 @@ func (rc *reception) loop() error {
 		if final(err) || failures == len(rc.ladder()) {
 			// With the tap of a recording it holds on after the ladder: one attempt every
 			// tapRetryEvery, never after a final problem (concept 32, K32-T-06).
-			if final(err) || !rc.holdOn(err, tapRetryEvery) {
+			if final(err) {
 				return err
+			}
+			if end := rc.holdOn(err, tapRetryEvery); end != nil {
+				return end
 			}
 			failures = 0
 			continue

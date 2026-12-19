@@ -141,7 +141,7 @@ var tablesLen = len(livetest.NewStream().Tables())
 // tapOf attaches a tap to a reception without a service.
 func tapOf(t *testing.T, rc *reception) *Tap {
 	t.Helper()
-	from, gen, ok := rc.tap(nil, nil)
+	from, gen, ok := rc.tap(nil, nil, nil)
 	if !ok {
 		t.Fatal("the reception ended")
 	}
@@ -552,7 +552,7 @@ func TestTapHoldsTheReception(t *testing.T) {
 		if !gone(ended) {
 			t.Fatal("a reception that never had a viewer lingers after its tap")
 		}
-		if _, _, ok := rc.tap(nil, nil); ok {
+		if _, _, ok := rc.tap(nil, nil, nil); ok {
 			t.Fatal("an ending reception took a tap")
 		}
 	})

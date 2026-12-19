@@ -1,0 +1,432 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"io"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/source"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+)
+
+// The attempts of a reception that holds on for a recording (concept 32, K32-T-06) and the viewers
+// of its login: the hold teaches the login no lock time and never stands before a viewer.
+
+// heldCtx marks ctx as the one attempt of a hold, as reception.attemptCtx does.
+func heldCtx(ctx context.Context) context.Context {
+	return context.WithValue(ctx, heldAttempt{}, true)
+}
+
+func (c *connCount) add(n int) {
+	c.mu.Lock()
+	c.open += n
+	c.most = max(c.most, c.open)
+	c.mu.Unlock()
+}
+
+// secondSession stores login session 2 of the viewer of seedViewer, for a second fetch at the
+// same time (the recheck ends the fetches of a session the database does not know).
+func (e *env) secondSession() {
+	e.t.Helper()
+	if _, err := e.db.Write.ExecContext(e.t.Context(), `INSERT INTO sessions (id, token_hash, account_id, profile_id, created_at, last_seen_at, expires_at)
+		VALUES (2, 'h2', 1, 10, 0, 0, 4102444800000)`); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
+// TestHeldAttemptTeachesNoLockTime: a provider that refuses the attempt of a hold for its limit
+// teaches the login nothing. The lock time stays what the ladder before it learned, it does not
+// start anew and nothing is stored, however often the hold tries; a setup right after such a
+// refusal does not wait.
+func TestHeldAttemptTeachesNoLockTime(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sl := newSlots()
+		key := loginKey("198.51.100.7:80|u")
+		var stored []time.Duration
+		sl.learned = func(_ loginKey, d time.Duration) { stored = append(stored, d) }
+		sl.configure(map[loginKey]*loginSpec{key: {capacity: 2, limited: true}})
+		open := gated(sl, key, func(context.Context) (io.ReadCloser, error) {
+			return nil, &source.StatusError{Code: 509}
+		}, nil)
+		for range 2 { // the ladder of a reception: it learns 1 s and 2 s
+			if _, err := open(t.Context()); !limitRefusal(err) {
+				t.Fatalf("open: %v", err)
+			}
+		}
+		learned := sl.lockOf(key)
+		if learned != 2*lockFirst {
+			t.Fatalf("lock time %v after two refusals", learned)
+		}
+		for i := range 8 {
+			time.Sleep(tapRetryEvery)
+			at := time.Now()
+			if _, err := open(heldCtx(t.Context())); !limitRefusal(err) || time.Since(at) != 0 {
+				t.Fatalf("attempt %d of the hold: %v after %v", i, err, time.Since(at))
+			}
+			if got, left := sl.lockOf(key), sl.lockLeft(key); got != learned || left != 0 {
+				t.Fatalf("after attempt %d of the hold: lock time %v, %v of it left, want %v and none", i, got, left, learned)
+			}
+			done, err := sl.setup(t.Context(), key)
+			if err != nil || time.Since(at) != 0 {
+				t.Fatalf("a setup after attempt %d of the hold waited %v: %v", i, time.Since(at), err)
+			}
+			done(false)
+		}
+		if !slices.Equal(stored, []time.Duration{lockFirst, 2 * lockFirst}) {
+			t.Fatalf("lock times stored: %v, want only those of the ladder", stored)
+		}
+	})
+}
+
+// TestHeldAttemptGivesTheQueueUp: the attempt of a hold never stands before another setup of its
+// login. It does not begin while the queue is taken; it is given up when a setup joins the queue
+// while it waits for the lock time or for its connection, and the setup goes on at once. A
+// connection that is up is never cut, and a stopped reception gets the error of its context.
+func TestHeldAttemptGivesTheQueueUp(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sl := newSlots()
+		key, free := loginKey("198.51.100.7:80|u"), loginKey("multicast")
+		sl.configure(map[loginKey]*loginSpec{key: {capacity: 4, limited: true}, free: {capacity: 4}})
+		var opened atomic.Int32
+		hangs := func(ctx context.Context) (io.ReadCloser, error) { // a provider that does not answer
+			opened.Add(1)
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		held := func(ctx context.Context, k loginKey, open opener) chan error {
+			res := make(chan error, 1)
+			go func() {
+				_, err := sl.openHeld(ctx, k, open, nil)
+				res <- err
+			}()
+			synctest.Wait()
+			return res
+		}
+		// setup joins the queue as the connection of a viewer does; it must not wait.
+		setup := func(when string, wait time.Duration) {
+			t.Helper()
+			at := time.Now()
+			done, err := sl.setup(t.Context(), key)
+			if err != nil || time.Since(at) != wait {
+				t.Fatalf("%s: the setup of a viewer waited %v, want %v: %v", when, time.Since(at), wait, err)
+			}
+			done(false)
+		}
+
+		// The queue is taken: the attempt does not begin.
+		done, err := sl.setup(t.Context(), key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := <-held(t.Context(), key, hangs); !errors.Is(err, errTapYielded) || opened.Load() != 0 {
+			t.Fatalf("with the queue taken: %v, %d connection attempts", err, opened.Load())
+		}
+		done(false)
+
+		// Its connection does not come up and a viewer joins the queue.
+		res := held(t.Context(), key, hangs)
+		if opened.Load() != 1 || !sl.queued(key) {
+			t.Fatalf("the attempt did not begin: %d connection attempts", opened.Load())
+		}
+		setup("while the attempt waits for its connection", 0)
+		if err := <-res; !errors.Is(err, errTapYielded) {
+			t.Fatalf("the attempt that gave way: %v", err)
+		}
+
+		// It waits for the lock time and a viewer joins the queue.
+		sl.configure(map[loginKey]*loginSpec{key: {capacity: 4, limited: true, lockMS: 5000}, free: {capacity: 4}})
+		if err := sl.acquire(key, forViewer); err != nil {
+			t.Fatal(err)
+		}
+		sl.release(key, true) // a connection closed: the lock time runs
+		res = held(t.Context(), key, hangs)
+		time.Sleep(time.Second)
+		setup("while the attempt waits for the lock time", 4*time.Second) // only what is left of the lock
+		if err := <-res; !errors.Is(err, errTapYielded) || opened.Load() != 1 {
+			t.Fatalf("the attempt that waited for the lock: %v, %d connection attempts", err, opened.Load())
+		}
+		sl.configure(map[loginKey]*loginSpec{key: {capacity: 4, limited: true}, free: {capacity: 4}})
+
+		// A connection that is up is never cut: its context outlives every later setup.
+		var streamCtx context.Context
+		var up atomic.Bool
+		body, err := sl.openHeld(t.Context(), key, func(ctx context.Context) (io.ReadCloser, error) {
+			streamCtx = ctx
+			return io.NopCloser(strings.NewReader("")), nil
+		}, &up)
+		if err != nil || body == nil || !up.Load() || sl.queued(key) {
+			t.Fatalf("an attempt that connects: %v, opened %v, queue taken %v", err, up.Load(), sl.queued(key))
+		}
+		setup("after the attempt connected", 0)
+		setup("after the attempt connected", 0)
+		if streamCtx.Err() != nil {
+			t.Fatal("a later setup ended the context of a connection that is up")
+		}
+
+		// The reception is stopped while its attempt waits: the error of its context, the queue free.
+		ctx, cancel := context.WithCancel(t.Context())
+		res = held(ctx, key, hangs)
+		cancel()
+		if err := <-res; !errors.Is(err, context.Canceled) || errors.Is(err, errTapYielded) || sl.queued(key) {
+			t.Fatalf("a stopped attempt: %v, queue taken %v", err, sl.queued(key))
+		}
+
+		// An error of the source comes back as it is.
+		if _, err := sl.openHeld(t.Context(), key, func(context.Context) (io.ReadCloser, error) { return nil, errGone }, nil); !errors.Is(err, errGone) || sl.queued(key) {
+			t.Fatalf("a failed attempt: %v, queue taken %v", err, sl.queued(key))
+		}
+
+		// A login without a limit has no queue: the attempt only opens.
+		up.Store(false)
+		if _, err := sl.openHeld(t.Context(), free, func(context.Context) (io.ReadCloser, error) {
+			return io.NopCloser(strings.NewReader("")), nil
+		}, &up); err != nil || !up.Load() {
+			t.Fatalf("an attempt on a login without a limit: %v, opened %v", err, up.Load())
+		}
+	})
+}
+
+// TestTapHoldKeepsTheLockTimeOfTheLogin (concept 32, K32-T-06 «Limit»): a recording whose provider
+// refuses it for its limit holds on and tries without end. That teaches the login no more than a
+// reception without a tap learns before it ends: the lock time, in the service and in the
+// database, is the same after any number of rounds, and it does not run. A viewer of another
+// channel of the login starts without a wait, while the recording holds on and after it gave up.
+func TestTapHoldKeepsTheLockTimeOfTheLogin(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.seedViewer()
+		e.secondSession()
+		e.start()
+		e.feed()
+		ref := e.insertChannels(model.LiveSourceList, 2, 1, 1)[0]
+		ch := e.insertChannels(model.LiveSourceList, 2, 2, 10)
+		cat := e.s.cat.Load()
+		refKey, key := cat.byID[ref].login, cat.byID[ch[0]].login
+		stored := func(channelID int64) string {
+			t.Helper()
+			return e.text(`SELECT lock_ms FROM live_sources WHERE id = ?`, cat.byID[channelID].sourceID)
+		}
+		time.Sleep(restartHold)
+		limit := &source.StatusError{Code: 429}
+
+		// Without a recording: the provider refuses a viewer twice, the reception ends.
+		e.pipe.setFail(limit)
+		if err := e.refused(viewerSession(1, 1, 10), ref); !errors.Is(err, model.ErrLiveSlotsBusy) {
+			t.Fatalf("a viewer at the limit of the provider: %v", err)
+		}
+		synctest.Wait()
+		want, wantStored := e.s.slots.lockOf(refKey), stored(ref)
+		if want != 2*lockFirst || wantStored != "2000" {
+			t.Fatalf("lock time %v, stored %s ms after a reception without a tap", want, wantStored)
+		}
+
+		// With one: the same ladder, then one attempt per round, for five minutes.
+		opens := e.opens()
+		began := time.Now()
+		tap := e.openTap(ch[0])
+		l := readTap(t, tap)
+		time.Sleep(5 * time.Minute)
+		synctest.Wait()
+		round := max(tapRetryEvery, lockMax)
+		attempts := []time.Duration{0, lockFirst}
+		for at := lockFirst + round; at <= 5*time.Minute; at += round {
+			attempts = append(attempts, at)
+		}
+		if got := since(began, e.pipe.openTimes()[opens:]); !slices.Equal(got, attempts) {
+			t.Fatalf("attempts at %v, want %v", got, attempts)
+		}
+		same := func(when string) {
+			t.Helper()
+			if got, left, db := e.s.slots.lockOf(key), e.s.slots.lockLeft(key), stored(ch[0]); got != want || left != 0 || db != wantStored {
+				t.Fatalf("%s: lock time %v with %v left, stored %s ms; want %v with none left, stored %s ms", when, got, left, db, want, wantStored)
+			}
+		}
+		same("after the rounds of the hold")
+		if l.ended() != nil || e.s.slots.inUse() != 1 {
+			t.Fatalf("the tap ended with %v, %d slots", l.ended(), e.s.slots.inUse())
+		}
+
+		// A viewer of another channel of the login, between two rounds: its connection opens at once.
+		time.Sleep(10 * time.Second)
+		e.pipe.setFail(nil)
+		opens = e.opens()
+		came := time.Now()
+		b := e.fetch(viewerSession(1, 1, 10), ch[1])
+		b.waitData(t)
+		if at := e.pipe.openTimes()[opens]; !at.Equal(came) {
+			t.Fatalf("the connection of the viewer opened %v after its start", at.Sub(came))
+		}
+		e.pipe.setFail(limit)
+		time.Sleep(2 * time.Minute)
+		synctest.Wait()
+		same("with a viewer beside the hold")
+		if !e.s.warm(ch[1]) || l.ended() != nil {
+			t.Fatalf("the viewer's channel runs %v, the tap ended with %v", e.s.warm(ch[1]), l.ended())
+		}
+
+		// The recording gives up: nothing of it stays with the login.
+		tap.Close()
+		synctest.Wait()
+		same("after the recording gave up")
+		if e.s.warm(ch[0]) || e.s.slots.inUse() != 1 {
+			t.Fatalf("after the tap: reception %v, %d slots", e.s.warm(ch[0]), e.s.slots.inUse())
+		}
+		e.pipe.setFail(nil)
+		opens = e.opens()
+		came = time.Now()
+		a := e.fetch(viewerSession(2, 1, 10), ch[0])
+		a.waitData(t)
+		if at := e.pipe.openTimes()[opens]; !at.Equal(came) {
+			t.Fatalf("the connection of a viewer after the recording opened %v after its start", at.Sub(came))
+		}
+	})
+}
+
+// TestTapHoldGivesWayToAViewerStart: the attempt of a hold whose provider does not answer holds no
+// viewer up. A viewer who starts another channel of the login meanwhile opens its connection at
+// once: the attempt is given up, the round failed, and the hold tries again a round later. The
+// provider never sees more connections than the login has slots.
+func TestTapHoldGivesWayToAViewerStart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.seedViewer()
+		var hang atomic.Bool
+		c := &connCount{}
+		e.s.openFor = func(int64) opener {
+			return func(ctx context.Context) (io.ReadCloser, error) {
+				c.add(1) // the provider counts a connection from its setup on
+				if hang.CompareAndSwap(true, false) {
+					<-ctx.Done() // it does not answer
+					c.add(-1)
+					return nil, ctx.Err()
+				}
+				body, err := e.pipe.open(ctx)
+				if err != nil {
+					c.add(-1)
+					return nil, err
+				}
+				return &countedConn{ReadCloser: body, c: c}, nil
+			}
+		}
+		e.start()
+		conns := e.feedKeeping()
+		ch := e.insertChannels(model.LiveSourceList, 2, 2, 1)
+		time.Sleep(restartHold)
+		tap := e.openTap(ch[0])
+		l := readTap(t, tap)
+		time.Sleep(15 * time.Second)
+
+		e.pipe.setFail(errGone)
+		conns.breakAll()
+		time.Sleep(40 * time.Second) // the ladder ended after 18.5 s; the hold tries 30 s later
+		e.pipe.setFail(nil)
+		hang.Store(true)
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+		if hang.Load() {
+			t.Fatal("the hold did not try")
+		}
+
+		opens := e.opens()
+		came := time.Now()
+		f := e.fetch(viewerSession(1, 1, 10), ch[1])
+		f.waitData(t)
+		if at := e.pipe.openTimes()[opens]; !at.Equal(came) {
+			t.Fatalf("the connection of the viewer opened %v after its start, behind the attempt of the hold", at.Sub(came))
+		}
+		synctest.Wait()
+		if e.opens() != opens+1 || l.ended() != nil {
+			t.Fatalf("%d connections, the tap ended with %v", e.opens()-opens, l.ended())
+		}
+
+		// The round of the hold failed; the next one connects.
+		time.Sleep(time.Until(came.Add(tapRetryEvery)))
+		settle()
+		if at := e.pipe.openTimes(); len(at) != opens+2 || at[opens+1].Sub(came) != tapRetryEvery {
+			t.Fatalf("%d connections after the next round of the hold", len(at)-opens)
+		}
+		time.Sleep(5 * time.Second)
+		synctest.Wait()
+		l.check(t, streamRef(1000), TapSeamDisturbed)
+		if n := c.highest(); n > 2 {
+			t.Fatalf("%d connections at the provider at the same time, the login has two slots", n)
+		}
+	})
+}
+
+// TestTapHoldSkipsItsRoundForAViewer: a hold does not begin an attempt while a viewer of its login
+// starts or while a connection of the login is being set up. The round is skipped, the next one
+// follows a round later.
+func TestTapHoldSkipsItsRoundForAViewer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.seedViewer()
+		var hang atomic.Bool
+		gate := make(chan struct{})
+		e.s.openFor = func(int64) opener {
+			return func(ctx context.Context) (io.ReadCloser, error) {
+				if hang.CompareAndSwap(true, false) {
+					select { // a provider that takes its time
+					case <-gate:
+					case <-ctx.Done():
+						return nil, ctx.Err()
+					}
+				}
+				return e.pipe.open(ctx)
+			}
+		}
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 2, 2, 1)
+		time.Sleep(restartHold)
+		e.pipe.setFail(errGone)
+		began := time.Now()
+		tap := e.openTap(ch[0])
+		l := readTap(t, tap)
+		time.Sleep(20 * time.Second) // the ladder ended after 18.5 s; the rounds follow every 30 s
+		synctest.Wait()
+		opens := e.opens()
+		if opens != 1+len(recoveryWaits) {
+			t.Fatalf("%d attempts in the ladder", opens)
+		}
+
+		// A viewer of the login starts (its fetch has not taken its slot yet).
+		started := e.s.viewerStart(e.s.channelOf(ch[1]))
+		time.Sleep(2 * time.Minute)
+		synctest.Wait()
+		if e.opens() != opens {
+			t.Fatalf("%d attempts of the hold while a viewer of the login starts", e.opens()-opens)
+		}
+		started()
+		time.Sleep(tapRetryEvery)
+		synctest.Wait()
+		if at := e.pipe.openTimes(); len(at) != opens+1 || (at[opens].Sub(began)-18500*time.Millisecond)%tapRetryEvery != 0 {
+			t.Fatalf("%d attempts in the round after the viewer started", len(at)-opens)
+		}
+
+		// The connection of a viewer of the login is being set up when the round comes.
+		time.Sleep(25 * time.Second)
+		opens = e.opens()
+		hang.Store(true)
+		f := e.fetch(viewerSession(1, 1, 10), ch[1])
+		time.Sleep(5 * time.Second)
+		synctest.Wait()
+		if hang.Load() || e.opens() != opens {
+			t.Fatalf("%d attempts of the hold while a connection of the login is being set up", e.opens()-opens)
+		}
+		e.pipe.setFail(nil)
+		close(gate)
+		f.waitData(t)
+		time.Sleep(tapRetryEvery + 5*time.Second)
+		synctest.Wait()
+		if e.opens() != opens+2 || l.size() == 0 || l.ended() != nil {
+			t.Fatalf("after the viewer connected: %d connections, the tap read %d bytes and ended with %v", e.opens()-opens, l.size(), l.ended())
+		}
+	})
+}

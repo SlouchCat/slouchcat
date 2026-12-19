@@ -64,6 +64,9 @@ type loginSlots struct {
 	queue    []chan struct{} // connection setups in the order of arrival; queue[0] runs
 	// freedAt is when a slot was given back last, opened or not (settled).
 	freedAt time.Time
+	// yield, if not nil, ends the attempt of a reception that holds on for a recording and has the
+	// queue now (openHeld): no other setup of the login waits for it.
+	yield func()
 }
 
 func newSlots() *slots {
@@ -200,6 +203,9 @@ func (s *slots) setup(ctx context.Context, k loginKey) (func(refusedByLimit bool
 	l.queue = append(l.queue, turn)
 	if len(l.queue) == 1 {
 		close(turn)
+	}
+	if l.yield != nil {
+		l.yield() // the attempt of a held reception gives the queue up (concept 32, openHeld)
 	}
 	s.mu.Unlock()
 
