@@ -648,8 +648,17 @@ func (s *Service) wait(ctx context.Context, row recordingq.Recording, reason str
 
 // fail ends a recording that never began.
 func (s *Service) fail(ctx context.Context, row recordingq.Recording, reason string) {
-	n, err := recordingq.New(s.db.Write).FailRecording(ctx, recordingq.FailRecordingParams{
-		ID: row.ID, Reason: sql.NullString{String: reason, Valid: true}, Now: s.now().UnixMilli()})
+	// The end state and the row of the history in one transaction (W-4, K32-T-51).
+	var n int64
+	err := s.endTx(ctx, func(q *recordingq.Queries) error {
+		var err error
+		n, err = q.FailRecording(ctx, recordingq.FailRecordingParams{
+			ID: row.ID, Reason: sql.NullString{String: reason, Valid: true}, Now: s.now().UnixMilli()})
+		if err != nil || n != 1 {
+			return err
+		}
+		return s.recordHistory(ctx, q, row.ID)
+	})
 	if err != nil {
 		s.warn(ctx, "end state not stored", row.ID, err)
 		return
@@ -737,31 +746,35 @@ func endState(res Result, byUser, afterDowntime bool) (state, reason string, rem
 // conclude stores the end of a recording that ran. The change hits only a row that still runs.
 func (s *Service) conclude(ctx context.Context, id int64, res Result, byUser, afterDowntime bool) {
 	state, reason, remove := endState(res, byUser, afterDowntime)
-	q := recordingq.New(s.db.Write)
+	// The end state and the row of the history in one transaction (W-4, K32-T-51).
 	var n int64
-	var err error
-	if remove {
-		n, err = s.cancelUnbegun(ctx, q, id, model.RecordingRunning)
-	} else {
-		n, err = q.FinishRecording(ctx, recordingq.FinishRecordingParams{
-			ID: id, State: state, Reason: sql.NullString{String: reason, Valid: reason != ""}, Now: s.now().UnixMilli(),
-			Bytes: max(res.Bytes, 0), DurationMs: max(res.Duration.Milliseconds(), 0), Seams: int64(max(res.Seams, 0)),
-			MissingMs: max(res.Missing.Milliseconds(), 0), WholeProgramme: flag(res.Whole),
-			RelPath: sql.NullString{String: res.RelPath, Valid: res.RelPath != ""}})
-	}
+	err := s.endTx(ctx, func(q *recordingq.Queries) error {
+		var err error
+		if remove {
+			n, err = s.cancelUnbegun(ctx, q, id, model.RecordingRunning)
+		} else {
+			n, err = q.FinishRecording(ctx, recordingq.FinishRecordingParams{
+				ID: id, State: state, Reason: sql.NullString{String: reason, Valid: reason != ""}, Now: s.now().UnixMilli(),
+				Bytes: max(res.Bytes, 0), DurationMs: max(res.Duration.Milliseconds(), 0), Seams: int64(max(res.Seams, 0)),
+				MissingMs: max(res.Missing.Milliseconds(), 0), WholeProgramme: flag(res.Whole),
+				RelPath: sql.NullString{String: res.RelPath, Valid: res.RelPath != ""}})
+		}
+		switch {
+		case err != nil || n != 1:
+			return err
+		case remove:
+			// No recording activity (K32-T-51): a marker «abgesagt» keeps its row, its history goes.
+			return q.ForgetRecordingHistory(ctx, sql.NullInt64{Int64: id, Valid: true})
+		}
+		return s.recordHistory(ctx, q, id)
+	})
 	if err != nil {
 		s.warn(ctx, "end state not stored", id, err)
 		return
 	}
 	if n == 1 {
 		s.log.InfoContext(ctx, "recording ended", "recording", id, "state", state, "reason", reason, "kept", !remove)
-		if remove {
-			// No recording activity (K32-T-51): a marker «abgesagt» keeps its row, its history goes.
-			if err := q.ForgetRecordingHistory(ctx, sql.NullInt64{Int64: id, Valid: true}); err != nil {
-				s.warn(ctx, "history not removed", id, err)
-			}
-		}
-		row, err := q.GetRecording(ctx, id)
+		row, err := recordingq.New(s.db.Write).GetRecording(ctx, id)
 		if err == nil && !remove {
 			s.ended(ctx, row, state, reason)
 		}
@@ -769,6 +782,32 @@ func (s *Service) conclude(ctx context.Context, id int64, res Result, byUser, af
 			s.ruleAfterEnd(ctx, row.RuleID)
 		}
 	}
+}
+
+// endTx runs the end of a recording in one transaction of the writer.
+func (s *Service) endTx(ctx context.Context, f func(q *recordingq.Queries) error) error {
+	tx, err := s.db.Write.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := f(recordingq.New(tx)); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// recordHistory writes the row of the history of the recording id through q (K32-T-51).
+func (s *Service) recordHistory(ctx context.Context, q *recordingq.Queries, id int64) error {
+	if s.historyHook != nil {
+		if err := s.historyHook(); err != nil {
+			return err
+		}
+	}
+	if err := q.RecordHistory(ctx, recordingq.RecordHistoryParams{Now: s.now().UnixMilli(), ID: id}); err != nil {
+		return fmt.Errorf("history: %w", err)
+	}
+	return nil
 }
 
 // warn logs a failure of the planner: the row, never a title or a channel (rule 10, O-13).

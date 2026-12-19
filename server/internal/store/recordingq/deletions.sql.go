@@ -59,6 +59,22 @@ func (q *Queries) DeleteOldRecordingHistory(ctx context.Context, before sql.Null
 	return result.RowsAffected()
 }
 
+const deleteOrphanHistory = `-- name: DeleteOrphanHistory :execrows
+DELETE FROM recording_history
+WHERE outcome IS NULL AND recording_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM recordings AS r WHERE r.id = recording_history.recording_id)
+`
+
+// A row of the history without an outcome whose recording no longer exists had no end (W-4): it goes,
+// as the trigger recordings_gone_from_history removes it when the recording goes.
+func (q *Queries) DeleteOrphanHistory(ctx context.Context) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteOrphanHistory)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteRecordingDeletion = `-- name: DeleteRecordingDeletion :execrows
 DELETE FROM recording_deletions WHERE id = ?1
 `
@@ -309,6 +325,37 @@ func (q *Queries) ListStoredRecordings(ctx context.Context, arg ListStoredRecord
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUnfinishedHistory = `-- name: ListUnfinishedHistory :many
+SELECT h.recording_id FROM recording_history AS h
+JOIN recordings AS r ON r.id = h.recording_id
+WHERE h.outcome IS NULL AND r.cancelled_marker = 0 AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+`
+
+// The rows of the history without an outcome whose recording has an end state: an end whose row of
+// the history was not written (the daily job repairs them with RecordHistory, W-4).
+func (q *Queries) ListUnfinishedHistory(ctx context.Context) ([]sql.NullInt64, error) {
+	rows, err := q.db.QueryContext(ctx, listUnfinishedHistory)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []sql.NullInt64{}
+	for rows.Next() {
+		var recording_id sql.NullInt64
+		if err := rows.Scan(&recording_id); err != nil {
+			return nil, err
+		}
+		items = append(items, recording_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

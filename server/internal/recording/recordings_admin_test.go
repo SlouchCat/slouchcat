@@ -446,6 +446,8 @@ func TestRecordingQueriesCarryTheRules(t *testing.T) {
 		"SetRecordingFile":            "the comparison, a conditional change by row id",
 		"RecordHistory":               "the history (K32-T-51) by row id: no title and no profile leave the row",
 		"GetRecordingNoticeProfile":   "the profile of a message (K32-S-08), checked against visible_recordings in the query",
+		"ListUnfinishedHistory":       "the repair of the history in the daily job (W-4), only row ids",
+		"DeleteOrphanHistory":         "the repair of the history in the daily job (W-4)",
 	}
 	name := regexp.MustCompile(`(?m)^-- name: (\w+) :\w+$`)
 	table := regexp.MustCompile(`\brecordings\b`)

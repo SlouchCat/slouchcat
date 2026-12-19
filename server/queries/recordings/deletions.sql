@@ -88,6 +88,20 @@ ON CONFLICT (recording_id) DO UPDATE SET outcome = excluded.outcome, reason = ex
     started_at = excluded.started_at, ended_at = excluded.ended_at, duration_ms = excluded.duration_ms,
     bytes = excluded.bytes, updated_at = excluded.updated_at;
 
+-- name: ListUnfinishedHistory :many
+-- The rows of the history without an outcome whose recording has an end state: an end whose row of
+-- the history was not written (the daily job repairs them with RecordHistory, W-4).
+SELECT h.recording_id FROM recording_history AS h
+JOIN recordings AS r ON r.id = h.recording_id
+WHERE h.outcome IS NULL AND r.cancelled_marker = 0 AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled');
+
+-- name: DeleteOrphanHistory :execrows
+-- A row of the history without an outcome whose recording no longer exists had no end (W-4): it goes,
+-- as the trigger recordings_gone_from_history removes it when the recording goes.
+DELETE FROM recording_history
+WHERE outcome IS NULL AND recording_id IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM recordings AS r WHERE r.id = recording_history.recording_id);
+
 -- name: ForgetRecordingHistory :exec
 -- A recording that ended without data as "Abgebrochen" had no recording activity: its row goes.
 DELETE FROM recording_history WHERE recording_id = @recording_id AND outcome IS NULL;

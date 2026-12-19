@@ -112,6 +112,8 @@ type Service struct {
 	sweepEntryHook func()
 	// compareHook, when set (tests), runs in Compare between reading the rows and the survey.
 	compareHook func()
+	// historyHook, when set (tests), runs in the transaction of an end before its row of the history.
+	historyHook func() error
 
 	// notifier sends the messages of section 15 (WithNotifier); nil sends nothing.
 	notifier Notifier

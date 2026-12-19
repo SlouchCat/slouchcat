@@ -81,7 +81,30 @@ func (s *Service) Maintain(ctx context.Context) error {
 	if _, err := q.DeleteExpiredMarkers(ctx, now.UnixMilli()); err != nil {
 		errs = append(errs, fmt.Errorf("markers: %w", err))
 	}
+	if err := s.repairHistory(ctx, q); err != nil {
+		errs = append(errs, fmt.Errorf("history repair: %w", err))
+	}
 	return errors.Join(errs...)
+}
+
+// repairHistory gives a row of the history without an outcome the outcome of its recording that has
+// ended, and removes one whose recording is gone (W-4): what an end that did not finish its
+// transaction can no longer leave, but a database of an earlier build may hold.
+func (s *Service) repairHistory(ctx context.Context, q *recordingq.Queries) error {
+	ids, err := q.ListUnfinishedHistory(ctx)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if !id.Valid {
+			continue
+		}
+		if err := q.RecordHistory(ctx, recordingq.RecordHistoryParams{Now: s.now().UnixMilli(), ID: id.Int64}); err != nil {
+			return err
+		}
+	}
+	_, err = q.DeleteOrphanHistory(ctx)
+	return err
 }
 
 // folderWaits reports an error of the delete list that only says the folder is not usable now (not
@@ -272,13 +295,10 @@ const (
 	NoticeIncomplete = "recording_incomplete"
 )
 
-// ended records the end of a recording of the running mode in its history (K32-T-51) and sends the
-// messages of section 15: failed and incomplete to the account, a storage problem to the
-// administrators.
+// ended sends the messages of section 15 at the end of a recording, after the transaction that stored
+// its end state and its history (K32-T-51): failed and incomplete to the account, a storage problem
+// to the administrators.
 func (s *Service) ended(ctx context.Context, row recordingq.Recording, state, reason string) {
-	if err := recordingq.New(s.db.Write).RecordHistory(ctx, recordingq.RecordHistoryParams{Now: s.now().UnixMilli(), ID: row.ID}); err != nil {
-		s.warn(ctx, "history not stored", row.ID, err)
-	}
 	s.storageProblem(ctx, reason)
 	kind := ""
 	switch state {
