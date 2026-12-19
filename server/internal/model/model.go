@@ -1249,12 +1249,15 @@ type Collection struct {
 type Notification struct {
 	ID        int64
 	ProfileID int64
-	Kind      string // new_episode, wish_available (concept 25)
+	Kind      string // new_episode, wish_available (concept 25), recording_failed (concept 32)
 	CreatedAt time.Time
 	ReadAt    *time.Time
 	Item      ItemSummary  // the new episode, the title of a wish; zero for a wish entry without a title
 	Parent    *ItemSummary // the followed series or podcast, nil when not visible
 	Wish      *NotificationWish
+	// RecordingID is the public id of the recording of a recording entry (concept 32 section 15),
+	// "" otherwise; the entry is listed only while the profile may see the recording.
+	RecordingID string
 }
 
 // NotificationWish is the wish of an inbox entry about a wish (concept 25, 06-benachrichtigungen.md

@@ -262,7 +262,7 @@ func (s *Service) Notifications(ctx context.Context, profile model.Profile, offs
 // entry builds an inbox entry with the summaries of its title and, when visible, its parent, and
 // the wish of a wish entry.
 func (s *Service) entry(ctx context.Context, scope visibility.Scope, r systemq.NotifyListRow) (model.Notification, error) {
-	n := model.Notification{ID: r.ID, Kind: r.Kind, CreatedAt: time.UnixMilli(r.CreatedAt).UTC()}
+	n := model.Notification{ID: r.ID, Kind: r.Kind, CreatedAt: time.UnixMilli(r.CreatedAt).UTC(), RecordingID: r.RecordingPublicID}
 	if r.ItemID.Valid {
 		item, err := s.vis.Summary(ctx, scope, r.ItemID.String)
 		if err != nil {

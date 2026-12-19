@@ -17,7 +17,10 @@ FROM notifications AS n
 WHERE n.profile_id = ?1
   AND (EXISTS (SELECT 1 FROM visible_items AS v WHERE v.profile_id = n.profile_id AND v.item_id = n.item_id)
        OR (n.item_id IS NULL
-           AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = n.wish_id AND r.profile_id = n.profile_id)))
+           AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = n.wish_id AND r.profile_id = n.profile_id))
+       OR (n.recording_id IS NOT NULL
+           AND EXISTS (SELECT 1 FROM visible_recordings AS vr WHERE vr.profile_id = n.profile_id
+                                                            AND vr.recording_id = n.recording_id)))
 `
 
 type NotifyCountRow struct {
@@ -159,12 +162,16 @@ func (q *Queries) NotifyInsert(ctx context.Context, arg NotifyInsertParams) (sql
 }
 
 const notifyList = `-- name: NotifyList :many
-SELECT n.id, n.kind, n.item_id, n.parent_id, n.wish_id, n.created_at, n.read_at
+SELECT n.id, n.kind, n.item_id, n.parent_id, n.wish_id, n.created_at, n.read_at,
+       CAST(COALESCE((SELECT rec.public_id FROM recordings AS rec WHERE rec.id = n.recording_id), '') AS TEXT) AS recording_public_id
 FROM notifications AS n
 WHERE n.profile_id = ?1
   AND (EXISTS (SELECT 1 FROM visible_items AS v WHERE v.profile_id = n.profile_id AND v.item_id = n.item_id)
        OR (n.item_id IS NULL
-           AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = n.wish_id AND r.profile_id = n.profile_id)))
+           AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = n.wish_id AND r.profile_id = n.profile_id))
+       OR (n.recording_id IS NOT NULL
+           AND EXISTS (SELECT 1 FROM visible_recordings AS vr WHERE vr.profile_id = n.profile_id
+                                                            AND vr.recording_id = n.recording_id)))
 ORDER BY n.created_at DESC, n.id DESC
 LIMIT ?3 OFFSET ?2
 `
@@ -176,17 +183,19 @@ type NotifyListParams struct {
 }
 
 type NotifyListRow struct {
-	ID        int64
-	Kind      string
-	ItemID    sql.NullString
-	ParentID  sql.NullString
-	WishID    sql.NullInt64
-	CreatedAt int64
-	ReadAt    sql.NullInt64
+	ID                int64
+	Kind              string
+	ItemID            sql.NullString
+	ParentID          sql.NullString
+	WishID            sql.NullInt64
+	CreatedAt         int64
+	ReadAt            sql.NullInt64
+	RecordingPublicID string
 }
 
-// One page of the profile's inbox, newest first: entries whose title the profile sees and entries
-// without a title of a wish the profile requested or joined.
+// One page of the profile's inbox, newest first: entries whose title the profile sees, entries
+// without a title of a wish the profile requested or joined, and entries of a recording the profile
+// sees now (concept 32, K32-S-08: visible_recordings at every read).
 func (q *Queries) NotifyList(ctx context.Context, arg NotifyListParams) ([]NotifyListRow, error) {
 	rows, err := q.db.QueryContext(ctx, notifyList, arg.ProfileID, arg.OffsetCount, arg.LimitCount)
 	if err != nil {
@@ -204,6 +213,7 @@ func (q *Queries) NotifyList(ctx context.Context, arg NotifyListParams) ([]Notif
 			&i.WishID,
 			&i.CreatedAt,
 			&i.ReadAt,
+			&i.RecordingPublicID,
 		); err != nil {
 			return nil, err
 		}
@@ -225,7 +235,10 @@ WHERE notifications.profile_id = ?2 AND notifications.read_at IS NULL
                                                   AND v.item_id = notifications.item_id)
        OR (notifications.item_id IS NULL
            AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = notifications.wish_id
-                                                            AND r.profile_id = notifications.profile_id)))
+                                                            AND r.profile_id = notifications.profile_id))
+       OR (notifications.recording_id IS NOT NULL
+           AND EXISTS (SELECT 1 FROM visible_recordings AS vr WHERE vr.profile_id = notifications.profile_id
+                                                            AND vr.recording_id = notifications.recording_id)))
 `
 
 type NotifyMarkAllReadParams struct {
@@ -247,7 +260,10 @@ WHERE notifications.id = ?2 AND notifications.profile_id = ?3
                                                   AND v.item_id = notifications.item_id)
        OR (notifications.item_id IS NULL
            AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = notifications.wish_id
-                                                            AND r.profile_id = notifications.profile_id)))
+                                                            AND r.profile_id = notifications.profile_id))
+       OR (notifications.recording_id IS NOT NULL
+           AND EXISTS (SELECT 1 FROM visible_recordings AS vr WHERE vr.profile_id = notifications.profile_id
+                                                            AND vr.recording_id = notifications.recording_id)))
 `
 
 type NotifyMarkReadParams struct {
@@ -264,4 +280,27 @@ func (q *Queries) NotifyMarkRead(ctx context.Context, arg NotifyMarkReadParams) 
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const notifyRecordingInsert = `-- name: NotifyRecordingInsert :execresult
+INSERT OR IGNORE INTO notifications (profile_id, kind, recording_id, dedupe_key, created_at)
+VALUES (?1, ?2, ?3, 'recording:' || CAST(?3 AS TEXT) || ':' || CAST(?2 AS TEXT), ?4)
+`
+
+type NotifyRecordingInsertParams struct {
+	ProfileID   int64
+	Kind        string
+	RecordingID sql.NullInt64
+	Now         int64
+}
+
+// The entry about a recording that failed or is incomplete (concept 32 section 15) in the inbox of
+// the profile given; once per recording and kind (dedupe key 'recording:<id>:<kind>').
+func (q *Queries) NotifyRecordingInsert(ctx context.Context, arg NotifyRecordingInsertParams) (sql.Result, error) {
+	return q.db.ExecContext(ctx, notifyRecordingInsert,
+		arg.ProfileID,
+		arg.Kind,
+		arg.RecordingID,
+		arg.Now,
+	)
 }

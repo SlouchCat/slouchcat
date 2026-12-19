@@ -433,7 +433,9 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	// of production is never written in sandbox mode (section 17.2).
 	recordingSvc := recording.New(db, log, recording.WithSandbox(cfg.Sandbox), recording.WithBrowseRoots(browseRoots),
 		recording.WithServerFolders(cfg.ConfigDir, cfg.CacheDir, cfg.LivePauseDir),
-		recording.WithSeriesSecret(keyring.Derive("recording-series")))
+		recording.WithSeriesSecret(keyring.Derive("recording-series")),
+		// The messages of section 15: failed and incomplete recordings, storage problems.
+		recording.WithNotifier(notifySvc))
 	recordingSvc.LogState(ctx)
 	libSvc = library.New(db, queue, runner, log, library.WithTrickplayLoad(load), library.WithSandbox(cfg.Sandbox),
 		library.WithRecordingFolder(recordingSvc.Folder),

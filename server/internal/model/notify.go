@@ -51,6 +51,10 @@ const (
 	EventWishStatus = "wish_status"
 	// EventWishReview: a wish waits for approval in Seerr (administrators only, like errors).
 	EventWishReview = "wish_review"
+	// EventRecordingFailed and EventRecordingIncomplete: a TV recording of the account failed or is
+	// incomplete (concept 32 section 15; per account, never with a title, K32-S-08).
+	EventRecordingFailed     = "recording_failed"
+	EventRecordingIncomplete = "recording_incomplete"
 	// EventDeviceLinked: a TV was paired with the account (concept 27, K-7). No account chooses it:
 	// it goes to every switched-on channel of the account and is not an EventType of the contract.
 	EventDeviceLinked = "device_linked"
