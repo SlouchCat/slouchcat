@@ -431,13 +431,19 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	// The storage of the TV recordings (concept 32 package 2): the recording folder lies below a
 	// configured root, away from config, cache and pause folder and from every library; a folder
 	// of production is never written in sandbox mode (section 17.2).
-	recordingSvc := recording.New(db, log, recording.WithSandbox(cfg.Sandbox), recording.WithBrowseRoots(browseRoots),
+	recordingOpts := []recording.Option{recording.WithSandbox(cfg.Sandbox), recording.WithBrowseRoots(browseRoots),
 		recording.WithServerFolders(cfg.ConfigDir, cfg.CacheDir, cfg.LivePauseDir),
 		recording.WithSeriesSecret(keyring.Derive("recording-series")),
 		// The messages of section 15: failed and incomplete recordings, storage problems.
 		recording.WithNotifier(notifySvc),
 		// The probe of a recording for its playback (package 5b), over the pipe.
-		recording.WithProber(runner.ProbeRecording))
+		recording.WithProber(runner.ProbeRecording)}
+	if mgr != nil {
+		// The form Wandlung of a recording (package 5c) runs on the library's transcoder, with its
+		// budget and hardware.
+		recordingOpts = append(recordingOpts, recording.WithConverter(recording.ManagerConverter(mgr)))
+	}
+	recordingSvc := recording.New(db, log, recordingOpts...)
 	recordingSvc.LogState(ctx)
 	libSvc = library.New(db, queue, runner, log, library.WithTrickplayLoad(load), library.WithSandbox(cfg.Sandbox),
 		library.WithRecordingFolder(recordingSvc.Folder),

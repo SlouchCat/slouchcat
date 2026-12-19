@@ -1,6 +1,7 @@
 package playback
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -32,5 +33,54 @@ func TestDecideRecording(t *testing.T) {
 		if (d.Mode == ModeDirect) != c.direct {
 			t.Errorf("%s: mode %s (%s), want direct %v", c.name, d.Mode, d.Reason, c.direct)
 		}
+	}
+}
+
+// DecideRecording beyond Decide (package 5c): a device without HLS gets the form Wandlung even with
+// MPEG-TS (H-10); an unknown bit rate under a bit-rate limit is transcoded within it; an
+// interlaced picture is transcoded (deinterlaced) instead of copied, and stays in the form Original
+// on a device that plays it; the target carries the host's backend.
+func TestDecideRecordingConversion(t *testing.T) {
+	t.Parallel()
+	probe := func(bitrate int64, field string) transcode.Probe {
+		return transcode.Probe{Format: transcode.Format{Name: "mpegts", BitRate: bitrate}, Streams: []transcode.Stream{
+			{Index: 0, Type: "video", Codec: "h264", Width: 720, Height: 576, PixFmt: "yuv420p", FieldOrder: field},
+			{Index: 1, Type: "audio", Codec: "aac", Channels: 2},
+		}}
+	}
+	app := &model.PlaybackCapabilities{Containers: []string{"mp4", "ts"}, Video: []string{"h264"}, Audio: []string{"aac"}, HLS: "native"}
+	noHLS := &model.PlaybackCapabilities{Containers: []string{"mp4", "ts"}, Video: []string{"h264"}, Audio: []string{"aac"}, HLS: "none"}
+	host := transcode.Capabilities{Backend: transcode.BackendVAAPI}
+	for _, c := range []struct {
+		name   string
+		probe  transcode.Probe
+		caps   *model.PlaybackCapabilities
+		limits model.PlaybackLimits
+		mode   string
+	}{
+		{"no HLS", probe(4_000_000, "progressive"), noHLS, model.PlaybackLimits{}, ModeRemux},
+		{"unknown bit rate under a limit", probe(0, "progressive"), app, model.PlaybackLimits{MaxBitrateKbps: 3000}, ModeTranscode},
+		{"unknown bit rate without a limit", probe(0, "progressive"), app, model.PlaybackLimits{}, ModeDirect},
+		{"interlaced in the browser", probe(4_000_000, "tt"), nil, model.PlaybackLimits{}, ModeTranscode},
+		{"interlaced on the app", probe(4_000_000, "tt"), app, model.PlaybackLimits{}, ModeDirect},
+		{"progressive in the browser", probe(4_000_000, "progressive"), nil, model.PlaybackLimits{}, ModeRemux},
+	} {
+		d := DecideRecording(c.probe, c.caps, c.limits, host)
+		if d.Mode != c.mode {
+			t.Errorf("%s: mode %s (%s), want %s", c.name, d.Mode, d.Reason, c.mode)
+		}
+		if d.Mode == ModeTranscode {
+			target := RecordingTarget(d, host)
+			if target.Backend != transcode.BackendVAAPI || target.VideoCopy || target.SubtitleBurnIn != -1 {
+				t.Errorf("%s: target %+v", c.name, target)
+			}
+			if c.limits.MaxBitrateKbps > 0 && (target.MaxBitrate == 0 || target.MaxBitrate > c.limits.MaxBitrateKbps*1000) {
+				t.Errorf("%s: bit rate %d above the limit", c.name, target.MaxBitrate)
+			}
+		}
+	}
+	// The capabilities a caller passes are not changed.
+	if !slices.Equal(noHLS.Containers, []string{"mp4", "ts"}) || noHLS.HLS != "none" {
+		t.Errorf("caps changed: %+v", noHLS)
 	}
 }

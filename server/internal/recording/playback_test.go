@@ -303,8 +303,8 @@ func TestPlaybackChangesNothing(t *testing.T) {
 }
 
 // The probe is made once, by the prober, from the bytes from the first entry on; it is stored
-// without a name. A device that does not play the form Original gets ErrConversionPending (501,
-// open until 5c).
+// without a name. A device that does not play the form Original gets the form Wandlung (package
+// 5c), and none without a transcoder.
 func TestPlaybackProbeAndForm(t *testing.T) {
 	e := newPlayEnv(t)
 	id, dir := e.recorded(1, model.RecordingCompleted, 8)
@@ -334,9 +334,14 @@ func TestPlaybackProbeAndForm(t *testing.T) {
 	if !bytes.Equal(probed, runFile[:4*recstore.PacketSize*10]) {
 		t.Errorf("probed %d bytes of a running recording, want the bytes of the closed segments", len(probed))
 	}
-	_, err := e.start(s, id, nil)
-	if !errors.Is(err, ErrConversionPending) || !errors.Is(err, model.ErrNotImplemented) {
-		t.Errorf("browser: %v, want the conversion pending until 5c", err)
+	// A browser (no MPEG-TS) gets the form Wandlung; without a transcoder none.
+	if _, err := e.start(s, id, nil); !errors.Is(err, model.ErrRecordingNotPlayable) {
+		t.Errorf("browser without a transcoder: %v, want not playable", err)
+	}
+	fc := &fakeConverter{}
+	e.svc.conv = fc
+	if out, err := e.start(s, id, nil); err != nil || out.Form != model.RecordingFormConversion || fc.started() != 1 {
+		t.Errorf("browser: %+v, %v, %d conversions, want the form Wandlung", out, err, fc.started())
 	}
 	e.exec(`UPDATE recordings SET state = 'planned', store_id = NULL WHERE public_id = ?`, id)
 	if _, err := e.start(s, id, appCaps); !errors.Is(err, model.ErrRecordingNotPlayable) {
@@ -1062,8 +1067,9 @@ func TestPlaybackBitrateFromTheIndex(t *testing.T) {
 	id, _ := e.recorded(1, model.RecordingCompleted, 8)
 	s := login(pPrimary, 1)
 	s.Profile.Effective.MaxBitrateKbps = 14
-	if _, err := e.start(s, id, appCaps); !errors.Is(err, ErrConversionPending) {
-		t.Errorf("15 kbit/s against a limit of 14: %v, want the conversion", err)
+	e.svc.conv = &fakeConverter{}
+	if out, err := e.start(s, id, appCaps); err != nil || out.Form != model.RecordingFormConversion {
+		t.Errorf("15 kbit/s against a limit of 14: %+v, %v, want the conversion", out, err)
 	}
 	s.Profile.Effective.MaxBitrateKbps = 16
 	if _, err := e.start(s, id, appCaps); err != nil {

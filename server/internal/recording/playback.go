@@ -52,11 +52,45 @@ const (
 	probeRetry = 5 * time.Minute
 )
 
-// ErrConversionPending is the form Wandlung before package 5c: playback.DecideRecording chose
-// another mode than direct play for the device, and only the form Original is delivered yet. It is
-// model.ErrNotImplemented (501 not_implemented), so the contract gets no error code that 5c would
-// remove again. Open until package 5c (docs/dev/CURRENT_STATUS.md).
-var ErrConversionPending = fmt.Errorf("recording: the form conversion comes with package 5c: %w", model.ErrNotImplemented)
+// Converter is the library's transcoder as the form Wandlung uses it (package 5c, section 11.6): a
+// transcode session per playback, with the budget and the hardware of the library. The server hands
+// it ManagerConverter of its transcode.Manager.
+type Converter interface {
+	Capabilities() transcode.Capabilities
+	StartRecording(ctx context.Context, id string, probe transcode.Probe, plan transcode.Plan, feed transcode.Feeder, ended bool, start int) (Conversion, error)
+	Stop(id string)
+}
+
+// Conversion is the transcode session of one playback in the form Wandlung (*transcode.Session).
+type Conversion interface {
+	Extend(segs []transcode.RecordingSegment, ended bool) error
+	Sections() int
+	RecordingPlaylist(initURL func(section int) string, segmentURL func(i int) string) []byte
+	OpenSectionInit(ctx context.Context, section int) (io.ReadSeekCloser, error)
+	OpenSegment(ctx context.Context, i int) (io.ReadSeekCloser, error)
+}
+
+// ManagerConverter is the Converter of a transcode.Manager.
+func ManagerConverter(m *transcode.Manager) Converter { return managerConverter{m} }
+
+type managerConverter struct{ m *transcode.Manager }
+
+func (c managerConverter) Capabilities() transcode.Capabilities { return c.m.Capabilities() }
+
+func (c managerConverter) StartRecording(ctx context.Context, id string, probe transcode.Probe, plan transcode.Plan, feed transcode.Feeder,
+	ended bool, start int) (Conversion, error) {
+	sess, err := c.m.StartRecording(ctx, id, probe, plan, feed, ended, start, nil)
+	if err != nil {
+		return nil, err
+	}
+	return sess, nil
+}
+
+func (c managerConverter) Stop(id string) { c.m.Stop(id) }
+
+// WithConverter sets the transcoder of the form Wandlung; without one a device that needs it gets
+// no playback (409 recording_not_playable).
+func WithConverter(c Converter) Option { return func(s *Service) { s.conv = c } }
 
 // Playback is the library's playback as the recordings need it: the stream admission under its start
 // lock (K32-S-07, AdmitStream) and the watch time of a profile (K-5). *playback.Service is one.
@@ -199,6 +233,14 @@ type playSession struct {
 	ended                   bool          // the recording has its end state: the playlist has its end
 	duration                time.Duration // the duration of the row (the end of the last segment)
 	complete                bool          // ended and its last segment is known: the index is not read again
+	form                    string        // model.RecordingFormOriginal or model.RecordingFormConversion
+	// conv is the transcode session of the form Wandlung (nil for Original and once it ended),
+	// convID its id (random, not the playback's), handed the segments it knows and convEnded
+	// whether it knows the end; guarded by plmu, Extend is called under readMu.
+	conv      Conversion
+	convID    string
+	handed    int
+	convEnded bool
 	// readMu serializes readPieces; cut, read and tail are guarded by it.
 	readMu sync.Mutex
 	cut    cutter
@@ -318,12 +360,25 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 	// row), the higher of it and the probe's counts. Without any the bit-rate limit of the profile
 	// counts as not met.
 	probe.Format.BitRate = max(probe.Format.BitRate, ps.bitrate(row))
-	if probe.Format.BitRate == 0 && session.Profile.Effective.MaxBitrateKbps > 0 {
-		return model.RecordingPlayback{}, ErrConversionPending
+	var host transcode.Capabilities
+	if s.conv != nil {
+		host = s.conv.Capabilities()
 	}
-	d := playback.DecideRecording(probe, in.Capabilities, session.Profile.Effective, transcode.Capabilities{})
+	d := playback.DecideRecording(probe, in.Capabilities, session.Profile.Effective, host)
+	ps.form = model.RecordingFormOriginal
+	var plan transcode.Plan
 	if d.Mode != playback.ModeDirect {
-		return model.RecordingPlayback{}, ErrConversionPending
+		// The form Wandlung (11.6): the plan of the transcoder from the segments of the index.
+		if s.conv == nil {
+			return model.RecordingPlayback{}, model.ErrRecordingNotPlayable
+		}
+		ps.form = model.RecordingFormConversion
+		plan, err = transcode.NewRecordingPlan(probe, playback.RecordingTarget(d, host), conversionSegments(ps.pieces, ps.pieces[0].at))
+		if err != nil {
+			s.log.WarnContext(ctx, "recording conversion not planned", "recording", row.ID, "err", errClass(err))
+			return model.RecordingPlayback{}, model.ErrRecordingNotPlayable
+		}
+		ps.handed, ps.convEnded = len(plan.Segments), ps.complete
 	}
 	id := newSessionID()
 	// The starts of recordings with a stream limit pass one at a time per key of the library's start
@@ -375,7 +430,7 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 			return &model.StreamLimitError{MaxStreams: m, ActiveStreams: account}
 		}
 		for _, pid := range replaced {
-			delete(s.plays, pid)
+			s.removeLocked(pid)
 		}
 		ps.admitted = true
 		s.capLogin(ps.login)
@@ -394,7 +449,7 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 		s.plmu.Unlock()
 		return model.RecordingPlayback{}, err
 	}
-	out := model.RecordingPlayback{Form: model.RecordingFormOriginal, SessionID: id, AvailableMs: ps.available().Milliseconds(), Growing: !ps.ended}
+	out := model.RecordingPlayback{Form: ps.form, SessionID: id, AvailableMs: ps.available().Milliseconds(), Growing: !ps.ended}
 	prog, err := recordingq.New(s.db.Read).GetRecordingProgress(ctx, recordingq.GetRecordingProgressParams{ProfileID: sc.profile, RecordingID: row.ID})
 	switch {
 	case err == nil:
@@ -402,6 +457,15 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 	case !errors.Is(err, sql.ErrNoRows):
 		s.dropPlay(id)
 		return model.RecordingPlayback{}, fmt.Errorf("recording: progress: %w", err)
+	}
+	// The form Wandlung takes the budget of the transcoder after the stream limits, under the same
+	// start lock, at the segment of the position. Refused, the playback is gone again: it never
+	// counts as a stream without its transcode session (no phantom stream).
+	if ps.form == model.RecordingFormConversion {
+		if err := s.startConversion(ctx, id, ps, probe, plan, segmentOf(ps.pieces, time.Duration(out.PositionMs)*time.Millisecond)); err != nil {
+			s.dropPlay(id)
+			return model.RecordingPlayback{}, err
+		}
 	}
 	s.log.InfoContext(ctx, "recording playback started", "recording", row.ID, "profile_id", sc.profile, "form", out.Form)
 	return out, nil
@@ -499,8 +563,110 @@ func (s *Service) readPieces(ctx context.Context, ps *playSession) error {
 	s.plmu.Lock()
 	ps.pieces = append(ps.pieces, add...)
 	ps.complete = ended
+	conv, from, pieces := ps.conv, ps.handed, ps.pieces
+	tell := conv != nil && (len(pieces) > from || ended && !ps.convEnded)
+	if tell {
+		ps.handed, ps.convEnded = len(pieces), ended
+	}
+	s.plmu.Unlock()
+	// The transcode session grows with the index (11.3): the segments it does not know yet, and
+	// the end once the recording has it. readMu keeps the calls in order.
+	if tell {
+		if err := conv.Extend(conversionSegments(pieces[from:], pieces[0].at), ended); err != nil {
+			s.log.WarnContext(ctx, "recording conversion not extended", "recording", ps.recording, "err", errClass(err))
+		}
+	}
+	return nil
+}
+
+// conversionSegments are the segments of pieces for the transcoder, their times counted from base
+// (the first segment of the recording).
+func conversionSegments(pieces []piece, base time.Duration) []transcode.RecordingSegment {
+	out := make([]transcode.RecordingSegment, len(pieces))
+	for i, p := range pieces {
+		out[i] = transcode.RecordingSegment{Offset: p.start, End: p.end, At: p.at - base, Duration: p.dur, Seam: p.seam}
+	}
+	return out
+}
+
+// segmentOf is the segment that holds the recording time pos (from the first segment on), the last
+// one beyond the end.
+func segmentOf(pieces []piece, pos time.Duration) int {
+	base := pieces[0].at
+	for i, p := range pieces {
+		if pos < p.at-base+p.dur {
+			return i
+		}
+	}
+	return len(pieces) - 1
+}
+
+// startConversion starts the transcode session of the playback id in the form Wandlung at segment
+// start. Stop waits for a start under way. The transcode session gets an id of its own: the id of
+// the playback names no file, no process and no log line of the transcoder.
+func (s *Service) startConversion(ctx context.Context, id string, ps *playSession, probe transcode.Probe, plan transcode.Plan, start int) error {
+	wctx, done, ok := s.beginPlayWork(ctx)
+	if !ok {
+		return model.ErrNotFound
+	}
+	defer done()
+	s.plmu.Lock()
+	ended := ps.convEnded
+	s.plmu.Unlock()
+	cid := newSessionID()
+	conv, err := s.conv.StartRecording(wctx, cid, probe, plan, s.feeder(ps), ended, start)
+	switch {
+	case errors.Is(err, transcode.ErrBusy):
+		return model.ErrTranscodeBusy
+	case err != nil && ctx.Err() != nil:
+		return ctx.Err()
+	case err != nil:
+		s.log.WarnContext(ctx, "recording conversion not started", "recording", ps.recording, "err", errClass(err))
+		return model.ErrRecordingNotPlayable
+	}
+	s.plmu.Lock()
+	if s.playClosed || s.plays[id] != ps {
+		s.plmu.Unlock()
+		s.conv.Stop(cid)
+		return model.ErrNotFound
+	}
+	ps.conv, ps.convID = conv, cid
 	s.plmu.Unlock()
 	return nil
+}
+
+// feeder hands the transcoder the bytes of the recording of ps (K32-S-16): only through the store's
+// reader (recstore.OpenReader, Section), never a path. The reader closes with the section.
+func (s *Service) feeder(ps *playSession) transcode.Feeder {
+	return func(ctx context.Context, off, n int64) (io.ReadCloser, error) {
+		rd, err := s.openReader(ctx, ps)
+		if err != nil {
+			return nil, err
+		}
+		sec, err := rd.Section(ps.publicID, off, n)
+		if err != nil {
+			_ = rd.Close()
+			s.log.WarnContext(ctx, "recording file not read for the conversion", "recording", ps.recording, "err", errClass(err))
+			return nil, model.ErrRecordingNotPlayable
+		}
+		return &fedSection{ReadCloser: sec, rd: rd}, nil
+	}
+}
+
+// fedSection is a section of the file with the reader it came from.
+type fedSection struct {
+	io.ReadCloser
+	rd   *recstore.Reader
+	once sync.Once
+}
+
+func (f *fedSection) Close() error {
+	var err error
+	f.once.Do(func() {
+		err = f.ReadCloser.Close()
+		_ = f.rd.Close()
+	})
+	return err
 }
 
 // openReader opens the account folder of ps for reading (recstore.OpenReader): only in the store the
@@ -685,7 +851,7 @@ func (s *Service) session(ctx context.Context, r *http.Request, session model.Se
 	case ps.login != session.ID || ps.profile != session.Profile.ID || ps.account != session.Account.ID:
 		ok = false
 	case now.Sub(ps.last) > playIdle:
-		delete(s.plays, id)
+		s.removeLocked(id)
 		ok = false
 	}
 	s.plmu.Unlock()
@@ -721,7 +887,7 @@ func (s *Service) session(ctx context.Context, r *http.Request, session model.Se
 func (s *Service) sweepIdle(now time.Time) {
 	for id, p := range s.plays {
 		if now.Sub(p.last) > playIdle {
-			delete(s.plays, id)
+			s.removeLocked(id)
 		}
 	}
 }
@@ -742,15 +908,37 @@ func (s *Service) capLogin(login int64) {
 		if n <= maxPlaysPerLogin {
 			return
 		}
-		delete(s.plays, oldest)
+		s.removeLocked(oldest)
 	}
 }
 
 // dropPlay ends one playback.
 func (s *Service) dropPlay(id string) {
 	s.plmu.Lock()
-	delete(s.plays, id)
+	s.removeLocked(id)
 	s.plmu.Unlock()
+}
+
+// removeLocked ends the playback id at every place a playback ends (an end, a login, profile or
+// account that ends, a deletion, a recording no longer seen, idle, the cap of a login, Stop): its
+// transcode session stops with it, in the background and counted in playWork, so Stop waits for
+// it within its one deadline. plmu is held.
+func (s *Service) removeLocked(id string) {
+	ps, ok := s.plays[id]
+	if !ok {
+		return
+	}
+	delete(s.plays, id)
+	if ps.convID == "" {
+		return
+	}
+	cid := ps.convID
+	ps.conv, ps.convID = nil, ""
+	s.playWork.Add(1)
+	go func() {
+		defer s.playWork.Done()
+		s.conv.Stop(cid)
+	}()
 }
 
 // ServePlaylist answers getLiveRecordingPlaylist (K32-T-46, K32-T-48): the segments of the form
@@ -765,11 +953,23 @@ func (s *Service) ServePlaylist(w http.ResponseWriter, r *http.Request, session 
 		return err
 	}
 	s.plmu.Lock()
-	list, ended := ps.pieces, ps.ended
+	list, ended, form, conv := ps.pieces, ps.ended, ps.form, ps.conv
 	s.plmu.Unlock()
+	var body string
+	switch {
+	case form != model.RecordingFormConversion:
+		body = playlist(list, ended)
+	case conv == nil:
+		return model.ErrNotFound // ended meanwhile
+	default:
+		// The form Wandlung (11.6): fMP4 segments of the transcoder, a head per section (init/k)
+		// and a discontinuity at every seam; the end once the transcoder knows it.
+		body = string(conv.RecordingPlaylist(func(k int) string { return "init/" + strconv.Itoa(k) },
+			func(i int) string { return "seg/" + strconv.Itoa(i) }))
+	}
 	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 	w.Header().Set("Cache-Control", "no-store")
-	_, err = io.WriteString(w, playlist(list, ended))
+	_, err = io.WriteString(w, body)
 	return err
 }
 
@@ -816,8 +1016,11 @@ func (s *Service) ServeSegment(w http.ResponseWriter, r *http.Request, session m
 		s.plmu.Unlock()
 		return model.ErrNotFound
 	}
-	p := ps.pieces[n]
+	p, form, conv := ps.pieces[n], ps.form, ps.conv
 	s.plmu.Unlock()
+	if form == model.RecordingFormConversion {
+		return s.serveConverted(w, r, ps, conv, func(ctx context.Context) (io.ReadSeekCloser, error) { return conv.OpenSegment(ctx, int(n)) })
+	}
 	// The recording is visible and the segment exists: a file that cannot be read here is 409
 	// recording_not_playable, as for the playlist (H-3), not 404.
 	rd, err := s.openReader(r.Context(), ps)
@@ -837,6 +1040,62 @@ func (s *Service) ServeSegment(w http.ResponseWriter, r *http.Request, session m
 	if _, err := io.Copy(w, sec); err != nil {
 		s.log.InfoContext(r.Context(), "recording segment not delivered", "recording", ps.recording, "err", errClass(err))
 	}
+	return nil
+}
+
+// ServeInit answers getLiveRecordingInit (package 5c): the head (init segment) of section k of the
+// form Wandlung, checked like a segment, with the duty to report. A playback of the form Original
+// and a section the plan does not have yet are model.ErrNotFound.
+func (s *Service) ServeInit(w http.ResponseWriter, r *http.Request, session model.Session, id string, k int64) error {
+	ps, _, err := s.session(r.Context(), r, session, id)
+	if err != nil {
+		return err
+	}
+	s.plmu.Lock()
+	late, form, conv := s.now().Sub(ps.reported) > reportWithin, ps.form, ps.conv
+	s.plmu.Unlock()
+	if form != model.RecordingFormConversion || conv == nil {
+		return model.ErrNotFound
+	}
+	if late {
+		return model.ErrProgressRequired
+	}
+	if k < 0 || k >= int64(conv.Sections()) {
+		if err := s.readPieces(r.Context(), ps); err != nil {
+			return err
+		}
+		if k < 0 || k >= int64(conv.Sections()) {
+			return model.ErrNotFound
+		}
+	}
+	return s.serveConverted(w, r, ps, conv, func(ctx context.Context) (io.ReadSeekCloser, error) { return conv.OpenSectionInit(ctx, int(k)) })
+}
+
+// serveConverted delivers a file of the transcode session of the form Wandlung: a segment or a
+// head that does not exist (or a session that ended) is model.ErrNotFound, a request a newer one
+// replaced model.ErrSegmentRestarted, a run that failed 409 recording_not_playable without its
+// error text (the log names only its class).
+func (s *Service) serveConverted(w http.ResponseWriter, r *http.Request, ps *playSession, conv Conversion,
+	open func(context.Context) (io.ReadSeekCloser, error)) error {
+	if conv == nil {
+		return model.ErrNotFound
+	}
+	f, err := open(r.Context())
+	switch {
+	case errors.Is(err, transcode.ErrNoSegment) || errors.Is(err, transcode.ErrClosed):
+		return model.ErrNotFound
+	case errors.Is(err, transcode.ErrRestarted):
+		return model.ErrSegmentRestarted
+	case err != nil && r.Context().Err() != nil:
+		return r.Context().Err()
+	case err != nil:
+		s.log.WarnContext(r.Context(), "recording conversion failed", "recording", ps.recording, "err", errClass(err))
+		return model.ErrRecordingNotPlayable
+	}
+	defer f.Close()
+	w.Header().Set("Content-Type", "video/mp4")
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeContent(w, r, "", time.Time{}, f)
 	return nil
 }
 
@@ -968,7 +1227,7 @@ func (s *Service) EndPlayback(ctx context.Context, session model.Session, id str
 	if !ok || ps.login != session.ID || ps.profile != session.Profile.ID || ps.account != session.Account.ID {
 		return model.ErrNotFound
 	}
-	delete(s.plays, id)
+	s.removeLocked(id)
 	return nil
 }
 
@@ -978,7 +1237,7 @@ func (s *Service) endWhere(match func(*playSession) bool) {
 	defer s.plmu.Unlock()
 	for id, ps := range s.plays {
 		if match(ps) {
-			delete(s.plays, id)
+			s.removeLocked(id)
 		}
 	}
 }
@@ -1033,11 +1292,14 @@ func (s *Service) RecheckPlayback(ctx context.Context, recordingID int64) {
 	}
 }
 
-// stopPlayback ends every playback, takes no new one and cancels the probes under way (Stop).
+// stopPlayback ends every playback, takes no new one and cancels the probes and the starts of
+// conversions under way (Stop); the transcode sessions stop in playWork.
 func (s *Service) stopPlayback() {
 	s.plmu.Lock()
 	s.playClosed = true
-	clear(s.plays)
+	for id := range s.plays {
+		s.removeLocked(id)
+	}
 	s.plmu.Unlock()
 	s.playCancel()
 }

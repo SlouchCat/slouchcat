@@ -149,9 +149,11 @@ type Service struct {
 	// commit. playCtx ends with Stop and cancels a running probe; playWork counts the probes and
 	// credits under way, which Stop waits for (H-7); both begin only under plmu while playClosed is
 	// false. Lock order: the library's start lock before plmu; nothing is called while plmu or probeMu
-	// is held.
+	// is held. conv is the transcoder of the form Wandlung (WithConverter, package 5c); the starts of
+	// its sessions and their stops count in playWork too.
 	pb          Playback
 	prober      Prober
+	conv        Converter
 	plmu        sync.Mutex
 	plays       map[string]*playSession
 	startMu     sync.Mutex                 // guards starting
