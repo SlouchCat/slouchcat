@@ -76,7 +76,7 @@ func TestMarkerStatus(t *testing.T) {
 		}
 		env := fx.env
 		env.Store = store
-		if r := Inspect(f, env); r.MarkerStatus != MarkerInvalid || StateOf(f, r, false) != StateForeign {
+		if r := Inspect(f, env); r.MarkerStatus != MarkerInvalid || StateOf(f, r) != StateForeign {
 			t.Errorf("%s: %s", name, r.MarkerStatus)
 		}
 	}
@@ -103,11 +103,15 @@ func TestCreateMarkerOnlyInAnEmptyFolder(t *testing.T) {
 	fx := newFixture(t)
 	f := Folder{Root: fx.media, Rel: "recordings"}
 	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
-	m, err := CreateMarker(f, fx.env, now)
+	id := mustKey(t)
+	if _, err := CreateMarker(f, fx.env, "../x", now); !errors.Is(err, ErrBadKey) {
+		t.Errorf("malformed store id: %v, want ErrBadKey", err)
+	}
+	m, err := CreateMarker(f, fx.env, id, now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Mode != ModeProduction || !ValidKey(m.Store) || !m.Created.Equal(now) {
+	if m.Mode != ModeProduction || m.Store != id || !m.Created.Equal(now) {
 		t.Errorf("marker %+v", m)
 	}
 	fi, err := os.Lstat(filepath.Join(fx.recordings, MarkerName))
@@ -117,10 +121,10 @@ func TestCreateMarkerOnlyInAnEmptyFolder(t *testing.T) {
 	first := readFile(t, filepath.Join(fx.recordings, MarkerName))
 	env := fx.env
 	env.Store = m.Store
-	if r := Inspect(f, env); StateOf(f, r, false) != StateOK {
-		t.Fatalf("state after the marker: %s, failed %v", StateOf(f, r, false), r.Failed())
+	if r := Inspect(f, env); StateOf(f, r) != StateOK {
+		t.Fatalf("state after the marker: %s, failed %v", StateOf(f, r), r.Failed())
 	}
-	if _, err := CreateMarker(f, env, now.Add(time.Hour)); !errors.Is(err, ErrNotEmpty) {
+	if _, err := CreateMarker(f, env, mustKey(t), now.Add(time.Hour)); !errors.Is(err, ErrNotEmpty) {
 		t.Errorf("second marker: %v, want ErrNotEmpty", err)
 	}
 	if !bytes.Equal(first, readFile(t, filepath.Join(fx.recordings, MarkerName))) {
@@ -132,7 +136,7 @@ func TestCreateMarkerOnlyInAnEmptyFolder(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(fx.media, "full", "x"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := CreateMarker(Folder{Root: fx.media, Rel: "full"}, fx.env, now); !errors.Is(err, ErrNotEmpty) {
+	if _, err := CreateMarker(Folder{Root: fx.media, Rel: "full"}, fx.env, mustKey(t), now); !errors.Is(err, ErrNotEmpty) {
 		t.Errorf("folder with an entry: %v, want ErrNotEmpty", err)
 	}
 	if _, err := os.Lstat(filepath.Join(fx.media, "full", MarkerName)); err == nil {
@@ -141,13 +145,15 @@ func TestCreateMarkerOnlyInAnEmptyFolder(t *testing.T) {
 	mkdir(t, filepath.Join(fx.media, "test"))
 	env = fx.env
 	env.Sandbox = true
-	if m, err := CreateMarker(Folder{Root: fx.media, Rel: "test"}, env, now); err != nil || m.Mode != ModeSandbox {
+	if m, err := CreateMarker(Folder{Root: fx.media, Rel: "test"}, env, mustKey(t), now); err != nil || m.Mode != ModeSandbox {
 		t.Errorf("sandbox marker %+v, %v", m, err)
 	}
 	// A folder that fails a check gets none either (here: inside a library).
 	mkdir(t, filepath.Join(fx.media, "films", "rec"))
-	if _, err := CreateMarker(Folder{Root: fx.media, Rel: "films/rec"}, fx.env, now); !errors.Is(err, ErrNotUsable) {
-		t.Errorf("folder in a library: %v, want ErrNotUsable", err)
+	var nu *NotUsableError
+	if _, err := CreateMarker(Folder{Root: fx.media, Rel: "films/rec"}, fx.env, mustKey(t), now); !errors.Is(err, ErrNotUsable) ||
+		!errors.As(err, &nu) || nu.Check != CheckNotLibrary {
+		t.Errorf("folder in a library: %v, want ErrNotUsable naming the check not_library", err)
 	}
 	if _, err := os.Lstat(filepath.Join(fx.media, "films", "rec", MarkerName)); err == nil {
 		t.Error("a marker was written into a library")
@@ -185,10 +191,14 @@ func TestStateOfEveryState(t *testing.T) {
 		{"unavailable: root no longer configured", Folder{Root: fx.base, Rel: "media/prod"}, prod, false, StateUnavailable},
 		{"foreign: another store", Folder{Root: fx.media, Rel: "prod"}, "0123456789ABCDEFGHJKMNPQRS", false, StateForeign},
 		{"readonly: production in sandbox mode", Folder{Root: fx.media, Rel: "prod"}, prod, true, StateReadonly},
+		// Readonly is only the folder of this installation (the store id of the setting); the
+		// marker of production of another store is foreign in sandbox mode as well (code review N-4).
+		{"foreign: production of another store in sandbox mode", Folder{Root: fx.media, Rel: "prod"}, "0123456789ABCDEFGHJKMNPQRS", true, StateForeign},
+		{"foreign: production with no store set in sandbox mode", Folder{Root: fx.media, Rel: "prod"}, "", true, StateForeign},
 	} {
 		env := fx.env
 		env.Store, env.Sandbox = tc.store, tc.sandbox
-		if got := StateOf(tc.f, Inspect(tc.f, env), tc.sandbox); got != tc.want {
+		if got := StateOf(tc.f, Inspect(tc.f, env)); got != tc.want {
 			t.Errorf("%s: %s, want %s", tc.name, got, tc.want)
 		}
 	}
@@ -197,7 +207,7 @@ func TestStateOfEveryState(t *testing.T) {
 	test := writeMarker(t, filepath.Join(fx.media, "test"), ModeSandbox)
 	env := fx.env
 	env.Store = test
-	if got := StateOf(Folder{Root: fx.media, Rel: "test"}, Inspect(Folder{Root: fx.media, Rel: "test"}, env), false); got != StateForeign {
+	if got := StateOf(Folder{Root: fx.media, Rel: "test"}, Inspect(Folder{Root: fx.media, Rel: "test"}, env)); got != StateForeign {
 		t.Errorf("sandbox folder in production: %s, want foreign", got)
 	}
 }

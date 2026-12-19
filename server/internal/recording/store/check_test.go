@@ -3,6 +3,7 @@ package store
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -10,6 +11,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/paths"
 )
 
 // fixture is a configured root with the server's folders beside it and a library inside it.
@@ -30,6 +33,16 @@ func newFixture(t *testing.T) fixture {
 		PauseDir: filepath.Join(base, "cache", "live-pause"), LibraryRoots: []string{filepath.Join(base, "media", "films")},
 	}
 	return fx
+}
+
+// mustKey draws a store id for CreateMarker.
+func mustKey(t *testing.T) string {
+	t.Helper()
+	k, err := NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
 }
 
 func mkdir(t *testing.T, dir string) {
@@ -257,7 +270,7 @@ func TestInspectNeverWrites(t *testing.T) {
 	for _, rel := range []string{"recordings", "full", "foreign", "locked", "missing", "films", "../config"} {
 		f := Folder{Root: fx.media, Rel: rel}
 		r := Inspect(f, fx.env)
-		_ = StateOf(f, r, false)
+		_ = StateOf(f, r)
 		_, _, _ = Space(f, fx.env)
 	}
 	if after := snapshot(t, fx.base); !slices.Equal(before, after) {
@@ -308,6 +321,79 @@ func TestRelated(t *testing.T) {
 	} {
 		if got := Related(tc.a, tc.b); got != tc.want {
 			t.Errorf("Related(%s, %s) = %v, want %v", tc.a, tc.b, got, tc.want)
+		}
+	}
+}
+
+// openFolder opens only the folder the check saw (security review S-N1): swapped since the lstat
+// for a symlink to another folder of the root, or for another real folder, it answers
+// paths.ErrChanged and leaves nothing open.
+func TestOpenFolderRefusesASwappedFolder(t *testing.T) {
+	t.Parallel()
+	fx := newFixture(t)
+	f := Folder{Root: fx.media, Rel: "recordings"}
+	seen, err := os.Lstat(fx.recordings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dir, err := openFolder(f, fx.env, seen); err != nil {
+		t.Fatalf("the folder as seen: %v", err)
+	} else {
+		_ = dir.Close()
+	}
+	mkdir(t, filepath.Join(fx.media, "other"))
+	if err := os.Rename(fx.recordings, filepath.Join(fx.media, "old")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("other", fx.recordings); err != nil {
+		t.Fatal(err)
+	}
+	if dir, err := openFolder(f, fx.env, seen); !errors.Is(err, paths.ErrChanged) {
+		if dir != nil {
+			_ = dir.Close()
+		}
+		t.Errorf("swapped for a symlink: %v, want paths.ErrChanged", err)
+	}
+	if err := os.Remove(fx.recordings); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(fx.media, "other"), fx.recordings); err != nil {
+		t.Fatal(err)
+	}
+	if dir, err := openFolder(f, fx.env, seen); !errors.Is(err, paths.ErrChanged) {
+		if dir != nil {
+			_ = dir.Close()
+		}
+		t.Errorf("swapped for another folder: %v, want paths.ErrChanged", err)
+	}
+}
+
+// relatedByID connects two paths of one folder by device and inode (security review S-N5): here
+// through a symlink, which stands in for a bind mount or another spelling that the lexical
+// comparison cannot see. A folder inside, the folder itself and one above it are related; a folder
+// beside it and a missing one are not.
+func TestRelatedByID(t *testing.T) {
+	t.Parallel()
+	fx := newFixture(t)
+	alias := filepath.Join(fx.base, "alias")
+	if err := os.Symlink(fx.recordings, alias); err != nil {
+		t.Fatal(err)
+	}
+	mkdir(t, filepath.Join(fx.recordings, "tv"))
+	for _, tc := range []struct {
+		child, parent string
+		want          bool
+	}{
+		{filepath.Join(alias, "tv"), fx.recordings, true},
+		{filepath.Join(fx.recordings, "tv"), alias, true},
+		{alias, fx.recordings, true},
+		{filepath.Join(alias, "tv", "missing"), fx.recordings, true},
+		{fx.media, alias, false},
+		{filepath.Join(fx.media, "films"), alias, false},
+		{filepath.Join(alias, "tv"), filepath.Join(fx.base, "missing"), false},
+	} {
+		if got := relatedByID(tc.child, tc.parent); got != tc.want {
+			t.Errorf("relatedByID(%s, %s) = %v, want %v", tc.child, tc.parent, got, tc.want)
 		}
 	}
 }

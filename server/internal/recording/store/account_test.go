@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
 // Keys have 26 characters of Crockford base32, differ from draw to draw, and ValidKey refuses
@@ -27,7 +29,7 @@ func TestKeysFormAndUniqueness(t *testing.T) {
 		seen[k] = true
 	}
 	for _, bad := range []string{"", "0123456789ABCDEFGHJKMNPQR", "0123456789ABCDEFGHJKMNPQRST", "0123456789abcdefghjkmnpqrs",
-		"0123456789ABCDEFGHJKMNPQRI", "0123456789ABCDEFGHJKMNPQRU", "../456789ABCDEFGHJKMNPQRSTV", "0123456789ABCDEFGHJKMNPQ/S",
+		"0123456789ABCDEFGHJKMNPQRI", "0123456789ABCDEFGHJKMNPQRU", "../456789ABCDEFGHJKMNPQRST", "0123456789ABCDEFGHJKMNPQ/S",
 		"0123456789ABCDEFGHJKMNPQ\x00S"} {
 		if ValidKey(bad) {
 			t.Errorf("ValidKey(%q) accepted it", bad)
@@ -40,7 +42,7 @@ func okFolder(t *testing.T) (fixture, Folder, Env) {
 	t.Helper()
 	fx := newFixture(t)
 	f := Folder{Root: fx.media, Rel: "recordings"}
-	m, err := CreateMarker(f, fx.env, time.Now())
+	m, err := CreateMarker(f, fx.env, mustKey(t), time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +68,7 @@ func TestOpenAccountCreatesARealFolder(t *testing.T) {
 			t.Errorf("%s: %v, %v", dir, fi, err)
 		}
 	}
-	if _, err := root.Stat("../../" + MarkerName); err == nil {
+	if _, err := root.root.Stat("../../" + MarkerName); err == nil {
 		t.Error("the account root reaches the marker")
 	}
 	// A second open finds the same folder.
@@ -135,6 +137,18 @@ func TestOpenAccountRefusesBadKeysAndUnusableFolders(t *testing.T) {
 			_ = root.Close()
 		}
 		t.Errorf("foreign folder: %v, want ErrNotUsable", err)
+	}
+	if _, err := os.Lstat(filepath.Join(fx.recordings, AccountsDir)); err == nil {
+		t.Error("an accounts folder was created in a foreign folder")
+	}
+	// In sandbox mode a folder with the marker of production of another store is foreign, not
+	// readonly: ErrNotUsable, not model.ErrSandbox (code review N-4); nothing is written either way.
+	foreign.Sandbox = true
+	if root, err := OpenAccount(f, foreign, key); !errors.Is(err, ErrNotUsable) || errors.Is(err, model.ErrSandbox) {
+		if root != nil {
+			_ = root.Close()
+		}
+		t.Errorf("foreign folder of production in sandbox mode: %v, want ErrNotUsable", err)
 	}
 	if _, err := os.Lstat(filepath.Join(fx.recordings, AccountsDir)); err == nil {
 		t.Error("an accounts folder was created in a foreign folder")

@@ -21,7 +21,7 @@ func TestSandboxRecordingProductionFolderIsReadonly(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, true)
 	tv := filepath.Join(e.media, "tv")
-	prod, err := recstore.CreateMarker(recstore.Folder{Root: e.media, Rel: "tv"}, recstore.Env{BrowseRoots: []string{e.media}}, time.Now())
+	prod, err := recstore.CreateMarker(recstore.Folder{Root: e.media, Rel: "tv"}, recstore.Env{BrowseRoots: []string{e.media}}, newKey(t), time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

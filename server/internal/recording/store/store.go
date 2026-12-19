@@ -23,6 +23,7 @@ package store
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -52,6 +53,17 @@ var (
 	ErrBadKey = errors.New("recording store: malformed account key")
 )
 
+// NotUsableError is ErrNotUsable with the check of K32-S-01 that failed, for the answer of the
+// administration (recordingChecks).
+type NotUsableError struct {
+	Check Check
+}
+
+func (e *NotUsableError) Error() string { return fmt.Sprintf("%v: check %s", ErrNotUsable, e.Check) }
+
+// Is makes errors.Is(err, ErrNotUsable) true.
+func (e *NotUsableError) Is(target error) bool { return target == ErrNotUsable }
+
 // Folder is the recording folder as it is stored (setting recording.root): a configured root of
 // SLOUCHCAT_BROWSE_ROOTS and a slash-separated path relative to it ("" for the root itself). The
 // zero value is "not set".
@@ -71,7 +83,7 @@ func (f Folder) relOrDot() string {
 	return f.Rel
 }
 
-// CleanRel checks a relative path from a request lexically (paths.Resolve: no absolute path, no
+// CleanRel checks a relative path from a request lexically (paths.CheckRel: no absolute path, no
 // ".." segment, no NUL byte) and returns it cleaned, "" for the root itself.
 func CleanRel(rel string) (string, error) {
 	if strings.HasPrefix(rel, "/") {
@@ -81,8 +93,7 @@ func CleanRel(rel string) (string, error) {
 	if rel == "" || rel == "." {
 		return "", nil
 	}
-	probe, _ := paths.NewRoot("/probe")
-	if _, err := paths.Resolve(probe, rel); err != nil {
+	if err := paths.CheckRel(rel); err != nil {
 		return "", err
 	}
 	if c := path.Clean(rel); c != "." {
@@ -108,14 +119,33 @@ func (f Folder) Path() string {
 	return p
 }
 
-// Related reports whether a and b are equal or one lies inside the other, lexically and with the
-// symlinks of both resolved as far as they exist. Package library uses it for its side of rule 3 of
-// K32-S-01 (no library in or above the recording folder).
+// Related reports whether a and b are equal or one lies inside the other, lexically, with the
+// symlinks of both resolved as far as they exist, and by device and inode (relatedByID). Package
+// library uses it for its side of rule 3 of K32-S-01 (no library in or above the recording folder).
 func Related(a, b string) bool {
 	if !filepath.IsAbs(a) || !filepath.IsAbs(b) {
 		return false
 	}
-	return related(a, b) || related(resolved(a), resolved(b))
+	return related(a, b) || related(resolved(a), resolved(b)) || relatedByID(a, b) || relatedByID(b, a)
+}
+
+// relatedByID reports whether parent, as far as it exists, is the same folder (device and inode,
+// os.SameFile) as child or one of the folders above child: the same folder can appear under two
+// paths that no lexical comparison connects (a bind mount, another spelling). child is walked from
+// its resolved path up to "/"; a path that does not exist is never related this way. Only stat.
+func relatedByID(child, parent string) bool {
+	want, err := os.Stat(parent)
+	if err != nil || !want.IsDir() {
+		return false
+	}
+	for p := resolved(child); ; p = filepath.Dir(p) {
+		if fi, err := os.Stat(p); err == nil && os.SameFile(fi, want) {
+			return true
+		}
+		if p == filepath.Dir(p) {
+			return false
+		}
+	}
 }
 
 // related reports whether a and b (absolute) are equal or one lies inside the other, lexically.

@@ -135,11 +135,11 @@ file  internal/metadata  (*Service).OpenGenreBackdrop  inside  fetches a missing
 
 # --- file: recordings (concept 32, K32-S-20): class marked ------------------------------------------
 # The recording folder is written only where its marker .slouchcat-recordings belongs to the running
-# mode; an existing marker is never changed. In sandbox mode a folder with the marker of production
-# is read-only (K32-S-18).
+# mode; an existing marker is never changed. In sandbox mode the folder of production is read-only
+# (K32-S-18), and no folder inside a folder with a marker is ever written (security review S-H1).
 
-file  internal/recording/store  CreateMarker  marked  TestSandboxRecordingNoMarkerInAFolderOfProduction  writes a new marker (O_EXCL) only into an empty folder the operator sets, with the running mode; never into a folder with an entry, never over a marker
-file  internal/recording/store  OpenAccount  marked  TestSandboxRecordingNoAccountFolderInAFolderOfProduction,TestSandboxRecordingProductionFolderIsReadonly  creates accounts/ and the account folder (0700) only in the state ok, after the marker was read again and carries the store id of the setting and the running mode
+file  internal/recording/store  CreateMarker  marked  TestSandboxRecordingNoMarkerInAFolderOfProduction,TestSandboxRecordingNoStoreInsideAFolderOfProduction  writes a new marker (O_EXCL) only into an empty folder the operator sets, with the running mode; never into a folder with an entry, never over a marker, never below a folder with a marker
+file  internal/recording/store  OpenAccount  marked  TestSandboxRecordingNoAccountFolderInAFolderOfProduction,TestSandboxRecordingProductionFolderIsReadonly,TestSandboxRecordingNoStoreInsideAFolderOfProduction  creates accounts/ and the account folder (0700) only in the state ok, after the marker was read again and carries the store id of the setting and the running mode; never below a folder with a marker
 
 # --- file: other packages that handle no library root for writing ----------------------------------
 

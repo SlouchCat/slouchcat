@@ -67,8 +67,10 @@ func (m Marker) Compare(store string, sandbox bool) MarkerStatus {
 var errNoMarker = errors.New("recording store: no marker")
 
 // readMarker reads the marker of the folder dir. A missing entry is errNoMarker; an entry that is
-// no regular file (a symlink, a folder), larger than markerMax or no valid marker is another error.
-// It writes nothing.
+// no regular file (a symlink, a folder, a FIFO), larger than markerMax or no valid marker is another
+// error. It writes nothing. The entry is opened without blocking (markerOpenFlags), and the opened
+// file must be the regular file the lstat saw: an entry swapped for a FIFO or a symlink meanwhile
+// is refused and never blocks the caller, who holds the lock of the service.
 func readMarker(dir *os.Root) (Marker, error) {
 	fi, err := dir.Lstat(MarkerName)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -80,12 +82,12 @@ func readMarker(dir *os.Root) (Marker, error) {
 	if !fi.Mode().IsRegular() || fi.Size() > markerMax {
 		return Marker{}, errors.New("recording store: the marker is no small regular file")
 	}
-	f, err := dir.Open(MarkerName)
+	f, err := dir.OpenFile(MarkerName, markerOpenFlags, 0)
 	if err != nil {
 		return Marker{}, fmt.Errorf("recording store: marker: %w", err)
 	}
 	defer f.Close()
-	if opened, err := f.Stat(); err != nil || !os.SameFile(fi, opened) {
+	if opened, err := f.Stat(); err != nil || !opened.Mode().IsRegular() || !os.SameFile(fi, opened) {
 		return Marker{}, errors.New("recording store: the marker changed while it was read")
 	}
 	raw, err := io.ReadAll(io.LimitReader(f, markerMax+1))
@@ -101,24 +103,32 @@ func readMarker(dir *os.Root) (Marker, error) {
 }
 
 // CreateMarker writes a new marker into the folder f, which the operator is setting right now
-// (K32-S-02): a new store id and the running mode. It writes only when every check of K32-S-01 but
-// the marker passes and the folder is empty (ErrNotEmpty otherwise), and only a file that does not
-// exist yet (O_EXCL): it never changes, replaces or removes a marker. This is the one write into
-// the recording folder without a marker; package recording calls it only while the operator sets a
-// folder (class marked in internal/sandboxguard/sites.txt).
-func CreateMarker(f Folder, env Env, now time.Time) (Marker, error) {
+// (K32-S-02): the store id id, which the caller drew with NewKey and stores in the same step, and
+// the running mode. It writes only when every check of K32-S-01 but the marker passes, no folder
+// above f carries a marker (Report.Nested) and the folder is empty (ErrNotEmpty otherwise), and
+// only a file that does not exist yet (O_EXCL): it never changes, replaces or removes a marker. A
+// check that fails is a *NotUsableError naming it. This is the one write into the recording folder
+// without a marker; package recording calls it only while the operator sets a folder (class marked
+// in internal/sandboxguard/sites.txt).
+func CreateMarker(f Folder, env Env, id string, now time.Time) (Marker, error) {
+	if !ValidKey(id) {
+		return Marker{}, ErrBadKey
+	}
 	rep := Inspect(f, env)
 	for _, c := range Checks {
 		if c != CheckEmptyOrMarked && rep.Result(c) != Passed {
-			return Marker{}, fmt.Errorf("%w: check %s", ErrNotUsable, c)
+			return Marker{}, &NotUsableError{Check: c}
 		}
+	}
+	if rep.Nested {
+		return Marker{}, &NotUsableError{Check: CheckEmptyOrMarked}
 	}
 	if !rep.Empty {
 		return Marker{}, ErrNotEmpty
 	}
-	dir, err := openFolder(f, env)
+	dir, err := openFolder(f, env, rep.dir)
 	if err != nil {
-		return Marker{}, err
+		return Marker{}, &NotUsableError{Check: CheckDirectory}
 	}
 	defer dir.Close()
 	// Listed again through the opened folder, right before the write: an entry that appeared since
@@ -127,10 +137,6 @@ func CreateMarker(f Folder, env Env, now time.Time) (Marker, error) {
 		return Marker{}, err
 	} else if !empty {
 		return Marker{}, ErrNotEmpty
-	}
-	id, err := NewKey()
-	if err != nil {
-		return Marker{}, err
 	}
 	m := Marker{Format: markerFormat, Store: id, Mode: ModeOf(env.Sandbox), Created: now.UTC().Truncate(time.Second)}
 	raw, err := json.Marshal(m)

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -68,6 +69,16 @@ func newEnv(t *testing.T, sandbox bool) env {
 }
 
 func intp(n int) *int { return &n }
+
+// newKey draws a store id for recstore.CreateMarker.
+func newKey(t *testing.T) string {
+	t.Helper()
+	k, err := recstore.NewKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
+}
 
 // Without a folder the state is unset, there are no checks and the default quota is 50 GB.
 func TestSettingsUnsetByDefault(t *testing.T) {
@@ -145,7 +156,7 @@ func TestUpdateSettingsRefusesFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := recstore.CreateMarker(recstore.Folder{Root: e.media, Rel: "foreign"},
-		recstore.Env{BrowseRoots: []string{e.media}}, time.Now()); err != nil {
+		recstore.Env{BrowseRoots: []string{e.media}}, newKey(t), time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	for rel, want := range map[string][]string{
@@ -285,5 +296,91 @@ func TestAccountKey(t *testing.T) {
 	}
 	if _, err := e.svc.AccountKey(e.ctx, e.guest); !errors.Is(err, recstore.ErrBadKey) {
 		t.Errorf("damaged key: %v, want ErrBadKey", err)
+	}
+}
+
+// A write of the settings that fails leaves no marker (code review M-1): the marker is created
+// only after the settings were written in the transaction, right before the commit. The folder is
+// taken on the next attempt, with the store id of the marker.
+func TestUpdateSettingsLeavesNoMarkerWhenTheWriteFails(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, false)
+	if _, err := e.db.Write.ExecContext(e.ctx, `CREATE TRIGGER refuse_store BEFORE INSERT ON settings
+		WHEN NEW.key = 'recording.store' BEGIN SELECT RAISE(ABORT, 'refused by the test'); END`); err != nil {
+		t.Fatal(err)
+	}
+	set := func() (model.RecordingSettings, error) {
+		return e.svc.UpdateSettings(e.ctx, model.RecordingSettingsInput{Folder: &model.RecordingFolderInput{RootID: "c0", Rel: "tv"}})
+	}
+	if _, err := set(); err == nil {
+		t.Fatal("the write was refused, but UpdateSettings succeeded")
+	}
+	if entries, err := os.ReadDir(filepath.Join(e.media, "tv")); err != nil || len(entries) != 0 {
+		t.Fatalf("entries after the failed write %v, %v; want none (no marker)", entries, err)
+	}
+	if st, _ := e.svc.Settings(e.ctx); st.State != "unset" {
+		t.Errorf("state after the failed write %s, want unset", st.State)
+	}
+	if _, err := e.db.Write.ExecContext(e.ctx, `DROP TRIGGER refuse_store`); err != nil {
+		t.Fatal(err)
+	}
+	st, err := set()
+	if err != nil || st.State != "ok" {
+		t.Fatalf("the same folder again: %+v, %v", st, err)
+	}
+	var storeID string
+	if err := e.db.Read.QueryRowContext(e.ctx, `SELECT value FROM settings WHERE key = 'recording.store'`).Scan(&storeID); err != nil {
+		t.Fatal(err)
+	}
+	if raw, _ := os.ReadFile(filepath.Join(e.media, "tv", recstore.MarkerName)); !bytes.Contains(raw, []byte(storeID)) {
+		t.Errorf("marker %s does not carry the stored store id %s", raw, storeID)
+	}
+}
+
+// In sandbox mode a folder with the marker of production of another store is foreign: 409
+// recording_folder_invalid, not sandbox (code review N-4); nothing is written into it.
+func TestUpdateSettingsForeignProductionFolderInSandboxMode(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, true)
+	if _, err := recstore.CreateMarker(recstore.Folder{Root: e.media, Rel: "tv"}, recstore.Env{BrowseRoots: []string{e.media}}, newKey(t), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	marker, err := os.ReadFile(filepath.Join(e.media, "tv", recstore.MarkerName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = e.svc.UpdateSettings(e.ctx, model.RecordingSettingsInput{Folder: &model.RecordingFolderInput{RootID: "c0", Rel: "tv"}})
+	var fe *model.RecordingFolderError
+	if !errors.As(err, &fe) || !slices.Equal(fe.Failed, []string{"empty_or_marked"}) || errors.Is(err, model.ErrSandbox) {
+		t.Errorf("foreign folder of production: %v, want recording_folder_invalid with empty_or_marked", err)
+	}
+	if entries, _ := os.ReadDir(filepath.Join(e.media, "tv")); len(entries) != 1 {
+		t.Errorf("entries %v, want only the marker", entries)
+	}
+	if after, _ := os.ReadFile(filepath.Join(e.media, "tv", recstore.MarkerName)); !bytes.Equal(marker, after) {
+		t.Error("the marker changed")
+	}
+}
+
+// Two first calls at the same moment get the same folder key (code review N-8): the key is stored
+// only while the account has none, and the loser reads the winner's.
+func TestAccountKeyConcurrent(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, false)
+	var wg sync.WaitGroup
+	keys := make([]string, 8)
+	errs := make([]error, len(keys))
+	for i := range keys {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			keys[i], errs[i] = e.svc.AccountKey(e.ctx, e.guest)
+		}()
+	}
+	wg.Wait()
+	for i := range keys {
+		if errs[i] != nil || keys[i] != keys[0] || !recstore.ValidKey(keys[i]) {
+			t.Errorf("call %d: %q, %v; want %q for every call", i, keys[i], errs[i], keys[0])
+		}
 	}
 }

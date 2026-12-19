@@ -24,7 +24,7 @@ const (
 	// CheckDirectory: exists and is a real directory (no symlink).
 	CheckDirectory Check = "directory"
 	// CheckEmptyOrMarked: empty, or the marker carries the store id of the setting and the running
-	// mode.
+	// mode; and no folder above it carries a marker (no store inside another store).
 	CheckEmptyOrMarked Check = "empty_or_marked"
 	// CheckWritable: the server may write in it by rights and mount (faccessat, no write probe).
 	CheckWritable Check = "writable"
@@ -78,6 +78,12 @@ type Report struct {
 	// MarkerStatus compares the marker with the setting and the running mode; MarkerMissing also
 	// when the folder could not be read.
 	MarkerStatus MarkerStatus
+	// Nested is true when a folder above the folder (its path with the symlinks resolved, up to
+	// "/") holds an entry named like the marker: the folder lies inside another recording folder,
+	// such as production's, and is never written (check 5 fails).
+	Nested bool
+	// dir is the lstat of the folder from check 4: what openFolder must open.
+	dir fs.FileInfo
 }
 
 // Result returns the result of check c.
@@ -160,8 +166,10 @@ func Inspect(f Folder, env Env) Report {
 	if sameFilesystem(fi, env.ConfigDir, env.CacheDir) {
 		r.Warnings = append(r.Warnings, WarnSameFilesystem)
 	}
+	r.dir = fi
+	r.Nested = insideAStore(real)
 
-	dir, err := openFolder(f, env)
+	dir, err := openFolder(f, env, fi)
 	if err != nil {
 		set(CheckEmptyOrMarked, false)
 	} else {
@@ -179,7 +187,7 @@ func Inspect(f Folder, env Env) Report {
 		default:
 			r.Marker, r.MarkerStatus = m, m.Compare(env.Store, env.Sandbox)
 		}
-		set(CheckEmptyOrMarked, err == nil && (r.Empty || r.MarkerStatus == MarkerMatch))
+		set(CheckEmptyOrMarked, err == nil && !r.Nested && (r.Empty || r.MarkerStatus == MarkerMatch))
 	}
 	set(CheckWritable, paths.MayDeleteIn(root, f.relOrDot()) == nil)
 	return r
@@ -199,27 +207,56 @@ func configuredRoot(f Folder, env Env) (paths.Root, bool) {
 	return paths.Root{}, false
 }
 
+// insideAStore reports whether a folder above real (a clean absolute path with its symlinks
+// resolved) holds an entry named like the marker, of any type, up to "/" and past the configured
+// root: the root of a copy may itself lie inside production's recording folder. Only lstat, nothing
+// is read or written. An lstat that fails for another reason than a missing entry counts as a
+// marker, so a folder that cannot be told apart is refused.
+func insideAStore(real string) bool {
+	for p := filepath.Dir(real); ; p = filepath.Dir(p) {
+		if _, err := os.Lstat(filepath.Join(p, MarkerName)); !errors.Is(err, fs.ErrNotExist) {
+			return true
+		}
+		if p == filepath.Dir(p) {
+			return false
+		}
+	}
+}
+
 // openFolder opens the folder f as a root through its configured root, so nothing below it can
-// leave that root.
-func openFolder(f Folder, env Env) (*os.Root, error) {
+// leave that root. The opened folder must be the one want describes (the lstat of check 4: same
+// device and inode), else ErrChanged and nothing stays open: os.Root follows a symlink inside the
+// root, and the folder could have been swapped for one since the check.
+func openFolder(f Folder, env Env, want fs.FileInfo) (*os.Root, error) {
 	root, ok := configuredRoot(f, env)
 	if !ok {
 		return nil, fmt.Errorf("%w: below no configured root", ErrNotUsable)
+	}
+	if want == nil || !want.IsDir() || want.Mode()&fs.ModeSymlink != 0 {
+		return nil, fmt.Errorf("%w: no real directory", ErrNotUsable)
 	}
 	br, err := paths.Open(root)
 	if err != nil {
 		return nil, err
 	}
-	if f.Rel == "" {
-		return br, nil
+	dir := br
+	if f.Rel != "" {
+		defer br.Close()
+		if _, err := paths.Resolve(root, f.Rel); err != nil {
+			return nil, err
+		}
+		if dir, err = br.OpenRoot(f.Rel); err != nil {
+			return nil, fmt.Errorf("recording store: open folder: %w", err)
+		}
 	}
-	defer br.Close()
-	if _, err := paths.Resolve(root, f.Rel); err != nil {
-		return nil, err
-	}
-	dir, err := br.OpenRoot(f.Rel)
+	opened, err := dir.Stat(".")
 	if err != nil {
+		_ = dir.Close()
 		return nil, fmt.Errorf("recording store: open folder: %w", err)
+	}
+	if !os.SameFile(want, opened) {
+		_ = dir.Close()
+		return nil, fmt.Errorf("recording store: open folder: %w", paths.ErrChanged)
 	}
 	return dir, nil
 }
