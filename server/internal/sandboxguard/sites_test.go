@@ -45,7 +45,12 @@ var (
 	// fixed kind).
 	sysFileFuncs = setOf("Unlink", "Unlinkat", "Rmdir", "Rename", "Renameat", "Renameat2", "Mkdir", "Mkdirat",
 		"Link", "Linkat", "Symlink", "Symlinkat", "Truncate", "Ftruncate", "Chmod", "Fchmod", "Fchmodat",
-		"Chown", "Fchown", "Fchownat", "Lchown", "Mknod", "Mknodat")
+		"Chown", "Fchown", "Fchownat", "Lchown", "Mknod", "Mknodat",
+		// Calls that open (and may create) a file, reserve its space or change its times or extended
+		// attributes (rest 4 of the review of package 4c).
+		"Open", "Openat", "Openat2", "Creat", "Fallocate", "Utime", "Utimes", "UtimesNano", "UtimesNanoAt",
+		"Futimes", "Futimesat", "Lutimes", "Setxattr", "Lsetxattr", "Fsetxattr", "Removexattr", "Lremovexattr",
+		"Fremovexattr")
 	// liveClient, liveTransport, liveDialer and liveDial are the calls that open or use a connection
 	// to a provider; in a package below internal/live each is a site of kind live, also as a GET,
 	// so every new request of live TV is judged (concept 31; ADR 0057, addenda).
