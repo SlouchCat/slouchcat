@@ -104,17 +104,31 @@ func readMarker(dir *os.Root) (Marker, error) {
 
 // CreateMarker writes a new marker into the folder f, which the operator is setting right now
 // (K32-S-02): the store id id, which the caller drew with NewKey and stores in the same step, and
-// the running mode. It writes only when every check of K32-S-01 but the marker passes, no folder
-// above f carries a marker (Report.Nested) and the folder is empty (ErrNotEmpty otherwise), and
-// only a file that does not exist yet (O_EXCL): it never changes, replaces or removes a marker. A
-// check that fails is a *NotUsableError naming it. This is the one write into the recording folder
-// without a marker; package recording calls it only while the operator sets a folder (class marked
-// in internal/sandboxguard/sites.txt).
+// the running mode. It runs every check of K32-S-01 (Inspect) and then CreateMarkerAfter with that
+// report: it writes only when every check but the marker passes, no folder above f carries a
+// marker (Report.Nested) and the folder is empty (ErrNotEmpty otherwise), and only a file that does
+// not exist yet (O_EXCL): it never changes, replaces or removes a marker. A check that fails is a
+// *NotUsableError naming it.
 func CreateMarker(f Folder, env Env, id string, now time.Time) (Marker, error) {
 	if !ValidKey(id) {
 		return Marker{}, ErrBadKey
 	}
-	rep := Inspect(f, env)
+	return CreateMarkerAfter(f, env, Inspect(f, env), id, now)
+}
+
+// CreateMarkerAfter is CreateMarker with the report of a check that already ran (Inspect(f, env)),
+// so a caller can check before it opens a database transaction and write the marker inside it with
+// as little file system work as possible: no second check, only opening the folder (the very
+// folder the check saw, os.SameFile), listing it once more, creating the marker with O_EXCL,
+// writing, Sync and Close. What the report found (every check but the marker passed, not nested,
+// empty) holds for the write: O_EXCL and the comparison with the lstat of the check catch a folder
+// swapped or a marker created meanwhile. This is the one write into the recording folder without a
+// marker; package recording calls it only while the operator sets a folder (class marked in
+// internal/sandboxguard/sites.txt).
+func CreateMarkerAfter(f Folder, env Env, rep Report, id string, now time.Time) (Marker, error) {
+	if !ValidKey(id) {
+		return Marker{}, ErrBadKey
+	}
 	for _, c := range Checks {
 		if c != CheckEmptyOrMarked && rep.Result(c) != Passed {
 			return Marker{}, &NotUsableError{Check: c}

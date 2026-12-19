@@ -211,3 +211,48 @@ func TestStateOfEveryState(t *testing.T) {
 		t.Errorf("sandbox folder in production: %s, want foreign", got)
 	}
 }
+
+// CreateMarkerAfter writes with the report of a check that already ran and runs no second check
+// (security re-review of code review M-1: the service checks before its write transaction): an
+// environment that a full check would now refuse (the folder became a library root) does not stop
+// it. What it does check: the report itself, and that the folder is the one the check saw.
+func TestCreateMarkerAfterRunsNoSecondCheck(t *testing.T) {
+	t.Parallel()
+	fx := newFixture(t)
+	f := Folder{Root: fx.media, Rel: "recordings"}
+	rep := Inspect(f, fx.env)
+	later := fx.env
+	later.LibraryRoots = append(later.LibraryRoots, fx.recordings)
+	if r := Inspect(f, later); r.Result(CheckNotLibrary) != Failed {
+		t.Fatalf("a full check of the later environment: not_library %s, want failed", r.Result(CheckNotLibrary))
+	}
+	id := mustKey(t)
+	if m, err := CreateMarkerAfter(f, later, rep, id, time.Now()); err != nil || m.Store != id {
+		t.Fatalf("CreateMarkerAfter with the earlier report: %+v, %v", m, err)
+	}
+	// A report that refused, or that saw another folder, writes nothing.
+	mkdir(t, filepath.Join(fx.media, "full"))
+	if err := os.WriteFile(filepath.Join(fx.media, "full", "x"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	full := Folder{Root: fx.media, Rel: "full"}
+	if _, err := CreateMarkerAfter(full, fx.env, Inspect(full, fx.env), mustKey(t), time.Now()); !errors.Is(err, ErrNotEmpty) {
+		t.Errorf("report of a folder with an entry: %v, want ErrNotEmpty", err)
+	}
+	mkdir(t, filepath.Join(fx.media, "neu"))
+	neu := Folder{Root: fx.media, Rel: "neu"}
+	seen := Inspect(neu, fx.env)
+	if err := os.Rename(filepath.Join(fx.media, "neu"), filepath.Join(fx.media, "alt")); err != nil {
+		t.Fatal(err)
+	}
+	mkdir(t, filepath.Join(fx.media, "neu"))
+	var nu *NotUsableError
+	if _, err := CreateMarkerAfter(neu, fx.env, seen, mustKey(t), time.Now()); !errors.As(err, &nu) || nu.Check != CheckDirectory {
+		t.Errorf("folder swapped since the check: %v, want the check directory", err)
+	}
+	for _, dir := range []string{"neu", "alt"} {
+		if _, err := os.Lstat(filepath.Join(fx.media, dir, MarkerName)); err == nil {
+			t.Errorf("%s got a marker", dir)
+		}
+	}
+}

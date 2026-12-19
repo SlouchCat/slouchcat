@@ -205,10 +205,19 @@ func (s *Service) Settings(ctx context.Context) (model.RecordingSettings, error)
 // store id of the setting, the mode production) is refused with model.ErrSandbox. Nothing is moved,
 // and nothing is stored when a value is refused.
 //
-// The order keeps a failed write from leaving a marker nobody knows: the store id is drawn first,
-// the settings are written in one transaction, then the marker is created, then the transaction
-// commits; a marker that cannot be created rolls the settings back. What remains is a commit that
-// fails after the marker was written (a known limit, docs/dev/CURRENT_STATUS.md).
+// The order keeps a failed write from leaving a marker nobody knows: the folder is checked and the
+// store id drawn before any transaction (takeFolder), the settings are written in one transaction,
+// then the marker is created, then the transaction commits; a marker that cannot be created rolls
+// the settings back. What remains is a commit that fails after the marker was written (a known
+// limit, docs/dev/CURRENT_STATUS.md).
+//
+// The full check (lstat up to "/", symlinks, faccessat, readdir) never runs inside the transaction,
+// which holds the one write lock of the database: on a hanging NFS or CIFS share it would stall
+// every other writer of the server. Inside it only CreateMarkerAfter touches the folder (open,
+// list once, create, write, sync). The window that remains is a share that hangs exactly between
+// the check and that write; it is accepted because the check just reached the folder, the
+// remaining work is a handful of calls on it, and closing the window too would mean writing the
+// marker outside the transaction, which brings back the marker nobody knows (code review M-1).
 func (s *Service) UpdateSettings(ctx context.Context, in model.RecordingSettingsInput) (model.RecordingSettings, error) {
 	var verr *model.ValidationError
 	if in.QuotaDefaultGb != nil && (*in.QuotaDefaultGb < QuotaMinGb || *in.QuotaDefaultGb > QuotaMaxGb) {
@@ -241,7 +250,7 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.RecordingSettings
 	}
 	var mark func() error // creates the marker of an empty folder, before the commit
 	if in.Folder != nil {
-		storeID, env, empty, err := s.takeFolder(ctx, folder, st.store)
+		storeID, env, rep, empty, err := s.takeFolder(ctx, folder, st.store)
 		if err != nil {
 			return model.RecordingSettings{}, err
 		}
@@ -251,7 +260,7 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.RecordingSettings
 		}
 		values[settingRoot], values[settingStore] = string(raw), storeID
 		if empty {
-			mark = func() error { return s.createMarker(folder, env, storeID) }
+			mark = func() error { return s.createMarker(folder, env, rep, storeID) }
 		}
 	}
 	if err := s.storeSettings(ctx, values, mark); err != nil {
@@ -263,39 +272,41 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.RecordingSettings
 	return s.Settings(ctx)
 }
 
-// takeFolder checks a new folder and returns the store id it carries with the environment of the
-// check: the current one for a folder with its marker, a new one (drawn here, not yet written) for
-// an empty folder, which gets its marker in storeSettings (empty is true).
-func (s *Service) takeFolder(ctx context.Context, folder recstore.Folder, current string) (string, recstore.Env, bool, error) {
+// takeFolder checks a new folder, before any transaction, and returns the store id it carries with
+// the environment and the report of the check: the current one for a folder with its marker, a new
+// one (drawn here, not yet written) for an empty folder, which gets its marker in storeSettings
+// (empty is true).
+func (s *Service) takeFolder(ctx context.Context, folder recstore.Folder, current string) (string, recstore.Env, recstore.Report, bool, error) {
 	env, err := s.env(ctx, current)
 	if err != nil {
-		return "", env, false, err
+		return "", env, recstore.Report{}, false, err
 	}
 	rep := recstore.Inspect(folder, env)
 	if recstore.StateOf(folder, rep) == recstore.StateReadonly {
-		return "", env, false, fmt.Errorf("recording: a folder of production in sandbox mode: %w", model.ErrSandbox)
+		return "", env, rep, false, fmt.Errorf("recording: a folder of production in sandbox mode: %w", model.ErrSandbox)
 	}
 	if !rep.Accepts() {
 		failed := []string{}
 		for _, c := range rep.Failed() {
 			failed = append(failed, string(c))
 		}
-		return "", env, false, &model.RecordingFolderError{Failed: failed}
+		return "", env, rep, false, &model.RecordingFolderError{Failed: failed}
 	}
 	if !rep.Empty {
-		return current, env, false, nil // the marker of this store and mode (check 5)
+		return current, env, rep, false, nil // the marker of this store and mode (check 5)
 	}
 	id, err := recstore.NewKey()
 	if err != nil {
-		return "", env, false, fmt.Errorf("recording: %w", err)
+		return "", env, rep, false, fmt.Errorf("recording: %w", err)
 	}
-	return id, env, true, nil
+	return id, env, rep, true, nil
 }
 
-// createMarker creates the marker with the store id id in the empty folder; a check that fails
-// meanwhile is the *model.RecordingFolderError that names it.
-func (s *Service) createMarker(folder recstore.Folder, env recstore.Env, id string) error {
-	_, err := recstore.CreateMarker(folder, env, id, s.now())
+// createMarker creates the marker with the store id id in the empty folder, with the report of the
+// check takeFolder ran (no second check inside the transaction); a failure is the
+// *model.RecordingFolderError that names the check.
+func (s *Service) createMarker(folder recstore.Folder, env recstore.Env, rep recstore.Report, id string) error {
+	_, err := recstore.CreateMarkerAfter(folder, env, rep, id, s.now())
 	var nu *recstore.NotUsableError
 	switch {
 	case errors.Is(err, recstore.ErrNotEmpty):

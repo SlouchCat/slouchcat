@@ -384,3 +384,27 @@ func TestAccountKeyConcurrent(t *testing.T) {
 		}
 	}
 }
+
+// The check of a folder runs before the write transaction (security re-review of code review M-1):
+// with the only connection of the write pool held by the test, a refused folder is answered with its
+// failed check at once; a check inside the transaction would wait for the connection until the
+// deadline of the context.
+func TestUpdateSettingsChecksBeforeTheWriteTransaction(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, false)
+	if err := os.WriteFile(filepath.Join(e.media, "tv", "x"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	held, err := e.db.Write.BeginTx(e.ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Rollback() }()
+	ctx, cancel := context.WithTimeout(e.ctx, 3*time.Second)
+	defer cancel()
+	_, err = e.svc.UpdateSettings(ctx, model.RecordingSettingsInput{Folder: &model.RecordingFolderInput{RootID: "c0", Rel: "tv"}})
+	var fe *model.RecordingFolderError
+	if !errors.As(err, &fe) || !slices.Equal(fe.Failed, []string{"empty_or_marked"}) {
+		t.Errorf("refused folder with the write lock held: %v, want empty_or_marked without waiting", err)
+	}
+}

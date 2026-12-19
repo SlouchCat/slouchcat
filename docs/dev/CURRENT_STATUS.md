@@ -103,7 +103,7 @@ nach Korrekturen, ein hoher Befund. Behoben auf demselben Zweig:
   Marke angelegt. Jetzt scheitert Prüfung 5, sobald ein Ordner darüber (aufgelöster Pfad bis `/`, auch über
   die freigegebene Wurzel hinaus) einen Eintrag `.slouchcat-recordings` trägt (nur `lstat`); Zustand
   `foreign`. Gilt im Testbetrieb und produktiv. Test `TestSandboxRecordingNoStoreInsideAFolderOfProduction`,
-  in `sites.txt` bei `CreateMarker` und `OpenAccount`.
+  in `sites.txt` bei `CreateMarkerAfter` (früher `CreateMarker`) und `OpenAccount`.
 - **Wettläufe (S-N1, S-N2):** Der geöffnete Ordner muss der geprüfte sein (`os.SameFile`, sonst
   `paths.ErrChanged`); die Marke wird nicht blockierend geöffnet und muss die gesehene gewöhnliche Datei
   sein, ein FIFO hängt nichts mehr auf.
@@ -126,12 +126,25 @@ nach Korrekturen, ein hoher Befund. Behoben auf demselben Zweig:
 - **Versuchsordner auf test und dev (C-M2):** Riegel (c) bleibt streng; das Rezept für einen eigenen Ordner an
   einem anderen Ziel über `compose.env.yaml` steht in `docs/dev/UMGEBUNGEN.md`.
 
+- **Nachprüfung (Verfügbarkeit, mittel):** Nach C-M1 lief die ganze Ordnerprüfung innerhalb der offenen
+  Schreibtransaktion; auf einer hängenden NFS- oder CIFS-Freigabe hätte sie die eine Schreibsperre des
+  Servers unbegrenzt gehalten. Jetzt prüft der Dienst vor `BeginTx`, und in der Transaktion legt nur noch
+  `CreateMarkerAfter` mit dem Bericht des Vorlaufs die Marke an (Ordner öffnen mit `SameFile`-Vergleich, einmal
+  auflisten, `O_EXCL`, schreiben, `Sync`). Es bleibt das Fenster, in dem die Freigabe genau zwischen Prüfung
+  und Anlegen hängt. Tests `TestUpdateSettingsChecksBeforeTheWriteTransaction` und
+  `TestCreateMarkerAfterRunsNoSecondCheck`.
+
 **Bekannte Grenzen:** Scheitert das `Commit` der Einstellungen, nachdem die Marke geschrieben ist, bleibt sie
 liegen, und der Ordner gilt danach als fremd (ein Fenster von einem Aufruf; nie wird eine Marke gelöscht oder
 die Kennung einer fremden Marke übernommen). Riegel (c) erkennt den Ordner von produktiv nur am Host-Pfad aus
 `RECORDINGS_DIR` und am Ziel `/recordings`; ein benanntes Volume mit Treiber-Optionen sieht er nicht, dann bleibt
 die Marke die letzte Absicherung. Eine Sperre «leerer Ordner bei gesetzter Kennung» kommt mit Paket 3b an die
-Regel «solange Aufnahmen bestehen».
+Regel «solange Aufnahmen bestehen». Hängt jemand auf einer Kopie nur einen **Unterordner** des Speichers von
+produktiv ein, liegt die Marke über dem Einhängepunkt und ist im Container unsichtbar; ein leerer Ordner darin
+lässt sich dann als eigener Speicher festlegen. Das verlangt eine bewusst gebaute Einhängung am Riegel der
+Skripte vorbei; weder Marke noch Skripte fangen es. `dev-deploy.sh` kennt den Ordner von produktiv nur aus der
+`.env` von dev (bei der letzten Auffrischung von produktiv kopiert); ändert jemand dort `RECORDINGS_DIR` von
+Hand, bleibt nur der Vergleich mit dem Ziel `/recordings`.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 

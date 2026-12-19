@@ -138,7 +138,7 @@ file  internal/metadata  (*Service).OpenGenreBackdrop  inside  fetches a missing
 # mode; an existing marker is never changed. In sandbox mode the folder of production is read-only
 # (K32-S-18), and no folder inside a folder with a marker is ever written (security review S-H1).
 
-file  internal/recording/store  CreateMarker  marked  TestSandboxRecordingNoMarkerInAFolderOfProduction,TestSandboxRecordingNoStoreInsideAFolderOfProduction  writes a new marker (O_EXCL) only into an empty folder the operator sets, with the running mode; never into a folder with an entry, never over a marker, never below a folder with a marker
+file  internal/recording/store  CreateMarkerAfter  marked  TestSandboxRecordingNoMarkerInAFolderOfProduction,TestSandboxRecordingNoStoreInsideAFolderOfProduction  writes a new marker (O_EXCL) only into an empty folder the operator sets (CreateMarker checks first; the service checks before its transaction), with the running mode; never into a folder with an entry, never over a marker, never below a folder with a marker
 file  internal/recording/store  OpenAccount  marked  TestSandboxRecordingNoAccountFolderInAFolderOfProduction,TestSandboxRecordingProductionFolderIsReadonly,TestSandboxRecordingNoStoreInsideAFolderOfProduction  creates accounts/ and the account folder (0700) only in the state ok, after the marker was read again and carries the store id of the setting and the running mode; never below a folder with a marker
 
 # --- file: other packages that handle no library root for writing ----------------------------------
