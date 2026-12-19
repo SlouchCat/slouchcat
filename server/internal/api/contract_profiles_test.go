@@ -1175,6 +1175,9 @@ var profileRegistry = map[string]profileCall{
 	"getLiveRecordingSegment": {contract: "GET /live/recordings/sessions/{sessionId}/seg/{n}",
 		path: "/live/recordings/sessions/0123456789abcdef0123456789abcdef/seg/0",
 		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"getLiveRecordingInit": {contract: "GET /live/recordings/sessions/{sessionId}/init/{section}",
+		path: "/live/recordings/sessions/0123456789abcdef0123456789abcdef/init/0",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 }
 
 // liveTVStatus is the answer of listLiveChannels for p: 200 with both halves of the right as the

@@ -12,16 +12,18 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
-// The playback of the TV recordings, concept 32 package 5b (contract 1.60.0, section 11): the form
-// Original. x-visibility scoped; the service decides every right in the order of section 9.6 and
+// The playback of the TV recordings, concept 32 packages 5b and 5c (contract 1.60.0, section 11):
+// the forms Original and Wandlung. x-visibility scoped; the service decides every right in the order of section 9.6 and
 // checks the session on every request (rule 12), a handler only maps. Without the service every
 // operation answers 404, like without the TV right.
 
-// recordingPlaylistPath and recordingSegmentPath are getLiveRecordingPlaylist and
-// getLiveRecordingSegment (binary, CLAUDE.md rule 6).
+// recordingPlaylistPath, recordingSegmentPath and recordingInitPath are getLiveRecordingPlaylist,
+// getLiveRecordingSegment and getLiveRecordingInit (binary, CLAUDE.md rule 6; the head of a section
+// of the form conversion since package 5c).
 const (
 	recordingPlaylistPath = "/live/recordings/sessions/{sessionId}/index.m3u8"
 	recordingSegmentPath  = "/live/recordings/sessions/{sessionId}/seg/{n}"
+	recordingInitPath     = "/live/recordings/sessions/{sessionId}/init/{section}"
 )
 
 // recordingSessionPattern is the pattern of LiveRecordingSessionID.
@@ -123,6 +125,17 @@ func (s *server) getLiveRecordingSegment(w http.ResponseWriter, r *http.Request)
 	}
 	s.recordingBinary(w, r, func(rs RecordingService, session model.Session, id string) error {
 		return rs.ServeSegment(w, r, session, id, n)
+	})
+}
+
+func (s *server) getLiveRecordingInit(w http.ResponseWriter, r *http.Request) {
+	k, err := strconv.ParseInt(chi.URLParam(r, "section"), 10, 64)
+	if err != nil || k < 0 {
+		s.p.write(w, r, http.StatusNotFound, "not_found", "")
+		return
+	}
+	s.recordingBinary(w, r, func(rs RecordingService, session model.Session, id string) error {
+		return rs.ServeInit(w, r, session, id, k)
 	})
 }
 

@@ -7093,8 +7093,12 @@ export interface paths {
          * @description Since contract 1.60.0 (concept 32 package 5b, section 11). Checked like `getLiveRecording` (404
          *     for everything the profile may not see). The server decides the form from the probe of the
          *     recording, `capabilities` and the limits of the profile: `original` for a device that plays
-         *     MPEG-TS (`containers` lists `ts`) and the codecs of the recording: an HLS playlist of pieces of
-         *     the recording's file between entry points (`playlistUrl`), without conversion. A running
+         *     MPEG-TS (`containers` lists `ts`) and HLS and the codecs of the recording: an HLS playlist of
+         *     pieces of the recording's file between entry points (`playlistUrl`), without conversion. Every
+         *     other device (a browser, a device without HLS or without a codec of the recording, the limits
+         *     of the profile, an interlaced picture in the browser) gets `conversion` (since package 5c): the
+         *     library's transcoder converts the recording into HLS with fMP4 segments, with the transcode
+         *     budget of the library. A running
          *     recording plays once its first segment of about four seconds is recorded; `growing` is set
          *     while it runs, and `availableMs` is the recorded time the playlist covers now.
          *     `positionMs` is where the profile stopped (the client seeks there; the playlist starts at 0).
@@ -7173,7 +7177,10 @@ export interface paths {
          *     seconds per piece of the recording between two entry points, numbered from 0 for good, an
          *     `EXT-X-DISCONTINUITY` before the first segment after a seam (the time stamps jump there). While
          *     the recording runs the playlist grows; it ends with `EXT-X-ENDLIST` once the recording ended.
-         *     Segment URIs are relative. Every request checks the session, the TV right, the place and the
+         *     The form `conversion` (since package 5c): the same segment boundaries, as fMP4 of the
+         *     transcoder (`EXT-X-VERSION:7`, `EXT-X-INDEPENDENT-SEGMENTS`), a head per section between two
+         *     seams (`EXT-X-MAP` naming `getLiveRecordingInit`), an `EXT-X-DISCONTINUITY` and a new head after
+         *     every seam. Segment URIs are relative. Every request checks the session, the TV right, the place and the
          *     visibility of the recording again; a request another site started with the cookie of the
          *     session answers 404. `Cache-Control: no-store`.
          */
@@ -7196,12 +7203,39 @@ export interface paths {
         /**
          * Segment of a recording's playback (binary, contract 1.60.0)
          * @description Since contract 1.60.0 (concept 32 package 5b, section 11.2). Implemented as an `http.Handler`
-         *     (CLAUDE.md rule 6). Exactly the bytes of the recording's file that the index names for segment
-         *     `n` of the playlist, as MPEG-TS; a segment the index does not close yet does not exist (404).
+         *     (CLAUDE.md rule 6). The form `original`: exactly the bytes of the recording's file that the index
+         *     names for segment `n` of the playlist, as MPEG-TS. The form `conversion` (since package 5c): the
+         *     fMP4 segment of the transcoder (`video/mp4`, ranges allowed), which the transcoder makes from
+         *     those bytes on demand. A segment the index does not close yet does not exist (404).
          *     Checked like the playlist. Without a progress report for more than 60 s the playback gets no
          *     segment (409 `progress_required`) until one comes. `Cache-Control: no-store`.
          */
         get: operations["getLiveRecordingSegment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/sessions/{sessionId}/init/{section}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Head of a section of a recording's conversion (binary, contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5c, sections 11.2 and 11.6). Implemented as an
+         *     `http.Handler` (CLAUDE.md rule 6). The fMP4 initialisation segment (`ftyp` and `moov`) of
+         *     section `section` of the form `conversion`: the part of the recording between two seams,
+         *     numbered from 0; the playlist names it in `EXT-X-MAP`. A playback of the form `original` and a
+         *     section the playlist does not name yet answer 404. Checked like the segments, with the duty to
+         *     report (409 `progress_required`). `Cache-Control: no-store`.
+         */
+        get: operations["getLiveRecordingInit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17447,8 +17481,8 @@ export interface components {
         /** @description Since contract 1.60.0 (concept 32 package 5b, section 11). A playback that began. */
         LiveRecordingPlayback: {
             /**
-             * @description `original`: MPEG-TS pieces of the recording's file. `conversion` (through the transcoder)
-             *     follows with a later package; until then a device that needs it gets no playback.
+             * @description `original`: MPEG-TS pieces of the recording's file. `conversion` (since package 5c): fMP4
+             *     segments of the library's transcoder, a head per section (`getLiveRecordingInit`).
              * @enum {string}
              */
             form: "original" | "conversion";
@@ -32045,6 +32079,18 @@ export interface operations {
                 };
             };
             426: components["responses"]["AppTooOld"];
+            /**
+             * @description The form `conversion` found no transcode budget within 10 s (`transcode_busy`, since package
+             *     5c); the playback did not begin and counts as no stream. The client may retry later.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     reportLiveRecordingProgress: {
@@ -32173,13 +32219,23 @@ export interface operations {
                 };
                 content: {
                     "video/mp2t": string;
+                    "video/mp4": string;
+                };
+            };
+            /** @description Part of an fMP4 segment of the form `conversion` (a range request). */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": string;
                 };
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["LiveRecordingSessionNotFound"];
             /**
              * @description No progress report for more than 60 s (`progress_required`); the file of the recording cannot
-             *     be read here (`recording_not_playable`).
+             *     be read here, or the conversion failed (`recording_not_playable`).
              */
             409: {
                 headers: {
@@ -32190,6 +32246,79 @@ export interface operations {
                 };
             };
             426: components["responses"]["AppTooOld"];
+            /**
+             * @description The form `conversion`: a newer request restarted the transcoder while this one waited
+             *     (`segment_restarted`); the client retries.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getLiveRecordingInit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Playback session of a recording (`LiveRecordingPlayback.sessionId`, contract 1.60.0). */
+                sessionId: components["parameters"]["LiveRecordingSessionID"];
+                /** @description Section number, from 0. */
+                section: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Initialisation segment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": string;
+                };
+            };
+            /** @description Part of the initialisation segment (a range request). */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp4": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingSessionNotFound"];
+            /**
+             * @description No progress report for more than 60 s (`progress_required`); the file of the recording cannot
+             *     be read here, or the conversion failed (`recording_not_playable`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+            /**
+             * @description A newer request restarted the transcoder while this one waited (`segment_restarted`); the
+             *     client retries.
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listLiveRecordingRules: {

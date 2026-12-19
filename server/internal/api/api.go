@@ -132,6 +132,7 @@ var binaryRoutes = map[string]binaryRoute{
 	"GET " + BasePath + recordingImagePath:    {"scoped", appAndTV},
 	"GET " + BasePath + recordingPlaylistPath: {"scoped", appAndTV},
 	"GET " + BasePath + recordingSegmentPath:  {"scoped", appAndTV},
+	"GET " + BasePath + recordingInitPath:     {"scoped", appAndTV},
 	"GET " + BasePath + adminLiveLogoPath:     {"admin", nil},
 }
 
@@ -267,6 +268,7 @@ func NewHandler(o Options) http.Handler {
 		r.With(authorize).Get(recordingImagePath, s.getLiveRecordingImage)
 		r.With(authorize).Get(recordingPlaylistPath, s.getLiveRecordingPlaylist)
 		r.With(authorize).Get(recordingSegmentPath, s.getLiveRecordingSegment)
+		r.With(authorize).Get(recordingInitPath, s.getLiveRecordingInit)
 		r.With(authorize).Get(adminLiveLogoPath, s.getAdminLiveChannelLogo)
 	})
 	// The catalog names the first stage title, or the first title without a stage, when it

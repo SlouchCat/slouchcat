@@ -60,3 +60,5 @@ output-options:
     # Package 5b: the playlist and the segments of a recording's playback.
     - getLiveRecordingPlaylist
     - getLiveRecordingSegment
+    # Package 5c: the head of a section of the form conversion.
+    - getLiveRecordingInit

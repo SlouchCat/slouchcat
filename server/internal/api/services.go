@@ -975,8 +975,8 @@ type RecordingService interface {
 	// Package 5b: the playback in the form Original (section 11).
 
 	// StartPlayback answers startLiveRecordingPlayback: model.ErrNotFound, *model.WatchLimitError,
-	// model.ErrRecordingNotPlayable, *model.StreamLimitError, model.ErrNotImplemented (the form
-	// conversion, package 5c), *model.ValidationError.
+	// model.ErrRecordingNotPlayable, *model.StreamLimitError, model.ErrTranscodeBusy (the form
+	// conversion found no transcode budget, package 5c), *model.ValidationError.
 	StartPlayback(ctx context.Context, r *http.Request, session model.Session, publicID string, in model.RecordingPlayInput) (model.RecordingPlayback, error)
 	// ReportProgress answers reportLiveRecordingProgress: model.ErrNotFound, *model.WatchLimitError
 	// (the playbacks of the profile ended), *model.ValidationError.
@@ -987,8 +987,13 @@ type RecordingService interface {
 	// written: model.ErrNotFound, model.ErrRecordingNotPlayable.
 	ServePlaylist(w http.ResponseWriter, r *http.Request, session model.Session, id string) error
 	// ServeSegment writes a segment of a playback (getLiveRecordingSegment); errors are not written:
-	// model.ErrNotFound, model.ErrProgressRequired, model.ErrRecordingNotPlayable.
+	// model.ErrNotFound, model.ErrProgressRequired, model.ErrRecordingNotPlayable,
+	// model.ErrSegmentRestarted (the form conversion).
 	ServeSegment(w http.ResponseWriter, r *http.Request, session model.Session, id string, n int64) error
+	// ServeInit writes the head of a section of the form conversion (getLiveRecordingInit, package
+	// 5c); errors are not written: model.ErrNotFound, model.ErrProgressRequired,
+	// model.ErrRecordingNotPlayable, model.ErrSegmentRestarted.
+	ServeInit(w http.ResponseWriter, r *http.Request, session model.Session, id string, section int64) error
 	// EndLoginPlayback, EndProfilePlayback and EndAccountPlayback end the playbacks of a login, a
 	// profile or an account (SessionEnds).
 	EndLoginPlayback(ctx context.Context, sessionID int64)
