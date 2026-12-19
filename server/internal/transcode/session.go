@@ -46,13 +46,21 @@ var (
 
 // Session is one HLS output: ffmpeg runs that write the segments of its plan into the session
 // directory. All methods are safe for concurrent use.
+//
+// The plan of a file is fixed. The plan of a recording (concept 32 section 11.6, StartRecording)
+// grows while the recording runs (Extend): segments are appended, known ones never change, and it
+// is read under mu. A recording has one init segment per section (the part between two seams); a
+// file has one section.
 type Session struct {
 	m    *Manager
 	id   string
 	dir  string
 	src  Source
-	plan Plan
+	plan Plan // guarded by mu where it grows (Extend); Target never changes
 	log  *slog.Logger
+	// rec is the input of a recording (nil for a file): the feed of its bytes and the hardware of
+	// its encodes.
+	rec *recordingInput
 
 	pub sync.Mutex // serializes publishing; the disk I/O runs outside mu
 
@@ -60,7 +68,8 @@ type Session struct {
 	changed   chan struct{} // closed and replaced on every state change
 	done      []bool        // segment published in dir
 	missing   map[int]bool  // a finished run did not produce these segments
-	initReady bool
+	inits     map[int]bool  // init segment of the section published in dir (a file: section 0)
+	ended     bool          // a recording has ended: its plan is complete
 	run       *run              // the current ffmpeg, nil when none runs
 	live      map[*run]struct{} // all processes not yet reaped (killed ones exit asynchronously)
 	runs      int               // run counter for directory names
@@ -85,6 +94,7 @@ type failure struct {
 type run struct {
 	start   int
 	next    int       // next segment index this run will finish
+	stop    int       // first segment the run does not write: the plan's end, a recording's seam or known end
 	seen    int       // entries of the segment list already processed
 	stalled time.Time // when the next listed segment was first seen incomplete
 	dir     string
@@ -99,8 +109,12 @@ type run struct {
 	exitOK bool
 }
 
-// Plan returns the segment plan of the session.
-func (s *Session) Plan() Plan { return s.plan }
+// Plan returns the segment plan of the session (of a recording: the segments known now).
+func (s *Session) Plan() Plan {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.plan
+}
 
 // Mode returns remux or transcode.
 func (s *Session) Mode() Mode { return s.plan.Target.Mode }
@@ -130,12 +144,19 @@ func (s *Session) CPUTime() time.Duration {
 
 // MediaPlaylist renders the VOD media playlist with the init and segment URLs of the caller.
 func (s *Session) MediaPlaylist(initURL string, segmentURL func(i int) string) []byte {
-	return mediaPlaylist(s.plan, initURL, segmentURL)
+	return mediaPlaylist(s.Plan(), initURL, segmentURL)
 }
 
 // OpenInit returns the init segment (ftyp+moov) once the first file of any run is written. When
 // no ffmpeg runs (idle, throttled or cold), it starts one at the last requested position.
 func (s *Session) OpenInit(ctx context.Context) (io.ReadSeekCloser, error) {
+	return s.OpenSectionInit(ctx, 0)
+}
+
+// OpenSectionInit returns the init segment of a section (a file has only section 0) once a run
+// in that section wrote it. When no ffmpeg runs in the section, it starts one: for a file at the
+// last requested position, for a recording at the first missing segment of the section.
+func (s *Session) OpenSectionInit(ctx context.Context, section int) (io.ReadSeekCloser, error) {
 	s.Touch()
 	defer s.Touch()
 	starts := 0
@@ -145,12 +166,23 @@ func (s *Session) OpenInit(ctx context.Context) (io.ReadSeekCloser, error) {
 			s.mu.Unlock()
 			return nil, ErrClosed
 		}
-		if s.initReady {
+		if s.inits[section] {
 			s.mu.Unlock()
-			return s.open(initName)
+			return s.open(initFile(section))
 		}
-		if s.run == nil {
+		if s.rec == nil && s.run == nil {
 			if err := s.restartLocked(s.pendingFrom(s.front), &starts); err != nil {
+				s.mu.Unlock()
+				return nil, err
+			}
+		}
+		if s.rec != nil && (s.run == nil || s.sectionOf(s.run.start) != section) {
+			from, ok := s.pendingInSection(section)
+			if !ok {
+				s.mu.Unlock()
+				return nil, fmt.Errorf("%w: section %d", ErrNoSegment, section)
+			}
+			if err := s.restartLocked(from, &starts); err != nil {
 				s.mu.Unlock()
 				return nil, err
 			}
@@ -170,7 +202,10 @@ func (s *Session) OpenInit(ctx context.Context) (io.ReadSeekCloser, error) {
 // it restarts ffmpeg at i. Produced segments stay on disk and remain valid. A waiting request
 // whose run is replaced by a newer request's restart returns ErrRestarted.
 func (s *Session) OpenSegment(ctx context.Context, i int) (io.ReadSeekCloser, error) {
-	if i < 0 || i >= len(s.plan.Segments) {
+	s.mu.Lock()
+	known := len(s.plan.Segments)
+	s.mu.Unlock()
+	if i < 0 || i >= known {
 		return nil, fmt.Errorf("%w: %d", ErrNoSegment, i)
 	}
 	s.Touch()
@@ -194,7 +229,7 @@ func (s *Session) OpenSegment(ctx context.Context, i int) (io.ReadSeekCloser, er
 			s.mu.Unlock()
 			return nil, fmt.Errorf("%w: segment %d was not produced by ffmpeg", ErrNoSegment, i)
 		}
-		if r := s.run; r == nil || i < r.next || i > r.next+lookahead {
+		if r := s.run; r == nil || i < r.next || i > r.next+lookahead || i >= r.stop {
 			if r != nil && s.gen != gen {
 				s.mu.Unlock()
 				return nil, fmt.Errorf("%w: segment %d", ErrRestarted, i)
@@ -272,6 +307,43 @@ func (s *Session) segmentPath(i int) string {
 	return filepath.Join(s.dir, fmt.Sprintf(segmentPattern, i))
 }
 
+// initFile is the file name of the init segment of a section: init.mp4 for section 0 (a file has
+// no other), init<section>.mp4 after a seam of a recording.
+func initFile(section int) string {
+	if section == 0 {
+		return initName
+	}
+	return fmt.Sprintf("init%05d.mp4", section)
+}
+
+// sectionOf returns the section of segment k: 0 for a file, the seams before it for a recording.
+// mu is held.
+func (s *Session) sectionOf(k int) int {
+	if k < 0 || k >= len(s.plan.Pieces) {
+		return 0
+	}
+	return s.plan.Pieces[k].Section
+}
+
+// pendingInSection returns the first segment of a recording's section that is neither published
+// nor known to be missing, from the highest requested segment on when that lies in the section;
+// ok is false when the section has none. mu is held.
+func (s *Session) pendingInSection(section int) (int, bool) {
+	first := -1
+	for k, p := range s.plan.Pieces {
+		if p.Section != section || s.done[k] || s.missing[k] {
+			continue
+		}
+		if first < 0 {
+			first = k
+		}
+		if k >= s.front {
+			return k, true
+		}
+	}
+	return first, first >= 0
+}
+
 // broadcastLocked wakes every waiter.
 func (s *Session) broadcastLocked() {
 	close(s.changed)
@@ -317,23 +389,29 @@ func (s *Session) startLocked(i int) error {
 		_ = os.RemoveAll(dir)
 		return err
 	}
-	r := &run{start: i, next: i, dir: dir, cmd: cmd, cancel: cancel, exited: make(chan struct{}), stderr: tail}
+	r := &run{start: i, next: i, stop: len(s.plan.Segments), dir: dir, cmd: cmd, cancel: cancel, exited: make(chan struct{}), stderr: tail}
 	if delayedInit(s.src.Probe, s.plan.Target) {
 		r.split = newSplitState(i)
 	}
 	s.log.Debug("ffmpeg started", "session", s.id, "segment", i, "pid", cmd.Process.Pid)
+	s.beginRunLocked(r, logf)
+	return nil
+}
+
+// beginRunLocked makes the started run r the session's current one, takes the budget and starts
+// watching it; logf (nil for none) is closed when the run ends.
+func (s *Session) beginRunLocked(r *run, logf *os.File) {
 	s.err = nil
 	s.run = r
 	s.live[r] = struct{}{}
 	s.gen++
-	s.front = i
+	s.front = r.start
 	if !s.active {
 		s.m.acquire(s.m.cost(s.plan))
 		s.active = true
 	}
 	s.broadcastLocked()
 	go s.watch(r, logf)
-	return nil
 }
 
 // killLocked stops a run: SIGTERM, SIGKILL after killGrace. Segments it lists from now on are
@@ -401,7 +479,8 @@ func (s *Session) collect(r *run, final bool) {
 			s.mu.Unlock()
 			continue
 		}
-		already, needInit := s.done[k], !s.initReady
+		section := s.sectionOf(k)
+		already, needInit := s.done[k], !s.inits[section]
 		s.mu.Unlock()
 
 		src := filepath.Join(r.dir, fmt.Sprintf(segmentPattern, k))
@@ -409,7 +488,7 @@ func (s *Session) collect(r *run, final bool) {
 		if already {
 			_ = os.Remove(src)
 		} else if err = checkComplete(src); err == nil {
-			wrote, err = publishSegment(src, s.segmentPath(k), filepath.Join(s.dir, initName), needInit)
+			wrote, err = publishSegment(src, s.segmentPath(k), filepath.Join(s.dir, initFile(section)), needInit)
 		}
 
 		s.mu.Lock()
@@ -428,7 +507,9 @@ func (s *Session) collect(r *run, final bool) {
 			return
 		}
 		if !already {
-			s.initReady = s.initReady || wrote
+			if wrote {
+				s.inits[section] = true
+			}
 			s.done[k] = true
 		}
 		r.seen++
@@ -454,18 +535,18 @@ func (s *Session) collectSplit(r *run, final bool) {
 	defer s.pub.Unlock()
 	for {
 		s.mu.Lock()
-		stop := r.killed || s.closed
+		stop, plan := r.killed || s.closed, s.plan
 		s.mu.Unlock()
 		if stop {
 			return
 		}
-		ev, err := r.split.next(r.dir, s.plan, cut, final, r.exitOK)
+		ev, err := r.split.next(r.dir, plan, cut, final, r.exitOK)
 		if errors.Is(err, errSplitWait) {
 			break
 		}
 		k := ev.segment
 		s.mu.Lock()
-		needInit := ev.init != nil && !s.initReady
+		needInit := ev.init != nil && !s.inits[0]
 		write := k >= 0 && k < len(s.done) && !s.done[k]
 		s.mu.Unlock()
 		if err == nil && needInit {
@@ -485,7 +566,9 @@ func (s *Session) collectSplit(r *run, final bool) {
 			s.mu.Unlock()
 			return
 		}
-		s.initReady = s.initReady || needInit
+		if needInit {
+			s.inits[0] = true
+		}
 		if k >= 0 && k < len(s.done) {
 			s.done[k] = true
 			r.next = k + 1
@@ -537,13 +620,18 @@ func (s *Session) finish(r *run, waitErr error) {
 	s.run = nil
 	s.releaseLocked()
 	if waitErr != nil {
-		s.err = fmt.Errorf("ffmpeg from segment %d: %w: %s", r.start, waitErr, r.stderr.String())
+		if s.rec != nil {
+			// A recording's error output may name what the broadcast carries: it is not kept.
+			s.err = fmt.Errorf("ffmpeg from segment %d: %w", r.start, waitErr)
+		} else {
+			s.err = fmt.Errorf("ffmpeg from segment %d: %w: %s", r.start, waitErr, r.stderr.String())
+		}
 		f := s.failures[r.start]
 		s.failures[r.start] = failure{n: f.n + 1, err: s.err}
 		s.log.Warn("ffmpeg failed", "session", s.id, "segment", r.start, "err", s.err)
 		return
 	}
-	for k := r.next; k < len(s.done); k++ {
+	for k := r.next; k < min(r.stop, len(s.done)); k++ {
 		if !s.done[k] {
 			s.missing[k] = true
 		}
@@ -602,7 +690,7 @@ func (s *Session) idleCheck(now time.Time, idle, removeAfter time.Duration) {
 	clear(s.done)
 	clear(s.missing)
 	clear(s.failures)
-	s.initReady = false
+	clear(s.inits)
 	s.err = nil
 	s.cold = true
 	s.broadcastLocked()

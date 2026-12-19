@@ -232,7 +232,7 @@ func (m *Manager) Start(ctx context.Context, id string, src Source, plan Plan, s
 	}
 	s := &Session{
 		m: m, id: id, dir: filepath.Join(m.dir, id), src: src, plan: plan, log: m.log,
-		changed: make(chan struct{}), done: make([]bool, len(plan.Segments)), missing: map[int]bool{},
+		changed: make(chan struct{}), done: make([]bool, len(plan.Segments)), missing: map[int]bool{}, inits: map[int]bool{},
 		live: map[*run]struct{}{}, failures: map[int]failure{}, lastUse: time.Now(), active: true,
 		front: startSegment,
 	}
@@ -372,7 +372,7 @@ func (m *Manager) CPUStarting() bool {
 	m.mu.Lock()
 	sessions := make([]*Session, 0, len(m.sessions))
 	for _, s := range m.sessions {
-		if m.cpuPlan(s.plan) {
+		if m.cpuPlan(s.plan.Target) {
 			sessions = append(sessions, s)
 		}
 	}
@@ -396,7 +396,7 @@ func (m *Manager) CPUHeavy() bool {
 	}
 	sessions := make([]*Session, 0, len(m.sessions))
 	for _, s := range m.sessions {
-		if m.cpuPlan(s.plan) {
+		if m.cpuPlan(s.plan.Target) {
 			sessions = append(sessions, s)
 		}
 	}
@@ -409,13 +409,14 @@ func (m *Manager) CPUHeavy() bool {
 	return false
 }
 
-// cpuPlan reports whether a plan encodes on the CPU of this manager: a video transcode on the
-// software backend or with tonemapping the GPU does not do.
-func (m *Manager) cpuPlan(p Plan) bool {
-	if p.Target.VideoCopy {
+// cpuPlan reports whether a plan with target t encodes on the CPU of this manager: a video
+// transcode on the software backend or with tonemapping the GPU does not do. It takes the target
+// alone: the segments of a recording's plan grow under the session's lock.
+func (m *Manager) cpuPlan(t Target) bool {
+	if t.VideoCopy {
 		return false
 	}
-	return m.caps.Backend == BackendSoftware || (p.Target.Tonemap && !m.caps.HWTonemap)
+	return m.caps.Backend == BackendSoftware || (t.Tonemap && !m.caps.HWTonemap)
 }
 
 // cost is the admission cost of a plan on this manager's backend: the plan's cost (plan 3.5),
