@@ -26,7 +26,7 @@ func (e *chanEnv) addRecording(t *testing.T, id, profile int64, rating int) {
 
 func (e *chanEnv) recordingInbox(t *testing.T, p model.Profile) []model.Notification {
 	t.Helper()
-	list, total, _, err := e.svc.Notifications(context.Background(), p, 0, 50)
+	list, total, _, err := e.svc.Notifications(model.WithRecordingPlace(context.Background(), model.RecordingPlace{}), p, 0, 50)
 	if err != nil || total != len(list) {
 		t.Fatalf("inbox: %d of %d, %v", len(list), total, err)
 	}
@@ -97,7 +97,7 @@ func TestRecordingEntryFollowsTheVisibility(t *testing.T) {
 	if n := len(e.recordingInbox(t, e.f.P12)); n != 0 {
 		t.Errorf("hidden: %d entries", n)
 	}
-	if err := e.svc.MarkRead(ctx, e.f.P12, id); !errors.Is(err, model.ErrNotFound) {
+	if err := e.svc.MarkRead(model.WithRecordingPlace(ctx, model.RecordingPlace{}), e.f.P12, id); !errors.Is(err, model.ErrNotFound) {
 		t.Errorf("mark a hidden entry read: %v", err)
 	}
 	e.exec(t, `UPDATE recordings SET age_rating = 6 WHERE id = 1`)
@@ -322,5 +322,29 @@ func TestRecordingEntryWithAnUnknownPlace(t *testing.T) {
 	}
 	if _, _, unread, _ := e.svc.Notifications(home, e.f.P18, 0, 50); unread != 1 {
 		t.Errorf("marked read with an unknown place: unread %d", unread)
+	}
+
+	// A context without any place is an unknown place; entries of other kinds stay.
+	none := context.Background()
+	e.addWish(t, 77, "movie", "Wunsch", e.f.P18)
+	e.exec(t, `INSERT INTO notifications (profile_id, kind, wish_id, dedupe_key, created_at) VALUES (?, 'wish_approved', 77, 'wish:77', 2)`, e.f.P18.ID)
+	got, total, unread, err := e.svc.Notifications(none, e.f.P18, 0, 50)
+	if err != nil || len(got) != 1 || got[0].Kind != "wish_approved" || total != 1 || unread != 1 {
+		t.Fatalf("no place: %+v, total %d, unread %d, %v; want only the wish", got, total, unread, err)
+	}
+	if err := e.svc.MarkRead(none, e.f.P18, list[0].ID); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("mark read without a place: %v", err)
+	}
+	if err := e.svc.MarkAllRead(none, e.f.P18); err != nil {
+		t.Fatal(err)
+	}
+	list, _, unread, _ = e.svc.Notifications(home, e.f.P18, 0, 50)
+	for _, n := range list {
+		if (n.ReadAt == nil) != (n.Kind == model.EventRecordingFailed) {
+			t.Errorf("after mark all read without a place: %s read %v; want the wish read, the recording entry not", n.Kind, n.ReadAt)
+		}
+	}
+	if unread != 1 {
+		t.Errorf("after mark all read without a place: unread %d, want 1", unread)
 	}
 }

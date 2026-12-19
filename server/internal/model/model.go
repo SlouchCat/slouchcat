@@ -196,12 +196,12 @@ func WithRecordingPlace(ctx context.Context, p RecordingPlace) context.Context {
 	return context.WithValue(ctx, recordingPlaceKey{}, p)
 }
 
-// RecordingPlaceOf returns the place stored by WithRecordingPlace; without one the request counts as
-// away from home with no channel known (the stricter answer).
+// RecordingPlaceOf returns the place stored by WithRecordingPlace; without one the place is unknown,
+// so the inbox shows no entry about a recording (a caller that forgets the place reveals nothing).
 func RecordingPlaceOf(ctx context.Context) RecordingPlace {
 	p, ok := ctx.Value(recordingPlaceKey{}).(RecordingPlace)
 	if !ok {
-		return RecordingPlace{Away: true, Hidden: "[]"}
+		return RecordingPlace{Away: true, Hidden: "[]", Unknown: true}
 	}
 	if p.Hidden == "" {
 		p.Hidden = "[]"
