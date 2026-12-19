@@ -94,14 +94,15 @@ type Service struct {
 	// seriesSecret is the key of outKey (WithSeriesSecret).
 	seriesSecret []byte
 
-	// The delete list (delete.go). smu serialises its passes; sweeping, sweepAgain and lastState
-	// (the state of the folder seen last, observeState) are guarded by pmu; sweeps counts the
-	// passes in the background.
-	smu        sync.Mutex
-	sweeping   bool
-	sweepAgain bool
-	sweeps     sync.WaitGroup
-	lastState  recstore.State
+	// The delete list (delete.go). smu serialises its passes; sweeping, sweepAgain, sweepClosed
+	// (Stop: no new pass) and lastState (the state of the folder seen last, observeState) are
+	// guarded by pmu; sweeps counts the passes in the background.
+	smu         sync.Mutex
+	sweeping    bool
+	sweepAgain  bool
+	sweepClosed bool
+	sweeps      sync.WaitGroup
+	lastState   recstore.State
 
 	// notifier sends the messages of section 15 (WithNotifier); nil sends nothing.
 	notifier Notifier

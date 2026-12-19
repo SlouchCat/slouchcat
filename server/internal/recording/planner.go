@@ -139,8 +139,10 @@ func (s *Service) Start(engine Engine) {
 // stop that waits for its run) and the ends of the runs share that time.
 func (s *Service) Stop() {
 	s.pmu.Lock()
+	s.sweepClosed = true
 	if s.engine == nil || s.closing {
 		s.pmu.Unlock()
+		s.waitSweeps(shutdownWait)
 		return
 	}
 	s.closing = true
@@ -186,6 +188,7 @@ func (s *Service) Stop() {
 	if !ok {
 		s.log.Warn("recording planner: the stop did not end in time")
 	}
+	s.waitSweeps(shutdownWait)
 }
 
 // lockBegin takes s.begin; unlockBegin gives it back.

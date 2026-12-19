@@ -139,6 +139,10 @@ func accountKeyIn(ctx context.Context, q *recordingq.Queries, accountID int64) (
 // makes one more pass after it.
 func (s *Service) kickSweep() {
 	s.pmu.Lock()
+	if s.sweepClosed {
+		s.pmu.Unlock()
+		return
+	}
 	if s.sweeping {
 		s.sweepAgain = true
 		s.pmu.Unlock()
@@ -173,6 +177,21 @@ func (s *Service) kickSweep() {
 			s.pmu.Unlock()
 		}
 	}()
+}
+
+// waitSweeps waits up to limit for a pass of the delete list under way (Stop); what it leaves is
+// done at the next start.
+func (s *Service) waitSweeps(limit time.Duration) {
+	ended := make(chan struct{})
+	go func() {
+		s.sweeps.Wait()
+		close(ended)
+	}()
+	select {
+	case <-ended:
+	case <-time.After(limit):
+		s.log.Warn("recording delete list: the pass did not end in time")
+	}
 }
 
 // SweepDeletions works off the entries of the delete list of the running mode in the store set now

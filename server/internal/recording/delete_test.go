@@ -126,6 +126,27 @@ func TestDeleteRecordingWakesThePlannerAndSweeps(t *testing.T) {
 	}
 }
 
+// After Stop no pass of the delete list begins: the recording is marked and its entry waits for the
+// next start, and the files stay where they are.
+func TestDeleteRecordingAfterStopLeavesTheListForTheNextStart(t *testing.T) {
+	e := newPlanEnv(t, false)
+	id, dir := e.stored(1, pPrimary, 188, nil)
+	e.svc.Stop()
+	if err := e.svc.DeleteRecording(e.ctx, nil, session(pPrimary), id); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.sweeps.Wait()
+	if gone(t, dir) || !e.row(id).found || e.count(`SELECT count(*) FROM recording_deletions`) != 1 {
+		t.Errorf("after a delete past Stop: folder gone %v, row %+v", gone(t, dir), e.row(id))
+	}
+	if err := e.svc.SweepDeletions(e.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !gone(t, dir) || e.row(id).found || e.count(`SELECT count(*) FROM recording_deletions`) != 0 {
+		t.Errorf("after the next pass: folder gone %v, row %+v", gone(t, dir), e.row(id))
+	}
+}
+
 // The quota freed by a delete lets a recording that waits for it begin (K32-T-26).
 func TestDeleteRecordingLetsAWaitingRecordingBegin(t *testing.T) {
 	e := newPlanEnv(t, false)
