@@ -119,6 +119,30 @@ if [ -z "$new" ]; then rm -f -- "$f"; else printf '%s\n' "$new" >"$f.tmp" && mv 
 EOF
 )
 occ_cas() { dev_sh "$OCC_CAS" "$OCCUPANCY" "$1" "$2"; }
+
+# ENV_GET <file> <key>: the value of the last KEY= line, read as env_get in refresh.sh reads it
+# (keep them in step): quotes around it go, and so does a comment after it. Exit 3 for a line it
+# cannot read safely: a quote without its end, or text after the closing quote.
+ENV_GET=$(
+  cat <<'EOF'
+K=$2 awk 'BEGIN { k = ENVIRON["K"]; q = sprintf("%c", 39) }
+  index($0, k "=") == 1 { v = substr($0, length(k) + 2); found = 1 }
+  END {
+    if (!found) exit
+    a = substr(v, 1, 1)
+    if (a == "\"" || a == q) {
+      rest = substr(v, 2); e = index(rest, a)
+      if (e == 0) exit 3
+      tail = substr(rest, e + 1)
+      if (tail !~ /^([ \t]+#.*)?[ \t]*$/) exit 3
+      v = substr(rest, 1, e - 1)
+    } else {
+      sub(/[ \t]+#.*$/, "", v); sub(/[ \t]+$/, "", v)
+    }
+    print v
+  }' "$1"
+EOF
+)
 # occ_json <state> [reason]: the occupancy of this run.
 occ_json() {
   jq -nc --arg st "$1" --arg r "${2:-}" --arg b "$branch" --arg c "$sha" --arg t "$tag" --arg w "$who" \
@@ -368,10 +392,14 @@ dev_run test -f "$DEPLOY/config/sandbox-required" || die "bolt (b): dev has no c
 ok "bolt (b): config/sandbox-required is there"
 # Production's recording folder (concept 32, K32-S-19): the refresh copies production's .env, so
 # RECORDINGS_DIR on dev names production's folder; refresh.sh never takes compose.recordings.yaml.
-# shellcheck disable=SC2016 # $1 belongs to the shell inside the container
-rec_dir=$(dev_sh 'sed -n "s/^RECORDINGS_DIR=//p" "$1/.env" | tail -n 1' "$DEPLOY") ||
-  die "bolt (c): cannot read RECORDINGS_DIR from the .env of dev; nothing started"
-rec_dir=${rec_dir%\"} rec_dir=${rec_dir#\"} rec_dir=${rec_dir%\'} rec_dir=${rec_dir#\'} rec_dir=${rec_dir%/}
+# Read as refresh.sh reads it (ENV_GET); a value set that is empty without its trailing slashes
+# (RECORDINGS_DIR=/) would switch the comparison off: stop.
+rec_set=$(dev_sh "$ENV_GET" "$DEPLOY/.env" RECORDINGS_DIR) ||
+  die "bolt (c): the line RECORDINGS_DIR= in the .env of dev cannot be read safely (a quote without its end, or text after the closing quote); nothing started"
+rec_dir=$rec_set
+while [[ "$rec_dir" == */ ]]; do rec_dir=${rec_dir%/}; done
+[[ -z "$rec_set" || -n "$rec_dir" ]] ||
+  die "bolt (c): the .env of dev names RECORDINGS_DIR=$rec_set: nothing is left after the trailing slashes, so production's recording folder cannot be compared; nothing started"
 config=$(dev_compose config --format json 2>/dev/null) ||
   die "bolt (c): docker compose config failed on dev; nothing started. See why with: $(by_hand config -q)"
 seen=$(jq -r '[.name // "-",

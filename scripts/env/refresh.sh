@@ -495,7 +495,7 @@ main() {
   src_sandbox=$(jq -r '.sandbox // false' <<<"$health")
   plain_version "$src_version" || die "production runs version '$src_version', not a release X.Y.Z"
   ok "production answers healthz: version $src_version, sandbox $src_sandbox"
-  local env_version env_updater env_compose env_media env_podcast env_podcast_target env_channel
+  local env_version env_updater env_compose env_media env_podcast env_podcast_target env_recordings env_channel rec_dir
   env_version=$(env_value "$SRC_DEPLOY/.env" SLOUCHCAT_VERSION "production's .env")
   env_updater=$(env_value "$SRC_DEPLOY/.env" SLOUCHCAT_UPDATER_VERSION "production's .env")
   env_compose=$(env_value "$SRC_DEPLOY/.env" COMPOSE_FILE "production's .env")
@@ -504,6 +504,12 @@ main() {
   env_podcast_target=$(env_value "$SRC_DEPLOY/.env" PODCAST_TARGET "production's .env")
   env_recordings=$(env_value "$SRC_DEPLOY/.env" RECORDINGS_DIR "production's .env")
   env_channel=$(env_value "$SRC_DEPLOY/.env" SLOUCHCAT_UPDATE_CHANNEL "production's .env")
+  # rec_dir: production's recording folder without trailing slashes, for bolt (c). A value set that
+  # is empty after that (RECORDINGS_DIR=/) would switch the comparison off: stop.
+  rec_dir=$env_recordings
+  while [[ "$rec_dir" == */ ]]; do rec_dir=${rec_dir%/}; done
+  [[ -z "$env_recordings" || -n "$rec_dir" ]] ||
+    die "production's .env names RECORDINGS_DIR=$env_recordings: nothing is left after the trailing slashes, so bolt (c) could not compare production's recording folder; nothing copied"
   [[ "$env_version" == "$src_version" ]] ||
     die "production's .env names SLOUCHCAT_VERSION '$env_version', the server answers $src_version (an update half done?); try again later"
   ok "production's .env: SLOUCHCAT_VERSION=$env_version"
@@ -809,9 +815,9 @@ main() {
   step 8 "check before the start: docker compose config in CT $TARGET_ID"
   local config_json seen_c
   # rec_writable: writable mounts of any service at /recordings or below, or of production's
-  # recording folder (RECORDINGS_DIR: the folder, a folder in it or one above it), concept 32
-  # K32-S-19. Sources are host paths of the container; production names its folder the same way.
-  local rec_dir=${env_recordings%/}
+  # recording folder (RECORDINGS_DIR: the folder, a folder in it or one above it, rec_dir from
+  # step 1), concept 32 K32-S-19. Sources are host paths of the container; production names its
+  # folder the same way.
   config_json=$(target_compose config --format json 2>/dev/null) ||
     die "bolt (c): docker compose config failed in CT $TARGET_ID; nothing started. See why with: $(by_hand config -q)"
   seen_c=$(jq -r '[.name // "-",

@@ -292,6 +292,23 @@ rec_case 5m /srv/nas/recordings/accounts/x false nonzero
 rec_case 5n /srv/nas false nonzero
 rec_case 5o /srv/nas/recordings true 0
 rec_case 5p /srv/nas/recordings-test false 0
+# RECORDINGS_DIR is read as refresh.sh reads it (security review S-N3), and a value that is empty
+# without its trailing slashes stops (S-N4): it would switch the comparison off.
+rec_env_refused() { # rec_env_refused <case> <line> <reason>
+  fresh
+  printf '%s\n' "$2" >>"$D/.env"
+  printf '.services.slouchcat.volumes += [{type: "bind", source: "/srv/nas", target: "/elsewhere"}]\n' >"$FAKE_DIR/config_jq"
+  run claude/feature-a
+  [ "$RC" != 0 ] && pass "$1 $2 stops" || fail "$1 exit $RC" "$OUT"
+  has "$1 says why" "$3" "$OUT"
+  hasnt "$1 starts nothing" 'compose up -d' "$FAKE_LOG"
+}
+rec_env_refused 5q 'RECORDINGS_DIR=/' 'names RECORDINGS_DIR=/: nothing is left after the trailing slashes'
+rec_env_refused 5r 'RECORDINGS_DIR="//"' 'names RECORDINGS_DIR=//: nothing is left after the trailing slashes'
+rec_env_refused 5s 'RECORDINGS_DIR="/srv/nas/recordings' 'the line RECORDINGS_DIR= in the .env of dev cannot be read safely'
+rec_env_refused 5t 'RECORDINGS_DIR="/srv/nas/recordings" x' 'the line RECORDINGS_DIR= in the .env of dev cannot be read safely'
+# ... a quoted value with a comment is read as the folder: production's folder below it stops.
+rec_env_refused 5u 'RECORDINGS_DIR="/srv/nas" # production' "mounts /recordings or production's recording folder writable"
 fresh
 touch "$FAKE_DIR/health_off"
 run claude/feature-a

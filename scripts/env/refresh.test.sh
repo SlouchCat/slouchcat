@@ -1067,6 +1067,20 @@ rec_case 26f /srv/nas/recordings/accounts false nonzero
 rec_case 26g /srv/nas false nonzero
 rec_case 26h /srv/nas/recordings true 0
 rec_case 26i /srv/nas/recordings-test false 0
+# ... a RECORDINGS_DIR that is empty without its trailing slashes would switch the comparison off:
+# the refresh stops before it copies anything (security review S-N4). Unset or empty is no folder.
+for c in "26j /" "26k //" "26l \"/\""; do
+  setup 1.45.0
+  echo "RECORDINGS_DIR=${c#* }" >>"$P/.env"
+  reseal
+  refused "${c%% *}" "production's .env names RECORDINGS_DIR=/+: nothing is left after the trailing slashes" test
+done
+setup 1.45.0
+echo "RECORDINGS_DIR=" >>"$P/.env"
+reseal
+run 26m test
+expect_rc "26m an empty RECORDINGS_DIR" 0
+invariants "26m"
 
 if [ "$failures" -gt 0 ]; then
   echo "refresh.test.sh: $failures check(s) failed" >&2
