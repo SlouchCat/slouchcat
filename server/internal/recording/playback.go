@@ -42,6 +42,9 @@ const (
 	playedSlack = 10 // percent
 	// quarterMs is a quarter hour of recording_watch_time.quarter.
 	quarterMs = 900_000
+	// maxPlaysPerLogin bounds the playbacks one login keeps in memory (S-2): a ninth start ends the
+	// oldest one.
+	maxPlaysPerLogin = 8
 )
 
 // ErrConversionPending is the form Wandlung before package 5c: playback.DecideRecording chose
@@ -110,6 +113,7 @@ type playSession struct {
 	reported                time.Time // the last report, or the start (K32-S-22)
 	credited                time.Time // the last accepted report, or the start (the bound of the played time)
 	seq                     int64     // the sequence number of the last accepted report
+	begun                   uint64    // the order of the start among all playbacks (playSeq)
 	pieces                  []piece   // the segments known so far
 	ended                   bool      // the recording has its end state: the playlist has its end
 }
@@ -139,15 +143,14 @@ func newSessionID() string {
 }
 
 // ActiveStreams counts the playbacks of recordings a profile and its account run now: the hook of
-// the stream limits of the library and of live TV (K32-S-07). It only reads memory.
+// the stream limits of the library and of live TV (K32-S-07). It only touches memory: an idle
+// playback is removed on the way (S-2).
 func (s *Service) ActiveStreams(profileID, accountID int64) (profile, account int) {
 	now := s.now()
 	s.plmu.Lock()
 	defer s.plmu.Unlock()
+	s.sweepIdle(now)
 	for _, p := range s.plays {
-		if now.Sub(p.last) > playIdle {
-			continue
-		}
 		if p.account == accountID {
 			account++
 			if p.profile == profileID {
@@ -202,19 +205,38 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 		return model.RecordingPlayback{}, ErrConversionPending
 	}
 	id := newSessionID()
+	// register runs under the library's start lock: a playback of the same login and recording is
+	// replaced (W-2, like the library's endReplaced), so a restart of the same recording does not
+	// count against itself; it ends only when the new one is admitted.
 	register := func(profile, account int) error {
+		s.plmu.Lock()
+		defer s.plmu.Unlock()
+		if s.playClosed {
+			return model.ErrNotFound
+		}
+		s.sweepIdle(now)
+		var replaced []string
+		for pid, p := range s.plays {
+			if p.login == ps.login && p.recording == ps.recording {
+				replaced = append(replaced, pid)
+			}
+		}
+		if s.pb != nil {
+			profile, account = profile-len(replaced), account-len(replaced)
+		}
 		if m := session.Profile.Effective.MaxStreams; m > 0 && profile >= m {
 			return &model.StreamLimitError{MaxStreams: m, ActiveStreams: profile}
 		}
 		if m := session.Account.Limits.MaxStreams; m > 0 && account >= m {
 			return &model.StreamLimitError{MaxStreams: m, ActiveStreams: account}
 		}
-		s.plmu.Lock()
-		defer s.plmu.Unlock()
-		if s.playClosed {
-			return model.ErrNotFound
+		for _, pid := range replaced {
+			delete(s.plays, pid)
 		}
+		s.playSeq++
+		ps.begun = s.playSeq
 		s.plays[id] = ps
+		s.capLogin(ps.login)
 		return nil
 	}
 	if s.pb != nil {
@@ -405,6 +427,35 @@ func (s *Service) session(ctx context.Context, r *http.Request, session model.Se
 	ps.ended = finalState(row.State)
 	s.plmu.Unlock()
 	return ps, row, nil
+}
+
+// sweepIdle removes the playbacks without a request for longer than playIdle (S-2). plmu is held.
+func (s *Service) sweepIdle(now time.Time) {
+	for id, p := range s.plays {
+		if now.Sub(p.last) > playIdle {
+			delete(s.plays, id)
+		}
+	}
+}
+
+// capLogin ends the oldest playbacks of a login beyond maxPlaysPerLogin (S-2). plmu is held.
+func (s *Service) capLogin(login int64) {
+	for {
+		n, oldest, at := 0, "", uint64(0)
+		for id, p := range s.plays {
+			if p.login != login {
+				continue
+			}
+			n++
+			if oldest == "" || p.begun < at {
+				oldest, at = id, p.begun
+			}
+		}
+		if n <= maxPlaysPerLogin {
+			return
+		}
+		delete(s.plays, oldest)
+	}
 }
 
 // dropPlay ends one playback.

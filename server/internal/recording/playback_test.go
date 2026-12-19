@@ -701,3 +701,76 @@ func TestPlaybackRepeatedSeqKeepsNoDuty(t *testing.T) {
 		t.Errorf("the playback outlived the 403: %v", err)
 	}
 }
+
+// playCount is the number of playbacks in memory.
+func (e *playEnv) playCount() int {
+	e.svc.plmu.Lock()
+	defer e.svc.plmu.Unlock()
+	return len(e.svc.plays)
+}
+
+// S-2: idle playbacks leave memory at the next start, and one login keeps at most eight: a ninth
+// start ends the oldest.
+func TestPlaybackIdleSessionsSwept(t *testing.T) {
+	e := newPlayEnv(t)
+	// Twenty recordings: a start replaces the playback of the same login and recording (W-2).
+	var ids []string
+	for n := 1; n <= 20; n++ {
+		id, _ := e.recorded(n, model.RecordingCompleted, 8)
+		ids = append(ids, id)
+	}
+	e.mustStart(login(pPrimary, 1), ids[0])
+	e.advance(playIdle + time.Second)
+	e.mustStart(login(pPrimary, 2), ids[0])
+	if n := e.playCount(); n != 1 {
+		t.Fatalf("%d playbacks in memory after an idle one, want 1", n)
+	}
+	s := login(pPrimary, 3)
+	var sids []string
+	for i := range 20 {
+		sids = append(sids, e.mustStart(s, ids[i]).SessionID)
+		e.advance(time.Second)
+	}
+	e.svc.plmu.Lock()
+	of := 0
+	for _, p := range e.svc.plays {
+		if p.login == 3 {
+			of++
+		}
+	}
+	e.svc.plmu.Unlock()
+	if of > maxPlaysPerLogin {
+		t.Errorf("%d playbacks of one login, want at most %d", of, maxPlaysPerLogin)
+	}
+	if _, _, err := e.get(s, sids[0], -1); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("the oldest playback: %v, want 404", err)
+	}
+	if _, _, err := e.get(s, sids[19], -1); err != nil {
+		t.Errorf("the newest playback: %v", err)
+	}
+}
+
+// W-2: with one stream a restart of the same recording on the same login replaces the playback;
+// another login of the profile is still refused.
+func TestPlaybackRestartReplaces(t *testing.T) {
+	e := newPlayEnv(t)
+	id, _ := e.recorded(1, model.RecordingCompleted, 8)
+	s := login(pPrimary, 1)
+	s.Profile.Effective.MaxStreams = 1
+	first := e.mustStart(s, id).SessionID
+	second, err := e.start(s, id, appCaps)
+	if err != nil {
+		t.Fatalf("a restart of the same recording: %v", err)
+	}
+	if _, _, err := e.get(s, first, -1); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("the replaced playback: %v, want 404", err)
+	}
+	if _, _, err := e.get(s, second.SessionID, -1); err != nil {
+		t.Errorf("the new playback: %v", err)
+	}
+	other := login(pPrimary, 2)
+	other.Profile.Effective.MaxStreams = 1
+	if _, err := e.start(other, id, appCaps); !errors.Is(err, model.ErrStreamLimit) {
+		t.Errorf("another login of the profile: %v, want stream_limit_reached", err)
+	}
+}

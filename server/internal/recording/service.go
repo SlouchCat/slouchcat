@@ -141,7 +141,7 @@ type Service struct {
 
 	// The playback (playback.go, package 5b): pb is the library's playback (UsePlayback), prober the
 	// probe over the pipe (WithProber). plmu guards plays, the sessions by their random id, and
-	// playClosed (Stop). probeMu makes the probe of a recording once. creditHook, when set (tests),
+	// playClosed and playSeq (Stop). probeMu makes the probe of a recording once. creditHook, when set (tests),
 	// runs in the transaction of a report after its writes, before the commit. Lock order: the library's start
 	// lock before plmu; nothing is called while plmu is held.
 	pb         Playback
@@ -149,6 +149,7 @@ type Service struct {
 	plmu       sync.Mutex
 	plays      map[string]*playSession
 	playClosed bool
+	playSeq    uint64 // the order of the starts (the oldest of a login goes first, maxPlaysPerLogin)
 	probeMu    sync.Mutex
 	creditHook func() error
 }
