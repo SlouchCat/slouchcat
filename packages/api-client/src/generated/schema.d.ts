@@ -4481,7 +4481,9 @@ export interface paths {
          *     hardware share, and the devices by type. Watch time is the played time of the progress events
          *     whose server time lies in the period (offline events count with their play time, the device
          *     clock corrected to the server's). The watch time per quarter hour of the week covers whole
-         *     weeks, at most the last 84 days (`timeWindowDays`), in the server's time zone.
+         *     weeks, at most the last 84 days (`timeWindowDays`), in the server's time zone. Since contract
+         *     1.60.0 the section `recordings` counts the TV recordings: their stock now and their history in
+         *     the period (concept 32 section 16).
          */
         get: operations["getStats"];
         put?: never;
@@ -15157,6 +15159,139 @@ export interface components {
             timeWindowDays: number;
             /** @description IANA name of the server's time zone (for example `Europe/Zurich`) the quarter hours refer to. */
             timeZone: string;
+            recordings?: components["schemas"]["StatsRecordings"];
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 package 8, section 16). The TV recordings: the stock now,
+         *     independent of `days`, and the history of the period. Only the recordings count here; their
+         *     playback is in no other section. No title of a recording and no profile; accounts by id and
+         *     e-mail address as in `listLiveRecordingAccounts`.
+         */
+        StatsRecordings: {
+            stock: components["schemas"]["StatsRecordingsStock"];
+            period: components["schemas"]["StatsRecordingsPeriod"];
+        };
+        /** @description The stock now; it does not depend on `days`. */
+        StatsRecordingsStock: {
+            /**
+             * @description Recordings with data in the recording folder set now: completed, incomplete, cancelled with
+             *     data and running ones; not failed ones, not those whose file is missing, not deleted ones.
+             */
+            recordings: number;
+            /**
+             * Format: int64
+             * @description The sum of the file sizes of these recordings.
+             */
+            bytes: number;
+            /**
+             * Format: int64
+             * @description Free bytes of the file system of the recording folder; absent when unknown.
+             */
+            freeBytes?: number;
+            /**
+             * Format: int64
+             * @description Size of the file system of the recording folder; absent when unknown.
+             */
+            totalBytes?: number;
+            /** @description Every account with what it uses of its quota, by e-mail address. */
+            accounts: components["schemas"]["StatsRecordingsAccount"][];
+            /** @description The number of series rules. */
+            seriesRules: number;
+        };
+        StatsRecordingsAccount: {
+            /** Format: int64 */
+            accountId: number;
+            email: string;
+            /**
+             * Format: int64
+             * @description What the recordings of the account use in the recording folder set now (as `LiveRecordingAccount.usedBytes`).
+             */
+            usedBytes: number;
+            /**
+             * Format: int64
+             * @description The quota that applies to the account, in bytes (1 GB = 2^30 bytes).
+             */
+            quotaBytes: number;
+            /**
+             * Format: double
+             * @description usedBytes / quotaBytes; above 1 when the account uses more than its quota.
+             */
+            share: number;
+        };
+        /**
+         * @description The history of the period: the recordings that ended in it, from their rows of the history,
+         *     which stay when a recording is deleted and go with its account. A running recording counts
+         *     only after its end. `playedMs` and the accounts that played count the played time of the
+         *     quarter hours that begin in the period.
+         */
+        StatsRecordingsPeriod: {
+            /**
+             * @description One entry per calendar day of the period in the server's time zone (`timeZone`), oldest
+             *     first, from the day the period begins to today: the recordings by the day of their end.
+             */
+            days: components["schemas"]["StatsRecordingsDay"][];
+            /** @description Accounts with a recording that ended in the period or with played time of a recording in it. */
+            activeAccounts: number;
+            /**
+             * Format: int64
+             * @description The recorded duration (of the file, with lead and lag, without gaps) of the recordings that ended in the period.
+             */
+            recordedMs: number;
+            /**
+             * Format: int64
+             * @description The played time of recordings in the period, over every profile.
+             */
+            playedMs: number;
+            /** @description The recordings with data that ended in the period (completed, incomplete, cancelled with data). */
+            withData: number;
+            /**
+             * @description Of those, the watched ones: over every profile together at least two minutes played, or half
+             *     the duration if that is less, counted up to today (a deleted recording with its value at the
+             *     deletion).
+             */
+            watched: number;
+            /**
+             * Format: double
+             * @description watched / withData; 0 without any.
+             */
+            watchedShare: number;
+            completed: number;
+            incomplete: number;
+            failed: number;
+            /** @description Cancelled with data; not part of the shares. */
+            cancelled: number;
+            /**
+             * Format: double
+             * @description completed / (completed + incomplete + failed); 0 without any.
+             */
+            completedShare: number;
+            /**
+             * Format: double
+             * @description incomplete / (completed + incomplete + failed); 0 without any.
+             */
+            incompleteShare: number;
+            /**
+             * Format: double
+             * @description failed / (completed + incomplete + failed); 0 without any.
+             */
+            failedShare: number;
+            /**
+             * @description The channels with the most recordings with data that ended in the period, most first, a tie
+             *     by name. A channel counts under its newest name; a deleted one under the name it had.
+             */
+            channels: components["schemas"]["StatsRecordingsChannel"][];
+        };
+        StatsRecordingsDay: {
+            /** Format: date */
+            date: string;
+            completed: number;
+            incomplete: number;
+            failed: number;
+            cancelled: number;
+        };
+        StatsRecordingsChannel: {
+            name: string;
+            recordings: number;
         };
         StatTitle: {
             itemId: components["schemas"]["ItemID"];
