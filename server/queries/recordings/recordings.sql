@@ -11,13 +11,13 @@
 -- gets no title (section 9.2, O-13).
 
 -- name: InsertRecording :one
-INSERT INTO recordings (public_id, account_id, profile_id, kind, sandbox_origin, channel_id, channel_name, channel_number,
+INSERT INTO recordings (public_id, account_id, profile_id, rule_id, kind, sandbox_origin, channel_id, channel_name, channel_number,
                         home_only, epg_source_id, epg_channel_id, programme_start, programme_end, title, subtitle, description, season, episode,
-                        episode_id, series_id, categories, year, air_start, air_end, window_start, window_end,
+                        episode_id, series_id, categories, year, series_key, air_start, air_end, window_start, window_end,
                         state, reason, created_at, updated_at)
-VALUES (@public_id, @account_id, @profile_id, @kind, @sandbox_origin, @channel_id, @channel_name, @channel_number,
+VALUES (@public_id, @account_id, @profile_id, @rule_id, @kind, @sandbox_origin, @channel_id, @channel_name, @channel_number,
         @home_only, @epg_source_id, @epg_channel_id, @programme_start, @programme_end, @title, @subtitle, @description, @season, @episode,
-        @episode_id, @series_id, @categories, @year, @air_start, @air_end, @window_start, @window_end,
+        @episode_id, @series_id, @categories, @year, @series_key, @air_start, @air_end, @window_start, @window_end,
         @state, @reason, @now, @now)
 RETURNING id;
 
@@ -202,3 +202,134 @@ LIMIT @page;
 -- Whether the account has a recording that remembers "Nur im Heimnetz" (1 or 0): only then, or when
 -- a source carries the switch today, the place of a request matters at all.
 SELECT COUNT(*) FROM (SELECT 1 FROM recordings AS r WHERE r.account_id = @account_id AND r.home_only = 1 LIMIT 1);
+
+-- The groups of the view library (K32-T-55, package 3b part 2): a recording with a series key stands
+-- for its series when it is the newest of the series the profile sees; the others stand alone. Only
+-- what the profile may see is grouped and counted (section 9.3).
+
+-- name: ListVisibleRecordingGroups :many
+SELECT sqlc.embed(r) FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
+WHERE r.account_id = @account_id
+  AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND (r.series_key IS NULL OR NOT EXISTS (
+       SELECT 1 FROM recordings AS y JOIN visible_recordings AS w ON w.recording_id = y.id AND w.profile_id = @profile_id
+       WHERE y.account_id = r.account_id AND y.series_key = r.series_key AND y.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+         AND (CAST(@away AS INTEGER) = 0 OR (y.home_only = 0 AND (y.channel_id IS NULL
+       OR y.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
+         AND (y.air_start > r.air_start OR (y.air_start = r.air_start AND y.public_id > r.public_id))))
+  AND (r.air_start < @before_time OR (r.air_start = @before_time AND r.public_id < @before_public_id))
+ORDER BY r.air_start DESC, r.public_id DESC
+LIMIT @page;
+
+-- name: CountVisibleRecordingGroups :one
+SELECT COUNT(*) FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
+WHERE r.account_id = @account_id
+  AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND (r.series_key IS NULL OR NOT EXISTS (
+       SELECT 1 FROM recordings AS y JOIN visible_recordings AS w ON w.recording_id = y.id AND w.profile_id = @profile_id
+       WHERE y.account_id = r.account_id AND y.series_key = r.series_key AND y.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+         AND (CAST(@away AS INTEGER) = 0 OR (y.home_only = 0 AND (y.channel_id IS NULL
+       OR y.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
+         AND (y.air_start > r.air_start OR (y.air_start = r.air_start AND y.public_id > r.public_id))));
+
+-- name: CountVisibleGroupEpisodes :many
+-- How many recordings of each series (keys, a JSON array) the profile sees in the view library.
+SELECT r.series_key, COUNT(*) AS episodes FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
+WHERE r.account_id = @account_id
+  AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND r.series_key IN (SELECT k.value FROM json_each(@series_keys) AS k)
+GROUP BY r.series_key;
+
+-- name: ListVisibleSeriesRecordings :many
+-- The recordings of one series in the view library by season and episode (unknown ones last), then
+-- by broadcast; the public id breaks a tie.
+SELECT sqlc.embed(r) FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
+WHERE r.account_id = @account_id
+  AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND r.series_key = @series_key
+  AND (COALESCE(r.season, 10000) > CAST(@after_season AS INTEGER)
+    OR (COALESCE(r.season, 10000) = CAST(@after_season AS INTEGER)
+      AND (COALESCE(r.episode, 100000) > CAST(@after_episode AS INTEGER)
+        OR (COALESCE(r.episode, 100000) = CAST(@after_episode AS INTEGER)
+          AND (r.air_start > @after_time OR (r.air_start = @after_time AND r.public_id > @after_public_id))))))
+ORDER BY COALESCE(r.season, 10000), COALESCE(r.episode, 100000), r.air_start, r.public_id
+LIMIT @page;
+
+-- name: CountVisibleSeriesRecordings :one
+SELECT COUNT(*) FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
+WHERE r.account_id = @account_id
+  AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND r.series_key = @series_key;
+
+-- The marker "abgesagt" of a series rule (section 7.1, package 3b part 2).
+
+-- name: MarkRecordingCancelled :execrows
+-- A recording of a rule that is cancelled before it has data stays as the marker until the end of
+-- its window, so the rule does not plan it again (K32-T-32). The state is the one the caller saw.
+UPDATE recordings SET updated_at = @now, state = 'cancelled', reason = 'stopped_by_user', cancelled_marker = 1,
+                      ended_at = @now
+WHERE id = @id AND state = @state AND rule_id IS NOT NULL AND cancelled_marker = 0;
+
+-- name: DeleteExpiredMarkers :execrows
+DELETE FROM recordings WHERE cancelled_marker = 1 AND window_end <= @now;
+
+-- Following the programme data (section 7.4, package 3b part 2).
+
+-- name: ListFollowedRecordings :many
+-- What follows the programme data: the recordings of the origin given with a programme that are
+-- planned, wait or run, and the markers "abgesagt".
+SELECT * FROM recordings
+WHERE sandbox_origin = @sandbox_origin AND programme_start IS NOT NULL
+  AND (state IN ('planned', 'waiting', 'recording') OR cancelled_marker = 1)
+ORDER BY id;
+
+-- name: MoveRecording :execrows
+-- A planned recording or a marker takes the times the programme has now, in both directions; the
+-- row must still be in the state and at the start the caller saw.
+UPDATE recordings SET updated_at = @now, programme_start = @programme_start, programme_end = @programme_end,
+                      air_start = @air_start, air_end = @air_end, window_start = @window_start, window_end = @window_end,
+                      programme_lost = 0
+WHERE id = @id AND state = @state AND cancelled_marker = @cancelled_marker AND programme_start = @old_start;
+
+-- name: ExtendRecording :execrows
+-- A waiting or running recording only gets longer, never shorter (section 7.4).
+UPDATE recordings SET updated_at = @now, programme_end = @programme_end, air_end = @air_end, window_end = @window_end,
+                      programme_lost = 0
+WHERE id = @id AND state IN ('waiting', 'recording') AND window_end < @window_end;
+
+-- name: SetRecordingProgrammeLost :execrows
+UPDATE recordings SET updated_at = @now, programme_lost = @programme_lost
+WHERE id = @id AND programme_lost <> @programme_lost;
+
+-- name: RemoveMovedRecording :execrows
+-- A planned recording or a marker that would meet another recording of the same programme goes
+-- (section 7.4): the one that was there stays.
+DELETE FROM recordings WHERE id = @id AND (state = 'planned' OR cancelled_marker = 1);
+
+-- name: ListRuleEpisodes :many
+-- What counts for the episodes of a rule (K32-T-32, K32-T-35): the recordings of the account and the
+-- origin that are planned, wait or run, and those completed with the whole programme and a file. The
+-- caller keeps those of the series.
+SELECT id, state, title, subtitle, season, episode, episode_id, series_id FROM recordings
+WHERE account_id = @account_id AND sandbox_origin = @sandbox_origin AND cancelled_marker = 0 AND deleting = 0
+  AND (state IN ('planned', 'waiting', 'recording')
+       OR (state = 'completed' AND whole_programme = 1 AND file_missing = 0));
+
+-- name: FindRuleRecording :one
+-- Whether the rule has a row at the programme start in any state, the marker included (K32-T-32).
+SELECT COUNT(*) FROM recordings WHERE rule_id = @rule_id AND programme_start = @programme_start;

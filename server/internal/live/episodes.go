@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -42,6 +43,43 @@ func (s *Service) ChannelProgrammes(ctx context.Context, channelID int64, from, 
 		From: from.UnixMilli(), Until: until.UnixMilli()})
 	if err != nil {
 		return nil, fmt.Errorf("live: programmes of channel %d: %w", channelID, err)
+	}
+	out := make([]ChannelProgramme, 0, len(rows))
+	for _, r := range rows {
+		p := ChannelProgramme{Start: time.UnixMilli(r.StartMs).UTC(), End: time.UnixMilli(r.StopMs).UTC(), Title: r.Title,
+			Subtitle: r.Subtitle.String, Description: r.Description.String, Season: int(r.Season.Int64),
+			Episode: int(r.Episode.Int64), EpisodeID: r.EpisodeID.String, SeriesID: r.SeriesID.String, Year: int(r.Year.Int64),
+			EPGSourceID: r.SourceID, EPGChannelID: r.EpgChannelID}
+		if r.Categories.Valid {
+			if err := json.Unmarshal([]byte(r.Categories.String), &p.Categories); err != nil {
+				return nil, fmt.Errorf("live: categories of a programme: %w", err)
+			}
+		}
+		out = append(out, p)
+	}
+	return out, nil
+}
+
+// RecordingProgrammes returns the stored programmes that overlap [from, until) as a recording finds its
+// programme again after a programme load (concept 32 section 7.4): through the programme channel the
+// channel is mapped to now, and only when the channel has no mapping (or is gone) through the
+// programme channel the recording remembers (sourceID, epgChannelID). It checks no rights.
+func (s *Service) RecordingProgrammes(ctx context.Context, channelID, sourceID int64, epgChannelID string, from, until time.Time) ([]ChannelProgramme, error) {
+	q := liveq.New(s.db.Read)
+	m, err := q.GetLiveChannelEpgMapping(ctx, channelID)
+	switch {
+	case err == nil:
+		sourceID, epgChannelID = m.EpgSourceID.Int64, m.EpgChannelID.String
+	case !errors.Is(err, sql.ErrNoRows):
+		return nil, fmt.Errorf("live: mapping of channel %d: %w", channelID, err)
+	}
+	if sourceID == 0 || epgChannelID == "" {
+		return nil, nil
+	}
+	rows, err := q.ListLiveEpgEpisodes(ctx, liveq.ListLiveEpgEpisodesParams{SourceID: sourceID, EpgChannelID: epgChannelID,
+		From: from.UnixMilli(), Until: until.UnixMilli()})
+	if err != nil {
+		return nil, fmt.Errorf("live: programmes of a programme channel: %w", err)
 	}
 	out := make([]ChannelProgramme, 0, len(rows))
 	for _, r := range rows {

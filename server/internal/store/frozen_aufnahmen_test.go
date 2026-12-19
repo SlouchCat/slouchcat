@@ -109,3 +109,47 @@ func frozenAufnahmen3b1CoversTheStage(t *testing.T, db *DB) {
 		}
 	}
 }
+
+// aufnahmen-3b2.sql (concept 32 package 3b part 2, migration 00112): aufnahmen-3b1.sql migrated to 00112
+// with two series rules (one of the owner on «Nachrichten» for «Die Reporter» with series id and key, one
+// of sandbox mode of the guest whose profile and channel are gone, at the limit of planned recordings)
+// and two recordings of the owner's rule: a planned episode with the hint «Sendung nicht mehr gefunden»
+// and the marker «abgesagt» of another one. After the later migrations everything is still there, the
+// rule of a recording still empties when the rule goes, and the view of the rules still hides what a
+// profile may not see.
+func frozenAufnahmen3b2CoversTheStage(t *testing.T, db *DB) {
+	t.Helper()
+	for what, query := range map[string]string{
+		"migration 00112 recorded as applied": `SELECT count(*) FROM goose_db_version WHERE version_id = 112 AND is_applied = 1`,
+		"the rule of the owner": `SELECT count(*) FROM recording_rules WHERE public_id = '01KR0000000000000000000001' AND account_id = 1
+			AND profile_id = 1 AND sandbox_origin = 0 AND channel_id = 10 AND channel_name = 'Nachrichten' AND epg_source_id = 3
+			AND epg_channel_id = 'nachrichten24.example' AND title = 'Die Reporter' AND series_id = 'EP01234567'
+			AND series_key = '4c545ac7c91b69522703878a0af62530' AND limit_reached = 0`,
+		"the rule of sandbox mode without profile and channel": `SELECT count(*) FROM recording_rules WHERE public_id = '01KR0000000000000000000002'
+			AND account_id = 2 AND profile_id IS NULL AND sandbox_origin = 1 AND channel_id IS NULL AND channel_name = 'Kino Eins'
+			AND series_id IS NULL AND limit_reached = 1`,
+		"the planned episode of the rule": `SELECT count(*) FROM recordings WHERE public_id = '01KD0000000000000000000005' AND kind = 'series'
+			AND rule_id = (SELECT id FROM recording_rules WHERE public_id = '01KR0000000000000000000001') AND state = 'planned'
+			AND programme_lost = 1 AND episode_id = 'EP01234567.0013' AND series_key = '4c545ac7c91b69522703878a0af62530'`,
+		"the marker of the rule": `SELECT count(*) FROM recordings WHERE public_id = '01KD0000000000000000000006' AND kind = 'series'
+			AND state = 'cancelled' AND reason = 'stopped_by_user' AND cancelled_marker = 1 AND rule_id IS NOT NULL`,
+		"the four recordings of aufnahmen-3b1.sql":   `SELECT count(*) = 4 FROM recordings WHERE public_id <= '01KD0000000000000000000004'`,
+		"the owner's profile sees the owner's rule":  `SELECT count(*) = 1 FROM visible_recording_rules WHERE profile_id = 1`,
+		"the child profile sees no rule":             `SELECT count(*) = 0 FROM visible_recording_rules WHERE profile_id = 3`,
+		"the guest sees no rule without a recording": `SELECT count(*) = 0 FROM visible_recording_rules WHERE profile_id = 4`,
+		"the owner's profile sees no marker":         `SELECT count(*) = 4 FROM visible_recordings WHERE profile_id = 1`,
+		"one row per rule and programme start":       `SELECT count(*) FROM pragma_index_list('recordings') WHERE name = 'rule_recordings_one_per_airing' AND "unique" = 1`,
+		"the trigger that empties the rule":          `SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'recording_rules_gone'`,
+		"foreign keys of the frozen state hold":      `SELECT count(*) = 0 FROM pragma_foreign_key_check`,
+		"the programmes of aufnahmen-3a.sql":         `SELECT count(*) = 3 FROM live_programmes WHERE source_id = 3`,
+	} {
+		var n int
+		if err := db.Read.QueryRow(query).Scan(&n); err != nil {
+			t.Errorf("%s: %v", what, err)
+			continue
+		}
+		if n == 0 {
+			t.Errorf("frozen aufnahmen-3b2 state has no %s", what)
+		}
+	}
+}

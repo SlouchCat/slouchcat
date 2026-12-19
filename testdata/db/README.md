@@ -551,3 +551,13 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   zeigt. Am selben Tag auf demselben Weg neu erzeugt, nachdem 00111 (noch nicht veröffentlicht) die beiden
   Eindeutigkeiten um die Herkunft `sandbox_origin` erweitert hat; sonst unterscheidet sich nur der Zeitstempel
   von 00111 in `goose_db_version`. Die Prüfung verlangt auch, dass beide Eindeutigkeiten je Herkunft gelten.
+- `aufnahmen-3b2.sql`: Stand nach Paket 3b, Teil 2 von Konzept 32 «Aufnahmen» (Migration 00112, Serienregeln),
+  für die späteren Pakete der Aufnahmen. Erzeugt am 19. Dezember 2026 aus `aufnahmen-3b1.sql`: Stand eingespielt,
+  mit `store.Open` bis 00112 migriert, dann per SQL zwei erfundene Serienregeln und zwei Aufnahmen: die Regel des
+  Eigentümers auf «Nachrichten» für «Die Reporter» mit Serienkennung, Programmkanal und Gruppenschlüssel; eine
+  Regel des Testbetriebs im Gastkonto, deren Profil und Sender nicht mehr bestehen, mit dem Hinweis «Grenze
+  erreicht»; zur Regel des Eigentümers eine geplante Folge mit dem Hinweis «Sendung nicht mehr gefunden» und die
+  Markierung «abgesagt» einer weiteren Folge. Dann `store.Dump`. `TestFrozenStatesMigrate` prüft mit
+  `frozenAufnahmen3b2CoversTheStage`, dass alles nach den späteren Migrationen unverändert vorhanden ist, dass
+  die Sicht `visible_recording_rules` dem Profil des Eigentümers seine Regel und dem Kinderprofil und dem Gast
+  keine zeigt und dass die Markierung in keiner Liste erscheint.

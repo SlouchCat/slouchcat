@@ -147,3 +147,17 @@ FROM live_channels AS c
 JOIN live_programmes AS p ON p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
 WHERE c.id = @channel_id AND c.epg_mode IN ('id', 'name', 'manual') AND p.stop_ms > @from AND p.start_ms < @until
 ORDER BY p.start_ms;
+
+-- name: GetLiveChannelEpgMapping :one
+-- The programme channel a channel is mapped to now (concept 32 section 7.4); no row without a mapping.
+SELECT epg_source_id, epg_channel_id FROM live_channels
+WHERE id = @id AND epg_mode IN ('id', 'name', 'manual') AND epg_source_id IS NOT NULL AND epg_channel_id IS NOT NULL;
+
+-- name: ListLiveEpgEpisodes :many
+-- The programmes of one programme channel that overlap the window, with their episode data, by
+-- start: the fallback of section 7.4 for a recording whose channel has no mapping any more.
+SELECT p.source_id, p.epg_channel_id, p.start_ms, p.stop_ms, p.title, p.subtitle, p.description,
+       p.season, p.episode, p.episode_id, p.series_id, p.categories, p.year
+FROM live_programmes AS p
+WHERE p.source_id = @source_id AND p.epg_channel_id = @epg_channel_id AND p.stop_ms > @from AND p.start_ms < @until
+ORDER BY p.start_ms;

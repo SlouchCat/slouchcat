@@ -103,6 +103,94 @@ func (q *Queries) CountStoredRecordings(ctx context.Context, sandboxOrigin int64
 	return count, err
 }
 
+const countVisibleGroupEpisodes = `-- name: CountVisibleGroupEpisodes :many
+SELECT r.series_key, COUNT(*) AS episodes FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = ?1
+WHERE r.account_id = ?2
+  AND (CAST(?3 AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(?4) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND r.series_key IN (SELECT k.value FROM json_each(?5) AS k)
+GROUP BY r.series_key
+`
+
+type CountVisibleGroupEpisodesParams struct {
+	ProfileID      int64
+	AccountID      int64
+	Away           int64
+	HiddenChannels interface{}
+	SeriesKeys     interface{}
+}
+
+type CountVisibleGroupEpisodesRow struct {
+	SeriesKey sql.NullString
+	Episodes  int64
+}
+
+// How many recordings of each series (keys, a JSON array) the profile sees in the view library.
+func (q *Queries) CountVisibleGroupEpisodes(ctx context.Context, arg CountVisibleGroupEpisodesParams) ([]CountVisibleGroupEpisodesRow, error) {
+	rows, err := q.db.QueryContext(ctx, countVisibleGroupEpisodes,
+		arg.ProfileID,
+		arg.AccountID,
+		arg.Away,
+		arg.HiddenChannels,
+		arg.SeriesKeys,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CountVisibleGroupEpisodesRow{}
+	for rows.Next() {
+		var i CountVisibleGroupEpisodesRow
+		if err := rows.Scan(&i.SeriesKey, &i.Episodes); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countVisibleRecordingGroups = `-- name: CountVisibleRecordingGroups :one
+SELECT COUNT(*) FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = ?1
+WHERE r.account_id = ?2
+  AND (CAST(?3 AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(?4) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND (r.series_key IS NULL OR NOT EXISTS (
+       SELECT 1 FROM recordings AS y JOIN visible_recordings AS w ON w.recording_id = y.id AND w.profile_id = ?1
+       WHERE y.account_id = r.account_id AND y.series_key = r.series_key AND y.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+         AND (CAST(?3 AS INTEGER) = 0 OR (y.home_only = 0 AND (y.channel_id IS NULL
+       OR y.channel_id NOT IN (SELECT j.value FROM json_each(?4) AS j))))
+         AND (y.air_start > r.air_start OR (y.air_start = r.air_start AND y.public_id > r.public_id))))
+`
+
+type CountVisibleRecordingGroupsParams struct {
+	ProfileID      int64
+	AccountID      int64
+	Away           int64
+	HiddenChannels interface{}
+}
+
+func (q *Queries) CountVisibleRecordingGroups(ctx context.Context, arg CountVisibleRecordingGroupsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countVisibleRecordingGroups,
+		arg.ProfileID,
+		arg.AccountID,
+		arg.Away,
+		arg.HiddenChannels,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countVisibleRecordings = `-- name: CountVisibleRecordings :one
 SELECT COUNT(*) FROM recordings AS r
 JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = ?1
@@ -134,6 +222,78 @@ func (q *Queries) CountVisibleRecordings(ctx context.Context, arg CountVisibleRe
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const countVisibleSeriesRecordings = `-- name: CountVisibleSeriesRecordings :one
+SELECT COUNT(*) FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = ?1
+WHERE r.account_id = ?2
+  AND (CAST(?3 AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(?4) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND r.series_key = ?5
+`
+
+type CountVisibleSeriesRecordingsParams struct {
+	ProfileID      int64
+	AccountID      int64
+	Away           int64
+	HiddenChannels interface{}
+	SeriesKey      sql.NullString
+}
+
+func (q *Queries) CountVisibleSeriesRecordings(ctx context.Context, arg CountVisibleSeriesRecordingsParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countVisibleSeriesRecordings,
+		arg.ProfileID,
+		arg.AccountID,
+		arg.Away,
+		arg.HiddenChannels,
+		arg.SeriesKey,
+	)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const deleteExpiredMarkers = `-- name: DeleteExpiredMarkers :execrows
+DELETE FROM recordings WHERE cancelled_marker = 1 AND window_end <= ?1
+`
+
+func (q *Queries) DeleteExpiredMarkers(ctx context.Context, now int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteExpiredMarkers, now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const extendRecording = `-- name: ExtendRecording :execrows
+UPDATE recordings SET updated_at = ?1, programme_end = ?2, air_end = ?3, window_end = ?4,
+                      programme_lost = 0
+WHERE id = ?5 AND state IN ('waiting', 'recording') AND window_end < ?4
+`
+
+type ExtendRecordingParams struct {
+	Now          int64
+	ProgrammeEnd sql.NullInt64
+	AirEnd       int64
+	WindowEnd    int64
+	ID           int64
+}
+
+// A waiting or running recording only gets longer, never shorter (section 7.4).
+func (q *Queries) ExtendRecording(ctx context.Context, arg ExtendRecordingParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, extendRecording,
+		arg.Now,
+		arg.ProgrammeEnd,
+		arg.AirEnd,
+		arg.WindowEnd,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const failRecording = `-- name: FailRecording :execrows
@@ -213,6 +373,23 @@ func (q *Queries) FindProgrammeRecording(ctx context.Context, arg FindProgrammeR
 	var i FindProgrammeRecordingRow
 	err := row.Scan(&i.PublicID, &i.HomeOnly)
 	return i, err
+}
+
+const findRuleRecording = `-- name: FindRuleRecording :one
+SELECT COUNT(*) FROM recordings WHERE rule_id = ?1 AND programme_start = ?2
+`
+
+type FindRuleRecordingParams struct {
+	RuleID         sql.NullInt64
+	ProgrammeStart sql.NullInt64
+}
+
+// Whether the rule has a row at the programme start in any state, the marker included (K32-T-32).
+func (q *Queries) FindRuleRecording(ctx context.Context, arg FindRuleRecordingParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, findRuleRecording, arg.RuleID, arg.ProgrammeStart)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const finishRecording = `-- name: FinishRecording :execrows
@@ -431,14 +608,14 @@ func (q *Queries) GetVisibleRecording(ctx context.Context, arg GetVisibleRecordi
 
 const insertRecording = `-- name: InsertRecording :one
 
-INSERT INTO recordings (public_id, account_id, profile_id, kind, sandbox_origin, channel_id, channel_name, channel_number,
+INSERT INTO recordings (public_id, account_id, profile_id, rule_id, kind, sandbox_origin, channel_id, channel_name, channel_number,
                         home_only, epg_source_id, epg_channel_id, programme_start, programme_end, title, subtitle, description, season, episode,
-                        episode_id, series_id, categories, year, air_start, air_end, window_start, window_end,
+                        episode_id, series_id, categories, year, series_key, air_start, air_end, window_start, window_end,
                         state, reason, created_at, updated_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-        ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
-        ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26,
-        ?27, ?28, ?29, ?29)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9,
+        ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19,
+        ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28,
+        ?29, ?30, ?31, ?31)
 RETURNING id
 `
 
@@ -446,6 +623,7 @@ type InsertRecordingParams struct {
 	PublicID       string
 	AccountID      int64
 	ProfileID      sql.NullInt64
+	RuleID         sql.NullInt64
 	Kind           string
 	SandboxOrigin  int64
 	ChannelID      sql.NullInt64
@@ -465,6 +643,7 @@ type InsertRecordingParams struct {
 	SeriesID       sql.NullString
 	Categories     sql.NullString
 	Year           sql.NullInt64
+	SeriesKey      sql.NullString
 	AirStart       int64
 	AirEnd         int64
 	WindowStart    int64
@@ -490,6 +669,7 @@ func (q *Queries) InsertRecording(ctx context.Context, arg InsertRecordingParams
 		arg.PublicID,
 		arg.AccountID,
 		arg.ProfileID,
+		arg.RuleID,
 		arg.Kind,
 		arg.SandboxOrigin,
 		arg.ChannelID,
@@ -509,6 +689,7 @@ func (q *Queries) InsertRecording(ctx context.Context, arg InsertRecordingParams
 		arg.SeriesID,
 		arg.Categories,
 		arg.Year,
+		arg.SeriesKey,
 		arg.AirStart,
 		arg.AirEnd,
 		arg.WindowStart,
@@ -532,6 +713,89 @@ ORDER BY window_start, id
 // window (waiting ones of one access get their turn in this order, section 5.3).
 func (q *Queries) ListActiveRecordings(ctx context.Context) ([]Recording, error) {
 	rows, err := q.db.QueryContext(ctx, listActiveRecordings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Recording{}
+	for rows.Next() {
+		var i Recording
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.AccountID,
+			&i.ProfileID,
+			&i.RuleID,
+			&i.Kind,
+			&i.SandboxOrigin,
+			&i.StoreID,
+			&i.RelPath,
+			&i.ChannelID,
+			&i.ChannelName,
+			&i.ChannelNumber,
+			&i.HomeOnly,
+			&i.EpgSourceID,
+			&i.EpgChannelID,
+			&i.ProgrammeStart,
+			&i.ProgrammeEnd,
+			&i.Title,
+			&i.Subtitle,
+			&i.Description,
+			&i.Season,
+			&i.Episode,
+			&i.EpisodeID,
+			&i.SeriesID,
+			&i.Categories,
+			&i.Year,
+			&i.SeriesKey,
+			&i.AirStart,
+			&i.AirEnd,
+			&i.WindowStart,
+			&i.WindowEnd,
+			&i.State,
+			&i.Reason,
+			&i.CancelledMarker,
+			&i.ProgrammeLost,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.Bytes,
+			&i.DurationMs,
+			&i.Seams,
+			&i.MissingMs,
+			&i.WholeProgramme,
+			&i.Probe,
+			&i.FileMissing,
+			&i.Deleting,
+			&i.AgeRating,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFollowedRecordings = `-- name: ListFollowedRecordings :many
+
+SELECT id, public_id, account_id, profile_id, rule_id, kind, sandbox_origin, store_id, rel_path, channel_id, channel_name, channel_number, home_only, epg_source_id, epg_channel_id, programme_start, programme_end, title, subtitle, description, season, episode, episode_id, series_id, categories, year, series_key, air_start, air_end, window_start, window_end, state, reason, cancelled_marker, programme_lost, started_at, ended_at, bytes, duration_ms, seams, missing_ms, whole_programme, probe, file_missing, deleting, age_rating, created_at, updated_at FROM recordings
+WHERE sandbox_origin = ?1 AND programme_start IS NOT NULL
+  AND (state IN ('planned', 'waiting', 'recording') OR cancelled_marker = 1)
+ORDER BY id
+`
+
+// Following the programme data (section 7.4, package 3b part 2).
+// What follows the programme data: the recordings of the origin given with a programme that are
+// planned, wait or run, and the markers "abgesagt".
+func (q *Queries) ListFollowedRecordings(ctx context.Context, sandboxOrigin int64) ([]Recording, error) {
+	rows, err := q.db.QueryContext(ctx, listFollowedRecordings, sandboxOrigin)
 	if err != nil {
 		return nil, err
 	}
@@ -760,6 +1024,64 @@ func (q *Queries) ListRecordingUsage(ctx context.Context, storeID sql.NullString
 	return items, nil
 }
 
+const listRuleEpisodes = `-- name: ListRuleEpisodes :many
+SELECT id, state, title, subtitle, season, episode, episode_id, series_id FROM recordings
+WHERE account_id = ?1 AND sandbox_origin = ?2 AND cancelled_marker = 0 AND deleting = 0
+  AND (state IN ('planned', 'waiting', 'recording')
+       OR (state = 'completed' AND whole_programme = 1 AND file_missing = 0))
+`
+
+type ListRuleEpisodesParams struct {
+	AccountID     int64
+	SandboxOrigin int64
+}
+
+type ListRuleEpisodesRow struct {
+	ID        int64
+	State     string
+	Title     sql.NullString
+	Subtitle  sql.NullString
+	Season    sql.NullInt64
+	Episode   sql.NullInt64
+	EpisodeID sql.NullString
+	SeriesID  sql.NullString
+}
+
+// What counts for the episodes of a rule (K32-T-32, K32-T-35): the recordings of the account and the
+// origin that are planned, wait or run, and those completed with the whole programme and a file. The
+// caller keeps those of the series.
+func (q *Queries) ListRuleEpisodes(ctx context.Context, arg ListRuleEpisodesParams) ([]ListRuleEpisodesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRuleEpisodes, arg.AccountID, arg.SandboxOrigin)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRuleEpisodesRow{}
+	for rows.Next() {
+		var i ListRuleEpisodesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.State,
+			&i.Title,
+			&i.Subtitle,
+			&i.Season,
+			&i.Episode,
+			&i.EpisodeID,
+			&i.SeriesID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRunningRecordingActivity = `-- name: ListRunningRecordingActivity :many
 SELECT r.channel_name, r.channel_number, r.account_id, a.email, r.air_start, r.air_end, r.state, r.reason,
        r.sandbox_origin, r.ended_at
@@ -802,6 +1124,122 @@ func (q *Queries) ListRunningRecordingActivity(ctx context.Context) ([]ListRunni
 			&i.Reason,
 			&i.SandboxOrigin,
 			&i.EndedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVisibleRecordingGroups = `-- name: ListVisibleRecordingGroups :many
+
+SELECT r.id, r.public_id, r.account_id, r.profile_id, r.rule_id, r.kind, r.sandbox_origin, r.store_id, r.rel_path, r.channel_id, r.channel_name, r.channel_number, r.home_only, r.epg_source_id, r.epg_channel_id, r.programme_start, r.programme_end, r.title, r.subtitle, r.description, r.season, r.episode, r.episode_id, r.series_id, r.categories, r.year, r.series_key, r.air_start, r.air_end, r.window_start, r.window_end, r.state, r.reason, r.cancelled_marker, r.programme_lost, r.started_at, r.ended_at, r.bytes, r.duration_ms, r.seams, r.missing_ms, r.whole_programme, r.probe, r.file_missing, r.deleting, r.age_rating, r.created_at, r.updated_at FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = ?1
+WHERE r.account_id = ?2
+  AND (CAST(?3 AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(?4) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND (r.series_key IS NULL OR NOT EXISTS (
+       SELECT 1 FROM recordings AS y JOIN visible_recordings AS w ON w.recording_id = y.id AND w.profile_id = ?1
+       WHERE y.account_id = r.account_id AND y.series_key = r.series_key AND y.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+         AND (CAST(?3 AS INTEGER) = 0 OR (y.home_only = 0 AND (y.channel_id IS NULL
+       OR y.channel_id NOT IN (SELECT j.value FROM json_each(?4) AS j))))
+         AND (y.air_start > r.air_start OR (y.air_start = r.air_start AND y.public_id > r.public_id))))
+  AND (r.air_start < ?5 OR (r.air_start = ?5 AND r.public_id < ?6))
+ORDER BY r.air_start DESC, r.public_id DESC
+LIMIT ?7
+`
+
+type ListVisibleRecordingGroupsParams struct {
+	ProfileID      int64
+	AccountID      int64
+	Away           int64
+	HiddenChannels interface{}
+	BeforeTime     int64
+	BeforePublicID string
+	Page           int64
+}
+
+type ListVisibleRecordingGroupsRow struct {
+	Recording Recording
+}
+
+// The groups of the view library (K32-T-55, package 3b part 2): a recording with a series key stands
+// for its series when it is the newest of the series the profile sees; the others stand alone. Only
+// what the profile may see is grouped and counted (section 9.3).
+func (q *Queries) ListVisibleRecordingGroups(ctx context.Context, arg ListVisibleRecordingGroupsParams) ([]ListVisibleRecordingGroupsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listVisibleRecordingGroups,
+		arg.ProfileID,
+		arg.AccountID,
+		arg.Away,
+		arg.HiddenChannels,
+		arg.BeforeTime,
+		arg.BeforePublicID,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListVisibleRecordingGroupsRow{}
+	for rows.Next() {
+		var i ListVisibleRecordingGroupsRow
+		if err := rows.Scan(
+			&i.Recording.ID,
+			&i.Recording.PublicID,
+			&i.Recording.AccountID,
+			&i.Recording.ProfileID,
+			&i.Recording.RuleID,
+			&i.Recording.Kind,
+			&i.Recording.SandboxOrigin,
+			&i.Recording.StoreID,
+			&i.Recording.RelPath,
+			&i.Recording.ChannelID,
+			&i.Recording.ChannelName,
+			&i.Recording.ChannelNumber,
+			&i.Recording.HomeOnly,
+			&i.Recording.EpgSourceID,
+			&i.Recording.EpgChannelID,
+			&i.Recording.ProgrammeStart,
+			&i.Recording.ProgrammeEnd,
+			&i.Recording.Title,
+			&i.Recording.Subtitle,
+			&i.Recording.Description,
+			&i.Recording.Season,
+			&i.Recording.Episode,
+			&i.Recording.EpisodeID,
+			&i.Recording.SeriesID,
+			&i.Recording.Categories,
+			&i.Recording.Year,
+			&i.Recording.SeriesKey,
+			&i.Recording.AirStart,
+			&i.Recording.AirEnd,
+			&i.Recording.WindowStart,
+			&i.Recording.WindowEnd,
+			&i.Recording.State,
+			&i.Recording.Reason,
+			&i.Recording.CancelledMarker,
+			&i.Recording.ProgrammeLost,
+			&i.Recording.StartedAt,
+			&i.Recording.EndedAt,
+			&i.Recording.Bytes,
+			&i.Recording.DurationMs,
+			&i.Recording.Seams,
+			&i.Recording.MissingMs,
+			&i.Recording.WholeProgramme,
+			&i.Recording.Probe,
+			&i.Recording.FileMissing,
+			&i.Recording.Deleting,
+			&i.Recording.AgeRating,
+			&i.Recording.CreatedAt,
+			&i.Recording.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -1097,6 +1535,206 @@ func (q *Queries) ListVisibleRecordingsDescending(ctx context.Context, arg ListV
 	return items, nil
 }
 
+const listVisibleSeriesRecordings = `-- name: ListVisibleSeriesRecordings :many
+SELECT r.id, r.public_id, r.account_id, r.profile_id, r.rule_id, r.kind, r.sandbox_origin, r.store_id, r.rel_path, r.channel_id, r.channel_name, r.channel_number, r.home_only, r.epg_source_id, r.epg_channel_id, r.programme_start, r.programme_end, r.title, r.subtitle, r.description, r.season, r.episode, r.episode_id, r.series_id, r.categories, r.year, r.series_key, r.air_start, r.air_end, r.window_start, r.window_end, r.state, r.reason, r.cancelled_marker, r.programme_lost, r.started_at, r.ended_at, r.bytes, r.duration_ms, r.seams, r.missing_ms, r.whole_programme, r.probe, r.file_missing, r.deleting, r.age_rating, r.created_at, r.updated_at FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = ?1
+WHERE r.account_id = ?2
+  AND (CAST(?3 AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(?4) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND r.series_key = ?5
+  AND (COALESCE(r.season, 10000) > CAST(?6 AS INTEGER)
+    OR (COALESCE(r.season, 10000) = CAST(?6 AS INTEGER)
+      AND (COALESCE(r.episode, 100000) > CAST(?7 AS INTEGER)
+        OR (COALESCE(r.episode, 100000) = CAST(?7 AS INTEGER)
+          AND (r.air_start > ?8 OR (r.air_start = ?8 AND r.public_id > ?9))))))
+ORDER BY COALESCE(r.season, 10000), COALESCE(r.episode, 100000), r.air_start, r.public_id
+LIMIT ?10
+`
+
+type ListVisibleSeriesRecordingsParams struct {
+	ProfileID      int64
+	AccountID      int64
+	Away           int64
+	HiddenChannels interface{}
+	SeriesKey      sql.NullString
+	AfterSeason    int64
+	AfterEpisode   int64
+	AfterTime      int64
+	AfterPublicID  string
+	Page           int64
+}
+
+type ListVisibleSeriesRecordingsRow struct {
+	Recording Recording
+}
+
+// The recordings of one series in the view library by season and episode (unknown ones last), then
+// by broadcast; the public id breaks a tie.
+func (q *Queries) ListVisibleSeriesRecordings(ctx context.Context, arg ListVisibleSeriesRecordingsParams) ([]ListVisibleSeriesRecordingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listVisibleSeriesRecordings,
+		arg.ProfileID,
+		arg.AccountID,
+		arg.Away,
+		arg.HiddenChannels,
+		arg.SeriesKey,
+		arg.AfterSeason,
+		arg.AfterEpisode,
+		arg.AfterTime,
+		arg.AfterPublicID,
+		arg.Page,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListVisibleSeriesRecordingsRow{}
+	for rows.Next() {
+		var i ListVisibleSeriesRecordingsRow
+		if err := rows.Scan(
+			&i.Recording.ID,
+			&i.Recording.PublicID,
+			&i.Recording.AccountID,
+			&i.Recording.ProfileID,
+			&i.Recording.RuleID,
+			&i.Recording.Kind,
+			&i.Recording.SandboxOrigin,
+			&i.Recording.StoreID,
+			&i.Recording.RelPath,
+			&i.Recording.ChannelID,
+			&i.Recording.ChannelName,
+			&i.Recording.ChannelNumber,
+			&i.Recording.HomeOnly,
+			&i.Recording.EpgSourceID,
+			&i.Recording.EpgChannelID,
+			&i.Recording.ProgrammeStart,
+			&i.Recording.ProgrammeEnd,
+			&i.Recording.Title,
+			&i.Recording.Subtitle,
+			&i.Recording.Description,
+			&i.Recording.Season,
+			&i.Recording.Episode,
+			&i.Recording.EpisodeID,
+			&i.Recording.SeriesID,
+			&i.Recording.Categories,
+			&i.Recording.Year,
+			&i.Recording.SeriesKey,
+			&i.Recording.AirStart,
+			&i.Recording.AirEnd,
+			&i.Recording.WindowStart,
+			&i.Recording.WindowEnd,
+			&i.Recording.State,
+			&i.Recording.Reason,
+			&i.Recording.CancelledMarker,
+			&i.Recording.ProgrammeLost,
+			&i.Recording.StartedAt,
+			&i.Recording.EndedAt,
+			&i.Recording.Bytes,
+			&i.Recording.DurationMs,
+			&i.Recording.Seams,
+			&i.Recording.MissingMs,
+			&i.Recording.WholeProgramme,
+			&i.Recording.Probe,
+			&i.Recording.FileMissing,
+			&i.Recording.Deleting,
+			&i.Recording.AgeRating,
+			&i.Recording.CreatedAt,
+			&i.Recording.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markRecordingCancelled = `-- name: MarkRecordingCancelled :execrows
+
+UPDATE recordings SET updated_at = ?1, state = 'cancelled', reason = 'stopped_by_user', cancelled_marker = 1,
+                      ended_at = ?1
+WHERE id = ?2 AND state = ?3 AND rule_id IS NOT NULL AND cancelled_marker = 0
+`
+
+type MarkRecordingCancelledParams struct {
+	Now   int64
+	ID    int64
+	State string
+}
+
+// The marker "abgesagt" of a series rule (section 7.1, package 3b part 2).
+// A recording of a rule that is cancelled before it has data stays as the marker until the end of
+// its window, so the rule does not plan it again (K32-T-32). The state is the one the caller saw.
+func (q *Queries) MarkRecordingCancelled(ctx context.Context, arg MarkRecordingCancelledParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, markRecordingCancelled, arg.Now, arg.ID, arg.State)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const moveRecording = `-- name: MoveRecording :execrows
+UPDATE recordings SET updated_at = ?1, programme_start = ?2, programme_end = ?3,
+                      air_start = ?4, air_end = ?5, window_start = ?6, window_end = ?7,
+                      programme_lost = 0
+WHERE id = ?8 AND state = ?9 AND cancelled_marker = ?10 AND programme_start = ?11
+`
+
+type MoveRecordingParams struct {
+	Now             int64
+	ProgrammeStart  sql.NullInt64
+	ProgrammeEnd    sql.NullInt64
+	AirStart        int64
+	AirEnd          int64
+	WindowStart     int64
+	WindowEnd       int64
+	ID              int64
+	State           string
+	CancelledMarker int64
+	OldStart        sql.NullInt64
+}
+
+// A planned recording or a marker takes the times the programme has now, in both directions; the
+// row must still be in the state and at the start the caller saw.
+func (q *Queries) MoveRecording(ctx context.Context, arg MoveRecordingParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, moveRecording,
+		arg.Now,
+		arg.ProgrammeStart,
+		arg.ProgrammeEnd,
+		arg.AirStart,
+		arg.AirEnd,
+		arg.WindowStart,
+		arg.WindowEnd,
+		arg.ID,
+		arg.State,
+		arg.CancelledMarker,
+		arg.OldStart,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const removeMovedRecording = `-- name: RemoveMovedRecording :execrows
+DELETE FROM recordings WHERE id = ?1 AND (state = 'planned' OR cancelled_marker = 1)
+`
+
+// A planned recording or a marker that would meet another recording of the same programme goes
+// (section 7.4): the one that was there stays.
+func (q *Queries) RemoveMovedRecording(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, removeMovedRecording, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const removeRecording = `-- name: RemoveRecording :execrows
 DELETE FROM recordings WHERE id = ?1 AND state = ?2 AND cancelled_marker = 0
 `
@@ -1110,6 +1748,25 @@ type RemoveRecordingParams struct {
 // one the caller saw, so a row that moved on in between stays.
 func (q *Queries) RemoveRecording(ctx context.Context, arg RemoveRecordingParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, removeRecording, arg.ID, arg.State)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setRecordingProgrammeLost = `-- name: SetRecordingProgrammeLost :execrows
+UPDATE recordings SET updated_at = ?1, programme_lost = ?2
+WHERE id = ?3 AND programme_lost <> ?2
+`
+
+type SetRecordingProgrammeLostParams struct {
+	Now           int64
+	ProgrammeLost int64
+	ID            int64
+}
+
+func (q *Queries) SetRecordingProgrammeLost(ctx context.Context, arg SetRecordingProgrammeLostParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setRecordingProgrammeLost, arg.Now, arg.ProgrammeLost, arg.ID)
 	if err != nil {
 		return 0, err
 	}

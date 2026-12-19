@@ -116,6 +116,24 @@ func (q *Queries) DeleteLiveProgrammesOf(ctx context.Context, arg DeleteLiveProg
 	return err
 }
 
+const getLiveChannelEpgMapping = `-- name: GetLiveChannelEpgMapping :one
+SELECT epg_source_id, epg_channel_id FROM live_channels
+WHERE id = ?1 AND epg_mode IN ('id', 'name', 'manual') AND epg_source_id IS NOT NULL AND epg_channel_id IS NOT NULL
+`
+
+type GetLiveChannelEpgMappingRow struct {
+	EpgSourceID  sql.NullInt64
+	EpgChannelID sql.NullString
+}
+
+// The programme channel a channel is mapped to now (concept 32 section 7.4); no row without a mapping.
+func (q *Queries) GetLiveChannelEpgMapping(ctx context.Context, id int64) (GetLiveChannelEpgMappingRow, error) {
+	row := q.db.QueryRowContext(ctx, getLiveChannelEpgMapping, id)
+	var i GetLiveChannelEpgMappingRow
+	err := row.Scan(&i.EpgSourceID, &i.EpgChannelID)
+	return i, err
+}
+
 const getLiveEpgNow = `-- name: GetLiveEpgNow :one
 SELECT title, start_ms, stop_ms FROM live_programmes
 WHERE source_id = ?1 AND epg_channel_id = ?2 AND start_ms <= ?3 AND stop_ms > ?3
@@ -474,6 +492,65 @@ func (q *Queries) ListLiveEpgChannels(ctx context.Context, arg ListLiveEpgChanne
 			&i.EpgChannelID,
 			&i.Names,
 			&i.Upcoming,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLiveEpgEpisodes = `-- name: ListLiveEpgEpisodes :many
+SELECT p.source_id, p.epg_channel_id, p.start_ms, p.stop_ms, p.title, p.subtitle, p.description,
+       p.season, p.episode, p.episode_id, p.series_id, p.categories, p.year
+FROM live_programmes AS p
+WHERE p.source_id = ?1 AND p.epg_channel_id = ?2 AND p.stop_ms > ?3 AND p.start_ms < ?4
+ORDER BY p.start_ms
+`
+
+type ListLiveEpgEpisodesParams struct {
+	SourceID     int64
+	EpgChannelID string
+	From         int64
+	Until        int64
+}
+
+// The programmes of one programme channel that overlap the window, with their episode data, by
+// start: the fallback of section 7.4 for a recording whose channel has no mapping any more.
+func (q *Queries) ListLiveEpgEpisodes(ctx context.Context, arg ListLiveEpgEpisodesParams) ([]LiveProgramme, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveEpgEpisodes,
+		arg.SourceID,
+		arg.EpgChannelID,
+		arg.From,
+		arg.Until,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LiveProgramme{}
+	for rows.Next() {
+		var i LiveProgramme
+		if err := rows.Scan(
+			&i.SourceID,
+			&i.EpgChannelID,
+			&i.StartMs,
+			&i.StopMs,
+			&i.Title,
+			&i.Subtitle,
+			&i.Description,
+			&i.Season,
+			&i.Episode,
+			&i.EpisodeID,
+			&i.SeriesID,
+			&i.Categories,
+			&i.Year,
 		); err != nil {
 			return nil, err
 		}

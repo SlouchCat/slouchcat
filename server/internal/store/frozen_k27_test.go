@@ -16,6 +16,7 @@ var frozenCoverage = map[string]func(*testing.T, *DB){
 	"aufnahmen-2.sql":   frozenAufnahmen2CoversTheStage,
 	"aufnahmen-3a.sql":  frozenAufnahmen3aCoversTheStage,
 	"aufnahmen-3b1.sql": frozenAufnahmen3b1CoversTheStage,
+	"aufnahmen-3b2.sql": frozenAufnahmen3b2CoversTheStage,
 }
 
 func frozenAndroidCoversTheStage(t *testing.T, db *DB) {

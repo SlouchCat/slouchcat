@@ -1194,6 +1194,24 @@ type Recording struct {
 	UpdatedAt       int64
 }
 
+type RecordingRule struct {
+	ID            int64
+	PublicID      string
+	AccountID     int64
+	ProfileID     sql.NullInt64
+	SandboxOrigin int64
+	ChannelID     sql.NullInt64
+	ChannelName   string
+	EpgSourceID   sql.NullInt64
+	EpgChannelID  sql.NullString
+	Title         string
+	SeriesID      sql.NullString
+	SeriesKey     string
+	LimitReached  int64
+	CreatedAt     int64
+	UpdatedAt     int64
+}
+
 type SearchDoc struct {
 	ID     int64
 	Kind   string
@@ -1356,6 +1374,11 @@ type VisibleItem struct {
 type VisibleRecording struct {
 	ProfileID   int64
 	RecordingID int64
+}
+
+type VisibleRecordingRule struct {
+	ProfileID int64
+	RuleID    int64
 }
 
 type Watchlist struct {
