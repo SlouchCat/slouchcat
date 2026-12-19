@@ -97,7 +97,7 @@ func (s *Service) CreateRule(ctx context.Context, r *http.Request, session model
 	}
 	id, existing, err := s.storeRule(ctx, sc, recordingq.InsertRecordingRuleParams{PublicID: publicID, AccountID: sc.account,
 		ProfileID: sql.NullInt64{Int64: sc.profile, Valid: true}, SandboxOrigin: flag(s.sandbox),
-		ChannelID: sql.NullInt64{Int64: in.ChannelID, Valid: true}, ChannelName: ch.Name,
+		ChannelID: sql.NullInt64{Int64: in.ChannelID, Valid: true}, ChannelName: ch.Name, HomeOnly: flag(ch.OnlyHome),
 		EpgSourceID:  sql.NullInt64{Int64: p.EPGSourceID, Valid: p.EPGSourceID > 0},
 		EpgChannelID: sql.NullString{String: p.EPGChannelID, Valid: p.EPGChannelID != ""}, Title: p.Title,
 		SeriesID: sql.NullString{String: p.SeriesID, Valid: p.SeriesID != ""}, SeriesKey: seriesKey(p.SeriesID, p.Title),
@@ -213,8 +213,9 @@ func (s *Service) toRules(ctx context.Context, session model.Session, sc scope, 
 		rule := model.RecordingRule{ID: u.PublicID, ChannelName: u.ChannelName, Title: u.Title, CreatedAt: ms(u.CreatedAt),
 			CanEdit:    session.IsPrimary() || (u.ProfileID.Valid && u.ProfileID.Int64 == session.Profile.ID),
 			NotRunHere: (u.SandboxOrigin == 1) != s.sandbox, LimitReached: u.LimitReached == 1, Resting: resting(u, now)}
-		if _, ok := s.channel(u.ChannelID); ok {
+		if ch, ok := s.channel(u.ChannelID); ok {
 			rule.ChannelID = u.ChannelID.Int64
+			rule.ChannelMissing = !ch.Enabled // switched off: «Sender fehlt», the rule plans nothing
 		} else {
 			rule.ChannelMissing = true
 		}
@@ -336,8 +337,11 @@ func (s *Service) applyRules(ctx context.Context) {
 }
 
 // applyRule plans what the rule with the row id plans now (K32-T-32). The programmes are read
-// first; the checks of every programme and the inserts are one write transaction, so the limit of
-// 500 planned recordings and two applications at the same moment cannot plan an episode twice.
+// first; then one write transaction reads the rule and the right of its account again (a rule deleted
+// meanwhile plans nothing, and its id never comes back: AUTOINCREMENT), checks every programme and
+// inserts, so the limit of 500 planned recordings and two applications at the same moment cannot
+// plan an episode twice. A rule that plans nothing (it rests, its channel is gone or off, its account
+// has no TV right) loses the hint «Grenze erreicht», which no longer holds.
 func (s *Service) applyRule(ctx context.Context, id int64) error {
 	if s.live == nil {
 		return nil
@@ -349,37 +353,31 @@ func (s *Service) applyRule(ctx context.Context, id int64) error {
 	if err != nil {
 		return fmt.Errorf("recording: rule: %w", err)
 	}
+	// A rule of the other mode is never applied nor changed (K32-S-17, section 17.2).
+	if (u.SandboxOrigin == 1) != s.sandbox {
+		return nil
+	}
 	now := s.now().UTC().Truncate(time.Millisecond)
-	// A rule of the other mode is never applied (K32-S-17), one of sandbox mode rests after 48
-	// hours (K32-S-23), one whose channel is gone or off plans nothing (DVR-004).
-	if (u.SandboxOrigin == 1) != s.sandbox || resting(u, now) {
-		return nil
-	}
+	// A rule of sandbox mode rests after 48 hours (K32-S-23), one whose channel is gone or off plans
+	// nothing (DVR-004).
 	ch, ok := s.channel(u.ChannelID)
-	if !ok || !ch.Enabled {
-		return nil
-	}
-	right, err := recordingq.New(s.db.Read).GetRecordingAccountRight(ctx, u.AccountID)
-	if err != nil {
-		return fmt.Errorf("recording: account: %w", err)
-	}
-	if right != 1 {
-		return nil // the rules of an account without the TV right rest (section 9.4)
-	}
-	list, err := s.live.ChannelProgrammes(ctx, u.ChannelID.Int64, now, now.Add(ruleHorizon))
-	if err != nil {
-		return fmt.Errorf("recording: programmes: %w", err)
-	}
+	plans := ok && ch.Enabled && !resting(u, now)
 	var todo []live.ChannelProgramme
-	for _, p := range list {
-		if p.Title == "" || !p.Start.After(now) || !p.End.After(p.Start) || p.End.Add(Lag).Sub(p.Start.Add(-Lead)) > MaxWindow {
-			continue
+	if plans {
+		list, err := s.live.ChannelProgrammes(ctx, u.ChannelID.Int64, now, now.Add(ruleHorizon))
+		if err != nil {
+			return fmt.Errorf("recording: programmes: %w", err)
 		}
-		if inSeries(u.SeriesID.String, u.Title, p.SeriesID, p.Title) {
-			todo = append(todo, p)
+		for _, p := range list {
+			if p.Title == "" || !p.Start.After(now) || !p.End.After(p.Start) || p.End.Add(Lag).Sub(p.Start.Add(-Lead)) > MaxWindow {
+				continue
+			}
+			if inSeries(u.SeriesID.String, u.Title, p.SeriesID, p.Title) {
+				todo = append(todo, p)
+			}
 		}
+		slices.SortFunc(todo, func(a, b live.ChannelProgramme) int { return a.Start.Compare(b.Start) })
 	}
-	slices.SortFunc(todo, func(a, b live.ChannelProgramme) int { return a.Start.Compare(b.Start) })
 
 	tx, err := s.db.Write.BeginTx(ctx, nil)
 	if err != nil {
@@ -387,64 +385,28 @@ func (s *Service) applyRule(ctx context.Context, id int64) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	q := recordingq.New(tx)
-	rows, err := q.ListRuleEpisodes(ctx, recordingq.ListRuleEpisodesParams{AccountID: u.AccountID, SandboxOrigin: u.SandboxOrigin})
-	if err != nil {
-		return fmt.Errorf("recording: episodes: %w", err)
+	again, err := q.GetRecordingRule(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil // deleted since it was read
 	}
-	// The episodes the account has of the series (K32-T-35: on every channel) and those that are
-	// planned, wait or run.
-	var have []episode
-	for _, e := range rows {
-		if inSeries(u.SeriesID.String, u.Title, e.SeriesID.String, e.Title.String) {
-			have = append(have, episodeOf(e.EpisodeID.String, int(e.Season.Int64), int(e.Episode.Int64), e.Title.String, e.Subtitle.String))
-		}
+	if err != nil {
+		return fmt.Errorf("recording: rule: %w", err)
+	}
+	right, err := q.GetRecordingAccountRight(ctx, again.AccountID)
+	if err != nil {
+		return fmt.Errorf("recording: account: %w", err)
+	}
+	// The rules of an account without the TV right rest (section 9.4); a rule whose channel changed
+	// since it was read waits for the next application.
+	if right != 1 || again.ChannelID != u.ChannelID {
+		plans = false
 	}
 	planned, limited := 0, false
-	for _, p := range todo {
-		start := sql.NullInt64{Int64: p.Start.UnixMilli(), Valid: true}
-		n, err := q.FindRuleRecording(ctx, recordingq.FindRuleRecordingParams{RuleID: sql.NullInt64{Int64: u.ID, Valid: true}, ProgrammeStart: start})
-		if err != nil {
-			return fmt.Errorf("recording: rule recording: %w", err)
-		}
-		if n > 0 {
-			continue // this airing has its row: planned, kept or the marker «abgesagt»
-		}
-		_, err = q.FindProgrammeRecording(ctx, recordingq.FindProgrammeRecordingParams{AccountID: u.AccountID,
-			SandboxOrigin: u.SandboxOrigin, ChannelID: u.ChannelID, ProgrammeStart: start})
-		if err == nil {
-			continue // the account records this programme already
-		} else if !errors.Is(err, sql.ErrNoRows) {
-			return fmt.Errorf("recording: %w", err)
-		}
-		ep := episodeOf(p.EpisodeID, p.Season, p.Episode, p.Title, p.Subtitle)
-		if slices.ContainsFunc(have, func(h episode) bool { return sameEpisode(ep, h) }) {
-			continue
-		}
-		count, err := q.CountPlannedRecordings(ctx, u.AccountID)
-		if err != nil {
-			return fmt.Errorf("recording: planned: %w", err)
-		}
-		if count >= MaxPlanned {
-			limited = true // the next application plans what is left (section 7.6)
-			break
-		}
-		publicID, err := recstore.NewKey()
+	if plans {
+		planned, limited, err = s.planRule(ctx, q, u, ch, todo, now)
 		if err != nil {
 			return err
 		}
-		ins := recordingq.InsertRecordingParams{PublicID: publicID, AccountID: u.AccountID, ProfileID: u.ProfileID,
-			RuleID: sql.NullInt64{Int64: u.ID, Valid: true}, Kind: model.RecordingSeries, SandboxOrigin: u.SandboxOrigin,
-			ChannelID: u.ChannelID, ChannelName: ch.Name, ChannelNumber: sql.NullInt64{Int64: int64(ch.Number), Valid: ch.Number > 0},
-			HomeOnly: flag(ch.OnlyHome), AirStart: p.Start.UnixMilli(), AirEnd: p.End.UnixMilli(),
-			WindowStart: p.Start.Add(-Lead).UnixMilli(), WindowEnd: p.End.Add(Lag).UnixMilli(),
-			State: model.RecordingPlanned, Now: now.UnixMilli()}
-		copyProgramme(&ins, p)
-		ins.SeriesKey = sql.NullString{String: seriesKey(p.SeriesID, p.Title), Valid: true}
-		if _, err := q.InsertRecording(ctx, ins); err != nil {
-			return fmt.Errorf("recording: insert: %w", err)
-		}
-		have = append(have, ep) // a second airing of the same episode is not planned
-		planned++
 	}
 	if err := q.SetRecordingRuleLimit(ctx, recordingq.SetRecordingRuleLimitParams{LimitReached: flag(limited),
 		Now: now.UnixMilli(), ID: u.ID}); err != nil {
@@ -458,4 +420,70 @@ func (s *Service) applyRule(ctx context.Context, id int64) error {
 		s.signal()
 	}
 	return nil
+}
+
+// planRule inserts, inside the transaction of applyRule, a recording for every programme of the
+// rule that is not there yet. It returns how many it planned and whether it stopped at the limit of
+// 500 planned recordings.
+func (s *Service) planRule(ctx context.Context, q *recordingq.Queries, u recordingq.RecordingRule, ch live.RecordingChannel,
+	todo []live.ChannelProgramme, now time.Time) (int, bool, error) {
+	rows, err := q.ListRuleEpisodes(ctx, recordingq.ListRuleEpisodesParams{AccountID: u.AccountID, SandboxOrigin: u.SandboxOrigin})
+	if err != nil {
+		return 0, false, fmt.Errorf("recording: episodes: %w", err)
+	}
+	// The episodes the account has of the series (K32-T-35: on every channel) and those that are
+	// planned, wait or run.
+	var have []episode
+	for _, e := range rows {
+		if inSeries(u.SeriesID.String, u.Title, e.SeriesID.String, e.Title.String) {
+			have = append(have, episodeOf(e.EpisodeID.String, int(e.Season.Int64), int(e.Episode.Int64), e.Title.String, e.Subtitle.String))
+		}
+	}
+	planned := 0
+	for _, p := range todo {
+		start := sql.NullInt64{Int64: p.Start.UnixMilli(), Valid: true}
+		n, err := q.FindRuleRecording(ctx, recordingq.FindRuleRecordingParams{RuleID: sql.NullInt64{Int64: u.ID, Valid: true}, ProgrammeStart: start})
+		if err != nil {
+			return 0, false, fmt.Errorf("recording: rule recording: %w", err)
+		}
+		if n > 0 {
+			continue // this airing has its row: planned, kept or the marker «abgesagt»
+		}
+		_, err = q.FindProgrammeRecording(ctx, recordingq.FindProgrammeRecordingParams{AccountID: u.AccountID,
+			SandboxOrigin: u.SandboxOrigin, ChannelID: u.ChannelID, ProgrammeStart: start})
+		if err == nil {
+			continue // the account records this programme already
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return 0, false, fmt.Errorf("recording: %w", err)
+		}
+		ep := episodeOf(p.EpisodeID, p.Season, p.Episode, p.Title, p.Subtitle)
+		if slices.ContainsFunc(have, func(h episode) bool { return sameEpisode(ep, h) }) {
+			continue
+		}
+		count, err := q.CountPlannedRecordings(ctx, u.AccountID)
+		if err != nil {
+			return 0, false, fmt.Errorf("recording: planned: %w", err)
+		}
+		if count >= MaxPlanned {
+			return planned, true, nil // the next application plans what is left (section 7.6)
+		}
+		publicID, err := recstore.NewKey()
+		if err != nil {
+			return 0, false, err
+		}
+		ins := recordingq.InsertRecordingParams{PublicID: publicID, AccountID: u.AccountID, ProfileID: u.ProfileID,
+			RuleID: sql.NullInt64{Int64: u.ID, Valid: true}, Kind: model.RecordingSeries, SandboxOrigin: u.SandboxOrigin,
+			ChannelID: u.ChannelID, ChannelName: ch.Name, ChannelNumber: sql.NullInt64{Int64: int64(ch.Number), Valid: ch.Number > 0},
+			HomeOnly: flag(ch.OnlyHome), AirStart: p.Start.UnixMilli(), AirEnd: p.End.UnixMilli(),
+			WindowStart: p.Start.Add(-Lead).UnixMilli(), WindowEnd: p.End.Add(Lag).UnixMilli(),
+			State: model.RecordingPlanned, Now: now.UnixMilli()}
+		copyProgramme(&ins, p)
+		ins.SeriesKey = sql.NullString{String: seriesKey(p.SeriesID, p.Title), Valid: true}
+		if _, err := q.InsertRecording(ctx, ins); err != nil {
+			return 0, false, fmt.Errorf("recording: insert: %w", err)
+		}
+		have = append(have, ep) // a second airing of the same episode is not planned
+		planned++
+	}
+	return planned, false, nil
 }

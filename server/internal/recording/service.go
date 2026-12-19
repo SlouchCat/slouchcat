@@ -86,6 +86,8 @@ type Service struct {
 	closing  bool
 	// unhint ends the hint «Platz verfügbar» of the TV service (StartRecording).
 	unhint func()
+	// dropped is when the expired markers were last removed (dropMarkers).
+	dropped time.Time
 }
 
 // Option configures a Service.

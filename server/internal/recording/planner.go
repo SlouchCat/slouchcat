@@ -218,7 +218,6 @@ func (s *Service) loop(ctx context.Context, done chan<- struct{}) {
 func (s *Service) round(ctx context.Context) time.Duration {
 	s.begin.Lock()
 	defer s.begin.Unlock()
-	s.dropMarkers(ctx)
 	rows, err := recordingq.New(s.db.Read).ListActiveRecordings(ctx)
 	if err != nil {
 		if ctx.Err() == nil {

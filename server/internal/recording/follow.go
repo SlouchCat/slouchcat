@@ -271,9 +271,22 @@ func (s *Service) applyFollow(ctx context.Context, targets map[int64]*target) (b
 	return changed, nil
 }
 
-// dropMarkers removes the markers «abgesagt» whose window is over (section 7.1).
+// markersEvery is how often at most the markers whose window is over are removed.
+const markersEvery = time.Minute
+
+// dropMarkers removes the markers «abgesagt» whose window is over (section 7.1). It runs after the
+// hook of the programme data, at most once a minute: an expired marker blocks nothing, since its
+// airing is over, so it need not go in every round of the planner.
 func (s *Service) dropMarkers(ctx context.Context) {
-	if _, err := recordingq.New(s.db.Write).DeleteExpiredMarkers(ctx, s.now().UnixMilli()); err != nil && ctx.Err() == nil {
+	now := s.now()
+	s.pmu.Lock()
+	if !s.dropped.IsZero() && now.Sub(s.dropped) < markersEvery {
+		s.pmu.Unlock()
+		return
+	}
+	s.dropped = now
+	s.pmu.Unlock()
+	if _, err := recordingq.New(s.db.Write).DeleteExpiredMarkers(ctx, now.UnixMilli()); err != nil && ctx.Err() == nil {
 		s.log.WarnContext(ctx, "markers not removed", "err", err)
 	}
 }
