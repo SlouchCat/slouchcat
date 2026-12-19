@@ -94,15 +94,22 @@ type Service struct {
 	// seriesSecret is the key of outKey (WithSeriesSecret).
 	seriesSecret []byte
 
-	// The delete list (delete.go). smu serialises its passes; sweeping, sweepAgain, sweepClosed
-	// (Stop: no new pass) and lastState (the state of the folder seen last, observeState) are
-	// guarded by pmu; sweeps counts the passes in the background.
+	// The delete list (delete.go). smu serialises its passes and the comparison; sweeping,
+	// sweepAgain, sweepClosed (Stop: no new pass and no further entry) and lastState (the state of
+	// the folder seen last, observeState) are guarded by pmu; sweeps counts the passes in the
+	// background. sweepCtx ends with Stop (sweepCancel), before Stop waits for anything.
 	smu         sync.Mutex
 	sweeping    bool
 	sweepAgain  bool
 	sweepClosed bool
 	sweeps      sync.WaitGroup
+	sweepCtx    context.Context
+	sweepCancel context.CancelFunc
 	lastState   recstore.State
+	// stopBy is the one deadline of Stop, set by its first call (guarded by pmu).
+	stopBy time.Time
+	// sweepEntryHook, when set (tests), runs before every entry of a pass of the delete list.
+	sweepEntryHook func()
 
 	// notifier sends the messages of section 15 (WithNotifier); nil sends nothing.
 	notifier Notifier
@@ -152,6 +159,7 @@ func WithSpace(space func(recstore.Folder, recstore.Env) (free, total int64, err
 func New(db *store.DB, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, log: log, now: time.Now, space: recstore.Space, wake: make(chan struct{}, 1),
 		begin: make(chan struct{}, 1), runs: map[int64]*activeRun{}}
+	s.sweepCtx, s.sweepCancel = context.WithCancel(context.Background())
 	for _, o := range opts {
 		o(s)
 	}

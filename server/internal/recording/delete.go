@@ -162,13 +162,13 @@ func (s *Service) kickSweep() {
 			}
 		}()
 		for {
-			ctx, cancel := context.WithTimeout(context.Background(), sweepWait)
-			if err := s.SweepDeletions(ctx); err != nil {
+			ctx, cancel := context.WithTimeout(s.sweepCtx, sweepWait)
+			if err := s.SweepDeletions(ctx); err != nil && ctx.Err() == nil {
 				s.log.Warn("recording delete list not worked off", "err", err)
 			}
 			cancel()
 			s.pmu.Lock()
-			if !s.sweepAgain {
+			if !s.sweepAgain || s.sweepClosed {
 				s.sweeping = false
 				s.pmu.Unlock()
 				return
@@ -179,19 +179,28 @@ func (s *Service) kickSweep() {
 	}()
 }
 
-// waitSweeps waits up to limit for a pass of the delete list under way (Stop); what it leaves is
+// waitSweeps waits until stopBy for a pass of the delete list under way (Stop); what it leaves is
 // done at the next start.
-func (s *Service) waitSweeps(limit time.Duration) {
+func (s *Service) waitSweeps(stopBy time.Time) {
 	ended := make(chan struct{})
 	go func() {
 		s.sweeps.Wait()
 		close(ended)
 	}()
+	limit := time.NewTimer(time.Until(stopBy))
+	defer limit.Stop()
 	select {
 	case <-ended:
-	case <-time.After(limit):
+	case <-limit.C:
 		s.log.Warn("recording delete list: the pass did not end in time")
 	}
+}
+
+// sweepStopped reports that Stop has closed the delete list.
+func (s *Service) sweepStopped() bool {
+	s.pmu.Lock()
+	defer s.pmu.Unlock()
+	return s.sweepClosed
 }
 
 // SweepDeletions works off the entries of the delete list of the running mode in the store set now
@@ -201,8 +210,15 @@ func (s *Service) waitSweeps(limit time.Duration) {
 // disk) stays for the next pass; entries of another store or of the other mode are never touched.
 // What stays in a folder that the server did not create counts among the unknown files.
 func (s *Service) SweepDeletions(ctx context.Context) error {
+	// The pass also ends with Stop (W-2), also when the job runs it.
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	defer context.AfterFunc(s.sweepCtx, cancel)()
 	s.smu.Lock()
 	defer s.smu.Unlock()
+	if s.sweepStopped() {
+		return nil
+	}
 	st, err := s.settings(ctx)
 	if err != nil || !st.folder.IsSet() || st.store == "" {
 		return err
@@ -219,7 +235,16 @@ func (s *Service) SweepDeletions(ctx context.Context) error {
 	sw := recstore.NewSweeper(st.folder, env)
 	var errs []error
 	for _, e := range list {
+		if s.sweepStopped() {
+			return nil
+		}
 		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if s.sweepEntryHook != nil {
+			s.sweepEntryHook()
+		}
+		if s.sweepStopped() || ctx.Err() != nil {
 			return ctx.Err()
 		}
 		if err := s.sweep(ctx, q, sw, e); err != nil {

@@ -139,10 +139,18 @@ func (s *Service) Start(engine Engine) {
 // stop that waits for its run) and the ends of the runs share that time.
 func (s *Service) Stop() {
 	s.pmu.Lock()
+	if s.stopBy.IsZero() {
+		s.stopBy = time.Now().Add(shutdownWait)
+	}
+	stopBy := s.stopBy
+	// The delete list first: no new pass, no further entry, its context ends (W-2).
 	s.sweepClosed = true
+	s.sweepCancel()
 	if s.engine == nil || s.closing {
+		// A second call (main stops on shutdown and when it returns) waits only for the rest of
+		// the one deadline (W-1).
 		s.pmu.Unlock()
-		s.waitSweeps(shutdownWait)
+		s.waitSweeps(stopBy)
 		return
 	}
 	s.closing = true
@@ -151,7 +159,7 @@ func (s *Service) Stop() {
 	if unhint != nil {
 		defer unhint()
 	}
-	deadline := time.NewTimer(shutdownWait)
+	deadline := time.NewTimer(time.Until(stopBy))
 	defer deadline.Stop()
 	wait := func(c <-chan struct{}) bool {
 		select {
@@ -185,18 +193,11 @@ func (s *Service) Stop() {
 		}()
 		ok = wait(ended)
 	}
-	if ok {
-		// A pass of the delete list under way, within the same deadline (H-4).
-		ended := make(chan struct{})
-		go func() {
-			s.sweeps.Wait()
-			close(ended)
-		}()
-		ok = wait(ended)
-	}
 	if !ok {
 		s.log.Warn("recording planner: the stop did not end in time")
 	}
+	// A pass of the delete list under way: its context has ended; within the same deadline (H-4).
+	s.waitSweeps(stopBy)
 }
 
 // lockBegin takes s.begin; unlockBegin gives it back.

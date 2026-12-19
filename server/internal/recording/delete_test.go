@@ -3,7 +3,9 @@ package recording
 import (
 	"bytes"
 	"errors"
+	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
@@ -139,7 +141,13 @@ func TestDeleteRecordingAfterStopLeavesTheListForTheNextStart(t *testing.T) {
 	if gone(t, dir) || !e.row(id).found || e.count(`SELECT count(*) FROM recording_deletions`) != 1 {
 		t.Errorf("after a delete past Stop: folder gone %v, row %+v", gone(t, dir), e.row(id))
 	}
-	if err := e.svc.SweepDeletions(e.ctx); err != nil {
+	// A stopped service works off nothing any more (W-2); the next start does.
+	if err := e.svc.SweepDeletions(e.ctx); err != nil || gone(t, dir) {
+		t.Errorf("a pass after Stop: %v, folder gone %v", err, gone(t, dir))
+	}
+	next := New(e.db, slog.New(slog.NewTextHandler(io.Discard, nil)),
+		WithBrowseRoots([]model.BrowseRoot{{ID: "c0", Path: e.media, Source: model.BrowseRootConfigured}}))
+	if err := next.SweepDeletions(e.ctx); err != nil {
 		t.Fatal(err)
 	}
 	if !gone(t, dir) || e.row(id).found || e.count(`SELECT count(*) FROM recording_deletions`) != 0 {
