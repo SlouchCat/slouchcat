@@ -899,6 +899,137 @@ Commits auf `claude/aufnahmen` nach `d7da394e9`:
 - **Neue Arten in den Apps:** Die Apps zeigen die Einträge `recording_failed` und `recording_incomplete`
   über ihren Rückfall als «Wunsch fehlgeschlagen», bis eine App-Version die neuen Arten kennt.
 
+### Bau: Paket 5a (Metadaten, Bilder, Altersfreigabe, Korrektur)
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
+Paket 5a gleicht Aufnahmen mit den Metadatendiensten ab, holt ihre Bilder, setzt ihre Altersfreigabe und
+erlaubt die Korrektur von Hand (Konzept 32, Abschnitte 9.3 und 10, K32-T-41 bis K32-T-44). Commits
+`629026684` (Rest L-1: zwei Kommentare in `live/ring.go`), `93e62556f` (Dienst), `36c2f4c68` (Vertrag).
+
+- **Migration 00114** (`server/migrations/00114_recording_meta.sql`):
+  - `recording_meta` je Aufnahme: Art der Zuordnung (`none`, `auto`, `manual`, `manual_none`), Film oder
+    Serie, Kennungen (TMDB, TVDB, IMDb), Originaltitel, Jahr, Texte je Sprache, Genres, Besetzung, Freigaben
+    je Land, Staffel, Folge, Folgentexte, letzter Versuch.
+  - `recording_images`: Poster, Hintergrund und Folgenbild als TMDB-Pfad.
+  - Die Altersfreigabe bleibt in `recordings.age_rating`. Damit trägt die Sicht `visible_recordings` sie an
+    jede Stelle: Listen, Einzelheiten, Gruppen, Zählungen, Kennzeichen im Programmführer, Meldungen, Bild.
+- **`metadata` liefert, schreibt nichts** (`server/internal/metadata/recording_titles.go`):
+  - `SearchRecordingTitles` sucht in der ersten Textsprache des Servers, `RecordingTitle` liest Film oder
+    Serie in allen Textsprachen, `RecordingSeason` die Folgen einer Staffel, `RecordingAge` rechnet Freigaben
+    nach ADR 0034 um. Antworten bleiben 10 Minuten im Speicher.
+  - Keine Zeile in `items`, `external_titles` oder einer anderen Tabelle der Bibliothek. Nur TMDB, über den
+    vorhandenen Schlüssel, Begrenzer und Schutz; IMDb-Kennungen nur aus TMDB.
+  - `OpenRecordingImage` holt ein Bild beim ersten Abruf über den geschützten Bildabruf und skaliert es wie
+    bei den Wunschtiteln nach `<cache>/recordings/<Hash des Pfads>/`. Gleiche Bilder liegen einmal.
+    `PruneRecordingImages` entfernt Ordner, die keine Aufnahme mehr nennt (täglicher Job
+    `recording.maintain`).
+  - `OnRatingCountryChanged`: Nach einem neuen Freigabeland rechnet `recording` die Freigaben aus den
+    gespeicherten Freigaben neu, ohne Anfrage.
+  - Neue Stellen in `sandboxguard/sites.txt`: `OpenRecordingImage` und `PruneRecordingImages` als `inside`,
+    `fetchRecordingImage` als Helfer. Abrufe sind GET.
+- **Job `recording.match`** (`server/internal/recording/match.go`), allgemeiner Pool, Priorität 3:
+  - eingereiht beim Bestellen einer Sendung und nach jeder Serienregel, die plant, am Ende einer Aufnahme und
+    täglich (5 Minuten nach dem Start, dann alle 24 h);
+  - fällig ist eine Aufnahme ohne Treffer: nie versucht, seit ihrem Ende nicht versucht, oder vor einem Tag
+    versucht und höchstens sieben Tage nach ihrem Ende;
+  - nie: Aufnahmen ohne Sendung (Sofortaufnahme mit Dauer), «wird gelöscht», Merker «abgesagt», Aufnahmen der
+    anderen Herkunft;
+  - eine Anfrage je Suchschlüssel (Art, gefalteter Titel) und je Titel und Staffel pro Lauf, mit Pause
+    zwischen zwei Anfragen; ohne Schlüssel oder mit abgewiesenem Schlüssel fragt der Rest des Laufs nichts;
+  - ein Fehlschlag oder kein Treffer ändert keinen Zustand und schreibt nichts in den Verlauf;
+  - Planer, Schreiber und Nachziehen rufen ihn nie (`TestMatchNeverInThePlanner`).
+- **Eindeutigkeit** (K32-T-42):
+  - Serie, wenn die Sendung Staffel und Folge, einen Folgentitel, eine Kategorie mit «Serie» oder eine
+    Serienregel hat; sonst Film.
+  - Eindeutig ist genau ein Kandidat mit gleichem Titel oder Originaltitel (gefaltet wie 7.7), bei Filmen
+    mit bekanntem Jahr dazu Jahr ±1.
+  - Folge über Staffel und Nummer, sonst über genau einen gleichen Folgentitel in allen Staffeln. Ohne
+    eindeutige Folge bleibt die Serie zugeordnet.
+  - `manual` und `manual_none` überschreibt kein Lauf; `auto` ersetzt nur ein anderer eindeutiger Treffer.
+- **Speichern** (10.3): eine Transaktion je Aufnahme, Bilder ersetzt, Altersfreigabe gesetzt (ohne
+  Freigabe: unbekannt). Ein Treffer als Serie gibt einer Aufnahme ohne Gruppe die Gruppe aus ihren
+  Programmdaten (K32-T-55). Staffel und Folge eines Treffers gehen als Folgenschlüssel in den Vergleich der
+  Serienregeln ein (7.7).
+- **Signal für 5b:** `OnAgeRatingChanged(fn)` hört jede Aufnahme, deren Freigabe sich durch Abgleich,
+  Korrektur oder neues Freigabeland geändert hat, nach dem Speichern. In `main.go` noch nicht verdrahtet;
+  das macht 5b mit der Wiedergabe.
+- **Korrektur** (`server/internal/recording/correct.go`, K32-T-44):
+  - Prüfreihe 9.6: Recht und Ort, Sichtbarkeit (404), Recht zu ändern (403 `recording_not_yours`).
+  - Suche 2 bis 100 Zeichen, Jahr und Art freiwillig; 30 Suchen je Minute je Konto.
+  - Ein Profil mit Altersgrenze sieht nur Treffer mit bekannter Freigabe innerhalb der Grenze und kann keinen
+    anderen setzen; die Antwort ist dieselbe wie für einen unbekannten Titel (422 `tmdbId`).
+  - Setzen gilt nur für diese eine Aufnahme; Entfernen setzt `manual_none`, die Freigabe ist wieder
+    unbekannt. Aufnahmen der anderen Herkunft: 409 `sandbox`.
+- **Bildroute** `getLiveRecordingImage`: Sichtbarkeit wie `getLiveRecording`, eine Cookie-Anfrage einer
+  fremden Seite bekommt 404 (K32-S-21), nur die Arten, die die Aufnahme hat; Grössen wie bei den
+  Wunschtiteln, WebP nach `Accept`.
+- **Vertrag 1.60.0** (`36c2f4c68`): `searchLiveRecordingMatch`, `setLiveRecordingMatch`,
+  `clearLiveRecordingMatch`, `getLiveRecordingImage` (alle `scoped`, `x-clients: [app, tv]`) und das
+  freiwillige Feld `LiveRecording.metadata`.
+- **Texte:** Jobname, Beschreibung und Auslöser von `recording.match` in `de` und `en` (keine ss-Wörter).
+- **Eingefrorener Stand** `testdata/db/aufnahmen-5a.sql` mit `frozenAufnahmen5aCoversTheStage`.
+
+**Tests:**
+- `metadata`: `recording_titles_test.go` gegen den falschen TMDB-Server: Suche einmal je Schlüssel, Film,
+  Serie, Staffel, unbekannte Titel, ohne Schlüssel keine Anfrage, Bilder (Skalierung, ein Abruf je Pfad,
+  keine fremde Adresse, Aufräumen), Haken des Freigabelandes, keine Zeile in den Tabellen der Bibliothek.
+- `recording`: `match_test.go` mit einem falschen `metadata`: Eindeutigkeit (Film mit und ohne Jahr, Jahr
+  ±1 und weit weg, zwei Kandidaten, keiner, Originaltitel, Folge über Nummer und über Titel, Titel doppelt,
+  Kategorie, ohne Sendung, «wird gelöscht», andere Herkunft), Zustand und Verlauf unverändert, Bibliothek
+  unverändert, eine Anfrage je Suchschlüssel, Zeitplan bis sieben Tage, Ausfall des Dienstes, Hand bleibt,
+  Einreihen, Altersregel überall samt Bild, Meldung und neuem Freigabeland, Korrektur nach Rechten, Grenze
+  und Begrenzer, Bildroute, Folgenschlüssel in der Serienregel (mit Gegenprobe).
+- `api`: `TestRecordingMatchViewers` und die Einträge in `TestContractCoversEveryOperation`.
+- Ergänzt, nichts geändert:
+  - `TestRecordingQueriesCarryTheRules`: vier Abfragen ohne Profil (`ListDueRecordingMatches`,
+    `SetRecordingAgeRating`, `SetRecordingSeriesKey`, `GetRecordingMatchKey`);
+  - `checkContract` (`TestContractOpenAPI`): Bildpfade unter `/live/recordings/{recordingId}/` sind erlaubt,
+    wie die der Wunschtitel;
+  - `newRecordingEnv` gibt dem Dienst einen falschen `metadata`.
+
+**Belege** (im Käfig, nacheinander, auf `36c2f4c68`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `./internal/recording/...`, `./internal/metadata/...`, `./internal/api/...`,
+  `./internal/store/...`, `./internal/sandboxguard/...`, `./internal/notify/...`, `./internal/jobs/...` und
+  `./cmd/...`: 15 Pakete «ok» (`recording` 83,2 s, `metadata` 21,9 s, `api` 56,0 s, `store` 175,7 s).
+- `go test -count=1 -race ./internal/recording/...` grün (231,4 s).
+- `task server:check:fast` grün.
+- `go tool golangci-lint run` für `recording`, `metadata`, `api`, `model`, `jobs`, `store`, `sandboxguard`
+  und `cmd/slouchcat`: «0 issues.».
+- `NODE_OPTIONS=--max-old-space-size=4096 task web:check:fast` grün; die drei neuen Texte fehlen in den 20
+  übrigen Sprachen (nur `de` und `en` verlangt).
+
+**Bekannte Grenzen:**
+
+- **Nur TMDB:** TVDB und fanart.tv werden für Aufnahmen nicht gefragt; die TVDB-Kennung einer Serie stammt
+  aus TMDB. Bilder kommen nur von TMDB.
+- **Sprache der Suche:** Die automatische Suche fragt in der ersten Textsprache des Servers. Eine Sendung in
+  einer anderen Sprache findet nur über ihren Originaltitel einen Treffer.
+- **Ein automatischer Treffer wird nicht neu versucht:** Fällig sind nur Aufnahmen ohne Treffer. Die Regel
+  «auto nur durch einen anderen eindeutigen» greift, wenn ein Lauf einen Treffer speichert; einen
+  falschen automatischen Treffer korrigiert die Hand.
+- **Gruppe in der Bibliothek:** Titel, Bild und Freigabe eines Gruppeneintrags stammen von der jüngsten
+  sichtbaren Folge, auch wenn erst eine ältere einen Treffer hat (K32-T-55). Eine eigene Abfrage dafür hätte
+  die Zahl der Zuschauerabfragen im Wächter erhöht.
+- **Folgenschlüssel nur in Serienregeln:** Staffel und Folge eines Treffers zählen beim Planen der Regeln,
+  nicht beim Nachziehen einer verschobenen Sendung (7.4), das weiter nur die Programmdaten vergleicht.
+- **Serie erkannt aus Programmdaten:** Ohne Staffel, Folge, Folgentitel, Serienkategorie oder Regel gilt eine
+  Sendung als Film; eine Serie ohne diese Angaben findet keinen Treffer.
+- **Speicher im Arbeitsspeicher:** Suche, Titel und Staffeln bleiben 10 Minuten im Speicher, ein Neustart
+  leert ihn. Die Bilder der Aufnahmen zählen nicht zur Obergrenze des Bildspeichers der Wunschtitel.
+- **Bildroute ohne Begrenzer:** Wie das Senderlogo hat sie keinen eigenen Begrenzer; geholt wird nur ein
+  Pfad, den die Aufnahme nennt.
+- **Neues Freigabeland:** Das Neurechnen läuft im Speichern der Einstellungen, in Seiten zu 500 Aufnahmen.
+- **Nicht gebaut** (spätere Pakete): Wiedergabe und gespielte Zeit (5b, 5c), Statistik (8), Oberflächen (6,
+  7).
+
+**Offen für Marco:**
+
+- **Signal für 5b:** `OnAgeRatingChanged` ist da, hört aber noch nichts; laufende Wiedergaben gibt es erst
+  mit 5b.
+- **TVDB und fanart.tv:** ob Aufnahmen später auch dort nach Bildern fragen sollen (Konzept 10.4 nennt «den
+  vorhandenen Bildabruf»; gebaut ist der von TMDB).
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
