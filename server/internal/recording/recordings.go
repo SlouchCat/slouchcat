@@ -438,6 +438,7 @@ func (s *Service) toRecording(session model.Session, row recordingq.Recording) m
 		Start: ms(row.AirStart), End: ms(row.AirEnd), WindowStart: ms(row.WindowStart), WindowEnd: ms(row.WindowEnd),
 		SizeBytes: row.Bytes, MissingMs: row.MissingMs, Seams: int(row.Seams),
 		NotRunHere: s.foreign(row), CanEdit: canEdit(session, row), ProgrammeLost: row.ProgrammeLost == 1,
+		FileMissing: row.FileMissing == 1,
 	}
 	if row.SeriesKey.Valid {
 		rec.SeriesKey = s.outKey(row.AccountID, row.SeriesKey.String)

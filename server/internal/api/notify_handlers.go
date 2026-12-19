@@ -71,6 +71,7 @@ func (s *server) ListNotifications(ctx context.Context, req gen.ListNotification
 			parent := toItemRef(session.Profile.ID, *n.Parent)
 			g.Parent = &parent
 		}
+		g.RecordingId = optString(n.RecordingID)
 		out.Notifications = append(out.Notifications, g)
 	}
 	return gen.ListNotifications200JSONResponse(out), nil

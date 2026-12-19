@@ -1133,6 +1133,10 @@ var profileRegistry = map[string]profileCall{
 		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 	"stopLiveRecording": {contract: "POST /live/recordings/{recordingId}/stop", path: "/live/recordings/01KD0000000000000000000009/stop",
 		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	// Contract 1.60.0 (concept 32 package 4c): every recording is unknown (404 not_found).
+	// TestRecordingDeleteViewers deletes recordings.
+	"deleteLiveRecording": {contract: "DELETE /live/recordings/{recordingId}", path: "/live/recordings/01KD0000000000000000000009",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 	// Contract 1.60.0 (concept 32 package 3b part 2): the series rules follow the right like the
 	// recordings. The fixture has no rule: the list is empty (200) where account and profile have the
 	// right, 404 everywhere else; with an empty catalog every channel is unknown and every rule too

@@ -6950,7 +6950,17 @@ export interface paths {
         get: operations["getLiveRecording"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a recording and its files (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 4c, sections 6.6 and 9.2). The recording leaves every
+         *     view and the quota at once; its files follow in the background, only from a recording folder
+         *     that carries the marker of this server and this mode. A file the server does not know stays.
+         *     Only the profile that ordered the recording and the primary profile of the account may do
+         *     this; the check comes after every check of the visibility. A planned, waiting or running
+         *     recording is cancelled or ended first (`stopLiveRecording`). Nothing is ever deleted by
+         *     itself.
+         */
+        delete: operations["deleteLiveRecording"];
         options?: never;
         head?: never;
         patch?: never;
@@ -12241,12 +12251,15 @@ export interface components {
          *     `wish_available` names the film or series in `item`, `wish_season_available` the season;
          *     `wish_approved`, `wish_declined` and `wish_failed` have `item` only while the library has the
          *     title and the profile sees it; every wish entry carries `wish`.
+         *     Since contract 1.60.0 (concept 32 package 4c, section 15): `recording_failed` and
+         *     `recording_incomplete` carry `recordingId` and no title; the entry is there only while the
+         *     profile may see the recording.
          */
         Notification: {
             /** Format: int64 */
             id: number;
             /** @enum {string} */
-            kind: "new_episode" | "wish_available" | "wish_season_available" | "wish_approved" | "wish_declined" | "wish_failed";
+            kind: "new_episode" | "wish_available" | "wish_season_available" | "wish_approved" | "wish_declined" | "wish_failed" | "recording_failed" | "recording_incomplete";
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -12256,6 +12269,8 @@ export interface components {
             wish?: components["schemas"]["NotificationWish"];
             /** @description The series or podcast on the watchlist, when still visible. */
             parent?: components["schemas"]["ItemRef"];
+            /** @description The recording of a `recording_failed` or `recording_incomplete` entry (`getLiveRecording`). */
+            recordingId?: string;
         };
         NotificationPage: {
             notifications: components["schemas"]["Notification"][];
@@ -14747,9 +14762,12 @@ export interface components {
          *     played (per profile, on by default), `wish_status` Seerr approved or declined a wish or it
          *     failed (per profile, off by default), `wish_review` a wish waits for an approval in Seerr
          *     (administrators only, like `errors`; `event_not_allowed` for others).
+         *     Since contract 1.60.0 (concept 32 package 4c, section 15): `recording_failed` a recording of
+         *     the account failed, `recording_incomplete` one ended incomplete (per account, off by default;
+         *     the message names no title).
          * @enum {string}
          */
-        EventType: "new_content" | "errors" | "invitations" | "announcements" | "wish_available" | "wish_status" | "wish_review";
+        EventType: "new_content" | "errors" | "invitations" | "announcements" | "wish_available" | "wish_status" | "wish_review" | "recording_failed" | "recording_incomplete";
         ChannelSettings: {
             /** @description email, push and telegram, in this order. */
             channels: components["schemas"]["ChannelSetting"][];
@@ -16950,6 +16968,17 @@ export interface components {
              * @description What the recordings of all accounts use in the store set now.
              */
             usedBytes: number;
+            /**
+             * @description Since package 4c (section 6.6): entries in the recording folder the database does not know,
+             *     from the last comparison; a folder counts once. Nothing of them is ever deleted. 0 before
+             *     the first comparison.
+             */
+            unknownFiles?: number;
+            /**
+             * Format: int64
+             * @description Since package 4c, the size of the unknown entries in bytes.
+             */
+            unknownBytes?: number;
         };
         /**
          * @description Since contract 1.60.0. The recording folder as it is stored: a root of `SLOUCHCAT_BROWSE_ROOTS`
@@ -17155,8 +17184,17 @@ export interface components {
              *     17.2): this server never begins or resumes it.
              */
             notRunHere: boolean;
-            /** @description The profile may cancel or stop the recording (`stopLiveRecording`). */
+            /**
+             * @description The profile may cancel or stop the recording (`stopLiveRecording`) and, since package 4c,
+             *     delete it (`deleteLiveRecording`).
+             */
             canEdit: boolean;
+            /**
+             * @description Since package 4c (section 6.6): the recording folder no longer holds the file of the
+             *     recording (deleted by hand, folder not mounted). It cannot be played and does not count
+             *     towards the quota; the recording can be deleted. The flag goes when the file is back.
+             */
+            fileMissing?: boolean;
             /**
              * @description Since package 3b part 2 (section 7.4): the programme data no longer show the programme for
              *     sure («Sendung in den Programmdaten nicht mehr gefunden»); the recording keeps its times.
@@ -31267,6 +31305,51 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["LiveRecordingNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    deleteLiveRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted; the files follow in the background. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile neither ordered the recording nor is the primary profile (`recording_not_yours`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveRecordingNotFound"];
+            /**
+             * @description The recording is planned, waits or runs (`recording_active`): cancel or stop it first; or
+             *     it was ordered in the other mode (`sandbox`, section 17.2): this server never deletes it.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             426: components["responses"]["AppTooOld"];
         };
     };

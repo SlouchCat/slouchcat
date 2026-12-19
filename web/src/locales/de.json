@@ -9144,6 +9144,8 @@
         "wish_available": "Wünsche: verfügbar",
         "wish_status": "Wünsche: freigegeben, abgelehnt, fehlgeschlagen",
         "wish_review": "Wünsche: Freigabe nötig",
+        "recording_failed": "Aufnahmen: fehlgeschlagen",
+        "recording_incomplete": "Aufnahmen: unvollständig",
         "help": "Wofür eine Nachricht kommt.",
         "helpAdmin": "Wofür eine Nachricht kommt. «Fehler» und «Wünsche: Freigabe nötig» gibt es nur für Administratoren."
       },

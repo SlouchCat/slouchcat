@@ -42,6 +42,9 @@ func (e serviceProblem) VisitGetLiveRecordingResponse(w http.ResponseWriter) err
 func (e serviceProblem) VisitStopLiveRecordingResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
+func (e serviceProblem) VisitDeleteLiveRecordingResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
 func (e serviceProblem) VisitGetLiveRecordingStorageResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
@@ -138,8 +141,8 @@ func (s *server) SetLiveRecordingQuota(ctx context.Context, req gen.SetLiveRecor
 
 func toLiveRecordingSettings(st model.RecordingSettings) gen.LiveRecordingSettings {
 	out := gen.LiveRecordingSettings{State: gen.LiveRecordingFolderState(st.State), QuotaDefaultGb: st.QuotaDefaultGb,
-		UsedBytes: st.UsedBytes,
-		Checks:    make([]gen.LiveRecordingFolderCheck, 0, len(st.Checks)), Warnings: make([]gen.LiveRecordingFolderWarning, 0, len(st.Warnings))}
+		UsedBytes: st.UsedBytes, UnknownFiles: &st.UnknownFiles, UnknownBytes: &st.UnknownBytes,
+		Checks: make([]gen.LiveRecordingFolderCheck, 0, len(st.Checks)), Warnings: make([]gen.LiveRecordingFolderWarning, 0, len(st.Warnings))}
 	if f := st.Folder; f != nil {
 		out.Folder = &gen.LiveRecordingFolder{RootPath: f.RootPath, Rel: f.Rel, Path: f.Path}
 		if f.RootID != "" {
@@ -269,6 +272,20 @@ func (s *server) StopLiveRecording(ctx context.Context, req gen.StopLiveRecordin
 	return gen.StopLiveRecording204Response{}, nil
 }
 
+func (s *server) DeleteLiveRecording(ctx context.Context, req gen.DeleteLiveRecordingRequestObject) (gen.DeleteLiveRecordingResponseObject, error) {
+	session, found := sessionFrom(ctx)
+	if !found {
+		return nil, errNoSession
+	}
+	if s.opts.Recording == nil {
+		return s.problem(ctx, model.ErrNotFound), nil
+	}
+	if err := s.opts.Recording.DeleteRecording(ctx, requestFrom(ctx), session, req.RecordingId); err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.DeleteLiveRecording204Response{}, nil
+}
+
 func (s *server) GetLiveRecordingStorage(ctx context.Context, _ gen.GetLiveRecordingStorageRequestObject) (gen.GetLiveRecordingStorageResponseObject, error) {
 	session, found := sessionFrom(ctx)
 	if !found {
@@ -309,6 +326,10 @@ func toLiveRecording(rec model.Recording) gen.LiveRecording {
 	if rec.ProgrammeLost {
 		lost := true
 		out.ProgrammeLost = &lost
+	}
+	if rec.FileMissing {
+		missing := true
+		out.FileMissing = &missing
 	}
 	out.Reason, out.WaitReason = recordingReasons(rec.State, rec.Reason)
 	if p := rec.Programme; p != nil {

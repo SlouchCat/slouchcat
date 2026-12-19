@@ -13618,6 +13618,45 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "404":
           $ref: "#/components/responses/LiveRecordingNotFound"
+    delete:
+      operationId: deleteLiveRecording
+      summary: Delete a recording and its files (contract 1.60.0)
+      description: |
+        Since contract 1.60.0 (concept 32 package 4c, sections 6.6 and 9.2). The recording leaves every
+        view and the quota at once; its files follow in the background, only from a recording folder
+        that carries the marker of this server and this mode. A file the server does not know stays.
+        Only the profile that ordered the recording and the primary profile of the account may do
+        this; the check comes after every check of the visibility. A planned, waiting or running
+        recording is cancelled or ended first (`stopLiveRecording`). Nothing is ever deleted by
+        itself.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveRecordingID"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "204":
+          description: Deleted; the files follow in the background.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: The profile neither ordered the recording nor is the primary profile (`recording_not_yours`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/LiveRecordingNotFound"
+        "409":
+          description: |
+            The recording is planned, waits or runs (`recording_active`): cancel or stop it first; or
+            it was ordered in the other mode (`sandbox`, section 17.2): this server never deletes it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /live/recordings/{recordingId}/stop:
     post:
@@ -22586,6 +22625,9 @@ components:
         `wish_available` names the film or series in `item`, `wish_season_available` the season;
         `wish_approved`, `wish_declined` and `wish_failed` have `item` only while the library has the
         title and the profile sees it; every wish entry carries `wish`.
+        Since contract 1.60.0 (concept 32 package 4c, section 15): `recording_failed` and
+        `recording_incomplete` carry `recordingId` and no title; the entry is there only while the
+        profile may see the recording.
       required: [id, kind, createdAt]
       properties:
         id:
@@ -22593,7 +22635,8 @@ components:
           format: int64
         kind:
           type: string
-          enum: [new_episode, wish_available, wish_season_available, wish_approved, wish_declined, wish_failed]
+          enum: [new_episode, wish_available, wish_season_available, wish_approved, wish_declined, wish_failed,
+            recording_failed, recording_incomplete]
         createdAt:
           type: string
           format: date-time
@@ -22608,6 +22651,11 @@ components:
         parent:
           $ref: "#/components/schemas/ItemRef"
           description: The series or podcast on the watchlist, when still visible.
+        recordingId:
+          type: string
+          minLength: 26
+          maxLength: 26
+          description: The recording of a `recording_failed` or `recording_incomplete` entry (`getLiveRecording`).
 
     NotificationPage:
       type: object
@@ -26646,7 +26694,8 @@ components:
 
     EventType:
       type: string
-      enum: [new_content, errors, invitations, announcements, wish_available, wish_status, wish_review]
+      enum: [new_content, errors, invitations, announcements, wish_available, wish_status, wish_review,
+        recording_failed, recording_incomplete]
       description: |
         `new_content`: a new episode of a series or podcast on a profile's watchlist (per profile,
         prefixed with the profile name);
@@ -26656,6 +26705,9 @@ components:
         played (per profile, on by default), `wish_status` Seerr approved or declined a wish or it
         failed (per profile, off by default), `wish_review` a wish waits for an approval in Seerr
         (administrators only, like `errors`; `event_not_allowed` for others).
+        Since contract 1.60.0 (concept 32 package 4c, section 15): `recording_failed` a recording of
+        the account failed, `recording_incomplete` one ended incomplete (per account, off by default;
+        the message names no title).
 
     ChannelSettings:
       type: object
@@ -30695,6 +30747,18 @@ components:
           format: int64
           minimum: 0
           description: What the recordings of all accounts use in the store set now.
+        unknownFiles:
+          type: integer
+          minimum: 0
+          description: |
+            Since package 4c (section 6.6): entries in the recording folder the database does not know,
+            from the last comparison; a folder counts once. Nothing of them is ever deleted. 0 before
+            the first comparison.
+        unknownBytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Since package 4c, the size of the unknown entries in bytes.
 
     LiveRecordingFolder:
       type: object
@@ -30995,7 +31059,15 @@ components:
             17.2): this server never begins or resumes it.
         canEdit:
           type: boolean
-          description: The profile may cancel or stop the recording (`stopLiveRecording`).
+          description: |
+            The profile may cancel or stop the recording (`stopLiveRecording`) and, since package 4c,
+            delete it (`deleteLiveRecording`).
+        fileMissing:
+          type: boolean
+          description: |
+            Since package 4c (section 6.6): the recording folder no longer holds the file of the
+            recording (deleted by hand, folder not mounted). It cannot be played and does not count
+            towards the quota; the recording can be deleted. The flag goes when the file is back.
         programmeLost:
           type: boolean
           description: |

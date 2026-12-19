@@ -89,6 +89,7 @@ func newRecordingEnv(t *testing.T) *recordingEnv {
 	handler := func(sandbox bool) http.Handler {
 		recordings := recsvc.New(pf.f.DB, log, recsvc.WithSandbox(sandbox), recsvc.WithBrowseRoots(roots), recsvc.WithSpace(space))
 		recordings.UseLive(svc)
+		t.Cleanup(recordings.Stop) // a pass of the delete list ends before the database closes
 		o := pf.opts
 		o.Live, o.Recording = svc, recordings
 		return NewHandler(o)

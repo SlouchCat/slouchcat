@@ -177,6 +177,9 @@ type Recording struct {
 	// ProgrammeLost: the programme data no longer show its programme for sure; it keeps its times
 	// (section 7.4).
 	ProgrammeLost bool
+	// FileMissing: the folder no longer holds its file; it cannot be played and does not count
+	// (section 6.6, package 4c).
+	FileMissing bool
 	// SeriesKey is the group of the recording (K32-T-55), "" when it stands alone; Episodes is how
 	// many recordings of the group the profile sees, set in the grouped view library only.
 	SeriesKey string

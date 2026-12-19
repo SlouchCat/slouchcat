@@ -9144,6 +9144,8 @@
         "wish_available": "Wishes: available",
         "wish_status": "Wishes: approved, declined, failed",
         "wish_review": "Wishes: approval needed",
+        "recording_failed": "Recordings: failed",
+        "recording_incomplete": "Recordings: incomplete",
         "help": "What a message is sent for.",
         "helpAdmin": "What a message is sent for. “Errors” and “Wishes: approval needed” are for administrators only."
       },

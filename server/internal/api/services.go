@@ -926,6 +926,9 @@ type RecordingService interface {
 	// StopRecording answers stopLiveRecording: model.ErrNotFound, model.ErrRecordingNotYours,
 	// model.ErrSandbox.
 	StopRecording(ctx context.Context, r *http.Request, session model.Session, id string) error
+	// DeleteRecording answers deleteLiveRecording: model.ErrNotFound, model.ErrRecordingNotYours,
+	// model.ErrRecordingActive while it is planned, waits or runs, model.ErrSandbox.
+	DeleteRecording(ctx context.Context, r *http.Request, session model.Session, id string) error
 	// Storage answers getLiveRecordingStorage: model.ErrNotFound without the TV right.
 	Storage(ctx context.Context, session model.Session) (model.RecordingStorage, error)
 	// Marks returns the programmes of the account that are planned, wait or run, as far as the
