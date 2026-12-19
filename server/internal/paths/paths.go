@@ -33,16 +33,26 @@ func Resolve(root Root, rel string) (string, error) {
 	if root.dir == "" {
 		return "", errUnregistered
 	}
+	if err := CheckRel(rel); err != nil {
+		return "", err
+	}
+	return filepath.Join(root.dir, rel), nil
+}
+
+// CheckRel checks a relative path lexically, without a root and without touching the file system:
+// not empty, no NUL byte, not absolute, no ".." segment, local (filepath.IsLocal). It is the check
+// Resolve runs before it joins, for a path that is stored before any root opens it.
+func CheckRel(rel string) error {
 	if rel == "" || strings.ContainsRune(rel, 0) || filepath.IsAbs(rel) || strings.HasPrefix(rel, "/") {
-		return "", fmt.Errorf("%w: %q", ErrOutsideRoot, rel)
+		return fmt.Errorf("%w: %q", ErrOutsideRoot, rel)
 	}
 	for _, seg := range strings.FieldsFunc(rel, func(r rune) bool { return r == '/' || r == filepath.Separator }) {
 		if seg == ".." {
-			return "", fmt.Errorf("%w: %q", ErrOutsideRoot, rel)
+			return fmt.Errorf("%w: %q", ErrOutsideRoot, rel)
 		}
 	}
 	if !filepath.IsLocal(rel) {
-		return "", fmt.Errorf("%w: %q", ErrOutsideRoot, rel)
+		return fmt.Errorf("%w: %q", ErrOutsideRoot, rel)
 	}
-	return filepath.Join(root.dir, rel), nil
+	return nil
 }
