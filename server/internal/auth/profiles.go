@@ -589,8 +589,8 @@ func (s *Service) DeleteProfile(ctx context.Context, session model.Session, id i
 		return fmt.Errorf("begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if s.profileDeleting != nil {
-		if err := s.profileDeleting(ctx, session.Account.ID, row.ID, tx); err != nil {
+	for _, fn := range s.profileDeleting {
+		if err := fn(ctx, session.Account.ID, row.ID, tx); err != nil {
 			return err
 		}
 	}

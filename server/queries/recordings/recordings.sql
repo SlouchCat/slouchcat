@@ -65,18 +65,6 @@ WHERE r.account_id = @account_id
 ORDER BY r.window_start, r.public_id
 LIMIT @page;
 
--- name: ListVisibleRecordingsDescending :many
--- The view library (every end state), the newest broadcast first; the public id breaks a tie.
-SELECT sqlc.embed(r) FROM recordings AS r
-JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
-WHERE r.account_id = @account_id
-  AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
-       OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
-  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
-  AND (r.air_start < @before_time OR (r.air_start = @before_time AND r.public_id < @before_public_id))
-ORDER BY r.air_start DESC, r.public_id DESC
-LIMIT @page;
-
 -- name: CountVisibleRecordings :one
 -- How many recordings a view holds for the profile; only what it may see is counted (section 9.3).
 SELECT COUNT(*) FROM recordings AS r

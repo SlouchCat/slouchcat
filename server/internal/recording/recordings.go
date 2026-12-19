@@ -47,10 +47,12 @@ const (
 var InstantMinutes = []int{30, 60, 90, 120, 180}
 
 // Live is the TV service as the recordings need it: the programmes of a channel through its
-// mapping of today, the channel as viewers see it, the channels «Nur im Heimnetz» of today and the
-// place of a request. *live.Service is one; package live never imports this package.
+// mapping of today (and, after a programme load, with the programme channel a recording remembers as
+// the fallback of section 7.4), the channel as viewers see it, the channels «Nur im Heimnetz» of
+// today and the place of a request. *live.Service is one; package live never imports this package.
 type Live interface {
 	ChannelProgrammes(ctx context.Context, channelID int64, from, until time.Time) ([]live.ChannelProgramme, error)
+	RecordingProgrammes(ctx context.Context, channelID, sourceID int64, epgChannelID string, from, until time.Time) ([]live.ChannelProgramme, error)
 	RecordingChannel(channelID int64) (live.RecordingChannel, bool)
 	HomeOnlyChannels() []int64
 	AtHome(r *http.Request) bool
@@ -420,6 +422,11 @@ func copyProgramme(ins *recordingq.InsertRecordingParams, p live.ChannelProgramm
 			ins.Categories = text(string(raw))
 		}
 	}
+	// The group of the recording (K32-T-55): only a recording «serienartig» has one, here one with
+	// an episode key; a recording of a rule gets it from its rule's programme in any case.
+	if episodeOf(p.EpisodeID, p.Season, p.Episode, p.Title, p.Subtitle).hasKey() {
+		ins.SeriesKey = text(seriesKey(p.SeriesID, p.Title))
+	}
 }
 
 // toRecording maps a row the profile may see to the contract.
@@ -429,7 +436,8 @@ func (s *Service) toRecording(session model.Session, row recordingq.Recording) m
 		ChannelID: row.ChannelID.Int64, ChannelName: row.ChannelName, ChannelNumber: int(row.ChannelNumber.Int64),
 		Start: ms(row.AirStart), End: ms(row.AirEnd), WindowStart: ms(row.WindowStart), WindowEnd: ms(row.WindowEnd),
 		SizeBytes: row.Bytes, MissingMs: row.MissingMs, Seams: int(row.Seams),
-		NotRunHere: s.foreign(row), CanEdit: canEdit(session, row),
+		NotRunHere: s.foreign(row), CanEdit: canEdit(session, row), ProgrammeLost: row.ProgrammeLost == 1,
+		SeriesKey: row.SeriesKey.String,
 	}
 	if row.StartedAt.Valid {
 		rec.StartedAt = ms(row.StartedAt.Int64)
@@ -460,7 +468,9 @@ func (s *Service) Recording(ctx context.Context, r *http.Request, session model.
 
 // Recordings answers listLiveRecordings: one page of a view (upcoming: planned and waiting, by the
 // start of the window; running; library: every end state, the newest broadcast first) and how
-// many recordings the view holds. Only what the profile may see is listed and counted.
+// many entries the view holds. Only what the profile may see is listed and counted. In the view
+// library a series stands as one entry (K32-T-55): its newest recording the profile sees, with the
+// key of the group and how many recordings of it the profile sees; SeriesRecordings lists them.
 func (s *Service) Recordings(ctx context.Context, r *http.Request, session model.Session, view, cursor string, limit int) (model.RecordingList, error) {
 	sc, err := s.scopeOf(ctx, r, session)
 	if err != nil {
@@ -487,7 +497,7 @@ func (s *Service) Recordings(ctx context.Context, r *http.Request, session model
 	q := recordingq.New(s.db.Read)
 	var rows []recordingq.Recording
 	if descending {
-		page, err := q.ListVisibleRecordingsDescending(ctx, recordingq.ListVisibleRecordingsDescendingParams{
+		page, err := q.ListVisibleRecordingGroups(ctx, recordingq.ListVisibleRecordingGroupsParams{
 			ProfileID: sc.profile, AccountID: sc.account, Away: sc.away, HiddenChannels: sc.hidden,
 			BeforeTime: at, BeforePublicID: id, Page: int64(limit) + 1})
 		if err != nil {
@@ -507,8 +517,14 @@ func (s *Service) Recordings(ctx context.Context, r *http.Request, session model
 			rows = append(rows, p.Recording)
 		}
 	}
-	total, err := q.CountVisibleRecordings(ctx, recordingq.CountVisibleRecordingsParams{
-		ProfileID: sc.profile, AccountID: sc.account, Away: sc.away, HiddenChannels: sc.hidden, View: view})
+	var total int64
+	if descending {
+		total, err = q.CountVisibleRecordingGroups(ctx, recordingq.CountVisibleRecordingGroupsParams{
+			ProfileID: sc.profile, AccountID: sc.account, Away: sc.away, HiddenChannels: sc.hidden})
+	} else {
+		total, err = q.CountVisibleRecordings(ctx, recordingq.CountVisibleRecordingsParams{
+			ProfileID: sc.profile, AccountID: sc.account, Away: sc.away, HiddenChannels: sc.hidden, View: view})
+	}
 	if err != nil {
 		return model.RecordingList{}, fmt.Errorf("recording: count: %w", err)
 	}
@@ -525,7 +541,135 @@ func (s *Service) Recordings(ctx context.Context, r *http.Request, session model
 	for _, row := range rows {
 		out.Items = append(out.Items, s.toRecording(session, row))
 	}
+	if descending {
+		if err := s.countEpisodes(ctx, q, sc, out.Items); err != nil {
+			return model.RecordingList{}, err
+		}
+	}
 	return out, nil
+}
+
+// countEpisodes sets how many recordings of its group the profile sees on every entry of the
+// grouped view library that stands for a series.
+func (s *Service) countEpisodes(ctx context.Context, q *recordingq.Queries, sc scope, items []model.Recording) error {
+	keys := []string{}
+	for _, it := range items {
+		if it.SeriesKey != "" {
+			keys = append(keys, it.SeriesKey)
+		}
+	}
+	if len(keys) == 0 {
+		return nil
+	}
+	raw, err := json.Marshal(keys)
+	if err != nil {
+		return fmt.Errorf("recording: groups: %w", err)
+	}
+	rows, err := q.CountVisibleGroupEpisodes(ctx, recordingq.CountVisibleGroupEpisodesParams{ProfileID: sc.profile,
+		AccountID: sc.account, Away: sc.away, HiddenChannels: sc.hidden, SeriesKeys: string(raw)})
+	if err != nil {
+		return fmt.Errorf("recording: groups: %w", err)
+	}
+	n := make(map[string]int, len(rows))
+	for _, r := range rows {
+		n[r.SeriesKey.String] = int(r.Episodes)
+	}
+	for i := range items {
+		if items[i].SeriesKey != "" {
+			items[i].Episodes = n[items[i].SeriesKey]
+		}
+	}
+	return nil
+}
+
+// seriesView is the view of the cursor of SeriesRecordings.
+const seriesView = "series"
+
+// SeriesRecordings answers listLiveRecordings with series: the recordings of the group key in the
+// view library that the profile may see, by season and episode (unknown ones last), then by
+// broadcast, with their number. A key the profile sees nothing of is an empty list, like an unknown
+// one.
+func (s *Service) SeriesRecordings(ctx context.Context, r *http.Request, session model.Session, key, cursor string, limit int) (model.RecordingList, error) {
+	sc, err := s.scopeOf(ctx, r, session)
+	if err != nil {
+		return model.RecordingList{}, err
+	}
+	if len(key) != 32 || strings.Trim(key, "0123456789abcdef") != "" {
+		return model.RecordingList{}, (&model.ValidationError{}).Add("series", "invalid_value")
+	}
+	if limit <= 0 {
+		limit = listPage
+	}
+	limit = min(limit, listPageMax)
+	after := [3]int64{math.MinInt64, math.MinInt64, math.MinInt64}
+	id := ""
+	if cursor != "" {
+		if after, id, err = decodeSeriesCursor(cursor); err != nil {
+			return model.RecordingList{}, (&model.ValidationError{}).Add("cursor", "invalid_value")
+		}
+	}
+	q := recordingq.New(s.db.Read)
+	sk := sql.NullString{String: key, Valid: true}
+	page, err := q.ListVisibleSeriesRecordings(ctx, recordingq.ListVisibleSeriesRecordingsParams{ProfileID: sc.profile,
+		AccountID: sc.account, Away: sc.away, HiddenChannels: sc.hidden, SeriesKey: sk, AfterSeason: after[0],
+		AfterEpisode: after[1], AfterTime: after[2], AfterPublicID: id, Page: int64(limit) + 1})
+	if err != nil {
+		return model.RecordingList{}, fmt.Errorf("recording: series: %w", err)
+	}
+	total, err := q.CountVisibleSeriesRecordings(ctx, recordingq.CountVisibleSeriesRecordingsParams{ProfileID: sc.profile,
+		AccountID: sc.account, Away: sc.away, HiddenChannels: sc.hidden, SeriesKey: sk})
+	if err != nil {
+		return model.RecordingList{}, fmt.Errorf("recording: series: %w", err)
+	}
+	out := model.RecordingList{Items: make([]model.Recording, 0, min(len(page), limit)), Total: int(total)}
+	if len(page) > limit {
+		page = page[:limit]
+		last := page[limit-1].Recording
+		season, number := int64(10000), int64(100000)
+		if last.Season.Valid {
+			season = last.Season.Int64
+		}
+		if last.Episode.Valid {
+			number = last.Episode.Int64
+		}
+		out.NextCursor = encodeSeriesCursor([3]int64{season, number, last.AirStart}, last.PublicID)
+	}
+	for _, p := range page {
+		out.Items = append(out.Items, s.toRecording(session, p.Recording))
+	}
+	return out, nil
+}
+
+// encodeSeriesCursor names where the next page of a series starts: season, episode and broadcast
+// of the last entry and its public id (not the key: the cursor stays short). Like encodeCursor it
+// carries no row number.
+func encodeSeriesCursor(at [3]int64, publicID string) string {
+	parts := []string{seriesView}
+	for _, v := range at {
+		parts = append(parts, strconv.FormatInt(v, 10))
+	}
+	return base64.RawURLEncoding.EncodeToString([]byte(strings.Join(append(parts, publicID), ":")))
+}
+
+// decodeSeriesCursor reads a cursor of a series; a cursor of a view is refused.
+func decodeSeriesCursor(cursor string) (at [3]int64, publicID string, err error) {
+	if len(cursor) > 128 {
+		return at, "", errors.New("recording: cursor too long")
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(cursor)
+	if err != nil {
+		return at, "", err
+	}
+	parts := strings.Split(string(raw), ":")
+	if len(parts) != 5 || parts[0] != seriesView || !recstore.ValidKey(parts[4]) {
+		return at, "", errors.New("recording: cursor of a view")
+	}
+	for i := range at {
+		if at[i], err = strconv.ParseInt(parts[1+i], 10, 64); err != nil {
+			return at, "", err
+		}
+	}
+	return at, parts[4], nil
 }
 
 // encodeCursor names where the next page of a view starts: the sort key and the public id of the
@@ -622,7 +766,8 @@ func (s *Service) StopRecording(ctx context.Context, r *http.Request, session mo
 		if row.State == model.RecordingRunning {
 			return s.stopRunning(ctx, row.ID)
 		}
-		n, err := q.RemoveRecording(ctx, recordingq.RemoveRecordingParams{ID: row.ID, State: row.State})
+		// A recording of a rule stays as the marker «abgesagt» (section 7.1); any other goes.
+		n, err := s.cancelUnbegun(ctx, q, row.ID, row.State)
 		if err != nil {
 			return fmt.Errorf("recording: cancel: %w", err)
 		}

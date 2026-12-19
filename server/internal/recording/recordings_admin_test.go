@@ -421,6 +421,18 @@ func TestRecordingQueriesCarryTheRules(t *testing.T) {
 		"ListPlannedRecordingActivity": "as ListRunningRecordingActivity",
 		"ListRecordingProblemActivity": "as ListRunningRecordingActivity",
 		"CountHomeOnlyRecordings":      "whether the place of a request matters for the account, 1 or 0",
+		// Package 3b part 2: the marker, following the programme data, the rules and a deleted profile.
+		"MarkRecordingCancelled":    "a cancel after GetVisibleRecording found the row, and the planner",
+		"DeleteExpiredMarkers":      "the planner and the programme load: markers are no recordings of any list",
+		"ListFollowedRecordings":    "following the programme data, inside the server",
+		"MoveRecording":             "following the programme data, a conditional change by row id",
+		"ExtendRecording":           "as MoveRecording",
+		"SetRecordingProgrammeLost": "as MoveRecording",
+		"RemoveMovedRecording":      "as MoveRecording",
+		"ListRuleEpisodes":          "applying a rule inside the server; no answer carries it",
+		"FindRuleRecording":         "applying a rule, a number",
+		"CancelRuleRecordings":      "deleting a rule after GetVisibleRecordingRule found it",
+		"HandRecordingsOver":        "the deletion of a profile, inside the transaction of auth",
 	}
 	name := regexp.MustCompile(`(?m)^-- name: (\w+) :\w+$`)
 	table := regexp.MustCompile(`\brecordings\b`)
@@ -486,7 +498,7 @@ func TestRecordingQueriesCarryTheRules(t *testing.T) {
 			t.Errorf("%s is named as a query without a profile, but there is no such query", query)
 		}
 	}
-	if viewers != 5 {
-		t.Errorf("%d queries of viewers, want 5: the details, two lists, the count and the marks", viewers)
+	if viewers != 10 {
+		t.Errorf("%d queries of viewers, want 10: the details, two lists, the count and the marks; since package 3b part 2 the groups of the library with their count and episodes, a series with its count, and the recordings of the rules", viewers)
 	}
 }

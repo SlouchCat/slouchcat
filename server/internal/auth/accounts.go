@@ -200,15 +200,19 @@ func (s *Service) DeleteAccount(ctx context.Context, accountID int64, end func(c
 			return err
 		}
 	}
-	var after func(context.Context)
+	var after []func(context.Context)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if s.accountDeleting != nil {
-		if after, err = s.accountDeleting(ctx, acc.ID, tx); err != nil {
+	for _, fn := range s.accountDeleting {
+		then, err := fn(ctx, acc.ID, tx)
+		if err != nil {
 			return err
+		}
+		if then != nil {
+			after = append(after, then)
 		}
 	}
 	if _, err := s.write.WithTx(tx).DeleteAccount(ctx, acc.ID); err != nil {
@@ -217,8 +221,8 @@ func (s *Service) DeleteAccount(ctx context.Context, accountID int64, end func(c
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
-	if after != nil {
-		after(ctx)
+	for _, then := range after {
+		then(ctx)
 	}
 	// The activity log keeps nothing of the account (concept 11): the trigger of migration 00031
 	// deletes its rows in the same statement, and an event written after it finds no account and is

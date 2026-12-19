@@ -469,6 +469,9 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	// A deleted account hands over or closes its wishes, and a Seerr user Slouchcat opened loses its
 	// rights (K-2, AK-128); a deleted profile's wishes go to the primary profile.
 	authSvc.WithAccountDeleting(wishSvc.AccountDeleting).WithProfileDeleting(wishSvc.ProfileDeleting)
+	// The recordings and series rules of a deleted profile go to the primary profile; those of a
+	// deleted account go with it (concept 32 section 9.4). A chain beside the hooks of the wishes.
+	authSvc.WithAccountDeleting(recordingSvc.AccountDeleting).WithProfileDeleting(recordingSvc.ProfileDeleting)
 	// The password goes to Seerr in the three moments the server sees it (architecture 18.3), in the
 	// background and only in memory.
 	authSvc.WithPasswordSeen(wishSvc.PasswordSeen).WithRequestRightChanged(wishSvc.RequestRightChanged)
@@ -593,6 +596,9 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	// records, which comes with package 4b. Until then single recordings stay planned and instant
 	// recordings wait.
 	recordingSvc.UseLive(liveSvc)
+	// After every programme load the recordings follow the programme data and the series rules plan
+	// (concept 32 sections 7.4 and 7.6); the hook only reads the programmes.
+	liveSvc.OnGuidesLoaded(recordingSvc.GuidesLoaded)
 	libSvc.RegisterTypes(registry)
 	metaSvc.RegisterTypes(registry)
 	adminSvc.RegisterTypes(registry)

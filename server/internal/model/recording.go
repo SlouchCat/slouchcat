@@ -71,6 +71,7 @@ type RecordingAccount struct {
 	Custom     bool  // an own value; false when the default applies
 	UsedBytes  int64 // the bytes of its recordings in the store set now (K32-T-37)
 	Recordings int   // its recordings that run or ended with data
+	Rules      int   // its series rules (package 3b part 2)
 }
 
 // The recordings themselves, package 3b part 1 of concept 32 (sections 7, 8 and 9): the contract
@@ -169,6 +170,13 @@ type Recording struct {
 	Seams         int
 	NotRunHere    bool // ordered in the other mode: this server never begins or resumes it (section 17.2)
 	CanEdit       bool // the profile may cancel or stop it (section 9.2)
+	// ProgrammeLost: the programme data no longer show its programme for sure; it keeps its times
+	// (section 7.4).
+	ProgrammeLost bool
+	// SeriesKey is the group of the recording (K32-T-55), "" when it stands alone; Episodes is how
+	// many recordings of the group the profile sees, set in the grouped view library only.
+	SeriesKey string
+	Episodes  int
 }
 
 // RecordingProgramme is the recording's own copy of its programme (K32-T-27).
@@ -229,4 +237,47 @@ type RecordingActivityEntry struct {
 	State, Reason string
 	NotRunHere    bool
 	EndedAt       time.Time // zero while it has not ended
+}
+
+// The series rules, package 3b part 2 of concept 32 (sections 7.6 and 9): the contract schemas
+// LiveRecordingRule and LiveRecordingRuleMark.
+
+// RecordingRule is one series rule as a profile sees it (contract LiveRecordingRule).
+type RecordingRule struct {
+	ID          string // the public id, never the row id
+	ChannelID   int64  // 0 when the channel is gone
+	ChannelName string
+	Title       string
+	CreatedAt   time.Time
+	CanEdit     bool // the profile may delete it (section 9.2)
+	NotRunHere  bool // created in the other mode: never applied here (section 17.2)
+	// The hints of section 7.6 and 17.2: the channel is gone, the last application stopped at the
+	// limit of planned recordings, a rule of sandbox mode rests after 48 hours.
+	ChannelMissing bool
+	LimitReached   bool
+	Resting        bool
+	// Next is the next recording of the rule that is planned, waits or runs, Recordings how many
+	// ended with data; both count only what the profile may see (section 9.3).
+	Next       *RecordingRuleNext
+	Recordings int
+}
+
+// RecordingRuleNext is the next recording of a rule.
+type RecordingRuleNext struct {
+	ID    string
+	Start time.Time
+	State string
+}
+
+// RecordingRuleInput is createLiveRecordingRule: a programme of the guide by its channel and start.
+type RecordingRuleInput struct {
+	ChannelID      int64
+	ProgrammeStart time.Time
+}
+
+// RecordingRuleMark is the mark of the guide on a programme of a series rule the profile sees.
+type RecordingRuleMark struct {
+	ChannelID      int64
+	ProgrammeStart time.Time
+	ID             string // the rule
 }

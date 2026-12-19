@@ -100,7 +100,8 @@ type Result struct {
 
 // activeRun is the run of one recording in the table of the planner.
 type activeRun struct {
-	run Run
+	run     Run
+	account int64 // the account of the recording (EndAccount)
 	// user: a profile ended the recording (guarded by Service.pmu).
 	user bool
 	// ended is closed when the end state is stored.
@@ -193,6 +194,7 @@ func (s *Service) loop(ctx context.Context, done chan<- struct{}) {
 func (s *Service) round(ctx context.Context) time.Duration {
 	s.begin.Lock()
 	defer s.begin.Unlock()
+	s.dropMarkers(ctx)
 	rows, err := recordingq.New(s.db.Read).ListActiveRecordings(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
@@ -459,7 +461,7 @@ func (s *Service) open(ctx context.Context, engine Engine, id int64, job Job) (*
 		}
 		return nil, reason
 	}
-	ar := &activeRun{run: run, ended: make(chan struct{})}
+	ar := &activeRun{run: run, account: job.AccountID, ended: make(chan struct{})}
 	s.pmu.Lock()
 	if s.closing {
 		s.pmu.Unlock()
@@ -570,7 +572,30 @@ func (s *Service) fail(ctx context.Context, row recordingq.Recording, reason str
 	if n == 1 {
 		s.log.InfoContext(ctx, "recording ended", "recording", row.ID, "account_id", row.AccountID,
 			"state", model.RecordingFailed, "reason", reason)
+		s.ruleAfterEnd(ctx, row.RuleID)
 	}
+}
+
+// ruleAfterEnd applies the rule of a recording that ended other than completed (section 7.6): an
+// episode that failed is planned at its next airing.
+func (s *Service) ruleAfterEnd(ctx context.Context, rule sql.NullInt64) {
+	if !rule.Valid {
+		return
+	}
+	if err := s.applyRule(ctx, rule.Int64); err != nil && ctx.Err() == nil {
+		s.log.WarnContext(ctx, "recording rule not applied", "rule", rule.Int64, "err", err)
+	}
+}
+
+// cancelUnbegun takes a recording without data in the state the caller saw out of the plan: a
+// recording of a rule stays as the marker «abgesagt» until the end of its window, so the rule does
+// not plan the airing again (section 7.1, K32-T-32); any other goes.
+func (s *Service) cancelUnbegun(ctx context.Context, q *recordingq.Queries, id int64, state string) (int64, error) {
+	n, err := q.MarkRecordingCancelled(ctx, recordingq.MarkRecordingCancelledParams{Now: s.now().UnixMilli(), ID: id, State: state})
+	if err != nil || n == 1 {
+		return n, err
+	}
+	return q.RemoveRecording(ctx, recordingq.RemoveRecordingParams{ID: id, State: state})
 }
 
 // endForeign closes a recording of the other mode after its window, in the database only (section
@@ -630,7 +655,7 @@ func (s *Service) conclude(ctx context.Context, id int64, res Result, byUser, af
 	var n int64
 	var err error
 	if remove {
-		n, err = q.RemoveRecording(ctx, recordingq.RemoveRecordingParams{ID: id, State: model.RecordingRunning})
+		n, err = s.cancelUnbegun(ctx, q, id, model.RecordingRunning)
 	} else {
 		n, err = q.FinishRecording(ctx, recordingq.FinishRecordingParams{
 			ID: id, State: state, Reason: sql.NullString{String: reason, Valid: reason != ""}, Now: s.now().UnixMilli(),
@@ -644,6 +669,11 @@ func (s *Service) conclude(ctx context.Context, id int64, res Result, byUser, af
 	}
 	if n == 1 {
 		s.log.InfoContext(ctx, "recording ended", "recording", id, "state", state, "reason", reason, "kept", !remove)
+		if state != model.RecordingCompleted {
+			if row, err := q.GetRecording(ctx, id); err == nil {
+				s.ruleAfterEnd(ctx, row.RuleID)
+			}
+		}
 	}
 }
 
