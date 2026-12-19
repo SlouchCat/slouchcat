@@ -447,7 +447,9 @@ func (s *Service) planRule(ctx context.Context, q *recordingq.Queries, u recordi
 	for _, e := range rows {
 		if inSeries(u.SeriesID.String, u.Title, e.SeriesID.String, e.Title.String) {
 			season, number := withMatchEpisode(e.Season, e.Episode, matched, e.ID)
-			have = append(have, episodeOf(e.EpisodeID.String, int(season.Int64), int(number.Int64), e.Title.String, e.Subtitle.String))
+			ep := episodeOf(e.EpisodeID.String, int(season.Int64), int(number.Int64), e.Title.String, e.Subtitle.String)
+			ep.fromMatch = season != e.Season || number != e.Episode
+			have = append(have, ep)
 		}
 	}
 	planned := 0
@@ -468,7 +470,7 @@ func (s *Service) planRule(ctx context.Context, q *recordingq.Queries, u recordi
 			return 0, false, fmt.Errorf("recording: %w", err)
 		}
 		ep := episodeOf(p.EpisodeID, p.Season, p.Episode, p.Title, p.Subtitle)
-		if slices.ContainsFunc(have, func(h episode) bool { return sameEpisode(ep, h) }) {
+		if slices.ContainsFunc(have, func(h episode) bool { return sameRuleEpisode(ep, h) }) {
 			continue
 		}
 		count, err := q.CountPlannedRecordings(ctx, u.AccountID)

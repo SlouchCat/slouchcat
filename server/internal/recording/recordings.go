@@ -577,7 +577,7 @@ func (s *Service) Recordings(ctx context.Context, r *http.Request, session model
 		return model.RecordingList{}, err
 	}
 	if descending {
-		if err := s.countEpisodes(ctx, q, sc, rows, out.Items); err != nil {
+		if err := s.countEpisodes(ctx, q, sc, session, rows, out.Items); err != nil {
 			return model.RecordingList{}, err
 		}
 	}
@@ -586,7 +586,7 @@ func (s *Service) Recordings(ctx context.Context, r *http.Request, session model
 
 // countEpisodes sets how many recordings of its group the profile sees on every entry of the
 // grouped view library that stands for a series; items are the rows mapped, in the same order.
-func (s *Service) countEpisodes(ctx context.Context, q *recordingq.Queries, sc scope, rows []recordingq.Recording, items []model.Recording) error {
+func (s *Service) countEpisodes(ctx context.Context, q *recordingq.Queries, sc scope, session model.Session, rows []recordingq.Recording, items []model.Recording) error {
 	keys := []string{}
 	for _, row := range rows {
 		if row.SeriesKey.Valid {
@@ -606,13 +606,44 @@ func (s *Service) countEpisodes(ctx context.Context, q *recordingq.Queries, sc s
 		return fmt.Errorf("recording: groups: %w", err)
 	}
 	n := make(map[string]int, len(counts))
+	matched := make(map[string]int64, len(counts))
 	for _, r := range counts {
 		n[r.SeriesKey.String] = int(r.Episodes)
+		matched[r.SeriesKey.String] = matchedID(r.Matched)
 	}
+	// An entry without a match of its own shows title and images of the newest episode of its group
+	// with one that the profile sees (K32-T-55, H-6); without one its programme data.
+	var others []int64
 	for i, row := range rows {
 		if row.SeriesKey.Valid {
 			items[i].Episodes = n[row.SeriesKey.String]
+			if m := items[i].Meta.Match; m != model.RecordingMatchAuto && m != model.RecordingMatchManual {
+				if id := matched[row.SeriesKey.String]; id != 0 && id != row.ID {
+					others = append(others, id)
+				}
+			}
 		}
+	}
+	if len(others) == 0 {
+		return nil
+	}
+	metas, images, err := loadMeta(ctx, q, others)
+	if err != nil {
+		return err
+	}
+	for i, row := range rows {
+		if !row.SeriesKey.Valid {
+			continue
+		}
+		id := matched[row.SeriesKey.String]
+		if m := items[i].Meta.Match; id == 0 || id == row.ID || m == model.RecordingMatchAuto || m == model.RecordingMatchManual {
+			continue
+		}
+		other, err := q.GetRecording(ctx, id)
+		if err != nil {
+			return fmt.Errorf("recording: groups: %w", err)
+		}
+		items[i].Meta = groupMeta(session, other, metas[id], images[id])
 	}
 	return nil
 }

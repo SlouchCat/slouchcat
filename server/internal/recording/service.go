@@ -128,12 +128,16 @@ type Service struct {
 
 	// The match with the metadata services (match.go, package 5a): titles answers (UseTitles), queue
 	// takes the job recording.match, ageChanged hears of a changed age rating (OnAgeRatingChanged),
-	// correct limits the searches of the correction per account.
+	// correct limits the searches and choices of the correction per account. ageMu orders every
+	// write of an age rating: a store of a match computes and writes it under ageMu, and
+	// RatingCountryChanged holds it for its whole run, so no rating of the old country is written
+	// after the new one was computed (W-1 of the review of package 5a).
 	titles     Titles
 	queue      *jobs.Queue
 	ageChanged func(ctx context.Context, recordingID int64)
 	correct    *auth.Limiter
 	matchPause time.Duration
+	ageMu      sync.Mutex
 }
 
 // Option configures a Service.

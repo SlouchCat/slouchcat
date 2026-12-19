@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/slouchcat/slouchcat/server/internal/metadata"
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -22,18 +24,29 @@ func (s *Service) withMeta(ctx context.Context, session model.Session, rows []re
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
-	raw, err := json.Marshal(ids)
+	byID, images, err := loadMeta(ctx, recordingq.New(s.db.Read), ids)
 	if err != nil {
 		return err
 	}
-	q := recordingq.New(s.db.Read)
+	for i, row := range rows {
+		items[i].Meta = toMeta(session, row, byID[row.ID], images[row.ID])
+	}
+	return nil
+}
+
+// loadMeta reads the metadata and the kinds of images of the recordings ids: two queries.
+func loadMeta(ctx context.Context, q *recordingq.Queries, ids []int64) (map[int64]recordingq.RecordingMetum, map[int64][]string, error) {
+	raw, err := json.Marshal(ids)
+	if err != nil {
+		return nil, nil, err
+	}
 	metas, err := q.ListRecordingMetaOf(ctx, string(raw))
 	if err != nil {
-		return fmt.Errorf("recording: metadata: %w", err)
+		return nil, nil, fmt.Errorf("recording: metadata: %w", err)
 	}
 	kinds, err := q.ListRecordingImageKindsOf(ctx, string(raw))
 	if err != nil {
-		return fmt.Errorf("recording: images: %w", err)
+		return nil, nil, fmt.Errorf("recording: images: %w", err)
 	}
 	byID := make(map[int64]recordingq.RecordingMetum, len(metas))
 	for _, m := range metas {
@@ -43,10 +56,50 @@ func (s *Service) withMeta(ctx context.Context, session model.Session, rows []re
 	for _, k := range kinds {
 		images[k.RecordingID] = append(images[k.RecordingID], k.Kind)
 	}
-	for i, row := range rows {
-		items[i].Meta = toMeta(session, row, byID[row.ID], images[row.ID])
+	return byID, images, nil
+}
+
+// groupMeta is the metadata the entry of a group shows when its own recording has no match
+// (K32-T-55, H-6): those of the newest episode of the group with a match that the profile sees
+// (other, read by CountVisibleGroupEpisodes), without what belongs to that one episode. The images
+// come through the entry (RecordingImage).
+func groupMeta(session model.Session, other recordingq.Recording, m recordingq.RecordingMetum, images []string) model.RecordingMeta {
+	out := toMeta(session, other, m, images)
+	out.Season, out.Episode, out.EpisodeTitle, out.EpisodeOverview = 0, 0, "", ""
+	out.Images = slices.DeleteFunc(out.Images, func(k string) bool { return k == "still" })
+	return out
+}
+
+// matchedID is the row id in the column matched of CountVisibleGroupEpisodes ("broadcast:id"), 0
+// without one.
+func matchedID(v string) int64 {
+	_, id, ok := strings.Cut(v, ":")
+	if !ok {
+		return 0
 	}
-	return nil
+	n, err := strconv.ParseInt(id, 10, 64)
+	if err != nil {
+		return 0
+	}
+	return n
+}
+
+// groupMatch is the newest recording of the group key with a match that the scope sees in the view
+// library; 0 without one.
+func (s *Service) groupMatch(ctx context.Context, q *recordingq.Queries, sc scope, key string) (int64, error) {
+	raw, err := json.Marshal([]string{key})
+	if err != nil {
+		return 0, err
+	}
+	counts, err := q.CountVisibleGroupEpisodes(ctx, recordingq.CountVisibleGroupEpisodesParams{ProfileID: sc.profile,
+		AccountID: sc.account, Away: sc.away, HiddenChannels: sc.hidden, SeriesKeys: string(raw)})
+	if err != nil {
+		return 0, fmt.Errorf("recording: groups: %w", err)
+	}
+	for _, c := range counts {
+		return matchedID(c.Matched), nil
+	}
+	return 0, nil
 }
 
 // toMeta maps the stored metadata of a recording to the contract; m is the zero row without one.

@@ -106,8 +106,11 @@ func (q *Queries) CountStoredRecordings(ctx context.Context, sandboxOrigin int64
 }
 
 const countVisibleGroupEpisodes = `-- name: CountVisibleGroupEpisodes :many
-SELECT r.series_key, COUNT(*) AS episodes FROM recordings AS r
+SELECT r.series_key, COUNT(*) AS episodes,
+       CAST(COALESCE(MAX(CASE WHEN m.match IN ('auto', 'manual') THEN printf('%020d:%d', r.air_start, r.id) END), '') AS TEXT) AS matched
+FROM recordings AS r
 JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = ?1
+LEFT JOIN recording_meta AS m ON m.recording_id = r.id
 WHERE r.account_id = ?2
   AND (CAST(?3 AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
        OR r.channel_id NOT IN (SELECT j.value FROM json_each(?4) AS j))))
@@ -127,9 +130,12 @@ type CountVisibleGroupEpisodesParams struct {
 type CountVisibleGroupEpisodesRow struct {
 	SeriesKey sql.NullString
 	Episodes  int64
+	Matched   string
 }
 
-// How many recordings of each series (keys, a JSON array) the profile sees in the view library.
+// How many recordings of each series (keys, a JSON array) the profile sees in the view library, and
+// the newest of them with a match (K32-T-55, package 5a H-6) as "broadcast:row id" (” without one):
+// the entry of the group takes its title and its images.
 func (q *Queries) CountVisibleGroupEpisodes(ctx context.Context, arg CountVisibleGroupEpisodesParams) ([]CountVisibleGroupEpisodesRow, error) {
 	rows, err := q.db.QueryContext(ctx, countVisibleGroupEpisodes,
 		arg.ProfileID,
@@ -145,7 +151,7 @@ func (q *Queries) CountVisibleGroupEpisodes(ctx context.Context, arg CountVisibl
 	items := []CountVisibleGroupEpisodesRow{}
 	for rows.Next() {
 		var i CountVisibleGroupEpisodesRow
-		if err := rows.Scan(&i.SeriesKey, &i.Episodes); err != nil {
+		if err := rows.Scan(&i.SeriesKey, &i.Episodes, &i.Matched); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

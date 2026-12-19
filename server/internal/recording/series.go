@@ -74,6 +74,9 @@ type episode struct {
 	id              string
 	season, episode int
 	subtitle        string // folded; empty when empty or equal to the title
+	// fromMatch: season and episode come from the match with the metadata services, not from the
+	// programme data (section 7.7, package 5a); sameRuleEpisode.
+	fromMatch bool
 }
 
 // episodeOf returns the keys a programme or a recording has.
@@ -95,6 +98,21 @@ func (e episode) hasKey() bool { return e.id != "" || e.season > 0 || e.subtitle
 // commonKey reports whether two airings have a kind of episode key in common.
 func commonKey(a, b episode) bool {
 	return (a.id != "" && b.id != "") || (a.season > 0 && b.season > 0) || (a.subtitle != "" && b.subtitle != "")
+}
+
+// sameRuleEpisode is sameEpisode for a programme p and an episode h the account has (planRule): the
+// numbering of a metadata service can differ from the broadcaster's, and no episode is skipped on
+// suspicion (decision of the coordinator on 7.7, H-3). So season and episode that h has only from
+// its match make p the same episode only when no common key of the programme data contradicts it:
+// when both have a subtitle and the subtitles differ, p is recorded.
+func sameRuleEpisode(p, h episode) bool {
+	if !sameEpisode(p, h) {
+		return false
+	}
+	if h.fromMatch && (p.id == "" || h.id == "") && p.subtitle != "" && h.subtitle != "" && p.subtitle != h.subtitle {
+		return false
+	}
+	return true
 }
 
 // sameEpisode reports whether two airings are the same episode: they have a kind of key in common

@@ -62,6 +62,7 @@ const matchPause = 250 * time.Millisecond
 // it found and writes nothing of the recordings.
 type Titles interface {
 	SearchRecordingTitles(ctx context.Context, media, query string) ([]metadata.ExternalHit, error)
+	SearchRecordingMatches(ctx context.Context, media, query string) (hits []metadata.ExternalHit, complete bool, err error)
 	RecordingTitle(ctx context.Context, media string, tmdbID int64) (metadata.RecordingTitle, error)
 	RecordingSeason(ctx context.Context, tmdbID int64, season int) ([]metadata.RecordingEpisode, error)
 	RecordingAge(ctx context.Context, certs map[string]string) (*int, error)
@@ -112,9 +113,15 @@ type matchFound struct {
 	ep    *metadata.RecordingEpisode
 }
 
+// matchSearch is a search of a run: its hits and whether they are all of them (H-8).
+type matchSearch struct {
+	hits     []metadata.ExternalHit
+	complete bool
+}
+
 // matchCache keeps the answers of one run: one request per search key, title and season.
 type matchCache struct {
-	search  map[string][]metadata.ExternalHit
+	search  map[string]matchSearch
 	titles  map[string]metadata.RecordingTitle
 	seasons map[string][]metadata.RecordingEpisode
 	failed  map[string]error
@@ -124,7 +131,7 @@ type matchCache struct {
 }
 
 func newMatchCache(pause time.Duration) *matchCache {
-	return &matchCache{search: map[string][]metadata.ExternalHit{}, titles: map[string]metadata.RecordingTitle{},
+	return &matchCache{search: map[string]matchSearch{}, titles: map[string]metadata.RecordingTitle{},
 		seasons: map[string][]metadata.RecordingEpisode{}, failed: map[string]error{}, pause: pause}
 }
 
@@ -157,18 +164,21 @@ func (c *matchCache) ask(ctx context.Context, key string, f func() error) error 
 	return err
 }
 
-func (s *Service) searchOnce(ctx context.Context, c *matchCache, media, title string) ([]metadata.ExternalHit, error) {
+func (s *Service) searchOnce(ctx context.Context, c *matchCache, media, title string) (matchSearch, error) {
 	key := "s:" + media + ":" + foldTitle(title)
-	if hits, ok := c.search[key]; ok {
-		return hits, nil
+	if r, ok := c.search[key]; ok {
+		return r, nil
 	}
-	var hits []metadata.ExternalHit
-	err := c.ask(ctx, key, func() (err error) { hits, err = s.titles.SearchRecordingTitles(ctx, media, title); return err })
+	var r matchSearch
+	err := c.ask(ctx, key, func() (err error) {
+		r.hits, r.complete, err = s.titles.SearchRecordingMatches(ctx, media, title)
+		return err
+	})
 	if err != nil {
-		return nil, err
+		return matchSearch{}, err
 	}
-	c.search[key] = hits
-	return hits, nil
+	c.search[key] = r
+	return r, nil
 }
 
 func (s *Service) titleOnce(ctx context.Context, c *matchCache, media string, id int64) (metadata.RecordingTitle, error) {
@@ -205,7 +215,9 @@ func (s *Service) seasonOnce(ctx context.Context, c *matchCache, id int64, n int
 
 // Match is one run of the job: it tries every recording that is due (ListDueRecordingMatches) and
 // stores what it found. A failure of a service is no failure of the job: the recordings it could not
-// try are tried again at their end or the next day, and their state never changes.
+// try are tried again at their end or the next day, and their state never changes. A recording that
+// fails to store (gone meanwhile, a failed write) counts as a failure and the run goes on with the
+// others (W-3); only a cancelled run ends early.
 func (s *Service) Match(ctx context.Context) error {
 	if s.titles == nil {
 		jobs.Skip(ctx)
@@ -213,6 +225,7 @@ func (s *Service) Match(ctx context.Context) error {
 	}
 	c := newMatchCache(s.matchPause)
 	failures := 0
+	seen := map[int64]bool{} // a row that failed to store stays due: it is tried once per run
 	for range matchPasses {
 		now := s.now()
 		rows, err := recordingq.New(s.db.Read).ListDueRecordingMatches(ctx, recordingq.ListDueRecordingMatchesParams{
@@ -224,10 +237,13 @@ func (s *Service) Match(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("%s: due recordings: %w", JobMatch, err)
 		}
-		if len(rows) == 0 {
-			break
-		}
+		fresh := 0
 		for _, row := range rows {
+			if seen[row.ID] {
+				continue
+			}
+			seen[row.ID] = true
+			fresh++
 			found, err := s.decide(ctx, c, row)
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -240,8 +256,11 @@ func (s *Service) Match(ctx context.Context) error {
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}
-				return fmt.Errorf("%s: store: %w", JobMatch, err)
+				failures++
 			}
+		}
+		if fresh == 0 {
+			break
 		}
 	}
 	if failures > 0 {
@@ -286,13 +305,13 @@ func (s *Service) decide(ctx context.Context, c *matchCache, row recordingq.List
 	if series {
 		media = metadata.MediaShow
 	}
-	hits, err := s.searchOnce(ctx, c, media, title)
+	search, err := s.searchOnce(ctx, c, media, title)
 	if err != nil {
 		return nil, err
 	}
 	want, year := foldTitle(title), int(row.Year.Int64)
 	var ids []int64
-	for _, h := range hits {
+	for _, h := range search.hits {
 		if h.Media != media || (foldTitle(h.Title) != want && foldTitle(h.OriginalTitle) != want) {
 			continue
 		}
@@ -303,8 +322,8 @@ func (s *Service) decide(ctx context.Context, c *matchCache, row recordingq.List
 			ids = append(ids, h.TMDBID)
 		}
 	}
-	if len(ids) != 1 {
-		return nil, nil
+	if len(ids) != 1 || !search.complete {
+		return nil, nil // two candidates, none, or more pages than were read (H-8)
 	}
 	t, err := s.titleOnce(ctx, c, media, ids[0])
 	if errors.Is(err, model.ErrNotFound) {
@@ -373,25 +392,55 @@ func (s *Service) episodeOf(ctx context.Context, c *matchCache, t metadata.Recor
 // storeAuto stores what a run of the job found for a recording in one transaction: a unique match
 // replaces none and auto; a run without one keeps an auto match and notes the try. A recording set
 // or removed by hand meanwhile (manual, manual_none) is never changed (K32-T-42). A failed try is
-// noted the same way as one without a match.
+// noted the same way as one without a match. A recording gone meanwhile is left alone.
 func (s *Service) storeAuto(ctx context.Context, id int64, found *matchFound) error {
-	return s.storeMeta(ctx, id, model.RecordingMatchAuto, found, func(cur string) bool {
+	err := s.storeMeta(ctx, id, model.RecordingMatchAuto, found, func(cur string) bool {
 		return cur == model.RecordingMatchNone || (cur == model.RecordingMatchAuto && found != nil)
 	})
+	if errors.Is(err, errRecordingGone) {
+		return nil
+	}
+	return err
 }
+
+// errRecordingGone is storeMeta's answer for a recording that is gone or being deleted (W-3).
+var errRecordingGone = errors.New("recording: gone")
 
 // storeMeta writes the metadata of a recording in one transaction when may allows it for the kind
 // of assignment it has now ("none" without a row): kind auto or manual with found, manual_none or
-// none without. It replaces the images, sets the age rating (unknown without a match) and gives a
-// series match the group of its programme data (K32-T-55). Without permission it only notes the
-// try of the job. After the commit a changed age rating is told (OnAgeRatingChanged).
+// none without. It replaces the images, sets the age rating from the certifications in the rating
+// country of now (unknown without a match; W-1: never a minimum age kept from an earlier request)
+// and gives a series match the group of its programme data (K32-T-55); a recording that was serial
+// only through a series match loses the group when it has none any more (H-5). Without permission it
+// only notes the try of the job. errRecordingGone for a recording that is gone or being deleted.
+// After the commit a changed age rating is told (OnAgeRatingChanged).
 func (s *Service) storeMeta(ctx context.Context, id int64, kind string, found *matchFound, may func(cur string) bool) error {
+	changed, err := s.storeMetaTx(ctx, id, kind, found, may)
+	if err != nil {
+		return err
+	}
+	if changed && s.ageChanged != nil {
+		s.ageChanged(ctx, id)
+	}
+	return nil
+}
+
+func (s *Service) storeMetaTx(ctx context.Context, id int64, kind string, found *matchFound, may func(cur string) bool) (bool, error) {
+	s.ageMu.Lock()
+	defer s.ageMu.Unlock()
 	tx, err := s.db.Write.BeginTx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("recording: begin: %w", err)
+		return false, fmt.Errorf("recording: begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 	q := recordingq.New(tx)
+	k, err := q.GetRecordingMatchKey(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && k.Deleting != 0 {
+		return false, errRecordingGone
+	}
+	if err != nil {
+		return false, fmt.Errorf("recording: metadata: %w", err)
+	}
 	now := s.now().UnixMilli()
 	cur := model.RecordingMatchNone
 	meta, err := q.GetRecordingMeta(ctx, id)
@@ -399,7 +448,7 @@ func (s *Service) storeMeta(ctx context.Context, id int64, kind string, found *m
 	case err == nil:
 		cur = meta.Match
 	case !errors.Is(err, sql.ErrNoRows):
-		return fmt.Errorf("recording: metadata: %w", err)
+		return false, fmt.Errorf("recording: metadata: %w", err)
 	}
 	auto := kind == model.RecordingMatchAuto
 	tried := sql.NullInt64{Int64: now, Valid: auto}
@@ -409,64 +458,66 @@ func (s *Service) storeMeta(ctx context.Context, id int64, kind string, found *m
 	if !may(cur) {
 		if auto && err == nil {
 			if err := q.TouchRecordingMatch(ctx, recordingq.TouchRecordingMatchParams{Now: tried, RecordingID: id}); err != nil {
-				return fmt.Errorf("recording: metadata: %w", err)
+				return false, fmt.Errorf("recording: metadata: %w", err)
 			}
 		}
-		return tx.Commit()
+		return false, tx.Commit()
 	}
 	if found == nil && auto {
 		kind = model.RecordingMatchNone
 	}
 	params, err := metaParams(id, kind, found, tried, now)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := q.UpsertRecordingMeta(ctx, params); err != nil {
-		return fmt.Errorf("recording: metadata: %w", err)
+		return false, fmt.Errorf("recording: metadata: %w", err)
 	}
 	if err := q.DeleteRecordingImages(ctx, id); err != nil {
-		return fmt.Errorf("recording: images: %w", err)
+		return false, fmt.Errorf("recording: images: %w", err)
 	}
 	var age sql.NullInt64
+	series := found != nil && found.title.Media == metadata.MediaShow
 	if found != nil {
 		images := map[string]string{"poster": found.title.Poster, "backdrop": found.title.Backdrop}
 		if found.ep != nil {
 			images["still"] = found.ep.Still
 		}
-		for _, k := range []string{"backdrop", "poster", "still"} {
-			if src := images[k]; src != "" {
-				if err := q.InsertRecordingImage(ctx, recordingq.InsertRecordingImageParams{RecordingID: id, Kind: k, Source: src}); err != nil {
-					return fmt.Errorf("recording: images: %w", err)
+		for _, kind := range []string{"backdrop", "poster", "still"} {
+			if src := images[kind]; src != "" {
+				if err := q.InsertRecordingImage(ctx, recordingq.InsertRecordingImageParams{RecordingID: id, Kind: kind, Source: src}); err != nil {
+					return false, fmt.Errorf("recording: images: %w", err)
 				}
 			}
 		}
-		if a := found.title.MinAge; a != nil {
+		a, err := s.titles.RecordingAge(ctx, found.title.Certifications)
+		if err != nil {
+			return false, fmt.Errorf("recording: age rating: %w", err)
+		}
+		if a != nil {
 			age = sql.NullInt64{Int64: int64(*a), Valid: true}
 		}
-		if found.title.Media == metadata.MediaShow {
-			k, err := q.GetRecordingMatchKey(ctx, id)
-			if err != nil {
-				return fmt.Errorf("recording: group: %w", err)
-			}
-			if !k.SeriesKey.Valid && k.Title.Valid {
-				if _, err := q.SetRecordingSeriesKey(ctx, recordingq.SetRecordingSeriesKeyParams{
-					SeriesKey: sql.NullString{String: seriesKey(k.SeriesID.String, k.Title.String), Valid: true}, ID: id}); err != nil {
-					return fmt.Errorf("recording: group: %w", err)
-				}
-			}
+	}
+	switch {
+	case series && !k.SeriesKey.Valid && k.Title.Valid:
+		if _, err := q.SetRecordingSeriesKey(ctx, recordingq.SetRecordingSeriesKeyParams{
+			SeriesKey: sql.NullString{String: seriesKey(k.SeriesID.String, k.Title.String), Valid: true}, ID: id}); err != nil {
+			return false, fmt.Errorf("recording: group: %w", err)
+		}
+	case !series && k.SeriesKey.Valid && !k.RuleID.Valid && k.Kind != model.RecordingSeries &&
+		!episodeOf(k.EpisodeID.String, int(k.Season.Int64), int(k.Episode.Int64), k.Title.String, k.Subtitle.String).hasKey():
+		if _, err := q.ClearRecordingSeriesKey(ctx, id); err != nil {
+			return false, fmt.Errorf("recording: group: %w", err)
 		}
 	}
 	changed, err := q.SetRecordingAgeRating(ctx, recordingq.SetRecordingAgeRatingParams{AgeRating: age, ID: id})
 	if err != nil {
-		return fmt.Errorf("recording: age rating: %w", err)
+		return false, fmt.Errorf("recording: age rating: %w", err)
 	}
 	if err := tx.Commit(); err != nil {
-		return fmt.Errorf("recording: commit: %w", err)
+		return false, fmt.Errorf("recording: commit: %w", err)
 	}
-	if changed > 0 && s.ageChanged != nil {
-		s.ageChanged(ctx, id)
-	}
-	return nil
+	return changed > 0, nil
 }
 
 // metaParams are the columns of recording_meta for kind with found (nil: the columns of a match
@@ -512,11 +563,26 @@ func metaParams(id int64, kind string, found *matchFound, tried sql.NullInt64, n
 
 // RatingCountryChanged computes the age rating of every match again from its stored certifications
 // with the rating country of today (section 9.3: the new visibility holds at once); no request to a
-// service. Package metadata calls it after a change of the rating country.
+// service. Package metadata calls it after a change of the rating country; the daily upkeep and so
+// the first one after a start repeat it, so a run that failed half way is completed (W-2). It holds
+// ageMu for the whole run: a match stored meanwhile waits and then computes with the new country.
 func (s *Service) RatingCountryChanged(ctx context.Context) error {
 	if s.titles == nil {
 		return nil
 	}
+	var told []int64
+	err := s.recomputeAges(ctx, &told)
+	if s.ageChanged != nil {
+		for _, id := range told {
+			s.ageChanged(ctx, id)
+		}
+	}
+	return err
+}
+
+func (s *Service) recomputeAges(ctx context.Context, told *[]int64) error {
+	s.ageMu.Lock()
+	defer s.ageMu.Unlock()
 	var after int64
 	for {
 		rows, err := recordingq.New(s.db.Read).ListRecordingCertifications(ctx, recordingq.ListRecordingCertificationsParams{AfterID: after, Page: 500})
@@ -541,8 +607,8 @@ func (s *Service) RatingCountryChanged(ctx context.Context) error {
 			if err != nil {
 				return fmt.Errorf("recording: age rating: %w", err)
 			}
-			if n > 0 && s.ageChanged != nil {
-				s.ageChanged(ctx, r.RecordingID)
+			if n > 0 {
+				*told = append(*told, r.RecordingID)
 			}
 		}
 		if len(rows) < 500 {

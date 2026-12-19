@@ -8,6 +8,7 @@ import (
 	"image/jpeg"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -32,6 +33,11 @@ func (f *apiTitles) SearchRecordingTitles(_ context.Context, media, query string
 		{Media: metadata.MediaMovie, TMDBID: 551, Title: "Der Film", OriginalTitle: "The Film", Year: 2010}}, nil
 }
 
+func (f *apiTitles) SearchRecordingMatches(ctx context.Context, media, query string) ([]metadata.ExternalHit, bool, error) {
+	hits, err := f.SearchRecordingTitles(ctx, media, query)
+	return hits, true, err
+}
+
 func (f *apiTitles) RecordingTitle(_ context.Context, media string, id int64) (metadata.RecordingTitle, error) {
 	age := map[int64]int{550: 12, 551: 16}[id]
 	if media != metadata.MediaMovie || age == 0 {
@@ -39,14 +45,21 @@ func (f *apiTitles) RecordingTitle(_ context.Context, media string, id int64) (m
 	}
 	return metadata.RecordingTitle{Media: media, TMDBID: id, IMDBID: "tt0000550", Year: 1999, MinAge: &age,
 		Texts: map[string]metadata.RecordingText{"de": {Title: "Der Film", Overview: "Beschreibung"}}, Cast: []string{"Eine Person"},
-		Certifications: map[string]string{"DE": "12"}, Poster: "/poster550.jpg"}, nil
+		Certifications: map[string]string{"DE": strconv.Itoa(age)}, Poster: "/poster550.jpg"}, nil
 }
 
 func (f *apiTitles) RecordingSeason(context.Context, int64, int) ([]metadata.RecordingEpisode, error) {
 	return nil, model.ErrNotFound
 }
 
-func (f *apiTitles) RecordingAge(context.Context, map[string]string) (*int, error) { return nil, nil }
+// RecordingAge reads the German certificate, like package metadata with the rating country DE.
+func (f *apiTitles) RecordingAge(_ context.Context, certs map[string]string) (*int, error) {
+	n, err := strconv.Atoi(certs["DE"])
+	if err != nil {
+		return nil, nil //nolint:nilerr // no certificate: unknown
+	}
+	return &n, nil
+}
 
 // readSeeker is a bytes.Reader that closes.
 type readSeeker struct{ *bytes.Reader }

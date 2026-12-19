@@ -454,6 +454,8 @@ func TestRecordingQueriesCarryTheRules(t *testing.T) {
 		"SetRecordingAgeRating":   "the match, the correction (after GetVisibleRecording) and a new rating country, by row id",
 		"SetRecordingSeriesKey":   "the match, by row id: the group of a series match from the programme data",
 		"GetRecordingMatchKey":    "the match, by row id, inside the transaction that stores it",
+		// The correction round of package 5a (H-5).
+		"ClearRecordingSeriesKey": "the match and the correction, by row id: the group of a former series match",
 	}
 	name := regexp.MustCompile(`(?m)^-- name: (\w+) :\w+$`)
 	table := regexp.MustCompile(`\brecordings\b`)

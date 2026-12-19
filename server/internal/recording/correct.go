@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/metadata"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store/recordingq"
@@ -130,10 +131,15 @@ func (s *Service) SearchMatch(ctx context.Context, r *http.Request, session mode
 			if err != nil {
 				return nil, err
 			}
-			if !admits(t.MinAge, limit) {
+			// The age in the rating country of now, never one kept with the title (W-1).
+			age, err := s.titles.RecordingAge(ctx, t.Certifications)
+			if err != nil {
+				return nil, err
+			}
+			if !admits(age, limit) {
 				continue
 			}
-			hit.MinAge = t.MinAge
+			hit.MinAge = age
 		}
 		out = append(out, hit)
 	}
@@ -147,8 +153,9 @@ func (s *Service) SearchMatch(ctx context.Context, r *http.Request, session mode
 // Errors: model.ErrNotFound, model.ErrRecordingNotYours (editable); model.ErrSandbox for a recording
 // of the other mode (section 17.2); a *model.ValidationError for a medium or numbers that are none,
 // and for a title that TMDB does not know or that is above the age limit of the profile (the same
-// answer, so the choice tells nothing about a title above the limit); the errors of the metadata
-// services as SearchMatch.
+// answer, so the choice tells nothing about a title above the limit); model.ErrTooManyAttempts
+// beyond the rate of the account, which the search and the choice share (H-4); the errors of the
+// metadata services as SearchMatch. model.ErrNotFound too for a recording deleted meanwhile.
 func (s *Service) SetMatch(ctx context.Context, r *http.Request, session model.Session, publicID string, in model.RecordingMatchInput) error {
 	row, err := s.editable(ctx, r, session, publicID)
 	if err != nil {
@@ -176,12 +183,23 @@ func (s *Service) SetMatch(ctx context.Context, r *http.Request, session model.S
 	if s.titles == nil {
 		return model.ErrProviderNotConfigured
 	}
+	if err := s.correct.Allow(strconv.FormatInt(session.Account.ID, 10), s.now()); err != nil {
+		return err // model.ErrTooManyAttempts: every choice asks TMDB
+	}
 	t, err := s.titles.RecordingTitle(ctx, in.Media, in.TMDBID)
-	if errors.Is(err, model.ErrNotFound) || err == nil && !admits(t.MinAge, ageLimit(session)) {
+	if errors.Is(err, model.ErrNotFound) {
 		return (&model.ValidationError{}).Add("tmdbId", "invalid_value")
 	}
 	if err != nil {
 		return err
+	}
+	// The age in the rating country of now (W-1); storeMeta computes it again under its lock.
+	age, err := s.titles.RecordingAge(ctx, t.Certifications)
+	if err != nil {
+		return err
+	}
+	if !admits(age, ageLimit(session)) {
+		return (&model.ValidationError{}).Add("tmdbId", "invalid_value")
 	}
 	found := &matchFound{title: t}
 	if in.Season > 0 {
@@ -200,6 +218,9 @@ func (s *Service) SetMatch(ctx context.Context, r *http.Request, session model.S
 		}
 	}
 	if err := s.storeMeta(ctx, row.ID, model.RecordingMatchManual, found, func(string) bool { return true }); err != nil {
+		if errors.Is(err, errRecordingGone) {
+			return model.ErrNotFound
+		}
 		return err
 	}
 	s.log.InfoContext(ctx, "recording match set", "recording", row.ID, "account_id", row.AccountID)
@@ -221,6 +242,9 @@ func (s *Service) ClearMatch(ctx context.Context, r *http.Request, session model
 		return fmt.Errorf("recording: ordered in the other mode: %w", model.ErrSandbox)
 	}
 	if err := s.storeMeta(ctx, row.ID, model.RecordingMatchManualNone, nil, func(string) bool { return true }); err != nil {
+		if errors.Is(err, errRecordingGone) {
+			return model.ErrNotFound
+		}
 		return err
 	}
 	s.log.InfoContext(ctx, "recording match cleared", "recording", row.ID, "account_id", row.AccountID)
@@ -228,7 +252,9 @@ func (s *Service) ClearMatch(ctx context.Context, r *http.Request, session model
 }
 
 // RecordingImage answers getLiveRecordingImage: the poster, the backdrop or the still of a
-// recording the profile sees, scaled to size, as WebP with preferWebP. model.ErrNotFound for a
+// recording the profile sees, scaled to size, as WebP with preferWebP. A recording of a group without
+// an image of that kind shows the one of the newest episode of its group with a match that the
+// profile sees (K32-T-55, H-6): the entry of the group in the library names its kinds. model.ErrNotFound for a
 // recording the profile may not see, a request another site started (K32-S-21), a kind the
 // recording has no image of and an image the provider refuses; model.ErrTMDBUnreachable when it
 // could not be fetched for now.
@@ -241,10 +267,19 @@ func (s *Service) RecordingImage(ctx context.Context, r *http.Request, session m
 	if err != nil {
 		return model.StreamSource{}, err
 	}
-	if crossSite(r, session) || s.titles == nil || !metadata.RecordingImageKind(kind, size) {
+	if live.CrossSite(r, session) || s.titles == nil || !metadata.RecordingImageKind(kind, size) {
 		return model.StreamSource{}, model.ErrNotFound
 	}
-	src, err := recordingq.New(s.db.Read).GetRecordingImage(ctx, recordingq.GetRecordingImageParams{RecordingID: row.ID, Kind: kind})
+	q := recordingq.New(s.db.Read)
+	src, err := q.GetRecordingImage(ctx, recordingq.GetRecordingImageParams{RecordingID: row.ID, Kind: kind})
+	if errors.Is(err, sql.ErrNoRows) && row.SeriesKey.Valid {
+		var other int64
+		if other, err = s.groupMatch(ctx, q, sc, row.SeriesKey.String); err == nil && other != 0 && other != row.ID {
+			src, err = q.GetRecordingImage(ctx, recordingq.GetRecordingImageParams{RecordingID: other, Kind: kind})
+		} else if err == nil {
+			err = sql.ErrNoRows
+		}
+	}
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return model.StreamSource{}, model.ErrNotFound
@@ -252,18 +287,4 @@ func (s *Service) RecordingImage(ctx context.Context, r *http.Request, session m
 		return model.StreamSource{}, fmt.Errorf("recording: image: %w", err)
 	}
 	return s.titles.OpenRecordingImage(ctx, src, kind, size, preferWebP)
-}
-
-// crossSite reports a cookie request another site started: Sec-Fetch-Site is present and neither
-// same-origin nor none (the rule of package live). A bearer request (app, TV) carries no ambient
-// credentials and is exempt.
-func crossSite(r *http.Request, session model.Session) bool {
-	if session.IsBearer() {
-		return false
-	}
-	switch r.Header.Get("Sec-Fetch-Site") {
-	case "", "same-origin", "none":
-		return false
-	}
-	return true
 }

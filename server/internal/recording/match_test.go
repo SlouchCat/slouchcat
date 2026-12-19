@@ -38,6 +38,12 @@ type fakeTitles struct {
 	fail     error // every request answers it
 	requests map[string]int
 	opened   []string // the TMDB paths of the images opened
+	// Package 5a, correction round: partial names the queries whose search has more pages than the
+	// match reads (H-8); onTitle runs on every request of a title, outside the lock (W-1, W-3).
+	partial map[string]bool
+	onTitle func()
+	// ageHook runs on every RecordingAge, outside the lock; an error is its answer (W-2).
+	ageHook func() error
 }
 
 func newFakeTitles() *fakeTitles {
@@ -86,7 +92,22 @@ func (f *fakeTitles) SearchRecordingTitles(_ context.Context, media, query strin
 	return out, nil
 }
 
+// SearchRecordingMatches is SearchRecordingTitles with all the pages, unless the test marked the
+// title as one with more pages than the match reads (partial).
+func (f *fakeTitles) SearchRecordingMatches(ctx context.Context, media, query string) ([]metadata.ExternalHit, bool, error) {
+	hits, err := f.SearchRecordingTitles(ctx, media, query)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return hits, !f.partial[query], err
+}
+
 func (f *fakeTitles) RecordingTitle(_ context.Context, media string, id int64) (metadata.RecordingTitle, error) {
+	f.mu.Lock()
+	hook := f.onTitle
+	f.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.requests["title:"+titleKey(media, id)]++
@@ -117,6 +138,14 @@ func (f *fakeTitles) RecordingSeason(_ context.Context, id int64, n int) ([]meta
 // RecordingAge reads the age from the certificate of "DE" or, when the test switched the country,
 // of "CH".
 func (f *fakeTitles) RecordingAge(_ context.Context, certs map[string]string) (*int, error) {
+	f.mu.Lock()
+	hook := f.ageHook
+	f.mu.Unlock()
+	if hook != nil {
+		if err := hook(); err != nil {
+			return nil, err
+		}
+	}
 	f.mu.Lock()
 	country := "DE"
 	if f.requests["country:CH"] > 0 {

@@ -92,6 +92,11 @@ func (s *Service) Maintain(ctx context.Context) error {
 	if err := s.pruneImages(ctx); err != nil {
 		errs = append(errs, fmt.Errorf("images: %w", err))
 	}
+	// The age ratings in the rating country of now (W-2 of the review of package 5a): completes a
+	// recomputation after a change of the country that failed half way; no request to a service.
+	if err := s.RatingCountryChanged(ctx); err != nil {
+		errs = append(errs, fmt.Errorf("age ratings: %w", err))
+	}
 	return errors.Join(errs...)
 }
 

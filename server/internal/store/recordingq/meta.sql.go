@@ -10,6 +10,19 @@ import (
 	"database/sql"
 )
 
+const clearRecordingSeriesKey = `-- name: ClearRecordingSeriesKey :execrows
+UPDATE recordings SET series_key = NULL WHERE id = ?1 AND series_key IS NOT NULL
+`
+
+// A recording that was serial only through a series match loses its group again (H-5).
+func (q *Queries) ClearRecordingSeriesKey(ctx context.Context, id int64) (int64, error) {
+	result, err := q.db.ExecContext(ctx, clearRecordingSeriesKey, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const deleteRecordingImages = `-- name: DeleteRecordingImages :exec
 DELETE FROM recording_images WHERE recording_id = ?1
 `
@@ -36,20 +49,40 @@ func (q *Queries) GetRecordingImage(ctx context.Context, arg GetRecordingImagePa
 }
 
 const getRecordingMatchKey = `-- name: GetRecordingMatchKey :one
-SELECT series_id, title, series_key FROM recordings WHERE id = ?1
+SELECT series_id, title, series_key, deleting, rule_id, kind, episode_id, season, episode, subtitle
+FROM recordings WHERE id = ?1
 `
 
 type GetRecordingMatchKeyRow struct {
 	SeriesID  sql.NullString
 	Title     sql.NullString
 	SeriesKey sql.NullString
+	Deleting  int64
+	RuleID    sql.NullInt64
+	Kind      string
+	EpisodeID sql.NullString
+	Season    sql.NullInt64
+	Episode   sql.NullInt64
+	Subtitle  sql.NullString
 }
 
-// What the group key of a recording is made of (seriesKey), by row id.
+// What the group key of a recording is made of (seriesKey) and what makes it serial without a match
+// (K32-T-55), by row id; deleting: a row being deleted is not matched.
 func (q *Queries) GetRecordingMatchKey(ctx context.Context, id int64) (GetRecordingMatchKeyRow, error) {
 	row := q.db.QueryRowContext(ctx, getRecordingMatchKey, id)
 	var i GetRecordingMatchKeyRow
-	err := row.Scan(&i.SeriesID, &i.Title, &i.SeriesKey)
+	err := row.Scan(
+		&i.SeriesID,
+		&i.Title,
+		&i.SeriesKey,
+		&i.Deleting,
+		&i.RuleID,
+		&i.Kind,
+		&i.EpisodeID,
+		&i.Season,
+		&i.Episode,
+		&i.Subtitle,
+	)
 	return i, err
 }
 
@@ -107,8 +140,10 @@ WHERE r.sandbox_origin = ?1 AND r.deleting = 0 AND r.cancelled_marker = 0
   AND r.programme_start IS NOT NULL AND r.title IS NOT NULL
   AND (r.ended_at IS NULL OR r.ended_at >= ?2)
   AND (m.recording_id IS NULL
-       OR (m.match = 'none' AND (m.tried_at IS NULL
-           OR (r.ended_at IS NOT NULL AND (m.tried_at < r.ended_at OR m.tried_at <= ?3)))))
+       OR (m.match = 'none' AND m.tried_at IS NULL)
+       OR ((m.match = 'none'
+            OR (m.match = 'auto' AND (r.age_rating IS NULL OR (m.media = 'show' AND (m.season IS NULL OR m.episode IS NULL)))))
+           AND r.ended_at IS NOT NULL AND (m.tried_at IS NULL OR m.tried_at < r.ended_at OR m.tried_at <= ?3)))
 ORDER BY r.air_start, r.id
 LIMIT ?4
 `
@@ -144,7 +179,10 @@ type ListDueRecordingMatchesRow struct {
 // matches a recording of the other origin, section 17.2), not being deleted, no marker, with a
 // programme (an instant recording without one is never matched automatically, section 10.2), and
 // without a match yet: never tried (the order), not tried since its end (the end without a match), or
-// tried a day ago or longer and ended at most seven days ago (daily). The oldest broadcast first.
+// tried a day ago or longer and ended at most seven days ago (daily). An automatic match that is
+// incomplete (a series without season and episode, or no age rating) is tried again the same way
+// after the end (decision of the coordinator on 10.2, H-1); a complete one, manual and manual_none
+// never. The oldest broadcast first.
 func (q *Queries) ListDueRecordingMatches(ctx context.Context, arg ListDueRecordingMatchesParams) ([]ListDueRecordingMatchesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listDueRecordingMatches,
 		arg.SandboxOrigin,

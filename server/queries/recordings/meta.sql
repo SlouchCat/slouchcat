@@ -8,7 +8,10 @@
 -- matches a recording of the other origin, section 17.2), not being deleted, no marker, with a
 -- programme (an instant recording without one is never matched automatically, section 10.2), and
 -- without a match yet: never tried (the order), not tried since its end (the end without a match), or
--- tried a day ago or longer and ended at most seven days ago (daily). The oldest broadcast first.
+-- tried a day ago or longer and ended at most seven days ago (daily). An automatic match that is
+-- incomplete (a series without season and episode, or no age rating) is tried again the same way
+-- after the end (decision of the coordinator on 10.2, H-1); a complete one, manual and manual_none
+-- never. The oldest broadcast first.
 SELECT r.id, r.kind, r.rule_id, r.title, r.subtitle, r.season, r.episode, r.categories, r.year, r.series_key,
        r.series_id, m.match, m.tried_at
 FROM recordings AS r
@@ -17,8 +20,10 @@ WHERE r.sandbox_origin = @sandbox_origin AND r.deleting = 0 AND r.cancelled_mark
   AND r.programme_start IS NOT NULL AND r.title IS NOT NULL
   AND (r.ended_at IS NULL OR r.ended_at >= @ended_since)
   AND (m.recording_id IS NULL
-       OR (m.match = 'none' AND (m.tried_at IS NULL
-           OR (r.ended_at IS NOT NULL AND (m.tried_at < r.ended_at OR m.tried_at <= @tried_before)))))
+       OR (m.match = 'none' AND m.tried_at IS NULL)
+       OR ((m.match = 'none'
+            OR (m.match = 'auto' AND (r.age_rating IS NULL OR (m.media = 'show' AND (m.season IS NULL OR m.episode IS NULL)))))
+           AND r.ended_at IS NOT NULL AND (m.tried_at IS NULL OR m.tried_at < r.ended_at OR m.tried_at <= @tried_before)))
 ORDER BY r.air_start, r.id
 LIMIT @page;
 
@@ -54,8 +59,14 @@ UPDATE recordings SET age_rating = @age_rating WHERE id = @id AND age_rating IS 
 UPDATE recordings SET series_key = @series_key WHERE id = @id AND series_key IS NULL;
 
 -- name: GetRecordingMatchKey :one
--- What the group key of a recording is made of (seriesKey), by row id.
-SELECT series_id, title, series_key FROM recordings WHERE id = @id;
+-- What the group key of a recording is made of (seriesKey) and what makes it serial without a match
+-- (K32-T-55), by row id; deleting: a row being deleted is not matched.
+SELECT series_id, title, series_key, deleting, rule_id, kind, episode_id, season, episode, subtitle
+FROM recordings WHERE id = @id;
+
+-- name: ClearRecordingSeriesKey :execrows
+-- A recording that was serial only through a series match loses its group again (H-5).
+UPDATE recordings SET series_key = NULL WHERE id = @id AND series_key IS NOT NULL;
 
 -- name: DeleteRecordingImages :exec
 DELETE FROM recording_images WHERE recording_id = @recording_id;

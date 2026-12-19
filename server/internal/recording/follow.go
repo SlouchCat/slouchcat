@@ -338,6 +338,10 @@ func (s *Service) dropMarkers(ctx context.Context) {
 // with the same title). The first of these that names a programme decides: one is found, more are
 // uncertain. Never another programme takes the row's place.
 func findAgain(row recordingq.Recording, list []live.ChannelProgramme) (live.ChannelProgramme, bool) {
+	// Only the keys of the programme data count here, never season and episode from a match
+	// (package 5a, H-3): following looks for the same airing in the new programme data, which names
+	// episodes the way the broadcaster numbers them; a key of a metadata service could point at
+	// another airing of the same series.
 	start := ms(row.ProgrammeStart.Int64)
 	title := foldTitle(row.Title.String)
 	own := episodeOf(row.EpisodeID.String, int(row.Season.Int64), int(row.Episode.Int64), row.Title.String, row.Subtitle.String)
