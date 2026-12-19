@@ -582,14 +582,14 @@ Ordnersperre während der Aufnahme; Frist für `Stop`; Testbetrieb. Erweitert: `
 ./internal/recording/...` grün (165,1 s); `task server:check:fast` grün; `go tool golangci-lint run` für
 `recording`, `cmd/slouchcat` und `sandboxguard` «0 issues.».
 
-**Abweichung:** Die Tests des Schreibers laufen gegen nachgebaute Mitschnitte (`writer_env_test.go`, Bilder aus
-`livetest.Stream`), nicht gegen einen echten `live.Service` mit `livetest.Upstream`. Von ausserhalb von `live`
-geht das nicht ohne Änderung an `live`: Eine Quelle auf Loopback ist nie freigebbar (K31-S-08), der Testweg zu
-einem nachgebauten Anbieter (`testRoute`, `lookup`, `own`) ist intern, und eine TCP-Verbindung blockiert unter
-`testing/synctest` nicht dauerhaft, die gesteuerte Zeit stünde still. Die Tests in `internal/api` bauen zwar
-`live.New` von aussen, aber nur mit abgewiesenen Verbindungen. Der Nachbau ist seit der Korrekturrunde dem
-Mitschnitt angeglichen (Blockzeit, ungelesenes neuestes Bild, Tabellen nur bei Änderung, Nähte `disturbed`,
-`limit` und `overrun`). Den Mitschnitt selbst prüfen die Tests aus 4a.
+**Tests gegen den echten Fernsehdienst:** Die meisten Tests des Schreibers laufen gegen nachgebaute Mitschnitte
+(`writer_env_test.go`, Bilder aus `livetest.Stream`). Der Nachbau ist seit der Korrekturrunde dem Mitschnitt
+angeglichen (Blockzeit, ungelesenes neuestes Bild, Tabellen nur bei Änderung, Nähte `disturbed`, `limit` und
+`overrun`). Dazu kommen seit dem Nachtrag zu W-5 Tests Ende zu Ende gegen den echten `live.Service`
+(`server/internal/live/recording_e2e_test.go`, siehe unten). Von aussen und ohne Änderung an `live` ist der Weg
+über `livetest.Upstream` (TCP) verschlossen: Eine Quelle auf Loopback ist nie freigebbar (K31-S-08), und eine
+TCP-Verbindung blockiert unter `testing/synctest` nicht dauerhaft, die gesteuerte Zeit stünde still. Die neuen
+Tests nehmen darum den Weg der Mitschnitt-Tests aus 4a, Quellen als Pipes.
 
 **Korrekturrunde nach dem Architektur-Review** (ein kritischer, fünf wichtige Befunde, acht Hinweise):
 
@@ -622,6 +622,43 @@ Mitschnitt angeglichen (Blockzeit, ungelesenes neuestes Bild, Tabellen nur bei �
   ohne Ordner, Sofortaufnahme mit Wartezeit, Stopp durch ein Profil und Herunterfahren bei hängendem echtem
   Schreiber (`ee5f89b5b`). Die Grenzen in `TestWriterDisturbance` lassen ein Bild mehr zu: Wie in `live` geht
   der ungelesene Rest der alten Generation verloren.
+- **W-5, Nachtrag: ganz behoben** (`ae2d7f3ad`). Tests Ende zu Ende im externen Testpaket `live_test`
+  (`server/internal/live/recording_e2e_test.go`): echter `live.Service`, echter Schreiber über
+  `recording.LiveTaps`, echter Planer, Aufnahmeordner in `t.TempDir()`, gesteuerte Zeit. Die Testumgebung von
+  `live` (Quellen als Pipes mit `livetest.Stream`) leiht `server/internal/live/export_test.go` aus; die Datei
+  wird nur mit den Tests übersetzt, der Produktionscode von `live` bleibt unverändert, und das Server-Binary
+  bekommt keine neue Funktion. Fälle:
+  - Einzelaufnahme: «Abgeschlossen», die Datei ist Paket für Paket der gesendete Strom ab dem ersten
+    Startpunkt, der Index ist gültig.
+  - Drei Konten auf demselben Sender: eine Verbindung zum Anbieter, drei Dateien.
+  - Quellenwechsel mitten in der Aufnahme: neue Verbindung nach der Schonfrist, eine Naht, Ende am Fensterende,
+    «Abgeschlossen» (2,6 s fehlen, unter der Toleranz).
+  - Zugang mit einem Platz: Die laufende Aufnahme behält ihren Platz, ein Zuschauer eines anderen Senders bekommt
+    «Empfangsplätze belegt», ein Zuschauer desselben Senders schaut ohne zweite Verbindung mit (K32-T-53). Hält
+    ein Zuschauer den Platz, wartet die Aufnahme («kein Platz») und beginnt, sobald er weg und die Schonfrist um
+    ist; die Wartezeit fehlt (`late_start`).
+  - Abweichung vom Auftrag: Dort sollte der Zuschauer einer Aufnahme, die den einzigen Platz hält, den Platz
+    bekommen (mit Verweis auf K32-T-56). Das widerspricht K32-T-53 («Eine laufende Aufnahme behält ihren
+    Platz») und `TestTapKeepsItsSlotAgainstAViewer`. K32-T-56 betrifft nur die Runden des Dauerversuchs. Gebaut
+    ist darum das Verhalten nach K32-T-53.
+- **Reste der Nachprüfung** (`1af1b7284`):
+  - `s.begin` ist ein Semaphor (Kanal mit Kapazität 1). `Stop` wartet darauf mit `select` und Frist, ohne
+    Abfragen und ohne Goroutine über die Frist hinaus.
+  - `finish` schliesst `reportQuit` auf jedem Weg, auch nach einer Panik.
+  - Im Formatkommentar des Index steht jetzt: Die Lücke bedeutet fehlende Zeit nur zusammen mit «Naht». Leser
+    dulden am Dateiende ein angefangenes Paket und Daten ohne Eintrag.
+  - Der Rückfall auf die Zeile zählt einen gültigen Ordner der Zeile als Daten und endet dann «Unvollständig»,
+    nicht «Fehlgeschlagen». Die fehlende Zeit kommt aus den Zahlen der Zeile, nie aus `updated_at`.
+- **Belege des Nachtrags** (im Käfig, nacheinander, auf `1af1b7284`):
+  - `go build ./...` ohne Ausgabe.
+  - `go vet ./internal/live/ ./internal/recording/...` ohne Befund.
+  - `go test -count=1 ./internal/live/...` grün.
+  - `go test -count=1 -race ./internal/live/` grün (181,1 s).
+  - `go test -count=1 ./internal/recording/...` grün.
+  - `go test -count=1 -race ./internal/recording/...` grün (215,3 s).
+  - `go tool golangci-lint run ./internal/live/... ./internal/recording/...`: «0 issues.».
+  - `task server:check:fast` grün.
+  - Die neuen Tests Ende zu Ende mit `-count=10` grün (187,6 s).
 - **Belege der Korrekturrunde** (im Käfig, nacheinander, auf `28959e1ae`):
   - `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
   - `go test -count=1` für `./internal/recording/...`, `./internal/live/...`, `./internal/api/...`,
@@ -645,8 +682,19 @@ Mitschnitt angeglichen (Blockzeit, ungelesenes neuestes Bild, Tabellen nur bei �
 - Die Aufnahmezeit hinter dem letzten Startpunkt vor einem Neustart ist geschätzt, aus Bytes je Zeit der
   Einträge davor.
 - Nach einem aufgegebenen Lauf (hängende Platte) landet höchstens der Schreibaufruf noch, der gerade lief.
+- An einer Naht trägt der erste Eintrag danach dieselbe Aufnahmezeit wie der letzte davor. Die Daten hinter dem
+  letzten Startpunkt vor der Naht, bis zu einer Bildgruppe, haben im Index keine Dauer. Das zeigt der Test mit
+  Quellenwechsel.
+- Befund in `live`, nicht geändert: Liefert ein Sender weniger als 512 Pakete in 8 s (rund 96 kbit/s), überspannt
+  ein Ringblock mehr als `ringSpan`. Dann wird der Block entfernt, in dem der Mitschnitt liest, und jeder Block
+  bringt einen Überlauf mit Naht (im Versuch alle 28 s, 4 s fehlend je Naht). Fernsehsender liegen weit
+  darüber; reine Radiokanäle in einer Senderliste können darunter liegen. Die Tests Ende zu Ende senden darum
+  rund 95 Pakete je Sekunde.
 - Nicht gebaut (spätere Pakete): Löschen, Abgleich, Verlauf und Meldungen (4c), Metadaten (5a), Wiedergabe
   (5b, 5c), Oberflächen.
+
+**Offen für Marco (nicht gebaut):** eine Obergrenze für den entschuldigten Weg bis zum ersten Startpunkt einer
+Sofortaufnahme. Nach dem Wortlaut von K32-T-20 ist er heute unbegrenzt, auch wenn die Quelle tot ist.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
