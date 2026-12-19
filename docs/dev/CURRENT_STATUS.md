@@ -374,6 +374,27 @@ der Absage folgt der zweite Versuch sofort; beide Male wird der Test rot. Belege
 Unterpakete `ok`); `go test -count=1 -race ./internal/live/` grün (130,4 s);
 `go tool golangci-lint run ./internal/live/...` «0 issues.»; `go build ./...` ohne Ausgabe.
 
+**Nachprüfung von R-1, Befunde W-1 und H-1, behoben:** W-1 (wichtig): Hängte sich ein Zuschauer an den
+Empfang, während ein Halteversuch auf den Anbieter wartete, und sagte der Anbieter diesen Versuch wegen des
+Limits ab, lernte das Login nichts, und der nächste Versuch (jetzt ein normaler, für den Zuschauer) wartete
+nicht. Eine zweite Absage gleich danach liess den Empfang wieder in den Dauerversuch gehen, und der Strom des
+Zuschauers endete. Jetzt fragt der Halteversuch bei einer Limit-Absage, ob gerade ein Zuschauer zuschaut
+(Wandlungen zählen nicht); wenn ja, lernt und speichert das Login die Sperrzeit wie auf dem Weg der Zuschauer,
+und der nächste Versuch wartet sie ab. Gewählt ist die nachgeholte Lektion statt einer eigenen Wartezeit nach
+`heldRefused`, weil sie den normalen Weg genau nachbildet (gleiche Sperrzeit, gleicher gespeicherter Wert,
+gleiche Wartezeit) und nur `openHeld` ändert; eine Wartezeit hätte `setup` je Empfang unterscheiden müssen.
+Ein Empfang, den nur Mitschnitte halten, lernt weiterhin nie (K32-T-56); ohne Mitschnitt ändert sich nichts.
+H-1 (Hinweis): Die Markierung eines Halteversuchs gilt nur noch, solange der Empfang einen Mitschnitt und keinen
+Zuschauer hat, auch wenn `holdOn` sie vor dem Anhängen eines Zuschauers gesetzt hat. Tests
+`TestViewerOfAHoldAttemptLearnsAsEver`, `TestAttemptAfterAViewerCameBehindTheHold`,
+`TestHeldRefusalDelaysTheHoldOfAnotherReception` (zwei gehaltene Empfänge desselben Logins teilen die Wartezeit
+nach einer Absage) und `TestNewReceptionAfterASourceChangeLearns` (ein neuer Empfang nach einer Quellenänderung
+lernt auf seiner ersten Leiter wieder). Gegenprobe: Ohne die nachgeholte Lektion folgt nach der Absage sofort ein
+zweiter Versuch, ohne die Änderung an der Markierung bleibt der Versuch markiert; beide Tests werden rot. Belege
+(im Käfig, nacheinander): `go build ./...` ohne Ausgabe; `go test -count=1 ./internal/live/...` grün (`live`
+22,6 s, alle Unterpakete `ok`); `go test -count=1 -race ./internal/live/` grün (132,7 s);
+`go tool golangci-lint run ./internal/live/...` «0 issues.».
+
 **Abgebrochener Aufbau eines Halteversuchs** (gelesen, ohne Änderung): Ein Zuschauer, der sich anstellt,
 wartet auf die Rückkehr des abgebrochenen Halteversuchs. Alle Öffner achten den Abbruch sofort, eine längere
 Wartezeit ergibt sich nicht. HTTP-TS und Xtream (`/live/…/<id>.ts` über `source.Detecting.Open` und
