@@ -187,6 +187,64 @@ Staffel von `xmltv_ns` und erkennt keine Auflösungen mehr; die Beschreibung des
 Kontext endet, dass er unter keiner Sperre läuft und kein Laden anstossen darf; ein Test belegt, dass der Wert
 einer Panic nicht ins Protokoll gelangt.
 
+### Bau: Paket 3b, Teil 1 (Planung)
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
+Vertrag 1.60.0, nur additiv.
+
+- **Migration 00111 (Abschnitt 12):** Tabelle `recordings` mit allen Spalten des Konzepts, auch denen, die
+  erst der Schreiber füllt (Bytes, Dauer, Nähte, fehlende Sendezeit, Kennung des Speichers, relativer Pfad,
+  «ganze Sendung»), Altersfreigabe als eigene Spalte (leer = unbekannt = 18). Die zwei partiellen eindeutigen
+  Indizes aus K32-T-30, Indizes für Planer, Listen und Verweise. `rule_id` ist eine einfache Zahl ohne
+  Fremdschlüssel: Teil 2 legt `recording_rules` an, leert die Spalte beim Löschen einer Regel und ergänzt den
+  eindeutigen Index je Regel und Sendungsbeginn, ohne `recordings` neu zu bauen. Die Sicht
+  `visible_recordings` ist die eine Stelle der Altersregel (`COALESCE(age_rating, 18) <= min(Profil, Konto)`),
+  des Fernsehrechts von Konto und Profil und der Kontotrennung. Eingefrorener Stand
+  `testdata/db/aufnahmen-3b1.sql`.
+- **Aufnahmedienst (`internal/recording/recordings.go`, `quota.go`):** Einzelaufnahme (der Server sucht die
+  Sendung über die **jetzige** Zuordnung des Senders und kopiert sie; 409 `programme_changed`; 200 mit der
+  vorhandenen; Fenster ±5 min; 422 `programme_too_long` über 12 Stunden), Sofortaufnahme (laufende Sendung ohne
+  Dauer, sonst Dauer aus 30/60/90/120/180; Ordner, Platte und Kontingent sofort mit 409; ohne Platz angelegt
+  und wartend, 201), Listen nach Ansicht mit Cursor und Zahl, Einzelheiten, Absagen und Beenden, Speicheranzeige,
+  Kennzeichen für den Programmführer. Prüfreihe nach 9.6 an jeder Operation im Dienst: Fernsehrecht (404),
+  Konto (404), «Nur im Heimnetz» als Strengeres aus gemerktem und heutigem Wert (404), Altersregel (404, beim
+  Anlegen 202 nach O-4), Recht zum Ändern (403 `recording_not_yours`), dann Zustand und Grenzen. Schutzgrenze
+  500 geplante je Konto (422).
+- **Planer (`internal/recording/planner.go`):** austauschbare Uhr, ein Wecker auf das nächste Ereignis,
+  Sicherheitsprüfung alle 30 s, Versuch einer Wartenden alle 10 s und beim Signal «Platz verfügbar»
+  (`SlotAvailable`, exportiert, blockiert nie). Jeder Übergang ist eine bedingte Änderung einer Zeile;
+  höchstens ein Lauf je Aufnahme. Wiederherstellen nach K32-T-25, die Herkunft zuerst. Prüfreihe K32-T-26:
+  Herkunft, Recht und Sender, Ordner/Platte/Kontingent ohne Wirkung nach aussen, dann die Engine, dann die
+  Zulassung als Transaktion (scheitert sie, wird der Lauf sofort beendet und die Aufnahme wartet).
+  Endzustände nach K32-T-21 mit der Rangfolge der Gründe aus 7.1; «Abgebrochen» ohne Daten entfernt die Zeile.
+  Herkunft im Testbetrieb nach 17.2: Eine fremde Zeile beginnt nie, wird nie fortgesetzt und bleibt im
+  offenen Fenster unberührt; danach schliesst die Kopie sie nur in der Datenbank ab.
+- **Engine:** eine schmale Schnittstelle (`Begin`, `Settle`, ein `Run` mit `Write`, `Stop`, `Done`,
+  `Result`), die nicht vom Mitschnitt in `live` abhängt. Die Attrappe gibt es nur in den Tests. **Der Planer
+  startet im Server mit Paket 4b**: Bis dahin bleiben Einzelaufnahmen «Geplant» und Sofortaufnahmen
+  «Wartend» (`no_slot`); es gibt keine Engine im Server, die «nicht gebaut» meldet.
+- **Verwaltung:** `getLiveRecordingActivity` mit Sender, Zeit, Zustand und Konto, ohne Titel (O-13); Belegung
+  und Zahl der Aufnahmen in `getLiveRecordingSettings`, `listLiveRecordingAccounts` und
+  `setLiveRecordingQuota`. Sperre aus 6.7: Solange Aufnahmen des laufenden Betriebs in einen Speicher
+  geschrieben wurden, nimmt der Server beim Festlegen nur einen Ordner mit der Marke desselben Speichers an;
+  ein leerer Ordner (auch derselbe Pfad) wird mit 409 `recording_folder_invalid` (`empty_or_marked`)
+  abgelehnt und bekommt keine Marke.
+- **Programmführer:** `LiveProgramme` und `LiveProgrammeBrief` tragen das freiwillige Kennzeichen
+  `recording` (Kennung und Zustand), im Handler aus dem Aufnahmedienst ergänzt und nach 9.3 gefiltert.
+  `live` importiert `recording` nicht; `recording` liest den Fernsehdienst über eine eigene Schnittstelle
+  (`live/recordchannel.go`: Sender ohne Adresse, Sender «Nur im Heimnetz», Ort der Anfrage).
+
+**Nicht in diesem Teil:** Serienregeln, Nachziehen nach den Programmdaten, Folgenschlüssel, Löschen von
+Profil und Konto (Teil 2); Schreiber und Datei (4b); Löschen, Meldungen, Verlauf und der Versuch nach dem
+Löschen einer Aufnahme (4c); Metadaten und damit eine bekannte Freigabe (5a; die Altersregel ist gebaut und mit
+gesetzter Spalte getestet); Wiedergabe (5b, 5c); Oberflächen.
+
+**Geprüft (Stufe 1):** `go build ./...`; `go test -count=1` für `./internal/recording/...`,
+`./internal/api/...` (Vertrags- und Schema-Tests, `TestRecordingViewers`, `TestRecordingViewerRights`),
+`./internal/live/...`, `./internal/sandboxguard/...` und `./internal/store/...`; `task gen` ohne Änderung am
+erzeugten Code; `task server:check:fast`; `golangci-lint` ohne Befund für `recording`, `api`, `live`, `model`
+und `cmd`.
+
 **Offen:** Staffel 0 (Specials, etwa `S00E05`) bleibt leer, die Folge gilt dann als nicht eindeutig erkannt
 und wird aufgenommen. Die Serienkennung ist der Teil von `dd_progid` vor dem Punkt und trägt das Präfix
 (`EP`, `SH`, …); die Vereinheitlichung für den Vergleich macht Paket 3b. Der Rückruf kommt auch mit leerer
