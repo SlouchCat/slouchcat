@@ -68,9 +68,9 @@ func episodeXMLTV(start time.Time) string {
 }
 
 // episodeEnv is a started service with a programme source at episodeURL and a list whose channel «Eins»
-// (tvg-id eins.de) is mapped to it by the first load; it returns the id of «Eins» and the start of the
-// programme data.
-func episodeEnv(t *testing.T) (*env, *episodeGuide, int64, time.Time) {
+// (tvg-id eins.de) is mapped to it by the first load; it returns the routes to fake providers, the id of
+// «Eins» and the start of the programme data.
+func episodeEnv(t *testing.T) (*env, *routes, int64, time.Time) {
 	t.Helper()
 	g := &episodeGuide{}
 	u := livetest.NewUpstream(g)
@@ -86,7 +86,7 @@ func episodeEnv(t *testing.T) (*env, *episodeGuide, int64, time.Time) {
 	}
 	a.set(listAddress, "#EXTM3U\n#EXTINF:-1 tvg-id=\"eins.de\",Eins\nhttp://198.51.100.7/1.ts\n")
 	list := e.createList("Liste", listAddress, model.LiveSourceInput{})
-	return e, g, e.channelsOf(list.ID)["Eins"].id, start
+	return e, r, e.channelsOf(list.ID)["Eins"].id, start
 }
 
 // TestChannelProgrammesWithEpisodes: a load stores the episode data, ChannelProgrammes returns it by start

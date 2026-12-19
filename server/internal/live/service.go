@@ -167,6 +167,8 @@ type Service struct {
 	// guideFail is the class of the last failed load of each programme source and the first
 	// failed load after the last good one (13.2), guarded by mu; in memory only.
 	guideFail map[int64]guideFailure
+	// guideHook is the hook after every programme load (guidehook.go, concept 32 K32-T-28).
+	guideHook guideHook
 
 	// reloadMu makes each reload one step from the database read to the apply, so an older
 	// snapshot can never replace a newer one.
@@ -315,6 +317,9 @@ func (s *Service) stop() {
 		<-rc.done
 	}
 	s.bg.Wait()
+	if !s.guideHook.stop(guideHookWait) {
+		s.log.Warn("live guide hook still running at stop")
+	}
 	s.stopFlush(context.Background())
 }
 

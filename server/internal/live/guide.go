@@ -127,6 +127,8 @@ type guideLoad struct {
 	guide *epg.Guide
 	etag  string
 	lm    string
+	// stored: the load replaced programmes of this source (the hook after the load, guidehook.go).
+	stored bool
 }
 
 // LoadGuides loads every programme source, one run at a time (13.2): a download with ETag and Last-Modified (304 is
@@ -142,6 +144,11 @@ func (s *Service) LoadGuides(ctx context.Context, byHand bool) error {
 // loadGuides is LoadGuides; with sourceID not 0 only that programme source is fetched, and the
 // mapping takes the others as stored. A source that is gone meanwhile loads nothing.
 func (s *Service) loadGuides(ctx context.Context, byHand bool, sourceID int64) error {
+	var loads []*guideLoad
+	// The hook after the programme data (concept 32 K32-T-28, A-17): after every run, also one that
+	// fails or breaks off, with the sources whose programmes it replaced. Deferred before the lock, so
+	// it is told after the lock is released; it does not wait for the hook.
+	defer func() { s.guideHook.fire(s.log, storedSources(loads)) }()
 	s.guideMu.Lock()
 	defer s.guideMu.Unlock()
 	rows, err := liveq.New(s.db.Read).ListLiveGuideSources(ctx)
@@ -156,7 +163,6 @@ func (s *Service) loadGuides(ctx context.Context, byHand bool, sourceID int64) e
 	}
 	now := s.now()
 	var failed []string
-	var loads []*guideLoad
 	defer func() {
 		for _, l := range loads {
 			_ = l.file.Close()
@@ -510,6 +516,7 @@ func (s *Service) storeProgrammes(ctx context.Context, l *guideLoad) error {
 		if err != nil {
 			return err
 		}
+		l.stored = true
 	}
 	raw, err := json.Marshal(ids)
 	if err != nil {
@@ -519,6 +526,7 @@ func (s *Service) storeProgrammes(ctx context.Context, l *guideLoad) error {
 		Ids: string(raw)}); err != nil {
 		return fmt.Errorf("live: remove programmes: %w", err)
 	}
+	l.stored = true
 	return nil
 }
 
