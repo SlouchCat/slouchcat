@@ -739,7 +739,9 @@ hängt an keiner Zeile von `live_programmes` und übersteht deren Löschen.
 oder nach dem Zeitplan des Betreibers) ruft am Ende jedes Laufs einen Rückruf auf, den der Aufnahmedienst
 einträgt: auch nach einem teilweise gescheiterten oder abgebrochenen Lauf, mit der Liste der Quellen, deren
 Sendungen neu gespeichert wurden, und ausserhalb der Sperre des Ladens, damit ein langsamer Abgleich das Laden
-nicht aufhält. Es gibt keine zusätzliche Überwachung und keinen häufigeren Abruf wegen einer Aufnahme.
+nicht aufhält. Die Liste ist nur ein Hinweis und kann leer sein (etwa wenn sich allein die Zuordnung eines
+Senders geändert hat): Der Dienst prüft nach jedem Rückruf alle offenen Zeilen und Regeln. Enden mehrere Läufe,
+während ein Rückruf läuft, folgt ein einziger weiterer Aufruf. Es gibt keine zusätzliche Überwachung und keinen häufigeren Abruf wegen einer Aufnahme.
 
 Der Dienst sucht dann für jede geplante, wartende oder laufende Aufnahme und jeden Merker «abgesagt» ihre
 Sendung im neuen Stand. Gesucht wird im Programmkanal, der dem Sender **jetzt** zugeordnet ist (die Zuordnung
@@ -844,6 +846,13 @@ Programmführer zeigt sie nicht. Altersangaben und Bilder aus den Programmdaten 
 oder, ohne Kennung, ihr Titel dem der Regel gleicht (verglichen ohne Gross- und Kleinschreibung und mit
 vereinheitlichten Leerzeichen und Zeichenformen). Die Zugehörigkeit kommt aus den Programmdaten: Eine künftige
 Sendung hat noch keine Kennung eines Metadaten-Dienstes.
+
+Verglichen wird die Serienkennung **normiert** [E, Befund aus dem Review von Paket 3a]: Programmdaten nach dem
+Muster von Gracenote führen dieselbe Serie in Folgen als `EP01234567.0042` und in Serienzeilen als
+`SH01234567.0000`. Hat der Teil vor dem Punkt die Form «`EP` oder `SH`, dann nur Ziffern», zählen nur die
+Ziffern; jede andere Kennung gilt unverändert. Sonst träfe eine Regel aus einer Serienzeile keine ihrer Folgen.
+Staffel 0 (Sonderfolgen, `S00E05`) liest der Leser nicht als Staffel: Solche Sendungen haben dann keinen
+Schlüssel aus Staffel und Folge und werden im Zweifel aufgenommen.
 
 Jede Sendung und jede Aufnahme trägt **alle** Schlüssel, die sie hat, vom stärksten zum schwächsten:
 
