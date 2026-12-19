@@ -826,3 +826,239 @@ func TestTapHoldTeachesNothingAfterItRecovered(t *testing.T) {
 		}
 	})
 }
+
+// TestViewerOfAHoldAttemptLearnsAsEver (W-1): a viewer attaches to a reception that runs for its
+// tap alone while an attempt of its hold waits for the provider, on the ladder after it recovered.
+// The provider refuses that attempt for its limit. The viewer is then treated as on the way of the
+// viewers: the refusal teaches the login its lock time (in the service and in the database), and
+// the next attempt, the viewer's own, waits for it. The reception does not hold on after a second
+// refusal right behind the first, which would end the stream of the viewer.
+func TestViewerOfAHoldAttemptLearnsAsEver(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.seedViewer()
+		var hang atomic.Bool
+		gate := make(chan struct{})
+		e.s.openFor = func(int64) opener {
+			return func(ctx context.Context) (io.ReadCloser, error) {
+				if hang.CompareAndSwap(true, false) {
+					select { // a provider that takes its time to answer
+					case <-gate:
+					case <-ctx.Done():
+						return nil, ctx.Err()
+					}
+				}
+				return e.pipe.open(ctx)
+			}
+		}
+		e.start()
+		conns := e.feedKeeping()
+		ch := e.insertChannels(model.LiveSourceList, 2, 2, 10)
+		cat := e.s.cat.Load()
+		key := cat.byID[ch[0]].login
+		stored := func() string {
+			t.Helper()
+			return e.text(`SELECT lock_ms FROM live_sources WHERE id = ?`, cat.byID[ch[0]].sourceID)
+		}
+		time.Sleep(restartHold)
+		limit := &source.StatusError{Code: 509}
+		round := max(tapRetryEvery, lockMax)
+
+		// The first ladder learns 1 s and 2 s, the hold takes the connection again.
+		e.pipe.setFail(limit)
+		began := time.Now()
+		tap := e.openTap(ch[0])
+		l := readTap(t, tap)
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+		want := e.s.slots.lockOf(key)
+		e.pipe.setFail(nil)
+		time.Sleep(time.Until(began.Add(lockFirst + round + 15*time.Second)))
+		synctest.Wait()
+		if want != 2*lockFirst || stored() != "2000" || l.size() == 0 || l.ended() != nil {
+			t.Fatalf("before the break: lock time %v, stored %s ms, %d bytes read, the tap ended with %v", want, stored(), l.size(), l.ended())
+		}
+
+		// The connection breaks; the first attempt of the ladder is one of the hold and waits for
+		// the provider. A viewer of the same channel attaches meanwhile.
+		e.pipe.setFail(limit)
+		hang.Store(true)
+		opens := e.opens()
+		conns.breakAll()
+		time.Sleep(5 * time.Second)
+		synctest.Wait()
+		if hang.Load() || e.opens() != opens || !e.s.slots.queued(key) {
+			t.Fatalf("the attempt of the hold does not wait for the provider: began %v, %d connections", !hang.Load(), e.opens()-opens)
+		}
+		f := e.fetch(viewerSession(1, 1, 10), ch[0])
+		synctest.Wait()
+		select {
+		case err := <-f.done:
+			t.Fatalf("the viewer was refused: %v", err)
+		default:
+		}
+
+		// The provider refuses it: the login learns, as from the attempt of a viewer.
+		refused := time.Now()
+		close(gate)
+		synctest.Wait()
+		if got, db := e.s.slots.lockOf(key), stored(); got != 2*want || db != "4000" || e.opens() != opens+1 {
+			t.Fatalf("after the refusal: lock time %v, stored %s ms, %d connections; want %v, 4000 ms and one", got, db, e.opens()-opens, 2*want)
+		}
+		// The next attempt waits for that lock time; the provider takes it.
+		e.pipe.setFail(nil)
+		time.Sleep(2*want + 5*time.Second)
+		synctest.Wait()
+		if at := e.pipe.openTimes(); len(at) != opens+2 || at[opens+1].Sub(refused) != 2*want {
+			t.Fatalf("connections %v after the refusal, want the next one %v after it", since(refused, at[opens:]), 2*want)
+		}
+		// The viewer got data of the new connection; its fetch ends with the new generation, as
+		// after every reconnect (the device comes back at once), not with the hold.
+		if err := <-f.done; err != nil || len(f.d.bytes()) == 0 {
+			t.Fatalf("the fetch of the viewer: %v with %d bytes", err, len(f.d.bytes()))
+		}
+		if state, p := e.problemOf(cat.byID[ch[0]].sourceID); state != model.LiveStateReceiving || p != "" || l.ended() != nil {
+			t.Fatalf("the reception is %s with problem %q, the tap ended with %v", state, p, l.ended())
+		}
+	})
+}
+
+// TestAttemptAfterAViewerCameBehindTheHold (H-1): the wait of a hold ended for its next attempt
+// (holdOn marked it), then a viewer attaches and the tap goes before the attempt begins. The
+// attempt is none of a hold and teaches the login as ever.
+func TestAttemptAfterAViewerCameBehindTheHold(t *testing.T) {
+	rc := newReception(newPipeSource().open, discardLog(), noScrub, nil)
+	defer rc.stop()
+	rc.linger = time.Minute
+	tap := tapOf(t, rc)
+	rc.mu.Lock()
+	rc.heldErr, rc.heldTry = errGone, true // as holdOn leaves it for the attempt after its wait
+	rc.mu.Unlock()
+	v, ok := rc.attach()
+	if !ok {
+		t.Fatal("the viewer did not attach")
+	}
+	defer v.close()
+	tap.Close()
+	ctx := rc.attemptCtx()
+	if ctx.Value(heldAttempt{}) != nil {
+		t.Fatal("the attempt after a viewer came and the tap went is one of a hold")
+	}
+	sl := newSlots()
+	key := loginKey("198.51.100.7:80|u")
+	var stored []time.Duration
+	sl.learned = func(_ loginKey, d time.Duration) { stored = append(stored, d) }
+	sl.configure(map[loginKey]*loginSpec{key: {capacity: 2, limited: true}})
+	open := gated(sl, key, func(context.Context) (io.ReadCloser, error) {
+		return nil, &source.StatusError{Code: 509}
+	}, nil)
+	if _, err := open(ctx); !limitRefusal(err) {
+		t.Fatalf("open: %v", err)
+	}
+	if got := sl.lockOf(key); got != lockFirst || !slices.Equal(stored, []time.Duration{lockFirst}) {
+		t.Fatalf("lock time %v, stored %v; want %v learned and stored", got, stored, lockFirst)
+	}
+}
+
+// TestHeldRefusalDelaysTheHoldOfAnotherReception: two receptions of the same login hold on for
+// their recordings. The provider refuses the attempt of the one for its limit: the attempt of the
+// other waits after it the lock time of the login (at least lockFirst), the attempts of a hold of
+// a login keep it among themselves. A setup of a viewer does not wait for it.
+func TestHeldRefusalDelaysTheHoldOfAnotherReception(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sl := newSlots()
+		key := loginKey("198.51.100.7:80|u")
+		sl.configure(map[loginKey]*loginSpec{key: {capacity: 2, limited: true, lockMS: 3000}})
+		a := gated(sl, key, func(context.Context) (io.ReadCloser, error) {
+			return nil, &source.StatusError{Code: 509}
+		}, nil)
+		var openedAt time.Time
+		b := gated(sl, key, func(context.Context) (io.ReadCloser, error) {
+			openedAt = time.Now()
+			return io.NopCloser(strings.NewReader("")), nil
+		}, nil)
+		refused := time.Now()
+		if _, err := a(heldCtx(t.Context())); !limitRefusal(err) || time.Since(refused) != 0 {
+			t.Fatalf("the attempt of A: %v after %v", err, time.Since(refused))
+		}
+		done, err := sl.setup(t.Context(), key)
+		if err != nil || time.Since(refused) != 0 {
+			t.Fatalf("a setup of a viewer after the refusal of A waited %v: %v", time.Since(refused), err)
+		}
+		done(false)
+		body, err := b(heldCtx(t.Context()))
+		if err != nil {
+			t.Fatalf("the attempt of B: %v", err)
+		}
+		_ = body.Close()
+		if got := openedAt.Sub(refused); got != 3*time.Second {
+			t.Fatalf("the attempt of B opened %v after the refusal of A, want the lock time of the login", got)
+		}
+		if got := sl.lockOf(key); got != 3*time.Second {
+			t.Fatalf("lock time %v after the refusal of a hold, want it unchanged", got)
+		}
+	})
+}
+
+// TestNewReceptionAfterASourceChangeLearns: a reception that held on for its recording ends when
+// the address of its channel changes. The tap of the recording opens a new reception: its first
+// ladder learns as the first ladder of every reception does, the hold of the old one is not
+// carried over.
+func TestNewReceptionAfterASourceChangeLearns(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.seedViewer()
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 2, 1, 10)[0]
+		cat := e.s.cat.Load()
+		key := cat.byID[ch].login
+		stored := func() string {
+			t.Helper()
+			return e.text(`SELECT lock_ms FROM live_sources WHERE id = ?`, cat.byID[ch].sourceID)
+		}
+		time.Sleep(restartHold)
+		limit := &source.StatusError{Code: 509}
+		round := max(tapRetryEvery, lockMax)
+
+		// The first ladder learns 1 s and 2 s, then the reception holds on; its rounds learn nothing.
+		e.pipe.setFail(limit)
+		tap := e.openTap(ch)
+		l := readTap(t, tap)
+		time.Sleep(lockFirst + 2*round + 5*time.Second)
+		synctest.Wait()
+		if got, db := e.s.slots.lockOf(key), stored(); got != 2*lockFirst || db != "2000" || l.ended() != nil {
+			t.Fatalf("the held reception: lock time %v, stored %s ms, the tap ended with %v", got, db, l.ended())
+		}
+
+		// The address of the channel changes: the reception and its tap end.
+		if _, err := e.db.Write.ExecContext(t.Context(), `UPDATE live_channels SET http_user_agent = 'Other/2.0' WHERE id = ?`, ch); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.s.reload(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := l.endReason(t); got != TapSourceChanged {
+			t.Fatalf("reason %q, want %q", got, TapSourceChanged)
+		}
+		synctest.Wait()
+		if k := e.s.cat.Load().byID[ch].login; k != key {
+			t.Fatalf("the login of the channel changed with its address: %v", k)
+		}
+
+		// The new reception's first ladder learns 4 s and 8 s, as every first ladder does.
+		time.Sleep(tapGrace + time.Second)
+		opens := e.opens()
+		began := time.Now()
+		next := e.openTap(ch)
+		m := readTap(t, next)
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+		if got := since(began, e.pipe.openTimes()[opens:]); !slices.Equal(got, []time.Duration{0, 4 * lockFirst}) {
+			t.Fatalf("the first ladder of the new reception: attempts at %v", got)
+		}
+		if got, db := e.s.slots.lockOf(key), stored(); got != 8*lockFirst || db != "8000" || m.ended() != nil {
+			t.Fatalf("after the first ladder of the new reception: lock time %v, stored %s ms, the tap ended with %v", got, db, m.ended())
+		}
+	})
+}

@@ -483,7 +483,8 @@ func (rc *reception) holdOn(err error, wait time.Duration) error {
 	return nil
 }
 
-// heldAttempt is the key that marks the context of an attempt of a hold (attemptCtx).
+// heldAttempt is the key that marks the context of an attempt of a hold (attemptCtx). Its value
+// asks whether a viewer watches the reception now (viewed, openHeld).
 type heldAttempt struct{}
 
 // attemptCtx returns the context of the next connection attempt: the reception's own, marked as an
@@ -499,13 +500,21 @@ type heldAttempt struct{}
 // reception's goroutine.
 func (rc *reception) attemptCtx() context.Context {
 	rc.mu.Lock()
-	held := rc.heldTry || (rc.heldErr != nil && rc.taps > 0 && rc.viewers == rc.feeds)
+	held := (rc.heldTry || rc.heldErr != nil) && rc.taps > 0 && rc.viewers == rc.feeds
 	rc.heldTry = false
 	rc.mu.Unlock()
 	if !held {
 		return rc.ctx
 	}
-	return context.WithValue(rc.ctx, heldAttempt{}, true)
+	return context.WithValue(rc.ctx, heldAttempt{}, rc.viewed)
+}
+
+// viewed reports whether a viewer watches the reception now, a conversion that reads it not
+// counted: one who attached during an attempt of a hold (openHeld).
+func (rc *reception) viewed() bool {
+	rc.mu.Lock()
+	defer rc.mu.Unlock()
+	return rc.viewers > rc.feeds
 }
 
 // resumeLocked ends the wait of holdOn: the ring takes data again and the reception tries now.
@@ -592,7 +601,11 @@ func (s *slots) queued(k loginKey) bool {
 // attempts wait their own time (tapRetryEvery, lockMax), and the ladder before them learned what
 // a reception without a tap learns. The attempts of a hold keep the lock time among themselves all
 // the same: after such a refusal the next of them waits the lock time of the login, at least
-// lockFirst, as the setup after a lesson would (heldRefused). No other setup waits for that.
+// lockFirst, as the setup after a lesson would (heldRefused). No other setup waits for that. When
+// a viewer attached to the reception during the attempt (attach does not end it), a refusal for the
+// limit teaches the login as on the way of the viewers: the viewer's next attempt waits the lock
+// time it learned, as it would have had it set the attempt up itself. The context of the attempt
+// carries the question (attemptCtx, viewed).
 //
 // It never stands before another setup of the login. It begins only when the queue is empty, and
 // when another setup joins the queue while it waits for the lock time or its connection is not
@@ -650,10 +663,18 @@ func (s *slots) openHeld(ctx context.Context, k loginKey, open opener, opened *a
 		body, err = open(sctx)
 	}
 
+	// Asked outside the lock of the slots: no lock of a reception is taken under it.
+	viewed, _ := ctx.Value(heldAttempt{}).(func() bool)
+	watched := limitRefusal(err) && viewed != nil && viewed()
+
 	s.mu.Lock()
 	yielded := sctx.Err() != nil
 	l.yield = nil // from here on nobody ends sctx
-	if !yielded && limitRefusal(err) {
+	taught := !yielded && watched
+	switch {
+	case taught:
+		s.learnLocked(l)
+	case !yielded && limitRefusal(err):
 		l.heldRefused = time.Now()
 	}
 	for i, q := range l.queue {
@@ -666,6 +687,9 @@ func (s *slots) openHeld(ctx context.Context, k loginKey, open opener, opened *a
 		}
 	}
 	s.mu.Unlock()
+	if taught {
+		s.store(k) // after the queue went on: it does not wait for the database
+	}
 	switch {
 	case yielded:
 		if body != nil {

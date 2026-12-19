@@ -262,6 +262,11 @@ func (s *slots) setup(ctx context.Context, k loginKey) (func(refusedByLimit bool
 func (s *slots) learn(l *loginSlots) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.learnLocked(l)
+}
+
+// learnLocked is learn under the lock of the slots.
+func (s *slots) learnLocked(l *loginSlots) {
 	switch {
 	case l.lock <= 0:
 		l.lock = lockFirst
