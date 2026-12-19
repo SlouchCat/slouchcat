@@ -1,5 +1,56 @@
 # Aktueller Stand
 
+## Konzept 32 (Fernsehaufnahmen): Spezifikation und Bauplan zur Freigabe vorgelegt (19. Dezember 2026)
+
+Marcos Auftrag vom 19. Dezember 2026 («SlouchCat – LiveTV-Aufnahmefunktion (DVR)», 19 verbindliche Entscheide
+DVR-001 bis DVR-019) hebt den Ausschluss von Aufnahmen für genau diese Funktion auf. Paket 1 des Auftrags
+(Analyse, Spezifikation, Bauplan) liegt auf dem Zweig `claude/konzept-aufnahmen` (ab `dd617cb1d`), **nicht in
+`main`, nicht gepusht**:
+
+- Auftrag im Wortlaut: `docs/planning/32-aufnahmen/auftrag-2026-12-19.md`.
+- Konzept: `docs/planning/32-aufnahmen/README.md`, **Fassung 2 nach unabhängiger Prüfung** (Architektur,
+  Empfang, Datei, Planung, Kontingente, Rechte und Altersregel, Metadaten, Wiedergabe, Daten, Schnittstellen,
+  Oberflächen, Statistik, Sicherheit und Testbetrieb, Abnahmekriterien je Vorgabe, Risiken und Annahmen, Bauplan
+  der Pakete 2 bis 9).
+- Unabhängige Prüfung von Fassung 1 (Kritiker 27 Befunde, zweiter Architekt 29, Sicherheitsprüfer 25, davon
+  1 kritisch) und was Fassung 2 daraus gemacht hat: `docs/planning/32-aufnahmen/pruefung.md`. Die wichtigsten
+  Änderungen: Herkunft im Testbetrieb an jeder Stelle (auch Serienregeln und Wiederherstellen), keine
+  Schreibprobe vor der Marke, der vorhandene ruhige Dauerversuch statt neuer Anläufe, Schonfrist für
+  umschaltende Zuschauer, zwei Goroutinen je Aufnahme, ffmpeg und ffprobe nur über die Pipe, ein Lauf des
+  Transcoders nie über eine Naht. Danach eine Lesung von Fassung 2 nur auf innere Stimmigkeit (elf
+  Unstimmigkeiten, eingearbeitet; `pruefung.md`, 3.5). Die drei Prüfer haben Fassung 2 nicht gesehen.
+- ADR 0062 «Fernsehaufnahmen als Verbraucher des einen Empfangs», Status «vorgeschlagen»; Nachträge in ADR 0057
+  (Testbetrieb), 0059 (ein Empfang) und 0060 (Pause).
+- Nachgezogen: CLAUDE.md Regel 11, Nicht-Ziele in Spec und Plan, Konzept 31 (1.2, 5.9, 12, 13, 21.6),
+  Entscheidungsprotokoll Frage 41.
+
+**Gebaut ist nichts.** Kein Code, keine Migration, kein Vertrag. Migrationen beginnen mit 00109, der Vertrag
+wird 1.60.0 (additiv).
+
+**Marcos Wort während der Analyse:** «Ich gehe schlafen. Mache einfach weiter und folge den Empfehlungen. Du
+bist autonom.» Die dreizehn Produktfragen aus Analyse und Prüfung (O-2 bis O-14, Konzept 32 Abschnitt 21.2)
+sind darum nach der jeweiligen Empfehlung entschieden und einzeln mit ihrer Alternative aufgeführt. Bestätigt
+hat Marco sie nicht; er kann jede umstossen. Die mit den spürbarsten Folgen:
+
+- **O-8:** Eine laufende Aufnahme behält ihren Platz beim Anbieter bis zum Ende ihres Fensters, auch wenn ihre
+  Quelle gestört ist (DVR-001). Bei einem Zugang mit einem Platz ist dann so lange kein anderer Sender schaubar.
+- **O-4:** Ein Profil mit Altersgrenze sieht seine eigene Bestellung erst, wenn ihre Freigabe bekannt und
+  erlaubt ist, und kann sie bis dahin nicht absagen.
+- **O-9:** Keine Obergrenze gleichzeitiger Aufnahmen je Konto.
+- **O-10:** «Abgeschlossen» heisst: Es fehlen höchstens 10 Sekunden Sendezeit.
+
+**Offen bei Marco:**
+
+1. **Das Mockup fehlt (O-1).** `SlouchCat_DVR_Mockup.html` lag dem Auftrag nicht bei und ist auf dem Rechner
+   nicht zu finden. Ohne die Datei beginnen die Oberflächen-Pakete 6 (Web) und 7 (Android) nicht. Zielort:
+   `docs/planning/mockups/32-aufnahmen/SlouchCat_DVR_Mockup.html`.
+2. **Freigabe des Konzepts** und der Entscheide O-2 bis O-14.
+3. Wie immer nur auf sein ausdrückliches Wort: Einspielen auf dev (dev hält seinen Stand des Fernsehens), Push,
+   Pull Request und CI, Merge nach `main`, Tag, Release. Nichts davon ist geschehen.
+
+**Geprüft:** Nur Dokumente; kein Lauf von `task check:fast` oder `task ci`, weil der Zweig keinen Code ändert.
+Messungen, Prototypen und Läufe gegen echte Anbieter gab es auftragsgemäss nicht.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server

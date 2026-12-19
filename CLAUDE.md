@@ -89,8 +89,17 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
     (benannte Ausnahme nach Frage 40 und Konzept 31: Live-TV im Umfang des Konzepts,
     `docs/planning/31-live-tv/README.md`; gebaut wird erst auf Marcos Bauauftrag, ohne
     vorgeschaltete Mess-, Versuchs- oder Prototypenphase; Messungen, Benchmarks und Langläufe nur auf Marcos
-    Auftrag (Konzept 31, Abschnitte 17.3 und 18). Aufnahme, Timeshift im Server, Catch-up, Xtream-VOD,
-    eigenes VPN, DRM und weitere Clients bleiben Nicht-Ziele), TV-Apps und native Apps
+    Auftrag (Konzept 31, Abschnitte 17.3 und 18). Zweite benannte Ausnahme nach Frage 41 und Konzept 32:
+    Fernsehaufnahmen im Umfang des Konzepts, `docs/planning/32-aufnahmen/README.md` (Einzel-, Sofort- und
+    Serienaufnahmen je Konto, Abspielen auch laufender Aufnahmen); auch dort ohne Mess-, Versuchs- oder
+    Prototypenphase. Gebaut wird auf einem eigenen Zweig auf Marcos Wort vom 19. Dezember 2026; die
+    Freigabe des Konzepts und seiner Entscheide (Abschnitt 21.2) durch Marco steht aus, und Merge, Tag,
+    Release sowie jede Änderung an produktiv, test oder dev gibt es nur auf sein ausdrückliches Wort. Die
+    Pakete 6 und 7 (Oberflächen) beginnen erst, wenn das Mockup vorliegt. Timeshift im
+    Server ausserhalb tatsächlicher Aufnahmen, rückwirkende Aufnahme, Catch-up, automatische Löschung und
+    Aufbewahrungsregeln, Qualitätsprofile und Komprimierung von Aufnahmen, senderübergreifende
+    Serienaufnahmen, Export von Aufnahmen in Bibliotheken, Xtream-VOD, eigenes VPN, DRM und weitere Clients
+    bleiben Nicht-Ziele), TV-Apps und native Apps
     (zwei benannte Ausnahmen: die Android-Handy-App nach Frage 35
     und Konzept 27 und die Android-TV-App nach Frage 34 und Konzept 26; Apple TV, webOS, Tizen, Fire TV und
     native iOS-Apps bleiben Nicht-Ziele), Plugins,

@@ -64,6 +64,15 @@ Nichts davon wird vorbereitet: keine Tabellen, Schnittstellen oder Module auf Vo
 beim Timeshift im Server: der Pause-Speicher je pausierendem Player (Marcos Entscheid vom 15. Dezember 2026,
 Abschnitt 12). Er kennt nur Pause, Fortsetzen und «Live»; Spulen, Aufnahmen und Catch-up bleiben ausgeschlossen.
 
+**Nachtrag vom 19. Dezember 2026:** Marcos Auftrag vom 19. Dezember 2026 hebt den Ausschluss von Aufnahmen,
+Aufnahmeplanung und Serienaufnahmen für genau die Funktion aus
+[Konzept 32](../32-aufnahmen/README.md) auf (Frage 41 im Entscheidungsprotokoll,
+[ADR 0062](../../adr/0062-fernsehaufnahmen-als-verbraucher-des-empfangs.md)). Für **dieses** Konzept bleibt der
+Satz oben wahr: Fernsehen selbst nimmt nichts auf, und sein Pause-Speicher wird keine Aufnahmefunktion. Alle
+anderen Nicht-Ziele dieses Abschnitts bleiben, auch Timeshift im Server ausserhalb tatsächlicher Aufnahmen und
+Catch-up. Was Konzept 32 am Empfang ergänzt (Mitschnitt, Warten auf einen Platz, der ruhige Dauerversuch bis zum Ende des
+Aufnahmefensters als benannte Ausnahme von K31-N-05), steht dort in Abschnitt 5.
+
 Zusätzlich lässt dieses Konzept bewusst weg [E]: Vorschau beim Blättern, Bild-in-Bild, Mini-Player, Spulen im
 Pause-Speicher, Erinnerungen, Suche im Programm, Sendergruppen je Profil, Altersfreigaben je Sendung,
 Ersatzquelle je Sender, Hochladen eigener Logos, eine anpassbare Bitrate je Zuschauer, weitere Clients (Apple TV,
@@ -508,7 +517,8 @@ Acht Tabellen und drei Spalten. Migrationen nach Vorlage (Regel 5).
 | Spalten `accounts.live_tv`, `profiles.live_tv`, `invitations.live_tv` | Recht je Konto, Schalter je Profil, Vorgabe einer Einladung (Abschnitt 14). Ohne Trigger an der Altersgrenze |
 
 Nicht gespeichert, nur im Arbeitsspeicher: wer schaut, welche Sender warm sind, Jetzt/Danach als Nachschlagetabelle.
-Für Aufnahmen, Timeshift oder Catch-up gibt es keine Spalte und keine Tabelle. Der Pause-Speicher (Abschnitt 12)
+Für Aufnahmen, Timeshift oder Catch-up gibt es keine Spalte und keine Tabelle (Aufnahmen bekommen ihre eigenen
+Tabellen mit Konzept 32, Abschnitt 12, nicht hier). Der Pause-Speicher (Abschnitt 12)
 liegt nur in Dateien im Ordner `SLOUCHCAT_LIVE_PAUSE_DIR`, nicht in der Datenbank; Höchstdauer und Budget sind
 zwei Einstellungen `live.*` ohne Migration.
 
@@ -1110,6 +1120,10 @@ Architekturentscheid: [ADR 0060](../../adr/0060-pause-im-live-tv-ueber-den-serve
 Aufnahmeplanung und Catch-up bleiben ausgeschlossen (1.2). Der Pause-Speicher gehört einem Player und einer
 Pause, nicht einer Sendung, und überlebt weder das Ende der Pause noch einen Neustart des Servers.
 
+Nachtrag vom 19. Dezember 2026: Aufnahmen und Aufnahmeplanung gibt es seit Marcos Auftrag vom 19. Dezember 2026
+als eigene Funktion in [Konzept 32](../32-aufnahmen/README.md). Am Pause-Speicher ändert das nichts: Er bleibt
+flüchtig und an einen Player gebunden; Aufnahmen nutzen ihn nicht (Nachtrag in ADR 0060).
+
 ### 12.1 Ein Verfahren für alle Geräte
 
 Browser, Handy und Fernseher pausieren gleich: Der Server speichert, das Gerät lädt in der Pause nichts.
@@ -1270,7 +1284,8 @@ Jetzt/Danach für alle Sender liegt als Tabelle im Arbeitsspeicher; sie wird nac
 Sendungsgrenzen erneuert. Senderliste und Wechsel lesen nur diese Tabelle. Der Import läuft als Job in eigenen
 kleinen Transaktionen und berührt keinen Strom (K31-N-07). Programmdaten werden nie beim Wechsel geholt (K31-F-44).
 
-Nicht gebaut: Erinnerungen, Aufnahmeplanung, Suche im Programm, Serienerkennung, Bilder zu Sendungen.
+Nicht gebaut: Erinnerungen, Aufnahmeplanung, Suche im Programm, Serienerkennung, Bilder zu Sendungen. (Nachtrag vom
+19. Dezember 2026: Aufnahmeplanung und das Behalten der Folgenangaben kommen mit Konzept 32, Abschnitte 7.4 bis 7.7.)
 
 ## 14. Benutzer und Berechtigungen
 
@@ -2470,7 +2485,7 @@ Entscheid B am 14. Dezember 2026 aufgehoben: wie produktiv (5.11).
 - Vorgaben, alle einstellbar und ohne Messung gewählt: Ring 8 s, Startpuffer 300 ms, Nachlauf 60 s, Zapp-Ruhe
   0,4 s (nur knappe Zugänge), Sperrzeit 0 (gelernt), 8 warme Sender ohne Zuschauer, 4 Wandlungen.
 
-Ideen ausserhalb dieses Konzepts, nur genannt: Aufnahmen, Untertitel und Teletext, «Übernehmen» eines belegten
+Ideen ausserhalb dieses Konzepts, nur genannt: Aufnahmen (seit 19. Dezember 2026 Konzept 32), Untertitel und Teletext, «Übernehmen» eines belegten
 Platzes, Bild-in-Bild, eine sparsamere Fassung für unterwegs (kleinere Bitrate), lange Pause im Browser (seit
 Paket 11 über den Server gebaut), Abschottung aller ffmpeg-Aufrufe.
 

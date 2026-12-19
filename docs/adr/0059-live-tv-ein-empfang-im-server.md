@@ -178,3 +178,33 @@ senden, an der Grenze des Docker-Netzes vorbei. Das setzt eine Codeausführung i
 sich alles offenlegt, was der Server hält. Ein `shutdown(fd, SHUT_WR)` vor der Übergabe ist für einen nicht
 verbundenen UDP-Socket nicht geprüft und darum nicht gebaut. Das Risiko ist angenommen; der Begleiter läuft
 nur, wer Multicast nutzt (`compose.multicast.yaml`).
+
+## Nachtrag vom 19. Dezember 2026: Aufnahmen als weiterer Leser (Konzept 32)
+
+> **Vorgeschlagen**, gilt mit Marcos Freigabe von Konzept 32 (Frage 41 im Entscheidungsprotokoll,
+> [ADR 0062](0062-fernsehaufnahmen-als-verbraucher-des-empfangs.md)). Gebaut ist davon noch nichts.
+
+Marcos Auftrag vom 19. Dezember 2026 hebt den Ausschluss von Aufnahmen für die Funktion aus Konzept 32 auf.
+Der Kern dieses ADR bleibt: ein Empfang je Sender im Server, ein Ring, Leser mit eigenem Lesezeiger. Neu ist
+ein weiterer Leser:
+
+- **Mitschnitt:** `live.Service` stellt eine schmale Schnittstelle bereit, mit der das Paket
+  `internal/recording` einen Empfang hält, seine Pakete mit einer eigenen Lesefunktion über Generationen und
+  Überläufe hinweg liest und das Ende mit einem festen Grund erfährt. Ein Empfang mit Mitschnitt weicht nie,
+  wie ein Empfang mit Zuschauer, läuft nach einer reinen Aufnahme nicht nach und zählt nicht zu den
+  Bereitgehaltenen. Ein Mitschnitt zählt nicht als Zuschauer (keine Schauzeit, kein Strom).
+- **Platz:** Der Mitschnitt belegt einen Platz über den Weg der Zuschauer; in der Platzverwaltung gibt es
+  keinen eigenen Zweck. Für ihn weichen Nachbarn, Nachlauf und bereitgehaltene Sender, nie Zuschauer oder
+  andere Aufnahmen. Eine laufende Aufnahme behält ihren Platz bis zu ihrem Ende, auch während einer Störung
+  (Konzept 32, O-8).
+- **Warten:** Ohne freien Platz wartet eine Aufnahme; `live` meldet dafür, wenn ein Platz verfügbar geworden
+  sein könnte. Eine wartende Aufnahme lässt einem umschaltenden Zuschauer zwei Sekunden Vortritt. Für
+  Zuschauer bleibt es bei der sofortigen Meldung 409 `live_slots_busy`.
+- **Dauerversuch:** Ein Empfang mit Mitschnitt endet nach der Folge der Wiederverbindungen nicht, sondern geht
+  in den ruhigen Dauerversuch, den dieses ADR für bereitgehaltene Sender schon kennt (ein Versuch je 30 s),
+  begrenzt durch das Ende des Aufnahmefensters, nie nach einem endgültigen Fehler. Das ist die benannte
+  Ausnahme von K31-N-05 («keine endlosen Wiederverbindungen»); für Zuschauer ändert sich nichts, sie bekommen
+  nach der Folge wie heute «gestört».
+
+Ring, Verteilung, Formen, Senderwechsel, Bereithalten und Pause bleiben, wie sie sind. Der Satz «kein Timeshift»
+gilt weiter für das Fernsehen: Das Abspielen einer laufenden Aufnahme liest deren Datei und hängt nicht am Ring.
