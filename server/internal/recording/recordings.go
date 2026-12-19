@@ -302,7 +302,9 @@ func (s *Service) Create(ctx context.Context, r *http.Request, session model.Ses
 // recording when the profile sees it (200), or neither when the profile may not see the existing
 // one: then the answer is the one of a new order (O-4), so the limits are checked as for a new
 // order and the answer is 202 (section 9.3). An existing order that remembers «Nur im Heimnetz»
-// is model.ErrNotFound away from home, like the channel of such a source (section 9.5).
+// is model.ErrNotFound away from home, like the channel of such a source (section 9.5), but only
+// after the age rule: an order the profile may not see answers as a new one wherever the device
+// is, so the place of a request never tells that the order exists (R-3).
 func (s *Service) order(ctx context.Context, session model.Session, sc scope, ins recordingq.InsertRecordingParams,
 	existing func(q *recordingq.Queries) (string, int64, error), limits func(q *recordingq.Queries) error) (int64, *model.Recording, error) {
 	tx, err := s.db.Write.BeginTx(ctx, nil)
@@ -314,6 +316,13 @@ func (s *Service) order(ctx context.Context, session model.Session, sc scope, in
 	publicID, homeOnly, err := existing(q)
 	switch {
 	case err == nil:
+		home := sc
+		home.away = 0
+		if _, err := s.visible(ctx, home, publicID); errors.Is(err, model.ErrNotFound) {
+			return 0, nil, limits(q) // hidden by the age rule: the answer of a new order
+		} else if err != nil {
+			return 0, nil, err
+		}
 		if homeOnly == 1 && sc.away == 1 {
 			return 0, nil, model.ErrNotFound
 		}
@@ -561,10 +570,22 @@ func (s *Service) Marks(ctx context.Context, r *http.Request, session model.Sess
 	if err != nil {
 		return nil, fmt.Errorf("recording: marks: %w", err)
 	}
+	// One mark per programme. On a copy the row of the running mode wins over a foreign one of the
+	// same programme (K32-T-30): only it can run here.
 	out := make([]model.RecordingMark, 0, len(rows))
+	at := map[[2]int64]int{}
 	for _, row := range rows {
-		out = append(out, model.RecordingMark{ChannelID: row.ChannelID.Int64, ProgrammeStart: ms(row.ProgrammeStart.Int64),
-			ID: row.PublicID, State: row.State})
+		m := model.RecordingMark{ChannelID: row.ChannelID.Int64, ProgrammeStart: ms(row.ProgrammeStart.Int64),
+			ID: row.PublicID, State: row.State}
+		key := [2]int64{row.ChannelID.Int64, row.ProgrammeStart.Int64}
+		i, seen := at[key]
+		switch {
+		case !seen:
+			at[key] = len(out)
+			out = append(out, m)
+		case row.SandboxOrigin == flag(s.sandbox):
+			out[i] = m
+		}
 	}
 	return out, nil
 }

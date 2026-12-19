@@ -79,7 +79,9 @@ func TestCreateHiddenOrderAnswersLikeANewOne(t *testing.T) {
 }
 
 // «Nur im Heimnetz» on an order that exists (section 9.5): the recording remembers the switch, the
-// source has it no more. Away from home the order is 404, as the recording is; at home it is 200.
+// source has it no more. Away from home the order is 404 for a profile that sees the recording, as
+// the recording is; at home it is 200. A profile the recording is hidden from gets the answer of a
+// new order (R-3, TestCreateHiddenHomeOnlyOrderAwayFromHome).
 func TestCreateExistingHomeOnlyOrderAwayFromHome(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newPlanEnv(t, false)
@@ -87,7 +89,7 @@ func TestCreateExistingHomeOnlyOrderAwayFromHome(t *testing.T) {
 		id := e.order(pPrimary, chOne, p)
 		e.exec(`UPDATE recordings SET home_only = 1 WHERE public_id = ?`, id)
 		e.live.setAway(true)
-		for _, profile := range []int64{pPrimary, pSix} {
+		for _, profile := range []int64{pPrimary} {
 			if rec, _, err := e.single(profile, chOne, p.Start); !errors.Is(err, model.ErrNotFound) || rec != nil {
 				t.Errorf("profile %d away from home: %+v, %v; want not found", profile, rec, err)
 			}

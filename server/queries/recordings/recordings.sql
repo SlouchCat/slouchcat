@@ -90,8 +90,10 @@ WHERE r.account_id = @account_id
 
 -- name: ListVisibleRecordingMarks :many
 -- The mark "wird aufgenommen" of the guide: the programmes of the account that are planned, wait or
--- run, as far as the profile may see their recording (section 9.3).
-SELECT r.channel_id, r.programme_start, r.public_id, r.state FROM recordings AS r
+-- run, as far as the profile may see their recording (section 9.3). With its origin: on a copy a row
+-- of the running mode may stand beside the foreign one of the same programme (K32-T-30), and the
+-- mark names the one of the running mode.
+SELECT r.channel_id, r.programme_start, r.public_id, r.state, r.sandbox_origin FROM recordings AS r
 JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
 WHERE r.account_id = @account_id
   AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0

@@ -817,7 +817,7 @@ func (q *Queries) ListRunningRecordingActivity(ctx context.Context) ([]ListRunni
 }
 
 const listVisibleRecordingMarks = `-- name: ListVisibleRecordingMarks :many
-SELECT r.channel_id, r.programme_start, r.public_id, r.state FROM recordings AS r
+SELECT r.channel_id, r.programme_start, r.public_id, r.state, r.sandbox_origin FROM recordings AS r
 JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = ?1
 WHERE r.account_id = ?2
   AND (CAST(?3 AS INTEGER) = 0 OR (r.home_only = 0
@@ -838,10 +838,13 @@ type ListVisibleRecordingMarksRow struct {
 	ProgrammeStart sql.NullInt64
 	PublicID       string
 	State          string
+	SandboxOrigin  int64
 }
 
 // The mark "wird aufgenommen" of the guide: the programmes of the account that are planned, wait or
-// run, as far as the profile may see their recording (section 9.3).
+// run, as far as the profile may see their recording (section 9.3). With its origin: on a copy a row
+// of the running mode may stand beside the foreign one of the same programme (K32-T-30), and the
+// mark names the one of the running mode.
 func (q *Queries) ListVisibleRecordingMarks(ctx context.Context, arg ListVisibleRecordingMarksParams) ([]ListVisibleRecordingMarksRow, error) {
 	rows, err := q.db.QueryContext(ctx, listVisibleRecordingMarks,
 		arg.ProfileID,
@@ -861,6 +864,7 @@ func (q *Queries) ListVisibleRecordingMarks(ctx context.Context, arg ListVisible
 			&i.ProgrammeStart,
 			&i.PublicID,
 			&i.State,
+			&i.SandboxOrigin,
 		); err != nil {
 			return nil, err
 		}
