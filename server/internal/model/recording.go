@@ -101,6 +101,13 @@ var (
 	// ErrRecordingActive: a recording runs, so the recording folder does not change (409
 	// recording_active, section 6.7).
 	ErrRecordingActive = errors.New("recording active")
+	// ErrRecordingNotPlayable: the recording has no playable data yet (less than one segment of
+	// about four seconds), or its file cannot be read here (409 recording_not_playable, section
+	// 11.3, package 5b).
+	ErrRecordingNotPlayable = errors.New("recording not playable")
+	// ErrProgressRequired: the playback of a recording reported no progress for more than 60 s, so
+	// it gets no further segment until it does (409 progress_required, K32-S-22).
+	ErrProgressRequired = errors.New("recording progress required")
 )
 
 // The states of a recording (section 7.1).
@@ -187,6 +194,53 @@ type Recording struct {
 	// Meta is what the match with the metadata services found (section 10, package 5a); its Match
 	// is none without a match.
 	Meta RecordingMeta
+	// Progress is where the profile stopped in the recording (K32-T-49, package 5b); nil before its
+	// first report.
+	Progress *RecordingProgress
+}
+
+// RecordingProgress is the progress of a profile in a recording (recording_progress): the last
+// position, the duration known at that time and whether it is watched (the library's rule, 90 % of
+// the duration, applied to recordings with an end state).
+type RecordingProgress struct {
+	PositionMs int64
+	DurationMs int64
+	Watched    bool
+	UpdatedAt  time.Time
+}
+
+// Forms of the playback of a recording (section 11.2): Original, the file in pieces between entry
+// points as HLS; Wandlung through the transcoder (package 5c).
+const (
+	RecordingFormOriginal   = "original"
+	RecordingFormConversion = "conversion"
+)
+
+// RecordingPlayInput is the body of startLiveRecordingPlayback: what the device plays (nil: a client
+// that reports nothing, like the library's playback).
+type RecordingPlayInput struct {
+	Capabilities *PlaybackCapabilities
+}
+
+// RecordingPlayback is the answer of startLiveRecordingPlayback (section 11, package 5b).
+type RecordingPlayback struct {
+	Form       string // RecordingFormOriginal
+	SessionID  string // random, valid only with the login of the profile that began it
+	PositionMs int64  // the remembered position of the profile, 0 without one
+	// AvailableMs is the recorded time the playlist covers now; Growing is set while the recording
+	// runs (the playlist grows and gets its end when the recording ends).
+	AvailableMs int64
+	Growing     bool
+}
+
+// RecordingProgressReport is one progress report of a recording's playback (K32-T-50): a sequence
+// number per report of the playback (a repeated or late one counts no more), the position, the
+// time played since the previous report and the state of the player.
+type RecordingProgressReport struct {
+	Seq        int64
+	PositionMs int64
+	PlayedMs   int64
+	State      string // playing, paused, ended
 }
 
 // Kinds of the assignment of a recording's metadata (recording_meta.match, K32-T-42, K32-T-44).

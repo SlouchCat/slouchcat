@@ -39,3 +39,8 @@ WHERE profile_id = @profile_id AND recording_id = @recording_id;
 -- The progress of a profile in the recordings of one page of a list.
 SELECT recording_id, position_ms, duration_ms, watched, updated_at FROM recording_progress
 WHERE profile_id = @profile_id AND recording_id IN (sqlc.slice('recording_ids'));
+
+-- name: RecordingVisibleToProfile :one
+-- Whether the profile may still see the recording by the rights of the account and the profile and
+-- the age rule (visible_recordings, section 9.3): the playback ends when it may not (5a's signal).
+SELECT count(*) FROM visible_recordings WHERE profile_id = @profile_id AND recording_id = @recording_id;

@@ -138,6 +138,19 @@ type Service struct {
 	correct    *auth.Limiter
 	matchPause time.Duration
 	ageMu      sync.Mutex
+
+	// The playback (playback.go, package 5b): pb is the library's playback (UsePlayback), prober the
+	// probe over the pipe (WithProber). plmu guards plays, the sessions by their random id, and
+	// playClosed (Stop). probeMu makes the probe of a recording once. creditHook, when set (tests),
+	// runs in the transaction of a report after its writes, before the commit. Lock order: the library's start
+	// lock before plmu; nothing is called while plmu is held.
+	pb         Playback
+	prober     Prober
+	plmu       sync.Mutex
+	plays      map[string]*playSession
+	playClosed bool
+	probeMu    sync.Mutex
+	creditHook func() error
 }
 
 // Option configures a Service.
@@ -183,7 +196,7 @@ func WithSpace(space func(recstore.Folder, recstore.Env) (free, total int64, err
 // New returns the service.
 func New(db *store.DB, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, log: log, now: time.Now, space: recstore.Space, wake: make(chan struct{}, 1),
-		begin: make(chan struct{}, 1), runs: map[int64]*activeRun{}, correct: auth.NewLimiter(correctPerMin, correctPerMin), matchPause: matchPause}
+		begin: make(chan struct{}, 1), runs: map[int64]*activeRun{}, plays: map[string]*playSession{}, correct: auth.NewLimiter(correctPerMin, correctPerMin), matchPause: matchPause}
 	s.sweepCtx, s.sweepCancel = context.WithCancel(context.Background())
 	for _, o := range opts {
 		o(s)

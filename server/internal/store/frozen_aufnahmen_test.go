@@ -243,7 +243,7 @@ func frozenAufnahmen5bCoversTheStage(t *testing.T, db *DB) {
 	for what, query := range map[string]string{
 		"migration 00115 recorded as applied": `SELECT count(*) FROM goose_db_version WHERE version_id = 115 AND is_applied = 1`,
 		"the probe of the completed recording": `SELECT count(*) FROM recordings WHERE id = 2
-			AND json_extract(probe, '$.format.format_name') = 'mpegts' AND json_array_length(probe, '$.streams') = 2`,
+			AND json_extract(probe, '$.format.name') = 'mpegts' AND json_array_length(probe, '$.streams') = 2`,
 		"the watched progress of a profile": `SELECT count(*) FROM recording_progress WHERE profile_id = 2 AND recording_id = 2
 			AND position_ms = 3800000 AND duration_ms = 4200000 AND watched = 1`,
 		"the open progress of another profile": `SELECT count(*) FROM recording_progress WHERE profile_id = 1 AND recording_id = 2

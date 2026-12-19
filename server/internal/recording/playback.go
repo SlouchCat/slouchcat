@@ -1,0 +1,679 @@
+package recording
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live"
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/playback"
+	recstore "github.com/slouchcat/slouchcat/server/internal/recording/store"
+	"github.com/slouchcat/slouchcat/server/internal/store/recordingq"
+	"github.com/slouchcat/slouchcat/server/internal/transcode"
+)
+
+// The playback of the recordings (concept 32 section 11, package 5b): a session service of its own,
+// because the library's playback hangs on items (W-8). Package 5b delivers the form Original: an
+// HLS playlist the server builds from the index, whose segments are pieces of the recording's file
+// between two entry points, without ffmpeg and without a reception. The sessions live in memory; a
+// restart ends them, and the client begins a new playback (11.5).
+const (
+	// segmentSpan is the length a segment of the form Original reaches before the next entry point
+	// closes it (K32-T-46: about four seconds).
+	segmentSpan = 4 * time.Second
+	// targetDuration is EXT-X-TARGETDURATION, fixed (a growing playlist must not change it, A-21).
+	targetDuration = 10
+	// playIdle ends a session without any request, like the library's window of an active playback.
+	playIdle = playback.ActiveWindow
+	// reportWithin is the duty to report (K32-S-22): without a report for longer no segment.
+	reportWithin = 60 * time.Second
+	// playedSlack is the tolerance of the bound on the played time, as in the library (boundPlayed).
+	playedSlack = 10 // percent
+	// quarterMs is a quarter hour of recording_watch_time.quarter.
+	quarterMs = 900_000
+)
+
+// ErrConversionPending is the form Wandlung before package 5c: playback.DecideRecording chose
+// another mode than direct play for the device, and only the form Original is delivered yet. It is
+// model.ErrNotImplemented (501 not_implemented), so the contract gets no error code that 5c would
+// remove again. Open until package 5c (docs/dev/CURRENT_STATUS.md).
+var ErrConversionPending = fmt.Errorf("recording: the form conversion comes with package 5c: %w", model.ErrNotImplemented)
+
+// Playback is the library's playback as the recordings need it: the stream admission under its start
+// lock (K32-S-07, AdmitStream) and the watch time of a profile (K-5). *playback.Service is one.
+type Playback interface {
+	AdmitStream(ctx context.Context, session model.Session, now time.Time, admit func(profile, account int) error) error
+	WatchTime(ctx context.Context, profile model.Profile, now time.Time) (*model.WatchTime, error)
+}
+
+// Prober probes the start of a recording over the pipe (transcode.Runner.ProbeRecording).
+type Prober func(ctx context.Context, workRoot string, data []byte) (transcode.Probe, error)
+
+// UsePlayback sets the library's playback (stream limits and watch time). The server calls it once,
+// before the first request; without it the recordings count no stream and no watch limit (tests).
+func (s *Service) UsePlayback(p Playback) { s.pb = p }
+
+// WithProber sets the probe of the recordings (transcode.Runner.ProbeRecording); without one a
+// recording that has no probe yet cannot be played.
+func WithProber(p Prober) Option { return func(s *Service) { s.prober = p } }
+
+// piece is one segment of the form Original: the bytes from one entry point up to the next entry
+// point that closes it, and the recording time it covers.
+type piece struct {
+	start, end int64
+	at, dur    time.Duration
+	seam       bool // a seam lies before it: EXT-X-DISCONTINUITY
+}
+
+// pieces cuts the index into segments (K32-T-46): a segment begins at an entry point and ends at the
+// first later entry point that lies segmentSpan or more after it, or that carries a seam (the
+// boundary at every seam is forced). Only closed segments count: the bytes after the last entry
+// point are named by no entry that ends them, so the server never delivers them (it delivers only
+// bytes the index names). The cut depends only on earlier entries, so the numbers of the segments
+// never change while the index grows.
+func pieces(entries []recstore.IndexEntry) []piece {
+	var out []piece
+	if len(entries) == 0 {
+		return nil
+	}
+	first := 0
+	for i := 1; i < len(entries); i++ {
+		e, s := entries[i], entries[first]
+		if !e.Seam && e.Time-s.Time < segmentSpan {
+			continue
+		}
+		out = append(out, piece{start: s.Offset, end: e.Offset, at: s.Time, dur: max(e.Time-s.Time, 0), seam: s.Seam})
+		first = i
+	}
+	return out
+}
+
+// playSession is one playback of a recording (in memory).
+type playSession struct {
+	login, account, profile int64 // the login session, account and profile that began it
+	recording               int64 // row id
+	publicID                string
+	key                     string // the folder key of the account
+	storeID                 string
+	last                    time.Time // the last request (idle)
+	reported                time.Time // the last report, or the start (K32-S-22)
+	credited                time.Time // the last accepted report, or the start (the bound of the played time)
+	seq                     int64     // the sequence number of the last accepted report
+	pieces                  []piece   // the segments known so far
+	ended                   bool      // the recording has its end state: the playlist has its end
+}
+
+// available is the recording time the known segments cover.
+func (p *playSession) available() time.Duration {
+	if n := len(p.pieces); n > 0 {
+		return p.pieces[n-1].at + p.pieces[n-1].dur - p.pieces[0].at
+	}
+	return 0
+}
+
+// finalState reports whether a recording state is final (the playlist ends, «gesehen» counts).
+func finalState(state string) bool {
+	switch state {
+	case model.RecordingCompleted, model.RecordingIncomplete, model.RecordingFailed, model.RecordingCancelled:
+		return true
+	}
+	return false
+}
+
+// newSessionID is a random id of 128 bits: no counter, nothing to guess (section 13).
+func newSessionID() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b) // crypto/rand.Read never fails (Go 1.24)
+	return hex.EncodeToString(b)
+}
+
+// ActiveStreams counts the playbacks of recordings a profile and its account run now: the hook of
+// the stream limits of the library and of live TV (K32-S-07). It only reads memory.
+func (s *Service) ActiveStreams(profileID, accountID int64) (profile, account int) {
+	now := s.now()
+	s.plmu.Lock()
+	defer s.plmu.Unlock()
+	for _, p := range s.plays {
+		if now.Sub(p.last) > playIdle {
+			continue
+		}
+		if p.account == accountID {
+			account++
+			if p.profile == profileID {
+				profile++
+			}
+		}
+	}
+	return profile, account
+}
+
+// StartPlayback answers startLiveRecordingPlayback (section 11): the checks of 9.6 (the TV right,
+// account, place and age rule as 404), the watch limit (403), a recording with at least one segment
+// of data (409 recording_not_playable), the form (playback.DecideRecording; the form Wandlung is
+// ErrConversionPending until 5c) and the stream limits of the library, live TV and the recordings
+// together under the library's start lock (409 stream_limit_reached). It opens no reception and
+// writes nothing into the recording.
+func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session model.Session, publicID string, in model.RecordingPlayInput) (model.RecordingPlayback, error) {
+	sc, err := s.scopeOf(ctx, r, session)
+	if err != nil {
+		return model.RecordingPlayback{}, err
+	}
+	row, err := s.visible(ctx, sc, publicID)
+	if err != nil {
+		return model.RecordingPlayback{}, err
+	}
+	now := s.now()
+	if err := s.watchLimit(ctx, session, now); err != nil {
+		return model.RecordingPlayback{}, err
+	}
+	switch {
+	case row.State == model.RecordingPlanned || row.State == model.RecordingWaiting, !row.StoreID.Valid, row.FileMissing != 0:
+		return model.RecordingPlayback{}, model.ErrRecordingNotPlayable
+	}
+	key, err := accountKeyIn(ctx, recordingq.New(s.db.Read), row.AccountID)
+	if err != nil {
+		return model.RecordingPlayback{}, model.ErrRecordingNotPlayable
+	}
+	ps := &playSession{login: session.ID, account: sc.account, profile: sc.profile, recording: row.ID, publicID: row.PublicID,
+		key: key, storeID: row.StoreID.String, last: now, reported: now, credited: now, ended: finalState(row.State)}
+	if err := s.readPieces(ctx, ps); err != nil {
+		return model.RecordingPlayback{}, err
+	}
+	if len(ps.pieces) == 0 {
+		return model.RecordingPlayback{}, model.ErrRecordingNotPlayable
+	}
+	probe, err := s.probeOf(ctx, row, ps)
+	if err != nil {
+		return model.RecordingPlayback{}, err
+	}
+	d := playback.DecideRecording(probe, in.Capabilities, session.Profile.Effective, transcode.Capabilities{})
+	if d.Mode != playback.ModeDirect {
+		return model.RecordingPlayback{}, ErrConversionPending
+	}
+	id := newSessionID()
+	register := func(profile, account int) error {
+		if m := session.Profile.Effective.MaxStreams; m > 0 && profile >= m {
+			return &model.StreamLimitError{MaxStreams: m, ActiveStreams: profile}
+		}
+		if m := session.Account.Limits.MaxStreams; m > 0 && account >= m {
+			return &model.StreamLimitError{MaxStreams: m, ActiveStreams: account}
+		}
+		s.plmu.Lock()
+		defer s.plmu.Unlock()
+		if s.playClosed {
+			return model.ErrNotFound
+		}
+		s.plays[id] = ps
+		return nil
+	}
+	if s.pb != nil {
+		err = s.pb.AdmitStream(ctx, session, now, register)
+	} else {
+		err = register(0, 0)
+	}
+	if err != nil {
+		return model.RecordingPlayback{}, err
+	}
+	out := model.RecordingPlayback{Form: model.RecordingFormOriginal, SessionID: id, AvailableMs: ps.available().Milliseconds(), Growing: !ps.ended}
+	prog, err := recordingq.New(s.db.Read).GetRecordingProgress(ctx, recordingq.GetRecordingProgressParams{ProfileID: sc.profile, RecordingID: row.ID})
+	switch {
+	case err == nil:
+		out.PositionMs = min(prog.PositionMs, out.AvailableMs)
+	case !errors.Is(err, sql.ErrNoRows):
+		s.dropPlay(id)
+		return model.RecordingPlayback{}, fmt.Errorf("recording: progress: %w", err)
+	}
+	s.log.InfoContext(ctx, "recording playback started", "recording", row.ID, "profile_id", sc.profile, "form", out.Form)
+	return out, nil
+}
+
+// watchLimit is 403 watch_limit_reached once the profile used its daily watch time (K-5).
+func (s *Service) watchLimit(ctx context.Context, session model.Session, now time.Time) error {
+	if s.pb == nil {
+		return nil
+	}
+	wt, err := s.pb.WatchTime(ctx, session.Profile, now)
+	if err != nil {
+		return err
+	}
+	if wt != nil && wt.RemainingMinutes == 0 {
+		return &model.WatchLimitError{LimitMinutes: wt.LimitMinutes, UsedMinutes: wt.UsedMinutes}
+	}
+	return nil
+}
+
+// readPieces reads the index of the recording of ps and keeps its segments; the known segments
+// never change, new ones are appended. A folder that cannot be read is not playable now; nothing is
+// logged with a path.
+func (s *Service) readPieces(ctx context.Context, ps *playSession) error {
+	rd, err := s.openReader(ctx, ps)
+	if err != nil {
+		return err
+	}
+	defer rd.Close()
+	entries, _, err := rd.Index(ps.publicID)
+	if err != nil {
+		s.log.WarnContext(ctx, "recording index not read for the playback", "recording", ps.recording, "err", errClass(err))
+		return model.ErrRecordingNotPlayable
+	}
+	all := pieces(entries)
+	s.plmu.Lock()
+	if len(all) > len(ps.pieces) {
+		ps.pieces = append(ps.pieces[:len(ps.pieces):len(ps.pieces)], all[len(ps.pieces):]...)
+	}
+	s.plmu.Unlock()
+	return nil
+}
+
+// openReader opens the account folder of ps for reading (recstore.OpenReader): only in the store the
+// recording was written into, in the state ok or readonly.
+func (s *Service) openReader(ctx context.Context, ps *playSession) (*recstore.Reader, error) {
+	st, err := s.settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !st.folder.IsSet() || st.store != ps.storeID {
+		return nil, model.ErrRecordingNotPlayable
+	}
+	env, err := s.env(ctx, st.store)
+	if err != nil {
+		return nil, err
+	}
+	rd, err := recstore.OpenReader(st.folder, env, ps.key)
+	if err != nil {
+		s.log.WarnContext(ctx, "recording folder not read for the playback", "recording", ps.recording, "err", errClass(err))
+		return nil, model.ErrRecordingNotPlayable
+	}
+	return rd, nil
+}
+
+// probeOf returns the probe of the recording; the first playback makes it (section 11.2) from the
+// first bytes from the first entry on, over the pipe, and stores it once, without a file name.
+func (s *Service) probeOf(ctx context.Context, row recordingq.Recording, ps *playSession) (transcode.Probe, error) {
+	parse := func(raw sql.NullString) (transcode.Probe, bool) {
+		var p transcode.Probe
+		return p, raw.Valid && json.Unmarshal([]byte(raw.String), &p) == nil
+	}
+	if p, ok := parse(row.Probe); ok {
+		return p, nil
+	}
+	s.probeMu.Lock()
+	defer s.probeMu.Unlock()
+	again, err := recordingq.New(s.db.Read).GetRecording(ctx, row.ID)
+	if err != nil {
+		return transcode.Probe{}, fmt.Errorf("recording: %w", err)
+	}
+	if p, ok := parse(again.Probe); ok {
+		return p, nil
+	}
+	if s.prober == nil {
+		return transcode.Probe{}, model.ErrRecordingNotPlayable
+	}
+	s.plmu.Lock()
+	first, last := ps.pieces[0].start, ps.pieces[len(ps.pieces)-1].end
+	s.plmu.Unlock()
+	data, err := s.readBytes(ctx, ps, first, min(last-first, int64(transcode.RecordingProbeBytes)))
+	if err != nil {
+		return transcode.Probe{}, err
+	}
+	p, err := s.prober(ctx, s.cache, data)
+	if err != nil {
+		s.log.WarnContext(ctx, "recording not probed", "recording", row.ID, "err", errClass(err))
+		return transcode.Probe{}, model.ErrRecordingNotPlayable
+	}
+	raw, err := json.Marshal(p)
+	if err != nil {
+		return transcode.Probe{}, fmt.Errorf("recording: probe: %w", err)
+	}
+	if _, err := recordingq.New(s.db.Write).SetRecordingProbe(ctx, recordingq.SetRecordingProbeParams{
+		Probe: sql.NullString{String: string(raw), Valid: true}, ID: row.ID}); err != nil {
+		return transcode.Probe{}, fmt.Errorf("recording: store probe: %w", err)
+	}
+	return p, nil
+}
+
+// readBytes reads n bytes of the file of ps from off on.
+func (s *Service) readBytes(ctx context.Context, ps *playSession, off, n int64) ([]byte, error) {
+	rd, err := s.openReader(ctx, ps)
+	if err != nil {
+		return nil, err
+	}
+	defer rd.Close()
+	sec, err := rd.Section(ps.publicID, off, n)
+	if err != nil {
+		s.log.WarnContext(ctx, "recording file not read for the playback", "recording", ps.recording, "err", errClass(err))
+		return nil, model.ErrRecordingNotPlayable
+	}
+	defer sec.Close()
+	data, err := io.ReadAll(sec)
+	if err != nil {
+		return nil, model.ErrRecordingNotPlayable
+	}
+	return data, nil
+}
+
+// session returns the playback id of the session's login and profile, after the checks of 9.6 on
+// this request: the TV right, the account, the place and the age rule, and a request of another
+// site. Everything else is model.ErrNotFound (a foreign or ended session, another profile, another
+// account, an idle one). A recording the profile no longer sees ends its playback.
+func (s *Service) session(ctx context.Context, r *http.Request, session model.Session, id string) (*playSession, recordingq.Recording, error) {
+	now := s.now()
+	s.plmu.Lock()
+	ps, ok := s.plays[id]
+	switch {
+	case !ok:
+	case ps.login != session.ID || ps.profile != session.Profile.ID || ps.account != session.Account.ID:
+		ok = false
+	case now.Sub(ps.last) > playIdle:
+		delete(s.plays, id)
+		ok = false
+	}
+	s.plmu.Unlock()
+	if !ok {
+		return nil, recordingq.Recording{}, model.ErrNotFound
+	}
+	if r != nil && live.CrossSite(r, session) {
+		return nil, recordingq.Recording{}, model.ErrNotFound
+	}
+	sc, err := s.scopeOf(ctx, r, session)
+	if err != nil {
+		if errors.Is(err, model.ErrNotFound) {
+			s.dropPlay(id)
+		}
+		return nil, recordingq.Recording{}, err
+	}
+	row, err := s.visible(ctx, sc, ps.publicID)
+	if err != nil {
+		if errors.Is(err, model.ErrNotFound) {
+			s.dropPlay(id)
+		}
+		return nil, recordingq.Recording{}, err
+	}
+	s.plmu.Lock()
+	ps.last = now
+	ps.ended = finalState(row.State)
+	s.plmu.Unlock()
+	return ps, row, nil
+}
+
+// dropPlay ends one playback.
+func (s *Service) dropPlay(id string) {
+	s.plmu.Lock()
+	delete(s.plays, id)
+	s.plmu.Unlock()
+}
+
+// ServePlaylist answers getLiveRecordingPlaylist (K32-T-46, K32-T-48): the segments of the form
+// Original as an HLS playlist of the type EVENT, a discontinuity at every seam, fixed numbers, the
+// fixed target duration and the end once the recording has its end state.
+func (s *Service) ServePlaylist(w http.ResponseWriter, r *http.Request, session model.Session, id string) error {
+	ps, _, err := s.session(r.Context(), r, session, id)
+	if err != nil {
+		return err
+	}
+	if err := s.readPieces(r.Context(), ps); err != nil {
+		return err
+	}
+	s.plmu.Lock()
+	list, ended := ps.pieces, ps.ended
+	s.plmu.Unlock()
+	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
+	w.Header().Set("Cache-Control", "no-store")
+	_, err = io.WriteString(w, playlist(list, ended))
+	return err
+}
+
+// playlist writes the playlist of the segments: segment n is seg/n.
+func playlist(list []piece, ended bool) string {
+	var b strings.Builder
+	b.WriteString("#EXTM3U\n#EXT-X-VERSION:3\n")
+	fmt.Fprintf(&b, "#EXT-X-TARGETDURATION:%d\n", targetDuration)
+	b.WriteString("#EXT-X-PLAYLIST-TYPE:EVENT\n#EXT-X-MEDIA-SEQUENCE:0\n#EXT-X-START:TIME-OFFSET=0\n")
+	for n, p := range list {
+		if p.seam && n > 0 {
+			b.WriteString("#EXT-X-DISCONTINUITY\n")
+		}
+		fmt.Fprintf(&b, "#EXTINF:%s,\nseg/%d\n", strconv.FormatFloat(p.dur.Seconds(), 'f', 3, 64), n)
+	}
+	if ended {
+		b.WriteString("#EXT-X-ENDLIST\n")
+	}
+	return b.String()
+}
+
+// ServeSegment answers getLiveRecordingSegment: exactly the bytes of segment n as the index names
+// them; a segment beyond the index is model.ErrNotFound. Without a report for more than 60 s the
+// playback gets no segment (K32-S-22, 409 progress_required) until a report comes.
+func (s *Service) ServeSegment(w http.ResponseWriter, r *http.Request, session model.Session, id string, n int64) error {
+	ps, _, err := s.session(r.Context(), r, session, id)
+	if err != nil {
+		return err
+	}
+	s.plmu.Lock()
+	late, known := s.now().Sub(ps.reported) > reportWithin, int64(len(ps.pieces))
+	s.plmu.Unlock()
+	if late {
+		return model.ErrProgressRequired
+	}
+	if n >= known {
+		if err := s.readPieces(r.Context(), ps); err != nil {
+			return err
+		}
+	}
+	s.plmu.Lock()
+	if n < 0 || n >= int64(len(ps.pieces)) {
+		s.plmu.Unlock()
+		return model.ErrNotFound
+	}
+	p := ps.pieces[n]
+	s.plmu.Unlock()
+	rd, err := s.openReader(r.Context(), ps)
+	if err != nil {
+		return model.ErrNotFound
+	}
+	defer rd.Close()
+	sec, err := rd.Section(ps.publicID, p.start, p.end-p.start)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			s.log.WarnContext(r.Context(), "recording segment not read", "recording", ps.recording, "err", errClass(err))
+		}
+		return model.ErrNotFound
+	}
+	defer sec.Close()
+	w.Header().Set("Content-Type", "video/mp2t")
+	w.Header().Set("Content-Length", strconv.FormatInt(p.end-p.start, 10))
+	w.Header().Set("Cache-Control", "no-store")
+	if _, err := io.Copy(w, sec); err != nil {
+		s.log.InfoContext(r.Context(), "recording segment not delivered", "recording", ps.recording, "err", errClass(err))
+	}
+	return nil
+}
+
+// ReportProgress answers reportLiveRecordingProgress (K32-T-49, K32-T-50): it stores the position
+// and credits the played time, bounded by the time since the last accepted report of this playback
+// (or its start) plus 10 %, in one transaction to the quarter hours of the profile, to the sum in
+// the history row of the recording and to the progress. A report whose sequence number is not
+// above the last accepted one counts nothing (repeated or late). Once the daily watch time is used
+// up the playbacks of the profile end and the answer is 403 watch_limit_reached.
+func (s *Service) ReportProgress(ctx context.Context, r *http.Request, session model.Session, id string, in model.RecordingProgressReport) error {
+	var verr *model.ValidationError
+	switch in.State {
+	case "playing", "paused", "ended":
+	default:
+		verr = verr.Add("state", "invalid_value")
+	}
+	if in.Seq < 1 {
+		verr = verr.Add("seq", "too_small")
+	}
+	if in.PositionMs < 0 {
+		verr = verr.Add("positionMs", "too_small")
+	}
+	if in.PlayedMs < 0 {
+		verr = verr.Add("playedMs", "too_small")
+	}
+	ps, row, err := s.session(ctx, r, session, id)
+	if err != nil {
+		return err
+	}
+	if verr != nil {
+		return verr
+	}
+	now := s.now()
+	s.plmu.Lock()
+	ps.reported = now
+	if in.Seq <= ps.seq {
+		s.plmu.Unlock()
+		return nil
+	}
+	elapsed := max(now.Sub(ps.credited).Milliseconds(), 0)
+	played := min(in.PlayedMs, elapsed+elapsed*playedSlack/100)
+	ps.seq, ps.credited = in.Seq, now
+	duration := ps.available().Milliseconds()
+	s.plmu.Unlock()
+	position := min(in.PositionMs, duration)
+	watched := finalState(row.State) && playback.Completed(position, duration)
+	if err := s.credit(ctx, session.Profile.ID, row.ID, now, played, position, duration, watched); err != nil {
+		return err
+	}
+	if s.pb == nil {
+		return nil
+	}
+	if err := s.watchLimit(ctx, session, now); err != nil {
+		var wl *model.WatchLimitError
+		if errors.As(err, &wl) {
+			s.EndProfilePlayback(ctx, session.Profile.ID)
+			s.log.InfoContext(ctx, "watch-time limit reached, recording playback ended", "profile_id", session.Profile.ID,
+				"limit_minutes", wl.LimitMinutes, "used_minutes", wl.UsedMinutes)
+		}
+		return err
+	}
+	return nil
+}
+
+// credit writes one report in one transaction: the played time per quarter hour backwards from now
+// (each quarter at most 15 minutes), its sum in the history row and the progress of the profile.
+func (s *Service) credit(ctx context.Context, profileID, recordingID int64, now time.Time, played, position, duration int64, watched bool) error {
+	tx, err := s.db.Write.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("recording: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := recordingq.New(tx)
+	at := now.UnixMilli()
+	for rest, end := played, at; rest > 0; {
+		quarter := (end - 1) / quarterMs
+		part := min(rest, end-quarter*quarterMs)
+		if err := q.AddRecordingWatchTime(ctx, recordingq.AddRecordingWatchTimeParams{ProfileID: profileID, Quarter: quarter, PlayedMs: part}); err != nil {
+			return fmt.Errorf("recording: watch time: %w", err)
+		}
+		rest, end = rest-part, quarter*quarterMs
+	}
+	if played > 0 {
+		if _, err := q.AddRecordingHistoryPlayed(ctx, recordingq.AddRecordingHistoryPlayedParams{PlayedMs: played, Now: at,
+			RecordingID: sql.NullInt64{Int64: recordingID, Valid: true}}); err != nil {
+			return fmt.Errorf("recording: history: %w", err)
+		}
+	}
+	if err := q.SetRecordingProgress(ctx, recordingq.SetRecordingProgressParams{ProfileID: profileID, RecordingID: recordingID,
+		PositionMs: position, DurationMs: duration, Watched: flag(watched), Now: at}); err != nil {
+		return fmt.Errorf("recording: progress: %w", err)
+	}
+	if s.creditHook != nil {
+		if err := s.creditHook(); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("recording: commit: %w", err)
+	}
+	return nil
+}
+
+// EndPlayback answers endLiveRecordingPlayback: the playback of the session's login and profile
+// ends; any other id is model.ErrNotFound.
+func (s *Service) EndPlayback(ctx context.Context, session model.Session, id string) error {
+	s.plmu.Lock()
+	defer s.plmu.Unlock()
+	ps, ok := s.plays[id]
+	if !ok || ps.login != session.ID || ps.profile != session.Profile.ID || ps.account != session.Account.ID {
+		return model.ErrNotFound
+	}
+	delete(s.plays, id)
+	return nil
+}
+
+// endWhere ends every playback match selects.
+func (s *Service) endWhere(match func(*playSession) bool) {
+	s.plmu.Lock()
+	defer s.plmu.Unlock()
+	for id, ps := range s.plays {
+		if match(ps) {
+			delete(s.plays, id)
+		}
+	}
+}
+
+// EndLoginPlayback ends the playbacks of a login session (a logout, a profile switch, a device
+// signed out, a session revoked).
+func (s *Service) EndLoginPlayback(_ context.Context, sessionID int64) {
+	s.endWhere(func(ps *playSession) bool { return ps.login == sessionID })
+}
+
+// EndProfilePlayback ends the playbacks of a profile (the daily limit, its TV right switched off,
+// its deletion).
+func (s *Service) EndProfilePlayback(_ context.Context, profileID int64) {
+	s.endWhere(func(ps *playSession) bool { return ps.profile == profileID })
+}
+
+// EndAccountPlayback ends the playbacks of an account (its TV right taken away, its deletion).
+func (s *Service) EndAccountPlayback(_ context.Context, accountID int64) {
+	s.endWhere(func(ps *playSession) bool { return ps.account == accountID })
+}
+
+// endRecordingPlayback ends the playbacks of a recording (it is deleted: before its files go).
+func (s *Service) endRecordingPlayback(recordingID int64) {
+	s.endWhere(func(ps *playSession) bool { return ps.recording == recordingID })
+}
+
+// RecheckPlayback ends the playbacks of a recording whose profile may no longer see it (the age
+// rating changed, 5a's signal OnAgeRatingChanged). It takes no lock of the match (ageMu).
+func (s *Service) RecheckPlayback(ctx context.Context, recordingID int64) {
+	s.plmu.Lock()
+	var check []*playSession
+	for _, ps := range s.plays {
+		if ps.recording == recordingID {
+			check = append(check, ps)
+		}
+	}
+	s.plmu.Unlock()
+	q := recordingq.New(s.db.Read)
+	for _, ps := range check {
+		n, err := q.RecordingVisibleToProfile(ctx, recordingq.RecordingVisibleToProfileParams{ProfileID: ps.profile, RecordingID: recordingID})
+		if err != nil {
+			s.log.WarnContext(ctx, "recording playback not checked", "recording", recordingID, "err", err)
+			continue
+		}
+		if n == 0 {
+			s.endWhere(func(p *playSession) bool { return p == ps })
+		}
+	}
+}
+
+// stopPlayback ends every playback and takes no new one (Stop).
+func (s *Service) stopPlayback() {
+	s.plmu.Lock()
+	s.playClosed = true
+	clear(s.plays)
+	s.plmu.Unlock()
+}

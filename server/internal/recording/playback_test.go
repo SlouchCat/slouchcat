@@ -1,0 +1,671 @@
+package recording
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/playback"
+	recstore "github.com/slouchcat/slouchcat/server/internal/recording/store"
+	"github.com/slouchcat/slouchcat/server/internal/transcode"
+)
+
+// appCaps is what the Android apps report: MPEG-TS with H.264 and AAC.
+var appCaps = &model.PlaybackCapabilities{Containers: []string{"mp4", "ts"}, Video: []string{"h264"}, Audio: []string{"aac"}, HLS: "native"}
+
+// playEnv is a planEnv with a clock, a prober that counts and the library's playback.
+type playEnv struct {
+	*planEnv
+	mu     sync.Mutex
+	now    time.Time
+	probes atomic.Int32
+	probed []byte
+	pb     *playback.Service
+	// extra are the streams outside the recordings the library's hook reports (live TV).
+	extra func(profileID, accountID int64) (int, int)
+}
+
+func newPlayEnv(t *testing.T) *playEnv {
+	t.Helper()
+	e := &playEnv{planEnv: newPlanEnv(t, false), now: time.Date(2026, 12, 2, 20, 0, 0, 0, time.UTC)}
+	e.svc.now = e.clock
+	e.svc.prober = func(_ context.Context, root string, data []byte) (transcode.Probe, error) {
+		e.probes.Add(1)
+		e.mu.Lock()
+		e.probed = append([]byte(nil), data...)
+		e.mu.Unlock()
+		if root != e.svc.cache {
+			t.Errorf("probe below %q, want the cache", root)
+		}
+		return transcode.Probe{Format: transcode.Format{Name: "mpegts", BitRate: 4_000_000}, Streams: []transcode.Stream{
+			{Index: 0, Type: "video", Codec: "h264", Width: 1280, Height: 720, PixFmt: "yuv420p"},
+			{Index: 1, Type: "audio", Codec: "aac", Channels: 2, Language: "deu"}}}, nil
+	}
+	e.pb = playback.New(e.db, e.svc.log, playback.WithClock(e.clock))
+	e.pb.OnExtraStreams(func(profileID, accountID int64) (int, int) {
+		p, a := e.svc.ActiveStreams(profileID, accountID)
+		if e.extra != nil {
+			xp, xa := e.extra(profileID, accountID)
+			p, a = p+xp, a+xa
+		}
+		return p, a
+	})
+	e.svc.UsePlayback(e.pb)
+	return e
+}
+
+func (e *playEnv) clock() time.Time {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.now
+}
+
+func (e *playEnv) advance(d time.Duration) {
+	e.mu.Lock()
+	e.now = e.now.Add(d)
+	e.mu.Unlock()
+}
+
+// login is the session of a profile with a login id.
+func login(profile, id int64) model.Session {
+	s := session(profile)
+	s.ID = id
+	return s
+}
+
+// recorded stores a recording of account 1 in state with a file and an index of entries entry points,
+// one every second, 10 packets each, with a seam before the entries in seams; it returns the public
+// id and the folder of the recording.
+func (e *playEnv) recorded(n int, state string, entries int, seams ...int) (string, string) {
+	e.t.Helper()
+	end := e.now.Add(-time.Minute)
+	set := map[string]any{"store_id": e.store, "started_at": end.Add(-time.Hour).UnixMilli()}
+	if state != model.RecordingRunning {
+		set["ended_at"] = end.UnixMilli()
+	}
+	id := e.insert(n, state, end.Add(-time.Hour), end, set)
+	key, err := e.svc.AccountKey(e.ctx, 1)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.exec(`UPDATE recordings SET rel_path = ? WHERE public_id = ?`, recstore.RecordingPath(key, id), id)
+	e.exec(`INSERT INTO recording_history (account_id, recording_id, channel_id, channel_name, kind, created_at, updated_at)
+		SELECT account_id, id, channel_id, channel_name, kind, 1, 1 FROM recordings WHERE public_id = ?`, id)
+	e.append(id, 0, entries, seams...)
+	return id, filepath.Join(e.media, "tv", recstore.AccountsDir, key, id)
+}
+
+// append writes entries more entry points to the recording, from entry from on.
+func (e *playEnv) append(id string, from, entries int, seams ...int) {
+	e.t.Helper()
+	st, err := e.svc.settings(e.ctx)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	env, err := e.svc.env(e.ctx, st.store)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	key, err := e.svc.AccountKey(e.ctx, 1)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	acct, err := recstore.OpenAccount(st.folder, env, key)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer acct.Close()
+	rec, _, err := acct.OpenRecording(id)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer rec.Close()
+	for i := from; i < from+entries; i++ {
+		off := rec.Size()
+		pkt := bytes.Repeat([]byte{0x47, byte(i), 0, 0}, recstore.PacketSize/4*10)
+		if err := rec.Write(pkt); err != nil {
+			e.t.Fatal(err)
+		}
+		seam := false
+		for _, s := range seams {
+			seam = seam || s == i
+		}
+		if err := rec.Append(recstore.IndexEntry{Offset: off, Received: e.now, Time: time.Duration(i) * time.Second, Kind: 1, Seam: seam}); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+}
+
+func (e *playEnv) start(s model.Session, id string, caps *model.PlaybackCapabilities) (model.RecordingPlayback, error) {
+	return e.svc.StartPlayback(e.ctx, nil, s, id, model.RecordingPlayInput{Capabilities: caps})
+}
+
+func (e *playEnv) mustStart(s model.Session, id string) model.RecordingPlayback {
+	e.t.Helper()
+	out, err := e.start(s, id, appCaps)
+	if err != nil {
+		e.t.Fatalf("start: %v", err)
+	}
+	return out
+}
+
+// get fetches the playlist ("") or a segment of a playback and returns the status, the body and the
+// error of the service.
+func (e *playEnv) get(s model.Session, sid string, segment int64) (int, []byte, error) {
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "/x", nil)
+	var err error
+	if segment < 0 {
+		err = e.svc.ServePlaylist(w, r, s, sid)
+	} else {
+		err = e.svc.ServeSegment(w, r, s, sid, segment)
+	}
+	return w.Code, w.Body.Bytes(), err
+}
+
+func (e *playEnv) playlist(s model.Session, sid string) string {
+	e.t.Helper()
+	_, body, err := e.get(s, sid, -1)
+	if err != nil {
+		e.t.Fatalf("playlist: %v", err)
+	}
+	return string(body)
+}
+
+func (e *playEnv) report(s model.Session, sid string, seq, position, played int64) error {
+	return e.svc.ReportProgress(e.ctx, nil, s, sid, model.RecordingProgressReport{Seq: seq, PositionMs: position, PlayedMs: played, State: "playing"})
+}
+
+func (e *playEnv) played(profile int64) int64 {
+	return int64(e.count(`SELECT COALESCE(SUM(played_ms), 0) FROM recording_watch_time WHERE profile_id = ?`, profile))
+}
+
+// K32-T-46: segments from entry point to entry point of about four seconds, a forced boundary and a
+// discontinuity at every seam, the fixed target duration, the type EVENT with a start at 0, the end
+// of a completed recording; a segment is exactly the bytes of the index, and beyond it there is none.
+func TestPlaybackPlaylistAndSegments(t *testing.T) {
+	e := newPlayEnv(t)
+	id, dir := e.recorded(1, model.RecordingCompleted, 12, 6)
+	s := login(pPrimary, 1)
+	out := e.mustStart(s, id)
+	if out.Form != model.RecordingFormOriginal || out.Growing || out.AvailableMs != 10_000 || len(out.SessionID) != 32 {
+		t.Fatalf("start: %+v", out)
+	}
+	want := "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXT-X-PLAYLIST-TYPE:EVENT\n#EXT-X-MEDIA-SEQUENCE:0\n" +
+		"#EXT-X-START:TIME-OFFSET=0\n#EXTINF:4.000,\nseg/0\n#EXTINF:2.000,\nseg/1\n#EXT-X-DISCONTINUITY\n#EXTINF:4.000,\nseg/2\n#EXT-X-ENDLIST\n"
+	if got := e.playlist(s, out.SessionID); got != want {
+		t.Fatalf("playlist:\n%s\nwant:\n%s", got, want)
+	}
+	file, err := os.ReadFile(filepath.Join(dir, recstore.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkt := int64(recstore.PacketSize * 10)
+	for n, r := range [][2]int64{{0, 4}, {4, 6}, {6, 10}} {
+		code, body, err := e.get(s, out.SessionID, int64(n))
+		if err != nil || code != http.StatusOK || !bytes.Equal(body, file[r[0]*pkt:r[1]*pkt]) {
+			t.Errorf("segment %d: %d, %d bytes, %v", n, code, len(body), err)
+		}
+	}
+	if _, _, err := e.get(s, out.SessionID, 3); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("segment beyond the index: %v", err)
+	}
+}
+
+// K32-T-48: a running recording plays once it has a segment; its playlist is EVENT without an end and
+// grows: known segments stay as they were, new ones are appended, and the end comes with the end
+// state.
+func TestPlaybackGrowingRecording(t *testing.T) {
+	e := newPlayEnv(t)
+	id, _ := e.recorded(1, model.RecordingRunning, 3)
+	s := login(pPrimary, 1)
+	if _, err := e.start(s, id, appCaps); !errors.Is(err, model.ErrRecordingNotPlayable) {
+		t.Fatalf("three seconds: %v, want not playable", err)
+	}
+	e.append(id, 3, 3)
+	out := e.mustStart(s, id)
+	if !out.Growing || out.AvailableMs != 4000 {
+		t.Fatalf("start: %+v", out)
+	}
+	first := e.playlist(s, out.SessionID)
+	if strings.Contains(first, "ENDLIST") || strings.Count(first, "seg/") != 1 {
+		t.Fatalf("first playlist:\n%s", first)
+	}
+	if _, _, err := e.get(s, out.SessionID, 1); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("a segment not yet closed: %v", err)
+	}
+	e.append(id, 6, 6)
+	second := e.playlist(s, out.SessionID)
+	if !strings.HasPrefix(second, first) || strings.Count(second, "seg/") != 2 || strings.Contains(second, "ENDLIST") {
+		t.Fatalf("second playlist:\n%s\nfirst:\n%s", second, first)
+	}
+	e.exec(`UPDATE recordings SET state = 'completed', ended_at = 1 WHERE public_id = ?`, id)
+	if third := e.playlist(s, out.SessionID); !strings.HasPrefix(third, second) || !strings.HasSuffix(third, "#EXT-X-ENDLIST\n") {
+		t.Fatalf("after the end:\n%s", third)
+	}
+}
+
+// Playing changes nothing at the recording: file, index and row stay as they were, and no reception
+// begins (the engine of the planner is never asked).
+func TestPlaybackChangesNothing(t *testing.T) {
+	e := newPlayEnv(t)
+	id, dir := e.recorded(1, model.RecordingRunning, 10)
+	read := func() ([]byte, []byte, row) {
+		f, err := os.ReadFile(filepath.Join(dir, recstore.FileName))
+		if err != nil {
+			t.Fatal(err)
+		}
+		i, err := os.ReadFile(filepath.Join(dir, recstore.IndexName))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f, i, e.row(id)
+	}
+	f0, i0, r0 := read()
+	s := login(pPrimary, 1)
+	out := e.mustStart(s, id)
+	e.playlist(s, out.SessionID)
+	if _, _, err := e.get(s, out.SessionID, 1); err != nil {
+		t.Fatal(err)
+	}
+	e.advance(5 * time.Second)
+	if err := e.report(s, out.SessionID, 1, 9000, 5000); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.EndPlayback(e.ctx, s, out.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	f1, i1, r1 := read()
+	if !bytes.Equal(f0, f1) || !bytes.Equal(i0, i1) || r0 != r1 {
+		t.Errorf("the playback changed the recording: row %+v, now %+v", r0, r1)
+	}
+	e.engine.mu.Lock()
+	begins := len(e.engine.begins)
+	e.engine.mu.Unlock()
+	if begins != 0 {
+		t.Errorf("%d receptions began", begins)
+	}
+}
+
+// The probe is made once, by the prober, from the bytes from the first entry on; it is stored
+// without a name. A device that does not play the form Original gets ErrConversionPending (501,
+// open until 5c).
+func TestPlaybackProbeAndForm(t *testing.T) {
+	e := newPlayEnv(t)
+	id, dir := e.recorded(1, model.RecordingCompleted, 8)
+	s := login(pPrimary, 1)
+	e.mustStart(s, id)
+	e.mustStart(login(pSecond, 2), id)
+	if n := e.probes.Load(); n != 1 {
+		t.Errorf("%d probes, want 1", n)
+	}
+	file, _ := os.ReadFile(filepath.Join(dir, recstore.FileName))
+	e.mu.Lock()
+	probed := e.probed
+	e.mu.Unlock()
+	if !bytes.Equal(probed, file[:4*recstore.PacketSize*10]) {
+		t.Errorf("probed %d bytes, want the bytes of the closed segments", len(probed))
+	}
+	if got := e.text(`SELECT json_extract(probe, '$.format.name') FROM recordings WHERE public_id = ?`, id); got != "mpegts" {
+		t.Errorf("stored probe: %q", got)
+	}
+	_, err := e.start(s, id, nil)
+	if !errors.Is(err, ErrConversionPending) || !errors.Is(err, model.ErrNotImplemented) {
+		t.Errorf("browser: %v, want the conversion pending until 5c", err)
+	}
+	e.exec(`UPDATE recordings SET state = 'planned', store_id = NULL WHERE public_id = ?`, id)
+	if _, err := e.start(s, id, appCaps); !errors.Is(err, model.ErrRecordingNotPlayable) {
+		t.Errorf("planned: %v", err)
+	}
+}
+
+// A playback is valid only with the login and the profile that began it: another login, profile or
+// account, an ended or an idle one is 404.
+func TestPlaybackSessionOwnership(t *testing.T) {
+	e := newPlayEnv(t)
+	id, _ := e.recorded(1, model.RecordingCompleted, 8)
+	s := login(pPrimary, 1)
+	out := e.mustStart(s, id)
+	for name, other := range map[string]model.Session{
+		"another login": login(pPrimary, 2), "another profile": login(pSecond, 1), "another account": login(pGuest, 1),
+	} {
+		if _, _, err := e.get(other, out.SessionID, -1); !errors.Is(err, model.ErrNotFound) {
+			t.Errorf("%s: %v", name, err)
+		}
+		if err := e.svc.EndPlayback(e.ctx, other, out.SessionID); !errors.Is(err, model.ErrNotFound) {
+			t.Errorf("%s ends it: %v", name, err)
+		}
+	}
+	if _, _, err := e.get(s, "0123456789abcdef0123456789abcdef", -1); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("unknown id: %v", err)
+	}
+	e.advance(playIdle + time.Second)
+	if _, _, err := e.get(s, out.SessionID, -1); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("idle: %v", err)
+	}
+	if p, a := e.svc.ActiveStreams(pPrimary, 1); p != 0 || a != 0 {
+		t.Errorf("an idle playback counts: %d, %d", p, a)
+	}
+}
+
+// Every request checks again: the TV right, the place and a request of another site.
+func TestPlaybackChecksEveryRequest(t *testing.T) {
+	e := newPlayEnv(t)
+	id, _ := e.recorded(1, model.RecordingCompleted, 8)
+	s := login(pPrimary, 1)
+	out := e.mustStart(s, id)
+	e.exec(`UPDATE recordings SET home_only = 1 WHERE public_id = ?`, id)
+	e.live.mu.Lock()
+	e.live.away = true
+	e.live.mu.Unlock()
+	if _, _, err := e.get(s, out.SessionID, 0); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("away from home: %v", err)
+	}
+	e.live.mu.Lock()
+	e.live.away = false
+	e.live.mu.Unlock()
+	out = e.mustStart(s, id)
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "/x", nil)
+	r.Header.Set("Sec-Fetch-Site", "cross-site")
+	if err := e.svc.ServeSegment(w, r, s, out.SessionID, 0); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("another site: %v", err)
+	}
+	out = e.mustStart(s, id)
+	noTV := s
+	noTV.Profile.LiveTV = false
+	if _, _, err := e.get(noTV, out.SessionID, 0); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("without the TV right: %v", err)
+	}
+	if _, _, err := e.get(s, out.SessionID, 0); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("the playback outlived the check: %v", err)
+	}
+}
+
+// Every end of section 11.1: a logout or profile switch (the login), a device signed out, the
+// profile and the account (deletion, TV right), the deletion of the recording, an age rating the
+// profile may no longer see, Stop.
+func TestPlaybackEnds(t *testing.T) {
+	e := newPlayEnv(t)
+	id, _ := e.recorded(1, model.RecordingCompleted, 8)
+	gone := func(what string, s model.Session, sid string) {
+		t.Helper()
+		if _, _, err := e.get(s, sid, -1); !errors.Is(err, model.ErrNotFound) {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+	s := login(pPrimary, 1)
+	sid := e.mustStart(s, id).SessionID
+	e.svc.EndLoginPlayback(e.ctx, 1)
+	gone("login", s, sid)
+	sid = e.mustStart(s, id).SessionID
+	e.svc.EndProfilePlayback(e.ctx, pPrimary)
+	gone("profile", s, sid)
+	sid = e.mustStart(s, id).SessionID
+	e.svc.EndAccountPlayback(e.ctx, 1)
+	gone("account", s, sid)
+	sid = e.mustStart(s, id).SessionID
+	if err := e.svc.EndAccount(e.ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	gone("account deleted", s, sid)
+
+	kid := login(pTwelve, 3)
+	e.exec(`UPDATE recordings SET age_rating = 12 WHERE public_id = ?`, id)
+	sid = e.mustStart(kid, id).SessionID
+	keep := e.mustStart(s, id).SessionID
+	e.exec(`UPDATE recordings SET age_rating = 16 WHERE public_id = ?`, id)
+	e.svc.RecheckPlayback(e.ctx, e.row(id).id)
+	e.svc.plmu.Lock()
+	_, kidPlays := e.svc.plays[sid]
+	_, adultPlays := e.svc.plays[keep]
+	e.svc.plmu.Unlock()
+	if kidPlays || !adultPlays {
+		t.Errorf("age rating: the profile of 12 plays %v, the primary %v", kidPlays, adultPlays)
+	}
+	if err := e.svc.DeleteRecording(e.ctx, nil, s, id); err != nil {
+		t.Fatal(err)
+	}
+	gone("recording deleted", s, keep)
+
+	other, _ := e.recorded(2, model.RecordingCompleted, 8)
+	sid = e.mustStart(s, other).SessionID
+	e.svc.Stop()
+	gone("stop", s, sid)
+	if _, err := e.start(s, other, appCaps); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("a start after Stop: %v", err)
+	}
+}
+
+// K32-S-07: a playback of a recording is a stream of the profile and of the account, counted with
+// the library and live TV (the hook) under the library's start lock; two starts at once never both
+// take the last stream (run with -race). Without a limit nothing is counted.
+func TestPlaybackStreamLimits(t *testing.T) {
+	e := newPlayEnv(t)
+	id, _ := e.recorded(1, model.RecordingCompleted, 8)
+	s := login(pPrimary, 1)
+	s.Profile.Effective.MaxStreams = 1
+	e.extra = func(profileID, _ int64) (int, int) {
+		if profileID == pPrimary {
+			return 1, 1 // a TV stream
+		}
+		return 0, 0
+	}
+	var sl *model.StreamLimitError
+	if _, err := e.start(s, id, appCaps); !errors.As(err, &sl) || sl.MaxStreams != 1 || sl.ActiveStreams != 1 {
+		t.Fatalf("with a TV stream: %v", err)
+	}
+	e.extra = nil
+	var wg sync.WaitGroup
+	var admitted atomic.Int32
+	for i := range 6 {
+		wg.Go(func() {
+			if _, err := e.start(login(pPrimary, int64(10+i)), id, appCaps); err == nil {
+				admitted.Add(1)
+			} else if !errors.Is(err, model.ErrStreamLimit) {
+				t.Errorf("start: %v", err)
+			}
+		})
+	}
+	wg.Wait()
+	// The sessions of the goroutines have no limit of their own: only the limited session counts.
+	if admitted.Load() != 6 {
+		t.Fatalf("%d of 6 unlimited starts", admitted.Load())
+	}
+	e.svc.EndProfilePlayback(e.ctx, pPrimary)
+	admitted.Store(0)
+	for i := range 6 {
+		wg.Go(func() {
+			ls := login(pPrimary, int64(20+i))
+			ls.Profile.Effective.MaxStreams = 1
+			if _, err := e.start(ls, id, appCaps); err == nil {
+				admitted.Add(1)
+			}
+		})
+	}
+	wg.Wait()
+	if admitted.Load() != 1 {
+		t.Fatalf("%d starts took the last stream, want 1", admitted.Load())
+	}
+	if p, a := e.svc.ActiveStreams(pPrimary, 1); p != 1 || a != 1 {
+		t.Errorf("ActiveStreams = %d, %d", p, a)
+	}
+	e.svc.EndProfilePlayback(e.ctx, pPrimary)
+	capped := login(pSecond, 30)
+	capped.Account.Limits.MaxStreams = 1
+	e.extra = func(_, accountID int64) (int, int) {
+		if accountID == 1 {
+			return 0, 1 // a stream on another profile of the account
+		}
+		return 0, 0
+	}
+	if _, err := e.start(capped, id, appCaps); !errors.As(err, &sl) || sl.MaxStreams != 1 || sl.ActiveStreams != 1 {
+		t.Errorf("account limit with a stream on another profile: %v", err)
+	}
+	e.extra = nil
+	e.mustStart(capped, id)
+}
+
+// K32-T-50: the played time is bounded by the time since the last accepted report (or the start)
+// plus 10 %; a pause and a seek count only what was played; a repeated or late report counts
+// nothing; two playbacks count twice; each profile for itself; the sum goes to the history row in
+// the same transaction.
+func TestPlaybackPlayedTime(t *testing.T) {
+	e := newPlayEnv(t)
+	id, _ := e.recorded(1, model.RecordingCompleted, 13)
+	rid := e.row(id).id
+	s := login(pPrimary, 1)
+	sid := e.mustStart(s, id).SessionID
+	e.advance(10 * time.Second)
+	if err := e.report(s, sid, 1, 9000, 60_000); err != nil { // claims a minute: 11 s at most
+		t.Fatal(err)
+	}
+	if got := e.played(pPrimary); got != 11_000 {
+		t.Fatalf("bounded: %d", got)
+	}
+	e.advance(10 * time.Second)
+	if err := e.report(s, sid, 1, 9000, 10_000); err != nil { // repeated
+		t.Fatal(err)
+	}
+	if err := e.svc.ReportProgress(e.ctx, nil, s, sid, model.RecordingProgressReport{Seq: 2, PositionMs: 9000, State: "paused"}); err != nil {
+		t.Fatal(err) // a pause: nothing played
+	}
+	e.advance(10 * time.Second)
+	if err := e.report(s, sid, 3, 2000, 3000); err != nil { // a seek back: what was played
+		t.Fatal(err)
+	}
+	if got := e.played(pPrimary); got != 14_000 {
+		t.Fatalf("after repeat, pause and seek: %d", got)
+	}
+	second := e.mustStart(login(pPrimary, 2), id).SessionID
+	other := e.mustStart(login(pSecond, 3), id).SessionID
+	e.advance(10 * time.Second)
+	if err := e.report(login(pPrimary, 2), second, 1, 10_000, 10_000); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.report(login(pSecond, 3), other, 1, 11_000, 10_000); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := e.played(pPrimary), int64(24_000); got != want {
+		t.Errorf("twice: %d, want %d", got, want)
+	}
+	if got := e.played(pSecond); got != 10_000 {
+		t.Errorf("another profile: %d", got)
+	}
+	if got := e.count(`SELECT played_ms FROM recording_history WHERE recording_id = ?`, rid); got != 34_000 {
+		t.Errorf("history sum: %d", got)
+	}
+	if got := e.count(`SELECT watched FROM recording_progress WHERE profile_id = ? AND recording_id = ?`, pSecond, rid); got != 1 {
+		t.Errorf("more than 90 %% of a completed recording is not watched")
+	}
+	if got := e.count(`SELECT position_ms FROM recording_progress WHERE profile_id = ? AND recording_id = ?`, pPrimary, rid); got != 10_000 {
+		t.Errorf("position: %d", got)
+	}
+	// One transaction: a failure before the commit leaves both places as they were.
+	e.svc.creditHook = func() error { return errors.New("injected") }
+	e.advance(10 * time.Second)
+	if err := e.report(s, sid, 4, 3000, 10_000); err == nil {
+		t.Fatal("the injected failure did not reach the caller")
+	}
+	e.svc.creditHook = nil
+	if e.played(pPrimary) != 24_000 || e.count(`SELECT played_ms FROM recording_history WHERE recording_id = ?`, rid) != 34_000 {
+		t.Errorf("a failed report wrote: %d", e.played(pPrimary))
+	}
+	// The quarter hours: a credit that crosses one is split.
+	e.mu.Lock()
+	e.now = time.Date(2026, 12, 2, 20, 59, 54, 0, time.UTC)
+	e.mu.Unlock()
+	late := login(pSix, 9)
+	e.exec(`UPDATE recordings SET age_rating = 6 WHERE public_id = ?`, id)
+	lid := e.mustStart(late, id).SessionID
+	e.advance(10 * time.Second)
+	if err := e.report(late, lid, 1, 3000, 10_000); err != nil {
+		t.Fatal(err)
+	}
+	q := e.now.UnixMilli() / quarterMs
+	for quarter, want := range map[int64]int{q: 4000, q - 1: 6000} {
+		if got := e.count(`SELECT played_ms FROM recording_watch_time WHERE profile_id = ? AND quarter = ?`, pSix, quarter); got != want {
+			t.Errorf("quarter %d: %d, want %d", quarter-q, got, want)
+		}
+	}
+}
+
+// K32-S-07 and K32-S-22: at the daily limit the start is 403 and a report that reaches it ends the
+// playbacks of the profile; recordings, TV and the library count together once each. Without a
+// report for more than 60 s there is no segment until one comes.
+func TestPlaybackWatchLimitAndDuty(t *testing.T) {
+	e := newPlayEnv(t)
+	id, _ := e.recorded(1, model.RecordingCompleted, 12)
+	s := login(pPrimary, 1)
+	s.Profile.Effective.WatchLimitMinutes = 2
+	sid := e.mustStart(s, id).SessionID
+	e.advance(reportWithin + time.Second)
+	if _, _, err := e.get(s, sid, 0); !errors.Is(err, model.ErrProgressRequired) {
+		t.Fatalf("after 61 s without a report: %v", err)
+	}
+	if err := e.report(s, sid, 1, 1000, 1000); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, err := e.get(s, sid, 0); err != nil || code != http.StatusOK {
+		t.Fatalf("after a report: %d, %v", code, err)
+	}
+	// TV watched in the quarter before: 61 s; with the 1 s of the recording and 58 s more the
+	// limit of 2 minutes is reached.
+	e.exec(`INSERT INTO live_watch_time (profile_id, quarter, played_ms) VALUES (?, ?, 61000)`, pPrimary, e.now.UnixMilli()/quarterMs-1)
+	e.advance(58 * time.Second)
+	var wl *model.WatchLimitError
+	if err := e.report(s, sid, 2, 59_000, 58_000); !errors.As(err, &wl) || wl.LimitMinutes != 2 || wl.UsedMinutes != 2 {
+		t.Fatalf("at the limit: %v", err)
+	}
+	if _, _, err := e.get(s, sid, -1); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("the playback outlived the limit: %v", err)
+	}
+	if _, err := e.start(s, id, appCaps); !errors.As(err, &wl) {
+		t.Errorf("a start at the limit: %v", err)
+	}
+	wt, err := e.pb.WatchTime(e.ctx, s.Profile, e.now)
+	if err != nil || wt == nil || wt.UsedMinutes != 2 {
+		t.Errorf("watch time %+v, %v: each source once", wt, err)
+	}
+}
+
+// pieces: every segment ends at an entry point, a seam forces a boundary, the numbers of known
+// segments never change while entries are appended, and the bytes after the last entry are named
+// by no segment.
+func TestPieces(t *testing.T) {
+	t.Parallel()
+	var entries []recstore.IndexEntry
+	for i := range 20 {
+		entries = append(entries, recstore.IndexEntry{Offset: int64(i) * 1880, Time: time.Duration(i) * 1500 * time.Millisecond, Seam: i == 7})
+	}
+	all := pieces(entries)
+	for n := 1; n <= len(entries); n++ {
+		part := pieces(entries[:n])
+		for i, p := range part {
+			if p != all[i] {
+				t.Fatalf("%d entries: segment %d %+v, with all %+v", n, i, p, all[i])
+			}
+		}
+	}
+	for i, p := range all {
+		if p.end <= p.start || (i > 0 && p.start != all[i-1].end) {
+			t.Errorf("segment %d: %+v", i, p)
+		}
+		if p.seam != (p.start == 7*1880) {
+			t.Errorf("segment %d: seam %v", i, p.seam)
+		}
+	}
+	if last := all[len(all)-1]; last.end > entries[len(entries)-1].Offset {
+		t.Errorf("a segment reaches beyond the last entry: %+v", last)
+	}
+}

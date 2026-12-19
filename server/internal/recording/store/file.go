@@ -335,58 +335,5 @@ func (a *Account) OpenRecording(key string) (*Recording, []IndexEntry, error) {
 // entries of its index that OpenRecording would keep and the bytes of its file up to its last whole
 // packet. A recording without a folder or without a file has neither (fs.ErrNotExist).
 func (a *Account) ReadRecording(key string) ([]IndexEntry, int64, error) {
-	if !ValidKey(key) {
-		return nil, 0, ErrBadKey
-	}
-	dir, err := paths.OpenDirIn(a.root, key)
-	if err != nil {
-		return nil, 0, fmt.Errorf("recording store: recording folder: %w", err)
-	}
-	defer dir.Close()
-	open := func(name string) (*os.File, error) {
-		before, err := dir.Lstat(name)
-		if err != nil {
-			return nil, fmt.Errorf("recording store: %s: %w", name, err)
-		}
-		if !before.Mode().IsRegular() {
-			return nil, fmt.Errorf("%w: %s is no regular file", ErrNotUsable, name)
-		}
-		f, err := dir.OpenFile(name, fileReadFlags, 0)
-		if err != nil {
-			return nil, fmt.Errorf("recording store: open %s: %w", name, err)
-		}
-		if fi, err := f.Stat(); err != nil || !fi.Mode().IsRegular() || !os.SameFile(before, fi) {
-			_ = f.Close()
-			return nil, fmt.Errorf("%w: %s changed while it was opened", ErrNotUsable, name)
-		}
-		return f, nil
-	}
-	file, err := open(FileName)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer file.Close()
-	fi, err := file.Stat()
-	if err != nil {
-		return nil, 0, fmt.Errorf("recording store: %w", err)
-	}
-	size := fi.Size() - fi.Size()%PacketSize
-	index, err := open(IndexName)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, size, nil
-	}
-	if err != nil {
-		return nil, 0, err
-	}
-	defer index.Close()
-	raw, err := readIndex(index)
-	if err != nil {
-		return nil, 0, err
-	}
-	entries, _ := parseIndex(raw)
-	entries, err = checkTail(file, size, entries)
-	if err != nil {
-		return nil, 0, err
-	}
-	return entries, size, nil
+	return readRecording(a.root, key)
 }

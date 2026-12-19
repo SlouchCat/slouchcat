@@ -151,6 +151,24 @@ func (q *Queries) ListRecordingProgress(ctx context.Context, arg ListRecordingPr
 	return items, nil
 }
 
+const recordingVisibleToProfile = `-- name: RecordingVisibleToProfile :one
+SELECT count(*) FROM visible_recordings WHERE profile_id = ?1 AND recording_id = ?2
+`
+
+type RecordingVisibleToProfileParams struct {
+	ProfileID   int64
+	RecordingID int64
+}
+
+// Whether the profile may still see the recording by the rights of the account and the profile and
+// the age rule (visible_recordings, section 9.3): the playback ends when it may not (5a's signal).
+func (q *Queries) RecordingVisibleToProfile(ctx context.Context, arg RecordingVisibleToProfileParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, recordingVisibleToProfile, arg.ProfileID, arg.RecordingID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const setRecordingProbe = `-- name: SetRecordingProbe :execrows
 
 UPDATE recordings SET probe = ?1 WHERE id = ?2 AND probe IS NULL

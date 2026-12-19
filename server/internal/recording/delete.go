@@ -71,6 +71,8 @@ func (s *Service) DeleteRecording(ctx context.Context, r *http.Request, session 
 		return model.ErrRecordingActive
 	}
 	s.log.InfoContext(ctx, "recording deleted", "recording", row.ID, "account_id", row.AccountID)
+	// Its playbacks end before the delete list removes the files (package 5b).
+	s.endRecordingPlayback(row.ID)
 	s.signal()
 	s.kickSweep()
 	return nil

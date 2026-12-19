@@ -138,6 +138,7 @@ func (s *Service) Start(engine Engine) {
 // takes at most shutdownWait: the loop of the planner, a begin under way (s.begin, also a profile's
 // stop that waits for its run) and the ends of the runs share that time.
 func (s *Service) Stop() {
+	s.stopPlayback() // the playbacks only live in memory: nothing of them runs on
 	s.pmu.Lock()
 	if s.stopBy.IsZero() {
 		s.stopBy = time.Now().Add(shutdownWait)

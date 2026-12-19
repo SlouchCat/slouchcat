@@ -46,9 +46,10 @@ func (s *Service) ProfileDeleting(ctx context.Context, accountID, profileID int6
 }
 
 // EndAccount ends every recording of the account that runs on this server and waits until its end
-// is stored (section 9.4): the deletion of an account calls it before its transaction, so no run
+// is stored (section 9.4), and its playbacks (package 5b): the deletion of an account calls it before its transaction, so no run
 // writes for an account whose rows are gone, and once more after it for a run that began in between.
 func (s *Service) EndAccount(ctx context.Context, accountID int64) error {
+	s.EndAccountPlayback(ctx, accountID) // its playbacks first (package 5b)
 	s.pmu.Lock()
 	var ids []int64
 	for id, ar := range s.runs {
