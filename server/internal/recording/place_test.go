@@ -1,6 +1,7 @@
 package recording
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"testing"
 
@@ -12,7 +13,7 @@ import (
 // stricter answer without the TV right.
 func TestPlaceAsTheRecordingsDecideIt(t *testing.T) {
 	e := newPlanEnv(t, false)
-	r := httptest.NewRequest("GET", "/api/notifications", nil)
+	r := httptest.NewRequest(http.MethodGet, "/api/notifications", nil)
 	if p, err := e.svc.Place(e.ctx, r, session(pPrimary)); err != nil || p.Away {
 		t.Errorf("at home: %+v, %v", p, err)
 	}
