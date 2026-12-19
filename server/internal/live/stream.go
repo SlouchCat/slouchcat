@@ -56,6 +56,9 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	// No recording takes a slot of the login while this start runs or waits (concept 32, K32-T-52).
+	started := s.viewerStart(ch)
+	defer started()
 	turnDone, cameFrom, err := s.takePlayer(ctx, pk, ch.id, cancel)
 	if err != nil {
 		return ended(r, ctx, err)
@@ -95,6 +98,7 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 		s.forgetLost(pk) // a new stream is live: the device knows its pause is lost
 	}
 	if resume != nil {
+		started() // it takes no slot
 		writeStreamHeader(w, s.pauseBehind(resume))
 		_ = s.serveApp(ctx, w, wt, pk, ch.id, nil)
 		return nil
@@ -117,6 +121,7 @@ func (s *Service) ServeStream(w http.ResponseWriter, r *http.Request, session mo
 	}
 
 	v, sc, err := s.attach(ctx, ch, forViewer)
+	started() // the slot is taken, or refused
 	if errors.Is(err, errSlotsBusy) {
 		err = s.busyError(ch)
 	}
@@ -356,7 +361,7 @@ func (s *Service) startLocked(ch *channel, rt *chanRT, p purpose) (*reception, e
 		return nil, err
 	}
 	rc.mu.Lock()
-	rc.linger, rc.onIdle = s.lingerLocked(ch), s.balance
+	rc.linger, rc.onIdle = s.lingerLocked(ch), s.wentIdle
 	rc.onFormats = s.learnFormats(ch.id)
 	if isMulticastAddress(ch.address) {
 		rc.groups = &s.groups

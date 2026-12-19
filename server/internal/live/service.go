@@ -225,6 +225,19 @@ type Service struct {
 	loopDone   chan struct{}
 	// bg are the stores the data path starts in the background (learned formats); Stop waits.
 	bg sync.WaitGroup
+
+	// loaded is set once Start loaded the catalog: before it a recording does not take a channel
+	// that is missing as gone (concept 32 section 5.4).
+	loaded atomic.Bool
+	// tmu guards what the taps of recordings add (tap.go): who gets the hint «Platz verfügbar»
+	// (slotSubs), when its last cause was and the timer that sends it (hintAt, hintTimer), and the
+	// starts of viewers under way per bound login (starting). No other lock is taken while it is
+	// held.
+	tmu       sync.Mutex
+	slotSubs  map[chan<- struct{}]struct{}
+	hintAt    time.Time
+	hintTimer *time.Timer
+	starting  map[loginKey]int
 }
 
 // sourceRT is the runtime part of a source: the problem its last reception ended with, and when
@@ -254,6 +267,7 @@ func New(db *store.DB, keys Keyring, log *slog.Logger, opts ...Option) *Service 
 	s.own = own
 	s.slots = newSlots()
 	s.slots.learned = s.storeLock
+	s.slots.freed = s.slotHint
 	s.cat.Store(&catalog{byID: map[int64]*channel{}})
 	return s
 }
@@ -272,6 +286,7 @@ func (s *Service) Start(ctx context.Context) error {
 	if err := s.reload(ctx); err != nil {
 		return err
 	}
+	s.loaded.Store(true)
 	lctx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	s.loopCancel, s.loopDone = cancel, make(chan struct{})
 	go s.loop(lctx)

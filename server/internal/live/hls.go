@@ -278,6 +278,9 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 	if err := s.players.allow(pk, s.now()); err != nil {
 		return nil, err // counted before the running browser of another channel ends, as before
 	}
+	// No recording takes a slot of the login while this start runs or waits (concept 32, K32-T-52).
+	started := s.viewerStart(ch)
+	defer started()
 	if cur != nil {
 		// Given back before the admission, not later by its context: the conversion and the
 		// reception it leaves are without a viewer and may give way to this one (7.2).
@@ -316,6 +319,7 @@ func (s *Service) browserFor(ctx context.Context, pk playerKey, ch *channel, ses
 		return fail(err)
 	}
 	orig, _, err := s.attach(ctx, ch, forViewer)
+	started() // the slot is taken, or refused
 	if errors.Is(err, errSlotsBusy) {
 		err = s.busyError(ch)
 	}
