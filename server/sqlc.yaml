@@ -83,3 +83,16 @@ sql:
         package: liveq
         out: internal/store/liveq
         emit_empty_slices: true
+
+  # TV recordings (package store/recordingq, concept 32 section 12): the settings recording.*, the
+  # folder key and the quota of an account, later the recordings and their rules. Importing it is
+  # allowed only in package recording (depguard rule "recordingq"); it never touches items,
+  # media_files or tracks (CLAUDE.md rule 2).
+  - engine: sqlite
+    schema: migrations
+    queries: queries/recordings
+    gen:
+      go:
+        package: recordingq
+        out: internal/store/recordingq
+        emit_empty_slices: true

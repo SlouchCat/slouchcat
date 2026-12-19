@@ -9,22 +9,24 @@ import (
 )
 
 type Account struct {
-	ID             int64
-	Email          string
-	PasswordHash   string
-	Role           string
-	IsOwner        int64
-	CreatedAt      int64
-	UpdatedAt      int64
-	MaxRating      int64
-	AllLibraries   int64
-	InvitedBy      sql.NullInt64
-	LastSeenAt     sql.NullInt64
-	MaxBitrateKbps sql.NullInt64
-	MaxHeight      sql.NullInt64
-	MaxStreams     sql.NullInt64
-	CanRequest     int64
-	LiveTv         int64
+	ID               int64
+	Email            string
+	PasswordHash     string
+	Role             string
+	IsOwner          int64
+	CreatedAt        int64
+	UpdatedAt        int64
+	MaxRating        int64
+	AllLibraries     int64
+	InvitedBy        sql.NullInt64
+	LastSeenAt       sql.NullInt64
+	MaxBitrateKbps   sql.NullInt64
+	MaxHeight        sql.NullInt64
+	MaxStreams       sql.NullInt64
+	CanRequest       int64
+	LiveTv           int64
+	RecordingKey     sql.NullString
+	RecordingQuotaGb sql.NullInt64
 }
 
 type AccountChannel struct {

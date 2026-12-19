@@ -13,6 +13,7 @@ import "testing"
 var frozenCoverage = map[string]func(*testing.T, *DB){
 	"android.sql":     frozenAndroidCoversTheStage,
 	"fernsehen-1.sql": frozenFernsehen1CoversTheStage,
+	"aufnahmen-2.sql": frozenAufnahmen2CoversTheStage,
 }
 
 func frozenAndroidCoversTheStage(t *testing.T, db *DB) {

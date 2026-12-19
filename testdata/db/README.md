@@ -520,3 +520,11 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   Sender und eine Gruppe «Alt» mit `source_title`, aber ohne Sender (wird eine eigene Gruppe). Die drei neuen
   Sender tragen die verschlüsselte Adresse eines Senders derselben Quelle, weil der Wegwerfschlüssel nicht mehr
   da ist; die Migration entschlüsselt nichts.
+- `aufnahmen-2.sql`: Stand nach Paket 2 von Konzept 32 «Aufnahmen» (Migration 00109), für die späteren Pakete
+  der Aufnahmen (Tabellen `recordings` und folgende). Erzeugt am 19. Dezember 2026 aus `fernsehen-13.sql`:
+  Stand eingespielt, mit `store.Open` bis 00109 migriert, dann per SQL nur erfundene Daten: der Ordnerschlüssel
+  `0123456789ABCDEFGHJKMNPQRS` am Konto des Eigentümers, ein eigenes Kontingent von 120 GB am Gastkonto und die
+  Einstellungen `recording.root` (Wurzel `/recordings`, Pfad `tv`), `recording.store` (erfundene Kennung) und
+  `recording.quota_default_gb` (80) (Stichtag 19. Dezember 2026, 12:00 UTC). Dann `store.Dump`.
+  `TestFrozenStatesMigrate` prüft mit `frozenAufnahmen2CoversTheStage`, dass Schlüssel, Kontingente,
+  Einstellungen und die Sender des Stands davor nach den späteren Migrationen vorhanden sind.

@@ -81,6 +81,17 @@ linters:
           deny:
             - pkg: github.com/slouchcat/slouchcat/server/internal/store/liveq
               desc: the live TV tables are read and written only by package live (concept 31 section 5.9)
+        recordingq:
+          # The tables of the TV recordings (concept 32 section 12): only package recording reads and
+          # writes the settings recording.*, the folder key and the quota of an account; the others
+          # ask its service.
+          files:
+            - $all
+            - "!**/internal/recording/**"
+            - "!**/internal/store/**"
+          deny:
+            - pkg: github.com/slouchcat/slouchcat/server/internal/store/recordingq
+              desc: the recording tables are read and written only by package recording (concept 32 section 12)
         arr:
           # Radarr and Sonarr (concept 25 section 2.6, CLAUDE.md rule 11): only package wishes sets
           # the profile tag and reads the download progress; nothing else of the server calls them.
