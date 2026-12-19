@@ -142,6 +142,9 @@ func frozenAufnahmen3b2CoversTheStage(t *testing.T, db *DB) {
 		"the trigger that empties the rule":          `SELECT count(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'recording_rules_gone'`,
 		"foreign keys of the frozen state hold":      `SELECT count(*) = 0 FROM pragma_foreign_key_check`,
 		"the programmes of aufnahmen-3a.sql":         `SELECT count(*) = 3 FROM live_programmes WHERE source_id = 3`,
+		"the remembered restriction of the rules": `SELECT count(*) = 2 FROM recording_rules WHERE (public_id = '01KR0000000000000000000001' AND home_only = 0)
+			OR (public_id = '01KR0000000000000000000002' AND home_only = 1)`,
+		"rule ids that never come back": `SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'recording_rules' AND sql LIKE '%AUTOINCREMENT%'`,
 	} {
 		var n int
 		if err := db.Read.QueryRow(query).Scan(&n); err != nil {

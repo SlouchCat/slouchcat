@@ -101,7 +101,7 @@ INSERT INTO "goose_db_version" VALUES (94, 108, 1, '2026-12-19 01:48:33 +0000 UT
 INSERT INTO "goose_db_version" VALUES (95, 109, 1, '2026-12-19 01:48:33 +0000 UTC');
 INSERT INTO "goose_db_version" VALUES (96, 110, 1, '2026-12-19 02:53:16 +0000 UTC');
 INSERT INTO "goose_db_version" VALUES (97, 111, 1, '2026-12-19 13:33:44 +0000 UTC');
-INSERT INTO "goose_db_version" VALUES (98, 112, 1, '2026-12-19 14:15:18 +0000 UTC');
+INSERT INTO "goose_db_version" VALUES (98, 112, 1, '2026-12-19 15:29:28 +0000 UTC');
 CREATE TABLE jobs (
     id              INTEGER PRIMARY KEY,
     type            TEXT    NOT NULL,
@@ -3063,13 +3063,14 @@ INSERT INTO "recordings" VALUES (4, '01KD0000000000000000000004', 1, NULL, NULL,
 INSERT INTO "recordings" VALUES (5, '01KD0000000000000000000005', 1, 1, 1, 'series', 0, NULL, NULL, 10, 'Nachrichten', 2, 0, 3, 'nachrichten24.example', 1797770000000, 1797773600000, 'Die Reporter', 'Eis und Feuer', NULL, 2, 6, 'EP01234567.0013', 'EP01234567', NULL, NULL, '4c545ac7c91b69522703878a0af62530', 1797770000000, 1797773600000, 1797769700000, 1797773900000, 'planned', NULL, 0, 1, NULL, NULL, 0, 0, 0, 0, 0, NULL, 0, 0, NULL, 1797681600000, 1797681600000);
 INSERT INTO "recordings" VALUES (6, '01KD0000000000000000000006', 1, 1, 1, 'series', 0, NULL, NULL, 10, 'Nachrichten', 2, 0, 3, 'nachrichten24.example', 1797856400000, 1797860000000, 'Die Reporter', 'Am Hafen', NULL, 2, 7, 'EP01234567.0014', 'EP01234567', NULL, NULL, '4c545ac7c91b69522703878a0af62530', 1797856400000, 1797860000000, 1797856100000, 1797860300000, 'cancelled', 'stopped_by_user', 1, 0, NULL, 1797681600000, 0, 0, 0, 0, 0, NULL, 0, 0, NULL, 1797681600000, 1797681600000);
 CREATE TABLE recording_rules (
-    id             INTEGER PRIMARY KEY,
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
     public_id      TEXT    NOT NULL UNIQUE CHECK (length(public_id) = 26),
     account_id     INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
     profile_id     INTEGER REFERENCES profiles (id) ON DELETE SET NULL,
     sandbox_origin INTEGER NOT NULL CHECK (sandbox_origin IN (0, 1)),
     channel_id     INTEGER REFERENCES live_channels (id) ON DELETE SET NULL,
     channel_name   TEXT    NOT NULL CHECK (length(channel_name) BETWEEN 1 AND 100),
+    home_only      INTEGER NOT NULL DEFAULT 0 CHECK (home_only IN (0, 1)),
     epg_source_id  INTEGER,
     epg_channel_id TEXT,
     title          TEXT    NOT NULL CHECK (length(title) BETWEEN 1 AND 65536),
@@ -3079,8 +3080,8 @@ CREATE TABLE recording_rules (
     created_at     INTEGER NOT NULL,
     updated_at     INTEGER NOT NULL
 ) STRICT;
-INSERT INTO "recording_rules" VALUES (1, '01KR0000000000000000000001', 1, 1, 0, 10, 'Nachrichten', 3, 'nachrichten24.example', 'Die Reporter', 'EP01234567', '4c545ac7c91b69522703878a0af62530', 0, 1797681600000, 1797681600000);
-INSERT INTO "recording_rules" VALUES (2, '01KR0000000000000000000002', 2, NULL, 1, NULL, 'Kino Eins', NULL, NULL, 'Spätfilm', NULL, '0123456789abcdef0123456789abcdef', 1, 1797681600000, 1797681600000);
+INSERT INTO "recording_rules" VALUES (1, '01KR0000000000000000000001', 1, 1, 0, 10, 'Nachrichten', 0, 3, 'nachrichten24.example', 'Die Reporter', 'EP01234567', '4c545ac7c91b69522703878a0af62530', 0, 1797681600000, 1797681600000);
+INSERT INTO "recording_rules" VALUES (2, '01KR0000000000000000000002', 2, NULL, 1, NULL, 'Kino Eins', 1, NULL, NULL, 'Spätfilm', NULL, '0123456789abcdef0123456789abcdef', 1, 1797681600000, 1797681600000);
 INSERT INTO "search_index"("search_index") VALUES ('rebuild');
 CREATE UNIQUE INDEX jobs_active_idempotency_key ON jobs (idempotency_key)
     WHERE state IN ('queued', 'running');

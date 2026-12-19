@@ -3,14 +3,15 @@
 -- ASCII: sqlc counts bytes when it rewrites parameters.
 --
 -- Every query a viewer's answer comes from joins visible_recording_rules with the profile of the
--- session and carries the account of the session; away from home (away = 1) a rule of a channel
--- whose source is "Nur im Heimnetz" today (hidden_channels, a JSON array) is hidden (section 9.5).
+-- session and carries the account of the session; away from home (away = 1) a rule is hidden whose
+-- channel was "Nur im Heimnetz" when it was created (home_only) or is so today (hidden_channels, a
+-- JSON array), as a recording (section 9.5).
 
 -- name: InsertRecordingRule :one
-INSERT INTO recording_rules (public_id, account_id, profile_id, sandbox_origin, channel_id, channel_name, epg_source_id,
-                             epg_channel_id, title, series_id, series_key, created_at, updated_at)
-VALUES (@public_id, @account_id, @profile_id, @sandbox_origin, @channel_id, @channel_name, @epg_source_id,
-        @epg_channel_id, @title, @series_id, @series_key, @now, @now)
+INSERT INTO recording_rules (public_id, account_id, profile_id, sandbox_origin, channel_id, channel_name, home_only,
+                             epg_source_id, epg_channel_id, title, series_id, series_key, created_at, updated_at)
+VALUES (@public_id, @account_id, @profile_id, @sandbox_origin, @channel_id, @channel_name, @home_only,
+        @epg_source_id, @epg_channel_id, @title, @series_id, @series_key, @now, @now)
 RETURNING id;
 
 -- name: ListChannelRecordingRules :many
@@ -27,15 +28,15 @@ SELECT COUNT(*) FROM recording_rules WHERE account_id = @account_id;
 SELECT sqlc.embed(u) FROM recording_rules AS u
 JOIN visible_recording_rules AS v ON v.rule_id = u.id AND v.profile_id = @profile_id
 WHERE u.public_id = @public_id AND u.account_id = @account_id
-  AND (CAST(@away AS INTEGER) = 0 OR u.channel_id IS NULL
-       OR u.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j));
+  AND (CAST(@away AS INTEGER) = 0 OR (u.home_only = 0 AND (u.channel_id IS NULL
+       OR u.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))));
 
 -- name: ListVisibleRecordingRules :many
 SELECT sqlc.embed(u) FROM recording_rules AS u
 JOIN visible_recording_rules AS v ON v.rule_id = u.id AND v.profile_id = @profile_id
 WHERE u.account_id = @account_id
-  AND (CAST(@away AS INTEGER) = 0 OR u.channel_id IS NULL
-       OR u.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))
+  AND (CAST(@away AS INTEGER) = 0 OR (u.home_only = 0 AND (u.channel_id IS NULL
+       OR u.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
 ORDER BY u.created_at, u.public_id;
 
 -- name: ListVisibleRuleRecordings :many

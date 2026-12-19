@@ -5,6 +5,8 @@
 -- recording_rules: one row per series rule (K32-T-31). A rule has nothing to set: it belongs to an
 -- account, names the profile that created it and holds exactly one channel.
 --
+--   * id: AUTOINCREMENT, so the id of a deleted rule never comes back: a write that read the rule
+--     before it went can never hang its rows on a new rule.
 --   * public_id: the id for the outside, a ULID like the recordings (section 13); never the row id.
 --   * account_id, profile_id: the rule goes with the account; when its profile goes, the rows are
 --     handed to the primary profile before the delete (section 9.4), so ON DELETE SET NULL only
@@ -13,6 +15,9 @@
 --     mode is never applied; a rule of sandbox mode plans only in its first 48 hours (K32-S-23).
 --   * channel_id with channel_name: the channel and a copy of its name. The reference empties when
 --     the channel goes; the rule then shows «Sender fehlt» and plans nothing (DVR-004).
+--   * home_only: the channel was «Nur im Heimnetz» when the rule was created. Like a recording
+--     (section 9.5) the stricter of this and the value of today decides whether the rule shows away
+--     from home, so a rule whose channel went keeps the restriction.
 --   * epg_source_id, epg_channel_id: the programme channel of the programme it was created from.
 --   * title, series_id: the title of the series and the series id of the programme data, if any;
 --     series_key is the digest the group of the recordings uses (K32-T-55), so one account, channel
@@ -36,13 +41,14 @@ PRAGMA foreign_keys=OFF;
 BEGIN;
 
 CREATE TABLE recording_rules (
-    id             INTEGER PRIMARY KEY,
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
     public_id      TEXT    NOT NULL UNIQUE CHECK (length(public_id) = 26),
     account_id     INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
     profile_id     INTEGER REFERENCES profiles (id) ON DELETE SET NULL,
     sandbox_origin INTEGER NOT NULL CHECK (sandbox_origin IN (0, 1)),
     channel_id     INTEGER REFERENCES live_channels (id) ON DELETE SET NULL,
     channel_name   TEXT    NOT NULL CHECK (length(channel_name) BETWEEN 1 AND 100),
+    home_only      INTEGER NOT NULL DEFAULT 0 CHECK (home_only IN (0, 1)),
     epg_source_id  INTEGER,
     epg_channel_id TEXT,
     title          TEXT    NOT NULL CHECK (length(title) BETWEEN 1 AND 65536),

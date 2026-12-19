@@ -1202,6 +1202,7 @@ type RecordingRule struct {
 	SandboxOrigin int64
 	ChannelID     sql.NullInt64
 	ChannelName   string
+	HomeOnly      int64
 	EpgSourceID   sql.NullInt64
 	EpgChannelID  sql.NullString
 	Title         string

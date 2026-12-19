@@ -95,7 +95,7 @@ func (q *Queries) GetPrimaryRecordingProfile(ctx context.Context, accountID int6
 }
 
 const getRecordingRule = `-- name: GetRecordingRule :one
-SELECT id, public_id, account_id, profile_id, sandbox_origin, channel_id, channel_name, epg_source_id, epg_channel_id, title, series_id, series_key, limit_reached, created_at, updated_at FROM recording_rules WHERE id = ?1
+SELECT id, public_id, account_id, profile_id, sandbox_origin, channel_id, channel_name, home_only, epg_source_id, epg_channel_id, title, series_id, series_key, limit_reached, created_at, updated_at FROM recording_rules WHERE id = ?1
 `
 
 func (q *Queries) GetRecordingRule(ctx context.Context, id int64) (RecordingRule, error) {
@@ -109,6 +109,7 @@ func (q *Queries) GetRecordingRule(ctx context.Context, id int64) (RecordingRule
 		&i.SandboxOrigin,
 		&i.ChannelID,
 		&i.ChannelName,
+		&i.HomeOnly,
 		&i.EpgSourceID,
 		&i.EpgChannelID,
 		&i.Title,
@@ -122,11 +123,11 @@ func (q *Queries) GetRecordingRule(ctx context.Context, id int64) (RecordingRule
 }
 
 const getVisibleRecordingRule = `-- name: GetVisibleRecordingRule :one
-SELECT u.id, u.public_id, u.account_id, u.profile_id, u.sandbox_origin, u.channel_id, u.channel_name, u.epg_source_id, u.epg_channel_id, u.title, u.series_id, u.series_key, u.limit_reached, u.created_at, u.updated_at FROM recording_rules AS u
+SELECT u.id, u.public_id, u.account_id, u.profile_id, u.sandbox_origin, u.channel_id, u.channel_name, u.home_only, u.epg_source_id, u.epg_channel_id, u.title, u.series_id, u.series_key, u.limit_reached, u.created_at, u.updated_at FROM recording_rules AS u
 JOIN visible_recording_rules AS v ON v.rule_id = u.id AND v.profile_id = ?1
 WHERE u.public_id = ?2 AND u.account_id = ?3
-  AND (CAST(?4 AS INTEGER) = 0 OR u.channel_id IS NULL
-       OR u.channel_id NOT IN (SELECT j.value FROM json_each(?5) AS j))
+  AND (CAST(?4 AS INTEGER) = 0 OR (u.home_only = 0 AND (u.channel_id IS NULL
+       OR u.channel_id NOT IN (SELECT j.value FROM json_each(?5) AS j))))
 `
 
 type GetVisibleRecordingRuleParams struct {
@@ -158,6 +159,7 @@ func (q *Queries) GetVisibleRecordingRule(ctx context.Context, arg GetVisibleRec
 		&i.RecordingRule.SandboxOrigin,
 		&i.RecordingRule.ChannelID,
 		&i.RecordingRule.ChannelName,
+		&i.RecordingRule.HomeOnly,
 		&i.RecordingRule.EpgSourceID,
 		&i.RecordingRule.EpgChannelID,
 		&i.RecordingRule.Title,
@@ -222,10 +224,10 @@ func (q *Queries) HandRecordingsOver(ctx context.Context, arg HandRecordingsOver
 
 const insertRecordingRule = `-- name: InsertRecordingRule :one
 
-INSERT INTO recording_rules (public_id, account_id, profile_id, sandbox_origin, channel_id, channel_name, epg_source_id,
-                             epg_channel_id, title, series_id, series_key, created_at, updated_at)
+INSERT INTO recording_rules (public_id, account_id, profile_id, sandbox_origin, channel_id, channel_name, home_only,
+                             epg_source_id, epg_channel_id, title, series_id, series_key, created_at, updated_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
-        ?8, ?9, ?10, ?11, ?12, ?12)
+        ?8, ?9, ?10, ?11, ?12, ?13, ?13)
 RETURNING id
 `
 
@@ -236,6 +238,7 @@ type InsertRecordingRuleParams struct {
 	SandboxOrigin int64
 	ChannelID     sql.NullInt64
 	ChannelName   string
+	HomeOnly      int64
 	EpgSourceID   sql.NullInt64
 	EpgChannelID  sql.NullString
 	Title         string
@@ -249,8 +252,9 @@ type InsertRecordingRuleParams struct {
 // ASCII: sqlc counts bytes when it rewrites parameters.
 //
 // Every query a viewer's answer comes from joins visible_recording_rules with the profile of the
-// session and carries the account of the session; away from home (away = 1) a rule of a channel
-// whose source is "Nur im Heimnetz" today (hidden_channels, a JSON array) is hidden (section 9.5).
+// session and carries the account of the session; away from home (away = 1) a rule is hidden whose
+// channel was "Nur im Heimnetz" when it was created (home_only) or is so today (hidden_channels, a
+// JSON array), as a recording (section 9.5).
 func (q *Queries) InsertRecordingRule(ctx context.Context, arg InsertRecordingRuleParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, insertRecordingRule,
 		arg.PublicID,
@@ -259,6 +263,7 @@ func (q *Queries) InsertRecordingRule(ctx context.Context, arg InsertRecordingRu
 		arg.SandboxOrigin,
 		arg.ChannelID,
 		arg.ChannelName,
+		arg.HomeOnly,
 		arg.EpgSourceID,
 		arg.EpgChannelID,
 		arg.Title,
@@ -272,7 +277,7 @@ func (q *Queries) InsertRecordingRule(ctx context.Context, arg InsertRecordingRu
 }
 
 const listChannelRecordingRules = `-- name: ListChannelRecordingRules :many
-SELECT id, public_id, account_id, profile_id, sandbox_origin, channel_id, channel_name, epg_source_id, epg_channel_id, title, series_id, series_key, limit_reached, created_at, updated_at FROM recording_rules
+SELECT id, public_id, account_id, profile_id, sandbox_origin, channel_id, channel_name, home_only, epg_source_id, epg_channel_id, title, series_id, series_key, limit_reached, created_at, updated_at FROM recording_rules
 WHERE account_id = ?1 AND sandbox_origin = ?2 AND channel_id = ?3
 ORDER BY id
 `
@@ -301,6 +306,7 @@ func (q *Queries) ListChannelRecordingRules(ctx context.Context, arg ListChannel
 			&i.SandboxOrigin,
 			&i.ChannelID,
 			&i.ChannelName,
+			&i.HomeOnly,
 			&i.EpgSourceID,
 			&i.EpgChannelID,
 			&i.Title,
@@ -324,7 +330,7 @@ func (q *Queries) ListChannelRecordingRules(ctx context.Context, arg ListChannel
 }
 
 const listRecordingRules = `-- name: ListRecordingRules :many
-SELECT id, public_id, account_id, profile_id, sandbox_origin, channel_id, channel_name, epg_source_id, epg_channel_id, title, series_id, series_key, limit_reached, created_at, updated_at FROM recording_rules WHERE sandbox_origin = ?1 ORDER BY id
+SELECT id, public_id, account_id, profile_id, sandbox_origin, channel_id, channel_name, home_only, epg_source_id, epg_channel_id, title, series_id, series_key, limit_reached, created_at, updated_at FROM recording_rules WHERE sandbox_origin = ?1 ORDER BY id
 `
 
 // Every rule of the origin given: what an application after the programme data works on.
@@ -345,6 +351,7 @@ func (q *Queries) ListRecordingRules(ctx context.Context, sandboxOrigin int64) (
 			&i.SandboxOrigin,
 			&i.ChannelID,
 			&i.ChannelName,
+			&i.HomeOnly,
 			&i.EpgSourceID,
 			&i.EpgChannelID,
 			&i.Title,
@@ -368,11 +375,11 @@ func (q *Queries) ListRecordingRules(ctx context.Context, sandboxOrigin int64) (
 }
 
 const listVisibleRecordingRules = `-- name: ListVisibleRecordingRules :many
-SELECT u.id, u.public_id, u.account_id, u.profile_id, u.sandbox_origin, u.channel_id, u.channel_name, u.epg_source_id, u.epg_channel_id, u.title, u.series_id, u.series_key, u.limit_reached, u.created_at, u.updated_at FROM recording_rules AS u
+SELECT u.id, u.public_id, u.account_id, u.profile_id, u.sandbox_origin, u.channel_id, u.channel_name, u.home_only, u.epg_source_id, u.epg_channel_id, u.title, u.series_id, u.series_key, u.limit_reached, u.created_at, u.updated_at FROM recording_rules AS u
 JOIN visible_recording_rules AS v ON v.rule_id = u.id AND v.profile_id = ?1
 WHERE u.account_id = ?2
-  AND (CAST(?3 AS INTEGER) = 0 OR u.channel_id IS NULL
-       OR u.channel_id NOT IN (SELECT j.value FROM json_each(?4) AS j))
+  AND (CAST(?3 AS INTEGER) = 0 OR (u.home_only = 0 AND (u.channel_id IS NULL
+       OR u.channel_id NOT IN (SELECT j.value FROM json_each(?4) AS j))))
 ORDER BY u.created_at, u.public_id
 `
 
@@ -409,6 +416,7 @@ func (q *Queries) ListVisibleRecordingRules(ctx context.Context, arg ListVisible
 			&i.RecordingRule.SandboxOrigin,
 			&i.RecordingRule.ChannelID,
 			&i.RecordingRule.ChannelName,
+			&i.RecordingRule.HomeOnly,
 			&i.RecordingRule.EpgSourceID,
 			&i.RecordingRule.EpgChannelID,
 			&i.RecordingRule.Title,

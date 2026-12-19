@@ -556,8 +556,11 @@ Ab M1a legt jeder Meilenstein hier einen SQL-Dump des Datenbankschemas mit Beisp
   mit `store.Open` bis 00112 migriert, dann per SQL zwei erfundene Serienregeln und zwei Aufnahmen: die Regel des
   Eigentümers auf «Nachrichten» für «Die Reporter» mit Serienkennung, Programmkanal und Gruppenschlüssel; eine
   Regel des Testbetriebs im Gastkonto, deren Profil und Sender nicht mehr bestehen, mit dem Hinweis «Grenze
-  erreicht»; zur Regel des Eigentümers eine geplante Folge mit dem Hinweis «Sendung nicht mehr gefunden» und die
-  Markierung «abgesagt» einer weiteren Folge. Dann `store.Dump`. `TestFrozenStatesMigrate` prüft mit
+  erreicht» und dem gemerkten «Nur im Heimnetz»; zur Regel des Eigentümers eine geplante Folge mit dem Hinweis
+  «Sendung nicht mehr gefunden» und die Markierung «abgesagt» einer weiteren Folge. Dann `store.Dump`. Nach dem
+  Review neu eingefroren (Migration 00112 an Ort geändert, bevor sie irgendwo lief: Regelkennungen mit
+  `AUTOINCREMENT`, Spalte `home_only` der Regel). `TestFrozenStatesMigrate` prüft mit
   `frozenAufnahmen3b2CoversTheStage`, dass alles nach den späteren Migrationen unverändert vorhanden ist, dass
   die Sicht `visible_recording_rules` dem Profil des Eigentümers seine Regel und dem Kinderprofil und dem Gast
-  keine zeigt und dass die Markierung in keiner Liste erscheint.
+  keine zeigt, dass die Markierung in keiner Liste erscheint und dass die Regeln `home_only` und
+  `AUTOINCREMENT` tragen.
