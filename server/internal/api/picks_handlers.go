@@ -277,8 +277,9 @@ type pickNullsKey struct{}
 
 // pickUpdateNulls records which top-level fields of a PATCH body are JSON null: the generated
 // request types cannot tell null (clear the field) from absent (keep it). It serves PATCH
-// /admin/spotlight/entries/{media}/{tmdbId} (SpotlightEntryOverride, M11) and PATCH
-// /admin/radio/stations/{stationId} (contract 1.17.0); it was made
+// /admin/spotlight/entries/{media}/{tmdbId} (SpotlightEntryOverride, M11), PATCH
+// /admin/radio/stations/{stationId} (contract 1.17.0) and PUT
+// /admin/live/recordings/accounts/{accountId}/quota (contract 1.60.0, quotaGb); it was made
 // for the PATCH of the former curated picks (gone with contract 1.23.0, ADR 0028), hence the
 // name. Field names match without regard to case, like encoding/json matches them when it decodes
 // the body ({"Note": null} clears the note as {"note": null} does). The body is handed on
@@ -288,12 +289,15 @@ func pickUpdateNulls(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var names []string
 		switch {
-		case strings.HasPrefix(r.URL.Path, BasePath+"/admin/spotlight/entries/"):
+		case r.Method == http.MethodPatch && strings.HasPrefix(r.URL.Path, BasePath+"/admin/spotlight/entries/"):
 			names = spotlightOverrideFields
-		case strings.HasPrefix(r.URL.Path, BasePath+"/admin/radio/stations/"):
+		case r.Method == http.MethodPatch && strings.HasPrefix(r.URL.Path, BasePath+"/admin/radio/stations/"):
 			names = radioStationNullFields
+		case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, BasePath+"/admin/live/recordings/accounts/") &&
+			strings.HasSuffix(r.URL.Path, "/quota"):
+			names = recordingQuotaNullFields
 		}
-		if r.Method != http.MethodPatch || r.Body == nil || names == nil {
+		if r.Body == nil || names == nil {
 			next.ServeHTTP(w, r)
 			return
 		}

@@ -85,12 +85,19 @@ func (s *server) ListLiveRecordingAccounts(ctx context.Context, _ gen.ListLiveRe
 	return out, nil
 }
 
+// Nullable fields of the quota body, by their contract names (pickUpdateNulls): quotaGb null
+// returns the account to the default, a missing quotaGb is refused.
+var recordingQuotaNullFields = []string{"quotaGb"}
+
 func (s *server) SetLiveRecordingQuota(ctx context.Context, req gen.SetLiveRecordingQuotaRequestObject) (gen.SetLiveRecordingQuotaResponseObject, error) {
 	if s.opts.Recording == nil {
 		return s.problem(ctx, model.ErrNotImplemented), nil
 	}
 	if req.Body == nil {
 		return s.problem(ctx, (&model.ValidationError{}).Add("body", "required")), nil
+	}
+	if nulls, _ := ctx.Value(pickNullsKey{}).(map[string]bool); req.Body.QuotaGb == nil && !nulls["quotaGb"] {
+		return s.problem(ctx, (&model.ValidationError{}).Add("quotaGb", "required")), nil
 	}
 	a, err := s.opts.Recording.SetQuota(ctx, req.AccountId, req.Body.QuotaGb)
 	if err != nil {

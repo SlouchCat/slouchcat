@@ -85,7 +85,8 @@ func TestRecordingAdministration(t *testing.T) {
 		_ = json.Unmarshal(rec.Body.Bytes(), &out)
 		return rec.Code, out
 	}
-	for _, body := range []string{`{"quotaGb":0}`, `{"quotaGb":100001}`} {
+	// A missing quotaGb is no null (code review N-1): 422.
+	for _, body := range []string{`{"quotaGb":0}`, `{"quotaGb":100001}`, `{}`, `{"quota":5}`} {
 		if code, _ := quota(body); code != http.StatusUnprocessableEntity {
 			t.Errorf("%s: status %d, want 422", body, code)
 		}
