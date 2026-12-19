@@ -4,9 +4,9 @@
 // and the folder key of an account. Package 3b part 1 builds the recordings: single and instant
 // recordings with the rights and the visibility of section 9 (recordings.go), the quota and the
 // admission (quota.go) and the planner with its states (planner.go). The planner records nothing
-// itself: an Engine holds the reception and writes, and package 4b supplies it; until then the
-// server does not start the planner. Series rules, the writer, deleting, the metadata and the
-// playback come with the later packages.
+// itself: an Engine holds the reception and writes. Package 4b builds the writer, the engine of the
+// server (writer.go), and starts the planner with it (StartRecording). Deleting, the metadata and
+// the playback come with the later packages.
 //
 // The folder is a configured root of SLOUCHCAT_BROWSE_ROOTS plus a relative path (setting
 // recording.root as JSON), the store id of its marker is the setting recording.store, the default
@@ -84,6 +84,8 @@ type Service struct {
 	done     chan struct{}
 	runs     map[int64]*activeRun
 	closing  bool
+	// unhint ends the hint «Platz verfügbar» of the TV service (StartRecording).
+	unhint func()
 }
 
 // Option configures a Service.

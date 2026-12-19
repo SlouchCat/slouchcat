@@ -140,6 +140,7 @@ file  internal/metadata  (*Service).OpenGenreBackdrop  inside  fetches a missing
 
 file  internal/recording/store  CreateMarkerAfter  marked  TestSandboxRecordingNoMarkerInAFolderOfProduction,TestSandboxRecordingNoStoreInsideAFolderOfProduction  writes a new marker (O_EXCL) only into an empty folder the operator sets (CreateMarker checks first; the service checks before its transaction), with the running mode; never into a folder with an entry, never over a marker, never below a folder with a marker
 file  internal/recording/store  OpenAccount  marked  TestSandboxRecordingNoAccountFolderInAFolderOfProduction,TestSandboxRecordingProductionFolderIsReadonly,TestSandboxRecordingNoStoreInsideAFolderOfProduction  creates accounts/ and the account folder (0700) only in the state ok, after the marker was read again and carries the store id of the setting and the running mode; never below a folder with a marker
+file  internal/recording/store  (*Account).OpenRecording  marked  TestSandboxRecordingWriterKeepsOutOfProduction  creates the folder of a recording (0700) and its file and index (0600, O_NOFOLLOW, regular files only) only inside an account folder that OpenAccount opened (state ok, the marker of the running mode); appends, and cuts only an unfinished packet and index entries the checks of section 6.5 refuse; never a second file
 
 # --- file: other packages that handle no library root for writing ----------------------------------
 

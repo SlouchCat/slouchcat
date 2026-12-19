@@ -804,8 +804,14 @@ func (s *Service) stopRunning(ctx context.Context, id int64) error {
 	}
 	if ar != nil {
 		ar.run.Stop()
+		t := time.NewTimer(stopWait)
+		defer t.Stop()
 		select {
 		case <-ar.ended:
+		case <-t.C:
+			// The engine does not answer: the round of the planner is free again, and the stop is
+			// stored when the run ends (ar.user).
+			return errors.New("recording: the recording did not end in time")
 		case <-ctx.Done():
 			return ctx.Err()
 		}

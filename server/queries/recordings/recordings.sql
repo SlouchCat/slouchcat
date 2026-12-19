@@ -124,6 +124,13 @@ UPDATE recordings SET updated_at = @now, state = @state, reason = @reason, ended
                       whole_programme = @whole_programme, rel_path = COALESCE(sqlc.narg('rel_path'), rel_path)
 WHERE id = @id AND state = 'recording';
 
+-- name: UpdateRecordingProgress :execrows
+-- The summary of a running recording, at most every 10 s (K32-T-15): what the writer measured so
+-- far and the folder it writes into. Only a row that still runs.
+UPDATE recordings SET updated_at = @now, bytes = @bytes, duration_ms = @duration_ms, seams = @seams,
+                      missing_ms = @missing_ms, rel_path = COALESCE(sqlc.narg('rel_path'), rel_path)
+WHERE id = @id AND state = 'recording';
+
 -- name: CancelForeignRecording :execrows
 -- A recording of the other mode that was copied as running, after its window: cancelled with data
 -- (section 17.2). Only the row changes; the file is never touched.

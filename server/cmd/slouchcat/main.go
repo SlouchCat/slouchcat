@@ -592,9 +592,8 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			return p, nil
 		}))
 	// The recordings read the channels, their programmes and the place of a request from the TV
-	// service (concept 32 package 3b). The planner is not started here: it needs the engine that
-	// records, which comes with package 4b. Until then single recordings stay planned and instant
-	// recordings wait.
+	// service (concept 32 package 3b). The planner starts after the TV service has loaded its
+	// channels, below.
 	recordingSvc.UseLive(liveSvc)
 	// After every programme load the recordings follow the programme data and the series rules plan
 	// (concept 32 sections 7.4 and 7.6); the hook only reads the programmes.
@@ -628,6 +627,10 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		return fmt.Errorf("start live tv: %w", err)
 	}
 	defer liveSvc.Stop()
+	// The planner with the writer on the taps of the TV service (concept 32 section 7.3). It stops
+	// before the TV service: the deferred calls run in reverse order.
+	recordingSvc.StartRecording(recording.LiveTaps(liveSvc))
+	defer recordingSvc.Stop()
 	poolCounts := poolWorkers(cfg.Workers)
 	adminSvc.WithJobControl(registry, scheduler, poolCounts)
 
@@ -747,8 +750,14 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	// A TV response never ends by itself: without this, Shutdown would wait its whole timeout for
 	// them and the deferred Stop (which writes the credited watch time) might never run before the
 	// container is killed. Shutdown runs Stop at its start, which ends every fetch; the deferred Stop
-	// stays for the error paths. Stop is idempotent and safe to call twice and concurrently.
-	srv.RegisterOnShutdown(liveSvc.Stop)
+	// stays for the error paths. Stop is idempotent and safe to call twice and concurrently. The
+	// recordings stop first, with a bounded wait, so their runs close their files and stay in the
+	// state recording for the next start (K32-T-25); the shutdown hooks run concurrently, so both
+	// stops are one hook.
+	srv.RegisterOnShutdown(func() {
+		recordingSvc.Stop()
+		liveSvc.Stop()
+	})
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
 	log.Info("listening", "addr", ln.Addr().String(), "startup_ms", time.Since(started).Milliseconds())

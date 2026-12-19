@@ -30,10 +30,16 @@ const (
 	// recording that waits (K32-T-23, K32-T-26).
 	checkInterval = 30 * time.Second
 	retryInterval = 10 * time.Second
+	// stopWait bounds the wait of a profile's stop for the end of a run, shutdownWait the wait of
+	// Stop for the ends of the runs: an engine that does not answer keeps neither the round of the
+	// planner nor the shutdown of the server (the writer itself ends within stopGrace).
+	stopWait     = 15 * time.Second
+	shutdownWait = 15 * time.Second
 )
 
 // Engine holds the reception of a recording and writes its file. The planner decides when; the
-// engine never changes a row. Package 4b supplies it.
+// engine never changes a row but the summary of a running one. Writer (writer.go) is the engine of
+// the server; the tests have a fake one.
 type Engine interface {
 	// Begin takes the slot and the reception of the recording (K32-T-26, check 4) and writes
 	// nothing yet. It returns the run, or no run and why: model.RecordingNoSlot,
@@ -75,6 +81,9 @@ type Job struct {
 	AirStart, AirEnd time.Time
 	ProgrammeStart   time.Time
 	Resume           bool
+
+	id      int64 // the row
+	instant bool  // an instant recording: measured from its first entry point (K32-T-20)
 }
 
 // Result is what an engine measured of a recording (section 6.4).
@@ -123,7 +132,8 @@ func (s *Service) Start(engine Engine) {
 }
 
 // Stop stops the planner before the TV service stops. Every run is closed; its recording stays
-// in the state recording, so the next start resumes it (K32-T-25).
+// in the state recording, so the next start resumes it (K32-T-25). It waits for the ends of the
+// runs at most shutdownWait.
 func (s *Service) Stop() {
 	s.pmu.Lock()
 	if s.engine == nil || s.closing {
@@ -131,8 +141,11 @@ func (s *Service) Stop() {
 		return
 	}
 	s.closing = true
-	cancel, done := s.cancel, s.done
+	cancel, done, unhint := s.cancel, s.done, s.unhint
 	s.pmu.Unlock()
+	if unhint != nil {
+		defer unhint()
+	}
 	cancel()
 	<-done
 	// A begin that is under way (an order's kick, a stop) holds s.begin; once it is through, every
@@ -148,7 +161,18 @@ func (s *Service) Stop() {
 	for _, ar := range runs {
 		ar.run.Stop()
 	}
-	s.watchers.Wait()
+	ended := make(chan struct{})
+	go func() {
+		s.watchers.Wait()
+		close(ended)
+	}()
+	t := time.NewTimer(shutdownWait)
+	defer t.Stop()
+	select {
+	case <-ended:
+	case <-t.C:
+		s.log.Warn("recording planner: runs did not end in time", "runs", len(runs))
+	}
 }
 
 // SlotAvailable is the signal of the TV service that a slot may have become available (section
@@ -437,7 +461,7 @@ func (s *Service) resume(ctx context.Context, row recordingq.Recording, now time
 // job describes a recording for the engine.
 func (s *Service) job(row recordingq.Recording, storeID string, resume bool) Job {
 	j := Job{RecordingID: row.PublicID, AccountID: row.AccountID, ChannelID: row.ChannelID.Int64, StoreID: storeID,
-		AirStart: ms(row.AirStart), AirEnd: ms(row.AirEnd), Resume: resume}
+		AirStart: ms(row.AirStart), AirEnd: ms(row.AirEnd), Resume: resume, id: row.ID, instant: row.Kind == model.RecordingInstant}
 	if row.ProgrammeStart.Valid {
 		j.ProgrammeStart = ms(row.ProgrammeStart.Int64)
 	}

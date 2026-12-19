@@ -1666,6 +1666,40 @@ func (q *Queries) SetRecordingProgrammeLost(ctx context.Context, arg SetRecordin
 	return result.RowsAffected()
 }
 
+const updateRecordingProgress = `-- name: UpdateRecordingProgress :execrows
+UPDATE recordings SET updated_at = ?1, bytes = ?2, duration_ms = ?3, seams = ?4,
+                      missing_ms = ?5, rel_path = COALESCE(?6, rel_path)
+WHERE id = ?7 AND state = 'recording'
+`
+
+type UpdateRecordingProgressParams struct {
+	Now        int64
+	Bytes      int64
+	DurationMs int64
+	Seams      int64
+	MissingMs  int64
+	RelPath    sql.NullString
+	ID         int64
+}
+
+// The summary of a running recording, at most every 10 s (K32-T-15): what the writer measured so
+// far and the folder it writes into. Only a row that still runs.
+func (q *Queries) UpdateRecordingProgress(ctx context.Context, arg UpdateRecordingProgressParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateRecordingProgress,
+		arg.Now,
+		arg.Bytes,
+		arg.DurationMs,
+		arg.Seams,
+		arg.MissingMs,
+		arg.RelPath,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const waitRecording = `-- name: WaitRecording :execrows
 UPDATE recordings SET state = 'waiting', reason = ?1, updated_at = ?2
 WHERE id = ?3 AND state IN ('planned', 'waiting')

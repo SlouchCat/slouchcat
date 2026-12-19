@@ -411,6 +411,7 @@ func TestRecordingQueriesCarryTheRules(t *testing.T) {
 		"FailRecording":                "the planner, a conditional change by row id",
 		"AdmitRecording":               "the admission, a conditional change by row id",
 		"FinishRecording":              "the planner, a conditional change by row id",
+		"UpdateRecordingProgress":      "the writer, the summary of a running recording by row id",
 		"CancelForeignRecording":       "the planner, a conditional change by row id",
 		"RemoveRecording":              "the planner and a cancel after GetVisibleRecording found the row",
 		"GetRecordingUsage":            "a sum over the account that names no recording (section 9.3)",
