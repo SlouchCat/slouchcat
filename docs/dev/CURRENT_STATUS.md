@@ -1160,6 +1160,106 @@ H-1 bis H-13). Commits auf `claude/aufnahmen` nach `903d0371c`: `3d1b8874f` (met
 Treffer bis sieben Tage neu versuchen) und H-3 (Folgenschlüssel aus dem Treffer weicht abweichenden
 Untertiteln). Weiter offen: «Nur TMDB» (H-2).
 
+### Bau: Paket 5b (Wiedergabe in der Form Original, Fortschritt, gespielte Zeit)
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
+Paket 5b spielt Aufnahmen in der Form Original ab, merkt sich den Fortschritt je Profil und zählt die
+gespielte Zeit (Konzept 32, Abschnitt 11, K32-T-46 bis K32-T-50, K32-S-07, K32-S-21, K32-S-22). Commits
+`80ffe5486` (Verteiler), `272f7bab5` (Ströme in drei Richtungen), `44001d983` (Migration), `694a1105e`
+(Probe über die Pipe), `a64e49926` (Sitzungsdienst, Playlist, Segmente, gespielte Zeit, Tageslimit,
+Meldepflicht), `252e8b620` (Fortschritt an den Antworten), `128f033ed` (Vertrag, Handler, Verdrahtung).
+
+- **Verteiler «Sitzungen beenden»** (`server/internal/api/session_ends.go`, `api.SessionEnds`): eine Stelle
+  statt der einzelnen Aufrufe von Bibliothek, Radio und Fernsehen. Umgehängt:
+  - `auth_handlers.go` Abmelden (`Login`);
+  - `profile_handlers.go` Profilwechsel (`Login`), Fernsehrecht des Profils aus (`TVProfile`), Profil löschen
+    (`Profile` in der Löschung, danach `DeletedProfile`);
+  - `my_devices_handlers.go` Gerät abmelden (`Login`);
+  - `account_access_handlers.go` Fernsehrecht des Kontos aus (`TVAccount`), Konto löschen (`Account`);
+  - `cmd/slouchcat/main.go`: `Revoked` für die Sitzungen, die `auth` und `admin` ausserhalb der Handler
+    widerrufen.
+  - Der erste Commit ist ein reiner Umbau; die bestehenden Tests blieben unverändert grün. Erst `128f033ed`
+    hängt die Wiedergaben der Aufnahmen an `Login`, `Revoked`, `DeletedProfile`, `TVAccount` und `TVProfile`.
+    Das Löschen des Kontos beendet sie über `recording.EndAccount`.
+- **Ströme in drei Richtungen** (K32-S-07): `playback.AdmitStream` zählt unter der Startsperre der Bibliothek
+  Bibliothek, Fernsehen und Aufnahmen zusammen und nimmt die Wiedergabe in derselben Sperre auf.
+  `live.OnExtraStreams` lässt das Fernsehen die Wiedergaben der Aufnahmen mitzählen. Tests:
+  `TestAdmitStreamCountsEverySource`, `TestAdmitStreamRace` (unter `-race`), `TestExtraStreamsCountForTV`,
+  `TestPlaybackStreamLimits`.
+- **Migration 00115** (`server/migrations/00115_recording_playback.sql`): `recording_progress` (Stelle, Dauer,
+  gesehen je Profil und Aufnahme) und `recording_watch_time` (gespielte Zeit je Profil und Viertelstunde).
+  `SumPlayedMs` und `SumPlayedMsByQuarterHour` haben die Viertelstunden der Aufnahmen als vierte Quelle.
+  Eingefrorener Stand `testdata/db/aufnahmen-5b.sql`.
+- **Probe über die Pipe** (`server/internal/transcode/probe_recording.go`, `Runner.ProbeRecording` mit
+  `ProbeRecordingArgs()`): ffprobe liest höchstens 2 MiB aus dem Anfang der Aufnahme über `pipe:0`, mit
+  `-protocol_whitelist pipe` und festem Eingabeformat `mpegts`, leerer Umgebung, leerem Arbeitsordner im Cache
+  und den Grenzen für Adressraum und offene Dateien vor dem ersten Byte. ffprobe bekommt nie einen Pfad und nie
+  eine Adresse. Titel und Tags werden nicht gespeichert. Die Probe entsteht einmal je Aufnahme
+  (`recordings.probe`), sobald ein Segment da ist. Tests: `TestProbeRecordingConfinement`,
+  `TestProbeRecordingArgsNoPathNoAddress`, `TestProbeRecordingCutsAndFails`, `TestPlaybackProbeAndForm`.
+- **Sitzungsdienst** (`server/internal/recording/playback.go`), im Speicher:
+  - Start: Prüfreihe 9.6 (404), Tageslimit (403), Aufnahme mit mindestens einem Segment (409
+    `recording_not_playable`), Probe, Form über `playback.DecideRecording`, Strom über `AdmitStream` (409
+    `stream_limit_reached`), gemerkte Stelle.
+  - Die Sitzung ist eine zufällige Kennung (128 Bit). Sie gilt nur mit der Anmeldung und dem Profil, die sie
+    begonnen haben; sonst 404. Nach 2 Minuten ohne Anfrage endet sie.
+  - Ende ausserdem beim Löschen der Aufnahme (vor ihren Dateien), bei einer Altersfreigabe, die das Profil
+    nicht mehr sieht (`RecheckPlayback` an `OnAgeRatingChanged` aus 5a), und bei `Stop`.
+  - Wiedergabe schreibt nichts in Datei, Index oder Zeile und öffnet keinen Empfang
+    (`TestPlaybackChangesNothing`).
+- **Playlist und Segmente** (K32-T-46, K32-T-48): Typ `EVENT`, `EXT-X-START:TIME-OFFSET=0`,
+  `EXT-X-TARGETDURATION:10`, Segmente von rund vier Sekunden zwischen Einstiegspunkten, eine Grenze und
+  `EXT-X-DISCONTINUITY` an jeder Naht, feste Nummern, `EXT-X-ENDLIST` mit dem Endzustand. Ein Segment sind genau
+  die Bytes, die der Index nennt, gelesen über `recording/store.Reader` (nur lesen, Zustände `ok` und
+  `readonly`). Jenseits des Index 404. Jede Anfrage prüft Sitzung, Recht, Ort, Sichtbarkeit und fremde Website
+  neu. Tests: `TestPlaybackPlaylistAndSegments`, `TestPlaybackGrowingRecording`, `TestPieces`,
+  `TestPlaybackSessionOwnership`, `TestPlaybackChecksEveryRequest`, `TestPlaybackEnds`.
+- **Fortschritt und gespielte Zeit** (K32-T-49, K32-T-50): Die gespielte Zeit ist höchstens die Zeit seit der
+  letzten angenommenen Meldung (oder dem Start) plus 10 %. Eine Meldung mit nicht höherer Nummer zählt nichts.
+  Viertelstunden, Summe in der Verlaufszeile aus 4c und Stelle in einer Transaktion. «Gesehen» nach der Regel
+  der Bibliothek (Ende erreicht, 90 %). Test: `TestPlaybackPlayedTime`.
+- **Tageslimit und Meldepflicht** (K32-S-07, K32-S-22): Erreicht eine Meldung das Limit, enden die Wiedergaben
+  des Profils (403 `watch_limit_reached`). Ohne Meldung seit mehr als 60 s gibt es kein Segment (409
+  `progress_required`), bis eine kommt. Test: `TestPlaybackWatchLimitAndDuty`.
+- **Fortschritt an den Antworten:** `LiveRecording.progress` an `getLiveRecording` und den Listen, eine Abfrage
+  je Seite. Test: `TestPlaybackProgressInAnswers`.
+- **Vertrag** (1.60.0): `startLiveRecordingPlayback`, `reportLiveRecordingProgress`, `endLiveRecordingPlayback`,
+  `getLiveRecordingPlaylist` und `getLiveRecordingSegment` (binär), alle `scoped` mit `x-clients: [app, tv]`;
+  Einträge im Vertragstest; `TestRecordingPlaybackViewers`.
+- Keine Sitzungskennung, kein Titel und kein Pfad in Logs oder Fehlertexten; daher kein neuer Schlüssel in der
+  Redaction-Liste.
+
+**Belege** (im Käfig, nacheinander, auf `128f033ed`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `recording/...`, `playback/...`, `live/...`, `transcode/...`, `auth/...`, `api/...`,
+  `store/...`, `sandboxguard/...`, `logging/...` und `./cmd/...`: alle «ok» (`recording` 87,9 s, `api` 58,8 s,
+  `store` 177,7 s, `live` 43,6 s, `transcode` 64,0 s).
+- `go test -count=1 -race` für `recording/...` und `playback/...` grün (236,0 s und 62,4 s).
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- `go tool golangci-lint run` für `recording`, `playback`, `live`, `transcode`, `api`, `model` und
+  `cmd/slouchcat`: «0 issues.».
+- `task web:check:fast` grün (der erzeugte Client in `packages/api-client` hat sich geändert).
+
+**Bekannte Grenzen:**
+
+- Die Bytes nach dem letzten Einstiegspunkt nennt kein Segment. Einer beendeten Aufnahme fehlen am Ende
+  höchstens die letzten rund zwei Sekunden.
+- Die Sitzungen leben im Speicher: Ein Neustart beendet sie, der Player startet neu.
+- Die Probe liest den Anfang der Aufnahme. Ändern sich die Spuren später (Naht), entscheidet die Form nach dem
+  Anfang.
+
+**Offen bis 5c:**
+
+- Die Form Wandlung. Entscheidet `playback.DecideRecording` auf etwas anderes als Direktwiedergabe, antwortet
+  der Start mit `recording.ErrConversionPending` (`model.ErrNotImplemented`, 501 `not_implemented`, kein neuer
+  Code im Vertrag). Test: `TestPlaybackProbeAndForm`. Der Browser ohne MPEG-TS bekommt deshalb noch keine
+  Wiedergabe. `getLiveRecordingInit` folgt mit 5c.
+
+**Offen für Marco:**
+
+- Die zwei neuen Fehlercodes an den neuen Operationen, die das Konzept nicht nennt: 409
+  `recording_not_playable` und 409 `progress_required`.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
