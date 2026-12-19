@@ -685,16 +685,35 @@ Tests nehmen darum den Weg der Mitschnitt-Tests aus 4a, Quellen als Pipes.
 - An einer Naht trägt der erste Eintrag danach dieselbe Aufnahmezeit wie der letzte davor. Die Daten hinter dem
   letzten Startpunkt vor der Naht, bis zu einer Bildgruppe, haben im Index keine Dauer. Das zeigt der Test mit
   Quellenwechsel.
-- Befund in `live`, nicht geändert: Liefert ein Sender weniger als 512 Pakete in 8 s (rund 96 kbit/s), überspannt
-  ein Ringblock mehr als `ringSpan`. Dann wird der Block entfernt, in dem der Mitschnitt liest, und jeder Block
-  bringt einen Überlauf mit Naht (im Versuch alle 28 s, 4 s fehlend je Naht). Fernsehsender liegen weit
-  darüber; reine Radiokanäle in einer Senderliste können darunter liegen. Die Tests Ende zu Ende senden darum
-  rund 95 Pakete je Sekunde.
+- **L-1 behoben** (`250732eb6`): Der Ring in `live` verlor bei niedriger Rate seinen Lesestand.
+  - Ursache: Unter 72 Paketen je Sekunde (rund 108 kbit/s) überspannt ein Ringblock mehr als `ringSpan` (8 s).
+    Die Kürzung nach der Spanne liess dann nur einen Block übrig, sobald der nächste begann.
+  - Wirkung vorher: Der Mitschnitt (`tapLag`) fiel bei jedem Block aus dem Ring, mit einer Naht `overrun`. Ein
+    Zuschauer, der einige Pakete zurücklag, endete mit `errOverrun`; das bestand schon in 1.59.x.
+  - Jetzt kürzt der Ring nach der Spanne nur, solange er mehr als zwei Blöcke hält; die Grenze in Bytes geht
+    weiter vor.
+  - Der Eingang einer Wandlung beginnt höchstens `ringSpan` hinter dem neuesten Paket. Sonst begänne er bei
+    niedriger Rate im längeren Ring weiter zurück.
+  - Das ist eine Änderung am Ring aus Konzept 31. Sie wirkt nur unter 128 Paketen je Sekunde und kostet je
+    Empfang höchstens einen Block (96 KiB) mehr.
+  - Tests: `TestRingKeepsTwoBlocksAtALowRate`, `TestRingFeedStartAtALowRate`,
+    `TestViewerLowRateBehindKeepsItsPlace`, `TestTapLowRateWithoutOverrun`. Mit der alten Kürzung sind
+    `TestRingKeepsTwoBlocksAtALowRate`, `TestTapLowRateWithoutOverrun` (sechs Nähte `overrun`) und
+    `TestViewerLowRateBehindKeepsItsPlace` rot, ohne die Begrenzung `TestRingFeedStartAtALowRate`.
+  - Die Tests Ende zu Ende senden weiter rund 95 Pakete je Sekunde. Probeweise mit rund 18 Paketen je Sekunde
+    waren sie nach der Korrektur ebenfalls grün; sie sind dafür nicht umgebaut.
+  - Belege (im Käfig, nacheinander, auf `250732eb6`): `go build ./...` ohne Ausgabe; `go test -count=1` für
+    `./internal/live/...` und `./internal/recording/...` grün; `go test -count=1 -race ./internal/live/` grün
+    (182,3 s); `go tool golangci-lint run ./internal/live/...` «0 issues.»; `task server:check:fast` grün.
+- Sender ohne Bild (reiner Ton) sind weder schaubar noch aufnehmbar: Startpunkte gelten nur Bildern. Das ist der
+  Umfang von Konzept 31.
 - Nicht gebaut (spätere Pakete): Löschen, Abgleich, Verlauf und Meldungen (4c), Metadaten (5a), Wiedergabe
   (5b, 5c), Oberflächen.
 
 **Offen für Marco (nicht gebaut):** eine Obergrenze für den entschuldigten Weg bis zum ersten Startpunkt einer
 Sofortaufnahme. Nach dem Wortlaut von K32-T-20 ist er heute unbegrenzt, auch wenn die Quelle tot ist.
+Ebenso offen: ob Sender ohne Bild (reiner Ton) schaubar und aufnehmbar werden sollen. Das ginge über den
+Umfang von Konzept 31 hinaus.
 
 ### Bau: Paket 4c (Löschen, Abgleich, Verlauf, Meldungen)
 
