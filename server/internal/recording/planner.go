@@ -643,7 +643,34 @@ func (s *Service) wait(ctx context.Context, row recordingq.Recording, reason str
 		s.warn(ctx, "wait reason not stored", row.ID, err)
 		return
 	}
-	s.storageProblem(ctx, reason)
+	if s.tellWait(reason) {
+		s.storageProblem(ctx, reason)
+	}
+}
+
+// waitTellEvery is how often waiting recordings tell the administrators about the same cause.
+const waitTellEvery = time.Hour
+
+// tellWait reports whether a recording that begins to wait for reason tells the administrators: when
+// the cause differs from the one told last, else at most once an hour per cause (H-4), so a round of
+// the planner with many waiting recordings sends one message.
+func (s *Service) tellWait(reason string) bool {
+	switch reason {
+	case model.RecordingStorageUnavailable, model.RecordingDiskFull, model.RecordingWriteError:
+	default:
+		return false
+	}
+	s.wmu.Lock()
+	defer s.wmu.Unlock()
+	now := s.now()
+	if last, ok := s.waitTold[reason]; ok && reason == s.waitCause && now.Sub(last) < waitTellEvery {
+		return false
+	}
+	if s.waitTold == nil {
+		s.waitTold = map[string]time.Time{}
+	}
+	s.waitTold[reason], s.waitCause = now, reason
+	return true
 }
 
 // fail ends a recording that never began.

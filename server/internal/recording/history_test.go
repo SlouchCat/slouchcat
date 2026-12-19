@@ -2,6 +2,7 @@ package recording
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -242,5 +243,38 @@ func TestHistoryHasNoTitleAndNoProfile(t *testing.T) {
 		case "title", "subtitle", "description", "profile_id", "series_key", "episode_id", "series_id":
 			t.Errorf("the history has the column %s", c)
 		}
+	}
+}
+
+// Many recordings that wait for the same cause tell the administrators once; again on a change of
+// the cause or after an hour (H-4 of the review of package 4c).
+func TestWaitForStorageTellsOncePerCause(t *testing.T) {
+	e, n := withNotifier(t, false)
+	now := time.Now()
+	clock := now
+	e.svc.now = func() time.Time { return clock }
+	var r []string
+	for i := range 6 {
+		r = append(r, e.insert(i+1, model.RecordingPlanned, now.Add(-time.Minute), now.Add(time.Hour), nil))
+	}
+	wait := func(id, reason string) { e.svc.wait(e.ctx, e.dbRow(id), reason) }
+	for _, id := range r[:3] {
+		wait(id, model.RecordingDiskFull)
+	}
+	if _, s := n.seen(); len(s) != 1 {
+		t.Fatalf("one cause, three recordings: %v", s)
+	}
+	wait(r[3], model.RecordingStorageUnavailable)
+	wait(r[4], model.RecordingDiskFull) // the cause changed back
+	clock = clock.Add(30 * time.Minute)
+	wait(r[3], model.RecordingWriteError)
+	wait(r[5], model.RecordingWriteError) // the same cause within the hour
+	clock = clock.Add(61 * time.Minute)
+	wait(r[0], model.RecordingWriteError) // the same cause after the hour
+	wait(r[1], model.RecordingWriteError)
+	want := []string{model.RecordingDiskFull, model.RecordingStorageUnavailable, model.RecordingDiskFull,
+		model.RecordingWriteError, model.RecordingWriteError}
+	if _, s := n.seen(); !slices.Equal(s, want) {
+		t.Errorf("messages %v, want %v", s, want)
 	}
 }

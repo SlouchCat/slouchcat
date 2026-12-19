@@ -115,6 +115,12 @@ type Service struct {
 	// historyHook, when set (tests), runs in the transaction of an end before its row of the history.
 	historyHook func() error
 
+	// wmu guards waitTold: when a waiting recording last told the administrators about each storage
+	// cause, and waitCause, the cause told last (H-4 of the review of package 4c, in memory).
+	wmu       sync.Mutex
+	waitTold  map[string]time.Time
+	waitCause string
+
 	// notifier sends the messages of section 15 (WithNotifier); nil sends nothing.
 	notifier Notifier
 }
