@@ -899,6 +899,38 @@ Commits auf `claude/aufnahmen` nach `d7da394e9`:
 - **Neue Arten in den Apps:** Die Apps zeigen die Einträge `recording_failed` und `recording_incomplete`
   über ihren Rückfall als «Wunsch fehlgeschlagen», bis eine App-Version die neuen Arten kennt.
 
+**Reste aus der Nachprüfung** (Auftrag `.omc/handoffs/k32/brief-paket4c-reste.md`, auf `89f8202a6`):
+
+- `5c6c600e9` **Rest 4:** Der Wächter zählt auch `Open`, `Openat`, `Openat2`, `Creat`, `Fallocate`, die
+  `Utime`- und `Utimes`-Aufrufe und die `xattr`-Aufrufe von `syscall` und `unix` als Dateistellen; nur
+  strenger (`TestSandboxFinderReportsSysFileCalls`).
+- `785da94b5` **Rest 2, 3, 6, 8:**
+  - Der Eintrag des Kontoordners trägt je Speicher eine Herkunft, unabhängig von der Reihenfolge einer
+    Map: die laufende, wenn die Plätze sie tragen, sonst deren; der eingestellte Speicher nur, wenn kein
+    Platz ihn nennt (`TestAccountFolderEntryHasADeterministicOrigin`).
+  - Ein zwischen Prüfung und `unlinkat` vertauschter Eintrag (`EISDIR`, `ENOTDIR`) bleibt als
+    unbekannt liegen, der Eintrag der Löschliste ist erledigt (`TestSweeperKeepsAnEntrySwappedForTheOtherKind`).
+  - Die Reparatur des Verlaufs nimmt nur Aufnahmen der laufenden Herkunft
+    (`TestMaintainRepairsOnlyTheHistoryOfTheRunningMode`).
+  - Die Durchsicht hält vor jedem Kontoordner am Kontext an (`TestSurveyFolderStopsWithItsContext`).
+- `554997ea2` **Rest 1, 5, 7:**
+  - Ein Ort, der sich nicht bestimmen lässt (`RecordingPlace.Unknown`), zeigt im Posteingang keinen
+    Eintrag zu Aufnahmen, weder gelistet noch gezählt noch als gelesen markierbar
+    (`TestRecordingEntryWithAnUnknownPlace`).
+  - Scheitert die Bestimmung des Orts, antwortet der Posteingang trotzdem, ohne diese Einträge, und
+    warnt ohne Kennungen (`TestInboxWithAPlaceThatFails`).
+  - Die Meldung ohne Profil hält die öffentliche Kennung der Aufnahme zurück, nicht die Zeilennummer
+    (`TestRecordingProblemWithoutAProfileAfterARowIDCameBack`).
+- **Rest 1, nicht ganz:** Ein Kontext ganz ohne Ort gilt weiter als «unterwegs», nicht als «unbekannt».
+  Sonst müssten bestehende Tests in `notify/recordings_test.go` geändert werden (Hilfe `recordingInbox`
+  und `MarkRead` mit leerem Kontext). Über die API kommt kein Aufruf ohne Ort an: die Handler setzen
+  immer einen, ohne Aufnahmedienst oder bei einem Fehler «unbekannt».
+
+Belege (im Käfig, nacheinander, auf `554997ea2`): `go build ./...` grün; `task gen` ohne Änderung;
+`go test -count=1` für `recording`, `notify`, `api`, `sandboxguard`, `model` und `store` (je mit
+Unterpaketen) grün; `go test -count=1 -race ./internal/recording/...` grün (231,4 s);
+`go tool golangci-lint run` für die berührten Pakete «0 issues.»; `task server:check:fast` grün.
+
 ### Bau: Paket 5a (Metadaten, Bilder, Altersfreigabe, Korrektur)
 
 Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
