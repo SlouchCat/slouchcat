@@ -156,3 +156,47 @@ func frozenAufnahmen3b2CoversTheStage(t *testing.T, db *DB) {
 		}
 	}
 }
+
+// aufnahmen-4c.sql (concept 32 package 4c, migration 00113): aufnahmen-3b2.sql migrated to 00113, then
+// what the package writes: «Datei fehlt» on the completed recording, two entries of the delete list
+// (a recording of production and an account folder of the sandbox), three rows of the history (one
+// of a deleted recording, without the reference), the inbox entry and the e-mail of the failed
+// recording, and the unknown files of the last comparison. After the later migrations every value is
+// still there.
+func frozenAufnahmen4cCoversTheStage(t *testing.T, db *DB) {
+	t.Helper()
+	for what, query := range map[string]string{
+		"migration 00113 recorded as applied": `SELECT count(*) FROM goose_db_version WHERE version_id = 113 AND is_applied = 1`,
+		"«Datei fehlt» on the completed recording": `SELECT count(*) FROM recordings WHERE public_id = '01KD0000000000000000000002'
+			AND state = 'completed' AND file_missing = 1 AND deleting = 0`,
+		"the entry of a recording on the delete list": `SELECT count(*) FROM recording_deletions WHERE kind = 'recording'
+			AND store_id = 'TVZ6XJ3M8D0K2Q5R7S9T1V4W6Y' AND rel_path = 'accounts/0123456789ABCDEFGHJKMNPQRS/01KD0000000000000000000007'
+			AND sandbox_origin = 0`,
+		"the entry of an account folder of the sandbox": `SELECT count(*) FROM recording_deletions WHERE kind = 'account'
+			AND rel_path = 'accounts/ABCDEFGHJKMNPQRST012345678' AND sandbox_origin = 1`,
+		"the history of the completed recording": `SELECT count(*) FROM recording_history WHERE account_id = 1 AND recording_id = 2
+			AND channel_id = 10 AND channel_name = 'Nachrichten' AND kind = 'single' AND outcome = 'completed' AND duration_ms = 4200000
+			AND bytes = 3221225472 AND deleted_at IS NULL`,
+		"the history of the failed recording": `SELECT count(*) FROM recording_history WHERE recording_id = 4 AND channel_id IS NULL
+			AND outcome = 'failed' AND reason = 'missed' AND started_at IS NULL`,
+		"the history of a deleted recording": `SELECT count(*) FROM recording_history WHERE recording_id IS NULL AND kind = 'instant'
+			AND outcome = 'incomplete' AND reason = 'gap' AND deleted_at = 1797600000000`,
+		"the inbox entry of the failed recording": `SELECT count(*) FROM notifications WHERE profile_id = 1 AND kind = 'recording_failed'
+			AND recording_id = 4 AND item_id IS NULL AND dedupe_key = 'recording:4:recording_failed'`,
+		"the e-mail of the failed recording": `SELECT count(*) FROM deliveries WHERE account_id = 1 AND channel = 'email'
+			AND event = 'recording_failed' AND state = 'sent'`,
+		"the unknown files of the last comparison": `SELECT count(*) FROM settings WHERE key = 'recording.unknown'
+			AND json_extract(value, '$.files') = 2 AND json_extract(value, '$.bytes') = 288`,
+		"the series rules of aufnahmen-3b2.sql": `SELECT count(*) = 2 FROM recording_rules`,
+		"foreign keys of the frozen state hold": `SELECT count(*) = 0 FROM pragma_foreign_key_check`,
+	} {
+		var n int
+		if err := db.Read.QueryRow(query).Scan(&n); err != nil {
+			t.Errorf("%s: %v", what, err)
+			continue
+		}
+		if n == 0 {
+			t.Errorf("frozen aufnahmen-4c state has no %s", what)
+		}
+	}
+}
