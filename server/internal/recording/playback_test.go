@@ -10,12 +10,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/playback"
@@ -1243,5 +1245,30 @@ func TestPlaybackBitrateWithAGap(t *testing.T) {
 	ps := &playSession{pieces: pieces(entries)}
 	if got := ps.bitrate(recordingq.Recording{}); got < 990_000 || got > 1_010_000 {
 		t.Errorf("bit rate with a gap of 50 %%: %d, want about 1 Mbit/s", got)
+	}
+}
+
+// R-2: cutting the index of a long recording at once costs memory linear in its entries: 50 000
+// entry points one second apart (about 14 hours) allocate less than three times their size, where a
+// copy of the rest at every cut allocated about the square.
+func TestCutterLinear(t *testing.T) {
+	const n = 50_000
+	entries := make([]recstore.IndexEntry, n)
+	for i := range entries {
+		entries[i] = recstore.IndexEntry{Offset: int64(i) * 1880, Time: time.Duration(i) * time.Second, Kind: 1}
+	}
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	var c cutter
+	out := c.add(entries, false)
+	out = append(out, c.finish(n*1880, 0)...)
+	runtime.ReadMemStats(&after)
+	if len(out) < n/5 {
+		t.Fatalf("%d segments of %d entries", len(out), n)
+	}
+	bound := 3 * n * uint64(unsafe.Sizeof(recstore.IndexEntry{}))
+	if got := after.TotalAlloc - before.TotalAlloc; got > bound {
+		t.Errorf("cutting %d entries allocated %d bytes, want under %d", n, got, bound)
 	}
 }

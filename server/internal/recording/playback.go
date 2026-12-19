@@ -132,7 +132,9 @@ func (c *cutter) add(entries []recstore.IndexEntry, final bool) []piece {
 			}
 		}
 		out = append(out, cut(c.open[0], c.open[k].Offset, c.open[k].Time))
-		c.open = append([]recstore.IndexEntry(nil), c.open[k:]...)
+		// A cursor, no copy (R-2): the cut entries stay in the array until the next growth of it
+		// copies only the open ones, so a start costs time and memory linear in the entries.
+		c.open = c.open[k:]
 	}
 	return out
 }
