@@ -509,21 +509,45 @@ func (s *Service) probeOf(ctx context.Context, row recordingq.Recording, ps *pla
 	c := &probeCall{done: make(chan struct{})}
 	s.probing[row.ID] = c
 	s.probeMu.Unlock()
-	var failed bool
-	if wctx, done, ok := s.beginPlayWork(ctx); ok {
-		c.p, failed, c.err = s.probe(wctx, row, ps)
-		done()
+	// The probe runs with a context of the service (R-8): it ends with Stop (playCtx) and with the
+	// time of the prober, not with the request that began it, so a start that waits for it does not
+	// inherit the cancel of another client. Each start only stops waiting when its own request ends.
+	wctx, done, ok := s.beginPlayWork(context.WithoutCancel(ctx))
+	if !ok {
+		s.probeDone(row.ID, c, false, model.ErrNotFound)
 	} else {
-		c.err = model.ErrNotFound
+		go func() {
+			defer done()
+			var failed bool
+			c.p, failed, c.err = s.probe(wctx, row, ps)
+			s.probeDone(row.ID, c, failed, c.err)
+		}()
 	}
+	select {
+	case <-c.done:
+		return c.p, c.err
+	case <-ctx.Done():
+		return transcode.Probe{}, ctx.Err()
+	}
+}
+
+// probeDone ends the probe call c of a recording: a failed probe is remembered for probeRetry, and
+// remembered failures that have expired are swept on the way (R-4, no timer).
+func (s *Service) probeDone(recordingID int64, c *probeCall, failed bool, err error) {
+	now := s.now()
 	s.probeMu.Lock()
-	delete(s.probing, row.ID)
+	delete(s.probing, recordingID)
 	if failed {
-		s.probeFailed[row.ID] = s.now()
+		for id, at := range s.probeFailed {
+			if now.Sub(at) >= probeRetry {
+				delete(s.probeFailed, id)
+			}
+		}
+		s.probeFailed[recordingID] = now
 	}
 	s.probeMu.Unlock()
+	c.err = err
 	close(c.done)
-	return c.p, c.err
 }
 
 // parseProbe reads a stored probe.
@@ -922,9 +946,13 @@ func (s *Service) EndAccountPlayback(_ context.Context, accountID int64) {
 	s.endWhere(func(ps *playSession) bool { return ps.account == accountID })
 }
 
-// endRecordingPlayback ends the playbacks of a recording (it is deleted: before its files go).
+// endRecordingPlayback ends the playbacks of a recording (it is deleted: before its files go) and
+// forgets a failed probe of it (R-4).
 func (s *Service) endRecordingPlayback(recordingID int64) {
 	s.endWhere(func(ps *playSession) bool { return ps.recording == recordingID })
+	s.probeMu.Lock()
+	delete(s.probeFailed, recordingID)
+	s.probeMu.Unlock()
 }
 
 // RecheckPlayback ends the playbacks of a recording whose profile may no longer see it (the age

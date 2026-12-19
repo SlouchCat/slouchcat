@@ -1272,3 +1272,78 @@ func TestCutterLinear(t *testing.T) {
 		t.Errorf("cutting %d entries allocated %d bytes, want under %d", n, got, bound)
 	}
 }
+
+// R-8: the probe runs with a context of the service. The client that began it goes away; a second
+// start that waits for the probe still gets the form, and the first one only stops waiting.
+func TestPlaybackProbeOutlivesItsClient(t *testing.T) {
+	e := newPlayEnv(t)
+	good := e.svc.prober
+	entered, release := make(chan struct{}), make(chan struct{})
+	e.svc.prober = func(ctx context.Context, root string, data []byte) (transcode.Probe, error) {
+		close(entered)
+		<-release
+		if err := ctx.Err(); err != nil {
+			return transcode.Probe{}, err
+		}
+		return good(ctx, root, data)
+	}
+	waits := make(chan struct{})
+	e.svc.probeWaits = func() { close(waits) }
+	id, _ := e.recorded(1, model.RecordingCompleted, 8)
+	ctx, cancel := context.WithCancel(e.ctx)
+	first := make(chan error, 1)
+	go func() {
+		_, err := e.svc.StartPlayback(ctx, nil, login(pPrimary, 1), id, model.RecordingPlayInput{Capabilities: appCaps})
+		first <- err
+	}()
+	<-entered
+	second := make(chan error, 1)
+	go func() {
+		_, err := e.start(login(pPrimary, 2), id, appCaps)
+		second <- err
+	}()
+	<-waits
+	cancel()
+	if err := <-first; !errors.Is(err, context.Canceled) {
+		t.Errorf("the client that went away: %v, want its own cancel", err)
+	}
+	close(release)
+	if err := <-second; err != nil {
+		t.Errorf("the start that waited for the probe: %v, want the form Original", err)
+	}
+}
+
+// R-4: a failed probe is forgotten when the recording is deleted, and a remembered failure that
+// has expired goes when a new one is remembered (no timer).
+func TestPlaybackProbeFailuresDoNotGrow(t *testing.T) {
+	e := newPlayEnv(t)
+	e.svc.prober = func(context.Context, string, []byte) (transcode.Probe, error) {
+		return transcode.Probe{}, errors.New("ffprobe: exit status 1")
+	}
+	a, _ := e.recorded(1, model.RecordingCompleted, 8)
+	b, _ := e.recorded(2, model.RecordingCompleted, 8)
+	s := login(pPrimary, 1)
+	if _, err := e.start(s, a, appCaps); !errors.Is(err, model.ErrRecordingNotPlayable) {
+		t.Fatal(err)
+	}
+	failed := func(id string) bool {
+		e.svc.probeMu.Lock()
+		defer e.svc.probeMu.Unlock()
+		_, ok := e.svc.probeFailed[e.row(id).id]
+		return ok
+	}
+	if !failed(a) {
+		t.Fatal("the failure of a is not remembered")
+	}
+	e.advance(probeRetry + time.Second)
+	if _, err := e.start(s, b, appCaps); !errors.Is(err, model.ErrRecordingNotPlayable) {
+		t.Fatal(err)
+	}
+	if failed(a) || !failed(b) {
+		t.Errorf("after a new failure: a %v (expired), b %v", failed(a), failed(b))
+	}
+	e.svc.endRecordingPlayback(e.row(b).id)
+	if failed(b) {
+		t.Error("the failure of a deleted recording stays")
+	}
+}
