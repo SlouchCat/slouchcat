@@ -283,6 +283,103 @@ und wird aufgenommen. Die Serienkennung ist der Teil von `dd_progid` vor dem Pun
 (`EP`, `SH`, …); die Vereinheitlichung für den Vergleich macht Paket 3b. Der Rückruf kommt auch mit leerer
 Liste (Lauf ohne gespeicherte Sendungen); eine gut gelesene Quelle ohne zugeordneten Sender zählt als ersetzt.
 
+### Bau: Paket 4a (Mitschnitt)
+
+Auf dem Zweig `claude/aufnahmen-4a` (ab `79369be0e`), lokal, **nicht gepusht, nicht in `main`**, nicht auf dev
+eingespielt. Paket 4a baut nur den Mitschnitt im Paket `live` (Konzept 32, Abschnitt 5). Es gibt noch keinen
+Verbraucher: kein Paket `recording` für Aufnahmen, keine Datei, keinen Planer, keine Oberfläche.
+
+- **Schnittstelle** (`server/internal/live/tap.go`): `OpenTap(ctx, channelID)` öffnet den Mitschnitt eines
+  Senders, `Tap.Read` liefert Läufe, `Tap.Close` gibt ihn zurück, `NotifySlots` meldet «Platz verfügbar». Der
+  Mitschnitt ist kein Zuschauer: kein Eintrag bei den laufenden Streams, keine Sehzeit, kein Stream eines
+  Profils.
+- **Öffnen:** Läuft der Empfang des Senders, tritt der Mitschnitt bei, ohne zweite Verbindung und ohne zweiten
+  Platz. Sonst startet der Empfang wie für einen Zuschauer, der Platz vor der Verbindung. Empfänge ohne
+  Zuschauer weichen in der bestehenden Reihenfolge; Zuschauer und andere Aufnahmen weichen nie, dann gibt es
+  `ErrTapNoSlot`. Vorher geprüft wie bei Zuschauern: Sender an, spielbar, Quelle nicht endgültig abgewiesen.
+- **Halten:** Ein Empfang mit Mitschnitt weicht niemandem, läuft nicht nach und zählt nicht zu den warmen
+  Sendern. Nach dem Mitschnitt gilt die bestehende Regel ab dem Weggang des letzten Zuschauers; ein Empfang,
+  den nie ein Zuschauer sah, endet sofort.
+- **Lesen:** Läufe ganzer Pakete einer Generation innerhalb eines Ringblocks, mit eigenem Lesezeiger. Beginn
+  am ersten abgeschlossenen Startpunkt nach dem Öffnen. Je Lauf: die abgeschlossenen Startpunkte mit Art, die
+  Ringzeit, die Tabellen bei Änderung (an ihrer Stelle im Strom) und eine Naht, wenn davor Daten fehlen (neue
+  Generation, Überholung, Störung, Limit).
+- **Ende mit Grund:** `shutdown`, `source_changed`, `channel_gone`, `final`; `disturbed` und `limit` nur im
+  Wettlauf beim Beitritt.
+- **Dauerversuch:** Bleibt die Quelle nach der Leiter gestört, endet der Empfang nicht. Er behält seinen Platz
+  und versucht alle 30 s einmal, nach zwei Limit-Absagen des Anbieters einmal je `max(30 s, lockMax)`. Warn
+  einmal, danach Debug, Info bei der Rückkehr. Ein Zuschauer, der dazukommt, bekommt sofort einen Versuch und
+  die ganze Leiter.
+- **Schutz der Zuschauer:** Schonfrist 2 s (kein neuer Platz für eine Aufnahme, solange ein Zuschauer des
+  Logins startet oder ein Platz vor weniger als 2 s zurückkam), Wartezeit 60 s nach dem Start des Servers für
+  begrenzte Logins, Signal 2 s nach seiner Ursache.
+- **Übersicht der Verwaltung:** neuer Wert `recording` in `LiveWarmChannel.reason` (Vertrag 1.60.0, additiv,
+  `getLiveStatus` ist `admin` ohne `x-clients`), Texte «Aufnahme» und "Recording".
+- **Eingriffe in den Bestand** (ohne Mitschnitt ändert sich für Zuschauer nichts): `reception.go` (`attach`,
+  `attachFeed`, `idleLocked`, `yieldRank`, `loop`, `gated`), `slots.go` (`configure`, `release`, `setup`),
+  `service.go` (`New`, `Start`), `stream.go` (`ServeStream`, `startLocked`), `hls.go` (`browserFor`),
+  `status.go` (`Status`), `ring.go` (`setTablesLocked`). Die vorhandenen Tests von `live` sind unverändert,
+  bis auf den Wackler `TestUnderway` (siehe Korrekturen).
+
+**Belege** (im Käfig, nacheinander, auf dem Stand `6540fba0c`): `go test -count=1 ./internal/live/...` grün
+(`live` 25,2 s, alle Unterpakete `ok`); `go test -count=1 -race ./internal/live/` grün (122,9 s);
+`go tool golangci-lint run ./internal/live/...` «0 issues.»; `go build ./...` ohne Ausgabe;
+`go test ./internal/sandboxguard/` grün; `task web:check:fast` grün auf `9d17e0b34` (der Web-Teil ist seither
+unverändert). Je Korrektur eine Gegenprobe: Ohne die Korrektur wird ihr Test rot.
+
+**Architekturprüfung und Korrekturen.** Urteil: «auf den Bauzweig nach Korrekturen». Behoben in einer Runde:
+
+- **Wackler `TestUnderway`** (Bestand, auch auf `79369be0e` rot bei `-count=300`): Der Test stellte die Zeit
+  des Dienstes auf den 15. Januar 2027; lief das erste `prune` der Dienstschleife erst danach, galt ein Eintrag
+  als länger als 14 Tage fehlend und `list_version` stieg zwischen Vorschau und Anwenden. Der Test nimmt jetzt
+  die echte Zeit. `-count=300` auf zwei Kernen grün (`6c5d9bcde`).
+- **K-1, Sperrzeit:** Die Versuche des Dauerversuchs lernen nicht mehr. Eine Limit-Absage verlängert die
+  Sperrzeit des Logins nicht, startet sie nicht neu und speichert nichts; die Leiter davor lernt wie ein
+  Empfang ohne Mitschnitt (`b6d8630bf`).
+- **M-3, Warteschlange:** Ein Versuch des Dauerversuchs beginnt nur, wenn kein Zuschauer des Logins startet
+  und an der Warteschlange des Logins niemand steht; sonst entfällt die Runde. Stellt sich während des
+  Versuchs jemand an, wird der Versuch abgebrochen, solange seine Verbindung nicht steht (eigener Kontext nur
+  für den Aufbau); ein stehender Strom wird nie abgebrochen. Für den Weg ohne Mitschnitt: eine Abfrage beim
+  Anstellen, eine am Kontext des Verbindungsversuchs (`b6d8630bf`).
+- **M-1, Endgrund:** Trifft ein Stopp den Empfang genau am Dauerversuch, endet er als gestoppt; der Mitschnitt
+  bekommt `source_changed` oder `shutdown` statt `disturbed`. Ohne Mitschnitt liefert die Schleife dasselbe wie
+  zuvor (`894728a72`).
+- **H-1, Signal:** Es kommt jetzt auch, wenn ein Zuschauerstart endet, der einer Aufnahme «kein Platz»
+  eingebracht hatte, und einmal nach dem Ende der 60 s Wartezeit; beides nur, solange jemand zuhört
+  (`f1016d002`).
+- **Niedrig:** Ein Empfang ohne je einen Zuschauer endet nach dem Mitschnitt sofort, auch wenn ihn inzwischen
+  ein Nachbar hielt oder er warm gehalten war (`62b94b7f1`). Die Tabellen eines Laufs kommen an ihrer Stelle
+  im Strom; der Ring merkt sich dafür, ab welchem Paket seine Tabellen gelten (ein Vergleich je
+  Tabellenabschnitt, nichts je Paket; `6540fba0c`).
+- **Bleibt so (entschieden):** Nach `source_changed` gilt die Schonfrist auch für den eigenen frei gewordenen
+  Platz (bis zu 2 s, das Signal fängt es auf), damit Zuschauer, deren Empfänge dieselbe Änderung beendete,
+  zuerst wieder an ihre Plätze kommen.
+
+**Nicht gebaut:** alles ausserhalb des Mitschnitts (Paket `recording`, Datei, Planer, Oberflächen); die
+Übersetzung von `recording` in die 20 weiteren Sprachen (`de` und `en` stehen, `task web:check:fast` meldet je
+Sprache «1 missing» als Warnung).
+
+**Bekannte Grenzen:**
+
+- **Rest einer alten Generation:** Bei einer neuen Generation leert der Ring sich. Was der Mitschnitt von der
+  alten noch nicht gelesen hatte, geht verloren; er setzt am ersten Startpunkt der neuen fort, mit Naht.
+- **`tapLag` = 64 Pakete:** Der Mitschnitt lässt die neuesten 64 Pakete ungelesen, weil ein Startpunkt erst
+  einige Pakete nach seinem ersten Paket markiert wird. Ein später entschiedener Startpunkt wird nicht
+  genannt. Der Wert ist eine Annahme, nicht gemessen.
+- **Schonfrist grob je Login:** Sie gilt für das ganze Login samt geteilten Plätzen. Auch ein frisch gehaltener
+  Nachbar weicht erst nach 2 s; ist das erste Opfer zu jung, gibt es «kein Platz», das nächste wird nicht
+  versucht.
+- **Das Signal ist ein Hinweis, keine Zusage:** `OpenTap` kann danach wieder `ErrTapNoSlot` liefern, und es
+  gibt unnötige Hinweise (etwa nach einer Verdrängung). Der Verbraucher meldet sich vor dem ersten `OpenTap`
+  an und braucht trotzdem einen eigenen Wiederholtakt.
+- **Dauerversuch hinter Zuschauern:** Solange Zuschauer des Logins starten oder Verbindungen aufbauen,
+  entfallen Runden; die Aufnahme bleibt dann länger gestört.
+- **Tabellen:** Der Ring hält nur seine neuesten. Von mehreren Änderungen innerhalb dessen, was der Mitschnitt
+  noch nicht gelesen hat, kommt nur die letzte; ein erster Lauf, der vor einer Änderung liegt, trägt schon die
+  Tabellen danach.
+- **Zuschauer an einem haltenden Empfang:** Er bekommt nach 10 s «kein Signal», wie heute an einer Quelle ohne
+  Signal.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
