@@ -180,6 +180,33 @@ func Carrier(ctx context.Context) (bearer, known bool) {
 	return bearer, known
 }
 
+type recordingPlaceKey struct{}
+
+// RecordingPlace is where a request comes from for the TV recordings (concept 32 section 9.5): away
+// from home, and the channels whose source is «Nur im Heimnetz» today (a JSON array of ids).
+type RecordingPlace struct {
+	Away   bool
+	Hidden string
+}
+
+// WithRecordingPlace stores the place of the request for the inbox (entries about recordings).
+func WithRecordingPlace(ctx context.Context, p RecordingPlace) context.Context {
+	return context.WithValue(ctx, recordingPlaceKey{}, p)
+}
+
+// RecordingPlaceOf returns the place stored by WithRecordingPlace; without one the request counts as
+// away from home with no channel known (the stricter answer).
+func RecordingPlaceOf(ctx context.Context) RecordingPlace {
+	p, ok := ctx.Value(recordingPlaceKey{}).(RecordingPlace)
+	if !ok {
+		return RecordingPlace{Away: true, Hidden: "[]"}
+	}
+	if p.Hidden == "" {
+		p.Hidden = "[]"
+	}
+	return p
+}
+
 type clientIPKey struct{}
 
 // WithClientIP stores the client address of the request (login and setup rate limit).

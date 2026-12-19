@@ -39,7 +39,8 @@ VALUES (@profile_id, @kind, @recording_id, 'recording:' || CAST(@recording_id AS
 -- name: NotifyList :many
 -- One page of the profile's inbox, newest first: entries whose title the profile sees, entries
 -- without a title of a wish the profile requested or joined, and entries of a recording the profile
--- sees now (concept 32, K32-S-08: visible_recordings at every read).
+-- sees now and here (concept 32, K32-S-08: visible_recordings at every read; away from home not one
+-- that is home only, stored or today, as getLiveRecording, section 9.5).
 SELECT n.id, n.kind, n.item_id, n.parent_id, n.wish_id, n.created_at, n.read_at,
        CAST(COALESCE((SELECT rec.public_id FROM recordings AS rec WHERE rec.id = n.recording_id), '') AS TEXT) AS recording_public_id
 FROM notifications AS n
@@ -48,8 +49,11 @@ WHERE n.profile_id = @profile_id
        OR (n.item_id IS NULL
            AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = n.wish_id AND r.profile_id = n.profile_id))
        OR (n.recording_id IS NOT NULL
-           AND EXISTS (SELECT 1 FROM visible_recordings AS vr WHERE vr.profile_id = n.profile_id
-                                                            AND vr.recording_id = n.recording_id)))
+           AND EXISTS (SELECT 1 FROM visible_recordings AS vr JOIN recordings AS rec ON rec.id = vr.recording_id
+                                                            WHERE vr.profile_id = n.profile_id
+                                                            AND vr.recording_id = n.recording_id
+                                                            AND (CAST(@away AS INTEGER) = 0 OR (rec.home_only = 0 AND (rec.channel_id IS NULL
+                                                                 OR rec.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j)))))))
 ORDER BY n.created_at DESC, n.id DESC
 LIMIT @limit_count OFFSET @offset_count;
 
@@ -62,8 +66,11 @@ WHERE n.profile_id = @profile_id
        OR (n.item_id IS NULL
            AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = n.wish_id AND r.profile_id = n.profile_id))
        OR (n.recording_id IS NOT NULL
-           AND EXISTS (SELECT 1 FROM visible_recordings AS vr WHERE vr.profile_id = n.profile_id
-                                                            AND vr.recording_id = n.recording_id)));
+           AND EXISTS (SELECT 1 FROM visible_recordings AS vr JOIN recordings AS rec ON rec.id = vr.recording_id
+                                                            WHERE vr.profile_id = n.profile_id
+                                                            AND vr.recording_id = n.recording_id
+                                                            AND (CAST(@away AS INTEGER) = 0 OR (rec.home_only = 0 AND (rec.channel_id IS NULL
+                                                                 OR rec.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j)))))));
 
 -- name: NotifyMarkRead :execrows
 -- Marks one entry of the profile read that NotifyList reads (an entry read before keeps its time);
@@ -76,8 +83,11 @@ WHERE notifications.id = @id AND notifications.profile_id = @profile_id
            AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = notifications.wish_id
                                                             AND r.profile_id = notifications.profile_id))
        OR (notifications.recording_id IS NOT NULL
-           AND EXISTS (SELECT 1 FROM visible_recordings AS vr WHERE vr.profile_id = notifications.profile_id
-                                                            AND vr.recording_id = notifications.recording_id)));
+           AND EXISTS (SELECT 1 FROM visible_recordings AS vr JOIN recordings AS rec ON rec.id = vr.recording_id
+                                                            WHERE vr.profile_id = notifications.profile_id
+                                                            AND vr.recording_id = notifications.recording_id
+                                                            AND (CAST(@away AS INTEGER) = 0 OR (rec.home_only = 0 AND (rec.channel_id IS NULL
+                                                                 OR rec.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j)))))));
 
 -- name: NotifyMarkAllRead :exec
 -- Marks every unread entry of the profile read that NotifyList reads; entries of hidden titles keep
@@ -90,8 +100,11 @@ WHERE notifications.profile_id = @profile_id AND notifications.read_at IS NULL
            AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = notifications.wish_id
                                                             AND r.profile_id = notifications.profile_id))
        OR (notifications.recording_id IS NOT NULL
-           AND EXISTS (SELECT 1 FROM visible_recordings AS vr WHERE vr.profile_id = notifications.profile_id
-                                                            AND vr.recording_id = notifications.recording_id)));
+           AND EXISTS (SELECT 1 FROM visible_recordings AS vr JOIN recordings AS rec ON rec.id = vr.recording_id
+                                                            WHERE vr.profile_id = notifications.profile_id
+                                                            AND vr.recording_id = notifications.recording_id
+                                                            AND (CAST(@away AS INTEGER) = 0 OR (rec.home_only = 0 AND (rec.channel_id IS NULL
+                                                                 OR rec.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j)))))));
 
 -- name: NotifyDeleteOldRead :execrows
 -- Read entries older than before go (offline cleanup, at most 500 per batch); unread ones stay.

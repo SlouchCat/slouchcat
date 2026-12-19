@@ -39,6 +39,19 @@ func (s *server) notifySession(ctx context.Context) (session model.Session, ok b
 	return session, s.opts.Notify != nil, nil
 }
 
+// recordingPlace adds the place of the request to ctx for the entries about recordings (concept 32
+// section 9.5): away from home the inbox leaves out those of a recording that is home only.
+func (s *server) recordingPlace(ctx context.Context, session model.Session) (context.Context, error) {
+	if s.opts.Recording == nil {
+		return ctx, nil
+	}
+	p, err := s.opts.Recording.Place(ctx, requestFrom(ctx), session)
+	if err != nil {
+		return ctx, err
+	}
+	return model.WithRecordingPlace(ctx, p), nil
+}
+
 func (s *server) ListNotifications(ctx context.Context, req gen.ListNotificationsRequestObject) (gen.ListNotificationsResponseObject, error) {
 	session, ok, err := s.notifySession(ctx)
 	if err != nil {
@@ -46,6 +59,9 @@ func (s *server) ListNotifications(ctx context.Context, req gen.ListNotification
 	}
 	if !ok {
 		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if ctx, err = s.recordingPlace(ctx, session); err != nil {
+		return s.problem(ctx, err), nil
 	}
 	offset, limit := max(deref(req.Params.Offset), 0), deref(req.Params.Limit)
 	if limit <= 0 {
@@ -85,6 +101,9 @@ func (s *server) MarkNotificationRead(ctx context.Context, req gen.MarkNotificat
 	if !ok {
 		return s.problem(ctx, model.ErrNotImplemented), nil
 	}
+	if ctx, err = s.recordingPlace(ctx, session); err != nil {
+		return s.problem(ctx, err), nil
+	}
 	if err := s.opts.Notify.MarkRead(ctx, session.Profile, req.Id); err != nil {
 		return s.problem(ctx, err), nil
 	}
@@ -98,6 +117,9 @@ func (s *server) MarkAllNotificationsRead(ctx context.Context, _ gen.MarkAllNoti
 	}
 	if !ok {
 		return s.problem(ctx, model.ErrNotImplemented), nil
+	}
+	if ctx, err = s.recordingPlace(ctx, session); err != nil {
+		return s.problem(ctx, err), nil
 	}
 	if err := s.opts.Notify.MarkAllRead(ctx, session.Profile); err != nil {
 		return s.problem(ctx, err), nil

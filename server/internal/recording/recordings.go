@@ -118,6 +118,24 @@ func (s *Service) scopeOf(ctx context.Context, r *http.Request, session model.Se
 	return sc, nil
 }
 
+// Place returns where the request comes from for the recordings, as scopeOf decides it for
+// getLiveRecording (section 9.5). Without the TV right or a request it is the stricter answer: away,
+// no channel known (the profile sees no recording then anyway).
+func (s *Service) Place(ctx context.Context, r *http.Request, session model.Session) (model.RecordingPlace, error) {
+	strict := model.RecordingPlace{Away: true, Hidden: "[]"}
+	if r == nil {
+		return strict, nil
+	}
+	sc, err := s.scopeOf(ctx, r, session)
+	if errors.Is(err, model.ErrNotFound) {
+		return strict, nil
+	}
+	if err != nil {
+		return model.RecordingPlace{}, err
+	}
+	return model.RecordingPlace{Away: sc.away == 1, Hidden: sc.hidden}, nil
+}
+
 // visible returns the recording with the public id as the profile may see it: of its account, at
 // this place, within its age limit. Everything else is model.ErrNotFound (K32-S-06, K32-S-09).
 func (s *Service) visible(ctx context.Context, sc scope, publicID string) (recordingq.Recording, error) {

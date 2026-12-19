@@ -174,3 +174,91 @@ func TestSandboxRecordingMessagesSkipped(t *testing.T) {
 	e.drainRecorded(t)
 	e.assertSandboxSkipped(t, 2)
 }
+
+// An entry about a recording follows the place as getLiveRecording does (concept 32 section 9.5, H-2
+// of the review of package 4c): away from home an entry of a recording that is home only is neither
+// listed nor counted nor marked read; at home it is back. Without a known place the inbox takes the
+// stricter answer.
+func TestRecordingEntryFollowsThePlace(t *testing.T) {
+	t.Parallel()
+	e := newChanEnv(t)
+	e.addRecording(t, 1, e.f.P18.ID, 6)
+	e.exec(t, `UPDATE recordings SET home_only = 1 WHERE id = 1`)
+	if err := e.svc.RecordingProblem(context.Background(), e.f.Account.ID, e.f.P18.ID, 1, model.EventRecordingFailed); err != nil {
+		t.Fatal(err)
+	}
+	home := model.WithRecordingPlace(context.Background(), model.RecordingPlace{})
+	away := model.WithRecordingPlace(context.Background(), model.RecordingPlace{Away: true})
+	inbox := func(ctx context.Context) (int, int, int) {
+		t.Helper()
+		list, total, unread, err := e.svc.Notifications(ctx, e.f.P18, 0, 50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(list), total, unread
+	}
+	for name, ctx := range map[string]context.Context{"away": away, "unknown place": context.Background()} {
+		if n, total, unread := inbox(ctx); n+total+unread != 0 {
+			t.Errorf("%s: %d entries, total %d, unread %d", name, n, total, unread)
+		}
+	}
+	if n, total, unread := inbox(home); n != 1 || total != 1 || unread != 1 {
+		t.Fatalf("at home: %d entries, total %d, unread %d", n, total, unread)
+	}
+	list, _, _, err := e.svc.Notifications(home, e.f.P18, 0, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.svc.MarkRead(away, e.f.P18, list[0].ID); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("mark read away from home: %v", err)
+	}
+	if err := e.svc.MarkAllRead(away, e.f.P18); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, unread := inbox(home); unread != 1 {
+		t.Errorf("marked read away from home: unread %d", unread)
+	}
+	if err := e.svc.MarkRead(home, e.f.P18, list[0].ID); err != nil {
+		t.Errorf("mark read at home: %v", err)
+	}
+	// The source of its channel carries the switch today: away from home hidden as well.
+	e.exec(t, `UPDATE recordings SET home_only = 0 WHERE id = 1`)
+	if n, _, _ := inbox(away); n != 1 {
+		t.Fatalf("away, not home only: %d entries", n)
+	}
+	e.exec(t, `INSERT INTO live_sources (id, kind, name, address_enc, origin, created_at, updated_at) VALUES (41, 'stream', 'Daheim', 'enc', 'https://tv.example', 1, 1)`)
+	e.exec(t, `INSERT INTO live_channels (id, source_id, source_key, name, stream_url_enc, enabled, created_at) VALUES (42, 41, 'daheim', 'Daheim', 'enc', 1, 1)`)
+	e.exec(t, `UPDATE recordings SET channel_id = 42 WHERE id = 1`)
+	today := model.WithRecordingPlace(context.Background(), model.RecordingPlace{Away: true, Hidden: "[42]"})
+	if n, total, _ := inbox(today); n+total != 0 {
+		t.Errorf("away, channel home only today: %d entries, total %d", n, total)
+	}
+	if n, _, _ := inbox(model.WithRecordingPlace(context.Background(), model.RecordingPlace{Hidden: "[42]"})); n != 1 {
+		t.Errorf("at home, channel home only today: %d entries", n)
+	}
+}
+
+// Without a profile (an account without a primary profile) a recording message goes out once per
+// recording and kind as well (H-7 of the review of package 4c).
+func TestRecordingProblemWithoutAProfileOnce(t *testing.T) {
+	t.Parallel()
+	e := newChanEnv(t)
+	ctx := context.Background()
+	e.enable(t, e.owner(), model.ChannelEmail, model.EventRecordingFailed, model.EventRecordingIncomplete)
+	e.addRecording(t, 1, e.f.P18.ID, 6)
+	for range 3 {
+		if err := e.svc.RecordingProblem(ctx, e.f.Account.ID, 0, 1, model.EventRecordingFailed); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := e.svc.RecordingProblem(ctx, e.f.Account.ID, 0, 1, model.EventRecordingIncomplete); err != nil {
+		t.Fatal(err)
+	}
+	e.drain(t)
+	if n := len(e.mailer.sent()); n != 2 {
+		t.Errorf("mails %d, want 2 (one per kind)", n)
+	}
+	if n := e.count(t, `SELECT count(*) FROM notifications`); n != 0 {
+		t.Errorf("inbox entries without a profile: %d", n)
+	}
+}

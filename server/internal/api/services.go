@@ -923,6 +923,9 @@ type RecordingService interface {
 	ListRecordings(ctx context.Context, r *http.Request, session model.Session, view, series, cursor string, limit int) (model.RecordingList, error)
 	// Recording answers getLiveRecording: model.ErrNotFound for everything the profile may not see.
 	Recording(ctx context.Context, r *http.Request, session model.Session, id string) (model.Recording, error)
+	// Place returns where the request comes from for the recordings (section 9.5), as getLiveRecording
+	// decides it; the inbox lists entries about recordings with it.
+	Place(ctx context.Context, r *http.Request, session model.Session) (model.RecordingPlace, error)
 	// StopRecording answers stopLiveRecording: model.ErrNotFound, model.ErrRecordingNotYours,
 	// model.ErrSandbox.
 	StopRecording(ctx context.Context, r *http.Request, session model.Session, id string) error
