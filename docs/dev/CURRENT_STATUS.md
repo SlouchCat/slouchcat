@@ -299,8 +299,11 @@ Vertrag 1.60.0, nur additiv (die Fassung ist noch nicht veröffentlicht).
   zählen nach den Ziffern, alle anderen wie sie sind. Zugehörigkeit nach K32-T-34 (beide Kennungen, sonst der
   Titel in NFKC, klein, Leerraum vereinheitlicht). Folgen vergleichen auf dem stärksten gemeinsamen Schlüssel
   (Folgenkennung, Staffel × Folge, Untertitel, aber nicht gleich dem Titel); ohne gemeinsamen Schlüssel wird
-  aufgenommen. Der Gruppenschlüssel (K32-T-55) kommt aus den Programmdaten, als Prüfsumme mit 32 Zeichen,
-  damit kein Titel in Adressen oder Logs steht.
+  aufgenommen. Der Gruppenschlüssel (K32-T-55) kommt aus den Programmdaten und wird als Prüfsumme mit 32
+  Zeichen gespeichert. Nach aussen (Feld `seriesKey`, Parameter `series`) geht er nur als HMAC-SHA256 über
+  Konto und gespeicherten Schlüssel, mit einem Geheimnis aus der Schlüsseldatei des Servers
+  (`secrets.Keyring.Derive("recording-series")`): Er verrät keinen Titel, ist in jedem Konto ein anderer und
+  übersteht einen Neustart. Ein Schlüssel eines anderen Kontos antwortet wie ein unbekannter (leere Liste).
 - **Serienregeln (`internal/recording/rules.go`):** aus einer Sendung des Programmführers, an ihren Sender
   gebunden; angewendet beim Anlegen, nach jedem Laden der Programmdaten (nach dem Nachziehen) und wenn eine
   Aufnahme der Regel anders als «Abgeschlossen» endet. Jede Folge höchstens einmal; als vorhanden zählt nur
@@ -315,16 +318,24 @@ Vertrag 1.60.0, nur additiv (die Fassung ist noch nicht veröffentlicht).
   er prüft jedes Mal alle offenen Zeilen und alle Regeln und startet kein Laden. Erst ziehen alle Zeilen
   (geplant, wartend, laufend, Markierungen) nach: gleicher Titel am gleichen Beginn; sonst innerhalb von
   3 Stunden sicher eindeutig (Folgenkennung, Titel mit Folge, Titel allein nur ohne Folgenangabe); sonst
-  Hinweis `programmeLost` und die Zeiten bleiben. Geplante Zeilen und Markierungen wandern in beide
-  Richtungen, wartende und laufende werden nur länger, höchstens auf 12 Stunden. Nie eine andere Sendung.
-  Trifft eine verschobene Zeile eine vorhandene, bleibt die vorhandene. Gesucht wird über die heutige
+  Hinweis `programmeLost` und die Zeiten bleiben. Eine andere Folge am selben Beginn ist nicht dieselbe
+  Sendung (Entscheid M-4), Stufe 2 vergleicht nach dem stärksten gemeinsamen Folgenschlüssel. Geplante
+  Zeilen und Markierungen wandern in beide Richtungen, wartende und laufende werden nur länger, höchstens auf
+  12 Stunden. Nie eine andere Sendung. Das Nachziehen geht in zwei Schritten: erst das Ziel jeder Zeile, dann
+  eine Schreibtransaktion (verschobene Zeilen parken auf einem Beginn, den keine Sendung hat, und nehmen dann
+  den neuen), so trifft kein Block, kein Tausch und keine Markierung auf eine noch nicht nachgezogene Zeile.
+  Ein Zusammenstoss ist nur dieselbe Sendung nach dem Nachziehen: Die vorhandene bleibt; eine sicher
+  wiedergefundene Zeile verdrängt eine unsichere, die nicht begonnen hat (Entscheid M-3, zur Bestätigung
+  durch Marco); eine Markierung verdrängt nie eine Aufnahme. Gesucht wird über die heutige
   Zuordnung des Senders (`live.RecordingProgrammes`), die Kopie des Programmkanals nur ohne Zuordnung.
   Danach die Regeln.
-- **Löschen von Profil und Konto (9.4):** `auth.WithProfileDeleting` und `WithAccountDeleting` sind Ketten;
-  Wünsche und Aufnahmen laufen beide (`TestDeletingHooksChain`). Ein gelöschtes Profil gibt Aufnahmen und
-  Regeln an das Hauptprofil. Beim Löschen eines Kontos enden laufende Aufnahmen vor der Transaktion
-  (`EndAccount` im Handler `deleteAccount`), die Zeilen gehen in ihr mit dem Konto; nach dem Commit endet ein
-  Lauf, der dazwischen begann.
+- **Löschen von Profil und Konto (9.4):** `auth.WithProfileDeleting` und `WithAccountDeleting` sind Ketten
+  (`TestDeletingHooksChain` mit Attrappen); die echten Rückrufe der Wünsche und der Aufnahmen an einem
+  `auth.Service` prüft `TestDeletingChainWithWishesAndRecordings`. Ein gelöschtes Profil gibt Wünsche,
+  Aufnahmen und Regeln an das Hauptprofil. Beim Löschen eines Kontos enden laufende Aufnahmen vor der
+  Transaktion (`EndAccount` im Handler `deleteAccount`), die Zeilen gehen in ihr mit dem Konto; nach dem Commit
+  enden der Rückruf und die Endfunktion des Handlers einen Lauf, der dazwischen begann
+  (`TestDeleteAccountEndsTheRecordingsFirst`).
 - **Vertrag:** `listLiveRecordingRules`, `createLiveRecordingRule` (201, 200, 202, 404, 409, 422) und
   `deleteLiveRecordingRule` (204, 403 `recording_not_yours`, 404, 409 `sandbox`), je `scoped` mit
   `x-clients: [app, tv]`; kein Ändern (O-12). Kennzeichen `seriesRule` an `LiveProgramme` und
@@ -339,7 +350,19 @@ relativen Pfade der Aufnahmen des Kontos (`store_id`, `rel_path`) auf seine Lös
 Nachziehen veraltet; der Schreiber aus 4b liest das Ende der Sendung darum aus der Zeile.
 
 **Bekannte Grenzen:** Eine erneute Ausstrahlung einer abgesagten Folge wird geplant (die Markierung sperrt
-nur ihre Ausstrahlung). Die Kennzeichen der Regeln lesen die Sendungen jedes Senders mit Regel einzeln.
+nur ihre Ausstrahlung; `TestFollowRepeatOfACancelledEpisode`). Die Kennzeichen der Regeln lesen die Sendungen
+jedes Senders mit Regel einzeln. Haben Aufnahmen derselben Serie teils eine Serienkennung und teils keine,
+entstehen in der Bibliothek zwei Gruppen (K32-T-55: der Schlüssel kommt aus der Kennung oder, ohne sie, aus
+dem Titel). Eine reine Ziffernkennung eines anderen Schemas gilt als dieselbe Serie wie `EP`/`SH` mit
+denselben Ziffern (`normSeriesID`).
+
+**Korrekturrunde nach dem Review:** Nachziehen in zwei Schritten (K-1, M-3), andere Folge am selben Beginn
+(W-1, M-4), Regel und Recht in der Schreibtransaktion neu gelesen und Regelkennungen mit `AUTOINCREMENT`
+(W-2, 00112 an Ort, `aufnahmen-3b2.sql` neu eingefroren), Gruppenschlüssel nach aussen signiert (W-3), echte
+Löschkette (W-4), 404 vor 422 bei `series` (H-1), «Sender fehlt» auch bei abgeschaltetem Sender (H-2), Hinweis
+«Grenze erreicht» geht, wenn die Regel nichts plant (H-3), abgelaufene Markierungen nur nach dem Rückruf der
+Programmdaten und höchstens einmal je Minute (H-4), stärkster Folgenschlüssel in Stufe 2 (H-5), Regeln merken
+sich «Nur im Heimnetz» (H-8), Testlücken (H-9) und der Wächter der Abfragen auf `recording_rules` (H-10).
 
 **Offen für Marco (nicht gebaut):** die Grenze je Profil für offene Aufträge, die das Profil nicht sieht
 (N-4, R-1, R-2).
