@@ -230,14 +230,17 @@ type Service struct {
 	// that is missing as gone (concept 32 section 5.4).
 	loaded atomic.Bool
 	// tmu guards what the taps of recordings add (tap.go): who gets the hint «Platz verfügbar»
-	// (slotSubs), when its last cause was and the timer that sends it (hintAt, hintTimer), and the
-	// starts of viewers under way per bound login (starting). No other lock is taken while it is
-	// held.
-	tmu       sync.Mutex
-	slotSubs  map[chan<- struct{}]struct{}
-	hintAt    time.Time
-	hintTimer *time.Timer
-	starting  map[loginKey]int
+	// (slotSubs), when its last cause was and the timer that sends it (hintAt, hintTimer), the timer
+	// of the hint at the end of the hold after a start (holdTimer, only while somebody listens), the
+	// starts of viewers under way per bound login (starting) and the bound logins for whose starts
+	// a recording was refused (startRefused). No other lock is taken while it is held.
+	tmu          sync.Mutex
+	slotSubs     map[chan<- struct{}]struct{}
+	hintAt       time.Time
+	hintTimer    *time.Timer
+	holdTimer    *time.Timer
+	starting     map[loginKey]int
+	startRefused map[loginKey]bool
 }
 
 // sourceRT is the runtime part of a source: the problem its last reception ended with, and when

@@ -548,3 +548,123 @@ func TestTapStoppedWhileItHoldsOn(t *testing.T) {
 		}
 	}
 }
+
+// TestSlotSignalAfterAViewerStart (concept 32, K32-T-05): a recording is refused because a viewer
+// of its login starts (K32-T-52). The start ends without a slot given back and without a
+// reception left: the viewer was refused for its limit of streams. The hint comes all the same,
+// the grace after the start ended, and the recording gets the free slot.
+func TestSlotSignalAfterAViewerStart(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.seedViewer()
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 2, 2, 1)
+		time.Sleep(restartHold + time.Minute)
+		hint := make(chan struct{}, 1)
+		defer e.s.NotifySlots(hint)()
+
+		// The check of the viewer's limits takes three seconds and refuses it then.
+		e.watch.set(func(f *fakeWatch) {
+			f.profile = 1
+			f.onCount = func() { time.Sleep(3 * time.Second) }
+		})
+		session := viewerSession(1, 1, 10)
+		session.Profile.Effective.MaxStreams = 1
+		f := e.fetch(session, ch[0])
+		time.Sleep(time.Second)
+		e.noTap(ch[1], ErrTapNoSlot, "while a viewer of the login starts")
+		var limit *model.StreamLimitError
+		if err := <-f.done; !errors.As(err, &limit) {
+			t.Fatalf("the viewer over its limit of streams: %v", err)
+		}
+		ended := time.Now()
+		if e.opens() != 0 || e.s.slots.inUse() != 0 {
+			t.Fatalf("the refused viewer: %d connections, %d slots", e.opens(), e.s.slots.inUse())
+		}
+		select {
+		case <-hint:
+			t.Fatal("a hint before the grace after the start")
+		default:
+		}
+		select {
+		case <-hint:
+		case <-time.After(time.Minute):
+			t.Fatal("no hint after the start of the viewer ended")
+		}
+		if d := time.Since(ended); d != tapGrace {
+			t.Fatalf("the hint came %v after the start ended, want %v", d, tapGrace)
+		}
+		e.openTap(ch[1])
+		time.Sleep(time.Minute) // the slot of the probe of this tap is none: nothing else is due
+		synctest.Wait()
+		select {
+		case <-hint:
+			t.Fatal("a hint without a cause")
+		default:
+		}
+	})
+}
+
+// TestSlotSignalAfterTheRestartHold (concept 32, K32-T-25 and K32-T-05): a recording refused in
+// the first 60 s after a start of the server gets the hint once the hold ended, the grace after
+// it, once. The timer runs only while somebody listens.
+func TestSlotSignalAfterTheRestartHold(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		began := time.Now()
+		e := newEnv(t, false)
+		e.start()
+		e.feed()
+		ch := e.insertChannels(model.LiveSourceList, 2, 1, 1)[0]
+		timer := func() bool {
+			e.s.tmu.Lock()
+			defer e.s.tmu.Unlock()
+			return e.s.holdTimer != nil
+		}
+		if timer() {
+			t.Fatal("a timer of the hold without a listener")
+		}
+		first := make(chan struct{}, 1)
+		stop := e.s.NotifySlots(first)
+		e.noTap(ch, ErrTapNoSlot, "right after the start")
+		time.Sleep(10 * time.Second)
+		stop()
+		if timer() {
+			t.Fatal("the timer of the hold runs on after its last listener left")
+		}
+		time.Sleep(10 * time.Second)
+		hint := make(chan struct{}, 1)
+		defer e.s.NotifySlots(hint)()
+		e.noTap(ch, ErrTapNoSlot, "inside the hold")
+
+		select {
+		case <-hint:
+		case <-time.After(5 * time.Minute):
+			t.Fatal("no hint after the hold ended")
+		}
+		if d := time.Since(began); d != restartHold+tapGrace {
+			t.Fatalf("the hint came %v after the start, want %v", d, restartHold+tapGrace)
+		}
+		tap := e.openTap(ch)
+		time.Sleep(5 * time.Minute)
+		synctest.Wait()
+		select {
+		case <-hint:
+			t.Fatal("a second hint for the end of the hold")
+		case <-first:
+			t.Fatal("a hint for a listener that left")
+		default:
+		}
+		tap.Close()
+
+		// A listener that comes after the hold starts no timer.
+		late := make(chan struct{}, 1)
+		defer e.s.NotifySlots(late)()
+		e.s.tmu.Lock()
+		armed := e.s.holdTimer
+		e.s.tmu.Unlock()
+		if armed != nil && armed.Stop() {
+			t.Fatal("a timer of the hold was started after the hold")
+		}
+	})
+}

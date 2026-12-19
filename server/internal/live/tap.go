@@ -524,6 +524,14 @@ func (s *slots) restartHeld(k loginKey) bool {
 	return s.loginLocked(k).limited && time.Since(s.started) < restartHold
 }
 
+// restartLeft returns how long the hold of the limited logins after a start of the server still
+// lasts (restartHeld); 0 afterwards.
+func (s *slots) restartLeft() time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return max(0, restartHold-time.Since(s.started))
+}
+
 // settled reports whether no slot under the bound of the login was given back within d (K32-T-52).
 func (s *slots) settled(k loginKey, d time.Duration) bool {
 	s.mu.Lock()
@@ -760,6 +768,13 @@ func (s *Service) tapMayStartLocked(ch *channel, displaced bool) bool {
 	key := s.cat.Load().boundOf(ch.login)
 	s.tmu.Lock()
 	starting := s.starting[key] > 0
+	if starting {
+		// The end of the start tells the recording (viewerStart): nothing else may.
+		if s.startRefused == nil {
+			s.startRefused = map[loginKey]bool{}
+		}
+		s.startRefused[key] = true
+	}
 	s.tmu.Unlock()
 	if starting {
 		return false
@@ -819,7 +834,10 @@ func (s *Service) tapReason(channelID int64, err error) TapReason {
 
 // viewerStart counts a start of a viewer of the channel's login as under way until the returned
 // func is called (once; more calls do nothing). Meanwhile no tap takes a slot of the login: the
-// viewer gives its slot back for a moment when it switches channels (K32-T-52).
+// viewer gives its slot back for a moment when it switches channels (K32-T-52). When the last
+// start of the login ended and a recording was refused for it meanwhile (tapMayStartLocked), the
+// recording may try again (slotHint): the start may have ended without a slot given back or a
+// reception left, so nothing else would tell.
 func (s *Service) viewerStart(ch *channel) func() {
 	key := s.cat.Load().boundOf(ch.login)
 	s.tmu.Lock()
@@ -832,10 +850,16 @@ func (s *Service) viewerStart(ch *channel) func() {
 	return func() {
 		once.Do(func() {
 			s.tmu.Lock()
+			refused := false
 			if s.starting[key]--; s.starting[key] <= 0 {
 				delete(s.starting, key)
+				refused = s.startRefused[key]
+				delete(s.startRefused, key)
 			}
 			s.tmu.Unlock()
+			if refused {
+				s.slotHint()
+			}
 		})
 	}
 }
@@ -848,21 +872,34 @@ func (s *Service) wentIdle() {
 }
 
 // NotifySlots registers c for the hint «Platz verfügbar» (concept 32, K32-T-05): a slot of a
-// login may have become available, because one was given back, a reception lost its last viewer
-// or the number of slots of a login changed. The hint has no content and never blocks: it is
-// dropped when c is full. It comes tapGrace after its cause, when OpenTap no longer refuses for
-// the grace of K32-T-52, from a goroutine of its own that holds no lock of a reception or of the
-// slots. The returned func ends it.
+// login may have become available, because one was given back, a reception lost its last viewer,
+// the number of slots of a login changed, the start of a viewer for which a recording was refused
+// ended, or the hold of the limited logins after a start of the server ended (once, for a
+// listener registered before its end). The hint has no content and never blocks: it is dropped
+// when c is full. It comes tapGrace after its cause, when OpenTap no longer refuses for the grace
+// of K32-T-52, from a goroutine of its own that holds no lock of a reception or of the slots. It
+// is a hint, no promise: register before the first OpenTap, and expect ErrTapNoSlot after it as
+// well. The returned func ends it.
+//
+// Without a listener nothing is kept and no timer runs.
 func (s *Service) NotifySlots(c chan<- struct{}) (stop func()) {
+	left := s.slots.restartLeft()
 	s.tmu.Lock()
 	if s.slotSubs == nil {
 		s.slotSubs = map[chan<- struct{}]struct{}{}
 	}
 	s.slotSubs[c] = struct{}{}
+	if left > 0 && s.holdTimer == nil {
+		s.holdTimer = time.AfterFunc(left, s.slotHint) // the end of restartHold (K32-T-25)
+	}
 	s.tmu.Unlock()
 	return func() {
 		s.tmu.Lock()
 		delete(s.slotSubs, c)
+		if len(s.slotSubs) == 0 && s.holdTimer != nil {
+			s.holdTimer.Stop()
+			s.holdTimer = nil
+		}
 		s.tmu.Unlock()
 	}
 }
