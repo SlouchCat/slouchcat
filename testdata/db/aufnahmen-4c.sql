@@ -3714,6 +3714,7 @@ WHERE p.live_tv = 1
                   WHERE r.rule_id = u.id));
 CREATE INDEX recording_history_account ON recording_history (account_id);
 CREATE INDEX recording_history_ended ON recording_history (ended_at);
+CREATE INDEX recording_history_channel ON recording_history (channel_id);
 CREATE TRIGGER recordings_gone_from_history AFTER DELETE ON recordings
 BEGIN
     DELETE FROM recording_history WHERE recording_id = OLD.id AND outcome IS NULL;
