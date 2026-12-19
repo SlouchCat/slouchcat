@@ -48,6 +48,7 @@ file  internal/paths  remove  helper  removes the file rel below the root its ca
 file  internal/paths  Remove  helper  removes the file rel below the root its caller passes (through remove)
 file  internal/paths  RemoveExpected  helper  removes the file rel below the root its caller passes when its identity matches (through remove)
 file  internal/paths  RemoveEmptyDir  helper  removes the empty directory rel below the root its caller passes
+file  internal/paths  unlinkIn  helper  removes the entry name directly in the directory root its caller opened, with unlinkat of a fixed kind (file or empty directory)
 file  internal/paths  RemoveFileIn  helper  removes the regular file name directly in the directory root its caller opened (never a symlink)
 file  internal/paths  RemoveEmptyDirIn  helper  removes the empty directory name directly in the directory root its caller opened (never a symlink, never recursive)
 file  internal/fetch  Fetch  helper  downloads into the part file below the root its caller passes, then renames it into place

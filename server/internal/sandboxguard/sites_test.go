@@ -40,6 +40,12 @@ var (
 	rootFuncs = setOf("Create", "OpenFile", "WriteFile", "Mkdir", "MkdirAll", "Remove", "RemoveAll",
 		"Rename", "Link", "Symlink", "Chmod", "Chown", "Lchown", "Chtimes")
 	fileMethods = setOf("Chmod", "Chown", "Truncate")
+	// sysFileFuncs are the calls of packages syscall and golang.org/x/sys/unix that create, change or
+	// remove something in the file system without package os (concept 32 package 4c: unlinkat with a
+	// fixed kind).
+	sysFileFuncs = setOf("Unlink", "Unlinkat", "Rmdir", "Rename", "Renameat", "Renameat2", "Mkdir", "Mkdirat",
+		"Link", "Linkat", "Symlink", "Symlinkat", "Truncate", "Ftruncate", "Chmod", "Fchmod", "Fchmodat",
+		"Chown", "Fchown", "Fchownat", "Lchown", "Mknod", "Mknodat")
 	// liveClient, liveTransport, liveDialer and liveDial are the calls that open or use a connection
 	// to a provider; in a package below internal/live each is a site of kind live, also as a GET,
 	// so every new request of live TV is judged (concept 31; ADR 0057, addenda).
@@ -478,6 +484,11 @@ func classify(info *types.Info, rel string, fn *types.Func, call *ast.CallExpr, 
 		return "smtp", site{}
 	case webpushPath:
 		return "webpush", site{}
+	case "syscall", "golang.org/x/sys/unix":
+		if recvNamed(fn, path) == "" && sysFileFuncs[name] {
+			return "file", site{}
+		}
+		return "", site{}
 	case "os":
 		recv := recvNamed(fn, path)
 		if (recv == "" && fileFuncs[name]) || (recv == "Root" && rootFuncs[name]) || (recv == "File" && fileMethods[name]) {

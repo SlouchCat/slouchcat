@@ -71,3 +71,49 @@ func TestRemoveInDeletesOnlyOneEntry(t *testing.T) {
 		}
 	}
 }
+
+// An entry swapped between the lstat and the delete for one of the other kind stays: a file in the
+// place of the folder is not deleted by RemoveEmptyDirIn, an empty folder in the place of the file not
+// by RemoveFileIn (unlinkat with a fixed kind).
+func TestRemoveInKeepsAnEntrySwappedForTheOtherKind(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "folder"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "file"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	defer func() { testHookBeforeUnlink = func(string) {} }()
+	testHookBeforeUnlink = func(name string) {
+		p := filepath.Join(dir, name)
+		if err := os.Remove(p); err != nil {
+			t.Fatal(err)
+		}
+		var err error
+		if name == "folder" {
+			err = os.WriteFile(p, []byte("swapped"), 0o600)
+		} else {
+			err = os.Mkdir(p, 0o700)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := RemoveEmptyDirIn(r, "folder"); !errors.Is(err, syscall.ENOTDIR) {
+		t.Errorf("RemoveEmptyDirIn of a swapped file = %v, want ENOTDIR", err)
+	}
+	if fi, err := os.Lstat(filepath.Join(dir, "folder")); err != nil || !fi.Mode().IsRegular() {
+		t.Errorf("the file in the place of the folder: %v, %v", fi, err)
+	}
+	if err := RemoveFileIn(r, "file"); !errors.Is(err, syscall.EISDIR) {
+		t.Errorf("RemoveFileIn of a swapped folder = %v, want EISDIR", err)
+	}
+	if fi, err := os.Lstat(filepath.Join(dir, "file")); err != nil || !fi.IsDir() {
+		t.Errorf("the folder in the place of the file: %v, %v", fi, err)
+	}
+}
