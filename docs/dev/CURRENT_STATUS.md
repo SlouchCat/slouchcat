@@ -583,8 +583,53 @@ Ordnersperre während der Aufnahme; Frist für `Stop`; Testbetrieb. Erweitert: `
 `recording`, `cmd/slouchcat` und `sandboxguard` «0 issues.».
 
 **Abweichung:** Die Tests des Schreibers laufen gegen nachgebaute Mitschnitte (`writer_env_test.go`, Bilder aus
-`livetest.Stream`), nicht gegen einen echten `live.Service` mit `livetest.Upstream`: Dessen Testumgebung ist
-intern in `live`, und `live` sollte nicht geändert werden. Den Mitschnitt selbst prüfen die Tests aus 4a.
+`livetest.Stream`), nicht gegen einen echten `live.Service` mit `livetest.Upstream`. Von ausserhalb von `live`
+geht das nicht ohne Änderung an `live`: Eine Quelle auf Loopback ist nie freigebbar (K31-S-08), der Testweg zu
+einem nachgebauten Anbieter (`testRoute`, `lookup`, `own`) ist intern, und eine TCP-Verbindung blockiert unter
+`testing/synctest` nicht dauerhaft, die gesteuerte Zeit stünde still. Die Tests in `internal/api` bauen zwar
+`live.New` von aussen, aber nur mit abgewiesenen Verbindungen. Der Nachbau ist seit der Korrekturrunde dem
+Mitschnitt angeglichen (Blockzeit, ungelesenes neuestes Bild, Tabellen nur bei Änderung, Nähte `disturbed`,
+`limit` und `overrun`). Den Mitschnitt selbst prüfen die Tests aus 4a.
+
+**Korrekturrunde nach dem Architektur-Review** (ein kritischer, fünf wichtige Befunde, acht Hinweise):
+
+- **K-1:** Eine fortgesetzte Aufnahme ohne nutzbaren Ordner (Freigabe nach einem Neustart noch nicht
+  eingehängt) bleibt «Läuft»: `resume` prüft den Speicher vor dem Mitschnitt, `Writer.Begin` prüft Ordner
+  und Reserve vor `OpenTap`. Es wird keine Verbindung geöffnet; sobald der Ordner da ist, geht es mit Naht
+  weiter (`153457559`).
+- **W-1:** Bei einer Sofortaufnahme ist nur der Weg vom ersten Öffnen des Mitschnitts bis zum ersten
+  Startpunkt entschuldigt (im Index als Lücke des ersten Eintrags). Die Wartezeit davor zählt als fehlend,
+  Grund `late_start`.
+- **W-2, W-3, W-4, H-2, H-3, H-6, H-7** (`8c5d8326b`):
+  - `Done` kommt auf jedem Weg. Die Platte wird nach der Frist nicht mehr gelesen, Ersatz ist die
+    Zusammenfassung der Zeile, und jeder Datenbankaufruf am Ende hat 2 s.
+  - Ein aufgegebener Lauf schreibt nichts mehr, er schliesst nur noch.
+  - Ein gescheiterter Schreiber öffnet keinen Mitschnitt mehr.
+  - Die Aufnahmezeit nach einem Neustart liegt hinter den Daten nach dem letzten Startpunkt (geschätzt,
+    mindestens 1 ms).
+  - Das Log nennt nur die Fehlerklasse und den Typ eines Panikwerts, nie einen Pfad oder Schlüssel.
+  - Die Zusammenfassung läuft in einer eigenen Goroutine, der Schreiber wartet nie auf die Datenbank.
+  - Paniken am Ende, beim Lesen der Platte und beim Hinweis «Platz verfügbar» werden aufgefangen.
+- **H-4:** `Stop` des Planers dauert insgesamt höchstens 6 s, weniger als die 10 s des Servers, auch hinter
+  dem Stopp eines Profils, der auf seinen Lauf wartet. Die Mitschnitte gehen zuerst zurück, der Fernsehdienst
+  stoppt danach (`e69dfdae3`).
+- **H-8:** Neue Dateien einer Aufnahme entstehen mit `O_EXCL`. Was zwischen Prüfung und Öffnen an ihrem Namen
+  auftaucht, wird abgewiesen (`fdf981901`).
+- **H-5:** Kommentare berichtigt. `Settle` legt im Testbetrieb im Ordner von produktiv nichts an; der Test ist
+  erweitert.
+- **W-5:** Der Nachbau ist angeglichen, und es gibt neue Fälle: Ringüberlauf mit Lücke aus der Stromzeit,
+  Tabellenwechsel mitten im Lauf, gehaltene Störung mit ihrer Naht, Fortsetzen nach 60 s ohne Platz, Fortsetzen
+  ohne Ordner, Sofortaufnahme mit Wartezeit, Stopp durch ein Profil und Herunterfahren bei hängendem echtem
+  Schreiber (`ee5f89b5b`). Die Grenzen in `TestWriterDisturbance` lassen ein Bild mehr zu: Wie in `live` geht
+  der ungelesene Rest der alten Generation verloren.
+- **Belege der Korrekturrunde** (im Käfig, nacheinander, auf `28959e1ae`):
+  - `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+  - `go test -count=1` für `./internal/recording/...`, `./internal/live/...`, `./internal/api/...`,
+    `./internal/sandboxguard/...` und `./cmd/...` grün.
+  - `go test -count=1 -race ./internal/recording/...` grün (208,6 s).
+  - `task server:check:fast` grün.
+  - `go tool golangci-lint run` für `recording`, `cmd/slouchcat` und `sandboxguard`: «0 issues.».
+  - Gegenprobe je Befund: Ohne die Korrektur wird ihr Test rot.
 
 **Bekannte Grenzen:**
 
@@ -594,6 +639,12 @@ intern in `live`, und `live` sollte nicht geändert werden. Den Mitschnitt selbs
 - Eine hängende Platte hält die Schreib-Goroutine und die offenen Dateien, bis der Schreibaufruf zurückkehrt;
   der Platz beim Anbieter ist trotzdem frei.
 - Die Reserve wird alle 10 s geprüft; bis dahin kann die Aufnahme darüber hinaus schreiben.
+- Die Lücke an einer Naht ist um einige 100 ms zu gross: Die Stromzeit eines Laufs ist die seines Ringblocks,
+  nicht die seines Datenendes, und die Ankunft hinkt um den Leseabstand nach.
+- Ein kaputter Eintrag mitten im Index schneidet bei der Fortsetzung auch alle gültigen Einträge danach ab.
+- Die Aufnahmezeit hinter dem letzten Startpunkt vor einem Neustart ist geschätzt, aus Bytes je Zeit der
+  Einträge davor.
+- Nach einem aufgegebenen Lauf (hängende Platte) landet höchstens der Schreibaufruf noch, der gerade lief.
 - Nicht gebaut (spätere Pakete): Löschen, Abgleich, Verlauf und Meldungen (4c), Metadaten (5a), Wiedergabe
   (5b, 5c), Oberflächen.
 
