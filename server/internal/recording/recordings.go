@@ -14,6 +14,9 @@ import (
 	"strings"
 	"time"
 
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
+
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	recstore "github.com/slouchcat/slouchcat/server/internal/recording/store"
@@ -178,22 +181,27 @@ func (s *Service) Create(ctx context.Context, r *http.Request, session model.Ses
 		return nil, false, model.ErrRecordingStorage
 	}
 	now := s.now().UTC().Truncate(time.Millisecond)
-	q := recordingq.New(s.db.Write)
 	ins := recordingq.InsertRecordingParams{
 		AccountID: sc.account, ProfileID: sql.NullInt64{Int64: sc.profile, Valid: true}, SandboxOrigin: flag(s.sandbox),
 		ChannelID: sql.NullInt64{Int64: in.ChannelID, Valid: true}, ChannelName: ch.Name,
 		ChannelNumber: sql.NullInt64{Int64: int64(ch.Number), Valid: ch.Number > 0}, HomeOnly: flag(ch.OnlyHome),
 		Now: now.UnixMilli(),
 	}
-	// existing finds the order the account has already (K32-T-30), by its public id.
-	var existing func() (string, error)
-	byProgramme := func(start time.Time) func() (string, error) {
-		return func() (string, error) {
-			return q.FindProgrammeRecording(ctx, recordingq.FindProgrammeRecordingParams{AccountID: sc.account,
-				ChannelID:      sql.NullInt64{Int64: in.ChannelID, Valid: true},
+	// existing finds the order the account has already in the running mode (K32-T-30, per origin): its
+	// public id and the switch «Nur im Heimnetz» it remembers.
+	var existing func(q *recordingq.Queries) (string, int64, error)
+	byProgramme := func(start time.Time) func(q *recordingq.Queries) (string, int64, error) {
+		return func(q *recordingq.Queries) (string, int64, error) {
+			row, err := q.FindProgrammeRecording(ctx, recordingq.FindProgrammeRecordingParams{AccountID: sc.account,
+				SandboxOrigin: flag(s.sandbox), ChannelID: sql.NullInt64{Int64: in.ChannelID, Valid: true},
 				ProgrammeStart: sql.NullInt64{Int64: start.UnixMilli(), Valid: true}})
+			return row.PublicID, row.HomeOnly, err
 		}
 	}
+	// limits are the checks a new order must pass after its inputs: for a single recording the
+	// limit of planned recordings, for an instant recording the folder, the disk and the quota
+	// (K32-T-29). They run in the transaction of the order.
+	var limits func(q *recordingq.Queries) error
 	if !in.Instant {
 		start := in.ProgrammeStart.UTC()
 		p, found, err := s.programmeAt(ctx, in.ChannelID, start, true)
@@ -207,17 +215,15 @@ func (s *Service) Create(ctx context.Context, r *http.Request, session model.Ses
 			return nil, false, model.ErrProgrammeTooLong
 		}
 		existing = byProgramme(p.Start)
-		if id, err := existing(); err == nil {
-			return s.answer(ctx, session, sc, id, false)
-		} else if !errors.Is(err, sql.ErrNoRows) {
-			return nil, false, fmt.Errorf("recording: %w", err)
-		}
-		planned, err := q.CountPlannedRecordings(ctx, sc.account)
-		if err != nil {
-			return nil, false, fmt.Errorf("recording: planned: %w", err)
-		}
-		if planned >= MaxPlanned {
-			return nil, false, (&model.ValidationError{}).Add("programmeStart", "planned_limit_reached")
+		limits = func(q *recordingq.Queries) error {
+			planned, err := q.CountPlannedRecordings(ctx, sc.account)
+			if err != nil {
+				return fmt.Errorf("recording: planned: %w", err)
+			}
+			if planned >= MaxPlanned {
+				return (&model.ValidationError{}).Add("programmeStart", "planned_limit_reached")
+			}
+			return nil
 		}
 		ins.Kind, ins.State = model.RecordingSingle, model.RecordingPlanned
 		copyProgramme(&ins, p)
@@ -243,31 +249,30 @@ func (s *Service) Create(ctx context.Context, r *http.Request, session model.Ses
 		case in.Minutes == nil:
 			return nil, false, (&model.ValidationError{}).Add("minutes", "required")
 		default:
-			existing = func() (string, error) {
-				return q.FindInstantRecording(ctx, recordingq.FindInstantRecordingParams{AccountID: sc.account,
-					ChannelID: sql.NullInt64{Int64: in.ChannelID, Valid: true}})
+			existing = func(q *recordingq.Queries) (string, int64, error) {
+				row, err := q.FindInstantRecording(ctx, recordingq.FindInstantRecordingParams{AccountID: sc.account,
+					SandboxOrigin: flag(s.sandbox), ChannelID: sql.NullInt64{Int64: in.ChannelID, Valid: true}})
+				return row.PublicID, row.HomeOnly, err
 			}
 			end = now.Add(time.Duration(*in.Minutes) * time.Minute)
 			ins.AirEnd = end.UnixMilli()
 		}
-		if id, err := existing(); err == nil {
-			return s.answer(ctx, session, sc, id, false)
-		} else if !errors.Is(err, sql.ErrNoRows) {
-			return nil, false, fmt.Errorf("recording: %w", err)
-		}
 		// Folder, disk and quota at once (K32-T-29); a missing slot is no error, it waits.
-		switch {
-		case st.state == recstore.StateReadonly:
-			return nil, false, fmt.Errorf("recording: the folder belongs to the other mode: %w", model.ErrSandbox)
-		case st.blocks() != "":
-			return nil, false, model.ErrRecordingStorage
-		}
-		used, quota, err := usageOf(ctx, q, sc.account, st.settings)
-		if err != nil {
-			return nil, false, err
-		}
-		if used >= quota {
-			return nil, false, model.ErrRecordingQuota
+		limits = func(q *recordingq.Queries) error {
+			switch {
+			case st.state == recstore.StateReadonly:
+				return fmt.Errorf("recording: the folder belongs to the other mode: %w", model.ErrSandbox)
+			case st.blocks() != "":
+				return model.ErrRecordingStorage
+			}
+			used, quota, err := usageOf(ctx, q, sc.account, st.settings)
+			if err != nil {
+				return err
+			}
+			if used >= quota {
+				return model.ErrRecordingQuota
+			}
+			return nil
 		}
 		ins.Kind, ins.State = model.RecordingInstant, model.RecordingWaiting
 		ins.Reason = sql.NullString{String: model.RecordingNoSlot, Valid: true}
@@ -276,13 +281,12 @@ func (s *Service) Create(ctx context.Context, r *http.Request, session model.Ses
 	if ins.PublicID, err = recstore.NewKey(); err != nil {
 		return nil, false, err
 	}
-	id, err := q.InsertRecording(ctx, ins)
-	if err != nil {
-		// Two orders at the same moment: the unique condition kept one (K32-T-30).
-		if id, ferr := existing(); ferr == nil && strings.Contains(err.Error(), "UNIQUE constraint failed") {
-			return s.answer(ctx, session, sc, id, false)
-		}
-		return nil, false, fmt.Errorf("recording: insert: %w", err)
+	id, found, err := s.order(ctx, session, sc, ins, existing, limits)
+	if err != nil || found != nil {
+		return found, false, err
+	}
+	if id == 0 {
+		return nil, false, nil // an order that exists, hidden from the profile (O-4)
 	}
 	s.log.InfoContext(ctx, "recording ordered", "recording", id, "account_id", sc.account, "kind", ins.Kind)
 	if in.Instant {
@@ -290,6 +294,58 @@ func (s *Service) Create(ctx context.Context, r *http.Request, session model.Ses
 	}
 	s.signal()
 	return s.answer(ctx, session, sc, ins.PublicID, true)
+}
+
+// order stores a new order in one write transaction: it looks for the order the account has
+// already, checks the limits and inserts (K32-S-15: the limit of planned recordings and the insert
+// cannot be split by a second order). It returns the row id of the new recording, or the existing
+// recording when the profile sees it (200), or neither when the profile may not see the existing
+// one: then the answer is the one of a new order (O-4), so the limits are checked as for a new
+// order and the answer is 202 (section 9.3). An existing order that remembers «Nur im Heimnetz»
+// is model.ErrNotFound away from home, like the channel of such a source (section 9.5).
+func (s *Service) order(ctx context.Context, session model.Session, sc scope, ins recordingq.InsertRecordingParams,
+	existing func(q *recordingq.Queries) (string, int64, error), limits func(q *recordingq.Queries) error) (int64, *model.Recording, error) {
+	tx, err := s.db.Write.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, nil, fmt.Errorf("recording: begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := recordingq.New(tx)
+	publicID, homeOnly, err := existing(q)
+	switch {
+	case err == nil:
+		if homeOnly == 1 && sc.away == 1 {
+			return 0, nil, model.ErrNotFound
+		}
+		rec, _, err := s.answer(ctx, session, sc, publicID, false)
+		if err != nil || rec != nil {
+			return 0, rec, err
+		}
+		return 0, nil, limits(q) // hidden: the answer of a new order, without a second row
+	case !errors.Is(err, sql.ErrNoRows):
+		return 0, nil, fmt.Errorf("recording: %w", err)
+	}
+	if err := limits(q); err != nil {
+		return 0, nil, err
+	}
+	id, err := q.InsertRecording(ctx, ins)
+	if err != nil {
+		if uniqueViolation(err) {
+			// Cannot happen while the write connection is the only one; the condition still holds.
+			return 0, nil, fmt.Errorf("recording: a second order of the same programme: %w", err)
+		}
+		return 0, nil, fmt.Errorf("recording: insert: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, nil, fmt.Errorf("recording: commit: %w", err)
+	}
+	return id, nil, nil
+}
+
+// uniqueViolation reports an error of a unique condition of the database, by the code of the driver.
+func uniqueViolation(err error) bool {
+	var se *sqlite.Error
+	return errors.As(err, &se) && se.Code() == sqlite3.SQLITE_CONSTRAINT_UNIQUE
 }
 
 // kick lets an instant recording begin at once when the planner runs, so the answer says whether
@@ -346,6 +402,10 @@ func copyProgramme(ins *recordingq.InsertRecordingParams, p live.ChannelProgramm
 	ins.Title, ins.Subtitle, ins.Description = text(p.Title), text(p.Subtitle), text(p.Description)
 	ins.Season, ins.Episode, ins.Year = number(p.Season), number(p.Episode), number(p.Year)
 	ins.EpisodeID, ins.SeriesID = text(p.EpisodeID), text(p.SeriesID)
+	// The programme channel it was found in, the fallback of section 7.4 when the channel loses its
+	// mapping.
+	ins.EpgSourceID = sql.NullInt64{Int64: p.EPGSourceID, Valid: p.EPGSourceID > 0}
+	ins.EpgChannelID = text(p.EPGChannelID)
 	if len(p.Categories) > 0 {
 		if raw, err := json.Marshal(p.Categories); err == nil {
 			ins.Categories = text(string(raw))
@@ -405,9 +465,10 @@ func (s *Service) Recordings(ctx context.Context, r *http.Request, session model
 	}
 	limit = min(limit, listPageMax)
 	descending := view == model.RecordingsLibrary
-	at, id := int64(math.MinInt64), int64(0)
+	// A public id is 26 characters of Crockford's base32: "" sorts before every one, "~" after.
+	at, id := int64(math.MinInt64), ""
 	if descending {
-		at, id = math.MaxInt64, math.MaxInt64
+		at, id = math.MaxInt64, "~"
 	}
 	if cursor != "" {
 		if at, id, err = decodeCursor(cursor, view); err != nil {
@@ -419,7 +480,7 @@ func (s *Service) Recordings(ctx context.Context, r *http.Request, session model
 	if descending {
 		page, err := q.ListVisibleRecordingsDescending(ctx, recordingq.ListVisibleRecordingsDescendingParams{
 			ProfileID: sc.profile, AccountID: sc.account, Away: sc.away, HiddenChannels: sc.hidden,
-			BeforeTime: at, BeforeID: id, Page: int64(limit) + 1})
+			BeforeTime: at, BeforePublicID: id, Page: int64(limit) + 1})
 		if err != nil {
 			return model.RecordingList{}, fmt.Errorf("recording: list: %w", err)
 		}
@@ -429,7 +490,7 @@ func (s *Service) Recordings(ctx context.Context, r *http.Request, session model
 	} else {
 		page, err := q.ListVisibleRecordingsAscending(ctx, recordingq.ListVisibleRecordingsAscendingParams{
 			ProfileID: sc.profile, AccountID: sc.account, Away: sc.away, HiddenChannels: sc.hidden, View: view,
-			AfterTime: at, AfterID: id, Page: int64(limit) + 1})
+			AfterTime: at, AfterPublicID: id, Page: int64(limit) + 1})
 		if err != nil {
 			return model.RecordingList{}, fmt.Errorf("recording: list: %w", err)
 		}
@@ -450,7 +511,7 @@ func (s *Service) Recordings(ctx context.Context, r *http.Request, session model
 		if descending {
 			key = last.AirStart
 		}
-		out.NextCursor = encodeCursor(view, key, last.ID)
+		out.NextCursor = encodeCursor(view, key, last.PublicID)
 	}
 	for _, row := range rows {
 		out.Items = append(out.Items, s.toRecording(session, row))
@@ -458,33 +519,30 @@ func (s *Service) Recordings(ctx context.Context, r *http.Request, session model
 	return out, nil
 }
 
-// encodeCursor names where the next page of a view starts: the sort key and the row of the last
-// entry. The row id never leaves the server readable as a number of its own; the cursor is opaque
-// to the client.
-func encodeCursor(view string, key, id int64) string {
-	return base64.RawURLEncoding.EncodeToString([]byte(view + ":" + strconv.FormatInt(key, 10) + ":" + strconv.FormatInt(id, 10)))
+// encodeCursor names where the next page of a view starts: the sort key and the public id of the
+// last entry, which breaks a tie. It carries no row number (section 13): a row number counts the
+// recordings of every account. The cursor is opaque to the client.
+func encodeCursor(view string, key int64, publicID string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(view + ":" + strconv.FormatInt(key, 10) + ":" + publicID))
 }
 
 // decodeCursor reads a cursor of the view; a cursor of another view is refused.
-func decodeCursor(cursor, view string) (key, id int64, err error) {
+func decodeCursor(cursor, view string) (key int64, publicID string, err error) {
 	if len(cursor) > 128 {
-		return 0, 0, errors.New("recording: cursor too long")
+		return 0, "", errors.New("recording: cursor too long")
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(cursor)
 	if err != nil {
-		return 0, 0, err
+		return 0, "", err
 	}
 	parts := strings.Split(string(raw), ":")
-	if len(parts) != 3 || parts[0] != view {
-		return 0, 0, errors.New("recording: cursor of another view")
+	if len(parts) != 3 || parts[0] != view || !recstore.ValidKey(parts[2]) {
+		return 0, "", errors.New("recording: cursor of another view")
 	}
 	if key, err = strconv.ParseInt(parts[1], 10, 64); err != nil {
-		return 0, 0, err
+		return 0, "", err
 	}
-	if id, err = strconv.ParseInt(parts[2], 10, 64); err != nil {
-		return 0, 0, err
-	}
-	return key, id, nil
+	return key, parts[2], nil
 }
 
 // Marks returns the programmes of the account that are planned, wait or run, as far as the profile
@@ -582,10 +640,21 @@ func (s *Service) stopRunning(ctx context.Context, id int64) error {
 		ar.run.Stop()
 		select {
 		case <-ar.ended:
-			return nil
 		case <-ctx.Done():
 			return ctx.Err()
 		}
+		// The watcher stores nothing while the server stops: then the recording still runs, and
+		// the stop is lost unless the caller learns it.
+		row, err := recordingq.New(s.db.Write).GetRecording(ctx, id)
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			return nil
+		case err != nil:
+			return fmt.Errorf("recording: %w", err)
+		case row.State == model.RecordingRunning:
+			return errors.New("recording: the server stops, the recording was not ended")
+		}
+		return nil
 	}
 	if engine == nil {
 		return errors.New("recording: a running recording without a planner")

@@ -26,6 +26,10 @@ type ChannelProgramme struct {
 	EpisodeID, SeriesID          string
 	Categories                   []string
 	Year                         int
+	// EPGSourceID and EPGChannelID are the programme channel the programme was found in: the source
+	// of the programme data and the channel id in it, never an address.
+	EPGSourceID  int64
+	EPGChannelID string
 }
 
 // ChannelProgrammes returns the stored programmes of a channel that overlap [from, until), by start,
@@ -43,7 +47,8 @@ func (s *Service) ChannelProgrammes(ctx context.Context, channelID int64, from, 
 	for _, r := range rows {
 		p := ChannelProgramme{Start: time.UnixMilli(r.StartMs).UTC(), End: time.UnixMilli(r.StopMs).UTC(), Title: r.Title,
 			Subtitle: r.Subtitle.String, Description: r.Description.String, Season: int(r.Season.Int64),
-			Episode: int(r.Episode.Int64), EpisodeID: r.EpisodeID.String, SeriesID: r.SeriesID.String, Year: int(r.Year.Int64)}
+			Episode: int(r.Episode.Int64), EpisodeID: r.EpisodeID.String, SeriesID: r.SeriesID.String, Year: int(r.Year.Int64),
+			EPGSourceID: r.SourceID, EPGChannelID: r.EpgChannelID}
 		if r.Categories.Valid {
 			if err := json.Unmarshal([]byte(r.Categories.String), &p.Categories); err != nil {
 				return nil, fmt.Errorf("live: categories of a programme: %w", err)

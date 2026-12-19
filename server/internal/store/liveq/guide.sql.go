@@ -251,7 +251,7 @@ func (q *Queries) InsertLiveProgramme(ctx context.Context, arg InsertLiveProgram
 }
 
 const listLiveChannelEpisodes = `-- name: ListLiveChannelEpisodes :many
-SELECT p.start_ms, p.stop_ms, p.title, p.subtitle, p.description,
+SELECT p.source_id, p.epg_channel_id, p.start_ms, p.stop_ms, p.title, p.subtitle, p.description,
        p.season, p.episode, p.episode_id, p.series_id, p.categories, p.year
 FROM live_channels AS c
 JOIN live_programmes AS p ON p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
@@ -265,33 +265,22 @@ type ListLiveChannelEpisodesParams struct {
 	Until     int64
 }
 
-type ListLiveChannelEpisodesRow struct {
-	StartMs     int64
-	StopMs      int64
-	Title       string
-	Subtitle    sql.NullString
-	Description sql.NullString
-	Season      sql.NullInt64
-	Episode     sql.NullInt64
-	EpisodeID   sql.NullString
-	SeriesID    sql.NullString
-	Categories  sql.NullString
-	Year        sql.NullInt64
-}
-
 // The programmes of one channel that overlap the window, with their episode data, through the
 // programme channel the channel is mapped to now (concept 32 sections 7.4 and 7.7, for the
-// recordings), by start.
-func (q *Queries) ListLiveChannelEpisodes(ctx context.Context, arg ListLiveChannelEpisodesParams) ([]ListLiveChannelEpisodesRow, error) {
+// recordings), by start, with the programme channel they were found in (a recording keeps it as the
+// fallback of section 7.4).
+func (q *Queries) ListLiveChannelEpisodes(ctx context.Context, arg ListLiveChannelEpisodesParams) ([]LiveProgramme, error) {
 	rows, err := q.db.QueryContext(ctx, listLiveChannelEpisodes, arg.ChannelID, arg.From, arg.Until)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListLiveChannelEpisodesRow{}
+	items := []LiveProgramme{}
 	for rows.Next() {
-		var i ListLiveChannelEpisodesRow
+		var i LiveProgramme
 		if err := rows.Scan(
+			&i.SourceID,
+			&i.EpgChannelID,
 			&i.StartMs,
 			&i.StopMs,
 			&i.Title,

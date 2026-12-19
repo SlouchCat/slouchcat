@@ -77,6 +77,19 @@ func (q *Queries) CountPlannedRecordings(ctx context.Context, accountID int64) (
 	return count, err
 }
 
+const countRunningRecordings = `-- name: CountRunningRecordings :one
+SELECT COUNT(*) FROM recordings WHERE sandbox_origin = ?1 AND state = 'recording'
+`
+
+// The recordings of the running mode that run (section 6.7): while there is one, the folder does not
+// change.
+func (q *Queries) CountRunningRecordings(ctx context.Context, sandboxOrigin int64) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countRunningRecordings, sandboxOrigin)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countStoredRecordings = `-- name: CountStoredRecordings :one
 SELECT COUNT(*) FROM recordings WHERE sandbox_origin = ?1 AND store_id IS NOT NULL
 `
@@ -144,44 +157,62 @@ func (q *Queries) FailRecording(ctx context.Context, arg FailRecordingParams) (i
 }
 
 const findInstantRecording = `-- name: FindInstantRecording :one
-SELECT public_id FROM recordings
-WHERE account_id = ?1 AND channel_id = ?2 AND programme_start IS NULL
-  AND state IN ('waiting', 'recording')
+SELECT public_id, home_only FROM recordings
+WHERE account_id = ?1 AND sandbox_origin = ?2 AND channel_id = ?3
+  AND programme_start IS NULL AND state IN ('waiting', 'recording')
 `
 
 type FindInstantRecordingParams struct {
-	AccountID int64
-	ChannelID sql.NullInt64
+	AccountID     int64
+	SandboxOrigin int64
+	ChannelID     sql.NullInt64
 }
 
-// The instant recording without a programme of the account on the channel that waits or runs
-// (K32-T-30). Only its public id, as above.
-func (q *Queries) FindInstantRecording(ctx context.Context, arg FindInstantRecordingParams) (string, error) {
-	row := q.db.QueryRowContext(ctx, findInstantRecording, arg.AccountID, arg.ChannelID)
-	var public_id string
-	err := row.Scan(&public_id)
-	return public_id, err
+type FindInstantRecordingRow struct {
+	PublicID string
+	HomeOnly int64
+}
+
+// The instant recording without a programme of the account and of the origin given on the channel
+// that waits or runs (K32-T-30). Only its public id and "Nur im Heimnetz", as above.
+func (q *Queries) FindInstantRecording(ctx context.Context, arg FindInstantRecordingParams) (FindInstantRecordingRow, error) {
+	row := q.db.QueryRowContext(ctx, findInstantRecording, arg.AccountID, arg.SandboxOrigin, arg.ChannelID)
+	var i FindInstantRecordingRow
+	err := row.Scan(&i.PublicID, &i.HomeOnly)
+	return i, err
 }
 
 const findProgrammeRecording = `-- name: FindProgrammeRecording :one
-SELECT public_id FROM recordings
-WHERE account_id = ?1 AND channel_id = ?2 AND programme_start = ?3
-  AND state IN ('planned', 'waiting', 'recording')
+SELECT public_id, home_only FROM recordings
+WHERE account_id = ?1 AND sandbox_origin = ?2 AND channel_id = ?3
+  AND programme_start = ?4 AND state IN ('planned', 'waiting', 'recording')
 `
 
 type FindProgrammeRecordingParams struct {
 	AccountID      int64
+	SandboxOrigin  int64
 	ChannelID      sql.NullInt64
 	ProgrammeStart sql.NullInt64
 }
 
-// The recording of the account for a programme (channel and programme start) that is planned, waits
-// or runs (K32-T-30). Only its public id: what a profile gets of it comes through GetVisibleRecording.
-func (q *Queries) FindProgrammeRecording(ctx context.Context, arg FindProgrammeRecordingParams) (string, error) {
-	row := q.db.QueryRowContext(ctx, findProgrammeRecording, arg.AccountID, arg.ChannelID, arg.ProgrammeStart)
-	var public_id string
-	err := row.Scan(&public_id)
-	return public_id, err
+type FindProgrammeRecordingRow struct {
+	PublicID string
+	HomeOnly int64
+}
+
+// The recording of the account and of the origin given for a programme (channel and programme start)
+// that is planned, waits or runs (K32-T-30, per origin, section 17.2). Only its public id and the
+// remembered switch "Nur im Heimnetz": what a profile gets of it comes through GetVisibleRecording.
+func (q *Queries) FindProgrammeRecording(ctx context.Context, arg FindProgrammeRecordingParams) (FindProgrammeRecordingRow, error) {
+	row := q.db.QueryRowContext(ctx, findProgrammeRecording,
+		arg.AccountID,
+		arg.SandboxOrigin,
+		arg.ChannelID,
+		arg.ProgrammeStart,
+	)
+	var i FindProgrammeRecordingRow
+	err := row.Scan(&i.PublicID, &i.HomeOnly)
+	return i, err
 }
 
 const finishRecording = `-- name: FinishRecording :execrows
@@ -401,13 +432,13 @@ func (q *Queries) GetVisibleRecording(ctx context.Context, arg GetVisibleRecordi
 const insertRecording = `-- name: InsertRecording :one
 
 INSERT INTO recordings (public_id, account_id, profile_id, kind, sandbox_origin, channel_id, channel_name, channel_number,
-                        home_only, programme_start, programme_end, title, subtitle, description, season, episode,
+                        home_only, epg_source_id, epg_channel_id, programme_start, programme_end, title, subtitle, description, season, episode,
                         episode_id, series_id, categories, year, air_start, air_end, window_start, window_end,
                         state, reason, created_at, updated_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8,
-        ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
-        ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24,
-        ?25, ?26, ?27, ?27)
+        ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18,
+        ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26,
+        ?27, ?28, ?29, ?29)
 RETURNING id
 `
 
@@ -421,6 +452,8 @@ type InsertRecordingParams struct {
 	ChannelName    string
 	ChannelNumber  sql.NullInt64
 	HomeOnly       int64
+	EpgSourceID    sql.NullInt64
+	EpgChannelID   sql.NullString
 	ProgrammeStart sql.NullInt64
 	ProgrammeEnd   sql.NullInt64
 	Title          sql.NullString
@@ -463,6 +496,8 @@ func (q *Queries) InsertRecording(ctx context.Context, arg InsertRecordingParams
 		arg.ChannelName,
 		arg.ChannelNumber,
 		arg.HomeOnly,
+		arg.EpgSourceID,
+		arg.EpgChannelID,
 		arg.ProgrammeStart,
 		arg.ProgrammeEnd,
 		arg.Title,
@@ -848,8 +883,8 @@ WHERE r.account_id = ?2
        OR r.channel_id NOT IN (SELECT j.value FROM json_each(?4) AS j))))
   AND ((CAST(?5 AS TEXT) = 'upcoming' AND r.state IN ('planned', 'waiting'))
     OR (CAST(?5 AS TEXT) = 'running' AND r.state = 'recording'))
-  AND (r.window_start > ?6 OR (r.window_start = ?6 AND r.id > ?7))
-ORDER BY r.window_start, r.id
+  AND (r.window_start > ?6 OR (r.window_start = ?6 AND r.public_id > ?7))
+ORDER BY r.window_start, r.public_id
 LIMIT ?8
 `
 
@@ -860,7 +895,7 @@ type ListVisibleRecordingsAscendingParams struct {
 	HiddenChannels interface{}
 	View           string
 	AfterTime      int64
-	AfterID        int64
+	AfterPublicID  string
 	Page           int64
 }
 
@@ -868,7 +903,8 @@ type ListVisibleRecordingsAscendingRow struct {
 	Recording Recording
 }
 
-// The views upcoming (planned, waiting) and running, by the start of the window.
+// The views upcoming (planned, waiting) and running, by the start of the window; the public id breaks
+// a tie, so the cursor names no row number (section 13).
 func (q *Queries) ListVisibleRecordingsAscending(ctx context.Context, arg ListVisibleRecordingsAscendingParams) ([]ListVisibleRecordingsAscendingRow, error) {
 	rows, err := q.db.QueryContext(ctx, listVisibleRecordingsAscending,
 		arg.ProfileID,
@@ -877,7 +913,7 @@ func (q *Queries) ListVisibleRecordingsAscending(ctx context.Context, arg ListVi
 		arg.HiddenChannels,
 		arg.View,
 		arg.AfterTime,
-		arg.AfterID,
+		arg.AfterPublicID,
 		arg.Page,
 	)
 	if err != nil {
@@ -957,8 +993,8 @@ WHERE r.account_id = ?2
   AND (CAST(?3 AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
        OR r.channel_id NOT IN (SELECT j.value FROM json_each(?4) AS j))))
   AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
-  AND (r.air_start < ?5 OR (r.air_start = ?5 AND r.id < ?6))
-ORDER BY r.air_start DESC, r.id DESC
+  AND (r.air_start < ?5 OR (r.air_start = ?5 AND r.public_id < ?6))
+ORDER BY r.air_start DESC, r.public_id DESC
 LIMIT ?7
 `
 
@@ -968,7 +1004,7 @@ type ListVisibleRecordingsDescendingParams struct {
 	Away           int64
 	HiddenChannels interface{}
 	BeforeTime     int64
-	BeforeID       int64
+	BeforePublicID string
 	Page           int64
 }
 
@@ -976,7 +1012,7 @@ type ListVisibleRecordingsDescendingRow struct {
 	Recording Recording
 }
 
-// The view library (every end state), the newest broadcast first.
+// The view library (every end state), the newest broadcast first; the public id breaks a tie.
 func (q *Queries) ListVisibleRecordingsDescending(ctx context.Context, arg ListVisibleRecordingsDescendingParams) ([]ListVisibleRecordingsDescendingRow, error) {
 	rows, err := q.db.QueryContext(ctx, listVisibleRecordingsDescending,
 		arg.ProfileID,
@@ -984,7 +1020,7 @@ func (q *Queries) ListVisibleRecordingsDescending(ctx context.Context, arg ListV
 		arg.Away,
 		arg.HiddenChannels,
 		arg.BeforeTime,
-		arg.BeforeID,
+		arg.BeforePublicID,
 		arg.Page,
 	)
 	if err != nil {

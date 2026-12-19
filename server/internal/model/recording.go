@@ -93,6 +93,9 @@ var (
 	// ErrProgrammeTooLong: the window would be longer than twelve hours (422 programme_too_long,
 	// K32-T-54).
 	ErrProgrammeTooLong = errors.New("programme too long")
+	// ErrRecordingActive: a recording runs, so the recording folder does not change (409
+	// recording_active, section 6.7).
+	ErrRecordingActive = errors.New("recording active")
 )
 
 // The states of a recording (section 7.1).

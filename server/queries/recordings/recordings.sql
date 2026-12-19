@@ -12,11 +12,11 @@
 
 -- name: InsertRecording :one
 INSERT INTO recordings (public_id, account_id, profile_id, kind, sandbox_origin, channel_id, channel_name, channel_number,
-                        home_only, programme_start, programme_end, title, subtitle, description, season, episode,
+                        home_only, epg_source_id, epg_channel_id, programme_start, programme_end, title, subtitle, description, season, episode,
                         episode_id, series_id, categories, year, air_start, air_end, window_start, window_end,
                         state, reason, created_at, updated_at)
 VALUES (@public_id, @account_id, @profile_id, @kind, @sandbox_origin, @channel_id, @channel_name, @channel_number,
-        @home_only, @programme_start, @programme_end, @title, @subtitle, @description, @season, @episode,
+        @home_only, @epg_source_id, @epg_channel_id, @programme_start, @programme_end, @title, @subtitle, @description, @season, @episode,
         @episode_id, @series_id, @categories, @year, @air_start, @air_end, @window_start, @window_end,
         @state, @reason, @now, @now)
 RETURNING id;
@@ -26,18 +26,19 @@ RETURNING id;
 SELECT * FROM recordings WHERE id = @id;
 
 -- name: FindProgrammeRecording :one
--- The recording of the account for a programme (channel and programme start) that is planned, waits
--- or runs (K32-T-30). Only its public id: what a profile gets of it comes through GetVisibleRecording.
-SELECT public_id FROM recordings
-WHERE account_id = @account_id AND channel_id = @channel_id AND programme_start = @programme_start
-  AND state IN ('planned', 'waiting', 'recording');
+-- The recording of the account and of the origin given for a programme (channel and programme start)
+-- that is planned, waits or runs (K32-T-30, per origin, section 17.2). Only its public id and the
+-- remembered switch "Nur im Heimnetz": what a profile gets of it comes through GetVisibleRecording.
+SELECT public_id, home_only FROM recordings
+WHERE account_id = @account_id AND sandbox_origin = @sandbox_origin AND channel_id = @channel_id
+  AND programme_start = @programme_start AND state IN ('planned', 'waiting', 'recording');
 
 -- name: FindInstantRecording :one
--- The instant recording without a programme of the account on the channel that waits or runs
--- (K32-T-30). Only its public id, as above.
-SELECT public_id FROM recordings
-WHERE account_id = @account_id AND channel_id = @channel_id AND programme_start IS NULL
-  AND state IN ('waiting', 'recording');
+-- The instant recording without a programme of the account and of the origin given on the channel
+-- that waits or runs (K32-T-30). Only its public id and "Nur im Heimnetz", as above.
+SELECT public_id, home_only FROM recordings
+WHERE account_id = @account_id AND sandbox_origin = @sandbox_origin AND channel_id = @channel_id
+  AND programme_start IS NULL AND state IN ('waiting', 'recording');
 
 -- name: CountPlannedRecordings :one
 -- The planned recordings of an account (the protection limit of K32-S-15).
@@ -51,7 +52,8 @@ WHERE r.public_id = @public_id AND r.account_id = @account_id
        OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))));
 
 -- name: ListVisibleRecordingsAscending :many
--- The views upcoming (planned, waiting) and running, by the start of the window.
+-- The views upcoming (planned, waiting) and running, by the start of the window; the public id breaks
+-- a tie, so the cursor names no row number (section 13).
 SELECT sqlc.embed(r) FROM recordings AS r
 JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
 WHERE r.account_id = @account_id
@@ -59,20 +61,20 @@ WHERE r.account_id = @account_id
        OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
   AND ((CAST(@view AS TEXT) = 'upcoming' AND r.state IN ('planned', 'waiting'))
     OR (CAST(@view AS TEXT) = 'running' AND r.state = 'recording'))
-  AND (r.window_start > @after_time OR (r.window_start = @after_time AND r.id > @after_id))
-ORDER BY r.window_start, r.id
+  AND (r.window_start > @after_time OR (r.window_start = @after_time AND r.public_id > @after_public_id))
+ORDER BY r.window_start, r.public_id
 LIMIT @page;
 
 -- name: ListVisibleRecordingsDescending :many
--- The view library (every end state), the newest broadcast first.
+-- The view library (every end state), the newest broadcast first; the public id breaks a tie.
 SELECT sqlc.embed(r) FROM recordings AS r
 JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
 WHERE r.account_id = @account_id
   AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
        OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
   AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
-  AND (r.air_start < @before_time OR (r.air_start = @before_time AND r.id < @before_id))
-ORDER BY r.air_start DESC, r.id DESC
+  AND (r.air_start < @before_time OR (r.air_start = @before_time AND r.public_id < @before_public_id))
+ORDER BY r.air_start DESC, r.public_id DESC
 LIMIT @page;
 
 -- name: CountVisibleRecordings :one
@@ -158,6 +160,11 @@ SELECT account_id,
                                    AND deleting = 0 THEN 1 ELSE 0 END), 0) AS INTEGER) AS recordings
 FROM recordings
 GROUP BY account_id;
+
+-- name: CountRunningRecordings :one
+-- The recordings of the running mode that run (section 6.7): while there is one, the folder does not
+-- change.
+SELECT COUNT(*) FROM recordings WHERE sandbox_origin = @sandbox_origin AND state = 'recording';
 
 -- name: CountStoredRecordings :one
 -- The recordings of the running mode that were written into a store (section 6.7): while there is

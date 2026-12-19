@@ -280,7 +280,9 @@ func TestRecordingLogsNameNoTitle(t *testing.T) {
 // Section 6.7: while recordings of the running mode were written into a store, the folder changes
 // only to a folder with the marker of that store. An empty folder is refused and gets no marker,
 // also the path set now when its content is gone (a mount that is missing leaves an empty folder
-// behind). Planned recordings and recordings of the other mode hold nothing.
+// behind). While a recording of the running mode runs, the folder does not change at all
+// (recording_active), not even to the folder with the marker of the store. Planned recordings and
+// recordings of the other mode hold nothing.
 func TestUpdateSettingsKeepsTheStoreOfTheRecordings(t *testing.T) {
 	for _, sandbox := range []bool{false, true} {
 		t.Run(map[bool]string{false: "production", true: "sandbox"}[sandbox], func(t *testing.T) {
@@ -332,15 +334,21 @@ func TestUpdateSettingsKeepsTheStoreOfTheRecordings(t *testing.T) {
 				e.exec(`DELETE FROM recordings WHERE sandbox_origin = ? AND store_id IS NOT NULL`, own)
 				e.insert(3, state, now.Add(-3*time.Hour), now.Add(time.Hour), map[string]any{"sandbox_origin": own, "store_id": second, "bytes": 1000})
 				var fe *model.RecordingFolderError
+				refused := func(err error) bool {
+					if state == model.RecordingRunning {
+						return errors.Is(err, model.ErrRecordingActive)
+					}
+					return errors.As(err, &fe) && slices.Equal(fe.Failed, []string{"empty_or_marked"})
+				}
 				// Another empty folder.
-				if err := set("leer"); !errors.As(err, &fe) || !slices.Equal(fe.Failed, []string{"empty_or_marked"}) {
+				if err := set("leer"); !refused(err) {
 					t.Errorf("%s: an empty folder: %v, want recording_folder_invalid with empty_or_marked", state, err)
 				}
 				// The path set now, empty: the content is gone.
 				if err := os.Remove(filepath.Join(e.media, "neu", recstore.MarkerName)); err != nil {
 					t.Fatal(err)
 				}
-				if err := set("neu"); !errors.As(err, &fe) || !slices.Equal(fe.Failed, []string{"empty_or_marked"}) {
+				if err := set("neu"); !refused(err) {
 					t.Errorf("%s: the same path without its content: %v, want recording_folder_invalid with empty_or_marked", state, err)
 				}
 				if len(entries("leer")) != 0 || len(entries("neu")) != 0 {
@@ -356,10 +364,18 @@ func TestUpdateSettingsKeepsTheStoreOfTheRecordings(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			// The operator moved the content: the folder with the marker of the store is taken.
+			// The operator moved the content: the folder with the marker of the store is taken, but not
+			// while a recording runs; the folder set now may be set again.
 			if err := os.WriteFile(filepath.Join(e.media, "moved", recstore.MarkerName), marker, 0o600); err != nil {
 				t.Fatal(err)
 			}
+			if err := set("moved"); !errors.Is(err, model.ErrRecordingActive) || rootOf() != root {
+				t.Errorf("the folder with the marker of the store while a recording runs: %v, want recording_active", err)
+			}
+			if err := set("neu"); err != nil || rootOf() != root || storeOf() != second {
+				t.Errorf("the folder set now again while a recording runs: %v", err)
+			}
+			e.exec(`UPDATE recordings SET state = 'completed', ended_at = 1 WHERE state = 'recording'`)
 			if err := set("moved"); err != nil || storeOf() != second || rootOf() == root {
 				t.Errorf("the folder with the marker of the store: %v, store %s want %s", err, storeOf(), second)
 			}
@@ -400,6 +416,7 @@ func TestRecordingQueriesCarryTheRules(t *testing.T) {
 		"GetRecordingUsage":            "a sum over the account that names no recording (section 9.3)",
 		"ListRecordingUsage":           "sums per account for the administration",
 		"CountStoredRecordings":        "the lock of the folder change (section 6.7), a number",
+		"CountRunningRecordings":       "as CountStoredRecordings",
 		"ListRunningRecordingActivity": "the administration: channel, time, state and account, no title",
 		"ListPlannedRecordingActivity": "as ListRunningRecordingActivity",
 		"ListRecordingProblemActivity": "as ListRunningRecordingActivity",

@@ -1,8 +1,10 @@
 package recording
 
 import (
+	"encoding/base64"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -843,6 +845,10 @@ func TestRecordingsList(t *testing.T) {
 		w := add(3, model.RecordingWaiting, -10*time.Minute, map[string]any{"channel_id": chTwo})
 		tieA := add(4, model.RecordingPlanned, 5*time.Hour, nil)
 		tieB := add(5, model.RecordingPlanned, 5*time.Hour, map[string]any{"channel_id": chTwo})
+		for id, key := range map[*string]string{&tieA: "ZZZZZZZZZZZZZZZZZZZZZZZZZZ", &tieB: "00000000000000000000000000"} {
+			e.exec(`UPDATE recordings SET public_id = ? WHERE public_id = ?`, key, *id)
+			*id = key
+		}
 		r1 := add(6, model.RecordingRunning, -30*time.Minute, nil)
 		r2 := add(7, model.RecordingRunning, -20*time.Minute, map[string]any{"channel_id": chHome})
 		c := add(8, model.RecordingCompleted, -24*time.Hour, nil)
@@ -855,7 +861,9 @@ func TestRecordingsList(t *testing.T) {
 		guestEnded := add(15, model.RecordingCompleted, -time.Hour, map[string]any{"account_id": 2, "profile_id": pGuest})
 
 		for view, want := range map[string][]string{
-			model.RecordingsUpcoming: {w, p1, p2, tieA, tieB},
+			// A tie of the window is broken by the public id, never by the row (section 13): tieB
+			// has the lower public id and comes first, on the edge of a page.
+			model.RecordingsUpcoming: {w, p1, p2, tieB, tieA},
 			model.RecordingsRunning:  {r1, r2},
 			model.RecordingsLibrary:  {c, i, f, x},
 		} {
@@ -874,6 +882,14 @@ func TestRecordingsList(t *testing.T) {
 				}
 				for _, r := range page.Items {
 					paged = append(paged, r.ID)
+				}
+				// The cursor names the sort key and the public id of the last entry, no row number.
+				if page.NextCursor != "" {
+					raw, err := base64.RawURLEncoding.DecodeString(page.NextCursor)
+					parts := strings.Split(string(raw), ":")
+					if err != nil || len(parts) != 3 || parts[0] != view || parts[2] != page.Items[len(page.Items)-1].ID {
+						t.Errorf("%s: cursor %q (%v), want view, key and the public id of the last entry", view, raw, err)
+					}
 				}
 				if cursor = page.NextCursor; cursor == "" {
 					break

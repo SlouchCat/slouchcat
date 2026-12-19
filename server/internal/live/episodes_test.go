@@ -98,14 +98,20 @@ func TestChannelProgrammesWithEpisodes(t *testing.T) {
 		t.Fatal(err)
 	}
 	from, until := start.Add(-time.Hour), start.Add(6*time.Hour)
+	// The programme channel the programmes were found in comes with them (concept 32 section 7.4).
+	var source int64
+	if err := e.db.Read.QueryRow(`SELECT epg_source_id FROM live_channels WHERE id = ?`, id).Scan(&source); err != nil {
+		t.Fatal(err)
+	}
 	got, err := e.s.ChannelProgrammes(ctx, id, from, until)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []ChannelProgramme{
 		{Start: start.UTC(), End: start.Add(time.Hour).UTC(), Title: "Die Reporter", Subtitle: "Spur im Schnee", Description: "Eine Folge.",
-			Season: 2, Episode: 5, EpisodeID: "EP01234567.0012", SeriesID: "EP01234567", Categories: []string{"Dokumentation", "Serie"}, Year: 2024},
-		{Start: start.Add(time.Hour).UTC(), End: start.Add(90 * time.Minute).UTC(), Title: "Nachrichten"},
+			Season: 2, Episode: 5, EpisodeID: "EP01234567.0012", SeriesID: "EP01234567", Categories: []string{"Dokumentation", "Serie"}, Year: 2024,
+			EPGSourceID: source, EPGChannelID: "eins.de"},
+		{Start: start.Add(time.Hour).UTC(), End: start.Add(90 * time.Minute).UTC(), Title: "Nachrichten", EPGSourceID: source, EPGChannelID: "eins.de"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("programmes of «Eins»\n%+v\nwant\n%+v", got, want)
@@ -126,10 +132,6 @@ func TestChannelProgrammesWithEpisodes(t *testing.T) {
 
 	// Mapped by hand to zwei.de: nothing stored there yet, so nothing comes back; the next load stores the
 	// programmes of zwei.de, and they come back.
-	var source int64
-	if err := e.db.Read.QueryRow(`SELECT epg_source_id FROM live_channels WHERE id = ?`, id).Scan(&source); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := e.s.SetChannelEpg(ctx, id, model.LiveEpgMapping{EpgSourceID: source, EpgChannelID: "zwei.de"}); err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +146,7 @@ func TestChannelProgrammesWithEpisodes(t *testing.T) {
 		t.Fatal(err)
 	}
 	want = []ChannelProgramme{{Start: start.UTC(), End: start.Add(2 * time.Hour).UTC(), Title: "Fussball", Season: 2, Episode: 5,
-		SeriesID: "SP07654321"}}
+		SeriesID: "SP07654321", EPGSourceID: source, EPGChannelID: "zwei.de"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("programmes of «Eins» mapped to zwei.de\n%+v\nwant\n%+v", got, want)
 	}

@@ -157,6 +157,7 @@ type fakeRun struct {
 	stops   int
 	once    sync.Once
 	done    chan struct{}
+	onStop  func() // runs in Stop before the run ends
 }
 
 func (r *fakeRun) Write() {
@@ -168,7 +169,11 @@ func (r *fakeRun) Write() {
 func (r *fakeRun) Stop() {
 	r.mu.Lock()
 	r.stops++
+	hook := r.onStop
 	r.mu.Unlock()
+	if hook != nil {
+		hook()
+	}
 	r.once.Do(func() { close(r.done) })
 }
 

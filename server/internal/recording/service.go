@@ -295,11 +295,21 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.RecordingSettings
 	if in.QuotaDefaultGb != nil {
 		values[settingQuotaDefault] = strconv.Itoa(*in.QuotaDefaultGb)
 	}
-	var mark func() error // creates the marker of an empty folder, before the commit
+	var mark func() error                    // creates the marker of an empty folder, before the commit
+	var hold func(*recordingq.Queries) error // the conditions of section 6.7, checked again in the transaction
 	if in.Folder != nil {
+		change := folder != st.folder
+		if change {
+			if err := s.holdFolder(ctx, recordingq.New(s.db.Read), false); err != nil {
+				return model.RecordingSettings{}, err
+			}
+		}
 		storeID, env, rep, empty, err := s.takeFolder(ctx, folder, st.store)
 		if err != nil {
 			return model.RecordingSettings{}, err
+		}
+		if change || empty {
+			hold = func(q *recordingq.Queries) error { return s.holdFolder(ctx, q, empty) }
 		}
 		raw, err := json.Marshal(storedRoot{Root: folder.Root, Rel: folder.Rel})
 		if err != nil {
@@ -310,7 +320,7 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.RecordingSettings
 			mark = func() error { return s.createMarker(folder, env, rep, storeID) }
 		}
 	}
-	if err := s.storeSettings(ctx, values, mark); err != nil {
+	if err := s.storeSettings(ctx, values, hold, mark); err != nil {
 		return model.RecordingSettings{}, err
 	}
 	if in.Folder != nil {
@@ -346,12 +356,8 @@ func (s *Service) takeFolder(ctx context.Context, folder recstore.Folder, curren
 	// with the marker of that store is taken. An empty folder, also the path set now (a mount that
 	// is missing leaves an empty folder behind), is refused and gets no marker: its new store would
 	// make every recording unreachable.
-	stored, err := recordingq.New(s.db.Read).CountStoredRecordings(ctx, flag(s.sandbox))
-	if err != nil {
-		return "", env, rep, false, fmt.Errorf("recording: stored recordings: %w", err)
-	}
-	if stored > 0 {
-		return "", env, rep, false, &model.RecordingFolderError{Failed: []string{string(recstore.CheckEmptyOrMarked)}}
+	if err := s.holdFolder(ctx, recordingq.New(s.db.Read), true); err != nil {
+		return "", env, rep, false, err
 	}
 	id, err := recstore.NewKey()
 	if err != nil {
@@ -387,9 +393,35 @@ func (s *Service) rootByID(id string) (model.BrowseRoot, bool) {
 	return model.BrowseRoot{}, false
 }
 
-// storeSettings writes values in one transaction. mark, when set, runs after the writes and before
-// the commit; its error rolls the writes back.
-func (s *Service) storeSettings(ctx context.Context, values map[string]string, mark func() error) error {
+// holdFolder is the lock of section 6.7: while a recording of the running mode runs, the folder does
+// not change (model.ErrRecordingActive); with empty (a new store) neither while recordings of the
+// running mode were written into a store (*model.RecordingFolderError, empty_or_marked).
+func (s *Service) holdFolder(ctx context.Context, q *recordingq.Queries, empty bool) error {
+	running, err := q.CountRunningRecordings(ctx, flag(s.sandbox))
+	if err != nil {
+		return fmt.Errorf("recording: running recordings: %w", err)
+	}
+	if running > 0 {
+		return model.ErrRecordingActive
+	}
+	if !empty {
+		return nil
+	}
+	stored, err := q.CountStoredRecordings(ctx, flag(s.sandbox))
+	if err != nil {
+		return fmt.Errorf("recording: stored recordings: %w", err)
+	}
+	if stored > 0 {
+		return &model.RecordingFolderError{Failed: []string{string(recstore.CheckEmptyOrMarked)}}
+	}
+	return nil
+}
+
+// storeSettings writes values in one transaction. hold, when set, checks the recordings again in
+// the transaction (section 6.7: a recording may have begun since the check before it), before any
+// write; mark, when set, runs after the writes and before the commit. An error of either rolls the
+// writes back.
+func (s *Service) storeSettings(ctx context.Context, values map[string]string, hold func(*recordingq.Queries) error, mark func() error) error {
 	if len(values) == 0 {
 		return nil
 	}
@@ -398,6 +430,12 @@ func (s *Service) storeSettings(ctx context.Context, values map[string]string, m
 		return fmt.Errorf("recording: begin: %w", err)
 	}
 	q := recordingq.New(tx)
+	if hold != nil {
+		if err := hold(q); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+	}
 	now := s.now().UnixMilli()
 	for k, v := range values {
 		if err := q.SetRecordingSetting(ctx, recordingq.SetRecordingSettingParams{Key: k, Value: v, Now: now}); err != nil {

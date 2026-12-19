@@ -139,8 +139,9 @@ ORDER BY start_ms DESC LIMIT 1;
 -- name: ListLiveChannelEpisodes :many
 -- The programmes of one channel that overlap the window, with their episode data, through the
 -- programme channel the channel is mapped to now (concept 32 sections 7.4 and 7.7, for the
--- recordings), by start.
-SELECT p.start_ms, p.stop_ms, p.title, p.subtitle, p.description,
+-- recordings), by start, with the programme channel they were found in (a recording keeps it as the
+-- fallback of section 7.4).
+SELECT p.source_id, p.epg_channel_id, p.start_ms, p.stop_ms, p.title, p.subtitle, p.description,
        p.season, p.episode, p.episode_id, p.series_id, p.categories, p.year
 FROM live_channels AS c
 JOIN live_programmes AS p ON p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
