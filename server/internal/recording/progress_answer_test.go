@@ -14,18 +14,18 @@ func TestPlaybackProgressInAnswers(t *testing.T) {
 	s := login(pPrimary, 1)
 	sid := e.mustStart(s, id).SessionID
 	e.advance(10 * time.Second)
-	if err := e.report(s, sid, 1, 11_500, 10_000); err != nil {
+	if err := e.report(s, sid, 1, 12_000, 10_000); err != nil {
 		t.Fatal(err)
 	}
 	rec, err := e.svc.Recording(e.ctx, nil, s, id)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := rec.Progress; p == nil || p.PositionMs != 11_500 || p.DurationMs != 12_000 || !p.Watched {
+	if p := rec.Progress; p == nil || p.PositionMs != 12_000 || p.DurationMs != 13_000 || !p.Watched {
 		t.Fatalf("getLiveRecording: %+v", p)
 	}
 	list, err := e.svc.ListRecordings(e.ctx, nil, s, "library", "", "", 10)
-	if err != nil || len(list.Items) != 1 || list.Items[0].Progress == nil || list.Items[0].Progress.PositionMs != 11_500 {
+	if err != nil || len(list.Items) != 1 || list.Items[0].Progress == nil || list.Items[0].Progress.PositionMs != 12_000 {
 		t.Fatalf("list: %+v, %v", list.Items, err)
 	}
 	other, err := e.svc.Recording(e.ctx, nil, login(pSecond, 2), id)

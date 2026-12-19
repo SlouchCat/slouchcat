@@ -130,17 +130,28 @@ func parseIndex(raw []byte) (entries []IndexEntry, headerOK bool) {
 		binary.BigEndian.Uint16(raw[8:]) != entrySize {
 		return nil, false
 	}
-	for i := headerSize; i+entrySize <= len(raw); i += entrySize {
+	return parseEntries(raw[headerSize:], nil), true
+}
+
+// parseEntries reads whole entries with the checks of parseIndex; prev, when set, is the entry
+// before the first one (an index read on from where an earlier read stopped).
+func parseEntries(raw []byte, prev *IndexEntry) []IndexEntry {
+	var entries []IndexEntry
+	for i := 0; i+entrySize <= len(raw); i += entrySize {
 		e, ok := decodeEntry(raw[i : i+entrySize])
 		if !ok {
 			break
 		}
-		if n := len(entries); n > 0 && (e.Offset < entries[n-1].Offset+PacketSize || e.Time < entries[n-1].Time) {
+		before := prev
+		if n := len(entries); n > 0 {
+			before = &entries[n-1]
+		}
+		if before != nil && (e.Offset < before.Offset+PacketSize || e.Time < before.Time) {
 			break
 		}
 		entries = append(entries, e)
 	}
-	return entries, true
+	return entries
 }
 
 // checkTail drops entries from the back until the last one points into the file of size bytes at
@@ -165,7 +176,15 @@ func checkTail(f *os.File, size int64, entries []IndexEntry) ([]IndexEntry, erro
 
 // readIndex reads at most indexMax bytes of an open index.
 func readIndex(f *os.File) ([]byte, error) {
-	raw, err := io.ReadAll(io.LimitReader(io.NewSectionReader(f, 0, indexMax), indexMax))
+	return readIndexFrom(f, 0)
+}
+
+// readIndexFrom reads an open index from off on, up to indexMax bytes of the whole index.
+func readIndexFrom(f *os.File, off int64) ([]byte, error) {
+	if off >= indexMax {
+		return nil, nil
+	}
+	raw, err := io.ReadAll(io.NewSectionReader(f, off, indexMax-off))
 	if err != nil {
 		return nil, fmt.Errorf("recording store: read the index: %w", err)
 	}

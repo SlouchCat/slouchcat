@@ -62,6 +62,59 @@ func (r *Reader) Index(key string) ([]IndexEntry, int64, error) {
 	return readRecording(r.root, key)
 }
 
+// IndexAfter reads the index of the recording with key on from where an earlier read stopped
+// (H-8 of the review of package 5b): the entries after the first n, which the caller holds (last
+// is the last of them; with n 0 the header is read and checked, last is not used), with the checks
+// of Index. size is the bytes of the file up to its last whole packet, read the bytes of the index
+// this call read. An entry the tail check drops is read again by the next call.
+func (r *Reader) IndexAfter(key string, n int, last IndexEntry) (entries []IndexEntry, size int64, read int, err error) {
+	if !ValidKey(key) {
+		return nil, 0, 0, ErrBadKey
+	}
+	dir, err := paths.OpenDirIn(r.root, key)
+	if err != nil {
+		return nil, 0, 0, fmt.Errorf("recording store: recording folder: %w", err)
+	}
+	defer dir.Close()
+	file, err := openRegular(dir, FileName)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	defer file.Close()
+	fi, err := file.Stat()
+	if err != nil {
+		return nil, 0, 0, fmt.Errorf("recording store: %w", err)
+	}
+	size = fi.Size() - fi.Size()%PacketSize
+	index, err := openRegular(dir, IndexName)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, size, 0, nil
+	}
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	defer index.Close()
+	if n <= 0 {
+		raw, err := readIndex(index)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		entries, _ = parseIndex(raw)
+		read = len(raw)
+	} else {
+		raw, err := readIndexFrom(index, int64(headerSize+n*entrySize))
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		entries, read = parseEntries(raw, &last), len(raw)
+	}
+	entries, err = checkTail(file, size, entries)
+	if err != nil {
+		return nil, 0, 0, err
+	}
+	return entries, size, read, nil
+}
+
 // Section opens n bytes of the file of the recording with key from off on. The bytes must lie in
 // the file (a section that reaches beyond its end is fs.ErrNotExist): the caller names only bytes
 // its index named. The file is the regular file the lstat saw, opened without following a symlink.

@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live"
@@ -83,27 +84,100 @@ type piece struct {
 	seam       bool // a seam lies before it: EXT-X-DISCONTINUITY
 }
 
-// pieces cuts the index into segments (K32-T-46): a segment begins at an entry point and ends at the
-// first later entry point that lies segmentSpan or more after it, or that carries a seam (the
-// boundary at every seam is forced). Only closed segments count: the bytes after the last entry
-// point are named by no entry that ends them, so the server never delivers them (it delivers only
-// bytes the index names). The cut depends only on earlier entries, so the numbers of the segments
-// never change while the index grows.
+// pieces cuts the entries of a recording that may still grow into segments (cutter.add without
+// the end).
 func pieces(entries []recstore.IndexEntry) []piece {
-	var out []piece
-	if len(entries) == 0 {
-		return nil
+	var c cutter
+	return c.add(entries, false)
+}
+
+// cutter cuts the index into segments (K32-T-46), entry by entry as the index grows. A segment
+// begins at an entry point and ends at the first later entry point that lies segmentSpan or more
+// after it, or that carries a seam (the boundary at every seam is forced); an entry point that would
+// make it longer than targetDuration closes it at the entry point before, when there is one (W-6:
+// only a single gap above targetDuration makes a longer segment, assumption 19.3). A segment that
+// would end at an entry point right before a seam of the same time takes the seam's entry point as
+// its end (H-4: no segment of no length; never across a seam), so a segment closes only once the
+// entry after its end is known, or the recording ended. Each cut depends only on the entries up to
+// one after it, so the numbers of the segments never change while the index grows: a growing
+// recording gives the segments the whole index gives. While the recording runs the bytes after
+// the last closed segment are not delivered; finish adds them once it ended (W-1).
+type cutter struct {
+	first recstore.IndexEntry   // the first entry of the recording (the estimate of the tail)
+	seen  bool                  // first is set
+	open  []recstore.IndexEntry // the entries from the start of the open segment on
+}
+
+// add takes the next entries of the index and returns the segments they close; final: the recording
+// has ended and no entry follows.
+func (c *cutter) add(entries []recstore.IndexEntry, final bool) []piece {
+	if len(entries) > 0 && !c.seen {
+		c.first, c.seen = entries[0], true
 	}
-	first := 0
-	for i := 1; i < len(entries); i++ {
-		e, s := entries[i], entries[first]
-		if !e.Seam && e.Time-s.Time < segmentSpan {
-			continue
+	c.open = append(c.open, entries...)
+	var out []piece
+	for len(c.open) >= 2 {
+		k := closeAt(c.open)
+		if k < 0 {
+			break
 		}
-		out = append(out, piece{start: s.Offset, end: e.Offset, at: s.Time, dur: max(e.Time-s.Time, 0), seam: s.Seam})
-		first = i
+		if !c.open[k].Seam {
+			switch {
+			case k+1 < len(c.open):
+				if next := c.open[k+1]; next.Seam && next.Time == c.open[k].Time {
+					k++
+				}
+			case !final:
+				return out
+			}
+		}
+		out = append(out, cut(c.open[0], c.open[k].Offset, c.open[k].Time))
+		c.open = append([]recstore.IndexEntry(nil), c.open[k:]...)
 	}
 	return out
+}
+
+// closeAt returns the entry that ends the segment beginning at open[0], or -1 while none does.
+func closeAt(open []recstore.IndexEntry) int {
+	start := open[0].Time
+	for i := 1; i < len(open); i++ {
+		e := open[i]
+		switch {
+		case e.Seam:
+			return i
+		case e.Time-start > targetDuration*time.Second && i > 1:
+			return i - 1
+		case e.Time-start >= segmentSpan:
+			return i
+		}
+	}
+	return -1
+}
+
+// cut is the segment from the entry s to the byte end at the recording time end: at least a
+// millisecond long (H-4).
+func cut(s recstore.IndexEntry, end int64, at time.Duration) piece {
+	return piece{start: s.Offset, end: end, at: s.Time, dur: max(at-s.Time, time.Millisecond), seam: s.Seam}
+}
+
+// finish returns the last segments of an ended recording (W-1): from the start of the open segment
+// to the end of the data, size bytes in whole packets. Its time ends at the duration of the row when
+// that lies after the last entry, else at the estimate of the bytes after the last entry point
+// (tailTime). A tail longer than targetDuration is split at its last entry point.
+func (c *cutter) finish(size int64, duration time.Duration) []piece {
+	if len(c.open) == 0 || size <= c.open[0].Offset {
+		return nil
+	}
+	s, last := c.open[0], c.open[len(c.open)-1]
+	end := last.Time + tailTime([]recstore.IndexEntry{c.first, last}, size)
+	if duration > last.Time {
+		end = duration
+	}
+	c.open = nil
+	if end-s.Time > targetDuration*time.Second && last.Offset > s.Offset {
+		return []piece{cut(s, last.Offset, last.Time), cut(last, size, end)}
+	}
+	return []piece{cut(s, size, end)}
 }
 
 // playSession is one playback of a recording (in memory).
@@ -113,13 +187,20 @@ type playSession struct {
 	publicID                string
 	key                     string // the folder key of the account
 	storeID                 string
-	last                    time.Time // the last request (idle)
-	reported                time.Time // the last report, or the start (K32-S-22)
-	credited                time.Time // the last accepted report, or the start (the bound of the played time)
-	seq                     int64     // the sequence number of the last accepted report
-	begun                   uint64    // the order of the start among all playbacks (playSeq)
-	pieces                  []piece   // the segments known so far
-	ended                   bool      // the recording has its end state: the playlist has its end
+	last                    time.Time     // the last request (idle)
+	reported                time.Time     // the last report, or the start (K32-S-22)
+	credited                time.Time     // the last accepted report, or the start (the bound of the played time)
+	seq                     int64         // the sequence number of the last accepted report
+	begun                   uint64        // the order of the start among all playbacks (playSeq)
+	pieces                  []piece       // the segments known so far
+	ended                   bool          // the recording has its end state: the playlist has its end
+	duration                time.Duration // the duration of the row (the end of the last segment)
+	complete                bool          // ended and its last segment is known: the index is not read again
+	// readMu serializes readPieces; cut, read and tail are guarded by it.
+	readMu sync.Mutex
+	cut    cutter
+	read   int                 // the entries of the index read so far
+	tail   recstore.IndexEntry // the last of them
 }
 
 // available is the recording time the known segments cover.
@@ -193,7 +274,8 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 		return model.RecordingPlayback{}, model.ErrRecordingNotPlayable
 	}
 	ps := &playSession{login: session.ID, account: sc.account, profile: sc.profile, recording: row.ID, publicID: row.PublicID,
-		key: key, storeID: row.StoreID.String, last: now, reported: now, credited: now, ended: finalState(row.State)}
+		key: key, storeID: row.StoreID.String, last: now, reported: now, credited: now, ended: finalState(row.State),
+		duration: time.Duration(row.DurationMs) * time.Millisecond}
 	if err := s.readPieces(ctx, ps); err != nil {
 		return model.RecordingPlayback{}, err
 	}
@@ -279,25 +361,41 @@ func (s *Service) watchLimit(ctx context.Context, session model.Session, now tim
 	return nil
 }
 
-// readPieces reads the index of the recording of ps and keeps its segments; the known segments
-// never change, new ones are appended. A folder that cannot be read is not playable now; nothing is
-// logged with a path.
+// readPieces reads the index of the recording of ps on from where the last read stopped (H-8) and
+// appends the segments it closes; the known segments never change. Once the recording ended its last
+// segments follow (W-1) and the index is not read again. A folder that cannot be read is not playable
+// now; nothing is logged with a path.
 func (s *Service) readPieces(ctx context.Context, ps *playSession) error {
+	ps.readMu.Lock()
+	defer ps.readMu.Unlock()
+	s.plmu.Lock()
+	complete, ended, duration := ps.complete, ps.ended, ps.duration
+	s.plmu.Unlock()
+	if complete {
+		return nil
+	}
 	rd, err := s.openReader(ctx, ps)
 	if err != nil {
 		return err
 	}
 	defer rd.Close()
-	entries, _, err := rd.Index(ps.publicID)
+	entries, size, read, err := rd.IndexAfter(ps.publicID, ps.read, ps.tail)
 	if err != nil {
 		s.log.WarnContext(ctx, "recording index not read for the playback", "recording", ps.recording, "err", errClass(err))
 		return model.ErrRecordingNotPlayable
 	}
-	all := pieces(entries)
-	s.plmu.Lock()
-	if len(all) > len(ps.pieces) {
-		ps.pieces = append(ps.pieces[:len(ps.pieces):len(ps.pieces)], all[len(ps.pieces):]...)
+	s.indexReads.Add(1)
+	s.indexBytes.Add(int64(read))
+	if len(entries) > 0 {
+		ps.read, ps.tail = ps.read+len(entries), entries[len(entries)-1]
 	}
+	add := ps.cut.add(entries, ended)
+	if ended {
+		add = append(add, ps.cut.finish(size, duration)...)
+	}
+	s.plmu.Lock()
+	ps.pieces = append(ps.pieces, add...)
+	ps.complete = ended
 	s.plmu.Unlock()
 	return nil
 }
@@ -482,6 +580,7 @@ func (s *Service) session(ctx context.Context, r *http.Request, session model.Se
 	s.plmu.Lock()
 	ps.last = now
 	ps.ended = finalState(row.State)
+	ps.duration = time.Duration(row.DurationMs) * time.Millisecond
 	s.plmu.Unlock()
 	return ps, row, nil
 }

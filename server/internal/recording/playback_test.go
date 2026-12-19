@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -198,11 +199,11 @@ func TestPlaybackPlaylistAndSegments(t *testing.T) {
 	id, dir := e.recorded(1, model.RecordingCompleted, 12, 6)
 	s := login(pPrimary, 1)
 	out := e.mustStart(s, id)
-	if out.Form != model.RecordingFormOriginal || out.Growing || out.AvailableMs != 10_000 || len(out.SessionID) != 32 {
+	if out.Form != model.RecordingFormOriginal || out.Growing || out.AvailableMs != 12_000 || len(out.SessionID) != 32 {
 		t.Fatalf("start: %+v", out)
 	}
 	want := "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:10\n#EXT-X-PLAYLIST-TYPE:EVENT\n#EXT-X-MEDIA-SEQUENCE:0\n" +
-		"#EXT-X-START:TIME-OFFSET=0\n#EXTINF:4.000,\nseg/0\n#EXTINF:2.000,\nseg/1\n#EXT-X-DISCONTINUITY\n#EXTINF:4.000,\nseg/2\n#EXT-X-ENDLIST\n"
+		"#EXT-X-START:TIME-OFFSET=0\n#EXTINF:4.000,\nseg/0\n#EXTINF:2.000,\nseg/1\n#EXT-X-DISCONTINUITY\n#EXTINF:4.000,\nseg/2\n#EXTINF:2.000,\nseg/3\n#EXT-X-ENDLIST\n"
 	if got := e.playlist(s, out.SessionID); got != want {
 		t.Fatalf("playlist:\n%s\nwant:\n%s", got, want)
 	}
@@ -211,13 +212,13 @@ func TestPlaybackPlaylistAndSegments(t *testing.T) {
 		t.Fatal(err)
 	}
 	pkt := int64(recstore.PacketSize * 10)
-	for n, r := range [][2]int64{{0, 4}, {4, 6}, {6, 10}} {
+	for n, r := range [][2]int64{{0, 4}, {4, 6}, {6, 10}, {10, 12}} {
 		code, body, err := e.get(s, out.SessionID, int64(n))
 		if err != nil || code != http.StatusOK || !bytes.Equal(body, file[r[0]*pkt:r[1]*pkt]) {
 			t.Errorf("segment %d: %d, %d bytes, %v", n, code, len(body), err)
 		}
 	}
-	if _, _, err := e.get(s, out.SessionID, 3); !errors.Is(err, model.ErrNotFound) {
+	if _, _, err := e.get(s, out.SessionID, 4); !errors.Is(err, model.ErrNotFound) {
 		t.Errorf("segment beyond the index: %v", err)
 	}
 }
@@ -313,11 +314,21 @@ func TestPlaybackProbeAndForm(t *testing.T) {
 	e.mu.Lock()
 	probed := e.probed
 	e.mu.Unlock()
-	if !bytes.Equal(probed, file[:4*recstore.PacketSize*10]) {
-		t.Errorf("probed %d bytes, want the bytes of the closed segments", len(probed))
+	if !bytes.Equal(probed, file[:8*recstore.PacketSize*10]) {
+		t.Errorf("probed %d bytes, want the bytes of the segments up to the end of the data", len(probed))
 	}
 	if got := e.text(`SELECT json_extract(probe, '$.format.name') FROM recordings WHERE public_id = ?`, id); got != "mpegts" {
 		t.Errorf("stored probe: %q", got)
+	}
+	// A running recording is probed only from the bytes of its closed segments.
+	running, runDir := e.recorded(2, model.RecordingRunning, 8)
+	e.mustStart(s, running)
+	runFile, _ := os.ReadFile(filepath.Join(runDir, recstore.FileName))
+	e.mu.Lock()
+	probed = e.probed
+	e.mu.Unlock()
+	if !bytes.Equal(probed, runFile[:4*recstore.PacketSize*10]) {
+		t.Errorf("probed %d bytes of a running recording, want the bytes of the closed segments", len(probed))
 	}
 	_, err := e.start(s, id, nil)
 	if !errors.Is(err, ErrConversionPending) || !errors.Is(err, model.ErrNotImplemented) {
@@ -553,7 +564,7 @@ func TestPlaybackPlayedTime(t *testing.T) {
 	if err := e.report(login(pPrimary, 2), second, 1, 10_000, 10_000); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.report(login(pSecond, 3), other, 1, 11_000, 10_000); err != nil {
+	if err := e.report(login(pSecond, 3), other, 1, 12_000, 10_000); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := e.played(pPrimary), int64(24_000); got != want {
@@ -844,5 +855,161 @@ func TestPlaybackProbeOncePerRecording(t *testing.T) {
 	}
 	if n := later.Load(); n != 1 {
 		t.Errorf("%d probes besides the first of a, want 1 (b)", n)
+	}
+}
+
+// segments reads the segments of a playlist: their durations in ms.
+func segments(t *testing.T, list string) []int64 {
+	t.Helper()
+	var out []int64
+	for _, line := range strings.Split(list, "\n") {
+		if v, ok := strings.CutPrefix(line, "#EXTINF:"); ok {
+			f, err := strconv.ParseFloat(strings.TrimSuffix(v, ","), 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, int64(f*1000+0.5))
+		}
+	}
+	return out
+}
+
+// W-1: an ended recording plays to the end of its data, in whole packets: its last segment ends
+// where the data ends, the segments add up to the duration of the row, and a packet begun at the
+// end is not delivered. A recording that ends while it plays gets exactly its last segments, the
+// ones before stay as they were.
+func TestPlaybackEndsWithTheData(t *testing.T) {
+	e := newPlayEnv(t)
+	id, dir := e.recorded(1, model.RecordingRunning, 12)
+	s := login(pPrimary, 1)
+	out := e.mustStart(s, id)
+	if !out.Growing || out.AvailableMs != 8000 {
+		t.Fatalf("running: %+v", out)
+	}
+	before := e.playlist(s, out.SessionID)
+	f, err := os.OpenFile(filepath.Join(dir, recstore.FileName), os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Write(bytes.Repeat([]byte{0x47}, 100)); err != nil { // a packet begun
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	e.exec(`UPDATE recordings SET state = 'completed', ended_at = 1, duration_ms = 12500 WHERE public_id = ?`, id)
+	after := e.playlist(s, out.SessionID)
+	if !strings.HasPrefix(after, before) || !strings.HasSuffix(after, "#EXT-X-ENDLIST\n") {
+		t.Fatalf("after the end:\n%s\nbefore:\n%s", after, before)
+	}
+	durs := segments(t, after)
+	if len(durs) != len(segments(t, before))+1 {
+		t.Fatalf("segments %v before %v: want exactly one more", durs, segments(t, before))
+	}
+	var sum int64
+	for _, d := range durs {
+		sum += d
+	}
+	if sum != 12_500 {
+		t.Errorf("the segments add up to %d ms, want the duration of the row 12500", sum)
+	}
+	file, _ := os.ReadFile(filepath.Join(dir, recstore.FileName))
+	last := int64(len(durs) - 1)
+	code, body, err := e.get(s, out.SessionID, last)
+	whole := len(file) - len(file)%recstore.PacketSize
+	if err != nil || code != http.StatusOK || !bytes.Equal(body, file[8*recstore.PacketSize*10:whole]) {
+		t.Errorf("the last segment: %d, %d bytes, %v; want the bytes up to the last whole packet", code, len(body), err)
+	}
+	// Without a duration in the row the time is estimated from the bytes (tailTime): 13 entry points
+	// one second apart and the data of one more second give 13 s.
+	other, _ := e.recorded(2, model.RecordingCompleted, 13)
+	if got := e.mustStart(s, other).AvailableMs; got != 13_000 {
+		t.Errorf("estimated: %d ms, want 13000", got)
+	}
+}
+
+// W-6, H-4: no segment longer than the target duration when an entry point before allows a cut, no
+// segment of no length; a growing index gives the same segments as the whole index read at once.
+func TestPiecesTargetAndSeams(t *testing.T) {
+	t.Parallel()
+	ms := func(v int) time.Duration { return time.Duration(v) * time.Millisecond }
+	var entries []recstore.IndexEntry
+	// 0, 3 s, 12 s: the cut comes at 3 s; then gaps of 3 s and 9 s; at 28 s an entry point that
+	// closes a segment and right after it a seam of the same time; a single gap of 14 s.
+	times := []int{0, 3000, 12000, 15000, 24000, 28000, 28000, 31000, 32000, 46000, 49000}
+	for i, at := range times {
+		entries = append(entries, recstore.IndexEntry{Offset: int64(i) * 1880, Time: ms(at), Seam: i == 6})
+	}
+	var whole cutter
+	all := whole.add(entries, true)
+	all = append(all, whole.finish(int64(len(entries)+1)*1880, 0)...)
+	for i, p := range all {
+		single := i > 0 && p.start == all[i-1].end && p.dur > targetDuration*time.Second
+		if p.dur > targetDuration*time.Second && !(p.start == 8*1880 || single) {
+			t.Errorf("segment %d is %v long: %+v", i, p.dur, p)
+		}
+		if p.dur <= 0 || p.end <= p.start {
+			t.Errorf("segment %d without length: %+v", i, p)
+		}
+		if p.seam != (p.start == 6*1880) {
+			t.Errorf("segment %d: seam %v", i, p.seam)
+		}
+	}
+	var grow cutter
+	var got []piece
+	for i := range entries {
+		got = append(got, grow.add(entries[i:i+1], false)...)
+	}
+	got = append(got, grow.add(nil, true)...)
+	got = append(got, grow.finish(int64(len(entries)+1)*1880, 0)...)
+	if len(got) != len(all) {
+		t.Fatalf("growing: %d segments, at once %d", len(got), len(all))
+	}
+	for i := range all {
+		if got[i] != all[i] {
+			t.Errorf("segment %d growing %+v, at once %+v", i, got[i], all[i])
+		}
+	}
+	// H-4: the seam at 27 s lies at the time of the entry before it: no segment of no length, and
+	// the segment before ends at the seam, never across it.
+	for i, p := range all {
+		if p.end == 6*1880 && (p.start != 4*1880 || p.dur != 4*time.Second) {
+			t.Errorf("segment %d before the seam: %+v, want the one from 24 s, 4 s long", i, p)
+		}
+		if p.start < 6*1880 && p.end > 6*1880 {
+			t.Errorf("segment %d crosses the seam: %+v", i, p)
+		}
+	}
+}
+
+// H-8: a running recording reads its index only from where the last read stopped, an ended one never
+// again once its last segment is known.
+func TestPlaybackReadsTheIndexOnce(t *testing.T) {
+	e := newPlayEnv(t)
+	id, _ := e.recorded(1, model.RecordingRunning, 10)
+	s := login(pPrimary, 1)
+	sid := e.mustStart(s, id).SessionID
+	full := e.svc.indexBytes.Load()
+	if full != 16+10*32 {
+		t.Fatalf("first read: %d bytes, want the whole index", full)
+	}
+	e.playlist(s, sid)
+	if got := e.svc.indexBytes.Load(); got != full {
+		t.Errorf("a playlist without new entries read %d bytes", got-full)
+	}
+	e.append(id, 10, 3)
+	e.playlist(s, sid)
+	if got := e.svc.indexBytes.Load(); got != full+3*32 {
+		t.Errorf("three new entries: %d bytes read, want %d", got-full, 3*32)
+	}
+	e.exec(`UPDATE recordings SET state = 'completed', ended_at = 1 WHERE public_id = ?`, id)
+	e.playlist(s, sid)
+	reads := e.svc.indexReads.Load()
+	for range 3 {
+		e.playlist(s, sid)
+	}
+	if _, _, err := e.get(s, sid, 0); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.svc.indexReads.Load(); got != reads {
+		t.Errorf("%d reads of the index of an ended recording after its end", got-reads)
 	}
 }

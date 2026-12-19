@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/auth"
@@ -159,6 +160,9 @@ type Service struct {
 	probeSlots  chan struct{}
 	creditHook  func() error
 	probeWaits  func() // tests: a start waits for the probe another start of the recording runs
+	// indexReads and indexBytes count the reads of indexes for the playback and their bytes (H-8).
+	indexReads atomic.Int64
+	indexBytes atomic.Int64
 }
 
 // Option configures a Service.
