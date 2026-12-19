@@ -185,10 +185,18 @@ func (s *Service) Stop() {
 		}()
 		ok = wait(ended)
 	}
+	if ok {
+		// A pass of the delete list under way, within the same deadline (H-4).
+		ended := make(chan struct{})
+		go func() {
+			s.sweeps.Wait()
+			close(ended)
+		}()
+		ok = wait(ended)
+	}
 	if !ok {
 		s.log.Warn("recording planner: the stop did not end in time")
 	}
-	s.waitSweeps(shutdownWait)
 }
 
 // lockBegin takes s.begin; unlockBegin gives it back.
