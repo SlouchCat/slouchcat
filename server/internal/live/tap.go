@@ -339,7 +339,9 @@ func (rc *reception) tap(onPark func(problem), mayTry func() bool, onRecover fun
 // untap removes a tap. Without a viewer and another tap the existing rule holds (7.2), counted
 // from when the last viewer left: kept or held it runs on, else it lingers for what is left of
 // its linger; a reception that never had a viewer ends at once, so it takes no place among the
-// warm channels (concept 32 section 5.1). One that holds on for a disturbed source ends.
+// warm channels (concept 32 section 5.1). Never had a viewer is watched, not idleSince: a
+// neighbour hold, keeping warm and the input of a conversion set idleSince as well, and none of
+// them is a viewer of the channel. One that holds on for a disturbed source ends.
 func (rc *reception) untap() {
 	rc.mu.Lock()
 	rc.taps--
@@ -355,7 +357,7 @@ func (rc *reception) untap() {
 		}
 		rest := rc.linger - time.Since(rc.idleSince)
 		switch {
-		case rc.idleSince.IsZero() || rest <= 0:
+		case !rc.watched || rc.idleSince.IsZero() || rest <= 0:
 			rc.stopLocked(endIdle)
 		case rc.rejoin == nil:
 			rc.rejoin = time.AfterFunc(rest, func() {

@@ -557,3 +557,78 @@ func TestTapHoldsTheReception(t *testing.T) {
 		}
 	})
 }
+
+// TestTapNeverWatchedEndsWithItsTap is concept 32 section 5.1 (A-28): a reception that never had a
+// viewer ends with its last tap at once, also when a viewer of another channel held it as a
+// neighbour or it was kept warm for a while meanwhile. Neither is a viewer of the channel, so no
+// linger is left to run. Held or kept at the end of the tap it runs on, by the existing rule.
+func TestTapNeverWatchedEndsWithItsTap(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := func() (*reception, chan problem) {
+			src := newPipeSource()
+			ended := make(chan problem, 1)
+			rc := newReception(src.open, discardLog(), noScrub, func(p problem) { ended <- p })
+			rc.linger = 60 * time.Second
+			rc.start()
+			go feedUntilClosed(t.Context(), <-src.conns)
+			return rc, ended
+		}
+		gone := func(ended chan problem) bool {
+			synctest.Wait()
+			select {
+			case <-ended:
+				return true
+			default:
+				return false
+			}
+		}
+
+		// A neighbour hold that came and went while the tap ran.
+		rc, ended := start()
+		tap := tapOf(t, rc)
+		time.Sleep(time.Minute)
+		if !rc.hold() {
+			t.Fatal("the reception took no hold")
+		}
+		time.Sleep(10 * time.Second)
+		rc.unhold()
+		time.Sleep(5 * time.Second)
+		if gone(ended) {
+			t.Fatal("the reception ended with its hold although a tap holds it")
+		}
+		tap.Close()
+		if !gone(ended) {
+			t.Fatal("a reception that never had a viewer lingers after its tap: a neighbour had held it")
+		}
+
+		// Kept warm for a while.
+		rc, ended = start()
+		tap = tapOf(t, rc)
+		rc.setKept(true)
+		time.Sleep(10 * time.Second)
+		rc.setKept(false)
+		tap.Close()
+		if !gone(ended) {
+			t.Fatal("a reception that never had a viewer lingers after its tap: it had been kept warm")
+		}
+
+		// Still held when the tap ends: it runs on as a neighbour and lingers after the hold.
+		rc, ended = start()
+		tap = tapOf(t, rc)
+		rc.hold()
+		tap.Close()
+		time.Sleep(10 * time.Minute)
+		if gone(ended) {
+			t.Fatal("a held neighbour ended with its tap")
+		}
+		rc.unhold()
+		time.Sleep(59 * time.Second)
+		if gone(ended) {
+			t.Fatal("no linger after the hold")
+		}
+		time.Sleep(time.Second)
+		if !gone(ended) {
+			t.Fatal("the reception ran on after the linger of its hold")
+		}
+	})
+}

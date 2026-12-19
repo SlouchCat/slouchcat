@@ -155,7 +155,7 @@ type reception struct {
 	// holds on instead of ending (holdOn): parked while it waits for its next attempt, wake ends
 	// that wait early, and onPark tells the service the problem (outside the lock). mayTry, if not
 	// nil, is asked before an attempt of the hold (outside the lock); heldErr and heldWait are the
-	// error and the wait of the last hold.
+	// error and the wait of the last hold. watched: a viewer attached at some time (untap).
 	taps     int
 	parked   bool
 	wake     chan struct{}
@@ -163,6 +163,7 @@ type reception struct {
 	mayTry   func() bool
 	heldErr  error
 	heldWait time.Duration
+	watched  bool
 	// heldTry marks the next connection attempt as the one attempt of a hold (attemptCtx); it
 	// belongs to the reception's goroutine.
 	heldTry bool
@@ -303,6 +304,7 @@ func (rc *reception) attach() (*viewer, bool) {
 		return nil, false
 	}
 	rc.viewers++
+	rc.watched = true
 	rc.idleSince = time.Time{}
 	rc.quiet = false // a viewer gets the whole ladder and the normal lines (5.7)
 	// And at once, also of a reception that holds on for a recording (holdOn).
