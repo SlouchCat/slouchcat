@@ -504,8 +504,9 @@ func (s *Service) ServeSegment(w http.ResponseWriter, r *http.Request, session m
 // and credits the played time, bounded by the time since the last accepted report of this playback
 // (or its start) plus 10 %, in one transaction to the quarter hours of the profile, to the sum in
 // the history row of the recording and to the progress. A report whose sequence number is not
-// above the last accepted one counts nothing (repeated or late). Once the daily watch time is used
-// up the playbacks of the profile end and the answer is 403 watch_limit_reached.
+// above the last accepted one counts nothing (repeated or late) and does not renew the duty to
+// report. Every report checks the daily watch time: once it is used up the playbacks of the profile
+// end and the answer is 403 watch_limit_reached.
 func (s *Service) ReportProgress(ctx context.Context, r *http.Request, session model.Session, id string, in model.RecordingProgressReport) error {
 	var verr *model.ValidationError
 	switch in.State {
@@ -531,20 +532,23 @@ func (s *Service) ReportProgress(ctx context.Context, r *http.Request, session m
 	}
 	now := s.now()
 	s.plmu.Lock()
-	ps.reported = now
-	if in.Seq <= ps.seq {
-		s.plmu.Unlock()
-		return nil
+	// Only an accepted report renews the duty to report (S-1): a repeated or late one credits
+	// nothing and keeps the time of the last accepted one, but the daily limit is checked below.
+	accepted := in.Seq > ps.seq
+	var played, duration int64
+	if accepted {
+		elapsed := max(now.Sub(ps.credited).Milliseconds(), 0)
+		played = min(in.PlayedMs, elapsed+elapsed*playedSlack/100)
+		ps.seq, ps.credited, ps.reported = in.Seq, now, now
+		duration = ps.available().Milliseconds()
 	}
-	elapsed := max(now.Sub(ps.credited).Milliseconds(), 0)
-	played := min(in.PlayedMs, elapsed+elapsed*playedSlack/100)
-	ps.seq, ps.credited = in.Seq, now
-	duration := ps.available().Milliseconds()
 	s.plmu.Unlock()
-	position := min(in.PositionMs, duration)
-	watched := finalState(row.State) && playback.Completed(position, duration)
-	if err := s.credit(ctx, session.Profile.ID, row.ID, now, played, position, duration, watched); err != nil {
-		return err
+	if accepted {
+		position := min(in.PositionMs, duration)
+		watched := finalState(row.State) && playback.Completed(position, duration)
+		if err := s.credit(ctx, session.Profile.ID, row.ID, now, played, position, duration, watched); err != nil {
+			return err
+		}
 	}
 	if s.pb == nil {
 		return nil

@@ -669,3 +669,35 @@ func TestPieces(t *testing.T) {
 		t.Errorf("a segment reaches beyond the last entry: %+v", last)
 	}
 }
+
+// S-1: a repeated sequence number renews neither the duty to report nor skips the daily limit; the
+// 403 ends the playback.
+func TestPlaybackRepeatedSeqKeepsNoDuty(t *testing.T) {
+	e := newPlayEnv(t)
+	id, _ := e.recorded(1, model.RecordingCompleted, 12)
+	s := login(pPrimary, 1)
+	s.Profile.Effective.WatchLimitMinutes = 60
+	sid := e.mustStart(s, id).SessionID
+	if err := e.report(s, sid, 1, 1000, 0); err != nil {
+		t.Fatal(err)
+	}
+	e.advance(59 * time.Second)
+	if err := e.report(s, sid, 1, 1000, 0); err != nil {
+		t.Fatal(err)
+	}
+	e.advance(59 * time.Second)
+	if _, _, err := e.get(s, sid, 0); !errors.Is(err, model.ErrProgressRequired) {
+		t.Fatalf("after a repeated report: %v, want progress_required", err)
+	}
+	// The library used up the limit: a repeated report is 403 and ends the playback.
+	e.exec(`INSERT INTO live_watch_time (profile_id, quarter, played_ms) VALUES (?, ?, 900000), (?, ?, 900000), (?, ?, 900000), (?, ?, 900000)`,
+		pPrimary, e.now.UnixMilli()/quarterMs-1, pPrimary, e.now.UnixMilli()/quarterMs-2, pPrimary, e.now.UnixMilli()/quarterMs-3,
+		pPrimary, e.now.UnixMilli()/quarterMs-4)
+	var wl *model.WatchLimitError
+	if err := e.report(s, sid, 1, 1000, 0); !errors.As(err, &wl) {
+		t.Fatalf("a repeated report at the limit: %v, want watch_limit_reached", err)
+	}
+	if _, _, err := e.get(s, sid, 0); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("the playback outlived the 403: %v", err)
+	}
+}
