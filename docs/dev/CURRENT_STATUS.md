@@ -696,6 +696,115 @@ Tests nehmen darum den Weg der Mitschnitt-Tests aus 4a, Quellen als Pipes.
 **Offen für Marco (nicht gebaut):** eine Obergrenze für den entschuldigten Weg bis zum ersten Startpunkt einer
 Sofortaufnahme. Nach dem Wortlaut von K32-T-20 ist er heute unbegrenzt, auch wenn die Quelle tot ist.
 
+### Bau: Paket 4c (Löschen, Abgleich, Verlauf, Meldungen)
+
+Auf dem Zweig `claude/aufnahmen` (ab `433f20ae8`), lokal, **nicht gepusht, nicht in `main`**, nicht auf dev
+eingespielt. Paket 4c baut das Löschen von Aufnahmen, den Abgleich mit dem Ordner, den Verlauf und die
+Meldungen (Konzept 32, Abschnitte 6.6, 6.7, 9.2, 9.4, 15, 16). Commits `081e42c2e`, `fb69dfe00`, `c1b443d52`,
+`92cb6eb3e`, `b6f64c2cf` `1a392f1be` (Frist von `Stop`).
+
+- **Migration 00113** (`server/migrations/00113_recording_deletions_history.sql`):
+  - Löschliste `recording_deletions`: Kennung des Speichers, ganzer Pfad relativ zum Aufnahmeordner, Herkunft.
+  - Verlauf `recording_history`: ohne Titel und ohne Profil. Eine Zeile mit Ausgang bleibt, wenn die Aufnahme
+    geht, und verliert nur den Verweis. Eine Zeile ohne Ausgang geht mit (Trigger).
+  - Posteingang und Zustellungen sind neu gebaut für `recording_failed` und `recording_incomplete`, mit
+    Verweis auf die Aufnahme. Jede bestehende Zeile ist kopiert (`TestMigration00113…`).
+- **Löschen in zwei Schritten** (K32-T-18, `server/internal/recording/delete.go`, `store/remove.go`):
+  - Schritt 1, eine Transaktion: Die Aufnahme ist «wird gelöscht» und sofort unsichtbar, ihr Platz steht auf
+    der Löschliste, der Verlauf bekommt «gelöscht am».
+  - Schritt 2: `recstore.Sweeper` löscht genau `aufnahme.ts`, `index` und den leeren Ordner. Vor jedem
+    Löschen liest er die Marke neu: Kennung aus `recording.store` und laufender Betrieb. Er löscht nie
+    rekursiv und folgt nie einem Symlink (`paths.RemoveFileIn`, `paths.RemoveEmptyDirIn`). Eine Marke wird nie
+    geändert oder gelöscht. Erst danach gehen die Zeile und der Eintrag.
+  - Fremde Dateien im Ordner der Aufnahme bleiben liegen, der Ordner auch.
+  - Einträge der anderen Herkunft und eines anderen Speichers bleiben unberührt.
+  - Die Liste wird abgearbeitet: nach jedem Löschen, wenn der Ordner wieder «ok» wird, täglich. `Stop` wartet
+    auf einen laufenden Durchgang, danach beginnt keiner mehr.
+  - Neue Stellen in `sandboxguard/sites.txt`: `(Sweeper).RemoveRecording` und `removeDir` als `marked` mit
+    `TestSandboxRecordingSweeperKeepsOutOfProduction`, die zwei Helfer in `paths`.
+- **Rechte** (9.2): Löschen dürfen das anlegende Profil und das Hauptprofil. Ein anderes Profil des Kontos
+  bekommt 403 `recording_not_yours`, nach allen Prüfungen der Sichtbarkeit. Was das Profil nicht sieht,
+  bekommt 404. Eine geplante, wartende oder laufende Aufnahme bekommt 409 `recording_active`; sie wird zuerst
+  abgesagt oder beendet. Eine Aufnahme des anderen Betriebs bekommt 409 `sandbox`.
+- **Konto gelöscht** (9.4): In der Transaktion von `auth` kommen die Plätze seiner Aufnahmen und sein Ordner
+  auf die Löschliste. Der Ordner des Kontos geht erst, wenn keine seiner Aufnahmen mehr auf der Liste steht.
+- **Abgleich** (K32-T-19, `maintain.go`):
+  - setzt und löscht «Datei fehlt» und führt die Grösse nach;
+  - zählt unbekannte Einträge (ein fremder Ordner zählt einmal) und löscht nie etwas;
+  - tut nichts bei «nur lesen» und nichts an Zeilen der anderen Herkunft.
+- **Täglicher Job** `recording.maintain`, 2 Minuten nach dem Start, dann alle 24 h:
+  - Löschliste, Prüfung des Ordners, Abgleich;
+  - Verlauf älter als 400 Tage;
+  - abgelaufene Merker «abgesagt» (Rest 4 der Nachprüfung von Paket 3b Teil 2).
+  - Texte in der Jobliste der Verwaltung (de, en).
+- **Verlauf** (K32-T-51): eine Zeile beim Beginn oder beim Scheitern, der Ausgang am Ende. Keine Zeile ohne
+  Aufnahmetätigkeit. Die gespielte Zeit legt das Feld an; gefüllt wird es mit 5b.
+- **Meldungen** (Abschnitt 15, K32-S-08, `server/internal/notify/recordings.go`):
+  - «Fehlgeschlagen» und «Unvollständig» gehen in den Posteingang des anlegenden Profils, wenn es die
+    Aufnahme sehen darf, sonst des Hauptprofils. Dazu kommen die Kanäle des Kontos, die das Ereignis gewählt
+    haben.
+  - Kein Titel im Text, je Aufnahme und Art einmal.
+  - Der Posteingang zeigt den Eintrag nur, solange `visible_recordings` die Aufnahme zeigt.
+  - Probleme des Ordners (`storage_unavailable`, `disk_full`, `write_error`) gehen als `errors` an die
+    Administratoren, je Ursache höchstens einmal in der Stunde.
+  - Keine Meldung für Aufnahmen der anderen Herkunft.
+- **Wartende Aufnahme:** Ein Löschen weckt den Planer. Eine Aufnahme, die auf Platz im Kontingent wartet,
+  beginnt.
+- **Vertrag 1.60.0** (`92cb6eb3e`):
+  - `deleteLiveRecording` (`scoped`, `x-clients: [app, tv]`), `LiveRecording.fileMissing`;
+  - `unknownFiles` und `unknownBytes` in den Einstellungen;
+  - die Arten `recording_failed` und `recording_incomplete` mit `recordingId` und die gleichnamigen Werte von
+    `EventType`.
+  - Die Beschreibung von `recording_active` passt jetzt auf beide Fälle.
+- **Eingefrorener Stand** `testdata/db/aufnahmen-4c.sql` mit `frozenAufnahmen4cCoversTheStage`.
+
+**Tests:**
+- `recording`: `delete_test.go`, `history_test.go`, `store/remove_test.go`, `paths/removein_linux_test.go`.
+  Abgedeckt sind:
+  - genaues Löschen, fremde Datei bleibt, Symlink, Ordner fehlt oder ist nicht «ok»;
+  - falsches Gegenüber: Ordner mit der Marke von produktiv, nichts gelöscht, Marke Byte für Byte gleich;
+  - Rechte, Konto gelöscht, keine automatische Löschung;
+  - Abgleich und «nur lesen», `CountStoredRecordings` mit einer Zeile ohne Datei (6.7);
+  - Verlauf und Aufbewahrung, Meldungsweg.
+- `notify`: `recordings_test.go`.
+- `api`: `TestRecordingDeleteViewers` und der Eintrag in `TestContractCoversEveryOperation`.
+- Ergänzt, nichts geändert:
+  - `TestRecordingQueriesCarryTheRules` mit neun Abfragen ohne Profil;
+  - `newRecordingEnv` stoppt den Aufnahmedienst beim Aufräumen.
+
+**Belege** (im Käfig, nacheinander, auf `b6f64c2cf`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `./internal/recording/...`, `./internal/api/...`, `./internal/store/...`,
+  `./internal/sandboxguard/...`, `./internal/auth/`, `./internal/wishes/`, `./internal/notify/...`,
+  `./internal/paths/`, `./internal/model/` und `./cmd/...` grün.
+- `go test -count=1 -race ./internal/recording/...` grün (223,2 s).
+- `task server:check:fast` grün.
+- `NODE_OPTIONS=--max-old-space-size=4096 task web:check:fast` grün, dazu Vitest für `src/locales`,
+  `jobsFormat` und `notifications` (143 Tests).
+- `go tool golangci-lint run` für `recording`, `api`, `model`, `notify`, `store`, `paths` und `cmd/slouchcat`:
+  «0 issues.».
+- Nachtrag: `Stop` wartet auf die Löschliste in derselben Frist wie auf den Planer (höchstens 6 s insgesamt,
+  H-4). Danach `go test -count=1` und `-race` für `./internal/recording/...` und golangci-lint erneut grün.
+
+**Bekannte Grenzen:**
+
+- **Ereignisse wählen:** Die Ereignisse `recording_failed` und `recording_incomplete` sind ab Werk bei keinem
+  Kanal gewählt. Bestehende Konten bekommen sie nicht nachträglich. In der Web-App sind sie noch nicht
+  wählbar, nur über den Vertrag; das Kästchen kommt mit der Oberfläche. Die Texte der zwei Ereignisse sind
+  schon da (de, en), weil die Typen der Web-App sie verlangen.
+- **Anzeige der Meldungen:**
+  - Der Posteingang der Web-App zeigt einen Eintrag einer Aufnahme ohne Text.
+  - Die Apps zeigen ihn über ihren Rückfall als «Wunsch fehlgeschlagen».
+  - Der Link der Meldung führt auf `/tv`, weil es die Seite der Aufnahmen noch nicht gibt.
+- **Datei ohne Kennung:** `paths.RemoveFileIn` prüft keine Dateikennung, weil der Server für Aufnahmedateien
+  keine speichert. Geschützt wird über die Marke, den genauen Pfad und das Verbot von Symlinks.
+- **Wann die Liste wieder läuft:** Dass der Ordner wieder «ok» ist, merkt der Dienst nur bei einer Prüfung
+  des Speichers: Planer, Einstellungen, Abgleich. Dazwischen wartet die Löschliste bis zum täglichen Job.
+- **Stop:** `Stop` wartet auf einen Durchgang der Löschliste nur innerhalb seiner Frist von 6 s. Was liegen
+  bleibt, folgt beim nächsten Start.
+- **Nicht gebaut** (spätere Pakete): Metadaten (5a), Wiedergabe und gespielte Zeit (5b, 5c), Statistik (8),
+  Oberflächen.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
