@@ -1119,6 +1119,20 @@ var profileRegistry = map[string]profileCall{
 	// channel; with an empty catalog every channel is unknown (404 not_found).
 	"setLivePause": {contract: "POST /live/channels/{channelId}/pause", path: "/live/channels/1/pause", body: `{"state":"paused"}`,
 		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	// Contract 1.60.0 (concept 32 package 3b): the recordings follow the right like the channel
+	// list (K32-S-05). The fixture has no recording: the lists are empty and the storage shows an
+	// unset folder (200) where account and profile have the right, 404 everywhere else; every
+	// recording is unknown, and with an empty catalog so is every channel (404 not_found).
+	// TestRecordingViewers orders, lists and stops recordings.
+	"listLiveRecordings": {contract: "GET /live/recordings", path: "/live/recordings?view=library", want: liveTVStatus},
+	"createLiveRecording": {contract: "POST /live/recordings", path: "/live/recordings",
+		body: `{"channelId":1,"programmeStart":"2030-01-01T20:15:00Z"}`,
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"getLiveRecordingStorage": {contract: "GET /live/recordings/storage", path: "/live/recordings/storage", want: liveTVStatus},
+	"getLiveRecording": {contract: "GET /live/recordings/{recordingId}", path: "/live/recordings/01KD0000000000000000000009",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"stopLiveRecording": {contract: "POST /live/recordings/{recordingId}/stop", path: "/live/recordings/01KD0000000000000000000009/stop",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 }
 
 // liveTVStatus is the answer of listLiveChannels for p: 200 with both halves of the right as the
@@ -1441,17 +1455,20 @@ func newProfileFixtureWithWeb(t *testing.T, web http.Handler) profileFixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(pf.live.Stop)
+	// The TV recordings (concept 32) without a configured root, reading the channels of the TV
+	// service as in main.
+	recordings := recsvc.New(f.DB, log)
+	recordings.UseLive(pf.live)
 	pf.opts = Options{
 		Version: "test", Started: time.Now(), Logger: log, Web: web,
 		Auth: pa, Profiles: a, Access: a, Pairing: a, Admin: adm,
-		Catalog:  discover.New(f.DB, f.CacheDir, log, discover.WithRadio(pf.radio)), // «Meine Sender» (concept 16)
-		Playback: pf.pb,
-		Offline:  pf.off,
-		Notify:   pf.notifySvc,
-		Radio:    pf.radio,
-		Live:     pf.live,
-		// The storage of the TV recordings (concept 32 package 2) without a configured root.
-		Recording: recsvc.New(f.DB, log),
+		Catalog:   discover.New(f.DB, f.CacheDir, log, discover.WithRadio(pf.radio)), // «Meine Sender» (concept 16)
+		Playback:  pf.pb,
+		Offline:   pf.off,
+		Notify:    pf.notifySvc,
+		Radio:     pf.radio,
+		Live:      pf.live,
+		Recording: recordings,
 
 		Integrations: pf.integrations,
 		Wishes:       pf.wishes,

@@ -889,9 +889,11 @@ type LiveService interface {
 	EndProfile(ctx context.Context, profileID int64)
 }
 
-// RecordingService is the storage of the TV recordings (concept 32 package 2, contract 1.60.0):
-// the recording folder with its checks and state and the quotas of the accounts (package
-// recording).
+// RecordingService is the TV recordings (concept 32, contract 1.60.0; package recording): the
+// recording folder with its checks and state and the quotas of the accounts (package 2), and the
+// recordings of the viewers with their rights (package 3b). Every decision about who sees or
+// changes a recording falls in the service (rule 12); the request is passed for the rule «Nur im
+// Heimnetz».
 type RecordingService interface {
 	// Settings returns the folder, its state, the result of every check, the warnings, the space and
 	// the default quota.
@@ -905,4 +907,26 @@ type RecordingService interface {
 	// SetQuota sets an own quota or, with nil, the default: *model.ValidationError (quotaGb),
 	// model.ErrNotFound.
 	SetQuota(ctx context.Context, accountID int64, quotaGb *int) (model.RecordingAccount, error)
+	// Activity answers getLiveRecordingActivity: channel, time, state and account, never a title.
+	Activity(ctx context.Context) (model.RecordingActivity, error)
+
+	// Create answers createLiveRecording. It returns the recording and whether it was created; a nil
+	// recording without an error is an order the profile may not see (202). Errors:
+	// model.ErrNotFound, *model.ValidationError, model.ErrProgrammeChanged,
+	// model.ErrProgrammeTooLong, model.ErrRecordingStorage, model.ErrRecordingQuota,
+	// model.ErrSandbox.
+	Create(ctx context.Context, r *http.Request, session model.Session, in model.RecordingInput) (*model.Recording, bool, error)
+	// Recordings answers listLiveRecordings: model.ErrNotFound without the TV right,
+	// *model.ValidationError for an unknown view or cursor.
+	Recordings(ctx context.Context, r *http.Request, session model.Session, view, cursor string, limit int) (model.RecordingList, error)
+	// Recording answers getLiveRecording: model.ErrNotFound for everything the profile may not see.
+	Recording(ctx context.Context, r *http.Request, session model.Session, id string) (model.Recording, error)
+	// StopRecording answers stopLiveRecording: model.ErrNotFound, model.ErrRecordingNotYours,
+	// model.ErrSandbox.
+	StopRecording(ctx context.Context, r *http.Request, session model.Session, id string) error
+	// Storage answers getLiveRecordingStorage: model.ErrNotFound without the TV right.
+	Storage(ctx context.Context, session model.Session) (model.RecordingStorage, error)
+	// Marks returns the programmes of the account that are planned, wait or run, as far as the
+	// profile may see their recording; none without the TV right.
+	Marks(ctx context.Context, r *http.Request, session model.Session) ([]model.RecordingMark, error)
 }

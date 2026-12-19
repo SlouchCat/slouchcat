@@ -43,13 +43,26 @@ func (s *server) ListLiveChannels(ctx context.Context, _ gen.ListLiveChannelsReq
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
+	// «Wird aufgenommen» (concept 32 section 9.3): the recording service says which programmes of
+	// the account the profile may see marked; package live knows nothing of recordings.
+	marks, err := s.recordingMarks(ctx, session)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	brief := func(channel int64, p *model.LiveProgrammeBrief) *gen.LiveProgrammeBrief {
+		out := toLiveProgrammeBrief(p)
+		if out != nil {
+			out.Recording = marks[recordingMarkKey{channel, p.Start.UnixMilli()}]
+		}
+		return out
+	}
 	// The service decides which groups a device sees (rule 12); the handler only maps them.
 	out := gen.ListLiveChannels200JSONResponse{Channels: make([]gen.LiveChannel, 0, len(list.Channels)),
 		Groups: make([]gen.LiveGroup, 0, len(list.Groups))}
 	for _, c := range list.Channels {
 		out.Channels = append(out.Channels, gen.LiveChannel{Id: c.ID, Name: c.Name, Number: c.Number, GroupIds: append([]int64{}, c.GroupIDs...),
 			Scarce: c.Scarce, Unplayable: optUnplayable(c.Unplayable), LogoVersion: optString(c.LogoVersion),
-			Now: toLiveProgrammeBrief(c.Now), Next: toLiveProgrammeBrief(c.Next), Favorite: c.Favorite})
+			Now: brief(c.ID, c.Now), Next: brief(c.ID, c.Next), Favorite: c.Favorite})
 	}
 	for _, g := range list.Groups {
 		out.Groups = append(out.Groups, gen.LiveGroup{Id: g.ID, Name: g.Name, ChannelIds: append([]int64{}, g.ChannelIDs...)})
@@ -391,12 +404,17 @@ func (s *server) GetLiveGuide(ctx context.Context, req gen.GetLiveGuideRequestOb
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
+	marks, err := s.recordingMarks(ctx, session) // «wird aufgenommen», filtered by the recording service
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
 	out := gen.LiveGuide{Channels: make([]gen.LiveGuideChannel, 0, len(list))}
 	for _, c := range list {
 		programmes := make([]gen.LiveProgramme, 0, len(c.Programmes))
 		for _, p := range c.Programmes {
 			programmes = append(programmes, gen.LiveProgramme{Start: p.Start.UTC(), End: p.End.UTC(), Title: p.Title,
-				Subtitle: optString(p.Subtitle), Description: optString(p.Description)})
+				Subtitle: optString(p.Subtitle), Description: optString(p.Description),
+				Recording: marks[recordingMarkKey{c.ChannelID, p.Start.UnixMilli()}]})
 		}
 		out.Channels = append(out.Channels, gen.LiveGuideChannel{Id: c.ChannelID, Programmes: programmes})
 	}

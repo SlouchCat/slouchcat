@@ -634,6 +634,17 @@ func (p problems) mapError(w http.ResponseWriter, r *http.Request, err error) {
 		p.write(w, r, http.StatusNotFound, "not_found", "")
 	case errors.As(err, &folder):
 		p.writeRecordingFolder(w, r, folder)
+	// The recordings of the viewers (concept 32 section 13.1).
+	case errors.Is(err, model.ErrRecordingNotYours):
+		p.write(w, r, http.StatusForbidden, "recording_not_yours", "Only the profile that ordered the recording and the primary profile may change it.")
+	case errors.Is(err, model.ErrProgrammeChanged):
+		p.write(w, r, http.StatusConflict, "programme_changed", "No future programme of the channel starts at this time; load the guide again.")
+	case errors.Is(err, model.ErrRecordingQuota):
+		p.write(w, r, http.StatusConflict, "recording_quota_reached", "The account has reached its recording quota.")
+	case errors.Is(err, model.ErrRecordingStorage):
+		p.write(w, r, http.StatusConflict, "recording_storage_unavailable", "The recording folder is not set or cannot take a recording now.")
+	case errors.Is(err, model.ErrProgrammeTooLong):
+		p.write(w, r, http.StatusUnprocessableEntity, "programme_too_long", "A recording is at most 12 hours long.")
 	case errors.Is(err, model.ErrWebhookToken):
 		p.write(w, r, http.StatusUnauthorized, "invalid_webhook_token", "No integration uses this address.")
 	case errors.Is(err, model.ErrWebhookPathOutside):

@@ -588,6 +588,11 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 			}
 			return p, nil
 		}))
+	// The recordings read the channels, their programmes and the place of a request from the TV
+	// service (concept 32 package 3b). The planner is not started here: it needs the engine that
+	// records, which comes with package 4b. Until then single recordings stay planned and instant
+	// recordings wait.
+	recordingSvc.UseLive(liveSvc)
 	libSvc.RegisterTypes(registry)
 	metaSvc.RegisterTypes(registry)
 	adminSvc.RegisterTypes(registry)

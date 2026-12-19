@@ -6855,6 +6855,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/live/recordings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recordings of the account the profile may see, by view (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b, sections 9 and 13.1). One page of a view:
+         *     `upcoming` (planned and waiting, by the start of the window), `running`, or `library` (every
+         *     recording that has ended, the newest broadcast first), with the number of recordings the view
+         *     holds for the profile. Only recordings of the account of the session that the profile may see
+         *     are listed and counted: within the lower of its age limit and the limit of its account (a
+         *     recording without a known rating counts as 18) and, on a device away from home, without the
+         *     recordings of a source «Nur im Heimnetz». Without the TV right of the account and of the
+         *     profile the answer is 404 `not_found`.
+         */
+        get: operations["listLiveRecordings"];
+        put?: never;
+        /**
+         * Order a single recording of a programme or an instant recording (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b, section 7.5). Exactly one of two orders.
+         *
+         *     A **single recording** names the channel and the start of a future programme of the guide
+         *     (`programmeStart`). The server finds the programme itself through the programme data of the
+         *     channel and keeps its own copy; the recording runs from five minutes before the programme to
+         *     five minutes after it.
+         *
+         *     An **instant recording** (`instant: true`) begins at once. With a programme running on the
+         *     channel it takes that programme and ends five minutes after it, and `minutes` is refused;
+         *     without a usable programme `minutes` is required (30, 60, 90, 120 or 180). The folder, the disk
+         *     and the quota are checked at once; a missing slot at the provider is no error: the recording
+         *     is created and waits (`waiting`, 201).
+         *
+         *     Per account there is one recording of a programme that is planned, waits or runs, and without
+         *     a programme one instant recording per channel: a second order, also by another profile of the
+         *     account, creates nothing and answers 200 with the recording that exists. A profile that may
+         *     not see the recording (its age limit) gets 202 without content, whether the order was new or
+         *     not. The order is checked in this order: the TV right and the channel (404), the inputs (422),
+         *     then state and limits (409, 422).
+         */
+        post: operations["createLiveRecording"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the account uses of its recording quota (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b, sections 8 and 13.1). The bytes the recordings of
+         *     the account use in the recording folder, its quota, what is left, the level and the state of
+         *     the folder. It is a sum over the account that names no recording, so it counts also what the
+         *     profile may not see. Without the TV right the answer is 404 `not_found`.
+         */
+        get: operations["getLiveRecordingStorage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/{recordingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One recording of the account (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b, sections 9 and 13.1). The recording with its
+         *     state, its reason, the channel, the times and whether the profile may cancel or stop it
+         *     (`canEdit`). Everything the profile may not see answers 404 `not_found`.
+         */
+        get: operations["getLiveRecording"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/{recordingId}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a planned or waiting recording or end a running one (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b, sections 7.1 and 9.2). A planned or waiting
+         *     recording is cancelled and is gone afterwards. A running recording ends; what it becomes
+         *     follows from what was recorded: `completed` when no more than ten seconds of the broadcast are
+         *     missing, `cancelled` with data otherwise, and gone when nothing was recorded. A recording
+         *     that has ended already is left as it is (204). Only the profile that ordered the recording and
+         *     the primary profile of the account may do this; the check comes after every check of the
+         *     visibility.
+         */
+        post: operations["stopLiveRecording"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/live/favorites/{channelId}": {
         parameters: {
             query?: never;
@@ -7639,7 +7759,7 @@ export interface paths {
          * The recording folder and the default quota (contract 1.60.0)
          * @description Since contract 1.60.0 (concept 32 package 2, sections 6.1 and 8.1). The recording folder with its
          *     state (K32-T-12), the result of every check of K32-S-01 and the warnings, the space of its file
-         *     system and the default quota of the accounts. The server runs the checks on every call; none
+         *     system, what the recordings use and the default quota of the accounts. The server runs the checks on every call; none
          *     of them writes.
          */
         get: operations["getLiveRecordingSettings"];
@@ -7650,8 +7770,11 @@ export interface paths {
          *     root, never an absolute path from the client) and a path relative to it. The server takes it
          *     only when every check of K32-S-01 passes: an empty folder gets a new marker
          *     (`.slouchcat-recordings`) with a new store id and the running mode, a folder with the marker
-         *     of the store set now is taken as it is, any other folder is refused. Nothing is moved, and an
-         *     existing marker is never changed, replaced or removed.
+         *     of the store set now is taken as it is, any other folder is refused. While recordings were
+         *     written into the store, an empty folder is refused as well and gets no marker (section 6.7):
+         *     the operator moves the content himself, and the server takes the folder that carries the
+         *     marker of the store. Nothing is moved, and an existing marker is never changed, replaced or
+         *     removed.
          */
         put: operations["updateLiveRecordingSettings"];
         post?: never;
@@ -7671,7 +7794,8 @@ export interface paths {
         /**
          * The quota of every account (contract 1.60.0)
          * @description Since contract 1.60.0 (concept 32 package 2, section 8.1). Every account with the quota that
-         *     applies to it and whether that is an own value or the default.
+         *     applies to it, whether that is an own value or the default, what its recordings use and how
+         *     many it has.
          */
         get: operations["listLiveRecordingAccounts"];
         put?: never;
@@ -7697,6 +7821,30 @@ export interface paths {
          *     account changes its own.
          */
         put: operations["setLiveRecordingQuota"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/recordings/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the recordings do now, without titles (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 3b, sections 9.2 and 13.2). The recordings that run
+         *     or wait, the next 50 planned recordings and those that failed or stayed incomplete in the last
+         *     24 hours (at most 50), each with channel, time, state and account. The administration never
+         *     gets a title, an episode or a description of a recording, and it ends and deletes nothing here
+         *     (O-13); its levers are the right and the quota.
+         */
+        get: operations["getLiveRecordingActivity"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -15587,6 +15735,11 @@ export interface components {
             start: string;
             /** Format: date-time */
             end: string;
+            /**
+             * @description Since contract 1.60.0: the account records this programme. Only in `listLiveChannels` and
+             *     only for a recording the profile may see; absent otherwise.
+             */
+            recording?: components["schemas"]["LiveRecordingMark"];
         };
         /** @description Since contract 1.59.0. A channel by id and name, such as one that runs without a new reception slot. */
         LiveChannelRef: {
@@ -15615,6 +15768,11 @@ export interface components {
             subtitle?: string;
             /** @description Cut to 1000 characters. */
             description?: string;
+            /**
+             * @description Since contract 1.60.0: the account records this programme (it is planned, waits or runs).
+             *     Only for a recording the profile may see; absent otherwise.
+             */
+            recording?: components["schemas"]["LiveRecordingMark"];
         };
         /**
          * @description Runtime state of a source (contract 1.58.0): `idle` (no reception), `receiving`, `recovering`
@@ -16707,6 +16865,11 @@ export interface components {
             totalBytes?: number;
             /** @description The quota of every account without an own value, in whole GB (default 50). */
             quotaDefaultGb: number;
+            /**
+             * Format: int64
+             * @description What the recordings of all accounts use in the store set now.
+             */
+            usedBytes: number;
         };
         /**
          * @description Since contract 1.60.0. The recording folder as it is stored: a root of `SLOUCHCAT_BROWSE_ROOTS`
@@ -16773,7 +16936,10 @@ export interface components {
              */
             rel?: string;
         };
-        /** @description Since contract 1.60.0 (concept 32 package 2, section 8.1). The quota of one account. */
+        /**
+         * @description Since contract 1.60.0 (concept 32 packages 2 and 3b, section 8.1). The quota of one account and
+         *     what it uses.
+         */
         LiveRecordingAccount: {
             /** Format: int64 */
             accountId: number;
@@ -16782,11 +16948,228 @@ export interface components {
             quotaGb: number;
             /** @description True for an own value of the account, false when the default applies. */
             quotaCustom: boolean;
+            /**
+             * Format: int64
+             * @description What the recordings of the account use in the store set now, running ones included.
+             */
+            usedBytes: number;
+            /** @description Its recordings that run or have ended with data. */
+            recordings: number;
         };
         /** @description Since contract 1.60.0. */
         LiveRecordingQuotaRequest: {
             /** @description An own quota in whole GB; `null` returns the account to the default. */
             quotaGb: number | null;
+        };
+        /**
+         * @description Since contract 1.60.0. `upcoming` planned and waiting recordings, `running`, `library` every
+         *     recording that has ended.
+         * @enum {string}
+         */
+        LiveRecordingView: "upcoming" | "running" | "library";
+        /**
+         * @description Since contract 1.60.0. How the recording was ordered: `single` a programme of the guide,
+         *     `instant` at once, `series` by a series rule.
+         * @enum {string}
+         */
+        LiveRecordingKind: "single" | "instant" | "series";
+        /**
+         * @description Since contract 1.60.0 (concept 32 section 7.1). `planned` its window has not begun; `waiting`
+         *     its window is open but it cannot begin yet (`waitReason`); `recording` it runs; `completed` no
+         *     more than ten seconds of the broadcast are missing; `incomplete` more is missing; `failed`
+         *     nothing was recorded; `cancelled` a profile ended it early and it holds data.
+         * @enum {string}
+         */
+        LiveRecordingState: "planned" | "waiting" | "recording" | "completed" | "incomplete" | "failed" | "cancelled";
+        /**
+         * @description Since contract 1.60.0 (concept 32 section 7.1). Why a recording is `incomplete`, `failed` or
+         *     `cancelled`; one reason, the first that applies in this order. What ended it: `stopped_by_user`,
+         *     `sandbox` (ordered in the other mode), `no_right` (the account lost the TV right),
+         *     `channel_gone`, `source_refused`, `disk_full`, `write_error`, `storage_unavailable`, `quota`
+         *     and `no_slot` (it waited for that until its window ended). Then `missed` (the server did not
+         *     run) and `source_failed` (no picture came). Then what is missing of a recording that ran to
+         *     its end: `gap` and `late_start`.
+         * @enum {string}
+         */
+        LiveRecordingReason: "stopped_by_user" | "sandbox" | "no_right" | "channel_gone" | "source_refused" | "disk_full" | "write_error" | "storage_unavailable" | "quota" | "no_slot" | "missed" | "source_failed" | "gap" | "late_start";
+        /**
+         * @description Since contract 1.60.0 (concept 32 sections 5.3 and 7.3). What a `waiting` recording waits for:
+         *     `no_slot` a slot at the provider, `quota` room in the quota of the account,
+         *     `storage_unavailable` the recording folder, `disk_full` free space above the reserve. It tries
+         *     again until its window ends.
+         * @enum {string}
+         */
+        LiveRecordingWaitReason: "no_slot" | "quota" | "storage_unavailable" | "disk_full";
+        /** @description Since contract 1.60.0 (K32-T-27). The recording's own copy of its programme. */
+        LiveRecordingProgramme: {
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            title: string;
+            subtitle?: string;
+            description?: string;
+            season?: number;
+            episode?: number;
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 package 3b). One recording as the profile sees it. Times are
+         *     UTC.
+         */
+        LiveRecording: {
+            id: string;
+            kind: components["schemas"]["LiveRecordingKind"];
+            state: components["schemas"]["LiveRecordingState"];
+            reason?: components["schemas"]["LiveRecordingReason"];
+            waitReason?: components["schemas"]["LiveRecordingWaitReason"];
+            /**
+             * Format: int64
+             * @description Absent when the channel no longer exists.
+             */
+            channelId?: number;
+            /** @description The name of the channel when the recording was ordered. */
+            channelName: string;
+            channelNumber?: number;
+            programme?: components["schemas"]["LiveRecordingProgramme"];
+            /**
+             * Format: date-time
+             * @description Start of the broadcast the recording is measured against: the start of the programme, for
+             *     an instant recording the moment of the order.
+             */
+            start: string;
+            /**
+             * Format: date-time
+             * @description End of the broadcast.
+             */
+            end: string;
+            /**
+             * Format: date-time
+             * @description When the recording begins (five minutes before the programme).
+             */
+            windowStart: string;
+            /**
+             * Format: date-time
+             * @description When the recording ends (five minutes after the programme).
+             */
+            windowEnd: string;
+            /**
+             * Format: date-time
+             * @description When it began; absent until then.
+             */
+            startedAt?: string;
+            /**
+             * Format: date-time
+             * @description When it ended; absent until then.
+             */
+            endedAt?: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** @description Broadcast time that is missing, in seconds. */
+            missingSeconds: number;
+            /** @description How often the recording was interrupted and continued. */
+            seams: number;
+            /**
+             * @description True for a recording that was ordered in the other mode (production or sandbox, section
+             *     17.2): this server never begins or resumes it.
+             */
+            notRunHere: boolean;
+            /** @description The profile may cancel or stop the recording (`stopLiveRecording`). */
+            canEdit: boolean;
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 section 7.5). A single recording (`programmeStart`) or an
+         *     instant recording (`instant`), never both.
+         */
+        LiveRecordingCreate: {
+            /** Format: int64 */
+            channelId: number;
+            /**
+             * Format: date-time
+             * @description The start of a future programme of the channel, as the guide shows it.
+             */
+            programmeStart?: string;
+            /** @description Record from now. */
+            instant?: boolean;
+            /**
+             * @description The length of an instant recording on a channel without a running programme.
+             * @enum {integer}
+             */
+            minutes?: 30 | 60 | 90 | 120 | 180;
+        };
+        /** @description Since contract 1.60.0. One page of `listLiveRecordings`. */
+        LiveRecordingList: {
+            items: components["schemas"]["LiveRecording"][];
+            /** @description Present when the view holds more; pass it as `cursor`. */
+            nextCursor?: string;
+            /** @description How many recordings the view holds for the profile. */
+            total: number;
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 section 8). `near` from 90 % of the quota, `reached` from the
+         *     quota on: no further recording begins then; a running one is never ended for the quota.
+         * @enum {string}
+         */
+        LiveRecordingLevel: "ok" | "near" | "reached";
+        /** @description Since contract 1.60.0 (concept 32 section 8). The storage of one account. */
+        LiveRecordingStorage: {
+            /**
+             * Format: int64
+             * @description What the recordings of the account use, running ones included.
+             */
+            usedBytes: number;
+            /**
+             * Format: int64
+             * @description The quota of the account (1 GB counts as 2^30 bytes).
+             */
+            quotaBytes: number;
+            /**
+             * Format: int64
+             * @description What is left of the quota; 0 when it is reached or exceeded.
+             */
+            availableBytes: number;
+            level: components["schemas"]["LiveRecordingLevel"];
+            state: components["schemas"]["LiveRecordingFolderState"];
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 section 9.3). The mark of a programme that the account
+         *     records: the recording and its state. Only for a recording the profile may see.
+         */
+        LiveRecordingMark: {
+            /** @description The recording (`getLiveRecording`). */
+            id: string;
+            /** @enum {string} */
+            state: "planned" | "waiting" | "recording";
+        };
+        /** @description Since contract 1.60.0 (concept 32 section 13.2). What the recordings do now; no titles. */
+        LiveRecordingActivity: {
+            /** @description Recordings that run or wait, by the start of their window. */
+            active: components["schemas"]["LiveRecordingActivityEntry"][];
+            /** @description The next planned recordings, at most 50. */
+            planned: components["schemas"]["LiveRecordingActivityEntry"][];
+            /** @description Recordings that failed or stayed incomplete in the last 24 hours, the newest first, at most 50. */
+            problems: components["schemas"]["LiveRecordingActivityEntry"][];
+        };
+        /**
+         * @description Since contract 1.60.0. One recording as the administration sees it: channel, time, state and
+         *     account, never a title (O-13).
+         */
+        LiveRecordingActivityEntry: {
+            channelName: string;
+            channelNumber?: number;
+            /** Format: int64 */
+            accountId: number;
+            email: string;
+            /** Format: date-time */
+            start: string;
+            /** Format: date-time */
+            end: string;
+            state: components["schemas"]["LiveRecordingState"];
+            reason?: components["schemas"]["LiveRecordingReason"];
+            waitReason?: components["schemas"]["LiveRecordingWaitReason"];
+            /** @description Ordered in the other mode; this server never begins or resumes it (section 17.2). */
+            notRunHere: boolean;
+            /** Format: date-time */
+            endedAt?: string;
         };
         /** @description Since contract 1.59.0 (concept 31 package 11). */
         LivePauseRequest: {
@@ -17085,6 +17468,19 @@ export interface components {
          *     site (`not_found`, section 5.8).
          */
         LiveChannelNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description No TV right of the account or the profile, a recording of another account, a recording the
+         *     profile may not see (its age limit, or a source «Nur im Heimnetz» on a device away from home),
+         *     or no such recording (`not_found`, concept 32 section 9.6).
+         */
+        LiveRecordingNotFound: {
             headers: {
                 [name: string]: unknown;
             };
@@ -17410,6 +17806,8 @@ export interface components {
         PushSubscriptionID: number;
         /** @description Channel id (`LiveChannel.id`, contract 1.58.0). */
         LiveChannelID: number;
+        /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+        LiveRecordingID: string;
         /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
         LiveGroupID: number;
         /** @description Source id (`LiveSource.id`, contract 1.58.0). */
@@ -30520,6 +30918,223 @@ export interface operations {
             426: components["responses"]["AppTooOld"];
         };
     };
+    listLiveRecordings: {
+        parameters: {
+            query: {
+                view: components["schemas"]["LiveRecordingView"];
+                /** @description `nextCursor` of the page before; it belongs to its view. */
+                cursor?: string;
+                /** @description Entries per page; a larger value counts as 100. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of the view. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingNotFound"];
+            /** @description An unknown `view` or a `cursor` that is none of this view (`validation_failed`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    createLiveRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingCreate"];
+            };
+        };
+        responses: {
+            /** @description The account has this recording already; nothing was created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecording"];
+                };
+            };
+            /** @description The new recording, also when it waits for a slot. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecording"];
+                };
+            };
+            /** @description The order stands, but the profile may not see the recording (section 9.3). No content. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /**
+             * @description No TV right of the account or the profile, an unknown or switched-off channel, or a channel
+             *     of a source «Nur im Heimnetz» on a device away from home (`not_found`).
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `programme_changed`: no future programme of the channel starts at `programmeStart` (the
+             *     programme data changed; load the guide again). `recording_storage_unavailable`: no recording
+             *     folder is set, or, for an instant recording, the folder is not `ok` or the disk is below
+             *     its reserve. `recording_quota_reached`: an instant recording while the account has reached
+             *     its quota. `sandbox`: an instant recording into a folder that belongs to the other mode
+             *     (section 17.2). Nothing was created.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `programme_too_long`: the recording would be longer than 12 hours. `validation_failed`:
+             *     both or neither of `programmeStart` and `instant` (field `programmeStart`), `minutes` with
+             *     a programme (`not_allowed`), missing without one (`required`) or off the list
+             *     (`invalid_value`), or the account has 500 planned recordings (field `programmeStart`,
+             *     `planned_limit_reached`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveRecordingStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The storage of the account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingStorage"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recording. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecording"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    stopLiveRecording: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled or ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile neither ordered the recording nor is the primary profile (`recording_not_yours`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveRecordingNotFound"];
+            /**
+             * @description The recording was ordered in the other mode (`sandbox`, section 17.2): this server never
+             *     begins or changes it.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
     putLiveFavorite: {
         parameters: {
             query?: never;
@@ -31809,7 +32424,8 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             /**
              * @description The folder fails a check of K32-S-01 (`recording_folder_invalid`); `recordingChecks` names
-             *     the failed checks. In sandbox mode a folder with the marker of production answers
+             *     the failed checks (`empty_or_marked` also for an empty folder while recordings exist in the
+             *     store). In sandbox mode a folder with the marker of production answers
              *     `sandbox`: a copy never writes there (section 17.2). Nothing was stored.
              */
             409: {
@@ -31901,6 +32517,28 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    getLiveRecordingActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The activity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingActivity"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
         };
     };
     listLiveEpg: {
