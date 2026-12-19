@@ -68,18 +68,8 @@ func (s *server) SignOutMyDevice(ctx context.Context, req gen.SignOutMyDeviceReq
 	// tokens and stops their HLS output, the listen sessions of the radio end with them.
 	end := func(ctx context.Context, ids []int64) error {
 		for _, id := range ids {
-			if s.opts.Playback != nil {
-				if err := s.opts.Playback.EndSession(ctx, id); err != nil {
-					return err
-				}
-			}
-			if s.opts.Radio != nil {
-				if err := s.opts.Radio.EndSession(ctx, id, model.StoppedByLogout); err != nil {
-					return err
-				}
-			}
-			if s.opts.Live != nil {
-				s.opts.Live.EndSession(ctx, id)
+			if err := s.ends().Login(ctx, id, model.StoppedByLogout); err != nil {
+				return err
 			}
 		}
 		return nil

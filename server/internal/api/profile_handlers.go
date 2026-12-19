@@ -75,21 +75,10 @@ func (s *server) SelectProfile(ctx context.Context, req gen.SelectProfileRequest
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
-	// Stream tokens of the previous profile stop working: end the browser session's playback.
-	if s.opts.Playback != nil {
-		if err := s.opts.Playback.EndSession(ctx, session.ID); err != nil {
-			return s.problem(ctx, err), nil
-		}
-	}
-	// So do the listen tokens of the radio (concept 16, 3.7).
-	if s.opts.Radio != nil {
-		if err := s.opts.Radio.EndSession(ctx, session.ID, model.StoppedByRevoked); err != nil {
-			return s.problem(ctx, err), nil
-		}
-	}
-	// And the TV streams of the previous profile (concept 31 section 14).
-	if s.opts.Live != nil {
-		s.opts.Live.EndSession(ctx, session.ID)
+	// Stream tokens, listen tokens and TV streams of the previous profile stop working: end the
+	// browser session's playback (SessionEnds).
+	if err := s.ends().Login(ctx, session.ID, model.StoppedByRevoked); err != nil {
+		return s.problem(ctx, err), nil
 	}
 	return sessionSwitched{session: switched, update: s.updateNotice(ctx, switched), pending: s.setupPending(ctx, switched), live: s.liveTV(ctx, switched),
 		rating: s.ratingSystem(ctx)}, nil
@@ -146,8 +135,8 @@ func (s *server) UpdateProfile(ctx context.Context, req gen.UpdateProfileRequest
 	}
 	// A switched-off TV right ends the profile's TV streams at once (concept 31 section 14). It only
 	// touches the live service's memory and comes first, so a failed recheck cannot skip it.
-	if s.opts.Live != nil && !p.LiveTV {
-		s.opts.Live.EndProfile(ctx, p.ID)
+	if !p.LiveTV {
+		s.ends().TVProfile(ctx, p.ID)
 	}
 	if err := s.recheckStreams(ctx); err != nil {
 		return s.problem(ctx, err), nil
@@ -160,17 +149,12 @@ func (s *server) DeleteProfile(ctx context.Context, req gen.DeleteProfileRequest
 	if err != nil {
 		return nil, err
 	}
-	var end func(context.Context, int64) error
-	if s.opts.Playback != nil {
-		end = s.opts.Playback.EndProfile
-	}
-	if err := svc.DeleteProfile(ctx, session, req.Id, end); err != nil {
+	ends := s.ends()
+	if err := svc.DeleteProfile(ctx, session, req.Id, ends.Profile()); err != nil {
 		return s.problem(ctx, err), nil
 	}
 	// The TV streams of the deleted profile end as well (concept 31 section 14).
-	if s.opts.Live != nil {
-		s.opts.Live.EndProfile(ctx, req.Id)
-	}
+	ends.DeletedProfile(ctx, req.Id)
 	return gen.DeleteProfile204Response{}, nil
 }
 

@@ -624,13 +624,10 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	playbackSvc.OnExtraStreams(liveSvc.ActiveStreams)
 	// A session revoked outside the handlers that end streams (password change, demotion, a new
 	// app sign-in on the device, a forgotten device) ends its TV fetches at once (concept 31, 14).
-	endLive := func(ctx context.Context, ids []int64) {
-		for _, id := range ids {
-			liveSvc.EndSession(ctx, id)
-		}
-	}
-	authSvc.WithSessionsRevoked(endLive)
-	adminSvc.WithSessionsRevoked(endLive)
+	// The dispatcher of the handlers (api.SessionEnds, concept 32 section 11.1) ends them.
+	endRevoked := api.SessionEnds{Live: liveSvc}.Revoked
+	authSvc.WithSessionsRevoked(endRevoked)
+	adminSvc.WithSessionsRevoked(endRevoked)
 	if err := liveSvc.Start(ctx); err != nil {
 		return fmt.Errorf("start live tv: %w", err)
 	}
