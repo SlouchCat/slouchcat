@@ -204,10 +204,14 @@ func (q *Queries) InsertLiveGuideSource(ctx context.Context, arg InsertLiveGuide
 }
 
 const insertLiveProgramme = `-- name: InsertLiveProgramme :exec
-INSERT INTO live_programmes (source_id, epg_channel_id, start_ms, stop_ms, title, subtitle, description)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+INSERT INTO live_programmes (source_id, epg_channel_id, start_ms, stop_ms, title, subtitle, description,
+                             season, episode, episode_id, series_id, categories, year)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
+        ?8, ?9, ?10, ?11, ?12, ?13)
 ON CONFLICT (source_id, epg_channel_id, start_ms) DO UPDATE
-SET stop_ms = excluded.stop_ms, title = excluded.title, subtitle = excluded.subtitle, description = excluded.description
+SET stop_ms = excluded.stop_ms, title = excluded.title, subtitle = excluded.subtitle, description = excluded.description,
+    season = excluded.season, episode = excluded.episode, episode_id = excluded.episode_id, series_id = excluded.series_id,
+    categories = excluded.categories, year = excluded.year
 `
 
 type InsertLiveProgrammeParams struct {
@@ -218,8 +222,15 @@ type InsertLiveProgrammeParams struct {
 	Title        string
 	Subtitle     sql.NullString
 	Description  sql.NullString
+	Season       sql.NullInt64
+	Episode      sql.NullInt64
+	EpisodeID    sql.NullString
+	SeriesID     sql.NullString
+	Categories   sql.NullString
+	Year         sql.NullInt64
 }
 
+// With the episode data of concept 32 section 7.7 (K32-T-33); categories is a JSON array or NULL.
 func (q *Queries) InsertLiveProgramme(ctx context.Context, arg InsertLiveProgrammeParams) error {
 	_, err := q.db.ExecContext(ctx, insertLiveProgramme,
 		arg.SourceID,
@@ -229,8 +240,81 @@ func (q *Queries) InsertLiveProgramme(ctx context.Context, arg InsertLiveProgram
 		arg.Title,
 		arg.Subtitle,
 		arg.Description,
+		arg.Season,
+		arg.Episode,
+		arg.EpisodeID,
+		arg.SeriesID,
+		arg.Categories,
+		arg.Year,
 	)
 	return err
+}
+
+const listLiveChannelEpisodes = `-- name: ListLiveChannelEpisodes :many
+SELECT p.start_ms, p.stop_ms, p.title, p.subtitle, p.description,
+       p.season, p.episode, p.episode_id, p.series_id, p.categories, p.year
+FROM live_channels AS c
+JOIN live_programmes AS p ON p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
+WHERE c.id = ?1 AND c.epg_mode IN ('id', 'name', 'manual') AND p.stop_ms > ?2 AND p.start_ms < ?3
+ORDER BY p.start_ms
+`
+
+type ListLiveChannelEpisodesParams struct {
+	ChannelID int64
+	From      int64
+	Until     int64
+}
+
+type ListLiveChannelEpisodesRow struct {
+	StartMs     int64
+	StopMs      int64
+	Title       string
+	Subtitle    sql.NullString
+	Description sql.NullString
+	Season      sql.NullInt64
+	Episode     sql.NullInt64
+	EpisodeID   sql.NullString
+	SeriesID    sql.NullString
+	Categories  sql.NullString
+	Year        sql.NullInt64
+}
+
+// The programmes of one channel that overlap the window, with their episode data, through the
+// programme channel the channel is mapped to now (concept 32 sections 7.4 and 7.7, for the
+// recordings), by start.
+func (q *Queries) ListLiveChannelEpisodes(ctx context.Context, arg ListLiveChannelEpisodesParams) ([]ListLiveChannelEpisodesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveChannelEpisodes, arg.ChannelID, arg.From, arg.Until)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveChannelEpisodesRow{}
+	for rows.Next() {
+		var i ListLiveChannelEpisodesRow
+		if err := rows.Scan(
+			&i.StartMs,
+			&i.StopMs,
+			&i.Title,
+			&i.Subtitle,
+			&i.Description,
+			&i.Season,
+			&i.Episode,
+			&i.EpisodeID,
+			&i.SeriesID,
+			&i.Categories,
+			&i.Year,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listLiveChannelProgrammes = `-- name: ListLiveChannelProgrammes :many

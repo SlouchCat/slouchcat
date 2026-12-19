@@ -84,10 +84,15 @@ DELETE FROM live_programmes
 WHERE source_id = @source_id AND epg_channel_id NOT IN (SELECT value FROM json_each(@ids));
 
 -- name: InsertLiveProgramme :exec
-INSERT INTO live_programmes (source_id, epg_channel_id, start_ms, stop_ms, title, subtitle, description)
-VALUES (@source_id, @epg_channel_id, @start_ms, @stop_ms, @title, @subtitle, @description)
+-- With the episode data of concept 32 section 7.7 (K32-T-33); categories is a JSON array or NULL.
+INSERT INTO live_programmes (source_id, epg_channel_id, start_ms, stop_ms, title, subtitle, description,
+                             season, episode, episode_id, series_id, categories, year)
+VALUES (@source_id, @epg_channel_id, @start_ms, @stop_ms, @title, @subtitle, @description,
+        @season, @episode, @episode_id, @series_id, @categories, @year)
 ON CONFLICT (source_id, epg_channel_id, start_ms) DO UPDATE
-SET stop_ms = excluded.stop_ms, title = excluded.title, subtitle = excluded.subtitle, description = excluded.description;
+SET stop_ms = excluded.stop_ms, title = excluded.title, subtitle = excluded.subtitle, description = excluded.description,
+    season = excluded.season, episode = excluded.episode, episode_id = excluded.episode_id, series_id = excluded.series_id,
+    categories = excluded.categories, year = excluded.year;
 
 -- name: DeleteLiveProgrammesBefore :execrows
 DELETE FROM live_programmes WHERE stop_ms <= @before;
@@ -130,3 +135,14 @@ SELECT CAST(EXISTS (SELECT 1 FROM live_epg_channels WHERE source_id = @source_id
 SELECT title, start_ms, stop_ms FROM live_programmes
 WHERE source_id = @source_id AND epg_channel_id = @epg_channel_id AND start_ms <= @now AND stop_ms > @now
 ORDER BY start_ms DESC LIMIT 1;
+
+-- name: ListLiveChannelEpisodes :many
+-- The programmes of one channel that overlap the window, with their episode data, through the
+-- programme channel the channel is mapped to now (concept 32 sections 7.4 and 7.7, for the
+-- recordings), by start.
+SELECT p.start_ms, p.stop_ms, p.title, p.subtitle, p.description,
+       p.season, p.episode, p.episode_id, p.series_id, p.categories, p.year
+FROM live_channels AS c
+JOIN live_programmes AS p ON p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id
+WHERE c.id = @channel_id AND c.epg_mode IN ('id', 'name', 'manual') AND p.stop_ms > @from AND p.start_ms < @until
+ORDER BY p.start_ms;

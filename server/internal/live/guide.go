@@ -493,9 +493,15 @@ func (s *Service) storeProgrammes(ctx context.Context, l *guideLoad) error {
 				if p.Title == "" {
 					continue
 				}
+				cats, err := episodeCategories(p.Categories)
+				if err != nil {
+					return err
+				}
 				if err := q.InsertLiveProgramme(ctx, liveq.InsertLiveProgrammeParams{SourceID: l.row.ID, EpgChannelID: c.ID,
 					StartMs: p.Start.UnixMilli(), StopMs: p.Stop.UnixMilli(), Title: p.Title, Subtitle: nullString(p.Subtitle),
-					Description: nullString(p.Description)}); err != nil {
+					Description: nullString(p.Description), Season: nullCount(p.Season), Episode: nullCount(p.Episode),
+					EpisodeID: nullString(p.EpisodeID), SeriesID: nullString(p.SeriesID), Categories: cats,
+					Year: nullCount(p.Year)}); err != nil {
 					return fmt.Errorf("insert programme: %w", err)
 				}
 			}
