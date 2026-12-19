@@ -502,6 +502,7 @@ main() {
   env_media=$(env_value "$SRC_DEPLOY/.env" MEDIA_DIR "production's .env")
   env_podcast=$(env_value "$SRC_DEPLOY/.env" PODCAST_DIR "production's .env")
   env_podcast_target=$(env_value "$SRC_DEPLOY/.env" PODCAST_TARGET "production's .env")
+  env_recordings=$(env_value "$SRC_DEPLOY/.env" RECORDINGS_DIR "production's .env")
   env_channel=$(env_value "$SRC_DEPLOY/.env" SLOUCHCAT_UPDATE_CHANNEL "production's .env")
   [[ "$env_version" == "$src_version" ]] ||
     die "production's .env names SLOUCHCAT_VERSION '$env_version', the server answers $src_version (an update half done?); try again later"
@@ -554,6 +555,9 @@ main() {
     seen="$seen$name "
     [[ -f "$SRC_DEPLOY/$name" && ! -L "$SRC_DEPLOY/$name" ]] || die "production has no regular file $name (named in its COMPOSE_FILE)"
     [[ "$name" == compose.podcasts.yaml ]] && continue
+    # The recording folder of production is never mounted writable on a copy (concept 32,
+    # K32-S-19); bolt (c) checks it once more.
+    [[ "$name" == compose.recordings.yaml ]] && continue
     [[ "$TARGET" == dev && "$name" == compose.updater.yaml ]] && continue
     tgt_files+=("$name")
   done
@@ -578,6 +582,13 @@ main() {
     ok "podcast folder lies below the media folder; CT $TARGET_ID sees it there (read-only, without compose.podcasts.yaml)"
   else
     ok "production uses no compose.podcasts.yaml"
+  fi
+  if [[ "$seen" == *" compose.recordings.yaml "* ]]; then
+    [[ "$env_recordings" == /* ]] ||
+      die "production uses compose.recordings.yaml, but its .env names no absolute RECORDINGS_DIR"
+    ok "production's recording folder stays out of the copy (without compose.recordings.yaml)"
+  else
+    ok "production uses no compose.recordings.yaml"
   fi
 
   local need_config need_cache have_avail have_old need have
@@ -759,7 +770,8 @@ main() {
   INCOMING_PATH=''
   ok ".env of the copy in place (mode $(stat -c %a "$TGT_DEPLOY/.env"))"
   # Only the files the target's COMPOSE_FILE names; one of production's list that the target
-  # leaves out (compose.podcasts.yaml, on dev compose.updater.yaml) goes if an earlier copy left it.
+  # leaves out (compose.podcasts.yaml, compose.recordings.yaml, on dev compose.updater.yaml) goes if
+  # an earlier copy left it.
   local -a files=() copied=() dropped=()
   for name in "${tgt_files[@]}"; do
     [[ "$name" == compose.env.yaml ]] && continue
@@ -796,6 +808,10 @@ main() {
   # [8] Bolt (c).
   step 8 "check before the start: docker compose config in CT $TARGET_ID"
   local config_json seen_c
+  # rec_writable: writable mounts of any service at /recordings or below, or of production's
+  # recording folder (RECORDINGS_DIR: the folder, a folder in it or one above it), concept 32
+  # K32-S-19. Sources are host paths of the container; production names its folder the same way.
+  local rec_dir=${env_recordings%/}
   config_json=$(target_compose config --format json 2>/dev/null) ||
     die "bolt (c): docker compose config failed in CT $TARGET_ID; nothing started. See why with: $(by_hand config -q)"
   seen_c=$(jq -r '[.name // "-",
@@ -806,18 +822,25 @@ main() {
       (if .services.updater then (.services.updater.environment.SLOUCHCAT_UPDATE_CHANNEL // "-") else "none" end),
       (if .services.updater then (.services.updater.image // "-") else "none" end),
       ([.services.slouchcat.volumes[]? | select(.target == "/media")][0].read_only // false | tostring),
-      ([.services.slouchcat.volumes[]? | select((.target // "") | startswith("/media/"))] | length | tostring)
-    ] | map(tostring | if . == "" then "-" else gsub("\\s"; "_") end) | join(" ")' <<<"$config_json" 2>/dev/null) ||
+      ([.services.slouchcat.volumes[]? | select((.target // "") | startswith("/media/"))] | length | tostring),
+      ([.services[]?.volumes[]? | select((.read_only // false) | not)
+        | select((.target // "") as $t | $t == "/recordings" or ($t | startswith("/recordings/"))
+          or ($rec != "" and ((.source // "") as $s | $s != "" and
+            ($s == $rec or ($s | startswith($rec + "/")) or ($rec | startswith(($s | rtrimstr("/")) + "/"))))))]
+        | length | tostring)
+    ] | map(tostring | if . == "" then "-" else gsub("\\s"; "_") end) | join(" ")' --arg rec "$rec_dir" <<<"$config_json" 2>/dev/null) ||
     die "bolt (c): the output of docker compose config does not parse; nothing started"
   config_json=
-  local c_project c_sandbox c_name c_image c_channel u_channel u_image c_media_ro c_media_extra
-  read -r c_project c_sandbox c_name c_image c_channel u_channel u_image c_media_ro c_media_extra <<<"$seen_c"
+  local c_project c_sandbox c_name c_image c_channel u_channel u_image c_media_ro c_media_extra c_rec_writable
+  read -r c_project c_sandbox c_name c_image c_channel u_channel u_image c_media_ro c_media_extra c_rec_writable <<<"$seen_c"
   [[ "$c_sandbox" == on ]] || die "bolt (c): docker compose config shows SLOUCHCAT_SANDBOX=$c_sandbox for the server, not on; nothing started"
   [[ "$c_project" == slouchcat ]] || die "docker compose config shows the project $c_project, not slouchcat; nothing started"
   [[ "$c_name" == "$TARGET_NAME" ]] || die "docker compose config shows the instance name $c_name, not $TARGET_NAME; nothing started"
   [[ "$c_image" == "ghcr.io/slouchcat/slouchcat:$tgt_version" ]] || die "docker compose config shows the image $c_image, not version $tgt_version; nothing started"
   [[ "$c_media_ro" == true ]] || die "docker compose config shows the media mount /media writable; nothing started"
   [[ "$c_media_extra" == 0 ]] || die "docker compose config mounts more below /media (the podcast folder?); nothing started"
+  [[ "$c_rec_writable" == 0 ]] ||
+    die "bolt (c): docker compose config mounts /recordings or production's recording folder writable; nothing started"
   if [[ "$TARGET" == test ]]; then
     [[ "$c_channel" == candidate && "$u_channel" == candidate ]] ||
       die "docker compose config shows the channels server=$c_channel updater=$u_channel, not candidate for both; nothing started"
@@ -826,7 +849,7 @@ main() {
   else
     [[ "$u_channel" == none ]] || die "docker compose config shows an updater service on dev; nothing started"
   fi
-  local bolt_c="SLOUCHCAT_SANDBOX=$c_sandbox, name $c_name, image $c_image, /media read-only"
+  local bolt_c="SLOUCHCAT_SANDBOX=$c_sandbox, name $c_name, image $c_image, /media read-only, no recording folder writable"
   if [[ "$TARGET" == test ]]; then
     bolt_c="$bolt_c, channel $c_channel (server) and $u_channel (updater $u_image)"
   else

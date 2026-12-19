@@ -366,6 +366,12 @@ dev_sh "$SET_VERSION" "$DEPLOY" "$tag" || die "could not set SLOUCHCAT_VERSION i
 ok "SLOUCHCAT_VERSION=$tag in the .env of dev"
 dev_run test -f "$DEPLOY/config/sandbox-required" || die "bolt (b): dev has no config/sandbox-required; nothing started"
 ok "bolt (b): config/sandbox-required is there"
+# Production's recording folder (concept 32, K32-S-19): the refresh copies production's .env, so
+# RECORDINGS_DIR on dev names production's folder; refresh.sh never takes compose.recordings.yaml.
+# shellcheck disable=SC2016 # $1 belongs to the shell inside the container
+rec_dir=$(dev_sh 'sed -n "s/^RECORDINGS_DIR=//p" "$1/.env" | tail -n 1' "$DEPLOY") ||
+  die "bolt (c): cannot read RECORDINGS_DIR from the .env of dev; nothing started"
+rec_dir=${rec_dir%\"} rec_dir=${rec_dir#\"} rec_dir=${rec_dir%\'} rec_dir=${rec_dir#\'} rec_dir=${rec_dir%/}
 config=$(dev_compose config --format json 2>/dev/null) ||
   die "bolt (c): docker compose config failed on dev; nothing started. See why with: $(by_hand config -q)"
 seen=$(jq -r '[.name // "-",
@@ -373,11 +379,16 @@ seen=$(jq -r '[.name // "-",
     .services.slouchcat.image // "-", (if .services.updater then "updater" else "none" end),
     (.services.slouchcat.environment.SLOUCHCAT_UPDATE_CHANNEL // "" | if . == "" then "none" else . end),
     ([.services.slouchcat.volumes[]? | select(.target == "/media")][0].read_only // false | tostring),
-    ([.services.slouchcat.volumes[]? | select((.target // "") | startswith("/media/"))] | length | tostring)]
-  | map(tostring | if . == "" then "-" else gsub("\\s"; "_") end) | join(" ")' <<<"$config" 2>/dev/null) ||
+    ([.services.slouchcat.volumes[]? | select((.target // "") | startswith("/media/"))] | length | tostring),
+    ([.services[]?.volumes[]? | select((.read_only // false) | not)
+      | select((.target // "") as $t | $t == "/recordings" or ($t | startswith("/recordings/"))
+        or ($rec != "" and ((.source // "") as $s | $s != "" and
+          ($s == $rec or ($s | startswith($rec + "/")) or ($rec | startswith(($s | rtrimstr("/")) + "/"))))))]
+      | length | tostring)]
+  | map(tostring | if . == "" then "-" else gsub("\\s"; "_") end) | join(" ")' --arg rec "$rec_dir" <<<"$config" 2>/dev/null) ||
   die "bolt (c): the output of docker compose config does not parse; nothing started"
 config=''
-read -r c_project c_sandbox c_name c_image c_updater c_channel c_media_ro c_media_extra <<<"$seen"
+read -r c_project c_sandbox c_name c_image c_updater c_channel c_media_ro c_media_extra c_rec_writable <<<"$seen"
 [[ "$c_sandbox" == on ]] || die "bolt (c): docker compose config shows SLOUCHCAT_SANDBOX=$c_sandbox, not on; nothing started"
 [[ "$c_project" == slouchcat ]] || die "docker compose config shows the project $c_project, not slouchcat; nothing started"
 [[ "$c_name" == Dev ]] || die "docker compose config shows the name $c_name, not Dev; nothing started"
@@ -386,7 +397,9 @@ read -r c_project c_sandbox c_name c_image c_updater c_channel c_media_ro c_medi
 [[ "$c_channel" == none ]] || die "docker compose config shows the update channel $c_channel on dev, which has none; nothing started"
 [[ "$c_media_ro" == true ]] || die "docker compose config shows /media writable; nothing started"
 [[ "$c_media_extra" == 0 ]] || die "docker compose config mounts more below /media (the podcast folder?); nothing started"
-ok "bolt (c): SLOUCHCAT_SANDBOX=on, name Dev, image $IMAGE:$tag, no updater, no channel, /media read-only"
+[[ "$c_rec_writable" == 0 ]] ||
+  die "bolt (c): docker compose config mounts /recordings or production's recording folder writable; nothing started"
+ok "bolt (c): SLOUCHCAT_SANDBOX=on, name Dev, image $IMAGE:$tag, no updater, no channel, /media read-only, no recording folder writable"
 
 # [7] Start and check.
 step 7 "start dev"

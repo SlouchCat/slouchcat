@@ -268,6 +268,30 @@ run claude/feature-a
 [ "$RC" = 0 ] && pass "5j an empty update channel is no channel" || fail "5j exit $RC" "$OUT"
 config_refused 5h '.services.slouchcat.volumes[0].read_only = false' '/media writable'
 config_refused 5i '.services.slouchcat.volumes += [{type: "bind", source: "/srv/media/nas/x", target: "/media/nas/x"}]' 'mounts more below /media'
+# Concept 32, K32-S-19: no writable /recordings, and production's recording folder (RECORDINGS_DIR
+# in the .env the refresh copied from production) at no target writable: the folder, a folder in it
+# or one above it. Read-only, or a folder beside it, is fine.
+config_refused 5k '.services.slouchcat.volumes += [{type: "bind", source: "/srv/own", target: "/recordings"}]' \
+  "mounts /recordings or production's recording folder writable"
+rec_case() { # rec_case <case> <source> <read_only> <0|nonzero>
+  fresh
+  printf 'RECORDINGS_DIR="/srv/nas/recordings/"\n' >>"$D/.env"
+  printf '.services.slouchcat.volumes += [{type: "bind", source: "%s", target: "/elsewhere", read_only: %s}]\n' "$2" "$3" >"$FAKE_DIR/config_jq"
+  run claude/feature-a
+  if [ "$4" = 0 ]; then
+    [ "$RC" = 0 ] && pass "$1 source $2, read_only $3 starts" || fail "$1 exit $RC" "$OUT"
+    has "$1 bolt (c) passes" 'bolt \(c\): .*no recording folder writable' "$OUT"
+  else
+    [ "$RC" != 0 ] && pass "$1 source $2, read_only $3 stops" || fail "$1 exit $RC" "$OUT"
+    has "$1 says why" "mounts /recordings or production's recording folder writable" "$OUT"
+    hasnt "$1 starts nothing" 'compose up -d' "$FAKE_LOG"
+  fi
+}
+rec_case 5l /srv/nas/recordings false nonzero
+rec_case 5m /srv/nas/recordings/accounts/x false nonzero
+rec_case 5n /srv/nas false nonzero
+rec_case 5o /srv/nas/recordings true 0
+rec_case 5p /srv/nas/recordings-test false 0
 fresh
 touch "$FAKE_DIR/health_off"
 run claude/feature-a

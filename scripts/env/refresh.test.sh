@@ -135,6 +135,9 @@ case "$cmd" in
                 volumes: ([{type: "bind", source: "/srv/media", target: "/media", read_only: true}]
                   + (if ($files | contains(":compose.podcasts.yaml:")) then
                       [{type: "bind", source: "/srv/media/nas/Audiobookshelf/Podcast", target: "/media/nas/Audiobookshelf/Podcast"}]
+                    else [] end)
+                  + (if ($files | contains(":compose.recordings.yaml:")) then
+                      [{type: "bind", source: "/srv/recordings", target: "/recordings"}]
                     else [] end))}}
               + (if ($files | contains(":compose.updater.yaml:")) then
                   {updater: {image: ("ghcr.io/slouchcat/slouchcat-updater:" + $uv),
@@ -1011,6 +1014,59 @@ expect_calls "25 copies first" '^rsync'
 expect_calls "25 starts nothing" ' up -d$' absent
 expect_path "25 the marker lies" "$T191/config/sandbox-required" exists
 invariants "25"
+
+# 26. Recordings (concept 32, K32-S-19): production mounts its recording folder writable with
+#     compose.recordings.yaml. The copy leaves that file out, and bolt (c) passes.
+setup 1.45.0
+sed -i 's#^COMPOSE_FILE=.*#&:compose.recordings.yaml#' "$P/.env"
+echo "RECORDINGS_DIR=/srv/recordings" >>"$P/.env"
+echo "# compose.recordings.yaml of production" >"$P/compose.recordings.yaml"
+reseal
+echo "# left by an older copy" >"$T191/compose.recordings.yaml"
+run 26 test
+expect_rc "26 production with a recording folder" 0
+invariants "26"
+expect_out "26 names the recording folder" "ok +production's recording folder stays out of the copy \(without compose.recordings.yaml\)"
+expect_file "26 COMPOSE_FILE of test: without recordings" "$T191/.env" '^COMPOSE_FILE=compose.yaml:compose.ct.yaml:compose.intel.yaml:compose.updater.yaml:compose.env.yaml$'
+expect_path "26 compose.recordings.yaml of an earlier copy is removed" "$T191/compose.recordings.yaml" missing
+expect_out "26 bolt (c) sees no recording folder writable" 'ok +bolt \(c\): .*/media read-only, no recording folder writable'
+# ... without RECORDINGS_DIR in its .env production cannot use compose.recordings.yaml.
+setup 1.45.0
+sed -i 's#^COMPOSE_FILE=.*#&:compose.recordings.yaml#' "$P/.env"
+echo "# compose.recordings.yaml of production" >"$P/compose.recordings.yaml"
+reseal
+run 26b test
+expect_rc "26b compose.recordings.yaml without RECORDINGS_DIR" nonzero
+expect_out "26b says why" 'production uses compose.recordings.yaml, but its .env names no absolute RECORDINGS_DIR'
+expect_calls "26b copies nothing" '^rsync' absent
+invariants "26b"
+# ... bolt (c) refuses /recordings writable, whatever the source.
+bolt_c 26c test '.services.slouchcat.volumes += [{type: "bind", source: "/srv/own", target: "/recordings"}]' \
+  "FAIL +bolt \(c\): docker compose config mounts /recordings or production's recording folder writable"
+bolt_c 26d dev '.services.slouchcat.volumes += [{type: "bind", source: "/srv/own", target: "/recordings/tv"}]' \
+  "mounts /recordings or production's recording folder writable"
+# ... and production's recording folder writable at any target: the folder, a folder in it, one
+# above it; read-only it is fine, and so is a folder of the copy's own.
+rec_case() { # rec_case <case> <source> <read_only> <0|nonzero>
+  setup 1.45.0
+  echo "RECORDINGS_DIR=/srv/nas/recordings/" >>"$P/.env"
+  reseal
+  printf '.services.slouchcat.volumes += [{type: "bind", source: "%s", target: "/elsewhere", read_only: %s}]\n' "$2" "$3" >"$FAKE_DIR/config_jq"
+  run "$1" test
+  expect_rc "$1 source $2, read_only $3" "$4"
+  if [ "$4" = 0 ]; then
+    expect_out "$1 bolt (c) passes" 'ok +bolt \(c\): .*no recording folder writable'
+  else
+    expect_out "$1 says why" "FAIL +bolt \(c\): docker compose config mounts /recordings or production's recording folder writable"
+    expect_calls "$1 starts nothing" ' up -d$' absent
+  fi
+  invariants "$1"
+}
+rec_case 26e /srv/nas/recordings false nonzero
+rec_case 26f /srv/nas/recordings/accounts false nonzero
+rec_case 26g /srv/nas false nonzero
+rec_case 26h /srv/nas/recordings true 0
+rec_case 26i /srv/nas/recordings-test false 0
 
 if [ "$failures" -gt 0 ]; then
   echo "refresh.test.sh: $failures check(s) failed" >&2
