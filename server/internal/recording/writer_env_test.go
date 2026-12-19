@@ -22,14 +22,23 @@ import (
 // The simulated provider of the writer tests: one reception per channel, shared by every tap, fed
 // with the pictures of a livetest.Stream in controlled time (testing/synctest), one picture a
 // second and an IDR picture with the tables every four. The taps behave like those of package live
-// (section 5.1): a tap reads from the first entry point after its open, with a pointer of its own,
-// gets the tables with its first run, a seam after a new generation, and the reason when the
-// reception ends. A reception without a tap ends.
+// (section 5.1): a tap reads from the first entry point after its open, with a pointer of its own;
+// a run stays within a block of fakeBlock pictures and carries the stream time of the block's
+// first picture (the ring block of live); the newest picture is never read (tapLag); the tables
+// come with the first run and whenever they change, and a run ends before a change; a seam comes
+// after a new generation (or the seam of a reception that held on through a disturbance), after
+// the ring overtook the tap, and the reason when the reception ends. A reception without a tap
+// ends.
+//
+// A real live.Service with livetest.Upstream cannot drive these tests from outside package live:
+// a source on loopback is never grantable (K31-S-08), the test route that reaches a fake provider
+// is internal to live, and a TCP connection is not durably blocking under testing/synctest.
 
 const (
 	fakeFrame = time.Second
 	fakeGOP   = 4
 	fakeSize  = 300
+	fakeBlock = 8 // pictures of a ring block
 )
 
 type fakeTaps struct {
@@ -67,6 +76,11 @@ type fakeRec struct {
 	paused  bool
 	taps    int
 	stop    chan struct{}
+	// held is the seam of a disturbance the reception held on through (disturbed, limit).
+	held live.TapSeam
+	// version marks the tables of the IDR pictures from now on (tables).
+	version byte
+	open    []*fakeTap
 }
 
 type fakePic struct {
@@ -124,7 +138,9 @@ func (f *fakeTaps) OpenTap(_ context.Context, id int64) (TapReader, error) {
 	rec.taps++
 	f.open++
 	f.opens++
-	return &fakeTap{f: f, rec: rec, from: len(rec.pics), closed: make(chan struct{})}, nil
+	tap := &fakeTap{f: f, rec: rec, from: len(rec.pics), closed: make(chan struct{})}
+	rec.open = append(rec.open, tap)
+	return tap, nil
 }
 
 // feed is the provider: a picture every fakeFrame while the reception runs.
@@ -144,6 +160,9 @@ func (f *fakeTaps) feed(c *fakeChan, r *fakeRec) {
 			start := -1
 			if int(at/fakeFrame)%fakeGOP == 0 {
 				start = 2 * ts.PacketSize // after the PAT and the PMT
+				if r.version != 0 {
+					data[2*ts.PacketSize-1] = r.version // a byte of the stuffing of the PMT packet
+				}
 			}
 			r.pics = append(r.pics, fakePic{gen: r.gen, data: data, start: start, at: at})
 			r.sent = append(r.sent, data...)
@@ -178,10 +197,14 @@ func (f *fakeTaps) hint() {
 
 // disturb lets the source of the channel deliver nothing for d; then a new generation begins,
 // with a new connection whose stream time starts at zero.
-func (f *fakeTaps) disturb(id int64, d time.Duration) {
+func (f *fakeTaps) disturb(id int64, d time.Duration) { f.disturbHeld(id, d, live.TapSeamNone) }
+
+// disturbHeld is disturb with the seam of a reception that held on for its taps (holdOn): the taps
+// get seam instead of a new generation's seam.
+func (f *fakeTaps) disturbHeld(id int64, d time.Duration, seam live.TapSeam) {
 	f.mu.Lock()
 	r := f.channel(id).rec
-	r.paused = true
+	r.paused, r.held = true, seam
 	f.mu.Unlock()
 	time.Sleep(d)
 	f.mu.Lock()
@@ -189,6 +212,27 @@ func (f *fakeTaps) disturb(id int64, d time.Duration) {
 	r.gen++
 	r.signal()
 	f.mu.Unlock()
+}
+
+// overrun lets the ring overtake every tap of the channel by n pictures: they go on at the next
+// entry point of the same generation with the seam overrun.
+func (f *fakeTaps) overrun(id int64, n int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	r := f.channel(id).rec
+	for _, t := range r.open {
+		if t.synced {
+			t.from, t.synced, t.seam = t.pos+n, false, live.TapSeamOverrun
+		}
+	}
+	r.signal()
+}
+
+// tables changes the tables of the channel's stream from the next IDR picture on.
+func (f *fakeTaps) tables(id int64, version byte) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.channel(id).rec.version = version
 }
 
 // end ends the reception of the channel with reason.
@@ -242,6 +286,7 @@ type fakeTap struct {
 	synced bool
 	begun  bool
 	seam   live.TapSeam
+	tables []byte // handed out last
 	closed chan struct{}
 	shut   bool
 	reads  int
@@ -261,34 +306,47 @@ func (t *fakeTap) Read(ctx context.Context, p []byte) (live.TapRun, error) {
 			return live.TapRun{}, &live.TapEndError{Reason: r.ended}
 		}
 		if t.gen != r.gen {
-			if t.synced {
+			switch {
+			case r.held != live.TapSeamNone:
+				t.seam = r.held
+			case t.synced && t.seam == live.TapSeamNone:
 				t.seam = live.TapSeamGeneration
 			}
 			t.gen, t.synced = r.gen, false
 		}
 		skip := 0
+		readable := len(r.pics) - 1 // the newest picture is never read (tapLag)
 		if !t.synced {
-			for i := max(t.from, t.pos); i < len(r.pics); i++ {
+			for i := max(t.from, t.pos); i < readable; i++ {
 				if r.pics[i].gen == r.gen && r.pics[i].start >= 0 {
 					t.pos, t.synced, skip = i, true, r.pics[i].start
 					break
 				}
 			}
 		}
-		if t.synced && t.pos < len(r.pics) {
-			run := live.TapRun{Generation: t.gen, At: r.pics[t.pos].at}
+		if t.synced && t.pos < readable {
+			block := t.pos / fakeBlock * fakeBlock
+			at := r.pics[t.pos].at
+			if r.pics[block].gen == t.gen {
+				at = r.pics[block].at
+			}
+			run := live.TapRun{Generation: t.gen, At: at}
 			n := 0
-			for t.pos < len(r.pics) && r.pics[t.pos].gen == t.gen {
+			for t.pos < readable && r.pics[t.pos].gen == t.gen && (n == 0 || t.pos%fakeBlock != 0) {
 				pic := r.pics[t.pos]
 				data := pic.data[skip:]
 				if n+len(data) > len(p) {
 					break
 				}
 				if pic.start >= 0 {
+					if tb := pic.data[:pic.start]; !sameTables(tb, t.tables) {
+						if n > 0 {
+							break // a run ends before a change of the tables
+						}
+						t.tables = append([]byte(nil), tb...)
+						run.Tables = t.tables
+					}
 					run.Starts = append(run.Starts, live.TapStart{Offset: n + pic.start - skip, Kind: ts.RAPIDR, At: pic.at})
-				}
-				if !t.begun && skip > 0 {
-					run.Tables = append([]byte(nil), pic.data[:skip]...)
 				}
 				n += copy(p[n:], data)
 				t.pos++
@@ -314,6 +372,26 @@ func (t *fakeTap) Read(ctx context.Context, p []byte) (live.TapRun, error) {
 			return live.TapRun{}, ctx.Err()
 		}
 	}
+}
+
+// sameTables compares tables as live does, by their sections: the continuity counters of the
+// packets do not count.
+func sameTables(a, b []byte) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if i%ts.PacketSize == 3 {
+			if a[i]&0xF0 != b[i]&0xF0 {
+				return false
+			}
+			continue
+		}
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func (t *fakeTap) Close() {

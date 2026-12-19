@@ -163,11 +163,16 @@ func TestWriterDisturbance(t *testing.T) {
 		state  string
 		reason string
 		least  time.Duration // missing at least
+		held   live.TapSeam  // the reception held on through it (holdOn): the seam of the tap
 	}{
 		{name: "30 s in the programme", at: 15 * time.Minute, d: 30 * time.Second, state: model.RecordingIncomplete, reason: model.RecordingGap, least: 30 * time.Second},
 		{name: "3 s in the programme", at: 15 * time.Minute, d: 3 * time.Second, state: model.RecordingCompleted, least: 3 * time.Second},
 		{name: "a minute in the lead", at: 6 * time.Minute, d: time.Minute, state: model.RecordingCompleted},
 		{name: "a minute in the lag", at: 21 * time.Minute, d: time.Minute, state: model.RecordingCompleted},
+		{name: "30 s held through, disturbed", at: 15 * time.Minute, d: 30 * time.Second, state: model.RecordingIncomplete,
+			reason: model.RecordingGap, least: 30 * time.Second, held: live.TapSeamDisturbed},
+		{name: "30 s held through, limit", at: 15 * time.Minute, d: 30 * time.Second, state: model.RecordingIncomplete,
+			reason: model.RecordingGap, least: 30 * time.Second, held: live.TapSeamLimit},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
@@ -176,12 +181,14 @@ func TestWriterDisturbance(t *testing.T) {
 				p := e.programme(chOne, "Tatort", time.Now().Add(10*time.Minute), 10*time.Minute)
 				id := e.order(pPrimary, chOne, p)
 				time.Sleep(tc.at)
-				e.taps.disturb(chOne, tc.d)
+				e.taps.disturbHeld(chOne, tc.d, tc.held)
 				time.Sleep(30 * time.Minute)
 				synctest.Wait()
 				r := e.row(id)
+				// The unread rest of the old generation is lost, as in live (the newest picture is
+				// never read): up to two pictures beyond the disturbance.
 				if r.state != tc.state || r.reason != tc.reason || r.seams != 1 || r.missing < tc.least.Milliseconds() ||
-					r.missing > (tc.least+fakeFrame+time.Second).Milliseconds() {
+					r.missing > (tc.least+2*fakeFrame+time.Second).Milliseconds() {
 					t.Fatalf("row %+v, want %s %q with %v to %v missing", r, tc.state, tc.reason, tc.least, tc.least+2*time.Second)
 				}
 				data, entries := e.files(id)
@@ -189,7 +196,7 @@ func TestWriterDisturbance(t *testing.T) {
 				for _, en := range entries {
 					if en.seam {
 						seams++
-						if en.gap < tc.d || en.gap > tc.d+fakeFrame+time.Second {
+						if en.gap < tc.d || en.gap > tc.d+2*fakeFrame+time.Second {
 							t.Fatalf("seam with a gap of %v, want about %v", en.gap, tc.d)
 						}
 					}
@@ -375,5 +382,114 @@ func TestWriterBufferRunsOver(t *testing.T) {
 			t.Fatalf("gap %v", gap)
 		}
 		checkEntries(t, data, entries)
+	})
+}
+
+// The ring overtakes the tap (TapSeamOverrun, K32-T-09): the recording goes on at the next entry
+// point of the same generation; the gap of the seam is the stream time it skipped, not the wall
+// time.
+func TestWriterRingOverrun(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newWriterEnv(t, false)
+		e.start()
+		p := e.programme(chOne, "Tatort", time.Now().Add(10*time.Minute), 10*time.Minute)
+		id := e.order(pPrimary, chOne, p)
+		time.Sleep(15 * time.Minute)
+		synctest.Wait()
+		e.taps.overrun(chOne, 20)
+		time.Sleep(11 * time.Minute)
+		synctest.Wait()
+		r := e.row(id)
+		if r.state != model.RecordingIncomplete || r.reason != model.RecordingGap || r.seams != 1 {
+			t.Fatalf("row %+v", r)
+		}
+		data, entries := e.files(id)
+		checkEntries(t, data, entries)
+		for _, en := range entries {
+			// 20 pictures skipped, up to a group of pictures and a block more (H-1).
+			if en.seam && (en.gap < 20*fakeFrame || en.gap > (20+fakeGOP+fakeBlock)*fakeFrame) {
+				t.Fatalf("the seam of the overrun has a gap of %v, want about 20 s", en.gap)
+			}
+		}
+	})
+}
+
+// The tables change in the middle of the recording: the run before ends at the change, the new
+// tables are written at the place of the change and before every entry point after it, and the
+// first entry after it is marked (K32-T-14).
+func TestWriterTablesChange(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newWriterEnv(t, false)
+		e.start()
+		p := e.programme(chOne, "Tatort", time.Now().Add(10*time.Minute), 10*time.Minute)
+		id := e.order(pPrimary, chOne, p)
+		time.Sleep(15 * time.Minute)
+		synctest.Wait()
+		e.taps.tables(chOne, 7)
+		time.Sleep(11 * time.Minute)
+		synctest.Wait()
+		if r := e.row(id); r.state != model.RecordingCompleted {
+			t.Fatalf("row %+v", r)
+		}
+		data, entries := e.files(id)
+		checkEntries(t, data, entries)
+		changedAt := -1
+		for i, en := range entries {
+			version := data[en.offset+tablesLen-1]
+			if i > 0 && en.changed {
+				if changedAt >= 0 {
+					t.Fatalf("entries %d and %d both mark a change", changedAt, i)
+				}
+				changedAt = i
+				// The new tables at the place of the change, then the ones of the stream.
+				if data[en.offset-1] != 7 || data[en.offset-tablesLen-1] != 7 {
+					t.Fatalf("entry %d: the new tables are not at the place of the change", i)
+				}
+			}
+			if want := changedAt >= 0; (version == 7) != want {
+				t.Fatalf("entry %d: tables of version %d, change at entry %d", i, version, changedAt)
+			}
+		}
+		if changedAt < 0 {
+			t.Fatal("no entry marks the change")
+		}
+	})
+}
+
+// After a restart the provider refuses the slot of a login with a limit for 60 s (live waits that
+// long, restartHeld): the recording stays «Läuft» without a tap and is resumed when the slot comes,
+// with a seam (K32-T-25).
+func TestWriterResumeAtALimitedLogin(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newWriterEnv(t, false)
+		e.start()
+		p := e.programme(chOne, "Tatort", time.Now().Add(10*time.Minute), 10*time.Minute)
+		id := e.order(pPrimary, chOne, p)
+		time.Sleep(13 * time.Minute)
+		synctest.Wait()
+		e.restart(time.Minute, func() {
+			e.taps.set(func(f *fakeTaps) { f.refuse[chOne] = live.ErrTapNoSlot })
+		})
+		time.Sleep(time.Minute - time.Second)
+		synctest.Wait()
+		if r := e.row(id); r.state != model.RecordingRunning {
+			t.Fatalf("without a slot: %+v", r)
+		}
+		if _, _, open := e.taps.counts(); open != 0 {
+			t.Fatal("a tap without a slot")
+		}
+		e.taps.set(func(f *fakeTaps) { delete(f.refuse, chOne) })
+		e.taps.hint()
+		synctest.Wait()
+		if _, _, open := e.taps.counts(); open != 1 {
+			t.Fatal("not resumed at the hint")
+		}
+		time.Sleep(12 * time.Minute)
+		synctest.Wait()
+		r := e.row(id)
+		if r.state != model.RecordingIncomplete || r.reason != model.RecordingGap || r.seams != 1 ||
+			r.missing < (2*time.Minute).Milliseconds() || r.missing > (2*time.Minute+15*time.Second).Milliseconds() {
+			t.Fatalf("row %+v", r)
+		}
 	})
 }
