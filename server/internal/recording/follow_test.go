@@ -343,3 +343,92 @@ func TestFollowMarkersAndForeignRows(t *testing.T) {
 		t.Errorf("the recording of the other mode changed: %+v", r)
 	}
 }
+
+// A planned recording of a rule follows its programme like a single one; the rule plans no second
+// row for the airing (H-9).
+func TestFollowMovesAPlannedRuleRecording(t *testing.T) {
+	t.Parallel()
+	e := newPlanEnv(t, false)
+	p := e.episodeAt(chOne, "Die Reporter", time.Now().Add(2*time.Hour), 1, 1, "EP01234567.0001", "EP01234567")
+	e.rule(pPrimary, chOne, p)
+	later := moved(p, 20*time.Minute, 50*time.Minute)
+	e.replace(chOne, later)
+	e.svc.GuidesLoaded(e.ctx, nil)
+	if got, want := e.ruleStarts(model.RecordingPlanned), starts(later); !slices.Equal(got, want) {
+		t.Fatalf("planned %v, want %v", got, want)
+	}
+	if n := e.count(`SELECT count(*) FROM recordings WHERE air_end = ? AND window_end = ? AND programme_lost = 0`,
+		later.End.UnixMilli(), later.End.Add(Lag).UnixMilli()); n != 1 {
+		t.Error("the end did not follow")
+	}
+}
+
+// Programme data name their times with the offset of the day (+0100 or +0200); across the change of
+// daylight saving time the same moment with another offset is the same programme, and a moment an
+// hour away is a move (H-9).
+func TestFollowAcrossTheTimeChange(t *testing.T) {
+	t.Parallel()
+	e := newPlanEnv(t, false)
+	at := func(v string) time.Time {
+		tm, err := time.Parse("20060102150405 -0700", v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tm
+	}
+	e.svc.now = func() time.Time { return at("20270327210000 +0100") }
+	p := e.programme(chOne, "Nachtfilm", at("20270328033000 +0200"), time.Hour)
+	id := e.order(pPrimary, chOne, p)
+	e.replace(chOne, e.programmeOf(chOne, "Nachtfilm", at("20270328023000 +0100"), time.Hour))
+	e.svc.GuidesLoaded(e.ctx, nil)
+	if r := e.row(id); r.airStart != p.Start.UnixMilli() || e.lost(id) {
+		t.Fatalf("the same moment with another offset: %+v, lost %v", r, e.lost(id))
+	}
+	earlierStart := at("20270328013000 +0100")
+	e.replace(chOne, e.programmeOf(chOne, "Nachtfilm", earlierStart, time.Hour))
+	e.svc.GuidesLoaded(e.ctx, nil)
+	if r := e.row(id); r.airStart != earlierStart.UnixMilli() || r.airStart != p.Start.Add(-time.Hour).UnixMilli() || e.lost(id) {
+		t.Fatalf("an hour earlier: %+v, lost %v", r, e.lost(id))
+	}
+}
+
+// The programme channel of a channel changed: the recording follows the programmes of the new
+// mapping, not those of the old one (section 7.4, H-9).
+func TestFollowANewMapping(t *testing.T) {
+	t.Parallel()
+	e := newPlanEnv(t, false)
+	at := time.Now().Add(6 * time.Hour).UTC().Truncate(time.Millisecond)
+	p := e.programme(chOne, "Tatort", at, time.Hour)
+	id := e.order(pPrimary, chOne, p)
+	e.replace(chTwo, moved(p, 10*time.Minute, time.Hour))
+	e.live.setMapping(chOne, chTwo)
+	e.svc.GuidesLoaded(e.ctx, nil)
+	if r := e.row(id); r.airStart != at.Add(10*time.Minute).UnixMilli() || e.lost(id) {
+		t.Fatalf("with the new mapping: %+v, lost %v", r, e.lost(id))
+	}
+}
+
+// Only the cancelled airing is blocked (K32-T-32): a repeat of the episode at another airing is
+// planned (H-9).
+func TestFollowRepeatOfACancelledEpisode(t *testing.T) {
+	t.Parallel()
+	e := newPlanEnv(t, false)
+	now := time.Now()
+	p1 := e.episodeAt(chOne, "Die Reporter", now.Add(2*time.Hour), 1, 1, "EP01234567.0001", "EP01234567")
+	repeat := e.episodeAt(chOne, "Die Reporter", now.Add(5*time.Hour), 1, 1, "EP01234567.0001", "EP01234567")
+	e.rule(pPrimary, chOne, p1)
+	if got, want := e.ruleStarts(model.RecordingPlanned), starts(p1); !slices.Equal(got, want) {
+		t.Fatalf("planned %v, want %v", got, want)
+	}
+	marker := e.text(`SELECT public_id FROM recordings WHERE rule_id IS NOT NULL`)
+	if err := e.svc.StopRecording(e.ctx, nil, session(pPrimary), marker); err != nil {
+		t.Fatal(err)
+	}
+	e.svc.GuidesLoaded(e.ctx, nil)
+	if got, want := e.ruleStarts(model.RecordingPlanned), starts(repeat); !slices.Equal(got, want) {
+		t.Fatalf("planned %v, want the repeat %v", got, want)
+	}
+	if n := e.count(`SELECT count(*) FROM recordings WHERE public_id = ? AND cancelled_marker = 1`, marker); n != 1 {
+		t.Error("the marker went")
+	}
+}
