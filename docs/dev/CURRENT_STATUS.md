@@ -228,11 +228,44 @@ Vertrag 1.60.0, nur additiv.
   `setLiveRecordingQuota`. Sperre aus 6.7: Solange Aufnahmen des laufenden Betriebs in einen Speicher
   geschrieben wurden, nimmt der Server beim Festlegen nur einen Ordner mit der Marke desselben Speichers an;
   ein leerer Ordner (auch derselbe Pfad) wird mit 409 `recording_folder_invalid` (`empty_or_marked`)
-  abgelehnt und bekommt keine Marke.
+  abgelehnt und bekommt keine Marke. Solange eine Aufnahme des laufenden Betriebs läuft, ändert sich der
+  Ordner gar nicht, auch nicht auf einen Ordner mit der Marke desselben Speichers: 409 `recording_active`
+  (Vertrag 1.60.0, nur ein neuer Code an der bestehenden 409). Beides prüft der Server in der
+  Transaktion, die die Einstellung schreibt, noch einmal; die Zulassung liest die Einstellung in ihrer
+  Transaktion und lässt eine Aufnahme nicht zu, wenn der Speicher seit der Runde gewechselt hat.
 - **Programmführer:** `LiveProgramme` und `LiveProgrammeBrief` tragen das freiwillige Kennzeichen
   `recording` (Kennung und Zustand), im Handler aus dem Aufnahmedienst ergänzt und nach 9.3 gefiltert.
   `live` importiert `recording` nicht; `recording` liest den Fernsehdienst über eine eigene Schnittstelle
   (`live/recordchannel.go`: Sender ohne Adresse, Sender «Nur im Heimnetz», Ort der Anfrage).
+
+**Nach dem Review (19. Dezember 2026):** Ein Auftrag, dessen vorhandene Aufnahme das Profil nicht sehen
+darf, bekommt genau die Antwort eines neuen Auftrags (dieselben Grenzen in derselben Reihenfolge, dann 202);
+eine sichtbare vorhandene bleibt 200. Merkt sich die vorhandene «Nur im Heimnetz», ist der Auftrag ausser
+Haus 404. Zählen der 500 und Anlegen sind eine Schreibtransaktion. Der Cursor trägt die öffentliche Kennung
+statt der Zeilennummer, und sie entscheidet auch Gleichstände. Die zwei Eindeutigkeiten gelten je Herkunft
+(Migration 00111 an Ort und Stelle geändert, `aufnahmen-3b1.sql` neu eingefroren). Ein Beenden, das in das
+Herunterfahren fällt, meldet einen Fehler statt Erfolg; `Stop` wartet einen laufenden Beginn ab. Eine
+Fortsetzung prüft Fernsehrecht und Sender. Ein Fehler beim Lesen der Kennzeichen kostet nur die
+Kennzeichen (geloggt ohne Titel), nicht die Senderliste oder den Programmführer. Die Aufnahme merkt sich
+den Programmkanal (`epg_source_id`, `epg_channel_id`). Eine verletzte Eindeutigkeit erkennt der Server am
+Fehlercode des Treibers.
+
+**Bekannte Grenzen:**
+
+- Bis Paket 4b läuft der Planer im Server nicht: Eine wartende Sofortaufnahme bleibt über das Ende ihres
+  Fensters «Wartend», und ein weiterer Auftrag auf demselben Sender bekommt die abgelaufene Zeile zurück.
+- `CountStoredRecordings` zählt auch Zeilen ohne Datei: Ein leerer Ordner bleibt gesperrt, bis die Zeilen
+  gelöscht sind (Löschen kommt mit 4c).
+- Jede Runde liest jede aktive Zeile einzeln neu, und `ListRecordingProblemActivity` sortiert ohne Index.
+  Beides zählt erst bei einem grossen Bestand und ist unverändert.
+- Nach 4b verschoben: eine Frist für `Run.Stop`, weil `stopRunning` `s.begin` hält, bis `Run.Done` kommt.
+- Ein Beenden, das in das Herunterfahren fällt, antwortet 500; an `stopLiveRecording` ist 500 im Vertrag
+  nicht beschrieben (wie an den anderen Operationen).
+
+**Offen für Marco (nicht gebaut):**
+
+- Ein Kinderprofil kann bis zu 500 Aufträge anlegen, die es selbst nicht sieht (O-4). Vorschlag: eine
+  Grenze je Profil für offene Aufträge, die das Profil nicht sieht.
 
 **Nicht in diesem Teil:** Serienregeln, Nachziehen nach den Programmdaten, Folgenschlüssel, Löschen von
 Profil und Konto (Teil 2); Schreiber und Datei (4b); Löschen, Meldungen, Verlauf und der Versuch nach dem
