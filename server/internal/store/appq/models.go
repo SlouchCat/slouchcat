@@ -1249,6 +1249,15 @@ type RecordingMetum struct {
 	UpdatedAt      int64
 }
 
+type RecordingProgress struct {
+	ProfileID   int64
+	RecordingID int64
+	PositionMs  int64
+	DurationMs  int64
+	Watched     int64
+	UpdatedAt   int64
+}
+
 type RecordingRule struct {
 	ID            int64
 	PublicID      string
@@ -1266,6 +1275,12 @@ type RecordingRule struct {
 	LimitReached  int64
 	CreatedAt     int64
 	UpdatedAt     int64
+}
+
+type RecordingWatchTime struct {
+	ProfileID int64
+	Quarter   int64
+	PlayedMs  int64
 }
 
 type SearchDoc struct {

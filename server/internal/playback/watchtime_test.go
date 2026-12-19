@@ -212,3 +212,57 @@ func TestWatchTimeCountsRadioListenTime(t *testing.T) {
 		}
 	}
 }
+
+// Played recordings (recording_watch_time, concept 32 section 11.5, K32-T-50) are the fourth source
+// of the K-5 daily limit and of the report, next to titles, radio and TV; each source counts once,
+// and another profile's time never counts.
+func TestWatchTimeCountsRecordingWatchTime(t *testing.T) {
+	t.Parallel()
+	f := vistest.New(t)
+	now := time.Date(2026, 10, 21, 12, 0, 0, 0, zurich)
+	clock := &manualClock{now: now}
+	s := New(f.DB, vistest.Logger(), WithClock(clock.Now), WithTokenKey(testKey))
+	ctx := context.Background()
+	kid := f.AddLimitedProfile(t, "Kind", model.PlaybackLimits{WatchLimitMinutes: 30})
+	quarter := func(t time.Time) int64 { return t.UnixMilli() / 900_000 }
+	for _, l := range []struct {
+		table  string
+		at     time.Time
+		played int64
+	}{
+		{"radio_listen_time", time.Date(2026, 10, 21, 10, 0, 0, 0, zurich), 60_000},
+		{"live_watch_time", time.Date(2026, 10, 21, 10, 0, 0, 0, zurich), 120_000},
+		{"recording_watch_time", time.Date(2026, 10, 21, 10, 0, 0, 0, zurich), 300_000},  // same quarter, own source
+		{"recording_watch_time", time.Date(2026, 10, 20, 23, 45, 0, 0, zurich), 180_000}, // yesterday
+		{"recording_watch_time", time.Date(2026, 10, 17, 10, 0, 0, 0, zurich), 900_000},  // before the report range
+	} {
+		if _, err := f.DB.Write.Exec(`INSERT INTO `+l.table+` (profile_id, quarter, played_ms) VALUES (?, ?, ?)`,
+			kid.ID, quarter(l.at), l.played); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.DB.Write.Exec(`INSERT INTO recording_watch_time (profile_id, quarter, played_ms) VALUES (?, ?, 900000)`,
+		f.P18.ID, quarter(now.Add(-time.Hour))); err != nil {
+		t.Fatal(err)
+	}
+	wt, err := s.WatchTime(ctx, kid, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if wt == nil || *wt != (model.WatchTime{LimitMinutes: 30, UsedMinutes: 8, RemainingMinutes: 22}) {
+		t.Errorf("watch time = %+v, want 8 of 30 minutes used (1 radio + 2 TV + 5 recordings)", wt)
+	}
+	rep, err := s.WatchReport(ctx, browserSession(t, f, f.P18), kid.ID, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []model.WatchDay{{Date: "2026-10-20", Minutes: 3}, {Date: "2026-10-21", Minutes: 8}}
+	if len(rep.Days) != len(want) {
+		t.Fatalf("days = %+v", rep.Days)
+	}
+	for i := range want {
+		if rep.Days[i] != want[i] {
+			t.Errorf("day %d = %+v, want %+v", i, rep.Days[i], want[i])
+		}
+	}
+}

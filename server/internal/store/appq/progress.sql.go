@@ -333,6 +333,9 @@ SELECT CAST(
   + COALESCE((SELECT SUM(lw.played_ms) FROM live_watch_time AS lw
               WHERE lw.profile_id = ?1 AND lw.quarter * 900000 >= ?2
                 AND lw.quarter * 900000 < ?3), 0)
+  + COALESCE((SELECT SUM(rw.played_ms) FROM recording_watch_time AS rw
+              WHERE rw.profile_id = ?1 AND rw.quarter * 900000 >= ?2
+                AND rw.quarter * 900000 < ?3), 0)
   AS INTEGER) AS played_ms
 `
 
@@ -344,8 +347,9 @@ type SumPlayedMsParams struct {
 
 // Played time of a profile in [from, to) by server time (K-5 watch time, one calendar day): titles
 // plus listened radio (radio_listen_time, concept 16 section 7.10) plus watched TV (live_watch_time,
-// concept 31 section 14). Radio and TV count per quarter hour; a day starts on a quarter hour (see
-// below), so a quarter lies wholly inside or outside the day.
+// concept 31 section 14) plus played recordings (recording_watch_time, concept 32 section 11.5).
+// Radio, TV and recordings count per quarter hour; a day starts on a quarter hour (see below), so a
+// quarter lies wholly inside or outside the day.
 func (q *Queries) SumPlayedMs(ctx context.Context, arg SumPlayedMsParams) (int64, error) {
 	row := q.db.QueryRowContext(ctx, sumPlayedMs, arg.ProfileID, arg.FromMs, arg.ToMs)
 	var played_ms int64
@@ -364,6 +368,9 @@ FROM (
     UNION ALL
     SELECT lw.quarter, lw.played_ms FROM live_watch_time AS lw
     WHERE lw.profile_id = ?1 AND lw.quarter * 900000 >= ?2 AND lw.quarter * 900000 < ?3
+    UNION ALL
+    SELECT rw.quarter, rw.played_ms FROM recording_watch_time AS rw
+    WHERE rw.profile_id = ?1 AND rw.quarter * 900000 >= ?2 AND rw.quarter * 900000 < ?3
 ) AS played
 GROUP BY quarter
 ORDER BY quarter
@@ -383,7 +390,8 @@ type SumPlayedMsByQuarterHourRow struct {
 // Played time of a profile in [from, to) per quarter hour of server time (K-5 report): every UTC
 // offset is a multiple of 15 minutes, so each quarter hour lies within one local calendar day.
 // Listened radio (radio_listen_time) adds to the quarter hours of titles (concept 16 section 7.10),
-// watched TV (live_watch_time) as well (concept 31 section 14).
+// watched TV (live_watch_time) as well (concept 31 section 14), and played recordings
+// (recording_watch_time, concept 32 section 11.5).
 func (q *Queries) SumPlayedMsByQuarterHour(ctx context.Context, arg SumPlayedMsByQuarterHourParams) ([]SumPlayedMsByQuarterHourRow, error) {
 	rows, err := q.db.QueryContext(ctx, sumPlayedMsByQuarterHour, arg.ProfileID, arg.FromMs, arg.ToMs)
 	if err != nil {

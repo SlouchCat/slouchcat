@@ -233,3 +233,34 @@ func frozenAufnahmen5aCoversTheStage(t *testing.T, db *DB) {
 		}
 	}
 }
+
+// aufnahmen-5b.sql (concept 32 package 5b, migration 00115): aufnahmen-5a.sql migrated to 00115, then
+// what the playback writes: the probe of a completed recording (once), the progress of two profiles
+// in it (one watched past 90 %, one not), their played time per quarter hour and its sum in the
+// history row. After the later migrations every value is still there.
+func frozenAufnahmen5bCoversTheStage(t *testing.T, db *DB) {
+	t.Helper()
+	for what, query := range map[string]string{
+		"migration 00115 recorded as applied": `SELECT count(*) FROM goose_db_version WHERE version_id = 115 AND is_applied = 1`,
+		"the probe of the completed recording": `SELECT count(*) FROM recordings WHERE id = 2
+			AND json_extract(probe, '$.format.format_name') = 'mpegts' AND json_array_length(probe, '$.streams') = 2`,
+		"the watched progress of a profile": `SELECT count(*) FROM recording_progress WHERE profile_id = 2 AND recording_id = 2
+			AND position_ms = 3800000 AND duration_ms = 4200000 AND watched = 1`,
+		"the open progress of another profile": `SELECT count(*) FROM recording_progress WHERE profile_id = 1 AND recording_id = 2
+			AND position_ms = 600000 AND watched = 0`,
+		"the played time per quarter hour": `SELECT count(*) = 3 FROM recording_watch_time WHERE (profile_id = 2 AND quarter IN (1997344, 1997345))
+			OR (profile_id = 1 AND quarter = 1997346 AND played_ms = 600000)`,
+		"the sum in the history row": `SELECT count(*) FROM recording_history WHERE recording_id = 2
+			AND played_ms = (SELECT SUM(played_ms) FROM recording_watch_time)`,
+		"foreign keys of the frozen state hold": `SELECT count(*) = 0 FROM pragma_foreign_key_check`,
+	} {
+		var n int
+		if err := db.Read.QueryRow(query).Scan(&n); err != nil {
+			t.Errorf("%s: %v", what, err)
+			continue
+		}
+		if n == 0 {
+			t.Errorf("frozen aufnahmen-5b state has no %s", what)
+		}
+	}
+}
