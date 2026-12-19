@@ -569,3 +569,61 @@ func TestCompareChangesNothingInReadonly(t *testing.T) {
 		t.Error("the comparison changed something in readonly")
 	}
 }
+
+// An account whose recordings were all deleted before still has its folder; its deletion puts the
+// empty folder on the list, and it goes (S-2 of the security review of package 4c, section 9.4).
+func TestAccountDeletionRemovesAnEmptyAccountFolder(t *testing.T) {
+	e := newPlanEnv(t, false)
+	id, dir := e.stored(1, pPrimary, 188, nil)
+	if err := e.svc.DeleteRecording(e.ctx, nil, session(pPrimary), id); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.sweep(); err != nil {
+		t.Fatal(err)
+	}
+	acct := filepath.Dir(dir)
+	if !gone(t, dir) || gone(t, acct) || e.count(`SELECT count(*) FROM recordings WHERE account_id = 1`) != 0 {
+		t.Fatalf("before the deletion: recording gone %v, account folder gone %v", gone(t, dir), gone(t, acct))
+	}
+	tx, err := e.db.Write.BeginTx(e.ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := e.svc.AccountDeleting(e.ctx, 1, tx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{`DELETE FROM profiles WHERE account_id = 1`, `DELETE FROM accounts WHERE id = 1`} {
+		if _, err := tx.ExecContext(e.ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if n := e.count(`SELECT count(*) FROM recording_deletions WHERE kind = 'account'`); n != 1 {
+		t.Fatalf("account entries %d, want 1", n)
+	}
+	after(e.ctx)
+	e.svc.sweeps.Wait()
+	if !gone(t, acct) || e.count(`SELECT count(*) FROM recording_deletions`) != 0 {
+		t.Errorf("after the deletion: account folder gone %v, entries %d", gone(t, acct), e.count(`SELECT count(*) FROM recording_deletions`))
+	}
+}
+
+// An account without a folder key never had a folder: its deletion puts nothing on the list.
+func TestAccountDeletionWithoutAFolderKey(t *testing.T) {
+	e := newPlanEnv(t, false)
+	tx, err := e.db.Write.BeginTx(e.ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := e.svc.AccountDeleting(e.ctx, 2, tx); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := tx.QueryRowContext(e.ctx, `SELECT count(*) FROM recording_deletions`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("entries %d, %v", n, err)
+	}
+}

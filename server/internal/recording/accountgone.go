@@ -75,8 +75,12 @@ func (s *Service) EndAccount(ctx context.Context, accountID int64) error {
 func (s *Service) AccountDeleting(ctx context.Context, accountID int64, tx *sql.Tx) (func(context.Context), error) {
 	n := 0
 	if tx != nil { // the transaction of package auth; a caller without one has nothing to put on the list
-		var err error
-		if n, err = deletionsAtAccount(ctx, recordingq.New(tx), accountID, s.now().UnixMilli()); err != nil {
+		q := recordingq.New(tx)
+		st, err := readSettings(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		if n, err = deletionsAtAccount(ctx, q, accountID, st.store, flag(s.sandbox), s.now().UnixMilli()); err != nil {
 			return nil, fmt.Errorf("recording: delete list of the account: %w", err)
 		}
 	}

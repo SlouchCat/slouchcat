@@ -300,11 +300,23 @@ func (s *Service) observeState(st recstore.State) {
 
 // deletionsAtAccount puts the places of the recordings of an account that is being deleted on the
 // delete list, and the folder of the account after them, in the transaction that deletes it (section
-// 9.4). Places of the other mode go on the list with their origin and are never worked off here.
-func deletionsAtAccount(ctx context.Context, q *recordingq.Queries, accountID, now int64) (int, error) {
+// 9.4). Places of the other mode go on the list with their origin and are never worked off here. The
+// folder of the account goes on the list for every store of its places and for the store set now
+// (store, in the running mode origin), also when it has no recording left (S-2): an account with a
+// folder key may have a folder there.
+func deletionsAtAccount(ctx context.Context, q *recordingq.Queries, accountID int64, store string, origin, now int64) (int, error) {
 	places, err := q.ListAccountRecordingPlaces(ctx, accountID)
-	if err != nil || len(places) == 0 {
+	if err != nil {
 		return 0, err
+	}
+	if len(places) == 0 {
+		a, err := q.GetRecordingAccount(ctx, accountID)
+		if err != nil {
+			return 0, fmt.Errorf("account: %w", err)
+		}
+		if !a.RecordingKey.Valid || !recstore.ValidKey(a.RecordingKey.String) || store == "" {
+			return 0, nil // no folder key: the account never had a folder
+		}
 	}
 	key, err := accountKeyIn(ctx, q, accountID)
 	if err != nil {
@@ -315,6 +327,9 @@ func deletionsAtAccount(ctx context.Context, q *recordingq.Queries, accountID, n
 		origin int64
 	}
 	seen := map[folder]bool{}
+	if store != "" {
+		seen[folder{store, origin}] = true
+	}
 	for _, p := range places {
 		if !p.StoreID.Valid || !recstore.ValidKey(p.PublicID) {
 			continue
