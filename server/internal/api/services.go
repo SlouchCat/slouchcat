@@ -971,4 +971,27 @@ type RecordingService interface {
 	// RecordingImage answers getLiveRecordingImage: model.ErrNotFound for everything the profile
 	// may not see and a request of another site, model.ErrTMDBUnreachable for now.
 	RecordingImage(ctx context.Context, r *http.Request, session model.Session, id, kind, size string, preferWebP bool) (model.StreamSource, error)
+
+	// Package 5b: the playback in the form Original (section 11).
+
+	// StartPlayback answers startLiveRecordingPlayback: model.ErrNotFound, *model.WatchLimitError,
+	// model.ErrRecordingNotPlayable, *model.StreamLimitError, model.ErrNotImplemented (the form
+	// conversion, package 5c), *model.ValidationError.
+	StartPlayback(ctx context.Context, r *http.Request, session model.Session, publicID string, in model.RecordingPlayInput) (model.RecordingPlayback, error)
+	// ReportProgress answers reportLiveRecordingProgress: model.ErrNotFound, *model.WatchLimitError
+	// (the playbacks of the profile ended), *model.ValidationError.
+	ReportProgress(ctx context.Context, r *http.Request, session model.Session, id string, in model.RecordingProgressReport) error
+	// EndPlayback answers endLiveRecordingPlayback: model.ErrNotFound.
+	EndPlayback(ctx context.Context, session model.Session, id string) error
+	// ServePlaylist writes the playlist of a playback (getLiveRecordingPlaylist); errors are not
+	// written: model.ErrNotFound, model.ErrRecordingNotPlayable.
+	ServePlaylist(w http.ResponseWriter, r *http.Request, session model.Session, id string) error
+	// ServeSegment writes a segment of a playback (getLiveRecordingSegment); errors are not written:
+	// model.ErrNotFound, model.ErrProgressRequired, model.ErrRecordingNotPlayable.
+	ServeSegment(w http.ResponseWriter, r *http.Request, session model.Session, id string, n int64) error
+	// EndLoginPlayback, EndProfilePlayback and EndAccountPlayback end the playbacks of a login, a
+	// profile or an account (SessionEnds).
+	EndLoginPlayback(ctx context.Context, sessionID int64)
+	EndProfilePlayback(ctx context.Context, profileID int64)
+	EndAccountPlayback(ctx context.Context, accountID int64)
 }

@@ -1159,6 +1159,22 @@ var profileRegistry = map[string]profileCall{
 	"getLiveRecordingImage": {contract: "GET /live/recordings/{recordingId}/images/{kind}/{size}",
 		path: "/live/recordings/01KD0000000000000000000009/images/poster/w400",
 		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	// Contract 1.60.0 (concept 32 package 5b): every recording and every playback is unknown (404
+	// not_found). TestRecordingPlaybackViewers starts playbacks over HTTP; the service tests of
+	// package recording play them.
+	"startLiveRecordingPlayback": {contract: "POST /live/recordings/{recordingId}/play", path: "/live/recordings/01KD0000000000000000000009/play",
+		body: `{}`, want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"reportLiveRecordingProgress": {contract: "POST /live/recordings/sessions/{sessionId}/progress",
+		path: "/live/recordings/sessions/0123456789abcdef0123456789abcdef/progress", body: `{"seq":1,"positionMs":0,"playedMs":0,"state":"playing"}`,
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"endLiveRecordingPlayback": {contract: "DELETE /live/recordings/sessions/{sessionId}", path: "/live/recordings/sessions/0123456789abcdef0123456789abcdef",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"getLiveRecordingPlaylist": {contract: "GET /live/recordings/sessions/{sessionId}/index.m3u8",
+		path: "/live/recordings/sessions/0123456789abcdef0123456789abcdef/index.m3u8",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"getLiveRecordingSegment": {contract: "GET /live/recordings/sessions/{sessionId}/seg/{n}",
+		path: "/live/recordings/sessions/0123456789abcdef0123456789abcdef/seg/0",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 }
 
 // liveTVStatus is the answer of listLiveChannels for p: 200 with both halves of the right as the

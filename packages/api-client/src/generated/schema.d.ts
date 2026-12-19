@@ -7079,6 +7079,137 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/live/recordings/{recordingId}/play": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin the playback of a recording (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5b, section 11). Checked like `getLiveRecording` (404
+         *     for everything the profile may not see). The server decides the form from the probe of the
+         *     recording, `capabilities` and the limits of the profile: `original` for a device that plays
+         *     MPEG-TS (`containers` lists `ts`) and the codecs of the recording: an HLS playlist of pieces of
+         *     the recording's file between entry points (`playlistUrl`), without conversion. A running
+         *     recording plays once its first segment of about four seconds is recorded; `growing` is set
+         *     while it runs, and `availableMs` is the recorded time the playlist covers now.
+         *     `positionMs` is where the profile stopped (the client seeks there; the playlist starts at 0).
+         *     The playback is a stream of the profile and of the account, counted with the library and live
+         *     TV, and its played time counts toward the daily watch time; it plays only while the player
+         *     reports its progress (`reportLiveRecordingProgress`, every 10 s). The session id is valid
+         *     only with the login and the profile that began it; it ends after 2 minutes without a request,
+         *     at a logout, a profile switch, when the recording goes or the profile may no longer see it.
+         */
+        post: operations["startLiveRecordingPlayback"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/sessions/{sessionId}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report the progress of a recording's playback (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5b, section 11.5). Every 10 s while the player plays,
+         *     and at a pause and the end: the position, the time actually played since the previous report
+         *     and a sequence number per report of this playback, counting up from 1. A report whose number
+         *     is not above the last one counts nothing (a repeat or a late one). The server bounds the played
+         *     time to the time that passed since the previous report (plus 10 %); it counts toward the daily
+         *     watch time of the profile. The server keeps the position per profile and recording
+         *     (`LiveRecording.progress`). Without a report for more than 60 s the playback gets no segment
+         *     until one comes. At the daily limit the playbacks of the profile end.
+         */
+        post: operations["reportLiveRecordingProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End the playback of a recording (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5b). The playback ends; its stream no longer counts.
+         */
+        delete: operations["endLiveRecordingPlayback"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/sessions/{sessionId}/index.m3u8": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * HLS playlist of a recording's playback (binary, contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5b, sections 11.2 and 11.3). Implemented as an
+         *     `http.Handler` (CLAUDE.md rule 6). The form `original`: `EXT-X-PLAYLIST-TYPE:EVENT`,
+         *     `EXT-X-START:TIME-OFFSET=0`, `EXT-X-TARGETDURATION:10`, one MPEG-TS segment of about four
+         *     seconds per piece of the recording between two entry points, numbered from 0 for good, an
+         *     `EXT-X-DISCONTINUITY` before the first segment after a seam (the time stamps jump there). While
+         *     the recording runs the playlist grows; it ends with `EXT-X-ENDLIST` once the recording ended.
+         *     Segment URIs are relative. Every request checks the session, the TV right, the place and the
+         *     visibility of the recording again; a request another site started with the cookie of the
+         *     session answers 404. `Cache-Control: no-store`.
+         */
+        get: operations["getLiveRecordingPlaylist"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/sessions/{sessionId}/seg/{n}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Segment of a recording's playback (binary, contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5b, section 11.2). Implemented as an `http.Handler`
+         *     (CLAUDE.md rule 6). Exactly the bytes of the recording's file that the index names for segment
+         *     `n` of the playlist, as MPEG-TS; a segment the index does not close yet does not exist (404).
+         *     Checked like the playlist. Without a progress report for more than 60 s the playback gets no
+         *     segment (409 `progress_required`) until one comes. `Cache-Control: no-store`.
+         */
+        get: operations["getLiveRecordingSegment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/live/recordings/rules": {
         parameters: {
             query?: never;
@@ -17301,6 +17432,73 @@ export interface components {
              */
             episodes?: number;
             metadata?: components["schemas"]["LiveRecordingMetadata"];
+            progress?: components["schemas"]["LiveRecordingProgress"];
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 package 5b, K32-T-49): where the profile stopped in the
+         *     recording, for «Weiterschauen» and the bar of a card. Absent before the profile's first
+         *     progress report.
+         */
+        LiveRecordingProgress: {
+            /** Format: int64 */
+            positionMs: number;
+            /**
+             * Format: int64
+             * @description The recorded time the playback knew at the report.
+             */
+            durationMs: number;
+            /**
+             * @description The library's rule: the recording has ended and the position is at 90 % of the duration or
+             *     beyond; a later report before that mark reopens it.
+             */
+            watched: boolean;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @description Since contract 1.60.0 (concept 32 package 5b). What the device plays. */
+        LiveRecordingPlayRequest: {
+            capabilities?: components["schemas"]["PlaybackCapabilities"];
+        };
+        /** @description Since contract 1.60.0 (concept 32 package 5b, section 11). A playback that began. */
+        LiveRecordingPlayback: {
+            /**
+             * @description `original`: MPEG-TS pieces of the recording's file. `conversion` (through the transcoder)
+             *     follows with a later package; until then a device that needs it gets no playback.
+             * @enum {string}
+             */
+            form: "original" | "conversion";
+            sessionId: string;
+            /** @description The path of the playlist (`getLiveRecordingPlaylist`), below the API base. */
+            playlistUrl: string;
+            /**
+             * Format: int64
+             * @description Where the profile stopped; 0 without a report.
+             */
+            positionMs: number;
+            /**
+             * Format: int64
+             * @description The recorded time the playlist covers now.
+             */
+            availableMs: number;
+            /** @description The recording still runs; the playlist grows and gets its end when it ends. */
+            growing: boolean;
+        };
+        /** @description Since contract 1.60.0 (concept 32 package 5b, section 11.5). One progress report. */
+        LiveRecordingProgressReport: {
+            /**
+             * Format: int64
+             * @description Counts up from 1 per report of this playback.
+             */
+            seq: number;
+            /** Format: int64 */
+            positionMs: number;
+            /**
+             * Format: int64
+             * @description The time actually played since the previous report (pause and seeking do not count).
+             */
+            playedMs: number;
+            /** @enum {string} */
+            state: "playing" | "paused" | "ended";
         };
         /**
          * @description Since contract 1.60.0 (concept 32 package 5a, section 10.3). What the match with the metadata
@@ -17863,6 +18061,19 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /**
+         * @description No such playback, one of another login or profile, one that ended (idle for 2 minutes, a
+         *     logout, a profile switch, the recording deleted), or its recording the profile may no longer
+         *     see (`not_found`, concept 32 section 11).
+         */
+        LiveRecordingSessionNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Unknown source, channel, grant or viewer (`not_found`). */
         LiveAdminNotFound: {
             headers: {
@@ -18185,6 +18396,8 @@ export interface components {
         LiveRecordingRuleID: string;
         /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
         LiveRecordingID: string;
+        /** @description Playback session of a recording (`LiveRecordingPlayback.sessionId`, contract 1.60.0). */
+        LiveRecordingSessionID: string;
         /** @description Group id (`LiveAdminGroup.id`, contract 1.59.0). */
         LiveGroupID: number;
         /** @description Source id (`LiveSource.id`, contract 1.58.0). */
@@ -31786,6 +31999,212 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+        };
+    };
+    startLiveRecordingPlayback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingPlayRequest"];
+            };
+        };
+        responses: {
+            /** @description The playback began. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingPlayback"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile's daily watch time is used up (`watch_limit_reached`, extensions `limitMinutes`, `usedMinutes`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveRecordingNotFound"];
+            /**
+             * @description The recording has no playable data yet, or its file cannot be read here
+             *     (`recording_not_playable`); the profile already runs as many streams as its limit allows
+             *     (`stream_limit_reached`, extensions `maxStreams`, `activeStreams`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A field off its range (`validation_failed`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    reportLiveRecordingProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Playback session of a recording (`LiveRecordingPlayback.sessionId`, contract 1.60.0). */
+                sessionId: components["parameters"]["LiveRecordingSessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingProgressReport"];
+            };
+        };
+        responses: {
+            /** @description Taken. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile's daily watch time is used up (`watch_limit_reached`, extensions `limitMinutes`, `usedMinutes`); the playback ended. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveRecordingSessionNotFound"];
+            /** @description A field off its range (`validation_failed`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    endLiveRecordingPlayback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Playback session of a recording (`LiveRecordingPlayback.sessionId`, contract 1.60.0). */
+                sessionId: components["parameters"]["LiveRecordingSessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingSessionNotFound"];
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveRecordingPlaylist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Playback session of a recording (`LiveRecordingPlayback.sessionId`, contract 1.60.0). */
+                sessionId: components["parameters"]["LiveRecordingSessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The playlist. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.apple.mpegurl": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingSessionNotFound"];
+            /** @description The file of the recording cannot be read here (`recording_not_playable`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveRecordingSegment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Playback session of a recording (`LiveRecordingPlayback.sessionId`, contract 1.60.0). */
+                sessionId: components["parameters"]["LiveRecordingSessionID"];
+                /** @description Segment number. */
+                n: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Media segment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "video/mp2t": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["LiveRecordingSessionNotFound"];
+            /**
+             * @description No progress report for more than 60 s (`progress_required`); the file of the recording cannot
+             *     be read here (`recording_not_playable`).
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
         };
     };
     listLiveRecordingRules: {

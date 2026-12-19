@@ -38,22 +38,30 @@ func (e SessionEnds) Login(ctx context.Context, sessionID int64, radioBy string)
 	if e.Live != nil {
 		e.Live.EndSession(ctx, sessionID)
 	}
+	// The playbacks of recordings (concept 32 section 11.1).
+	if e.Recording != nil {
+		e.Recording.EndLoginPlayback(ctx, sessionID)
+	}
 	return nil
 }
 
-// Revoked ends the TV streams of login sessions that auth or admin revoked outside the handlers that
-// end streams (a password change, a demotion, a new app sign-in on the device, a forgotten device):
-// the library's playback rows go with the sessions, and the radio checks its sessions per request.
+// Revoked ends the TV streams and the playbacks of recordings of login sessions that auth or admin
+// revoked outside the handlers that end streams (a password change, a demotion, a new app sign-in on
+// the device, a forgotten device): the library's playback rows go with the sessions, and the radio
+// checks its sessions per request.
 func (e SessionEnds) Revoked(ctx context.Context, sessionIDs []int64) {
 	for _, id := range sessionIDs {
 		if e.Live != nil {
 			e.Live.EndSession(ctx, id)
 		}
+		if e.Recording != nil {
+			e.Recording.EndLoginPlayback(ctx, id)
+		}
 	}
 }
 
-// Account ends everything of an account before it is deleted: the playback, the running recordings
-// (concept 32 section 9.4), the TV streams (concept 31 section 14) and the radio's listen sessions
+// Account ends everything of an account before it is deleted: the playback, the playbacks and the
+// running recordings (concept 32 sections 9.4 and 11.1), the TV streams (concept 31 section 14) and the radio's listen sessions
 // (concept 16, 3.7). Nil when no service is set, so the deletion runs without a hook as before.
 func (e SessionEnds) Account() func(context.Context, int64) error {
 	if e.Playback == nil && e.Radio == nil && e.Live == nil && e.Recording == nil {
@@ -89,24 +97,36 @@ func (e SessionEnds) Profile() func(context.Context, int64) error {
 	return e.Playback.EndProfile
 }
 
-// DeletedProfile ends the TV streams of a deleted profile (concept 31 section 14).
+// DeletedProfile ends the TV streams (concept 31 section 14) and the playbacks of recordings
+// (concept 32 section 11.1) of a deleted profile.
 func (e SessionEnds) DeletedProfile(ctx context.Context, profileID int64) {
 	if e.Live != nil {
 		e.Live.EndProfile(ctx, profileID)
 	}
+	if e.Recording != nil {
+		e.Recording.EndProfilePlayback(ctx, profileID)
+	}
 }
 
-// TVAccount ends the TV streams of an account whose TV right was taken away (concept 31 section 14).
-// It only touches memory, so the callers run it before a recheck that may fail.
+// TVAccount ends the TV streams and the playbacks of recordings of an account whose TV right was
+// taken away (concept 31 section 14, concept 32 section 11.1). It only touches memory, so the callers
+// run it before a recheck that may fail.
 func (e SessionEnds) TVAccount(ctx context.Context, accountID int64) {
 	if e.Live != nil {
 		e.Live.EndAccount(ctx, accountID)
 	}
+	if e.Recording != nil {
+		e.Recording.EndAccountPlayback(ctx, accountID)
+	}
 }
 
-// TVProfile ends the TV streams of a profile whose TV right was switched off.
+// TVProfile ends the TV streams and the playbacks of recordings of a profile whose TV right was
+// switched off.
 func (e SessionEnds) TVProfile(ctx context.Context, profileID int64) {
 	if e.Live != nil {
 		e.Live.EndProfile(ctx, profileID)
+	}
+	if e.Recording != nil {
+		e.Recording.EndProfilePlayback(ctx, profileID)
 	}
 }

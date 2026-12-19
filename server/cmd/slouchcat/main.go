@@ -435,7 +435,9 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 		recording.WithServerFolders(cfg.ConfigDir, cfg.CacheDir, cfg.LivePauseDir),
 		recording.WithSeriesSecret(keyring.Derive("recording-series")),
 		// The messages of section 15: failed and incomplete recordings, storage problems.
-		recording.WithNotifier(notifySvc))
+		recording.WithNotifier(notifySvc),
+		// The probe of a recording for its playback (package 5b), over the pipe.
+		recording.WithProber(runner.ProbeRecording))
 	recordingSvc.LogState(ctx)
 	libSvc = library.New(db, queue, runner, log, library.WithTrickplayLoad(load), library.WithSandbox(cfg.Sandbox),
 		library.WithRecordingFolder(recordingSvc.Folder),
@@ -621,11 +623,24 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	if err := radioSvc.Start(ctx); err != nil {
 		return fmt.Errorf("start radio: %w", err)
 	}
-	playbackSvc.OnExtraStreams(liveSvc.ActiveStreams)
+	// The streams count in three directions (concept 32 K32-S-07): the library counts live TV and
+	// the playbacks of recordings under its start lock, live TV counts the playbacks of recordings,
+	// and a recording's playback is admitted by the library (UsePlayback).
+	playbackSvc.OnExtraStreams(func(profileID, accountID int64) (int, int) {
+		lp, la := liveSvc.ActiveStreams(profileID, accountID)
+		rp, ra := recordingSvc.ActiveStreams(profileID, accountID)
+		return lp + rp, la + ra
+	})
+	liveSvc.OnExtraStreams(recordingSvc.ActiveStreams)
+	recordingSvc.UsePlayback(playbackSvc)
+	// A recording whose age rating changed ends the playbacks of profiles that may no longer see it
+	// (section 9.3).
+	recordingSvc.OnAgeRatingChanged(recordingSvc.RecheckPlayback)
 	// A session revoked outside the handlers that end streams (password change, demotion, a new
-	// app sign-in on the device, a forgotten device) ends its TV fetches at once (concept 31, 14).
-	// The dispatcher of the handlers (api.SessionEnds, concept 32 section 11.1) ends them.
-	endRevoked := api.SessionEnds{Live: liveSvc}.Revoked
+	// app sign-in on the device, a forgotten device) ends its TV fetches and its playbacks of
+	// recordings at once (concept 31, 14; concept 32, 11.1). The dispatcher of the handlers
+	// (api.SessionEnds, concept 32 section 11.1) ends them.
+	endRevoked := api.SessionEnds{Live: liveSvc, Recording: recordingSvc}.Revoked
 	authSvc.WithSessionsRevoked(endRevoked)
 	adminSvc.WithSessionsRevoked(endRevoked)
 	if err := liveSvc.Start(ctx); err != nil {

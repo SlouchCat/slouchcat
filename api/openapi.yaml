@@ -13915,6 +13915,222 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /live/recordings/{recordingId}/play:
+    post:
+      operationId: startLiveRecordingPlayback
+      summary: Begin the playback of a recording (contract 1.60.0)
+      description: |
+        Since contract 1.60.0 (concept 32 package 5b, section 11). Checked like `getLiveRecording` (404
+        for everything the profile may not see). The server decides the form from the probe of the
+        recording, `capabilities` and the limits of the profile: `original` for a device that plays
+        MPEG-TS (`containers` lists `ts`) and the codecs of the recording: an HLS playlist of pieces of
+        the recording's file between entry points (`playlistUrl`), without conversion. A running
+        recording plays once its first segment of about four seconds is recorded; `growing` is set
+        while it runs, and `availableMs` is the recorded time the playlist covers now.
+        `positionMs` is where the profile stopped (the client seeks there; the playlist starts at 0).
+        The playback is a stream of the profile and of the account, counted with the library and live
+        TV, and its played time counts toward the daily watch time; it plays only while the player
+        reports its progress (`reportLiveRecordingProgress`, every 10 s). The session id is valid
+        only with the login and the profile that began it; it ends after 2 minutes without a request,
+        at a logout, a profile switch, when the recording goes or the profile may no longer see it.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveRecordingID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveRecordingPlayRequest"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The playback began.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveRecordingPlayback"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: The profile's daily watch time is used up (`watch_limit_reached`, extensions `limitMinutes`, `usedMinutes`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/LiveRecordingNotFound"
+        "409":
+          description: |
+            The recording has no playable data yet, or its file cannot be read here
+            (`recording_not_playable`); the profile already runs as many streams as its limit allows
+            (`stream_limit_reached`, extensions `maxStreams`, `activeStreams`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: A field off its range (`validation_failed`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /live/recordings/sessions/{sessionId}/progress:
+    post:
+      operationId: reportLiveRecordingProgress
+      summary: Report the progress of a recording's playback (contract 1.60.0)
+      description: |
+        Since contract 1.60.0 (concept 32 package 5b, section 11.5). Every 10 s while the player plays,
+        and at a pause and the end: the position, the time actually played since the previous report
+        and a sequence number per report of this playback, counting up from 1. A report whose number
+        is not above the last one counts nothing (a repeat or a late one). The server bounds the played
+        time to the time that passed since the previous report (plus 10 %); it counts toward the daily
+        watch time of the profile. The server keeps the position per profile and recording
+        (`LiveRecording.progress`). Without a report for more than 60 s the playback gets no segment
+        until one comes. At the daily limit the playbacks of the profile end.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveRecordingSessionID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveRecordingProgressReport"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "204":
+          description: Taken.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: The profile's daily watch time is used up (`watch_limit_reached`, extensions `limitMinutes`, `usedMinutes`); the playback ended.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/LiveRecordingSessionNotFound"
+        "422":
+          description: A field off its range (`validation_failed`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /live/recordings/sessions/{sessionId}:
+    delete:
+      operationId: endLiveRecordingPlayback
+      summary: End the playback of a recording (contract 1.60.0)
+      description: |
+        Since contract 1.60.0 (concept 32 package 5b). The playback ends; its stream no longer counts.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveRecordingSessionID"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "204":
+          description: Ended.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveRecordingSessionNotFound"
+
+  /live/recordings/sessions/{sessionId}/index.m3u8:
+    get:
+      operationId: getLiveRecordingPlaylist
+      summary: HLS playlist of a recording's playback (binary, contract 1.60.0)
+      description: |
+        Since contract 1.60.0 (concept 32 package 5b, sections 11.2 and 11.3). Implemented as an
+        `http.Handler` (CLAUDE.md rule 6). The form `original`: `EXT-X-PLAYLIST-TYPE:EVENT`,
+        `EXT-X-START:TIME-OFFSET=0`, `EXT-X-TARGETDURATION:10`, one MPEG-TS segment of about four
+        seconds per piece of the recording between two entry points, numbered from 0 for good, an
+        `EXT-X-DISCONTINUITY` before the first segment after a seam (the time stamps jump there). While
+        the recording runs the playlist grows; it ends with `EXT-X-ENDLIST` once the recording ended.
+        Segment URIs are relative. Every request checks the session, the TV right, the place and the
+        visibility of the recording again; a request another site started with the cookie of the
+        session answers 404. `Cache-Control: no-store`.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveRecordingSessionID"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The playlist.
+          content:
+            application/vnd.apple.mpegurl:
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveRecordingSessionNotFound"
+        "409":
+          description: The file of the recording cannot be read here (`recording_not_playable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /live/recordings/sessions/{sessionId}/seg/{n}:
+    get:
+      operationId: getLiveRecordingSegment
+      summary: Segment of a recording's playback (binary, contract 1.60.0)
+      description: |
+        Since contract 1.60.0 (concept 32 package 5b, section 11.2). Implemented as an `http.Handler`
+        (CLAUDE.md rule 6). Exactly the bytes of the recording's file that the index names for segment
+        `n` of the playlist, as MPEG-TS; a segment the index does not close yet does not exist (404).
+        Checked like the playlist. Without a progress report for more than 60 s the playback gets no
+        segment (409 `progress_required`) until one comes. `Cache-Control: no-store`.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveRecordingSessionID"
+        - name: n
+          in: path
+          required: true
+          description: Segment number.
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: Media segment.
+          content:
+            video/mp2t:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/LiveRecordingSessionNotFound"
+        "409":
+          description: |
+            No progress report for more than 60 s (`progress_required`); the file of the recording cannot
+            be read here (`recording_not_playable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /live/recordings/rules:
     get:
       operationId: listLiveRecordingRules
@@ -15738,6 +15954,15 @@ components:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
+    LiveRecordingSessionNotFound:
+      description: |
+        No such playback, one of another login or profile, one that ended (idle for 2 minutes, a
+        logout, a profile switch, the recording deleted), or its recording the profile may no longer
+        see (`not_found`, concept 32 section 11).
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     LiveAdminNotFound:
       description: Unknown source, channel, grant or viewer (`not_found`).
       content:
@@ -16219,6 +16444,14 @@ components:
       schema:
         type: string
         pattern: "^[0-9A-HJKMNP-TV-Z]{26}$"
+    LiveRecordingSessionID:
+      name: sessionId
+      in: path
+      required: true
+      description: Playback session of a recording (`LiveRecordingPlayback.sessionId`, contract 1.60.0).
+      schema:
+        type: string
+        pattern: "^[0-9a-f]{32}$"
     LiveGroupID:
       name: groupId
       in: path
@@ -31306,6 +31539,95 @@ components:
             many recordings of the series the profile sees.
         metadata:
           $ref: "#/components/schemas/LiveRecordingMetadata"
+        progress:
+          $ref: "#/components/schemas/LiveRecordingProgress"
+
+    LiveRecordingProgress:
+      type: object
+      description: |
+        Since contract 1.60.0 (concept 32 package 5b, K32-T-49): where the profile stopped in the
+        recording, for «Weiterschauen» and the bar of a card. Absent before the profile's first
+        progress report.
+      required: [positionMs, durationMs, watched, updatedAt]
+      properties:
+        positionMs:
+          type: integer
+          format: int64
+          minimum: 0
+        durationMs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The recorded time the playback knew at the report.
+        watched:
+          type: boolean
+          description: |
+            The library's rule: the recording has ended and the position is at 90 % of the duration or
+            beyond; a later report before that mark reopens it.
+        updatedAt:
+          type: string
+          format: date-time
+
+    LiveRecordingPlayRequest:
+      type: object
+      description: Since contract 1.60.0 (concept 32 package 5b). What the device plays.
+      properties:
+        capabilities:
+          $ref: "#/components/schemas/PlaybackCapabilities"
+
+    LiveRecordingPlayback:
+      type: object
+      description: Since contract 1.60.0 (concept 32 package 5b, section 11). A playback that began.
+      required: [form, sessionId, playlistUrl, positionMs, availableMs, growing]
+      properties:
+        form:
+          type: string
+          enum: [original, conversion]
+          description: |
+            `original`: MPEG-TS pieces of the recording's file. `conversion` (through the transcoder)
+            follows with a later package; until then a device that needs it gets no playback.
+        sessionId:
+          type: string
+          pattern: "^[0-9a-f]{32}$"
+        playlistUrl:
+          type: string
+          description: The path of the playlist (`getLiveRecordingPlaylist`), below the API base.
+        positionMs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Where the profile stopped; 0 without a report.
+        availableMs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The recorded time the playlist covers now.
+        growing:
+          type: boolean
+          description: The recording still runs; the playlist grows and gets its end when it ends.
+
+    LiveRecordingProgressReport:
+      type: object
+      description: Since contract 1.60.0 (concept 32 package 5b, section 11.5). One progress report.
+      required: [seq, positionMs, playedMs, state]
+      properties:
+        seq:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Counts up from 1 per report of this playback.
+        positionMs:
+          type: integer
+          format: int64
+          minimum: 0
+        playedMs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The time actually played since the previous report (pause and seeking do not count).
+        state:
+          type: string
+          enum: [playing, paused, ended]
 
     LiveRecordingMetadata:
       type: object

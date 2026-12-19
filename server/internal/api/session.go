@@ -643,6 +643,10 @@ func (p problems) mapError(w http.ResponseWriter, r *http.Request, err error) {
 		p.write(w, r, http.StatusConflict, "recording_quota_reached", "The account has reached its recording quota.")
 	case errors.Is(err, model.ErrRecordingStorage):
 		p.write(w, r, http.StatusConflict, "recording_storage_unavailable", "The recording folder is not set or cannot take a recording now.")
+	case errors.Is(err, model.ErrRecordingNotPlayable):
+		p.write(w, r, http.StatusConflict, "recording_not_playable", "The recording has no playable data yet, or its file cannot be read here.")
+	case errors.Is(err, model.ErrProgressRequired):
+		p.write(w, r, http.StatusConflict, "progress_required", "Report the progress of the playback first.")
 	case errors.Is(err, model.ErrRecordingActive):
 		p.write(w, r, http.StatusConflict, "recording_active", "A recording is planned or runs: this does not change now.")
 	case errors.Is(err, model.ErrProgrammeTooLong):
