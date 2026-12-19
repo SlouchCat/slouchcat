@@ -1044,3 +1044,25 @@ func TestPlaybackWatchedStays(t *testing.T) {
 		t.Errorf("at 10 %% after a restart: %+v, want reopened, the check mark of %v kept", p, finished)
 	}
 }
+
+// W-4: without a bit rate in the probe the bit rate of the recording comes from its index (10 packets
+// per second: 15040 bit/s); the limit of the profile counts against it.
+func TestPlaybackBitrateFromTheIndex(t *testing.T) {
+	e := newPlayEnv(t)
+	good := e.svc.prober
+	e.svc.prober = func(ctx context.Context, root string, data []byte) (transcode.Probe, error) {
+		p, err := good(ctx, root, data)
+		p.Format.BitRate = 0
+		return p, err
+	}
+	id, _ := e.recorded(1, model.RecordingCompleted, 8)
+	s := login(pPrimary, 1)
+	s.Profile.Effective.MaxBitrateKbps = 14
+	if _, err := e.start(s, id, appCaps); !errors.Is(err, ErrConversionPending) {
+		t.Errorf("15 kbit/s against a limit of 14: %v, want the conversion", err)
+	}
+	s.Profile.Effective.MaxBitrateKbps = 16
+	if _, err := e.start(s, id, appCaps); err != nil {
+		t.Errorf("15 kbit/s against a limit of 16: %v, want the form Original", err)
+	}
+}

@@ -211,6 +211,20 @@ func (p *playSession) available() time.Duration {
 	return 0
 }
 
+// bitrate is the bit rate of the recording in bit/s: the bytes of the known segments by the time
+// they cover, else the bytes and the duration of the row; 0 when neither is known.
+func (p *playSession) bitrate(row recordingq.Recording) int64 {
+	if n := len(p.pieces); n > 0 {
+		if d := p.available(); d > 0 {
+			return (p.pieces[n-1].end - p.pieces[0].start) * 8 * int64(time.Second) / int64(d)
+		}
+	}
+	if row.DurationMs > 0 && row.Bytes > 0 {
+		return row.Bytes * 8 * 1000 / row.DurationMs
+	}
+	return 0
+}
+
 // finalState reports whether a recording state is final (the playlist ends, «gesehen» counts).
 func finalState(state string) bool {
 	switch state {
@@ -285,6 +299,14 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 	probe, err := s.probeOf(ctx, row, ps)
 	if err != nil {
 		return model.RecordingPlayback{}, err
+	}
+	// W-4: ffprobe tells no bit rate of a transport stream over the pipe; the bit rate of the
+	// recording is measured from its index (or, without one, from the bytes and the duration of the
+	// row), the higher of it and the probe's counts. Without any the bit-rate limit of the profile
+	// counts as not met.
+	probe.Format.BitRate = max(probe.Format.BitRate, ps.bitrate(row))
+	if probe.Format.BitRate == 0 && session.Profile.Effective.MaxBitrateKbps > 0 {
+		return model.RecordingPlayback{}, ErrConversionPending
 	}
 	d := playback.DecideRecording(probe, in.Capabilities, session.Profile.Effective, transcode.Capabilities{})
 	if d.Mode != playback.ModeDirect {

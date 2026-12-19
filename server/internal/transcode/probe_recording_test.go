@@ -134,3 +134,23 @@ func TestProbeRecordingCutsAndFails(t *testing.T) {
 		t.Errorf("failing ffprobe: %v", err)
 	}
 }
+
+// W-4 of the review of package 5b: what ffprobe tells of an MPEG-TS stream over the pipe. The output
+// below is the one of ffprobe 6 for the first 2 MiB of an H.264/AAC transport stream fed through
+// pipe:0 with ProbeRecordingArgs (fields trimmed, values unchanged): the format has neither a size
+// nor a duration nor a bit rate, and the video stream no bit rate. The playback therefore measures
+// the bit rate of a recording from its index.
+func TestProbeRecordingOfTSHasNoBitRate(t *testing.T) {
+	t.Parallel()
+	out := `{"streams": [{"index": 0, "codec_name": "h264", "codec_type": "video", "profile": "High", "width": 1280, "height": 720,
+		"pix_fmt": "yuv420p", "r_frame_rate": "25/1"}, {"index": 1, "codec_name": "aac", "codec_type": "audio", "profile": "LC",
+		"sample_rate": "44100", "channels": 1, "bit_rate": "71765", "r_frame_rate": "0/0"}],
+		"format": {"nb_streams": 2, "format_name": "mpegts", "start_time": "1.456778", "probe_score": 0}}`
+	p, err := ParseProbe([]byte(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Format.BitRate != 0 || p.Format.Size != 0 || len(p.Streams) != 2 || p.Streams[0].BitRate != 0 || p.Streams[0].Codec != "h264" {
+		t.Errorf("probe of a transport stream: %+v", p)
+	}
+}
