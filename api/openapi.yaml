@@ -13699,6 +13699,222 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /live/recordings/{recordingId}/match/search:
+    post:
+      operationId: searchLiveRecordingMatch
+      summary: Search a film or a series for the correction of a recording (contract 1.60.0)
+      description: |
+        Since contract 1.60.0 (concept 32 package 5a, section 10.5). Searches the metadata services
+        (TMDB) for films, series or both by title, optionally of a year (one either side), for the
+        correction of this one recording. A profile with an age limit gets only hits whose minimum age
+        is known and within its limit (as the search of the titles outside the library). Nothing is
+        changed. Only the profile that ordered the recording and the primary profile of the account may
+        do this; the check comes after every check of the visibility. At most 30 searches a minute
+        per account.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveRecordingID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveRecordingMatchSearch"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The hits, at most 20.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveRecordingMatchHitList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: The profile neither ordered the recording nor is the primary profile (`recording_not_yours`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/LiveRecordingNotFound"
+        "422":
+          description: |
+            A field that is none (`validation_failed`: `query` too short or too long, `media`, `year`),
+            or the metadata service could not answer (`provider_not_configured`, `tmdb_key_invalid`,
+            `tmdb_unreachable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: More than 30 searches a minute of the account (`too_many_attempts`); `Retry-After` names the pause in seconds.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /live/recordings/{recordingId}/match:
+    put:
+      operationId: setLiveRecordingMatch
+      summary: Assign a film or a series to a recording by hand (contract 1.60.0)
+      description: |
+        Since contract 1.60.0 (concept 32 package 5a, section 10.5). This one recording gets the film or
+        the series, for a series optionally season and episode; the metadata, the images and the age
+        rating follow at once, for every profile. No later automatic match changes it. A profile with an
+        age limit cannot assign a title above its limit or without a known minimum age: it gets the
+        same answer as for a title TMDB does not know (422 `tmdbId`). Only the profile that ordered the
+        recording and the primary profile of the account may do this; the check comes after every check
+        of the visibility.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveRecordingID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiveRecordingMatchSet"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "204":
+          description: Assigned.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: The profile neither ordered the recording nor is the primary profile (`recording_not_yours`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/LiveRecordingNotFound"
+        "409":
+          description: |
+            The recording was ordered in the other mode (`sandbox`, section 17.2): this server never
+            changes it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: |
+            A field that is none (`validation_failed`: `media`, `tmdbId` also for an unknown title or one
+            above the age limit, `season` for a film, `episode` without its season or unknown), or the
+            metadata service could not answer (`provider_not_configured`, `tmdb_key_invalid`,
+            `tmdb_unreachable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      operationId: clearLiveRecordingMatch
+      summary: Remove the metadata of a recording (contract 1.60.0)
+      description: |
+        Since contract 1.60.0 (concept 32 package 5a, section 10.5). The recording shows its programme
+        data again; its age rating is unknown, so profiles with an age limit no longer see it. No later
+        automatic match assigns it again. Only the profile that ordered the recording and the primary
+        profile of the account may do this; the check comes after every check of the visibility.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveRecordingID"
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "204":
+          description: Removed.
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: The profile neither ordered the recording nor is the primary profile (`recording_not_yours`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          $ref: "#/components/responses/LiveRecordingNotFound"
+        "409":
+          description: |
+            The recording was ordered in the other mode (`sandbox`, section 17.2): this server never
+            changes it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /live/recordings/{recordingId}/images/{kind}/{size}:
+    get:
+      operationId: getLiveRecordingImage
+      summary: Image of a recording (binary, contract 1.60.0)
+      description: |
+        Since contract 1.60.0 (concept 32 package 5a, section 10.4). Implemented as an `http.Handler`
+        (CLAUDE.md rule 6). The poster, the backdrop or the still of the episode that the match of the
+        recording found (`LiveRecordingMetadata.images`), checked like `getLiveRecording` (404 for
+        everything the profile may not see). The image is fetched from TMDB and scaled on its first
+        request and kept in the cache once, whatever recording names it (never sent from TMDB to the
+        browser). A request another site started with the cookie of the session answers 404. Sizes:
+        posters `w200`, `w400`, `w800`; backdrops and stills `w780`, `w1280`, `w1920`. WebP when
+        `Accept` lists `image/webp`, else JPEG, `Vary: Accept`. The answer has an `ETag` and
+        `Cache-Control: private, max-age=86400`.
+      tags: [live]
+      x-visibility: scoped
+      x-clients: [app, tv]
+      parameters:
+        - $ref: "#/components/parameters/LiveRecordingID"
+        - name: kind
+          in: path
+          required: true
+          schema:
+            $ref: "#/components/schemas/LiveRecordingImageKind"
+        - name: size
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [w200, w400, w800, w780, w1280, w1920]
+      responses:
+        "426":
+          $ref: "#/components/responses/AppTooOld"
+        "200":
+          description: The image.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: The image did not change (`If-None-Match`).
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          description: Unknown, not visible, no such image, or a size the kind has not (`not_found`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: TMDB did not deliver the image for now (`tmdb_unreachable`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /live/recordings/rules:
     get:
       operationId: listLiveRecordingRules
@@ -31088,6 +31304,161 @@ components:
           description: |
             Only in the view `library` without `series`, on an entry that stands for its series: how
             many recordings of the series the profile sees.
+        metadata:
+          $ref: "#/components/schemas/LiveRecordingMetadata"
+
+    LiveRecordingMetadata:
+      type: object
+      description: |
+        Since contract 1.60.0 (concept 32 package 5a, section 10.3). What the match with the metadata
+        services found, or the correction by hand set, in the metadata language of the profile.
+        Absent while the recording has no match; with `match` `manual_none` only `match` is present (the
+        match was removed by hand, the programme data are the display). The programme data
+        (`programme`) stay next to it. The images come through `getLiveRecordingImage`.
+      required: [match]
+      properties:
+        match:
+          type: string
+          enum: [auto, manual, manual_none]
+          x-enum-varnames: [LiveRecordingMatchAuto, LiveRecordingMatchManual, LiveRecordingMatchManualNone]
+          description: |
+            `auto`: the unique match of the job; `manual`: set by hand; `manual_none`: removed by hand.
+            No automatic match changes `manual` or `manual_none`.
+        media:
+          type: string
+          enum: [movie, show]
+          x-enum-varnames: [LiveRecordingMediaMovie, LiveRecordingMediaShow]
+        tmdbId:
+          type: integer
+          format: int64
+          minimum: 1
+        tvdbId:
+          type: integer
+          format: int64
+          minimum: 1
+        imdbId:
+          type: string
+        title:
+          type: string
+        originalTitle:
+          type: string
+        overview:
+          type: string
+        year:
+          type: integer
+        genres:
+          type: array
+          items:
+            type: string
+        cast:
+          type: array
+          items:
+            type: string
+          description: The first members of the cast, by name.
+        minAge:
+          type: integer
+          minimum: 0
+          maximum: 18
+          description: The minimum age in the rating country of the server; absent when unknown (counts as 18).
+        season:
+          type: integer
+          minimum: 1
+        episode:
+          type: integer
+          minimum: 1
+        episodeTitle:
+          type: string
+        episodeOverview:
+          type: string
+        images:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveRecordingImageKind"
+          description: The images the recording has (`getLiveRecordingImage`).
+
+    LiveRecordingImageKind:
+      type: string
+      enum: [poster, backdrop, still]
+      x-enum-varnames: [LiveRecordingImagePoster, LiveRecordingImageBackdrop, LiveRecordingImageStill]
+
+    LiveRecordingMatchSearch:
+      type: object
+      description: Since contract 1.60.0 (concept 32 package 5a). The search of `searchLiveRecordingMatch`.
+      required: [query]
+      properties:
+        query:
+          type: string
+          minLength: 2
+          maxLength: 100
+          description: The title, two to 100 characters.
+        year:
+          type: integer
+          minimum: 1800
+          maximum: 9999
+          description: Only hits of this year or one either side.
+        media:
+          type: string
+          enum: [movie, show]
+          x-enum-varnames: [LiveRecordingSearchMovie, LiveRecordingSearchShow]
+          description: Only films or only series; absent both.
+
+    LiveRecordingMatchHit:
+      type: object
+      description: Since contract 1.60.0. One hit of `searchLiveRecordingMatch`.
+      required: [media, tmdbId, title]
+      properties:
+        media:
+          type: string
+          enum: [movie, show]
+          x-enum-varnames: [LiveRecordingHitMovie, LiveRecordingHitShow]
+        tmdbId:
+          type: integer
+          format: int64
+          minimum: 1
+        title:
+          type: string
+        originalTitle:
+          type: string
+        year:
+          type: integer
+        minAge:
+          type: integer
+          minimum: 0
+          maximum: 18
+          description: The minimum age; present for a profile with an age limit (every hit is within it).
+
+    LiveRecordingMatchHitList:
+      type: object
+      description: Since contract 1.60.0. The answer of `searchLiveRecordingMatch`.
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/LiveRecordingMatchHit"
+
+    LiveRecordingMatchSet:
+      type: object
+      description: |
+        Since contract 1.60.0 (concept 32 package 5a). The choice of `setLiveRecordingMatch`: a film or
+        a series, for a series optionally season and episode (both or neither).
+      required: [media, tmdbId]
+      properties:
+        media:
+          type: string
+          enum: [movie, show]
+          x-enum-varnames: [LiveRecordingSetMovie, LiveRecordingSetShow]
+        tmdbId:
+          type: integer
+          format: int64
+          minimum: 1
+        season:
+          type: integer
+          minimum: 1
+        episode:
+          type: integer
+          minimum: 1
 
     LiveRecordingCreate:
       type: object

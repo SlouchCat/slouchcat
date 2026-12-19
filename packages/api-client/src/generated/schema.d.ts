@@ -6992,6 +6992,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/live/recordings/{recordingId}/match/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Search a film or a series for the correction of a recording (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5a, section 10.5). Searches the metadata services
+         *     (TMDB) for films, series or both by title, optionally of a year (one either side), for the
+         *     correction of this one recording. A profile with an age limit gets only hits whose minimum age
+         *     is known and within its limit (as the search of the titles outside the library). Nothing is
+         *     changed. Only the profile that ordered the recording and the primary profile of the account may
+         *     do this; the check comes after every check of the visibility. At most 30 searches a minute
+         *     per account.
+         */
+        post: operations["searchLiveRecordingMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/{recordingId}/match": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Assign a film or a series to a recording by hand (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5a, section 10.5). This one recording gets the film or
+         *     the series, for a series optionally season and episode; the metadata, the images and the age
+         *     rating follow at once, for every profile. No later automatic match changes it. A profile with an
+         *     age limit cannot assign a title above its limit or without a known minimum age: it gets the
+         *     same answer as for a title TMDB does not know (422 `tmdbId`). Only the profile that ordered the
+         *     recording and the primary profile of the account may do this; the check comes after every check
+         *     of the visibility.
+         */
+        put: operations["setLiveRecordingMatch"];
+        post?: never;
+        /**
+         * Remove the metadata of a recording (contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5a, section 10.5). The recording shows its programme
+         *     data again; its age rating is unknown, so profiles with an age limit no longer see it. No later
+         *     automatic match assigns it again. Only the profile that ordered the recording and the primary
+         *     profile of the account may do this; the check comes after every check of the visibility.
+         */
+        delete: operations["clearLiveRecordingMatch"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/live/recordings/{recordingId}/images/{kind}/{size}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Image of a recording (binary, contract 1.60.0)
+         * @description Since contract 1.60.0 (concept 32 package 5a, section 10.4). Implemented as an `http.Handler`
+         *     (CLAUDE.md rule 6). The poster, the backdrop or the still of the episode that the match of the
+         *     recording found (`LiveRecordingMetadata.images`), checked like `getLiveRecording` (404 for
+         *     everything the profile may not see). The image is fetched from TMDB and scaled on its first
+         *     request and kept in the cache once, whatever recording names it (never sent from TMDB to the
+         *     browser). A request another site started with the cookie of the session answers 404. Sizes:
+         *     posters `w200`, `w400`, `w800`; backdrops and stills `w780`, `w1280`, `w1920`. WebP when
+         *     `Accept` lists `image/webp`, else JPEG, `Vary: Accept`. The answer has an `ETag` and
+         *     `Cache-Control: private, max-age=86400`.
+         */
+        get: operations["getLiveRecordingImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/live/recordings/rules": {
         parameters: {
             query?: never;
@@ -17213,6 +17300,86 @@ export interface components {
              *     many recordings of the series the profile sees.
              */
             episodes?: number;
+            metadata?: components["schemas"]["LiveRecordingMetadata"];
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 package 5a, section 10.3). What the match with the metadata
+         *     services found, or the correction by hand set, in the metadata language of the profile.
+         *     Absent while the recording has no match; with `match` `manual_none` only `match` is present (the
+         *     match was removed by hand, the programme data are the display). The programme data
+         *     (`programme`) stay next to it. The images come through `getLiveRecordingImage`.
+         */
+        LiveRecordingMetadata: {
+            /**
+             * @description `auto`: the unique match of the job; `manual`: set by hand; `manual_none`: removed by hand.
+             *     No automatic match changes `manual` or `manual_none`.
+             * @enum {string}
+             */
+            match: "auto" | "manual" | "manual_none";
+            /** @enum {string} */
+            media?: "movie" | "show";
+            /** Format: int64 */
+            tmdbId?: number;
+            /** Format: int64 */
+            tvdbId?: number;
+            imdbId?: string;
+            title?: string;
+            originalTitle?: string;
+            overview?: string;
+            year?: number;
+            genres?: string[];
+            /** @description The first members of the cast, by name. */
+            cast?: string[];
+            /** @description The minimum age in the rating country of the server; absent when unknown (counts as 18). */
+            minAge?: number;
+            season?: number;
+            episode?: number;
+            episodeTitle?: string;
+            episodeOverview?: string;
+            /** @description The images the recording has (`getLiveRecordingImage`). */
+            images?: components["schemas"]["LiveRecordingImageKind"][];
+        };
+        /** @enum {string} */
+        LiveRecordingImageKind: "poster" | "backdrop" | "still";
+        /** @description Since contract 1.60.0 (concept 32 package 5a). The search of `searchLiveRecordingMatch`. */
+        LiveRecordingMatchSearch: {
+            /** @description The title, two to 100 characters. */
+            query: string;
+            /** @description Only hits of this year or one either side. */
+            year?: number;
+            /**
+             * @description Only films or only series; absent both.
+             * @enum {string}
+             */
+            media?: "movie" | "show";
+        };
+        /** @description Since contract 1.60.0. One hit of `searchLiveRecordingMatch`. */
+        LiveRecordingMatchHit: {
+            /** @enum {string} */
+            media: "movie" | "show";
+            /** Format: int64 */
+            tmdbId: number;
+            title: string;
+            originalTitle?: string;
+            year?: number;
+            /** @description The minimum age; present for a profile with an age limit (every hit is within it). */
+            minAge?: number;
+        };
+        /** @description Since contract 1.60.0. The answer of `searchLiveRecordingMatch`. */
+        LiveRecordingMatchHitList: {
+            items: components["schemas"]["LiveRecordingMatchHit"][];
+        };
+        /**
+         * @description Since contract 1.60.0 (concept 32 package 5a). The choice of `setLiveRecordingMatch`: a film or
+         *     a series, for a series optionally season and episode (both or neither).
+         */
+        LiveRecordingMatchSet: {
+            /** @enum {string} */
+            media: "movie" | "show";
+            /** Format: int64 */
+            tmdbId: number;
+            season?: number;
+            episode?: number;
         };
         /**
          * @description Since contract 1.60.0 (concept 32 section 7.5). A single recording (`programmeStart`) or an
@@ -31396,6 +31563,229 @@ export interface operations {
                 };
             };
             426: components["responses"]["AppTooOld"];
+        };
+    };
+    searchLiveRecordingMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingMatchSearch"];
+            };
+        };
+        responses: {
+            /** @description The hits, at most 20. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveRecordingMatchHitList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile neither ordered the recording nor is the primary profile (`recording_not_yours`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveRecordingNotFound"];
+            /**
+             * @description A field that is none (`validation_failed`: `query` too short or too long, `media`, `year`),
+             *     or the metadata service could not answer (`provider_not_configured`, `tmdb_key_invalid`,
+             *     `tmdb_unreachable`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+            /** @description More than 30 searches a minute of the account (`too_many_attempts`); `Retry-After` names the pause in seconds. */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setLiveRecordingMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveRecordingMatchSet"];
+            };
+        };
+        responses: {
+            /** @description Assigned. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile neither ordered the recording nor is the primary profile (`recording_not_yours`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveRecordingNotFound"];
+            /**
+             * @description The recording was ordered in the other mode (`sandbox`, section 17.2): this server never
+             *     changes it.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description A field that is none (`validation_failed`: `media`, `tmdbId` also for an unknown title or one
+             *     above the age limit, `season` for a film, `episode` without its season or unknown), or the
+             *     metadata service could not answer (`provider_not_configured`, `tmdb_key_invalid`,
+             *     `tmdb_unreachable`).
+             */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    clearLiveRecordingMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description The profile neither ordered the recording nor is the primary profile (`recording_not_yours`). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            404: components["responses"]["LiveRecordingNotFound"];
+            /**
+             * @description The recording was ordered in the other mode (`sandbox`, section 17.2): this server never
+             *     changes it.
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+        };
+    };
+    getLiveRecordingImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Recording id (`LiveRecording.id`, contract 1.60.0). */
+                recordingId: components["parameters"]["LiveRecordingID"];
+                kind: components["schemas"]["LiveRecordingImageKind"];
+                size: "w200" | "w400" | "w800" | "w780" | "w1280" | "w1920";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/webp": string;
+                };
+            };
+            /** @description The image did not change (`If-None-Match`). */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            /** @description Unknown, not visible, no such image, or a size the kind has not (`not_found`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            426: components["responses"]["AppTooOld"];
+            /** @description TMDB did not deliver the image for now (`tmdb_unreachable`). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
     listLiveRecordingRules: {

@@ -1147,6 +1147,18 @@ var profileRegistry = map[string]profileCall{
 		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 	"deleteLiveRecordingRule": {contract: "DELETE /live/recordings/rules/{ruleId}", path: "/live/recordings/rules/01KR0000000000000000000009",
 		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	// Contract 1.60.0 (concept 32 package 5a): every recording is unknown (404 not_found).
+	// TestRecordingMatchViewers searches, sets and removes matches and fetches the images.
+	"searchLiveRecordingMatch": {contract: "POST /live/recordings/{recordingId}/match/search",
+		path: "/live/recordings/01KD0000000000000000000009/match/search", body: `{"query":"Der Film"}`,
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"setLiveRecordingMatch": {contract: "PUT /live/recordings/{recordingId}/match", path: "/live/recordings/01KD0000000000000000000009/match",
+		body: `{"media":"movie","tmdbId":550}`, want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"clearLiveRecordingMatch": {contract: "DELETE /live/recordings/{recordingId}/match", path: "/live/recordings/01KD0000000000000000000009/match",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
+	"getLiveRecordingImage": {contract: "GET /live/recordings/{recordingId}/images/{kind}/{size}",
+		path: "/live/recordings/01KD0000000000000000000009/images/poster/w400",
+		want: func(*vistest.Fixture, model.Profile) int { return http.StatusNotFound }},
 }
 
 // liveTVStatus is the answer of listLiveChannels for p: 200 with both halves of the right as the

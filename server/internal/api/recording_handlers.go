@@ -322,7 +322,7 @@ func toLiveRecording(rec model.Recording) gen.LiveRecording {
 		Start: rec.Start.UTC(), End: rec.End.UTC(), WindowStart: rec.WindowStart.UTC(), WindowEnd: rec.WindowEnd.UTC(),
 		StartedAt: optTime(rec.StartedAt), EndedAt: optTime(rec.EndedAt), SizeBytes: rec.SizeBytes,
 		MissingSeconds: int((rec.MissingMs + 500) / 1000), Seams: rec.Seams, NotRunHere: rec.NotRunHere, CanEdit: rec.CanEdit,
-		SeriesKey: optString(rec.SeriesKey), Episodes: optInt(rec.Episodes)}
+		SeriesKey: optString(rec.SeriesKey), Episodes: optInt(rec.Episodes), Metadata: toLiveRecordingMetadata(rec.Meta)}
 	if rec.ProgrammeLost {
 		lost := true
 		out.ProgrammeLost = &lost

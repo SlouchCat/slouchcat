@@ -955,4 +955,20 @@ type RecordingService interface {
 	// EndAccount ends the running recordings of an account before it is deleted and waits for
 	// their end state.
 	EndAccount(ctx context.Context, accountID int64) error
+
+	// Package 5a: the correction by hand and the images (section 10).
+
+	// SearchMatch answers searchLiveRecordingMatch: model.ErrNotFound, model.ErrRecordingNotYours,
+	// *model.ValidationError, model.ErrTooManyAttempts, model.ErrProviderNotConfigured,
+	// model.ErrTMDBKeyInvalid, model.ErrTMDBUnreachable.
+	SearchMatch(ctx context.Context, r *http.Request, session model.Session, id string, in model.RecordingMatchQuery) ([]model.RecordingMatchHit, error)
+	// SetMatch answers setLiveRecordingMatch: the errors of SearchMatch but the limit, and
+	// model.ErrSandbox.
+	SetMatch(ctx context.Context, r *http.Request, session model.Session, id string, in model.RecordingMatchInput) error
+	// ClearMatch answers clearLiveRecordingMatch: model.ErrNotFound, model.ErrRecordingNotYours,
+	// model.ErrSandbox.
+	ClearMatch(ctx context.Context, r *http.Request, session model.Session, id string) error
+	// RecordingImage answers getLiveRecordingImage: model.ErrNotFound for everything the profile
+	// may not see and a request of another site, model.ErrTMDBUnreachable for now.
+	RecordingImage(ctx context.Context, r *http.Request, session model.Session, id, kind, size string, preferWebP bool) (model.StreamSource, error)
 }

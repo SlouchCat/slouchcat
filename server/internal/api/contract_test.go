@@ -69,7 +69,10 @@ func checkContract(doc map[string]any) []string {
 			if vis != "scoped" && references(doc, op["responses"], itemRefPointer, map[string]bool{}) {
 				problems = append(problems, fmt.Sprintf("%s: responses contain ItemRef, x-visibility must be scoped, is %q", name, vis))
 			}
-			if strings.Contains(path, "/images/") && !strings.Contains(path, "{id}") && !strings.Contains(path, "/titles/{media}/{tmdbId}/") {
+			// The images of a recording (concept 32 section 10.4) are checked by their recording, like
+			// an item by its id.
+			if strings.Contains(path, "/images/") && !strings.Contains(path, "{id}") && !strings.Contains(path, "/titles/{media}/{tmdbId}/") &&
+				!strings.Contains(path, "/live/recordings/{recordingId}/") {
 				problems = append(problems, name+": image path without the item path parameter {id}")
 			}
 		}

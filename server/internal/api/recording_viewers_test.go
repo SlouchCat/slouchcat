@@ -49,6 +49,8 @@ type recordingEnv struct {
 	// Starts of the programmes of «Eins»: one that runs, the next two and one of twelve hours; and
 	// the start of the next programme of «Heim».
 	running, next, later, long, homeNext time.Time
+	// titles stands for package metadata (package 5a, recording_match_test.go).
+	titles *apiTitles
 }
 
 // recHome is a device in the home networks of the fixture; send comes from 192.0.2.1, away.
@@ -57,7 +59,7 @@ const recHome = "192.168.1.20:5000"
 func newRecordingEnv(t *testing.T) *recordingEnv {
 	t.Helper()
 	pf := newProfileFixture(t)
-	e := &recordingEnv{t: t, pf: pf}
+	e := &recordingEnv{t: t, pf: pf, titles: &apiTitles{}}
 	log := vistest.Logger()
 	ring, err := secrets.Load(t.TempDir(), log)
 	if err != nil {
@@ -89,6 +91,7 @@ func newRecordingEnv(t *testing.T) *recordingEnv {
 	handler := func(sandbox bool) http.Handler {
 		recordings := recsvc.New(pf.f.DB, log, recsvc.WithSandbox(sandbox), recsvc.WithBrowseRoots(roots), recsvc.WithSpace(space))
 		recordings.UseLive(svc)
+		recordings.UseTitles(e.titles, nil)
 		t.Cleanup(recordings.Stop) // a pass of the delete list ends before the database closes
 		o := pf.opts
 		o.Live, o.Recording = svc, recordings
