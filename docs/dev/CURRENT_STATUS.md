@@ -1293,6 +1293,13 @@ Meldepflicht), `252e8b620` (Fortschritt an den Antworten), `128f033ed` (Vertrag,
   `live_watch_time`); mit einem Stromlimit von 1 entfällt das.
 - Die Sitzungskennung steht im Zugriffslog (im Pfad), wie bei der Bibliothek (`/playback/sessions/{id}`). Sie gilt
   nur zusammen mit der Anmeldung und dem Profil, die sie begonnen haben; bewusst so belassen.
+- Wird das Tageslimit über Fernsehen oder Radio erreicht, endet die Wiedergabe einer Aufnahme erst bei ihrer
+  nächsten Meldung (rund 10 s; ohne Meldung greift nach 60 s die Meldepflicht). `live/watchtime.go` und
+  `radio/listentime.go` beenden nur ihre eigenen Ströme; bewusst so belassen, kein Eingriff in `live` und `radio`.
+- Zwei gleichzeitige Starts desselben Profils bei einem Limit von einem Strom können sich gegenseitig ablehnen,
+  wenn einer davon Fernsehen oder ein Film ist (beide zählen den angemeldeten anderen). Das schadet nicht: Kein
+  Limit wird überschritten, ein neuer Versuch geht durch. Starts von Aufnahmen untereinander laufen nacheinander
+  und lassen genau einen zu.
 - Die Sitzungen leben im Speicher: Ein Neustart beendet sie, der Player startet neu.
 - Die Probe liest den Anfang der Aufnahme. Ändern sich die Spuren später (Naht), entscheidet die Form nach dem
   Anfang.
@@ -1320,6 +1327,10 @@ Meldepflicht), `252e8b620` (Fortschritt an den Antworten), `128f033ed` (Vertrag,
   beliebig viele Segmente laden. Das wird nicht zusätzlich begrenzt: Derselbe Client kann nach 19.2 auch zu
   kleine Zeiten melden, eine Mengengrenze schlösse die Lücke nicht und könnte ehrliche Player stören
   (Vorauspuffer, Spulen). Restrisiko zu 19.2.
+- Vorschlag (R-5): Der Satz in 11.1 des Konzepts («so lässt sich das Tageslimit nicht umgehen, indem ein Client
+  die Meldungen unterdrückt») gilt erst ab der 61. Sekunde. In den ersten 60 s nach dem Start oder nach einer
+  Meldung lädt ein eigens gebauter Client beliebig viele Segmente. Vorschlag: 19.2 des Konzepts um diesen Satz
+  ergänzen (das Konzept ist nicht geändert).
 
 #### Korrekturrunde (Sicherheitsprüfung und Code-Review)
 
@@ -1401,6 +1412,50 @@ Mit Freigabe des Koordinators geänderte bestehende Tests (alle aus Paket 5b, si
 - `go tool golangci-lint run` für `recording`, `live`, `api`, `playback`, `transcode`, `model`, `store` und
   `cmd/slouchcat`: «0 issues.».
 - `task web:check:fast` grün (der erzeugte Client hat sich mit W-3 geändert).
+
+#### Reste aus der Nachprüfung
+
+Commits `ed10a6b0a` (Bitrate), `4679bb414` (Zuschnitt), `b9cdeab32` (Probe), `d2462a3cb` (Frist),
+`07a2fde9a` (Zählen beim Start). Zu jedem Punkt mit Änderung ein Test; jede Gegenprobe war rot.
+
+- **R-1** Die Bitrate rechnet mit Gleitkomma und ist nie negativ (`bitsPerSecond`), für den Index und für die
+  Zeile. Vorher lief Bytes · 8 · 10⁹ ab rund 1,15 GB über. Test `TestPlaybackBitrateLargeRecording` (4 GiB in
+  3600 s = 9,54 Mbit/s; ein Profil mit 5000 kbit/s bekommt nicht Original).
+- **R-2** Der Zuschnitt schiebt einen Zeiger statt den Rest zu kopieren. Test `TestCutterLinear`: 50 000
+  Einträge belegen weniger als dreimal ihre Grösse (vorher rund 20 GB).
+- **R-3** Der Befund trifft nicht zu: Die Aufnahmezeit läuft über eine Naht ohne die Lücke weiter (Konzept,
+  Abschnitt 6.4, «Aufnahmezeit»; `writer.go`, `fileWriter.base`), die Lücke steht nur in `Gap`. Die gemessene
+  Bitrate enthält darum keine Lückenzeit. Test `TestPlaybackBitrateWithAGap` hält das fest; die Gegenprobe
+  (ein Index, dessen Zeit über die Lücke springt) ist rot.
+- **R-4** Eine gescheiterte Probe wird beim Löschen der Aufnahme vergessen, abgelaufene beim Merken einer neuen
+  weggeräumt. Test `TestPlaybackProbeFailuresDoNotGrow`.
+- **R-6** Die Starts von Aufnahmen mit Stromlimit laufen je Schlüssel der Startsperre der Bibliothek
+  nacheinander, von der Anmeldung bis zur Zulassung. Gezählt und ersetzt werden nur zugelassene Wiedergaben,
+  die Obergrenze je Anmeldung verdrängt keinen laufenden Start. Fernsehen und Bibliothek zählen weiter jeden
+  angemeldeten Start. Tests (unter `-race -count=20`): `TestPlaybackConcurrentStartsAdmitOne`,
+  `TestPlaybackDoubleStartBesideTV`, `TestPlaybackLibraryStartAgainstRecordingStart` (der Start der
+  Bibliothek als ihre Zulassung mit Reservierung unter derselben Sperre, die Umgebung hat keinen Titel der
+  Bibliothek), dazu unverändert `live/TestTVAndRecordingStartShareTheLastStream`. Der Vorschlag des Prüfers,
+  die Aufnahmen aus dem Rückruf der Bibliothek zu nehmen, hätte `TestPlaybackStreamLimits` geändert (er stellt
+  Fernsehen über diesen Rückruf dar); darum die gleichwertige Lösung mit der Sperre je Schlüssel.
+- **R-7** Die gespielte Zeit bleibt 400 Tage (Konzept, Abschnitte 12 und 16.4), nicht 90. Die Zahlen in
+  `TestMaintainDeletesOldRecordingWatchTime` sind berichtigt, die Prüfung bleibt.
+- **R-8** Die Probe läuft mit einem Kontext des Dienstes (endet mit `Stop` und der Zeit des Probers). Bricht ein
+  Client ab, endet nur sein Warten. Test `TestPlaybackProbeOutlivesItsClient`.
+- **R-9** Nicht geändert: Die Datei schreibt eine Beschreibung neben `$ref` an 125 Stellen. `allOf` mit
+  Beschreibung steht nur dort, wo zusätzlich `nullable` gilt. `progress` folgt dieser Regel.
+- **R-5 und Doku-Punkt:** siehe «Bekannte Grenzen» und «Offen für Marco».
+
+**Belege der Reste** (im Käfig, nacheinander; Code-Stand `045f51ee4`, davor nur die Reihenfolge der Importe):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `recording/...`, `playback/...`, `live/...` und `api/...`: alle «ok» (`recording`
+  90,0 s, `live` 46,1 s, `api` 55,6 s).
+- `go test -count=1 -race` für `recording/...` und `playback/...` grün (240,5 s und 60,7 s); die drei Tests
+  aus R-6 mit `-race -count=20` grün (38,0 s), `live/TestTVAndRecordingStartShareTheLastStream` mit
+  `-race -count=20` grün (33,6 s).
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- `go tool golangci-lint run` für `recording`, `playback` und `live`: «0 issues.».
+- Der erzeugte Client hat sich nicht geändert; `task web:check:fast` war nicht nötig.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
