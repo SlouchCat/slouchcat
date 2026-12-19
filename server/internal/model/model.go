@@ -183,10 +183,12 @@ func Carrier(ctx context.Context) (bearer, known bool) {
 type recordingPlaceKey struct{}
 
 // RecordingPlace is where a request comes from for the TV recordings (concept 32 section 9.5): away
-// from home, and the channels whose source is «Nur im Heimnetz» today (a JSON array of ids).
+// from home, and the channels whose source is «Nur im Heimnetz» today (a JSON array of ids). Unknown
+// is a place that could not be decided: the inbox then shows no entry about a recording.
 type RecordingPlace struct {
-	Away   bool
-	Hidden string
+	Away    bool
+	Hidden  string
+	Unknown bool
 }
 
 // WithRecordingPlace stores the place of the request for the inbox (entries about recordings).

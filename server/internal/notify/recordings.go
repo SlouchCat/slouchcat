@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strconv"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/store/systemq"
@@ -18,14 +17,23 @@ import (
 // model.EventRecordingIncomplete) about the recording with row id recordingID in the inbox of
 // profileID (none for 0), once per recording and kind, and sends the event of the same name to the
 // channels of the account that chose it (K32-S-08); without a profile the deliveries of the event
-// with the source recording:<id> keep it to once (H-7 of the review of package 4c). The inbox lists the entry only while the profile
+// with the source recording:<public id> keep it to once (H-7 of the review of package 4c). The inbox lists the entry only while the profile
 // may see the recording; the external text names no title, since it may show on a device a child
 // uses. A second call for the same recording and kind sends nothing.
 func (s *Service) RecordingProblem(ctx context.Context, accountID, profileID, recordingID int64, kind string) error {
 	if kind != model.EventRecordingFailed && kind != model.EventRecordingIncomplete {
 		return fmt.Errorf("unknown recording message %q", kind)
 	}
-	source := "recording:" + strconv.FormatInt(recordingID, 10)
+	// The source names the public id: a row id of a deleted recording is handed out again (no
+	// AUTOINCREMENT), a public id never (rest 5 of the review of package 4c).
+	publicID, err := s.write.NotifyRecordingPublicID(ctx, recordingID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil // the recording is gone
+	}
+	if err != nil {
+		return fmt.Errorf("recording of the message: %w", err)
+	}
+	source := "recording:" + publicID
 	if profileID == 0 {
 		// No inbox entry holds the second call back: the deliveries of the recording do.
 		s.errorsMu.Lock()

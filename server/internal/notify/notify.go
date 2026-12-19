@@ -235,13 +235,13 @@ func (s *Service) notifyProfile(ctx context.Context, p model.Profile, episodeID,
 func (s *Service) Notifications(ctx context.Context, profile model.Profile, offset, limit int) ([]model.Notification, int, int, error) {
 	limit = max(1, min(limit, MaxPage))
 	offset = max(0, offset)
-	away, hidden := place(ctx)
-	count, err := s.read.NotifyCount(ctx, systemq.NotifyCountParams{ProfileID: profile.ID, Away: away, HiddenChannels: hidden})
+	away, hidden, known := place(ctx)
+	count, err := s.read.NotifyCount(ctx, systemq.NotifyCountParams{ProfileID: profile.ID, Away: away, HiddenChannels: hidden, PlaceKnown: known})
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("count notifications: %w", err)
 	}
 	rows, err := s.read.NotifyList(ctx, systemq.NotifyListParams{ProfileID: profile.ID, OffsetCount: int64(offset), LimitCount: int64(limit),
-		Away: away, HiddenChannels: hidden})
+		Away: away, HiddenChannels: hidden, PlaceKnown: known})
 	if err != nil {
 		return nil, 0, 0, fmt.Errorf("list notifications: %w", err)
 	}
@@ -264,12 +264,16 @@ func (s *Service) Notifications(ctx context.Context, profile model.Profile, offs
 // place returns the place of the request for the entries about recordings (concept 32 section 9.5,
 // model.RecordingPlaceOf): away from home an entry of a recording that is home only, stored or
 // today, is neither listed, counted nor marked read, as getLiveRecording answers 404.
-func place(ctx context.Context) (int64, string) {
+func place(ctx context.Context) (int64, string, int64) {
 	p := model.RecordingPlaceOf(ctx)
-	if p.Away {
-		return 1, p.Hidden
+	known := int64(1)
+	if p.Unknown {
+		known = 0
 	}
-	return 0, p.Hidden
+	if p.Away {
+		return 1, p.Hidden, known
+	}
+	return 0, p.Hidden, known
 }
 
 // entry builds an inbox entry with the summaries of its title and, when visible, its parent, and
@@ -312,10 +316,10 @@ func (s *Service) entry(ctx context.Context, scope visibility.Scope, r systemq.N
 // MarkRead marks one entry of the profile read; model.ErrNotFound for an unknown entry, another
 // profile's entry or one the profile may no longer see (Notifications).
 func (s *Service) MarkRead(ctx context.Context, profile model.Profile, id int64) error {
-	away, hidden := place(ctx)
+	away, hidden, known := place(ctx)
 	n, err := s.write.NotifyMarkRead(ctx, systemq.NotifyMarkReadParams{
 		Now: sql.NullInt64{Int64: s.now().UnixMilli(), Valid: true}, ID: id, ProfileID: profile.ID,
-		Away: away, HiddenChannels: hidden,
+		Away: away, HiddenChannels: hidden, PlaceKnown: known,
 	})
 	if err != nil {
 		return fmt.Errorf("mark notification read: %w", err)
@@ -328,10 +332,10 @@ func (s *Service) MarkRead(ctx context.Context, profile model.Profile, id int64)
 
 // MarkAllRead marks every unread entry of the profile read.
 func (s *Service) MarkAllRead(ctx context.Context, profile model.Profile) error {
-	away, hidden := place(ctx)
+	away, hidden, known := place(ctx)
 	if err := s.write.NotifyMarkAllRead(ctx, systemq.NotifyMarkAllReadParams{
 		Now: sql.NullInt64{Int64: s.now().UnixMilli(), Valid: true}, ProfileID: profile.ID,
-		Away: away, HiddenChannels: hidden,
+		Away: away, HiddenChannels: hidden, PlaceKnown: known,
 	}); err != nil {
 		return fmt.Errorf("mark notifications read: %w", err)
 	}

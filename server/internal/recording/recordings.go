@@ -119,12 +119,12 @@ func (s *Service) scopeOf(ctx context.Context, r *http.Request, session model.Se
 }
 
 // Place returns where the request comes from for the recordings, as scopeOf decides it for
-// getLiveRecording (section 9.5). Without the TV right or a request it is the stricter answer: away,
-// no channel known (the profile sees no recording then anyway).
+// getLiveRecording (section 9.5). Without the TV right it is away, no channel known (the profile sees
+// no recording then anyway); without a request the place is unknown.
 func (s *Service) Place(ctx context.Context, r *http.Request, session model.Session) (model.RecordingPlace, error) {
 	strict := model.RecordingPlace{Away: true, Hidden: "[]"}
 	if r == nil {
-		return strict, nil
+		return model.RecordingPlace{Unknown: true}, nil
 	}
 	sc, err := s.scopeOf(ctx, r, session)
 	if errors.Is(err, model.ErrNotFound) {

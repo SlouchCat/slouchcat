@@ -262,3 +262,65 @@ func TestRecordingProblemWithoutAProfileOnce(t *testing.T) {
 		t.Errorf("inbox entries without a profile: %d", n)
 	}
 }
+
+// A row id of a deleted recording is handed out again (no AUTOINCREMENT); the message without a
+// profile is held back by the public id, so the new recording on the same row id gets its own
+// (rest 5 of the review of package 4c).
+func TestRecordingProblemWithoutAProfileAfterARowIDCameBack(t *testing.T) {
+	t.Parallel()
+	e := newChanEnv(t)
+	ctx := context.Background()
+	e.enable(t, e.owner(), model.ChannelEmail, model.EventRecordingFailed)
+	e.addRecording(t, 1, e.f.P18.ID, 6)
+	if err := e.svc.RecordingProblem(ctx, e.f.Account.ID, 0, 1, model.EventRecordingFailed); err != nil {
+		t.Fatal(err)
+	}
+	e.exec(t, `DELETE FROM recordings WHERE id = 1`)
+	e.addRecording(t, 1, e.f.P18.ID, 6)
+	e.exec(t, `UPDATE recordings SET public_id = '01KR9999999999999999999999' WHERE id = 1`)
+	if err := e.svc.RecordingProblem(ctx, e.f.Account.ID, 0, 1, model.EventRecordingFailed); err != nil {
+		t.Fatal(err)
+	}
+	e.drain(t)
+	if n := len(e.mailer.sent()); n != 2 {
+		t.Errorf("mails %d, want 2 (the new recording on the same row id gets its own)", n)
+	}
+	// A recording that is gone gets no message.
+	e.exec(t, `DELETE FROM recordings WHERE id = 1`)
+	if err := e.svc.RecordingProblem(ctx, e.f.Account.ID, 0, 1, model.EventRecordingFailed); err != nil {
+		t.Fatal(err)
+	}
+	e.drain(t)
+	if n := len(e.mailer.sent()); n != 2 {
+		t.Errorf("mails after the recording went %d, want 2", n)
+	}
+}
+
+// A place that could not be decided shows no entry about a recording, home only or not: neither
+// listed, counted nor marked read (rest 1 of the review of package 4c).
+func TestRecordingEntryWithAnUnknownPlace(t *testing.T) {
+	t.Parallel()
+	e := newChanEnv(t)
+	e.addRecording(t, 1, e.f.P18.ID, 6)
+	if err := e.svc.RecordingProblem(context.Background(), e.f.Account.ID, e.f.P18.ID, 1, model.EventRecordingFailed); err != nil {
+		t.Fatal(err)
+	}
+	unknown := model.WithRecordingPlace(context.Background(), model.RecordingPlace{Unknown: true})
+	home := model.WithRecordingPlace(context.Background(), model.RecordingPlace{})
+	list, _, _, err := e.svc.Notifications(home, e.f.P18, 0, 50)
+	if err != nil || len(list) != 1 {
+		t.Fatalf("at home: %d entries, %v", len(list), err)
+	}
+	if got, total, unread, err := e.svc.Notifications(unknown, e.f.P18, 0, 50); err != nil || len(got)+total+unread != 0 {
+		t.Errorf("unknown place: %d entries, total %d, unread %d, %v", len(got), total, unread, err)
+	}
+	if err := e.svc.MarkRead(unknown, e.f.P18, list[0].ID); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("mark read with an unknown place: %v", err)
+	}
+	if err := e.svc.MarkAllRead(unknown, e.f.P18); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, unread, _ := e.svc.Notifications(home, e.f.P18, 0, 50); unread != 1 {
+		t.Errorf("marked read with an unknown place: unread %d", unread)
+	}
+}

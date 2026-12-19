@@ -36,6 +36,11 @@ VALUES (@profile_id, @kind, CAST(@item_id AS TEXT), @parent_id, 'episode:' || CA
 INSERT OR IGNORE INTO notifications (profile_id, kind, recording_id, dedupe_key, created_at)
 VALUES (@profile_id, @kind, @recording_id, 'recording:' || CAST(@recording_id AS TEXT) || ':' || CAST(@kind AS TEXT), @now);
 
+-- name: NotifyRecordingPublicID :one
+-- The public id of a recording: the source of its messages, which unlike the row id is never handed
+-- out again.
+SELECT public_id FROM recordings WHERE id = @id;
+
 -- name: NotifyList :many
 -- One page of the profile's inbox, newest first: entries whose title the profile sees, entries
 -- without a title of a wish the profile requested or joined, and entries of a recording the profile
@@ -48,7 +53,7 @@ WHERE n.profile_id = @profile_id
   AND (EXISTS (SELECT 1 FROM visible_items AS v WHERE v.profile_id = n.profile_id AND v.item_id = n.item_id)
        OR (n.item_id IS NULL
            AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = n.wish_id AND r.profile_id = n.profile_id))
-       OR (n.recording_id IS NOT NULL
+       OR (n.recording_id IS NOT NULL AND CAST(@place_known AS INTEGER) = 1
            AND EXISTS (SELECT 1 FROM visible_recordings AS vr JOIN recordings AS rec ON rec.id = vr.recording_id
                                                             WHERE vr.profile_id = n.profile_id
                                                             AND vr.recording_id = n.recording_id
@@ -65,7 +70,7 @@ WHERE n.profile_id = @profile_id
   AND (EXISTS (SELECT 1 FROM visible_items AS v WHERE v.profile_id = n.profile_id AND v.item_id = n.item_id)
        OR (n.item_id IS NULL
            AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = n.wish_id AND r.profile_id = n.profile_id))
-       OR (n.recording_id IS NOT NULL
+       OR (n.recording_id IS NOT NULL AND CAST(@place_known AS INTEGER) = 1
            AND EXISTS (SELECT 1 FROM visible_recordings AS vr JOIN recordings AS rec ON rec.id = vr.recording_id
                                                             WHERE vr.profile_id = n.profile_id
                                                             AND vr.recording_id = n.recording_id
@@ -82,7 +87,7 @@ WHERE notifications.id = @id AND notifications.profile_id = @profile_id
        OR (notifications.item_id IS NULL
            AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = notifications.wish_id
                                                             AND r.profile_id = notifications.profile_id))
-       OR (notifications.recording_id IS NOT NULL
+       OR (notifications.recording_id IS NOT NULL AND CAST(@place_known AS INTEGER) = 1
            AND EXISTS (SELECT 1 FROM visible_recordings AS vr JOIN recordings AS rec ON rec.id = vr.recording_id
                                                             WHERE vr.profile_id = notifications.profile_id
                                                             AND vr.recording_id = notifications.recording_id
@@ -99,7 +104,7 @@ WHERE notifications.profile_id = @profile_id AND notifications.read_at IS NULL
        OR (notifications.item_id IS NULL
            AND EXISTS (SELECT 1 FROM wish_requesters AS r WHERE r.wish_id = notifications.wish_id
                                                             AND r.profile_id = notifications.profile_id))
-       OR (notifications.recording_id IS NOT NULL
+       OR (notifications.recording_id IS NOT NULL AND CAST(@place_known AS INTEGER) = 1
            AND EXISTS (SELECT 1 FROM visible_recordings AS vr JOIN recordings AS rec ON rec.id = vr.recording_id
                                                             WHERE vr.profile_id = notifications.profile_id
                                                             AND vr.recording_id = notifications.recording_id
