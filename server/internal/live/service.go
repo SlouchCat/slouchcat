@@ -193,11 +193,15 @@ type Service struct {
 	// fields groups_open and groups_delivering of a reception's problem lines).
 	groups groupCounts
 
-	vmu     sync.Mutex
-	seq     int64 // order of the fetches (the oldest of a session ends first)
-	probes  probeLimiters
-	players players
-	viewers map[*watcher]struct{}
+	vmu sync.Mutex
+	// extraStreams counts the streams outside live TV a profile and its account run now (the
+	// playback of the recordings, concept 32 K32-S-07); nil = none (OnExtraStreams). Guarded by xmu.
+	xmu          sync.Mutex
+	extraStreams func(profileID, accountID int64) (profile, account int)
+	seq          int64 // order of the fetches (the oldest of a session ends first)
+	probes       probeLimiters
+	players      players
+	viewers      map[*watcher]struct{}
 
 	// cmu guards counts, the operating counters by channel (17.3); checks are the channels
 	// «Sender prüfen» waits for a free slot for (plan B.28), in memory only.
