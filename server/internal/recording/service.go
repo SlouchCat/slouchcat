@@ -141,17 +141,24 @@ type Service struct {
 
 	// The playback (playback.go, package 5b): pb is the library's playback (UsePlayback), prober the
 	// probe over the pipe (WithProber). plmu guards plays, the sessions by their random id, and
-	// playClosed and playSeq (Stop). probeMu makes the probe of a recording once. creditHook, when set (tests),
-	// runs in the transaction of a report after its writes, before the commit. Lock order: the library's start
-	// lock before plmu; nothing is called while plmu is held.
-	pb         Playback
-	prober     Prober
-	plmu       sync.Mutex
-	plays      map[string]*playSession
-	playClosed bool
-	playSeq    uint64 // the order of the starts (the oldest of a login goes first, maxPlaysPerLogin)
-	probeMu    sync.Mutex
-	creditHook func() error
+	// playClosed and playSeq (Stop). probeMu guards probing (the probe running per recording, which
+	// a second start of the same recording waits for) and probeFailed (when a probe of a recording
+	// failed: no new probe for probeRetry, S-3); probeSlots bounds the probes running at once.
+	// creditHook, when set (tests), runs in the transaction of a report after its writes, before the
+	// commit. Lock order: the library's start lock before plmu; nothing is called while plmu or probeMu
+	// is held.
+	pb          Playback
+	prober      Prober
+	plmu        sync.Mutex
+	plays       map[string]*playSession
+	playClosed  bool
+	playSeq     uint64 // the order of the starts (the oldest of a login goes first, maxPlaysPerLogin)
+	probeMu     sync.Mutex
+	probing     map[int64]*probeCall
+	probeFailed map[int64]time.Time
+	probeSlots  chan struct{}
+	creditHook  func() error
+	probeWaits  func() // tests: a start waits for the probe another start of the recording runs
 }
 
 // Option configures a Service.
@@ -197,7 +204,8 @@ func WithSpace(space func(recstore.Folder, recstore.Env) (free, total int64, err
 // New returns the service.
 func New(db *store.DB, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, log: log, now: time.Now, space: recstore.Space, wake: make(chan struct{}, 1),
-		begin: make(chan struct{}, 1), runs: map[int64]*activeRun{}, plays: map[string]*playSession{}, correct: auth.NewLimiter(correctPerMin, correctPerMin), matchPause: matchPause}
+		begin: make(chan struct{}, 1), runs: map[int64]*activeRun{}, plays: map[string]*playSession{},
+		probing: map[int64]*probeCall{}, probeFailed: map[int64]time.Time{}, probeSlots: make(chan struct{}, maxProbes), correct: auth.NewLimiter(correctPerMin, correctPerMin), matchPause: matchPause}
 	s.sweepCtx, s.sweepCancel = context.WithCancel(context.Background())
 	for _, o := range opts {
 		o(s)

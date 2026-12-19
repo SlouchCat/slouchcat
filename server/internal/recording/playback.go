@@ -45,6 +45,10 @@ const (
 	// maxPlaysPerLogin bounds the playbacks one login keeps in memory (S-2): a ninth start ends the
 	// oldest one.
 	maxPlaysPerLogin = 8
+	// maxProbes bounds the probes of recordings running at once (S-3); probeRetry is how long a
+	// failed probe of a recording is not tried again.
+	maxProbes  = 2
+	probeRetry = 5 * time.Minute
 )
 
 // ErrConversionPending is the form Wandlung before package 5c: playback.DecideRecording chose
@@ -320,49 +324,102 @@ func (s *Service) openReader(ctx context.Context, ps *playSession) (*recstore.Re
 	return rd, nil
 }
 
+// probeCall is the probe of one recording while it runs; done closes when p and err are set.
+type probeCall struct {
+	done chan struct{}
+	p    transcode.Probe
+	err  error
+}
+
 // probeOf returns the probe of the recording; the first playback makes it (section 11.2) from the
-// first bytes from the first entry on, over the pipe, and stores it once, without a file name.
+// first bytes from the first entry on, over the pipe, and stores it once, without a file name. Per
+// recording one probe runs (a second start waits for its result, starts of other recordings do
+// not), at most maxProbes at once, and a failed probe is not tried again for probeRetry (S-3).
 func (s *Service) probeOf(ctx context.Context, row recordingq.Recording, ps *playSession) (transcode.Probe, error) {
-	parse := func(raw sql.NullString) (transcode.Probe, bool) {
-		var p transcode.Probe
-		return p, raw.Valid && json.Unmarshal([]byte(raw.String), &p) == nil
-	}
-	if p, ok := parse(row.Probe); ok {
+	if p, ok := parseProbe(row.Probe); ok {
 		return p, nil
 	}
 	s.probeMu.Lock()
-	defer s.probeMu.Unlock()
+	if at, ok := s.probeFailed[row.ID]; ok {
+		if s.now().Sub(at) < probeRetry {
+			s.probeMu.Unlock()
+			return transcode.Probe{}, model.ErrRecordingNotPlayable
+		}
+		delete(s.probeFailed, row.ID)
+	}
+	if c, ok := s.probing[row.ID]; ok {
+		s.probeMu.Unlock()
+		if s.probeWaits != nil {
+			s.probeWaits()
+		}
+		select {
+		case <-c.done:
+			return c.p, c.err
+		case <-ctx.Done():
+			return transcode.Probe{}, ctx.Err()
+		}
+	}
+	c := &probeCall{done: make(chan struct{})}
+	s.probing[row.ID] = c
+	s.probeMu.Unlock()
+	var failed bool
+	c.p, failed, c.err = s.probe(ctx, row, ps)
+	s.probeMu.Lock()
+	delete(s.probing, row.ID)
+	if failed {
+		s.probeFailed[row.ID] = s.now()
+	}
+	s.probeMu.Unlock()
+	close(c.done)
+	return c.p, c.err
+}
+
+// parseProbe reads a stored probe.
+func parseProbe(raw sql.NullString) (transcode.Probe, bool) {
+	var p transcode.Probe
+	return p, raw.Valid && json.Unmarshal([]byte(raw.String), &p) == nil
+}
+
+// probe makes and stores the probe of one recording; failed is true when the prober failed (not
+// the request), so the recording is not probed again for probeRetry.
+func (s *Service) probe(ctx context.Context, row recordingq.Recording, ps *playSession) (transcode.Probe, bool, error) {
 	again, err := recordingq.New(s.db.Read).GetRecording(ctx, row.ID)
 	if err != nil {
-		return transcode.Probe{}, fmt.Errorf("recording: %w", err)
+		return transcode.Probe{}, false, fmt.Errorf("recording: %w", err)
 	}
-	if p, ok := parse(again.Probe); ok {
-		return p, nil
+	if p, ok := parseProbe(again.Probe); ok {
+		return p, false, nil
 	}
 	if s.prober == nil {
-		return transcode.Probe{}, model.ErrRecordingNotPlayable
+		return transcode.Probe{}, false, model.ErrRecordingNotPlayable
+	}
+	select {
+	case s.probeSlots <- struct{}{}:
+		defer func() { <-s.probeSlots }()
+	case <-ctx.Done():
+		return transcode.Probe{}, false, ctx.Err()
 	}
 	s.plmu.Lock()
 	first, last := ps.pieces[0].start, ps.pieces[len(ps.pieces)-1].end
 	s.plmu.Unlock()
 	data, err := s.readBytes(ctx, ps, first, min(last-first, int64(transcode.RecordingProbeBytes)))
 	if err != nil {
-		return transcode.Probe{}, err
+		return transcode.Probe{}, false, err
 	}
 	p, err := s.prober(ctx, s.cache, data)
 	if err != nil {
 		s.log.WarnContext(ctx, "recording not probed", "recording", row.ID, "err", errClass(err))
-		return transcode.Probe{}, model.ErrRecordingNotPlayable
+		return transcode.Probe{}, ctx.Err() == nil, model.ErrRecordingNotPlayable
 	}
 	raw, err := json.Marshal(p)
 	if err != nil {
-		return transcode.Probe{}, fmt.Errorf("recording: probe: %w", err)
+		return transcode.Probe{}, false, fmt.Errorf("recording: probe: %w", err)
 	}
 	if _, err := recordingq.New(s.db.Write).SetRecordingProbe(ctx, recordingq.SetRecordingProbeParams{
 		Probe: sql.NullString{String: string(raw), Valid: true}, ID: row.ID}); err != nil {
-		return transcode.Probe{}, fmt.Errorf("recording: store probe: %w", err)
+		return transcode.Probe{}, false, fmt.Errorf("recording: store probe: %w", err)
 	}
-	return p, nil
+	return p, false, nil
 }
 
 // readBytes reads n bytes of the file of ps from off on.

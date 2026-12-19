@@ -774,3 +774,75 @@ func TestPlaybackRestartReplaces(t *testing.T) {
 		t.Errorf("another login of the profile: %v, want stream_limit_reached", err)
 	}
 }
+
+// S-3: a failed probe is not tried again for five minutes; two starts of the same recording make
+// one probe; a probe that hangs on one recording does not hold the start of another.
+func TestPlaybackProbeOncePerRecording(t *testing.T) {
+	e := newPlayEnv(t)
+	good := e.svc.prober
+	var calls atomic.Int32
+	e.svc.prober = func(context.Context, string, []byte) (transcode.Probe, error) {
+		calls.Add(1)
+		return transcode.Probe{}, errors.New("ffprobe: exit status 1")
+	}
+	bad, _ := e.recorded(1, model.RecordingCompleted, 8)
+	s := login(pPrimary, 1)
+	for range 2 {
+		if _, err := e.start(s, bad, appCaps); !errors.Is(err, model.ErrRecordingNotPlayable) {
+			t.Fatalf("a recording the prober refuses: %v", err)
+		}
+	}
+	if n := calls.Load(); n != 1 {
+		t.Fatalf("%d probes in the retry time, want 1", n)
+	}
+	e.advance(probeRetry + time.Second)
+	_, _ = e.start(s, bad, appCaps)
+	if n := calls.Load(); n != 2 {
+		t.Fatalf("%d probes after the retry time, want 2", n)
+	}
+
+	// A probe that hangs on recording a: two starts of a make one probe, and b starts meanwhile.
+	a, _ := e.recorded(2, model.RecordingCompleted, 8)
+	b, _ := e.recorded(3, model.RecordingCompleted, 8)
+	entered, release := make(chan struct{}), make(chan struct{})
+	// The first probe is the one of a (it hangs); every later one counts too.
+	var later atomic.Int32
+	first := atomic.Bool{}
+	e.svc.prober = func(ctx context.Context, root string, data []byte) (transcode.Probe, error) {
+		if first.CompareAndSwap(false, true) {
+			close(entered)
+			<-release
+		} else {
+			later.Add(1)
+		}
+		return good(ctx, root, data)
+	}
+	waiting := make(chan struct{}, 1)
+	e.svc.probeWaits = func() { waiting <- struct{}{} }
+	var wg sync.WaitGroup
+	errs := make(chan error, 2)
+	wg.Go(func() { _, err := e.start(login(pPrimary, 2), a, appCaps); errs <- err })
+	<-entered
+	second := make(chan error, 1)
+	wg.Go(func() { _, err := e.start(login(pPrimary, 3), a, appCaps); second <- err })
+	select {
+	case <-waiting:
+	case err := <-second:
+		t.Fatalf("the second start of a did not wait for the probe: %v", err)
+	}
+	if _, err := e.start(login(pPrimary, 4), b, appCaps); err != nil {
+		t.Errorf("recording b while a probe of a hangs: %v", err)
+	}
+	close(release)
+	wg.Wait()
+	errs <- <-second
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Errorf("a start of a: %v", err)
+		}
+	}
+	if n := later.Load(); n != 1 {
+		t.Errorf("%d probes besides the first of a, want 1 (b)", n)
+	}
+}
