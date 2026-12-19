@@ -30,11 +30,12 @@ const (
 	// recording that waits (K32-T-23, K32-T-26).
 	checkInterval = 30 * time.Second
 	retryInterval = 10 * time.Second
-	// stopWait bounds the wait of a profile's stop for the end of a run, shutdownWait the wait of
-	// Stop for the ends of the runs: an engine that does not answer keeps neither the round of the
-	// planner nor the shutdown of the server (the writer itself ends within stopGrace).
+	// stopWait bounds the wait of a profile's stop for the end of a run, shutdownWait all of Stop:
+	// an engine that does not answer keeps neither the round of the planner nor the shutdown of the
+	// server. shutdownWait stays below the 10 s the server gives its shutdown, so the TV service
+	// still stops after it; the writer closes its files within stopGrace.
 	stopWait     = 15 * time.Second
-	shutdownWait = 15 * time.Second
+	shutdownWait = 6 * time.Second
 )
 
 // Engine holds the reception of a recording and writes its file. The planner decides when; the
@@ -131,9 +132,11 @@ func (s *Service) Start(engine Engine) {
 	go s.loop(ctx, s.done)
 }
 
-// Stop stops the planner before the TV service stops. Every run is closed; its recording stays
-// in the state recording, so the next start resumes it (K32-T-25). It waits for the ends of the
-// runs at most shutdownWait.
+// Stop stops the planner before the TV service stops. Every run is stopped first, so its tap is
+// given back at once and its writer closes the file and the index as far as the disk answers; the
+// recording stays in the state recording, so the next start resumes it (K32-T-25). All of Stop
+// takes at most shutdownWait: the loop of the planner, a begin under way (s.begin, also a profile's
+// stop that waits for its run) and the ends of the runs share that time.
 func (s *Service) Stop() {
 	s.pmu.Lock()
 	if s.engine == nil || s.closing {
@@ -146,32 +149,63 @@ func (s *Service) Stop() {
 	if unhint != nil {
 		defer unhint()
 	}
+	deadline := time.NewTimer(shutdownWait)
+	defer deadline.Stop()
+	wait := func(c <-chan struct{}) bool {
+		select {
+		case <-c:
+			return true
+		case <-deadline.C:
+			return false
+		}
+	}
 	cancel()
-	<-done
-	// A begin that is under way (an order's kick, a stop) holds s.begin; once it is through, every
-	// later one sees closing and begins nothing, so no watcher is added after watchers.Wait.
-	s.begin.Lock()
-	s.begin.Unlock() //nolint:staticcheck // an empty critical section: the barrier is the point
+	stopped := map[*activeRun]bool{}
+	s.stopRuns(stopped)
+	ok := wait(done)
+	if ok {
+		// A begin that is under way (an order's kick, a stop) holds s.begin; once it is through,
+		// every later one sees closing and begins nothing, so no watcher is added after
+		// watchers.Wait.
+		// The barrier polls instead of waiting at the lock, so Stop can give up at its deadline
+		// (and testing/synctest sees a sleeping goroutine, not one blocked at a mutex).
+		barrier := make(chan struct{})
+		go func() {
+			for !s.begin.TryLock() {
+				time.Sleep(10 * time.Millisecond)
+			}
+			s.begin.Unlock()
+			close(barrier)
+		}()
+		ok = wait(barrier)
+	}
+	s.stopRuns(stopped) // a run that a begin under way entered
+	if ok {
+		ended := make(chan struct{})
+		go func() {
+			s.watchers.Wait()
+			close(ended)
+		}()
+		ok = wait(ended)
+	}
+	if !ok {
+		s.log.Warn("recording planner: the stop did not end in time")
+	}
+}
+
+// stopRuns stops every run in the table that is not in stopped, and adds it there.
+func (s *Service) stopRuns(stopped map[*activeRun]bool) {
 	s.pmu.Lock()
 	runs := make([]*activeRun, 0, len(s.runs))
 	for _, ar := range s.runs {
-		runs = append(runs, ar)
+		if !stopped[ar] {
+			stopped[ar] = true
+			runs = append(runs, ar)
+		}
 	}
 	s.pmu.Unlock()
 	for _, ar := range runs {
 		ar.run.Stop()
-	}
-	ended := make(chan struct{})
-	go func() {
-		s.watchers.Wait()
-		close(ended)
-	}()
-	t := time.NewTimer(shutdownWait)
-	defer t.Stop()
-	select {
-	case <-ended:
-	case <-t.C:
-		s.log.Warn("recording planner: runs did not end in time", "runs", len(runs))
 	}
 }
 

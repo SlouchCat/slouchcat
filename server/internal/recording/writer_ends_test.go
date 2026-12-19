@@ -620,3 +620,75 @@ func TestWriterResumeWaitsForTheFolder(t *testing.T) {
 		checkEntries(t, data, entries)
 	})
 }
+
+// H-4: the stop of the server ends within shutdownWait, below the 10 s of the server, also when a
+// profile's stop holds the round of the planner for a run that does not answer.
+func TestStopEndsInTimeBehindAProfileStop(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newPlanEnv(t, false)
+		h := &hangEngine{}
+		e.svc.Start(h)
+		p := e.programme(chOne, "Tatort", time.Now().Add(10*time.Minute), time.Hour)
+		id := e.order(pPrimary, chOne, p)
+		time.Sleep(6 * time.Minute)
+		synctest.Wait()
+		stopped := make(chan error, 1)
+		go func() { stopped <- e.svc.StopRecording(e.ctx, nil, session(pPrimary), id) }()
+		time.Sleep(time.Second)
+		began := time.Now()
+		e.svc.Stop()
+		if d := time.Since(began); d > shutdownWait || shutdownWait >= 10*time.Second {
+			t.Fatalf("Stop took %v, want at most %v below 10 s", d, shutdownWait)
+		}
+		<-stopped
+		h.mu.Lock()
+		for _, r := range h.runs {
+			r.end()
+		}
+		h.mu.Unlock()
+		time.Sleep(time.Second) // the barrier of Stop polls s.begin until the profile's stop let go
+		synctest.Wait()
+	})
+}
+
+// The real writer with a hanging disk (K32-T-10): a profile's stop gives the tap back at once and
+// ends the recording within stopGrace; the stop of the server ends within shutdownWait, gives the
+// tap back at once and leaves the recording «Läuft».
+func TestWriterStopsWithAHangingDisk(t *testing.T) {
+	for _, byProfile := range []bool{true, false} {
+		t.Run(map[bool]string{true: "profile", false: "server"}[byProfile], func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				e := newWriterEnv(t, false)
+				var g gate
+				e.w.wrap = func(s sink) sink { return sinkFunc{s, g.wait} }
+				e.start()
+				p := e.programme(chOne, "Tatort", time.Now().Add(10*time.Minute), 10*time.Minute)
+				id := e.order(pPrimary, chOne, p)
+				time.Sleep(13 * time.Minute)
+				g.close()
+				time.Sleep(time.Minute)
+				began := time.Now()
+				if byProfile {
+					if err := e.svc.StopRecording(e.ctx, nil, session(pPrimary), id); err != nil {
+						t.Fatal(err)
+					}
+				} else {
+					e.svc.Stop()
+				}
+				took := time.Since(began)
+				if _, _, open := e.taps.counts(); open != 0 {
+					t.Fatal("the tap is held")
+				}
+				r := e.row(id)
+				switch {
+				case byProfile && (took > stopGrace+3*dbWait || r.state != model.RecordingCancelled || r.reason != model.RecordingStoppedByUser):
+					t.Fatalf("stop by the profile after %v: %+v", took, r)
+				case !byProfile && (took > shutdownWait || r.state != model.RecordingRunning):
+					t.Fatalf("stop of the server after %v: %+v", took, r)
+				}
+				g.open()
+				synctest.Wait()
+			})
+		})
+	}
+}
