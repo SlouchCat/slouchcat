@@ -91,13 +91,9 @@ func (s Sweeper) RemoveRecording(rel string) (Swept, error) {
 		if err := checkMarker(dir, s.env); err != nil {
 			return Swept{}, err
 		}
-		err := paths.RemoveFileIn(recDir, name)
-		switch {
-		case err == nil, errors.Is(err, fs.ErrNotExist):
-		case errors.Is(err, paths.ErrNotRegular):
-			out.Kept = true
-		default:
-			return Swept{}, fmt.Errorf("recording store: delete %s: %w", name, errClassOnly(err))
+		var err error
+		if out, err = fileRemoved(paths.RemoveFileIn(recDir, name), out); err != nil {
+			return Swept{}, fmt.Errorf("recording store: delete %s: %w", name, err)
 		}
 	}
 	if err := checkMarker(dir, s.env); err != nil {
@@ -164,13 +160,39 @@ var errDone = errors.New("recording store: nothing to delete")
 
 // removeDir removes the empty folder name of parent; one with an entry left stays (Kept).
 func removeDir(parent *os.Root, name string, out Swept) (Swept, error) {
-	err := paths.RemoveEmptyDirIn(parent, name)
+	out, err := dirRemoved(paths.RemoveEmptyDirIn(parent, name), out)
+	if err != nil {
+		return Swept{}, fmt.Errorf("recording store: delete folder: %w", err)
+	}
+	return out, nil
+}
+
+// fileRemoved judges the result err of deleting one of the two files of a recording: gone is done;
+// an entry that is no regular file, also one swapped for a directory between the check and the
+// unlinkat (EISDIR, ENOTDIR, the fixed kind of S-1), stays as unknown (Kept) and the entry of the
+// delete list is done; anything else is an error of its class only.
+func fileRemoved(err error, out Swept) (Swept, error) {
 	switch {
 	case err == nil, errors.Is(err, fs.ErrNotExist):
-	case errors.Is(err, syscall.ENOTEMPTY), errors.Is(err, syscall.EEXIST), errors.Is(err, paths.ErrNotDir):
+	case errors.Is(err, paths.ErrNotRegular), errors.Is(err, syscall.EISDIR), errors.Is(err, syscall.ENOTDIR):
 		out.Kept = true
 	default:
-		return Swept{}, fmt.Errorf("recording store: delete folder: %w", errClassOnly(err))
+		return out, errClassOnly(err)
+	}
+	return out, nil
+}
+
+// dirRemoved judges the result err of deleting an empty folder: gone is done; a folder with an entry
+// left or an entry that is no folder, also one swapped between the check and the unlinkat (ENOTDIR,
+// EISDIR), stays as unknown (Kept); anything else is an error of its class only.
+func dirRemoved(err error, out Swept) (Swept, error) {
+	switch {
+	case err == nil, errors.Is(err, fs.ErrNotExist):
+	case errors.Is(err, syscall.ENOTEMPTY), errors.Is(err, syscall.EEXIST), errors.Is(err, paths.ErrNotDir),
+		errors.Is(err, syscall.ENOTDIR), errors.Is(err, syscall.EISDIR):
+		out.Kept = true
+	default:
+		return out, errClassOnly(err)
 	}
 	return out, nil
 }

@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
@@ -299,6 +301,16 @@ func (s *Service) observeState(st recstore.State) {
 	}
 }
 
+// folderOrigin is the one origin of the entry of an account folder in a store whose places carry the
+// origins given (the list holds one entry per store and path): the running origin when it is among
+// them, else the other one. Deterministic, never the order of a map (rest 2 of the review of 4c).
+func folderOrigin(origins map[int64]bool, running int64) int64 {
+	if origins[running] {
+		return running
+	}
+	return 1 - running
+}
+
 // deletionsAtAccount puts the places of the recordings of an account that is being deleted on the
 // delete list, and the folder of the account after them, in the transaction that deletes it (section
 // 9.4). Places of the other mode go on the list with their origin and are never worked off here. The
@@ -323,14 +335,9 @@ func deletionsAtAccount(ctx context.Context, q *recordingq.Queries, accountID in
 	if err != nil {
 		return 0, err
 	}
-	type folder struct {
-		store  string
-		origin int64
-	}
-	seen := map[folder]bool{}
-	if store != "" {
-		seen[folder{store, origin}] = true
-	}
+	// The origins the places give for each store; the entry of the account folder of a store takes one
+	// of them, the store set now the running origin only when its places give none.
+	origins := map[string]map[int64]bool{}
 	for _, p := range places {
 		if !p.StoreID.Valid || !recstore.ValidKey(p.PublicID) {
 			continue
@@ -339,11 +346,17 @@ func deletionsAtAccount(ctx context.Context, q *recordingq.Queries, accountID in
 			StoreID: p.StoreID.String, RelPath: recstore.RecordingPath(key, p.PublicID), SandboxOrigin: p.SandboxOrigin, Now: now}); err != nil {
 			return 0, err
 		}
-		seen[folder{p.StoreID.String, p.SandboxOrigin}] = true
+		if origins[p.StoreID.String] == nil {
+			origins[p.StoreID.String] = map[int64]bool{}
+		}
+		origins[p.StoreID.String][p.SandboxOrigin] = true
 	}
-	for f := range seen {
+	if store != "" && origins[store] == nil {
+		origins[store] = map[int64]bool{origin: true}
+	}
+	for _, st := range slices.Sorted(maps.Keys(origins)) {
 		if err := q.InsertRecordingDeletion(ctx, recordingq.InsertRecordingDeletionParams{Kind: deletionAccount,
-			StoreID: f.store, RelPath: recstore.AccountPath(key), SandboxOrigin: f.origin, Now: now}); err != nil {
+			StoreID: st, RelPath: recstore.AccountPath(key), SandboxOrigin: folderOrigin(origins[st], origin), Now: now}); err != nil {
 			return 0, err
 		}
 	}

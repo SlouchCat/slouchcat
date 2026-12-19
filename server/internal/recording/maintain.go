@@ -99,7 +99,7 @@ func (s *Service) Maintain(ctx context.Context) error {
 // ended, and removes one whose recording is gone (W-4): what an end that did not finish its
 // transaction can no longer leave, but a database of an earlier build may hold.
 func (s *Service) repairHistory(ctx context.Context, q *recordingq.Queries) error {
-	ids, err := q.ListUnfinishedHistory(ctx)
+	ids, err := q.ListUnfinishedHistory(ctx, flag(s.sandbox))
 	if err != nil {
 		return err
 	}
@@ -183,7 +183,7 @@ func (s *Service) Compare(ctx context.Context) error {
 	if s.compareHook != nil {
 		s.compareHook()
 	}
-	survey, err := recstore.SurveyFolderKnowing(st.folder, env, knownBefore)
+	survey, err := recstore.SurveyFolderKnowing(ctx, st.folder, env, knownBefore)
 	if err != nil {
 		return err
 	}

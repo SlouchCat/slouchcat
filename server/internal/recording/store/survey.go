@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -33,14 +34,17 @@ type Found struct {
 }
 
 // SurveyFolder is SurveyFolderKnowing with the bytes of every recording folder.
-func SurveyFolder(f Folder, env Env) (Survey, error) { return SurveyFolderKnowing(f, env, nil) }
+func SurveyFolder(f Folder, env Env) (Survey, error) {
+	return SurveyFolderKnowing(context.Background(), f, env, nil)
+}
 
 // SurveyFolderKnowing reads the recording folder f (the state ok, the marker of the setting and the
 // running mode, as for every write) and lists the recording folders and the unknown entries. The
 // bytes of all files of a recording folder are summed only for one that known does not hold (H-5).
 // A folder that cannot be read is counted and the survey goes on. It deletes and writes nothing and
-// follows no symlink.
-func SurveyFolderKnowing(f Folder, env Env, known map[string]bool) (Survey, error) {
+// follows no symlink. It stops with the error of ctx before each account folder, so a hanging folder
+// does not hold the shutdown past its deadline (rest 8 of the review of package 4c).
+func SurveyFolderKnowing(ctx context.Context, f Folder, env Env, known map[string]bool) (Survey, error) {
 	dir, err := openMarked(f, env)
 	if err != nil {
 		return Survey{}, err
@@ -69,6 +73,9 @@ func SurveyFolderKnowing(f Folder, env Env, known map[string]bool) (Survey, erro
 		return Survey{}, err
 	}
 	for _, a := range accounts {
+		if err := ctx.Err(); err != nil {
+			return Survey{}, err
+		}
 		recs, err := readDirs(tree, a, unknown)
 		if err != nil {
 			out.Unknown++ // an account folder that cannot be read counts once (H-5)

@@ -2,6 +2,7 @@ package store
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -327,5 +328,46 @@ func TestSweeperErrorsNameNoKey(t *testing.T) {
 	noKey("RemoveRecording", err)
 	if !exists(t, sf.acctDir) {
 		t.Error("the account folder is gone")
+	}
+}
+
+// An entry swapped for the other kind between the check and the unlinkat of paths (S-1: EISDIR,
+// ENOTDIR from the fixed kind) stays as unknown, as a foreign file does; the entry of the delete list
+// is done and nothing more is deleted (rest 3 of the review of package 4c). Other errors stay errors.
+func TestSweeperKeepsAnEntrySwappedForTheOtherKind(t *testing.T) {
+	swapped := func(e syscall.Errno) error {
+		return fmt.Errorf("remove x: %w", fmt.Errorf("unlinkat: %w", e))
+	}
+	for _, e := range []syscall.Errno{syscall.EISDIR, syscall.ENOTDIR} {
+		if out, err := fileRemoved(swapped(e), Swept{}); err != nil || !out.Kept {
+			t.Errorf("file, %v: %+v, %v; want kept", e, out, err)
+		}
+		if out, err := dirRemoved(swapped(e), Swept{}); err != nil || !out.Kept {
+			t.Errorf("folder, %v: %+v, %v; want kept", e, out, err)
+		}
+	}
+	for _, f := range []func(error, Swept) (Swept, error){fileRemoved, dirRemoved} {
+		if _, err := f(swapped(syscall.EIO), Swept{}); !errors.Is(err, syscall.EIO) {
+			t.Errorf("EIO: %v, want an error", err)
+		}
+		if out, err := f(nil, Swept{}); err != nil || out.Kept {
+			t.Errorf("deleted: %+v, %v", out, err)
+		}
+	}
+}
+
+// The survey stops before the account folders once its context ends, so a hanging folder does not
+// hold the shutdown (rest 8 of the review of package 4c); with a live context it reads them.
+func TestSurveyFolderStopsWithItsContext(t *testing.T) {
+	t.Parallel()
+	sf := newSweepFixture(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := SurveyFolderKnowing(ctx, sf.f, sf.env, nil); !errors.Is(err, context.Canceled) {
+		t.Errorf("survey with an ended context: %v, want context.Canceled", err)
+	}
+	got, err := SurveyFolderKnowing(context.Background(), sf.f, sf.env, nil)
+	if _, ok := got.Recordings[sf.recPath]; err != nil || !ok {
+		t.Errorf("survey with a live context: %+v, %v", got, err)
 	}
 }

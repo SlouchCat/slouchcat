@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	recstore "github.com/slouchcat/slouchcat/server/internal/recording/store"
+	"github.com/slouchcat/slouchcat/server/internal/store/recordingq"
 )
 
 // listForDeletion puts the recording id on the delete list with the origin given and marks it «wird
@@ -108,6 +109,46 @@ func TestSweepAfterACrashBetweenFilesAndRow(t *testing.T) {
 			}
 			if !e.row(keep).found || gone(t, filepath.Join(keepDir, recstore.FileName)) {
 				t.Error("the pass touched another recording")
+			}
+		})
+	}
+}
+
+// The entry of the account folder carries one origin per store, chosen without the order of a map
+// (rest 2 of the review of package 4c): the running origin when the places of the store carry it,
+// else theirs; the store set now takes the running origin only when no place names it.
+func TestAccountFolderEntryHasADeterministicOrigin(t *testing.T) {
+	for name, c := range map[string]struct {
+		origins []int
+		want    int64
+	}{
+		"both origins":    {[]int{1, 0}, 0},
+		"only the other":  {[]int{1}, 1},
+		"no place at all": {nil, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			e := newPlanEnv(t, false)
+			for i, o := range c.origins {
+				e.stored(i+1, pPrimary, 188, map[string]any{"sandbox_origin": o})
+			}
+			if len(c.origins) == 0 {
+				if _, err := e.svc.AccountKey(e.ctx, 1); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for range 20 {
+				tx, err := e.db.Write.BeginTx(e.ctx, nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := deletionsAtAccount(e.ctx, recordingq.New(tx), 1, e.store, 0, 1); err != nil {
+					t.Fatal(err)
+				}
+				var got int64
+				if err := tx.QueryRowContext(e.ctx, `SELECT sandbox_origin FROM recording_deletions WHERE kind = 'account'`).Scan(&got); err != nil || got != c.want {
+					t.Fatalf("origin %d, %v; want %d", got, err, c.want)
+				}
+				_ = tx.Rollback()
 			}
 		})
 	}

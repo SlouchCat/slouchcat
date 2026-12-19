@@ -97,10 +97,12 @@ ON CONFLICT (recording_id) DO UPDATE SET outcome = excluded.outcome, reason = ex
 
 -- name: ListUnfinishedHistory :many
 -- The rows of the history without an outcome whose recording has an end state: an end whose row of
--- the history was not written (the daily job repairs them with RecordHistory, W-4).
+-- the history was not written (the daily job repairs them with RecordHistory, W-4). Only recordings of
+-- the running mode (section 17.2: a row of the other mode copied along stays untouched).
 SELECT h.recording_id FROM recording_history AS h
 JOIN recordings AS r ON r.id = h.recording_id
-WHERE h.outcome IS NULL AND r.cancelled_marker = 0 AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled');
+WHERE h.outcome IS NULL AND r.cancelled_marker = 0 AND r.sandbox_origin = @sandbox_origin
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled');
 
 -- name: DeleteOrphanHistory :execrows
 -- A row of the history without an outcome whose recording no longer exists had no end (W-4): it goes,

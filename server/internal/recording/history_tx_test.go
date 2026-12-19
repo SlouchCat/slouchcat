@@ -75,3 +75,24 @@ func TestMaintainRepairsTheHistory(t *testing.T) {
 		t.Errorf("%d rows without their recording and outcome stay", n)
 	}
 }
+
+// The repair of the history touches only recordings of the running mode (rest 6 of the review of
+// package 4c, section 17.2): on a copy the row of a recording of the other mode keeps no outcome.
+func TestMaintainRepairsOnlyTheHistoryOfTheRunningMode(t *testing.T) {
+	e := newPlanEnv(t, true)
+	own, _ := e.stored(1, pPrimary, 188, map[string]any{"sandbox_origin": 1})
+	foreign, _ := e.stored(2, pPrimary, 188, map[string]any{"sandbox_origin": 0})
+	e.exec(`UPDATE recording_history SET outcome = NULL, ended_at = NULL`)
+	if err := e.svc.Maintain(e.ctx); err != nil {
+		t.Fatal(err)
+	}
+	outcome := func(id string) string {
+		return e.text(`SELECT COALESCE(h.outcome, 'none') FROM recording_history AS h JOIN recordings AS r ON r.id = h.recording_id WHERE r.public_id = ?`, id)
+	}
+	if got := outcome(own); got != model.RecordingCompleted {
+		t.Errorf("own recording: %q, want completed", got)
+	}
+	if got := outcome(foreign); got != "none" {
+		t.Errorf("recording of the other mode: %q, want none", got)
+	}
+}

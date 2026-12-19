@@ -359,13 +359,15 @@ func (q *Queries) ListStoredRecordings(ctx context.Context, arg ListStoredRecord
 const listUnfinishedHistory = `-- name: ListUnfinishedHistory :many
 SELECT h.recording_id FROM recording_history AS h
 JOIN recordings AS r ON r.id = h.recording_id
-WHERE h.outcome IS NULL AND r.cancelled_marker = 0 AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+WHERE h.outcome IS NULL AND r.cancelled_marker = 0 AND r.sandbox_origin = ?1
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
 `
 
 // The rows of the history without an outcome whose recording has an end state: an end whose row of
-// the history was not written (the daily job repairs them with RecordHistory, W-4).
-func (q *Queries) ListUnfinishedHistory(ctx context.Context) ([]sql.NullInt64, error) {
-	rows, err := q.db.QueryContext(ctx, listUnfinishedHistory)
+// the history was not written (the daily job repairs them with RecordHistory, W-4). Only recordings of
+// the running mode (section 17.2: a row of the other mode copied along stays untouched).
+func (q *Queries) ListUnfinishedHistory(ctx context.Context, sandboxOrigin int64) ([]sql.NullInt64, error) {
+	rows, err := q.db.QueryContext(ctx, listUnfinishedHistory, sandboxOrigin)
 	if err != nil {
 		return nil, err
 	}
