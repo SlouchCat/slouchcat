@@ -1304,7 +1304,7 @@ Meldepflicht), `252e8b620` (Fortschritt an den Antworten), `128f033ed` (Vertrag,
 - Die Probe liest den Anfang der Aufnahme. Ändern sich die Spuren später (Naht), entscheidet die Form nach dem
   Anfang.
 
-**Offen bis 5c:**
+**Offen bis 5c** (mit Paket 5c erledigt, siehe «Bau: Paket 5c»):
 
 - Die Form Wandlung. Entscheidet `playback.DecideRecording` auf etwas anderes als Direktwiedergabe, antwortet
   der Start mit `recording.ErrConversionPending` (`model.ErrNotImplemented`, 501 `not_implemented`, kein neuer
@@ -1456,6 +1456,128 @@ Commits `ed10a6b0a` (Bitrate), `4679bb414` (Zuschnitt), `b9cdeab32` (Probe), `d2
 - `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
 - `go tool golangci-lint run` für `recording`, `playback` und `live`: «0 issues.».
 - Der erzeugte Client hat sich nicht geändert; `task web:check:fast` war nicht nötig.
+
+### Bau: Paket 5c (Wiedergabe in der Form Wandlung)
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
+Paket 5c spielt Aufnahmen in der Form Wandlung über den vorhandenen Transcoder ab (Konzept 32, Abschnitte 11.2,
+11.3 und 11.6, K32-T-47, K32-S-16). Commits `30411707a` (Sitzung mit Plan je Abschnitt, der wachsen kann),
+`a3154c81f` (Plan und Playlist aus dem Index), `6c68b8a68` (Läufe über die Pipe mit Anker), `c337371d1`
+(Sitzungsdienst der Aufnahmen), `a94f1addc` (Test des gemeinsamen Budgets), `114e69e10` (Vertrag, erzeugter Code, Handler).
+
+- **Quelle «Aufnahme» im Transcoder** (`server/internal/transcode/recording.go`, `recording_run.go`,
+  `recording_anchor.go`): Der Plan kommt aus den Segmenten des Index (`NewRecordingPlan`), jede Naht beginnt
+  einen Abschnitt mit eigenem Kopf. Die Sitzung wächst mit dem Index (`Session.Extend`), bekannte Segmente
+  ändern sich nie. Die Playlist (`RecordingPlaylist`) ist vom Typ `EVENT`, mit `EXT-X-MAP` je Abschnitt,
+  `EXT-X-DISCONTINUITY` an jeder Naht und `EXT-X-ENDLIST` erst nach dem Ende.
+- **Eigene Startfunktion** `startRecordingFFmpeg`: ffmpeg liest nur `pipe:0` (`-protocol_whitelist pipe`,
+  `-f mpegts`), bekommt keinen Pfad und keine Adresse, arbeitet im leeren Laufordner unter dem Cache
+  (Ausgaben `seg%05d.m4s` und `list.txt` relativ), hat eine leere Umgebung (beim Kodieren auf Hardware nur
+  `LIBVA_DRIVER_NAME`, `LIBVA_DRIVERS_PATH` bzw. `CUDA_VISIBLE_DEVICES`, `NVIDIA_VISIBLE_DEVICES`,
+  `NVIDIA_DRIVER_CAPABILITIES`), höchstens 64 offene Dateien und 1 GiB Adressraum, wenn das Bild kopiert
+  wird. stderr wird verworfen. `Manager.Start` lehnt den Plan einer Aufnahme ab; `StartRecording` ist ihr
+  einziger Start.
+- **Zubringer**: `recording` reicht dem Transcoder eine Funktion (`transcode.Feeder`), die über
+  `recstore.OpenReader` und `Section` liest. Ein Lauf liest vom Einstiegspunkt seines ersten Segments bis zum
+  Ende des letzten Segments seines Abschnitts, das bei seinem Start bekannt ist: Er endet an der nächsten
+  Naht oder an der bekannten Stelle, nie am wachsenden Dateiende. Endet oder stirbt der Lauf, schliessen
+  sich Pipe und Leser (`TestRecordingFeederEndsWithTheRun`).
+- **Anker** (Entscheid des Koordinators zu 19.3 Zeilen 1 und 2): ffmpeg behält die Zeitstempel (`-copyts`),
+  `-output_ts_offset` setzt das Bild am Einstiegspunkt auf die Zeit des Index plus 10 s. PTS und Bild-PID kommen
+  aus den ersten Bytes ab dem Einstiegspunkt (bis 1 MiB, Tabellen davor), die vor dem Start gelesen und dann
+  unverändert zuerst eingespeist werden. Der Leser prüft jede Länge, überspringt verschlüsselte und kaputte
+  Pakete und baut die Regel des Demuxers zum Überlauf nach (60 s vor dem Überlauf zählt ffmpeg negativ). Ohne
+  Bild mit PTS scheitert der Lauf mit einer Fehlerklasse. Alle Läufe eines Abschnitts nutzen den Anker seines
+  ersten Einstiegspunkts, solange der eigene Einstiegspunkt höchstens 2 s davon abweicht (`sectionDrift`);
+  sonst den eigenen. Kodierende Läufe behalten jede Bildzeit (`-fps_mode passthrough`,
+  `-enc_time_base:v -1`) und setzen die Schlüsselbilder 1 ms vor die Grenzen.
+- **Entscheid** (`playback.DecideRecording`, `RecordingTarget`): mit den echten Fähigkeiten des Hosts. Ein
+  Gerät ohne HLS (`hls: none`) gilt als Gerät ohne MPEG-TS und bekommt die Wandlung (H-10). Eine unbekannte
+  Bitrate bei einem Bitratenlimit gilt als nicht erfüllt: Transcode im Limit statt `ErrConversionPending`. Ein
+  Bild mit Zeilensprung wird in der Wandlung nie kopiert, sondern entflochten (`bwdif`) und kodiert; in der Form
+  Original bleibt es. Die Probe einer Aufnahme kennt neu `pid` und `fieldOrder`.
+- **Sitzungsdienst** (`server/internal/recording/playback.go`): Die Wandlung startet nach der Zulassung am
+  Stromlimit, unter derselben Startsperre, an der Stelle des Fortschritts, mit eigener zufälliger Kennung
+  (nicht der Sitzungskennung). Am Budget abgelehnt: 503 `transcode_busy`, die Wiedergabe ist wieder weg. Die
+  Sitzung der Wandlung endet an jeder Stelle, an der eine Wiedergabe endet (`removeLocked`), auch bei `Stop`
+  innerhalb seiner einen Frist. `recording.ErrConversionPending` ist entfernt.
+- **Vertrag 1.60.0**: neu `getLiveRecordingInit` (`GET /live/recordings/sessions/{sessionId}/init/{section}`,
+  binär, `x-visibility: scoped`, `x-clients: [app, tv]`), Segmente zusätzlich als `video/mp4` mit 206, 503
+  `transcode_busy` am Start, 503 `segment_restarted` an Segment und Kopf. Jede Anfrage prüft Sitzung, Recht,
+  Ort und Sichtbarkeit neu, mit Meldepflicht und `Cache-Control: no-store`.
+- **Testbetrieb**: Der neue Aufruf schreibt nur in seinen Laufordner unter dem Cache und fällt unter die
+  bestehende Zeile `file internal/transcode * inside`; `sites.txt` bleibt unverändert.
+
+**Befund zu 19.3 Zeilen 1 und 2 und Ausweg (Entscheid des Koordinators, Abweichung von 11.6 Punkt 2).** Ohne
+`-copyts` zieht ffmpeg den frühesten Zeitstempel der Eingabe ab, und der hängt vom Tonvorlauf am Einstiegspunkt
+ab. Im Versuch bekam dasselbe Bild im Lauf ab dem Anfang 14,021 s, im Lauf ab 4 s 14,245 s (Tonvorlauf 21 ms
+bzw. 266 ms). Mit `-copyts` und dem Anker bekommen beide Läufe dasselbe Bild-tfdt (14,000 s). Abweichung von 11.6
+Punkt 2: Die Ausgabezeit setzt der Server nicht allein aus dem Index, sondern aus dem Index und der PTS des
+Bilds am Einstiegspunkt.
+
+**Klärung der Annahmen 19.3 (Zeilen mit «F»):**
+
+| # | Test | Ergebnis |
+|---|---|---|
+| 1 | `TestRecordingRunsMeetAtTheIndex` | Jedes Segment beginnt mit einem Schlüsselbild genau auf der Zeit des Index plus 10 s (±1 ms); der Ton beginnt höchstens 300 ms davor. |
+| 2 | `TestRecordingRunsMeetAtTheIndex` | Zwei Läufe ab verschiedenen Einstiegspunkten geben Segment 1 dasselbe Bild-tfdt (14,000 s); der Kopf des ersten Laufs dekodiert mit dem Segment des zweiten alle 300 Bilder. Der Ton des späteren Laufs beginnt 256 ms früher (Überlappung, im Test erlaubt bis 300 ms, wie beim Remux der Bibliothek). |
+| 3 | `TestRecordingSeam` | Ein Lauf endet an der Naht (ein Lauf je Abschnitt), der Abschnitt danach hat einen eigenen Kopf mit neuer Bildgrösse, beide dekodieren je 150 Bilder; die Playlist setzt Diskontinuität und neuen Kopf. Im Browser (hls.js) folgt mit Paket 6. |
+| 4 | `TestRecordingPTSWrap` | Überlauf 4,9 s in die Aufnahme: ein Lauf über den Überlauf, einer mit Einstieg 0,9 s davor (ffmpeg zählt dort negativ) und einer danach setzen ihre Segmente auf die Zeit des Index, als Remux und als Transcode; die Läufe dekodieren zusammen alle 350 Bilder. Die Form Original liefert die Bytes unverändert. |
+| 5 | `TestRecordingLateSound` | AC-3, das 3 s nach dem Bild beginnt, stört den Start über die Pipe nicht; der Ton wird ab seinem Beginn zu AAC. |
+| 6 | `TestRecordingPIDAfterTableChange` | Nach einer Naht mit vertauschter Reihenfolge der Tonspuren in der PMT wählt der Lauf weiter die Monospur mit PID 258; fehlt die PID, nimmt er die erste Tonspur. Die Bild-PID kommt aus den Tabellen am Einstiegspunkt. |
+| 7 | `TestRecordingProbeOverThePipe` | ffprobe über die Pipe liefert Codecs, Grösse, Kanäle, PIDs und `fieldOrder`. |
+| 10 | `TestRecordingDeinterlace` | Software-Weg: 576i wird mit `bwdif` zu 50 Vollbildern je Sekunde (250 Bilder in 5 s), progressiv, Segmente auf der Zeit des Index. |
+| 11 | `TestRecordingRunsMeetAtTheIndex`, `TestRecordingRunChild` | Kopierende Läufe laufen unter 1 GiB Adressraum (geprüft mit kleinen erzeugten Strömen, nicht mit HD und nicht gemessen); kodierende haben keine Grenze. |
+| 12 | `TestRecordingGrowing` | Der Lauf einer laufenden Aufnahme endet an der bekannten Stelle; sein letztes Segment ist ohne Folgepunkt vollständig; später angehängte Segmente schreibt ein neuer Lauf, die Playlist endet nach dem Ende. |
+
+Weitere Tests: `TestReadAnchor*`, `TestPESTimes`, `FuzzReadAnchor` (Saatkorpus läuft als normaler Test, dazu
+einmal 20 s Fuzzing ohne Fund), `TestRunOffset`, `TestRecordingRunChild` (Argumente ohne Pfad und Adresse,
+Umgebung nach Liste, leerer Ordner unter dem Cache, Grenzen), `TestStartRefusesARecordingPlan`,
+`TestRecordingEnv`, `TestRecordingSharesTheBudget`, `TestRecordingJumpWithoutSeam`; in `playback`
+`TestDecideRecordingConversion`; in `recording` `TestConversionForADeviceWithoutTS`,
+`TestConversionProfileLimits`, `TestConversionBudget`, `TestConversionEndsWithItsPlayback`,
+`TestConversionGrows`. Geändert: `TestPlaybackProbeAndForm` und `TestPlaybackBitrateFromTheIndex` prüfen die
+Wandlung statt `ErrConversionPending`.
+
+**Geänderte bestehende Funktionen des Transcoders (die Bibliothek ändert sich nicht):** `Session.OpenInit`,
+`OpenSegment`, `startLocked`, `collect`, `collectSplit`, `finish`, `idleCheck` und `Manager.Start` haben für
+eine Datei denselben Ablauf wie vorher; die neuen Zweige gelten nur mit `s.rec != nil` bzw. einem Plan mit
+`Pieces`. `run.stop` ist für eine Datei die Zahl aller Segmente, `inits[0]` ersetzt `initReady`, `cpuPlan`
+nimmt das Ziel statt des Plans. Die Tests von `transcode`, `playback` und `api` liefen unverändert grün.
+
+**Bekannte Grenzen:**
+
+- **Zeitsprung ohne Naht** (Bedingung 5): Der Empfang erkennt einen Sprung der PCR um mehr als 2 s vor oder
+  1 s zurück als neue Generation; der Schreiber vermerkt daraus eine Naht (`TestTapReadGoesOnAfterANewGeneration`,
+  Paket 4b). Kleinere Sprünge der PCR und Sprünge nur der Bildzeit vermerkt niemand. `TestRecordingJumpWithoutSeam`
+  zeigt die Folge mit einem erzeugten Strom (13 s vor, 19 s zurück): ffmpeg bricht nicht ab, jedes Segment kommt,
+  nichts hängt; ein Lauf, der nach dem Sprung beginnt, setzt seine Segmente wieder auf die Zeit des Index. Ein
+  Lauf über den Sprung setzt Segmente falsch (vorwärts: Segment 2 auf 16 s statt 18 s beim Remux, 29 s beim
+  Transcode) oder schreibt sie nicht; ein nicht geschriebenes Segment schreibt dann ein neuer Lauf ab dort.
+  Sprünge bis 2 s im selben Abschnitt behält der Anker des Abschnitts (die Läufe danach stimmen untereinander,
+  liegen aber um den Sprung neben dem Index).
+- Gespeicherte Proben aus 5b haben weder `pid` noch `fieldOrder`. Sie gelten weiter: Das Bild kommt aus den
+  Tabellen, der Ton ist die erste Tonspur der Tabellen, und ein Zeilensprung gilt als unbekannt (keine
+  Entflechtung). Keine Migration, keine neue Probe.
+- Die Hardware-Wege (VAAPI, QSV, NVENC) mit `-copyts`, `-enc_time_base:v -1` und Entflechtung sind nicht
+  praktisch geprüft (19.3 Zeile 10), ebenso der Adressraum bei HD-Aufnahmen.
+- Den Anker liest der Start eines Laufs unter der Sperre der Sitzung (bis 1 MiB); eine langsame Platte hält
+  so die anderen Anfragen derselben Sitzung kurz auf.
+- Eine Wandlung, die eine laufende Wiedergabe derselben Anmeldung und Aufnahme ersetzt, beendet die alte schon
+  bei der Zulassung; lehnt danach das Budget ab, ist keine von beiden mehr da.
+- Ein Gerät, das HLS nicht kann, bekommt trotzdem HLS (die Wandlung); spielt es HLS wirklich nicht, spielt es
+  keine Aufnahme.
+
+**Offen für Marco:**
+
+- Entscheid des Koordinators zu 19.3 Zeilen 1 und 2: `-copyts` mit `-output_ts_offset = At + 10 s − PTS(Bild
+  am Einstiegspunkt)`, Abweichung von 11.6 Punkt 2 (Befund und Zahlen oben). Zur Bestätigung.
+- Zeitsprung ohne Naht (Bekannte Grenzen): als örtliche Störung hingenommen. Ob der Schreiber künftig auch
+  Sprünge der Bildzeit als Naht vermerken soll, ist offen (am Schreiber und am Indexformat ist in 5c nichts
+  geändert).
+- H-10: Regel «Original verlangt HLS; ohne HLS die Wandlung», statt einer neuen Angabe in den Fähigkeiten.
+- Zeilensprung in der Wandlung wird für jedes Gerät entflochten und kodiert, nicht nur im Browser (eine Android-App
+  in der Wandlung, etwa wegen des Tons, bekommt ebenfalls ein Transcode).
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
