@@ -95,10 +95,43 @@ Job), Belegung, Zahl der Aufnahmen und Regeln in der Kontoliste (3b), unbekannte
 der Verwaltung (6). Die Funktion für den Kontoschlüssel hat noch keinen Aufrufer im Server. Regel 13 in
 `CLAUDE.md` ist nicht nachgezogen (Wortlaut im Bericht an den Koordinator).
 
-**Bekannte Grenzen:** Scheitert nach dem Anlegen der Marke das Speichern in der Datenbank, bleibt die Marke im
-Ordner liegen; ein zweiter Versuch mit demselben Ordner scheitert dann an «leer oder mit eigener Marke». Auf
-test und dev muss ein eigener Versuchsordner an einem anderen Ort als `/recordings` eingehängt werden, weil
-Riegel (c) jedes beschreibbare `/recordings` ablehnt.
+**Prüfung und Korrekturen.** Zwei unabhängige Prüfungen (Code, Sicherheit) haben Paket 2 gelesen: freigeben
+nach Korrekturen, ein hoher Befund. Behoben auf demselben Zweig:
+
+- **Speicher im Speicher (S-H1, hoch):** Ein leerer Ordner *in* einem Ordner mit Marke (etwa
+  `…/recordings/accounts/<Schlüssel>` von produktiv) bestand alle Prüfungen; die Kopie hätte dort eine eigene
+  Marke angelegt. Jetzt scheitert Prüfung 5, sobald ein Ordner darüber (aufgelöster Pfad bis `/`, auch über
+  die freigegebene Wurzel hinaus) einen Eintrag `.slouchcat-recordings` trägt (nur `lstat`); Zustand
+  `foreign`. Gilt im Testbetrieb und produktiv. Test `TestSandboxRecordingNoStoreInsideAFolderOfProduction`,
+  in `sites.txt` bei `CreateMarker` und `OpenAccount`.
+- **Wettläufe (S-N1, S-N2):** Der geöffnete Ordner muss der geprüfte sein (`os.SameFile`, sonst
+  `paths.ErrChanged`); die Marke wird nicht blockierend geöffnet und muss die gesehene gewöhnliche Datei
+  sein, ein FIFO hängt nichts mehr auf.
+- **Pfadvergleich (S-N5):** `Related` vergleicht zusätzlich Gerät und Inode des Ordners und seiner Vorfahren.
+- **Eigener Typ (S-N7):** `OpenAccount` gibt `store.Account` zurück, das sein Root nicht herausgibt;
+  Schreiben und Löschen kommen in 4b und 4c als Methoden dieses Typs, vor jedem Löschen mit erneut gelesener
+  Marke.
+- **Marke erst vor dem Commit (C-M1, C-N3):** Der Dienst zieht die Kennung, schreibt die Einstellungen in einer
+  Transaktion, legt dann die Marke an und bestätigt erst danach; scheitert die Marke, wird zurückgerollt. Eine
+  gescheiterte Prüfung nennt die Prüfung, die wirklich scheitert.
+- **`readonly` nur für die eigene Installation (C-N4, C-N5):** `readonly` und 409 `sandbox` gelten nur für
+  den Ordner mit der Kennung der Einstellung und dem Betrieb produktiv; eine andere Kennung ist `foreign` und
+  409 `recording_folder_invalid`. Den Betrieb liest `StateOf` nur noch aus der Prüfung.
+- **Kontingent (C-N1):** Fehlt `quotaGb`, antwortet die Schnittstelle 422; `null` führt weiter zum Standard.
+- **Skripte (S-N3, S-N4):** `dev-deploy.sh` liest `RECORDINGS_DIR` wie `refresh.sh` (`env_get`); ein Wert,
+  der ohne abschliessende Schrägstriche leer ist (`RECORDINGS_DIR=/`), hält in beiden an.
+- **Tests und Klarheit (C-N6 bis C-N9):** ehrlicher Kommentar am Test ohne Testbetriebs-Abhängigkeit, ein
+  Schlüssel mit 26 Zeichen im Formtest, ein Test mit gleichzeitigem `AccountKey`, `paths.CheckRel` statt einer
+  Schein-Wurzel.
+- **Versuchsordner auf test und dev (C-M2):** Riegel (c) bleibt streng; das Rezept für einen eigenen Ordner an
+  einem anderen Ziel über `compose.env.yaml` steht in `docs/dev/UMGEBUNGEN.md`.
+
+**Bekannte Grenzen:** Scheitert das `Commit` der Einstellungen, nachdem die Marke geschrieben ist, bleibt sie
+liegen, und der Ordner gilt danach als fremd (ein Fenster von einem Aufruf; nie wird eine Marke gelöscht oder
+die Kennung einer fremden Marke übernommen). Riegel (c) erkennt den Ordner von produktiv nur am Host-Pfad aus
+`RECORDINGS_DIR` und am Ziel `/recordings`; ein benanntes Volume mit Treiber-Optionen sieht er nicht, dann bleibt
+die Marke die letzte Absicherung. Eine Sperre «leerer Ordner bei gesetzter Kennung» kommt mit Paket 3b an die
+Regel «solange Aufnahmen bestehen».
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 

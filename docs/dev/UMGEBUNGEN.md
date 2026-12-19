@@ -417,6 +417,60 @@ Sender ohne Zuschauer. Bei einem Anbieter mit ein bis zwei Plätzen kann eine la
 aussperren. Wer das nicht will, schaltet die Quelle oder ihre bereitgehaltenen Sender auf der Kopie aus
 oder hält die Kopie an.
 
+### Aufnahmen auf dev und test: ein eigener Versuchsordner (Konzept 32)
+
+Der Aufnahmeordner von produktiv kommt nie beschreibbar auf eine Kopie: `refresh.sh` lässt
+`compose.recordings.yaml` weg, und Riegel (c) in `refresh.sh` und `dev-deploy.sh` hält an, wenn ein Dienst
+`/recordings` (oder etwas darunter) beschreibbar einhängt oder den Ordner aus `RECORDINGS_DIR` der von
+produktiv kopierten `.env` beschreibbar einhängt, gleich unter welchem Ziel: den Ordner selbst, einen Ordner
+darin oder einen darüber. Das bleibt streng (Entscheid des Koordinators). Für Versuche hängst du darum einen
+**eigenen, leeren** Ordner an einem **anderen Ziel** ein, über die Datei des Ziels `compose.env.yaml`.
+
+Das übersteht jede Auffrischung: `refresh.sh` kopiert und überschreibt `compose.env.yaml` nie (Fall 1 in
+`refresh.test.sh`), `dev-deploy.sh` prüft darin nur Name, Schalter und dass kein Kanal steht, und Riegel (c)
+lässt einen beschreibbaren Ordner neben dem Ordner von produktiv an einem anderen Ziel durch (Fälle 26i in
+`refresh.test.sh` und 5p in `dev-deploy.test.sh`). Nur `setup-target.sh` schreibt `compose.env.yaml` neu;
+danach die Zeilen wieder eintragen.
+
+Bedingungen, sonst hält Riegel (c) an oder der Server lehnt den Ordner ab:
+
+- Das Ziel ist nicht `/recordings` und liegt nicht darunter, und nicht unter `/media`.
+- Die Quelle ist weder gleich dem Pfad aus `RECORDINGS_DIR` von produktiv, noch liegt sie darin oder darüber.
+  Riegel (c) vergleicht nur den Pfad: Derselbe Pfadname im Container der Kopie zählt wie der von produktiv.
+- Der Ordner ist leer und liegt in keinem Ordner mit einer Marke `.slouchcat-recordings`.
+
+Rezept, hier für test (CT 191); für dev überall `192` statt `191`:
+
+```bash
+# auf pve2, als root: der Ordner im Container, Eigentümer wie PUID/PGID der .env (ab Werk 1000)
+pct exec 191 -- grep -E '^(PUID|PGID|RECORDINGS_DIR|SLOUCHCAT_BROWSE_ROOTS)=' /opt/slouchcat/deploy/.env
+pct exec 191 -- install -d -m 0700 -o 1000 -g 1000 /srv/aufnahmen-test
+# compose.env.yaml von Hand ergänzen (siehe unten), dann prüfen und neu starten
+pct exec 191 -- nano /opt/slouchcat/deploy/compose.env.yaml
+pct exec 191 -- bash -c 'cd /opt/slouchcat/deploy && docker compose config | grep -E "aufnahmen-test|BROWSE_ROOTS"'
+pct exec 191 -- bash -c 'cd /opt/slouchcat/deploy && docker compose up -d'
+```
+
+In `compose.env.yaml` kommen unter `services:` → `slouchcat:` (nicht unter `updater:`) zwei Dinge dazu: die
+Wurzel in `environment` und die Einhängung in `volumes`. `SLOUCHCAT_BROWSE_ROOTS` nennst du ganz, mit den
+Wurzeln aus der `.env` ohne `/recordings` und mit dem neuen Ziel; der Wert hier geht dem aus der `.env` vor:
+
+```yaml
+services:
+  slouchcat:
+    environment:
+      SLOUCHCAT_SANDBOX: "on"
+      # … die übrigen Zeilen von setup-target.sh bleiben, wie sie sind …
+      SLOUCHCAT_BROWSE_ROOTS: "/media,/aufnahmen-test"
+    volumes:
+      - /srv/aufnahmen-test:/aufnahmen-test
+```
+
+Danach in der Verwaltung den Aufnahmeordner auf die Wurzel `/aufnahmen-test` legen (oder einen leeren Ordner
+darunter). Der Server legt die Marke des Testbetriebs hinein. Der aus produktiv kopierte Ordner steht bis dahin
+auf «nicht verfügbar», weil `/recordings` dort keine Wurzel mehr ist; die kopierten Zeilen hindern den Wechsel
+nicht (Konzept 32, Abschnitt 6.7).
+
 ## Wenn etwas schiefgeht: Abbruch und Wiederaufnahme
 
 Jedes Skript sagt bei einem Abbruch in einer Zeile `FAIL`, was es gesehen hat und was zu tun ist;

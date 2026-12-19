@@ -459,7 +459,8 @@ ab Werk 50 GB je Konto, für einzelne Konten ein eigener Wert zwischen 1 und 100
 schreiben: Der Ordner liegt unter einer freigegebenen Wurzel (auch nach Auflösen symbolischer Links), er ist
 nicht `/` und weder gleich, in noch über `/config`, dem Cache oder dem Pause-Speicher, er ist weder gleich,
 in noch über einem Bibliotheksordner, er besteht und ist ein echter Ordner, er ist leer oder trägt schon die
-Marke dieser Installation, und der Server darf darin schreiben. Fällt eine Prüfung durch, antwortet die
+Marke dieser Installation (und liegt in keinem Ordner, der selbst eine Marke trägt), und der Server darf darin
+schreiben. Fällt eine Prüfung durch, antwortet die
 Schnittstelle mit `recording_folder_invalid` und nennt die Prüfung; nichts wird gespeichert. Umgekehrt lehnt
 die Verwaltung eine neue Bibliothek gleich, in oder über dem Aufnahmeordner ab. Zwei Hinweise halten den
 Ordner nicht auf: wenn Gruppe oder andere darin schreiben dürfen (auf einer NAS-Freigabe üblich), und wenn er
@@ -477,7 +478,9 @@ Aufnahmeordner von produktiv nie schreibbar ein; `scripts/env/refresh.sh` übern
 `compose.recordings.yaml` nicht, und die Skripte halten an, wenn `/recordings` oder der Ordner von produktiv
 doch schreibbar eingehängt ist. Ist der Ordner von produktiv dort nur lesbar zu sehen, zeigt der Server den
 Zustand «nur lesen» und schreibt nichts hinein. Für eigene Versuche nimmst du einen eigenen, leeren Ordner an
-einem anderen Ort als `/recordings`; er bekommt die Marke des Testbetriebs.
+einem anderen Ort als `/recordings`; er bekommt die Marke des Testbetriebs. Wie du ihn auf test und dev
+einhängst, steht in `docs/dev/UMGEBUNGEN.md`, Abschnitt «Aufnahmen auf dev und test: ein eigener
+Versuchsordner».
 
 **Den Zustand sehen.** Beim Start schreibt der Server den Zustand ins Protokoll:
 
@@ -486,8 +489,9 @@ docker compose logs slouchcat | grep "recording folder"
 ```
 
 `state` ist `unset` (kein Ordner), `ok`, `unavailable` (Ordner oder Marke fehlt, oder er ist nicht
-beschreibbar), `foreign` (die Marke gehört zu einer anderen Installation) oder `readonly` (Testbetrieb mit dem
-Ordner von produktiv); `failed_checks` nennt die Prüfungen, die durchfallen.
+beschreibbar), `foreign` (die Marke gehört zu einer anderen Installation, oder der Ordner liegt in einem Ordner mit
+einer Marke) oder `readonly` (Testbetrieb mit dem Ordner der eigenen Installation von produktiv); `failed_checks`
+nennt die Prüfungen, die durchfallen.
 
 ## 5. Einrichten
 
