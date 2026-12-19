@@ -302,7 +302,8 @@ func TestDeleteRecordingFollowsNoSymlink(t *testing.T) {
 }
 
 // While the folder is missing (not mounted) the entry stays; once it is back and ok, the next pass
-// deletes. The folder lock of section 6.7 holds until then and is released by the delete.
+// deletes. A recording being deleted no longer holds the folder (section 6.7, decision on W-5 of the
+// review of package 4c).
 func TestDeleteRecordingWaitsForTheFolder(t *testing.T) {
 	e := newPlanEnv(t, false)
 	id, dir := e.stored(1, pPrimary, 188, nil)
@@ -323,8 +324,8 @@ func TestDeleteRecordingWaitsForTheFolder(t *testing.T) {
 	if e.count(`SELECT count(*) FROM recording_deletions`) != 1 || !e.row(id).found {
 		t.Fatal("the entry or the row went without the folder")
 	}
-	if n, _ := q.CountStoredRecordings(e.ctx, 0); n != 1 {
-		t.Errorf("the folder lock was released before the files went: %d", n)
+	if n, _ := q.CountStoredRecordings(e.ctx, 0); n != 0 {
+		t.Errorf("a recording being deleted still holds the folder: %d", n)
 	}
 	if _, err := e.svc.storage(e.ctx); err != nil { // the planner sees the folder missing
 		t.Fatal(err)

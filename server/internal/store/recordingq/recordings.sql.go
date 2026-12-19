@@ -91,11 +91,13 @@ func (q *Queries) CountRunningRecordings(ctx context.Context, sandboxOrigin int6
 }
 
 const countStoredRecordings = `-- name: CountStoredRecordings :one
-SELECT COUNT(*) FROM recordings WHERE sandbox_origin = ?1 AND store_id IS NOT NULL
+SELECT COUNT(*) FROM recordings WHERE sandbox_origin = ?1 AND store_id IS NOT NULL AND deleting = 0
 `
 
 // The recordings of the running mode that were written into a store (section 6.7): while there is
-// one, the folder changes only to a folder with the marker of the same store.
+// one, the folder changes only to a folder with the marker of the same store. A recording being
+// deleted is no longer one (decision of the coordinator on W-5 of the review of package 4c): its
+// files wait on the delete list for their store.
 func (q *Queries) CountStoredRecordings(ctx context.Context, sandboxOrigin int64) (int64, error) {
 	row := q.db.QueryRowContext(ctx, countStoredRecordings, sandboxOrigin)
 	var count int64

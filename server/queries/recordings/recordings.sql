@@ -165,8 +165,10 @@ SELECT COUNT(*) FROM recordings WHERE sandbox_origin = @sandbox_origin AND state
 
 -- name: CountStoredRecordings :one
 -- The recordings of the running mode that were written into a store (section 6.7): while there is
--- one, the folder changes only to a folder with the marker of the same store.
-SELECT COUNT(*) FROM recordings WHERE sandbox_origin = @sandbox_origin AND store_id IS NOT NULL;
+-- one, the folder changes only to a folder with the marker of the same store. A recording being
+-- deleted is no longer one (decision of the coordinator on W-5 of the review of package 4c): its
+-- files wait on the delete list for their store.
+SELECT COUNT(*) FROM recordings WHERE sandbox_origin = @sandbox_origin AND store_id IS NOT NULL AND deleting = 0;
 
 -- name: ListRunningRecordingActivity :many
 -- The administration's view (section 9.2, O-13): channel, time, state and account, never a title.

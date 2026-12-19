@@ -108,6 +108,27 @@ func (q *Queries) DeleteRecordingWithoutFiles(ctx context.Context, arg DeleteRec
 	return result.RowsAffected()
 }
 
+const forgetDeletingRecordings = `-- name: ForgetDeletingRecordings :execrows
+DELETE FROM recordings
+WHERE sandbox_origin = ?1 AND deleting = 1 AND store_id IS NOT NULL AND store_id <> ?2
+`
+
+type ForgetDeletingRecordingsParams struct {
+	SandboxOrigin int64
+	StoreID       sql.NullString
+}
+
+// The folder changes to another store (W-5): the rows of the running mode that are being deleted in
+// an earlier store go, in the transaction of the change. Their entries stay on the delete list and
+// are worked off when that store is set again (DeleteDeletedRecording then finds no row).
+func (q *Queries) ForgetDeletingRecordings(ctx context.Context, arg ForgetDeletingRecordingsParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, forgetDeletingRecordings, arg.SandboxOrigin, arg.StoreID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const forgetRecordingHistory = `-- name: ForgetRecordingHistory :exec
 DELETE FROM recording_history WHERE recording_id = ?1 AND outcome IS NULL
 `

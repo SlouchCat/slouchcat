@@ -355,7 +355,17 @@ func (s *Service) UpdateSettings(ctx context.Context, in model.RecordingSettings
 			return model.RecordingSettings{}, err
 		}
 		if change || empty {
-			hold = func(q *recordingq.Queries) error { return s.holdFolder(ctx, q, empty) }
+			hold = func(q *recordingq.Queries) error {
+				if err := s.holdFolder(ctx, q, empty); err != nil || !empty {
+					return err
+				}
+				// A new store: the rows being deleted in the earlier one hold nothing any more (W-5).
+				if _, err := q.ForgetDeletingRecordings(ctx, recordingq.ForgetDeletingRecordingsParams{
+					SandboxOrigin: flag(s.sandbox), StoreID: sql.NullString{String: storeID, Valid: true}}); err != nil {
+					return fmt.Errorf("recording: rows being deleted: %w", err)
+				}
+				return nil
+			}
 		}
 		raw, err := json.Marshal(storedRoot{Root: folder.Root, Rel: folder.Rel})
 		if err != nil {

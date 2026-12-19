@@ -39,6 +39,13 @@ WHERE kind = 'recording' AND store_id = @store_id AND substr(rel_path, 1, length
 -- The last step of a delete: the row of the recording that is being deleted goes.
 DELETE FROM recordings WHERE public_id = @public_id AND store_id = @store_id AND deleting = 1;
 
+-- name: ForgetDeletingRecordings :execrows
+-- The folder changes to another store (W-5): the rows of the running mode that are being deleted in
+-- an earlier store go, in the transaction of the change. Their entries stay on the delete list and
+-- are worked off when that store is set again (DeleteDeletedRecording then finds no row).
+DELETE FROM recordings
+WHERE sandbox_origin = @sandbox_origin AND deleting = 1 AND store_id IS NOT NULL AND store_id <> @store_id;
+
 -- name: DeleteRecordingDeletion :execrows
 DELETE FROM recording_deletions WHERE id = @id;
 
