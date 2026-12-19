@@ -3,7 +3,9 @@ package live
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -12,6 +14,7 @@ import (
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/source"
+	"github.com/slouchcat/slouchcat/server/internal/logging"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 )
 
@@ -429,4 +432,119 @@ func TestTapHoldSkipsItsRoundForAViewer(t *testing.T) {
 			t.Fatalf("after the viewer connected: %d connections, the tap read %d bytes and ended with %v", e.opens()-opens, l.size(), l.ended())
 		}
 	})
+}
+
+// TestHoldOnOfAStoppedReception: a stop can reach a reception exactly when its loop asks holdOn,
+// after the last check of its context. With a tap the reception then ends as stopped, at once and
+// without a wait, so the tap learns the reason of the stop and not «disturbed». Without a tap the
+// answer is the error of the source, stopped or not, as it was before there were taps.
+func TestHoldOnOfAStoppedReception(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rc := newReception(newPipeSource().open, discardLog(), noScrub, nil)
+		tap := tapOf(t, rc)
+		rc.stop()
+		at := time.Now()
+		if err := rc.holdOn(errGone, time.Minute); !errors.Is(err, errStopped) || time.Since(at) != 0 {
+			t.Fatalf("a stopped reception with a tap: %v after %v, want stopped at once", err, time.Since(at))
+		}
+		limit := fmt.Errorf("%w: %w", errLimitRefused, &source.StatusError{Code: 509})
+		if err := rc.holdOn(limit, time.Minute); !errors.Is(err, errStopped) {
+			t.Fatalf("a stopped reception with a tap at the limit: %v", err)
+		}
+		tap.Close()
+
+		for _, stopped := range []bool{false, true} {
+			rc := newReception(newPipeSource().open, discardLog(), noScrub, nil)
+			if stopped {
+				rc.stop()
+			}
+			for _, in := range []error{errGone, limit} {
+				if err := rc.holdOn(in, time.Minute); err != in || time.Since(at) != 0 { //nolint:errorlint // the very error, unchanged
+					t.Fatalf("without a tap (stopped %v): %v after %v, want the error of the source at once", stopped, err, time.Since(at))
+				}
+			}
+			rc.stop()
+		}
+	})
+}
+
+// TestTapStoppedWhileItHoldsOn (concept 32 section 5.5): a reception that holds on for a recording
+// is stopped, while it waits for its next attempt or while that attempt waits for the provider.
+// The tap ends with the reason of the stop («shutdown», «source_changed»), the stop is no problem
+// in the log, the slot is free and the reception is gone.
+func TestTapStoppedWhileItHoldsOn(t *testing.T) {
+	stops := []struct {
+		name string
+		stop func(t *testing.T, e *env, ch int64)
+		want TapReason
+	}{
+		{"the server stops", func(_ *testing.T, e *env, _ int64) { e.s.Stop() }, TapShutdown},
+		{"the address of the channel changed", func(t *testing.T, e *env, ch int64) {
+			if _, err := e.db.Write.ExecContext(t.Context(), `UPDATE live_channels SET http_user_agent = 'Other/2.0' WHERE id = ?`, ch); err != nil {
+				t.Fatal(err)
+			}
+			if err := e.s.reload(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+		}, TapSourceChanged},
+	}
+	for _, tc := range stops {
+		for _, attempt := range []bool{false, true} {
+			name := tc.name + " while it waits"
+			if attempt {
+				name = tc.name + " during its attempt"
+			}
+			t.Run(name, func(t *testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					e := newEnv(t, false)
+					out := &syncBuffer{}
+					e.s.log = slog.New(logging.NewRedactingHandler(slog.NewJSONHandler(out, &slog.HandlerOptions{Level: slog.LevelDebug})))
+					var hang atomic.Bool
+					e.s.openFor = func(int64) opener {
+						return func(ctx context.Context) (io.ReadCloser, error) {
+							if hang.CompareAndSwap(true, false) {
+								<-ctx.Done() // a provider that does not answer
+								return nil, ctx.Err()
+							}
+							return e.pipe.open(ctx)
+						}
+					}
+					e.start()
+					conns := e.feedKeeping()
+					ch := e.insertChannels(model.LiveSourceList, 2, 1, 1)[0]
+					time.Sleep(restartHold)
+					tap := e.openTap(ch)
+					l := readTap(t, tap)
+					time.Sleep(5 * time.Second)
+					e.pipe.setFail(errGone)
+					conns.breakAll()
+					time.Sleep(30 * time.Second) // the ladder ended after 18.5 s, the hold tries 30 s later
+					if attempt {
+						hang.Store(true)
+						time.Sleep(20 * time.Second)
+					}
+					synctest.Wait()
+					if hang.Load() || l.ended() != nil || e.s.slots.inUse() != 1 {
+						t.Fatalf("before the stop: no attempt began %v, tap ended %v, %d slots", hang.Load(), l.ended(), e.s.slots.inUse())
+					}
+
+					tc.stop(t, e, ch)
+					if got := l.endReason(t); got != tc.want {
+						t.Fatalf("reason %q, want %q", got, tc.want)
+					}
+					synctest.Wait()
+					if e.s.slots.inUse() != 0 || e.s.warm(ch) {
+						t.Fatalf("after the stop: %d slots, reception %v", e.s.slots.inUse(), e.s.warm(ch))
+					}
+					logged := out.String()
+					if n := len(receptionLines(t, logged, "live reception disturbed")); n != 1 {
+						t.Fatalf("%d Warn lines, want the one of the outage and none for the stop", n)
+					}
+					if r := receptionLines(t, logged, "live reception ended"); len(r) != 1 || r[0]["reason"] != endStopped {
+						t.Fatalf("lines of the end: %v", r)
+					}
+				})
+			})
+		}
+	}
 }

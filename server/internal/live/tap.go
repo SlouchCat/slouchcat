@@ -396,16 +396,23 @@ func (rc *reception) recording() bool {
 // error and the wait of before. A viewer who attaches meanwhile gets the whole ladder at once
 // (attach), with attempts as ever.
 //
-// A reception that was stopped while it waited ends as stopped. When the last tap went and nobody
-// waits any more it ends with err, as without a tap. It runs on the reception's goroutine.
+// A reception that was stopped while a tap holds it ends as stopped, whether the stop came during
+// the wait or just before holdOn was asked: its tap learns why it was stopped (tapReason), not
+// «disturbed», and neither the log nor the channel get a problem for a stop. Without a tap the
+// answer is err also then, as ever. When the last tap went and nobody waits any more it ends with
+// err, as without a tap. It runs on the reception's goroutine.
 func (rc *reception) holdOn(err error, wait time.Duration) error {
 	rc.mu.Lock()
 	if errors.Is(err, errTapYielded) && rc.heldErr != nil {
 		err, wait = rc.heldErr, rc.heldWait
 	}
-	if rc.taps == 0 || rc.ending {
+	if rc.taps == 0 {
 		rc.mu.Unlock()
 		return err
+	}
+	if rc.ending {
+		rc.mu.Unlock()
+		return errStopped // stopLocked set it and ended the context under the same lock
 	}
 	was, p := rc.quiet, classify(err)
 	rc.parked, rc.quiet, rc.pending = true, true, true
