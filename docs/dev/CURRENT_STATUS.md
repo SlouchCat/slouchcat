@@ -146,6 +146,52 @@ Skripte vorbei; weder Marke noch Skripte fangen es. `dev-deploy.sh` kennt den Or
 `.env` von dev (bei der letzten Auffrischung von produktiv kopiert); ändert jemand dort `RECORDINGS_DIR` von
 Hand, bleibt nur der Vergleich mit dem Ziel `/recordings`.
 
+### Bau: Paket 3a (Programmdaten)
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt. Der
+Vertrag ändert sich nicht.
+
+- **Leser (K32-T-33, `internal/live/epg/episode.go`):** Der XMLTV-Leser behält für jede Sendung, die er
+  behält (nicht im Zuordnungslauf und nicht für verworfene Sendungen), Staffel und Folge aus `episode-num`
+  `xmltv_ns` (in der Datei nullbasiert, gespeichert einsbasiert, auch «n/gesamt»), aus `onscreen` nur die
+  Formen «S02E05» und «2x05» (in dieser Form höchstens drei Ziffern Staffel und vier Ziffern Folge, damit
+  «1920x1080» keine Folge ist), dazu aus `dd_progid` die Serienkennung (Teil vor dem Punkt) und die
+  Folgenkennung (nur mit einem Folgenteil, der nicht aus lauter Nullen besteht), die Kategorien (höchstens 16
+  zu je 128 Zeichen, Reihenfolge der Datei) und das Jahr aus `date`. `xmltv_ns` hat Vorrang; nur wenn es keine
+  Staffel liefert und `onscreen` Staffel und Folge mit derselben (oder keiner anderen) Folgennummer, gilt
+  `onscreen`. Jede Angabe hat eine harte Grenze; was nicht sicher lesbar ist, bleibt leer, ohne den Lauf
+  scheitern zu lassen. Altersangaben und Bilder werden weiterhin nicht übernommen.
+- **Migration 00110:** `live_programmes` bekommt `season`, `episode`, `episode_id`, `series_id`,
+  `categories` (JSON-Array) und `year`, alle leer erlaubt, je mit CHECK, ohne Index. Eingefrorener Stand
+  `testdata/db/aufnahmen-3a.sql` (eine Sendung von vor 00110 behält alle Werte).
+- **Speichern und Lesen:** `InsertLiveProgramme` füllt die neuen Spalten; die Abfragen und die Antwort des
+  Programmführers bleiben unverändert (13.1). `live.Service.ChannelProgrammes` liefert die Sendungen eines
+  Senders in einem Zeitraum mit den Folgenangaben, über die **jetzige** Zuordnung zum Programmkanal; sie prüft
+  keine Rechte und ist für Paket 3b gedacht.
+- **Rückruf (K32-T-28, A-17, `internal/live/guidehook.go`):** `live.Service.OnGuidesLoaded` trägt eine
+  Funktion ein, die jeder Lauf der Programmdaten an seinem Ende aufruft, auch ein teilweise gescheiterter oder
+  abgebrochener, mit den Quellen, deren Sendungen er ersetzt hat. Der Rückruf läuft in einer eigenen
+  Goroutine ausserhalb jeder Sperre von `live`; nie zwei gleichzeitig, Läufe dazwischen werden zu einem Aufruf
+  mit der Vereinigung ihrer Quellen zusammengefasst; ein Panic wird ohne seinen Wert protokolliert. `Stop`
+  bricht seinen Kontext spät ab (nach den Empfängen und der Hintergrundarbeit) und wartet höchstens 10 s. Der
+  Rückruf darf selbst kein Laden anstossen. Nutzer ist bisher nur der Test.
+
+**Geprüft (Stufe 1):** `go test ./internal/live/...` ganz grün; die neuen Tests des Lesers, des Speicherns und
+Lesens und des Rückrufs (auch unter `-race`); `TestFrozenStatesMigrate` und `TestMigration00110…`;
+`task server:check:fast` gegen den Stand vor dem Paket; `golangci-lint` ohne Befund.
+
+**Prüfung und Korrekturen.** Eine Prüfung hat Paket 3a gelesen: kein kritischer oder hoher Befund. Behoben:
+Die Folgenangaben werden nur noch für behaltene Sendungen berechnet (das Laden wird nicht langsamer); der Test
+des Zusammenfassens prüft die Vereinigung zweier Läufe mit je einer Quelle; `onscreen` ergänzt eine fehlende
+Staffel von `xmltv_ns` und erkennt keine Auflösungen mehr; die Beschreibung des Rückrufs nennt, wann sein
+Kontext endet, dass er unter keiner Sperre läuft und kein Laden anstossen darf; ein Test belegt, dass der Wert
+einer Panic nicht ins Protokoll gelangt.
+
+**Offen:** Staffel 0 (Specials, etwa `S00E05`) bleibt leer, die Folge gilt dann als nicht eindeutig erkannt
+und wird aufgenommen. Die Serienkennung ist der Teil von `dd_progid` vor dem Punkt und trägt das Präfix
+(`EP`, `SH`, …); die Vereinheitlichung für den Vergleich macht Paket 3b. Der Rückruf kommt auch mit leerer
+Liste (Lauf ohne gespeicherte Sendungen); eine gut gelesene Quelle ohne zugeordneten Sender zählt als ersetzt.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
