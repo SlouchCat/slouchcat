@@ -43,7 +43,7 @@ func TestPlannerStopWaitsForABeginUnderWay(t *testing.T) {
 	// The planner takes s.begin in its rounds too: the first one (without a recording) ends first,
 	// so the loop waits for its alarm and the begin below is one of an order.
 	time.Sleep(200 * time.Millisecond)
-	e.svc.begin.Lock() // a begin under way
+	e.svc.lockBegin() // a begin under way
 	stopped := make(chan struct{})
 	go func() {
 		e.svc.Stop()
@@ -61,7 +61,7 @@ func TestPlannerStopWaitsForABeginUnderWay(t *testing.T) {
 		t.Fatal("Stop returned while a begin was under way")
 	case <-time.After(100 * time.Millisecond):
 	}
-	e.svc.begin.Unlock()
+	e.svc.unlockBegin()
 	select {
 	case <-stopped:
 	case <-time.After(5 * time.Second):

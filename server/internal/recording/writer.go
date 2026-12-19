@@ -105,7 +105,7 @@ type Writer struct {
 	// wrap, when set, wraps the files of every run (tests: a full, failing or hanging disk).
 	wrap func(sink) sink
 	// trap, when set (tests), runs at the named places: "disk" before a read of the folder of a
-	// recording, "finish" before the end of a run is computed, "hint" at a hint «Platz verfügbar»,
+	// recording, "ending" when the reader and the writer of a run ended, "finish" before the end of a run is computed, "hint" at a hint «Platz verfügbar»,
 	// "summary" before the summary is stored.
 	trap func(where string)
 
@@ -242,14 +242,19 @@ func (w *Writer) Settle(ctx context.Context, job Job) Result {
 	return res
 }
 
-// fromRow is the Result from the summary in the row, for a recording whose disk cannot be read:
-// the time since the last summary counts as missing.
+// fromRow is the Result from the summary in the row, for a recording whose disk cannot be read.
+// A folder in the row means data too (the server may have stopped before the first summary). The
+// missing time is counted conservatively, from the row's own figures and never from the time of
+// its last change (another change of the row would make it smaller): every part of the broadcast
+// time the summary does not show as recorded is missing, at least the missing time it names.
 func fromRow(a airTimes, row recordingq.Recording, rowOK bool) Result {
 	res := Result{Reason: model.RecordingStorageUnavailable}
 	if rowOK {
-		res.Data, res.Bytes, res.Seams = row.Bytes > 0, row.Bytes, int(row.Seams)
+		_, relErr := recstore.CleanRel(row.RelPath.String)
+		res.Data = row.Bytes > 0 || (row.RelPath.String != "" && relErr == nil)
+		res.Bytes, res.Seams = row.Bytes, int(row.Seams)
 		res.Duration = time.Duration(row.DurationMs) * time.Millisecond
-		res.Missing = time.Duration(row.MissingMs)*time.Millisecond + max(a.end.Sub(ms(row.UpdatedAt)), 0)
+		res.Missing = max(a.end.Sub(a.start)-res.Duration, time.Duration(row.MissingMs)*time.Millisecond, 0)
 		res.RelPath = row.RelPath.String
 	}
 	return res
@@ -640,7 +645,7 @@ type run struct {
 	// report wakes the goroutine of the summary (H-6): the writer never waits for the database.
 	report                 chan struct{}
 	reportQuit, reportDone chan struct{}
-	doneOnce               sync.Once
+	quitOnce, doneOnce     sync.Once
 
 	mu      sync.Mutex
 	tap     TapReader // nil once closed
@@ -700,6 +705,9 @@ func (r *run) signal() {
 	default:
 	}
 }
+
+// quitReports ends the goroutine of the summary; finish calls it on every way out, a panic too.
+func (r *run) quitReports() { r.quitOnce.Do(func() { close(r.reportQuit) }) }
 
 // closeDone closes done once.
 func (r *run) closeDone() { r.doneOnce.Do(func() { close(r.done) }) }
@@ -1262,6 +1270,7 @@ func (r *run) waitEnds() bool {
 // writer writes nothing more), the disk is not touched again, and every call of the database has
 // its time (dbWait). A panic here ends only this recording, with write_error (K32-T-10).
 func (r *run) finish() {
+	defer r.quitReports()
 	defer func() {
 		if p := recover(); p != nil {
 			r.w.svc.log.Error("recording writer crashed", "recording", r.job.id, "in", "finish", "panic", fmt.Sprintf("%T", p))
@@ -1281,8 +1290,9 @@ func (r *run) finish() {
 		r.abandoned.Store(true)
 		r.w.svc.log.Warn("recording writer: the writer did not end in time", "recording", r.job.id)
 	}
+	r.w.at("ending")
 	r.closeTap()
-	close(r.reportQuit)
+	r.quitReports()
 	t := time.NewTimer(2 * dbWait)
 	select {
 	case <-r.reportDone:

@@ -72,11 +72,12 @@ type Service struct {
 	space func(recstore.Folder, recstore.Env) (free, total int64, err error)
 
 	// The planner (planner.go). wake is its signal. begin serialises the rounds of the planner and
-	// every begin, so a recording never begins twice (K32-T-24). pmu guards the fields below it:
+	// every begin, so a recording never begins twice (K32-T-24); it is a semaphore (a channel of
+	// capacity 1, lockBegin and unlockBegin), so Stop can wait for it with a deadline. pmu guards the fields below it:
 	// the engine and the context of the planner (nil while it does not run), the table of the runs
 	// and closing, which is set when the planner stops.
 	wake     chan struct{}
-	begin    sync.Mutex
+	begin    chan struct{}
 	watchers sync.WaitGroup
 	pmu      sync.Mutex
 	engine   Engine
@@ -137,7 +138,7 @@ func WithSpace(space func(recstore.Folder, recstore.Env) (free, total int64, err
 // New returns the service.
 func New(db *store.DB, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, log: log, now: time.Now, space: recstore.Space, wake: make(chan struct{}, 1),
-		runs: map[int64]*activeRun{}}
+		begin: make(chan struct{}, 1), runs: map[int64]*activeRun{}}
 	for _, o := range opts {
 		o(s)
 	}

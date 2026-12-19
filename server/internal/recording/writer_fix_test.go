@@ -2,6 +2,7 @@ package recording
 
 import (
 	"bytes"
+	"database/sql"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	recstore "github.com/slouchcat/slouchcat/server/internal/recording/store"
+	"github.com/slouchcat/slouchcat/server/internal/store/recordingq"
 )
 
 // The corrections of the writer after the review of package 4b.
@@ -265,13 +267,21 @@ func TestWriterDoesNotWaitForTheSummary(t *testing.T) {
 // A panic at the end of a run ends only this recording: Done comes, the end state is stored (with
 // nothing missing it is «Abgeschlossen», K32-T-21 ranks the missing time first, the reason
 // write_error is kept only where data is missing); a panic at a hint «Platz verfügbar» ends
-// nothing. The server goes on and the next recording is made (K32-T-10).
+// nothing. The server goes on and the next recording is made (K32-T-10). A panic as the run
+// begins to end ("ending") still ends the goroutine of the summary: a goroutine left blocked fails
+// the synctest bubble.
 func TestWriterPanicAtTheEndAndAtAHint(t *testing.T) {
+	for _, place := range []string{"finish", "ending"} {
+		t.Run(place, func(t *testing.T) { panicAtTheEnd(t, place) })
+	}
+}
+
+func panicAtTheEnd(t *testing.T, place string) {
 	synctest.Test(t, func(t *testing.T) {
 		e := newWriterEnv(t, false)
 		var finish, hint atomic.Bool
 		e.w.trap = func(where string) {
-			if (where == "finish" && finish.Swap(false)) || (where == "hint" && hint.Swap(false)) {
+			if (where == place && finish.Swap(false)) || (where == "hint" && hint.Swap(false)) {
 				panic("broken")
 			}
 		}
@@ -293,4 +303,41 @@ func TestWriterPanicAtTheEndAndAtAHint(t *testing.T) {
 			t.Fatalf("the next recording: %+v", r)
 		}
 	})
+}
+
+// The fallback on the row when the disk does not answer at the end (fromRow): a folder in the row
+// means data even without a summary (the server stopped before the first one), so the recording
+// ends «Unvollständig», not «Fehlgeschlagen»; the missing time comes from the row's figures, never
+// from the time of its last change, and is at least the missing time the row names.
+func TestFromRowIsConservative(t *testing.T) {
+	start := time.Date(2026, 12, 19, 20, 0, 0, 0, time.UTC)
+	a := airTimes{start: start, end: start.Add(30 * time.Minute)}
+	late := start.Add(40 * time.Minute).UnixMilli() // a later change of the row, after the end
+	for _, tc := range []struct {
+		name    string
+		row     recordingq.Recording
+		data    bool
+		missing time.Duration
+		state   string
+	}{
+		{"no summary yet", recordingq.Recording{RelPath: sql.NullString{String: "accounts/k/r", Valid: true}, UpdatedAt: late},
+			true, 30 * time.Minute, model.RecordingIncomplete},
+		{"a summary", recordingq.Recording{RelPath: sql.NullString{String: "accounts/k/r", Valid: true}, Bytes: 1 << 20,
+			DurationMs: (20 * time.Minute).Milliseconds(), MissingMs: (time.Minute).Milliseconds(), UpdatedAt: late},
+			true, 10 * time.Minute, model.RecordingIncomplete},
+		{"more missing than unrecorded", recordingq.Recording{RelPath: sql.NullString{String: "accounts/k/r", Valid: true}, Bytes: 1 << 20,
+			DurationMs: (29 * time.Minute).Milliseconds(), MissingMs: (3 * time.Minute).Milliseconds(), UpdatedAt: late},
+			true, 3 * time.Minute, model.RecordingIncomplete},
+		{"no folder", recordingq.Recording{UpdatedAt: late}, false, 0, model.RecordingFailed},
+		{"a folder that is no relative path", recordingq.Recording{RelPath: sql.NullString{String: "../x", Valid: true}, UpdatedAt: late},
+			false, 0, model.RecordingFailed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			res := fromRow(a, tc.row, true)
+			state, reason, _ := endState(res, false, false)
+			if res.Data != tc.data || (tc.data && res.Missing != tc.missing) || state != tc.state || reason != model.RecordingStorageUnavailable {
+				t.Fatalf("%+v: %s %s", res, state, reason)
+			}
+		})
+	}
 }

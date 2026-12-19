@@ -367,8 +367,8 @@ func (s *Service) kick(id int64) {
 	if engine == nil {
 		return
 	}
-	s.begin.Lock()
-	defer s.begin.Unlock()
+	s.lockBegin()
+	defer s.unlockBegin()
 	var c roundCache
 	s.advance(ctx, id, s.now(), &c)
 }
@@ -823,8 +823,8 @@ func (s *Service) StopRecording(ctx context.Context, r *http.Request, session mo
 // the engine reports what is on disk. While the server stops nothing is ended: the recording
 // keeps its state for the next start, and the caller gets an error instead of a false success.
 func (s *Service) stopRunning(ctx context.Context, id int64) error {
-	s.begin.Lock()
-	defer s.begin.Unlock()
+	s.lockBegin()
+	defer s.unlockBegin()
 	s.pmu.Lock()
 	ar, engine, closing := s.runs[id], s.engine, s.closing
 	if ar != nil && !closing {

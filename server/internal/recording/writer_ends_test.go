@@ -648,7 +648,6 @@ func TestStopEndsInTimeBehindAProfileStop(t *testing.T) {
 			r.end()
 		}
 		h.mu.Unlock()
-		time.Sleep(time.Second) // the barrier of Stop polls s.begin until the profile's stop let go
 		synctest.Wait()
 	})
 }

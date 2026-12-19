@@ -166,18 +166,13 @@ func (s *Service) Stop() {
 	if ok {
 		// A begin that is under way (an order's kick, a stop) holds s.begin; once it is through,
 		// every later one sees closing and begins nothing, so no watcher is added after
-		// watchers.Wait.
-		// The barrier polls instead of waiting at the lock, so Stop can give up at its deadline
-		// (and testing/synctest sees a sleeping goroutine, not one blocked at a mutex).
-		barrier := make(chan struct{})
-		go func() {
-			for !s.begin.TryLock() {
-				time.Sleep(10 * time.Millisecond)
-			}
-			s.begin.Unlock()
-			close(barrier)
-		}()
-		ok = wait(barrier)
+		// watchers.Wait. The semaphore is waited for with the deadline, by Stop itself.
+		select {
+		case s.begin <- struct{}{}:
+			s.unlockBegin()
+		case <-deadline.C:
+			ok = false
+		}
 	}
 	s.stopRuns(stopped) // a run that a begin under way entered
 	if ok {
@@ -192,6 +187,10 @@ func (s *Service) Stop() {
 		s.log.Warn("recording planner: the stop did not end in time")
 	}
 }
+
+// lockBegin takes s.begin; unlockBegin gives it back.
+func (s *Service) lockBegin()   { s.begin <- struct{}{} }
+func (s *Service) unlockBegin() { <-s.begin }
 
 // stopRuns stops every run in the table that is not in stopped, and adds it there.
 func (s *Service) stopRuns(stopped map[*activeRun]bool) {
@@ -250,8 +249,8 @@ func (s *Service) loop(ctx context.Context, done chan<- struct{}) {
 // round works on every recording that is planned, waits or runs, in the order of their windows,
 // and returns how long the planner may sleep.
 func (s *Service) round(ctx context.Context) time.Duration {
-	s.begin.Lock()
-	defer s.begin.Unlock()
+	s.lockBegin()
+	defer s.unlockBegin()
 	rows, err := recordingq.New(s.db.Read).ListActiveRecordings(ctx)
 	if err != nil {
 		if ctx.Err() == nil {

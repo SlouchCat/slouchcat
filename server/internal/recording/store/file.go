@@ -22,6 +22,9 @@ import (
 // The file only grows: it is created at its final place (no temporary file, no rename), and a resume
 // cuts nothing but an unfinished packet at its end. The index points only at bytes that were
 // written: the writer appends an entry after the data it names.
+//
+// Readers tolerate the end of a file that a run left behind (an abandoned run, a crash): an
+// unfinished packet, and data after the last entry point that no entry names yet.
 
 // Names of the two files of a recording; the server creates and later deletes these two only.
 const (
@@ -63,7 +66,9 @@ type IndexEntry struct {
 	Time time.Duration
 	// Kind is the kind of the entry point (ts.RAP, never 0).
 	Kind uint8
-	// Seam: data is missing before this entry point, Gap long; Tables: the tables changed.
+	// Seam: data is missing before this entry point, Gap long; Tables: the tables changed. Gap
+	// means missing time only together with Seam: the first entry of a recording has no seam,
+	// and its Gap is the excused way from the open of the tap to the first entry point (K32-T-20).
 	Seam   bool
 	Gap    time.Duration
 	Tables bool
@@ -211,6 +216,10 @@ func (r *Recording) Close() error {
 	return errors.Join(r.file.Close(), r.index.Close())
 }
 
+// openRace is a hook of the tests: when set, it runs between the Lstat of a file of a recording
+// and its open.
+var openRace func(name string)
+
 // OpenRecording opens the file and the index of the recording with key (the public id, the form of
 // K32-S-03) in the account folder, for appending (section 6.5). A missing folder is created with
 // mode 0700, missing files with mode 0600; the folder must be a real directory and both files
@@ -223,9 +232,6 @@ func (r *Recording) Close() error {
 // returns the entries that remain: the caller appends a new section with a seam after them. The
 // recording is never overwritten and never gets a second file. Class marked in
 // internal/sandboxguard/sites.txt: an Account exists only behind the marker check of OpenAccount.
-// openRace, when set (tests), runs between the Lstat of a file of a recording and its open.
-var openRace func(name string)
-
 func (a *Account) OpenRecording(key string) (*Recording, []IndexEntry, error) {
 	if !ValidKey(key) {
 		return nil, nil, ErrBadKey
