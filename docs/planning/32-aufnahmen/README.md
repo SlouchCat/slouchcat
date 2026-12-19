@@ -238,11 +238,13 @@ Farben), 10 (Redaction), 11 (Nicht-Ziele), 12 (Entscheid im Server), 13 (Testbet
 - **Lesen**: eine eigene Lesefunktion mit eigenem Lesezeiger. `tapRead` des Pause-Abzweigs taugt nur als
   Vorbild: Es endet bei einer neuen Generation und nennt auch Einstiegspunkte, die der Ring später verwirft. Die
   Lesefunktion des Mitschnitts liefert Läufe ganzer Pakete, nennt nur **abgeschlossene** Einstiegspunkte samt
-  ihrer Art, die Programmtabellen bei jeder Änderung, die Ringzeit des Blocks und die Generation. Nach einer
-  neuen Generation liest sie die alte zu Ende, soweit der Ring sie noch hält, und setzt am ersten
+  ihrer Art, die Programmtabellen bei jeder Änderung (sie gelten für den Lauf, mit dem sie kommen), die
+  Ringzeit des Blocks und die Generation. Bei einer neuen Generation leert sich der Ring, wie er es heute für
+  Zuschauer tut: Was der Mitschnitt von der alten noch nicht gelesen hat, fehlt, und er setzt am ersten
   abgeschlossenen Einstiegspunkt der neuen auf. Nach einem Überlauf setzt sie am **ältesten noch vorhandenen**
   abgeschlossenen Einstiegspunkt auf. Beides meldet sie als Naht. Sie hält den Ring dabei nie fest und sucht die
-  Einstiegspunkte ab ihrem Zeiger, nicht jedes Mal alle.
+  Einstiegspunkte ab ihrem Zeiger, nicht jedes Mal alle. Die neuesten 64 Pakete lässt sie liegen, bis
+  entschieden ist, ob dort ein Einstiegspunkt beginnt (fester Wert, nicht gemessen).
 - **Beginn**: Ein neuer Mitschnitt liest ab dem ersten Einstiegspunkt, der **nach** dem Öffnen beginnt. Aus der
   Zeit davor liest er nichts, auch nicht, was der Ring noch hält: Es gibt keine rückwirkende Aufnahme [M].
 - **Ende mit Grund**: Endet der Empfang, nennt der Mitschnitt den Grund als festen Wert (`shutdown`,
@@ -304,8 +306,10 @@ Beides steht in der Anleitung.
 «Wartend». Warten belegt keinen Platz, öffnet keine Verbindung und verdrängt keinen Zuschauer.
 
 `live` meldet dem Aufnahmedienst, wenn an einem Zugang ein Platz verfügbar geworden sein könnte: Ein Platz wird
-frei, ein Empfang wird weichbar (sein letzter Zuschauer ist weg), die Zahl der Plätze ändert sich. Heute meldet
-die Platzverwaltung niemandem etwas. Das Signal ist ein Hinweis ohne Inhalt, blockiert nie und entsteht
+frei, ein Empfang wird weichbar (sein letzter Zuschauer ist weg), die Zahl der Plätze ändert sich, der Anlauf
+eines Zuschauers, der eine Aufnahme abgewiesen hat, ist zu Ende, oder die Wartezeit nach dem Start des Servers
+ist vorbei. Das Signal kommt um die Schonfrist (K32-T-52) verzögert, damit der folgende Versuch nicht an ihr
+scheitert. Heute meldet die Platzverwaltung niemandem etwas. Das Signal ist ein Hinweis ohne Inhalt, blockiert nie und entsteht
 ausserhalb der Sperren des Empfangs; der Anlauf selbst läuft danach im Aufnahmedienst über den normalen Weg
 (5.1), nie aus dem Signal heraus. Zur Sicherheit versucht eine Wartende es alle 10 s.
 
@@ -326,7 +330,7 @@ Mehrere Wartende desselben Zugangs kommen in der Reihenfolge ihres Fensterbeginn
 Der Empfang behandelt Störungen wie heute: eine Folge von Versuchen mit Wartezeiten 0, 0,5, 1, 2, 5 und 10 s;
 jede neue Verbindung, jeder Wechsel des Aufbaus und jeder Zeitsprung ist eine neue Generation (Konzept 31, 5.7).
 Nach der Folge endet der Empfang für Zuschauer mit «gestört». Für bereitgehaltene Sender kennt er daneben schon
-den **ruhigen Dauerversuch**: ein Versuch alle 30 s, das Problem bleibt in der Übersicht sichtbar.
+den **ruhigen Dauerversuch**: ein Versuch alle 60 s, das Problem bleibt in der Übersicht sichtbar.
 
 **K32-T-06** [M DVR-012, E]. **Ein Empfang mit Mitschnitt geht nach der Folge in den ruhigen Dauerversuch**,
 statt zu enden: ein Versuch alle 30 s, bis der Mitschnitt schliesst, also längstens bis zum Ende des
@@ -337,12 +341,21 @@ der Folge wie heute «gestört». Das ist die benannte Ausnahme von K31-N-05 («
 begrenzt durch das Fensterende, nie nach einem endgültigen Fehler, nie vor einem wartenden Zuschauer in der
 Reihenfolge des Zugangs.
 
+**K32-T-56** [E, Rang 1; Befund der Architekturprüfung von Paket 4a]. **Der Dauerversuch kostet Zuschauer
+nichts.** Seine Versuche lernen keine Sperrzeit: Eine Absage des Anbieters verlängert die Sperrzeit des Zugangs
+nicht und wird nicht gespeichert; sonst stünde sie nach zwei Minuten auf dem Höchstwert, und jeder Zuschauer
+dieses Zugangs bekäme «Plätze belegt», auch nach der Aufnahme. Ein Versuch beginnt nur, wenn an der Reihenfolge
+des Zugangs niemand wartet und kein Anlauf eines Zuschauers läuft; stellt sich während seines Aufbaus jemand an,
+bricht er den Aufbau ab und versucht es in der nächsten Runde wieder. Ein stehender Strom wird dafür nie
+abgebrochen. Solange Zuschauer des Zugangs starten, entfallen darum Runden, und die Aufnahme bleibt länger
+gestört (19.2).
+
 | Ereignis | Verhalten des Mitschnitts | In der Aufnahme |
 |---|---|---|
-| Neue Generation (Empfang lebt weiter) | liest die alte zu Ende und setzt am ersten abgeschlossenen Einstiegspunkt der neuen auf | Naht |
+| Neue Generation (Empfang lebt weiter) | setzt am ersten abgeschlossenen Einstiegspunkt der neuen auf; der ungelesene Rest der alten fehlt | Naht |
 | Überlauf (der Schreiber war länger als der Ring zurück) | setzt am ältesten noch vorhandenen Einstiegspunkt auf | Naht |
 | Folge erschöpft («gestört») | ruhiger Dauerversuch, ein Versuch alle 30 s; der Platz bleibt gehalten (K32-T-53) | Naht |
-| Quelle geändert (neue Adresse oder neue Freigabe; der Empfang wird dafür geschlossen) | öffnet sofort neu | Naht |
+| Quelle geändert (neue Adresse oder neue Freigabe; der Empfang wird dafür geschlossen) | öffnet neu, sobald die Schonfrist vorbei ist (bis zu 2 s): Zuschauer, deren Empfänge durch dieselbe Änderung endeten, kommen zuerst wieder an ihre Plätze | Naht |
 | Limit des Anbieters abgewiesen (429, 458, 509, 503, zweimal in Folge) | ein neuer Versuch frühestens nach der höchsten Sperrzeit (30 s) | Naht |
 | Empfang endet endgültig (Anmeldung abgewiesen, kein MPEG-TS, verschlüsselt, Freigabe fehlt, Art nicht unterstützt) | kein weiterer Versuch | Ende mit Grund `source_refused` |
 | Sender ausgeschaltet, gelöscht oder Quelle entfernt | kein weiterer Versuch | Ende mit Grund `channel_gone` |
@@ -1787,6 +1800,9 @@ Annahmen (19.3).
 | | Ein neuer Mitschnitt liest nichts aus der Zeit vor dem Öffnen | G |
 | | «Läuft» nur mit Platz: Scheitert die Zulassung nach dem Öffnen, wird der Mitschnitt geschlossen, und der Platz ist frei | G |
 | | Die vorhandenen Tests des Empfangs bleiben unverändert grün | G |
+| | Zugang mit zwei Plätzen, Aufnahme auf A im Dauerversuch nach Absagen wegen des Limits: Die Sperrzeit des Zugangs ist danach dieselbe wie ohne Aufnahme, und ein Zuschauer für B startet ohne zusätzliche Wartezeit (K32-T-56) | G |
+| | Hängt der Aufbau eines Versuchs des Dauerversuchs, öffnet ein Zuschauer eines anderen Senders desselben Zugangs seine Verbindung, ohne darauf zu warten; läuft ein Anlauf eines Zuschauers, entfällt die Runde | G |
+| | Ein Mitschnitt, der wegen eines laufenden Anlaufs eines Zuschauers keinen Platz bekam, bekommt nach dessen Ende das Signal; ebenso nach der Wartezeit nach dem Start | G |
 | **DVR-002** | Vorgabe gilt für Konten ohne eigenen Wert; eigener Wert geht vor | G, V |
 | | Nur die Verwaltung ändert Kontingente; ein Konto bekommt für die Operationen der Verwaltung keinen Zugriff | V |
 | | Laufende Aufnahme überschreitet das Kontingent und endet regulär | G |
@@ -1971,6 +1987,12 @@ Annahmen (19.3).
 - Die Belegung des Kontingents ist bei laufenden Aufnahmen bis zu 10 s alt.
 - Die Herkunftsmarke unterscheidet «produktiv» und «Testbetrieb», nicht einzelne Installationen: Eine Kopie
   von einer Testinstanz auf eine andere führte deren Aufnahmen aus. Die Skripte kopieren nur von produktiv.
+- Ein gestörter Empfang einer Aufnahme versucht es hinter den Zuschauern seines Zugangs: Solange dort
+  Zuschauer starten, entfallen seine Versuche, und die Aufnahme bleibt länger gestört (K32-T-56).
+- Die Schonfrist gilt je Zugang, nicht je Platz: Auch ein eben frei gewordener Platz eines anderen Senders
+  hält eine wartende Aufnahme bis zu 2 s auf.
+- Von mehreren Änderungen der Programmtabellen, die der Mitschnitt noch nicht gelesen hat, kommt nur die letzte
+  bei ihm an.
 - App-Fassungen vor diesem Release kennen keine Aufnahmen.
 - Keine Vorschaubilder beim Spulen, kein Herunterladen aufs Gerät, kein «als gesehen markieren», keine
   Zuordnung für eine ganze Serie auf einmal.
@@ -1996,7 +2018,7 @@ Messungen ausschliesst.
 | 12 | Der Abschluss eines Segments am Ende einer laufenden Aufnahme verlangt keinen Folgepunkt, den es noch nicht gibt (sonst gilt «Lauf endet an der bekannten Grenze», 11.3) | F |
 | 13 | Einstiegspunkte liegen dichter als 10 s (feste Zieldauer der Playlist, 11.2) | bleibt Annahme; liegt einer weiter, verletzt die Playlist ihre Zieldauer, und Player können stocken |
 | 14 | Die Platte des Aufnahmeordners schreibt samt `Sync` so schnell, dass der Zwischenpuffer von 16 MiB nicht überläuft | bleibt Annahme; ein Überlauf ist eine Naht, kein Schaden am Fernsehen |
-| 15 | Anbieter dulden einen Verbindungsversuch je 30 s über Stunden | bleibt Annahme; derselbe Takt wie heute bei bereitgehaltenen Sendern |
+| 15 | Anbieter dulden einen Verbindungsversuch je 30 s über Stunden | bleibt Annahme; bereitgehaltene Sender versuchen es heute alle 60 s |
 | 16 | 2 s Schonfrist genügen, damit ein umschaltender Zuschauer seinen Platz behält | G mit gesteuerter Zeit für die Regel; der Wert bleibt Annahme |
 | 17 | Eine Aufnahme belastet den Server nur wenig (5.6) | bleibt Annahme |
 | 18 | Das Nachführen der Datenbank alle 10 s je laufender Aufnahme stört die eine Schreibverbindung nicht | bleibt Annahme |
