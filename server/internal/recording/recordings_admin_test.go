@@ -458,6 +458,10 @@ func TestRecordingQueriesCarryTheRules(t *testing.T) {
 		"ClearRecordingSeriesKey": "the match and the correction, by row id: the group of a former series match",
 		// The playback (package 5b): the probe is written once, after GetVisibleRecording found the row.
 		"SetRecordingProbe": "the first playback after GetVisibleRecording found the row, a conditional change by row id",
+		// Not on this list because they do not read recordings: ListRecordingMetaOf and
+		// ListRecordingImageKindsOf read the metadata of a JSON array of row ids. Their ids come only
+		// from a query of a viewer: the rows of a page, and for the entries of the groups the column
+		// matched of CountVisibleGroupEpisodes (countEpisodes, remainder 2 of the review of package 5a).
 	}
 	name := regexp.MustCompile(`(?m)^-- name: (\w+) :\w+$`)
 	table := regexp.MustCompile(`\brecordings\b`)

@@ -68,10 +68,12 @@ func loadMeta(ctx context.Context, q *recordingq.Queries, ids []int64) (map[int6
 
 // groupMeta is the metadata the entry of a group shows when its own recording has no match
 // (K32-T-55, H-6): those of the newest episode of the group with a match that the profile sees
-// (other, read by CountVisibleGroupEpisodes), without what belongs to that one episode. The images
-// come through the entry (RecordingImage).
-func groupMeta(session model.Session, other recordingq.Recording, m recordingq.RecordingMetum, images []string) model.RecordingMeta {
-	out := toMeta(session, other, m, images)
+// (read by CountVisibleGroupEpisodes), without what belongs to that one episode. Without an age
+// rating: that of the other episode is not the one of the entry, which has no match of its own
+// (remainder 3 of the review of package 5a); hence the zero row. The images come through the entry
+// (RecordingImage).
+func groupMeta(session model.Session, m recordingq.RecordingMetum, images []string) model.RecordingMeta {
+	out := toMeta(session, recordingq.Recording{}, m, images)
 	out.Season, out.Episode, out.EpisodeTitle, out.EpisodeOverview = 0, 0, "", ""
 	out.Images = slices.DeleteFunc(out.Images, func(k string) bool { return k == "still" })
 	return out

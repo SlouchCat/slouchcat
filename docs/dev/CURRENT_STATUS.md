@@ -1160,6 +1160,44 @@ H-1 bis H-13). Commits auf `claude/aufnahmen` nach `903d0371c`: `3d1b8874f` (met
 Treffer bis sieben Tage neu versuchen) und H-3 (Folgenschlüssel aus dem Treffer weicht abweichenden
 Untertiteln). Weiter offen: «Nur TMDB» (H-2).
 
+**Reste aus der Nachprüfung** (Brief `brief-paket5a-reste.md`, Urteil «bereit»; ein Commit
+`fix(recording): close the remainders of the review of package 5a`):
+
+1. **Bildroute wie die Liste:** `RecordingImage` greift nur auf das Bild der Gruppe zurück, wenn die Aufnahme
+   noch gar keinen Treffer hat (`none` oder keine Zeile), und nur für Poster und Hintergrund. Nie für das
+   Folgenbild, nie bei eigenem Treffer `auto` oder `manual` und nie bei `manual_none` (von Hand entfernt). Die
+   Liste (`countEpisodes`) nimmt dieselbe Regel: Ein Eintrag mit `manual_none` zeigt seine Programmdaten.
+   Test `TestMatchImageFallsBackLikeTheList`.
+2. **Eine Abfrage für alle Gruppeneinträge:** `countEpisodes` liest die Metadaten der Folgen mit Treffer
+   gemeinsam (`ListRecordingMetaOf`, `ListRecordingImageKindsOf`) statt je Eintrag `GetRecording`. Die
+   Kennungen kommen nur aus der Spalte `matched` von `CountVisibleGroupEpisodes`; der Wächter
+   `TestRecordingQueriesCarryTheRules` nennt das Muster (Kommentar ergänzt). Test
+   `TestMatchGroupEntriesOfAPage` (drei Gruppen auf einer Seite).
+3. **Keine fremde Freigabe im Gruppeneintrag:** `groupMeta` gibt die Freigabe der anderen Folge nicht mehr
+   aus; der Eintrag hat ohne eigenen Treffer keine. Test `TestMatchGroupEntriesOfAPage`. Damit gilt der
+   Punkt «Gruppeneintrag» im Nachtrag oben nicht mehr.
+4. **Lauf blättert weiter:** `Match` schliesst die in diesem Lauf schon versuchten Zeilen in
+   `ListDueRecordingMatches` aus (`skip`, JSON-Liste) und endet erst bei einer leeren Seite, nach 20 Seiten
+   oder bei `ctx.Err()`. Eine ganze Seite nicht speicherbarer Zeilen beendet den Lauf nicht mehr. Test
+   `TestMatchPagesPastUnstorableRows`.
+5. **DVR-009 geschärft:** `TestRecordingMatchStaysOutOfTheLibrary` prüft zusätzlich eine abgeschlossene
+   Aufnahme mit Treffer (Startseite, Bibliotheken, Titel, Suche und Zeilen von `items` und `media_files`
+   unverändert).
+
+**Bekannte Grenzen (Reste):**
+
+- **Häufige kurze Titel:** Die Suche liest höchstens drei Ergebnisseiten. Hat ein Titel mehr, ist die Suche
+  unvollständig und es gibt nie einen automatischen Treffer. Die Aufnahme bleibt für Profile mit
+  Altersgrenze unsichtbar, bis jemand von Hand zuordnet.
+- **Staffel und Folge ohne Untertitel:** Eine Sendung ohne Untertitel, deren Staffel und Folge nur mit denen
+  aus dem Treffer einer vorhandenen Folge übereinstimmen, überspringt die Serienregel als schon aufgenommen.
+  Zählen Sender und Dienst die Folgen verschieden, fehlt so eine Folge (H-3 schützt nur bei zwei
+  verschiedenen Untertiteln).
+- **`recomputeAges`** hält `ageMu` über alle Aufnahmen; ein Treffer, der in dieser Zeit gespeichert wird,
+  wartet so lange.
+- **Liste und Bildroute:** Die Bildroute fragt die Gruppe je Bild einzeln (`CountVisibleGroupEpisodes` mit
+  einem Schlüssel), die Liste für die ganze Seite gemeinsam.
+
 ### Bau: Paket 5b (Wiedergabe in der Form Original, Fortschritt, gespielte Zeit)
 
 Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.

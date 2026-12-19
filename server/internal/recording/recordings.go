@@ -617,7 +617,7 @@ func (s *Service) countEpisodes(ctx context.Context, q *recordingq.Queries, sc s
 	for i, row := range rows {
 		if row.SeriesKey.Valid {
 			items[i].Episodes = n[row.SeriesKey.String]
-			if m := items[i].Meta.Match; m != model.RecordingMatchAuto && m != model.RecordingMatchManual {
+			if items[i].Meta.Match == model.RecordingMatchNone { // not manual_none: removed by hand
 				if id := matched[row.SeriesKey.String]; id != 0 && id != row.ID {
 					others = append(others, id)
 				}
@@ -627,6 +627,8 @@ func (s *Service) countEpisodes(ctx context.Context, q *recordingq.Queries, sc s
 	if len(others) == 0 {
 		return nil
 	}
+	// Two queries for every entry of the page together (remainder 2 of the review of package 5a); the
+	// ids come only from CountVisibleGroupEpisodes, the visible query.
 	metas, images, err := loadMeta(ctx, q, others)
 	if err != nil {
 		return err
@@ -636,14 +638,10 @@ func (s *Service) countEpisodes(ctx context.Context, q *recordingq.Queries, sc s
 			continue
 		}
 		id := matched[row.SeriesKey.String]
-		if m := items[i].Meta.Match; id == 0 || id == row.ID || m == model.RecordingMatchAuto || m == model.RecordingMatchManual {
+		if id == 0 || id == row.ID || items[i].Meta.Match != model.RecordingMatchNone {
 			continue
 		}
-		other, err := q.GetRecording(ctx, id)
-		if err != nil {
-			return fmt.Errorf("recording: groups: %w", err)
-		}
-		items[i].Meta = groupMeta(session, other, metas[id], images[id])
+		items[i].Meta = groupMeta(session, metas[id], images[id])
 	}
 	return nil
 }

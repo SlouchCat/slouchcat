@@ -62,6 +62,31 @@ func TestRecordingMatchStaysOutOfTheLibrary(t *testing.T) {
 	if rows() != n {
 		t.Errorf("rows of the library %d, before %d", rows(), n)
 	}
+
+	// A completed recording with a match stays out of the library as well (remainder 5 of the review
+	// of package 5a): it has run into the store (what package 4b does) and is in the recordings.
+	done := e.mustOrder("p18", singleOrder(e.open, e.later))
+	e.exec(`UPDATE accounts SET recording_key = '0123456789ABCDEFGHJKMNPQRS' WHERE id = ? AND recording_key IS NULL`, e.pf.f.Account.ID)
+	e.exec(`UPDATE recordings SET state = 'completed', bytes = 100, started_at = air_start, ended_at = window_end, whole_programme = 1,
+		store_id = (SELECT value FROM settings WHERE key = 'recording.store') WHERE public_id = ?`, done.ID)
+	if r := send(t, e.h, http.MethodPut, recordingsPath+"/"+done.ID+"/match", "p18", `{"media":"movie","tmdbId":550}`, nil); r.Code != http.StatusNoContent {
+		t.Fatalf("set on the completed recording: %d %s", r.Code, r.Body.String())
+	}
+	if l := e.list("p18", "library"); l.Total != 1 || len(l.Items) != 1 || l.Items[0].ID != done.ID || l.Items[0].State != "completed" {
+		t.Fatalf("the completed recording in the recordings: %+v", l)
+	}
+	completed := read()
+	for i, c := range calls {
+		if completed[i] != before[i] {
+			t.Errorf("%s %s changed with a completed recording with a match:\n%s\n%s", c.method, c.path, before[i], completed[i])
+		}
+		if strings.Contains(completed[i], done.ID) {
+			t.Errorf("%s %s names the completed recording", c.method, c.path)
+		}
+	}
+	if rows() != n {
+		t.Errorf("rows of the library with a completed recording %d, before %d", rows(), n)
+	}
 }
 
 // H-12: the image of a recording is not kept by the browser without asking; a request with the

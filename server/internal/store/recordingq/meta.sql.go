@@ -139,18 +139,20 @@ LEFT JOIN recording_meta AS m ON m.recording_id = r.id
 WHERE r.sandbox_origin = ?1 AND r.deleting = 0 AND r.cancelled_marker = 0
   AND r.programme_start IS NOT NULL AND r.title IS NOT NULL
   AND (r.ended_at IS NULL OR r.ended_at >= ?2)
+  AND r.id NOT IN (SELECT j.value FROM json_each(?3) AS j)
   AND (m.recording_id IS NULL
        OR (m.match = 'none' AND m.tried_at IS NULL)
        OR ((m.match = 'none'
             OR (m.match = 'auto' AND (r.age_rating IS NULL OR (m.media = 'show' AND (m.season IS NULL OR m.episode IS NULL)))))
-           AND r.ended_at IS NOT NULL AND (m.tried_at IS NULL OR m.tried_at < r.ended_at OR m.tried_at <= ?3)))
+           AND r.ended_at IS NOT NULL AND (m.tried_at IS NULL OR m.tried_at < r.ended_at OR m.tried_at <= ?4)))
 ORDER BY r.air_start, r.id
-LIMIT ?4
+LIMIT ?5
 `
 
 type ListDueRecordingMatchesParams struct {
 	SandboxOrigin int64
 	EndedSince    sql.NullInt64
+	Skip          interface{}
 	TriedBefore   sql.NullInt64
 	Page          int64
 }
@@ -182,11 +184,13 @@ type ListDueRecordingMatchesRow struct {
 // tried a day ago or longer and ended at most seven days ago (daily). An automatic match that is
 // incomplete (a series without season and episode, or no age rating) is tried again the same way
 // after the end (decision of the coordinator on 10.2, H-1); a complete one, manual and manual_none
-// never. The oldest broadcast first.
+// never. skip: the rows the run tried already (a JSON array), so a page of rows that could not be
+// stored does not end the run. The oldest broadcast first.
 func (q *Queries) ListDueRecordingMatches(ctx context.Context, arg ListDueRecordingMatchesParams) ([]ListDueRecordingMatchesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listDueRecordingMatches,
 		arg.SandboxOrigin,
 		arg.EndedSince,
+		arg.Skip,
 		arg.TriedBefore,
 		arg.Page,
 	)

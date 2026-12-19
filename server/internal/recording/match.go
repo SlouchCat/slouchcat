@@ -225,25 +225,30 @@ func (s *Service) Match(ctx context.Context) error {
 	}
 	c := newMatchCache(s.matchPause)
 	failures := 0
-	seen := map[int64]bool{} // a row that failed to store stays due: it is tried once per run
+	// The rows tried in this run: a row that failed to store stays due and is left out of the next
+	// pages, so a page of such rows does not end the run (remainder 4 of the review of package 5a).
+	tried := []int64{}
 	for range matchPasses {
 		now := s.now()
+		skip, err := json.Marshal(tried)
+		if err != nil {
+			return err
+		}
 		rows, err := recordingq.New(s.db.Read).ListDueRecordingMatches(ctx, recordingq.ListDueRecordingMatchesParams{
 			SandboxOrigin: flag(s.sandbox),
 			EndedSince:    sql.NullInt64{Int64: now.Add(-matchFor).UnixMilli(), Valid: true},
 			TriedBefore:   sql.NullInt64{Int64: now.Add(-matchDaily).UnixMilli(), Valid: true},
+			Skip:          string(skip),
 			Page:          matchPage,
 		})
 		if err != nil {
 			return fmt.Errorf("%s: due recordings: %w", JobMatch, err)
 		}
-		fresh := 0
+		if len(rows) == 0 {
+			break
+		}
 		for _, row := range rows {
-			if seen[row.ID] {
-				continue
-			}
-			seen[row.ID] = true
-			fresh++
+			tried = append(tried, row.ID)
 			found, err := s.decide(ctx, c, row)
 			if ctx.Err() != nil {
 				return ctx.Err()
@@ -258,9 +263,6 @@ func (s *Service) Match(ctx context.Context) error {
 				}
 				failures++
 			}
-		}
-		if fresh == 0 {
-			break
 		}
 	}
 	if failures > 0 {

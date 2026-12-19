@@ -11,7 +11,8 @@
 -- tried a day ago or longer and ended at most seven days ago (daily). An automatic match that is
 -- incomplete (a series without season and episode, or no age rating) is tried again the same way
 -- after the end (decision of the coordinator on 10.2, H-1); a complete one, manual and manual_none
--- never. The oldest broadcast first.
+-- never. skip: the rows the run tried already (a JSON array), so a page of rows that could not be
+-- stored does not end the run. The oldest broadcast first.
 SELECT r.id, r.kind, r.rule_id, r.title, r.subtitle, r.season, r.episode, r.categories, r.year, r.series_key,
        r.series_id, m.match, m.tried_at
 FROM recordings AS r
@@ -19,6 +20,7 @@ LEFT JOIN recording_meta AS m ON m.recording_id = r.id
 WHERE r.sandbox_origin = @sandbox_origin AND r.deleting = 0 AND r.cancelled_marker = 0
   AND r.programme_start IS NOT NULL AND r.title IS NOT NULL
   AND (r.ended_at IS NULL OR r.ended_at >= @ended_since)
+  AND r.id NOT IN (SELECT j.value FROM json_each(@skip) AS j)
   AND (m.recording_id IS NULL
        OR (m.match = 'none' AND m.tried_at IS NULL)
        OR ((m.match = 'none'

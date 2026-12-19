@@ -272,7 +272,10 @@ func (s *Service) RecordingImage(ctx context.Context, r *http.Request, session m
 	}
 	q := recordingq.New(s.db.Read)
 	src, err := q.GetRecordingImage(ctx, recordingq.GetRecordingImageParams{RecordingID: row.ID, Kind: kind})
-	if errors.Is(err, sql.ErrNoRows) && row.SeriesKey.Valid {
+	if errors.Is(err, sql.ErrNoRows) && row.SeriesKey.Valid && kind != "still" {
+		err = s.ownMatch(ctx, q, row.ID) // only where the list shows the group's metadata (remainder 1)
+	}
+	if errors.Is(err, errNoOwnMatch) {
 		var other int64
 		if other, err = s.groupMatch(ctx, q, sc, row.SeriesKey.String); err == nil && other != 0 && other != row.ID {
 			src, err = q.GetRecordingImage(ctx, recordingq.GetRecordingImageParams{RecordingID: other, Kind: kind})
@@ -287,4 +290,24 @@ func (s *Service) RecordingImage(ctx context.Context, r *http.Request, session m
 		return model.StreamSource{}, fmt.Errorf("recording: image: %w", err)
 	}
 	return s.titles.OpenRecordingImage(ctx, src, kind, size, preferWebP)
+}
+
+// errNoOwnMatch: the recording has no match auto or manual of its own (ownMatch).
+var errNoOwnMatch = errors.New("recording: no match of its own")
+
+// ownMatch answers errNoOwnMatch for a recording without a match yet (none or no row): the entry of
+// a group shows the metadata of another episode only then (countEpisodes), and its image route falls
+// back only then. sql.ErrNoRows for one with a match of its own (auto, manual) and for one whose match
+// was removed by hand (manual_none): that one shows its programme data.
+func (s *Service) ownMatch(ctx context.Context, q *recordingq.Queries, id int64) error {
+	m, err := q.GetRecordingMeta(ctx, id)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return errNoOwnMatch
+	case err != nil:
+		return fmt.Errorf("recording: metadata: %w", err)
+	case m.Match == model.RecordingMatchNone:
+		return errNoOwnMatch
+	}
+	return sql.ErrNoRows
 }
