@@ -154,8 +154,9 @@ type reception struct {
 	// tap gives way to nobody, does not linger and, when its source stays disturbed after the ladder,
 	// holds on instead of ending (holdOn): parked while it waits for its next attempt, wake ends
 	// that wait early, and onPark tells the service the problem (outside the lock). mayTry, if not
-	// nil, is asked before an attempt of the hold (outside the lock); heldErr and heldWait are the
-	// error and the wait of the last hold. watched: a viewer attached at some time (untap).
+	// nil, is asked before the attempt that follows a wait of the hold (outside the lock); heldErr
+	// and heldWait are the error and the wait of the last hold, and heldErr marks a reception that
+	// held on once (attemptCtx). watched: a viewer attached at some time (untap).
 	taps     int
 	parked   bool
 	wake     chan struct{}
@@ -164,8 +165,8 @@ type reception struct {
 	heldErr  error
 	heldWait time.Duration
 	watched  bool
-	// heldTry marks the next connection attempt as the one attempt of a hold (attemptCtx); it
-	// belongs to the reception's goroutine.
+	// heldTry marks the next connection attempt as the one that follows a wait of the hold
+	// (attemptCtx).
 	heldTry bool
 
 	// groups, if not nil (a multicast reception), counts the joined groups of the service and those

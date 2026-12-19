@@ -65,8 +65,10 @@ type loginSlots struct {
 	// freedAt is when a slot was given back last, opened or not (settled).
 	freedAt time.Time
 	// yield, if not nil, ends the attempt of a reception that holds on for a recording and has the
-	// queue now (openHeld): no other setup of the login waits for it.
-	yield func()
+	// queue now (openHeld): no other setup of the login waits for it. heldRefused is when the
+	// provider last refused such an attempt for its limit: only the next of them waits after it.
+	yield       func()
+	heldRefused time.Time
 }
 
 func newSlots() *slots {

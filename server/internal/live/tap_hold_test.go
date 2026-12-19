@@ -668,3 +668,161 @@ func TestSlotSignalAfterTheRestartHold(t *testing.T) {
 		}
 	})
 }
+
+// TestAttemptOfAHeldReception: which connection attempts of a reception are those of a hold
+// (attemptCtx). None before its first hold, so its first ladder learns as ever. After it every one
+// while it runs for its taps alone, a conversion that reads it included. None while a viewer
+// watches, and none once its last tap is gone.
+func TestAttemptOfAHeldReception(t *testing.T) {
+	rc := newReception(newPipeSource().open, discardLog(), noScrub, nil)
+	defer rc.stop()
+	rc.linger = time.Minute
+	held := func() bool { return rc.attemptCtx().Value(heldAttempt{}) != nil }
+	tap := tapOf(t, rc)
+	if held() {
+		t.Fatal("an attempt before the first hold is one of a hold")
+	}
+	rc.mu.Lock()
+	rc.heldErr = errGone // it held on once (holdOn)
+	rc.mu.Unlock()
+	if !held() {
+		t.Fatal("an attempt of a reception that held on and runs for its tap alone is none of a hold")
+	}
+	v, ok := rc.attach()
+	if !ok || held() {
+		t.Fatalf("with a viewer (attached %v): the attempt is one of a hold", ok)
+	}
+	feed, ok := rc.attachFeed()
+	if !ok || held() {
+		t.Fatalf("with a viewer and a conversion (attached %v): the attempt is one of a hold", ok)
+	}
+	v.close()
+	if !held() {
+		t.Fatal("after the viewer left, read by its tap and a conversion: the attempt is none of a hold")
+	}
+	feed.close()
+	if !held() {
+		t.Fatal("after the viewer left: the attempt is none of a hold")
+	}
+	tap.Close()
+	if held() {
+		t.Fatal("without a tap: the attempt is one of a hold")
+	}
+}
+
+// TestTapHoldTeachesNothingAfterItRecovered (concept 32, K32-T-06 «Limit»): a provider takes the
+// connection of a recording and refuses it in turn, as one whose slot another device of the account
+// takes now and then. Once the reception held on it teaches the login nothing any more, also on the
+// ladder after it recovered: the lock time, in the service and in the database, stays what the
+// first ladder learned, cycle after cycle, where every ladder would else add two lessons up to
+// lockMax. Its attempts keep the lock time among themselves: the second one of a ladder follows
+// the first after it. A viewer of another channel of the login starts without a wait, also right
+// after such a refusal, while the next attempt of the hold waits its lock time.
+func TestTapHoldTeachesNothingAfterItRecovered(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newEnv(t, false)
+		e.seedViewer()
+		e.start()
+		conns := e.feedKeeping()
+		ch := e.insertChannels(model.LiveSourceList, 2, 2, 10)
+		cat := e.s.cat.Load()
+		key := cat.byID[ch[0]].login
+		stored := func() string {
+			t.Helper()
+			return e.text(`SELECT lock_ms FROM live_sources WHERE id = ?`, cat.byID[ch[0]].sourceID)
+		}
+		time.Sleep(restartHold)
+		limit := &source.StatusError{Code: 509}
+		round := max(tapRetryEvery, lockMax)
+
+		// The first ladder, as ever: the reception learns 1 s and 2 s, then it holds on.
+		e.pipe.setFail(limit)
+		opens := e.opens()
+		began := time.Now()
+		tap := e.openTap(ch[0])
+		l := readTap(t, tap)
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+		want, wantStored := e.s.slots.lockOf(key), stored()
+		if got := since(began, e.pipe.openTimes()[opens:]); !slices.Equal(got, []time.Duration{0, lockFirst}) || want != 2*lockFirst || wantStored != "2000" {
+			t.Fatalf("the first ladder: attempts at %v, lock time %v, stored %s ms", got, want, wantStored)
+		}
+		same := func(when string) {
+			t.Helper()
+			if got, left, db := e.s.slots.lockOf(key), e.s.slots.lockLeft(key), stored(); got != want || left != 0 || db != wantStored {
+				t.Fatalf("%s: lock time %v with %v left, stored %s ms; want %v with none left, stored %s ms", when, got, left, db, want, wantStored)
+			}
+		}
+		// The provider takes the next attempt of the hold.
+		e.pipe.setFail(nil)
+		time.Sleep(time.Until(began.Add(lockFirst + round + 15*time.Second)))
+		synctest.Wait()
+		if e.opens() != opens+3 || l.size() == 0 || l.ended() != nil {
+			t.Fatalf("%d connections, %d bytes read, the tap ended with %v", e.opens()-opens, l.size(), l.ended())
+		}
+
+		for cycle := range 3 {
+			// The connection breaks and the provider refuses again: two attempts, the second one the
+			// lock time after the first, then one per round.
+			read := l.size()
+			opens = e.opens()
+			e.pipe.setFail(limit)
+			broke := time.Now()
+			conns.breakAll()
+			time.Sleep(want + 2*round + 5*time.Second)
+			synctest.Wait()
+			attempts := []time.Duration{0, want, want + round, want + 2*round}
+			if got := since(broke, e.pipe.openTimes()[opens:]); !slices.Equal(got, attempts) {
+				t.Fatalf("cycle %d: attempts %v after the break, want %v", cycle, got, attempts)
+			}
+			same(fmt.Sprintf("cycle %d, after the rounds of the hold", cycle))
+			if l.ended() != nil || e.s.slots.inUse() != 1 {
+				t.Fatalf("cycle %d: the tap ended with %v, %d slots", cycle, l.ended(), e.s.slots.inUse())
+			}
+			// It takes the next attempt again.
+			e.pipe.setFail(nil)
+			time.Sleep(time.Until(broke.Add(want + 3*round + 15*time.Second)))
+			synctest.Wait()
+			if e.opens() != opens+5 || l.size() <= read || l.ended() != nil {
+				t.Fatalf("cycle %d: %d connections, %d bytes more, the tap ended with %v", cycle, e.opens()-opens, l.size()-read, l.ended())
+			}
+			same(fmt.Sprintf("cycle %d, after the recording came back", cycle))
+		}
+
+		// Right after a refusal the next attempt of the hold waits its lock time; a viewer of the
+		// login does not, and does not wait for that attempt either.
+		opens = e.opens()
+		e.pipe.setFail(limit)
+		broke := time.Now()
+		conns.breakAll()
+		time.Sleep(want / 2)
+		synctest.Wait()
+		if n := e.opens() - opens; n != 1 {
+			t.Fatalf("%d attempts within half the lock time after the break, want one", n)
+		}
+		e.pipe.setFail(nil)
+		came := time.Now()
+		b := e.fetch(viewerSession(1, 1, 10), ch[1])
+		b.waitData(t)
+		if at := e.pipe.openTimes(); len(at) < opens+2 || !at[opens+1].Equal(came) {
+			t.Fatalf("the connection of the viewer did not open at its start, right after a refusal of the hold")
+		}
+		// The recording comes back behind the viewer, its lock time after the refusal.
+		time.Sleep(time.Until(broke.Add(want + 5*time.Second)))
+		synctest.Wait()
+		if at := e.pipe.openTimes(); len(at) != opens+3 || at[opens+2].Sub(broke) != want {
+			t.Fatalf("connections %v after the break, want the hold again %v after it", since(broke, at[opens:]), want)
+		}
+		same("with a viewer beside the recording")
+		if !e.s.warm(ch[1]) || l.ended() != nil || e.s.slots.inUse() != 2 {
+			t.Fatalf("the viewer's channel runs %v, the tap ended with %v, %d slots", e.s.warm(ch[1]), l.ended(), e.s.slots.inUse())
+		}
+
+		// The recording gives up: the lock time of the login is what the first ladder learned.
+		tap.Close()
+		synctest.Wait()
+		if got, db := e.s.slots.lockOf(key), stored(); got != want || db != wantStored || e.s.warm(ch[0]) || e.s.slots.inUse() != 1 {
+			t.Fatalf("after the recording gave up: lock time %v, stored %s ms, reception %v, %d slots", got, db, e.s.warm(ch[0]), e.s.slots.inUse())
+		}
+	})
+}
