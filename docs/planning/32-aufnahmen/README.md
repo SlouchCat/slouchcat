@@ -765,10 +765,11 @@ Sendung im neuen Stand. Gesucht wird im Programmkanal, der dem Sender **jetzt** 
 kann sich von selbst oder von Hand geändert haben); die Kopie dient nur als Rückfall, wenn der Sender keine
 Zuordnung mehr hat.
 
-1. **Selbe Sendung am selben Beginn** (gleicher Titel): Das Ende wird übernommen.
+1. **Selbe Sendung am selben Beginn** (gleicher Titel), sofern nicht eine gemeinsame Folgenangabe eine andere
+   Folge nennt [E, Entscheid des Koordinators M-4]: Das Ende wird übernommen.
 2. Sonst **eindeutig wiedergefunden** in einem Abstand von höchstens drei Stunden: genau eine Sendung mit
-   derselben Folgenkennung der Programmdaten; oder genau eine mit gleichem Titel und gleicher Folge (Staffel und
-   Nummer oder Untertitel); oder, wenn die Aufnahme keine Folgenangabe hat, genau eine mit gleichem Titel.
+   derselben Folgenkennung der Programmdaten; oder genau eine mit gleichem Titel und gleicher Folge nach der
+   stärksten Angabe, die beide haben (7.7: Staffel und Nummer vor Untertitel); oder, wenn die Aufnahme keine Folgenangabe hat, genau eine mit gleichem Titel.
    Beginn und Ende werden übernommen.
 3. Sonst **unsicher** (keine oder mehrere): Die Aufnahme behält ihre Zeiten und bekommt den Hinweis «Sendung
    in den Programmdaten nicht mehr gefunden». Eine andere Sendung wird nie an ihre Stelle gesetzt [M].
@@ -779,9 +780,20 @@ das Fenster wird mit Vor- und Nachlauf neu gesetzt. Für **laufende** Aufnahmen 
 
 **Reihenfolge und Zusammenstoss** [E]. Nach einem Lauf zieht der Dienst **zuerst** alle vorhandenen Zeilen nach
 und wendet **danach** die Serienregeln an (7.6); so plant keine Regel eine Sendung neu, deren Aufnahme nur
-verschoben wurde. Träfe eine verschobene Zeile auf eine andere Aufnahme desselben Kontos für dieselbe Sendung
-(etwa eine Einzelaufnahme neben einer Aufnahme aus einer Regel), bleibt die vorhandene, und die verschobene wird
-entfernt, wenn sie noch nicht begonnen hat. Hat sie begonnen, behält sie ihre Zeiten.
+verschoben wurde. Das Nachziehen geht in zwei Schritten: Zuerst bekommt jede Zeile ihr Ziel aus dem neuen Stand,
+ohne dass etwas geschrieben wird; dann schreibt eine einzige Transaktion alle Zeilen, so dass keine Zeile auf eine
+andere trifft, die nur noch nicht nachgezogen ist (etwa wenn ein ganzer Block Sendungen eine Stunde später
+beginnt). Ein Zusammenstoss ist nur, wenn zwei Zeilen desselben Kontos **nach** dem Nachziehen dieselbe Sendung
+(Sender und Beginn) haben (etwa eine Einzelaufnahme neben einer Aufnahme aus einer Regel): Dann bleibt die
+vorhandene, und die verschobene wird entfernt, wenn sie noch nicht begonnen hat. Hat sie begonnen, behält sie
+ihre Zeiten.
+
+**Unsichere Zeile am Ziel** [E, Entscheid des Koordinators M-3, zur Bestätigung durch Marco]. Liegt am Ziel
+einer sicher wiedergefundenen Zeile eine unsichere (Stufe 3), bekommt die wiedergefundene den Platz, weil dort
+nach den Programmdaten nachweislich ihre Sendung läuft. Die unsichere wird entfernt, wenn sie noch nicht
+begonnen hat (wie «Abgebrochen ohne Daten»; eine Zeile einer Regel ohne Merker). Hat sie begonnen, bleibt sie,
+und die wiedergefundene wird entfernt, wenn sie noch nicht begonnen hat. Ein Merker «abgesagt» verdrängt nie
+eine Aufnahme.
 
 Wie gut das greift, hängt von Qualität und Aktualität der Programmdaten ab [M]. Bei einem Lauf alle 12 h kommt
 eine kurzfristige Überziehung oft zu spät an; der Nachlauf von fünf Minuten fängt kleine Verschiebungen. Der
