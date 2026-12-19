@@ -824,6 +824,81 @@ Meldungen (Konzept 32, Abschnitte 6.6, 6.7, 9.2, 9.4, 15, 16). Commits `081e42c2
 - **Nicht gebaut** (spätere Pakete): Metadaten (5a), Wiedergabe und gespielte Zeit (5b, 5c), Statistik (8),
   Oberflächen.
 
+**Korrekturrunde nach Review und Sicherheitsprüfung** (Auftrag
+`.omc/handoffs/k32/brief-paket4c-korrektur.md`, Teil A S-1 bis S-6, Teil B W-1 bis W-5 und H-1 bis H-10).
+Commits auf `claude/aufnahmen` nach `d7da394e9`:
+
+- `a641a22fb` **S-1:** `paths.RemoveFileIn` und `RemoveEmptyDirIn` löschen mit `unlinkat` und fester Art
+  (`AT_REMOVEDIR` nur für den Ordner). Ein Eintrag, der zwischen Prüfung und Löschen gegen die andere Art
+  getauscht wird, bleibt (`TestRemoveInKeepsAnEntrySwappedForTheOtherKind`). Der Wächter in
+  `sandboxguard` erkennt jetzt auch Dateiaufrufe aus `syscall` und `golang.org/x/sys/unix`; neue Zeile
+  `unlinkIn` als Helfer in `sites.txt`.
+- `d9a0461c2` **S-3:** Fehler des Sweepers nennen nur noch die Klasse (Sentinel oder errno), nie einen
+  Schlüssel oder Pfad (`TestSweeperErrorsNameNoKey`).
+- `0204281af` **W-1, W-2:** eine Frist für `Stop`; ein zweiter Aufruf wartet nur deren Rest. `Stop` bricht
+  den Durchgang der Löschliste ab, danach beginnt keiner mehr (`TestStopEndsThePassOfTheDeleteList`,
+  `TestStopHasOneDeadlineForTheDeleteList`). Geändert, nicht nur ergänzt:
+  `TestDeleteRecordingAfterStopLeavesTheListForTheNextStart` arbeitet die Liste nach `Stop` mit einem neuen
+  Dienst ab (dem nächsten Start), weil der gestoppte Dienst nichts mehr löscht.
+- `62a462046` **S-4, W-3, H-5, H-6, H-8:** Der Abgleich schreibt eine Zeile nur, wenn sie sich seit dem
+  Lesen nicht geändert hat und der Wert sich ändert. Ordner, die während der Bestandsaufnahme bekannt
+  werden, zählen nicht als unbekannt. Ein unlesbarer Ordner zählt als unbekannt, der Abgleich läuft weiter;
+  die Grösse rechnet er nur für unbekannte Ordner. Fehlt der Ordner, endet der tägliche Job nicht mit Fehler
+  (`compare_race_test.go`, `TestMaintainWithoutTheFolderIsNoFailure`).
+- `240c5d0be` **W-4:** Endzustand und Verlaufszeile in einer Transaktion; der tägliche Job repariert
+  Zeilen ohne Ausgang (`TestHistoryAndEndStateInOneTransaction`, `TestMaintainRepairsTheHistory`).
+- `16a333822` **W-5** (Entscheid des Koordinators): Aufnahmen «wird gelöscht» zählen nicht mehr für die
+  Sperre von 6.7. Beim Wechsel auf einen neuen Speicher gehen ihre Zeilen im selben Schreiben; ihre Einträge
+  bleiben beim alten Speicher und werden erst abgearbeitet, wenn er wieder eingestellt ist
+  (`TestFolderChangeAfterTheOldFolderWentAway`). Geändert, nicht nur ergänzt:
+  `TestDeleteRecordingWaitsForTheFolder` erwartete nach dem Löschen `CountStoredRecordings == 1` (alte
+  Sperre); die eine Prüfung erwartet jetzt 0.
+- `aebe76d25` **S-2:** Das Löschen eines Kontos mit Ordnerschlüssel setzt seinen Ordner auch ohne
+  Aufnahmen auf die Löschliste (`TestAccountDeletionRemovesAnEmptyAccountFolder`,
+  `TestAccountDeletionWithoutAFolderKey`).
+- `abf565526` **H-1:** Beim Löschen kommt 409 `recording_active` vor 409 `sandbox` (Fall «fremd und laufend»
+  in `TestDeleteRecordingRefusesActiveAndForeign` ergänzt).
+- `1b63e65a0` **H-2, H-7:** Einträge zu Aufnahmen im Posteingang folgen dem Ort wie `getLiveRecording`
+  (auch «Nur im Heimnetz», gemerkt oder heute): von ausserhalb weder gelistet noch gezählt noch als gelesen
+  markierbar. Ohne bekannten Ort gilt das Strengere (`TestRecordingEntryFollowsThePlace`,
+  `TestPlaceAsTheRecordingsDecideIt`). Ohne Profil geht die Meldung je Aufnahme und Art nur einmal hinaus
+  (`TestRecordingProblemWithoutAProfileOnce`).
+- `83098ba6b` **H-4:** Wartende Aufnahmen melden ein Speicherproblem nur beim Wechsel der Ursache oder
+  höchstens einmal je Stunde je Ursache (`TestWaitForStorageTellsOncePerCause`).
+- `1cd59b395` **S-5, H-10:** Tests über die Betriebe hinweg (`TestSandboxSweepLeavesAnEntryOfProduction`,
+  `TestProductionSweepLeavesAFolderOfTheSandbox`, Marke Byte für Byte gleich) und nach einem Absturz
+  zwischen Dateien und Zeile (`TestSweepAfterACrashBetweenFilesAndRow`).
+- `cc8f9cbf6` **H-3:** Index auf `recording_history.channel_id` in 00113 selbst; `aufnahmen-4c.sql` neu
+  eingefroren.
+
+**Belege der Korrekturrunde** (im Käfig, nacheinander, auf `cc8f9cbf6`, Lint-Korrektur `5bfc0b4a2`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `./internal/recording/...`, `./internal/api/...`, `./internal/store/...`,
+  `./internal/sandboxguard/...`, `./internal/paths/...`, `./internal/notify/...`, `./internal/auth/` und
+  `./cmd/...`: 15 Pakete «ok» (`recording` 80,6 s, `store` 179,0 s, `api` 55,6 s).
+- `go test -count=1 -race ./internal/recording/...` grün (228,4 s).
+- `task server:check:fast` grün.
+- `go tool golangci-lint run` für `recording`, `api`, `model`, `notify`, `store`, `paths`, `sandboxguard`
+  und `cmd/slouchcat`: ein Befund (`usestdlibvars` im neuen Test), behoben in `5bfc0b4a2`, danach
+  «0 issues.».
+- Gegenproben: ohne `unlinkIn` in `sites.txt` schlägt der Wächter an; mit der alten Frist dauern zwei
+  `Stop` 12 s; `aufnahmen-4c.sql` ist gleich dem `Dump` des daraus geladenen Stands.
+
+**Bekannte Grenzen (Nachtrag):**
+
+- **Einhängepunkt unter dem Ordner einer Aufnahme:** `os.Root` hält an einem Einhängepunkt nicht an.
+  Liegt unter `accounts/<Schlüssel>/<Aufnahme>` ein eingehängtes Dateisystem, löscht der Sweeper dort
+  höchstens die zwei bekannten Dateinamen; der Ordner selbst bleibt mit `EBUSY` stehen, der Eintrag auch.
+- **Bestandsaufnahme ohne Obergrenze:** Der Abgleich liest jeden Eintrag unter `accounts/`; eine
+  Obergrenze der Einträge gibt es nicht.
+- **Ort im Posteingang:** `GetRecordingNoticeProfile` wählt das Profil beim Ende der Aufnahme, ohne
+  Anfrage und damit ohne Ort. Der Ort wird bei jedem Lesen des Posteingangs geprüft, nicht beim Ablegen.
+
+**Offen für Marco (nicht gebaut):**
+
+- **Neue Arten in den Apps:** Die Apps zeigen die Einträge `recording_failed` und `recording_incomplete`
+  über ihren Rückfall als «Wunsch fehlgeschlagen», bis eine App-Version die neuen Arten kennt.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
