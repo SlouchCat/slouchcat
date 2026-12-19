@@ -14,6 +14,7 @@ import (
 // Bounds of the ring (concept 31 section 5.4, build plan D.2, K31-N-03).
 const (
 	// ringSpan is the stream time the ring holds: the shared start buffer and the write deadline.
+	// At a low rate the ring still holds two blocks at least, even if they span more (trimSpanLocked).
 	ringSpan = 8 * time.Second
 	// ringMaxBytes is the hard upper bound of the ring; it wins over ringSpan.
 	ringMaxBytes = 32 << 20
@@ -61,7 +62,8 @@ type rapEntry struct {
 	open bool
 }
 
-// ring holds the last ringSpan of one reception's stream in fixed blocks. Packets are numbered
+// ring holds the last ringSpan of one reception's stream in fixed blocks, and at a low rate two
+// blocks at least (trimSpanLocked). Packets are numbered
 // across generations, so a number from an older generation is always below tail. The reception
 // writes under mu; viewers read under the read lock and wait on changed, which is closed and
 // replaced after every write (a broadcast without waiting).
