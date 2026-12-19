@@ -449,6 +449,11 @@ func TestRecordingQueriesCarryTheRules(t *testing.T) {
 		"ListUnfinishedHistory":       "the repair of the history in the daily job (W-4), only row ids",
 		"ForgetDeletingRecordings":    "the rows being deleted in an earlier store, at the change of the folder (W-5)",
 		"DeleteOrphanHistory":         "the repair of the history in the daily job (W-4)",
+		// The match with the metadata services (package 5a): the job and the store, by row id, never an answer.
+		"ListDueRecordingMatches": "the job recording.match, by origin; writes only metadata, never an answer",
+		"SetRecordingAgeRating":   "the match, the correction (after GetVisibleRecording) and a new rating country, by row id",
+		"SetRecordingSeriesKey":   "the match, by row id: the group of a series match from the programme data",
+		"GetRecordingMatchKey":    "the match, by row id, inside the transaction that stores it",
 	}
 	name := regexp.MustCompile(`(?m)^-- name: (\w+) :\w+$`)
 	table := regexp.MustCompile(`\brecordings\b`)

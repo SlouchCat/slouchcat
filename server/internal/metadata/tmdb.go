@@ -351,10 +351,17 @@ func (c *Client) Find(ctx context.Context, externalID, source string) (movies, s
 // Search runs /search/movie or /search/tv (kind "movie" or "tv") in English. year filters by
 // release year (movie) or first air date year (tv).
 func (c *Client) Search(ctx context.Context, kind, query string, year *int, includeAdult bool) ([]SearchResult, error) {
+	return c.SearchIn(ctx, kind, query, langEN, year, includeAdult)
+}
+
+// SearchIn is Search with the request language lang (de-DE, en-US): TMDB names the hits in it, so
+// a title of the programme data in that language can be compared with them (the recordings, concept
+// 32 section 10.2).
+func (c *Client) SearchIn(ctx context.Context, kind, query, lang string, year *int, includeAdult bool) ([]SearchResult, error) {
 	var res struct {
 		Results []SearchResult `json:"results"`
 	}
-	q := url.Values{"query": {query}, "language": {langEN}}
+	q := url.Values{"query": {query}, "language": {lang}}
 	if includeAdult {
 		q.Set("include_adult", "true") // metadata.tmdb_include_adult (concept 10 4.1)
 	}

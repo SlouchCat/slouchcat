@@ -46,6 +46,11 @@ func (s *Service) RegisterTypes(r *jobs.Registry) {
 		Priority: maintainPriority, Handler: func(ctx context.Context, _ *jobs.Job) error { return s.Maintain(ctx) },
 		Run: runMaintain, Every: maintainEvery, StartDelay: &maintainStartDelay,
 	})
+	r.Register(jobs.Type{
+		Name: JobMatch, Group: jobs.GroupSystem, Pool: jobs.PoolGeneral, Trigger: jobs.TriggerSchedule,
+		Priority: matchPriority, Handler: func(ctx context.Context, _ *jobs.Job) error { return s.Match(ctx) },
+		Run: runMatch, Every: matchEvery, StartDelay: &matchStartDelay,
+	})
 }
 
 // runMaintain queues one upkeep with prio (Type.Run); a waiting one is raised to prio.
@@ -83,6 +88,9 @@ func (s *Service) Maintain(ctx context.Context) error {
 	}
 	if err := s.repairHistory(ctx, q); err != nil {
 		errs = append(errs, fmt.Errorf("history repair: %w", err))
+	}
+	if err := s.pruneImages(ctx); err != nil {
+		errs = append(errs, fmt.Errorf("images: %w", err))
 	}
 	return errors.Join(errs...)
 }
@@ -300,6 +308,11 @@ const (
 // to the administrators.
 func (s *Service) ended(ctx context.Context, row recordingq.Recording, state, reason string) {
 	s.storageProblem(ctx, reason)
+	// The end of a recording without a match tries once more (section 10.1); the job skips one
+	// that has a match, and a recording of the other origin is never tried.
+	if row.ProgrammeStart.Valid && !s.foreign(row) {
+		s.queueMatch(ctx)
+	}
 	kind := ""
 	switch state {
 	case model.RecordingFailed:

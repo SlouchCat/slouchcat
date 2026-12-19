@@ -417,6 +417,7 @@ func (s *Service) applyRule(ctx context.Context, id int64) error {
 	}
 	if planned > 0 {
 		s.log.InfoContext(ctx, "recording rule applied", "rule", u.ID, "account_id", u.AccountID, "planned", planned)
+		s.queueMatch(ctx)
 		s.signal()
 	}
 	return nil
@@ -432,11 +433,21 @@ func (s *Service) planRule(ctx context.Context, q *recordingq.Queries, u recordi
 		return 0, false, fmt.Errorf("recording: episodes: %w", err)
 	}
 	// The episodes the account has of the series (K32-T-35: on every channel) and those that are
-	// planned, wait or run.
+	// planned, wait or run. A recording whose programme names no season and episode takes them from
+	// its match with the metadata services (section 7.7, package 5a).
+	ids := make([]int64, 0, len(rows))
+	for _, e := range rows {
+		ids = append(ids, e.ID)
+	}
+	matched, err := matchEpisodes(ctx, q, ids)
+	if err != nil {
+		return 0, false, err
+	}
 	var have []episode
 	for _, e := range rows {
 		if inSeries(u.SeriesID.String, u.Title, e.SeriesID.String, e.Title.String) {
-			have = append(have, episodeOf(e.EpisodeID.String, int(e.Season.Int64), int(e.Episode.Int64), e.Title.String, e.Subtitle.String))
+			season, number := withMatchEpisode(e.Season, e.Episode, matched, e.ID)
+			have = append(have, episodeOf(e.EpisodeID.String, int(season.Int64), int(number.Int64), e.Title.String, e.Subtitle.String))
 		}
 	}
 	planned := 0

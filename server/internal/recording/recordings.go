@@ -313,6 +313,9 @@ func (s *Service) Create(ctx context.Context, r *http.Request, session model.Ses
 	if in.Instant {
 		s.kick(id)
 	}
+	if ins.ProgrammeStart.Valid {
+		s.queueMatch(ctx) // the age rating before the begin (section 9.3); without a programme never (10.2)
+	}
 	s.signal()
 	return s.answer(ctx, session, sc, ins.PublicID, true)
 }
@@ -401,8 +404,11 @@ func (s *Service) answer(ctx context.Context, session model.Session, sc scope, p
 	if err != nil {
 		return nil, false, err
 	}
-	rec := s.toRecording(session, row)
-	return &rec, created, nil
+	recs := []model.Recording{s.toRecording(session, row)}
+	if err := s.withMeta(ctx, session, []recordingq.Recording{row}, recs); err != nil {
+		return nil, false, err
+	}
+	return &recs[0], created, nil
 }
 
 // programmeAt returns the programme of the channel at t through the mapping of the channel today:
@@ -485,7 +491,11 @@ func (s *Service) Recording(ctx context.Context, r *http.Request, session model.
 	if err != nil {
 		return model.Recording{}, err
 	}
-	return s.toRecording(session, row), nil
+	recs := []model.Recording{s.toRecording(session, row)}
+	if err := s.withMeta(ctx, session, []recordingq.Recording{row}, recs); err != nil {
+		return model.Recording{}, err
+	}
+	return recs[0], nil
 }
 
 // Recordings answers listLiveRecordings: one page of a view (upcoming: planned and waiting, by the
@@ -562,6 +572,9 @@ func (s *Service) Recordings(ctx context.Context, r *http.Request, session model
 	}
 	for _, row := range rows {
 		out.Items = append(out.Items, s.toRecording(session, row))
+	}
+	if err := s.withMeta(ctx, session, rows, out.Items); err != nil {
+		return model.RecordingList{}, err
 	}
 	if descending {
 		if err := s.countEpisodes(ctx, q, sc, rows, out.Items); err != nil {
@@ -685,8 +698,13 @@ func (s *Service) SeriesRecordings(ctx context.Context, r *http.Request, session
 		}
 		out.NextCursor = encodeSeriesCursor([3]int64{season, number, last.AirStart}, last.PublicID)
 	}
+	rows := make([]recordingq.Recording, 0, len(page))
 	for _, p := range page {
 		out.Items = append(out.Items, s.toRecording(session, p.Recording))
+		rows = append(rows, p.Recording)
+	}
+	if err := s.withMeta(ctx, session, rows, out.Items); err != nil {
+		return model.RecordingList{}, err
 	}
 	return out, nil
 }

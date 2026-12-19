@@ -6124,6 +6124,11 @@
           "name": "Maintain recordings",
           "description": "Works off the delete list of the recordings, checks the recording folder, compares it with the database and removes old entries of the history. Never deletes a recording by itself.",
           "trigger": "daily and shortly after the start"
+        },
+        "recording_match": {
+          "name": "Match recordings",
+          "description": "Looks up title, overview, images and age rating of recordings at the metadata services and takes only unique matches. An assignment by hand stays. Writes nothing into the library.",
+          "trigger": "when ordered, at the end of a recording without a match and daily up to seven days after it"
         }
       },
       "tabs": {

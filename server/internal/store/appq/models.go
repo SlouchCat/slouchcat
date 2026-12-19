@@ -1223,6 +1223,32 @@ type RecordingHistory struct {
 	UpdatedAt   int64
 }
 
+type RecordingImage struct {
+	RecordingID int64
+	Kind        string
+	Source      string
+}
+
+type RecordingMetum struct {
+	RecordingID    int64
+	Match          string
+	Media          sql.NullString
+	TmdbID         sql.NullInt64
+	TvdbID         sql.NullInt64
+	ImdbID         sql.NullString
+	OriginalTitle  sql.NullString
+	Year           sql.NullInt64
+	Texts          string
+	Genres         string
+	CastNames      string
+	Certifications string
+	Season         sql.NullInt64
+	Episode        sql.NullInt64
+	EpisodeTexts   string
+	TriedAt        sql.NullInt64
+	UpdatedAt      int64
+}
+
 type RecordingRule struct {
 	ID            int64
 	PublicID      string

@@ -200,3 +200,36 @@ func frozenAufnahmen4cCoversTheStage(t *testing.T, db *DB) {
 		}
 	}
 }
+
+// aufnahmen-5a.sql (concept 32 package 5a, migration 00114): aufnahmen-4c.sql migrated to 00114, then
+// what the match writes: an automatic film match with texts in two languages, genres, cast,
+// certifications and its age rating, a series chosen by hand with season, episode and episode texts,
+// a match removed by hand, a try without a match, and the images (poster, backdrop, still) by their
+// TMDB paths. After the later migrations every value is still there.
+func frozenAufnahmen5aCoversTheStage(t *testing.T, db *DB) {
+	t.Helper()
+	for what, query := range map[string]string{
+		"migration 00114 recorded as applied": `SELECT count(*) FROM goose_db_version WHERE version_id = 114 AND is_applied = 1`,
+		"the automatic film match": `SELECT count(*) FROM recording_meta WHERE recording_id = 2 AND match = 'auto' AND media = 'movie'
+			AND tmdb_id = 550 AND imdb_id = 'tt0000550' AND year = 1999 AND json_extract(texts, '$.de.title') = 'Erster Film'
+			AND json_extract(genres, '$[0].names.en') = 'Drama' AND json_array_length(cast_names) = 2
+			AND json_extract(certifications, '$.DE') = '12' AND tried_at = 1797600000000`,
+		"the series chosen by hand": `SELECT count(*) FROM recording_meta WHERE recording_id = 5 AND match = 'manual' AND media = 'show'
+			AND tmdb_id = 900 AND tvdb_id = 81189 AND season = 1 AND episode = 2 AND json_extract(episode_texts, '$.de.title') = 'Zweite'`,
+		"the match removed by hand": `SELECT count(*) FROM recording_meta WHERE recording_id = 4 AND match = 'manual_none' AND tmdb_id IS NULL`,
+		"the try without a match":   `SELECT count(*) FROM recording_meta WHERE recording_id = 1 AND match = 'none' AND tried_at IS NOT NULL`,
+		"the images by their TMDB paths": `SELECT count(*) = 4 FROM recording_images WHERE (recording_id = 2 AND kind IN ('poster', 'backdrop'))
+			OR (recording_id = 5 AND kind = 'still' AND source = '/still1-2.jpg') OR (recording_id = 5 AND kind = 'poster')`,
+		"the age rating of the matches":         `SELECT count(*) = 2 FROM recordings WHERE id IN (2, 5) AND age_rating = 12`,
+		"foreign keys of the frozen state hold": `SELECT count(*) = 0 FROM pragma_foreign_key_check`,
+	} {
+		var n int
+		if err := db.Read.QueryRow(query).Scan(&n); err != nil {
+			t.Errorf("%s: %v", what, err)
+			continue
+		}
+		if n == 0 {
+			t.Errorf("frozen aufnahmen-5a state has no %s", what)
+		}
+	}
+}

@@ -6124,6 +6124,11 @@
           "name": "Aufnahmen pflegen",
           "description": "Arbeitet die Löschliste der Aufnahmen ab, prüft den Aufnahmeordner, gleicht ihn mit der Datenbank ab und entfernt alte Einträge des Verlaufs. Löscht nie eine Aufnahme von selbst.",
           "trigger": "täglich und kurz nach dem Start"
+        },
+        "recording_match": {
+          "name": "Aufnahmen abgleichen",
+          "description": "Sucht für Aufnahmen Titel, Beschreibung, Bilder und Altersfreigabe bei den Metadatendiensten und übernimmt nur eindeutige Treffer. Eine Zuordnung von Hand bleibt stehen. Schreibt nichts in die Bibliothek.",
+          "trigger": "beim Bestellen, am Ende einer Aufnahme ohne Treffer und täglich bis sieben Tage danach"
         }
       },
       "tabs": {

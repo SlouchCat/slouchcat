@@ -598,6 +598,10 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	// service (concept 32 package 3b). The planner starts after the TV service has loaded its
 	// channels, below.
 	recordingSvc.UseLive(liveSvc)
+	// The match of the recordings with the metadata services (concept 32 package 5a): metadata
+	// answers, the recordings decide and store; a new rating country computes their ages again.
+	recordingSvc.UseTitles(metaSvc, queue)
+	metaSvc.OnRatingCountryChanged(recordingSvc.RatingCountryChanged)
 	// After every programme load the recordings follow the programme data and the series rules plan
 	// (concept 32 sections 7.4 and 7.6); the hook only reads the programmes.
 	liveSvc.OnGuidesLoaded(recordingSvc.GuidesLoaded)
@@ -609,7 +613,7 @@ func serveUntilSignal(cfg config.Config, log *slog.Logger, errRing *logging.Erro
 	radioSvc.RegisterTypes(registry)
 	wishSvc.RegisterTypes(registry)
 	liveSvc.RegisterTypes(registry)
-	recordingSvc.RegisterTypes(registry) // the daily upkeep: delete list, comparison, history (concept 32 package 4c)
+	recordingSvc.RegisterTypes(registry) // the daily upkeep (package 4c) and the match recording.match (package 5a)
 	if err := scheduler.Start(ctx); err != nil {
 		return fmt.Errorf("start job scheduler: %w", err)
 	}

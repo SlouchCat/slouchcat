@@ -26,7 +26,8 @@
 //     series.catalog of one series after its match (metadata, concept 25), wishes.tag
 //     (wishes, concept 25; a manual run at 7), wishes.progress (every minute while wishes are
 //     in procurement) and wishes.discover (the lists of the wishes area, every hour)
-//     3 probe.file, metadata.match of episodes, notify.deliver
+//     3 probe.file, metadata.match of episodes, notify.deliver, recording.match (the match of the TV
+//     recordings with the metadata services, concept 32)
 //     2 metadata.fill, metadata.vote_backfill, image.fetch of posters, segments.detect,
 //     library.sweep, nightly trakt.refresh, podcast.download of the planner (pool podcast)
 //     1 probe.keyframes of a scan, image.fetch of episode stills, trailer.find, chapters.images of

@@ -184,6 +184,61 @@ type Recording struct {
 	// many recordings of the group the profile sees, set in the grouped view library only.
 	SeriesKey string
 	Episodes  int
+	// Meta is what the match with the metadata services found (section 10, package 5a); its Match
+	// is none without a match.
+	Meta RecordingMeta
+}
+
+// Kinds of the assignment of a recording's metadata (recording_meta.match, K32-T-42, K32-T-44).
+const (
+	RecordingMatchNone       = "none"
+	RecordingMatchAuto       = "auto"
+	RecordingMatchManual     = "manual"
+	RecordingMatchManualNone = "manual_none"
+)
+
+// RecordingMeta is the metadata of a recording in the language of the profile (section 10.3). Only
+// Match is set without a match (none, manual_none).
+type RecordingMeta struct {
+	Match                         string
+	Media                         string // movie or show
+	TMDBID, TVDBID                int64  // 0 = unknown
+	IMDBID                        string
+	Title, OriginalTitle          string
+	Overview                      string
+	Year                          int // 0 = unknown
+	Genres, Cast                  []string
+	MinAge                        *int // nil = unknown
+	Season, Episode               int  // 0 = no episode found
+	EpisodeTitle, EpisodeOverview string
+	Images                        []string // the kinds with an image: poster, backdrop, still
+}
+
+// RecordingMatchQuery is searchLiveRecordingMatch: a title, optionally the year and the medium
+// (movie, show; "" both).
+type RecordingMatchQuery struct {
+	Query string
+	Year  int // 0 = any
+	Media string
+}
+
+// RecordingMatchHit is one hit of the search for the correction, within the age limit of the
+// profile.
+type RecordingMatchHit struct {
+	Media         string
+	TMDBID        int64
+	Title         string
+	OriginalTitle string
+	Year          int  // 0 = unknown
+	MinAge        *int // nil = unknown (only for a profile without an age limit)
+}
+
+// RecordingMatchInput is setLiveRecordingMatch: a film or a series, for a series optionally season
+// and episode.
+type RecordingMatchInput struct {
+	Media           string
+	TMDBID          int64
+	Season, Episode int // 0 = none
 }
 
 // RecordingProgramme is the recording's own copy of its programme (K32-T-27).

@@ -29,6 +29,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/slouchcat/slouchcat/server/internal/auth"
+	"github.com/slouchcat/slouchcat/server/internal/jobs"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	recstore "github.com/slouchcat/slouchcat/server/internal/recording/store"
 	"github.com/slouchcat/slouchcat/server/internal/store"
@@ -123,6 +125,15 @@ type Service struct {
 
 	// notifier sends the messages of section 15 (WithNotifier); nil sends nothing.
 	notifier Notifier
+
+	// The match with the metadata services (match.go, package 5a): titles answers (UseTitles), queue
+	// takes the job recording.match, ageChanged hears of a changed age rating (OnAgeRatingChanged),
+	// correct limits the searches of the correction per account.
+	titles     Titles
+	queue      *jobs.Queue
+	ageChanged func(ctx context.Context, recordingID int64)
+	correct    *auth.Limiter
+	matchPause time.Duration
 }
 
 // Option configures a Service.
@@ -168,7 +179,7 @@ func WithSpace(space func(recstore.Folder, recstore.Env) (free, total int64, err
 // New returns the service.
 func New(db *store.DB, log *slog.Logger, opts ...Option) *Service {
 	s := &Service{db: db, log: log, now: time.Now, space: recstore.Space, wake: make(chan struct{}, 1),
-		begin: make(chan struct{}, 1), runs: map[int64]*activeRun{}}
+		begin: make(chan struct{}, 1), runs: map[int64]*activeRun{}, correct: auth.NewLimiter(correctPerMin, correctPerMin), matchPause: matchPause}
 	s.sweepCtx, s.sweepCancel = context.WithCancel(context.Background())
 	for _, o := range opts {
 		o(s)
