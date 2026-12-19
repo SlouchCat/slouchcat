@@ -83,7 +83,7 @@ func (s Sweeper) RemoveRecording(rel string) (Swept, error) {
 	case errors.Is(err, paths.ErrNotDir):
 		return Swept{Kept: true}, nil
 	case err != nil:
-		return Swept{}, fmt.Errorf("recording store: recording folder: %w", err)
+		return Swept{}, fmt.Errorf("recording store: recording folder: %w", errClassOnly(err))
 	}
 	defer recDir.Close()
 	var out Swept
@@ -125,7 +125,7 @@ func (s Sweeper) RemoveAccount(rel string) (Swept, error) {
 	case errors.Is(err, paths.ErrNotDir):
 		return Swept{Kept: true}, nil
 	case err != nil:
-		return Swept{}, fmt.Errorf("recording store: accounts folder: %w", err)
+		return Swept{}, fmt.Errorf("recording store: accounts folder: %w", errClassOnly(err))
 	}
 	defer accounts.Close()
 	if err := checkMarker(dir, s.env); err != nil {
@@ -144,7 +144,7 @@ func openExisting(dir *os.Root, key string) (*os.Root, Swept, error) {
 	case errors.Is(err, paths.ErrNotDir):
 		return nil, Swept{Kept: true}, errDone
 	case err != nil:
-		return nil, Swept{}, fmt.Errorf("recording store: accounts folder: %w", err)
+		return nil, Swept{}, fmt.Errorf("recording store: accounts folder: %w", errClassOnly(err))
 	}
 	defer accounts.Close()
 	acct, err := paths.OpenDirIn(accounts, key)
@@ -154,7 +154,7 @@ func openExisting(dir *os.Root, key string) (*os.Root, Swept, error) {
 	case errors.Is(err, paths.ErrNotDir):
 		return nil, Swept{Kept: true}, errDone
 	case err != nil:
-		return nil, Swept{}, fmt.Errorf("recording store: account folder: %w", err)
+		return nil, Swept{}, fmt.Errorf("recording store: account folder: %w", errClassOnly(err))
 	}
 	return acct, Swept{}, nil
 }
@@ -175,8 +175,15 @@ func removeDir(parent *os.Root, name string, out Swept) (Swept, error) {
 	return out, nil
 }
 
-// errClassOnly keeps the errno of err and drops its text, which carries the keys of the path.
+// errClassOnly keeps the class of err and drops its text, which carries the keys of the path: one of
+// the sentinels of paths that err wraps (ErrNotDir, ErrNotRegular, ErrChanged, ErrOutsideRoot), else
+// its errno, else a fixed text.
 func errClassOnly(err error) error {
+	for _, sentinel := range []error{paths.ErrNotDir, paths.ErrNotRegular, paths.ErrChanged, paths.ErrOutsideRoot} {
+		if errors.Is(err, sentinel) {
+			return sentinel
+		}
+	}
 	var errno syscall.Errno
 	if errors.As(err, &errno) {
 		return errno

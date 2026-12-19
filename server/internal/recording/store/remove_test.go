@@ -3,14 +3,17 @@ package store
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/paths"
 )
 
 // sweepFixture is a folder of the running mode (production) with one account and one recording
@@ -283,5 +286,46 @@ func TestSurveyFolderFindsRecordingsAndUnknownEntries(t *testing.T) {
 	}
 	if after := snapshot(t, sf.recordings); !slices.Equal(before, after) {
 		t.Error("the survey changed the folder")
+	}
+}
+
+// An error of the sweeper names the class of the failure, never the key of the account or of the
+// recording (they are part of the path; S-3 of the security review of package 4c).
+func TestSweeperErrorsNameNoKey(t *testing.T) {
+	t.Parallel()
+	sf := newSweepFixture(t)
+	noKey := func(what string, err error) {
+		t.Helper()
+		for _, key := range []string{sf.acct, sf.rec} {
+			if err != nil && bytes.Contains([]byte(err.Error()), []byte(key)) {
+				t.Errorf("%s names a key: %v", what, err)
+			}
+		}
+	}
+	// The class of every error of paths stays, without its text.
+	for _, cause := range []error{paths.ErrNotDir, paths.ErrNotRegular, paths.ErrChanged, paths.ErrOutsideRoot, syscall.EACCES} {
+		err := errClassOnly(fmt.Errorf("open directory %s/%s: %w", sf.acct, sf.rec, cause))
+		if !errors.Is(err, cause) {
+			t.Errorf("errClassOnly lost %v: %v", cause, err)
+		}
+		noKey("errClassOnly", err)
+	}
+	if err := os.Chmod(sf.acctDir, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(sf.acctDir, 0o700) })
+	_, err := NewSweeper(sf.f, sf.env).RemoveRecording(sf.recPath)
+	if os.Geteuid() == 0 { // root reads a folder of mode 0000 and deletes
+		if err != nil {
+			t.Errorf("RemoveRecording as root = %v", err)
+		}
+		return
+	}
+	if !errors.Is(err, fs.ErrPermission) {
+		t.Errorf("RemoveRecording in an unreadable account folder = %v, want a permission error", err)
+	}
+	noKey("RemoveRecording", err)
+	if !exists(t, sf.acctDir) {
+		t.Error("the account folder is gone")
 	}
 }
