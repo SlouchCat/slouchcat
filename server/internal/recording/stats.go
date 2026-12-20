@@ -27,9 +27,10 @@ func (s *Service) Stats(ctx context.Context, fromMs, toMs int64, loc *time.Locat
 	return model.RecordingStats{Stock: stock, Period: period}, nil
 }
 
-// statsStock is the stock: the recordings with data in the store set now, the space of the disk of
-// the folder (the checks of the folder first, as the planner reads it), every account with what it
-// uses of its quota (as listLiveRecordingAccounts) and the number of series rules.
+// statsStock is the stock: the recordings with data in the store set now and how many of them run,
+// the space of the disk of the folder (the checks of the folder first, as the planner reads it),
+// every account with what it uses of its quota (as listLiveRecordingAccounts) and the number of
+// series rules.
 func (s *Service) statsStock(ctx context.Context) (model.RecordingStatsStock, error) {
 	st, err := s.storage(ctx)
 	if err != nil {
@@ -42,7 +43,7 @@ func (s *Service) statsStock(ctx context.Context) (model.RecordingStatsStock, er
 		if err != nil {
 			return model.RecordingStatsStock{}, fmt.Errorf("recording: stats stock: %w", err)
 		}
-		out.Recordings, out.Bytes = int(row.Recordings), row.Bytes
+		out.Recordings, out.Bytes, out.Running = int(row.Recordings), row.Bytes, int(row.Running)
 	}
 	accounts, err := q.ListRecordingAccounts(ctx)
 	if err != nil {

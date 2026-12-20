@@ -15,9 +15,10 @@ import (
 )
 
 // withMeta gives the recordings of a page (items, mapped from rows in the same order) what their
-// match found (section 10.3), in the metadata language of the profile, and the progress of the
-// profile in them (K32-T-49, package 5b): one query for the metadata, one for the kinds of images and
-// one for the progress, whatever the size of the page.
+// match found (section 10.3), in the metadata language of the profile, the progress of the profile in
+// them (K32-T-49, package 5b) and the name of the profile that ordered them (V-1 of section 13.4):
+// one query for the metadata, one for the kinds of images, one for the progress and one for the names
+// of the profiles of the account, whatever the size of the page.
 func (s *Service) withMeta(ctx context.Context, session model.Session, rows []recordingq.Recording, items []model.Recording) error {
 	if len(rows) == 0 {
 		return nil
@@ -34,11 +35,33 @@ func (s *Service) withMeta(ctx context.Context, session model.Session, rows []re
 	if err != nil {
 		return err
 	}
+	names, err := s.profileNames(ctx, session.Account.ID)
+	if err != nil {
+		return err
+	}
 	for i, row := range rows {
 		items[i].Meta = toMeta(session, row, byID[row.ID], images[row.ID])
 		items[i].Progress = progress[row.ID]
+		if row.ProfileID.Valid {
+			items[i].CreatedByProfile = names[row.ProfileID.Int64]
+		}
 	}
 	return nil
+}
+
+// profileNames returns the names of the profiles of the account by id (createdByProfile, V-1 of
+// section 13.4): a recording or a rule names only a profile of its own account (section 9.2), and a
+// profile that is gone has no entry.
+func (s *Service) profileNames(ctx context.Context, account int64) (map[int64]string, error) {
+	rows, err := recordingq.New(s.db.Read).ListRecordingProfileNames(ctx, account)
+	if err != nil {
+		return nil, fmt.Errorf("recording: profiles: %w", err)
+	}
+	out := make(map[int64]string, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r.Name
+	}
+	return out, nil
 }
 
 // loadMeta reads the metadata and the kinds of images of the recordings ids: two queries.

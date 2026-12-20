@@ -80,8 +80,9 @@ WHERE r.account_id = @account_id
 -- The mark "wird aufgenommen" of the guide: the programmes of the account that are planned, wait or
 -- run, as far as the profile may see their recording (section 9.3). With its origin: on a copy a row
 -- of the running mode may stand beside the foreign one of the same programme (K32-T-30), and the
--- mark names the one of the running mode.
-SELECT r.channel_id, r.programme_start, r.public_id, r.state, r.sandbox_origin FROM recordings AS r
+-- mark names the one of the running mode. With the profile that ordered it: the mark carries the
+-- permission to cancel or stop (canEdit, V-6 of concept 32 section 13.4).
+SELECT r.channel_id, r.programme_start, r.public_id, r.state, r.sandbox_origin, r.profile_id FROM recordings AS r
 JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
 WHERE r.account_id = @account_id
   AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0
@@ -250,6 +251,29 @@ WHERE r.account_id = @account_id
   AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
   AND r.series_key IN (SELECT k.value FROM json_each(@series_keys) AS k)
 GROUP BY r.series_key;
+
+-- name: ListVisibleLibraryRecordings :many
+-- The search and the filter by kind of the view library (V-3, V-4 of concept 32 section 13.4): every
+-- recording of the view the profile may see, the newest broadcast first, with what its match found.
+-- The caller groups them (K32-T-55), matches the search text and filters in Go, so the search runs
+-- only inside what the list shows without it (section 9.3) and no text of the request reaches SQL.
+SELECT sqlc.embed(r), CAST(COALESCE(m.match, 'none') AS TEXT) AS meta_match, CAST(COALESCE(m.media, '') AS TEXT) AS meta_media,
+       CAST(COALESCE(m.original_title, '') AS TEXT) AS original_title, CAST(COALESCE(m.texts, '{}') AS TEXT) AS texts,
+       CAST(COALESCE(m.episode_texts, '{}') AS TEXT) AS episode_texts
+FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
+LEFT JOIN recording_meta AS m ON m.recording_id = r.id
+WHERE r.account_id = @account_id
+  AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+ORDER BY r.air_start DESC, r.public_id DESC;
+
+-- name: ListRecordingProfileNames :many
+-- The names of the profiles of an account: the profile that ordered a recording or created a rule
+-- (createdByProfile, V-1 of concept 32 section 13.4). Only profiles of the account of the session
+-- (section 9.2).
+SELECT id, name FROM profiles WHERE account_id = @account_id;
 
 -- name: ListAccountSeriesKeys :many
 -- The group keys of the recordings of an account: a key from outside (an HMAC per account, never

@@ -176,7 +176,8 @@ func (q *Queries) RecordingStatsPlayed(ctx context.Context, arg RecordingStatsPl
 
 const recordingStatsStock = `-- name: RecordingStatsStock :one
 
-SELECT COUNT(*) AS recordings, CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes
+SELECT COUNT(*) AS recordings, CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes,
+       CAST(COALESCE(SUM(state = 'recording'), 0) AS INTEGER) AS running
 FROM recordings
 WHERE store_id = ?1
   AND state IN ('recording', 'completed', 'incomplete', 'cancelled')
@@ -186,6 +187,7 @@ WHERE store_id = ?1
 type RecordingStatsStockRow struct {
 	Recordings int64
 	Bytes      int64
+	Running    int64
 }
 
 // The statistics of the TV recordings (concept 32 package 8, section 16; package recording only,
@@ -195,10 +197,11 @@ type RecordingStatsStockRow struct {
 // [from_ms, to_ms). No query touches items, media_files or tracks (CLAUDE.md rule 2).
 // The stock (section 16.3, "Aufnahmen insgesamt" and "Speicherverbrauch"): the recordings with data
 // on the disk of the store set now, running ones included; not failed ones, not those whose file is
-// missing, not those being deleted, no cancelled marker.
+// missing, not those being deleted, no cancelled marker. running: those of them that run now (V-5 of
+// section 13.4).
 func (q *Queries) RecordingStatsStock(ctx context.Context, storeID sql.NullString) (RecordingStatsStockRow, error) {
 	row := q.db.QueryRowContext(ctx, recordingStatsStock, storeID)
 	var i RecordingStatsStockRow
-	err := row.Scan(&i.Recordings, &i.Bytes)
+	err := row.Scan(&i.Recordings, &i.Bytes, &i.Running)
 	return i, err
 }

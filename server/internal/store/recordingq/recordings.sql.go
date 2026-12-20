@@ -1022,6 +1022,41 @@ func (q *Queries) ListRecordingProblemActivity(ctx context.Context, arg ListReco
 	return items, nil
 }
 
+const listRecordingProfileNames = `-- name: ListRecordingProfileNames :many
+SELECT id, name FROM profiles WHERE account_id = ?1
+`
+
+type ListRecordingProfileNamesRow struct {
+	ID   int64
+	Name string
+}
+
+// The names of the profiles of an account: the profile that ordered a recording or created a rule
+// (createdByProfile, V-1 of concept 32 section 13.4). Only profiles of the account of the session
+// (section 9.2).
+func (q *Queries) ListRecordingProfileNames(ctx context.Context, accountID int64) ([]ListRecordingProfileNamesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRecordingProfileNames, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRecordingProfileNamesRow{}
+	for rows.Next() {
+		var i ListRecordingProfileNamesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRecordingUsage = `-- name: ListRecordingUsage :many
 SELECT account_id,
        CAST(COALESCE(SUM(CASE WHEN store_id = ?1 AND file_missing = 0 AND deleting = 0 THEN bytes ELSE 0 END), 0) AS INTEGER) AS used,
@@ -1176,6 +1211,122 @@ func (q *Queries) ListRunningRecordingActivity(ctx context.Context) ([]ListRunni
 	return items, nil
 }
 
+const listVisibleLibraryRecordings = `-- name: ListVisibleLibraryRecordings :many
+SELECT r.id, r.public_id, r.account_id, r.profile_id, r.rule_id, r.kind, r.sandbox_origin, r.store_id, r.rel_path, r.channel_id, r.channel_name, r.channel_number, r.home_only, r.epg_source_id, r.epg_channel_id, r.programme_start, r.programme_end, r.title, r.subtitle, r.description, r.season, r.episode, r.episode_id, r.series_id, r.categories, r.year, r.series_key, r.air_start, r.air_end, r.window_start, r.window_end, r.state, r.reason, r.cancelled_marker, r.programme_lost, r.started_at, r.ended_at, r.bytes, r.duration_ms, r.seams, r.missing_ms, r.whole_programme, r.probe, r.file_missing, r.deleting, r.age_rating, r.created_at, r.updated_at, CAST(COALESCE(m.match, 'none') AS TEXT) AS meta_match, CAST(COALESCE(m.media, '') AS TEXT) AS meta_media,
+       CAST(COALESCE(m.original_title, '') AS TEXT) AS original_title, CAST(COALESCE(m.texts, '{}') AS TEXT) AS texts,
+       CAST(COALESCE(m.episode_texts, '{}') AS TEXT) AS episode_texts
+FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = ?1
+LEFT JOIN recording_meta AS m ON m.recording_id = r.id
+WHERE r.account_id = ?2
+  AND (CAST(?3 AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(?4) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+ORDER BY r.air_start DESC, r.public_id DESC
+`
+
+type ListVisibleLibraryRecordingsParams struct {
+	ProfileID      int64
+	AccountID      int64
+	Away           int64
+	HiddenChannels interface{}
+}
+
+type ListVisibleLibraryRecordingsRow struct {
+	Recording     Recording
+	MetaMatch     string
+	MetaMedia     string
+	OriginalTitle string
+	Texts         string
+	EpisodeTexts  string
+}
+
+// The search and the filter by kind of the view library (V-3, V-4 of concept 32 section 13.4): every
+// recording of the view the profile may see, the newest broadcast first, with what its match found.
+// The caller groups them (K32-T-55), matches the search text and filters in Go, so the search runs
+// only inside what the list shows without it (section 9.3) and no text of the request reaches SQL.
+func (q *Queries) ListVisibleLibraryRecordings(ctx context.Context, arg ListVisibleLibraryRecordingsParams) ([]ListVisibleLibraryRecordingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listVisibleLibraryRecordings,
+		arg.ProfileID,
+		arg.AccountID,
+		arg.Away,
+		arg.HiddenChannels,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListVisibleLibraryRecordingsRow{}
+	for rows.Next() {
+		var i ListVisibleLibraryRecordingsRow
+		if err := rows.Scan(
+			&i.Recording.ID,
+			&i.Recording.PublicID,
+			&i.Recording.AccountID,
+			&i.Recording.ProfileID,
+			&i.Recording.RuleID,
+			&i.Recording.Kind,
+			&i.Recording.SandboxOrigin,
+			&i.Recording.StoreID,
+			&i.Recording.RelPath,
+			&i.Recording.ChannelID,
+			&i.Recording.ChannelName,
+			&i.Recording.ChannelNumber,
+			&i.Recording.HomeOnly,
+			&i.Recording.EpgSourceID,
+			&i.Recording.EpgChannelID,
+			&i.Recording.ProgrammeStart,
+			&i.Recording.ProgrammeEnd,
+			&i.Recording.Title,
+			&i.Recording.Subtitle,
+			&i.Recording.Description,
+			&i.Recording.Season,
+			&i.Recording.Episode,
+			&i.Recording.EpisodeID,
+			&i.Recording.SeriesID,
+			&i.Recording.Categories,
+			&i.Recording.Year,
+			&i.Recording.SeriesKey,
+			&i.Recording.AirStart,
+			&i.Recording.AirEnd,
+			&i.Recording.WindowStart,
+			&i.Recording.WindowEnd,
+			&i.Recording.State,
+			&i.Recording.Reason,
+			&i.Recording.CancelledMarker,
+			&i.Recording.ProgrammeLost,
+			&i.Recording.StartedAt,
+			&i.Recording.EndedAt,
+			&i.Recording.Bytes,
+			&i.Recording.DurationMs,
+			&i.Recording.Seams,
+			&i.Recording.MissingMs,
+			&i.Recording.WholeProgramme,
+			&i.Recording.Probe,
+			&i.Recording.FileMissing,
+			&i.Recording.Deleting,
+			&i.Recording.AgeRating,
+			&i.Recording.CreatedAt,
+			&i.Recording.UpdatedAt,
+			&i.MetaMatch,
+			&i.MetaMedia,
+			&i.OriginalTitle,
+			&i.Texts,
+			&i.EpisodeTexts,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVisibleRecordingGroups = `-- name: ListVisibleRecordingGroups :many
 
 SELECT r.id, r.public_id, r.account_id, r.profile_id, r.rule_id, r.kind, r.sandbox_origin, r.store_id, r.rel_path, r.channel_id, r.channel_name, r.channel_number, r.home_only, r.epg_source_id, r.epg_channel_id, r.programme_start, r.programme_end, r.title, r.subtitle, r.description, r.season, r.episode, r.episode_id, r.series_id, r.categories, r.year, r.series_key, r.air_start, r.air_end, r.window_start, r.window_end, r.state, r.reason, r.cancelled_marker, r.programme_lost, r.started_at, r.ended_at, r.bytes, r.duration_ms, r.seams, r.missing_ms, r.whole_programme, r.probe, r.file_missing, r.deleting, r.age_rating, r.created_at, r.updated_at FROM recordings AS r
@@ -1293,7 +1444,7 @@ func (q *Queries) ListVisibleRecordingGroups(ctx context.Context, arg ListVisibl
 }
 
 const listVisibleRecordingMarks = `-- name: ListVisibleRecordingMarks :many
-SELECT r.channel_id, r.programme_start, r.public_id, r.state, r.sandbox_origin FROM recordings AS r
+SELECT r.channel_id, r.programme_start, r.public_id, r.state, r.sandbox_origin, r.profile_id FROM recordings AS r
 JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = ?1
 WHERE r.account_id = ?2
   AND (CAST(?3 AS INTEGER) = 0 OR (r.home_only = 0
@@ -1315,12 +1466,14 @@ type ListVisibleRecordingMarksRow struct {
 	PublicID       string
 	State          string
 	SandboxOrigin  int64
+	ProfileID      sql.NullInt64
 }
 
 // The mark "wird aufgenommen" of the guide: the programmes of the account that are planned, wait or
 // run, as far as the profile may see their recording (section 9.3). With its origin: on a copy a row
 // of the running mode may stand beside the foreign one of the same programme (K32-T-30), and the
-// mark names the one of the running mode.
+// mark names the one of the running mode. With the profile that ordered it: the mark carries the
+// permission to cancel or stop (canEdit, V-6 of concept 32 section 13.4).
 func (q *Queries) ListVisibleRecordingMarks(ctx context.Context, arg ListVisibleRecordingMarksParams) ([]ListVisibleRecordingMarksRow, error) {
 	rows, err := q.db.QueryContext(ctx, listVisibleRecordingMarks,
 		arg.ProfileID,
@@ -1341,6 +1494,7 @@ func (q *Queries) ListVisibleRecordingMarks(ctx context.Context, arg ListVisible
 			&i.PublicID,
 			&i.State,
 			&i.SandboxOrigin,
+			&i.ProfileID,
 		); err != nil {
 			return nil, err
 		}

@@ -200,19 +200,28 @@ func (s *Service) Rules(ctx context.Context, r *http.Request, session model.Sess
 }
 
 // toRules maps rules the profile may see to the contract, with the next recording and the number of
-// recordings with data among those the profile may see (section 9.3).
+// recordings with data among those the profile may see (section 9.3), the name of the profile that
+// created the rule (V-1 of section 13.4) and the group of its recordings (V-2).
 func (s *Service) toRules(ctx context.Context, session model.Session, sc scope, rules []recordingq.RecordingRule) ([]model.RecordingRule, error) {
 	recs, err := recordingq.New(s.db.Read).ListVisibleRuleRecordings(ctx, recordingq.ListVisibleRuleRecordingsParams{
 		ProfileID: sc.profile, AccountID: sc.account, Away: sc.away, HiddenChannels: sc.hidden})
 	if err != nil {
 		return nil, fmt.Errorf("recording: rules: %w", err)
 	}
+	names, err := s.profileNames(ctx, sc.account)
+	if err != nil {
+		return nil, err
+	}
 	now := s.now()
 	out := make([]model.RecordingRule, 0, len(rules))
 	for _, u := range rules {
 		rule := model.RecordingRule{ID: u.PublicID, ChannelName: u.ChannelName, Title: u.Title, CreatedAt: ms(u.CreatedAt),
 			CanEdit:    session.IsPrimary() || (u.ProfileID.Valid && u.ProfileID.Int64 == session.Profile.ID),
-			NotRunHere: (u.SandboxOrigin == 1) != s.sandbox, LimitReached: u.LimitReached == 1, Resting: resting(u, now)}
+			NotRunHere: (u.SandboxOrigin == 1) != s.sandbox, LimitReached: u.LimitReached == 1, Resting: resting(u, now),
+			SeriesKey: s.outKey(u.AccountID, u.SeriesKey)}
+		if u.ProfileID.Valid {
+			rule.CreatedByProfile = names[u.ProfileID.Int64]
+		}
 		if ch, ok := s.channel(u.ChannelID); ok {
 			rule.ChannelID = u.ChannelID.Int64
 			rule.ChannelMissing = !ch.Enabled // switched off: «Sender fehlt», the rule plans nothing
@@ -282,7 +291,8 @@ func (s *Service) DeleteRule(ctx context.Context, r *http.Request, session model
 
 // RuleMarks returns the programmes between from and until on the channels of the rules the profile
 // may see that belong to the series of a rule: the mark «Serie wird aufgenommen» of the guide
-// (section 9.3). Without the TV right there is none.
+// (section 9.3), with the permission of the profile to delete the rule (canEdit, V-6 of section
+// 13.4). Without the TV right there is none.
 func (s *Service) RuleMarks(ctx context.Context, r *http.Request, session model.Session, from, until time.Time) ([]model.RecordingRuleMark, error) {
 	sc, err := s.scopeOf(ctx, r, session)
 	if errors.Is(err, model.ErrNotFound) {
@@ -312,7 +322,8 @@ func (s *Service) RuleMarks(ctx context.Context, r *http.Request, session model.
 		}
 		for _, p := range list {
 			if inSeries(u.SeriesID.String, u.Title, p.SeriesID, p.Title) {
-				out = append(out, model.RecordingRuleMark{ChannelID: u.ChannelID.Int64, ProgrammeStart: p.Start, ID: u.PublicID})
+				out = append(out, model.RecordingRuleMark{ChannelID: u.ChannelID.Int64, ProgrammeStart: p.Start, ID: u.PublicID,
+					CanEdit: session.IsPrimary() || (u.ProfileID.Valid && u.ProfileID.Int64 == session.Profile.ID)})
 			}
 		}
 	}

@@ -667,16 +667,40 @@ const seriesView = "series"
 // right comes first (K32-S-05, section 9.6): a group key with another view than library is refused
 // only for a session with the TV right; without it the answer is model.ErrNotFound.
 func (s *Service) ListRecordings(ctx context.Context, r *http.Request, session model.Session, view, series, cursor string, limit int) (model.RecordingList, error) {
-	if series == "" {
-		return s.Recordings(ctx, r, session, view, cursor, limit)
+	return s.FindRecordings(ctx, r, session, model.RecordingListQuery{View: view, Series: series, Cursor: cursor, Limit: limit})
+}
+
+// FindRecordings answers listLiveRecordings with every parameter: ListRecordings, and with a search
+// text or a kind (V-3, V-4 of section 13.4, only in the view library and not with a group key)
+// LibraryMatches. As for a group key the right comes first: a search or a kind out of place is
+// refused only for a session with the TV right.
+func (s *Service) FindRecordings(ctx context.Context, r *http.Request, session model.Session, in model.RecordingListQuery) (model.RecordingList, error) {
+	if in.Q == nil && in.Media == nil {
+		if in.Series == "" {
+			return s.Recordings(ctx, r, session, in.View, in.Cursor, in.Limit)
+		}
+		if in.View != model.RecordingsLibrary {
+			if _, err := s.scopeOf(ctx, r, session); err != nil {
+				return model.RecordingList{}, err
+			}
+			return model.RecordingList{}, (&model.ValidationError{}).Add("series", "not_allowed")
+		}
+		return s.SeriesRecordings(ctx, r, session, in.Series, in.Cursor, in.Limit)
 	}
-	if view != model.RecordingsLibrary {
+	if in.View != model.RecordingsLibrary || in.Series != "" {
 		if _, err := s.scopeOf(ctx, r, session); err != nil {
 			return model.RecordingList{}, err
 		}
-		return model.RecordingList{}, (&model.ValidationError{}).Add("series", "not_allowed")
+		var verr *model.ValidationError
+		if in.Q != nil {
+			verr = verr.Add("q", "not_allowed")
+		}
+		if in.Media != nil {
+			verr = verr.Add("media", "not_allowed")
+		}
+		return model.RecordingList{}, verr
 	}
-	return s.SeriesRecordings(ctx, r, session, series, cursor, limit)
+	return s.LibraryMatches(ctx, r, session, in)
 }
 
 // SeriesRecordings answers listLiveRecordings with series: the recordings of the group key (outKey,
@@ -811,7 +835,8 @@ func decodeCursor(cursor, view string) (key int64, publicID string, err error) {
 }
 
 // Marks returns the programmes of the account that are planned, wait or run, as far as the profile
-// may see their recording: the mark «wird aufgenommen» of the guide (section 9.3). Without the TV
+// may see their recording: the mark «wird aufgenommen» of the guide (section 9.3), with the
+// permission of the profile to cancel or stop it (canEdit, V-6 of section 13.4). Without the TV
 // right there is none.
 func (s *Service) Marks(ctx context.Context, r *http.Request, session model.Session) ([]model.RecordingMark, error) {
 	sc, err := s.scopeOf(ctx, r, session)
@@ -832,7 +857,7 @@ func (s *Service) Marks(ctx context.Context, r *http.Request, session model.Sess
 	at := map[[2]int64]int{}
 	for _, row := range rows {
 		m := model.RecordingMark{ChannelID: row.ChannelID.Int64, ProgrammeStart: ms(row.ProgrammeStart.Int64),
-			ID: row.PublicID, State: row.State}
+			ID: row.PublicID, State: row.State, CanEdit: canEdit(session, recordingq.Recording{ProfileID: row.ProfileID})}
 		key := [2]int64{row.ChannelID.Int64, row.ProgrammeStart.Int64}
 		i, seen := at[key]
 		switch {

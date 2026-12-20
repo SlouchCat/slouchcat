@@ -181,6 +181,9 @@ type Recording struct {
 	Seams         int
 	NotRunHere    bool // ordered in the other mode: this server never begins or resumes it (section 17.2)
 	CanEdit       bool // the profile may cancel or stop it (section 9.2)
+	// CreatedByProfile is the name of the profile of the account that ordered it (V-1 of section
+	// 13.4), "" when that profile no longer exists.
+	CreatedByProfile string
 	// ProgrammeLost: the programme data no longer show its programme for sure; it keeps its times
 	// (section 7.4).
 	ProgrammeLost bool
@@ -315,6 +318,21 @@ type RecordingInput struct {
 	Minutes        *int
 }
 
+// RecordingListQuery is listLiveRecordings: the view, the group of a series, the search text and the
+// kind (V-3, V-4 of section 13.4; nil when not given), the cursor and the page size.
+type RecordingListQuery struct {
+	View, Series, Cursor string
+	Q, Media             *string
+	Limit                int
+}
+
+// The kinds of the filter of the view library (V-3): a film, a series, a programme without a match.
+const (
+	RecordingMediaMovie     = "movie"
+	RecordingMediaShow      = "show"
+	RecordingMediaProgramme = "programme"
+)
+
 // RecordingList is one page of listLiveRecordings; Total counts what the profile may see in the view.
 type RecordingList struct {
 	Items      []Recording
@@ -337,6 +355,7 @@ type RecordingMark struct {
 	ProgrammeStart time.Time
 	ID             string
 	State          string
+	CanEdit        bool // the profile may cancel or stop it (section 9.2, V-6 of section 13.4)
 }
 
 // RecordingActivity answers getLiveRecordingActivity: what runs and waits, the next planned
@@ -371,6 +390,11 @@ type RecordingRule struct {
 	CreatedAt   time.Time
 	CanEdit     bool // the profile may delete it (section 9.2)
 	NotRunHere  bool // created in the other mode: never applied here (section 17.2)
+	// CreatedByProfile is the name of the profile that created it (V-1 of section 13.4), "" when
+	// that profile no longer exists; SeriesKey is the group of its recordings as it leaves the server
+	// (LiveRecording.seriesKey, V-2).
+	CreatedByProfile string
+	SeriesKey        string
 	// The hints of section 7.6 and 17.2: the channel is gone, the last application stopped at the
 	// limit of planned recordings, a rule of sandbox mode rests after 48 hours.
 	ChannelMissing bool
@@ -400,6 +424,7 @@ type RecordingRuleMark struct {
 	ChannelID      int64
 	ProgrammeStart time.Time
 	ID             string // the rule
+	CanEdit        bool   // the profile may delete the rule (section 9.2, V-6 of section 13.4)
 }
 
 // RecordingStats is the section «Aufnahmen» of the statistics (concept 32 package 8, section 16):
@@ -413,9 +438,11 @@ type RecordingStats struct {
 // RecordingStatsStock is the stock (section 16.3): the recordings with data on the disk of the
 // store set now (running ones included; not failed ones, not «Datei fehlt», not deleted ones), the
 // sum of their sizes, the free and total space of the file system of the folder (-1 unknown), what
-// each account uses of its quota and the number of series rules.
+// each account uses of its quota and the number of series rules. Running counts those of the
+// recordings that run now (V-5 of section 13.4).
 type RecordingStatsStock struct {
 	Recordings  int
+	Running     int
 	Bytes       int64
 	FreeBytes   int64
 	TotalBytes  int64

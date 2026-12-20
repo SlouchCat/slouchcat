@@ -7,8 +7,10 @@
 -- name: RecordingStatsStock :one
 -- The stock (section 16.3, "Aufnahmen insgesamt" and "Speicherverbrauch"): the recordings with data
 -- on the disk of the store set now, running ones included; not failed ones, not those whose file is
--- missing, not those being deleted, no cancelled marker.
-SELECT COUNT(*) AS recordings, CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes
+-- missing, not those being deleted, no cancelled marker. running: those of them that run now (V-5 of
+-- section 13.4).
+SELECT COUNT(*) AS recordings, CAST(COALESCE(SUM(bytes), 0) AS INTEGER) AS bytes,
+       CAST(COALESCE(SUM(state = 'recording'), 0) AS INTEGER) AS running
 FROM recordings
 WHERE store_id = @store_id
   AND state IN ('recording', 'completed', 'incomplete', 'cancelled')

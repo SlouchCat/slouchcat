@@ -147,6 +147,8 @@ func TestStatsEveryValue(t *testing.T) {
 		// Completed, incomplete, cancelled with data, running and account 3's: not failed, not «Datei
 		// fehlt», not being deleted, not the marker, not the planned one, not the earlier store.
 		Recordings: 5, Bytes: 1000 + 2000 + 300 + 400 + 10000,
+		// Of them the running one (V-5 of section 13.4); not the earlier store's, not a planned one.
+		Running:   1,
 		FreeBytes: 100 * gb, TotalBytes: 500 * gb,
 		// As listLiveRecordingAccounts, by e-mail address: what the quota counts (a failed recording's
 		// bytes too).

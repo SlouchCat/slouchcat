@@ -404,6 +404,40 @@ func TestRuleAfterAFailedEpisode(t *testing.T) {
 	})
 }
 
+// E-M11: «Serie aufnehmen» on a running programme creates the rule and then an instant recording of
+// the running episode. Begun in the middle, that recording ends completed but without the whole
+// programme (section 7.1), so for the rule the episode is not there (K32-T-35): a later airing of
+// the same episode is recorded again (section 7.7).
+func TestRuleRecordsAgainAfterAnInstantEpisode(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newPlanEnv(t, false)
+		now := time.Now()
+		running := e.episodeAt(chOne, "Die Reporter", now.Add(-10*time.Minute), 1, 1, "EP01234567.0001", "EP01234567")
+		e.rule(pPrimary, chOne, running)
+		if got := e.ruleStarts(model.RecordingPlanned); len(got) != 0 {
+			t.Fatalf("planned %v, want nothing: the episode runs already", got)
+		}
+		// The writer measures the programme from its start: begun ten minutes late, not whole.
+		e.engine.set(func(f *fakeEngine) { f.result = Result{Data: true, Bytes: 1000, Whole: false} })
+		e.start()
+		rec, created, err := e.instant(pPrimary, chOne, nil)
+		if err != nil || !created || rec == nil || rec.Programme == nil {
+			t.Fatalf("instant recording: %+v, %v, %v", rec, created, err)
+		}
+		time.Sleep(time.Hour)
+		synctest.Wait()
+		if n := e.count(`SELECT count(*) FROM recordings WHERE public_id = ? AND kind = 'instant' AND state = 'completed'
+			AND whole_programme = 0 AND episode_id = 'EP01234567.0001'`, rec.ID); n != 1 {
+			t.Fatalf("the instant recording did not end completed without the whole programme: %+v", e.row(rec.ID))
+		}
+		repeat := e.episodeAt(chOne, "Die Reporter", time.Now().Add(4*time.Hour), 1, 1, "EP01234567.0001", "EP01234567")
+		e.svc.GuidesLoaded(e.ctx, nil)
+		if got := e.ruleStarts(model.RecordingPlanned); !slices.Equal(got, starts(repeat)) {
+			t.Errorf("planned %v, want the later airing of the same episode", got)
+		}
+	})
+}
+
 // TestSandboxRecordingForeignRuleNeverPlans (K32-S-17): a rule of the other mode is never applied, on
 // creation of the copy, after a programme load or after an end; its rows stay as they are.
 func TestSandboxRecordingForeignRuleNeverPlans(t *testing.T) {
