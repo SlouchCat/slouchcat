@@ -254,12 +254,18 @@ GROUP BY r.series_key;
 
 -- name: ListVisibleLibraryRecordings :many
 -- The search and the filter by kind of the view library (V-3, V-4 of concept 32 section 13.4): every
--- recording of the view the profile may see, the newest broadcast first, with what its match found.
--- The caller groups them (K32-T-55), matches the search text and filters in Go, so the search runs
--- only inside what the list shows without it (section 9.3) and no text of the request reaches SQL.
-SELECT sqlc.embed(r), CAST(COALESCE(m.match, 'none') AS TEXT) AS meta_match, CAST(COALESCE(m.media, '') AS TEXT) AS meta_media,
-       CAST(COALESCE(m.original_title, '') AS TEXT) AS original_title, CAST(COALESCE(m.texts, '{}') AS TEXT) AS texts,
-       CAST(COALESCE(m.episode_texts, '{}') AS TEXT) AS episode_texts
+-- recording of the view the profile may see, the newest broadcast first, with only what the search
+-- and the kind need: the titles of the programme data and of the match (every language, joined by
+-- line feeds), no description and no overview. The caller groups them (K32-T-55), matches the search
+-- text and filters in Go, so the search runs only inside what the list shows without it (section
+-- 9.3) and no text of the request reaches SQL; the rows of the page come through
+-- ListVisibleLibraryRecordingsByID.
+SELECT r.id, r.public_id, r.series_key, r.air_start,
+       CAST(COALESCE(r.title, '') AS TEXT) AS title, CAST(COALESCE(r.subtitle, '') AS TEXT) AS subtitle,
+       CAST(COALESCE(m.match, 'none') AS TEXT) AS meta_match, CAST(COALESCE(m.media, '') AS TEXT) AS meta_media,
+       CAST(COALESCE(m.original_title, '') AS TEXT) AS original_title,
+       CAST(COALESCE((SELECT group_concat(json_extract(t.value, '$.title'), char(10)) FROM json_each(m.texts) AS t), '') AS TEXT) AS titles,
+       CAST(COALESCE((SELECT group_concat(json_extract(t.value, '$.title'), char(10)) FROM json_each(m.episode_texts) AS t), '') AS TEXT) AS episode_titles
 FROM recordings AS r
 JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
 LEFT JOIN recording_meta AS m ON m.recording_id = r.id
@@ -267,6 +273,19 @@ WHERE r.account_id = @account_id
   AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
        OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
   AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+ORDER BY r.air_start DESC, r.public_id DESC;
+
+-- name: ListVisibleLibraryRecordingsByID :many
+-- The rows of one page of the search (ids, a JSON array, from ListVisibleLibraryRecordings), again
+-- under every rule of the view library, the newest broadcast first.
+SELECT r.*
+FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = @profile_id
+WHERE r.account_id = @account_id
+  AND (CAST(@away AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(@hidden_channels) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND r.id IN (SELECT i.value FROM json_each(@ids) AS i)
 ORDER BY r.air_start DESC, r.public_id DESC;
 
 -- name: ListRecordingProfileNames :many

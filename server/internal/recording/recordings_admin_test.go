@@ -529,7 +529,7 @@ func TestRecordingQueriesCarryTheRules(t *testing.T) {
 			t.Errorf("%s is named as a query without a profile, but there is no such query", query)
 		}
 	}
-	if viewers != 11 {
-		t.Errorf("%d queries of viewers, want 11: the details, two lists, the count and the marks; since package 3b part 2 the groups of the library with their count and episodes, a series with its count, and the recordings of the rules; since package 6 the view library for the search and the filter by kind (V-3, V-4)", viewers)
+	if viewers != 12 {
+		t.Errorf("%d queries of viewers, want 12: the details, two lists, the count and the marks; since package 3b part 2 the groups of the library with their count and episodes, a series with its count, and the recordings of the rules; since package 6 the view library for the search and the filter by kind (V-3, V-4) and the rows of its page", viewers)
 	}
 }

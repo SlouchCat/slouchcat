@@ -74,12 +74,12 @@ func TestSeriesKeyNeedsTheRightFirst(t *testing.T) {
 	key := e.svc.outKey(1, seriesKey("", "Die Reporter"))
 	none := session(pPrimary)
 	none.Profile.LiveTV = false
-	if _, err := e.svc.ListRecordings(e.ctx, nil, none, model.RecordingsUpcoming, key, "", 0); !errors.Is(err, model.ErrNotFound) {
+	if _, err := e.svc.FindRecordings(e.ctx, nil, none, model.RecordingListQuery{View: model.RecordingsUpcoming, Series: key}); !errors.Is(err, model.ErrNotFound) {
 		t.Errorf("without the right: %v, want not found", err)
 	}
-	_, err := e.svc.ListRecordings(e.ctx, nil, session(pPrimary), model.RecordingsUpcoming, key, "", 0)
+	_, err := e.svc.FindRecordings(e.ctx, nil, session(pPrimary), model.RecordingListQuery{View: model.RecordingsUpcoming, Series: key})
 	wantValidation(t, "series with another view", err, "series", "not_allowed")
-	if list, err := e.svc.ListRecordings(e.ctx, nil, session(pPrimary), model.RecordingsLibrary, key, "", 0); err != nil || list.Total != 0 {
+	if list, err := e.svc.FindRecordings(e.ctx, nil, session(pPrimary), model.RecordingListQuery{View: model.RecordingsLibrary, Series: key}); err != nil || list.Total != 0 {
 		t.Errorf("library with an unknown key: %+v, %v", list, err)
 	}
 }

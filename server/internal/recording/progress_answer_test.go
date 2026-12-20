@@ -24,7 +24,7 @@ func TestPlaybackProgressInAnswers(t *testing.T) {
 	if p := rec.Progress; p == nil || p.PositionMs != 12_000 || p.DurationMs != 13_000 || !p.Watched {
 		t.Fatalf("getLiveRecording: %+v", p)
 	}
-	list, err := e.svc.ListRecordings(e.ctx, nil, s, "library", "", "", 10)
+	list, err := e.svc.FindRecordings(e.ctx, nil, s, model.RecordingListQuery{View: "library", Limit: 10})
 	if err != nil || len(list.Items) != 1 || list.Items[0].Progress == nil || list.Items[0].Progress.PositionMs != 12_000 {
 		t.Fatalf("list: %+v, %v", list.Items, err)
 	}

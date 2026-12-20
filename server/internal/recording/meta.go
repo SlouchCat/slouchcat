@@ -102,6 +102,19 @@ func groupMeta(session model.Session, m recordingq.RecordingMetum, images []stri
 	return out
 }
 
+// hasMatch reports whether a stored match found a film or a series (auto or manual).
+func hasMatch(match string) bool {
+	return match == model.RecordingMatchAuto || match == model.RecordingMatchManual
+}
+
+// borrowsGroupMeta reports whether the entry of a group with this match of its own shows title,
+// images and kind of the newest recording of its group with a match (K32-T-55, H-6): only without a
+// match of its own; a match removed by hand (manual_none) keeps the programme data. countEpisodes
+// fills the entry by it and groupKind files it by it.
+func borrowsGroupMeta(match string) bool {
+	return match == model.RecordingMatchNone
+}
+
 // matchedID is the row id in the column matched of CountVisibleGroupEpisodes ("broadcast:id"), 0
 // without one.
 func matchedID(v string) int64 {

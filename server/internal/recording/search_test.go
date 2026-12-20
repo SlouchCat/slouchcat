@@ -285,3 +285,210 @@ func TestRecordingSupplementFields(t *testing.T) {
 		t.Errorf("rule of a gone profile: %+v, %v", rules, err)
 	}
 }
+
+// W-1 of the review of package 6 step A: the kind of a group is the kind of the metadata its entry
+// shows. An entry without a match of its own shows the newest recording of its group with one that
+// the profile sees (countEpisodes); the filter files it the same way, so an entry with the metadata
+// of a series stands under show and not under programme. A match removed by hand keeps the
+// programme data, and a recording with a match the profile may not see counts for nothing.
+func TestLibraryKindOfAGroupFollowsItsEntry(t *testing.T) {
+	t.Parallel()
+	e := newPlanEnv(t, false)
+	past := time.Now().Add(-72 * time.Hour)
+	at := func(h int) (time.Time, time.Time) {
+		return past.Add(time.Duration(h) * time.Hour), past.Add(time.Duration(h)*time.Hour + time.Hour)
+	}
+	borrowed, removed, hidden := seriesKey("", "Geliehen"), seriesKey("", "Entfernt"), seriesKey("", "Verborgen")
+	s, u := at(1)
+	matched := e.insert(1, model.RecordingCompleted, s, u, map[string]any{"title": "Geliehen", "series_key": borrowed, "age_rating": 6})
+	e.meta(matched, model.RecordingMediaShow, "Borrowed", "Geliehen", "Erste Folge")
+	s, u = at(2)
+	head := e.insert(2, model.RecordingCompleted, s, u, map[string]any{"title": "Geliehen", "series_key": borrowed, "age_rating": 6})
+	s, u = at(3)
+	older := e.insert(3, model.RecordingCompleted, s, u, map[string]any{"title": "Entfernt", "series_key": removed, "age_rating": 6})
+	e.meta(older, model.RecordingMediaShow, "Removed", "Entfernt", "Erste Folge")
+	s, u = at(4)
+	byHand := e.insert(4, model.RecordingCompleted, s, u, map[string]any{"title": "Entfernt", "series_key": removed, "age_rating": 6})
+	e.exec(`INSERT INTO recording_meta (recording_id, match, updated_at) SELECT id, 'manual_none', 1 FROM recordings WHERE public_id = ?`, byHand)
+	s, u = at(5)
+	secret := e.insert(5, model.RecordingCompleted, s, u, map[string]any{"title": "Verborgen", "series_key": hidden})
+	e.meta(secret, model.RecordingMediaShow, "Hidden", "Verborgen", "Erste Folge")
+	s, u = at(6)
+	shown := e.insert(6, model.RecordingCompleted, s, u, map[string]any{"title": "Verborgen", "series_key": hidden, "age_rating": 6})
+
+	for _, c := range []struct {
+		profile int64
+		media   string
+		want    []string
+	}{
+		{pPrimary, model.RecordingMediaShow, []string{shown, head}}, // it sees the match of «Verborgen»
+		{pPrimary, model.RecordingMediaProgramme, []string{byHand}},
+		{pTwelve, model.RecordingMediaShow, []string{head}},
+		{pTwelve, model.RecordingMediaProgramme, []string{shown, byHand}}, // the match of «Verborgen» is hidden
+	} {
+		if ids, total := e.find(c.profile, "", c.media); !slices.Equal(ids, c.want) || total != len(c.want) {
+			t.Errorf("profile %d, kind %s: %v of %d, want %v", c.profile, c.media, ids, total, c.want)
+		}
+	}
+	// The answer and the filter agree: every entry under show carries the metadata of a series, every
+	// entry under programme none.
+	for _, p := range []int64{pPrimary, pTwelve} {
+		for _, kind := range []string{model.RecordingMediaShow, model.RecordingMediaProgramme} {
+			list, err := e.svc.FindRecordings(e.ctx, nil, session(p), model.RecordingListQuery{View: model.RecordingsLibrary, Media: &kind})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, r := range list.Items {
+				if got := r.Meta.Media; (kind == model.RecordingMediaShow) != (got == model.RecordingMediaShow) {
+					t.Errorf("profile %d, kind %s: entry %s shows metadata of kind %q", p, kind, r.ID, got)
+				}
+			}
+		}
+	}
+}
+
+// The gaps the review of package 6 step A named (security H-1 to H-3, code H-8): the episodes of a
+// group under a search count only what the profile sees; each half of the home network rule alone,
+// for the hits and total; the age limit of the account; a page run over a hidden row.
+func TestLibrarySearchRulesOneByOne(t *testing.T) {
+	t.Parallel()
+	e := newPlanEnv(t, false)
+	past := time.Now().Add(-72 * time.Hour)
+	at := func(h int) (time.Time, time.Time) {
+		return past.Add(time.Duration(h) * time.Hour), past.Add(time.Duration(h)*time.Hour + time.Hour)
+	}
+	key := seriesKey("", "Reihe")
+	s, u := at(1)
+	e.insert(1, model.RecordingCompleted, s, u, map[string]any{"title": "Reihe", "subtitle": "Sichtbare", "series_key": key, "age_rating": 6})
+	s, u = at(2)
+	e.insert(2, model.RecordingCompleted, s, u, map[string]any{"title": "Reihe", "subtitle": "Verborgene", "series_key": key})
+	q := "Sichtbare"
+	for p, want := range map[int64]int{pTwelve: 1, pPrimary: 2} {
+		list, err := e.svc.FindRecordings(e.ctx, nil, session(p), model.RecordingListQuery{View: model.RecordingsLibrary, Q: &q})
+		if err != nil || len(list.Items) != 1 || list.Items[0].Episodes != want {
+			t.Errorf("profile %d: %+v, %v; want one entry with %d episodes", p, list, err, want)
+		}
+	}
+
+	// Home network: a recording of a channel switched to «Nur im Heimnetz» today (home_only 0 when it
+	// was recorded) and a recording marked home_only of a channel without the switch today.
+	s, u = at(3)
+	switched := e.insert(3, model.RecordingCompleted, s, u, map[string]any{"title": "Heimweg Schalter", "channel_id": chHome, "home_only": 0})
+	s, u = at(4)
+	marked := e.insert(4, model.RecordingCompleted, s, u, map[string]any{"title": "Heimweg Zeile", "channel_id": chOne, "home_only": 1})
+	e.live.setAway(true)
+	for _, text := range []string{"Schalter", "Zeile", "Heimweg"} {
+		if ids, total := e.find(pPrimary, text, ""); len(ids) != 0 || total != 0 {
+			t.Errorf("away, %q: %v of %d, want nothing", text, ids, total)
+		}
+	}
+	e.live.setAway(false)
+	if ids, total := e.find(pPrimary, "Heimweg", ""); !slices.Equal(ids, []string{marked, switched}) || total != 2 {
+		t.Errorf("at home: %v of %d, want both", ids, total)
+	}
+
+	// The age limit of the account: the guest account may see up to 12, its primary profile up to 18.
+	e.exec(`UPDATE accounts SET max_rating = 12 WHERE id = 2`)
+	s, u = at(5)
+	e.insert(5, model.RecordingCompleted, s, u, map[string]any{"title": "Gastfilm Sechzehn", "account_id": 2, "profile_id": pGuest, "age_rating": 16})
+	s, u = at(6)
+	allowed := e.insert(6, model.RecordingCompleted, s, u, map[string]any{"title": "Gastfilm Sechs", "account_id": 2, "profile_id": pGuest, "age_rating": 6})
+	if ids, total := e.find(pGuest, "Gastfilm", ""); !slices.Equal(ids, []string{allowed}) || total != 1 {
+		t.Errorf("guest account: %v of %d, want only %s", ids, total, allowed)
+	}
+	if ids, total := e.find(pGuest, "Sechzehn", ""); len(ids) != 0 || total != 0 {
+		t.Errorf("guest account finds the recording above its limit: %v of %d", ids, total)
+	}
+
+	// Pages of one for profile 12 over a hidden row between two visible ones.
+	var visible []string
+	for i, rating := range []any{6, nil, 6} {
+		s, u = at(10 + i)
+		id := e.insert(10+i, model.RecordingCompleted, s, u, map[string]any{"title": "Seitenlauf", "age_rating": rating})
+		if rating != nil {
+			visible = append([]string{id}, visible...)
+		}
+	}
+	text := "Seitenlauf"
+	var got []string
+	cursor := ""
+	for range 3 {
+		page, err := e.svc.FindRecordings(e.ctx, nil, session(pTwelve), model.RecordingListQuery{View: model.RecordingsLibrary, Q: &text, Limit: 1, Cursor: cursor})
+		if err != nil || page.Total != 2 || len(page.Items) != 1 {
+			t.Fatalf("page %d: %+v, %v", len(got), page, err)
+		}
+		got = append(got, page.Items[0].ID)
+		if cursor = page.NextCursor; cursor == "" {
+			break
+		}
+	}
+	if !slices.Equal(got, visible) {
+		t.Errorf("pages of profile 12: %v, want %v", got, visible)
+	}
+}
+
+// Pages with a kind and groups over a page boundary (code H-8), and a cursor of the list without a
+// filter used with one (code H-2): the cursor carries only the place in the view, so the filtered
+// pages go on from there, without doubles and without a recording the profile may not see.
+func TestLibraryKindPagesAndForeignCursor(t *testing.T) {
+	t.Parallel()
+	e := newPlanEnv(t, false)
+	past := time.Now().Add(-72 * time.Hour)
+	n := 0
+	add := func(h int, title, key, media string, rating any) string {
+		n++
+		s := past.Add(time.Duration(h) * time.Hour)
+		set := map[string]any{"title": title, "age_rating": rating}
+		if key != "" {
+			set["series_key"] = key
+		}
+		id := e.insert(n, model.RecordingCompleted, s, s.Add(time.Hour), set)
+		if media != "" {
+			e.meta(id, media, title, title, "")
+		}
+		return id
+	}
+	one, two := seriesKey("", "Serie Eins"), seriesKey("", "Serie Zwei")
+	add(1, "Serie Eins", one, model.RecordingMediaShow, 6)
+	add(2, "Serie Zwei", two, model.RecordingMediaShow, 6)
+	headOne := add(3, "Serie Eins", one, model.RecordingMediaShow, 6)
+	add(4, "Zwischendurch", "", "", 6)
+	add(5, "Verborgene Serie", seriesKey("", "Verborgene Serie"), model.RecordingMediaShow, nil)
+	headTwo := add(6, "Serie Zwei", two, model.RecordingMediaShow, 6)
+
+	show := model.RecordingMediaShow
+	var got []string
+	cursor := ""
+	for range 4 {
+		page, err := e.svc.FindRecordings(e.ctx, nil, session(pTwelve), model.RecordingListQuery{View: model.RecordingsLibrary, Media: &show, Limit: 1, Cursor: cursor})
+		if err != nil || page.Total != 2 || len(page.Items) != 1 || page.Items[0].Episodes != 2 {
+			t.Fatalf("page %d: %+v, %v", len(got), page, err)
+		}
+		got = append(got, page.Items[0].ID)
+		if cursor = page.NextCursor; cursor == "" {
+			break
+		}
+	}
+	if !slices.Equal(got, []string{headTwo, headOne}) {
+		t.Errorf("pages of kind show: %v, want %v", got, []string{headTwo, headOne})
+	}
+
+	// The first page of the list without a filter, then its cursor with the kind.
+	first, err := e.svc.FindRecordings(e.ctx, nil, session(pTwelve), model.RecordingListQuery{View: model.RecordingsLibrary, Limit: 1})
+	if err != nil || len(first.Items) != 1 || first.Items[0].ID != headTwo || first.NextCursor == "" {
+		t.Fatalf("first page without a filter: %+v, %v", first, err)
+	}
+	rest, err := e.svc.FindRecordings(e.ctx, nil, session(pTwelve), model.RecordingListQuery{View: model.RecordingsLibrary, Media: &show,
+		Cursor: first.NextCursor})
+	if err != nil || !slices.Equal(ids(rest.Items), []string{headOne}) || rest.Total != 2 || rest.NextCursor != "" {
+		t.Errorf("the cursor of the list with the kind: %+v, %v; want only %s", rest, err, headOne)
+	}
+}
+
+func ids(items []model.Recording) []string {
+	out := []string{}
+	for _, r := range items {
+		out = append(out, r.ID)
+	}
+	return out
+}

@@ -216,7 +216,7 @@ func (s *Service) toRules(ctx context.Context, session model.Session, sc scope, 
 	out := make([]model.RecordingRule, 0, len(rules))
 	for _, u := range rules {
 		rule := model.RecordingRule{ID: u.PublicID, ChannelName: u.ChannelName, Title: u.Title, CreatedAt: ms(u.CreatedAt),
-			CanEdit:    session.IsPrimary() || (u.ProfileID.Valid && u.ProfileID.Int64 == session.Profile.ID),
+			CanEdit:    canEditRule(session, u.ProfileID),
 			NotRunHere: (u.SandboxOrigin == 1) != s.sandbox, LimitReached: u.LimitReached == 1, Resting: resting(u, now),
 			SeriesKey: s.outKey(u.AccountID, u.SeriesKey)}
 		if u.ProfileID.Valid {
@@ -323,11 +323,17 @@ func (s *Service) RuleMarks(ctx context.Context, r *http.Request, session model.
 		for _, p := range list {
 			if inSeries(u.SeriesID.String, u.Title, p.SeriesID, p.Title) {
 				out = append(out, model.RecordingRuleMark{ChannelID: u.ChannelID.Int64, ProgrammeStart: p.Start, ID: u.PublicID,
-					CanEdit: session.IsPrimary() || (u.ProfileID.Valid && u.ProfileID.Int64 == session.Profile.ID)})
+					CanEdit: canEditRule(session, u.ProfileID)})
 			}
 		}
 	}
 	return out, nil
+}
+
+// canEditRule is the right to change or delete a series rule (section 9.2), at the rule and at its
+// mark in the guide (V-6): the primary profile and the profile that created it.
+func canEditRule(session model.Session, profile sql.NullInt64) bool {
+	return session.IsPrimary() || (profile.Valid && profile.Int64 == session.Profile.ID)
 }
 
 // applyRules applies every rule of the running mode (after a programme load).

@@ -1212,9 +1212,12 @@ func (q *Queries) ListRunningRecordingActivity(ctx context.Context) ([]ListRunni
 }
 
 const listVisibleLibraryRecordings = `-- name: ListVisibleLibraryRecordings :many
-SELECT r.id, r.public_id, r.account_id, r.profile_id, r.rule_id, r.kind, r.sandbox_origin, r.store_id, r.rel_path, r.channel_id, r.channel_name, r.channel_number, r.home_only, r.epg_source_id, r.epg_channel_id, r.programme_start, r.programme_end, r.title, r.subtitle, r.description, r.season, r.episode, r.episode_id, r.series_id, r.categories, r.year, r.series_key, r.air_start, r.air_end, r.window_start, r.window_end, r.state, r.reason, r.cancelled_marker, r.programme_lost, r.started_at, r.ended_at, r.bytes, r.duration_ms, r.seams, r.missing_ms, r.whole_programme, r.probe, r.file_missing, r.deleting, r.age_rating, r.created_at, r.updated_at, CAST(COALESCE(m.match, 'none') AS TEXT) AS meta_match, CAST(COALESCE(m.media, '') AS TEXT) AS meta_media,
-       CAST(COALESCE(m.original_title, '') AS TEXT) AS original_title, CAST(COALESCE(m.texts, '{}') AS TEXT) AS texts,
-       CAST(COALESCE(m.episode_texts, '{}') AS TEXT) AS episode_texts
+SELECT r.id, r.public_id, r.series_key, r.air_start,
+       CAST(COALESCE(r.title, '') AS TEXT) AS title, CAST(COALESCE(r.subtitle, '') AS TEXT) AS subtitle,
+       CAST(COALESCE(m.match, 'none') AS TEXT) AS meta_match, CAST(COALESCE(m.media, '') AS TEXT) AS meta_media,
+       CAST(COALESCE(m.original_title, '') AS TEXT) AS original_title,
+       CAST(COALESCE((SELECT group_concat(json_extract(t.value, '$.title'), char(10)) FROM json_each(m.texts) AS t), '') AS TEXT) AS titles,
+       CAST(COALESCE((SELECT group_concat(json_extract(t.value, '$.title'), char(10)) FROM json_each(m.episode_texts) AS t), '') AS TEXT) AS episode_titles
 FROM recordings AS r
 JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = ?1
 LEFT JOIN recording_meta AS m ON m.recording_id = r.id
@@ -1233,18 +1236,26 @@ type ListVisibleLibraryRecordingsParams struct {
 }
 
 type ListVisibleLibraryRecordingsRow struct {
-	Recording     Recording
+	ID            int64
+	PublicID      string
+	SeriesKey     sql.NullString
+	AirStart      int64
+	Title         string
+	Subtitle      string
 	MetaMatch     string
 	MetaMedia     string
 	OriginalTitle string
-	Texts         string
-	EpisodeTexts  string
+	Titles        string
+	EpisodeTitles string
 }
 
 // The search and the filter by kind of the view library (V-3, V-4 of concept 32 section 13.4): every
-// recording of the view the profile may see, the newest broadcast first, with what its match found.
-// The caller groups them (K32-T-55), matches the search text and filters in Go, so the search runs
-// only inside what the list shows without it (section 9.3) and no text of the request reaches SQL.
+// recording of the view the profile may see, the newest broadcast first, with only what the search
+// and the kind need: the titles of the programme data and of the match (every language, joined by
+// line feeds), no description and no overview. The caller groups them (K32-T-55), matches the search
+// text and filters in Go, so the search runs only inside what the list shows without it (section
+// 9.3) and no text of the request reaches SQL; the rows of the page come through
+// ListVisibleLibraryRecordingsByID.
 func (q *Queries) ListVisibleLibraryRecordings(ctx context.Context, arg ListVisibleLibraryRecordingsParams) ([]ListVisibleLibraryRecordingsRow, error) {
 	rows, err := q.db.QueryContext(ctx, listVisibleLibraryRecordings,
 		arg.ProfileID,
@@ -1260,59 +1271,117 @@ func (q *Queries) ListVisibleLibraryRecordings(ctx context.Context, arg ListVisi
 	for rows.Next() {
 		var i ListVisibleLibraryRecordingsRow
 		if err := rows.Scan(
-			&i.Recording.ID,
-			&i.Recording.PublicID,
-			&i.Recording.AccountID,
-			&i.Recording.ProfileID,
-			&i.Recording.RuleID,
-			&i.Recording.Kind,
-			&i.Recording.SandboxOrigin,
-			&i.Recording.StoreID,
-			&i.Recording.RelPath,
-			&i.Recording.ChannelID,
-			&i.Recording.ChannelName,
-			&i.Recording.ChannelNumber,
-			&i.Recording.HomeOnly,
-			&i.Recording.EpgSourceID,
-			&i.Recording.EpgChannelID,
-			&i.Recording.ProgrammeStart,
-			&i.Recording.ProgrammeEnd,
-			&i.Recording.Title,
-			&i.Recording.Subtitle,
-			&i.Recording.Description,
-			&i.Recording.Season,
-			&i.Recording.Episode,
-			&i.Recording.EpisodeID,
-			&i.Recording.SeriesID,
-			&i.Recording.Categories,
-			&i.Recording.Year,
-			&i.Recording.SeriesKey,
-			&i.Recording.AirStart,
-			&i.Recording.AirEnd,
-			&i.Recording.WindowStart,
-			&i.Recording.WindowEnd,
-			&i.Recording.State,
-			&i.Recording.Reason,
-			&i.Recording.CancelledMarker,
-			&i.Recording.ProgrammeLost,
-			&i.Recording.StartedAt,
-			&i.Recording.EndedAt,
-			&i.Recording.Bytes,
-			&i.Recording.DurationMs,
-			&i.Recording.Seams,
-			&i.Recording.MissingMs,
-			&i.Recording.WholeProgramme,
-			&i.Recording.Probe,
-			&i.Recording.FileMissing,
-			&i.Recording.Deleting,
-			&i.Recording.AgeRating,
-			&i.Recording.CreatedAt,
-			&i.Recording.UpdatedAt,
+			&i.ID,
+			&i.PublicID,
+			&i.SeriesKey,
+			&i.AirStart,
+			&i.Title,
+			&i.Subtitle,
 			&i.MetaMatch,
 			&i.MetaMedia,
 			&i.OriginalTitle,
-			&i.Texts,
-			&i.EpisodeTexts,
+			&i.Titles,
+			&i.EpisodeTitles,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listVisibleLibraryRecordingsByID = `-- name: ListVisibleLibraryRecordingsByID :many
+SELECT r.id, r.public_id, r.account_id, r.profile_id, r.rule_id, r.kind, r.sandbox_origin, r.store_id, r.rel_path, r.channel_id, r.channel_name, r.channel_number, r.home_only, r.epg_source_id, r.epg_channel_id, r.programme_start, r.programme_end, r.title, r.subtitle, r.description, r.season, r.episode, r.episode_id, r.series_id, r.categories, r.year, r.series_key, r.air_start, r.air_end, r.window_start, r.window_end, r.state, r.reason, r.cancelled_marker, r.programme_lost, r.started_at, r.ended_at, r.bytes, r.duration_ms, r.seams, r.missing_ms, r.whole_programme, r.probe, r.file_missing, r.deleting, r.age_rating, r.created_at, r.updated_at
+FROM recordings AS r
+JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = ?1
+WHERE r.account_id = ?2
+  AND (CAST(?3 AS INTEGER) = 0 OR (r.home_only = 0 AND (r.channel_id IS NULL
+       OR r.channel_id NOT IN (SELECT j.value FROM json_each(?4) AS j))))
+  AND r.state IN ('completed', 'incomplete', 'failed', 'cancelled')
+  AND r.id IN (SELECT i.value FROM json_each(?5) AS i)
+ORDER BY r.air_start DESC, r.public_id DESC
+`
+
+type ListVisibleLibraryRecordingsByIDParams struct {
+	ProfileID      int64
+	AccountID      int64
+	Away           int64
+	HiddenChannels interface{}
+	Ids            interface{}
+}
+
+// The rows of one page of the search (ids, a JSON array, from ListVisibleLibraryRecordings), again
+// under every rule of the view library, the newest broadcast first.
+func (q *Queries) ListVisibleLibraryRecordingsByID(ctx context.Context, arg ListVisibleLibraryRecordingsByIDParams) ([]Recording, error) {
+	rows, err := q.db.QueryContext(ctx, listVisibleLibraryRecordingsByID,
+		arg.ProfileID,
+		arg.AccountID,
+		arg.Away,
+		arg.HiddenChannels,
+		arg.Ids,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Recording{}
+	for rows.Next() {
+		var i Recording
+		if err := rows.Scan(
+			&i.ID,
+			&i.PublicID,
+			&i.AccountID,
+			&i.ProfileID,
+			&i.RuleID,
+			&i.Kind,
+			&i.SandboxOrigin,
+			&i.StoreID,
+			&i.RelPath,
+			&i.ChannelID,
+			&i.ChannelName,
+			&i.ChannelNumber,
+			&i.HomeOnly,
+			&i.EpgSourceID,
+			&i.EpgChannelID,
+			&i.ProgrammeStart,
+			&i.ProgrammeEnd,
+			&i.Title,
+			&i.Subtitle,
+			&i.Description,
+			&i.Season,
+			&i.Episode,
+			&i.EpisodeID,
+			&i.SeriesID,
+			&i.Categories,
+			&i.Year,
+			&i.SeriesKey,
+			&i.AirStart,
+			&i.AirEnd,
+			&i.WindowStart,
+			&i.WindowEnd,
+			&i.State,
+			&i.Reason,
+			&i.CancelledMarker,
+			&i.ProgrammeLost,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.Bytes,
+			&i.DurationMs,
+			&i.Seams,
+			&i.MissingMs,
+			&i.WholeProgramme,
+			&i.Probe,
+			&i.FileMissing,
+			&i.Deleting,
+			&i.AgeRating,
+			&i.CreatedAt,
+			&i.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}

@@ -631,7 +631,7 @@ func (s *Service) countEpisodes(ctx context.Context, q *recordingq.Queries, sc s
 	for i, row := range rows {
 		if row.SeriesKey.Valid {
 			items[i].Episodes = n[row.SeriesKey.String]
-			if items[i].Meta.Match == model.RecordingMatchNone { // not manual_none: removed by hand
+			if borrowsGroupMeta(items[i].Meta.Match) {
 				if id := matched[row.SeriesKey.String]; id != 0 && id != row.ID {
 					others = append(others, id)
 				}
@@ -652,7 +652,7 @@ func (s *Service) countEpisodes(ctx context.Context, q *recordingq.Queries, sc s
 			continue
 		}
 		id := matched[row.SeriesKey.String]
-		if id == 0 || id == row.ID || items[i].Meta.Match != model.RecordingMatchNone {
+		if id == 0 || id == row.ID || !borrowsGroupMeta(items[i].Meta.Match) {
 			continue
 		}
 		items[i].Meta = groupMeta(session, metas[id], images[id])
@@ -663,17 +663,11 @@ func (s *Service) countEpisodes(ctx context.Context, q *recordingq.Queries, sc s
 // seriesView is the view of the cursor of SeriesRecordings.
 const seriesView = "series"
 
-// ListRecordings answers listLiveRecordings: Recordings, or with a group key SeriesRecordings. The
-// right comes first (K32-S-05, section 9.6): a group key with another view than library is refused
-// only for a session with the TV right; without it the answer is model.ErrNotFound.
-func (s *Service) ListRecordings(ctx context.Context, r *http.Request, session model.Session, view, series, cursor string, limit int) (model.RecordingList, error) {
-	return s.FindRecordings(ctx, r, session, model.RecordingListQuery{View: view, Series: series, Cursor: cursor, Limit: limit})
-}
-
-// FindRecordings answers listLiveRecordings with every parameter: ListRecordings, and with a search
-// text or a kind (V-3, V-4 of section 13.4, only in the view library and not with a group key)
-// LibraryMatches. As for a group key the right comes first: a search or a kind out of place is
-// refused only for a session with the TV right.
+// FindRecordings answers listLiveRecordings: Recordings, with a group key SeriesRecordings, and with
+// a search text or a kind (V-3, V-4 of section 13.4, only in the view library and not with a group
+// key) LibraryMatches. The right comes first (K32-S-05, section 9.6): a group key with another view
+// than library, or a search or a kind out of place, is refused only for a session with the TV right;
+// without it the answer is model.ErrNotFound.
 func (s *Service) FindRecordings(ctx context.Context, r *http.Request, session model.Session, in model.RecordingListQuery) (model.RecordingList, error) {
 	if in.Q == nil && in.Media == nil {
 		if in.Series == "" {
