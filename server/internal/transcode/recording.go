@@ -24,6 +24,8 @@ type recordingInput struct {
 	// sections holds the anchor of the first entry point of each section read so far; guarded by
 	// the session's mu.
 	sections map[int]sectionAnchor
+	// cuts holds the picture at each boundary read so far (runCuts); guarded by the session's mu.
+	cuts map[int]cutPoint
 }
 
 // RecordingSegment is one segment of a recording as the index cuts it (concept 32 sections 11.2

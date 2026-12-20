@@ -316,7 +316,11 @@ func TestRecordingArgsStayBelowArgMax(t *testing.T) {
 			if stop-i > maxRunSegments || stop <= i {
 				t.Fatalf("%s from %d: stop %d", target.Mode, i, stop)
 			}
-			args, _, err := recordingArgs(Capabilities{Backend: BackendSoftware}, pr, p, i, stop, a, a.offset(p.Segments[i].Start))
+			var cuts []time.Duration
+			for k := i + 1; k < stop; k++ {
+				cuts = append(cuts, p.Segments[k].Start-p.Segments[i].Start)
+			}
+			args, _, err := recordingArgs(Capabilities{Backend: BackendSoftware}, pr, p, i, stop, a, a.offset(p.Segments[i].Start), cuts)
 			if err != nil {
 				t.Fatal(err)
 			}

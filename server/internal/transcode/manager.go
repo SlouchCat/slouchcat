@@ -194,7 +194,7 @@ func (m *Manager) StartRecording(ctx context.Context, id string, probe Probe, pl
 	if getenv == nil {
 		getenv = os.Getenv
 	}
-	rec := &recordingInput{feed: feed, getenv: getenv, sections: map[int]sectionAnchor{}}
+	rec := &recordingInput{feed: feed, getenv: getenv, sections: map[int]sectionAnchor{}, cuts: map[int]cutPoint{}}
 	return m.start(ctx, id, Source{Probe: probe}, plan, startSegment, rec, ended)
 }
 

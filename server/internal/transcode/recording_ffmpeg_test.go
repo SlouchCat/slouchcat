@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -546,8 +547,10 @@ func TestRecordingGrowing(t *testing.T) {
 // does not see it (a jump of the picture's time alone, or of the clock below the thresholds of
 // the reception; larger clock jumps begin a new generation, which the writer marks as a seam). The
 // disturbance stays local: ffmpeg does not abort, every segment is delivered, nothing hangs, and a
-// run that starts after the jump puts its segments at the index's time again. Segments of a run
-// across the jump may sit at a wrong time (documented as a known limit).
+// run that starts after the jump puts its segments at the index's time again. Since the cuts come
+// from the pictures (W-2), a run ends before the first boundary after the jump (its picture lies
+// more than sectionDrift beside the index), and the next run anchors there: only the segment that
+// holds the jump plays at a wrong time (documented as a known limit).
 func TestRecordingJumpWithoutSeam(t *testing.T) {
 	r := hlsRunner(t)
 	for _, jump := range []struct{ name, before, after string }{{"ahead", "1", "20"}, {"back", "20", "1"}} {
@@ -566,6 +569,7 @@ func TestRecordingJumpWithoutSeam(t *testing.T) {
 			after := startRec(t, m, rec, segs, target, true, 2)
 			_, seg := segmentsOf(t, after, 0, 2, 3)
 			checkTimes(t, jump.name+" "+string(target.Mode)+", run after the jump", init, seg, segs, 2)
+			checkTimes(t, jump.name+" "+string(target.Mode)+", run across the jump, after it", init, all[2:], segs, 2)
 			got := parseFragment(t, all[2], parseInit(t, init))[true].pts
 			t.Logf("jump %s, %s: segment 2 at %.3f s in the run across the jump, %.3f s in the index", jump.name, target.Mode, got,
 				(segs[2].At + timelineOffset).Seconds())
@@ -606,4 +610,142 @@ func TestRecordingRunsInPieces(t *testing.T) {
 			t.Errorf("%s: runs in pieces decode %d frames, want 500", target.Mode, n)
 		}
 	}
+}
+
+// shifted is segs with the time of every boundary k moved by dev[k] (the first and the last end stay):
+// an index whose times lie beside the pictures' timestamps, as one from the program clock does.
+func shifted(segs []RecordingSegment, dev []time.Duration) []RecordingSegment {
+	out := slices.Clone(segs)
+	for k := range out {
+		out[k].At = segs[k].At + dev[k]
+	}
+	for k := range out {
+		end := segs[k].At + segs[k].Duration
+		if k+1 < len(out) {
+			end = out[k+1].At
+		}
+		out[k].Duration = end - out[k].At
+	}
+	return out
+}
+
+// framesOf is the number of pictures each segment decodes to with init.
+func framesOf(t *testing.T, r Runner, init []byte, segs [][]byte) []int {
+	t.Helper()
+	var n []int
+	for _, s := range segs {
+		n = append(n, decodes(t, r, init, s))
+	}
+	return n
+}
+
+// checkCuts runs the form Wandlung of rec over the index idx twice, from segment 0 and from from,
+// copying and encoding: both runs give every segment the same pictures (same first picture time
+// and number), the pictures lie at their own time (truth: the index from the pictures'
+// timestamps), and the second run's segments join the first run's without a picture missing or
+// twice.
+func checkCuts(t *testing.T, r Runner, rec *testRecording, idx, truth []RecordingSegment, from int, frames int) {
+	t.Helper()
+	for _, target := range []Target{remuxTarget, {Mode: ModeTranscode, AudioStream: -1}} {
+		m := newFFmpegManager(t, r, BackendSoftware)
+		a := startRec(t, m, rec, idx, target, true, 0)
+		b := startRec(t, m, rec, idx, target, true, from)
+		initA, sa := segmentsOf(t, a, 0, 0, len(idx))
+		_, sb := segmentsOf(t, b, 0, from, len(idx))
+		name := string(target.Mode)
+		checkTimes(t, name+" from 0", initA, sa, truth, 0)
+		checkTimes(t, name+" from "+strconv.Itoa(from), initA, sb, truth, from)
+		fa, fb := framesOf(t, r, initA, sa), framesOf(t, r, initA, sb)
+		if !slices.Equal(fa[from:], fb) {
+			t.Errorf("%s: pictures per segment %v from 0, %v from %d", name, fa, fb, from)
+		}
+		if n := decodes(t, r, initA, append(slices.Clone(sa[:from]), sb...)...); n != frames {
+			t.Errorf("%s: the runs joined at segment %d decode %d pictures, want %d", name, from, n, frames)
+		}
+	}
+}
+
+// TestRecordingCutsFollowThePictures is W-2: the index's times lie beside the pictures' timestamps
+// (-800 ms to +800 ms at the boundaries). The index still chooses the entry points, but every cut
+// falls on the picture of its entry point, in every run.
+func TestRecordingCutsFollowThePictures(t *testing.T) {
+	r := hlsRunner(t)
+	rec := &testRecording{}
+	rec.appendTS(t, r, avTS(t, r, 30))
+	truth := rec.segments()
+	if len(truth) != 8 {
+		t.Fatalf("%d segments", len(truth))
+	}
+	ms := time.Millisecond
+	idx := shifted(truth, []time.Duration{0, -800 * ms, -300 * ms, -50 * ms, 50 * ms, 300 * ms, 800 * ms, 0})
+	checkCuts(t, r, rec, idx, truth, 3, 750)
+}
+
+// pcrIndex is the index of rec with the times the writer of a recording takes: the program clock
+// at each entry point's picture (truth chooses the entry points), and how far PTS - PCR varies.
+func pcrIndex(t *testing.T, rec *testRecording, truth []RecordingSegment) ([]RecordingSegment, time.Duration) {
+	t.Helper()
+	clock := map[int64]time.Duration{}
+	var first, lo, hi time.Duration
+	for k, e := range rec.entries {
+		var pcr uint64
+		found := false
+		for off := 0; off+188 <= int(e.off)+188*3 && off+188 <= len(rec.data); off += 188 {
+			p, err := ts.ParsePacket(rec.data[off : off+188])
+			if err == nil && p.HasPCR {
+				pcr, found = p.PCR, true
+			}
+		}
+		if !found {
+			t.Fatalf("no PCR before entry %d", k)
+		}
+		at := time.Duration(pcr) * time.Microsecond / 27
+		if k == 0 {
+			first = at
+		}
+		d := e.at - (at - first)
+		if k == 0 || d < lo {
+			lo = d
+		}
+		if k == 0 || d > hi {
+			hi = d
+		}
+		clock[e.off] = at - first
+	}
+	dev := make([]time.Duration, len(truth))
+	for k := 1; k < len(truth); k++ {
+		dev[k] = clock[truth[k].Offset] - truth[k].At
+	}
+	return shifted(truth, dev), hi - lo
+}
+
+// TestRecordingCutsOverAFixedMultiplex is W-2 with the index of a real recording: a multiplex at a
+// fixed rate delays the large keyframes, so PTS - PCR at the entry points varies; the index's times
+// come from the program clock at each entry point's picture.
+func TestRecordingCutsOverAFixedMultiplex(t *testing.T) {
+	r := hlsRunner(t)
+	rec := &testRecording{}
+	rec.appendTS(t, r, avTS(t, r, 30, "-b:v", "900k", "-maxrate", "3000k", "-bufsize", "6000k", "-muxrate", "1100k"))
+	truth := rec.segments()
+	idx, spread := pcrIndex(t, rec, truth)
+	var devs []string
+	for k := range idx {
+		devs = append(devs, (idx[k].At - truth[k].At).String())
+	}
+	// EXTINF comes from the index; a segment's pictures last from its cut to the next: they differ by
+	// the change of PTS - PCR between two entry points, which does not add up (the times stay the
+	// pictures' own).
+	var worst time.Duration
+	for k := range idx {
+		worst = max(worst, (idx[k].Duration - truth[k].Duration).Abs())
+	}
+	t.Logf("PTS - PCR at the entry points varies by %v; index - picture at the boundaries: %v; EXTINF - duration at most %v",
+		spread, devs, worst)
+	if spread < 100*time.Millisecond {
+		t.Fatalf("PTS - PCR varies by %v only", spread)
+	}
+	if worst > spread {
+		t.Errorf("EXTINF lies %v beside a segment's duration, more than PTS - PCR varies (%v)", worst, spread)
+	}
+	checkCuts(t, r, rec, idx, truth, 3, 750)
 }

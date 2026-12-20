@@ -33,10 +33,9 @@ const (
 	// for sound that begins late (assumption 5 of 19.3).
 	recordingProbeSize = "5000000"
 	recordingAnalyze   = "5000000"
-	// recordingCopyCut is the cut tolerance of a run that copies the picture: its boundaries are the
-	// index's times of entry points, which follow the stream clock, not the picture's timestamps, so
-	// a cut lands on the entry point's picture within this tolerance.
-	recordingCopyCut = 200 * time.Millisecond
+	// cutChunk is how much of a boundary's bytes a run reads at a time for the picture's timestamp
+	// (cutTime): the tables and the PES header lie at the entry point, so one read is the rule.
+	cutChunk = 64 << 10
 	// sectionDrift bounds how far the timestamps of an entry point may lie from the index's time,
 	// measured from the first entry point of its section, for the run to keep the section's anchor
 	// (all runs of a section then give a segment the same times). A larger difference is a jump of
@@ -92,11 +91,16 @@ func interlaced(fieldOrder string) bool {
 // entry point (the anchor): the sound of the target's track when the tables still name its PID,
 // else the first sound. A copied sound must still have the probed format, else it is encoded. An
 // interlaced picture is decoded on the CPU and deinterlaced (bwdif, as the live conversion) before
-// the backend's chain. encode reports whether the run encodes the picture: the limits and the
-// environment of the run follow it (K32-S-16).
-func recordingArgs(caps Capabilities, pr Probe, p Plan, start, stop int, a recordingAnchor, offset time.Duration) (args []string, encode bool, err error) {
+// the backend's chain. cuts are the boundaries start+1..stop-1 as the time of their entry point's
+// picture after the anchor's (runCuts): the segment muxer counts from the run's first picture, so
+// every cut meets the picture of its entry point in every run. encode reports whether the run
+// encodes the picture: the limits and the environment of the run follow it (K32-S-16).
+func recordingArgs(caps Capabilities, pr Probe, p Plan, start, stop int, a recordingAnchor, offset time.Duration, cuts []time.Duration) (args []string, encode bool, err error) {
 	if start < 0 || stop <= start || stop > len(p.Segments) {
 		return nil, false, fmt.Errorf("segments %d..%d out of range (0..%d)", start, stop-1, len(p.Segments)-1)
+	}
+	if len(cuts) != stop-start-1 {
+		return nil, false, fmt.Errorf("%d cuts for segments %d..%d", len(cuts), start, stop-1)
 	}
 	t := p.Target
 	v, hasVideo := videoStream(pr)
@@ -130,7 +134,6 @@ func recordingArgs(caps Capabilities, pr Probe, p Plan, start, stop int, a recor
 		return nil, false, errors.New("recording: the tables at the entry point name neither picture nor sound")
 	}
 	args = append(args, "-map_metadata", "-1", "-map_chapters", "-1", "-dn", "-sn", "-copyts")
-	at := p.Segments[start].Start
 	switch {
 	case hasVideo && t.VideoCopy:
 		args = append(args, "-c:v", "copy")
@@ -155,8 +158,8 @@ func recordingArgs(caps Capabilities, pr Probe, p Plan, start, stop int, a recor
 		// a millisecond early so that the rounding to microseconds never misses the frame.
 		base := time.Duration(a.pts) * time.Second / ptsHz
 		var kf []string
-		for _, s := range p.Segments[start+1 : stop] {
-			kf = append(kf, seconds6(base+s.Start-at-time.Millisecond))
+		for _, c := range cuts {
+			kf = append(kf, seconds6(base+c-time.Millisecond))
 		}
 		if len(kf) > 0 {
 			args = append(args, "-force_key_frames", strings.Join(kf, ","))
@@ -178,15 +181,19 @@ func recordingArgs(caps Capabilities, pr Probe, p Plan, start, stop int, a recor
 		}
 	}
 	args = append(args, "-output_ts_offset", seconds6(offset))
-	// The segment muxer measures -segment_times from the first packet of the run.
+	// The segment muxer measures -segment_times from the first picture of the run.
 	var times []string
-	for _, s := range p.Segments[start+1 : stop] {
-		times = append(times, seconds6(s.Start-at))
+	for _, c := range cuts {
+		times = append(times, seconds6(c))
 	}
-	times = append(times, seconds6(p.Duration-at+time.Hour)) // never reached: no default 2-s cuts
+	last := p.Duration - p.Segments[start].Start
+	if len(cuts) > 0 {
+		last = max(last, cuts[len(cuts)-1])
+	}
+	times = append(times, seconds6(last+time.Hour)) // never reached: no default 2-s cuts
 	delta := transcodeCutDelta
 	if !encode {
-		delta = recordingCopyCut
+		delta = remuxCutDelta
 	}
 	return append(args,
 		"-max_muxing_queue_size", "4096",
@@ -264,10 +271,16 @@ func (s *Session) startRecordingRunLocked(i int, dir string) (*run, error) {
 	section := p.Pieces[i].Section
 	first := slices.IndexFunc(p.Pieces, func(r RecordingPiece) bool { return r.Section == section })
 	sec, haveSec := s.rec.sections[section]
+	known := map[int]cutPoint{}
+	for k := i + 1; k < stop; k++ {
+		if c, ok := s.rec.cuts[k]; ok {
+			known[k] = c
+		}
+	}
 	ctx, cancel := context.WithCancel(s.m.ctx)
 	s.preparing = cancel
 	s.mu.Unlock()
-	in, err := s.prepareRun(ctx, p, i, stop, first, sec, haveSec)
+	in, err := s.prepareRun(ctx, p, i, stop, first, sec, haveSec, known)
 	s.mu.Lock()
 	s.preparing = nil
 	s.broadcastLocked() // requests that waited for the preparation look again
@@ -276,7 +289,7 @@ func (s *Session) startRecordingRunLocked(i int, dir string) (*run, error) {
 	}
 	if err == nil {
 		var r *run
-		if r, err = s.launchRunLocked(ctx, cancel, in, p, i, stop, dir); err == nil {
+		if r, err = s.launchRunLocked(ctx, cancel, in, p, i, dir); err == nil {
 			return r, nil
 		}
 	}
@@ -291,15 +304,25 @@ func (s *Session) startRecordingRunLocked(i int, dir string) (*run, error) {
 }
 
 // runInput is what a run of a recording reads before ffmpeg starts: the open reader of its bytes,
-// the bytes read ahead and the anchors.
+// the bytes read ahead, the anchors and the times of its boundaries.
 type runInput struct {
 	rc        io.ReadCloser
-	closeRC   func() // closes rc once
+	closeRC   func()    // closes rc once
+	rest      io.Reader // what follows head up to the end of segment stop-1
 	head      []byte
 	a         recordingAnchor
 	sec       sectionAnchor
 	haveSec   bool // sec is the section's anchor
 	sectionAt bool // sec was read now and is kept for the section
+	stop      int  // first segment the run does not write
+	cuts      []time.Duration
+	read      map[int]cutPoint // boundary times read now, kept for the session's later runs
+}
+
+// cutPoint is the picture at a boundary's entry point: its PID and its PTS on the 33-bit clock.
+type cutPoint struct {
+	pid uint16
+	pts int64
 }
 
 // close closes the reader; on a nil input it does nothing.
@@ -310,9 +333,10 @@ func (in *runInput) close() {
 }
 
 // prepareRun reads what a run from segment i needs before ffmpeg starts, without mu. Canceling ctx
-// closes the reader, so a store that hangs does not hold it.
-func (s *Session) prepareRun(ctx context.Context, p Plan, i, stop, first int, sec sectionAnchor, haveSec bool) (*runInput, error) {
-	in := &runInput{sec: sec, haveSec: haveSec}
+// closes the reader, so a store that hangs does not hold it. known are boundary times an earlier
+// run read.
+func (s *Session) prepareRun(ctx context.Context, p Plan, i, stop, first int, sec sectionAnchor, haveSec bool, known map[int]cutPoint) (*runInput, error) {
+	in := &runInput{sec: sec, haveSec: haveSec, read: map[int]cutPoint{}}
 	if !haveSec && first != i {
 		head, err := s.readAhead(ctx, p.Pieces[first].Offset, p.Pieces[first].End-p.Pieces[first].Offset)
 		if err == nil {
@@ -346,11 +370,100 @@ func (s *Session) prepareRun(ctx context.Context, p Plan, i, stop, first int, se
 	if !in.haveSec && first == i {
 		in.sec, in.haveSec, in.sectionAt = sectionAnchor{pts: in.a.pts, at: p.Segments[i].Start}, true, true
 	}
+	if err := s.runCuts(ctx, in, p, i, stop, known); err != nil {
+		return in, err
+	}
+	// The run reads up to the end of its last segment.
+	n := p.Pieces[in.stop-1].End - off
+	if int64(len(in.head)) >= n {
+		in.head, in.rest = in.head[:n], eofReader{}
+	} else {
+		in.rest = io.LimitReader(rc, n-int64(len(in.head)))
+	}
 	return in, nil
 }
 
+type eofReader struct{}
+
+func (eofReader) Read([]byte) (int, error) { return 0, io.EOF }
+
+// runCuts sets the boundaries of a run from segment i (W-2): the index chooses the entry points,
+// the time of each cut is the PTS of the picture at its entry point after the anchor's, read with
+// the anchor's reader (the index's times follow the program clock on arrival, and PTS - PCR
+// varies by some 100 ms, so a cut from the index's times may miss the picture). A recording
+// without a picture cuts at the index's times. The run ends before a boundary whose picture has no
+// readable PTS, whose time does not follow the one before, or whose time lies more than
+// sectionDrift from the index's (the stream's time jumped without a seam: the next run takes its
+// own anchor there).
+func (s *Session) runCuts(ctx context.Context, in *runInput, p Plan, i, stop int, known map[int]cutPoint) error {
+	in.stop = stop
+	at := p.Segments[i].Start
+	prev := time.Duration(0)
+	for k := i + 1; k < stop; k++ {
+		c := p.Segments[k].Start - at
+		if in.a.video != 0 {
+			cp, ok := known[k]
+			if !ok {
+				if cp, ok = s.cutTime(ctx, p.Pieces[k].Offset, p.Pieces[k].End-p.Pieces[k].Offset); ok {
+					in.read[k] = cp
+				} else if ctx.Err() != nil {
+					return ctx.Err()
+				}
+			}
+			if !ok || cp.pid != in.a.video {
+				in.stop = k
+				break
+			}
+			pic := time.Duration(wrapDelta(cp.pts, in.a.pts)) * time.Second / ptsHz
+			if (pic - c).Abs() > sectionDrift {
+				in.stop = k
+				break
+			}
+			c = pic
+		}
+		if c <= prev {
+			in.stop = k
+			break
+		}
+		in.cuts = append(in.cuts, c)
+		prev = c
+	}
+	return nil
+}
+
+// cutTime reads the picture at an entry point: the tables and the first PES of the picture, in
+// pieces of cutChunk up to anchorBytes. ok is false when they name no picture with a PTS.
+func (s *Session) cutTime(ctx context.Context, off, n int64) (cutPoint, bool) {
+	limit := min(n, anchorBytes)
+	rc, err := s.rec.feed(ctx, off, limit)
+	if err != nil {
+		return cutPoint{}, false
+	}
+	var once sync.Once
+	closeRC := func() { once.Do(func() { _ = rc.Close() }) }
+	defer closeRC()
+	defer context.AfterFunc(ctx, closeRC)()
+	var buf []byte
+	for int64(len(buf)) < limit {
+		next := make([]byte, min(cutChunk, limit-int64(len(buf))))
+		k, rerr := io.ReadFull(rc, next)
+		buf = append(buf, next[:k]...)
+		if a, err := scanAnchor(buf, 0); err == nil {
+			return cutPoint{pid: a.video, pts: a.pts}, true
+		}
+		if rerr != nil {
+			break
+		}
+	}
+	return cutPoint{}, false
+}
+
 // launchRunLocked starts ffmpeg for a prepared run and its feeder. mu is held.
-func (s *Session) launchRunLocked(ctx context.Context, cancel context.CancelFunc, in *runInput, p Plan, i, stop int, dir string) (*run, error) {
+func (s *Session) launchRunLocked(ctx context.Context, cancel context.CancelFunc, in *runInput, p Plan, i int, dir string) (*run, error) {
+	stop := in.stop
+	for k, c := range in.read {
+		s.rec.cuts[k] = c
+	}
 	section := p.Pieces[i].Section
 	sec, haveSec := s.rec.sections[section]
 	if !haveSec && in.sectionAt {
@@ -358,7 +471,7 @@ func (s *Session) launchRunLocked(ctx context.Context, cancel context.CancelFunc
 		s.rec.sections[section] = sec
 	}
 	offset := runOffset(in.a, p.Segments[i].Start, sec, haveSec)
-	args, encode, err := recordingArgs(s.m.caps, s.src.Probe, p, i, stop, in.a, offset)
+	args, encode, err := recordingArgs(s.m.caps, s.src.Probe, p, i, stop, in.a, offset, in.cuts)
 	if err != nil {
 		return nil, err
 	}
@@ -389,7 +502,7 @@ func (s *Session) launchRunLocked(ctx context.Context, cancel context.CancelFunc
 		if _, err := pw.Write(in.head); err != nil {
 			return
 		}
-		_, _ = io.Copy(pw, in.rc) // a broken pipe or a closed one ends the run's input
+		_, _ = io.Copy(pw, in.rest) // a broken pipe or a closed one ends the run's input
 	}()
 	s.log.Debug("ffmpeg started", "session", s.id, "segment", i, "stop", stop, "pid", cmd.Process.Pid)
 	return &run{start: i, next: i, stop: stop, dir: dir, cmd: cmd, cancel: cancel, exited: make(chan struct{}),

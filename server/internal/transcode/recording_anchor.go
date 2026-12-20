@@ -89,11 +89,17 @@ type pesStart struct {
 // readAnchor reads the anchor from data, the bytes of a run from its entry point on (at most
 // anchorBytes are looked at). It never changes data.
 func readAnchor(data []byte) (recordingAnchor, error) {
+	return scanAnchor(data, anchorAfter)
+}
+
+// scanAnchor is readAnchor that looks at most at PES after the picture's for an earlier
+// timestamp; with after 0 it stops at the picture's PES (the time of a boundary, cutTime).
+func scanAnchor(data []byte, after int) (recordingAnchor, error) {
 	data = data[:min(len(data), anchorBytes)]
 	c := ts.NewChecker()
 	var a recordingAnchor
 	starts := map[uint16]*pesStart{}
-	found, after := false, 0
+	found, seen := false, 0
 	var pts, earliest int64 // earliest: the smallest timestamp seen, relative to pts (<= 0)
 	for off := 0; off+ts.PacketSize <= len(data); off += ts.PacketSize {
 		pkt := data[off : off+ts.PacketSize]
@@ -137,12 +143,15 @@ func readAnchor(data []byte) (recordingAnchor, error) {
 			}
 			found, pts, a.video = true, hdr.pts, p.PID
 			earliest = min(0, wrapDelta(hdr.dts, pts))
+			if after == 0 {
+				break
+			}
 			continue
 		}
 		if hdr.hasPTS {
 			earliest = min(earliest, wrapDelta(hdr.pts, pts), wrapDelta(hdr.dts, pts))
 		}
-		if after++; after >= anchorAfter {
+		if seen++; seen >= after {
 			break
 		}
 	}
