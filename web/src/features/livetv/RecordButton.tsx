@@ -38,7 +38,9 @@ export function RecordingNote({ channel, now }: { channel: LiveChannel; now: num
   return (
     <span className={styles.recordingNote}>
       <Chip tone={recording ? 'danger' : 'warning'} icon={recording ? 'record' : 'clock'}>
-        {t(`liveTv.recordings.state.${shown.mark.state}`)}
+        <span className={styles.recordingNoteText}>
+          {t(`liveTv.recordings.state.${shown.mark.state}`)}
+        </span>
       </Chip>
     </span>
   );
@@ -79,7 +81,7 @@ export function RecordButton({
         variant="ghost"
         size="sm"
         iconOnly
-        icon="record"
+        icon="chevronRight"
         href={paths.tvRecordings(shown.mark.state === 'recording' ? 'running' : 'upcoming')}
         aria-label={label}
         title={label}

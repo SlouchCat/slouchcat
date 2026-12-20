@@ -18,9 +18,14 @@
 
 /* ---------- the list ---------- */
 
-/* With a recording folder (concept 32, 14.2): the list and the recordings area side by side on
-   wide screens, one below the other on narrow ones; the area comes after the list in the
-   document either way. */
+/* With a recording folder (concept 32, 14.2): the list and the recordings area side by side when
+   the content is wide enough for both (B-1: list 34rem, gap, area 20rem: a container query of the
+   content, not of the window, which counts the side bar and the page gutter), one below the other
+   otherwise; the area comes after the list in the document either way. */
+.columnsFrame {
+  container-type: inline-size;
+}
+
 .columns {
   display: grid;
   grid-template-areas:
@@ -32,12 +37,12 @@
   align-items: start;
 }
 
-@media (width >= 1100px) {
+@container (width >= 57rem) {
   .columns {
     grid-template:
       'list outcome' auto
       'list area' 1fr
-      / minmax(0, 1fr) minmax(20rem, 28rem);
+      / minmax(34rem, 1fr) minmax(20rem, 28rem);
   }
 }
 
@@ -62,7 +67,7 @@
   margin-block-start: var(--sc-space-10);
 }
 
-@media (width >= 1100px) {
+@container (width >= 57rem) {
   .areaSlot {
     margin-block-start: 0;
   }
@@ -151,26 +156,49 @@
   background-color: var(--sc-color-surface-2);
 }
 
-/* Room for the star and the button «Aufnehmen» after it (E-M4). */
+/* Room for the star and the button «Aufnehmen» after it (E-M4): two small buttons
+   (`size="sm"`, space-8 each) with the gap and the inset of `.star`, and a little air. */
 .rowWithAction {
-  padding-inline-end: calc(2 * var(--sc-size-control-height) + var(--sc-space-4));
+  padding-inline-end: calc(2 * var(--sc-space-8) + var(--sc-space-1) + 2 * var(--sc-space-2));
 }
 
-/* «Aufnahme läuft» in a line: words and a dot, not colour alone (14.2). */
+/* The name and «Aufnahme läuft» after it (A4.3): the name gives way with an ellipsis. */
+.rowNameLine {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+  min-width: 0;
+}
+
+/* «Aufnahme läuft» in a line: words and a dot, not colour alone (14.2). In a very narrow line
+   the words give way with an ellipsis rather than run under the star. */
 .recordingNote {
   flex: none;
+  max-inline-size: 100%;
+}
+
+.recordingNote > * {
+  max-inline-size: 100%;
+  overflow: hidden;
+}
+
+.recordingNoteText {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* A narrow list: the note goes under the name, so the name keeps its room. */
 @container (width < 34rem) {
-  .rowWithAction {
+  .rowNameLine {
     flex-wrap: wrap;
     row-gap: var(--sc-space-1);
   }
+}
 
-  .rowWithAction .recordingNote {
-    flex-basis: 100%;
-    padding-inline-start: calc(3ch + var(--sc-space-4));
+/* A very narrow list: the logo makes way for the text, as in the guide. */
+@container (width < 24rem) {
+  .rowWithAction .logo {
+    display: none;
   }
 }
 
@@ -193,6 +221,11 @@
   font-weight: var(--sc-font-weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Beside a holder's words the name only takes its own width (A4.3). */
+.rowNameLine .rowName {
+  flex: 0 1 auto;
 }
 
 .rowNote {

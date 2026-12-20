@@ -97,10 +97,13 @@ function AreaBlock({ id, title, badge, view, focusKey, state, shape, children }:
   return (
     <section className={styles.block} aria-labelledby={id} aria-busy={state.pending || undefined}>
       <div className={styles.blockHead}>
-        <h3 id={id} className={styles.blockTitle}>
-          {title}
+        {/* The count stands beside the heading, not in it: the heading is the block's name. */}
+        <div className={styles.blockTitleLine}>
+          <h3 id={id} className={styles.blockTitle}>
+            {title}
+          </h3>
           {badge}
-        </h3>
+        </div>
         <SpatialButtonLink
           focusKey={focusKey}
           variant="ghost"
@@ -121,12 +124,15 @@ function StorageBlock({ storage }: { storage: LiveRecordingStorage }) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   if (storage.state !== 'ok') {
+    // A line with its mark in the box, as «Kontingent erreicht», not a box in the box (H-2).
     return (
       <div className={styles.storage}>
         <p className={styles.storageLabel}>{t('liveTv.recordings.storage.title')}</p>
-        <Notice tone="warning" title={t('liveTv.recordings.storage.unavailable.title')}>
-          {t('liveTv.recordings.storage.unavailable.body')}
-        </Notice>
+        <p className={styles.storageDanger}>
+          <Icon name="warning" size="sm" />
+          {t('liveTv.recordings.storage.unavailable.title')}
+        </p>
+        <p className={styles.storageBody}>{t('liveTv.recordings.storage.unavailable.body')}</p>
       </div>
     );
   }
@@ -145,6 +151,7 @@ function StorageBlock({ storage }: { storage: LiveRecordingStorage }) {
         label={t('liveTv.recordings.storage.title')}
         valueText={t('liveTv.recordings.storage.valueText', { used, quota })}
         total={storage.quotaBytes}
+        legend={false}
         parts={[
           {
             key: 'used',
@@ -289,7 +296,11 @@ function UpcomingRow({
         <span className={styles.rowTime}>{clockTime(Date.parse(at), locale)}</span>
       </span>
       <span className={styles.rowLogo}>
-        {channel ? <ChannelLogo channel={channel} reserve /> : <Icon name="tv" size="sm" />}
+        {channel ? (
+          <ChannelLogo channel={channel} fallback={<Icon name="tv" size="sm" />} />
+        ) : (
+          <Icon name="tv" size="sm" />
+        )}
       </span>
       <span className={styles.rowText}>
         <span className={styles.rowTitle}>{recordingTitle(recording)}</span>
@@ -322,7 +333,11 @@ function RuleRow({ rule, now, logos }: { rule: LiveRecordingRule; now: number; l
   return (
     <li className={styles.row}>
       <span className={styles.rowLogo}>
-        {channel ? <ChannelLogo channel={channel} reserve /> : <Icon name="tv" size="sm" />}
+        {channel ? (
+          <ChannelLogo channel={channel} fallback={<Icon name="tv" size="sm" />} />
+        ) : (
+          <Icon name="tv" size="sm" />
+        )}
       </span>
       <span className={styles.rowText}>
         <span className={styles.rowTitle}>{rule.title}</span>
@@ -488,7 +503,10 @@ export function RecordingsArea({
         shape="cards"
       >
         {recentItems.length === 0 ? (
-          <p className={styles.empty}>{t('liveTv.recordings.area.recentEmpty')}</p>
+          <div className={styles.emptyWithHelp}>
+            <p className={styles.empty}>{t('liveTv.recordings.area.recentEmpty')}</p>
+            <p className={styles.emptyHelp}>{t('liveTv.recordings.empty.library.body')}</p>
+          </div>
         ) : (
           <div className={styles.recentGrid}>
             {recentItems.map((recording) => (
@@ -503,6 +521,39 @@ export function RecordingsArea({
           </div>
         )}
       </AreaBlock>
+    </aside>
+  );
+}
+
+/**
+ * The area while it is unknown whether the account has a recording folder (the storage could not
+ * be read, W-2): its heading and the error with «Erneut versuchen», nothing else; the lines have
+ * no button «Aufnehmen» meanwhile.
+ */
+export function RecordingsAreaFailed({ onRetry }: { onRetry: () => void }) {
+  const { t } = useTranslation();
+  const title = t('liveTv.recordings.title');
+  return (
+    <aside
+      id={RECORDINGS_AREA_ID}
+      tabIndex={-1}
+      className={styles.area}
+      aria-labelledby={`${RECORDINGS_AREA_ID}-title`}
+    >
+      <div className={styles.areaHead}>
+        <h2 id={`${RECORDINGS_AREA_ID}-title`} className={styles.areaTitle}>
+          {title}
+        </h2>
+      </div>
+      <Notice
+        tone="danger"
+        title={t('liveTv.recordings.area.failed', { section: title })}
+        actions={
+          <SpatialButton icon="refresh" onPress={onRetry}>
+            {t('common.retry')}
+          </SpatialButton>
+        }
+      />
     </aside>
   );
 }

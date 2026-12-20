@@ -243,6 +243,9 @@ test('the recordings of «Fernsehen» by keyboard: the button after the star, th
     // Back: Enter opens «Aufnahmen», Backspace there returns to «Fernsehen» with its area.
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL((url) => url.pathname === '/tv/recordings');
+    // The page is loaded on demand: its back keys listen once it stands.
+    await expect(page.getByRole('heading', { level: 1, name: 'Aufnahmen' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Bereiche der Aufnahmen' })).toBeVisible();
     await resetFocus(page);
     await page.keyboard.press('Backspace');
     await expect(page).toHaveURL((url) => url.pathname === '/tv');

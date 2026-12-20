@@ -102,10 +102,18 @@ function ChannelRow({
         <span className={styles.number}>{channel.number}</span>
         <ChannelLogo channel={channel} reserve={reserveLogo} />
         <span className={styles.rowMain}>
-          <span className={styles.rowName}>{channel.name}</span>
+          {note === undefined ? (
+            <span className={styles.rowName}>{channel.name}</span>
+          ) : (
+            // The holder's words stand right after the name (concept 32, A4.3), under it when
+            // the list is narrow.
+            <span className={styles.rowNameLine}>
+              <span className={styles.rowName}>{channel.name}</span>
+              {note}
+            </span>
+          )}
           <NowNextLines channel={channel} now={now} />
         </span>
-        {note}
         {channel.unplayable && (
           <span className={styles.rowNote}>{t('liveTv.notPlayableHere')}</span>
         )}

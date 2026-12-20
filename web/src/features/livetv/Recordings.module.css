@@ -8,6 +8,7 @@
   flex-direction: column;
   gap: var(--sc-space-6);
   min-width: 0;
+  container-type: inline-size;
 }
 
 /* The skip link lands here; the ring of a jump is not the ring of a control. */
@@ -36,11 +37,15 @@
   gap: var(--sc-space-3);
 }
 
-.blockTitle {
-  display: inline-flex;
+.blockTitleLine {
+  display: flex;
   flex-wrap: wrap;
   gap: var(--sc-space-2);
   align-items: center;
+}
+
+.blockTitle {
+  margin: 0;
   font-size: var(--sc-font-size-lg);
   font-weight: var(--sc-font-weight-semibold);
   line-height: var(--sc-font-line-height-snug);
@@ -64,6 +69,18 @@
 .empty {
   margin: 0;
   color: var(--sc-color-text-secondary);
+}
+
+.emptyWithHelp {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+}
+
+.emptyHelp {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
 }
 
 /* ---------- storage ---------- */
@@ -115,6 +132,12 @@
 
 .storageDanger {
   color: var(--sc-color-state-danger);
+}
+
+.storageBody {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
 }
 
 /* ---------- running ---------- */
@@ -284,12 +307,30 @@
   flex: none;
 }
 
+/* A very narrow area (large text on a tablet): the text of a row gets the whole width under its
+   time, the mark makes way. */
+@container (width < 16rem) {
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .rowLogo {
+    display: none;
+  }
+
+  .rowText {
+    flex-basis: 100%;
+  }
+}
+
 /* ---------- the card of a recording (N-3) ---------- */
 
+/* Always three columns (A5.3); under the list on a wide screen no wider than three posters. */
 .recentGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--sc-size-poster-sm), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--sc-space-3);
+  max-inline-size: calc(3 * var(--sc-size-poster-md) + 2 * var(--sc-space-3));
 }
 
 .card {
@@ -324,6 +365,16 @@
   gap: var(--sc-space-1);
 }
 
+.cardLabels > * {
+  max-inline-size: 100%;
+  overflow: hidden;
+}
+
+.cardLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .cardProgress {
   position: absolute;
   inset-block-end: 0;
@@ -347,19 +398,56 @@
   font-size: var(--sc-font-size-xs);
 }
 
-/* The stand-in without a poster (E-M8), on the gradient of PosterFallback. */
-.standIn {
+/* The stand-in without a poster (E-M8), on the gradient of PosterFallback: the state words in
+   its flow at the top, its own words at the bottom; on a small card they give way from the
+   bottom, never under the state words. */
+.cardImageStandIn {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  width: 100%;
-  height: 100%;
-  padding: var(--sc-space-3);
+  container-type: inline-size;
   background-image: linear-gradient(
     160deg,
     var(--sc-color-surface-3) 0%,
     var(--sc-color-surface-1) 75%
   );
+}
+
+.cardImageStandIn .cardLabels {
+  position: static;
+  padding: var(--sc-space-2) var(--sc-space-2) 0;
+}
+
+.standIn {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  overflow: hidden;
+  padding: var(--sc-space-2) var(--sc-space-3) var(--sc-space-3);
+}
+
+/* A small card (three in a row on a phone): without the line above the title. */
+@container (width < 9rem) {
+  .standInOverline {
+    display: none;
+  }
+
+  /* The title keeps its two lines; the date gives way first. */
+  .standInTitle {
+    flex: none;
+    font-size: var(--sc-font-size-sm);
+    -webkit-line-clamp: 2;
+  }
+
+  .standInMeta {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .standIn {
+    padding-inline: var(--sc-space-2);
+  }
 }
 
 .standInLogo {
@@ -390,6 +478,8 @@
   flex-direction: column;
   gap: var(--sc-space-1);
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .standInOverline {
@@ -404,6 +494,7 @@
 .standInTitle {
   display: -webkit-box;
   overflow: hidden;
+  overflow-wrap: anywhere;
   font-size: var(--sc-font-size-md);
   font-weight: var(--sc-font-weight-bold);
   line-height: var(--sc-font-line-height-tight);
@@ -443,6 +534,13 @@
   flex-direction: column;
   gap: var(--sc-space-1);
   min-width: 0;
+}
+
+/* The programme in the head: quieter than the choice below it (H-8). */
+.dialogProgramme {
+  margin: 0;
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-font-weight-semibold);
 }
 
 .dialogActions {

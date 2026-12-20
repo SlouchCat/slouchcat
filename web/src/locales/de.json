@@ -10193,7 +10193,7 @@
         "free": "{{free}} frei",
         "allProfiles": "Alle Profile",
         "near": "Speicher fast voll",
-        "reached": "Kontingent erreicht: Neue Aufnahmen warten, bis Platz frei ist.",
+        "reached": "Kontingent erreicht: Neue Aufnahmen beginnen erst wieder, wenn Platz frei ist.",
         "unavailable": {
           "title": "Aufnahmeordner nicht verfügbar",
           "body": "Geplante Aufnahmen bleiben bestehen und warten, bis der Ordner wieder erreichbar ist. Vorhandene Aufnahmen lassen sich abspielen, soweit sie lesbar sind."
@@ -10281,9 +10281,11 @@
         "minutes_one": "{{count, number}} Min.",
         "minutes_other": "{{count, number}} Min.",
         "quality": "Originalqualität · gemeinsames Kontingent des Kontos",
-        "quotaReached": "Kontingent erreicht: Solange es erreicht ist, kann im Moment nicht aufgenommen werden.",
+        "quotaReached": "Im Moment kann keine Aufnahme beginnen. Lösche eine Aufnahme, um Platz zu schaffen.",
         "submit": "Aufnehmen",
-        "submitting": "Wird bestellt …"
+        "submitting": "Wird bestellt …",
+        "quotaReachedTitle": "Kontingent erreicht",
+        "durationHelp": "Ohne Programmdaten endet die Aufnahme nach der gewählten Dauer."
       },
       "done": {
         "started": "«{{title}}» wird aufgenommen.",

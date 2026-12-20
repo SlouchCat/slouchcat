@@ -10193,7 +10193,7 @@
         "free": "{{free}} free",
         "allProfiles": "All profiles",
         "near": "Storage almost full",
-        "reached": "Quota reached: new recordings wait until space is free.",
+        "reached": "Quota reached: new recordings start again only once there is space.",
         "unavailable": {
           "title": "Recording folder unavailable",
           "body": "Scheduled recordings stay and wait until the folder can be reached again. Existing recordings can be played as far as they can be read."
@@ -10281,9 +10281,11 @@
         "minutes_one": "{{count, number}} min",
         "minutes_other": "{{count, number}} min",
         "quality": "Original quality · shared quota of the account",
-        "quotaReached": "Quota reached: as long as it is reached, nothing can be recorded right now.",
+        "quotaReached": "No recording can start right now. Delete a recording to make room.",
         "submit": "Record",
-        "submitting": "Ordering …"
+        "submitting": "Ordering …",
+        "quotaReachedTitle": "Quota reached",
+        "durationHelp": "Without programme data the recording ends after the length you choose."
       },
       "done": {
         "started": "“{{title}}” is being recorded.",

@@ -8,7 +8,8 @@ import { addListFile, removeSources } from './livetv';
 // lands on the way back «Fernsehen», ↓ reaches «Programmführer» and the four tabs with their
 // numbers, → moves between the tabs, Enter picks one (the address follows), ↑ returns through the
 // head, Enter on «Fernsehen» leads to the channel list, the browser's Back returns to the part
-// chosen. Visible focus, no focus trap.
+// chosen. On a phone the tabs scroll in one row and → keeps the focused one in view. Visible
+// focus, no focus trap.
 
 const SOURCE = 'E2E Aufnahmen';
 
@@ -77,6 +78,25 @@ test('the recordings page by keyboard @keyboard', async ({ page, owner }) => {
     await page.keyboard.press('ArrowLeft');
     await expectFocusOn(page, planned);
     await expectNoFocusTrap(page);
+
+    // On a phone the tabs stay in one row and scroll (as `Tabs`): → brings the focused tab into
+    // view, the page itself does not scroll sideways.
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto('/tv/recordings');
+    await expect(finished).toHaveAttribute('aria-pressed', 'true');
+    const boxes = await Promise.all([finished, rules].map((tab) => tab.boundingBox()));
+    expect(boxes[0]?.y).toBe(boxes[1]?.y);
+    await finished.focus();
+    for (const tab of [running, planned, rules]) {
+      await page.keyboard.press('ArrowRight');
+      await expectFocusOn(page, tab);
+      await expect(tab).toBeInViewport({ ratio: 1 });
+    }
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
   } finally {
     await removeSources(owner);
   }

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { formatDate, formatRuntime } from '@/lib/format';
-import { Chip, Icon, ProgressBar } from '@/ui';
+import { Chip, Icon, ProgressBar, VisuallyHidden } from '@/ui';
 import { ChannelLogo } from './NowNext';
 import { liveRecordingImageUrl, type LiveChannel, type LiveRecording } from './queries';
 import { minutesBetween, recordingHints, recordingReason, recordingTitle } from './recordingText';
@@ -32,15 +32,20 @@ function StandIn({ recording, channel }: RecordingCardProps) {
   const locale = intlLocale(i18n.language);
   const title = recordingTitle(recording);
   const overline = recording.programme?.subtitle ?? recording.channelName;
-  const logo = channel ? <ChannelLogo channel={channel} className={styles.standInLogo} /> : null;
+  const mark = (
+    <span className={styles.standInMark}>
+      <Icon name="tv" size="sm" />
+      <span className={styles.standInChannel}>{recording.channelName}</span>
+    </span>
+  );
   return (
     <span className={styles.standIn} aria-hidden="true">
       <span className={styles.standInText}>
-        {logo ?? (
-          <span className={styles.standInMark}>
-            <Icon name="tv" size="sm" />
-            <span className={styles.standInChannel}>{recording.channelName}</span>
-          </span>
+        {/* The logo, else the neutral mark with the channel's name (E-M8). */}
+        {channel ? (
+          <ChannelLogo channel={channel} className={styles.standInLogo} fallback={mark} />
+        ) : (
+          mark
         )}
         <span className={styles.standInOverline}>{overline}</span>
         <span className={styles.standInTitle}>{title}</span>
@@ -60,6 +65,7 @@ export function RecordingCard({ recording, channel }: RecordingCardProps) {
   const locale = intlLocale(i18n.language);
   const poster = liveRecordingImageUrl(recording, 'poster', 'w400');
   const [failed, setFailed] = useState<string | null>(null);
+  const standIn = !poster || failed === poster;
   const title = recordingTitle(recording);
   const tone =
     recording.state in STATE_TONE
@@ -73,35 +79,53 @@ export function RecordingCard({ recording, channel }: RecordingCardProps) {
   );
   return (
     <article className={styles.card} aria-label={title}>
-      <span className={styles.cardImage}>
-        {poster && failed !== poster ? (
+      <span
+        className={standIn ? `${styles.cardImage} ${styles.cardImageStandIn}` : styles.cardImage}
+      >
+        {/* The state words: over the poster, above the stand-in's words in its flow. */}
+        <span className={styles.cardLabels}>
+          {/* On a narrow card the words give way with an ellipsis, never past its edge. */}
+          <Chip tone={tone}>
+            <span className={styles.cardLabel}>
+              {t(`liveTv.recordings.state.${recording.state}`)}
+            </span>
+          </Chip>
+          {recording.episodes !== undefined && recording.episodes > 1 && (
+            <Chip tone="outline">
+              <span className={styles.cardLabel}>
+                {t('liveTv.recordings.episodes', { count: recording.episodes })}
+              </span>
+            </Chip>
+          )}
+        </span>
+        {!standIn ? (
           <img
             className={styles.poster}
             src={poster}
             alt=""
             loading="lazy"
             decoding="async"
-            onError={() => setFailed(poster)}
+            onError={() => setFailed(poster ?? null)}
           />
         ) : (
           <StandIn recording={recording} channel={channel} />
         )}
-        <span className={styles.cardLabels}>
-          <Chip tone={tone}>{t(`liveTv.recordings.state.${recording.state}`)}</Chip>
-          {recording.episodes !== undefined && recording.episodes > 1 && (
-            <Chip tone="outline">
-              {t('liveTv.recordings.episodes', { count: recording.episodes })}
-            </Chip>
-          )}
-        </span>
         {progress && progress.percent > 0 && (
           <span className={styles.cardProgress}>
             <ProgressBar value={progress.percent} label={t('liveTv.progress', { title })} />
           </span>
         )}
       </span>
-      <span className={styles.cardTitle}>{title}</span>
-      <span className={styles.cardMeta}>{sub}</span>
+      {/* The stand-in names title and date already: below it only reasons and hints (H-4). */}
+      {standIn ? (
+        // The stand-in is a picture (aria-hidden): its channel and date are read from here.
+        <VisuallyHidden>{sub}</VisuallyHidden>
+      ) : (
+        <>
+          <span className={styles.cardTitle}>{title}</span>
+          <span className={styles.cardMeta}>{sub}</span>
+        </>
+      )}
       {reason && <span className={styles.cardReason}>{reason}</span>}
       {hints.map((hint) => (
         <span key={hint} className={styles.cardReason}>

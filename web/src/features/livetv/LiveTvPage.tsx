@@ -32,7 +32,12 @@ import {
 } from './queries';
 import type { RecordOutcome } from './RecordDialog';
 import { RecordButton, RecordingNote, type StopTarget } from './RecordButton';
-import { RECORDINGS_AREA_ID, RecordingsArea, RUNNING_ALL_KEY } from './RecordingsArea';
+import {
+  RECORDINGS_AREA_ID,
+  RecordingsArea,
+  RecordingsAreaFailed,
+  RUNNING_ALL_KEY,
+} from './RecordingsArea';
 import { recordingTitle } from './recordingText';
 import { useNowNextRefresh, useProgrammeClock } from './useProgrammeClock';
 import styles from './LiveTv.module.css';
@@ -85,6 +90,12 @@ export function LiveTvPage() {
   // Without the TV right the server answers 404: not asked at all then.
   const storage = useQuery({ ...liveRecordingStorageQuery, enabled: session.liveTv === true });
   const recordings = storage.data !== undefined && storage.data.state !== 'unset';
+  // Unknown whether there is a folder (the storage failed): the area says so in its place, the
+  // lines get no button (W-2). A folder `unset` keeps the page as it was, and so does 404 (no TV
+  // right, or a server without recordings): there is no folder to speak of.
+  const storageFailed =
+    storage.isError && storage.data === undefined && !isApiError(storage.error, 404);
+  const side = recordings || storageFailed;
   const [recordFor, setRecordFor] = useState<LiveChannel | null>(null);
   const [stopFor, setStopFor] = useState<(StopTarget & { fromArea: boolean }) | null>(null);
   const [outcome, setOutcome] = useState<RecordOutcome | null>(null);
@@ -266,37 +277,44 @@ export function LiveTvPage() {
         {recordings && (
           <SkipLink href={`#${RECORDINGS_AREA_ID}`}>{t('liveTv.recordings.area.skip')}</SkipLink>
         )}
-        <div className={recordings ? styles.columns : styles.contents}>
-          <div className={recordings ? styles.listColumn : styles.contents}>
-            {states}
-            {channelList}
-          </div>
-          {/* The result of an order or a stop: a live region that is always there (announced
+        <div className={side ? styles.columnsFrame : styles.contents}>
+          <div className={side ? styles.columns : styles.contents}>
+            <div className={side ? styles.listColumn : styles.contents}>
+              {states}
+              {channelList}
+            </div>
+            {/* The result of an order or a stop: a live region that is always there (announced
               also the first time), beside the list above the area on wide screens. */}
-          {recordings && (
-            <div className={styles.outcome} aria-live="polite">
-              {outcome && <Notice tone={outcome.tone} title={outcome.text} live={false} />}
-            </div>
-          )}
-          {recordings && storage.data && (
-            <div className={styles.areaSlot}>
-              <RecordingsArea
-                storage={storage.data}
-                channels={channels}
-                now={clock}
-                stopping={stopping}
-                onStop={(recording) => {
-                  setOutcome(null);
-                  setStopFor({
-                    id: recording.id,
-                    title: recordingTitle(recording),
-                    running: recording.state === 'recording',
-                    fromArea: true,
-                  });
-                }}
-              />
-            </div>
-          )}
+            {recordings && (
+              <div className={styles.outcome} aria-live="polite">
+                {outcome && <Notice tone={outcome.tone} title={outcome.text} live={false} />}
+              </div>
+            )}
+            {storageFailed && (
+              <div className={styles.areaSlot}>
+                <RecordingsAreaFailed onRetry={() => void storage.refetch()} />
+              </div>
+            )}
+            {recordings && storage.data && (
+              <div className={styles.areaSlot}>
+                <RecordingsArea
+                  storage={storage.data}
+                  channels={channels}
+                  now={clock}
+                  stopping={stopping}
+                  onStop={(recording) => {
+                    setOutcome(null);
+                    setStopFor({
+                      id: recording.id,
+                      title: recordingTitle(recording),
+                      running: recording.state === 'recording',
+                      fromArea: true,
+                    });
+                  }}
+                />
+              </div>
+            )}
+          </div>
         </div>
       </main>
       {recordFor && (

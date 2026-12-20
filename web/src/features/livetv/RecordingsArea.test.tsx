@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { focusManager } from '@tanstack/react-query';
@@ -30,16 +30,34 @@ describe('the recordings of «Fernsehen»', () => {
     expect(screen.getAllByRole('button', { name: /Favorit/ })).toHaveLength(2);
   });
 
-  it('shows nothing of the recordings while the storage cannot be read', async () => {
-    recordingsApi({ channels, storage: () => problem(500, 'internal') });
+  // W-2 of the design review: a storage that cannot be read says so where the area stands, with
+  // «Erneut versuchen»; no button «Aufnehmen» while it is unknown whether there is a folder.
+  it('says where the area stands that the storage could not be read, and reads it again', async () => {
+    let failing = true;
+    recordingsApi({
+      channels,
+      storage: () => (failing ? problem(500, 'internal') : json(storageOf())),
+    });
     renderApp('/tv');
-    await screen.findAllByRole('link', { name: /^1Eins/ });
-    await waitFor(() => expect(screen.queryByRole('button', { name: /aufnehmen/ })).toBeNull());
-    expect(screen.queryByRole('complementary')).toBeNull();
+    const aside = await area();
+    expect(await within(aside).findByText('«Aufnahmen» liess sich nicht laden.')).toBeVisible();
+    expect(within(aside).queryByRole('heading', { level: 3 })).toBeNull();
+    expect(screen.queryByRole('button', { name: /aufnehmen/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Zu den Aufnahmen' })).toBeNull();
+    failing = false;
+    await userEvent.click(within(aside).getByRole('button', { name: 'Erneut versuchen' }));
+    expect(await screen.findByRole('button', { name: 'Eins aufnehmen' })).toBeVisible();
+    expect(await within(await area()).findByRole('meter')).toBeVisible();
   });
 
-  // W-1: the list stays the same element when the storage answers after the channels, and when the
-  // folder comes or goes: the focus on a line is not lost.
+  it('stays as it was when the server answers 404 for the storage', async () => {
+    recordingsApi({ channels, storage: () => problem(404, 'not_found') });
+    renderApp('/tv');
+    await screen.findAllByRole('link', { name: /^1Eins/ });
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
+    expect(screen.queryByRole('button', { name: /aufnehmen/ })).toBeNull();
+  });
+
   it('keeps the focused line when the storage answers after the channels', async () => {
     let answer: (response: Response) => void = () => undefined;
     const late = new Promise<Response>((resolve) => {
@@ -181,7 +199,8 @@ describe('the recordings of «Fernsehen»', () => {
       within(aside)
         .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent),
-    ).toEqual(['Läuft gerade2 aktiv', 'Geplant', 'Serienaufnahmen3', 'Zuletzt aufgenommen']);
+    ).toEqual(['Läuft gerade', 'Geplant', 'Serienaufnahmen', 'Zuletzt aufgenommen']);
+    expect(within(aside).getByText('2 aktiv')).toBeVisible();
     expect(within(aside).getByRole('link', { name: 'Alle anzeigen: Geplant' })).toHaveAttribute(
       'href',
       '/tv/recordings?view=upcoming',
@@ -214,7 +233,7 @@ describe('the recordings of «Fernsehen»', () => {
     expect(within(rows[1]!).getByText('Spätfilm')).toBeVisible();
 
     // Series: two rules at most, with their state word.
-    const series = within(aside).getByRole('region', { name: 'Serienaufnahmen3' });
+    const series = within(aside).getByRole('region', { name: 'Serienaufnahmen' });
     const ruleRows = within(series).getAllByRole('listitem');
     expect(ruleRows).toHaveLength(2);
     expect(within(ruleRows[0]!).getByText('Aktiv')).toBeVisible();
@@ -292,7 +311,7 @@ describe('the recordings of «Fernsehen»', () => {
     const second = renderApp('/tv');
     expect(
       await within(await area()).findByText(
-        'Kontingent erreicht: Neue Aufnahmen warten, bis Platz frei ist.',
+        'Kontingent erreicht: Neue Aufnahmen beginnen erst wieder, wenn Platz frei ist.',
       ),
     ).toBeVisible();
     second.unmount();
@@ -578,5 +597,63 @@ describe('the recordings of «Fernsehen»', () => {
       focusManager.setFocused(undefined);
       vi.useRealTimers();
     }
+  });
+
+  // W-5 of the design review (E-M8): without a logo, or when it fails to load, a neutral mark;
+  // never an empty place. H-4: below a stand-in only reasons and hints. H-5: no legend.
+  it('shows a neutral mark where a channel has no logo, and the stand-in only once', async () => {
+    const withLogo = [channel(1, 'Eins', { logoVersion: 'v1' }), channel(2, 'Zwei')];
+    recordingsApi({
+      channels: withLogo,
+      views: {
+        upcoming: () =>
+          json(
+            page([
+              recording('p2', {
+                state: 'planned',
+                channelId: 2,
+                channelName: 'Zwei',
+                programme: { title: 'Spätfilm', start: at(60), end: at(90) },
+                start: at(60),
+                windowStart: at(55),
+              }),
+            ]),
+          ),
+        library: () =>
+          json(
+            page([
+              recording('l2', {
+                channelId: 2,
+                channelName: 'Zwei',
+                programme: { title: 'Krimi', start: at(-300), end: at(-210) },
+              }),
+            ]),
+          ),
+      },
+      rules: () => json({ items: [rule('s1', 'Bergdoktor', { channelId: 1 })] }),
+    });
+    renderApp('/tv');
+    const aside = await area();
+    const planned = within(aside).getByRole('region', { name: 'Geplant' });
+    const row = (await within(planned).findAllByRole('listitem'))[0]!;
+    expect(row.querySelector('img')).toBeNull();
+    expect(row.querySelector('svg')).not.toBeNull();
+
+    // The rule's channel has a logo; when it fails to load, the mark takes its place.
+    const series = within(aside).getByRole('region', { name: 'Serienaufnahmen' });
+    const ruleRow = (await within(series).findAllByRole('listitem'))[0]!;
+    const logo = ruleRow.querySelector('img');
+    expect(logo).not.toBeNull();
+    fireEvent.error(logo!);
+    await waitFor(() => expect(ruleRow.querySelector('img')).toBeNull());
+    expect(ruleRow.querySelector('svg')).not.toBeNull();
+
+    // The stand-in: the mark with the channel's name; title and date not again below it.
+    const card = await within(aside).findByRole('article', { name: 'Krimi' });
+    expect(within(card).getAllByText('Zwei').length).toBeGreaterThan(0);
+    expect(within(card).getAllByText('Krimi')).toHaveLength(1);
+
+    // H-5: the figure stands beside the bar; no legend repeats it.
+    expect(within(aside).queryByText(/^Belegt:/)).toBeNull();
   });
 });

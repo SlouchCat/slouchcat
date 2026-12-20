@@ -180,7 +180,7 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
         <div className={styles.dialogHead}>
           <ChannelLogo channel={channel} className={styles.dialogLogo} />
           <div className={styles.dialogText}>
-            <Text>{programme?.title ?? channel.name}</Text>
+            <p className={styles.dialogProgramme}>{programme?.title ?? channel.name}</p>
             <Text tone="secondary" variant="caption">
               {[
                 channel.name,
@@ -191,7 +191,11 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
             </Text>
           </div>
         </div>
-        {reached && <Notice tone="warning" title={t('liveTv.recordings.dialog.quotaReached')} />}
+        {reached && (
+          <Notice tone="warning" title={t('liveTv.recordings.dialog.quotaReachedTitle')}>
+            {t('liveTv.recordings.dialog.quotaReached')}
+          </Notice>
+        )}
         {failure && <Notice tone="danger">{failure}</Notice>}
         {programme ? (
           <Choices
@@ -218,6 +222,8 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
         ) : (
           <RadioGroup
             label={t('liveTv.recordings.dialog.duration')}
+            description={t('liveTv.recordings.dialog.durationHelp')}
+            orientation="vertical"
             name="minutes"
             value={String(minutes)}
             onChange={(value) => {

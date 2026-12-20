@@ -68,6 +68,9 @@ describe('the dialog «Sendung aufnehmen»', () => {
         .map((radio) => radio.closest('label')?.textContent),
     ).toEqual(['30 Min.', '60 Min.', '90 Min.', '120 Min.', '180 Min.']);
     expect(within(lengths).getByRole('radio', { name: '60 Min.' })).toBeChecked();
+    expect(lengths).toHaveAccessibleDescription(
+      'Ohne Programmdaten endet die Aufnahme nach der gewählten Dauer.',
+    );
     await userEvent.click(within(lengths).getByRole('radio', { name: '90 Min.' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -84,9 +87,10 @@ describe('the dialog «Sendung aufnehmen»', () => {
     });
     renderApp('/tv');
     const dialog = await openDialog('Eins');
+    expect(within(dialog).getByText('Kontingent erreicht')).toBeVisible();
     expect(
       within(dialog).getByText(
-        'Kontingent erreicht: Solange es erreicht ist, kann im Moment nicht aufgenommen werden.',
+        'Im Moment kann keine Aufnahme beginnen. Lösche eine Aufnahme, um Platz zu schaffen.',
       ),
     ).toBeVisible();
     const submit = within(dialog).getByRole('button', { name: 'Aufnehmen' });

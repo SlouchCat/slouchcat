@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { ProgressBar } from '@/ui';
@@ -19,15 +19,19 @@ export function ChannelLogo({
   channel,
   reserve = false,
   className = styles.logo,
+  fallback,
 }: {
   channel: Pick<LiveChannel, 'id' | 'logoVersion'>;
   reserve?: boolean;
   /** The size: the small logo of a line by default; the frame of the full screen gives its own. */
   className?: string;
+  /** Shown instead when there is no logo or it fails to load (a neutral mark, concept 32 E-M8). */
+  fallback?: ReactNode;
 }) {
   const [failed, setFailed] = useState<string | null>(null);
   const src = liveLogoUrl(channel);
   if (!src || failed === src) {
+    if (fallback !== undefined) return fallback;
     return reserve ? <span className={className} aria-hidden="true" /> : null;
   }
   return (
