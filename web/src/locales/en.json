@@ -10265,7 +10265,8 @@
       "row": {
         "record": "Record {{name}}",
         "stop": "Stop recording: {{name}}",
-        "open": "Open recording: {{name}}"
+        "open": "Open recording: {{name}}",
+        "cancel": "Cancel recording: {{name}}"
       },
       "dialog": {
         "title": "Record programme",
@@ -10298,7 +10299,8 @@
         "confirm": "Stop",
         "cancelTitle": "Cancel recording?",
         "cancelBody": "“{{title}}” will not be recorded.",
-        "cancelConfirm": "Cancel recording"
+        "cancelConfirm": "Cancel recording",
+        "confirmFor": "Stop: {{title}}"
       }
     }
   }

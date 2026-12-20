@@ -35,6 +35,7 @@ import {
   recordingTitle,
   ruleState,
 } from './recordingText';
+import { useRecordingsRefresh } from './useRecordingsRefresh';
 import styles from './Recordings.module.css';
 
 // The recordings area of «Fernsehen» (concept 32, 14.2): beside the channel list on wide screens,
@@ -179,10 +180,12 @@ interface RunningCardProps {
   recording: LiveRecording;
   now: number;
   onStop: (recording: LiveRecording) => void;
+  /** Its stop is on its way: «Beenden» waits (no second call). */
+  stopping: boolean;
 }
 
 /** A running recording (14.2): picture, channel, title, «n von m Min.», size, progress, «Beenden». */
-function RunningCard({ recording, now, onStop }: RunningCardProps) {
+function RunningCard({ recording, now, onStop, stopping }: RunningCardProps) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const title = recordingTitle(recording);
@@ -230,6 +233,8 @@ function RunningCard({ recording, now, onStop }: RunningCardProps) {
               variant="secondary"
               size="sm"
               icon="stop"
+              aria-label={t('liveTv.recordings.stop.confirmFor', { title })}
+              isDisabled={stopping}
               onPress={() => onStop(recording)}
             >
               {t('liveTv.recordings.stop.confirm')}
@@ -341,9 +346,17 @@ interface RecordingsAreaProps {
   now: number;
   /** «Beenden» on a running card: the page asks first. */
   onStop: (recording: LiveRecording) => void;
+  /** The recording whose stop is on its way. */
+  stopping?: string | null;
 }
 
-export function RecordingsArea({ storage, channels, now, onStop }: RecordingsAreaProps) {
+export function RecordingsArea({
+  storage,
+  channels,
+  now,
+  onStop,
+  stopping = null,
+}: RecordingsAreaProps) {
   const { t } = useTranslation();
   const running = useInfiniteQuery(liveRecordingsQuery('running'));
   const upcoming = useInfiniteQuery(liveRecordingsQuery('upcoming'));
@@ -357,7 +370,15 @@ export function RecordingsArea({ storage, channels, now, onStop }: RecordingsAre
     isPending: boolean;
     isError: boolean;
     refetch: () => Promise<unknown>;
-  }) => ({ pending: query.isPending, failed: query.isError, retry: () => void query.refetch() });
+    data: unknown;
+  }) => ({
+    pending: query.isPending,
+    // A failed refetch keeps what was shown; only a block without data shows the error.
+    failed: query.isError && query.data === undefined,
+    retry: () => void query.refetch(),
+  });
+
+  useRecordingsRefresh(running.data?.pages[0]?.items, upcoming.data?.pages[0]?.items);
 
   const runningItems = running.data?.pages[0]?.items ?? [];
   const upcomingItems = nextUpcoming(upcoming.data?.pages[0]?.items ?? [], SHOWN.upcoming);
@@ -406,7 +427,13 @@ export function RecordingsArea({ storage, channels, now, onStop }: RecordingsAre
         ) : (
           <div className={styles.runningList}>
             {runningItems.map((recording) => (
-              <RunningCard key={recording.id} recording={recording} now={now} onStop={onStop} />
+              <RunningCard
+                key={recording.id}
+                recording={recording}
+                now={now}
+                onStop={onStop}
+                stopping={stopping === recording.id}
+              />
             ))}
           </div>
         )}

@@ -10265,7 +10265,8 @@
       "row": {
         "record": "{{name}} aufnehmen",
         "stop": "Aufnahme beenden: {{name}}",
-        "open": "Aufnahme öffnen: {{name}}"
+        "open": "Aufnahme öffnen: {{name}}",
+        "cancel": "Aufnahme absagen: {{name}}"
       },
       "dialog": {
         "title": "Sendung aufnehmen",
@@ -10298,7 +10299,8 @@
         "confirm": "Beenden",
         "cancelTitle": "Aufnahme absagen?",
         "cancelBody": "«{{title}}» wird nicht aufgenommen.",
-        "cancelConfirm": "Absagen"
+        "cancelConfirm": "Absagen",
+        "confirmFor": "Beenden: {{title}}"
       }
     }
   }

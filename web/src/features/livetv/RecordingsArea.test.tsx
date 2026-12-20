@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { json, problem, renderApp } from '@/test/api';
+import { focusManager } from '@tanstack/react-query';
+import { json, problem, renderApp, session } from '@/test/api';
 import { at, channel, page, recording, recordingsApi, rule, storageOf } from '@/test/recordings';
 
 // «Fernsehen» with recordings (concept 32, 14.2; `#web/fernsehen`, `#web/fernsehen-ohne-aufnahmen`,
@@ -35,6 +36,44 @@ describe('the recordings of «Fernsehen»', () => {
     await screen.findAllByRole('link', { name: /^1Eins/ });
     await waitFor(() => expect(screen.queryByRole('button', { name: /aufnehmen/ })).toBeNull());
     expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  // W-1: the list stays the same element when the storage answers after the channels, and when the
+  // folder comes or goes: the focus on a line is not lost.
+  it('keeps the focused line when the storage answers after the channels', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const late = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    recordingsApi({ channels, storage: () => late });
+    renderApp('/tv');
+    const line = (await screen.findAllByRole('link', { name: /^1Eins/ }))[0]!;
+    line.focus();
+    expect(line).toHaveFocus();
+    answer(json(storageOf()));
+    await area();
+    expect(screen.getByRole('button', { name: 'Eins aufnehmen' })).toBeVisible();
+    expect(line).toBeInTheDocument();
+    expect(line).toHaveFocus();
+  });
+
+  it('keeps the focused line when the folder goes and comes back', async () => {
+    let state: 'ok' | 'unset' = 'ok';
+    recordingsApi({ channels, storage: () => json(storageOf({ state })) });
+    const { queryClient } = renderApp('/tv');
+    await area();
+    const line = screen.getAllByRole('link', { name: /^1Eins/ })[0]!;
+    line.focus();
+    state = 'unset';
+    await queryClient.invalidateQueries({ queryKey: ['live', 'recordingStorage'] });
+    await waitFor(() => expect(screen.queryByRole('complementary')).toBeNull());
+    expect(line).toBeInTheDocument();
+    expect(line).toHaveFocus();
+    state = 'ok';
+    await queryClient.invalidateQueries({ queryKey: ['live', 'recordingStorage'] });
+    await area();
+    expect(line).toBeInTheDocument();
+    expect(line).toHaveFocus();
   });
 
   it('puts the area after the list with its blocks in order, the skip link before the list', async () => {
@@ -157,7 +196,7 @@ describe('the recordings of «Fernsehen»', () => {
 
     // Running: «Beenden» only with canEdit; «Erstellt von»; a late start says so.
     const own = within(aside).getByRole('article', { name: 'Abendnachrichten' });
-    expect(within(own).getByRole('button', { name: 'Beenden' })).toBeVisible();
+    expect(within(own).getByRole('button', { name: 'Beenden: Abendnachrichten' })).toBeVisible();
     expect(within(own).getByText('Erstellt von Andrea')).toBeVisible();
     expect(within(own).getByText('Begann 4 Min. zu spät. Der Anfang fehlt.')).toBeVisible();
     const other = within(aside).getByRole('article', { name: 'Sportschau' });
@@ -354,7 +393,7 @@ describe('the recordings of «Fernsehen»', () => {
     });
     renderApp('/tv');
     const card = await within(await area()).findByRole('article', { name: 'Doku' });
-    await userEvent.click(within(card).getByRole('button', { name: 'Beenden' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Beenden: Doku' }));
     await userEvent.click(
       within(await screen.findByRole('alertdialog', { name: 'Aufnahme beenden?' })).getByRole(
         'button',
@@ -363,5 +402,181 @@ describe('the recordings of «Fernsehen»', () => {
     );
     expect(await screen.findByText('Aufnahme beendet.')).toBeVisible();
     expect(calls.some((call) => call.path === '/live/recordings/r9/stop')).toBe(true);
+  });
+
+  it('calls the button of a waiting recording «Aufnahme absagen» (H-1)', async () => {
+    recordingsApi({
+      channels: [
+        channel(1, 'Eins', {
+          now: {
+            title: 'Abendnachrichten',
+            start: at(-10),
+            end: at(20),
+            recording: { id: 'w1', state: 'waiting', canEdit: true },
+          },
+        }),
+      ],
+    });
+    renderApp('/tv');
+    expect(await screen.findByRole('button', { name: 'Aufnahme absagen: Eins' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Aufnahme beenden: Eins' })).toBeNull();
+  });
+
+  it('keeps what a block shows when reading it anew fails (H-2)', async () => {
+    let failing = false;
+    recordingsApi({
+      channels,
+      views: {
+        upcoming: () =>
+          failing
+            ? problem(500, 'internal')
+            : json(
+                page([
+                  recording('p1', {
+                    state: 'planned',
+                    programme: { title: 'Spätfilm', start: at(60), end: at(90) },
+                    windowStart: at(55),
+                  }),
+                ]),
+              ),
+      },
+    });
+    const { queryClient } = renderApp('/tv');
+    const planned = within(await area()).getByRole('region', { name: 'Geplant' });
+    expect(await within(planned).findByText('Spätfilm')).toBeVisible();
+    failing = true;
+    await queryClient.invalidateQueries({ queryKey: ['live', 'recordings', 'upcoming'] });
+    await waitFor(() =>
+      expect(queryClient.getQueryState(['live', 'recordings', 'upcoming', {}])?.status).toBe(
+        'error',
+      ),
+    );
+    expect(within(planned).getByText('Spätfilm')).toBeVisible();
+    expect(within(planned).queryByText('«Geplant» liess sich nicht laden.')).toBeNull();
+  });
+
+  it('says the result in a live region that was there before (H-3)', async () => {
+    recordingsApi({
+      channels: [
+        channel(1, 'Eins', {
+          now: {
+            title: 'Abendnachrichten',
+            start: at(-10),
+            end: at(20),
+            recording: { id: 'r1', state: 'recording', canEdit: true },
+          },
+        }),
+      ],
+      routes: { 'POST /live/recordings/r1/stop': () => new Response(null, { status: 204 }) },
+    });
+    const { container } = renderApp('/tv');
+    await area();
+    const region = container.querySelector('main [aria-live="polite"]');
+    expect(region).not.toBeNull();
+    expect(region).toBeEmptyDOMElement();
+    await userEvent.click(screen.getByRole('button', { name: 'Aufnahme beenden: Eins' }));
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Beenden' }),
+    );
+    await waitFor(() => expect(region).toHaveTextContent('Aufnahme beendet.'));
+    expect(container.querySelector('main [aria-live="polite"]')).toBe(region);
+  });
+
+  it('waits on «Beenden» while its stop is on its way: one call (H-7)', async () => {
+    let finish: (response: Response) => void = () => undefined;
+    const { calls } = recordingsApi({
+      channels,
+      views: {
+        running: () =>
+          json(
+            page([
+              recording('r9', {
+                state: 'recording',
+                programme: { title: 'Doku', start: at(-5), end: at(50) },
+              }),
+            ]),
+          ),
+      },
+      routes: {
+        'POST /live/recordings/r9/stop': () =>
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          }),
+      },
+    });
+    renderApp('/tv');
+    const card = await within(await area()).findByRole('article', { name: 'Doku' });
+    const button = within(card).getByRole('button', { name: 'Beenden: Doku' });
+    await userEvent.click(button);
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Beenden' }),
+    );
+    await waitFor(() => expect(button).toBeDisabled());
+    await userEvent.click(button);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    finish(new Response(null, { status: 204 }));
+    expect(await screen.findByText('Aufnahme beendet.')).toBeVisible();
+    expect(calls.filter((call) => call.path === '/live/recordings/r9/stop')).toHaveLength(1);
+  });
+
+  it('does not ask for the storage without the TV right (H-9)', async () => {
+    const { calls } = recordingsApi({
+      channels,
+      routes: {
+        'GET /auth/session': () => json({ ...session, liveTv: false }),
+        'GET /live/channels': () => problem(404, 'not_found'),
+      },
+    });
+    renderApp('/tv');
+    expect(await screen.findByText(/Fernsehen/, { selector: 'h1' })).toBeVisible();
+    await waitFor(() => expect(calls.some((call) => call.path === '/live/channels')).toBe(true));
+    expect(calls.some((call) => call.path === '/live/recordings/storage')).toBe(false);
+  });
+
+  it('reads the area anew at the next end of a window, not before, and on return to the window (H-5)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      let reads = 0;
+      recordingsApi({
+        channels,
+        views: {
+          running: () => {
+            reads += 1;
+            return json(
+              page(
+                reads === 1
+                  ? [
+                      recording('r1', {
+                        state: 'recording',
+                        programme: { title: 'Doku', start: at(-5), end: at(3) },
+                        windowStart: at(-5),
+                        windowEnd: at(3),
+                      }),
+                    ]
+                  : [],
+              ),
+            );
+          },
+        },
+      });
+      renderApp('/tv');
+      await within(await area()).findByRole('article', { name: 'Doku' });
+      expect(reads).toBe(1);
+      await vi.advanceTimersByTimeAsync(2 * 60_000);
+      expect(reads).toBe(1);
+      await vi.advanceTimersByTimeAsync(70_000);
+      await waitFor(() => expect(reads).toBe(2));
+      expect(await within(await area()).findByText('Keine laufenden Aufnahmen')).toBeVisible();
+      // No boundary known any more: no timer, no polling.
+      await vi.advanceTimersByTimeAsync(60 * 60_000);
+      expect(reads).toBe(2);
+      // Back to the window: read anew once.
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await waitFor(() => expect(reads).toBe(3));
+    } finally {
+      focusManager.setFocused(undefined);
+      vi.useRealTimers();
+    }
   });
 });

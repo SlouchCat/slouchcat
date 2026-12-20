@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { json, problem, renderApp } from '@/test/api';
-import { at, channel, recording, recordingsApi, rule, storageOf } from '@/test/recordings';
+import { at, channel, page, recording, recordingsApi, rule, storageOf } from '@/test/recordings';
 
 // «Sendung aufnehmen» from a line of «Fernsehen» (concept 32, 14.5; `#web/sofortaufnahme`,
 // `#web/sofortaufnahme-ohne-programmdaten`, `#web/kontingent-sofort`): an instant recording of
@@ -219,5 +219,118 @@ describe('the dialog «Sendung aufnehmen»', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Eins aufnehmen' })).toHaveFocus(),
     );
+  });
+
+  it('orders once more without the length when the server knows a programme (H-4)', async () => {
+    const { calls } = recordingsApi({
+      channels,
+      routes: {
+        'POST /live/recordings': (call) =>
+          (call.body as { minutes?: number }).minutes === undefined
+            ? created('Spätausgabe')
+            : problem(422, 'validation_failed', {
+                errors: [{ field: 'minutes', code: 'not_allowed' }],
+              }),
+      },
+    });
+    renderApp('/tv');
+    const dialog = await openDialog('Zwei');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+    expect(await screen.findByText('«Spätausgabe» wird aufgenommen.')).toBeVisible();
+    expect(posts(calls).map((call) => call.body)).toEqual([
+      { channelId: 2, instant: true, minutes: 60 },
+      { channelId: 2, instant: true },
+    ]);
+  });
+
+  it('tries without the length only once (H-4)', async () => {
+    const { calls } = recordingsApi({
+      channels,
+      routes: {
+        'POST /live/recordings': () =>
+          problem(422, 'validation_failed', {
+            errors: [{ field: 'minutes', code: 'not_allowed' }],
+          }),
+      },
+    });
+    renderApp('/tv');
+    const dialog = await openDialog('Zwei');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toBeVisible());
+    expect(posts(calls)).toHaveLength(2);
+  });
+
+  it('sends one order for a double click (H-6)', async () => {
+    const { calls } = recordingsApi({
+      channels,
+      routes: { 'POST /live/recordings': () => created('Abendnachrichten') },
+    });
+    renderApp('/tv');
+    const dialog = await openDialog('Eins');
+    await userEvent.dblClick(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+    expect(await screen.findByText('«Abendnachrichten» wird aufgenommen.')).toBeVisible();
+    expect(posts(calls)).toHaveLength(1);
+  });
+
+  it('reports on the page an order that fails after «Abbrechen» (H-6)', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    recordingsApi({
+      channels,
+      routes: {
+        'POST /live/recordings': () =>
+          new Promise<Response>((resolve) => {
+            answer = resolve;
+          }),
+      },
+    });
+    renderApp('/tv');
+    const dialog = await openDialog('Eins');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    answer(problem(409, 'recording_storage_unavailable'));
+    expect(
+      await screen.findByText(
+        'Der Aufnahmeordner ist gerade nicht verfügbar. Es kann nicht aufgenommen werden.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('reads the storage anew when the quota refuses (H-8)', async () => {
+    const { calls } = recordingsApi({
+      channels,
+      routes: { 'POST /live/recordings': () => problem(409, 'recording_quota_reached') },
+    });
+    renderApp('/tv');
+    const dialog = await openDialog('Eins');
+    const before = calls.filter((call) => call.path === '/live/recordings/storage').length;
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path === '/live/recordings/storage').length,
+      ).toBeGreaterThan(before),
+    );
+  });
+
+  it('closes and says so before the lists are read anew (W-2)', async () => {
+    let reads = 0;
+    const { calls } = recordingsApi({
+      channels,
+      views: {
+        running: () => {
+          reads += 1;
+          // The read after the order never answers in this test.
+          return reads === 1 ? json(page([])) : new Promise<Response>(() => undefined);
+        },
+      },
+      routes: { 'POST /live/recordings': () => created('Abendnachrichten') },
+    });
+    renderApp('/tv');
+    const dialog = await openDialog('Eins');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+    expect(await screen.findByText('«Abendnachrichten» wird aufgenommen.')).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(reads).toBe(2));
+    expect(posts(calls)).toHaveLength(1);
   });
 });

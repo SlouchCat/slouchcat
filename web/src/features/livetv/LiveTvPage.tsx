@@ -5,6 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { paths, tvGroupOf, tvGroupSearch } from '@/app/paths';
+import { useActiveSession } from '@/app/session';
+import { invalidateAfterChange } from '@/lib/queryRefresh';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import {
@@ -79,27 +81,27 @@ export function LiveTvPage() {
   const guide = view === 'guide';
   useDocumentTitle(guide ? t('liveTv.guide') : t('liveTv.title'));
   const queryClient = useQueryClient();
-  const storage = useQuery(liveRecordingStorageQuery);
+  const session = useActiveSession();
+  // Without the TV right the server answers 404: not asked at all then.
+  const storage = useQuery({ ...liveRecordingStorageQuery, enabled: session.liveTv === true });
   const recordings = storage.data !== undefined && storage.data.state !== 'unset';
   const [recordFor, setRecordFor] = useState<LiveChannel | null>(null);
   const [stopFor, setStopFor] = useState<(StopTarget & { fromArea: boolean }) | null>(null);
-  const [outcome, setOutcome] = useState<{
-    tone: RecordOutcome['tone'] | 'danger';
-    text: string;
-  } | null>(null);
+  const [outcome, setOutcome] = useState<RecordOutcome | null>(null);
   const dialogOpen = recordFor !== null || stopFor !== null;
   const stop = useMutation({
     mutationFn: (target: StopTarget & { fromArea: boolean }) => stopLiveRecording(target.id),
-    onSuccess: async (_result, target) => {
+    onSuccess: (_result, target) => {
       setOutcome({
         tone: 'info',
         text: t(
           target.running ? 'liveTv.recordings.done.stopped' : 'liveTv.recordings.done.cancelled',
         ),
       });
-      await queryClient.invalidateQueries({ queryKey: liveKey });
-      // The card went with the recording: the focus waits on «Alle» of «Läuft gerade».
+      // The card goes with the recording: the focus waits on «Alle» of «Läuft gerade».
       if (target.fromArea) setSpatialFocus(RUNNING_ALL_KEY);
+      // The lists are read anew behind the message, not awaited (W-2).
+      void invalidateAfterChange(queryClient, { queryKey: liveKey });
     },
     onError: (error) => setOutcome({ tone: 'danger', text: problemMessage(t, error) }),
   });
@@ -199,12 +201,16 @@ export function LiveTvPage() {
     );
   }
 
+  // The recording whose stop is on its way: its buttons wait, no second call (H-7).
+  const stopping = stop.isPending ? (stop.variables?.id ?? null) : null;
+
   const rowAction: ChannelRowAction | undefined = recordings
     ? (channel, keys) => (
         <RecordButton
           channel={channel}
           keys={keys}
           now={clock}
+          stopping={stopping}
           onRecord={(chosen) => {
             setOutcome(null);
             setRecordFor(chosen);
@@ -253,19 +259,32 @@ export function LiveTvPage() {
             </SpatialButtonLink>
           )}
         </div>
-        {recordings && storage.data ? (
-          <>
-            <SkipLink href={`#${RECORDINGS_AREA_ID}`}>{t('liveTv.recordings.area.skip')}</SkipLink>
-            {outcome && <Notice tone={outcome.tone} title={outcome.text} />}
-            <div className={styles.columns}>
-              <div className={styles.listColumn}>
-                {states}
-                {channelList}
-              </div>
+        {/* One shape of the tree with and without a recording folder (W-1): the list stays the
+            same element when the storage answers after the channels or the folder comes or goes,
+            and keeps the focus. Without a folder both wrappers are `display: contents`: the page
+            lays out exactly as it did. */}
+        {recordings && (
+          <SkipLink href={`#${RECORDINGS_AREA_ID}`}>{t('liveTv.recordings.area.skip')}</SkipLink>
+        )}
+        <div className={recordings ? styles.columns : styles.contents}>
+          <div className={recordings ? styles.listColumn : styles.contents}>
+            {states}
+            {channelList}
+          </div>
+          {/* The result of an order or a stop: a live region that is always there (announced
+              also the first time), beside the list above the area on wide screens. */}
+          {recordings && (
+            <div className={styles.outcome} aria-live="polite">
+              {outcome && <Notice tone={outcome.tone} title={outcome.text} live={false} />}
+            </div>
+          )}
+          {recordings && storage.data && (
+            <div className={styles.areaSlot}>
               <RecordingsArea
                 storage={storage.data}
                 channels={channels}
                 now={clock}
+                stopping={stopping}
                 onStop={(recording) => {
                   setOutcome(null);
                   setStopFor({
@@ -277,13 +296,8 @@ export function LiveTvPage() {
                 }}
               />
             </div>
-          </>
-        ) : (
-          <>
-            {states}
-            {channelList}
-          </>
-        )}
+          )}
+        </div>
       </main>
       {recordFor && (
         <Suspense fallback={null}>

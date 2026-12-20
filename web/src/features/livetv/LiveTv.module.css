@@ -23,19 +23,54 @@
    document either way. */
 .columns {
   display: grid;
+  grid-template-areas:
+    'outcome'
+    'list'
+    'area';
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--sc-space-10);
+  column-gap: var(--sc-space-10);
   align-items: start;
 }
 
 @media (width >= 1100px) {
   .columns {
-    grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem);
+    grid-template:
+      'list outcome' auto
+      'list area' 1fr
+      / minmax(0, 1fr) minmax(20rem, 28rem);
+  }
+}
+
+/* Without a recording folder the wrappers take no part in the layout: the page is as before. */
+.contents {
+  display: contents;
+}
+
+/* The result of an order or a stop; empty it takes no room. Above the list on narrow screens
+   (it moves the list there: nothing else of the page is in view), above the area on wide ones. */
+.outcome {
+  grid-area: outcome;
+}
+
+.outcome > * {
+  margin-block-end: var(--sc-space-6);
+}
+
+.areaSlot {
+  grid-area: area;
+  min-width: 0;
+  margin-block-start: var(--sc-space-10);
+}
+
+@media (width >= 1100px) {
+  .areaSlot {
+    margin-block-start: 0;
   }
 }
 
 .listColumn {
   display: flex;
+  grid-area: list;
   flex-direction: column;
   gap: var(--sc-space-6);
   min-width: 0;

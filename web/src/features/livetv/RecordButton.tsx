@@ -50,9 +50,18 @@ interface RecordButtonProps {
   now: number;
   onRecord: (channel: LiveChannel) => void;
   onStop: (target: StopTarget) => void;
+  /** The recording whose stop is on its way: its button waits (no second call). */
+  stopping?: string | null;
 }
 
-export function RecordButton({ channel, keys, now, onRecord, onStop }: RecordButtonProps) {
+export function RecordButton({
+  channel,
+  keys,
+  now,
+  onRecord,
+  onStop,
+  stopping = null,
+}: RecordButtonProps) {
   const { t } = useTranslation();
   const shown = markOf(channel, now);
   // ← goes back to the star; → stays (the end of the line).
@@ -79,7 +88,13 @@ export function RecordButton({ channel, keys, now, onRecord, onStop }: RecordBut
     );
   }
   if (shown) {
-    const label = t('liveTv.recordings.row.stop', { name: channel.name });
+    // A waiting recording is called off, a running one ended: the label says which.
+    const label = t(
+      shown.mark.state === 'recording'
+        ? 'liveTv.recordings.row.stop'
+        : 'liveTv.recordings.row.cancel',
+      { name: channel.name },
+    );
     return (
       <SpatialButton
         focusKey={keys.action}
@@ -91,6 +106,7 @@ export function RecordButton({ channel, keys, now, onRecord, onStop }: RecordBut
         aria-label={label}
         title={label}
         excludeFromTabOrder
+        isDisabled={stopping === shown.mark.id}
         onPress={() =>
           onStop({
             id: shown.mark.id,

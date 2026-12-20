@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { recording, rule } from '@/test/recordings';
-import { formatRecordingBytes, minutesBetween, nextUpcoming, ruleState } from './recordingText';
+import {
+  formatRecordingBytes,
+  minutesBetween,
+  nextRecordingBoundary,
+  nextUpcoming,
+  ruleState,
+} from './recordingText';
 
 describe('the words of the recordings', () => {
   it('counts a quota in units of 2^30 bytes, so 50 GB read as 50 GB', () => {
@@ -36,5 +42,17 @@ describe('the words of the recordings', () => {
   it('counts whole minutes and never below zero', () => {
     expect(minutesBetween('2026-12-20T20:00:00Z', '2026-12-20T20:55:20Z')).toBe(55);
     expect(minutesBetween('2026-12-20T21:00:00Z', '2026-12-20T20:00:00Z')).toBe(0);
+  });
+
+  it('finds the next boundary after now: an end of a running, a start of a planned window', () => {
+    const now = Date.parse('2026-12-20T20:00:00Z');
+    expect(
+      nextRecordingBoundary(
+        [{ windowEnd: '2026-12-20T21:00:00Z' }, { windowEnd: '2026-12-20T19:59:00Z' }],
+        [{ windowStart: '2026-12-20T20:30:00Z' }, { windowStart: '2026-12-20T19:00:00Z' }],
+        now,
+      ),
+    ).toBe(Date.parse('2026-12-20T20:30:00Z'));
+    expect(nextRecordingBoundary([{ windowEnd: '2026-12-20T19:00:00Z' }], [], now)).toBeUndefined();
   });
 });

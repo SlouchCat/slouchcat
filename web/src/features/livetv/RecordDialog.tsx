@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isApiError } from '@/api/client';
 import { formErrors, problemMessage } from '@/api/errors';
+import { invalidateAfterChange } from '@/lib/queryRefresh';
 import { Notice, Text, useSpatialHold } from '@/ui';
 import { AriaButton, Choices, Form, FormDialog, RadioGroup } from '@/ui/aria';
 import { ChannelLogo } from './NowNext';
@@ -29,11 +31,17 @@ import styles from './Recordings.module.css';
 const MINUTES = [30, 60, 90, 120, 180] as const;
 type Minutes = (typeof MINUTES)[number];
 
-/** What the page says after the dialog closed. */
+/** What the page says after the dialog closed (`danger`: an order that failed after «Abbrechen»). */
 export interface RecordOutcome {
-  tone: 'info' | 'warning';
+  tone: 'info' | 'warning' | 'danger';
   text: string;
 }
+
+/** The code the server gave the field `minutes` of a refused order (422), if any. */
+const minutesCode = (error: unknown): string | undefined =>
+  isApiError(error, 422)
+    ? error.problem?.errors?.find((entry) => entry.field === 'minutes')?.code
+    : undefined;
 
 type Result =
   | { kind: 'once'; ordered: Ordered<LiveRecording>; fallback: string }
@@ -51,6 +59,10 @@ interface RecordDialogProps {
 export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProps) {
   const { t } = useTranslation();
   useSpatialHold(true);
+  // The account's limits come as a field of the order (`planned_limit_reached`,
+  // `rule_limit_reached` on `programmeStart`); everything else as the problem's sentence.
+  const failureOf = (error: unknown) =>
+    formErrors(t, error).fields.programmeStart ?? problemMessage(t, error);
   const queryClient = useQueryClient();
   const storage = useQuery(liveRecordingStorageQuery);
   const running = nowNextAt(channel, now).now;
@@ -59,6 +71,32 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
   const programme = noProgramme ? undefined : running;
   const [what, setWhat] = useState<'once' | 'series'>('once');
   const [minutes, setMinutes] = useState<Minutes>(60);
+  // Closed with «Abbrechen» while the order was on its way: its result goes to the page.
+  const closed = useRef(false);
+  // One order at a time, also for a second press before the pending state is shown.
+  const busy = useRef(false);
+  const close = () => {
+    closed.current = true;
+    onClose();
+  };
+
+  /**
+   * The instant recording. With a length the server may know a programme the client does not
+   * (422 `minutes` `not_allowed`): then once more without the length, the server records the
+   * programme. Only once: the second answer stands.
+   */
+  const instant = async (withMinutes: boolean): Promise<Ordered<LiveRecording>> => {
+    try {
+      return await orderLiveRecording(
+        withMinutes
+          ? { channelId: channel.id, instant: true, minutes }
+          : { channelId: channel.id, instant: true },
+      );
+    } catch (error) {
+      if (!withMinutes || minutesCode(error) !== 'not_allowed') throw error;
+      return orderLiveRecording({ channelId: channel.id, instant: true });
+    }
+  };
 
   const order = useMutation({
     mutationFn: async (): Promise<Result> => {
@@ -72,15 +110,12 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
           return { kind: 'series', second: { ok: false, error } };
         }
       }
-      const ordered = await orderLiveRecording(
-        programme
-          ? { channelId: channel.id, instant: true }
-          : { channelId: channel.id, instant: true, minutes },
-      );
+      const ordered = await instant(programme === undefined);
       return { kind: 'once', ordered, fallback: programme?.title ?? channel.name };
     },
-    onSuccess: async (result) => {
-      await queryClient.invalidateQueries({ queryKey: liveKey });
+    // The options' callbacks run after «Abbrechen» as well (the mutation's, not the observer's).
+    onSuccess: (result) => {
+      // The page says it at once; the lists are read anew behind it, not awaited (W-2).
       if (result.kind === 'series') {
         onDone(
           result.second.ok
@@ -92,43 +127,52 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
                 }),
               },
         );
-        return;
+      } else {
+        onDone({
+          tone: 'info',
+          text: result.ordered.hidden
+            ? t('liveTv.recordings.done.hidden')
+            : t('liveTv.recordings.done.started', {
+                title: recordingTitle(result.ordered.value) || result.fallback,
+              }),
+        });
       }
-      onDone({
-        tone: 'info',
-        text: result.ordered.hidden
-          ? t('liveTv.recordings.done.hidden')
-          : t('liveTv.recordings.done.started', {
-              title: recordingTitle(result.ordered.value) || result.fallback,
-            }),
-      });
+      void invalidateAfterChange(queryClient, { queryKey: liveKey });
     },
     onError: (error) => {
+      // The quota the dialog warns of comes from the storage: read it anew (H-8).
+      if (isApiError(error, 409) && error.code === 'recording_quota_reached') {
+        void queryClient.invalidateQueries({ queryKey: liveRecordingStorageQuery.queryKey });
+      }
+      if (closed.current) {
+        onDone({ tone: 'danger', text: failureOf(error) });
+        return;
+      }
       // 422 `minutes` `required`: the channel has no programme now; ask for the length.
-      const fields = formErrors(t, error).fields;
-      if (programme && fields.minutes !== undefined) {
+      if (programme && minutesCode(error) === 'required') {
         setNoProgramme(true);
         order.reset();
       }
+    },
+    onSettled: () => {
+      busy.current = false;
     },
   });
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!order.isPending) order.mutate();
+    if (busy.current) return;
+    busy.current = true;
+    order.mutate();
   };
 
-  // The account's limits come as a field of the order (`planned_limit_reached`,
-  // `rule_limit_reached` on `programmeStart`); everything else as the problem's sentence.
-  const failure = order.isError
-    ? (formErrors(t, order.error).fields.programmeStart ?? problemMessage(t, order.error))
-    : null;
+  const failure = order.isError ? failureOf(order.error) : null;
   const reached = storage.data?.level === 'reached';
   return (
     <FormDialog
       isOpen
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
       title={t('liveTv.recordings.dialog.title')}
     >
@@ -190,7 +234,7 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
           {t('liveTv.recordings.dialog.quality')}
         </Text>
         <div className={styles.dialogActions}>
-          <AriaButton variant="ghost" onPress={onClose}>
+          <AriaButton variant="ghost" onPress={close}>
             {t('common.cancel')}
           </AriaButton>
           <AriaButton type="submit" variant="primary" icon="record" isPending={order.isPending}>

@@ -100,3 +100,23 @@ export const minutesBetween = (from: string | number, to: string | number): numb
   const end = typeof to === 'string' ? Date.parse(to) : to;
   return Math.max(0, Math.round((end - start) / 60_000));
 };
+
+/**
+ * The next instant the recordings change by themselves as far as the lists know: the earliest end
+ * of a window of a running recording, the earliest start of a window of a planned one; only those
+ * after `now` (one already passed would read again and again). Undefined when none is known.
+ */
+export function nextRecordingBoundary(
+  running: readonly Pick<LiveRecording, 'windowEnd'>[],
+  upcoming: readonly Pick<LiveRecording, 'windowStart'>[],
+  now: number,
+): number | undefined {
+  let next: number | undefined;
+  const take = (iso: string) => {
+    const at = Date.parse(iso);
+    if (Number.isFinite(at) && at > now && (next === undefined || at < next)) next = at;
+  };
+  for (const recording of running) take(recording.windowEnd);
+  for (const recording of upcoming) take(recording.windowStart);
+  return next;
+}

@@ -23,7 +23,7 @@ import {
 // stop of its own (W6 `#web/tabfolge`); Enter opens «Sendung aufnehmen», the arrows choose inside,
 // Escape closes and the focus returns; «Aufnehmen» orders the recording. The skip link «Zu den
 // Aufnahmen» jumps over the list into the area. «Aufnahme beenden» asks first, with «Abbrechen» as
-// the default. Visible focus, no focus trap.
+// the default. From «Alle Aufnahmen» Backspace returns to the page. Visible focus, no focus trap.
 
 const SOURCE = 'E2E Aufnahmebereich';
 
@@ -239,6 +239,16 @@ test('the recordings of «Fernsehen» by keyboard: the button after the star, th
     await expect(area).toBeFocused();
     await page.keyboard.press('Tab');
     await expectFocusOn(page, area.getByRole('link', { name: 'Alle Aufnahmen' }));
+
+    // Back: Enter opens «Aufnahmen», Backspace there returns to «Fernsehen» with its area.
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL((url) => url.pathname === '/tv/recordings');
+    await resetFocus(page);
+    await page.keyboard.press('Backspace');
+    await expect(page).toHaveURL((url) => url.pathname === '/tv');
+    await expect(area).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await expectVisibleFocus(page);
     await expectNoFocusTrap(page);
   } finally {
     await removeSources(owner);
