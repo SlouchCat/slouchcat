@@ -107,6 +107,7 @@ func (s *Service) LibraryMatches(ctx context.Context, r *http.Request, session m
 	// it, the newest broadcast with the public id breaking a tie, as ListVisibleRecordingGroups
 	// decides it (the rows come in that order).
 	var ids []int64
+	var last recordingq.ListVisibleLibraryRecordingsRow // the last entry of the page
 	seen := map[string]bool{}
 	total := 0
 	for i, row := range all {
@@ -129,6 +130,9 @@ func (s *Service) LibraryMatches(ctx context.Context, r *http.Request, session m
 		}
 		total++
 		if (row.AirStart < at || (row.AirStart == at && row.PublicID < id)) && len(ids) <= limit {
+			if len(ids) < limit {
+				last = row
+			}
 			ids = append(ids, row.ID)
 		}
 	}
@@ -137,12 +141,16 @@ func (s *Service) LibraryMatches(ctx context.Context, r *http.Request, session m
 	if more {
 		ids = ids[:limit]
 	}
+	if s.searchPageHook != nil {
+		s.searchPageHook()
+	}
 	rows, err := s.libraryRows(ctx, q, sc, ids)
 	if err != nil {
 		return model.RecordingList{}, err
 	}
-	if more && len(rows) > 0 {
-		last := rows[len(rows)-1]
+	// The cursor is the place of the last entry of the page as the first query saw it, so a page whose
+	// rows went between the two queries still leads on.
+	if more {
 		out.NextCursor = encodeCursor(model.RecordingsLibrary, last.AirStart, last.PublicID)
 	}
 	for _, row := range rows {

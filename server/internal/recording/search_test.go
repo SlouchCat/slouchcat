@@ -492,3 +492,63 @@ func ids(items []model.Recording) []string {
 	}
 	return out
 }
+
+// The same episode on two channels at the same time (review of the correction round): of two
+// recordings of a group with a match and the same broadcast the one with the higher row id is the
+// newest, in CountVisibleGroupEpisodes (what the entry shows) as in the filter, also when the ids
+// have a different number of digits (9 and 10).
+func TestLibraryKindOfAGroupOnATie(t *testing.T) {
+	t.Parallel()
+	e := newPlanEnv(t, false)
+	past := time.Now().Add(-72 * time.Hour)
+	key := seriesKey("", "Gleichstand")
+	nine := e.insert(1, model.RecordingCompleted, past, past.Add(time.Hour), map[string]any{"id": 9, "title": "Gleichstand", "series_key": key})
+	e.meta(nine, model.RecordingMediaShow, "Tie", "Gleichstand", "Folge")
+	ten := e.insert(1, model.RecordingCompleted, past, past.Add(time.Hour), map[string]any{"id": 10, "title": "Gleichstand", "series_key": key,
+		"channel_id": chTwo, "channel_name": "Zwei"})
+	e.meta(ten, model.RecordingMediaMovie, "Tie", "Gleichstand", "")
+	head := e.insert(3, model.RecordingCompleted, past.Add(24*time.Hour), past.Add(25*time.Hour),
+		map[string]any{"id": 11, "title": "Gleichstand", "series_key": key})
+
+	for _, kind := range []string{model.RecordingMediaMovie, model.RecordingMediaShow} {
+		list, err := e.svc.FindRecordings(e.ctx, nil, session(pPrimary), model.RecordingListQuery{View: model.RecordingsLibrary, Media: &kind})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range list.Items {
+			if r.Meta.Media != kind {
+				t.Errorf("kind %s: entry %s shows metadata of kind %q", kind, r.ID, r.Meta.Media)
+			}
+		}
+	}
+	if ids, total := e.find(pPrimary, "", model.RecordingMediaMovie); !slices.Equal(ids, []string{head}) || total != 1 {
+		t.Errorf("kind movie: %v of %d, want the entry %s by the match of row 10", ids, total, head)
+	}
+}
+
+// A page whose rows went between the two queries of the search (deleted meanwhile) is empty but
+// still leads on: its cursor is the place of its last entry as the first query saw it.
+func TestLibrarySearchPageLeadsOnWhenItsRowsWent(t *testing.T) {
+	t.Parallel()
+	e := newPlanEnv(t, false)
+	past := time.Now().Add(-72 * time.Hour)
+	var all []string
+	for i := range 3 {
+		s := past.Add(time.Duration(i) * time.Hour)
+		all = append([]string{e.insert(i+1, model.RecordingCompleted, s, s.Add(time.Hour), map[string]any{"title": "Schwund"})}, all...)
+	}
+	text := "Schwund"
+	e.svc.searchPageHook = func() {
+		e.svc.searchPageHook = nil
+		e.exec(`DELETE FROM recordings WHERE public_id = ?`, all[0])
+	}
+	first, err := e.svc.FindRecordings(e.ctx, nil, session(pPrimary), model.RecordingListQuery{View: model.RecordingsLibrary, Q: &text, Limit: 1})
+	if err != nil || len(first.Items) != 0 || first.NextCursor == "" {
+		t.Fatalf("page whose row went: %+v, %v; want no entry and a cursor", first, err)
+	}
+	second, err := e.svc.FindRecordings(e.ctx, nil, session(pPrimary), model.RecordingListQuery{View: model.RecordingsLibrary, Q: &text, Limit: 1,
+		Cursor: first.NextCursor})
+	if err != nil || !slices.Equal(ids(second.Items), all[1:2]) || second.NextCursor == "" {
+		t.Errorf("next page: %+v, %v; want %s", second, err, all[1])
+	}
+}

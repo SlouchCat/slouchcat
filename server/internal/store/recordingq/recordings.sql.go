@@ -107,7 +107,7 @@ func (q *Queries) CountStoredRecordings(ctx context.Context, sandboxOrigin int64
 
 const countVisibleGroupEpisodes = `-- name: CountVisibleGroupEpisodes :many
 SELECT r.series_key, COUNT(*) AS episodes,
-       CAST(COALESCE(MAX(CASE WHEN m.match IN ('auto', 'manual') THEN printf('%020d:%d', r.air_start, r.id) END), '') AS TEXT) AS matched
+       CAST(COALESCE(MAX(CASE WHEN m.match IN ('auto', 'manual') THEN printf('%020d:%020d', r.air_start, r.id) END), '') AS TEXT) AS matched
 FROM recordings AS r
 JOIN visible_recordings AS v ON v.recording_id = r.id AND v.profile_id = ?1
 LEFT JOIN recording_meta AS m ON m.recording_id = r.id
@@ -134,8 +134,10 @@ type CountVisibleGroupEpisodesRow struct {
 }
 
 // How many recordings of each series (keys, a JSON array) the profile sees in the view library, and
-// the newest of them with a match (K32-T-55, package 5a H-6) as "broadcast:row id" (” without one):
-// the entry of the group takes its title and its images.
+// the newest of them with a match (K32-T-55, package 5a H-6) as "broadcast:row id" (” without one),
+// both padded to 20 digits so the text compares as the numbers do (a tie of the broadcast goes to the
+// higher row id, as newer in the search decides it): the entry of the group takes its title and its
+// images.
 func (q *Queries) CountVisibleGroupEpisodes(ctx context.Context, arg CountVisibleGroupEpisodesParams) ([]CountVisibleGroupEpisodesRow, error) {
 	rows, err := q.db.QueryContext(ctx, countVisibleGroupEpisodes,
 		arg.ProfileID,

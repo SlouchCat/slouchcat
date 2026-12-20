@@ -2146,6 +2146,15 @@ Belege: `go test ./internal/recording/... ./internal/model/... -count=1` `ok rec
 `task web:check:fast` Ausgang 0. H-7 (Akzente: «Munchen» findet «München» nicht) bleibt wie der übrige
 Textvergleich; für Marco notiert.
 
+Nachbesserung nach der Nachprüfung (Urteil freigegeben): Bei gleicher Sendezeit zweier Folgen mit Treffer wählte
+`CountVisibleGroupEpisodes` die Folge nach einem Textvergleich mit nicht aufgefüllter Zeilen-ID (`":9" > ":10"`),
+die Suche nach der Zahl; jetzt sind beide Teile auf 20 Stellen aufgefüllt (`TestLibraryKindOfAGroupOnATie`, vor
+der Korrektur rot: `kind movie: entry … shows metadata of kind "show"`). Verschwinden die Zeilen einer Seite
+zwischen den zwei Abfragen der Suche, trägt die Seite trotzdem den Cursor (Stelle aus der ersten Abfrage;
+`TestLibrarySearchPageLeadsOnWhenItsRowsWent`). Belege: `go test ./internal/recording/... -count=1`
+`ok recording 91.266s`; `go tool golangci-lint run ./internal/recording/... ./internal/store/recordingq/...`
+`0 issues.`; `itemsaccess` Ausgang 0.
+
 #### Bau: Paket 6, Schritt B1 (Web: Grundlagen)
 
 Gebaut am 20. Dezember 2026 auf `claude/aufnahmen`, nur lokal (kein Push, kein Pull Request, kein `task ci`,

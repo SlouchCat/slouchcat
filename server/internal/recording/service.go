@@ -115,6 +115,8 @@ type Service struct {
 	sweepEntryHook func()
 	// compareHook, when set (tests), runs in Compare between reading the rows and the survey.
 	compareHook func()
+	// searchPageHook, when set (tests), runs in LibraryMatches between the two queries.
+	searchPageHook func()
 	// historyHook, when set (tests), runs in the transaction of an end before its row of the history.
 	historyHook func() error
 
