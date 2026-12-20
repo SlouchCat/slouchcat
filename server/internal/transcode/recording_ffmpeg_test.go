@@ -749,3 +749,24 @@ func TestRecordingCutsOverAFixedMultiplex(t *testing.T) {
 	}
 	checkCuts(t, r, rec, idx, truth, 3, 750)
 }
+
+// TestRecordingProbeSPS (H-4): the probe of a recording keeps what the SPS says about the picture:
+// interlaced for a stream coded with fields, not for a progressive one.
+func TestRecordingProbeSPS(t *testing.T) {
+	r := hlsRunner(t)
+	for _, c := range []struct {
+		name  string
+		extra []string
+		want  bool
+	}{
+		{"interlaced", []string{"-flags", "+ildct+ilme", "-x264-params", "tff=1"}, true},
+		{"progressive", nil, false},
+	} {
+		args := append([]string{"-f", "lavfi", "-i", "testsrc2=size=720x576:rate=25", "-t", "2", "-c:v", "libx264", "-preset", "ultrafast"}, c.extra...)
+		rec := &testRecording{}
+		rec.appendTS(t, r, genTS(t, r, args...))
+		if v, _ := videoStream(rec.probe); v.Interlaced != c.want || v.InterlacedPicture() != c.want {
+			t.Errorf("%s: probe %+v", c.name, v)
+		}
+	}
+}

@@ -22,8 +22,12 @@ const RecordingContainer = "ts"
 //     device with MSE that plays no MPEG-TS, so the form is Wandlung (H-10 of package 5b).
 //   - A bit rate the probe and the index leave unknown counts as above a bit-rate limit of the
 //     profile: the form is a transcode within the limit (W-4).
-//   - An interlaced picture (the probe's field order) is never copied into the form Wandlung: it
-//     is transcoded with deinterlacing (11.2, «Zeilensprung»). The form Original keeps it.
+//   - An interlaced picture (the probe's field order or its SPS) is deinterlaced only for a device
+//     that reports no MPEG-TS, the browser (11.2, «Zeilensprung für den Browser»; E-1): there the
+//     form Wandlung transcodes it instead of copying it. A device that reports MPEG-TS and falls
+//     into the form Wandlung for another reason (its sound, no HLS) keeps the copy of the picture
+//     and shows the fields as it shows TV. A transcode deinterlaces anyway. The form Original
+//     keeps the picture as it is.
 func DecideRecording(probe transcode.Probe, caps *model.PlaybackCapabilities, limits model.PlaybackLimits, host transcode.Capabilities) Decision {
 	return DecideRecordingFor(probe, caps, limits, host, model.PlaybackPrefs{})
 }
@@ -42,6 +46,7 @@ func DecideRecordingFor(probe transcode.Probe, caps *model.PlaybackCapabilities,
 		file.VideoCodec, file.Width, file.Height = v.Codec, v.Width, v.Height
 	}
 	c := normalizeCapabilities(caps)
+	playsTS := slices.Contains(c.Containers, RecordingContainer)
 	audio := recordingAudio(&probe, c, prefs)
 	if a := audioStream(&probe, audio); a != nil {
 		file.AudioCodec = a.Codec
@@ -53,7 +58,7 @@ func DecideRecordingFor(probe transcode.Probe, caps *model.PlaybackCapabilities,
 	req := Request{Caps: c, Limits: limits, AudioStream: audio, Host: host,
 		ForceTranscode: probe.Format.BitRate == 0 && limits.MaxBitrateKbps > 0}
 	d := Decide(file, &probe, req)
-	if d.Mode == ModeRemux && v != nil && interlacedField(v.FieldOrder) {
+	if d.Mode == ModeRemux && v != nil && v.InterlacedPicture() && !playsTS {
 		req.ForceTranscode = true
 		d = Decide(file, &probe, req)
 	}
@@ -66,15 +71,6 @@ func recordingAudio(probe *transcode.Probe, c model.PlaybackCapabilities, prefs 
 	decodes := func(codec string) bool { return slices.Contains(c.Audio, codec) }
 	i, _ := trackpick.Audio(probe.AudioTracks(), trackpick.Context{Prefs: prefs}, decodes)
 	return i
-}
-
-// interlacedField reports whether ffprobe's field order names an interlaced picture.
-func interlacedField(order string) bool {
-	switch order {
-	case "tt", "bb", "tb", "bt":
-		return true
-	}
-	return false
 }
 
 // RecordingTarget is the transcode target of the form Wandlung of a recording decided by

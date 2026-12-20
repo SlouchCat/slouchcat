@@ -227,3 +227,23 @@ func FuzzReadAnchor(f *testing.F) {
 		}
 	})
 }
+
+// TestSPSInterlaced (H-4): the probe of a recording reads the SPS of its H.264 picture as the live
+// reception does: frame_mbs_only_flag 0 is interlaced, 1 progressive, no SPS unknown (false).
+func TestSPSInterlaced(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		key  livetest.Frame
+		want bool
+	}{
+		{"interlaced", livetest.H264IDRInterlaced, true},
+		{"progressive", livetest.H264IDRProgressive, false},
+		{"no SPS read", livetest.H264IDR, false},
+	} {
+		s := livetest.NewStream()
+		s.Key = c.key
+		if got := spsInterlaced(s.Frames(30)); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}

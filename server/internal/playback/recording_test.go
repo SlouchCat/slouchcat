@@ -50,6 +50,11 @@ func TestDecideRecordingConversion(t *testing.T) {
 	}
 	app := &model.PlaybackCapabilities{Containers: []string{"mp4", "ts"}, Video: []string{"h264"}, Audio: []string{"aac"}, HLS: "native"}
 	noHLS := &model.PlaybackCapabilities{Containers: []string{"mp4", "ts"}, Video: []string{"h264"}, Audio: []string{"aac"}, HLS: "none"}
+	appAC3 := &model.PlaybackCapabilities{Containers: []string{"mp4", "ts"}, Video: []string{"h264"}, Audio: []string{"ac3"}, HLS: "native"}
+	spsInterlaced := func(p transcode.Probe) transcode.Probe {
+		p.Streams[0].Interlaced = true
+		return p
+	}
 	host := transcode.Capabilities{Backend: transcode.BackendVAAPI}
 	for _, c := range []struct {
 		name   string
@@ -64,6 +69,13 @@ func TestDecideRecordingConversion(t *testing.T) {
 		{"interlaced in the browser", probe(4_000_000, "tt"), nil, model.PlaybackLimits{}, ModeTranscode},
 		{"interlaced on the app", probe(4_000_000, "tt"), app, model.PlaybackLimits{}, ModeDirect},
 		{"progressive in the browser", probe(4_000_000, "progressive"), nil, model.PlaybackLimits{}, ModeRemux},
+		// E-1: a device that reports MPEG-TS keeps the copy of an interlaced picture when only its
+		// sound or the missing HLS bring it into the form Wandlung.
+		{"interlaced, sound the app lacks", probe(4_000_000, "tt"), appAC3, model.PlaybackLimits{}, ModeRemux},
+		{"interlaced without HLS, with ts", probe(4_000_000, "tt"), noHLS, model.PlaybackLimits{}, ModeRemux},
+		// H-4: the SPS says interlaced where ffprobe's field order does not.
+		{"interlaced by its SPS in the browser", spsInterlaced(probe(4_000_000, "progressive")), nil, model.PlaybackLimits{}, ModeTranscode},
+		{"interlaced by its SPS, unknown field order", spsInterlaced(probe(4_000_000, "")), nil, model.PlaybackLimits{}, ModeTranscode},
 	} {
 		d := DecideRecording(c.probe, c.caps, c.limits, host)
 		if d.Mode != c.mode {

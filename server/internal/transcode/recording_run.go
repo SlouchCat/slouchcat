@@ -109,7 +109,7 @@ func recordingArgs(caps Capabilities, pr Probe, p Plan, start, stop int, a recor
 	es, hasAudio := a.audio(uint16(src.PID)) //nolint:gosec // G115: a PID has 13 bits
 	hasAudio = hasAudio && wantAudio
 	encode = hasVideo && !t.VideoCopy
-	deint := encode && interlaced(v.FieldOrder)
+	deint := encode && v.InterlacedPicture()
 
 	args = []string{"-nostdin", "-hide_banner", "-loglevel", "error"}
 	var c chain

@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"github.com/slouchcat/slouchcat/server/internal/live/ts"
 )
 
 const (
@@ -99,6 +101,14 @@ func (r Runner) ProbeRecording(ctx context.Context, workRoot string, data []byte
 	if err := recordingStreamFields(out.buf.Bytes(), &p); err != nil {
 		return Probe{}, err
 	}
+	if spsInterlaced(data) {
+		for i := range p.Streams {
+			if p.Streams[i].Type == "video" {
+				p.Streams[i].Interlaced = true
+				break
+			}
+		}
+	}
 	p.Format.Tags = nil
 	p.Format.Size = 0
 	p.Chapters = nil
@@ -106,6 +116,20 @@ func (r Runner) ProbeRecording(ctx context.Context, workRoot string, data []byte
 		p.Streams[i].Title = "" // the language stays: the choice of the sound needs it
 	}
 	return p, nil
+}
+
+// spsInterlaced reports whether the SPS of the H.264 picture in data (a recording from an entry
+// point on) allows interlaced pictures, as the live reception decides it (ts.Checker.Interlaced);
+// false when no SPS is read.
+func spsInterlaced(data []byte) bool {
+	c := ts.NewChecker()
+	for off := 0; off+ts.PacketSize <= len(data); off += ts.PacketSize {
+		c.Feed(data[off : off+ts.PacketSize])
+		if interlaced, known := c.Interlaced(); known {
+			return interlaced
+		}
+	}
+	return false
 }
 
 // capWriter keeps at most max bytes and notes whether more came; it takes everything, so the
