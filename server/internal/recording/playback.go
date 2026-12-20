@@ -403,6 +403,15 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 	ps.begun = s.playSeq
 	s.plays[id] = ps
 	s.plmu.Unlock()
+	// Until it is admitted the playback goes again on every way out, a panic included (P-1): a
+	// registered playback that is never admitted would count as a stream until it idles out.
+	defer func() {
+		s.plmu.Lock()
+		if !ps.admitted && s.plays[id] == ps {
+			delete(s.plays, id)
+		}
+		s.plmu.Unlock()
+	}()
 	// register runs under the library's start lock: a playback of the same login and recording is
 	// replaced (W-2, like the library's endReplaced), so a restart of the same recording does not
 	// count against itself; it ends only when the new one is admitted. The counts of the library
@@ -442,11 +451,6 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 		err = register(0, 0)
 	}
 	if err != nil {
-		s.plmu.Lock()
-		if s.plays[id] == ps {
-			delete(s.plays, id)
-		}
-		s.plmu.Unlock()
 		return model.RecordingPlayback{}, err
 	}
 	out := model.RecordingPlayback{Form: ps.form, SessionID: id, AvailableMs: ps.available().Milliseconds(), Growing: !ps.ended}
@@ -708,6 +712,9 @@ type probeCall struct {
 	done chan struct{}
 	p    transcode.Probe
 	err  error
+	// deleted: the recording was deleted while the probe ran, its failure is not remembered (P-3);
+	// guarded by probeMu.
+	deleted bool
 }
 
 // probeOf returns the probe of the recording; the first playback makes it (section 11.2) from the
@@ -763,13 +770,14 @@ func (s *Service) probeOf(ctx context.Context, row recordingq.Recording, ps *pla
 	}
 }
 
-// probeDone ends the probe call c of a recording: a failed probe is remembered for probeRetry, and
-// remembered failures that have expired are swept on the way (R-4, no timer).
+// probeDone ends the probe call c of a recording: a failed probe is remembered for probeRetry, unless
+// the recording was deleted meanwhile, and remembered failures that have expired are swept on the
+// way (R-4, no timer).
 func (s *Service) probeDone(recordingID int64, c *probeCall, failed bool, err error) {
 	now := s.now()
 	s.probeMu.Lock()
 	delete(s.probing, recordingID)
-	if failed {
+	if failed && !c.deleted {
 		for id, at := range s.probeFailed {
 			if now.Sub(at) >= probeRetry {
 				delete(s.probeFailed, id)
@@ -1277,6 +1285,9 @@ func (s *Service) endRecordingPlayback(recordingID int64) {
 	s.endWhere(func(ps *playSession) bool { return ps.recording == recordingID })
 	s.probeMu.Lock()
 	delete(s.probeFailed, recordingID)
+	if c, ok := s.probing[recordingID]; ok {
+		c.deleted = true // a probe still running does not remember its failure (P-3)
+	}
 	s.probeMu.Unlock()
 }
 

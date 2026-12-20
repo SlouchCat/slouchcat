@@ -143,3 +143,61 @@ func TestPlaybackLibraryStartAgainstRecordingStart(t *testing.T) {
 
 // primaryLogin is the session of login id of the primary profile.
 func primaryLogin(id int64) model.Session { return login(pPrimary, id) }
+
+// P-2: the start of the library and the start of a recording's playback at a limit of one, in both
+// orders forced: the first holds inside its admission (the count of the streams under the library's
+// start lock) until the second waits for the lock; exactly the first gets the stream.
+func TestPlaybackLibraryAndRecordingStartInterleaved(t *testing.T) {
+	for _, recordingFirst := range []bool{true, false} {
+		synctest.Test(t, func(t *testing.T) {
+			e := newPlayEnv(t)
+			id, _ := e.recorded(1, model.RecordingCompleted, 8)
+			s := primaryLogin(1)
+			s.Profile.Effective.MaxStreams = 1
+			var library atomic.Int32
+			counted, release := make(chan struct{}), make(chan struct{})
+			var held atomic.Bool
+			hold := func() {
+				if held.CompareAndSwap(false, true) {
+					close(counted)
+					<-release
+				}
+			}
+			startLibrary := func() error {
+				return e.pb.AdmitStream(context.Background(), s, e.svc.now(), func(profile, _ int) error {
+					if !recordingFirst {
+						hold()
+					}
+					if profile+int(library.Load()) >= 1 {
+						return &model.StreamLimitError{MaxStreams: 1, ActiveStreams: profile}
+					}
+					library.Add(1)
+					return nil
+				})
+			}
+			e.extra = func(int64, int64) (int, int) {
+				if recordingFirst {
+					hold()
+				}
+				n := int(library.Load())
+				return n, n
+			}
+			var recErr, libErr error
+			var wg sync.WaitGroup
+			first, second := func() { _, recErr = e.start(s, id, appCaps) }, func() { libErr = startLibrary() }
+			if !recordingFirst {
+				first, second = second, first
+			}
+			wg.Go(first)
+			<-counted
+			wg.Go(second)
+			synctest.Wait()
+			close(release)
+			wg.Wait()
+			if recordingFirst && (recErr != nil || !errors.Is(libErr, model.ErrStreamLimit)) ||
+				!recordingFirst && (libErr != nil || !errors.Is(recErr, model.ErrStreamLimit)) {
+				t.Errorf("recording first %v: recording %v, library %v", recordingFirst, recErr, libErr)
+			}
+		})
+	}
+}

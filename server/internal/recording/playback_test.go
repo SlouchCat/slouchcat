@@ -1353,3 +1353,59 @@ func TestPlaybackProbeFailuresDoNotGrow(t *testing.T) {
 		t.Error("the failure of a deleted recording stays")
 	}
 }
+
+// P-1: a start that leaves between its registration and its admission in an unexpected way (here a
+// panic in the count of the streams) leaves no playback behind that would count as a stream.
+func TestPlaybackRegistrationGoesOnEveryWayOut(t *testing.T) {
+	e := newPlayEnv(t)
+	id, _ := e.recorded(1, model.RecordingCompleted, 8)
+	s := login(pPrimary, 1)
+	s.Profile.Effective.MaxStreams = 1
+	e.extra = func(int64, int64) (int, int) { panic("count") }
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the start did not panic")
+			}
+		}()
+		_, _ = e.start(s, id, appCaps)
+	}()
+	e.extra = nil
+	if n := e.playCount(); n != 0 {
+		t.Errorf("%d playbacks after a start that panicked", n)
+	}
+	if _, err := e.start(s, id, appCaps); err != nil {
+		t.Errorf("the next start: %v", err)
+	}
+}
+
+// P-3: a probe that still runs when its recording is deleted does not remember its failure after the
+// deletion.
+func TestPlaybackProbeFailureAfterDeletion(t *testing.T) {
+	e := newPlayEnv(t)
+	entered, release := make(chan struct{}), make(chan struct{})
+	e.svc.prober = func(context.Context, string, []byte) (transcode.Probe, error) {
+		close(entered)
+		<-release
+		return transcode.Probe{}, errors.New("ffprobe: exit status 1")
+	}
+	id, _ := e.recorded(1, model.RecordingCompleted, 8)
+	row := int64(e.count(`SELECT id FROM recordings WHERE public_id = ?`, id))
+	done := make(chan error, 1)
+	go func() {
+		_, err := e.start(login(pPrimary, 1), id, appCaps)
+		done <- err
+	}()
+	<-entered
+	e.svc.endRecordingPlayback(row)
+	close(release)
+	if err := <-done; err == nil {
+		t.Fatal("a failed probe gave a playback")
+	}
+	e.svc.probeMu.Lock()
+	_, kept := e.svc.probeFailed[row]
+	e.svc.probeMu.Unlock()
+	if kept {
+		t.Error("the failure of a deleted recording's probe is remembered")
+	}
+}
