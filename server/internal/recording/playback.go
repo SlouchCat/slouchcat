@@ -364,7 +364,7 @@ func (s *Service) StartPlayback(ctx context.Context, r *http.Request, session mo
 	if s.conv != nil {
 		host = s.conv.Capabilities()
 	}
-	d := playback.DecideRecording(probe, in.Capabilities, session.Profile.Effective, host)
+	d := playback.DecideRecordingFor(probe, in.Capabilities, session.Profile.Effective, host, session.Profile.Prefs)
 	ps.form = model.RecordingFormOriginal
 	var plan transcode.Plan
 	if d.Mode != playback.ModeDirect {

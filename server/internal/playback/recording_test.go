@@ -84,3 +84,34 @@ func TestDecideRecordingConversion(t *testing.T) {
 		t.Errorf("caps changed: %+v", noHLS)
 	}
 }
+
+// DecideRecordingFor (W-1): DVB marks no track as the default; the sound follows the languages of the
+// profile, as in the library, and the target of the form Wandlung carries it. Without a track in a
+// language of the profile it is the first one.
+func TestDecideRecordingAudioLanguage(t *testing.T) {
+	t.Parallel()
+	probe := transcode.Probe{Format: transcode.Format{Name: "mpegts", BitRate: 4_000_000}, Streams: []transcode.Stream{
+		{Index: 0, Type: "video", Codec: "h264", Width: 1280, Height: 720, PixFmt: "yuv420p"},
+		{Index: 1, Type: "audio", Codec: "mp2", Channels: 2, Language: "fra", PID: 257},
+		{Index: 2, Type: "audio", Codec: "mp2", Channels: 2, Language: "deu", PID: 258},
+	}}
+	host := transcode.Capabilities{Backend: transcode.BackendSoftware}
+	for _, c := range []struct {
+		name  string
+		langs []string
+		want  int
+	}{
+		{"german profile", []string{"de"}, 2},
+		{"french profile", []string{"fr"}, 1},
+		{"no language matches", []string{"it"}, 1},
+		{"no languages", nil, 1},
+	} {
+		d := DecideRecordingFor(probe, nil, model.PlaybackLimits{}, host, model.PlaybackPrefs{AudioLanguages: c.langs})
+		if d.Mode == ModeDirect {
+			t.Fatalf("%s: the browser plays the recording directly", c.name)
+		}
+		if target := RecordingTarget(d, host); target.AudioStream != c.want {
+			t.Errorf("%s: sound %d, want %d", c.name, target.AudioStream, c.want)
+		}
+	}
+}

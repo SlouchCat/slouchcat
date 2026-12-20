@@ -429,3 +429,27 @@ func TestConversionGrows(t *testing.T) {
 		t.Errorf("head for another profile: %v", err)
 	}
 }
+
+// TestConversionSoundOfTheProfile (W-1): the form Wandlung plays the sound in the language of the
+// profile, not the first track of the tables; the plan's target names its stream, whose PID the
+// runs map (package transcode, TestRecordingPIDAfterTableChange).
+func TestConversionSoundOfTheProfile(t *testing.T) {
+	e := newPlayEnv(t)
+	fc := &fakeConverter{}
+	e.svc.conv = fc
+	e.svc.prober = func(context.Context, string, []byte) (transcode.Probe, error) {
+		return transcode.Probe{Format: transcode.Format{Name: "mpegts", BitRate: 4_000_000}, Streams: []transcode.Stream{
+			{Index: 0, Type: "video", Codec: "h264", Width: 1280, Height: 720, PixFmt: "yuv420p", PID: 256},
+			{Index: 1, Type: "audio", Codec: "aac", Channels: 2, Language: "fra", PID: 257},
+			{Index: 2, Type: "audio", Codec: "aac", Channels: 2, Language: "deu", PID: 258}}}, nil
+	}
+	id, _ := e.recorded(1, model.RecordingCompleted, 8)
+	s := login(pPrimary, 1)
+	s.Profile.Prefs.AudioLanguages = []string{"de"}
+	if out, err := e.start(s, id, browserCaps); err != nil || out.Form != model.RecordingFormConversion {
+		t.Fatalf("browser: %+v, %v", out, err)
+	}
+	if c := fc.only(t); c.plan.Target.AudioStream != 2 {
+		t.Errorf("sound %d, want stream 2 (deu)", c.plan.Target.AudioStream)
+	}
+}

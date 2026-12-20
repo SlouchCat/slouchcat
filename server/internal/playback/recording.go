@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/slouchcat/slouchcat/server/internal/model"
+	"github.com/slouchcat/slouchcat/server/internal/trackpick"
 	"github.com/slouchcat/slouchcat/server/internal/transcode"
 )
 
@@ -24,20 +25,32 @@ const RecordingContainer = "ts"
 //   - An interlaced picture (the probe's field order) is never copied into the form Wandlung: it
 //     is transcoded with deinterlacing (11.2, «Zeilensprung»). The form Original keeps it.
 func DecideRecording(probe transcode.Probe, caps *model.PlaybackCapabilities, limits model.PlaybackLimits, host transcode.Capabilities) Decision {
+	return DecideRecordingFor(probe, caps, limits, host, model.PlaybackPrefs{})
+}
+
+// DecideRecordingFor is DecideRecording with the sound chosen by the profile's languages (concept 32
+// section 11.4, concept 11 11.4): DVB marks no track as the default, so the rule of the library
+// (trackpick.Audio, without a remembered series choice and without an original language) picks the
+// sound the form Wandlung plays; without a track in a language of the profile it is the first one,
+// as before.
+func DecideRecordingFor(probe transcode.Probe, caps *model.PlaybackCapabilities, limits model.PlaybackLimits, host transcode.Capabilities,
+	prefs model.PlaybackPrefs,
+) Decision {
 	file := model.MediaFile{Container: RecordingContainer, Bitrate: probe.Format.BitRate, Available: true}
 	v := mainVideo(&probe)
 	if v != nil {
 		file.VideoCodec, file.Width, file.Height = v.Codec, v.Width, v.Height
 	}
-	if a := audioStream(&probe, defaultAudio(&probe)); a != nil {
+	c := normalizeCapabilities(caps)
+	audio := recordingAudio(&probe, c, prefs)
+	if a := audioStream(&probe, audio); a != nil {
 		file.AudioCodec = a.Codec
 	}
-	c := normalizeCapabilities(caps)
 	if c.HLS == "none" {
 		c.HLS = "mse"
 		c.Containers = slices.DeleteFunc(slices.Clone(c.Containers), func(s string) bool { return s == RecordingContainer })
 	}
-	req := Request{Caps: c, Limits: limits, AudioStream: -1, Host: host,
+	req := Request{Caps: c, Limits: limits, AudioStream: audio, Host: host,
 		ForceTranscode: probe.Format.BitRate == 0 && limits.MaxBitrateKbps > 0}
 	d := Decide(file, &probe, req)
 	if d.Mode == ModeRemux && v != nil && interlacedField(v.FieldOrder) {
@@ -45,6 +58,14 @@ func DecideRecording(probe transcode.Probe, caps *model.PlaybackCapabilities, li
 		d = Decide(file, &probe, req)
 	}
 	return d
+}
+
+// recordingAudio is the stream index of the sound a recording plays for the profile's languages:
+// the tracks are the probe's sound streams with their language; -1 without sound.
+func recordingAudio(probe *transcode.Probe, c model.PlaybackCapabilities, prefs model.PlaybackPrefs) int {
+	decodes := func(codec string) bool { return slices.Contains(c.Audio, codec) }
+	i, _ := trackpick.Audio(probe.AudioTracks(), trackpick.Context{Prefs: prefs}, decodes)
+	return i
 }
 
 // interlacedField reports whether ffprobe's field order names an interlaced picture.
