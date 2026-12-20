@@ -14,14 +14,10 @@ func TestRecordingMatchStaysOutOfTheLibrary(t *testing.T) {
 	e := newRecordingEnv(t)
 	e.setFolder()
 	film := e.pf.f.Movies[0]
-	e.exec(`UPDATE items SET tmdb_id = 550 WHERE id = ?`, film.ID)
+	e.pf.f.SetTMDBID(t, film.ID, 550)
 	rows := func() int {
 		t.Helper()
-		var n int
-		if err := e.pf.f.DB.Read.QueryRow(`SELECT (SELECT count(*) FROM items) + (SELECT count(*) FROM media_files)`).Scan(&n); err != nil {
-			t.Fatal(err)
-		}
-		return n
+		return e.pf.f.LibraryRows(t)
 	}
 	type call struct{ method, path, body string }
 	calls := []call{
