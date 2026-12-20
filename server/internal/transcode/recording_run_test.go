@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -385,4 +386,115 @@ exit 1
 	}
 	m.Stop("rec1")
 	waitOpen(t, &open)
+}
+
+// TestRecordingStartFailureCountsAndBacksOff (S-4): a start that fails before ffmpeg runs (the
+// entry point's picture carries no timestamp) counts as a failed run from its segment: after
+// maxFailures the session answers without reading the feed again.
+func TestRecordingStartFailureCountsAndBacksOff(t *testing.T) {
+	r := fakeFFmpeg(t, "cat >/dev/null\nexit 0\n")
+	m, err := NewManager(ManagerOptions{Runner: r, WorkDir: filepath.Join(t.TempDir(), "transcode")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	pr, segs, good := fakeRecording()
+	bad := start(-1, -1, -1) // the picture at the second entry point has no PTS
+	data := append(slices.Clone(good), bad...)
+	segs = append(segs, RecordingSegment{Offset: int64(len(good)), End: int64(len(data)), At: segs[0].Duration, Duration: 4 * time.Second})
+	p, err := NewRecordingPlan(pr, remuxTarget, segs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var open, calls atomic.Int64
+	feed := countingFeed(data, &open)
+	counted := func(ctx context.Context, off, n int64) (io.ReadCloser, error) {
+		if off == segs[1].Offset {
+			calls.Add(1)
+		}
+		return feed(ctx, off, n)
+	}
+	m.runSegments = 1 // the first run ends before the second entry point
+	s, err := m.StartRecording(context.Background(), "rec1", pr, p, counted, true, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 * maxFailures {
+		if _, err := s.OpenSegment(context.Background(), 1); err == nil {
+			t.Fatal("a segment without an anchor was delivered")
+		}
+	}
+	if n := calls.Load(); n != maxFailures {
+		t.Errorf("the feed of segment 1 was opened %d times, want %d", n, maxFailures)
+	}
+	m.Stop("rec1")
+	waitOpen(t, &open)
+}
+
+// hangingReader blocks every read until it is closed, as a store that hangs.
+type hangingReader struct {
+	once    sync.Once
+	closed  chan struct{}
+	reading chan struct{}
+}
+
+func (h *hangingReader) Read([]byte) (int, error) {
+	select {
+	case h.reading <- struct{}{}:
+	default:
+	}
+	<-h.closed
+	return 0, io.ErrClosedPipe
+}
+
+func (h *hangingReader) Close() error {
+	h.once.Do(func() { close(h.closed) })
+	return nil
+}
+
+// TestRecordingFeedHangDoesNotBlockStop (S-4): the anchor is read without the session's lock, so a
+// store that hangs holds up neither Stop nor the session: Stop returns at once, the start ends with
+// ErrClosed and the reader is closed.
+func TestRecordingFeedHangDoesNotBlockStop(t *testing.T) {
+	m, err := NewManager(ManagerOptions{Runner: Runner{FFmpegPath: "ffmpeg"}, WorkDir: filepath.Join(t.TempDir(), "transcode")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	pr, segs, _ := fakeRecording()
+	p, err := NewRecordingPlan(pr, remuxTarget, segs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := &hangingReader{closed: make(chan struct{}), reading: make(chan struct{}, 1)}
+	feed := func(context.Context, int64, int64) (io.ReadCloser, error) { return h, nil }
+	started := make(chan error, 1)
+	go func() {
+		_, err := m.StartRecording(context.Background(), "rec1", pr, p, feed, true, 0, nil)
+		started <- err
+	}()
+	<-h.reading
+	stopped := make(chan struct{})
+	go func() {
+		m.Stop("rec1")
+		close(stopped)
+	}()
+	select {
+	case <-stopped:
+	case <-time.After(killGrace):
+		t.Fatal("Stop waits for a store that hangs")
+	}
+	select {
+	case err := <-started:
+		if !errors.Is(err, ErrClosed) {
+			t.Errorf("start: %v, want ErrClosed", err)
+		}
+	case <-time.After(killGrace):
+		t.Fatal("the start waits for a store that hangs")
+	}
+	select {
+	case <-h.closed:
+	default:
+		t.Error("the reader of a stopped start is still open")
+	}
 }

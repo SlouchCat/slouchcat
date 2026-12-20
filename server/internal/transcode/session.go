@@ -82,6 +82,10 @@ type Session struct {
 	active   bool          // holds plan.Cost of the manager's budget
 	cold     bool          // idle for RemoveAfterIdle: directory removed, restarts on demand
 	closed   bool
+
+	// preparing cancels the preparation of a recording's run, which reads outside mu; nil when none
+	// is prepared. While it is set no other request starts a run.
+	preparing context.CancelFunc
 }
 
 // failure counts the failed ffmpeg runs from one start segment.
@@ -216,11 +220,15 @@ func (s *Session) OpenSegment(ctx context.Context, i int) (io.ReadSeekCloser, er
 	s.mu.Lock()
 	gen := s.gen
 	s.mu.Unlock()
+	waited := false // waited for the preparation of a recording's run: its start is no newer request's
 	for {
 		s.mu.Lock()
 		if s.closed {
 			s.mu.Unlock()
 			return nil, ErrClosed
+		}
+		if waited && s.preparing == nil {
+			gen, waited = s.gen, false
 		}
 		s.front = max(s.front, i)
 		if s.done[i] {
@@ -240,7 +248,7 @@ func (s *Session) OpenSegment(ctx context.Context, i int) (io.ReadSeekCloser, er
 				s.mu.Unlock()
 				return nil, err
 			}
-			gen = s.gen
+			gen, waited = s.gen, s.preparing != nil
 		}
 		ch := s.changed
 		s.mu.Unlock()
@@ -273,6 +281,9 @@ func (s *Session) open(name string) (io.ReadSeekCloser, error) {
 // restartLocked kills the current run and starts one at segment i, unless this request already
 // started one that failed (then its error is returned) or ffmpeg failed maxFailures times from i.
 func (s *Session) restartLocked(i int, starts *int) error {
+	if s.preparing != nil {
+		return nil // a recording's run is being prepared: the caller waits for it
+	}
 	if *starts > 0 && s.err != nil {
 		return s.err
 	}
@@ -662,6 +673,9 @@ func (s *Session) close() {
 		return
 	}
 	s.closed = true
+	if s.preparing != nil {
+		s.preparing() // the preparation of a recording's run reads no further
+	}
 	var runs []*run
 	for r := range s.live {
 		s.killLocked(r, false)
@@ -695,7 +709,7 @@ func (s *Session) idleCheck(now time.Time, idle, removeAfter time.Duration) {
 		}
 		s.releaseLocked() // also a session paused by MaxAhead
 	}
-	if removeAfter <= 0 || since <= removeAfter || s.cold || len(s.live) > 0 {
+	if removeAfter <= 0 || since <= removeAfter || s.cold || len(s.live) > 0 || s.preparing != nil {
 		return
 	}
 	s.log.Debug("transcode session idle, removing files", "session", s.id)

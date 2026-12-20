@@ -250,75 +250,134 @@ func runOffset(own recordingAnchor, at time.Duration, sec sectionAnchor, haveSec
 	return own.offset(at)
 }
 
-// startRecordingRunLocked starts a run of a recording at segment i in its new empty folder dir. It
-// reads the anchor (and, once per section, the section's) ahead from the feed, starts ffmpeg and a
-// feeder that writes the bytes read ahead first and then the rest, unchanged. The feeder ends with
-// the run: when ffmpeg exits its input breaks, when the run is killed its context closes the pipe;
-// watch waits for it.
+// startRecordingRunLocked starts a run of a recording at segment i in its new empty folder dir.
+// It reads the anchor (and, once per section, the section's) ahead from the feed without holding
+// mu (S-4): a slow store holds up neither the session's other requests nor Stop, and while it reads
+// no other request starts a run (starting). Back under mu it starts ffmpeg only when the session
+// still runs, and a feeder that writes the bytes read ahead first and then the rest, unchanged. The
+// feeder ends with the run: when ffmpeg exits its input breaks, when the run is killed its context
+// closes the pipe; watch waits for it. A start that fails counts as a failed run from i, so the
+// session stops retrying after maxFailures. mu is held on entry and on return.
 func (s *Session) startRecordingRunLocked(i int, dir string) (*run, error) {
-	p := s.plan
+	p := s.plan // appendRecording never changes the slices of a plan handed out
 	stop := runStop(p, i, s.m.runSegments)
-	off, end := p.Pieces[i].Offset, p.Pieces[stop-1].End
-	ctx, cancel := context.WithCancel(s.m.ctx)
-	fail := func(err error) (*run, error) {
-		cancel()
-		return nil, err
-	}
 	section := p.Pieces[i].Section
 	first := slices.IndexFunc(p.Pieces, func(r RecordingPiece) bool { return r.Section == section })
 	sec, haveSec := s.rec.sections[section]
-	if !haveSec {
-		if first != i {
-			head, err := s.readAhead(ctx, p.Pieces[first].Offset, p.Pieces[first].End-p.Pieces[first].Offset)
-			if err == nil {
-				if a, aerr := readAnchor(head); aerr == nil {
-					sec, haveSec = sectionAnchor{pts: a.pts, at: p.Segments[first].Start}, true
-					s.rec.sections[section] = sec
-				}
-			}
+	ctx, cancel := context.WithCancel(s.m.ctx)
+	s.preparing = cancel
+	s.mu.Unlock()
+	in, err := s.prepareRun(ctx, p, i, stop, first, sec, haveSec)
+	s.mu.Lock()
+	s.preparing = nil
+	s.broadcastLocked() // requests that waited for the preparation look again
+	if s.closed {
+		err = ErrClosed
+	}
+	if err == nil {
+		var r *run
+		if r, err = s.launchRunLocked(ctx, cancel, in, p, i, stop, dir); err == nil {
+			return r, nil
 		}
 	}
+	cancel()
+	in.close()
+	if !s.closed && !errors.Is(err, context.Canceled) {
+		f := s.failures[i]
+		s.failures[i] = failure{n: f.n + 1, err: err}
+		s.log.Warn("ffmpeg start failed", "session", s.id, "segment", i, "err", err)
+	}
+	return nil, err
+}
+
+// runInput is what a run of a recording reads before ffmpeg starts: the open reader of its bytes,
+// the bytes read ahead and the anchors.
+type runInput struct {
+	rc        io.ReadCloser
+	closeRC   func() // closes rc once
+	head      []byte
+	a         recordingAnchor
+	sec       sectionAnchor
+	haveSec   bool // sec is the section's anchor
+	sectionAt bool // sec was read now and is kept for the section
+}
+
+// close closes the reader; on a nil input it does nothing.
+func (in *runInput) close() {
+	if in != nil && in.closeRC != nil {
+		in.closeRC()
+	}
+}
+
+// prepareRun reads what a run from segment i needs before ffmpeg starts, without mu. Canceling ctx
+// closes the reader, so a store that hangs does not hold it.
+func (s *Session) prepareRun(ctx context.Context, p Plan, i, stop, first int, sec sectionAnchor, haveSec bool) (*runInput, error) {
+	in := &runInput{sec: sec, haveSec: haveSec}
+	if !haveSec && first != i {
+		head, err := s.readAhead(ctx, p.Pieces[first].Offset, p.Pieces[first].End-p.Pieces[first].Offset)
+		if err == nil {
+			if a, aerr := readAnchor(head); aerr == nil {
+				in.sec, in.haveSec, in.sectionAt = sectionAnchor{pts: a.pts, at: p.Segments[first].Start}, true, true
+			}
+		} else if ctx.Err() != nil {
+			return in, ctx.Err()
+		}
+	}
+	off, end := p.Pieces[i].Offset, p.Pieces[stop-1].End
 	rc, err := s.rec.feed(ctx, off, end-off)
 	if err != nil {
-		return fail(err)
+		return in, err
 	}
-	head := make([]byte, min(end-off, anchorBytes))
-	if _, err := io.ReadFull(rc, head); err != nil {
-		_ = rc.Close()
-		return fail(fmt.Errorf("recording: read ahead: %w", err))
+	var once sync.Once
+	in.rc = rc
+	in.closeRC = func() { once.Do(func() { _ = rc.Close() }) }
+	stopClose := context.AfterFunc(ctx, in.closeRC)
+	defer stopClose() // the feeder installs its own
+	in.head = make([]byte, min(end-off, anchorBytes))
+	if _, err := io.ReadFull(rc, in.head); err != nil {
+		if ctx.Err() != nil {
+			return in, ctx.Err()
+		}
+		return in, fmt.Errorf("recording: read ahead: %w", err)
 	}
-	a, err := readAnchor(head)
+	if in.a, err = readAnchor(in.head); err != nil {
+		return in, err
+	}
+	if !in.haveSec && first == i {
+		in.sec, in.haveSec, in.sectionAt = sectionAnchor{pts: in.a.pts, at: p.Segments[i].Start}, true, true
+	}
+	return in, nil
+}
+
+// launchRunLocked starts ffmpeg for a prepared run and its feeder. mu is held.
+func (s *Session) launchRunLocked(ctx context.Context, cancel context.CancelFunc, in *runInput, p Plan, i, stop int, dir string) (*run, error) {
+	section := p.Pieces[i].Section
+	sec, haveSec := s.rec.sections[section]
+	if !haveSec && in.sectionAt {
+		sec, haveSec = in.sec, true
+		s.rec.sections[section] = sec
+	}
+	offset := runOffset(in.a, p.Segments[i].Start, sec, haveSec)
+	args, encode, err := recordingArgs(s.m.caps, s.src.Probe, p, i, stop, in.a, offset)
 	if err != nil {
-		_ = rc.Close()
-		return fail(err)
-	}
-	if !haveSec && first == i {
-		s.rec.sections[section] = sectionAnchor{pts: a.pts, at: p.Segments[i].Start}
-	}
-	offset := runOffset(a, p.Segments[i].Start, sec, haveSec)
-	args, encode, err := recordingArgs(s.m.caps, s.src.Probe, p, i, stop, a, offset)
-	if err != nil {
-		_ = rc.Close()
-		return fail(err)
+		return nil, err
 	}
 	pr, pw, err := os.Pipe()
 	if err != nil {
-		_ = rc.Close()
-		return fail(fmt.Errorf("recording pipe: %w", err))
+		return nil, fmt.Errorf("recording pipe: %w", err)
 	}
 	cmd, err := startRecordingFFmpeg(ctx, s.m.runner.FFmpegPath, args, recordingEnv(s.m.caps.Backend, encode, s.rec.getenv), dir, pr, !encode, s.log)
 	_ = pr.Close() // ffmpeg holds its copy
 	if err != nil {
 		_ = pw.Close()
-		_ = rc.Close()
-		return fail(err)
+		return nil, err
 	}
 	fed := make(chan struct{})
 	var closeOnce sync.Once
 	closeFeed := func() {
 		closeOnce.Do(func() {
 			_ = pw.Close()
-			_ = rc.Close()
+			in.close()
 		})
 	}
 	// A killed run closes both ends at once: a write or a read that waits returns.
@@ -327,10 +386,10 @@ func (s *Session) startRecordingRunLocked(i int, dir string) (*run, error) {
 		defer close(fed)
 		defer closeFeed()
 		defer stopFeed()
-		if _, err := pw.Write(head); err != nil {
+		if _, err := pw.Write(in.head); err != nil {
 			return
 		}
-		_, _ = io.Copy(pw, rc) // a broken pipe or a closed one ends the run's input
+		_, _ = io.Copy(pw, in.rc) // a broken pipe or a closed one ends the run's input
 	}()
 	s.log.Debug("ffmpeg started", "session", s.id, "segment", i, "stop", stop, "pid", cmd.Process.Pid)
 	return &run{start: i, next: i, stop: stop, dir: dir, cmd: cmd, cancel: cancel, exited: make(chan struct{}),
@@ -347,12 +406,20 @@ func runStop(p Plan, i, most int) int {
 	return stop
 }
 
-// readAhead reads n bytes (at most anchorBytes) of the recording from off on.
+// readAhead reads n bytes (at most anchorBytes) of the recording from off on; canceling ctx closes
+// the reader.
 func (s *Session) readAhead(ctx context.Context, off, n int64) ([]byte, error) {
 	rc, err := s.rec.feed(ctx, off, min(n, anchorBytes))
 	if err != nil {
 		return nil, err
 	}
-	defer rc.Close()
-	return io.ReadAll(io.LimitReader(rc, anchorBytes))
+	var once sync.Once
+	closeRC := func() { once.Do(func() { _ = rc.Close() }) }
+	defer closeRC()
+	defer context.AfterFunc(ctx, closeRC)()
+	b, err := io.ReadAll(io.LimitReader(rc, anchorBytes))
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	return b, err
 }
