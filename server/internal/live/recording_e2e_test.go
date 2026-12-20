@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -289,7 +290,45 @@ func TestRecordingThreeAccountsOneConnection(t *testing.T) {
 		if e.p.Opens() != 1 || e.p.MostConns() != 1 {
 			t.Fatalf("%d connections, %d at the same time, want one", e.p.Opens(), e.p.MostConns())
 		}
+		// concept 32 section 18, DVR-010 «Keine Hardlinks: Die Dateien sind eigene Dateien».
+		e.checkOwnFiles(6)
 	})
+}
+
+// checkOwnFiles checks that the recording folder holds n files and indexes of recordings and that
+// each is a file of its own: one link, and no two of them the same file (DVR-010: no hard links
+// between the files of the accounts).
+func (e *recEnv) checkOwnFiles(n int) {
+	e.t.Helper()
+	var paths []string
+	var infos []os.FileInfo
+	err := filepath.WalkDir(e.media, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || (d.Name() != recstore.FileName && d.Name() != recstore.IndexName) {
+			return err
+		}
+		fi, err := os.Lstat(path)
+		if err != nil {
+			return err
+		}
+		paths, infos = append(paths, path), append(infos, fi)
+		return nil
+	})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if len(paths) != n {
+		e.t.Fatalf("%d files and indexes, want %d", len(paths), n)
+	}
+	for i, fi := range infos {
+		if st, ok := fi.Sys().(*syscall.Stat_t); !fi.Mode().IsRegular() || !ok || st.Nlink != 1 {
+			e.t.Fatalf("%s is no file of its own: mode %v, %+v", paths[i], fi.Mode(), fi.Sys())
+		}
+		for j := i + 1; j < len(infos); j++ {
+			if os.SameFile(fi, infos[j]) {
+				e.t.Fatalf("%s and %s are the same file", paths[i], paths[j])
+			}
+		}
+	}
 }
 
 // TestRecordingAcrossASourceChange (concept 32 section 5.4, A-10): the source of the channel is
