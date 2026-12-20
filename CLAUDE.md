@@ -35,7 +35,10 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
 2. **Titelabfragen nur über `visibility`.** SQL mit `items`, `media_files` oder `tracks` sowie der Import
    von `store/systemq` sind nur in den Paketen `visibility`, `admin`, `library`, `metadata`, `jobs`,
    `notify`, `offline` erlaubt (Analyzer `itemsaccess`, `depguard`). Abfragen in `queries/scoped/` müssen
-   `visible_items` enthalten. Nicht sichtbar heisst 404, nie 403.
+   `visible_items` enthalten. Nicht sichtbar heisst 404, nie 403. Fernsehaufnahmen (Konzept 32) stehen
+   in eigenen Tabellen, nie in `items`: `store/recordingq` importiert nur das Paket `recording`
+   (`depguard`), die anderen fragen seinen Dienst; Sichtbarkeit und Altersregel einer Aufnahme
+   entscheidet `recording` (Konzept 32, Abschnitt 9), auch dort heisst nicht sichtbar 404.
 3. **`os/exec` nur im Paket `transcode`**, immer `exec.CommandContext` mit Argumentliste, nie Shell
    (`forbidigo`). Einzige benannte Ausnahme: der Updater-Begleiter `server/cmd/updater` ruft
    `docker compose` auf (ADR 0024), mit denselben Bedingungen. Für Fernsehen (Konzept 31) hat
@@ -44,7 +47,19 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
    «HLS-fMP4 → TS» (`StartLiveRepack` mit `LiveRepackArgs`). Beide lesen und schreiben nur über Pipes
    (`-protocol_whitelist pipe`, festes Eingabeformat), mit leerer Umgebung, leerem Arbeitsordner unter dem
    Cache und Grenzen für Adressraum und offene Dateien direkt nach dem Start; ffmpeg bekommt nie eine
-   Adresse.
+   Adresse. Für Fernsehaufnahmen (Konzept 32) kommen zwei Aufrufe dazu, mit denselben Bedingungen: die
+   Probe einer Aufnahme (`Runner.ProbeRecording`: ffprobe liest höchstens 2 MiB MPEG-TS von `pipe:0`,
+   Ausgabe höchstens 1 MiB, höchstens 30 s) und die Wandlung für die Wiedergabe (`startRecordingFFmpeg`
+   mit `recordingArgs`, nie die Startfunktion der Bibliothek, K32-S-16: MPEG-TS von `pipe:0`, den der
+   Server aus der Aufnahme speist, fMP4-Segmente unter festen Namen in den leeren Laufordner, Bild
+   kopiert oder kodiert, höchstens 150 Segmente je Lauf). Zwei benannte Abweichungen: Kodiert ein Lauf
+   auf Hardware, enthält die Umgebung die feste Liste der Treibervariablen (`LIBVA_DRIVER_NAME`,
+   `LIBVA_DRIVERS_PATH` oder `CUDA_VISIBLE_DEVICES`, `NVIDIA_VISIBLE_DEVICES`,
+   `NVIDIA_DRIVER_CAPABILITIES`) und die Argumente nennen den Gerätepfad der Beschleunigung, sonst nie
+   einen Pfad; die Grenze für den Adressraum gilt nur, wenn das Bild kopiert wird (Entscheid vom
+   15. Dezember 2026). Ein gescheiterter Start geht nur als Fehlerklasse ins Log, nie mit seinem Text (er
+   kann den Pfad der Aufnahme tragen). Der Mitschnitt selbst startet kein ffmpeg
+   (`TestRecordingStartsNoTranscoder`, `TestRecordingWritePathImportsNoTranscoder`).
 4. **Dateizugriff mit Benutzerdaten nur über `paths`.** Relativ zu registrierten Wurzeln, `..` wird
    verworfen, Symlinks nur innerhalb der Wurzeln.
 5. **Migrationen nur vorwärts, nach Vorlage** (`server/migrations/TEMPLATE.sql.txt`):
