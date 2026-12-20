@@ -1998,7 +1998,8 @@ er wie «kein Platz» behandelt (der Planer fragt ihn vor dem Laden aber gar nic
 ### Lokaler Lauf `task ci` (20. Dezember 2026, auf Marcos Wort)
 
 Der erste volle Lauf des Zweigs, in seinen Teilen nacheinander im Käfig (24 Kerne, Deckel rund 14,5 GB),
-Stand `713d3e3b9`, der Server-Teil nach der Korrektur auf `0ffaeade4`. Nichts gepusht, kein Pull Request.
+Stand `713d3e3b9`, der Server-Teil nach der Korrektur auf `0ffaeade4`, e2e nach der Korrektur auf
+`da48781d1`. Jeder Teil ist grün gelaufen. Nichts gepusht, kein Pull Request.
 
 | Teil | Ergebnis |
 |---|---|
@@ -2009,7 +2010,7 @@ Stand `713d3e3b9`, der Server-Teil nach der Korrektur auf `0ffaeade4`. Nichts ge
 | `ci:web` | erster Lauf vom Käfig beendet (24 Vitest-Worker bei 11,1 GB Deckel, `oom-kill`); auf 12 Kernen grün: 251 Dateien, 2853 Tests (200 s) |
 | `ci:storybook` | grün, 609 Tests (137 s, 4 Worker) |
 | `build` | grün |
-| `ci:e2e:parallel` | 2 Shards, 928 von 929 grün (1666 s); rot einmal `e2e/admin-tv-channels.spec.ts:166` in Firefox |
+| `ci:e2e:parallel` | erster Lauf 928 von 929 (rot einmal `e2e/admin-tv-channels.spec.ts:166` in Firefox); nach `da48781d1` grün: 2 Shards, 476 und 453 Tests, 929 von 929 (1626 s) |
 
 - **Befund, behoben (`0ffaeade4`):** Der Analyzer `itemsaccess` (Regel 2) meldete in
   `server/internal/api/recording_match_review_test.go` (Paket 5a) SQL auf `items` und `media_files`. Der Test
@@ -2017,11 +2018,24 @@ Stand `713d3e3b9`, der Server-Teil nach der Korrektur auf `0ffaeade4`. Nichts ge
   `LibraryRows`); seine Aussage ist dieselbe. Der Befund blieb im Bau unbemerkt, weil
   `task server:check:fast` nur `go vet` und `go test` fährt und die Pakete `golangci-lint` einzeln riefen,
   nie `itemsaccess`.
-- **Offen, ein Wackler:** `e2e/admin-tv-channels.spec.ts:166` («the channel list: search, one Tab stop, …»,
-  Firefox, `expectFocusOn` auf dem Kästchen der Zeile 005 nach dem Anlegen einer Gruppe) war im vollen Lauf
-  einmal rot und einzeln mit `--repeat-each=5` fünfmal grün. Die Datei und `web/src` (ausser den Texten) sind
-  gegenüber `main` unverändert. Lokal gibt es keinen zweiten Versuch (`retries` nur in der CI: 1). Die ganze
-  e2e-Suite ist damit in einem Durchgang noch nicht grün gelaufen.
+- **Wackler, behoben (`da48781d1`):** `e2e/admin-tv-channels.spec.ts:166` («the channel list: search, one
+  Tab stop, …», Firefox) war im vollen Lauf einmal rot: Der Fokus stand auf dem Schalter der Zeile 005 statt
+  auf ihrem Kästchen. Ursache aus dem Trace: Nach einer Sammelaktion lädt die Seite die Listen neu und setzt
+  erst dann einen verlorenen Fokus auf eine Zeile zurück (`useChannelBulk.ts`, `refresh`;
+  `rowFocus.ts`, `refocusAfterListAction`). Der Test wartete nur auf die Meldung und rief dann `resetFocus`;
+  unter Last kam die Rückgabe der Seite danach, das erste Tab von `toBox` ging vom Kästchen zum Schalter, und
+  `Home` und die Pfeile behielten die Spalte. Kein Fehler des Produkts und nichts von diesem Zweig: Test und
+  Code stehen so in `main`. Der Test wartet jetzt nach jeder der drei Sammelaktionen, bis der Fokus in der
+  Liste liegt (`focusBackInList`); kein längeres Timeout, keine Wiederholung, nichts abgeschwächt.
+  Nachgestellt auf zwei Kernen (`taskset -c 4-5`, `--repeat-each=20`): vorher 3 von 20 rot, nachher 20 von 20
+  grün; ganzer Spec in Chromium und Firefox 36 grün; ganze Suite danach 929 von 929. Unabhängig geprüft:
+  «bereit».
+- **Aus der Prüfung, nicht behoben (steht so in `main`, eigener Schritt):** `expectNoFocusTrap`
+  (`web/e2e/keyboard.ts`) wertet «Fokus auf `body`» als Ende der Seite. Direkt nach `resetFocus` liegt der
+  Fokus auf `body`, der Helfer kehrt also ohne ein Tab zurück: An 29 Stellen der Specs (`resetFocus(page)`
+  unmittelbar vor `expectNoFocusTrap(page)`) findet die Prüfung «keine Fokusfalle» aus Regel 8 nicht statt.
+  Wird das behoben, braucht `e2e/admin-tv-groups.spec.ts:274-282` dasselbe Warten wie oben (das Löschen einer
+  Zeile gibt den Fokus ebenfalls spät zurück).
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
