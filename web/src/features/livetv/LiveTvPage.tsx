@@ -38,6 +38,7 @@ import {
   RecordingsAreaFailed,
   RUNNING_ALL_KEY,
 } from './RecordingsArea';
+import { OutcomeRegions } from './OutcomeRegions';
 import { recordingTitle } from './recordingText';
 import { useNowNextRefresh, useProgrammeClock } from './useProgrammeClock';
 import styles from './LiveTv.module.css';
@@ -283,11 +284,12 @@ export function LiveTvPage() {
               {states}
               {channelList}
             </div>
-            {/* The result of an order or a stop: a live region that is always there (announced
-              also the first time), beside the list above the area on wide screens. */}
+            {/* The result of an order or a stop: live regions that are always there (announced
+              also the first time; failures at once), beside the list above the area on wide
+              screens. */}
             {recordings && (
-              <div className={styles.outcome} aria-live="polite">
-                {outcome && <Notice tone={outcome.tone} title={outcome.text} live={false} />}
+              <div className={styles.outcome}>
+                <OutcomeRegions outcome={outcome} />
               </div>
             )}
             {storageFailed && (

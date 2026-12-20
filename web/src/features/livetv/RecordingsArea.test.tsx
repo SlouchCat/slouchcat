@@ -501,6 +501,36 @@ describe('the recordings of «Fernsehen»', () => {
     expect(container.querySelector('main [aria-live="polite"]')).toBe(region);
   });
 
+  // H-neu-1: a failure is announced at once, in a second region that is always there.
+  it('says a failed stop in an assertive region, a success in the polite one (H-neu-1)', async () => {
+    recordingsApi({
+      channels: [
+        channel(1, 'Eins', {
+          now: {
+            title: 'Abendnachrichten',
+            start: at(-10),
+            end: at(20),
+            recording: { id: 'r1', state: 'recording', canEdit: true },
+          },
+        }),
+      ],
+      routes: { 'POST /live/recordings/r1/stop': () => problem(500, 'internal') },
+    });
+    const { container } = renderApp('/tv');
+    await area();
+    const polite = container.querySelector('main [aria-live="polite"]');
+    const assertive = container.querySelector('main [aria-live="assertive"]');
+    expect(assertive).not.toBeNull();
+    expect(assertive).toBeEmptyDOMElement();
+    await userEvent.click(screen.getByRole('button', { name: 'Aufnahme beenden: Eins' }));
+    await userEvent.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Beenden' }),
+    );
+    await waitFor(() => expect(assertive).not.toBeEmptyDOMElement());
+    expect(polite).toBeEmptyDOMElement();
+    expect(container.querySelector('main [aria-live="assertive"]')).toBe(assertive);
+  });
+
   it('waits on «Beenden» while its stop is on its way: one call (H-7)', async () => {
     let finish: (response: Response) => void = () => undefined;
     const { calls } = recordingsApi({
@@ -530,12 +560,54 @@ describe('the recordings of «Fernsehen»', () => {
     await userEvent.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Beenden' }),
     );
-    await waitFor(() => expect(button).toBeDisabled());
+    // It ignores a press while the stop is on its way but keeps the focus (N-1: `aria-disabled`).
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
     await userEvent.click(button);
     expect(screen.queryByRole('alertdialog')).toBeNull();
     finish(new Response(null, { status: 204 }));
     expect(await screen.findByText('Aufnahme beendet.')).toBeVisible();
     expect(calls.filter((call) => call.path === '/live/recordings/r9/stop')).toHaveLength(1);
+  });
+
+  // N-1 of the second review: the question gives the focus back to the line's button; the button
+  // must not drop it to the body while the stop is on its way. Still one call.
+  it('keeps the focus on the button of the line after the question is confirmed by keyboard (N-1)', async () => {
+    let finish: (response: Response) => void = () => undefined;
+    const { calls } = recordingsApi({
+      channels: [
+        channel(1, 'Eins', {
+          now: {
+            title: 'Abendnachrichten',
+            start: at(-10),
+            end: at(20),
+            recording: { id: 'r1', state: 'recording', canEdit: true },
+          },
+        }),
+      ],
+      routes: {
+        'POST /live/recordings/r1/stop': () =>
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          }),
+      },
+    });
+    renderApp('/tv');
+    const button = await screen.findByRole('button', { name: 'Aufnahme beenden: Eins' });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = await screen.findByRole('alertdialog', { name: 'Aufnahme beenden?' });
+    expect(within(dialog).getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
+    await userEvent.tab();
+    expect(within(dialog).getByRole('button', { name: 'Beenden' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(button).toHaveFocus());
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Enter}');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    finish(new Response(null, { status: 204 }));
+    expect(await screen.findByText('Aufnahme beendet.')).toBeVisible();
+    expect(calls.filter((call) => call.path === '/live/recordings/r1/stop')).toHaveLength(1);
   });
 
   it('does not ask for the storage without the TV right (H-9)', async () => {

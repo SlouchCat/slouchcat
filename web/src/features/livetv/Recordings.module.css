@@ -549,3 +549,8 @@
   justify-content: flex-end;
   gap: var(--sc-space-2);
 }
+
+/* The regions of a result (OutcomeRegions): empty they take no room. */
+.outcomeRegion > * {
+  margin-block-end: var(--sc-space-6);
+}

@@ -241,8 +241,9 @@ function RunningCard({ recording, now, onStop, stopping }: RunningCardProps) {
               size="sm"
               icon="stop"
               aria-label={t('liveTv.recordings.stop.confirmFor', { title })}
-              isDisabled={stopping}
-              onPress={() => onStop(recording)}
+              // Focusable while its stop is on its way: the question returns the focus here (N-1).
+              aria-disabled={stopping || undefined}
+              onPress={() => stopping || onStop(recording)}
             >
               {t('liveTv.recordings.stop.confirm')}
             </SpatialButton>
@@ -393,7 +394,11 @@ export function RecordingsArea({
     retry: () => void query.refetch(),
   });
 
-  useRecordingsRefresh(running.data?.pages[0]?.items, upcoming.data?.pages[0]?.items);
+  useRecordingsRefresh(
+    running.data?.pages[0]?.items,
+    upcoming.data?.pages[0]?.items,
+    Math.max(running.dataUpdatedAt, upcoming.dataUpdatedAt),
+  );
 
   const runningItems = running.data?.pages[0]?.items ?? [];
   const upcomingItems = nextUpcoming(upcoming.data?.pages[0]?.items ?? [], SHOWN.upcoming);

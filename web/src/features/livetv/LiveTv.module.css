@@ -57,10 +57,6 @@
   grid-area: outcome;
 }
 
-.outcome > * {
-  margin-block-end: var(--sc-space-6);
-}
-
 .areaSlot {
   grid-area: area;
   min-width: 0;

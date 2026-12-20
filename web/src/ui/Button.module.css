@@ -32,9 +32,11 @@
 /*
  * Disabled (concept 24, Z-5): recognisable by its shape, not by paleness. A dashed outline, no
  * fill, the label in the muted text colour (at least 7:1). The overlay variant keeps its dark
- * ground over the picture (its rule below outranks this one).
+ * ground over the picture (its rule below outranks this one). `aria-disabled` looks the same: a
+ * button that keeps its focus while its action is on its way (the focus returns to it from a dialog).
  */
-.button:disabled {
+.button:disabled,
+.button[aria-disabled='true'] {
   border-style: dashed;
   border-color: var(--sc-color-border-control);
   background-color: transparent;
@@ -44,7 +46,7 @@
 
 /* Native states, so plain buttons and links (browsing pages) and react-aria buttons (forms) look the
    same; data-pressed is react-aria's press state, which also covers touch. */
-.button:active:not(:disabled),
+.button:active:not(:disabled, [aria-disabled='true']),
 .button[data-pressed] {
   transform: scale(0.97);
 }
