@@ -1565,7 +1565,7 @@ Heute ist `/tv` einspaltig (`LiveTvPage.tsx`, `ChannelList.tsx`). Neu [M 6.1]:
   2. «Läuft gerade» mit der Zahl im Kopf: je laufender Aufnahme eine Karte mit Hintergrundbild, Sender, Titel,
      «n von m Min.», Grösse, Fortschritt, «Von Beginn ansehen» und, mit `canEdit`, «Beenden».
   3. «Geplant» mit «Alle»: die nächsten zwei Aufnahmen als Zeilen (Tag, Beginn, Senderlogo, Titel, «Sender ·
-     Einzelaufnahme» oder «Serienaufnahme», Menü «…»). Wartende stehen zuerst, mit dem Wort «Wartet» und dem
+     Einzelaufnahme» oder «Serienaufnahme», Menü «…»). Wartende stehen zuerst, mit dem Etikett «Wartend» (7.1) und dem
      Wartegrund in einem Satz [A].
   4. «Serienaufnahmen» mit Zahl und «Alle»: höchstens zwei Regeln als Zeilen [A]. Der Auftrag verlangt den Block
      (6.1); das Mockup zeigt ihn nicht.
@@ -1749,7 +1749,7 @@ Die Nutzungszahlen stehen in der vorhandenen Statistik (16), nicht hier.
   sie die Unterleiste der App («Start», «Suche», «Downloads», «Wünsche», «Mehr»; `shell/AppShell.kt`,
   `shell/Registry.kt`); die Hauptziele der App sind von dort nur über Zurück erreichbar, und Zurück führt aus dem
   Fernsehen dorthin, woher es geöffnet wurde [A]. Ab 700 dp zeigt die App statt der Unterleiste eine Seitenspalte;
-  wie die Leiste des Fernsehens dort steht, legt die Ergänzung zum Mockup fest (entsteht vor den Paketen 6 und 7)
+  wie die Leiste des Fernsehens dort steht, legt die Ergänzung zum Mockup fest (14.10; dort als Weiche für Marco)
   [A]. Den Eintrag «Statistik» des Mockups gibt es nicht (E-M7).
 - **Aufnahmen**: Reiter, Filter, Suche, Karten, Einzelheiten und Serie wie im Web (14.4).
 - **Aktionen** als Blatt von unten (`SlouchcatSheet`) statt der mittigen Dialoge des Mockups, mit denselben
@@ -1831,8 +1831,9 @@ Konzept und dem gebauten Vertrag.
   einer Serienregel (7.6, 16.2), «Erstellt von» (9.2; braucht V-1).
 
 **Was das Mockup nicht zeigt und wie es abgeleitet wird.** Gezeichnet wird es in der Ergänzung zum Mockup unter
-`docs/planning/mockups/32-aufnahmen/ergaenzung/`; sie entsteht vor den Paketen 6 und 7, und dass sie vorliegt und
-von Marco freigegeben ist, ist Voraussetzung für deren Bau (20.2). Mit ihr sieht Marco auch die Vorschläge zur
+`docs/planning/mockups/32-aufnahmen/ergaenzung/`; sie liegt seit dem 20. Dezember 2026 vor (Einstieg `index.html`,
+Verzeichnis `ERGAENZUNG.md`), und dass Marco sie freigegeben hat, ist Voraussetzung für den Bau der Pakete 6 und 7
+(20.2). Mit ihr sieht Marco auch die Vorschläge zur
 Bedienung aus 21.5.
 
 - Drei der sieben Zustände (Wartend, Abgebrochen, Fehlgeschlagen), die Gründe und Wartegründe in einem Satz und
@@ -2288,7 +2289,7 @@ Test, der sich mit Marcos Entscheid bewusst ändert (20.2).
 | Aufnahmeordner auf der Platte von Konfiguration oder Cache | Volle Aufnahmen treffen den Server | Warnung in der Verwaltung (6.1), Reserve von 2 GiB |
 | Kopie von produktiv | Aufnahmen auf test oder dev, Schreiben in den Ordner von produktiv | Herkunftsmarke an jeder Stelle, Ordnermarke, Skripte (17.2) |
 | Kinderprofile sehen kaum Aufnahmen | Viele Sendungen haben keinen Treffer und damit keine Freigabe | Gewollt (DVR-006); Korrektur von Hand durch ein berechtigtes Profil setzt eine Freigabe |
-| Das Mockup fehlte (erledigt: V3 liegt seit dem 20. Dezember 2026 vor, 14.1); es zeigt nicht alle Zustände | Zustände, Gründe und Hinweise, die das Mockup nicht zeigt, könnten im Bau je Client verschieden entstehen | 14.10 nennt, wie die fehlenden Zustände abgeleitet werden. Die Ergänzung zum Mockup unter `docs/planning/mockups/32-aufnahmen/ergaenzung/` zeichnet sie für alle drei Clients; sie entsteht vor den Paketen 6 und 7, und dass sie vorliegt und von Marco freigegeben ist, ist Voraussetzung für deren Bau (20.2) |
+| Das Mockup fehlte (erledigt: V3 liegt seit dem 20. Dezember 2026 vor, 14.1); es zeigt nicht alle Zustände | Zustände, Gründe und Hinweise, die das Mockup nicht zeigt, könnten im Bau je Client verschieden entstehen | 14.10 nennt, wie die fehlenden Zustände abgeleitet werden. Die Ergänzung zum Mockup unter `docs/planning/mockups/32-aufnahmen/ergaenzung/` zeichnet sie für alle drei Clients; sie liegt seit dem 20. Dezember 2026 vor, und dass Marco sie freigegeben hat, ist Voraussetzung für den Bau der Pakete 6 und 7 (20.2) |
 | Auf dem Handy ersetzt im Fernsehen die Leiste «Fernsehen», «Programm», «Aufnahmen» die Unterleiste der App (E-M2, 14.8) | Im Fernsehen sind die Hauptziele der App nur über Zurück erreichbar; wer von dort zu «Start» oder «Suche» will, braucht einen Schritt mehr | Vorschlag [A], den Marco mit der Ergänzung sieht (21.5); Zurück führt immer dorthin, woher das Fernsehen geöffnet wurde |
 | Die Fernsehseiten beider Apps werden umgebaut (E-M2) | Ein bestehendes Verhalten (sofort der letzte Sender) entfällt; Fehler treffen das Fernsehen der Apps, Rang 1 der Prioritäten | Eigener Schritt in Paket 7 mit eigener Prüfung; die betroffenen Tests werden bewusst angepasst (20.2), die übrigen Tests des Fernsehens bleiben unverändert grün |
 
@@ -2398,7 +2399,7 @@ Gründen verschoben (20.3). Keine Vorgabe entfällt.
 Reihenfolge der Ausführung: 2, 4a, 3a, 3b, 4b, 4c, 5a, 5b, 5c, 8 (Server-Teil); 6 und 7 auf Marcos Bauauftrag, mit
 6 auch die Oberfläche von 8 (Reiter «Aufnahmen» der Statistik); 9 zum Schluss. Voraussetzung für die Pakete 6 und 7
 ist, dass die Ergänzung zum Mockup (`docs/planning/mockups/32-aufnahmen/ergaenzung/`) vorliegt und von Marco
-freigegeben ist; sie entsteht vor dem Bau. 4a kommt früh, weil es den Kern des Fernsehens berührt (Rang 1) und
+freigegeben ist; sie liegt seit dem 20. Dezember 2026 vor. 4a kommt früh, weil es den Kern des Fernsehens berührt (Rang 1) und
 nichts von den Aufnahmen voraussetzt.
 
 | # | Paket | Inhalt | Ergebnis | Vorgaben |
@@ -2542,7 +2543,7 @@ Mockup (14.10) und kann jede einzeln umstossen.
 
 | Vorschlag | Abschnitt |
 |---|---|
-| Handy: Im Fernsehen ersetzt die Leiste «Fernsehen», «Programm», «Aufnahmen» die Unterleiste der App; deren Hauptziele sind dort nur über Zurück erreichbar. Ab 700 dp (Seitenspalte) legt die Ergänzung zum Mockup die Anordnung fest (entsteht vor den Paketen 6 und 7) | 14.8, 14.10 (E-M2), 19.1 |
+| Handy: Im Fernsehen ersetzt die Leiste «Fernsehen», «Programm», «Aufnahmen» die Unterleiste der App; deren Hauptziele sind dort nur über Zurück erreichbar. Ab 700 dp (Seitenspalte) legt die Ergänzung zum Mockup die Anordnung fest (dort als Weiche für Marco) | 14.8, 14.10 (E-M2), 19.1 |
 | Handy: Die Senderliste öffnet mit dem zuletzt gesehenen Sender in Sicht und dem Vermerk «Zuletzt gesehen»; ein Antippen startet ihn. TV: Der Fokus liegt beim Öffnen auf seiner Zeile | 14.8, 14.9 |
 | Web: Taste `r` öffnet im Programmführer an der markierten Sendung direkt «Aufnahme programmieren» | 14.3 |
 | Web: Die Leertaste öffnet im Programmführer wie Enter die Auswahl, statt wie heute sofort zu schauen | 14.3 |
@@ -2551,7 +2552,7 @@ Mockup (14.10) und kann jede einzeln umstossen.
 | Web: Der Aufnahmebereich steht im Dokument nach der Senderliste (`<aside>`); die Tabulatorfolge der Liste führt nicht durch ihn | 14.2 |
 | Web: Auf `/tv/recordings` ist nur «Aufnahmen» in der Seitenleiste als aktuelle Seite markiert, nicht auch «Fernsehen» | 14.2 |
 | Senderzeile: Nimmt das Konto den Sender auf, sagt der Knopf das mit Wort und Zeichen und bietet «Aufnahme beenden» oder «Aufnahme öffnen» an | 14.2 |
-| Aufnahmebereich: Wartende stehen in «Geplant» zuerst, mit «Wartet» und dem Wartegrund; «Serienaufnahmen» zeigt höchstens zwei Regeln | 14.2 |
+| Aufnahmebereich: Wartende stehen in «Geplant» zuerst, mit «Wartend» und dem Wartegrund; «Serienaufnahmen» zeigt höchstens zwei Regeln | 14.2 |
 | Der gewählte Reiter der Seite «Aufnahmen» steht in der Adresse | 14.4 |
 | Sofortaufnahme bei erreichtem Kontingent: Die Warnung sagt, dass im Moment nicht aufgenommen werden kann; der Knopf «Aufnehmen» bleibt, die Ablehnung des Servers erscheint als Meldung | 14.5 |
 | Verwaltung: Ein Knopf speichert alle geänderten Kontingente; Fehler stehen an der Zeile | 14.7 |
