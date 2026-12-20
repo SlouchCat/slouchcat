@@ -6888,8 +6888,10 @@ export interface paths {
          *     the account of the session, the age rule, away from home without the recordings of a source
          *     «Nur im Heimnetz». A series is found when one of the recordings of it the profile sees is
          *     found; it stands, as without the parameters, with its newest recording the profile sees, and
-         *     its kind is the kind of that recording. `total` counts the entries after the filters; the
-         *     pages and the cursor are those of the view. Without the parameters the answer is unchanged.
+         *     its kind is the kind of the metadata the entry shows (`metadata.media`): its own match, or
+         *     without one the newest recording of the series with a match that the profile sees. `total`
+         *     counts the entries after the filters; the pages and the cursor are those of the view. Without
+         *     the parameters the answer is unchanged.
          */
         get: operations["listLiveRecordings"];
         put?: never;
@@ -31721,7 +31723,9 @@ export interface operations {
                 /**
                  * @description Since package 6 (V-3): the kind, only with `view=library`. `movie` and `show` are recordings
                  *     matched as a film or a series, `programme` every recording without a match. A series counts
-                 *     by its entry, its newest recording the profile sees.
+                 *     by the metadata its entry shows: the match of the entry, or without one the match of the
+                 *     newest recording of the series the profile sees with one; an entry whose match was removed
+                 *     by hand counts as `programme`. Answer and filter never disagree.
                  */
                 media?: components["schemas"]["LiveRecordingListMedia"];
                 /**
@@ -31729,7 +31733,10 @@ export interface operations {
                  *     account is answered like an unknown one: an empty list.
                  */
                 series?: string;
-                /** @description `nextCursor` of the page before; it belongs to its view. */
+                /**
+                 * @description `nextCursor` of the page before; it belongs to its view. It carries only the place in the
+                 *     view, not `q` or `media`: use it with the same filters as the page that returned it.
+                 */
                 cursor?: string;
                 /** @description Entries per page; a larger value counts as 100. */
                 limit?: number;
