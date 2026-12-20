@@ -1031,7 +1031,7 @@ Die Regel steht an **einer** Stelle im Aufnahmedienst und gilt für jede Aufnahm
 Weg:
 
 - Listen, Einzelheiten, Serienübersichten (eine Serie erscheint nur mit ihren sichtbaren Folgen; Zähler zählen
-  nur Sichtbares), ebenso die geplante Suche und der geplante Filter nach Art der Liste (V-3, V-4, 13.4): Sie
+  nur Sichtbares), ebenso die Suche und der Filter nach Art der Liste (V-3, V-4, 13.4): Sie
   finden und zählen nur, was die Liste auch ohne sie zeigt; Treffer und `total` folgen denselben Regeln wie die
   Liste (eigenes Konto 9.2, Altersregel 9.3, ausser Haus ohne Sender «Nur im Heimnetz» 9.5),
 - **Serienregeln:** Ein Profil mit Altersgrenze sieht eine Regel nur, wenn mindestens eine Aufnahme der Regel
@@ -1431,7 +1431,7 @@ Alle `x-visibility: scoped`, `x-clients: [app, tv]`. Jede verlangt das Fernsehre
 
 | Operation | Methode und Pfad | Zweck |
 |---|---|---|
-| `listLiveRecordings` | GET `/live/recordings` | Liste nach Ansicht: `upcoming` (geplant, wartend), `running`, `library` (alles mit Endzustand und Daten, dazu «Fehlgeschlagen»); Serien als Gruppen, mit `series=<Schlüssel>` die Folgen einer Serie nach Staffel und Folge; Blättern mit Cursor |
+| `listLiveRecordings` | GET `/live/recordings` | Liste nach Ansicht: `upcoming` (geplant, wartend), `running`, `library` (alles mit Endzustand und Daten, dazu «Fehlgeschlagen»); Serien als Gruppen, mit `series=<Schlüssel>` die Folgen einer Serie nach Staffel und Folge; seit Paket 6 in `library` Suche `q` und Filter `media` (V-3, V-4, 13.4); Blättern mit Cursor |
 | `getLiveRecording` | GET `/live/recordings/{recordingId}` | Einzelheiten: Zustand, Grund, Sender, Zeiten, fehlende Sekunden, Metadaten, Bilder, Fortschritt, Rechte des Profils (`canEdit`) |
 | `createLiveRecording` | POST `/live/recordings` | Einzelaufnahme (`channelId`, `programmeStart`) oder Sofortaufnahme (`channelId`, `instant`, `minutes` nur ohne Sendung); 201 mit der Aufnahme (auch wenn sie auf einen Platz wartet), 200 mit der vorhandenen, 202 ohne Inhalt (9.3) |
 | `stopLiveRecording` | POST `/live/recordings/{recordingId}/stop` | geplante absagen, wartende absagen, laufende beenden |
@@ -1450,8 +1450,9 @@ Alle `x-visibility: scoped`, `x-clients: [app, tv]`. Jede verlangt das Fernsehre
 | `getLiveRecordingImage` | GET `/live/recordings/{recordingId}/images/{kind}/{size}` | Poster, Hintergrund, Folgenbild (`http.Handler`) |
 
 Bestehende Schemas bekommen nur freiwillige Felder: `LiveProgramme` und `LiveProgrammeBrief` um das Kennzeichen
-einer Aufnahme (Kennung und Zustand) und das einer Serienregel, beide nach 9.3 gefiltert; `Notification.kind` um
-die neuen Arten (15); `Stats` um den Abschnitt `recordings` (16). Staffel und Folge bekommen die Sendungen des
+einer Aufnahme (Kennung und Zustand) und das einer Serienregel, beide nach 9.3 gefiltert und seit Paket 6 mit
+`canEdit` (V-6, 13.4); `Notification.kind` um die neuen Arten (15); `Stats` um den Abschnitt `recordings` (16),
+seit Paket 6 mit `running` im Bestand (V-5). Staffel und Folge bekommen die Sendungen des
 Programmführers nicht: Der Auftrag verlangt sie dort nicht.
 
 Fehlercodes an den neuen Operationen:
@@ -1496,23 +1497,39 @@ sich nichts. Die neuen Felder sind freiwillig, die neuen Werte in `Notification.
 Verträglichkeit kein Bruch (eine alte App zeigt eine unbekannte Art als allgemeine Meldung). Der Stand der
 Operationen mit `x-clients` wird erst nach der Freigabe des Releases eingefroren, wie üblich.
 
-### 13.4 Ergänzungen für die Oberflächen (noch nicht gebaut)
+### 13.4 Ergänzungen für die Oberflächen (gebaut mit Paket 6, Schritt A)
 
-**Geplant, nicht gebaut.** Das Mockup und Marcos Entscheide (14.10) verlangen sechs Ergänzungen am Vertrag 1.60.0.
-Alle sind additiv (neue freiwillige Felder, neue freiwillige Parameter) und gehören an den Anfang von Paket 6
-(20.2). Die Namen sind Vorschläge im Stil des Bestands; der Bau legt sie im Vertrag fest.
+**Gebaut** am 20. Dezember 2026 als erster Schritt von Paket 6 (20.2), vor jeder Oberfläche. Das Mockup und
+Marcos Entscheide (14.10) verlangen sechs Ergänzungen am Vertrag 1.60.0, dazu das Ziel der Meldungen (L-1). Alle
+sind additiv: neue freiwillige Felder und neue freiwillige Parameter; ohne die neuen Parameter antwortet
+`listLiveRecordings` wie vorher. Der Vertrag bleibt 1.60.0 (noch nicht veröffentlicht). Die Namen hat der Bau so
+festgelegt:
 
-| Nr. | Ergänzung | Vorschlag | Grund |
+| Nr. | Ergänzung | Gebaut | Grund |
 |---|---|---|---|
-| V-1 | Profil, das angelegt hat | Feld `createdByProfile` (Name des Profils, Text) an `LiveRecording` und `LiveRecordingRule`; fehlt, wenn das Profil nicht mehr besteht. Nicht `createdBy`: das heisst im Vertrag schon «E-Mail des Kontos» | «Erstellt von …» im Mockup; 9.2 («nennt das Profil, das sie angelegt hat») |
-| V-2 | Serie einer Regel | Feld `seriesKey` an `LiveRecordingRule`, derselbe Schlüssel wie `LiveRecording.seriesKey` (32 Hex-Zeichen) | Bild der Regel und Weg von der Regel zu ihren Folgen (`listLiveRecordings` mit `series`) |
-| V-3 | Filter nach Art | Parameter `media` an `listLiveRecordings`, nur mit `view=library`, Werte `movie`, `show`, `programme` (`programme` = ohne Treffer; eine Gruppe zählt nach ihrer Kopf-Folge, K32-T-55); `total` zählt nach dem Filter | Filter «Filme», «Serien», «Sendungen» (E-M3) |
-| V-4 | Suche | Parameter `q` an `listLiveRecordings`, nur mit `view=library`, 2 bis 100 Zeichen wie die übrigen `q` des Vertrags; sucht im Titel, Originaltitel, Folgentitel und im Titel der Programmdaten; Treffer und `total` folgen denselben Regeln wie die Liste (9.2, 9.3, 9.5) | Suchfeld «Aufnahmen suchen» (E-M3); ohne Parameter durchsuchte der Client nur geladene Seiten |
-| V-5 | Laufende Aufnahmen im Bestand | Feld `running` (Zahl) an `StatsRecordingsStock` | Kachel «Laufende Aufnahmen» der Statistik (16) |
-| V-6 | Recht an den Kennzeichen | Feld `canEdit` an `LiveRecordingMark` und `LiveRecordingRuleMark`, nach derselben Regel wie `LiveRecording.canEdit` und `LiveRecordingRule.canEdit` (9.2) | Die Auswahl im Programmführer (E-M1, 14.3) zeigt «Aufnahme absagen» und «Aufnahme beenden» nur dem, der es darf, ohne die Aufnahme vorher zu laden; von Marco am 20. Dezember 2026 bestätigt |
+| V-1 | Profil, das angelegt hat | Feld `createdByProfile` (Name des Profils, höchstens 60 Zeichen) an `LiveRecording` und `LiveRecordingRule`; fehlt, wenn das Profil nicht mehr besteht. Nur der Name eines Profils desselben Kontos, keine Kennung; nie in Operationen der Verwaltung. Nicht `createdBy`: das heisst im Vertrag schon «E-Mail des Kontos» | «Erstellt von …» im Mockup; 9.2 («nennt das Profil, das sie angelegt hat») |
+| V-2 | Serie einer Regel | Feld `seriesKey` an `LiveRecordingRule`, derselbe Schlüssel wie `LiveRecording.seriesKey` (32 Hex-Zeichen, je Konto signiert) | Bild der Regel und Weg von der Regel zu ihren Folgen (`listLiveRecordings` mit `series`) |
+| V-3 | Filter nach Art | Parameter `media` an `listLiveRecordings` (Schema `LiveRecordingListMedia`), Werte `movie`, `show`, `programme` (`programme` = ohne Treffer, auch nach «Zuordnung entfernt»). Eine Gruppe zählt nach ihrer Kopf-Folge, der jüngsten Folge, die das Profil sieht (K32-T-55); `total` zählt nach dem Filter | Filter «Filme», «Serien», «Sendungen» (E-M3) |
+| V-4 | Suche | Parameter `q` an `listLiveRecordings`, 2 bis 100 Zeichen nach dem Kürzen der Leerzeichen wie die übrigen `q` des Vertrags. Jedes Wort (ohne Gross- und Kleinschreibung, Zeichenformen vereinheitlicht) muss im Titel oder Folgentitel der Programmdaten oder, mit Treffer, in einem Titel des Treffers in irgendeiner Sprache, im Originaltitel oder im Titel der Folge stehen. `%` und `_` sind gewöhnliche Zeichen. Eine Gruppe ist ein Treffer, wenn eine ihrer sichtbaren Folgen trifft. Mit `q` und `media` zusammen gelten beide | Suchfeld «Aufnahmen suchen» (E-M3); ohne Parameter durchsuchte der Client nur geladene Seiten |
+| V-5 | Laufende Aufnahmen im Bestand | Feld `running` (Zahl) an `StatsRecordingsStock`: die laufenden Aufnahmen im eingestellten Speicher, nach denselben Regeln wie der übrige Bestand (16.3) | Kachel «Laufende Aufnahmen» der Statistik (16) |
+| V-6 | Recht an den Kennzeichen | Feld `canEdit` an `LiveRecordingMark` und `LiveRecordingRuleMark`, nach derselben Regel wie `LiveRecording.canEdit` und `LiveRecordingRule.canEdit` (9.2): wahr für das anlegende Profil und das Hauptprofil | Die Auswahl im Programmführer (E-M1, 14.3) zeigt «Aufnahme absagen» und «Aufnahme beenden» nur dem, der es darf, ohne die Aufnahme vorher zu laden; von Marco am 20. Dezember 2026 bestätigt |
+| L-1 | Ziel der Meldungen | `recording_failed` und `recording_incomplete` führen nach `/tv/recordings` statt `/tv`; die Meldung trägt weiter keine Kennung und keinen Titel (K32-S-08, 15). Die Handy-App lernt die Adresse in Paket 7 | Die Seite der Aufnahmen kommt mit Paket 6 |
+
+**Regeln für `q` und `media`.** Beide gelten nur mit `view=library` und nicht zusammen mit `series`; sonst
+antwortet der Server 422 `validation_failed` mit dem Feld `q` bzw. `media` und dem Code `not_allowed`, wie bei
+`series` mit falscher Ansicht. `q` zu kurz oder zu lang gibt `too_short` bzw. `too_long`, ein unbekannter Wert von
+`media` `invalid_value`. Ohne Fernsehrecht ist die Antwort zuerst 404 (9.6).
+
+**Sichtbarkeit.** Suche und Filter laufen **innerhalb** der Menge, die die Liste ohne sie zeigt: Die Abfrage
+`ListVisibleLibraryRecordings` liest nur Aufnahmen des eigenen Kontos (9.2), nach der Altersregel (9.3) und
+ausser Haus ohne Sender von Quellen «Nur im Heimnetz» (9.5); nur diese werden im Dienst gruppiert, verglichen und
+gezählt. Eine verborgene Aufnahme erreicht den Vergleich nie, also hängen weder Treffer noch `total` noch die
+Antwortzeit von ihr ab. Kein Text der Anfrage geht in SQL. Der Wächter `TestRecordingQueriesCarryTheRules` führt
+die neue Abfrage unter den Abfragen mit Regeln.
 
 Nicht vorgesehen: Bilder an den Treffern der Korrektur (`LiveRecordingMatchHit` bleibt ohne Bild, 14.6), ein Bild
-aus dem Video (E-M8) und das Löschen einer ganzen Serie (E-M6).
+aus dem Video (E-M8), das Löschen einer ganzen Serie (E-M6), eine Suche ausserhalb von `view=library` und
+Aufnahmen in der globalen Suche (21.3).
 
 ## 14. Oberflächen
 

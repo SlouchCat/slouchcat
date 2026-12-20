@@ -2061,8 +2061,8 @@ und im Entscheidungsprotokoll (Nachtrag zu Frage 41):
 | E-M7 | Statistik der Aufnahmen nur im Web |
 | E-M8 | Ohne Metadaten-Treffer eine Ersatzkarte ohne Foto, kein Bild aus dem Video |
 
-Folgen: Die Oberflächen brauchen sechs additive Ergänzungen am Vertrag (V-1 bis V-6, Konzept 13.4, **noch nicht
-gebaut**); E-M1 und E-M2 ändern bestehendes Verhalten und damit vorhandene Tests des Programmführers und der
+Folgen: Die Oberflächen brauchen sechs additive Ergänzungen am Vertrag (V-1 bis V-6, Konzept 13.4, **gebaut mit
+Paket 6, Schritt A**, Unterabschnitt unten); E-M1 und E-M2 ändern bestehendes Verhalten und damit vorhandene Tests des Programmführers und der
 zwei Fernsehseiten der Apps (Liste in Konzept 20.2).
 
 Stand der Arbeit:
@@ -2098,6 +2098,39 @@ Stand der Arbeit:
 | E-M20 | TV, Live-Bild: Knopf «Aufnehmen» im Kopf der Senderliste über dem Bild; Aufnahmetaste wirkt weiter |
 | E-M21 | TV: Aktionen über Menütaste oder langes OK, dazu die Seite der Folge; sichtbarer Hinweis auf das Menü |
 | E-M22 | TV, «Aufnahmen»: nur die vier Filter, keine Suche (Suche in Web und Handy) |
+
+#### Bau: Paket 6, Schritt A (Vertrag)
+
+Gebaut am 20. Dezember 2026 auf `claude/aufnahmen`, nur lokal (kein Push, kein Pull Request, kein `task ci`,
+nichts auf dev). Die Ergänzungen V-1 bis V-6 und das Meldungsziel L-1 stehen mit den endgültigen Namen im Konzept,
+Abschnitt 13.4; der Vertrag bleibt 1.60.0 und ist nur additiv gewachsen.
+
+| Commit | Inhalt |
+|---|---|
+| `75db5c65f` | Dienst und Abfragen: Suche und Filter in `view=library` (`FindRecordings`, `LibraryMatches`, Abfrage `ListVisibleLibraryRecordings` mit den Regeln 9.2, 9.3, 9.5), `createdByProfile`, `seriesKey` an der Regel, `canEdit` an den Kennzeichen, `running` im Bestand; Tests |
+| `d54af10da` | Vertrag (`api/openapi.yaml`), erzeugter Code aus `task gen`, Handler, Vertragstests (`recording_supplement_test.go`) |
+| `17f3e42d9` | L-1: Meldungen führen nach `/tv/recordings` |
+
+Belege (Stufe 1, je Befehl im Käfig):
+
+- `go test ./internal/recording/... ./internal/model/... -count=1`: `ok recording 90.891s`, `ok recording/store`, `ok model`;
+  darunter `TestLibrarySearchKeepsTheRules`, `TestLibrarySearchGroups`, `TestLibrarySearchLiteralAndPages`,
+  `TestLibrarySearchRefusals`, `TestRecordingSupplementFields`, `TestRuleRecordsAgainAfterAnInstantEpisode` (E-M11)
+  und der Wächter `TestRecordingQueriesCarryTheRules`.
+- `go test ./internal/api/ -count=1`: `ok api 53.489s` (mit `TestContractCoversEveryOperation`,
+  `TestXClientsCompatibility`, `TestRecordingContractHasNoQualityKnob` und den neuen
+  `TestRecordingSupplementFields`, `TestRecordingSearchThroughTheContract`, `TestStatsRecordingsRunning`).
+- `go test ./internal/notify/ -count=1`: `ok notify 6.667s` (mit `TestRecordingProblemLinksToTheRecordings`).
+- `go tool golangci-lint run` für `recording`, `model`, `store/recordingq`, `api`, `notify`: je `0 issues.`
+- `go run ./tools/itemsaccess/cmd/itemsaccess ./...`: Ausgang 0.
+- `task server:check:fast`: `go vet` grün, 38 Pakete `ok`; einmal rot `TestChannelProgrammesWithEpisodes` in
+  `internal/live` (von diesem Schritt nicht berührt), danach allein mit `-count=5` und als ganzes Paket grün
+  (`ok live 54.981s`).
+- `task web:check:fast`: Ausgang 0 (eslint, stylelint, `tsc` für beide Projekte, `i18n: 22 language files, no errors`).
+
+Zwei bestehende Tests wurden angepasst, weil sie die neuen Werte vollständig vergleichen: die Zahl der Abfragen mit
+Regeln im Wächter (10 auf 11) und der erwartete Bestand in `TestStatsEveryValue` (`Running: 1`). Abweichend vom
+Auftrag antworten `q` und `media` an falscher Stelle mit 422 `validation_failed` (wie `series`), nicht mit 400.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
