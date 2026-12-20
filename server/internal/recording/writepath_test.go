@@ -20,7 +20,9 @@ var playbackFiles = []string{"playback.go"}
 // recording cannot start the transcoder: no file of package recording but those of the playback, no
 // file of recording/store and no file of the taps of package live (live/tap*.go) imports
 // internal/transcode. The files are found by pattern, so a new file of the write path is checked
-// without being named here.
+// without being named here. Only DIRECT imports are checked: package recording imports live, and
+// live/convert.go imports transcode for the viewers' conversion. That a recording starts no
+// conversion at run time proves TestRecordingStartsNoTranscoder (package live).
 func TestRecordingWritePathImportsNoTranscoder(t *testing.T) {
 	t.Parallel()
 	const transcoder = "github.com/slouchcat/slouchcat/server/internal/transcode"
