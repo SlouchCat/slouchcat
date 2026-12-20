@@ -27,13 +27,16 @@ Was die Prüfung danach zeigte, alles im Test behoben, je Ursache ein Commit:
 Belege: ganze Suite in einem Durchgang grün (`E2E_SHARDS=2 task ci:e2e:parallel`, 476 + 453 bestanden,
 Chromium und Firefox); die vier betroffenen Tests je zehnmal in beiden Browsern auf zwei Kernen, 80 von 80.
 
-**Offen, nicht in diesem Zweig:**
+**Offen:**
 
 - Nach einem Tastatur-Drop in «Sender ordnen» ist die abgelegte Zeile nur gewählt und fokussiert, wenn der
   Server innert der 50 ms antwortet (in Chromium so gesehen); sonst steht der Fokus auf der ersten Zeile der
   Liste, ohne Auswahl (in Firefox so gesehen). Keine Falle, aber uneinheitlich (`web/src/ui/DragList.tsx`).
-- `home.spec.ts` («Tab: skip link, header, side navigation, hero, then the cards», Budget 120) brauchte in Firefox 106 Drücke: grün, aber knapp, und von den
-  Daten des Shards abhängig.
+
+**Nachtrag, gleicher Tag:** Das knappe Budget in `home.spec.ts` («Tab: skip link, header, side navigation,
+hero, then the cards») ist angehoben, von 120 auf 200. Der Gang von der ersten Karte bis ans Ende der
+Startseite brauchte 86 bis 106 Tab-Drücke, je nach den Daten des Shards; derselbe Gang nach der Posterreihe
+weiter oben in der Datei hat seit je 200.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
