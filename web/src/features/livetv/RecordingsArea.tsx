@@ -191,10 +191,12 @@ export interface RunningCardProps {
   onStop: (recording: LiveRecording) => void;
   /** Its stop is on its way: «Beenden» waits (no second call). */
   stopping: boolean;
+  /** The focus key of «Beenden» (the page moves the focus to a neighbour after a stop). */
+  focusKey?: string;
 }
 
 /** A running recording (14.2): picture, channel, title, «n von m Min.», size, progress, «Beenden». */
-export function RunningCard({ recording, now, onStop, stopping }: RunningCardProps) {
+export function RunningCard({ recording, now, onStop, stopping, focusKey }: RunningCardProps) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const title = recordingTitle(recording);
@@ -239,13 +241,14 @@ export function RunningCard({ recording, now, onStop, stopping }: RunningCardPro
         {recording.canEdit && (
           <div className={styles.runningActions}>
             <SpatialButton
+              {...(focusKey ? { focusKey } : {})}
               variant="secondary"
               size="sm"
               icon="stop"
               aria-label={t('liveTv.recordings.stop.confirmFor', { title })}
               // Focusable while its stop is on its way: the question returns the focus here (N-1).
-              aria-disabled={stopping || undefined}
-              onPress={() => stopping || onStop(recording)}
+              isWaiting={stopping}
+              onPress={() => onStop(recording)}
             >
               {t('liveTv.recordings.stop.confirm')}
             </SpatialButton>
@@ -265,6 +268,8 @@ export type Logos = ReadonlyMap<number, Pick<LiveChannel, 'id' | 'logoVersion'>>
 
 /** The focus key of the menu «…» of a planned row: the focus goes to a neighbour after a change. */
 export const upcomingRowKey = (id: string) => `rec-upcoming-${id}`;
+/** The focus key of «Beenden» of a running card: the focus goes to a neighbour after a stop. */
+export const runningCardKey = (id: string) => `rec-running-${id}`;
 /** The focus key of «Serienregel löschen» of a rule row. */
 export const ruleRowKey = (id: string) => `rec-rule-${id}`;
 

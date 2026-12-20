@@ -10340,7 +10340,8 @@
         "rule": "Serienregel öffnen",
         "ruleHelp": "Jede Folge einmal · nur {{channel}}",
         "alreadyRecorded": "Diese Sendung wird schon aufgenommen.",
-        "ended": "Diese Sendung ist vorbei."
+        "ended": "Diese Sendung ist vorbei.",
+        "alreadyPlanned": "Diese Sendung ist schon geplant."
       },
       "sandbox": {
         "recording": "Diese Aufnahme stammt aus dem anderen Betrieb. Dieser Server ändert sie nicht.",

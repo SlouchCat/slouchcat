@@ -211,7 +211,10 @@ export function LiveTvPage() {
 
   // The recordings the marks of the guide point to: the head of the choice names the reason of a
   // waiting one and who planned it (the mark itself has only its state, V-6). The same lists as the
-  // area of the page, so they come from the cache.
+  // area of the page, so they come from the cache. Only the pages loaded so far are searched: a
+  // recording beyond the first page shows its mark without reason and creator. The contract gives
+  // the mark only `id`, `state` and `canEdit` (LiveRecordingMark); more would need the server
+  // (code review H-2, a limit of the contract, noted for Marco).
   const lookup = guide && recordings;
   const upcomingList = useInfiniteQuery({ ...liveRecordingsQuery('upcoming'), enabled: lookup });
   const runningList = useInfiniteQuery({ ...liveRecordingsQuery('running'), enabled: lookup });
@@ -222,16 +225,38 @@ export function LiveTvPage() {
           .flatMap((entry) => entry.items)
           .find((entry) => entry.id === id);
 
+  // After the choice or a dialog of the guide closed, the focus is on the cell again (react-aria
+  // and CellMenu give it back). A cell that went meanwhile (the programme was read anew after
+  // 409 `programme_changed`) cannot take it: the marked cell of the grid does.
+  const settleGuideFocus = () => {
+    if (!guide) return;
+    requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active !== document.body && active.isConnected) return;
+      document
+        .querySelector<HTMLElement>('[role="grid"] [role="gridcell"][tabindex="0"]')
+        ?.focus({ preventScroll: true });
+    });
+  };
+
   const guideRecordings: GuideRecordings | undefined = recordings
     ? {
         onChoose: (chosen) => {
           setOutcome(null);
           setChoice(chosen);
         },
-        // `r`: «Aufnahme programmieren» at once; a programme that records or has ended says so.
+        // `r`: «Aufnahme programmieren» at once; a programme that records, is planned or has ended
+        // says so.
         onRecordKey: ({ channel, programme }) => {
           if (programme?.recording) {
-            setOutcome({ tone: 'info', text: t('liveTv.recordings.choice.alreadyRecorded') });
+            setOutcome({
+              tone: 'info',
+              text: t(
+                programme.recording.state === 'recording'
+                  ? 'liveTv.recordings.choice.alreadyRecorded'
+                  : 'liveTv.recordings.choice.alreadyPlanned',
+              ),
+            });
           } else if (programme && Date.parse(programme.end) <= Date.now()) {
             setOutcome({ tone: 'info', text: t('liveTv.recordings.choice.ended') });
           } else {
@@ -271,6 +296,8 @@ export function LiveTvPage() {
             title: programme.title,
             running: false,
             fromArea: false,
+            // The mark does not say whether the recording came from the rule; a programme that a
+            // rule covers stands for it (code review H-7, a limit of the contract).
             rule: programme.seriesRule !== undefined,
             removed: true,
           });
@@ -317,7 +344,10 @@ export function LiveTvPage() {
             now={clock}
             recording={recordingOf(choice.programme?.recording?.id)}
             onAction={(action) => onGuideAction(action, choice)}
-            onClose={() => setChoice(null)}
+            onClose={() => {
+              setChoice(null);
+              settleGuideFocus();
+            }}
           />
         </Suspense>
       )}
@@ -327,10 +357,14 @@ export function LiveTvPage() {
             channel={recordFor.channel}
             {...(recordFor.programme === undefined ? {} : { programme: recordFor.programme })}
             now={clock}
-            onClose={() => setRecordFor(null)}
+            onClose={() => {
+              setRecordFor(null);
+              settleGuideFocus();
+            }}
             onDone={(result) => {
               setRecordFor(null);
               setOutcome(result);
+              settleGuideFocus();
             }}
           />
         </Suspense>
@@ -365,7 +399,10 @@ export function LiveTvPage() {
             title={stopFor.title}
             running={stopFor.running}
             onConfirm={() => stop.mutate(stopFor)}
-            onClose={() => setStopFor(null)}
+            onClose={() => {
+              setStopFor(null);
+              settleGuideFocus();
+            }}
           />
         </Suspense>
       )}

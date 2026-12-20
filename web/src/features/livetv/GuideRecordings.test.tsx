@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { json, problem, renderApp } from '@/test/api';
 import { at, channel, page, recording, recordingsApi, storageOf } from '@/test/recordings';
 import type { LiveProgramme } from './programme';
@@ -92,6 +92,31 @@ const labels = (menu: HTMLElement) =>
     .map((item) => within(item).getAllByText(/./)[0]?.textContent);
 
 describe('the programme guide with recordings', () => {
+  it('asks no more without a recording folder than the guide always did (E-M9, counted)', async () => {
+    const requests = (fetchMock: { mock: { calls: unknown[][] } }) =>
+      fetchMock.mock.calls.map(([input]) => {
+        const url = new URL((input as Request).url);
+        return url.pathname.replace(/^\/api\/v1/, '');
+      });
+    const without = setup({}, false);
+    const first = renderApp('/tv?view=guide');
+    await cell(/^Doku, /);
+    await waitFor(() => expect(requests(without.fetchMock)).toContain('/live/recordings/storage'));
+    const plain = requests(without.fetchMock);
+    first.unmount();
+    vi.unstubAllGlobals();
+    const withFolder = setup();
+    renderApp('/tv?view=guide');
+    await cell(/^Doku, .*, Läuft, Serie$/);
+    await waitFor(() => expect(requests(withFolder.fetchMock)).toContain('/live/recordings'));
+    const count = (paths: string[], path: string) => paths.filter((entry) => entry === path).length;
+    // Without a folder: no list of recordings, no rules; the guide is read as often as with one.
+    expect(count(plain, '/live/recordings')).toBe(0);
+    expect(count(plain, '/live/recordings/rules')).toBe(0);
+    expect(count(plain, '/live/guide')).toBe(count(requests(withFolder.fetchMock), '/live/guide'));
+    expect(count(plain, '/live/guide')).toBe(1);
+  });
+
   it('stays as it was without a recording folder: no marks, no legend, Enter watches (E-M9)', async () => {
     setup({}, false);
     const { router } = renderApp('/tv?view=guide');
@@ -294,13 +319,72 @@ describe('the programme guide with recordings', () => {
     expect(within(head).getByText('Erstellt von Luca')).toBeVisible();
   });
 
-  it('says so when `r` meets a programme that is recorded already', async () => {
+  it('says so when `r` meets a programme that is planned or recorded already (H-8)', async () => {
     setup();
     renderApp('/tv?view=guide');
     (await cell(/^Quiz, /)).focus();
     await userEvent.keyboard('r');
+    expect(await screen.findByText('Diese Sendung ist schon geplant.')).toBeVisible();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    (await cell(/^Doku, /)).focus();
+    await userEvent.keyboard('r');
     expect(await screen.findByText('Diese Sendung wird schon aufgenommen.')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('leaves Ctrl+R, Cmd+R and Alt+R to the browser (W-1)', async () => {
+    setup();
+    renderApp('/tv?view=guide');
+    const target = await cell(/^Spielfilm, /);
+    target.focus();
+    for (const chord of ['{Control>}r{/Control}', '{Meta>}r{/Meta}', '{Alt>}r{/Alt}']) {
+      const seen = vi.fn<(prevented: boolean) => void>();
+      const listen = (event: KeyboardEvent) => {
+        seen(event.defaultPrevented);
+      };
+      window.addEventListener('keydown', listen);
+      await userEvent.keyboard(chord);
+      window.removeEventListener('keydown', listen);
+      // The key reaches the page unhandled (the browser reloads); no dialog opens.
+      expect(seen).toHaveBeenCalledWith(false);
+      expect(screen.queryByRole('dialog')).toBeNull();
+    }
+  });
+
+  it('puts the focus on the marked cell when the chosen one went after programme_changed (H-1)', async () => {
+    let gone = false;
+    setup({
+      'GET /live/guide': () =>
+        json(
+          gone
+            ? { ...guide, channels: [{ id: 1, programmes: [news] }, ...guide.channels.slice(1)] }
+            : guide,
+        ),
+      'POST /live/recordings': () => {
+        gone = true;
+        return problem(409, 'programme_changed');
+      },
+    });
+    renderApp('/tv?view=guide');
+    (await cell(/^Spielfilm, /)).focus();
+    await userEvent.keyboard('r');
+    const dialog = await screen.findByRole('dialog', { name: 'Aufnahme programmieren' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Programmieren' }));
+    await within(dialog).findByText('Diese Sendung steht nicht mehr in den Programmdaten.');
+    await waitFor(() =>
+      expect(screen.queryByRole('gridcell', { name: /^Spielfilm, / })).toBeNull(),
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    const marked = await waitFor(() => {
+      const found = screen
+        .getAllByRole('gridcell')
+        .find((entry) => entry.getAttribute('tabindex') === '0');
+      expect(found).toBeDefined();
+      return found!;
+    });
+    await waitFor(() => expect(marked).toHaveFocus());
+    expect(document.activeElement).not.toBe(document.body);
   });
 
   it('reads the guide anew when the server no longer has the programme (409 programme_changed)', async () => {

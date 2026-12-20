@@ -235,6 +235,16 @@ export function ProgrammeGuide({
     cell?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [marked]);
 
+  // A cell that goes while it has the focus (a programme the server no longer has, read anew):
+  // the focus would fall to the page; the marked cell takes it instead. `holding` says the guide
+  // had the focus when it was lost (a dialog or the choice took it away on purpose otherwise).
+  const holding = useRef(false);
+  useEffect(() => {
+    const active = document.activeElement;
+    if (!marked || !holding.current || (active !== null && active !== document.body)) return;
+    grid.current?.querySelector<HTMLElement>(cellSelector(marked))?.focus({ preventScroll: true });
+  }, [marked, rows]);
+
   /** Marks a cell; a programme near the end of what is loaded asks for the next window. */
   const mark = (next: Focus, keepTime: boolean) => {
     const programme = rows[next.row]?.programmes[next.index];
@@ -298,8 +308,9 @@ export function ProgrammeGuide({
           else onWatch(row.channel);
           break;
         case 'r':
-          // Without recordings `r` is no key of the guide (E-M9).
-          if (!recordings) return;
+          // Without recordings `r` is no key of the guide (E-M9); with a modifier it is the
+          // browser's (Ctrl+R, Cmd+R reload the page).
+          if (!recordings || event.altKey || event.ctrlKey || event.metaKey) return;
           recordings.onRecordKey(choice());
           break;
         default:
@@ -330,6 +341,14 @@ export function ProgrammeGuide({
       ref={root}
       tabIndex={-1}
       className={`${styles.guide} ${className ?? ''}`}
+      onFocus={() => {
+        holding.current = true;
+      }}
+      onBlur={(event) => {
+        // A removed cell blurs without a new target: the guide still holds the focus then.
+        const next = event.relatedTarget;
+        if (next instanceof Node && !event.currentTarget.contains(next)) holding.current = false;
+      }}
       onKeyDown={(event) => {
         if (event.altKey || event.ctrlKey || event.metaKey) return;
         if (!['Escape', 'Backspace', 'g', 'Guide'].includes(event.key)) return;

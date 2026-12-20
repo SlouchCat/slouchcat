@@ -54,6 +54,7 @@ import {
   StorageBlock,
   UpcomingRow,
   ruleRowKey,
+  runningCardKey,
   upcomingRowKey,
   type Logos,
 } from './RecordingsArea';
@@ -141,10 +142,13 @@ export function RecordingsPage() {
   const navigate = route.useNavigate();
   const part: Part = params.view ?? 'library';
 
-  // The search of «Fertig»: the field answers at once, the address follows (useSearchText).
+  // The search of «Fertig»: the field answers at once, the address follows (useSearchText). A
+  // search that settles after another tab was chosen (within its delay) changes nothing: filter and
+  // search belong to «Fertig» alone, and the chosen tab stays (code review W-2).
   const updateLibrary = (change: Pick<RecordingsParams, 'media' | 'q'>) =>
     void navigate({
       search: (previous: RecordingsParams): RecordingsParams => {
+        if (previous.view) return previous;
         const next = { media: previous.media, q: previous.q, ...change };
         return {
           ...(next.media ? { media: next.media } : {}),
@@ -153,9 +157,15 @@ export function RecordingsPage() {
       },
       replace: true,
     });
-  const [text, setText] = useSearchText(params.q, (q) => updateLibrary({ q }), {
-    delay: SEARCH_SETTLE_MS,
-  });
+  const [text, setText] = useSearchText(
+    params.q,
+    (q) => {
+      if (part === 'library') updateLibrary({ q });
+    },
+    {
+      delay: SEARCH_SETTLE_MS,
+    },
+  );
 
   // The narrowed list of «Fertig»; a search of one character is no search yet (V-4).
   const filter: LiveRecordingsFilter = {
@@ -201,7 +211,8 @@ export function RecordingsPage() {
   const list = part === 'rules' ? undefined : lists[part];
   const shown = list ?? rules;
   const total = list ? list.data?.pages[0]?.total : counts.rules;
-  const items = useMemo(() => list?.data?.pages.flatMap((entry) => entry.items) ?? [], [list]);
+  const listData = list?.data;
+  const items = useMemo(() => listData?.pages.flatMap((entry) => entry.items) ?? [], [listData]);
   const upcomingItems = useMemo(
     () => (part === 'upcoming' ? nextUpcoming(items, items.length) : []),
     [items, part],
@@ -256,6 +267,10 @@ export function RecordingsPage() {
   const stopping = stop.isPending ? stop.variables.recording.id : null;
 
   const upcomingKeys = upcomingItems.map((entry) => upcomingRowKey(entry.id));
+  const runningKeys =
+    part === 'running'
+      ? items.filter((entry) => entry.canEdit).map((entry) => runningCardKey(entry.id))
+      : [];
   const ruleKeys = ruleItems.filter((rule) => rule.canEdit).map((rule) => ruleRowKey(rule.id));
   const cancel = (recording: LiveRecording) => {
     if (stopping === recording.id) return;
@@ -291,6 +306,7 @@ export function RecordingsPage() {
         {items.map((recording) => (
           <RunningCard
             key={recording.id}
+            focusKey={runningCardKey(recording.id)}
             recording={recording}
             now={now}
             stopping={stopping === recording.id}
@@ -423,6 +439,10 @@ export function RecordingsPage() {
                   focusKey={RECORDINGS_SEARCH_KEY}
                   value={text}
                   onChange={setText}
+                  // One character is no search yet (V-4): the field says so.
+                  description={
+                    text.trim().length === 1 ? t('liveTv.recordings.page.searchHint') : ''
+                  }
                 />
               </section>
             )}
@@ -469,9 +489,19 @@ export function RecordingsPage() {
             <StopRecordingDialog
               title={recordingTitle(stopFor)}
               running={stopFor.state === 'recording'}
-              onConfirm={() =>
-                stop.mutate({ recording: stopFor, next: `${RECORDINGS_TABS_KEY}-${part}` })
-              }
+              onConfirm={() => {
+                if (stopping === stopFor.id) return;
+                // The focus goes to the neighbour card (H-6); planned ones go to their row's.
+                const keys = stopFor.state === 'recording' ? runningKeys : upcomingKeys;
+                const own =
+                  stopFor.state === 'recording'
+                    ? runningCardKey(stopFor.id)
+                    : upcomingRowKey(stopFor.id);
+                stop.mutate({
+                  recording: stopFor,
+                  next: neighbourKey(keys, keys.indexOf(own), part),
+                });
+              }}
               onClose={() => setStopFor(null)}
             />
           </Suspense>

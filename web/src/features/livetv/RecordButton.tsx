@@ -91,7 +91,7 @@ export function RecordButton({
   }
   if (shown) {
     // A waiting recording is called off, a running one ended: the label says which. While its
-    // stop is on its way the button ignores a press but stays focusable (`aria-disabled`, not
+    // stop is on its way the button ignores a press but stays focusable (`isWaiting`, not
     // `disabled`): the question gives the focus back to it, and a disabled button would drop it
     // to the body (N-1).
     const busy = stopping === shown.mark.id;
@@ -112,9 +112,8 @@ export function RecordButton({
         aria-label={label}
         title={label}
         excludeFromTabOrder
-        aria-disabled={busy || undefined}
+        isWaiting={busy}
         onPress={() =>
-          busy ||
           onStop({
             id: shown.mark.id,
             title: shown.title,

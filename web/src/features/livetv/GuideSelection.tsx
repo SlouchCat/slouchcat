@@ -80,6 +80,8 @@ export function GuideSelection({ choice, now, recording, onAction, onClose }: Gu
       items.push({
         id: 'cancel',
         label: t('liveTv.recordings.choice.cancel'),
+        // Whether the recording came from the rule the mark does not say; a programme that a
+        // rule covers stands for it (code review H-7, a limit of the contract).
         description: t(
           programme.seriesRule
             ? 'liveTv.recordings.choice.cancelRuleHelp'

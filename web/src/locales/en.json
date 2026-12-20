@@ -10340,7 +10340,8 @@
         "rule": "Open series rule",
         "ruleHelp": "Every episode once · {{channel}} only",
         "alreadyRecorded": "This programme is being recorded already.",
-        "ended": "This programme is over."
+        "ended": "This programme is over.",
+        "alreadyPlanned": "This programme is scheduled already."
       },
       "sandbox": {
         "recording": "This recording comes from the other mode. This server does not change it.",

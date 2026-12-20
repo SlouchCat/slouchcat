@@ -51,6 +51,17 @@ const runningOne = recording('r1', {
   startedAt: at(-10),
 });
 
+/** The queries the page sent for the list «Fertig». */
+const libraryRequests = () =>
+  vi
+    .mocked(fetch)
+    .mock.calls.map(([input]) => new URL((input as Request).url))
+    .filter(
+      (url) =>
+        url.pathname === '/api/v1/live/recordings' && url.searchParams.get('view') === 'library',
+    )
+    .map((url) => url.searchParams);
+
 function setup(routes: Parameters<typeof recordingsApi>[0]['routes'] = {}) {
   return recordingsApi({
     channels,
@@ -270,6 +281,103 @@ describe('the recordings page with its content', () => {
     ]);
     await waitFor(() =>
       expect(within(area).getByRole('link', { name: /^Alle.*Geplant/ })).toHaveFocus(),
+    );
+  });
+  it('keeps the chosen tab when a search settles after it (W-2, set clock)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      setup();
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const { router } = renderApp('/tv/recordings');
+      await screen.findByRole('article', { name: 'Krimi' });
+      await user.type(screen.getByRole('searchbox', { name: 'Aufnahmen suchen' }), 'Kr');
+      // Within the 300 ms of the search: another tab.
+      await user.click(screen.getByRole('button', { name: /^Geplant/ }));
+      expect(router.state.location.search).toEqual({ view: 'upcoming' });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(router.state.location.search).toEqual({ view: 'upcoming' });
+      expect(screen.getByRole('button', { name: /^Geplant/ })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says that one character is no search yet and does not send it (H-5, V-4)', async () => {
+    setup();
+    const { router } = renderApp('/tv/recordings');
+    await screen.findByRole('article', { name: 'Krimi' });
+    const field = screen.getByRole('searchbox', { name: 'Aufnahmen suchen' });
+    expect(field).not.toHaveAccessibleDescription();
+    await userEvent.type(field, 'K');
+    expect(field).toHaveAccessibleDescription('Mindestens zwei Zeichen');
+    await waitFor(() => expect(router.state.location.search).toEqual({ q: 'K' }));
+    expect(libraryRequests().some((query) => query.has('q'))).toBe(false);
+    await userEvent.type(field, 'r');
+    expect(field).not.toHaveAccessibleDescription();
+    await waitFor(() =>
+      expect(libraryRequests().some((query) => query.get('q') === 'Kr')).toBe(true),
+    );
+  });
+
+  it('sends the chosen kind with the request of «Fertig» (V-3)', async () => {
+    setup();
+    renderApp('/tv/recordings');
+    await screen.findByRole('article', { name: 'Krimi' });
+    await userEvent.click(screen.getByRole('button', { name: 'Serien' }));
+    await waitFor(() =>
+      expect(libraryRequests().some((query) => query.get('media') === 'show')).toBe(true),
+    );
+  });
+
+  it('sends one cancellation while it is on its way, however often it is asked (H-10)', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const { calls } = setup({
+      'POST /live/recordings/p1/stop': () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    });
+    renderApp('/tv/recordings?view=upcoming');
+    const menu = await screen.findByRole('button', { name: 'Optionen: Bergdoktor' });
+    for (let round = 0; round < 2; round += 1) {
+      await userEvent.click(menu);
+      const dialog = await screen.findByRole('dialog', { name: 'Geplante Aufnahme' });
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Planung entfernen' }));
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    }
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+    answer(new Response(null, { status: 204 }));
+    expect(
+      await screen.findByText('Planung entfernt. Die Serienregel plant diese Folge nicht neu.'),
+    ).toBeVisible();
+  });
+
+  it('puts the focus on the neighbour card after «Beenden» in «Läuft gerade» (H-6)', async () => {
+    const second = recording('r2', {
+      ...runningOne,
+      id: 'r2',
+      programme: { title: 'Wetter', start: at(-5), end: at(10) },
+    });
+    recordingsApi({
+      channels,
+      storage: () => json(storageOf()),
+      views: {
+        library: () => json(page([])),
+        running: () => json(page([runningOne, second])),
+        upcoming: () => json(page([])),
+      },
+      routes: { 'POST /live/recordings/r1/stop': () => new Response(null, { status: 204 }) },
+    });
+    renderApp('/tv/recordings?view=running');
+    await userEvent.click(await screen.findByRole('button', { name: 'Beenden: Nachrichten' }));
+    const ask = await screen.findByRole('alertdialog', { name: 'Aufnahme beenden?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Beenden' }));
+    expect(await screen.findByText('Aufnahme beendet.')).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Beenden: Wetter' })).toHaveFocus(),
     );
   });
 });
