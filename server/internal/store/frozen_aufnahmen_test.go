@@ -274,7 +274,8 @@ func frozenAufnahmen8CoversTheStage(t *testing.T, db *DB) {
 	for what, query := range map[string]string{
 		"migration 00116 recorded as applied": `SELECT count(*) FROM goose_db_version WHERE version_id = 116 AND is_applied = 1`,
 		"the index on the quarter hour": `SELECT count(*) FROM sqlite_master WHERE type = 'index'
-			AND name = 'recording_watch_time_quarter' AND tbl_name = 'recording_watch_time'`,
+			AND name = 'recording_watch_time_quarter' AND tbl_name = 'recording_watch_time'
+			AND sql LIKE '%(quarter, played_ms)'`,
 		"the played time per quarter hour": `SELECT count(*) = 3 FROM recording_watch_time WHERE (profile_id = 2 AND quarter IN (1997344, 1997345))
 			OR (profile_id = 1 AND quarter = 1997346 AND played_ms = 600000)`,
 		"the sum in the history row": `SELECT count(*) FROM recording_history WHERE recording_id = 2

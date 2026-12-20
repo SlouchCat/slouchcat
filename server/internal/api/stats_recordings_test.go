@@ -130,7 +130,15 @@ func TestStatsRecordingsSection(t *testing.T) {
 			t.Fatalf("%s: %v", q.query, err)
 		}
 	}
+	// The days are the calendar days in the server's zone: a zone far from UTC.
+	zone, err := time.LoadLocation("Asia/Kathmandu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pf.admin.WithLocation(zone)
+	before := time.Now().In(zone).Format(time.DateOnly)
 	st, raw = get("30")
+	after := time.Now().In(zone).Format(time.DateOnly)
 	r = st.Recordings
 	p = r.Period
 	if r.Stock.SeriesRules != 1 || p.Completed != 1 || p.WithData != 1 || p.Watched != 1 || p.WatchedShare != 1 || p.CompletedShare != 1 ||
@@ -138,8 +146,9 @@ func TestStatsRecordingsSection(t *testing.T) {
 		!slices.Equal(p.Channels, []gen.StatsRecordingsChannel{{Name: "Eins", Recordings: 1}}) {
 		t.Errorf("with a recording: %+v", *r)
 	}
-	if last := p.Days[len(p.Days)-1]; last.Date.Format(time.DateOnly) != now.UTC().Format(time.DateOnly) && last.Date.Format(time.DateOnly) != now.Format(time.DateOnly) {
-		t.Errorf("last day %s, want today", last.Date)
+	// before and after differ only when the request crossed midnight in the zone.
+	if last := p.Days[len(p.Days)-1].Date.Format(time.DateOnly); last != before && last != after {
+		t.Errorf("last day %s, want today in %s (%s)", last, zone, before)
 	}
 	accounts := map[int64]string{}
 	for _, a := range r.Stock.Accounts {

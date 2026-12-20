@@ -15204,7 +15204,9 @@ export interface components {
             email: string;
             /**
              * Format: int64
-             * @description What the recordings of the account use in the recording folder set now (as `LiveRecordingAccount.usedBytes`).
+             * @description What the recordings of the account use in the recording folder set now (as
+             *     `LiveRecordingAccount.usedBytes`). It counts as the quota does (failed recordings with data
+             *     too), so its sum over the accounts can exceed `bytes` of the stock.
              */
             usedBytes: number;
             /**

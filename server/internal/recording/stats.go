@@ -103,9 +103,13 @@ func (s *Service) statsPeriod(ctx context.Context, fromMs, toMs int64, loc *time
 	}
 	for _, e := range ended {
 		n := int(e.Total)
-		// The day of the end in the server's zone, from the UTC quarter hour as the grid of the
-		// library does it (admin.weekGrid): every zone offset is a whole number of quarter hours.
-		day := &days[index[time.UnixMilli(e.Quarter*quarterMs).In(loc).Format(time.DateOnly)]]
+		// The calendar day of the end in the server's zone. An end whose day is not in the series
+		// (it cannot be: every end lies in the period) counts in the totals and on no day, never
+		// silently on the first one.
+		day := &model.RecordingStatsDay{}
+		if i, ok := index[time.UnixMilli(e.EndedAt).In(loc).Format(time.DateOnly)]; ok {
+			day = &days[i]
+		}
 		switch e.Outcome.String {
 		case model.RecordingCompleted:
 			day.Completed += n

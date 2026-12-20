@@ -95,7 +95,7 @@ func (q *Queries) RecordingStatsChannels(ctx context.Context, arg RecordingStats
 }
 
 const recordingStatsEnded = `-- name: RecordingStatsEnded :many
-SELECT CAST(ended_at / 900000 AS INTEGER) AS quarter, outcome,
+SELECT CAST(ended_at AS INTEGER) AS ended_at, outcome,
        COUNT(*) AS total,
        CAST(COALESCE(SUM(duration_ms), 0) AS INTEGER) AS duration_ms,
        CAST(COALESCE(SUM(CASE WHEN outcome <> 'failed' AND played_ms > 0
@@ -112,17 +112,18 @@ type RecordingStatsEndedParams struct {
 }
 
 type RecordingStatsEndedRow struct {
-	Quarter    int64
+	EndedAt    int64
 	Outcome    sql.NullString
 	Total      int64
 	DurationMs int64
 	Watched    int64
 }
 
-// The rows of the history that ended in the period, per UTC quarter hour of their end and outcome:
-// how many, their recorded duration and how many of those with data were watched (section 16.3:
-// over every profile together at least two minutes or half the duration, whichever is less; played
-// time up to today, a deleted recording with its value at the deletion). A row without an outcome
+// The rows of the history that ended in the period, per end (millisecond) and outcome: how many,
+// their recorded duration and how many of those with data were watched (section 16.3: over every
+// profile together at least two minutes or half the duration, whichever is less; played time up to
+// today, a deleted recording with its value at the deletion). The exact end gives the calendar day in
+// any zone, also one whose offset is no whole number of quarter hours. A row without an outcome
 // (running) has no end and does not count.
 func (q *Queries) RecordingStatsEnded(ctx context.Context, arg RecordingStatsEndedParams) ([]RecordingStatsEndedRow, error) {
 	rows, err := q.db.QueryContext(ctx, recordingStatsEnded, arg.FromMs, arg.ToMs)
@@ -134,7 +135,7 @@ func (q *Queries) RecordingStatsEnded(ctx context.Context, arg RecordingStatsEnd
 	for rows.Next() {
 		var i RecordingStatsEndedRow
 		if err := rows.Scan(
-			&i.Quarter,
+			&i.EndedAt,
 			&i.Outcome,
 			&i.Total,
 			&i.DurationMs,

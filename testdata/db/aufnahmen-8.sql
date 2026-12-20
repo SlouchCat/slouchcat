@@ -105,7 +105,7 @@ INSERT INTO "goose_db_version" VALUES (98, 112, 1, '2026-12-19 15:29:28 +0000 UT
 INSERT INTO "goose_db_version" VALUES (99, 113, 1, '2026-12-19 17:32:01 +0000 UTC');
 INSERT INTO "goose_db_version" VALUES (100, 114, 1, '2026-12-19 19:06:11 +0000 UTC');
 INSERT INTO "goose_db_version" VALUES (101, 115, 1, '2026-12-19 21:45:08 +0000 UTC');
-INSERT INTO "goose_db_version" VALUES (102, 116, 1, '2026-12-19 23:46:53 +0000 UTC');
+INSERT INTO "goose_db_version" VALUES (102, 116, 1, '2026-12-20 01:00:07 +0000 UTC');
 CREATE TABLE jobs (
     id              INTEGER PRIMARY KEY,
     type            TEXT    NOT NULL,
@@ -3181,9 +3181,9 @@ CREATE TABLE recording_watch_time (
     played_ms  INTEGER NOT NULL CHECK (played_ms BETWEEN 0 AND 900000),
     PRIMARY KEY (profile_id, quarter)
 ) STRICT, WITHOUT ROWID;
-INSERT INTO "recording_watch_time" VALUES (1, 1997346, 600000);
 INSERT INTO "recording_watch_time" VALUES (2, 1997344, 900000);
 INSERT INTO "recording_watch_time" VALUES (2, 1997345, 420000);
+INSERT INTO "recording_watch_time" VALUES (1, 1997346, 600000);
 INSERT INTO "search_index"("search_index") VALUES ('rebuild');
 CREATE UNIQUE INDEX jobs_active_idempotency_key ON jobs (idempotency_key)
     WHERE state IN ('queued', 'running');
@@ -3791,4 +3791,4 @@ CREATE INDEX deliveries_account ON deliveries (account_id, created_at DESC);
 CREATE INDEX deliveries_dedupe ON deliveries (event, source, created_at) WHERE source IS NOT NULL;
 CREATE INDEX recording_images_source ON recording_images (source);
 CREATE INDEX recording_progress_recording ON recording_progress (recording_id);
-CREATE INDEX recording_watch_time_quarter ON recording_watch_time (quarter);
+CREATE INDEX recording_watch_time_quarter ON recording_watch_time (quarter, played_ms);

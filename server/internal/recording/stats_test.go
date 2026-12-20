@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -437,6 +438,50 @@ func TestStatsDaysInTheZone(t *testing.T) {
 	}
 }
 
+// Zones with an offset of 45 and 30 minutes, and one that is no whole number of quarter hours: an end
+// 1 ms before local midnight counts on the day before, one exactly at local midnight on the day of it.
+// For +5:37 the UTC quarter hour of an end just after midnight begins on the day before; the day comes
+// from the end itself, not from that quarter hour and never silently from the first day.
+func TestStatsDaysAtMidnightOfOddZones(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"Asia/Kathmandu", "Asia/Kolkata", "+05:37"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			loc := time.FixedZone(name, 5*3600+37*60)
+			if name[0] != '+' {
+				var err error
+				if loc, err = time.LoadLocation(name); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e := newPlanEnv(t, false)
+			now := time.Date(2026, 12, 19, 12, 0, 0, 0, loc)
+			midnight := time.Date(2026, 12, 15, 0, 0, 0, 0, loc)
+			e.historyRow(1, chOne, "Eins", model.RecordingCompleted, midnight.Add(-time.Millisecond), 1000, 0, false)
+			e.historyRow(1, chOne, "Eins", model.RecordingIncomplete, midnight, 1000, 0, false)
+			e.historyRow(1, chOne, "Eins", model.RecordingFailed, midnight.Add(5*time.Minute), 0, 0, false)
+			from, to := statsPeriod(now, 7)
+			st, err := e.svc.Stats(e.ctx, from, to, loc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := map[string]model.RecordingStatsDay{}
+			for _, d := range st.Period.Days {
+				if d.Completed+d.Incomplete+d.Failed+d.Cancelled != 0 {
+					got[d.Date] = d
+				}
+			}
+			want := map[string]model.RecordingStatsDay{
+				"2026-12-14": {Date: "2026-12-14", Completed: 1},
+				"2026-12-15": {Date: "2026-12-15", Incomplete: 1, Failed: 1},
+			}
+			if !reflect.DeepEqual(got, want) || st.Period.Days[0].Date != "2026-12-12" || len(st.Period.Days) != 8 {
+				t.Errorf("days %v, first %s of %d; want %v", got, st.Period.Days[0].Date, len(st.Period.Days), want)
+			}
+		})
+	}
+}
+
 // The queries of the history and of the played time read the period through an index (section 16,
 // the effort): no plain scan of recording_history or recording_watch_time. The stock reads the rows
 // of recordings with data, which are most of that table by nature; it is not checked here.
@@ -475,17 +520,28 @@ func TestStatsQueriesUseIndexes(t *testing.T) {
 		if query == "RecordingStatsStock" {
 			continue
 		}
-		indexed := false
-		for _, d := range plan {
-			if strings.HasPrefix(d, "SCAN ") && !strings.Contains(d, "USING") && !strings.HasPrefix(d, "SCAN (subquery") {
-				t.Errorf("%s scans a whole table: %q", query, d)
-			}
-			if strings.Contains(d, "recording_history_ended") || strings.Contains(d, "recording_watch_time_quarter") {
-				indexed = true
+		// Every query of the history and the played time searches its index over the period; no table
+		// of them is scanned, not under an alias and not through an index (which reads it whole too).
+		ended := "SEARCH recording_history USING INDEX recording_history_ended (ended_at>? AND ended_at<?)"
+		want := map[string][]string{
+			"RecordingStatsEnded":    {ended},
+			"RecordingStatsChannels": {ended},
+			"RecordingStatsPlayed":   {"SEARCH recording_watch_time USING COVERING INDEX recording_watch_time_quarter (quarter>? AND quarter<?)"},
+			"RecordingStatsActiveAccounts": {ended,
+				"SEARCH w USING COVERING INDEX recording_watch_time_quarter (quarter>? AND quarter<?)"},
+		}[query]
+		if want == nil {
+			t.Errorf("%s: no expected plan", query)
+		}
+		for _, w := range want {
+			if !slices.Contains(plan, w) {
+				t.Errorf("%s: plan %v lacks %q", query, plan, w)
 			}
 		}
-		if !indexed {
-			t.Errorf("%s reads the period without its index: %v", query, plan)
+		for _, d := range plan {
+			if strings.HasPrefix(d, "SCAN ") && !strings.HasPrefix(d, "SCAN (subquery") {
+				t.Errorf("%s scans a table: %q", query, d)
+			}
 		}
 	}
 }

@@ -34,7 +34,7 @@ func TestMigration00116WatchTimeQuarter(t *testing.T) {
 		`SELECT count(*) FROM recording_watch_time WHERE profile_id = 1
 			AND ((quarter = 1997344 AND played_ms = 900000) OR (quarter = 1997345 AND played_ms = 1000))`: 2,
 		`SELECT count(*) FROM sqlite_master WHERE type = 'index' AND name = 'recording_watch_time_quarter'
-			AND tbl_name = 'recording_watch_time'`: 1,
+			AND tbl_name = 'recording_watch_time' AND sql LIKE '%(quarter, played_ms)'`: 1,
 	} {
 		var got int
 		if err := db.Read.QueryRowContext(ctx, query).Scan(&got); err != nil {
