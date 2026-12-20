@@ -2281,6 +2281,20 @@ mit Enter weiter den Sender. «Aufnahme öffnen» führt bis B5 auf den Reiter �
 wenig Platz unter der Zelle steht die Auswahl darüber (react-aria). `E2EProgramme` kennt die Kennzeichen jetzt; dafür
 trägt `tv-recordings-area.spec.ts` an einer Stelle die Typangabe.
 
+**Korrekturrunde** (21. Dezember 2026, Code-Review `pruefung-6b-b3b4-code.md` und Design-Prüfung
+`pruefung-6b-b3b4-design.md`; Commits `d1b867e6b`, `0a725e650`, `32ce9b7eb`, `ca032a645`). Code-Review: `r` mit
+Strg, Cmd oder Alt bleibt beim Browser (W-1); der Look «gesperrt, weil der Aufruf läuft» hängt an der neuen Eigenschaft
+`isWaiting` von `Button` (`data-waiting`), nicht mehr an jedem `aria-disabled`, die vier fremden Stellen sehen wieder
+aus wie vor `4706125cb`, neue Story `ui-button--waiting` (W-3); verschwindet die gewählte Zelle nach
+`programme_changed`, bekommt die markierte Zelle des Rasters den Fokus (H-1); `r` auf einer geplanten Sendung sagt
+«Diese Sendung ist schon geplant.» (H-8); ohne Aufnahmeordner gezählt keine Abfrage der Aufnahmen und gleich viele
+des Programmführers (H-10). H-2 und H-7 sind Grenzen des Vertrags und stehen als Kommentar an ihrer Stelle (für
+Marco). Design: Ein Klick fokussiert eine Zelle erst beim Loslassen und ohne Scrollen, so öffnet der erste Klick die
+Auswahl auch bei 390 px (W-5; neuer e2e-Test, auf dem alten Stand rot); die offene Zelle trägt `aria-haspopup`
+(`dialog`, weil die Auswahl ein Dialog mit Menü ist) und `aria-expanded` und das Aussehen des gewählten Reiters;
+«Aufnahme öffnen» beschreibt die Aktion («Zu den Aufnahmen» bis B7); die Knöpfe der Dialoge stehen unter 480 px
+gleich breit untereinander, der Hauptknopf oben.
+
 #### Bau: Paket 6, Schritt B4 (Web: Aufnahmen)
 
 Commit `4887d0b07`. `/tv/recordings` hat im Kopf den Pfad «Fernsehen › Aufnahmen» und den Speicher (H7). «Fertig»
@@ -2308,6 +2322,28 @@ eine Karte in «Fertig» hat dort keinen Auslöser. Darum gibt es den Dialog «A
 `recordingProblem`. Eine Karte führt bis B5 nirgends hin (kein Link, keine Attrappe); «Aufnahme öffnen» fehlt im Dialog
 «Geplante Aufnahme» aus demselben Grund. Geänderte Prüfung aus B3: die Meldung nach dem Absagen einer Folge heisst
 «Planung entfernt. Die Serienregel plant diese Folge nicht neu.» (Wortlaut des Mockups).
+
+**Korrekturrunde** (21. Dezember 2026, dieselben Commits). Code-Review: Eine Suche, die nach dem Wechsel des Reiters
+fällig wird, lässt den Reiter stehen (W-2, Test mit gestellter Uhr); ein Zeichen zeigt «Mindestens zwei Zeichen» als
+Beschreibung des Suchfelds (H-5, neue Eigenschaft `description` von `SearchField`); nach «Beenden» in «Läuft gerade»
+geht der Fokus auf die Nachbarkarte (H-6); `useMemo` hängt an den Daten (H-4); neue Tests für die Sperre beim
+Absagen, die Suche mit einem Zeichen und die Art in der Anfrage (H-10). Design: Speicher als eigener Block auf voller
+Breite (W-1); die Live-Regionen stehen mit den Reitern in einem Block und geben leer keinen Abstand (W-2); der Pfad
+ist eine Zeile mit Textlink (`SpatialTextLink`, W-3); eine Regelzeile endet mit dem Papierkorb als Zeichenknopf, das
+Etikett steht rechts wie auf `/tv` (schmal unter dem Text), dazu ein Satz je Zustand `liveTv.recordings.rule.hint.*`
+(W-4); Karten in «Zuletzt aufgenommen» nie schmaler als `--sc-size-poster-sm`, schmal die dritte darunter statt einer
+Reihe mit Scrollen, weil die Karten bis B5 kein Ziel haben und eine scrollende Reihe ohne fokussierbaren Inhalt per
+Tastatur nicht erreichbar wäre (W-6); der gewählte Reiter steht ganz im Bild; Filter und Suche fehlen bei ganz leerer
+Bibliothek; die Ersatzkarte nennt den Sender ohne Logo nur einmal; der Grund einer fehlgeschlagenen Karte ist rot.
+Bleibt: das Suchfeld bleibt gross, `SearchField` kennt keine kompakte Grösse (für Marco als Befund am Baustein);
+die Zustandssätze weichen im Wortlaut vom Vorschlag ab, weil der Vertrag nicht sagt, dass eine Regel erst durch
+Löschen wieder plant. Die Bereiche sind weiter `button[aria-pressed]` statt `tablist` (QA H1, Muster `ChoiceChips`).
+
+Belege: `vitest run src/features/livetv src/ui` `Tests 709 passed` (Teil 1); `task web:check:fast` Ausgang 0
+(`Tests 2967 passed`); `task e2e:quick E2E_PORT=8497 -- e2e/tv-guide-recordings.spec.ts e2e/tv-recordings-content.spec.ts
+e2e/tv-recordings-area.spec.ts e2e/tv-recordings.spec.ts e2e/tv.spec.ts` `10 passed`, A-9 0 Funde;
+`task web:storybook:update -- -g "ui-button--waiting" --project chromium` `1 passed`, `task storybook:test`
+`621 passed`. Ansicht bei 320, 390, 768, 1100, 1280, 1440 px (Bilder nur im Scratchpad).
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
