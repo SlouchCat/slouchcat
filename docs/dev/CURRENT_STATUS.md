@@ -1605,8 +1605,11 @@ Startfehler, S-4), `eb384eed8` (Schnittzeiten aus der PTS, W-2), `7ac193c5a` (`c
   Arguments (128 KiB), `cmd.Start` scheiterte mit E2BIG. Der Folgelauf nimmt den Anker des Abschnitts und
   schreibt keinen neuen Kopf. Tests `TestRecordingArgsStayBelowArgMax` (12 h, Anker einen Takt vor dem
   Überlauf, ab Anfang, Mitte und Ende, Remux und Transcode) und `TestRecordingRunsInPieces` (Läufe zu zwei
-  Segmenten geben dieselben Bildzeiten wie ein Lauf, alle 500 Bilder, Remux und Transcode). 150 hält auch das
-  Lesen der Grenzen (W-2) klein: je Lauf höchstens 149 Lesevorgänge zu 64 KiB.
+  Segmenten geben dieselben Bildzeiten wie ein Lauf, alle 500 Bilder, Remux und Transcode). 150 begrenzt auch
+  das Lesen der Grenzen (W-2): je Lauf höchstens 149 Lesevorgänge zu 64 KiB an verschiedenen Stellen der Datei.
+  Berichtigt in den Resten der Nachprüfung (N-1): Bis dahin öffnete jede Grenze die Aufnahme neu (je Öffnung
+  zwei Lesungen der Datenbank, die Prüfung des Ordners, Öffnen der Datei), bis 149 Öffnungen vor dem ersten
+  Segment; seither eine Öffnung je Vorbereitung.
 - **S-2** `collect` veröffentlicht für eine Aufnahme nichts ab `r.stop`: Die Datei wird gelöscht, der Lauf
   beendet; `collectSplit` schreibt dort nichts. Für die Bibliothek ist `stop` die Zahl aller Segmente, der
   Ablauf bleibt gleich. Test `TestRecordingRunNeverPublishesBeyondItsStop`. Der Prüfstand von
@@ -1630,8 +1633,9 @@ Startfehler, S-4), `eb384eed8` (Schnittzeiten aus der PTS, W-2), `7ac193c5a` (`c
   Grenze eines Laufs ist die PTS des Bilds an diesem Einstiegspunkt nach der des Ankers, gelesen mit dem Leser
   des Ankers (bis zum Bild, in Stücken zu 64 KiB, höchstens 1 MiB) und je Sitzung gemerkt. Der Segment-Muxer
   misst `-segment_times` ab dem ersten Bild des Laufs (im Versuch mit 620 ms Tonvorlauf geprüft); ein
-  kopierender Lauf schneidet darum mit der Toleranz der Bibliothek (2 ms). Ohne lesbare PTS, bei einer Zeit,
-  die nicht nach der vorigen liegt, oder mehr als 2 s neben dem Index endet der Lauf vor dieser Grenze. Die
+  kopierender Lauf schneidet darum mit der Toleranz der Bibliothek (2 ms). Ohne lesbare PTS (seit den Resten
+  der Nachprüfung, N-2: Indexzeit für diese Grenze, der Lauf geht weiter), bei einer Zeit, die nicht nach der
+  vorigen liegt, oder mehr als 2 s neben dem Index endet der Lauf vor dieser Grenze. Die
   Ausgabezeit bleibt am Anker des Abschnitts, die Playlist aus dem Index. Tests
   `TestRecordingCutsFollowThePictures` (Index −800, −300, −50, +50, +300, +800 ms neben den Bildern; Läufe ab
   0 und ab 3 geben jedem Segment dieselben Bilder, zusammen alle 750) und `TestRecordingCutsOverAFixedMultiplex`
@@ -1709,6 +1713,77 @@ kodiert; SIGTERM, nach 2 s SIGKILL; niedrige Priorität.
 - Ein Wechsel des Zeilensprungs mitten in der Aufnahme wird nicht erkannt: Es gilt, was die Probe am Anfang sah.
 - Die Schnittzeiten kommen aus dem ersten Bild des Laufs. Beginnt ein kodierender Lauf an einem offenen GOP mit
   dekodierbaren führenden Bildern, misst der Muxer ab deren Zeit; nicht durch einen Test belegt.
+
+#### Reste aus der Nachprüfung
+
+Auftrag `.omc/handoffs/k32/brief-paket5c-reste.md`: Sicherheit und Architektur sagten «bereit», es blieben ein
+niedriger Befund der Sicherheit (N-1), ein wichtiger der Architektur (N-1), ein Hinweis (N-2) und Kleines.
+Commits `333b2aa7f` (eine Öffnung je Vorbereitung), `c401fb47c` (Log ohne Fehlertext), `f56375382` (Grenze ohne
+PTS), `0532f4fb6` (Kleines). Zu jedem Punkt ein Test; jede Gegenprobe (Korrektur kurz zurückgenommen) war rot.
+
+- **N-1 Architektur: eine Öffnung je Vorbereitung.** Der Zubringer gibt einen Abschnitt der Datei, der der Reihe
+  nach und an einer Stelle gelesen wird (`transcode.FeedReader`: `Read`, `ReadAt`, `Close`; im Speicher der
+  bestehende Weg `recstore.Reader.Section`, jetzt mit `ReadAt`, nie über sein Ende hinaus). Die Vorbereitung
+  eines Laufs öffnet ihn einmal: ab dem ersten Einstiegspunkt des Abschnitts, wenn dessen Anker noch zu lesen
+  ist, sonst ab dem Einstiegspunkt des Laufs, bis zum Ende seines letzten Segments im Index. Abschnittsanker,
+  Anker und alle Grenzen liest sie an ihrer Stelle in diesem Leser, der Lauf liest daraus seine Bytes. Je
+  Laufstart eine Öffnung, gleich wie viele Grenzen (vorher 1 + Zahl der ungelesenen Grenzen + 1 für den
+  Abschnittsanker). Der Leser schliesst nach dem Lauf, nach einem Fehler der Vorbereitung und wenn die Sitzung
+  während des Lesens endet. Kein Pfad nach `transcode` (Regel 4), die Rechte prüft weiter die Anfrage.
+  `maxRunSegments` bleibt 150. Tests `TestRecordingPreparationOpensOnce` (60 Segmente, ab 0 und ab 20 mit
+  Abschnittsanker: 1 Öffnung, bis genau zum Ende im Index; Gegenprobe mit dem alten Lesen: 60 bzw. 41
+  Öffnungen), `TestRecordingPreparationClosesItsReader` (Erfolg, Fehler, Stopp während des Lesens einer
+  Grenze; Gegenprobe ohne Schliessen beim Fehler: rot), `TestConversionFeedReadsOnlyIndexedBytes` in
+  `recording` (laufende Aufnahme mit ungeschriebenem Ende im Index: weder der Reihe nach noch an einer Stelle
+  ein Byte danach; nach dem Entfernen des Ordners `ErrRecordingNotPlayable` ohne Pfad; Gegenprobe mit einem
+  Abschnitt bis zum Dateiende: rot). `TestRecordingFeedHangDoesNotBlockStop` und
+  `TestRecordingFeederEndsWithTheRun` bleiben grün.
+- **N-1 Sicherheit: Log ohne Fehlertext (Regel 10).** Ein Lesefehler aus `os.Root` trägt als `*PathError` den
+  Pfad der Aufnahme. Ein gescheiterter Start eines Laufs hält nur noch seine Klasse (`open`, `read`, `anchor`,
+  `args`, `start`) im Fehler, in `failures` und in der Warnung «ffmpeg start failed» (`class=`). Geprüft alle
+  Log-Stellen, die in 5c und der Korrekturrunde für Aufnahmen dazukamen: «ffmpeg failed» trägt für Aufnahmen
+  nur den Exit-Status, «publish segment» Fehler des Caches, `recording/playback.go` nur `errClass`. Test
+  `TestRecordingRunLogsNoPath` (Leser mit `/geheim/x.ts` und EIO: beim Öffnen, beim Vorlesen, mitten im Lauf;
+  weder Pfad noch Fehlertext in Log und Fehlern, die Klasse schon; Gegenprobe mit dem alten Log: rot).
+- **N-2 Grenze ohne lesbare PTS.** Nur wenn an einer Grenze keine PTS lesbar ist, nimmt der Lauf für diese eine
+  Grenze den Abstand der Indexzeiten zur letzten Grenze mit gelesener PTS (bzw. zum Anker), sofern die Zeit
+  streng nach der vorigen liegt; sie wird nicht gemerkt, ein späterer Lauf liest wieder. Der Lauf geht weiter;
+  das Segment an dieser Grenze kann ein GOP länger oder kürzer werden, die Schnitte danach treffen ihre Bilder
+  wieder. Andere Bild-PID, nicht steigende Zeit, mehr als 2 s Abstand und ein Lesefehler beenden den Lauf
+  weiter vor der Grenze. Test `TestRecordingBoundaryWithoutPTS` (Grenze 2 ohne PTS, Grenze 3 300 ms neben dem
+  Index: Lauf bis zum Ende, Schnitte 4, 8, 12,3, 16, 20 s, Grenze 2 nicht gemerkt; Sprung um 5 s ab Grenze 3:
+  Lauf endet davor; Gegenprobe mit dem alten Verhalten: rot, Lauf endet vor Grenze 2).
+- **Kleines:** `scanAnchor` meldet ein Bild-PES ohne PTS als endgültig (`errPictureWithoutTime`, ein
+  `errNoAnchor`); `cutTime` hört dann nach dem ersten Stück auf statt bis 1 MiB zu lesen. Jedes Stück wird
+  weiter ab dem Einstiegspunkt geprüft: die Regel ist ein Stück (Tabellen und PES-Kopf liegen am
+  Einstiegspunkt), höchstens 16, und ein vom Stückende geteiltes Paket wird so ganz gelesen; ein fortlaufender
+  Leser hätte den Weg jedes Ankers geändert. Test `TestCutTimeStopsAtAPictureWithoutTime` (1 statt 16
+  Lesungen; Gegenprobe: 16). `FuzzReadAnchor` prüft auch `scanAnchor(in, 0)`, den Weg von `cutTime` (nur die
+  Saaten, kein Fuzzing-Lauf).
+
+Geänderte bestehende Tests: keine der Bibliothek. Aus 5c angepasst (nur Typen, keine Prüfung): Die Attrappen
+des Zubringers (`countingFeed`, `testRecording.feed`, `hangingReader`, drei Funktionsliterale in
+`recording_run_test.go`) geben `FeedReader` statt `io.ReadCloser`, `hangingReader` hat dazu `ReadAt`.
+
+**Bekannte Grenzen (Reste):**
+
+- Die Startzeit eines Laufs auf einem langsamen Speicher ist nicht gemessen: bis zu 149 Lesungen zu 64 KiB an
+  verschiedenen Stellen der Datei vor dem ersten Segment (kein Messauftrag; Abnahme auf dev).
+- Ein direkter Sprung auf ein Segment, dessen Einstiegspunkt keine lesbare Bildzeit hat, scheitert weiter (kein
+  Anker; nach `maxFailures` 409). Nur ein Lauf, der davor beginnt, kommt darüber hinweg.
+- Die Anfrage, die einen Lauf selbst vorbereitet, folgt beim Lesen nicht ihrem eigenen Kontext, nur dem Ende
+  der Sitzung und dem des Dienstes: Hängt der Speicher, hängt diese eine Anfrage bis dahin.
+- Eine Tonspur mit Audiodeskription trägt in DVB dieselbe Sprache wie der Hauptton; die Probe hält weder Titel
+  noch Art der Spur, darum entscheidet bei gleicher Sprache die Reihenfolge der Tabelle.
+
+**Belege der Reste** (im Käfig, nacheinander, Code-Stand `0532f4fb6`):
+- `go build ./...` ohne Ausgabe.
+- `go test -count=1 -p 2` für `transcode/...`, `recording/...`, `playback/...`, `api/...`: alle «ok»
+  (`transcode` 77,6 s, `recording` 72,3 s, `playback` 4,7 s, `api` 54,3 s).
+- `go test -count=1 -race` für `transcode/...` (81,6 s) und `recording/...` (241,8 s) grün.
+- `go tool golangci-lint run` für `transcode`, `recording`, `playback`, `api`: «0 issues.».
+- `task server:check:fast` Exit 0, 39 Pakete «ok».
+- Kein Fuzzing über die Saaten hinaus, keine Messung, Vertrag unverändert.
 
 **Offen für Marco (Korrekturrunde):**
 
