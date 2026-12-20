@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -150,7 +151,37 @@ func TestWriterThreeAccountsOneChannel(t *testing.T) {
 		if len(folders) != 3 || !bytes.Equal(files[0], files[1]) || !bytes.Equal(files[0], files[2]) {
 			t.Fatalf("%d account folders; the files differ", len(folders))
 		}
+		// concept 32 section 18, DVR-010 «Keine Hardlinks: Die Dateien sind eigene Dateien».
+		var paths []string
+		for _, id := range ids {
+			paths = append(paths, filepath.Join(e.folder(id), recstore.FileName), filepath.Join(e.folder(id), recstore.IndexName))
+		}
+		checkOwnFiles(t, paths)
 	})
+}
+
+// checkOwnFiles checks that every file is a file of its own: one link, and no two of them the same
+// file (DVR-010: no hard links between the files of the accounts).
+func checkOwnFiles(t *testing.T, paths []string) {
+	t.Helper()
+	infos := make([]os.FileInfo, len(paths))
+	for i, p := range paths {
+		fi, err := os.Lstat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st, ok := fi.Sys().(*syscall.Stat_t); !fi.Mode().IsRegular() || !ok || st.Nlink != 1 {
+			t.Fatalf("%s is no file of its own: mode %v, %+v", p, fi.Mode(), fi.Sys())
+		}
+		infos[i] = fi
+	}
+	for i := range infos {
+		for j := i + 1; j < len(infos); j++ {
+			if os.SameFile(infos[i], infos[j]) {
+				t.Fatalf("%s and %s are the same file", paths[i], paths[j])
+			}
+		}
+	}
 }
 
 // A disturbance in the middle of the programme leaves a seam; what came before stays (DVR-012,
