@@ -10,16 +10,20 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live"
+	"github.com/slouchcat/slouchcat/server/internal/live/compat"
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
+	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/live/ts"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/recording"
 	recstore "github.com/slouchcat/slouchcat/server/internal/recording/store"
+	"github.com/slouchcat/slouchcat/server/internal/transcode"
 )
 
 // Recordings end to end against the real TV service (concept 32 sections 5 and 6, package 4b): a
@@ -64,7 +68,13 @@ type recEnv struct {
 // 100 GiB of free space. Accounts 1 to accounts each have a primary profile 10·n with the TV right.
 func newRecEnv(t *testing.T, accounts int) *recEnv {
 	t.Helper()
-	p := live.NewPipedEnv(t, shape)
+	return newRecEnvWith(t, accounts, shape)
+}
+
+// newRecEnvWith is newRecEnv with the stream that picture shapes and options of the TV service.
+func newRecEnvWith(t *testing.T, accounts int, picture func(*livetest.Stream), opts ...live.Option) *recEnv {
+	t.Helper()
+	p := live.NewPipedEnv(t, picture, opts...)
 	base := t.TempDir()
 	e := &recEnv{t: t, p: p, media: filepath.Join(base, "media")}
 	for _, d := range []string{"config", "cache", "media/tv"} {
@@ -391,5 +401,53 @@ func TestRecordingAndAViewerOnOneSlot(t *testing.T) {
 				t.Fatalf("%d connections at the same time on a login with one slot", e.p.MostConns())
 			}
 		})
+	})
+}
+
+// TestRecordingStartsNoTranscoder (concept 32 section 18, DVR-007 «Während der Aufnahme läuft kein
+// ffmpeg»; sections 6.3 and 11): the TV service can convert (the form «Kompatibel», also with the
+// picture encoded anew) and repack («HLS-fMP4 → TS»), both through fakes that count every start, and
+// the sound of the channel is MP2, which a browser cannot play. An instant recording from the
+// beginning to the end of its window starts neither: the file is written from the tap. A viewer
+// whose device needs AAC then starts the conversion, so the counter counts.
+func TestRecordingStartsNoTranscoder(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var compats, repacks atomic.Int32
+		errNoProcess := errors.New("no process in this test")
+		convert := func(context.Context, transcode.LiveCompatInput) (compat.Process, error) {
+			compats.Add(1)
+			return nil, errNoProcess
+		}
+		repack := func(context.Context) (source.RepackProcess, error) {
+			repacks.Add(1)
+			return nil, errNoProcess
+		}
+		mp2 := func(s *livetest.Stream) {
+			shape(s)
+			s.PMT.Streams[1].Type = livetest.TypeMP2
+		}
+		e := newRecEnvWith(t, 1, mp2, live.WithCompat(convert), live.WithPictureConversion(true), live.WithRepack(repack))
+		ch := e.p.Channels(2, 1)[0]
+		e.p.SetFormats(`["h264","mp2"]`, ch)
+		time.Sleep(live.RestartHold)
+		id := e.instant(1, ch)
+		time.Sleep(time.Duration(minutes)*time.Minute + time.Minute)
+		synctest.Wait()
+		if r := e.recording(1, id); r.State != model.RecordingCompleted || r.SizeBytes == 0 {
+			t.Fatalf("recording %+v", r)
+		}
+		if n, m := compats.Load(), repacks.Load(); n != 0 || m != 0 {
+			t.Fatalf("the recording started %d conversions and %d repacks, want none", n, m)
+		}
+		// The fakes are wired: a viewer whose device plays only AAC needs the conversion.
+		f := e.p.WatchCodecs(ch, "h264,aac")
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+		if n := compats.Load(); n == 0 {
+			t.Fatal("the viewer that needs AAC started no conversion: the counter does not count")
+		}
+		if _, ended := f.Refusal(); !ended {
+			f.Stop(t)
+		}
 	})
 }

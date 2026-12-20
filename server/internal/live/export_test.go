@@ -28,11 +28,11 @@ type PipedEnv struct {
 
 // NewPipedEnv starts a service on a migrated test database; every connection of its sources is fed
 // with the stream that picture shapes (see feedStream). The connections are counted and kept, so a
-// test can read how many were open at once and break them. The service stops at the end of the
-// test.
-func NewPipedEnv(t *testing.T, picture func(*livetest.Stream)) *PipedEnv {
+// test can read how many were open at once and break them. opts are options of the service. The
+// service stops at the end of the test.
+func NewPipedEnv(t *testing.T, picture func(*livetest.Stream), opts ...Option) *PipedEnv {
 	t.Helper()
-	e := newEnv(t, false)
+	e := newEnv(t, false, opts...)
 	e.picture = picture
 	e.seedViewer()
 	p := &PipedEnv{e: e, count: e.countConns()}
@@ -81,6 +81,15 @@ type Fetch struct{ f *fetch }
 
 // Watch starts a stream of the channel for the viewer.
 func (p *PipedEnv) Watch(channelID int64) *Fetch { return &Fetch{p.e.fetch(Viewer(), channelID)} }
+
+// WatchCodecs starts a stream of the channel for the viewer on a device that plays the codecs (the
+// query parameter codecs, e.g. "h264,aac").
+func (p *PipedEnv) WatchCodecs(channelID int64, codecs string) *Fetch {
+	return &Fetch{p.e.fetch(Viewer(), channelID, "?", "codecs="+codecs)}
+}
+
+// SetFormats stores learned formats of channels as a reception would and loads the catalog.
+func (p *PipedEnv) SetFormats(formats string, ids ...int64) { p.e.setFormats(formats, ids...) }
 
 // Refused runs a stream of the channel for the viewer that must be refused, and returns its error.
 func (p *PipedEnv) Refused(channelID int64) error { return p.e.refused(Viewer(), channelID) }
