@@ -2,6 +2,7 @@ package recording
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -523,4 +524,122 @@ func TestWriterResumeAtALimitedLogin(t *testing.T) {
 			t.Fatalf("row %+v", r)
 		}
 	})
+}
+
+// checkWholeWindow checks a recording that covered its whole window: «Abgeschlossen» without a gap,
+// begun at the start and ended at the end of its window, the file as long as the window allows
+// and the packets of the stream of the channel.
+func (e *writerEnv) checkWholeWindow(id string, channel int64) {
+	e.t.Helper()
+	r := e.row(id)
+	if r.state != model.RecordingCompleted || r.reason != "" || r.missing != 0 || r.seams != 0 || !r.whole ||
+		r.started != r.windowStart || r.ended != r.windowEnd {
+		e.t.Fatalf("recording %s: %+v, want complete over its whole window", id, r)
+	}
+	window := time.Duration(r.windowEnd-r.windowStart) * time.Millisecond
+	if r.duration < (window-2*fakeGOP*fakeFrame).Milliseconds() || r.duration > window.Milliseconds() {
+		e.t.Fatalf("recording %s holds %d ms of a window of %v", id, r.duration, window)
+	}
+	data, entries := e.files(id)
+	if int64(len(data)) != r.bytes {
+		e.t.Fatalf("recording %s: file of %d bytes, row %d", id, len(data), r.bytes)
+	}
+	checkFile(e.t, data, entries, e.taps.sent(channel))
+}
+
+// concept 32 section 18, DVR-011: «Zwei überlappende Fenster auf einem Sender» (section 7.2). Two
+// programmes one after the other on one channel, ordered by the same profile: their windows (5 min
+// before, 5 min after) overlap for 10 minutes, and in that time both run over one reception. Each
+// file covers its whole window.
+func TestWriterOverlappingWindowsOneChannel(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newWriterEnv(t, false)
+		e.start()
+		p := e.programme(chOne, "Tatort", time.Now().Add(10*time.Minute), 10*time.Minute)
+		q := e.programme(chOne, "Tagesschau", p.End, 10*time.Minute)
+		first, second := e.order(pPrimary, chOne, p), e.order(pPrimary, chOne, q)
+		// Windows 5 to 25 and 15 to 35 minutes from now: at 20 minutes both run.
+		time.Sleep(20 * time.Minute)
+		synctest.Wait()
+		if a, b := e.row(first), e.row(second); a.state != model.RecordingRunning || b.state != model.RecordingRunning {
+			t.Fatalf("in the overlap: %s and %s, want both recording", a.state, b.state)
+		}
+		if _, _, open := e.taps.counts(); open != 2 || e.taps.conns(chOne) != 1 {
+			t.Fatalf("in the overlap: %d taps open, %d connections; want 2 taps on one connection", open, e.taps.conns(chOne))
+		}
+		time.Sleep(20 * time.Minute)
+		synctest.Wait()
+		if _, opens, open := e.taps.counts(); opens != 2 || open != 0 || e.taps.conns(chOne) != 1 {
+			t.Fatalf("%d taps opened, %d open, %d connections; want 2, 0, 1", opens, open, e.taps.conns(chOne))
+		}
+		e.checkWholeWindow(first, chOne)
+		e.checkWholeWindow(second, chOne)
+		if e.folder(first) == e.folder(second) {
+			t.Fatal("two recordings in one folder")
+		}
+	})
+}
+
+// concept 32 section 18, DVR-011: «Zwei überlappende Fenster auf zwei Sendern» (sections 5.2 and
+// 7.2). The windows of a programme on channel 1 (5 to 25 minutes from now) and of one on channel 2
+// (15 to 45 minutes) overlap. With two free slots both run, each on a reception of its own, and
+// each covers its whole window. With one slot the first begins; the second waits with no_slot and
+// begins after the first ended; the programme time it missed makes it «Unvollständig» (late_start).
+func TestWriterOverlappingWindowsTwoChannels(t *testing.T) {
+	for _, slots := range []int{2, 1} {
+		t.Run(fmt.Sprintf("%d slots", slots), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				e := newWriterEnv(t, false)
+				if slots == 1 {
+					// One slot: a channel gets no tap while a reception of another runs.
+					e.taps.set(func(f *fakeTaps) {
+						f.onOpen = func(id int64) {
+							f.mu.Lock()
+							defer f.mu.Unlock()
+							for other, c := range f.chans {
+								if other != id && c.rec != nil {
+									f.noSlot[id] = 1
+								}
+							}
+						}
+					})
+				}
+				e.start()
+				p := e.programme(chOne, "Tatort", time.Now().Add(10*time.Minute), 10*time.Minute)
+				q := e.programme(chTwo, "Sport", time.Now().Add(20*time.Minute), 20*time.Minute)
+				first, second := e.order(pPrimary, chOne, p), e.order(pPrimary, chTwo, q)
+				time.Sleep(20 * time.Minute)
+				synctest.Wait()
+				a, b := e.row(first), e.row(second)
+				if a.state != model.RecordingRunning {
+					t.Fatalf("the first in the overlap: %+v", a)
+				}
+				if slots == 2 && b.state != model.RecordingRunning {
+					t.Fatalf("the second in the overlap with two slots: %+v", b)
+				}
+				if slots == 1 && (b.state != model.RecordingWaiting || b.reason != model.RecordingNoSlot) {
+					t.Fatalf("the second in the overlap with one slot: %+v, want waiting with no_slot", b)
+				}
+				time.Sleep(30 * time.Minute)
+				synctest.Wait()
+				if e.taps.conns(chOne) != 1 || e.taps.conns(chTwo) != 1 {
+					t.Fatalf("%d and %d connections, want one per channel", e.taps.conns(chOne), e.taps.conns(chTwo))
+				}
+				e.checkWholeWindow(first, chOne)
+				if slots == 2 {
+					e.checkWholeWindow(second, chTwo)
+					return
+				}
+				a, b = e.row(first), e.row(second)
+				missed := a.ended - b.airStart
+				if b.state != model.RecordingIncomplete || b.reason != model.RecordingLateStart || b.started < a.ended ||
+					b.started > a.ended+(10*time.Second).Milliseconds() || b.ended != b.windowEnd ||
+					b.missing < missed || b.missing > missed+(10*time.Second+2*fakeGOP*fakeFrame).Milliseconds() {
+					t.Fatalf("the second after the first ended at %d: %+v, want incomplete with late_start, about %d ms missing", a.ended, b, missed)
+				}
+				data, entries := e.files(second)
+				checkFile(t, data, entries, e.taps.sent(chTwo))
+			})
+		})
+	}
 }
