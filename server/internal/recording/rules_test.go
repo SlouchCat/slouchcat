@@ -583,3 +583,48 @@ func TestEndAccountEndsItsRuns(t *testing.T) {
 		}
 	})
 }
+
+// concept 32 section 18, DVR-003: «Regel steht nach Neustart». A rule and what it planned are rows of
+// the database: a new service on the same database, as after a restart of the server, has the one
+// rule, plans nothing twice at the next programme load and plans a new episode of the series.
+func TestRuleSurvivesRestart(t *testing.T) {
+	t.Parallel()
+	e := newPlanEnv(t, false)
+	now := time.Now()
+	p1 := e.episodeAt(chOne, "Die Reporter", now.Add(time.Hour), 1, 1, "EP01234567.0001", "EP01234567")
+	p2 := e.episodeAt(chOne, "Die Reporter", now.Add(2*time.Hour), 1, 2, "EP01234567.0002", "EP01234567")
+	u := e.rule(pSecond, chOne, p1)
+	e.svc.GuidesLoaded(e.ctx, nil)
+	if got, want := e.ruleStarts(model.RecordingPlanned), starts(p1, p2); !slices.Equal(got, want) {
+		t.Fatalf("before the restart: planned %v, want %v", got, want)
+	}
+	const ids = `SELECT group_concat(public_id, ',') FROM (SELECT public_id FROM recordings ORDER BY public_id)`
+	before := e.text(ids)
+
+	// The next start of the server.
+	next := New(e.db, e.svc.log, WithBrowseRoots([]model.BrowseRoot{{ID: "c0", Path: e.media, Source: model.BrowseRootConfigured}}),
+		WithServerFolders(e.base+"/config", e.base+"/cache", e.base+"/cache/live-pause"))
+	next.space = e.svc.space
+	next.UseLive(e.live)
+	next.GuidesLoaded(e.ctx, nil)
+	rules, err := next.Rules(e.ctx, nil, session(pSecond))
+	if err != nil || len(rules) != 1 || rules[0].ID != u.ID || rules[0].ChannelID != chOne || rules[0].Title != "Die Reporter" {
+		t.Fatalf("rules after the restart: %+v, %v; want the rule %s", rules, err, u.ID)
+	}
+	if n := e.count(`SELECT count(*) FROM recording_rules`); n != 1 {
+		t.Fatalf("%d rules after the restart, want 1", n)
+	}
+	if after := e.text(ids); after != before {
+		t.Fatalf("recordings after the restart %q, want the same %q", after, before)
+	}
+	// A new episode in the programme data is planned by the rule after the restart, once.
+	p3 := e.episodeAt(chOne, "Die Reporter", now.Add(3*time.Hour), 1, 3, "EP01234567.0003", "EP01234567")
+	next.GuidesLoaded(e.ctx, nil)
+	next.GuidesLoaded(e.ctx, nil)
+	if got, want := e.ruleStarts(model.RecordingPlanned), starts(p1, p2, p3); !slices.Equal(got, want) {
+		t.Fatalf("after the restart and a new episode: planned %v, want %v", got, want)
+	}
+	if n := e.count(`SELECT count(*) FROM recordings WHERE rule_id = (SELECT id FROM recording_rules WHERE public_id = ?)`, u.ID); n != 3 {
+		t.Fatalf("%d recordings of the rule, want 3", n)
+	}
+}
