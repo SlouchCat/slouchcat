@@ -36,6 +36,7 @@ export {
 } from './CommandPalette';
 export { BarChart, type BarDatum } from './BarChart';
 export { CheckboxGroup } from './CheckboxGroup';
+export { Choices, type Choice } from './Choices';
 export { CodeBlock } from './CodeBlock';
 export { DataTable, type DataColumn } from './DataTable';
 export { ConfirmDialog, ConfirmInputDialog, FormDialog } from './Dialog';

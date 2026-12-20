@@ -27,6 +27,14 @@
   background-color: var(--sc-color-text-muted);
 }
 
+.warning {
+  background-color: var(--sc-color-state-warning);
+}
+
+.danger {
+  background-color: var(--sc-color-state-danger);
+}
+
 .legend {
   display: flex;
   flex-wrap: wrap;

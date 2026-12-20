@@ -6,6 +6,7 @@ import { PAGED_LIST_VIRTUAL_FROM, type PagedList, type PlaceRange } from '@/lib/
 import { Chip, Notice, Skeleton, Text } from '@/ui';
 import {
   AriaButton,
+  Choices,
   DataTable,
   FacetPanel,
   FacetSummary,
@@ -22,7 +23,6 @@ import {
   type LiveListGroupMode,
   type LiveListPage,
 } from '../queries';
-import { Choices } from './Choices';
 import { filterActive, type EntryFilter } from './draft';
 import { LIST_SEARCH_MAX } from './GroupPane';
 import styles from './SourceList.module.css';

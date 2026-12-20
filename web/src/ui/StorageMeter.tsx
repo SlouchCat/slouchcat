@@ -6,7 +6,8 @@ export interface StoragePart {
   value: number;
   /** Legend text, e.g. "Downloads: 2,1 GB". */
   label: string;
-  tone: 'accent' | 'neutral';
+  /** `warning` and `danger` for a store nearly full or at its limit, with a sentence beside it. */
+  tone: 'accent' | 'neutral' | 'warning' | 'danger';
 }
 
 interface StorageMeterProps {

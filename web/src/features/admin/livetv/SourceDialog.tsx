@@ -10,6 +10,7 @@ import { Notice, SelectField, Text, VisuallyHidden } from '@/ui';
 import {
   afterRender,
   AriaButton,
+  Choices,
   DisclosureGroup,
   Form,
   FormDialog,
@@ -19,7 +20,6 @@ import {
 import { proposalsOf } from './GrantDecisions';
 import { FirstChannel } from './FirstChannel';
 import { GrantStep } from './GrantDialog';
-import { Choices } from './list/Choices';
 import styles from './LiveTv.module.css';
 import {
   createLiveSource,
