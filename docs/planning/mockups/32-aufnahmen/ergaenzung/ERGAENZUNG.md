@@ -1,6 +1,8 @@
 # Ergänzung zum Mockup V3: Aufnahmen (Konzept 32)
 
-Stand 20. Dezember 2026, nach der Korrekturrunde und den Resten der Nachprüfung. Klickbare Ergänzung zum Mockup V3 für Web, Handy und Android
+Stand 20. Dezember 2026: von Marco am 20. Dezember 2026 freigegeben, als Vorlage für die Pakete 6 und 7. Die 13 Weichen
+sind entschieden (E-M9 bis E-M21, Konzept 32 Abschnitt 14.10); jede öffnet mit der gewählten
+Möglichkeit, die nicht gewählten bleiben unter `~a`, `~b`, `~c` ansehbar und sind als «nicht gewählt» gekennzeichnet. Klickbare Ergänzung zum Mockup V3 für Web, Handy und Android
 TV, im Stil von V3. Öffnen: `index.html` direkt im Browser (läuft per `file://`, ohne Server, ohne Netz). Einstieg
 ist die Übersicht (`#uebersicht`); jede Ansicht hat ihre eigene Adresse `#gerät/name`, jede Möglichkeit einer
 Weiche `#gerät/name~a`. Die Tabellen unten nennen alle Adressen, auch jede Möglichkeit.
@@ -8,7 +10,8 @@ Weiche `#gerät/name~a`. Die Tabellen unten nennen alle Adressen, auch jede Mög
 Oben an jeder Ansicht stehen Nummer, Adresse, **Herkunft**, die Punkte der Mindestliste und die Tasten. Als
 Herkunft gelten nur Quellen im Repository: Abschnitte von Konzept 32 (etwa «14.3», «13.4 (V-1)»), die Entscheide
 E-M1 bis E-M8, die harten Regeln aus `CLAUDE.md` («Regel 12») und der Auftrag. Was kein Konzeptabschnitt deckt,
-heisst «Vorschlag der Ergänzung, offen für Marco». Jede Weiche sagt unter ihren Möglichkeiten in einem Satz, was
+heisst «Vorschlag der Ergänzung, mit der Freigabe angenommen (20. Dezember 2026)»; Weichen nennen ihren Entscheid
+(E-M9 bis E-M21). Jede Weiche sagt unter ihren Möglichkeiten in einem Satz, was
 sie im Konzept oder im Produkt ändert. Unten klappt «Was ist hier neu gegenüber V3?» auf. Das Vorschau-Profil oben
 rechts (Andrea = Hauptprofil, Luca, Kinderprofil, Ohne TV) zeigt Rechte und Altersregel, wie der Server sie liefern
 würde; der Client entscheidet nichts (Regel 12).
@@ -29,8 +32,8 @@ würde; der Client entscheidet nichts (Regel 12).
   (Rahmen 16:9 höchstens 1190 px für 960 dp, also 16,5 px), Dichte der TV-Shell mit Kacheln und Reihen; Dialoge,
   Seitenmenüs und Meldungen des Fernsehers liegen im Bild 16:9.
 - Im Produkt gelten die Tokens aus `packages/design-tokens` und die Texte aus `web/src/locales`, nicht die Werte
-  dieses Mockups. Die Freigabe zeigt das Produkt, wo überhaupt, mit der Bezeichnung des Freigabelands aus `minAge`
-  über `ratingLabel` (etwa «FSK 12» für Deutschland, sonst «ab 12»); verboten ist nur fester Text im Code.
+  dieses Mockups. Die Einzelheiten einer Aufnahme zeigen keine Altersfreigabe (E-M10); die Möglichkeit a der
+  Weiche dazu ist nicht gewählt.
 
 ## Bewusste Entscheide dieser Fassung
 
@@ -44,6 +47,8 @@ würde; der Client entscheidet nichts (Regel 12).
   darüber halb zu verdecken.
 - Der Name einer Karte für Bildschirmleser ist ihr sichtbarer Text (kein abweichender `aria-label`); dasselbe gilt
   für die Zellen des Programmführers, deren Sender und Zeit als ausgeblendeter Text folgen.
+
+## Ansichten
 
 ### Web (48 Ansichten)
 
@@ -85,7 +90,7 @@ würde; der Client entscheidet nichts (Regel 12).
 | W34 | Benachrichtigungen: Aufnahme fehlgeschlagen oder unvollständig | `#web/eingang` | Konzept 15, 14.10 | Zwei neue Arten auf der vorhandenen Seite «Benachrichtigungen»; Meldung nach aussen ohne Titel |
 | W35 | Profil ohne Fernsehrecht | `#web/ohne-fernsehrecht` | Konzept 9.1, 14.2, Regel 2 | Weder «Fernsehen» noch «Aufnahmen» in der Navigation |
 | W36 | Fernsehen ohne Aufnahmen (kein Ordner) | `#web/fernsehen-ohne-aufnahmen` | Konzept 14.2, 18 | Kein Bereich, kein Eintrag, keine Aufnahme-Knöpfe |
-| W37 | Programmführer ohne Aufnahmen (kein Ordner) | `#web/programm-ohne-aufnahmen~a`<br>`#web/programm-ohne-aufnahmen~b` | Konzept 14.2, 18, Vorschlag der Ergänzung, offen für Marco | Keine Kennzeichen; Weiche: Auswahl nur mit «Schauen» oder direkt schauen |
+| W37 | Programmführer ohne Aufnahmen (kein Ordner) | `#web/programm-ohne-aufnahmen~a`<br>`#web/programm-ohne-aufnahmen~b` | Konzept 14.2, 18, E-M9 | Keine Kennzeichen; Weiche: Auswahl nur mit «Schauen» oder direkt schauen |
 | W38 | Verwaltung: Ordner in Ordnung, Kontingente | `#web/verwaltung` | Konzept 6.1, 8.1, 14.7, Regel 4 | Ordnerwahl statt Textfeld, sechs Prüfungen, Vorgabe 50 GB, Aktuelle Lage ohne Titel |
 | W39 | Verwaltung: Ordner nicht festgelegt | `#web/verwaltung-nicht-festgelegt` | Konzept 6.1, 8.1, 14.7, Regel 4 | Einziger Ort, an dem «nicht festgelegt» erscheint |
 | W40 | Verwaltung: Ordner nicht verfügbar | `#web/verwaltung-nicht-verfuegbar` | Konzept 6.1, 8.1, 14.7, Regel 4 | Fehlgeschlagene Prüfung im Klartext, «Erneut prüfen» |
@@ -95,8 +100,8 @@ würde; der Client entscheidet nichts (Regel 12).
 | W44 | Verwaltung: Übersicht mit Grund «Aufnahme» | `#web/verwaltung-uebersicht` | Konzept 13.2, 14.7 | «Ohne Zuschauer empfangen» nennt den Grund «Aufnahme», ohne Titel |
 | W45 | Verwaltung: Konto entfernen nennt die Aufnahmen | `#web/verwaltung-konto-loeschen` | Konzept 14.7, 16.4 | Der vorhandene Dialog mit einem Satz mehr: Zahl und Grösse der Aufnahmen |
 | W46 | Statistik: Reiter «Aufnahmen» | `#web/statistik` | E-M7, Konzept 16.3, 13.4 (V-5) | Balken je Tag nach Ausgang gestapelt, Tabelle als Textalternative, Kachel «Laufende Aufnahmen» |
-| W47 | Weiche: Altersfreigabe in den Einzelheiten | `#web/weiche-freigabe~a`<br>`#web/weiche-freigabe~b` | Konzept 14.4, Vorschlag der Ergänzung, offen für Marco | Zeigen mit der Bezeichnung des Freigabelands oder weglassen wie die Bibliothek |
-| W48 | Weiche: «Serie aufnehmen» an einer laufenden Sendung | `#web/weiche-serie-laufend~a`<br>`#web/weiche-serie-laufend~b` | Konzept 7.1, 7.6, 14.5, Vorschlag der Ergänzung, offen für Marco | Nimmt die Serie die laufende Folge mit oder erst die nächste? |
+| W47 | Weiche: Altersfreigabe in den Einzelheiten | `#web/weiche-freigabe~a`<br>`#web/weiche-freigabe~b` | Konzept 14.4, E-M10 | Zeigen mit der Bezeichnung des Freigabelands oder weglassen wie die Bibliothek |
+| W48 | Weiche: «Serie aufnehmen» an einer laufenden Sendung | `#web/weiche-serie-laufend~a`<br>`#web/weiche-serie-laufend~b` | Konzept 7.1, 7.6, 14.5, E-M11 | Nimmt die Serie die laufende Folge mit oder erst die nächste? |
 
 ### Handy (21 Ansichten)
 
@@ -120,9 +125,9 @@ würde; der Client entscheidet nichts (Regel 12).
 | H16 | Meldung: Aufnahme fehlgeschlagen, unvollständig | `#handy/meldung` | Konzept 14.8, 15, 14.10 | Mitteilung ohne Titel; unter «Benachrichtigungen» mit Titel; Antippen öffnet die Aufnahme |
 | H17 | Profil ohne Fernsehrecht: «Mehr» ohne «Fernsehen» | `#handy/ohne-fernsehrecht` | Konzept 9.1, E-M7 | Unterleiste der App, kein «Fernsehen», keine Statistik, keine Verwaltung |
 | H18 | Fernsehen ohne Aufnahmen (kein Ordner) | `#handy/fernsehen-ohne-aufnahmen` | Konzept 14.2, 18 | Nur die Senderliste; Leiste ohne «Aufnahmen» |
-| H19 | Weiche: Leiste des Fernsehens ab 700 dp | `#handy/breit-fernsehen~a`<br>`#handy/breit-fernsehen~b`<br>`#handy/breit-fernsehen~c` | Konzept 14.8, 21.5, Vorschlag der Ergänzung, offen für Marco | Seitenspalte des Fernsehens, App-Spalte mit Reitern oder verschachtelt |
-| H20 | Weiche: Aufnahmebereich unter einer langen Liste | `#handy/weiche-bereich~a`<br>`#handy/weiche-bereich~c` | E-M2, Konzept 14.8, Vorschlag der Ergänzung, offen für Marco | Bereich unter der Liste, mit oder ohne Kurzzeile oben |
-| H21 | Weiche: Live-Bild nach der Senderwahl | `#handy/weiche-live-bild~a`<br>`#handy/weiche-live-bild~b` | E-M2, Konzept 14.8, Vorschlag der Ergänzung, offen für Marco | Über der Liste wie heute oder eigene Seite ohne Rahmen |
+| H19 | Weiche: Leiste des Fernsehens ab 700 dp | `#handy/breit-fernsehen~a`<br>`#handy/breit-fernsehen~b`<br>`#handy/breit-fernsehen~c` | Konzept 14.8, 21.5, E-M12 | Seitenspalte des Fernsehens, App-Spalte mit Reitern oder verschachtelt |
+| H20 | Weiche: Aufnahmebereich unter einer langen Liste | `#handy/weiche-bereich~a`<br>`#handy/weiche-bereich~c` | E-M2, Konzept 14.8, E-M13 | Bereich unter der Liste, mit oder ohne Kurzzeile oben |
+| H21 | Weiche: Live-Bild nach der Senderwahl | `#handy/weiche-live-bild~a`<br>`#handy/weiche-live-bild~b` | E-M2, Konzept 14.8, E-M14 | Über der Liste wie heute oder eigene Seite ohne Rahmen |
 
 ### Android TV (29 Ansichten)
 
@@ -135,7 +140,7 @@ würde; der Client entscheidet nichts (Regel 12).
 | T5 | Programmführer mit Kennzeichen | `#tv/programm` | E-M1, Konzept 14.3, 14.9 | OK öffnet die Auswahl als Seitenmenü; Aufnahmetaste öffnet «Aufnahme programmieren» |
 | T6 | Auswahl: künftige Sendung (Seitenmenü) | `#tv/programm-auswahl-kuenftig` | E-M1, Konzept 14.3, 14.9 | «Schauen» vorgewählt, darunter «Aufnehmen» |
 | T7 | Auswahl: Sendung wird aufgenommen | `#tv/programm-auswahl-aufnahme-laeuft` | E-M1, Konzept 14.3, 14.9 | «Aufnahme öffnen», «Aufnahme beenden», «Serienregel öffnen» |
-| T8 | Aufnahmen: Reihen oder Reiter (Weiche) | `#tv/aufnahmen~a`<br>`#tv/aufnahmen~b`<br>`#tv/aufnahmen~c` | E-M3, E-M8, Konzept 14.1, 14.9 | Reihen je Bereich (TvCardRow); Filter an der Reihe «Fertig» |
+| T8 | Aufnahmen: Reihen oder Reiter (Weiche) | `#tv/aufnahmen~a`<br>`#tv/aufnahmen~b`<br>`#tv/aufnahmen~c` | E-M3, E-M8, Konzept 14.1, 14.9, E-M15 | Reihen je Bereich (TvCardRow); Filter an der Reihe «Fertig» |
 | T9 | Aufnahmen: noch keine Aufnahme | `#tv/aufnahmen-leer` | Konzept 14.2, 14.9 | Jede Reihe mit ihrem Satz; Fokus auf «Programmführer» |
 | T10 | Aufnahmen: lädt | `#tv/aufnahmen-laden` | Konzept 14.9, 14.10 | Ruhige Flächen in der Form der Kacheln; Fokus bleibt in der Leiste |
 | T11 | Aufnahmen: Fehler je Reihe | `#tv/aufnahmen-fehler` | Konzept 14.9, 14.10 | Fehler je Reihe mit «Erneut versuchen», Fokus darauf |
@@ -151,12 +156,12 @@ würde; der Client entscheidet nichts (Regel 12).
 | T21 | Eintrag «Aufnahmen» in der Leiste | `#tv/eintrag` | Konzept 14.9, 14.10 | «Aufnahmen» direkt nach «Fernsehen», nur mit Fernsehrecht und Ordner |
 | T22 | Profil ohne Fernsehrecht | `#tv/ohne-fernsehrecht` | Konzept 9.1, E-M7 | Leiste ohne «Fernsehen» und «Aufnahmen»; keine Statistik |
 | T23 | Fernsehen ohne Aufnahmen (kein Ordner) | `#tv/fernsehen-ohne-aufnahmen` | Konzept 14.2, 18 | Nur die Senderliste, kein Eintrag «Aufnahmen» |
-| T24 | Weiche: Senderzeile, Programmführer und Aufnahmebereich | `#tv/weiche-senderzeile~a`<br>`#tv/weiche-senderzeile~b`<br>`#tv/weiche-senderzeile~c` | E-M4, Konzept 14.9, Vorschlag der Ergänzung, offen für Marco | Wie Stern, Aufnahme, Programmführer und Bereich auf der Fernbedienung zusammengehen |
-| T25 | Weiche: Rahmen der Fernsehseite | `#tv/weiche-rahmen~a`<br>`#tv/weiche-rahmen~b` | E-M2, Konzept 14.9, Vorschlag der Ergänzung, offen für Marco | Liste mit Leiste und Bild als eigene Seite, oder eine Seite ohne Leiste |
-| T26 | Weiche: Zurück aus dem Fernsehen | `#tv/weiche-zurueck~a`<br>`#tv/weiche-zurueck~b` | Konzept 14.9, 21.5, Vorschlag der Ergänzung, offen für Marco | Zur Leiste oder zu Start |
-| T27 | Weiche: Weg zu den Aufnahmen im Programmführer | `#tv/weiche-programm-aufnahmen~a`<br>`#tv/weiche-programm-aufnahmen~b`<br>`#tv/weiche-programm-aufnahmen~c` | Konzept 14.3, 14.9, Vorschlag der Ergänzung, offen für Marco | Eintrag im Menü der Zelle, Knopf im Kopf oder weglassen |
-| T28 | Weiche: Aufnehmen im Live-Bild ohne Aufnahmetaste | `#tv/weiche-live-aufnehmen~a`<br>`#tv/weiche-live-aufnehmen~b`<br>`#tv/weiche-live-aufnehmen~c` | Konzept 11.5, 14.5, 14.9, Vorschlag der Ergänzung, offen für Marco | Knopf in der Senderliste über dem Bild, Menütaste oder Knöpfe in der Einblendung |
-| T29 | Weiche: Aktionen an Folge, Karte und Zeile | `#tv/weiche-aktionen~a`<br>`#tv/weiche-aktionen~b`<br>`#tv/weiche-aktionen~c` | E-M6, Konzept 14.9, Vorschlag der Ergänzung, offen für Marco | Knopf neben der Zeile, Menütaste mit Seite, oder nur die Seite |
+| T24 | Weiche: Senderzeile, Programmführer und Aufnahmebereich | `#tv/weiche-senderzeile~a`<br>`#tv/weiche-senderzeile~b`<br>`#tv/weiche-senderzeile~c` | E-M4, Konzept 14.9, E-M16 | Wie Stern, Aufnahme, Programmführer und Bereich auf der Fernbedienung zusammengehen |
+| T25 | Weiche: Rahmen der Fernsehseite | `#tv/weiche-rahmen~a`<br>`#tv/weiche-rahmen~b` | E-M2, Konzept 14.9, E-M17 | Liste mit Leiste und Bild als eigene Seite, oder eine Seite ohne Leiste |
+| T26 | Weiche: Zurück aus dem Fernsehen | `#tv/weiche-zurueck~a`<br>`#tv/weiche-zurueck~b` | Konzept 14.9, 21.5, E-M18 | Zur Leiste oder zu Start |
+| T27 | Weiche: Weg zu den Aufnahmen im Programmführer | `#tv/weiche-programm-aufnahmen~a`<br>`#tv/weiche-programm-aufnahmen~b`<br>`#tv/weiche-programm-aufnahmen~c` | Konzept 14.3, 14.9, E-M19 | Eintrag im Menü der Zelle, Knopf im Kopf oder weglassen |
+| T28 | Weiche: Aufnehmen im Live-Bild ohne Aufnahmetaste | `#tv/weiche-live-aufnehmen~a`<br>`#tv/weiche-live-aufnehmen~b`<br>`#tv/weiche-live-aufnehmen~c` | Konzept 11.5, 14.5, 14.9, E-M20 | Knopf in der Senderliste über dem Bild, Menütaste oder Knöpfe in der Einblendung |
+| T29 | Weiche: Aktionen an Folge, Karte und Zeile | `#tv/weiche-aktionen~a`<br>`#tv/weiche-aktionen~b`<br>`#tv/weiche-aktionen~c` | E-M6, Konzept 14.9, E-M21 | Knopf neben der Zeile, Menütaste mit Seite, oder nur die Seite |
 
 ## Mindestliste (aus 14.10) → Ansichten
 
@@ -183,40 +188,40 @@ würde; der Client entscheidet nichts (Regel 12).
 
 ## Vorschläge [A] aus 21.5 → Ansicht
 
-| Nr. | Vorschlag | Abschnitt | Ansicht | Bestätigt (Marco) |
+| Nr. | Vorschlag | Abschnitt | Ansicht | Stand (Freigabe vom 20. Dezember 2026) |
 |---|---|---|---|---|
-| 1 | Handy: Leiste «Fernsehen», «Programm», «Aufnahmen» ersetzt die Unterleiste; Hauptziele nur über Zurück. Ab 700 dp legt die Ergänzung die Anordnung fest | 14.8, 19.1 | H1 `#handy/fernsehen`<br>H19 `#handy/breit-fernsehen` | ☐ ja ☐ nein |
-| 2 | Handy: Liste öffnet mit dem zuletzt gesehenen Sender und «Zuletzt gesehen»; Antippen startet ihn. TV: Fokus auf seiner Zeile | 14.8, 14.9 | H1 `#handy/fernsehen`<br>T1 `#tv/fernsehen` | ☐ ja ☐ nein |
-| 3 | Web: Taste r öffnet direkt «Aufnahme programmieren» | 14.3 | W13 `#web/programm` | ☐ ja ☐ nein |
-| 4 | Web: Leertaste öffnet die Auswahl wie Enter | 14.3 | W14 `#web/programm-auswahl-kuenftig` | ☐ ja ☐ nein |
-| 5 | TV: Aufnahmetaste öffnet im Programmführer den Aufnahmedialog | 14.9 | T5 `#tv/programm` | ☐ ja ☐ nein |
-| 6 | Web, schmal: Sprunglink «Zu den Aufnahmen» vor der Liste | 14.2 | W1 `#web/fernsehen` | ☐ ja ☐ nein |
-| 7 | Web: Aufnahmebereich nach der Liste im Dokument (aside); Tab-Folge der Liste führt nicht hindurch | 14.2 | W1 `#web/fernsehen`<br>W6 `#web/tabfolge` | ☐ ja ☐ nein |
-| 8 | Web: Auf /tv/recordings ist nur «Aufnahmen» markiert | 14.2 | W20 `#web/aufnahmen-fertig` | ☐ ja ☐ nein |
-| 9 | Senderzeile: laufende Aufnahme mit Wort und Zeichen, «Aufnahme beenden» oder «Aufnahme öffnen» | 14.2 | W1 `#web/fernsehen`<br>W33 `#web/player-live-aufnahme` | ☐ ja ☐ nein |
-| 10 | Aufnahmebereich: Wartende zuerst mit «Wartend» und Grund; «Serienaufnahmen» höchstens zwei | 14.2 | W1 `#web/fernsehen`<br>W23 `#web/aufnahmen-geplant` | ☐ ja ☐ nein |
-| 11 | Gewählter Reiter der Seite «Aufnahmen» in der Adresse | 14.4 | W22 `#web/aufnahmen-laeuft` | ☐ ja ☐ nein |
-| 12 | Sofortaufnahme bei Kontingent: Warnung, Knopf bleibt, Ablehnung als Meldung | 14.5 | W5 `#web/kontingent-sofort`<br>H6 `#handy/kontingent-sofort` | ☐ ja ☐ nein |
-| 13 | Verwaltung: ein Knopf speichert alle geänderten Kontingente; Fehler an der Zeile | 14.7 | W38 `#web/verwaltung` | ☐ ja ☐ nein |
-| 14 | Handy: Aktionen als Blatt von unten; Korrektur als Blatt in voller Höhe | 14.8 | H3 `#handy/programm-tafel-kuenftig`<br>H13 `#handy/korrektur` | ☐ ja ☐ nein |
+| 1 | Handy: Leiste «Fernsehen», «Programm», «Aufnahmen» ersetzt die Unterleiste; Hauptziele nur über Zurück. Ab 700 dp legt die Ergänzung die Anordnung fest | 14.8, 19.1 | H1 `#handy/fernsehen`<br>H19 `#handy/breit-fernsehen` | angenommen |
+| 2 | Handy: Liste öffnet mit dem zuletzt gesehenen Sender und «Zuletzt gesehen»; Antippen startet ihn. TV: Fokus auf seiner Zeile | 14.8, 14.9 | H1 `#handy/fernsehen`<br>T1 `#tv/fernsehen` | angenommen |
+| 3 | Web: Taste r öffnet direkt «Aufnahme programmieren» | 14.3 | W13 `#web/programm` | angenommen |
+| 4 | Web: Leertaste öffnet die Auswahl wie Enter | 14.3 | W14 `#web/programm-auswahl-kuenftig` | angenommen |
+| 5 | TV: Aufnahmetaste öffnet im Programmführer den Aufnahmedialog | 14.9 | T5 `#tv/programm` | angenommen |
+| 6 | Web, schmal: Sprunglink «Zu den Aufnahmen» vor der Liste | 14.2 | W1 `#web/fernsehen` | angenommen |
+| 7 | Web: Aufnahmebereich nach der Liste im Dokument (aside); Tab-Folge der Liste führt nicht hindurch | 14.2 | W1 `#web/fernsehen`<br>W6 `#web/tabfolge` | angenommen |
+| 8 | Web: Auf /tv/recordings ist nur «Aufnahmen» markiert | 14.2 | W20 `#web/aufnahmen-fertig` | angenommen |
+| 9 | Senderzeile: laufende Aufnahme mit Wort und Zeichen, «Aufnahme beenden» oder «Aufnahme öffnen» | 14.2 | W1 `#web/fernsehen`<br>W33 `#web/player-live-aufnahme` | angenommen |
+| 10 | Aufnahmebereich: Wartende zuerst mit «Wartend» und Grund; «Serienaufnahmen» höchstens zwei | 14.2 | W1 `#web/fernsehen`<br>W23 `#web/aufnahmen-geplant` | angenommen |
+| 11 | Gewählter Reiter der Seite «Aufnahmen» in der Adresse | 14.4 | W22 `#web/aufnahmen-laeuft` | angenommen |
+| 12 | Sofortaufnahme bei Kontingent: Warnung, Knopf bleibt, Ablehnung als Meldung | 14.5 | W5 `#web/kontingent-sofort`<br>H6 `#handy/kontingent-sofort` | angenommen |
+| 13 | Verwaltung: ein Knopf speichert alle geänderten Kontingente; Fehler an der Zeile | 14.7 | W38 `#web/verwaltung` | angenommen |
+| 14 | Handy: Aktionen als Blatt von unten; Korrektur als Blatt in voller Höhe | 14.8 | H3 `#handy/programm-tafel-kuenftig`<br>H13 `#handy/korrektur` | angenommen |
 
-## Weichen → Ansicht
+## Entschiedene Weichen → Ansicht
 
-| Nr. | Ansicht | Adressen | Möglichkeiten (Empfehlung fett) | Was sich im Konzept oder Produkt ändert |
-|---|---|---|---|---|
-| 1 | W37 Programmführer ohne Aufnahmen (kein Ordner) | `#web/programm-ohne-aufnahmen~a`<br>`#web/programm-ohne-aufnahmen~b` | a: Auswahl mit nur «Schauen»<br>**b: Enter schaut direkt wie heute** | 14.2 nimmt dem Programmführer ohne Aufnahmeordner die Aufnahme-Knöpfe und lässt die Seite, wie sie ist. Offen ist nur, ob Enter dann direkt schaut (b) oder die Auswahl mit «Schauen» allein öffnet (a). |
-| 2 | W47 Altersfreigabe in den Einzelheiten | `#web/weiche-freigabe~a`<br>`#web/weiche-freigabe~b` | a: Freigabe im Kopf zeigen<br>**b: Weglassen wie in der Bibliothek** | Die Empfehlung (b) überstimmt 14.4 [Mockup], das die Freigabe in den Einzelheiten zeigt; (a) folgt 14.4. |
-| 3 | W48 «Serie aufnehmen» an einer laufenden Sendung | `#web/weiche-serie-laufend~a`<br>`#web/weiche-serie-laufend~b` | a: Serie und diese Folge ab sofort<br>**b: Serie ab der nächsten Folge, mit Satz** | Vertrag und Server bleiben in beiden Fällen gleich. (a) Der Client ruft zweimal auf: Serienregel anlegen und zusätzlich die laufende Folge sofort aufnehmen; das bringt einen halben Erfolg mit eigener Meldung, wenn das Kontingent erreicht ist, und eine zweite Aufnahme derselben Folge bei einer späteren Ausstrahlung. (b) ändert nur den Text der Wahlkarte. |
-| 4 | H19 Leiste des Fernsehens ab 700 dp | `#handy/breit-fernsehen~a`<br>`#handy/breit-fernsehen~b`<br>`#handy/breit-fernsehen~c` | **a: Leiste des Fernsehens als Seitenspalte**<br>b: App-Spalte bleibt, Reiter oben<br>c: Unterpunkte unter «Fernsehen» in der App-Spalte | Füllt die Stelle in 14.8, die «die Ergänzung zum Mockup legt fest» sagt: (a) überträgt die Regel von schmal (Leiste ersetzt die Navigation der App) auf breit; (b) und (c) behalten die Seitenspalte der App und weichen damit für breite Geräte von dieser Regel ab. |
-| 5 | H20 Aufnahmebereich unter einer langen Liste | `#handy/weiche-bereich~a`<br>`#handy/weiche-bereich~c` | a: Bereich unter der Liste<br>**c: Kurzzeile oben, Bereich unter der Liste** | (a) entspricht dem Konzepttext 14.8 («darunter»); (c) ergänzt die Fernsehseite um eine Kurzzeile über der Liste, die es im Konzept nicht gibt. |
-| 6 | H21 Live-Bild nach der Senderwahl | `#handy/weiche-live-bild~a`<br>`#handy/weiche-live-bild~b` | **a: Bild über der Liste, Leiste bleibt**<br>b: Eigene Seite ohne Rahmen | (a) behält das heutige Live-Bild der App über der Liste; (b) ändert es in eine eigene Seite wie den Player der Bibliothek. |
-| 7 | T8 Aufnahmen: Reihen oder Reiter (Weiche) | `#tv/aufnahmen~a`<br>`#tv/aufnahmen~b`<br>`#tv/aufnahmen~c` | **a: Reihen in der Reihenfolge des Aufnahmebereichs**<br>b: Reiter wie im Web<br>c: Reihen wie 14.9 («Fertig» vor «Serienregeln») | (a) ändert die Reihenfolge der Reihen, die 14.9 nennt, im Konzepttext; (b) ersetzt die Reihen aus 14.9 durch Reiter; (c) entspricht dem Konzepttext. |
-| 8 | T24 Senderzeile, Programmführer und Aufnahmebereich | `#tv/weiche-senderzeile~a`<br>`#tv/weiche-senderzeile~b`<br>`#tv/weiche-senderzeile~c` | a: Aufnahmetaste, Rechts bleibt Programmführer<br>**b: Rechts in die Zeile (E-M4 wörtlich)**<br>c: Menütaste an der Zeile, Rechts bleibt Programmführer | (a) und (c) schränken E-M4 für den Fernseher ein: Die Zeile hat keinen sichtbaren Aufnahmeknopf. (b) ändert die heutige Bedeutung von «Rechts» (heute: Programmführer) und den Test der TV-Senderliste dazu. |
-| 9 | T25 Rahmen der Fernsehseite | `#tv/weiche-rahmen~a`<br>`#tv/weiche-rahmen~b` | **a: Zwei Seiten: Liste mit Leiste, Bild ohne**<br>b: Eine Seite ohne Leiste wie heute | (a) ändert die heutige Fernsehseite der TV-App (eine Seite ohne Leiste) in zwei Seiten; (b) behält sie und weicht von «Rahmen aus der TV-Shell» in 14.9 ab. |
-| 10 | T26 Zurück aus dem Fernsehen | `#tv/weiche-zurueck~a`<br>`#tv/weiche-zurueck~b` | **a: Zurück führt zu Start wie in der Shell**<br>b: Zurück führt zuerst in die Leiste | (a) behält das heutige Verhalten der TV-Shell; (b) ändert es für die Fernsehseite (ein Druck mehr bis Start). |
-| 11 | T27 Weg zu den Aufnahmen im Programmführer | `#tv/weiche-programm-aufnahmen~a`<br>`#tv/weiche-programm-aufnahmen~b`<br>`#tv/weiche-programm-aufnahmen~c` | a: Eintrag «Alle Aufnahmen» in der Auswahl<br>**b: Knopf im Kopf, Hoch aus der ersten Zeile**<br>c: Weglassen, Weg über die Leiste | (a) verlängert die Auswahl aus 14.3 auf dem Fernseher um einen Eintrag; (b) macht im Programmführer der TV-App neben dem Raster einen Knopf fokussierbar; (c) lässt den Knopf «Aufnahmen» aus 14.10 auf dem Fernseher weg. |
-| 12 | T28 Aufnehmen im Live-Bild ohne Aufnahmetaste | `#tv/weiche-live-aufnehmen~a`<br>`#tv/weiche-live-aufnehmen~b`<br>`#tv/weiche-live-aufnehmen~c` | **a: Knopf «Aufnehmen» im Kopf der Senderliste**<br>b: Menütaste öffnet ein Menü<br>c: Einblendung mit fokussierbaren Knöpfen | (a) ergänzt die heutige Senderliste über dem Bild um einen Knopf; (b) gibt der Menütaste im Live-Bild eine neue Wirkung; (c) ändert das Tastenmodell aus 11.5 und dessen Test. |
-| 13 | T29 Aktionen an Folge, Karte und Zeile | `#tv/weiche-aktionen~a`<br>`#tv/weiche-aktionen~b`<br>`#tv/weiche-aktionen~c` | a: Knopf «Optionen» neben der Zeile<br>**b: Menütaste oder langes OK, dazu die Seite der Folge**<br>c: Nur auf der Seite der Folge | (a) und (b) bringen in die TV-App Neues, das es heute nicht gibt (Knopf neben einer Zeile bzw. Menü und langes OK an Karten); (c) braucht eine neue Seite je Folge. |
+| Nr. | Ansicht | Adressen | Möglichkeiten | Entscheid | Was sich im Konzept oder Produkt ändert |
+|---|---|---|---|---|---|
+| 1 | W37 Programmführer ohne Aufnahmen (kein Ordner) | `#web/programm-ohne-aufnahmen~a`<br>`#web/programm-ohne-aufnahmen~b` | a: Auswahl mit nur «Schauen» (nicht gewählt)<br>b: Enter schaut direkt wie heute | **b**, E-M9 | 14.2 nimmt dem Programmführer ohne Aufnahmeordner die Aufnahme-Knöpfe und lässt die Seite, wie sie ist. Offen ist nur, ob Enter dann direkt schaut (b) oder die Auswahl mit «Schauen» allein öffnet (a). |
+| 2 | W47 Altersfreigabe in den Einzelheiten | `#web/weiche-freigabe~a`<br>`#web/weiche-freigabe~b` | a: Freigabe im Kopf zeigen (nicht gewählt)<br>b: Weglassen wie in der Bibliothek | **b**, E-M10 | (b) überstimmt 14.4 [Mockup], das die Freigabe in den Einzelheiten zeigt; (a) folgt 14.4. |
+| 3 | W48 «Serie aufnehmen» an einer laufenden Sendung | `#web/weiche-serie-laufend~a`<br>`#web/weiche-serie-laufend~b` | a: Serie und diese Folge ab sofort<br>b: Serie ab der nächsten Folge, mit Satz (nicht gewählt) | **a**, E-M11 | Vertrag und Server bleiben in beiden Fällen gleich. (a) Der Client ruft zweimal auf: Serienregel anlegen und zusätzlich die laufende Folge sofort aufnehmen; das bringt einen halben Erfolg mit eigener Meldung, wenn das Kontingent erreicht ist, und eine zweite Aufnahme derselben Folge bei einer späteren Ausstrahlung. (b) ändert nur den Text der Wahlkarte. |
+| 4 | H19 Leiste des Fernsehens ab 700 dp | `#handy/breit-fernsehen~a`<br>`#handy/breit-fernsehen~b`<br>`#handy/breit-fernsehen~c` | a: Leiste des Fernsehens als Seitenspalte<br>b: App-Spalte bleibt, Reiter oben (nicht gewählt)<br>c: Unterpunkte unter «Fernsehen» in der App-Spalte (nicht gewählt) | **a**, E-M12 | Füllt die Stelle in 14.8, die «die Ergänzung zum Mockup legt fest» sagt: (a) überträgt die Regel von schmal (Leiste ersetzt die Navigation der App) auf breit; (b) und (c) behalten die Seitenspalte der App und weichen damit für breite Geräte von dieser Regel ab. |
+| 5 | H20 Aufnahmebereich unter einer langen Liste | `#handy/weiche-bereich~a`<br>`#handy/weiche-bereich~c` | a: Bereich unter der Liste (nicht gewählt)<br>c: Kurzzeile oben, Bereich unter der Liste | **c**, E-M13 | (a) entspricht dem Konzepttext 14.8 («darunter»); (c) ergänzt die Fernsehseite um eine Kurzzeile über der Liste, die es im Konzept nicht gibt. |
+| 6 | H21 Live-Bild nach der Senderwahl | `#handy/weiche-live-bild~a`<br>`#handy/weiche-live-bild~b` | a: Bild über der Liste, Leiste bleibt<br>b: Eigene Seite ohne Rahmen (nicht gewählt) | **a**, E-M14 | (a) behält das heutige Live-Bild der App über der Liste; (b) ändert es in eine eigene Seite wie den Player der Bibliothek. |
+| 7 | T8 Aufnahmen: Reihen oder Reiter (Weiche) | `#tv/aufnahmen~a`<br>`#tv/aufnahmen~b`<br>`#tv/aufnahmen~c` | a: Reihen in der Reihenfolge des Aufnahmebereichs<br>b: Reiter wie im Web (nicht gewählt)<br>c: Reihen wie 14.9 («Fertig» vor «Serienregeln») (nicht gewählt) | **a**, E-M15 | (a) ändert die Reihenfolge der Reihen, die 14.9 nennt, im Konzepttext; (b) ersetzt die Reihen aus 14.9 durch Reiter; (c) entspricht dem Konzepttext. |
+| 8 | T24 Senderzeile, Programmführer und Aufnahmebereich | `#tv/weiche-senderzeile~a`<br>`#tv/weiche-senderzeile~b`<br>`#tv/weiche-senderzeile~c` | a: Aufnahmetaste, Rechts bleibt Programmführer (nicht gewählt)<br>b: Rechts in die Zeile (E-M4 wörtlich)<br>c: Menütaste an der Zeile, Rechts bleibt Programmführer (nicht gewählt) | **b**, E-M16 | (a) und (c) schränken E-M4 für den Fernseher ein: Die Zeile hat keinen sichtbaren Aufnahmeknopf. (b) ändert die heutige Bedeutung von «Rechts» (heute: Programmführer) und den Test der TV-Senderliste dazu. |
+| 9 | T25 Rahmen der Fernsehseite | `#tv/weiche-rahmen~a`<br>`#tv/weiche-rahmen~b` | a: Zwei Seiten: Liste mit Leiste, Bild ohne<br>b: Eine Seite ohne Leiste wie heute (nicht gewählt) | **a**, E-M17 | (a) ändert die heutige Fernsehseite der TV-App (eine Seite ohne Leiste) in zwei Seiten; (b) behält sie und weicht von «Rahmen aus der TV-Shell» in 14.9 ab. |
+| 10 | T26 Zurück aus dem Fernsehen | `#tv/weiche-zurueck~a`<br>`#tv/weiche-zurueck~b` | a: Zurück führt zu Start wie in der Shell<br>b: Zurück führt zuerst in die Leiste (nicht gewählt) | **a**, E-M18 | (a) behält das heutige Verhalten der TV-Shell; (b) ändert es für die Fernsehseite (ein Druck mehr bis Start). |
+| 11 | T27 Weg zu den Aufnahmen im Programmführer | `#tv/weiche-programm-aufnahmen~a`<br>`#tv/weiche-programm-aufnahmen~b`<br>`#tv/weiche-programm-aufnahmen~c` | a: Eintrag «Alle Aufnahmen» in der Auswahl (nicht gewählt)<br>b: Knopf im Kopf, Hoch aus der ersten Zeile<br>c: Weglassen, Weg über die Leiste (nicht gewählt) | **b**, E-M19 | (a) verlängert die Auswahl aus 14.3 auf dem Fernseher um einen Eintrag; (b) macht im Programmführer der TV-App neben dem Raster einen Knopf fokussierbar; (c) lässt den Knopf «Aufnahmen» aus 14.10 auf dem Fernseher weg. |
+| 12 | T28 Aufnehmen im Live-Bild ohne Aufnahmetaste | `#tv/weiche-live-aufnehmen~a`<br>`#tv/weiche-live-aufnehmen~b`<br>`#tv/weiche-live-aufnehmen~c` | a: Knopf «Aufnehmen» im Kopf der Senderliste<br>b: Menütaste öffnet ein Menü (nicht gewählt)<br>c: Einblendung mit fokussierbaren Knöpfen (nicht gewählt) | **a**, E-M20 | (a) ergänzt die heutige Senderliste über dem Bild um einen Knopf; (b) gibt der Menütaste im Live-Bild eine neue Wirkung; (c) ändert das Tastenmodell aus 11.5 und dessen Test. |
+| 13 | T29 Aktionen an Folge, Karte und Zeile | `#tv/weiche-aktionen~a`<br>`#tv/weiche-aktionen~b`<br>`#tv/weiche-aktionen~c` | a: Knopf «Optionen» neben der Zeile (nicht gewählt)<br>b: Menütaste oder langes OK, dazu die Seite der Folge<br>c: Nur auf der Seite der Folge (nicht gewählt) | **b**, E-M21 | (a) und (b) bringen in die TV-App Neues, das es heute nicht gibt (Knopf neben einer Zeile bzw. Menü und langes OK an Karten); (c) braucht eine neue Seite je Folge. |
 
 ## Bewusst nicht gezeigt
 

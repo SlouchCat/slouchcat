@@ -3,7 +3,7 @@
 (function (SC) {
   const S = SC.state;
   const $ = (s, r = document) => r.querySelector(s);
-  const VOR = 'Vorschlag der Ergänzung, offen für Marco';
+  const VOR = 'Vorschlag der Ergänzung, mit der Freigabe angenommen (20. Dezember 2026)';
   const openCell = (r, c) => () => { const el = $('.cell[data-r="' + r + '"][data-c="' + c + '"]'); el.scrollIntoView({ block: 'center', inline: 'center' }); SC.openSelection(r, c, el); };
   const openRec = (r, c, quota) => () => { const el = $('.channel-main[data-key="ch-' + r + '"]'); SC.openRecord({ r, c, trigger: el, quota }); };
   const em2 = '<div class="anno-legend">' + SC.icon('tv') + '<span><b>E-M2</b> «Fernsehen» öffnet die Senderliste mit dem Aufnahmebereich, ohne Live-Bild. Live startet erst, wenn du einen Sender antippst. Der zuletzt gesehene Sender ist markiert.</span></div>';
@@ -73,7 +73,7 @@
     note: 'Ohne Aufnahmeordner zeigt die App nichts von den Aufnahmen: kein Aufnahmebereich, kein Knopf «Aufnehmen», die Leiste des Fernsehens hat nur «Fernsehen» und «Programm».', render: () => SC.tvPage() });
 
   // ---------- Weichen ----------
-  const W = 'Weichen für Marco';
+  const W = 'Entschiedene Weichen';
   // Breites Handy und Tablet (ab 700 dp): Die App zeigt dort statt der Unterleiste eine Seitenspalte.
   const appRail = (active, nested) => '<nav class="phone-nav tv-rail app-rail" aria-label="Hauptnavigation der App">' +
     [['Start', 'home'], ['Suche', 'search'], ['Downloads', 'download'], ['Wünsche', 'wish'], ['Fernsehen', 'tv'], ['Mehr', 'dots']].map(([t, i]) => {

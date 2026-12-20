@@ -8,7 +8,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const base = { device: 'tv' };
   const KEYS = [['Pfeile', 'Fokus bewegen'], ['OK (Enter)', 'auslösen'], ['Zurück (Esc)', 'eine Ebene zurück'], ['Menütaste (M)', 'Menü am Fokus'], ['Aufnahmetaste (R)', 'aufnehmen']];
-  const VOR = 'Vorschlag der Ergänzung, offen für Marco';
+  const VOR = 'Vorschlag der Ergänzung, mit der Freigabe angenommen (20. Dezember 2026)';
   const openCell = (r, c) => () => { const el = $('.cell[data-r="' + r + '"][data-c="' + c + '"]'); el.focus(); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); SC.openSelection(r, c, el); };
   const openRec = (r, c, quota) => () => { const el = $('.channel-main[data-key="ch-' + r + '"]'); el?.focus(); SC.openRecord({ r, c, trigger: el, quota }); };
   const openRecCell = (r, c, quota) => () => { const el = $('.cell[data-r="' + r + '"][data-c="' + c + '"]'); el?.focus(); el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); SC.openRecord({ r, c, trigger: el, quota }); };
@@ -198,7 +198,7 @@
     note: 'Ohne Aufnahmeordner: kein Bereich, kein Knopf «Aufnehmen», kein Eintrag «Aufnahmen» in der Leiste; die Aufnahmetaste tut nichts.', render: () => SC.tvPage() });
 
   // ---------- Weichen ----------
-  const W = 'Weichen für Marco';
+  const W = 'Entschiedene Weichen';
   // Senderzeile, Weg zum Programmführer, Weg in den Aufnahmebereich.
   const rowKeys = { a: 'Rechts: Programmführer an dieser Zeile · Aufnahmetaste (R): Aufnehmen · Hoch zum Kopf: «Aufnahmen»', b: 'Rechts: Stern, dann Aufnehmen, dann Aufnahmebereich · Programmführer: Taste Guide oder Knopf im Kopf', c: 'Rechts: Programmführer · Menütaste (M): Favorit, Aufnehmen, Programmführer · Hoch zum Kopf: «Aufnahmen»' };
   SC.keyHooks.push((e, top) => {

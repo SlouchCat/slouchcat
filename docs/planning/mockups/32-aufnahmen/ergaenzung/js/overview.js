@@ -41,14 +41,14 @@
     const props = '<table class="ov-table"><thead><tr><th scope="col">Nr.</th><th scope="col">Vorschlag [A] aus 21.5</th><th scope="col">Abschnitt</th><th scope="col">Ansicht</th></tr></thead><tbody>' +
       SC.PROPOSALS.map(([t, s, ids], i) => '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(t) + '</td><td>' + s + '</td><td>' + ids.map(link).join('<br>') + '</td></tr>').join('') + '</tbody></table>';
     const forks = views.filter((v) => v.variants);
-    const weichen = '<table class="ov-table"><thead><tr><th scope="col">Ansicht</th><th scope="col">Herkunft</th><th scope="col">Möglichkeiten</th><th scope="col">Was sich ändert</th></tr></thead><tbody>' +
-      forks.map((v) => '<tr><td>' + link(v.id) + '</td><td>' + esc(v.refs.split(';').filter((r) => !r.includes('Vorschlag')).join(';')) + '</td><td>' + v.variants.map(([k, t, rec]) => '<a href="#' + v.id + '~' + k + '">' + k + '</a> ' + esc(t) + (rec ? ' <span class="rec-mark">Empfehlung</span>' : '')).join('<br>') + '</td><td>' + esc(v.changes || '') + '</td></tr>').join('') + '</tbody></table>';
+    const weichen = '<table class="ov-table"><thead><tr><th scope="col">Ansicht</th><th scope="col">Herkunft</th><th scope="col">Möglichkeiten</th><th scope="col">Entscheid</th><th scope="col">Was sich ändert</th></tr></thead><tbody>' +
+      forks.map((v) => '<tr><td>' + link(v.id) + '</td><td>' + esc(v.refs.split(';').filter((r) => !r.includes('Vorschlag')).join(';')) + '</td><td>' + v.variants.map(([k, t]) => '<a href="#' + v.id + '~' + k + '">' + k + '</a> ' + esc(t) + (v.decided && v.decided[0] !== k ? ' <span class="not-chosen">nicht gewählt</span>' : '')).join('<br>') + '</td><td>' + (v.decided ? '<b>' + v.decided[0] + '</b> · ' + v.decided[1] : '') + '</td><td>' + esc(v.changes || '') + '</td></tr>').join('') + '</tbody></table>';
     return '<div class="ov"><h1>Ergänzung zum Mockup V3: Aufnahmen</h1><p class="lead">Klickbare Ergänzung zu Konzept 32 für Web, Handy und Android TV im Stil von V3. ' +
       'Ohne echte Bilder: Sender, Sendungen, Profile und Konten sind erfunden, Flächen stehen für Poster. Jede Ansicht hat ihre eigene Adresse und nennt oben ihre Herkunft. ' +
-      'Weichen zeigen ihre Möglichkeiten nebeneinander; die Empfehlung ist markiert, entschieden ist nichts.</p>' +
+      'Von Marco am 20. Dezember 2026 freigegeben. Die 13 Weichen sind entschieden (E-M9 bis E-M21): Jede öffnet mit der gewählten Möglichkeit; die nicht gewählten bleiben ansehbar und sind so gekennzeichnet.</p>' +
       '<div class="ov-devs">' + cols + '</div>' +
       '<section class="ov-section"><h2>Mindestliste der Ergänzung (aus 14.10)</h2>' + mindest + '</section>' +
       '<section class="ov-section"><h2>Vorschläge [A] aus Konzept 21.5</h2>' + props + '</section>' +
-      '<section class="ov-section"><h2>Weichen für Marco (' + forks.length + ')</h2>' + weichen + '</section></div>';
+      '<section class="ov-section"><h2>Entschiedene Weichen (' + forks.length + ')</h2>' + weichen + '</section></div>';
   };
 })(window.SC);

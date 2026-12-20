@@ -835,3 +835,6 @@ fieldset.plain legend{font-size:13px;font-weight:600;margin:12px 0 4px;padding:0
 .dialog.tv .choice-grid .choice{padding-top:34px}
 /* Handy ab 700 dp (Rahmen wie Tablet): Sprunglink 49 px wie im schmalen Handy. */
 .preview-tablet .skip-link{min-height:49px;line-height:37px}
+/* Entschiedene Weichen: nicht gewählte Möglichkeiten gekennzeichnet. */
+.not-chosen{font-size:10.5px;font-weight:600;border:1px solid var(--frame);border-radius:8px;padding:0 6px;color:var(--muted)}
+.preview-tv .not-chosen{font-size:16.5px}

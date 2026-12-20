@@ -4,7 +4,7 @@
   const esc = SC.esc;
   const S = SC.state;
   const $ = (s, r = document) => r.querySelector(s);
-  const VOR = 'Vorschlag der Ergänzung, offen für Marco';
+  const VOR = 'Vorschlag der Ergänzung, mit der Freigabe angenommen (20. Dezember 2026)';
   const openCell = (r, c) => () => { const el = $('.cell[data-r="' + r + '"][data-c="' + c + '"]'); el.focus(); el.scrollIntoView({ block: 'center' }); SC.openSelection(r, c, el); };
   const openRec = (r, c, quota) => () => { const el = $('.cell[data-r="' + r + '"][data-c="' + c + '"]') || $('.channel-main[data-key="ch-' + r + '"]'); el?.focus(); SC.openRecord({ r, c, trigger: el, quota }); };
   const KEYS_LIST = [['Tab', 'Senderzeile'], ['→', 'Stern, dann Aufnehmen'], ['↑ ↓', 'Nachbarzeile'], ['Enter', 'auslösen'], ['Esc', 'Dialog schliessen']];
@@ -373,14 +373,14 @@
     render: () => statsPage() });
 
   // ======================= Weichen =======================
-  const W = 'Weichen für Marco';
+  const W = 'Entschiedene Weichen';
   // Bezeichnung der Freigabe kommt je Freigabeland aus minAge über ratingLabel (Konzept 14.4); hier nur zur Probe.
   SC.ratingLabel = (x) => { const n = (x.rating || '').replace(/\D/g, ''); return S.v.country === 'DE' ? 'FSK ' + n : 'ab ' + n; };
   SC.ACT.country = (el) => { S.v.country = el.dataset.arg; SC.rerender(); $('[data-act="country"][data-arg="' + S.v.country + '"]')?.focus(); };
   SC.view({ id: 'web/weiche-freigabe', device: 'web', group: W, topic: 'w-rating', nav: 'rec', label: 'Weiche: Altersfreigabe in den Einzelheiten', req: [13],
     refs: 'Konzept 14.4; ' + VOR, summary: 'Zeigen mit der Bezeichnung des Freigabelands oder weglassen wie die Bibliothek',
     variants: [['a', 'Freigabe im Kopf zeigen'], ['b', 'Weglassen wie in der Bibliothek', true]],
-    changes: 'Die Empfehlung (b) überstimmt 14.4 [Mockup], das die Freigabe in den Einzelheiten zeigt; (a) folgt 14.4.',
+    changes: '(b) überstimmt 14.4 [Mockup], das die Freigabe in den Einzelheiten zeigt; (a) folgt 14.4.',
     init: {}, keys: [['Tab', 'Möglichkeit oben wählen']],
     note: 'Konzept 14.4 und V3 zeigen die Freigabe in den Einzelheiten; die Bibliothek zeigt sie Zuschauern nicht. (a) Zeigen: Die Bezeichnung kommt je Freigabeland aus minAge über ratingLabel, etwa «FSK 12» für Deutschland, sonst «ab 12»; verboten ist nur fester Text im Code. Probe: Freigabeland oben umschalten. (b) Weglassen, damit Bibliothek und Aufnahmen dasselbe sagen. Die Sichtbarkeit nach Alter entscheidet in beiden Fällen der Server. Empfehlung (b).',
     render: () => {

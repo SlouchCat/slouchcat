@@ -100,7 +100,7 @@
     $('#viewtitle').innerHTML = '<span class="vnum">' + esc(v.num) + '</span><b>' + esc(v.label) + '</b><code>#' + esc(v.id) + '</code>';
     $('#origin').innerHTML = '<span class="origin-label">Herkunft</span>' + v.refs.split(';').map((r) => '<span class="origin-chip">' + esc(r.trim()) + '</span>').join('') +
       (v.req && v.req.length ? '<span class="origin-label">Mindestliste</span>' + v.req.map((n) => '<span class="origin-chip req">' + n + '</span>').join('') : '');
-    $('#variants').innerHTML = v.variants ? '<span class="origin-label">Weiche: Möglichkeiten</span>' + v.variants.map(([k, t, rec]) => '<a href="#' + v.id + '~' + k + '"' + (S.variant === k ? ' aria-current="true"' : '') + '><b>' + k + '</b> ' + esc(t) + (rec ? ' <span class="rec-mark">Empfehlung</span>' : '') + '</a>').join('') +
+    $('#variants').innerHTML = v.variants ? '<span class="origin-label">Weiche: entschieden</span>' + v.variants.map(([k, t]) => '<a href="#' + v.id + '~' + k + '"' + (S.variant === k ? ' aria-current="true"' : '') + '><b>' + k + '</b> ' + esc(t) + SC.decisionMark(v, k) + '</a>').join('') +
       (v.changes ? '<p class="changes"><b>Was sich ändert:</b> ' + esc(v.changes) + '</p>' : '') : '';
     $('#variants').hidden = !v.variants;
     $('#keys').innerHTML = v.keys ? v.keys.map(([k, t]) => '<span><kbd>' + esc(k) + '</kbd>' + esc(t) + '</span>').join('') : '';
@@ -156,7 +156,7 @@
     document.body.style.paddingBottom = "";
     S.view = v;
     S.v = JSON.parse(JSON.stringify(v.init || {}));
-    S.variant = v.variants ? (v.variants.some((x) => x[0] === variant) ? variant : v.variants[0][0]) : null;
+    S.variant = v.variants ? (v.variants.some((x) => x[0] === variant) ? variant : (v.decided ? v.decided[0] : v.variants[0][0])) : null;
     S.noFolder = !!v.noFolder;
     if (v.profile) S.profile = v.profile;
     else if (v.admin || !SC.hasTv()) S.profile = SC.MAIN;
@@ -446,8 +446,25 @@
     target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
+  // Entscheide zu den 13 Weichen (E-M9 bis E-M21, Marco, 20. Dezember 2026): gewählte Möglichkeit und Nummer.
+  SC.DECIDED = {
+    'web/programm-ohne-aufnahmen': ['b', 'E-M9'], 'web/weiche-freigabe': ['b', 'E-M10'], 'web/weiche-serie-laufend': ['a', 'E-M11'],
+    'handy/breit-fernsehen': ['a', 'E-M12'], 'handy/weiche-bereich': ['c', 'E-M13'], 'handy/weiche-live-bild': ['a', 'E-M14'],
+    'tv/aufnahmen': ['a', 'E-M15'], 'tv/weiche-senderzeile': ['b', 'E-M16'], 'tv/weiche-rahmen': ['a', 'E-M17'], 'tv/weiche-zurueck': ['a', 'E-M18'],
+    'tv/weiche-programm-aufnahmen': ['b', 'E-M19'], 'tv/weiche-live-aufnehmen': ['a', 'E-M20'], 'tv/weiche-aktionen': ['b', 'E-M21'],
+  };
+  SC.decisionMark = (v, k) => !v.decided ? '' : v.decided[0] === k ? ' <span class="rec-mark">Entschieden (' + v.decided[1] + ', Marco, 20. Dezember 2026)</span>' : ' <span class="not-chosen">nicht gewählt</span>';
+  const applyDecisions = () => SC.VIEWS.forEach((v) => {
+    const d = SC.DECIDED[v.id];
+    if (!d || !v.variants) return;
+    v.decided = d;
+    v.refs = v.refs.split(';').map((r) => r.trim()).filter((r) => !r.startsWith('Vorschlag der Ergänzung')).concat(d[1]).join('; ');
+    v.note = (v.note || '') + ' Entschieden: (' + d[0] + '), ' + d[1] + ', Marco, 20. Dezember 2026.';
+  });
+
   window.addEventListener('hashchange', route);
   document.addEventListener('DOMContentLoaded', () => {
+    applyDecisions();
     // Nummern je Gerät: W1, H1, T1 …
     const n = { web: 0, handy: 0, tv: 0 }, p = { web: 'W', handy: 'H', tv: 'T' };
     SC.VIEWS.forEach((v) => { if (!v.overview) v.num = p[v.device] + (++n[v.device]); });
