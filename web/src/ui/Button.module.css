@@ -34,9 +34,10 @@
  * fill, the label in the muted text colour (at least 7:1). The overlay variant keeps its dark
  * ground over the picture (its rule below outranks this one). `aria-disabled` looks the same: a
  * button that keeps its focus while its action is on its way (the focus returns to it from a dialog).
+ * Not a react-aria button that is pending: it sets `aria-disabled` too, but shows its progress.
  */
 .button:disabled,
-.button[aria-disabled='true'] {
+.button[aria-disabled='true']:not([data-pending]) {
   border-style: dashed;
   border-color: var(--sc-color-border-control);
   background-color: transparent;
