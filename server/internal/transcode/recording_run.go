@@ -306,7 +306,8 @@ func (s *Session) startRecordingRunLocked(i int, dir string) (*run, error) {
 // runInput is what a run of a recording reads before ffmpeg starts: the open reader of its bytes,
 // the bytes read ahead, the anchors and the times of its boundaries.
 type runInput struct {
-	rc        io.ReadCloser
+	rc        FeedReader
+	base      int64     // the byte of the recording rc starts at
 	closeRC   func()    // closes rc once
 	rest      io.Reader // what follows head up to the end of segment stop-1
 	head      []byte
@@ -332,24 +333,24 @@ func (in *runInput) close() {
 	}
 }
 
-// prepareRun reads what a run from segment i needs before ffmpeg starts, without mu. Canceling ctx
-// closes the reader, so a store that hangs does not hold it. known are boundary times an earlier
-// run read.
+// prepareRun reads what a run from segment i needs before ffmpeg starts, without mu. It opens the
+// feed once, from the section's first entry point when the section's anchor is still to be read,
+// else from segment i, up to the end of segment stop-1: the anchors and the boundaries are read at
+// their places in that reader, and the run reads its bytes from it. Canceling ctx closes the
+// reader, so a store that hangs does not hold it. known are boundary times an earlier run read.
 func (s *Session) prepareRun(ctx context.Context, p Plan, i, stop, first int, sec sectionAnchor, haveSec bool, known map[int]cutPoint) (*runInput, error) {
 	in := &runInput{sec: sec, haveSec: haveSec, read: map[int]cutPoint{}}
-	if !haveSec && first != i {
-		head, err := s.readAhead(ctx, p.Pieces[first].Offset, p.Pieces[first].End-p.Pieces[first].Offset)
-		if err == nil {
-			if a, aerr := readAnchor(head); aerr == nil {
-				in.sec, in.haveSec, in.sectionAt = sectionAnchor{pts: a.pts, at: p.Segments[first].Start}, true, true
-			}
-		} else if ctx.Err() != nil {
+	readSec := !haveSec && first != i
+	off, end := p.Pieces[i].Offset, p.Pieces[stop-1].End
+	in.base = off
+	if readSec {
+		in.base = p.Pieces[first].Offset
+	}
+	rc, err := s.rec.feed(ctx, in.base, end-in.base)
+	if err != nil {
+		if ctx.Err() != nil {
 			return in, ctx.Err()
 		}
-	}
-	off, end := p.Pieces[i].Offset, p.Pieces[stop-1].End
-	rc, err := s.rec.feed(ctx, off, end-off)
-	if err != nil {
 		return in, err
 	}
 	var once sync.Once
@@ -357,8 +358,18 @@ func (s *Session) prepareRun(ctx context.Context, p Plan, i, stop, first int, se
 	in.closeRC = func() { once.Do(func() { _ = rc.Close() }) }
 	stopClose := context.AfterFunc(ctx, in.closeRC)
 	defer stopClose() // the feeder installs its own
+	if readSec {
+		head := make([]byte, min(p.Pieces[first].End-p.Pieces[first].Offset, anchorBytes))
+		if err := readFullAt(rc, head, 0); err == nil {
+			if a, aerr := readAnchor(head); aerr == nil {
+				in.sec, in.haveSec, in.sectionAt = sectionAnchor{pts: a.pts, at: p.Segments[first].Start}, true, true
+			}
+		} else if ctx.Err() != nil {
+			return in, ctx.Err()
+		}
+	}
 	in.head = make([]byte, min(end-off, anchorBytes))
-	if _, err := io.ReadFull(rc, in.head); err != nil {
+	if err := readFullAt(rc, in.head, off-in.base); err != nil {
 		if ctx.Err() != nil {
 			return in, ctx.Err()
 		}
@@ -370,7 +381,7 @@ func (s *Session) prepareRun(ctx context.Context, p Plan, i, stop, first int, se
 	if !in.haveSec && first == i {
 		in.sec, in.haveSec, in.sectionAt = sectionAnchor{pts: in.a.pts, at: p.Segments[i].Start}, true, true
 	}
-	if err := s.runCuts(ctx, in, p, i, stop, known); err != nil {
+	if err := runCuts(ctx, in, p, i, stop, known); err != nil {
 		return in, err
 	}
 	// The run reads up to the end of its last segment.
@@ -378,9 +389,21 @@ func (s *Session) prepareRun(ctx context.Context, p Plan, i, stop, first int, se
 	if int64(len(in.head)) >= n {
 		in.head, in.rest = in.head[:n], eofReader{}
 	} else {
-		in.rest = io.LimitReader(rc, n-int64(len(in.head)))
+		in.rest = io.NewSectionReader(rc, off-in.base+int64(len(in.head)), n-int64(len(in.head)))
 	}
 	return in, nil
+}
+
+// readFullAt fills b from r at off.
+func readFullAt(r io.ReaderAt, b []byte, off int64) error {
+	n, err := r.ReadAt(b, off)
+	if n == len(b) {
+		return nil // ReadAt may report io.EOF with the last byte
+	}
+	if err == nil {
+		err = io.ErrUnexpectedEOF
+	}
+	return err
 }
 
 type eofReader struct{}
@@ -388,14 +411,13 @@ type eofReader struct{}
 func (eofReader) Read([]byte) (int, error) { return 0, io.EOF }
 
 // runCuts sets the boundaries of a run from segment i (W-2): the index chooses the entry points,
-// the time of each cut is the PTS of the picture at its entry point after the anchor's, read with
-// the anchor's reader (the index's times follow the program clock on arrival, and PTS - PCR
-// varies by some 100 ms, so a cut from the index's times may miss the picture). A recording
-// without a picture cuts at the index's times. The run ends before a boundary whose picture has no
-// readable PTS, whose time does not follow the one before, or whose time lies more than
-// sectionDrift from the index's (the stream's time jumped without a seam: the next run takes its
-// own anchor there).
-func (s *Session) runCuts(ctx context.Context, in *runInput, p Plan, i, stop int, known map[int]cutPoint) error {
+// the time of each cut is the PTS of the picture at its entry point after the anchor's, read in
+// the run's reader (the index's times follow the program clock on arrival, and PTS - PCR varies by
+// some 100 ms, so a cut from the index's times may miss the picture). A recording without a
+// picture cuts at the index's times. The run ends before a boundary whose picture has no readable
+// PTS, whose time does not follow the one before, or whose time lies more than sectionDrift from
+// the index's (the stream's time jumped without a seam: the next run takes its own anchor there).
+func runCuts(ctx context.Context, in *runInput, p Plan, i, stop int, known map[int]cutPoint) error {
 	in.stop = stop
 	at := p.Segments[i].Start
 	prev := time.Duration(0)
@@ -404,9 +426,13 @@ func (s *Session) runCuts(ctx context.Context, in *runInput, p Plan, i, stop int
 		if in.a.video != 0 {
 			cp, ok := known[k]
 			if !ok {
-				if cp, ok = s.cutTime(ctx, p.Pieces[k].Offset, p.Pieces[k].End-p.Pieces[k].Offset); ok {
+				var err error
+				cp, err = cutTime(in.rc, p.Pieces[k].Offset-in.base, p.Pieces[k].End-p.Pieces[k].Offset)
+				switch {
+				case err == nil:
+					ok = true
 					in.read[k] = cp
-				} else if ctx.Err() != nil {
+				case ctx.Err() != nil:
 					return ctx.Err()
 				}
 			}
@@ -431,31 +457,28 @@ func (s *Session) runCuts(ctx context.Context, in *runInput, p Plan, i, stop int
 	return nil
 }
 
-// cutTime reads the picture at an entry point: the tables and the first PES of the picture, in
-// pieces of cutChunk up to anchorBytes. ok is false when they name no picture with a PTS.
-func (s *Session) cutTime(ctx context.Context, off, n int64) (cutPoint, bool) {
+// cutTime reads the picture at the entry point off of r: the tables and the first PES of the
+// picture, in pieces of cutChunk up to anchorBytes (but never beyond n). It is errNoAnchor when
+// they name no picture with a PTS, or the reader's error when the bytes are not read.
+func cutTime(r io.ReaderAt, off, n int64) (cutPoint, error) {
 	limit := min(n, anchorBytes)
-	rc, err := s.rec.feed(ctx, off, limit)
-	if err != nil {
-		return cutPoint{}, false
-	}
-	var once sync.Once
-	closeRC := func() { once.Do(func() { _ = rc.Close() }) }
-	defer closeRC()
-	defer context.AfterFunc(ctx, closeRC)()
 	var buf []byte
 	for int64(len(buf)) < limit {
 		next := make([]byte, min(cutChunk, limit-int64(len(buf))))
-		k, rerr := io.ReadFull(rc, next)
+		k, rerr := r.ReadAt(next, off+int64(len(buf)))
 		buf = append(buf, next[:k]...)
-		if a, err := scanAnchor(buf, 0); err == nil {
-			return cutPoint{pid: a.video, pts: a.pts}, true
+		a, err := scanAnchor(buf, 0)
+		if err == nil {
+			return cutPoint{pid: a.video, pts: a.pts}, nil
 		}
-		if rerr != nil {
-			break
+		if k < len(next) {
+			if errors.Is(rerr, io.EOF) {
+				break
+			}
+			return cutPoint{}, rerr
 		}
 	}
-	return cutPoint{}, false
+	return cutPoint{}, errNoAnchor
 }
 
 // launchRunLocked starts ffmpeg for a prepared run and its feeder. mu is held.
@@ -517,22 +540,4 @@ func runStop(p Plan, i, most int) int {
 		stop++
 	}
 	return stop
-}
-
-// readAhead reads n bytes (at most anchorBytes) of the recording from off on; canceling ctx closes
-// the reader.
-func (s *Session) readAhead(ctx context.Context, off, n int64) ([]byte, error) {
-	rc, err := s.rec.feed(ctx, off, min(n, anchorBytes))
-	if err != nil {
-		return nil, err
-	}
-	var once sync.Once
-	closeRC := func() { once.Do(func() { _ = rc.Close() }) }
-	defer closeRC()
-	defer context.AfterFunc(ctx, closeRC)()
-	b, err := io.ReadAll(io.LimitReader(rc, anchorBytes))
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
-	}
-	return b, err
 }

@@ -13,8 +13,18 @@ import (
 
 // Feeder opens n bytes of a recording's file from off on (concept 32 section 11.6). The session
 // hands ffmpeg nothing else: no path, no address. The caller (package recording) reads them through
-// its store; the returned reader is closed when the run ends.
-type Feeder func(ctx context.Context, off, n int64) (io.ReadCloser, error)
+// its store; the returned reader is closed when the run ends. A run opens the feed once while it is
+// prepared: its anchors and the times of its boundaries are read at their places in the same reader.
+type Feeder func(ctx context.Context, off, n int64) (FeedReader, error)
+
+// FeedReader is the section of a recording's file a Feeder hands: read in order from its start
+// (Read) or at a place within it (ReadAt, counted from the section's start). It never reads beyond
+// the section's n bytes.
+type FeedReader interface {
+	io.Reader
+	io.ReaderAt
+	io.Closer
+}
 
 // recordingInput is the input of a recording's session: the feed of its bytes and the environment
 // of its encodes (recordingEnv).

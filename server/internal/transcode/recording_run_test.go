@@ -27,14 +27,14 @@ func fakeRecording() (Probe, []RecordingSegment, []byte) {
 
 // countingFeed hands data and counts the readers that are open.
 func countingFeed(data []byte, open *atomic.Int64) Feeder {
-	return func(_ context.Context, off, n int64) (io.ReadCloser, error) {
+	return func(_ context.Context, off, n int64) (FeedReader, error) {
 		open.Add(1)
 		return &closeCounter{Reader: bytes.NewReader(data[off : off+n]), open: open}, nil
 	}
 }
 
 type closeCounter struct {
-	io.Reader
+	*bytes.Reader
 	open   *atomic.Int64
 	closed atomic.Bool
 }
@@ -412,7 +412,7 @@ func TestRecordingStartFailureCountsAndBacksOff(t *testing.T) {
 	}
 	var open, calls atomic.Int64
 	feed := countingFeed(data, &open)
-	counted := func(ctx context.Context, off, n int64) (io.ReadCloser, error) {
+	counted := func(ctx context.Context, off, n int64) (FeedReader, error) {
 		if off == segs[1].Offset {
 			calls.Add(1)
 		}
@@ -451,6 +451,8 @@ func (h *hangingReader) Read([]byte) (int, error) {
 	return 0, io.ErrClosedPipe
 }
 
+func (h *hangingReader) ReadAt(b []byte, _ int64) (int, error) { return h.Read(b) }
+
 func (h *hangingReader) Close() error {
 	h.once.Do(func() { close(h.closed) })
 	return nil
@@ -471,7 +473,7 @@ func TestRecordingFeedHangDoesNotBlockStop(t *testing.T) {
 		t.Fatal(err)
 	}
 	h := &hangingReader{closed: make(chan struct{}), reading: make(chan struct{}, 1)}
-	feed := func(context.Context, int64, int64) (io.ReadCloser, error) { return h, nil }
+	feed := func(context.Context, int64, int64) (FeedReader, error) { return h, nil }
 	started := make(chan error, 1)
 	go func() {
 		_, err := m.StartRecording(context.Background(), "rec1", pr, p, feed, true, 0, nil)
@@ -603,7 +605,7 @@ func TestRecordingRunReleasesItsContext(t *testing.T) {
 			feed := countingFeed(big, &open)
 			var mu sync.Mutex
 			var ctxs []context.Context
-			s, err := m.StartRecording(context.Background(), "rec1", pr, p, func(ctx context.Context, off, n int64) (io.ReadCloser, error) {
+			s, err := m.StartRecording(context.Background(), "rec1", pr, p, func(ctx context.Context, off, n int64) (FeedReader, error) {
 				mu.Lock()
 				ctxs = append(ctxs, ctx)
 				mu.Unlock()

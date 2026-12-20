@@ -3,7 +3,6 @@ package transcode
 import (
 	"bytes"
 	"context"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -153,7 +152,7 @@ func (rec *testRecording) segments() []RecordingSegment {
 
 // feed hands the bytes of the recording and counts the open readers.
 func (rec *testRecording) feed(open *int64) Feeder {
-	return func(_ context.Context, off, n int64) (io.ReadCloser, error) {
+	return func(_ context.Context, off, n int64) (FeedReader, error) {
 		if open != nil {
 			*open++
 		}
@@ -162,7 +161,7 @@ func (rec *testRecording) feed(open *int64) Feeder {
 }
 
 type countedReader struct {
-	io.Reader
+	*bytes.Reader
 	open *int64
 }
 

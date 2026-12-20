@@ -518,3 +518,61 @@ func TestConversionEndsWhenItCannotGrow(t *testing.T) {
 		t.Errorf("%d playbacks after a refused growth", n)
 	}
 }
+
+// TestConversionFeedReadsOnlyIndexedBytes (N-1 of the review of 5c): the transcoder prepares a
+// run over one reader of the feed, read in order and at places within it. While the recording
+// runs, the file holds bytes the index does not name yet: the reader of the plan's bytes never
+// reaches them, neither in order nor at a place. After the recording's folder is gone the feed
+// fails with ErrRecordingNotPlayable and names no path.
+func TestConversionFeedReadsOnlyIndexedBytes(t *testing.T) {
+	e := newPlayEnv(t)
+	fc := &fakeConverter{}
+	e.svc.conv = fc
+	id, dir := e.recorded(1, model.RecordingRunning, 8)
+	if _, err := e.start(login(pPrimary, 1), id, browserCaps); err != nil {
+		t.Fatal(err)
+	}
+	c := fc.only(t)
+	end := c.plan.Pieces[len(c.plan.Pieces)-1].End
+	f, err := os.OpenFile(filepath.Join(dir, recstore.FileName), os.O_WRONLY|os.O_APPEND, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Write(bytes.Repeat([]byte{0x47, 0xEE, 0, 0}, recstore.PacketSize/4*10)); err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	file := readRecording(t, dir)
+	if int64(len(file)) <= end {
+		t.Fatalf("file %d bytes, indexed %d: no unindexed tail", len(file), end)
+	}
+	r, err := c.feed(e.ctx, 0, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := make([]byte, recstore.PacketSize)
+	if n, err := r.ReadAt(b, end-int64(len(b))); n != len(b) || (err != nil && !errors.Is(err, io.EOF)) || !bytes.Equal(b, file[end-int64(len(b)):end]) {
+		t.Errorf("the last indexed packet at its place: %d, %v", n, err)
+	}
+	if n, err := r.ReadAt(b, end); n != 0 || !errors.Is(err, io.EOF) {
+		t.Errorf("a read at the first unindexed byte: %d, %v; want 0, EOF", n, err)
+	}
+	if n, err := r.ReadAt(b, end-10); n != 10 || !errors.Is(err, io.EOF) {
+		t.Errorf("a read across the indexed end: %d, %v; want 10, EOF", n, err)
+	}
+	all, err := io.ReadAll(r)
+	if err != nil || !bytes.Equal(all, file[:end]) {
+		t.Errorf("read in order: %d bytes, %v; want the %d indexed ones", len(all), err, end)
+	}
+	if err := r.Close(); err != nil {
+		t.Error(err)
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := c.feed(e.ctx, 0, end); !errors.Is(err, model.ErrRecordingNotPlayable) || r != nil {
+		t.Errorf("after the recording is gone: %v, want ErrRecordingNotPlayable", err)
+	} else if strings.Contains(err.Error(), dir) {
+		t.Errorf("the error names the path: %v", err)
+	}
+}

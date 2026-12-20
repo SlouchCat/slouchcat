@@ -118,7 +118,7 @@ func (r *Reader) IndexAfter(key string, n int, last IndexEntry) (entries []Index
 // Section opens n bytes of the file of the recording with key from off on. The bytes must lie in
 // the file (a section that reaches beyond its end is fs.ErrNotExist): the caller names only bytes
 // its index named. The file is the regular file the lstat saw, opened without following a symlink.
-func (r *Reader) Section(key string, off, n int64) (io.ReadCloser, error) {
+func (r *Reader) Section(key string, off, n int64) (SectionReader, error) {
 	if !ValidKey(key) {
 		return nil, ErrBadKey
 	}
@@ -144,6 +144,14 @@ func (r *Reader) Section(key string, off, n int64) (io.ReadCloser, error) {
 		return nil, fs.ErrNotExist
 	}
 	return section{io.NewSectionReader(f, off, n), f}, nil
+}
+
+// SectionReader is a section of a recording's file: read in order or at a place within it (ReadAt
+// counts from the section's start and never reads beyond its end).
+type SectionReader interface {
+	io.Reader
+	io.ReaderAt
+	io.Closer
 }
 
 type section struct {

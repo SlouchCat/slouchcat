@@ -654,7 +654,7 @@ func (s *Service) startConversion(ctx context.Context, id string, ps *playSessio
 // feeder hands the transcoder the bytes of the recording of ps (K32-S-16): only through the store's
 // reader (recstore.OpenReader, Section), never a path. The reader closes with the section.
 func (s *Service) feeder(ps *playSession) transcode.Feeder {
-	return func(ctx context.Context, off, n int64) (io.ReadCloser, error) {
+	return func(ctx context.Context, off, n int64) (transcode.FeedReader, error) {
 		rd, err := s.openReader(ctx, ps)
 		if err != nil {
 			return nil, err
@@ -665,13 +665,13 @@ func (s *Service) feeder(ps *playSession) transcode.Feeder {
 			s.log.WarnContext(ctx, "recording file not read for the conversion", "recording", ps.recording, "err", errClass(err))
 			return nil, model.ErrRecordingNotPlayable
 		}
-		return &fedSection{ReadCloser: sec, rd: rd}, nil
+		return &fedSection{SectionReader: sec, rd: rd}, nil
 	}
 }
 
 // fedSection is a section of the file with the reader it came from.
 type fedSection struct {
-	io.ReadCloser
+	recstore.SectionReader
 	rd   *recstore.Reader
 	once sync.Once
 }
@@ -679,7 +679,7 @@ type fedSection struct {
 func (f *fedSection) Close() error {
 	var err error
 	f.once.Do(func() {
-		err = f.ReadCloser.Close()
+		err = f.SectionReader.Close()
 		_ = f.rd.Close()
 	})
 	return err
