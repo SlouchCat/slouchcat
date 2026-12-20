@@ -65,7 +65,7 @@ func (s *server) GetStats(ctx context.Context, req gen.GetStatsRequestObject) (g
 // recording and no profile.
 func statsRecordings(r model.RecordingStats) *gen.StatsRecordings {
 	stock := gen.StatsRecordingsStock{Recordings: r.Stock.Recordings, Bytes: r.Stock.Bytes, SeriesRules: r.Stock.SeriesRules,
-		Accounts: make([]gen.StatsRecordingsAccount, 0, len(r.Stock.Accounts))}
+		Running: &r.Stock.Running, Accounts: make([]gen.StatsRecordingsAccount, 0, len(r.Stock.Accounts))}
 	if r.Stock.FreeBytes >= 0 && r.Stock.TotalBytes >= 0 {
 		stock.FreeBytes, stock.TotalBytes = &r.Stock.FreeBytes, &r.Stock.TotalBytes
 	}

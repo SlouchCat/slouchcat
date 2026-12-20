@@ -6881,6 +6881,15 @@ export interface paths {
          *     `series` (only with `view=library`) the answer lists the recordings of that group instead, by
          *     season and episode (unknown ones last), then by broadcast; a key the profile sees nothing of
          *     is an empty list.
+         *
+         *     Since package 6 (V-3, V-4 of concept 32 section 13.4) the view `library` takes a search text
+         *     (`q`) and a kind (`media`), alone or together; both are refused with another view and with
+         *     `series`. They find and count only what the list shows without them, by the same rules:
+         *     the account of the session, the age rule, away from home without the recordings of a source
+         *     «Nur im Heimnetz». A series is found when one of the recordings of it the profile sees is
+         *     found; it stands, as without the parameters, with its newest recording the profile sees, and
+         *     its kind is the kind of that recording. `total` counts the entries after the filters; the
+         *     pages and the cursor are those of the view. Without the parameters the answer is unchanged.
          */
         get: operations["listLiveRecordings"];
         put?: never;
@@ -15183,6 +15192,8 @@ export interface components {
              * @description The sum of the file sizes of these recordings.
              */
             bytes: number;
+            /** @description Since package 6 (V-5 of concept 32 section 13.4). Those of these recordings that run now. */
+            running?: number;
             /**
              * Format: int64
              * @description Free bytes of the file system of the recording folder; absent when unknown.
@@ -17468,6 +17479,12 @@ export interface components {
          */
         LiveRecordingView: "upcoming" | "running" | "library";
         /**
+         * @description Since package 6 of concept 32 (V-3). The kind of a recording in the filter of the view
+         *     `library`: matched as a film (`movie`) or a series (`show`), or without a match (`programme`).
+         * @enum {string}
+         */
+        LiveRecordingListMedia: "movie" | "show" | "programme";
+        /**
          * @description Since contract 1.60.0. How the recording was ordered: `single` a programme of the guide,
          *     `instant` at once, `series` by a series rule.
          * @enum {string}
@@ -17578,6 +17595,11 @@ export interface components {
              *     delete it (`deleteLiveRecording`).
              */
             canEdit: boolean;
+            /**
+             * @description Since package 6 (V-1 of concept 32 section 13.4): the name of the profile of the account that
+             *     ordered the recording. Absent when that profile no longer exists.
+             */
+            createdByProfile?: string;
             /**
              * @description Since package 4c (section 6.6): the recording folder no longer holds the file of the
              *     recording (deleted by hand, folder not mounted). It cannot be played and does not count
@@ -17798,6 +17820,11 @@ export interface components {
             id: string;
             /** @enum {string} */
             state: "planned" | "waiting" | "recording";
+            /**
+             * @description Since package 6 (V-6 of concept 32 section 13.4): the profile may cancel or stop the
+             *     recording, as `LiveRecording.canEdit`.
+             */
+            canEdit?: boolean;
         };
         /**
          * @description Since contract 1.60.0 (concept 32 package 3b part 2, section 7.6). One series rule as the
@@ -17818,6 +17845,16 @@ export interface components {
             createdAt: string;
             /** @description The profile may delete the rule (`deleteLiveRecordingRule`). */
             canEdit: boolean;
+            /**
+             * @description Since package 6 (V-1 of concept 32 section 13.4): the name of the profile of the account that
+             *     created the rule. Absent when that profile no longer exists.
+             */
+            createdByProfile?: string;
+            /**
+             * @description Since package 6 (V-2): the group of the recordings of the rule, the same key as
+             *     `LiveRecording.seriesKey`; pass it as `series` of `listLiveRecordings`.
+             */
+            seriesKey?: string;
             /** @description Created in the other mode (section 17.2): this server never applies it. */
             notRunHere: boolean;
             /** @description «Sender fehlt»: the channel is gone or switched off; the rule plans nothing. */
@@ -17863,6 +17900,11 @@ export interface components {
         LiveRecordingRuleMark: {
             /** @description The rule (`deleteLiveRecordingRule`). */
             id: string;
+            /**
+             * @description Since package 6 (V-6 of concept 32 section 13.4): the profile may delete the rule, as
+             *     `LiveRecordingRule.canEdit`.
+             */
+            canEdit?: boolean;
         };
         /** @description Since contract 1.60.0 (concept 32 section 13.2). What the recordings do now; no titles. */
         LiveRecordingActivity: {
@@ -31669,6 +31711,20 @@ export interface operations {
             query: {
                 view: components["schemas"]["LiveRecordingView"];
                 /**
+                 * @description Since package 6 (V-4): a search text, only with `view=library`. Every word (without case,
+                 *     with the forms of the characters unified) must be in the title or the episode title of the
+                 *     programme data or, with a match, in a title of the match in any language, its original
+                 *     title or the title of its episode. The text is matched as it stands: `%` and `_` are no
+                 *     wildcards. 2 to 100 characters after trimming white space.
+                 */
+                q?: string;
+                /**
+                 * @description Since package 6 (V-3): the kind, only with `view=library`. `movie` and `show` are recordings
+                 *     matched as a film or a series, `programme` every recording without a match. A series counts
+                 *     by its entry, its newest recording the profile sees.
+                 */
+                media?: components["schemas"]["LiveRecordingListMedia"];
+                /**
                  * @description The group of a series (`LiveRecording.seriesKey`); only with `view=library`. A key of another
                  *     account is answered like an unknown one: an empty list.
                  */
@@ -31697,7 +31753,10 @@ export interface operations {
             404: components["responses"]["LiveRecordingNotFound"];
             /**
              * @description An unknown `view`, a `cursor` that is none of this view or series, or `series` with another
-             *     view than `library` (field `series`, `not_allowed`) (`validation_failed`).
+             *     view than `library` (field `series`, `not_allowed`) (`validation_failed`). Since package 6:
+             *     `q` or `media` with another view than `library` or with `series` (field `q` or `media`,
+             *     `not_allowed`), `q` shorter than 2 (`too_short`) or longer than 100 characters
+             *     (`too_long`), an unknown `media` (`invalid_value`).
              */
             422: {
                 headers: {

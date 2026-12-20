@@ -13430,6 +13430,15 @@ paths:
         `series` (only with `view=library`) the answer lists the recordings of that group instead, by
         season and episode (unknown ones last), then by broadcast; a key the profile sees nothing of
         is an empty list.
+
+        Since package 6 (V-3, V-4 of concept 32 section 13.4) the view `library` takes a search text
+        (`q`) and a kind (`media`), alone or together; both are refused with another view and with
+        `series`. They find and count only what the list shows without them, by the same rules:
+        the account of the session, the age rule, away from home without the recordings of a source
+        «Nur im Heimnetz». A series is found when one of the recordings of it the profile sees is
+        found; it stands, as without the parameters, with its newest recording the profile sees, and
+        its kind is the kind of that recording. `total` counts the entries after the filters; the
+        pages and the cursor are those of the view. Without the parameters the answer is unchanged.
       tags: [live]
       x-visibility: scoped
       x-clients: [app, tv]
@@ -13439,6 +13448,28 @@ paths:
           required: true
           schema:
             $ref: "#/components/schemas/LiveRecordingView"
+        - name: q
+          in: query
+          required: false
+          description: |
+            Since package 6 (V-4): a search text, only with `view=library`. Every word (without case,
+            with the forms of the characters unified) must be in the title or the episode title of the
+            programme data or, with a match, in a title of the match in any language, its original
+            title or the title of its episode. The text is matched as it stands: `%` and `_` are no
+            wildcards. 2 to 100 characters after trimming white space.
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+        - name: media
+          in: query
+          required: false
+          description: |
+            Since package 6 (V-3): the kind, only with `view=library`. `movie` and `show` are recordings
+            matched as a film or a series, `programme` every recording without a match. A series counts
+            by its entry, its newest recording the profile sees.
+          schema:
+            $ref: "#/components/schemas/LiveRecordingListMedia"
         - name: series
           in: query
           required: false
@@ -13480,7 +13511,10 @@ paths:
         "422":
           description: |
             An unknown `view`, a `cursor` that is none of this view or series, or `series` with another
-            view than `library` (field `series`, `not_allowed`) (`validation_failed`).
+            view than `library` (field `series`, `not_allowed`) (`validation_failed`). Since package 6:
+            `q` or `media` with another view than `library` or with `series` (field `q` or `media`,
+            `not_allowed`), `q` shorter than 2 (`too_short`) or longer than 100 characters
+            (`too_long`), an unknown `media` (`invalid_value`).
           content:
             application/problem+json:
               schema:
@@ -27562,6 +27596,10 @@ components:
           format: int64
           minimum: 0
           description: The sum of the file sizes of these recordings.
+        running:
+          type: integer
+          minimum: 0
+          description: Since package 6 (V-5 of concept 32 section 13.4). Those of these recordings that run now.
         freeBytes:
           type: integer
           format: int64
@@ -31657,6 +31695,14 @@ components:
         Since contract 1.60.0. `upcoming` planned and waiting recordings, `running`, `library` every
         recording that has ended.
 
+    LiveRecordingListMedia:
+      type: string
+      enum: [movie, show, programme]
+      x-enum-varnames: [LiveRecordingListMediaMovie, LiveRecordingListMediaShow, LiveRecordingListMediaProgramme]
+      description: |
+        Since package 6 of concept 32 (V-3). The kind of a recording in the filter of the view
+        `library`: matched as a film (`movie`) or a series (`show`), or without a match (`programme`).
+
     LiveRecordingKind:
       type: string
       enum: [single, instant, series]
@@ -31809,6 +31855,12 @@ components:
           description: |
             The profile may cancel or stop the recording (`stopLiveRecording`) and, since package 4c,
             delete it (`deleteLiveRecording`).
+        createdByProfile:
+          type: string
+          maxLength: 60
+          description: |
+            Since package 6 (V-1 of concept 32 section 13.4): the name of the profile of the account that
+            ordered the recording. Absent when that profile no longer exists.
         fileMissing:
           type: boolean
           description: |
@@ -32148,6 +32200,11 @@ components:
           type: string
           enum: [planned, waiting, recording]
           x-enum-varnames: [LiveRecordingMarkStatePlanned, LiveRecordingMarkStateWaiting, LiveRecordingMarkStateRecording]
+        canEdit:
+          type: boolean
+          description: |
+            Since package 6 (V-6 of concept 32 section 13.4): the profile may cancel or stop the
+            recording, as `LiveRecording.canEdit`.
 
     LiveRecordingRule:
       type: object
@@ -32177,6 +32234,18 @@ components:
         canEdit:
           type: boolean
           description: The profile may delete the rule (`deleteLiveRecordingRule`).
+        createdByProfile:
+          type: string
+          maxLength: 60
+          description: |
+            Since package 6 (V-1 of concept 32 section 13.4): the name of the profile of the account that
+            created the rule. Absent when that profile no longer exists.
+        seriesKey:
+          type: string
+          pattern: "^[0-9a-f]{32}$"
+          description: |
+            Since package 6 (V-2): the group of the recordings of the rule, the same key as
+            `LiveRecording.seriesKey`; pass it as `series` of `listLiveRecordings`.
         notRunHere:
           type: boolean
           description: "Created in the other mode (section 17.2): this server never applies it."
@@ -32252,6 +32321,11 @@ components:
           minLength: 26
           maxLength: 26
           description: The rule (`deleteLiveRecordingRule`).
+        canEdit:
+          type: boolean
+          description: |
+            Since package 6 (V-6 of concept 32 section 13.4): the profile may delete the rule, as
+            `LiveRecordingRule.canEdit`.
 
     LiveRecordingActivity:
       type: object

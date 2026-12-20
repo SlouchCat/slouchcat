@@ -202,8 +202,13 @@ func (s *server) ListLiveRecordings(ctx context.Context, req gen.ListLiveRecordi
 	if s.opts.Recording == nil {
 		return s.problem(ctx, model.ErrNotFound), nil
 	}
-	list, err := s.opts.Recording.ListRecordings(ctx, requestFrom(ctx), session, string(req.Params.View), deref(req.Params.Series),
-		deref(req.Params.Cursor), deref(req.Params.Limit))
+	in := model.RecordingListQuery{View: string(req.Params.View), Series: deref(req.Params.Series), Cursor: deref(req.Params.Cursor),
+		Limit: deref(req.Params.Limit), Q: req.Params.Q}
+	if m := req.Params.Media; m != nil {
+		media := string(*m)
+		in.Media = &media
+	}
+	list, err := s.opts.Recording.FindRecordings(ctx, requestFrom(ctx), session, in)
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
@@ -323,7 +328,7 @@ func toLiveRecording(rec model.Recording) gen.LiveRecording {
 		StartedAt: optTime(rec.StartedAt), EndedAt: optTime(rec.EndedAt), SizeBytes: rec.SizeBytes,
 		MissingSeconds: int((rec.MissingMs + 500) / 1000), Seams: rec.Seams, NotRunHere: rec.NotRunHere, CanEdit: rec.CanEdit,
 		SeriesKey: optString(rec.SeriesKey), Episodes: optInt(rec.Episodes), Metadata: toLiveRecordingMetadata(rec.Meta),
-		Progress: toLiveRecordingProgress(rec.Progress)}
+		Progress: toLiveRecordingProgress(rec.Progress), CreatedByProfile: optString(rec.CreatedByProfile)}
 	if rec.ProgrammeLost {
 		lost := true
 		out.ProgrammeLost = &lost
@@ -359,7 +364,7 @@ func (s *server) recordingMarks(ctx context.Context, session model.Session) map[
 	out := make(map[recordingMarkKey]*gen.LiveRecordingMark, len(marks))
 	for _, m := range marks {
 		out[recordingMarkKey{m.ChannelID, m.ProgrammeStart.UnixMilli()}] = &gen.LiveRecordingMark{Id: m.ID,
-			State: gen.LiveRecordingMarkState(m.State)}
+			State: gen.LiveRecordingMarkState(m.State), CanEdit: &m.CanEdit}
 	}
 	return out
 }
@@ -380,7 +385,7 @@ func (s *server) ruleMarks(ctx context.Context, session model.Session, from, unt
 	}
 	out := make(map[recordingMarkKey]*gen.LiveRecordingRuleMark, len(marks))
 	for _, m := range marks {
-		out[recordingMarkKey{m.ChannelID, m.ProgrammeStart.UnixMilli()}] = &gen.LiveRecordingRuleMark{Id: m.ID}
+		out[recordingMarkKey{m.ChannelID, m.ProgrammeStart.UnixMilli()}] = &gen.LiveRecordingRuleMark{Id: m.ID, CanEdit: &m.CanEdit}
 	}
 	return out
 }
@@ -454,7 +459,8 @@ func (s *server) DeleteLiveRecordingRule(ctx context.Context, req gen.DeleteLive
 func toLiveRecordingRule(u model.RecordingRule) gen.LiveRecordingRule {
 	out := gen.LiveRecordingRule{Id: u.ID, ChannelId: optID(u.ChannelID), ChannelName: u.ChannelName, Title: u.Title,
 		CreatedAt: u.CreatedAt.UTC(), CanEdit: u.CanEdit, NotRunHere: u.NotRunHere, ChannelMissing: u.ChannelMissing,
-		LimitReached: u.LimitReached, Resting: u.Resting, Recordings: u.Recordings}
+		LimitReached: u.LimitReached, Resting: u.Resting, Recordings: u.Recordings,
+		CreatedByProfile: optString(u.CreatedByProfile), SeriesKey: optString(u.SeriesKey)}
 	if n := u.Next; n != nil {
 		out.Next = &gen.LiveRecordingRuleNext{Id: n.ID, Start: n.Start.UTC(), State: gen.LiveRecordingRuleNextState(n.State)}
 	}

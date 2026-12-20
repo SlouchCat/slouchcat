@@ -916,11 +916,13 @@ type RecordingService interface {
 	// model.ErrProgrammeTooLong, model.ErrRecordingStorage, model.ErrRecordingQuota,
 	// model.ErrSandbox.
 	Create(ctx context.Context, r *http.Request, session model.Session, in model.RecordingInput) (*model.Recording, bool, error)
-	// ListRecordings answers listLiveRecordings, with a group key (series) the recordings of a
-	// series: model.ErrNotFound without the TV right (before every other check),
-	// *model.ValidationError for an unknown view, a cursor or key that is none, or a key with
-	// another view than library.
-	ListRecordings(ctx context.Context, r *http.Request, session model.Session, view, series, cursor string, limit int) (model.RecordingList, error)
+	// FindRecordings answers listLiveRecordings, with a group key (series) the recordings of a
+	// series, with a search text or a kind (q, media; V-3, V-4) the entries of the view library that
+	// pass them: model.ErrNotFound without the TV right (before every other check),
+	// *model.ValidationError for an unknown view, a cursor or key that is none, a key, a search text
+	// or a kind with another view than library, a search text or a kind with a key, a search text
+	// out of 2 to 100 characters, an unknown kind.
+	FindRecordings(ctx context.Context, r *http.Request, session model.Session, in model.RecordingListQuery) (model.RecordingList, error)
 	// Recording answers getLiveRecording: model.ErrNotFound for everything the profile may not see.
 	Recording(ctx context.Context, r *http.Request, session model.Session, id string) (model.Recording, error)
 	// Place returns where the request comes from for the recordings (section 9.5), as getLiveRecording
