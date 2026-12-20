@@ -1955,9 +1955,9 @@ und war in einer Gegenprobe rot.
 | Vorgabe | Kriterium | Test | Datei |
 |---|---|---|---|
 | DVR-003 | Regel steht nach Neustart | `TestRuleSurvivesRestart` | `server/internal/recording/rules_test.go` |
-| DVR-007 | Während der Aufnahme läuft kein ffmpeg (Laufzeit) | `TestRecordingStartsNoTranscoder` | `server/internal/live/recording_e2e_test.go` |
-| DVR-007 | Während der Aufnahme läuft kein ffmpeg (Importe des Schreibpfads) | `TestRecordingWritePathImportsNoTranscoder` | `server/internal/recording/writepath_test.go` |
-| DVR-007 | Keine Operation und keine Einstellung für Qualität oder Komprimierung | `TestRecordingContractHasNoQualityKnob` | `server/internal/api/contract_recording_quality_test.go` |
+| DVR-007 | Während der Aufnahme läuft kein ffmpeg (Laufzeit: die Aufnahme startet keine Wandlung; das Umpacken einer HLS-Quelle in fMP4 gehört zum Empfang, läuft wie für Zuschauer nach 6.3 und ist nicht Teil dieses Nachweises, weil der Prüfstand nur MPEG-TS liefert) | `TestRecordingStartsNoTranscoder` | `server/internal/live/recording_e2e_test.go` |
+| DVR-007 | Während der Aufnahme läuft kein ffmpeg (nur direkte Importe des Schreibpfads; `live/convert.go` importiert `transcode` für die Zuschauer) | `TestRecordingWritePathImportsNoTranscoder` | `server/internal/recording/writepath_test.go` |
+| DVR-007 | Keine Operation und keine Einstellung für Qualität oder Komprimierung (Namen und `enum`-Werte; ohne «level», das den Füllstand des Kontingents nennt) | `TestRecordingContractHasNoQualityKnob` | `server/internal/api/contract_recording_quality_test.go` |
 | DVR-010 | Keine Hardlinks: Die Dateien sind eigene Dateien | `TestWriterThreeAccountsOneChannel` (ergänzt) | `server/internal/recording/writer_test.go` |
 | DVR-010 | Keine Hardlinks: Die Dateien sind eigene Dateien | `TestRecordingThreeAccountsOneConnection` (ergänzt) | `server/internal/live/recording_e2e_test.go` |
 | DVR-011 | Zwei überlappende Fenster auf einem Sender | `TestWriterOverlappingWindowsOneChannel` | `server/internal/recording/writer_test.go` |
