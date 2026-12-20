@@ -42,6 +42,12 @@ const (
 	// (all runs of a section then give a segment the same times). A larger difference is a jump of
 	// the stream's time without a seam: the run takes its own entry point as anchor.
 	sectionDrift = 2 * time.Second
+	// maxRunSegments bounds the segments one run covers (Manager.runSegments). Its argument list
+	// names every boundary twice (-force_key_frames, -segment_times), and Linux refuses a single
+	// argument above 128 KiB (MAX_ARG_STRLEN): a section of 12 h without a seam has some 10 800
+	// boundaries. A run that reaches its stop leaves the rest of the section to the next run, which
+	// anchors on the same section and writes no new init segment.
+	maxRunSegments = 150
 	// segmentsFile and segmentsList are the relative output names of a run in its working folder.
 	segmentsFile = "seg%05d.m4s"
 	segmentsList = "list.txt"
@@ -86,10 +92,11 @@ func interlaced(fieldOrder string) bool {
 // entry point (the anchor): the sound of the target's track when the tables still name its PID,
 // else the first sound. A copied sound must still have the probed format, else it is encoded. An
 // interlaced picture is decoded on the CPU and deinterlaced (bwdif, as the live conversion) before
-// the backend's chain.
-func recordingArgs(caps Capabilities, pr Probe, p Plan, start, stop int, a recordingAnchor, offset time.Duration) ([]string, error) {
+// the backend's chain. encode reports whether the run encodes the picture: the limits and the
+// environment of the run follow it (K32-S-16).
+func recordingArgs(caps Capabilities, pr Probe, p Plan, start, stop int, a recordingAnchor, offset time.Duration) (args []string, encode bool, err error) {
 	if start < 0 || stop <= start || stop > len(p.Segments) {
-		return nil, fmt.Errorf("segments %d..%d out of range (0..%d)", start, stop-1, len(p.Segments)-1)
+		return nil, false, fmt.Errorf("segments %d..%d out of range (0..%d)", start, stop-1, len(p.Segments)-1)
 	}
 	t := p.Target
 	v, hasVideo := videoStream(pr)
@@ -97,10 +104,10 @@ func recordingArgs(caps Capabilities, pr Probe, p Plan, start, stop int, a recor
 	src, wantAudio := selectedAudio(pr, t)
 	es, hasAudio := a.audio(uint16(src.PID)) //nolint:gosec // G115: a PID has 13 bits
 	hasAudio = hasAudio && wantAudio
-	encode := hasVideo && !t.VideoCopy
+	encode = hasVideo && !t.VideoCopy
 	deint := encode && interlaced(v.FieldOrder)
 
-	args := []string{"-nostdin", "-hide_banner", "-loglevel", "error"}
+	args = []string{"-nostdin", "-hide_banner", "-loglevel", "error"}
 	var c chain
 	if encode {
 		vs := v
@@ -120,7 +127,7 @@ func recordingArgs(caps Capabilities, pr Probe, p Plan, start, stop int, a recor
 		args = append(args, "-map", "0:i:"+strconv.Itoa(int(es.PID)))
 	}
 	if !hasVideo && !hasAudio {
-		return nil, errors.New("recording: the tables at the entry point name neither picture nor sound")
+		return nil, false, errors.New("recording: the tables at the entry point name neither picture nor sound")
 	}
 	args = append(args, "-map_metadata", "-1", "-map_chapters", "-1", "-dn", "-sn", "-copyts")
 	at := p.Segments[start].Start
@@ -195,7 +202,7 @@ func recordingArgs(caps Capabilities, pr Probe, p Plan, start, stop int, a recor
 		"-segment_list", segmentsList,
 		"-segment_list_type", "flat",
 		segmentsFile,
-	), nil
+	), encode, nil
 }
 
 // startRecordingFFmpeg starts a run of a recording (K32-S-16): args, the environment env, the
@@ -250,10 +257,7 @@ func runOffset(own recordingAnchor, at time.Duration, sec sectionAnchor, haveSec
 // watch waits for it.
 func (s *Session) startRecordingRunLocked(i int, dir string) (*run, error) {
 	p := s.plan
-	stop := i + 1
-	for stop < len(p.Segments) && p.Pieces[stop].Section == p.Pieces[i].Section {
-		stop++
-	}
+	stop := runStop(p, i, s.m.runSegments)
 	off, end := p.Pieces[i].Offset, p.Pieces[stop-1].End
 	ctx, cancel := context.WithCancel(s.m.ctx)
 	fail := func(err error) (*run, error) {
@@ -292,18 +296,17 @@ func (s *Session) startRecordingRunLocked(i int, dir string) (*run, error) {
 		s.rec.sections[section] = sectionAnchor{pts: a.pts, at: p.Segments[i].Start}
 	}
 	offset := runOffset(a, p.Segments[i].Start, sec, haveSec)
-	args, err := recordingArgs(s.m.caps, s.src.Probe, p, i, stop, a, offset)
+	args, encode, err := recordingArgs(s.m.caps, s.src.Probe, p, i, stop, a, offset)
 	if err != nil {
 		_ = rc.Close()
 		return fail(err)
 	}
-	copyVideo := p.Target.VideoCopy || a.video == 0
 	pr, pw, err := os.Pipe()
 	if err != nil {
 		_ = rc.Close()
 		return fail(fmt.Errorf("recording pipe: %w", err))
 	}
-	cmd, err := startRecordingFFmpeg(ctx, s.m.runner.FFmpegPath, args, recordingEnv(s.m.caps.Backend, !copyVideo, s.rec.getenv), dir, pr, copyVideo, s.log)
+	cmd, err := startRecordingFFmpeg(ctx, s.m.runner.FFmpegPath, args, recordingEnv(s.m.caps.Backend, encode, s.rec.getenv), dir, pr, !encode, s.log)
 	_ = pr.Close() // ffmpeg holds its copy
 	if err != nil {
 		_ = pw.Close()
@@ -332,6 +335,16 @@ func (s *Session) startRecordingRunLocked(i int, dir string) (*run, error) {
 	s.log.Debug("ffmpeg started", "session", s.id, "segment", i, "stop", stop, "pid", cmd.Process.Pid)
 	return &run{start: i, next: i, stop: stop, dir: dir, cmd: cmd, cancel: cancel, exited: make(chan struct{}),
 		stderr: &tailWriter{}, fed: fed}, nil
+}
+
+// runStop is the first segment a run from segment i does not write: the next seam, the end of the
+// plan known now, or i+most.
+func runStop(p Plan, i, most int) int {
+	stop := i + 1
+	for stop < len(p.Segments) && stop < i+most && p.Pieces[stop].Section == p.Pieces[i].Section {
+		stop++
+	}
+	return stop
 }
 
 // readAhead reads n bytes (at most anchorBytes) of the recording from off on.

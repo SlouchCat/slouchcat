@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -288,5 +289,100 @@ func TestRecordingSharesTheBudget(t *testing.T) {
 		t.Errorf("library beside the recording: %v, want ErrBusy", err)
 	}
 	m.Stop("rec")
+	waitOpen(t, &open)
+}
+
+// TestRecordingArgsStayBelowArgMax (S-1): a run of a section of 12 h without a seam covers at most
+// maxRunSegments segments, so no argument reaches Linux's limit of a single argument (128 KiB) and
+// the whole list stays far below the limit of all of them; from the start and from the middle, with
+// the anchor a tick before the wrap, copying and encoding.
+func TestRecordingArgsStayBelowArgMax(t *testing.T) {
+	const n = 12 * 3600 / 4
+	a, err := readAnchor(start(-1, 10*ptsHz, -1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.pts = ptsWrap - 1
+	pr := recordingProbe()
+	pr.Streams[0].PID, pr.Streams[1].PID = videoPID, audioPID
+	for _, target := range []Target{remuxTarget, {Mode: ModeTranscode, AudioStream: -1}} {
+		p, err := NewRecordingPlan(pr, target, segs(0, n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, i := range []int{0, n / 2, n - 3} {
+			stop := runStop(p, i, maxRunSegments)
+			if stop-i > maxRunSegments || stop <= i {
+				t.Fatalf("%s from %d: stop %d", target.Mode, i, stop)
+			}
+			args, _, err := recordingArgs(Capabilities{Backend: BackendSoftware}, pr, p, i, stop, a, a.offset(p.Segments[i].Start))
+			if err != nil {
+				t.Fatal(err)
+			}
+			total := 0
+			for _, arg := range args {
+				if len(arg) >= 128<<10 {
+					t.Errorf("%s from %d: an argument of %d bytes", target.Mode, i, len(arg))
+				}
+				total += len(arg) + 1
+			}
+			if total >= 1<<20 {
+				t.Errorf("%s from %d: %d bytes of arguments", target.Mode, i, total)
+			}
+		}
+	}
+}
+
+// TestRecordingRunLimitsFollowTheArgs (S-3): the limits and the environment of a run follow what its
+// arguments do. A probe without a picture while the tables at the entry point name one: the run of
+// a transcode maps only the sound and encodes no picture, so it runs with an empty environment and
+// below the address space limit.
+func TestRecordingRunLimitsFollowTheArgs(t *testing.T) {
+	t.Setenv("LIBVA_DRIVER_NAME", "iHD")
+	report := filepath.Join(t.TempDir(), "report")
+	r := fakeFFmpeg(t, `head -c 188 >/dev/null
+{
+echo "args=$*"
+env
+echo "as=$(ulimit -v)"
+} >`+report+`
+cat >/dev/null
+exit 1
+`)
+	m, err := NewManager(ManagerOptions{Runner: r, WorkDir: filepath.Join(t.TempDir(), "transcode"),
+		Caps: Capabilities{Backend: BackendVAAPI, Encoders: []string{backendEncoder[BackendVAAPI]}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	pr, segs, data := fakeRecording()
+	pr.Streams = pr.Streams[1:] // the probe saw no picture
+	p, err := NewRecordingPlan(pr, Target{Mode: ModeTranscode, AudioStream: -1}, segs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var open atomic.Int64
+	s, err := m.StartRecording(context.Background(), "rec1", pr, p, countingFeed(data, &open), true, 0, os.Getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.OpenSegment(context.Background(), 0); err == nil {
+		t.Fatal("a segment of a failed run was delivered")
+	}
+	b, err := os.ReadFile(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(b)
+	if !strings.Contains(out, " -map 0:i:"+strconv.Itoa(audioPID)+" ") || strings.Count(out, "-map 0:i:") != 1 {
+		t.Errorf("maps:\n%s", out)
+	}
+	if strings.Contains(out, "LIBVA_DRIVER_NAME") {
+		t.Errorf("a run without a picture to encode got the hardware environment:\n%s", out)
+	}
+	if !strings.Contains(out, "as=1048576\n") {
+		t.Errorf("a run that encodes no picture runs without the address space limit:\n%s", out)
+	}
+	m.Stop("rec1")
 	waitOpen(t, &open)
 }

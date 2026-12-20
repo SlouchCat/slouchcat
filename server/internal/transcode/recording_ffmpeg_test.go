@@ -572,3 +572,38 @@ func TestRecordingJumpWithoutSeam(t *testing.T) {
 		}
 	}
 }
+
+// TestRecordingRunsInPieces (S-1): with runs of at most two segments a section is written by
+// several runs one after the other; they give every segment the same picture times as one run
+// over the section, without a gap, under the init segment of the first run.
+func TestRecordingRunsInPieces(t *testing.T) {
+	r := hlsRunner(t)
+	rec := &testRecording{}
+	rec.appendTS(t, r, avTS(t, r, 20))
+	segs := rec.segments()
+	if len(segs) != 5 {
+		t.Fatalf("%d segments", len(segs))
+	}
+	for _, target := range []Target{remuxTarget, {Mode: ModeTranscode, AudioStream: -1}} {
+		whole := newFFmpegManager(t, r, BackendSoftware)
+		pieces := newFFmpegManager(t, r, BackendSoftware)
+		pieces.runSegments = 2
+		one := startRec(t, whole, rec, segs, target, true, 0)
+		several := startRec(t, pieces, rec, segs, target, true, 0)
+		initA, a := segmentsOf(t, one, 0, 0, len(segs))
+		initB, b := segmentsOf(t, several, 0, 0, len(segs))
+		if n := runCount(several); n != 3 {
+			t.Errorf("%s: %d runs, want 3", target.Mode, n)
+		}
+		checkTimes(t, string(target.Mode)+" in pieces", initB, b, segs, 0)
+		ta, tb := parseInit(t, initA), parseInit(t, initB)
+		for i := range segs {
+			if pa, pb := parseFragment(t, a[i], ta)[true].pts, parseFragment(t, b[i], tb)[true].pts; pa != pb {
+				t.Errorf("%s: segment %d: picture at %.4f s in one run, %.4f s in pieces", target.Mode, i, pa, pb)
+			}
+		}
+		if n := decodes(t, r, initB, b...); n != 500 {
+			t.Errorf("%s: runs in pieces decode %d frames, want 500", target.Mode, n)
+		}
+	}
+}

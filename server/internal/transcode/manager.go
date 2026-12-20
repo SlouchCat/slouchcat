@@ -83,6 +83,7 @@ type Manager struct {
 	log            *slog.Logger
 	admitWait      time.Duration
 	incompleteWait time.Duration
+	runSegments    int             // segments one run of a recording covers at most (maxRunSegments)
 	ctx            context.Context // parent of every ffmpeg; canceled by Close
 	cancel         context.CancelFunc
 	afterRegister  func() // test hook between registering a session and starting its ffmpeg
@@ -159,7 +160,7 @@ func NewManager(o ManagerOptions) (*Manager, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	m := &Manager{
 		runner: o.Runner, caps: caps, dir: dir, budget: budget, idle: idle, removeAfter: removeAfter,
-		maxAhead: maxAhead, log: log, admitWait: admitWait, incompleteWait: incompleteWait, ctx: ctx, cancel: cancel,
+		maxAhead: maxAhead, log: log, admitWait: admitWait, incompleteWait: incompleteWait, runSegments: maxRunSegments, ctx: ctx, cancel: cancel,
 		sessions: map[string]*Session{}, freed: make(chan struct{}),
 		stop: make(chan struct{}), stopped: make(chan struct{}),
 	}
