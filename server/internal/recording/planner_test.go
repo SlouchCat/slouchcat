@@ -857,3 +857,58 @@ func TestPlannerConcurrentAdmissions(t *testing.T) {
 		}
 	})
 }
+
+// concept 32 section 18, DVR-012: «Beim Start des Servers endet keine Aufnahme mit channel_gone,
+// bevor die Sender geladen sind» (section 5.4: «Sender nicht gefunden» is final only once the TV
+// service loaded its channels). The planner starts while the TV service has not loaded them and
+// knows no channel: a planned recording whose window opened and a running one (resumed after the
+// restart) keep their state, and nothing begins. Once the channels are loaded the planned one
+// begins and the running one resumes; those of a channel that is gone after the load end with
+// channel_gone.
+func TestPlannerWaitsUntilTheChannelsAreLoaded(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newPlanEnv(t, false)
+		time.Sleep(24 * time.Hour)
+		now := time.Now()
+		planned := e.order(pPrimary, chOne, e.programme(chOne, "Tatort", now.Add(10*time.Minute), time.Hour))
+		running := e.insert(1, model.RecordingRunning, now.Add(-10*time.Minute), now.Add(time.Hour), nil)
+		gonePlanned := e.insert(2, model.RecordingPlanned, now.Add(5*time.Minute), now.Add(time.Hour),
+			map[string]any{"channel_id": chTwo, "channel_name": "Zwei"})
+		goneRunning := e.insert(3, model.RecordingRunning, now.Add(-10*time.Minute), now.Add(time.Hour),
+			map[string]any{"channel_id": chTwo, "channel_name": "Zwei"})
+		e.live.setLoaded(false)
+		e.start()
+		time.Sleep(15 * time.Minute) // the windows of the planned ones opened 5 and 10 minutes ago
+		synctest.Wait()
+		for id, state := range map[string]string{planned: model.RecordingPlanned, running: model.RecordingRunning,
+			gonePlanned: model.RecordingPlanned, goneRunning: model.RecordingRunning} {
+			if r := e.row(id); r.state != state || r.reason != "" || r.ended != 0 {
+				t.Errorf("before the channels are loaded: %+v, want %s", r, state)
+			}
+		}
+		if begins, settles := e.engine.calls(); begins != 0 || settles != 0 {
+			t.Fatalf("before the channels are loaded: %d begins, %d settles; want none", begins, settles)
+		}
+		// The TV service loads its channels; channel 2 is not among them any more.
+		e.live.mu.Lock()
+		delete(e.live.channels, chTwo)
+		e.live.mu.Unlock()
+		e.live.setLoaded(true)
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+		if r := e.row(planned); r.state != model.RecordingRunning {
+			t.Errorf("the planned one after the load: %+v, want recording", r)
+		}
+		if r := e.row(running); r.state != model.RecordingRunning {
+			t.Errorf("the running one after the load: %+v, want recording", r)
+		}
+		if n, _ := e.engine.calls(); n != 2 || e.engine.run(t, 0).job.Resume == e.engine.run(t, 1).job.Resume {
+			t.Fatalf("%d begins after the load, want a begin and a resume", n)
+		}
+		for _, id := range []string{gonePlanned, goneRunning} {
+			if r := e.row(id); r.state != model.RecordingFailed || r.reason != model.RecordingChannelGone {
+				t.Errorf("on the channel gone after the load: %+v, want failed with channel_gone", r)
+			}
+		}
+	})
+}

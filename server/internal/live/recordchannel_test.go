@@ -110,3 +110,17 @@ func TestAtHomeIsTheDecisionOfTheTVService(t *testing.T) {
 		}
 	}
 }
+
+// concept 32 section 18, DVR-012 (section 5.4): the service tells the recordings whether it loaded
+// its channels, so a channel it does not know before is not taken as gone: not before Start, and
+// from Start on.
+func TestChannelsLoaded(t *testing.T) {
+	e := newEnv(t, false)
+	if e.s.ChannelsLoaded() {
+		t.Fatal("the channels are loaded before Start")
+	}
+	e.start()
+	if !e.s.ChannelsLoaded() {
+		t.Fatal("the channels are not loaded after Start")
+	}
+}
