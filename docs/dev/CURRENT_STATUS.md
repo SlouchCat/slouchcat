@@ -2177,6 +2177,44 @@ das Kartenraster der Reiter mit Filter und Suche (B4), die Texte unter `admin.tv
 `Tabs` (Fläche und Akzentring, Zahl im Abzeichen) statt des Unterstrichs der Ergänzung; Reiterwechsel ersetzt den
 Eintrag im Verlauf wie «Meine Wünsche»; ein Suchtext unter zwei Zeichen geht nicht an den Server.
 
+#### Bau: Paket 6, Schritt B2 (Web: Fernsehen)
+
+Gebaut am 20. Dezember 2026 auf `claude/aufnahmen`, nur lokal (kein Push, kein Pull Request, kein `task ci`,
+nichts auf dev). Auftrag: `.omc/handoffs/k32/brief-paket6b-web.md`, Zeile «B2», mit dem Umfang aus der Nachricht des
+Koordinators (Sofortaufnahme samt Wahl der Dauer, Zustand ohne Aufnahmeordner, N-3).
+
+| Commit | Inhalt |
+|---|---|
+| `3aa81ef78` | N-11: `Choices` (Auswahl mit einem Satz je Wahl) aus der Senderliste der Verwaltung nach `web/src/ui`, über `@/ui/aria`; die Verwaltung nimmt es von dort, `GroupCheck` bleibt bei ihr. Zeichen `stop`. `StorageMeter` mit den Tönen `warning` und `danger`. Stories, Test, Bildschirmfoto-Referenzen |
+| `fe4670ba2` | `/tv` mit Aufnahmeordner: Bereich «Aufnahmen» neben der Senderliste (unter 1100 px darunter, im Dokument nach der Liste) mit Speicher des Kontos (fast voll, erreicht, «Aufnahmeordner nicht verfügbar»), «Läuft gerade» (Beenden nur mit `canEdit`, «Erstellt von», später Beginn), «Geplant» (Wartende zuerst, mit Grund), höchstens zwei «Serienaufnahmen», drei Karten «Zuletzt aufgenommen» (N-3, Ersatzkarte ohne Poster nach E-M8); je Block leer, laden, Fehler mit «Erneut versuchen»; Sprunglink «Zu den Aufnahmen». In jeder Zeile nach dem Stern «Aufnehmen», «Aufnahme beenden» oder «Aufnahme öffnen» ohne eigenen Tab-Halt (E-M4, W6), dazu «Aufnahme läuft» oder «Wartend» in Worten. Dialog «Sendung aufnehmen» (Sofortaufnahme; ohne Programmdaten Dauer 30 bis 180 Min.; «Serie aufnehmen» nach E-M11 mit Meldung des halben Erfolgs; Warnung bei erreichtem Kontingent nach E-M5), Rückfrage «Aufnahme beenden?». Ohne Aufnahmeordner oder wenn der Speicher nicht lesbar ist, bleibt die Seite wie bisher. Texte `de`, `en`, `de-DE`; Vitest, Playwright-Tastaturtest `e2e/tv-recordings-area.spec.ts` |
+
+Belege (Stufe 1, je Befehl im Käfig, einer nach dem anderen):
+
+- `tsc -p . --noEmit`: ohne Ausgabe.
+- `vitest run` von `RecordingsArea.test.tsx` (10), `RecordDialog.test.tsx` (9), `recordingText.test.ts` (4),
+  `ui/Choices.test.tsx` (3), dazu alle Tests unter `features/livetv` und `features/admin/livetv` unverändert:
+  zuletzt alle grün (`Test Files 35 passed`, `Tests 401 passed` vor den neuen Tests).
+- `task web:check:fast` vor dem ersten Commit: Ausgang 0, `Test Files 261 passed`, `Tests 2909 passed`,
+  `i18n: 22 language files, no errors`; vor dem zweiten Commit: Ausgang 0, `Test Files 112 passed`,
+  `Tests 1578 passed`.
+- `task web:storybook:update -- -g "ui-icon--all|ui-choices--|ui-storagemeter--warning|ui-storagemeter--reached"`
+  (alte Referenz von `ui-icon--all` vorher gelöscht): `6 passed`; danach `task storybook:test`: `617 passed`.
+- `task e2e:quick -- e2e/tv-recordings-area.spec.ts e2e/tv.spec.ts e2e/tv-channel.spec.ts` mit `E2E_PORT=8497`:
+  `14 passed`; `e2e/tv-recordings.spec.ts` (B1) ebenfalls grün. `tv.spec.ts` und `tv-channel.spec.ts` sind
+  unverändert (der e2e-Server hat keinen Aufnahmeordner, die Seite bleibt dort wie bisher).
+- Ansicht bei 390, 768 und 1440 Pixeln Breite (Wegwerf-Spec über den e2e-Server mit nachgestellten Antworten der
+  Aufnahmen; Bilder nur im Scratchpad): kein waagrechter Überlauf. Danach korrigiert: Ersatzkarte (Abzeichen
+  überdeckten den Sender), Hinweis «Aufnahme läuft» in einer schmalen Liste unter den Namen, Kartenraster ab
+  `--sc-size-poster-sm`, Kopf des Dialogs ohne leeren Platz für ein fehlendes Logo.
+
+Nicht in B2 (folgt im genannten Schritt): Verweise der Karten auf die Detailseite und «Aufnahme öffnen» dorthin (B5;
+bis dahin führt «Aufnahme öffnen» auf den Reiter «Läuft gerade» oder «Geplant»), «Von Beginn ansehen» (B7), das Menü
+«…» der geplanten Zeilen mit dem Dialog «Geplante Aufnahme» (B4), «Aufnahme programmieren» aus dem Programmführer und
+«Metadaten korrigieren» (B6). Eigene Entscheide: `Choices` schon in B2 nach `web/src/ui` (der Dialog braucht es);
+Wahl im Dialog im Aussehen von `Choices` (Liste mit Satz) statt der Karten des Mockups; ein nicht lesbarer Speicher
+blendet den Bereich aus wie `unset`; Bruchstelle der zwei Spalten bei 1100 px; nach «Beenden» aus dem Bereich geht
+der Fokus auf «Alle» von «Läuft gerade».
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
