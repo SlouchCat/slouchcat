@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -75,6 +76,66 @@ func TestRecordingPreparationOpensOnce(t *testing.T) {
 		if open.Load() != 0 {
 			t.Errorf("from %d: the reader is still open", i)
 		}
+	}
+}
+
+// TestRecordingBoundaryWithoutPTS (N-2 of the review): a boundary whose picture carries no PTS
+// takes the index's distance to the last boundary with a read one, for this run only; the run
+// goes on beyond it, its cuts rise strictly. A time that jumps more than sectionDrift still ends
+// the run before the boundary.
+func TestRecordingBoundaryWithoutPTS(t *testing.T) {
+	const late = 300 * ptsHz / 1000 // the picture of segment 3 lies 300 ms after the index's time
+	for _, c := range []struct {
+		name  string
+		pts   func(k int) int64
+		stop  int
+		cuts  []time.Duration
+		reads int
+	}{
+		{"no PTS at 2", func(k int) int64 {
+			switch k {
+			case 2:
+				return -1
+			case 3:
+				return evenPTS(k) + late
+			}
+			return evenPTS(k)
+		}, 6, []time.Duration{4 * time.Second, 8 * time.Second, 12300 * time.Millisecond, 16 * time.Second, 20 * time.Second}, 4},
+		{"jump at 3", func(k int) int64 {
+			if k >= 3 {
+				return evenPTS(k) + 5*ptsHz
+			}
+			return evenPTS(k)
+		}, 3, []time.Duration{4 * time.Second, 8 * time.Second}, 3},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			pr, segs, data := manyRecording(6, c.pts)
+			p, err := NewRecordingPlan(pr, remuxTarget, segs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var open atomic.Int64
+			s := &Session{rec: &recordingInput{feed: countingFeed(data, &open)}}
+			in, err := s.prepareRun(context.Background(), p, 0, len(segs), 0, sectionAnchor{}, false, map[int]cutPoint{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer in.close()
+			if in.stop != c.stop || !slices.Equal(in.cuts, c.cuts) {
+				t.Errorf("stop %d, cuts %v; want %d, %v", in.stop, in.cuts, c.stop, c.cuts)
+			}
+			for k := 1; k < len(in.cuts); k++ {
+				if in.cuts[k] <= in.cuts[k-1] {
+					t.Errorf("cuts do not rise: %v", in.cuts)
+				}
+			}
+			if len(in.read) != c.reads {
+				t.Errorf("%d boundary times kept, want %d: %v", len(in.read), c.reads, in.read)
+			}
+			if _, kept := in.read[2]; kept && c.stop == 6 {
+				t.Error("the time of a boundary without a PTS was kept")
+			}
+		})
 	}
 }
 

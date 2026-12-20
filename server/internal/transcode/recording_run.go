@@ -444,13 +444,17 @@ func (eofReader) Read([]byte) (int, error) { return 0, io.EOF }
 // the time of each cut is the PTS of the picture at its entry point after the anchor's, read in
 // the run's reader (the index's times follow the program clock on arrival, and PTS - PCR varies by
 // some 100 ms, so a cut from the index's times may miss the picture). A recording without a
-// picture cuts at the index's times. The run ends before a boundary whose picture has no readable
-// PTS, whose time does not follow the one before, or whose time lies more than sectionDrift from
+// picture cuts at the index's times. A boundary whose picture has no readable PTS takes the
+// index's distance to the last boundary with a read one (N-2): its segment may be a GOP longer or
+// shorter, the cuts after it meet their pictures again; that time is not kept, a later run reads
+// the boundary again. The run ends before a boundary that was not read, whose picture has another
+// PID, whose time does not follow the one before, or whose time lies more than sectionDrift from
 // the index's (the stream's time jumped without a seam: the next run takes its own anchor there).
 func runCuts(ctx context.Context, in *runInput, p Plan, i, stop int, known map[int]cutPoint) error {
 	in.stop = stop
 	at := p.Segments[i].Start
 	prev := time.Duration(0)
+	lastCut, lastAt := time.Duration(0), at // the last cut with a read time and its index time
 	for k := i + 1; k < stop; k++ {
 		c := p.Segments[k].Start - at
 		if in.a.video != 0 {
@@ -464,18 +468,26 @@ func runCuts(ctx context.Context, in *runInput, p Plan, i, stop int, known map[i
 					in.read[k] = cp
 				case ctx.Err() != nil:
 					return ctx.Err()
+				case !errors.Is(err, errNoAnchor):
+					in.stop = k // not read: the run's own bytes from here are not either
+					return nil
 				}
 			}
-			if !ok || cp.pid != in.a.video {
-				in.stop = k
-				break
+			if ok {
+				if cp.pid != in.a.video {
+					in.stop = k
+					break
+				}
+				pic := time.Duration(wrapDelta(cp.pts, in.a.pts)) * time.Second / ptsHz
+				if (pic - c).Abs() > sectionDrift {
+					in.stop = k
+					break
+				}
+				c = pic
+				lastCut, lastAt = pic, p.Segments[k].Start
+			} else {
+				c = lastCut + p.Segments[k].Start - lastAt
 			}
-			pic := time.Duration(wrapDelta(cp.pts, in.a.pts)) * time.Second / ptsHz
-			if (pic - c).Abs() > sectionDrift {
-				in.stop = k
-				break
-			}
-			c = pic
 		}
 		if c <= prev {
 			in.stop = k
