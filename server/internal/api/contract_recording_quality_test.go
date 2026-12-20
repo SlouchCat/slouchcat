@@ -23,15 +23,19 @@ var recordingPlayback = []string{
 
 // encodingWords name what a setting of the quality or the compression of a recording would be
 // called in the contract (English, as the contract is written): its quality, its compression, the
-// bit rate, the codec, the resolution or frame rate of the picture, the encoder and its profile or
-// preset. A name holds one of them when its lower-case form contains it.
+// bit rate, the codec, the resolution, size (width, height, scale) or frame rate of the picture, the
+// encoder, its profile, preset or speed. A name or a value of an enum holds one of them when its
+// lower-case form contains it. «level» is not in the list: the storage of the recordings names with
+// it how full the quota is (LiveRecordingStorage.level, ok/near/reached, section 8), not a level of
+// an encoder.
 var encodingWords = []string{
-	"quality", "compress", "bitrate", "codec", "resolution", "framerate", "fps",
-	"encod", "transcod", "preset", "crf", "videoprofile", "audioprofile",
+	"quality", "compress", "bitrate", "codec", "resolution", "framerate", "fps", "scale", "height", "width",
+	"encod", "transcod", "preset", "crf", "videoprofile", "audioprofile", "speed",
 }
 
 // recordingNames collects the names of what an operation's requests and responses carry: the
-// segments of its path, its parameters and the properties of its schemas, through every $ref.
+// segments of its path, its parameters, the properties of its schemas and the values of their
+// enums, through every $ref.
 func recordingNames(doc map[string]any, node any, seen map[string]bool, add func(string)) {
 	switch n := node.(type) {
 	case map[string]any:
@@ -51,6 +55,13 @@ func recordingNames(doc map[string]any, node any, seen map[string]bool, add func
 		if name, ok := n["name"].(string); ok && n["in"] != nil {
 			add(name) // a parameter
 		}
+		if values, ok := n["enum"].([]any); ok {
+			for _, v := range values {
+				if text, ok := v.(string); ok {
+					add(text) // a value a request may choose or a response may name
+				}
+			}
+		}
 		for key, v := range n {
 			if _, text := v.(string); text || key == "example" || key == "examples" {
 				continue // prose and sample values, no names
@@ -66,8 +77,9 @@ func recordingNames(doc map[string]any, node any, seen map[string]bool, add func
 
 // concept 32 section 18, DVR-007: «Es gibt keine Operation und keine Einstellung für Qualität oder
 // Komprimierung». No operation of the recordings and of their settings in the administration (but
-// the playback, recordingPlayback) has a path segment, a parameter or a property, through every
-// schema it references, that names a quality, a compression or an encoding of the recording.
+// the playback, recordingPlayback) has a path segment, a parameter, a property or a value of an
+// enum, through every schema it references, that names a quality, a compression or an encoding of
+// the recording.
 func TestRecordingContractHasNoQualityKnob(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile("../../../api/openapi.yaml")
