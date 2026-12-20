@@ -173,7 +173,7 @@ export function setSpatialFocus(focusKey: string): void {
   void nav().setFocus(focusKey);
 }
 
-interface SpatialItemOptions {
+export interface SpatialItemOptions {
   focusKey?: string;
   /** Return false to consume the arrow press (for example to page a carousel). */
   onArrowPress?: (direction: string) => boolean;

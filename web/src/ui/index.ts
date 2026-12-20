@@ -79,7 +79,7 @@ export { StationTile } from './StationTile';
 export { StatusDot, type StatusDotState } from './StatusDot';
 export { StorageMeter, type StoragePart } from './StorageMeter';
 export { Text } from './Text';
-export { TextLink } from './TextLink';
+export { SpatialTextLink, TextLink } from './TextLink';
 export { TitleOrLogo } from './TitleOrLogo';
 export { VirtualList } from './VirtualList';
 export { useNearEnd } from './useNearEnd';

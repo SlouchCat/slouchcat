@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import styles from './ChoiceChips.module.css';
 import { SpatialGroup, useSpatialItem } from './spatial';
 
@@ -70,8 +71,24 @@ export function ChoiceChips({
   focusKey,
   variant = 'chips',
 }: ChoiceChipsProps) {
+  // Tabs in one scrolling row: the chosen one stands wholly in view (on opening a part by its
+  // address too), without scrolling the page.
+  const scroller = useRef<HTMLDivElement>(null);
+  // The labels and counts change the widths (a count arrives later): measured again then.
+  const widths = options.map((option) => `${option.label}${option.count ?? ''}`).join('|');
+  useLayoutEffect(() => {
+    const box = scroller.current;
+    const chosen = box?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!box || !chosen) return;
+    const start = chosen.getBoundingClientRect().left - box.getBoundingClientRect().left;
+    const end = start + chosen.getBoundingClientRect().width;
+    if (start >= 0 && end <= box.clientWidth) return;
+    const shift = start < 0 ? start : end - box.clientWidth;
+    box.scrollLeft += shift;
+  }, [value, widths]);
   return (
     <div
+      ref={variant === 'tabs' ? scroller : undefined}
       role="group"
       aria-label={label}
       className={variant === 'tabs' ? styles.scroller : undefined}
