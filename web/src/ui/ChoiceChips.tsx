@@ -72,20 +72,22 @@ export function ChoiceChips({
   variant = 'chips',
 }: ChoiceChipsProps) {
   // Tabs in one scrolling row: the chosen one stands wholly in view (on opening a part by its
-  // address too), without scrolling the page.
+  // address too), without scrolling the page. Only when the choice changes and the first time the
+  // row is measured: a count that arrives later leaves a row the user moved by hand alone (N-3).
   const scroller = useRef<HTMLDivElement>(null);
-  // The labels and counts change the widths (a count arrives later): measured again then.
-  const widths = options.map((option) => `${option.label}${option.count ?? ''}`).join('|');
+  const shownFor = useRef<string | null>(null);
   useLayoutEffect(() => {
+    if (shownFor.current === value) return;
     const box = scroller.current;
     const chosen = box?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (!box || !chosen) return;
+    shownFor.current = value;
     const start = chosen.getBoundingClientRect().left - box.getBoundingClientRect().left;
     const end = start + chosen.getBoundingClientRect().width;
     if (start >= 0 && end <= box.clientWidth) return;
     const shift = start < 0 ? start : end - box.clientWidth;
     box.scrollLeft += shift;
-  }, [value, widths]);
+  }, [value]);
   return (
     <div
       ref={variant === 'tabs' ? scroller : undefined}
