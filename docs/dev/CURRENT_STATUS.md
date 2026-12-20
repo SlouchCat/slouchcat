@@ -1457,6 +1457,20 @@ Commits `ed10a6b0a` (Bitrate), `4679bb414` (Zuschnitt), `b9cdeab32` (Probe), `d2
 - `go tool golangci-lint run` für `recording`, `playback` und `live`: «0 issues.».
 - Der erzeugte Client hat sich nicht geändert; `task web:check:fast` war nicht nötig.
 
+#### Reste aus der Nachprüfung, zweite Runde (in der Korrekturrunde von Paket 5c)
+
+Commit `3eb8fba85`. Zu jedem Punkt ein Test; jede Gegenprobe war rot.
+
+- **P-1** Eine angemeldete, noch nicht zugelassene Wiedergabe verschwindet auf jedem Weg aus dem Start wieder
+  (`defer`, solange `admitted` falsch ist), auch bei einer Panik. Vorher blieb sie bis zu 2 min als Strom
+  stehen. Test `TestPlaybackRegistrationGoesOnEveryWayOut` (Panik in der Zählung der Ströme).
+- **P-2** Neuer Test `TestPlaybackLibraryAndRecordingStartInterleaved`: Start der Bibliothek gegen Start einer
+  Aufnahme bei Limit 1, beide Reihenfolgen mit einem Haltepunkt in der Zählung unter der Startsperre erzwungen
+  (`synctest`); genau der erste bekommt den Strom. `TestPlaybackLibraryStartAgainstRecordingStart` bleibt
+  unverändert.
+- **P-3** Läuft eine Probe noch, während die Aufnahme gelöscht wird, merkt sie ihren Fehlschlag nicht mehr
+  (`probeCall.deleted`). Test `TestPlaybackProbeFailureAfterDeletion`.
+
 ### Bau: Paket 5c (Wiedergabe in der Form Wandlung)
 
 Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
@@ -1519,8 +1533,8 @@ Bilds am Einstiegspunkt.
 
 | # | Test | Ergebnis |
 |---|---|---|
-| 1 | `TestRecordingRunsMeetAtTheIndex` | Jedes Segment beginnt mit einem Schlüsselbild genau auf der Zeit des Index plus 10 s (±1 ms); der Ton beginnt höchstens 300 ms davor. |
-| 2 | `TestRecordingRunsMeetAtTheIndex` | Zwei Läufe ab verschiedenen Einstiegspunkten geben Segment 1 dasselbe Bild-tfdt (14,000 s); der Kopf des ersten Laufs dekodiert mit dem Segment des zweiten alle 300 Bilder. Der Ton des späteren Laufs beginnt 256 ms früher (Überlappung, im Test erlaubt bis 300 ms, wie beim Remux der Bibliothek). |
+| 1 | `TestRecordingRunsMeetAtTheIndex`, `TestRecordingCutsFollowThePictures`, `TestRecordingCutsOverAFixedMultiplex` | Jedes Segment beginnt mit dem Schlüsselbild seines Einstiegspunkts; dessen Zeit ist die Zeit des Ankers im Index plus der PTS-Abstand zum Anker, plus 10 s (±1 ms). Der Ton beginnt höchstens 300 ms davor. Seit der Korrekturrunde (W-2) auch, wenn die Zeiten des Index neben den Bildern liegen. |
+| 2 | wie Zeile 1 | Zwei Läufe ab verschiedenen Einstiegspunkten geben jedem Segment dieselben Bilder (gleiche erste Bildzeit, gleiche Zahl), ohne fehlendes oder doppeltes GOP an der Laufgrenze; der Kopf des ersten Laufs dekodiert mit den Segmenten des zweiten alle Bilder. Der Ton des späteren Laufs beginnt 256 ms früher (Überlappung, im Test erlaubt bis 300 ms, wie beim Remux der Bibliothek). |
 | 3 | `TestRecordingSeam` | Ein Lauf endet an der Naht (ein Lauf je Abschnitt), der Abschnitt danach hat einen eigenen Kopf mit neuer Bildgrösse, beide dekodieren je 150 Bilder; die Playlist setzt Diskontinuität und neuen Kopf. Im Browser (hls.js) folgt mit Paket 6. |
 | 4 | `TestRecordingPTSWrap` | Überlauf 4,9 s in die Aufnahme: ein Lauf über den Überlauf, einer mit Einstieg 0,9 s davor (ffmpeg zählt dort negativ) und einer danach setzen ihre Segmente auf die Zeit des Index, als Remux und als Transcode; die Läufe dekodieren zusammen alle 350 Bilder. Die Form Original liefert die Bytes unverändert. |
 | 5 | `TestRecordingLateSound` | AC-3, das 3 s nach dem Bild beginnt, stört den Start über die Pipe nicht; der Ton wird ab seinem Beginn zu AAC. |
@@ -1551,18 +1565,17 @@ nimmt das Ziel statt des Plans. Die Tests von `transcode`, `playback` und `api` 
   1 s zurück als neue Generation; der Schreiber vermerkt daraus eine Naht (`TestTapReadGoesOnAfterANewGeneration`,
   Paket 4b). Kleinere Sprünge der PCR und Sprünge nur der Bildzeit vermerkt niemand. `TestRecordingJumpWithoutSeam`
   zeigt die Folge mit einem erzeugten Strom (13 s vor, 19 s zurück): ffmpeg bricht nicht ab, jedes Segment kommt,
-  nichts hängt; ein Lauf, der nach dem Sprung beginnt, setzt seine Segmente wieder auf die Zeit des Index. Ein
-  Lauf über den Sprung setzt Segmente falsch (vorwärts: Segment 2 auf 16 s statt 18 s beim Remux, 29 s beim
-  Transcode) oder schreibt sie nicht; ein nicht geschriebenes Segment schreibt dann ein neuer Lauf ab dort.
-  Sprünge bis 2 s im selben Abschnitt behält der Anker des Abschnitts (die Läufe danach stimmen untereinander,
-  liegen aber um den Sprung neben dem Index).
+  nichts hängt. Seit der Korrekturrunde (W-2) endet ein Lauf vor der ersten Grenze nach dem Sprung (ihr Bild
+  liegt mehr als 2 s neben dem Index), und der nächste Lauf nimmt dort seinen eigenen Anker: Nur das Segment,
+  das den Sprung enthält, spielt zur falschen Zeit; die Segmente danach liegen wieder auf der Zeit des Index
+  (Remux und Transcode, Segment 2 auf 18,000 s). Sprünge bis 2 s im selben Abschnitt behält der Anker des
+  Abschnitts (die Läufe danach stimmen untereinander, liegen aber um den Sprung neben dem Index).
 - Gespeicherte Proben aus 5b haben weder `pid` noch `fieldOrder`. Sie gelten weiter: Das Bild kommt aus den
   Tabellen, der Ton ist die erste Tonspur der Tabellen, und ein Zeilensprung gilt als unbekannt (keine
   Entflechtung). Keine Migration, keine neue Probe.
 - Die Hardware-Wege (VAAPI, QSV, NVENC) mit `-copyts`, `-enc_time_base:v -1` und Entflechtung sind nicht
   praktisch geprüft (19.3 Zeile 10), ebenso der Adressraum bei HD-Aufnahmen.
-- Den Anker liest der Start eines Laufs unter der Sperre der Sitzung (bis 1 MiB); eine langsame Platte hält
-  so die anderen Anfragen derselben Sitzung kurz auf.
+- Den Anker liest der Start eines Laufs seit der Korrekturrunde (S-4) ohne die Sperre der Sitzung; siehe dort.
 - Eine Wandlung, die eine laufende Wiedergabe derselben Anmeldung und Aufnahme ersetzt, beendet die alte schon
   bei der Zulassung; lehnt danach das Budget ab, ist keine von beiden mehr da.
 - Ein Gerät, das HLS nicht kann, bekommt trotzdem HLS (die Wandlung); spielt es HLS wirklich nicht, spielt es
@@ -1576,8 +1589,145 @@ nimmt das Ziel statt des Plans. Die Tests von `transcode`, `playback` und `api` 
   Sprünge der Bildzeit als Naht vermerken soll, ist offen (am Schreiber und am Indexformat ist in 5c nichts
   geändert).
 - H-10: Regel «Original verlangt HLS; ohne HLS die Wandlung», statt einer neuen Angabe in den Fähigkeiten.
-- Zeilensprung in der Wandlung wird für jedes Gerät entflochten und kodiert, nicht nur im Browser (eine Android-App
-  in der Wandlung, etwa wegen des Tons, bekommt ebenfalls ein Transcode).
+- Zeilensprung in der Wandlung: seit der Korrekturrunde nach dem Entscheid des Koordinators E-1 nur für Geräte
+  ohne MPEG-TS entflochten (siehe dort).
+
+#### Korrekturrunde (Sicherheitsprüfung und Architekturprüfung)
+
+Commits `279657cdb` (Lauflänge und Argumente, S-1, S-3), `abc1c76a9` (Vorlesen ausserhalb der Sperre und
+Startfehler, S-4), `eb384eed8` (Schnittzeiten aus der PTS, W-2), `7ac193c5a` (`collect` und Grenzen, S-2),
+`8d96dbd84` (Tonspur, W-1), `4719424dc` (`Extend`, W-3), `fa43621fb` (Zeilensprung, E-1, H-4), `3eb8fba85`
+(Reste 5b, unter «Bau: Paket 5b»), `7b92b79c8` (Rest, H-3, H-5). Zu jedem Punkt ein Test; jede Gegenprobe
+(Korrektur kurz zurückgenommen) war rot.
+
+- **S-1** Ein Lauf deckt höchstens `maxRunSegments` = 150 Segmente (bei 4 s rund 10 min). Ein Abschnitt von 12 h
+  ohne Naht hat rund 10 800 Grenzen; `-force_key_frames` und `-segment_times` lagen damit über der Grenze eines
+  Arguments (128 KiB), `cmd.Start` scheiterte mit E2BIG. Der Folgelauf nimmt den Anker des Abschnitts und
+  schreibt keinen neuen Kopf. Tests `TestRecordingArgsStayBelowArgMax` (12 h, Anker einen Takt vor dem
+  Überlauf, ab Anfang, Mitte und Ende, Remux und Transcode) und `TestRecordingRunsInPieces` (Läufe zu zwei
+  Segmenten geben dieselben Bildzeiten wie ein Lauf, alle 500 Bilder, Remux und Transcode). 150 hält auch das
+  Lesen der Grenzen (W-2) klein: je Lauf höchstens 149 Lesevorgänge zu 64 KiB.
+- **S-2** `collect` veröffentlicht für eine Aufnahme nichts ab `r.stop`: Die Datei wird gelöscht, der Lauf
+  beendet; `collectSplit` schreibt dort nichts. Für die Bibliothek ist `stop` die Zahl aller Segmente, der
+  Ablauf bleibt gleich. Test `TestRecordingRunNeverPublishesBeyondItsStop`. Der Prüfstand von
+  `TestRecordingSharesTheBudget` schrieb 30 Segmente für einen Plan mit einem und lief darum weiter; er schreibt
+  jetzt eines und wartet (nur der Prüfstand geändert, die Prüfungen nicht).
+- **S-3** `recordingArgs` meldet, ob der Lauf das Bild kodiert; Adressraumgrenze und Umgebung richten sich nur
+  danach. Test `TestRecordingRunLimitsFollowTheArgs` (Probe ohne Bild, Tabellen mit Bild, Transcode: nur der
+  Ton, leere Umgebung, 1 GiB).
+- **S-4** Anker, Abschnittsanker und Grenzen liest der Start ohne die Sperre der Sitzung (`preparing`); solange
+  er liest, startet keine andere Anfrage einen Lauf, `Stop` bricht das Lesen ab und schliesst den Leser.
+  Danach startet ffmpeg nur, wenn die Sitzung noch läuft. Startfehler (kein Anker, Start scheitert) zählen in
+  `failures` und bremsen nach `maxFailures`. Tests `TestRecordingStartFailureCountsAndBacksOff`,
+  `TestRecordingFeedHangDoesNotBlockStop` (Kanäle, keine Schlafzeiten).
+- **S-5** siehe «Bekannte Grenzen» unten.
+- **W-1** Die Tonspur folgt den Sprachen des Profils wie in der Bibliothek (`trackpick.Audio`, ohne Serienwahl
+  und Originalsprache; `playback.DecideRecordingFor`), ohne Treffer die erste wie bisher. Tests
+  `TestDecideRecordingAudioLanguage` (`fra` zuerst, `deu`, Profil `de` → `deu`) und
+  `TestConversionSoundOfTheProfile` (das Ziel des Plans trägt die Spur; ihre PID wählt der Lauf, belegt mit
+  `TestRecordingPIDAfterTableChange`). `DecideRecording` bleibt für die bestehenden Tests, ohne Sprache.
+- **W-2** (Entscheid des Koordinators) Die Grenzen bleiben die Einstiegspunkte des Index; die Schnittzeit jeder
+  Grenze eines Laufs ist die PTS des Bilds an diesem Einstiegspunkt nach der des Ankers, gelesen mit dem Leser
+  des Ankers (bis zum Bild, in Stücken zu 64 KiB, höchstens 1 MiB) und je Sitzung gemerkt. Der Segment-Muxer
+  misst `-segment_times` ab dem ersten Bild des Laufs (im Versuch mit 620 ms Tonvorlauf geprüft); ein
+  kopierender Lauf schneidet darum mit der Toleranz der Bibliothek (2 ms). Ohne lesbare PTS, bei einer Zeit,
+  die nicht nach der vorigen liegt, oder mehr als 2 s neben dem Index endet der Lauf vor dieser Grenze. Die
+  Ausgabezeit bleibt am Anker des Abschnitts, die Playlist aus dem Index. Tests
+  `TestRecordingCutsFollowThePictures` (Index −800, −300, −50, +50, +300, +800 ms neben den Bildern; Läufe ab
+  0 und ab 3 geben jedem Segment dieselben Bilder, zusammen alle 750) und `TestRecordingCutsOverAFixedMultiplex`
+  (fester Multiplex `-muxrate 1100k`, Indexzeiten aus der PCR am Einstiegspunkt: PTS − PCR schwankt um rund
+  470 ms, EXTINF weicht höchstens rund 430 ms von der Dauer eines Segments ab und läuft nicht auf).
+  `TestRecordingRunsMeetAtTheIndex` bleibt grün. Gegenprobe mit den Indexzeiten als Schnittzeiten: rot
+  (Segmente ein GOP länger oder kürzer). Geklärt ist damit, dass jeder Schnitt das Bild seines Einstiegspunkts
+  trifft; Annahme bleibt, dass PTS − PCR in echten Sendungen unter `sectionDrift` (2 s) bleibt.
+- **W-3** Der Plan nimmt jedes Stück: Beginnt ein Stück vor dem Ende des vorigen (ein Stück ohne Länge wird auf
+  1 ms gehoben), beginnt sein Segment am Ende des vorigen und behält mindestens 1 ms; eine Lücke bleibt ein
+  Fehler. `handed` rückt erst nach gelungenem `Extend` vor; scheitert es, endet die Wiedergabe (404). Tests
+  `TestRecordingPlanFollowsTheTime`, `TestConversionPlanTakesEveryPiece` (zwei Nähte gleicher Zeit, erster
+  Eintrag mit gleich alter Naht), `TestConversionEndsWhenItCannotGrow`.
+- **E-1** (Entscheid des Koordinators) Zeilensprung wird nur für ein Gerät ohne MPEG-TS (den Browser)
+  entflochten und kodiert. Ein Gerät, das `ts` meldet und wegen des Tons oder fehlendem HLS in die Wandlung
+  fällt, behält die Kopie des Bilds. Neue Zeilen in `TestDecideRecordingConversion`.
+- **H-3** `watch` bricht den Kontext eines Laufs einer Aufnahme nach dem Ende des Zubringers ab (vorher blieb
+  er bis zum Schliessen des Managers ein Kind). Test `TestRecordingRunReleasesItsContext`.
+- **H-4** Die Probe einer Aufnahme liest zusätzlich das SPS des H.264-Bilds wie der Empfang
+  (`ts.Checker.Interlaced`) und hält es fest (`interlaced`); es gilt das Strengere. Tests `TestSPSInterlaced`,
+  `TestRecordingProbeSPS`, Zeilen in `TestDecideRecordingConversion`.
+- **H-5** `TestRecordingRunReleasesItsContext` deckt auch ffmpeg, das vor dem Ende einer grossen Eingabe endet:
+  Leser zu, `watch` endet, Kontext frei.
+
+**Geänderte bestehende Funktionen des Transcoders in der Korrekturrunde (die Bibliothek ändert sich nicht):**
+`restartLocked` (wartet, solange ein Lauf einer Aufnahme vorbereitet wird), `OpenSegment` (übernimmt danach die
+neue Generation), `close` und `idleCheck` (brechen die Vorbereitung ab bzw. räumen währenddessen nicht),
+`collect` und `collectSplit` (nichts ab `r.stop`), `watch` (Kontext frei nach dem Zubringer). Die neuen Zweige
+gelten nur mit `s.rec != nil`, `preparing` ist für die Bibliothek immer leer, und `r.stop` ist dort die Zahl
+aller Segmente. Die bestehenden Tests von `transcode`, `playback` und `api` liefen unverändert grün; geändert
+sind nur Tests aus 5c: der Prüfstand von `TestRecordingSharesTheBudget` (oben) und eine zusätzliche Prüfung in
+`TestRecordingJumpWithoutSeam` (die Segmente nach dem Sprung liegen auf der Zeit des Index).
+
+**Endgültige Argumentlisten** (`recordingArgs`; Grenzen `t_k` = PTS des Bilds an Grenze k minus PTS des
+Ankers, höchstens 149 je Lauf):
+
+```
+kopierend:  -nostdin -hide_banner -loglevel error -protocol_whitelist pipe -probesize 5000000
+            -analyzeduration 5000000 -f mpegts -i pipe:0 -map 0:i:<Bild-PID> -map 0:i:<Ton-PID>
+            -map_metadata -1 -map_chapters -1 -dn -sn -copyts -c:v copy [-tag:v hvc1]
+            (-c:a copy | -c:a aac -b:a <k>k -ac <n>) -output_ts_offset <s> -max_muxing_queue_size 4096
+            -avoid_negative_ts disabled -f segment -segment_format mp4 -segment_format_options <movflags>
+            -segment_times t_1,…,t_n,<Ende+1h> -segment_time_delta 0.002000 -segment_start_number <i>
+            -individual_header_trailer 0 -reset_timestamps 0 -segment_list list.txt
+            -segment_list_type flat seg%05d.m4s
+kodierend:  -nostdin -hide_banner -loglevel error [Hardware-Eingang] -protocol_whitelist pipe … -i pipe:0
+            -map … -copyts -vf [bwdif=mode=send_field:parity=auto:deint=interlaced,]<Kette>
+            <Encoder> -fps_mode passthrough -enc_time_base:v -1
+            -force_key_frames PTS(Anker)+t_1−1ms,…  (Ton wie oben) -output_ts_offset <s> …
+            -segment_times t_1,…,t_n,<Ende+1h> -segment_time_delta 0.250000 …
+```
+
+Umgebung leer, beim Kodieren auf Hardware nur die feste Liste; Arbeitsordner leer unter dem Cache; stdin eine
+Pipe, stdout und stderr verworfen; 64 offene Dateien immer, 1 GiB Adressraum, wenn der Lauf das Bild nicht
+kodiert; SIGTERM, nach 2 s SIGKILL; niedrige Priorität.
+
+**Bekannte Grenzen (Korrekturrunde):**
+
+- `-protocol_whitelist pipe` gilt für den Eingang; der Segment-Muxer schreibt mit der Standardliste in den
+  Laufordner (feste, relative Namen, kein Angriffsweg).
+- Der Start einer Wandlung wartet unter der Startsperre bis 10 s auf das Budget; wird er abgelehnt, ist eine
+  dabei ersetzte alte Wiedergabe derselben Anmeldung schon beendet. Während des Wartens zählt die Wiedergabe
+  schon als Strom.
+- Jeder Abruf ausserhalb des Fensters (Spulen, Wechsel des Kopfs) beendet ffmpeg und startet es neu, wie bei der
+  Bibliothek; begrenzt durch einen Lauf je Sitzung, das Stromlimit, 8 Sitzungen je Anmeldung und das Budget.
+  Alle 150 Segmente beginnt ein neuer Lauf.
+- Einstiegspunkte ohne IDR (offenes GOP): Ein kopierender Lauf beginnt dort mit führenden B-Bildern ohne
+  Referenz, wie bei der Bibliothek.
+- Unter einer Sperre liegen nach S-4 nur noch das Öffnen des Lesers der Aufnahme beim Zubringer der Form
+  Original und das Lesen der Einstellungen; der Lauf der Wandlung liest ohne Sperre der Sitzung.
+- Segmente über 10 s gibt es nur bei einer einzelnen Lücke (Annahme 13).
+- 19.3 Zeile 11 (Adressraum) ist nur mit kleinen erzeugten Strömen belegt.
+- Die einzige Pfadnennung in den Argumenten ist der Gerätepfad der Hardware-Beschleunigung (`/dev/dri/…`); für
+  QSV und NVENC sind die Argumente nicht durch einen Test belegt.
+- Ein Wechsel des Zeilensprungs mitten in der Aufnahme wird nicht erkannt: Es gilt, was die Probe am Anfang sah.
+- Die Schnittzeiten kommen aus dem ersten Bild des Laufs. Beginnt ein kodierender Lauf an einem offenen GOP mit
+  dekodierbaren führenden Bildern, misst der Muxer ab deren Zeit; nicht durch einen Test belegt.
+
+**Offen für Marco (Korrekturrunde):**
+
+- E-1 als Entscheid des Koordinators: Zeilensprung nur im Browser entflochten; die Apps zeigen ihn wie beim
+  Fernsehen, auch in der Wandlung.
+- W-2 als Entscheid des Koordinators: Schnittzeiten aus der PTS des Bilds am Einstiegspunkt, Grenzen aus dem
+  Index.
+
+**Belege der Korrekturrunde** (im Käfig, nacheinander, Code-Stand `7b92b79c8`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1 -p 2` für `transcode/...`, `recording/...`, `playback/...`, `live/...`, `api/...` und
+  `./cmd/...`: alle «ok» (`transcode` 76,5 s, `recording` 71,8 s, `live` 39,0 s, `api` 55,6 s).
+- `go test -count=1 -race` für `transcode/...`, `playback/...` und `recording/...` grün (81,0 s, 61,0 s,
+  239,9 s).
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- `go tool golangci-lint run` für `transcode`, `playback`, `recording`, `live`, `api` und `cmd/slouchcat`:
+  «0 issues.».
+- Vertrag und erzeugter Client unverändert; `task web:check:fast` war nicht nötig. Kein Fuzzing über die Saaten
+  hinaus, keine Messung.
 
 ### Bau: Paket 8 (Server): Statistik der Aufnahmen
 
