@@ -139,6 +139,37 @@ func TestRecordingBoundaryWithoutPTS(t *testing.T) {
 	}
 }
 
+// TestCutTimeStopsAtAPictureWithoutTime: cutTime ends at the first piece when the picture's PES
+// carries no PTS, instead of reading on up to anchorBytes.
+func TestCutTimeStopsAtAPictureWithoutTime(t *testing.T) {
+	data := append(start(-1, -1, -1), make([]byte, anchorBytes)...)
+	r := &readCounter{r: bytes.NewReader(data)}
+	if _, err := cutTime(r, 0, int64(len(data))); !errors.Is(err, errNoAnchor) {
+		t.Fatalf("got %v, want errNoAnchor", err)
+	}
+	if r.n != 1 {
+		t.Errorf("%d reads, want 1", r.n)
+	}
+	// Without a picture at all it reads on up to anchorBytes.
+	r = &readCounter{r: bytes.NewReader(make([]byte, 2*anchorBytes))}
+	if _, err := cutTime(r, 0, 2*anchorBytes); !errors.Is(err, errNoAnchor) {
+		t.Fatalf("got %v, want errNoAnchor", err)
+	}
+	if r.n != anchorBytes/cutChunk {
+		t.Errorf("%d reads, want %d", r.n, anchorBytes/cutChunk)
+	}
+}
+
+type readCounter struct {
+	r *bytes.Reader
+	n int
+}
+
+func (c *readCounter) ReadAt(b []byte, off int64) (int, error) {
+	c.n++
+	return c.r.ReadAt(b, off)
+}
+
 // pathFailReader fails with a store's error that names the recording's path: at once, or from
 // byte after on.
 type pathFailReader struct {

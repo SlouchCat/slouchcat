@@ -2,6 +2,7 @@ package transcode
 
 import (
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/slouchcat/slouchcat/server/internal/live/ts"
@@ -39,6 +40,10 @@ const (
 // errNoAnchor: the bytes of the run name no picture with a PTS at the entry point within
 // anchorBytes. The run fails; the error names no content.
 var errNoAnchor = errors.New("recording: no picture with a timestamp at the entry point")
+
+// errPictureWithoutTime is errNoAnchor when the picture's PES at the entry point carries no PTS:
+// more bytes do not change it.
+var errPictureWithoutTime = fmt.Errorf("%w: the picture carries none", errNoAnchor)
 
 // recordingAnchor is what a run of a recording knows about the bytes at its entry point.
 type recordingAnchor struct {
@@ -139,7 +144,7 @@ func scanAnchor(data []byte, after int) (recordingAnchor, error) {
 				continue
 			}
 			if !hdr.hasPTS {
-				return recordingAnchor{}, errNoAnchor // the entry point's picture must carry its time
+				return recordingAnchor{}, errPictureWithoutTime // the entry point's picture must carry its time
 			}
 			found, pts, a.video = true, hdr.pts, p.PID
 			earliest = min(0, wrapDelta(hdr.dts, pts))

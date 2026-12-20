@@ -501,7 +501,10 @@ func runCuts(ctx context.Context, in *runInput, p Plan, i, stop int, known map[i
 
 // cutTime reads the picture at the entry point off of r: the tables and the first PES of the
 // picture, in pieces of cutChunk up to anchorBytes (but never beyond n). It is errNoAnchor when
-// they name no picture with a PTS, and failRead when the bytes are not read.
+// they name no picture with a PTS, at once when the picture's PES carries none, and failRead when
+// the bytes are not read. Each piece is scanned again from the entry point: the rule is one piece
+// (the tables and the PES header lie at the entry point), at most anchorBytes/cutChunk = 16, and a
+// packet cut by a piece's end is read whole with the next.
 func cutTime(r io.ReaderAt, off, n int64) (cutPoint, error) {
 	limit := min(n, anchorBytes)
 	var buf []byte
@@ -512,6 +515,9 @@ func cutTime(r io.ReaderAt, off, n int64) (cutPoint, error) {
 		a, err := scanAnchor(buf, 0)
 		if err == nil {
 			return cutPoint{pid: a.video, pts: a.pts}, nil
+		}
+		if errors.Is(err, errPictureWithoutTime) {
+			return cutPoint{}, err
 		}
 		if k < len(next) {
 			if errors.Is(rerr, io.EOF) {

@@ -198,8 +198,9 @@ func TestRunOffset(t *testing.T) {
 	}
 }
 
-// FuzzReadAnchor: whatever the bytes, readAnchor neither panics nor changes them, and an anchor
-// it finds names a picture of the tables.
+// FuzzReadAnchor: whatever the bytes, readAnchor and the boundary's scan (scanAnchor with after 0,
+// the way of cutTime) neither panic nor change them, and an anchor they find names a picture of
+// the tables.
 func FuzzReadAnchor(f *testing.F) {
 	f.Add(start(-1, 10*ptsHz, 10*ptsHz-3600))
 	f.Add(start(ptsWrap-ptsHz/2, ptsHz/4, -1))
@@ -208,22 +209,24 @@ func FuzzReadAnchor(f *testing.F) {
 	f.Add(bytes.Repeat([]byte{0x47, 0x41, 0x00, 0x30, 0xB7}, 400))
 	f.Add([]byte{})
 	f.Fuzz(func(t *testing.T, data []byte) {
-		in := bytes.Clone(data)
-		a, err := readAnchor(in)
-		if !bytes.Equal(in, data) {
-			t.Fatal("readAnchor changed its input")
-		}
-		if err != nil {
-			if !errors.Is(err, errNoAnchor) || a.video != 0 {
-				t.Fatalf("error %v with %+v", err, a)
+		for _, after := range []int{anchorAfter, 0} {
+			in := bytes.Clone(data)
+			a, err := scanAnchor(in, after)
+			if !bytes.Equal(in, data) {
+				t.Fatalf("scanAnchor(%d) changed its input", after)
 			}
-			return
-		}
-		if es, ok := a.stream(a.video); !ok || !es.Video() {
-			t.Fatalf("anchor on PID %d, not a picture of the tables %+v", a.video, a.streams)
-		}
-		if a.pts < -wrapLead || a.pts >= ptsWrap {
-			t.Fatalf("PTS %d out of range", a.pts)
+			if err != nil {
+				if !errors.Is(err, errNoAnchor) || a.video != 0 {
+					t.Fatalf("after %d: error %v with %+v", after, err, a)
+				}
+				continue
+			}
+			if es, ok := a.stream(a.video); !ok || !es.Video() {
+				t.Fatalf("after %d: anchor on PID %d, not a picture of the tables %+v", after, a.video, a.streams)
+			}
+			if a.pts < -wrapLead || a.pts >= ptsWrap {
+				t.Fatalf("after %d: PTS %d out of range", after, a.pts)
+			}
 		}
 	})
 }
