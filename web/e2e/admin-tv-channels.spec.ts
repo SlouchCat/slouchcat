@@ -194,6 +194,10 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
     const table = page.getByRole('table', { name: 'Sender im Angebot' });
     const box = (n: string) => table.getByRole('checkbox', { name: `E2E Kanal ${n} auswählen` });
     await expect(box('001')).toBeVisible();
+    // A finished bulk action puts the lost focus on a row only once the lists came anew
+    // (useChannelBulk `refresh`), after its message shows. Started before that, resetFocus is
+    // followed by it, and Tab moves on from that row's box to its next control.
+    const focusBackInList = () => expect(table.locator(':focus')).toHaveCount(1);
 
     // One Tab stop: Tab from the head reaches the first row's box; End, Home and Page down keep
     // the column, also to rows not loaded yet.
@@ -241,6 +245,7 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
     await expect(
       table.getByRole('switch', { name: 'E2E Kanal 002 eingeschaltet' }),
     ).not.toBeChecked();
+    await focusBackInList();
 
     // A dialog of the bar closes with Escape onto its button.
     await toBox(page, table, 4);
@@ -290,6 +295,7 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
     await expect(groupDialog).toHaveCount(0);
     await expect(page.getByText(`${BIG_COUNT} Sender in «E2E Alle».`)).toBeVisible();
     expect(await groupChannels(owner, await groupIdOf(owner, 'E2E Alle'))).toHaveLength(BIG_COUNT);
+    await focusBackInList();
 
     // A refused switch of a row stands under the row until closed; the focus goes back to it.
     const rowWarm = table.getByRole('switch', { name: 'E2E Kanal 005 bereithalten' });
@@ -385,6 +391,7 @@ test('the channel list: search, one Tab stop, selection, bulk bar and dialogs by
     await expect(page.getByText('1 Sender aus dem Angebot genommen.')).toBeVisible();
     await expect(page.getByText(`${BIG_COUNT - 1} Sender`, { exact: true })).toBeVisible();
     await expect(page.locator('#content')).not.toContainText('{{');
+    await focusBackInList();
 
     await resetFocus(page);
     await expectNoFocusTrap(page);

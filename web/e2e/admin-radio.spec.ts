@@ -224,6 +224,11 @@ test('«Eigene Sender» by keyboard: a local address is refused, a public one ad
     await page.keyboard.press('Enter');
     await expect(page.getByText(`${name} ist gelöscht.`)).toBeVisible();
     await expect(table.getByRole('rowheader', { name: new RegExp(name) })).toHaveCount(0);
+    // The deleted row took its button along; the page gives the lost focus to its h1 only once
+    // the lists came anew and the dialog is gone (OwnStationsTab `remove`), after its message
+    // shows. Started before that, resetFocus is followed by it, and Tab walks on from the h1
+    // instead of from the top of the page.
+    await expect(page.getByRole('heading', { level: 1, name: 'Radio' })).toBeFocused();
     await resetFocus(page);
     await expectNoFocusTrap(page);
   } finally {
