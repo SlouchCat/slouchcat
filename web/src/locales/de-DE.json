@@ -1121,6 +1121,16 @@
   },
   "liveTv": {
     "guideClose": "Programmführer schließen",
-    "favoriteFailed": "Der Stern von „{{name}}“ ließ sich nicht ändern. Versuch es nochmals."
+    "favoriteFailed": "Der Stern von „{{name}}“ ließ sich nicht ändern. Versuch es nochmals.",
+    "recordings": {
+      "empty": {
+        "library": {
+          "body": "Aufnahmen programmierst du im Programmführer oder mit dem Knopf „Aufnehmen“ in der Senderliste."
+        },
+        "rules": {
+          "body": "Eine Serienregel entsteht im Programmführer mit „Serie aufnehmen“."
+        }
+      }
+    }
   }
 }

@@ -781,7 +781,8 @@
     "wishes": "Wishes",
     "wishesLabel_one": "{{name}}, {{count}} open wish",
     "wishesLabel_other": "{{name}}, {{count}} open wishes",
-    "liveTv": "TV"
+    "liveTv": "TV",
+    "liveTvRecordings": "Recordings"
   },
   "system": {
     "server": {
@@ -1000,7 +1001,15 @@
       "account_expired": "The access at the provider has expired.",
       "not_syncable": "This source cannot be synced.",
       "number_taken": "Another channel already has this number.",
-      "keep_warm_exceeds_slots": "That many channels cannot be kept ready: there are not enough reception slots."
+      "keep_warm_exceeds_slots": "That many channels cannot be kept ready: there are not enough reception slots.",
+      "recording_quota_reached": "The recording quota of the account is reached. Recording starts again once there is room.",
+      "recording_storage_unavailable": "The recording folder is not available right now. Nothing can be recorded.",
+      "recording_active": "The recording is still running. Stop it before you delete it.",
+      "recording_not_playable": "This recording cannot be played.",
+      "programme_changed": "This programme is no longer in the programme data.",
+      "recording_not_yours": "Only the profile that created the recording and the main profile may change it.",
+      "programme_too_long": "A recording lasts at most 12 hours.",
+      "recording_folder_invalid": "This folder cannot be used as the recording folder."
     },
     "field": {
       "required": "Required.",
@@ -1033,7 +1042,9 @@
       "not_own": "Only an own station can change this.",
       "not_matched": "This audiobook is not matched to a source.",
       "not_found": "The source has no such entry.",
-      "seerr_url_invalid": "Enter an address with http:// or https://, without user, password, query or fragment."
+      "seerr_url_invalid": "Enter an address with http:// or https://, without user, password, query or fragment.",
+      "planned_limit_reached": "The account already has 500 scheduled recordings. No more are possible.",
+      "rule_limit_reached": "The account already has 100 series rules. No more are possible."
     }
   },
   "setup": {
@@ -10132,6 +10143,34 @@
     "nextAt": "{{time}} · {{title}}",
     "noChannelHere": "No channel is available here right now; some channels are only available at home.",
     "favoriteLabel": "{{name}}: favourite",
-    "favoriteFailed": "The star of \"{{name}}\" could not be changed. Try again."
+    "favoriteFailed": "The star of \"{{name}}\" could not be changed. Try again.",
+    "recordings": {
+      "title": "Recordings",
+      "overview": "All recordings of your account",
+      "tabs": {
+        "label": "Parts of the recordings",
+        "library": "Finished",
+        "running": "Recording now",
+        "upcoming": "Scheduled",
+        "rules": "Series rules"
+      },
+      "empty": {
+        "library": {
+          "title": "No recordings yet",
+          "body": "Schedule recordings in the programme guide or with the “Record” button in the channel list."
+        },
+        "running": {
+          "title": "Nothing is recording"
+        },
+        "upcoming": {
+          "title": "No scheduled recordings"
+        },
+        "rules": {
+          "title": "No series rules",
+          "body": "A series rule comes from the programme guide with “Record series”."
+        }
+      },
+      "emptyFilter": "No recording matches this choice."
+    }
   }
 }

@@ -18,6 +18,7 @@ import { Announcements } from '@/features/notifications/Announcements';
 import type { AdminFinder as AdminFinderType } from '@/features/admin/AdminFinder';
 import type { AdminShellNav as AdminShellNavType } from '@/features/admin/AdminShellNav';
 import { currentSection, firstSectionOf } from '@/features/admin/sections';
+import { liveRecordingStorageQuery } from '@/features/livetv/queries';
 import { offlineSupported } from '@/features/offline/support';
 import { useInstance } from '@/features/system/useHealth';
 import { wishCountsQuery } from '@/features/wishes/queries';
@@ -327,18 +328,39 @@ export function AppLayout() {
   };
   // «Fernsehen» (concept 31, 11.5) stands before «Radio», only while the server says the active
   // profile may watch TV (`SessionInfo.liveTv`); without «Radio» at the end of the group.
+  // «Aufnahmen» (concept 32, 14.2) follows it directly, only while the account has a recording
+  // folder (`getLiveRecordingStorage.state` other than `unset`); on its pages only «Aufnahmen»
+  // is the current page, not «Fernsehen».
+  const recordingStorage = useQuery({
+    ...liveRecordingStorageQuery,
+    enabled: session.liveTv === true,
+  });
+  const recordingsPath = paths.tvRecordings();
+  const inRecordings = pathname === recordingsPath || pathname.startsWith(`${recordingsPath}/`);
   const tvEntry: SideNavEntry = {
     href: paths.tv(),
     label: t('nav.liveTv'),
     icon: 'tv',
-    current: pathname === paths.tv() || pathname.startsWith(`${paths.tv()}/`),
+    current: !inRecordings && (pathname === paths.tv() || pathname.startsWith(`${paths.tv()}/`)),
   };
+  const tvEntries: SideNavEntry[] =
+    recordingStorage.data && recordingStorage.data.state !== 'unset'
+      ? [
+          tvEntry,
+          {
+            href: recordingsPath,
+            label: t('nav.liveTvRecordings'),
+            icon: 'record',
+            current: inRecordings,
+          },
+        ]
+      : [tvEntry];
   const withTv = (entries: SideNavEntry[]): SideNavEntry[] => {
     if (!session.liveTv) return entries;
     const radio = entries.findIndex((entry) => entry.href === paths.radio);
     return radio < 0
-      ? [...entries, tvEntry]
-      : [...entries.slice(0, radio), tvEntry, ...entries.slice(radio)];
+      ? [...entries, ...tvEntries]
+      : [...entries.slice(0, radio), ...tvEntries, ...entries.slice(radio)];
   };
   const libraries: SideNavProps['libraries'] = myMedia.data
     ? withTv(myMedia.data.map(mediaEntry))

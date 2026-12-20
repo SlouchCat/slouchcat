@@ -781,7 +781,8 @@
     "wishes": "Wünsche",
     "wishesLabel_one": "{{name}}, {{count}} offener Wunsch",
     "wishesLabel_other": "{{name}}, {{count}} offene Wünsche",
-    "liveTv": "Fernsehen"
+    "liveTv": "Fernsehen",
+    "liveTvRecordings": "Aufnahmen"
   },
   "system": {
     "server": {
@@ -1000,7 +1001,15 @@
       "account_expired": "Der Zugang beim Anbieter ist abgelaufen.",
       "not_syncable": "Diese Quelle lässt sich nicht abgleichen.",
       "number_taken": "Diese Nummer hat schon ein anderer Sender.",
-      "keep_warm_exceeds_slots": "So viele Sender lassen sich nicht bereithalten: Die Empfangsplätze reichen nicht."
+      "keep_warm_exceeds_slots": "So viele Sender lassen sich nicht bereithalten: Die Empfangsplätze reichen nicht.",
+      "recording_quota_reached": "Das Aufnahmekontingent des Kontos ist erreicht. Aufgenommen wird erst wieder, wenn Platz frei ist.",
+      "recording_storage_unavailable": "Der Aufnahmeordner ist gerade nicht verfügbar. Es kann nicht aufgenommen werden.",
+      "recording_active": "Die Aufnahme läuft noch. Beende sie, bevor du sie löschst.",
+      "recording_not_playable": "Diese Aufnahme lässt sich nicht abspielen.",
+      "programme_changed": "Diese Sendung steht nicht mehr in den Programmdaten.",
+      "recording_not_yours": "Nur das Profil, das die Aufnahme angelegt hat, und das Hauptprofil dürfen sie ändern.",
+      "programme_too_long": "Eine Aufnahme dauert höchstens 12 Stunden.",
+      "recording_folder_invalid": "Dieser Ordner eignet sich nicht als Aufnahmeordner."
     },
     "field": {
       "required": "Pflichtfeld.",
@@ -1033,7 +1042,9 @@
       "not_own": "Das lässt sich nur bei eigenen Sendern ändern.",
       "not_matched": "Dieses Hörbuch ist keiner Quelle zugeordnet.",
       "not_found": "Diesen Eintrag gibt es bei der Quelle nicht.",
-      "seerr_url_invalid": "Gib eine Adresse mit http:// oder https:// an, ohne Benutzer, Passwort, Abfrage oder Anker."
+      "seerr_url_invalid": "Gib eine Adresse mit http:// oder https:// an, ohne Benutzer, Passwort, Abfrage oder Anker.",
+      "planned_limit_reached": "Das Konto hat schon 500 geplante Aufnahmen. Mehr gehen nicht.",
+      "rule_limit_reached": "Das Konto hat schon 100 Serienregeln. Mehr gehen nicht."
     }
   },
   "setup": {
@@ -10132,6 +10143,34 @@
     "nextAt": "{{time}} · {{title}}",
     "noChannelHere": "Gerade ist hier kein Sender verfügbar; manche Sender gibt es nur im Heimnetz.",
     "favoriteLabel": "{{name}}: Favorit",
-    "favoriteFailed": "Der Stern von «{{name}}» liess sich nicht ändern. Versuch es nochmals."
+    "favoriteFailed": "Der Stern von «{{name}}» liess sich nicht ändern. Versuch es nochmals.",
+    "recordings": {
+      "title": "Aufnahmen",
+      "overview": "Alle Aufnahmen deines Kontos",
+      "tabs": {
+        "label": "Bereiche der Aufnahmen",
+        "library": "Fertig",
+        "running": "Läuft gerade",
+        "upcoming": "Geplant",
+        "rules": "Serienregeln"
+      },
+      "empty": {
+        "library": {
+          "title": "Noch keine Aufnahmen",
+          "body": "Aufnahmen programmierst du im Programmführer oder mit dem Knopf «Aufnehmen» in der Senderliste."
+        },
+        "running": {
+          "title": "Keine laufenden Aufnahmen"
+        },
+        "upcoming": {
+          "title": "Keine geplanten Aufnahmen"
+        },
+        "rules": {
+          "title": "Keine Serienregeln",
+          "body": "Eine Serienregel entsteht im Programmführer mit «Serie aufnehmen»."
+        }
+      },
+      "emptyFilter": "Keine Aufnahme passt zu dieser Auswahl."
+    }
   }
 }

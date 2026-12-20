@@ -1,5 +1,5 @@
 import type { components } from '@slouchcat/api-client';
-import { queryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { api, apiUrl, request } from '@/api/client';
 import { TV_FAVORITES, type TvGroup } from '@/app/paths';
 import { playbackCapabilities, type MediaPlatform } from '../player/capabilities';
@@ -136,3 +136,67 @@ export const livePauseControl =
         ...(keepalive ? { keepalive: true } : {}),
       }),
     );
+
+export type LiveRecording = components['schemas']['LiveRecording'];
+export type LiveRecordingList = components['schemas']['LiveRecordingList'];
+export type LiveRecordingView = components['schemas']['LiveRecordingView'];
+export type LiveRecordingListMedia = components['schemas']['LiveRecordingListMedia'];
+export type LiveRecordingRule = components['schemas']['LiveRecordingRule'];
+export type LiveRecordingRuleList = components['schemas']['LiveRecordingRuleList'];
+export type LiveRecordingStorage = components['schemas']['LiveRecordingStorage'];
+
+/**
+ * What narrows a list of recordings (concept 32, 13.4): the kind (`media`, V-3) and a search (`q`,
+ * V-4) of «Fertig», or the episodes of one series (`series`). The server takes `media` and `q`
+ * only with the view `library` and never together with `series`.
+ */
+export interface LiveRecordingsFilter {
+  media?: LiveRecordingListMedia;
+  q?: string;
+  series?: string;
+}
+
+/**
+ * One view of the account's recordings (`listLiveRecordings`, 13.1): `upcoming` (planned and
+ * waiting), `running` or `library` (everything with an end state, series as groups), page by
+ * page as the list scrolls. The pages follow `nextCursor`; `total` of the first page counts the
+ * whole view after its filter. What is listed is the server's answer (9.2, 9.3, rule 12).
+ */
+export const liveRecordingsQuery = (view: LiveRecordingView, filter: LiveRecordingsFilter = {}) =>
+  infiniteQueryOptions({
+    queryKey: ['live', 'recordings', view, filter],
+    queryFn: ({ pageParam, signal }): Promise<LiveRecordingList> =>
+      request(
+        api.GET('/live/recordings', {
+          params: {
+            query: { view, ...filter, ...(pageParam === undefined ? {} : { cursor: pageParam }) },
+          },
+          signal,
+        }),
+      ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.nextCursor,
+    staleTime: 30_000,
+    // A refetch reads every page loaded so far: not on a mere return to the window.
+    refetchOnWindowFocus: false,
+  });
+
+/** The series rules of the account the profile may see (`listLiveRecordingRules`, 7.6, 9.3). */
+export const liveRecordingRulesQuery = queryOptions({
+  queryKey: ['live', 'recordingRules'],
+  queryFn: ({ signal }): Promise<LiveRecordingRuleList> =>
+    request(api.GET('/live/recordings/rules', { signal })),
+  staleTime: 30_000,
+});
+
+/**
+ * The storage of the account and the state of the recording folder (`getLiveRecordingStorage`,
+ * 8.4): `state` `unset` means no recording folder, and with it no recordings anywhere in the app
+ * (14.2). 404 without the TV right.
+ */
+export const liveRecordingStorageQuery = queryOptions({
+  queryKey: ['live', 'recordingStorage'],
+  queryFn: ({ signal }): Promise<LiveRecordingStorage> =>
+    request(api.GET('/live/recordings/storage', { signal })),
+  staleTime: 30_000,
+});

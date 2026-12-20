@@ -19,6 +19,12 @@ export const tvGroupSearch = (group: TvGroup): { group?: number; favorites?: 1 }
 export const tvGroupOf = (search: { group?: number; favorites?: 1 }): TvGroup =>
   search.favorites === 1 ? TV_FAVORITES : search.group;
 
+/**
+ * A part of «Aufnahmen» besides «Fertig» (concept 32, 14.4), as `?view=` in the address; «Fertig»
+ * (`view=library` of listLiveRecordings) has none.
+ */
+export type TvRecordingsView = 'running' | 'upcoming' | 'rules';
+
 const tvQuery = (group: TvGroup): string[] =>
   group === undefined ? [] : [group === TV_FAVORITES ? 'favorites=1' : `group=${group}`];
 const tvHref = (path: string, parts: string[]) =>
@@ -107,6 +113,9 @@ export const paths = {
   tvGuide: (group?: TvGroup) => tvHref('/tv', [...tvQuery(group), 'view=guide']),
   /** A channel in full screen; `group` is the ring of up and down (11.5). */
   tvChannel: (channelId: number, group?: TvGroup) => tvHref(`/tv/${channelId}`, tvQuery(group)),
+  /** «Aufnahmen» of the account (concept 32, 14.4); `view` the part shown, «Fertig» without. */
+  tvRecordings: (view?: TvRecordingsView) =>
+    tvHref('/tv/recordings', view === undefined ? [] : [`view=${view}`]),
   /** A library with every title the active profile may see (concept 08). */
   library: (id: number) => `/libraries/${id}`,
   /** An audiobook series of a library with its volumes (concept 19 D4.3). */

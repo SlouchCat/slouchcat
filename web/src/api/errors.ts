@@ -142,6 +142,18 @@ const problemKeys = {
   // channel has, more channels kept warm than the login has slots minus one.
   number_taken: 'admin.tv.channels.errors.number_taken',
   keep_warm_exceeds_slots: 'admin.tv.channels.errors.keep_warm_exceeds_slots',
+  // TV recordings (concept 32, 13.1 and 13.2, contract 1.60.0): the quota, the recording folder,
+  // a recording still running, one without playable data, a programme gone from the programme
+  // data, a change by a profile without the right, a window over twelve hours, a folder that
+  // fails a check of K32-S-01.
+  recording_quota_reached: 'errors.code.recording_quota_reached',
+  recording_storage_unavailable: 'errors.code.recording_storage_unavailable',
+  recording_active: 'errors.code.recording_active',
+  recording_not_playable: 'errors.code.recording_not_playable',
+  programme_changed: 'errors.code.programme_changed',
+  recording_not_yours: 'errors.code.recording_not_yours',
+  programme_too_long: 'errors.code.programme_too_long',
+  recording_folder_invalid: 'errors.code.recording_folder_invalid',
 } as const;
 
 /** The reasons of `wish_not_allowed` (createWish, withdrawWish), each with its own sentence. */
@@ -225,6 +237,10 @@ const fieldKeys = {
   local_not_allowed: 'admin.tv.addressErrors.local_not_allowed',
   // «Bereithalten» of a TV channel beyond the slots of its login minus one (concept 31, 7.2).
   keep_warm_exceeds_slots: 'admin.tv.channels.errors.keep_warm_exceeds_slots',
+  // The limits of an account's recordings (concept 32, 17.1): 500 planned recordings, 100 series
+  // rules (field `programmeStart` of createLiveRecording and createLiveRecordingRule).
+  planned_limit_reached: 'errors.field.planned_limit_reached',
+  rule_limit_reached: 'errors.field.rule_limit_reached',
 } as const;
 
 const has = <K extends string>(map: Record<K, string>, key: string): key is K =>

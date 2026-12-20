@@ -24,6 +24,7 @@ import {
   type SourceListSearch,
 } from '@/features/admin/livetv/address';
 import { validateWatchedParams } from '@/features/discover/watchedParams';
+import { validateRecordingsParams } from '@/features/livetv/recordingsParams';
 import {
   validateTitlesParams,
   validateWishSearchParams,
@@ -882,6 +883,16 @@ const tvRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/livetv/LiveTvPage'), 'LiveTvPage'),
 });
 
+// concept 32, 14.4: «Aufnahmen», the account's recordings in four parts. A static path under
+// «Fernsehen»: it wins over the channel's `/tv/$channelId` (router.test.ts).
+const tvRecordingsRoute = createRoute({
+  getParentRoute: () => chromeRoute,
+  path: '/tv/recordings',
+  // view (running, upcoming, rules), and for «Fertig» media and q; anything else is dropped.
+  validateSearch: validateRecordingsParams,
+  component: lazyRouteComponent(() => import('@/features/livetv/RecordingsPage'), 'RecordingsPage'),
+});
+
 const picksPageRoute = createRoute({
   getParentRoute: () => chromeRoute,
   path: '/picks',
@@ -996,6 +1007,8 @@ export const routeTree = rootRoute.addChildren([
         radioRoute,
         // concept 31
         tvRoute,
+        // concept 32
+        tvRecordingsRoute,
         // concept 25
         titleRoute,
         wishesViewerRoute,
