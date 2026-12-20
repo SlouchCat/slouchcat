@@ -57,6 +57,7 @@ export { Form } from './Form';
 export { LinkCard } from './LinkCard';
 export { LockToggle } from './LockToggle';
 export { MenuButton } from './Menu';
+export { CellMenu, type CellMenuItem } from './CellMenu';
 export { MessageContent, MessageDialog } from './MessageDialog';
 export { PathList, type PathItem } from './PathList';
 export { PinField } from './PinField';

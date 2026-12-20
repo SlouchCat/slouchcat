@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,11 +20,14 @@ import {
   SpatialPage,
 } from '@/ui';
 import { ChannelList, channelRowKey, groupChipKey, type ChannelRowAction } from './ChannelList';
-import { ProgrammeGuide } from './ProgrammeGuide';
+import type { GuideAction } from './GuideSelection';
+import { ProgrammeGuide, type GuideCellChoice, type GuideRecordings } from './ProgrammeGuide';
+import type { LiveProgramme } from './programme';
 import {
   channelsOf,
   liveKey,
   liveRecordingStorageQuery,
+  liveRecordingsQuery,
   liveTvChannelsQuery,
   shownGroupOf,
   stopLiveRecording,
@@ -46,6 +49,9 @@ import styles from './LiveTv.module.css';
 const RecordDialog = lazy(() =>
   import('./RecordDialog').then((module) => ({ default: module.RecordDialog })),
 );
+const GuideSelection = lazy(() =>
+  import('./GuideSelection').then((module) => ({ default: module.GuideSelection })),
+);
 const StopRecordingDialog = lazy(() =>
   import('./StopRecordingDialog').then((module) => ({ default: module.StopRecordingDialog })),
 );
@@ -56,6 +62,19 @@ const route = getRouteApi('/_authed/_active/_chrome/tv');
 const LIST_KEY = 'tv-list';
 /** The focus key of «Programmführer» above the list. */
 const GUIDE_KEY = `${LIST_KEY}-guide`;
+
+/** What «Aufnehmen» records: the channel, and from the guide its programme (null: none there). */
+interface RecordTarget {
+  channel: LiveChannel;
+  programme?: LiveProgramme | null;
+}
+
+/** What a stop or a cancellation acts on, and where it came from. */
+type StopRequest = StopTarget & {
+  fromArea: boolean;
+  /** A planned episode of a series rule: the rule does not plan it again (7.1). */
+  rule?: boolean;
+};
 
 /** Typing in a field is not a key of the page. */
 const isEditable = (target: EventTarget | null) =>
@@ -74,6 +93,10 @@ const isEditable = (target: EventTarget | null) =>
  * on narrow screens, after it in the document, with the skip link «Zu den Aufnahmen») and every
  * line a button «Aufnehmen» after its star (E-M4). Without one (`state` `unset`, or no answer) the
  * page stays exactly as it was (18).
+ *
+ * In the guide with a recording folder (14.3) a cell opens the choice at it (E-M1): «Schauen» first,
+ * then the recording's actions; `r` opens «Aufnahme programmieren»; the head gets «Aufnahmen».
+ * Without one the guide is as it was (E-M9).
  */
 export function LiveTvPage() {
   const { t } = useTranslation();
@@ -97,17 +120,22 @@ export function LiveTvPage() {
   const storageFailed =
     storage.isError && storage.data === undefined && !isApiError(storage.error, 404);
   const side = recordings || storageFailed;
-  const [recordFor, setRecordFor] = useState<LiveChannel | null>(null);
-  const [stopFor, setStopFor] = useState<(StopTarget & { fromArea: boolean }) | null>(null);
+  const [recordFor, setRecordFor] = useState<RecordTarget | null>(null);
+  const [stopFor, setStopFor] = useState<StopRequest | null>(null);
+  const [choice, setChoice] = useState<GuideCellChoice | null>(null);
   const [outcome, setOutcome] = useState<RecordOutcome | null>(null);
-  const dialogOpen = recordFor !== null || stopFor !== null;
+  const dialogOpen = recordFor !== null || stopFor !== null || choice !== null;
   const stop = useMutation({
-    mutationFn: (target: StopTarget & { fromArea: boolean }) => stopLiveRecording(target.id),
+    mutationFn: (target: StopRequest) => stopLiveRecording(target.id),
     onSuccess: (_result, target) => {
       setOutcome({
         tone: 'info',
         text: t(
-          target.running ? 'liveTv.recordings.done.stopped' : 'liveTv.recordings.done.cancelled',
+          target.running
+            ? 'liveTv.recordings.done.stopped'
+            : target.rule
+              ? 'liveTv.recordings.done.cancelledRule'
+              : 'liveTv.recordings.done.cancelled',
         ),
       });
       // The card goes with the recording: the focus waits on «Alle» of «Läuft gerade».
@@ -151,9 +179,10 @@ export function LiveTvPage() {
   }, [channels.length, dialogOpen, guide, navigate, shownGroup]);
 
   // The guide's keys close the view wherever the focus is: while the list or the guide loads
-  // there is no guide to hear them, and on «Senderliste» the focus is outside the guide.
+  // there is no guide to hear them, and on «Senderliste» the focus is outside the guide. Not while
+  // the choice at a cell or a dialog stands over it: Escape and Backspace belong to that.
   useEffect(() => {
-    if (!guide) return undefined;
+    if (!guide || dialogOpen) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isEditable(event.target)) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -163,7 +192,79 @@ export function LiveTvPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goBack, guide]);
+  }, [dialogOpen, goBack, guide]);
+
+  // The recordings the marks of the guide point to: the head of the choice names the reason of a
+  // waiting one and who planned it (the mark itself has only its state, V-6). The same lists as the
+  // area of the page, so they come from the cache.
+  const lookup = guide && recordings;
+  const upcomingList = useInfiniteQuery({ ...liveRecordingsQuery('upcoming'), enabled: lookup });
+  const runningList = useInfiniteQuery({ ...liveRecordingsQuery('running'), enabled: lookup });
+  const recordingOf = (id: string | undefined) =>
+    id === undefined
+      ? undefined
+      : [...(upcomingList.data?.pages ?? []), ...(runningList.data?.pages ?? [])]
+          .flatMap((entry) => entry.items)
+          .find((entry) => entry.id === id);
+
+  const guideRecordings: GuideRecordings | undefined = recordings
+    ? {
+        onChoose: (chosen) => {
+          setOutcome(null);
+          setChoice(chosen);
+        },
+        // `r`: «Aufnahme programmieren» at once; a programme that records or has ended says so.
+        onRecordKey: ({ channel, programme }) => {
+          if (programme?.recording) {
+            setOutcome({ tone: 'info', text: t('liveTv.recordings.choice.alreadyRecorded') });
+          } else if (programme && Date.parse(programme.end) <= Date.now()) {
+            setOutcome({ tone: 'info', text: t('liveTv.recordings.choice.ended') });
+          } else {
+            setOutcome(null);
+            setRecordFor({ channel, programme: programme ?? null });
+          }
+        },
+      }
+    : undefined;
+
+  const onGuideAction = (action: GuideAction, chosen: GuideCellChoice) => {
+    const { channel, programme } = chosen;
+    const mark = programme?.recording;
+    switch (action) {
+      case 'watch':
+        void navigate({ href: paths.tvChannel(channel.id, shownGroup) });
+        break;
+      case 'record':
+        setRecordFor({ channel, programme: programme ?? null });
+        break;
+      case 'open':
+        // The page of the recording comes with its details (B5); until then its part of «Aufnahmen».
+        void navigate({
+          href: paths.tvRecordings(mark?.state === 'recording' ? 'running' : 'upcoming'),
+        });
+        break;
+      case 'stop':
+        if (mark && programme) {
+          setStopFor({ id: mark.id, title: programme.title, running: true, fromArea: false });
+        }
+        break;
+      case 'cancel':
+        // Without a further question (14.4, «Planung entfernen»); the message follows.
+        if (mark && programme && !(stop.isPending && stop.variables?.id === mark.id)) {
+          stop.mutate({
+            id: mark.id,
+            title: programme.title,
+            running: false,
+            fromArea: false,
+            rule: programme.seriesRule !== undefined,
+          });
+        }
+        break;
+      case 'rule':
+        void navigate({ href: paths.tvRecordings('rules') });
+        break;
+    }
+  };
 
   const states: ReactNode = (
     <>
@@ -190,25 +291,76 @@ export function LiveTvPage() {
     </>
   );
 
+  // The choice at a cell and the dialogs: outside the guide, so their keys never reach it.
+  const dialogs: ReactNode = (
+    <>
+      {choice && (
+        <Suspense fallback={null}>
+          <GuideSelection
+            choice={choice}
+            now={clock}
+            recording={recordingOf(choice.programme?.recording?.id)}
+            onAction={(action) => onGuideAction(action, choice)}
+            onClose={() => setChoice(null)}
+          />
+        </Suspense>
+      )}
+      {recordFor && (
+        <Suspense fallback={null}>
+          <RecordDialog
+            channel={recordFor.channel}
+            {...(recordFor.programme === undefined ? {} : { programme: recordFor.programme })}
+            now={clock}
+            onClose={() => setRecordFor(null)}
+            onDone={(result) => {
+              setRecordFor(null);
+              setOutcome(result);
+            }}
+          />
+        </Suspense>
+      )}
+      {stopFor && (
+        <Suspense fallback={null}>
+          <StopRecordingDialog
+            title={stopFor.title}
+            running={stopFor.running}
+            onConfirm={() => stop.mutate(stopFor)}
+            onClose={() => setStopFor(null)}
+          />
+        </Suspense>
+      )}
+    </>
+  );
+
   if (guide) {
     // The guide moves its own focus (arrows by programme and channel); no spatial navigation.
     return (
       <main className={styles.page} aria-busy={list.isPending || undefined}>
         <div className={styles.head}>
           <h1 className={styles.title}>{t('liveTv.guide')}</h1>
-          <ButtonLink variant="secondary" icon="list" href={paths.tv(shownGroup)}>
-            {t('liveTv.channelList')}
-          </ButtonLink>
+          <div className={styles.headActions}>
+            {recordings && (
+              <ButtonLink variant="ghost" icon="record" href={paths.tvRecordings('upcoming')}>
+                {t('liveTv.recordings.title')}
+              </ButtonLink>
+            )}
+            <ButtonLink variant="secondary" icon="list" href={paths.tv(shownGroup)}>
+              {t('liveTv.channelList')}
+            </ButtonLink>
+          </div>
         </div>
         {states}
+        {recordings && <OutcomeRegions outcome={outcome} />}
         {shown.length > 0 && (
           <ProgrammeGuide
             channels={shown}
             onWatch={(channel) => void navigate({ href: paths.tvChannel(channel.id, shownGroup) })}
             onClose={goBack}
             className={styles.guidePage}
+            {...(guideRecordings ? { recordings: guideRecordings } : {})}
           />
         )}
+        {dialogs}
       </main>
     );
   }
@@ -225,7 +377,7 @@ export function LiveTvPage() {
           stopping={stopping}
           onRecord={(chosen) => {
             setOutcome(null);
-            setRecordFor(chosen);
+            setRecordFor({ channel: chosen });
           }}
           onStop={(target) => {
             setOutcome(null);
@@ -319,29 +471,7 @@ export function LiveTvPage() {
           </div>
         </div>
       </main>
-      {recordFor && (
-        <Suspense fallback={null}>
-          <RecordDialog
-            channel={recordFor}
-            now={clock}
-            onClose={() => setRecordFor(null)}
-            onDone={(result) => {
-              setRecordFor(null);
-              setOutcome(result);
-            }}
-          />
-        </Suspense>
-      )}
-      {stopFor && (
-        <Suspense fallback={null}>
-          <StopRecordingDialog
-            title={stopFor.title}
-            running={stopFor.running}
-            onConfirm={() => stop.mutate(stopFor)}
-            onClose={() => setStopFor(null)}
-          />
-        </Suspense>
-      )}
+      {dialogs}
     </SpatialPage>
   );
 }

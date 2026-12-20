@@ -38,6 +38,11 @@ import styles from './LiveTv.module.css';
 // when the focus or the scrolling nears the end, 24 hours at most. ←/→ move by programme, ↑/↓ by
 // channel at the same time, Page keys by several channels, digits jump to a number; Escape and `g`
 // close it. The grid is one stop of Tab (one cell holds the tab stop), so Tab leaves it.
+//
+// With recordings (concept 32, 14.3; a recording folder is set, `recordings`) the cells carry the
+// marks «Geplant», «Läuft» and «Serie» in words, a legend stands above the grid, and Enter, Space
+// or a click on a cell does not watch at once: the page opens the choice at the cell (E-M1), and
+// `r` asks to record the marked programme. Without them the guide is exactly as before (E-M9).
 
 /** One request of the guide covers this many hours. */
 const WINDOW_HOURS = 6;
@@ -48,6 +53,46 @@ const PRELOAD_MS = 2 * HOUR_MS;
 const PAGE_ROWS = 5;
 /** A direct entry waits this long for the next digit. */
 const JUMP_DIGIT_MS = 1_500;
+
+/** A cell chosen with recordings: its channel, its programme (none: «Keine Programmdaten»). */
+export interface GuideCellChoice {
+  channel: LiveChannel;
+  programme?: LiveProgramme;
+  /** The cell: the choice stands at it, and the focus returns to it. */
+  anchor: HTMLElement;
+}
+
+/** What the guide does with recordings (14.3): the page answers. */
+export interface GuideRecordings {
+  /** Enter, Space or a click on a cell: the page opens the choice at it (E-M1). */
+  onChoose: (choice: GuideCellChoice) => void;
+  /** `r` on a cell: the page opens «Aufnahme programmieren» for it. */
+  onRecordKey: (choice: GuideCellChoice) => void;
+}
+
+/** The marks of a programme the account records (14.3): in this order, each with its word. */
+export const GUIDE_MARKS = ['planned', 'running', 'series'] as const;
+export type GuideMark = (typeof GUIDE_MARKS)[number];
+
+export const marksOf = (programme: LiveProgramme): GuideMark[] => {
+  const marks: GuideMark[] = [];
+  const state = programme.recording?.state;
+  if (state === 'recording') marks.push('running');
+  else if (state === 'planned' || state === 'waiting') marks.push('planned');
+  if (programme.seriesRule) marks.push('series');
+  return marks;
+};
+
+/** One mark: a dot (decorative) and its word. */
+export function GuideMarkLabel({ mark }: { mark: GuideMark }) {
+  const { t } = useTranslation();
+  return (
+    <span className={styles.guideMark} data-mark={mark}>
+      <span className={styles.guideMarkDot} aria-hidden="true" />
+      {t(`liveTv.recordings.mark.${mark}`)}
+    </span>
+  );
+}
 
 /** The marked cell: a row and the programme in it; -1 is the cell «Keine Programmdaten». */
 interface Focus {
@@ -95,6 +140,8 @@ interface ProgrammeGuideProps {
   onClose: () => void;
   /** The frame's size: the page or the layer over the picture. */
   className?: string;
+  /** With a recording folder: marks, legend and the choice at a cell (14.3). */
+  recordings?: GuideRecordings;
 }
 
 export function ProgrammeGuide({
@@ -103,6 +150,7 @@ export function ProgrammeGuide({
   onWatch,
   onClose,
   className,
+  recordings,
 }: ProgrammeGuideProps) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
@@ -198,6 +246,11 @@ export function ProgrammeGuide({
 
   const onCellKey = (event: KeyboardEvent<HTMLElement>, row: Row, here: Focus) => {
     const count = row.programmes.length;
+    const choice = (): GuideCellChoice => ({
+      channel: row.channel,
+      ...(row.programmes[here.index] ? { programme: row.programmes[here.index] } : {}),
+      anchor: event.currentTarget,
+    });
     const toRow = (target: number) => {
       const index = Math.min(rows.length - 1, Math.max(0, target));
       mark({ row: index, index: programmeAt(rows[index]?.programmes ?? [], anchor.current) }, true);
@@ -241,7 +294,13 @@ export function ProgrammeGuide({
           break;
         case 'Enter':
         case ' ':
-          onWatch(row.channel);
+          if (recordings) recordings.onChoose(choice());
+          else onWatch(row.channel);
+          break;
+        case 'r':
+          // Without recordings `r` is no key of the guide (E-M9).
+          if (!recordings) return;
+          recordings.onRecordKey(choice());
           break;
         default:
           return;
@@ -302,6 +361,18 @@ export function ProgrammeGuide({
           ))}
       </div>
 
+      {recordings && (
+        <div className={styles.guideLegend}>
+          <ul className={styles.guideLegendList} aria-label={t('liveTv.recordings.guide.legend')}>
+            {GUIDE_MARKS.map((mark) => (
+              <li key={mark}>
+                <GuideMarkLabel mark={mark} />
+              </li>
+            ))}
+          </ul>
+          <p className={styles.guideLegendHint}>{t('liveTv.recordings.guide.hint')}</p>
+        </div>
+      )}
       {windows.pending && !windows.error && <Skeleton shape="block" />}
       {windows.error !== null && !loaded && (
         <Notice
@@ -372,19 +443,32 @@ export function ProgrammeGuide({
                       none
                       onKey={(event, here) => onCellKey(event, row, here)}
                       onMark={setFocus}
-                      onWatch={() => onWatch(row.channel)}
+                      onActivate={(anchor) =>
+                        recordings
+                          ? recordings.onChoose({ channel: row.channel, anchor })
+                          : onWatch(row.channel)
+                      }
                     >
                       <span className={styles.guideCellTitle}>{t('liveTv.noGuide')}</span>
                     </GuideCell>
                   ) : (
                     row.programmes.map((programme, index) => {
                       const start = Date.parse(programme.start);
+                      const marks = recordings ? marksOf(programme) : [];
+                      const time = (
+                        <span className={styles.guideCellTime}>{clockTime(start, locale)}</span>
+                      );
                       return (
                         <GuideCell
                           key={programme.start}
                           focus={{ row: rowIndex, index }}
                           tabStop={tabStop}
-                          label={`${programme.title}, ${times(programme)}`}
+                          label={[
+                            programme.title,
+                            times(programme),
+                            ...marks.map((mark) => t(`liveTv.recordings.mark.${mark}`)),
+                          ].join(', ')}
+                          mark={marks[0]}
                           place={placeOf(programme, from, until)}
                           running={start <= clock && Date.parse(programme.end) > clock}
                           onKey={(event, here) => onCellKey(event, row, here)}
@@ -392,10 +476,26 @@ export function ProgrammeGuide({
                             anchor.current = anchorOf(programme, from);
                             setFocus(next);
                           }}
-                          onWatch={() => onWatch(row.channel)}
+                          onActivate={(anchor) =>
+                            recordings
+                              ? recordings.onChoose({ channel: row.channel, programme, anchor })
+                              : onWatch(row.channel)
+                          }
                         >
                           <span className={styles.guideCellTitle}>{programme.title}</span>
-                          <span className={styles.guideCellTime}>{clockTime(start, locale)}</span>
+                          {marks.length > 0 ? (
+                            // The words are in the cell's name already: shown, not read twice.
+                            <span className={styles.guideCellFoot}>
+                              {time}
+                              <span className={styles.guideCellMarks} aria-hidden="true">
+                                {marks.map((mark) => (
+                                  <GuideMarkLabel key={mark} mark={mark} />
+                                ))}
+                              </span>
+                            </span>
+                          ) : (
+                            time
+                          )}
                         </GuideCell>
                       );
                     })
@@ -425,11 +525,14 @@ interface GuideCellProps {
   label: string;
   place: { offset: number; length: number };
   running?: boolean;
+  /** The first mark of a recording (14.3): the accent edge of the cell. */
+  mark?: GuideMark;
   /** The cell «Keine Programmdaten» of a row without programmes. */
   none?: boolean;
   onKey: (event: KeyboardEvent<HTMLElement>, here: Focus) => void;
   onMark: (focus: Focus) => void;
-  onWatch: () => void;
+  /** A click: watch, or with recordings the choice at the cell. */
+  onActivate: (cell: HTMLElement) => void;
   children: ReactNode;
 }
 
@@ -439,10 +542,11 @@ function GuideCell({
   label,
   place,
   running = false,
+  mark,
   none = false,
   onKey,
   onMark,
-  onWatch,
+  onActivate,
   children,
 }: GuideCellProps) {
   const stop = tabStop.row === focus.row && tabStop.index === focus.index;
@@ -455,12 +559,13 @@ function GuideCell({
       data-row={focus.row}
       data-index={focus.index}
       data-running={running || undefined}
+      data-mark={mark}
       data-none={none || undefined}
       className={styles.guideCell}
       style={{ '--offset': place.offset, '--length': place.length } as CSSProperties}
       onKeyDown={(event) => onKey(event, focus)}
       onFocus={() => onMark(focus)}
-      onClick={onWatch}
+      onClick={(event) => onActivate(event.currentTarget)}
     >
       {children}
     </div>

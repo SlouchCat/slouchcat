@@ -746,6 +746,13 @@
   gap: var(--sc-space-3);
 }
 
+/* «Aufnahmen» and «Senderliste» beside the title of the guide (14.3). */
+.headActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+}
+
 .guide {
   --guide-hour: 16rem;
   --guide-channel: 13rem;
@@ -960,6 +967,100 @@
   color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-xs);
   font-variant-numeric: tabular-nums;
+}
+
+/* The marks of a recording (concept 32, 14.3): an accent edge, a dot and a word; never the colour
+   alone. The edge is a bar inside the cell, apart from the focus ring (an outline). */
+.guideCell[data-mark]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: var(--sc-space-1);
+  background-color: var(--guide-mark);
+}
+
+.guideCell[data-mark='planned'],
+.guideMark[data-mark='planned'] {
+  --guide-mark: var(--sc-color-state-warning);
+}
+
+.guideCell[data-mark='running'],
+.guideMark[data-mark='running'] {
+  --guide-mark: var(--sc-color-state-danger);
+}
+
+.guideCell[data-mark='series'],
+.guideMark[data-mark='series'] {
+  --guide-mark: var(--sc-accent);
+}
+
+.guideCellFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.guideCellFoot .guideCellTime {
+  flex: none;
+}
+
+.guideCellMarks {
+  display: flex;
+  gap: var(--sc-space-2);
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.guideMark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sc-space-1);
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  white-space: nowrap;
+}
+
+.guideMarkDot {
+  inline-size: var(--sc-space-2);
+  block-size: var(--sc-space-2);
+  border-radius: var(--sc-radius-full);
+  background-color: var(--guide-mark);
+}
+
+/* «Serie»: a diamond, so the three marks differ in shape as well. */
+.guideMark[data-mark='series'] .guideMarkDot {
+  border-radius: var(--sc-radius-none);
+  transform: rotate(45deg) scale(0.85);
+}
+
+.guideLegend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-2) var(--sc-space-4);
+}
+
+.guideLegendList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.guideLegend .guideMark {
+  font-size: var(--sc-font-size-sm);
+}
+
+.guideLegendHint {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
 }
 
 /* The line «jetzt» across every row. */

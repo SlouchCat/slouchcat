@@ -186,6 +186,10 @@ export interface E2EProgramme {
   end: string;
   subtitle?: string;
   description?: string;
+  /** The account's recording of it (concept 32, 14.3), as the server marks it. */
+  recording?: { id: string; state: 'planned' | 'waiting' | 'recording'; canEdit?: boolean };
+  /** The account's series rule that covers it. */
+  seriesRule?: { id: string; canEdit?: boolean };
 }
 
 /** Changes to a channel of the real list: logo version, now and next. */

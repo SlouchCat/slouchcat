@@ -1138,7 +1138,9 @@
         "write_error": "Die Datei ließ sich nicht schreiben."
       },
       "done": {
-        "started": "„{{title}}“ wird aufgenommen."
+        "started": "„{{title}}“ wird aufgenommen.",
+        "planned": "„{{title}}“ ist programmiert.",
+        "rule": "Serienregel angelegt: „{{title}}“ wird aufgenommen."
       },
       "stop": {
         "body": "„{{title}}“: Was bisher aufgezeichnet ist, bleibt als „Abgebrochen“ abspielbar.",

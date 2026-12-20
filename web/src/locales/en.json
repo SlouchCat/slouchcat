@@ -10285,7 +10285,12 @@
         "submit": "Record",
         "submitting": "Ordering …",
         "quotaReachedTitle": "Quota reached",
-        "durationHelp": "Without programme data the recording ends after the length you choose."
+        "durationHelp": "Without programme data the recording ends after the length you choose.",
+        "planTitle": "Schedule recording",
+        "onceHelpPlan": "5 min before and after",
+        "seriesHelpPlan": "Every episode once · {{channel}} only",
+        "quotaReachedPlan": "The recording begins only when there is room.",
+        "plan": "Schedule"
       },
       "done": {
         "started": "“{{title}}” is being recorded.",
@@ -10293,7 +10298,10 @@
         "series": "Series rule created; the current episode is being recorded.",
         "seriesHalf": "Series rule created, but the current episode is not recorded: {{reason}}",
         "stopped": "Recording stopped.",
-        "cancelled": "Recording cancelled."
+        "cancelled": "Recording cancelled.",
+        "planned": "“{{title}}” is scheduled.",
+        "rule": "Series rule created: “{{title}}” will be recorded.",
+        "cancelledRule": "Recording cancelled. The series rule does not schedule this episode again."
       },
       "stop": {
         "title": "Stop recording?",
@@ -10303,6 +10311,34 @@
         "cancelBody": "“{{title}}” will not be recorded.",
         "cancelConfirm": "Cancel recording",
         "confirmFor": "Stop: {{title}}"
+      },
+      "mark": {
+        "planned": "Scheduled",
+        "running": "Recording",
+        "series": "Series"
+      },
+      "guide": {
+        "legend": "Recording marks",
+        "hint": "Choose a programme to watch or record it."
+      },
+      "choice": {
+        "label": "Choice: {{title}}",
+        "watch": "Watch",
+        "watchHelp": "{{channel}} live",
+        "record": "Record",
+        "recordHelp": "This programme only or the series",
+        "recordNow": "From now: this programme only or the series",
+        "recordNoGuide": "No programme data: choose a length",
+        "open": "Open recording",
+        "stop": "Stop recording",
+        "stopHelp": "What is recorded so far stays",
+        "cancel": "Cancel recording",
+        "cancelHelp": "Without a further question",
+        "cancelRuleHelp": "The series rule does not schedule this episode again",
+        "rule": "Open series rule",
+        "ruleHelp": "Every episode once · {{channel}} only",
+        "alreadyRecorded": "This programme is being recorded already.",
+        "ended": "This programme is over."
       }
     }
   }

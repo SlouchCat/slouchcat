@@ -139,7 +139,7 @@ test('the recordings of «Fernsehen» by keyboard: the button after the star, th
       start: minutesFromNow(-10),
       end: minutesFromNow(20),
     };
-    const recorded = {
+    const recorded: E2EProgramme = {
       title: 'E2E Doku',
       start: minutesFromNow(-15),
       end: minutesFromNow(30),

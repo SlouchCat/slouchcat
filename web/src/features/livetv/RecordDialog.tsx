@@ -3,11 +3,12 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { formErrors, problemMessage } from '@/api/errors';
+import { intlLocale } from '@/i18n';
 import { invalidateAfterChange } from '@/lib/queryRefresh';
 import { Notice, Text, useSpatialHold } from '@/ui';
 import { AriaButton, Choices, Form, FormDialog, RadioGroup } from '@/ui/aria';
 import { ChannelLogo } from './NowNext';
-import { nowNextAt } from './programme';
+import { clockTime, nowNextAt, type LiveProgramme } from './programme';
 import {
   liveKey,
   liveRecordingStorageQuery,
@@ -17,15 +18,21 @@ import {
   type LiveRecording,
   type Ordered,
 } from './queries';
-import { recordingTitle } from './recordingText';
+import { dayLabel, recordingTitle } from './recordingText';
 import styles from './Recordings.module.css';
 
 // «Sendung aufnehmen» (concept 32, 14.5; `#web/sofortaufnahme`, `#web/sofortaufnahme-ohne-
 // programmdaten`, `#web/kontingent-sofort`): an instant recording of the channel. With a programme
 // running: «Nur diese Sendung» or «Serie aufnehmen» (E-M11: the rule, then the running episode as an
 // instant recording); without programme data the length instead (7.5). At a reached quota the
-// dialog warns, the button stays: the server decides and refuses with 409 (E-M5, rule 12). Loaded on
-// demand from «Fernsehen»; it holds the page's arrow keys while open.
+// dialog warns, the button stays: the server decides and refuses with 409 (E-M5, rule 12).
+//
+// «Aufnahme programmieren» (14.3, 14.5; `#web/programm-auswahl-kuenftig`, `#web/kontingent-planen`):
+// the same dialog for a programme of the guide that has not begun: a single recording of it
+// (`programmeStart`) or its series rule. At a reached quota it warns that the recording begins only
+// when there is room; planning stays allowed (E-M5, 8.2). A programme the server no longer knows
+// (409 `programme_changed`) reads the guide anew. Loaded on demand from «Fernsehen»; it holds the
+// page's arrow keys while open.
 
 /** The lengths of an instant recording without programme data (7.5, `LiveRecordingCreate.minutes`). */
 const MINUTES = [30, 60, 90, 120, 180] as const;
@@ -45,10 +52,18 @@ const minutesCode = (error: unknown): string | undefined =>
 
 type Result =
   | { kind: 'once'; ordered: Ordered<LiveRecording>; fallback: string }
-  | { kind: 'series'; second: { ok: true } | { ok: false; error: unknown } };
+  | { kind: 'series'; second: { ok: true } | { ok: false; error: unknown } }
+  | { kind: 'planned'; ordered: Ordered<LiveRecording>; fallback: string }
+  | { kind: 'rule'; title: string };
 
 interface RecordDialogProps {
   channel: LiveChannel;
+  /**
+   * The programme chosen in the guide: one that has not begun is planned («Aufnahme
+   * programmieren»), a running one recorded from now. `null`: the channel has no programme data
+   * there (the length is asked). Absent: the programme running on the channel now (the list).
+   */
+  programme?: LiveProgramme | null;
   /** The page's clock: which programme runs now. */
   now: number;
   onClose: () => void;
@@ -56,8 +71,15 @@ interface RecordDialogProps {
   onDone: (outcome: RecordOutcome) => void;
 }
 
-export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProps) {
-  const { t } = useTranslation();
+export function RecordDialog({
+  channel,
+  programme: chosen,
+  now,
+  onClose,
+  onDone,
+}: RecordDialogProps) {
+  const { t, i18n } = useTranslation();
+  const locale = intlLocale(i18n.language);
   useSpatialHold(true);
   // The account's limits come as a field of the order (`planned_limit_reached`,
   // `rule_limit_reached` on `programmeStart`); everything else as the problem's sentence.
@@ -65,10 +87,17 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
     formErrors(t, error).fields.programmeStart ?? problemMessage(t, error);
   const queryClient = useQueryClient();
   const storage = useQuery(liveRecordingStorageQuery);
-  const running = nowNextAt(channel, now).now;
+  // The programme is fixed when the dialog opens: a planned one does not turn into an instant
+  // recording while the dialog stands open.
+  const [opened] = useState(() => {
+    if (chosen === null) return { programme: undefined, plan: false };
+    if (chosen === undefined) return { programme: nowNextAt(channel, now).now, plan: false };
+    return { programme: chosen, plan: Date.parse(chosen.start) > now };
+  });
+  const plan = opened.plan;
   // The server may know no programme any more (it ended meanwhile): then the length is asked.
   const [noProgramme, setNoProgramme] = useState(false);
-  const programme = noProgramme ? undefined : running;
+  const programme = noProgramme ? undefined : opened.programme;
   const [what, setWhat] = useState<'once' | 'series'>('once');
   const [minutes, setMinutes] = useState<Minutes>(60);
   // Closed with «Abbrechen» while the order was on its way: its result goes to the page.
@@ -100,6 +129,17 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
 
   const order = useMutation({
     mutationFn: async (): Promise<Result> => {
+      if (plan && programme) {
+        if (what === 'series') {
+          await orderLiveRecordingRule(channel.id, programme.start);
+          return { kind: 'rule', title: programme.title };
+        }
+        const ordered = await orderLiveRecording({
+          channelId: channel.id,
+          programmeStart: programme.start,
+        });
+        return { kind: 'planned', ordered, fallback: programme.title };
+      }
       if (programme && what === 'series') {
         // E-M11: the rule first; only when it stands, the running episode from now.
         await orderLiveRecordingRule(channel.id, programme.start);
@@ -116,7 +156,18 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
     // The options' callbacks run after «Abbrechen» as well (the mutation's, not the observer's).
     onSuccess: (result) => {
       // The page says it at once; the lists are read anew behind it, not awaited (W-2).
-      if (result.kind === 'series') {
+      if (result.kind === 'rule') {
+        onDone({ tone: 'info', text: t('liveTv.recordings.done.rule', { title: result.title }) });
+      } else if (result.kind === 'planned') {
+        onDone({
+          tone: 'info',
+          text: result.ordered.hidden
+            ? t('liveTv.recordings.done.hidden')
+            : t('liveTv.recordings.done.planned', {
+                title: recordingTitle(result.ordered.value) || result.fallback,
+              }),
+        });
+      } else if (result.kind === 'series') {
         onDone(
           result.second.ok
             ? { tone: 'info', text: t('liveTv.recordings.done.series') }
@@ -143,6 +194,10 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
       // The quota the dialog warns of comes from the storage: read it anew (H-8).
       if (isApiError(error, 409) && error.code === 'recording_quota_reached') {
         void queryClient.invalidateQueries({ queryKey: liveRecordingStorageQuery.queryKey });
+      }
+      // The guide shows a programme the server no longer has: read it anew (14.3).
+      if (isApiError(error, 409) && error.code === 'programme_changed') {
+        void queryClient.invalidateQueries({ queryKey: ['live', 'guide'] });
       }
       if (closed.current) {
         onDone({ tone: 'danger', text: failureOf(error) });
@@ -174,7 +229,7 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
       onOpenChange={(open) => {
         if (!open) close();
       }}
-      title={t('liveTv.recordings.dialog.title')}
+      title={t(plan ? 'liveTv.recordings.dialog.planTitle' : 'liveTv.recordings.dialog.title')}
     >
       <Form className={styles.dialogForm} onSubmit={onSubmit}>
         <div className={styles.dialogHead}>
@@ -184,16 +239,25 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
             <Text tone="secondary" variant="caption">
               {[
                 channel.name,
-                programme
-                  ? t('liveTv.recordings.dialog.untilEnd')
-                  : t('liveTv.recordings.dialog.noGuide'),
+                plan && programme
+                  ? `${dayLabel(t, programme.start, now, locale)} ${t('liveTv.times', {
+                      start: clockTime(Date.parse(programme.start), locale),
+                      end: clockTime(Date.parse(programme.end), locale),
+                    })}`
+                  : programme
+                    ? t('liveTv.recordings.dialog.untilEnd')
+                    : t('liveTv.recordings.dialog.noGuide'),
               ].join(t('format.separator'))}
             </Text>
           </div>
         </div>
         {reached && (
           <Notice tone="warning" title={t('liveTv.recordings.dialog.quotaReachedTitle')}>
-            {t('liveTv.recordings.dialog.quotaReached')}
+            {t(
+              plan
+                ? 'liveTv.recordings.dialog.quotaReachedPlan'
+                : 'liveTv.recordings.dialog.quotaReached',
+            )}
           </Notice>
         )}
         {failure && <Notice tone="danger">{failure}</Notice>}
@@ -210,12 +274,21 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
               {
                 value: 'once',
                 label: t('liveTv.recordings.dialog.once'),
-                help: t('liveTv.recordings.dialog.onceHelp'),
+                help: t(
+                  plan
+                    ? 'liveTv.recordings.dialog.onceHelpPlan'
+                    : 'liveTv.recordings.dialog.onceHelp',
+                ),
               },
               {
                 value: 'series',
                 label: t('liveTv.recordings.dialog.series'),
-                help: t('liveTv.recordings.dialog.seriesHelp', { channel: channel.name }),
+                help: t(
+                  plan
+                    ? 'liveTv.recordings.dialog.seriesHelpPlan'
+                    : 'liveTv.recordings.dialog.seriesHelp',
+                  { channel: channel.name },
+                ),
               },
             ]}
           />
@@ -243,10 +316,15 @@ export function RecordDialog({ channel, now, onClose, onDone }: RecordDialogProp
           <AriaButton variant="ghost" onPress={close}>
             {t('common.cancel')}
           </AriaButton>
-          <AriaButton type="submit" variant="primary" icon="record" isPending={order.isPending}>
+          <AriaButton
+            type="submit"
+            variant="primary"
+            icon={plan ? 'clock' : 'record'}
+            isPending={order.isPending}
+          >
             {order.isPending
               ? t('liveTv.recordings.dialog.submitting')
-              : t('liveTv.recordings.dialog.submit')}
+              : t(plan ? 'liveTv.recordings.dialog.plan' : 'liveTv.recordings.dialog.submit')}
           </AriaButton>
         </div>
       </Form>
