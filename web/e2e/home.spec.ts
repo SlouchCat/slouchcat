@@ -1321,7 +1321,11 @@ test('Tab: skip link, header, side navigation, hero, then the cards; no focus tr
     page.locator('main section[aria-labelledby]').first().getByRole('link').first(),
     4,
   );
-  await expectNoFocusTrap(page, 120);
+  // From the first card to the end of the default start page: a card is four Tab stops, and how
+  // many cards the rows hold depends on what the other tests of the shard left behind. 86 to 106
+  // presses were measured, close to the 120 this call had; the same walk after the poster row
+  // above has 200. A trap never ends, so the wider budget takes nothing from the check.
+  await expectNoFocusTrap(page, 200);
 });
 
 test('Enter on the skip link moves focus past the header', async ({ page }) => {
