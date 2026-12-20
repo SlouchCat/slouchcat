@@ -465,7 +465,8 @@ func (s *Session) releaseLocked() {
 func (s *Session) watch(r *run, logf *os.File) {
 	err := pollUntilExit(r.cmd, func() { s.collect(r, false) })
 	if r.fed != nil {
-		<-r.fed // the feeder ends with the process: its pipe broke or the run's context closed it
+		<-r.fed    // the feeder ends with the process: its pipe broke or the run's context closed it
+		r.cancel() // the run's context is a child of the manager's: released with the run (H-3)
 	}
 	r.exitOK = err == nil
 	s.collect(r, true)

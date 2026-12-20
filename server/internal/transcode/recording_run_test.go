@@ -559,3 +559,78 @@ exec sleep 60
 	m.Stop("rec1")
 	waitOpen(t, &open)
 }
+
+// waitIdle waits until no run of s is alive.
+func waitIdle(t *testing.T, s *Session) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		s.mu.Lock()
+		live := len(s.live)
+		s.mu.Unlock()
+		if live == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("a run is still alive")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// TestRecordingRunReleasesItsContext (H-3, H-5): ffmpeg that ends before the end of its input
+// (it reads one packet of a feed larger than a pipe holds) and one that reads it all: each run
+// ends, its feeder closes the reader, and its context is released with it, run after run.
+func TestRecordingRunReleasesItsContext(t *testing.T) {
+	for _, c := range []struct{ name, script string }{
+		{"ends early", "head -c 188 >/dev/null\nexit 0\n"},
+		{"reads all", "cat >/dev/null\nexit 0\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m, err := NewManager(ManagerOptions{Runner: fakeFFmpeg(t, c.script), WorkDir: filepath.Join(t.TempDir(), "transcode")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer m.Close()
+			pr, segs, data := fakeRecording()
+			big := append(slices.Clone(data), make([]byte, 4<<20)...) // more than a pipe holds
+			segs[0].End = int64(len(big))
+			p, err := NewRecordingPlan(pr, remuxTarget, segs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var open atomic.Int64
+			feed := countingFeed(big, &open)
+			var mu sync.Mutex
+			var ctxs []context.Context
+			s, err := m.StartRecording(context.Background(), "rec1", pr, p, func(ctx context.Context, off, n int64) (io.ReadCloser, error) {
+				mu.Lock()
+				ctxs = append(ctxs, ctx)
+				mu.Unlock()
+				return feed(ctx, off, n)
+			}, true, 0, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for range maxFailures {
+				waitIdle(t, s)
+				s.mu.Lock()
+				s.missing = map[int]bool{} // let the next request start another run
+				s.mu.Unlock()
+				_, _ = s.OpenSegment(context.Background(), 0)
+			}
+			waitIdle(t, s)
+			waitOpen(t, &open)
+			mu.Lock()
+			defer mu.Unlock()
+			if len(ctxs) < 2 {
+				t.Fatalf("%d runs", len(ctxs))
+			}
+			for i, ctx := range ctxs {
+				if ctx.Err() == nil {
+					t.Errorf("the context of run %d lives on after the run", i)
+				}
+			}
+		})
+	}
+}
