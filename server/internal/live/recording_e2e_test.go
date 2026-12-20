@@ -490,3 +490,75 @@ func TestRecordingStartsNoTranscoder(t *testing.T) {
 		}
 	})
 }
+
+// watchRows returns the rows of the watch time of live TV per profile and the number of rows of
+// the played time of recordings.
+func (e *recEnv) watchRows() (watched map[int64]int64, recordings int) {
+	e.t.Helper()
+	rows, err := e.p.DB().Read.QueryContext(context.Background(), `SELECT profile_id, SUM(played_ms) FROM live_watch_time GROUP BY profile_id`)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer rows.Close()
+	watched = map[int64]int64{}
+	for rows.Next() {
+		var profile, played int64
+		if err := rows.Scan(&profile, &played); err != nil {
+			e.t.Fatal(err)
+		}
+		watched[profile] = played
+	}
+	if err := rows.Err(); err != nil {
+		e.t.Fatal(err)
+	}
+	if err := e.p.DB().Read.QueryRowContext(context.Background(), `SELECT count(*) FROM recording_watch_time`).Scan(&recordings); err != nil {
+		e.t.Fatal(err)
+	}
+	return watched, recordings
+}
+
+// TestRecordingWritesNoWatchTime (concept 32 section 18, DVR-019 «Aufnehmen ohne Zuschauer schreibt
+// keine Schauzeit»; K32-T-50): a whole recording without a viewer leaves live_watch_time and
+// recording_watch_time empty. With a viewer of another account on the same channel only the
+// viewer's profile has watch time, none the profile of the recording.
+func TestRecordingWritesNoWatchTime(t *testing.T) {
+	t.Run("without a viewer", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			e := newRecEnv(t, 1)
+			ch := e.p.Channels(1, 1)[0]
+			time.Sleep(live.RestartHold)
+			id := e.instant(1, ch)
+			time.Sleep(time.Duration(minutes)*time.Minute + time.Minute)
+			synctest.Wait()
+			if r := e.recording(1, id); r.State != model.RecordingCompleted || r.SizeBytes == 0 {
+				t.Fatalf("recording %+v", r)
+			}
+			if watched, played := e.watchRows(); len(watched) != 0 || played != 0 {
+				t.Fatalf("watch time %v and %d rows of played recordings after a recording without a viewer, want none", watched, played)
+			}
+		})
+	})
+	t.Run("with a viewer", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			e := newRecEnv(t, 2)
+			ch := e.p.Channels(1, 1)[0]
+			time.Sleep(live.RestartHold)
+			id := e.instant(2, ch) // profile 20 of account 2 records
+			time.Sleep(time.Minute)
+			f := e.p.Watch(ch) // profile 10 of account 1 watches
+			f.WaitData(t)
+			time.Sleep(5 * time.Minute)
+			f.Stop(t)
+			time.Sleep(time.Duration(minutes) * time.Minute)
+			synctest.Wait()
+			if r := e.recording(2, id); r.State != model.RecordingCompleted || r.SizeBytes == 0 {
+				t.Fatalf("recording %+v", r)
+			}
+			viewer := live.Viewer().Profile.ID
+			watched, played := e.watchRows()
+			if len(watched) != 1 || watched[viewer] < (4*time.Minute).Milliseconds() || watched[viewer] > (6*time.Minute).Milliseconds() || played != 0 {
+				t.Fatalf("watch time %v and %d rows of played recordings, want about 5 minutes of profile %d only", watched, played, viewer)
+			}
+		})
+	})
+}
