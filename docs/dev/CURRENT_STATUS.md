@@ -2037,6 +2037,40 @@ Stand `713d3e3b9`, der Server-Teil nach der Korrektur auf `0ffaeade4`, e2e nach 
   Wird das behoben, braucht `e2e/admin-tv-groups.spec.ts:274-282` dasselbe Warten wie oben (das Löschen einer
   Zeile gibt den Fokus ebenfalls spät zurück).
 
+### Mockup V3 und Entscheide zu den Oberflächen (20. Dezember 2026)
+
+Marco hat am 20. Dezember 2026 das freigegebene Mockup aus dem Auftrag geliefert
+(`SlouchCat_DVR_Mockups_V3.html`, SHA-256 `2f8b31875d436419872ceb539dfdc80e49e83123f232ecdb3dc5387733487cf1`).
+Damit ist der offene Punkt O-1 erledigt. Die Datei enthält echte Cover und liegt darum nur lokal unter
+`~/.local/share/slouchcat-design/mockups/32-aufnahmen/`; im Arbeitsbaum zeigt ein Link darauf, den Git auslässt
+(`docs/planning/mockups/32-aufnahmen/NOTIZEN.md`). 122 Bildschirmfotos aller Ansichten (Web, Handy, Android
+TV, vier Vorschau-Profile) liegen lokal unter `~/.local/share/slouchcat-design/out/k32-mockup-v3/`.
+
+Das Mockup wurde gegen Konzept, Auftrag und den gebauten Vertrag abgeglichen (27 Abweichungen, Lücken je
+Plattform). Acht echte Weichen hat Marco per Rückfrage entschieden; sie stehen im Konzept in Abschnitt 14.10
+und im Entscheidungsprotokoll (Nachtrag zu Frage 41):
+
+| Nr. | Entscheid |
+|---|---|
+| E-M1 | Programmführer: Klick und Enter öffnen eine Auswahl, «Schauen» ist vorgewählt (gegen die Empfehlung gewählt) |
+| E-M2 | Handy und TV: «Fernsehen» wie im Mockup ohne Live-Bild; Live startet erst mit der Wahl eines Senders (gegen die Empfehlung gewählt) |
+| E-M3 | Aufnahmen: Filter «Alle», «Filme», «Serien», «Sendungen» und Suche |
+| E-M4 | Senderzeile: Stern zuerst, dann Aufnahmeknopf |
+| E-M5 | Planen bei erreichtem Kontingent bleibt erlaubt, mit Warnung (wie gebaut) |
+| E-M6 | Löschen und Korrigieren nur je Folge |
+| E-M7 | Statistik der Aufnahmen nur im Web |
+| E-M8 | Ohne Metadaten-Treffer eine Ersatzkarte ohne Foto, kein Bild aus dem Video |
+
+Folgen: Die Oberflächen brauchen fünf additive Ergänzungen am Vertrag (V-1 bis V-5, Konzept 13.4, **noch nicht
+gebaut**); E-M1 und E-M2 ändern bestehendes Verhalten und damit vorhandene Tests des Programmführers und der
+zwei Fernsehseiten der Apps (Liste in Konzept 20.2). Die Pakete 6 und 7 warten nicht mehr auf das Mockup,
+sondern auf Marcos Bauauftrag.
+
+Stand der Arbeit: Die Nachführung des Konzepts ist committet (`4a6447339`); ihre unabhängige Prüfung lief bei
+der Übergabe der Sitzung noch. Eine Ergänzung zum Mockup (die Zustände, die V3 nicht zeigt, und die geänderten
+Punkte, ohne echte Bilder) war in Arbeit unter `~/.local/share/slouchcat-design/out/k32-ergaenzung/` und ist
+noch nicht im Repository. Gebaut wurde an den Oberflächen nichts.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
