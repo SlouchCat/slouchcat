@@ -1757,12 +1757,12 @@ Der Abschnitt in der Oberfläche (`StatsPage.tsx`) gehört zu Paket 6 und ist ni
   - aus `recording_watch_time` (Viertelstunden, die im Zeitraum beginnen): Wiedergabezeit
     (`RecordingStatsPlayed`); aktive Konten aus beiden Quellen (`RecordingStatsActiveAccounts`).
   - Tagesreihe: je Kalendertag in der Zeitzone des Servers vom Tag des Beginns bis heute (Tage + 1
-    Einträge). Gruppiert wird in SQL nach der UTC-Viertelstunde des Endes, der Tag in Go mit
-    `.In(loc)`, wie `weekGrid` das Raster der Bibliothek bildet.
+    Einträge). Gruppiert wird in SQL nach dem genauen Ende, der Tag in Go mit `.In(loc)` (seit den Resten
+    aus der Prüfung; vorher nach der UTC-Viertelstunde wie `weekGrid`).
   - «Angesehen»: `played_ms > 0` und (`played_ms ≥ 120 000` oder `2 · played_ms ≥ duration_ms`), aus der
     Summe in der Verlaufszeile (alle Profile, bis heute, nach dem Löschen eingefroren).
 - **Migration 00116** (`server/migrations/00116_recording_watch_time_quarter.sql`): Index auf
-  `recording_watch_time (quarter)`, sonst liefen Wiedergabezeit und aktive Konten über die ganze Tabelle.
+  `recording_watch_time (quarter, played_ms)` (deckend, seit den Resten aus der Prüfung), sonst liefen Wiedergabezeit und aktive Konten über die ganze Tabelle.
   Eingefrorener Stand `testdata/db/aufnahmen-8.sql` mit `frozenAufnahmen8CoversTheStage`, Test
   `TestMigration00116WatchTimeQuarter`.
 - **Vertrag** 1.60.0, additiv: `Stats.recordings` (freiwillig) mit `StatsRecordings`,
@@ -1802,6 +1802,13 @@ Der Abschnitt in der Oberfläche (`StatsPage.tsx`) gehört zu Paket 6 und ist ni
   Viertelstunde auf 15 min gekappt, mit dem Profil gelöscht; eine Viertelstunde zählt nach ihrem Beginn.
 - Frei und gesamt fehlen, wenn der Ordner nicht «ok» ist (auch bei «nur lesen»).
 - Die Tagesreihe hat Tage + 1 Einträge, der erste und der letzte Tag sind angebrochen.
+- Ein gelöschter und mit gleichem Namen neu angelegter Sender erscheint unter «beliebteste Sender» zweimal:
+  einmal unter der neuen Kennung, einmal unter dem kopierten Namen.
+- `getStats` ruft über `storage()` die Prüfung des Aufnahmeordners auf (wie andere Abfragen der
+  Verwaltung). Auf einem langsamen Speicher wartet die Statistik darauf; kommt der Ordner dabei wieder auf
+  «ok», stösst das den Durchgang der Löschliste an.
+- «Abgebrochen ohne Daten» und «fremde Herkunft» ohne Verlaufszeile belegt Paket 4c (`history_test.go`),
+  die Summe über mehrere Profile Paket 5b (`credit`); die Statistik prüft beides nicht noch einmal.
 
 **Offen für Marco:**
 
@@ -1815,6 +1822,49 @@ Der Abschnitt in der Oberfläche (`StatsPage.tsx`) gehört zu Paket 6 und ist ni
 - «Angesehen» verlangt gespielte Zeit über null (eine Aufnahme mit Dauer 0 ist sonst sofort angesehen).
 - Speicherauslastung zeigt jedes Konto, auch ohne Aufnahmen und ohne Fernsehrecht (wie
   `listLiveRecordingAccounts`).
+- Serienaufnahmen zählen im Testbetrieb auch die Regeln fremder Herkunft (wie die Kontenliste der
+  Verwaltung; 6.7 schliesst nur Aufnahmen aus).
+- Wiedergabezeit aus den Viertelstunden: gekappt auf 15 min je Profil und Viertelstunde, sinkt beim
+  Löschen eines Profils.
+
+#### Reste aus der Prüfung
+
+Auftrag `.omc/handoffs/k32/brief-paket8-reste.md` (Urteil «bereit», sechs Punkte). Commit `31962b482`.
+
+- **1, Plan-Test:** `TestStatsQueriesUseIndexes` verlangt je Abfrage des Verlaufs und der Wiedergabe die
+  `SEARCH`-Zeile mit Indexname und Bereich (`ended_at>? AND ended_at<?`, `quarter>? AND quarter<?`) und
+  verwirft jedes `SCAN` ausser dem Zwischenergebnis `SCAN (subquery…)`, auch unter Alias und mit `USING`.
+  Kein voller Durchlauf gefunden.
+- **2, Tag:** Der Test mit `Asia/Kathmandu`, `Asia/Kolkata` und einer festen Zone +5:37 (je 1 ms vor und
+  genau auf Ortsmitternacht, dazu 5 min danach) zeigte: Der Rückfall für einen fehlenden Schlüssel allein
+  genügt nicht. Bei +5:37 beginnt die UTC-Viertelstunde eines Endes kurz nach Mitternacht am Vortag, der
+  Schlüssel fehlt also nicht, der Tag ist aber falsch (Gegenprobe rot). Darum gruppiert
+  `RecordingStatsEnded` jetzt nach dem genauen Ende statt nach der Viertelstunde, und der Tag kommt aus
+  dem Ende. Ein Tag ausserhalb der Reihe zählt nur in den Summen, nie still auf Tag 0
+  (`TestStatsDaysAtMidnightOfOddZones`). Abweichung vom Vorschlag des Auftrags (Rückfall nur ohne
+  Schlüssel); die Zahl der Gruppen ist höchstens die Zahl der Verlaufszeilen im Zeitraum.
+- **3, Index:** Migration 00116 an Ort auf `(quarter, played_ms)`, `aufnahmen-8.sql` neu eingefroren
+  (geändert: der Index, der Zeitstempel der Migration, die Reihenfolge der drei Zeilen der gespielten
+  Zeit). `TestMigration00116WatchTimeQuarter` und `frozenAufnahmen8CoversTheStage` prüfen die Spalten; der
+  Plan-Test verlangt `USING COVERING INDEX` für die Summe und für die aktiven Konten.
+- **4, Vertrag:** Satz in `StatsRecordingsAccount.usedBytes`: zählt wie das Kontingent und kann in der
+  Summe über `bytes` des Bestands liegen.
+- **5, letzter Tag:** `api/stats_recordings_test.go` setzt die Zone `Asia/Kathmandu` und verlangt deren
+  Ortsdatum (vor oder nach der Anfrage gelesen, falls sie über Mitternacht geht).
+- **6, Doku:** siehe «Bekannte Grenzen» und «Offen für Marco» oben.
+
+**Belege der Reste** (im Käfig, nacheinander, auf `31962b482`):
+- `go build ./...` ohne Ausgabe; `task gen` danach ohne Änderung.
+- `go test -count=1 ./internal/recording/... ./internal/admin/... ./internal/api/... ./internal/store/...`:
+  alle «ok» (`recording` 84,3 s, `admin` 33,1 s, `api` 58,4 s, `store` 182,4 s).
+- `go tool golangci-lint run` für `recording`, `api` und `store`: «0 issues.».
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- `NODE_OPTIONS=--max-old-space-size=4096 task web:check:fast` grün (Beschreibung im erzeugten Client).
+- Gegenprobe zu Punkt 2: mit der Gruppierung nach Viertelstunde und dem Rückfall nur ohne Schlüssel war
+  `TestStatsDaysAtMidnightOfOddZones/+05:37` rot (alle drei Enden auf dem 14. Dezember).
+- Geändert sind nur Tests aus Paket 8: `TestStatsQueriesUseIndexes` (geschärft), `TestStatsRecordingsSection`
+  (Ortsdatum), `TestMigration00116WatchTimeQuarter` und `frozenAufnahmen8CoversTheStage` (Spalten des
+  Index); neu `TestStatsDaysAtMidnightOfOddZones`.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
