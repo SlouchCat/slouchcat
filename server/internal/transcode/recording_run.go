@@ -296,11 +296,41 @@ func (s *Session) startRecordingRunLocked(i int, dir string) (*run, error) {
 	cancel()
 	in.close()
 	if !s.closed && !errors.Is(err, context.Canceled) {
+		// Only the class: the reader's error may name the recording's path (rule 10).
+		class := runFailureOf(err)
+		err = class
 		f := s.failures[i]
-		s.failures[i] = failure{n: f.n + 1, err: err}
-		s.log.Warn("ffmpeg start failed", "session", s.id, "segment", i, "err", err)
+		s.failures[i] = failure{n: f.n + 1, err: class}
+		s.log.Warn("ffmpeg start failed", "session", s.id, "segment", i, "class", string(class))
 	}
 	return nil, err
+}
+
+// runFailure is the class of a failed start of a recording's run: the only thing its error, its
+// log line and the session's failures keep of it (rule 10: an error of the store's reader carries
+// the recording's path).
+type runFailure string
+
+const (
+	failOpen   runFailure = "open"   // the feed did not open the recording's bytes
+	failRead   runFailure = "read"   // the recording's bytes were not read
+	failAnchor runFailure = "anchor" // no picture with a timestamp at the entry point
+	failArgs   runFailure = "args"   // the argument list was not built
+	failStart  runFailure = "start"  // ffmpeg or its pipe did not start
+)
+
+func (f runFailure) Error() string { return "recording: the run did not start: " + string(f) }
+
+// runFailureOf is the class of err.
+func runFailureOf(err error) runFailure {
+	var f runFailure
+	switch {
+	case errors.As(err, &f):
+		return f
+	case errors.Is(err, errNoAnchor):
+		return failAnchor
+	}
+	return failStart
 }
 
 // runInput is what a run of a recording reads before ffmpeg starts: the open reader of its bytes,
@@ -351,7 +381,7 @@ func (s *Session) prepareRun(ctx context.Context, p Plan, i, stop, first int, se
 		if ctx.Err() != nil {
 			return in, ctx.Err()
 		}
-		return in, err
+		return in, failOpen
 	}
 	var once sync.Once
 	in.rc = rc
@@ -373,7 +403,7 @@ func (s *Session) prepareRun(ctx context.Context, p Plan, i, stop, first int, se
 		if ctx.Err() != nil {
 			return in, ctx.Err()
 		}
-		return in, fmt.Errorf("recording: read ahead: %w", err)
+		return in, failRead
 	}
 	if in.a, err = readAnchor(in.head); err != nil {
 		return in, err
@@ -459,7 +489,7 @@ func runCuts(ctx context.Context, in *runInput, p Plan, i, stop int, known map[i
 
 // cutTime reads the picture at the entry point off of r: the tables and the first PES of the
 // picture, in pieces of cutChunk up to anchorBytes (but never beyond n). It is errNoAnchor when
-// they name no picture with a PTS, or the reader's error when the bytes are not read.
+// they name no picture with a PTS, and failRead when the bytes are not read.
 func cutTime(r io.ReaderAt, off, n int64) (cutPoint, error) {
 	limit := min(n, anchorBytes)
 	var buf []byte
@@ -475,7 +505,7 @@ func cutTime(r io.ReaderAt, off, n int64) (cutPoint, error) {
 			if errors.Is(rerr, io.EOF) {
 				break
 			}
-			return cutPoint{}, rerr
+			return cutPoint{}, failRead
 		}
 	}
 	return cutPoint{}, errNoAnchor
@@ -496,7 +526,7 @@ func (s *Session) launchRunLocked(ctx context.Context, cancel context.CancelFunc
 	offset := runOffset(in.a, p.Segments[i].Start, sec, haveSec)
 	args, encode, err := recordingArgs(s.m.caps, s.src.Probe, p, i, stop, in.a, offset, in.cuts)
 	if err != nil {
-		return nil, err
+		return nil, failArgs
 	}
 	pr, pw, err := os.Pipe()
 	if err != nil {

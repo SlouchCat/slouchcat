@@ -5,9 +5,13 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
+	"log/slog"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -71,6 +75,127 @@ func TestRecordingPreparationOpensOnce(t *testing.T) {
 		if open.Load() != 0 {
 			t.Errorf("from %d: the reader is still open", i)
 		}
+	}
+}
+
+// pathFailReader fails with a store's error that names the recording's path: at once, or from
+// byte after on.
+type pathFailReader struct {
+	*bytes.Reader
+	after int64
+	once  sync.Once
+	open  *atomic.Int64
+}
+
+var errSecretPath = &fs.PathError{Op: "read", Path: "/geheim/x.ts", Err: syscall.EIO}
+
+func (r *pathFailReader) Read(b []byte) (int, error) {
+	off, _ := r.Seek(0, io.SeekCurrent)
+	return r.ReadAt(b, off)
+}
+
+func (r *pathFailReader) ReadAt(b []byte, off int64) (int, error) {
+	if off+int64(len(b)) > r.after {
+		n, _ := r.Reader.ReadAt(b[:max(0, r.after-off)], off)
+		return n, errSecretPath
+	}
+	return r.Reader.ReadAt(b, off)
+}
+
+func (r *pathFailReader) Close() error {
+	r.once.Do(func() { r.open.Add(-1) })
+	return nil
+}
+
+// syncBuffer is a buffer the log writes into from several goroutines.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
+}
+
+// TestRecordingRunLogsNoPath (N-1 of the review, rule 10): an error of the store's reader carries
+// the recording's path; neither the log nor the error of the segment names it, only the class:
+// when the feed does not open, when the bytes ahead are not read, and when the bytes fail in the
+// middle of the run.
+func TestRecordingRunLogsNoPath(t *testing.T) {
+	pr, segs, data := manyRecording(3, evenPTS)
+	// Segment 0 is longer than what is read ahead: its tail reaches ffmpeg in the middle of the run.
+	pad := int64(2 * anchorBytes)
+	data = append(append(append([]byte{}, data[:segs[0].End]...), make([]byte, pad)...), data[segs[0].End:]...)
+	segs[0].End += pad
+	for k := 1; k < len(segs); k++ {
+		segs[k].Offset, segs[k].End = segs[k].Offset+pad, segs[k].End+pad
+	}
+	p, err := NewRecordingPlan(pr, remuxTarget, segs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name    string
+		openErr bool
+		after   int64
+		class   string
+	}{
+		{"open", true, 0, `class=open`},
+		{"ahead", false, 100, `class=read`},
+		{"middle", false, anchorBytes + pad/2, `ffmpeg failed`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			r := fakeFFmpeg(t, `cat >/dev/null
+exit 1
+`)
+			var buf syncBuffer
+			m, err := NewManager(ManagerOptions{Runner: r, WorkDir: filepath.Join(t.TempDir(), "transcode"),
+				Log: slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer m.Close()
+			var open atomic.Int64
+			feed := func(_ context.Context, off, n int64) (FeedReader, error) {
+				if c.openErr {
+					return nil, errSecretPath
+				}
+				open.Add(1)
+				return &pathFailReader{Reader: bytes.NewReader(data[off : off+n]), after: c.after - off, open: &open}, nil
+			}
+			s, err := m.StartRecording(context.Background(), "rec1", pr, p, feed, true, 0, nil)
+			var errs []string
+			if err != nil {
+				errs = append(errs, err.Error())
+			} else {
+				for range maxFailures + 1 {
+					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+					_, err := s.OpenSegment(ctx, 0)
+					cancel()
+					if err == nil {
+						t.Fatal("a segment was delivered")
+					}
+					errs = append(errs, err.Error())
+				}
+				m.Stop("rec1")
+			}
+			waitOpen(t, &open)
+			out := buf.String() + strings.Join(errs, "\n")
+			if strings.Contains(out, "/geheim") || strings.Contains(out, "input/output error") {
+				t.Errorf("the path or the reader's error reached the log or the error:\n%s", out)
+			}
+			if !strings.Contains(out, c.class) {
+				t.Errorf("no %q in the log:\n%s", c.class, out)
+			}
+		})
 	}
 }
 
