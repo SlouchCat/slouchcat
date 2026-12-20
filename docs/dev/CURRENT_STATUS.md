@@ -2061,15 +2061,40 @@ und im Entscheidungsprotokoll (Nachtrag zu Frage 41):
 | E-M7 | Statistik der Aufnahmen nur im Web |
 | E-M8 | Ohne Metadaten-Treffer eine Ersatzkarte ohne Foto, kein Bild aus dem Video |
 
-Folgen: Die Oberflächen brauchen fünf additive Ergänzungen am Vertrag (V-1 bis V-5, Konzept 13.4, **noch nicht
+Folgen: Die Oberflächen brauchen sechs additive Ergänzungen am Vertrag (V-1 bis V-6, Konzept 13.4, **noch nicht
 gebaut**); E-M1 und E-M2 ändern bestehendes Verhalten und damit vorhandene Tests des Programmführers und der
 zwei Fernsehseiten der Apps (Liste in Konzept 20.2). Die Pakete 6 und 7 warten nicht mehr auf das Mockup,
 sondern auf Marcos Bauauftrag.
 
-Stand der Arbeit: Die Nachführung des Konzepts ist committet (`4a6447339`); ihre unabhängige Prüfung lief bei
-der Übergabe der Sitzung noch. Eine Ergänzung zum Mockup (die Zustände, die V3 nicht zeigt, und die geänderten
-Punkte, ohne echte Bilder) war in Arbeit unter `~/.local/share/slouchcat-design/out/k32-ergaenzung/` und ist
-noch nicht im Repository. Gebaut wurde an den Oberflächen nichts.
+Stand der Arbeit:
+
+- Die Prüfung der Nachführung des Konzepts (`4a6447339`) ist abgeschlossen; ihre Befunde sind behoben
+  (`21e9ffd1e`, `ea3a29dbd`).
+- Die Ergänzung zum Mockup ist fertig: die Zustände, die V3 nicht zeigt, und die geänderten Punkte für Web, Handy
+  und TV, 98 Ansichten unter 130 Adressen, ohne echte Bilder (nur gezeichnete Ersatzkarten und erfundene Namen).
+  Sie wurde in drei Runden unabhängig geprüft (Gestaltung und gemessene Prüfung im Browser) und liegt im
+  Repository unter `docs/planning/mockups/32-aufnahmen/ergaenzung/` (`61cf8f994`).
+- Marco hat die Ergänzung am 20. Dezember 2026 freigegeben, samt den Vorschlägen zur Bedienung aus Konzept 21.5,
+  und ihre 13 Weichen entschieden (Konzept 14.10, Entscheidungsprotokoll, Nachtrag zu Frage 41; Tabelle unten).
+  Dazu hat er die Vertragsergänzung V-6 bestätigt (`canEdit` an den Kennzeichen des Programmführers).
+- Gebaut wurde an den Oberflächen nichts. Die Voraussetzung für die Pakete 6 und 7 ist erfüllt; sie warten auf
+  Marcos Bauauftrag.
+
+| Nr. | Entscheid |
+|---|---|
+| E-M9 | Programmführer ohne Aufnahmeordner: Enter schaut direkt, keine Auswahl; der Führer bleibt in allen Clients, wie er ist |
+| E-M10 | Einzelheiten einer Aufnahme ohne Altersfreigabe im Kopf, wie die Bibliothek |
+| E-M11 | «Serie aufnehmen» an einer laufenden Sendung nimmt auch die laufende Folge auf (gegen die Empfehlung gewählt); zwei Aufrufe des Clients, halber Erfolg mit Meldung; Web, Handy und TV |
+| E-M12 | Handy ab 700 dp: Leiste des Fernsehens als Seitenspalte |
+| E-M13 | Handy: Kurzzeile über der Senderliste führt zum Aufnahmebereich darunter |
+| E-M14 | Handy: Live-Bild nach der Senderwahl über der Liste, die Leiste bleibt |
+| E-M15 | TV, «Aufnahmen»: Reihen in der Reihenfolge des Aufnahmebereichs, keine Reiter |
+| E-M16 | TV, Senderzeile: «Rechts» geht zum Stern und zu «Aufnehmen», nicht mehr zum Programmführer |
+| E-M17 | TV, Fernsehen in zwei Seiten: Liste mit Leiste, Live-Bild ohne |
+| E-M18 | TV: Zurück aus dem Fernsehen führt zu Start wie in der Shell |
+| E-M19 | TV, Programmführer: Knopf «Aufnahmen» im Kopf, Hoch aus der ersten Zeile |
+| E-M20 | TV, Live-Bild: Knopf «Aufnehmen» im Kopf der Senderliste über dem Bild; Aufnahmetaste wirkt weiter |
+| E-M21 | TV: Aktionen über Menütaste oder langes OK, dazu die Seite der Folge; sichtbarer Hinweis auf das Menü |
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 

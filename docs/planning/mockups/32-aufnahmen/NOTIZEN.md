@@ -53,8 +53,11 @@ Blätter auf dem Handy, Seitenmenüs und Fokusführung auf dem TV. Konzept 32 Ab
 abgeleitet wird. Gezeichnet ist es in der Ergänzung zum Mockup unter `ergaenzung/` in diesem Ordner (Einstieg
 `ergaenzung/index.html`, läuft ohne Server; Verzeichnis aller Ansichten und Weichen in `ergaenzung/ERGAENZUNG.md`).
 Sie liegt seit dem 20. Dezember 2026 vor und enthält keine Bilder, nur gezeichnete Ersatzkarten und erfundene
-Namen. Dass Marco sie freigegeben hat, ist Voraussetzung für den Bau der Pakete 6 und 7 (Konzept 32 Abschnitt
-20.2).
+Namen. Marco hat sie am 20. Dezember 2026 freigegeben, samt den Vorschlägen zur Bedienung aus Konzept 32
+Abschnitt 21.5, und ihre 13 Weichen entschieden (E-M9 bis E-M21, Tabelle in Konzept 32 Abschnitt 14.10). Wo
+`ergaenzung/ERGAENZUNG.md` eine Weiche oder einen Vorschlag noch als offen führt, gilt der Entscheid in 14.10.
+Damit ist die Voraussetzung für die Pakete 6 und 7 erfüllt; gebaut wird erst auf Marcos Bauauftrag (Konzept 32
+Abschnitt 20.2).
 
 ## Bildschirmfotos
 
