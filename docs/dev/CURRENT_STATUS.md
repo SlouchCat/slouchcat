@@ -1579,6 +1579,93 @@ nimmt das Ziel statt des Plans. Die Tests von `transcode`, `playback` und `api` 
 - Zeilensprung in der Wandlung wird für jedes Gerät entflochten und kodiert, nicht nur im Browser (eine Android-App
   in der Wandlung, etwa wegen des Tons, bekommt ebenfalls ein Transcode).
 
+### Bau: Paket 8 (Server): Statistik der Aufnahmen
+
+Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nicht auf dev eingespielt.
+Paket 8 (Server-Teil) liefert den Abschnitt «Aufnahmen» der vorhandenen Statistik `getStats` (Konzept 32,
+Abschnitt 16, DVR-019). Commits `57a860640` (Index), `91777a4cd` (Dienst), `2f96c55a2` (Vertrag, Handler).
+Der Abschnitt in der Oberfläche (`StatsPage.tsx`) gehört zu Paket 6 und ist nicht gebaut.
+
+- **Eine Funktion in `recording`** (`server/internal/recording/stats.go`, `Service.Stats(ctx, fromMs, toMs,
+  loc)`), Abfragen in `server/queries/recordings/stats.sql`. `admin` fragt sie über die Schnittstelle
+  `admin.RecordingStats` (`WithRecordings`, verdrahtet in `cmd/slouchcat/main.go`) und importiert
+  `recordingq` nicht. Keine Abfrage berührt `items`, `media_files` oder `tracks`. Zeitraum und Zeitzone sind
+  dieselben wie in den übrigen Abschnitten (`from`, `toMs`, `s.zone` aus `admin/stats.go`).
+- **Bestand** (unabhängig vom Zeitraum):
+  - Aufnahmen insgesamt und Speicherverbrauch: `recordings` im eingestellten Speicher, Zustände «Läuft»,
+    «Abgeschlossen», «Unvollständig», «Abgebrochen» mit Daten; ohne «Fehlgeschlagen», «Datei fehlt», «wird
+    gelöscht» und Merker «abgesagt» (`RecordingStatsStock`).
+  - Frei und gesamt: `storage()` des Planers mit `s.space` (Weg von `recording/store`), nur bei Ordnerzustand
+    «ok», sonst fehlen die Werte in der Antwort. `storageState` merkt sich dazu die Grösse.
+  - Je Konto belegt zu Kontingent: `ListRecordingAccounts` und `ListRecordingUsage`, wie
+    `listLiveRecordingAccounts` (Kennung und E-Mail).
+  - Serienaufnahmen: Summe von `CountRecordingRulesByAccount`.
+- **Verlauf** (Zeitraum `[jetzt − Tage, jetzt]`):
+  - aus `recording_history` (Ende im Zeitraum, mit Ausgang): Tagesreihe nach Ausgang, Aufnahmezeit,
+    Ausgänge mit Anteilen (Nenner ohne «Abgebrochen»), Wiedergabequote, beliebteste zehn Sender
+    (`RecordingStatsEnded`, `RecordingStatsChannels`);
+  - aus `recording_watch_time` (Viertelstunden, die im Zeitraum beginnen): Wiedergabezeit
+    (`RecordingStatsPlayed`); aktive Konten aus beiden Quellen (`RecordingStatsActiveAccounts`).
+  - Tagesreihe: je Kalendertag in der Zeitzone des Servers vom Tag des Beginns bis heute (Tage + 1
+    Einträge). Gruppiert wird in SQL nach der UTC-Viertelstunde des Endes, der Tag in Go mit
+    `.In(loc)`, wie `weekGrid` das Raster der Bibliothek bildet.
+  - «Angesehen»: `played_ms > 0` und (`played_ms ≥ 120 000` oder `2 · played_ms ≥ duration_ms`), aus der
+    Summe in der Verlaufszeile (alle Profile, bis heute, nach dem Löschen eingefroren).
+- **Migration 00116** (`server/migrations/00116_recording_watch_time_quarter.sql`): Index auf
+  `recording_watch_time (quarter)`, sonst liefen Wiedergabezeit und aktive Konten über die ganze Tabelle.
+  Eingefrorener Stand `testdata/db/aufnahmen-8.sql` mit `frozenAufnahmen8CoversTheStage`, Test
+  `TestMigration00116WatchTimeQuarter`.
+- **Vertrag** 1.60.0, additiv: `Stats.recordings` (freiwillig) mit `StatsRecordings`,
+  `StatsRecordingsStock`, `StatsRecordingsAccount`, `StatsRecordingsPeriod`, `StatsRecordingsDay`,
+  `StatsRecordingsChannel`; kein Titel, kein Profil. `getStats` bleibt `admin` ohne `x-clients`.
+
+**Tests:**
+- `recording/stats_test.go`: fester Datensatz (jeder Endzustand, «Datei fehlt», «wird gelöscht», Merker,
+  geplante, laufende, früherer Speicher, drei Konten, Sender gelöscht, Wiedergabe mehrerer Profile, Ränder
+  der Zeiträume, Mitternacht in Zürich) mit jeder Kennzahl für 7, 30, 90 und 365 Tage
+  (`TestStatsEveryValue`); `TestStatsDeletedRecording`, `TestStatsDeletedAccount`, `TestStatsEmpty` (mit und
+  ohne Ordner), `TestStatsChannels` (zehn, Gleichstand, umbenannt, nur mit Daten),
+  `TestStatsWatchedThreshold`, `TestStatsDaysInTheZone` (Sommerzeit), `TestStatsQueriesUseIndexes`
+  (`EXPLAIN QUERY PLAN`).
+- `admin/stats_recordings_test.go`: gleicher Zeitraum und gleiche Zone; mit Zeilen der Aufnahmen bleiben
+  Titel, Profile, Geräte und Raster der Bibliothek gleich (16.5).
+- `api/stats_recordings_test.go`: Schema ohne Titel und Profil, Antwort mit Nullen und mit Aufnahme ohne
+  Titel und Profil.
+- Nur ergänzt: `TestRecordingQueriesCarryTheRules` (`RecordingStatsStock` in der Liste ohne Profil),
+  `frozenCoverage` um `aufnahmen-8.sql`. Kein bestehender Test geändert.
+
+**Belege** (im Käfig, nacheinander, auf `2f96c55a2`):
+- `go build ./...` ohne Ausgabe; `task gen` ohne Änderung.
+- `go test -count=1` für `./internal/recording/...` (85,5 s), `./internal/admin/...` (33,6 s),
+  `./internal/api/...` (55,9 s), `./internal/store/...` (175,1 s) und `./cmd/...`: alle «ok».
+- `go test -count=1 -race ./internal/recording/... ./internal/admin/...` grün (229,9 s und 139,4 s).
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- `go tool golangci-lint run` für `recording`, `admin`, `api`, `model`, `store` und `cmd/slouchcat`:
+  «0 issues.».
+- `NODE_OPTIONS=--max-old-space-size=4096 task web:check:fast` grün (der erzeugte Client hat sich geändert).
+
+**Bekannte Grenzen:**
+
+- Der Bestand liest `recordings` ganz (`SCAN recordings`): Er zählt die Aufnahmen mit Daten, also fast die
+  ganze Tabelle; ein Index hilft dort nicht. `ListRecordingUsage` (Verwaltung) liest sie ebenso.
+- Wiedergabezeit und aktive Konten über die Wiedergabe kommen aus den Viertelstunden: je Profil und
+  Viertelstunde auf 15 min gekappt, mit dem Profil gelöscht; eine Viertelstunde zählt nach ihrem Beginn.
+- Frei und gesamt fehlen, wenn der Ordner nicht «ok» ist (auch bei «nur lesen»).
+- Die Tagesreihe hat Tage + 1 Einträge, der erste und der letzte Tag sind angebrochen.
+
+**Offen für Marco:**
+
+- Wiedergabezeit: gelesen als «im Zeitraum gespielt» (Viertelstunden, 11.5), nicht als «gespielte Zeit der
+  Aufnahmen, die im Zeitraum endeten» (Verlaufszeile). Grund: Nur die Quote ist in 16.3 ausdrücklich «bis
+  heute», und «aktive Konten» braucht die Wiedergabe im Zeitraum.
+- Erfolgsquote: geliefert als drei Anteile (abgeschlossen, unvollständig, fehlgeschlagen) am Nenner ohne
+  «Abgebrochen», dazu die Zahl der abgebrochenen; keine zusammengefasste Zahl.
+- Bestand nur im eingestellten Speicher (wie die Belegung der Konten); Aufnahmen eines früheren Speichers
+  oder der Produktion auf einer Kopie zählen nicht.
+- «Angesehen» verlangt gespielte Zeit über null (eine Aufnahme mit Dauer 0 ist sonst sofort angesehen).
+- Speicherauslastung zeigt jedes Konto, auch ohne Aufnahmen und ohne Fernsehrecht (wie
+  `listLiveRecordingAccounts`).
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
