@@ -78,11 +78,13 @@ export const rule = (
 export const page = (items: LiveRecording[]): LiveRecordingList => ({ items, total: items.length });
 
 type Reply = () => Response | Promise<Response>;
+/** The answer of a list; it gets the address of its request (filters, cursor). */
+type ListReply = (url: URL) => Response | Promise<Response>;
 
 export interface RecordingsSetup {
   channels: LiveChannel[];
   storage?: Reply;
-  views?: Partial<Record<'running' | 'upcoming' | 'library', Reply>>;
+  views?: Partial<Record<'running' | 'upcoming' | 'library', ListReply>>;
   rules?: Reply;
   routes?: Routes;
 }
@@ -108,7 +110,7 @@ export function recordingsApi({
     if (input.method === 'GET' && url.pathname === '/api/v1/live/recordings') {
       const view = url.searchParams.get('view') as keyof typeof views | null;
       const reply = view ? views[view] : undefined;
-      return reply ? reply() : json(page([]));
+      return reply ? reply(url) : json(page([]));
     }
     if (!fallback) return problem(404, 'not_found');
     return fallback(input);

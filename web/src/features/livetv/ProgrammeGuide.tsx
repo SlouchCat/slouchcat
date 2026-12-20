@@ -246,11 +246,15 @@ export function ProgrammeGuide({
 
   // A cell that goes while it has the focus (a programme the server no longer has, read anew):
   // the focus would fall to the page; the marked cell takes it instead. `holding` says the guide
-  // had the focus when it was lost (a dialog or the choice took it away on purpose otherwise).
+  // had the focus when it was lost (a dialog or the choice took it away on purpose otherwise), and
+  // `lastFocused` is where it was: only when that element left the document is the focus taken
+  // back, not after a click on an empty spot, which also blurs without a new target (N-2).
   const holding = useRef(false);
+  const lastFocused = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const active = document.activeElement;
     if (!marked || !holding.current || (active !== null && active !== document.body)) return;
+    if (lastFocused.current?.isConnected !== false) return;
     grid.current?.querySelector<HTMLElement>(cellSelector(marked))?.focus({ preventScroll: true });
   }, [marked, rows]);
 
@@ -350,8 +354,9 @@ export function ProgrammeGuide({
       ref={root}
       tabIndex={-1}
       className={`${styles.guide} ${className ?? ''}`}
-      onFocus={() => {
+      onFocus={(event) => {
         holding.current = true;
+        lastFocused.current = event.target;
       }}
       onBlur={(event) => {
         // A removed cell blurs without a new target: the guide still holds the focus then.

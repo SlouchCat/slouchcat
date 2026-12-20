@@ -387,6 +387,35 @@ describe('the programme guide with recordings', () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
+  it('leaves the focus outside after a click on an empty spot when the rows are read anew (N-2)', async () => {
+    let later = false;
+    setup({
+      'GET /live/guide': () =>
+        json(
+          later
+            ? {
+                ...guide,
+                channels: [
+                  { id: 1, programmes: [news, film, { ...film, start: at(110), end: at(150) }] },
+                  ...guide.channels.slice(1),
+                ],
+              }
+            : guide,
+        ),
+    });
+    const { queryClient } = renderApp('/tv?view=guide');
+    (await cell(/^Spielfilm, /)).focus();
+    // A click on an empty spot: the cell blurs without a new target and stays in the document.
+    await userEvent.click(document.body);
+    expect(document.activeElement).toBe(document.body);
+    later = true;
+    await queryClient.invalidateQueries({ queryKey: ['live', 'guide'] });
+    await waitFor(() =>
+      expect(screen.getAllByRole('gridcell', { name: /^Spielfilm, / })).toHaveLength(2),
+    );
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('reads the guide anew when the server no longer has the programme (409 programme_changed)', async () => {
     let guides = 0;
     setup({

@@ -167,6 +167,10 @@ export function RecordingsPage() {
       delay: SEARCH_SETTLE_MS,
     },
   );
+  // Field and address agree at all times: outside «Fertig» the address has no search, so the field
+  // drops a text it still held (one typed within the delay before another tab; N-1). Adjusted
+  // while rendering, which also cancels the pending commit of that text.
+  if (part !== 'library' && text !== '') setText('');
 
   // The narrowed list of «Fertig»; a search of one character is no search yet (V-4).
   const filter: LiveRecordingsFilter = {

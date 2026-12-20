@@ -305,6 +305,28 @@ describe('the recordings page with its content', () => {
     }
   });
 
+  it('drops a search not yet in the address when another tab is chosen (N-1, set clock)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      setup();
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const { router } = renderApp('/tv/recordings');
+      await screen.findByRole('article', { name: 'Krimi' });
+      await user.type(screen.getByRole('searchbox', { name: 'Aufnahmen suchen' }), 'Kr');
+      // Within the 300 ms of the search: another tab, the delay passes there, then back.
+      await user.click(screen.getByRole('button', { name: /^Geplant/ }));
+      await vi.advanceTimersByTimeAsync(1_000);
+      await user.click(screen.getByRole('button', { name: /^Fertig/ }));
+      expect(router.state.location.search).toEqual({});
+      expect(await screen.findByRole('searchbox', { name: 'Aufnahmen suchen' })).toHaveValue('');
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(router.state.location.search).toEqual({});
+      expect(libraryRequests().some((query) => query.has('q'))).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says that one character is no search yet and does not send it (H-5, V-4)', async () => {
     setup();
     const { router } = renderApp('/tv/recordings');
@@ -405,5 +427,26 @@ describe('the recordings page with its content', () => {
     expect(await screen.findByText('Noch keine Aufnahmen')).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Filter der Aufnahmen' })).toBeNull();
     expect(screen.queryByRole('searchbox')).toBeNull();
+  });
+
+  it('keeps filter and search while a chosen filter finds nothing (N-4)', async () => {
+    recordingsApi({
+      channels,
+      storage: () => json(storageOf()),
+      views: {
+        // Films: none; without the filter the two recordings.
+        library: (url) => json(page(url.searchParams.get('media') === 'movie' ? [] : [done, cut])),
+        running: () => json(page([])),
+        upcoming: () => json(page([])),
+      },
+    });
+    renderApp('/tv/recordings?media=movie');
+    expect(await screen.findByText('Keine Aufnahme passt zu dieser Auswahl.')).toBeVisible();
+    const filters = screen.getByRole('region', { name: 'Filter der Aufnahmen' });
+    expect(within(filters).getByRole('button', { name: 'Filme' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(within(filters).getByRole('searchbox', { name: 'Aufnahmen suchen' })).toBeVisible();
   });
 });
