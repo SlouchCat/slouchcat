@@ -2132,6 +2132,37 @@ Zwei bestehende Tests wurden angepasst, weil sie die neuen Werte vollständig ve
 Regeln im Wächter (10 auf 11) und der erwartete Bestand in `TestStatsEveryValue` (`Running: 1`). Abweichend vom
 Auftrag antworten `q` und `media` an falscher Stelle mit 422 `validation_failed` (wie `series`), nicht mit 400.
 
+#### Bau: Paket 6, Schritt B1 (Web: Grundlagen)
+
+Gebaut am 20. Dezember 2026 auf `claude/aufnahmen`, nur lokal (kein Push, kein Pull Request, kein `task ci`,
+nichts auf dev). Auftrag: `.omc/handoffs/k32/brief-paket6b-web.md`, Zeile «B1 Grundlagen».
+
+| Commit | Inhalt |
+|---|---|
+| `d92417332` | N-2: Hook `useSearchText` in `web/src/lib` (Suchtext folgt der Adresse, verzögert; ein selbst geschriebener Wert wird nicht zurückgenommen). Darauf umgestellt: `CollectionsPage`, `SearchPage`, `RadioPage` und zusätzlich `WishSearchPage` (eine vierte Kopie derselben Art, im Auftrag nicht genannt) |
+| `64ad39247` | N-8: Zeichen `record` (gefüllter Punkt im Ring) und `clock` (für «Geplant») in `ui/Icon.tsx`. N-7: Baustein `SkipLink` in `web/src/ui` mit der Klasse des Sprunglinks, `AppLayout` nutzt ihn. N-6: `StorageMeter` auch aus `@/ui`, die Download-Seite nimmt ihn von dort. `ChoiceChips` mit `variant="tabs"` (Aussehen der `Tabs`) und Zahl je Wahl. Stories, Tests, Bildschirmfoto-Referenzen |
+| `3765e2002` | Route `/tv/recordings` (unter dem App-Kopf; `view`, für «Fertig» `media` und `q` in der Adresse), Routertest gegen `/tv/$channelId`; Abfragen `['live','recordings',view,filter]` (Cursor, `useInfiniteQuery`), `['live','recordingRules']`, `['live','recordingStorage']`; Seite `RecordingsPage` mit Rückweg «Fernsehen» über dem h1, «Programmführer», vier Reitern mit Zahlen und den Zuständen Laden, Fehler mit «Erneut versuchen», leer je Reiter, leer nach Filter, 404 (ohne Fernsehrecht); Navigationseintrag «Aufnahmen» nach «Fernsehen» nur mit Fernsehrecht und Aufnahmeordner ≠ `unset`, «Fernsehen» dort nicht markiert; neue Fehlercodes und Feldcodes; Texte `de`, `en`, `de-DE`; Vitest und Playwright-Tastaturtest `e2e/tv-recordings.spec.ts` |
+
+Belege (Stufe 1, je Befehl im Käfig, einer nach dem anderen):
+
+- `vitest run` der vier umgestellten Seiten und des Hooks: `Test Files 5 passed`, `Tests 41 passed`.
+- `task web:check:fast` je Commit: Ausgang 0 (eslint, stylelint, Prettier, `tsc` für beide Projekte,
+  `vitest related`: zuletzt `Test Files 123 passed`, `Tests 1652 passed`; `i18n: 22 language files, no errors`).
+- `task web:storybook:update -- -g "ui-icon--all|ui-choicechips--tabs|ui-skiplink--focused"` für die neuen und
+  geänderten Stories (die alte Referenz von `ui-icon--all` gelöscht und neu geschrieben, weil die zwei neuen
+  Zeichen unter der Schwelle von 0,1 % lagen), danach `task storybook:test`: `612 passed`.
+- `task e2e:quick -- e2e/tv-recordings.spec.ts` mit `E2E_PORT=8497`: `1 passed`.
+- `task e2e:quick -- e2e/tv.spec.ts` mit `E2E_PORT=8497` (Navigation berührt): `5 passed`.
+- Ansicht bei 390, 768 und 1440 Pixeln Breite: ein Wegwerf-Spec über den e2e-Server (angemeldet; `sc-shot` kennt
+  keine Sitzung), Bilder nur lokal im Scratchpad, kein waagrechter Überlauf (`overflow 0` in allen drei Breiten).
+
+Nicht in B1 (folgt im genannten Schritt): die Routen `/tv/recordings/$recordingId`, die Serie und
+`/tv/recordings/$recordingId/play` (B5 und B7, sie haben in B1 noch keine echte Seite), der Speicherbalken im Kopf und
+das Kartenraster der Reiter mit Filter und Suche (B4), die Texte unter `admin.tv.recordings.*` und
+`admin.stats.recordings.*` (B8, B9). Eigene Entscheide: Reiter als `ChoiceChips` im Aussehen der vorhandenen
+`Tabs` (Fläche und Akzentring, Zahl im Abzeichen) statt des Unterstrichs der Ergänzung; Reiterwechsel ersetzt den
+Eintrag im Verlauf wie «Meine Wünsche»; ein Suchtext unter zwei Zeichen geht nicht an den Server.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
