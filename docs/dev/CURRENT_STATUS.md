@@ -1941,6 +1941,55 @@ Auftrag `.omc/handoffs/k32/brief-paket8-reste.md` (Urteil «bereit», sechs Punk
   (Ortsdatum), `TestMigration00116WatchTimeQuarter` und `frozenAufnahmen8CoversTheStage` (Spalten des
   Index); neu `TestStatsDaysAtMidnightOfOddZones`.
 
+### Nachweise zu Abschnitt 18 (Nachtrag)
+
+Eine Suche in den Testkörpern fand für sieben Kriterien aus Abschnitt 18 von Konzept 32 keinen oder nur
+einen halben Nachweis. Sie haben jetzt je einen benannten Test; jeder nennt sein Kriterium im Kommentar
+und war in einer Gegenprobe rot.
+
+| Vorgabe | Kriterium | Test | Datei |
+|---|---|---|---|
+| DVR-003 | Regel steht nach Neustart | `TestRuleSurvivesRestart` | `server/internal/recording/rules_test.go` |
+| DVR-007 | Während der Aufnahme läuft kein ffmpeg (Laufzeit) | `TestRecordingStartsNoTranscoder` | `server/internal/live/recording_e2e_test.go` |
+| DVR-007 | Während der Aufnahme läuft kein ffmpeg (Importe des Schreibpfads) | `TestRecordingWritePathImportsNoTranscoder` | `server/internal/recording/writepath_test.go` |
+| DVR-007 | Keine Operation und keine Einstellung für Qualität oder Komprimierung | `TestRecordingContractHasNoQualityKnob` | `server/internal/api/contract_recording_quality_test.go` |
+| DVR-010 | Keine Hardlinks: Die Dateien sind eigene Dateien | `TestWriterThreeAccountsOneChannel` (ergänzt) | `server/internal/recording/writer_test.go` |
+| DVR-010 | Keine Hardlinks: Die Dateien sind eigene Dateien | `TestRecordingThreeAccountsOneConnection` (ergänzt) | `server/internal/live/recording_e2e_test.go` |
+| DVR-011 | Zwei überlappende Fenster auf einem Sender | `TestWriterOverlappingWindowsOneChannel` | `server/internal/recording/writer_test.go` |
+| DVR-011 | Zwei überlappende Fenster auf zwei Sendern | `TestWriterOverlappingWindowsTwoChannels` | `server/internal/recording/writer_test.go` |
+| DVR-012 | Beim Start des Servers endet keine Aufnahme mit `channel_gone`, bevor die Sender geladen sind | `TestPlannerWaitsUntilTheChannelsAreLoaded` | `server/internal/recording/planner_test.go` |
+| DVR-012 | (dasselbe, die Auskunft des Fernsehens) | `TestChannelsLoaded` | `server/internal/live/recordchannel_test.go` |
+| DVR-019 | Aufnehmen ohne Zuschauer schreibt keine Schauzeit | `TestRecordingWritesNoWatchTime` | `server/internal/live/recording_e2e_test.go` |
+
+DVR-004 «Dieselbe Serie auf einem anderen Sender wird nicht geplant» ist schon durch
+`TestRulePlansEachEpisodeOnce` belegt (Folge auf dem zweiten Sender, `server/internal/recording/rules_test.go`).
+
+**Absicherung im Code (DVR-012, Abschnitt 5.4).** Bisher sicherte nur die Reihenfolge in
+`cmd/slouchcat/main.go` (`liveSvc.Start` vor `recordingSvc.StartRecording`), dass keine Aufnahme mit
+`channel_gone` endet, bevor das Fernsehen seine Sender geladen hat. Jetzt sagt die schmale Schnittstelle der
+Aufnahmen zum Fernsehen (`recording.Live`) mit `ChannelsLoaded()`, ob die Sender geladen sind
+(`live.Service` liest `loaded`, gesetzt in `Start`). Solange nicht, gilt im Planer «Sender nicht gefunden»
+als noch nicht entscheidbar: Beim Beginn (`attempt`) und beim Fortsetzen (`resume`) behält die Aufnahme
+ihren Zustand und wird nach 10 s wieder versucht, ohne Endzustand und ohne Meldung. Die übrigen Stellen,
+die nach dem Sender fragen, machen daraus nichts Endgültiges und bleiben unverändert: die Serienregel
+plant vor dem Laden nichts und wird beim nächsten Lauf der Programmdaten wieder angewendet (`applyRule`),
+die Liste der Regeln zeigt «Sender fehlt» nur als Anzeige (`Rules`), Bestellungen antworten 404
+(`Create`, `CreateRule`), und der Schreiber bekommt vor dem Laden von `OpenTap` «noch nicht bereit», was
+er wie «kein Platz» behandelt (der Planer fragt ihn vor dem Laden aber gar nicht mehr).
+
+**Belege** (im Käfig, nacheinander, auf `b00919f74`):
+- `go build ./...` ohne Fehler.
+- `go test -count=1 ./internal/recording/... ./internal/live/... ./internal/api/...`: alle «ok»
+  (`recording` 104,3 s, `live` 56,9 s, `api` 55,7 s).
+- `go test -count=1 -race ./internal/recording/...` «ok» (261,4 s); `go test -count=1 -race -run
+  'TestRecording|TestChannelsLoaded' ./internal/live/...` «ok» (81,6 s).
+- `go tool golangci-lint run ./internal/recording/... ./internal/live/... ./internal/api/...`: «0 issues.».
+- `task server:check:fast` grün (`live/TestConversionStartsBeforeTheRingTrims` nicht gewackelt).
+- Vorhandene Tests sind unverändert, ausser den zwei ergänzten Zusicherungen zu DVR-010. Am Prüfstand
+  geändert: `NewPipedEnv` nimmt Optionen des Dienstes, `PipedEnv` hat `WatchCodecs` und `SetFormats`
+  (`live/export_test.go`), `newRecEnvWith` neben `newRecEnv`, die Attrappe `fakeLive` kennt «nicht
+  geladen».
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
