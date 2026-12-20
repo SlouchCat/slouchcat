@@ -245,6 +245,7 @@ export function LiveTvPage() {
           setOutcome(null);
           setChoice(chosen);
         },
+        opened: choice,
         // `r`: «Aufnahme programmieren» at once; a programme that records, is planned or has ended
         // says so.
         onRecordKey: ({ channel, programme }) => {

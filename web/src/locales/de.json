@@ -10260,7 +10260,14 @@
         "next": "Nächste Folge {{when}}",
         "noNext": "Keine Folge geplant",
         "recorded_one": "{{count, number}} Folge vorhanden",
-        "recorded_other": "{{count, number}} Folgen vorhanden"
+        "recorded_other": "{{count, number}} Folgen vorhanden",
+        "hint": {
+          "active": "Plant jede neue Folge selbst.",
+          "resting": "Ruht im Testbetrieb und plant nichts mehr.",
+          "channelMissing": "Der Sender ist weg oder abgeschaltet. Die Regel plant nichts.",
+          "limitReached": "Grenze der geplanten Aufnahmen erreicht. Weitere Folgen werden nicht geplant.",
+          "notRunHere": "Im anderen Betrieb angelegt. Dieser Server wendet sie nie an."
+        }
       },
       "row": {
         "record": "{{name}} aufnehmen",
@@ -10341,7 +10348,8 @@
         "ruleHelp": "Jede Folge einmal · nur {{channel}}",
         "alreadyRecorded": "Diese Sendung wird schon aufgenommen.",
         "ended": "Diese Sendung ist vorbei.",
-        "alreadyPlanned": "Diese Sendung ist schon geplant."
+        "alreadyPlanned": "Diese Sendung ist schon geplant.",
+        "openHelp": "Zu den Aufnahmen"
       },
       "sandbox": {
         "recording": "Diese Aufnahme stammt aus dem anderen Betrieb. Dieser Server ändert sie nicht.",

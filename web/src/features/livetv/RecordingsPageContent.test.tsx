@@ -380,4 +380,30 @@ describe('the recordings page with its content', () => {
       expect(screen.getByRole('button', { name: 'Beenden: Wetter' })).toHaveFocus(),
     );
   });
+  it('names the state of each rule in a sentence; deleting is a sign at the row end (W-4)', async () => {
+    setup();
+    renderApp('/tv/recordings?view=rules');
+    expect(await screen.findByText('Plant jede neue Folge selbst.')).toBeVisible();
+    expect(screen.getByText('Ruht im Testbetrieb und plant nichts mehr.')).toBeVisible();
+    const remove = screen.getByRole('button', { name: 'Serienregel löschen: Bergdoktor' });
+    // A sign without words: its name comes from its label alone.
+    expect(remove).toHaveTextContent('');
+    expect(screen.queryByRole('button', { name: 'Serienregel löschen: Tatort' })).toBeNull();
+  });
+
+  it('hides filter and search while «Fertig» is empty without them', async () => {
+    recordingsApi({
+      channels,
+      storage: () => json(storageOf()),
+      views: {
+        library: () => json(page([])),
+        running: () => json(page([])),
+        upcoming: () => json(page([])),
+      },
+    });
+    renderApp('/tv/recordings');
+    expect(await screen.findByText('Noch keine Aufnahmen')).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Filter der Aufnahmen' })).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
+  });
 });

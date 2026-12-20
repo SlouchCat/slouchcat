@@ -27,6 +27,7 @@ import {
   SearchField,
   Skeleton,
   SpatialButtonLink,
+  SpatialTextLink,
   SpatialGroup,
   SpatialPage,
   setSpatialFocus,
@@ -361,18 +362,13 @@ export function RecordingsPage() {
     <SpatialPage defaultFocusKey={RECORDINGS_BACK_KEY}>
       <main className={`${discover.page} ${styles.page}`} aria-busy={shown.isPending || undefined}>
         <div className={discover.head}>
-          {/* The path «Fernsehen › Aufnahmen» (14.2, H7); its first step leads back. */}
+          {/* The path «Fernsehen › Aufnahmen» (14.2, H7) in one line; its first step leads back. */}
           <nav aria-label={t('liveTv.recordings.page.path')}>
             <ol className={styles.path}>
               <li>
-                <SpatialButtonLink
-                  focusKey={RECORDINGS_BACK_KEY}
-                  variant="ghost"
-                  icon="back"
-                  href={paths.tv()}
-                >
+                <SpatialTextLink focusKey={RECORDINGS_BACK_KEY} href={paths.tv()}>
                   {t('liveTv.title')}
-                </SpatialButtonLink>
+                </SpatialTextLink>
                 <span aria-hidden="true">›</span>
               </li>
               <li aria-current="page">{t('liveTv.recordings.title')}</li>
@@ -385,22 +381,20 @@ export function RecordingsPage() {
               {t('liveTv.guide')}
             </SpatialButtonLink>
           </SpatialGroup>
-          {storage.data && storage.data.state !== 'unset' && (
-            <div className={styles.pageStorage}>
-              <StorageBlock storage={storage.data} />
-            </div>
-          )}
         </div>
 
-        {/* One item of the page's column, so the two live regions add one gap, not two. */}
-        <div>
+        {/* The storage of the account: its own block of the column, as wide as tabs and grid (W-1). */}
+        {storage.data && storage.data.state !== 'unset' && (
+          <div className={styles.pageStorage}>
+            <StorageBlock storage={storage.data} />
+          </div>
+        )}
+
+        {/* The live regions sit in one block with the tabs: empty they add no gap of the page (W-2);
+          a message keeps its own space below. */}
+        <div className={styles.pageTabs}>
           <OutcomeRegions outcome={outcome} />
-        </div>
-
-        {notAllowed ? (
-          <Notice title={t('liveTv.notAllowed')} />
-        ) : (
-          <>
+          {notAllowed || (
             <ChoiceChips
               variant="tabs"
               label={t('liveTv.recordings.tabs.label')}
@@ -416,8 +410,15 @@ export function RecordingsPage() {
                 };
               })}
             />
+          )}
+        </div>
 
-            {part === 'library' && (
+        {notAllowed ? (
+          <Notice title={t('liveTv.notAllowed')} />
+        ) : (
+          <>
+            {/* Filter and search; a library that is empty without them has nothing to narrow. */}
+            {part === 'library' && !(total === 0 && !narrowed) && (
               <section className={styles.filters} aria-label={t('liveTv.recordings.page.filters')}>
                 <ChoiceChips
                   label={t('liveTv.recordings.page.filterLabel')}

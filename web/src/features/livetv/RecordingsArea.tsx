@@ -377,16 +377,19 @@ export function RuleRow({
     </Chip>
   );
   const remove = onDelete && rule.canEdit && (
-    <SpatialButton
-      focusKey={ruleRowKey(rule.id)}
-      variant="dangerQuiet"
-      size="sm"
-      icon="trash"
-      aria-label={t('liveTv.recordings.ruleDelete.buttonFor', { title: rule.title })}
-      onPress={() => onDelete(rule)}
-    >
-      {t('liveTv.recordings.ruleDelete.button')}
-    </SpatialButton>
+    // A quiet sign at the end of the row; red only in its question (W-4 of the design review).
+    <span className={styles.rowTool}>
+      <SpatialButton
+        focusKey={ruleRowKey(rule.id)}
+        variant="ghost"
+        size="sm"
+        icon="trash"
+        iconOnly
+        aria-label={t('liveTv.recordings.ruleDelete.buttonFor', { title: rule.title })}
+        title={t('liveTv.recordings.ruleDelete.button')}
+        onPress={() => onDelete(rule)}
+      />
+    </span>
   );
   const line = [
     rule.next
@@ -395,7 +398,7 @@ export function RuleRow({
     t('liveTv.recordings.rule.recorded', { count: rule.recordings }),
   ].join(t('format.separator'));
   return (
-    <li className={styles.row}>
+    <li className={full ? `${styles.row} ${styles.rowRule}` : styles.row}>
       <span className={styles.rowLogo}>
         {channel ? (
           <ChannelLogo channel={channel} fallback={<Icon name="tv" size="sm" />} />
@@ -419,13 +422,11 @@ export function RuleRow({
           </span>
         )}
         {full && (
-          <span className={styles.rowActions}>
-            {stateChip}
-            {remove}
-          </span>
+          <span className={styles.rowLine}>{t(`liveTv.recordings.rule.hint.${state.key}`)}</span>
         )}
       </span>
-      {!full && <span className={styles.rowState}>{stateChip}</span>}
+      <span className={styles.rowState}>{stateChip}</span>
+      {full && remove}
     </li>
   );
 }

@@ -57,7 +57,9 @@ export function GuideSelection({ choice, now, recording, onAction, onClose }: Gu
     items.push({
       id: 'open',
       label: t('liveTv.recordings.choice.open'),
-      description: t('liveTv.recordings.state.recording'),
+      // The action, not the state (the mark says that): until the page of a recording (B7) its
+      // part of «Aufnahmen».
+      description: t('liveTv.recordings.choice.openHelp'),
       icon: 'chevronRight',
     });
     if (mark.canEdit) {
@@ -73,7 +75,9 @@ export function GuideSelection({ choice, now, recording, onAction, onClose }: Gu
     items.push({
       id: 'open',
       label: t('liveTv.recordings.choice.open'),
-      description: t(`liveTv.recordings.state.${mark.state}`),
+      // The action, not the state (the mark says that): until the page of a recording (B7) its
+      // part of «Aufnahmen».
+      description: t('liveTv.recordings.choice.openHelp'),
       icon: 'chevronRight',
     });
     if (mark.canEdit) {

@@ -68,7 +68,16 @@ export interface GuideRecordings {
   onChoose: (choice: GuideCellChoice) => void;
   /** `r` on a cell: the page opens «Aufnahme programmieren» for it. */
   onRecordKey: (choice: GuideCellChoice) => void;
+  /** The cell whose choice is open: it says so (`aria-expanded`) and stays marked. */
+  opened?: GuideCellChoice | null;
 }
+
+/** Whether the open choice belongs to this cell (its channel and its programme's start). */
+const isOpened = (
+  opened: GuideCellChoice | null | undefined,
+  channel: LiveChannel,
+  programme?: LiveProgramme,
+) => opened?.channel.id === channel.id && opened.programme?.start === programme?.start;
 
 /** The marks of a programme the account records (14.3): in this order, each with its word. */
 export const GUIDE_MARKS = ['planned', 'running', 'series'] as const;
@@ -460,6 +469,7 @@ export function ProgrammeGuide({
                       label={`${row.channel.name}: ${t('liveTv.noGuide')}`}
                       place={{ offset: 0, length: hours }}
                       none
+                      expanded={recordings ? isOpened(recordings.opened, row.channel) : undefined}
                       onKey={(event, here) => onCellKey(event, row, here)}
                       onMark={setFocus}
                       onActivate={(anchor) =>
@@ -490,6 +500,11 @@ export function ProgrammeGuide({
                           mark={marks[0]}
                           place={placeOf(programme, from, until)}
                           running={start <= clock && Date.parse(programme.end) > clock}
+                          expanded={
+                            recordings
+                              ? isOpened(recordings.opened, row.channel, programme)
+                              : undefined
+                          }
                           onKey={(event, here) => onCellKey(event, row, here)}
                           onMark={(next) => {
                             anchor.current = anchorOf(programme, from);
@@ -548,6 +563,8 @@ interface GuideCellProps {
   mark?: GuideMark;
   /** The cell «Keine Programmdaten» of a row without programmes. */
   none?: boolean;
+  /** With recordings: whether its choice is open (a cell opens one). Undefined: it watches. */
+  expanded?: boolean;
   onKey: (event: KeyboardEvent<HTMLElement>, here: Focus) => void;
   onMark: (focus: Focus) => void;
   /** A click: watch, or with recordings the choice at the cell. */
@@ -563,6 +580,7 @@ function GuideCell({
   running = false,
   mark,
   none = false,
+  expanded,
   onKey,
   onMark,
   onActivate,
@@ -580,11 +598,24 @@ function GuideCell({
       data-running={running || undefined}
       data-mark={mark}
       data-none={none || undefined}
+      aria-haspopup={expanded === undefined ? undefined : 'dialog'}
+      aria-expanded={expanded}
       className={styles.guideCell}
       style={{ '--offset': place.offset, '--length': place.length } as CSSProperties}
       onKeyDown={(event) => onKey(event, focus)}
       onFocus={() => onMark(focus)}
-      onClick={(event) => onActivate(event.currentTarget)}
+      // A pointer moves the focus on its click, not on its press (W-5 of the design review): the
+      // browser's own focus on the press scrolls a cell half outside and shows the cell's details
+      // above the grid, both of which move the cell away under the pointer; the release then ends
+      // on another cell and the first click opened nothing. The click focuses without scrolling;
+      // only the keys scroll.
+      onMouseDown={(event) => {
+        if (event.button === 0) event.preventDefault();
+      }}
+      onClick={(event) => {
+        event.currentTarget.focus({ preventScroll: true });
+        onActivate(event.currentTarget);
+      }}
     >
       {children}
     </div>

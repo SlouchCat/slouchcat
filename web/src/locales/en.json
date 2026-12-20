@@ -10260,7 +10260,14 @@
         "next": "Next episode {{when}}",
         "noNext": "No episode scheduled",
         "recorded_one": "{{count, number}} episode recorded",
-        "recorded_other": "{{count, number}} episodes recorded"
+        "recorded_other": "{{count, number}} episodes recorded",
+        "hint": {
+          "active": "Schedules every new episode by itself.",
+          "resting": "Resting in test mode and scheduling nothing any more.",
+          "channelMissing": "The channel is gone or switched off. The rule schedules nothing.",
+          "limitReached": "Limit of scheduled recordings reached. No further episodes are scheduled.",
+          "notRunHere": "Created in the other mode. This server never applies it."
+        }
       },
       "row": {
         "record": "Record {{name}}",
@@ -10341,7 +10348,8 @@
         "ruleHelp": "Every episode once · {{channel}} only",
         "alreadyRecorded": "This programme is being recorded already.",
         "ended": "This programme is over.",
-        "alreadyPlanned": "This programme is scheduled already."
+        "alreadyPlanned": "This programme is scheduled already.",
+        "openHelp": "To the recordings"
       },
       "sandbox": {
         "recording": "This recording comes from the other mode. This server does not change it.",

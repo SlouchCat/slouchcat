@@ -206,3 +206,87 @@ test('the choice at a cell of the guide by keyboard: watch, plan, `r`, the serie
     await removeSources(owner);
   }
 });
+
+// W-5 of the design review: on a phone the first click on a cell that stands partly outside the
+// scroller opens its choice (the focus by pointer does not scroll it away from under the pointer),
+// and the open cell says so (`aria-expanded`).
+test('the first click on a cell half outside opens its choice at 390 px', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const news: E2EProgramme = {
+      title: 'E2E Abendnachrichten',
+      start: minutesFromNow(-10),
+      end: minutesFromNow(20),
+    };
+    const film: E2EProgramme = {
+      title: 'E2E Spielfilm',
+      subtitle: 'Teil eins der langen Nacht',
+      description:
+        'Eine lange Beschreibung, die auf einem Telefon über mehrere Zeilen läuft und den Kasten über dem Raster wachsen lässt, sobald die Zelle den Fokus bekommt.',
+      start: minutesFromNow(20),
+      end: minutesFromNow(110),
+    };
+    // Details that make the box above the grid grow when the cell takes the focus.
+    const late: E2EProgramme = {
+      title: 'E2E Spätfilm',
+      subtitle: 'Teil zwei der langen Nacht',
+      description:
+        'Eine lange Beschreibung, die auf einem Telefon über mehrere Zeilen läuft und den Kasten über dem Raster wachsen lässt, sobald die Zelle den Fokus bekommt.',
+      start: minutesFromNow(110),
+      end: minutesFromNow(200),
+    };
+    await mockProgrammeData(page, {
+      extras: { 'E2E Eins': { now: news, next: film } },
+      programmes: { 'E2E Eins': [news, film, late] },
+    });
+    await mockRecordings(page, film);
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    await page.goto('/tv?view=guide');
+    const grid = page.getByRole('grid', { name: 'Programmführer' });
+    await expect(grid.getByRole('gridcell', { name: /^E2E Abendnachrichten, / })).toBeFocused();
+    const scroller = page.locator('[class*="guideScroller"]');
+    const box = await scroller.boundingBox();
+    // The first cell of the row that reaches past the right edge of the scroller.
+    let target = null;
+    for (const name of [/^E2E Spielfilm, /, /^E2E Spätfilm, /]) {
+      const cellBox = await grid.getByRole('gridcell', { name }).boundingBox();
+      if (
+        box &&
+        cellBox &&
+        cellBox.x < box.x + box.width &&
+        cellBox.x + cellBox.width > box.x + box.width
+      ) {
+        target = {
+          name,
+          x: (cellBox.x + box.x + box.width) / 2,
+          y: cellBox.y + cellBox.height / 2,
+        };
+        break;
+      }
+    }
+    expect(target).not.toBeNull();
+    if (!target) return;
+    const before = await scroller.evaluate((element) => element.scrollLeft);
+    await page.mouse.click(target.x, target.y);
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible();
+    expect(await scroller.evaluate((element) => element.scrollLeft)).toBe(before);
+    await expect(grid.getByRole('gridcell', { name: target.name })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(grid.getByRole('gridcell', { name: target.name })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+  } finally {
+    await removeSources(owner);
+  }
+});

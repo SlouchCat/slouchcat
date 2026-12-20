@@ -200,6 +200,11 @@ describe('the recordings of «Fernsehen»', () => {
         .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent),
     ).toEqual(['Läuft gerade', 'Geplant', 'Serienaufnahmen', 'Zuletzt aufgenommen']);
+    // The accessible names too: the count beside a heading is not part of it (H-1, measured again).
+    const names = ['Läuft gerade', 'Geplant', 'Serienaufnahmen', 'Zuletzt aufgenommen'];
+    within(aside)
+      .getAllByRole('heading', { level: 3 })
+      .forEach((heading, index) => expect(heading).toHaveAccessibleName(names[index]));
     expect(within(aside).getByText('2 aktiv')).toBeVisible();
     expect(within(aside).getByRole('link', { name: 'Alle anzeigen: Geplant' })).toHaveAttribute(
       'href',

@@ -31,7 +31,11 @@ function StandIn({ recording, channel }: RecordingCardProps) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const title = recordingTitle(recording);
-  const overline = recording.programme?.subtitle ?? recording.channelName;
+  // The line above the title: the episode, else the channel; not the channel a second time where
+  // the mark without a logo names it already (design review).
+  const overline =
+    recording.programme?.subtitle ??
+    (channel?.logoVersion === undefined ? undefined : recording.channelName);
   const mark = (
     <span className={styles.standInMark}>
       <Icon name="tv" size="sm" />
@@ -47,7 +51,7 @@ function StandIn({ recording, channel }: RecordingCardProps) {
         ) : (
           mark
         )}
-        <span className={styles.standInOverline}>{overline}</span>
+        {overline && <span className={styles.standInOverline}>{overline}</span>}
         <span className={styles.standInTitle}>{title}</span>
         <span className={styles.standInMeta}>
           {[
@@ -126,7 +130,12 @@ export function RecordingCard({ recording, channel }: RecordingCardProps) {
           <span className={styles.cardMeta}>{sub}</span>
         </>
       )}
-      {reason && <span className={styles.cardReason}>{reason}</span>}
+      {/* The reason in the colour of its state: red when it failed, yellow when incomplete. */}
+      {reason && (
+        <span className={styles.cardReason} data-tone={tone === 'danger' ? 'danger' : undefined}>
+          {reason}
+        </span>
+      )}
       {hints.map((hint) => (
         <span key={hint} className={styles.cardReason}>
           {hint}
