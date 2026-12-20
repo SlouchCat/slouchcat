@@ -56,8 +56,8 @@ Sie liegt seit dem 20. Dezember 2026 vor und enthält keine Bilder, nur gezeichn
 Namen. Marco hat sie am 20. Dezember 2026 freigegeben, samt den Vorschlägen zur Bedienung aus Konzept 32
 Abschnitt 21.5, und ihre 13 Weichen entschieden (E-M9 bis E-M21, Tabelle in Konzept 32 Abschnitt 14.10). Wo
 `ergaenzung/ERGAENZUNG.md` eine Weiche oder einen Vorschlag noch als offen führt, gilt der Entscheid in 14.10.
-Damit ist die Voraussetzung für die Pakete 6 und 7 erfüllt; gebaut wird erst auf Marcos Bauauftrag (Konzept 32
-Abschnitt 20.2).
+Am Abend kam E-M22 dazu (keine Suche auf der TV-Seite «Aufnahmen»). Marco hat am 20. Dezember 2026 auch den
+Bauauftrag für die Pakete 6 und 7 erteilt (Konzept 32 Abschnitt 20.2).
 
 ## Bildschirmfotos
 

@@ -2063,8 +2063,7 @@ und im Entscheidungsprotokoll (Nachtrag zu Frage 41):
 
 Folgen: Die Oberflächen brauchen sechs additive Ergänzungen am Vertrag (V-1 bis V-6, Konzept 13.4, **noch nicht
 gebaut**); E-M1 und E-M2 ändern bestehendes Verhalten und damit vorhandene Tests des Programmführers und der
-zwei Fernsehseiten der Apps (Liste in Konzept 20.2). Die Pakete 6 und 7 warten nicht mehr auf das Mockup,
-sondern auf Marcos Bauauftrag.
+zwei Fernsehseiten der Apps (Liste in Konzept 20.2).
 
 Stand der Arbeit:
 
@@ -2077,8 +2076,11 @@ Stand der Arbeit:
 - Marco hat die Ergänzung am 20. Dezember 2026 freigegeben, samt den Vorschlägen zur Bedienung aus Konzept 21.5,
   und ihre 13 Weichen entschieden (Konzept 14.10, Entscheidungsprotokoll, Nachtrag zu Frage 41; Tabelle unten).
   Dazu hat er die Vertragsergänzung V-6 bestätigt (`canEdit` an den Kennzeichen des Programmführers).
-- Gebaut wurde an den Oberflächen nichts. Die Voraussetzung für die Pakete 6 und 7 ist erfüllt; sie warten auf
-  Marcos Bauauftrag.
+- Am Abend hat Marco E-M22 entschieden (Tabelle unten) und für die Oberflächen das Herauslösen gemeinsamer
+  Bausteine statt Kopien gewählt.
+- Bauauftrag für die Pakete 6 und 7 am 20. Dezember 2026 erteilt, Bau lokal auf dem Zweig `claude/aufnahmen`
+  (ohne Push, Pull Request, `task ci` und dev); Stand je Schritt in den Unterabschnitten «Bau: Paket 6 …».
+  Paket 9, Merge und Tag bleiben ohne sein Wort verboten.
 
 | Nr. | Entscheid |
 |---|---|
@@ -2095,6 +2097,7 @@ Stand der Arbeit:
 | E-M19 | TV, Programmführer: Knopf «Aufnahmen» im Kopf, Hoch aus der ersten Zeile |
 | E-M20 | TV, Live-Bild: Knopf «Aufnehmen» im Kopf der Senderliste über dem Bild; Aufnahmetaste wirkt weiter |
 | E-M21 | TV: Aktionen über Menütaste oder langes OK, dazu die Seite der Folge; sichtbarer Hinweis auf das Menü |
+| E-M22 | TV, «Aufnahmen»: nur die vier Filter, keine Suche (Suche in Web und Handy) |
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 

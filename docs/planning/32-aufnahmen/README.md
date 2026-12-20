@@ -23,8 +23,9 @@ Fassung V3 vor (`SlouchCat_DVR_Mockups_V3.html`, SHA-256
 liegt darum nur lokal; im Arbeitsbaum zeigt der Link `docs/planning/mockups/32-aufnahmen/SlouchCat_DVR_Mockup.html`
 darauf, und Git lässt ihn aus ([NOTIZEN.md](../mockups/32-aufnahmen/NOTIZEN.md)). Bilder und Bildadressen aus dem
 Mockup kommen nie ins Produkt. Abschnitt 14 beschreibt die Oberflächen nach dem Mockup und nach Marcos acht
-Entscheiden vom selben Tag (E-M1 bis E-M8, Abschnitt 14.10). Die Oberflächen-Pakete 6 und 7 warten auf Marcos
-Bauauftrag.
+Entscheiden vom selben Tag (E-M1 bis E-M8, Abschnitt 14.10) und nach der freigegebenen Ergänzung zum Mockup
+(E-M9 bis E-M22). Für die Oberflächen-Pakete 6 und 7 hat Marco am 20. Dezember 2026 den Bauauftrag erteilt
+(20.2).
 
 Motto: **Einfach. Schnell. Stabil.** Rangfolge bei Zielkonflikten (Auftrag, Abschnitt 1): (1) die Leistung des
 bestehenden Fernsehens erhalten, (2) zuverlässige Aufnahmen, (3) einfache Bedienung, (4) wenig zusätzliche
@@ -1798,12 +1799,13 @@ und einer geometrischen Pfeilführung; die gelten nicht.
   Zurück von der Fernsehseite führt zu Start wie auf jeder Seite der Leiste, unverändert [E-M18]. Der zuletzt
   gesehene Sender bleibt gemerkt; beim Öffnen liegt der Fokus auf seiner Zeile, ein OK startet ihn; die
   Zifferntasten springen wie heute [A].
-- **Senderzeile** [E-M4, E-M16]: «Rechts» geht in die Zeile: zum Stern, dann zu «Aufnehmen», dann in den
-  Aufnahmebereich. Heute öffnet «Rechts» auf einer Senderzeile den Programmführer an dieser Zeile; das entfällt
-  auf der Fernsehseite. Den Programmführer erreicht man dort über den Knopf «Programmführer» im Kopf der Seite
-  [Mockup] und die Taste `Guide` der Fernbedienung, wie die Ergänzung zum Mockup es in der gewählten Fassung
-  zeigt, und wie heute aus dem Live-Bild; der Entscheid selbst nennt «über die Leiste» [A]. Ob der Stern
-  zusätzlich wie heute mit langem OK gesetzt wird, sagen die Entscheide nicht [A].
+- **Senderzeile** [E-M4, E-M16]: «Rechts» geht in die Zeile: zum Stern, dann zu «Aufnehmen». Vom letzten Knopf
+  der Zeile führt «Rechts» in den Aufnahmebereich, «Links» von dort zurück zur zuletzt gewählten Zeile. Heute
+  öffnet «Rechts» auf einer Senderzeile den Programmführer an dieser Zeile; das entfällt auf der Fernsehseite.
+  Den Programmführer erreicht man dort über die Taste `Guide` der Fernbedienung und den Knopf «Programmführer» im
+  Kopf der Seite, und wie heute aus dem Live-Bild. Menütaste und langes OK öffnen an der Senderzeile ein Menü mit
+  «Schauen», «Favorit», «Aufnehmen» und «Programmführer»; das lange OK schaltet den Stern nicht mehr direkt, der
+  Stern ist als Knopf der Zeile mit «Rechts» erreichbar (E-M21, gewählte Ansicht der Ergänzung).
 - **Live-Bild** [E-M20]: OK öffnet wie heute die Senderliste über dem Bild; in ihrem Kopf steht neben «Tonspur»
   der Knopf «Aufnehmen» (OK, Hoch, OK). Die Aufnahmetaste der Fernbedienung nimmt weiter direkt auf, wo es sie
   gibt. Das Tastenmodell des Live-Bilds aus Konzept 31 (11.5) bleibt, die Einblendung nimmt weiter keinen Fokus.
@@ -1812,8 +1814,8 @@ und einer geometrischen Pfeilführung; die gelten nicht.
 - **Eigener Eintrag «Aufnahmen»** in der Leiste direkt nach «Fernsehen» [Mockup]. Die Seite zeigt Reihen in der
   Reihenfolge des Aufnahmebereichs: «Läuft gerade», «Geplant», «Serienregeln», «Fertig» [E-M15], mit den
   vorhandenen Karten (`MediaCard` aus `browse/TvMedia.kt`). Reiter gibt es auf dem Fernseher nicht; die Filter
-  «Alle», «Filme», «Serien», «Sendungen» und das Suchfeld (E-M3) gehören zur Reihe «Fertig». Das Suchfeld zeichnet
-  die Ergänzung auf dem Fernseher nicht; seine Stelle an der Reihe legt der Bau fest [A]. Zurück führt von dieser
+  «Alle», «Filme», «Serien», «Sendungen» stehen an der Reihe «Fertig». Ein Suchfeld gibt es auf dem Fernseher
+  nicht; E-M3 gilt dort ohne Suche, die Suche (V-4) gibt es in Web und Handy [E-M22]. Zurück führt von dieser
   Seite zu Start wie auf jeder Seite der Leiste, von einer Folge oder Serie eine Ebene hinaus [A].
 - **Aktionen an Folge, Karte und Zeile** [E-M21]: Die Menütaste oder ein langes OK öffnet an Karten und Zeilen ein
   Seitenmenü (`TvSideMenu`) mit den Aktionen aus 14.4; dieselben Aktionen stehen als Knöpfe auf der Seite der
@@ -1847,7 +1849,9 @@ Konzept und dem gebauten Vertrag.
 **Marcos Entscheide zur Ergänzung des Mockups, 20. Dezember 2026.** Marco hat die Ergänzung zum Mockup
 (`docs/planning/mockups/32-aufnahmen/ergaenzung/`, 98 Ansichten) am 20. Dezember 2026 freigegeben, samt den
 Vorschlägen zur Bedienung aus 21.5, und ihre 13 Weichen entschieden. Damit ist die Voraussetzung für die Pakete 6
-und 7 erfüllt (20.2); es bleibt Marcos Bauauftrag. Zwölf Entscheide folgen der Empfehlung, E-M11 nicht.
+und 7 erfüllt (20.2). Zwölf Entscheide folgen der Empfehlung, E-M11 nicht. Am Abend desselben Tages kam E-M22
+dazu, und Marco hat den Bauauftrag für die Pakete 6 und 7 erteilt; Voraussetzung und Bauauftrag liegen damit vor
+(20.2).
 
 | Nr. | Frage | Antwort | Folge |
 |---|---|---|---|
@@ -1864,6 +1868,7 @@ und 7 erfüllt (20.2); es bleibt Marcos Bauauftrag. Zwölf Entscheide folgen der
 | E-M19 | Wie kommt man auf dem TV vom Programmführer zu den Aufnahmen? | Knopf «Aufnahmen» im Kopf, Hoch aus der ersten Zeile | Im Programmführer der TV-App wird über dem Raster ein Knopf fokussierbar (14.9) |
 | E-M20 | Wo sitzt «Aufnehmen» im Live-Bild des TV, wenn die Fernbedienung keine Aufnahmetaste hat? | Knopf «Aufnehmen» im Kopf der Senderliste über dem Bild | Die Aufnahmetaste wirkt weiter, wo es sie gibt; das Tastenmodell des Live-Bilds (Konzept 31, 11.5) bleibt (14.9) |
 | E-M21 | Wie erreicht man auf dem TV die Aktionen an Folge, Karte und Zeile? | Menütaste oder langes OK, dazu die Seite der Folge | Seitenmenü an Karten und Zeilen, dieselben Aktionen als Knöpfe auf der Seite der Folge, ein sichtbarer Hinweis nennt das Menü (14.9) |
+| E-M22 | Kann man auf der TV-Seite «Aufnahmen» suchen? (die Ergänzung zeigt nur die Filter) | Nur die vier Filter, keine Suche | E-M3 gilt auf dem Fernseher ohne Suchfeld; die Suche (V-4) gibt es in Web und Handy (14.9) |
 
 Dazu hat Marco die Vertragsergänzung V-6 bestätigt (`canEdit` an den Kennzeichen, 13.4). Das Etikett einer
 wartenden Aufnahme heisst «Wartend», das Wort aus 7.1.
@@ -2313,14 +2318,14 @@ Test, der sich mit Marcos Entscheid bewusst ändert (20.2).
 | | E-M1, TV: OK öffnet die Auswahl als Seitenmenü, «Schauen» vorgewählt, darunter dieselben Aktionen wie im Web (14.3); Zurück schliesst ohne Wirkung, der Fokus steht wieder auf der Sendung | A (`LiveTvGuideScreenTest.kt` der TV-App angepasst, 20.2; neue Fälle mit Paket 7) |
 | | E-M1, Handy: Antippen öffnet wie heute die Tafel; sie zeigt neben «Diesen Sender schauen» die Aufnahme-Aktionen aus 14.3; «Aufnahme absagen» und «Aufnahme beenden» nur mit `canEdit` | A (neue Fälle in `LiveTvGuideScreenTest.kt` der Handy-App, neu mit Paket 7) |
 | | E-M2: Das Öffnen von «Fernsehen» in Handy- und TV-App startet keinen Empfang und belegt keinen Empfangsplatz; Live startet erst mit der Wahl eines Senders; der zuletzt gesehene Sender bleibt gemerkt, startet aber nicht von selbst | A (Tests aus 20.2 angepasst; neue Fälle mit Paket 7) |
-| | E-M3: Über «Fertig» stehen die Filter «Alle», «Filme», «Serien», «Sendungen» und das Suchfeld; einen Filter «Dokumentation» oder «Sport» gibt es nicht | W (neu mit Paket 6), A (neu mit Paket 7) |
+| | E-M3: Über «Fertig» stehen die Filter «Alle», «Filme», «Serien», «Sendungen» und, in Web und Handy, das Suchfeld; einen Filter «Dokumentation» oder «Sport» gibt es nicht | W (neu mit Paket 6), A (neu mit Paket 7) |
 | | E-M4, Web und TV: Der Pfeil nach rechts erreicht den Stern, ein zweiter Druck den Knopf «Aufnehmen»; im Web wird die Tabulatorfolge der Liste nicht länger | W (neu mit Paket 6), A (TV, neu mit Paket 7) |
 | | E-M4, Handy: In der Senderzeile steht der Stern vor dem Knopf «Aufnehmen»; beide sind beschriftet und einzeln erreichbar | A (neu mit Paket 7) |
 | | E-M5: Planen bei erreichtem Kontingent zeigt die Warnung und bleibt möglich; die Ablehnung einer Sofortaufnahme (409 `recording_quota_reached`) erscheint als Meldung | W (neu mit Paket 6), A (neu mit Paket 7) |
 | | E-M6: Löschen, Korrigieren und Beenden stehen im Menü der einzelnen Folge; an der Serie gibt es keine Aktion, die auf alle Folgen wirkt | W (neu mit Paket 6), A (neu mit Paket 7) |
 | | E-M7: Handy- und TV-App zeigen weder «Statistik» noch «Verwaltung» der Aufnahmen; die Operationen der Verwaltung und `getStats` tragen kein `x-clients` (Regel 7) | A (neu mit Paket 7), V |
 | | E-M8: Ohne Bild zeigt die Karte Senderlogo, Oberzeile, Titel, Datum und Dauer, ohne Foto und ohne Bild aus dem Video | W (neu mit Paket 6), A (neu mit Paket 7) |
-| **14.10 (E-M9 bis E-M21)** | E-M9: Ohne Aufnahmeordner öffnet Enter (Web) bzw. OK (TV) auf einer Sendung keine Auswahl und schaut sofort; die Tafel des Handys zeigt keine Aufnahme-Aktionen; kein Kennzeichen | W (`web/e2e/tv.spec.ts`, der heutige Fall bleibt unverändert grün; neuer Fall mit Paket 6), A (TV und Handy, neu mit Paket 7) |
+| **14.10 (E-M9 bis E-M22)** | E-M9: Ohne Aufnahmeordner öffnet Enter (Web) bzw. OK (TV) auf einer Sendung keine Auswahl und schaut sofort; die Tafel des Handys zeigt keine Aufnahme-Aktionen; kein Kennzeichen | W (`web/e2e/tv.spec.ts`, der heutige Fall bleibt unverändert grün; neuer Fall mit Paket 6), A (TV und Handy, neu mit Paket 7) |
 | | E-M10: Die Einzelheiten einer Aufnahme zeigen im Kopf keine Altersfreigabe, auch wenn `minAge` gesetzt ist | W (neu mit Paket 6), A (neu mit Paket 7) |
 | | E-M11, Oberfläche: «Serie aufnehmen» an einer laufenden Sendung ruft `createLiveRecordingRule` und danach `createLiveRecording` mit `instant: true`; lehnt der Server den zweiten Aufruf ab (409 `recording_quota_reached`), steht die Regel, und die Meldung des halben Erfolgs nennt den Grund; die Wahlkarte nennt die laufende Folge und die spätere Ausstrahlung | W (neu mit Paket 6), A (Handy und TV, neu mit Paket 7) |
 | | E-M11, Server (unverändert): Eine angelegte Regel plant die laufende Sendung nicht; eine nicht vollständige Aufnahme derselben Folge zählt nicht als vorhanden, und die Regel plant die nächste Ausstrahlung | G (`TestRuleSkipsOnlyWholeEpisodes`, `TestRuleAfterAFailedEpisode` in `server/internal/recording/rules_test.go`; die Folge aus einer Sofortaufnahme ohne den Anfang der Sendung als eigener Fall: Lücke, neu mit Paket 6) |
@@ -2328,12 +2333,14 @@ Test, der sich mit Marcos Entscheid bewusst ändert (20.2).
 | | E-M13: Die Kurzzeile über der Senderliste nennt die laufende und die nächste geplante Aufnahme und führt zum Aufnahmebereich; ohne Aufnahmeordner fehlt sie | A (neu mit Paket 7) |
 | | E-M14: Nach der Wahl eines Senders läuft das Live-Bild über der Liste, die Leiste des Fernsehens bleibt | A (Handy, neu mit Paket 7) |
 | | E-M15: Die Seite «Aufnahmen» des TV zeigt die Reihen «Läuft gerade», «Geplant», «Serienregeln», «Fertig» in dieser Reihenfolge, ohne Reiter; die Filter stehen an «Fertig»; Hoch und runter wechselt die Reihe | A (TV, neu mit Paket 7) |
-| | E-M16: Auf der Senderzeile der Fernsehseite des TV führt «Rechts» zum Stern, dann zu «Aufnehmen», dann in den Aufnahmebereich, und öffnet nicht den Programmführer | A (`LiveTvGuideScreenTest.kt` der TV-App angepasst, 20.2; neue Fälle mit Paket 7) |
+| | E-M16: Auf der Senderzeile der Fernsehseite des TV führt «Rechts» zum Stern, dann zu «Aufnehmen», dann in den Aufnahmebereich, und öffnet nicht den Programmführer; «Links» aus dem Bereich führt zur zuletzt gewählten Zeile; `Guide` und der Knopf «Programmführer» im Kopf öffnen den Programmführer | A (`LiveTvGuideScreenTest.kt` der TV-App angepasst, 20.2; neue Fälle mit Paket 7) |
 | | E-M17: «Fernsehen» öffnet auf dem TV die Liste im Rahmen der Shell mit Leiste; OK auf einem Sender öffnet das Live-Bild als eigene Seite ohne Leiste; Zurück vom Bild führt auf die Liste | A (`LiveTvScreenTest.kt` und `LiveTvListScreenTest.kt` der TV-App angepasst, 20.2; neue Fälle mit Paket 7) |
 | | E-M18: Zurück von der Fernsehseite des TV führt zu Start wie auf jeder Seite der Leiste | A (TV, neu mit Paket 7) |
 | | E-M19: Im Programmführer des TV erreicht Hoch aus der ersten Zeile den Knopf «Aufnahmen» über dem Raster; OK öffnet die Seite «Aufnahmen» | A (TV, neu mit Paket 7) |
 | | E-M20: In der Senderliste über dem Live-Bild des TV steht der Knopf «Aufnehmen» (OK, Hoch, OK); die Aufnahmetaste nimmt direkt auf; die Einblendung nimmt weiter keinen Fokus | A (TV, neu mit Paket 7; `theOverlayWearsTheFrameOfTheVideoPlayerAndTakesNoFocus` in `LiveTvScreenTest.kt` bleibt unverändert grün) |
 | | E-M21: Menütaste und langes OK öffnen an Karten und Zeilen der Aufnahmen das Seitenmenü; dieselben Aktionen stehen als Knöpfe auf der Seite der Folge; der Hinweis auf das Menü ist sichtbar und beschriftet | A (TV, neu mit Paket 7) |
+| | E-M21, Senderzeile: Menütaste und langes OK öffnen an der Senderzeile der Fernsehseite das Menü «Schauen», «Favorit», «Aufnehmen», «Programmführer»; das lange OK schaltet den Stern nicht mehr direkt | A (`LiveTvListScreenTest.kt` der TV-App angepasst, 20.2; neue Fälle mit Paket 7) |
+| | E-M22: Die TV-Seite «Aufnahmen» zeigt an «Fertig» die vier Filter und kein Suchfeld | A (TV, neu mit Paket 7) |
 | **Auftrag 8** | Kopie von produktiv: Pläne beginnen nicht; eine Regel von produktiv plant nichts; eine als «Läuft» kopierte Aufnahme wird nicht fortgesetzt | G, S |
 | | Ordner von produktiv wird nicht beschrieben; Löschen 409 `sandbox`; die Marke bleibt unverändert | G, S |
 | | Fenster auf der Kopie vorbei: eine geplante verschwindet; eine als «Läuft» kopierte endet «Abgebrochen» mit Daten (`sandbox`), ihre Datei bleibt unberührt; keine Meldung, keine Verlaufszeile | G, S |
@@ -2476,9 +2483,12 @@ Gründen verschoben (20.3). Keine Vorgabe entfällt.
 Reihenfolge der Ausführung: 2, 4a, 3a, 3b, 4b, 4c, 5a, 5b, 5c, 8 (Server-Teil); 6 und 7 auf Marcos Bauauftrag, mit
 6 auch die Oberfläche von 8 (Reiter «Aufnahmen» der Statistik); 9 zum Schluss. Voraussetzung für die Pakete 6 und 7
 ist, dass die Ergänzung zum Mockup (`docs/planning/mockups/32-aufnahmen/ergaenzung/`) vorliegt und von Marco
-freigegeben ist; das ist seit dem 20. Dezember 2026 erfüllt (14.10, E-M9 bis E-M21). Es bleibt Marcos Bauauftrag.
-4a kommt früh, weil es den Kern des Fernsehens berührt (Rang 1) und
-nichts von den Aufnahmen voraussetzt.
+freigegeben ist; das ist seit dem 20. Dezember 2026 erfüllt (14.10, E-M9 bis E-M22). Am 20. Dezember 2026 hat Marco
+den Bauauftrag für die Pakete 6 und 7 erteilt: lokal auf dem Zweig `claude/aufnahmen`, ohne Push, ohne Pull
+Request, ohne `task ci`, ohne Einspielen auf dev. Paket 9, `task ci`, Push, Pull Request, Einspielen auf dev und
+Merge bleiben ohne sein Wort verboten. Gemeinsame Bausteine der Oberflächen werden herausgelöst, wo es sinnvoll
+ist, statt kopiert (Marcos Antwort vom selben Tag); die Liste steht in den Bauaufträgen. 4a kommt früh, weil es den
+Kern des Fernsehens berührt (Rang 1) und nichts von den Aufnahmen voraussetzt.
 
 | # | Paket | Inhalt | Ergebnis | Vorgaben |
 |---|---|---|---|---|
@@ -2492,7 +2502,7 @@ nichts von den Aufnahmen voraussetzt.
 | 5b | **Wiedergabe Original** | Verteiler «Sitzungen beenden»; Sitzungsdienst, Entscheid, Stromzählung in drei Richtungen, Fortschritt, gespielte Zeit im Tageslimit, Meldepflicht; Probe über die Pipe; Playlist aus dem Index, auch für laufende Aufnahmen | Aufnahmen sind in der Form Original abspielbar | DVR-009, DVR-013 |
 | 5c | **Wiedergabe Wandlung** | Quelle «Aufnahme» im Transcoder (11.6), eigene Startfunktion, Entflechtung; gezielte ffmpeg-Tests zu den Annahmen 19.3 | Aufnahmen sind im Browser abspielbar | DVR-013 |
 | 6 | **Web-App** | Voraussetzung erfüllt: Die Ergänzung zum Mockup ist seit dem 20. Dezember 2026 von Marco freigegeben (14.10). Erster Schritt, eigener Commit mit eigener Prüfung: die Vertragsergänzungen V-1 bis V-6 im Server (13.4: `api/openapi.yaml`, `task gen`, Handler, Vertragstest, Prüfung der Verträglichkeit). Danach nach Mockup, Ergänzung und 14.10 (E-M1 bis E-M21): Navigation, Aufnahmebereich auf «Fernsehen», Aufnahmeknopf in der Senderzeile, Seiten unter `/tv/recordings` mit Reitern, Filter und Suche, Einzelheiten ohne Freigabe im Kopf (E-M10) und Serie, Dialoge samt «Serie aufnehmen» mit der laufenden Folge (E-M11), Auswahl und Kennzeichen im Programmführer mit `canEdit` (V-6), ohne Aufnahmeordner unverändert (E-M9), Knopf und Indikator im Live-Player, Wiedergabe, Korrektur, Reiter «Aufnahmen» der Verwaltung, Hinweis im Dialog «Konto löschen». Aufwand: **gross** | Volle Funktion im Browser | DVR-017, Auftrag 6 |
-| 7 | **Android-Handy und Android-TV** | Voraussetzung erfüllt: Die Ergänzung zum Mockup ist seit dem 20. Dezember 2026 von Marco freigegeben (14.10). Umbau der zwei Fernsehseiten (E-M2): «Fernsehen» ohne Live-Bild mit Senderliste und Aufnahmebereich, der zuletzt gesehene Sender in der Liste; Handy mit der Leiste «Fernsehen», «Programm», «Aufnahmen», ab 700 dp als Seitenspalte (E-M12), Kurzzeile über der Liste (E-M13), Live-Bild über der Liste (E-M14); TV in zwei Seiten, Liste mit Leiste und Live-Bild ohne (E-M17), «Rechts» in die Senderzeile (E-M16), Zurück zu Start (E-M18), Eintrag «Aufnahmen» in der Leiste mit Reihen in der Reihenfolge des Aufnahmebereichs (E-M15), Knopf «Aufnahmen» im Programmführer (E-M19), Knopf «Aufnehmen» in der Senderliste über dem Bild (E-M20), Menütaste oder langes OK an Karten und Zeilen (E-M21). Dazu dieselben Funktionen wie im Web in beiden Apps (14.8, 14.9), samt E-M9, E-M10, E-M11 und V-6, Wiedergabe über Media3, Meldungen, neue App-Fassungen; keine Statistik und keine Verwaltung (E-M7). Aufwand: **gross** | Volle Funktion in beiden Apps | DVR-017 |
+| 7 | **Android-Handy und Android-TV** | Voraussetzung erfüllt: Die Ergänzung zum Mockup ist seit dem 20. Dezember 2026 von Marco freigegeben (14.10). Umbau der zwei Fernsehseiten (E-M2): «Fernsehen» ohne Live-Bild mit Senderliste und Aufnahmebereich, der zuletzt gesehene Sender in der Liste; Handy mit der Leiste «Fernsehen», «Programm», «Aufnahmen», ab 700 dp als Seitenspalte (E-M12), Kurzzeile über der Liste (E-M13), Live-Bild über der Liste (E-M14); TV in zwei Seiten, Liste mit Leiste und Live-Bild ohne (E-M17), «Rechts» in die Senderzeile (E-M16), Zurück zu Start (E-M18), Eintrag «Aufnahmen» in der Leiste mit Reihen in der Reihenfolge des Aufnahmebereichs (E-M15), Knopf «Aufnahmen» im Programmführer (E-M19), Knopf «Aufnehmen» in der Senderliste über dem Bild (E-M20), Menütaste oder langes OK an Karten und Zeilen (E-M21), auf der Seite «Aufnahmen» Filter ohne Suche (E-M22). Dazu dieselben Funktionen wie im Web in beiden Apps (14.8, 14.9), samt E-M9, E-M10, E-M11 und V-6, Wiedergabe über Media3, Meldungen, neue App-Fassungen; keine Statistik und keine Verwaltung (E-M7). Aufwand: **gross** | Volle Funktion in beiden Apps | DVR-017 |
 | 8 | **Statistik** | Auswertung des Verlaufs, Abschnitt `recordings` in `getStats` (Server-Teil); Abschnitt in der Oberfläche als Reiter «Aufnahmen» der Statistik, nur Web (16, E-M7), wartet mit Paket 6 auf Marcos Bauauftrag | Der Betreiber sieht die Nutzung | DVR-019 |
 | 9 | **Abschluss** | Unabhängige Reviews (Architektur, Sicherheit, Code, Oberflächen), Prüfung jeder Vorgabe gegen Abschnitt 18, Dokumentation (Installation, Benutzer, HANDOVER, Verträglichkeit, Umgebungen), übrige Regeln in CLAUDE.md (22), ADR 0062 auf «angenommen», `task ci`, Abschlussbericht nach Abschnitt 13 des Auftrags | Abnahme | alle |
 
@@ -2514,12 +2524,16 @@ Tests, die sich mit Marcos Entscheiden ändern (bewusst angepasst, nicht übersp
 - **E-M4, Senderzeile:** In Web und Handy ändert sich keine vorhandene Prüfung (`web/e2e/tv.spec.ts`,
   `Favorites.test.tsx`, `LiveTvPage.test.tsx`, `LiveTvListScreenTest.kt` der Handy-App); neue Fälle belegen den
   zweiten Druck nach rechts und die unveränderte Tabulatorfolge (14.2).
+- **E-M21, langes OK auf der Senderzeile des TV:** Heute setzt das lange OK den Stern
+  (`okHeldSetsTheStarAndTheGroupFavoritesShowsIt` in `LiveTvListScreenTest.kt` der TV-App). Auf der Senderzeile
+  der Fernsehseite öffnet es neu das Menü «Schauen», «Favorit», «Aufnehmen», «Programmführer»; der Fall wird
+  dafür umgeschrieben.
 - **E-M16, «Rechts» auf der Senderzeile des TV:** Heute öffnet «Rechts» auf einer Zeile den Programmführer
   (`LiveTvListScreen.kt`, Tasten `DirectionRight` und `Info`); belegt in `LiveTvGuideScreenTest.kt`
   (`theListShowsNowAndNextAndRightOpensTheGuideAtTheLine`) unter
   `android/app-tv/src/test/kotlin/com/slouchcat/app/tv/livetv/`. Auf der Senderzeile der Fernsehseite geht
-  «Rechts» neu zum Stern und zu «Aufnehmen»; der Fall wird dafür umgeschrieben. Ob die Senderliste über dem
-  Live-Bild «Rechts» zum Programmführer behält (Tastenmodell aus Konzept 31, 11.5, E-M20), ist offen [A].
+  «Rechts» neu zum Stern und zu «Aufnehmen»; der Fall wird dafür umgeschrieben. Die Senderliste über dem
+  Live-Bild behält «Rechts» zum Programmführer (Tastenmodell aus Konzept 31, 11.5, E-M20) [A].
 - **E-M17, geteilte Fernsehseite des TV:** Die Fälle, in denen «Fernsehen» heute als eine Seite ohne Leiste
   sofort spielt und Zurück die Leiste wieder zeigt, in `LiveTvScreenTest.kt` (etwa
   `theEntrySitsBeforeTheRadioAndPlaysTheFirstChannel`, `aProfileWithoutTheRightGetsItsMessageWithoutRetry`,
@@ -2544,9 +2558,9 @@ Tests, die sich mit Marcos Entscheiden ändern (bewusst angepasst, nicht übersp
 6. **Regel 13 in CLAUDE.md schon in Paket 2:** Die neue Klasse im Wächter des Testbetriebs und die Regel gehören
    in denselben Commit.
 
-Die Pakete 2 bis 5c und 8 (Server-Teil) hängen nicht vom Mockup ab. Die Pakete 6 und 7 warten weder auf das
-Mockup noch auf die Ergänzung (beide liegen vor, die Ergänzung ist seit dem 20. Dezember 2026 freigegeben),
-sondern nur noch auf Marcos Bauauftrag (20.2).
+Die Pakete 2 bis 5c und 8 (Server-Teil) hängen nicht vom Mockup ab. Für die Pakete 6 und 7 liegen Mockup,
+freigegebene Ergänzung und Marcos Bauauftrag vom 20. Dezember 2026 vor (20.2); offen bleiben Paket 9,
+`task ci`, Push, Pull Request, Einspielen auf dev und Merge.
 
 Fassungen: Server und Vertrag 1.60.0. Die Handy-App und die TV-App bekommen mit Paket 7 je eine neue Fassung;
 Nummern legt der Bau fest.
@@ -2558,7 +2572,8 @@ Nummern legt der Bau fest.
 Nichts. O-1 (das Mockup) ist erledigt: Es liegt seit dem 20. Dezember 2026 vor, und Marco hat die Fragen dazu
 entschieden (21.4). Erledigt ist auch die Freigabe der Ergänzung zum Mockup samt ihren Weichen (E-M9 bis E-M21,
 21.4). Die Vorschläge zur Bedienung, die er nicht einzeln entschieden hat, stehen gesammelt in 21.5; er hat sie
-mit der Freigabe der Ergänzung angenommen. Offen ist nur der Bauauftrag für die Pakete 6 und 7.
+mit der Freigabe der Ergänzung angenommen. Den Bauauftrag für die Pakete 6 und 7 hat er am 20. Dezember 2026
+erteilt (20.2). Offen bleibt sein Wort für Paket 9, `task ci`, Push, Pull Request, Einspielen auf dev und Merge.
 
 ### 21.2 Auf Marcos Wort nach Empfehlung entschieden
 
@@ -2638,8 +2653,9 @@ Seite «Aufnahmen» in Reihen in der Reihenfolge des Aufnahmebereichs, «Rechts�
 für Liste und Live-Bild, Zurück zu Start, ein Knopf «Aufnahmen» im Programmführer, ein Knopf «Aufnehmen» in der
 Senderliste über dem Bild, Aktionen über Menütaste oder langes OK samt der Seite der Folge. Dazu hat er die
 Vertragsergänzung V-6 bestätigt (13.4) und die Vorschläge aus 21.5 angenommen, soweit E-M10 (Freigabe) und E-M15
-(Reihenfolge) nichts anderes sagen. Damit ist die Voraussetzung für die Pakete 6 und 7 erfüllt; gebaut wird erst
-auf seinen Bauauftrag (20.2).
+(Reihenfolge) nichts anderes sagen. Am Abend hat er E-M22 entschieden (keine Suche auf der TV-Seite
+«Aufnahmen»), das Herauslösen gemeinsamer Bausteine statt Kopien gewählt und den Bauauftrag für die Pakete 6
+und 7 erteilt, lokal auf dem Zweig, ohne Push, Pull Request, `task ci` und dev (20.2).
 
 ### 21.5 Vorschläge zur Bedienung, von Marco nicht einzeln entschieden
 
