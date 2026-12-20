@@ -254,7 +254,7 @@ func TestRecordingEnv(t *testing.T) {
 // ErrBusy, and the other way round; once one stops the other starts.
 func TestRecordingSharesTheBudget(t *testing.T) {
 	m, err := NewManager(ManagerOptions{
-		Runner: Runner{FFmpegPath: fakeBinary(t, segmentScript(30, "0.1"))}, WorkDir: filepath.Join(t.TempDir(), "transcode"),
+		Runner: Runner{FFmpegPath: fakeBinary(t, segmentScript(1, "30"))}, WorkDir: filepath.Join(t.TempDir(), "transcode"),
 		Backend: BackendSoftware, Budget: 3,
 	})
 	if err != nil {
@@ -501,4 +501,61 @@ func TestRecordingFeedHangDoesNotBlockStop(t *testing.T) {
 	default:
 		t.Error("the reader of a stopped start is still open")
 	}
+}
+
+// TestRecordingRunNeverPublishesBeyondItsStop (S-2): a run whose list names the segment at its
+// stop (the first of the next section here) publishes neither that segment nor the next
+// section's init segment from it: the file is dropped and the run ends.
+func TestRecordingRunNeverPublishesBeyondItsStop(t *testing.T) {
+	r := fakeFFmpeg(t, `cat >/dev/null
+printf '\0\0\0\010ftyp\0\0\0\010moov\0\0\0\010moof\0\0\0\011mdatX' > seg00000.m4s
+echo seg00000.m4s >> list.txt
+printf '\0\0\0\010moof\0\0\0\011mdatX' > seg00001.m4s
+echo seg00001.m4s >> list.txt
+exec sleep 60
+`)
+	m, err := NewManager(ManagerOptions{Runner: r, WorkDir: filepath.Join(t.TempDir(), "transcode")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer m.Close()
+	pr, segs, data := fakeRecording()
+	n := int64(len(data))
+	data = append(slices.Clone(data), data...)
+	segs = append(segs, RecordingSegment{Offset: n, End: 2 * n, At: segs[0].Duration, Duration: 4 * time.Second, Seam: true})
+	p, err := NewRecordingPlan(pr, remuxTarget, segs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var open atomic.Int64
+	s, err := m.StartRecording(context.Background(), "rec1", pr, p, countingFeed(data, &open), true, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := reader(t)
+	read(s.OpenSegment(context.Background(), 0))
+	deadline := time.Now().Add(killGrace + 3*time.Second)
+	for {
+		s.mu.Lock()
+		live := len(s.live)
+		s.mu.Unlock()
+		if live == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the run that ran past its stop still runs")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	s.mu.Lock()
+	done1, init1 := s.done[1], s.inits[1]
+	s.mu.Unlock()
+	if done1 || init1 {
+		t.Errorf("segment 1 published %v, init of section 1 %v: want neither", done1, init1)
+	}
+	if _, err := os.Stat(s.segmentPath(1)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("segment 1 in the session: %v", err)
+	}
+	m.Stop("rec1")
+	waitOpen(t, &open)
 }

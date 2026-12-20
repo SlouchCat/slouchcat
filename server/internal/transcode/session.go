@@ -499,6 +499,17 @@ func (s *Session) collect(r *run, final bool) {
 			break
 		}
 		k := idx[r.seen]
+		if s.rec != nil && k >= r.stop {
+			// A recording's stream time ran past the run's last boundary (a jump without a seam):
+			// the segment would be the first of the next run, perhaps of the next section with its
+			// init segment. It is dropped and the run ends; a request starts the next run there.
+			r.seen++
+			_ = os.Remove(filepath.Join(r.dir, fmt.Sprintf(segmentPattern, k)))
+			s.log.Warn("ffmpeg ran past its last segment", "session", s.id, "segment", k, "stop", r.stop)
+			s.killLocked(r, false)
+			s.mu.Unlock()
+			break
+		}
 		if k < 0 || k >= len(s.done) {
 			r.seen++
 			s.mu.Unlock()
@@ -572,7 +583,7 @@ func (s *Session) collectSplit(r *run, final bool) {
 		k := ev.segment
 		s.mu.Lock()
 		needInit := ev.init != nil && !s.inits[0]
-		write := k >= 0 && k < len(s.done) && !s.done[k]
+		write := k >= 0 && k < min(len(s.done), r.stop) && !s.done[k]
 		s.mu.Unlock()
 		if err == nil && needInit {
 			err = writeFileAtomic(filepath.Join(s.dir, initName), ev.init)
@@ -594,7 +605,7 @@ func (s *Session) collectSplit(r *run, final bool) {
 		if needInit {
 			s.inits[0] = true
 		}
-		if k >= 0 && k < len(s.done) {
+		if k >= 0 && k < min(len(s.done), r.stop) {
 			s.done[k] = true
 			r.next = k + 1
 			delete(s.failures, r.start)
