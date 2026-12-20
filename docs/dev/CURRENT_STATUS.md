@@ -2132,6 +2132,20 @@ Zwei bestehende Tests wurden angepasst, weil sie die neuen Werte vollständig ve
 Regeln im Wächter (10 auf 11) und der erwartete Bestand in `TestStatsEveryValue` (`Running: 1`). Abweichend vom
 Auftrag antworten `q` und `media` an falscher Stelle mit 422 `validation_failed` (wie `series`), nicht mit 400.
 
+**Korrekturrunde** (20. Dezember 2026, nach der Prüfung von `61911b012` durch zwei Prüfer, Code und Sicherheit,
+ohne kritischen Befund):
+
+| Commit | Inhalt |
+|---|---|
+| `91146d1ab` | W-1: `media` ordnet eine Gruppe nach den Metadaten, die ihr Eintrag zeigt (eigener Treffer der Kopf-Folge, sonst jüngste sichtbare Folge mit Treffer; Regel `borrowsGroupMeta` an einer Stelle). N-1/H-1: `searched` einmal je Zeile, die Suchabfrage liest nur Kennung, Titel und Art, die Zeilen der Seite kommen über die neue `ListVisibleLibraryRecordingsByID` (Wächter jetzt 12 Abfragen mit Regeln). H-3: Helfer `canEditRule`. H-4: `ListRecordings` entfernt, zwei Tests auf `FindRecordings`. Tests für die Lücken (Folgenzahl unter Suche, Heimnetz einzeln, Altersgrenze des Kontos, Seitenlauf über Verborgenes, Blättern mit `media` über Gruppen, Cursor der ungefilterten Liste mit Filter) |
+| `465382f01` | N-2/H-6: Zugriffslog ersetzt `q` nur für `GET /live/recordings` durch `[redacted]`. Texte von `media` (W-1) und `cursor` (H-2) im Vertrag; erzeugter Code nur in Beschreibungen |
+
+Belege: `go test ./internal/recording/... ./internal/model/... -count=1` `ok recording 91.192s`;
+`go test ./internal/api/ -count=1` `ok api 53.420s` (mit `TestRequestLogHidesTheSearchOfTheRecordings`);
+`go tool golangci-lint run` für `recording`, `api`, `store/recordingq` `0 issues.`; `itemsaccess` Ausgang 0;
+`task web:check:fast` Ausgang 0. H-7 (Akzente: «Munchen» findet «München» nicht) bleibt wie der übrige
+Textvergleich; für Marco notiert.
+
 #### Bau: Paket 6, Schritt B1 (Web: Grundlagen)
 
 Gebaut am 20. Dezember 2026 auf `claude/aufnahmen`, nur lokal (kein Push, kein Pull Request, kein `task ci`,

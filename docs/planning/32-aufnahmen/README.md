@@ -1509,7 +1509,7 @@ festgelegt:
 |---|---|---|---|
 | V-1 | Profil, das angelegt hat | Feld `createdByProfile` (Name des Profils, höchstens 60 Zeichen) an `LiveRecording` und `LiveRecordingRule`; fehlt, wenn das Profil nicht mehr besteht. Nur der Name eines Profils desselben Kontos, keine Kennung; nie in Operationen der Verwaltung. Nicht `createdBy`: das heisst im Vertrag schon «E-Mail des Kontos» | «Erstellt von …» im Mockup; 9.2 («nennt das Profil, das sie angelegt hat») |
 | V-2 | Serie einer Regel | Feld `seriesKey` an `LiveRecordingRule`, derselbe Schlüssel wie `LiveRecording.seriesKey` (32 Hex-Zeichen, je Konto signiert) | Bild der Regel und Weg von der Regel zu ihren Folgen (`listLiveRecordings` mit `series`) |
-| V-3 | Filter nach Art | Parameter `media` an `listLiveRecordings` (Schema `LiveRecordingListMedia`), Werte `movie`, `show`, `programme` (`programme` = ohne Treffer, auch nach «Zuordnung entfernt»). Eine Gruppe zählt nach ihrer Kopf-Folge, der jüngsten Folge, die das Profil sieht (K32-T-55); `total` zählt nach dem Filter | Filter «Filme», «Serien», «Sendungen» (E-M3) |
+| V-3 | Filter nach Art | Parameter `media` an `listLiveRecordings` (Schema `LiveRecordingListMedia`), Werte `movie`, `show`, `programme` (`programme` = ohne Treffer, auch nach «Zuordnung entfernt»). Eine Gruppe zählt nach den Metadaten, die ihr Eintrag zeigt (`metadata.media`): nach dem Treffer der Kopf-Folge, der jüngsten Folge, die das Profil sieht (K32-T-55), und hat sie keinen, nach der jüngsten sichtbaren Folge der Gruppe mit Treffer; nach «Zuordnung entfernt» zählt der Eintrag als `programme`, eine verborgene Folge zählt nie. Antwort und Filter widersprechen sich so nie (Korrekturrunde, W-1); `total` zählt nach dem Filter | Filter «Filme», «Serien», «Sendungen» (E-M3) |
 | V-4 | Suche | Parameter `q` an `listLiveRecordings`, 2 bis 100 Zeichen nach dem Kürzen der Leerzeichen wie die übrigen `q` des Vertrags. Jedes Wort (ohne Gross- und Kleinschreibung, Zeichenformen vereinheitlicht) muss im Titel oder Folgentitel der Programmdaten oder, mit Treffer, in einem Titel des Treffers in irgendeiner Sprache, im Originaltitel oder im Titel der Folge stehen. `%` und `_` sind gewöhnliche Zeichen. Eine Gruppe ist ein Treffer, wenn eine ihrer sichtbaren Folgen trifft. Mit `q` und `media` zusammen gelten beide | Suchfeld «Aufnahmen suchen» (E-M3); ohne Parameter durchsuchte der Client nur geladene Seiten |
 | V-5 | Laufende Aufnahmen im Bestand | Feld `running` (Zahl) an `StatsRecordingsStock`: die laufenden Aufnahmen im eingestellten Speicher, nach denselben Regeln wie der übrige Bestand (16.3) | Kachel «Laufende Aufnahmen» der Statistik (16) |
 | V-6 | Recht an den Kennzeichen | Feld `canEdit` an `LiveRecordingMark` und `LiveRecordingRuleMark`, nach derselben Regel wie `LiveRecording.canEdit` und `LiveRecordingRule.canEdit` (9.2): wahr für das anlegende Profil und das Hauptprofil | Die Auswahl im Programmführer (E-M1, 14.3) zeigt «Aufnahme absagen» und «Aufnahme beenden» nur dem, der es darf, ohne die Aufnahme vorher zu laden; von Marco am 20. Dezember 2026 bestätigt |
@@ -1518,14 +1518,20 @@ festgelegt:
 **Regeln für `q` und `media`.** Beide gelten nur mit `view=library` und nicht zusammen mit `series`; sonst
 antwortet der Server 422 `validation_failed` mit dem Feld `q` bzw. `media` und dem Code `not_allowed`, wie bei
 `series` mit falscher Ansicht. `q` zu kurz oder zu lang gibt `too_short` bzw. `too_long`, ein unbekannter Wert von
-`media` `invalid_value`. Ohne Fernsehrecht ist die Antwort zuerst 404 (9.6).
+`media` `invalid_value`. Ohne Fernsehrecht ist die Antwort zuerst 404 (9.6). Der Cursor trägt nur die Stelle in
+der Ansicht, nicht `q` oder `media`; er gilt mit denselben Filtern wie die Seite, die ihn lieferte. Ein Cursor aus
+der Liste ohne Filter führt mit Filter ab derselben Stelle weiter, ohne Doppelte und ohne Verborgenes. Das
+Zugriffslog des Servers ersetzt den Wert von `q` für `GET /live/recordings` durch `[redacted]`, weil der Suchtext
+verrät, was ein Konto aufgenommen hat; die übrigen Parameter und die anderen Suchen des Vertrags stehen dort wie
+bisher.
 
 **Sichtbarkeit.** Suche und Filter laufen **innerhalb** der Menge, die die Liste ohne sie zeigt: Die Abfrage
 `ListVisibleLibraryRecordings` liest nur Aufnahmen des eigenen Kontos (9.2), nach der Altersregel (9.3) und
-ausser Haus ohne Sender von Quellen «Nur im Heimnetz» (9.5); nur diese werden im Dienst gruppiert, verglichen und
-gezählt. Eine verborgene Aufnahme erreicht den Vergleich nie, also hängen weder Treffer noch `total` noch die
+ausser Haus ohne Sender von Quellen «Nur im Heimnetz» (9.5), und davon nur Kennung, Titel und Art des Treffers
+(keine Beschreibung, keine Übersichtstexte); nur diese werden im Dienst gruppiert, verglichen und gezählt. Die
+Zeilen einer Seite liest danach `ListVisibleLibraryRecordingsByID` unter denselben Regeln. Eine verborgene Aufnahme erreicht den Vergleich nie, also hängen weder Treffer noch `total` noch die
 Antwortzeit von ihr ab. Kein Text der Anfrage geht in SQL. Der Wächter `TestRecordingQueriesCarryTheRules` führt
-die neue Abfrage unter den Abfragen mit Regeln.
+beide neuen Abfragen unter den Abfragen mit Regeln.
 
 Nicht vorgesehen: Bilder an den Treffern der Korrektur (`LiveRecordingMatchHit` bleibt ohne Bild, 14.6), ein Bild
 aus dem Video (E-M8), das Löschen einer ganzen Serie (E-M6), eine Suche ausserhalb von `view=library` und
