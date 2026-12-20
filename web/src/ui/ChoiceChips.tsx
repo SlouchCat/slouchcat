@@ -27,7 +27,13 @@ function ChipButton({ option, selected, onSelect, focusKey, variant }: ChipButto
       type="button"
       className={variant === 'tabs' ? styles.tab : styles.chip}
       aria-pressed={selected}
-      onFocus={onFocus}
+      onFocus={(event) => {
+        onFocus();
+        // Tabs scroll in one row: the focused one comes into view (as in `Tabs`).
+        if (variant === 'tabs') {
+          event.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+        }
+      }}
       onClick={() => onSelect(option.value)}
     >
       {option.label}
@@ -53,7 +59,8 @@ interface ChoiceChipsProps {
  * One-of-many choice for the browsing pages (seasons, versions) without react-aria (P-10): toggle
  * buttons (`aria-pressed`) in a row. Arrow keys move between them (spatial navigation), Enter picks.
  * With `variant="tabs"` they look like the tabs of `Tabs` and stand for the parts of a page (the
- * four parts of «Aufnahmen», concept 32, 14.4); a screen reader still hears a choice of buttons.
+ * four parts of «Aufnahmen», concept 32, 14.4) and scroll in one row as those do; a screen reader
+ * still hears a choice of buttons.
  */
 export function ChoiceChips({
   label,
@@ -64,7 +71,11 @@ export function ChoiceChips({
   variant = 'chips',
 }: ChoiceChipsProps) {
   return (
-    <div role="group" aria-label={label}>
+    <div
+      role="group"
+      aria-label={label}
+      className={variant === 'tabs' ? styles.scroller : undefined}
+    >
       <SpatialGroup focusKey={focusKey} className={variant === 'tabs' ? styles.tabs : styles.group}>
         {options.map((option) => (
           <ChipButton

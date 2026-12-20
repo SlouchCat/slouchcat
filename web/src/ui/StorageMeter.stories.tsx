@@ -75,3 +75,15 @@ export const Reached: Story = {
     caption: 'Frei: 0 GB',
   },
 };
+
+/** One part whose figure stands beside the bar already: without the legend. */
+export const WithoutLegend: Story = {
+  args: {
+    label: 'Speicher des Kontos',
+    valueText: '12 GB von 50 GB belegt',
+    total: 50 * GB,
+    parts: [{ key: 'used', value: 12 * GB, label: 'Belegt: 12 GB', tone: 'accent' }],
+    caption: '38 GB frei · Alle Profile',
+    legend: false,
+  },
+};

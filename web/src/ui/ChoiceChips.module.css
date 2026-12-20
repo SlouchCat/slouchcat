@@ -39,11 +39,20 @@
 }
 
 /* The look of tabs (`Tabs.module.css`): a row over a line, the chosen part raised and ringed in
-   the accent, its number in a badge. */
+   the accent, its number in a badge; one row that scrolls on a phone, as `Tabs` (its `.scroller`
+   and `.list`). */
+.scroller {
+  overflow-x: auto;
+
+  /* Room for the focus ring, which the scroll container would clip. */
+  padding: var(--sc-space-1);
+  scrollbar-width: none;
+}
+
 .tabs {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--sc-space-1);
+  width: max-content;
   padding-bottom: var(--sc-space-2);
   border-bottom: 1px solid var(--sc-color-border-subtle);
 }
