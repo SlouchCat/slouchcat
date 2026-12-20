@@ -50,7 +50,9 @@ Unter anderem die Zustände «Wartend», «Abgebrochen» und «Fehlgeschlagen»,
 voll» und «Ordner nicht verfügbar», die Sofortaufnahme ohne Programmdaten, den Aufnahmeindikator im Live-Player,
 die Zustände, Prüfungen und Warnungen des Aufnahmeordners, die «Aktuelle Lage» der Verwaltung, Laden und Fehler,
 Blätter auf dem Handy, Seitenmenüs und Fokusführung auf dem TV. Konzept 32 Abschnitt 14.10 sagt, wie das
-abgeleitet wird; die Ergänzung zum Mockup unter `ergaenzung/` zeigt es.
+abgeleitet wird. Gezeichnet wird es in der Ergänzung zum Mockup unter `ergaenzung/` in diesem Ordner; sie
+entsteht vor Paket 6, und dass sie vorliegt und von Marco freigegeben ist, ist Voraussetzung für dessen Bau
+(Konzept 32 Abschnitt 20.2).
 
 ## Bildschirmfotos
 
