@@ -1174,7 +1174,11 @@ test('«Meine Medien» and «Neu in …»: tiles by arrow keys and Tab, Enter op
     await page.goBack();
     await expect(mine).toBeVisible();
     await resetFocus(page);
-    await expectNoFocusTrap(page, 160);
+    // Ten rows stand here, two more than on the default start page, and a card is four Tab stops
+    // (title, pen, seen, mark). How many cards the rows hold depends on what the other tests of
+    // the shard left behind: 193 to 213 presses from the top were measured, more than the 160
+    // this call had. A trap never ends, so the wider budget takes nothing from the check.
+    await expectNoFocusTrap(page, 400);
   } finally {
     await setHomeRows(owner, DEFAULT_HOME_ROWS);
     await setMyMedia(owner, media);
