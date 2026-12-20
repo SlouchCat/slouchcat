@@ -59,7 +59,8 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
    einen Pfad; die Grenze für den Adressraum gilt nur, wenn das Bild kopiert wird (Entscheid vom
    15. Dezember 2026). Ein gescheiterter Start geht nur als Fehlerklasse ins Log, nie mit seinem Text (er
    kann den Pfad der Aufnahme tragen). Der Mitschnitt selbst startet kein ffmpeg
-   (`TestRecordingStartsNoTranscoder`, `TestRecordingWritePathImportsNoTranscoder`).
+   (`TestRecordingStartsNoTranscoder`, `TestRecordingWritePathImportsNoTranscoder`); nur der Empfang einer
+   HLS-Quelle in fMP4 packt wie für Zuschauer vor dem Ring um (`StartLiveRepack`, Konzept 32, Abschnitt 6.3).
 4. **Dateizugriff mit Benutzerdaten nur über `paths`.** Relativ zu registrierten Wurzeln, `..` wird
    verworfen, Symlinks nur innerhalb der Wurzeln.
 5. **Migrationen nur vorwärts, nach Vorlage** (`server/migrations/TEMPLATE.sql.txt`):
