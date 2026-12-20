@@ -21,6 +21,7 @@ import { useActiveSession } from '@/app/session';
 import { formatDate } from '@/lib/format';
 import { usePagedList, type PlaceRange } from '@/lib/pagedList';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
+import { useSearchText } from '@/lib/useSearchText';
 import { useWideScreen } from '@/lib/useWideScreen';
 import {
   ActiveFilters,
@@ -151,23 +152,16 @@ export function RadioPage() {
   const go = (next: RadioSearch, replace = false) => void navigate({ search: next, replace });
 
   // The text field follows the URL when it changes from elsewhere (Back, a reset).
-  const [text, setText] = useState(search.q ?? '');
-  const [seenQ, setSeenQ] = useState(search.q);
-  if (search.q !== seenQ) {
-    setSeenQ(search.q);
-    if ((search.q ?? '') !== text.trim()) setText(search.q ?? '');
-  }
-  useEffect(() => {
-    const typed = text.trim();
-    if (typed === (search.q ?? '')) return;
-    const timer = window.setTimeout(() => {
+  const [text, setText] = useSearchText(
+    search.q,
+    (q) => {
       const next = { ...search };
-      if (typed) next.q = typed;
+      if (q) next.q = q;
       else delete next.q;
       void navigate({ search: next, replace: true });
-    }, DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [navigate, search, text]);
+    },
+    { delay: DEBOUNCE_MS },
+  );
 
   // Opened without a filter: the profile's last filter comes back (F-12).
   const opened = useRef(search);
