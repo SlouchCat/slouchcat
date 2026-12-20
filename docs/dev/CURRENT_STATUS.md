@@ -93,7 +93,7 @@ Auf dem Zweig `claude/aufnahmen`, lokal, **nicht gepusht, nicht in `main`**, nic
 **Nicht gebaut** (spätere Pakete oder bewusst offen): die tägliche Prüfung des Ordners (es gibt noch keinen
 Job), Belegung, Zahl der Aufnahmen und Regeln in der Kontoliste (3b), unbekannte Dateien (4c), eine Seite in
 der Verwaltung (6). Die Funktion für den Kontoschlüssel hat noch keinen Aufrufer im Server. Regel 13 in
-`CLAUDE.md` ist nicht nachgezogen (Wortlaut im Bericht an den Koordinator).
+`CLAUDE.md` hat der Koordinator danach nachgezogen (`29143103c`).
 
 **Prüfung und Korrekturen.** Zwei unabhängige Prüfungen (Code, Sicherheit) haben Paket 2 gelesen: freigeben
 nach Korrekturen, ein hoher Befund. Behoben auf demselben Zweig:
@@ -1371,7 +1371,8 @@ Verteilers), `f7acdadb4` (Rest). Zu jedem Punkt ein Test; jede Gegenprobe (Korre
   den Haken `OnProfileEnd` jetzt an `SessionEnds.ProfileEnded` (Radio wie bisher, Aufnahmen beim Tageslimit).
   Gerät abmelden und Konto löschen beenden absichtlich zweimal: `auth` beendet vor und nach seiner Transaktion
   (`auth/devices.go`, Review m-2; `auth/accounts.go`). Der Test erwartet genau diese zwei gleichen Aufrufe.
-- **H-1** Der tägliche Unterhalt löscht gespielte Zeit älter als 90 Tage. Test
+- **H-1** Der tägliche Unterhalt löscht gespielte Zeit älter als 400 Tage (zuerst 90 Tage gebaut, in den
+  Resten als R-7 nach Konzept 12 und 16.4 auf 400 berichtigt, `d2462a3cb`). Test
   `TestMaintainDeletesOldRecordingWatchTime`.
 - **H-3** Ein sichtbares Segment, dessen Datei hier nicht lesbar ist, gibt 409 `recording_not_playable`;
   jenseits des Index bleibt 404. Test `TestPlaybackSegmentOfAnUnreadableFile`.
@@ -1508,8 +1509,9 @@ Paket 5c spielt Aufnahmen in der Form Wandlung über den vorhandenen Transcoder 
 - **Entscheid** (`playback.DecideRecording`, `RecordingTarget`): mit den echten Fähigkeiten des Hosts. Ein
   Gerät ohne HLS (`hls: none`) gilt als Gerät ohne MPEG-TS und bekommt die Wandlung (H-10). Eine unbekannte
   Bitrate bei einem Bitratenlimit gilt als nicht erfüllt: Transcode im Limit statt `ErrConversionPending`. Ein
-  Bild mit Zeilensprung wird in der Wandlung nie kopiert, sondern entflochten (`bwdif`) und kodiert; in der Form
-  Original bleibt es. Die Probe einer Aufnahme kennt neu `pid` und `fieldOrder`.
+  Bild mit Zeilensprung wird in der Wandlung für ein Gerät ohne MPEG-TS (den Browser) entflochten (`bwdif`) und
+  kodiert; ein Gerät mit MPEG-TS behält die Kopie des Bilds (zuerst «für jedes Gerät» gebaut, in der
+  Korrekturrunde nach E-1 und Konzept 11.2 berichtigt, `fa43621fb`); in der Form Original bleibt es. Die Probe einer Aufnahme kennt neu `pid` und `fieldOrder`.
 - **Sitzungsdienst** (`server/internal/recording/playback.go`): Die Wandlung startet nach der Zulassung am
   Stromlimit, unter derselben Startsperre, an der Stelle des Fortschritts, mit eigener zufälliger Kennung
   (nicht der Sitzungskennung). Am Budget abgelehnt: 503 `transcode_busy`, die Wiedergabe ist wieder weg. Die
@@ -1771,6 +1773,9 @@ des Zubringers (`countingFeed`, `testRecording.feed`, `hangingReader`, drei Funk
   verschiedenen Stellen der Datei vor dem ersten Segment (kein Messauftrag; Abnahme auf dev).
 - Ein direkter Sprung auf ein Segment, dessen Einstiegspunkt keine lesbare Bildzeit hat, scheitert weiter (kein
   Anker; nach `maxFailures` 409). Nur ein Lauf, der davor beginnt, kommt darüber hinweg.
+- Zwei Läufe können dieselbe Grenze ohne lesbare Bildzeit um bis zu ein GOP verschieden schneiden: Die
+  Ersatzzeit hängt an der letzten gelesenen Grenze des jeweiligen Laufs und wird nicht gemerkt (Nachprüfung
+  der Reste, Hinweis H-a).
 - Die Anfrage, die einen Lauf selbst vorbereitet, folgt beim Lesen nicht ihrem eigenen Kontext, nur dem Ende
   der Sitzung und dem des Dienstes: Hängt der Speicher, hängt diese eine Anfrage bis dahin.
 - Eine Tonspur mit Audiodeskription trägt in DVB dieselbe Sprache wie der Hauptton; die Probe hält weder Titel

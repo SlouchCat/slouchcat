@@ -1329,9 +1329,31 @@ vorhandenen Tests des Transcoders sind dafür der Pflichtnachweis [E]:
    unter ihrer Sperre und kennt je Abschnitt einen Kopf. Die Lebenszeit des Zubringers hängt am Lauf: Endet oder
    stirbt ein Lauf, endet sein Zubringer.
 2. **Argumente** (`pipeline.go`). Aufnahmen bekommen eine eigene Argumentliste (`recordingArgs`) statt Zweigen
-   in der vorhandenen: Eingang über die Pipe mit festem Format, ohne Zeitsuche im Eingang und ohne `-copyts`,
-   Ausgabezeit aus dem Index, Wahl der Spuren über die PID, Entflechtung bei Zeilensprung (die Probe bekommt die
-   Felder dafür).
+   in der vorhandenen: Eingang über die Pipe mit festem Format, ohne Zeitsuche im Eingang, Ausgabezeit aus dem
+   Index und der Bildzeit am Einstiegspunkt (siehe Nachtrag), Wahl der Spuren über die PID, Entflechtung bei
+   Zeilensprung (die Probe bekommt die Felder dafür).
+
+   **Nachtrag aus dem Bau (Paket 5c, 20. Dezember 2026; Entscheid des Koordinators, von Marco zu bestätigen).**
+   Vorgesehen war «ohne `-copyts`, Ausgabezeit aus dem Index». Der gezielte Test zu 19.3 Zeile 1 und 2 hat das
+   widerlegt: Ohne `-copyts` zieht ffmpeg den frühesten Zeitstempel der Eingabe ab, und der hängt vom Tonvorlauf
+   am Einstiegspunkt ab; dasselbe Bild bekam in zwei Läufen 14,021 s und 14,245 s. Gebaut ist darum:
+   - Ein Lauf behält die Zeitstempel des Stroms (`-copyts`) und verschiebt sie mit `-output_ts_offset` so, dass
+     das Bild am Einstiegspunkt auf seine Zeit im Index plus 10 s fällt (**Anker**). Die Bildzeit liest der
+     Server vor dem Start aus den ersten Bytes ab dem Einstiegspunkt (begrenzt, geprüfter Leser). Alle Läufe
+     eines Abschnitts nutzen den Anker seines ersten Einstiegspunkts, solange der eigene höchstens 2 s davon
+     abweicht.
+   - Die **Grenzen** der Segmente bleiben die Einstiegspunkte des Index (11.2). Die **Schnittzeit** jeder
+     Grenze kommt aber aus der Bildzeit an diesem Einstiegspunkt, nicht aus dem Abstand der Indexzeiten: Der
+     Index misst die Programmuhr beim Eintreffen, und Bildzeit und Programmuhr schwanken gegeneinander um
+     einige 100 ms. So trifft jeder Schnitt in jedem Lauf dasselbe Bild. Die Playlist bleibt aus dem Index;
+     die Dauer eines Segments weicht um diese Schwankung von ihr ab (begrenzt, läuft nicht auf).
+   - Ist an einer Grenze keine Bildzeit lesbar, gilt für diese eine Grenze die Zeit des Index. Bei anderer
+     Bild-PID, bei einer Zeit, die nicht nach der vorigen liegt, und bei mehr als 2 s Abstand zum Index endet
+     der Lauf vor der Grenze; ein neuer Lauf beginnt dort.
+   - Ein Lauf deckt höchstens 150 Segmente (die Liste der Schnittzeiten ist ein Argument und muss unter der
+     Grenze des Kerns für ein Argument bleiben); danach beginnt ein neuer Lauf.
+   - Die Aufnahme wird je Vorbereitung eines Laufs einmal geöffnet; Anker, Grenzen und die Bytes des Laufs
+     kommen über denselben Leser.
 3. **Playlist** (`playlist.go`). Neben der vorhandenen Playlist für fertige Dateien eine für Aufnahmen: Typ
    `EVENT`, Diskontinuitäten, ein Kopf je Abschnitt, Ende erst, wenn die Aufnahme endet.
 
@@ -2016,8 +2038,8 @@ Messungen ausschliesst.
 
 | # | Annahme | Klärung |
 |---|---|---|
-| 1 | ffmpeg, über die Pipe ab einem Einstiegspunkt mit Tabellen davor gespeist, beginnt mit einem Schlüsselbild, ohne Tonversatz, und die Segmentzeit entspricht der Zeit des Index | F |
-| 2 | Zwei Läufe nacheinander innerhalb eines Abschnitts ergeben an der Grenze eine fehlerfreie Wiedergabe und passen zum selben Kopf | F |
+| 1 | ffmpeg, über die Pipe ab einem Einstiegspunkt mit Tabellen davor gespeist, beginnt mit einem Schlüsselbild, ohne Tonversatz, und die Segmentzeit entspricht der Zeit des Index | F: ohne `-copyts` **widerlegt** (der Tonvorlauf verschiebt die Segmentzeit), mit `-copyts` und Anker geklärt (11.6, Nachtrag): Der Lauf beginnt mit einem Schlüsselbild, die Segmentzeit folgt dem Index bis auf die Schwankung zwischen Bildzeit und Programmuhr (im Test mit festem Multiplex rund 430 ms je Segment, läuft nicht auf). **Annahme bleibt:** Diese Schwankung liegt bei echten Sendern unter 2 s |
+| 2 | Zwei Läufe nacheinander innerhalb eines Abschnitts ergeben an der Grenze eine fehlerfreie Wiedergabe und passen zum selben Kopf | F: geklärt mit Schnittzeiten aus der Bildzeit der Einstiegspunkte (11.6, Nachtrag): gleiche Bilder je Segment in zwei Läufen, auch wenn der Index bis ±800 ms neben der Bildzeit liegt; der Ton des späteren Laufs überlappt um bis zu 300 ms. Annahme wie Zeile 1 |
 | 3 | Über eine Naht spielt die Wiedergabe mit Diskontinuität und neuem Kopf weiter | F; im Browser W mit hls.js |
 | 4 | Ein Überlauf der Stromzeit (33 Bit) innerhalb eines Abschnitts stört weder die Form Original noch die Wandlung | F mit erzeugtem Strom |
 | 5 | Ton, der erst spät im Strom beginnt (AC-3), stört den Start über die Pipe nicht | F |
