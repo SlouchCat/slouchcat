@@ -2224,6 +2224,25 @@ Wahl im Dialog im Aussehen von `Choices` (Liste mit Satz) statt der Karten des M
 blendet den Bereich aus wie `unset`; Bruchstelle der zwei Spalten bei 1100 px; nach «Beenden» aus dem Bereich geht
 der Fokus auf «Alle» von «Läuft gerade».
 
+**Korrekturrunde** (20. Dezember 2026, nach Code-Review, Design-Prüfung und QA zu B1/B2):
+
+| Commit | Inhalt |
+|---|---|
+| `85916e6f9` | Code-Review W-1, W-2, H-1 bis H-9, H-12, H-13: feste Baumform auf `/tv` (die Senderliste bleibt dasselbe Element, wenn der Speicher nach den Kanälen antwortet oder der Ordner kommt oder geht; Vitest vor der Korrektur rot: `expect(element).toBeInTheDocument()`), `invalidateAfterChange` ohne `await` nach Bestellen und Beenden, Meldung in einer immer vorhandenen Live-Region, «Aufnahme absagen» bei wartenden, `aria-label` «Beenden: Titel», gescheitertes Neulesen behält den Inhalt, 422 `minutes` `not_allowed` bestellt einmal ohne Dauer, ein Doppelklick ein POST, Fehler nach «Abbrechen» als Meldung, 409 Kontingent liest den Speicher neu, Neulesen zur nächsten Fenstergrenze (mindestens 15 s) und bei Rückkehr ins Fenster, Speicherabfrage nur mit Fernsehrecht, Schritt «Zurück» im Tastaturtest |
+| `2c772e1d5` | Design A3 und H-5: `ChoiceChips variant="tabs"` scrollt in einer Zeile wie `Tabs`, Fokus ins Bild; `StorageMeter` mit `legend={false}`; Stories und Referenzen |
+| `210d45c19` | Design B-1, W-1 bis W-6, H-1 bis H-5, H-7, H-8, A4.3, A5.3, QA A6: Spalten über eine Containerabfrage des Inhalts (57rem), schmale Zeilen, Etikett beim Namen, Fehler der Speicherabfrage sichtbar (404 und `unset` wie bisher), Zeichen `chevronRight` für «Aufnahme öffnen», Ersatzmarke ohne Logo, Dauer senkrecht mit Erklärsatz, drei feste Spalten in «Zuletzt aufgenommen», Wortlaut des Kontingents, Kopf der Blöcke, Ordner nicht verfügbar als Zeile, Hilfesatz bei leer, Dialogkopf ruhiger |
+
+Belege: `task web:check:fast` Ausgang 0 (`Test Files 261 passed`, `Tests 2926 passed`), `vitest run src/features/livetv`
+grün (zuletzt `Tests 197 passed` plus die neuen Tests der Runde), `task storybook:test` `618 passed` nach
+`task web:storybook:update -- -g "ui-choicechips--tabs|ui-storagemeter--without-legend"`, `task e2e:quick` mit
+`E2E_PORT=8497` für `tv-recordings-area`, `tv`, `tv-channel`, `tv-recordings`: `15 passed`, die Tastaturprobe des
+Bereichs zusätzlich `--repeat-each 4`: `4 passed`. Ansicht bei 320, 390, 768, 1100, 1232, 1280 und 1440 px ohne
+waagrechten Überlauf; die Liste ist bei 1100 px 780 px breit (untereinander), bei 1232 und 1280 px 544 px, bei 1440 px
+584 px, der Sendungstitel ab 768 px ungekürzt (222 von 222 px). Überlauf bei 768 px mit 200 % Schrift: `/tv` 194 px
+(QA vorher) auf 114 px, `/tv/recordings` 117 px unverändert; der Rest kommt vom Knopf «Programmführer» und von
+einzelnen Wörtern, die breiter sind als die rund 115 px, die die Seitenleiste (Bestand) übrig lässt.
+Bewusst geblieben: Code-Review H-10, H-11; Design H-6 und die mit «bleibt» beurteilten Abweichungen.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
