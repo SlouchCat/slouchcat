@@ -19,7 +19,6 @@ import (
 	"github.com/slouchcat/slouchcat/server/internal/live"
 	"github.com/slouchcat/slouchcat/server/internal/live/compat"
 	"github.com/slouchcat/slouchcat/server/internal/live/livetest"
-	"github.com/slouchcat/slouchcat/server/internal/live/source"
 	"github.com/slouchcat/slouchcat/server/internal/live/ts"
 	"github.com/slouchcat/slouchcat/server/internal/model"
 	"github.com/slouchcat/slouchcat/server/internal/recording"
@@ -444,28 +443,27 @@ func TestRecordingAndAViewerOnOneSlot(t *testing.T) {
 }
 
 // TestRecordingStartsNoTranscoder (concept 32 section 18, DVR-007 «Während der Aufnahme läuft kein
-// ffmpeg»; sections 6.3 and 11): the TV service can convert (the form «Kompatibel», also with the
-// picture encoded anew) and repack («HLS-fMP4 → TS»), both through fakes that count every start, and
-// the sound of the channel is MP2, which a browser cannot play. An instant recording from the
-// beginning to the end of its window starts neither: the file is written from the tap. A viewer
-// whose device needs AAC then starts the conversion, so the counter counts.
+// ffmpeg»; sections 6.3 and 11): a recording starts no ffmpeg of its own. The TV service can convert
+// (the form «Kompatibel», also with the picture encoded anew) through a fake that counts every
+// start, and the sound of the channel is MP2, which a browser cannot play. An instant recording from
+// the beginning to the end of its window starts no conversion: the file is written from the tap. A
+// viewer whose device needs AAC then starts the conversion, so the counter counts.
+//
+// Not part of this proof: the repack «HLS-fMP4 → TS» of an HLS source in fMP4 belongs to its
+// reception (section 6.3, K31-S-11) and runs for a recording as for a viewer, once per reception.
+// The source of this environment is a pipe with MPEG-TS, which is never repacked.
 func TestRecordingStartsNoTranscoder(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		var compats, repacks atomic.Int32
-		errNoProcess := errors.New("no process in this test")
+		var compats atomic.Int32
 		convert := func(context.Context, transcode.LiveCompatInput) (compat.Process, error) {
 			compats.Add(1)
-			return nil, errNoProcess
-		}
-		repack := func(context.Context) (source.RepackProcess, error) {
-			repacks.Add(1)
-			return nil, errNoProcess
+			return nil, errors.New("no process in this test")
 		}
 		mp2 := func(s *livetest.Stream) {
 			shape(s)
 			s.PMT.Streams[1].Type = livetest.TypeMP2
 		}
-		e := newRecEnvWith(t, 1, mp2, live.WithCompat(convert), live.WithPictureConversion(true), live.WithRepack(repack))
+		e := newRecEnvWith(t, 1, mp2, live.WithCompat(convert), live.WithPictureConversion(true))
 		ch := e.p.Channels(2, 1)[0]
 		e.p.SetFormats(`["h264","mp2"]`, ch)
 		time.Sleep(live.RestartHold)
@@ -475,8 +473,8 @@ func TestRecordingStartsNoTranscoder(t *testing.T) {
 		if r := e.recording(1, id); r.State != model.RecordingCompleted || r.SizeBytes == 0 {
 			t.Fatalf("recording %+v", r)
 		}
-		if n, m := compats.Load(), repacks.Load(); n != 0 || m != 0 {
-			t.Fatalf("the recording started %d conversions and %d repacks, want none", n, m)
+		if n := compats.Load(); n != 0 {
+			t.Fatalf("the recording started %d conversions, want none", n)
 		}
 		// The fakes are wired: a viewer whose device plays only AAC needs the conversion.
 		f := e.p.WatchCodecs(ch, "h264,aac")
