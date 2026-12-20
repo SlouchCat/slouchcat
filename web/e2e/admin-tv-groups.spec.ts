@@ -862,6 +862,13 @@ test('arrange channels in two columns and hide a group by keyboard @keyboard', a
     expect((await groupChannels(owner, news)).sort()).toEqual(['E2E Drei', 'E2E Eins']);
     await expect(page.locator('#content')).not.toContainText('{{');
 
+    // react-aria ends a drop 50 ms after it (the timer of useDroppableCollection): until then it
+    // gives the focus back to the list that took the drop, also when the list lost it meanwhile.
+    // Started inside that time, resetFocus was undone and the walk began in the left list (9 of
+    // 15 runs in Chromium). A timer set after the drop's fires after it; the focus in that list
+    // is what the drop leaves behind.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await expect(left.locator(':focus')).toHaveCount(1);
     await resetFocus(page);
     await expectNoFocusTrap(page, 200);
 
