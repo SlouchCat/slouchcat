@@ -1,8 +1,9 @@
 # Konzept: Multicast-Begleiter in der Verwaltung ein- und ausschalten
 
 - **Status: Fassung 2 (20. Dezember 2026), Papier.** Fassung 1 hat ein Kritiker gegen den Code
-  gelesen: REVISE, 3 Blocker, 6 Major, 11 Minor (Abschnitt 12). Fassung 2 arbeitet alle Befunde
-  ein. Sechs Weichen hat Marco am selben Tag über Rückfragen entschieden (Abschnitt 10). Noch
+  gelesen: REVISE, 3 Blocker, 6 Major, 11 Minor. Fassung 2 arbeitet alle Befunde ein; die
+  Nachprüfung der Einarbeitung (ACCEPT WITH CHANGES, kein Blocker, 3 Major, 4 Minor) ist ebenfalls
+  eingearbeitet (Abschnitt 12). Sechs Weichen hat Marco am selben Tag über Rückfragen entschieden (Abschnitt 10). Noch
   nicht freigegeben. Gebaut wird erst auf Marcos Wort.
 - **Auslöser:** Marco am 20. Dezember 2026: «Auf dem Prod Server funktioniert der LiveStream noch
   nicht weil der Multicast Begleiter fehlt. Kann man ein kleines Konzept machen, dass dieser
@@ -68,7 +69,8 @@ Stellen ändern, und beide müssen vorher dasselbe sagen:
   keine eine: Ablehnung `compose_file_not_in_env` (gestartet mit `-f …`; ein späteres
   `docker compose up -d` von Hand würde den Begleiter wieder verlieren).
 - **Lesbar nur in der einfachen Form:** `COMPOSE_FILE=a.yaml:b.yaml`, Trenner `:`, relative Namen
-  ohne Pfad. Anführungszeichen, `export`, Variablen (`$`), absolute Pfade oder ein gesetzter
+  ohne Pfad; der Wert darf in doppelten Anführungszeichen stehen (`setValue` erhält sie).
+  `export`, Variablen (`$`), einfache Anführungszeichen, absolute Pfade oder ein gesetzter
   `COMPOSE_PATH_SEPARATOR` führen zur Ablehnung `compose_file_unsupported`.
 - **Abgleich:** Die Namen, gegen den Arbeitsordner des Projekts aufgelöst, müssen genau die Liste
   aus den Labels ergeben, in derselben Reihenfolge. Sonst Ablehnung `compose_file_mismatch`
@@ -90,11 +92,12 @@ Ein Auftrag wird mit einem Grund abgelehnt, ohne dass sich etwas ändert:
 
 | Grund | Bedeutung |
 |---|---|
-| `busy` | Ein Update, ein Selbst-Update oder ein anderer Schaltauftrag läuft; oder der letzte Schaltauftrag endete vor weniger als 60 Sekunden. |
+| `busy` | Ein Update, ein Selbst-Update oder ein anderer Schaltauftrag läuft; oder der letzte Schaltauftrag endete vor weniger als 60 Sekunden (die Pause sperrt nur Schaltaufträge, keine Installation). |
 | `already_on`, `already_off` | Der gewünschte Zustand steht schon in der Label-Liste. |
 | `no_compose_labels`, `outside_deploy_dir` | wie beim Update (ADR 0024, Punkte 5 und 6). |
 | `compose_file_not_in_env`, `compose_file_unsupported`, `compose_file_mismatch` | Abschnitt 3.1. |
-| `env_drift` | Das Image, das Compose mit der heutigen Liste und den Env-Dateien für `slouchcat` auflöst, ist nicht das des laufenden Containers (`ComposeImage` gegen `Container.ImageID`). Ein Neuerstellen würde still die Fassung wechseln, ohne die Sicherungen des Updates. |
+| `env_drift` | Das Image, das Compose mit der heutigen Liste und den Env-Dateien für `slouchcat` auflöst, ist nicht das des laufenden Containers. Ein Neuerstellen würde still die Fassung wechseln, ohne die Sicherungen des Updates. Verglichen werden Image-IDs, nicht Namen (ein lokal neu gebautes Image behält seinen Tag): Die Docker-Schnittstelle des Updaters bekommt dafür `ImageID(ref)` (`docker image inspect`, Feld `Id`), und geprüft wird `ImageID(ComposeImage(…, "slouchcat"))` gegen `Container.ImageID`. |
+| `container_name_taken` | Nur beim Einschalten: Ein Container mit dem Namen `slouchcat-multicast` besteht schon (laufend oder gestoppt, etwa aus einem eigenen Projekt). `up` würde am Namen scheitern. |
 | `deploy_files` | Die Zusatzdatei fehlt und lässt sich nicht holen oder prüfen (Abschnitt 3.3, Schritt 1). |
 
 `env_drift` fängt nur den Wechsel der Fassung. Jede andere offene Änderung an `.env` oder an den
@@ -111,7 +114,8 @@ gab es keinen Unterbruch.
      Releases und schreibt sie nur, wenn ihre SHA-256 eine ist, die das Release-Manifest für diese
      Datei nennt (`deploy` oder `deployKnown`).
    - Liegt sie dort mit einer solchen SHA-256, ersetzt er sie durch die geholte Fassung, mit
-     Sicherung wie beim Update. Grund: Solange die Datei nicht in der Label-Liste steht, pflegt
+     Sicherung wie beim Update (`compose.multicast.yaml.bak-vor-<laufende Version>`, nie über
+     eine bestehende). Grund: Solange die Datei nicht in der Label-Liste steht, pflegt
      das Update sie nicht, und sie kann veraltet sein.
    - Hat sie eigene Änderungen, bleibt sie, und die Meldung nennt es.
    - Erreicht der Updater das Manifest nicht, benutzt er eine vorhandene Datei, wie sie ist; fehlt
@@ -132,7 +136,9 @@ gab es keinen Unterbruch.
    `multicast/multicast.sock` ist ein Socket (geprüft über den Deskriptor des Ordners, ohne einem
    Link zu folgen). Die Haltezeit legt der Bau fest (einige Sekunden). Der Begleiter hat keinen
    Healthcheck und startet nach einem Absturz von selbst neu; «Container läuft» allein sagt
-   darum nichts. Scheitert die Prüfung: Container entfernen, `.env` zurück, Ende mit
+   darum nichts. Die Haltezeit trägt die Prüfung; der Socket ist nur ein zweiter Beleg, denn der
+   Ordner ist für den Server beschreibbar, und ein alter Socket kann dort liegen. Scheitert die
+   Prüfung: Begleiter entfernen (3.4, Schritt 4), `.env` zurück, Ende mit
    `companion_not_running` und der letzten Protokollzeile des Begleiters (`Logs`, geschwärzt wie
    heute). Der Server lief die ganze Zeit weiter.
 7. **Server neu erstellen.** `up -d --no-deps --no-build --pull never slouchcat` mit der neuen
@@ -152,9 +158,12 @@ Liste wirken sie nicht.
 2. Probe mit der neuen `-f`-Liste.
 3. Server mit der neuen Liste neu erstellen (`--no-deps`, derselbe kurze Unterbruch), warten, bis
    er gesund ist. Wird er es nicht: Rückweg wie in 3.3, Schritt 8; der Begleiter läuft dann noch.
-4. Begleiter gezielt stoppen und entfernen: `docker compose rm -sf multicast` mit der **alten**
-   `-f`-Liste. Der Updater übergibt seine Listen selbst als `-f`; die geänderte `.env` stört das
-   nicht. **Nie `--remove-orphans`**: Das träfe auch fremde Container des Projekts.
+4. Begleiter gezielt entfernen: `RemoveContainer("slouchcat-multicast", force)`, die Funktion,
+   die der Updater schon hat (`docker rm -f` nach Namen, ohne Compose). **Nie über
+   `docker compose stop` oder `rm -s`**: In der Liste mit der Zusatzdatei hängt `slouchcat` von
+   `multicast` ab, und Compose könnte beim Stoppen eines Dienstes auch die stoppen, die von ihm
+   abhängen (nicht im Repo belegt). **Nie `--remove-orphans`**: Das träfe auch fremde Container
+   des Projekts. So entfernt der Updater den Begleiter überall, auch auf den Rückwegen in 3.3.
 5. Zusatzdatei und Ordner bleiben liegen. Ein späteres Einschalten nimmt sie wieder.
 
 ### 3.5 Update
@@ -208,18 +217,25 @@ er beim nächsten Start nach der Phase und nach dem, was er vorfindet:
 | `preparing` | `.env` aus der Sicherung zurück, falls sie die neue Liste nennt | `failed` |
 | `starting` (nur ein) | Begleiter entfernen, `.env` zurück | `failed` |
 | `restarting`, `waiting` | Label-Liste des laufenden Servers lesen. Nennt sie die neue Liste: auf den gesunden Server warten und den Auftrag zu Ende führen (ein: Begleiter prüfen wie in 3.3, Schritt 6; aus: weiter mit `removing`). Nennt sie die alte: Rückweg | `done` oder `rolled_back` |
-| `removing` (nur aus) | `rm -sf multicast` wiederholen | `done` |
+| `removing` (nur aus) | Entfernen wiederholen (3.4, Schritt 4); ein schon fehlender Container gilt als entfernt | `done` |
 | irgendwo mit «Rückweg läuft» | den Rückweg zu Ende führen | `rolled_back` oder `failed` |
 
 ### 4.3 Gegenseitiger Ausschluss
 
-- **Im Updater:** ein Auftrag aufs Mal, über dieselbe Sperre wie Update und Selbst-Update
-  (`busy`), in beide Richtungen. Dazu 60 Sekunden Pause nach dem Ende eines Schaltauftrags.
+- **Im Updater:** ein Auftrag aufs Mal, in beide Richtungen. Heute sperrt `busy()` über die
+  laufende Phase aus `state.json`, `selfBusy` und `selfHold`. Neu zählt `busy()` auch eine
+  laufende Phase aus `multicast.json`; `Start` (Installation), `beginSelf` und `Watch`
+  (Selbst-Update) sehen den Schaltauftrag dadurch von selbst. `Resume` stellt einen
+  unterbrochenen Schaltauftrag her (4.2), bevor `Watch` ein Selbst-Update beginnen kann. Dazu 60
+  Sekunden Pause nach dem Ende eines Schaltauftrags; sie sperrt nur den nächsten Schaltauftrag,
+  keine Installation.
 - **Im Server:** Ein Schaltauftrag zählt wie eine Installation (ADR 0024, Punkt 16). Er wird mit
   409 abgelehnt, solange eine Installation (`update_running`), eine Sicherung oder
   Wiederherstellung (`backup_busy`) läuft oder ein Neustart oder eine Wiederherstellung geplant
   ist (`restart_pending`). Solange er läuft, antworten `installUpdate`, `restartServer`, die
-  Wiederherstellungen und `createBackup` mit 409 `companion_switching`.
+  Wiederherstellungen und `createBackup` mit 409 `companion_switching`. Auch der
+  Einrichtungs-Assistent behandelt die drei bestehenden Gründe eigens (`setup_wizard.go`) und
+  bekommt den neuen dazu.
 - **Höchstdauer:** Prüfungen, zwei Compose-Aufrufe und das Warten auf den Server, dazu der Rückweg
   mit einem Compose-Aufruf und demselben Warten; gebildet aus den bestehenden Fristen
   (`CheckTimeout`, `CommandTimeout`, `WaitTimeout`), ohne `PullTimeout`. Steht in `multicast.json`
@@ -242,7 +258,10 @@ Grenze lesen:
 | ADR 0024, Punkt 11; Nachtrag 28.11., Punkt 3; Kommentar in `envfile.go` («The updater writes no other») | `.env` nur an den Versionszeilen | dazu der Wert von `COMPOSE_FILE`, nur durch die zwei Schaltaufträge, nur um genau einen Namen |
 | ADR 0024, Punkte 6 und 13; Kommentar in `install.go` («an install never touches another one») | nur der Dienst `slouchcat` | dazu der Dienst `multicast`: starten, entfernen, beim Update neu erstellen (3.5) |
 | ADR 0024, Punkt 4 | ein geteilter Ordner `deploy/updater/` | `deploy/multicast/` ist ein zweiter Ordner, in den der Server schreibt; er zählt für den Updater als «ausserhalb» (keine Compose- oder Env-Datei darin), und der Updater fasst nur den Ordner selbst an |
+| ADR 0024, Punkt 8 | «Nur `POST /admin/update/install` ruft den Updater auf» | dazu die zwei Schaltaufträge und `GET /multicast`; der Server liest neben `state.json` auch `multicast.json` |
+| ADR 0024, Punkt 14 | gemeinsames Protokoll in `internal/updater`: Pfade, Phasen, Codes der Installation | dazu Datei, Pfade, Phasen und Codes des Schaltauftrags |
 | ADR 0024, Punkt 16 | Ausschluss zwischen Installation, Sicherung, Wiederherstellung, Neustart | der Schaltauftrag gehört dazu (4.3) |
+| `docs/dev/UMGEBUNGEN.md`, Bedingungen des Auffrischens | «`updater/state.json` nennt keine laufende Installation» | dazu: `updater/multicast.json` nennt keinen laufenden Schaltauftrag (11.1) |
 | Konzept 31, 20.2, Zeile «Update» | «der Updater bleibt unverändert» | das Update zieht den Begleiter nach (3.5) |
 | Konzept 31, 8.5 und 20.2, Zeile «Fehlerbilder» | «Zusatzdatei einrichten» | «Begleiter einschalten» in der Verwaltung, sonst von Hand |
 | `CLAUDE.md`, Regel 3 | der Updater ruft `docker compose` für das Update auf | dazu für den Begleiter, unter denselben Bedingungen |
@@ -258,7 +277,9 @@ Der Updater bekommt neben `/status` und `/install` drei Pfade: `GET /multicast`,
 - `configured`: steht `compose.multicast.yaml` in der Label-Liste des laufenden Servers
   (`docker inspect`, kurz zwischengespeichert);
 - `refusal`: der Grund aus 3.2, mit dem ein Auftrag **jetzt** abgelehnt würde, leer, wenn keiner.
-  So weiss die Karte vor dem Klick, ob der Knopf etwas kann;
+  Er gilt für die Richtung, die der Knopf auslösen würde (`configured` ja: aus, sonst ein);
+  `already_on` und `already_off` zählen dabei nie als Ablehnung. So weiss die Karte vor dem
+  Klick, ob der Knopf etwas kann;
 - dem letzten Auftrag aus `multicast.json`.
 
 Ein Updater vor diesem Release kennt die Pfade nicht und antwortet 404. Das Selbst-Update hebt
@@ -354,8 +375,8 @@ Worker), liest der Bau dort nach und übernimmt es; dieses Papier hat es nicht g
 
 Karte und Hinweise zeigen statt des Knopfs die Schritte von Hand, zum Kopieren, mit Verweis auf
 `docs/INSTALLATION.md`. Die Anleitung dort entfernt den Begleiter heute mit
-`docker compose up -d --remove-orphans`; sie wird auf `docker compose rm -sf multicast`
-umgestellt, passend zu 3.4.
+`docker compose up -d --remove-orphans`; sie wird umgestellt, passend zu 3.4: Zusatzdatei aus
+`COMPOSE_FILE` streichen, `docker compose up -d`, dann `docker rm -f slouchcat-multicast`.
 
 ### 7.6 Texte und Bedienung
 
@@ -453,9 +474,13 @@ Darum gehört zum Paket (Entscheid: test **und** dev bekommen den Begleiter):
 
 - `refresh.sh` legt `multicast/` am Ziel mit `PUID:PGID` und `0700` an, wenn die Liste die
   Zusatzdatei nennt.
-- `dev-deploy.sh` prüft die Zusammenstellung von dev streng (kein Updater, kein Kanal). Der Bau
-  stellt sicher, dass ein Dienst `multicast` dort durchgeht, und ergänzt `docs/dev/UMGEBUNGEN.md`
-  (heute: dev ohne Begleiter).
+- `refresh.sh` prüft vor dem Kopieren heute nur `updater/state.json` auf eine laufende Phase
+  (`check_updater_files`). Neu prüft es auch `updater/multicast.json`: Läuft auf produktiv ein
+  Schaltauftrag oder sein Rückweg, bricht es ab, statt eine `.env` mit halb geänderter Liste zu
+  kopieren.
+- `dev-deploy.sh` prüft die Zusammenstellung von dev streng, sieht dabei aber nur `slouchcat`,
+  den Updater und den Kanal an; ein Dienst `multicast` geht heute schon durch. Der Bau belegt das
+  mit einem Test und ergänzt `docs/dev/UMGEBUNGEN.md` (heute: dev ohne Begleiter).
 - Folge, die Marco kennt: Bis zu drei Empfänger im selben Heimnetz treten denselben Gruppen bei.
 
 ### 11.2 Abnahme
@@ -474,7 +499,10 @@ sich dort nicht abnehmen.
 - **Updater (Go, mit der Docker-Attrappe wie heute):**
   - jeder Ablehnungsgrund aus 3.2, auch jede Form von `COMPOSE_FILE`, die 3.1 ablehnt;
   - `.env` vor und nach dem Einfügen und Streichen Byte für Byte;
-  - die `-f`-Liste jedes Compose-Aufrufs; immer `--no-deps`; nie `--remove-orphans`;
+  - die `-f`-Liste jedes Compose-Aufrufs; immer `--no-deps`; nie `--remove-orphans`, nie
+    `compose stop` oder `rm`; der Begleiter geht nur über `RemoveContainer`;
+  - `refusal` je Richtung; `container_name_taken`; `env_drift` bei gleichem Tag und anderer
+    Image-ID;
   - Zusatzdatei: fehlt, offiziell und veraltet, eigene Änderungen, falsche Prüfsumme, Link;
   - Ordner hinter einem Link wird abgelehnt;
   - Begleiter in der Neustart-Schleife: Rückweg, und der Server wurde nie neu erstellt;
@@ -486,13 +514,15 @@ sich dort nicht abnehmen.
   - das Update zieht den Begleiter nach (3.5), und `state.json` bleibt bei einem Schaltauftrag
     unberührt.
 - **Server:** jede Zeile der Tabelle 7.1 aus den drei Eingaben; 404 des Updaters wird
-  `outdated`; Operationen nur für Administratoren; die 409-Gründe in beide Richtungen; ein
+  `outdated`; Operationen nur für Administratoren; die 409-Gründe in beide Richtungen, auch im
+  Einrichtungs-Assistenten; ein
   gescheiterter Auftrag löst kein Ereignis aus; veralteter laufender Auftrag gilt als
   gescheitert.
 - **Web:** Karte in allen Zuständen der Tabelle 7.1 samt den zwei darüberliegenden (Storybook),
   Dialoge, Frage im Quell-Dialog mit und ohne Knopf, Rückkehr nach dem Auftrag; e2e mit dem
   nachgestellten Updater der bestehenden Update-Tests (`admin-server.spec.ts`).
-- **Skripte:** `refresh.sh` legt den Ordner an (bestehende Tests der Umgebungs-Skripte).
+- **Skripte:** `refresh.sh` legt den Ordner an und bricht bei laufendem Schaltauftrag ab;
+  `dev-deploy.sh` lässt den Dienst `multicast` durch (bestehende Tests der Umgebungs-Skripte).
 - Kein Test startet einen echten Begleiter oder tritt einer Gruppe bei (Konzept 31, 20.2). Das
   Messverbot aus Konzept 31 gilt weiter.
 
@@ -550,7 +580,27 @@ gelesen, nichts gestartet). Urteil: REVISE.
 | Minor 11 | Labels des Updater-Containers behalten die alte Liste | 3.1, 9 |
 | Mehrdeutig | «einmal je Hinzufügen», Zahl der Wiedergaben | 7.3 (nichts wird gemerkt), 7.2 (keine Zahl der Wiedergaben; Zahl der Quellen aus den Freigaben) |
 
-Nicht geprüft, weder vom Kritiker noch von diesem Papier: ob Compose `COMPOSE_FILE` auch aus
+**Nachprüfung der Einarbeitung** (derselbe Kritiker, Stand `ca51272ef`): ACCEPT WITH CHANGES,
+kein Blocker. Seine neun Änderungen sind eingearbeitet:
+
+| Befund | Kern | Eingearbeitet in |
+|---|---|---|
+| N-1 | `refusal` ohne Richtung: `already_on` hätte jeden laufenden Begleiter als «lehnt ab» gezeigt | 6.1 |
+| N-2 | für `env_drift` fehlt dem Updater eine Funktion, die zu einer Image-Angabe die ID liefert | 3.2 |
+| N-3 | `docker compose rm -sf multicast` könnte den abhängigen Server mitstoppen | 3.3, 3.4 Schritt 4, 4.2, 7.5: nur `RemoveContainer` |
+| N-4 | doppelte Anführungszeichen um den Wert von `COMPOSE_FILE` zulassen | 3.1 |
+| N-5 | `refresh.sh` prüft `multicast.json` nicht | 11.1, 5 |
+| N-6 | der Socket ist nur ein zweiter Beleg | 3.3, Schritt 6 |
+| N-7 | fremder Container mit dem Namen des Begleiters | 3.2 (`container_name_taken`) |
+| Rest B-3 | `busy()`, `Resume` vor `Watch`, Einrichtungs-Assistent | 4.3 |
+| Rest M-1 | ADR 0024 Punkte 8 und 14, `UMGEBUNGEN.md` | 5 |
+| Reste | Endung der Sicherung der Zusatzdatei; die Pause sperrt nur Schaltaufträge | 3.3 Schritt 1, 3.2, 4.3 |
+
+Diese letzte Einarbeitung hat kein Dritter mehr gelesen.
+
+Nicht geprüft, weder vom Kritiker noch von diesem Papier: die Form der Zeile `COMPOSE_FILE` auf
+produktiv (3.1); ob Compose beim Stoppen eines Dienstes die abhängigen mitstoppt (3.4, darum
+`RemoveContainer`); ob Compose `COMPOSE_FILE` auch aus
 einer mit `--env-file` genannten Datei liest (für den Updater unerheblich, er übergibt `-f`); wie
 Docker einen fehlenden Ordner `./multicast` anlegt (11.1); wie die Wartefläche der Update-Karte
 den Neustart überdauert (7.4).
