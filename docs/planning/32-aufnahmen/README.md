@@ -1,6 +1,7 @@
 # Konzept 32: Fernsehaufnahmen («Aufnahmen»)
 
-Stand: 19. Dezember 2026, Fassung 2 (nach unabhängiger Prüfung). Grundlage ist Marcos Auftrag vom 19. Dezember 2026
+Stand: 20. Dezember 2026, Fassung 2 (nach unabhängiger Prüfung), nachgeführt mit dem Mockup V3 und Marcos
+Entscheiden zu den Oberflächen (14.10). Grundlage ist Marcos Auftrag vom 19. Dezember 2026
 ([auftrag-2026-12-19.md](auftrag-2026-12-19.md)) mit den 19 verbindlichen Entscheiden DVR-001 bis DVR-019. Der
 Auftrag hebt den bisherigen Ausschluss von Aufnahmen auf, und zwar nur für die hier beschriebene Funktion; alle
 anderen Nicht-Ziele bleiben. Der Architekturentscheid steht in
@@ -16,10 +17,14 @@ aufgeführt (O-2 bis O-14); bestätigt hat Marco sie noch nicht, und er kann jed
 die Verbote des Auftrags, Abschnitt 12: kein Merge nach `main`, kein Tag, kein Release, keine Änderung an
 produktiv oder test ohne sein ausdrückliches Wort.
 
-**Das Mockup fehlt.** Der Auftrag nennt `SlouchCat_DVR_Mockup.html` als verbindliche visuelle Grundlage. Die
-Datei lag dem Auftrag nicht bei und ist auf dem Rechner nicht zu finden. Abschnitt 14 beschreibt die Oberflächen
-darum nur aus dem Auftragstext und aus den vorhandenen Bausteinen. Die Oberflächen-Pakete (6 und 7) beginnen
-erst, wenn die Datei unter `docs/planning/mockups/32-aufnahmen/` liegt (offener Punkt O-1).
+**Das Mockup liegt vor.** Seit dem 20. Dezember 2026 liegt das freigegebene Mockup aus dem Auftrag in der
+Fassung V3 vor (`SlouchCat_DVR_Mockups_V3.html`, SHA-256
+`2f8b31875d436419872ceb539dfdc80e49e83123f232ecdb3dc5387733487cf1`). Es enthält echte Cover und Senderlogos und
+liegt darum nur lokal; im Arbeitsbaum zeigt der Link `docs/planning/mockups/32-aufnahmen/SlouchCat_DVR_Mockup.html`
+darauf, und Git lässt ihn aus ([NOTIZEN.md](../mockups/32-aufnahmen/NOTIZEN.md)). Bilder und Bildadressen aus dem
+Mockup kommen nie ins Produkt. Abschnitt 14 beschreibt die Oberflächen nach dem Mockup und nach Marcos acht
+Entscheiden vom selben Tag (E-M1 bis E-M8, Abschnitt 14.10). Die Oberflächen-Pakete 6 und 7 warten auf Marcos
+Bauauftrag.
 
 Motto: **Einfach. Schnell. Stabil.** Rangfolge bei Zielkonflikten (Auftrag, Abschnitt 1): (1) die Leistung des
 bestehenden Fernsehens erhalten, (2) zuverlässige Aufnahmen, (3) einfache Bedienung, (4) wenig zusätzliche
@@ -30,9 +35,11 @@ Ressourcen, (5) vorhandene Architektur und Bausteine wiederverwenden, (6) keine 
 | Zeichen | Bedeutung |
 |---|---|
 | **[M]** | Verbindliche Anforderung aus Marcos Auftrag (DVR-001 bis DVR-019 und die Abschnitte 6 bis 12 des Auftrags) |
-| **[E]** | Technische Festlegung dieses Konzepts, gewöhnliches Umsetzungsdetail; mit der Freigabe angenommen. **[E, bis Mockup]**: Festlegung zur Bedienung, die dem Mockup weicht, sobald es vorliegt |
+| **[E]** | Technische Festlegung dieses Konzepts, gewöhnliches Umsetzungsdetail; mit der Freigabe angenommen |
+| **[Mockup]** | Festlegung zur Oberfläche, die das freigegebene Mockup V3 trifft (14.1) |
+| **[E-M1]** bis **[E-M8]** | Marcos Entscheid vom 20. Dezember 2026 zu einer Frage, die das Mockup offen liess oder in der es dem Auftrag, dem Konzept oder dem Bestand widersprach (14.10) |
 | **[O]** | Produktentscheidung, siehe Abschnitt 21. Auf Marcos Wort vom 19. Dezember 2026 nach der Empfehlung entschieden, von ihm noch nicht einzeln bestätigt; das Zeichen bleibt als Verweis auf Begründung und Alternative stehen |
-| **[A]** | Technische Annahme, nicht praktisch geprüft |
+| **[A]** | Technische Annahme, nicht praktisch geprüft. In Abschnitt 14 auch: Vorschlag zur Bedienung, aus dem Stil des Mockups abgeleitet und von Marco nicht einzeln entschieden |
 
 **In diesem Konzept steht kein Messwert.** Der Auftrag verbietet Messphasen, Prototypen, Lasttests und Langläufe
 (Abschnitt 10). Aussagen zu Last und Geschwindigkeit sind begründete Architekturannahmen ([A]).
@@ -1487,90 +1494,221 @@ sich nichts. Die neuen Felder sind freiwillig, die neuen Werte in `Notification.
 Verträglichkeit kein Bruch (eine alte App zeigt eine unbekannte Art als allgemeine Meldung). Der Stand der
 Operationen mit `x-clients` wird erst nach der Freigabe des Releases eingefroren, wie üblich.
 
+### 13.4 Ergänzungen für die Oberflächen (noch nicht gebaut)
+
+**Geplant, nicht gebaut.** Das Mockup und Marcos Entscheide (14.10) verlangen fünf Ergänzungen am Vertrag 1.60.0.
+Alle sind additiv (neue freiwillige Felder, neue freiwillige Parameter) und gehören an den Anfang von Paket 6
+(20.2). Die Namen sind Vorschläge im Stil des Bestands; der Bau legt sie im Vertrag fest.
+
+| Nr. | Ergänzung | Vorschlag | Grund |
+|---|---|---|---|
+| V-1 | Profil, das angelegt hat | Feld `createdByProfile` (Name des Profils, Text) an `LiveRecording` und `LiveRecordingRule`; fehlt, wenn das Profil nicht mehr besteht. Nicht `createdBy`: das heisst im Vertrag schon «E-Mail des Kontos» | «Erstellt von …» im Mockup; 9.2 («nennt das Profil, das sie angelegt hat») |
+| V-2 | Serie einer Regel | Feld `seriesKey` an `LiveRecordingRule`, derselbe Schlüssel wie `LiveRecording.seriesKey` (32 Hex-Zeichen) | Bild der Regel und Weg von der Regel zu ihren Folgen (`listLiveRecordings` mit `series`) |
+| V-3 | Filter nach Art | Parameter `media` an `listLiveRecordings`, nur mit `view=library`, Werte `movie`, `show`, `programme` (`programme` = ohne Treffer; eine Gruppe zählt nach ihrer Kopf-Folge, K32-T-55); `total` zählt nach dem Filter | Filter «Filme», «Serien», «Sendungen» (E-M3) |
+| V-4 | Suche | Parameter `q` an `listLiveRecordings`, nur mit `view=library`, 2 bis 100 Zeichen wie die übrigen `q` des Vertrags; sucht im Titel, Originaltitel, Folgentitel und im Titel der Programmdaten; Treffer folgen 9.3 | Suchfeld «Aufnahmen suchen» (E-M3); ohne Parameter durchsuchte der Client nur geladene Seiten |
+| V-5 | Laufende Aufnahmen im Bestand | Feld `running` (Zahl) an `StatsRecordingsStock` | Kachel «Laufende Aufnahmen» der Statistik (16) |
+
+Nicht vorgesehen: Bilder an den Treffern der Korrektur (`LiveRecordingMatchHit` bleibt ohne Bild, 14.6), ein Bild
+aus dem Video (E-M8) und das Löschen einer ganzen Serie (E-M6).
+
 ## 14. Oberflächen
 
 ### 14.1 Grundlage
 
-Verbindliche visuelle Grundlage ist das freigegebene Mockup `SlouchCat_DVR_Mockup.html` [M]. **Es liegt nicht
-vor (O-1).** Dieser Abschnitt hält fest, was der Auftragstext (Abschnitt 6) verlangt und an welche vorhandenen
-Bausteine es anschliesst. Anordnung, Abstände, Tasten und Aussehen folgen dem Mockup, sobald es da ist; wo es
-dem Text hier widerspricht, gilt das Mockup, ausser es verlangte eine Funktion, die der Auftrag ausschliesst.
-Was hier über den Auftragstext hinaus zur Bedienung steht, trägt darum das Zeichen [E, bis Mockup]. Aus dem
-Mockup werden keine Beispielbilder und keine fremden Bildadressen ins Produkt übernommen [M].
+Verbindliche visuelle Grundlage ist das freigegebene Mockup `SlouchCat_DVR_Mockup.html` [M]. Es liegt seit dem
+20. Dezember 2026 in der Fassung V3 vor (`SlouchCat_DVR_Mockups_V3.html`, 3 369 217 Bytes, SHA-256
+`2f8b31875d436419872ceb539dfdc80e49e83123f232ecdb3dc5387733487cf1`). Die Datei enthält echte Cover, Standbilder
+und Senderlogos. Sie liegt darum nur lokal unter `~/.local/share/slouchcat-design/mockups/32-aufnahmen/`; im
+Arbeitsbaum zeigt der Link `docs/planning/mockups/32-aufnahmen/SlouchCat_DVR_Mockup.html` darauf, und Git lässt
+ihn aus (`docs/planning/mockups/32-aufnahmen/NOTIZEN.md`). Anordnung, Abstände, Tasten und Aussehen folgen dem
+Mockup; wo es dem Text hier widerspricht, gilt das Mockup, ausser es verlangte eine Funktion, die der Auftrag
+ausschliesst. Ebenso wenig gilt es, wo es eine harte Regel des Projekts bräche (CLAUDE.md, vor allem die Regeln
+2, 3, 4, 9, 11 und 12), und wo es nur vereinfacht (Beispieldaten, wenige der sieben Zustände, Textfeld statt
+Ordnerwahl); dort gelten Auftrag, Konzept und Vertrag. Wo das Mockup eine Frage offen liess oder dem Auftrag oder
+dem Bestand widersprach, hat Marco am 20. Dezember 2026 entschieden (E-M1 bis E-M8, 14.10). Die Unterabschnitte
+nennen die Herkunft jeder Festlegung zur Bedienung: [Mockup], [E-M1] bis [E-M8] oder [A] für einen Vorschlag, der
+aus dem Stil des Mockups abgeleitet ist. Aus dem Mockup werden keine Beispielbilder und keine fremden Bildadressen
+ins Produkt übernommen [M].
 
 Es gelten die Regeln des Designsystems: Farben nur aus Tokens, Texte nur aus `web/src/locales` (neu in `de`,
 `en` und, wo nötig, `de-DE`; für Android als erzeugte Ressourcen, neuer Namensraum in
 `android/strings-namespaces.txt`), dieselben Bausteine aus `web/src/ui` für Zuschauer und Verwaltung, je neuer
-Seite ein Playwright-Tastaturtest und je Seite der Apps ein Oberflächentest (Regeln 8 und 9). Gebaut wird mit
-den Design-Agents des Projekts; die Skills von aussen (UI UX Pro Max, ui-consistency) sind Ratgeber, Mockup und
-Designsystem gehen vor. Wer baut, prüft nicht selbst.
+Seite ein Playwright-Tastaturtest und je Seite der Apps ein Oberflächentest (Regeln 8 und 9). Das Mockup nutzt
+eigene Farben, die Schrift Inter und Rahmen mit rund 1,3:1 gegen die Fläche; im Produkt gelten die Tokens und
+Marcos Gestaltungsregeln vom 16. November 2026 (Aufklappbares beginnt zu und zeigt im Kopf eine Zusammenfassung,
+Rahmen mindestens 3:1, gedämpfter Text mindestens 8:1, Bilder in der Zuschauer-App ohne Rahmen, Anlegen und
+Bearbeiten im selben Formular). Gebaut wird mit den Design-Agents des Projekts; die Skills von aussen (UI UX Pro
+Max, ui-consistency) sind Ratgeber, Mockup und Designsystem gehen vor. Wer baut, prüft nicht selbst.
 
-### 14.2 Web-App: Seite «Fernsehen»
+Gemeinsam für alle drei Clients: dieselben Wörter und dieselbe Reihenfolge der Blöcke, verschiedene Eingabe. Alle
+Entscheide über Rechte, Alter und Sichtbarkeit fallen im Server (Regel 12); ob eine Aktion erscheint, sagt
+`canEdit`.
+
+### 14.2 Web-App: Seite «Fernsehen» und Navigation
 
 Heute ist `/tv` einspaltig (`LiveTvPage.tsx`, `ChannelList.tsx`). Neu [M 6.1]:
 
-- **Breite Bildschirme:** links die Senderliste, unverändert in allen Funktionen (Nummer, Logo, Name, Jetzt und
-  Danach, Fortschritt, Favoriten, Gruppenfilter, Tastatur). Rechts, im heute freien Raum, der
-  **Aufnahmebereich** mit den fünf Blöcken des Auftrags [M]: laufende Aufnahmen, geplante Aufnahmen, vorhandene
-  Aufnahmen, Serienaufnahmen, Speicherauslastung des Kontos. Jeder Block führt zur ganzen Ansicht (14.4).
+- **Navigation** [Mockup]: ein eigener Eintrag «Aufnahmen» in der Seitenleiste direkt nach «Fernsehen», mit dem
+  Ziel `/tv/recordings` und dem Pfad «Fernsehen › Aufnahmen» im Kopf der Seite. Das ist Navigation, kein Einbau
+  in die Bibliotheken (DVR-009). Den Eintrag gibt es nur mit Fernsehrecht und festgelegtem Aufnahmeordner (18,
+  DVR-015). Ein Profil ohne Fernsehrecht sieht weder «Fernsehen» noch «Aufnahmen» (Bestand, 9.1); das Mockup zeigt
+  für ein solches Profil beide Einträge und einen Hinweis, das gilt nicht.
+- **Breite Bildschirme** [Mockup]: links die Senderliste, unverändert in allen Funktionen (Nummer, Logo, Name,
+  Jetzt und Danach, Fortschritt, Favoriten, Gruppenfilter, Tastatur). Rechts, im heute freien Raum, der
+  **Aufnahmebereich** unter der Überschrift «Aufnahmen» mit «Alle Aufnahmen», in dieser Reihenfolge:
+  1. Speicher des Kontos: Balken, «belegt / zugewiesen GB», frei, der Vermerk «Alle Profile» (8.4).
+  2. «Läuft gerade» mit der Zahl im Kopf: je laufender Aufnahme eine Karte mit Hintergrundbild, Sender, Titel,
+     «n von m Min.», Grösse, Fortschritt, «Von Beginn ansehen» und, mit `canEdit`, «Beenden».
+  3. «Geplant» mit «Alle»: die nächsten zwei Aufnahmen als Zeilen (Tag, Beginn, Senderlogo, Titel, «Sender ·
+     Einzelaufnahme» oder «Serienaufnahme», Menü «…»). Wartende stehen zuerst, mit dem Wort «Wartet» und dem
+     Wartegrund in einem Satz [A].
+  4. «Serienaufnahmen» mit Zahl und «Alle»: höchstens zwei Regeln als Zeilen [A]. Der Auftrag verlangt den Block
+     (6.1); das Mockup zeigt ihn nicht.
+  5. «Zuletzt aufgenommen» mit «Alle»: drei Karten wie in 14.4.
+
+  Leer zeigt jeder Block einen Satz («Keine laufenden Aufnahmen», «Keine geplanten Aufnahmen» [Mockup]).
+- **Senderzeile** [E-M4]: Nach dem Stern steht je Zeile ein Knopf «Aufnehmen». Das Mockup zeigt ihn vor dem Stern;
+  Marco hat die Reihenfolge getauscht. Die Pfeiltaste nach rechts erreicht wie heute den Stern, ein zweiter Druck
+  den Knopf «Aufnehmen»; die Tabulatorfolge der Liste wird nicht länger. Der Knopf öffnet den Dialog «Sendung
+  aufnehmen» (14.5). Nimmt das Konto den Sender gerade auf und darf das Profil die Aufnahme sehen, sagt der Knopf
+  das mit Wort und Zeichen, nicht nur mit Farbe, und bietet mit `canEdit` «Aufnahme beenden» an, sonst «Aufnahme
+  öffnen» [A].
 - **Die Senderliste wird nicht schlechter bedienbar** [M]: Die vorhandenen Tests der Senderliste (Tastatur,
-  Fokus, Filter) bleiben unverändert grün, und ein Test belegt, dass die Tabulatorfolge der Liste nicht durch
-  den Aufnahmebereich führt.
-- **Schmale Bildschirme:** dieselben Inhalte ohne Verlust, umschaltbar zwischen «Sender» und «Aufnahmen» [E,
-  bis Mockup].
-- Ist der Aufnahmeordner nicht festgelegt, gibt es den Bereich nicht, und die Seite bleibt, wie sie ist.
+  Fokus, Filter, Favoriten) bleiben unverändert grün, und ein Test belegt, dass die Tabulatorfolge der Liste
+  nicht durch den Aufnahmebereich führt. Der Aufnahmebereich steht im Dokument nach der Liste (`<aside>`) [A].
+- **Schmale Bildschirme** [Mockup]: dieselben Inhalte untereinander, erst die Senderliste, dann der
+  Aufnahmebereich; einen Umschalter gibt es nicht. Ein Sprunglink «Zu den Aufnahmen» vor der Liste erspart den
+  Weg durch alle Sender [A].
+- Ist der Aufnahmeordner nicht festgelegt, gibt es weder den Bereich noch den Eintrag «Aufnahmen» noch
+  Aufnahme-Knöpfe in Senderzeile, Programmführer und Live-Player, und die Seite bleibt, wie sie ist (18).
 
 ### 14.3 Programmführer
 
-[M 6.2] Der vorhandene Programmführer bleibt (Raster, Navigation, Tasten). Für die markierte Sendung stehen im
-vorhandenen Kopf mit Titel und Beschreibung die zutreffenden Aktionen: «Aufnehmen», «Serie aufnehmen»,
-«Aufnahme absagen», «Aufnahme öffnen». Die Zellen bleiben, was sie sind (Eingabe schaut den Sender); die
-Aktionen sind eigene Knöpfe im Kopf und über eine freie Taste erreichbar (`r` ist frei) [E, bis Mockup]. Zellen
-mit geplanter oder laufender Aufnahme und Sendungen einer Serienregel tragen ein eindeutiges Kennzeichen, das
-nicht allein über Farbe wirkt; der Server liefert es nur für Aufnahmen und Regeln, die das Profil sehen darf
-(9.3).
+[M 6.2] Der vorhandene Programmführer bleibt (Raster, Zeitachse, Navigation, Tasten). Das einfache Raster des
+Mockups mit vier Zeitspalten ist Beispiel, nicht Vorlage; der Auftrag verlangt keinen neuen Programmführer.
+
+- **Klick und Enter auf eine Sendung** [E-M1] öffnen eine kleine Auswahl an der Zelle. «Schauen» steht zuoberst
+  und ist vorgewählt; Enter bestätigt es. Darunter stehen die zutreffenden Aufnahme-Aktionen: «Aufnehmen» (öffnet
+  den Dialog aus 14.5 mit der Wahl «Nur diese Sendung» oder «Serie aufnehmen»); bei einer geplanten, wartenden
+  oder laufenden Aufnahme stattdessen «Aufnahme öffnen» und, mit `canEdit`, «Aufnahme absagen» bzw. «Aufnahme
+  beenden»; bei einer Sendung einer Serienregel zusätzlich «Serienregel öffnen». Escape schliesst die Auswahl ohne
+  Wirkung, der Fokus kehrt zur Zelle zurück. Schauen kostet damit einen Druck mehr als heute.
+- **Taste `r`** öffnet an der markierten Sendung direkt den Dialog «Aufnahme programmieren» [A].
+- **Kennzeichen** [Mockup, Auftrag 6.2]: Zellen tragen im Stil des Mockups eine Akzentkante, einen Punkt und ein
+  Wort: «Geplant» (auch für wartende), «Läuft» oder «Serie». Das Mockup zeigt nur ein Kennzeichen für geplant und
+  laufend; der Auftrag verlangt auch Serien erkennbar. Kein Kennzeichen wirkt allein über Farbe. Der Server liefert
+  die Kennzeichen nur für Aufnahmen und Regeln, die das Profil sehen darf (9.3).
+- Über dem Raster eine Legende der Kennzeichen und der Satz «Sendung wählen, um zu schauen oder aufzunehmen.»; im
+  Kopf ein Knopf «Aufnahmen», der zum Reiter «Geplant» führt [Mockup].
 
 ### 14.4 Aufnahmen
 
-[M 6.3] Unter **Fernsehen › Aufnahmen** (`/tv/recordings`), und nur dort (DVR-009):
+[M 6.3] Unter **Fernsehen › Aufnahmen** (`/tv/recordings`), und nur dort (DVR-009). Erreichbar über den
+Eintrag der Navigation, über «Alle Aufnahmen» im Aufnahmebereich und über den Knopf im Programmführer.
 
-- **Vorhanden:** Filme und einzelne Sendungen als Karten, Serien als eine Karte je Serie; in der Serie Staffeln
-  und Folgen. Jede Karte zeigt Zustand, Sender und Aufnahmezeit, den Fortschritt des Profils und bei
-  «Unvollständig», «Abgebrochen» und «Fehlgeschlagen» den Grund in einem Satz.
-- **Geplant und laufend:** was gerade aufgenommen wird, was als Nächstes kommt, was wartet und worauf.
-- **Serienaufnahmen:** die Regeln mit Sender, nächster geplanter Folge und Zahl der vorhandenen Folgen.
-- **Speicher:** Balken und Zahlen (8.4).
+- **Kopf** [Mockup]: Titel «Aufnahmen», darunter «Alle Aufnahmen deines Kontos», Knopf «Programmführer», der
+  Speicherbalken.
+- **Reiter** [Mockup]: «Fertig», «Läuft gerade», «Geplant», «Serienregeln», je mit Zahl (aus `total` der Ansicht
+  bzw. der Länge der Regelliste). Der gewählte Reiter steht in der Adresse [A].
+- **Fertig**: alle Aufnahmen mit Endzustand als Karten im Raster; Filme und einzelne Sendungen je eine Karte,
+  Serien eine Karte je Serie mit «n Folgen». Darüber die Filter «Alle», «Filme», «Serien», «Sendungen»
+  («Sendungen» sind alle ohne Treffer) und das Suchfeld «Aufnahmen suchen» [E-M3]. Filter «Dokumentation» und
+  «Sport» gibt es nicht. Filter und Suche brauchen V-3 und V-4 (13.4).
+- **Karte**: Bild, Titel, darunter Sender und Aufnahmezeit (DVR-009). Das Etikett an der Karte nennt den Zustand
+  mit dem Wort aus 7.1; der Reiter darf «Fertig» heissen, die Karte nicht. Bei «Unvollständig», «Abgebrochen» und
+  «Fehlgeschlagen» steht der Grund in einem Satz dabei, bei den Hinweisen «Datei fehlt», «Sendung nicht mehr in
+  den Programmdaten» und «läuft nicht auf diesem Server» ebenso [A]. Der Fortschritt des Profils steht als Balken
+  unten auf dem Bild.
+- **Ersatzkarte** [E-M8]: Fehlt ein Bild, zeigt die Karte Senderlogo, eine Oberzeile (Untertitel der
+  Programmdaten, sonst der Sendername), Titel, Datum und Dauer, im Stil der Sportkarte des Mockups, ohne Foto
+  (vorhandener Baustein `PosterFallback` als Ausgang). Ein Bild aus dem Video gibt es nicht (Regel 3 bleibt).
+- **Läuft gerade**: dieselben Karten wie im Aufnahmebereich. **Geplant**: dieselben Zeilen wie im Aufnahmebereich,
+  wartende zuerst. Das Menü «…» öffnet «Geplante Aufnahme» [Mockup] mit Titel, Sender, Tag, Zeit, Art und
+  «Erstellt von», dazu «Aufnahme öffnen» und, mit `canEdit`, «Planung entfernen» (ohne weitere Rückfrage; die
+  Meldung «Planung entfernt» folgt). Ohne Recht steht der Satz «Nur der Ersteller und das Hauptprofil dürfen die
+  Planung ändern.» (9.2). Eine abgesagte Folge einer Serienregel wird nicht neu geplant (7.1); der Dialog sagt es
+  [A].
+- **Serienregeln**: je Regel eine Zeile mit Bild der Serie (über V-2, sonst Senderlogo), Titel, «Sender · Jede
+  Folge einmal · Nur dieser Sender», nächste geplante Folge, Zahl der vorhandenen Folgen, «Erstellt von» und dem
+  Zustand der Regel («Aktiv», «Ruht», «Sender fehlt», «Grenze erreicht»); mit `canEdit` «Serienregel löschen» mit
+  Rückfrage. Die Rückfrage sagt, dass geplante Folgen wegfallen und laufende und vorhandene bleiben.
+- **Einzelheiten** [Mockup]: Zurück «Aufnahmen»; Bild mit den Etiketten Art und Zustand, Titel, die Zeile «Jahr ·
+  Freigabe · Sender · Dauer · Grösse · Originalqualität», Beschreibung; «Abspielen» und, mit `canEdit`,
+  «Zuordnung korrigieren» und «Löschen». Die Freigabe steht als Bezeichnung des Freigabelands (`ratingLabel`,
+  ADR 0034), nie als fester Text «FSK». Darunter «Aufnahmeinformationen»: Datum, Sender, Speicher, «Vorlauf /
+  Nachlauf 5 / 5 Min.» (7.2), Metadaten («Zugeordnet» oder «Programmdaten»), Aufnahme- und Sendezeit, fehlende
+  Sekunden und Nähte, falls es sie gibt [A], und «Erstellt von <Profil> · Datum». Eine Zeile «Vorschaubild» gibt
+  es nicht (E-M8).
+- **Serie**: Kopf wie Einzelheiten, ohne «Löschen» und ohne «Zuordnung korrigieren»; darunter Staffeln mit
+  Folgenzeilen (Folgenbild oder Ersatz, «E01 · Folgentitel», Sender, Dauer, Datum, Zustand, Abspielen). Löschen,
+  Korrigieren und Beenden stehen im Menü der einzelnen Folge [E-M6]; eine ganze Serie lässt sich nicht auf einmal
+  löschen oder zuordnen.
+- **Rückfragen** [Mockup]: «Aufnahme löschen?» nennt Titel und frei werdende Grösse und sagt, dass die Aufnahme für
+  das ganze Konto gelöscht wird und die Statistik erhalten bleibt. «Aufnahme beenden?» sagt: «Was bisher
+  aufgezeichnet ist, bleibt als „Abgebrochen“ abspielbar.» Das Mockup nennt den Zustand «unvollständig»; nach 7.1
+  ist er «Abgebrochen».
+- **Speicher**: Balken und Zahlen (8.4), mit den Hinweisen ab 90 % und bei erreichtem Kontingent; ist der
+  Aufnahmeordner nicht verfügbar, steht das statt des Balkens.
 
-Bilder sind die echten Bilder aus dem Abgleich über die Bildroute der Aufnahmen. Fehlt ein Bild, zeigt die Karte
-eine Ersatzdarstellung im Stil von SlouchCat aus Senderlogo, Titel und Sendezeit (vorhandener Baustein
-`PosterFallback` als Ausgang). Aktionen (abspielen, absagen, beenden, löschen, Metadaten korrigieren) erscheinen
-nur, wenn das Profil sie darf (`canEdit` aus dem Server); Löschen fragt nach.
+Bilder sind die echten Bilder aus dem Abgleich über die Bildroute der Aufnahmen. Aktionen (abspielen, absagen,
+beenden, löschen, Metadaten korrigieren) erscheinen nur, wenn das Profil sie darf (`canEdit` aus dem Server).
 
-### 14.5 Player
+### 14.5 Aufnehmen und Player
 
-[M 6.4] Der Live-Player (`LiveFrame.tsx`) bekommt in seiner Knopfreihe den Knopf «Aufnehmen» und, solange der
-Sender für das Konto aufgenommen wird und das Profil diese Aufnahme sehen darf (9.3), einen eindeutigen
-Aufnahmeindikator im Rahmen. Ein zweiter Druck bietet «Aufnahme beenden» an, wenn das Profil es darf [E, bis
-Mockup]. Ohne Programmdaten fragt der Knopf nach der Dauer (7.5).
+**Dialog «Aufnehmen»** [Mockup]. Ein Dialog für alle Wege (Senderzeile, Programmführer, Live-Player): Titel
+«Aufnahme programmieren» für eine künftige Sendung, «Sendung aufnehmen» für die laufende. Er zeigt Senderlogo,
+Titel, Sender und Zeit bzw. «Ab sofort bis 5 Min. nach Sendungsende», aber kein Poster: Sendungen haben vor dem
+Abgleich keine Bilder (10.4). Darunter die Wahlkarten «Nur diese Sendung» (mit «5 Min. Vorlauf und Nachlauf»
+bzw. «Aufnahme startet sofort») und «Serie aufnehmen» («Jede Folge einmal · nur <Sender>»), der Satz
+«Originalqualität · gemeinsames Kontingent des Kontos» und der Knopf «Programmieren» bzw. «Aufnehmen». Ohne
+Programmdaten wählt der Dialog statt der Sendung die Dauer: 30, 60, 90, 120 oder 180 Minuten (7.5) [A].
 
-Fertige und laufende Aufnahmen spielt der vorhandene Player der Bibliothek (`PlayerChrome`, `SeekBar`,
-Tonspur- und Untertitelwahl) über eine eigene Route; neu ist nur seine Quelle (11). Bei einer laufenden Aufnahme
-zeigt die Zeitleiste den aufgezeichneten Bereich und wächst.
+**Bei erreichtem Kontingent** [E-M5]: Der Dialog warnt oben («Kontingent erreicht: Die Aufnahme beginnt erst,
+wenn Platz frei ist.»), der Knopf bleibt. Planen ist erlaubt (8.2). Eine Sofortaufnahme lehnt der Server ab (409
+`recording_quota_reached`); die Oberfläche zeigt das als Meldung.
+
+**Live-Player** [M 6.4]: Der Live-Player (`LiveFrame.tsx`) bekommt in seiner Knopfreihe den Knopf «Aufnehmen»
+[Mockup]; er öffnet den Dialog. Solange der Sender für das Konto aufgenommen wird und das Profil diese Aufnahme
+sehen darf (9.3), steht oben im Rahmen neben «LIVE · Sender» das Etikett «● Aufnahme» mit Text für
+Bildschirmleser, und der Knopf heisst «Aufnahme beenden» (mit `canEdit`, Rückfrage) [A].
+
+**Wiedergabe**: Fertige und laufende Aufnahmen spielt der vorhandene Player der Bibliothek (`PlayerChrome`,
+`SeekBar`, Tonspur- und Untertitelwahl) über eine eigene Route; neu ist nur seine Quelle (11). Bei einer
+laufenden Aufnahme zeigt die Zeitleiste den aufgezeichneten Bereich und wächst; oben steht «Laufende Aufnahme»,
+darunter der Satz, dass Spulen bis zum bisher aufgezeichneten Ende geht und kein Empfangsplatz belegt wird
+[Mockup]. Zurück führt dorthin, woher die Wiedergabe kam.
 
 ### 14.6 Metadaten korrigieren
 
-[M 6.5] Ein Dialog im vorhandenen Stil (`FormDialog`, Suche aus `MatchSearch`): zugeordneter Titel, Suche,
-Auswahl, «Zuordnung entfernen».
+[M 6.5] Ein Dialog im vorhandenen Stil (`FormDialog`, Suche aus `MatchSearch`) mit dem Titel «Metadaten
+korrigieren»; der Knopf dazu heisst «Zuordnung korrigieren» [Mockup]. Oben steht, was zugeordnet ist [A];
+darunter das Suchfeld, mit dem Titel vorbelegt, und die Treffer als Wahlkarten mit Titel, Jahr und Art. Die
+Treffer haben im Vertrag keine Bilder (`LiveRecordingMatchHit`); die Karten zeigen keine Poster. Die Wahl
+«Programmdaten behalten» entfernt eine bestehende Zuordnung. Ohne Treffer sagt ein Satz, dass die Aufnahme mit
+den Programmdaten bleibt. Die Korrektur gilt je Aufnahme, bei Serien je Folge (E-M6).
 
 ### 14.7 Verwaltung
 
-[M 6.6] In der Fernsehverwaltung (`/admin/tv`) ein neuer Reiter «Aufnahmen» aus vorhandenen Bausteinen:
+[M 6.6] In der Fernsehverwaltung (`/admin/tv`) ein neuer Reiter «Aufnahmen» aus vorhandenen Bausteinen, in der
+Anordnung des Mockups:
 
-- **Aufnahmeordner:** Auswahl mit dem Ordner-Browser, Zustand, Prüfergebnisse und Warnungen im Klartext, Platte
-  (belegt, frei), unbekannte Dateien.
-- **Kontingente:** Vorgabe für alle Konten; Tabelle der Konten mit Belegung, Balken und eigenem Wert.
-- **Aktuelle Lage:** laufende und wartende Aufnahmen mit Sender, Zeit, Zustand und Konto, die nächsten
-  geplanten, Probleme. Keine Titel, keine Aktionen an fremden Aufnahmen (9.2).
+- **Aufnahmespeicher**: der Aufnahmeordner als Anzeige des Pfads mit dem Knopf «Ordner wählen»
+  (`PathBrowserButton`: Wurzel und relativer Pfad, Regel 4). Das Textfeld des Mockups gilt nicht, weil der Vertrag
+  einen Ordner nur relativ zu einer registrierten Wurzel annimmt. Dazu der Satz, dass für jedes Konto ein
+  Unterordner entsteht, der Zustand, die Prüfergebnisse und Warnungen im Klartext, und das Feld
+  «Vorgabe-Kontingent je Konto (GB)» mit dem Satz «Laufende Aufnahmen dürfen das Kontingent überschreiten; neue
+  beginnen erst, wenn Platz frei ist.» (8.2). Die Vorgabe ab Werk bleibt 50 GB (O-11); die 100 GB im Mockup sind
+  ein Beispiel.
+- **Physischer Speicher**: belegt durch Aufnahmen, Grösse und freier Platz des Dateisystems, laufende Aufnahmen,
+  Zustand des Ordners, unbekannte Dateien.
+- **Kontingente**: Tabelle der Konten (E-Mail-Adresse, belegt, eigenes Kontingent als Eingabe, leer heisst
+  Vorgabe, Auslastung mit Balken); ein Knopf speichert die geänderten Zeilen (je Konto `setLiveRecordingQuota`),
+  Fehler stehen an der Zeile [A].
+- **Aktuelle Lage** [A]: laufende und wartende Aufnahmen mit Sender, Zeit, Zustand und Konto, die nächsten
+  geplanten, Probleme. Keine Titel, keine Aktionen an fremden Aufnahmen (9.2). Das Mockup zeigt den Block nicht;
+  der Auftrag (6.6) verlangt ihn. Laufende stehen offen, «Geplant» und «Probleme» beginnen zugeklappt mit der Zahl
+  im Kopf.
+- Ein Knopf «Statistiken» führt zum Reiter «Aufnahmen» der Statistik [Mockup].
 
 Der Dialog «Konto löschen» der Benutzerverwaltung nennt Zahl und Grösse der Aufnahmen, die mit gelöscht werden.
 Die Nutzungszahlen stehen in der vorhandenen Statistik (16), nicht hier.
@@ -1578,21 +1716,109 @@ Die Nutzungszahlen stehen in der vorhandenen Statistik (16), nicht hier.
 ### 14.8 Android-Handy-App
 
 [M DVR-017] Alle Funktionen aus der Liste des Auftrags, für Berührung gebaut, aus den vorhandenen Bausteinen
-(`core:design`, `MediaCard`, `SlouchcatSheet`): Bereich «Aufnahmen» im Fernsehen (vorhanden, geplant, Serien,
-Speicher), Einzelheiten, Serienansicht, Aktionen zur Sendung im Programmführer als Blatt von unten, Knopf und
-Indikator im Live-Player, Wiedergabe über Media3 (HLS), Korrektur der Metadaten, Speicheranzeige. Meldungen zu
-Aufnahmen öffnen den Bereich «Aufnahmen».
+(`core:design`, `MediaCard`, `SlouchcatSheet`), mit denselben Wörtern und derselben Reihenfolge wie im Web.
+
+- **«Fernsehen» öffnet ohne Live-Bild** [E-M2]: die Senderliste (☆, dann ●, wie E-M4) und darunter der
+  Aufnahmebereich mit denselben Blöcken wie im Web. Live startet erst, wenn ein Sender gewählt wird; das Öffnen
+  belegt keinen Empfangsplatz. **Damit ändert sich ein bestehendes Verhalten der App:** Heute startet «Fernsehen»
+  sofort den zuletzt gesehenen Sender (`livetv/LiveTvScreen.kt`, `LiveTvViewModel`). Der zuletzt gesehene Sender
+  bleibt gemerkt wie heute; die Liste öffnet mit diesem Sender in Sicht und dem Vermerk «Zuletzt gesehen», ein
+  Antippen startet ihn [A].
+- **Leiste des Fernsehens** [E-M2]: unten «Fernsehen», «Programm», «Aufnahmen». Innerhalb des Fernsehens steht sie
+  an der Stelle der Unterleiste der App; Zurück führt aus dem Fernsehen dorthin, woher es geöffnet wurde [A]. Den
+  Eintrag «Statistik» des Mockups gibt es nicht (E-M7).
+- **Aufnahmen**: Reiter, Filter, Suche, Karten, Einzelheiten und Serie wie im Web (14.4).
+- **Aktionen** als Blatt von unten (`SlouchcatSheet`) statt der mittigen Dialoge des Mockups, mit denselben
+  Inhalten [A]. Die Korrektur der Metadaten ist ein Blatt in voller Höhe mit dem Suchfeld oben [A].
+- **Programmführer** [E-M1]: Antippen öffnet wie heute die Tafel der Sendung; sie bekommt neben «Diesen Sender
+  schauen» die Aufnahme-Aktionen aus 14.3. Die Kennzeichen wie im Web.
+- **Live-Player**: Knopf «Aufnehmen» und Indikator wie im Web; Wiedergabe über Media3 (HLS).
+- Meldungen zu Aufnahmen öffnen die Aufnahme. Speicheranzeige wie im Web.
+- **Keine Statistik und keine Verwaltung** in der App [E-M7].
 
 ### 14.9 Android-TV-App
 
-[M DVR-017] Dieselben Funktionen, für die Fernbedienung gebaut und nicht von der Web-Oberfläche übertragen:
-eigener Bereich «Aufnahmen» mit Reihen und Karten (`TvCardRow`), klare Fokusführung, Zurück führt eine Ebene
-hinaus. Im Programmführer bleibt OK «schauen»; die Aktionen zur Sendung öffnet eine eigene Taste und ein Eintrag
-in der Einblendung [E, bis Mockup]. Im Live-Player nimmt die Aufnahmetaste der Fernbedienung oder ein Knopf in
-der Einblendung auf. Die Korrektur der Metadaten nutzt die vorhandene Texteingabe der Suche (Bildschirmtastatur,
-Sprache, Hardware-Tastatur).
+[M DVR-017] Dieselben Funktionen, für die Fernbedienung gebaut. Inhalt, Reihenfolge und Wörter folgen dem Mockup;
+Rahmen, Fokusführung und Menüs kommen aus der vorhandenen TV-Shell (Leiste aus `shell/Registry.kt`,
+`TvSideMenu`, `TvDialog`) [A]. Das Mockup zeigt im Fernseher-Rahmen das Bild der Web-App mit mittigen Dialogen
+und einer geometrischen Pfeilführung; die gelten nicht.
 
-Serverkonfiguration (Ordner, Kontingente) gibt es nur in der Web-Verwaltung [M].
+- **«Fernsehen» öffnet ohne Live-Bild** [E-M2]: Senderliste links, Aufnahmebereich rechts wie im Mockup. Live
+  startet erst mit OK auf einem Sender; das Öffnen belegt keinen Empfangsplatz. **Damit ändert sich ein
+  bestehendes Verhalten der App:** Heute spielt der Eintrag sofort den zuletzt gesehenen Sender. Der zuletzt
+  gesehene Sender bleibt gemerkt; beim Öffnen liegt der Fokus auf seiner Zeile, ein OK startet ihn; die
+  Zifferntasten springen wie heute [A]. Der Programmführer ist von der Liste aus erreichbar (Knopf
+  «Programmführer» [Mockup]) und wie heute aus dem Live-Bild.
+- **Eigener Eintrag «Aufnahmen»** in der Leiste direkt nach «Fernsehen» [Mockup]; der Bereich zeigt Reihen
+  («Läuft gerade», «Geplant», «Fertig», «Serienregeln») mit den vorhandenen Karten (`MediaCard` aus
+  `browse/TvMedia.kt`), Reiter und Filter wie im Web. Zurück führt eine Ebene hinaus.
+- **Senderzeile**: Stern, dann Aufnahme (E-M4).
+- **Programmführer** [E-M1]: OK öffnet die Auswahl aus 14.3 als Seitenmenü, «Schauen» vorgewählt. Die
+  Aufnahmetaste der Fernbedienung öffnet direkt den Aufnahmedialog [A].
+- **Live-Player**: Die Aufnahmetaste der Fernbedienung oder ein Knopf in der Einblendung nimmt auf.
+- **Korrektur der Metadaten** auf eigener Seite mit der vorhandenen Texteingabe der Suche (Bildschirmtastatur,
+  Sprache, Hardware-Tastatur).
+- **Keine Statistik und keine Verwaltung** in der App [E-M7]. Serverkonfiguration (Ordner, Kontingente) gibt es
+  nur in der Web-Verwaltung [M].
+
+### 14.10 Mockup V3: was gilt und was abweicht
+
+**Marcos Entscheide vom 20. Dezember 2026.** Die Rückfragen stammen aus dem Abgleich des Mockups mit diesem
+Konzept und dem gebauten Vertrag.
+
+| Nr. | Frage | Antwort | Folge |
+|---|---|---|---|
+| E-M1 | Was tun Klick und Enter auf eine Sendung im Programmführer? (Mockup: Aufnahmedialog; Bestand: Sender schauen) | Eine kleine Auswahl, «Schauen» zuoberst und vorgewählt, darunter die Aufnahme-Aktionen. **Gegen die Empfehlung gewählt** (Empfehlung: schauen wie heute, Aktionen im Kopf und unter `r`) | Schauen kostet einen Druck mehr; die Tests des Programmführers in Web und TV ändern sich (20.2). Auf dem Handy öffnet Antippen wie heute die Tafel, neu mit den Aufnahme-Aktionen (14.3, 14.8, 14.9) |
+| E-M2 | Was öffnet «Fernsehen» auf Handy und TV? (Mockup: Senderliste mit Aufnahmebereich; Bestand: sofort der letzte Sender) | Wie Mockup, ohne Live-Bild; Live startet erst mit der Wahl eines Senders; Handy mit der Leiste «Fernsehen», «Programm», «Aufnahmen». **Gegen die Empfehlung gewählt** (Empfehlung: Bestand und ein eigener Eintrag «Aufnahmen») | Ändert das heutige Verhalten beider Apps; die zwei Fernsehseiten werden umgebaut; kein Empfangsplatz nur fürs Öffnen (14.8, 14.9, 20.2) |
+| E-M3 | Filter und Suche in «Aufnahmen» (Mockup: Film, Serie, Dokumentation, Sport) | «Alle», «Filme», «Serien», «Sendungen» (alles ohne Treffer) und das Suchfeld | Kein Filter «Dokumentation» und «Sport»; Vertrag bekommt Filter und Suche (V-3, V-4, 13.4) |
+| E-M4 | Aufnahmeknopf in der Senderzeile (Mockup: vor dem Stern) | Stern zuerst, dann Aufnahme | → bleibt beim Stern, ein zweiter Druck erreicht die Aufnahme; die vorhandenen Tests der Senderliste bleiben (14.2) |
+| E-M5 | Planen bei erreichtem Kontingent (Mockup: gesperrt) | Planen erlaubt, mit Warnung | Wie gebaut (8.2, K32-T-38); Sofortaufnahme 409 als Meldung (14.5) |
+| E-M6 | Löschen und Korrigieren einer ganzen Serie (Mockup: wirkt auf alle Folgen) | Nur je Folge | Vertrag bleibt; Aktionen im Menü der Folge (14.4) |
+| E-M7 | Statistik der Aufnahmen in den Apps (Mockup: auch Handy und TV) | Nur im Web | Reiter «Aufnahmen» in der Statistik der Web-App (16); in den Apps weder «Statistik» noch «Verwaltung» |
+| E-M8 | Karte ohne Metadaten-Treffer (Mockup: Einzelbild aus dem Video) | Ersatzkarte ohne Foto | Senderlogo, Oberzeile, Titel und Datum im Stil der Sportkarte; kein neuer ffmpeg-Aufruf, Regel 3 bleibt (14.4) |
+
+**Nach der Rangregel (14.1) ohne Rückfrage entschieden:**
+
+- «Aufnahmen» ist ein eigener Eintrag der Navigation (Mockup gilt), Ziel `/tv/recordings`, nur mit Fernsehrecht
+  und festgelegtem Aufnahmeordner; ohne Fernsehrecht weder «Fernsehen» noch «Aufnahmen» (Bestand gilt gegen das
+  Mockup).
+- Der vorhandene Programmführer bleibt (Auftrag 6.2); aus dem Mockup kommen Kennzeichen, Legende und der Knopf
+  «Aufnahmen». Drei Kennzeichen mit Wort statt eines (Auftrag 6.2: Serien erkennbar).
+- Nach «Beenden» heisst die Aufnahme «Abgebrochen» (7.1, Vertrag), nicht «Unvollständig». Der Reiter heisst
+  «Fertig», das Etikett an der Karte nennt den Zustand.
+- Der Aufnahmeordner wird über die Ordnerwahl festgelegt (Vertrag `rootId` und `rel`, Regel 4), nicht über ein
+  Textfeld. Vorgabe ab Werk 50 GB (O-11), nicht 100 GB.
+- Ob ein Profil ändern darf, sagt `canEdit` aus dem Server, nicht die Rolle (Regel 12); der Satz des Mockups
+  zu Ersteller und Hauptprofil stimmt mit 9.2 überein. Das Mockup filtert Alter und Sichtbarkeit im Client; gebaut
+  wird das nur im Server (9.3, O-4).
+- Freigaben als `ratingLabel` je Freigabeland (ADR 0034), nicht als fester Text «FSK 12».
+- Kein Poster im Dialog einer künftigen Sendung (keine Daten, 10.4): Senderlogo, Titel und Zeit.
+- Kein Bild an den Treffern der Korrektur; der Vertrag liefert keines.
+- Statistik als Reiter in der vorhandenen Seite; Balken je Tag nach Ausgang getrennt, Wiedergabequote und Konten
+  wie im Vertrag, Sender bis zehn (16).
+- Das TV zeigt Inhalt und Wörter des Mockups in der vorhandenen TV-Shell, nicht das Web-Bild.
+- Stimmig und unverändert: fünf Minuten Vor- und Nachlauf (7.2), «Laufende Aufnahmen dürfen das Kontingent
+  überschreiten» (8.2), «kein Empfangsplatz» bei der Wiedergabe (11), die Sätze beim Löschen einer Aufnahme und
+  einer Serienregel (7.6, 16.2), «Erstellt von» (9.2; braucht V-1).
+
+**Was das Mockup nicht zeigt und wie es abgeleitet wird** (Einzelheiten und Bilder in der Ergänzung zum Mockup
+unter `docs/planning/mockups/32-aufnahmen/ergaenzung/`):
+
+- Drei der sieben Zustände (Wartend, Abgebrochen, Fehlgeschlagen), die Gründe und Wartegründe in einem Satz und
+  die Hinweise an Aufnahme und Regel: als Etikett und Satz an Karte und Zeile (14.4).
+- Speicher «fast voll», «Ordner nicht verfügbar» und «nicht festgelegt» (8.4, 14.4).
+- Block «Serienaufnahmen» im Aufnahmebereich (14.2).
+- Sofortaufnahme ohne Programmdaten mit Wahl der Dauer (14.5).
+- Indikator und «Aufnahme beenden» im Live-Player und in der Senderzeile (14.2, 14.5).
+- Die Auswahl im Programmführer (E-M1) und die Kennzeichen «Läuft» und «Serie» (14.3).
+- Verwaltung: Zustände des Ordners, Prüfungen, Warnungen, unbekannte Dateien, «Aktuelle Lage», Satz im Dialog
+  «Konto löschen», das Wort «Aufnahme» in der Übersicht des Fernsehens (14.7, 13.2).
+- Laden und Fehler je Block mit den vorhandenen Bausteinen (`Skeleton`, `Notice` mit «Erneut versuchen»).
+- Meldungen `recording_failed` und `recording_incomplete` im vorhandenen Eingang (15).
+- Handy: Blätter statt Dialoge, die Fernsehseite ohne Live-Bild mit dem zuletzt gesehenen Sender, die Tafel des
+  Programmführers mit Aufnahme-Aktionen (14.8).
+- TV: Seitenmenüs, Reihen, Fokusführung, Aufnahmetaste, Fernsehseite ohne Live-Bild (14.9).
+- Tastatur und Fokus: Bereich nach der Liste, Sprunglink, keine Fokusfalle in Auswahl und Dialogen (14.2, 14.3).
 
 ## 15. Benachrichtigungen
 
@@ -1627,6 +1853,10 @@ Vertrag. Im Testbetrieb sendet nichts nach aussen (vorhandener Riegel).
 [M DVR-019] Ein neuer Abschnitt «Aufnahmen» in der vorhandenen Statistik (`getStats`, `admin/stats.go`,
 `StatsPage.tsx`), mit den vorhandenen Zeiträumen 7, 30, 90 und 365 Tage. Keine eigene Seite, keine Telemetrie,
 nichts verlässt den Server. Die Zahlen liefert das Paket `recording`, dem die Tabellen gehören (12).
+
+In der Oberfläche ist der Abschnitt ein Reiter «Aufnahmen» neben der vorhandenen Übersicht derselben Seite, mit
+demselben Zeitraum in der Adresse (`?days=`) [Mockup]. Es gibt ihn nur in der Web-App; die Handy- und die TV-App
+zeigen keine Statistik [E-M7].
 
 ### 16.1 Bestand und Verlauf
 
@@ -1672,6 +1902,23 @@ Festlegungen [E], wie der Auftrag sie verlangt:
   steht nicht im Nenner**, weil der Benutzer es so wollte; die Zahl der abgebrochenen steht daneben.
 - **Zeitzuordnung:** Eine Aufnahme zählt in dem Zeitraum, in dem sie endete. Eine laufende Aufnahme zählt im
   Bestand, im Verlauf erst nach ihrem Ende.
+
+**Darstellung** [Mockup, mit den Abweichungen nach 14.1]:
+
+- «Nutzung im Zeitraum»: Kacheln «Aufnahmen» (Abgeschlossen, Unvollständig und Fehlgeschlagen zusammen), «Aktive
+  Konten», «Aufnahmezeit», «Wiedergabezeit», «Wiedergabequote» und «Erfolgsquote». Die Wiedergabequote ist
+  `watchedShare` des Vertrags (Nenner: Aufnahmen mit Daten, auch «Abgebrochen» mit Daten), nicht der Nenner des
+  Mockups.
+- «Aufnahmen im Zeitverlauf»: Balken je Tag aus `period.days`, **nach Ausgang getrennt** (gestapelt), nicht ein
+  Wert je Intervall wie im Mockup. Bei 90 und 365 Tagen fasst der Client die Tage zu Wochen bzw. Monaten
+  zusammen [A]. Eine Tabelle mit denselben Zahlen ist die Textalternative; die Balken sind keine Knöpfe.
+- «Aufnahmeergebnisse»: Anteile und Zahlen von Abgeschlossen, Unvollständig und Fehlgeschlagen, daneben die Zahl
+  der abgebrochenen.
+- «Aktueller Bestand» unter eigener Überschrift ohne Zeitraum: gespeicherte Aufnahmen, Speicherverbrauch mit frei
+  und gesamt, Serienregeln, laufende Aufnahmen (V-5, 13.4).
+- «Speicherauslastung pro Konto» mit der E-Mail-Adresse des Kontos, wie der Vertrag sie liefert, nicht mit Namen.
+- «Beliebteste Sender»: alle, die der Vertrag liefert (bis zehn), nicht vier.
+- Der Hinweis, dass der Verlauf das Löschen einer Aufnahme überlebt und Aufnahmezeit keine Zuschauerzeit ist.
 
 ### 16.4 Aufbewahrung und Datenschutz
 
@@ -1989,7 +2236,8 @@ Annahmen (19.3).
 | Aufnahmeordner auf der Platte von Konfiguration oder Cache | Volle Aufnahmen treffen den Server | Warnung in der Verwaltung (6.1), Reserve von 2 GiB |
 | Kopie von produktiv | Aufnahmen auf test oder dev, Schreiben in den Ordner von produktiv | Herkunftsmarke an jeder Stelle, Ordnermarke, Skripte (17.2) |
 | Kinderprofile sehen kaum Aufnahmen | Viele Sendungen haben keinen Treffer und damit keine Freigabe | Gewollt (DVR-006); Korrektur von Hand durch ein berechtigtes Profil setzt eine Freigabe |
-| Das Mockup fehlt | Die Oberflächen können nicht verbindlich gebaut werden | Pakete 6 und 7 warten (O-1); der Server-Teil hängt nicht davon ab |
+| Das Mockup fehlte (erledigt: V3 liegt seit dem 20. Dezember 2026 vor, 14.1); es zeigt nicht alle Zustände | Zustände, Gründe und Hinweise, die das Mockup nicht zeigt, könnten im Bau je Client verschieden entstehen | Die Ergänzung zum Mockup unter `docs/planning/mockups/32-aufnahmen/ergaenzung/` zeigt die fehlenden Zustände; 14.10 nennt, wie sie abgeleitet werden |
+| Die Fernsehseiten beider Apps werden umgebaut (E-M2) | Ein bestehendes Verhalten (sofort der letzte Sender) entfällt; Fehler treffen das Fernsehen der Apps, Rang 1 der Prioritäten | Eigener Schritt in Paket 7 mit eigener Prüfung; die betroffenen Tests werden bewusst angepasst (20.2), die übrigen Tests des Fernsehens bleiben unverändert grün |
 
 ### 19.2 Bekannte Einschränkungen
 
@@ -2029,7 +2277,9 @@ Annahmen (19.3).
   bei ihm an.
 - App-Fassungen vor diesem Release kennen keine Aufnahmen.
 - Keine Vorschaubilder beim Spulen, kein Herunterladen aufs Gerät, kein «als gesehen markieren», keine
-  Zuordnung für eine ganze Serie auf einmal.
+  Zuordnung und kein Löschen für eine ganze Serie auf einmal (E-M6), kein Bild aus dem Video (E-M8).
+- Der Filter «Sendungen» fasst alles ohne Treffer zusammen; Dokumentationen und Sport lassen sich nicht eigens
+  filtern (E-M3).
 
 ### 19.3 Annahmen, die nicht praktisch geprüft sind
 
@@ -2089,8 +2339,8 @@ Gründen verschoben (20.3). Keine Vorgabe entfällt.
 
 ### 20.2 Pakete
 
-Reihenfolge der Ausführung: 2, 4a, 3a, 3b, 4b, 4c, 5a, 5b, 5c, 8 (Server-Teil); 6 und 7, sobald das Mockup
-vorliegt; 9 zum Schluss. 4a kommt früh, weil es den Kern des Fernsehens berührt (Rang 1) und nichts von den
+Reihenfolge der Ausführung: 2, 4a, 3a, 3b, 4b, 4c, 5a, 5b, 5c, 8 (Server-Teil); 6 und 7 auf Marcos Bauauftrag;
+9 zum Schluss. 4a kommt früh, weil es den Kern des Fernsehens berührt (Rang 1) und nichts von den
 Aufnahmen voraussetzt.
 
 | # | Paket | Inhalt | Ergebnis | Vorgaben |
@@ -2104,10 +2354,29 @@ Aufnahmen voraussetzt.
 | 5a | **Metadaten** | Abgleich als Job mit Eindeutigkeitsregel (`metadata` liefert das Ergebnis, `recording` schreibt), Bilder, Bildroute, Korrektur, Altersfreigabe | Aufnahmen haben Bilder und Freigabe | DVR-006, DVR-008, DVR-009 |
 | 5b | **Wiedergabe Original** | Verteiler «Sitzungen beenden»; Sitzungsdienst, Entscheid, Stromzählung in drei Richtungen, Fortschritt, gespielte Zeit im Tageslimit, Meldepflicht; Probe über die Pipe; Playlist aus dem Index, auch für laufende Aufnahmen | Aufnahmen sind in der Form Original abspielbar | DVR-009, DVR-013 |
 | 5c | **Wiedergabe Wandlung** | Quelle «Aufnahme» im Transcoder (11.6), eigene Startfunktion, Entflechtung; gezielte ffmpeg-Tests zu den Annahmen 19.3 | Aufnahmen sind im Browser abspielbar | DVR-013 |
-| 6 | **Web-App** | Aufnahmebereich auf «Fernsehen», Seiten unter `/tv/recordings`, Aktionen im Programmführer, Knopf und Indikator im Live-Player, Wiedergabe, Korrektur, Reiter «Aufnahmen» der Verwaltung, Hinweis im Dialog «Konto löschen»; nach dem Mockup | Volle Funktion im Browser | DVR-017, Auftrag 6 |
-| 7 | **Android-Handy und Android-TV** | Dieselben Funktionen in beiden Apps, Wiedergabe über Media3, Meldungen, neue App-Fassungen | Volle Funktion in beiden Apps | DVR-017 |
-| 8 | **Statistik** | Auswertung des Verlaufs, Abschnitt `recordings` in `getStats`, Abschnitt in der Oberfläche | Der Betreiber sieht die Nutzung | DVR-019 |
+| 6 | **Web-App** | Erster Schritt, eigener Commit mit eigener Prüfung: die Vertragsergänzungen V-1 bis V-5 im Server (13.4: `api/openapi.yaml`, `task gen`, Handler, Vertragstest, Prüfung der Verträglichkeit). Danach nach Mockup und 14.10: Navigation, Aufnahmebereich auf «Fernsehen», Aufnahmeknopf in der Senderzeile, Seiten unter `/tv/recordings` mit Reitern, Filter und Suche, Einzelheiten und Serie, Dialoge, Auswahl und Kennzeichen im Programmführer, Knopf und Indikator im Live-Player, Wiedergabe, Korrektur, Reiter «Aufnahmen» der Verwaltung, Hinweis im Dialog «Konto löschen». Aufwand: **gross** | Volle Funktion im Browser | DVR-017, Auftrag 6 |
+| 7 | **Android-Handy und Android-TV** | Umbau der zwei Fernsehseiten (E-M2): «Fernsehen» ohne Live-Bild mit Senderliste und Aufnahmebereich, der zuletzt gesehene Sender in der Liste; Handy mit der Leiste «Fernsehen», «Programm», «Aufnahmen»; TV mit dem Eintrag «Aufnahmen» in der Leiste. Dazu dieselben Funktionen wie im Web in beiden Apps (14.8, 14.9), Wiedergabe über Media3, Meldungen, neue App-Fassungen; keine Statistik und keine Verwaltung (E-M7). Aufwand: **gross** | Volle Funktion in beiden Apps | DVR-017 |
+| 8 | **Statistik** | Auswertung des Verlaufs, Abschnitt `recordings` in `getStats`, Abschnitt in der Oberfläche als Reiter «Aufnahmen» der Statistik, nur Web (16, E-M7) | Der Betreiber sieht die Nutzung | DVR-019 |
 | 9 | **Abschluss** | Unabhängige Reviews (Architektur, Sicherheit, Code, Oberflächen), Prüfung jeder Vorgabe gegen Abschnitt 18, Dokumentation (Installation, Benutzer, HANDOVER, Verträglichkeit, Umgebungen), übrige Regeln in CLAUDE.md (22), ADR 0062 auf «angenommen», `task ci`, Abschlussbericht nach Abschnitt 13 des Auftrags | Abnahme | alle |
+
+Tests, die sich mit Marcos Entscheiden ändern (bewusst angepasst, nicht übersprungen):
+
+- **E-M1, Programmführer:** `web/e2e/tv.spec.ts` (Enter auf einer Zelle schaut heute sofort, im Führer über dem Bild
+  und auf der Seite des Führers; neu öffnet Enter die Auswahl, ein zweites Enter schaut);
+  `android/app-tv/src/test/kotlin/com/slouchcat/app/tv/livetv/LiveTvGuideScreenTest.kt`
+  (`theKeysOfTheGuideAndOkWatchesTheChannel`). Auf dem Handy wird die Tafel nur ergänzt;
+  `android/app-mobile/src/test/kotlin/com/slouchcat/app/mobile/livetv/LiveTvGuideScreenTest.kt` bekommt neue Fälle.
+- **E-M2, Fernsehseiten der Apps:** Handy `LiveTvFeatureTest.kt` (`theEntryOpensTheFirstChannelAndBackLeaves`)
+  und `LiveTvViewModelTest.kt` (gemerkter Sender startet beim Öffnen) unter
+  `android/app-mobile/src/test/kotlin/com/slouchcat/app/mobile/livetv/`; TV `LiveTvScreenTest.kt`
+  (`theEntrySitsBeforeTheRadioAndPlaysTheFirstChannel`), `LiveTvViewModelTest.kt`
+  (`theChannelWatchedLastPlaysFirstElseTheSmallestNumber`, `aRememberedChannelStartsAndAnUnknownOneIsIgnored`,
+  `theReturnPlaysTheChannelZappedToLast`), `LiveTvListScreenTest.kt` (`theEntryPlaysTheChannelWatchedLastAtOnce`,
+  `withoutAChannelWatchedLastTheSmallestNumberPlaysAndIsRemembered`) und `LiveTvGuideScreenTest.kt` (Weg zum
+  Führer) unter `android/app-tv/src/test/kotlin/com/slouchcat/app/tv/livetv/`.
+- **E-M4, Senderzeile:** keine vorhandene Prüfung ändert sich (`web/e2e/tv.spec.ts`, `Favorites.test.tsx`,
+  `LiveTvPage.test.tsx`, die `LiveTvListScreenTest.kt` beider Apps); neue Fälle belegen den zweiten Druck nach
+  rechts und die unveränderte Tabulatorfolge (14.2).
 
 ### 20.3 Verschiebungen gegenüber dem Auftrag
 
@@ -2115,7 +2384,7 @@ Aufnahmen voraussetzt.
    der Planung entsteht. Paket 2 bringt Ordner, Marke und das Einstellen der Kontingente.
 2. **Verlaufstabelle in Paket 4c statt 8:** Sie muss von der ersten Aufnahme an geführt werden, sonst fehlt
    Verlauf. Paket 8 bringt die Auswertung.
-3. **Oberfläche der Verwaltung in Paket 6 statt 2:** Sie folgt dem Mockup, das fehlt. Paket 2 bringt die
+3. **Oberfläche der Verwaltung in Paket 6 statt 2:** Sie folgt dem Mockup (14.7). Paket 2 bringt die
    Operationen; bis Paket 6 lässt sich über die Schnittstelle einstellen.
 4. **Rechte und Altersregel schon in Paket 3b:** Keine Operation für Zuschauer geht ohne sie in den Zweig. Die
    Freigabe selbst kommt mit dem Abgleich in Paket 5a; bis dahin ist jede Aufnahme für Profile mit Altersgrenze
@@ -2124,8 +2393,8 @@ Aufnahmen voraussetzt.
 6. **Regel 13 in CLAUDE.md schon in Paket 2:** Die neue Klasse im Wächter des Testbetriebs und die Regel gehören
    in denselben Commit.
 
-Die Pakete 2 bis 5c und 8 (Server-Teil) hängen nicht vom Mockup ab. Die Pakete 6 und 7 beginnen, wenn es
-vorliegt (O-1).
+Die Pakete 2 bis 5c und 8 (Server-Teil) hängen nicht vom Mockup ab. Die Pakete 6 und 7 warten nicht mehr auf
+das Mockup (es liegt seit dem 20. Dezember 2026 vor), sondern auf Marcos Bauauftrag.
 
 Fassungen: Server und Vertrag 1.60.0. Die Handy-App und die TV-App bekommen mit Paket 7 je eine neue Fassung;
 Nummern legt der Bau fest.
@@ -2134,9 +2403,8 @@ Nummern legt der Bau fest.
 
 ### 21.1 Offen: braucht Marco
 
-**O-1: Das Mockup.** `SlouchCat_DVR_Mockup.html` lag dem Auftrag nicht bei. Ohne die Datei lassen sich die
-Pakete 6 und 7 nicht verbindlich bauen. Gebraucht wird die Datei unter
-`docs/planning/mockups/32-aufnahmen/SlouchCat_DVR_Mockup.html`.
+Nichts. O-1 (das Mockup) ist erledigt: Es liegt seit dem 20. Dezember 2026 vor, und Marco hat die Fragen dazu
+entschieden (21.4).
 
 ### 21.2 Auf Marcos Wort nach Empfehlung entschieden
 
@@ -2189,12 +2457,23 @@ Gewöhnliche Umsetzungsdetails [E], hier gesammelt, damit sie auffindbar sind:
   Verlauf 400 Tage, ohne Profil und ohne Titel (16).
 - Eine Aufnahme ist eine Datei; Zeitstempel bleiben unverändert; der Index ist die Wahrheit für die Wiedergabe
   (6.3, 11.2).
-- Aufnahmen erscheinen nicht in der Suche von SlouchCat (DVR-009: nur unter Fernsehen › Aufnahmen).
+- Aufnahmen erscheinen nicht in der Suche von SlouchCat (DVR-009: nur unter Fernsehen › Aufnahmen); das
+  Suchfeld der Seite «Aufnahmen» (E-M3) sucht nur dort.
 - Kennungen von Aufnahmen und Regeln nach aussen sind zufällig, nicht fortlaufend (13).
 
 Verbindlich aus dem Auftrag und darum keine Festlegung dieses Konzepts [M]: Die Wiedergabe einer Aufnahme zählt
 als Strom und zum Tageslimit des Profils (Auftrag 8: «Bestehende globale Zeit- und Wiedergabebeschränkungen
 dürfen durch die Aufnahme-Wiedergabe nicht umgangen werden»).
+
+### 21.4 Mit dem Mockup entschieden (20. Dezember 2026)
+
+Mit dem Mockup V3 hat Marco am 20. Dezember 2026 acht Fragen zu den Oberflächen beantwortet (E-M1 bis E-M8):
+Auswahl mit «Schauen» zuerst im Programmführer, «Fernsehen» auf Handy und TV ohne Live-Bild, Filter «Alle»,
+«Filme», «Serien», «Sendungen» mit Suche, Stern vor dem Aufnahmeknopf, Planen bei vollem Kontingent mit Warnung,
+Aktionen nur je Folge, Statistik nur im Web, Ersatzkarte ohne Foto. E-M1 und E-M2 sind gegen die Empfehlung
+gewählt. Die Tabelle mit Frage, Antwort und Folge, die nach der Rangregel ohne Rückfrage entschiedenen Punkte und
+die Liste dessen, was das Mockup nicht zeigt, stehen in 14.10. Keiner der Entscheide aus 21.2 und 21.3 ist damit
+überholt.
 
 ## 22. Was sich an Regeln und Dokumenten ändert
 
@@ -2207,7 +2486,7 @@ dürfen durch die Aufnahme-Wiedergabe nicht umgangen werden»).
 - Konzept 31: Nachträge in 1.2, 5.9, 12, 13 und 21.6.
 - ADR 0062 neu (Status «vorgeschlagen»); Nachträge in ADR 0057 (Testbetrieb), ADR 0059 (ein Empfang) und
   ADR 0060 (Pause); alle gelten mit der Freigabe dieses Konzepts.
-- `docs/planning/04-entscheidungen.md`: Frage 41.
+- `docs/planning/04-entscheidungen.md`: Frage 41, Nachtrag vom 20. Dezember 2026 zum Mockup (14.10).
 - `docs/dev/CURRENT_STATUS.md`: Stand.
 
 **Mit dem Bau** (im jeweiligen Paket, der Rest gesammelt in Paket 9):
