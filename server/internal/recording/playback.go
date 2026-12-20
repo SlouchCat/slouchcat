@@ -565,18 +565,30 @@ func (s *Service) readPieces(ctx context.Context, ps *playSession) error {
 	ps.complete = ended
 	conv, from, pieces := ps.conv, ps.handed, ps.pieces
 	tell := conv != nil && (len(pieces) > from || ended && !ps.convEnded)
-	if tell {
-		ps.handed, ps.convEnded = len(pieces), ended
-	}
 	s.plmu.Unlock()
 	// The transcode session grows with the index (11.3): the segments it does not know yet, and
-	// the end once the recording has it. readMu keeps the calls in order.
-	if tell {
-		if err := conv.Extend(conversionSegments(pieces[from:], pieces[0].at), ended); err != nil {
-			s.log.WarnContext(ctx, "recording conversion not extended", "recording", ps.recording, "err", errClass(err))
+	// the end once the recording has it. readMu keeps the calls in order; what it was handed
+	// counts only once Extend took it. A transcode session that does not take them can never
+	// deliver the rest nor end its playlist: the playback ends (W-3).
+	if !tell {
+		return nil
+	}
+	err = conv.Extend(conversionSegments(pieces[from:], pieces[0].at), ended)
+	s.plmu.Lock()
+	defer s.plmu.Unlock()
+	if err == nil {
+		if ps.conv == conv {
+			ps.handed, ps.convEnded = len(pieces), ended
+		}
+		return nil
+	}
+	s.log.WarnContext(ctx, "recording conversion not extended, playback ended", "recording", ps.recording, "err", errClass(err))
+	for id, p := range s.plays {
+		if p == ps {
+			s.removeLocked(id)
 		}
 	}
-	return nil
+	return model.ErrNotFound
 }
 
 // conversionSegments are the segments of pieces for the transcoder, their times counted from base

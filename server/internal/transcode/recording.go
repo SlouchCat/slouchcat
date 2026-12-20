@@ -98,7 +98,11 @@ func NewRecordingPlan(p Probe, t Target, segs []RecordingSegment) (Plan, error) 
 }
 
 // appendRecording appends the next segments of a recording: each begins where the one before
-// ended, in bytes and in recording time, and a seam opens the next section. Known segments never
+// ended, in bytes and in recording time, and a seam opens the next section. The time of a segment
+// follows the one before (W-3): the cutter of package recording lifts a segment without length to
+// a millisecond, so the next one may begin a millisecond before the one before ended; it then
+// begins where that ended and keeps at least a millisecond. So the segments of the plan are always
+// the pieces of the form Original. A gap in the bytes or the time is refused. Known segments never
 // change; on an error nothing is appended.
 func (p *Plan) appendRecording(segs []RecordingSegment) error {
 	n := len(p.Segments)
@@ -113,15 +117,19 @@ func (p *Plan) appendRecording(segs []RecordingSegment) error {
 			return fmt.Errorf("recording segment %d: bytes %d..%d, duration %v", len(segments), s.Offset, s.End, s.Duration)
 		case end >= 0 && s.Offset != end:
 			return fmt.Errorf("recording segment %d begins at byte %d, the one before ended at %d", len(segments), s.Offset, end)
-		case at >= 0 && s.At != at:
+		case at >= 0 && s.At > at:
 			return fmt.Errorf("recording segment %d begins at %v, the one before ended at %v", len(segments), s.At, at)
 		}
 		if s.Seam && len(segments) > 0 {
 			section++
 		}
-		segments = append(segments, Segment{Start: s.At, Duration: s.Duration})
+		start, stop := s.At, s.At+s.Duration
+		if at >= 0 {
+			start, stop = at, max(stop, at+time.Millisecond)
+		}
+		segments = append(segments, Segment{Start: start, Duration: stop - start})
 		pieces = append(pieces, RecordingPiece{Offset: s.Offset, End: s.End, Section: section})
-		end, at = s.End, s.At+s.Duration
+		end, at = s.End, stop
 	}
 	p.Segments, p.Pieces = segments, pieces
 	if k := len(segments); k > 0 {

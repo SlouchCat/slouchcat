@@ -127,3 +127,37 @@ func TestRecordingPlaylist(t *testing.T) {
 		t.Errorf("ended playlist\n%s", ended)
 	}
 }
+
+// TestRecordingPlanFollowsTheTime (W-3): the cutter of package recording lifts a piece without
+// length to a millisecond; the next piece then begins a millisecond before it ended (two seams at
+// the same time, the first entry with a seam as old as itself). The plan takes every piece: the
+// segment begins where the one before ended and keeps at least a millisecond.
+func TestRecordingPlanFollowsTheTime(t *testing.T) {
+	ms := time.Millisecond
+	pieces := []RecordingSegment{
+		{Offset: 0, End: 10, At: 0, Duration: ms, Seam: true},
+		{Offset: 10, End: 20, At: 0, Duration: ms, Seam: true},
+		{Offset: 20, End: 30, At: 0, Duration: 4 * time.Second, Seam: true},
+		{Offset: 30, End: 40, At: 4 * time.Second, Duration: 4 * time.Second},
+	}
+	p, err := NewRecordingPlan(recordingProbe(), remuxTarget, pieces)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Segments) != len(pieces) {
+		t.Fatalf("%d segments for %d pieces", len(p.Segments), len(pieces))
+	}
+	want := []Segment{{Start: 0, Duration: ms}, {Start: ms, Duration: ms}, {Start: 2 * ms, Duration: 4*time.Second - 2*ms}, {Start: 4 * time.Second, Duration: 4 * time.Second}}
+	if !slices.Equal(p.Segments, want) {
+		t.Errorf("segments %v, want %v", p.Segments, want)
+	}
+	// Growing the same way.
+	s := &Session{rec: &recordingInput{}, plan: p, done: make([]bool, len(p.Segments)), changed: make(chan struct{})}
+	if err := s.Extend([]RecordingSegment{{Offset: 40, End: 50, At: 8 * time.Second, Duration: ms, Seam: true},
+		{Offset: 50, End: 60, At: 8 * time.Second, Duration: time.Second}}, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Plan(); len(got.Segments) != 6 || got.Segments[5].Start != 8*time.Second+ms || got.Duration != 9*time.Second {
+		t.Errorf("grown segments %v, duration %v", got.Segments, got.Duration)
+	}
+}

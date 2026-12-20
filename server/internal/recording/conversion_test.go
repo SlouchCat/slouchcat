@@ -26,12 +26,14 @@ import (
 
 // fakeConverter records the transcode sessions the recordings start and stop.
 type fakeConverter struct {
-	mu       sync.Mutex
-	caps     transcode.Capabilities
-	busy     bool          // StartRecording answers transcode.ErrBusy
-	stopWait chan struct{} // Stop waits for it when set
-	sessions map[string]*fakeConversion
-	stopped  []string
+	mu   sync.Mutex
+	caps transcode.Capabilities
+	busy bool // StartRecording answers transcode.ErrBusy
+	// extendErr is what the sessions' Extend answers.
+	extendErr error
+	stopWait  chan struct{} // Stop waits for it when set
+	sessions  map[string]*fakeConversion
+	stopped   []string
 }
 
 type fakeConversion struct {
@@ -43,6 +45,8 @@ type fakeConversion struct {
 	mu    sync.Mutex
 	segs  []transcode.RecordingSegment // handed by Extend
 	ended bool
+	// extendErr is what Extend answers.
+	extendErr error
 }
 
 func (f *fakeConverter) Capabilities() transcode.Capabilities { return f.caps }
@@ -57,7 +61,7 @@ func (f *fakeConverter) StartRecording(_ context.Context, id string, probe trans
 	if f.sessions == nil {
 		f.sessions = map[string]*fakeConversion{}
 	}
-	c := &fakeConversion{id: id, probe: probe, plan: plan, feed: feed, start: start, ended: ended}
+	c := &fakeConversion{id: id, probe: probe, plan: plan, feed: feed, start: start, ended: ended, extendErr: f.extendErr}
 	f.sessions[id] = c
 	return c, nil
 }
@@ -112,6 +116,9 @@ func (f *fakeConverter) waitStopped(t *testing.T, id string) {
 func (c *fakeConversion) Extend(segs []transcode.RecordingSegment, ended bool) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.extendErr != nil {
+		return c.extendErr
+	}
 	c.segs = append(c.segs, segs...)
 	c.ended = ended
 	return nil
@@ -451,5 +458,63 @@ func TestConversionSoundOfTheProfile(t *testing.T) {
 	}
 	if c := fc.only(t); c.plan.Target.AudioStream != 2 {
 		t.Errorf("sound %d, want stream 2 (deu)", c.plan.Target.AudioStream)
+	}
+}
+
+// TestConversionPlanTakesEveryPiece (W-3): pieces of the form Original whose times overlap by the
+// millisecond of a piece without length (an entry before a seam of the same time; two seams of the
+// same time; the first entry with a seam as old as itself) make a plan with a segment for every
+// piece.
+func TestConversionPlanTakesEveryPiece(t *testing.T) {
+	sec := time.Second
+	for _, c := range []struct {
+		name    string
+		entries []recstore.IndexEntry
+	}{
+		{"two seams of the same time", []recstore.IndexEntry{
+			{Offset: 0, Time: 0}, {Offset: 1000, Time: 4 * sec, Seam: true}, {Offset: 2000, Time: 4 * sec, Seam: true},
+			{Offset: 3000, Time: 8 * sec}, {Offset: 4000, Time: 12 * sec}}},
+		{"first entry with a seam as old as itself", []recstore.IndexEntry{
+			{Offset: 0, Time: 0, Seam: true}, {Offset: 1000, Time: 0, Seam: true}, {Offset: 2000, Time: 4 * sec},
+			{Offset: 3000, Time: 8 * sec}}},
+	} {
+		var cu cutter
+		pieces := append(cu.add(c.entries, true), cu.finish(5000, 16*sec)...)
+		plan, err := transcode.NewRecordingPlan(transcode.Probe{Streams: []transcode.Stream{{Index: 0, Type: "video", Codec: "h264"}}},
+			transcode.Target{Mode: transcode.ModeRemux, VideoCopy: true, AudioStream: -1}, conversionSegments(pieces, pieces[0].at))
+		if err != nil {
+			t.Errorf("%s: pieces %+v: %v", c.name, pieces, err)
+			continue
+		}
+		if len(plan.Segments) != len(pieces) {
+			t.Errorf("%s: %d segments for %d pieces", c.name, len(plan.Segments), len(pieces))
+		}
+	}
+}
+
+// TestConversionEndsWhenItCannotGrow (W-3): a transcode session that does not take the segments
+// the index closes later can never deliver them nor end its playlist: the playback ends, and the
+// next request finds none.
+func TestConversionEndsWhenItCannotGrow(t *testing.T) {
+	e := newPlayEnv(t)
+	fc := &fakeConverter{extendErr: errors.New("refused")}
+	e.svc.conv = fc
+	id, _ := e.recorded(1, model.RecordingRunning, 8)
+	s := login(pPrimary, 1)
+	out, err := e.start(s, id, browserCaps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := fc.only(t)
+	e.append(id, 8, 8)
+	if err := e.svc.ServePlaylist(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/x", nil), s, out.SessionID); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("playlist after a refused growth: %v, want not found", err)
+	}
+	fc.waitStopped(t, c.id)
+	if _, _, err := e.get(s, out.SessionID, 0); !errors.Is(err, model.ErrNotFound) {
+		t.Errorf("segment after the playback ended: %v", err)
+	}
+	if n := e.playCount(); n != 0 {
+		t.Errorf("%d playbacks after a refused growth", n)
 	}
 }
