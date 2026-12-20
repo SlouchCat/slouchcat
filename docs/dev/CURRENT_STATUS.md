@@ -2243,6 +2243,72 @@ waagrechten Überlauf; die Liste ist bei 1100 px 780 px breit (untereinander), b
 einzelnen Wörtern, die breiter sind als die rund 115 px, die die Seitenleiste (Bestand) übrig lässt.
 Bewusst geblieben: Code-Review H-10, H-11; Design H-6 und die mit «bleibt» beurteilten Abweichungen.
 
+**Nachbesserung der Nachprüfung** (20. Dezember 2026): `4706125cb` behebt N-1 (der Knopf «Beenden» bleibt
+fokussierbar, während sein Aufruf läuft: `aria-disabled` statt `disabled`, das Drücken wird ignoriert; der Fokus
+steht nach der Rückfrage wieder auf dem Knopf der Zeile), H-neu-1 (`OutcomeRegions`: Fehler in einer zweiten, immer
+vorhandenen Region `aria-live="assertive"`, Erfolge höflich) und H-neu-2 (`useRecordingsRefresh` plant mit dem
+Zeitpunkt des Abrufs neu; ein vorbeigegangenes Fensterende fragt nach 15 s, 30 s, 60 s, 120 s nach und hört dann
+auf). Vor der Korrektur rot: `vitest run useRecordingsRefresh.test.tsx RecordingsArea.test.tsx` `Tests 5 failed |
+19 passed (24)`, danach `Tests 24 passed (24)`. Geänderte Prüfung: H-7 erwartet `aria-disabled="true"` statt
+`toBeDisabled()` (es kommt weiterhin genau ein POST an). `3d680fa5f` nimmt den wartenden react-aria-Knopf
+(`data-pending`, setzt selbst `aria-disabled`) wieder aus dem gestrichelten Aussehen aus; gefunden von
+`task storybook:test` an `ui-draftbar--applying`.
+
+#### Bau: Paket 6, Schritt B3 (Web: Programmführer)
+
+Commit `3b9b3792a`. Mit Aufnahmeordner (Speicher nicht `unset`) trägt der Programmführer auf `/tv?view=guide` die
+Kennzeichen «Geplant» (geplant und wartend), «Läuft» und «Serie» als Wort mit Punkt und Akzentkante (Raute für
+«Serie»), im Namen der Zelle mitgelesen; darüber die Legende und der Satz «Sendung wählen, um zu schauen oder
+aufzunehmen.», im Kopf «Aufnahmen». Enter, Leertaste oder Klick öffnen an der Zelle die Auswahl (E-M1, neuer
+Baustein `CellMenu` in `web/src/ui` mit Story und Test, N-4): «Schauen» zuerst und fokussiert, dann je nach Kennzeichen
+und `canEdit` des Servers «Aufnehmen», «Aufnahme öffnen», «Aufnahme beenden» (fragt nach), «Aufnahme absagen» (ohne
+Rückfrage, Meldung «Planung entfernt.», bei einer Folge einer Serienregel mit dem Satz dazu) und «Serienregel
+öffnen». Der Kopf der Auswahl nennt «Wartend» mit Grund und «Erstellt von» aus den Listen des Kontos. Escape, Tab und
+Backspace schliessen nur die Auswahl, nie den Programmführer; der Fokus kehrt zur Zelle zurück. `r` öffnet
+«Aufnahme programmieren» (künftige Sendung: Einzelaufnahme mit `programmeStart` oder Serienregel; Warnung bei
+erreichtem Kontingent, der Knopf bleibt, E-M5) bzw. «Sendung aufnehmen» (laufende, E-M11 wie in B2); an einer
+markierten oder vergangenen Sendung sagt eine Meldung, warum nicht. 409 `programme_changed` liest den Programmführer
+neu. Ohne Aufnahmeordner ist der Programmführer unverändert (E-M9): `e2e/tv.spec.ts` blieb ohne Änderung grün.
+
+Belege: `vitest run src/ui/CellMenu.test.tsx` `4 passed`; `vitest run src/features/livetv` `Tests 217 passed`;
+`task e2e:quick E2E_PORT=8497 -- e2e/tv-guide-recordings.spec.ts` `1 passed` (neu, `@keyboard`), `-- e2e/tv.spec.ts
+e2e/tv-recordings-area.spec.ts` `6 passed`; `task web:storybook:update -- -g "CellMenu" --project chromium` `2 passed`,
+`task storybook:test` `620 passed`; `task web:check:fast` Ausgang 0 (`Tests 1714 passed`). Ansicht bei 320, 390, 768,
+1100, 1280, 1440 px (Raster, Auswahl offen, Dialog; Bilder nur im Scratchpad).
+
+Eigene Entscheide: die Auswahl nur im Programmführer der Seite; die Ebene über dem Bild (`LiveTvChannelPage`) wechselt
+mit Enter weiter den Sender. «Aufnahme öffnen» führt bis B5 auf den Reiter «Läuft gerade» bzw. «Geplant». Bei zu
+wenig Platz unter der Zelle steht die Auswahl darüber (react-aria). `E2EProgramme` kennt die Kennzeichen jetzt; dafür
+trägt `tv-recordings-area.spec.ts` an einer Stelle die Typangabe.
+
+#### Bau: Paket 6, Schritt B4 (Web: Aufnahmen)
+
+Commit `4887d0b07`. `/tv/recordings` hat im Kopf den Pfad «Fernsehen › Aufnahmen» und den Speicher (H7). «Fertig»
+zeigt die Filter «Alle», «Filme», «Serien», «Sendungen» und das Suchfeld «Aufnahmen suchen» (Adresse `media` und `q`,
+verzögert über `useSearchText`, ab zwei Zeichen an den Server) und das Kartenraster (`RecordingCard`, Etikett mit dem
+Zustandswort, Grund in einem Satz, Ersatzkarte). «Läuft gerade» zeigt die Karten des Bereichs mit «Beenden» (Rückfrage),
+«Geplant» die Zeilen mit den wartenden zuerst und dem Menü «…», das «Geplante Aufnahme» bzw. «Wartende Aufnahme»
+öffnet (Sender, Tag, Zeit, Art, «Erstellt von», Wartegrund; mit `canEdit` «Planung entfernen» ohne Rückfrage, sonst
+der Satz zum Recht); derselbe Dialog hängt jetzt am Menü «…» der Zeilen im Bereich auf `/tv`. «Serienregeln» zeigt
+«Sender · Jede Folge einmal · Nur dieser Sender», nächste Folge, Zahl, «Erstellt von», den Zustand und mit `canEdit`
+«Serienregel löschen» mit Rückfrage. Alle Listen laden über den Cursor nach (`useNearEnd`, `PageRetry`). Nach einer
+Änderung: Meldung, Fokus auf die Nachbarzeile (sonst den Reiter), `invalidateAfterChange`. 409 `sandbox` sagt ein
+eigener Satz in der Region für Fehler.
+
+Belege: `vitest run src/features/livetv` `Tests 223 passed` (neu `RecordingsPageContent.test.tsx`, 10 Tests);
+`task e2e:quick E2E_PORT=8497 -- e2e/tv-recordings-content.spec.ts e2e/tv-recordings.spec.ts
+e2e/tv-recordings-area.spec.ts e2e/tv-guide-recordings.spec.ts e2e/tv.spec.ts` `9 passed` (neu
+`tv-recordings-content.spec.ts`, `@keyboard`); `task web:check:fast` Ausgang 0 (`Tests 1622 passed`). Ansicht bei 320,
+390, 768, 1100, 1280, 1440 px; danach korrigiert: Zustand und «Serienregel löschen» stehen auf der Seite unter dem Text
+der Regel (bei 320 px war der Text auf ein Wort je Zeile gedrückt).
+
+Nicht in B4: Löschen einer fertigen Aufnahme. Das Mockup hat es nur in den Einzelheiten und im Menü der Folge (B5);
+eine Karte in «Fertig» hat dort keinen Auslöser. Darum gibt es den Dialog «Aufnahme löschen?» noch nicht; der Satz für
+`#web/loeschen-testbetrieb` («Im Testbetrieb werden keine Aufnahmen gelöscht.») steht schon in den Texten und in
+`recordingProblem`. Eine Karte führt bis B5 nirgends hin (kein Link, keine Attrappe); «Aufnahme öffnen» fehlt im Dialog
+«Geplante Aufnahme» aus demselben Grund. Geänderte Prüfung aus B3: die Meldung nach dem Absagen einer Folge heisst
+«Planung entfernt. Die Serienregel plant diese Folge nicht neu.» (Wortlaut des Mockups).
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
