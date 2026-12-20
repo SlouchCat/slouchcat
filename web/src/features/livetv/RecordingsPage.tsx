@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
+import { useBackFocus } from '@/features/catalog/useBackFocus';
 import { PageRetry } from '@/features/discover/ItemGrid';
 import discover from '@/features/discover/Discover.module.css';
 import { intlLocale } from '@/i18n';
@@ -89,6 +90,10 @@ const RECORDINGS_TABS_KEY = 'recordings-tabs';
 /** Prefix of the filter chips of «Fertig». */
 const RECORDINGS_MEDIA_KEY = 'recordings-media';
 const RECORDINGS_SEARCH_KEY = 'recordings-search';
+/** The grid of «Fertig»; its cards are `rec-card-<id>` (useBackFocus returns to the one left from). */
+const RECORDINGS_GRID_KEY = 'recordings-grid';
+const RECORDING_CARD_PREFIX = 'rec-card';
+const recordingCardKey = (id: string) => `${RECORDING_CARD_PREFIX}-${id}`;
 
 /** The four parts in the order of the tabs (concept 32, 14.4). */
 const PARTS = ['library', ...RECORDINGS_VIEWS] as const;
@@ -130,7 +135,7 @@ const neighbourKey = (keys: readonly string[], index: number, part: Part) =>
  * (waiting first) with the menu «…», «Serienregeln» the rules with «Serienregel löschen». The
  * lists load as they scroll. What is listed and who may change it is the server's answer (9.2,
  * 9.3, rule 12): 404 means TV is not allowed; an empty part says so in a sentence. A card opens
- * nothing yet: the page of a recording comes with B5.
+ * the page of its recording or of its series (B5).
  */
 export function RecordingsPage() {
   const { t, i18n } = useTranslation();
@@ -233,6 +238,11 @@ export function RecordingsPage() {
   useEffect(() => {
     if (near && hasNext && !nextBusy && !nextFailed) void fetchNext?.();
   }, [near, hasNext, nextBusy, nextFailed, fetchNext, pageCount]);
+  // Back from the page of a recording or a series: the focus on the card it was opened from.
+  useBackFocus(
+    RECORDING_CARD_PREFIX,
+    part === 'library' ? items.map((entry) => recordingCardKey(entry.id)) : [],
+  );
   const emptyBody = EMPTY_BODY[part];
   const notAllowed = [library, running, upcoming, rules].some((query) =>
     isApiError(query.error, 404),
@@ -299,11 +309,22 @@ export function RecordingsPage() {
   let body = null;
   if (part === 'library') {
     body = (
-      <div className={styles.pageGrid}>
+      <SpatialGroup
+        as="ul"
+        focusKey={RECORDINGS_GRID_KEY}
+        className={`${styles.cardList} ${styles.pageGrid}`}
+        aria-label={t('liveTv.recordings.tabs.library')}
+      >
         {items.map((recording) => (
-          <RecordingCard key={recording.id} recording={recording} channel={channelOf(recording)} />
+          <li key={recording.id}>
+            <RecordingCard
+              recording={recording}
+              channel={channelOf(recording)}
+              focusKey={recordingCardKey(recording.id)}
+            />
+          </li>
         ))}
-      </div>
+      </SpatialGroup>
     );
   } else if (part === 'running') {
     body = (

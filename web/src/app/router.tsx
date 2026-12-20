@@ -893,6 +893,23 @@ const tvRecordingsRoute = createRoute({
   component: lazyRouteComponent(() => import('@/features/livetv/RecordingsPage'), 'RecordingsPage'),
 });
 
+// concept 32, 14.4: one recording and the episodes of a series; static under `/tv/recordings`, so
+// both win over the channel's `/tv/$channelId` (router.test.ts).
+const tvRecordingRoute = createRoute({
+  getParentRoute: () => chromeRoute,
+  path: '/tv/recordings/$recordingId',
+  component: lazyRouteComponent(() => import('@/features/livetv/RecordingPage'), 'RecordingPage'),
+});
+
+const tvRecordingSeriesRoute = createRoute({
+  getParentRoute: () => chromeRoute,
+  path: '/tv/recordings/series/$seriesKey',
+  component: lazyRouteComponent(
+    () => import('@/features/livetv/RecordingSeriesPage'),
+    'RecordingSeriesPage',
+  ),
+});
+
 const picksPageRoute = createRoute({
   getParentRoute: () => chromeRoute,
   path: '/picks',
@@ -1009,6 +1026,8 @@ export const routeTree = rootRoute.addChildren([
         tvRoute,
         // concept 32
         tvRecordingsRoute,
+        tvRecordingRoute,
+        tvRecordingSeriesRoute,
         // concept 25
         titleRoute,
         wishesViewerRoute,

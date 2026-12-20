@@ -279,10 +279,8 @@ export function LiveTvPage() {
         setRecordFor({ channel, programme: programme ?? null });
         break;
       case 'open':
-        // The page of the recording comes with its details (B5); until then its part of «Aufnahmen».
-        void navigate({
-          href: paths.tvRecordings(mark?.state === 'recording' ? 'running' : 'upcoming'),
-        });
+        // The page of the recording (B5).
+        if (mark) void navigate({ href: paths.tvRecording(mark.id) });
         break;
       case 'stop':
         if (mark && programme) {

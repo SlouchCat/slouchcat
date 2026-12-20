@@ -194,7 +194,7 @@ describe('the recordings of «Fernsehen»', () => {
     );
 
     // The blocks in the order of 14.2.
-    await within(aside).findByRole('article', { name: 'Tatort' });
+    await within(aside).findByRole('link', { name: /^Tatort, / });
     expect(
       within(aside)
         .getAllByRole('heading', { level: 3 })
@@ -249,8 +249,9 @@ describe('the recordings of «Fernsehen»', () => {
 
     // Recent: three cards; without a poster the stand-in names line above, title, date and length.
     const recent = within(aside).getByRole('region', { name: 'Zuletzt aufgenommen' });
-    const cards = within(recent).getAllByRole('article');
-    expect(cards.map((card) => card.getAttribute('aria-label'))).toEqual([
+    // Each card is one link (B5): its name starts with the title, then state and more.
+    const cards = within(within(recent).getByRole('list')).getAllByRole('link');
+    expect(cards.map((card) => card.getAttribute('aria-label')?.split(', ')[0])).toEqual([
       'Tatort',
       'Bergdoktor',
       'Wetter',
@@ -364,7 +365,7 @@ describe('the recordings of «Fernsehen»', () => {
     const line = screen.getAllByRole('link', { name: /^1Eins/ })[0]!;
     expect(within(line).getByText('Aufnahme läuft')).toBeVisible();
     const open = screen.getByRole('link', { name: 'Aufnahme öffnen: Zwei' });
-    expect(open).toHaveAttribute('href', '/tv/recordings?view=running');
+    expect(open).toHaveAttribute('href', '/tv/recordings/r2');
     expect(open).toHaveAttribute('tabindex', '-1');
   });
 
@@ -726,7 +727,7 @@ describe('the recordings of «Fernsehen»', () => {
     expect(ruleRow.querySelector('svg')).not.toBeNull();
 
     // The stand-in: the mark with the channel's name; title and date not again below it.
-    const card = await within(aside).findByRole('article', { name: 'Krimi' });
+    const card = await within(aside).findByRole('link', { name: /^Krimi, / });
     expect(within(card).getAllByText('Zwei').length).toBeGreaterThan(0);
     expect(within(card).getAllByText('Krimi')).toHaveLength(1);
 

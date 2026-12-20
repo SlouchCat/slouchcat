@@ -11,6 +11,8 @@ import {
   Skeleton,
   SpatialButton,
   SpatialButtonLink,
+  SpatialGroup,
+  SpatialTextLink,
   StorageMeter,
 } from '@/ui';
 import { ChannelLogo } from './NowNext';
@@ -216,7 +218,10 @@ export function RunningCard({ recording, now, onStop, stopping, focusKey }: Runn
           </Chip>
           <span className={styles.runningChannel}>{recording.channelName}</span>
         </div>
-        <p className={styles.runningTitle}>{title}</p>
+        {/* The title leads to the page of the recording (B5). */}
+        <p className={styles.runningTitle}>
+          <SpatialTextLink href={paths.tvRecording(recording.id)}>{title}</SpatialTextLink>
+        </p>
         {subtitle && <p className={styles.runningMeta}>{subtitle}</p>}
         <p className={styles.runningLine}>
           <span>
@@ -321,6 +326,7 @@ export function UpcomingRow({
         )}
       </span>
       <span className={styles.rowText}>
+        {/* The page of the recording opens from «Geplante Aufnahme» (B5): one stop per row. */}
         <span className={styles.rowTitle}>{recordingTitle(recording)}</span>
         <span className={styles.rowLine}>{line}</span>
         {waiting && (
@@ -407,7 +413,16 @@ export function RuleRow({
         )}
       </span>
       <span className={styles.rowText}>
-        <span className={styles.rowTitle}>{rule.title}</span>
+        <span className={styles.rowTitle}>
+          {/* On the page the title leads to the episodes of the rule's series (V-2). */}
+          {full && rule.seriesKey ? (
+            <SpatialTextLink href={paths.tvRecordingSeries(rule.seriesKey)}>
+              {rule.title}
+            </SpatialTextLink>
+          ) : (
+            rule.title
+          )}
+        </span>
         <span className={styles.rowLine}>
           {full
             ? [rule.channelName, t('liveTv.recordings.page.everyEpisode')].join(
@@ -599,17 +614,22 @@ export function RecordingsArea({
             <p className={styles.emptyHelp}>{t('liveTv.recordings.empty.library.body')}</p>
           </div>
         ) : (
-          <div className={styles.recentGrid}>
+          <SpatialGroup
+            as="ul"
+            className={`${styles.cardList} ${styles.recentGrid}`}
+            aria-label={t('liveTv.recordings.area.recent')}
+          >
             {recentItems.map((recording) => (
-              <RecordingCard
-                key={recording.id}
-                recording={recording}
-                channel={
-                  recording.channelId === undefined ? undefined : logos.get(recording.channelId)
-                }
-              />
+              <li key={recording.id}>
+                <RecordingCard
+                  recording={recording}
+                  channel={
+                    recording.channelId === undefined ? undefined : logos.get(recording.channelId)
+                  }
+                />
+              </li>
             ))}
-          </div>
+          </SpatialGroup>
         )}
       </AreaBlock>
     </aside>

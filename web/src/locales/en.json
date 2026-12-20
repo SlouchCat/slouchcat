@@ -10310,7 +10310,8 @@
         "rule": "Series rule created: “{{title}}” will be recorded.",
         "cancelledRule": "Removed from schedule. The series rule does not schedule this episode again.",
         "removed": "Removed from schedule.",
-        "ruleDeleted": "Series rule deleted."
+        "ruleDeleted": "Series rule deleted.",
+        "deleted": "Recording deleted."
       },
       "stop": {
         "title": "Stop recording?",
@@ -10349,7 +10350,7 @@
         "alreadyRecorded": "This programme is being recorded already.",
         "ended": "This programme is over.",
         "alreadyPlanned": "This programme is scheduled already.",
-        "openHelp": "To the recordings"
+        "openHelp": "Details of the recording"
       },
       "sandbox": {
         "recording": "This recording comes from the other mode. This server does not change it.",
@@ -10394,6 +10395,59 @@
           "programme": "Programmes"
         },
         "everyEpisode": "Every episode once · This channel only"
+      },
+      "delete": {
+        "button": "Delete",
+        "title": "Delete recording?",
+        "body": "“{{title}}” is deleted for the whole account. {{size}} become free. The statistics stay.",
+        "episodeNote": "The other episodes of the series stay.",
+        "confirm": "Delete for good"
+      },
+      "detail": {
+        "notFound": "This recording is not here, or not any more.",
+        "toRecordings": "To the recordings",
+        "allEpisodes": "All episodes of the series",
+        "quality": "Original quality",
+        "notYours": "Only its creator and the main profile may change this recording.",
+        "missingNote_one": "{{count, number}} minute missing",
+        "missingNote_other": "{{count, number}} minutes missing",
+        "seamsNote_one": "{{count, number}} interruption",
+        "seamsNote_other": "{{count, number}} interruptions",
+        "since": "since {{time}}",
+        "info": "Recording information",
+        "date": "Recorded on",
+        "size": "Storage",
+        "margins": "Before / after",
+        "marginsValue": "{{before}} / {{after}} min",
+        "recorded": "Recording time",
+        "broadcast": "Broadcast time",
+        "missing": "Missing time",
+        "missingNone": "none",
+        "seams": "Interruptions",
+        "media": {
+          "movie": "Movie",
+          "show": "Series",
+          "programme": "Programme"
+        },
+        "metadata": {
+          "label": "Metadata",
+          "matched": "Matched",
+          "programme": "Programme data",
+          "removed": "Match removed"
+        }
+      },
+      "series": {
+        "episode": "E{{number}} · {{title}}",
+        "season": "Season {{number}}",
+        "otherEpisodes": "More episodes",
+        "empty": "No episode of this series is fully recorded.",
+        "notFound": "This series is not here, or not any more.",
+        "rule": "Series rule · only {{channel}}",
+        "ruleBy": "Series rule by {{name}} · only {{channel}}"
+      },
+      "episodeMenu": {
+        "scope": "Applies to this episode only",
+        "deleteHelp": "The other episodes stay"
       }
     }
   }

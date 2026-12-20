@@ -132,7 +132,7 @@ test('the content of «Aufnahmen» by keyboard: filters, search, «Geplante Aufn
     const main = page.getByRole('main');
     await expect(main.getByRole('navigation', { name: 'Pfad' })).toBeVisible();
     await expect(main.getByRole('meter', { name: 'Speicher des Kontos' })).toBeVisible();
-    await expect(main.getByRole('article', { name: 'E2E Krimi' })).toBeVisible();
+    await expect(main.getByRole('link', { name: /^E2E Krimi, / })).toBeVisible();
     const tabs = page.getByRole('group', { name: 'Bereiche der Aufnahmen' });
     const finished = tabs.getByRole('button', { name: /^Fertig/ });
     const planned = tabs.getByRole('button', { name: /^Geplant/ });
@@ -185,6 +185,9 @@ test('the content of «Aufnahmen» by keyboard: filters, search, «Geplante Aufn
     // «Planung entfernen» cancels without a further question; the focus goes to the neighbour.
     await page.keyboard.press('Enter');
     await expect(dialog).toBeVisible();
+    // Between «Schliessen» and «Planung entfernen» stands «Aufnahme öffnen» (B5).
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('link', { name: 'Aufnahme öffnen' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(dialog.getByRole('button', { name: 'Planung entfernen' })).toBeFocused();
     await page.keyboard.press('Enter');

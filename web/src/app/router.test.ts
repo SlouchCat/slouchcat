@@ -17,6 +17,15 @@ describe('the routes under /tv', () => {
     expect(leafOf('/tv/recordings')).toBe('/_authed/_active/_chrome/tv/recordings');
   });
 
+  it('opens a recording and the episodes of a series under /tv/recordings (B5)', () => {
+    expect(leafOf('/tv/recordings/01JABCDEFGHJKMNPQRSTVWXYZ0')).toBe(
+      '/_authed/_active/_chrome/tv/recordings/$recordingId',
+    );
+    expect(leafOf('/tv/recordings/series/0123456789abcdef0123456789abcdef')).toBe(
+      '/_authed/_active/_chrome/tv/recordings/series/$seriesKey',
+    );
+  });
+
   it('still opens a channel for /tv/<id> and the list for /tv', () => {
     expect(leafOf('/tv/7')).toBe('/_authed/_active/tv/$channelId');
     expect(leafOf('/tv')).toBe('/_authed/_active/_chrome/tv');

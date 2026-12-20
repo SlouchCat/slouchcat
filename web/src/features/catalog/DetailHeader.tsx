@@ -46,6 +46,11 @@ interface DetailHeaderProps {
    * on the first section under the cover.
    */
   belowBack?: string;
+  /**
+   * What the cover shows without an image, instead of the Slouchcat mark: the stand-in of a TV
+   * recording without a match (concept 32, E-M8). Drawn in the frame of `cover`.
+   */
+  coverFallback?: ReactNode;
   /** Over the top right of the cover: the pen of the metadata editor (concept 15 7.4). */
   coverTool?: ReactNode;
   /**
@@ -85,6 +90,7 @@ export function DetailHeader({
   stack = false,
   onBack,
   belowBack,
+  coverFallback,
   coverTool,
   coverMark,
   kicker,
@@ -156,7 +162,7 @@ export function DetailHeader({
               : styles.posterFallback
         }
       >
-        <PosterFallback />
+        {coverFallback ?? <PosterFallback />}
       </span>
     );
   }

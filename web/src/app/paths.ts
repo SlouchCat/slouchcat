@@ -116,6 +116,11 @@ export const paths = {
   /** «Aufnahmen» of the account (concept 32, 14.4); `view` the part shown, «Fertig» without. */
   tvRecordings: (view?: TvRecordingsView) =>
     tvHref('/tv/recordings', view === undefined ? [] : [`view=${view}`]),
+  /** The page of one recording (concept 32, 14.4): head, state, notes and its facts. */
+  tvRecording: (recordingId: string) => `/tv/recordings/${encodeURIComponent(recordingId)}`,
+  /** The episodes of a series of the account (14.4, E-M6), by its `seriesKey` (V-2). */
+  tvRecordingSeries: (seriesKey: string) =>
+    `/tv/recordings/series/${encodeURIComponent(seriesKey)}`,
   /** A library with every title the active profile may see (concept 08). */
   library: (id: number) => `/libraries/${id}`,
   /** An audiobook series of a library with its volumes (concept 19 D4.3). */

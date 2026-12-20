@@ -357,6 +357,17 @@
 
 /* ---------- the card of a recording (N-3) ---------- */
 
+/* A grid of cards as a list (B5): one item per card, without the list's marks. */
+.cardList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cardList > li {
+  min-width: 0;
+}
+
 /* «Zuletzt aufgenommen»: at most three cards (A5.3), none narrower than a phone poster, so their
    state word is never cut (W-6 of the design review); a narrow area puts the third under the
    others. Under the list on a wide screen no wider than three posters. */
@@ -372,6 +383,17 @@
   flex-direction: column;
   gap: var(--sc-space-1);
   min-width: 0;
+  border-radius: var(--sc-radius-md);
+  color: inherit;
+  text-decoration: none;
+  outline-offset: var(--sc-focus-ring-offset);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cardNotes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
 }
 
 .cardImage {
@@ -689,4 +711,164 @@
 
 .pageRows {
   max-inline-size: 56rem;
+}
+
+/* One link per card (B5): the ring of the app round the whole card, as on PosterCard. */
+.card:focus-visible .cardTitle {
+  color: var(--sc-color-text-primary);
+}
+
+@media (hover: hover) {
+  .card:hover .cardTitle {
+    text-decoration: underline;
+  }
+}
+
+/* ---------- the page of a recording and of a series (14.4, B5) ---------- */
+
+/* The stand-in as the cover of the head: it fills the frame of the poster (E-M8). */
+.headStandIn {
+  block-size: 100%;
+}
+
+.detailFacts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+.detailChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  margin: 0;
+}
+
+/* The notes beside the state: reason, missing time, seams, flags; yellow, red when it failed. */
+.detailNotes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  margin: 0;
+  padding: 0;
+  color: var(--sc-color-state-warning);
+  font-size: var(--sc-font-size-sm);
+  list-style: none;
+}
+
+.detailNotes > li {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: flex-start;
+}
+
+.detailNotes > li > svg {
+  flex: none;
+  margin-block-start: 0.15em;
+}
+
+.detailNotes > li[data-tone='danger'] {
+  color: var(--sc-color-state-danger);
+}
+
+/* Actions, the sentence about the right and the regions of a result in one block: the regions
+   add no room while empty; a message stands below the actions. */
+.detailActions {
+  display: flex;
+  flex-direction: column;
+}
+
+.detailActions > * + * {
+  margin-block-start: var(--sc-space-3);
+}
+
+.detailActions > .detailRegions {
+  display: flex;
+  flex-direction: column;
+  margin-block-start: 0;
+}
+
+.detailRegions .outcomeRegion > * {
+  margin-block: 0;
+}
+
+.detailActions .detailRegions .outcomeRegion > * {
+  margin-block-start: var(--sc-space-3);
+}
+
+/* Without a message the regions stand out of the flow: no gap of the head for nothing. */
+.detailRegions:not(:has(.outcomeRegion > *)) {
+  position: absolute;
+}
+
+/* The seasons of a series page, each a heading over its episode lines. */
+.seriesBody {
+  gap: var(--sc-space-8);
+}
+
+.seasonBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+.episodes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One episode: still, text, the menu «…» at the row end (14.4). */
+.episode {
+  display: flex;
+  gap: var(--sc-space-3);
+  align-items: flex-start;
+  padding: var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+}
+
+.episodeStill {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+  inline-size: clamp(6rem, 28%, 12rem);
+  aspect-ratio: 16 / 9;
+  border-radius: var(--sc-radius-sm);
+  background-color: var(--sc-color-surface-2);
+  color: var(--sc-color-text-muted);
+}
+
+.episodeStill > img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.episodeText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.episodeTitle {
+  font-weight: var(--sc-font-weight-semibold);
+  overflow-wrap: anywhere;
+}
+
+.episodeState {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+  margin-block-start: var(--sc-space-1);
 }

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
-import { Chip, FactList, Text, useSpatialHold } from '@/ui';
+import { ButtonLink, Chip, FactList, Text, useSpatialHold } from '@/ui';
+import { paths } from '@/app/paths';
 import { AriaButton, FormDialog } from '@/ui/aria';
 import { ChannelLogo } from './NowNext';
 import { clockTime } from './programme';
@@ -24,7 +25,7 @@ interface PlannedDialogProps {
  * «Erstellt von». With `canEdit` (V-6) «Planung entfernen», which cancels without a further
  * question; an episode of a series rule says that the rule does not plan it again (7.1). Without
  * the right a sentence says who may (9.2). Loaded on demand from a browsing page; it holds the
- * page's arrow keys while open. «Aufnahme öffnen» comes with the page of a recording (B5).
+ * page's arrow keys while open. «Aufnahme öffnen» leads to the page of the recording (B5).
  */
 export function PlannedDialog({ recording, channel, now, onRemove, onClose }: PlannedDialogProps) {
   const { t, i18n } = useTranslation();
@@ -87,6 +88,13 @@ export function PlannedDialog({ recording, channel, now, onRemove, onClose }: Pl
           <AriaButton variant="ghost" onPress={onClose}>
             {t('common.close')}
           </AriaButton>
+          <ButtonLink
+            variant="secondary"
+            icon="chevronRight"
+            href={paths.tvRecording(recording.id)}
+          >
+            {t('liveTv.recordings.choice.open')}
+          </ButtonLink>
           {recording.canEdit && (
             <AriaButton
               variant="danger"

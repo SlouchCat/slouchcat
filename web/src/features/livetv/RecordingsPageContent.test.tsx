@@ -97,9 +97,9 @@ describe('the recordings page with its content', () => {
   it('lists «Fertig» as cards with the state word and the reason, filters and search only there', async () => {
     setup();
     renderApp('/tv/recordings');
-    const card = await screen.findByRole('article', { name: 'Doku' });
+    const card = await screen.findByRole('link', { name: /^Doku, / });
     expect(within(card).getByText('Unvollständig')).toBeVisible();
-    expect(screen.getByRole('article', { name: 'Krimi' })).toBeVisible();
+    expect(screen.getByRole('link', { name: /^Krimi, / })).toBeVisible();
     const filters = screen.getByRole('region', { name: 'Filter der Aufnahmen' });
     expect(
       within(filters)
@@ -107,18 +107,51 @@ describe('the recordings page with its content', () => {
         .map((button) => button.textContent),
     ).toEqual(['Alle', 'Filme', 'Serien', 'Sendungen']);
     expect(within(filters).getByRole('searchbox', { name: 'Aufnahmen suchen' })).toBeVisible();
-    // No link: the page of a recording comes later (B5), a card leads nowhere yet.
-    expect(within(card).queryByRole('link')).toBeNull();
+    // The whole card is one link to the page of its recording (B5), named by title, state and
+    // date; the reason is its description.
+    expect(card).toHaveAttribute('href', '/tv/recordings/d2');
+    expect(card).toHaveAccessibleName(/^Doku, Unvollständig, Eins · /);
+    expect(card).toHaveAccessibleDescription('Der Sender lieferte kein Bild.');
 
     await userEvent.click(screen.getByRole('button', { name: /^Läuft gerade/ }));
     expect(await screen.findByRole('article', { name: 'Nachrichten' })).toBeVisible();
     expect(screen.queryByRole('region', { name: 'Filter der Aufnahmen' })).toBeNull();
   });
 
+  it('leads from running, planned and rule rows to the pages of recording and series (B5)', async () => {
+    recordingsApi({
+      channels,
+      views: {
+        running: () => json(page([runningOne])),
+        upcoming: () => json(page([planned])),
+      },
+      rules: () => json({ items: [rule('s1', 'Bergdoktor', { seriesKey: 'k1' })] }),
+    });
+    renderApp('/tv/recordings?view=running');
+    expect(await screen.findByRole('link', { name: 'Nachrichten' })).toHaveAttribute(
+      'href',
+      '/tv/recordings/r1',
+    );
+    await userEvent.click(screen.getByRole('button', { name: /^Geplant/ }));
+    // A planned row keeps one stop, its menu «…»; «Geplante Aufnahme» leads on.
+    await userEvent.click(await screen.findByRole('button', { name: 'Optionen: Bergdoktor' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Geplante Aufnahme' });
+    expect(within(dialog).getByRole('link', { name: 'Aufnahme öffnen' })).toHaveAttribute(
+      'href',
+      '/tv/recordings/p1',
+    );
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(screen.getByRole('button', { name: /^Serienregeln/ }));
+    expect(await screen.findByRole('link', { name: 'Bergdoktor' })).toHaveAttribute(
+      'href',
+      '/tv/recordings/series/k1',
+    );
+  });
+
   it('puts the kind and the search into the address, the search after a moment', async () => {
     setup();
     const { router } = renderApp('/tv/recordings');
-    await screen.findByRole('article', { name: 'Krimi' });
+    await screen.findByRole('link', { name: /^Krimi, / });
     await userEvent.click(screen.getByRole('button', { name: 'Filme' }));
     await waitFor(() => expect(router.state.location.search).toEqual({ media: 'movie' }));
     await userEvent.type(screen.getByRole('searchbox', { name: 'Aufnahmen suchen' }), 'Kr');
@@ -258,8 +291,8 @@ describe('the recordings page with its content', () => {
       return fallback!(input);
     });
     renderApp('/tv/recordings');
-    expect(await screen.findByRole('article', { name: 'Doku' })).toBeVisible();
-    expect(screen.getByRole('article', { name: 'Krimi' })).toBeVisible();
+    expect(await screen.findByRole('link', { name: /^Doku, / })).toBeVisible();
+    expect(screen.getByRole('link', { name: /^Krimi, / })).toBeVisible();
     expect(pages).toEqual(['', 'c2']);
   });
   it('opens «Geplante Aufnahme» from the menu «…» of a planned row in the area of «Fernsehen»', async () => {
@@ -289,7 +322,7 @@ describe('the recordings page with its content', () => {
       setup();
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       const { router } = renderApp('/tv/recordings');
-      await screen.findByRole('article', { name: 'Krimi' });
+      await screen.findByRole('link', { name: /^Krimi, / });
       await user.type(screen.getByRole('searchbox', { name: 'Aufnahmen suchen' }), 'Kr');
       // Within the 300 ms of the search: another tab.
       await user.click(screen.getByRole('button', { name: /^Geplant/ }));
@@ -311,7 +344,7 @@ describe('the recordings page with its content', () => {
       setup();
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       const { router } = renderApp('/tv/recordings');
-      await screen.findByRole('article', { name: 'Krimi' });
+      await screen.findByRole('link', { name: /^Krimi, / });
       await user.type(screen.getByRole('searchbox', { name: 'Aufnahmen suchen' }), 'Kr');
       // Within the 300 ms of the search: another tab, the delay passes there, then back.
       await user.click(screen.getByRole('button', { name: /^Geplant/ }));
@@ -330,7 +363,7 @@ describe('the recordings page with its content', () => {
   it('says that one character is no search yet and does not send it (H-5, V-4)', async () => {
     setup();
     const { router } = renderApp('/tv/recordings');
-    await screen.findByRole('article', { name: 'Krimi' });
+    await screen.findByRole('link', { name: /^Krimi, / });
     const field = screen.getByRole('searchbox', { name: 'Aufnahmen suchen' });
     expect(field).not.toHaveAccessibleDescription();
     await userEvent.type(field, 'K');
@@ -347,7 +380,7 @@ describe('the recordings page with its content', () => {
   it('sends the chosen kind with the request of «Fertig» (V-3)', async () => {
     setup();
     renderApp('/tv/recordings');
-    await screen.findByRole('article', { name: 'Krimi' });
+    await screen.findByRole('link', { name: /^Krimi, / });
     await userEvent.click(screen.getByRole('button', { name: 'Serien' }));
     await waitFor(() =>
       expect(libraryRequests().some((query) => query.get('media') === 'show')).toBe(true),

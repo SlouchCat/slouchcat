@@ -10310,7 +10310,8 @@
         "rule": "Serienregel angelegt: «{{title}}» wird aufgenommen.",
         "cancelledRule": "Planung entfernt. Die Serienregel plant diese Folge nicht neu.",
         "removed": "Planung entfernt.",
-        "ruleDeleted": "Serienregel gelöscht."
+        "ruleDeleted": "Serienregel gelöscht.",
+        "deleted": "Aufnahme gelöscht."
       },
       "stop": {
         "title": "Aufnahme beenden?",
@@ -10349,7 +10350,7 @@
         "alreadyRecorded": "Diese Sendung wird schon aufgenommen.",
         "ended": "Diese Sendung ist vorbei.",
         "alreadyPlanned": "Diese Sendung ist schon geplant.",
-        "openHelp": "Zu den Aufnahmen"
+        "openHelp": "Einzelheiten der Aufnahme"
       },
       "sandbox": {
         "recording": "Diese Aufnahme stammt aus dem anderen Betrieb. Dieser Server ändert sie nicht.",
@@ -10394,6 +10395,59 @@
           "programme": "Sendungen"
         },
         "everyEpisode": "Jede Folge einmal · Nur dieser Sender"
+      },
+      "delete": {
+        "button": "Löschen",
+        "title": "Aufnahme löschen?",
+        "body": "«{{title}}» wird für das ganze Konto gelöscht. {{size}} werden frei. Die Statistik bleibt erhalten.",
+        "episodeNote": "Die übrigen Folgen der Serie bleiben.",
+        "confirm": "Endgültig löschen"
+      },
+      "detail": {
+        "notFound": "Diese Aufnahme gibt es nicht oder nicht mehr.",
+        "toRecordings": "Zu den Aufnahmen",
+        "allEpisodes": "Alle Folgen der Serie",
+        "quality": "Originalqualität",
+        "notYours": "Nur der Ersteller und das Hauptprofil dürfen diese Aufnahme ändern.",
+        "missingNote_one": "{{count, number}} Minute fehlt",
+        "missingNote_other": "{{count, number}} Minuten fehlen",
+        "seamsNote_one": "{{count, number}} Unterbrechung",
+        "seamsNote_other": "{{count, number}} Unterbrechungen",
+        "since": "seit {{time}}",
+        "info": "Aufnahmeinformationen",
+        "date": "Aufnahmedatum",
+        "size": "Speicher",
+        "margins": "Vorlauf / Nachlauf",
+        "marginsValue": "{{before}} / {{after}} Min.",
+        "recorded": "Aufnahmezeit",
+        "broadcast": "Sendezeit",
+        "missing": "Fehlende Zeit",
+        "missingNone": "keine",
+        "seams": "Unterbrechungen",
+        "media": {
+          "movie": "Film",
+          "show": "Serie",
+          "programme": "Sendung"
+        },
+        "metadata": {
+          "label": "Metadaten",
+          "matched": "Zugeordnet",
+          "programme": "Programmdaten",
+          "removed": "Zuordnung entfernt"
+        }
+      },
+      "series": {
+        "episode": "E{{number}} · {{title}}",
+        "season": "Staffel {{number}}",
+        "otherEpisodes": "Weitere Folgen",
+        "empty": "Von dieser Serie ist keine Folge fertig aufgenommen.",
+        "notFound": "Diese Serie gibt es nicht oder nicht mehr.",
+        "rule": "Serienregel · nur {{channel}}",
+        "ruleBy": "Serienregel von {{name}} · nur {{channel}}"
+      },
+      "episodeMenu": {
+        "scope": "Gilt nur für diese Folge",
+        "deleteHelp": "Die übrigen Folgen bleiben"
       }
     }
   }

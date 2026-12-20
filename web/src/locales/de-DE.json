@@ -1148,6 +1148,9 @@
       },
       "ruleDelete": {
         "body": "Die geplanten Folgen von „{{title}}“ fallen weg. Laufende und vorhandene Aufnahmen bleiben."
+      },
+      "delete": {
+        "body": "„{{title}}“ wird für das ganze Konto gelöscht. {{size}} werden frei. Die Statistik bleibt erhalten."
       }
     }
   }

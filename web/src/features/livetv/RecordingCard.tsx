@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { paths } from '@/app/paths';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { formatDate, formatRuntime } from '@/lib/format';
-import { Chip, Icon, ProgressBar, VisuallyHidden } from '@/ui';
+import { AppLink, Chip, Icon, ProgressBar, useSpatialItem } from '@/ui';
 import { ChannelLogo } from './NowNext';
 import { liveRecordingImageUrl, type LiveChannel, type LiveRecording } from './queries';
 import { minutesBetween, recordingHints, recordingReason, recordingTitle } from './recordingText';
@@ -11,7 +12,8 @@ import styles from './Recordings.module.css';
 // The card of a finished recording (concept 32, 14.4, N-3): the poster of its match with the
 // state word, or without a poster the stand-in card (E-M8: channel logo or a neutral mark, a line
 // above the title, title, date and length, no picture from the video). Used by «Zuletzt
-// aufgenommen» on /tv and by the grid of «Fertig».
+// aufgenommen» on /tv and by the grid of «Fertig». The whole card is one link (B5): to the page of
+// the recording, or of its series when the entry stands for one (`episodes`, K32-T-55).
 
 const STATE_TONE = {
   completed: 'success',
@@ -20,14 +22,28 @@ const STATE_TONE = {
   cancelled: 'neutral',
 } as const;
 
-interface RecordingCardProps {
+interface StandInProps {
   recording: LiveRecording;
   /** The channel of the recording as the channel list knows it, for its logo; absent when gone. */
   channel?: Pick<LiveChannel, 'id' | 'logoVersion'>;
 }
 
-/** The stand-in without a poster (E-M8): logo or neutral mark, line above, title, date, length. */
-function StandIn({ recording, channel }: RecordingCardProps) {
+interface RecordingCardProps extends StandInProps {
+  /** The focus key of the card's link (the page returns the focus to it, useBackFocus). */
+  focusKey?: string;
+}
+
+/** Where a card leads: its series for an entry that stands for one, else the recording. */
+export const recordingCardHref = (recording: LiveRecording): string =>
+  recording.seriesKey !== undefined && recording.episodes !== undefined
+    ? paths.tvRecordingSeries(recording.seriesKey)
+    : paths.tvRecording(recording.id);
+
+/**
+ * The stand-in without a poster (E-M8): logo or neutral mark, line above, title, date, length. A
+ * picture for the eyes only (`aria-hidden`); the card or page names the same in words.
+ */
+export function StandIn({ recording, channel }: StandInProps) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const title = recordingTitle(recording);
@@ -64,9 +80,11 @@ function StandIn({ recording, channel }: RecordingCardProps) {
   );
 }
 
-export function RecordingCard({ recording, channel }: RecordingCardProps) {
+export function RecordingCard({ recording, channel, focusKey }: RecordingCardProps) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
+  const { ref, onFocus } = useSpatialItem<HTMLAnchorElement>({ focusKey });
+  const reasonsId = useId();
   const poster = liveRecordingImageUrl(recording, 'poster', 'w400');
   const [failed, setFailed] = useState<string | null>(null);
   const standIn = !poster || failed === poster;
@@ -75,30 +93,44 @@ export function RecordingCard({ recording, channel }: RecordingCardProps) {
     recording.state in STATE_TONE
       ? STATE_TONE[recording.state as keyof typeof STATE_TONE]
       : 'neutral';
+  const stateWord = t(`liveTv.recordings.state.${recording.state}`);
+  const episodes =
+    recording.episodes !== undefined && recording.episodes > 1
+      ? t('liveTv.recordings.episodes', { count: recording.episodes })
+      : undefined;
   const reason = recordingReason(t, recording);
   const hints = recordingHints(t, recording);
   const progress = recording.progress;
   const sub = [recording.channelName, formatDate(recording.start, locale)].join(
     t('format.separator'),
   );
+  // The name says title, state, episodes, channel and date; the reasons are its description.
+  const name = [title, stateWord, ...(episodes ? [episodes] : []), sub].join(', ');
+  const notes = reason || hints.length > 0;
   return (
-    <article className={styles.card} aria-label={title}>
+    <AppLink
+      ref={ref}
+      href={recordingCardHref(recording)}
+      className={styles.card}
+      aria-label={name}
+      aria-describedby={notes ? reasonsId : undefined}
+      onFocus={onFocus}
+      // A press with the pointer does not take the focus first: the focus would scroll the card
+      // into view under the pointer and lose the click (as PosterCard's button).
+      onMouseDown={(event) => event.preventDefault()}
+    >
       <span
         className={standIn ? `${styles.cardImage} ${styles.cardImageStandIn}` : styles.cardImage}
       >
         {/* The state words: over the poster, above the stand-in's words in its flow. */}
-        <span className={styles.cardLabels}>
+        <span className={styles.cardLabels} aria-hidden="true">
           {/* On a narrow card the words give way with an ellipsis, never past its edge. */}
           <Chip tone={tone}>
-            <span className={styles.cardLabel}>
-              {t(`liveTv.recordings.state.${recording.state}`)}
-            </span>
+            <span className={styles.cardLabel}>{stateWord}</span>
           </Chip>
-          {recording.episodes !== undefined && recording.episodes > 1 && (
+          {episodes && (
             <Chip tone="outline">
-              <span className={styles.cardLabel}>
-                {t('liveTv.recordings.episodes', { count: recording.episodes })}
-              </span>
+              <span className={styles.cardLabel}>{episodes}</span>
             </Chip>
           )}
         </span>
@@ -109,6 +141,7 @@ export function RecordingCard({ recording, channel }: RecordingCardProps) {
             alt=""
             loading="lazy"
             decoding="async"
+            draggable={false}
             onError={() => setFailed(poster ?? null)}
           />
         ) : (
@@ -121,26 +154,30 @@ export function RecordingCard({ recording, channel }: RecordingCardProps) {
         )}
       </span>
       {/* The stand-in names title and date already: below it only reasons and hints (H-4). */}
-      {standIn ? (
-        // The stand-in is a picture (aria-hidden): its channel and date are read from here.
-        <VisuallyHidden>{sub}</VisuallyHidden>
-      ) : (
+      {!standIn && (
         <>
           <span className={styles.cardTitle}>{title}</span>
           <span className={styles.cardMeta}>{sub}</span>
         </>
       )}
-      {/* The reason in the colour of its state: red when it failed, yellow when incomplete. */}
-      {reason && (
-        <span className={styles.cardReason} data-tone={tone === 'danger' ? 'danger' : undefined}>
-          {reason}
+      {notes && (
+        <span id={reasonsId} className={styles.cardNotes}>
+          {/* The reason in the colour of its state: red when it failed, yellow when incomplete. */}
+          {reason && (
+            <span
+              className={styles.cardReason}
+              data-tone={tone === 'danger' ? 'danger' : undefined}
+            >
+              {reason}
+            </span>
+          )}
+          {hints.map((hint) => (
+            <span key={hint} className={styles.cardReason}>
+              {hint}
+            </span>
+          ))}
         </span>
       )}
-      {hints.map((hint) => (
-        <span key={hint} className={styles.cardReason}>
-          {hint}
-        </span>
-      ))}
-    </article>
+    </AppLink>
   );
 }

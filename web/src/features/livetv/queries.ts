@@ -1,4 +1,4 @@
-import type { components } from '@slouchcat/api-client';
+import type { components, ItemRef } from '@slouchcat/api-client';
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import { api, apiUrl, request } from '@/api/client';
 import { TV_FAVORITES, type TvGroup } from '@/app/paths';
@@ -181,6 +181,20 @@ export const liveRecordingsQuery = (view: LiveRecordingView, filter: LiveRecordi
     refetchOnWindowFocus: false,
   });
 
+/**
+ * One recording of the account (`getLiveRecording`, 13.1), under `['live']` so every change of the
+ * recordings reads it anew. 404 for everything the profile may not see (9.3, rule 12).
+ */
+export const liveRecordingQuery = (recordingId: string) =>
+  queryOptions({
+    queryKey: ['live', 'recording', recordingId],
+    queryFn: ({ signal }): Promise<LiveRecording> =>
+      request(
+        api.GET('/live/recordings/{recordingId}', { params: { path: { recordingId } }, signal }),
+      ),
+    staleTime: 30_000,
+  });
+
 /** The series rules of the account the profile may see (`listLiveRecordingRules`, 7.6, 9.3). */
 export const liveRecordingRulesQuery = queryOptions({
   queryKey: ['live', 'recordingRules'],
@@ -236,6 +250,13 @@ export const stopLiveRecording = (recordingId: string) =>
   request(api.POST('/live/recordings/{recordingId}/stop', { params: { path: { recordingId } } }));
 
 /**
+ * Deletes a recording with its files for the whole account (`deleteLiveRecording`, 6.6): 409
+ * `recording_active` while it is planned, waits or runs, 409 `sandbox` for one of the other mode.
+ */
+export const deleteLiveRecording = (recordingId: string) =>
+  request(api.DELETE('/live/recordings/{recordingId}', { params: { path: { recordingId } } }));
+
+/**
  * Deletes a series rule (`deleteLiveRecordingRule`, 7.6): its planned and waiting recordings go,
  * running ones and those with data stay.
  */
@@ -262,3 +283,32 @@ export const liveRecordingImageUrl = (
   recording.metadata?.images?.includes(kind)
     ? apiUrl(`/live/recordings/${encodeURIComponent(recording.id)}/images/${kind}/${size}`)
     : undefined;
+
+/**
+ * The images of a recording in the form the head of a detail page takes (`ItemRef['images']`,
+ * N-10): poster and backdrop of its match through `getLiveRecordingImage`, in the sizes the route
+ * has. Empty without a match or without images; the head then shows the stand-in (E-M8).
+ */
+export const liveRecordingImages = (
+  recording: Pick<LiveRecording, 'id' | 'metadata'>,
+): ItemRef['images'] => {
+  const kinds = recording.metadata?.images ?? [];
+  const url = (kind: LiveRecordingImageKind, size: string) =>
+    `/live/recordings/${encodeURIComponent(recording.id)}/images/${kind}/${size}`;
+  return {
+    ...(kinds.includes('poster')
+      ? {
+          poster: { url: url('poster', 'w400'), width: 400, height: 600 },
+          posterSmall: { url: url('poster', 'w200'), width: 200, height: 300 },
+          posterLarge: { url: url('poster', 'w800'), width: 800, height: 1200 },
+        }
+      : {}),
+    ...(kinds.includes('backdrop')
+      ? {
+          backdrop: { url: url('backdrop', 'w1280'), width: 1280, height: 720 },
+          backdropSmall: { url: url('backdrop', 'w780'), width: 780, height: 439 },
+          backdropLarge: { url: url('backdrop', 'w1920'), width: 1920, height: 1080 },
+        }
+      : {}),
+  };
+};

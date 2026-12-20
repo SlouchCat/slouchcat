@@ -82,7 +82,7 @@ export function RecordButton({
         size="sm"
         iconOnly
         icon="chevronRight"
-        href={paths.tvRecordings(shown.mark.state === 'recording' ? 'running' : 'upcoming')}
+        href={paths.tvRecording(shown.mark.id)}
         aria-label={label}
         title={label}
         tabIndex={-1}
