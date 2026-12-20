@@ -10170,7 +10170,136 @@
           "body": "Eine Serienregel entsteht im Programmführer mit «Serie aufnehmen»."
         }
       },
-      "emptyFilter": "Keine Aufnahme passt zu dieser Auswahl."
+      "emptyFilter": "Keine Aufnahme passt zu dieser Auswahl.",
+      "area": {
+        "all": "Alle Aufnahmen",
+        "skip": "Zu den Aufnahmen",
+        "showAll": "Alle",
+        "showAllLabel": "Alle anzeigen: {{section}}",
+        "running": "Läuft gerade",
+        "runningCount_one": "{{count, number}} aktiv",
+        "runningCount_other": "{{count, number}} aktiv",
+        "upcoming": "Geplant",
+        "rules": "Serienaufnahmen",
+        "recent": "Zuletzt aufgenommen",
+        "recentEmpty": "Noch keine fertigen Aufnahmen",
+        "failed": "«{{section}}» liess sich nicht laden."
+      },
+      "storage": {
+        "title": "Speicher des Kontos",
+        "amount": "{{used}} / {{quota}}",
+        "valueText": "{{used}} von {{quota}} belegt",
+        "used": "Belegt: {{used}}",
+        "free": "{{free}} frei",
+        "allProfiles": "Alle Profile",
+        "near": "Speicher fast voll",
+        "reached": "Kontingent erreicht: Neue Aufnahmen warten, bis Platz frei ist.",
+        "unavailable": {
+          "title": "Aufnahmeordner nicht verfügbar",
+          "body": "Geplante Aufnahmen bleiben bestehen und warten, bis der Ordner wieder erreichbar ist. Vorhandene Aufnahmen lassen sich abspielen, soweit sie lesbar sind."
+        }
+      },
+      "state": {
+        "planned": "Geplant",
+        "waiting": "Wartend",
+        "recording": "Aufnahme läuft",
+        "completed": "Abgeschlossen",
+        "incomplete": "Unvollständig",
+        "failed": "Fehlgeschlagen",
+        "cancelled": "Abgebrochen"
+      },
+      "kind": {
+        "single": "Einzelaufnahme",
+        "series": "Serienaufnahme",
+        "instant": "Sofortaufnahme"
+      },
+      "waitReason": {
+        "no_slot": "Wartet auf einen freien Platz beim Anbieter.",
+        "quota": "Wartet, bis im Kontingent Platz frei ist.",
+        "storage_unavailable": "Wartet auf den Aufnahmeordner.",
+        "disk_full": "Wartet auf freien Platz auf der Platte."
+      },
+      "reason": {
+        "stopped_by_user": "Von Hand beendet.",
+        "sandbox": "Im Testbetrieb nicht aufgenommen.",
+        "no_right": "Das Konto durfte den Sender nicht mehr empfangen.",
+        "channel_gone": "Den Sender gibt es nicht mehr.",
+        "source_refused": "Der Anbieter hat den Empfang verweigert.",
+        "disk_full": "Die Platte war voll.",
+        "write_error": "Die Datei liess sich nicht schreiben.",
+        "storage_unavailable": "Der Aufnahmeordner war nicht verfügbar.",
+        "quota": "Das Kontingent war erreicht.",
+        "no_slot": "Beim Anbieter war kein Platz frei.",
+        "missed": "Der Server lief zur Sendezeit nicht.",
+        "source_failed": "Der Sender lieferte kein Bild.",
+        "gap": "Der Empfang war unterbrochen.",
+        "late_start": "Die Aufnahme begann zu spät; der Anfang fehlt."
+      },
+      "hint": {
+        "fileMissing": "Datei fehlt",
+        "programmeLost": "Sendung nicht mehr in den Programmdaten",
+        "notRunHere": "Läuft nicht auf diesem Server"
+      },
+      "createdBy": "Erstellt von {{name}}",
+      "minutesOf": "{{done, number}} von {{total, number}} Min. · bis {{end}}",
+      "lateBy_one": "Begann {{count, number}} Min. zu spät. Der Anfang fehlt.",
+      "lateBy_other": "Begann {{count, number}} Min. zu spät. Der Anfang fehlt.",
+      "since": "Seit",
+      "today": "Heute",
+      "tomorrow": "Morgen",
+      "episodes_one": "{{count, number}} Folge",
+      "episodes_other": "{{count, number}} Folgen",
+      "rule": {
+        "state": {
+          "active": "Aktiv",
+          "resting": "Ruht",
+          "channelMissing": "Sender fehlt",
+          "limitReached": "Grenze erreicht",
+          "notRunHere": "Läuft nicht auf diesem Server"
+        },
+        "next": "Nächste Folge {{when}}",
+        "noNext": "Keine Folge geplant",
+        "recorded_one": "{{count, number}} Folge vorhanden",
+        "recorded_other": "{{count, number}} Folgen vorhanden"
+      },
+      "row": {
+        "record": "{{name}} aufnehmen",
+        "stop": "Aufnahme beenden: {{name}}",
+        "open": "Aufnahme öffnen: {{name}}"
+      },
+      "dialog": {
+        "title": "Sendung aufnehmen",
+        "untilEnd": "Ab sofort bis 5 Min. nach Sendungsende",
+        "noGuide": "Keine Programmdaten",
+        "what": "Was aufnehmen?",
+        "once": "Nur diese Sendung",
+        "onceHelp": "Aufnahme startet sofort",
+        "series": "Serie aufnehmen",
+        "seriesHelp": "Jede Folge einmal · nur {{channel}}. Diese Folge beginnt ab jetzt; eine spätere Ausstrahlung derselben Folge wird nochmals aufgenommen.",
+        "duration": "Dauer",
+        "minutes_one": "{{count, number}} Min.",
+        "minutes_other": "{{count, number}} Min.",
+        "quality": "Originalqualität · gemeinsames Kontingent des Kontos",
+        "quotaReached": "Kontingent erreicht: Solange es erreicht ist, kann im Moment nicht aufgenommen werden.",
+        "submit": "Aufnehmen",
+        "submitting": "Wird bestellt …"
+      },
+      "done": {
+        "started": "«{{title}}» wird aufgenommen.",
+        "hidden": "Die Aufnahme ist bestellt; dieses Profil darf sie nicht sehen.",
+        "series": "Serienregel angelegt; die laufende Folge wird aufgenommen.",
+        "seriesHalf": "Serienregel angelegt, aber die laufende Folge wird nicht aufgenommen: {{reason}}",
+        "stopped": "Aufnahme beendet.",
+        "cancelled": "Aufnahme abgesagt."
+      },
+      "stop": {
+        "title": "Aufnahme beenden?",
+        "body": "«{{title}}»: Was bisher aufgezeichnet ist, bleibt als «Abgebrochen» abspielbar.",
+        "confirm": "Beenden",
+        "cancelTitle": "Aufnahme absagen?",
+        "cancelBody": "«{{title}}» wird nicht aufgenommen.",
+        "cancelConfirm": "Absagen"
+      }
     }
   }
 }

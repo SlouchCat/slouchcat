@@ -1130,6 +1130,19 @@
         "rules": {
           "body": "Eine Serienregel entsteht im Programmführer mit „Serie aufnehmen“."
         }
+      },
+      "area": {
+        "failed": "„{{section}}“ ließ sich nicht laden."
+      },
+      "reason": {
+        "write_error": "Die Datei ließ sich nicht schreiben."
+      },
+      "done": {
+        "started": "„{{title}}“ wird aufgenommen."
+      },
+      "stop": {
+        "body": "„{{title}}“: Was bisher aufgezeichnet ist, bleibt als „Abgebrochen“ abspielbar.",
+        "cancelBody": "„{{title}}“ wird nicht aufgenommen."
       }
     }
   }

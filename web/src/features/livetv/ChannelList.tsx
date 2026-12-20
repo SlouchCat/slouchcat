@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { TV_FAVORITES, type TvGroup } from '@/app/paths';
 import {
@@ -35,6 +35,17 @@ export const channelRowKey = (prefix: string, channelId: number) => `${prefix}-r
 export const groupChipKey = (prefix: string, group: TvGroup) =>
   `${prefix}-group-${group === undefined ? ALL : groupValue(group)}`;
 const starKey = (rowKey: string) => `${rowKey}-star`;
+const actionKey = (rowKey: string) => `${rowKey}-action`;
+
+/** The focus keys of a line, for a button the holder puts after the star (rowAction). */
+export interface ChannelRowKeys {
+  row: string;
+  star: string;
+  action: string;
+}
+
+/** A button after the star of a line (concept 32, E-M4: «Aufnehmen» on /tv). */
+export type ChannelRowAction = (channel: LiveChannel, keys: ChannelRowKeys) => ReactNode;
 
 interface ChannelRowProps {
   channel: LiveChannel;
@@ -49,6 +60,9 @@ interface ChannelRowProps {
   reserveLogo: boolean;
   onWatch?: (channel: LiveChannel, event: MouseEvent<HTMLAnchorElement>) => void;
   onFavorite: (channel: LiveChannel) => void;
+  /** Words in the line after the name (a recording of the channel, concept 32, 14.2). */
+  note?: ReactNode;
+  action?: ChannelRowAction;
 }
 
 function ChannelRow({
@@ -61,6 +75,8 @@ function ChannelRow({
   reserveLogo,
   onWatch,
   onFavorite,
+  note,
+  action,
 }: ChannelRowProps) {
   const { t } = useTranslation();
   const { ref, onFocus } = useSpatialItem<HTMLAnchorElement>({
@@ -77,7 +93,7 @@ function ChannelRow({
       <AppLink
         ref={ref}
         href={href}
-        className={styles.row}
+        className={action ? `${styles.row} ${styles.rowWithAction}` : styles.row}
         aria-current={current ? 'true' : undefined}
         data-channel-number={channel.number}
         onFocus={onFocus}
@@ -89,17 +105,20 @@ function ChannelRow({
           <span className={styles.rowName}>{channel.name}</span>
           <NowNextLines channel={channel} now={now} />
         </span>
+        {note}
         {channel.unplayable && (
           <span className={styles.rowNote}>{t('liveTv.notPlayableHere')}</span>
         )}
       </AppLink>
-      {/* The star stands over the end of the line, a button of its own beside the link. */}
+      {/* The star stands over the end of the line, a button of its own beside the link; a
+          holder's button (rowAction) after it, → from the star (E-M4). */}
       <span className={styles.star}>
         <SpatialButton
           focusKey={starKey(focusKey)}
           onArrowPress={(direction) => {
-            if (direction !== 'left') return true;
-            setSpatialFocus(focusKey);
+            if (direction === 'left') setSpatialFocus(focusKey);
+            else if (direction === 'right' && action) setSpatialFocus(actionKey(focusKey));
+            else return true;
             return false;
           }}
           variant="ghost"
@@ -111,6 +130,11 @@ function ChannelRow({
           title={t(channel.favorite ? 'liveTv.removeFavorite' : 'liveTv.addFavorite')}
           onPress={() => onFavorite(channel)}
         />
+        {action?.(channel, {
+          row: focusKey,
+          star: starKey(focusKey),
+          action: actionKey(focusKey),
+        })}
       </span>
     </li>
   );
@@ -133,6 +157,10 @@ interface ChannelListProps {
   focusKey: string;
   /** The clock of the progress bars (useProgrammeClock). */
   now: number;
+  /** Words after a line's name (concept 32, 14.2); none over the picture. */
+  rowNote?: (channel: LiveChannel) => ReactNode;
+  /** A button after a line's star (concept 32, E-M4); none over the picture. */
+  rowAction?: ChannelRowAction;
 }
 
 export function ChannelList({
@@ -145,6 +173,8 @@ export function ChannelList({
   onWatch,
   focusKey,
   now,
+  rowNote,
+  rowAction,
 }: ChannelListProps) {
   const { t } = useTranslation();
   const shown = channelsOf(channels, group, groups);
@@ -209,6 +239,8 @@ export function ChannelList({
               now={now}
               reserveLogo={reserveLogo}
               onWatch={onWatch}
+              note={rowNote?.(channel)}
+              action={rowAction}
               onFavorite={(chosenChannel) => {
                 favorite.change(chosenChannel, !chosenChannel.favorite);
                 // In «Favoriten» the line goes with its star: the focus waits on the chip.

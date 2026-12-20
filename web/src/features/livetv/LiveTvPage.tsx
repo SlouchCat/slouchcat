@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
@@ -13,14 +13,34 @@ import {
   Notice,
   setSpatialFocus,
   Skeleton,
+  SkipLink,
   SpatialButtonLink,
   SpatialPage,
 } from '@/ui';
-import { ChannelList, channelRowKey, groupChipKey } from './ChannelList';
+import { ChannelList, channelRowKey, groupChipKey, type ChannelRowAction } from './ChannelList';
 import { ProgrammeGuide } from './ProgrammeGuide';
-import { channelsOf, liveTvChannelsQuery, shownGroupOf } from './queries';
+import {
+  channelsOf,
+  liveKey,
+  liveRecordingStorageQuery,
+  liveTvChannelsQuery,
+  shownGroupOf,
+  stopLiveRecording,
+  type LiveChannel,
+} from './queries';
+import type { RecordOutcome } from './RecordDialog';
+import { RecordButton, RecordingNote, type StopTarget } from './RecordButton';
+import { RECORDINGS_AREA_ID, RecordingsArea, RUNNING_ALL_KEY } from './RecordingsArea';
+import { recordingTitle } from './recordingText';
 import { useNowNextRefresh, useProgrammeClock } from './useProgrammeClock';
 import styles from './LiveTv.module.css';
+
+const RecordDialog = lazy(() =>
+  import('./RecordDialog').then((module) => ({ default: module.RecordDialog })),
+);
+const StopRecordingDialog = lazy(() =>
+  import('./StopRecordingDialog').then((module) => ({ default: module.StopRecordingDialog })),
+);
 
 const route = getRouteApi('/_authed/_active/_chrome/tv');
 
@@ -41,6 +61,11 @@ const isEditable = (target: EventTarget | null) =>
  * view is the programme guide of the group (`?view=guide`, «Programmführer» or `g`); Enter on a
  * cell watches its channel, Escape returns to the list. What is listed is the server's answer
  * (rule 12): 404 means TV is not allowed; an empty list is a plain sentence, no error.
+ *
+ * With a recording folder (concept 32, 14.2) the list gets the recordings area beside it (below it
+ * on narrow screens, after it in the document, with the skip link «Zu den Aufnahmen») and every
+ * line a button «Aufnehmen» after its star (E-M4). Without one (`state` `unset`, or no answer) the
+ * page stays exactly as it was (18).
  */
 export function LiveTvPage() {
   const { t } = useTranslation();
@@ -53,6 +78,31 @@ export function LiveTvPage() {
   const goBack = useGoBack(paths.tv(group));
   const guide = view === 'guide';
   useDocumentTitle(guide ? t('liveTv.guide') : t('liveTv.title'));
+  const queryClient = useQueryClient();
+  const storage = useQuery(liveRecordingStorageQuery);
+  const recordings = storage.data !== undefined && storage.data.state !== 'unset';
+  const [recordFor, setRecordFor] = useState<LiveChannel | null>(null);
+  const [stopFor, setStopFor] = useState<(StopTarget & { fromArea: boolean }) | null>(null);
+  const [outcome, setOutcome] = useState<{
+    tone: RecordOutcome['tone'] | 'danger';
+    text: string;
+  } | null>(null);
+  const dialogOpen = recordFor !== null || stopFor !== null;
+  const stop = useMutation({
+    mutationFn: (target: StopTarget & { fromArea: boolean }) => stopLiveRecording(target.id),
+    onSuccess: async (_result, target) => {
+      setOutcome({
+        tone: 'info',
+        text: t(
+          target.running ? 'liveTv.recordings.done.stopped' : 'liveTv.recordings.done.cancelled',
+        ),
+      });
+      await queryClient.invalidateQueries({ queryKey: liveKey });
+      // The card went with the recording: the focus waits on «Alle» of «Läuft gerade».
+      if (target.fromArea) setSpatialFocus(RUNNING_ALL_KEY);
+    },
+    onError: (error) => setOutcome({ tone: 'danger', text: problemMessage(t, error) }),
+  });
 
   const channels = list.data?.channels ?? [];
   const groups = list.data?.groups ?? [];
@@ -74,7 +124,7 @@ export function LiveTvPage() {
 
   // `g` opens the guide from the list, as the Guide key of a remote does (11.5).
   useEffect(() => {
-    if (guide || channels.length === 0) return;
+    if (guide || channels.length === 0 || dialogOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isEditable(event.target)) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -84,7 +134,7 @@ export function LiveTvPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [channels.length, guide, navigate, shownGroup]);
+  }, [channels.length, dialogOpen, guide, navigate, shownGroup]);
 
   // The guide's keys close the view wherever the focus is: while the list or the guide loads
   // there is no guide to hear them, and on «Senderliste» the focus is outside the guide.
@@ -149,6 +199,40 @@ export function LiveTvPage() {
     );
   }
 
+  const rowAction: ChannelRowAction | undefined = recordings
+    ? (channel, keys) => (
+        <RecordButton
+          channel={channel}
+          keys={keys}
+          now={clock}
+          onRecord={(chosen) => {
+            setOutcome(null);
+            setRecordFor(chosen);
+          }}
+          onStop={(target) => {
+            setOutcome(null);
+            setStopFor({ ...target, fromArea: false });
+          }}
+        />
+      )
+    : undefined;
+
+  const channelList = channels.length > 0 && (
+    <ChannelList
+      channels={channels}
+      groups={groups}
+      group={shownGroup}
+      onGroup={(next) => void navigate({ search: tvGroupSearch(next), replace: true })}
+      hrefOf={(channel) => paths.tvChannel(channel.id, shownGroup)}
+      focusKey={LIST_KEY}
+      now={clock}
+      rowNote={
+        recordings ? (channel) => <RecordingNote channel={channel} now={clock} /> : undefined
+      }
+      rowAction={rowAction}
+    />
+  );
+
   return (
     <SpatialPage
       defaultFocusKey={
@@ -169,19 +253,61 @@ export function LiveTvPage() {
             </SpatialButtonLink>
           )}
         </div>
-        {states}
-        {channels.length > 0 && (
-          <ChannelList
-            channels={channels}
-            groups={groups}
-            group={shownGroup}
-            onGroup={(next) => void navigate({ search: tvGroupSearch(next), replace: true })}
-            hrefOf={(channel) => paths.tvChannel(channel.id, shownGroup)}
-            focusKey={LIST_KEY}
-            now={clock}
-          />
+        {recordings && storage.data ? (
+          <>
+            <SkipLink href={`#${RECORDINGS_AREA_ID}`}>{t('liveTv.recordings.area.skip')}</SkipLink>
+            {outcome && <Notice tone={outcome.tone} title={outcome.text} />}
+            <div className={styles.columns}>
+              <div className={styles.listColumn}>
+                {states}
+                {channelList}
+              </div>
+              <RecordingsArea
+                storage={storage.data}
+                channels={channels}
+                now={clock}
+                onStop={(recording) => {
+                  setOutcome(null);
+                  setStopFor({
+                    id: recording.id,
+                    title: recordingTitle(recording),
+                    running: recording.state === 'recording',
+                    fromArea: true,
+                  });
+                }}
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            {states}
+            {channelList}
+          </>
         )}
       </main>
+      {recordFor && (
+        <Suspense fallback={null}>
+          <RecordDialog
+            channel={recordFor}
+            now={clock}
+            onClose={() => setRecordFor(null)}
+            onDone={(result) => {
+              setRecordFor(null);
+              setOutcome(result);
+            }}
+          />
+        </Suspense>
+      )}
+      {stopFor && (
+        <Suspense fallback={null}>
+          <StopRecordingDialog
+            title={stopFor.title}
+            running={stopFor.running}
+            onConfirm={() => stop.mutate(stopFor)}
+            onClose={() => setStopFor(null)}
+          />
+        </Suspense>
+      )}
     </SpatialPage>
   );
 }

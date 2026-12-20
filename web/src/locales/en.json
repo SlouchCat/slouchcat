@@ -10170,7 +10170,136 @@
           "body": "A series rule comes from the programme guide with “Record series”."
         }
       },
-      "emptyFilter": "No recording matches this choice."
+      "emptyFilter": "No recording matches this choice.",
+      "area": {
+        "all": "All recordings",
+        "skip": "Skip to recordings",
+        "showAll": "All",
+        "showAllLabel": "Show all: {{section}}",
+        "running": "Recording now",
+        "runningCount_one": "{{count, number}} active",
+        "runningCount_other": "{{count, number}} active",
+        "upcoming": "Scheduled",
+        "rules": "Series recordings",
+        "recent": "Recently recorded",
+        "recentEmpty": "No finished recordings yet",
+        "failed": "“{{section}}” could not be loaded."
+      },
+      "storage": {
+        "title": "Account storage",
+        "amount": "{{used}} / {{quota}}",
+        "valueText": "{{used}} of {{quota}} used",
+        "used": "Used: {{used}}",
+        "free": "{{free}} free",
+        "allProfiles": "All profiles",
+        "near": "Storage almost full",
+        "reached": "Quota reached: new recordings wait until space is free.",
+        "unavailable": {
+          "title": "Recording folder unavailable",
+          "body": "Scheduled recordings stay and wait until the folder can be reached again. Existing recordings can be played as far as they can be read."
+        }
+      },
+      "state": {
+        "planned": "Scheduled",
+        "waiting": "Waiting",
+        "recording": "Recording",
+        "completed": "Completed",
+        "incomplete": "Incomplete",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
+      "kind": {
+        "single": "Single recording",
+        "series": "Series recording",
+        "instant": "Instant recording"
+      },
+      "waitReason": {
+        "no_slot": "Waiting for a free slot at the provider.",
+        "quota": "Waiting until there is room in the quota.",
+        "storage_unavailable": "Waiting for the recording folder.",
+        "disk_full": "Waiting for free space on the disk."
+      },
+      "reason": {
+        "stopped_by_user": "Stopped by hand.",
+        "sandbox": "Not recorded in test mode.",
+        "no_right": "The account was no longer allowed to receive the channel.",
+        "channel_gone": "The channel no longer exists.",
+        "source_refused": "The provider refused the reception.",
+        "disk_full": "The disk was full.",
+        "write_error": "The file could not be written.",
+        "storage_unavailable": "The recording folder was unavailable.",
+        "quota": "The quota was reached.",
+        "no_slot": "No slot was free at the provider.",
+        "missed": "The server was not running at broadcast time.",
+        "source_failed": "The channel delivered no picture.",
+        "gap": "The reception was interrupted.",
+        "late_start": "The recording began late; the start is missing."
+      },
+      "hint": {
+        "fileMissing": "File missing",
+        "programmeLost": "Programme no longer in the programme data",
+        "notRunHere": "Does not run on this server"
+      },
+      "createdBy": "Created by {{name}}",
+      "minutesOf": "{{done, number}} of {{total, number}} min · until {{end}}",
+      "lateBy_one": "Began {{count, number}} min late. The start is missing.",
+      "lateBy_other": "Began {{count, number}} min late. The start is missing.",
+      "since": "Since",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "episodes_one": "{{count, number}} episode",
+      "episodes_other": "{{count, number}} episodes",
+      "rule": {
+        "state": {
+          "active": "Active",
+          "resting": "Resting",
+          "channelMissing": "Channel missing",
+          "limitReached": "Limit reached",
+          "notRunHere": "Does not run on this server"
+        },
+        "next": "Next episode {{when}}",
+        "noNext": "No episode scheduled",
+        "recorded_one": "{{count, number}} episode recorded",
+        "recorded_other": "{{count, number}} episodes recorded"
+      },
+      "row": {
+        "record": "Record {{name}}",
+        "stop": "Stop recording: {{name}}",
+        "open": "Open recording: {{name}}"
+      },
+      "dialog": {
+        "title": "Record programme",
+        "untilEnd": "From now until 5 min after the programme ends",
+        "noGuide": "No programme data",
+        "what": "What to record?",
+        "once": "This programme only",
+        "onceHelp": "Recording starts at once",
+        "series": "Record series",
+        "seriesHelp": "Every episode once · only {{channel}}. This episode starts from now; a later broadcast of the same episode is recorded again.",
+        "duration": "Duration",
+        "minutes_one": "{{count, number}} min",
+        "minutes_other": "{{count, number}} min",
+        "quality": "Original quality · shared quota of the account",
+        "quotaReached": "Quota reached: as long as it is reached, nothing can be recorded right now.",
+        "submit": "Record",
+        "submitting": "Ordering …"
+      },
+      "done": {
+        "started": "“{{title}}” is being recorded.",
+        "hidden": "The recording is ordered; this profile may not see it.",
+        "series": "Series rule created; the current episode is being recorded.",
+        "seriesHalf": "Series rule created, but the current episode is not recorded: {{reason}}",
+        "stopped": "Recording stopped.",
+        "cancelled": "Recording cancelled."
+      },
+      "stop": {
+        "title": "Stop recording?",
+        "body": "“{{title}}”: what has been recorded so far stays playable as “Cancelled”.",
+        "confirm": "Stop",
+        "cancelTitle": "Cancel recording?",
+        "cancelBody": "“{{title}}” will not be recorded.",
+        "cancelConfirm": "Cancel recording"
+      }
     }
   }
 }

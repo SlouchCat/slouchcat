@@ -18,6 +18,30 @@
 
 /* ---------- the list ---------- */
 
+/* With a recording folder (concept 32, 14.2): the list and the recordings area side by side on
+   wide screens, one below the other on narrow ones; the area comes after the list in the
+   document either way. */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--sc-space-10);
+  align-items: start;
+}
+
+@media (width >= 1100px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem);
+  }
+}
+
+.listColumn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-6);
+  min-width: 0;
+  container-type: inline-size;
+}
+
 .list {
   display: flex;
   flex-direction: column;
@@ -45,6 +69,7 @@
   inset-block: 0;
   inset-inline-end: var(--sc-space-2);
   display: flex;
+  gap: var(--sc-space-1);
   align-items: center;
 }
 
@@ -89,6 +114,29 @@
 .row:hover,
 .row:focus-visible {
   background-color: var(--sc-color-surface-2);
+}
+
+/* Room for the star and the button «Aufnehmen» after it (E-M4). */
+.rowWithAction {
+  padding-inline-end: calc(2 * var(--sc-size-control-height) + var(--sc-space-4));
+}
+
+/* «Aufnahme läuft» in a line: words and a dot, not colour alone (14.2). */
+.recordingNote {
+  flex: none;
+}
+
+/* A narrow list: the note goes under the name, so the name keeps its room. */
+@container (width < 34rem) {
+  .rowWithAction {
+    flex-wrap: wrap;
+    row-gap: var(--sc-space-1);
+  }
+
+  .rowWithAction .recordingNote {
+    flex-basis: 100%;
+    padding-inline-start: calc(3ch + var(--sc-space-4));
+  }
 }
 
 .row[aria-current='true'] {

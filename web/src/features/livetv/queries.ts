@@ -200,3 +200,58 @@ export const liveRecordingStorageQuery = queryOptions({
     request(api.GET('/live/recordings/storage', { signal })),
   staleTime: 30_000,
 });
+
+export type LiveRecordingCreate = components['schemas']['LiveRecordingCreate'];
+
+/**
+ * What an order of a recording or a rule returned: the recording or rule, or `hidden` when the
+ * order stands but the profile may not see it (202 without content, 9.3).
+ */
+export type Ordered<T> = { hidden: true } | { hidden: false; value: T };
+
+const ordered = async <T>(
+  call: Promise<{ data?: T; error?: unknown; response: Response }>,
+): Promise<Ordered<T>> => {
+  const result = await call;
+  const value = await request(Promise.resolve(result));
+  return result.response.status === 202 ? { hidden: true } : { hidden: false, value: value as T };
+};
+
+/**
+ * Orders a recording (`createLiveRecording`, 7.5): an instant recording of the running programme,
+ * or with `minutes` on a channel without one. An existing order of the account answers 200 with
+ * that recording; the server checks folder, disk and quota (409) and the inputs (422).
+ */
+export const orderLiveRecording = (body: LiveRecordingCreate) =>
+  ordered<LiveRecording>(api.POST('/live/recordings', { body }));
+
+/** Creates a series rule from a programme of the channel (`createLiveRecordingRule`, 7.6). */
+export const orderLiveRecordingRule = (channelId: number, programmeStart: string) =>
+  ordered<LiveRecordingRule>(
+    api.POST('/live/recordings/rules', { body: { channelId, programmeStart } }),
+  );
+
+/** Cancels a planned or waiting recording or ends a running one (`stopLiveRecording`). */
+export const stopLiveRecording = (recordingId: string) =>
+  request(api.POST('/live/recordings/{recordingId}/stop', { params: { path: { recordingId } } }));
+
+/**
+ * Everything of the viewer's TV that a recording changes: the marks of the channel list and the
+ * guide, the lists, the rules and the storage (all under `['live']`).
+ */
+export const liveKey = ['live'] as const;
+
+export type LiveRecordingImageKind = components['schemas']['LiveRecordingImageKind'];
+
+/**
+ * An image the match of a recording found (`getLiveRecordingImage`, 10.4); undefined when the
+ * recording has none of that kind, so the card shows its stand-in (E-M8) and never a broken image.
+ */
+export const liveRecordingImageUrl = (
+  recording: Pick<LiveRecording, 'id' | 'metadata'>,
+  kind: LiveRecordingImageKind,
+  size: 'w400' | 'w780',
+): string | undefined =>
+  recording.metadata?.images?.includes(kind)
+    ? apiUrl(`/live/recordings/${encodeURIComponent(recording.id)}/images/${kind}/${size}`)
+    : undefined;

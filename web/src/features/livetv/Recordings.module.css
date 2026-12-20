@@ -1,0 +1,453 @@
+/* The recordings of the viewer (concept 32, 14.2 and 14.4): the area of «Fernsehen», the card of
+   a recording with its stand-in (E-M8) and the dialog «Sendung aufnehmen». */
+
+/* ---------- the area ---------- */
+
+.area {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-6);
+  min-width: 0;
+}
+
+/* The skip link lands here; the ring of a jump is not the ring of a control. */
+.area:focus {
+  outline: none;
+}
+
+.areaHead,
+.blockHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+}
+
+.areaTitle {
+  font-size: var(--sc-font-size-xl);
+  font-weight: var(--sc-font-weight-bold);
+  line-height: var(--sc-font-line-height-snug);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+.blockTitle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+  font-size: var(--sc-font-size-lg);
+  font-weight: var(--sc-font-weight-semibold);
+  line-height: var(--sc-font-line-height-snug);
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--sc-space-6);
+  min-height: var(--sc-space-6);
+  padding: 0 var(--sc-space-2);
+  border-radius: var(--sc-radius-full);
+  background-color: var(--sc-color-surface-3);
+  color: var(--sc-color-text-primary);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.empty {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+}
+
+/* ---------- storage ---------- */
+
+.storage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  padding: var(--sc-space-4);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+}
+
+.storageHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+  margin: 0;
+}
+
+.storageLabel {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.storageAmount {
+  font-size: var(--sc-font-size-lg);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--sc-font-weight-bold);
+}
+
+.storageWarning,
+.storageDanger {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+  margin: 0;
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.storageWarning {
+  color: var(--sc-color-state-warning);
+}
+
+.storageDanger {
+  color: var(--sc-color-state-danger);
+}
+
+/* ---------- running ---------- */
+
+.runningList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+}
+
+.running {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+}
+
+.runningImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.25;
+}
+
+.runningBody {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  padding: var(--sc-space-4);
+}
+
+.runningTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+}
+
+.runningChannel,
+.runningMeta {
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
+.runningTitle {
+  margin: 0;
+  font-size: var(--sc-font-size-xl);
+  font-weight: var(--sc-font-weight-bold);
+  line-height: var(--sc-font-line-height-snug);
+}
+
+.runningLine {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--sc-space-2);
+  margin: 0;
+  font-size: var(--sc-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.runningNote {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+  margin: 0;
+  color: var(--sc-color-state-warning);
+  font-size: var(--sc-font-size-sm);
+}
+
+.runningActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  padding-block-start: var(--sc-space-1);
+}
+
+/* ---------- rows: planned recordings and series rules ---------- */
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  gap: var(--sc-space-3);
+  align-items: center;
+  padding: var(--sc-space-3);
+  border: 1px solid var(--sc-color-border-frame);
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-1);
+}
+
+.rowWaiting {
+  border-color: var(--sc-color-state-warning);
+}
+
+.rowWhen {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 4.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.rowDay {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+}
+
+.rowTime {
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.rowLogo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  color: var(--sc-color-text-secondary);
+}
+
+.rowText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.rowTitle {
+  overflow: hidden;
+  font-weight: var(--sc-font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowLine {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+}
+
+.rowWait {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+}
+
+.rowReason {
+  color: var(--sc-color-state-warning);
+  font-size: var(--sc-font-size-xs);
+}
+
+.rowState {
+  flex: none;
+}
+
+/* ---------- the card of a recording (N-3) ---------- */
+
+.recentGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--sc-size-poster-sm), 1fr));
+  gap: var(--sc-space-3);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.cardImage {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--sc-radius-md);
+  background-color: var(--sc-color-surface-2);
+}
+
+.poster {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cardLabels {
+  position: absolute;
+  inset-block-start: var(--sc-space-2);
+  inset-inline: var(--sc-space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-1);
+}
+
+.cardProgress {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+}
+
+.cardTitle {
+  overflow: hidden;
+  font-weight: var(--sc-font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardMeta {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+}
+
+.cardReason {
+  color: var(--sc-color-state-warning);
+  font-size: var(--sc-font-size-xs);
+}
+
+/* The stand-in without a poster (E-M8), on the gradient of PosterFallback. */
+.standIn {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  height: 100%;
+  padding: var(--sc-space-3);
+  background-image: linear-gradient(
+    160deg,
+    var(--sc-color-surface-3) 0%,
+    var(--sc-color-surface-1) 75%
+  );
+}
+
+.standInLogo {
+  inline-size: 3rem;
+  block-size: 2rem;
+  margin-block-end: var(--sc-space-1);
+  object-fit: contain;
+  object-position: left center;
+}
+
+.standInMark {
+  display: inline-flex;
+  gap: var(--sc-space-1);
+  align-items: center;
+  min-width: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+}
+
+.standInChannel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.standInText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.standInOverline {
+  overflow: hidden;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.standInTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--sc-font-size-md);
+  font-weight: var(--sc-font-weight-bold);
+  line-height: var(--sc-font-line-height-tight);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.standInMeta {
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- the dialog «Sendung aufnehmen» ---------- */
+
+.dialogForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+}
+
+.dialogHead {
+  display: flex;
+  gap: var(--sc-space-3);
+  align-items: center;
+}
+
+.dialogLogo {
+  flex: none;
+  inline-size: 3rem;
+  block-size: 2rem;
+  object-fit: contain;
+}
+
+.dialogText {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sc-space-2);
+}
