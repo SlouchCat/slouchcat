@@ -1145,6 +1145,9 @@
       "stop": {
         "body": "„{{title}}“: Was bisher aufgezeichnet ist, bleibt als „Abgebrochen“ abspielbar.",
         "cancelBody": "„{{title}}“ wird nicht aufgenommen."
+      },
+      "ruleDelete": {
+        "body": "Die geplanten Folgen von „{{title}}“ fallen weg. Laufende und vorhandene Aufnahmen bleiben."
       }
     }
   }

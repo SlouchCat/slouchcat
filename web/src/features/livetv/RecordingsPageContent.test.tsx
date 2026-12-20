@@ -1,0 +1,275 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { json, problem, renderApp } from '@/test/api';
+import { at, channel, page, recording, recordingsApi, rule, storageOf } from '@/test/recordings';
+
+// «Aufnahmen» with its content (concept 32, 14.4; package 6 step B4; `#web/aufnahmen-fertig`,
+// `-laeuft`, `-geplant`, `-serienregeln`, `-zustaende`, `#web/reiter`, `#web/loeschen-testbetrieb`):
+// path and storage in the head, filters and search only in «Fertig», the grid of cards, running
+// cards with «Beenden», planned rows with the menu «…» and «Geplante Aufnahme», rules with
+// «Serienregel löschen», the lists page by page, and the sentences of the server's answers.
+
+const channels = [channel(1, 'Eins'), channel(2, 'Zwei')];
+
+const done = recording('d1', {
+  programme: { title: 'Krimi', start: at(-200), end: at(-110) },
+});
+const cut = recording('d2', {
+  state: 'incomplete',
+  reason: 'source_failed',
+  programme: { title: 'Doku', start: at(-300), end: at(-240) },
+});
+const planned = recording('p1', {
+  state: 'planned',
+  kind: 'series',
+  createdByProfile: 'Luca',
+  programme: { title: 'Bergdoktor', start: at(60), end: at(110) },
+  start: at(60),
+  end: at(110),
+  windowStart: at(55),
+  windowEnd: at(115),
+});
+const waiting = recording('w1', {
+  state: 'waiting',
+  waitReason: 'no_slot',
+  canEdit: false,
+  programme: { title: 'Quiz', start: at(-2), end: at(40) },
+  start: at(-2),
+  end: at(40),
+  windowStart: at(-7),
+  windowEnd: at(45),
+});
+const runningOne = recording('r1', {
+  state: 'recording',
+  kind: 'instant',
+  programme: { title: 'Nachrichten', start: at(-10), end: at(20) },
+  start: at(-10),
+  end: at(20),
+  windowStart: at(-10),
+  windowEnd: at(25),
+  startedAt: at(-10),
+});
+
+function setup(routes: Parameters<typeof recordingsApi>[0]['routes'] = {}) {
+  return recordingsApi({
+    channels,
+    storage: () => json(storageOf()),
+    views: {
+      library: () => json(page([done, cut])),
+      running: () => json(page([runningOne])),
+      upcoming: () => json(page([planned, waiting])),
+    },
+    rules: () =>
+      json({
+        items: [
+          rule('s1', 'Bergdoktor', { createdByProfile: 'Luca', recordings: 3 }),
+          rule('s2', 'Tatort', { canEdit: false, resting: true }),
+        ],
+      }),
+    routes,
+  });
+}
+
+describe('the recordings page with its content', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('shows the path «Fernsehen › Aufnahmen» and the storage in the head (H7)', async () => {
+    setup();
+    renderApp('/tv/recordings');
+    const path = await screen.findByRole('navigation', { name: 'Pfad' });
+    expect(within(path).getByRole('link', { name: 'Fernsehen' })).toHaveAttribute('href', '/tv');
+    expect(within(path).getByText('Aufnahmen')).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('meter', { name: 'Speicher des Kontos' })).toBeVisible();
+  });
+
+  it('lists «Fertig» as cards with the state word and the reason, filters and search only there', async () => {
+    setup();
+    renderApp('/tv/recordings');
+    const card = await screen.findByRole('article', { name: 'Doku' });
+    expect(within(card).getByText('Unvollständig')).toBeVisible();
+    expect(screen.getByRole('article', { name: 'Krimi' })).toBeVisible();
+    const filters = screen.getByRole('region', { name: 'Filter der Aufnahmen' });
+    expect(
+      within(filters)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['Alle', 'Filme', 'Serien', 'Sendungen']);
+    expect(within(filters).getByRole('searchbox', { name: 'Aufnahmen suchen' })).toBeVisible();
+    // No link: the page of a recording comes later (B5), a card leads nowhere yet.
+    expect(within(card).queryByRole('link')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Läuft gerade/ }));
+    expect(await screen.findByRole('article', { name: 'Nachrichten' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Filter der Aufnahmen' })).toBeNull();
+  });
+
+  it('puts the kind and the search into the address, the search after a moment', async () => {
+    setup();
+    const { router } = renderApp('/tv/recordings');
+    await screen.findByRole('article', { name: 'Krimi' });
+    await userEvent.click(screen.getByRole('button', { name: 'Filme' }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ media: 'movie' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Aufnahmen suchen' }), 'Kr');
+    await waitFor(() => expect(router.state.location.search).toEqual({ media: 'movie', q: 'Kr' }));
+  });
+
+  it('lists the planned with the waiting first; «…» opens «Wartende Aufnahme» without the right', async () => {
+    setup();
+    renderApp('/tv/recordings?view=upcoming');
+    const menus = await screen.findAllByRole('button', { name: /^Optionen: / });
+    expect(menus.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Optionen: Quiz',
+      'Optionen: Bergdoktor',
+    ]);
+    await userEvent.click(menus[0]!);
+    const dialog = await screen.findByRole('dialog', { name: 'Wartende Aufnahme' });
+    expect(within(dialog).getByText('Wartet auf einen freien Platz beim Anbieter.')).toBeVisible();
+    expect(
+      within(dialog).getByText('Nur der Ersteller und das Hauptprofil dürfen die Planung ändern.'),
+    ).toBeVisible();
+    expect(within(dialog).queryByRole('button', { name: 'Planung entfernen' })).toBeNull();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Schliessen' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await waitFor(() => expect(menus[0]).toHaveFocus());
+  });
+
+  it('removes a planned episode without a question: one call, the message, the focus on the neighbour', async () => {
+    const { calls } = setup({
+      'POST /live/recordings/p1/stop': () => new Response(null, { status: 204 }),
+    });
+    renderApp('/tv/recordings?view=upcoming');
+    await userEvent.click(await screen.findByRole('button', { name: 'Optionen: Bergdoktor' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Geplante Aufnahme' });
+    expect(within(dialog).getByText('Luca')).toBeVisible();
+    expect(within(dialog).getByText('Serienaufnahme')).toBeVisible();
+    expect(
+      within(dialog).getByText(
+        'Sagst du diese Folge ab, plant die Serienregel sie nicht neu. Die Regel selbst bleibt.',
+      ),
+    ).toBeVisible();
+    await userEvent.dblClick(within(dialog).getByRole('button', { name: 'Planung entfernen' }));
+    expect(
+      await screen.findByText('Planung entfernt. Die Serienregel plant diese Folge nicht neu.'),
+    ).toBeVisible();
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.path)).toEqual([
+      '/live/recordings/p1/stop',
+    ]);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Optionen: Quiz' })).toHaveFocus(),
+    );
+  });
+
+  it('says a refusal of the other mode at once in a sentence (409 sandbox)', async () => {
+    setup({ 'POST /live/recordings/p1/stop': () => problem(409, 'sandbox') });
+    renderApp('/tv/recordings?view=upcoming');
+    await userEvent.click(await screen.findByRole('button', { name: 'Optionen: Bergdoktor' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Geplante Aufnahme' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Planung entfernen' }));
+    const alert = await screen.findByText(
+      'Diese Aufnahme stammt aus dem anderen Betrieb. Dieser Server ändert sie nicht.',
+    );
+    expect(alert.closest('[aria-live="assertive"]')).not.toBeNull();
+  });
+
+  it('lists the rules with their state, «Erstellt von» and delete only with the right', async () => {
+    const { calls } = setup({
+      'DELETE /live/recordings/rules/s1': () => new Response(null, { status: 204 }),
+    });
+    renderApp('/tv/recordings?view=rules');
+    expect(await screen.findByText('Erstellt von Luca')).toBeVisible();
+    expect(screen.getByText('Ruht')).toBeVisible();
+    expect(screen.getAllByText('Eins · Jede Folge einmal · Nur dieser Sender')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Serienregel löschen: Tatort' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Serienregel löschen: Bergdoktor' }));
+    const ask = await screen.findByRole('alertdialog', { name: 'Serienregel löschen?' });
+    expect(ask).toHaveTextContent(
+      'Die geplanten Folgen von «Bergdoktor» fallen weg. Laufende und vorhandene Aufnahmen bleiben.',
+    );
+    expect(within(ask).getByRole('button', { name: 'Abbrechen' })).toHaveFocus();
+    await userEvent.click(within(ask).getByRole('button', { name: 'Löschen' }));
+    expect(await screen.findByText('Serienregel gelöscht.')).toBeVisible();
+    expect(calls.filter((call) => call.method === 'DELETE').map((call) => call.path)).toEqual([
+      '/live/recordings/rules/s1',
+    ]);
+  });
+
+  it('stops a running recording after the question', async () => {
+    const { calls } = setup({
+      'POST /live/recordings/r1/stop': () => new Response(null, { status: 204 }),
+    });
+    renderApp('/tv/recordings?view=running');
+    await userEvent.click(await screen.findByRole('button', { name: 'Beenden: Nachrichten' }));
+    const ask = await screen.findByRole('alertdialog', { name: 'Aufnahme beenden?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Beenden' }));
+    expect(await screen.findByText('Aufnahme beendet.')).toBeVisible();
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(1);
+  });
+
+  it('reads the next page of «Fertig» by its cursor once the end of the grid comes near', async () => {
+    // The end of the list is in view at once (concept 18 C-3: no «Mehr laden»).
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private readonly callback: IntersectionObserverCallback) {}
+        observe() {
+          this.callback([{ isIntersecting: true } as IntersectionObserverEntry], this as never);
+        }
+        disconnect() {}
+      },
+    );
+    const pages: string[] = [];
+    recordingsApi({
+      channels,
+      views: {
+        library: () => json(page([])),
+        running: () => json(page([])),
+        upcoming: () => json(page([])),
+      },
+      routes: {},
+    });
+    // The cursor: the first page names the next, the second ends the list.
+    const fetchMock = vi.mocked(fetch);
+    const fallback = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (input) => {
+      if (!(input instanceof Request)) throw new Error('expected a Request');
+      const url = new URL(input.url);
+      if (
+        url.pathname === '/api/v1/live/recordings' &&
+        url.searchParams.get('view') === 'library'
+      ) {
+        const cursor = url.searchParams.get('cursor');
+        pages.push(cursor ?? '');
+        return cursor
+          ? json({ items: [cut], total: 2 })
+          : json({ items: [done], total: 2, nextCursor: 'c2' });
+      }
+      return fallback!(input);
+    });
+    renderApp('/tv/recordings');
+    expect(await screen.findByRole('article', { name: 'Doku' })).toBeVisible();
+    expect(screen.getByRole('article', { name: 'Krimi' })).toBeVisible();
+    expect(pages).toEqual(['', 'c2']);
+  });
+  it('opens «Geplante Aufnahme» from the menu «…» of a planned row in the area of «Fernsehen»', async () => {
+    const { calls } = setup({
+      'POST /live/recordings/p1/stop': () => new Response(null, { status: 204 }),
+    });
+    renderApp('/tv');
+    const area = await screen.findByRole('complementary', { name: 'Aufnahmen' });
+    await userEvent.click(
+      await within(area).findByRole('button', { name: 'Optionen: Bergdoktor' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Geplante Aufnahme' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Planung entfernen' }));
+    expect(
+      await screen.findByText('Planung entfernt. Die Serienregel plant diese Folge nicht neu.'),
+    ).toBeVisible();
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.path)).toEqual([
+      '/live/recordings/p1/stop',
+    ]);
+    await waitFor(() =>
+      expect(within(area).getByRole('link', { name: /^Alle.*Geplant/ })).toHaveFocus(),
+    );
+  });
+});

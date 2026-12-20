@@ -307,6 +307,11 @@
   flex: none;
 }
 
+/* The menu «…» of a planned row (14.4). */
+.rowTool {
+  flex: none;
+}
+
 /* A very narrow area (large text on a tablet): the text of a row gets the whole width under its
    time, the mark makes way. */
 @container (width < 16rem) {
@@ -577,4 +582,70 @@
   margin: 0;
   color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-sm);
+}
+
+/* ---------- the page «Aufnahmen» (14.4) ---------- */
+
+.page {
+  container-type: inline-size;
+}
+
+/* «Fernsehen › Aufnahmen» above the title (H7): the first step a link back. */
+.path {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-1);
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+  list-style: none;
+}
+
+.path li {
+  display: flex;
+  gap: var(--sc-space-1);
+  align-items: center;
+}
+
+.pageStorage {
+  max-inline-size: 32rem;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-3);
+  align-items: center;
+}
+
+.filters > :last-child {
+  flex: 1 1 14rem;
+  max-inline-size: 24rem;
+}
+
+.pageGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--sc-size-poster-sm), 1fr));
+  gap: var(--sc-space-4) var(--sc-space-3);
+}
+
+.pageRunning {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--sc-space-3);
+}
+
+.pageRows {
+  max-inline-size: 56rem;
+}
+
+/* The state and «Serienregel löschen» of a rule on the page: a line under its text. */
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sc-space-2);
+  align-items: center;
+  margin-block-start: var(--sc-space-1);
 }

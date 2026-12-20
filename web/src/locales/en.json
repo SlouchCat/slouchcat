@@ -10301,7 +10301,9 @@
         "cancelled": "Recording cancelled.",
         "planned": "“{{title}}” is scheduled.",
         "rule": "Series rule created: “{{title}}” will be recorded.",
-        "cancelledRule": "Recording cancelled. The series rule does not schedule this episode again."
+        "cancelledRule": "Removed from schedule. The series rule does not schedule this episode again.",
+        "removed": "Removed from schedule.",
+        "ruleDeleted": "Series rule deleted."
       },
       "stop": {
         "title": "Stop recording?",
@@ -10339,6 +10341,50 @@
         "ruleHelp": "Every episode once · {{channel}} only",
         "alreadyRecorded": "This programme is being recorded already.",
         "ended": "This programme is over."
+      },
+      "sandbox": {
+        "recording": "This recording comes from the other mode. This server does not change it.",
+        "rule": "This series rule comes from the other mode. This server does not change it.",
+        "delete": "In test mode no recordings are deleted."
+      },
+      "planned": {
+        "title": "Scheduled recording",
+        "titleWaiting": "Waiting recording",
+        "channel": "Channel",
+        "day": "Day",
+        "time": "Time",
+        "kind": "Kind",
+        "createdBy": "Created by",
+        "seriesNote": "If you cancel this episode, the series rule does not schedule it again. The rule itself stays.",
+        "notYours": "Only the creator and the main profile may change the schedule.",
+        "remove": "Remove from schedule",
+        "menu": "Options: {{name}}"
+      },
+      "kindLong": {
+        "single": "Single recording",
+        "series": "Series recording",
+        "instant": "Instant recording"
+      },
+      "ruleDelete": {
+        "title": "Delete series rule?",
+        "body": "The scheduled episodes of “{{title}}” go. Running and existing recordings stay.",
+        "confirm": "Delete",
+        "button": "Delete series rule",
+        "buttonFor": "Delete series rule: {{title}}"
+      },
+      "page": {
+        "path": "Path",
+        "filters": "Filters of the recordings",
+        "filterLabel": "Show",
+        "search": "Search recordings",
+        "searchHint": "At least two characters",
+        "media": {
+          "all": "All",
+          "movie": "Movies",
+          "show": "Series",
+          "programme": "Programmes"
+        },
+        "everyEpisode": "Every episode once · This channel only"
       }
     }
   }

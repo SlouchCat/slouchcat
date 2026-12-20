@@ -1,4 +1,6 @@
 import type { TFunction } from 'i18next';
+import { isApiError } from '@/api/client';
+import { problemMessage } from '@/api/errors';
 import { clockTime } from './programme';
 import type { LiveRecording, LiveRecordingRule } from './queries';
 
@@ -119,4 +121,20 @@ export function nextRecordingBoundary(
   for (const recording of running) take(recording.windowEnd);
   for (const recording of upcoming) take(recording.windowStart);
   return next;
+}
+
+/**
+ * The sentence for a failed change of a recording or a rule. 409 `sandbox` (17.2): a recording or
+ * rule of the other mode, which this server never changes; a deletion says that the test mode
+ * deletes nothing (`#web/loeschen-testbetrieb`). Everything else as the server's problem says.
+ */
+export function recordingProblem(
+  t: TFunction,
+  error: unknown,
+  subject: 'recording' | 'rule' | 'delete',
+): string {
+  if (isApiError(error, 409) && error.code === 'sandbox') {
+    return t(`liveTv.recordings.sandbox.${subject}`);
+  }
+  return problemMessage(t, error);
 }

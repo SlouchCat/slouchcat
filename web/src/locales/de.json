@@ -10301,7 +10301,9 @@
         "cancelled": "Aufnahme abgesagt.",
         "planned": "«{{title}}» ist programmiert.",
         "rule": "Serienregel angelegt: «{{title}}» wird aufgenommen.",
-        "cancelledRule": "Aufnahme abgesagt. Die Serienregel plant diese Folge nicht neu."
+        "cancelledRule": "Planung entfernt. Die Serienregel plant diese Folge nicht neu.",
+        "removed": "Planung entfernt.",
+        "ruleDeleted": "Serienregel gelöscht."
       },
       "stop": {
         "title": "Aufnahme beenden?",
@@ -10339,6 +10341,50 @@
         "ruleHelp": "Jede Folge einmal · nur {{channel}}",
         "alreadyRecorded": "Diese Sendung wird schon aufgenommen.",
         "ended": "Diese Sendung ist vorbei."
+      },
+      "sandbox": {
+        "recording": "Diese Aufnahme stammt aus dem anderen Betrieb. Dieser Server ändert sie nicht.",
+        "rule": "Diese Serienregel stammt aus dem anderen Betrieb. Dieser Server ändert sie nicht.",
+        "delete": "Im Testbetrieb werden keine Aufnahmen gelöscht."
+      },
+      "planned": {
+        "title": "Geplante Aufnahme",
+        "titleWaiting": "Wartende Aufnahme",
+        "channel": "Sender",
+        "day": "Tag",
+        "time": "Zeit",
+        "kind": "Art",
+        "createdBy": "Erstellt von",
+        "seriesNote": "Sagst du diese Folge ab, plant die Serienregel sie nicht neu. Die Regel selbst bleibt.",
+        "notYours": "Nur der Ersteller und das Hauptprofil dürfen die Planung ändern.",
+        "remove": "Planung entfernen",
+        "menu": "Optionen: {{name}}"
+      },
+      "kindLong": {
+        "single": "Einzelaufnahme",
+        "series": "Serienaufnahme",
+        "instant": "Sofortaufnahme"
+      },
+      "ruleDelete": {
+        "title": "Serienregel löschen?",
+        "body": "Die geplanten Folgen von «{{title}}» fallen weg. Laufende und vorhandene Aufnahmen bleiben.",
+        "confirm": "Löschen",
+        "button": "Serienregel löschen",
+        "buttonFor": "Serienregel löschen: {{title}}"
+      },
+      "page": {
+        "path": "Pfad",
+        "filters": "Filter der Aufnahmen",
+        "filterLabel": "Zeigen",
+        "search": "Aufnahmen suchen",
+        "searchHint": "Mindestens zwei Zeichen",
+        "media": {
+          "all": "Alle",
+          "movie": "Filme",
+          "show": "Serien",
+          "programme": "Sendungen"
+        },
+        "everyEpisode": "Jede Folge einmal · Nur dieser Sender"
       }
     }
   }

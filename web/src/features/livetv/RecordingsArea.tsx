@@ -49,6 +49,8 @@ import styles from './Recordings.module.css';
 export const RECORDINGS_AREA_ID = 'tv-recordings';
 /** The focus key of «Alle» of «Läuft gerade»: where the focus waits after a card went. */
 export const RUNNING_ALL_KEY = 'tv-rec-running-all';
+/** The focus key of «Alle» of «Geplant»: where the focus waits after a planned row went. */
+export const UPCOMING_ALL_KEY = 'tv-rec-upcoming-all';
 
 /** How much of each list the area shows (14.2). */
 const SHOWN = { upcoming: 2, rules: 2, recent: 3 } as const;
@@ -120,7 +122,7 @@ function AreaBlock({ id, title, badge, view, focusKey, state, shape, children }:
 }
 
 /** The storage of the account (8.4): bar, used of quota, free, «Alle Profile»; or the folder's trouble. */
-function StorageBlock({ storage }: { storage: LiveRecordingStorage }) {
+export function StorageBlock({ storage }: { storage: LiveRecordingStorage }) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   if (storage.state !== 'ok') {
@@ -183,7 +185,7 @@ function StorageBlock({ storage }: { storage: LiveRecordingStorage }) {
   );
 }
 
-interface RunningCardProps {
+export interface RunningCardProps {
   recording: LiveRecording;
   now: number;
   onStop: (recording: LiveRecording) => void;
@@ -192,7 +194,7 @@ interface RunningCardProps {
 }
 
 /** A running recording (14.2): picture, channel, title, «n von m Min.», size, progress, «Beenden». */
-function RunningCard({ recording, now, onStop, stopping }: RunningCardProps) {
+export function RunningCard({ recording, now, onStop, stopping }: RunningCardProps) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const title = recordingTitle(recording);
@@ -259,17 +261,27 @@ function RunningCard({ recording, now, onStop, stopping }: RunningCardProps) {
   );
 }
 
-type Logos = ReadonlyMap<number, Pick<LiveChannel, 'id' | 'logoVersion'>>;
+export type Logos = ReadonlyMap<number, Pick<LiveChannel, 'id' | 'logoVersion'>>;
 
-/** A planned or waiting recording (14.2): day and time, logo, title, channel and kind, «Wartend». */
-function UpcomingRow({
+/** The focus key of the menu «…» of a planned row: the focus goes to a neighbour after a change. */
+export const upcomingRowKey = (id: string) => `rec-upcoming-${id}`;
+/** The focus key of «Serienregel löschen» of a rule row. */
+export const ruleRowKey = (id: string) => `rec-rule-${id}`;
+
+/**
+ * A planned or waiting recording (14.2, 14.4): day and time, logo, title, channel and kind,
+ * «Wartend» with its reason; with `onMenu` the menu «…» that opens «Geplante Aufnahme».
+ */
+export function UpcomingRow({
   recording,
   now,
   logos,
+  onMenu,
 }: {
   recording: LiveRecording;
   now: number;
   logos: Logos;
+  onMenu?: (recording: LiveRecording) => void;
 }) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
@@ -315,16 +327,62 @@ function UpcomingRow({
           </span>
         )}
       </span>
+      {onMenu && (
+        <span className={styles.rowTool}>
+          <SpatialButton
+            focusKey={upcomingRowKey(recording.id)}
+            variant="secondary"
+            size="sm"
+            icon="more"
+            iconOnly
+            aria-label={t('liveTv.recordings.planned.menu', { name: recordingTitle(recording) })}
+            onPress={() => onMenu(recording)}
+          />
+        </span>
+      )}
     </li>
   );
 }
 
-/** A series rule (14.2): logo, title, channel, next episode and count, its state word. */
-function RuleRow({ rule, now, logos }: { rule: LiveRecordingRule; now: number; logos: Logos }) {
+/**
+ * A series rule (14.2, 14.4): logo, title, channel, next episode and count, its state word. On the
+ * page (`full`) also «Jede Folge einmal · Nur dieser Sender» and «Erstellt von», and with `onDelete`
+ * (shown with `canEdit`, V-6) «Serienregel löschen».
+ */
+export function RuleRow({
+  rule,
+  now,
+  logos,
+  full = false,
+  onDelete,
+}: {
+  rule: LiveRecordingRule;
+  now: number;
+  logos: Logos;
+  full?: boolean;
+  onDelete?: (rule: LiveRecordingRule) => void;
+}) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const channel = rule.channelId === undefined ? undefined : logos.get(rule.channelId);
   const state = ruleState(rule);
+  const stateChip = (
+    <Chip tone={state.tone} icon={state.tone === 'success' ? 'check' : undefined}>
+      {t(`liveTv.recordings.rule.state.${state.key}`)}
+    </Chip>
+  );
+  const remove = onDelete && rule.canEdit && (
+    <SpatialButton
+      focusKey={ruleRowKey(rule.id)}
+      variant="dangerQuiet"
+      size="sm"
+      icon="trash"
+      aria-label={t('liveTv.recordings.ruleDelete.buttonFor', { title: rule.title })}
+      onPress={() => onDelete(rule)}
+    >
+      {t('liveTv.recordings.ruleDelete.button')}
+    </SpatialButton>
+  );
   const line = [
     rule.next
       ? t('liveTv.recordings.rule.next', { when: dayAndTime(t, rule.next.start, now, locale) })
@@ -342,14 +400,27 @@ function RuleRow({ rule, now, logos }: { rule: LiveRecordingRule; now: number; l
       </span>
       <span className={styles.rowText}>
         <span className={styles.rowTitle}>{rule.title}</span>
-        <span className={styles.rowLine}>{rule.channelName}</span>
+        <span className={styles.rowLine}>
+          {full
+            ? [rule.channelName, t('liveTv.recordings.page.everyEpisode')].join(
+                t('format.separator'),
+              )
+            : rule.channelName}
+        </span>
         <span className={styles.rowLine}>{line}</span>
+        {full && rule.createdByProfile && (
+          <span className={styles.rowLine}>
+            {t('liveTv.recordings.createdBy', { name: rule.createdByProfile })}
+          </span>
+        )}
+        {full && (
+          <span className={styles.rowActions}>
+            {stateChip}
+            {remove}
+          </span>
+        )}
       </span>
-      <span className={styles.rowState}>
-        <Chip tone={state.tone} icon={state.tone === 'success' ? 'check' : undefined}>
-          {t(`liveTv.recordings.rule.state.${state.key}`)}
-        </Chip>
-      </span>
+      {!full && <span className={styles.rowState}>{stateChip}</span>}
     </li>
   );
 }
@@ -364,6 +435,8 @@ interface RecordingsAreaProps {
   onStop: (recording: LiveRecording) => void;
   /** The recording whose stop is on its way. */
   stopping?: string | null;
+  /** The menu «…» of a planned row: the page opens «Geplante Aufnahme». */
+  onPlanned?: (recording: LiveRecording) => void;
 }
 
 export function RecordingsArea({
@@ -372,6 +445,7 @@ export function RecordingsArea({
   now,
   onStop,
   stopping = null,
+  onPlanned,
 }: RecordingsAreaProps) {
   const { t } = useTranslation();
   const running = useInfiniteQuery(liveRecordingsQuery('running'));
@@ -462,7 +536,7 @@ export function RecordingsArea({
         id="tv-rec-upcoming"
         title={t('liveTv.recordings.area.upcoming')}
         view="upcoming"
-        focusKey="tv-rec-upcoming-all"
+        focusKey={UPCOMING_ALL_KEY}
         state={stateOf(upcoming)}
         shape="rows"
       >
@@ -471,7 +545,13 @@ export function RecordingsArea({
         ) : (
           <ul className={styles.rows}>
             {upcomingItems.map((recording) => (
-              <UpcomingRow key={recording.id} recording={recording} now={now} logos={logos} />
+              <UpcomingRow
+                key={recording.id}
+                recording={recording}
+                now={now}
+                logos={logos}
+                {...(onPlanned ? { onMenu: onPlanned } : {})}
+              />
             ))}
           </ul>
         )}

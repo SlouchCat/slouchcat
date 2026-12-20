@@ -32,6 +32,7 @@ import {
   shownGroupOf,
   stopLiveRecording,
   type LiveChannel,
+  type LiveRecording,
 } from './queries';
 import type { RecordOutcome } from './RecordDialog';
 import { RecordButton, RecordingNote, type StopTarget } from './RecordButton';
@@ -40,9 +41,10 @@ import {
   RecordingsArea,
   RecordingsAreaFailed,
   RUNNING_ALL_KEY,
+  UPCOMING_ALL_KEY,
 } from './RecordingsArea';
 import { OutcomeRegions } from './OutcomeRegions';
-import { recordingTitle } from './recordingText';
+import { recordingProblem, recordingTitle } from './recordingText';
 import { useNowNextRefresh, useProgrammeClock } from './useProgrammeClock';
 import styles from './LiveTv.module.css';
 
@@ -51,6 +53,9 @@ const RecordDialog = lazy(() =>
 );
 const GuideSelection = lazy(() =>
   import('./GuideSelection').then((module) => ({ default: module.GuideSelection })),
+);
+const PlannedDialog = lazy(() =>
+  import('./PlannedDialog').then((module) => ({ default: module.PlannedDialog })),
 );
 const StopRecordingDialog = lazy(() =>
   import('./StopRecordingDialog').then((module) => ({ default: module.StopRecordingDialog })),
@@ -74,6 +79,10 @@ type StopRequest = StopTarget & {
   fromArea: boolean;
   /** A planned episode of a series rule: the rule does not plan it again (7.1). */
   rule?: boolean;
+  /** «Aufnahme absagen» or «Planung entfernen» without a question: «Planung entfernt.» (14.4). */
+  removed?: boolean;
+  /** Where the focus goes after it went, when not to the trigger. */
+  next?: string;
 };
 
 /** Typing in a field is not a key of the page. */
@@ -123,8 +132,10 @@ export function LiveTvPage() {
   const [recordFor, setRecordFor] = useState<RecordTarget | null>(null);
   const [stopFor, setStopFor] = useState<StopRequest | null>(null);
   const [choice, setChoice] = useState<GuideCellChoice | null>(null);
+  const [plannedFor, setPlannedFor] = useState<LiveRecording | null>(null);
   const [outcome, setOutcome] = useState<RecordOutcome | null>(null);
-  const dialogOpen = recordFor !== null || stopFor !== null || choice !== null;
+  const dialogOpen =
+    recordFor !== null || stopFor !== null || choice !== null || plannedFor !== null;
   const stop = useMutation({
     mutationFn: (target: StopRequest) => stopLiveRecording(target.id),
     onSuccess: (_result, target) => {
@@ -135,15 +146,19 @@ export function LiveTvPage() {
             ? 'liveTv.recordings.done.stopped'
             : target.rule
               ? 'liveTv.recordings.done.cancelledRule'
-              : 'liveTv.recordings.done.cancelled',
+              : target.removed
+                ? 'liveTv.recordings.done.removed'
+                : 'liveTv.recordings.done.cancelled',
         ),
       });
-      // The card goes with the recording: the focus waits on «Alle» of «Läuft gerade».
-      if (target.fromArea) setSpatialFocus(RUNNING_ALL_KEY);
+      // The card or row goes with the recording: the focus waits on «Alle» of its block.
+      if (target.next) setSpatialFocus(target.next);
+      else if (target.fromArea) setSpatialFocus(RUNNING_ALL_KEY);
       // The lists are read anew behind the message, not awaited (W-2).
       void invalidateAfterChange(queryClient, { queryKey: liveKey });
     },
-    onError: (error) => setOutcome({ tone: 'danger', text: problemMessage(t, error) }),
+    onError: (error) =>
+      setOutcome({ tone: 'danger', text: recordingProblem(t, error, 'recording') }),
   });
 
   const channels = list.data?.channels ?? [];
@@ -257,6 +272,7 @@ export function LiveTvPage() {
             running: false,
             fromArea: false,
             rule: programme.seriesRule !== undefined,
+            removed: true,
           });
         }
         break;
@@ -316,6 +332,30 @@ export function LiveTvPage() {
               setRecordFor(null);
               setOutcome(result);
             }}
+          />
+        </Suspense>
+      )}
+      {plannedFor && (
+        <Suspense fallback={null}>
+          <PlannedDialog
+            recording={plannedFor}
+            {...(plannedFor.channelId === undefined
+              ? {}
+              : { channel: channels.find((entry) => entry.id === plannedFor.channelId) })}
+            now={clock}
+            onRemove={() => {
+              if (stop.isPending && stop.variables.id === plannedFor.id) return;
+              stop.mutate({
+                id: plannedFor.id,
+                title: recordingTitle(plannedFor),
+                running: false,
+                fromArea: true,
+                rule: plannedFor.kind === 'series',
+                removed: true,
+                next: UPCOMING_ALL_KEY,
+              });
+            }}
+            onClose={() => setPlannedFor(null)}
           />
         </Suspense>
       )}
@@ -464,6 +504,10 @@ export function LiveTvPage() {
                       running: recording.state === 'recording',
                       fromArea: true,
                     });
+                  }}
+                  onPlanned={(recording) => {
+                    setOutcome(null);
+                    setPlannedFor(recording);
                   }}
                 />
               </div>

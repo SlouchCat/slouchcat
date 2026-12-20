@@ -236,6 +236,13 @@ export const stopLiveRecording = (recordingId: string) =>
   request(api.POST('/live/recordings/{recordingId}/stop', { params: { path: { recordingId } } }));
 
 /**
+ * Deletes a series rule (`deleteLiveRecordingRule`, 7.6): its planned and waiting recordings go,
+ * running ones and those with data stay.
+ */
+export const deleteLiveRecordingRule = (ruleId: string) =>
+  request(api.DELETE('/live/recordings/rules/{ruleId}', { params: { path: { ruleId } } }));
+
+/**
  * Everything of the viewer's TV that a recording changes: the marks of the channel list and the
  * guide, the lists, the rules and the storage (all under `['live']`).
  */

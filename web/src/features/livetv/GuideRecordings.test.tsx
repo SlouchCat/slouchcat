@@ -274,7 +274,7 @@ describe('the programme guide with recordings', () => {
     expect(within(menu).getByText('Die Serienregel plant diese Folge nicht neu')).toBeVisible();
     await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}');
     expect(
-      await screen.findByText('Aufnahme abgesagt. Die Serienregel plant diese Folge nicht neu.'),
+      await screen.findByText('Planung entfernt. Die Serienregel plant diese Folge nicht neu.'),
     ).toBeVisible();
     expect(calls.filter((call) => call.method === 'POST').map((call) => call.path)).toEqual([
       '/live/recordings/p2/stop',
