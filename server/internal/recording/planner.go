@@ -120,7 +120,8 @@ type activeRun struct {
 
 // Start starts the planner with the engine that records. It restores from the database first
 // (K32-T-25): the first round treats every row as it finds it. The TV service must be set
-// (UseLive) and have loaded its channels, or a recording would end as channel_gone (section 5.4).
+// (UseLive); until it has loaded its channels, a recording whose channel it does not know keeps its
+// state and is tried again, so none ends as channel_gone before (section 5.4).
 func (s *Service) Start(engine Engine) {
 	s.pmu.Lock()
 	defer s.pmu.Unlock()
@@ -399,6 +400,9 @@ func (s *Service) attempt(ctx context.Context, row recordingq.Recording, now tim
 		return 0
 	}
 	if ch, ok := s.channel(row.ChannelID); !ok || !ch.Enabled {
+		if !ok && s.channelNotLoaded(row.ChannelID) {
+			return retry // not decidable yet: the recording keeps its state (section 5.4)
+		}
 		s.fail(ctx, row, model.RecordingChannelGone)
 		return 0
 	}
@@ -488,13 +492,16 @@ func (s *Service) resume(ctx context.Context, row recordingq.Recording, now time
 		settle(model.RecordingNoRight)
 		return 0
 	}
+	retry := min(retryInterval, until(now, ms(row.WindowEnd)))
 	if ch, ok := s.channel(row.ChannelID); !ok || !ch.Enabled {
+		if !ok && s.channelNotLoaded(row.ChannelID) {
+			return retry // not decidable yet: the recording keeps its state (section 5.4)
+		}
 		settle(model.RecordingChannelGone)
 		return 0
 	}
 	// The folder of its store before the reception (a share not mounted yet after a restart of the
 	// host): without it the recording keeps its state and no connection is opened.
-	retry := min(retryInterval, until(now, ms(row.WindowEnd)))
 	st, err := c.storage(ctx, s)
 	if err != nil {
 		s.warn(ctx, "storage not checked", row.ID, err)

@@ -20,7 +20,8 @@ type fakeLive struct {
 	channels   map[int64]live.RecordingChannel
 	programmes map[int64][]live.ChannelProgramme
 	away       bool
-	asked      int // how often the place was asked
+	asked      int  // how often the place was asked
+	unloaded   bool // the channels are not loaded yet: no channel is known
 }
 
 func (f *fakeLive) ChannelProgrammes(_ context.Context, id int64, from, until time.Time) ([]live.ChannelProgramme, error) {
@@ -38,8 +39,24 @@ func (f *fakeLive) ChannelProgrammes(_ context.Context, id int64, from, until ti
 func (f *fakeLive) RecordingChannel(id int64) (live.RecordingChannel, bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.unloaded {
+		return live.RecordingChannel{}, false
+	}
 	c, ok := f.channels[id]
 	return c, ok
+}
+
+func (f *fakeLive) ChannelsLoaded() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return !f.unloaded
+}
+
+// setLoaded lets the fake have loaded its channels or not.
+func (f *fakeLive) setLoaded(loaded bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.unloaded = !loaded
 }
 
 func (f *fakeLive) HomeOnlyChannels() []int64 {

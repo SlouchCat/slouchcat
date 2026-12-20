@@ -27,6 +27,10 @@ func (s *Service) RecordingChannel(id int64) (RecordingChannel, bool) {
 	return RecordingChannel{Name: c.name, Number: c.number, Enabled: c.enabled, OnlyHome: c.onlyHome}, true
 }
 
+// ChannelsLoaded reports whether Start loaded the catalog. Before it RecordingChannel knows no
+// channel, and a channel it does not know is not gone, only not loaded yet (concept 32 section 5.4).
+func (s *Service) ChannelsLoaded() bool { return s.loaded.Load() }
+
 // HomeOnlyChannels returns the ids of the channels whose source is «Nur im Heimnetz» today, in
 // ascending order.
 func (s *Service) HomeOnlyChannels() []int64 {

@@ -55,6 +55,7 @@ type Live interface {
 	ChannelProgrammes(ctx context.Context, channelID int64, from, until time.Time) ([]live.ChannelProgramme, error)
 	RecordingProgrammes(ctx context.Context, channelID, sourceID int64, epgChannelID string, from, until time.Time) ([]live.ChannelProgramme, error)
 	RecordingChannel(channelID int64) (live.RecordingChannel, bool)
+	ChannelsLoaded() bool
 	HomeOnlyChannels() []int64
 	AtHome(r *http.Request) bool
 }
@@ -76,6 +77,13 @@ func (s *Service) channel(id sql.NullInt64) (live.RecordingChannel, bool) {
 		return live.RecordingChannel{}, false
 	}
 	return s.live.RecordingChannel(id.Int64)
+}
+
+// channelNotLoaded reports a channel of a recording that the TV service does not know only because
+// it has not loaded its channels yet: «Sender nicht gefunden» is final only once they are loaded
+// (section 5.4), so nothing is decided on it before.
+func (s *Service) channelNotLoaded(id sql.NullInt64) bool {
+	return s.live != nil && id.Valid && !s.live.ChannelsLoaded()
 }
 
 // scope is what every query of a viewer carries: the account and the profile of the session and
