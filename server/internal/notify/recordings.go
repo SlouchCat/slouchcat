@@ -64,7 +64,7 @@ func (s *Service) RecordingProblem(ctx context.Context, accountID, profileID, re
 		return fmt.Errorf("account of the recording: %w", err)
 	}
 	return s.Emit(ctx, model.Event{Type: kind, AccountID: acc.ID, Source: source, Subject: text(acc.Language, kind+"_subject"),
-		Body: text(acc.Language, kind+"_body"), Link: "/tv"}) // the page of the recordings comes with the interface
+		Body: text(acc.Language, kind+"_body"), Link: "/tv/recordings"}) // the page of the recordings (L-1 of concept 32 section 13.4)
 }
 
 // RecordingStorageProblem tells the administrators that the recording folder is not available, its

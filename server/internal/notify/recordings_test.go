@@ -79,6 +79,25 @@ func TestRecordingProblemInboxAndChannels(t *testing.T) {
 	}
 }
 
+// L-1 (concept 32 section 13.4): the message leads to the page of the recordings; it carries no id
+// and no title of the recording (K32-S-08, section 15).
+func TestRecordingProblemLinksToTheRecordings(t *testing.T) {
+	t.Parallel()
+	e := newChanEnv(t)
+	e.enable(t, e.owner(), model.ChannelEmail, model.EventRecordingFailed)
+	e.addRecording(t, 1, e.f.P18.ID, 6)
+	if err := e.svc.RecordingProblem(context.Background(), e.f.Account.ID, e.f.P18.ID, 1, model.EventRecordingFailed); err != nil {
+		t.Fatal(err)
+	}
+	var link string
+	if err := e.f.DB.Read.QueryRow(`SELECT link FROM deliveries WHERE event = ?`, model.EventRecordingFailed).Scan(&link); err != nil {
+		t.Fatal(err)
+	}
+	if link != "/tv/recordings" {
+		t.Errorf("link %q, want /tv/recordings", link)
+	}
+}
+
 // A profile never sees an entry about a recording it may not see, also after a later change of the
 // rating: the inbox checks visible_recordings at every read, and marking it read fails.
 func TestRecordingEntryFollowsTheVisibility(t *testing.T) {
