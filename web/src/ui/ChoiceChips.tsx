@@ -4,27 +4,35 @@ import { SpatialGroup, useSpatialItem } from './spatial';
 interface ChoiceOption {
   value: string;
   label: string;
+  /** A number after the label («Fertig 12»), already formatted; part of the spoken name. */
+  count?: string;
 }
+
+/** `chips`: pills that pick a filter; `tabs`: the look of tabs, for the parts of a page. */
+type ChoiceChipsVariant = 'chips' | 'tabs';
 
 interface ChipButtonProps {
   option: ChoiceOption;
   selected: boolean;
   onSelect: (value: string) => void;
   focusKey?: string;
+  variant: ChoiceChipsVariant;
 }
 
-function ChipButton({ option, selected, onSelect, focusKey }: ChipButtonProps) {
+function ChipButton({ option, selected, onSelect, focusKey, variant }: ChipButtonProps) {
   const { ref, onFocus } = useSpatialItem<HTMLButtonElement>({ focusKey });
   return (
     <button
       ref={ref}
       type="button"
-      className={styles.chip}
+      className={variant === 'tabs' ? styles.tab : styles.chip}
       aria-pressed={selected}
       onFocus={onFocus}
       onClick={() => onSelect(option.value)}
     >
       {option.label}
+      {option.count !== undefined && ' '}
+      {option.count !== undefined && <span className={styles.count}>{option.count}</span>}
     </button>
   );
 }
@@ -37,16 +45,27 @@ interface ChoiceChipsProps {
   onChange: (value: string) => void;
   /** Focus key prefix; each chip gets `<prefix>-<value>`. */
   focusKey?: string;
+  /** Pills (default) or the look of tabs; the behaviour is the same. */
+  variant?: ChoiceChipsVariant;
 }
 
 /**
  * One-of-many choice for the browsing pages (seasons, versions) without react-aria (P-10): toggle
  * buttons (`aria-pressed`) in a row. Arrow keys move between them (spatial navigation), Enter picks.
+ * With `variant="tabs"` they look like the tabs of `Tabs` and stand for the parts of a page (the
+ * four parts of «Aufnahmen», concept 32, 14.4); a screen reader still hears a choice of buttons.
  */
-export function ChoiceChips({ label, options, value, onChange, focusKey }: ChoiceChipsProps) {
+export function ChoiceChips({
+  label,
+  options,
+  value,
+  onChange,
+  focusKey,
+  variant = 'chips',
+}: ChoiceChipsProps) {
   return (
     <div role="group" aria-label={label}>
-      <SpatialGroup focusKey={focusKey} className={styles.group}>
+      <SpatialGroup focusKey={focusKey} className={variant === 'tabs' ? styles.tabs : styles.group}>
         {options.map((option) => (
           <ChipButton
             key={option.value}
@@ -54,6 +73,7 @@ export function ChoiceChips({ label, options, value, onChange, focusKey }: Choic
             selected={option.value === value}
             onSelect={onChange}
             focusKey={focusKey ? `${focusKey}-${option.value}` : undefined}
+            variant={variant}
           />
         ))}
       </SpatialGroup>

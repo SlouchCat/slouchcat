@@ -31,6 +31,7 @@ import {
   SideNav,
   SideNavMenu,
   sideNavFocusKey,
+  SkipLink,
   SpatialGroup,
   type HeaderAdmin,
   type SideNavEntry,
@@ -488,9 +489,7 @@ export function AppLayout() {
 
   return (
     <>
-      <a className={styles.skip} href="#content">
-        {t('nav.skip')}
-      </a>
+      <SkipLink href="#content">{t('nav.skip')}</SkipLink>
       {/*
         The column (or the admin sidebar) that had the focus goes away with the page: norigin
         would pull the focus into the header 300 ms later, out of the sidebar that took it

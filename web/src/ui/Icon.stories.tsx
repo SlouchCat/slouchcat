@@ -56,6 +56,8 @@ const names: IconName[] = [
   'home',
   'bookmark',
   'tv',
+  'record',
+  'clock',
   'book',
   'sliders',
 ];

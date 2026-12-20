@@ -24,6 +24,29 @@ function Seasons() {
   );
 }
 
+const parts = [
+  { value: '', label: 'Fertig', count: '12' },
+  { value: 'running', label: 'Läuft gerade', count: '1' },
+  { value: 'upcoming', label: 'Geplant', count: '3' },
+  { value: 'rules', label: 'Serienregeln', count: '2' },
+];
+
+function Parts() {
+  const [value, setValue] = useState('');
+  return (
+    <SpatialPage defaultFocusKey="part-">
+      <ChoiceChips
+        label="Bereich"
+        options={parts}
+        value={value}
+        onChange={setValue}
+        focusKey="part"
+        variant="tabs"
+      />
+    </SpatialPage>
+  );
+}
+
 const meta = {
   title: 'UI/ChoiceChips',
   component: ChoiceChips,
@@ -38,3 +61,12 @@ export const Default: Story = {};
 
 /** Arrow keys move between the chips, Enter picks the focused one. */
 export const ArrowAndEnter: Story = { tags: ['press:ArrowDown+ArrowRight+Enter'] };
+
+/** The look of tabs with a number each, for the parts of a page («Aufnahmen», concept 32). */
+export const Tabs: Story = { render: () => <Parts /> };
+
+/** The same by keyboard: → reaches the next part, Enter picks it, the focus ring shows. */
+export const TabsArrowAndEnter: Story = {
+  render: () => <Parts />,
+  tags: ['press:ArrowDown+ArrowRight+Enter'],
+};

@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatBytes } from '@/lib/format';
-import { Notice, Text } from '@/ui';
-import { StorageMeter, type StoragePart } from '@/ui/aria';
+import { Notice, StorageMeter, Text, type StoragePart } from '@/ui';
 import { storageInfo, type StorageInfo } from './storage';
 import { isAppleStorage } from './support';
 import styles from './OfflinePages.module.css';
