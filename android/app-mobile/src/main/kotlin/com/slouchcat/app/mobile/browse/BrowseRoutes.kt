@@ -144,6 +144,13 @@ data class RecordingRoute(val id: String)
 @Serializable
 data class RecordingSeriesRoute(val key: String)
 
+/**
+ * The playback of the recording [id] in the player (concept 32, 11 and 14.5; B5): where the server
+ * resumes, or from the start ([fromStart], «Von Beginn ansehen»).
+ */
+@Serializable
+data class RecordingPlayerRoute(val id: String, val fromStart: Boolean = false)
+
 /** The route that plays [itemId]: the audio player for audiobooks and podcast episodes, the video player else. */
 fun playRoute(itemId: String, kind: ItemKind?, startAtMs: Long = PlayerRoute.NO_POSITION, fromStart: Boolean = false): Any =
     if (kind != null && isAudio(kind)) ListenRoute(itemId, startAtMs, fromStart) else PlayerRoute(itemId, startAtMs, fromStart)
