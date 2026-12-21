@@ -34,6 +34,7 @@ import { useStopRecording, type StopRequest } from './guideChoice';
 import { OutcomeRegions } from './OutcomeRegions';
 import { recordingPlayTarget } from './recordingPlayback';
 import { GONE_KEY, RecordingNotice, RecordingSkeleton } from './RecordingMessages';
+import { useRecordingsRefresh } from './useRecordingsRefresh';
 import { RECORDING_STATE_TONE, recordingEpisodeNumbers } from './recordingState';
 import {
   deleteLiveRecording,
@@ -151,18 +152,57 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
   // sees in both lists (rule 12).
   const runningList = useInfiniteQuery(liveRecordingsQuery('running'));
   const runningData = runningList.data;
-  const runningEpisodes = useMemo(
-    () =>
-      runningData?.pages
-        .flatMap((entry) => entry.items)
-        .filter((entry) => entry.seriesKey === seriesKey) ?? [],
-    [runningData, seriesKey],
+  // Every page of `running`, not only the first (H-g of the review of the correction round): the
+  // account's running recordings are few, an episode of this series may be on any page.
+  const {
+    hasNextPage: runningMore,
+    isFetchingNextPage: runningFetching,
+    isFetchNextPageError: runningPageError,
+    fetchNextPage: fetchRunningPage,
+  } = runningList;
+  useEffect(() => {
+    if (runningMore && !runningFetching && !runningPageError) void fetchRunningPage();
+  }, [runningMore, runningFetching, runningPageError, fetchRunningPage, runningData]);
+  const runningAll = useMemo(
+    () => runningData?.pages.flatMap((entry) => entry.items),
+    [runningData],
   );
+  // Read again at the planned end of a running recording, as on «Aufnahmen» (H-g).
+  useRecordingsRefresh(runningAll, undefined, runningList.dataUpdatedAt);
+  const runningEpisodes = useMemo(
+    () => runningAll?.filter((entry) => entry.seriesKey === seriesKey) ?? [],
+    [runningAll, seriesKey],
+  );
+  // An episode that left `running` stays (as it was last read) until the list of the series is
+  // read after that, so it does not go from the page for a moment at its end (H-g).
+  const [leftRunning, setLeftRunning] = useState<{
+    seen: readonly LiveRecording[];
+    left: readonly LiveRecording[];
+    at: number;
+  }>({ seen: runningEpisodes, left: [], at: 0 });
+  if (leftRunning.seen !== runningEpisodes) {
+    const ids = new Set(runningEpisodes.map((entry) => entry.id));
+    setLeftRunning({
+      seen: runningEpisodes,
+      left: leftRunning.seen.filter((entry) => !ids.has(entry.id)),
+      at: runningList.dataUpdatedAt,
+    });
+  }
   const finishedIds = useMemo(() => new Set(finished.map((entry) => entry.id)), [finished]);
+  const held = useMemo(
+    () =>
+      list.dataUpdatedAt <= leftRunning.at
+        ? leftRunning.left.filter((entry) => !finishedIds.has(entry.id))
+        : [],
+    [list.dataUpdatedAt, leftRunning, finishedIds],
+  );
   // An episode that ended between the two readings is in both: once.
   const items = useMemo(
-    () => [...finished, ...runningEpisodes.filter((entry) => !finishedIds.has(entry.id))],
-    [finished, finishedIds, runningEpisodes],
+    () => [
+      ...finished,
+      ...[...runningEpisodes, ...held].filter((entry) => !finishedIds.has(entry.id)),
+    ],
+    [finished, finishedIds, runningEpisodes, held],
   );
   const seasons = useMemo(() => bySeason(items), [items]);
   // The head speaks for the series: the newest episode with a match, else the newest.
@@ -311,7 +351,10 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
   const facts = [
     ...(year ? [String(year)] : []),
     ...(channelName ? [channelName] : []),
-    ...(total !== undefined ? [t('liveTv.recordings.episodes', { count: total })] : []),
+    // The ended ones of the list (all pages) and the running ones (H-g).
+    ...(total !== undefined
+      ? [t('liveTv.recordings.episodes', { count: total + items.length - finished.length })]
+      : []),
     ...(items.length > 0 ? [formatRecordingBytes(totalBytes, locale)] : []),
     t('liveTv.recordings.detail.quality'),
   ];

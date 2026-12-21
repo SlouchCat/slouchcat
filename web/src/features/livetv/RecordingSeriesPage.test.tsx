@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { json, problem, renderApp } from '@/test/api';
 import { at, channel, page, recording, recordingsApi, rule } from '@/test/recordings';
 import type { LiveRecording } from './queries';
@@ -404,6 +404,118 @@ describe('the episodes of a series', () => {
         ([request]) => new URL(request.url).pathname === '/api/v1/live/recordings/r4/stop',
       ),
     ).toBe(true);
+  });
+
+  it('counts the episodes that record now, also from a later page of `running` (H-g)', async () => {
+    const now = episode('r4', 4, { state: 'recording', start: at(-20), end: at(40) });
+    const later = episode('r5', 5, { state: 'recording', start: at(-10), end: at(50) });
+    const other = recording('x1', { state: 'recording', seriesKey: 'k-other' });
+    recordingsApi({
+      channels,
+      views: {
+        library: (url) => json(page(url.searchParams.get('series') === KEY ? [one] : [])),
+        running: (url) =>
+          url.searchParams.get('cursor') === 'p2'
+            ? json({ items: [later], total: 3 })
+            : json({ items: [other, now], total: 3, nextCursor: 'p2' }),
+      },
+      rules: () => json({ items: [rule('s1', 'Der Bergdoktor', { seriesKey: KEY })] }),
+    });
+    renderApp(`/tv/recordings/series/${KEY}`);
+    const season = await screen.findByRole('region', { name: 'Staffel 1' });
+    await waitFor(() => expect(within(season).getAllByRole('listitem')).toHaveLength(3));
+    expect(screen.getByText(/ · 3 Folgen · /)).toBeVisible();
+  });
+
+  it('reads `running` again at the planned end and keeps the episode until the list has it (H-g)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const now = episode('r4', 4, { state: 'recording', start: at(-20), end: at(1) });
+      const done = { ...now, state: 'completed' as const };
+      let ended = false;
+      // The list of the series answers late after the end: `running` is read before it.
+      let answerList: (() => void) | undefined;
+      let runningReads = 0;
+      recordingsApi({
+        channels,
+        views: {
+          library: async (url) => {
+            if (url.searchParams.get('series') !== KEY) return json(page([]));
+            if (!ended) return json(page([one]));
+            await new Promise<void>((resolve) => {
+              answerList = resolve;
+            });
+            return json(page([one, done]));
+          },
+          running: () => {
+            runningReads += 1;
+            return json(page(ended ? [] : [now]));
+          },
+        },
+        rules: () => json({ items: [rule('s1', 'Der Bergdoktor', { seriesKey: KEY })] }),
+      });
+      renderApp(`/tv/recordings/series/${KEY}`);
+      const season = await screen.findByRole('region', { name: 'Staffel 1' });
+      await waitFor(() => expect(within(season).getAllByRole('listitem')).toHaveLength(2));
+      const reads = runningReads;
+      // The planned end passes: `running` is read again by itself and no longer has it.
+      ended = true;
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+      await waitFor(() => expect(runningReads).toBeGreaterThan(reads));
+      await waitFor(() => expect(answerList).toBeDefined());
+      // Until the list answers, the episode stays on the page.
+      expect(within(season).getAllByRole('listitem')).toHaveLength(2);
+      act(() => answerList?.());
+      await waitFor(() => expect(within(season).getByText('Abgeschlossen')).toBeVisible());
+      expect(within(season).getAllByRole('listitem')).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the focus on the episode after «Aufnahme beenden» while the lists are read anew (H-g)', async () => {
+    const now = episode('r4', 4, { state: 'recording', start: at(-20), end: at(40) });
+    const cancelled = { ...now, state: 'cancelled' as const };
+    let stopped = false;
+    let answerList: (() => void) | undefined;
+    recordingsApi({
+      channels,
+      views: {
+        // After the stop `running` no longer has it; the list has it, but answers late.
+        library: async (url) => {
+          if (url.searchParams.get('series') !== KEY) return json(page([]));
+          if (!stopped) return json(page([one]));
+          await new Promise<void>((resolve) => {
+            answerList = resolve;
+          });
+          return json(page([one, cancelled]));
+        },
+        running: () => json(page(stopped ? [] : [now])),
+      },
+      rules: () => json({ items: [rule('s1', 'Der Bergdoktor', { seriesKey: KEY })] }),
+      routes: {
+        'POST /live/recordings/r4/stop': () => {
+          stopped = true;
+          return new Response(null, { status: 204 });
+        },
+      },
+    });
+    renderApp(`/tv/recordings/series/${KEY}`);
+    const menuButton = await screen.findByRole('button', { name: 'Optionen: E04 · Folge 4' });
+    await userEvent.click(menuButton);
+    const menu = await screen.findByRole('menu', { name: 'Optionen: E04 · Folge 4' });
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Aufnahme beenden' }));
+    const ask = await screen.findByRole('alertdialog', { name: 'Aufnahme beenden?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Beenden' }));
+    expect(await screen.findByText('Aufnahme beendet.')).toBeVisible();
+    await waitFor(() => expect(answerList).toBeDefined());
+    // While the list is read anew the episode and its «…» stay, with the focus.
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Optionen: E04 · Folge 4' })).toHaveFocus(),
+    );
+    act(() => answerList?.());
+    await waitFor(() => expect(screen.getByText('Abgebrochen')).toBeVisible());
+    expect(screen.getByRole('button', { name: 'Optionen: E04 · Folge 4' })).toHaveFocus();
   });
 
   it('makes the title and lines of an episode one link, without an empty frame, and names missing minutes (H-1, H-2)', async () => {
