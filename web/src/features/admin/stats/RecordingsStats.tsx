@@ -111,16 +111,13 @@ export function RecordingsStats({ recordings, days }: RecordingsStatsProps) {
   // `days`): the head names them (H-8).
   const firstDay = period.days[0]?.date;
   const lastDay = period.days.at(-1)?.date;
+  // As a range of the locale: the year at the first day only when it differs (N-2).
   const range =
     firstDay && lastDay
-      ? t('admin.stats.recordings.range', {
-          from: new Intl.DateTimeFormat(locale, {
-            day: 'numeric',
-            month: 'long',
-            timeZone: 'UTC',
-          }).format(new Date(`${firstDay}T00:00:00Z`)),
-          to: formatLongDay(lastDay, locale),
-        })
+      ? new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).formatRange(
+          new Date(`${firstDay}T00:00:00Z`),
+          new Date(`${lastDay}T00:00:00Z`),
+        )
       : undefined;
   const outcomeLabel = (outcome: (typeof OUTCOMES)[number]) =>
     t(`admin.stats.recordings.outcome.${outcome}`);

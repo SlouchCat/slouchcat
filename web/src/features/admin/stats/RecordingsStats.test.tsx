@@ -53,7 +53,9 @@ const recordings = (days: number): StatsRecordings => ({
     seriesRules: 3,
   },
   period: {
-    days: daysOf(days),
+    // One day per calendar day from the first day of the period to today, as the contract says:
+    // 31 for 30 days (check of H-8, N-2).
+    days: daysOf(days + 1),
     activeAccounts: 2,
     recordedMs: 5 * 3_600_000,
     playedMs: 90 * 60_000,
@@ -175,7 +177,8 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
         hidden: true,
       }),
     );
-    expect(chartRows).toHaveLength(31);
+    // 31 calendar days and the header row.
+    expect(chartRows).toHaveLength(32);
     expect(chartRows[0]).toEqual(['Tag', 'Abgeschlossen', 'Unvollständig', 'Fehlgeschlagen']);
     expect(chartRows.slice(-3)).toEqual([
       ['19. Dezember 2026', '0', '0', '1'],
@@ -184,7 +187,7 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
     ]);
     const fold = within(history).getByRole('button', { name: /Dieselben Zahlen als Tabelle/ });
     expect(fold).toHaveAttribute('aria-expanded', 'false');
-    expect(history).toHaveTextContent('30 Zeilen');
+    expect(history).toHaveTextContent('31 Zeilen');
 
     // «Aufnahmeergebnisse»: count and share, the cancelled ones beside the rate.
     const outcomes = screen.getByRole('region', { name: 'Aufnahmeergebnisse' });
@@ -258,10 +261,10 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
         hidden: true,
       }),
     );
-    // 90 days from 23 September: twelve weeks of seven and one of six days.
+    // 91 calendar days from 22 September: thirteen weeks of seven days.
     expect(weekRows).toHaveLength(14);
-    expect(weekRows[1]?.[0]).toBe('Woche ab 23. September 2026');
-    expect(weekRows.at(-1)).toEqual(['Woche ab 16. Dezember 2026', '3', '1', '1']);
+    expect(weekRows[1]?.[0]).toBe('Woche ab 22. September 2026');
+    expect(weekRows.at(-1)).toEqual(['Woche ab 15. Dezember 2026', '3', '1', '1']);
     expect(screen.getByRole('region', { name: 'Aufnahmen im Zeitverlauf' })).toHaveTextContent(
       '90 Tage, je Woche',
     );
@@ -452,7 +455,14 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
     renderApp('/admin/stats?tab=aufnahmen');
     const history = await screen.findByRole('region', { name: 'Aufnahmen im Zeitverlauf' });
     // The server sends every calendar day from the day the period begins to today.
-    expect(history).toHaveTextContent('30 Tage, je Tag · 22. November bis 21. Dezember 2026');
+    expect(history).toHaveTextContent('30 Tage, je Tag · 21. November – 21. Dezember 2026');
+  });
+
+  it('names the year of both ends when the period crosses a new year (N-2)', async () => {
+    mockStats({ ...routes, 'GET /admin/stats': () => json(stats(365)) });
+    renderApp('/admin/stats?days=365&tab=aufnahmen');
+    const history = await screen.findByRole('region', { name: 'Aufnahmen im Zeitverlauf' });
+    await waitFor(() => expect(history).toHaveTextContent('21. Dezember 2025 – 21. Dezember 2026'));
   });
 
   it('moves between the tabs by the arrow keys and keeps the tab in the address', async () => {

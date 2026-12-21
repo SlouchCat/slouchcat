@@ -5628,7 +5628,6 @@
         "channelsMeta": "Bis zehn, {{period}}",
         "channelsEmpty": "Im Zeitraum ist keine Aufnahme mit Daten zu Ende gegangen.",
         "note": "Der Verlauf bleibt auch nach dem Löschen einer Aufnahme erhalten. Aufnahmezeit ist keine Zuschauerzeit.",
-        "range": "{{from}} bis {{to}}",
         "noneEnded": "Im Zeitraum endete keine Aufnahme.",
         "tableHead": {
           "completed": "Abge­schlossen",

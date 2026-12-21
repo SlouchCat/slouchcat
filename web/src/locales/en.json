@@ -5628,7 +5628,6 @@
         "channelsMeta": "Up to ten, {{period}}",
         "channelsEmpty": "No recording with data ended in the period.",
         "note": "The history stays when a recording is deleted. Recording time is not viewing time.",
-        "range": "{{from}} to {{to}}",
         "noneEnded": "No recording ended in the period.",
         "tableHead": {
           "completed": "Com­pleted",
