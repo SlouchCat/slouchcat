@@ -68,6 +68,11 @@ import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.MoreState
 import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.media.aboutWish
+import androidx.compose.ui.platform.testTag
+import com.slouchcat.app.mobile.recordings.recordingTitle
+import com.slouchcat.core.api.generated.models.LiveRecordingState
+import com.slouchcat.core.browse.notifications.RecordingLookup
+import com.slouchcat.core.browse.recordings.recordingReasonRes
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -133,7 +138,7 @@ fun NotificationsScreen(state: NotificationsUiState, images: ServerImages?, even
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.s1).border(1.dp, c.line, RoundedCornerShape(14.dp))) {
                             items.value.forEachIndexed { index, entry ->
                                 if (index > 0) HorizontalDivider(color = c.line)
-                                Entry(entry, state.isUnread(entry), images) { events.onOpen(entry) }
+                                Entry(entry, state.isUnread(entry), images, entry.recordingId?.let { state.recordings[it] }) { events.onOpen(entry) }
                             }
                         }
                         if (entries.more != MoreState.Idle) PagingFooter(entries.more, events::onMore)
@@ -182,10 +187,11 @@ private fun AnnouncementCard(announcement: ProfileAnnouncement, busy: Boolean, o
 }
 
 @Composable
-private fun Entry(entry: Notification, unread: Boolean, images: ServerImages?, onOpen: () -> Unit) {
+private fun Entry(entry: Notification, unread: Boolean, images: ServerImages?, recording: RecordingLookup?, onOpen: () -> Unit) {
     val c = SlouchcatTheme.colors
     val title = entryTitle(entry)
-    val context = entryContext(entry)
+    val context = entryContext(entry, recording)
+    val kind = recordingWord(entry.kind)
     // A clock a little behind the server's never reads «in 0 minutes»: the future counts as now.
     val now = System.currentTimeMillis()
     val time = DateUtils.getRelativeTimeSpanString(minOf(entry.createdAt.toInstant().toEpochMilli(), now), now, DateUtils.MINUTE_IN_MILLIS).toString()
@@ -198,7 +204,8 @@ private fun Entry(entry: Notification, unread: Boolean, images: ServerImages?, o
         Modifier
             .fillMaxWidth()
             .heightIn(min = 72.dp)
-            .clickable(onClick = onOpen)
+            // An entry about a recording opens its details (W3 of the design review of 7b): the whole row is the target.
+            .clickable(onClickLabel = kind?.let { stringResource(R.string.liveTv_recordings_choice_open) }, onClick = onOpen)
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Button
@@ -207,12 +214,17 @@ private fun Entry(entry: Notification, unread: Boolean, images: ServerImages?, o
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val picture = entry.parent ?: entry.item
-        MediaImage(
-            if (images != null && picture != null) images.posters(picture.images) else ImageSet.NONE,
-            title,
-            Modifier.width(44.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)),
-        )
+        val tile = Modifier.width(44.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp))
+        if (kind != null) {
+            // A recording has no picture of its own here: the symbol of its state on a tile, not a cut word.
+            val failed = entry.kind == Notification.Kind.RECORDING_FAILED
+            Box(tile.background(c.s2).testTag(NotificationsKeys.recordingTile(entry.id)), contentAlignment = Alignment.Center) {
+                SlouchcatIconImage(if (failed) SlouchcatIcon.Alert else SlouchcatIcon.Clock, contentDescription = null, size = 22.dp, tint = if (failed) c.warn else c.tx2)
+            }
+        } else {
+            val picture = entry.parent ?: entry.item
+            MediaImage(if (images != null && picture != null) images.posters(picture.images) else ImageSet.NONE, title, tile)
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(context, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(title, style = SlouchcatType.bodySmall, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -231,11 +243,10 @@ private fun entryTitle(entry: Notification): String {
     return if (code != null) code + stringResource(R.string.format_separator) + item.title else item.title
 }
 
-/** What happened: a new episode of a series, or what became of a wish (web `entryContext`). */
+/** What happened: a new episode of a series, what became of a wish, or which recording and why (web `entryContext`). */
 @Composable
-private fun entryContext(entry: Notification): String {
-    // An entry about a TV recording has no title of its own (concept 32, 15): «Fernsehaufnahme».
-    if (recordingWord(entry.kind) != null) return stringResource(R.string.notifications_recordingAlone)
+private fun entryContext(entry: Notification, recording: RecordingLookup?): String {
+    if (recordingWord(entry.kind) != null) return recordingContext(recording)
     if (entry.aboutWish) {
         return stringResource(
             when (entry.kind) {
@@ -249,6 +260,35 @@ private fun entryContext(entry: Notification): String {
     }
     val parent = entry.parent?.title ?: entry.item?.seriesTitle
     return if (parent != null) stringResource(R.string.notifications_newEpisode, parent) else stringResource(R.string.notifications_newEpisodeAlone)
+}
+
+/**
+ * The recording of an entry as the server answers it now (W3 of the design review of 7b, web
+ * `entryContext`): «Titel · Sender», why it failed and what is missing; «nicht mehr da» when it is
+ * gone; «Fernsehaufnahme» before the answer or when the reading failed (concept 32, 15).
+ */
+@Composable
+private fun recordingContext(lookup: RecordingLookup?): String {
+    val recording = when (lookup) {
+        null -> return stringResource(R.string.notifications_recordingAlone)
+        RecordingLookup.Gone -> return stringResource(R.string.liveTv_recordings_detail_notFound)
+        is RecordingLookup.Found -> lookup.recording
+    }
+    val line = stringResource(R.string.notifications_recordingContext, recordingTitle(recording), recording.channelName)
+    val ended = recording.state in setOf(LiveRecordingState.LiveRecordingStateIncomplete, LiveRecordingState.LiveRecordingStateFailed, LiveRecordingState.LiveRecordingStateCancelled)
+    val reason = if (ended) recordingReasonRes(recording.reason)?.let { stringResource(it) } else null
+    val missing = if (recording.state == LiveRecordingState.LiveRecordingStateIncomplete) ((recording.missingSeconds + 59) / 60).toInt() else 0
+    return when {
+        missing > 0 && reason != null -> pluralCount(R.plurals.notifications_recordingReasonMissing, missing, line, reason)
+        missing > 0 -> pluralCount(R.plurals.notifications_recordingMissing, missing, line)
+        reason != null -> stringResource(R.string.notifications_recordingReason, line, reason)
+        else -> line
+    }
+}
+
+/** Test tags of the inbox. */
+internal object NotificationsKeys {
+    fun recordingTile(id: Long) = "notifications-recording-tile-$id"
 }
 
 /** «Aufnahme fehlgeschlagen» or «Aufnahme unvollständig» for an entry about a TV recording, else `null`. */

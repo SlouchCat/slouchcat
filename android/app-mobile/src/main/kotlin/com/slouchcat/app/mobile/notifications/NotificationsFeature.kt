@@ -49,6 +49,7 @@ import com.slouchcat.core.media.NotificationTarget
 import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.media.data.ChannelsRepository
 import com.slouchcat.core.media.data.NotificationsRepository
+import com.slouchcat.core.media.data.RecordingsRepository
 import com.slouchcat.core.strings.R
 import kotlinx.serialization.Serializable
 
@@ -60,12 +61,14 @@ data object NotificationSettingsRoute
  * Stage 8 «Meldungen» (concept 27, 2.5, 3.1): «Benachrichtigungen» behind the bell of the start
  * page (the inbox of the profile and the announcements), and «Einstellungen › Benachrichtigungen»
  * as a row of «Mehr» (the channels of the account and the push of this device). [notifications],
- * [channels], [devicePush]: tests bring fakes.
+ * [channels], [devicePush], [recordings]: tests bring fakes.
  */
 class NotificationsFeature(
     private val notifications: (AppGraph) -> NotificationsRepository = { it.media.notifications },
     private val channels: (AppGraph) -> ChannelsRepository = { it.media.channels },
     private val devicePush: (AppGraph) -> DevicePush? = { it.push },
+    /** The recordings an entry names are read from here (W3 of the design review of 7b). */
+    private val recordings: (AppGraph) -> RecordingsRepository = { it.media.recordings },
     /** Whether Android shows the app's notifications; tests decide it. */
     private val allowed: (Context) -> Boolean = PushNotifier::allowed,
 ) : Feature {
@@ -84,7 +87,7 @@ class NotificationsFeature(
         val graph = app.graph
         val navigator = app.navigator
         composable<NotificationsRoute> {
-            val vm = viewModel { NotificationsViewModel(graph.session, notifications(graph), graph.media.unreadCount) }
+            val vm = viewModel { NotificationsViewModel(graph.session, notifications(graph), graph.media.unreadCount, recordings(graph)) }
             val state by vm.state.collectAsStateWithLifecycle()
             val snackbar = remember { SnackbarHostState() }
             ShowMessages(vm.messages, snackbar) { message ->

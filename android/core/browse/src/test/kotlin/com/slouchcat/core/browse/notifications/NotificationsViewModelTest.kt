@@ -8,6 +8,8 @@ import com.slouchcat.core.browse.testing.CHILD
 import com.slouchcat.core.browse.testing.FakeChannels
 import com.slouchcat.core.browse.testing.FakeDevicePush
 import com.slouchcat.core.browse.testing.FakeNotifications
+import com.slouchcat.core.browse.testing.FakeRecordings
+import com.slouchcat.core.browse.testing.liveRecording
 import com.slouchcat.core.browse.testing.announcement
 import com.slouchcat.core.browse.testing.notification
 import com.slouchcat.core.browse.testing.session
@@ -266,4 +268,55 @@ class ChannelSettingsViewModelTest {
     }
 
     private fun channelsWithPushOff() = com.slouchcat.core.browse.testing.channelSettings(pushEnabled = false).toMutableList()
+}
+
+/** W3 of the design review of 7b: the recording of an entry of the inbox, read once (like the web). */
+@OptIn(ExperimentalCoroutinesApi::class)
+class NotificationsRecordingLookupTest {
+    private val dispatcher = StandardTestDispatcher()
+
+    @Before
+    fun main() = Dispatchers.setMain(dispatcher)
+
+    @After
+    fun reset() = Dispatchers.resetMain()
+
+    private fun recordingEntry(id: Long, recordingId: String, kind: Notification.Kind = Notification.Kind.RECORDING_FAILED) =
+        notification(id, kind, item = null).copy(recordingId = recordingId)
+
+    private fun TestScope.inboxWithRecordings(repository: FakeNotifications, recordings: FakeRecordings?): NotificationsViewModel {
+        val s = session(backgroundScope)
+        settle()
+        val vm = NotificationsViewModel(s, repository, LiveCount(), recordings)
+        settle()
+        return vm
+    }
+
+    @Test
+    fun theRecordingOfAnEntryIsReadOnceAndAGoneOneSaysSo() = runTest(dispatcher) {
+        val recordings = FakeRecordings().apply { singles["rec-1"] = liveRecording(1) }
+        val inbox = FakeNotifications(entries = mutableListOf(recordingEntry(1, "rec-1"), recordingEntry(2, "rec-2", Notification.Kind.RECORDING_INCOMPLETE), notification(3)))
+        val vm = inboxWithRecordings(inbox, recordings)
+        assertEquals(RecordingLookup.Found(liveRecording(1)), vm.state.value.recordings["rec-1"])
+        assertEquals(RecordingLookup.Gone, vm.state.value.recordings["rec-2"])
+        assertEquals(2, vm.state.value.recordings.size)
+        // A new reading of the list (resume, a push) asks nothing again.
+        vm.refresh()
+        settle()
+        assertEquals(listOf("recording rec-1", "recording rec-2"), recordings.calls)
+    }
+
+    @Test
+    fun aFailedReadingKeepsTheFixedText() = runTest(dispatcher) {
+        val recordings = FakeRecordings().apply { failures["recording"] = ApiResult.Offline }
+        val vm = inboxWithRecordings(FakeNotifications(entries = mutableListOf(recordingEntry(1, "rec-1"))), recordings)
+        assertNull(vm.state.value.recordings["rec-1"])
+        assertEquals(listOf("recording rec-1"), recordings.calls)
+    }
+
+    @Test
+    fun withoutTheRepositoryNothingIsRead() = runTest(dispatcher) {
+        val vm = inboxWithRecordings(FakeNotifications(entries = mutableListOf(recordingEntry(1, "rec-1"))), recordings = null)
+        assertTrue(vm.state.value.recordings.isEmpty())
+    }
 }
