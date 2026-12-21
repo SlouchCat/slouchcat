@@ -37,6 +37,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -44,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.offset
 import com.slouchcat.app.tv.ui.TvButton
 import com.slouchcat.app.tv.ui.TvButtonKind
 import com.slouchcat.app.tv.ui.TvDimens
@@ -134,6 +136,12 @@ private fun GuideChips(bar: GuideBar, name: String, chosen: Int, tag: String, on
         LazyRow(
             Modifier
                 .fillMaxWidth()
+                // Room for a chip that grows in focus at either end, outside of the column: the first one stands in line with the rest of the page.
+                .layout { measurable, constraints ->
+                    val room = TvDimens.xs.roundToPx()
+                    val placeable = measurable.measure(constraints.offset(horizontal = room * 2))
+                    layout(placeable.width - room * 2, placeable.height) { placeable.place(-room, 0) }
+                }
                 .testTag(tag)
                 .semantics { contentDescription = name }
                 .onFocusChanged { bar.focused = it.hasFocus }
@@ -151,7 +159,6 @@ private fun GuideChips(bar: GuideBar, name: String, chosen: Int, tag: String, on
                     if (state.canScrollForward) drawRect(Brush.horizontalGradient(listOf(bg.copy(alpha = 0f), bg), size.width - fade, size.width), Offset(size.width - fade, 0f), Size(fade, size.height))
                 },
             state = state,
-            // Room for a chip that grows in focus at either end.
             contentPadding = PaddingValues(horizontal = TvDimens.xs),
             horizontalArrangement = Arrangement.spacedBy(TvDimens.s),
             content = content,

@@ -1,6 +1,9 @@
 package com.slouchcat.app.tv.livetv
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasAnyAncestor
@@ -66,6 +69,9 @@ class LiveTvGuideRecordingsTest {
     private val player = FakeLiveTvPlayer()
     private var now = Instant.parse("2026-12-11T19:47:00Z")
 
+    /** The guide does not answer (any more). */
+    private var refused = false
+
     private fun at(text: String) = Instant.parse(text).atOffset(ZoneOffset.UTC)
 
     private fun channel(id: Long, name: String, number: Int) =
@@ -98,7 +104,7 @@ class LiveTvGuideRecordingsTest {
         codecs = { _, _ -> null },
         last = { LastLiveChannel.None },
         background = EmptyCoroutineContext,
-        guide = { LiveGuideSource { _, _ -> ApiResult.Ok(LiveGuide(channels.map { LiveGuideChannel(it.id, programmes[it.id].orEmpty()) })) } },
+        guide = { LiveGuideSource { _, _ -> if (refused) ApiResult.Offline else ApiResult.Ok(LiveGuide(channels.map { LiveGuideChannel(it.id, programmes[it.id].orEmpty()) })) } },
         wallClock = { now },
         zone = { ZoneId.of("Europe/Zurich") },
     )
@@ -303,6 +309,49 @@ class LiveTvGuideRecordingsTest {
         remote.ok()
         idle(FRAME)
         assertTrue(exists(RecordingsPageKeys.PAGE))
+    }
+
+    /** N-3 of the web's review: a message while the guide is open is seen, above it. */
+    @Test
+    fun aMessageLiesAboveTheOpenGuide() {
+        openGuide()
+        remote.right()
+        remote.press(Key.MediaRecord)
+        val said = s(R.string.liveTv_recordings_choice_alreadyPlanned)
+        pages.waitFor(said)
+        assertTrue(exists(LiveTvGuideKeys.GUIDE))
+        compose.mainClock.advanceTimeBy(300)
+        val toast = compose.onNode(androidx.compose.ui.test.hasText(said)).fetchSemanticsNode().boundsInRoot
+        val picture = compose.onRoot().captureToImage().asAndroidBitmap()
+        // Its light ground, left of the words: what the screen shows there is the message, not the guide.
+        val ground = androidx.compose.ui.graphics.Color(picture.getPixel(toast.left.toInt() + 12, toast.center.y.toInt()))
+        assertEquals(com.slouchcat.core.design.SlouchcatTokens.Tv.Color.Toast, ground)
+    }
+
+    /** Where a cell did not load, its choice offers «Nochmals» after «Schauen», also far from the button below the last channel. */
+    @Test
+    fun theChoiceOfACellThatDidNotLoadOffersRetry() {
+        openGuide()
+        refused = true
+        remote.up()
+        remote.right()
+        remote.ok()
+        idle(FRAME)
+        remote.down()
+        assertTrue(gridFocused())
+        remote.ok()
+        idle(FRAME)
+        remote.assertFocused(s(R.string.liveTv_recordings_choice_watch))
+        assertTrue(!exists(GuideChoiceKeys.RECORD))
+        remote.down()
+        remote.assertFocused(s(R.string.liveTv_retry))
+        refused = false
+        remote.ok()
+        idle(FRAME)
+        assertTrue(!exists(GuideChoiceKeys.MENU))
+        assertTrue(gridFocused())
+        assertTrue(!exists(LiveTvGuideKeys.FAILED))
+        remote.assertFocused(s(R.string.liveTv_noGuide))
     }
 
     @Test

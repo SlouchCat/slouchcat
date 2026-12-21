@@ -207,7 +207,7 @@ private fun GuideRow(
             val markedCell = if (current) ui.cell else -1
             for (piece in shownCells(row, ui)) {
                 val chosen = piece.index == markedCell && (piece.cell.kind != LiveGuideCellKind.Loading || ui.time >= piece.start && ui.time < piece.end)
-                val place = Modifier.offset(x = perMinute * LiveGuideTimes.minutes(ui.left, piece.start)).width(perMinute * LiveGuideTimes.minutes(piece.start, piece.end)).fillMaxHeight().padding(end = TvDimens.xs)
+                val place = Modifier.offset(x = perMinute * LiveGuideTimes.minutes(ui.left, piece.start)).width(perMinute * LiveGuideTimes.minutes(piece.start, piece.end)).fillMaxHeight().padding(end = if (piece.end < ui.right) TvDimens.xs else 0.dp)
                 if (piece.cell.kind == LiveGuideCellKind.Loading) {
                     Placeholder(piece, ui, chosen, focused, perMinute, locale, place)
                 } else {
@@ -283,8 +283,8 @@ private fun GuideCell(
     val width = perMinute * LiveGuideTimes.minutes(piece.start, piece.end) - TvDimens.xs
     val whole = perMinute * LiveGuideTimes.minutes(cell.start, cell.end) - TvDimens.xs
     // A rest of a programme too small for a few letters says nothing; its marks stay.
-    val rest = guideTitleRest(width, whole)
     val pad = if (width < LEAST_TITLE) TvDimens.xs else TvDimens.s
+    val rest = guideTitleRest(width, whole) || (shown.isNotEmpty() && guideMarksLeaveNoTitle(width - pad * 2, shown.size))
     val title = @Composable { modifier: Modifier ->
         if (rest) {
             Spacer(modifier)
@@ -322,6 +322,8 @@ private fun GuideCell(
 private fun CellMarks(marks: List<GuideMark>, words: Map<GuideMark, String>, showWords: Boolean, onLight: Boolean, channelId: Long, start: Instant, title: @Composable (Modifier) -> Unit) {
     val c = SlouchcatTheme.colors
     val edge = when {
+        // On the light ground of the focus the colours are too pale to be seen; there the shapes tell the marks apart.
+        onLight -> c.bg
         GuideMark.Running in marks -> c.accent
         GuideMark.Planned in marks -> c.warn
         else -> c.tx2
@@ -329,10 +331,11 @@ private fun CellMarks(marks: List<GuideMark>, words: Map<GuideMark, String>, sho
     Row(Modifier.fillMaxSize().testTag(LiveTvGuideKeys.marks(channelId, start)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
         Box(Modifier.width(TvDimens.borderFocus).fillMaxHeight(0.6f).background(edge, RoundedCornerShape(TvDimens.borderFocus)))
         for (mark in marks) {
-            val tint = when (mark) {
-                GuideMark.Running -> c.accent
-                GuideMark.Planned -> c.warn
-                GuideMark.Series -> if (onLight) c.bg else c.tx
+            val tint = when {
+                onLight -> c.bg
+                mark == GuideMark.Running -> c.accent
+                mark == GuideMark.Planned -> c.warn
+                else -> c.tx
             }
             MarkShape(mark, tint)
             if (showWords) {
@@ -352,6 +355,10 @@ private fun CellMarks(marks: List<GuideMark>, words: Map<GuideMark, String>, sho
 
 /** Whether a cell of which [width] of its [whole] width is in view shows no title: the rest of a programme too small for a few letters. A short programme that is all in view keeps its. */
 internal fun guideTitleRest(width: Dp, whole: Dp): Boolean = width < minOf(whole, LEAST_TITLE) - TvDimens.borderThin
+
+/** Whether the edge and the shapes of [marks] marks leave no room for a letter in the [inner] width of a cell: «…» alone says nothing. */
+internal fun guideMarksLeaveNoTitle(inner: Dp, marks: Int): Boolean =
+    inner - TvDimens.borderFocus - (MARK_SIZE + TvDimens.xs) * marks - TvDimens.xs < TvDimens.xl
 
 /**
  * Whether the words of the marks of a cell fit in its [inner] width beside some title (H-4 of the

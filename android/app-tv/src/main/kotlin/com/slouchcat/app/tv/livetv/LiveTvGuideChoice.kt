@@ -37,10 +37,11 @@ internal object GuideChoiceKeys {
     const val STOP = "guide-choice-stop"
     const val CANCEL = "guide-choice-cancel"
     const val RULE = "guide-choice-rule"
+    const val RETRY = "guide-choice-retry"
 }
 
-/** The cell the choice is open for. */
-internal data class GuideChoice(val row: LiveGuideRow, val cell: LiveGuideCell)
+/** The cell the choice is open for; [lost]: it did not load. */
+internal data class GuideChoice(val row: LiveGuideRow, val cell: LiveGuideCell, val lost: Boolean = false)
 
 /** What «Aufnehmen» records for a cell: its programme, or from now without programme data (W-C of the review of 7b). */
 internal fun guideTarget(row: LiveGuideRow, cell: LiveGuideCell, now: Instant, logo: Any?): RecordTarget {
@@ -79,7 +80,8 @@ internal fun guideRecordKey(recordings: TvRecordings, row: LiveGuideRow, cell: L
  * data (with a length to choose) only in the cell that holds [now]; a running recording «Aufnahme beenden» after the question, a
  * planned or waiting one «Aufnahme absagen» without one, both only when the profile may change it
  * and in the colour of danger; «Serienregel öffnen» for an episode of a rule; «Aufnahme öffnen»
- * for any mark, also without `canEdit` ([onOpen], step C4). [onDismiss]: closed,
+ * for any mark, also without `canEdit` ([onOpen], step C4); where the cell did not load «Nochmals»
+ * ([onRetry]), also far from the button below the last channel. [onDismiss]: closed,
  * the grid takes the focus; [onHandOff]: another menu or question follows and gives the focus back
  * itself.
  */
@@ -93,18 +95,20 @@ internal fun GuideChoiceMenu(
     onDismiss: () -> Unit,
     onHandOff: () -> Unit,
     onOpen: ((String) -> Unit)? = null,
+    onRetry: (() -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
     val row = choice.row
     val cell = choice.cell
     val programme = cell.programme
-    val title = cellTitle(cell)
+    // Nothing is on its way in a cell that did not load, so it is not «Wird geladen …».
+    val title = if (choice.lost) row.channel.name else cellTitle(cell)
     val mark = programme?.recording
     val rule = programme?.seriesRule?.let { ruleMark -> (recordings.state.rules as? Loadable.Ready)?.value?.firstOrNull { it.id == ruleMark.id } }
     TvSideMenu(title, onDismiss = onDismiss, initialFocus = first) {
         Column(Modifier.testTag(GuideChoiceKeys.MENU), verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
-            Text(row.channel.name, style = TvType.body, color = c.tx2, modifier = Modifier.padding(bottom = TvDimens.m))
+            Text(if (choice.lost) stringResource(R.string.errors_code_unknown) else row.channel.name, style = TvType.body, color = c.tx2, modifier = Modifier.padding(bottom = TvDimens.m))
             TvMenuItem(
                 stringResource(R.string.liveTv_recordings_choice_watch),
                 onClick = {
@@ -116,6 +120,18 @@ internal fun GuideChoiceMenu(
                 chevron = false,
                 modifier = Modifier.focusRequester(first).testTag(GuideChoiceKeys.WATCH),
             )
+            if (choice.lost && onRetry != null) {
+                TvMenuItem(
+                    stringResource(R.string.liveTv_retry),
+                    onClick = {
+                        onDismiss()
+                        onRetry()
+                    },
+                    icon = SlouchcatIcon.Refresh.vector,
+                    chevron = false,
+                    modifier = Modifier.testTag(GuideChoiceKeys.RETRY),
+                )
+            }
             // «Aufnahme öffnen» of any mark, also one the profile may not change (step C4); the danger after it (14.6).
             if (mark != null && onOpen != null) {
                 TvMenuItem(

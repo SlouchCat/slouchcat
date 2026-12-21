@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -34,6 +35,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -46,6 +48,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.Text
 import com.slouchcat.app.tv.shell.LocalContentStart
@@ -65,6 +68,7 @@ import com.slouchcat.core.player.LiveTvZapping
 import com.slouchcat.core.strings.R
 import java.time.Instant
 import java.time.LocalDate
+import kotlin.math.ceil
 import kotlinx.coroutines.delay
 
 /** What the programme guide asks of its page. */
@@ -119,6 +123,10 @@ object LiveTvGuideKeys {
     fun day(day: LocalDate) = "livetv-guide-day-$day"
 
     fun group(choice: LiveTvGroup) = "livetv-guide-" + LiveTvListKeys.group(choice)
+
+    /** A part in view did not load: below the grid, with «Nochmals». */
+    const val FAILED = "livetv-guide-failed"
+    const val RETRY = "livetv-guide-retry"
 
     /** What a screen reader hears after a jump. */
     internal const val ANNOUNCEMENT = "livetv-guide-announcement"
@@ -225,13 +233,15 @@ private fun GuideMessage(text: Int, retry: Boolean, events: LiveTvGuideEvents) {
  * it (E-M19), the groups of the channel list ([groups], E-M23; «Alle» alone is no choice), the days
  * (E-M25), the grid. Up leaves the grid from its first channel only, with a key pressed anew; Down
  * comes back to the same cell. A row above takes the focus at its choice, and after a jump the focus
- * stays there.
+ * stays there. The line below the grid keeps its height: the legend, or where a part in view did not
+ * load «Nochmals», Down from the last channel ([GuideFailure]).
  */
 @Composable
 private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: GuideRecordings?, groups: List<LiveTvGroup>, group: LiveTvGroup) {
     val c = SlouchcatTheme.colors
     val focus = remember { FocusRequester() }
     val head = remember { FocusRequester() }
+    val retry = remember { FocusRequester() }
     val groupBar = rememberGuideBar()
     val dayBar = rememberGuideBar()
     val withGroups = groups.size > 1
@@ -296,9 +306,13 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
                 modifier = Modifier.weight(1f),
             )
         } else {
-            Grid(ui, logo, events, recordings, focus, onUp = dayBar::enter, Modifier.weight(1f))
+            Grid(ui, logo, events, recordings, focus, onUp = dayBar::enter, onDown = { if (ui.failed) runCatching { retry.requestFocus() } }, Modifier.weight(1f))
         }
-        if (recordings != null) Legend()
+        if (recordings != null || ui.failed) {
+            Box(Modifier.fillMaxWidth().height(TvDimens.Button.SmallHeight), contentAlignment = Alignment.CenterStart) {
+                if (ui.failed) GuideFailure(retry, events::onRetry, toGrid) else Legend()
+            }
+        }
     }
     LaunchedEffect(recordings?.focusTick) {
         withFrameNanos { }
@@ -330,10 +344,10 @@ private fun Announcement(ui: LiveTvGuideUi) {
 
 /**
  * The grid as one control with the focus: Up and Down go by channel, from the first one Up leaves it
- * ([onUp]), a held Up ends there; Left and Right by programme, held down they pass nothing that is still on its way.
+ * ([onUp]), from the last one Down ([onDown]), a held key ends there; Left and Right by programme, held down they pass nothing that is still on its way.
  */
 @Composable
-private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: GuideRecordings?, focus: FocusRequester, onUp: () -> Unit, modifier: Modifier) {
+private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: GuideRecordings?, focus: FocusRequester, onUp: () -> Unit, onDown: () -> Unit, modifier: Modifier) {
     val locale = LocalConfiguration.current.locales[0]
     var focused by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
@@ -360,6 +374,7 @@ private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvG
                 when {
                     event.key == Key.DirectionUp && ui.row == 0 -> if (!held) onUp()
                     event.key == Key.DirectionUp -> events.onMove(-1)
+                    event.key == Key.DirectionDown && ui.row == ui.rows.lastIndex -> if (!held) onDown()
                     event.key == Key.DirectionDown -> events.onMove(1)
                     event.key == Key.DirectionLeft -> events.onStep(-1, held)
                     event.key == Key.DirectionRight || event.key == Key.Info -> events.onStep(1, held)
@@ -405,11 +420,54 @@ private fun Description(ui: LiveTvGuideUi) {
             ui.lostHere -> moment(ui.time, ui, locale)
             else -> cellTitle(cell)
         }
-        Text(title, style = TvType.h2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag(LiveTvGuideKeys.TITLE).semantics { heading() })
+        Text(title, style = TvType.h2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.lines(TvType.h2, 1).testTag(LiveTvGuideKeys.TITLE).semantics { heading() })
         val channel = row?.let { stringResource(R.string.liveTv_number, it.channel.number) + separator + it.channel.name }
         val line = listOfNotNull(channel, cell?.let { times(it, ui, locale) }, programme?.subtitle?.takeIf { it.isNotBlank() }).joinToString(separator)
-        Text(line, style = TvType.body, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(programme?.description.orEmpty(), style = TvType.body, color = c.tx2, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(line, style = TvType.body, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.lines(TvType.body, 1))
+        Text(programme?.description.orEmpty(), style = TvType.body, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.lines(TvType.body, 2))
+    }
+}
+
+/**
+ * As high as [count] lines of [style], whatever the text: a line of another script may be a little
+ * higher. A line is as high in proportion to its letters at a large font as at the normal one, also
+ * where the device enlarges great letters less than small ones.
+ */
+@Composable
+private fun Modifier.lines(style: TextStyle, count: Int): Modifier =
+    height(with(LocalDensity.current) { (ceil(style.fontSize.toPx() * (style.lineHeight.value / style.fontSize.value)) * count).toDp() })
+
+/**
+ * A part in view did not load. «Nochmals» asks for that part only; it goes away with it, so the
+ * focus moves back into the grid first ([toGrid]), as with Up.
+ */
+@Composable
+private fun GuideFailure(retry: FocusRequester, onRetry: () -> Unit, toGrid: () -> Unit) {
+    val c = SlouchcatTheme.colors
+    Row(
+        Modifier.testTag(LiveTvGuideKeys.FAILED).semantics { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TvDimens.l),
+    ) {
+        TvIcon(SlouchcatIcon.Alert, TvDimens.Button.Icon, tint = c.warn)
+        Text(stringResource(R.string.errors_code_unknown), style = TvType.body, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        TvButton(
+            stringResource(R.string.liveTv_retry),
+            onClick = {
+                toGrid()
+                onRetry()
+            },
+            icon = SlouchcatIcon.Refresh.vector,
+            small = true,
+            modifier = Modifier.testTag(LiveTvGuideKeys.RETRY).focusRequester(retry).onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                when (event.key) {
+                    Key.DirectionUp -> toGrid().let { true }
+                    Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight -> true
+                    else -> false
+                }
+            },
+        )
     }
 }
 

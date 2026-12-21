@@ -304,6 +304,7 @@ class LiveTvFeature(
                     // «Aufnahmen» leaves the guide closed behind it: back from there is the page at the line (H-8 of the review of 7c).
                     guideChoices(
                         graph,
+                        guideVm,
                         recordings,
                         clock,
                         logo,
@@ -421,7 +422,7 @@ class LiveTvFeature(
                     vm.play(id)
                 },
                 // «Aufnahme öffnen» closes the guide first, as on the page (H-7 of the review of C4 to C6).
-                guideRecordings = guideChoices(graph, recordings, clock, logo, navigator.opener(RecordingsRoute), guideTick, { guideTick++ }, recordings.openRecording?.let { open -> { id: String -> guideVm.close(); open(id) } }) { id ->
+                guideRecordings = guideChoices(graph, guideVm, recordings, clock, logo, navigator.opener(RecordingsRoute), guideTick, { guideTick++ }, recordings.openRecording?.let { open -> { id: String -> guideVm.close(); open(id) } }) { id ->
                     guideVm.close()
                     vm.play(id)
                 },
@@ -527,6 +528,7 @@ class DataStoreLastLiveChannel(context: Context) : LastLiveChannel {
 @Composable
 private fun guideChoices(
     graph: TvGraph,
+    guideVm: LiveTvGuideViewModel,
     recordings: TvRecordings,
     clock: LiveTvClock,
     logo: (LiveChannel) -> Any?,
@@ -551,10 +553,11 @@ private fun guideChoices(
             },
             onHandOff = { choice = null },
             onOpen = onOpen,
+            onRetry = guideVm::retry,
         )
     }
     return GuideRecordings(
-        onChoice = { row, cell -> choice = GuideChoice(row, cell) },
+        onChoice = { row, cell -> choice = GuideChoice(row, cell, lost = guideVm.ui.value.lostHere) },
         onRecordKey = { row, cell -> guideRecordKey(recordings, row, cell, clock.now, logo, graph.toasts) },
         onAll = onAll,
         focusTick = tick,
