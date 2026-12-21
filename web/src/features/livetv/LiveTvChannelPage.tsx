@@ -29,6 +29,7 @@ import { ChannelList, channelRowKey, groupChipKey } from './ChannelList';
 import type { LiveTvError } from './failure';
 import { offersRetry } from './failure';
 import {
+  cellKeyNotice,
   guidePick,
   recordKeyNotice,
   useMarkedRecordings,
@@ -497,7 +498,7 @@ export function LiveTvChannelPage() {
         },
         opened: choice,
         onRecordKey: (chosen) => {
-          const notice = recordKeyNotice(t, chosen, Date.now());
+          const notice = cellKeyNotice(t, chosen, Date.now());
           setOutcome(notice);
           if (!notice)
             setRecordFor({ channel: chosen.channel, programme: chosen.programme ?? null });

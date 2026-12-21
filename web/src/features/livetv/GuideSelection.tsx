@@ -3,15 +3,15 @@ import { intlLocale } from '@/i18n';
 import { Chip } from '@/ui';
 import { CellMenu, type CellMenuItem } from '@/ui/aria';
 import { clockTime } from './programme';
-import { GuideMarkLabel, marksOf, type GuideCellChoice } from './GuideRows';
+import { GuideMarkLabel, isEmptyElsewhen, marksOf, type GuideCellChoice } from './GuideRows';
 import type { LiveRecording } from './queries';
 import { dayLabel, recordingReason } from './recordingText';
 import styles from './Recordings.module.css';
 
 // The choice at a cell of the programme guide (concept 32, 14.3, E-M1; `#web/programm-auswahl-*`):
 // «Schauen» first and focused, below the recording's actions that apply: «Aufnehmen» for a
-// programme without a recording that has not ended (or a channel without programme data), «Aufnahme
-// öffnen» and, with `canEdit` of the mark (V-6), «Aufnahme absagen» or «Aufnahme beenden» for one
+// programme without a recording that has not ended (or a cell without programme data that has the
+// time now, C-1), «Aufnahme öffnen» and, with `canEdit` of the mark (V-6), «Aufnahme absagen» or «Aufnahme beenden» for one
 // that is planned, waits or records; «Serienregel öffnen» for a programme of a series rule. The
 // head names the programme, its marks and, for a waiting one, «Wartend» with the reason. The server
 // decides what is marked and who may change it (9.2, 9.3, rule 12). Loaded on demand from the guide.
@@ -47,12 +47,14 @@ export function GuideSelection({ choice, now, recording, onAction, onClose }: Gu
     },
   ];
   if (!programme) {
-    items.push({
-      id: 'record',
-      label: t('liveTv.recordings.choice.record'),
-      description: t('liveTv.recordings.choice.recordNoGuide'),
-      icon: 'record',
-    });
+    if (!isEmptyElsewhen(choice, now)) {
+      items.push({
+        id: 'record',
+        label: t('liveTv.recordings.choice.record'),
+        description: t('liveTv.recordings.choice.recordNoGuide'),
+        icon: 'record',
+      });
+    }
   } else if (mark?.state === 'recording') {
     items.push({
       id: 'open',

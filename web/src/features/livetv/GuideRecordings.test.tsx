@@ -350,6 +350,62 @@ describe('the programme guide with recordings', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('orders nothing on an empty cell later than now, neither by the choice nor by `r` (C-1)', async () => {
+    // «Eins» has data for two hours only; «Zwei» has a gap of days between two programmes.
+    const day = 24 * 60;
+    const late = { title: 'Rückkehr', start: at(4 * day), end: at(4 * day + 60) };
+    const { calls } = setup({
+      'GET /live/guide': () =>
+        json({
+          channels: [
+            { id: 1, programmes: [news, film] },
+            { id: 2, programmes: [doku, late] },
+          ],
+          dataUntil: late.start,
+        }),
+    });
+    renderApp('/tv?view=guide');
+    // Behind the last programme of today, reached by →.
+    (await cell(/^Spielfilm, /)).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    const rest = document.activeElement as HTMLElement;
+    expect(rest).toHaveAccessibleName('Eins: Keine Programmdaten');
+    const orders = async (target: HTMLElement) => {
+      await userEvent.click(target);
+      const menu = await screen.findByRole('menu');
+      expect(labels(menu)).toEqual(['Schauen']);
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(target).toHaveFocus());
+      await userEvent.keyboard('r');
+      expect(
+        await screen.findByText('Keine Programmdaten', { selector: '[aria-live] *' }),
+      ).toBeVisible();
+      expect(screen.queryByRole('dialog')).toBeNull();
+    };
+    await orders(rest);
+    // A gap in the middle of the programme that fills the loaded part, after a jump to its day.
+    const days = within(screen.getByRole('group', { name: 'Tag' }));
+    await userEvent.click(days.getAllByRole('button')[3]!);
+    await waitFor(() =>
+      expect(screen.getAllByRole('gridcell', { name: 'Zwei: Keine Programmdaten' })).toHaveLength(
+        1,
+      ),
+    );
+    await orders(screen.getByRole('gridcell', { name: 'Zwei: Keine Programmdaten' }));
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+  });
+
+  it('records from now on an empty cell with the time now, as ever (C-1)', async () => {
+    setup({ 'GET /live/guide': () => json({ channels: [{ id: 1, programmes: [news, film] }] }) });
+    renderApp('/tv?view=guide');
+    const { menu, target } = await choose(/^Drei: Keine Programmdaten$/);
+    expect(labels(menu)).toEqual(['Schauen', 'Aufnehmen']);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(target).toHaveFocus());
+    await userEvent.keyboard('r');
+    expect(await screen.findByRole('dialog', { name: 'Sendung aufnehmen' })).toBeVisible();
+  });
+
   it('leaves Ctrl+R, Cmd+R and Alt+R to the browser (W-1)', async () => {
     setup();
     renderApp('/tv?view=guide');

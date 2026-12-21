@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
 import { invalidateAfterChange } from '@/lib/queryRefresh';
 import type { GuideAction } from './GuideSelection';
-import type { GuideCellChoice } from './ProgrammeGuide';
+import { isEmptyElsewhen, type GuideCellChoice } from './GuideRows';
 import type { LiveProgramme, LiveProgrammeBrief } from './programme';
 import { liveKey, liveRecordingsQuery, stopLiveRecording, type LiveRecording } from './queries';
 import type { RecordOutcome } from './RecordDialog';
@@ -16,6 +16,16 @@ import { recordingProblem } from './recordingText';
 // cell says, what a pick of the choice does and where the head of the choice finds the recording
 // of a mark. Each page carries a pick out with its own means (watch: open the channel or switch to
 // it; the dialogs and the message stay the page's).
+
+/** `r` on a cell of the guide: also «Keine Programmdaten» at another time than now says so. */
+export function cellKeyNotice(
+  t: TFunction,
+  chosen: GuideCellChoice,
+  now: number,
+): RecordOutcome | null {
+  if (isEmptyElsewhen(chosen, now)) return { tone: 'info', text: t('liveTv.noGuide') };
+  return recordKeyNotice(t, chosen, now);
+}
 
 /**
  * `r` on a cell, or on the live picture: a programme that records, is planned or has ended says
@@ -46,7 +56,7 @@ export function recordKeyNotice(
 export type GuidePick =
   /** «Schauen»: the channel of the cell. */
   | { kind: 'watch' }
-  /** «Aufnehmen»: «Aufnahme programmieren» for the programme (null: no programme data there). */
+  /** «Aufnehmen»: «Aufnahme programmieren» for the programme (null: no programme data now). */
   | { kind: 'record'; programme: LiveProgramme | null }
   /** «Aufnahme öffnen», «Serienregel öffnen»: a page. */
   | { kind: 'go'; href: string }

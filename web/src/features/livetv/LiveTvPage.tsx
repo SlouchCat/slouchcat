@@ -29,8 +29,8 @@ import {
 } from '@/ui';
 import { ChannelList, channelRowKey, groupChipKey, type ChannelRowAction } from './ChannelList';
 import {
+  cellKeyNotice,
   guidePick,
-  recordKeyNotice,
   useMarkedRecordings,
   useStopRecording,
   type StopRequest as BaseStopRequest,
@@ -262,7 +262,7 @@ export function LiveTvPage() {
         // `r`: «Aufnahme programmieren» at once; a programme that records, is planned or has ended
         // says so.
         onRecordKey: (chosen) => {
-          const notice = recordKeyNotice(t, chosen, Date.now());
+          const notice = cellKeyNotice(t, chosen, Date.now());
           setOutcome(notice);
           if (!notice)
             setRecordFor({ channel: chosen.channel, programme: chosen.programme ?? null });

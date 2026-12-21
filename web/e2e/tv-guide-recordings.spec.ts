@@ -168,6 +168,24 @@ test('the choice at a cell of the guide by keyboard: watch, plan, `r`, the serie
     await expect(page).toHaveURL(/\/tv\?view=guide$/);
     await expectFocusOn(page, newsCell);
 
+    // Behind the last programme there is nothing to order: no «Aufnehmen», and `r` says so (C-1).
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    const restCell = cell(/^E2E Eins: Keine Programmdaten$/);
+    await expectFocusOn(page, restCell);
+    await page.keyboard.press('Enter');
+    const restMenu = page.getByRole('menu', { name: 'Auswahl: E2E Eins' });
+    await expect(restMenu.getByRole('menuitem')).toHaveText([/^Schauen/]);
+    await page.keyboard.press('Escape');
+    await expectFocusOn(page, restCell);
+    await page.keyboard.press('r');
+    await expect(page.locator('[aria-live]').getByText('Keine Programmdaten')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(orders).toHaveLength(1);
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expectFocusOn(page, newsCell);
+
     // The recorded programme: open, stop, the series rule; End and Enter open the rules.
     await page.keyboard.press('ArrowDown');
     const dokuCell = cell(/^E2E Doku, /);

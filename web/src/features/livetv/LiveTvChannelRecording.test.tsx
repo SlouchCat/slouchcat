@@ -290,6 +290,25 @@ describe('recording from the live player', () => {
     );
   });
 
+  it('the guide over the picture orders nothing on an empty cell later than now (C-1)', async () => {
+    const { calls } = setup();
+    renderApp('/tv/7');
+    await frame();
+    await userEvent.click(await screen.findByRole('button', { name: 'Programmführer' }));
+    (await screen.findByRole('gridcell', { name: /^Abendnachrichten, / })).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    const rest = document.activeElement as HTMLElement;
+    expect(rest).toHaveAccessibleName('Sieben: Keine Programmdaten');
+    await userEvent.keyboard('r');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await userEvent.click(rest);
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).queryByRole('menuitem', { name: /Aufnehmen/ })).toBeNull();
+    expect(calls.filter((call) => call.method === 'POST' && /recordings/.test(call.path))).toEqual(
+      [],
+    );
+  });
+
   it('hides the controls of the player under the guide, as under the list (D-7)', async () => {
     setup();
     renderApp('/tv/7');

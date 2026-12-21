@@ -19,6 +19,7 @@ import { Button, ChoiceChips, Notice, Skeleton, VisuallyHidden } from '@/ui';
 import {
   axisOf,
   daysOf,
+  isIn,
   GUIDE_WINDOW_HOURS,
   GUIDE_WINDOW_MS,
   jumpTo,
@@ -542,8 +543,9 @@ export function ProgrammeGuide({
     };
   };
 
-  const choiceOf = ({ channel, programme }: GuideCellRef, anchor: HTMLElement) => ({
+  const choiceOf = ({ channel, programme, part }: GuideCellRef, anchor: HTMLElement) => ({
     channel,
+    part,
     ...(programme ? { programme } : {}),
     anchor,
   });
@@ -859,6 +861,3 @@ export function ProgrammeGuide({
     </div>
   );
 }
-
-const isIn = (part: { start: number; end: number }, at: number) =>
-  at >= part.start && at < part.end;

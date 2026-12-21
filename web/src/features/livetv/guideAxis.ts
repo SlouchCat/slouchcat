@@ -145,6 +145,10 @@ export interface GuidePart {
   loaded: boolean;
 }
 
+/** Whether an instant falls into a stretch of the axis. */
+export const isIn = (part: Pick<GuidePart, 'start' | 'end'>, at: number) =>
+  at >= part.start && at < part.end;
+
 /** The stretches of the `wanted` windows, neighbours of the same state joined, cut to the axis. */
 export function loadedParts(
   axis: GuideAxis,

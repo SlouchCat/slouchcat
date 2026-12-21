@@ -7,7 +7,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Skeleton } from '@/ui';
-import type { GuideAxis, GuidePart } from './guideAxis';
+import { isIn, type GuideAxis, type GuidePart } from './guideAxis';
 import { ChannelLogo } from './NowNext';
 import { HOUR_MS, MINUTE_MS, placeOf, type LiveProgramme } from './programme';
 import type { LiveChannel } from './queries';
@@ -50,9 +50,20 @@ export function GuideMarkLabel({ mark }: { mark: GuideMark }) {
 export interface GuideCellChoice {
   channel: LiveChannel;
   programme?: LiveProgramme;
+  /** The part of the axis the cell stands in (GuideCellRef). */
+  part: GuidePart;
   /** The cell: the choice stands at it, and the focus returns to it. */
   anchor: HTMLElement;
 }
+
+/**
+ * A cell «Keine Programmdaten» at another time than now: there is nothing to order. An order
+ * without a programme records from now on, whatever day the cell stands at (C-1).
+ */
+export const isEmptyElsewhen = (
+  { programme, part }: Pick<GuideCellChoice, 'programme' | 'part'>,
+  now: number,
+) => programme === undefined && !isIn(part, now);
 
 /** A cell of the grid: its row, and its programme or the part of the axis without one. */
 export interface GuideCellRef {
