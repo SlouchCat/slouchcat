@@ -14,6 +14,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.slouchcat.app.tv.browse.RecordingPlayerRoute
 import com.slouchcat.app.tv.browse.RecordingRoute
 import com.slouchcat.app.tv.browse.RecordingSeriesRoute
 import com.slouchcat.app.tv.shell.TvScope
@@ -73,6 +74,7 @@ private fun RecordingDetailPage(app: TvScope, id: String) {
         images = vm.images,
         links = RecordingDetailLinks(
             back = { navigator.back() },
+            play = navigator.takeIf { it.canOpen(RecordingPlayerRoute::class) }?.let { nav -> { fromStart: Boolean -> nav.navigate(RecordingPlayerRoute(id, fromStart)) } },
             // Back to the series when it is the page below, no second copy of it.
             series = recording?.seriesKey?.takeIf { navigator.canOpen(RecordingSeriesRoute::class) }?.let { key -> { navigator.navigate(RecordingSeriesRoute(key)) } },
         ),
@@ -130,6 +132,7 @@ private fun RecordingSeriesPage(app: TvScope, key: String) {
         links = RecordingSeriesLinks(
             back = { navigator.back() },
             open = navigator.takeIf { it.canOpen(RecordingRoute::class) }?.let { nav -> { recording: LiveRecording -> nav.navigate(RecordingRoute(recording.id)) } },
+            play = navigator.takeIf { it.canOpen(RecordingPlayerRoute::class) }?.let { nav -> { recording: LiveRecording, fromStart: Boolean -> nav.navigate(RecordingPlayerRoute(recording.id, fromStart)) } },
         ),
         events = remember(vm, actions) {
             object : RecordingSeriesEvents {

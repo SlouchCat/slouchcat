@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.slouchcat.app.tv.TvGraph
+import com.slouchcat.app.tv.browse.RecordingPlayerRoute
 import com.slouchcat.app.tv.browse.RecordingRoute
 import com.slouchcat.app.tv.browse.RecordingSeriesRoute
 import com.slouchcat.app.tv.shell.TvNavigator
@@ -33,6 +34,7 @@ import com.slouchcat.core.browse.recordings.RecordingsTab
 import com.slouchcat.core.browse.recordings.RecordingsUiState
 import com.slouchcat.core.browse.recordings.RecordingsViewModel
 import com.slouchcat.core.browse.recordings.recordingErrorRes
+import com.slouchcat.core.browse.recordings.recordingPlayTarget
 import com.slouchcat.core.browse.recordings.recordingTitle
 import com.slouchcat.core.browse.recordings.stopOutcome
 import com.slouchcat.core.browse.recordings.stopWordsAfter
@@ -94,6 +96,8 @@ internal class TvRecordings internal constructor(
     val openSeries: ((String) -> Unit)? = null,
     /** A menu or a question of the recordings is on screen (the list over the picture steps aside for it, step C6). */
     val overlayOpen: Boolean = false,
+    /** The player of a recording ([Boolean]: from its start), step C6; `null` while it is not registered. */
+    val play: ((LiveRecording, Boolean) -> Unit)? = null,
 ) {
     /** The profile has recordings (L-2): the area, the buttons and the marks are there. */
     val available: Boolean get() = state.available
@@ -128,9 +132,12 @@ internal class TvRecordings internal constructor(
     fun open(recording: LiveRecording) {
         val finished = recording.state !in OPEN
         val series = recording.seriesKey?.takeIf { isSeriesCard(recording) }
+        val target = recordingPlayTarget(recording)
         when {
             finished && series != null && openSeries != null -> openSeries(series)
             finished && series == null && openRecording != null -> openRecording(recording.id)
+            // A running one plays (mockup `#tv/weiche-live-aufnehmen~a`: OK on the tile «Läuft»).
+            recording.state == LiveRecordingState.LiveRecordingStateRecording && play != null && target != null -> play(recording, target.fromStart)
             else -> menu(recording)
         }
     }
@@ -184,6 +191,7 @@ internal fun rememberTvRecordings(
     var held by remember { mutableStateOf(false) }
     val openRecording = navigator?.takeIf { it.canOpen(RecordingRoute::class) }?.let { nav -> { id: String -> nav.navigate(RecordingRoute(id)) } }
     val openSeries = navigator?.takeIf { it.canOpen(RecordingSeriesRoute::class) }?.let { nav -> { key: String -> nav.navigate(RecordingSeriesRoute(key)) } }
+    val play = navigator?.takeIf { it.canOpen(RecordingPlayerRoute::class) }?.let { nav -> { recording: LiveRecording, fromStart: Boolean -> nav.navigate(RecordingPlayerRoute(recording.id, fromStart)) } }
     // The words of the next «Stopped»: ended, called off, the planning removed (W-B of the review of 7b).
     var stopWords by remember { mutableStateOf<Int?>(null) }
     // What the next message names: the title ordered.
@@ -241,6 +249,8 @@ internal fun rememberTvRecordings(
         overlay = null
         onClosed()
     }
+    // «Abspielen» of a menu: the menu goes, the player comes (step C6).
+    val playOf: (LiveRecording) -> ((Boolean) -> Unit)? = { recording -> play?.let { open -> { fromStart: Boolean -> close(); open(recording, fromStart) } } }
     // A step from one menu to its question keeps the page's focus where it is until the question closes.
     val next: (RecordingOverlay) -> Unit = {
         held = false
@@ -285,7 +295,14 @@ internal fun rememberTvRecordings(
             },
             onDismiss = close,
         )
-        is RecordingOverlay.Running -> RunningMenu(shown.recording, OffsetDateTime.now(), onOpen = openOf(shown.recording), onStop = { next(RecordingOverlay.Stop(shown.recording)) }, onDismiss = close)
+        is RecordingOverlay.Running -> RunningMenu(
+            shown.recording,
+            OffsetDateTime.now(),
+            onOpen = openOf(shown.recording),
+            onStop = { next(RecordingOverlay.Stop(shown.recording)) },
+            onDismiss = close,
+            onPlay = playOf(shown.recording),
+        )
         is RecordingOverlay.Stop -> StopQuestion(
             running = true,
             recordingTitle(shown.recording),
@@ -310,6 +327,8 @@ internal fun rememberTvRecordings(
                 onOpen = if (series != null) openSeries?.let { open -> { close(); open(series) } } else openOf(recording),
                 onDelete = { next(RecordingOverlay.Delete(recording)) },
                 onDismiss = close,
+                // A series card plays nothing of its own: its episodes do.
+                onPlay = if (series != null) null else playOf(recording),
             )
         }
         is RecordingOverlay.Delete -> DeleteQuestion(shown.recording, onConfirm = { area.onDelete(shown.recording) }, onDismiss = close)
@@ -330,6 +349,7 @@ internal fun rememberTvRecordings(
         openRecording = openRecording,
         openSeries = openSeries,
         overlayOpen = overlay != null,
+        play = play,
     )
 }
 

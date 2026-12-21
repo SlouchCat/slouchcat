@@ -116,3 +116,28 @@ fun recordingEpisodeTitle(recording: LiveRecording): String? = recording.metadat
 
 /** «02» with two digits (the web's `episodeNumber`). */
 fun episodeDigits(number: Int): String = number.toString().padStart(2, '0')
+
+/** «Zum aufgezeichneten Ende» is not offered this close to the end recorded so far (web `TO_END_GAP_MS`). */
+const val TO_END_GAP_MS = 30_000L
+
+/** The jump to the recorded end keeps this far from the edge that grows (web `GROWTH_EDGE_MS`, N-5 of the review of 7b). */
+const val GROWTH_EDGE_MS = 10_000L
+
+/**
+ * Where «Zum aufgezeichneten Ende» goes while [running]: like the web's limit, the end the server
+ * confirms ([availableMs]) or [GROWTH_EDGE_MS] before the end the player has grown to, whichever is
+ * later; nothing when the playback is within [TO_END_GAP_MS] of it.
+ */
+fun toEndMs(running: Boolean, positionMs: Long, durationMs: Long, availableMs: Long?): Long? {
+    if (!running) return null
+    val recorded = maxOf(availableMs ?: 0L, durationMs - GROWTH_EDGE_MS)
+    return recorded.takeIf { positionMs < it - TO_END_GAP_MS }
+}
+
+/**
+ * The moment up to which a running recording is on disk: from when it began ([LiveRecording.startedAt],
+ * the window's start until the server names it; M-2 of the review of 7b) plus the length the player
+ * has grown to or the server confirms ([availableMs]), whichever is longer.
+ */
+fun recordedUntil(recording: LiveRecording, durationMs: Long, availableMs: Long?): java.time.OffsetDateTime =
+    (recording.startedAt ?: recording.windowStart).plusNanos(maxOf(durationMs, availableMs ?: 0L) * 1_000_000)

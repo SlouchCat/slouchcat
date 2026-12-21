@@ -43,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -52,38 +53,39 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import com.slouchcat.app.tv.browse.forWidth
+import com.slouchcat.app.tv.ui.BadgeTone
 import com.slouchcat.app.tv.ui.FocusMemory
+import com.slouchcat.app.tv.ui.OnRemoteKey
 import com.slouchcat.app.tv.ui.RemoteKey
 import com.slouchcat.app.tv.ui.StartFocus
-import com.slouchcat.app.tv.ui.OnRemoteKey
+import com.slouchcat.app.tv.ui.TvBadge
 import com.slouchcat.app.tv.ui.TvBusy
 import com.slouchcat.app.tv.ui.TvButton
 import com.slouchcat.app.tv.ui.TvButtonKind
@@ -103,9 +105,9 @@ import com.slouchcat.core.player.PlayerError
 import com.slouchcat.core.player.PlayerState
 import com.slouchcat.core.player.TrickplayTile
 import com.slouchcat.core.strings.R
-import kotlinx.coroutines.delay
 import java.util.Date
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 
 /** The measures of the player (tokens `tv.size.player`, half the mockup's canvas). */
 internal val P = SlouchcatTokens.Tv.Size.Player
@@ -116,6 +118,10 @@ enum class PlayerMenu { Audio, Subtitles, Quality, Episodes }
 /** Focus keys of the page. */
 internal object PlayerKeys {
     const val BAR = "bar"
+    const val TO_END = "recording-to-end"
+    const val PROBLEM = "recording-problem"
+    const val RECORDING_RUNNING = "recording-running"
+    const val RECORDED_UNTIL = "recording-recorded-until"
     const val SKIP = "skip"
     const val NEXT_PLAY = "next-play"
     const val NEXT_CANCEL = "next-cancel"
@@ -165,8 +171,11 @@ fun PlayerScreen(
     thumbnail: @Composable (TrickplayTile, Modifier) -> Unit = { _, _ -> },
     now: () -> Long = { android.os.SystemClock.uptimeMillis() },
     wallClock: () -> Long = System::currentTimeMillis,
+    /** The playback of a TV recording (concept 32, step C6); `null`: the player of the library as it was. */
+    recording: RecordingChrome? = null,
 ) {
     val c = SlouchcatTheme.colors
+    val problem = recording?.problem
     val focus = rememberFocusMemory()
     var controls by rememberSaveable { mutableStateOf(initialControls) }
     var info by rememberSaveable { mutableStateOf(false) }
@@ -269,7 +278,7 @@ fun PlayerScreen(
 
     // Zurück: the info first, then the controls; then the page leaves (the NavHost).
     // Zurück while spooling drops the target first (no jump after the key).
-    BackHandler(enabled = state.error == null && (info || controls || scrub.targetMs != null)) {
+    BackHandler(enabled = state.error == null && problem == null && (info || controls || scrub.targetMs != null)) {
         when {
             scrub.targetMs != null -> {
                 scrub.reset()
@@ -282,7 +291,7 @@ fun PlayerScreen(
     // A key held when the app leaves never sends its release.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { holding = false }
 
-    val inTheWay = state.error != null
+    val inTheWay = state.error != null || problem != null
     Box(
         modifier
             .fillMaxSize()
@@ -299,7 +308,7 @@ fun PlayerScreen(
         val dim by animateFloatAsState(if (!state.playing && !state.loading && state.info != null && state.error == null) 1f else 0f, label = "")
         Box(Modifier.fillMaxSize().alpha(dim).background(SlouchcatTokens.Tv.Color.ShadeMid))
 
-        if (state.error == null && state.info != null) {
+        if (state.error == null && problem == null && state.info != null) {
             Controls(
                 state = state,
                 visible = controls,
@@ -318,6 +327,7 @@ fun PlayerScreen(
                 onMenu = { menu = it },
                 onInfo = { info = !info },
                 onShow = ::show,
+                recording = recording,
             )
         }
 
@@ -348,6 +358,8 @@ fun PlayerScreen(
 
         val error = state.error
         when {
+            // The recording's problem first: its refusal, the end of its session, a failed reading.
+            problem != null -> ProblemPicture(problem, focus, events, Modifier.fillMaxSize())
             error != null && waits(error) -> Waiting(error, Modifier.align(Alignment.Center))
             error != null -> ErrorPicture(error, focus, events, Modifier.fillMaxSize())
             state.loading || state.switching -> TvBusy(
@@ -357,7 +369,9 @@ fun PlayerScreen(
         }
     }
 
-    if (state.error != null) {
+    if (problem != null) {
+        focus.StartFocus(if (problem.retry) PlayerKeys.RETRY else PlayerKeys.LEAVE, problem)
+    } else if (state.error != null) {
         focus.StartFocus(if (retryable(state.error)) PlayerKeys.RETRY else PlayerKeys.LEAVE, state.error)
     } else {
         focus.StartFocus(if (nextShown) PlayerKeys.NEXT_PLAY else PlayerKeys.BAR, state.info == null)
@@ -428,6 +442,7 @@ private fun Controls(
     onMenu: (PlayerMenu) -> Unit,
     onInfo: () -> Unit,
     onShow: (String?) -> Unit,
+    recording: RecordingChrome? = null,
 ) {
     val c = SlouchcatTheme.colors
     val shown by animateFloatAsState(if (visible) 1f else 0f, label = "")
@@ -436,7 +451,9 @@ private fun Controls(
     PlayerOverlayFrame(
         Modifier.alpha(shown).testTag(if (visible) PlayerKeys.CONTROLS_SHOWN else PlayerKeys.CONTROLS_HIDDEN),
         titles = {
-            if (item != null) {
+            if (recording != null) {
+                RecordingTitles(recording)
+            } else if (item != null) {
                 overLine(item, state.durationMs)?.let { Text(it, style = TvType.largeStrong, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 Text(
                     titleLine(item),
@@ -463,7 +480,41 @@ private fun Controls(
             SeekBar(state, focus, scrub, scrubbed, thumbnail, onSpool, onToggle, onDown = { onShow(row) })
             val position = scrub.targetMs ?: state.positionMs
             PlayerTimes(timecode(position), stringResource(R.string.app_player_remaining, timecode((state.durationMs - position).coerceAtLeast(0))))
-            Buttons(state, focus, info, events, onRow, onMenu, onInfo, Modifier.padding(top = P.ButtonsTop))
+            recording?.let { RecordingLine(it) }
+            Buttons(state, focus, info, events, onRow, onMenu, onInfo, Modifier.padding(top = P.ButtonsTop), toEndMs = recording?.toEndMs)
+    }
+}
+
+/** The head of a recording's playback: «Laufende Aufnahme» while it grows, else the channel; the title. */
+@Composable
+private fun RecordingTitles(recording: RecordingChrome) {
+    val c = SlouchcatTheme.colors
+    Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
+        if (recording.running) {
+            TvBadge(stringResource(R.string.liveTv_recordings_player_running), tone = BadgeTone.Accent, icon = SlouchcatIcon.Record.vector, modifier = Modifier.testTag(PlayerKeys.RECORDING_RUNNING))
+        }
+        Text(recording.channel, style = TvType.largeStrong, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    Text(recording.title, style = TvType.h1, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = P.OverGap).semantics { heading() })
+}
+
+/**
+ * Below the times of a recording: while it runs «aufgezeichnet bis … · geplant bis …» and the
+ * sentence that spooling ends at the recorded end; else «Aufnahme endet um …» is not needed.
+ */
+@Composable
+private fun RecordingLine(recording: RecordingChrome) {
+    val c = SlouchcatTheme.colors
+    if (!recording.running) return
+    val until = recording.recordedUntil
+    val ends = recording.endsAt
+    Column(Modifier.padding(top = TvDimens.s), verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
+        if (until != null && ends != null) {
+            Text(stringResource(R.string.liveTv_recordings_player_recordedUntil, until, ends), style = TvType.body, color = c.tx2, modifier = Modifier.testTag(PlayerKeys.RECORDED_UNTIL))
+        } else if (ends != null) {
+            Text(stringResource(R.string.liveTv_recordings_player_endsAt, ends), style = TvType.body, color = c.tx2)
+        }
+        Text(stringResource(R.string.liveTv_recordings_player_runningNote), style = TvType.small, color = c.tx3)
     }
 }
 
@@ -646,10 +697,15 @@ private fun Buttons(
     onMenu: (PlayerMenu) -> Unit,
     onInfo: () -> Unit,
     modifier: Modifier,
+    toEndMs: Long? = null,
 ) {
     // Runter from the bar comes back to the button that had the focus last (mockup `rowF`).
     fun Modifier.key(key: String) = focusKey(focus, key).onFocusChanged { if (it.isFocused) onRow(key) }
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(P.ButtonGap)) {
+        // A running recording: to the end recorded so far, only with distance to it (step C6).
+        if (toEndMs != null) {
+            PlayerButton(stringResource(R.string.liveTv_recordings_player_toEnd), SlouchcatIcon.Fwd.vector, { events.onSeekTo(toEndMs) }, Modifier.key(PlayerKeys.TO_END).testTag(PlayerKeys.TO_END))
+        }
         PlayerButton(stringResource(R.string.player_tracks_audio), SlouchcatIcon.Audio.vector, { onMenu(PlayerMenu.Audio) }, Modifier.key(PlayerKeys.AUDIO))
         PlayerButton(stringResource(R.string.player_tracks_subtitles), SlouchcatIcon.Subs.vector, { onMenu(PlayerMenu.Subtitles) }, Modifier.key(PlayerKeys.SUBTITLES))
         if (state.qualities.isNotEmpty()) {
@@ -802,6 +858,25 @@ internal fun retryable(error: PlayerError?): Boolean = when (error) {
 private fun Waiting(error: PlayerError, modifier: Modifier) {
     val text = if (error is PlayerError.Busy) stringResource(R.string.player_busy_body) else stringResource(R.string.app_player_error_networkRetrying)
     TvBusy(text, modifier.widthIn(max = P.Next))
+}
+
+/** The picture of a recording's [PlayerProblem]: like [ErrorPicture], «Erneut versuchen» does what the problem says. */
+@Composable
+private fun ProblemPicture(problem: PlayerProblem, focus: FocusMemory, events: PlayerEvents, modifier: Modifier) {
+    val c = SlouchcatTheme.colors
+    Box(modifier.background(c.bg).testTag(PlayerKeys.PROBLEM), contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = TvDimens.Dialog.Width), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(TvDimens.l)) {
+            TvIcon(SlouchcatIcon.Alert, P.FlashIcon, tint = c.warn)
+            Text(problem.title, style = TvType.h2, modifier = Modifier.semantics { heading() })
+            Text(problem.body, style = TvType.body, color = c.tx2)
+            Row(Modifier.padding(top = TvDimens.l), horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
+                if (problem.retry) {
+                    TvButton(stringResource(R.string.common_retry), onClick = problem.onRetry ?: events::onRetry, icon = SlouchcatIcon.Refresh.vector, kind = TvButtonKind.Primary, modifier = Modifier.focusKey(focus, PlayerKeys.RETRY).testTag(PlayerKeys.RETRY))
+                }
+                TvButton(stringResource(R.string.common_back), onClick = events::onBack, icon = SlouchcatIcon.Back.vector, modifier = Modifier.focusKey(focus, PlayerKeys.LEAVE))
+            }
+        }
+    }
 }
 
 /** The pictures of [PlayerError]: icon, title, body, «Erneut versuchen» where it helps, and «Zurück». */

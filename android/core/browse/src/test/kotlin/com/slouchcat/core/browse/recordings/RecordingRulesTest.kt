@@ -88,6 +88,18 @@ class RecordingRulesTest {
         assertEquals("12", episodeDigits(12))
     }
 
+
+    /** The jump to the recorded end keeps its distance; «aufgezeichnet bis» counts from the start of the recording. */
+    @Test
+    fun theRecordedEndKeepsItsDistanceAndCountsFromTheStart() {
+        assertEquals(590_000L, toEndMs(running = true, positionMs = 0, durationMs = 600_000, availableMs = null))
+        assertEquals(null, toEndMs(running = true, positionMs = 570_000, durationMs = 600_000, availableMs = null))
+        assertEquals(null, toEndMs(running = false, positionMs = 0, durationMs = 600_000, availableMs = null))
+        val recording = com.slouchcat.core.browse.testing.liveRecording(1, com.slouchcat.core.api.generated.models.LiveRecordingState.LiveRecordingStateRecording)
+        assertEquals(recording.windowStart.plusMinutes(10), recordedUntil(recording, 600_000, null))
+        val started = recording.copy(startedAt = recording.windowStart.plusMinutes(2))
+        assertEquals(recording.windowStart.plusMinutes(12), recordedUntil(started, 0, 600_000))
+    }
     private companion object {
         val AT: OffsetDateTime = OffsetDateTime.parse("2026-12-11T20:15:00+01:00")
     }

@@ -39,6 +39,7 @@ import com.slouchcat.core.api.generated.models.LiveRecordingKind
 import com.slouchcat.core.api.generated.models.LiveRecordingRule
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.browse.recordings.recordingKindRes
+import com.slouchcat.core.browse.recordings.recordingPlayTarget
 import com.slouchcat.core.browse.recordings.recordingTitle
 import com.slouchcat.core.browse.recordings.recordingWaitRes
 import com.slouchcat.core.browse.recordings.ruleState
@@ -89,6 +90,7 @@ internal object RecordingMenuKeys {
     const val DELETE_RULE = "recording-delete-rule"
     const val CLOSE = "recording-close"
     const val OPEN = "recording-open"
+    const val PLAY = "recording-play"
     const val SERIES_OPEN = "recording-series-open"
 
     fun length(minutes: Int) = "record-length-$minutes"
@@ -262,14 +264,27 @@ private fun CloseItem(onDismiss: () -> Unit, modifier: Modifier) =
 
 /** «Aufnahme öffnen» (or [title]) of a menu: the page of the recording, first and with the focus; danger actions follow it (14.6). */
 @Composable
-private fun OpenItem(onOpen: () -> Unit, first: FocusRequester, title: Int = R.string.liveTv_recordings_choice_open, tag: String = RecordingMenuKeys.OPEN) =
+private fun OpenItem(onOpen: () -> Unit, first: FocusRequester?, title: Int = R.string.liveTv_recordings_choice_open, tag: String = RecordingMenuKeys.OPEN) =
     TvMenuItem(
         stringResource(title),
         onClick = onOpen,
         icon = SlouchcatIcon.Info.vector,
         subtitle = stringResource(R.string.liveTv_recordings_choice_openHelp).takeIf { title == R.string.liveTv_recordings_choice_open },
-        modifier = Modifier.focusRequester(first).testTag(tag),
+        modifier = (first?.let { Modifier.focusRequester(it) } ?: Modifier).testTag(tag),
     )
+
+/** «Abspielen», «Weiterschauen» or «Von Beginn ansehen» of a recording that plays (step C6), first in its menu. */
+@Composable
+private fun PlayItem(recording: LiveRecording, onPlay: (fromStart: Boolean) -> Unit, first: FocusRequester) {
+    val target = recordingPlayTarget(recording) ?: return
+    TvMenuItem(
+        stringResource(target.label),
+        onClick = { onPlay(target.fromStart) },
+        icon = SlouchcatIcon.Play.vector,
+        chevron = false,
+        modifier = Modifier.focusRequester(first).testTag(RecordingMenuKeys.PLAY),
+    )
+}
 
 /** The requester of a danger item or «Schliessen»: the first item only without «Aufnahme öffnen». */
 private fun FocusRequester.unless(open: Boolean): Modifier = if (open) Modifier else Modifier.focusRequester(this)
@@ -326,10 +341,11 @@ internal fun PlannedMenu(recording: LiveRecording, onRemove: () -> Unit, onDismi
 /**
  * A running recording (14.2): title, channel, «n von m Min. · bis hh:mm», «Erstellt von»; with
  * `canEdit` «Aufnahme beenden» (in the danger colour, after the question of [onStop]), else the
- * sentence of 9.2. The player of a recording comes with step C6.
+ * sentence of 9.2. «Von Beginn ansehen» first plays it (step C6).
  */
 @Composable
-internal fun RunningMenu(recording: LiveRecording, now: OffsetDateTime, onStop: () -> Unit, onDismiss: () -> Unit, onOpen: (() -> Unit)? = null) {
+internal fun RunningMenu(recording: LiveRecording, now: OffsetDateTime, onStop: () -> Unit, onDismiss: () -> Unit, onOpen: (() -> Unit)? = null, onPlay: ((Boolean) -> Unit)? = null) {
+    val plays = onPlay != null && recordingPlayTarget(recording) != null
     val first = remember { FocusRequester() }
     val title = recordingTitle(recording)
     TvSideMenu(title, onDismiss = onDismiss, initialFocus = first) {
@@ -342,7 +358,8 @@ internal fun RunningMenu(recording: LiveRecording, now: OffsetDateTime, onStop: 
                     recording.createdByProfile?.let { stringResource(R.string.liveTv_recordings_planned_createdBy) to it },
                 ),
             )
-            onOpen?.let { OpenItem(it, first) }
+            onPlay?.takeIf { plays }?.let { PlayItem(recording, it, first) }
+            onOpen?.let { OpenItem(it, first.takeUnless { plays }) }
             when {
                 recording.notRunHere -> TvNote(stringResource(R.string.liveTv_recordings_sandbox_recording), small = true)
                 recording.canEdit -> TvMenuItem(
@@ -355,11 +372,11 @@ internal fun RunningMenu(recording: LiveRecording, now: OffsetDateTime, onStop: 
                     subtitle = stringResource(R.string.liveTv_recordings_choice_stopHelp),
                     chevron = false,
                     danger = true,
-                    modifier = first.unless(onOpen != null).testTag(RecordingMenuKeys.STOP),
+                    modifier = first.unless(onOpen != null || plays).testTag(RecordingMenuKeys.STOP),
                 )
                 else -> TvNote(stringResource(R.string.liveTv_recordings_detail_notYours), small = true)
             }
-            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, first.unless(onOpen != null))
+            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, first.unless(onOpen != null || plays))
         }
     }
 }
@@ -423,7 +440,8 @@ internal fun RuleMenu(rule: LiveRecordingRule, onDelete: () -> Unit, onDismiss: 
  * after the question of [onDelete]).
  */
 @Composable
-internal fun FinishedMenu(recording: LiveRecording, onDelete: () -> Unit, onDismiss: () -> Unit, onOpen: (() -> Unit)? = null) {
+internal fun FinishedMenu(recording: LiveRecording, onDelete: () -> Unit, onDismiss: () -> Unit, onOpen: (() -> Unit)? = null, onPlay: ((Boolean) -> Unit)? = null) {
+    val plays = onPlay != null && recordingPlayTarget(recording) != null
     val first = remember { FocusRequester() }
     TvSideMenu(recordingTitle(recording), onDismiss = onDismiss, initialFocus = first) {
         Column(verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
@@ -437,7 +455,8 @@ internal fun FinishedMenu(recording: LiveRecording, onDelete: () -> Unit, onDism
                 ),
             )
             recordingNote(recording)?.let { TvNote(it, tone = if (recording.state == LiveRecordingState.LiveRecordingStateFailed) NoteTone.Bad else NoteTone.Warn, small = true) }
-            onOpen?.let { OpenItem(it, first) }
+            onPlay?.takeIf { plays }?.let { PlayItem(recording, it, first) }
+            onOpen?.let { OpenItem(it, first.takeUnless { plays }) }
             when {
                 recording.notRunHere -> TvNote(stringResource(R.string.liveTv_recordings_sandbox_recording), small = true)
                 recording.canEdit -> TvMenuItem(
@@ -449,11 +468,11 @@ internal fun FinishedMenu(recording: LiveRecording, onDelete: () -> Unit, onDism
                     icon = SlouchcatIcon.Trash.vector,
                     chevron = false,
                     danger = true,
-                    modifier = first.unless(onOpen != null).testTag(RecordingMenuKeys.DELETE),
+                    modifier = first.unless(onOpen != null || plays).testTag(RecordingMenuKeys.DELETE),
                 )
                 else -> TvNote(stringResource(R.string.liveTv_recordings_detail_notYours), small = true)
             }
-            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, first.unless(onOpen != null))
+            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, first.unless(onOpen != null || plays))
         }
     }
 }

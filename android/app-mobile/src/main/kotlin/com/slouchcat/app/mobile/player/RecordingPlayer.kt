@@ -58,30 +58,19 @@ data class RecordingChrome(
     val recordedUntil: String? = null,
 )
 
-/** «Zum aufgezeichneten Ende» is not offered this close to the end recorded so far (web `TO_END_GAP_MS`). */
-internal const val TO_END_GAP_MS = 30_000L
+/** «Zum aufgezeichneten Ende» is not offered this close to the end recorded so far (the rule of `RecordingRules.kt` in the core). */
+internal const val TO_END_GAP_MS = com.slouchcat.core.browse.recordings.TO_END_GAP_MS
 
-/** The jump to the recorded end keeps this far from the edge that grows (web `GROWTH_EDGE_MS`, N-5 of the review of 7b). */
-internal const val GROWTH_EDGE_MS = 10_000L
+/** The jump to the recorded end keeps this far from the edge that grows (the rule of the core). */
+internal const val GROWTH_EDGE_MS = com.slouchcat.core.browse.recordings.GROWTH_EDGE_MS
 
-/**
- * Where «Zum aufgezeichneten Ende» goes while [running]: like the web's limit, the end the server
- * confirms ([availableMs]) or [GROWTH_EDGE_MS] before the end the player has grown to, whichever is
- * later; nothing when the playback is within [TO_END_GAP_MS] of it.
- */
-internal fun toEndMs(running: Boolean, positionMs: Long, durationMs: Long, availableMs: Long?): Long? {
-    if (!running) return null
-    val recorded = maxOf(availableMs ?: 0L, durationMs - GROWTH_EDGE_MS)
-    return recorded.takeIf { positionMs < it - TO_END_GAP_MS }
-}
+/** Where «Zum aufgezeichneten Ende» goes: the rule of the core, shared with the TV. */
+internal fun toEndMs(running: Boolean, positionMs: Long, durationMs: Long, availableMs: Long?): Long? =
+    com.slouchcat.core.browse.recordings.toEndMs(running, positionMs, durationMs, availableMs)
 
-/**
- * The moment up to which a running recording is on disk: from when it began ([LiveRecording.startedAt],
- * the window's start until the server names it; M-2 of the review of 7b) plus the length the player
- * has grown to or the server confirms ([availableMs]), whichever is longer.
- */
+/** The moment up to which a running recording is on disk: the rule of the core, shared with the TV. */
 internal fun recordedUntil(recording: LiveRecording, durationMs: Long, availableMs: Long?): java.time.OffsetDateTime =
-    (recording.startedAt ?: recording.windowStart).plusNanos(maxOf(durationMs, availableMs ?: 0L) * 1_000_000)
+    com.slouchcat.core.browse.recordings.recordedUntil(recording, durationMs, availableMs)
 
 /** Test tags of the recording's player. */
 internal object RecordingPlayerKeys {

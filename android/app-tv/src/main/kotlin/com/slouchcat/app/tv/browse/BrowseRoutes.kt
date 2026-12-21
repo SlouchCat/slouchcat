@@ -118,6 +118,10 @@ data class RecordingRoute(val id: String)
 @Serializable
 data class RecordingSeriesRoute(val key: String)
 
+/** The playback of a TV recording (concept 32, 14.5; mockup `#tv/player-laufend`): [fromStart] at its start, else where the server resumes. */
+@Serializable
+data class RecordingPlayerRoute(val id: String, val fromStart: Boolean = false)
+
 /**
  * Where «Abspielen» of a title leads (stage 4): an audiobook or an episode to the audio player, a
  * podcast to its page (the episodes; its big button plays the newest), every other title to the
