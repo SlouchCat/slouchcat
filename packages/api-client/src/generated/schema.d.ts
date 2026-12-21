@@ -6901,7 +6901,7 @@ export interface paths {
         put?: never;
         /**
          * Order a single recording of a programme or an instant recording (contract 1.60.0)
-         * @description Since contract 1.60.0 (concept 32 package 3b, section 7.5). Exactly one of two orders.
+         * @description Since contract 1.60.0 (concept 32 package 3b, section 7.5). Two orders.
          *
          *     A **single recording** names the channel and the start of a future programme of the guide
          *     (`programmeStart`). The server finds the programme itself through the programme data of the
@@ -6910,8 +6910,11 @@ export interface paths {
          *
          *     An **instant recording** (`instant: true`) begins at once. With a programme running on the
          *     channel it takes that programme and ends five minutes after it, and `minutes` is refused;
-         *     without a usable programme `minutes` is required (30, 60, 90, 120 or 180). The folder, the disk
-         *     and the quota are checked at once; a missing slot at the provider is no error: the recording
+         *     without a usable programme `minutes` is required (30, 60, 90, 120 or 180). With `programmeStart`
+         *     as well, the instant recording is for that programme only: the server records only while the
+         *     programme that began at `programmeStart` runs on the channel now, and answers 409
+         *     `programme_changed` otherwise (the one before it runs still, none runs, it is over or unknown).
+         *     The folder, the disk and the quota are checked at once; a missing slot at the provider is no error: the recording
          *     is created and waits (`waiting`, 201).
          *
          *     Per account there is one recording of a programme that is planned, waits or runs, and without
@@ -17775,21 +17778,24 @@ export interface components {
             episode?: number;
         };
         /**
-         * @description Since contract 1.60.0 (concept 32 section 7.5). A single recording (`programmeStart`) or an
-         *     instant recording (`instant`), never both.
+         * @description Since contract 1.60.0 (concept 32 section 7.5). A single recording (`programmeStart`), an
+         *     instant recording (`instant`), or an instant recording of the programme that began at
+         *     `programmeStart` (both).
          */
         LiveRecordingCreate: {
             /** Format: int64 */
             channelId: number;
             /**
              * Format: date-time
-             * @description The start of a future programme of the channel, as the guide shows it.
+             * @description The start of a programme of the channel, as the guide shows it. Without `instant` a future
+             *     programme to plan; with `instant` the programme that runs now, recorded only while it runs.
              */
             programmeStart?: string;
             /** @description Record from now. */
             instant?: boolean;
             /**
-             * @description The length of an instant recording on a channel without a running programme.
+             * @description The length of an instant recording without `programmeStart` on a channel without a running
+             *     programme.
              * @enum {integer}
              */
             minutes?: 30 | 60 | 90 | 120 | 180;
@@ -31851,8 +31857,9 @@ export interface operations {
                 };
             };
             /**
-             * @description `programme_changed`: no future programme of the channel starts at `programmeStart` (the
-             *     programme data changed; load the guide again). `recording_storage_unavailable`: no recording
+             * @description `programme_changed`: no future programme of the channel starts at `programmeStart`, or, for
+             *     an instant recording with `programmeStart`, the programme that runs now on the channel did
+             *     not begin at `programmeStart` (the programme data changed; load the guide again). `recording_storage_unavailable`: no recording
              *     folder is set, or, for an instant recording, the folder is not `ok` or the disk is below
              *     its reserve. `recording_quota_reached`: an instant recording while the account has reached
              *     its quota. `sandbox`: an instant recording into a folder that belongs to the other mode
@@ -31868,8 +31875,8 @@ export interface operations {
             };
             /**
              * @description `programme_too_long`: the recording would be longer than 12 hours. `validation_failed`:
-             *     both or neither of `programmeStart` and `instant` (field `programmeStart`), `minutes` with
-             *     a programme (`not_allowed`), missing without one (`required`) or off the list
+             *     neither `programmeStart` nor `instant` (field `programmeStart`), `minutes` with
+             *     `programmeStart` or while a programme runs (`not_allowed`), missing without one (`required`) or off the list
              *     (`invalid_value`), or the account has 500 planned recordings (field `programmeStart`,
              *     `planned_limit_reached`).
              */

@@ -3727,6 +3727,31 @@ Eingang. **Offen:** der Token-Vorschlag `tv.size.recordings` (die Masse stehen n
 Gerät (kein Emulator und keine Shield in diesem Bau), H-5 (Zeichen), N-5 (Marco), die Prüfung durch
 `design-reviewer` und `design-qa`, `task ci` vor dem Pull Request.
 
+### Ergänzung: Sofortaufnahme nur für die gemeinte Sendung (21. Dezember 2026, Teil 1: Server und Vertrag)
+
+Auf Marcos Wort «Ergänzung bauen». Bisher nahm eine Sofortaufnahme auf, was laut Programmdaten gerade lief.
+Bestellte ein Client «ab sofort» für eine bestimmte Sendung, weil die Uhr des Geräts sagte, sie laufe, und ging
+diese Uhr vor (oder war die Sendung verschoben), nahm der Server die Sendung davor auf.
+
+- **Vertrag 1.60.0** (unveröffentlicht, additiv): `createLiveRecording` nimmt `instant: true` neu auch
+  **zusammen mit** `programmeStart`: «Nimm ab sofort die Sendung auf, die um `programmeStart` begann.» Der
+  Server nimmt nur auf, wenn jetzt genau diese Sendung auf dem Sender läuft; sonst 409 `programme_changed`
+  und nichts gespeichert (die vorherige läuft noch, keine läuft, sie ist vorbei oder unbekannt).
+  `minutes` mit `programmeStart` bleibt 422 `not_allowed`; 422 `invalid_value` am Feld `programmeStart` nur
+  noch, wenn keines von beiden kommt. `instant` allein und `programmeStart` allein wirken wie bisher. Eine
+  zweite Bestellung derselben Sendung gibt die vorhandene Aufnahme zurück (`byProgramme`), auch zwischen
+  `instant` mit und ohne `programmeStart`. Nur Beschreibungen in `api/openapi.yaml`, `task gen`.
+- **Server:** `server/internal/recording/recordings.go`, `Create`: Prüfung der Eingaben und im Zweig der
+  Sofortaufnahme der Vergleich des laufenden Treffers mit `programmeStart`.
+- **Tests:** neu `TestCreateInstantOfAProgramme` (gemeinte Sendung läuft, vorherige läuft noch, keine läuft,
+  schon vorbei, gibt es nicht, Sender ohne Programmdaten, mit `minutes`, keines von beiden, Doppelbestellung).
+  **Zwei Bestandsfälle geändert**, weil der Entscheid ihre Erwartung umkehrt: «a programme and instant» in
+  `TestCreateRefusals` (Dienst) und in `TestRecordingViewers` (Schnittstelle) erwarteten 422; die Sendung
+  dort beginnt erst, darum jetzt 409 `programme_changed`. Dazu je ein Fall `minutes` mit beidem (422) und in
+  `TestRecordingViewers` die Bestellung der laufenden Sendung mit `programmeStart` (200, dieselbe Aufnahme).
+- **Offen:** Teil 2 (Web) und Teil 3 (Android) schicken `programmeStart` bei «ab sofort» für eine bekannte
+  Sendung mit; bis dahin bestellen die Clients wie bisher ohne.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server

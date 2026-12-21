@@ -836,6 +836,12 @@ Programmführer:
 - prüft Aufnahmeordner, Platte und Kontingent sofort: 409 `recording_storage_unavailable` oder 409
   `recording_quota_reached`. Fehlt nur ein Platz beim Anbieter, wird sie angelegt und wartet (5.3);
 - lässt sich von einem berechtigten Profil vorzeitig beenden (9.2); der Endzustand folgt K32-T-21.
+- nennt der Client dazu den Beginn der gemeinten Sendung (Ergänzung vom 21. Dezember 2026), nimmt der Server
+  nur auf, wenn jetzt laut Programmdaten genau diese Sendung auf dem Sender läuft. Sonst antwortet er 409
+  `programme_changed` und legt nichts an: wenn noch die vorherige läuft, wenn keine läuft, wenn sie vorbei ist
+  oder es sie nicht gibt. So nimmt ein Gerät, dessen Uhr vorgeht, nicht die Sendung davor unter dem falschen
+  Titel auf. Eine Dauer nimmt der Server mit einem Sendungsbeginn nie an (422). Für eine bekannte Sendung
+  schicken die Clients den Beginn immer mit; ohne ihn gilt, was gerade läuft.
 
 **K32-T-30** [M]. **Keine Doppelten.** Je Konto gibt es für dieselbe Sendung (Sender und Sendungsbeginn)
 höchstens eine Aufnahme, die geplant ist, wartet oder läuft; ohne Programmdaten höchstens eine laufende oder
