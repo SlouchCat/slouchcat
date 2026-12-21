@@ -275,6 +275,35 @@ class LiveTvPageRoundTest {
         remote.assertFocused("Kanal 2")
     }
 
+    /**
+     * Found with M-1 of the code review of the correction round: the guide over the page keeps every
+     * arrow (B-1), but the choice of a cell is drawn beside it and takes the focus; «Schauen» there
+     * opens the picture with the channel of the cell, and Back from the choice is the cell again.
+     */
+    @Test
+    fun theChoiceOfTheGuideOverThePageTakesTheFocusAndWatches() {
+        open(FakeRecordings())
+        remote.press(Key.Guide)
+        idle(FRAME)
+        pages.waitFor("Kanal 1 live")
+        remote.down(2)
+        remote.assertFocused("Kanal 3 live")
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(GuideChoiceKeys.MENU))
+        remote.assertFocused(s(R.string.liveTv_recordings_choice_watch))
+        remote.back()
+        idle(FRAME)
+        assertTrue(!exists(GuideChoiceKeys.MENU))
+        remote.assertFocused("Kanal 3 live")
+        remote.ok()
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(LiveTvKeys.PICTURE))
+        assertEquals(3L, player.opens.single().substringAfter("/live/channels/").substringBefore('/').toLong())
+    }
+
     /** H-10: a storage that does not answer: the area says so with «Erneut versuchen», which reads it again. */
     @Test
     fun aStorageThatDoesNotAnswerSaysSoWithRetry() {

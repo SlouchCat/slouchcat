@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -165,7 +166,8 @@ fun LiveTvGuide(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGu
         Modifier.fillMaxSize().background(c.bg).testTag(LiveTvGuideKeys.GUIDE).semantics { paneTitle = title }
             // Over the page «Fernsehen» (framed): right of the rail, and no arrow leaves it for the
             // page below (B-1 of the design review of 7c); over the picture the whole screen, as before.
-            .then(if (framed) Modifier.focusProperties { onExit = { cancelFocusChange() } }.focusGroup() else Modifier)
+            // A focus asked for by name (the choice of a cell, a menu beside the guide) may leave it.
+            .then(if (framed) Modifier.focusProperties { onExit = { if (requestedFocusDirection != FocusDirection.Enter) cancelFocusChange() } }.focusGroup() else Modifier)
             .padding(start = if (framed) LocalContentStart.current else TvDimens.safeX, end = TvDimens.safeX, top = TvDimens.safeY, bottom = TvDimens.safeY),
     ) {
         when (ui.state) {
