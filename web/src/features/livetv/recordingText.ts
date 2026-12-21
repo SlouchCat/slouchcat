@@ -8,7 +8,7 @@ import type { LiveRecording, LiveRecordingRule } from './queries';
 // what the server reports (states, reasons, flags); it decides nothing (rule 12).
 
 /** 1 GB of a quota counts as 2^30 bytes (`LiveRecordingStorage.quotaBytes`). */
-const GIB = 2 ** 30;
+export const GIB = 2 ** 30;
 
 /**
  * Bytes of the recordings as the quota counts them ("41,3 GB"): in units of 2^30 bytes, so a

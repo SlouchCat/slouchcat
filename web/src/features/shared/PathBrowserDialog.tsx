@@ -54,8 +54,9 @@ const NO_ROOT: Position = { rootId: '', rel: '' };
  *
  * Everything it shows comes from the server: which roots exist, what lies below them, which
  * folder belongs to a library already. The client decides no path (plan 2.1, principle 1): a
- * typed path that lies below no root is not refused here, it is handed on and the server answers
- * it when the form is submitted.
+ * typed path that lies below no root is handed on and the server answers it when the form is
+ * submitted. With `source` "OK" hands on a root and the path below it, so a path below none of
+ * the offered roots stays in the field and says so (N-13); the server still decides the folder.
  */
 export function PathBrowserDialog({
   isOpen,
@@ -76,17 +77,15 @@ export function PathBrowserDialog({
   const [draft, setDraft] = useState<string | null>(null);
   const [goToMissed, setGoToMissed] = useState(false);
 
-  const rootsQuery = useQuery({ ...browseRootsQuery, enabled: isOpen });
-  // With `source` the other roots are not offered at all (N-13).
-  const roots = {
-    ...rootsQuery,
-    data: source ? rootsQuery.data?.filter((root) => root.source === source) : rootsQuery.data,
-  };
+  const roots = useQuery({ ...browseRootsQuery, enabled: isOpen });
+  // With `source` the other roots are not offered at all (N-13). Only the data is derived: the
+  // query result itself stays as it is, so its tracked properties keep working (hint 3).
+  const rootList = source ? roots.data?.filter((root) => root.source === source) : roots.data;
   // Where the dialog stands before anything was clicked: the folder the field names, or the one
   // configured root when there is only one. Emby opens in a folder, not on a list of mount
   // points, and with a single root that list holds exactly one row to click through.
   const here =
-    position ?? startPosition(roots.data, currentPath) ?? soleRoot(roots.data) ?? NO_ROOT;
+    position ?? startPosition(rootList, currentPath) ?? soleRoot(rootList) ?? NO_ROOT;
   const atRoots = here.rootId === '';
   const dir = useInfiniteQuery(directoryQuery(here.rootId, here.rel, isOpen && !atRoots));
   const listing = lastPage(dir.data?.pages);
@@ -117,7 +116,7 @@ export function PathBrowserDialog({
     // Before the roots have arrived nothing can be matched against them, and saying "below no
     // browsable folder" then would be a verdict about a list the dialog has not seen yet.
     if (roots.isPending) return;
-    const target = startPosition(roots.data, field.trim());
+    const target = startPosition(rootList, field.trim());
     if (!target) {
       setGoToMissed(true);
       return;
@@ -126,7 +125,7 @@ export function PathBrowserDialog({
   };
   const enter = (id: string) => {
     if (atRoots) {
-      const root = roots.data?.find((r) => r.id === id);
+      const root = rootList?.find((r) => r.id === id);
       if (root?.browsable) goTo({ rootId: root.id, rel: '' }, root.path);
       return;
     }
@@ -165,7 +164,7 @@ export function PathBrowserDialog({
     }
   };
 
-  const items = atRoots ? rootItems(t, roots.data) : entryItems(t, listing?.entries);
+  const items = atRoots ? rootItems(t, rootList) : entryItems(t, listing?.entries);
   const pending = atRoots ? roots.isPending : dir.isPending;
   // A later page that failed keeps the rows read so far; its own notice offers to read it again.
   const error = atRoots ? roots.error : dir.isFetchNextPageError ? null : dir.error;
@@ -292,13 +291,16 @@ export function PathBrowserDialog({
             onPress={() => {
               const path = field.trim();
               if (source) {
-                // Only a path below one of the offered roots, as the root and the path below it.
-                const place = startPosition(roots.data, path);
+                // Only a path below one of the offered roots, as the root and the path below it
+                // (without a slash at its end). Before the roots have arrived nothing can be
+                // matched, as for "Gehe zu" (hint 1).
+                if (roots.isPending) return;
+                const place = startPosition(rootList, path);
                 if (!place) {
                   setGoToMissed(true);
                   return;
                 }
-                onApply(path, { ...place, path });
+                onApply(path, { ...place, rel: place.rel.replace(/\/+$/, ''), path });
               } else onApply(path);
               close();
             }}

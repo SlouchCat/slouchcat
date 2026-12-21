@@ -7,7 +7,7 @@ import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
 import { clockTime } from '@/features/livetv/programme';
 import { RECORDING_STATE_TONE } from '@/features/livetv/recordingState';
-import { dayAndTime, formatRecordingBytes } from '@/features/livetv/recordingText';
+import { dayAndTime, formatRecordingBytes, GIB } from '@/features/livetv/recordingText';
 import { PathBrowserButton } from '@/features/shared/PathBrowserButton';
 import type { PathPlace } from '@/features/shared/PathBrowserDialog';
 import { intlLocale } from '@/i18n';
@@ -54,8 +54,6 @@ import {
 
 /** The range of a quota in the contract, in whole GB (default and per account alike). */
 const QUOTA_MAX = 100_000;
-/** GB of the quotas are GiB (contract: the quota counts as `usedBytes` does). */
-const GIB = 2 ** 30;
 
 /** A quota as typed: a whole number from 1 to QUOTA_MAX, or undefined. */
 const parseQuota = (value: string) => {
@@ -182,20 +180,21 @@ function RecordingsForm({
   const accounts = useQuery(liveRecordingAccountsQuery);
   const activity = useQuery({ ...liveRecordingActivityQuery, enabled: !unset });
 
-  // The folder: chosen in the dialog, stored at once (as the Ergänzung shows it).
-  const [folderError, setFolderError] = useState<unknown>(null);
+  // The folder: chosen in the dialog, stored at once (as the Ergänzung shows it). A refusal is
+  // said at once at the folder, as the success is said (W-1 of the final review, WCAG 4.1.3).
+  const [refusal, sayRefusal] = useStatusMessage();
   const choose = useMutation({
     mutationFn: (place: PathPlace) =>
       updateLiveRecordingSettings({ folder: { rootId: place.rootId, rel: place.rel } }),
     onSuccess: async (next) => {
       queryClient.setQueryData(liveRecordingSettingsQuery.queryKey, next);
-      setFolderError(null);
+      sayRefusal(null);
       say(t('admin.tv.recordings.folderSet'));
       // The viewer's storage as well: «Aufnahmen» in the navigation and the areas appear without
       // a reload (14.2).
       await refreshRecordings(queryClient);
     },
-    onError: (error) => setFolderError(error),
+    onError: (error) => sayRefusal(folderProblem(t, error), 'danger'),
   });
 
   // The default quota and the rows, as typed.
@@ -367,16 +366,15 @@ function RecordingsForm({
               source="configured"
               label={t(unset ? 'admin.tv.recordings.choose' : 'admin.tv.recordings.chooseOther')}
               variant={unset ? 'primary' : undefined}
-              isDisabled={choose.isPending}
+              // Not locked while the folder is stored: the dialog gives the focus back here
+              // (hint 4); a second choice before the answer is not sent.
               onPathChange={(_path, place) => {
-                if (place) choose.mutate(place);
+                if (place && !choose.isPending) choose.mutate(place);
               }}
             />
           </div>
         </SettingRow>
-        {folderError !== null && (
-          <Notice tone="danger" title={folderProblem(t, folderError)} live={false} />
-        )}
+        <StatusRegion role="alert" message={refusal} />
         <FolderNotices state={settings.state} checking={checking} onCheck={onCheck} />
         {settings.checks.length > 0 && <FolderChecks checks={settings.checks} />}
         {settings.warnings.map((warning) => (

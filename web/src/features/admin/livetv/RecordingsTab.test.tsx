@@ -280,6 +280,100 @@ describe('«Aufnahmen» in the TV administration', () => {
     ).toBeVisible();
   });
 
+  it('announces a refused folder at once, as it announces the folder set (W-1 of the final review)', async () => {
+    mockApi(
+      routes({
+        'GET /admin/live/recordings/settings': () => json(unsetSettings),
+        'PUT /admin/live/recordings/settings': () =>
+          problem(409, 'recording_folder_invalid', { recordingChecks: ['not_library'] } as never),
+      }),
+    );
+    open();
+    const panel = await storage();
+    const user = userEvent.setup();
+    await user.click(within(panel).getByRole('button', { name: 'Ordner wählen' }));
+    const picker = await screen.findByRole('dialog', { name: 'Ordner auswählen' });
+    await within(picker).findByRole('option', { name: /Aufnahmen/ });
+    await user.click(within(picker).getByRole('button', { name: 'OK' }));
+    const refusal = await screen.findByText(/^Dieser Ordner eignet sich nicht als Aufnahmeordner\./);
+    expect(refusal.closest('[role="alert"]')).not.toBeNull();
+  });
+
+  it('keeps «Ordner wählen» usable and in focus while the folder is stored (hint 4)', async () => {
+    let answer: (() => void) | undefined;
+    mockApi(
+      routes({
+        'GET /admin/live/recordings/settings': () => json(unsetSettings),
+        'PUT /admin/live/recordings/settings': () =>
+          new Promise<Response>((resolve) => {
+            answer = () => resolve(json(settingsOf()));
+          }),
+      }),
+    );
+    open();
+    const panel = await storage();
+    const user = userEvent.setup();
+    const button = within(panel).getByRole('button', { name: 'Ordner wählen' });
+    await user.click(button);
+    const picker = await screen.findByRole('dialog', { name: 'Ordner auswählen' });
+    await within(picker).findByRole('option', { name: /Aufnahmen/ });
+    await user.click(within(picker).getByRole('button', { name: 'OK' }));
+    await waitFor(() => expect(answer).toBeDefined());
+    await waitFor(() => expect(button).toHaveFocus());
+    expect(button).toBeEnabled();
+    answer?.();
+    expect(await screen.findByText('Aufnahmeordner festgelegt.')).toBeInTheDocument();
+  });
+
+  it('sends the path below the root without a slash at its end (hint 3)', async () => {
+    const { calls } = mockApi(
+      routes({
+        'GET /admin/live/recordings/settings': () => json(unsetSettings),
+        'PUT /admin/live/recordings/settings': () => json(settingsOf()),
+      }),
+    );
+    open();
+    const panel = await storage();
+    const user = userEvent.setup();
+    await user.click(within(panel).getByRole('button', { name: 'Ordner wählen' }));
+    const picker = await screen.findByRole('dialog', { name: 'Ordner auswählen' });
+    await within(picker).findByRole('option', { name: /Aufnahmen/ });
+    const field = within(picker).getByLabelText('Ordner');
+    await user.clear(field);
+    await user.type(field, '/srv/medien/Aufnahmen/');
+    await user.click(within(picker).getByRole('button', { name: 'OK' }));
+    expect(await screen.findByText('Aufnahmeordner festgelegt.')).toBeInTheDocument();
+    expect(calls.find((call) => call.method === 'PUT')?.body).toEqual({
+      folder: { rootId: 'r1', rel: 'Aufnahmen' },
+    });
+  });
+
+  it('lets «OK» wait for the roots instead of calling the path foreign (hint 1)', async () => {
+    let answerRoots: (() => void) | undefined;
+    const { calls } = mockApi(
+      routes({
+        'GET /admin/fs/roots': () =>
+          new Promise<Response>((resolve) => {
+            answerRoots = () => resolve(json(roots));
+          }),
+      }),
+    );
+    open();
+    const panel = await storage();
+    const user = userEvent.setup();
+    await user.click(within(panel).getByRole('button', { name: 'Anderen Ordner wählen' }));
+    const picker = await screen.findByRole('dialog', { name: 'Ordner auswählen' });
+    await waitFor(() => expect(answerRoots).toBeDefined());
+    // The field names the folder set; the roots have not come yet.
+    expect(within(picker).getByLabelText('Ordner')).toHaveValue('/srv/medien/Aufnahmen');
+    await user.click(within(picker).getByRole('button', { name: 'OK' }));
+    expect(within(picker).queryByText(/liegt unter keinem freigegebenen Ordner/)).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Ordner auswählen' })).toBeVisible();
+    expect(calls.some((call) => call.method === 'PUT')).toBe(false);
+    answerRoots?.();
+    await within(picker).findByRole('option');
+  });
+
   it('shows the state, the six checks, a warning and the physical storage of a folder in order', async () => {
     mockApi(
       routes({
