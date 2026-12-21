@@ -13,7 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -182,7 +182,7 @@ internal fun liveTvRecordings(
     val actions = viewModel(key = "$ACTIONS-$epoch") { RecordingActionsViewModel(session, repository) }
     val state by area.state.collectAsStateWithLifecycle()
     val busy by actions.busy.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var sheet by remember { mutableStateOf<RecordingSheet?>(null) }
     var target by remember { mutableStateOf<RecordTarget?>(null) }
     var stopping by remember { mutableStateOf<Pair<LiveRecordingMark, String>?>(null) }
@@ -202,7 +202,7 @@ internal fun liveTvRecordings(
                 }
                 is RecordingActionMessage.SeriesRecorded ->
                     if (message.withRunning) notices.show(R.string.liveTv_recordings_done_series) else notices.show(R.string.liveTv_recordings_done_rule, title)
-                is RecordingActionMessage.SeriesWithoutRunning -> notices.show(R.string.liveTv_recordings_done_seriesHalf, context.getString(recordingErrorRes(message.code)))
+                is RecordingActionMessage.SeriesWithoutRunning -> notices.show(R.string.liveTv_recordings_done_seriesHalf, resources.getString(recordingErrorRes(message.code)))
                 RecordingActionMessage.Stopped -> notices.show(stopWords ?: R.string.liveTv_recordings_done_stopped)
                 RecordingActionMessage.RuleDeleted -> notices.show(R.string.liveTv_recordings_done_ruleDeleted)
                 RecordingActionMessage.Deleted -> notices.show(R.string.liveTv_recordings_done_deleted)

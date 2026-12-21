@@ -4,7 +4,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
-import androidx.navigation.NavGraph
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.toRoute
@@ -123,15 +122,11 @@ class Navigator(
         val top = nav.currentBackStackEntry
         if (top != null && !top.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         if (shows(top, route)) return
-        val stack = nav.currentBackStack.value.filterNot { it.destination is NavGraph }.asReversed()
-        var drop = stack.takeWhile { it.isIn(pages) }.size
-        val below = stack.getOrNull(drop)
-        if (drop > 0 && below != null && below.destination.hasRoute(route::class)) {
-            repeat(drop) { nav.popBackStack() }
-            return
-        }
-        if (below != null && below.isIn(area)) drop++
-        repeat(drop) { nav.popBackStack() }
+        var dropped = false
+        while (nav.currentBackStackEntry?.isIn(pages) == true && nav.popBackStack()) dropped = true
+        val below = nav.currentBackStackEntry
+        if (dropped && below != null && below.destination.hasRoute(route::class)) return
+        if (below != null && below.isIn(area)) nav.popBackStack()
         nav.navigate(route)
     }
 
