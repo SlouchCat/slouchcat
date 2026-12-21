@@ -291,9 +291,13 @@ fun TvSideMenu(
 ) {
     val c = SlouchcatTheme.colors
     val safe = with(LocalDensity.current) { TvDimens.safeY.toPx() }
-    val keepSafe = remember(safe) { SafeBringIntoView(safe) }
+    // The rule of the platform (on a TV the pivot), read where the menu is called: the overlay
+    // layer draws the panel elsewhere (N-3 of the closing review of 7c).
+    val platform = LocalBringIntoViewSpec.current
+    val keepSafe = remember(platform, safe) { SafeBringIntoView(platform, safe) }
     TrappedPanel(title, onDismiss, initialFocus) { trap ->
-        // Scrolled to the focus, the element keeps the safe room above and below it (K-3 of the design review of 7c).
+        // Scrolled to the focus as the platform does it; only where that leaves less than the safe
+        // room above or below the element, a little more (K-3 of the design review of 7c).
         CompositionLocalProvider(LocalBringIntoViewSpec provides keepSafe) {
             Column(
                 trap
@@ -313,18 +317,20 @@ fun TvSideMenu(
 }
 
 /**
- * Brings a focused element into view with [room] (px) free before and after it, as far as the
- * scroll goes; an element taller than the view minus the room shows from its start.
+ * The rule [platform] (on a TV the pivot, else the default: as little as needed), completed: where
+ * the element would end with less than [room] (px) free after it, it scrolls further, and where it
+ * would start with less than [room] free before it, back; an element taller than the view minus
+ * the room shows from its start. Everywhere else the result is the platform's own.
  */
-private class SafeBringIntoView(private val room: Float) : BringIntoViewSpec {
+private class SafeBringIntoView(private val platform: BringIntoViewSpec, private val room: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
-        val start = offset - room
-        val end = offset + size + room
-        return when {
-            start < 0f -> start
-            end > containerSize -> minOf(end - containerSize, start)
-            else -> 0f
-        }
+        var distance = platform.calculateScrollDistance(offset, size, containerSize)
+        // Where the element lands after the platform's scroll.
+        val end = offset - distance + size + room
+        if (end > containerSize) distance += minOf(end - containerSize, offset - distance - room).coerceAtLeast(0f)
+        val start = offset - distance - room
+        if (start < 0f) distance += start
+        return distance
     }
 }
 

@@ -1,9 +1,12 @@
 package com.slouchcat.app.tv.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -251,6 +254,29 @@ class ComponentsTest {
         }
     }
 
+    /**
+     * N-3 of the closing review of 7c: the side menu keeps the rule of the platform (on a TV the
+     * pivot); where it leaves the safe room below the focus, the result is the rule's own.
+     */
+    @Test
+    fun aSideMenuKeepsTheRuleOfThePlatform() {
+        remote.show {
+            CompositionLocalProvider(LocalBringIntoViewSpec provides PivotRule) {
+                val first = remember { FocusRequester() }
+                TvSideMenu("Lang", onDismiss = {}, initialFocus = first) {
+                    repeat(LONG_MENU) { n ->
+                        TvMenuItem("Eintrag $n", onClick = {}, subtitle = "Zeile", modifier = Modifier.focusRequester(first).takeIf { n == 0 } ?: Modifier)
+                    }
+                }
+            }
+        }
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        remote.down(PIVOTED)
+        remote.assertFocused("Eintrag $PIVOTED")
+        val focused = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().single().boundsInRoot
+        assertEquals("«Eintrag $PIVOTED» $focused in $screen", screen.top + screen.height * PIVOT, focused.top, 1f)
+    }
+
     @Test
     fun aSideMenuThatFitsDoesNotMove() {
         remote.show {
@@ -369,6 +395,17 @@ class ComponentsTest {
     private companion object {
         const val LONG_MENU = 12
         const val SHORT_MENU = 3
+
+        /** The entry of the long menu that the pivot rule scrolls to its place (not the end, where the scroll stops). */
+        const val PIVOTED = 5
+
+        /** Where a TV puts the focused element: this part of the height from the top. */
+        const val PIVOT = 0.3f
+
+        /** A pivot rule as a TV's: the start of the focused element at [PIVOT] of the container. */
+        val PivotRule = object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset - PIVOT * containerSize
+        }
         val LONG_BUTTON = 348.dp
         const val FOCUS_MS = 200L
         const val MIN_QR_MODULES = 21
