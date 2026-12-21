@@ -2587,6 +2587,32 @@ admin-folder-browser.spec.ts admin-tv-recordings.spec.ts admin-stats-recordings.
 Rand 449 statt höchstens 349), Tabelle des Zeitverlaufs bei 1440 px (22 px Überlauf). Ansicht bei 390, 768 und
 1440 px über einen Wegwerf-Spec (angemeldet; Bilder nur lokal im Scratchpad).
 
+Nachtrag nach der Nachprüfung (`pruefung-6b-schluss-code.md`, `pruefung-6b-schluss-qa.md`), auf `7ca6b1594`:
+
+- `84a3dfbce`: `rowKeys` an der Kontingenttabelle zurückgenommen. Damit war nur das Feld der ersten Zeile per
+  Tastatur erreichbar: ↑/↓ bleiben im Textfeld, die übrigen Zeilen fielen aus der Tab-Folge (H-3). Jedes Feld ist
+  wieder ein eigener Tab-Halt (e2e «reach the quota of every account by Tab and save the third @keyboard», vorher
+  rot). Die Tabelle hat keine eigene Mindestbreite mehr (`.quotaTable`), die Spalten geben nach, am Handy brechen
+  die Kopfzeilen an einer weichen Trennstelle. Sie passt bei 390, 768 (mit Seitenleiste) und 1440 px ohne Rollen
+  in ihren Rahmen, Felder und Balken ganz sichtbar (W-1, N-1; vorher 390 px +93, 768 px Felder ausserhalb).
+  `ChannelsTab`, `GuideTab`, `ChannelPane` und `GroupPane` haben `rowKeys`, aber keine Textfelder in den Zeilen
+  (ihre Suchfelder stehen ausserhalb der Tabellen): dort tritt der Fehler nicht auf.
+- `41597b1f6`: Spanne mit `formatRange` («21. Dezember 2025 – 21. Dezember 2026»), Testvorlage mit einem Tag je
+  Kalendertag wie der Vertrag (N-2). `7d14806f3`: Neulesen der Serie ohne `cancelRefetch: false` (N-4).
+  `0325af8fd`: `ProgressBar` mit optionalem `valueText`, ein voller Balken über dem Kontingent sagt «122 % ·
+  überschritten» (N-5). `129bb9c44`: Wechsel zu TB nach dem Runden (N-6). `42154de13`: Lint im e2e-Test.
+- H-12 (200 % Schrift bei 768 px) bleibt: Gemessen im Browser kommt der Überlauf nicht von der Reiterleiste (sie
+  rollt in ihrem eigenen Rahmen), sondern von Wörtern, die in der 224 px schmalen Spalte nicht umbrechen:
+  Werte der `StatusStrip` («0 Wiedergaben»), Titel von `BandPanel` («Meistgesehen»), Knöpfe. Die Übersicht hatte
+  diese Inhalte schon vor B9; die Fernsehverwaltung läuft bei 200 % ebenso über (859 statt 768 px). Bestand, für
+  Marco notiert. N-3, N-7 und `scrollable-region-focusable` an den Tabellen der Lage bleiben.
+
+Belege: `task web:check:fast BASE=7ca6b1594` Ausgang 0; `vitest run src/features/player src/features/admin
+src/features/livetv src/ui/ProgressBar.test.tsx` `118 passed`, `1659 passed`;
+`vitest run src/features/player` `329 passed`; `task e2e:quick E2E_PORT=8497 -- admin-tv-recordings.spec.ts
+admin-stats-recordings.spec.ts` `7 passed`, `tv-recording-detail.spec.ts` `2 passed`. Keine Story geändert, darum
+kein Storybook-Lauf.
+
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
 Was beide Apps vor den Seiten brauchen, ohne sichtbare Änderung. Commits `d8213286e` (Naht im Player),
