@@ -2867,6 +2867,19 @@ Führertests der TV-App 49 von 49, Lint beider Apps 0 Fehler. `task android:chec
 einem von 456 Tests der TV-App (Name nicht festgehalten), Wiederholung ohne Änderung an App-Code grün. Offen: Quer
 verdeckt eine Meldung für einige Sekunden einen Teil der zwei Schaltflächen. Nicht geprüft: Gerät oder Emulator.
 
+**Schlussrunde zu Teil C** (21. Dezember 2026, nach der Nachprüfung; Commits `c6aa6582e` Kern, `a0cb3a5cd` Handy):
+
+- **Kern:** Wartet ein Schritt auf eine Sendung, die noch lädt, ist der Rückweg frei (K-1). `LiveGuideView` hat die Regel
+  für einen anderen Sender (`toRow`, `move` für Hoch, Runter und Seite, `number` für Ziffern; die Zeit bleibt, K-2) und
+  `canStep`.
+- **Handy:** Was nicht geladen hat, nennt seine Zeit statt «Wird geladen …», auch für TalkBack. Die Schritte zur Sendung
+  davor und danach sind nur aktiv, wo sie etwas ändern. Ein Pfeil im Auslauf der Beschreibung zeigt, dass mehr folgt.
+  Sendernamen im Raster wachsen höchstens auf das Anderthalbfache.
+
+Belege: K-1 und die vier Punkte des Handys zuerst rot, danach Handy (Fernsehen, Aufnahmen) 321 von 321, Kern
+`LiveGuide*` 52 von 52, Lint beider Apps 0 Fehler, `task android:check:fast BASE=08df48da5` im ersten Lauf Ausgang 0.
+Nicht geprüft: Gerät oder Emulator. Als Nächstes: Führer der TV-App auf demselben Kern.
+
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
 Was beide Apps vor den Seiten brauchen, ohne sichtbare Änderung. Commits `d8213286e` (Naht im Player),
