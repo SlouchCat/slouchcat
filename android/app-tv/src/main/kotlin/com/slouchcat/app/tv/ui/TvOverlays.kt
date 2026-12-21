@@ -29,8 +29,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -43,7 +45,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -52,6 +53,11 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -220,6 +226,15 @@ fun TvScreenHost(modifier: Modifier = Modifier, content: @Composable BoxScope.()
     }
 }
 
+/**
+ * `true` where a menu or dialog is opened by OK held (the menu of a card or an episode, E-M21):
+ * the panel swallows that OK until it is let go (as the menu of a channel line, W-4 of the review of 7c).
+ */
+val LocalOpenedByHeldOk = compositionLocalOf { false }
+
+/** The keys that choose like OK. */
+private val HELD_OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+
 /** The frame of a menu or dialog: the focus stays inside (BAUKASTEN «Menüs und Dialoge»), Back closes. */
 @Composable
 private fun TrappedPanel(
@@ -229,9 +244,21 @@ private fun TrappedPanel(
     panel: @Composable BoxScope.(Modifier) -> Unit,
 ) {
     val c = SlouchcatTheme.colors
+    // Opened by OK held: that OK's repeats and its release would reach the first element of the
+    // panel, which has the focus by then, and choose it. Only those are swallowed: a fresh press
+    // (no repeat) or any other key ends it and goes through (B-1 of the second review of 7c).
+    val held = LocalOpenedByHeldOk.current
+    var swallow by remember { mutableStateOf(held) }
     TvOverlay {
         BackHandler(onBack = onDismiss)
-        Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+                if (!swallow) return@onPreviewKeyEvent false
+                val heldOk = event.key in HELD_OK_KEYS && (event.type == KeyEventType.KeyUp || event.nativeKeyEvent.repeatCount > 0)
+                if (!heldOk || event.type == KeyEventType.KeyUp) swallow = false
+                heldOk
+            },
+        ) {
             Box(Modifier.fillMaxSize().background(c.scrim))
             panel(
                 Modifier

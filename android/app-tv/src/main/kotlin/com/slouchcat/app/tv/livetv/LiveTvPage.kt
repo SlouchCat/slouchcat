@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -32,7 +33,6 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -42,13 +42,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.tv.material3.Text
 import com.slouchcat.app.tv.browse.IconAction
-import com.slouchcat.app.tv.shell.LocalContentStart
 import com.slouchcat.app.tv.recordings.RecordTarget
 import com.slouchcat.app.tv.recordings.RecordingsArea
 import com.slouchcat.app.tv.recordings.TvRecordings
-import com.slouchcat.core.browse.recordings.rowMark
+import com.slouchcat.app.tv.shell.LocalContentStart
 import com.slouchcat.app.tv.ui.BadgeTone
 import com.slouchcat.app.tv.ui.FocusMemory
+import com.slouchcat.app.tv.ui.LocalOpenedByHeldOk
 import com.slouchcat.app.tv.ui.StartFocus
 import com.slouchcat.app.tv.ui.TvBadge
 import com.slouchcat.app.tv.ui.TvButton
@@ -60,6 +60,7 @@ import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.app.tv.ui.focusKey
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveRecordingMark
+import com.slouchcat.core.browse.recordings.rowMark
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveNowNext
@@ -503,24 +504,12 @@ private fun LineMenu(channel: LiveChannel, recordings: TvRecordings?, logo: (Liv
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
     val mark = rowMark(channel.now)
-    // Opened by OK held: its repeats and its release reach «Schauen», which has the focus by then,
-    // and would watch at once. They are swallowed until that OK is let go (W-4 of the review of 7c).
-    var swallow by remember { mutableStateOf(held) }
+    // Opened by OK held: its repeats and its release would reach «Schauen», which has the focus by
+    // then, and watch at once. The panel swallows them (W-4 of the review of 7c, B-1 of the second).
+    CompositionLocalProvider(LocalOpenedByHeldOk provides held) {
     TvSideMenu(channel.name, onDismiss = onClose, initialFocus = first) {
         Column(
-            Modifier.testTag(LiveTvPageKeys.MENU).onPreviewKeyEvent { event ->
-                when {
-                    !swallow -> false
-                    event.key in OK_KEYS -> {
-                        if (event.type == KeyEventType.KeyUp) swallow = false
-                        true
-                    }
-                    else -> {
-                        swallow = false
-                        false
-                    }
-                }
-            },
+            Modifier.testTag(LiveTvPageKeys.MENU),
             verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
             Text(
                 channel.now?.title?.let { stringResource(R.string.liveTv_nowTitle, it) } ?: stringResource(R.string.liveTv_noGuide),
@@ -583,10 +572,8 @@ private fun LineMenu(channel: LiveChannel, recordings: TvRecordings?, logo: (Liv
             )
         }
     }
+    }
 }
 
 /** Channel +/− on the page: this many lines. */
 private const val PAGE = 8
-
-/** The keys that choose like OK. */
-private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)

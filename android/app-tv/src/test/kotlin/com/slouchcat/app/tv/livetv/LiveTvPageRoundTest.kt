@@ -201,6 +201,33 @@ class LiveTvPageRoundTest {
         remote.assertFocused("Kanal 1")
     }
 
+    /**
+     * B-1 of the second review of 7c: the menu opened by OK held swallows only that OK's repeats
+     * and its release; when the release does not reach the menu, a fresh OK still chooses «Schauen».
+     */
+    @Test
+    fun aFreshOkInTheMenuOpenedByHoldingWatches() {
+        open(FakeRecordings())
+        remote.assertFocused("Kanal 1")
+        // Held, but the release never reaches the menu (it went elsewhere): a first press and a repeat.
+        for ((action, repeat) in listOf(KeyEvent.ACTION_DOWN to 0, KeyEvent.ACTION_DOWN to 1)) {
+            compose.onRoot().performKeyPress(androidx.compose.ui.input.key.KeyEvent(KeyEvent(0L, HOLD_MS * repeat, action, KeyEvent.KEYCODE_DPAD_CENTER, repeat)))
+        }
+        remote.settle()
+        idle(FRAME)
+        assertTrue(exists(LiveTvPageKeys.MENU))
+        assertTrue(player.opens.isEmpty())
+        // A further repeat of the held OK is still swallowed.
+        compose.onRoot().performKeyPress(androidx.compose.ui.input.key.KeyEvent(KeyEvent(0L, HOLD_MS * 2, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER, 2)))
+        remote.settle()
+        assertTrue(exists(LiveTvPageKeys.MENU))
+        // A fresh press of OK on «Schauen» watches.
+        remote.assertFocused(s(R.string.liveTv_recordings_choice_watch))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(player.opens.toString(), player.opens.isNotEmpty())
+    }
+
     /** H-1: Info opens the guide at the line, like the key Guide. */
     @Test
     fun infoOpensTheGuideAtTheLine() {

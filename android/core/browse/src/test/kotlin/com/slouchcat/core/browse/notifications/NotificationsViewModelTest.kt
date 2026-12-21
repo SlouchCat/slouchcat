@@ -314,6 +314,26 @@ class NotificationsRecordingLookupTest {
         assertEquals(listOf("recording rec-1"), recordings.calls)
     }
 
+    /** A-3 of the second review of 7c: a reading that failed is asked again with the next reading of the list, an answered one not. */
+    @Test
+    fun aFailedReadingIsAskedAgainOnRefreshAnAnsweredOneNot() = runTest(dispatcher) {
+        val recordings = FakeRecordings().apply {
+            singles["rec-1"] = liveRecording(1)
+            singles["rec-2"] = liveRecording(2)
+            nextFailures["recording"] = ApiResult.Offline
+        }
+        val vm = inboxWithRecordings(FakeNotifications(entries = mutableListOf(recordingEntry(1, "rec-1"), recordingEntry(2, "rec-2"))), recordings)
+        assertEquals(1, vm.state.value.recordings.size)
+        val failed = listOf("rec-1", "rec-2").single { vm.state.value.recordings[it] == null }
+        vm.refresh()
+        settle()
+        assertEquals(RecordingLookup.Found(liveRecording(failed.removePrefix("rec-").toInt())), vm.state.value.recordings[failed])
+        assertEquals(3, recordings.calls.count { it.startsWith("recording ") })
+        vm.refresh()
+        settle()
+        assertEquals(3, recordings.calls.count { it.startsWith("recording ") })
+    }
+
     @Test
     fun withoutTheRepositoryNothingIsRead() = runTest(dispatcher) {
         val vm = inboxWithRecordings(FakeNotifications(entries = mutableListOf(recordingEntry(1, "rec-1"))), recordings = null)

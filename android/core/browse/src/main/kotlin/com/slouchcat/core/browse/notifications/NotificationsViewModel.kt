@@ -131,7 +131,11 @@ class NotificationsViewModel(
             val found = when (val result = repository.recording(server, id)) {
                 is ApiResult.Ok -> RecordingLookup.Found(result.value)
                 ApiResult.NotFound -> RecordingLookup.Gone
-                else -> return@launch
+                // No answer, 5xx: asked again with the next reading of the list (A-3 of the second review of 7c).
+                else -> {
+                    asked.remove(id)
+                    return@launch
+                }
             }
             local.update { it.copy(recordings = it.recordings + (id to found)) }
         }
