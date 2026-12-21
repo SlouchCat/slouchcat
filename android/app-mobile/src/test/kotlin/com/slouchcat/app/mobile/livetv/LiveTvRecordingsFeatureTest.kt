@@ -1,0 +1,179 @@
+package com.slouchcat.app.mobile.livetv
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.slouchcat.app.mobile.AppGraph
+import com.slouchcat.app.mobile.browse.LiveTvRoute
+import com.slouchcat.app.mobile.item.DetailStartFeature
+import com.slouchcat.app.mobile.navigation.SlouchcatNavHost
+import com.slouchcat.app.mobile.recordings.RecordSheetKeys
+import com.slouchcat.app.mobile.recordings.RecordingSheetKeys
+import com.slouchcat.app.mobile.recordings.RecordingsAreaKeys
+import com.slouchcat.app.mobile.shell.AppLink
+import com.slouchcat.app.mobile.testing.FakeAuth
+import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveChannelList
+import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
+import com.slouchcat.core.api.generated.models.LiveRecordingMark
+import com.slouchcat.core.browse.testing.EMAIL
+import com.slouchcat.core.browse.testing.FakeAccounts
+import com.slouchcat.core.browse.testing.FakeLibraries
+import com.slouchcat.core.browse.testing.FakeRecordings
+import com.slouchcat.core.browse.testing.FakeServers
+import com.slouchcat.core.browse.testing.FakeTokens
+import com.slouchcat.core.browse.testing.HTTPS_SERVER
+import com.slouchcat.core.browse.testing.PRIMARY
+import com.slouchcat.core.browse.testing.sessionInfo
+import com.slouchcat.core.player.testing.FakeLiveTvPlayer
+import com.slouchcat.core.session.AuthRepository
+import com.slouchcat.core.session.StoredCredentials
+import okhttp3.HttpUrl
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.OffsetDateTime
+import kotlin.coroutines.EmptyCoroutineContext
+
+/**
+ * The recordings of «Fernsehen» through the real NavHost (concept 32, 14.2, 14.5, E-M4, E-M9,
+ * L-2): with a folder the short line and the button «Aufnehmen»; the sheet orders an instant
+ * recording, the list reads its marks again; a running recording the profile may change ends after
+ * the question; without a folder nothing of it. Also the gap of the review of part 1: Back on a
+ * phone quer closes the picture first, the next Back leaves.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class LiveTvRecordingsFeatureTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val player = FakeLiveTvPlayer()
+    private val recordings = FakeRecordings()
+    private var lists = 0
+
+    private val now = OffsetDateTime.now()
+
+    /** Channel 3 records now for this profile; channel 7 shows a programme without a mark. */
+    private val channels = listOf(
+        CHANNELS[0].copy(now = LiveProgrammeBrief("Tagesschau", now.minusMinutes(10), now.plusMinutes(20), recording = LiveRecordingMark("rec-1", LiveRecordingMark.State.LiveRecordingMarkStateRecording, canEdit = true))),
+        CHANNELS[1],
+        CHANNELS[2].copy(now = LiveProgrammeBrief("Nachrichten", now.minusMinutes(5), now.plusMinutes(25))),
+    )
+
+    private fun graph(): AppGraph {
+        val auth = object : AuthRepository by FakeAuth() {
+            override suspend fun session(server: HttpUrl) = ApiResult.Ok(sessionInfo().copy(liveTv = true))
+        }
+        return AppGraph(
+            context,
+            features = listOf(
+                DetailStartFeature,
+                LiveTvFeature(
+                    player = { _, _ -> player },
+                    channels = {
+                        LiveChannels {
+                            lists++
+                            ApiResult.Ok(LiveChannelList(channels = channels, groups = groupsOf(channels)))
+                        }
+                    },
+                    codecs = { _, _ -> "h264,aac" },
+                    last = { LastLiveChannel.None },
+                    background = EmptyCoroutineContext,
+                    recordings = { recordings },
+                ),
+            ),
+            serverStore = FakeServers(HTTPS_SERVER),
+            tokenStore = FakeTokens(StoredCredentials("token", "device-1")),
+            accountStore = FakeAccounts(EMAIL, PRIMARY),
+            librariesRepository = FakeLibraries(),
+            authRepository = auth,
+        )
+    }
+
+    private fun waitFor(matcher: SemanticsMatcher) {
+        compose.waitForIdle()
+        compose.onAllNodes(matcher).fetchSemanticsNodes().also { assertTrue("not shown: $matcher", it.isNotEmpty()) }
+    }
+
+    private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun back() = compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
+    private fun open() {
+        val graph = graph()
+        compose.setContent { SlouchcatNavHost(graph) }
+        waitFor(hasText("start page"))
+        graph.links.request(AppLink("start", listOf(LiveTvRoute)))
+        waitFor(hasTestTag(LiveTvListKeys.row(3)))
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun theButtonOrdersAnInstantRecordingAndTheListReadsItsMarksAgain() {
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        val before = lists
+        compose.onNodeWithTag(LiveTvListKeys.record(7)).performClick()
+        waitFor(hasTestTag(RecordSheetKeys.SUBMIT))
+        compose.onNodeWithTag(RecordSheetKeys.SUBMIT).performClick()
+        compose.waitForIdle()
+        assertTrue(recordings.calls.toString(), recordings.calls.contains("create 7 instant=true"))
+        assertTrue("the marks are read again", lists > before)
+        assertFalse("the sheet closed", exists(RecordSheetKeys.SUBMIT))
+        // Nothing plays: ordering does not start the channel.
+        assertTrue(player.opens.isEmpty())
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aRunningRecordingEndsAfterTheQuestion() {
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        compose.onNodeWithTag(LiveTvListKeys.record(3)).performClick()
+        waitFor(hasTestTag(RecordingSheetKeys.CONFIRM))
+        assertFalse(recordings.calls.any { it.startsWith("stop") })
+        compose.onNodeWithTag(RecordingSheetKeys.CONFIRM).performClick()
+        compose.waitForIdle()
+        assertTrue(recordings.calls.toString(), recordings.calls.contains("stop rec-1"))
+    }
+
+    /** E-M9 and L-2: without a recording folder (404) the page stays as before. */
+    @Test @Config(qualifiers = PHONE)
+    fun withoutAFolderNothingOfTheRecordingsShows() {
+        recordings.storageAnswer = ApiResult.NotFound
+        open()
+        compose.waitForIdle()
+        assertTrue(recordings.calls.contains("storage"))
+        assertFalse(exists(RecordingsAreaKeys.SUMMARY))
+        assertFalse(exists(LiveTvListKeys.record(7)))
+        assertFalse(exists(RecordingsAreaKeys.AREA))
+    }
+
+    /** Review of part 1, gap: on a phone quer Back closes the picture first, the next one leaves. */
+    @Test @Config(qualifiers = "w915dp-h412dp-land")
+    fun backOnAPhoneQuerClosesThePictureFirst() {
+        open()
+        compose.onNodeWithTag(LiveTvListKeys.row(3)).performClick()
+        waitFor(hasTestTag(LiveTvKeys.PICTURE))
+        back()
+        waitFor(hasTestTag(LiveTvListKeys.row(3)))
+        compose.waitForIdle()
+        assertFalse(exists(LiveTvKeys.PICTURE))
+        assertEquals(1, player.stops)
+        back()
+        waitFor(hasText("start page"))
+        compose.waitForIdle()
+        assertTrue(player.released)
+    }
+}

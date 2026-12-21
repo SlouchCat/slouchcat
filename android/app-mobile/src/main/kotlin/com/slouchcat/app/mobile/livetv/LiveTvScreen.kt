@@ -106,9 +106,9 @@ import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.TopBar
 import com.slouchcat.core.design.isWideLayout
-import com.slouchcat.app.mobile.shell.TabBar
-import com.slouchcat.app.mobile.shell.TabBarItem
-import com.slouchcat.app.mobile.shell.TabColumn
+import com.slouchcat.app.mobile.recordings.RecordingsSummary
+import com.slouchcat.app.mobile.recordings.recordingsArea
+import com.slouchcat.core.browse.recordings.RecordingsTab
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LiveNowNext
@@ -167,6 +167,7 @@ object LiveTvKeys {
     const val BAR = "livetv-bar"
     const val BAR_TV = "livetv-bar-tv"
     const val BAR_GUIDE = "livetv-bar-guide"
+    const val BAR_RECORDINGS = "livetv-bar-recordings"
 }
 
 /**
@@ -201,14 +202,16 @@ fun LiveTvScreen(
     guide: LiveTvGuideUi,
     guideEvents: LiveTvGuideEvents,
     screenReader: Boolean = touchExploration(),
+    recordings: LiveTvRecordings? = null,
 ) {
     val c = SlouchcatTheme.colors
     if (ui.list !is ChannelList.Ready) {
         StatePage(ui.list, events)
         return
     }
+    val shownRecordings = recordings?.takeIf { it.available }
     if (!ui.watching) {
-        ListPage(ui, events, clock, logo)
+        ListPage(ui, events, clock, logo, shownRecordings)
         if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, guideEvents)
         return
     }
@@ -231,11 +234,11 @@ fun LiveTvScreen(
             if (listOpen) ListPanel(ui, events, clock, logo, onClose = { listOpen = false }, Modifier.width(minOf(PANEL_WIDTH, maxWidth * 0.6f)))
         } else {
             // E-M14: the picture over the list, the bar of «Fernsehen» stays.
-            LiveTvBarFrame(events) {
+            LiveTvBarFrame(LiveTvTarget.Channels, shownRecordings?.onAll != null, onSelect = { target -> barSelect(target, events, shownRecordings) }) {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                     // At least 16:9; a message at a large font makes it taller instead of cutting it.
                     Picture(ui, events, surface, clock, logo, full = false, listOpen = false, screenReader, onList = {}, onAudio = { audioOpen = true }, Modifier.fillMaxWidth().heightIn(min = width / PICTURE_RATIO), minHeight = width / PICTURE_RATIO)
-                    LiveTvChannelList(ui, events, clock, logo, Modifier.weight(1f))
+                    RecordingList(ui, events, clock, logo, shownRecordings, Modifier.weight(1f))
                 }
             }
         }
@@ -289,47 +292,50 @@ private fun audioNames(tracks: List<LiveAudioTrack>): List<String> {
 
 /**
  * «Fernsehen» without a picture (concept 32, E-M2): the title with «Programmführer», the channel
- * list with the channel watched last marked, nothing plays until a line is tapped. The bar of
- * «Fernsehen» in the place of the app's bar (E-M12: a side column from 700 dp). Back leaves.
+ * list with the channel watched last marked, nothing plays until a line is tapped; with recordings
+ * the short line above the list and the area below it (E-M13). The bar of «Fernsehen» in the place
+ * of the app's bar (E-M12: a side column from 700 dp). Back leaves.
  */
 @Composable
-private fun ListPage(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?) {
+private fun ListPage(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, recordings: LiveTvRecordings?) {
     val c = SlouchcatTheme.colors
-    LiveTvBarFrame(events, Modifier.background(c.bg)) {
+    LiveTvBarFrame(LiveTvTarget.Channels, recordings?.onAll != null, onSelect = { target -> barSelect(target, events, recordings) }, Modifier.background(c.bg)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
             TopBar(stringResource(R.string.liveTv_title), navigation = BarNavigation.Back, navigationLabel = stringResource(R.string.common_back), onNavigation = events::onBack) {
                 SlouchcatIconButton(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), events::onGuide)
             }
-            LiveTvChannelList(ui, events, clock, logo, Modifier.weight(1f))
+            RecordingList(ui, events, clock, logo, recordings, Modifier.weight(1f))
         }
     }
     // The list is on the screen: now and next follow the programme boundaries (11.1).
     LaunchedEffect(Unit) { events.onListShown(true) }
 }
 
-/**
- * The bar of «Fernsehen» (concept 32, 14.8, E-M12) around [content]: at the bottom on the phone, a
- * side column from 700 dp. «Fernsehen» is the page itself; «Programm» opens the programme guide.
- * The targets do not stack: Back from each leaves «Fernsehen».
- */
+/** The channel list, with recordings the short line, the button «Aufnehmen» of each line and the area below. */
 @Composable
-private fun LiveTvBarFrame(events: LiveTvEvents, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    val items = listOf(
-        TabBarItem(LiveTvKeys.BAR_TV, stringResource(R.string.liveTv_title), SlouchcatIcon.Tv, selected = true),
-        TabBarItem(LiveTvKeys.BAR_GUIDE, stringResource(R.string.liveTv_programme), SlouchcatIcon.Grid, selected = false),
+private fun RecordingList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, recordings: LiveTvRecordings?, modifier: Modifier) {
+    if (recordings == null) {
+        LiveTvChannelList(ui, events, clock, logo, modifier)
+        return
+    }
+    LiveTvChannelList(
+        ui,
+        events,
+        clock,
+        logo,
+        modifier,
+        summary = { toArea -> RecordingsSummary(recordings.state, onShow = toArea) },
+        area = { recordingsArea(recordings.state, recordings.images, recordings.events, recordings.onAll, recordings.onSheet, recordings.onRetry) },
+        rowAction = { channel -> RecordButton(channel, canOpen = recordings.onAll != null, recordings.onRecord) },
     )
-    val label = stringResource(R.string.liveTv_areas)
-    val select = { key: String -> if (key == LiveTvKeys.BAR_GUIDE) events.onGuide() }
-    if (isWideLayout()) {
-        Row(modifier.fillMaxSize()) {
-            TabColumn(items, Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Start)).semantics { contentDescription = label }.testTag(LiveTvKeys.BAR), onSelect = select)
-            Box(Modifier.weight(1f).fillMaxHeight()) { content() }
-        }
-    } else {
-        Column(modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
-            TabBar(items, Modifier.semantics { contentDescription = label }.testTag(LiveTvKeys.BAR), onSelect = select)
-        }
+}
+
+/** A target of the bar of «Fernsehen»: «Programm» opens the guide, «Aufnahmen» the page of the recordings. */
+private fun barSelect(target: LiveTvTarget, events: LiveTvEvents, recordings: LiveTvRecordings?) {
+    when (target) {
+        LiveTvTarget.Channels -> Unit
+        LiveTvTarget.Programme -> events.onGuide()
+        LiveTvTarget.Recordings -> recordings?.onAll?.invoke(RecordingsTab.Library) ?: Unit
     }
 }
 

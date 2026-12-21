@@ -1,0 +1,230 @@
+package com.slouchcat.app.mobile.livetv
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.slouchcat.app.mobile.common.ShellNotices
+import com.slouchcat.app.mobile.recordings.Question
+import com.slouchcat.app.mobile.recordings.RecordChoice
+import com.slouchcat.app.mobile.recordings.RecordSheet
+import com.slouchcat.app.mobile.recordings.RecordTarget
+import com.slouchcat.app.mobile.recordings.RecordingSheetHost
+import com.slouchcat.core.api.generated.models.LiveRecording
+import com.slouchcat.core.api.generated.models.LiveRecordingKind
+import com.slouchcat.core.api.generated.models.LiveRecordingLevel
+import com.slouchcat.core.api.generated.models.LiveRecordingRule
+import com.slouchcat.core.api.generated.models.LiveRecordingState
+import com.slouchcat.core.browse.recordings.RecordingActionMessage
+import com.slouchcat.core.browse.recordings.RecordingActionsViewModel
+import com.slouchcat.core.browse.recordings.RecordingsMessage
+import com.slouchcat.core.browse.recordings.RecordingsViewModel
+import com.slouchcat.core.browse.recordings.recordingErrorRes
+import com.slouchcat.core.media.Loadable
+import com.slouchcat.core.media.data.RecordingsRepository
+import com.slouchcat.core.session.SessionManager
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import com.slouchcat.app.mobile.recordings.RecordingEvents
+import com.slouchcat.app.mobile.recordings.RecordingSheet
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveRecordingMark
+import com.slouchcat.core.browse.recordings.RecordingsTab
+import com.slouchcat.core.browse.recordings.RecordingsUiState
+import com.slouchcat.core.design.SlouchcatIcon
+import com.slouchcat.core.design.SlouchcatIconButton
+import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.media.ServerImages
+import com.slouchcat.core.strings.R
+
+/**
+ * What «Fernsehen» shows of the recordings (concept 32, 14.8): the area of the account ([state],
+ * the server's; only while [RecordingsUiState.available], L-2), the links to the page «Aufnahmen»
+ * ([onAll], `null` while the app has no such page), the sheets of the page ([onSheet]) and the button «Aufnehmen» of a channel line
+ * ([onRecord]: the feature asks the right sheet: record, end, or open).
+ */
+@Stable
+class LiveTvRecordings(
+    val state: RecordingsUiState,
+    val images: ServerImages?,
+    val events: RecordingEvents,
+    val onAll: ((RecordingsTab) -> Unit)?,
+    val onSheet: (RecordingSheet) -> Unit,
+    val onRecord: (LiveChannel) -> Unit,
+    val onRetry: () -> Unit,
+) {
+    val available: Boolean get() = state.available
+}
+
+/**
+ * «Aufnehmen» after the star of a channel line (E-M4, 14.2): without a recording of the running
+ * programme «<Sender> aufnehmen»; while the account records it, with a word and the accent,
+ * «Aufnahme beenden» where the server says `canEdit`, else «Aufnahme öffnen». Without a page to
+ * open ([canOpen] false) a mark the profile may not change shows no button (no button without
+ * effect).
+ */
+@Composable
+internal fun RecordButton(channel: LiveChannel, canOpen: Boolean, onRecord: (LiveChannel) -> Unit) {
+    val c = SlouchcatTheme.colors
+    val mark = channel.now?.recording
+    val stoppable = mark?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording && mark.canEdit == true
+    if (mark != null && !stoppable && !canOpen) return
+    val label = when {
+        mark == null -> stringResource(R.string.liveTv_recordings_row_record, channel.name)
+        stoppable -> stringResource(R.string.liveTv_recordings_row_stop, channel.name)
+        else -> stringResource(R.string.liveTv_recordings_row_open, channel.name)
+    }
+    SlouchcatIconButton(
+        SlouchcatIcon.Record,
+        label,
+        onClick = { onRecord(channel) },
+        tint = if (mark != null) c.danger else c.tx3,
+        modifier = Modifier.testTag(LiveTvListKeys.record(channel.id)),
+    )
+}
+
+/**
+ * The recordings of «Fernsehen» (concept 32, 14.2, 14.5, 14.8): the area's view model in the page
+ * (one per session epoch, read again when the page comes back, L-2), the orders of the button
+ * «Aufnehmen» and the sheets; each answer shows as a message and reads the marks of the list
+ * again ([onChanged]). [openRecordings]: the page «Aufnahmen» at a tab, `null` without it.
+ * `null` while the profile has no recordings (no folder, no right): the page stays as before (E-M9).
+ */
+@Composable
+fun liveTvRecordings(
+    session: SessionManager,
+    repository: RecordingsRepository,
+    notices: ShellNotices,
+    logo: (LiveChannel) -> Any?,
+    openRecordings: ((RecordingsTab) -> Unit)?,
+    onChanged: () -> Unit,
+): LiveTvRecordings? {
+    val epoch by session.epoch.collectAsStateWithLifecycle()
+    val area = viewModel(key = "$AREA-$epoch") { RecordingsViewModel(session, repository) }
+    val actions = viewModel(key = "$ACTIONS-$epoch") { RecordingActionsViewModel(session, repository) }
+    val state by area.state.collectAsStateWithLifecycle()
+    val busy by actions.busy.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var sheet by remember { mutableStateOf<RecordingSheet?>(null) }
+    var target by remember { mutableStateOf<RecordTarget?>(null) }
+    var stopping by remember { mutableStateOf<LiveChannel?>(null) }
+    // What the next message names: the title ordered or the kind of what was called off.
+    var ordered by remember { mutableStateOf<RecordTarget?>(null) }
+    var called by remember { mutableStateOf<LiveRecording?>(null) }
+    // The view model reads once when it starts; a return to the page reads again (the marks may have changed).
+    var started by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (started) area.onResume()
+        started = true
+    }
+    LaunchedEffect(area) {
+        area.messages.collect { message ->
+            when (message) {
+                RecordingsMessage.Stopped -> notices.show(stoppedText(called))
+                RecordingsMessage.Deleted -> notices.show(R.string.liveTv_recordings_done_deleted)
+                RecordingsMessage.RuleDeleted -> notices.show(R.string.liveTv_recordings_done_ruleDeleted)
+                is RecordingsMessage.Failed -> notices.show(recordingErrorRes(message.code))
+            }
+            onChanged()
+        }
+    }
+    LaunchedEffect(actions) {
+        actions.messages.collect { message ->
+            val title = ordered?.title ?: ordered?.channelName.orEmpty()
+            when (message) {
+                is RecordingActionMessage.Recorded -> when {
+                    message.hidden -> notices.show(R.string.liveTv_recordings_done_hidden)
+                    ordered?.running == false -> notices.show(R.string.liveTv_recordings_done_planned, title)
+                    else -> notices.show(R.string.liveTv_recordings_done_started, title)
+                }
+                is RecordingActionMessage.SeriesRecorded ->
+                    if (message.withRunning) notices.show(R.string.liveTv_recordings_done_series) else notices.show(R.string.liveTv_recordings_done_rule, title)
+                is RecordingActionMessage.SeriesWithoutRunning -> notices.show(R.string.liveTv_recordings_done_seriesHalf, context.getString(recordingErrorRes(message.code)))
+                RecordingActionMessage.Stopped -> notices.show(R.string.liveTv_recordings_done_stopped)
+                RecordingActionMessage.RuleDeleted -> notices.show(R.string.liveTv_recordings_done_ruleDeleted)
+                is RecordingActionMessage.Failed -> notices.show(recordingErrorRes(message.code))
+            }
+            target = null
+            area.onResume()
+            onChanged()
+        }
+    }
+    if (!state.available) return null
+    val events = remember(area) {
+        object : RecordingEvents {
+            override fun onStop(recording: LiveRecording) {
+                called = recording
+                area.onStop(recording)
+            }
+
+            override fun onDeleteRule(rule: LiveRecordingRule) = area.onDeleteRule(rule)
+        }
+    }
+    RecordingSheetHost(sheet, events, onClose = { sheet = null })
+    target?.let { shown ->
+        RecordSheet(
+            shown,
+            quotaReached = (state.storage as? Loadable.Ready)?.value?.level == LiveRecordingLevel.LiveRecordingLevelReached,
+            busy = busy,
+            onRecord = { choice ->
+                ordered = shown
+                val start = shown.start
+                when {
+                    choice is RecordChoice.Length -> actions.onRecordNow(shown.channelId, choice.minutes)
+                    choice == RecordChoice.Series && start != null -> actions.onRecordSeries(shown.channelId, start, withRunning = shown.running)
+                    shown.running || start == null -> actions.onRecordNow(shown.channelId)
+                    else -> actions.onRecord(shown.channelId, start)
+                }
+            },
+            onDismiss = { target = null },
+        )
+    }
+    stopping?.let { channel ->
+        val mark = channel.now?.recording
+        if (mark != null) {
+            Question(
+                stringResource(R.string.liveTv_recordings_stop_title),
+                stringResource(R.string.liveTv_recordings_stop_body, channel.now?.title ?: channel.name),
+                stringResource(R.string.liveTv_recordings_stop_confirm),
+                onConfirm = { actions.onStop(mark.id) },
+                onClose = { stopping = null },
+            )
+        }
+    }
+    return LiveTvRecordings(
+        state = state,
+        images = area.images,
+        events = events,
+        onAll = openRecordings,
+        onSheet = { sheet = it },
+        onRecord = { channel ->
+            val mark = channel.now?.recording
+            val now = channel.now
+            when {
+                mark == null -> target = RecordTarget(channel.id, channel.name, logo(channel), now?.title, now?.start, now?.end, running = true)
+                mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording && mark.canEdit == true -> stopping = channel
+                else -> openRecordings?.invoke(if (mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording) RecordingsTab.Running else RecordingsTab.Upcoming)
+            }
+        },
+        onRetry = area::retry,
+    )
+}
+
+/** The message after a call-off: a running recording ended, a planned episode of a series off the plan, or a planned one removed. */
+private fun stoppedText(recording: LiveRecording?): Int = when {
+    recording?.state == LiveRecordingState.LiveRecordingStateRecording -> R.string.liveTv_recordings_done_stopped
+    recording?.kind == LiveRecordingKind.LiveRecordingKindSeries -> R.string.liveTv_recordings_done_cancelledRule
+    else -> R.string.liveTv_recordings_done_removed
+}
+
+private const val AREA = "livetv-recordings"
+private const val ACTIONS = "livetv-recording-actions"

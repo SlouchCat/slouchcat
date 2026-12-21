@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -21,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,6 +38,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveRecordingMark
+import kotlinx.coroutines.launch
 import com.slouchcat.core.design.Badge
 import com.slouchcat.core.design.BadgeTone
 import com.slouchcat.core.design.SlouchcatChip
@@ -63,6 +67,13 @@ object LiveTvListKeys {
     }
 
     fun star(channelId: Long) = "livetv-star-$channelId"
+
+    /** The lazy list of the channels (and, with recordings, the area below them). */
+    const val ROWS = "livetv-rows"
+
+    fun record(channelId: Long) = "livetv-record-$channelId"
+
+    fun recording(channelId: Long) = "livetv-recording-$channelId"
 }
 
 /**
@@ -76,11 +87,24 @@ object LiveTvListKeys {
  * in the panel over it ([LiveTvScreen]).
  */
 @Composable
-fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, modifier: Modifier = Modifier, onChosen: () -> Unit = {}) {
+fun LiveTvChannelList(
+    ui: LiveTvUi,
+    events: LiveTvEvents,
+    clock: LiveTvClock,
+    logo: (LiveChannel) -> Any?,
+    modifier: Modifier = Modifier,
+    onChosen: () -> Unit = {},
+    summary: (@Composable (toArea: () -> Unit) -> Unit)? = null,
+    area: (LazyListScope.() -> Unit)? = null,
+    rowAction: (@Composable (LiveChannel) -> Unit)? = null,
+) {
     val ready = ui.list as? ChannelList.Ready ?: return
     val shown = ui.shown
     val rows = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     Column(modifier.testTag(LiveTvListKeys.LIST)) {
+        // E-M13: the short line above the list leads to the area below it.
+        summary?.invoke { scope.launch { rows.animateScrollToItem(shown.size) } }
         val groups = ui.groups
         // «Alle» alone is no choice.
         if (groups.size > 1) {
@@ -111,13 +135,14 @@ fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, lo
                 modifier = Modifier.padding(horizontal = gutter(), vertical = 16.dp),
             )
         }
-        LazyColumn(state = rows, contentPadding = PaddingValues(bottom = 24.dp)) {
+        LazyColumn(Modifier.testTag(LiveTvListKeys.ROWS), state = rows, contentPadding = PaddingValues(bottom = 24.dp)) {
             items(shown, key = { it.id }) { channel ->
-                ChannelRow(channel, current = channel.id == ui.shownChannel?.id, lastWatched = channel.id == ui.remembered, clock, logo, onStar = { events.onFavorite(channel.id) }) {
+                ChannelRow(channel, current = channel.id == ui.shownChannel?.id, lastWatched = channel.id == ui.remembered, clock, logo, onStar = { events.onFavorite(channel.id) }, action = rowAction) {
                     events.onPlay(channel.id)
                     onChosen()
                 }
             }
+            area?.invoke(this)
         }
     }
     // The list opens at the channel shown, else at the one watched last (E-M2), once; a group of its own
@@ -139,7 +164,7 @@ fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, lo
  * own (K31-F-52: no long press needed); the channel shown framed in the accent.
  */
 @Composable
-private fun ChannelRow(channel: LiveChannel, current: Boolean, lastWatched: Boolean, clock: LiveTvClock, logo: (LiveChannel) -> Any?, onStar: () -> Unit, onClick: () -> Unit) {
+private fun ChannelRow(channel: LiveChannel, current: Boolean, lastWatched: Boolean, clock: LiveTvClock, logo: (LiveChannel) -> Any?, onStar: () -> Unit, action: (@Composable (LiveChannel) -> Unit)?, onClick: () -> Unit) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -168,6 +193,10 @@ private fun ChannelRow(channel: LiveChannel, current: Boolean, lastWatched: Bool
             Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // Marked with a word, never by colour alone (E-M2: marked, not started).
             if (lastWatched && !current) Badge(stringResource(R.string.liveTv_lastWatched), tone = BadgeTone.Accent, icon = SlouchcatIcon.Clock, modifier = Modifier.testTag(LiveTvListKeys.LAST_WATCHED))
+            // Concept 32, 14.2: the account records this channel now, said with a word and a sign.
+            if (channel.now?.recording?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording) {
+                Badge(stringResource(R.string.liveTv_recordings_state_recording), tone = BadgeTone.Accent, icon = SlouchcatIcon.Record, modifier = Modifier.testTag(LiveTvListKeys.recording(channel.id)))
+            }
             if (channel.unplayable != null) Text(stringResource(R.string.liveTv_notPlayableHere), style = SlouchcatType.caption, color = c.tx3)
             NowAndNext(LiveNowNext.of(channel, clock.now), clock, noGuide = false)
         }
@@ -178,6 +207,8 @@ private fun ChannelRow(channel: LiveChannel, current: Boolean, lastWatched: Bool
             tint = if (channel.favorite) c.accent else c.tx3,
             modifier = Modifier.testTag(LiveTvListKeys.star(channel.id)),
         )
+        // E-M4: the star first, then «Aufnehmen».
+        action?.invoke(channel)
     }
 }
 

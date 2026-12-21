@@ -45,6 +45,7 @@ import com.slouchcat.app.mobile.shell.MediaEntries
 import com.slouchcat.app.mobile.shell.MediaEntry
 import com.slouchcat.app.mobile.shell.MediaSection
 import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.media.data.RecordingsRepository
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.api.generated.models.LiveChannel
@@ -84,8 +85,9 @@ import kotlin.coroutines.CoroutineContext
  * again. Now and next, logos and the programme guide (package 6): the times show on the device's
  * clock ([wallClock], [zone]), now and next follow the programme boundaries on the same clock, the
  * logos come through the app's image loader. Package 8: the star of a channel ([favorites]; a
- * refusal shows as a snackbar) and the sound tracks of the stream. [player], [channels], [codecs], [last], [allowed],
- * [guide]: tests bring fakes; [codecs] runs in [background].
+ * refusal shows as a snackbar) and the sound tracks of the stream. Concept 32 (package 7): the
+ * recordings of the account below the list, the button «Aufnehmen» of a line ([recordings]).
+ * [player], [channels], [codecs], [last], [allowed], [guide]: tests bring fakes; [codecs] runs in [background].
  */
 class LiveTvFeature(
     private val player: (Context, AppGraph) -> LiveTvPlayer = { context, graph -> LiveTvEngine(context, graph.http) },
@@ -99,6 +101,7 @@ class LiveTvFeature(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val favorites: (AppGraph) -> LiveFavorites = { graph -> ApiLiveFavorites(graph.api, graph.http) { graph.session.server } },
     private val pauses: (AppGraph) -> LivePauseCalls = { graph -> ApiLivePauseCalls(graph.api, graph.http) { graph.session.server } },
+    private val recordings: (AppGraph) -> RecordingsRepository = { graph -> graph.media.recordings },
 ) : Feature {
     override val fullScreen = setOf(LiveTvRoute::class)
 
@@ -177,6 +180,7 @@ class LiveTvFeature(
             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground() }
             // A pause keeps the screen on: the screen going off would end the request and with it the pause.
             LiveTvWindow(playing = ui.live.playing || ui.live.paused, picture = ui.watching)
+            val recorded = liveTvRecordings(graph.session, remember(graph) { recordings(graph) }, graph.notices, logo, openRecordings = null, onChanged = vm::reloadMarks)
             LiveTvScreen(
                 ui = ui,
                 events = object : LiveTvEvents {
@@ -207,6 +211,7 @@ class LiveTvFeature(
                     override fun onClose() = guideVm.close()
                     override fun onRetry() = guideVm.retry()
                 },
+                recordings = recorded,
             )
         }
     }

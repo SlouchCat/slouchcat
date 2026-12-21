@@ -330,6 +330,14 @@ class LiveTvViewModel(
         if (list.value is ChannelList.Ready) controller.retry() else load()
     }
 
+    /**
+     * The marks of the recordings again (concept 32, 14.2): after an order or a change from this
+     * page the list reads now and next once more, quietly, like at a programme boundary.
+     */
+    fun reloadMarks() {
+        viewModelScope.launch { reload() }
+    }
+
     /** A line of the list, a channel to watch along: plays at once; the sound of the app ends now (14.8). */
     fun play(channelId: Long) {
         if (chosen.value == null) stopSound()

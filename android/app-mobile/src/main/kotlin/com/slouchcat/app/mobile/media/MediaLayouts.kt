@@ -1,11 +1,13 @@
 package com.slouchcat.app.mobile.media
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -56,10 +58,11 @@ import kotlinx.coroutines.flow.filter
 
 /**
  * The head of a row (`.rowh`): its title as a heading and, when [onShowAll] leads somewhere,
- * «Alle ›» at the end (said as «Alle anzeigen: Weiterschauen»).
+ * «Alle ›» at the end (said as «Alle anzeigen: Weiterschauen»). [count]: a small number beside the
+ * title (the recordings of a section, concept 32 14.2), read with it.
  */
 @Composable
-fun RowHeader(title: String, onShowAll: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun RowHeader(title: String, onShowAll: (() -> Unit)?, modifier: Modifier = Modifier, count: String? = null) {
     val c = SlouchcatTheme.colors
     Row(
         modifier
@@ -73,8 +76,12 @@ fun RowHeader(title: String, onShowAll: (() -> Unit)?, modifier: Modifier = Modi
             color = c.tx,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(vertical = 8.dp).semantics { heading() },
+            modifier = Modifier.weight(1f, fill = count == null).padding(vertical = 8.dp).semantics { heading() },
         )
+        if (count != null) {
+            Text(count, style = SlouchcatType.badge, color = c.tx, modifier = Modifier.padding(start = 8.dp).clip(RoundedCornerShape(10.dp)).background(c.s3).padding(horizontal = 7.dp, vertical = 1.dp))
+            Spacer(Modifier.weight(1f))
+        }
         if (onShowAll != null) {
             val label = stringResource(R.string.app_browse_showAllLabel, title)
             Row(

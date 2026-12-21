@@ -121,10 +121,10 @@ internal fun Choices(content: @Composable () -> Unit) {
 
 /** `.li.bx-opt`: a radio row, the chosen one in the accent colour with a check mark. */
 @Composable
-internal fun Choice(label: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
+internal fun Choice(label: String, detail: String?, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = SlouchcatTheme.colors
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)

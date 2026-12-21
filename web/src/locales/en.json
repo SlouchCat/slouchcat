@@ -10323,8 +10323,7 @@
     "guide": "Programme guide",
     "guideClose": "Close programme guide",
     "lastWatched": "Last watched",
-    "areas": "Areas of TV",
-    "programme": "Guide",
+    "programme": "Programme",
     "guideNow": "Now",
     "guideEarlier": "Earlier programme",
     "guideLater": "Later programme",
@@ -10392,7 +10391,12 @@
         "rules": "Series recordings",
         "recent": "Recently recorded",
         "recentEmpty": "No finished recordings yet",
-        "failed": "“{{section}}” could not be loaded."
+        "failed": "“{{section}}” could not be loaded.",
+        "summaryRunning_one": "{{count, number}} running",
+        "summaryRunning_other": "{{count, number}} running",
+        "summaryUpcoming_one": "{{count, number}} scheduled",
+        "summaryUpcoming_other": "{{count, number}} scheduled",
+        "summaryUsed": "{{percent}}% used"
       },
       "storage": {
         "title": "Account storage",

@@ -10323,7 +10323,6 @@
     "guide": "Programmführer",
     "guideClose": "Programmführer schliessen",
     "lastWatched": "Zuletzt gesehen",
-    "areas": "Bereiche des Fernsehens",
     "programme": "Programm",
     "guideNow": "Jetzt",
     "guideEarlier": "Frühere Sendung",
@@ -10392,7 +10391,12 @@
         "rules": "Serienaufnahmen",
         "recent": "Zuletzt aufgenommen",
         "recentEmpty": "Noch keine fertigen Aufnahmen",
-        "failed": "«{{section}}» liess sich nicht laden."
+        "failed": "«{{section}}» liess sich nicht laden.",
+        "summaryRunning_one": "{{count, number}} läuft",
+        "summaryRunning_other": "{{count, number}} laufen",
+        "summaryUpcoming_one": "{{count, number}} geplant",
+        "summaryUpcoming_other": "{{count, number}} geplant",
+        "summaryUsed": "{{percent}} % belegt"
       },
       "storage": {
         "title": "Speicher des Kontos",
