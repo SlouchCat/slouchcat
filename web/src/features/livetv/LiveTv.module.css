@@ -1097,41 +1097,65 @@
   /* Not `hidden`: that would make the cell the scroller its text sticks to (D-1). */
   overflow: clip;
   border-radius: var(--sc-radius-sm);
-  background-color: var(--sc-color-surface-2);
+  background-color: var(--guide-cell-ground);
   cursor: pointer;
+
+  --guide-cell-ground: var(--sc-color-surface-2);
+
   transition: background-color var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
 }
 
+/* What moves past the end of the cell fades in its padding, where nothing stands otherwise; inside
+   the ring of a marked cell. */
+.guideCell::after {
+  content: '';
+  position: absolute;
+  inset-block: 1px;
+  inset-inline-end: 1px;
+  inline-size: var(--sc-space-2);
+  background-image: linear-gradient(to right, transparent, var(--guide-cell-ground));
+  pointer-events: none;
+}
+
 /* Title, time and marks stay in view beside the channel's column while the cell begins to the left
-   of it. */
+   of it. The box itself has no width: it can go as far as the end of the cell, also with a title
+   as long as the cell, whose beginning stays (N-1). */
 .guideCellBody {
   position: sticky;
   inset-inline-start: calc(var(--guide-channel) + var(--sc-space-2));
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   align-self: flex-start;
-  max-inline-size: 100%;
+  inline-size: 0;
+}
+
+/* As wide as the text of the whole cell: its title ends with an ellipsis as long as it fits not. */
+.guideCellBody > * {
+  max-inline-size: calc(
+    var(--length) * var(--guide-hour) - var(--sc-space-1) - 2 * var(--sc-space-2)
+  );
 }
 
 .guideCell[data-running] {
-  background-color: var(--sc-color-surface-3);
+  --guide-cell-ground: var(--sc-color-surface-3);
 }
 
 .guideCell[data-none] {
   color: var(--sc-color-text-secondary);
-  background-color: transparent;
+
+  --guide-cell-ground: transparent;
 }
 
 .guideCell:hover,
 .guideCell:focus-visible {
-  background-color: var(--sc-color-surface-3);
+  --guide-cell-ground: var(--sc-color-surface-3);
 }
 
 /* The marked cell while the focus is elsewhere (on a day, a group): found again at a glance. The
    accent stays the sign of an open choice. */
 .guideCell[aria-selected='true'] {
-  background-color: var(--sc-color-surface-3);
-
+  --guide-cell-ground: var(--sc-color-surface-3);
   --sc-selected-ring: inset 0 0 0 1px var(--sc-color-border-control);
 
   box-shadow: var(--sc-selected-ring);
@@ -1144,8 +1168,7 @@
 /* The cell whose choice is open stays marked, like the chosen tab: the lifted ground and a thin
    accent ring inside (the focus is in the choice meanwhile). */
 .guideCell[aria-expanded='true'] {
-  background-color: var(--sc-color-surface-3);
-
+  --guide-cell-ground: var(--sc-color-surface-3);
   --sc-selected-ring: inset 0 0 0 1px var(--sc-accent);
 
   box-shadow: var(--sc-selected-ring);

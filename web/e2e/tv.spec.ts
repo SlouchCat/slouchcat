@@ -514,6 +514,60 @@ test('the guide fills a wide screen and loads on by the pointer', async ({ page,
   }
 });
 
+test('a title longer than its cell keeps its beginning and its start in view after a jump @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const start = Math.floor(Date.now() / HOUR) * HOUR;
+    const at = (hours: number) => new Date(start + hours * HOUR).toISOString();
+    // The day after, the left edge stands in the middle of it.
+    const long = {
+      title: `E2E Langer Titel ${'mit vielen weiteren Worten '.repeat(12)}`.trim(),
+      start: at(22),
+      end: at(26),
+    };
+    await mockProgrammeData(page, {
+      programmes: { 'E2E Eins': [{ title: 'E2E Jetzt', start: at(0), end: at(1) }, long] },
+    });
+    for (const [width, height] of [
+      [1280, 720],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/tv?view=guide');
+      const grid = page.getByRole('grid', { name: 'Programmführer' });
+      await expectFocusOn(page, grid.getByRole('gridcell', { name: /^E2E Jetzt, / }));
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('m');
+      await page.keyboard.press('Enter');
+      const cell = grid.getByRole('gridcell', { name: /^E2E Langer Titel / });
+      await expect(cell).toHaveAttribute('aria-selected', 'true');
+      const edge = (await grid.getByRole('rowheader').first().boundingBox())!;
+      const seen = await cell.evaluate((element) =>
+        ['Title', 'Time'].map((part) => {
+          const text = element.querySelector(`[class*="guideCell${part}"]`)!.firstChild!;
+          const range = document.createRange();
+          range.setStart(text, 0);
+          range.setEnd(text, 5);
+          const { left, right } = range.getBoundingClientRect();
+          return { left, right, end: element.getBoundingClientRect().right };
+        }),
+      );
+      for (const { left, right, end } of seen) {
+        expect(left).toBeGreaterThanOrEqual(edge.x + edge.width);
+        expect(right).toBeLessThanOrEqual(end);
+      }
+      await page.keyboard.press('g');
+      await expect(page).toHaveURL(/\/tv$/);
+    }
+  } finally {
+    await removeSources(owner);
+  }
+});
+
 test('the guide on a small screen: rows that overflow, days at the top, grid in view @keyboard', async ({
   page,
   owner,
