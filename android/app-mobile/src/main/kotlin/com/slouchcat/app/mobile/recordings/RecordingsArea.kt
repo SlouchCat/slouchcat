@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -100,8 +101,16 @@ internal fun RecordingsSummary(state: RecordingsUiState, onShow: () -> Unit, mod
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(if (state.running.total > 0) c.danger else c.tx3))
-        Text(title, style = SlouchcatType.rowTitle, color = c.tx)
-        Text(line, style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (summaryStacked(LocalDensity.current.fontScale)) {
+            // Large font (W7 of the design review of 7b, QA A1): the title above the numbers, which are never cut.
+            Column(Modifier.weight(1f)) {
+                Text(title, style = SlouchcatType.rowTitle, color = c.tx)
+                Text(line, style = SlouchcatType.caption, color = c.tx2)
+            }
+        } else {
+            Text(title, style = SlouchcatType.rowTitle, color = c.tx)
+            Text(line, style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         SlouchcatIconImage(SlouchcatIcon.Right, contentDescription = null, size = 16.dp, tint = c.tx2)
     }
 }
@@ -190,3 +199,8 @@ private fun <T> Block(state: Loadable<List<T>>, title: String, onRetry: () -> Un
     }
     LoadableContent(state, onRetry, Modifier.padding(horizontal = gutter()), empty = none) { list -> if (list.isEmpty()) none() else content(list) }
 }
+
+/** Whether the summary stacks its title above the numbers: from a font scale above 1.3. */
+internal fun summaryStacked(fontScale: Float): Boolean = fontScale > STACK_FONT_SCALE
+
+private const val STACK_FONT_SCALE = 1.3f

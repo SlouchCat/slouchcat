@@ -189,4 +189,13 @@ class RecordingsRoundTest {
         assertEquals("1,234", com.slouchcat.app.mobile.common.formatWhole(1234, java.util.Locale.ENGLISH))
         assertEquals("42", com.slouchcat.app.mobile.common.formatWhole(42, java.util.Locale.GERMAN))
     }
+
+    /** W7 of the design review (QA A1): from a font scale above 1.3 the summary stacks; at 100 % it stays one row. */
+    @Test
+    fun theSummaryStacksAtLargeFont() {
+        assertFalse(summaryStacked(1f))
+        assertFalse(summaryStacked(1.3f))
+        assertTrue(summaryStacked(1.5f))
+        assertTrue(summaryStacked(2f))
+    }
 }
