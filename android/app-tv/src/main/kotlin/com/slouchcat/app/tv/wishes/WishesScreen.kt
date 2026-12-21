@@ -82,6 +82,7 @@ import com.slouchcat.app.tv.ui.TvMotion
 import com.slouchcat.app.tv.ui.TvNote
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.app.tv.ui.focusKey
+import com.slouchcat.app.tv.ui.neighbourOf
 import com.slouchcat.app.tv.ui.rememberFocusMemory
 import com.slouchcat.core.api.generated.models.DiscoverRowKey
 import com.slouchcat.core.api.generated.models.ExternalMedia
@@ -204,13 +205,6 @@ fun WishesScreen(state: WishesUiState, images: ServerImages, links: WishesLinks,
 
 /** The wish of a focus key of a row or its «Zurückziehen»; `null` for any other key. */
 private fun wishOf(key: String?): Long? = key?.takeIf { it.startsWith("wl-") || it.startsWith("wd-") }?.drop(3)?.toLongOrNull()
-
-/** The first of [before]'s wishes after [id], else before it, that is still in [now]. */
-private fun neighbourOf(id: Long, before: List<Long>, now: List<Long>): Long? {
-    val at = before.indexOf(id)
-    if (at < 0) return null
-    return (before.drop(at + 1) + before.take(at).reversed()).firstOrNull { it in now }
-}
 
 /** The first control of «Meine Wünsche» without the tabs: the filter «Alle». */
 private fun firstMineKey(state: WishesUiState) = "f-${state.filter.name.lowercase()}"

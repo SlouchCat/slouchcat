@@ -1,0 +1,296 @@
+package com.slouchcat.app.tv.recordings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.tv.material3.Text
+import com.slouchcat.app.tv.browse.ControlChip
+import com.slouchcat.app.tv.browse.EmptyState
+import com.slouchcat.app.tv.browse.PageHead
+import com.slouchcat.app.tv.shell.LocalContentStart
+import com.slouchcat.app.tv.ui.FocusMemory
+import com.slouchcat.app.tv.ui.NoteTone
+import com.slouchcat.app.tv.ui.StartFocus
+import com.slouchcat.app.tv.ui.TvBusy
+import com.slouchcat.app.tv.ui.TvButton
+import com.slouchcat.app.tv.ui.TvButtonKind
+import com.slouchcat.app.tv.ui.TvCardRow
+import com.slouchcat.app.tv.ui.TvDimens
+import com.slouchcat.app.tv.ui.TvNote
+import com.slouchcat.app.tv.ui.TvType
+import com.slouchcat.app.tv.ui.focusKey
+import com.slouchcat.app.tv.ui.neighbourOf
+import com.slouchcat.core.api.generated.models.LiveRecording
+import com.slouchcat.core.api.generated.models.LiveRecordingRule
+import com.slouchcat.core.api.generated.models.LiveRecordingState
+import com.slouchcat.core.browse.recordings.RecordingsTab
+import com.slouchcat.core.design.SlouchcatIcon
+import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.media.Loadable
+import com.slouchcat.core.media.Paged
+import com.slouchcat.core.media.data.RecordingFilter
+import com.slouchcat.core.strings.R
+
+/** Test tags and focus keys of the page «Aufnahmen». */
+object RecordingsPageKeys {
+    const val PAGE = "recordings-page"
+    const val RETRY = "recordings-retry"
+    const val EMPTY = "recordings-empty"
+    const val RUNNING = "run"
+    const val UPCOMING = "plan"
+    const val RULES = "rule"
+    const val LIBRARY = "done"
+
+    fun row(rowKey: String) = "recordings-row-$rowKey"
+
+    fun retry(rowKey: String) = "recordings-retry-$rowKey"
+
+    fun filter(filter: RecordingFilter) = "recordings-filter-${filter.name.lowercase()}"
+
+    /** The focus key of a card, as [TvCardRow] names it. */
+    fun card(rowKey: String, id: String) = "$rowKey-$id"
+}
+
+/**
+ * The page «Aufnahmen» of the TV (concept 32, E-M15, 14.3 and 14.9): in the frame of the shell,
+ * one page of rows instead of tabs: «Läuft gerade», «Geplant» (waiting ones first), «Serienregeln»
+ * and «Fertig» with the chips «Alle», «Filme», «Serien», «Sendungen» (E-M3); no search on the TV
+ * (E-M22). A row the server has nothing for is left out, «Fertig» always stands (with its empty
+ * sentence); a row that did not load says so with «Erneut versuchen». The storage on top with its
+ * warnings (nearly full, quota reached, folder unavailable). Each card opens the menu of its
+ * actions; a card that went (deleted, ended) hands the focus to its neighbour. Without the right or
+ * a folder the page says so (the rail has no entry then, E-M9).
+ */
+@Composable
+fun RecordingsPage(recordings: TvRecordings, focus: FocusMemory) {
+    val state = recordings.state
+    val start = LocalContentStart.current
+    val title = stringResource(R.string.liveTv_recordings_title)
+    Column(Modifier.fillMaxSize().testTag(RecordingsPageKeys.PAGE).padding(top = TvDimens.safeY)) {
+        when (val storage = state.storage) {
+            Loadable.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TvBusy(stringResource(R.string.app_state_loading)) }
+            is Loadable.Failed -> if (storage.notFound) Off(title, start) else Failed(title, start, focus, recordings.retry)
+            Loadable.Empty -> Off(title, start)
+            is Loadable.Ready -> Rows(recordings, focus, start, title)
+        }
+    }
+}
+
+private val Loadable.Failed.notFound: Boolean get() = error == com.slouchcat.core.media.LoadError.NotFound
+
+/** Without the right or a folder: the page says so; Back leaves it. */
+@Composable
+private fun Off(title: String, start: androidx.compose.ui.unit.Dp) {
+    Column(Modifier.padding(start = start, end = TvDimens.safeX)) {
+        PageHead(SlouchcatIcon.Record.vector, title, null)
+        EmptyState(SlouchcatIcon.Record.vector, title, stringResource(R.string.tv_liveTv_recordingsOff), Modifier.testTag(RecordingsPageKeys.EMPTY))
+    }
+}
+
+/** The storage did not answer: what happened and «Erneut versuchen» with the focus. */
+@Composable
+private fun Failed(title: String, start: androidx.compose.ui.unit.Dp, focus: FocusMemory, onRetry: () -> Unit) {
+    Column(Modifier.padding(start = start, end = TvDimens.safeX), verticalArrangement = Arrangement.spacedBy(TvDimens.l)) {
+        PageHead(SlouchcatIcon.Record.vector, title, null)
+        EmptyState(SlouchcatIcon.Alert.vector, stringResource(R.string.tv_liveTv_recordingsFailed), null) {
+            TvButton(
+                stringResource(R.string.app_state_retry),
+                onClick = {
+                    // The button goes with the error: the focus waits for the page.
+                    focus.focus(RecordingsPageKeys.filter(RecordingFilter.All))
+                    onRetry()
+                },
+                icon = SlouchcatIcon.Refresh.vector,
+                kind = TvButtonKind.Primary,
+                modifier = Modifier.focusKey(focus, RecordingsPageKeys.RETRY).testTag(RecordingsPageKeys.RETRY),
+            )
+        }
+    }
+    focus.StartFocus(RecordingsPageKeys.RETRY)
+}
+
+@Composable
+private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.compose.ui.unit.Dp, title: String) {
+    val state = recordings.state
+    val storage = (state.storage as? Loadable.Ready)?.value
+    val running = state.running
+    val upcoming = state.upcoming
+    val rules = state.rules
+    val library = state.library
+    val all = state.running.total + state.upcoming.total + state.library.total + ((rules as? Loadable.Ready)?.value?.size ?: 0)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(TvDimens.xl)) {
+        Column(Modifier.padding(start = start, end = TvDimens.safeX), verticalArrangement = Arrangement.spacedBy(TvDimens.l)) {
+            PageHead(SlouchcatIcon.Record.vector, title, all.takeIf { it > 0 }?.toString())
+            storage?.let { RecordingStorage(it, Modifier.widthIn(max = TvDimens.Dialog.Width)) }
+        }
+        RecordingRow(stringResource(R.string.liveTv_recordings_tabs_running), RecordingsPageKeys.RUNNING, running, recordings, focus, start)
+        // Waiting ones first, with their reason (14.3).
+        RecordingRow(stringResource(R.string.liveTv_recordings_tabs_upcoming), RecordingsPageKeys.UPCOMING, upcoming, recordings, focus, start) { list ->
+            list.sortedBy { if (it.state == LiveRecordingState.LiveRecordingStateWaiting) 0 else 1 }
+        }
+        RuleRow(rules, recordings, focus, start)
+        Column(verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
+            Row(Modifier.padding(start = start, end = TvDimens.safeX), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.m)) {
+                Text(stringResource(R.string.liveTv_recordings_tabs_library), style = TvType.largeStrong, modifier = Modifier.padding(end = TvDimens.l))
+                for (filter in RecordingFilter.entries) {
+                    ControlChip(
+                        filterName(filter),
+                        icon = SlouchcatIcon.Filter.vector,
+                        onClick = { recordings.filter(filter) },
+                        on = state.filter == filter,
+                        modifier = Modifier.focusKey(focus, RecordingsPageKeys.filter(filter)).testTag(RecordingsPageKeys.filter(filter)),
+                    )
+                }
+            }
+            val empty = if (state.filter == RecordingFilter.All) stringResource(R.string.liveTv_recordings_empty_library_title) else stringResource(R.string.liveTv_recordings_emptyFilter)
+            RecordingRow(null, RecordingsPageKeys.LIBRARY, library, recordings, focus, start, always = true, empty = empty, emptyBody = stringResource(R.string.tv_liveTv_recentEmptyBody).takeIf { state.filter == RecordingFilter.All })
+        }
+    }
+    // The start: the card that had the focus; one that went hands it to its neighbour of before;
+    // else the first card of the first row, else the chip «Alle».
+    val order = buildList {
+        running.loaded.forEach { add(RecordingsPageKeys.card(RecordingsPageKeys.RUNNING, it.id)) }
+        upcoming.loaded.forEach { add(RecordingsPageKeys.card(RecordingsPageKeys.UPCOMING, it.id)) }
+        (rules as? Loadable.Ready)?.value?.forEach { add(RecordingsPageKeys.card(RecordingsPageKeys.RULES, it.id)) }
+        library.loaded.forEach { add(RecordingsPageKeys.card(RecordingsPageKeys.LIBRARY, it.id)) }
+    }
+    var before by remember { mutableStateOf(order) }
+    val last = focus.last
+    val fallback = when {
+        last != null && last in before && last !in order -> neighbourOf(last, before, order) ?: order.firstOrNull()
+        else -> order.firstOrNull()
+    } ?: RecordingsPageKeys.filter(state.filter)
+    LaunchedEffect(order) { before = order }
+    focus.StartFocus(fallback, order)
+}
+
+@Composable
+private fun filterName(filter: RecordingFilter): String = stringResource(
+    when (filter) {
+        RecordingFilter.All -> R.string.liveTv_recordings_page_media_all
+        RecordingFilter.Movies -> R.string.liveTv_recordings_page_media_movie
+        RecordingFilter.Shows -> R.string.liveTv_recordings_page_media_show
+        RecordingFilter.Programmes -> R.string.liveTv_recordings_page_media_programme
+    },
+)
+
+/** The tab of a row key, for «Erneut versuchen» and the next page. */
+private fun tabOf(rowKey: String) = when (rowKey) {
+    RecordingsPageKeys.RUNNING -> RecordingsTab.Running
+    RecordingsPageKeys.UPCOMING -> RecordingsTab.Upcoming
+    RecordingsPageKeys.RULES -> RecordingsTab.Rules
+    else -> RecordingsTab.Library
+}
+
+/**
+ * A row of recordings: its cards (poster, else the fallback card); left out while empty unless
+ * [always] (then [empty] says so); a failure with «Erneut versuchen». The end of the row coming into
+ * view asks for the next page.
+ */
+@Composable
+private fun RecordingRow(
+    title: String?,
+    rowKey: String,
+    paged: Paged<LiveRecording>,
+    recordings: TvRecordings,
+    focus: FocusMemory,
+    start: androidx.compose.ui.unit.Dp,
+    always: Boolean = false,
+    empty: String? = null,
+    emptyBody: String? = null,
+    order: (List<LiveRecording>) -> List<LiveRecording> = { it },
+) {
+    val items = paged.items
+    when {
+        items is Loadable.Failed -> RowFailed(title ?: stringResource(R.string.liveTv_recordings_tabs_library), rowKey, focus, start, recordings.retry)
+        items is Loadable.Loading -> if (always) Box(Modifier.padding(start = start)) { TvBusy(stringResource(R.string.app_state_loading)) }
+        paged.loaded.isEmpty() -> if (always && empty != null) RowEmpty(empty, emptyBody, start)
+        else -> {
+            val shown = order(paged.loaded)
+            TvCardRow(title, shown, key = { it.id }, focus = focus, rowKey = rowKey, modifier = Modifier.testTag(RecordingsPageKeys.row(rowKey))) { recording, modifier ->
+                val index = shown.indexOf(recording)
+                RecordingCard(
+                    recording,
+                    recordings.images,
+                    onClick = { recordings.open(recording) },
+                    modifier = modifier.onFocusChanged { if (it.hasFocus && paged.hasMore && index >= shown.size - MORE_AHEAD) recordings.more(tabOf(rowKey)) },
+                )
+            }
+        }
+    }
+}
+
+/** «Serienregeln»: a card per rule (the fallback card: logo, channel, title, next episode, its state). */
+@Composable
+private fun RuleRow(rules: Loadable<List<LiveRecordingRule>>, recordings: TvRecordings, focus: FocusMemory, start: androidx.compose.ui.unit.Dp) {
+    val title = stringResource(R.string.liveTv_recordings_tabs_rules)
+    when (rules) {
+        is Loadable.Failed -> RowFailed(title, RecordingsPageKeys.RULES, focus, start, recordings.retry)
+        is Loadable.Ready -> if (rules.value.isNotEmpty()) {
+            TvCardRow(title, rules.value, key = { it.id }, focus = focus, rowKey = RecordingsPageKeys.RULES, modifier = Modifier.testTag(RecordingsPageKeys.row(RecordingsPageKeys.RULES))) { rule, modifier ->
+                val ruleState = ruleState(rule)
+                val word = stringResource(ruleState.word)
+                val next = rule.next?.let { stringResource(R.string.liveTv_recordings_rule_next, dayTime(it.start)) } ?: stringResource(R.string.liveTv_recordings_rule_noNext)
+                val separator = stringResource(R.string.format_separator)
+                RecordingFallbackCard(
+                    logo = recordings.images?.liveLogo(rule.channelId),
+                    overline = rule.channelName,
+                    title = rule.title,
+                    line = next,
+                    said = listOf(word, rule.title, rule.channelName, next).joinToString(separator),
+                    tag = word,
+                    progress = null,
+                    onClick = { recordings.openRule(rule) },
+                    modifier = modifier.testTag(RecordingTileKeys.fallback(rule.id)),
+                )
+            }
+        }
+        else -> Unit
+    }
+}
+
+@Composable
+private fun RowEmpty(text: String, body: String?, start: androidx.compose.ui.unit.Dp) {
+    val c = SlouchcatTheme.colors
+    Column(Modifier.padding(start = start, end = TvDimens.safeX).fillMaxWidth().testTag(RecordingsPageKeys.EMPTY), verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
+        Text(text, style = TvType.body, color = c.tx2)
+        if (body != null) Text(body, style = TvType.small, color = c.tx3)
+    }
+}
+
+/** «‹Reihe› liess sich nicht laden.» and «Erneut versuchen». */
+@Composable
+private fun RowFailed(title: String, rowKey: String, focus: FocusMemory, start: androidx.compose.ui.unit.Dp, onRetry: () -> Unit) {
+    Column(Modifier.padding(start = start, end = TvDimens.safeX), verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
+        Text(title, style = TvType.largeStrong)
+        TvNote(stringResource(R.string.liveTv_recordings_area_failed, title), tone = NoteTone.Warn, small = true)
+        TvButton(
+            stringResource(R.string.app_state_retry),
+            onClick = onRetry,
+            icon = SlouchcatIcon.Refresh.vector,
+            small = true,
+            modifier = Modifier.focusKey(focus, RecordingsPageKeys.retry(rowKey)).testTag(RecordingsPageKeys.retry(rowKey)),
+        )
+    }
+}
+
+/** The next page is asked for this many cards before the end of a row. */
+private const val MORE_AHEAD = 4

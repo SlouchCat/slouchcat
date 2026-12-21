@@ -161,6 +161,16 @@ fun FocusMemory.StartFocus(fallback: String, vararg keys: Any?) {
     }
 }
 
+/**
+ * Where the focus goes when the element [id] left a list (a wish withdrawn, a recording deleted):
+ * the first of [before] after [id], else before it, that is still in [now].
+ */
+fun <T> neighbourOf(id: T, before: List<T>, now: List<T>): T? {
+    val at = before.indexOf(id)
+    if (at < 0) return null
+    return (before.drop(at + 1) + before.take(at).reversed()).firstOrNull { it in now }
+}
+
 /** How many frames [StartFocus] tries before it gives up (the page has no such element). */
 private const val START_FOCUS_FRAMES = 10
 

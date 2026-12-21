@@ -23,6 +23,8 @@ import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.browse.recordings.RecordingActionMessage
 import com.slouchcat.core.browse.recordings.RecordingActionsViewModel
 import com.slouchcat.core.browse.recordings.RecordingsMessage
+import com.slouchcat.core.browse.recordings.RecordingsTab
+import com.slouchcat.core.media.data.RecordingFilter
 import com.slouchcat.core.browse.recordings.RecordingsUiState
 import com.slouchcat.core.browse.recordings.RecordingsViewModel
 import com.slouchcat.core.browse.recordings.recordingErrorRes
@@ -98,6 +100,10 @@ class TvRecordings internal constructor(
     private val show: (RecordingOverlay) -> Unit,
     private val stop: (LiveRecordingMark, Int) -> Unit,
     val retry: () -> Unit,
+    /** The kind of «Fertig» (E-M3; filter chips of the page «Aufnahmen»). */
+    val filter: (RecordingFilter) -> Unit = {},
+    /** The next page of a list (the end of a row came into view). */
+    val more: (RecordingsTab) -> Unit = {},
 ) {
     /** The profile has recordings (L-2): the area, the buttons and the marks are there. */
     val available: Boolean get() = state.available
@@ -249,7 +255,7 @@ fun rememberTvRecordings(graph: TvGraph, owner: ViewModelStoreOwner, onChanged: 
         is RecordingOverlay.Finished -> FinishedMenu(shown.recording, onDelete = { next(RecordingOverlay.Delete(shown.recording)) }, onDismiss = close)
         is RecordingOverlay.Delete -> DeleteQuestion(shown.recording, onConfirm = { area.onDelete(shown.recording) }, onDismiss = close)
     }
-    return TvRecordings(state, area.images, show = { overlay = it }, stop = stopMark, retry = area::retry)
+    return TvRecordings(state, area.images, show = { overlay = it }, stop = stopMark, retry = area::retry, filter = area::onFilter, more = area::onMore)
 }
 
 private const val AREA = "tv-recordings"

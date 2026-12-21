@@ -3008,6 +3008,22 @@ Konzept 32, Paket 7, Schritt C: die Aufnahmen in der Android-TV-App (`android/ap
 - Neue Tests: `LiveTvPageTest` (8), `LiveTvViewModelTest.onlyTheOpenPicturePlaysAndClosingItEndsTheRequest`,
   `aLineChosenAfterTheBackgroundPlaysOnTheReturn`.
 
+**C2 Aufnahmen (E-M15, L-2):**
+
+- Leisteneintrag «Aufnahmen» direkt nach «Fernsehen» (`LiveTvFeature.RECORDINGS`, Reihenfolge 999; «Fernsehen»
+  rückt auf 998, das Radio bleibt 1000), nur mit Fernsehrecht und Aufnahmen: eine Frage nach dem Speicher je
+  Sitzungsepoche im Overlay der Funktion. Ohne Fernsehrecht wird nicht gefragt.
+- Seite `RecordingsRoute` (`RecordingsPage.kt`) im Rahmen der Leiste: Kopf mit Anzahl, Speicher mit Hinweisen
+  (fast voll, Kontingent erreicht, Ordner nicht verfügbar), dann die Reihen «Läuft gerade», «Geplant» (wartende
+  zuerst), «Serienregeln» und «Fertig» mit den Chips «Alle», «Filme», «Serien», «Sendungen»; keine Reiter, keine
+  Suche (E-M22). Leere Reihen fallen weg, «Fertig» steht immer mit seinem Satz. Zustände: lädt, Fehler mit
+  «Erneut versuchen» (Fokus darauf, danach auf «Alle»), Reihe nicht geladen mit «Erneut versuchen», ohne Recht
+  oder Ordner ein Satz. Karten mit Bild über `TvCard`, sonst die Ersatzkarte; Regeln als Ersatzkarte. Jede Karte
+  öffnet ihr Menü; eine gelöschte oder beendete Karte gibt den Fokus an die Nachbarin (`neighbourOf`, aus
+  `WishesScreen.kt` nach `ui/TvOverlays.kt` gezogen, generisch). Das Ende einer Reihe holt die nächste Seite.
+- Neue Texte in `de` und `en`: `tv.liveTv.recordingsOff`, `tv.liveTv.recordingsFailed`.
+- Neue Tests: `RecordingsPageTest` (11). Kein vorhandener Test geändert.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server

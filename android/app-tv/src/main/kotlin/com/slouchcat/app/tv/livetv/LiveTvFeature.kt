@@ -33,7 +33,9 @@ import com.slouchcat.app.tv.audio.AudioForeground
 import com.slouchcat.app.tv.browse.LiveTvPictureRoute
 import com.slouchcat.app.tv.browse.LiveTvRoute
 import com.slouchcat.app.tv.browse.RecordingsRoute
+import com.slouchcat.app.tv.recordings.RecordingsPage
 import com.slouchcat.app.tv.recordings.rememberTvRecordings
+import com.slouchcat.core.media.data.available
 import com.slouchcat.app.tv.ui.rememberFocusMemory
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -109,6 +111,11 @@ class LiveTvFeature(
     /** The answer of the graph shown last: the rail reads it as Compose state, so it follows the answer. */
     private val shown = mutableStateOf<MutableState<Boolean>?>(null)
 
+    /** Whether the profile of a graph has recordings in this epoch (TV right and a folder, L-2, E-M9). */
+    private val recordable = Collections.synchronizedMap(WeakHashMap<TvGraph, MutableState<Boolean>>())
+
+    private val shownRecordings = mutableStateOf<MutableState<Boolean>?>(null)
+
     override val fullScreen = setOf(LiveTvPictureRoute::class)
 
     override val media = listOf(
@@ -123,6 +130,16 @@ class LiveTvFeature(
                     route = LiveTvRoute,
                     isCurrent = { it.isRoute(LiveTvRoute::class) },
                 ).takeIf { shown.value?.value == true },
+                // «Aufnahmen» (concept 32, E-M15): right after «Fernsehen», only with recordings.
+                RailEntry(
+                    key = RECORDINGS,
+                    section = RailSection.Media,
+                    order = RECORDINGS_ORDER,
+                    label = Label.Res(R.string.nav_liveTvRecordings),
+                    icon = SlouchcatIcon.Record.vector,
+                    route = RecordingsRoute,
+                    isCurrent = { it.isRoute(RecordingsRoute::class) },
+                ).takeIf { shown.value?.value == true && shownRecordings.value?.value == true },
             )
         },
     )
@@ -130,11 +147,15 @@ class LiveTvFeature(
     override val overlay: @Composable (TvScope, NavBackStackEntry?, Boolean) -> Unit = { app, _, _ ->
         val graph = app.graph
         val state = remember(graph) { allowed.getOrPut(graph) { mutableStateOf(false) } }
+        val records = remember(graph) { recordable.getOrPut(graph) { mutableStateOf(false) } }
         val epoch by graph.session.epoch.collectAsStateWithLifecycle()
         LaunchedEffect(graph, epoch) {
             shown.value = state
+            shownRecordings.value = records
             val server = graph.session.server ?: return@LaunchedEffect
             state.value = (graph.auth.session(server) as? ApiResult.Ok)?.value?.liveTv == true
+            // One question per epoch (L-2): the storage of the account says whether there are recordings.
+            records.value = state.value && graph.media.recordings.available(server)
         }
     }
 
@@ -239,6 +260,13 @@ class LiveTvFeature(
                 )
             }
         }
+        // «Aufnahmen» (concept 32, E-M15): the rows of the recordings in the frame of the shell.
+        composable<RecordingsRoute> {
+            val owner = checkNotNull(LocalViewModelStoreOwner.current)
+            val focus = rememberFocusMemory()
+            val recordings = rememberTvRecordings(graph, owner, onClosed = focus::restore)
+            RecordingsPage(recordings, focus)
+        }
         // The live picture (concept 31, 11.5; E-M17): full screen, above the page; it plays while it is open.
         composable<LiveTvPictureRoute> { entry ->
             val owner = remember(entry) { navigator.entry(LiveTvRoute) } ?: checkNotNull(LocalViewModelStoreOwner.current)
@@ -324,8 +352,13 @@ class LiveTvFeature(
     companion object {
         const val LIVE_TV = "livetv"
 
-        /** Directly before the radio (`AudioFeature.RADIO_ORDER` = 1000), after the libraries. */
-        const val ORDER = 999
+        /** After the libraries, before «Aufnahmen» and the radio (`AudioFeature.RADIO_ORDER` = 1000). */
+        const val ORDER = 998
+
+        const val RECORDINGS = "recordings"
+
+        /** «Aufnahmen» right after «Fernsehen», directly before the radio. */
+        const val RECORDINGS_ORDER = 999
 
         /** The clock of now and next and of the guide is read again this often. */
         const val TICK_MS = 15_000L
