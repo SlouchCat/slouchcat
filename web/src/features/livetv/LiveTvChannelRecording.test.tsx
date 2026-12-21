@@ -142,6 +142,8 @@ describe('recording from the live player', () => {
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
     await screen.findByText(QUOTA);
+    // The page's keys come back once the dialog is gone.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   }
 
   it('renders no way to «Aufnahmen» while the guide covers the message (N-2)', async () => {
@@ -173,8 +175,9 @@ describe('recording from the live player', () => {
     const { container } = renderApp('/tv/7');
     await frame();
     await refuseForQuota();
+    // The dialog gave the focus back to «Aufnehmen» (a focus in the frame shows the controls).
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Aufnehmen' })).toHaveFocus());
     // Escape hides the controls: the message goes with them, its way is not focusable.
-    act(() => document.body.focus());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(container.querySelector('[data-covered]')).not.toBeNull());
     expect(screen.queryByRole('link', { name: 'Aufnahmen' })).toBeNull();
