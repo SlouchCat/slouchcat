@@ -58,6 +58,12 @@ enum class SlouchcatIcon(private val svg: String) {
     Book("""<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11"/>"""),
     Eye("""<path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>"""),
     Clock("""<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.500 2"/>"""),
+
+    /**
+     * «Aufnahme» (concept 32, 14.2 to 14.5), the web's `record`: a filled dot in its ring. The dot
+     * is drawn with the stroke of every icon, so its radius is the web's 4.25 less half the stroke.
+     */
+    Record("""<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.250" fill="currentColor"/>"""),
     Alert("""<path d="M12 3 2 20h20zM12 10v4m0 3v.500"/>"""),
     Logout("""<path d="M10 4H5v16h5M14 8l4 4-4 4m4-4H9"/>"""),
     Phone("""<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/>"""),
