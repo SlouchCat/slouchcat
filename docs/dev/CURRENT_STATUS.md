@@ -2553,6 +2553,38 @@ notifications.spec.ts` `4 passed`; `task web:check:fast` Ausgang 0 (`Tests 1855 
 Testzeilen aus Abschnitt 18: DVR-019 (Oberfläche) `RecordingsStats.test.tsx` («shows use in the period …
 (DVR-019)»); DVR-017 (Statistik) `admin-stats-recordings.spec.ts` («… @keyboard»).
 
+#### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
+
+Was beide Apps vor den Seiten brauchen, ohne sichtbare Änderung. Commits `d8213286e` (Naht im Player),
+`64207452a` (Repository), `54c2d9172` (ViewModels), `062d3a038` (Bilder und Symbol), `33a41692b` (Meldungen).
+
+- **Wiedergabe (L-1):** `LiveRecordingPlaybackServer` in `core:player` beantwortet Start, Fortschritt und Ende einer
+  Aufnahme als `PlaybackServer`, wie der Offline-Player; der `PlaybackController` bleibt unverändert. Pflicht zu
+  melden (Nachtrag W-1): Spätestens alle 30 s geht eine Meldung, beim Pausieren `paused` mit `playedMs` 0; ein 409
+  `progress_required` eines Segments ist kein Fehler: `ProgressRequiredPolicy` (Media3) meldet sofort und lädt nach
+  1,5 s, 3 s … wieder. 404 auf eine Meldung beendet die Wiedergabe, 403 `watch_limit_reached` ebenso. Eine wachsende
+  Aufnahme nimmt ihre Dauer vom Player. `LiveRecordingStarter` startet je Aufnahme einmal; ein neuer Titel startet
+  nichts neu (W-2). `Media3Engine` bekommt die Laderegel nur für Aufnahmen (neuer letzter Parameter, Vorgabe `null`).
+- **Daten:** `RecordingsRepository` (`MediaData.recordings`) mit Speicher, drei Ansichten mit Cursor, Suche, Art und
+  Serie, Einzelaufnahme, Regeln, Aufträgen (202 = `RecordingOrder.Hidden`), Beenden, Löschen und Korrektur;
+  `available()` ist ohne Fernsehrecht (404) und ohne Aufnahmeordner (`unset`) falsch (L-2). `CursorPageLoader` blättert
+  mit Cursor.
+- **ViewModels in `core:browse`:** `RecordingsViewModel`, `RecordingViewModel`, `RecordingSeriesViewModel`,
+  `RecordingActionsViewModel` (mit E-M11), `RecordingMatchViewModel`; Texte über `RecordingWords.kt`, auch die
+  Fehlercodes der Aufnahmen. Sichtbarkeit und Rechte entscheidet der Server (`canEdit`, 404).
+- **Meldungen (L-3):** `NotificationTarget.Recording`; beide Eingänge öffnen damit vorerst «Fernsehen». Die
+  Handy-App kennt `/tv/recordings` über `LiveTvFeature.link`; eine Push-Meldung dazu geht in den Kanal «Allgemein».
+- **Bilder und Symbol:** `ServerImages.recordingPosters`, `recordingBackdrops`, `recordingStills` und `liveLogo(channelId)`;
+  Symbol `SlouchcatIcon.Record`. Die Texte `liveTv.recordings.*` kommen an (262 Schlüssel in den erzeugten Ressourcen).
+
+Belege: `./gradlew :core:player:testDebugUnitTest` `BUILD SUCCESSFUL` (201 Tests, davon 15 neu:
+`LiveRecordingPlaybackTest` 13, `ProgressRequiredPolicyTest` 2); `:core:media:testDebugUnitTest` (44, davon 10 neu),
+`:core:browse:testDebugUnitTest` (149, davon 10 neu in `RecordingsViewModelTest`), `:core:design:testDebugUnitTest` (15)
+`BUILD SUCCESSFUL`; `:app-mobile:testPlayDebugUnitTest --tests '*RecordingsAddressTest' --tests '*PushAppTest' --tests
+'*NotificationsScreenTest'` und `:app-tv:testDebugUnitTest --tests '*NotificationsScreenTest'` grün; `task
+android:check:fast BASE=1de329e8f` Ausgang 0 (1602 JVM-Tests, 0 Fehler, 0 übersprungen). Kein bestehender Test ist
+geändert.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
