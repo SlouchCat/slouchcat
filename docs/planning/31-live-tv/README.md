@@ -1264,9 +1264,8 @@ XMLTV aus einer eigenen Adresse, aus dem Verweis im Kopf einer M3U-Liste (`url-t
   Ortszeit ohne Zone, stellt der Administrator für diese Quelle eine Ersatzzone ein. Gespeichert wird immer UTC;
   das Gerät zeigt in seiner Zeitzone. Damit stimmen Sommer- und Winterzeit ohne Sonderfall (K31-F-43).
 - Gespeichert werden nur Sendungen von Kanälen, die einem eingeschalteten Sender zugeordnet sind, von 3 Stunden
-  zurück bis 48 Stunden voraus [E]. Geschrieben wird in kleinen Transaktionen, je Kanal ausgetauscht.
-  (Stand 21. Dezember 2026: E-M24 verlangt bis 7 Tage; dieses Fenster des Speichers ist noch nicht erweitert,
-  siehe `docs/dev/CURRENT_STATUS.md`, «Abnahme auf dev: Programmführer».)
+  zurück bis 7 Tage voraus (seit dem 21. Dezember 2026, E-M24 in Konzept 32, 14.10; vorher 48 Stunden [E]).
+  Geschrieben wird in kleinen Transaktionen, je Kanal ausgetauscht.
 - Unsaubere Daten: fehlendes Ende ist der nächste Beginn; Überschneidung wird am nächsten Beginn gekappt; Ende vor
   Beginn wird verworfen; bei gleichem Beginn gilt der letzte Eintrag. Lücken bleiben Lücken («keine Angabe»);
   erfunden wird nichts.

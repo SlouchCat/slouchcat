@@ -2658,7 +2658,9 @@ Teilen: A Server und Vertrag, B Web, C Android.
   `guideMaxBack` und `guideMaxAhead` in `server/internal/live/guide.go`; `hours` bleibt 1 bis 24. Ausserhalb ist die
   Antwort 422 `validation_failed` mit dem Feld `from`, Code `invalid_value` (derselbe Fehler wie bei `hours`).
   **Hinweis:** Die Grenze von 48 Stunden stand bisher nur im Vertrag; der Server prüfte `from` gar nicht. Ein Fenster
-  weiter als 3 Stunden zurück wird jetzt neu abgelehnt; Web und Apps fragen ab der laufenden halben Stunde.
+  weiter als 3 Stunden zurück wird jetzt neu abgelehnt. **Folge für Teil B und C:** Web und Apps halten `from` auf der
+  halben Stunde fest, in der der Führer geöffnet wurde. Ist er rund 3 Stunden offen, bekommt ein Neuladen des ersten
+  Fensters (nach «Aufnehmen», im Web auch «Nochmals») 422; die Clients müssen `from` dann nachziehen.
 - **`dataUntil`** (neu in `LiveGuide`, wahlfrei, `date-time`, UTC): der Beginn der spätesten Sendung der Sender, die
   das Profil am Ort der Anfrage sieht (die Senderliste von `ListChannels`: Fernsehrecht, ohne ausgeschaltete Sender,
   unterwegs ohne die Sender «Nur im Heimnetz»), höchstens jetzt plus 7 Tage. Unabhängig von `from` und `hours`, also
@@ -2677,12 +2679,14 @@ Teilen: A Server und Vertrag, B Web, C Android.
 - **Vertrag 1.60.0** (bleibt unveröffentlicht): Text von `getLiveGuide` mit Änderungsvermerk, `from` und 422
   beschrieben, Feld `LiveGuide.dataUntil`. `task gen` hat nur `api.gen.go`, `liveq/guide.sql.go` und
   `packages/api-client/src/generated/schema.d.ts` geändert; den Kotlin-Client erzeugt Teil C.
-- **Offen, nicht gebaut (Entscheid nötig):** Gespeichert werden Sendungen weiterhin nur bis **48 Stunden voraus**
-  (Konzept 31, 13.2 [E]; `windowAhead` in `server/internal/live/epg/reader.go`). Damit reicht `dataUntil` heute
-  höchstens rund 48 Stunden weit, und «in 3 Tagen» zeigt der Führer erst, wenn dieses Fenster auf 7 Tage wächst. Das
-  ändert den bestehenden Test `TestReaderBasic` (dort fällt «Zu weit» bei 49 Stunden heraus) und den Platz in der
-  Datenbank (etwa 3,5-mal so viele Sendungen; Grenze 2 000 Sendungen je Kanal reicht). Nach den Bauregeln nicht
-  selbst geändert.
+- **Speicherfenster 7 Tage** (Commit `e121d2a21`): Programmdaten werden bis 7 Tage voraus gespeichert, vorher 48
+  Stunden. `epg.WindowAhead` ist die eine Konstante; `guideMaxAhead` übernimmt sie.
+  - **Nach dem Update:** Antwortet die Quelle mit 304 «unverändert», liest der Server die Datei nicht neu, und es
+    bleiben die 48 Stunden, bis die Quelle neue Daten hat oder der Administrator von Hand lädt.
+  - **Serienregeln** planen weiter 48 Stunden voraus (`ruleHorizon`, `TestRulePlansEachEpisodeOnce`). Der Führer
+    kennzeichnet aber auch Sendungen an den Tagen 3 bis 7 mit «Serie wird aufgenommen» (`RuleMarks` kennt diese
+    Grenze nicht).
+  - **Einzelaufnahmen** gehen für jede gespeicherte künftige Sendung, eine Grenze voraus gibt es nicht.
 
 Belege Teil A: vorher rot `go test ./internal/live/ -run 'TestGuideWindowReachesSevenDays|TestGuideDataUntil'`
 (`from 168h1m0s: <nil>, want from invalid_value`, `dataUntil 0001-01-01 …, want 2026-12-23 18:07:00`, `no query
@@ -2690,6 +2694,8 @@ ListLiveChannelLastStarts in guide.sql`), danach `ok`; `TestLiveGuideReach` (Pak
 Handler rot (`dataUntil <nil>`), danach grün; `TestContractCoversEveryOperation`, `TestXClientsCompatibility` grün;
 `task server:check:fast BASE=HEAD` 30 Pakete `ok`; `golangci-lint` für `live`, `api`, `model`, `store/liveq`
 `0 issues`; `itemsaccess` ohne Befund; `task web:check:fast` Ausgang 0 (`tsc` mit dem neuen Typ).
+Speicherfenster: `TestReaderBasic` mit der Sendung in 49 Stunden vorher rot, danach grün (169 Stunden fällt heraus);
+`task server:check:fast BASE=HEAD` 5 Pakete `ok`; `golangci-lint` `0 issues`; `itemsaccess` ohne Befund.
 
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
