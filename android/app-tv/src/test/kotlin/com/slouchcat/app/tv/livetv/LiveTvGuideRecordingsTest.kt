@@ -39,6 +39,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -72,6 +73,9 @@ class LiveTvGuideRecordingsTest {
     /** The guide does not answer (any more). */
     private var refused = false
 
+    /** Holds the guide's answer back. */
+    private var gate: CompletableDeferred<Unit>? = null
+
     private fun at(text: String) = Instant.parse(text).atOffset(ZoneOffset.UTC)
 
     private fun channel(id: Long, name: String, number: Int) =
@@ -104,7 +108,7 @@ class LiveTvGuideRecordingsTest {
         codecs = { _, _ -> null },
         last = { LastLiveChannel.None },
         background = EmptyCoroutineContext,
-        guide = { LiveGuideSource { _, _ -> if (refused) ApiResult.Offline else ApiResult.Ok(LiveGuide(channels.map { LiveGuideChannel(it.id, programmes[it.id].orEmpty()) })) } },
+        guide = { LiveGuideSource { _, _ -> gate?.await(); if (refused) ApiResult.Offline else ApiResult.Ok(LiveGuide(channels.map { LiveGuideChannel(it.id, programmes[it.id].orEmpty()) })) } },
         wallClock = { now },
         zone = { ZoneId.of("Europe/Zurich") },
     )
@@ -120,6 +124,8 @@ class LiveTvGuideRecordingsTest {
     }
 
     private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun focused(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().singleOrNull()?.config?.getOrElse(SemanticsProperties.Focused) { false } == true
 
     private fun gridFocused() = compose.onNode(hasTestTag(LiveTvGuideKeys.GRID)).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
 
@@ -275,6 +281,77 @@ class LiveTvGuideRecordingsTest {
         idle(FRAME)
         assertTrue(gridFocused())
         assertTrue(recordings.calls.toString(), recordings.calls.none { it.startsWith("create") })
+    }
+
+    /**
+     * L-4 of the review of the TV's guide: the programme ends while the focus is on «Aufnehmen» of the
+     * choice. The entry stays, so the focus does; it says that the programme is over and orders nothing.
+     */
+    @Test
+    fun aProgrammeThatEndedUnderTheChoiceKeepsTheFocusAndSaysSo() {
+        openGuide()
+        remote.down()
+        remote.assertFocused("heute")
+        remote.ok()
+        idle(FRAME)
+        remote.down()
+        assertTrue(focused(GuideChoiceKeys.RECORD))
+        now = Instant.parse("2026-12-11T20:00:30Z")
+        idle(TICK_MS)
+        assertTrue(focused(GuideChoiceKeys.RECORD))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(!exists(RecordingMenuKeys.RECORD))
+        assertTrue(recordings.calls.toString(), recordings.calls.none { it.startsWith("create") })
+        pages.waitFor(s(R.string.liveTv_recordings_choice_ended))
+        assertTrue(gridFocused())
+    }
+
+    /** L-5 of the same review: the choice of a cell on its way follows what comes: its title and «Aufnehmen», and the focus stays. */
+    @Test
+    fun theChoiceOfACellOnItsWayFollowsTheAnswer() {
+        val hold = CompletableDeferred<Unit>()
+        gate = hold
+        openGuide()
+        remote.assertFocused(s(R.string.common_loading))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(!exists(GuideChoiceKeys.RECORD))
+        gate = null
+        hold.complete(Unit)
+        idle(FRAME)
+        assertTrue(exists(GuideChoiceKeys.RECORD))
+        assertTrue(focused(GuideChoiceKeys.WATCH))
+        remote.down()
+        remote.ok()
+        idle(FRAME)
+        remote.assertFocused(s(R.string.liveTv_recordings_dialog_submit))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(recordings.calls.toString(), recordings.calls.contains("create 3 instant=true"))
+        pages.waitFor(s(R.string.liveTv_recordings_done_started, "Tagesschau"))
+    }
+
+    /** L-5: a cell on its way that fails under the choice offers «Nochmals», and it stays offered once the data came. */
+    @Test
+    fun theChoiceOfACellOnItsWayOffersRetryOnceItFailed() {
+        openGuide()
+        val hold = CompletableDeferred<Unit>()
+        gate = hold
+        refused = true
+        remote.up()
+        remote.right(2)
+        remote.ok()
+        idle(FRAME)
+        remote.down()
+        remote.ok()
+        idle(FRAME)
+        assertTrue(!exists(GuideChoiceKeys.RETRY))
+        hold.complete(Unit)
+        idle(FRAME)
+        assertTrue(exists(GuideChoiceKeys.RETRY))
+        remote.down()
+        assertTrue(focused(GuideChoiceKeys.RETRY))
     }
 
     /** R-2 of the same review: the programme ends under the open «Aufnehmen»; an order from now on would record the one that follows. */
@@ -468,6 +545,7 @@ class LiveTvGuideRecordingsTest {
 
     private companion object {
         const val FRAME = 100L
+        const val TICK_MS = 16_000L
 
         /** The second width (rule 8): a TV that reports 1280 × 720 dp. */
         const val WIDE_TV = "w1280dp-h720dp-land-television-xhdpi"

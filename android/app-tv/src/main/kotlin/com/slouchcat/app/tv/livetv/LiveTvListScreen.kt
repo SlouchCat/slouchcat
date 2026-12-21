@@ -152,7 +152,7 @@ fun ChannelListPanel(
                     val digit = DIGITS[event.key]
                     when {
                         event.key == Key.Guide -> {
-                            onGuide(shown.getOrNull(focused)?.id ?: ui.channel?.id)
+                            if (event.nativeKeyEvent.repeatCount == 0) onGuide(shown.getOrNull(focused)?.id ?: ui.channel?.id)
                             true
                         }
                         digit != null -> {

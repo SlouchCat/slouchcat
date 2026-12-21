@@ -10,13 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -68,11 +69,14 @@ internal class GuideBar(private val scope: CoroutineScope) {
     val focus = FocusRequester()
 
     /** The number of the chosen chip in the row, and how wide the row fades out, in pixels. */
-    var chosen: Int = 0
+    var chosen by mutableIntStateOf(0)
     var fade: Float = 0f
 
     /** The focus is in the row: it moves the row itself. */
     var focused by mutableStateOf(false)
+
+    /** The chip with the focus. */
+    var held: String? = null
 
     fun enter() {
         scope.launch {
@@ -116,10 +120,11 @@ internal fun rememberGuideBar(): GuideBar {
 /**
  * The chips of [bar] named [name]: Left and Right go from chip to chip and end at the last one, Up
  * and Down leave the row ([onUp], [onDown]). It fades out where more follows, and a chip with the
- * focus or the choice never stands in the fade.
+ * focus or the choice never stands in the fade. [keys]: the tags of its chips; when the one with the
+ * focus goes (a day after midnight, a group the server deleted), the chosen one takes the focus.
  */
 @Composable
-private fun GuideChips(bar: GuideBar, name: String, chosen: Int, tag: String, onUp: () -> Unit, onDown: () -> Unit, content: LazyListScope.() -> Unit) {
+private fun GuideChips(bar: GuideBar, name: String, keys: List<String>, chosen: Int, tag: String, onUp: () -> Unit, onDown: () -> Unit, content: LazyListScope.() -> Unit) {
     val bg = SlouchcatTheme.colors.bg
     val state = bar.list
     val fade = with(LocalDensity.current) { TvDimens.xxl.toPx() }
@@ -127,6 +132,13 @@ private fun GuideChips(bar: GuideBar, name: String, chosen: Int, tag: String, on
     bar.fade = fade
     // The choice moved with the grid below: it stays in sight; with the focus in the row the focus leads.
     LaunchedEffect(chosen, bar.focused) { if (!bar.focused) bar.clear() }
+    // Seen while the chips are built: once the row is laid out, the chip and its focus are gone.
+    val gone = remember(keys) { bar.held?.let { it !in keys } == true }
+    LaunchedEffect(keys) {
+        if (!gone) return@LaunchedEffect
+        withFrameNanos { }
+        bar.enter()
+    }
     val spec = remember(fade) {
         object : BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = clearOfFade(offset, size, containerSize, fade)
@@ -147,7 +159,8 @@ private fun GuideChips(bar: GuideBar, name: String, chosen: Int, tag: String, on
                 .onFocusChanged { bar.focused = it.hasFocus }
                 .onPreviewKeyEvent { event ->
                     if (event.key != Key.DirectionUp && event.key != Key.DirectionDown) return@onPreviewKeyEvent false
-                    if (event.type == KeyEventType.KeyDown) if (event.key == Key.DirectionUp) onUp() else onDown()
+                    // A key held down leaves the row once: it does not run on through the next one.
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) if (event.key == Key.DirectionUp) onUp() else onDown()
                     true
                 }
                 // Past the first and the last chip lie the rail and the picture: no place for the focus of the guide.
@@ -166,22 +179,29 @@ private fun GuideChips(bar: GuideBar, name: String, chosen: Int, tag: String, on
     }
 }
 
+/** What the row [bar] knows of its chip [tag] at [index]: whether it has the focus, and the way in at the chosen one. */
+private fun Modifier.chipOf(bar: GuideBar, index: Int, tag: String): Modifier =
+    testTag(tag)
+        .onFocusChanged { if (it.hasFocus) bar.held = tag else if (bar.held == tag) bar.held = null }
+        .then(if (index == bar.chosen) Modifier.focusRequester(bar.focus) else Modifier)
+
 /** A chip of a row as in the channel list: the chosen one in the accent, light with the focus. */
 @Composable
-private fun GuideChip(text: String, selected: Boolean, bar: GuideBar, tag: String, onClick: () -> Unit) = TvButton(
+private fun GuideChip(text: String, selected: Boolean, bar: GuideBar, index: Int, tag: String, onClick: () -> Unit) = TvButton(
     text,
     onClick = onClick,
     small = true,
     kind = if (selected) TvButtonKind.Primary else TvButtonKind.Standard,
-    modifier = Modifier.testTag(tag).semantics { this.selected = selected }.then(if (selected) Modifier.focusRequester(bar.focus) else Modifier),
+    modifier = Modifier.chipOf(bar, index, tag).semantics { this.selected = selected },
 )
 
 /** The groups of the channel list (E-M23). The page leaves the row out while there is only one. */
 @Composable
 internal fun GuideGroups(bar: GuideBar, groups: List<LiveTvGroup>, group: LiveTvGroup, onGroup: (LiveTvGroup) -> Unit, onUp: () -> Unit, onDown: () -> Unit) {
-    GuideChips(bar, stringResource(R.string.liveTv_groups), groups.indexOf(group).coerceAtLeast(0), LiveTvGuideKeys.GROUPS, onUp, onDown) {
-        items(groups, key = { LiveTvGuideKeys.group(it) }) { entry ->
-            GuideChip(groupName(entry), selected = entry == group, bar, LiveTvGuideKeys.group(entry)) { onGroup(entry) }
+    val keys = remember(groups) { groups.map(LiveTvGuideKeys::group) }
+    GuideChips(bar, stringResource(R.string.liveTv_groups), keys, groups.indexOf(group).coerceAtLeast(0), LiveTvGuideKeys.GROUPS, onUp, onDown) {
+        itemsIndexed(groups, key = { index, _ -> keys[index] }) { index, entry ->
+            GuideChip(groupName(entry), selected = entry == group, bar, index, keys[index]) { onGroup(entry) }
         }
     }
 }
@@ -193,7 +213,8 @@ internal fun GuideGroups(bar: GuideBar, groups: List<LiveTvGroup>, group: LiveTv
 @Composable
 internal fun GuideDays(bar: GuideBar, ui: LiveTvGuideUi, onDay: (LocalDate?) -> Unit, onUp: () -> Unit, onDown: () -> Unit) {
     val days = ui.days
-    GuideChips(bar, stringResource(R.string.liveTv_recordings_planned_day), days.indexOf(ui.day) + 1, LiveTvGuideKeys.DAYS, onUp, onDown) {
+    val keys = remember(days) { listOf(LiveTvGuideKeys.DAY_NOW) + days.map(LiveTvGuideKeys::day) }
+    GuideChips(bar, stringResource(R.string.liveTv_recordings_planned_day), keys, days.indexOf(ui.day) + 1, LiveTvGuideKeys.DAYS, onUp, onDown) {
         item(key = LiveTvGuideKeys.DAY_NOW) {
             TvButton(
                 stringResource(R.string.liveTv_guideNow),
@@ -201,11 +222,11 @@ internal fun GuideDays(bar: GuideBar, ui: LiveTvGuideUi, onDay: (LocalDate?) -> 
                 icon = SlouchcatIcon.Clock.vector,
                 small = true,
                 kind = TvButtonKind.Ghost,
-                modifier = Modifier.testTag(LiveTvGuideKeys.DAY_NOW),
+                modifier = Modifier.chipOf(bar, 0, LiveTvGuideKeys.DAY_NOW),
             )
         }
-        items(days, key = { it.toString() }) { day ->
-            GuideChip(dayName(day, ui), selected = day == ui.day, bar, LiveTvGuideKeys.day(day)) { onDay(day) }
+        itemsIndexed(days, key = { _, day -> day.toString() }) { index, day ->
+            GuideChip(dayName(day, ui), selected = day == ui.day, bar, index + 1, LiveTvGuideKeys.day(day)) { onDay(day) }
         }
     }
 }

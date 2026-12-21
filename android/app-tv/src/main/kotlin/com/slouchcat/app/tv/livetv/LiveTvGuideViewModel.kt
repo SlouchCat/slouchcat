@@ -60,6 +60,8 @@ data class LiveTvGuideUi(
     /** The day a screen reader hears after a jump, and the number of the jump: the same day twice is said twice. */
     val announced: LocalDate? = null,
     val jump: Long = 0,
+    /** Goes up when the grid starts anew from the row of the cursor: opened, another group. */
+    val top: Long = 0,
     /** A part in view did not load: «Nochmals» below what is there. */
     val failed: Boolean = false,
     /** The windows of [axis] that did not load. */
@@ -238,6 +240,7 @@ class LiveTvGuideViewModel(
             view.day,
             view.announced,
             view.place.serial,
+            view.top,
             failed = load.failedIn(view.shown(windows)),
             windows,
             load.failed,

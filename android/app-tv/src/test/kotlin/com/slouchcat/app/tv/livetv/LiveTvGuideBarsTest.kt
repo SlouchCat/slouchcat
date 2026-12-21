@@ -1,6 +1,9 @@
 package com.slouchcat.app.tv.livetv
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -68,10 +71,12 @@ class LiveTvGuideBarsTest {
     private val remote = pages.remote
     private val audio = TestAudio()
     private val player = FakeLiveTvPlayer()
-    private val now = Instant.parse("2026-12-11T19:47:00Z")
+    private var now = Instant.parse("2026-12-11T19:47:00Z")
     private val wednesday = LocalDate.of(2026, 12, 16)
 
-    private val channels = (1..8).map { LiveChannel(id = it.toLong(), name = "Kanal $it", number = it, scarce = false, favorite = false, groupIds = emptyList()) }
+    private var channels = channels(8)
+
+    private fun channels(count: Int) = (1..count).map { LiveChannel(id = it.toLong(), name = "Kanal $it", number = it, scarce = false, favorite = false, groupIds = emptyList()) }
     private var groups = listOf(LiveGroup(1, "Nachrichten", listOf(3, 4)), LiveGroup(2, "Leer", emptyList()))
 
     /** An hour each, a week long, on every channel: «K3 Folge 24» starts a day after 20:00 of today. */
@@ -124,10 +129,21 @@ class LiveTvGuideBarsTest {
 
     private fun group(id: Long) = LiveTvGuideKeys.group(LiveTvGroup.Named(id, ""))
 
+    /** A key held for one repeat, with frames before it, so what opened or came back has the focus by then. */
+    private fun slowHold(key: Key) {
+        compose.onRoot().performKeyInput { keyDown(key) }
+        idle()
+        idle()
+        compose.onRoot().performKeyInput { advanceEventTime(ONE_REPEAT_MS) }
+        idle()
+        compose.onRoot().performKeyInput { keyUp(key) }
+        idle()
+    }
+
     private val all = LiveTvGuideKeys.group(LiveTvGroup.All)
 
     /** The guide over the page «Fernsehen», or over the picture. */
-    private fun openGuide(overPicture: Boolean = false) {
+    private fun openGuide(overPicture: Boolean = false, first: String = "K1 Folge 0") {
         val auth = FakeAuth().apply { info = ApiResult.Ok(sessionInfo().copy(liveTv = true)) }
         val features = com.slouchcat.app.tv.shell.features.filterNot { it is AudioFeature || it is LiveTvFeature || it is PlayerFeature } + audio.feature + live
         pages.show({ it.copy(home = FakeHome(), radio = FakeRadio(), recordings = FakeRecordings()) }, features = features, auth = auth)
@@ -142,7 +158,7 @@ class LiveTvGuideBarsTest {
         }
         remote.press(Key.Guide)
         idle()
-        pages.waitFor("K1 Folge 0")
+        pages.waitFor(first)
         assertFocusOn(LiveTvGuideKeys.GRID)
     }
 
@@ -259,9 +275,110 @@ class LiveTvGuideBarsTest {
         remote.back()
         idle()
         assertTrue(!exists(LiveTvGuideKeys.GUIDE))
-        // The page shows the same group, and the focus is in it.
+        // The page shows the same group, and the focus is on its first line.
         assertTrue(!exists(LiveTvPageKeys.row(1)))
-        assertTrue(remote.focusedLabel(), remote.focusedLabel() != "nothing")
+        assertFocusOn(LiveTvPageKeys.row(3))
+    }
+
+    /**
+     * L-3 of the review: another group of as many channels puts the cursor on its first one, and that
+     * row is in view although the grid held on to the row that stood on top before.
+     */
+    @Test
+    fun anotherGroupShowsItsFirstChannel() {
+        channels = channels(50)
+        groups = listOf(LiveGroup(1, "Ohne den Ersten", (2L..50L).toList()), LiveGroup(2, "Ohne den Letzten", (1L..49L).toList()))
+        openGuide()
+        remote.up(2)
+        for (choice in 1L..2L) {
+            remote.right()
+            remote.ok()
+            idle()
+            assertFocusOn(group(choice))
+        }
+        val grid = nodes(LiveTvGuideKeys.GRID).single().boundsInRoot
+        val row = nodes(LiveTvGuideKeys.row(1)).singleOrNull()?.boundsInRoot
+        assertTrue("$row in $grid", row != null && row.height > 0 && row.top >= grid.top && row.bottom <= grid.bottom)
+        remote.left(2)
+        remote.ok()
+        idle()
+        remote.down(2)
+        remote.assertFocused("K1 Folge 0")
+    }
+
+    /** M-3 of the review: after midnight «heute» is gone from the days; the focus on it goes to the chosen day. */
+    @Test
+    fun midnightWithTheFocusOnTodayLeavesItInTheDays() {
+        now = Instant.parse("2026-12-11T22:50:00Z")
+        openGuide(first = "K1 Folge 3")
+        remote.up()
+        assertFocusOn(day(LocalDate.of(2026, 12, 11)))
+        now = Instant.parse("2026-12-11T23:01:00Z")
+        idle(TICK_MS)
+        idle()
+        assertTrue(!exists(day(LocalDate.of(2026, 12, 11))))
+        assertFocusOn(day(LocalDate.of(2026, 12, 12)))
+        remote.down()
+        assertFocusOn(LiveTvGuideKeys.GRID)
+    }
+
+    /** L-6 of the review: a held Down leaves a row above once; it does not fall through to the grid. */
+    @Test
+    fun aHeldDownGoesOneRowOnly() {
+        openGuide()
+        remote.up(3)
+        assertFocusOn(LiveTvGuideKeys.RECORDINGS)
+        hold(Key.DirectionDown)
+        assertFocusOn(all)
+        hold(Key.DirectionDown)
+        assertFocusOn(day(LocalDate.of(2026, 12, 11)))
+        // In the grid a held key moves on, as anywhere in it.
+        hold(Key.DirectionDown)
+        assertFocusOn(LiveTvGuideKeys.GRID)
+        remote.press(Key.ChannelUp, times = 2)
+        remote.up()
+        hold(Key.DirectionUp)
+        assertFocusOn(all)
+    }
+
+    /** L-6 of the review: the Guide key held opens or closes the guide once. */
+    private fun heldGuideKey(overPicture: Boolean) {
+        openGuide(overPicture)
+        slowHold(Key.Guide)
+        assertTrue("closed once", !exists(LiveTvGuideKeys.GUIDE))
+        slowHold(Key.Guide)
+        assertTrue("open once", exists(LiveTvGuideKeys.GUIDE))
+        assertFocusOn(LiveTvGuideKeys.GRID)
+    }
+
+    @Test
+    fun aHeldGuideKeyActsOnceOverThePage() = heldGuideKey(overPicture = false)
+
+    @Test
+    fun aHeldGuideKeyActsOnceOverThePicture() = heldGuideKey(overPicture = true)
+
+    /** L-1 of the review: the server's list no longer has the chosen group; the row takes the focus at its first chip, no matter what is marked. */
+    @Test
+    fun aDeletedGroupIsNoTrap() {
+        val gone = LiveTvGroup.Named(9, "Weg")
+        var list by mutableStateOf(listOf(LiveTvGroup.All, LiveTvGroup.Named(1, "Nachrichten"), gone))
+        lateinit var bar: GuideBar
+        remote.show {
+            bar = rememberGuideBar()
+            GuideGroups(bar, list, gone, onGroup = {}, onUp = {}, onDown = {})
+        }
+        bar.enter()
+        idle()
+        assertFocusOn(group(9))
+        list = listOf(LiveTvGroup.All, LiveTvGroup.Named(1, "Nachrichten"))
+        idle()
+        idle()
+        // The focus was on the group that went.
+        assertFocusOn(all)
+        remote.right()
+        bar.enter()
+        idle()
+        assertFocusOn(all)
     }
 
     /** Over the picture the group is the one of the ring: Channel + goes on inside it. */
@@ -415,6 +532,8 @@ class LiveTvGuideBarsTest {
         const val FRAME = 100L
         const val HOURS = 7 * 24
         const val HOLD_MS = 2_000L
+        const val ONE_REPEAT_MS = 520L
+        const val TICK_MS = 16_000L
 
         /** A focused chip grows a little into the room it keeps. */
         const val CLEAR = 0.7f

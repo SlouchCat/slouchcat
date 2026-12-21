@@ -10,6 +10,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,6 +77,7 @@ import com.slouchcat.core.player.ApiLiveFavorites
 import com.slouchcat.core.player.ApiLiveGuide
 import com.slouchcat.core.player.ApiLivePauseCalls
 import com.slouchcat.core.player.LiveFavorites
+import com.slouchcat.core.player.LiveGuideCellKind
 import com.slouchcat.core.player.LiveGuideSource
 import com.slouchcat.core.player.LivePauseCalls
 import com.slouchcat.core.player.LiveTvCodecs
@@ -222,7 +225,9 @@ class LiveTvFeature(
             val ui by vm.ui.collectAsStateWithLifecycle()
             val lastSeen by vm.lastSeen.collectAsStateWithLifecycle()
             val returned by vm.returned.collectAsStateWithLifecycle()
-            val guideUi by guideVm.ui.collectAsStateWithLifecycle()
+            // Every key in the guide changes its state: only the guide reads it, so the page below is not built again (M-2 of the review).
+            val guideUi = guideVm.ui.collectAsStateWithLifecycle()
+            val guideOpen by remember(guideUi) { derivedStateOf { guideUi.value.state != GuideState.Closed } }
             val clock = liveClock(guideVm)
             val server = graph.session.server
             val logo = remember(server) { { channel: LiveChannel -> liveLogoUrl(server, channel) } }
@@ -243,11 +248,12 @@ class LiveTvFeature(
             FavoriteToasts(graph, vm)
             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.pageShown(true) }
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.pageShown(false) }
-            val watch: (Long) -> Unit = { id ->
-                vm.choose(id)
-                navigator.navigate(LiveTvPictureRoute)
+            val watch: (Long) -> Unit = remember(vm, navigator) {
+                { id ->
+                    vm.choose(id)
+                    navigator.navigate(LiveTvPictureRoute)
+                }
             }
-            val guideOpen = guideUi.state != GuideState.Closed
             // The guide asked for by «Aufnahmen» (W-7 of the design review of 7c, M-1 of the review of
             // its correction round): once the channels are there, it opens at the channel watched
             // last, once per request.
@@ -256,6 +262,23 @@ class LiveTvFeature(
             val channelsReady = ui.list is ChannelList.Ready
             LaunchedEffect(guideAsked, channelsReady) {
                 if (guideAsked && channelsReady && guideRequest.take()) guideVm.open(vm.ui.value.shown, vm.lastSeen.value, vm.ui.value.group)
+            }
+            val pageEvents = remember(vm, guideVm, navigator) {
+                object : LiveTvPageEvents {
+                    override fun onWatch(channelId: Long) = watch(channelId)
+
+                    override fun onFavorite(channelId: Long) = vm.toggleFavorite(channelId)
+
+                    override fun onGroup(choice: LiveTvGroup) = vm.chooseGroup(choice)
+
+                    override fun onGuide(channelId: Long?) = guideVm.open(vm.ui.value.shown, channelId, vm.ui.value.group)
+
+                    override fun onRetry() = vm.retry()
+
+                    override fun onBack() {
+                        navigator.back()
+                    }
+                }
             }
             // Under the open guide the page is gone for a screen reader (B-1 of the design review of 7c);
             // the guide keeps every arrow, so the focus does not reach the page either.
@@ -275,40 +298,33 @@ class LiveTvFeature(
                     onAllRecordings = navigator.opener(RecordingsRoute),
                     // Under the open guide the page asks for no focus (N-2 of the closing review of 7c).
                     active = !pageUnderGuide,
-                    events = object : LiveTvPageEvents {
-                        override fun onWatch(channelId: Long) = watch(channelId)
-
-                        override fun onFavorite(channelId: Long) = vm.toggleFavorite(channelId)
-
-                        override fun onGroup(choice: LiveTvGroup) = vm.chooseGroup(choice)
-
-                        override fun onGuide(channelId: Long?) = guideVm.open(vm.ui.value.shown, channelId, vm.ui.value.group)
-
-                        override fun onRetry() = vm.retry()
-
-                        override fun onBack() {
-                            navigator.back()
-                        }
-                    },
+                    events = pageEvents,
                 )
             }
             // The guide closed over the page: the focus goes back to the line it was opened from.
             LaunchedEffect(guideOpen) { if (!guideOpen) focus.restore() }
             if (ui.list is ChannelList.Ready && guideOpen) {
-                val watchFromGuide: (Long) -> Unit = { id ->
-                    guideVm.close()
-                    watch(id)
+                val watchFromGuide: (Long) -> Unit = remember(guideVm, watch) {
+                    { id ->
+                        guideVm.close()
+                        watch(id)
+                    }
                 }
-                LiveTvGuide(
+                OpenGuide(
                     guideUi,
                     logo,
-                    guideEvents(vm, guideVm, watchFromGuide),
+                    remember(vm, guideVm, watchFromGuide) { guideEvents(vm, guideVm, watchFromGuide) },
+                    framed = true,
+                    groups = remember(ui.list, ui.group) { ui.groups },
+                    group = ui.group,
+                ) {
                     // «Aufnahmen» leaves the guide closed behind it: back from there is the page at the line (H-8 of the review of 7c).
                     guideChoices(
                         graph,
                         guideVm,
                         recordings,
                         clock,
+                        wallClock,
                         logo,
                         navigator.opener(RecordingsRoute)?.let { open -> { guideVm.close(); open() } },
                         guideTick,
@@ -316,11 +332,8 @@ class LiveTvFeature(
                         // «Aufnahme öffnen» leaves the guide closed behind it, as «Aufnahmen» (H-8).
                         recordings.openRecording?.let { open -> { id: String -> guideVm.close(); open(id) } },
                         watchFromGuide,
-                    ),
-                    framed = true,
-                    groups = ui.groups,
-                    group = ui.group,
-                )
+                    )
+                }
             }
         }
         // «Aufnahmen» (concept 32, E-M15): the rows of the recordings in the frame of the shell.
@@ -354,7 +367,9 @@ class LiveTvFeature(
             val vm = liveTvViewModel(graph, owner)
             val guideVm = viewModel(owner, key = GUIDE) { LiveTvGuideViewModel(guide(graph), wallClock, zone) }
             val ui by vm.ui.collectAsStateWithLifecycle()
-            val guideUi by guideVm.ui.collectAsStateWithLifecycle()
+            // Every key in the guide changes its state: only the guide reads it, so the page below is not built again (M-2 of the review).
+            val guideUi = guideVm.ui.collectAsStateWithLifecycle()
+            val guideOpen by remember(guideUi) { derivedStateOf { guideUi.value.state != GuideState.Closed } }
             val clock = liveClock(guideVm)
             val server = graph.session.server
             val logo = remember(server) { { channel: LiveChannel -> liveLogoUrl(server, channel) } }
@@ -418,15 +433,39 @@ class LiveTvFeature(
                 surface = { (vm.player as? LiveTvEngine)?.let { LiveSurface(it) } },
                 clock = clock,
                 logo = logo,
-                guide = guideUi,
-                guideEvents = guideEvents(vm, guideVm) { id ->
-                    guideVm.close()
-                    vm.play(id)
-                },
-                // «Aufnahme öffnen» closes the guide first, as on the page (H-7 of the review of C4 to C6).
-                guideChoices = guideChoices(graph, guideVm, recordings, clock, logo, navigator.opener(RecordingsRoute), guideTick, { guideTick++ }, recordings.openRecording?.let { open -> { id: String -> guideVm.close(); open(id) } }) { id ->
-                    guideVm.close()
-                    vm.play(id)
+                guideShown = guideOpen,
+                guide = { onWatched ->
+                    // A channel watched from the guide fills the screen, also when the guide came from the list.
+                    val watch: (Long) -> Unit = remember(vm, guideVm, onWatched) {
+                        { id ->
+                            onWatched()
+                            guideVm.close()
+                            vm.play(id)
+                        }
+                    }
+                    OpenGuide(
+                        guideUi,
+                        logo,
+                        remember(vm, guideVm, watch) { guideEvents(vm, guideVm, watch) },
+                        framed = false,
+                        groups = remember(ui.list, ui.group) { ui.groups },
+                        group = ui.group,
+                    ) {
+                        // «Aufnahme öffnen» closes the guide first, as on the page (H-7 of the review of C4 to C6).
+                        guideChoices(
+                            graph,
+                            guideVm,
+                            recordings,
+                            clock,
+                            wallClock,
+                            logo,
+                            navigator.opener(RecordingsRoute),
+                            guideTick,
+                            { guideTick++ },
+                            recordings.openRecording?.let { open -> { id: String -> guideVm.close(); open(id) } },
+                            watch,
+                        )
+                    }
                 },
                 recordings = pictureRecordings(graph, recordings, logo),
             )
@@ -522,9 +561,29 @@ class DataStoreLastLiveChannel(context: Context) : LastLiveChannel {
 }
 
 /**
+ * The open guide with its [choices]. Two steps, so a key in it builds nothing else (M-2 of the review):
+ * the state of the choice is read here, the one of the guide only in [GuideOf].
+ */
+@Composable
+private fun OpenGuide(
+    ui: State<LiveTvGuideUi>,
+    logo: (LiveChannel) -> Any?,
+    events: LiveTvGuideEvents,
+    framed: Boolean,
+    groups: List<LiveTvGroup>,
+    group: LiveTvGroup,
+    choices: @Composable () -> GuideChoices,
+) = GuideOf(ui, logo, events, choices(), framed, groups, group)
+
+@Composable
+private fun GuideOf(ui: State<LiveTvGuideUi>, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, choices: GuideChoices, framed: Boolean, groups: List<LiveTvGroup>, group: LiveTvGroup) =
+    LiveTvGuide(ui.value, logo, events, choices, framed, groups, group)
+
+/**
  * The choice of a cell of the guide and, with recordings, what they add (concept 32, 14.4, E-M9): the
  * key Record «Aufnehmen», «Aufnahmen» on top opens the page [onAll]. The choice is drawn here; [tick]
- * tells the guide to take the focus back, [bump] after the choice closed.
+ * tells the guide to take the focus back, [bump] after the choice closed. What an order does is
+ * decided by [now] at that moment; [clock] is what the guide shows.
  */
 @Composable
 private fun guideChoices(
@@ -532,6 +591,7 @@ private fun guideChoices(
     guideVm: LiveTvGuideViewModel,
     recordings: TvRecordings,
     clock: LiveTvClock,
+    now: () -> Instant,
     logo: (LiveChannel) -> Any?,
     onAll: (() -> Unit)?,
     tick: Int,
@@ -543,23 +603,32 @@ private fun guideChoices(
     // Where the focus goes with the next [tick]: into the grid, or after «Tag und Gruppe wählen» to the days.
     var toDays by remember { mutableStateOf(false) }
     choice?.let { open ->
+        if (open.cell.kind == LiveGuideCellKind.Loading) {
+            LaunchedEffect(Unit) {
+                guideVm.ui.collect { ui -> choice = choice?.let { if (it.cell.kind == LiveGuideCellKind.Loading) it.follow(ui) else it } }
+            }
+        }
+        val dismiss = {
+            choice = null
+            bump()
+        }
         // Opened by OK held: the panel swallows that OK until it is let go (W-4 of the review of 7c).
         CompositionLocalProvider(LocalOpenedByHeldOk provides open.held) {
             GuideChoiceMenu(
                 open,
                 recordings.takeIf { it.available },
                 now = clock.now,
-                logo = logo,
                 onWatch = watch,
+                onRecord = {
+                    // Over under the open choice: no menu follows, the guide takes the focus.
+                    if (open.cell.recordable(now())) choice = null else dismiss()
+                    guideRecordKey(recordings, open.row, open.cell, now(), logo, graph.toasts)
+                },
                 onDays = {
                     toDays = true
-                    choice = null
-                    bump()
+                    dismiss()
                 },
-                onDismiss = {
-                    choice = null
-                    bump()
-                },
+                onDismiss = dismiss,
                 onHandOff = { choice = null },
                 onOpen = onOpen,
                 onRetry = guideVm::retry,
@@ -579,7 +648,7 @@ private fun guideChoices(
             GuideRecordings(
                 onRecordKey = { row, cell ->
                     toDays = false
-                    guideRecordKey(recordings, row, cell, clock.now, logo, graph.toasts)
+                    guideRecordKey(recordings, row, cell, now(), logo, graph.toasts, lost = guideVm.ui.value.lostHere)
                 },
                 onAll = onAll,
             )

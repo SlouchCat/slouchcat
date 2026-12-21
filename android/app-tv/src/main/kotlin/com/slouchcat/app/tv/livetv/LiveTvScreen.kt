@@ -188,9 +188,9 @@ fun LiveTvScreen(
     surface: @Composable () -> Unit,
     clock: LiveTvClock,
     logo: (LiveChannel) -> Any?,
-    guide: LiveTvGuideUi,
-    guideEvents: LiveTvGuideEvents,
-    guideChoices: GuideChoices,
+    /** The guide is open; [guide] draws it and says when a channel is watched from it. */
+    guideShown: Boolean,
+    guide: @Composable (onWatched: () -> Unit) -> Unit,
     recordings: PictureRecordings? = null,
 ) {
     val c = SlouchcatTheme.colors
@@ -198,18 +198,9 @@ fun LiveTvScreen(
     val message = message(ui)
     var listOpen by remember { mutableStateOf(false) }
     var audioOpen by remember { mutableStateOf(false) }
-    val guideOpen = ready && guide.state != GuideState.Closed
+    val guideOpen = ready && guideShown
     val zapping = ready && !listOpen && !guideOpen && !audioOpen && message?.zaps != false
     val okPress = remember { OkPress() }
-    // OK in the guide watches the channel in full screen, also when the guide came from the list.
-    val inGuide = remember(guideEvents) {
-        object : LiveTvGuideEvents by guideEvents {
-            override fun onWatch(channelId: Long) {
-                listOpen = false
-                guideEvents.onWatch(channelId)
-            }
-        }
-    }
     LaunchedEffect(listOpen) { events.onListShown(listOpen) }
     Box(
         Modifier.fillMaxSize().background(c.bg).onPreviewKeyEvent(okPress::take).onKeyEvent { event ->
@@ -220,8 +211,9 @@ fun LiveTvScreen(
                 return@onKeyEvent zapping
             }
             // Guide from a message as from the picture (11.5); the picture, the list and the guide take it themselves.
+            // Held it acts once: the press that closed the guide does not open it again.
             if (event.type == KeyEventType.KeyDown && event.key == Key.Guide && ready && !guideOpen) {
-                events.onGuide(ui.channel?.id)
+                if (event.nativeKeyEvent.repeatCount == 0) events.onGuide(ui.channel?.id)
                 return@onKeyEvent true
             }
             zapping && zapKey(event, events)
@@ -243,7 +235,8 @@ fun LiveTvScreen(
         if (ready && listOpen && !guideOpen && !audioOpen && recordings?.overlayOpen != true) {
             ChannelListPanel(ui, clock, logo, events, onGuide = events::onGuide, onAudio = { audioOpen = true }, onClose = { listOpen = false }, recordings = recordings)
         }
-        if (guideOpen) LiveTvGuide(guide, logo, inGuide, guideChoices, groups = ui.groups, group = ui.group)
+        // «Schauen» in the guide shows the channel in full screen, also when the guide came from the list.
+        if (guideOpen) guide { listOpen = false }
         // The list stays open under the menu as under the guide: Back in the menu leads to it again.
         if (audioOpen && ready && message == null) AudioMenu(ui.audio, events, onClose = { audioOpen = false })
     }
@@ -360,7 +353,7 @@ private fun Picture(
                         true
                     }
                     Key.Guide -> {
-                        events.onGuide(channel.id)
+                        if (event.nativeKeyEvent.repeatCount == 0) events.onGuide(channel.id)
                         true
                     }
                     // The audio key of a remote: the menu of the sound tracks (21.6).

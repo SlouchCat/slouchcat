@@ -24,6 +24,7 @@ import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.player.LiveGuideCell
+import com.slouchcat.core.player.LiveGuideCellKind
 import com.slouchcat.core.player.LiveGuideRow
 import com.slouchcat.core.strings.R
 import java.time.Instant
@@ -41,8 +42,18 @@ internal object GuideChoiceKeys {
     const val DAYS = "guide-choice-days"
 }
 
-/** The cell the choice is open for; [lost]: it did not load; [held]: OK held opened it. */
-internal data class GuideChoice(val row: LiveGuideRow, val cell: LiveGuideCell, val lost: Boolean = false, val held: Boolean = false)
+/**
+ * The cell the choice is open for; [lost]: it did not load; [held]: OK held opened it; [retry]:
+ * «Nochmals» was offered, and stays while the choice is open, so the focus on it does.
+ */
+internal data class GuideChoice(val row: LiveGuideRow, val cell: LiveGuideCell, val lost: Boolean = false, val held: Boolean = false, val retry: Boolean = lost) {
+    /** The cell as the guide has it now: while it is on its way, the choice follows what comes (L-5 of the review). */
+    fun follow(ui: LiveTvGuideUi): GuideChoice {
+        val row = ui.focusedRow?.takeIf { it.channel.id == row.channel.id } ?: return this
+        val cell = ui.focused ?: return this
+        return copy(row = row, cell = cell, lost = ui.lostHere, retry = retry || ui.lostHere)
+    }
+}
 
 /** What «Aufnehmen» records for a cell: its programme, or from now without programme data (W-C of the review of 7b). */
 internal fun guideTarget(row: LiveGuideRow, cell: LiveGuideCell, now: Instant, logo: Any?): RecordTarget {
@@ -60,16 +71,18 @@ internal fun guideTarget(row: LiveGuideRow, cell: LiveGuideCell, now: Instant, l
 
 /**
  * The key Record on a guide cell (14.4): a programme already marked, else one that ended, says so in
- * a toast; else «Aufnehmen» opens for it. An empty cell records only where it holds [now]: an order
+ * a toast; else «Aufnehmen» opens for it. A cell that is not loaded says that, or with [lost] that it
+ * failed: whether there are programme data is not known yet. An empty cell records only where it holds [now]: an order
  * without a programme starts at once, whatever time the cell stands at (C-1 of the review of the guide).
  */
-internal fun guideRecordKey(recordings: TvRecordings, row: LiveGuideRow, cell: LiveGuideCell, now: Instant, logo: (LiveChannel) -> Any?, toasts: TvToasts) {
+internal fun guideRecordKey(recordings: TvRecordings, row: LiveGuideRow, cell: LiveGuideCell, now: Instant, logo: (LiveChannel) -> Any?, toasts: TvToasts, lost: Boolean = false) {
     val mark = cell.programme?.recording
     // The mark first, then the time, like the web (H-6 of the review of 7c).
     when {
         mark?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording -> toasts.show(R.string.liveTv_recordings_choice_alreadyRecorded)
         mark != null -> toasts.show(R.string.liveTv_recordings_choice_alreadyPlanned)
         cell.programme != null && cell.end <= now -> toasts.show(R.string.liveTv_recordings_choice_ended)
+        cell.kind == LiveGuideCellKind.Loading -> toasts.show(if (lost) R.string.errors_code_unknown else R.string.common_loading)
         !cell.recordable(now) -> toasts.show(R.string.liveTv_noGuide)
         else -> recordings.record(guideTarget(row, cell, now, logo(row.channel)))
     }
@@ -84,7 +97,8 @@ internal fun guideRecordKey(recordings: TvRecordings, row: LiveGuideRow, cell: L
  * for any mark, also without `canEdit` ([onOpen], step C4); where the cell did not load «Nochmals»
  * ([onRetry]), also far from the button below the last channel; last «Tag und Gruppe wählen» ([onDays], T-1 of the
  * design review), which closes it itself. [onDismiss]: closed,
- * the grid takes the focus; [onHandOff]: another menu or question follows and gives the focus back
+ * the grid takes the focus; [onRecord]: «Aufnehmen», which decides by the clock whether there is
+ * something to record still, and closes the choice; [onHandOff]: another menu or question follows and gives the focus back
  * itself.
  */
 @Composable
@@ -92,8 +106,8 @@ internal fun GuideChoiceMenu(
     choice: GuideChoice,
     recordings: TvRecordings?,
     now: Instant,
-    logo: (LiveChannel) -> Any?,
     onWatch: (Long) -> Unit,
+    onRecord: () -> Unit,
     onDays: () -> Unit,
     onDismiss: () -> Unit,
     onHandOff: () -> Unit,
@@ -109,6 +123,8 @@ internal fun GuideChoiceMenu(
     val title = if (choice.lost) row.channel.name else cellTitle(cell)
     val mark = programme?.recording.takeIf { recordings != null }
     val rule = programme?.seriesRule?.let { ruleMark -> (recordings?.state?.rules as? Loadable.Ready)?.value?.firstOrNull { it.id == ruleMark.id } }
+    // Offered once, it stays: the focus may be on it when the programme ends (L-4 of the review).
+    val recordable = remember(cell) { cell.recordable(now) }
     TvSideMenu(title, onDismiss = onDismiss, initialFocus = first) {
         Column(Modifier.testTag(GuideChoiceKeys.MENU), verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
             Text(if (choice.lost) stringResource(R.string.errors_code_unknown) else row.channel.name, style = TvType.body, color = c.tx2, modifier = Modifier.padding(bottom = TvDimens.m))
@@ -123,7 +139,7 @@ internal fun GuideChoiceMenu(
                 chevron = false,
                 modifier = Modifier.focusRequester(first).testTag(GuideChoiceKeys.WATCH),
             )
-            if (choice.lost && onRetry != null) {
+            if (choice.retry && onRetry != null) {
                 TvMenuItem(
                     stringResource(R.string.liveTv_retry),
                     onClick = {
@@ -178,12 +194,9 @@ internal fun GuideChoiceMenu(
                         modifier = Modifier.testTag(GuideChoiceKeys.CANCEL),
                     )
                 }
-                cell.recordable(now) -> TvMenuItem(
+                recordable -> TvMenuItem(
                     stringResource(R.string.liveTv_recordings_choice_record),
-                    onClick = {
-                        onHandOff()
-                        recordings.record(guideTarget(row, cell, now, logo(row.channel)))
-                    },
+                    onClick = onRecord,
                     icon = SlouchcatIcon.Record.vector,
                     subtitle = stringResource(
                         when {

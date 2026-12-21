@@ -97,6 +97,8 @@ internal fun GuideCells(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, focused:
             }
         }
     }
+    // Opened, or another group: from the marked row on, wherever the rows of before stood (L-3 of the review).
+    LaunchedEffect(ui.top) { list.scrollToItem(ui.row) }
     // The marked row stays in sight.
     LaunchedEffect(ui.row, ui.rows.size) {
         val info = list.layoutInfo

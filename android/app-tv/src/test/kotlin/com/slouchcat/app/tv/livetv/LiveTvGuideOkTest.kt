@@ -231,6 +231,25 @@ class LiveTvGuideOkTest {
         assertTrue(player.opens.last().contains("/live/channels/3/"))
     }
 
+    /** «Schauen» of the choice shows the channel in full screen, also when the guide came from the list over the picture. */
+    @Test
+    fun watchInTheChoiceClosesTheListTheGuideCameFrom() {
+        openGuide(withRecordings = true, overPicture = true)
+        remote.back()
+        idle()
+        remote.ok()
+        idle()
+        assertTrue(exists(LiveTvListKeys.PANEL))
+        remote.press(Key.Guide)
+        idle()
+        remote.down()
+        slowPress()
+        slowPress()
+        assertTrue(!exists(LiveTvGuideKeys.GUIDE))
+        assertTrue(!exists(LiveTvListKeys.PANEL))
+        assertTrue(player.opens.last().contains("/live/channels/2/"))
+    }
+
     /** T-1: from far down the choice leads to the day bar; Down goes back to the same cell, and a chosen day to that channel. */
     @Test
     fun theChoiceLeadsToTheDaysAndDownBackToTheCell() {

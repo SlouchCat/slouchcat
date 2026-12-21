@@ -245,7 +245,9 @@ private fun Channels(
     modifier: Modifier,
 ) {
     val c = SlouchcatTheme.colors
-    val shown = ui.shown
+    // Made again only for another list or group: there are up to 29 000 channels and hundreds of groups.
+    val shown = remember(ui.list, ui.group) { ui.shown }
+    val groups = remember(ui.list, ui.group) { ui.groups }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var focused by remember { mutableIntStateOf(0) }
@@ -274,7 +276,8 @@ private fun Channels(
             when {
                 // Guide and Info open the guide at the line, as on the list over the picture (H-1 of the review of 7c).
                 event.key == Key.Guide || event.key == Key.Info -> {
-                    events.onGuide(shown.getOrNull(focused)?.id ?: lastSeen)
+                    // Held it acts once: the press that closed the guide does not open it again.
+                    if (event.nativeKeyEvent.repeatCount == 0) events.onGuide(shown.getOrNull(focused)?.id ?: lastSeen)
                     true
                 }
                 digit != null -> {
@@ -298,7 +301,7 @@ private fun Channels(
         verticalArrangement = Arrangement.spacedBy(TvDimens.m),
     ) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(TvDimens.s)) {
-            for (group in ui.groups) {
+            for (group in groups) {
                 val selected = group == ui.group
                 TvButton(
                     groupName(group),

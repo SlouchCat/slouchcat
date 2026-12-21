@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,6 +62,7 @@ class LiveTvGuideDisplayTest {
     /** What the server answers for a window; `null`: the programmes. A gate holds the answer back. */
     private var refuse: ApiResult<LiveGuide>? = null
     private var gate: CompletableDeferred<Unit>? = null
+    private var withRecordings = true
 
     private val vm by lazy {
         LiveTvGuideViewModel(
@@ -115,7 +117,7 @@ class LiveTvGuideDisplayTest {
                     override fun onClose() = vm.close()
                     override fun onRetry() = vm.retry()
                 },
-                choices = GuideChoices(onOpen = { _, _, _ -> }, recordings = GuideRecordings(onRecordKey = { _, _ -> }, onAll = {})),
+                choices = GuideChoices(onOpen = { _, _, _ -> }, recordings = GuideRecordings(onRecordKey = { _, _ -> }, onAll = {}).takeIf { withRecordings }),
             )
         }
         vm.open(channels, channelId = 1)
@@ -175,6 +177,25 @@ class LiveTvGuideDisplayTest {
         compose.onNode(androidx.compose.ui.test.hasText("Eine lange", substring = true), useUnmergedTree = true)
             .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(layouts)
         assertEquals(2, layouts.single().lineCount)
+    }
+
+    /** L-2 of the review: without recordings the line below the grid keeps its place too, so «Nochmals» moves nothing. */
+    @Test
+    fun aFailureWithoutRecordingsMovesNothing() {
+        withRecordings = false
+        programmes = mapOf(1L to listOf(p("Krimi", "2026-12-11T19:30:00Z", "2026-12-11T21:00:00Z")))
+        dataUntil = Instant.parse("2026-12-15T20:00:00Z")
+        open()
+        val grid = bounds(LiveTvGuideKeys.GRID)
+        refuse = ApiResult.Offline
+        vm.day(LocalDate.of(2026, 12, 14))
+        idle()
+        assertTrue(nodes(LiveTvGuideKeys.FAILED).isNotEmpty())
+        assertEquals(grid, bounds(LiveTvGuideKeys.GRID))
+        // L-8: it is the words that are said, not the row with its button.
+        val said = nodes(LiveTvGuideKeys.FAILED).single()
+        assertTrue(said.config.getOrNull(SemanticsProperties.LiveRegion) == null)
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.errors_code_unknown)), useUnmergedTree = true).fetchSemanticsNodes().single().config.getOrNull(SemanticsProperties.LiveRegion) != null)
     }
 
     @Test

@@ -266,6 +266,7 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
     Column(
         Modifier.fillMaxSize().onKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+            val held = event.nativeKeyEvent.repeatCount > 0
             val digit = DIGITS[event.key]
             when {
                 digit != null -> {
@@ -275,7 +276,8 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
                 }
                 event.key == Key.ChannelUp -> events.onMove(-PAGE).also { toGrid() }
                 event.key == Key.ChannelDown -> events.onMove(PAGE).also { toGrid() }
-                event.key == Key.Guide -> events.onClose()
+                // Held it is the press that opened the guide: it acts once.
+                event.key == Key.Guide -> if (!held) events.onClose()
                 else -> return@onKeyEvent false
             }
             true
@@ -300,7 +302,7 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
                         if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                         when (event.key) {
                             Key.DirectionDown -> {
-                                if (withGroups) groupBar.enter() else dayBar.enter()
+                                if (event.nativeKeyEvent.repeatCount == 0) if (withGroups) groupBar.enter() else dayBar.enter()
                                 true
                             }
                             Key.DirectionUp, Key.DirectionLeft, Key.DirectionRight -> true
@@ -322,10 +324,9 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
         } else {
             Grid(ui, logo, events, choices, focus, onUp = dayBar::enter, onDown = { if (ui.failed) runCatching { retry.requestFocus() } }, Modifier.weight(1f))
         }
-        if (recordings != null || ui.failed) {
-            Box(Modifier.fillMaxWidth().height(TvDimens.Button.SmallHeight), contentAlignment = Alignment.CenterStart) {
-                if (ui.failed) GuideFailure(retry, events::onRetry, toGrid) else Legend()
-            }
+        // Always there, also without recordings: «Nochmals» comes and goes without moving the grid.
+        Box(Modifier.fillMaxWidth().height(TvDimens.Button.SmallHeight), contentAlignment = Alignment.CenterStart) {
+            if (ui.failed) GuideFailure(retry, events::onRetry, toGrid) else if (recordings != null) Legend()
         }
     }
     LaunchedEffect(choices.focusTick) {
@@ -413,7 +414,7 @@ private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvG
                     event.key == Key.DirectionLeft -> events.onStep(-1, held)
                     event.key == Key.DirectionRight || event.key == Key.Info -> events.onStep(1, held)
                     event.key == Key.Menu -> if (!held) open(false)
-                    event.key == Key.MediaRecord && recordings != null -> if (row != null && cell != null) recordings.onRecordKey(row, cell)
+                    event.key == Key.MediaRecord && recordings != null -> if (!held && row != null && cell != null) recordings.onRecordKey(row, cell)
                     else -> return@onKeyEvent false
                 }
                 // Every arrow stays in the guide: the picture behind it is not a place for the focus.
@@ -483,12 +484,12 @@ private fun Modifier.lines(style: TextStyle, count: Int): Modifier =
 private fun GuideFailure(retry: FocusRequester, onRetry: () -> Unit, toGrid: () -> Unit) {
     val c = SlouchcatTheme.colors
     Row(
-        Modifier.testTag(LiveTvGuideKeys.FAILED).semantics { liveRegion = LiveRegionMode.Polite },
+        Modifier.testTag(LiveTvGuideKeys.FAILED),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(TvDimens.l),
     ) {
         TvIcon(SlouchcatIcon.Alert, TvDimens.Button.Icon, tint = c.warn)
-        Text(stringResource(R.string.errors_code_unknown), style = TvType.body, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text(stringResource(R.string.errors_code_unknown), style = TvType.body, color = c.tx, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite })
         TvButton(
             stringResource(R.string.liveTv_retry),
             onClick = {
@@ -500,7 +501,10 @@ private fun GuideFailure(retry: FocusRequester, onRetry: () -> Unit, toGrid: () 
             modifier = Modifier.testTag(LiveTvGuideKeys.RETRY).focusRequester(retry).onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when (event.key) {
-                    Key.DirectionUp -> toGrid().let { true }
+                    Key.DirectionUp -> {
+                        if (event.nativeKeyEvent.repeatCount == 0) toGrid()
+                        true
+                    }
                     Key.DirectionDown, Key.DirectionLeft, Key.DirectionRight -> true
                     else -> false
                 }

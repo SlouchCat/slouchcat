@@ -57,6 +57,20 @@ class LiveTvGuideRulesTest {
         assertTrue(shown.single() is RecordingOverlay.Record)
     }
 
+    /** L-7 of the review of the TV's guide: a cell that is not loaded says so; whether there are data is not known yet. */
+    @Test
+    fun theRecordKeyOnACellThatIsNotLoadedSaysSo() {
+        val cell = LiveGuideCell(Instant.parse("2026-12-12T19:30:00Z"), Instant.parse("2026-12-12T21:00:00Z"), null, LiveGuideCellKind.Loading)
+        fun press(lost: Boolean): Any? {
+            val toasts = TvToasts()
+            guideRecordKey(recordings, LiveGuideRow(channel, listOf(cell)), cell, now, { null }, toasts, lost)
+            return toasts.current.value?.second
+        }
+        assertEquals(TvToasts.Message.Res(R.string.common_loading), press(lost = false))
+        assertEquals(TvToasts.Message.Res(R.string.errors_code_unknown), press(lost = true))
+        assertTrue(shown.isEmpty())
+    }
+
     /** C-1 of the review of the guide: without a programme only the cell that holds this moment records. */
     @Test
     fun theRecordKeyOrdersNothingInAnEmptyCellElsewhere() {
