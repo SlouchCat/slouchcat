@@ -36,6 +36,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.EmptyCoroutineContext
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -182,6 +183,33 @@ class LiveTvGuideRecordingsTest {
         assertTrue(exists(com.slouchcat.app.tv.recordings.RecordingDetailKeys.PAGE))
         assertTrue(!exists(LiveTvGuideKeys.GUIDE))
         assertTrue(recordings.calls.toString(), recordings.calls.contains("recording rec-k"))
+    }
+
+    /** H-7 of the review of C4 to C6: «Aufnahme öffnen» from the guide over the picture closes the guide; back is the picture. */
+    @Test
+    fun backFromTheRecordingOpenedInTheGuideIsThePictureWithoutTheGuide() {
+        recordings.singles["rec-k"] = com.slouchcat.core.browse.testing.liveRecording(1, com.slouchcat.core.api.generated.models.LiveRecordingState.LiveRecordingStatePlanned).copy(id = "rec-k")
+        openGuide()
+        remote.right()
+        remote.ok()
+        idle(FRAME)
+        remote.down()
+        remote.assertFocused(s(R.string.liveTv_recordings_choice_open))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(com.slouchcat.app.tv.recordings.RecordingDetailKeys.PAGE))
+        remote.back()
+        idle(FRAME)
+        assertTrue(exists(LiveTvKeys.PICTURE))
+        assertTrue(!exists(LiveTvGuideKeys.GUIDE))
+    }
+
+    /** H-6 of the review of C4 to C6: the button in the list's head takes the sign of the line's button. */
+    @Test
+    fun theRecordButtonsSignFollowsTheMark() {
+        assertEquals(com.slouchcat.core.design.SlouchcatIcon.Record.vector, recordIcon(null))
+        assertEquals(com.slouchcat.core.design.SlouchcatIcon.Close.vector, recordIcon(LiveRecordingMark("a", LiveRecordingMark.State.LiveRecordingMarkStateRecording, canEdit = true)))
+        assertEquals(com.slouchcat.core.design.SlouchcatIcon.Info.vector, recordIcon(LiveRecordingMark("b", LiveRecordingMark.State.LiveRecordingMarkStatePlanned, canEdit = false)))
     }
 
     @Test

@@ -380,7 +380,8 @@ class LiveTvFeature(
                     guideVm.close()
                     vm.play(id)
                 },
-                guideRecordings = guideChoices(graph, recordings, clock, logo, navigator.opener(RecordingsRoute), guideTick, { guideTick++ }, recordings.openRecording) { id ->
+                // «Aufnahme öffnen» closes the guide first, as on the page (H-7 of the review of C4 to C6).
+                guideRecordings = guideChoices(graph, recordings, clock, logo, navigator.opener(RecordingsRoute), guideTick, { guideTick++ }, recordings.openRecording?.let { open -> { id: String -> guideVm.close(); open(id) } }) { id ->
                     guideVm.close()
                     vm.play(id)
                 },

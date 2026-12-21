@@ -389,6 +389,14 @@ class RecordingPagesTest {
         assertTrue(remote.focusedLabel(), focused(RecordingDetailKeys.MATCH))
     }
 
+    /** H-5 of the review of C4 to C6: the question of a list's menu says for an episode that the others stay (E-M6). */
+    @Test
+    fun theDeleteQuestionOfAnEpisodeSaysTheOtherEpisodesStay() {
+        remote.show { DeleteQuestion(liveRecording(7, seriesKey = "s1"), onConfirm = {}, onDismiss = {}) }
+        pages.waitFor(s(R.string.liveTv_recordings_delete_episodeNote))
+        remote.assertFocused(s(R.string.common_cancel))
+    }
+
     /** The second width (rule 8): the details and the series reach every control at 1280 × 720 dp. */
     @Test
     @Config(qualifiers = WIDE_TV)

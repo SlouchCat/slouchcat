@@ -481,7 +481,8 @@ internal fun FinishedMenu(recording: LiveRecording, onDelete: () -> Unit, onDism
 @Composable
 internal fun DeleteQuestion(recording: LiveRecording, onConfirm: () -> Unit, onDismiss: () -> Unit) = RecordingQuestion(
     stringResource(R.string.liveTv_recordings_delete_title),
-    stringResource(R.string.liveTv_recordings_delete_body, recordingTitle(recording), sizeText(recording.sizeBytes)),
+    // An episode: «Die übrigen Folgen der Serie bleiben.» (E-M6, H-5 of the review of C4 to C6).
+    deleteBody(recording),
     stringResource(R.string.liveTv_recordings_delete_confirm),
     onConfirm,
     onDismiss,

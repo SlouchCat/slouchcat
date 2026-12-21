@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -485,11 +486,7 @@ private fun ChannelLine(
         val record = recordings?.let { recordAction(channel, it, logo(channel)) }
         if (recordings != null && record != null) {
             IconAction(
-                when {
-                    mark == null -> SlouchcatIcon.Record.vector
-                    mark.canEdit == true -> SlouchcatIcon.Close.vector
-                    else -> SlouchcatIcon.Info.vector
-                },
+                recordIcon(mark),
                 recordLabel(channel, mark),
                 onClick = record,
                 pressed = mark != null,
@@ -595,3 +592,10 @@ private fun LineMenu(channel: LiveChannel, recordings: TvRecordings?, logo: (Liv
 
 /** Channel +/− on the page: this many lines. */
 private const val PAGE = 8
+
+/** The sign of the record button of a line or of the list's head: record, end or cancel one's own, open another profile's. */
+internal fun recordIcon(mark: LiveRecordingMark?): ImageVector = when {
+    mark == null -> SlouchcatIcon.Record.vector
+    mark.canEdit == true -> SlouchcatIcon.Close.vector
+    else -> SlouchcatIcon.Info.vector
+}

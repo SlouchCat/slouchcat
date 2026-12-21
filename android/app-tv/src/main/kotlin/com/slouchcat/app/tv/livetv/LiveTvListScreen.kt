@@ -53,6 +53,7 @@ import com.slouchcat.app.tv.ui.TvIcon
 import com.slouchcat.app.tv.ui.TvMenuItem
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.browse.recordings.rowMark
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveNowNext
@@ -202,7 +203,8 @@ fun ChannelListPanel(
                     TvButton(
                         recordings.label(playing),
                         onClick = record,
-                        icon = SlouchcatIcon.Record.vector,
+                        // The sign as on the line (H-6 of the review of C4 to C6).
+                        icon = recordIcon(rowMark(playing.now)),
                         kind = TvButtonKind.Ghost,
                         small = true,
                         modifier = Modifier.testTag(LiveTvListKeys.RECORD),
