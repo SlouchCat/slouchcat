@@ -1,7 +1,5 @@
 package com.slouchcat.app.tv.livetv
 
-import com.slouchcat.core.browse.recordings.marksOf
-import com.slouchcat.core.browse.recordings.GuideMark
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,12 +23,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.text.rememberTextMeasurer
-import com.slouchcat.core.api.generated.models.LiveRecordingMark
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,6 +33,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -49,9 +43,11 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
@@ -59,6 +55,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -70,6 +67,9 @@ import com.slouchcat.app.tv.ui.TvDimens
 import com.slouchcat.app.tv.ui.TvIcon
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveRecordingMark
+import com.slouchcat.core.browse.recordings.GuideMark
+import com.slouchcat.core.browse.recordings.marksOf
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveGuideCell
@@ -77,9 +77,9 @@ import com.slouchcat.core.player.LiveGuideRow
 import com.slouchcat.core.player.LiveGuideTimes
 import com.slouchcat.core.player.LiveTvZapping
 import com.slouchcat.core.strings.R
-import kotlinx.coroutines.delay
 import java.time.Instant
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 /** What the programme guide asks of its page. */
 interface LiveTvGuideEvents {

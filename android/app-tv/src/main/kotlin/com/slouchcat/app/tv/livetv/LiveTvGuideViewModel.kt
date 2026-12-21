@@ -9,15 +9,15 @@ import com.slouchcat.core.player.LiveGuideData
 import com.slouchcat.core.player.LiveGuideRow
 import com.slouchcat.core.player.LiveGuideSource
 import com.slouchcat.core.player.LiveGuideTimes
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneId
 
 /** Where the guide stands. */
 sealed interface GuideState {

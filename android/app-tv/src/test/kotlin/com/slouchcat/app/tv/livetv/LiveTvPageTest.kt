@@ -313,7 +313,7 @@ class LiveTvPageTest {
         idle(FRAME)
         remote.right()
         remote.right()
-        remote.assertFocused(s(R.string.liveTv_recordings_choice_open) + s(R.string.format_separator) + "Das Erste")
+        remote.assertFocused(s(R.string.liveTv_recordings_row_open, "Das Erste"))
         remote.ok()
         idle(FRAME)
         assertTrue(exists(com.slouchcat.app.tv.recordings.RecordingDetailKeys.PAGE))

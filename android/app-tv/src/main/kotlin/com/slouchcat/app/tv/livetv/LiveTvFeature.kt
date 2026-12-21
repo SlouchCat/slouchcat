@@ -60,6 +60,8 @@ import com.slouchcat.app.tv.shell.isRoute
 import com.slouchcat.app.tv.ui.rememberFocusMemory
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveRecordingMark
+import com.slouchcat.core.browse.recordings.rowMark
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.media.data.available
@@ -379,9 +381,34 @@ class LiveTvFeature(
                     guideVm.close()
                     vm.play(id)
                 },
+                recordings = pictureRecordings(graph, recordings, logo),
             )
         }
     }
+
+    /**
+     * «Aufnehmen» over the live picture (concept 32, 14.5, E-M20): the button in the head of the
+     * channel list acts like the button of a line of the page; the record key records the programme
+     * now or says why not (it is already recorded or planned). `null` without recordings (E-M9).
+     */
+    private fun pictureRecordings(graph: TvGraph, recordings: TvRecordings, logo: (LiveChannel) -> Any?): PictureRecordings? =
+        if (!recordings.available) {
+            null
+        } else {
+            PictureRecordings(
+                action = { channel -> recordAction(channel, recordings, logo(channel)) },
+                label = { channel -> recordLabel(channel, rowMark(channel.now)) },
+                onRecordKey = { channel ->
+                    val mark = rowMark(channel.now)
+                    when {
+                        mark?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording -> graph.toasts.show(R.string.liveTv_recordings_choice_alreadyRecorded)
+                        mark != null -> graph.toasts.show(R.string.liveTv_recordings_choice_alreadyPlanned)
+                        else -> recordings.record(recordTarget(channel, logo(channel)))
+                    }
+                },
+                overlayOpen = recordings.overlayOpen,
+            )
+        }
 
     /** The events of the guide; [watch] a channel chosen in it. */
     private fun guideEvents(guideVm: LiveTvGuideViewModel, watch: (Long) -> Unit) = object : LiveTvGuideEvents {

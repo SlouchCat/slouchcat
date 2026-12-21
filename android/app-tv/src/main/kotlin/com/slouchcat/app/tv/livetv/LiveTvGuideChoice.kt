@@ -76,8 +76,8 @@ internal fun guideRecordKey(recordings: TvRecordings, row: LiveGuideRow, cell: L
  * with the focus; for a programme without a mark that has not ended «Aufnehmen» (without programme
  * data with a length to choose); a running recording «Aufnahme beenden» after the question, a
  * planned or waiting one «Aufnahme absagen» without one, both only when the profile may change it
- * and in the colour of danger; «Serienregel öffnen» for an episode of a rule. The details of a
- * recording («Aufnahme öffnen») come with step C4 and are not offered yet. [onDismiss]: closed,
+ * and in the colour of danger; «Serienregel öffnen» for an episode of a rule; «Aufnahme öffnen»
+ * for any mark, also without `canEdit` ([onOpen], step C4). [onDismiss]: closed,
  * the grid takes the focus; [onHandOff]: another menu or question follows and gives the focus back
  * itself.
  */

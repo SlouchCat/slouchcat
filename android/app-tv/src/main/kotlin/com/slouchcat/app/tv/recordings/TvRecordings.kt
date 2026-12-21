@@ -92,6 +92,8 @@ internal class TvRecordings internal constructor(
     val openRecording: ((String) -> Unit)? = null,
     /** The page of a recorded series by its key (step C4); `null` while that page is not registered. */
     val openSeries: ((String) -> Unit)? = null,
+    /** A menu or a question of the recordings is on screen (the list over the picture steps aside for it, step C6). */
+    val overlayOpen: Boolean = false,
 ) {
     /** The profile has recordings (L-2): the area, the buttons and the marks are there. */
     val available: Boolean get() = state.available
@@ -327,6 +329,7 @@ internal fun rememberTvRecordings(
         retryRow = area::retry,
         openRecording = openRecording,
         openSeries = openSeries,
+        overlayOpen = overlay != null,
     )
 }
 

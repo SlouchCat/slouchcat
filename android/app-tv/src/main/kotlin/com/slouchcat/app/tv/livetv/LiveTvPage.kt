@@ -382,17 +382,17 @@ private fun groupName(group: LiveTvGroup): String = when (group) {
     is LiveTvGroup.Named -> group.name
 }
 
-/** The label of the button «Aufnehmen» of a line: record, end (running), call off (waiting). */
+/** The label of the button «Aufnehmen» of a line: record, open (another profile's), end (running), call off (waiting). */
 @Composable
-private fun recordLabel(channel: LiveChannel, mark: LiveRecordingMark?): String = when {
+internal fun recordLabel(channel: LiveChannel, mark: LiveRecordingMark?): String = when {
     mark == null -> stringResource(R.string.liveTv_recordings_row_record, channel.name)
-    mark.canEdit != true -> stringResource(R.string.liveTv_recordings_choice_open) + stringResource(R.string.format_separator) + channel.name
+    mark.canEdit != true -> stringResource(R.string.liveTv_recordings_row_open, channel.name)
     mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording -> stringResource(R.string.liveTv_recordings_row_stop, channel.name)
     else -> stringResource(R.string.liveTv_recordings_row_cancel, channel.name)
 }
 
 /** What «Aufnehmen» records for a line: the programme now, or from now without programme data (W-C of the review of 7b). */
-private fun recordTarget(channel: LiveChannel, logo: Any?): RecordTarget {
+internal fun recordTarget(channel: LiveChannel, logo: Any?): RecordTarget {
     val now = channel.now
     return RecordTarget(channel.id, channel.name, logo, now?.title, now?.start, now?.end, running = true)
 }
@@ -402,7 +402,7 @@ private fun recordTarget(channel: LiveChannel, logo: Any?): RecordTarget {
  * «Aufnehmen»; with one the profile may change, «Aufnahme beenden» or «Aufnahme absagen» after the
  * question. A mark the profile may not change opens the recording («Aufnahme öffnen», as the phone).
  */
-private fun recordAction(channel: LiveChannel, recordings: TvRecordings, logo: Any?): (() -> Unit)? {
+internal fun recordAction(channel: LiveChannel, recordings: TvRecordings, logo: Any?): (() -> Unit)? {
     val mark = rowMark(channel.now)
     return when {
         mark == null -> ({ recordings.record(recordTarget(channel, logo)) })

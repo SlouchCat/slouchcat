@@ -68,6 +68,9 @@ object LiveTvListKeys {
 
     const val AUDIO = "livetv-list-audio"
 
+    /** «Aufnehmen» in the head of the list over the picture (concept 32, E-M20). */
+    const val RECORD = "livetv-list-record"
+
     fun row(channelId: Long) = "livetv-row-$channelId"
 
     fun star(channelId: Long) = "livetv-star-$channelId"
@@ -89,7 +92,8 @@ object LiveTvListKeys {
  * the line, Guide as well, OK watches the channel, OK held sets or takes away the star of the line
  * (a screen reader names it as an action), digits jump to the number, Back closes the list. The
  * star shows at the end of the line. When the stream carries more than one sound track, «Tonspur»
- * above the groups opens their menu ([onAudio]). The focus stays inside.
+ * above the groups opens their menu ([onAudio]); with recordings «Aufnehmen» beside it acts for the
+ * channel that plays ([recordings], concept 32 E-M20). The focus stays inside.
  */
 @Composable
 fun ChannelListPanel(
@@ -100,6 +104,7 @@ fun ChannelListPanel(
     onGuide: (channelId: Long?) -> Unit,
     onAudio: () -> Unit,
     onClose: () -> Unit,
+    recordings: PictureRecordings? = null,
 ) {
     val c = SlouchcatTheme.colors
     if (ui.list !is ChannelList.Ready) return
@@ -188,6 +193,19 @@ fun ChannelListPanel(
                         kind = TvButtonKind.Ghost,
                         small = true,
                         modifier = Modifier.testTag(LiveTvListKeys.AUDIO),
+                    )
+                }
+                val playing = ui.channel
+                val record = playing?.let { recordings?.action?.invoke(it) }
+                if (recordings != null && playing != null && record != null) {
+                    // It names the channel that plays: the list shows others.
+                    TvButton(
+                        recordings.label(playing),
+                        onClick = record,
+                        icon = SlouchcatIcon.Record.vector,
+                        kind = TvButtonKind.Ghost,
+                        small = true,
+                        modifier = Modifier.testTag(LiveTvListKeys.RECORD),
                     )
                 }
             }
