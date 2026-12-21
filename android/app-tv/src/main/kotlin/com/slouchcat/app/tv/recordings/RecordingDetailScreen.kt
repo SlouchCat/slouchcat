@@ -67,6 +67,7 @@ import com.slouchcat.core.browse.recordings.episodeDigits
 import com.slouchcat.core.browse.recordings.recordingEpisode
 import com.slouchcat.core.browse.recordings.recordingEpisodeTitle
 import com.slouchcat.core.browse.recordings.recordingMediaRes
+import com.slouchcat.core.browse.recordings.recordingPlayTarget
 import com.slouchcat.core.browse.recordings.recordingReasonRes
 import com.slouchcat.core.browse.recordings.recordingTitle
 import com.slouchcat.core.design.SlouchcatIcon
@@ -222,7 +223,7 @@ internal fun NotThere(title: String, onBack: () -> Unit, focus: FocusMemory) {
 private fun firstAction(recording: LiveRecording, state: RecordingUiState, links: RecordingDetailLinks): String {
     val editable = state.canEdit && !recording.notRunHere
     return when {
-        links.play != null && com.slouchcat.core.browse.recordings.recordingPlayTarget(recording) != null -> RecordingDetailKeys.PLAY
+        links.play != null && recordingPlayTarget(recording) != null -> RecordingDetailKeys.PLAY
         links.series != null && recording.seriesKey != null -> RecordingDetailKeys.SERIES
         editable && state.deletable && links.match != null -> RecordingDetailKeys.MATCH
         editable && state.deletable -> RecordingDetailKeys.DELETE
@@ -311,7 +312,7 @@ private fun detailNotes(recording: LiveRecording): List<Pair<String, Boolean>> {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Actions(recording: LiveRecording, state: RecordingUiState, links: RecordingDetailLinks, focus: FocusMemory, onAsk: (DetailAsk) -> Unit, onRemove: () -> Unit) {
-    val target = com.slouchcat.core.browse.recordings.recordingPlayTarget(recording)
+    val target = recordingPlayTarget(recording)
     val editable = state.canEdit && !recording.notRunHere
     FlowRow(Modifier.padding(top = TvDimens.l), horizontalArrangement = Arrangement.spacedBy(TvDimens.l), verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
         val play = links.play

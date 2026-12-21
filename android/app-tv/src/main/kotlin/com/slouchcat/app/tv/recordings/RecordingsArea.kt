@@ -3,6 +3,7 @@ package com.slouchcat.app.tv.recordings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -141,7 +142,7 @@ internal fun RecordingsArea(recordings: TvRecordings, focus: FocusMemory, onAll:
                         )
                     }
                     // The row keeps its three places with fewer cards.
-                    repeat(RECENT_CARDS - items.take(RECENT_CARDS).size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
+                    repeat(RECENT_CARDS - items.take(RECENT_CARDS).size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

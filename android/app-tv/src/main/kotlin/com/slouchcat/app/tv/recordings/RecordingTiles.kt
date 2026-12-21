@@ -28,6 +28,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -167,7 +168,7 @@ internal fun RecordingCard(
     val said = listOfNotNull(state?.text, title, caption, note).joinToString(stringResource(R.string.format_listSeparator))
     val progress = recording.progress?.takeIf { it.positionMs > 0 && it.durationMs > 0 }?.let { (it.positionMs.toFloat() / it.durationMs).coerceIn(0f, 1f) }
     val poster = images?.recordingPosters(recording.id, recording.metadata?.images)
-    val widthPx = with(androidx.compose.ui.platform.LocalDensity.current) { (width ?: TvDimens.Card.Width).roundToPx() }
+    val widthPx = with(LocalDensity.current) { (width ?: TvDimens.Card.Width).roundToPx() }
     val image = poster?.takeIf { !it.isEmpty }?.pick(widthPx)
     if (image != null) {
         TvCard(

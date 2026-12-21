@@ -22,10 +22,11 @@ import com.slouchcat.app.tv.browse.RecordingSeriesRoute
 import com.slouchcat.app.tv.search.rememberVoiceInput
 import com.slouchcat.app.tv.shell.TvScope
 import com.slouchcat.core.api.generated.models.LiveRecording
+import com.slouchcat.core.browse.recordings.MatchChoice
 import com.slouchcat.core.browse.recordings.RecordingActionMessage
 import com.slouchcat.core.browse.recordings.RecordingActionsViewModel
-import com.slouchcat.core.browse.recordings.MatchChoice
 import com.slouchcat.core.browse.recordings.RecordingMatchMessage
+import com.slouchcat.core.browse.recordings.RecordingMatchUiState
 import com.slouchcat.core.browse.recordings.RecordingMatchViewModel
 import com.slouchcat.core.browse.recordings.RecordingMessage
 import com.slouchcat.core.browse.recordings.RecordingSeriesViewModel
@@ -188,7 +189,7 @@ private fun RecordingMatchPage(app: TvScope, id: String) {
             RecordingMatchViewModel(graph.session, graph.media.recordings, id, matchQuery(shown), recordingSeason(shown), recordingEpisode(shown))
         }
     }
-    val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: com.slouchcat.core.browse.recordings.RecordingMatchUiState()
+    val state = vm?.state?.collectAsStateWithLifecycle()?.value ?: RecordingMatchUiState()
     if (vm != null && recording != null) {
         LaunchedEffect(vm) {
             val matched = matchedNow(recording)

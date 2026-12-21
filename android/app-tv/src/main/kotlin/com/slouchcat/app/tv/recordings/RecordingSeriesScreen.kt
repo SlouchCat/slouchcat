@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +46,7 @@ import com.slouchcat.app.tv.livetv.LiveLogo
 import com.slouchcat.app.tv.shell.LocalContentStart
 import com.slouchcat.app.tv.ui.BackdropMode
 import com.slouchcat.app.tv.ui.FocusMemory
+import com.slouchcat.app.tv.ui.LocalOpenedByHeldOk
 import com.slouchcat.app.tv.ui.NoteTone
 import com.slouchcat.app.tv.ui.StartFocus
 import com.slouchcat.app.tv.ui.TvBackdrop
@@ -161,7 +163,7 @@ internal fun RecordingSeriesScreen(state: RecordingSeriesUiState, images: Server
     val order = shown.map { RecordingSeriesKeys.episode(it.id) }
     var before by remember { mutableStateOf(order) }
     val last = focus.last
-    val next = shown.firstNotNullOfOrNull { recording -> recordingPlayTarget(recording)?.let { recording } }
+    val next = nextEpisode(shown)
     val fallback = when {
         gone && shown.isEmpty() || state.missing -> RecordingDetailKeys.BACK
         shown.isEmpty() && state.episodes.items is Loadable.Failed -> RecordingSeriesKeys.RETRY
@@ -355,7 +357,7 @@ private fun EpisodeMenu(recording: LiveRecording, held: Boolean, links: Recordin
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
     val separator = stringResource(R.string.format_separator)
-    androidx.compose.runtime.CompositionLocalProvider(com.slouchcat.app.tv.ui.LocalOpenedByHeldOk provides held) {
+    CompositionLocalProvider(LocalOpenedByHeldOk provides held) {
         TvSideMenu(episodeName(recording), onDismiss = onDismiss, initialFocus = first) {
             Column(Modifier.testTag(RecordingSeriesKeys.MENU), verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
                 val state = stateBadge(recording.state)?.text
