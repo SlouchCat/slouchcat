@@ -883,9 +883,13 @@ func (p problems) mapError(w http.ResponseWriter, r *http.Request, err error) {
 		p.write(w, r, http.StatusConflict, "update_running", "An update is already being installed.")
 	case errors.Is(err, model.ErrUpdaterUnavailable):
 		p.write(w, r, http.StatusServiceUnavailable, "updater_unavailable", "The updater companion is not set up, does not answer or refused the server's token.")
+	case errors.Is(err, model.ErrUpdaterOutdated):
+		p.write(w, r, http.StatusServiceUnavailable, "updater_outdated", "The updater companion is from an older release and cannot switch the multicast companion.")
+	case errors.Is(err, model.ErrCompanionSwitching):
+		p.write(w, r, http.StatusConflict, "companion_switching", "The multicast companion is being switched on or off, or was less than a minute ago.")
 	case errors.Is(err, model.ErrUpdateRefused):
 		var refused *model.UpdateRefusedError
-		code, detail := "update_refused", "The updater refused the install."
+		code, detail := "update_refused", "The updater refused the order."
 		if errors.As(err, &refused) {
 			code = refused.Code
 			if refused.Message != "" {

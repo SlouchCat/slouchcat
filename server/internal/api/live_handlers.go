@@ -243,6 +243,12 @@ func (e serviceProblem) VisitDecideLiveGrantsResponse(w http.ResponseWriter) err
 func (e serviceProblem) VisitListLiveGrantsResponse(w http.ResponseWriter) error   { return e.visit(w) }
 func (e serviceProblem) VisitRevokeLiveGrantResponse(w http.ResponseWriter) error  { return e.visit(w) }
 func (e serviceProblem) VisitGetLiveMulticastResponse(w http.ResponseWriter) error { return e.visit(w) }
+func (e serviceProblem) VisitEnableLiveMulticastCompanionResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
+func (e serviceProblem) VisitDisableLiveMulticastCompanionResponse(w http.ResponseWriter) error {
+	return e.visit(w)
+}
 func (e serviceProblem) VisitUpdateLiveChannelsResponse(w http.ResponseWriter) error {
 	return e.visit(w)
 }
@@ -664,7 +670,18 @@ func (s *server) GetLiveMulticast(ctx context.Context, _ gen.GetLiveMulticastReq
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
-	out := gen.LiveMulticast{Companion: gen.LiveMulticastCompanionMissing, Interfaces: make([]gen.LiveMulticastInterface, 0, len(m.Interfaces))}
+	c := s.opts.Admin.MulticastControl(ctx)
+	out := gen.LiveMulticast{
+		Companion: gen.LiveMulticastCompanionMissing, Interfaces: make([]gen.LiveMulticastInterface, 0, len(m.Interfaces)),
+		Configured: gen.LiveMulticastConfigured(c.Configured),
+		Switch: gen.LiveMulticastSwitch{
+			State: gen.LiveMulticastSwitchState(c.Switch), Code: optString(c.Code), Message: optString(c.Message),
+		},
+	}
+	if c.Order != nil {
+		o := toLiveMulticastOrder(*c.Order)
+		out.Order = &o
+	}
 	if m.Running {
 		out.Companion = gen.LiveMulticastCompanionRunning
 	}
@@ -672,6 +689,31 @@ func (s *server) GetLiveMulticast(ctx context.Context, _ gen.GetLiveMulticastReq
 		out.Interfaces = append(out.Interfaces, gen.LiveMulticastInterface{Name: i.Name, IsDefault: i.IsDefault})
 	}
 	return gen.GetLiveMulticast200JSONResponse(out), nil
+}
+
+// EnableLiveMulticastCompanion and DisableLiveMulticastCompanion ask the updater companion to switch
+// the multicast companion (concept 33): 202 with the order, 409, 422 with the updater's code, 503.
+func (s *server) EnableLiveMulticastCompanion(ctx context.Context, _ gen.EnableLiveMulticastCompanionRequestObject) (gen.EnableLiveMulticastCompanionResponseObject, error) {
+	o, err := s.opts.Admin.SwitchMulticast(ctx, true)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.EnableLiveMulticastCompanion202JSONResponse(toLiveMulticastOrder(o)), nil
+}
+
+func (s *server) DisableLiveMulticastCompanion(ctx context.Context, _ gen.DisableLiveMulticastCompanionRequestObject) (gen.DisableLiveMulticastCompanionResponseObject, error) {
+	o, err := s.opts.Admin.SwitchMulticast(ctx, false)
+	if err != nil {
+		return s.problem(ctx, err), nil
+	}
+	return gen.DisableLiveMulticastCompanion202JSONResponse(toLiveMulticastOrder(o)), nil
+}
+
+func toLiveMulticastOrder(o model.LiveMulticastOrder) gen.LiveMulticastOrder {
+	return gen.LiveMulticastOrder{
+		Direction: gen.LiveMulticastOrderDirection(o.Direction), Phase: gen.LiveMulticastOrderPhase(o.Phase),
+		StartedAt: utc(o.StartedAt), FinishedAt: utc(o.FinishedAt), Code: optString(o.Code), Message: optString(o.Message),
+	}
 }
 
 func (s *server) UpdateLiveChannels(ctx context.Context, req gen.UpdateLiveChannelsRequestObject) (gen.UpdateLiveChannelsResponseObject, error) {

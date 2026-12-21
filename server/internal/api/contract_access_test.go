@@ -542,6 +542,12 @@ var adminRegistry = map[string]adminCall{
 		ownerStatus: http.StatusNotFound},
 	// Package 2 (step K1-11): the companion's state; without one it is «missing», still 200.
 	"getLiveMulticast": {contract: "GET /admin/live/multicast", path: "/admin/live/multicast", ownerStatus: http.StatusOK},
+	// Concept 33 (contract 1.61.0): the fixture has no updater companion;
+	// TestMulticastCompanionOverHTTP talks to a fake one.
+	"enableLiveMulticastCompanion": {contract: "POST /admin/live/multicast/enable", path: "/admin/live/multicast/enable",
+		ownerStatus: http.StatusServiceUnavailable},
+	"disableLiveMulticastCompanion": {contract: "POST /admin/live/multicast/disable", path: "/admin/live/multicast/disable",
+		ownerStatus: http.StatusServiceUnavailable},
 	// Package 3 (step K1-7): the fixture has no channel; an unknown id in a bulk change is left
 	// out, an unknown channel answers 404; the settings change on a fixture of their own.
 	"searchLiveAdminChannels": {contract: "POST /admin/live/channels/search", path: "/admin/live/channels/search",

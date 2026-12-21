@@ -53,7 +53,12 @@ const localProposal: LiveGrantProposal = {
   ],
 };
 
-const missing: LiveMulticast = { companion: 'missing', interfaces: [] };
+const missing: LiveMulticast = {
+  companion: 'missing',
+  interfaces: [],
+  configured: 'unknown',
+  switch: { state: 'missing' },
+};
 
 const noContent = () => new Response(null, { status: 204 });
 
@@ -200,6 +205,8 @@ describe('the network grants of live TV', () => {
           { name: 'eth0', isDefault: true },
           { name: 'eth1', isDefault: false },
         ],
+        configured: 'yes',
+        switch: { state: 'ready' },
       },
     );
     const { user, dialog } = await addMulticast();

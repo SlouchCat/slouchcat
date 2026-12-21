@@ -396,8 +396,14 @@ type AdminService interface {
 	// InstallUpdate asks the updater companion to install the newest release (ADR 0024):
 	// model.ErrUpdaterUnavailable, model.ErrUpdateRunning, *model.UpdateRefusedError.
 	// InstallStatus reads its last install from state.json (idle without one).
+	// SwitchMulticast asks it to switch the multicast companion on or off (concept 33): the errors
+	// of InstallUpdate, model.ErrCompanionSwitching, model.ErrUpdaterOutdated. While an order runs,
+	// InstallUpdate, RestartServer, the restores and CreateBackup answer model.ErrCompanionSwitching.
+	// MulticastControl reports what the updater knows and can do, and the last order.
 	InstallUpdate(ctx context.Context) (model.UpdateInstall, error)
 	InstallStatus(ctx context.Context) (model.UpdateInstall, error)
+	SwitchMulticast(ctx context.Context, on bool) (model.LiveMulticastOrder, error)
+	MulticastControl(ctx context.Context) model.LiveMulticastControl
 	// ListAccounts returns the main account first, then the guests, newest first (A-2).
 	ListAccounts(ctx context.Context) ([]model.AdminAccount, error)
 	// Stats returns the statistics of the last days days: 7, 30, 90 or 365 (*model.ValidationError).

@@ -4252,8 +4252,8 @@ export interface paths {
          * @description Needs at least one library (422 `library_required`). Marks the wizard finished, so
          *     `SessionInfo.setupPending` is false from now on, and restarts the server when the stored
          *     transcode choice differs from what it runs (`AdminSettings.transcodeHwRestart`), through the
-         *     same restart as `restartServer`. While a backup, a restore, an update or another restart keeps
-         *     it from restarting, the answer says `busy` and the restart is left to the administration.
+         *     same restart as `restartServer`. While a backup, a restore, an update, an order for
+         *     the multicast companion or another restart keeps it from restarting, the answer says `busy` and the restart is left to the administration.
          *     Finishing twice changes nothing.
          */
         post: operations["finishSetup"];
@@ -7724,11 +7724,62 @@ export interface paths {
         /**
          * The state of the multicast companion (contract 1.59.0)
          * @description Since contract 1.59.0 (concept 31 package 2, sections 8.2 and 8.5). Whether the companion answers
-         *     on its socket, and the interfaces it allows.
+         *     on its socket, and the interfaces it allows. Since contract 1.61.0 (concept 33) also whether it
+         *     is part of the Compose project (`configured`), whether the updater companion can switch it
+         *     (`switch`) and the last order (`order`). What the updater says is up to ten seconds old, and the
+         *     answer waits for it three seconds at most.
          */
         get: operations["getLiveMulticast"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/multicast/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch the multicast companion on through the updater companion (contract 1.61.0)
+         * @description Since contract 1.61.0 (concept 33, ADR 0024). Asks the updater companion to add the multicast
+         *     companion to the Compose project; the server names no file, image or interface. The updater
+         *     checks first, starts the multicast companion and only then restarts the server, which goes away
+         *     for a moment: streams are cut off. Follow the order with `getLiveMulticast` (`order`). A failed
+         *     order raises no event.
+         */
+        post: operations["enableLiveMulticastCompanion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/live/multicast/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch the multicast companion off through the updater companion (contract 1.61.0)
+         * @description Since contract 1.61.0 (concept 33, ADR 0024). Asks the updater companion to take the multicast
+         *     companion out of the Compose project. The updater checks first, restarts the server without it,
+         *     which goes away for a moment (streams are cut off), and then removes the multicast companion.
+         *     Sources with multicast grants receive nothing afterwards; the grants stay. Follow the order with `getLiveMulticast` (`order`). A failed
+         *     order raises no event.
+         */
+        post: operations["disableLiveMulticastCompanion"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8627,8 +8678,8 @@ export interface components {
         SetupFinished: {
             /**
              * @description `none`: no restart needed. `scheduled`: the server restarts now (as `restartServer`; poll
-             *     `getHealth` from `restartAt` on). `busy`: a backup, restore, update or restart keeps it from
-             *     restarting; the new transcode choice applies after the next restart.
+             *     `getHealth` from `restartAt` on). `busy`: a backup, restore, update, order
+             *     for the multicast companion or restart keeps it from restarting; the new transcode choice applies after the next restart.
              * @enum {string}
              */
             restart: "none" | "scheduled" | "busy";
@@ -18061,11 +18112,79 @@ export interface components {
             /** @description The interface of a multicast grant; absent = the one of the proposal. */
             interface?: string;
         };
-        /** @description Since contract 1.59.0 (concept 31 package 2). */
+        /**
+         * @description Since contract 1.59.0 (concept 31 package 2); `configured`, `switch` and `order` since contract
+         *     1.61.0 (concept 33).
+         */
         LiveMulticast: {
             /** @enum {string} */
             companion: "running" | "missing";
             interfaces: components["schemas"]["LiveMulticastInterface"][];
+            /**
+             * @description Whether the multicast companion is part of the Compose project of the running server;
+             *     `unknown` unless `switch.state` is `ready` or `refuses`.
+             * @enum {string}
+             */
+            configured: "yes" | "no" | "unknown";
+            switch: components["schemas"]["LiveMulticastSwitch"];
+            /** @description The last order, running or ended; absent when there was none. */
+            order?: components["schemas"]["LiveMulticastOrder"];
+        };
+        /**
+         * @description Since contract 1.61.0 (concept 33). Whether the updater companion can switch the multicast
+         *     companion now, off when `configured` is `yes`, else on.
+         */
+        LiveMulticastSwitch: {
+            /**
+             * @description `ready` it would take the order; `refuses` it would refuse it (`code`, `message`); `outdated`
+             *     it answers but is from an older release that does not know the orders; `missing` none is
+             *     configured, it does not answer, or it refused the server's token.
+             * @enum {string}
+             */
+            state: "ready" | "refuses" | "outdated" | "missing";
+            /**
+             * @description Only with `refuses`: `busy` (an update or an order runs, or an order ended less than a minute
+             *     ago), `no_compose_labels`, `outside_deploy_dir`, `compose_file_not_in_env` (no env file has a
+             *     `COMPOSE_FILE` line), `compose_file_unsupported` (the line is not a plain list of names),
+             *     `compose_file_mismatch` (the line and the running project name different files), `env_drift`
+             *     (recreating the server would change its image), `container_name_taken`, `deploy_files` (the
+             *     Compose file is missing and could not be fetched or checked), `companion_refused` (a reason
+             *     that does not read). A newer updater may add codes.
+             */
+            code?: string;
+            /** @description Only with `refuses`; the updater's explanation (English, plain text, no secret). */
+            message?: string;
+        };
+        /**
+         * @description Since contract 1.61.0 (concept 33). The last order that switched the multicast companion, as the
+         *     updater companion writes it to `multicast.json` in the shared folder; read from there, so it
+         *     answers while the updater is down and right after the restart. The phases run `checking`,
+         *     `preparing`, `starting` (only on), `restarting`, `waiting`, `removing` (only off) and end in
+         *     `done`, `rolled_back` (failed after the restart; the old state runs again) or `failed`. A running
+         *     phase older than about 50 minutes while the updater does not answer was interrupted: it counts as
+         *     `failed` without `code`, with a `message`. A refusal (422) is not recorded here.
+         */
+        LiveMulticastOrder: {
+            /** @enum {string} */
+            direction: "on" | "off";
+            /** @enum {string} */
+            phase: "checking" | "preparing" | "starting" | "restarting" | "waiting" | "removing" | "done" | "rolled_back" | "failed";
+            /** Format: date-time */
+            startedAt?: string;
+            /**
+             * Format: date-time
+             * @description Set once the phase is `done`, `rolled_back` or `failed` (absent for an interrupted order).
+             */
+            finishedAt?: string;
+            /**
+             * @description Machine reason of a failed or rolled back order: `probe_failed`, `companion_not_running` (the
+             *     multicast companion did not stay up), `command_failed`, `unhealthy`, `rollback_failed`,
+             *     `interrupted`, `deploy_files`, or one of `LiveMulticastSwitch.code`. A newer updater may add
+             *     codes.
+             */
+            code?: string;
+            /** @description The updater's explanation (English, plain text, no secret). */
+            message?: string;
         };
         LiveMulticastInterface: {
             name: string;
@@ -18290,6 +18409,47 @@ export interface components {
          *     see (`not_found`, concept 32 section 11).
          */
         LiveRecordingSessionNotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since contract 1.61.0. Something else runs: an install of an update or the updater's own update
+         *     (`update_running`), a backup or a restore (`backup_busy`), a scheduled restart or restore
+         *     (`restart_pending`), another order for the multicast companion or one that ended less than a
+         *     minute ago (`companion_switching`). While an order runs, `installUpdate`, `restartServer`, the
+         *     restores and `createBackup` answer `companion_switching`.
+         */
+        LiveMulticastBusy: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since contract 1.61.0. The updater refused before it changed anything. `code` is its reason, one
+         *     of those of `LiveMulticastSwitch.code` or `already_on`, `already_off` (the wanted state is
+         *     already in place); `detail` carries its message.
+         */
+        LiveMulticastRefused: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Since contract 1.61.0. No updater companion is configured, it does not answer, or it refused the
+         *     server's token (`updater_unavailable`); or it is from an older release and does not know the
+         *     orders (`updater_outdated`).
+         */
+        LiveMulticastNoUpdater: {
             headers: {
                 [name: string]: unknown;
             };
@@ -26199,7 +26359,8 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             /**
              * @description Since contract 1.16.0: an install of an update is running (`update_running`); the updater
-             *     companion restarts the server under the backup.
+             *     companion restarts the server under the backup. Since contract 1.61.0 also while it switches
+             *     the multicast companion on or off (`companion_switching`).
              */
             409: {
                 headers: {
@@ -26317,7 +26478,8 @@ export interface operations {
             403: components["responses"]["AdminOnly"];
             /**
              * @description A restart or another restore is already scheduled (`restart_pending`). Since contract
-             *     1.16.0 also while an install of an update is running (`update_running`).
+             *     1.16.0 also while an install of an update is running (`update_running`), since contract 1.61.0
+             *     while the multicast companion is switched on or off (`companion_switching`).
              */
             409: {
                 headers: {
@@ -26380,7 +26542,8 @@ export interface operations {
             };
             /**
              * @description A restart or another restore is already scheduled (`restart_pending`). Since contract
-             *     1.16.0 also while an install of an update is running (`update_running`).
+             *     1.16.0 also while an install of an update is running (`update_running`), since contract 1.61.0
+             *     while the multicast companion is switched on or off (`companion_switching`).
              */
             409: {
                 headers: {
@@ -26427,7 +26590,8 @@ export interface operations {
             /**
              * @description `backup_busy` while a backup or a restore is running (the restart would cut it off),
              *     `restart_pending` while a restart or a restore is already scheduled. Since contract 1.16.0
-             *     `update_running` while an install of an update is running.
+             *     `update_running` while an install of an update is running, since contract 1.61.0
+             *     `companion_switching` while the multicast companion is switched on or off.
              */
             409: {
                 headers: {
@@ -26617,6 +26781,8 @@ export interface operations {
              * @description An install is already running (`update_running`); a backup or a restore is running
              *     (`backup_busy`); a restart or a restore is scheduled (`restart_pending`). While the
              *     install runs, `restartServer`, the restores and `createBackup` answer `update_running`.
+             *     Since contract 1.61.0 `companion_switching` while the updater companion switches the
+             *     multicast companion on or off.
              */
             409: {
                 headers: {
@@ -33367,6 +33533,64 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["AdminOnly"];
+        };
+    };
+    enableLiveMulticastCompanion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description The order started; as the updater reported it when it took the order (`checking` without
+             *     `startedAt` when its answer did not read). The updater answers only after its checks, which
+             *     can take up to a minute.
+             */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveMulticastOrder"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            409: components["responses"]["LiveMulticastBusy"];
+            422: components["responses"]["LiveMulticastRefused"];
+            503: components["responses"]["LiveMulticastNoUpdater"];
+        };
+    };
+    disableLiveMulticastCompanion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description The order started; as the updater reported it when it took the order (`checking` without
+             *     `startedAt` when its answer did not read). The updater answers only after its checks, which
+             *     can take up to a minute.
+             */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveMulticastOrder"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["AdminOnly"];
+            409: components["responses"]["LiveMulticastBusy"];
+            422: components["responses"]["LiveMulticastRefused"];
+            503: components["responses"]["LiveMulticastNoUpdater"];
         };
     };
     updateLiveChannels: {
