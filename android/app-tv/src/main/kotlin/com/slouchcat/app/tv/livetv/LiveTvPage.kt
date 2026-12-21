@@ -394,6 +394,17 @@ internal fun recordLabel(channel: LiveChannel, mark: LiveRecordingMark?): String
     else -> stringResource(R.string.liveTv_recordings_row_cancel, channel.name)
 }
 
+/** The short word of the button «Aufnehmen» of a line, shown in focus; [recordLabel] is said. */
+@Composable
+private fun recordWord(mark: LiveRecordingMark?): String = stringResource(
+    when {
+        mark == null -> R.string.liveTv_recordings_choice_record
+        mark.canEdit != true -> R.string.liveTv_recordings_choice_open
+        mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording -> R.string.liveTv_recordings_choice_stop
+        else -> R.string.liveTv_recordings_choice_cancel
+    },
+)
+
 /** What «Aufnehmen» records for a line: the programme now, or from now without programme data (W-C of the review of 7b). */
 internal fun recordTarget(channel: LiveChannel, logo: Any?): RecordTarget {
     val now = channel.now
@@ -487,9 +498,15 @@ private fun ChannelLine(
         )
         val record = recordings?.let { recordAction(channel, it, logo(channel)) }
         if (recordings != null && record != null) {
+            // Shown below it only the short word, said the whole sentence with the channel (K-2 of
+            // the design review of 7c): the word stays inside the list and off the line's texts.
             IconAction(
                 recordIcon(mark),
-                recordLabel(channel, mark),
+                recordWord(mark),
+                said = recordLabel(channel, mark),
+                labelAlign = Alignment.End,
+                // Below the two round buttons, right of the line's texts.
+                labelWidth = TvDimens.Browse.IconButton * 2 + TvDimens.l,
                 onClick = record,
                 pressed = mark != null,
                 modifier = Modifier.focusKey(focus, LiveTvPageFocus.record(channel.id)).testTag(LiveTvPageKeys.record(channel.id)),
