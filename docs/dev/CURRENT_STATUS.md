@@ -2889,6 +2889,19 @@ einen Test; wo die Korrektur vor dem Test stand, ist der rote Lauf durch Zurück
 - Belege: `--tests '*livetv*' '*recordings*' '*notifications*' '*player*'` 285 Tests, 0 Fehler;
   `*SwapTest` `*item*` `*audio*` dazu, 0 Fehler; `task web:check:fast` «i18n: 22 language files, no errors».
 
+**Block B (Teil 2, Code):**
+
+- Commits `7efcad77b` bis `820df2575`: Speicherbalken der Downloads wirft bei vollem Gerät nicht mehr (H-m; rot
+  `IllegalArgumentException`, grün); «Läuft gerade» mit «Alle», Fehler eines Blocks nur einmal (H-j; rot, grün);
+  Reiter: Linie unter dem gewählten Reiter und Rollen nur der Reiterzeile (H-e und Design B1; rot «Actual width
+  is 0.0.dp» und «expected:<1500> but was:<0>», grün); Prüfhelfer der Lazy-Listen lässt nichts mehr ungeprüft
+  durch (H-f; `ScrollChecksTest` rot mit dem alten Helfer, grün; keine bestehende Seite scheitert); Raster
+  «Fertig» je Zeile ein Lazy-Eintrag (H-l; rot, grün); gemeinsamer `recordingsHost` für Bereich und Seite, nur
+  `LiveTvScreen` blendet ohne Aufnahmen aus (H-h); Programmführer als Ziel «Programm» mit eigener Leiste und
+  einem Zurück hinaus (H-b; rot «Selected = 'true'», grün); Testlücken Kontingent, alle Längen, halbe Serie
+  (H-g); Prozent über das Zahlformat, Importe sortiert (H-n).
+- Block C (QA A1, A2, A3, A5) geht in Teil 2 auf (Design W7, B2, W1, W3); A6 bleibt.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
