@@ -95,9 +95,17 @@ data object RadioRoute
 @Serializable
 data object RadioListenRoute
 
-/** «Fernsehen» (concept 31, package 1): the first channel in full screen, without the rail. */
+/** «Fernsehen» (concept 32, E-M2 and E-M17): the channel list with the recordings, in the frame of the shell. */
 @Serializable
 data object LiveTvRoute
+
+/** The live picture of «Fernsehen» (concept 31, package 1; E-M17): full screen, without the rail; always above [LiveTvRoute]. */
+@Serializable
+data object LiveTvPictureRoute
+
+/** «Aufnahmen» (concept 32, E-M15): the recordings of the account in rows, a rail entry after «Fernsehen». */
+@Serializable
+data object RecordingsRoute
 
 /**
  * Where «Abspielen» of a title leads (stage 4): an audiobook or an episode to the audio player, a

@@ -105,7 +105,8 @@ class RegistryTest {
                 com.slouchcat.app.tv.browse.PlayerRoute::class,
                 com.slouchcat.app.tv.browse.ListenRoute::class,
                 com.slouchcat.app.tv.browse.RadioListenRoute::class,
-                com.slouchcat.app.tv.browse.LiveTvRoute::class,
+                // The live picture, not the page «Fernsehen» (concept 32, E-M17).
+                com.slouchcat.app.tv.browse.LiveTvPictureRoute::class,
             ),
             registry.fullScreen,
         )

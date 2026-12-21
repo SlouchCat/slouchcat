@@ -10051,6 +10051,11 @@
     }
   },
   "tv": {
+    "liveTv": {
+      "menuHint": "Menütaste oder OK gedrückt halten: weitere Aktionen",
+      "menu": "Menü: {{name}}",
+      "recentEmptyBody": "Aufnahmen programmierst du im Programmführer oder im Menü einer Senderzeile."
+    },
     "shell": {
       "media": "Medien",
       "switchProfile": "Profil wechseln",

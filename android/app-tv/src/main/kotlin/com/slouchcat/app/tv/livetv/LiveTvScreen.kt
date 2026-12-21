@@ -552,11 +552,11 @@ private fun Digits(digits: String, modifier: Modifier) {
  * «Sender wird geladen» after the same second as a picture that does not come.
  */
 @Composable
-private fun ListLoading() {
+internal fun ListLoading(modifier: Modifier = Modifier) {
     var hint by remember { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
     val title = stringResource(R.string.liveTv_title)
-    Box(Modifier.fillMaxSize().focusRequester(focus).focusable().semantics { contentDescription = title }) {
+    Box(modifier.fillMaxSize().focusRequester(focus).focusable().semantics { contentDescription = title }) {
         if (hint) TvBusy(stringResource(R.string.liveTv_loading), Modifier.align(Alignment.Center))
     }
     LaunchedEffect(Unit) {
@@ -576,7 +576,7 @@ private fun ListLoading() {
  * on to another channel; not where the message holds for every channel (a limit, the test mode)
  * and not where Up and Down move between the rows of buttons.
  */
-private data class Notice(
+internal data class Notice(
     @StringRes val title: Int,
     @StringRes val body: Int?,
     val retry: Boolean,
@@ -584,7 +584,7 @@ private data class Notice(
     val zaps: Boolean = !watchAlong,
 )
 
-private fun message(ui: LiveTvUi): Notice? = when (ui.list) {
+internal fun message(ui: LiveTvUi): Notice? = when (ui.list) {
     ChannelList.Loading -> null
     ChannelList.NoChannel -> Notice(R.string.liveTv_noChannelHere, null, retry = false)
     ChannelList.NotAllowed -> Notice(R.string.liveTv_notAllowed, null, retry = false)
@@ -612,7 +612,7 @@ private fun message(ui: LiveTvUi): Notice? = when (ui.list) {
 
 /** [onList]: «Senderliste», `null` while there is no list; [listOpen]: it lies over the message, which takes the focus back when it closes. */
 @Composable
-private fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents, listOpen: Boolean, onList: (() -> Unit)?) {
+internal fun Message(notice: Notice, ui: LiveTvUi, events: LiveTvEvents, listOpen: Boolean, onList: (() -> Unit)?) {
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
     val separator = stringResource(R.string.format_separator)

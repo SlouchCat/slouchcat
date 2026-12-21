@@ -141,6 +141,8 @@ fun TvButton(
  * (a channel logo), [below] under the second line (now and next of a channel), [trailing] before
  * the check mark or chevron (the star of a channel); they learn whether the row has the focus.
  * [onLongClick]: OK held (the system's first repeat of the key), and the long click of a screen reader.
+ * [danger]: an action that ends or removes something (concept 32 14.6: after «öffnen», in the danger
+ * colour); at rest its title and icon take the danger colour, in focus it turns light like every row.
  */
 @Composable
 fun TvMenuItem(
@@ -157,8 +159,10 @@ fun TvMenuItem(
     below: (@Composable (focused: Boolean) -> Unit)? = null,
     trailing: (@Composable (focused: Boolean) -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    danger: Boolean = false,
 ) {
     val c = SlouchcatTheme.colors
+    val rest = if (danger) c.danger else c.tx
     val shape = RoundedCornerShape(TvDimens.radiusMenuItem)
     Surface(
         onClick = onClick,
@@ -173,13 +177,13 @@ fun TvMenuItem(
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = Color.Transparent,
-            contentColor = c.tx,
+            contentColor = rest,
             focusedContainerColor = c.tx,
             focusedContentColor = c.bg,
             pressedContainerColor = c.tx,
             pressedContentColor = c.bg,
             disabledContainerColor = Color.Transparent,
-            disabledContentColor = c.tx,
+            disabledContentColor = rest,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScaleSmall),
     ) {
@@ -196,7 +200,7 @@ fun TvMenuItem(
                 Box(
                     Modifier.size(TvDimens.Menu.IconBox).clip(RoundedCornerShape(TvDimens.radiusIconBox)).background(if (focused) c.bg else c.s3),
                     contentAlignment = Alignment.Center,
-                ) { TvIcon(icon, TvDimens.Menu.Icon, tint = c.tx) }
+                ) { TvIcon(icon, TvDimens.Menu.Icon, tint = rest) }
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = TvType.largeStrong, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -296,8 +300,8 @@ fun TvNote(text: String, modifier: Modifier = Modifier, tone: NoteTone = NoteTon
     }
 }
 
-/** The tone of a [TvBadge] (`.badge`, `.badge.acc`, `.badge.ok`, `.badge.warn`). */
-enum class BadgeTone { Plain, Accent, Ok, Warn }
+/** The tone of a [TvBadge] (`.badge`, `.badge.acc`, `.badge.ok`, `.badge.warn`, `.badge.bad`: «Fehlgeschlagen»). */
+enum class BadgeTone { Plain, Accent, Ok, Warn, Bad }
 
 /** `.badge`: a small framed label, optionally with an icon or the accent dot. */
 @Composable
@@ -315,6 +319,7 @@ fun TvBadge(
         tone == BadgeTone.Plain -> c.frame
         tone == BadgeTone.Accent -> c.accent
         tone == BadgeTone.Ok -> c.ok
+        tone == BadgeTone.Bad -> c.danger
         else -> c.warn
     }
     val shape = RoundedCornerShape(TvDimens.radiusBadge)

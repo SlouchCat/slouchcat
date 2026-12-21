@@ -30,7 +30,13 @@ import androidx.navigation.compose.composable
 import com.slouchcat.app.tv.TvGraph
 import com.slouchcat.app.tv.audio.AudioFeature
 import com.slouchcat.app.tv.audio.AudioForeground
+import com.slouchcat.app.tv.browse.LiveTvPictureRoute
 import com.slouchcat.app.tv.browse.LiveTvRoute
+import com.slouchcat.app.tv.browse.RecordingsRoute
+import com.slouchcat.app.tv.recordings.rememberTvRecordings
+import com.slouchcat.app.tv.ui.rememberFocusMemory
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.slouchcat.app.tv.shell.Label
 import com.slouchcat.app.tv.shell.RailEntry
 import com.slouchcat.app.tv.shell.RailMedia
@@ -73,10 +79,12 @@ import java.util.Collections
 import java.util.WeakHashMap
 
 /**
- * «Fernsehen» (concept 31, packages 1 and 3): an entry of the rail just before the radio, shown
- * only when `getSession` says `liveTv` (the server decides, rule 12); OK opens the channel watched
- * last on this TV, else the one with the smallest number, in full screen ([LiveTvRoute], without
- * the rail): from the rail to the picture 2 presses (11.5, B.13). Starting TV stops the radio
+ * «Fernsehen» (concept 31, packages 1 and 3; concept 32 E-M2, E-M16 to E-M18): an entry of the
+ * rail just before the radio, shown only when `getSession` says `liveTv` (the server decides, rule
+ * 12); OK opens the page «Fernsehen» ([LiveTvRoute], in the frame of the shell) with the channels
+ * and the recording area, starting at the channel watched last on this TV; OK on a line opens the
+ * live picture ([LiveTvPictureRoute], without the rail), and only that asks for a reception (E-M2).
+ * Back from the picture leads to the page. Starting TV stops the radio
  * (`AudioFeature`). Now and next, logos and the programme guide (package 6): the times show on the
  * clock of the device ([wallClock], [zone], read again every [TICK_MS]), the list loads again at
  * programme boundaries on the same clock, the logos come through the app's image loader. Package 8:
@@ -101,7 +109,7 @@ class LiveTvFeature(
     /** The answer of the graph shown last: the rail reads it as Compose state, so it follows the answer. */
     private val shown = mutableStateOf<MutableState<Boolean>?>(null)
 
-    override val fullScreen = setOf(LiveTvRoute::class)
+    override val fullScreen = setOf(LiveTvPictureRoute::class)
 
     override val media = listOf(
         RailMedia {
@@ -130,46 +138,123 @@ class LiveTvFeature(
         }
     }
 
+    /** The ViewModel of «Fernsehen» in [owner]: the page and the live picture above it share it (E-M17). */
+    @Composable
+    private fun liveTvViewModel(graph: TvGraph, owner: ViewModelStoreOwner): LiveTvViewModel {
+        val context = LocalContext.current.applicationContext
+        return viewModel(owner) {
+            LiveTvViewModel(
+                channels = channels(graph),
+                player = player(context, graph),
+                streamUrl = { id -> graph.session.server?.let { ServerPaths.absolute(it, "/api/v1/live/channels/$id/stream") } },
+                sessionEvents = graph.sessionEvents,
+                epoch = { graph.session.epoch.value },
+                clock = SystemClock::elapsedRealtime,
+                codecs = { withContext(background) { codecs(context, graph) } },
+                last = last(context),
+                wallClock = wallClock,
+                favorites = favorites(graph),
+                pauses = pauses(graph),
+                leave = graph.scope,
+            )
+        }
+    }
+
+    /** The clock of the device for now and next and the line «jetzt»; the zone may change while the page is open. */
+    @Composable
+    private fun liveClock(guideVm: LiveTvGuideViewModel): LiveTvClock {
+        val clock by produceState(LiveTvClock(wallClock(), zone())) {
+            while (true) {
+                delay(TICK_MS)
+                value = LiveTvClock(wallClock(), zone())
+                guideVm.tick()
+            }
+        }
+        return clock
+    }
+
     @OptIn(UnstableApi::class)
     override fun NavGraphBuilder.register(app: TvScope) {
         val graph = app.graph
         val navigator = app.navigator
+        // The page «Fernsehen» (E-M2, E-M17): the channels and the recordings in the frame of the
+        // shell; opening it asks for no reception. Back leads where it came from (E-M18).
         composable<LiveTvRoute> {
-            val context = LocalContext.current.applicationContext
-            val vm = viewModel {
-                LiveTvViewModel(
-                    channels = channels(graph),
-                    player = player(context, graph),
-                    streamUrl = { id -> graph.session.server?.let { ServerPaths.absolute(it, "/api/v1/live/channels/$id/stream") } },
-                    sessionEvents = graph.sessionEvents,
-                    epoch = { graph.session.epoch.value },
-                    clock = SystemClock::elapsedRealtime,
-                    codecs = { withContext(background) { codecs(context, graph) } },
-                    last = last(context),
-                    wallClock = wallClock,
-                    favorites = favorites(graph),
-                    pauses = pauses(graph),
-                    leave = graph.scope,
-                )
-            }
+            val owner = checkNotNull(LocalViewModelStoreOwner.current)
+            val vm = liveTvViewModel(graph, owner)
             val guideVm = viewModel(key = GUIDE) { LiveTvGuideViewModel(guide(graph), wallClock, zone) }
             val ui by vm.ui.collectAsStateWithLifecycle()
+            val lastSeen by vm.lastSeen.collectAsStateWithLifecycle()
+            val returned by vm.returned.collectAsStateWithLifecycle()
             val guideUi by guideVm.ui.collectAsStateWithLifecycle()
-            // The clock of the device for now and next and the line «jetzt»; the zone may change while the page is open.
-            val clock by produceState(LiveTvClock(wallClock(), zone())) {
-                while (true) {
-                    delay(TICK_MS)
-                    value = LiveTvClock(wallClock(), zone())
-                    guideVm.tick()
-                }
-            }
+            val clock = liveClock(guideVm)
             val server = graph.session.server
             val logo = remember(server) { { channel: LiveChannel -> liveLogoUrl(server, channel) } }
-            LaunchedEffect(vm) {
-                vm.messages.collect { message ->
-                    when (message) {
-                        is LiveTvMessage.FavoriteFailed -> graph.toasts.show(R.string.liveTv_favoriteFailed, message.name)
+            val focus = rememberFocusMemory()
+            val recordings = rememberTvRecordings(graph, owner, onChanged = vm::refreshMarks, onClosed = focus::restore)
+            FavoriteToasts(graph, vm)
+            LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.pageShown(true) }
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.pageShown(false) }
+            val watch: (Long) -> Unit = { id ->
+                vm.choose(id)
+                navigator.navigate(LiveTvPictureRoute)
+            }
+            LiveTvPage(
+                ui = ui,
+                lastSeen = lastSeen,
+                returned = returned,
+                onReturned = vm::returnTaken,
+                clock = clock,
+                logo = logo,
+                focus = focus,
+                recordings = recordings,
+                onAllRecordings = navigator.opener(RecordingsRoute),
+                events = object : LiveTvPageEvents {
+                    override fun onWatch(channelId: Long) = watch(channelId)
+
+                    override fun onFavorite(channelId: Long) = vm.toggleFavorite(channelId)
+
+                    override fun onGroup(choice: LiveTvGroup) = vm.chooseGroup(choice)
+
+                    override fun onGuide(channelId: Long?) = guideVm.open(vm.ui.value.shown, channelId)
+
+                    override fun onRetry() = vm.retry()
+
+                    override fun onBack() {
+                        navigator.back()
                     }
+                },
+            )
+            val guideOpen = guideUi.state != GuideState.Closed
+            // The guide closed over the page: the focus goes back to the line it was opened from.
+            LaunchedEffect(guideOpen) { if (!guideOpen) focus.restore() }
+            if (ui.list is ChannelList.Ready && guideOpen) {
+                LiveTvGuide(
+                    guideUi,
+                    logo,
+                    guideEvents(guideVm) { id ->
+                        guideVm.close()
+                        watch(id)
+                    },
+                )
+            }
+        }
+        // The live picture (concept 31, 11.5; E-M17): full screen, above the page; it plays while it is open.
+        composable<LiveTvPictureRoute> { entry ->
+            val owner = remember(entry) { navigator.entry(LiveTvRoute) } ?: checkNotNull(LocalViewModelStoreOwner.current)
+            val vm = liveTvViewModel(graph, owner)
+            val guideVm = viewModel(owner, key = GUIDE) { LiveTvGuideViewModel(guide(graph), wallClock, zone) }
+            val ui by vm.ui.collectAsStateWithLifecycle()
+            val guideUi by guideVm.ui.collectAsStateWithLifecycle()
+            val clock = liveClock(guideVm)
+            val server = graph.session.server
+            val logo = remember(server) { { channel: LiveChannel -> liveLogoUrl(server, channel) } }
+            FavoriteToasts(graph, vm)
+            DisposableEffect(vm) {
+                vm.openPicture()
+                onDispose {
+                    guideVm.close()
+                    vm.closePicture()
                 }
             }
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onBackground() }
@@ -213,24 +298,27 @@ class LiveTvFeature(
                 clock = clock,
                 logo = logo,
                 guide = guideUi,
-                guideEvents = object : LiveTvGuideEvents {
-                    override fun onMove(delta: Int) = guideVm.move(delta)
-
-                    override fun onStep(delta: Int) = guideVm.step(delta)
-
-                    override fun onJump(number: Int) = guideVm.jump(number)
-
-                    override fun onWatch(channelId: Long) {
-                        guideVm.close()
-                        vm.play(channelId)
-                    }
-
-                    override fun onClose() = guideVm.close()
-
-                    override fun onRetry() = guideVm.retry()
+                guideEvents = guideEvents(guideVm) { id ->
+                    guideVm.close()
+                    vm.play(id)
                 },
             )
         }
+    }
+
+    /** The events of the guide; [watch] a channel chosen in it. */
+    private fun guideEvents(guideVm: LiveTvGuideViewModel, watch: (Long) -> Unit) = object : LiveTvGuideEvents {
+        override fun onMove(delta: Int) = guideVm.move(delta)
+
+        override fun onStep(delta: Int) = guideVm.step(delta)
+
+        override fun onJump(number: Int) = guideVm.jump(number)
+
+        override fun onWatch(channelId: Long) = watch(channelId)
+
+        override fun onClose() = guideVm.close()
+
+        override fun onRetry() = guideVm.retry()
     }
 
     companion object {
@@ -260,6 +348,18 @@ class DataStoreLastLiveChannel(context: Context) : LastLiveChannel {
 
     private companion object {
         val LAST = longPreferencesKey("last_channel")
+    }
+}
+
+/** A star the server did not take: a toast (K31-F-52). */
+@Composable
+private fun FavoriteToasts(graph: TvGraph, vm: LiveTvViewModel) {
+    LaunchedEffect(vm) {
+        vm.messages.collect { message ->
+            when (message) {
+                is LiveTvMessage.FavoriteFailed -> graph.toasts.show(R.string.liveTv_favoriteFailed, message.name)
+            }
+        }
     }
 }
 

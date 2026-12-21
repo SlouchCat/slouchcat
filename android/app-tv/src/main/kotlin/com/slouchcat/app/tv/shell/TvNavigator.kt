@@ -74,6 +74,12 @@ class TvNavigator(
         nav.navigate(route) { popUpTo(top.destination.id) { inclusive = true } }
     }
 
+    /**
+     * The page of [route] in the stack, `null` without it: a page above it shares its ViewModels
+     * (the live picture above «Fernsehen»).
+     */
+    fun entry(route: Any): NavBackStackEntry? = runCatching { nav.getBackStackEntry(route) }.getOrNull()
+
     /** Whether a page of [route] (equal arguments) is in the stack. */
     private fun has(route: Any): Boolean = runCatching { nav.getBackStackEntry(route) }.isSuccess
 

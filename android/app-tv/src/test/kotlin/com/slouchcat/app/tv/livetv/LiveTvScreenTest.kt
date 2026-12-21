@@ -25,6 +25,9 @@ import com.slouchcat.app.tv.testing.TV
 import com.slouchcat.app.tv.testing.TestAudio
 import com.slouchcat.core.api.ApiResult
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelList
 import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
@@ -62,9 +65,11 @@ import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * «Fernsehen» on the TV (concept 31, packages 1 and 3; rule 8): the rail entry only with
- * `liveTv` (K31-F-60), before the radio; OK plays the first channel in full screen over its stream
- * address (K31-F-10); the hint after 1 s without picture, the name and «LIVE» for 4 s; Up and Down
- * switch the channel; Back closes the overlay first, then leaves and ends the request; the messages
+ * `liveTv` (K31-F-60), before the radio; it opens the page «Fernsehen» (concept 32, E-M17; its own
+ * test is [LiveTvPageTest]), and OK on its start line plays that channel in full screen over its
+ * stream address (K31-F-10); the hint after 1 s without picture, the name and «LIVE» for 4 s; Up and
+ * Down switch the channel; Back closes the overlay first, then returns to the page and ends the
+ * request, Back from the page leaves and releases the player; the messages
  * with «Nochmals» only where it helps; starting TV stops the radio; Play/Pause, «Pausiert», the lag
  * behind live, fast-forward to live and «Pause-Speicher voll» (package 7). The channel list over the
  * picture has its own test ([LiveTvListScreenTest]).
@@ -109,10 +114,17 @@ class LiveTvScreenTest {
 
     private fun s(id: Int, vararg args: Any) = pages.s(id, *args)
 
+    /** A profile without a recording folder (concept 32, E-M9): the TV as before, no area, no record button. */
+    private val noRecordings = com.slouchcat.core.browse.testing.FakeRecordings(
+        storageAnswer = com.slouchcat.core.api.ApiResult.Ok(
+            com.slouchcat.core.browse.testing.recordingStorage(com.slouchcat.core.api.generated.models.LiveRecordingFolderState.LiveRecordingFolderStateUnset),
+        ),
+    )
+
     private fun open(liveTv: Boolean = true) {
         val auth = FakeAuth().apply { if (liveTv) info = ApiResult.Ok(sessionInfo().copy(liveTv = true)) }
         val features = com.slouchcat.app.tv.shell.features.filterNot { it is AudioFeature || it is LiveTvFeature || it is PlayerFeature } + audio.feature + live
-        pages.show({ it.copy(home = FakeHome(), radio = radio) }, features = features, auth = auth)
+        pages.show({ it.copy(home = FakeHome(), radio = radio, recordings = noRecordings) }, features = features, auth = auth)
     }
 
     private fun idle(ms: Long) {
@@ -123,9 +135,17 @@ class LiveTvScreenTest {
 
     private fun entry(key: String) = compose.onAllNodes(hasTestTag(ShellTags.entry(key))).fetchSemanticsNodes()
 
-    private fun openTv() {
+    /**
+     * The rail entry opens the page «Fernsehen» (E-M2, E-M17); with [picture] OK on its start line
+     * (the channel watched last, else the first) opens the live picture.
+     */
+    private fun openTv(picture: Boolean = true) {
         pages.waitFor(s(R.string.nav_liveTv))
         pages.openRail(s(R.string.nav_liveTv))
+        idle(FRAME)
+        if (!picture) return
+        compose.onNode(hasTestTag(LiveTvPageKeys.PAGE)).assertExists()
+        remote.ok()
         idle(FRAME)
     }
 
@@ -182,10 +202,18 @@ class LiveTvScreenTest {
         remote.back()
         compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertDoesNotExist()
         compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertExists()
-        // The next Back leaves; leaving ends the request.
+        // The next Back leaves the picture for the page «Fernsehen» (E-M17); that ends the request.
         remote.back()
         idle(FRAME)
         compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertDoesNotExist()
+        compose.onNode(hasTestTag(LiveTvPageKeys.PAGE)).assertExists()
+        assertEquals(listOf("stop", "background"), player.calls.takeLast(2))
+        assertTrue(!player.released)
+        remote.assertFocused("Das Erste")
+        // Back from the page leaves «Fernsehen» (E-M18); the player goes with it.
+        remote.back()
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvPageKeys.PAGE)).assertDoesNotExist()
         assertTrue(player.released)
     }
 
@@ -212,16 +240,16 @@ class LiveTvScreenTest {
     fun aProfileWithoutTheRightGetsItsMessageWithoutRetry() {
         channels = ApiResult.NotFound
         open()
-        openTv()
+        openTv(picture = false)
         pages.waitFor(s(R.string.liveTv_notAllowed))
         remote.assertFocused(s(R.string.common_back))
-        remote.assertEveryControlReachable()
+        remote.assertEveryControlReachable(pages.page)
         assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.liveTv_retry))).fetchSemanticsNodes().isEmpty())
         assertTrue(player.opens.isEmpty())
         remote.ok()
         idle(FRAME)
         compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.liveTv_notAllowed))).fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
-        // «Zurück» left the full screen: the rail is back.
+        // «Zurück» left the page «Fernsehen» (E-M18).
         pages.waitFor(s(R.string.nav_liveTv))
         assertTrue(entry(LiveTvFeature.LIVE_TV).isNotEmpty())
     }
@@ -230,11 +258,21 @@ class LiveTvScreenTest {
     fun whileTheListLoadsTheHintComesAfterASecondAndBackLeaves() {
         gate = CompletableDeferred()
         open()
-        openTv()
+        // The page «Fernsehen» is a page of the shell now (E-M17): its transition takes frames, so the
+        // clock is held while OK opens it and the second of the hint is counted from the press.
+        pages.waitFor(s(R.string.nav_liveTv))
+        remote.left()
+        remote.up(MAX_RAIL)
+        while (!remote.focusedLabel().contains(s(R.string.nav_liveTv))) remote.down()
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        compose.mainClock.advanceTimeBy(LOADING_MS / 2)
+        compose.onNode(hasTestTag(LiveTvPageKeys.PAGE)).assertExists()
         assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.liveTv_loading))).fetchSemanticsNodes().isEmpty())
-        remote.assertFocused(s(R.string.liveTv_title))
-        idle(LOADING_MS)
+        compose.mainClock.advanceTimeBy(LOADING_MS)
+        compose.mainClock.autoAdvance = true
         pages.waitFor(s(R.string.liveTv_loading))
+        remote.assertFocused(s(R.string.liveTv_title))
         remote.back()
         idle(FRAME)
         pages.waitFor(s(R.string.nav_liveTv))
@@ -257,7 +295,7 @@ class LiveTvScreenTest {
     fun noChannelSaysSo() {
         channels = list()
         open()
-        openTv()
+        openTv(picture = false)
         pages.waitFor(s(R.string.liveTv_noChannelHere))
         assertTrue(player.opens.isEmpty())
     }
@@ -266,11 +304,16 @@ class LiveTvScreenTest {
     fun aDisturbedStartOffersRetryAndRetryPlays() {
         channels = ApiResult.Offline
         open()
-        openTv()
+        openTv(picture = false)
         pages.waitFor(s(R.string.liveTv_disturbed))
         remote.assertFocused(s(R.string.liveTv_retry))
-        remote.assertEveryControlReachable()
+        remote.assertEveryControlReachable(pages.page)
         channels = list(channel(5, "ZDF", 2))
+        remote.ok()
+        idle(FRAME)
+        // The page asks for no reception (E-M2); OK on the line opens the picture.
+        assertTrue(player.opens.isEmpty())
+        remote.assertFocused("ZDF")
         remote.ok()
         idle(FRAME)
         assertEquals(listOf("$STREAM/5/stream"), player.opens)
@@ -456,11 +499,14 @@ class LiveTvScreenTest {
         pages.waitFor(s(R.string.liveTv_pauseToLive))
         pages.waitFor(s(R.string.liveTv_live))
         assertTrue(!shows(s(R.string.liveTv_pauseBufferFull)))
-        // Back leaves; leaving ends the request with the page.
+        // Back leaves the picture; that ends the request (E-M17), leaving the page releases the player.
         remote.back()
         remote.back()
         idle(FRAME)
         compose.onNode(hasTestTag(LiveTvKeys.PICTURE)).assertDoesNotExist()
+        assertEquals(listOf("stop", "background"), player.calls.takeLast(2))
+        remote.back()
+        idle(FRAME)
         assertTrue(player.released)
     }
 
@@ -623,6 +669,7 @@ class LiveTvScreenTest {
     private companion object {
         const val FRAME = 100L
         const val LOADING_MS = 1_000L
+        const val MAX_RAIL = 14
         const val STREAM = "https://media.example.test/api/v1/live/channels"
 
         /** The second width (rule 8): a TV that reports 1280 × 720 dp. */

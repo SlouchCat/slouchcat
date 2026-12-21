@@ -10051,6 +10051,11 @@
     }
   },
   "tv": {
+    "liveTv": {
+      "menuHint": "Menu key or hold OK: more actions",
+      "menu": "Menu: {{name}}",
+      "recentEmptyBody": "You schedule recordings in the programme guide or in the menu of a channel line."
+    },
     "shell": {
       "media": "Media",
       "switchProfile": "Switch profile",

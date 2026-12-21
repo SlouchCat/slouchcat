@@ -2967,6 +2967,47 @@ ausser N-4), ab `17e62835f`, nur lokal:
   nichts und bleibt wie sie ist. `marksOf`, `guideMarkWords`, `toEndMs` mit `GROWTH_EDGE_MS` und
   `stopWordsAfter` liegen in `app-mobile` und sind dort nachzubauen.
 
+### Bau: Paket 7, Schritt C (TV)
+
+Konzept 32, Paket 7, Schritt C: die Aufnahmen in der Android-TV-App (`android/app-tv`), nur lokal auf
+`claude/aufnahmen`. Dieser Lauf baut C1 bis C3 mit den Bausteinen und den Menüs aus C5, die C1 bis C3 öffnen.
+
+**C1 Fernsehen (E-M2, E-M16 bis E-M18):**
+
+- Zwei Routen: `LiveTvRoute` ist die Seite «Fernsehen» im Rahmen der Leiste (`LiveTvPage.kt`),
+  `LiveTvPictureRoute` das Livebild ohne Leiste. Beide teilen das `LiveTvViewModel` und das
+  Programmführer-Modell am Eintrag der Seite (`TvNavigator.entry`). Ein Empfang startet nur bei offenem Bild
+  (`openPicture`, `closePicture`, `onForeground`); das Schliessen des Bilds beendet die Anfrage, der Player
+  bleibt bis zum Verlassen der Seite. Die Seite startet beim zuletzt gesehenen Sender («Zuletzt gesehen»),
+  zurück aus dem Bild auf der Zeile des Senders, der lief.
+- Senderzeile: OK öffnet das Bild; Rechts führt zum Stern, dann zu «Aufnehmen» (rund, `IconAction`), dann in den
+  Aufnahmebereich; Menütaste oder OK lang öffnen das Menü der Zeile («Schauen», Stern, «Aufnehmen» oder
+  «Aufnahme beenden»/«Aufnahme absagen» in Gefahrfarbe nach Rückfrage, «Programmführer»), eine Zeile sagt es.
+  Programmführer-Taste, Ziffern und Sender ± wie in der Liste über dem Bild. Die Liste über dem Bild bleibt
+  unverändert (Rechts = Programmführer, OK lang = Stern).
+- Aufnahmebereich rechts (`RecordingsArea.kt`): Speicher, «Läuft gerade», «Geplant» (wartende zuerst, zwei),
+  «Serienaufnahmen» (zwei), «Zuletzt aufgenommen» (drei), je mit leerem Satz oder «Erneut versuchen». Jede Kachel
+  öffnet ihr Menü (laufend, geplant, Regel, fertig) mit Beenden, Planung entfernen, Regel löschen, Löschen.
+  «Alle Aufnahmen» erscheint erst, wenn die Seite «Aufnahmen» (C2) eingetragen ist.
+- Ohne Aufnahmeordner oder ohne Recht: kein Knopf, kein Bereich, eine Spalte. Ohne Fernsehrecht: kein Eintrag.
+- Bausteine: `TvRecordings`/`rememberTvRecordings` (Modelle je Sitzungsepoche, Meldungen als Toast, Menüs und
+  Rückfragen), `RecordingTexts.kt`, `RecordingStorage.kt`, `RecordingTiles.kt` (Kachel, Karte über `TvCard`,
+  Ersatzkarte), `RecordingMenus.kt`, `BadgeTone.Bad`, `TvMenuItem(danger = …)`.
+- Neue Texte in `de` und `en`: `tv.liveTv.menuHint`, `tv.liveTv.menu`, `tv.liveTv.recentEmptyBody`.
+- **Angepasste vorhandene Tests:** die Helfer `openTv` in `LiveTvScreenTest`, `LiveTvListScreenTest`,
+  `LiveTvGuideScreenTest` öffnen die Seite und drücken OK auf der Startzeile; die drei Klassen laufen ohne
+  Aufnahmeordner. `theEntrySitsBeforeTheRadioAndPlaysTheFirstChannel`,
+  `aFullPauseStoreSaysSoAndAfterItsKeptPartTheChannelIsLiveAgain` und
+  `everyControlOfTheListIsReachableAndLabelledAndBackLeadsOut` erwarten nach dem Bild die Seite mit beendeter
+  Anfrage (`stop`, `background`), nach einem weiteren Zurück den freigegebenen Player.
+  `noChannelSaysSo`, `aDisturbedStartOffersRetryAndRetryPlays` (OK auf der Zeile nach «Nochmals»),
+  `aProfileWithoutTheRightGetsItsMessageWithoutRetry` prüfen die Meldung auf der Seite, die Erreichbarkeit im
+  Bereich der Seite. `whileTheListLoadsTheHintComesAfterASecondAndBackLeaves` hält die Uhr beim Druck auf OK an
+  und zählt die Sekunde ab dort. `LiveTvViewModelTest`: `vm()` öffnet das Bild. `RegistryTest.theRailIsAsInTheMockup`
+  erwartet `LiveTvPictureRoute` im Vollbild.
+- Neue Tests: `LiveTvPageTest` (8), `LiveTvViewModelTest.onlyTheOpenPicturePlaysAndClosingItEndsTheRequest`,
+  `aLineChosenAfterTheBackgroundPlaysOnTheReturn`.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server

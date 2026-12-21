@@ -123,6 +123,13 @@ class LiveTvGuideScreenTest {
 
     private fun s(id: Int, vararg args: Any) = pages.s(id, *args)
 
+    /** A profile without a recording folder (concept 32, E-M9): the TV as before, no area, no record button. */
+    private val noRecordings = com.slouchcat.core.browse.testing.FakeRecordings(
+        storageAnswer = com.slouchcat.core.api.ApiResult.Ok(
+            com.slouchcat.core.browse.testing.recordingStorage(com.slouchcat.core.api.generated.models.LiveRecordingFolderState.LiveRecordingFolderStateUnset),
+        ),
+    )
+
     /** A time as the device shows it: on the clock of Zurich, in the language of the device. */
     private fun time(utc: String) = LiveGuideTimes.time(Instant.parse(utc), zurich, pages.context.resources.configuration.locales[0])
 
@@ -135,9 +142,13 @@ class LiveTvGuideScreenTest {
     private fun openTv() {
         val auth = FakeAuth().apply { info = ApiResult.Ok(sessionInfo().copy(liveTv = true)) }
         val features = com.slouchcat.app.tv.shell.features.filterNot { it is AudioFeature || it is LiveTvFeature || it is PlayerFeature } + audio.feature + live
-        pages.show({ it.copy(home = FakeHome(), radio = FakeRadio()) }, features = features, auth = auth)
+        pages.show({ it.copy(home = FakeHome(), radio = FakeRadio(), recordings = noRecordings) }, features = features, auth = auth)
         pages.waitFor(s(R.string.nav_liveTv))
         pages.openRail(s(R.string.nav_liveTv))
+        idle(FRAME)
+        // The page «Fernsehen» (E-M2, E-M17): OK on its start line opens the live picture.
+        compose.onNode(hasTestTag(LiveTvPageKeys.PAGE)).assertExists()
+        remote.ok()
         idle(FRAME)
         player.picture()
         idle(FRAME)

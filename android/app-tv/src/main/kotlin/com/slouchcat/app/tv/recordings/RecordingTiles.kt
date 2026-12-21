@@ -1,0 +1,214 @@
+package com.slouchcat.app.tv.recordings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.tv.material3.Border
+import androidx.tv.material3.ClickableSurfaceDefaults
+import androidx.tv.material3.Surface
+import androidx.tv.material3.Text
+import com.slouchcat.app.tv.browse.pluralCount
+import com.slouchcat.app.tv.livetv.LiveLogo
+import com.slouchcat.app.tv.ui.BadgeTone
+import com.slouchcat.app.tv.ui.CardShape
+import com.slouchcat.app.tv.ui.TvBadge
+import com.slouchcat.app.tv.ui.TvCard
+import com.slouchcat.app.tv.ui.TvDimens
+import com.slouchcat.app.tv.ui.TvMotion
+import com.slouchcat.app.tv.ui.TvType
+import com.slouchcat.core.api.generated.models.LiveRecording
+import com.slouchcat.core.api.generated.models.LiveRecordingState
+import com.slouchcat.core.browse.recordings.recordingStateRes
+import com.slouchcat.core.design.SlouchcatIcon
+import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.media.ServerImages
+import com.slouchcat.core.strings.R
+
+/** Test tags of the tiles and cards of the recordings. */
+object RecordingTileKeys {
+    fun line(id: String) = "recording-line-$id"
+
+    fun card(id: String) = "recording-card-$id"
+
+    fun fallback(id: String) = "recording-fallback-$id"
+}
+
+/** The word of a state with its tone and sign (14.1: never the colour alone). */
+data class StateBadge(val text: String, val tone: BadgeTone, val icon: ImageVector?)
+
+/** The badge of [state]; `null` for one a newer server sends. */
+@Composable
+fun stateBadge(state: LiveRecordingState): StateBadge? {
+    val word = recordingStateRes(state)?.let { stringResource(it) } ?: return null
+    return when (state) {
+        // `BadgeTone.Accent` draws the dot of «● Aufnahme läuft».
+        LiveRecordingState.LiveRecordingStateRecording -> StateBadge(word, BadgeTone.Accent, null)
+        LiveRecordingState.LiveRecordingStateWaiting -> StateBadge(word, BadgeTone.Warn, SlouchcatIcon.Clock.vector)
+        LiveRecordingState.LiveRecordingStateCompleted -> StateBadge(word, BadgeTone.Ok, SlouchcatIcon.Check.vector)
+        LiveRecordingState.LiveRecordingStateFailed -> StateBadge(word, BadgeTone.Bad, SlouchcatIcon.Alert.vector)
+        LiveRecordingState.LiveRecordingStateIncomplete -> StateBadge(word, BadgeTone.Warn, SlouchcatIcon.Alert.vector)
+        LiveRecordingState.LiveRecordingStateCancelled -> StateBadge(word, BadgeTone.Plain, SlouchcatIcon.Close.vector)
+        else -> StateBadge(word, BadgeTone.Plain, SlouchcatIcon.Clock.vector)
+    }
+}
+
+/**
+ * A tile of the recordings in a column (mockup `tv-tile`, 14.9; the row of «Wünsche» as model):
+ * the channel's [logo], [title], [line] (day and time or the channel), [why] in one sentence (the
+ * reason of a waiting one, «Erstellt von»), the state with its word. [warn]: a waiting one gets the
+ * frame of the warning colour. In focus light like every row of the app. The screen reader reads
+ * everything as one name; OK [onClick] (the menu of its actions).
+ */
+@Composable
+fun RecordingLine(
+    logo: Any?,
+    title: String,
+    line: String,
+    why: String?,
+    badge: StateBadge?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    warn: Boolean = false,
+) {
+    val c = SlouchcatTheme.colors
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(TvDimens.radiusPanel)
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .onFocusChanged { focused = it.isFocused }
+            .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(title, line, why, badge?.text).joinToString(", ") },
+        shape = ClickableSurfaceDefaults.shape(shape = shape),
+        colors = ClickableSurfaceDefaults.colors(containerColor = c.s1, contentColor = c.tx, focusedContainerColor = c.tx, focusedContentColor = c.bg, pressedContainerColor = c.tx, pressedContentColor = c.bg),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(TvDimens.borderThin, if (warn) c.warn else c.line), shape = shape),
+            focusedBorder = Border(BorderStroke(TvDimens.borderThick, c.tx), shape = shape),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScaleSmall),
+    ) {
+        Row(Modifier.padding(horizontal = TvDimens.l, vertical = TvDimens.m), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
+            LiveLogo(logo, TvDimens.Menu.Icon, maxWidth = TvDimens.Menu.IconBox)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
+                val quiet = if (focused) c.bg else c.tx2
+                Text(title, style = TvType.bodyStrong, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(line, style = TvType.small, color = quiet, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (why != null) Text(why, style = TvType.small, color = if (focused) c.bg else if (warn) c.warn else c.tx3, maxLines = 3)
+                badge?.let { TvBadge(it.text, tone = it.tone, icon = it.icon, onLight = focused) }
+            }
+        }
+    }
+}
+
+/**
+ * A finished recording as a poster card (14.4, 14.9): its poster over [TvCard], else the
+ * [RecordingFallbackCard] (E-M8). The state with its word on the cover, the profile's progress;
+ * the screen reader reads state, title, channel and date and the reason.
+ */
+@Composable
+fun RecordingCard(recording: LiveRecording, images: ServerImages?, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp? = CardShape.Poster.width) {
+    val title = recordingTitle(recording)
+    val separator = stringResource(R.string.format_separator)
+    val series = isSeriesCard(recording)
+    val caption = listOf(recording.channelName, if (series) pluralCount(R.plurals.liveTv_recordings_episodes, recording.episodes ?: 0) else dayText(recording.start)).joinToString(separator)
+    val state = stateBadge(recording.state)
+    val note = recordingNote(recording)
+    val said = listOfNotNull(state?.text, title, caption, note).joinToString(", ")
+    val progress = recording.progress?.takeIf { it.positionMs > 0 && it.durationMs > 0 }?.let { (it.positionMs.toFloat() / it.durationMs).coerceIn(0f, 1f) }
+    val poster = images?.recordingPosters(recording.id, recording.metadata?.images)
+    val widthPx = with(androidx.compose.ui.platform.LocalDensity.current) { (width ?: TvDimens.Card.Width).roundToPx() }
+    val image = poster?.takeIf { !it.isEmpty }?.pick(widthPx)
+    if (image != null) {
+        TvCard(said, image, onClick, modifier.testTag(RecordingTileKeys.card(recording.id)), caption = title, subcaption = caption, tag = state?.text, progress = progress, width = width)
+    } else {
+        val line = dayText(recording.start) + separator + pluralCount(R.plurals.liveTv_recordings_dialog_minutes, recordingMinutes(recording.start, recording.end).toInt())
+        RecordingFallbackCard(
+            logo = images?.liveLogo(recording.channelId),
+            overline = recording.programme?.subtitle ?: recording.channelName,
+            title = title,
+            line = line,
+            said = said,
+            tag = state?.text,
+            progress = progress,
+            onClick = onClick,
+            modifier = modifier.testTag(RecordingTileKeys.fallback(recording.id)),
+            width = width,
+        )
+    }
+}
+
+/**
+ * The fallback card of a recording without a poster (E-M8, mockup `.subst`): a ground in the
+ * shades of the theme, the channel's logo above, below the overline (episode or channel), the
+ * title in up to three lines and «Datum · Dauer»; the state as the tag of a card. Its own building
+ * block, not a variant of [TvCard] (decision of 20 December 2026); frame and focus as a card.
+ */
+@Composable
+fun RecordingFallbackCard(
+    logo: Any?,
+    overline: String,
+    title: String,
+    line: String,
+    said: String,
+    tag: String?,
+    progress: Float?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: Dp? = CardShape.Poster.width,
+) {
+    val c = SlouchcatTheme.colors
+    val corner = RoundedCornerShape(TvDimens.radiusCard)
+    val ring = RoundedCornerShape(TvDimens.radiusCard + TvDimens.Card.RingGap)
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
+            .aspectRatio(CardShape.Poster.ratio)
+            .semantics(mergeDescendants = true) { contentDescription = said },
+        shape = ClickableSurfaceDefaults.shape(shape = corner),
+        colors = ClickableSurfaceDefaults.colors(containerColor = c.s2, focusedContainerColor = c.s2, pressedContainerColor = c.s2),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = TvMotion.focusScale),
+        border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(TvDimens.Card.Ring, c.tx), inset = -TvDimens.Card.RingGap, shape = ring)),
+    ) {
+        Column(
+            Modifier.fillMaxSize().clip(corner).background(Brush.verticalGradient(listOf(c.s3, c.s2, c.s1))).padding(TvDimens.m),
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
+                if (tag != null) TvBadge(tag)
+                LiveLogo(logo, TvDimens.Menu.Icon, maxWidth = TvDimens.Menu.IconBox * 2)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
+                Text(overline, style = TvType.small, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, style = TvType.bodyStrong, color = c.tx, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(line, style = TvType.small, color = c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (progress != null) com.slouchcat.app.tv.browse.ProgressBar(progress, TvDimens.Card.Width - TvDimens.m * 2)
+            }
+        }
+    }
+}
