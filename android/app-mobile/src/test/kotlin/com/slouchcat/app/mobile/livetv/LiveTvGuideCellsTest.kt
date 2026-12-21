@@ -9,7 +9,6 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import com.slouchcat.app.mobile.recordings.RecordingEvents
 import com.slouchcat.core.api.generated.models.LiveChannel
@@ -129,6 +128,8 @@ class LiveTvGuideCellsTest {
 
     private fun t(utc: String) = Instant.parse(utc)
 
+    private fun time(utc: String) = com.slouchcat.core.player.LiveGuideTimes.time(t(utc), CLOCK.zone, compose.activity.resources.configuration.locales[0])
+
     @Test @Config(qualifiers = PHONE)
     fun twoMarksOnAHalfHourAt100() = checkTwoMarks(wordsExpected = null)
 
@@ -179,16 +180,16 @@ class LiveTvGuideCellsTest {
         assertFalse(exists(LiveTvGuideKeys.RECORD))
         assertFalse(exists(LiveTvGuideKeys.STOP))
         assertFalse(exists(LiveTvGuideKeys.OPEN_RECORDING))
-        // The row of «Früher», «Später» and «Schauen» may be a little taller than «Schauen»; an empty row below would add 8 dp more.
-        val gap = bounds(LiveTvGuideKeys.NOTE).top - bounds(LiveTvGuideKeys.WATCH).bottom
+        // Title and times stand above the sentence in one block; an empty row between them would add 8 dp more.
+        val times = compose.onAllNodes(androidx.compose.ui.test.hasText(s(com.slouchcat.core.strings.R.string.liveTv_times, time("2026-12-11T18:00:00Z"), time("2026-12-11T19:00:00Z")), substring = true)).fetchSemanticsNodes().single()
+        val gap = bounds(LiveTvGuideKeys.NOTE).top - times.boundsInRoot.bottom
         assertTrue("one gap of 8 dp above the sentence, not two: $gap px", gap >= px(8f) - 0.5f && gap < px(16f) - 0.5f)
     }
 
-    /** The panel scrolls as a whole: at 200 % on a short phone «Diesen Sender schauen» comes into view and plays. */
+    /** The buttons do not scroll (H-3 of the design review of the guide): at 200 % on a short phone «Diesen Sender schauen» is in view and plays. */
     @Test @Config(qualifiers = "w412dp-h640dp", fontScale = 2f)
-    fun watchIsReachableByScrollingAt200() {
+    fun watchIsInViewAt200() {
         show(ready(listOf(before, episode), t("2026-12-11T21:10:00Z")))
-        compose.onNodeWithTag(LiveTvGuideKeys.WATCH).performScrollTo()
         compose.waitForIdle()
         val watch = bounds(LiveTvGuideKeys.WATCH)
         val panel = bounds(LiveTvGuideKeys.DESCRIPTION)

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -47,12 +49,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -61,6 +66,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.slouchcat.core.api.generated.models.LiveChannel
@@ -123,6 +129,8 @@ object LiveTvGuideKeys {
     const val GRID = "livetv-guide-grid"
     const val NOW = "livetv-guide-now"
     const val DESCRIPTION = "livetv-guide-description"
+    const val TEXT = "livetv-guide-description-text"
+    const val MORE = "livetv-guide-description-more"
     const val WATCH = "livetv-guide-watch"
     const val RECORD = "livetv-guide-record"
     const val STOP = "livetv-guide-stop"
@@ -249,7 +257,8 @@ private fun GuideMessage(text: Int, retry: Boolean, events: LiveTvGuideEvents, m
  * Groups, days and grid together in view: hochkant the groups and days, the description, then the
  * grid; quer the description beside the other three. The description keeps its height, so the grid
  * stays where it is while another programme is chosen (D-5 of the web's review). With [recordings]
- * the legend of the marks stands above the grid, on a low screen at the end of the description.
+ * the legend of the marks stands above the grid, on a low screen or at a large font at the end of the
+ * description.
  */
 @Composable
 private fun Ready(
@@ -268,7 +277,9 @@ private fun Ready(
     BoxWithConstraints(modifier) {
         val width = maxWidth
         val height = maxHeight
-        val low = height < LOW
+        // A large font needs more room for the words of the buttons, and the legend more than the grid can give (H-3).
+        val large = LocalDensity.current.fontScale > LARGE_FONT
+        val low = height < LOW || large
         val bars = @Composable {
             GuideGroups(groups, group, events)
             GuideDays(ui, events)
@@ -296,7 +307,7 @@ private fun Ready(
         } else {
             Column(Modifier.fillMaxSize()) {
                 bars()
-                Description(ui, events, recordings, legend = low, Modifier.fillMaxWidth().height(maxOf(height * TOP_SHARE, minOf(TOP_LEAST, height * TOP_MOST))))
+                Description(ui, events, recordings, legend = low, Modifier.fillMaxWidth().height(maxOf(height * TOP_SHARE, minOf(if (large) TOP_LEAST_LARGE else TOP_LEAST, height * TOP_MOST))))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
                 if (recordings != null && !low) GuideLegend(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 grid(Modifier.fillMaxWidth().weight(1f))
@@ -404,10 +415,12 @@ private fun GuideFailure(events: LiveTvGuideEvents, modifier: Modifier) {
 }
 
 /**
- * The chosen programme in one scrolling column (W1 of the design review of 7b): channel, title and
- * times first, so they stay in sight at a large font, then «Frühere Sendung», «Spätere Sendung» and
- * «Diesen Sender schauen», below them what fits the recording (E-M1: «Schauen» first) with its
- * sentence, the description last. A new choice starts at the top again.
+ * The chosen programme. Its controls keep their place whatever is chosen, also while it loads (H-1
+ * and H-2 of the design review of the guide): on top the channel with «Frühere» and «Spätere
+ * Sendung», at the bottom «Diesen Sender schauen» and «Aufnehmen» ([GuideButtons]). The text between
+ * them scrolls and fades out where more follows: title and times, the other actions of a recording
+ * with their sentence, the description, on a low screen or at a large font the [legend]. A new
+ * choice starts at the top again.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -420,84 +433,145 @@ private fun Description(ui: LiveTvGuideUi, events: LiveTvGuideEvents, recordings
     val programme = cell?.programme
     val scroll = rememberScrollState()
     LaunchedEffect(ui.row, ui.cell) { scroll.scrollTo(0) }
-    Column(
-        modifier.testTag(LiveTvGuideKeys.DESCRIPTION).verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            row?.let { Text(stringResource(R.string.liveTv_number, it.channel.number) + separator + it.channel.name, style = SlouchcatType.caption, color = c.tx2) }
-            Text(cellTitle(cell), style = SlouchcatType.strong, color = c.tx, modifier = Modifier.testTag(LiveTvGuideKeys.TITLE).semantics { heading() })
-            if (cell != null && cell.kind != LiveGuideCellKind.Loading && row?.noData == false) {
-                val times = listOfNotNull(times(cell, ui, locale), programme?.subtitle?.takeIf { it.isNotBlank() }).joinToString(separator)
-                Text(times, style = SlouchcatType.bodySmall, color = c.tx2)
-            }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val cells = row?.cells.orEmpty()
+    Column(modifier.testTag(LiveTvGuideKeys.DESCRIPTION)) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val channel = row?.let { stringResource(R.string.liveTv_number, it.channel.number) + separator + it.channel.name }.orEmpty()
+            Text(channel, style = SlouchcatType.caption, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             SlouchcatIconButton(SlouchcatIcon.Prev, stringResource(R.string.liveTv_guideEarlier), onClick = { events.onStep(-1) }, enabled = ui.cell > 0)
-            SlouchcatIconButton(SlouchcatIcon.Next, stringResource(R.string.liveTv_guideLater), onClick = { events.onStep(1) }, enabled = ui.cell < cells.lastIndex)
-            row?.let {
-                SlouchcatButton(
-                    stringResource(R.string.liveTv_watchChannel),
-                    onClick = { events.onWatch(it.channel.id) },
-                    kind = ButtonKind.Accent,
-                    leadingIcon = SlouchcatIcon.Play,
-                    modifier = Modifier.testTag(LiveTvGuideKeys.WATCH),
-                )
-            }
+            SlouchcatIconButton(SlouchcatIcon.Next, stringResource(R.string.liveTv_guideLater), onClick = { events.onStep(1) }, enabled = ui.cell < row?.cells.orEmpty().lastIndex)
         }
-        if (recordings != null && cell != null && row != null) {
-            // Only with a button: an empty row would add the column's gap of 8 dp (H-j of the review of 7b).
-            if (guideRecordingActions(row, cell, ui.now, recordings.onAll != null).isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GuideRecordingActions(row, cell, ui.now, recordings)
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            Column(
+                Modifier.fillMaxSize().testTag(LiveTvGuideKeys.TEXT).verticalScroll(scroll).padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        cellTitle(cell),
+                        style = SlouchcatType.strong,
+                        color = c.tx,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag(LiveTvGuideKeys.TITLE).semantics { heading() },
+                    )
+                    val times = when (cell?.kind) {
+                        LiveGuideCellKind.Loading, null -> null
+                        // Where the data end is where a window ends: only the chosen time means something (M-2 of the code review).
+                        LiveGuideCellKind.NoData -> listOfNotNull(LiveGuideDays.otherDay(ui.time, ui.now, ui.zone, locale), LiveGuideTimes.time(ui.time, ui.zone, locale)).joinToString(separator)
+                        else -> listOfNotNull(times(cell, ui, locale), programme?.subtitle?.takeIf { it.isNotBlank() }).joinToString(separator)
+                    }
+                    if (times != null) Text(times, style = SlouchcatType.bodySmall, color = c.tx2)
                 }
+                if (recordings != null && cell != null && row != null) {
+                    // Only with a button: an empty row would add the column's gap of 8 dp (H-j of the review of 7b).
+                    if (guideRecordingActions(cell, ui.now, recordings.onAll != null).any { it == GuideAction.Stop || it == GuideAction.Rule }) {
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GuideRecordingActions(row, cell, ui.now, recordings)
+                        }
+                    }
+                    GuideRecordingNote(cell, ui.now)
+                }
+                programme?.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = SlouchcatType.bodySmall, color = c.tx2) }
+                if (legend && recordings != null) GuideLegend()
             }
-            GuideRecordingNote(row, cell, ui.now)
+            if (scroll.canScrollForward) {
+                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(FADE).background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg))).testTag(LiveTvGuideKeys.MORE))
+            }
         }
-        programme?.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = SlouchcatType.bodySmall, color = c.tx2) }
-        if (legend && recordings != null) GuideLegend()
+        if (row != null) GuideButtons(row, cell, ui.now, events, recordings)
     }
 }
 
 /**
- * What fits a programme (14.6), in the order of the web's choice (W2 of the design review of 7b):
- * «Aufnehmen» or «Aufnahme öffnen» first, then «Aufnahme absagen» or «Aufnahme beenden» as a
- * danger (only with `canEdit` of the mark), then «Serienregel öffnen» for a programme a series
- * rule covers, with or without a mark of its own.
+ * «Diesen Sender schauen» first (E-M1), beside it «Aufnehmen», or «Aufnahme öffnen» where one is
+ * there already; below each other where half the width is too narrow for the words. The place of the
+ * second one is kept when it has nothing to say, so the first never moves.
+ */
+@Composable
+private fun GuideButtons(row: LiveGuideRow, cell: LiveGuideCell?, now: Instant, events: LiveTvGuideEvents, recordings: LiveTvRecordings?) {
+    val watch = @Composable { place: Modifier ->
+        SlouchcatButton(
+            stringResource(R.string.liveTv_watchChannel),
+            onClick = { events.onWatch(row.channel.id) },
+            kind = ButtonKind.Accent,
+            leadingIcon = SlouchcatIcon.Play,
+            modifier = place.testTag(LiveTvGuideKeys.WATCH),
+        )
+    }
+    val pages = recordings?.onAll
+    val shown = if (recordings != null && cell != null) guideRecordingActions(cell, now, pages != null) else emptyList()
+    val record = @Composable { place: Modifier ->
+        val programme = cell?.programme
+        val mark = programme?.recording
+        Box(place, propagateMinConstraints = true) {
+            SlouchcatButton(
+                stringResource(R.string.liveTv_recordings_choice_record),
+                // Without a programme (no data, a gap) always from now (W-C of the review of 7b).
+                onClick = { recordings?.onRecordProgramme(row.channel, programme, programme == null || cell.holds(now)) },
+                kind = ButtonKind.Secondary,
+                leadingIcon = SlouchcatIcon.Record,
+                enabled = GuideAction.Record in shown,
+                modifier = Modifier.guideSlot(GuideAction.Record in shown, LiveTvGuideKeys.RECORD),
+            )
+            if (pages != null) {
+                SlouchcatButton(
+                    stringResource(R.string.liveTv_recordings_choice_open),
+                    onClick = {
+                        val details = recordings.onOpenMark
+                        when {
+                            mark == null -> Unit
+                            details != null -> details(mark.id)
+                            else -> pages(if (mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording) RecordingsTab.Running else RecordingsTab.Upcoming)
+                        }
+                    },
+                    kind = ButtonKind.Secondary,
+                    enabled = GuideAction.Open in shown,
+                    modifier = Modifier.guideSlot(GuideAction.Open in shown, LiveTvGuideKeys.OPEN_RECORDING),
+                )
+            }
+        }
+    }
+    val scale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 8.dp)) {
+        when {
+            recordings == null -> watch(Modifier)
+            (maxWidth - 8.dp) / 2 < LEAST_BUTTON * scale -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                watch(Modifier.fillMaxWidth())
+                record(Modifier.fillMaxWidth())
+            }
+            else -> Row(Modifier.widthIn(max = BUTTONS_MOST).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // A little more for the longer words: two lines instead of three on a phone 360 dp wide.
+                watch(Modifier.weight(1.08f).fillMaxHeight())
+                record(Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+    }
+}
+
+/** One of the buttons that share a place: not [shown], it only keeps its size, for no eye, finger or screen reader. */
+private fun Modifier.guideSlot(shown: Boolean, tag: String): Modifier =
+    if (shown) {
+        testTag(tag)
+    } else {
+        layout { measurable, constraints ->
+            val size = measurable.measure(constraints)
+            layout(size.width, size.height) {}
+        }.clearAndSetSemantics {}
+    }
+
+/**
+ * The actions of a recording in the text that scrolls, in the order of the web's choice (W2 of the
+ * design review of 7b): «Aufnahme absagen» or «Aufnahme beenden» as a danger (only with `canEdit` of
+ * the mark), then «Serienregel öffnen» for a programme a series rule covers, with or without a mark
+ * of its own.
  */
 @Composable
 private fun GuideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: Instant, recordings: LiveTvRecordings) {
     val programme = cell.programme
     val mark = programme?.recording
-    val running = cell.holds(now)
     val title = programme?.title ?: row.channel.name
     val open = recordings.onAll
-    val shown = guideRecordingActions(row, cell, now, open != null)
-    if (GuideAction.Record in shown) {
-        SlouchcatButton(
-            stringResource(R.string.liveTv_recordings_choice_record),
-            // Without a programme (no data, a gap) always from now (W-C of the review of 7b).
-            onClick = {
-                val shown = programme?.takeIf { !row.noData }
-                recordings.onRecordProgramme(row.channel, shown, running || shown == null)
-            },
-            kind = ButtonKind.Secondary,
-            leadingIcon = SlouchcatIcon.Record,
-            modifier = Modifier.testTag(LiveTvGuideKeys.RECORD),
-        )
-    }
-    if (GuideAction.Open in shown && mark != null && open != null) {
-        SlouchcatButton(
-            stringResource(R.string.liveTv_recordings_choice_open),
-            onClick = {
-                val details = recordings.onOpenMark
-                if (details != null) details(mark.id) else open(if (mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording) RecordingsTab.Running else RecordingsTab.Upcoming)
-            },
-            kind = ButtonKind.Secondary,
-            modifier = Modifier.testTag(LiveTvGuideKeys.OPEN_RECORDING),
-        )
-    }
+    val shown = guideRecordingActions(cell, now, open != null)
     if (GuideAction.Stop in shown && mark != null) {
         val recording = mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording
         SlouchcatButton(
@@ -522,8 +596,8 @@ private fun GuideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: I
 /** A button of the description that fits the recording, in the order it stands. */
 internal enum class GuideAction { Record, Open, Stop, Rule }
 
-/** The buttons [GuideRecordingActions] shows for [cell]; [pages]: the page «Aufnahmen» is there. */
-internal fun guideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: Instant, pages: Boolean): List<GuideAction> {
+/** The actions that fit [cell]; [pages]: the page «Aufnahmen» is there. */
+internal fun guideRecordingActions(cell: LiveGuideCell, now: Instant, pages: Boolean): List<GuideAction> {
     val mark = cell.programme?.recording
     return buildList {
         if (mark == null && cell.recordable(now)) add(GuideAction.Record)
@@ -538,7 +612,7 @@ internal fun guideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: 
  * profile means (W2 of the design review of 7b), planned already, or how to record now without data.
  */
 @Composable
-private fun GuideRecordingNote(row: LiveGuideRow, cell: LiveGuideCell, now: Instant) {
+private fun GuideRecordingNote(cell: LiveGuideCell, now: Instant) {
     val c = SlouchcatTheme.colors
     val mark = cell.programme?.recording
     val text = when {
@@ -647,7 +721,7 @@ private fun times(cell: LiveGuideCell, ui: LiveTvGuideUi, locale: Locale): Strin
     val start = cell.programme?.start?.toInstant() ?: cell.start
     val end = cell.programme?.end?.toInstant() ?: cell.end
     val text = stringResource(R.string.liveTv_times, LiveGuideTimes.time(start, ui.zone, locale), LiveGuideTimes.time(end, ui.zone, locale))
-    return listOfNotNull(LiveGuideTimes.otherDay(start, ui.now, ui.zone, locale), text).joinToString(stringResource(R.string.format_separator))
+    return listOfNotNull(LiveGuideDays.otherDay(start, ui.now, ui.zone, locale), text).joinToString(stringResource(R.string.format_separator))
 }
 
 /** What a screen reader says on a cell: channel, programme, times. */
@@ -674,16 +748,24 @@ internal val CELL_PADDING = 8.dp
 private val MARK_WORD_GAP = 4.dp
 internal val MARKS_GAP = 8.dp
 
-/** Hochkant the description takes this share of the height, on a low screen what channel, title and «Diesen Sender schauen» need; quer this share of the width. */
+/** Hochkant the description takes this share of the height, on a low screen what channel, two lines of title and the buttons need; quer this share of the width. */
 private const val TOP_SHARE = 0.32f
 private val TOP_LEAST = 200.dp
+private val TOP_LEAST_LARGE = 300.dp
 private const val TOP_MOST = 0.42f
 private const val SIDE_SHARE = 0.36f
 
 /** Below this height the legend goes into the description, so groups, days and grid stay in view together. */
 private val LOW = 600.dp
 
-/** A row of chips fades out over this width where more follows. */
+/** Above this scale of the font the guide shows less at once: the legend scrolls, the day has its weekday only, words are not cut in two. */
+internal const val LARGE_FONT = 1.3f
+
+/** «Diesen Sender schauen» and «Aufnehmen» stand side by side while each has this width at a normal font, and both together never wider than that. */
+private val LEAST_BUTTON = 148.dp
+private val BUTTONS_MOST = 560.dp
+
+/** A row of chips and the description fade out over this length where more follows. */
 private val FADE = 28.dp
 
 /** The shape a cell of the guide is clipped to (A-1): the test reads it, not the layers Compose builds for a clip. */

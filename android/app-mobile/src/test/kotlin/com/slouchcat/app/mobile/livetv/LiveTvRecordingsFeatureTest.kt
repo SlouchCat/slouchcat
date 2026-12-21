@@ -325,7 +325,7 @@ class LiveTvRecordingsFeatureTest {
         }
         recordings.failures["create"] = ApiResult.Failed(409, "recording_quota_reached")
         fun order() {
-            compose.onNodeWithTag(LiveTvGuideKeys.RECORD).performScrollTo().performClick()
+            compose.onNodeWithTag(LiveTvGuideKeys.RECORD).performClick()
             waitFor(hasTestTag(RecordSheetKeys.SUBMIT))
             compose.onNodeWithTag(RecordSheetKeys.SUBMIT).performScrollTo().performClick()
             compose.waitForIdle()

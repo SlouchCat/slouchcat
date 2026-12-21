@@ -155,7 +155,8 @@ class LiveTvGuideRecordingsTest {
         show(ready(0, t("2026-12-11T20:00:00Z")))
         val watch = compose.onNodeWithTag(LiveTvGuideKeys.WATCH).fetchSemanticsNode().boundsInRoot
         val stop = compose.onNodeWithTag(LiveTvGuideKeys.STOP).fetchSemanticsNode().boundsInRoot
-        assertTrue("watch before stop", watch.left < stop.left || watch.top < stop.top)
+        // What ends the recording is apart from the two buttons a thumb rests on (H-1 of the design review of the guide).
+        assertTrue("stop above watch", stop.bottom <= watch.top)
         compose.onNodeWithTag(LiveTvGuideKeys.STOP).performClick()
         compose.onNodeWithTag(LiveTvGuideKeys.OPEN_RECORDING).performClick()
         assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_recordings_choice_alreadyRecorded))).fetchSemanticsNodes().isNotEmpty())
@@ -306,13 +307,16 @@ class LiveTvGuideRecordingsTest {
         assertTrue("$first before $second", a.top < b.top || (a.top == b.top && a.left < b.left))
     }
 
-    /** W2: «Aufnahme öffnen» first, then «Aufnahme absagen», then «Serienregel öffnen»; the sentence says what calling off means. */
+    /**
+     * W2: in the text «Aufnahme absagen», then «Serienregel öffnen»; below it «Diesen Sender schauen»,
+     * then «Aufnahme öffnen» in the place of «Aufnehmen» (H-1); the sentence says what calling off means.
+     */
     @Test @Config(qualifiers = PHONE)
     fun theButtonsOfAPlannedEpisodeComeInTheOrderOfTheWeb() {
         show(readyOf(mapOf(3L to listOf(LiveProgramme(at("2026-12-11T19:00:00Z"), at("2026-12-11T21:00:00Z"), "Vorher"), ruleEpisode)), t("2026-12-11T21:30:00Z")))
         before(LiveTvGuideKeys.WATCH, LiveTvGuideKeys.OPEN_RECORDING)
-        before(LiveTvGuideKeys.OPEN_RECORDING, LiveTvGuideKeys.STOP)
         before(LiveTvGuideKeys.STOP, LiveTvGuideKeys.OPEN_RULE)
+        before(LiveTvGuideKeys.OPEN_RULE, LiveTvGuideKeys.WATCH)
         assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_recordings_choice_cancelRuleHelp))).fetchSemanticsNodes().isNotEmpty())
         assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_recordings_choice_alreadyPlanned))).fetchSemanticsNodes().isEmpty())
     }
@@ -321,7 +325,7 @@ class LiveTvGuideRecordingsTest {
     @Test @Config(qualifiers = PHONE)
     fun aPlannedOneOfThisProfileSaysWhatCallingOffMeans() {
         show(ready(3, t("2026-12-11T20:30:00Z")))
-        before(LiveTvGuideKeys.OPEN_RECORDING, LiveTvGuideKeys.STOP)
+        before(LiveTvGuideKeys.STOP, LiveTvGuideKeys.OPEN_RECORDING)
         assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_recordings_choice_cancelHelp))).fetchSemanticsNodes().isNotEmpty())
     }
 
