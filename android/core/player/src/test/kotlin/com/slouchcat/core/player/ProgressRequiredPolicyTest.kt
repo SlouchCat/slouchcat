@@ -70,8 +70,8 @@ class ProgressRequiredPolicyTest {
         assertEquals(emptyList<String>(), refused)
 
         val notPlayable = problem(409, """{"type":"about:blank", "code" : "recording_not_playable","status":409}""")
-        val default = DefaultLoadErrorHandlingPolicy()
-        assertEquals(default.getRetryDelayMsFor(info(notPlayable, 2)), policy.getRetryDelayMsFor(info(notPlayable, 2)))
+        // N-1 of the second review of package 7 step A: another conflict fails at once.
+        assertEquals(C.TIME_UNSET, policy.getRetryDelayMsFor(info(notPlayable, 2)))
         assertEquals("no report for another conflict", 1, reports)
         assertEquals(listOf("recording_not_playable"), refused)
     }

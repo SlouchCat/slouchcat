@@ -1,6 +1,7 @@
 package com.slouchcat.core.player
 
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
@@ -41,7 +42,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.math.abs
 import okhttp3.Call
 import okhttp3.HttpUrl
-import java.io.IOException
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.OffsetDateTime
@@ -160,6 +160,9 @@ class LiveRecordingPlaybackServer(
     @Volatile
     private var urgentAt: Long? = null
 
+    /** The time of the last urgent report of a resume or a seek ([follow]): at most one per [CHECK_MS] (N-2). */
+    private var resumedAt: Long? = null
+
     /** The title the player shows for [recordingId]; only the first one counts (W-2). */
     fun name(recordingId: String, title: String) {
         if (recordingId !in titles) titles = titles + (recordingId to title)
@@ -175,6 +178,7 @@ class LiveRecordingPlaybackServer(
     }
 
     override suspend fun start(itemId: String, request: PlaybackRequest): ApiResult<PlaybackInfo> {
+        if (following == null) Log.w(TAG, "started without a starter: an error of the player does not end the duty to report")
         refused.value = null
         val result = calls.start(itemId, request.capabilities)
         val started = when (result) {
@@ -275,8 +279,21 @@ class LiveRecordingPlaybackServer(
             answer is ApiResult.Ok -> lock.withLock { if (session == sessionId) lastAt = clock() }
             answer == ApiResult.NotFound -> gone(session, RecordingSessionEnd.Gone)
             answer is ApiResult.NotAllowed && answer.code == PlaybackController.WATCH_LIMIT -> gone(session, RecordingSessionEnd.WatchLimit)
+            // Signed out or too old: no report can succeed any more; the session events of the app take over (N-3).
+            answer == ApiResult.SignedOut || answer == ApiResult.AppTooOld -> silence(session)
+            // Another refusal does not pass by itself: the next try after the interval of the duty, not at the next look (N-3).
+            answer is ApiResult.NotAllowed -> lock.withLock { if (session == sessionId) lastAt = clock() }
         }
         answer
+    }
+
+    /** No more reports for [session] and no `end` (it could not succeed either); the player plays on until the server refuses it. */
+    private suspend fun silence(session: String) {
+        lock.withLock {
+            if (session != sessionId) return@withLock
+            closed = closed + session
+            keepAlive?.cancel()
+        }
     }
 
     /**
@@ -323,6 +340,10 @@ class LiveRecordingPlaybackServer(
      * player stands; the resume and a seek report at once when the last report is older than
      * [KEEP_ALIVE_MS] (hint 2 of the review); an error the controller does not
      * repair by itself ends the duty to report and the session (W-1 of the review).
+     *
+     * It reads [sessionId] outside the lock (N-5 of the second review): safe only because [scope] is
+     * the page's scope, confined to the main thread, as is every other caller of this class but
+     * [progressRequired] and [segmentRefused] (Media3's loading thread, which read but never write it).
      */
     internal fun follow(states: StateFlow<PlayerState>) {
         if (following != null) return
@@ -352,7 +373,10 @@ class LiveRecordingPlaybackServer(
                     if ((state.playing && !wasPlaying) || sought) {
                         val silent = lock.withLock { clock() - lastAt >= KEEP_ALIVE_MS }
                         val now = if (state.playing) LiveRecordingProgressReport.State.PLAYING else LiveRecordingProgressReport.State.PAUSED
-                        if (silent) {
+                        // Without a network every resume would report: at most one urgent report per look (N-2).
+                        val throttled = resumedAt?.let { at - it < CHECK_MS } == true
+                        if (silent && !throttled) {
+                            resumedAt = at
                             lock.withLock { if (session == sessionId && !sessionGone) lastPosition = position }
                             remind(session, urgent = true, state = now)
                         }
@@ -485,8 +509,8 @@ class LiveRecordingStarter(private val controller: PlaybackController, private v
  * duty to report) is no reason to give up or to change the source. It calls [onProgressRequired]
  * and loads again after [RETRY_MS] times the attempt (Media3's default would load again at once); a
  * playback that is refused more often than the policy's attempts ends with the error. A 409 with
- * another code (`recording_not_playable`) goes to [onRefused] and keeps Media3's rule, as every
- * other error does (W-2 of the review).
+ * another code (`recording_not_playable`) goes to [onRefused] and is not loaded again: the player
+ * fails at once (W-2 of the review, N-1 of the second one). Every other error keeps Media3's rule.
  */
 @OptIn(UnstableApi::class)
 class ProgressRequiredPolicy(private val onProgressRequired: () -> Unit, private val onRefused: (String) -> Unit) : DefaultLoadErrorHandlingPolicy() {
@@ -498,7 +522,8 @@ class ProgressRequiredPolicy(private val onProgressRequired: () -> Unit, private
         val code = codeOf(conflict.responseBody)
         if (code != null && code != PROGRESS_REQUIRED) {
             onRefused(code)
-            return super.getRetryDelayMsFor(loadErrorInfo)
+            // The recording cannot be played (`recording_not_playable`): another try changes nothing, the player fails at once (N-1).
+            return C.TIME_UNSET
         }
         onProgressRequired()
         return RETRY_MS * loadErrorInfo.errorCount
@@ -518,11 +543,6 @@ class ProgressRequiredPolicy(private val onProgressRequired: () -> Unit, private
         fun codeOf(body: ByteArray): String? = CODE.find(String(body.take(MAX_BODY).toByteArray(), Charsets.UTF_8))?.groupValues?.get(1)
 
         private const val MAX_BODY = 4_096
-
-        fun isProgressRequired(error: IOException): Boolean {
-            val conflict = (error as? HttpDataSource.InvalidResponseCodeException)?.takeIf { it.responseCode == HTTP_CONFLICT } ?: return false
-            return codeOf(conflict.responseBody).let { it == null || it == PROGRESS_REQUIRED }
-        }
     }
 }
 

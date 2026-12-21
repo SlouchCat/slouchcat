@@ -5,6 +5,7 @@ import com.slouchcat.core.api.generated.models.LiveRecordingPlayback
 import com.slouchcat.core.api.generated.models.LiveRecordingProgressReport
 import com.slouchcat.core.api.generated.models.PlaybackCapabilities
 import com.slouchcat.core.player.LiveRecordingCalls
+import kotlinx.coroutines.delay
 
 /**
  * The server of a recording's playback for tests (concept 32 package 7): answers what the test sets
@@ -17,8 +18,12 @@ class FakeRecordingCalls(private val clock: () -> Long = { 0L }) : LiveRecording
     var answer: (String) -> ApiResult<LiveRecordingPlayback> = { id -> ApiResult.Ok(recordingPlayback(session = "s-$id")) }
     var reportAnswer: ApiResult<Unit> = ApiResult.Ok(Unit)
 
+    /** How long a start takes before it answers (a start that still runs). */
+    var startDelayMs: Long = 0
+
     override suspend fun start(recordingId: String, capabilities: PlaybackCapabilities?): ApiResult<LiveRecordingPlayback> {
         starts += recordingId to capabilities
+        if (startDelayMs > 0) delay(startDelayMs)
         return answer(recordingId)
     }
 
