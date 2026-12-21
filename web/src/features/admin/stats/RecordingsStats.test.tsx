@@ -222,7 +222,10 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
     expect(rowsOf(accounts)).toEqual([
       ['Konto', 'Auslastung'],
       ['owner@example.test', expect.stringMatching(/^40\sGB \/ 50\sGB · 80\s?%$/)],
-      ['gast@example.test', expect.stringMatching(/^6\sGB \/ 5\sGB · 120\s?% · überschritten$/)],
+      [
+        'gast@example.test',
+        expect.stringMatching(/^6\sGB \/ 5\sGB · 120\s?% · über\u00adschritten$/),
+      ],
     ]);
     expect(rowsOf(screen.getByRole('table', { name: 'Beliebteste Sender' }))).toEqual([
       ['Sender', 'Aufnahmen'],
@@ -402,7 +405,7 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
     expect(within(accounts).getByRole('row', { name: /owner@example\.test/ })).toHaveTextContent(
       /40\sGB \/ 50\sGB · 80\s?%$/,
     );
-    const over = within(accounts).getByText(/^6\sGB \/ 5\sGB · 120\s?% · überschritten$/);
+    const over = within(accounts).getByText(/^6\sGB \/ 5\sGB · 120\s?% · über\u00adschritten$/);
     expect(over).toHaveAttribute('data-over');
   });
 

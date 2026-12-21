@@ -2613,6 +2613,15 @@ src/features/livetv src/ui/ProgressBar.test.tsx` `118 passed`, `1659 passed`;
 admin-stats-recordings.spec.ts` `7 passed`, `tv-recording-detail.spec.ts` `2 passed`. Keine Story geändert, darum
 kein Storybook-Lauf.
 
+Zweiter Nachtrag (zwei eigene Beobachtungen bei 390 px), auf `d18e6d4e1`: Der Platzhalter des Kontingentfelds
+zeigt die geltende Vorgabe als Zahl («50») statt des abgeschnittenen Worts «Vorgabe»; der Hinweis über der Tabelle
+(«Leer heisst Vorgabe (50 GB). …») beschreibt jedes Feld (`aria-describedby`), der Schlüssel `quotaPlaceholder` ist
+aus `de` und `en` entfernt (in den anderen Sprachdateien stand er nicht). Der sichtbare Text «überschritten» trägt
+eine weiche Trennstelle (`über\u00adschritten`, `ex\u00adceeded`), der Vorlesetext `overShare` keine. Belege:
+`vitest run RecordingsTab.test.tsx RecordingsStats.test.tsx` vorher 4 rot, danach `39 passed`;
+`task e2e:quick E2E_PORT=8497 -- admin-tv-recordings.spec.ts` `5 passed`; `task web:check:fast BASE=d18e6d4e1`
+Ausgang 0.
+
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
 Was beide Apps vor den Seiten brauchen, ohne sichtbare Änderung. Commits `d8213286e` (Naht im Player),

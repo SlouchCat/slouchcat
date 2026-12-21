@@ -8664,7 +8664,6 @@
           "state": "Zustand"
         },
         "quotaOf": "Kontingent für {{email}} in GB",
-        "quotaPlaceholder": "Vorgabe",
         "quotaRowRange": "Ganze Zahl von 1 bis 100 000, oder leer für die Vorgabe.",
         "loadOf": "Auslastung von {{email}}",
         "quotasEmpty": "Es gibt noch keine Konten.",
@@ -8691,7 +8690,7 @@
     },
     "recordingLoad": {
       "value": "{{used}} · {{percent}}",
-      "over": "{{used}} · {{percent}} · überschritten",
+      "over": "{{used}} · {{percent}} · über­schritten",
       "overShare": "{{percent}} · überschritten"
     }
   },

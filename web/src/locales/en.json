@@ -8664,7 +8664,6 @@
           "state": "State"
         },
         "quotaOf": "Quota for {{email}} in GB",
-        "quotaPlaceholder": "Default",
         "quotaRowRange": "A whole number from 1 to 100,000, or empty for the default.",
         "loadOf": "Utilisation of {{email}}",
         "quotasEmpty": "There are no accounts yet.",
@@ -8691,7 +8690,7 @@
     },
     "recordingLoad": {
       "value": "{{used}} · {{percent}}",
-      "over": "{{used}} · {{percent}} · exceeded",
+      "over": "{{used}} · {{percent}} · ex­ceeded",
       "overShare": "{{percent}} · exceeded"
     }
   },

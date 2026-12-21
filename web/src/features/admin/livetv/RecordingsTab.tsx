@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
@@ -199,6 +199,7 @@ function RecordingsForm({
   const [rowDrafts, setRowDrafts] = useState<Readonly<Record<number, string>>>({});
   const [rowErrors, setRowErrors] = useState<Readonly<Record<number, unknown>>>({});
   const rows = accounts.data ?? [];
+  const quotasHelpId = useId();
   const rowOf = (account: LiveRecordingAccount) =>
     rowDrafts[account.accountId] ?? shownQuota(account);
   const changedRows = rows.filter((account) => rowOf(account).trim() !== shownQuota(account));
@@ -315,7 +316,10 @@ function RecordingsForm({
           label={t('admin.tv.recordings.quotaOf', { email: account.email })}
           hideLabel
           inputMode="numeric"
-          placeholder={t('admin.tv.recordings.quotaPlaceholder')}
+          // The default an empty field means, as a number: the word did not fit at 390 px. The
+          // note above the table describes the field (empty means the default).
+          placeholder={String(settings.quotaDefaultGb)}
+          aria-describedby={quotasHelpId}
           value={rowOf(account)}
           onChange={(value) => changeRow(account, value)}
           validate={(value) => {
@@ -415,9 +419,11 @@ function RecordingsForm({
       </BandPanel>
       <PhysicalStorage settings={settings} running={activity.data} locale={locale} />
       <BandPanel title={t('admin.tv.recordings.quotas')} icon="users">
-        <Text tone="secondary" variant="caption">
-          {t('admin.tv.recordings.quotasHelp', { gb: settings.quotaDefaultGb })}
-        </Text>
+        <div id={quotasHelpId}>
+          <Text tone="secondary" variant="caption">
+            {t('admin.tv.recordings.quotasHelp', { gb: settings.quotaDefaultGb })}
+          </Text>
+        </div>
         {accounts.isPending ? (
           <Skeleton shape="block" />
         ) : accounts.isError && accounts.data === undefined ? (

@@ -507,7 +507,10 @@ describe('«Aufnahmen» in the TV administration', () => {
       name: 'Kontingent für familie@example.org in GB',
     });
     expect(first).toHaveValue('');
-    expect(first).toHaveAttribute('placeholder', 'Vorgabe');
+    // The placeholder is the default that an empty field means; the field's description says so
+    // (390 px cut the word «Vorgabe»).
+    expect(first).toHaveAttribute('placeholder', '50');
+    expect(first).toHaveAccessibleDescription(/^Leer heisst Vorgabe \(50 GB\)\./);
     await user.type(first, '80');
     const second = within(table).getByRole('textbox', {
       name: 'Kontingent für gast@example.org in GB',
@@ -715,7 +718,8 @@ describe('«Aufnahmen» after the design review of B8 and B9', () => {
     );
     open();
     const table = await screen.findByRole('table', { name: 'Kontingente je Konto' });
-    const over = within(table).getByText(/125\s?% · überschritten/);
+    // A soft hyphen breaks the visible word in a narrow column; the spoken text has none.
+    const over = within(table).getByText(/125\s?% · über\u00adschritten/);
     expect(over).toHaveAttribute('data-over');
     expect(
       within(table).getByRole('progressbar', { name: 'Auslastung von gast@example.org' }),
