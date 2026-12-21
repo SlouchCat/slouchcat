@@ -188,9 +188,12 @@ class RecordingPagesTest {
         holdOk()
         assertTrue(!exists(RecordingDetailKeys.PAGE))
         assertTrue(remote.focusedLabel(), focused(RecordingMenuKeys.OPEN))
+        // «Zuordnung korrigieren» between them, as in the menu of an episode (N-6 of the code review of 7c).
+        remote.down()
+        assertTrue(remote.focusedLabel(), focused(RecordingMenuKeys.MATCH))
         remote.down()
         assertTrue(remote.focusedLabel(), focused(RecordingMenuKeys.DELETE))
-        remote.up()
+        remote.up(2)
         // A fresh OK on «Aufnahme öffnen» opens the details.
         remote.ok()
         idle(FRAME)
@@ -373,6 +376,28 @@ class RecordingPagesTest {
         val place = image.getPixel(((TvDimens.Menu.ItemPad + TvDimens.xs).value * scale).toInt(), y)
         val free = image.getPixel((TvDimens.xs.value * scale).toInt(), y)
         assertTrue("the place of the picture ${Integer.toHexString(place)} is the free ground ${Integer.toHexString(free)}", place != free)
+    }
+
+    /** N-6 of the code review of 7c: the menu of a finished card offers «Zuordnung korrigieren» as the menu of an episode does, only with `canEdit`. */
+    @Test
+    fun theMenuOfAFinishedCardCorrectsTheMatchOnlyWithTheRight() {
+        open(library(liveRecording(7), liveRecording(8, canEdit = false)))
+        focusCard("rec-7")
+        remote.press(Key.Menu)
+        idle(FRAME)
+        assertTrue(exists(RecordingMenuKeys.MATCH))
+        compose.onNode(hasTestTag(RecordingMenuKeys.MATCH)).requestFocus()
+        remote.settle()
+        remote.assertFocused(s(R.string.liveTv_recordings_match_button))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(RecordingMatchKeys.PAGE))
+        remote.back()
+        idle(FRAME)
+        focusCard("rec-8")
+        remote.press(Key.Menu)
+        idle(FRAME)
+        assertTrue(!exists(RecordingMenuKeys.MATCH))
     }
 
     @Test

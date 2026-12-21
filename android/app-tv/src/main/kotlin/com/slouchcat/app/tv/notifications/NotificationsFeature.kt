@@ -85,7 +85,8 @@ class NotificationsFeature(
         val navigator = app.navigator
         composable<NotificationsRoute> {
             // The recording of an entry about one is read once: «Titel · Sender», why, what is missing (web, the phone).
-            val vm = viewModel { NotificationsViewModel(graph.session, repository(graph), graph.media.unreadCount, recordings = graph.media.recordings) }
+            // Only a profile that may watch TV asks for the recordings of its entries (N-8 of the code review of 7c).
+            val vm = viewModel { NotificationsViewModel(graph.session, repository(graph), graph.media.unreadCount, recordings = graph.media.recordings.takeIf { LiveTvFeature.watches(graph) }) }
             val state by vm.state.collectAsStateWithLifecycle()
             // Back from a title: entries may have come or been read elsewhere. Not on the first
             // showing, which the model's own start reads already (code review L-7).

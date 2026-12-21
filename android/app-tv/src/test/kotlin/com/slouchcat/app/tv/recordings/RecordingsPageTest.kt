@@ -248,6 +248,9 @@ class RecordingsPageTest {
         remote.press(androidx.compose.ui.input.key.Key.Menu)
         idle(FRAME)
         remote.assertFocused(s(R.string.liveTv_recordings_choice_open))
+        // «Zuordnung korrigieren» comes before «Löschen» (N-6 of the code review of 7c).
+        remote.down()
+        remote.assertFocused(s(R.string.liveTv_recordings_match_button))
         remote.down()
         remote.assertFocused(s(R.string.liveTv_recordings_delete_button))
         remote.ok()

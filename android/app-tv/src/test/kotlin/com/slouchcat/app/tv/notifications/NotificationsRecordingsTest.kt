@@ -151,6 +151,14 @@ class NotificationsRecordingsTest {
         remote.assertFocused(s(R.string.notifications_recordingAlone))
     }
 
+    /** N-8 of the code review of 7c: without the TV right the inbox asks for no recording of its entries. */
+    @Test
+    fun withoutTheTvRightNoRecordingIsAskedFor() {
+        show(liveTv = false)
+        remote.settle()
+        assertTrue(recordings.calls.toString(), recordings.calls.none { it.startsWith("recording") })
+    }
+
     private companion object {
         const val MAX_ROWS = 8
     }

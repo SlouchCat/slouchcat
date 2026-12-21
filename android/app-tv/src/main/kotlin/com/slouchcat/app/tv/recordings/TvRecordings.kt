@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.slouchcat.app.tv.TvGraph
+import com.slouchcat.app.tv.browse.RecordingMatchRoute
 import com.slouchcat.app.tv.browse.RecordingPlayerRoute
 import com.slouchcat.app.tv.browse.RecordingRoute
 import com.slouchcat.app.tv.browse.RecordingSeriesRoute
@@ -191,6 +192,7 @@ internal fun rememberTvRecordings(
     var held by remember { mutableStateOf(false) }
     val openRecording = navigator?.takeIf { it.canOpen(RecordingRoute::class) }?.let { nav -> { id: String -> nav.navigate(RecordingRoute(id)) } }
     val openSeries = navigator?.takeIf { it.canOpen(RecordingSeriesRoute::class) }?.let { nav -> { key: String -> nav.navigate(RecordingSeriesRoute(key)) } }
+    val match = navigator?.takeIf { it.canOpen(RecordingMatchRoute::class) }?.let { nav -> { id: String -> nav.navigate(RecordingMatchRoute(id)) } }
     val play = navigator?.takeIf { it.canOpen(RecordingPlayerRoute::class) }?.let { nav -> { recording: LiveRecording, fromStart: Boolean -> nav.navigate(RecordingPlayerRoute(recording.id, fromStart)) } }
     // The words of the next «Stopped»: ended, called off, the planning removed (W-B of the review of 7b).
     var stopWords by remember { mutableStateOf<Int?>(null) }
@@ -329,6 +331,8 @@ internal fun rememberTvRecordings(
                 onDismiss = close,
                 // A series card plays nothing of its own: its episodes do.
                 onPlay = if (series != null) null else playOf(recording),
+                // Its match is corrected per episode (E-M6), not for a whole series card.
+                onMatch = if (series != null) null else match?.let { open -> { close(); open(recording.id) } },
             )
         }
         is RecordingOverlay.Delete -> DeleteQuestion(shown.recording, onConfirm = { area.onDelete(shown.recording) }, onDismiss = close)
