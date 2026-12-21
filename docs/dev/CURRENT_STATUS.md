@@ -2816,12 +2816,14 @@ Danach `src/features/livetv` 394 von 394, `vitest related` 1816 von 1816 (123 Da
 - **Beginn unter dem offenen Dialog** (Fund der TV-Prüfung, dort `7b760f347`): Begann eine Sendung, während «Aufnahme
   programmieren» offen stand, legte «Serie aufnehmen» nur die Regel an; die laufende Folge fehlte trotz
   Erfolgsmeldung. «Nur diese Sendung» bekam vom Server 409 `programme_changed` und meldete zu Unrecht, die Sendung stehe
-  nicht mehr in den Programmdaten. Jetzt entscheidet die Uhr beim Absenden: Läuft die Sendung, wird sie ab sofort
-  aufgenommen, bei einer Serie nach der Regel; ist sie vorbei, wird nichts bestellt und «Diese Sendung ist vorbei.»
-  gemeldet. Das gilt auch, wenn sie erst während der Bestellung beginnt. Belege: `recordAtChange.test.tsx`, neun Fälle
-  vorher rot; danach `src/features/livetv` 423 von 423, `tv-recordings` und `tv-guide-recordings` in Chromium und
-  Firefox grün. Grenze: Geht die Uhr des Geräts gegenüber dem Server nach, legt eine Serie bis zu dieser Abweichung nach
-  Beginn weiterhin nur die Regel an.
+  nicht mehr in den Programmdaten. Jetzt gilt dieselbe Regel wie auf TV und Handy (`5079c2421`): War die Sendung beim
+  Öffnen noch nicht dran, bestellt das Web sie zuerst mit ihrem Beginn. Erst wenn der Server mit 409 ablehnt und die Uhr
+  des Geräts sagt, dass sie läuft, wird ab sofort aufgenommen. Eine Uhr, die vorgeht, nimmt so nicht mehr die Sendung
+  davor auf. Bei einer Serie kommt zuerst die Regel, dann die begonnene Folge auf dieselbe Art. Ist die Sendung vorbei,
+  wird nichts bestellt; endet sie erst während der Bestellung, bleibt nur die Regel einer Serie, und die Meldung sagt es.
+  Belege: `recordAtChange.test.tsx`, zuerst neun, für die Regel der Apps elf Fälle vorher rot; danach
+  `src/features/livetv` 428 von 428, `tv-recordings` und `tv-guide-recordings` in Chromium und Firefox grün. Grenze: Geht
+  die Uhr des Geräts nach, legt eine Serie bis zu dieser Abweichung nach Beginn nur die Regel an.
 
 Belege: alle drei Punkte vorher rot. Danach `vitest related` 3198 von 3198 (279 Dateien, darin ganz
 `src/features/livetv`), ESLint, stylelint, Prettier, `tsc` und i18n ohne Fehler, die fünf Fernseh-Specs 47 grün
@@ -2948,8 +2950,8 @@ Aufnahmeordner, Englisch und Schrift 130 %. Nicht geprüft: Gerät oder Emulator
   Gerät, dessen Uhr vorgeht, die Sendung davor auf. Bei einer Serie kommt zuerst die Regel, dann die Folge auf dieselbe
   Art; hat die Regel sie schon geplant, antwortet der Server mit dieser Aufnahme, ohne eine zweite anzulegen (nur
   gelesen: `byProgramme` in `server/internal/recording/recordings.go`). Endet die Sendung während der Bestellung, wird
-  nichts ab sofort aufgenommen und die Meldung sagt «Diese Sendung ist vorbei.»; eine Serienregel bleibt stehen. Das Web
-  zieht nach.
+  nichts ab sofort aufgenommen und die Meldung sagt «Diese Sendung ist vorbei.»; eine Serienregel bleibt stehen. Im Web
+  gilt dasselbe.
 - **Fokus:** Scheitert das erste Laden unter der offenen Auswahl, bietet sie «Nochmals» an, und nach dem Schliessen hat
   die Meldung den Fokus. Verschwindet die Gruppenzeile mit dem Fokus, geht er auf die Tage.
 - **Text:** Kopfzeile und Bildschirmleser sagen bei einer laufenden Aufnahme «Aufnahme läuft». In Zelle und Legende bleibt

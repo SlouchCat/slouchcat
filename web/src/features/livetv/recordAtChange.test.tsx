@@ -145,38 +145,104 @@ describe('«Aufnahme programmieren» while its programme begins or ends under th
   const BEGUN = local(20, 15, 5);
   const OVER = local(22, 0, 1);
 
-  it('begun: records it from now', async () => {
+  const film = () =>
+    json(recording('n1', { kind: 'instant', state: 'recording', programme: FILM }), 201);
+  const HALF = 'Serienregel angelegt, aber die laufende Folge wird nicht aufgenommen: ';
+
+  /** The server plans no programme that has begun: it refuses the first order, then says `next`. */
+  function refusesPlanned(next: () => Response = film, onRefusal?: () => void) {
+    let first = true;
+    return () => {
+      if (!first) return next();
+      first = false;
+      onRefusal?.();
+      return problem(409, 'programme_changed');
+    };
+  }
+
+  // The server decides whether the programme has begun: a clock ahead of it would record from now
+  // the programme before.
+  it('begun by the clock alone: the server plans it', async () => {
     const { calls } = setup();
     await order(ONCE, BEGUN);
+    expect(await screen.findByText('«Spätfilm» ist programmiert.')).toBeVisible();
+    expect(posts(calls)).toEqual([PLANNED]);
+  });
+
+  it('begun by the clock alone, series: the server plans the episode', async () => {
+    const { calls } = setup();
+    await order(SERIES, BEGUN);
+    expect(
+      await screen.findByText('Serienregel angelegt: «Spätfilm» wird aufgenommen.'),
+    ).toBeVisible();
+    expect(posts(calls)).toEqual([RULE, PLANNED]);
+  });
+
+  it('begun: refused by its start, records it from now', async () => {
+    const { calls } = setup({ 'POST /live/recordings': refusesPlanned() });
+    await order(ONCE, BEGUN);
     expect(await screen.findByText('«Spätfilm» wird aufgenommen.')).toBeVisible();
-    expect(posts(calls)).toEqual([NOW]);
+    expect(posts(calls)).toEqual([PLANNED, NOW]);
   });
 
   it('begun, series: the rule, then the running episode from now (E-M11)', async () => {
-    const { calls } = setup();
+    const { calls } = setup({ 'POST /live/recordings': refusesPlanned() });
     await order(SERIES, BEGUN);
     expect(
       await screen.findByText('Serienregel angelegt; die laufende Folge wird aufgenommen.'),
     ).toBeVisible();
-    expect(posts(calls)).toEqual([RULE, NOW]);
+    expect(posts(calls)).toEqual([RULE, PLANNED, NOW]);
   });
 
-  it('begun, series: says that the running episode is not recorded', async () => {
+  it('over after the refusal: orders nothing from now and says so', async () => {
     const { calls } = setup({
-      'POST /live/recordings': () => problem(409, 'recording_quota_reached'),
+      'POST /live/recordings': refusesPlanned(film, () => vi.setSystemTime(OVER)),
+    });
+    await order(ONCE, BEGUN);
+    expect(await screen.findByText('Diese Sendung ist vorbei.')).toBeVisible();
+    expect(posts(calls)).toEqual([PLANNED]);
+  });
+
+  it('over after the refusal, series: the rule stands, the message says why', async () => {
+    const { calls } = setup({
+      'POST /live/recordings': refusesPlanned(film, () => vi.setSystemTime(OVER)),
     });
     await order(SERIES, BEGUN);
-    expect(
-      await screen.findByText(
-        /^Serienregel angelegt, aber die laufende Folge wird nicht aufgenommen: /,
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText(`${HALF}Diese Sendung ist vorbei.`)).toBeVisible();
+    expect(posts(calls)).toEqual([RULE, PLANNED]);
+  });
+
+  it('a series that ran when the dialog opened and ends while the rule is on its way', async () => {
+    const { calls } = setup({
+      'POST /live/recordings/rules': () => {
+        vi.setSystemTime(OVER);
+        return json(rule('u1', 'Spätfilm'), 201);
+      },
+    });
+    vi.setSystemTime(BEGUN);
+    renderApp('/tv?view=guide');
+    const cell = await screen.findByRole('gridcell', { name: /Spätfilm/ });
+    act(() => cell.focus());
+    await userEvent.keyboard('r');
+    const dialog = await screen.findByRole('dialog', { name: 'Sendung aufnehmen' });
+    await userEvent.click(within(dialog).getByRole('radio', { name: SERIES }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+    expect(await screen.findByText(`${HALF}Diese Sendung ist vorbei.`)).toBeVisible();
+    expect(posts(calls)).toEqual([RULE]);
+  });
+
+  const quota = () => problem(409, 'recording_quota_reached');
+
+  it('begun, series: says that the running episode is not recorded', async () => {
+    const { calls } = setup({ 'POST /live/recordings': refusesPlanned(quota) });
+    await order(SERIES, BEGUN);
+    expect(await screen.findByText((text) => text.startsWith(HALF))).toBeVisible();
     expectWay(/^Serienregel angelegt, aber/);
-    expect(posts(calls)).toEqual([RULE, NOW]);
+    expect(posts(calls)).toEqual([RULE, PLANNED, NOW]);
   });
 
   it('begun, refused for the quota: the message with its way, as for a running one', async () => {
-    setup({ 'POST /live/recordings': () => problem(409, 'recording_quota_reached') });
+    setup({ 'POST /live/recordings': refusesPlanned(quota) });
     const dialog = await order(ONCE, BEGUN);
     expect(
       await screen.findByText(/^Das Aufnahmekontingent des Kontos ist erreicht/),
@@ -187,14 +253,15 @@ describe('«Aufnahme programmieren» while its programme begins or ends under th
 
   it('begun, no programme any more: asks for the length of a recording from now', async () => {
     const { calls } = setup({
-      'POST /live/recordings': () =>
+      'POST /live/recordings': refusesPlanned(() =>
         problem(422, 'validation_failed', { errors: [{ field: 'minutes', code: 'required' }] }),
+      ),
     });
     await order(ONCE, BEGUN);
     const dialog = await screen.findByRole('dialog', { name: 'Sendung aufnehmen' });
     expect(within(dialog).getByRole('radiogroup', { name: 'Dauer' })).toBeVisible();
     expect(within(dialog).getByRole('button', { name: 'Aufnehmen' })).toBeVisible();
-    expect(posts(calls)).toEqual([NOW]);
+    expect(posts(calls)).toEqual([PLANNED, NOW]);
   });
 
   it.each([
@@ -209,14 +276,8 @@ describe('«Aufnahme programmieren» while its programme begins or ends under th
   });
 
   it('begins while the order is on its way: the refusal is followed by one from now', async () => {
-    let first = true;
     const { calls } = setup({
-      'POST /live/recordings': () => {
-        if (!first) return json(recording('n1', { kind: 'instant', programme: FILM }), 201);
-        first = false;
-        vi.setSystemTime(BEGUN);
-        return problem(409, 'programme_changed');
-      },
+      'POST /live/recordings': refusesPlanned(film, () => vi.setSystemTime(BEGUN)),
     });
     await order(ONCE, local(20, 14, 59));
     expect(await screen.findByText('«Spätfilm» wird aufgenommen.')).toBeVisible();
@@ -229,12 +290,13 @@ describe('«Aufnahme programmieren» while its programme begins or ends under th
         vi.setSystemTime(BEGUN);
         return json(rule('u1', 'Spätfilm'), 201);
       },
+      'POST /live/recordings': refusesPlanned(),
     });
     await order(SERIES, local(20, 14, 59));
     expect(
       await screen.findByText('Serienregel angelegt; die laufende Folge wird aufgenommen.'),
     ).toBeVisible();
-    expect(posts(calls)).toEqual([RULE, NOW]);
+    expect(posts(calls)).toEqual([RULE, PLANNED, NOW]);
   });
 
   it('not begun yet: plans it as before, and shows a real refusal', async () => {

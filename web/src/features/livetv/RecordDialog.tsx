@@ -8,7 +8,7 @@ import { invalidateAfterChange } from '@/lib/queryRefresh';
 import { Button, Notice, Text, useSpatialHold, VisuallyHidden } from '@/ui';
 import { AriaButton, Choices, Form, FormDialog, RadioGroup } from '@/ui/aria';
 import { ChannelLogo } from './NowNext';
-import { clockTime, nowNextAt, type LiveProgramme } from './programme';
+import { clockTime, nowNextAt, type LiveProgramme, type LiveProgrammeBrief } from './programme';
 import {
   liveKey,
   liveRecordingStorageQuery,
@@ -56,12 +56,18 @@ const minutesCode = (error: unknown): string | undefined =>
 
 /** Whether a programme is over at the moment of the order (the page's clock may lag). */
 const hasEnded = ({ end }: { end: string }) => Date.parse(end) <= Date.now();
-/** Whether it has begun by now, maybe under the open dialog or while an order was on its way. */
+/** Whether it has begun by the device's clock, maybe while an order was on its way. */
 const hasBegun = ({ start }: { start: string }) => Date.parse(start) <= Date.now();
+
+/** An order of a programme by its start (`planned`) or from now. */
+interface Placed {
+  ordered: Ordered<LiveRecording>;
+  planned: boolean;
+}
 
 type Result =
   | { kind: 'once'; ordered: Ordered<LiveRecording>; fallback: string }
-  | { kind: 'series'; second: { ok: true } | { ok: false; error: unknown } }
+  | { kind: 'series'; second: 'recorded' | 'ended' | { error: unknown } }
   | { kind: 'planned'; ordered: Ordered<LiveRecording>; fallback: string }
   | { kind: 'rule'; title: string }
   | { kind: 'ended' };
@@ -97,8 +103,8 @@ export function RecordDialog({
     formErrors(t, error).fields.programmeStart ?? problemMessage(t, error);
   const queryClient = useQueryClient();
   const storage = useQuery(liveRecordingStorageQuery);
-  // The programme and the words are fixed when the dialog opens. What is ordered is decided when
-  // the order is sent: a programme that began meanwhile is recorded from then on.
+  // The programme and the words are fixed when the dialog opens. A planned one that began
+  // meanwhile is recorded from then on (`place`).
   const [opened] = useState(() => {
     if (chosen === null) return { programme: undefined, plan: false };
     if (chosen === undefined) return { programme: nowNextAt(channel, now).now, plan: false };
@@ -138,35 +144,61 @@ export function RecordDialog({
     }
   };
 
+  /** After a first call: from now, unless it is over (null): that would record what follows. */
+  const fromNow = async (target: LiveProgrammeBrief): Promise<Placed | null> =>
+    hasEnded(target)
+      ? null
+      : {
+          ordered: await orderLiveRecording({ channelId: channel.id, instant: true }),
+          planned: false,
+        };
+
+  /**
+   * A programme that had not begun when the dialog opened: the server says whether it has. It is
+   * ordered by its start, and from now only where the server refuses that and the clock says that
+   * it runs; a clock ahead of the server's would record the programme before it.
+   */
+  const place = async (target: LiveProgrammeBrief): Promise<Placed | null> => {
+    try {
+      const programmeStart = target.start;
+      return {
+        ordered: await orderLiveRecording({ channelId: channel.id, programmeStart }),
+        planned: true,
+      };
+    } catch (error) {
+      const refused = isApiError(error, 409) && error.code === 'programme_changed';
+      if (!refused || !hasBegun(target)) throw error;
+    }
+    return fromNow(target);
+  };
+
   const order = useMutation({
     mutationFn: async (): Promise<Result> => {
       // A programme that ended while the dialog stood open: «from now» would record the one after
       // it (R-2).
       if (programme && hasEnded(programme)) return { kind: 'ended' };
       if (programme && what === 'series') {
-        // E-M11: the rule first; only when it stands, the running episode from now. The rule plans
-        // only what has not begun, so this is asked once it is there.
+        // E-M11: the rule first; only when it stands, the running episode. The rule plans only what
+        // has not begun, so this is asked once it is there; where it planned the episode after all,
+        // the server answers the second order with that recording.
         await orderLiveRecordingRule(channel.id, programme.start);
-        if (!hasBegun(programme)) return { kind: 'rule', title: programme.title };
+        if (plan && !hasBegun(programme)) return { kind: 'rule', title: programme.title };
         try {
-          await orderLiveRecording({ channelId: channel.id, instant: true });
-          return { kind: 'series', second: { ok: true } };
+          const placed = await (plan ? place(programme) : fromNow(programme));
+          if (placed?.planned) return { kind: 'rule', title: programme.title };
+          return { kind: 'series', second: placed ? 'recorded' : 'ended' };
         } catch (error) {
-          return { kind: 'series', second: { ok: false, error } };
+          return { kind: 'series', second: { error } };
         }
       }
-      if (programme && !hasBegun(programme)) {
-        try {
-          const ordered = await orderLiveRecording({
-            channelId: channel.id,
-            programmeStart: programme.start,
-          });
-          return { kind: 'planned', ordered, fallback: programme.title };
-        } catch (error) {
-          // The server plans no programme that has begun: did it begin on the way, it runs now.
-          const refused = isApiError(error, 409) && error.code === 'programme_changed';
-          if (!refused || !hasBegun(programme)) throw error;
-        }
+      if (programme && plan) {
+        const placed = await place(programme);
+        if (!placed) return { kind: 'ended' };
+        return {
+          kind: placed.planned ? 'planned' : 'once',
+          ordered: placed.ordered,
+          fallback: programme.title,
+        };
       }
       const ordered = await instant(programme === undefined);
       return { kind: 'once', ordered, fallback: programme?.title ?? channel.name };
@@ -189,12 +221,15 @@ export function RecordDialog({
         });
       } else if (result.kind === 'series') {
         onDone(
-          result.second.ok
+          result.second === 'recorded'
             ? { tone: 'info', text: t('liveTv.recordings.done.series') }
             : {
                 tone: 'warning',
                 text: t('liveTv.recordings.done.seriesHalf', {
-                  reason: problemMessage(t, result.second.error),
+                  reason:
+                    result.second === 'ended'
+                      ? t('liveTv.recordings.choice.ended')
+                      : problemMessage(t, result.second.error),
                 }),
                 toRecordings: true,
               },
