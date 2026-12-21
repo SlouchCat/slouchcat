@@ -293,6 +293,97 @@ class RecordingMatchPageTest {
         assertTrue(remote.focusedLabel(), focused(RecordingDetailKeys.MATCH))
     }
 
+    /** N-9 of the code review of 7c: Back with the device's keyboard open closes it; the page stays, the focus is on its key. */
+    @Test
+    fun backWithTheDeviceKeyboardOpenClosesItAndStaysOnThePage() {
+        val recordings = library(film())
+        open(recordings)
+        openMatch("rec-4")
+        pages.waitFor("Tatort: Im Schmerz geboren")
+        remote.up(2)
+        repeat(KEYBOARD_STEPS) { if (!remote.focusedLabel().contains(s(R.string.tv_search_deviceKeyboard))) remote.right() }
+        remote.assertFocused(s(R.string.tv_search_deviceKeyboard))
+        remote.ok()
+        idle(FRAME)
+        remote.back()
+        idle(FRAME)
+        assertTrue(exists(RecordingMatchKeys.PAGE))
+        remote.assertFocused(s(R.string.tv_search_deviceKeyboard))
+        assertTrue(recordings.calls.none { it.startsWith("setMatch") || it.startsWith("clearMatch") })
+    }
+
+    /** N-9: the page reached for a recording the profile may no longer change says why, with a way back (rule 12). */
+    @Test
+    fun thePageOfARecordingThatMayNoLongerBeChangedSaysWhy() {
+        val recordings = library(film())
+        open(recordings)
+        focusOn(RecordingTileKeys.fallback("rec-4"))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(focused(RecordingDetailKeys.MATCH))
+        // Meanwhile the server says the profile may not change it.
+        recordings.singles["rec-4"] = film(canEdit = false)
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(RecordingMatchKeys.PAGE))
+        pages.waitFor(s(R.string.liveTv_recordings_detail_notYours))
+        assertTrue(remote.focusedLabel(), focused(RecordingDetailKeys.BACK))
+        assertFalse(exists(RecordingMatchKeys.SAVE))
+        remote.ok()
+        idle(FRAME)
+        assertFalse(exists(RecordingMatchKeys.PAGE))
+        assertTrue(recordings.calls.none { it.startsWith("setMatch") || it.startsWith("clearMatch") })
+    }
+
+    /** N-9: OK twice on «Speichern» before the answer saves once. */
+    @Test
+    fun okTwiceOnSaveSavesOnce() {
+        val recordings = library(film())
+        open(recordings)
+        openMatch("rec-4")
+        pages.waitFor("Tatort: Im Schmerz geboren")
+        focusOn(RecordingMatchKeys.hit(HITS[0]))
+        remote.ok()
+        recordings.matchWait = SLOW_ANSWER
+        focusOn(RecordingMatchKeys.SAVE)
+        remote.ok()
+        idle(FRAME)
+        // The answer is not there yet: the page stays, a second OK saves nothing more.
+        assertTrue(exists(RecordingMatchKeys.PAGE))
+        remote.ok()
+        idle(SLOW_ANSWER * 2)
+        assertEquals(recordings.calls.toString(), 1, recordings.calls.count { it.startsWith("setMatch") })
+        assertTrue(exists(RecordingDetailKeys.PAGE))
+    }
+
+    /** N-9: saved from the menu of an episode, the page of the series comes back and reads its episodes again. */
+    @Test
+    fun savedFromTheSeriesTheSeriesReadsAgain() {
+        val episode = liveRecording(7, seriesKey = "s1").copy(programme = programme("Tatort"))
+        val recordings = library(episode, rules = true)
+        open(recordings)
+        focusOn(RecordingTileKeys.fallback("r1"))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(RecordingSeriesKeys.PAGE))
+        focusOn(RecordingSeriesKeys.episode("rec-7"))
+        remote.press(Key.Menu)
+        idle(FRAME)
+        focusOn(RecordingSeriesKeys.MENU_MATCH)
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(RecordingMatchKeys.PAGE))
+        pages.waitFor("Tatort: Im Schmerz geboren")
+        val reads = recordings.calls.count { it.startsWith("list library") && "s=s1" in it }
+        focusOn(RecordingMatchKeys.hit(HITS[0]))
+        remote.ok()
+        focusOn(RecordingMatchKeys.SAVE)
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(RecordingSeriesKeys.PAGE))
+        assertTrue(recordings.calls.toString(), recordings.calls.count { it.startsWith("list library") && "s=s1" in it } > reads)
+    }
+
     @Test
     fun withoutTheRightToChangeThereIsNoCorrection() {
         open(library(film(canEdit = false)))
@@ -372,6 +463,9 @@ class RecordingMatchPageTest {
 
         /** The second width (rule 8): a TV that reports 1280 × 720 dp. */
         const val WIDE_TV = "w1280dp-h720dp-land-television-xhdpi"
+
+        const val KEYBOARD_STEPS = 4
+        const val SLOW_ANSWER = 1_000L
 
         val HITS = listOf(
             LiveRecordingMatchHit(media = LiveRecordingMatchHit.Media.LiveRecordingHitMovie, tmdbId = 101, title = "Tatort: Im Schmerz geboren", year = 2008),

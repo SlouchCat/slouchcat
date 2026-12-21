@@ -172,8 +172,14 @@ class FakeRecordings(
 
     override suspend fun searchMatch(server: HttpUrl, id: String, search: LiveRecordingMatchSearch) = answer("searchMatch", "$id ${search.query} ${search.year}") { hits }
 
-    override suspend fun setMatch(server: HttpUrl, id: String, match: LiveRecordingMatchSet) =
-        answer("setMatch", "$id ${match.media.value} ${match.tmdbId} ${match.season} ${match.episode}") { }
+    /** How long `setMatch` takes to answer (a slow server: a second OK meanwhile). */
+    var matchWait: Long = 0
+
+    override suspend fun setMatch(server: HttpUrl, id: String, match: LiveRecordingMatchSet): ApiResult<Unit> {
+        val result = answer("setMatch", "$id ${match.media.value} ${match.tmdbId} ${match.season} ${match.episode}") { }
+        if (matchWait > 0) delay(matchWait)
+        return result
+    }
 
     override suspend fun clearMatch(server: HttpUrl, id: String) = answer("clearMatch", id) { }
 }
