@@ -11,6 +11,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -29,6 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -58,6 +61,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -286,19 +290,40 @@ fun TvSideMenu(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = SlouchcatTheme.colors
+    val safe = with(LocalDensity.current) { TvDimens.safeY.toPx() }
+    val keepSafe = remember(safe) { SafeBringIntoView(safe) }
     TrappedPanel(title, onDismiss, initialFocus) { trap ->
-        Column(
-            trap
-                .align(Alignment.CenterEnd)
-                .width(TvDimens.Menu.Width)
-                .fillMaxHeight()
-                .background(c.elev)
-                .border(BorderStroke(TvDimens.borderThin, c.line))
-                .verticalScroll(rememberScrollState())
-                .padding(start = TvDimens.Menu.PadStart, end = TvDimens.safeX, top = TvDimens.safeY, bottom = TvDimens.safeY),
-        ) {
-            Text(title, style = TvType.h2, modifier = Modifier.padding(bottom = TvDimens.Menu.TitleGap).semantics { heading() })
-            content()
+        // Scrolled to the focus, the element keeps the safe room above and below it (K-3 of the design review of 7c).
+        CompositionLocalProvider(LocalBringIntoViewSpec provides keepSafe) {
+            Column(
+                trap
+                    .align(Alignment.CenterEnd)
+                    .width(TvDimens.Menu.Width)
+                    .fillMaxHeight()
+                    .background(c.elev)
+                    .border(BorderStroke(TvDimens.borderThin, c.line))
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = TvDimens.Menu.PadStart, end = TvDimens.safeX, top = TvDimens.safeY, bottom = TvDimens.safeY),
+            ) {
+                Text(title, style = TvType.h2, modifier = Modifier.padding(bottom = TvDimens.Menu.TitleGap).semantics { heading() })
+                content()
+            }
+        }
+    }
+}
+
+/**
+ * Brings a focused element into view with [room] (px) free before and after it, as far as the
+ * scroll goes; an element taller than the view minus the room shows from its start.
+ */
+private class SafeBringIntoView(private val room: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val start = offset - room
+        val end = offset + size + room
+        return when {
+            start < 0f -> start
+            end > containerSize -> minOf(end - containerSize, start)
+            else -> 0f
         }
     }
 }

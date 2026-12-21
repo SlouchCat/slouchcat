@@ -26,6 +26,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocusable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -224,6 +225,48 @@ class ComponentsTest {
         remote.assertFocused("Öffnen")
     }
 
+    /**
+     * K-3 of the design review of 7c (N2 of the picture check): a side menu longer than the screen
+     * scrolls with the focus and keeps the safe room below the focused element, down to the last
+     * one; a menu that fits does not move.
+     */
+    @Test
+    fun aLongSideMenuKeepsTheSafeRoomBelowTheFocus() {
+        remote.show {
+            val first = remember { FocusRequester() }
+            TvSideMenu("Lang", onDismiss = {}, initialFocus = first) {
+                repeat(LONG_MENU) { n ->
+                    TvMenuItem("Eintrag $n", onClick = {}, subtitle = "Zeile", modifier = Modifier.focusRequester(first).takeIf { n == 0 } ?: Modifier)
+                }
+            }
+        }
+        remote.assertFocused("Eintrag 0")
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val safe = with(compose.density) { TvDimens.safeY.toPx() }
+        repeat(LONG_MENU - 1) { n ->
+            remote.down()
+            remote.assertFocused("Eintrag ${n + 1}")
+            val focused = compose.onAllNodes(androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().single().boundsInRoot
+            assertTrue("«Eintrag ${n + 1}» $focused ends in the safe room of $screen", focused.bottom <= screen.bottom - safe + 1f)
+        }
+    }
+
+    @Test
+    fun aSideMenuThatFitsDoesNotMove() {
+        remote.show {
+            val first = remember { FocusRequester() }
+            TvSideMenu("Kurz", onDismiss = {}, initialFocus = first) {
+                repeat(SHORT_MENU) { n ->
+                    TvMenuItem("Eintrag $n", onClick = {}, modifier = Modifier.focusRequester(first).takeIf { n == 0 } ?: Modifier)
+                }
+            }
+        }
+        val top = compose.onNodeWithText("Kurz").fetchSemanticsNode().boundsInRoot.top
+        remote.down(SHORT_MENU - 1)
+        remote.assertFocused("Eintrag ${SHORT_MENU - 1}")
+        assertEquals(top, compose.onNodeWithText("Kurz").fetchSemanticsNode().boundsInRoot.top)
+    }
+
     @Test
     fun aClosedMenuReturnsToItsRowEvenWhenTheSystemFocusesTheFirstElement() {
         var open by mutableStateOf(false)
@@ -324,6 +367,8 @@ class ComponentsTest {
     }
 
     private companion object {
+        const val LONG_MENU = 12
+        const val SHORT_MENU = 3
         val LONG_BUTTON = 348.dp
         const val FOCUS_MS = 200L
         const val MIN_QR_MODULES = 21
