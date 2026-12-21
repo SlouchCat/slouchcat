@@ -102,8 +102,10 @@ data class LiveGuideView(
         val out = if (delta > 0) time >= cell.end.minusMillis(1) else time <= cell.start
         if (cell.kind == LiveGuideCellKind.Loading && !out) {
             val window = windows.of(time)
-            if (window !in failed) return this
             val edge = windows.start(if (delta > 0) window + 1 else window)
+            // Two windows in one stretch: over the edge between them nothing is passed over either.
+            val atEdge = if (delta > 0) time >= edge.minusMillis(1) else time <= edge
+            if (window !in failed && !atEdge) return this
             // Inside of the same stretch: the next window, forward its start, back its end.
             if (delta > 0 && edge < cell.end) return shown(edge, minOf(cell.end, windows.start(window + 2)), edge)
             if (delta < 0 && edge > cell.start) return back(maxOf(cell.start, windows.start(window - 1)), edge)

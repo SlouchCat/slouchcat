@@ -185,6 +185,23 @@ class LiveGuideViewTest {
         assertEquals("Sendung 3", back.step(rows, -1, windows, setOf(2)).step(rows, -1, windows, setOf(1)).title(rows))
     }
 
+    /** Behind a window that failed the next one is on its way: both are one stretch, and the way back over their edge is free, as is the one on again. */
+    @Test
+    fun aStepPastWhatFailedMayTurnBack() {
+        val rows = open.rows(0)
+        val failed = setOf(1)
+        val past = open.copy(time = at("2026-12-12T02:30:00Z")).step(rows, 1, windows, failed)
+        assertEquals(windows.start(2), past.time)
+        assertSame("the next one is on its way", past, past.step(rows, 1, windows, failed))
+        val back = past.step(rows, -1, windows, failed)
+        assertEquals("the end of the window before", windows.start(2).minusMillis(1), back.time)
+        assertEquals("and over the edge again", windows.start(2), back.step(rows, 1, windows, failed).time)
+        // Asked for again meanwhile: the edge stays open, but neither window is passed over.
+        assertEquals(windows.start(2), back.step(rows, 1, windows, emptySet()).time)
+        assertEquals(back.time, past.step(rows, -1, windows, emptySet()).time)
+        assertSame(back, back.step(rows, -1, windows, emptySet()))
+    }
+
     /** What the buttons say is what a step does: at the ends, into what is on its way and past what failed. */
     @Test
     fun aStepIsOfferedWhereItLeadsSomewhere() {
