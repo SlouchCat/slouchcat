@@ -221,7 +221,8 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
     }
     // The start: the card that had the focus; one that went hands it to its neighbour of before;
     // else the first card of the first row; without any recording the way to the guide (K-4 of the
-    // design review of 7c), else the chip of the filter, else «Erneut versuchen» of a row.
+    // design review of 7c), else the chip of the filter, else «Erneut versuchen» of a row, else while
+    // the rows load «Programmführer» in the head.
     val order = buildList {
         running.loaded.forEach { add(RecordingsPageKeys.card(RecordingsPageKeys.RUNNING, it.id)) }
         upcoming.loaded.forEach { add(RecordingsPageKeys.card(RecordingsPageKeys.UPCOMING, it.id)) }
@@ -244,7 +245,22 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
         else -> rows
             .firstOrNull { (_, items) -> items is Loadable.Failed }
             ?.let { (row, _) -> RecordingsPageKeys.retry(row) }
+            // While the rows still load there is no chip yet: «Programmführer» in the head holds the
+            // focus, so the page is never without it (N-4 of the closing review of 7c).
+            ?: RecordingsPageKeys.GUIDE.takeIf { onGuide != null && lists.any { it is Loadable.Loading } }
             ?: RecordingsPageKeys.filter(state.filter)
+    }
+    // The head held the focus only for the loading: once the rows are read, the start takes it on.
+    // Not when the head had it before (back from the guide): then it stays there.
+    var holding by remember { mutableStateOf(false) }
+    val loadingFocus = fallback == RecordingsPageKeys.GUIDE
+    LaunchedEffect(loadingFocus) {
+        if (loadingFocus) {
+            if (focus.last == null) holding = true
+        } else if (holding) {
+            holding = false
+            if (focus.last == RecordingsPageKeys.GUIDE) focus.focus(fallback)
+        }
     }
     LaunchedEffect(order) { before = order }
     // The fallback counts too: the page found empty only after its first frame takes the way to the guide.

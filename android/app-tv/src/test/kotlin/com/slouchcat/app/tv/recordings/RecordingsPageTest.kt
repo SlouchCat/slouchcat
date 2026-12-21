@@ -217,6 +217,22 @@ class RecordingsPageTest {
         assertTrue(remote.focusedLabel(), focused(RecordingTileKeys.fallback("rec-1")))
     }
 
+    /** N-4 of the closing review of 7c: while every row loads there is no chip yet; the guide in the head holds the focus, then the start of the read page takes it. */
+    @Test
+    fun whileEveryRowLoadsTheFocusIsOnTheGuideInTheHead() {
+        val recordings = FakeRecordings()
+        for (view in listOf(LiveRecordingView.LiveRecordingViewRunning, LiveRecordingView.LiveRecordingViewUpcoming, LiveRecordingView.LiveRecordingViewLibrary)) {
+            recordings.listQueue.addLast(Triple(view, SLOW_MS, ApiResult.Ok(com.slouchcat.core.api.generated.models.LiveRecordingList(emptyList(), 0))))
+        }
+        open(recordings)
+        assertTrue(!exists(RecordingsPageKeys.filter(com.slouchcat.core.media.data.RecordingFilter.All)))
+        assertTrue(remote.focusedLabel(), focused(RecordingsPageKeys.GUIDE))
+        idle(SLOW_MS)
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_recordings_empty_library_title))
+        assertTrue(remote.focusedLabel(), focused(RecordingsPageKeys.EMPTY_GUIDE))
+    }
+
     /** N-1 of the closing review of 7c: only «Fertig» did not load (no rules): the focus is on its «Erneut versuchen». */
     @Test
     fun onlyTheFinishedRowFailedFocusesItsRetry() {
