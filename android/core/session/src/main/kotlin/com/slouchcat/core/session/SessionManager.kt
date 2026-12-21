@@ -255,9 +255,13 @@ class SessionManager(
         accounts.write(null, null)
     }
 
-    /** The state after a change; [newEpoch] in the same step, so nobody sees one without the other. */
+    /**
+     * The state after a change, then the new [epoch] when [newEpoch]. The state comes first: an
+     * observer may run a frame between the two writes (one on another thread, one that resumes
+     * inline), and whoever sees a new epoch then reads the state that came with it, never the old
+     * one (review A-4: a lost session opened the start page again).
+     */
     private fun publish(newEpoch: Boolean = false) {
-        if (newEpoch) _epoch.value++
         val server = saved
         val mail = email
         val chosen = profile
@@ -267,6 +271,7 @@ class SessionManager(
             chosen == null -> SessionState.ChooseProfile(server, mail)
             else -> SessionState.Ready(server, mail, chosen)
         }
+        if (newEpoch) _epoch.value++
     }
 
     private companion object {

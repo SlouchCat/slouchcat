@@ -3778,6 +3778,23 @@ diese Uhr vor (oder war die Sendung verschoben), nahm der Server die Sendung dav
   BASE=e127bdcd8` Ausgang 0. Einmal rot und danach fünfmal allein grün: `TvNavHostTest.aLostSessionLeadsToTheSetup`
   («Set up with your phone» sollte den Fokus haben, «Eins» hatte ihn; 21.12.2026 23:53 Uhr), ein Bereich, den
   diese Änderung nicht berührt; Ursache nicht gefunden.
+- **Nachzug der Prüfung (A-1 bis A-4).** A-1 bis A-3 (`4fdba73d3`): Die Player-Tests beider Apps prüfen
+  `programmeStart`, der Aufnahmeknopf im Bild des Handys hat einen eigenen Test, und eine Ablehnung (409) aus der
+  Senderliste bei geschlossenem Führer bestellt nichts weiter, liest die Liste neu und lädt den Führer beim
+  Öffnen frisch. Die Attrappe `FakeRecordings.create` merkt sich die Bestellung auf eigener Zeile. A-4: Der
+  `SessionManager` (TV und Handy teilen ihn) schrieb zuerst die neue Epoche und dann den Zustand. Lief dazwischen
+  ein Frame, öffnete die neue Epoche auf dem alten Zustand `Ready`, und die NavHosts beider Apps merkten sich die
+  Startseite statt der Einrichtung oder Anmeldung. Belegt mit `TvNavHostTest` und `NavHostShellTest`
+  `aNewEpochOpensOnTheStateThatCameWithIt`: Ein Beobachter hält die Abmeldung auf einem anderen Faden direkt nach
+  der Epoche an, dazwischen laufen Frames. Vorher rot an beiden Stellen, am TV mit derselben Meldung wie der
+  Wackler («Eins» hatte den Fokus); die Gegenprobe ohne Anhalten war grün. Behoben: erst der Zustand, dann die
+  Epoche; die NavHosts nehmen den Start aus `session.state.value`; der Verlust der Sitzung startet auf
+  `Dispatchers.Main.immediate`. Danach `aLostSessionLeadsToTheSetup` zehnmal allein grün, `:app-tv` 536 von 536,
+  `core:session` 30, `core:browse` 186, `core:media` 44, `core:offline` 48, `core:player` 265, Handy `*livetv*`,
+  `*recordings*`, `*player*`, `*navigation*`, `*session*`, `*setup*`, `*signin*`, `*profiles*`, `*common*` und
+  `*notifications*` 1455 von 1455, Lint TV 0 Fehler (7 Warnungen) und Handy 0 Fehler (31 Warnungen) wie vorher.
+  Ob genau diese Reihenfolge den einen roten Lauf auslöste, bleibt offen: Auf dem Weg des Tests läuft die Abmeldung
+  auf dem Hauptfaden.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
