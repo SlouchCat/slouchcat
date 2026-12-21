@@ -119,33 +119,12 @@ object LiveGuideTimes {
         return generateSequence(first) { it.plus(hour) }.takeWhile { it < end }.map { maxOf(it, start) to minOf(it.plus(hour), end) }.toList()
     }
 
-    /**
-     * The start of the [visible] columns of a window [from]..[end] that shows the time [cursor]:
-     * unchanged while the cursor is in view ([current]); else the column of the cursor second from
-     * the left (so what came before stays in sight), never before [from] nor beyond [end].
-     */
-    fun viewport(current: Instant, cursor: Instant, from: Instant, end: Instant, visible: Int): Instant {
-        val shown = SLOT.multipliedBy(visible.toLong())
-        val last = maxOf(from, end.minus(shown))
-        if (cursor >= current && cursor < current.plus(shown) && current >= from && current <= last) return current
-        val column = from.plus(SLOT.multipliedBy(Duration.between(from, cursor).toMillis().coerceAtLeast(0) / SLOT.toMillis()))
-        val start = if (cursor < current) column else column.minus(SLOT)
-        return start.coerceIn(from, last)
-    }
-
     /** Minutes from [from] to [at] (negative before it): the place on the time axis. */
     fun minutes(from: Instant, at: Instant): Float = Duration.between(from, at).toMillis() / MILLIS_PER_MINUTE
 
     /** «14:30» or "2:30 PM": a time of the guide on the clock of [zone]. */
     fun time(at: Instant, zone: ZoneId, locale: Locale): String =
         DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at.atZone(zone))
-
-    /** The day of [at] in [zone] when it is not the day of [today] («12.12.26»), else `null`. */
-    fun otherDay(at: Instant, today: Instant, zone: ZoneId, locale: Locale): String? {
-        val day = at.atZone(zone).toLocalDate()
-        if (day == today.atZone(zone).toLocalDate()) return null
-        return DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale).format(day)
-    }
 
     private const val MILLIS_PER_MINUTE = 60_000f
 }
@@ -181,9 +160,9 @@ data class LiveGuideRow(val channel: LiveChannel, val cells: List<LiveGuideCell>
 }
 
 /**
- * The programmes loaded so far for the window [from] until [until], one stretch without holes: the
- * guide of the TV until it loads by [LiveGuideLoader]. The guide loads in pieces
- * ([plus]); a programme that overlaps two pieces comes twice and is kept once (by its start).
+ * The programmes for the window [from] until [until], one stretch without holes, given piece by piece
+ * ([plus]). The guides of the phone and the TV load by [LiveGuideLoader]; only the tests of the phone's
+ * grid still make their rows with this. A programme that overlaps two pieces comes twice and is kept once (by its start).
  */
 data class LiveGuideData(val from: Instant, val until: Instant, val programmes: Map<Long, List<LiveProgramme>> = emptyMap()) {
     /** No channel has a programme in the window: «Keine Programmdaten». */

@@ -252,7 +252,7 @@ class LiveTvFeature(
             val guideAsked by guideRequest.pending.collectAsStateWithLifecycle()
             val channelsReady = ui.list is ChannelList.Ready
             LaunchedEffect(guideAsked, channelsReady) {
-                if (guideAsked && channelsReady && guideRequest.take()) guideVm.open(vm.ui.value.shown, vm.lastSeen.value)
+                if (guideAsked && channelsReady && guideRequest.take()) guideVm.open(vm.ui.value.shown, vm.lastSeen.value, vm.ui.value.group)
             }
             // Under the open guide the page is gone for a screen reader (B-1 of the design review of 7c);
             // the guide keeps every arrow, so the focus does not reach the page either.
@@ -279,7 +279,7 @@ class LiveTvFeature(
 
                         override fun onGroup(choice: LiveTvGroup) = vm.chooseGroup(choice)
 
-                        override fun onGuide(channelId: Long?) = guideVm.open(vm.ui.value.shown, channelId)
+                        override fun onGuide(channelId: Long?) = guideVm.open(vm.ui.value.shown, channelId, vm.ui.value.group)
 
                         override fun onRetry() = vm.retry()
 
@@ -405,7 +405,7 @@ class LiveTvFeature(
 
                     override fun onLive() = vm.live()
 
-                    override fun onGuide(channelId: Long?) = guideVm.open(vm.ui.value.shown, channelId)
+                    override fun onGuide(channelId: Long?) = guideVm.open(vm.ui.value.shown, channelId, vm.ui.value.group)
 
                     override fun onListShown(shown: Boolean) = vm.listShown(shown)
                 },
@@ -455,7 +455,7 @@ class LiveTvFeature(
     private fun guideEvents(guideVm: LiveTvGuideViewModel, watch: (Long) -> Unit) = object : LiveTvGuideEvents {
         override fun onMove(delta: Int) = guideVm.move(delta)
 
-        override fun onStep(delta: Int) = guideVm.step(delta)
+        override fun onStep(delta: Int, held: Boolean) = guideVm.step(delta, held)
 
         override fun onJump(number: Int) = guideVm.jump(number)
 

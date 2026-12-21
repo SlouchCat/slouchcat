@@ -99,7 +99,7 @@ internal fun GuideChoiceMenu(
     val row = choice.row
     val cell = choice.cell
     val programme = cell.programme
-    val title = programme?.title ?: stringResource(if (row.noData) R.string.liveTv_noGuide else R.string.liveTv_noInfo)
+    val title = cellTitle(cell)
     val mark = programme?.recording
     val rule = programme?.seriesRule?.let { ruleMark -> (recordings.state.rules as? Loadable.Ready)?.value?.firstOrNull { it.id == ruleMark.id } }
     TvSideMenu(title, onDismiss = onDismiss, initialFocus = first) {
