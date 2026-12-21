@@ -132,7 +132,9 @@ fun TvButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) TvIcon(icon, TvDimens.Button.Icon)
-            Text(text, style = if (small) TvType.buttonSmall else TvType.button, maxLines = 1)
+            // A text longer than the button ends with «…» (K-1 of the design review of 7c); its whole
+            // text stays the button's name.
+            Text(text, style = if (small) TvType.buttonSmall else TvType.button, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (trailing != null) Text(trailing, style = if (small) TvType.buttonSmall else TvType.button, maxLines = 1)
         }
     }

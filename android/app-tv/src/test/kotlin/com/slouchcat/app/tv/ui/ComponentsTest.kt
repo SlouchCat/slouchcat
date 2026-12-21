@@ -3,6 +3,7 @@ package com.slouchcat.app.tv.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.SemanticsMatcher
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocusable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -26,8 +29,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.dp
 import com.slouchcat.app.tv.testing.Dpad
 import com.slouchcat.app.tv.testing.TV
+import com.slouchcat.app.tv.testing.label
 import com.slouchcat.core.design.SlouchcatIcon
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,6 +81,29 @@ class ComponentsTest {
         remote.assertFocusVisible(compose.onNodeWithText("Drei"), compose.onNodeWithText("Eins"))
         remote.assertEveryControlReachable()
         compose.onNodeWithText("Aus").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Disabled))
+    }
+
+    /**
+     * K-1 of the design review of 7c (N1 of the picture check): a text longer than its button ends
+     * with «…» inside the button, never cut without a sign; the whole text stays its name.
+     */
+    @Test
+    fun aLongButtonTextEndsWithAnEllipsisAndKeepsItsWholeName() {
+        val long = "Aufnahme beenden: Das Erste HD Bayerischer Rundfunk Sueddeutschland Gemeinschaftsprogramm"
+        remote.show {
+            androidx.compose.foundation.layout.Box(Modifier.width(LONG_BUTTON)) {
+                TvButton(long, onClick = {}, icon = SlouchcatIcon.Record.vector, small = true, modifier = Modifier.testTag("long"))
+            }
+        }
+        val button = compose.onNode(hasTestTag("long")).fetchSemanticsNode()
+        assertEquals(long, label(button))
+        val text = compose.onAllNodes(hasText(long) and hasAnyAncestor(hasTestTag("long")), useUnmergedTree = true).fetchSemanticsNodes().single()
+        val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        text.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        val result = results.single()
+        assertTrue("the text is cut without «…»", result.isLineEllipsized(0))
+        val inner = button.boundsInRoot
+        assertTrue("${text.boundsInRoot} leaves the button $inner", text.boundsInRoot.right <= inner.right && text.boundsInRoot.left >= inner.left)
     }
 
     @Test
@@ -296,6 +324,7 @@ class ComponentsTest {
     }
 
     private companion object {
+        val LONG_BUTTON = 348.dp
         const val FOCUS_MS = 200L
         const val MIN_QR_MODULES = 21
     }
