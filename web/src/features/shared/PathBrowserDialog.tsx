@@ -84,8 +84,7 @@ export function PathBrowserDialog({
   // Where the dialog stands before anything was clicked: the folder the field names, or the one
   // configured root when there is only one. Emby opens in a folder, not on a list of mount
   // points, and with a single root that list holds exactly one row to click through.
-  const here =
-    position ?? startPosition(rootList, currentPath) ?? soleRoot(rootList) ?? NO_ROOT;
+  const here = position ?? startPosition(rootList, currentPath) ?? soleRoot(rootList) ?? NO_ROOT;
   const atRoots = here.rootId === '';
   const dir = useInfiniteQuery(directoryQuery(here.rootId, here.rel, isOpen && !atRoots));
   const listing = lastPage(dir.data?.pages);
