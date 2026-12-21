@@ -2902,6 +2902,22 @@ einen Test; wo die Korrektur vor dem Test stand, ist der rote Lauf durch Zurück
   (H-g); Prozent über das Zahlformat, Importe sortiert (H-n).
 - Block C (QA A1, A2, A3, A5) geht in Teil 2 auf (Design W7, B2, W1, W3); A6 bleibt.
 
+**Teil 2 (Design-Prüfung), erster Teil:**
+
+- B1 Linie unter dem gewählten Reiter (mit H-e, siehe oben; trifft auch «Meine Wünsche»).
+- `09b48d3d8` B2: `Badge` (Kern, beide Apps) und `TagMark` dürfen zweizeilig werden, Zustandswort der
+  Folgenzeile auf eigener Zeile (`EpisodeLine.label`, die Bibliothek gibt keines). Rot vor der Korrektur 2 von 2,
+  grün; `app-tv` 297 und `core:design` 17 Tests unverändert grün. Robolectric misst Text etwa ein Pixel je
+  Buchstabe; der Test prüft darum Zeilenzahl und verfügbare Breite, nicht das Abschneiden selbst.
+- W7: Kurzzeile ab Schriftgrösse über 130 % gestapelt (`summaryStacked`; Test der Schwelle, ohne roten Lauf,
+  weil die Funktion neu ist).
+- `23fe4f841` H10: «Aufnahme läuft» in der Senderzeile und im Listenfeld über dem Bild nur mit Aufnahmen
+  (rot, grün).
+- **Noch offen aus Teil 2:** B3, W1 bis W6, H1 bis H9, H11, H12 (nur bestätigen). Übergabe an den nächsten
+  Bauer.
+- Schluss: `task android:check:fast BASE=5f936e8a0` Ausgang 0 (app-mobile 824, app-tv 297, core:browse 166,
+  core:design 17 Tests, 0 Fehler, 0 übersprungen).
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
