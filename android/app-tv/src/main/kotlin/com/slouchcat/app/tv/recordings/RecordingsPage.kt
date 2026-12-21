@@ -154,7 +154,15 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
     // No recording at all, known once every row and the rules are read (L-4 of the review of the
     // correction round: not while «Läuft» or «Geplant» still load). It stays while the page reads
     // again (the return from the guide), so the focus on the way to the guide is not lost.
-    val lists = listOf(running.items, upcoming.items, library.items, rules)
+    // Each row with its list, in the order of the page (N-1 of the closing review of 7c: the pairs
+    // are made here, not by zipping two lists in different orders).
+    val rows = listOf(
+        RecordingsPageKeys.RUNNING to running.items,
+        RecordingsPageKeys.UPCOMING to upcoming.items,
+        RecordingsPageKeys.RULES to rules,
+        RecordingsPageKeys.LIBRARY to library.items,
+    )
+    val lists = rows.map { it.second }
     val read = lists.none { it is Loadable.Loading || it is Loadable.Failed }
     var wasEmpty by rememberSaveable { mutableStateOf(false) }
     val nothing = !some && (read || wasEmpty)
@@ -223,7 +231,7 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
     var before by remember { mutableStateOf(order) }
     val last = focus.last
     // «Erneut versuchen» of a row that loaded now: its first card (H-9 of the review of 7c).
-    val retried = listOf(RecordingsPageKeys.RUNNING, RecordingsPageKeys.UPCOMING, RecordingsPageKeys.RULES, RecordingsPageKeys.LIBRARY)
+    val retried = rows.map { it.first }
         .firstOrNull { last == RecordingsPageKeys.retry(it) }
         ?.let { row -> order.firstOrNull { it.startsWith("$row-") } }
     val fallback = when {
@@ -233,8 +241,7 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
     } ?: when {
         nothing && onGuide != null -> RecordingsPageKeys.EMPTY_GUIDE
         some -> RecordingsPageKeys.filter(state.filter)
-        else -> listOf(RecordingsPageKeys.RUNNING, RecordingsPageKeys.UPCOMING, RecordingsPageKeys.RULES, RecordingsPageKeys.LIBRARY)
-            .zip(lists)
+        else -> rows
             .firstOrNull { (_, items) -> items is Loadable.Failed }
             ?.let { (row, _) -> RecordingsPageKeys.retry(row) }
             ?: RecordingsPageKeys.filter(state.filter)

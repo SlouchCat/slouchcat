@@ -217,6 +217,27 @@ class RecordingsPageTest {
         assertTrue(remote.focusedLabel(), focused(RecordingTileKeys.fallback("rec-1")))
     }
 
+    /** N-1 of the closing review of 7c: only «Fertig» did not load (no rules): the focus is on its «Erneut versuchen». */
+    @Test
+    fun onlyTheFinishedRowFailedFocusesItsRetry() {
+        val recordings = FakeRecordings()
+        recordings.failingViews += LiveRecordingView.LiveRecordingViewLibrary
+        open(recordings)
+        pages.waitFor(s(R.string.liveTv_recordings_area_failed, s(R.string.liveTv_recordings_tabs_library)))
+        idle(FRAME)
+        assertTrue(remote.focusedLabel(), focused(RecordingsPageKeys.retry(RecordingsPageKeys.LIBRARY)))
+    }
+
+    /** N-1 of the closing review of 7c: only the rules did not load: the focus is on their «Erneut versuchen». */
+    @Test
+    fun onlyTheRulesFailedFocusesTheirRetry() {
+        val recordings = FakeRecordings().apply { failures["rules"] = ApiResult.Offline }
+        open(recordings)
+        pages.waitFor(s(R.string.liveTv_recordings_area_failed, s(R.string.liveTv_recordings_tabs_rules)))
+        idle(FRAME)
+        assertTrue(remote.focusedLabel(), focused(RecordingsPageKeys.retry(RecordingsPageKeys.RULES)))
+    }
+
     @Test
     fun aFailedPageOffersRetryWithTheFocus() {
         val recordings = full()
