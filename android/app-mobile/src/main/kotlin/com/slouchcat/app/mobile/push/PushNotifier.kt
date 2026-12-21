@@ -39,7 +39,6 @@ enum class PushChannel(val id: String) {
             path.startsWith("/wishes") || path.startsWith("/titles/") -> Wishes
             path.startsWith("/items/") -> Content
             path.startsWith("/settings/devices") -> Account
-            path.startsWith("/tv") -> General
             else -> General
         }
     }
