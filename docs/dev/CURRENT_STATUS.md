@@ -3176,6 +3176,63 @@ keinen Knopf «Zuordnung korrigieren»), Meldungen (`NotificationsFeature.kt` ö
 öffnet das Menü jetzt mit der Menütaste (OK öffnet die Seite) und geht von «Aufnahme öffnen» eine Zeile
 hinunter zu «Löschen»; `LiveTvGuideRulesTest` baut `TvRecordings` mit dem neuen `show`-Parameter.
 
+#### Vierter Lauf (21. Dezember 2026): C7, Meldungen, Korrekturen der Prüfung von C4 bis C6, App-Fassung
+
+Lokale Commits auf `claude/aufnahmen` über `738c2ee88`, nichts gepusht.
+
+- `5195c971f` (C7, E-M6, E-M7): «Metadaten korrigieren» als eigene Seite (`RecordingMatchScreen`,
+  `RecordingMatchRoute`). Eingabe wie die Suche des Fernsehers (eigene Tasten, Gerätetastatur, Sprache),
+  die erste Suche läuft mit dem Titel, «Suchen» ist unter zwei Zeichen gesperrt (`canSearch`), Fehler über
+  `recordingErrorRes`. Treffer ohne Bilder, vorgewählt der zugeordnete Treffer oder «Programmdaten
+  behalten»; nach dem Speichern zurück auf die Herkunft, die neu liest. Angeboten nur mit `canEdit` auf
+  der Seite einer Aufnahme, im Menü und auf der Seite einer Folge.
+- `5732c921d` (W-1): Eine Aufnahme beendet das Radio; Play/Pause wirkt nur noch auf die Aufnahme.
+- `954ee087e` (H-1, H-8): «● Aufnahme» im Bild nur mit Aufnahmen; Tests für Ziffern, Sendertasten, Info
+  und den Weg nach oben in der Liste über dem Bild.
+- `c37fd588e` (H-2, H-3, H-8): Hinter einem Problem der Aufnahme wirkt nur Stopp; nach «Zum
+  aufgezeichneten Ende» hat die Leiste den Fokus. Dazu die Tests «404 beim Abspielen pausiert und sagt
+  es» und «nach dem Prozesstod nicht bei 0» (`RecordingPlayerRestoreTest`) und `RecordingProblemTest`.
+- `1e4322997` (H-4): Nach «Aufnahme beenden» oder «Planung entfernen» bleibt der Fokus auf der Seite
+  (erster Knopf), weil der Startfokus dem Zustand folgt.
+- `5362252b0` (H-5 bis H-7): Die Löschfrage im Menü einer Liste sagt bei einer Folge, dass die übrigen
+  bleiben (`deleteBody`); der Knopf im Kopf der Liste über dem Bild trägt dasselbe Zeichen wie der der
+  Zeile (`recordIcon`); «Aufnahme öffnen» aus dem Programmführer über dem Bild schliesst den Führer.
+- `9bb821a55` (H-11): Importe statt voller Namen, `nextEpisode` nur noch einmal gefragt.
+- `3d400549b` (Meldungen, Konzept 32, 15): Ein Eintrag über eine Aufnahme öffnet deren Seite (weg oder
+  nicht mehr sichtbar: «nicht mehr da»), einer ohne Aufnahme die Seite «Aufnahmen»; ohne Fernsehrecht
+  keines von beiden. Der Eingang liest die Aufnahme jedes Eintrags einmal (`RecordingLookup`): «Titel ·
+  Sender», Grund, fehlende Minuten, 404 «nicht mehr da»; die Arten «Aufnahme fehlgeschlagen» und «Aufnahme
+  unvollständig» mit eigenem Zeichen statt Poster.
+- `45293dc76` (A-1, Handy-App): Jede Zelle des Programmführers ist wieder auf ihre Form beschnitten. Die
+  Zelle nennt die Form in der Semantik (`GuideCellClip`); der Test `everyCellClipsToItsShape` liest sie und
+  ersetzt `onlyAMarkedCellClips`, der Interna von Compose zählte.
+- `5cf343745`: TV-App 1.0.2 (`versionCode` 1000003).
+
+**Geprüft:** gezielte Robolectric-Läufe je Schritt (rot vor, grün nach der Korrektur, wo es eine
+Korrektur war); `:app-tv:lintDebug` ohne Fehler, 7 Warnungen, alle in unveränderten Dateien;
+`task android:check:fast BASE=738c2ee88` grün (`:app-tv:testDebugUnitTest` 398 Tests,
+`:app-mobile:testPlayDebugUnitTest` 881 Tests, `:core:browse:testDebugUnitTest` 26 Klassen, je 0 Fehler,
+0 übersprungen). Keine neuen Texte, daher kein `task web:check:fast`.
+
+**Bewusst angepasste Bestandstests:** In `RecordingPagesTest` steht «Zuordnung korrigieren» jetzt vor
+«Löschen» (Startfokus und Menüweg); `LiveTvPictureRecordingsTest` prüft nach dem Menü den Fokus auf der
+spielenden Zeile über den Wert von `Focused`. Entfernt: nur `LiveTvGuideCellsTest.onlyAMarkedCellClips`
+(ersetzt, siehe oben).
+
+**Nicht gebaut:** H-9 (Wechsel des Tonausgangs während einer Aufnahme). `AudioOutputWatch` speist nur die
+Tonzeile, die der Player einer Aufnahme nicht zeigt; der eigentliche Neustart bei einem neuen Ausgang sitzt
+in `PlayerViewModel.outputChanged` und bräuchte im `RecordingPlayerViewModel` eine eigene Fassung. H-10
+bleibt wie geprüft.
+
+#### Schritt C insgesamt
+
+Die TV-App kann Aufnahmen: den Aufnahmebereich neben den Sendern und die Seite «Aufnahmen», die
+Seiten einer Aufnahme, einer Serie und einer Folge, Aufnehmen aus Senderliste, Bild und Programmführer, die
+Wiedergabe einer Aufnahme (auch während sie läuft), die Korrektur der Metadaten und die Meldungen im
+Eingang. **Offen:** der Token-Vorschlag `tv.size.recordings` (die Masse stehen noch in der App), Bilder vom
+Gerät (kein Emulator und keine Shield in diesem Bau), H-9, die Prüfung durch `design-reviewer` und
+`design-qa`, `task ci` vor dem Pull Request.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
