@@ -282,7 +282,9 @@ test('the group choice of the guide page by keyboard @keyboard', async ({ page, 
     await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
     await mockProgrammeData(page, programmeData());
 
-    // The guide opened from the list with `g`: the mark in the grid, the chips above it.
+    // The guide opened from the list with `g`: the mark in the grid, the chips above it. A page
+    // before the list, to go back to (Firefox keeps no entry of its first, empty page).
+    await page.goto('/');
     await page.goto('/tv');
     await expect(page.getByRole('link', { name: /E2E Eins/ })).toBeVisible();
     await resetFocus(page);
@@ -357,12 +359,16 @@ test('the group choice of the guide page by keyboard @keyboard', async ({ page, 
 
 const HOUR = 3_600_000;
 
-/** A programme every hour for five days on «E2E Eins», with the reach a server names (E-M25). */
+/**
+ * A programme every hour for five days on «E2E Eins», for three hours only on «E2E Zwei», with the
+ * reach a server names (E-M25).
+ */
 function fiveDays() {
   const start = Math.floor(Date.now() / HOUR) * HOUR;
   const at = (hours: number) => new Date(start + hours * HOUR).toISOString();
   return {
     programmes: {
+      'E2E Zwei': [{ title: 'E2E Kurz', start: at(0), end: at(3) }],
       'E2E Eins': Array.from({ length: 120 }, (_, hour) => ({
         title: `E2E Stunde ${hour}`,
         start: at(hour),
@@ -428,6 +434,13 @@ test('the days of the guide by keyboard: a jump loads its part only @keyboard', 
     await page.keyboard.press('ArrowLeft');
     await expectFocusOn(page, cell(/^E2E Stunde 47, /));
 
+    // A channel whose data end before that day has a cell there too: ↓ and ↑ keep the day (M-4).
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, cell(/^E2E Zwei: Keine Programmdaten$/));
+    await expect(cell(/^E2E Zwei: Keine Programmdaten$/)).toBeInViewport();
+    await page.keyboard.press('ArrowUp');
+    await expectFocusOn(page, cell(/^E2E Stunde 47, /));
+
     // Another group keeps the day; «Jetzt» returns to the running programme; no trap.
     await page
       .getByRole('group', { name: 'Gruppen' })
@@ -484,12 +497,148 @@ test('the guide fills a wide screen and loads on by the pointer', async ({ page,
     for (let step = 0; step < 4; step += 1) await page.mouse.wheel(1600, 0);
     await expect(cell(26)).toBeInViewport();
     const days = page.getByRole('group', { name: 'Tag' }).getByRole('button');
-    await expect(days.nth(2)).toHaveAttribute('aria-pressed', 'true');
+    // 6400 px are 25 hours from the running half hour: tomorrow, or the day after late at night.
+    const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
+    const away = Math.round(
+      (midnight(Date.now() + 25 * HOUR) - midnight(Date.now())) / (24 * HOUR),
+    );
+    await expect(days.nth(1 + away)).toHaveAttribute('aria-pressed', 'true');
 
     // A click on the last day shows the end of the data at the right edge.
     await days.last().click();
     await expect(cell(119)).toBeInViewport();
     await expect(days.last()).toHaveAttribute('aria-pressed', 'true');
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('the guide on a small screen: rows that overflow, days at the top, grid in view @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    await mockProgrammeData(page, fiveDays());
+    const grid = page.getByRole('grid', { name: 'Programmführer' });
+    const cell = (hour: number) =>
+      grid.getByRole('gridcell', { name: new RegExp(`^E2E Stunde ${hour}, `) });
+    const bar = page.getByRole('group', { name: 'Tag' });
+    const days = bar.getByRole('button');
+    // The grid stands wholly on the screen under the days (D-3, L-2).
+    const fits = async (height: number) => {
+      const box = (await grid.locator('xpath=..').boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(height);
+      expect(box.height).toBeGreaterThan(180);
+      await expect(bar).toBeInViewport({ ratio: 0.9 });
+    };
+    for (const [width, height] of [
+      [390, 664],
+      [844, 390],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/tv?view=guide');
+      await expectFocusOn(page, cell(0));
+      await fits(height);
+
+      // The days overflow at 390 px: still one stop of Tab for each row, also in Firefox (M-1).
+      await page.keyboard.press('Shift+Tab');
+      await expectFocusOn(page, days.nth(1));
+      await page.keyboard.press('Shift+Tab');
+      await expectFocusOn(
+        page,
+        page.getByRole('group', { name: 'Gruppen' }).getByRole('button', { name: 'Alle' }),
+      );
+      await page.keyboard.press('Shift+Tab');
+      await expectFocusOn(page, page.getByRole('link', { name: 'Senderliste' }));
+      for (let index = 0; index < 3; index += 1) await page.keyboard.press('Tab');
+      await expectFocusOn(page, cell(0));
+
+      // A letter leads to a chip; the last one stands wholly inside the row; the jump leaves the
+      // days at the top and the programmes of that day in view.
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('m');
+      await expectFocusOn(page, days.nth(2));
+      await page.keyboard.press('End');
+      await expectFocusOn(page, days.last());
+      const row = (await bar.boundingBox())!;
+      const last = (await days.last().boundingBox())!;
+      expect(last.x + last.width).toBeLessThanOrEqual(row.x + row.width);
+      await page.keyboard.press('Home');
+      await page.keyboard.press('m');
+      await page.keyboard.press('Enter');
+      await expectFocusOn(page, days.nth(2));
+      await expect(cell(24)).toBeInViewport();
+      await fits(height);
+      await page.keyboard.press('g');
+      await expect(page).toHaveURL(/\/tv$/);
+    }
+
+    // Over the picture the layer scrolls at this height: it is no stop of Tab either, and its head
+    // stays.
+    await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
+    await page.getByRole('link', { name: /E2E Eins/ }).press('Enter');
+    await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
+    await page.keyboard.press('g');
+    await expectFocusOn(page, cell(0));
+    await fits(390);
+    const close = page.getByRole('button', { name: 'Programmführer schliessen' });
+    await expect(close).toBeInViewport({ ratio: 0.9 });
+    for (let index = 0; index < 3; index += 1) await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, close);
+    await page.keyboard.press('Shift+Tab');
+    await expect(page.getByRole('region', { name: 'Programmführer' })).not.toBeFocused();
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test("the guide after a reload of the page and by the browser's Back @keyboard", async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const sportId = await groupIdOf(owner, 'E2E Sport');
+    await mockProgrammeData(page, programmeData());
+    const open = async () => {
+      await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
+      await expect(page.getByRole('link', { name: /E2E Drei/ })).toBeVisible();
+      await resetFocus(page);
+      await page.keyboard.press('g');
+      await expect(page).toHaveURL(/view=guide$/);
+    };
+    const sport = page
+      .getByRole('group', { name: 'Gruppen' })
+      .getByRole('button', { name: 'E2E Sport' });
+    const guideOfSport = new RegExp(`/tv\\?group=${sportId}&view=guide$`);
+
+    // Back without Escape leads to the list as it was left; Forward to the guide of the group.
+    await page.goto('/');
+    await page.goto('/tv');
+    await open();
+    await sport.click();
+    await expect(page).toHaveURL(guideOfSport);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/tv$/);
+    await expect(page.getByRole('link', { name: /E2E Eins/ })).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(guideOfSport);
+
+    // A reload keeps the group and the way back: Escape leads to the list, once in the history.
+    await page.reload();
+    await expect(sport).toHaveAttribute('aria-pressed', 'true');
+    await expectFocusOn(
+      page,
+      page.getByRole('gridcell', { name: /^E2E Drei: Keine Programmdaten$/ }),
+    );
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(new RegExp(`/tv\\?group=${sportId}$`));
+    await expect(page.getByRole('link', { name: /E2E Eins/ })).toHaveCount(0);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/\/tv/);
   } finally {
     await removeSources(owner);
   }
