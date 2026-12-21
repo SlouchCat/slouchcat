@@ -2740,8 +2740,8 @@ Prüfungsbefunde, je zuerst rot, dann grün: `TestMigration00117GuideValidators`
 
 **Offen aus Teil B** (Entscheid nötig, nicht gebaut): (1) «Alle» mit rund 29 000 Sendern: Die Zeilen sind nicht
 virtualisiert, und jedes Fenster von `getLiveGuide` bringt die Sendungen aller Sender; beim Öffnen kommen jetzt zwei
-Fenster statt eines. Nicht gemessen (Messverbot). (2) Beginnt eine lange Sendung links ausserhalb des Bildes, steht
-ihr Titel nicht im sichtbaren Teil der Zelle. Das war schon so, fällt nach einem Sprung zu einem Tag aber mehr auf.
+Fenster statt eines. Nicht gemessen (Messverbot). (2) Der Titel einer Sendung, die links ausserhalb des Bildes
+beginnt, war nicht sichtbar: in der Korrekturrunde unten behoben.
 
 Belege Teil B: vorher rot `LiveTvGuideDays.test.tsx` (10 von 11, etwa die breite Ansicht: Fenster `[0]` statt
 `[0, 1, 2]`), `LiveTvGuideGroups.test.tsx` gegen den alten Führer (7 von 15), `ChoiceChips.test.tsx` (4 von 10);
@@ -2750,6 +2750,36 @@ verschiedenen Millisekunden), nach der Korrektur `src/features/livetv` 383 von 3
 stylelint, Prettier und `tsc` grün, der Testteil brach am Speicher ab und lief darum einzeln. `task e2e:quick` für
 `tv`, `tv-channel`, `tv-guide-recordings`, `tv-recordings` und `tv-recordings-content`: 22 grün. Storybook für
 `ChoiceChips` und `Skeleton`: 10 grün, 3 neue Bilder, die alten unverändert.
+
+**Teil B, Korrekturrunde** (Commits `416409098` Bauteile, `d3ab04d55` Programmführer, `533762ced` Tests im Browser) nach den
+Prüfungen `.omc/handoffs/k32/pruefung-fuehrer-web-design.md` (D-1 bis D-12) und `pruefung-fuehrer-web-code.md` (M-1 bis
+M-4, L-1 bis L-8). Alle Nummern sind behoben:
+
+- **Zellen:** Titel, Zeit und Zeichen bleiben sichtbar, auch wenn die Sendung links ausserhalb beginnt. Die markierte
+  Zelle ist auch ohne Fokus zu sehen (hellerer Grund, neutraler Rand; Orange bleibt «Auswahl offen»). Hinter der
+  letzten Sendung eines Senders steht «Keine Programmdaten», wenn mindestens 15 Minuten fehlen; ↑ und ↓ behalten damit
+  den Tag. Lücken mitten im Programm bleiben wie bisher.
+- **Niedrige Bildschirme** (unter 640 px Höhe, Telefone unter 768 px Höhe): Beim Öffnen und nach einem Sprung stehen
+  die Tage oben und das Raster ganz darunter; Beschreibung und Legende kommen nach dem Raster. Über dem Bild bleibt der
+  Kopf mit «Schliessen» stehen. Ab 1024 px Breite steht die Legende rechts neben der Beschreibung.
+- **Ruhe:** Die Beschreibung hat eine feste Höhe, die Ecke oben links nennt den Tag am linken Rand, die Uhrzeiten und
+  der Ladegrund stehen auch über Tagen, die noch nicht geladen sind. Die Linie «Jetzt» läuft unter der Senderspalte
+  durch. Am Ende der Achse ist eine Stunde Platz. Unter dem Führer über dem Bild ist die Bedienung ausgeblendet.
+- **Leisten** (`ChoiceChips` mit `roving`): Der Rand läuft aus, wo weitere Chips folgen. Ein Buchstabe springt zum
+  nächsten Chip mit diesem Anfang; `g` bleibt «schliessen», Gruppen mit «G» erreicht man also nur mit den Pfeiltasten.
+  Eine Leiste ist auch in Firefox nur ein Tab-Halt.
+- **Laden:** Ein Fenster, das kommt oder geht, vergleicht die anderen nicht mehr neu. «Erneut versuchen» lädt nur, was
+  fehlschlug, und der Fokus bleibt im Führer. Reichen die Daten weiter oder weniger weit als vorher, folgen Raster und
+  Tagesleiste.
+
+Offen, Frage an Marco: eine Gruppenwahl mit Suche (nicht gebaut). Punkt (1) oben gilt weiter.
+
+Belege: gegen den alten Stand rot 10 von 18 in `LiveTvGuideDays.test.tsx`, dazu 4 in `ChoiceChips.test.tsx`, 2 in
+`guideAxis.test.ts` und 1 in `LiveTvChannelRecording.test.tsx`; in Firefox ohne `tabIndex` an Leiste und Führer rot. Danach
+`src/features/livetv` mit `ChoiceChips` 405 von 405, `vitest related` 3194 von 3194 (279 Dateien), ESLint, stylelint,
+Prettier, `tsc` und i18n ohne Fehler. `tv`, `tv-channel`, `tv-guide-recordings`, `tv-recordings` und
+`tv-recordings-content` im Browser: 45 grün (Chromium und Firefox). Storybook 10 grün; die zwei Bilder `Roving` sind
+neu, weil der Rand jetzt ausläuft.
 
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
