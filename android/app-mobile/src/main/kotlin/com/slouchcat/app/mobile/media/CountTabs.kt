@@ -27,7 +27,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -41,6 +44,8 @@ import com.slouchcat.core.design.gutter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
+
+private val FADE = 24.dp
 
 /** A tab of [CountTabs]: [count] as a small number beside the label; `null` shows none. */
 data class CountTab<K>(val key: K, val label: String, val count: Int? = null, val tag: String? = null)
@@ -61,11 +66,16 @@ fun <K> CountTabs(tabs: List<CountTab<K>>, selected: K, onSelect: (K) -> Unit, m
         // Where each tab sits in the row (start and end in px), to scroll only the row to the chosen one
         // (H-e of the review of 7b: bringIntoView also pulled the page around the tabs).
         val spans = remember { mutableStateMapOf<K, IntRange>() }
-        LaunchedEffect(selected, row.viewportSize) {
+        // The positions are inside the row's padding, the scroll counts it: the chosen tab comes into
+        // view with the margin of the page on its side, never cut by it (N-3 of the review of 7b).
+        val pad = with(LocalDensity.current) { gutter().roundToPx() }
+        LaunchedEffect(selected, row.viewportSize, pad) {
             val span = snapshotFlow { spans[selected] }.filterNotNull().first()
+            val start = span.first + pad
+            val end = span.last + pad
             val target = when {
-                span.first < row.value -> span.first
-                span.last > row.value + row.viewportSize -> span.last - row.viewportSize
+                start - pad < row.value -> start - pad
+                end + pad > row.value + row.viewportSize -> end + pad - row.viewportSize
                 else -> return@LaunchedEffect
             }
             row.animateScrollTo(target.coerceIn(0, row.maxValue))
@@ -92,7 +102,7 @@ fun <K> CountTabs(tabs: List<CountTab<K>>, selected: K, onSelect: (K) -> Unit, m
                         .then(if (tab.tag != null) Modifier.testTag(tab.tag) else Modifier),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Row(Modifier.padding(horizontal = 6.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.padding(horizontal = 4.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(tab.label, style = SlouchcatType.button, color = if (chosen) c.tx else c.tx2, maxLines = 1, overflow = TextOverflow.Visible, softWrap = false)
                         if (tab.count != null) {
                             Box(Modifier.clip(RoundedCornerShape(10.dp)).background(c.s3).padding(horizontal = 7.dp, vertical = 1.dp)) {
@@ -104,11 +114,21 @@ fun <K> CountTabs(tabs: List<CountTab<K>>, selected: K, onSelect: (K) -> Unit, m
                 }
             }
         }
+        // More tabs beyond an edge: the row fades out there, so a cut label reads as «more» (H3 of the design review of 7b).
+        if (row.canScrollBackward) {
+            Box(Modifier.align(Alignment.CenterStart).width(FADE).height(48.dp).background(Brush.horizontalGradient(listOf(c.bg, Color.Transparent))).testTag(CountTabKeys.FADE_START))
+        }
+        if (row.canScrollForward) {
+            Box(Modifier.align(Alignment.CenterEnd).width(FADE).height(48.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, c.bg))).testTag(CountTabKeys.FADE_END))
+        }
     }
 }
 
 /** Test tags of [CountTabs]. */
 internal object CountTabKeys {
+    const val FADE_START = "count-tabs-fade-start"
+    const val FADE_END = "count-tabs-fade-end"
+
     /** The line under the tab with [tag]. */
     fun line(tag: String) = "$tag-line"
 }

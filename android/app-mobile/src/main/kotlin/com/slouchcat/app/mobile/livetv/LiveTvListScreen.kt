@@ -193,7 +193,7 @@ private fun ChannelRow(channel: LiveChannel, current: Boolean, lastWatched: Bool
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // Marked with a word, never by colour alone (E-M2: marked, not started).
-            if (lastWatched && !current) Badge(stringResource(R.string.liveTv_lastWatched), tone = BadgeTone.Accent, icon = SlouchcatIcon.Clock, modifier = Modifier.testTag(LiveTvListKeys.LAST_WATCHED))
+            if (lastWatched && !current) Badge(stringResource(R.string.liveTv_lastWatched), tone = LAST_WATCHED_TONE, icon = SlouchcatIcon.Clock, modifier = Modifier.testTag(LiveTvListKeys.LAST_WATCHED))
             // Concept 32, 14.2: the account records this channel now or waits to, said with a word and a sign (web `RecordingNote`).
             // The marks of recordings only where the profile has recordings (H10 of the design review of 7b, with H-15).
             when (rowMark(channel)?.state?.takeIf { marks }) {
@@ -219,3 +219,6 @@ private fun ChannelRow(channel: LiveChannel, current: Boolean, lastWatched: Bool
 }
 
 private val LOGO_SIZE = 40.dp
+
+/** «Zuletzt gesehen» is neutral with its clock, not in the accent of «Aufnahme läuft» (H1 of the design review of 7b). */
+internal val LAST_WATCHED_TONE = BadgeTone.Neutral

@@ -111,13 +111,16 @@ internal fun RecordButton(channel: LiveChannel, canOpen: Boolean, onRecord: (Liv
     if (mark != null && !stoppable && !canOpen) return
     val label = recordLabel(channel, mark)
     SlouchcatIconButton(
-        SlouchcatIcon.Record,
+        rowButtonIcon(mark),
         label,
         onClick = { onRecord(channel) },
         tint = if (mark != null) c.danger else c.tx3,
         modifier = Modifier.testTag(LiveTvListKeys.record(channel.id)),
     )
 }
+
+/** The sign of the button of a line: ✕ where it ends or calls off the recording, like the guide and the details (H2 of the design review of 7b); else the record sign. */
+internal fun rowButtonIcon(mark: LiveRecordingMark?): SlouchcatIcon = if (mark?.canEdit == true) SlouchcatIcon.Close else SlouchcatIcon.Record
 
 /**
  * «Aufnehmen» in the frame of the live picture (B5, 14.5): hochkant a round button at the end of the
