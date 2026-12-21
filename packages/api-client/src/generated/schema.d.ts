@@ -31688,8 +31688,9 @@ export interface operations {
         parameters: {
             query?: {
                 /**
-                 * @description Start of the window; default now. At most 3 hours back and 168 hours (7 days) ahead (before
-                 *     contract 1.60.0: 48 hours); outside that the answer is 422.
+                 * @description Start of the window; default now. At most 168 hours (7 days) ahead (before contract
+                 *     1.60.0: 48 hours); beyond that the answer is 422. A start further back is no error: the
+                 *     answer holds the programmes still stored, those that ended up to about 3 hours ago.
                  */
                 from?: string;
                 /** @description Length of the window in hours. */
@@ -31713,8 +31714,8 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["LiveChannelNotFound"];
             /**
-             * @description A value is invalid (`validation_failed`): `from` more than 3 hours back or more than 168
-             *     hours ahead (field `from`, code `invalid_value`), `hours` outside 1..24.
+             * @description A value is invalid (`validation_failed`): `from` more than 168 hours ahead
+             *     (field `from`, code `invalid_value`), `hours` outside 1..24.
              */
             422: {
                 headers: {

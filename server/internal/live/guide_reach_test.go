@@ -18,8 +18,9 @@ import (
 // a window may start up to 7 days ahead, and the answer names how far the programme data of the
 // channels the profile sees reaches (dataUntil).
 
-// TestGuideWindowReachesSevenDays: from may lie 3 hours back and 168 hours ahead; a minute more on
-// either side is refused like hours outside 1 to 24.
+// TestGuideWindowReachesSevenDays: from may lie 168 hours ahead; a minute more is refused like hours
+// outside 1 to 24. There is no limit back: a client keeps from at the time its guide was opened and
+// reads the window again hours later.
 func TestGuideWindowReachesSevenDays(t *testing.T) {
 	e := newEnv(t, false)
 	e.seedViewer()
@@ -31,8 +32,8 @@ func TestGuideWindowReachesSevenDays(t *testing.T) {
 		from time.Time
 		ok   bool
 	}{
-		{now.Add(-guideMaxBack), true},
-		{now.Add(-guideMaxBack - time.Minute), false},
+		{now.Add(-4 * time.Hour), true},
+		{now.Add(-30 * 24 * time.Hour), true},
 		{now.Add(48 * time.Hour), true},
 		{now.Add(48*time.Hour + time.Minute), true},
 		{now.Add(guideMaxAhead), true},
@@ -46,8 +47,8 @@ func TestGuideWindowReachesSevenDays(t *testing.T) {
 			t.Errorf("from %s: %v, want from invalid_value", c.from.Sub(now), err)
 		}
 	}
-	if guideMaxAhead != 168*time.Hour || guideMaxBack != 3*time.Hour {
-		t.Fatalf("window %s back, %s ahead; want 3 hours and 7 days", guideMaxBack, guideMaxAhead)
+	if guideMaxAhead != 168*time.Hour {
+		t.Fatalf("window %s ahead; want 7 days", guideMaxAhead)
 	}
 }
 

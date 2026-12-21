@@ -38,13 +38,12 @@ const (
 	// upcomingSpan is «in the next 24 hours» of mapping rule 1 (13.3).
 	upcomingSpan = 24 * time.Hour
 	// guideDefaultHours and guideMaxHours bound the window of getLiveGuide (B.26), guideDescMax
-	// the description in its answer. guideMaxBack and guideMaxAhead bound its start (from): 3 hours
-	// back, 7 days ahead (decision E-M24 of 21 December 2026, before 48 hours), the window of the
-	// stored programmes; guideMaxAhead also caps dataUntil.
+	// the description in its answer. guideMaxAhead bounds its start (from): 7 days ahead
+	// (decision E-M24 of 21 December 2026), the window of the stored programmes; it also caps
+	// dataUntil. There is no bound back: a client keeps from at the time its guide was opened.
 	guideDefaultHours = 4
 	guideMaxHours     = 24
 	guideDescMax      = 1000
-	guideMaxBack      = 3 * time.Hour
 	guideMaxAhead     = epg.WindowAhead
 	// guideFetchTimeout bounds one download of programme data.
 	guideFetchTimeout = 10 * time.Minute
@@ -617,8 +616,8 @@ func brief(p model.LiveProgramme) *model.LiveProgrammeBrief {
 	return &model.LiveProgrammeBrief{Title: p.Title, Start: p.Start, End: p.End}
 }
 
-// Guide is the programmes of the channels the profile sees in the window (from, default now, 3 hours
-// back to 7 days ahead; hours 1 to 24, default 4; B.26), descriptions cut to 1000 characters. The
+// Guide is the programmes of the channels the profile sees in the window (from, default now, at
+// most 7 days ahead; hours 1 to 24, default 4; B.26), descriptions cut to 1000 characters. The
 // channels are those of ListChannels from the place of r.
 func (s *Service) Guide(ctx context.Context, r *http.Request, session model.Session, w model.LiveGuideWindow) ([]model.LiveGuideChannel, error) {
 	g, err := s.GuideAnswer(ctx, r, session, w)
@@ -647,7 +646,7 @@ func (s *Service) GuideAnswer(ctx context.Context, r *http.Request, session mode
 	if from.IsZero() {
 		from = now
 	}
-	if from.Before(now.Add(-guideMaxBack)) || from.After(now.Add(guideMaxAhead)) {
+	if from.After(now.Add(guideMaxAhead)) {
 		return model.LiveGuide{}, (&model.ValidationError{}).Add("from", "invalid_value")
 	}
 	rows, err := liveq.New(s.db.Read).ListLiveChannelProgrammes(ctx, liveq.ListLiveChannelProgrammesParams{From: from.UnixMilli(),
