@@ -121,6 +121,8 @@ internal fun RecordingsScreen(state: RecordingsUiState, images: ServerImages?, p
                 LoadableContent(storage, page::onRetry, Modifier.padding(horizontal = gutter(), vertical = 16.dp)) {}
                 return@Column
             }
+            // «Fertig»: cards two in a row, four from the wide layout on.
+            val columns = if (isWideLayout()) WIDE_COLUMNS else PHONE_COLUMNS
             LazyColumn(Modifier.weight(1f).testTag(RecordingsPageKeys.LIST), contentPadding = PaddingValues(bottom = 24.dp)) {
                 item(key = "head") {
                     Column(Modifier.padding(horizontal = gutter()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -137,7 +139,7 @@ internal fun RecordingsScreen(state: RecordingsUiState, images: ServerImages?, p
                     )
                 }
                 when (state.tab) {
-                    RecordingsTab.Library -> library(state, images, page, events, onSheet)
+                    RecordingsTab.Library -> library(state, images, page, events, onSheet, columns)
                     RecordingsTab.Running -> paged(state.running, RecordingsTab.Running, page, R.string.liveTv_recordings_empty_running_title, null) { recording ->
                         RunningCard(recording, events, onStop = { onSheet(RecordingSheet.Stop(recording)) }, Modifier.padding(horizontal = gutter(), vertical = 5.dp))
                     }
@@ -166,8 +168,8 @@ private fun Empty(title: Int, body: Int?) {
     MediaEmpty(stringResource(title), Modifier.padding(horizontal = gutter(), vertical = 8.dp), body = body?.let { stringResource(it) }, icon = SlouchcatIcon.Record)
 }
 
-/** «Fertig» (E-M3): the filter, the search, the cards two or four in a row, paged. */
-private fun LazyListScope.library(state: RecordingsUiState, images: ServerImages?, page: RecordingsPageEvents, events: RecordingEvents, onSheet: (RecordingSheet) -> Unit) {
+/** «Fertig» (E-M3): the filter, the search, the cards [columns] in a row, paged. */
+private fun LazyListScope.library(state: RecordingsUiState, images: ServerImages?, page: RecordingsPageEvents, events: RecordingEvents, onSheet: (RecordingSheet) -> Unit, columns: Int) {
     item(key = "filters") {
         val label = stringResource(R.string.liveTv_recordings_page_filters)
         LazyRow(
@@ -195,7 +197,7 @@ private fun LazyListScope.library(state: RecordingsUiState, images: ServerImages
     val filtered = state.query != null || state.filter != RecordingFilter.All
     val empty = if (filtered) R.string.liveTv_recordings_emptyFilter else R.string.liveTv_recordings_empty_library_title
     val emptyBody = if (filtered) null else R.string.liveTv_recordings_empty_library_body
-    paged(state.library, RecordingsTab.Library, page, empty, emptyBody, grid = true) { recording ->
+    paged(state.library, RecordingsTab.Library, page, empty, emptyBody, columns = columns) { recording ->
         val open = events.open
         RecordingCard(
             recording,
@@ -210,8 +212,8 @@ private fun LazyListScope.library(state: RecordingsUiState, images: ServerImages
 }
 
 /**
- * A paged tab: loading, failed, empty with its sentence, or the entries ([grid]: cards two in a
- * row, four from 700 dp), then the foot that loads the next page when it comes into view.
+ * A paged tab: loading, failed, empty with its sentence, or the entries ([columns] above 0: cards
+ * in rows of that many), then the foot that loads the next page when it comes into view.
  */
 private fun LazyListScope.paged(
     paged: Paged<LiveRecording>,
@@ -219,7 +221,7 @@ private fun LazyListScope.paged(
     page: RecordingsPageEvents,
     empty: Int,
     emptyBody: Int?,
-    grid: Boolean = false,
+    columns: Int = 0,
     entry: @Composable (LiveRecording) -> Unit,
 ) {
     val list = (paged.items as? Loadable.Ready)?.value
@@ -229,16 +231,12 @@ private fun LazyListScope.paged(
         }
         return
     }
-    if (grid) {
-        item(key = "grid-$tab") {
-            val columns = if (isWideLayout()) WIDE_COLUMNS else PHONE_COLUMNS
-            Column(Modifier.padding(horizontal = gutter(), vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                list.chunked(columns).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        row.forEach { recording -> Column(Modifier.weight(1f)) { entry(recording) } }
-                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
+    if (columns > 0) {
+        // One lazy entry per row of the grid (H-l of the review of 7b), keyed by its first card.
+        items(list.chunked(columns), key = { row -> "grid-${tab.name}-${row.first().id}" }) { row ->
+            Row(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { recording -> Column(Modifier.weight(1f)) { entry(recording) } }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     } else {

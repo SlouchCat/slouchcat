@@ -210,4 +210,13 @@ class RecordingsScreenTest {
         compose.onNode(hasText(s(R.string.app_state_retry))).performClick()
         assertEquals(listOf("retry", "retry"), asked)
     }
+
+    /** H-l of the review of 7b: the cards of «Fertig» are lazy entries, one row of the grid each. */
+    @Test @Config(qualifiers = PHONE)
+    fun theCardsOfFinishedAreLazyRows() {
+        show(full().copy(library = page((1..40).map { liveRecording(it) }, total = 40)))
+        val index = compose.onNodeWithTag(RecordingsPageKeys.LIST).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.IndexForKey]
+        assertTrue("row of rec-1", index("grid-Library-rec-1") >= 0)
+        assertTrue("row of rec-39", index("grid-Library-rec-39") > index("grid-Library-rec-1"))
+    }
 }
