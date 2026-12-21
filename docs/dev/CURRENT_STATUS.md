@@ -2345,6 +2345,68 @@ e2e/tv-recordings-area.spec.ts e2e/tv-recordings.spec.ts e2e/tv.spec.ts` `10 pas
 `task web:storybook:update -- -g "ui-button--waiting" --project chromium` `1 passed`, `task storybook:test`
 `621 passed`. Ansicht bei 320, 390, 768, 1100, 1280, 1440 px (Bilder nur im Scratchpad).
 
+**Nachbesserungen aus der Nachprüfung** (21. Dezember 2026, Commits `7c93c20d0` und `4e3ea5ae4`): Ausserhalb von
+«Fertig» verwirft das Suchfeld einen Text, der noch nicht in der Adresse steht (N-1); der Programmführer holt den
+Fokus nur zurück, wenn die zuletzt fokussierte Zelle aus dem Dokument verschwunden ist (N-2); `ChoiceChips` rollt
+den gewählten Reiter nur bei einer neuen Wahl ins Bild, nicht bei einer neuen Zahl (N-3); ein Test hält fest, dass
+Filter und Suche stehen bleiben, wenn ein Filter nichts findet (N-4). Belege: `vitest run
+src/features/livetv/RecordingsPageContent.test.tsx` `19 passed`, `GuideRecordings.test.tsx` `17 passed`,
+`src/ui/ChoiceChips.test.tsx` `3 passed` (je mit der Korrektur zurückgenommen rot: `1 failed`); `task
+web:check:fast` Ausgang 0 (`Tests 2971 passed`); `task storybook:test` `621 passed`.
+
+#### Bau: Paket 6, Schritt B5 (Web: Einzelheiten und Serie)
+
+Commit `1e9634b69`. Neu `/tv/recordings/$recordingId` (`RecordingPage.tsx`) und
+`/tv/recordings/series/$seriesKey` (`RecordingSeriesPage.tsx`, auch von einer Serienregel aus, V-2). Die Einzelheiten
+nutzen den Kopf der Detailseiten (`DetailHeader`, neu `coverFallback` für die Ersatzkarte nach E-M8; die Bilder der
+Aufnahme in der Form `ItemRef['images']`, N-10): Wort der Art («Film», «Serie», «Sendung») und Zustand, «Jahr ·
+Sender · Dauer · Grösse · Originalqualität», die Hinweise (Grund, fehlende Minuten, Unterbrechungen, Datei fehlt,
+Programmdaten verloren, anderer Betrieb), die Beschreibung und darunter «Aufnahmeinformationen» mit «Erstellt von»
+(V-1). Keine Altersfreigabe (E-M10). Mit `canEdit` des Servers: «Löschen» mit Rückfrage (`DeleteRecordingDialog`,
+Titel, frei werdende Grösse, «Die Statistik bleibt erhalten»; 409 `sandbox` mit dem Satz aus
+`#web/loeschen-testbetrieb`, 409 `recording_active` mit dem Satz des Fehlercodes; danach eine Meldung mit «Zu den
+Aufnahmen» als festem Fokusziel), «Aufnahme beenden» mit Rückfrage, «Planung entfernen» ohne. Die Serie zeigt die
+Folgen je Staffel; je Folge Link «E01 · Titel», Sender und Dauer, Datum und «Erstellt von», Zustand mit Grund und mit
+`canEdit` das Menü «…» (`EpisodeMenu` auf `CellMenu`), das nur auf diese Folge wirkt (E-M6); nach dem Löschen geht
+der Fokus zum Menü der Nachbarfolge. Eine Karte ist jetzt ein Link (Name aus Titel, Zustand, Sender und Datum,
+Gründe als Beschreibung), zur Serie, wenn der Eintrag für eine steht. «Aufnahme öffnen» (Senderzeile, Auswahl im
+Programmführer, Dialog «Geplante Aufnahme»), der Titel einer laufenden Karte und der einer Regel mit Serie führen auf
+die neuen Seiten.
+
+Belege: `vitest run src/features/livetv src/app src/features/catalog` `Tests 530 passed` vor den neuen Dateien, neu
+`RecordingPage.test.tsx` (8), `RecordingSeriesPage.test.tsx` (4); `task e2e:quick E2E_PORT=8497 --
+tv-recordings-area.spec.ts tv-recordings.spec.ts tv-guide-recordings.spec.ts tv-recordings-content.spec.ts
+tv-recording-detail.spec.ts` `4 passed` und nach der Korrektur von `tv-recordings-content.spec.ts` `2 passed` (neu
+`tv-recording-detail.spec.ts`, `@keyboard`); `task web:check:fast` Ausgang 0 (`Tests 1686 passed`). Ansicht bei 320,
+390, 768, 1100, 1280, 1440 px (Bilder nur im Scratchpad). Kein «Abspielen» bis B7: Die Seiten zeigen alles über die
+Aufnahme und ihre Aktionen; ein Knopf ohne Ziel wäre eine Attrappe.
+
+#### Bau: Paket 6, Schritt B6 (Web: Dialoge)
+
+Commits `a7ceb553e` (N-12) und `762a735cb`. Der Suchteil von `MatchSearch` steht als `MatchSearchForm` in
+`features/shared` (Text mit dem Titel vorbelegt, Jahr nach Wahl, Felder des Halters, «Abbrechen», «Suchen»); die
+Verwaltung nutzt ihn mit Anbieter und Art. Neu «Metadaten korrigieren» (`MatchRecordingDialog.tsx`) aus den
+Einzelheiten («Zuordnung korrigieren») und aus dem Menü einer Folge, nur mit `canEdit`: oben Aufnahme und Zuordnung,
+die Suche mit dem Titel der Sendung (die erste Suche läuft beim Öffnen), die Treffer als Wahlkarten mit Titel, Jahr
+und Art ohne Bilder, «Programmdaten behalten» entfernt eine Zuordnung, ohne Treffer der Satz aus 14.6, darunter
+«Die Korrektur gilt nur für diese Aufnahme» bzw. «… diese Folge» (E-M6). Ein Serientreffer nimmt Staffel und Folge
+der Aufnahme mit, bei 422 für die Folge einmal die Serie allein. Die Einzelheiten nennen ohne Treffer die Quelle
+«Programmdaten · kein Treffer bei den Metadaten-Diensten». «Sendung aufnehmen»: Die Ablehnung wegen des Kontingents
+schliesst den Dialog und steht als Meldung der Seite mit dem Weg zu «Aufnahmen» (`#web/kontingent-sofort`), ebenso
+der halbe Erfolg von E-M11; der Kopf zeigt die Folgenzeile einer Sendung aus dem Programmführer.
+
+Belege: `vitest run src/features/livetv src/features/admin src/features/shared` `Tests 1212 passed` (neu
+`MatchRecordingDialog.test.tsx`, 7 Tests); `task e2e:quick E2E_PORT=8497 -- tv-recording-detail.spec.ts
+admin-item.spec.ts maintenance.spec.ts` `21 passed` vor und `1 passed` nach der Anpassung der neuen Spec,
+`tv-guide-recordings.spec.ts tv-recordings-area.spec.ts` `3 passed`; `task web:check:fast` Ausgang 0 (`Tests 1662
+passed`). Ansicht bei 320, 390, 768, 1100, 1280, 1440 px (Bilder nur im Scratchpad).
+
+Testzeilen aus Abschnitt 18: E-M5 `RecordDialog.test.tsx` («warns at a reached quota …»), E-M6
+`RecordingSeriesPage.test.tsx` («lists the episodes …», «deletes one episode …») und `MatchRecordingDialog.test.tsx`
+(«corrects one episode …»), E-M8 und DVR-009 `RecordingPage.test.tsx` («shows the stand-in …»), E-M10
+`RecordingPage.test.tsx` und `RecordingSeriesPage.test.tsx`, E-M11 `RecordDialog.test.tsx` («keeps the rule …»),
+DVR-008 `MatchRecordingDialog.test.tsx` («searches with the title …», «removes a match …»).
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
