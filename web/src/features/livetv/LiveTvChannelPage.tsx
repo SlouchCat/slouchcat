@@ -1,40 +1,84 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { codeMessage, problemMessage } from '@/api/errors';
 import { paths, tvGroupOf, tvGroupSearch, type TvGroup } from '@/app/paths';
 import { useRadio } from '@/app/radio/useRadio';
+import { useActiveSession } from '@/app/session';
+import { invalidateAfterChange } from '@/lib/queryRefresh';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import { useWheelVolume } from '@/features/player/useWheelVolume';
 import { usePlayerLayout, volumeIsReadOnly } from '@/features/player/layout';
 import { useFullscreen } from '@/features/player/useFullscreen';
-import { Button, ButtonLink, setSpatialFocus, SpatialPage } from '@/ui';
+import { Button, ButtonLink, Chip, setSpatialFocus, SpatialPage } from '@/ui';
 import { VOLUME_STEP } from '@/ui/aria';
 import { ChannelList, channelRowKey, groupChipKey } from './ChannelList';
 import type { LiveTvError } from './failure';
 import { offersRetry } from './failure';
+import { guidePick, recordKeyNotice, useMarkedRecordings } from './guideChoice';
+import type { GuideAction } from './GuideSelection';
 import { liveTvKeyAction } from './keys';
 import { LiveFrame } from './LiveFrame';
+import { OutcomeRegions } from './OutcomeRegions';
 import { isBehind, lagOf, type LivePlaybackState } from './playback';
-import { ProgrammeGuide } from './ProgrammeGuide';
+import { ProgrammeGuide, type GuideCellChoice, type GuideRecordings } from './ProgrammeGuide';
+import { nowNextAt, type LiveProgramme } from './programme';
 import {
   channelsOf,
+  liveKey,
+  liveRecordingStorageQuery,
   liveTvChannelsQuery,
   shownGroupOf,
+  stopLiveRecording,
   type LiveChannel,
   type LiveGroup,
 } from './queries';
+import type { RecordOutcome } from './RecordDialog';
+import { markOf, type StopTarget } from './RecordButton';
+import { recordingProblem } from './recordingText';
 import { useLiveTv } from './useLiveTv';
 import { useLiveVolume } from './useLiveVolume';
 import { useNowNextRefresh, useProgrammeClock } from './useProgrammeClock';
 import { useOverlay } from './useOverlay';
 import styles from './LiveTv.module.css';
 
+const RecordDialog = lazy(() =>
+  import('./RecordDialog').then((module) => ({ default: module.RecordDialog })),
+);
+const GuideSelection = lazy(() =>
+  import('./GuideSelection').then((module) => ({ default: module.GuideSelection })),
+);
+const StopRecordingDialog = lazy(() =>
+  import('./StopRecordingDialog').then((module) => ({ default: module.StopRecordingDialog })),
+);
+
 const route = getRouteApi('/_authed/_active/tv/$channelId');
+
+/** What «Aufnehmen» records: the channel, from the guide its programme (null: none there). */
+interface RecordTarget {
+  channel: LiveChannel;
+  programme?: LiveProgramme | null;
+}
+
+/** A stop or a cancellation: from the choice of the guide «Aufnahme absagen» without a question. */
+type StopRequest = StopTarget & { rule?: boolean; removed?: boolean };
+
+/** A message over the picture goes after this long; a new one starts it again. */
+const OUTCOME_MS = 8000;
 
 /** Prefix of the focus keys of the list over the picture. */
 const LAYER_KEY = 'tv-layer';
@@ -190,13 +234,15 @@ interface GuideLayerProps {
   current: number;
   onWatch: (channel: LiveChannel) => void;
   onClose: () => void;
+  /** With a recording folder: the choice at a cell as in the guide of «Fernsehen» (E-M1). */
+  recordings?: GuideRecordings;
 }
 
 /**
  * The programme guide over the picture (11.5): `g` opens it, Enter on any cell switches to that
  * channel, Escape or `g` closes it. Its keys belong to the guide; the picture keeps playing.
  */
-function GuideLayer({ channels, current, onWatch, onClose }: GuideLayerProps) {
+function GuideLayer({ channels, current, onWatch, onClose, recordings }: GuideLayerProps) {
   const { t } = useTranslation();
   return (
     <section className={styles.guideLayerFrame} aria-label={t('liveTv.guide')}>
@@ -212,6 +258,7 @@ function GuideLayer({ channels, current, onWatch, onClose }: GuideLayerProps) {
         onWatch={onWatch}
         onClose={onClose}
         className={styles.guideLayer}
+        {...(recordings ? { recordings } : {})}
       />
     </section>
   );
@@ -351,12 +398,98 @@ export function LiveTvChannelPage() {
   }, []);
   const layerOpen = listOpen || guideOpen;
 
+  // Recordings (concept 32, 14.5; package 6 step B7): only with a recording folder. Without the TV
+  // right the server answers 404, so the storage is not asked then; a folder `unset`, no answer or
+  // a failure keep the player as it was (18, E-M9). The server decides the marks (rule 12).
+  const session = useActiveSession();
+  const storage = useQuery({ ...liveRecordingStorageQuery, enabled: session.liveTv === true });
+  const recordings = storage.data !== undefined && storage.data.state !== 'unset';
+  const queryClient = useQueryClient();
+  const [recordFor, setRecordFor] = useState<RecordTarget | null>(null);
+  const [stopFor, setStopFor] = useState<StopTarget | null>(null);
+  const [choice, setChoice] = useState<GuideCellChoice | null>(null);
+  const [outcome, setOutcome] = useState<RecordOutcome | null>(null);
+  const dialogOpen = recordFor !== null || stopFor !== null || choice !== null;
+  // A message over the picture goes after a while (and with the page).
+  useEffect(() => {
+    if (!outcome) return undefined;
+    const timer = setTimeout(() => setOutcome(null), OUTCOME_MS);
+    return () => clearTimeout(timer);
+  }, [outcome]);
+  const stop = useMutation({
+    mutationFn: (target: StopRequest) => stopLiveRecording(target.id),
+    onSuccess: (_result, target) => {
+      setOutcome({
+        tone: 'info',
+        text: t(
+          target.running
+            ? 'liveTv.recordings.done.stopped'
+            : target.rule
+              ? 'liveTv.recordings.done.cancelledRule'
+              : target.removed
+                ? 'liveTv.recordings.done.removed'
+                : 'liveTv.recordings.done.cancelled',
+        ),
+      });
+      // The marks of the channels and the guide are read anew behind the message (W-2).
+      void invalidateAfterChange(queryClient, { queryKey: liveKey });
+    },
+    onError: (error) =>
+      setOutcome({ tone: 'danger', text: recordingProblem(t, error, 'recording') }),
+  });
+  // The mark of the programme now on the channel shown: «● Aufnahme» and the button's state.
+  const shownMark = recordings && channel ? markOf(channel, clock) : undefined;
+  // `r` and «Aufnehmen»: «Aufnahme programmieren» for the programme now, or why not. The channel
+  // shown is read when the key comes, so the keys' listener is not set up anew at each change.
+  const shownChannel = useRef(channel);
+  useEffect(() => {
+    shownChannel.current = channel;
+  });
+  const recordNow = useCallback(() => {
+    const current = shownChannel.current;
+    if (!current) return;
+    const at = Date.now();
+    const notice = recordKeyNotice(t, { programme: nowNextAt(current, at).now }, at);
+    setOutcome(notice);
+    if (!notice) setRecordFor({ channel: current });
+  }, [t]);
+
+  // After the choice or a dialog of the guide closed, the focus is on the cell again (react-aria
+  // and CellMenu give it back). A cell that went meanwhile cannot take it: the marked cell does.
+  const settleGuideFocus = useCallback(() => {
+    if (!guideOpen) return;
+    requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && active !== document.body && active.isConnected) return;
+      document
+        .querySelector<HTMLElement>('[role="grid"] [role="gridcell"][tabindex="0"]')
+        ?.focus({ preventScroll: true });
+    });
+  }, [guideOpen]);
+  const recordingOf = useMarkedRecordings(guideOpen && recordings);
+  const guideRecordings: GuideRecordings | undefined = recordings
+    ? {
+        onChoose: (chosen) => {
+          setOutcome(null);
+          setChoice(chosen);
+        },
+        opened: choice,
+        onRecordKey: (chosen) => {
+          const notice = recordKeyNotice(t, chosen, Date.now());
+          setOutcome(notice);
+          if (!notice)
+            setRecordFor({ channel: chosen.channel, programme: chosen.programme ?? null });
+        },
+      }
+    : undefined;
+
   // The keys that close a layer close it wherever the focus is: a key the layer does not see
   // (before the list's first line has the focus, a frame after opening; on the page after the
   // frame went inert) reaches the page, which closes the open layer as well. Escape and Backspace
   // close either; `g` closes the guide as it opened it.
   useEffect(() => {
-    if (!layerOpen) return;
+    // Not while the choice at a cell or a dialog stands over it: Escape belongs to that (B7).
+    if (!layerOpen || dialogOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isEditable(event.target)) return;
       if (event.altKey || event.ctrlKey || event.metaKey) return;
@@ -368,12 +501,12 @@ export function LiveTvChannelPage() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [closeGuide, closeList, guideOpen, layerOpen]);
+  }, [closeGuide, closeList, dialogOpen, guideOpen, layerOpen]);
 
   // Space and `l` belong to the player even on a focused button (Space would press it), so they
   // are taken before the controls see them; Enter still presses a button.
   useEffect(() => {
-    if (layerOpen) return;
+    if (layerOpen || dialogOpen) return;
     const onPlayerKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isEditable(event.target)) return;
       const action = liveTvKeyAction(event);
@@ -387,10 +520,10 @@ export function LiveTvChannelPage() {
     };
     window.addEventListener('keydown', onPlayerKey, true);
     return () => window.removeEventListener('keydown', onPlayerKey, true);
-  }, [layerOpen, overlay, playback]);
+  }, [dialogOpen, layerOpen, overlay, playback]);
 
   useEffect(() => {
-    if (layerOpen) return;
+    if (layerOpen || dialogOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isEditable(event.target)) return;
       if (event.key === 'Tab') {
@@ -449,6 +582,13 @@ export function LiveTvChannelPage() {
           event.preventDefault();
           if (!event.repeat) toggleFullscreen();
           return;
+        case 'record':
+          // Only with a recording folder; without one `r` stays the browser's.
+          if (!recordings) return;
+          event.preventDefault();
+          if (!event.repeat) recordNow();
+          overlay.show();
+          return;
         case 'pause':
         case 'live':
           // Taken by onPlayerKey before.
@@ -468,11 +608,14 @@ export function LiveTvChannelPage() {
   }, [
     changeVolume,
     channels,
+    dialogOpen,
     goBack,
     layerOpen,
     onToggleMute,
     openGuide,
     overlay,
+    recordNow,
+    recordings,
     toggleFullscreen,
     zap.digits,
     zapping,
@@ -487,6 +630,150 @@ export function LiveTvChannelPage() {
   // channel does; any other failure (the net, a 5xx) says what happened and offers «Nochmals».
   const unknown = (list.isSuccess && !known) || (list.isError && isApiError(list.error, 404));
   const listFailed = list.isError && !unknown;
+
+  // The pick of the choice at a cell of the guide over the picture (as on «Fernsehen», E-M1).
+  const onGuideAction = (action: GuideAction, chosen: GuideCellChoice) => {
+    const pick = guidePick(action, chosen);
+    switch (pick?.kind) {
+      case 'watch':
+        // «Schauen» switches to the channel, as Enter on a cell did before.
+        setChoice(null);
+        zapping.play(chosen.channel.id);
+        closeGuide();
+        break;
+      case 'record':
+        setRecordFor({ channel: chosen.channel, programme: pick.programme });
+        break;
+      case 'go':
+        void navigate({ href: pick.href });
+        break;
+      case 'stop':
+        setStopFor(pick.target);
+        break;
+      case 'cancel':
+        // Without a further question (14.4); the message follows.
+        if (!(stop.isPending && stop.variables?.id === pick.target.id)) {
+          stop.mutate({ ...pick.target, rule: pick.rule, removed: true });
+        }
+        break;
+      case undefined:
+        break;
+    }
+  };
+
+  // «Aufnehmen» in the frame (14.5, `#web/player-live-aufnahme`): as the film's panel buttons the
+  // word beside the icon, on a phone the icon alone. While the programme now records or waits the
+  // button ends or calls it off with the right of the server, else it opens the recording.
+  const phone = layout === 'phone';
+  let recordControl: ReactNode = null;
+  if (recordings && channel) {
+    if (shownMark && !shownMark.mark.canEdit) {
+      const label = t('liveTv.recordings.choice.open');
+      recordControl = (
+        <ButtonLink
+          variant="ghost"
+          icon="chevronRight"
+          href={paths.tvRecording(shownMark.mark.id)}
+          {...(phone ? { iconOnly: true, 'aria-label': label } : {})}
+        >
+          {!phone && label}
+        </ButtonLink>
+      );
+    } else if (shownMark) {
+      const running = shownMark.mark.state === 'recording';
+      const label = t(
+        running ? 'liveTv.recordings.choice.stop' : 'liveTv.recordings.choice.cancel',
+      );
+      recordControl = (
+        <Button
+          variant="ghost"
+          icon="stop"
+          iconOnly={phone}
+          aria-label={phone ? label : undefined}
+          // Focusable while its stop is on its way: the question returns the focus here (N-1).
+          isWaiting={stop.isPending && stop.variables.id === shownMark.mark.id}
+          onPress={() => {
+            setOutcome(null);
+            setStopFor({ id: shownMark.mark.id, title: shownMark.title, running });
+          }}
+        >
+          {!phone && label}
+        </Button>
+      );
+    } else {
+      const label = t('liveTv.recordings.choice.record');
+      recordControl = (
+        <Button
+          variant="ghost"
+          icon="record"
+          iconOnly={phone}
+          aria-label={phone ? label : undefined}
+          onPress={recordNow}
+        >
+          {!phone && label}
+        </Button>
+      );
+    }
+  }
+  const recordingMark =
+    shownMark?.mark.state === 'recording' ? (
+      <span className={styles.recordingMark}>
+        <Chip tone="danger" icon="record">
+          {t('liveTv.recordings.player.liveMark')}
+        </Chip>
+      </span>
+    ) : undefined;
+
+  // The choice at a cell and the dialogs: outside the guide, so their keys never reach it.
+  const dialogs: ReactNode = (
+    <>
+      {choice && (
+        <Suspense fallback={null}>
+          <GuideSelection
+            choice={choice}
+            now={clock}
+            recording={recordingOf(choice.programme?.recording?.id)}
+            onAction={(action) => onGuideAction(action, choice)}
+            onClose={() => {
+              setChoice(null);
+              settleGuideFocus();
+            }}
+          />
+        </Suspense>
+      )}
+      {recordFor && (
+        <Suspense fallback={null}>
+          <RecordDialog
+            channel={recordFor.channel}
+            {...(recordFor.programme === undefined ? {} : { programme: recordFor.programme })}
+            now={clock}
+            onClose={() => {
+              setRecordFor(null);
+              settleGuideFocus();
+            }}
+            onDone={(result) => {
+              setRecordFor(null);
+              setOutcome(result);
+              settleGuideFocus();
+            }}
+          />
+        </Suspense>
+      )}
+      {stopFor && (
+        <Suspense fallback={null}>
+          <StopRecordingDialog
+            title={stopFor.title}
+            running={stopFor.running}
+            onConfirm={() => stop.mutate(stopFor)}
+            onClose={() => {
+              setStopFor(null);
+              settleGuideFocus();
+            }}
+          />
+        </Suspense>
+      )}
+    </>
+  );
 
   return (
     // A tap or a pointer move shows the overlay; the keyboard has → and Tab for it.
@@ -594,7 +881,16 @@ export function LiveTvChannelPage() {
         onOpenGuide={openGuide}
         onToggleFullscreen={toggleFullscreen}
         onFocus={overlay.show}
+        recordingMark={recordingMark}
+        recordControl={recordControl}
       />
+
+      {/* Always there with a folder, so the first message is announced; empty they take no room. */}
+      {recordings && (
+        <div className={styles.playerOutcome}>
+          <OutcomeRegions outcome={outcome} />
+        </div>
+      )}
 
       {listOpen && all && (
         <ListLayer
@@ -621,8 +917,11 @@ export function LiveTvChannelPage() {
             closeGuide();
           }}
           onClose={closeGuide}
+          {...(guideRecordings ? { recordings: guideRecordings } : {})}
         />
       )}
+
+      {dialogs}
     </div>
   );
 }

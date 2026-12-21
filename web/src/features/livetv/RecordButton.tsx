@@ -20,8 +20,8 @@ export interface StopTarget {
   running: boolean;
 }
 
-/** The mark of the programme running now, when it records or waits. */
-const markOf = (channel: LiveChannel, now: number) => {
+/** The mark of the programme running now, when it records or waits (also the live player, B7). */
+export const markOf = (channel: LiveChannel, now: number) => {
   const programme = nowNextAt(channel, now).now;
   const mark = programme?.recording;
   return mark && (mark.state === 'recording' || mark.state === 'waiting')

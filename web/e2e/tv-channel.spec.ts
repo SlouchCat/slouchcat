@@ -12,9 +12,12 @@ import {
   addListFile,
   addToGroup,
   groupIdOf,
+  minutesFromNow,
   mockPlaylist,
+  mockProgrammeData,
   placeInGroup,
   removeSources,
+  type E2EProgramme,
 } from './livetv';
 
 // A TV channel in full screen (concept 31, 11.3 to 11.5) by keyboard (rule 8), without a stream
@@ -590,6 +593,125 @@ test('the frame of the library player: every control by Tab, full screen, the li
     await expect(page.locator('[data-overlay="hidden"]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(/\/tv$/);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('recording from the live player by keyboard: «Aufnehmen», `r`, «● Aufnahme», the choice in the guide @keyboard', async ({
+  page,
+  owner,
+}) => {
+  // Concept 32, 14.5 (package 6 step B7): with a recording folder (from page.route: the e2e server
+  // has none) «Aufnehmen» follows «Programmführer»; Enter and `r` open «Aufnahme programmieren»,
+  // Escape closes only the dialog and the focus returns. A programme that records shows
+  // «● Aufnahme» beside «LIVE» and the button «Aufnahme beenden». In the guide over the picture
+  // Enter on a cell opens the choice (E-M1); Escape closes only the choice, then the guide.
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const channels = await channelsByName(owner);
+    const eins = channels['E2E Eins'];
+    const zwei = channels['E2E Zwei'];
+    await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
+    const news: E2EProgramme = {
+      title: 'E2E Abendnachrichten',
+      start: minutesFromNow(-10),
+      end: minutesFromNow(20),
+    };
+    const doku: E2EProgramme = {
+      title: 'E2E Doku',
+      start: minutesFromNow(-15),
+      end: minutesFromNow(30),
+      recording: { id: 'e2e-run', state: 'recording', canEdit: true },
+    };
+    await mockProgrammeData(page, {
+      extras: { 'E2E Eins': { now: news }, 'E2E Zwei': { now: doku } },
+      programmes: { 'E2E Eins': [news], 'E2E Zwei': [doku] },
+    });
+    await page.route(
+      (url) => url.pathname === '/api/v1/live/recordings/storage',
+      (route) =>
+        route.fulfill({
+          json: {
+            usedBytes: 2 ** 30,
+            quotaBytes: 50 * 2 ** 30,
+            availableBytes: 49 * 2 ** 30,
+            level: 'ok',
+            state: 'ok',
+          },
+        }),
+    );
+    await page.route(
+      (url) => url.pathname === '/api/v1/live/recordings',
+      (route) => route.fulfill({ json: { items: [], total: 0 } }),
+    );
+
+    await page.goto(`/tv/${eins.id}`);
+    const heading = page.getByRole('heading', { level: 1, name: /E2E Eins/ });
+    await expect(heading).toBeVisible();
+    await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
+    // Tab: «Programmführer», then «Aufnehmen».
+    const record = page.getByRole('button', { name: 'Aufnehmen', exact: true });
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, page.getByRole('button', { name: 'Programmführer' }));
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, record);
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(/E2E Abendnachrichten/).first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/tv/${eins.id}$`));
+    await expectFocusOn(page, record);
+    await expectNoFocusTrap(page);
+
+    // `r` opens it too, wherever the focus is; Ctrl+R stays the browser's (not pressed here).
+    await resetFocus(page);
+    await page.keyboard.press('r');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // A programme that records: «● Aufnahme» beside «LIVE», the button ends it after the question.
+    await page.goto(`/tv/${zwei.id}`);
+    const zweiHeading = page.getByRole('heading', { level: 1, name: /E2E Zwei/ });
+    await expect(zweiHeading).toBeVisible();
+    await expect(zweiHeading.getByText('Aufnahme', { exact: true })).toBeVisible();
+    const stop = page.getByRole('button', { name: 'Aufnahme beenden' });
+    await stop.focus();
+    await expectVisibleFocus(page);
+    await page.keyboard.press('Enter');
+    const ask = page.getByRole('alertdialog', { name: 'Aufnahme beenden?' });
+    await expect(ask).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(ask).toHaveCount(0);
+    await expectFocusOn(page, stop);
+
+    // The guide over the picture: Enter on a cell opens the choice; Escape closes only it.
+    await resetFocus(page);
+    await page.keyboard.press('g');
+    const guide = page.getByRole('region', { name: 'Programmführer' });
+    await expect(guide).toBeVisible();
+    const cell = guide.getByRole('gridcell', { name: /^E2E Doku, / });
+    await cell.focus();
+    await page.keyboard.press('Enter');
+    const menu = page.getByRole('menu', { name: 'Auswahl: E2E Doku' });
+    await expect(menu.getByRole('menuitem', { name: /^Schauen/ })).toBeFocused();
+    await expectVisibleFocus(page);
+    await page.keyboard.press('ArrowDown');
+    // A recording that runs: «Aufnahme öffnen» plays it from its start (B7).
+    await expect(menu.getByRole('menuitem', { name: /^Aufnahme öffnen/ })).toBeFocused();
+    await expect(menu.getByText('Von Beginn ansehen')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(guide).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/tv/${zwei.id}$`));
+    await expectFocusOn(page, cell);
+    await page.keyboard.press('Escape');
+    await expect(guide).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp(`/tv/${zwei.id}$`));
   } finally {
     await removeSources(owner);
   }

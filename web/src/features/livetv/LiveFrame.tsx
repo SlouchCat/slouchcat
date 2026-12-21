@@ -1,4 +1,4 @@
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { intlLocale } from '@/i18n';
 import { Button, Icon, VisuallyHidden } from '@/ui';
@@ -59,6 +59,13 @@ interface LiveFrameProps {
   onToggleFullscreen: () => void;
   /** The focus entered the frame: it shows, as the film's controls do on any focus. */
   onFocus: () => void;
+  /**
+   * With a recording folder (concept 32, 14.5): «● Aufnahme» beside «LIVE» while the programme
+   * now records for the account and the profile may see it, and the button «Aufnehmen» (or
+   * «Aufnahme beenden», «Aufnahme öffnen») after the guide. Without them the frame is as it was.
+   */
+  recordingMark?: ReactNode;
+  recordControl?: ReactNode;
 }
 
 /**
@@ -132,6 +139,8 @@ export function LiveFrame({
   onOpenGuide,
   onToggleFullscreen,
   onFocus,
+  recordingMark,
+  recordControl,
 }: LiveFrameProps) {
   const { t, i18n } = useTranslation();
   const times = useProgrammeTimes();
@@ -210,6 +219,7 @@ export function LiveFrame({
       >
         {!phone && t('liveTv.guide')}
       </Button>
+      {recordControl}
     </>
   );
   const fullscreenButton = (
@@ -285,6 +295,7 @@ export function LiveFrame({
                 ) : (
                   playing && <span className={styles.live}>{t('liveTv.live')}</span>
                 )}
+                {recordingMark}
               </h1>
             )}
             {programme && (

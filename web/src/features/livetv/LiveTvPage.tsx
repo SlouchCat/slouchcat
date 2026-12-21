@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +20,7 @@ import {
   SpatialPage,
 } from '@/ui';
 import { ChannelList, channelRowKey, groupChipKey, type ChannelRowAction } from './ChannelList';
+import { guidePick, recordKeyNotice, useMarkedRecordings } from './guideChoice';
 import type { GuideAction } from './GuideSelection';
 import { ProgrammeGuide, type GuideCellChoice, type GuideRecordings } from './ProgrammeGuide';
 import type { LiveProgramme } from './programme';
@@ -27,7 +28,6 @@ import {
   channelsOf,
   liveKey,
   liveRecordingStorageQuery,
-  liveRecordingsQuery,
   liveTvChannelsQuery,
   shownGroupOf,
   stopLiveRecording,
@@ -209,21 +209,8 @@ export function LiveTvPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [dialogOpen, goBack, guide]);
 
-  // The recordings the marks of the guide point to: the head of the choice names the reason of a
-  // waiting one and who planned it (the mark itself has only its state, V-6). The same lists as the
-  // area of the page, so they come from the cache. Only the pages loaded so far are searched: a
-  // recording beyond the first page shows its mark without reason and creator. The contract gives
-  // the mark only `id`, `state` and `canEdit` (LiveRecordingMark); more would need the server
-  // (code review H-2, a limit of the contract, noted for Marco).
-  const lookup = guide && recordings;
-  const upcomingList = useInfiniteQuery({ ...liveRecordingsQuery('upcoming'), enabled: lookup });
-  const runningList = useInfiniteQuery({ ...liveRecordingsQuery('running'), enabled: lookup });
-  const recordingOf = (id: string | undefined) =>
-    id === undefined
-      ? undefined
-      : [...(upcomingList.data?.pages ?? []), ...(runningList.data?.pages ?? [])]
-          .flatMap((entry) => entry.items)
-          .find((entry) => entry.id === id);
+  // The recordings the marks of the guide point to (the head of the choice, V-6).
+  const recordingOf = useMarkedRecordings(guide && recordings);
 
   // After the choice or a dialog of the guide closed, the focus is on the cell again (react-aria
   // and CellMenu give it back). A cell that went meanwhile (the programme was read anew after
@@ -248,63 +235,37 @@ export function LiveTvPage() {
         opened: choice,
         // `r`: «Aufnahme programmieren» at once; a programme that records, is planned or has ended
         // says so.
-        onRecordKey: ({ channel, programme }) => {
-          if (programme?.recording) {
-            setOutcome({
-              tone: 'info',
-              text: t(
-                programme.recording.state === 'recording'
-                  ? 'liveTv.recordings.choice.alreadyRecorded'
-                  : 'liveTv.recordings.choice.alreadyPlanned',
-              ),
-            });
-          } else if (programme && Date.parse(programme.end) <= Date.now()) {
-            setOutcome({ tone: 'info', text: t('liveTv.recordings.choice.ended') });
-          } else {
-            setOutcome(null);
-            setRecordFor({ channel, programme: programme ?? null });
-          }
+        onRecordKey: (chosen) => {
+          const notice = recordKeyNotice(t, chosen, Date.now());
+          setOutcome(notice);
+          if (!notice)
+            setRecordFor({ channel: chosen.channel, programme: chosen.programme ?? null });
         },
       }
     : undefined;
 
   const onGuideAction = (action: GuideAction, chosen: GuideCellChoice) => {
-    const { channel, programme } = chosen;
-    const mark = programme?.recording;
-    switch (action) {
+    const pick = guidePick(action, chosen);
+    switch (pick?.kind) {
       case 'watch':
-        void navigate({ href: paths.tvChannel(channel.id, shownGroup) });
+        void navigate({ href: paths.tvChannel(chosen.channel.id, shownGroup) });
         break;
       case 'record':
-        setRecordFor({ channel, programme: programme ?? null });
+        setRecordFor({ channel: chosen.channel, programme: pick.programme });
         break;
-      case 'open':
-        // A recording that runs plays from its start (B7), another opens its page (B5).
-        if (mark?.state === 'recording') void navigate({ href: paths.tvRecordingPlay(mark.id, 0) });
-        else if (mark) void navigate({ href: paths.tvRecording(mark.id) });
+      case 'go':
+        void navigate({ href: pick.href });
         break;
       case 'stop':
-        if (mark && programme) {
-          setStopFor({ id: mark.id, title: programme.title, running: true, fromArea: false });
-        }
+        setStopFor({ ...pick.target, fromArea: false });
         break;
       case 'cancel':
         // Without a further question (14.4, «Planung entfernen»); the message follows.
-        if (mark && programme && !(stop.isPending && stop.variables?.id === mark.id)) {
-          stop.mutate({
-            id: mark.id,
-            title: programme.title,
-            running: false,
-            fromArea: false,
-            // The mark does not say whether the recording came from the rule; a programme that a
-            // rule covers stands for it (code review H-7, a limit of the contract).
-            rule: programme.seriesRule !== undefined,
-            removed: true,
-          });
+        if (!(stop.isPending && stop.variables?.id === pick.target.id)) {
+          stop.mutate({ ...pick.target, fromArea: false, rule: pick.rule, removed: true });
         }
         break;
-      case 'rule':
-        void navigate({ href: paths.tvRecordings('rules') });
+      case undefined:
         break;
     }
   };

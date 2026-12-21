@@ -1130,3 +1130,25 @@
     transition: none;
   }
 }
+
+/* «● Aufnahme» beside «LIVE» while the programme now records (concept 32, 14.5). */
+.recordingMark {
+  display: inline-flex;
+  align-self: center;
+  flex: none;
+}
+
+/* The result of «Aufnehmen» or «Aufnahme beenden» over the picture (14.5), under the head. */
+.playerOutcome {
+  position: absolute;
+  inset-block-start: calc(
+    var(--sc-space-4) + var(--sc-space-2) + var(--frame-lines) + var(--sc-space-4)
+  );
+  inset-inline-start: 50%;
+  z-index: var(--sc-z-raised);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-2);
+  width: min(var(--sc-size-form-max), calc(100% - 2 * var(--page-gutter)));
+  transform: translateX(-50%);
+}
