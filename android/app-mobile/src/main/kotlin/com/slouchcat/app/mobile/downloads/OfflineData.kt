@@ -1,5 +1,7 @@
 package com.slouchcat.app.mobile.downloads
 
+import com.slouchcat.app.mobile.common.fileSize
+import com.slouchcat.app.mobile.common.formatBytes
 import android.app.Activity
 import android.app.Application
 import android.content.Context

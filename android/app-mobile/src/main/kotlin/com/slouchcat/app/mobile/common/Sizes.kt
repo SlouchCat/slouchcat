@@ -1,4 +1,4 @@
-package com.slouchcat.app.mobile.downloads
+package com.slouchcat.app.mobile.common
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalConfiguration

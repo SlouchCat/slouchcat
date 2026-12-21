@@ -1,5 +1,6 @@
 package com.slouchcat.app.mobile.downloads
 
+import com.slouchcat.app.mobile.common.formatBytes
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.Locale

@@ -7,6 +7,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -216,7 +217,9 @@ fun watchedTag(item: MediaItem): CardTag? =
  * with the backdrop, the play mark and the progress bar), title in at most two lines, [caption]
  * (default [defaultCaption]) in one, [tag] on the cover. [width]: `null` fills the cell of a grid.
  * [onClick] `null` (its page is not there yet): the card is no control. The screen reader says
- * title, caption and tag as one control.
+ * title, caption, tag and [note] as one control. [note]: a sentence below the caption (why a TV
+ * recording is incomplete); [image]: drawn instead of the cover (the fallback card of a recording
+ * without a picture, concept 32 E-M8).
  */
 @Composable
 fun MediaCard(
@@ -227,10 +230,12 @@ fun MediaCard(
     caption: String? = defaultCaption(item),
     tag: CardTag? = null,
     width: Dp? = cardWidth(shape),
+    note: String? = null,
+    image: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     val title = item.seriesTitle?.takeIf { item.kind == ItemKind.EPISODE } ?: item.title
-    val said = listOfNotNull(title, caption, tag?.text).joinToString(stringResource(R.string.format_listSeparator))
+    val said = listOfNotNull(title, caption, tag?.text, note).joinToString(stringResource(R.string.format_listSeparator))
     Column(
         modifier
             .then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
@@ -251,8 +256,12 @@ fun MediaCard(
                 .clip(RoundedCornerShape(10.dp))
                 .border(BorderStroke(1.dp, c.line), RoundedCornerShape(10.dp)),
         ) {
-            val images = if (shape == CardShape.Wide) item.backdrop.or(item.poster) else item.poster
-            MediaImage(images, title, Modifier.fillMaxSize())
+            if (image != null) {
+                image()
+            } else {
+                val images = if (shape == CardShape.Wide) item.backdrop.or(item.poster) else item.poster
+                MediaImage(images, title, Modifier.fillMaxSize())
+            }
             if (tag != null) TagMark(tag, Modifier.align(Alignment.TopStart).padding(6.dp))
             if (shape == CardShape.Wide) {
                 Box(
@@ -285,6 +294,9 @@ fun MediaCard(
         )
         if (caption != null) {
             Text(caption, style = SlouchcatType.caption.copy(fontSize = 12.5.sp), color = c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+        }
+        if (note != null) {
+            Text(note, style = SlouchcatType.caption, color = c.tx2, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
         }
     }
 }
