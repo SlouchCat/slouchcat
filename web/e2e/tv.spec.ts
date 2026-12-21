@@ -212,15 +212,21 @@ test('now and next, logos and the programme guide by keyboard @keyboard', async 
     await page.keyboard.press('ArrowLeft');
     await expectFocusOn(page, cell(/^E2E Sportschau, /));
 
-    // Tab leaves the grid (one stop), Shift+Tab comes back; before the grid the group choice,
-    // before it «Senderliste»; no trap.
-    const chips = page.getByRole('group', { name: 'Gruppen' }).getByRole('button');
-    const chipCount = await chips.count();
+    // Tab leaves the grid (one stop), Shift+Tab comes back; before the grid the day bar and the
+    // group choice, one stop each, before them «Senderliste»; no trap.
     await page.keyboard.press('Shift+Tab');
-    await expectFocusOn(page, chips.last());
-    for (let index = 0; index < chipCount; index += 1) await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(
+      page,
+      page.getByRole('group', { name: 'Tag' }).getByRole('button', { name: 'Heute' }),
+    );
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(
+      page,
+      page.getByRole('group', { name: 'Gruppen' }).getByRole('button', { name: 'Alle' }),
+    );
+    await page.keyboard.press('Shift+Tab');
     await expectFocusOn(page, page.getByRole('link', { name: 'Senderliste' }));
-    for (let index = 0; index <= chipCount; index += 1) await page.keyboard.press('Tab');
+    for (let index = 0; index < 3; index += 1) await page.keyboard.press('Tab');
     await expectFocusOn(page, cell(/^E2E Sportschau, /));
     await expectNoFocusTrap(page);
 
@@ -290,12 +296,18 @@ test('the group choice of the guide page by keyboard @keyboard', async ({ page, 
     const sport = chips.getByRole('button', { name: 'E2E Sport' });
     await expect(all).toHaveAttribute('aria-pressed', 'true');
 
-    // Shift+Tab from the grid reaches the last chip with a ring; ← walks back to «Alle»; ↑ and
-    // ↓ on a chip go nowhere (the grid's keys stay its own), the address stays.
+    // Shift+Tab from the grid passes the day bar to the chosen chip with a ring; End goes to the
+    // last one, Home back to «Alle», → and ← walk; ↑ and ↓ on a chip go nowhere (the grid's keys stay its
+    // own), the address stays.
     await page.keyboard.press('Shift+Tab');
-    await expectFocusOn(page, sport);
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, all);
     await expectVisibleFocus(page);
-    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('End');
+    await expectFocusOn(page, sport);
+    await page.keyboard.press('Home');
+    await expectFocusOn(page, all);
+    await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowLeft');
     await expectFocusOn(page, all);
     await page.keyboard.press('ArrowDown');
@@ -319,20 +331,165 @@ test('the group choice of the guide page by keyboard @keyboard', async ({ page, 
       `/tv?group=${sportId}`,
     );
 
-    // Tab goes on into the grid at the group's first channel; no trap.
+    // Tab goes on past the day bar into the grid at the group's first channel; no trap.
+    await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await expectFocusOn(page, cell(/^E2E Drei: Keine Programmdaten$/));
     await expectVisibleFocus(page);
     await expectNoFocusTrap(page);
 
-    // Escape on a chip closes the guide into the list of the group chosen, the focus on
-    // «Programmführer».
+    // Escape on a chip goes back to the list, now of the group chosen, the focus on
+    // «Programmführer»; the list stands in the history once (M-3).
+    const length = await page.evaluate(() => history.length);
     await sport.focus();
     await page.keyboard.press('Escape');
     await expect(page).toHaveURL(new RegExp(`/tv\\?group=${sportId}$`));
     await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
     await expect(page.getByRole('link', { name: /E2E Eins/ })).toHaveCount(0);
     await expectFocusOn(page, page.getByRole('link', { name: 'Programmführer' }));
+    expect(await page.evaluate(() => history.length)).toBe(length);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/\/tv/);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+const HOUR = 3_600_000;
+
+/** A programme every hour for five days on «E2E Eins», with the reach a server names (E-M25). */
+function fiveDays() {
+  const start = Math.floor(Date.now() / HOUR) * HOUR;
+  const at = (hours: number) => new Date(start + hours * HOUR).toISOString();
+  return {
+    programmes: {
+      'E2E Eins': Array.from({ length: 120 }, (_, hour) => ({
+        title: `E2E Stunde ${hour}`,
+        start: at(hour),
+        end: at(hour + 1),
+      })),
+    },
+    dataUntil: at(120),
+  };
+}
+
+test('the days of the guide by keyboard: a jump loads its part only @keyboard', async ({
+  page,
+  owner,
+}) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const asked = await mockProgrammeData(page, fiveDays());
+    await page.goto('/tv?view=guide');
+    const grid = page.getByRole('grid', { name: 'Programmführer' });
+    const cell = (name: RegExp) => grid.getByRole('gridcell', { name });
+    await expectFocusOn(page, cell(/^E2E Stunde 0, /));
+    const days = page.getByRole('group', { name: 'Tag' }).getByRole('button');
+    // «Jetzt» and each calendar day the data reach.
+    await expect(days.nth(0)).toHaveText('Jetzt');
+    await expect(days.nth(1)).toHaveText('Heute');
+    await expect(days.nth(2)).toHaveText('Morgen');
+    await expect(days.nth(3)).toHaveText(/^(Mo|Di|Mi|Do|Fr|Sa|So) \d+\.\d+\.$/);
+    await expect(days.nth(1)).toHaveAttribute('aria-pressed', 'true');
+
+    // One stop of Tab before the grid; → walks, Enter jumps by whole days to the same time. The
+    // focus stays on the day, which is marked and announced; nothing between is asked for.
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, days.nth(1));
+    await expectVisibleFocus(page);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expectFocusOn(page, days.nth(3));
+    const before = asked.guideWindows.length;
+    await page.keyboard.press('Enter');
+    await expect(days.nth(3)).toHaveAttribute('aria-pressed', 'true');
+    await expect(cell(/^E2E Stunde 48, /)).toBeInViewport();
+    await expectFocusOn(page, days.nth(3));
+    await expect(page.getByRole('status').filter({ hasText: 'Programm von' })).toHaveText(
+      `Programm von ${await days.nth(3).textContent()}`,
+    );
+    const between = asked.guideWindows
+      .slice(before)
+      .map((window) => Date.parse(window.split('/')[0]) - Date.now())
+      .filter((away) => away < 40 * HOUR);
+    expect(between).toEqual([]);
+
+    // Tab goes on to the first programme in view; ← and → go on from there.
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, cell(/^E2E Stunde 48, /));
+    await expectVisibleFocus(page);
+    await page.keyboard.press('ArrowRight');
+    await expectFocusOn(page, cell(/^E2E Stunde 49, /));
+    await page.keyboard.press('ArrowLeft');
+    await expectFocusOn(page, cell(/^E2E Stunde 48, /));
+    // The part before loads by now, asked for by ← and → near its end.
+    await expect(cell(/^E2E Stunde 47, /)).toHaveCount(1);
+    await page.keyboard.press('ArrowLeft');
+    await expectFocusOn(page, cell(/^E2E Stunde 47, /));
+
+    // Another group keeps the day; «Jetzt» returns to the running programme; no trap.
+    await page
+      .getByRole('group', { name: 'Gruppen' })
+      .getByRole('button', { name: 'Alle' })
+      .focus();
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/group=\d+&view=guide$/);
+    await expect(days.nth(3)).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Home');
+    await page.keyboard.press('Enter');
+    await expect(cell(/^E2E Stunde 48, /)).toBeInViewport();
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, days.nth(3));
+    await page.keyboard.press('Home');
+    await expectFocusOn(page, days.nth(0));
+    await page.keyboard.press('Enter');
+    await expect(days.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, cell(/^E2E Stunde 0, /));
+    await expectNoFocusTrap(page);
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('the guide fills a wide screen and loads on by the pointer', async ({ page, owner }) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    await mockProgrammeData(page, fiveDays());
+    await page.setViewportSize({ width: 2560, height: 1440 });
+    await page.goto('/tv?view=guide');
+    const grid = page.getByRole('grid', { name: 'Programmführer' });
+    const cell = (hour: number) =>
+      grid.getByRole('gridcell', { name: new RegExp(`^E2E Stunde ${hour}, `) });
+    const scroller = grid.locator('xpath=..');
+    // More than one window fits: the programmes reach the right edge without a scroll or a key.
+    await expect(cell(6)).toBeInViewport();
+    const edges = async () => {
+      const box = (await scroller.boundingBox())!;
+      const last = (await cell(7).boundingBox())!;
+      return last.x + last.width - (box.x + box.width);
+    };
+    expect(await edges()).toBeGreaterThan(-256);
+
+    // The page stands still; the grid scrolls and loads what comes into view, the day follows.
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollHeight - document.documentElement.clientHeight,
+      ),
+    ).toBe(0);
+    await cell(3).hover();
+    for (let step = 0; step < 4; step += 1) await page.mouse.wheel(1600, 0);
+    await expect(cell(26)).toBeInViewport();
+    const days = page.getByRole('group', { name: 'Tag' }).getByRole('button');
+    await expect(days.nth(2)).toHaveAttribute('aria-pressed', 'true');
+
+    // A click on the last day shows the end of the data at the right edge.
+    await days.last().click();
+    await expect(cell(119)).toBeInViewport();
+    await expect(days.last()).toHaveAttribute('aria-pressed', 'true');
   } finally {
     await removeSources(owner);
   }
@@ -403,10 +560,15 @@ test('the guide over the picture by keyboard while it loads, after a load error 
       await expectFocusOn(page, listButton);
     }
 
-    // Shift+Tab reaches «Programmführer schliessen» with a ring; Tab never enters the frame
-    // behind the layer, and Escape still closes it wherever the focus went.
+    // Shift+Tab reaches the group choice, then «Programmführer schliessen», with a ring; Tab never
+    // enters the frame behind the layer, and Escape still closes it wherever the focus went.
+    const groupChip = layer
+      .getByRole('group', { name: 'Gruppen' })
+      .getByRole('button', { name: 'Alle' });
     await page.keyboard.press('g');
     await expect.poll(focusInLayer).toBe(true);
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, groupChip);
     await page.keyboard.press('Shift+Tab');
     await expectFocusOn(page, close);
     await expectNoFocusTrap(page);
@@ -417,7 +579,7 @@ test('the guide over the picture by keyboard while it loads, after a load error 
     await expect(layer).toHaveCount(0);
     await expectFocusOn(page, listButton);
 
-    // After a load error: «Erneut versuchen» by Tab, the close button by Shift+Tab; Escape on the
+    // After a load error: «Erneut versuchen» by Tab, the group choice by Shift+Tab; Escape on the
     // button closes the guide.
     phase = 'fail';
     release();
@@ -428,7 +590,7 @@ test('the guide over the picture by keyboard while it loads, after a load error 
     await page.keyboard.press('Tab');
     await expectFocusOn(page, retry);
     await page.keyboard.press('Shift+Tab');
-    await expectFocusOn(page, close);
+    await expectFocusOn(page, groupChip);
     await page.keyboard.press('Tab');
     await expectFocusOn(page, retry);
     await expectNoFocusTrap(page);
@@ -438,7 +600,8 @@ test('the guide over the picture by keyboard while it loads, after a load error 
     await expectFocusOn(page, listButton);
 
     // With data: the cell of the channel on screen; arrows move by programme and channel, one
-    // Tab stop, Shift+Tab to the close button and back, no trap, Enter switches and closes.
+    // Tab stop, Shift+Tab over the days and groups (one stop each) to the close button and back,
+    // no trap, Enter switches and closes.
     phase = 'data';
     await page.keyboard.press('g');
     const cell = (name: RegExp) => layer.getByRole('gridcell', { name });
@@ -448,8 +611,15 @@ test('the guide over the picture by keyboard while it loads, after a load error 
     await page.keyboard.press('ArrowDown');
     await expectFocusOn(page, cell(/^E2E Sportschau, /));
     await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(
+      page,
+      layer.getByRole('group', { name: 'Tag' }).getByRole('button', { name: 'Heute' }),
+    );
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, groupChip);
+    await page.keyboard.press('Shift+Tab');
     await expectFocusOn(page, close);
-    await page.keyboard.press('Tab');
+    for (let index = 0; index < 3; index += 1) await page.keyboard.press('Tab');
     await expectFocusOn(page, cell(/^E2E Sportschau, /));
     await expectNoFocusTrap(page);
     expect(await focusInFrame()).toBe(false);

@@ -211,10 +211,13 @@ export async function mockProgrammeData(
     extras = {},
     programmes = {},
     logos = [],
+    dataUntil,
   }: {
     extras?: Record<string, ChannelExtras>;
     programmes?: Record<string, E2EProgramme[]>;
     logos?: string[];
+    /** The start of the last programme the server has (E-M25); without it the guide shows 24 hours. */
+    dataUntil?: string;
   },
 ): Promise<{ guideWindows: string[] }> {
   const asked = { guideWindows: [] as string[] };
@@ -246,7 +249,7 @@ export async function mockProgrammeData(
           (programme) => Date.parse(programme.end) > from && Date.parse(programme.start) < until,
         ),
       }));
-      await route.fulfill({ json: { channels } });
+      await route.fulfill({ json: { channels, ...(dataUntil ? { dataUntil } : {}) } });
     },
   );
   await page.route('**/api/v1/live/channels/*/logo*', async (route) => {
