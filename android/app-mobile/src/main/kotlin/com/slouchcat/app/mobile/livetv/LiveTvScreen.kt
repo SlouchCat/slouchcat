@@ -208,6 +208,7 @@ fun LiveTvScreen(
     guideEvents: LiveTvGuideEvents,
     screenReader: Boolean = touchExploration(),
     recordings: LiveTvRecordings? = null,
+    guideBar: ((LiveTvTarget) -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     if (ui.list !is ChannelList.Ready) {
@@ -217,6 +218,11 @@ fun LiveTvScreen(
     // The one place that hides recordings while the profile has none (L-2, H-h of the review of 7b).
     val shownRecordings = recordings?.takeIf { it.available }
     if (!ui.watching) {
+        // The guide as the target «Programm» ([guideBar]) stands alone with its own bar.
+        if (guideBar != null && guide.state != GuideState.Closed) {
+            LiveTvGuide(guide, logo, guideEvents, shownRecordings, bar = guideBar)
+            return
+        }
         ListPage(ui, events, clock, logo, shownRecordings)
         if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, guideEvents, shownRecordings)
         return

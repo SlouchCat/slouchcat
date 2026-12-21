@@ -3,6 +3,7 @@ package com.slouchcat.app.mobile.livetv
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -268,5 +269,21 @@ class LiveTvRecordingsFeatureTest {
         compose.waitForIdle()
         val rule = recordings.calls.indexOf("createRule 7")
         assertTrue(recordings.calls.toString(), rule >= 0 && recordings.calls.indexOf("create 7 instant=true") > rule)
+    }
+
+    /** H-b of the review of 7b: «Programm» from «Aufnahmen» shows the guide with «Programm» chosen in the bar; one Back leaves «Fernsehen». */
+    @Test @Config(qualifiers = PHONE)
+    fun theProgrammeTargetIsChosenAndOneBackLeaves() {
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_recordings_title)).performClick()
+        waitFor(hasTestTag(com.slouchcat.app.mobile.recordings.RecordingsPageKeys.LIST))
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_programme)).performClick()
+        waitFor(hasTestTag(LiveTvGuideKeys.GUIDE))
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_programme)).assertIsSelected()
+        back()
+        waitFor(hasText("start page"))
+        assertFalse(exists(LiveTvGuideKeys.GUIDE))
+        assertFalse(exists(LiveTvListKeys.ROWS))
     }
 }

@@ -234,6 +234,9 @@ class LiveTvFeature(
             )
             // The target «Programm» of the page «Aufnahmen»: the guide opens once, when the list is there.
             var guideAsked by rememberSaveable { mutableStateOf(false) }
+            // The guide is the target «Programm» itself (H-b of the review of 7b): «Programm» chosen in its bar, and
+            // its Back leaves «Fernsehen» at once; after «Diesen Sender schauen» it is the ordinary guide of the page.
+            var asTarget by rememberSaveable { mutableStateOf(openGuide) }
             val listReady = ui.list is ChannelList.Ready
             LaunchedEffect(listReady) {
                 if (openGuide && listReady && !guideAsked) {
@@ -265,13 +268,15 @@ class LiveTvFeature(
                     override fun onStep(delta: Int) = guideVm.step(delta)
                     override fun onSeen(at: Instant) = guideVm.seen(at)
                     override fun onWatch(channelId: Long) {
+                        asTarget = false
                         guideVm.close()
                         vm.play(channelId)
                     }
-                    override fun onClose() = guideVm.close()
+                    override fun onClose() = if (asTarget) navigator.back() else guideVm.close()
                     override fun onRetry() = guideVm.retry()
                 },
                 recordings = recorded,
+                guideBar = if (asTarget) ({ target -> pageTarget(app, target) }) else null,
             )
         }
     }

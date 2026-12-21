@@ -137,10 +137,20 @@ object LiveTvGuideKeys {
  * «Diesen Sender schauen» (E-M1); without them the guide stays as before (E-M9).
  */
 @Composable
-fun LiveTvGuide(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: LiveTvRecordings? = null) {
+fun LiveTvGuide(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: LiveTvRecordings? = null, bar: ((LiveTvTarget) -> Unit)? = null) {
+    BackHandler(onBack = events::onClose)
+    if (bar != null) {
+        // The target «Programm» of the bar of «Fernsehen» (H-b of the review of 7b).
+        LiveTvBarFrame(LiveTvTarget.Programme, recordings = recordings != null, onSelect = bar) { GuidePane(ui, logo, events, recordings) }
+    } else {
+        GuidePane(ui, logo, events, recordings)
+    }
+}
+
+@Composable
+private fun GuidePane(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: LiveTvRecordings?) {
     val c = SlouchcatTheme.colors
     val title = stringResource(R.string.liveTv_guide)
-    BackHandler(onBack = events::onClose)
     Column(
         Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.safeDrawing).testTag(LiveTvGuideKeys.GUIDE).semantics { paneTitle = title },
     ) {
