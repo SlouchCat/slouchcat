@@ -2925,8 +2925,9 @@ Schrift 130 %) angesehen. Nicht geprüft: Gerät oder Emulator.
   ganz passt, läuft aus; am Ende der Liste beginnt oben eine ganze Zeile. Der Kopf nennt die Kennzeichen der Zelle. Die
   Zeile unter dem Raster behält immer ihren Platz und sagt, was OK kurz und gehalten tut.
 
-Belege: Je Punkt zuerst rot, wo es Verhalten ist (Taste OK 10 von 12, Serie 2 am TV und 2 am Handy, Verhalten 11, Anzeige
-6). Danach alle Tests der TV-App 519 von 519. Bilder aus Robolectric in 34 Zuständen angesehen, auch ohne
+Belege: Je Punkt zuerst rot, wo es Verhalten ist (Taste OK 10 von 12, Serie 2 am TV und 2 am Handy, Verhalten 12, Anzeige
+6). Danach alle Tests der TV-App 519 von 519, Handy `*livetv*` und `*recordings*` 323 von 323, Kern `LiveGuide*` 52 von 52,
+Lint beider Apps 0 Fehler, `task android:check:fast BASE=135872afc` im ersten Lauf Ausgang 0. Bilder aus Robolectric in 34 Zuständen angesehen, auch ohne
 Aufnahmeordner, Englisch und Schrift 130 %. Nicht geprüft: Gerät oder Emulator.
 
 Offen: das Web für die Serie. Im Kopf steht bei einer laufenden Aufnahme das Wort des Kennzeichens, «Läuft»; ohne das
