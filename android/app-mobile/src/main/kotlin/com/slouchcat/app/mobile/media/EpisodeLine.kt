@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +28,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.slouchcat.core.design.SlouchcatIcon
@@ -61,36 +66,74 @@ fun EpisodeLine(
 ) {
     val c = SlouchcatTheme.colors
     val wide = isWideLayout()
-    Column(
+    val stillWidth = if (wide) 224.dp else 136.dp
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
             .background(if (current) c.s1 else Color.Transparent)
             .then(if (onOpen != null) Modifier.clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen) else Modifier)
             .padding(8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            val shape = RoundedCornerShape(10.dp)
-            Box(Modifier.width(if (wide) 224.dp else 136.dp).aspectRatio(16f / 9f).clip(shape).border(BorderStroke(1.dp, c.line), shape)) {
-                still()
-                if (seen) {
-                    Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(CircleShape).background(c.ok), contentAlignment = Alignment.Center) {
-                        SlouchcatIconImage(SlouchcatIcon.Check, contentDescription = null, size = 14.dp, tint = c.bg)
+        // Little room for the text beside the still (a large font, a narrow phone): the still and the
+        // actions on top, the text below over the whole width (W6 of the design review of 7b).
+        val stacked = episodeStacked(maxWidth, stillWidth, fontScale)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val stillBox = @Composable {
+                val shape = RoundedCornerShape(10.dp)
+                Box(Modifier.width(stillWidth).aspectRatio(16f / 9f).clip(shape).border(BorderStroke(1.dp, c.line), shape).testTag(EpisodeLineKeys.STILL)) {
+                    still()
+                    if (seen) {
+                        Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).clip(CircleShape).background(c.ok), contentAlignment = Alignment.Center) {
+                            SlouchcatIconImage(SlouchcatIcon.Check, contentDescription = null, size = 14.dp, tint = c.bg)
+                        }
                     }
+                    progress?.let { ProgressBar(it, Modifier.align(Alignment.BottomStart)) }
                 }
-                progress?.let { ProgressBar(it, Modifier.align(Alignment.BottomStart)) }
             }
-            Column(Modifier.weight(1f)) {
-                Text(title, style = SlouchcatType.rowTitle.copy(fontSize = 15.sp, lineHeight = 19.5.sp), color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (!meta.isNullOrEmpty()) Text(meta, style = SlouchcatType.caption, color = c.tx3, modifier = Modifier.padding(top = 3.dp))
-                below?.invoke(this)
-                if (wide) overview?.takeIf { it.isNotBlank() }?.let { Text(it, style = SlouchcatType.caption.copy(fontSize = 14.sp, lineHeight = 20.sp), color = c.tx3, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp)) }
+            val text = @Composable { textModifier: Modifier ->
+                Column(textModifier.testTag(EpisodeLineKeys.TEXT)) {
+                    Text(title, style = SlouchcatType.rowTitle.copy(fontSize = 15.sp, lineHeight = 19.5.sp), color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (!meta.isNullOrEmpty()) Text(meta, style = SlouchcatType.caption, color = c.tx3, modifier = Modifier.padding(top = 3.dp))
+                    below?.invoke(this)
+                    if (wide) overview?.takeIf { it.isNotBlank() }?.let { Text(it, style = SlouchcatType.caption.copy(fontSize = 14.sp, lineHeight = 20.sp), color = c.tx3, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp)) }
+                }
             }
-            actions()
+            if (stacked) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    stillBox()
+                    Spacer(Modifier.weight(1f))
+                    actions()
+                }
+                text(Modifier.fillMaxWidth())
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    stillBox()
+                    text(Modifier.weight(1f))
+                    actions()
+                }
+            }
+            // A state word on its own line over the whole width, never squeezed beside the still (B2 of the design review of 7b).
+            label?.invoke()
+            if (!wide) overview?.takeIf { it.isNotBlank() }?.let { Text(it, style = SlouchcatType.caption.copy(fontSize = 13.5.sp, lineHeight = 19.5.sp), color = c.tx3, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         }
-        // A state word on its own line over the whole width, never squeezed beside the still (B2 of the design review of 7b).
-        label?.invoke()
-        if (!wide) overview?.takeIf { it.isNotBlank() }?.let { Text(it, style = SlouchcatType.caption.copy(fontSize = 13.5.sp, lineHeight = 19.5.sp), color = c.tx3, maxLines = 2, overflow = TextOverflow.Ellipsis) }
     }
 }
+
+/** Test tags of [EpisodeLine]. */
+internal object EpisodeLineKeys {
+    const val STILL = "episode-line-still"
+    const val TEXT = "episode-line-text"
+}
+
+/**
+ * Whether an episode line stacks its text below the still: from a font of 150 % or when the room
+ * beside the still (for text and actions, [lineWidth] inside the line's padding) is under 160 dp.
+ * At 100 % on a phone of usual width (360 dp and more) the line stays as it is.
+ */
+internal fun episodeStacked(lineWidth: Dp, stillWidth: Dp, fontScale: Float): Boolean =
+    fontScale >= STACK_FONT_SCALE || lineWidth - stillWidth - 14.dp < MIN_TEXT_WIDTH
+
+private const val STACK_FONT_SCALE = 1.5f
+private val MIN_TEXT_WIDTH = 160.dp
