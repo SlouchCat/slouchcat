@@ -158,7 +158,7 @@
   line-height: var(--sc-font-line-height-tight);
   letter-spacing: var(--sc-font-letter-spacing-display);
   text-wrap: balance;
-  hyphens: auto;
+  hyphens: manual;
 }
 
 .line {
