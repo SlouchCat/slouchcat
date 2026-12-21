@@ -429,14 +429,16 @@ export function VideoPlayer({
   });
   // The status of a recording's stream that means its session is gone (besides 401).
   const goneStatus = source?.goneStatus;
-  // The timeline of a running recording ends at its recorded end (11.3), which grows.
-  const timelineMs = grownMs === undefined ? durationMs : Math.max(durationMs, grownMs);
+  // The timeline of a running recording spans its planned length; the recorded end grows in it
+  // and the rest is drawn dashed (11.3, design review B5–B7 W-4).
+  const timelineMs =
+    growth === undefined || grownMs === undefined
+      ? durationMs
+      : Math.max(durationMs, grownMs, growth.capMs);
   const recordedLimitMs =
     growth && grownMs !== undefined
       ? Math.max(growth.availableMs, grownMs - GROWTH_EDGE_MS)
       : Infinity;
-  const toEnd =
-    growth !== undefined && ended === null && currentMs < recordedLimitMs - TO_END_GAP_MS;
 
   // Firefox may leave the picture standing after a background tab comes back.
   useVideoWake(video);
@@ -716,6 +718,12 @@ export function VideoPlayer({
 
   // Faded out: no input while playing, nothing open that needs the controls.
   const hidden = idle && playing && panel === null && tab === null && !countdownActive && !infoOpen;
+  // «Zum aufgezeichneten Ende» fades out with the controls (design review H-4).
+  const toEnd =
+    growth !== undefined &&
+    ended === null &&
+    !hidden &&
+    currentMs < recordedLimitMs - TO_END_GAP_MS;
   // The pointer on the picture: a mouse plays, pauses and goes full screen; a finger in the phone
   // layout shows or hides the controls, and a double tap seeks 10 s (V-13).
   const available = ended === null;
@@ -1416,6 +1424,7 @@ export function VideoPlayer({
         hidden={hidden}
         currentMs={currentMs}
         durationMs={timelineMs}
+        recordedMs={growth ? grownMs : undefined}
         buffered={buffered}
         rate={rate}
         timeDisplay={timeDisplay}

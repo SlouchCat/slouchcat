@@ -264,13 +264,93 @@ describe('the playback of a recording', () => {
     await waitFor(() => expect(seekSlider(container)).toHaveAttribute('aria-valuemax', '1830'));
 
     // «Zum aufgezeichneten Ende» seeks to the recorded end less the playlist's 10 s, never past it.
-    fireEvent.click(screen.getByRole('button', { name: 'Zum aufgezeichneten Ende' }));
+    // It fades out with the controls (H-4): a move of the pointer brings both back.
+    const player = container.querySelector('[data-controls]');
+    if (!player) throw new Error('no player');
+    fireEvent.pointerMove(player);
+    fireEvent.click(await screen.findByRole('button', { name: 'Zum aufgezeichneten Ende' }));
     expect(media.currentTime).toBeGreaterThanOrEqual(1819);
     expect(media.currentTime).toBeLessThanOrEqual(1821);
     // There the button goes: the picture is at the end of what is recorded.
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Zum aufgezeichneten Ende' })).toBeNull(),
     );
+  });
+
+  it('draws the planned length of a running recording with the rest dashed and seeks only in what is recorded (W-4)', async () => {
+    const media = stubMedia();
+    const running = film({
+      state: 'recording',
+      startedAt: at(-30),
+      endedAt: undefined,
+      end: at(30),
+      windowEnd: at(35),
+    });
+    mockApi(routes(running, { growing: true, availableMs: 1_800_000, positionMs: 0 }));
+    const { container } = renderApp(`/tv/recordings/${ID}/play`);
+    const video = await videoOf(container);
+    act(() => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+    // The note names when it ends.
+    expect(await screen.findByText(/^Aufnahme endet um \d{1,2}:\d{2}$/)).toBeInTheDocument();
+    const slider = seekSlider(container);
+    // The bar spans the planned 65 minutes; the slider goes as far as what is recorded.
+    expect(slider).toHaveAttribute('aria-valuemax', '1800');
+    expect(slider.getAttribute('aria-valuetext')).toMatch(
+      /^0:00:00 \/ 0:30:00 aufgezeichnet · 1:05:00 geplant$/,
+    );
+    expect(screen.getByText(/aufgezeichnet · 1:05:00 geplant/)).toBeInTheDocument();
+    const rest = slider.querySelector<HTMLElement>('[data-unrecorded]');
+    expect(rest?.style.left).toMatch(/^46\.1/);
+    expect(slider.querySelector('[data-recorded-end]')).not.toBeNull();
+
+    // A click into the dashed rest lands at the recorded end less the gap: 30 s later 1830 s are
+    // recorded, the playlist names them up to 1820 s.
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    vi.spyOn(slider, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 650, 10));
+    (slider as HTMLElement).setPointerCapture = vi.fn();
+    (slider as HTMLElement).releasePointerCapture = vi.fn();
+    fireEvent.pointerDown(slider, { pointerId: 1, clientX: 600, pointerType: 'mouse' });
+    fireEvent.pointerUp(slider, { pointerId: 1, clientX: 600, pointerType: 'mouse' });
+    expect(media.currentTime).toBeGreaterThanOrEqual(1819);
+    expect(media.currentTime).toBeLessThanOrEqual(1821);
+    // The keyboard does the same: «9» (90 % of the planned length) goes to the recorded end less
+    // the gap, as far as → can go.
+    media.currentTime = 0;
+    fireEvent.keyDown(slider, { key: '9' });
+    expect(media.currentTime).toBeGreaterThanOrEqual(1819);
+    expect(media.currentTime).toBeLessThanOrEqual(1821);
+  });
+
+  it('hides «Zum aufgezeichneten Ende» with the controls (H-4)', async () => {
+    const media = stubMedia();
+    const running = film({
+      state: 'recording',
+      startedAt: at(-30),
+      endedAt: undefined,
+      end: at(30),
+      windowEnd: at(35),
+    });
+    mockApi(routes(running, { growing: true, availableMs: 1_800_000, positionMs: 0 }));
+    const { container } = renderApp(`/tv/recordings/${ID}/play`);
+    const video = await videoOf(container);
+    act(() => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Zum aufgezeichneten Ende' }),
+    ).toBeInTheDocument();
+    media.paused = false;
+    act(() => {
+      video.dispatchEvent(new Event('play'));
+      video.dispatchEvent(new Event('playing'));
+    });
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    await waitFor(() =>
+      expect(container.querySelector('[data-controls]')).toHaveAttribute('data-controls', 'hidden'),
+    );
+    expect(screen.queryByRole('button', { name: 'Zum aufgezeichneten Ende' })).toBeNull();
   });
 
   it('stops growing once the recording ended', async () => {

@@ -27,7 +27,9 @@
 
 .buffered,
 .segment,
-.played {
+.played,
+.recorded,
+.unrecorded {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -46,6 +48,35 @@
 .played {
   left: 0;
   background-color: var(--sc-accent);
+}
+
+/* A recording that still runs: the track is drawn as its recorded part, solid, and the rest of the
+   planned length, dashed (concept 32, 11.3). */
+.seek[data-recording] .track {
+  background-color: transparent;
+}
+
+.recorded {
+  left: 0;
+  background-color: var(--sc-color-state-track);
+}
+
+.unrecorded {
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--sc-color-state-track) 0 var(--sc-space-2),
+    transparent var(--sc-space-2) var(--sc-space-3)
+  );
+}
+
+/* The recorded end: a 2 px line through the track, a little higher than it. */
+.recordedEnd {
+  position: absolute;
+  top: calc(-1 * var(--sc-space-1));
+  bottom: calc(-1 * var(--sc-space-1));
+  width: 2px;
+  background-color: var(--sc-color-text-primary);
+  transform: translateX(-50%);
 }
 
 /* A chapter mark is a narrow notch through the track and the fill. */

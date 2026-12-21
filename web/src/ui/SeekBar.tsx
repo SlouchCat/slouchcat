@@ -117,6 +117,13 @@ interface SeekBarProps {
    * KEY_PREVIEW_MS; a held key keeps it, since every repeat seeks again (concept 18, 9).
    */
   keySeeks?: number;
+  /**
+   * A recording that still runs (concept 32, 11.3): the bar spans its planned length
+   * (`durationMs`), this is where the recording stands now. The recorded part is drawn solid, the
+   * rest dashed, with a mark at the recorded end; the pointer seeks no further than this, and the
+   * slider's maximum is this (the page keeps its own gap behind it). Absent: the whole bar as before.
+   */
+  recordedMs?: number;
 }
 
 /** Index of the chapter that plays at `ms` (the last one starting at or before it), -1 before all. */
@@ -150,6 +157,7 @@ export function SeekBar({
   onNextChapter,
   trickplay,
   keySeeks = 0,
+  recordedMs,
 }: SeekBarProps) {
   const { t } = useTranslation();
   const track = useRef<HTMLDivElement>(null);
@@ -183,7 +191,9 @@ export function SeekBar({
   const positionAt = (event: PointerEvent<HTMLDivElement>) => {
     const rect = track.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || durationMs <= 0) return null;
-    return Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)) * durationMs;
+    const ms = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)) * durationMs;
+    // Into the dashed rest of a running recording: its recorded end.
+    return recordedMs === undefined ? ms : Math.min(ms, recordedMs);
   };
   const seekTo = (event: PointerEvent<HTMLDivElement>) => {
     const ms = positionAt(event);
@@ -230,11 +240,12 @@ export function SeekBar({
       tabIndex={0}
       aria-label={label}
       aria-valuemin={0}
-      aria-valuemax={Math.round(durationMs / 1000)}
+      aria-valuemax={Math.round((recordedMs ?? durationMs) / 1000)}
       aria-valuenow={Math.round(currentMs / 1000)}
       aria-valuetext={valueText}
       data-dragging={dragging || undefined}
       data-pointer={previewMs !== null || undefined}
+      data-recording={recordedMs === undefined ? undefined : ''}
       onKeyDown={(event) => {
         if (!event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
         const action =
@@ -285,6 +296,16 @@ export function SeekBar({
       }}
     >
       <div className={styles.track}>
+        {recordedMs !== undefined && (
+          <>
+            <span className={styles.recorded} style={stretch(0, recordedMs)} />
+            <span
+              className={styles.unrecorded}
+              data-unrecorded=""
+              style={stretch(recordedMs, durationMs)}
+            />
+          </>
+        )}
         {buffered.map(([start, end]) => (
           <span key={start} className={styles.buffered} style={stretch(start, end)} />
         ))}
@@ -313,6 +334,13 @@ export function SeekBar({
               style={{ left: percent(chapter.startMs) }}
             />
           ))}
+        {recordedMs !== undefined && (
+          <span
+            className={styles.recordedEnd}
+            data-recorded-end=""
+            style={{ left: percent(recordedMs) }}
+          />
+        )}
         <span className={styles.thumb} style={{ left: percent(currentMs) }} />
       </div>
       {previewMs !== null && (

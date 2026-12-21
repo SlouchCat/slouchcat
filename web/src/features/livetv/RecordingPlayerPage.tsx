@@ -31,6 +31,7 @@ import {
   recordingProgressSink,
   startRecordingPlayback,
 } from './recordingPlayback';
+import { clockTime } from './programme';
 import { recordingTitle } from './recordingText';
 import styles from './Recordings.module.css';
 
@@ -156,12 +157,18 @@ function RecordingPlayerView({ recordingId }: { recordingId: string }) {
               {t('liveTv.recordings.player.running')}
             </Chip>
           </p>
+          {/* When it ends (design review W-4): the end of its window. */}
+          <p className={styles.playerNoteEnd}>
+            {t('liveTv.recordings.player.endsAt', {
+              time: clockTime(Date.parse(windowEnd), locale),
+            })}
+          </p>
           <p>{t('liveTv.recordings.player.runningNote')}</p>
         </div>
       ),
       toEndLabel: t('liveTv.recordings.player.toEnd'),
     };
-  }, [answeredAt, running, started, startedAtIso, t, windowEnd]);
+  }, [answeredAt, locale, running, started, startedAtIso, t, windowEnd]);
   const heading = useMemo(
     () => (shown ? recordingHeading(t, shown, locale) : undefined),
     [locale, shown, t],

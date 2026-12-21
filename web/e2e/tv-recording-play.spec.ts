@@ -240,6 +240,12 @@ test('a running recording: «Laufende Aufnahme», «Zum aufgezeichneten Ende» b
     await expect(page.getByText('Laufende Aufnahme')).toBeVisible();
     // `at` starts this player only and leaves the address.
     await expect(page).toHaveURL(/\/tv\/recordings\/e2e-running\/play$/);
+    // The timeline spans the planned 65 minutes, the rest after the recorded part dashed (W-4).
+    const seek = player(page).locator('[data-player-seek] [role="slider"]');
+    await expect(seek).toHaveAttribute('aria-valuetext', /aufgezeichnet · 1:05:00 geplant$/);
+    await expect(seek.locator('[data-unrecorded]')).toBeAttached();
+    await expect(page.getByText(/^Aufnahme endet um \d{1,2}:\d{2}$/)).toBeVisible();
+    await page.mouse.move(200, 200);
     const toEnd = page.getByRole('button', { name: 'Zum aufgezeichneten Ende' });
     await expect(toEnd).toBeVisible();
     await toEnd.focus();
