@@ -220,6 +220,51 @@ class LiveTvGuideViewModelTest {
         assertEquals(now, ui.time)
     }
 
+    /** M-3: «Spätere Sendung» tapped fast stops at what is on its way instead of running over the days. */
+    @Test
+    fun aStepWaitsForWhatIsOnItsWay() = runTest(dispatcher) {
+        dataUntil = week
+        val start = Instant.parse("2026-12-11T19:30:00Z")
+        programmes = mapOf(3L to (0L..80L).map { start.plus(Duration.ofHours(2 * it)) }.map { p("Um $it", it.toString(), it.plus(Duration.ofHours(2)).toString()) })
+        val vm = vm()
+        vm.open(channels, channelId = 3)
+        runCurrent()
+        vm.show(start)
+        // Monday is there already, the days before it are not.
+        vm.day(LocalDate.parse("2026-12-14"))
+        runCurrent()
+        vm.day(null)
+        runCurrent()
+        gate = CompletableDeferred()
+        repeat(30) { vm.step(1) }
+        runCurrent()
+        assertEquals(LiveGuideCellKind.Loading, vm.ui.value.chosen?.kind)
+        assertEquals("the first that is missing", start.plus(Duration.ofHours(12)), vm.ui.value.time)
+        gate?.complete(Unit)
+        runCurrent()
+        vm.step(1)
+        assertEquals("Um " + start.plus(Duration.ofHours(14)), vm.ui.value.title())
+    }
+
+    /** L-2: a window that was only fetched ahead fails without a word until it is in view. */
+    @Test
+    fun aWindowOutOfViewFailsWithoutAWord() = runTest(dispatcher) {
+        dataUntil = week
+        val vm = vm()
+        vm.open(channels, channelId = 3)
+        runCurrent()
+        refuse = ApiResult.Offline
+        val from = vm.ui.value.axis.from
+        vm.show(from.plus(Duration.ofHours(7)))
+        advanceTimeBy(200)
+        assertEquals(listOf(0L, 6L, 12L), askedHours(vm.ui.value))
+        assertEquals(false, vm.ui.value.failed)
+        vm.show(from.plus(Duration.ofHours(11)))
+        assertEquals(true, vm.ui.value.failed)
+        vm.show(from)
+        assertEquals(false, vm.ui.value.failed)
+    }
+
     /** E-M23: another group keeps day and time and starts at its first channel; the loaded windows stay. */
     @Test
     fun anotherGroupKeepsDayAndTime() = runTest(dispatcher) {
@@ -352,8 +397,8 @@ class LiveTvGuideViewModelTest {
         runCurrent()
         val from = vm.ui.value.axis.from
         refuse = ApiResult.Offline
-        // From 23:30 on: the two windows there are loaded, the next one fails.
-        vm.show(from.plus(Duration.ofHours(5)))
+        // From 07:30 on: the window there is loaded, the next one, half in view, fails.
+        vm.show(from.plus(Duration.ofHours(11)))
         advanceTimeBy(200)
         assertTrue(vm.ui.value.state is GuideState.Ready)
         assertEquals("Krimi", vm.ui.value.title())
@@ -362,7 +407,8 @@ class LiveTvGuideViewModelTest {
         asked.clear()
         vm.retry()
         runCurrent()
-        assertEquals(listOf(12L), askedHours(vm.ui.value))
+        // … and the one after it, which was fetched ahead.
+        assertEquals(listOf(12L, 18L), askedHours(vm.ui.value))
         assertEquals(false, vm.ui.value.failed)
         // A window on its way when the guide closes is dropped.
         gate = CompletableDeferred()

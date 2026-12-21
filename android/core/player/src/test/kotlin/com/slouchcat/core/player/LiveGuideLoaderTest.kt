@@ -101,6 +101,34 @@ class LiveGuideLoaderTest {
         assertEquals(2, asked.last())
     }
 
+    /** L-3 of the review of the phone's guide: a slow finger shows the same windows for long, still nothing loads under it. */
+    @Test
+    fun nothingLoadsWhileTheGridMoves() = runTest {
+        val loader = LiveGuideLoader(this, source)
+        loader.open(windows)
+        loader.want(listOf(0, 1))
+        runCurrent()
+        repeat(20) {
+            loader.want(listOf(4, 5), settle = true, moving = true)
+            advanceTimeBy(100)
+        }
+        assertEquals(listOf(0, 1), asked)
+        // It rests, moves on before the wait is over, and rests again.
+        loader.want(listOf(4, 5), settle = true)
+        advanceTimeBy(100)
+        loader.want(listOf(4, 5), settle = true, moving = true)
+        advanceTimeBy(1_000)
+        assertEquals(listOf(0, 1), asked)
+        loader.want(listOf(4, 5), settle = true)
+        advanceTimeBy(151)
+        assertEquals(listOf(0, 1, 4, 5), asked)
+        // Back over what is there: known at once, also on the way.
+        loader.want(listOf(0, 1), settle = true, moving = true)
+        loader.want(listOf(1, 2))
+        runCurrent()
+        assertEquals(2, asked.last())
+    }
+
     @Test
     fun whatIsScrolledAwayEndsAndWhatStaysWantedGoesOn() = runTest {
         val loader = LiveGuideLoader(this, source)
@@ -136,6 +164,9 @@ class LiveGuideLoaderTest {
         loader.want(listOf(0, 1, 2))
         runCurrent()
         assertEquals(setOf(1), loader.load.value.failed)
+        // «Nochmals» stands only where the hole is in view, not for one fetched ahead (L-2).
+        assertTrue(loader.load.value.failedIn(0..1))
+        assertFalse(loader.load.value.failedIn(0..0))
         assertEquals(setOf(0, 2), loader.load.value.loaded)
         // Not again by itself while it stays wanted …
         loader.want(listOf(0, 1))
@@ -205,6 +236,31 @@ class LiveGuideLoaderTest {
         assertEquals(emptySet<Int>(), loader.load.value.failed)
     }
 
+    /** M-1 of the review of the phone's guide: a window to read again that was dropped meanwhile fails like any other, once. */
+    @Test
+    fun aDroppedWindowIsAskedForOnceAfterARefresh() = runTest {
+        val loader = LiveGuideLoader(this, source)
+        loader.open(windows)
+        loader.want(listOf(0, 1))
+        runCurrent()
+        gate = CompletableDeferred()
+        loader.refresh()
+        runCurrent()
+        // Away until the two make room, the answers of the refresh never came.
+        gate = null
+        for (n in 10..20) {
+            loader.want(listOf(n, n + 1))
+            runCurrent()
+        }
+        assertFalse(0 in loader.load.value.loaded)
+        refuse = { ApiResult.Offline }
+        asked.clear()
+        loader.want(listOf(0, 1))
+        runCurrent()
+        assertEquals("each once", listOf(0, 1), asked)
+        assertEquals(setOf(0, 1), loader.load.value.failed)
+    }
+
     @Test
     fun onlyAFewWindowsStayInMemory() = runTest {
         val loader = LiveGuideLoader(this, source)
@@ -213,7 +269,10 @@ class LiveGuideLoaderTest {
             loader.want(listOf(n, n + 1))
             runCurrent()
         }
-        assertEquals(LiveGuideLoader.KEPT, loader.load.value.loaded.size)
-        assertEquals((16..21).toSet(), loader.load.value.loaded)
+        assertEquals((18..21).toSet(), loader.load.value.loaded)
+        // A wide screen wants more than that: all of them stay, nothing else.
+        loader.want((0..5).toList())
+        runCurrent()
+        assertEquals((0..5).toSet(), loader.load.value.loaded)
     }
 }

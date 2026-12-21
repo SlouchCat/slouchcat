@@ -60,6 +60,20 @@ class LiveGuideAxisTest {
         assertEquals(LiveGuideAxis(from, from.plus(hours(6)), from), LiveGuideAxis.of(from, from.minus(hours(3))))
     }
 
+    /** L-4 of the review of the phone's guide: behind the last window the server answers nothing is on its way for ever. */
+    @Test
+    fun atTheFullReachTheEndIsNoPlaceholder() {
+        // Open for five and a half hours: the axis moved on, the windows did not.
+        val windows = LiveGuideWindows(from)
+        val opened = from.plus(hours(5)).plusSeconds(1800)
+        val axis = LiveGuideAxis.of(opened, opened.plus(hours(168)))
+        val asked = windows.wanted(axis, listOf(windows.between(axis.until.minus(hours(2)), axis.until)))
+        val parts = windows.parts(axis, asked.toSet())
+        assertEquals(axis.until, parts.last().end)
+        assertTrue("$parts", parts.last().loaded)
+        assertTrue(liveGuideCells(emptyList(), parts).last().kind == LiveGuideCellKind.NoData)
+    }
+
     // ---------- the days ----------
 
     @Test

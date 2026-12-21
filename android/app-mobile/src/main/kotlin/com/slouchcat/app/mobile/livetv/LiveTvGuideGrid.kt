@@ -93,14 +93,14 @@ import kotlinx.coroutines.launch
  * scroll by a pixel composes and measures nothing.
  */
 @Stable
-internal class GuideScroll(left: Long, place: Int, top: Int, row: Int) {
+internal class GuideScroll(left: Long, place: Long, top: Long, row: Int) {
     /** The left edge of the grid, in milliseconds of the clock, and the part of one a scroll left over. */
     private var at by mutableLongStateOf(left)
     private var rest = 0f
 
     /** What the grid has followed of the page: [LiveTvGuideUi.place], [LiveTvGuideUi.top], [LiveTvGuideUi.row]. */
-    var place by mutableIntStateOf(place)
-    var top by mutableIntStateOf(top)
+    var place by mutableLongStateOf(place)
+    var top by mutableLongStateOf(top)
     var row by mutableIntStateOf(row)
 
     var axis by mutableStateOf(LiveGuideAxis(Instant.EPOCH, Instant.EPOCH, Instant.EPOCH))
@@ -137,7 +137,7 @@ internal class GuideScroll(left: Long, place: Int, top: Int, row: Int) {
     }
 
     companion object {
-        val Saver: Saver<GuideScroll, Any> = listSaver({ listOf(it.at, it.place.toLong(), it.top.toLong(), it.row.toLong()) }, { GuideScroll(it[0], it[1].toInt(), it[2].toInt(), it[3].toInt()) })
+        val Saver: Saver<GuideScroll, Any> = listSaver({ listOf(it.at, it.place, it.top, it.row.toLong()) }, { GuideScroll(it[0], it[1], it[2], it[3].toInt()) })
     }
 }
 
@@ -221,9 +221,9 @@ internal fun GuideGrid(
             scroll.place = ui.place.serial
         }
         LaunchedEffect(scroll) {
-            snapshotFlow { Triple(scroll.left / MINUTE * MINUTE, scroll.visible, scroll.place) }.collect { (left, visible, place) ->
-                val from = Instant.ofEpochMilli(left)
-                if (visible > Duration.ZERO) current.onSeen(from, from.plus(visible), place)
+            snapshotFlow { GuideSeen(scroll.left / MINUTE * MINUTE, scroll.visible, scroll.place, scroll.scrollable.isScrollInProgress) }.collect { seen ->
+                val from = Instant.ofEpochMilli(seen.left)
+                if (seen.visible > Duration.ZERO) current.onSeen(from, from.plus(seen.visible), seen.place, seen.moving)
             }
         }
     }
@@ -241,6 +241,9 @@ internal fun GuideGrid(
         }
     }
 }
+
+/** What the grid tells the page. */
+private data class GuideSeen(val left: Long, val visible: Duration, val place: Long, val moving: Boolean)
 
 /** The stretch of time whose cells are drawn. */
 internal data class GuideNear(val from: Instant, val until: Instant)

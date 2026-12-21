@@ -102,7 +102,7 @@ class LiveTvGuideScreenTest {
     private fun show(ui: LiveTvGuideUi) = compose.setContent {
         SlouchcatTheme {
             LiveTvGuide(ui, logo = { null }, events = object : LiveTvGuideEvents by events {
-                override fun onSeen(from: Instant, until: Instant, place: Int) {
+                override fun onSeen(from: Instant, until: Instant, place: Long, moving: Boolean) {
                     seen += until
                 }
             })

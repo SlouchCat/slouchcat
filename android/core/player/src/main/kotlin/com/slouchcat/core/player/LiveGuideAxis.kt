@@ -118,21 +118,30 @@ data class LiveGuideWindows(val base: Instant) {
      */
     fun wanted(axis: LiveGuideAxis, ranges: List<IntRange>): List<Int> {
         val first = of(axis.from)
-        val last = of(minOf(axis.until.minusMillis(1), axis.from.plus(FURTHEST_START)))
+        val last = last(axis)
         val shown = ranges.map { it.first.coerceIn(first, last)..it.last.coerceIn(first, last) }
         return (shown.flatten() + shown.map { it.last + 1 }).distinct().filter { it <= last }
     }
 
-    /** The whole [axis] in stretches of the same state: [loaded] windows, and what is missing. */
+    /** The last window of [axis] the server answers. */
+    private fun last(axis: LiveGuideAxis): Int = of(minOf(axis.until.minusMillis(1), axis.from.plus(FURTHEST_START)))
+
+    /**
+     * The whole [axis] in stretches of the same state: [loaded] windows, and what is missing. The
+     * rest behind the last window the server answers is not on its way: it counts as loaded, with
+     * nothing in it.
+     */
     fun parts(axis: LiveGuideAxis, loaded: Set<Int>): List<LiveGuidePart> {
         val parts = mutableListOf<LiveGuidePart>()
+        val last = last(axis)
         for (window in of(axis.from)..of(axis.until.minusMillis(1))) {
             val end = minOf(axis.until, start(window + 1))
+            val there = window in loaded || window > last
             val before = parts.lastOrNull()
-            if (before != null && before.loaded == window in loaded) {
+            if (before != null && before.loaded == there) {
                 parts[parts.lastIndex] = before.copy(end = end)
             } else {
-                parts += LiveGuidePart(maxOf(axis.from, start(window)), end, window in loaded)
+                parts += LiveGuidePart(maxOf(axis.from, start(window)), end, there)
             }
         }
         return parts
@@ -226,6 +235,9 @@ class LiveGuideRows(
     override fun hashCode(): Int = System.identityHashCode(this)
 }
 
+/** The channel of the row [index] without making the row: the key of a list that draws a few of many (M-4 of the review of the phone's guide). */
+fun List<LiveGuideRow>.channelIdAt(index: Int): Long = if (this is LiveGuideRows) channels[index].id else this[index].channel.id
+
 /** A label of the time axis: the clock time, and the day where a new day starts. */
 data class LiveGuideColumn(val at: Instant, val time: String, val day: String?)
 
@@ -237,6 +249,12 @@ object LiveGuideDays {
     /** «Mi 23.12.»: weekday and date, the date in the order of the language. */
     fun weekdayAndDate(day: LocalDate, locale: Locale): String =
         weekday(day, locale) + " " + DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dM"), locale).format(day)
+
+    /** The day of [at] when it is not the day of [today] («Mi 23.12.»), else `null`: before the times of a programme. */
+    fun otherDay(at: Instant, today: Instant, zone: ZoneId, locale: Locale): String? {
+        val day = LiveGuideAxis.dayOf(at, zone)
+        return if (day == LiveGuideAxis.dayOf(today, zone)) null else weekdayAndDate(day, locale)
+    }
 
     /**
      * The labels of the columns that start at [starts]. A clock change shows as it happens. The

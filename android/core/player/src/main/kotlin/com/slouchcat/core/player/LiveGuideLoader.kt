@@ -31,6 +31,9 @@ class LiveGuideLoad internal constructor(
 ) {
     val loaded: Set<Int> get() = programmes.keys
 
+    /** One of [shown], the windows in view, did not load: «Nochmals». One that was only fetched ahead says nothing. */
+    fun failedIn(shown: IntRange): Boolean = answered && failed.any { it in shown }
+
     /** No programme is there and none is to come: «Keine Programmdaten» for the whole guide. */
     val empty: Boolean get() = answered && dataUntil == null && programmes.values.all { it.isEmpty() }
 
@@ -65,7 +68,8 @@ class LiveGuideLoad internal constructor(
  * phone and the TV: the page says which windows it wants ([want]; [LiveGuideWindows.wanted] knows
  * them), the most urgent first, and one after the other comes. A request for a window that is not
  * wanted any more ends; a scroll asks only once it rests ([SETTLE_MS]). A window that fails waits for
- * [retry], or until it is wanted anew. Only [KEPT] windows stay: each carries every channel.
+ * [retry], or until it is wanted anew. Only [KEPT] windows stay, or as many as are wanted: each
+ * carries every channel.
  */
 class LiveGuideLoader(private val scope: CoroutineScope, private val source: LiveGuideSource) {
     private val state = MutableStateFlow(LiveGuideLoad())
@@ -101,13 +105,16 @@ class LiveGuideLoader(private val scope: CoroutineScope, private val source: Liv
     /**
      * The windows the page shows or is about to, the most urgent first. [settle]: they come from a
      * scroll and load once they stay the same for [SETTLE_MS]; what is there already shows at once.
+     * [moving]: the finger or a fling still moves the grid; nothing loads until a call without it,
+     * however long the grid shows the same windows (L-3 of the review of the phone's guide).
      */
-    fun want(list: List<Int>, settle: Boolean = false) {
-        if (settle && settling?.first == list) return
+    fun want(list: List<Int>, settle: Boolean = false, moving: Boolean = false) {
+        if (settle && !moving && settling?.first == list) return
         settling?.second?.cancel()
         settling = null
         if (list == wanted) return
         if (!settle || state.value.loaded.containsAll(list)) return ask(list)
+        if (moving) return
         settling = list to scope.launch {
             delay(SETTLE_MS)
             settling = null
@@ -163,15 +170,16 @@ class LiveGuideLoader(private val scope: CoroutineScope, private val source: Liv
             while (true) {
                 val window = current ?: break
                 val answer = source.load(windows.start(window), LiveGuideWindows.HOURS)
-                val again = window in stale
-                stale = stale - window
                 val now = state.value
+                // Read again only while it still shows: one dropped meanwhile loads like any other (M-1).
+                val again = window in stale && window in now.loaded
                 when (answer) {
                     is ApiResult.Ok -> state.value = now.plus(window, answer.value, keep = kept(now.loaded + window))
                     ApiResult.NotFound -> state.value = now.with(notAllowed = true)
                     // A window read again that does not come keeps what it shows.
                     else -> if (!again) state.value = now.with(failed = now.failed + window)
                 }
+                stale = (stale - window).intersect(state.value.loaded)
                 current = next()
             }
         }
@@ -188,7 +196,7 @@ class LiveGuideLoader(private val scope: CoroutineScope, private val source: Liv
         /** A scroll asks for what is in view once it rests this long. */
         const val SETTLE_MS = 150L
 
-        /** This many windows stay loaded: a day and a half, beyond what any screen shows at once. */
-        const val KEPT = 6
+        /** This many windows stay loaded: a day. */
+        const val KEPT = 4
     }
 }

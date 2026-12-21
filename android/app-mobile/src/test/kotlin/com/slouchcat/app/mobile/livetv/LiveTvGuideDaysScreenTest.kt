@@ -100,7 +100,7 @@ class LiveTvGuideDaysScreenTest {
     private val events = object : LiveTvGuideEvents {
         override fun onChoose(row: Int, at: Instant) = vm.choose(row, at)
         override fun onStep(delta: Int) = vm.step(delta)
-        override fun onSeen(from: Instant, until: Instant, place: Int) = vm.seen(from, until, place)
+        override fun onSeen(from: Instant, until: Instant, place: Long, moving: Boolean) = vm.seen(from, until, place, moving)
         override fun onDay(day: LocalDate?) = vm.day(day)
         override fun onGroup(choice: LiveTvGroup) {
             group = choice
@@ -267,6 +267,25 @@ class LiveTvGuideDaysScreenTest {
         assertTrue(cells().all { it.config[SemanticsProperties.ContentDescription].single().endsWith(s(R.string.common_loading)) })
         assertFalse(exists(hasTestTag(LiveTvGuideKeys.RECORD)))
         compose.assertEveryControlLabelledAndTappable()
+    }
+
+    /** L-3 of the code review: a finger that holds the grid still loads nothing; the lifted one does. */
+    @Test @Config(qualifiers = PHONE)
+    fun nothingLoadsUnderTheFinger() {
+        show()
+        asked.clear()
+        val grid = compose.onNodeWithTag(LiveTvGuideKeys.GRID)
+        repeat(9) { grid.performTouchInput { swipe(centerRight, centerLeft, 300) } }
+        grid.performTouchInput {
+            down(center)
+            moveBy(androidx.compose.ui.geometry.Offset(-200f, 0f))
+        }
+        val before = asked.toList()
+        repeat(3) { settle() }
+        assertEquals(before, asked)
+        grid.performTouchInput { up() }
+        settle()
+        assertTrue(asked.size > before.size)
     }
 
     /** A part that fails says so over the grid without moving it; «Nochmals» asks for that part only. */

@@ -79,6 +79,7 @@ import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.TopBar
 import com.slouchcat.core.player.LiveGuideAxis
+import com.slouchcat.core.player.LiveGuidePlace
 import com.slouchcat.core.player.LiveGuideCell
 import com.slouchcat.core.player.LiveGuideCellKind
 import com.slouchcat.core.player.LiveGuideDays
@@ -97,8 +98,8 @@ interface LiveTvGuideEvents {
     /** «Frühere Sendung» (−1), «Spätere Sendung» (+1) on the chosen channel. */
     fun onStep(delta: Int)
 
-    /** The grid shows [from] to [until], after the order [place] ([LiveTvGuidePlace.serial]): what is in view loads. */
-    fun onSeen(from: Instant, until: Instant, place: Int)
+    /** The grid shows [from] to [until], after the order [place] ([LiveGuidePlace.serial]): what is in view loads once it stops [moving]. */
+    fun onSeen(from: Instant, until: Instant, place: Long, moving: Boolean)
 
     /** The day bar: [day] at the time of day of the left edge, `null` for «Jetzt». */
     fun onDay(day: LocalDate?)

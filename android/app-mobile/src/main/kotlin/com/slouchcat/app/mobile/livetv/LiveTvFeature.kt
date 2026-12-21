@@ -274,7 +274,7 @@ class LiveTvFeature(
                 guideEvents = object : LiveTvGuideEvents {
                     override fun onChoose(row: Int, at: Instant) = guideVm.choose(row, at)
                     override fun onStep(delta: Int) = guideVm.step(delta)
-                    override fun onSeen(from: Instant, until: Instant, place: Int) = guideVm.seen(from, until, place)
+                    override fun onSeen(from: Instant, until: Instant, place: Long, moving: Boolean) = guideVm.seen(from, until, place, moving)
                     override fun onDay(day: LocalDate?) = guideVm.day(day)
                     override fun onGroup(choice: LiveTvGroup) = vm.chooseGroup(choice)
                     override fun onWatch(channelId: Long) {
