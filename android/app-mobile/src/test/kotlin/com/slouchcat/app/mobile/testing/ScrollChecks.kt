@@ -64,7 +64,10 @@ fun ComposeTestRule.reveal(node: SemanticsNodeInteraction): SemanticsNodeInterac
  * [assertEveryControlLabelledAndTappable] for a lazy list ([listTag]) that recycles its entries:
  * the list moves half a screen at a time to its end; at each stop every control that lies wholly
  * inside the list or outside it (the fixed parts of the page) is checked. Entries out of view are
- * not composed and so not counted twice or measured clipped.
+ * not composed and so not counted twice or measured clipped. Nothing passes unchecked (H-f of the
+ * review of 7b): a control cut off sideways (a row that scrolls sideways) is scrolled into view and
+ * checked; one higher than the list is checked at its own size; a list that does not reach its end
+ * within [MAX_STOPS] fails.
  */
 fun ComposeTestRule.assertEveryControlLabelledAndTappableInLazyList(listTag: String) {
     val matcher = hasClickAction() or hasSetTextAction()
@@ -73,24 +76,29 @@ fun ComposeTestRule.assertEveryControlLabelledAndTappableInLazyList(listTag: Str
     repeat(MAX_STOPS) {
         waitForIdle()
         val view = list.fetchSemanticsNode().boundsInRoot
-        onAllNodes(matcher).fetchSemanticsNodes().filter { node ->
+        val sideways = mutableListOf<Int>()
+        onAllNodes(matcher).fetchSemanticsNodes().forEach { node ->
             val b = node.boundsInRoot
-            // Wholly shown: not clipped by the list (an entry composed ahead of the scroll is clipped to nothing).
-            val whole = b.height >= node.size.height - 0.5f && b.width >= node.size.width - 0.5f
-            whole && ((b.top >= view.top - 0.5f && b.bottom <= view.bottom + 0.5f) || !b.overlaps(view))
-        }.forEach { node ->
-            val config = node.config
-            val label = buildList {
-                config.getOrNull(SemanticsProperties.ContentDescription)?.let { addAll(it) }
-                config.getOrNull(SemanticsProperties.Text)?.let { texts -> addAll(texts.map { it.text }) }
-            }.filter { it.isNotBlank() }
-            assertTrue("control without a label: $config", label.isNotEmpty())
-            val bounds = node.touchBoundsInRoot
-            with(density) {
-                val minimum = 48.dp.toPx() - 0.5f
-                assertTrue("«${label.first()}» is ${bounds.width.toDp()} wide", bounds.width >= minimum)
-                assertTrue("«${label.first()}» is ${bounds.height.toDp()} high", bounds.height >= minimum)
+            val inside = b.top >= view.top - 0.5f && b.bottom <= view.bottom + 0.5f
+            val wholeHigh = b.height >= node.size.height - 0.5f
+            val wholeWide = b.width >= node.size.width - 0.5f
+            when {
+                // Wholly shown, in the list or in the fixed parts of the page.
+                wholeHigh && wholeWide && (inside || !b.overlaps(view)) -> { checkControl(node, whole = true); checked++ }
+                // Higher than the list: never wholly inside; checked at its own size.
+                node.size.height > view.height && b.height >= view.height - 0.5f -> { checkControl(node, whole = false); checked++ }
+                // Cut off sideways only (also wholly, then its bounds are empty): scrolled into view below.
+                !wholeWide && insideBy(node, view) -> sideways += node.id
             }
+        }
+        sideways.forEach { id ->
+            val one = onNode(SemanticsMatcher("node $id") { it.id == id }, useUnmergedTree = false)
+            one.performScrollTo()
+            waitForIdle()
+            val node = one.fetchSemanticsNode()
+            val b = node.boundsInRoot
+            assertTrue("control cut off and not checked: ${node.config}", b.width >= node.size.width - 0.5f && b.height >= node.size.height - 0.5f)
+            checkControl(node, whole = true)
             checked++
         }
         val range = list.fetchSemanticsNode().config.getOrNull(SemanticsProperties.VerticalScrollAxisRange) ?: return@repeat
@@ -100,7 +108,32 @@ fun ComposeTestRule.assertEveryControlLabelledAndTappableInLazyList(listTag: Str
         }
         list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, view.height / 2f) }
     }
+    val range = list.fetchSemanticsNode().config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)
+    assertTrue("the list did not reach its end in $MAX_STOPS stops", range == null || range.value() >= range.maxValue())
     assertTrue("no control on the screen", checked > 0)
+}
+
+/** Whether [node], by its own unclipped place, lies between the top and the bottom of the list. */
+private fun insideBy(node: androidx.compose.ui.semantics.SemanticsNode, view: androidx.compose.ui.geometry.Rect): Boolean {
+    val top = node.positionInRoot.y
+    return top >= view.top - 0.5f && top + node.size.height <= view.bottom + 0.5f
+}
+
+/** A control has a label and 48 dp each way ([whole]: by its touch bounds; else by its own size). */
+private fun ComposeTestRule.checkControl(node: androidx.compose.ui.semantics.SemanticsNode, whole: Boolean) {
+    val config = node.config
+    val label = buildList {
+        config.getOrNull(SemanticsProperties.ContentDescription)?.let { addAll(it) }
+        config.getOrNull(SemanticsProperties.Text)?.let { texts -> addAll(texts.map { it.text }) }
+    }.filter { it.isNotBlank() }
+    assertTrue("control without a label: $config", label.isNotEmpty())
+    val width = if (whole) node.touchBoundsInRoot.width else node.size.width.toFloat()
+    val height = if (whole) node.touchBoundsInRoot.height else node.size.height.toFloat()
+    with(density) {
+        val minimum = 48.dp.toPx() - 0.5f
+        assertTrue("«${label.first()}» is ${width.toDp()} wide", width >= minimum)
+        assertTrue("«${label.first()}» is ${height.toDp()} high", height >= minimum)
+    }
 }
 
 private const val MAX_STOPS = 60
