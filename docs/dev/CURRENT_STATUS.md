@@ -2482,6 +2482,77 @@ unsichtbar, der Kopf bleibt Bestand von Konzept 31 (H-5 eingeschränkt). «Aufna
 `task e2e:quick E2E_PORT=8497 -- tv-channel.spec.ts` `9 passed`, `tv-recording-play.spec.ts` `3 passed`;
 `task storybook:test` `623 passed`; `task web:check:fast` Ausgang 0.
 
+Nachzug und Nachprüfung (21. Dezember 2026): Der Kopf einer Serie zeigt «S02E03», sobald sie mehr als eine Staffel
+hat (`22a72344d`). Aus der Nachprüfung der Korrekturrunde B5 bis B7, je zuerst mit einem roten Test:
+`afd4a6dc6` (N-1, H-c, H-d: `useProgressReporter` meldet nach dem Ende einer Aufnahme nichts mehr, die Option
+`finished` setzt nur eine Quelle; nach dem Abbau ruft hls.js kein `startLoad` mehr; der native Weg fragt bei
+einem Fehler das erste Stück ab und lädt nur bei `progress_required` neu, sonst Fehler), `c962a512a` (H-a:
+Titel ohne automatische Trennung, `hyphens: manual`), `fac176e8f` (N-2, N-3: unter offener Liste oder
+Programmführer und bei ausgeblendeten Bedienelementen ist die Meldung des Live-Players nicht im Fokus; sie
+gilt nur für ihren Sender), `8cf77fa3a` (H-g: die Serie liest alle laufenden Folgen, hält eine eben beendete
+bis zum neuen Lesen der Liste und zählt sie richtig), `28a79aa1a` (H-h: der wartende Knopf der Dialoge
+«Aufnehmen» und «Aufnahme zuordnen» meldet sich über eine Statusregion und `aria-busy`), dazu `9184994d2`
+(Format) und `3dce0a7e6` (Test wartet auf den Fokus des Dialogs). H-b, H-e und H-f bleiben wie besprochen.
+Belege: `vitest run src/features/player` `Test Files 24 passed`, `Tests 329 passed`; `vitest run
+src/features/player src/features/livetv src/features/catalog` dreimal `68 passed`/`865 passed`;
+`task e2e:quick E2E_PORT=8497 -- tv-channel.spec.ts` `10 passed`, `tv-recording-detail.spec.ts` `2 passed`;
+`task web:check:fast` Ausgang 0. Geändert in einem bestehenden Test: im nativen Fall von
+`RecordingPlayerPage.test.tsx` liefert die Playlist ein Stück und das Stück antwortet 409 `progress_required`,
+weil der native Weg diese Antwort jetzt am Stück prüft.
+
+#### Bau: Paket 6, Schritt B8 (Web: Verwaltung)
+
+Commits `eb5259c34` (Ordnerwahl nur aus eingetragenen Wurzeln, N-13), `3eb4ab9dc` (Reiter «Aufnahmen»),
+`149512818` (E-Mail-Adressen der Tabellen auf dem Handy). Reiter «Aufnahmen» (`?tab=aufnahmen`) nach
+«Einstellungen» in `/admin/tv` (`RecordingsTab.tsx`): «Aufnahmespeicher» mit dem Ordner, gewählt über
+`PathBrowserButton` mit `source="configured"` und sofort gespeichert, dem Satz zum Unterordner je Konto, dem
+Zustand (nicht festgelegt, in Ordnung, nicht erreichbar mit «Erneut prüfen», fremder Ordner, nur lesen), den sechs
+Prüfungen und den Warnungen im Klartext, dem Vorgabe-Kontingent (Vorgabe 50, mit dem Satz zum Überschreiten);
+abgelehnte Ordner nennen die Prüfungen aus der Antwort, Testbetrieb und laufende Aufnahmen je mit eigenem Satz.
+«Physischer Speicher» mit Belegung, Dateisystem, laufenden Aufnahmen und unbekannten Einträgen. «Kontingente je
+Konto»: leer heisst Vorgabe, ein «Speichern» für Vorgabe und geänderte Zeilen (`setLiveRecordingQuota`), Fehler an
+der Zeile, Doppelklick schickt eine Anfrage. «Aktuelle Lage» ohne Titel und ohne Handlungen: «Laufend und wartend»
+offen, «Als Nächstes geplant» und «Probleme» zugeklappt mit Zahl und Zusammenfassung im Kopf. «Statistiken» führt
+zum Reiter der Statistik. Nach dem Festlegen des Ordners liest die App den Speicher des Zuschauers neu, die
+Bereiche erscheinen ohne Neuladen. Die Übersicht zeigt den Grund «Aufnahme» als Etikett mit Aufnahmezeichen;
+«Konto entfernen» nennt Zahl und Grösse der Aufnahmen des Kontos (`AccountRecordings.tsx`).
+
+Belege: `vitest run src/features/admin src/features/shared src/app` `Test Files 78 passed`, `Tests 1060 passed`
+(neu `RecordingsTab.test.tsx` 13, `AccountsPage.test.tsx` 2); `task e2e:quick E2E_PORT=8497 --
+e2e/admin-tv-recordings.spec.ts` `1 passed`, `admin-tv-overview.spec.ts` `2 passed`,
+`admin-folder-browser.spec.ts` `8 passed`; `task web:check:fast` Ausgang 0 (`Tests 1779 passed`). Ansicht bei 390,
+768, 1280 und 1440 px für «in Ordnung», «nicht festgelegt» und «nicht erreichbar», ohne waagrechtes Überlaufen
+(Bilder nur im Scratchpad).
+
+Testzeilen aus Abschnitt 18: DVR-015 (Web) `RecordingsTab.test.tsx` («shows the unset state …»); DVR-017
+(Verwaltung) `admin-tv-recordings.spec.ts` («… @keyboard»).
+
+#### Bau: Paket 6, Schritt B9 (Web: Statistik und Eingang)
+
+Commits `d949d1318` (`StackedBarChart` in `web/src/ui`, N-14), `77e11b1b9` (Reiter der Statistik), `458cd7196`
+(Eingang). `StackedBarChart` stapelt die Teile eines Balkens nach ihrem Anteil, mit Legende und derselben Tabelle
+für Bildschirmleser wie `BarChart`; «Unvollständig» und «Fehlgeschlagen» tragen Streifen, damit sie nicht nur an
+der Farbe zu unterscheiden sind (Story «Stacked» mit Bildreferenz). `/admin/stats` hat die Reiter «Übersicht»
+und «Aufnahmen» (`?tab=aufnahmen` neben `?days=`, ein Wechsel des Zeitraums behält den Reiter;
+`RecordingsStats.tsx`): «Nutzung im Zeitraum» mit sechs Kacheln, «Aufnahmen im Zeitverlauf» nach Ausgang
+gestapelt, je Tag, bei 90 Tagen je Woche und bei 365 Tagen je Monat (`recordingBuckets.ts`, der Client zählt nur
+zusammen), dieselben Zahlen in einer zugeklappten Tabelle, «Aufnahmeergebnisse» mit den abgebrochenen neben der
+Quote, «Aktueller Bestand» unter eigener Überschrift mit «Laufende Aufnahmen», Speicher je Konto mit E-Mail,
+beliebteste Sender (bis zehn) und der Hinweis zum Verlauf. Ohne Aufnahmeordner sagt der Reiter das und führt zum
+Aufnahmespeicher. Eingang: `recording_failed` und `recording_incomplete` nennen die Art, lesen Titel und Sender der
+Aufnahme und führen zu ihrer Seite; eine gelöschte Aufnahme (404) heisst «gibt es nicht oder nicht mehr», ihre
+Seite ebenso.
+
+Belege: `vitest run src/features/admin/stats/RecordingsStats.test.tsx` `5 passed`, `recordingBuckets.test.ts`
+`4 passed`, `src/ui/BarChart.test.tsx` `4 passed`, `src/features/discover/NotificationsPage.test.tsx` `10
+passed`, `src/features/admin/StatsPage.test.tsx` unverändert grün; `task storybook:test -- -g ui-barchart` `5
+passed`; `task e2e:quick E2E_PORT=8497 -- e2e/admin-stats-recordings.spec.ts` `1 passed`, `admin-stats.spec.ts
+notifications.spec.ts` `4 passed`; `task web:check:fast` Ausgang 0 (`Tests 1855 passed`). Ansicht bei 390, 768,
+1280 und 1440 px, mit Daten und ohne Aufnahmeordner bei 90 Tagen, ohne waagrechtes Überlaufen.
+
+Testzeilen aus Abschnitt 18: DVR-019 (Oberfläche) `RecordingsStats.test.tsx` («shows use in the period …
+(DVR-019)»); DVR-017 (Statistik) `admin-stats-recordings.spec.ts` («… @keyboard»).
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
