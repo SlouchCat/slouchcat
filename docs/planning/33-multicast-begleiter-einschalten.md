@@ -3,7 +3,8 @@
 - **Status: Fassung 2 (20. Dezember 2026), Papier.** Fassung 1 hat ein Kritiker gegen den Code
   gelesen: REVISE, 3 Blocker, 6 Major, 11 Minor. Fassung 2 arbeitet alle Befunde ein; die
   Nachprüfung der Einarbeitung (ACCEPT WITH CHANGES, kein Blocker, 3 Major, 4 Minor) ist ebenfalls
-  eingearbeitet (Abschnitt 12). Sechs Weichen hat Marco am selben Tag über Rückfragen entschieden (Abschnitt 10). Noch
+  eingearbeitet (Abschnitt 12). Sechs Weichen hat Marco am selben Tag über Rückfragen entschieden,
+  die drei offenen Punkte O-1, O-3 und O-4 am 21. Dezember 2026 (Abschnitt 10). Noch
   nicht freigegeben. Gebaut wird erst auf Marcos Wort.
 - **Auslöser:** Marco am 20. Dezember 2026: «Auf dem Prod Server funktioniert der LiveStream noch
   nicht weil der Multicast Begleiter fehlt. Kann man ein kleines Konzept machen, dass dieser
@@ -172,8 +173,8 @@ Heute startet das Update nur den Dienst `slouchcat` neu; der Begleiter läuft im
 weiter, bis jemand `docker compose up -d` ausführt (Konzept 31, Abschnitt 20.2, Zeile «Update»).
 Neu: Steht `compose.multicast.yaml` in der Label-Liste, erstellt das Update nach dem gesunden
 Start des Servers auch den Dienst `multicast` neu (`up -d --no-deps --no-build --pull never
-multicast`). Scheitert das, bleibt das Update gültig, und die Meldung nennt es. Dieser Punkt ist
-einzeln streichbar (O-1).
+multicast`). Scheitert das, bleibt das Update gültig, und die Meldung nennt es. Marco hat das am
+21. Dezember 2026 so entschieden (O-1, Abschnitt 10).
 
 ### 3.6 Sicherungen von `.env`
 
@@ -443,7 +444,7 @@ der Datenbank.
 - **Selbst-Update:** läuft es, ist der Updater `busy`. Die Liste liest ein Auftrag nie am
   Updater-Container (3.1).
 
-## 10. Entscheide von Marco (20. Dezember 2026, Rückfragen in der Hauptsession)
+## 10. Entscheide von Marco (20. und 21. Dezember 2026, Rückfragen in der Hauptsession)
 
 | Frage | Antwort |
 |---|---|
@@ -453,12 +454,14 @@ der Datenbank.
 | Soll dev den Begleiter nach dem Auffrischen bekommen? (nach der Kritik) | «Ja, test und dev». Nicht gewählt: nur test. |
 | Eigenes Ereignis für ein gescheitertes Schalten? (nach der Kritik) | «Nein, nur auf der Karte». |
 | Wo steht die Nachfrage beim Hinzufügen? (nach der Kritik) | «Im bestehenden Schritt» des Quell-Dialogs. Nicht gewählt: ein eigener Dialog davor. |
+| O-1: Soll das Update den Begleiter mit nachziehen? (21. Dezember) | «Ja, nachziehen» (3.5). Nicht gewählt: streichen, der Begleiter bliebe bis zum nächsten Aus- und Einschalten auf der alten Fassung. |
+| O-3: Schnittstellen in der Verwaltung wählen statt in `.env`? (21. Dezember) | «Nein, bleibt in .env». Der Server schickt dem Updater weiterhin keinen Parameter (Abschnitt 9). |
+| O-4: Mockup für Karte und Nachfrage vor dem Bau? (21. Dezember) | «Nein, kein Mockup». Karte und Frage folgen den bestehenden Bauteilen; die Zustände stehen in 7.1. |
 
-Eigene Festlegungen dieses Papiers, nicht von Marco entschieden: kein Parameter vom Server (O-3);
-Abgleich von `COMPOSE_FILE` mit den Labels und die Ablehnungen aus 3.2; Einfügen direkt vor
-`compose.updater.yaml`; Begleiter zuerst, Server danach; eigene Datei `multicast.json`; 60
-Sekunden Pause zwischen zwei Aufträgen; drei Sicherungen je Muster; die offenen Punkte O-1, O-3
-und O-4.
+Eigene Festlegungen dieses Papiers, nicht von Marco entschieden: Abgleich von `COMPOSE_FILE` mit
+den Labels und die Ablehnungen aus 3.2; Einfügen direkt vor `compose.updater.yaml`; Begleiter
+zuerst, Server danach; eigene Datei `multicast.json`; 60 Sekunden Pause zwischen zwei Aufträgen;
+drei Sicherungen je Muster.
 
 ## 11. Umgebungen, Tests, Umfang
 
@@ -543,7 +546,10 @@ Ein Paket, ein Release:
 
 ### 11.5 Offene Punkte
 
-| Nr. | Frage | Empfehlung |
+Keine mehr. Marco hat alle drei am 21. Dezember 2026 entschieden, jeweils wie empfohlen
+(Abschnitt 10):
+
+| Nr. | Frage | Entscheid |
 |---|---|---|
 | O-1 | Soll das Update den Begleiter mit nachziehen (3.5)? | Ja. Der Updater wird ohnehin angefasst, und die Lücke ist bekannt. |
 | O-3 | Schnittstellen in der Verwaltung wählen statt in `.env`? | Nein. Das wäre ein Parameter vom Server an den Updater (Abschnitt 9). Die Vorgabe (Standardroute) passt für den Normalfall. |
