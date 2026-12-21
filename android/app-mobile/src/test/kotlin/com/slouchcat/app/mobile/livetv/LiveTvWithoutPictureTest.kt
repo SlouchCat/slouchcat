@@ -82,10 +82,44 @@ class LiveTvWithoutPictureTest {
         runCurrent()
         assertTrue(vm.ui.value.listOnly)
         assertTrue(player.calls.contains("stop"))
+        // W-1 of the review: the list alone gives the decoders back.
+        assertEquals("stop", player.calls[player.calls.lastIndexOf("background") - 1])
         val opens = player.opens.size
         vm.onBackground()
         vm.onForeground()
         runCurrent()
         assertEquals(opens, player.opens.size)
+    }
+
+    /** W-1: after the picture closed, a tapped channel starts cleanly again. */
+    @Test
+    fun aChannelTappedAfterClosingThePictureStartsAgain() = runTest(dispatcher) {
+        val vm = vm()
+        vm.play(3)
+        runCurrent()
+        player.picture()
+        runCurrent()
+        vm.closePicture()
+        runCurrent()
+        val opens = player.opens.size
+        vm.play(5)
+        runCurrent()
+        assertEquals(opens + 1, player.opens.size)
+        assertTrue(vm.ui.value.watching)
+        assertEquals(5L, vm.ui.value.channel?.id)
+    }
+
+    /** W-2: after the picture closed no channel counts as shown; the list marks the one watched last. */
+    @Test
+    fun afterClosingThePictureNoChannelIsShown() = runTest(dispatcher) {
+        val vm = vm()
+        vm.play(3)
+        runCurrent()
+        player.picture()
+        runCurrent()
+        vm.closePicture()
+        runCurrent()
+        assertEquals(null, vm.ui.value.shownChannel)
+        assertEquals(3L, vm.ui.value.remembered)
     }
 }

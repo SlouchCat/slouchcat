@@ -70,12 +70,12 @@ class RecordingSeriesViewModel(
     val state: StateFlow<RecordingSeriesUiState> = combine(local, episodes.state) { own, list -> own.copy(episodes = list) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, RecordingSeriesUiState())
 
+    /** The number of the latest reading: an older one that answers late changes nothing (N-7 of the second review). */
+    private var reading = 0
+
     init {
         load()
     }
-
-    /** The number of the latest reading: an older one that answers late changes nothing (N-7 of the second review). */
-    private var reading = 0
 
     private fun load(keep: Boolean = false) {
         episodes.refresh(keep)

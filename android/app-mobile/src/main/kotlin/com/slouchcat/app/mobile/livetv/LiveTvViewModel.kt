@@ -151,6 +151,9 @@ data class LiveTvUi(
     /** The picture stands over the list: a channel is chosen on this page (E-M2, E-M14). */
     val watching: Boolean get() = !listOnly && channel != null
 
+    /** The channel the picture shows; `null` while the list stands alone (W-2 of the review: nothing counts as running then). */
+    val shownChannel: LiveChannel? get() = channel.takeIf { watching }
+
     /** The channels named by 409 `live_slots_busy` that the profile may watch along. */
     val running: List<LiveChannel> get() = live.running.mapNotNull { id -> channels.firstOrNull { it.id == id } }
 }
@@ -342,6 +345,8 @@ class LiveTvViewModel(
         chosen.value = null
         zapping.cancel()
         controller.stop()
+        // The list alone holds no decoders (W-1 of the review); the next tap opens the player again.
+        player.background()
     }
 
     /** «Pause» or «Fortsetzen»: pause, or play on behind live (12). */

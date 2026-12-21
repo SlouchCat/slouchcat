@@ -126,12 +126,12 @@ class RecordingsViewModel(
     private val _messages = Channel<RecordingsMessage>(Channel.BUFFERED)
     val messages: Flow<RecordingsMessage> = _messages.receiveAsFlow()
 
+    /** The number of the latest reading: an older one that answers late changes nothing (hint 13 of the review). */
+    private var reading = 0
+
     init {
         load()
     }
-
-    /** The number of the latest reading: an older one that answers late changes nothing (hint 13 of the review). */
-    private var reading = 0
 
     private fun load(keep: Boolean = false) {
         val server = session.server ?: return local.update { it.copy(storage = Loadable.Failed(LoadError.Offline)) }

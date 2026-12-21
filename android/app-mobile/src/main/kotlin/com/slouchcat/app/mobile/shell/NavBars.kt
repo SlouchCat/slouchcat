@@ -46,7 +46,7 @@ import com.slouchcat.core.strings.R
 
 /** A target of a [TabBar] or a [TabColumn] (F-1 a of package 7: the shell's targets, the targets of «Fernsehen»). */
 @Immutable
-data class TabBarItem(val key: String, val label: String, val icon: SlouchcatIcon, val selected: Boolean, val badge: ShellBadge? = null)
+internal data class TabBarItem(val key: String, val label: String, val icon: SlouchcatIcon, val selected: Boolean, val badge: ShellBadge? = null)
 
 /**
  * The bottom bar of the phone (`#tabs`): icon in a pill, label under it; the marked one in the
@@ -54,7 +54,7 @@ data class TabBarItem(val key: String, val label: String, val icon: SlouchcatIco
  * «Aufnahmen»; concept 32, 14.8).
  */
 @Composable
-fun TabBar(items: List<TabBarItem>, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
+internal fun TabBar(items: List<TabBarItem>, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
     val c = SlouchcatTheme.colors
     Column(modifier.fillMaxWidth().background(c.elev)) {
         HorizontalDivider(color = c.line)
@@ -109,7 +109,7 @@ fun TabBar(items: List<TabBarItem>, modifier: Modifier = Modifier, onSelect: (St
  * column (E-M12: «Fernsehen» replaces the app's column with its own).
  */
 @Composable
-fun TabColumn(items: List<TabBarItem>, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
+internal fun TabColumn(items: List<TabBarItem>, modifier: Modifier = Modifier, onSelect: (String) -> Unit) {
     val c = SlouchcatTheme.colors
     Column(
         modifier

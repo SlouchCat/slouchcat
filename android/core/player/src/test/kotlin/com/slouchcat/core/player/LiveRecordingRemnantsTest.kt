@@ -169,4 +169,23 @@ class LiveRecordingRemnantsTest {
             s.calls.reports.any { it.third == seekAt && it.second.positionMs == 5_000L && it.second.state == LiveRecordingProgressReport.State.PLAYING },
         )
     }
+
+    /** H-6 of the review of step B: a seek the throttle keeps from reporting at once still moves the position the next report names. */
+    @Test
+    fun aThrottledSeekStillMovesThePositionOfTheNextReport() = runTest {
+        val s = playing()
+        s.calls.reportAnswer = ApiResult.Offline
+        advanceTimeBy(50_000)
+        s.controller.seekTo(5_000)
+        runCurrent()
+        advanceTimeBy(1_000)
+        s.controller.seekTo(60_000)
+        runCurrent()
+        val after = testScheduler.currentTime
+        s.calls.reportAnswer = ApiResult.Ok(Unit)
+        advanceTimeBy(6_000)
+        runCurrent()
+        val next = s.calls.reports.firstOrNull { it.third > after }
+        assertTrue("reports ${s.calls.reports.map { it.third to it.second.positionMs }}", next != null && next.second.positionMs >= 60_000L)
+    }
 }

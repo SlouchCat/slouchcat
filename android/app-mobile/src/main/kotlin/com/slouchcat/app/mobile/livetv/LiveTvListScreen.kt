@@ -21,6 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -109,16 +113,22 @@ fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, lo
         }
         LazyColumn(state = rows, contentPadding = PaddingValues(bottom = 24.dp)) {
             items(shown, key = { it.id }) { channel ->
-                ChannelRow(channel, current = channel.id == ui.channel?.id, lastWatched = channel.id == ui.remembered, clock, logo, onStar = { events.onFavorite(channel.id) }) {
+                ChannelRow(channel, current = channel.id == ui.shownChannel?.id, lastWatched = channel.id == ui.remembered, clock, logo, onStar = { events.onFavorite(channel.id) }) {
                     events.onPlay(channel.id)
                     onChosen()
                 }
             }
         }
     }
-    // The list opens at the channel shown, else at the one watched last (E-M2); a group of its own opens at its first channel.
-    LaunchedEffect(ui.group, ui.remembered) {
-        val index = shown.indexOfFirst { it.id == (ui.channel?.id ?: ui.remembered) }
+    // The list opens at the channel shown, else at the one watched last (E-M2), once; a group of its own
+    // opens at its first channel. A change of channel does not move the list (H-1 of the review).
+    var scrolledFor by rememberSaveable { mutableStateOf<String?>(null) }
+    val groupKey = LiveTvListKeys.group(ui.group)
+    LaunchedEffect(groupKey, ui.remembered != null || ui.shownChannel != null) {
+        val target = ui.shownChannel?.id ?: ui.remembered ?: return@LaunchedEffect
+        if (scrolledFor == groupKey) return@LaunchedEffect
+        scrolledFor = groupKey
+        val index = shown.indexOfFirst { it.id == target }
         if (index > 0) rows.scrollToItem(index)
     }
 }

@@ -371,13 +371,14 @@ class LiveRecordingPlaybackServer(
                         lock.withLock { if (session == sessionId && !sessionGone) lastPosition = position }
                     }
                     if ((state.playing && !wasPlaying) || sought) {
+                        // Also when the throttle holds the report back: the next one names where the player stands (H-6 of the review of step B).
+                        lock.withLock { if (session == sessionId && !sessionGone) lastPosition = position }
                         val silent = lock.withLock { clock() - lastAt >= KEEP_ALIVE_MS }
                         val now = if (state.playing) LiveRecordingProgressReport.State.PLAYING else LiveRecordingProgressReport.State.PAUSED
                         // Without a network every resume would report: at most one urgent report per look (N-2).
                         val throttled = resumedAt?.let { at - it < CHECK_MS } == true
                         if (silent && !throttled) {
                             resumedAt = at
-                            lock.withLock { if (session == sessionId && !sessionGone) lastPosition = position }
                             remind(session, urgent = true, state = now)
                         }
                     }
