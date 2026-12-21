@@ -9240,7 +9240,12 @@
     "recording_failed": "Aufnahme fehlgeschlagen",
     "recording_incomplete": "Aufnahme unvollständig",
     "recordingAlone": "Fernsehaufnahme",
-    "recordingContext": "{{title}} · {{channel}}"
+    "recordingContext": "{{title}} · {{channel}}",
+    "recordingReason": "{{context}} · {{reason}}",
+    "recordingMissing_one": "{{context}} · {{count, number}} Minute fehlt.",
+    "recordingMissing_other": "{{context}} · {{count, number}} Minuten fehlen.",
+    "recordingReasonMissing_one": "{{context}} · {{reason}} {{count, number}} Minute fehlt.",
+    "recordingReasonMissing_other": "{{context}} · {{reason}} {{count, number}} Minuten fehlen."
   },
   "settings": {
     "devices": {

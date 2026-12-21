@@ -160,6 +160,48 @@ describe('notifications', () => {
     expect(document.body.textContent).not.toContain('{{');
   });
 
+  it('says why a recording failed and what an incomplete one misses (design review W-5)', async () => {
+    const recordings: Notification[] = [
+      { id: 9, kind: 'recording_failed', createdAt: '2026-12-20T18:45:00Z', recordingId: 'r-f' },
+      {
+        id: 8,
+        kind: 'recording_incomplete',
+        createdAt: '2026-12-20T17:00:00Z',
+        recordingId: 'r-i',
+      },
+    ];
+    mockApi({
+      ...signedIn,
+      'GET /notifications': () => json(inbox(recordings)),
+      'GET /live/recordings/r-f': () =>
+        json(
+          recording('r-f', { state: 'failed', channelName: 'Sport 1', reason: 'source_failed' }),
+        ),
+      'GET /live/recordings/r-i': () =>
+        json(
+          recording('r-i', {
+            state: 'incomplete',
+            channelName: 'Föhnwelle',
+            reason: 'gap',
+            missingSeconds: 12 * 60,
+          }),
+        ),
+    });
+    renderApp('/notifications');
+    const list = await screen.findByRole('list', { name: 'Benachrichtigungen' });
+    const failed = within(list).getByRole('link', { name: /Aufnahme fehlgeschlagen/ });
+    await waitFor(() =>
+      expect(failed).toHaveTextContent(/· Sport 1 · Der Sender lieferte kein Bild\./),
+    );
+    const incomplete = within(list).getByRole('link', { name: /Aufnahme unvollständig/ });
+    await waitFor(() =>
+      expect(incomplete).toHaveTextContent(
+        /· Föhnwelle · Der Empfang war unterbrochen\. 12 Minuten fehlen\./,
+      ),
+    );
+    expect(incomplete).toHaveAccessibleName(/Der Empfang war unterbrochen\. 12 Minuten fehlen\./);
+  });
+
   it('marks all read and the badge goes away', async () => {
     let list = entries;
     const { calls } = mockApi({

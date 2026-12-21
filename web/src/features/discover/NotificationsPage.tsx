@@ -8,7 +8,7 @@ import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
 import { episodeCode } from '@/features/catalog/labels';
 import { liveRecordingQuery, type LiveRecording } from '@/features/livetv/queries';
-import { recordingTitle } from '@/features/livetv/recordingText';
+import { recordingReason, recordingTitle } from '@/features/livetv/recordingText';
 import { formatDateTime } from '@/lib/format';
 import { useBackKeys } from '@/lib/useBackKeys';
 import {
@@ -103,10 +103,20 @@ function entryContext(t: TFunction, entry: Notification, recording: RecordingLoo
   if (isRecordingKind(entry.kind)) {
     if (recording === 'gone') return t('liveTv.recordings.detail.notFound');
     if (!recording) return t('notifications.recordingAlone');
-    return t('notifications.recordingContext', {
+    const context = t('notifications.recordingContext', {
       title: recordingTitle(recording),
       channel: recording.channelName,
     });
+    // Why it failed and, for an incomplete one, what is missing, as on its page (design review
+    // W-5 of B8/B9).
+    const reason = recordingReason(t, recording);
+    const missing = recording.state === 'incomplete' ? Math.ceil(recording.missingSeconds / 60) : 0;
+    if (missing > 0) {
+      return reason
+        ? t('notifications.recordingReasonMissing', { context, reason, count: missing })
+        : t('notifications.recordingMissing', { context, count: missing });
+    }
+    return reason ? t('notifications.recordingReason', { context, reason }) : context;
   }
   if (isWishKind(entry.kind)) return t(`notifications.${entry.kind}`);
   if (!entry.item) return '';
