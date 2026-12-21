@@ -729,7 +729,9 @@ test('a refusal for the quota stands over the guide over the picture, its way in
 }) => {
   // `r` at a cell of the guide over the picture, the quota refuses: the message is seen under the
   // head of the guide with its way to «Aufnahmen» (N-3 of the design review of the web guide); the
-  // focus stays on the cell, and Tab and Shift+Tab reach nothing unseen.
+  // focus stays on the cell, and Tab and Shift+Tab reach nothing unseen. It goes with the next move
+  // to a cell, a day or a group and with the guide (W-6), also on the two low screens where it
+  // lies over the days.
   await removeSources(owner);
   try {
     await addListFile(owner, SOURCE);
@@ -822,10 +824,41 @@ test('a refusal for the quota stands over the guide over the picture, its way in
     // Days, groups, «Schliessen», then the way: one stop.
     expect(stops).toBe(1);
 
+    // Still there: the way to it and back is no action. The next cell is one.
+    await expect(way).toBeVisible();
     await cell.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(message).toHaveCount(0);
+    await expect(cell).not.toBeFocused();
+
+    const refuse = async () => {
+      await cell.focus();
+      await page.keyboard.press('r');
+      await dialog.getByRole('button', { name: 'Aufnehmen', exact: true }).press('Enter');
+      await expect(way).toBeVisible();
+      // Its ring is checked above; after the clicks below Firefox draws none.
+      await expect(cell).toBeFocused();
+    };
+    for (const [width, height] of [
+      [390, 664],
+      [844, 390],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await refuse();
+      // The first press on a cell in view takes it away (and opens the choice, as ever).
+      await guide.getByRole('gridcell', { name: /E2E Zwei/ }).click();
+      await expect(dialog).toBeVisible();
+      await expect(message).toHaveCount(0);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await guide.getByRole('button', { name: 'Morgen', exact: true }).click();
+      await guide.getByRole('button', { name: 'Jetzt', exact: true }).click();
+    }
+
+    await refuse();
     await page.keyboard.press('Escape');
     await expect(guide).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Aufnahmen', exact: true })).toBeVisible();
+    await expect(message).toHaveCount(0);
     await expectNoFocusTrap(page);
   } finally {
     await removeSources(owner);

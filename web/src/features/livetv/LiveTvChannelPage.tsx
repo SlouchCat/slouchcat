@@ -416,13 +416,21 @@ export function LiveTvChannelPage() {
     guideReturn.current = active instanceof HTMLElement && active !== document.body ? active : null;
     setGuideOpen(true);
   }, []);
+  const [outcome, setOutcome] = useState<RecordOutcome | null>(null);
+  // Over the guide a message with a way lasts until the next action there: another cell, day or
+  // group, or the guide closes (W-6). On a phone it lies over the days meanwhile.
+  const dropWay = useCallback(
+    () => setOutcome((before) => (before?.toRecordings ? null : before)),
+    [setOutcome],
+  );
   const closeGuide = useCallback(() => {
+    dropWay();
     setGuideOpen(false);
     requestAnimationFrame(() => {
       const back = guideReturn.current?.isConnected ? guideReturn.current : listButton.current;
       back?.focus({ preventScroll: true });
     });
-  }, []);
+  }, [dropWay]);
   const layerOpen = listOpen || guideOpen;
   // The message over the picture is unseen under the list and with the hidden controls. Over the
   // guide it is seen: an order given there may be refused (N-3).
@@ -437,7 +445,6 @@ export function LiveTvChannelPage() {
   const [recordFor, setRecordFor] = useState<RecordTarget | null>(null);
   const [stopFor, setStopFor] = useState<StopTarget | null>(null);
   const [choice, setChoice] = useState<GuideCellChoice | null>(null);
-  const [outcome, setOutcome] = useState<RecordOutcome | null>(null);
   // A message belongs to the channel it was given on: a change of channel drops it (N-3).
   const [outcomeChannel, setOutcomeChannel] = useState(shownId);
   if (outcomeChannel !== shownId) {
@@ -446,7 +453,7 @@ export function LiveTvChannelPage() {
   }
   const dialogOpen = recordFor !== null || stopFor !== null || choice !== null;
   // A message over the picture goes after a while (and with the page); one with the way to
-  // «Aufnahmen» stays until the next action replaces it, so the way can be taken (W-6).
+  // «Aufnahmen» stays until the next action, so the way can be taken (W-6; `dropWay`).
   useEffect(() => {
     if (!outcome || outcome.toRecordings) return undefined;
     const timer = setTimeout(() => setOutcome(null), OUTCOME_MS);
@@ -504,6 +511,7 @@ export function LiveTvChannelPage() {
           if (!notice)
             setRecordFor({ channel: chosen.channel, programme: chosen.programme ?? null });
         },
+        onMove: dropWay,
       }
     : undefined;
 
@@ -946,7 +954,10 @@ export function LiveTvChannelPage() {
           channels={channels.ring}
           groups={groups}
           group={shownGroup}
-          onGroup={setRingGroup}
+          onGroup={(next) => {
+            dropWay();
+            setRingGroup(next);
+          }}
           current={shownId}
           onWatch={(chosen) => {
             zapping.play(chosen.id);

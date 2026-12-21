@@ -2809,9 +2809,10 @@ Danach `src/features/livetv` 394 von 394, `vitest related` 1816 von 1816 (123 Da
   `en`, gilt auch für Handy und Fernseher).
 - **R-2** (`0e18d3ad3`): Endet die Sendung, während der Dialog offen steht, wird nichts bestellt, auch keine Regel. Der
   Dialog schliesst mit «Diese Sendung ist vorbei.».
-- **Offen:** Die Meldung zum Kontingent bleibt wie bisher stehen, bis eine andere sie ersetzt oder der Sender wechselt.
-  Über dem Führer verdeckt sie bei 390×664 so lange die Tage, bei 844×390 einen Teil davon und den oberen Rand der
-  ersten Zeile. Ob sie dort nach einer Zeit gehen oder sich schliessen lassen soll, ist ein Gestaltungsentscheid.
+- **Dauer über dem Führer** (W-6): Eine Meldung mit Weg, also die zum Kontingent, bleibt dort bis zur nächsten Aktion:
+  andere Zelle, anderer Tag, andere Gruppe oder Schliessen des Führers. Umschalt+Tab zum Weg, die Zeit und neue Daten
+  nehmen sie nicht weg. Bei 390×664 und 844×390 verdeckt sie bis dahin Tage; ein Druck auf eine Zelle genügt.
+  Meldungen ohne Weg bleiben so lange wie bisher.
 
 Belege: alle drei Punkte vorher rot. Danach `vitest related` 3198 von 3198 (279 Dateien, darin ganz
 `src/features/livetv`), ESLint, stylelint, Prettier, `tsc` und i18n ohne Fehler, die fünf Fernseh-Specs 47 grün

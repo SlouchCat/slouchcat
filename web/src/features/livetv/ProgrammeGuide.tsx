@@ -93,6 +93,11 @@ export interface GuideRecordings {
   onChoose: (choice: GuideCellChoice) => void;
   /** `r` on a cell: the page opens «Aufnahme programmieren» for it. */
   onRecordKey: (choice: GuideCellChoice) => void;
+  /**
+   * The reader went to another cell by a key or chose a day. Not a focus that comes back to the
+   * cell, nor a mark that follows the time or new data. (A click on a cell is `onChoose`.)
+   */
+  onMove?: () => void;
   /** The cell whose choice is open: it says so (`aria-expanded`) and stays marked. */
   opened?: GuideCellChoice | null;
 }
@@ -513,6 +518,7 @@ export function ProgrammeGuide({
   const onDay = (value: string) => {
     const toNow = value === NOW;
     const at = toNow ? axis.from : jumpTo(axis, value, left.current, measure().visible);
+    recordings?.onMove?.();
     place(at);
     showGrid();
     setChosenDay(toNow ? null : value);
@@ -526,6 +532,11 @@ export function ProgrammeGuide({
 
   /** Marks a programme or a time by a key; the focus follows. */
   const moveTo = (next: Mark) => {
+    const target = cellAt(next.row, next);
+    // At the edge of the grid a key may lead to the same cell.
+    if (!target || target.row !== markedRow || cellKey(target) !== markedKey) {
+      recordings?.onMove?.();
+    }
     moveFocus.current = true;
     setMark(next);
   };

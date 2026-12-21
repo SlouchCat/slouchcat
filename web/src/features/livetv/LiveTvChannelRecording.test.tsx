@@ -196,10 +196,115 @@ describe('recording from the live player', () => {
     expect(message.closest('[data-covered]')).toBeNull();
     expect(screen.getByRole('link', { name: 'Aufnahmen' })).toBeVisible();
     await waitFor(() => expect(cell).toHaveFocus());
-    await userEvent.click(
-      within(guide).getByRole('button', { name: /Schliessen|Programmführer schliessen/ }),
+  });
+
+  describe('a message with a way over the guide lasts until the next action (W-6)', () => {
+    /** The guide over the picture with two groups and two days; `r` at the news was refused. */
+    async function refusedInGuide() {
+      const later: LiveProgramme = { title: 'Spätfilm', start: at(20), end: at(90) };
+      setup(news, {
+        routes: {
+          'GET /live/channels': () =>
+            json({
+              channels: [
+                channel(7, 'Sieben', { now: news, groupIds: [1] }),
+                channel(8, 'Acht', { groupIds: [2] }),
+              ],
+              groups: [
+                { id: 1, name: 'Eins' },
+                { id: 2, name: 'Zwei' },
+              ],
+            }),
+          'GET /live/guide': () =>
+            json({
+              dataUntil: at(3 * 24 * 60),
+              channels: [
+                { id: 7, programmes: [news, later] },
+                { id: 8, programmes: [] },
+              ],
+            }),
+          'POST /live/recordings': () => problem(409, 'recording_quota_reached'),
+        },
+      });
+      const app = renderApp('/tv/7');
+      await frame();
+      await userEvent.click(await screen.findByRole('button', { name: 'Programmführer' }));
+      const guide = await screen.findByRole('region', { name: 'Programmführer' });
+      const cell = await within(guide).findByRole('gridcell', { name: /Abendnachrichten/ });
+      await waitFor(() => expect(cell).toHaveFocus());
+      await userEvent.keyboard('r');
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+      await screen.findByText(QUOTA);
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(cell).toHaveFocus());
+      return { ...app, guide, cell };
+    }
+    const gone = () => waitFor(() => expect(screen.queryByText(QUOTA)).toBeNull());
+
+    it('stays while the focus goes to the way, at the edge of the grid and with new data', async () => {
+      const { queryClient } = await refusedInGuide();
+      // ↑ in the first row and ← at the first programme reach no other cell.
+      await userEvent.keyboard('{ArrowUp}{ArrowLeft}');
+      const way = screen.getByRole('link', { name: 'Aufnahmen' });
+      for (let i = 0; i < 6 && document.activeElement !== way; i += 1) {
+        await userEvent.tab({ shift: true });
+      }
+      expect(way).toHaveFocus();
+      await act(() => queryClient.refetchQueries({ queryKey: ['live'] }));
+      expect(screen.getByText(QUOTA)).toBeVisible();
+      expect(way).toHaveFocus();
+    });
+
+    it.each(['{ArrowRight}', '{ArrowDown}', '{PageDown}', '{End}', '8'])(
+      'goes with a key to another cell: %s',
+      async (key) => {
+        await refusedInGuide();
+        await userEvent.keyboard(key);
+        await gone();
+      },
     );
-    expect(await screen.findByRole('link', { name: 'Aufnahmen' })).toBeVisible();
+
+    it('goes with a click on a cell', async () => {
+      const { guide } = await refusedInGuide();
+      await userEvent.click(within(guide).getByRole('gridcell', { name: /Spätfilm/ }));
+      await gone();
+    });
+
+    it.each(['Morgen', 'Zwei'])('goes with another day or group: %s', async (name) => {
+      const { guide } = await refusedInGuide();
+      await userEvent.click(within(guide).getByRole('button', { name }));
+      await gone();
+    });
+
+    it.each(['Escape', 'button'])('goes when the guide closes: %s', async (how) => {
+      const { guide } = await refusedInGuide();
+      if (how === 'Escape') await userEvent.keyboard('{Escape}');
+      else {
+        await userEvent.click(
+          within(guide).getByRole('button', { name: 'Programmführer schliessen' }),
+        );
+      }
+      await waitFor(() => expect(guide).not.toBeInTheDocument());
+      await gone();
+    });
+  });
+
+  it('keeps a message without a way through a move in the guide and its closing (W-6)', async () => {
+    setup({ ...news, recording: { id: 'r1', state: 'recording', canEdit: true } });
+    renderApp('/tv/7');
+    await frame();
+    await userEvent.click(await screen.findByRole('button', { name: 'Programmführer' }));
+    const guide = await screen.findByRole('region', { name: 'Programmführer' });
+    const cell = await within(guide).findByRole('gridcell', { name: /Abendnachrichten/ });
+    await waitFor(() => expect(cell).toHaveFocus());
+    await userEvent.keyboard('r');
+    expect(await screen.findByText('Diese Sendung wird schon aufgenommen.')).toBeVisible();
+    await userEvent.keyboard('{ArrowDown}');
+    await waitFor(() => expect(cell).not.toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(guide).not.toBeInTheDocument());
+    expect(screen.getByText('Diese Sendung wird schon aufgenommen.')).toBeInTheDocument();
   });
 
   it('hides the message with the controls and drops it with a change of channel (N-3)', async () => {
