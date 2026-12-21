@@ -271,12 +271,12 @@ test('reach the quota of every account by Tab and save the third @keyboard', asy
     'gast@example.org',
   ].map((email) => table.getByRole('textbox', { name: `Kontingent für ${email} in GB` }));
   await resetFocus(page);
-  await tabTo(page, fields[0]!, 60);
+  await tabTo(page, fields[0], 60);
   await expectVisibleFocus(page);
   await page.keyboard.press('Tab');
-  await expectFocusOn(page, fields[1]!);
+  await expectFocusOn(page, fields[1]);
   await page.keyboard.press('Tab');
-  await expectFocusOn(page, fields[2]!);
+  await expectFocusOn(page, fields[2]);
   await page.keyboard.type('30');
   await tabTo(page, page.getByRole('button', { name: 'Speichern' }), 20);
   await page.keyboard.press('Enter');
