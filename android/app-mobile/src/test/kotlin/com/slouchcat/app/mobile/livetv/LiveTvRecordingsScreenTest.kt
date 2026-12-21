@@ -112,7 +112,8 @@ class LiveTvRecordingsScreenTest {
 
     private fun checkPage() {
         show()
-        assertTrue(exists(RecordingsAreaKeys.SUMMARY))
+        // From 700 dp the area stands beside the list and the short line is gone (W5 of the design review of 7b).
+        assertEquals(!wide(), exists(RecordingsAreaKeys.SUMMARY))
         assertTrue(exists(LiveTvListKeys.record(3)))
         assertTrue(barShows(R.string.liveTv_recordings_title))
         compose.assertEveryControlLabelledAndTappableInLazyList(LiveTvListKeys.ROWS)
@@ -312,5 +313,27 @@ class LiveTvRecordingsScreenTest {
         show(listPage(channels), recorded = null)
         assertTrue(exists(LiveTvListKeys.row(3)))
         assertFalse(exists(LiveTvListKeys.recording(3)))
+    }
+
+    private fun wide() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.configuration.screenWidthDp >= 700
+
+    /** W5 of the design review of 7b: from 700 dp the area stands beside the channel list, both from the top, no short line. */
+    @Test @Config(qualifiers = TABLET)
+    fun fromSevenHundredTheAreaStandsBesideTheList() {
+        show()
+        assertFalse(exists(RecordingsAreaKeys.SUMMARY))
+        val rows = compose.onNodeWithTag(LiveTvListKeys.ROWS).fetchSemanticsNode().boundsInRoot
+        val area = compose.onNodeWithTag(LiveTvKeys.AREA_COLUMN).fetchSemanticsNode().boundsInRoot
+        assertTrue("beside: $rows, $area", rows.right <= area.left && area.top < rows.bottom && rows.top < area.bottom)
+        assertTrue("the area is in sight", compose.onAllNodes(hasTestTag(RecordingsAreaKeys.AREA)).fetchSemanticsNodes().isNotEmpty())
+        compose.assertEveryControlLabelledAndTappableInLazyList(LiveTvKeys.AREA_COLUMN)
+    }
+
+    /** On a phone the area stays below the channels in the same list. */
+    @Test @Config(qualifiers = PHONE)
+    fun onAPhoneTheAreaStaysInTheList() {
+        show()
+        assertFalse(exists(LiveTvKeys.AREA_COLUMN))
+        assertTrue(exists(RecordingsAreaKeys.SUMMARY))
     }
 }

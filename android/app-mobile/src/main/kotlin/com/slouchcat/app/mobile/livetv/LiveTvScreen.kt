@@ -43,6 +43,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -163,6 +165,7 @@ object LiveTvKeys {
     const val PICTURE = "livetv-picture"
     const val OVERLAY = "livetv-overlay"
     const val PANEL = "livetv-panel"
+    const val AREA_COLUMN = "livetv-area-column"
     const val PAUSE_STATE = "livetv-pause-state"
     const val NAME = "livetv-name"
     const val BAR = "livetv-bar"
@@ -323,11 +326,31 @@ private fun ListPage(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, log
     LaunchedEffect(Unit) { events.onListShown(true) }
 }
 
-/** The channel list, with recordings the short line, the button «Aufnehmen» of each line and the area below. */
+/**
+ * The channel list, with recordings the short line, the button «Aufnehmen» of each line and the
+ * area below; from 700 dp the area beside the list in a column of its own and no short line (W5 of
+ * the design review of 7b, E-M12 variant a).
+ */
 @Composable
 private fun RecordingList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, recordings: LiveTvRecordings?, modifier: Modifier) {
     if (recordings == null) {
         LiveTvChannelList(ui, events, clock, logo, modifier)
+        return
+    }
+    if (isWideLayout()) {
+        Row(modifier.fillMaxWidth()) {
+            LiveTvChannelList(
+                ui,
+                events,
+                clock,
+                logo,
+                Modifier.weight(1f).fillMaxHeight(),
+                rowAction = { channel -> RecordButton(channel, canOpen = recordings.onAll != null, recordings.onRecord) },
+            )
+            LazyColumn(Modifier.weight(1f).fillMaxHeight().testTag(LiveTvKeys.AREA_COLUMN), contentPadding = PaddingValues(bottom = 24.dp)) {
+                recordingsArea(recordings.state, recordings.images, recordings.events, recordings.onAll, recordings.onSheet, recordings.onRetry)
+            }
+        }
         return
     }
     LiveTvChannelList(
