@@ -114,9 +114,6 @@ class LiveTvFeature(
     private val favorites: (TvGraph) -> LiveFavorites = { graph -> ApiLiveFavorites(graph.api, graph.http) { graph.session.server } },
     private val pauses: (TvGraph) -> LivePauseCalls = { graph -> ApiLivePauseCalls(graph.api, graph.http) { graph.session.server } },
 ) : TvFeature {
-    /** Whether the active profile of a graph may watch TV, as `getSession` said in this epoch. */
-    private val allowed = Collections.synchronizedMap(WeakHashMap<TvGraph, MutableState<Boolean>>())
-
     /** The answer of the graph shown last: the rail reads it as Compose state, so it follows the answer. */
     private val shown = mutableStateOf<MutableState<Boolean>?>(null)
 
@@ -431,6 +428,12 @@ class LiveTvFeature(
 
     companion object {
         const val LIVE_TV = "livetv"
+
+        /** Whether the active profile of a graph may watch TV, as `getSession` said in this epoch. */
+        private val allowed = Collections.synchronizedMap(WeakHashMap<TvGraph, MutableState<Boolean>>())
+
+        /** For the inbox (concept 32, 15): whether the profile of [graph] may watch TV; `false` until the server said so. */
+        internal fun watches(graph: TvGraph): Boolean = allowed[graph]?.value == true
 
         /** After the libraries, before «Aufnahmen» and the radio (`AudioFeature.RADIO_ORDER` = 1000). */
         const val ORDER = 998

@@ -20,8 +20,10 @@ import androidx.navigation.compose.composable
 import androidx.tv.material3.Text
 import com.slouchcat.app.tv.TvGraph
 import com.slouchcat.app.tv.browse.ItemRoute
-import com.slouchcat.app.tv.browse.LiveTvRoute
+import com.slouchcat.app.tv.browse.RecordingRoute
+import com.slouchcat.app.tv.browse.RecordingsRoute
 import com.slouchcat.app.tv.browse.pluralCount
+import com.slouchcat.app.tv.livetv.LiveTvFeature
 import com.slouchcat.app.tv.shell.RailBadge
 import com.slouchcat.app.tv.shell.SettingsEntry
 import com.slouchcat.app.tv.shell.TvFeature
@@ -82,7 +84,8 @@ class NotificationsFeature(
         val graph = app.graph
         val navigator = app.navigator
         composable<NotificationsRoute> {
-            val vm = viewModel { NotificationsViewModel(graph.session, repository(graph), graph.media.unreadCount) }
+            // The recording of an entry about one is read once: «Titel · Sender», why, what is missing (web, the phone).
+            val vm = viewModel { NotificationsViewModel(graph.session, repository(graph), graph.media.unreadCount, recordings = graph.media.recordings) }
             val state by vm.state.collectAsStateWithLifecycle()
             // Back from a title: entries may have come or been read elsewhere. Not on the first
             // showing, which the model's own start reads already (code review L-7).
@@ -102,12 +105,15 @@ class NotificationsFeature(
                             is NotificationTarget.Item -> if (navigator.canOpen(ItemRoute::class)) navigator.navigate(ItemRoute(target.id))
                             // Above this page (code review m-7): Back returns to the entry, as from a title.
                             NotificationTarget.Wishes -> navigator.navigate(WishesRoute(tab = WishesFeature.MINE))
-                            // «Fernsehen», where the recordings are (concept 32, 15); above this page as a title.
-                            is NotificationTarget.Recording -> if (navigator.canOpen(LiveTvRoute::class)) navigator.navigate(LiveTvRoute)
+                            // Its details above this page, as a title (concept 32, 15); gone or no longer
+                            // seen, the page says «nicht mehr da». Without the TV right nowhere.
+                            is NotificationTarget.Recording -> if (LiveTvFeature.watches(graph) && navigator.canOpen(RecordingRoute::class)) navigator.navigate(RecordingRoute(target.id))
                             NotificationTarget.None -> Unit
                         }
                     },
                     home = navigator.openerOf(graph.registry.home.key),
+                    // An entry about a recording that names none: the page «Aufnahmen» (the address `tv/recordings`).
+                    recordings = { if (LiveTvFeature.watches(graph) && navigator.canOpen(RecordingsRoute::class)) navigator.navigate(RecordingsRoute) },
                 )
             }
             val server = graph.session.server ?: return@composable
