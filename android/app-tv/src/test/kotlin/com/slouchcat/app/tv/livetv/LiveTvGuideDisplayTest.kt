@@ -55,7 +55,7 @@ class LiveTvGuideDisplayTest {
     private val zurich = ZoneId.of("Europe/Zurich")
     private val now = Instant.parse("2026-12-11T19:47:00Z")
 
-    private val channels = (1..3).map { LiveChannel(id = it.toLong(), name = "Kanal $it", number = it, scarce = false, favorite = false, groupIds = emptyList()) }
+    private var channels = (1..3).map { LiveChannel(id = it.toLong(), name = "Kanal $it", number = it, scarce = false, favorite = false, groupIds = emptyList()) }
     private var programmes: Map<Long, List<LiveProgramme>> = emptyMap()
     private var dataUntil: Instant? = null
 
@@ -137,12 +137,12 @@ class LiveTvGuideDisplayTest {
         val film = "2026-12-11T18:00:00Z"
         programmes = mapOf(
             1L to listOf(
-                p("Ein langer Film", film, "2026-12-11T20:25:00Z", mark = true),
-                p("Wetter", "2026-12-11T20:25:00Z", "2026-12-11T20:35:00Z"),
-                p("Krimi", "2026-12-11T20:35:00Z", "2026-12-11T21:55:00Z"),
+                p("Ein langer Film", film, "2026-12-11T20:05:00Z", mark = true),
+                p("Wetter", "2026-12-11T20:05:00Z", "2026-12-11T20:15:00Z"),
+                p("Krimi", "2026-12-11T20:15:00Z", "2026-12-11T22:00:00Z"),
             ),
         )
-        dataUntil = Instant.parse("2026-12-11T20:35:00Z")
+        dataUntil = Instant.parse("2026-12-11T20:15:00Z")
         open()
         val title = LiveTvGuideKeys.title(1, Instant.parse(film).coerceAtLeast(vm.ui.value.axis.from))
         val column = with(compose.density) { com.slouchcat.app.tv.ui.TvDimens.Card.Wide.toPx() }
@@ -150,11 +150,11 @@ class LiveTvGuideDisplayTest {
         assertTrue(bounds(title).left > bounds(LiveTvGuideKeys.GRID).left + column)
         remote.right(2)
         remote.assertFocused("Krimi")
-        // Five minutes of the film are left in view: no letters of it, but its mark.
+        // The grid stands on the half hour (T-3 of the design review): five minutes of the film are left in view: no letters of it, but its mark.
         assertTrue(nodes(title).isEmpty())
         assertTrue(nodes(LiveTvGuideKeys.marks(1, vm.ui.value.axis.from)).isNotEmpty())
         // The programme that is short as a whole keeps its title.
-        assertTrue(nodes(LiveTvGuideKeys.title(1, Instant.parse("2026-12-11T20:25:00Z"))).isNotEmpty())
+        assertTrue(nodes(LiveTvGuideKeys.title(1, Instant.parse("2026-12-11T20:05:00Z"))).isNotEmpty())
     }
 
     /** Eight minutes with a mark leave room for the mark, not for a letter: no lone «…» beside it. */
@@ -196,6 +196,70 @@ class LiveTvGuideDisplayTest {
         val said = nodes(LiveTvGuideKeys.FAILED).single()
         assertTrue(said.config.getOrNull(SemanticsProperties.LiveRegion) == null)
         assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.errors_code_unknown)), useUnmergedTree = true).fetchSemanticsNodes().single().config.getOrNull(SemanticsProperties.LiveRegion) != null)
+    }
+
+    /** T-4 of the design review: the line of the title holds its letters with what hangs below them («g», «ü» stay whole). */
+    @Test
+    fun theTitleHasRoomForItsDescenders() {
+        programmes = mapOf(1L to listOf(p("Jörg gegen Peggy", "2026-12-11T19:30:00Z", "2026-12-11T21:00:00Z")))
+        open()
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        val node = nodes(LiveTvGuideKeys.TITLE).single()
+        node.config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(layouts)
+        val line = layouts.single().getLineBottom(0)
+        val room = with(compose.density) { com.slouchcat.app.tv.ui.TvDimens.borderThick.toPx() }
+        assertTrue("${node.boundsInRoot.height} for a line of $line", node.boundsInRoot.height >= line + room)
+    }
+
+    /** T-5 of the design review: at the last channel a whole row stands on top, and no row is cut anywhere in view. */
+    @Test
+    fun atTheEndOfTheListAWholeRowStandsOnTop() {
+        channels = (1..40).map { LiveChannel(id = it.toLong(), name = "Kanal $it", number = it, scarce = false, favorite = false, groupIds = emptyList()) }
+        programmes = mapOf(1L to listOf(p("Krimi", "2026-12-11T19:30:00Z", "2026-12-11T21:00:00Z")))
+        open()
+        val top = bounds(LiveTvGuideKeys.row(1)).top
+        val whole = bounds(LiveTvGuideKeys.row(1)).height
+        fun assertWholeOnTop() {
+            val rows = channels.flatMap { nodes(LiveTvGuideKeys.row(it.id)) }.map { it.boundsInRoot }.filter { it.height > 0 }
+            assertEquals(top, rows.minOf { it.top })
+            assertEquals(whole, rows.minBy { it.top }.height)
+        }
+        assertWholeOnTop()
+        vm.jump(40)
+        idle()
+        assertWholeOnTop()
+        remote.assertFocused("Kanal 40")
+        val last = bounds(LiveTvGuideKeys.row(40))
+        assertEquals(whole, last.height)
+        vm.move(-15)
+        idle()
+        assertWholeOnTop()
+    }
+
+    /** T-6 of the design review: the words of the marks stand in the head, also of a cell too narrow for them. */
+    @Test
+    fun theHeadNamesTheMarksOfTheCell() {
+        programmes = mapOf(1L to listOf(p("Wetter", "2026-12-11T19:40:00Z", "2026-12-11T19:55:00Z", mark = true)))
+        open()
+        val times = s(R.string.liveTv_times, time("2026-12-11T19:40:00Z"), time("2026-12-11T19:55:00Z"))
+        val line = "$times · ${s(R.string.liveTv_recordings_mark_planned)}"
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(line, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    /** T-7 of the design review: the line below the grid says what OK does, short and held, with and without recordings. */
+    @Test
+    fun theLegendSaysWhatOkDoes() {
+        programmes = mapOf(1L to listOf(p("Krimi", "2026-12-11T19:30:00Z", "2026-12-11T21:00:00Z")))
+        open()
+        assertTrue(nodes(LiveTvGuideKeys.LEGEND).single().config[SemanticsProperties.ContentDescription].single().endsWith(s(R.string.tv_liveTv_guideHintRecord)))
+    }
+
+    @Test
+    fun withoutRecordingsTheLineBelowTheGridSaysWhatOkDoes() {
+        withRecordings = false
+        programmes = mapOf(1L to listOf(p("Krimi", "2026-12-11T19:30:00Z", "2026-12-11T21:00:00Z")))
+        open()
+        assertEquals(s(R.string.tv_liveTv_guideHint), text(LiveTvGuideKeys.LEGEND))
     }
 
     @Test

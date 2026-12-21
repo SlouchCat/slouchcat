@@ -6,6 +6,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -50,7 +51,10 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.slouchcat.app.tv.shell.LocalContentStart
 import com.slouchcat.app.tv.shell.besideClock
@@ -61,6 +65,7 @@ import com.slouchcat.app.tv.ui.TvIcon
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.browse.recordings.GuideMark
+import com.slouchcat.core.browse.recordings.marksOf
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveGuideCell
@@ -287,7 +292,7 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
         // The head leaves the clock's room free over the page (W-1); over the picture there is no clock.
         Row(Modifier.fillMaxWidth().besideClock(), horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
             Box(Modifier.weight(1f)) {
-                Description(ui)
+                Description(ui, marks = recordings != null)
                 Announcement(ui)
             }
             val all = recordings?.onAll
@@ -326,7 +331,7 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
         }
         // Always there, also without recordings: «Nochmals» comes and goes without moving the grid.
         Box(Modifier.fillMaxWidth().height(TvDimens.Button.SmallHeight), contentAlignment = Alignment.CenterStart) {
-            if (ui.failed) GuideFailure(retry, events::onRetry, toGrid) else if (recordings != null) Legend()
+            if (ui.failed) GuideFailure(retry, events::onRetry, toGrid) else if (recordings != null) Legend() else OkHint(R.string.tv_liveTv_guideHint, Modifier.testTag(LiveTvGuideKeys.LEGEND))
         }
     }
     LaunchedEffect(choices.focusTick) {
@@ -441,11 +446,12 @@ private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvG
 }
 
 /**
- * On top: the title of the marked programme, below it channel, times and subtitle, then two lines
+ * On top: the title of the marked programme, below it channel, times, with [marks] the words of its
+ * marks (a narrow cell shows only their shapes; T-6 of the design review) and subtitle, then two lines
  * of its description. Every line is always there, so nothing below moves from programme to programme.
  */
 @Composable
-private fun Description(ui: LiveTvGuideUi) {
+private fun Description(ui: LiveTvGuideUi, marks: Boolean) {
     val c = SlouchcatTheme.colors
     val locale = LocalConfiguration.current.locales[0]
     val separator = stringResource(R.string.format_separator)
@@ -459,9 +465,10 @@ private fun Description(ui: LiveTvGuideUi) {
             ui.lostHere -> moment(ui.time, ui, locale)
             else -> cellTitle(cell)
         }
-        Text(title, style = TvType.h2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.lines(TvType.h2, 1).testTag(LiveTvGuideKeys.TITLE).semantics { heading() })
+        Text(title, style = TvType.h2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.lines(TvType.h2, 1, below = TvDimens.borderFocus).testTag(LiveTvGuideKeys.TITLE).semantics { heading() })
         val channel = row?.let { stringResource(R.string.liveTv_number, it.channel.number) + separator + it.channel.name }
-        val line = listOfNotNull(channel, cell?.let { times(it, ui, locale) }, programme?.subtitle?.takeIf { it.isNotBlank() }).joinToString(separator)
+        val words = if (marks) marksOf(programme).map { markWord(it) } else emptyList()
+        val line = (listOfNotNull(channel, cell?.let { times(it, ui, locale) }) + words + listOfNotNull(programme?.subtitle?.takeIf { it.isNotBlank() })).joinToString(separator)
         Text(line, style = TvType.body, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.lines(TvType.body, 1))
         Text(programme?.description.orEmpty(), style = TvType.body, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.lines(TvType.body, 2))
     }
@@ -470,11 +477,12 @@ private fun Description(ui: LiveTvGuideUi) {
 /**
  * As high as [count] lines of [style], whatever the text: a line of another script may be a little
  * higher. A line is as high in proportion to its letters at a large font as at the normal one, also
- * where the device enlarges great letters less than small ones.
+ * where the device enlarges great letters less than small ones. [below]: more room for what hangs
+ * below the letters where the lines are set tight (T-4 of the design review).
  */
 @Composable
-private fun Modifier.lines(style: TextStyle, count: Int): Modifier =
-    height(with(LocalDensity.current) { (ceil(style.fontSize.toPx() * (style.lineHeight.value / style.fontSize.value)) * count).toDp() })
+private fun Modifier.lines(style: TextStyle, count: Int, below: Dp = 0.dp): Modifier =
+    height(below + with(LocalDensity.current) { (ceil(style.fontSize.toPx() * (style.lineHeight.value / style.fontSize.value)) * count).toDp() })
 
 /**
  * A part in view did not load. «Nochmals» asks for that part only; it goes away with it, so the
@@ -513,29 +521,42 @@ private fun GuideFailure(retry: FocusRequester, onRetry: () -> Unit, toGrid: () 
     }
 }
 
-/** The legend under the grid: the three marks with their words (TalkBack says them), and what OK does. */
+/** What OK does in the grid, short and held: the way to the days and groups from far down (T-7 of the design review). */
+@Composable
+private fun OkHint(text: Int, modifier: Modifier = Modifier) =
+    Text(stringResource(text), style = TvType.small, color = SlouchcatTheme.colors.tx3, modifier = modifier, maxLines = 1, overflow = TextOverflow.Ellipsis)
+
+/**
+ * The legend under the grid: the three marks with their words (TalkBack says them), and what OK does.
+ * Where a large font leaves no room for all of it, the heading goes: the marks and the hint speak for themselves.
+ */
 @Composable
 private fun Legend() {
     val c = SlouchcatTheme.colors
     val legend = stringResource(R.string.liveTv_recordings_guide_legend)
-    val running = stringResource(R.string.liveTv_recordings_mark_running)
-    val planned = stringResource(R.string.liveTv_recordings_mark_planned)
-    val series = stringResource(R.string.liveTv_recordings_mark_series)
-    val hint = stringResource(R.string.liveTv_recordings_guide_hint)
+    val marks = listOf(GuideMark.Running, GuideMark.Planned, GuideMark.Series).map { it to markWord(it) }
+    val hint = stringResource(R.string.tv_liveTv_guideHintRecord)
     val separator = stringResource(R.string.format_separator)
-    Row(
-        Modifier.fillMaxWidth().testTag(LiveTvGuideKeys.LEGEND).clearAndSetSemantics { contentDescription = listOf(legend, running, planned, series, hint).joinToString(separator) },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TvDimens.l),
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val needed = remember(legend, marks, hint, density) {
+        val texts = (marks.map { it.second } + legend + hint).sumOf { measurer.measure(it, TvType.small, maxLines = 1).size.width }
+        with(density) { texts.toDp() } + (MARK_SIZE + TvDimens.xs) * marks.size + TvDimens.l * (marks.size + 1)
+    }
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().testTag(LiveTvGuideKeys.LEGEND).clearAndSetSemantics { contentDescription = (listOf(legend) + marks.map { it.second } + hint).joinToString(separator) },
     ) {
-        Text(legend, style = TvType.small, color = c.tx2)
-        listOf(GuideMark.Running to running, GuideMark.Planned to planned, GuideMark.Series to series).forEach { (mark, word) ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
-                MarkShape(mark, if (mark == GuideMark.Running) c.accent else if (mark == GuideMark.Series) c.tx else c.warn)
-                Text(word, style = TvType.small, color = c.tx)
+        val heading = needed <= maxWidth
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
+            if (heading) Text(legend, style = TvType.small, color = c.tx2, maxLines = 1)
+            for ((mark, word) in marks) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
+                    MarkShape(mark, if (mark == GuideMark.Running) c.accent else if (mark == GuideMark.Series) c.tx else c.warn)
+                    Text(word, style = TvType.small, color = c.tx, maxLines = 1)
+                }
             }
+            OkHint(R.string.tv_liveTv_guideHintRecord, Modifier.weight(1f))
         }
-        Text(hint, style = TvType.small, color = c.tx3, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

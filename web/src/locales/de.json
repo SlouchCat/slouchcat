@@ -10054,6 +10054,8 @@
     "liveTv": {
       "menuHint": "Menütaste oder OK gedrückt halten: weitere Aktionen",
       "guideDays": "Tag und Gruppe wählen",
+      "guideHint": "OK: schauen · OK halten: Tag und Gruppe",
+      "guideHintRecord": "OK: schauen oder aufnehmen · OK halten: Tag und Gruppe",
       "menu": "Menü: {{name}}",
       "recentEmptyBody": "Aufnahmen programmierst du im Programmführer oder im Menü einer Senderzeile.",
       "recordingsOff": "Für dieses Profil sind keine Fernsehaufnahmen eingerichtet.",

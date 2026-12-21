@@ -224,10 +224,27 @@ class LiveTvGuideViewModel(
         want(settle)
     }
 
-    /** The grid stands where [next] says, inside the axis, and says so at once: nobody else moves it. */
+    /**
+     * The left edge on a half hour of the axis, so a time always stands above it (T-3 of the design
+     * review; the phone's grid is scrolled by hand and stands anywhere). It goes back to the half hour before; where that
+     * would cut the end of the marked programme, which was in view, forward to the next, if the programme begins after it.
+     */
+    private fun halfHour(next: LiveGuideView, left: Instant, rows: List<LiveGuideRow>): Instant {
+        val slot = LiveGuideTimes.SLOT
+        val before = next.axis.from.plus(slot.multipliedBy(Duration.between(next.axis.from, left).toMinutes() / slot.toMinutes()))
+        val cell = next.chosen(rows)
+        if (before == left || cell == null) return before
+        val after = before.plus(slot)
+        return if (cell.end > before.plus(VISIBLE) && cell.end <= left.plus(VISIBLE) && cell.start >= after) after else before
+    }
+
+    /** The grid stands where [next] says, inside the axis on a half hour, and says so at once: nobody else moves it. */
     private fun show(next: LiveGuideView, to: GuideState = state.value.state) {
-        val left = next.axis.clamp(next.left, VISIBLE)
-        view = next.seen(left, left.plus(VISIBLE), next.place.serial)
+        val asked = next.axis.clamp(next.left, VISIBLE)
+        val left = halfHour(next, asked, (to as? GuideState.Ready)?.rows.orEmpty())
+        // It stands where it was told to: the day chosen stays the marked one.
+        val placed = if (next.place.left == asked) next.copy(place = next.place.copy(left = left)) else next
+        view = placed.seen(left, left.plus(VISIBLE), next.place.serial)
         val load = loader.load.value
         state.value = LiveTvGuideUi(
             to,

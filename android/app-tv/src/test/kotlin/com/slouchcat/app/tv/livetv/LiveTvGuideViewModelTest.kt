@@ -123,6 +123,51 @@ class LiveTvGuideViewModelTest {
         assertTrue(ui.rows[2].noData)
     }
 
+    /**
+     * T-3 of the design review: programmes begin at any minute, but a time label always stands at the
+     * left edge, so the grid stands on a half hour of the axis; the marked programme is in view, whole where
+     * the two hours hold it, else from where it begins.
+     */
+    @Test
+    fun afterEveryStepTheLeftEdgeIsAHalfHourAndTheProgrammeIsInView() = runTest(dispatcher) {
+        val lengths = listOf(7L, 23, 48, 95, 10, 61, 118, 5, 33, 90, 14)
+        var at = Instant.parse("2026-12-11T19:12:00Z")
+        val all = (0 until 120).map { n ->
+            val end = at.plus(Duration.ofMinutes(lengths[n % lengths.size]))
+            p("Sendung $n", at.toString(), end.toString()).also { at = end }
+        }
+        programmes = mapOf(3L to all)
+        dataUntil = at
+        val vm = vm()
+        vm.open(channels, channelId = 3)
+        runCurrent()
+        fun check(step: String) {
+            val ui = vm.ui.value
+            val cell = checkNotNull(ui.focused) { step }
+            val minutes = Duration.between(ui.axis.from, ui.left).toMinutes()
+            assertEquals("$step: ${local(ui.left)}", 0L, minutes % 30)
+            assertTrue("$step: begins at ${local(cell.start)}, view from ${local(ui.left)}", maxOf(cell.start, ui.axis.from) in ui.left..ui.right.minus(Duration.ofMinutes(15)) || cell.holds(ui.left))
+            val rest = Duration.between(ui.right, cell.end).toMinutes()
+            assertTrue("$step: $rest minutes of ${Duration.between(cell.start, cell.end).toMinutes()} cut", rest <= 0 || Duration.between(cell.start, cell.end).toMinutes() > 90)
+        }
+        check("open")
+        repeat(100) {
+            vm.step(1)
+            runCurrent()
+            check("right $it")
+        }
+        repeat(100) {
+            vm.step(-1)
+            runCurrent()
+            check("left $it")
+        }
+        // The day chosen stays marked where the edge is rounded.
+        vm.day(LocalDate.of(2026, 12, 13))
+        runCurrent()
+        assertEquals(LocalDate.of(2026, 12, 13), vm.ui.value.day)
+        check("day")
+    }
+
     @Test
     fun upAndDownKeepTheTimeLeftAndRightMoveByProgramme() = runTest(dispatcher) {
         programmes = mapOf(

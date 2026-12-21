@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -27,9 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -58,6 +61,7 @@ import com.slouchcat.core.player.channelIdAt
 import com.slouchcat.core.strings.R
 import java.time.Instant
 import java.util.Locale
+import kotlin.math.floor
 
 @Composable
 internal fun markWord(mark: GuideMark): String = stringResource(
@@ -83,13 +87,17 @@ internal fun GuideCells(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, focused:
     val words = GuideMark.entries.associateWith { markWord(it) }
     val wordWidths = remember(words, density) { words.mapValues { (_, word) -> with(density) { measurer.measure(word, TvType.badge).size.width.toDp() } } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        // What is left below the last whole row: it fades out while more follows, and at the end of
+        // the list it stays free, so a whole row always stands on top (T-5 of the design review).
+        val room = maxHeight - TvDimens.Badge.Height - TvDimens.xs
+        val rest = (room - (ROW_HEIGHT + TvDimens.xs) * floor((room + TvDimens.xs) / (ROW_HEIGHT + TvDimens.xs)) + TvDimens.xs).coerceAtLeast(0.dp)
         val perMinute = (maxWidth - CHANNEL_WIDTH) / (LiveTvGuideViewModel.VISIBLE_SLOTS * LiveGuideTimes.SLOT.toMinutes().toFloat())
         // Behind the rows; the cells draw their piece of it below what they say.
         NowLine(ui, perMinute)
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
+        Column(Modifier.fillMaxSize().fadeBelow(rest, list, SlouchcatTheme.colors.bg), verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
             TimeHeader(ui, perMinute, locale)
             val rows = ui.rows
-            LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(TvDimens.xs), userScrollEnabled = false) {
+            LazyColumn(state = list, contentPadding = PaddingValues(bottom = rest), verticalArrangement = Arrangement.spacedBy(TvDimens.xs), userScrollEnabled = false) {
                 // The keys of all rows, the rows themselves only when they are drawn.
                 items(rows.size, key = rows::channelIdAt) { index ->
                     GuideRow(rows[index], ui, focused, index == ui.row, logo, perMinute, locale, words.takeIf { marks }, wordWidths)
@@ -109,6 +117,15 @@ internal fun GuideCells(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, focused:
             ui.row < first -> list.scrollToItem(ui.row)
             ui.row > last -> list.scrollToItem((ui.row - (last - first)).coerceAtLeast(0))
         }
+    }
+}
+
+/** The lowest [height] goes over into [ground] while [list] has more below: a row that does not fit is not cut hard. */
+private fun Modifier.fadeBelow(height: Dp, list: LazyListState, ground: Color): Modifier = drawWithContent {
+    drawContent()
+    if (height > 0.dp && list.canScrollForward) {
+        val top = size.height - height.toPx()
+        drawRect(Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground), top, size.height), Offset(0f, top), Size(size.width, height.toPx()))
     }
 }
 
@@ -374,7 +391,7 @@ internal fun guideMarkWordsFit(inner: Dp, wordWidths: List<Dp>): Boolean {
 }
 
 /** The size of the shape of a mark. */
-private val MARK_SIZE = TvDimens.xs * 2
+internal val MARK_SIZE = TvDimens.xs * 2
 
 /** The shape of a mark: a filled dot (running), a ring (planned, also waiting), a rhombus (series). */
 @Composable
