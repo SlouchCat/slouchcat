@@ -36,6 +36,7 @@ export {
 } from './CommandPalette';
 export {
   BarChart,
+  ChartSwatch,
   StackedBarChart,
   type BarDatum,
   type StackSeries,

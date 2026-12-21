@@ -222,7 +222,9 @@ function StatsContent() {
                   aria-busy={stats.isFetching}
                   data-switching={stats.isPlaceholderData || undefined}
                 >
-                  <RecordingsStats recordings={data.recordings} days={days} />
+                  {/* The period of the figures shown: while another loads, the bars on screen
+                      keep the unit of their own days (hint 11). */}
+                  <RecordingsStats recordings={data.recordings} days={data.days} />
                 </div>
               ),
             },

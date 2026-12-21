@@ -191,6 +191,7 @@
 }
 
 .swatch {
+  flex: none;
   width: var(--sc-space-3);
   height: var(--sc-space-3);
   border-radius: var(--sc-radius-sm);

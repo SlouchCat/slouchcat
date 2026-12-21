@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
+import { BreakAnywhere } from '@/features/admin/CellText';
 import { liveRecordingSettingsQuery } from '@/features/admin/livetv/queries';
 import { formatRecordingBytes } from '@/features/livetv/recordingText';
 import { intlLocale } from '@/i18n';
@@ -10,6 +11,7 @@ import { formatDuration, formatLongDay } from '@/lib/format';
 import { ButtonLink, Notice, ProgressBar } from '@/ui';
 import {
   BandPanel,
+  ChartSwatch,
   DataTable,
   DisclosureGroup,
   StackedBarChart,
@@ -109,7 +111,13 @@ export function RecordingsStats({ recordings, days }: RecordingsStatsProps) {
       label,
       tick: bucketTick(locale, unit, bucket),
       values: OUTCOMES.map((outcome) => bucket[outcome]),
-      tooltip: t('admin.stats.recordings.tooltip', { label, ...bucket }),
+      // The numbers in the language, as the table writes them (hint 13).
+      tooltip: t('admin.stats.recordings.tooltip', {
+        label,
+        completed: number.format(bucket.completed),
+        incomplete: number.format(bucket.incomplete),
+        failed: number.format(bucket.failed),
+      }),
     };
   });
   const bucketColumns: DataColumn<(typeof bars)[number]>[] = [
@@ -133,7 +141,7 @@ export function RecordingsStats({ recordings, days }: RecordingsStatsProps) {
       key: 'account',
       header: t('admin.stats.recordings.columns.account'),
       rowHeader: true,
-      cell: (account) => <span className={styles.wrapAnywhere}>{account.email}</span>,
+      cell: (account) => <BreakAnywhere>{account.email}</BreakAnywhere>,
     },
     {
       key: 'used',
@@ -167,7 +175,7 @@ export function RecordingsStats({ recordings, days }: RecordingsStatsProps) {
       key: 'channel',
       header: t('admin.stats.recordings.columns.channel'),
       rowHeader: true,
-      cell: (channel) => <span className={styles.wrapAnywhere}>{channel.name}</span>,
+      cell: (channel) => <BreakAnywhere>{channel.name}</BreakAnywhere>,
     },
     {
       key: 'recordings',
@@ -252,6 +260,8 @@ export function RecordingsStats({ recordings, days }: RecordingsStatsProps) {
               series={series}
               bars={bars}
               formatValue={(value) => number.format(value)}
+              // The same numbers stand in the table below: screen readers get them once (hint 14).
+              table={false}
             />
             <DisclosureGroup
               title={t('admin.stats.recordings.tableFold')}
@@ -272,7 +282,7 @@ export function RecordingsStats({ recordings, days }: RecordingsStatsProps) {
             {OUTCOMES.map((outcome, index) => (
               <div key={outcome} className={styles.outcome}>
                 <dt>
-                  <span className={styles.swatch} data-tone={TONES[outcome]} aria-hidden="true" />
+                  <ChartSwatch tone={TONES[outcome]} />
                   {outcomeLabel(outcome)}
                 </dt>
                 <dd className={styles.numbers}>
@@ -351,8 +361,9 @@ export function RecordingsStats({ recordings, days }: RecordingsStatsProps) {
             <DataTable
               caption={t('admin.stats.recordings.channels')}
               columns={channelColumns}
-              rows={period.channels}
-              rowKey={(channel) => channel.name}
+              // Two channels may share a name: the place keeps them apart (hint 10).
+              rows={period.channels.map((channel, index) => ({ ...channel, place: index }))}
+              rowKey={(channel) => `${channel.place}-${channel.name}`}
             />
           )}
         </BandPanel>

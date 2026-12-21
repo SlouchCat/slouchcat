@@ -163,14 +163,6 @@
   justify-content: space-between;
 }
 
-/* The tab «Aufnahmen» (concept 32, 16). An e-mail address or a name breaks anywhere, but not
-   into a column of a few letters: below this width the table scrolls instead. */
-.wrapAnywhere {
-  display: block;
-  min-width: 10rem;
-  overflow-wrap: anywhere;
-}
-
 .shareCell {
   display: flex;
   align-items: center;
@@ -182,8 +174,8 @@
   flex: 1;
 }
 
-/* «Aufnahmeergebnisse»: one line per outcome, the number at the end; the swatches carry the
-   stripes of StackedBarChart, so the outcomes differ not by colour alone. */
+/* «Aufnahmeergebnisse»: one line per outcome, the number at the end; the swatches (ChartSwatch)
+   carry the stripes of StackedBarChart, so the outcomes differ not by colour alone. */
 .outcomes {
   display: flex;
   flex-direction: column;
@@ -208,31 +200,4 @@
 .outcome dd {
   margin: 0;
   color: var(--sc-color-text-primary);
-}
-
-.swatch {
-  flex: none;
-  width: var(--sc-space-3);
-  height: var(--sc-space-3);
-  border-radius: var(--sc-radius-sm);
-}
-
-.swatch[data-tone='success'] {
-  background-color: var(--sc-color-state-success);
-}
-
-.swatch[data-tone='warning'] {
-  background-color: var(--sc-color-state-warning);
-  background-image: repeating-linear-gradient(
-    45deg,
-    transparent 0 3px,
-    var(--sc-color-bg-base) 3px 4px
-  );
-}
-
-.swatch[data-tone='danger'] {
-  background-color: var(--sc-color-state-danger);
-  background-image:
-    repeating-linear-gradient(45deg, transparent 0 3px, var(--sc-color-bg-base) 3px 4px),
-    repeating-linear-gradient(-45deg, transparent 0 3px, var(--sc-color-bg-base) 3px 4px);
 }

@@ -122,6 +122,12 @@ const rowsOf = (table: HTMLElement) =>
     .getAllByRole('row')
     .map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent));
 
+/** rowsOf for a table in a folded panel (in the document, not shown). */
+const foldedRowsOf = (table: HTMLElement) =>
+  within(table)
+    .getAllByRole('row', { hidden: true })
+    .map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent));
+
 /** The label and value of each tile of a status strip. */
 const tilesOf = (strip: HTMLElement) =>
   within(strip)
@@ -158,7 +164,14 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
     const figure = within(history).getByRole('figure', {
       name: 'Aufnahmen je Tag, gestapelt nach Ausgang',
     });
-    const chartRows = rowsOf(within(figure).getByRole('table'));
+    // The numbers stand once, in the folded table of the page (hint 14 of the final review).
+    expect(figure).toBeVisible();
+    const chartRows = foldedRowsOf(
+      within(history).getByRole('table', {
+        name: 'Aufnahmen je Tag, gestapelt nach Ausgang',
+        hidden: true,
+      }),
+    );
     expect(chartRows).toHaveLength(31);
     expect(chartRows[0]).toEqual(['Tag', 'Abgeschlossen', 'Unvollständig', 'Fehlgeschlagen']);
     expect(chartRows.slice(-3)).toEqual([
@@ -238,7 +251,13 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
     const weeks = await screen.findByRole('figure', {
       name: 'Aufnahmen je Woche, gestapelt nach Ausgang',
     });
-    const weekRows = rowsOf(within(weeks).getByRole('table'));
+    expect(weeks).toBeVisible();
+    const weekRows = foldedRowsOf(
+      screen.getByRole('table', {
+        name: 'Aufnahmen je Woche, gestapelt nach Ausgang',
+        hidden: true,
+      }),
+    );
     // 90 days from 23 September: twelve weeks of seven and one of six days.
     expect(weekRows).toHaveLength(14);
     expect(weekRows[1]?.[0]).toBe('Woche ab 23. September 2026');
@@ -251,7 +270,13 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
     const months = await screen.findByRole('figure', {
       name: 'Aufnahmen je Monat, gestapelt nach Ausgang',
     });
-    const monthRows = rowsOf(within(months).getByRole('table'));
+    expect(months).toBeVisible();
+    const monthRows = foldedRowsOf(
+      screen.getByRole('table', {
+        name: 'Aufnahmen je Monat, gestapelt nach Ausgang',
+        hidden: true,
+      }),
+    );
     expect(monthRows[1]?.[0]).toBe('Dezember 2025');
     // Day 40 before the end falls in November.
     expect(monthRows.at(-2)).toEqual(['November 2026', '3', '0', '0']);
@@ -280,6 +305,83 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
     });
     renderApp('/admin/stats?tab=aufnahmen');
     expect(await screen.findByText('Zu den Aufnahmen liegen keine Zahlen vor.')).toBeVisible();
+  });
+
+  it('names the bars of the period shown while another period loads (hint 11)', async () => {
+    const user = userEvent.setup();
+    let answer: (() => void) | undefined;
+    mockStats({
+      ...routes,
+      'GET /admin/stats': () => {
+        const days = asked();
+        if (days === 30) return json(stats(30));
+        return new Promise<Response>((resolve) => {
+          answer = () => resolve(json(stats(days)));
+        });
+      },
+    });
+    renderApp('/admin/stats?tab=aufnahmen');
+    const history = await screen.findByRole('region', { name: 'Aufnahmen im Zeitverlauf' });
+    await user.click(screen.getByRole('radio', { name: '90 Tage' }));
+    await waitFor(() => expect(answer).toBeDefined());
+    // The 30 days stay on screen until the 90 come: their unit and period, not the new ones.
+    expect(history).toHaveTextContent('30 Tage, je Tag');
+    expect(
+      within(history).getByRole('figure', { name: 'Aufnahmen je Tag, gestapelt nach Ausgang' }),
+    ).toBeInTheDocument();
+    answer?.();
+    expect(
+      await screen.findByRole('figure', { name: 'Aufnahmen je Woche, gestapelt nach Ausgang' }),
+    ).toBeInTheDocument();
+  });
+
+  it('writes the numbers of a bar in the language and keeps equal channel names apart (hints 10, 13)', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const many = stats(30);
+      const period = many.recordings!.period;
+      period.days = period.days.map((day, index) =>
+        index === period.days.length - 1 ? { ...day, completed: 1234 } : day,
+      );
+      period.channels = [
+        { name: 'SRF 1', recordings: 3 },
+        { name: 'SRF 1', recordings: 2 },
+      ];
+      mockStats({ ...routes, 'GET /admin/stats': () => json(many) });
+      renderApp('/admin/stats?tab=aufnahmen');
+      const figure = await screen.findByRole('figure', {
+        name: 'Aufnahmen je Tag, gestapelt nach Ausgang',
+      });
+      const titles = [...figure.querySelectorAll('[title]')].map((bar) =>
+        bar.getAttribute('title'),
+      );
+      expect(titles.at(-1)).toMatch(/^21\. Dezember 2026: 1[’'.\u202f ]234 abgeschlossen, /);
+      expect(rowsOf(screen.getByRole('table', { name: 'Beliebteste Sender' })).slice(1)).toEqual([
+        ['SRF 1', '3'],
+        ['SRF 1', '2'],
+      ]);
+      expect(
+        errors.mock.calls.some((call) => call.some((part) => /same key/.test(String(part)))),
+      ).toBe(false);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('gives screen readers the numbers of the bars once, in the table of the page (hint 14)', async () => {
+    mockStats();
+    renderApp('/admin/stats?tab=aufnahmen');
+    const history = await screen.findByRole('region', { name: 'Aufnahmen im Zeitverlauf' });
+    const figure = within(history).getByRole('figure', {
+      name: 'Aufnahmen je Tag, gestapelt nach Ausgang',
+    });
+    expect(within(figure).queryByRole('table', { hidden: true })).toBeNull();
+    expect(
+      within(history).getAllByRole('table', {
+        name: 'Aufnahmen je Tag, gestapelt nach Ausgang',
+        hidden: true,
+      }),
+    ).toHaveLength(1);
   });
 
   it('moves between the tabs by the arrow keys and keeps the tab in the address', async () => {

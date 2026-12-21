@@ -165,13 +165,24 @@ interface StackedBarChartProps {
   label: string;
   /** A value in words for the table (a count by default). */
   formatValue?: (value: number) => string;
+  /**
+   * `false`: no table of its own, where the page shows the same numbers in a table of its own
+   * (screen readers would read them twice). Default `true`.
+   */
+  table?: boolean;
+}
+
+/** The mark of a series in a legend outside the chart, with the same colour and stripes. */
+export function ChartSwatch({ tone }: { tone: StackSeries['tone'] }) {
+  return <span className={styles.swatch} data-tone={tone} aria-hidden="true" />;
 }
 
 /**
  * Bars whose parts add up (concept 32, 16, N-14: the outcomes of the recordings per day): every
  * bar is the sum of its parts, stacked from the bottom in the order of `series`, with a legend
  * below the bars. As in BarChart the bars are decoration: a table with a column per series holds
- * the same numbers for screen readers, so the chart has no focus stops of its own.
+ * the same numbers for screen readers (or the page's own table, `table={false}`), so the chart
+ * has no focus stops of its own.
  */
 export function StackedBarChart({
   title,
@@ -179,6 +190,7 @@ export function StackedBarChart({
   bars,
   label,
   formatValue = String,
+  table = true,
 }: StackedBarChartProps) {
   const id = useId();
   const total = (bar: StackedBarDatum) => bar.values.reduce((sum, value) => sum + value, 0);
@@ -224,31 +236,33 @@ export function StackedBarChart({
           </li>
         ))}
       </ul>
-      <div className={styles.table}>
-        <table>
-          <caption>{title}</caption>
-          <thead>
-            <tr>
-              <th scope="col">{label}</th>
-              {series.map((part) => (
-                <th key={part.key} scope="col">
-                  {part.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {bars.map((bar) => (
-              <tr key={bar.key}>
-                <th scope="row">{bar.label}</th>
-                {series.map((part, index) => (
-                  <td key={part.key}>{formatValue(bar.values[index] ?? 0)}</td>
+      {table && (
+        <div className={styles.table}>
+          <table>
+            <caption>{title}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{label}</th>
+                {series.map((part) => (
+                  <th key={part.key} scope="col">
+                    {part.label}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {bars.map((bar) => (
+                <tr key={bar.key}>
+                  <th scope="row">{bar.label}</th>
+                  {series.map((part, index) => (
+                    <td key={part.key}>{formatValue(bar.values[index] ?? 0)}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </figure>
   );
 }
