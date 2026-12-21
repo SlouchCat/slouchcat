@@ -163,6 +163,8 @@ fun TvMenuItem(
     trailing: (@Composable (focused: Boolean) -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     danger: Boolean = false,
+    /** The lines of [subtitle] before it ends in «…»; a choice whose subtitle says what it does in full takes them all (E-M11). */
+    subtitleLines: Int = SUBTITLE_LINES,
 ) {
     val c = SlouchcatTheme.colors
     val rest = if (danger) c.danger else c.tx
@@ -207,7 +209,7 @@ fun TvMenuItem(
             }
             Column(Modifier.weight(1f)) {
                 Text(title, style = TvType.largeStrong, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (subtitle != null) Text(subtitle, style = TvType.small, color = if (focused) c.bg else c.tx3, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (subtitle != null) Text(subtitle, style = TvType.small, color = if (focused) c.bg else c.tx3, maxLines = subtitleLines, overflow = TextOverflow.Ellipsis)
                 below?.invoke(focused)
             }
             trailing?.invoke(focused)
@@ -407,3 +409,6 @@ fun TvBusy(label: String, modifier: Modifier = Modifier) {
 
 /** A badge breaks into at most this many lines. */
 private const val BADGE_LINES = 2
+
+/** The lines of the subtitle of a [TvMenuItem] by default. */
+private const val SUBTITLE_LINES = 2

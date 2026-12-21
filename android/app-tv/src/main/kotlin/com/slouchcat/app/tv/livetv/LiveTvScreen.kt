@@ -232,7 +232,9 @@ fun LiveTvScreen(
         val channel = ui.channel
         if (ready && channel != null && message == null) {
             surface()
-            Picture(ui, channel, clock, logo, listOpen || guideOpen || audioOpen, onList = { listOpen = true }, onAudio = { audioOpen = true }, onOk = { okPress.acted = true }, events = events, recordings = recordings)
+            // A menu of the recordings (the record key) lies over the picture like the list: once it
+            // closes, the picture takes the focus back (W-4 of the design review of 7c).
+            Picture(ui, channel, clock, logo, listOpen || guideOpen || audioOpen || recordings?.overlayOpen == true, onList = { listOpen = true }, onAudio = { audioOpen = true }, onOk = { okPress.acted = true }, events = events, recordings = recordings)
         }
         if (message != null && !guideOpen) Message(message, ui, events, listOpen = listOpen, onList = if (ready) ({ listOpen = true }) else null)
         // Below the top row of the overlay (its clock stands top right): it covers nothing.

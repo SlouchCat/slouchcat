@@ -7,6 +7,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -96,6 +98,7 @@ object LiveTvListKeys {
  * above the groups opens their menu ([onAudio]); with recordings «Aufnehmen» beside it acts for the
  * channel that plays ([recordings], concept 32 E-M20). The focus stays inside.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChannelListPanel(
     ui: LiveTvUi,
@@ -184,8 +187,16 @@ fun ChannelListPanel(
                 .padding(start = TvDimens.safeX, end = TvDimens.Menu.PadStart, top = TvDimens.safeY, bottom = TvDimens.safeY),
             verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.TitleGap),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
-                Text(title, style = TvType.h2, modifier = Modifier.weight(1f).semantics { heading() })
+            Text(title, style = TvType.h2, modifier = Modifier.semantics { heading() })
+            // The buttons of the head in a row of their own below the title, as in the mockup: the
+            // sentence of «Aufnehmen» names the channel and does not fit beside it (W-5 of the
+            // design review of 7c); two that do not fit side by side stand one below the other.
+            val playing = ui.channel
+            val record = playing?.let { recordings?.action?.invoke(it) }
+            if (ui.audio.size > 1 || recordings != null && playing != null && record != null) FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(TvDimens.s),
+                verticalArrangement = Arrangement.spacedBy(TvDimens.s),
+            ) {
                 if (ui.audio.size > 1) {
                     TvButton(
                         stringResource(R.string.liveTv_audioTrack),
@@ -196,8 +207,6 @@ fun ChannelListPanel(
                         modifier = Modifier.testTag(LiveTvListKeys.AUDIO),
                     )
                 }
-                val playing = ui.channel
-                val record = playing?.let { recordings?.action?.invoke(it) }
                 if (recordings != null && playing != null && record != null) {
                     // It names the channel that plays: the list shows others.
                     TvButton(

@@ -2,7 +2,11 @@ package com.slouchcat.app.tv.livetv
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
@@ -252,10 +256,16 @@ class LiveTvPictureRecordingsTest {
         remote.assertFocused("ZDF")
         remote.press(Key.ChannelUp)
         remote.assertFocused("Das Erste")
-        // Up from the first line: the groups, then «Aufnehmen»; Down leads back into the list, to the line that plays.
+        // Up from the first line: the groups, then «Aufnehmen» in its row below the title (W-5 of the
+        // design review of 7c); Down leads back the same way: the groups, then the first line, as
+        // from the groups (LiveTvListScreenTest), and once more the next one, the line that plays.
         remote.up(2)
         assertTrue(remote.focusedLabel(), focused(LiveTvListKeys.RECORD))
-        remote.down(2)
+        remote.down()
+        assertTrue(remote.focusedLabel(), focused(LiveTvListKeys.group(LiveTvGroup.All)))
+        remote.down()
+        assertTrue(remote.focusedLabel(), focused(LiveTvListKeys.row(3)))
+        remote.down()
         assertTrue(remote.focusedLabel(), focused(LiveTvListKeys.row(5)))
         // Info on a line opens the guide at it, Back the list again.
         remote.press(Key.Info)
@@ -274,6 +284,80 @@ class LiveTvPictureRecordingsTest {
         compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertExists()
         assertTrue(!exists(LiveTvKeys.RECORDING_MARK))
     }
+
+    /** W-4 of the design review of 7c: after the menu of the record key the picture has the focus again (Back and «Aufnehmen»). */
+    @Test
+    fun afterTheMenuOfTheRecordKeyThePictureHasTheFocus() {
+        openPicture(FakeRecordings())
+        assertTrue(remote.focusedLabel(), focused(LiveTvKeys.PICTURE))
+        remote.press(Key.MediaRecord)
+        idle(FRAME)
+        assertTrue(exists(RecordingMenuKeys.RECORD))
+        remote.back()
+        idle(FRAME)
+        assertTrue(!exists(RecordingMenuKeys.RECORD))
+        assertTrue(remote.focusedLabel(), focused(LiveTvKeys.PICTURE))
+        remote.press(Key.MediaRecord)
+        idle(FRAME)
+        remote.assertFocused(s(R.string.liveTv_recordings_dialog_submit))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(!exists(RecordingMenuKeys.RECORD))
+        assertTrue(remote.focusedLabel(), focused(LiveTvKeys.PICTURE))
+        // The keys of the picture work again: OK opens the list.
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(LiveTvListKeys.PANEL))
+    }
+
+    /** W-5: the buttons of the head stand in a row of their own below the title, wholly inside the list, its sentence whole. */
+    private fun theHeadButtonsStandBelowTheTitle() {
+        openPicture(FakeRecordings())
+        remote.ok()
+        idle(FRAME)
+        val inPanel = hasAnyAncestor(hasTestTag(LiveTvListKeys.PANEL))
+        val panel = compose.onNode(hasTestTag(LiveTvListKeys.PANEL)).fetchSemanticsNode().boundsInRoot
+        val title = compose.onAllNodes(isHeading() and inPanel).fetchSemanticsNodes().first().boundsInRoot
+        val record = compose.onNode(hasTestTag(LiveTvListKeys.RECORD)).fetchSemanticsNode().boundsInRoot
+        assertTrue("record $record below the title $title", record.top >= title.bottom)
+        assertTrue("record $record inside the list $panel", record.right <= panel.right && record.left >= panel.left)
+        val text = s(R.string.liveTv_recordings_row_record, "Das Erste")
+        val node = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(LiveTvListKeys.RECORD)), useUnmergedTree = true).fetchSemanticsNode()
+        val layout = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+        assertTrue("«$text» is cut", !layout.single().hasVisualOverflow)
+    }
+
+    @Test
+    fun theButtonsOfTheListHeadStandInARowOfTheirOwn() = theHeadButtonsStandBelowTheTitle()
+
+    @Test
+    @Config(qualifiers = "+de", fontScale = 1.3f)
+    fun theButtonsOfTheListHeadStandInARowOfTheirOwnWithALargeFont() = theHeadButtonsStandBelowTheTitle()
+
+    /** W-6 (E-M11 «Die Wahlkarte sagt beides»): both sentences of «Serie aufnehmen» stand whole. */
+    private fun theSeriesChoiceSaysAllOfIt() {
+        openPicture(FakeRecordings())
+        remote.press(Key.MediaRecord)
+        idle(FRAME)
+        val text = s(R.string.liveTv_recordings_dialog_seriesHelp, "Das Erste")
+        val node = compose.onNode(hasText(text) and hasAnyAncestor(hasTestTag(RecordingMenuKeys.SERIES)), useUnmergedTree = true).fetchSemanticsNode()
+        val layout = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+        assertTrue("«$text» is cut after ${layout.single().lineCount} lines", !layout.single().hasVisualOverflow)
+    }
+
+    @Test
+    @Config(qualifiers = "+de")
+    fun theSeriesChoiceSaysAllOfItInGerman() = theSeriesChoiceSaysAllOfIt()
+
+    @Test
+    @Config(qualifiers = "+en")
+    fun theSeriesChoiceSaysAllOfItInEnglish() = theSeriesChoiceSaysAllOfIt()
+
+    @Test
+    @Config(qualifiers = "+de", fontScale = 1.3f)
+    fun theSeriesChoiceSaysAllOfItWithALargeFont() = theSeriesChoiceSaysAllOfIt()
 
     private companion object {
         const val FRAME = 100L

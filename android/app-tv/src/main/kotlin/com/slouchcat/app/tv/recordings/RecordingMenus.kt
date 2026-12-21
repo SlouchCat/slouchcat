@@ -165,6 +165,8 @@ internal fun RecordMenu(target: RecordTarget, quotaReached: Boolean, busy: Boole
                         stringResource(R.string.liveTv_recordings_dialog_series),
                         onClick = { choice = SERIES },
                         subtitle = stringResource(if (plan) R.string.liveTv_recordings_dialog_seriesHelpPlan else R.string.liveTv_recordings_dialog_seriesHelp, target.channelName),
+                        // E-M11 «Die Wahlkarte sagt beides»: both sentences whole (W-6 of the design review of 7c).
+                        subtitleLines = Int.MAX_VALUE,
                         selected = choice == SERIES,
                         modifier = Modifier.testTag(RecordingMenuKeys.SERIES),
                     )
