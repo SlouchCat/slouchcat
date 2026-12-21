@@ -22,6 +22,7 @@ import com.slouchcat.app.tv.browse.RecordingSeriesRoute
 import com.slouchcat.app.tv.search.rememberVoiceInput
 import com.slouchcat.app.tv.shell.TvScope
 import com.slouchcat.core.api.generated.models.LiveRecording
+import com.slouchcat.core.api.generated.models.LiveRecordingRule
 import com.slouchcat.core.browse.recordings.MatchChoice
 import com.slouchcat.core.browse.recordings.RecordingActionMessage
 import com.slouchcat.core.browse.recordings.RecordingActionsViewModel
@@ -131,6 +132,11 @@ private fun RecordingSeriesPage(app: TvScope, key: String) {
             when (message) {
                 RecordingActionMessage.Stopped -> graph.toasts.show(stopWords)
                 RecordingActionMessage.Deleted -> if (deletingLast) gone = true else graph.toasts.show(R.string.liveTv_recordings_done_deleted)
+                // The rule of a series without episodes (W-3): nothing is left on the page, back to where it came from.
+                RecordingActionMessage.RuleDeleted -> {
+                    graph.toasts.show(R.string.liveTv_recordings_done_ruleDeleted)
+                    if (vm.state.value.shown.isEmpty()) navigator.back()
+                }
                 is RecordingActionMessage.Failed -> graph.toasts.show(recordingErrorRes(message.code))
                 else -> Unit
             }
@@ -158,6 +164,8 @@ private fun RecordingSeriesPage(app: TvScope, key: String) {
                     stopWords = stoppedText(recording)
                     actions.onStop(recording.id)
                 }
+
+                override fun onDeleteRule(rule: LiveRecordingRule) = actions.onDeleteRule(rule.id)
 
                 override fun onDelete(recording: LiveRecording) {
                     deletingLast = vm.state.value.shown.let { it.size == 1 && it.single().id == recording.id } && !vm.state.value.episodes.hasMore

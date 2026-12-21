@@ -270,6 +270,58 @@ class RecordingPagesTest {
         assertTrue(exists(RecordingSeriesKeys.PAGE))
     }
 
+    /** W-3 of the design review of 7c: a rule without episodes is an entry with the start focus and the rule's menu. */
+    @Test
+    fun aRuleWithoutEpisodesHasItsEntryWithTheStartFocusAndItsMenu() {
+        val recordings = FakeRecordings(ruleList = mutableListOf(recordingRule("r1", seriesKey = "s1")))
+        open(recordings)
+        focusCard("r1")
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(RecordingSeriesKeys.PAGE))
+        pages.waitFor(s(R.string.liveTv_recordings_series_empty))
+        assertTrue(remote.focusedLabel(), focused(RecordingSeriesKeys.RULE))
+        assertTrue(exists(RecordingSeriesKeys.HINT))
+        assertControlsOf(RecordingSeriesKeys.PAGE)
+        // OK opens the menu of the rule (the rule has no page of its own); Back returns to the entry.
+        remote.ok()
+        idle(FRAME)
+        assertTrue(remote.focusedLabel(), focused(RecordingMenuKeys.DELETE_RULE))
+        remote.back()
+        idle(FRAME)
+        assertTrue(remote.focusedLabel(), focused(RecordingSeriesKeys.RULE))
+        // The menu key: «Serienregel löschen» asks first, then deletes the rule and leaves the page.
+        remote.press(Key.Menu)
+        idle(FRAME)
+        assertTrue(remote.focusedLabel(), focused(RecordingMenuKeys.DELETE_RULE))
+        remote.ok()
+        idle(FRAME)
+        remote.assertFocused(s(R.string.common_cancel))
+        compose.onNode(hasTestTag(RecordingMenuKeys.CONFIRM)).requestFocus()
+        remote.settle()
+        remote.ok()
+        idle(FRAME)
+        assertTrue(recordings.calls.toString(), recordings.calls.contains("deleteRule r1"))
+        pages.waitFor(s(R.string.liveTv_recordings_done_ruleDeleted))
+        idle(FRAME)
+        assertTrue(!exists(RecordingSeriesKeys.PAGE))
+        assertTrue(exists(RecordingsPageKeys.PAGE))
+    }
+
+    /** W-3: without `canEdit` the menu of the rule says what it is and offers no deleting; OK held opens it and chooses nothing. */
+    @Test
+    fun aRuleWithoutEpisodesThatTheProfileMayNotChangeHasAMenuWithoutDelete() {
+        open(FakeRecordings(ruleList = mutableListOf(recordingRule("r1", seriesKey = "s1", canEdit = false))))
+        focusCard("r1")
+        remote.ok()
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_recordings_series_empty))
+        assertTrue(remote.focusedLabel(), focused(RecordingSeriesKeys.RULE))
+        holdOk()
+        assertTrue(!exists(RecordingMenuKeys.DELETE_RULE))
+        remote.assertFocused(s(R.string.common_close))
+    }
+
     @Test
     fun aRecordingThatIsNotThereSaysSoWithAWayBack() {
         val recordings = library(liveRecording(4))

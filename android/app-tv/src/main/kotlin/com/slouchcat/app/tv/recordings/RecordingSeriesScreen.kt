@@ -64,12 +64,14 @@ import com.slouchcat.app.tv.ui.focusKey
 import com.slouchcat.app.tv.ui.neighbourOf
 import com.slouchcat.app.tv.ui.rememberFocusMemory
 import com.slouchcat.core.api.generated.models.LiveRecording
+import com.slouchcat.core.api.generated.models.LiveRecordingRule
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.browse.recordings.RecordingSeriesUiState
 import com.slouchcat.core.browse.recordings.recordingEpisode
 import com.slouchcat.core.browse.recordings.recordingPlayTarget
 import com.slouchcat.core.browse.recordings.recordingSeason
 import com.slouchcat.core.browse.recordings.recordingTitle
+import com.slouchcat.core.browse.recordings.ruleState
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.media.LoadError
@@ -85,6 +87,7 @@ internal object RecordingSeriesKeys {
     const val PLAY = "recording-series-play"
     const val HINT = "recording-series-hint"
     const val RETRY = "recording-series-retry"
+    const val RULE = "recording-series-rule"
     const val MENU = "recording-episode-menu"
     const val MENU_PLAY = "recording-episode-menu-play"
     const val MENU_OPEN = "recording-episode-menu-open"
@@ -112,6 +115,9 @@ internal interface RecordingSeriesEvents {
     fun onStop(recording: LiveRecording)
 
     fun onDelete(recording: LiveRecording)
+
+    /** Deletes the series rule (its recordings stay), after the question of the page. */
+    fun onDeleteRule(rule: LiveRecordingRule)
 }
 
 /** What lies over the page: the menu of an episode (opened by OK held: [held]), the questions before deleting or ending. */
@@ -125,6 +131,13 @@ private sealed interface EpisodeAsk {
     data class Stop(override val recording: LiveRecording) : EpisodeAsk
 }
 
+/** What lies over the page for the series rule: its menu (opened by OK held: [held]), the question before deleting it. */
+private sealed interface RuleAsk {
+    data class Menu(val held: Boolean) : RuleAsk
+
+    data object Delete : RuleAsk
+}
+
 /**
  * A recorded series on the TV (concept 32, 14.4 and 14.9; mockup `#tv/serie`, `#tv/serie-menue-folge`,
  * E-M6, E-M21 (b)): the head like the details, without «Löschen» and «Zuordnung korrigieren» for the
@@ -132,13 +145,17 @@ private sealed interface EpisodeAsk {
  * rule, the summary, «Abspielen: E03» (with the player). A line names the menu; then the seasons with
  * their episodes: OK opens the page of the episode with every action as a button, the menu key and
  * OK held its menu («Aufnahme öffnen», «Abspielen», with `canEdit` «Aufnahme beenden» or «Zuordnung
- * korrigieren» and «Löschen», each only for this episode). «Not there» only once every list is read
- * (`missing`, rule 12); the last episode deleted here says «gelöscht» ([gone]).
+ * korrigieren» and «Löschen», each only for this episode). A rule without any episode yet stands as
+ * an entry of its own with the start focus: OK, the menu key and OK held open the menu of the rule
+ * (with `canEdit` «Serienregel löschen»; W-3 of the design review of 7c). The line that names the
+ * menu stands only when there is a menu. «Not there» only once every list is read (`missing`, rule
+ * 12); the last episode deleted here says «gelöscht» ([gone]).
  */
 @Composable
 internal fun RecordingSeriesScreen(state: RecordingSeriesUiState, images: ServerImages?, links: RecordingSeriesLinks, events: RecordingSeriesEvents, gone: Boolean = false) {
     val focus = rememberFocusMemory()
     var ask by remember { mutableStateOf<EpisodeAsk?>(null) }
+    var ruleAsk by remember { mutableStateOf<RuleAsk?>(null) }
     var inHero by remember { mutableStateOf(true) }
     val shown = state.shown
     val start = LocalContentStart.current
@@ -157,7 +174,7 @@ internal fun RecordingSeriesScreen(state: RecordingSeriesUiState, images: Server
             ) {}
             shown.isEmpty() && !(state.episodes.items is Loadable.Ready || state.episodes.items is Loadable.Empty) || shown.isEmpty() && !(state.runningRead && state.rulesRead) ->
                 Box(Modifier.padding(start = start, top = TvDimens.Browse.DetailTop)) { TvBusy(stringResource(R.string.app_state_loading)) }
-            else -> Page(state, images, head, links, events, focus, onAsk = { ask = it }, onHero = { inHero = it })
+            else -> Page(state, images, head, links, events, focus, onAsk = { ask = it }, onRule = { ruleAsk = RuleAsk.Menu(it) }, onHero = { inHero = it })
         }
     }
     val order = shown.map { RecordingSeriesKeys.episode(it.id) }
@@ -168,11 +185,13 @@ internal fun RecordingSeriesScreen(state: RecordingSeriesUiState, images: Server
         gone && shown.isEmpty() || state.missing -> RecordingDetailKeys.BACK
         shown.isEmpty() && state.episodes.items is Loadable.Failed -> RecordingSeriesKeys.RETRY
         last != null && last in before && last !in order -> neighbourOf(last, before, order) ?: order.firstOrNull()
+        shown.isEmpty() && state.rule != null -> RecordingSeriesKeys.RULE
         links.play != null && next != null -> RecordingSeriesKeys.PLAY
         else -> order.firstOrNull()
     } ?: RecordingSeriesKeys.PLAY
     LaunchedEffect(order) { before = order }
-    focus.StartFocus(fallback, order, state.missing, gone)
+    // The entry of a rule without episodes comes once the rules are read: the start waits for it.
+    focus.StartFocus(fallback, order, state.missing, gone, shown.isEmpty() && state.rule != null)
     val close = {
         ask = null
         focus.restore()
@@ -187,6 +206,20 @@ internal fun RecordingSeriesScreen(state: RecordingSeriesUiState, images: Server
             onDismiss = close,
         )
         is EpisodeAsk.Stop -> StopQuestion(running = true, episodeName(open.recording), onConfirm = { events.onStop(open.recording) }, onDismiss = close)
+        null -> Unit
+    }
+    val rule = state.rule
+    val closeRule = {
+        ruleAsk = null
+        focus.restore()
+    }
+    when (val open = ruleAsk) {
+        is RuleAsk.Menu -> if (rule != null) {
+            CompositionLocalProvider(LocalOpenedByHeldOk provides open.held) {
+                RuleMenu(rule, onDelete = { ruleAsk = RuleAsk.Delete }, onDismiss = closeRule)
+            }
+        }
+        RuleAsk.Delete -> if (rule != null) DeleteRuleQuestion(rule, onConfirm = { events.onDeleteRule(rule) }, onDismiss = closeRule)
         null -> Unit
     }
 }
@@ -208,6 +241,7 @@ private fun Page(
     events: RecordingSeriesEvents,
     focus: FocusMemory,
     onAsk: (EpisodeAsk) -> Unit,
+    onRule: (held: Boolean) -> Unit,
     onHero: (Boolean) -> Unit,
 ) {
     val c = SlouchcatTheme.colors
@@ -262,12 +296,29 @@ private fun Page(
                 }
             }
         }
-        item(key = "hint") {
-            // E-M21: the menu of an episode is named on the page; its page has every action as a button.
-            Text(stringResource(R.string.tv_liveTv_menuHint), style = TvType.small, color = c.tx3, modifier = Modifier.padding(start = start, end = TvDimens.safeX, bottom = TvDimens.m).testTag(RecordingSeriesKeys.HINT))
+        val rule = state.rule
+        if (episodes.isNotEmpty() || rule != null) {
+            item(key = "hint") {
+                // E-M21: the menu of an episode (or of the rule) is named on the page, only when there is one.
+                Text(stringResource(R.string.tv_liveTv_menuHint), style = TvType.small, color = c.tx3, modifier = Modifier.padding(start = start, end = TvDimens.safeX, bottom = TvDimens.m).testTag(RecordingSeriesKeys.HINT))
+            }
         }
         if (episodes.isEmpty()) {
             item(key = "empty") { Text(stringResource(R.string.liveTv_recordings_series_empty), style = TvType.body, color = c.tx2, modifier = Modifier.padding(start = start, end = TvDimens.safeX)) }
+            if (rule != null) {
+                item(key = "rule") {
+                    RuleLine(
+                        rule,
+                        images,
+                        onMenu = onRule,
+                        modifier = Modifier
+                            .padding(start = start, end = TvDimens.safeX, top = TvDimens.l)
+                            .widthIn(max = TvDimens.Browse.DetailOverview)
+                            .focusKey(focus, RecordingSeriesKeys.RULE)
+                            .testTag(RecordingSeriesKeys.RULE),
+                    )
+                }
+            }
         }
         seasons.forEach { (season, inSeason) ->
             item(key = "season-$season") {
@@ -301,6 +352,34 @@ private fun Page(
             }
         }
     }
+}
+
+/**
+ * The series rule of a series without any episode yet (W-3 of the design review of 7c): the channel's
+ * logo, the title, channel and the next episode, the state of the rule as a badge. Its only action is
+ * its menu: OK, the menu key and OK held open it.
+ */
+@Composable
+private fun RuleLine(rule: LiveRecordingRule, images: ServerImages?, onMenu: (held: Boolean) -> Unit, modifier: Modifier) {
+    val state = ruleState(rule)
+    val word = stringResource(state.word)
+    val badge = ruleBadge(state, word)
+    val separator = stringResource(R.string.format_separator)
+    val next = rule.next?.let { stringResource(R.string.liveTv_recordings_rule_next, dayTime(it.start)) } ?: stringResource(R.string.liveTv_recordings_rule_noNext)
+    TvMenuItem(
+        rule.title,
+        onClick = { onMenu(false) },
+        subtitle = listOf(rule.channelName, next).joinToString(separator),
+        chevron = false,
+        leading = {
+            Box(Modifier.width(TvDimens.Menu.IconBox * 2).aspectRatio(STILL_RATIO).clip(RoundedCornerShape(TvDimens.radiusCard)), contentAlignment = Alignment.Center) {
+                LiveLogo(images?.liveLogo(rule.channelId), TvDimens.Menu.Icon)
+            }
+        },
+        below = { focused -> TvBadge(badge.text, tone = badge.tone, icon = badge.icon, onLight = focused) },
+        onLongClick = { onMenu(true) },
+        modifier = modifier.heightIn(min = TvDimens.Menu.Item).menuKey(stringResource(R.string.tv_liveTv_menu, rule.title), onMenu),
+    )
 }
 
 /**
