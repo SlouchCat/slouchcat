@@ -103,7 +103,8 @@ function entryContext(t: TFunction, entry: Notification, recording: RecordingLoo
   if (isRecordingKind(entry.kind)) {
     if (recording === 'gone') return t('liveTv.recordings.detail.notFound');
     if (!recording) return t('notifications.recordingAlone');
-    const context = t('notifications.recordingContext', {
+    // `line`, not `context`: that is the option of i18next for a key's context.
+    const line = t('notifications.recordingContext', {
       title: recordingTitle(recording),
       channel: recording.channelName,
     });
@@ -113,10 +114,10 @@ function entryContext(t: TFunction, entry: Notification, recording: RecordingLoo
     const missing = recording.state === 'incomplete' ? Math.ceil(recording.missingSeconds / 60) : 0;
     if (missing > 0) {
       return reason
-        ? t('notifications.recordingReasonMissing', { context, reason, count: missing })
-        : t('notifications.recordingMissing', { context, count: missing });
+        ? t('notifications.recordingReasonMissing', { line, reason, count: missing })
+        : t('notifications.recordingMissing', { line, count: missing });
     }
-    return reason ? t('notifications.recordingReason', { context, reason }) : context;
+    return reason ? t('notifications.recordingReason', { line, reason }) : line;
   }
   if (isWishKind(entry.kind)) return t(`notifications.${entry.kind}`);
   if (!entry.item) return '';
