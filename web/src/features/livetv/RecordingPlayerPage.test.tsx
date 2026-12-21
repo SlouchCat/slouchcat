@@ -763,6 +763,43 @@ describe('the duty to report of a recording', () => {
     expect(reports(calls)).toHaveLength(sent);
   });
 
+  it('keeps quiet on pause, hiding, leaving the page and the player after the end (hint 16)', async () => {
+    stubMedia();
+    const { calls } = mockApi({
+      ...routes(),
+      'POST /live/recordings/sessions/*/progress': () => problem(404, 'not_found'),
+    });
+    const { container, unmount } = renderApp(`/tv/recordings/${ID}/play`);
+    const video = await videoOf(container);
+    act(() => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause' }));
+    await waitFor(() =>
+      expect(screen.getByRole('main', { name: 'Videoplayer' })).toHaveAttribute(
+        'data-ended-reason',
+        'admin',
+      ),
+    );
+    const sent = reports(calls).length;
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    try {
+      act(() => {
+        video.dispatchEvent(new Event('play'));
+        video.dispatchEvent(new Event('pause'));
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('pagehide'));
+      });
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(reports(calls)).toHaveLength(sent);
+      unmount();
+      await act(() => vi.advanceTimersByTimeAsync(100));
+      expect(reports(calls)).toHaveLength(sent);
+    } finally {
+      visibility.mockRestore();
+    }
+  });
+
   it('keeps its stream when a refetch brings another title (no second load, same position)', async () => {
     const media = stubMedia();
     useHlsJs();

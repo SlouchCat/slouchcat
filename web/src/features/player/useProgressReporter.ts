@@ -61,9 +61,9 @@ interface ReporterOptions {
    */
   reportEveryMs?: number;
   /**
-   * The playback of a source ended (by the server) or failed: its duty to report is over, and the
-   * timer and a resume send nothing more (the session must not be kept alive). Absent for the
-   * library: nothing changes there.
+   * The playback of a source ended (by the server) or failed: its duty to report is over, and no
+   * event sends anything more, nor does leaving the player (the session must not be kept alive;
+   * the source ends it its own way). Absent for the library: nothing changes there.
    */
   finished?: boolean;
 }
@@ -135,7 +135,9 @@ export function useProgressReporter({
       started.current ||
       (reportEveryMs !== undefined && element.readyState >= HTMLMediaElement.HAVE_METADATA);
     const send = (state: ProgressEvent['state'], keepalive = false): Promise<void> => {
-      if (!mayReport()) return Promise.resolve();
+      // After the end of a source's playback nothing reports: pause, hiding, leaving the page and
+      // the player only kept its session alive (hint 16). The library never sets `finished`.
+      if (over.current || !mayReport()) return Promise.resolve();
       lastSentAt.current = Date.now();
       const running = playingSince.current !== null;
       stopClock();
