@@ -45,6 +45,7 @@ import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.media.data.RecordingFilter
 import com.slouchcat.core.strings.R
+import java.time.Instant
 import java.time.OffsetDateTime
 
 /** What lies over a page of the recordings: a menu or a question (14.5 to 14.9). */
@@ -171,7 +172,8 @@ internal class TvRecordings internal constructor(
  * The view models of the recordings of a page, one per session epoch in [owner] (the page
  * «Fernsehen» shares them with the live picture above it), read again when the page comes back;
  * the menus and questions they open; each answer as a toast, then [onChanged] (the marks of the page
- * read again). [onClosed]: a menu or question closed (the page puts its focus back).
+ * read again). [onClosed]: a menu or question closed (the page puts its focus back). [now]: the clock
+ * an order is checked against when it is sent, not when its menu opened.
  */
 @Composable
 internal fun rememberTvRecordings(
@@ -180,6 +182,7 @@ internal fun rememberTvRecordings(
     onChanged: () -> Unit = {},
     onClosed: () -> Unit = {},
     navigator: TvNavigator? = null,
+    now: () -> Instant = Instant::now,
 ): TvRecordings {
     val epoch by graph.session.epoch.collectAsStateWithLifecycle()
     val area = viewModel(owner, key = "$AREA-$epoch") { RecordingsViewModel(graph.session, graph.media.recordings) }
@@ -275,7 +278,13 @@ internal fun rememberTvRecordings(
                 val target = shown.target
                 ordered = target
                 val start = target.start
+                val end = target.end
                 when {
+                    // The programme ended under the open menu: an order from now on would record what follows (R-2 of the review of the guide).
+                    end != null && end.toInstant() <= now() -> {
+                        close()
+                        graph.toasts.show(R.string.liveTv_recordings_choice_ended)
+                    }
                     choice is RecordChoice.Length -> actions.onRecordNow(target.channelId, choice.minutes)
                     choice == RecordChoice.Series && start != null -> actions.onRecordSeries(target.channelId, start, withRunning = target.running)
                     target.running || start == null -> actions.onRecordNow(target.channelId)

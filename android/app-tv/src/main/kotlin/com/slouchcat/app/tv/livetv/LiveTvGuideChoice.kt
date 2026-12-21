@@ -58,7 +58,8 @@ internal fun guideTarget(row: LiveGuideRow, cell: LiveGuideCell, now: Instant, l
 
 /**
  * The key Record on a guide cell (14.4): a programme already marked, else one that ended, says so in
- * a toast; else «Aufnehmen» opens for it.
+ * a toast; else «Aufnehmen» opens for it. An empty cell records only where it holds [now]: an order
+ * without a programme starts at once, whatever time the cell stands at (C-1 of the review of the guide).
  */
 internal fun guideRecordKey(recordings: TvRecordings, row: LiveGuideRow, cell: LiveGuideCell, now: Instant, logo: (LiveChannel) -> Any?, toasts: TvToasts) {
     val mark = cell.programme?.recording
@@ -66,15 +67,16 @@ internal fun guideRecordKey(recordings: TvRecordings, row: LiveGuideRow, cell: L
     when {
         mark?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording -> toasts.show(R.string.liveTv_recordings_choice_alreadyRecorded)
         mark != null -> toasts.show(R.string.liveTv_recordings_choice_alreadyPlanned)
-        cell.end <= now -> toasts.show(R.string.liveTv_recordings_choice_ended)
+        cell.programme != null && cell.end <= now -> toasts.show(R.string.liveTv_recordings_choice_ended)
+        !cell.recordable(now) -> toasts.show(R.string.liveTv_noGuide)
         else -> recordings.record(guideTarget(row, cell, now, logo(row.channel)))
     }
 }
 
 /**
  * The choice of a guide cell with recordings (14.4, mockup `cellActions`, E-M9): «Schauen» first
- * with the focus; for a programme without a mark that has not ended «Aufnehmen» (without programme
- * data with a length to choose); a running recording «Aufnahme beenden» after the question, a
+ * with the focus; for a programme without a mark that has not ended «Aufnehmen», without programme
+ * data (with a length to choose) only in the cell that holds [now]; a running recording «Aufnahme beenden» after the question, a
  * planned or waiting one «Aufnahme absagen» without one, both only when the profile may change it
  * and in the colour of danger; «Serienregel öffnen» for an episode of a rule; «Aufnahme öffnen»
  * for any mark, also without `canEdit` ([onOpen], step C4). [onDismiss]: closed,
@@ -99,7 +101,6 @@ internal fun GuideChoiceMenu(
     val programme = cell.programme
     val title = programme?.title ?: stringResource(if (row.noData) R.string.liveTv_noGuide else R.string.liveTv_noInfo)
     val mark = programme?.recording
-    val past = cell.end <= now
     val rule = programme?.seriesRule?.let { ruleMark -> (recordings.state.rules as? Loadable.Ready)?.value?.firstOrNull { it.id == ruleMark.id } }
     TvSideMenu(title, onDismiss = onDismiss, initialFocus = first) {
         Column(Modifier.testTag(GuideChoiceKeys.MENU), verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
@@ -157,7 +158,7 @@ internal fun GuideChoiceMenu(
                         modifier = Modifier.testTag(GuideChoiceKeys.CANCEL),
                     )
                 }
-                !past -> TvMenuItem(
+                cell.recordable(now) -> TvMenuItem(
                     stringResource(R.string.liveTv_recordings_choice_record),
                     onClick = {
                         onHandOff()

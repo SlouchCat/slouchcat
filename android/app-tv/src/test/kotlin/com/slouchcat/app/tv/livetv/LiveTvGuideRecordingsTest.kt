@@ -64,7 +64,7 @@ class LiveTvGuideRecordingsTest {
     private val remote = pages.remote
     private val audio = TestAudio()
     private val player = FakeLiveTvPlayer()
-    private val now = Instant.parse("2026-12-11T19:47:00Z")
+    private var now = Instant.parse("2026-12-11T19:47:00Z")
 
     private fun at(text: String) = Instant.parse(text).atOffset(ZoneOffset.UTC)
 
@@ -246,6 +246,45 @@ class LiveTvGuideRecordingsTest {
         idle(FRAME)
         assertTrue(!exists(RecordingMenuKeys.RECORD))
         pages.waitFor(s(R.string.liveTv_recordings_choice_alreadyPlanned))
+    }
+
+    /**
+     * C-1 of the review of the guide: an order without a programme records from now on, so an empty
+     * cell at a later time offers no recording; the key Record says that there are no programme data.
+     */
+    @Test
+    fun anEmptyCellAtALaterTimeNeverRecords() {
+        openGuide()
+        // Behind «Krimi» (22:30) nothing is known.
+        remote.right(2)
+        remote.press(Key.MediaRecord)
+        idle(FRAME)
+        assertTrue(!exists(RecordingMenuKeys.RECORD))
+        pages.waitFor(s(R.string.liveTv_noGuide))
+        remote.ok()
+        idle(FRAME)
+        remote.assertFocused(s(R.string.liveTv_recordings_choice_watch))
+        assertTrue(!exists(GuideChoiceKeys.RECORD))
+        remote.back()
+        idle(FRAME)
+        assertTrue(gridFocused())
+        assertTrue(recordings.calls.toString(), recordings.calls.none { it.startsWith("create") })
+    }
+
+    /** R-2 of the same review: the programme ends under the open «Aufnehmen»; an order from now on would record the one that follows. */
+    @Test
+    fun aProgrammeThatEndedUnderTheOpenMenuIsNotOrdered() {
+        openGuide()
+        remote.press(Key.MediaRecord)
+        idle(FRAME)
+        remote.assertFocused(s(R.string.liveTv_recordings_dialog_submit))
+        now = Instant.parse("2026-12-11T20:00:00Z")
+        remote.ok()
+        idle(FRAME)
+        assertTrue(recordings.calls.toString(), recordings.calls.none { it.startsWith("create") })
+        pages.waitFor(s(R.string.liveTv_recordings_choice_ended))
+        assertTrue(!exists(RecordingMenuKeys.RECORD))
+        assertTrue(gridFocused())
     }
 
     @Test

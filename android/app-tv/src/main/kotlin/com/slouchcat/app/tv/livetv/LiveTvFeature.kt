@@ -235,6 +235,7 @@ class LiveTvFeature(
                 // A menu over the guide gives the focus back to the grid, else to the page.
                 onClosed = { if (guideVm.ui.value.state != GuideState.Closed) guideTick++ else focus.restore() },
                 navigator = navigator,
+                now = wallClock,
             )
             FavoriteToasts(graph, vm)
             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.pageShown(true) }
@@ -362,6 +363,7 @@ class LiveTvFeature(
                 },
                 onClosed = { guideTick++ },
                 navigator = navigator,
+                now = wallClock,
             )
             DisposableEffect(vm) {
                 vm.openPicture()

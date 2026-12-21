@@ -10,6 +10,7 @@ import com.slouchcat.core.api.generated.models.LiveProgramme
 import com.slouchcat.core.api.generated.models.LiveRecordingMark
 import com.slouchcat.core.browse.recordings.RecordingsUiState
 import com.slouchcat.core.player.LiveGuideCell
+import com.slouchcat.core.player.LiveGuideCellKind
 import com.slouchcat.core.player.LiveGuideRow
 import com.slouchcat.core.strings.R
 import java.time.Instant
@@ -53,6 +54,24 @@ class LiveTvGuideRulesTest {
         assertTrue(shown.isEmpty())
         // A programme ahead without a mark opens «Aufnehmen».
         assertEquals(null, recordKey("2026-12-11T20:00:00Z", "2026-12-11T21:00:00Z", null))
+        assertTrue(shown.single() is RecordingOverlay.Record)
+    }
+
+    /** C-1 of the review of the guide: without a programme only the cell that holds this moment records. */
+    @Test
+    fun theRecordKeyOrdersNothingInAnEmptyCellElsewhere() {
+        fun press(start: String, end: String, kind: LiveGuideCellKind): Any? {
+            val toasts = TvToasts()
+            val cell = LiveGuideCell(Instant.parse(start), Instant.parse(end), null, kind)
+            guideRecordKey(recordings, LiveGuideRow(channel, listOf(cell)), cell, now, { null }, toasts)
+            return toasts.current.value?.second
+        }
+        val none = TvToasts.Message.Res(R.string.liveTv_noGuide)
+        assertEquals(none, press("2026-12-14T19:30:00Z", "2026-12-14T21:00:00Z", LiveGuideCellKind.NoData))
+        assertEquals(none, press("2026-12-11T20:00:00Z", "2026-12-11T20:10:00Z", LiveGuideCellKind.Gap))
+        assertEquals("over", none, press("2026-12-11T19:30:00Z", "2026-12-11T19:45:00Z", LiveGuideCellKind.Gap))
+        assertTrue(shown.isEmpty())
+        assertEquals(null, press("2026-12-11T19:30:00Z", "2026-12-12T19:30:00Z", LiveGuideCellKind.NoData))
         assertTrue(shown.single() is RecordingOverlay.Record)
     }
 
