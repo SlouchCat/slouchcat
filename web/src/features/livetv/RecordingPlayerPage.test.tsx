@@ -241,7 +241,7 @@ describe('the playback of a recording', () => {
     expect(await screen.findByText('Laufende Aufnahme')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Spulen geht bis zum bisher aufgezeichneten Ende. Die Wiedergabe belegt keinen Empfangsplatz.',
+        'Spulen geht bis zum bisher aufgezeichneten Ende. Es wird kein zusätzlicher Platz beim Anbieter belegt.',
       ),
     ).toBeInTheDocument();
     expect(seekSlider(container)).toHaveAttribute('aria-valuemax', '1800');

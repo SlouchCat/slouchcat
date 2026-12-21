@@ -10486,7 +10486,7 @@
       },
       "player": {
         "running": "Recording in progress",
-        "runningNote": "You can seek up to what has been recorded so far. Watching uses no tuner slot.",
+        "runningNote": "You can seek up to what has been recorded so far. No extra slot at the provider is used.",
         "toEnd": "To the recorded end",
         "liveMark": "Recording"
       }
