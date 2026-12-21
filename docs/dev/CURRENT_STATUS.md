@@ -2553,6 +2553,40 @@ notifications.spec.ts` `4 passed`; `task web:check:fast` Ausgang 0 (`Tests 1855 
 Testzeilen aus Abschnitt 18: DVR-019 (Oberfläche) `RecordingsStats.test.tsx` («shows use in the period …
 (DVR-019)»); DVR-017 (Statistik) `admin-stats-recordings.spec.ts` («… @keyboard»).
 
+#### Bau: Paket 6, Schlussrunde Web (Befunde aus Code-, QA- und Gestaltungsprüfung von B8/B9)
+
+Nur Web, nur lokale Commits auf `02f3d95c8`. Jeder behobene Fehler hat zuerst einen Test bekommen, der vorher rot
+und danach grün ist.
+
+- Teil 1 (Code und QA): `068086f7c` (langer Sendername in den Fakten der Aufnahme bricht um), `2fcb97480`
+  (abgelehnter Ordner als Alarm angesagt, Ordnerwahl bleibt bedienbar, Pfad ohne Schrägstrich am Ende, OK erst mit
+  den Wurzeln), `98f78de66` (unbekannte Aufnahmen eines Kontos, Zeilen der Lage getrennt), `97141ea2a` (Statistik
+  einmal und im gezeigten Zeitraum lesen, Zahlen einmal für Bildschirmleser), `329dbd5eb` (beendete Folge auf der
+  Serienseite nie als laufend), `f78b25c87` (nach Ende der Wiedergabe keine Meldung mehr), `2be690a17` (Antwort auf
+  «Beenden» nur auf dem Sender, auf dem sie gegeben wurde), `59a18f51d` (e2e: Aufnahme aus dem Eingang per Tastatur).
+- Teil 2 (Gestaltung): `166f78969` (W-4: Gefahrfragen der Kontenseite öffnen auf «Abbrechen», Satz zu den Aufnahmen
+  bei gescheitertem Lesen und gesetztem Ordner), `b5c823875` (B-1, W-1 bis W-3, H-1 bis H-10, H-13),
+  `2ad76ac24` (H-12, `StatusStrip`), `c7631b063` und `86ead53ab` (W-5, Grund und fehlende Minuten im Eingang),
+  `b16d40e41` (Formatierung).
+- H-8: Der Server liefert je Kalendertag vom ersten Tag des Zeitraums bis heute einen Tag, bei «30 Tage» also 31.
+  Das ist Vertrag (`StatsRecordingsPeriod.days`); der Kopf nennt jetzt die Spanne («… · 21. November bis 21. Dezember
+  2026»). Bleibt: H-11, die Tastaturfalle «Nochmals» unter der offenen Ebene des Live-Players (Konzept 31, für Marco
+  notiert), A4 und A5 (Bestand), der fokussierbare Rahmen von `DataTable` (eigener Auftrag). A1 (axe
+  `scrollable-region-focusable`) bleibt nach W-1 und H-3 nur bei Tabellen ohne Bedienelement, die in ihrem Rahmen
+  rollen: «Laufend und wartend» (390 px +155, 768 px +97) und «Als Nächstes geplant» (390 px +98, 768 px +40) im
+  Reiter «Aufnahmen» und die zugeklappte Tabelle des Zeitverlaufs bei 390 px (+236); bei 1440 px keine.
+
+Belege (Stufe 1, im Käfig): `task web:check:fast BASE=02f3d95c8` Ausgang 0 (`i18n: 22 language files, no
+errors`); `vitest run src/features/player src/features/admin src/features/shared src/features/livetv
+src/features/discover src/ui/StatusStrip.test.tsx src/ui/BarChart.test.tsx src/ui/DataTable.test.tsx`
+`132 passed`, `1759 passed`; `vitest run src/features/player` `329 passed` ohne geänderte Testzeile;
+`task storybook:test` `624 passed`, keine Bildreferenz geändert; `task e2e:quick E2E_PORT=8497 --
+admin-accounts.spec.ts invitations.spec.ts offline-revocation.spec.ts notifications.spec.ts
+admin-folder-browser.spec.ts admin-tv-recordings.spec.ts admin-stats-recordings.spec.ts admin-stats.spec.ts`
+`31 passed`; `tv-recording-detail.spec.ts` `2 passed`. Rot vor der Änderung: Kontingentfeld bei 390 px (rechter
+Rand 449 statt höchstens 349), Tabelle des Zeitverlaufs bei 1440 px (22 px Überlauf). Ansicht bei 390, 768 und
+1440 px über einen Wegwerf-Spec (angemeldet; Bilder nur lokal im Scratchpad).
+
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
 Was beide Apps vor den Seiten brauchen, ohne sichtbare Änderung. Commits `d8213286e` (Naht im Player),
