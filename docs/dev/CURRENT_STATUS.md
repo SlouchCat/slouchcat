@@ -2381,6 +2381,25 @@ tv-recording-detail.spec.ts` `4 passed` und nach der Korrektur von `tv-recording
 390, 768, 1100, 1280, 1440 px (Bilder nur im Scratchpad). Kein «Abspielen» bis B7: Die Seiten zeigen alles über die
 Aufnahme und ihre Aktionen; ein Knopf ohne Ziel wäre eine Attrappe.
 
+Korrekturrunde (21. Dezember 2026, Prüfungen `pruefung-6b-b5b6-code.md`, `pruefung-6b-b57-qa.md`,
+`pruefung-6b-b57-design.md`): Commits `f061d82d0` und `11ea1ecb0`. Geht die letzte Folge durch Löschen oder eine
+Korrektur in eine andere Serie, sagt die Seite es («Aufnahme gelöscht.» bzw. «Zuordnung gespeichert. Die Folge
+gehört jetzt nicht mehr zu dieser Serie.») mit dem festen Fokusziel «Zu den Aufnahmen» (W-2); 404 der Liste heisst
+«nicht vorhanden» (W-3); eine leere Liste wartet auf die Regeln; Staffeln nach Wert, «E05» ohne hängenden
+Trenner; Rückkehrfokus auf Link und «Abspielen» einer Folge und auf die Karten von «Zuletzt aufgenommen»
+(`useBackFocus`); Zustandsfarben und Folgennummern gemeinsam (`recordingState.ts`), Lade- und Fehlteile gemeinsam
+(`RecordingMessages.tsx`). Aussehen: ohne Bild im Kopf die 16:9-Ersatzkarte nur mit Logo bzw. Fernsehzeichen und
+Sender, auch unter 900 px über dem Titel (`DetailHeader` neu `fallbackOnNarrow`, `StandIn` `variant="head"`, W-1);
+sehr lange Wörter im Titel brechen um (W-5, auch in der Bibliothek); im Serienkopf «Abspielen: E03» bzw.
+«Fortsetzen: E03» (W-2); laufende Folgen aus `view=running` in ihrer Staffel mit «Aufnahme beenden» im Menü (W-3);
+die Folgenzeile ist ein Link mit ihren Zeilen, die Knöpfe unter `30rem` in eigener Zeile, 44 px bei Touch, ohne
+Bild kein leerer Rahmen, mit fehlenden Minuten (H-1, H-2); «Löschen» `dangerQuiet` (H-3); Sofortaufnahme
+«Ab sofort / 5 Min.» (H-7). Belege: Tests rot vor, grün nach der Korrektur; `vitest run src/features/player
+src/ui src/features/catalog src/features/livetv` `Tests 1331 passed`; `task e2e:quick E2E_PORT=8497 --
+tv-recording-detail.spec.ts tv-recording-play.spec.ts` `5 passed` (neu: Umbruch eines langen Worts bei 390 px,
+Rückkehrfokus nach Backspace); `task web:check:fast` Ausgang 0. Ansicht bei 390, 768, 1440 px (Bilder nur im
+Scratchpad).
+
 #### Bau: Paket 6, Schritt B6 (Web: Dialoge)
 
 Commits `a7ceb553e` (N-12) und `762a735cb`. Der Suchteil von `MatchSearch` steht als `MatchSearchForm` in
@@ -2406,6 +2425,13 @@ Testzeilen aus Abschnitt 18: E-M5 `RecordDialog.test.tsx` («warns at a reached 
 («corrects one episode …»), E-M8 und DVR-009 `RecordingPage.test.tsx` («shows the stand-in …»), E-M10
 `RecordingPage.test.tsx` und `RecordingSeriesPage.test.tsx`, E-M11 `RecordDialog.test.tsx` («keeps the rule …»),
 DVR-008 `MatchRecordingDialog.test.tsx` («searches with the title …», «removes a match …»).
+
+Korrekturrunde (21. Dezember 2026): Commits `4c35454ff` und `4308cb0d9`. «Metadaten korrigieren» setzt die Wahl
+bei einer neuen Suche zurück und schliesst nie still: Steht die Zuordnung nicht unter den Treffern, fragt der
+Dialog nach einer Wahl (W-1); `ChoiceChips` misst die gewählte Karte, sobald sie da ist. Der Knopf «Speichern»
+bzw. «Aufnehmen» wartet mit `Button isWaiting` statt `isPending` von react-aria, dessen Ansage nach dem Schliessen
+ein namenloses `role="img"` hinterliess (axe `role-img-alt`, W-7, im Browser bestimmt). Die Ablehnung wegen des
+Kontingents spricht die dringende Region. Bleibt: 429 mit der allgemeinen Meldung (H-8, wie die Verwaltung).
 
 #### Bau: Paket 6, Schritt B7 (Web: Player)
 
@@ -2440,6 +2466,21 @@ timeline …», «stops growing …») und `tv-recording-play.spec.ts` («a reco
 …»); DVR-014 (Web) `LiveTvChannelRecording.test.tsx` («shows «● Aufnahme» while the programme records …»,
 «opens a recording the profile may not change …») und `tv-channel.spec.ts` («recording from the live player by
 keyboard …»).
+
+Korrekturrunde (21. Dezember 2026): Commits `e4e19db9d` und `caf9e2342`. Meldepflicht der Aufnahme: Der Player
+meldet auch in der Pause spätestens alle 30 s und nach langer Pause sofort beim Spulen oder Abspielen; ein 409
+`progress_required` führt zu einer Meldung und weiterem Laden statt zu einem Abbruch, eine zweite Ablehnung binnen
+10 s zum Fehler (W-1). Der Titel des Starts bleibt fest, ein neuer Titel baut den Stream nicht neu (W-2). Die
+Zeitleiste einer laufenden Aufnahme reicht bis zum geplanten Ende, der Rest gestrichelt mit Marke am
+aufgezeichneten Ende, Zeit «… / … aufgezeichnet · … geplant», Spulen per Zeiger und Taste bleibt im
+aufgezeichneten Teil, der Hinweis nennt «Aufnahme endet um …» (W-4; `SeekBar`/`PlayerChrome` neu `recordedMs`,
+Stories mit Bildreferenz); «Zum aufgezeichneten Ende» blendet mit den Bedienelementen aus (H-4). Live-Player: die
+Meldung unter 768 px unter dem Kopf, mit Weg zu «Aufnahmen» ohne Zeitgrenze, Kontingent dringend (W-6);
+«● Aufnahme» neben der Überschrift (H-6); unter offener Liste oder offenem Programmführer sind Meldung und Etikett
+unsichtbar, der Kopf bleibt Bestand von Konzept 31 (H-5 eingeschränkt). «Aufnahme beenden» liegt in
+`guideChoice.ts`. Belege: `vitest run src/features/player` ohne geänderte Zeile in bestehenden Tests grün;
+`task e2e:quick E2E_PORT=8497 -- tv-channel.spec.ts` `9 passed`, `tv-recording-play.spec.ts` `3 passed`;
+`task storybook:test` `623 passed`; `task web:check:fast` Ausgang 0.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
