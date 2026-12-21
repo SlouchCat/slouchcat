@@ -2707,6 +2707,50 @@ Belege: vor der Korrektur `9 tests completed, 5 failed` (player) und Kompilierfe
 `./gradlew :core:player:testDebugUnitTest :core:browse:testDebugUnitTest` `BUILD SUCCESSFUL` (player 220 Tests,
 browse 157 Tests, 0 Fehler, 0 übersprungen).
 
+**Schritt B1, erster Teil: Fernsehen ohne Live-Bild und Leiste** (Commits `ce4668f91` Baustein, `d5f0e800b` Seite).
+
+- **Baustein Leiste (F-1 a):** Die private `BottomBar` der Shell ist jetzt `TabBar(items: List<TabBarItem>)` in
+  `shell/NavBars.kt`, dazu `TabColumn` in den Zeilen der Seitenspalte für ab 700 dp. Die Shell zeichnet ihre Ziele
+  damit wie bisher.
+- **E-M2:** `LiveTvViewModel.load()` und `onForeground()` starten keinen Sender mehr; der zuletzt gesehene Sender ist
+  in der Liste mit «Zuletzt gesehen» (`liveTv.lastWatched`) markiert und in Sicht. Erst das Antippen einer Zeile
+  startet ihn und zeigt das Bild über der Liste (E-M14). Der Ton von Radio und Hörbuch endet erst beim ersten
+  gestarteten Sender (`stopSound` als Parameter des ViewModels, nicht mehr beim Anlegen). Zurück und «Zurück» im
+  Rahmen schliessen zuerst das Bild (`closePicture`, die Anfrage endet), das nächste Zurück verlässt das Fernsehen.
+  Die Systemleisten blendet nur ein Bild im Querformat aus.
+- **Leiste des Fernsehens:** unten «Fernsehen» und «Programm» (öffnet den Programmführer), ab 700 dp als Seitenspalte
+  (E-M12). **«Aufnahmen» fehlt noch:** Das Ziel kommt mit der Seite aus B3 (ohne Route wäre es ein Knopf ohne
+  Wirkung).
+- **Neue Texte** (`de`, `en`): `liveTv.lastWatched`, `liveTv.areas`, `liveTv.programme`. Die übrigen 21 Sprachen
+  fehlen wie bei allen Texten der Aufnahmen (`task i18n:check`: 452 fehlend je Sprache, 0 Fehler in `de`).
+- **Geänderte vorhandene Tests (20.2, Entscheid E-M2):** In `LiveTvViewModelTest` tippen
+  `theRequestNamesTheDecodersOfThePhone`, `theBackgroundEndsTheRequestAndGivesTheDecodersBack`,
+  `aFinalRefusalIsNotAskedAgainOnTheReturn`, `busySlotsNameTheRunningChannelsAndAMessageWithRetryStartsAgainOnTheReturn`,
+  `aChannelTheServerMarksUnplayableIsNeverAskedFor`, `pauseResumeAndLiveReachThePlayer`,
+  `theBackgroundEndsThePauseAndTheReturnPlaysLive` und `theBackgroundHoldsTheReloadUntilTheReturn` zuerst einen Sender
+  an (`vm.play(3)`), weil das Öffnen nichts mehr startet; sonst prüfen sie dasselbe.
+  `leavingBeforeTheListAnswersStartsNothingUntilTheReturn` prüft zusätzlich, dass auch die Rückkehr zur Liste nichts
+  öffnet. `aRememberedChannelStartsAndTheChosenGroupIsTheRing` heisst jetzt
+  `aRememberedChannelIsMarkedAndTheChosenGroupIsTheRing` und prüft die Markierung ohne Start. In `LiveTvFeatureTest`
+  heisst `theEntryOpensTheFirstChannelAndBackLeaves` jetzt `theEntryOpensTheListAndATapTheChannelAndBackLeaves`
+  (Liste ohne Anfrage, Antippen, Zurück schliesst das Bild, Zurück verlässt), `theOverlayBackLeavesOnAPhone` heisst
+  `theOverlayBackClosesThePictureOnAPhone`, und `theBackgroundEndsTheRequestAndTheReturnStartsAgain` tippt zuerst den
+  Sender an. `LiveTvScreenTest` und `LiveTvListScreenTest` sind unverändert.
+- **Neue Tests:** `LiveTvListPageScreenTest` (Liste allein an zwei Breiten und mit 200 % Schrift, jedes Bedienelement
+  beschriftet und 48 dp, Markierung, Leiste, kein Bild; Bild über der Liste mit Leiste), `LiveTvWithoutPictureTest`
+  (Öffnen ohne Empfang und ohne Ende des Tons, Ton endet einmal beim ersten Sender, Zurück vom Bild beendet die
+  Anfrage und die Rückkehr öffnet keine).
+
+Belege: `./gradlew :app-mobile:testPlayDebugUnitTest --tests '*livetv*' --tests '*shell*' --tests '*RegistryTest'`
+`BUILD SUCCESSFUL`; vor der Anpassung der Bestandstests `130 tests completed, 13 failed` (die am Start beim Öffnen
+hingen); `task web:check:fast BASE=66677075c` Ausgang 0 (`i18n: 22 language files, no errors`); `task
+android:check:fast BASE=66677075c` Ausgang 0 (app-mobile 690, app-tv 297, browse 157, player 220 Tests; 0 Fehler,
+0 übersprungen).
+
+**Noch offen in Paket 7, Schritt B:** B1 Rest (Kurzzeile und Aufnahmebereich unter der Liste, Knopf «Aufnehmen» nach
+dem Stern, Zustand ohne Aufnahmeordner, Ziel «Aufnahmen» der Leiste), B2 bis B6, die Bausteine a, b, c, d, e, f, g,
+die neue App-Fassung in `app-mobile/version.properties`.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
