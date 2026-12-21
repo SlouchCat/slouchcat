@@ -166,7 +166,8 @@ func canEdit(session model.Session, row recordingq.Recording) bool {
 
 // Create answers createLiveRecording: a single recording of a future programme (the channel and
 // the start of the programme; the server finds the programme through the mapping of the channel
-// today and copies it) or an instant recording. It returns the recording and whether it was
+// today and copies it) or an instant recording, with the start of a programme only while that
+// programme runs. It returns the recording and whether it was
 // created; an order that exists already for the account returns that recording (K32-T-30). A nil
 // recording without an error means the order stands but the profile may not see it (O-4), whether
 // it existed or not.
@@ -177,7 +178,8 @@ func canEdit(session model.Session, row recordingq.Recording) bool {
 // instant recording, while the folder is not ok or the disk is below its reserve;
 // model.ErrSandbox for an instant recording into a folder of the other mode;
 // model.ErrRecordingQuota for an instant recording at the quota; model.ErrProgrammeChanged when
-// the programme is no future programme of the channel; model.ErrProgrammeTooLong.
+// the programme is no future programme of the channel or, for an instant recording, not the one
+// that runs; model.ErrProgrammeTooLong.
 func (s *Service) Create(ctx context.Context, r *http.Request, session model.Session, in model.RecordingInput) (*model.Recording, bool, error) {
 	if s.live == nil || !mayWatch(session) {
 		return nil, false, model.ErrNotFound
@@ -192,9 +194,9 @@ func (s *Service) Create(ctx context.Context, r *http.Request, session model.Ses
 	}
 	var verr *model.ValidationError
 	switch {
-	case (in.ProgrammeStart != nil) == in.Instant:
-		verr = verr.Add("programmeStart", "invalid_value") // exactly one of a programme and instant
-	case !in.Instant && in.Minutes != nil:
+	case in.ProgrammeStart == nil && !in.Instant:
+		verr = verr.Add("programmeStart", "invalid_value") // a programme, instant, or both
+	case in.ProgrammeStart != nil && in.Minutes != nil:
 		verr = verr.Add("minutes", "not_allowed")
 	case in.Minutes != nil && !slices.Contains(InstantMinutes, *in.Minutes):
 		verr = verr.Add("minutes", "invalid_value")
@@ -262,6 +264,11 @@ func (s *Service) Create(ctx context.Context, r *http.Request, session model.Ses
 		p, running, err := s.programmeAt(ctx, in.ChannelID, now, false)
 		if err != nil {
 			return nil, false, err
+		}
+		// With programmeStart the client means one programme: only while that one runs, never the one
+		// before it or after it (section 7.5).
+		if in.ProgrammeStart != nil && (!running || !p.Start.Equal(in.ProgrammeStart.UTC())) {
+			return nil, false, model.ErrProgrammeChanged
 		}
 		end := now
 		switch {

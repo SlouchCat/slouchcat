@@ -213,14 +213,21 @@ func TestCreateRefusals(t *testing.T) {
 			in          model.RecordingInput
 			field, code string
 		}{
-			"a programme and instant":     {model.RecordingInput{ChannelID: chOne, ProgrammeStart: &p.Start, Instant: true}, "programmeStart", "invalid_value"},
 			"neither":                     {model.RecordingInput{ChannelID: chOne}, "programmeStart", "invalid_value"},
 			"a duration with a programme": {model.RecordingInput{ChannelID: chOne, ProgrammeStart: &p.Start, Minutes: intp(30)}, "minutes", "not_allowed"},
-			"a duration off the list":     {model.RecordingInput{ChannelID: chOne, Instant: true, Minutes: intp(45)}, "minutes", "invalid_value"},
-			"no duration at all":          {model.RecordingInput{ChannelID: chOne, Instant: true, Minutes: intp(0)}, "minutes", "invalid_value"},
+			"a duration with a programme and instant": {model.RecordingInput{ChannelID: chOne, ProgrammeStart: &p.Start, Instant: true,
+				Minutes: intp(30)}, "minutes", "not_allowed"},
+			"a duration off the list": {model.RecordingInput{ChannelID: chOne, Instant: true, Minutes: intp(45)}, "minutes", "invalid_value"},
+			"no duration at all":      {model.RecordingInput{ChannelID: chOne, Instant: true, Minutes: intp(0)}, "minutes", "invalid_value"},
 		} {
 			_, _, err := e.svc.Create(e.ctx, nil, session(pPrimary), c.in)
 			wantValidation(t, what, err, c.field, c.code)
+		}
+		// A programme and instant: from now, only while that programme runs (section 7.5); this one
+		// is still to come.
+		if rec, _, err := e.svc.Create(e.ctx, nil, session(pPrimary), model.RecordingInput{ChannelID: chOne, ProgrammeStart: &p.Start,
+			Instant: true}); !errors.Is(err, model.ErrProgrammeChanged) || rec != nil {
+			t.Errorf("an instant order of a programme still to come: %+v, %v", rec, err)
 		}
 
 		e.exec(`DELETE FROM settings WHERE key LIKE 'recording.%'`)
@@ -361,6 +368,72 @@ func TestCreateInstant(t *testing.T) {
 		}
 		if n := e.count(`SELECT count(*) FROM recordings`); n != 3 {
 			t.Errorf("%d recordings, want 3", n)
+		}
+	})
+}
+
+// An instant recording of the programme a client means (section 7.5): with programmeStart the
+// server records from now only while that programme runs on the channel. While the one before it
+// runs still, when none runs, when it is over or unknown, the answer is 409 programme_changed and
+// nothing is stored; a duration with it is refused (422), and the same order again returns the
+// recording that exists.
+func TestCreateInstantOfAProgramme(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newPlanEnv(t, false)
+		now := time.Now()
+		before := e.programme(chOne, "Vorher", now.Add(-2*time.Hour), 100*time.Minute)
+		p := e.programme(chOne, "Sport", before.End, time.Hour)
+		after := e.programme(chOne, "Nachher", p.End, time.Hour)
+		over := e.programme(chTwo, "Vorbei", now.Add(-time.Hour), time.Hour)
+		soon := e.programme(chTwo, "Gleich", now.Add(time.Minute), time.Hour)
+		instantOf := func(profile, channel int64, start time.Time, minutes *int) (*model.Recording, bool, error) {
+			return e.svc.Create(e.ctx, nil, session(profile), model.RecordingInput{ChannelID: channel, ProgrammeStart: &start,
+				Instant: true, Minutes: minutes})
+		}
+
+		for what, c := range map[string]struct {
+			channel int64
+			start   time.Time
+		}{
+			"the programme before it runs still": {chOne, after.Start},
+			"a programme that is over":           {chOne, before.Start},
+			"none runs, the next to come":        {chTwo, soon.Start},
+			"none runs, the one that is over":    {chTwo, over.Start},
+			"a programme that does not exist":    {chOne, p.Start.Add(time.Minute)},
+			"a channel without programmes":       {chHome, p.Start},
+		} {
+			if rec, _, err := instantOf(pPrimary, c.channel, c.start, nil); !errors.Is(err, model.ErrProgrammeChanged) || rec != nil {
+				t.Errorf("%s: %+v, %v; want programme_changed", what, rec, err)
+			}
+		}
+		_, _, err := instantOf(pPrimary, chOne, p.Start, intp(30))
+		wantValidation(t, "a duration with the programme", err, "minutes", "not_allowed")
+		_, _, err = e.svc.Create(e.ctx, nil, session(pPrimary), model.RecordingInput{ChannelID: chOne})
+		wantValidation(t, "neither a programme nor instant", err, "programmeStart", "invalid_value")
+		if n := e.count(`SELECT count(*) FROM recordings`); n != 0 {
+			t.Fatalf("%d recordings after the refusals, want none", n)
+		}
+
+		rec, created, err := instantOf(pSecond, chOne, p.Start, nil)
+		if err != nil || rec == nil || !created {
+			t.Fatalf("the programme that runs: %+v, created %v, %v", rec, created, err)
+		}
+		if rec.Kind != model.RecordingInstant || rec.State != model.RecordingWaiting || !rec.Start.Equal(now) || !rec.End.Equal(p.End) ||
+			!rec.WindowEnd.Equal(p.End.Add(5*time.Minute)) || rec.Programme == nil || !rec.Programme.Start.Equal(p.Start) ||
+			rec.Programme.Title != "Sport" {
+			t.Errorf("instant recording of the programme: %+v, programme %+v", rec, rec.Programme)
+		}
+		// The same order again, also without programmeStart: the recording that exists.
+		for _, again := range []func() (*model.Recording, bool, error){
+			func() (*model.Recording, bool, error) { return instantOf(pPrimary, chOne, p.Start, nil) },
+			func() (*model.Recording, bool, error) { return e.instant(pPrimary, chOne, nil) },
+		} {
+			if got, created, err := again(); err != nil || got == nil || created || got.ID != rec.ID {
+				t.Errorf("the same programme again: %+v, created %v, %v", got, created, err)
+			}
+		}
+		if n := e.count(`SELECT count(*) FROM recordings`); n != 1 {
+			t.Errorf("%d recordings, want 1", n)
 		}
 	})
 }

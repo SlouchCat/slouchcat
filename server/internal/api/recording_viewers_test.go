@@ -358,8 +358,10 @@ func TestRecordingViewers(t *testing.T) {
 		{"a programme that runs already", singleOrder(e.open, e.running), http.StatusConflict, "programme_changed"},
 		{"twelve hours", singleOrder(e.open, e.long), http.StatusUnprocessableEntity, "programme_too_long"},
 		{"neither a programme nor instant", `{"channelId":` + open + `}`, http.StatusUnprocessableEntity, "validation_failed"},
-		{"a programme and instant", `{"channelId":` + open + `,"instant":true,"programmeStart":"` + e.next.Format(time.RFC3339) + `"}`,
-			http.StatusUnprocessableEntity, "validation_failed"},
+		{"instant with a programme still to come", `{"channelId":` + open + `,"instant":true,"programmeStart":"` + e.next.Format(time.RFC3339) + `"}`,
+			http.StatusConflict, "programme_changed"},
+		{"minutes with a programme and instant", `{"channelId":` + open + `,"instant":true,"minutes":30,"programmeStart":"` +
+			e.running.Format(time.RFC3339) + `"}`, http.StatusUnprocessableEntity, "validation_failed"},
 		{"minutes with a programme", `{"channelId":` + open + `,"minutes":30,"programmeStart":"` + e.next.Format(time.RFC3339) + `"}`,
 			http.StatusUnprocessableEntity, "validation_failed"},
 		{"minutes while a programme runs", `{"channelId":` + open + `,"instant":true,"minutes":30}`, http.StatusUnprocessableEntity, "validation_failed"},
@@ -377,6 +379,10 @@ func TestRecordingViewers(t *testing.T) {
 	}
 	if code, again := e.order(e.h, "p18", instantOrder(e.open)); code != http.StatusOK || again.ID != instant.ID {
 		t.Errorf("the same instant order again: status %d, recording %s; want 200 %s", code, again.ID, instant.ID)
+	}
+	// With the start of the running programme it is the same order (section 7.5).
+	if code, again := e.order(e.h, "p18", `{"channelId":`+open+`,"instant":true,"programmeStart":"`+e.running.Format(time.RFC3339)+`"}`); code != http.StatusOK || again.ID != instant.ID {
+		t.Errorf("the instant order of the running programme: status %d, recording %s; want 200 %s", code, again.ID, instant.ID)
 	}
 
 	// The lists: by the start of the window, counted, in pages.
