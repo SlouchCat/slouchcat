@@ -187,14 +187,18 @@ test('the choice at a cell of the guide by keyboard: watch, plan, `r`, the serie
     await page.keyboard.press('Backspace');
     await expect(page).toHaveURL(/\/tv\?view=guide$/);
 
-    // Tab leaves the grid in one stop; Shift+Tab before it reaches «Senderliste»; no trap.
+    // Tab leaves the grid in one stop; Shift+Tab before it reaches the group choice, then
+    // «Senderliste»; no trap.
     await expectFocusOn(page, cell(/^E2E Abendnachrichten, /));
+    const chips = page.getByRole('group', { name: 'Gruppen' }).getByRole('button');
+    const chipCount = await chips.count();
     await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, chips.last());
+    for (let index = 0; index < chipCount; index += 1) await page.keyboard.press('Shift+Tab');
     await expectFocusOn(page, page.getByRole('link', { name: 'Senderliste' }));
     await page.keyboard.press('Shift+Tab');
     await expectFocusOn(page, page.getByRole('main').getByRole('link', { name: 'Aufnahmen' }));
-    await page.keyboard.press('Tab');
-    await page.keyboard.press('Tab');
+    for (let index = 0; index < chipCount + 2; index += 1) await page.keyboard.press('Tab');
     await expectFocusOn(page, cell(/^E2E Abendnachrichten, /));
     await expectNoFocusTrap(page);
 

@@ -151,6 +151,11 @@ interface ProgrammeGuideProps {
   className?: string;
   /** With a recording folder: marks, legend and the choice at a cell (14.3). */
   recordings?: GuideRecordings;
+  /**
+   * The guide takes the focus when it opens (default). False when it opens anew for a group chosen
+   * above it: the focus stays on the chosen chip.
+   */
+  takeFocus?: boolean;
 }
 
 export function ProgrammeGuide({
@@ -160,6 +165,7 @@ export function ProgrammeGuide({
   onClose,
   className,
   recordings,
+  takeFocus = true,
 }: ProgrammeGuideProps) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
@@ -206,7 +212,7 @@ export function ProgrammeGuide({
   // The time up and down keep (the start of the cell marked last by ← or →).
   const anchor = useRef(openedAt);
   // The focus moves to the marked cell after a key or on opening, not after a click or a tick.
-  const moveFocus = useRef(true);
+  const moveFocus = useRef(takeFocus);
   const typed = useRef('');
   const typedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(typedTimer.current), []);
@@ -232,8 +238,9 @@ export function ProgrammeGuide({
   // The guide takes the focus at once, before its programmes are there (loading, a failed load):
   // its keys (Escape, `g`) close it from the first moment, and the focus is not left behind the
   // layer. The marked cell takes it over once the grid is there.
+  // Not when it opens for a group chosen above it (takeFocus false, moveFocus starts false).
   useEffect(() => {
-    if (!grid.current) root.current?.focus({ preventScroll: true });
+    if (moveFocus.current && !grid.current) root.current?.focus({ preventScroll: true });
   }, []);
 
   useEffect(() => {

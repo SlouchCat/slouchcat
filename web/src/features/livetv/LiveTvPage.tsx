@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
-import { paths, tvGroupOf, tvGroupSearch } from '@/app/paths';
+import { paths, TV_FAVORITES, tvGroupOf, tvGroupSearch } from '@/app/paths';
 import { useActiveSession } from '@/app/session';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
@@ -27,6 +27,7 @@ import {
   type StopRequest as BaseStopRequest,
 } from './guideChoice';
 import type { GuideAction } from './GuideSelection';
+import { ChipArrows, GroupChoice, groupChoiceValue } from './GroupChoice';
 import { ProgrammeGuide, type GuideCellChoice, type GuideRecordings } from './ProgrammeGuide';
 import type { LiveProgramme } from './programme';
 import {
@@ -94,7 +95,8 @@ const isEditable = (target: EventTarget | null) =>
  * group choice, the programme running now with its progress and the next one. A line opens the
  * channel in full screen; the chosen group goes with it as the ring of up and down. The second
  * view is the programme guide of the group (`?view=guide`, «Programmführer» or `g`); Enter on a
- * cell watches its channel, Escape returns to the list. What is listed is the server's answer
+ * cell watches its channel, Escape returns to the list. The guide has the group choice of the list
+ * above its grid (acceptance on dev, package 6). What is listed is the server's answer
  * (rule 12): 404 means TV is not allowed; an empty list is a plain sentence, no error.
  *
  * With a recording folder (concept 32, 14.2) the list gets the recordings area beside it (below it
@@ -114,8 +116,13 @@ export function LiveTvPage() {
   const navigate = route.useNavigate();
   const list = useQuery(liveTvChannelsQuery);
   const clock = useProgrammeClock();
-  const goBack = useGoBack(paths.tv(group));
+  const back = useGoBack(paths.tv(group));
   const guide = view === 'guide';
+  // A group chosen in the guide (replacing its address): the guide opens anew for it without
+  // taking the focus from the chip, and closing it leads to the list of that group, not back in
+  // the history to the list of the group the guide was opened with.
+  const [pickedInGuide, setPickedInGuide] = useState(false);
+  if (!guide && pickedInGuide) setPickedInGuide(false);
   useDocumentTitle(guide ? t('liveTv.guide') : t('liveTv.title'));
   const session = useActiveSession();
   // Without the TV right the server answers 404: not asked at all then.
@@ -145,6 +152,10 @@ export function LiveTvPage() {
   // A group that is gone (renamed in the administration) shows «Alle».
   const shownGroup = shownGroupOf(group, groups);
   const shown = channelsOf(channels, shownGroup, groups);
+  const goBack = () => {
+    if (pickedInGuide) void navigate({ href: paths.tv(shownGroup), replace: true });
+    else back();
+  };
   const first = shown[0];
   useNowNextRefresh(list.data?.channels, clock);
 
@@ -175,6 +186,7 @@ export function LiveTvPage() {
   // The guide's keys close the view wherever the focus is: while the list or the guide loads
   // there is no guide to hear them, and on «Senderliste» the focus is outside the guide. Not while
   // the choice at a cell or a dialog stands over it: Escape and Backspace belong to that.
+  const onCloseKey = useEffectEvent(() => goBack());
   useEffect(() => {
     if (!guide || dialogOpen) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -182,11 +194,11 @@ export function LiveTvPage() {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       if (!['Escape', 'Backspace', 'g', 'Guide'].includes(event.key)) return;
       event.preventDefault();
-      goBack();
+      onCloseKey();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [dialogOpen, goBack, guide]);
+  }, [dialogOpen, guide]);
 
   // The recordings the marks of the guide point to (the head of the choice, V-6).
   const recordingOf = useMarkedRecordings(guide && recordings);
@@ -367,9 +379,32 @@ export function LiveTvPage() {
           </div>
         </div>
         {states}
+        {/* The group choice of the list (outside a spatial page: ← and → by ChipArrows); its
+            keys stay its own, Escape and Backspace close the guide as on «Senderliste». */}
+        {channels.length > 0 && (
+          <ChipArrows>
+            <GroupChoice
+              channels={channels}
+              groups={groups}
+              group={shownGroup}
+              onGroup={(next) => {
+                setPickedInGuide(true);
+                void navigate({ search: { ...tvGroupSearch(next), view: 'guide' }, replace: true });
+              }}
+            />
+          </ChipArrows>
+        )}
         {recordings && <OutcomeRegions outcome={outcome} />}
+        {channels.length > 0 && shown.length === 0 && (
+          <p className={styles.empty}>
+            {t(shownGroup === TV_FAVORITES ? 'liveTv.noFavorites' : 'liveTv.emptyGroup')}
+          </p>
+        )}
         {shown.length > 0 && (
           <ProgrammeGuide
+            // A group chosen here: the guide anew from the group's first channel.
+            key={groupChoiceValue(shownGroup)}
+            takeFocus={!pickedInGuide}
             channels={shown}
             onWatch={(channel) => void navigate({ href: paths.tvChannel(channel.id, shownGroup) })}
             onClose={goBack}

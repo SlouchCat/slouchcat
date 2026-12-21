@@ -212,10 +212,15 @@ test('now and next, logos and the programme guide by keyboard @keyboard', async 
     await page.keyboard.press('ArrowLeft');
     await expectFocusOn(page, cell(/^E2E Sportschau, /));
 
-    // Tab leaves the grid (one stop), Shift+Tab comes back; no trap.
+    // Tab leaves the grid (one stop), Shift+Tab comes back; before the grid the group choice,
+    // before it «Senderliste»; no trap.
+    const chips = page.getByRole('group', { name: 'Gruppen' }).getByRole('button');
+    const chipCount = await chips.count();
     await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, chips.last());
+    for (let index = 0; index < chipCount; index += 1) await page.keyboard.press('Shift+Tab');
     await expectFocusOn(page, page.getByRole('link', { name: 'Senderliste' }));
-    await page.keyboard.press('Tab');
+    for (let index = 0; index <= chipCount; index += 1) await page.keyboard.press('Tab');
     await expectFocusOn(page, cell(/^E2E Sportschau, /));
     await expectNoFocusTrap(page);
 
@@ -258,6 +263,76 @@ test('now and next, logos and the programme guide by keyboard @keyboard', async 
     await page.keyboard.press('Escape');
     await expect(layer).toHaveCount(0);
     await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
+  } finally {
+    await removeSources(owner);
+  }
+});
+
+test('the group choice of the guide page by keyboard @keyboard', async ({ page, owner }) => {
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const sportId = await groupIdOf(owner, 'E2E Sport');
+    await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
+    await mockProgrammeData(page, programmeData());
+
+    // The guide opened from the list with `g`: the mark in the grid, the chips above it.
+    await page.goto('/tv');
+    await expect(page.getByRole('link', { name: /E2E Eins/ })).toBeVisible();
+    await resetFocus(page);
+    await page.keyboard.press('g');
+    await expect(page).toHaveURL(/\/tv\?view=guide$/);
+    const grid = page.getByRole('grid', { name: 'Programmführer' });
+    const cell = (name: RegExp) => grid.getByRole('gridcell', { name });
+    await expectFocusOn(page, cell(/^E2E Abendnachrichten, /));
+    const chips = page.getByRole('group', { name: 'Gruppen' });
+    const all = chips.getByRole('button', { name: 'Alle' });
+    const sport = chips.getByRole('button', { name: 'E2E Sport' });
+    await expect(all).toHaveAttribute('aria-pressed', 'true');
+
+    // Shift+Tab from the grid reaches the last chip with a ring; ← walks back to «Alle»; ↑ and
+    // ↓ on a chip go nowhere (the grid's keys stay its own), the address stays.
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, sport);
+    await expectVisibleFocus(page);
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expectFocusOn(page, all);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
+    await expectFocusOn(page, all);
+    await expect(page).toHaveURL(/\/tv\?view=guide$/);
+
+    // → to «E2E Sport», Enter shows it: the guide stays, the address has the group, the grid
+    // shows the group's channels, the focus stays on the chip.
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expectFocusOn(page, sport);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`/tv\\?group=${sportId}&view=guide$`));
+    await expect(sport).toHaveAttribute('aria-pressed', 'true');
+    await expect(cell(/^E2E Drei: Keine Programmdaten$/)).toBeVisible();
+    await expect(cell(/^E2E Abendnachrichten, /)).toHaveCount(0);
+    await expectFocusOn(page, sport);
+    await expect(page.getByRole('link', { name: 'Senderliste' })).toHaveAttribute(
+      'href',
+      `/tv?group=${sportId}`,
+    );
+
+    // Tab goes on into the grid at the group's first channel; no trap.
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, cell(/^E2E Drei: Keine Programmdaten$/));
+    await expectVisibleFocus(page);
+    await expectNoFocusTrap(page);
+
+    // Escape on a chip closes the guide into the list of the group chosen, the focus on
+    // «Programmführer».
+    await sport.focus();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(new RegExp(`/tv\\?group=${sportId}$`));
+    await expect(page.getByRole('heading', { level: 1, name: 'Fernsehen' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /E2E Eins/ })).toHaveCount(0);
+    await expectFocusOn(page, page.getByRole('link', { name: 'Programmführer' }));
   } finally {
     await removeSources(owner);
   }
