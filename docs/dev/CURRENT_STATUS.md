@@ -2906,8 +2906,31 @@ Danach alle Tests der TV-App 483 von 483, Kern `LiveGuide*` 52 von 52, `:app-tv:
 `task android:check:fast BASE=3e217fa6e` im ersten Lauf Ausgang 0. Bilder aus Robolectric (960×540 und 1280×720 dp,
 Schrift 130 %) angesehen. Nicht geprüft: Gerät oder Emulator.
 
-Offen: Bei vielen Sendern ist der Weg von unten zu den Leisten lang (die Ziffer 1 kürzt ab). Ohne Aufnahmeordner startet
-OK auf einer nicht geladenen Zelle direkt den Sender; «Nochmals» gibt es dort nur unter dem Raster.
+**Teil C, Korrekturrunde nach Code- und Design-Prüfung** (21. Dezember 2026; Commits `032fd5300` Taste OK,
+`7b760f347` Serie, `7ef5dc773` Verhalten, `406f2ad75` Anzeige):
+
+- **OK im Raster:** Kurzes OK wirkt beim Loslassen. Vorher landete das Loslassen auf «Schauen» in der Auswahl, die sich
+  gerade geöffnet hatte. OK halten und die Menütaste öffnen die Auswahl auf jeder Zelle, auch ohne Aufnahmeordner. Ihr
+  letzter Eintrag «Tag und Gruppe wählen» führt von weit unten zu den Tagen, Runter zurück zur selben Zelle. Auf einer
+  nicht geladenen Zelle öffnet auch kurzes OK ohne Aufnahmeordner die Auswahl, nach einem Fehlschlag mit «Nochmals».
+- **Serie:** Ob eine Sendung läuft, entscheidet die App beim Senden. Beginnt sie unter dem offenen Dialog, wird die
+  laufende Folge mit aufgenommen (TV und Handy; das Web fehlt noch).
+- **Aufbau:** Ein Tastendruck im Führer baut nur noch den Führer neu, nicht die Seite oder das Bild darunter. Ein Test
+  zählt das, ohne Zeitmessung.
+- **Fokus:** Verschwindet der fokussierte Tag um Mitternacht oder eine Gruppe, geht der Fokus auf den gewählten Knopf.
+  «Aufnehmen» bleibt stehen, wenn die Sendung unter der Auswahl endet, und sagt dann «beendet». Die Auswahl einer
+  ladenden Zelle folgt der Antwort. Eine gehaltene Taste verlässt eine Leiste nur einmal, die Programmtaste schaltet
+  nur einmal.
+- **Anzeige:** Links steht nach jedem Schritt eine halbe Stunde (nur TV, der Kern ist unverändert). Eine Zeile, die nicht
+  ganz passt, läuft aus; am Ende der Liste beginnt oben eine ganze Zeile. Der Kopf nennt die Kennzeichen der Zelle. Die
+  Zeile unter dem Raster behält immer ihren Platz und sagt, was OK kurz und gehalten tut.
+
+Belege: Je Punkt zuerst rot, wo es Verhalten ist (Taste OK 10 von 12, Serie 2 am TV und 2 am Handy, Verhalten 11, Anzeige
+6). Danach alle Tests der TV-App 519 von 519. Bilder aus Robolectric in 34 Zuständen angesehen, auch ohne
+Aufnahmeordner, Englisch und Schrift 130 %. Nicht geprüft: Gerät oder Emulator.
+
+Offen: das Web für die Serie. Im Kopf steht bei einer laufenden Aufnahme das Wort des Kennzeichens, «Läuft»; ohne das
+Zeichen daneben kann das als «Sendung läuft» gelesen werden.
 
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
