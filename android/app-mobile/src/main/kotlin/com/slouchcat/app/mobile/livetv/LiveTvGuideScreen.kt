@@ -114,6 +114,7 @@ object LiveTvGuideKeys {
     const val RECORD = "livetv-guide-record"
     const val STOP = "livetv-guide-stop"
     const val OPEN_RECORDING = "livetv-guide-open-recording"
+    const val OPEN_RULE = "livetv-guide-open-rule"
 
     fun mark(channelId: Long, cell: Int) = "livetv-guide-mark-$channelId-$cell"
 
@@ -259,7 +260,11 @@ private fun GuideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: I
         cell.end <= now -> Unit
         mark == null -> SlouchcatButton(
             stringResource(R.string.liveTv_recordings_choice_record),
-            onClick = { recordings.onRecordProgramme(row.channel, programme?.takeIf { !row.noData }, running) },
+            // Without a programme (no data, a gap) always from now (W-C of the review of 7b).
+            onClick = {
+                val shown = programme?.takeIf { !row.noData }
+                recordings.onRecordProgramme(row.channel, shown, running || shown == null)
+            },
             kind = ButtonKind.Secondary,
             leadingIcon = SlouchcatIcon.Record,
             modifier = Modifier.testTag(LiveTvGuideKeys.RECORD),
@@ -268,7 +273,7 @@ private fun GuideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: I
             val recording = mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording
             SlouchcatButton(
                 stringResource(if (recording) R.string.liveTv_recordings_choice_stop else R.string.liveTv_recordings_choice_cancel),
-                onClick = { recordings.onStopMark(mark, title) },
+                onClick = { recordings.onStopMark(mark, title, programme.seriesRule != null) },
                 kind = ButtonKind.Secondary,
                 leadingIcon = SlouchcatIcon.Close,
                 modifier = Modifier.testTag(LiveTvGuideKeys.STOP),
@@ -276,23 +281,25 @@ private fun GuideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: I
         }
         else -> Unit
     }
-    val open = recordings.onAll
-    if (open != null && (mark != null || programme?.seriesRule != null)) {
-        val rule = mark == null
+    val open = recordings.onAll ?: return
+    if (mark != null) {
         SlouchcatButton(
-            stringResource(if (rule) R.string.liveTv_recordings_choice_rule else R.string.liveTv_recordings_choice_open),
+            stringResource(R.string.liveTv_recordings_choice_open),
             onClick = {
                 val details = recordings.onOpenMark
-                if (mark != null && details != null) details(mark.id) else open(
-                    when {
-                        rule -> RecordingsTab.Rules
-                        mark?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording -> RecordingsTab.Running
-                        else -> RecordingsTab.Upcoming
-                    },
-                )
+                if (details != null) details(mark.id) else open(if (mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording) RecordingsTab.Running else RecordingsTab.Upcoming)
             },
             kind = ButtonKind.Ghost,
             modifier = Modifier.testTag(LiveTvGuideKeys.OPEN_RECORDING),
+        )
+    }
+    // A programme a series rule covers, also a planned episode of it (W-A of the review of 7b).
+    if (programme?.seriesRule != null) {
+        SlouchcatButton(
+            stringResource(R.string.liveTv_recordings_choice_rule),
+            onClick = { open(RecordingsTab.Rules) },
+            kind = ButtonKind.Ghost,
+            modifier = Modifier.testTag(if (mark == null) LiveTvGuideKeys.OPEN_RECORDING else LiveTvGuideKeys.OPEN_RULE),
         )
     }
 }

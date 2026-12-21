@@ -193,9 +193,13 @@ private fun ChannelRow(channel: LiveChannel, current: Boolean, lastWatched: Bool
             Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
             // Marked with a word, never by colour alone (E-M2: marked, not started).
             if (lastWatched && !current) Badge(stringResource(R.string.liveTv_lastWatched), tone = BadgeTone.Accent, icon = SlouchcatIcon.Clock, modifier = Modifier.testTag(LiveTvListKeys.LAST_WATCHED))
-            // Concept 32, 14.2: the account records this channel now, said with a word and a sign.
-            if (channel.now?.recording?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording) {
-                Badge(stringResource(R.string.liveTv_recordings_state_recording), tone = BadgeTone.Accent, icon = SlouchcatIcon.Record, modifier = Modifier.testTag(LiveTvListKeys.recording(channel.id)))
+            // Concept 32, 14.2: the account records this channel now or waits to, said with a word and a sign (web `RecordingNote`).
+            when (rowMark(channel)?.state) {
+                LiveRecordingMark.State.LiveRecordingMarkStateRecording ->
+                    Badge(stringResource(R.string.liveTv_recordings_state_recording), tone = BadgeTone.Accent, icon = SlouchcatIcon.Record, modifier = Modifier.testTag(LiveTvListKeys.recording(channel.id)))
+                LiveRecordingMark.State.LiveRecordingMarkStateWaiting ->
+                    Badge(stringResource(R.string.liveTv_recordings_state_waiting), icon = SlouchcatIcon.Clock, modifier = Modifier.testTag(LiveTvListKeys.recording(channel.id)))
+                else -> Unit
             }
             if (channel.unplayable != null) Text(stringResource(R.string.liveTv_notPlayableHere), style = SlouchcatType.caption, color = c.tx3)
             NowAndNext(LiveNowNext.of(channel, clock.now), clock, noGuide = false)

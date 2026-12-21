@@ -101,7 +101,7 @@ class LiveTvGuideRecordingsTest {
         onRecord = {},
         onRetry = {},
         onRecordProgramme = { channel, programme, running -> asked += "record:${channel.id}:${programme?.title}:$running" },
-        onStopMark = { mark, title -> asked += "stop:${mark.state.value}:$title" },
+        onStopMark = { mark, title, rule -> asked += if (rule) "stop:${mark.state.value}:$title:rule" else "stop:${mark.state.value}:$title" },
     )
 
     private fun show(ui: LiveTvGuideUi, recorded: LiveTvRecordings? = recordings()) {
@@ -208,5 +208,39 @@ class LiveTvGuideRecordingsTest {
         assertFalse(exists(LiveTvGuideKeys.STOP))
         assertFalse(exists(LiveTvGuideKeys.RECORD))
         assertTrue(exists(LiveTvGuideKeys.WATCH))
+    }
+
+    // Correction round of 7b (W-A behaviour, W-B, W-C).
+
+    private fun readyOf(shown: Map<Long, List<LiveProgramme>>, time: Instant): LiveTvGuideUi {
+        val from = LiveGuideTimes.slotStart(now, zone).minus(Duration.ofHours(1))
+        val until = from.plus(Duration.ofHours(6))
+        val data = LiveGuideData(from, from).plus(LiveGuide(channels.map { LiveGuideChannel(it.id, shown[it.id].orEmpty()) }), until)
+        return LiveTvGuideUi(GuideState.Ready(data.rows(channels)), from, from.plus(Duration.ofHours(24)), data.until, now, zone, 0, time)
+    }
+
+    /** A planned episode of a series rule: «Aufnahme absagen» names the rule for the message (W-B), and «Serienregel öffnen» is there beside «Aufnahme öffnen» (W-A). */
+    @Test @Config(qualifiers = PHONE)
+    fun aPlannedEpisodeOfARuleOffersTheRuleToo() {
+        val episode = LiveProgramme(
+            at("2026-12-11T21:00:00Z"),
+            at("2026-12-11T22:00:00Z"),
+            "Serie",
+            recording = mark(LiveRecordingMark.State.LiveRecordingMarkStatePlanned, true),
+            seriesRule = LiveRecordingRuleMark("rule-2", canEdit = true),
+        )
+        show(readyOf(mapOf(3L to listOf(LiveProgramme(at("2026-12-11T19:00:00Z"), at("2026-12-11T21:00:00Z"), "Vorher"), episode)), t("2026-12-11T21:30:00Z")))
+        compose.onNodeWithTag(LiveTvGuideKeys.STOP).performClick()
+        compose.onNodeWithTag(LiveTvGuideKeys.OPEN_RECORDING).performClick()
+        compose.onNodeWithTag(LiveTvGuideKeys.OPEN_RULE).performClick()
+        assertEquals(listOf("stop:planned:Serie:rule", "all:Upcoming", "all:Rules"), asked)
+    }
+
+    /** W-C: a gap without a programme records from now (the sheet's instant recording), never «programmieren». */
+    @Test @Config(qualifiers = PHONE)
+    fun aGapWithoutAProgrammeRecordsNow() {
+        show(readyOf(mapOf(3L to listOf(LiveProgramme(at("2026-12-11T19:00:00Z"), at("2026-12-11T20:00:00Z"), "Vorher"))), t("2026-12-11T21:30:00Z")))
+        compose.onNodeWithTag(LiveTvGuideKeys.RECORD).performClick()
+        assertEquals(listOf("record:3:null:true"), asked)
     }
 }
