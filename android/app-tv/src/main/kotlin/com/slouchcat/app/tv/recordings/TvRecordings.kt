@@ -28,13 +28,17 @@ import com.slouchcat.core.media.data.RecordingFilter
 import com.slouchcat.core.browse.recordings.RecordingsUiState
 import com.slouchcat.core.browse.recordings.RecordingsViewModel
 import com.slouchcat.core.browse.recordings.recordingErrorRes
+import com.slouchcat.core.browse.recordings.recordingTitle
+import com.slouchcat.core.browse.recordings.stopOutcome
+import com.slouchcat.core.browse.recordings.stopWordsAfter
+import com.slouchcat.core.browse.recordings.stoppedText
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.strings.R
 import java.time.OffsetDateTime
 
 /** What lies over a page of the recordings: a menu or a question (14.5 to 14.9). */
-sealed interface RecordingOverlay {
+internal sealed interface RecordingOverlay {
     data class Record(val target: RecordTarget) : RecordingOverlay
 
     /** «Aufnahme beenden?» or «Aufnahme absagen?» of a mark (the button of a channel line, the guide). */
@@ -57,35 +61,6 @@ sealed interface RecordingOverlay {
 }
 
 /**
- * The mark of the programme running now that a channel line acts on: only a recording that
- * records or waits (web `markOf`); a planned mark on the running programme does not count (H-c of
- * the review of 7b).
- */
-fun rowMark(now: com.slouchcat.core.api.generated.models.LiveProgrammeBrief?): LiveRecordingMark? =
-    now?.recording?.takeIf { it.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording || it.state == LiveRecordingMark.State.LiveRecordingMarkStateWaiting }
-
-/**
- * The words after a stop (web `stopOutcomeText`): [running] ended; else an episode a series [rule]
- * covers off the plan; else the planning [removed] (14.4, without a question) or called off.
- */
-fun stopOutcome(running: Boolean, rule: Boolean, removed: Boolean): Int = when {
-    running -> R.string.liveTv_recordings_done_stopped
-    rule -> R.string.liveTv_recordings_done_cancelledRule
-    removed -> R.string.liveTv_recordings_done_removed
-    else -> R.string.liveTv_recordings_done_cancelled
-}
-
-/** The words kept for the next «Stopped» after [message]: only that message uses them up (N-6 of the review of 7b). */
-fun stopWordsAfter(message: RecordingActionMessage, words: Int?): Int? = if (message == RecordingActionMessage.Stopped) null else words
-
-/** The message after a call-off of a list: a running recording ended, a planned episode of a series off the plan, or a planned one removed. */
-fun stoppedText(recording: LiveRecording?): Int = stopOutcome(
-    running = recording?.state == LiveRecordingState.LiveRecordingStateRecording,
-    rule = recording?.kind == LiveRecordingKind.LiveRecordingKindSeries,
-    removed = true,
-)
-
-/**
  * The recordings of a TV page (concept 32, package 7 step C): the area's state ([state], the
  * server's; [available] only with the TV right and a folder, L-2, E-M9), the images, and what the
  * page may ask: [record] opens «Aufnehmen», [stopMark] ends or calls off the recording of a mark
@@ -94,7 +69,7 @@ fun stoppedText(recording: LiveRecording?): Int = stopOutcome(
  * mark a profile may change is the server's (`canEdit`, rule 12).
  */
 @Stable
-class TvRecordings internal constructor(
+internal class TvRecordings internal constructor(
     val state: RecordingsUiState,
     val images: ServerImages?,
     private val show: (RecordingOverlay) -> Unit,
@@ -143,7 +118,7 @@ class TvRecordings internal constructor(
  * read again). [onClosed]: a menu or question closed (the page puts its focus back).
  */
 @Composable
-fun rememberTvRecordings(graph: TvGraph, owner: ViewModelStoreOwner, onChanged: () -> Unit = {}, onClosed: () -> Unit = {}): TvRecordings {
+internal fun rememberTvRecordings(graph: TvGraph, owner: ViewModelStoreOwner, onChanged: () -> Unit = {}, onClosed: () -> Unit = {}): TvRecordings {
     val epoch by graph.session.epoch.collectAsStateWithLifecycle()
     val area = viewModel(owner, key = "$AREA-$epoch") { RecordingsViewModel(graph.session, graph.media.recordings) }
     val actions = viewModel(owner, key = "$ACTIONS-$epoch") { RecordingActionsViewModel(graph.session, graph.media.recordings) }

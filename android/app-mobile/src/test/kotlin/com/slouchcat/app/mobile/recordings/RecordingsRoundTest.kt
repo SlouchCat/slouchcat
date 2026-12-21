@@ -9,7 +9,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.slouchcat.app.mobile.livetv.PHONE
 import com.slouchcat.app.mobile.livetv.s
-import com.slouchcat.app.mobile.livetv.stopOutcome
+import com.slouchcat.core.browse.recordings.stopOutcome
 import com.slouchcat.app.mobile.testing.reveal
 import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingCreate

@@ -1,5 +1,6 @@
 package com.slouchcat.app.mobile.player
 
+import com.slouchcat.core.browse.recordings.recordingTitle
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.os.SystemClock
@@ -50,7 +51,6 @@ import com.slouchcat.app.mobile.AppGraph
 import com.slouchcat.app.mobile.browse.PlayerRoute
 import com.slouchcat.app.mobile.browse.RecordingPlayerRoute
 import com.slouchcat.app.mobile.recordings.clockTime
-import com.slouchcat.app.mobile.recordings.recordingTitle
 import com.slouchcat.app.mobile.shell.AppScope
 import com.slouchcat.app.mobile.shell.Feature
 import com.slouchcat.core.api.generated.models.LiveRecordingState

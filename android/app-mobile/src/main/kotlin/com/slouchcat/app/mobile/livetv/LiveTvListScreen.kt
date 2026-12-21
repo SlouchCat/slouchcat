@@ -1,5 +1,6 @@
 package com.slouchcat.app.mobile.livetv
 
+import com.slouchcat.core.browse.recordings.rowMark
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -196,7 +197,7 @@ private fun ChannelRow(channel: LiveChannel, current: Boolean, lastWatched: Bool
             if (lastWatched && !current) Badge(stringResource(R.string.liveTv_lastWatched), tone = LAST_WATCHED_TONE, icon = SlouchcatIcon.Clock, modifier = Modifier.testTag(LiveTvListKeys.LAST_WATCHED))
             // Concept 32, 14.2: the account records this channel now or waits to, said with a word and a sign (web `RecordingNote`).
             // The marks of recordings only where the profile has recordings (H10 of the design review of 7b, with H-15).
-            when (rowMark(channel)?.state?.takeIf { marks }) {
+            when (rowMark(channel.now)?.state?.takeIf { marks }) {
                 LiveRecordingMark.State.LiveRecordingMarkStateRecording ->
                     Badge(stringResource(R.string.liveTv_recordings_state_recording), tone = BadgeTone.Accent, icon = SlouchcatIcon.Record, modifier = Modifier.testTag(LiveTvListKeys.recording(channel.id)))
                 LiveRecordingMark.State.LiveRecordingMarkStateWaiting ->

@@ -1,5 +1,8 @@
 package com.slouchcat.app.mobile.recordings
 
+import com.slouchcat.core.browse.recordings.recordingNoteRes
+import com.slouchcat.core.browse.recordings.ruleState
+import com.slouchcat.core.browse.recordings.recordingTitle
 import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -116,9 +119,6 @@ internal object RecordingKeys {
     fun card(id: String) = "recording-card-$id"
 }
 
-/** The title a recording shows: the match's, else the programme's, else the channel. */
-internal fun recordingTitle(recording: LiveRecording): String = recording.metadata?.title ?: recording.programme?.title ?: recording.channelName
-
 /** A time of the day on the device's clock. */
 @Composable
 internal fun clockTime(time: OffsetDateTime): String {
@@ -152,13 +152,7 @@ private fun minutes(from: OffsetDateTime, to: OffsetDateTime): Long = Duration.b
  */
 @Composable
 internal fun recordingNote(recording: LiveRecording): String? {
-    val parts = buildList {
-        val ended = recording.state in setOf(LiveRecordingState.LiveRecordingStateIncomplete, LiveRecordingState.LiveRecordingStateCancelled, LiveRecordingState.LiveRecordingStateFailed)
-        if (ended) recordingReasonRes(recording.reason)?.let { add(stringResource(it)) }
-        if (recording.fileMissing == true) add(stringResource(R.string.liveTv_recordings_hint_fileMissing))
-        if (recording.programmeLost == true) add(stringResource(R.string.liveTv_recordings_hint_programmeLost))
-        if (recording.notRunHere) add(stringResource(R.string.liveTv_recordings_hint_notRunHere))
-    }
+    val parts = recordingNoteRes(recording).map { stringResource(it) }
     // Sentences joined by the format of the language, not by a space (N-7 of the review of 7b).
     val sentences = stringResource(R.string.format_sentences)
     return parts.takeIf { it.isNotEmpty() }?.reduce { first, second -> String.format(sentences, first, second) }
@@ -322,17 +316,6 @@ internal fun PlannedRow(recording: LiveRecording, images: ServerImages?, onMenu:
         }
         SlouchcatIconButton(SlouchcatIcon.Dots, stringResource(R.string.liveTv_recordings_planned_menu, title), onMenu, modifier = Modifier.testTag(RecordingKeys.menu(recording.id)))
     }
-}
-
-/** The word of the state of a rule (7.6, 14.4), with what it means. */
-private data class RuleState(val word: Int, val ok: Boolean)
-
-private fun ruleState(rule: LiveRecordingRule): RuleState = when {
-    rule.notRunHere -> RuleState(R.string.liveTv_recordings_rule_state_notRunHere, false)
-    rule.channelMissing -> RuleState(R.string.liveTv_recordings_rule_state_channelMissing, false)
-    rule.limitReached -> RuleState(R.string.liveTv_recordings_rule_state_limitReached, false)
-    rule.resting -> RuleState(R.string.liveTv_recordings_rule_state_resting, false)
-    else -> RuleState(R.string.liveTv_recordings_rule_state_active, true)
 }
 
 /**

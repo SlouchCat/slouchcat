@@ -1,0 +1,97 @@
+package com.slouchcat.core.browse.recordings
+
+import androidx.annotation.StringRes
+import com.slouchcat.core.api.generated.models.LiveProgramme
+import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
+import com.slouchcat.core.api.generated.models.LiveRecording
+import com.slouchcat.core.api.generated.models.LiveRecordingKind
+import com.slouchcat.core.api.generated.models.LiveRecordingMark
+import com.slouchcat.core.api.generated.models.LiveRecordingRule
+import com.slouchcat.core.api.generated.models.LiveRecordingState
+import com.slouchcat.core.strings.R
+
+/*
+ * The plain rules both apps follow when they show recordings (concept 32, 14.2 to 14.6; H-11 of the
+ * review of 7c): which mark a channel line acts on, the words after a stop, the state of a rule, the
+ * notes of a recording and the marks of a guide cell. No drawing here: the apps put the keys into
+ * their own words and shapes. Only the server's values are read (rule 12).
+ */
+
+/** The title a recording shows: the match's, else the programme's, else the channel. */
+fun recordingTitle(recording: LiveRecording): String = recording.metadata?.title ?: recording.programme?.title ?: recording.channelName
+
+/**
+ * The mark of the programme running now ([now]) that a channel line and the live picture act on:
+ * only a recording that records or waits (web `markOf`); a planned mark on the running programme
+ * does not count (H-c of the review of 7b).
+ */
+fun rowMark(now: LiveProgrammeBrief?): LiveRecordingMark? =
+    now?.recording?.takeIf { it.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording || it.state == LiveRecordingMark.State.LiveRecordingMarkStateWaiting }
+
+/**
+ * The words after a stop (web `stopOutcomeText`): [running] ended; else an episode a series [rule]
+ * covers off the plan; else the planning [removed] (14.4, without a question) or called off.
+ */
+@StringRes
+fun stopOutcome(running: Boolean, rule: Boolean, removed: Boolean): Int = when {
+    running -> R.string.liveTv_recordings_done_stopped
+    rule -> R.string.liveTv_recordings_done_cancelledRule
+    removed -> R.string.liveTv_recordings_done_removed
+    else -> R.string.liveTv_recordings_done_cancelled
+}
+
+/**
+ * The words kept for the next «Stopped» after [message]: only that message uses them up; another
+ * message in between (a recording ordered meanwhile) leaves them (N-6 of the review of 7b).
+ */
+fun stopWordsAfter(message: RecordingActionMessage, words: Int?): Int? = if (message == RecordingActionMessage.Stopped) null else words
+
+/** The message after a call-off of a list: a running recording ended, a planned episode of a series off the plan, or a planned one removed. */
+@StringRes
+fun stoppedText(recording: LiveRecording?): Int = stopOutcome(
+    running = recording?.state == LiveRecordingState.LiveRecordingStateRecording,
+    rule = recording?.kind == LiveRecordingKind.LiveRecordingKindSeries,
+    removed = true,
+)
+
+/** The word of the state of a rule (7.6, 14.4), the sentence that explains it, and whether it works as it should. */
+data class RuleState(@param:StringRes val word: Int, @param:StringRes val hint: Int, val ok: Boolean)
+
+fun ruleState(rule: LiveRecordingRule): RuleState = when {
+    rule.notRunHere -> RuleState(R.string.liveTv_recordings_rule_state_notRunHere, R.string.liveTv_recordings_rule_hint_notRunHere, false)
+    rule.channelMissing -> RuleState(R.string.liveTv_recordings_rule_state_channelMissing, R.string.liveTv_recordings_rule_hint_channelMissing, false)
+    rule.limitReached -> RuleState(R.string.liveTv_recordings_rule_state_limitReached, R.string.liveTv_recordings_rule_hint_limitReached, false)
+    rule.resting -> RuleState(R.string.liveTv_recordings_rule_state_resting, R.string.liveTv_recordings_rule_hint_resting, false)
+    else -> RuleState(R.string.liveTv_recordings_rule_state_active, R.string.liveTv_recordings_rule_hint_active, true)
+}
+
+/** Ended early, failed or called off: the states whose reason a recording names. */
+private val ENDED = setOf(LiveRecordingState.LiveRecordingStateIncomplete, LiveRecordingState.LiveRecordingStateCancelled, LiveRecordingState.LiveRecordingStateFailed)
+
+/**
+ * The sentences below a recording, in this order: why it ended early, failed or misses a part, and
+ * the hints «Datei fehlt», «Sendung nicht mehr in den Programmdaten», «Läuft nicht auf diesem
+ * Server» (14.4). Empty without any; the apps join them with `format_sentences`.
+ */
+fun recordingNoteRes(recording: LiveRecording): List<Int> = buildList {
+    if (recording.state in ENDED) recordingReasonRes(recording.reason)?.let(::add)
+    if (recording.fileMissing == true) add(R.string.liveTv_recordings_hint_fileMissing)
+    if (recording.programmeLost == true) add(R.string.liveTv_recordings_hint_programmeLost)
+    if (recording.notRunHere) add(R.string.liveTv_recordings_hint_notRunHere)
+}
+
+/** The marks of a programme in the guide (14.6): planned (also waiting), running, series. */
+enum class GuideMark { Planned, Running, Series }
+
+/** The marks of [programme], in this order and at most two, like the web's `marksOf`: a waiting recording counts as planned. */
+fun marksOf(programme: LiveProgramme?): List<GuideMark> {
+    programme ?: return emptyList()
+    return buildList {
+        when (programme.recording?.state) {
+            LiveRecordingMark.State.LiveRecordingMarkStateRecording -> add(GuideMark.Running)
+            LiveRecordingMark.State.LiveRecordingMarkStatePlanned, LiveRecordingMark.State.LiveRecordingMarkStateWaiting -> add(GuideMark.Planned)
+            else -> Unit
+        }
+        if (programme.seriesRule != null) add(GuideMark.Series)
+    }
+}

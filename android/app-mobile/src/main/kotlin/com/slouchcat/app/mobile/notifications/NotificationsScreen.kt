@@ -1,5 +1,6 @@
 package com.slouchcat.app.mobile.notifications
 
+import com.slouchcat.core.browse.recordings.recordingTitle
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,7 +70,6 @@ import com.slouchcat.core.media.MoreState
 import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.media.aboutWish
 import androidx.compose.ui.platform.testTag
-import com.slouchcat.app.mobile.recordings.recordingTitle
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.browse.notifications.RecordingLookup
 import com.slouchcat.core.browse.recordings.recordingReasonRes

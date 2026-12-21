@@ -1,5 +1,9 @@
 package com.slouchcat.app.mobile.livetv
 
+import com.slouchcat.core.browse.recordings.stoppedText
+import com.slouchcat.core.browse.recordings.stopWordsAfter
+import com.slouchcat.core.browse.recordings.stopOutcome
+import com.slouchcat.core.browse.recordings.rowMark
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -79,14 +83,6 @@ class LiveTvRecordings(
     val available: Boolean get() = state.available
 }
 
-/**
- * The mark of the programme running now that a channel line and the live picture act on: only a
- * recording that records or waits (web `markOf`); a planned mark on the running programme does not
- * count (H-c of the review of 7b).
- */
-internal fun rowMark(channel: LiveChannel?): LiveRecordingMark? =
-    channel?.now?.recording?.takeIf { it.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording || it.state == LiveRecordingMark.State.LiveRecordingMarkStateWaiting }
-
 /** The label of the button of a line or the live picture: record, end (running), call off (waiting), or open. */
 @Composable
 private fun recordLabel(channel: LiveChannel, mark: LiveRecordingMark?): String = when {
@@ -106,7 +102,7 @@ private fun recordLabel(channel: LiveChannel, mark: LiveRecordingMark?): String 
 @Composable
 internal fun RecordButton(channel: LiveChannel, canOpen: Boolean, onRecord: (LiveChannel) -> Unit) {
     val c = SlouchcatTheme.colors
-    val mark = rowMark(channel)
+    val mark = rowMark(channel.now)
     val stoppable = mark?.canEdit == true
     if (mark != null && !stoppable && !canOpen) return
     val label = recordLabel(channel, mark)
@@ -118,12 +114,6 @@ internal fun RecordButton(channel: LiveChannel, canOpen: Boolean, onRecord: (Liv
         modifier = Modifier.testTag(LiveTvListKeys.record(channel.id)),
     )
 }
-
-/**
- * The words kept for the next «Stopped» after [message]: only that message uses them up; another
- * message in between (a recording ordered meanwhile) leaves them (N-6 of the review of 7b).
- */
-internal fun stopWordsAfter(message: RecordingActionMessage, words: Int?): Int? = if (message == RecordingActionMessage.Stopped) null else words
 
 /** The sign of the button of a line: ✕ where it ends or calls off the recording, like the guide and the details (H2 of the design review of 7b); else the record sign. */
 internal fun rowButtonIcon(mark: LiveRecordingMark?): SlouchcatIcon = if (mark?.canEdit == true) SlouchcatIcon.Close else SlouchcatIcon.Record
@@ -138,7 +128,7 @@ internal fun rowButtonIcon(mark: LiveRecordingMark?): SlouchcatIcon = if (mark?.
 @Composable
 internal fun RecordAction(channel: LiveChannel, recordings: LiveTvRecordings, tool: Boolean) {
     val c = SlouchcatTheme.colors
-    val mark = rowMark(channel)
+    val mark = rowMark(channel.now)
     val stoppable = mark?.canEdit == true
     if (mark != null && !stoppable && recordings.onAll == null && recordings.onOpenMark == null) return
     val label = recordLabel(channel, mark)
@@ -285,7 +275,7 @@ internal fun liveTvRecordings(
         onAll = openRecordings,
         onSheet = { sheet = it },
         onRecord = { channel ->
-            val mark = rowMark(channel)
+            val mark = rowMark(channel.now)
             val now = channel.now
             when {
                 mark == null -> target = RecordTarget(channel.id, channel.name, logo(channel), now?.title, now?.start, now?.end, running = true)
@@ -315,24 +305,6 @@ internal fun showRecordingsMessage(notices: ShellNotices, message: RecordingsMes
         RecordingsMessage.RuleDeleted -> notices.show(R.string.liveTv_recordings_done_ruleDeleted)
         is RecordingsMessage.Failed -> notices.show(recordingErrorRes(message.code))
     }
-}
-
-/** The message after a call-off: a running recording ended, a planned episode of a series off the plan, or a planned one removed. */
-internal fun stoppedText(recording: LiveRecording?): Int = stopOutcome(
-    running = recording?.state == LiveRecordingState.LiveRecordingStateRecording,
-    rule = recording?.kind == LiveRecordingKind.LiveRecordingKindSeries,
-    removed = true,
-)
-
-/**
- * The words after a stop (web `stopOutcomeText`): [running] ended; else an episode a series [rule]
- * covers off the plan; else the planning [removed] (14.4, without a question) or called off.
- */
-internal fun stopOutcome(running: Boolean, rule: Boolean, removed: Boolean): Int = when {
-    running -> R.string.liveTv_recordings_done_stopped
-    rule -> R.string.liveTv_recordings_done_cancelledRule
-    removed -> R.string.liveTv_recordings_done_removed
-    else -> R.string.liveTv_recordings_done_cancelled
 }
 
 private const val AREA = "livetv-recordings"

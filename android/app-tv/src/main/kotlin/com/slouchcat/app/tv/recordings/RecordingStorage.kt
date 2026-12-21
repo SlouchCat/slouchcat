@@ -33,7 +33,7 @@ import com.slouchcat.core.design.SlouchcatTokens
 import com.slouchcat.core.strings.R
 
 /** Test tags of the storage of the account. */
-object RecordingStorageKeys {
+internal object RecordingStorageKeys {
     const val STORAGE = "recording-storage"
     const val BAR = "recording-storage-bar"
 }
@@ -46,7 +46,7 @@ object RecordingStorageKeys {
  * read, not used, and the screen reader reads it as one sentence.
  */
 @Composable
-fun RecordingStorage(storage: LiveRecordingStorage, modifier: Modifier = Modifier) {
+internal fun RecordingStorage(storage: LiveRecordingStorage, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     Column(modifier.fillMaxWidth().testTag(RecordingStorageKeys.STORAGE), verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
         if (storage.state == LiveRecordingFolderState.LiveRecordingFolderStateUnavailable) {

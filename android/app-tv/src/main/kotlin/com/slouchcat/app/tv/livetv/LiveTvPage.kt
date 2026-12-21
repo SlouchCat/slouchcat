@@ -45,7 +45,7 @@ import com.slouchcat.app.tv.shell.LocalContentStart
 import com.slouchcat.app.tv.recordings.RecordTarget
 import com.slouchcat.app.tv.recordings.RecordingsArea
 import com.slouchcat.app.tv.recordings.TvRecordings
-import com.slouchcat.app.tv.recordings.rowMark
+import com.slouchcat.core.browse.recordings.rowMark
 import com.slouchcat.app.tv.ui.BadgeTone
 import com.slouchcat.app.tv.ui.FocusMemory
 import com.slouchcat.app.tv.ui.StartFocus
@@ -68,7 +68,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Test tags of the page «Fernsehen». */
-object LiveTvPageKeys {
+internal object LiveTvPageKeys {
     const val PAGE = "livetv-page"
     const val GUIDE = "livetv-page-guide"
     const val HINT = "livetv-page-hint"
@@ -92,7 +92,7 @@ object LiveTvPageKeys {
 }
 
 /** What the page «Fernsehen» asks of its feature. */
-interface LiveTvPageEvents {
+internal interface LiveTvPageEvents {
     /** A line chosen: the live picture opens with its channel (E-M2: only now a reception). */
     fun onWatch(channelId: Long)
 
@@ -135,7 +135,7 @@ internal object LiveTvPageFocus {
  * one with the smallest number; back from the picture at the channel that ran.
  */
 @Composable
-fun LiveTvPage(
+internal fun LiveTvPage(
     ui: LiveTvUi,
     lastSeen: Long?,
     returned: Long?,

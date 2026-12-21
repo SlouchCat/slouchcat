@@ -1,5 +1,6 @@
 package com.slouchcat.app.tv.recordings
 
+import com.slouchcat.core.browse.recordings.recordingTitle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +51,7 @@ import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.strings.R
 
 /** Test tags of the tiles and cards of the recordings. */
-object RecordingTileKeys {
+internal object RecordingTileKeys {
     fun line(id: String) = "recording-line-$id"
 
     fun card(id: String) = "recording-card-$id"
@@ -59,11 +60,11 @@ object RecordingTileKeys {
 }
 
 /** The word of a state with its tone and sign (14.1: never the colour alone). */
-data class StateBadge(val text: String, val tone: BadgeTone, val icon: ImageVector?)
+internal data class StateBadge(val text: String, val tone: BadgeTone, val icon: ImageVector?)
 
 /** The badge of [state]; `null` for one a newer server sends. */
 @Composable
-fun stateBadge(state: LiveRecordingState): StateBadge? {
+internal fun stateBadge(state: LiveRecordingState): StateBadge? {
     val word = recordingStateRes(state)?.let { stringResource(it) } ?: return null
     return when (state) {
         // `BadgeTone.Accent` draws the dot of «● Aufnahme läuft».
@@ -85,7 +86,7 @@ fun stateBadge(state: LiveRecordingState): StateBadge? {
  * everything as one name; OK [onClick] (the menu of its actions).
  */
 @Composable
-fun RecordingLine(
+internal fun RecordingLine(
     logo: Any?,
     title: String,
     line: String,
@@ -131,7 +132,7 @@ fun RecordingLine(
  * the screen reader reads state, title, channel and date and the reason.
  */
 @Composable
-fun RecordingCard(recording: LiveRecording, images: ServerImages?, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp? = CardShape.Poster.width) {
+internal fun RecordingCard(recording: LiveRecording, images: ServerImages?, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp? = CardShape.Poster.width) {
     val title = recordingTitle(recording)
     val separator = stringResource(R.string.format_separator)
     val series = isSeriesCard(recording)
@@ -169,7 +170,7 @@ fun RecordingCard(recording: LiveRecording, images: ServerImages?, onClick: () -
  * block, not a variant of [TvCard] (decision of 20 December 2026); frame and focus as a card.
  */
 @Composable
-fun RecordingFallbackCard(
+internal fun RecordingFallbackCard(
     logo: Any?,
     overline: String,
     title: String,

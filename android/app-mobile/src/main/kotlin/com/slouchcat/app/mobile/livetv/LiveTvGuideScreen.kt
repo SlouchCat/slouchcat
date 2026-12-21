@@ -1,5 +1,7 @@
 package com.slouchcat.app.mobile.livetv
 
+import com.slouchcat.core.browse.recordings.marksOf
+import com.slouchcat.core.browse.recordings.GuideMark
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -401,21 +403,6 @@ private fun GuideRecordingNote(row: LiveGuideRow, cell: LiveGuideCell, now: Inst
         else -> null
     } ?: return
     Text(stringResource(text), style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.testTag(LiveTvGuideKeys.NOTE))
-}
-
-/** The marks of a programme (14.6), in this order and at most two, like the web's `marksOf`. */
-internal enum class GuideMark { Planned, Running, Series }
-
-internal fun marksOf(programme: LiveProgramme?): List<GuideMark> {
-    programme ?: return emptyList()
-    return buildList {
-        when (programme.recording?.state) {
-            LiveRecordingMark.State.LiveRecordingMarkStateRecording -> add(GuideMark.Running)
-            LiveRecordingMark.State.LiveRecordingMarkStatePlanned, LiveRecordingMark.State.LiveRecordingMarkStateWaiting -> add(GuideMark.Planned)
-            else -> Unit
-        }
-        if (programme.seriesRule != null) add(GuideMark.Series)
-    }
 }
 
 /**

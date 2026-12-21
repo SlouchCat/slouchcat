@@ -29,7 +29,7 @@ import com.slouchcat.core.strings.R
 import java.time.Instant
 
 /** Test tags of the choice of a guide cell. */
-object GuideChoiceKeys {
+internal object GuideChoiceKeys {
     const val MENU = "guide-choice"
     const val WATCH = "guide-choice-watch"
     const val RECORD = "guide-choice-record"
@@ -39,10 +39,10 @@ object GuideChoiceKeys {
 }
 
 /** The cell the choice is open for. */
-data class GuideChoice(val row: LiveGuideRow, val cell: LiveGuideCell)
+internal data class GuideChoice(val row: LiveGuideRow, val cell: LiveGuideCell)
 
 /** What «Aufnehmen» records for a cell: its programme, or from now without programme data (W-C of the review of 7b). */
-fun guideTarget(row: LiveGuideRow, cell: LiveGuideCell, now: Instant, logo: Any?): RecordTarget {
+internal fun guideTarget(row: LiveGuideRow, cell: LiveGuideCell, now: Instant, logo: Any?): RecordTarget {
     val programme = cell.programme
     return RecordTarget(
         row.channel.id,
@@ -59,7 +59,7 @@ fun guideTarget(row: LiveGuideRow, cell: LiveGuideCell, now: Instant, logo: Any?
  * The key Record on a guide cell (14.4): a programme that ended or one already marked says so in a
  * toast; else «Aufnehmen» opens for it.
  */
-fun guideRecordKey(recordings: TvRecordings, row: LiveGuideRow, cell: LiveGuideCell, now: Instant, logo: (LiveChannel) -> Any?, toasts: TvToasts) {
+internal fun guideRecordKey(recordings: TvRecordings, row: LiveGuideRow, cell: LiveGuideCell, now: Instant, logo: (LiveChannel) -> Any?, toasts: TvToasts) {
     val mark = cell.programme?.recording
     when {
         cell.end <= now -> toasts.show(R.string.liveTv_recordings_choice_ended)
@@ -80,7 +80,7 @@ fun guideRecordKey(recordings: TvRecordings, row: LiveGuideRow, cell: LiveGuideC
  * itself.
  */
 @Composable
-fun GuideChoiceMenu(
+internal fun GuideChoiceMenu(
     choice: GuideChoice,
     recordings: TvRecordings,
     now: Instant,

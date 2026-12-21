@@ -1,0 +1,73 @@
+package com.slouchcat.core.browse.recordings
+
+import com.slouchcat.core.api.generated.models.LiveProgramme
+import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
+import com.slouchcat.core.api.generated.models.LiveRecordingMark
+import com.slouchcat.core.api.generated.models.LiveRecordingMetadata
+import com.slouchcat.core.api.generated.models.LiveRecordingReason
+import com.slouchcat.core.api.generated.models.LiveRecordingRuleMark
+import com.slouchcat.core.api.generated.models.LiveRecordingState
+import com.slouchcat.core.browse.testing.liveRecording
+import com.slouchcat.core.browse.testing.recordingRule
+import com.slouchcat.core.strings.R
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.time.OffsetDateTime
+
+/**
+ * The plain rules both apps share (H-11 of the review of 7c): the same answers as the phone app
+ * gave before, and the guide marks like the web's `marksOf` (a waiting recording counts as planned,
+ * H-5 of the review of 7c).
+ */
+class RecordingRulesTest {
+    private val start = OffsetDateTime.parse("2026-12-21T20:15:00Z")
+    private val end = start.plusMinutes(90)
+
+    private fun mark(state: LiveRecordingMark.State) = LiveRecordingMark("rec-1", state, canEdit = true)
+
+    @Test
+    fun aChannelLineActsOnlyOnARecordingThatRunsOrWaits() {
+        val brief = LiveProgrammeBrief("Krimi", start, end)
+        assertNull(rowMark(null))
+        assertNull(rowMark(brief))
+        assertNull(rowMark(brief.copy(recording = mark(LiveRecordingMark.State.LiveRecordingMarkStatePlanned))))
+        assertEquals("rec-1", rowMark(brief.copy(recording = mark(LiveRecordingMark.State.LiveRecordingMarkStateWaiting)))?.id)
+        assertEquals("rec-1", rowMark(brief.copy(recording = mark(LiveRecordingMark.State.LiveRecordingMarkStateRecording)))?.id)
+    }
+
+    @Test
+    fun theGuideMarksAreAtMostTwoAndAWaitingOneIsPlanned() {
+        val programme = LiveProgramme(start, end, "Serie")
+        assertEquals(emptyList<GuideMark>(), marksOf(null))
+        assertEquals(emptyList<GuideMark>(), marksOf(programme))
+        assertEquals(listOf(GuideMark.Planned), marksOf(programme.copy(recording = mark(LiveRecordingMark.State.LiveRecordingMarkStateWaiting))))
+        assertEquals(listOf(GuideMark.Running, GuideMark.Series), marksOf(programme.copy(recording = mark(LiveRecordingMark.State.LiveRecordingMarkStateRecording), seriesRule = LiveRecordingRuleMark("r1", canEdit = true))))
+    }
+
+    @Test
+    fun theWordsAfterAStopAndTheirLife() {
+        assertEquals(R.string.liveTv_recordings_done_stopped, stopOutcome(running = true, rule = true, removed = true))
+        assertEquals(R.string.liveTv_recordings_done_cancelledRule, stopOutcome(running = false, rule = true, removed = false))
+        assertEquals(R.string.liveTv_recordings_done_removed, stopOutcome(running = false, rule = false, removed = true))
+        assertEquals(R.string.liveTv_recordings_done_cancelled, stopOutcome(running = false, rule = false, removed = false))
+        assertEquals(R.string.liveTv_recordings_done_stopped, stoppedText(liveRecording(1, LiveRecordingState.LiveRecordingStateRecording)))
+        assertEquals(R.string.liveTv_recordings_done_removed, stoppedText(liveRecording(1, LiveRecordingState.LiveRecordingStatePlanned)))
+        assertEquals(7, stopWordsAfter(RecordingActionMessage.Deleted, 7))
+        assertNull(stopWordsAfter(RecordingActionMessage.Stopped, 7))
+    }
+
+    @Test
+    fun theTitleTheRuleStateAndTheNotes() {
+        val recording = liveRecording(1, LiveRecordingState.LiveRecordingStateFailed)
+        assertEquals(recording.programme?.title ?: recording.channelName, recordingTitle(recording.copy(metadata = null)))
+        val matched = recording.copy(metadata = LiveRecordingMetadata(match = LiveRecordingMetadata.Match.LiveRecordingMatchAuto, title = "Treffer"))
+        assertEquals("Treffer", recordingTitle(matched))
+        assertEquals(RuleState(R.string.liveTv_recordings_rule_state_active, R.string.liveTv_recordings_rule_hint_active, true), ruleState(recordingRule("r1")))
+        assertEquals(R.string.liveTv_recordings_rule_state_resting, ruleState(recordingRule("r1").copy(resting = true)).word)
+        // The reason first (only for an ended one), then the hints in their order.
+        val noted = recording.copy(reason = LiveRecordingReason.LiveRecordingReasonWriteError, fileMissing = true, notRunHere = true)
+        assertEquals(listOf(recordingReasonRes(LiveRecordingReason.LiveRecordingReasonWriteError), R.string.liveTv_recordings_hint_fileMissing, R.string.liveTv_recordings_hint_notRunHere), recordingNoteRes(noted))
+        assertEquals(emptyList<Int>(), recordingNoteRes(liveRecording(2, LiveRecordingState.LiveRecordingStateRecording).copy(reason = LiveRecordingReason.LiveRecordingReasonWriteError)))
+    }
+}

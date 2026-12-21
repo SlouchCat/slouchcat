@@ -1,5 +1,7 @@
 package com.slouchcat.app.tv.livetv
 
+import com.slouchcat.core.browse.recordings.marksOf
+import com.slouchcat.core.browse.recordings.GuideMark
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -130,27 +132,11 @@ class GuideRecordings(
     val focusTick: Int,
 )
 
-/** A mark of a cell: running, planned or waiting (a single recording), or a series rule. */
-enum class GuideMark { Running, Planned, Waiting, Series }
-
-/** The marks of [cell], at most two (a recording and a rule), never by colour alone (14.4). */
-fun guideMarks(cell: LiveGuideCell): List<GuideMark> {
-    val programme = cell.programme ?: return emptyList()
-    val recording = when (programme.recording?.state) {
-        LiveRecordingMark.State.LiveRecordingMarkStateRecording -> GuideMark.Running
-        LiveRecordingMark.State.LiveRecordingMarkStateWaiting -> GuideMark.Waiting
-        LiveRecordingMark.State.LiveRecordingMarkStatePlanned -> GuideMark.Planned
-        else -> null
-    }
-    return listOfNotNull(recording, GuideMark.Series.takeIf { programme.seriesRule != null })
-}
-
 @Composable
 private fun markWord(mark: GuideMark): String = stringResource(
     when (mark) {
         GuideMark.Running -> R.string.liveTv_recordings_mark_running
         GuideMark.Planned -> R.string.liveTv_recordings_mark_planned
-        GuideMark.Waiting -> R.string.liveTv_recordings_state_waiting
         GuideMark.Series -> R.string.liveTv_recordings_mark_series
     },
 )
@@ -464,7 +450,7 @@ private fun GuideRow(
                         .padding(horizontal = TvDimens.s),
                     contentAlignment = Alignment.CenterStart,
                 ) {
-                    val cellMarks = if (marks) guideMarks(cell) else emptyList()
+                    val cellMarks = if (marks) marksOf(cell.programme) else emptyList()
                     val title = @Composable { modifier: Modifier ->
                         Text(
                             cellTitle(row, cell),
@@ -505,7 +491,7 @@ private fun CellMarks(marks: List<GuideMark>, words: Map<GuideMark, String>, sho
     val c = SlouchcatTheme.colors
     val edge = when {
         GuideMark.Running in marks -> c.accent
-        GuideMark.Waiting in marks || GuideMark.Planned in marks -> c.warn
+        GuideMark.Planned in marks -> c.warn
         else -> c.tx2
     }
     Row(Modifier.fillMaxSize().testTag(LiveTvGuideKeys.marks(channelId, start)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
@@ -513,7 +499,7 @@ private fun CellMarks(marks: List<GuideMark>, words: Map<GuideMark, String>, sho
         for (mark in marks) {
             val tint = when (mark) {
                 GuideMark.Running -> c.accent
-                GuideMark.Planned, GuideMark.Waiting -> c.warn
+                GuideMark.Planned -> c.warn
                 GuideMark.Series -> if (onLight) c.bg else c.tx
             }
             MarkShape(mark, tint)
@@ -538,7 +524,7 @@ private fun MarkShape(mark: GuideMark, tint: androidx.compose.ui.graphics.Color)
     val size = TvDimens.xs * 2
     when (mark) {
         GuideMark.Running -> Box(Modifier.size(size).background(tint, CircleShape))
-        GuideMark.Planned, GuideMark.Waiting -> Box(Modifier.size(size).border(TvDimens.borderThick, tint, CircleShape))
+        GuideMark.Planned -> Box(Modifier.size(size).border(TvDimens.borderThick, tint, CircleShape))
         GuideMark.Series -> Box(Modifier.size(size).rotate(45f).background(tint))
     }
 }
@@ -593,7 +579,7 @@ private fun cellLabel(row: LiveGuideRow, cell: LiveGuideCell?, ui: LiveTvGuideUi
     val title = cellTitle(row, cell)
     val times = if (cell != null && !row.noData) times(cell, ui, locale) else null
     // The words of the marks are always said, also where the cell shows only the shapes.
-    val words = if (marks && cell != null) guideMarks(cell).map { markWord(it) } else emptyList()
+    val words = if (marks && cell != null) marksOf(cell.programme).map { markWord(it) } else emptyList()
     return (listOfNotNull(number, row.channel.name, title, times) + words).joinToString(separator)
 }
 

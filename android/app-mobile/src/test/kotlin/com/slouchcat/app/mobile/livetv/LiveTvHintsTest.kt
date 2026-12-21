@@ -1,5 +1,6 @@
 package com.slouchcat.app.mobile.livetv
 
+import com.slouchcat.core.browse.recordings.stopWordsAfter
 import com.slouchcat.core.api.generated.models.LiveRecordingMark
 import com.slouchcat.core.design.BadgeTone
 import com.slouchcat.core.design.SlouchcatIcon

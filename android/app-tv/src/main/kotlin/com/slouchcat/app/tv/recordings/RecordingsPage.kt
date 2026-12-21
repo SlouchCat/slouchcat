@@ -1,5 +1,6 @@
 package com.slouchcat.app.tv.recordings
 
+import com.slouchcat.core.browse.recordings.ruleState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,7 +51,7 @@ import com.slouchcat.core.media.data.RecordingFilter
 import com.slouchcat.core.strings.R
 
 /** Test tags and focus keys of the page «Aufnahmen». */
-object RecordingsPageKeys {
+internal object RecordingsPageKeys {
     const val PAGE = "recordings-page"
     const val RETRY = "recordings-retry"
     const val EMPTY = "recordings-empty"
@@ -80,7 +81,7 @@ object RecordingsPageKeys {
  * a folder the page says so (the rail has no entry then, E-M9).
  */
 @Composable
-fun RecordingsPage(recordings: TvRecordings, focus: FocusMemory) {
+internal fun RecordingsPage(recordings: TvRecordings, focus: FocusMemory) {
     val state = recordings.state
     val start = LocalContentStart.current
     val title = stringResource(R.string.liveTv_recordings_title)

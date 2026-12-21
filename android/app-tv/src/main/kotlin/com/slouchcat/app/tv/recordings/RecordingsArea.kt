@@ -1,5 +1,7 @@
 package com.slouchcat.app.tv.recordings
 
+import com.slouchcat.core.browse.recordings.ruleState
+import com.slouchcat.core.browse.recordings.recordingTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,7 +38,7 @@ import com.slouchcat.core.media.Paged
 import com.slouchcat.core.strings.R
 
 /** Test tags of the recording area of «Fernsehen». */
-object RecordingsAreaKeys {
+internal object RecordingsAreaKeys {
     const val AREA = "recordings-area"
     const val ALL = "recordings-area-all"
 
@@ -46,7 +48,7 @@ object RecordingsAreaKeys {
 }
 
 /** The keys of the area in the page's focus memory. */
-object RecordingsAreaFocus {
+internal object RecordingsAreaFocus {
     const val ALL = "area-all"
 
     fun item(id: String) = "area-$id"
@@ -63,7 +65,7 @@ object RecordingsAreaFocus {
  * versuchen». Each tile opens the menu of its actions. Not shown at all without recordings (E-M9).
  */
 @Composable
-fun RecordingsArea(recordings: TvRecordings, focus: FocusMemory, onAll: (() -> Unit)?, modifier: Modifier = Modifier) {
+internal fun RecordingsArea(recordings: TvRecordings, focus: FocusMemory, onAll: (() -> Unit)?, modifier: Modifier = Modifier) {
     val state = recordings.state
     val storage = (state.storage as? Loadable.Ready)?.value
     val folderGone = storage?.state == LiveRecordingFolderState.LiveRecordingFolderStateUnavailable

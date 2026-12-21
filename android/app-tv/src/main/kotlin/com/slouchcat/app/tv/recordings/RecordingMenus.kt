@@ -1,5 +1,7 @@
 package com.slouchcat.app.tv.recordings
 
+import com.slouchcat.core.browse.recordings.ruleState
+import com.slouchcat.core.browse.recordings.recordingTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,7 +52,7 @@ import java.time.OffsetDateTime
  * without programme data), [running] = it runs now (an instant recording, «Sendung aufnehmen»),
  * else a future one («Aufnahme programmieren»).
  */
-data class RecordTarget(
+internal data class RecordTarget(
     val channelId: Long,
     val channelName: String,
     val logo: Any?,
@@ -61,7 +63,7 @@ data class RecordTarget(
 )
 
 /** The choice of «Aufnehmen». */
-sealed interface RecordChoice {
+internal sealed interface RecordChoice {
     /** «Nur diese Sendung». */
     data object Once : RecordChoice
 
@@ -73,7 +75,7 @@ sealed interface RecordChoice {
 }
 
 /** Test tags of the menus and questions of the recordings. */
-object RecordingMenuKeys {
+internal object RecordingMenuKeys {
     const val RECORD = "record-menu"
     const val ONCE = "record-once"
     const val SERIES = "record-series"
@@ -91,7 +93,7 @@ object RecordingMenuKeys {
 }
 
 /** The lengths of an instant recording without programme data (7.5). */
-val RECORD_LENGTHS = listOf(LiveRecordingCreate.Minutes._30, LiveRecordingCreate.Minutes._60, LiveRecordingCreate.Minutes._90, LiveRecordingCreate.Minutes._120, LiveRecordingCreate.Minutes._180)
+internal val RECORD_LENGTHS = listOf(LiveRecordingCreate.Minutes._30, LiveRecordingCreate.Minutes._60, LiveRecordingCreate.Minutes._90, LiveRecordingCreate.Minutes._120, LiveRecordingCreate.Minutes._180)
 
 /**
  * «Aufnehmen» as the side menu of the TV (concept 32, 14.5 and 14.9; the menu «Wünschen» as
@@ -104,7 +106,7 @@ val RECORD_LENGTHS = listOf(LiveRecordingCreate.Minutes._30, LiveRecordingCreate
  * first, the length chosen when there is one to choose.
  */
 @Composable
-fun RecordMenu(target: RecordTarget, quotaReached: Boolean, busy: Boolean, onRecord: (RecordChoice) -> Unit, onDismiss: () -> Unit) {
+internal fun RecordMenu(target: RecordTarget, quotaReached: Boolean, busy: Boolean, onRecord: (RecordChoice) -> Unit, onDismiss: () -> Unit) {
     val c = SlouchcatTheme.colors
     val guided = target.title != null
     // Only a programme of the future is planned; without programme data it records from now.
@@ -203,7 +205,7 @@ fun RecordMenu(target: RecordTarget, quotaReached: Boolean, busy: Boolean, onRec
  * [body] in a sentence, the action [confirm] and «Abbrechen», which has the focus first.
  */
 @Composable
-fun RecordingQuestion(title: String, body: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun RecordingQuestion(title: String, body: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val keep = remember { FocusRequester() }
     TvDialog(title, onDismiss = onDismiss, initialFocus = keep) {
         Text(body, style = TvType.large, color = SlouchcatTheme.colors.tx2)
@@ -224,7 +226,7 @@ fun RecordingQuestion(title: String, body: String, confirm: String, onConfirm: (
 
 /** «Aufnahme beenden?» for a running recording, «Aufnahme absagen?» for a waiting one (web `RecordButton`). */
 @Composable
-fun StopQuestion(running: Boolean, title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) = if (running) {
+internal fun StopQuestion(running: Boolean, title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) = if (running) {
     RecordingQuestion(
         stringResource(R.string.liveTv_recordings_stop_title),
         stringResource(R.string.liveTv_recordings_stop_body, title),
@@ -262,7 +264,7 @@ private fun CloseItem(onDismiss: () -> Unit, modifier: Modifier) =
  * entfernen» without another question (in the danger colour), else the sentence of 9.2.
  */
 @Composable
-fun PlannedMenu(recording: LiveRecording, onRemove: () -> Unit, onDismiss: () -> Unit) {
+internal fun PlannedMenu(recording: LiveRecording, onRemove: () -> Unit, onDismiss: () -> Unit) {
     val waiting = recording.state == LiveRecordingState.LiveRecordingStateWaiting
     val first = remember { FocusRequester() }
     TvSideMenu(stringResource(if (waiting) R.string.liveTv_recordings_planned_titleWaiting else R.string.liveTv_recordings_planned_title), onDismiss = onDismiss, initialFocus = first) {
@@ -310,7 +312,7 @@ fun PlannedMenu(recording: LiveRecording, onRemove: () -> Unit, onDismiss: () ->
  * sentence of 9.2. The player of a recording comes with step C6.
  */
 @Composable
-fun RunningMenu(recording: LiveRecording, now: OffsetDateTime, onStop: () -> Unit, onDismiss: () -> Unit) {
+internal fun RunningMenu(recording: LiveRecording, now: OffsetDateTime, onStop: () -> Unit, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
     val title = recordingTitle(recording)
     TvSideMenu(title, onDismiss = onDismiss, initialFocus = first) {
@@ -346,7 +348,7 @@ fun RunningMenu(recording: LiveRecording, now: OffsetDateTime, onStop: () -> Uni
 
 /** «12 von 60 Min. · bis 21:45»: how much a running recording has, counted from its real start (`startedAt`, else the window). */
 @Composable
-fun runningText(recording: LiveRecording, now: OffsetDateTime): String {
+internal fun runningText(recording: LiveRecording, now: OffsetDateTime): String {
     val from = recording.startedAt ?: recording.windowStart
     val total = recordingMinutes(recording.start, recording.end)
     val done = recordingMinutes(from, if (now.isBefore(recording.end)) now else recording.end).coerceAtMost(total)
@@ -359,7 +361,7 @@ fun runningText(recording: LiveRecording, now: OffsetDateTime): String {
  * colour, after the question of [onDelete]). The page of the series comes with step C4.
  */
 @Composable
-fun RuleMenu(rule: LiveRecordingRule, onDelete: () -> Unit, onDismiss: () -> Unit) {
+internal fun RuleMenu(rule: LiveRecordingRule, onDelete: () -> Unit, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
     val state = ruleState(rule)
     TvSideMenu(rule.title, onDismiss = onDismiss, initialFocus = first) {
@@ -402,7 +404,7 @@ fun RuleMenu(rule: LiveRecordingRule, onDelete: () -> Unit, onDismiss: () -> Uni
  * [onDelete]). The player comes with step C6.
  */
 @Composable
-fun FinishedMenu(recording: LiveRecording, onDelete: () -> Unit, onDismiss: () -> Unit) {
+internal fun FinishedMenu(recording: LiveRecording, onDelete: () -> Unit, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
     TvSideMenu(recordingTitle(recording), onDismiss = onDismiss, initialFocus = first) {
         Column(verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
@@ -438,7 +440,7 @@ fun FinishedMenu(recording: LiveRecording, onDelete: () -> Unit, onDismiss: () -
 
 /** «Aufnahme löschen?»: for the whole account, what is freed. */
 @Composable
-fun DeleteQuestion(recording: LiveRecording, onConfirm: () -> Unit, onDismiss: () -> Unit) = RecordingQuestion(
+internal fun DeleteQuestion(recording: LiveRecording, onConfirm: () -> Unit, onDismiss: () -> Unit) = RecordingQuestion(
     stringResource(R.string.liveTv_recordings_delete_title),
     stringResource(R.string.liveTv_recordings_delete_body, recordingTitle(recording), sizeText(recording.sizeBytes)),
     stringResource(R.string.liveTv_recordings_delete_confirm),
@@ -448,7 +450,7 @@ fun DeleteQuestion(recording: LiveRecording, onConfirm: () -> Unit, onDismiss: (
 
 /** «Serienregel löschen?». */
 @Composable
-fun DeleteRuleQuestion(rule: LiveRecordingRule, onConfirm: () -> Unit, onDismiss: () -> Unit) = RecordingQuestion(
+internal fun DeleteRuleQuestion(rule: LiveRecordingRule, onConfirm: () -> Unit, onDismiss: () -> Unit) = RecordingQuestion(
     stringResource(R.string.liveTv_recordings_ruleDelete_title),
     stringResource(R.string.liveTv_recordings_ruleDelete_body, rule.title),
     stringResource(R.string.liveTv_recordings_ruleDelete_confirm),

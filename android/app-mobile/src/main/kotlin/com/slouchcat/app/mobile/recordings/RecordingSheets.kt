@@ -1,5 +1,6 @@
 package com.slouchcat.app.mobile.recordings
 
+import com.slouchcat.core.browse.recordings.recordingTitle
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
