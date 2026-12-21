@@ -408,9 +408,10 @@ class LiveTvGuideDaysScreenTest {
             }
         }
         settle()
-        tapDay("2026-12-14")
-        compose.onNodeWithTag(LiveTvGuideKeys.GRID).performTouchInput { swipe(centerRight, centerLeft, 600) }
+        // Only the finger moves it: no order of the view model that a new one could not repeat.
+        repeat(3) { compose.onNodeWithTag(LiveTvGuideKeys.GRID).performTouchInput { swipe(centerRight, centerLeft, 600) } }
         settle()
+        assertFalse("«jetzt» is out of view", exists(hasTestTag(LiveTvGuideKeys.NOW)) && bounds(LiveTvGuideKeys.NOW).width > 0f)
         clock = clock.plusSeconds(60)
         vm = newVm()
         vm.open(channels, 1)
