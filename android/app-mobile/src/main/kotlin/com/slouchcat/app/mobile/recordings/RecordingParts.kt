@@ -410,6 +410,6 @@ internal fun RecordingCard(recording: LiveRecording, images: ServerImages?, onCl
         tag = tag,
         width = width,
         note = recordingNote(recording),
-        image = if (poster.isEmpty) ({ RecordingFallback(images?.liveLogo(recording.channelId), overline, title, line, Modifier.fillMaxSize()) }) else null,
+        image = if (poster.isEmpty) ({ RecordingFallback(images?.liveLogo(recording.channelId), overline, title, line, Modifier.fillMaxSize(), topInset = if (tag != null) fallbackTagInset() else 0.dp) }) else null,
     )
 }
