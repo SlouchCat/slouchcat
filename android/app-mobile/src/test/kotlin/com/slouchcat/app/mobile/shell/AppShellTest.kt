@@ -1,15 +1,30 @@
 package com.slouchcat.app.mobile.shell
 
 import android.content.Context
+import android.view.View
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.mobile.testing.assertEveryControlLabelledAndTappable
 import com.slouchcat.core.browse.testing.PRIMARY
@@ -17,6 +32,7 @@ import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.strings.R
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -124,5 +140,58 @@ class AppShellTest {
         }
         compose.onNodeWithText("Alone").assertIsDisplayed()
         compose.onNodeWithContentDescription(s(R.string.nav_home)).assertDoesNotExist()
+    }
+
+    /** Where a message ends above what stands below the page, with a system bar of 48 px (1 dp = 1 px here). */
+    private fun messageEnd(frame: ShellFrame, player: Boolean): Pair<Float, Float> {
+        val messages = SnackbarHostState()
+        var view: View? = null
+        compose.setContent {
+            view = LocalView.current
+            SlouchcatTheme {
+                AppShell(
+                    frame, PRIMARY, {}, {}, {}, snackbar = messages,
+                    accessory = if (player) ({ Box(Modifier.fillMaxWidth().height(64.dp).testTag("player")) }) else null,
+                ) { Box(Modifier.fillMaxSize().testTag("page")) }
+            }
+            LaunchedEffect(Unit) { messages.showSnackbar("A message") }
+        }
+        compose.runOnIdle {
+            ViewCompat.dispatchApplyWindowInsets(view!!, WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 48)).build())
+        }
+        compose.waitForIdle()
+        // The surface of the message is the parent of its text.
+        val message = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNode().boundsInRoot.bottom
+        val page = compose.onNodeWithTag("page").fetchSemanticsNode().boundsInRoot.bottom
+        return message to page
+    }
+
+    /** L-1 of the code review of the guide: the bar has already kept clear of the system's bar. */
+    @Test @Config(qualifiers = PHONE)
+    fun aMessageStandsRightAboveTheBar() {
+        val (message, page) = messageEnd(frame(listOf(start, more), emptyList()), player = false)
+        assertTrue("the bar takes room", page < 915f - 48f)
+        assertEquals(page - 16f, message, 1f)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aMessageStandsRightAboveTheSmallPlayer() {
+        val (message, page) = messageEnd(frame(listOf(more), emptyList()), player = true)
+        assertEquals("the player stands above the system's bar", 915f - 48f - 64f, page, 1f)
+        assertEquals(page - 16f, message, 1f)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aMessageKeepsClearOfTheSystemWithoutABar() {
+        val (message, page) = messageEnd(frame(listOf(more), emptyList()), player = false)
+        assertEquals(915f - 48f, page, 1f)
+        assertEquals(page - 16f, message, 1f)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aMessageKeepsClearOfTheSystemOnAFullScreenPage() {
+        val (message, page) = messageEnd(ShellFrame(true, listOf(start, more), "start", emptyList(), null), player = false)
+        assertEquals(915f, page, 1f)
+        assertEquals(915f - 48f - 16f, message, 1f)
     }
 }
