@@ -2830,9 +2830,22 @@ Texte der Aufnahmen; `de`, `de-DE` und `en` ohne Fehler.
   :app-mobile:testPlayDebugUnitTest --tests '*player*' --tests '*livetv*' --tests '*recordings*' --tests '*offline*'
   --tests '*audio*'` 288 Tests, zwei Fehler im neuen Bildtest (Prüfhelfer für rollende Seiten passt nicht zur Liste),
   behoben; danach `*LiveTvRecordingsScreenTest` 20 Tests, Ausgang 0.
+- `a04594a6d` B6: `tv/recordings` (Adresse der Push-Meldungen, ohne Kennung der Aufnahme, K32-S-08) öffnet
+  `RecordingsRoute()` unter «Start», `tv` weiter «Fernsehen»; ein Eintrag des Eingangs zu einer Aufnahme
+  (`NotificationTarget.Recording`) öffnet ihre Details über dem Eingang, Titel «Aufnahme fehlgeschlagen» oder
+  «Aufnahme unvollständig», Zusammenhang «Fernsehaufnahme» (ohne Nachlesen der Aufnahme je Eintrag, anders als das
+  Web); `ChannelSettingsScreen` nennt `recording_failed` und `recording_incomplete` mit eigenem Text statt
+  `wish_review`. Push zu Aufnahmen bleibt im Kanal «Allgemein». Geänderte Zeile in einem bestehenden Test:
+  `RecordingsAddressTest` erwartet für `/tv/recordings` jetzt `RecordingsRoute()` (Ziel aus dem Auftrag B6). Neu
+  `notifications/RecordingFromInboxTest` (Eingang › Aufnahme › Leiste «Aufnahmen» › Zurück führt zum Eingang).
+  Beleg: `*notifications*`, `*push*`, `*RecordingsAddressTest`, `*shell*`, `*LiveTvRecordingsFeatureTest` 68 Tests,
+  ein Fehler im neuen Test (Treffer über die Beschreibung der Zeile), danach `*RecordingFromInboxTest` Ausgang 0.
+- `2d0f4f167` Fassung der Handy-App 1.0.6 (versionCode 7), nach dem bisherigen Muster 1.0.x.
+- Schluss: `task android:check:fast BASE=b2e217572` Ausgang 0 (app-mobile 784, app-tv 297, core:browse 161,
+  core:design 17 Tests, 0 Fehler, 0 übersprungen).
 
-**Noch offen in Paket 7, Schritt B:** B6 (`link()` für `tv/recordings` auf
-`RecordingsRoute`, Mitteilungen), die neue App-Fassung in `app-mobile/version.properties`.
+**Noch offen in Paket 7, Schritt B:** nichts aus dem Auftrag. Bildschirmfotos der Handy-App fehlen (kein Emulator
+in diesem Auftrag); die Prüfung durch `design-reviewer` und `design-qa` steht aus.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
