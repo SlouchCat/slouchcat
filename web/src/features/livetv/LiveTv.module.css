@@ -1424,6 +1424,12 @@
   );
 }
 
+/* Over the open guide of a small screen it covers the days: without a way in it, a press goes
+   through (H-3). */
+.playerOutcome[data-guide]:not(:has(a)) {
+  pointer-events: none;
+}
+
 /* The guide open over the picture: over it, right under its head. */
 .player .playerOutcome[data-guide] {
   inset-block-start: calc(var(--sc-space-6) + var(--sc-control-height) + var(--sc-space-2));

@@ -839,6 +839,7 @@ test('a refusal for the quota stands over the guide over the picture, its way in
       // Its ring is checked above; after the clicks below Firefox draws none.
       await expect(cell).toBeFocused();
     };
+    let covered = false;
     for (const [width, height] of [
       [390, 664],
       [844, 390],
@@ -853,7 +854,29 @@ test('a refusal for the quota stands over the guide over the picture, its way in
       await expect(dialog).toHaveCount(0);
       await guide.getByRole('button', { name: 'Morgen', exact: true }).click();
       await guide.getByRole('button', { name: 'Jetzt', exact: true }).click();
+
+      // A message without a way stays for its time, but a press goes through it to the days (H-3).
+      await cell.focus();
+      await page.keyboard.press('ArrowRight');
+      await page.keyboard.press('r');
+      const notice = page.locator('[aria-live]').filter({ hasText: 'Keine Programmdaten' });
+      await expect(notice).toBeVisible();
+      const day = guide.getByRole('button', { name: 'Morgen', exact: true });
+      const over = (await notice.boundingBox())!;
+      const under = (await day.boundingBox())!;
+      const middle = { x: under.x + under.width / 2, y: under.y + under.height / 2 };
+      // Where they overlap, the press is one on the message.
+      covered ||=
+        middle.x > over.x &&
+        middle.x < over.x + over.width &&
+        middle.y > over.y &&
+        middle.y < over.y + over.height;
+      await page.mouse.click(middle.x, middle.y);
+      await expect(day).toHaveAttribute('aria-pressed', 'true');
+      await expect(notice).toBeVisible();
+      await guide.getByRole('button', { name: 'Jetzt', exact: true }).click();
     }
+    expect(covered).toBe(true);
 
     await refuse();
     await page.keyboard.press('Escape');
