@@ -385,7 +385,8 @@ class RecordingPagesTest {
      */
     @Test
     fun withoutALogoTheBoxesOfTheSeriesShowTheSignOfTv() {
-        open(FakeRecordings(ruleList = mutableListOf(recordingRule("r1", seriesKey = "s1"))))
+        // No channel any more, so no logo to load.
+        open(FakeRecordings(ruleList = mutableListOf(recordingRule("r1", seriesKey = "s1").copy(channelId = null))))
         focusCard("r1")
         remote.ok()
         idle(FRAME)
@@ -395,7 +396,7 @@ class RecordingPagesTest {
 
     @Test
     fun withoutALogoOrPictureTheEpisodeLinesShowTheSignOfTv() {
-        open(library(liveRecording(7, seriesKey = "s1"), liveRecording(8, seriesKey = "s1"), rules = true))
+        open(library(liveRecording(7, seriesKey = "s1").copy(channelId = null), liveRecording(8, seriesKey = "s1").copy(channelId = null), rules = true))
         focusCard("r1")
         remote.ok()
         idle(FRAME)

@@ -367,6 +367,21 @@ class LiveTvGuideLogoTest {
 
     private data class Broken(val id: Long)
 
+    /** A loader whose fetcher fails once [gate] opens. */
+    private fun brokenLogos(gate: CompletableDeferred<Unit>) = ImageLoader.Builder(compose.activity)
+        .components {
+            add(
+                Fetcher.Factory<Broken> { _, _, _ ->
+                    Fetcher {
+                        gate.await()
+                        throw IOException("gone")
+                    }
+                },
+                Broken::class,
+            )
+        }
+        .build()
+
     /** In the frame the logo is [height] high and as wide as its proportion, up to the maximum; elsewhere square (16 December 2026). */
     @Test
     fun theFrameLogoKeepsItsProportion() {
@@ -399,19 +414,7 @@ class LiveTvGuideLogoTest {
     @Test
     fun aLogoThatFailsDisappearsAndNoneDrawsNothing() {
         val gate = CompletableDeferred<Unit>()
-        val loader = ImageLoader.Builder(compose.activity)
-            .components {
-                add(
-                    Fetcher.Factory<Broken> { _, _, _ ->
-                        Fetcher {
-                            gate.await()
-                            throw IOException("gone")
-                        }
-                    },
-                    Broken::class,
-                )
-            }
-            .build()
+        val loader = brokenLogos(gate)
         compose.setContent {
             TvTheme {
                 CompositionLocalProvider(LocalTvImageLoader provides loader) {
@@ -429,6 +432,32 @@ class LiveTvGuideLogoTest {
             compose.onAllNodes(hasTestTag(LiveTvProgrammeKeys.LOGO), useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
         }
     }
+
+    /** With a sign of its own (the boxes of the recorded series) a logo that does not load leaves that in its place. */
+    @Test
+    fun aLogoThatFailsLeavesItsSign() {
+        val gate = CompletableDeferred<Unit>()
+        val loader = brokenLogos(gate)
+        fun count(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().size
+        compose.setContent {
+            TvTheme {
+                CompositionLocalProvider(LocalTvImageLoader provides loader) {
+                    LiveLogo(Broken(7), TvDimens.Menu.IconBox, sign = com.slouchcat.core.design.SlouchcatIcon.Tv.vector)
+                }
+            }
+        }
+        // On its way it is the logo's place, without the sign …
+        assertEquals(1, count(LiveTvProgrammeKeys.LOGO))
+        assertEquals(0, count(LiveTvProgrammeKeys.LOGO_SIGN))
+        gate.complete(Unit)
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            count(LiveTvProgrammeKeys.LOGO) == 0
+        }
+        // … and the sign's once it failed.
+        assertEquals(1, count(LiveTvProgrammeKeys.LOGO_SIGN))
+    }
+
     /** N3: a logo seen once comes back on a change of channel with its width at once, also while it loads again. */
     @Test
     fun aLogoSeenOnceComesBackWithItsWidthAtOnce() {

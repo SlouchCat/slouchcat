@@ -175,7 +175,7 @@ class TvNavHostTest {
 
     private fun show(graph: TvGraph) {
         InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
-        compose.setContent { TvNavHost(graph, onExit = { exited++ }, clock = { now }) }
+        compose.setContent { com.slouchcat.app.tv.testing.WithoutImages { TvNavHost(graph, onExit = { exited++ }, clock = { now }) } }
         compose.waitUntil(5_000) { graph.session.state.value != SessionState.Loading }
         remote.settle()
         remote.settle()
