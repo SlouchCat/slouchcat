@@ -193,7 +193,7 @@ class PlayerFeature(
                 endsAt = recording?.windowEnd?.let { clockTime(it) },
                 problem = recordingProblem(read.recording, state, refusal, ended, onRetryReading = reading::retry),
                 toEndMs = toEndMs(running, state.positionMs, state.durationMs, playback?.availableMs),
-                recordedUntil = recording?.takeIf { running }?.let { clockTime(it.windowStart.plusNanos(maxOf(state.durationMs, playback?.availableMs ?: 0L) * 1_000_000)) },
+                recordedUntil = recording?.takeIf { running }?.let { clockTime(recordedUntil(it, state.durationMs, playback?.availableMs)) },
             ),
         )
     }

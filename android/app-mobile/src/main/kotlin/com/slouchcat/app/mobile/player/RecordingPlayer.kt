@@ -75,6 +75,14 @@ internal fun toEndMs(running: Boolean, positionMs: Long, durationMs: Long, avail
     return recorded.takeIf { positionMs < it - TO_END_GAP_MS }
 }
 
+/**
+ * The moment up to which a running recording is on disk: from when it began ([LiveRecording.startedAt],
+ * the window's start until the server names it; M-2 of the review of 7b) plus the length the player
+ * has grown to or the server confirms ([availableMs]), whichever is longer.
+ */
+internal fun recordedUntil(recording: LiveRecording, durationMs: Long, availableMs: Long?): java.time.OffsetDateTime =
+    (recording.startedAt ?: recording.windowStart).plusNanos(maxOf(durationMs, availableMs ?: 0L) * 1_000_000)
+
 /** Test tags of the recording's player. */
 internal object RecordingPlayerKeys {
     const val TO_END = "recording-player-to-end"
