@@ -30,6 +30,7 @@ import com.slouchcat.core.browse.testing.FakeRecordings
 import com.slouchcat.core.browse.testing.sessionInfo
 import com.slouchcat.core.player.LiveFavorites
 import com.slouchcat.core.player.LiveGuideSource
+import com.slouchcat.core.player.LiveTvZapping
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
 import com.slouchcat.core.strings.R
 import java.time.Instant
@@ -95,6 +96,8 @@ class LiveTvPictureRecordingsTest {
         ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS)
         remote.settle()
     }
+
+    private fun focused(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().any { it.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Focused) { false } }
 
     private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
@@ -164,7 +167,8 @@ class LiveTvPictureRecordingsTest {
         idle(FRAME)
         assertTrue(!exists(RecordingMenuKeys.RECORD))
         assertTrue(exists(LiveTvListKeys.PANEL))
-        assertTrue(remote.focusedLabel(), remote.focusedLabel() != "nothing")
+        // The list comes back with the focus on the line that plays, as after «Tonspur» (H-8 of the review of C4 to C6).
+        assertTrue(remote.focusedLabel(), focused(LiveTvListKeys.row(3)))
         // OK on a line still watches it.
         compose.onNode(hasTestTag(LiveTvListKeys.row(5))).requestFocus()
         remote.settle()
@@ -225,6 +229,50 @@ class LiveTvPictureRecordingsTest {
         assertTrue(exists(LiveTvListKeys.PANEL))
         assertTrue(!exists(LiveTvListKeys.RECORD))
         remote.assertFocused("Das Erste")
+    }
+
+    /** H-8 of the review of C4 to C6: with recordings the keys of 11.5 keep their meaning; Up from the first line reaches the button. */
+    @Test
+    fun withRecordingsDigitsChannelKeysInfoAndTheWayUpKeepTheirMeaning() {
+        openPicture(FakeRecordings())
+        // A digit picks the channel with that number.
+        remote.press(Key.Two)
+        idle(LiveTvZapping.DIGIT_WAIT_MS)
+        assertTrue(player.opens.toString(), player.opens.last().contains("/live/channels/5/"))
+        // Info in the picture shows the overlay.
+        idle(OVERLAY_MS + FRAME)
+        remote.press(Key.Info)
+        idle(FRAME)
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertExists()
+        // The list: channel + leads to the first line.
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(LiveTvListKeys.PANEL))
+        remote.press(Key.ChannelDown)
+        remote.assertFocused("ZDF")
+        remote.press(Key.ChannelUp)
+        remote.assertFocused("Das Erste")
+        // Up from the first line: the groups, then «Aufnehmen»; Down leads back into the list, to the line that plays.
+        remote.up(2)
+        assertTrue(remote.focusedLabel(), focused(LiveTvListKeys.RECORD))
+        remote.down(2)
+        assertTrue(remote.focusedLabel(), focused(LiveTvListKeys.row(5)))
+        // Info on a line opens the guide at it, Back the list again.
+        remote.press(Key.Info)
+        idle(FRAME)
+        assertTrue(exists(LiveTvGuideKeys.GUIDE))
+        remote.back()
+        idle(FRAME)
+        assertTrue(exists(LiveTvListKeys.PANEL))
+    }
+
+    /** H-1 of the review of C4 to C6: without recordings no «● Aufnahme» in the picture, also on a recorded programme. */
+    @Test
+    fun withoutRecordingsThePictureShowsNoMark() {
+        channels = listOf(channel(3, "Das Erste", 1, tagesschau.copy(recording = LiveRecordingMark("rec-9", LiveRecordingMark.State.LiveRecordingMarkStateRecording, canEdit = true))), channel(5, "ZDF", 2, null))
+        openPicture(FakeRecordings(storageAnswer = ApiResult.NotFound))
+        compose.onNode(hasTestTag(LiveTvKeys.OVERLAY), useUnmergedTree = true).assertExists()
+        assertTrue(!exists(LiveTvKeys.RECORDING_MARK))
     }
 
     private companion object {

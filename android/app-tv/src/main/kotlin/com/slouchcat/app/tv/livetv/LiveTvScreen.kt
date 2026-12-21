@@ -393,7 +393,7 @@ private fun Picture(
         val visible = overlay && !listOpen
         val shown by animateFloatAsState(if (visible) 1f else 0f, label = "")
         if (visible || shown > 0f) {
-            Overlay(ui, channel, clock, logo, Modifier.alpha(shown).then(if (visible) Modifier.testTag(LiveTvKeys.OVERLAY) else Modifier.clearAndSetSemantics {}))
+            Overlay(ui, channel, clock, logo, recordings != null, Modifier.alpha(shown).then(if (visible) Modifier.testTag(LiveTvKeys.OVERLAY) else Modifier.clearAndSetSemantics {}))
         }
     }
     // The rail that had the focus is gone with the full screen, and the list may have had it: the picture takes it, once laid out.
@@ -454,7 +454,7 @@ private fun audioNames(tracks: List<LiveAudioTrack>): List<String> {
  * in it takes the focus: the picture keeps it, and the keys stay those of 11.5.
  */
 @Composable
-private fun Overlay(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo: (LiveChannel) -> Any?, modifier: Modifier) {
+private fun Overlay(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo: (LiveChannel) -> Any?, recordable: Boolean, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     val live = ui.live
     val info = LiveNowNext.of(channel, clock.now)
@@ -477,7 +477,8 @@ private fun Overlay(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
                             TvBadge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent)
                         }
                         // «● Aufnahme» while the programme now is recorded (14.5): the word with its sign, not the colour alone.
-                        if (channel.now?.recording?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording) {
+                        // Only for a profile with recordings (E-M9, H-1 of the review of C4 to C6).
+                        if (recordable && channel.now?.recording?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording) {
                             TvBadge(stringResource(R.string.liveTv_recordings_player_liveMark), tone = BadgeTone.Accent, icon = SlouchcatIcon.Record.vector, modifier = Modifier.testTag(LiveTvKeys.RECORDING_MARK))
                         }
                     }
