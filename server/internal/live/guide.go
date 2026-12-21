@@ -539,8 +539,10 @@ func mapped(mode string) bool {
 }
 
 // refreshNowNext reads the table in memory again: the programmes of the next nowNextSpan of every
-// mapped channel (13.4).
+// mapped channel (13.4), one refresh at a time, so an older reading never replaces a newer one.
 func (s *Service) refreshNowNext(ctx context.Context) {
+	s.refreshMu.Lock()
+	defer s.refreshMu.Unlock()
 	now := s.now()
 	rows, err := liveq.New(s.db.Read).ListLiveChannelProgrammes(ctx, liveq.ListLiveChannelProgrammesParams{From: now.UnixMilli(),
 		Until: now.Add(nowNextSpan).UnixMilli()})

@@ -149,6 +149,8 @@ type Service struct {
 	// lastStarts is the start of the latest programme of each mapped channel (UnixMilli), read with
 	// nowNext; the guide takes dataUntil from it (decision E-M24).
 	lastStarts atomic.Pointer[map[int64]int64]
+	// refreshMu lets one refresh of the two tables run at a time (read and store).
+	refreshMu sync.Mutex
 	// list is the channel list of the source read last (sourcelist.go); guideProg how far the
 	// download of each programme source is («Unterwegs»).
 	list      sourceListCache

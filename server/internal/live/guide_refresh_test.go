@@ -84,3 +84,32 @@ func TestGuideGoesWithItsSource(t *testing.T) {
 		t.Errorf("after the source went: now %v, dataUntil %v; want none", now, until)
 	}
 }
+
+// TestNowNextRefreshesOneAtATime: a refresh begins only after the one before has stored what it
+// read, so an older reading never replaces a newer one.
+func TestNowNextRefreshesOneAtATime(t *testing.T) {
+	e := newEnv(t, false)
+	began := make(chan struct{}, 2)
+	goOn := make(chan struct{})
+	e.s.now = func() time.Time { // the first thing a refresh does
+		began <- struct{}{}
+		<-goOn
+		return time.Now()
+	}
+	done := make(chan struct{}, 2)
+	for range 2 {
+		go func() {
+			e.s.refreshNowNext(t.Context())
+			done <- struct{}{}
+		}()
+	}
+	<-began
+	select {
+	case <-began:
+		t.Error("a second refresh began while the first one ran")
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(goOn)
+	<-done
+	<-done
+}
