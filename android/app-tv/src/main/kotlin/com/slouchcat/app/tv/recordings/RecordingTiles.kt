@@ -68,6 +68,10 @@ internal object RecordingTileKeys {
     fun card(id: String) = "recording-card-$id"
 
     fun fallback(id: String) = "recording-fallback-$id"
+
+    /** «Datum · Dauer» and the progress of a fallback card. */
+    const val FALLBACK_LINE = "recording-fallback-line"
+    const val FALLBACK_PROGRESS = "recording-fallback-progress"
 }
 
 /** The word of a state with its tone and sign (14.1: never the colour alone). */
@@ -252,8 +256,8 @@ internal fun RecordingFallbackCard(
                 badge?.let { TvBadge(it.text, tone = it.tone, icon = it.icon.takeIf { !large }) }
                 if (!large) Text(overline, style = TvType.small, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(title, style = TvType.bodyStrong, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                Text(line, style = TvType.small, color = c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (progress != null) BoxWithConstraints(Modifier.fillMaxWidth()) { com.slouchcat.app.tv.browse.ProgressBar(progress, maxWidth) }
+                Text(line, style = TvType.small, color = c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag(RecordingTileKeys.FALLBACK_LINE))
+                if (progress != null) BoxWithConstraints(Modifier.fillMaxWidth().testTag(RecordingTileKeys.FALLBACK_PROGRESS)) { com.slouchcat.app.tv.browse.ProgressBar(progress, maxWidth) }
             }
         }
     }

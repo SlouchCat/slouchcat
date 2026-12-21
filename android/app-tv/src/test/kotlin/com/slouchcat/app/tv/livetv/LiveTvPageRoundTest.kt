@@ -304,6 +304,34 @@ class LiveTvPageRoundTest {
         assertEquals(3L, player.opens.single().substringAfter("/live/channels/").substringBefore('/').toLong())
     }
 
+    /**
+     * L-6 of the review of the correction round of 7c: the wide fallback cards of «Zuletzt
+     * aufgenommen» fit the narrow area (none wider than it), the row scrolls so the focused card is
+     * inside it, and Right on the last card keeps the focus there.
+     */
+    @Test
+    fun theRecentCardsFitTheAreaAndRightOnTheLastKeepsTheFocus() {
+        val ids = listOf(4, 5, 6)
+        open(FakeRecordings(views = mutableMapOf(LiveRecordingView.LiveRecordingViewLibrary to ids.map { liveRecording(it) }.toMutableList())))
+        pages.waitFor(s(R.string.liveTv_recordings_area_recent))
+        val area = compose.onNode(hasTestTag(RecordingsAreaKeys.AREA)).fetchSemanticsNode().boundsInRoot
+        fun card(id: Int) = compose.onNode(hasTestTag(RecordingTileKeys.fallback("rec-$id")), useUnmergedTree = true)
+        compose.onNode(hasTestTag(RecordingTileKeys.fallback("rec-4"))).requestFocus()
+        remote.settle()
+        for ((index, id) in ids.withIndex()) {
+            if (index > 0) remote.right()
+            idle(FRAME)
+            assertTrue(remote.focusedLabel(), focusedTag(RecordingTileKeys.fallback("rec-$id")))
+            val bounds = card(id).fetchSemanticsNode().boundsInRoot
+            assertTrue("card rec-$id $bounds is wider than the area $area", bounds.width <= area.width)
+            assertTrue("focused card rec-$id $bounds is not inside the area $area", bounds.left >= area.left && bounds.right <= area.right)
+        }
+        // Right on the last card: the focus stays on it, it is not lost.
+        remote.right()
+        idle(FRAME)
+        assertTrue(remote.focusedLabel(), focusedTag(RecordingTileKeys.fallback("rec-6")))
+    }
+
     /** H-10: a storage that does not answer: the area says so with «Erneut versuchen», which reads it again. */
     @Test
     fun aStorageThatDoesNotAnswerSaysSoWithRetry() {
