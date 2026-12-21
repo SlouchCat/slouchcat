@@ -86,6 +86,8 @@ const EPISODE_PREFIX = 'rec-ep';
 /** «Abspielen: E03» in the head. */
 const SERIES_PLAY_KEY = 'series-play';
 const episodeLinkKey = (id: string) => `${EPISODE_PREFIX}-${id}`;
+/** How long an episode that left `running` is held at most while the list is read again. */
+const HOLD_LEFT_MS = 2 * 60_000;
 const episodePlayKey = (id: string) => `${EPISODE_PREFIX}-play-${id}`;
 
 /**
@@ -188,6 +190,20 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
       at: runningList.dataUpdatedAt,
     });
   }
+  // The list may have answered before `running` (W-2 of the final review): read it again once an
+  // episode left, and let go of the held one after a while, should that reading fail.
+  const { refetch: refetchList } = list;
+  useEffect(() => {
+    if (leftRunning.left.length === 0) return undefined;
+    // A reading on its way already answers after `running`: it is not started anew.
+    void refetchList({ cancelRefetch: false });
+    const timer = setTimeout(
+      () =>
+        setLeftRunning((current) => (current === leftRunning ? { ...current, left: [] } : current)),
+      HOLD_LEFT_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [leftRunning, refetchList]);
   const finishedIds = useMemo(() => new Set(finished.map((entry) => entry.id)), [finished]);
   const held = useMemo(
     () =>

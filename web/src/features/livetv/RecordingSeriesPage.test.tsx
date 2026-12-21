@@ -473,6 +473,102 @@ describe('the episodes of a series', () => {
     }
   });
 
+  it('reads the list again when an episode left `running` after the list answered (W-2 of the final review)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const now = episode('r4', 4, { state: 'recording', start: at(-20), end: at(1) });
+      const done = { ...now, state: 'completed' as const };
+      let ended = false;
+      let listReadsAfterEnd = 0;
+      let answerRunning: (() => void) | undefined;
+      recordingsApi({
+        channels,
+        views: {
+          // After the end the list answers at once, first still without the episode (the server
+          // had not moved it yet), later with it.
+          library: (url) => {
+            if (url.searchParams.get('series') !== KEY) return json(page([]));
+            if (!ended) return json(page([one]));
+            listReadsAfterEnd += 1;
+            return json(page(listReadsAfterEnd === 1 ? [one] : [one, done]));
+          },
+          // `running` answers after the list, already without the episode.
+          running: async () => {
+            if (!ended) return json(page([now]));
+            await new Promise<void>((resolve) => {
+              answerRunning = resolve;
+            });
+            return json(page([]));
+          },
+        },
+        rules: () => json({ items: [rule('s1', 'Der Bergdoktor', { seriesKey: KEY })] }),
+      });
+      renderApp(`/tv/recordings/series/${KEY}`);
+      const season = await screen.findByRole('region', { name: 'Staffel 1' });
+      await waitFor(() => expect(within(season).getAllByRole('listitem')).toHaveLength(2));
+      ended = true;
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+      await waitFor(() => expect(answerRunning).toBeDefined());
+      await waitFor(() => expect(listReadsAfterEnd).toBe(1));
+      act(() => answerRunning?.());
+      // The held episode does not stay «läuft»: the list is read again and has it as ended.
+      const fourth = () =>
+        within(season)
+          .getAllByRole('listitem')
+          .find((item) => item.textContent?.includes('E04'));
+      await waitFor(() => expect(fourth()).toHaveTextContent('Abgeschlossen'));
+      expect(fourth()).not.toHaveTextContent('Aufnahme läuft');
+      expect(within(season).getAllByRole('listitem')).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops a held episode after a while when the list cannot be read again (W-2 of the final review)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const now = episode('r4', 4, { state: 'recording', start: at(-20), end: at(1) });
+      let ended = false;
+      let listReadsAfterEnd = 0;
+      let answerRunning: (() => void) | undefined;
+      recordingsApi({
+        channels,
+        views: {
+          library: (url) => {
+            if (url.searchParams.get('series') !== KEY) return json(page([]));
+            if (!ended) return json(page([one]));
+            listReadsAfterEnd += 1;
+            return listReadsAfterEnd === 1 ? json(page([one])) : problem(500, 'internal_error');
+          },
+          running: async () => {
+            if (!ended) return json(page([now]));
+            await new Promise<void>((resolve) => {
+              answerRunning = resolve;
+            });
+            return json(page([]));
+          },
+        },
+        rules: () => json({ items: [rule('s1', 'Der Bergdoktor', { seriesKey: KEY })] }),
+      });
+      renderApp(`/tv/recordings/series/${KEY}`);
+      const season = await screen.findByRole('region', { name: 'Staffel 1' });
+      await waitFor(() => expect(within(season).getAllByRole('listitem')).toHaveLength(2));
+      ended = true;
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+      await waitFor(() => expect(answerRunning).toBeDefined());
+      await waitFor(() => expect(listReadsAfterEnd).toBe(1));
+      act(() => answerRunning?.());
+      // Still there for a while, gone after the hold of two minutes.
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(within(season).getAllByRole('listitem')).toHaveLength(2);
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+      await waitFor(() => expect(within(season).getAllByRole('listitem')).toHaveLength(1));
+      expect(within(season).queryByText('Aufnahme läuft')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps the focus on the episode after «Aufnahme beenden» while the lists are read anew (H-g)', async () => {
     const now = episode('r4', 4, { state: 'recording', start: at(-20), end: at(40) });
     const cancelled = { ...now, state: 'cancelled' as const };
