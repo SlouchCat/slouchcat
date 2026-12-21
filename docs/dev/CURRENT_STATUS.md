@@ -2880,6 +2880,35 @@ Belege: K-1 und die vier Punkte des Handys zuerst rot, danach Handy (Fernsehen, 
 `LiveGuide*` 52 von 52, Lint beider Apps 0 Fehler, `task android:check:fast BASE=08df48da5` im ersten Lauf Ausgang 0.
 Nicht geprüft: Gerät oder Emulator. Als Nächstes: Führer der TV-App auf demselben Kern.
 
+**Teil C: Führer der TV-App** (21. Dezember 2026; Commits `61c08adab` C-1 und R-2, `1e2343832` Kern, `361a61e06`
+Achse und Laden, `e92117e21` Gruppen und Tage, `bc54fd65e` Anzeige). Damit haben Web, Handy und Fernseher denselben
+Führer.
+
+- **Fehler behoben:** Die Aufnahmetaste und die Auswahl bestellen in einer leeren Zelle nur noch, wenn sie «jetzt»
+  enthält (C-1). Endet die Sendung unter der offenen Auswahl, schliesst sie mit «beendet» und bestellt nichts (R-2).
+- **Kern:** Steht die Zeit am Rand zwischen zwei Fenstern, die beide laden, ist der Rückweg frei. Das Handy ändert sich
+  sonst nicht. `LiveGuideTimes.viewport` und `otherDay` sind weg; `LiveGuideData` brauchen nur noch Tests des Handys.
+- **Reichweite:** bis `dataUntil`, höchstens 7 Tage, geladen nach dem, was im Bild steht. Eine gehaltene Taste löst
+  keine Flut von Anfragen aus. Die eigene Ladeseite ist weg: Sender und Platzhalter stehen sofort.
+- **Gruppen und Tage** stehen über dem Raster, auf der Seite und über dem laufenden Bild. Eine Gruppe gilt auch für die
+  Senderliste. Der Tag behält die Uhrzeit, «Jetzt» führt zurück; der Fokus bleibt nach der Wahl auf dem Knopf.
+- **Wege der Fernbedienung:** Vom ersten Sender hoch zu den Tagen, weiter zu den Gruppen und zu «Aufnahmen», runter
+  zurück; in eine Zeile kommt man auf ihrem gewählten Knopf. Gehaltenes Hoch oder Runter bleibt im Raster. Ziffern,
+  Kanal± und die Programmtaste wirken auch aus den Zeilen und führen ins Raster.
+- **Anzeige:** Titel stehen im sichtbaren Teil der Zelle, zu schmale Reste nur mit Kennzeichen, die Linie «jetzt» unter
+  dem Text, der Tag in der Ecke. Auf der hellen Fokuszelle sind die Kennzeichen dunkel, weil Gelb und Orange dort kaum
+  sichtbar waren. Die Beschreibung hat eine feste Höhe. Zeilen sind 40 statt 52 dp hoch, damit fünf Sender Platz haben.
+- **Fehlschlag:** Die Zelle nennt ihre Zeit statt «Wird geladen …». «Nochmals» steht unter dem Raster (Runter vom
+  letzten Sender) und in der Auswahl der Zelle.
+
+Belege: C-1 und R-2 vorher rot (3 von 15), der Rand der Fenster 1 von 17; drei Regeln der Leisten durch Gegenprobe rot.
+Danach alle Tests der TV-App 483 von 483, Kern `LiveGuide*` 52 von 52, `:app-tv:lintDebug` 0 Fehler,
+`task android:check:fast BASE=3e217fa6e` im ersten Lauf Ausgang 0. Bilder aus Robolectric (960×540 und 1280×720 dp,
+Schrift 130 %) angesehen. Nicht geprüft: Gerät oder Emulator.
+
+Offen: Bei vielen Sendern ist der Weg von unten zu den Leisten lang (die Ziffer 1 kürzt ab). Ohne Aufnahmeordner startet
+OK auf einer nicht geladenen Zelle direkt den Sender; «Nochmals» gibt es dort nur unter dem Raster.
+
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
 Was beide Apps vor den Seiten brauchen, ohne sichtbare Änderung. Commits `d8213286e` (Naht im Player),
