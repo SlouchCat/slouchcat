@@ -2407,6 +2407,40 @@ Testzeilen aus Abschnitt 18: E-M5 `RecordDialog.test.tsx` («warns at a reached 
 `RecordingPage.test.tsx` und `RecordingSeriesPage.test.tsx`, E-M11 `RecordDialog.test.tsx` («keeps the rule …»),
 DVR-008 `MatchRecordingDialog.test.tsx` («searches with the title …», «removes a match …»).
 
+#### Bau: Paket 6, Schritt B7 (Web: Player)
+
+Commits `aab342a91` (Quelle im Player), `d58a8d4f9` (Einstiege), `992de0d11` (Live-Player und Programmführer
+über dem Bild), `33d90fa40` (Hinweis unter dem Kopf auf dem Handy). Der Player der Bibliothek nimmt eine
+Quelle an (`playerSource.ts`, N-9): Eine Aufnahme meldet ihren Fortschritt an `reportLiveRecordingProgress`,
+endet mit `endLiveRecordingPlayback` (keepalive, auch beim Schliessen des Fensters), nimmt 404 ihres Streams als
+Ende der Sitzung und zeigt ihren eigenen Kopf. Ohne Quelle läuft der Player der Bibliothek wie bisher (die
+Stellen in `VideoPlayer.tsx`, `useProgressReporter.ts`, `usePlaybackSession.ts`, `PlayerPage.tsx` sind
+Vorgaben, die nur eine Quelle ändert). Neue Seite `/tv/recordings/$recordingId/play` (`RecordingPlayerPage.tsx`):
+Start einmal je geöffnetem Player, Fortsetzen an `positionMs`, `?at=0` für «Von Beginn ansehen», Zurück zur
+Seite der Aufnahme, Fehler 404, 409 `recording_not_playable` und die Grenzen wie in der Bibliothek. Eine laufende
+Aufnahme zeigt «Laufende Aufnahme» mit Satz, die Zeitleiste wächst mit der Uhr bis zum aufgezeichneten Ende
+(begrenzt durch das Ende des Fensters), Spulen bleibt davor, «Zum aufgezeichneten Ende». Einstiege: «Abspielen»
+oder «Fortsetzen» (dazu «Von Beginn ansehen») zuerst auf der Seite der Aufnahme, Knopf und Menüpunkt in der
+Folgenzeile, «Von Beginn ansehen» vor «Beenden» in «Läuft gerade», im Programmführer spielt «Aufnahme öffnen»
+eine laufende Aufnahme von Beginn. Live-Player: mit Aufnahmeordner «Aufnehmen» nach «Programmführer», `r` und
+`MediaRecord`, «● Aufnahme» neben «LIVE», «Aufnahme beenden»/«Aufnahme absagen»/«Aufnahme öffnen» je nach Recht;
+der Programmführer über dem Bild hat die Auswahl an der Zelle wie auf `/tv` (gemeinsame Logik in
+`guideChoice.ts`).
+
+Belege: `vitest run src/features/player` `Tests 329 passed` (unverändert grün); `vitest run src/features/livetv`
+`Tests 283 passed` (neu `RecordingPlayerPage.test.tsx` 12, `recordingPlayback.test.ts` 6,
+`LiveTvChannelRecording.test.tsx` 8 Tests); `task e2e:quick E2E_PORT=8497 -- tv-recording-play.spec.ts` `3
+passed`, `tv-recording-detail.spec.ts` `1 passed`, `tv-channel.spec.ts tv-guide-recordings.spec.ts` `11 passed`,
+`tv-guide-recordings.spec.ts tv-recordings-content.spec.ts tv-recordings.spec.ts` `4 passed`,
+`tv-recordings-area.spec.ts` `1 passed`, `tv.spec.ts` `8 passed`; `task web:check:fast` Ausgang 0 (`Tests 1685
+passed`). Ansicht bei 390, 768, 1280, 1440 px (Bilder nur im Scratchpad).
+
+Testzeilen aus Abschnitt 18: DVR-013 (Web) `RecordingPlayerPage.test.tsx` («reports its progress …», «grows the
+timeline …», «stops growing …») und `tv-recording-play.spec.ts` («a recording plays in the player by keyboard
+…»); DVR-014 (Web) `LiveTvChannelRecording.test.tsx` («shows «● Aufnahme» while the programme records …»,
+«opens a recording the profile may not change …») und `tv-channel.spec.ts` («recording from the live player by
+keyboard …»).
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
