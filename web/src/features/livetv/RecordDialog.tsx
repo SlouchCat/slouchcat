@@ -29,10 +29,10 @@ import styles from './Recordings.module.css';
 //
 // «Aufnahme programmieren» (14.3, 14.5; `#web/programm-auswahl-kuenftig`, `#web/kontingent-planen`):
 // the same dialog for a programme of the guide that has not begun: a single recording of it
-// (`programmeStart`) or its series rule. At a reached quota it warns that the recording begins only
-// when there is room; planning stays allowed (E-M5, 8.2). A programme the server no longer knows
-// (409 `programme_changed`) reads the guide anew. Loaded on demand from «Fernsehen»; it holds the
-// page's arrow keys while open.
+// (`programmeStart`) or its series rule; once it has begun, from then on as above. At a reached
+// quota it warns that the recording begins only when there is room; planning stays allowed (E-M5,
+// 8.2). A programme the server no longer knows (409 `programme_changed`) reads the guide anew.
+// Loaded on demand from «Fernsehen»; it holds the page's arrow keys while open.
 
 /** The lengths of an instant recording without programme data (7.5, `LiveRecordingCreate.minutes`). */
 const MINUTES = [30, 60, 90, 120, 180] as const;
@@ -56,6 +56,8 @@ const minutesCode = (error: unknown): string | undefined =>
 
 /** Whether a programme is over at the moment of the order (the page's clock may lag). */
 const hasEnded = ({ end }: { end: string }) => Date.parse(end) <= Date.now();
+/** Whether it has begun by now, maybe under the open dialog or while an order was on its way. */
+const hasBegun = ({ start }: { start: string }) => Date.parse(start) <= Date.now();
 
 type Result =
   | { kind: 'once'; ordered: Ordered<LiveRecording>; fallback: string }
@@ -95,16 +97,17 @@ export function RecordDialog({
     formErrors(t, error).fields.programmeStart ?? problemMessage(t, error);
   const queryClient = useQueryClient();
   const storage = useQuery(liveRecordingStorageQuery);
-  // The programme is fixed when the dialog opens: a planned one does not turn into an instant
-  // recording while the dialog stands open.
+  // The programme and the words are fixed when the dialog opens. What is ordered is decided when
+  // the order is sent: a programme that began meanwhile is recorded from then on.
   const [opened] = useState(() => {
     if (chosen === null) return { programme: undefined, plan: false };
     if (chosen === undefined) return { programme: nowNextAt(channel, now).now, plan: false };
     return { programme: chosen, plan: Date.parse(chosen.start) > now };
   });
-  const plan = opened.plan;
-  // The server may know no programme any more (it ended meanwhile): then the length is asked.
+  // The server may know no programme any more (it ended meanwhile): then the length is asked, for
+  // a recording from now.
   const [noProgramme, setNoProgramme] = useState(false);
+  const plan = opened.plan && !noProgramme;
   const programme = noProgramme ? undefined : opened.programme;
   const [what, setWhat] = useState<'once' | 'series'>('once');
   const [minutes, setMinutes] = useState<Minutes>(60);
@@ -137,28 +140,32 @@ export function RecordDialog({
 
   const order = useMutation({
     mutationFn: async (): Promise<Result> => {
-      if (plan && programme) {
-        if (what === 'series') {
-          await orderLiveRecordingRule(channel.id, programme.start);
-          return { kind: 'rule', title: programme.title };
-        }
-        const ordered = await orderLiveRecording({
-          channelId: channel.id,
-          programmeStart: programme.start,
-        });
-        return { kind: 'planned', ordered, fallback: programme.title };
-      }
-      // A running programme that ended while the dialog stood open: «from now» would record the
-      // one after it (R-2).
+      // A programme that ended while the dialog stood open: «from now» would record the one after
+      // it (R-2).
       if (programme && hasEnded(programme)) return { kind: 'ended' };
       if (programme && what === 'series') {
-        // E-M11: the rule first; only when it stands, the running episode from now.
+        // E-M11: the rule first; only when it stands, the running episode from now. The rule plans
+        // only what has not begun, so this is asked once it is there.
         await orderLiveRecordingRule(channel.id, programme.start);
+        if (!hasBegun(programme)) return { kind: 'rule', title: programme.title };
         try {
           await orderLiveRecording({ channelId: channel.id, instant: true });
           return { kind: 'series', second: { ok: true } };
         } catch (error) {
           return { kind: 'series', second: { ok: false, error } };
+        }
+      }
+      if (programme && !hasBegun(programme)) {
+        try {
+          const ordered = await orderLiveRecording({
+            channelId: channel.id,
+            programmeStart: programme.start,
+          });
+          return { kind: 'planned', ordered, fallback: programme.title };
+        } catch (error) {
+          // The server plans no programme that has begun: did it begin on the way, it runs now.
+          const refused = isApiError(error, 409) && error.code === 'programme_changed';
+          if (!refused || !hasBegun(programme)) throw error;
         }
       }
       const ordered = await instant(programme === undefined);
@@ -217,9 +224,10 @@ export function RecordDialog({
         onDone({ tone: 'danger', text: failureOf(error) });
         return;
       }
-      // An instant recording at the quota (E-M5, `#web/kontingent-sofort`): the server refused;
-      // the dialog closes and the page says it with the way to «Aufnahmen», where room is made.
-      if (!plan && isApiError(error, 409) && error.code === 'recording_quota_reached') {
+      // An instant recording at the quota (E-M5, `#web/kontingent-sofort`; a planned one is never
+      // refused for it): the dialog closes and the page says it with the way to «Aufnahmen», where
+      // room is made.
+      if (isApiError(error, 409) && error.code === 'recording_quota_reached') {
         onDone({
           tone: 'warning',
           text: problemMessage(t, error),

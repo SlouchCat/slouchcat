@@ -2813,6 +2813,15 @@ Danach `src/features/livetv` 394 von 394, `vitest related` 1816 von 1816 (123 Da
   andere Zelle, anderer Tag, andere Gruppe oder Schliessen des Führers. Umschalt+Tab zum Weg, die Zeit und neue Daten
   nehmen sie nicht weg. Bei 390×664 und 844×390 verdeckt sie bis dahin Tage; ein Druck auf eine Zelle genügt.
   Meldungen ohne Weg bleiben so lange wie bisher.
+- **Beginn unter dem offenen Dialog** (Fund der TV-Prüfung, dort `7b760f347`): Begann eine Sendung, während «Aufnahme
+  programmieren» offen stand, legte «Serie aufnehmen» nur die Regel an; die laufende Folge fehlte trotz
+  Erfolgsmeldung. «Nur diese Sendung» bekam vom Server 409 `programme_changed` und meldete zu Unrecht, die Sendung stehe
+  nicht mehr in den Programmdaten. Jetzt entscheidet die Uhr beim Absenden: Läuft die Sendung, wird sie ab sofort
+  aufgenommen, bei einer Serie nach der Regel; ist sie vorbei, wird nichts bestellt und «Diese Sendung ist vorbei.»
+  gemeldet. Das gilt auch, wenn sie erst während der Bestellung beginnt. Belege: `recordAtChange.test.tsx`, neun Fälle
+  vorher rot; danach `src/features/livetv` 423 von 423, `tv-recordings` und `tv-guide-recordings` in Chromium und
+  Firefox grün. Grenze: Geht die Uhr des Geräts gegenüber dem Server nach, legt eine Serie bis zu dieser Abweichung nach
+  Beginn weiterhin nur die Regel an.
 
 Belege: alle drei Punkte vorher rot. Danach `vitest related` 3198 von 3198 (279 Dateien, darin ganz
 `src/features/livetv`), ESLint, stylelint, Prettier, `tsc` und i18n ohne Fehler, die fünf Fernseh-Specs 47 grün
