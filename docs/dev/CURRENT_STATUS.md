@@ -2690,9 +2690,12 @@ Teilen: A Server und Vertrag, B Web, C Android.
     (`TestCreateSingleDaysAhead`).
 - **Nach der unabhängigen Prüfung:** Das Nachführen frischt bei einer geplanten Aufnahme, deren Sendung sicher
   wiedergefunden ist, auch die Kopie der Programmangaben auf (`bbff5c69a`; Konzept 32, 7.4): Leere Angaben ersetzen
-  nichts, Staffel und Folge gelten als Paar, `recording_meta` (Treffer und Korrekturen) bleibt unberührt. Damit plant
-  eine Serienregel die Wiederholung einer Folge nicht doppelt, deren Angaben erst später kamen. Eine neue Kopie stösst
-  keinen neuen Metadaten-Abgleich an. «Jetzt und Danach» und `dataUntil` gehen sofort mit einer gelöschten
+  nichts, Staffel und Folge gelten als Paar, Treffer und Korrekturen bleiben ausser im Fall R-1 unberührt. Damit plant
+  eine Serienregel die Wiederholung einer Folge nicht doppelt, deren Angaben erst später kamen.
+  **R-1** (`c12afc2c6`): Wird die Aufnahme durch das Auffrischen serienartig und ist ihr Treffer automatisch ein Film,
+  fallen Treffer, Angaben, Bilder und Altersfreigabe in derselben Transaktion weg (`dropFilm`), und der Abgleich läuft
+  einmal neu. Ein Abgleich, der den Film noch zu den alten Angaben fand, speichert ihn nicht (`errMatchStale`) und
+  entscheidet neu. Von Hand Gesetztes oder Gelöstes bleibt. Sonst stösst eine neue Kopie keinen Abgleich an. «Jetzt und Danach» und `dataUntil` gehen sofort mit einer gelöschten
   Programmquelle (`0e253cdb4`) und werden nie gleichzeitig aufgefrischt (`0fca0f7b3`). Vertrag und Konzept sagen,
   dass Regeln 48 Stunden voraus planen und das Kennzeichen «Serie wird aufgenommen» nur die Zugehörigkeit meint.
 
@@ -2706,7 +2709,8 @@ Speicherfenster: `TestReaderBasic` mit der Sendung in 49 Stunden vorher rot, dan
 `task server:check:fast BASE=HEAD` 5 Pakete `ok`; `golangci-lint` `0 issues`; `itemsaccess` ohne Befund.
 Prüfungsbefunde, je zuerst rot, dann grün: `TestMigration00117GuideValidators`, `TestGuideReadAnewAfterTheMigration`,
 `TestGuideGoesWithItsSource`, `TestNowNextRefreshesOneAtATime`, `TestFollowRefreshesTheCopyOfAPlannedRecording`,
-`TestRuleSkipsTheRepeatOfARefreshedEpisode`; `TestFrozenStatesMigrate` grün.
+`TestRuleSkipsTheRepeatOfARefreshedEpisode`, für R-1 `TestFollowDropsTheFilmOfAnEpisode` und
+`TestMatchDropsAFilmFoundForOlderData`; `TestFrozenStatesMigrate` grün.
 
 **Teil B: Web** (Commits `e36711468` Bauteile, `4c0829e7f` Programmführer, `930ef96bd` Tests im Browser). Gilt für
 `/tv?view=guide` und den Führer über dem Live-Bild:

@@ -786,7 +786,11 @@ Für **geplante** Aufnahmen und Merker gilt das Ergebnis in beide Richtungen (fr
 das Fenster wird mit Vor- und Nachlauf neu gesetzt. Bei einer **geplanten** Aufnahme, deren Sendung sicher
 wiedergefunden ist, wird auch die Kopie der Angaben (K32-T-27: Titel, Untertitel, Beschreibung, Folgenangaben,
 Kategorien, Jahr) aufgefrischt [E, Entscheid des Koordinators vom 21. Dezember 2026]: Tage im Voraus sind die Daten oft
-dünn. Eine fehlende Angabe ersetzt nie eine vorhandene; Treffer und Korrekturen (10) bleiben unberührt. Für
+dünn. Eine fehlende Angabe ersetzt nie eine vorhandene; Treffer und Korrekturen (10) bleiben unberührt, mit
+einer Ausnahme: Wird die Aufnahme dadurch serienartig (10.2) und hat sie einen **automatischen Filmtreffer**, fällt er
+in derselben Transaktion samt Angaben, Bildern und Altersfreigabe weg, und der Abgleich läuft neu. Die Freigabe eines
+Films gilt so nie für eine Folge; bis zum neuen Treffer ist die Freigabe unbekannt (9.3). Was ein Mensch gesetzt oder
+gelöst hat, bleibt. Für
 **laufende** Aufnahmen wird nur verlängert, nie gekürzt [E]. Eine Änderung erzeugt nie eine zweite Aufnahme: Sie ändert die vorhandene Zeile.
 
 **Reihenfolge und Zusammenstoss** [E]. Nach einem Lauf zieht der Dienst **zuerst** alle vorhandenen Zeilen nach
