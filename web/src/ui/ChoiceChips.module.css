@@ -52,7 +52,33 @@
 /* A row on a page of its own keys (`roving`) can hold hundreds of chips: a pointer without a
    horizontal wheel gets a bar to move it. */
 .scroller[data-roving] {
+  /* The focus ring and its offset need 5 px; the chips still begin where the page's content does. */
+  --row-room: calc(var(--sc-focus-ring-width) + var(--sc-focus-ring-offset));
+  --row-fade: var(--sc-space-8);
+  --row-fade-start: 0rem;
+  --row-fade-end: 0rem;
+
+  margin-inline: calc(-1 * var(--row-room));
+  padding: var(--row-room);
   scrollbar-width: thin;
+
+  /* The edge fades where chips follow outside; a focused chip stops before the faded part. */
+  scroll-padding-inline: var(--row-fade);
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    var(--sc-color-bg-base) var(--row-fade-start),
+    var(--sc-color-bg-base) calc(100% - var(--row-fade-end)),
+    transparent 100%
+  );
+}
+
+.scroller[data-more~='start'] {
+  --row-fade-start: var(--row-fade);
+}
+
+.scroller[data-more~='end'] {
+  --row-fade-end: var(--row-fade);
 }
 
 .tabs {
@@ -63,9 +89,10 @@
   border-bottom: 1px solid var(--sc-color-border-subtle);
 }
 
-/* Such rows stand one below the other: their lines end alike. */
+/* Such rows stand one below the other: the page draws the one line under them. */
 .scroller[data-roving] .tabs {
-  min-width: 100%;
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
 .tab {

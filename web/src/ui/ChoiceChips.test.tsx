@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChoiceChips } from './ChoiceChips';
@@ -128,6 +128,74 @@ describe('ChoiceChips', () => {
       // Another choice: into view again.
       rerender(view('running', '13'));
       expect(writes).toEqual([100, 100]);
+    });
+  });
+
+  describe('a row of many chips (`roving`)', () => {
+    const groups = ['Alle', 'Sport', 'Radio', 'Serien', 'Gäste', 'Regional'].map((label) => ({
+      value: label,
+      label,
+    }));
+    const row = (options = groups) => (
+      <ChoiceChips
+        label="Gruppen"
+        options={options}
+        value="Alle"
+        onChange={vi.fn()}
+        variant="tabs"
+        roving
+        pageKeys="g"
+      />
+    );
+    const chip = (name: string) => screen.getByRole('button', { name });
+
+    it('leads to the next chip that begins with a letter, around the end', async () => {
+      const pageKey = vi.fn();
+      // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- stands for the page
+      render(<div onKeyDown={(event) => void pageKey(event.key)}>{row()}</div>);
+      chip('Alle').focus();
+      await userEvent.keyboard('s');
+      expect(chip('Sport')).toHaveFocus();
+      await userEvent.keyboard('s');
+      expect(chip('Serien')).toHaveFocus();
+      await userEvent.keyboard('s');
+      expect(chip('Sport')).toHaveFocus();
+      await userEvent.keyboard('r');
+      expect(chip('Radio')).toHaveFocus();
+      expect(pageKey).not.toHaveBeenCalled();
+      // A letter of the page and one without a chip go on to the page.
+      await userEvent.keyboard('gx');
+      expect(chip('Radio')).toHaveFocus();
+      expect(pageKey.mock.calls).toEqual([['g'], ['x']]);
+    });
+
+    it('is no stop of Tab itself (Firefox makes a scroller one)', () => {
+      render(row());
+      expect(screen.getByRole('group', { name: 'Gruppen' })).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('keeps a stop of Tab when the focused chip goes away (L-4)', () => {
+      const { rerender } = render(row());
+      act(() => chip('Radio').focus());
+      rerender(row(groups.filter((group) => group.value !== 'Radio')));
+      expect(chip('Alle')).toHaveAttribute('tabindex', '0');
+    });
+
+    it('says at which edge more chips follow', () => {
+      render(row());
+      const box = screen.getByRole('group', { name: 'Gruppen' });
+      Object.defineProperties(box, {
+        clientWidth: { value: 100 },
+        scrollWidth: { value: 300 },
+      });
+      const at = (left: number) => {
+        box.scrollLeft = left;
+        fireEvent.scroll(box);
+        return box.dataset.more;
+      };
+      expect(at(0)).toBe('end');
+      expect(at(50)).toBe('start end');
+      expect(at(200)).toBe('start');
     });
   });
 

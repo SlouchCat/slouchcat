@@ -1,4 +1,12 @@
-import { useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+} from 'react';
 import styles from './ChoiceChips.module.css';
 import { SpatialGroup, useSpatialItem } from './spatial';
 
@@ -65,13 +73,22 @@ interface ChoiceChipsProps {
   /**
    * One stop of Tab for the whole row, the chosen chip, for a page without spatial navigation (the
    * programme guide): ← and → walk the chips and stop at the ends, Home and End go to them, ↑ and
-   * ↓ do nothing (the page does not scroll). A row of hundreds of chips stays one Tab long.
+   * ↓ do nothing (the page does not scroll). A letter leads to the next chip that begins with it.
+   * A row of hundreds of chips stays one Tab long; its edge fades where more chips follow.
    */
   roving?: boolean;
+  /** Letters the page keeps for itself (`g` closes the programme guide): no chip takes them. */
+  pageKeys?: string;
 }
 
-/** The chip `key` leads to from `index` in a row of `count`, for `roving`; null: not its key. */
-function rovingTarget(key: string, index: number, count: number): number | null {
+/** The chip `key` leads to from `index` among the `labels`, for `roving`; null: not its key. */
+function rovingTarget(
+  key: string,
+  index: number,
+  labels: readonly string[],
+  pageKeys: string,
+): number | null {
+  const count = labels.length;
   switch (key) {
     case 'ArrowLeft':
       return Math.max(0, index - 1);
@@ -84,8 +101,16 @@ function rovingTarget(key: string, index: number, count: number): number | null 
     case 'ArrowUp':
     case 'ArrowDown':
       return index;
-    default:
+    default: {
+      if ([...key].length !== 1 || key === ' ' || pageKeys.includes(key.toLowerCase())) return null;
+      const letter = key.toLocaleLowerCase();
+      // From the next chip on, around the end: the same letter again goes on.
+      for (let step = 1; step <= count; step += 1) {
+        const target = (index + step) % count;
+        if (labels[target]?.toLocaleLowerCase().startsWith(letter)) return target;
+      }
       return null;
+    }
   }
 }
 
@@ -104,6 +129,7 @@ export function ChoiceChips({
   focusKey,
   variant = 'chips',
   roving = false,
+  pageKeys = '',
 }: ChoiceChipsProps) {
   // Tabs in one scrolling row: the chosen one stands wholly in view (on opening a part by its
   // address too), without scrolling the page. Only when the choice changes and the first time the
@@ -120,19 +146,53 @@ export function ChoiceChips({
     shownFor.current = value;
     const start = chosen.getBoundingClientRect().left - box.getBoundingClientRect().left;
     const end = start + chosen.getBoundingClientRect().width;
-    if (start >= 0 && end <= box.clientWidth) return;
-    const shift = start < 0 ? start : end - box.clientWidth;
+    // The faded edge of a `roving` row counts as out of view (its `scroll-padding`).
+    const edge = parseFloat(getComputedStyle(box).scrollPaddingLeft) || 0;
+    if (start >= edge && end <= box.clientWidth - edge) return;
+    const shift = start < edge ? start - edge : end - (box.clientWidth - edge);
     box.scrollLeft += shift;
   }, [value, hasChosen]);
+  // Where chips follow outside the row (`roving`): that edge fades.
+  const [more, setMore] = useState('');
+  const showMore = useCallback(() => {
+    const box = scroller.current;
+    if (!box) return;
+    // A pixel of rounding is no chip.
+    const before = box.scrollLeft > 1;
+    const after = box.scrollLeft + box.clientWidth < box.scrollWidth - 1;
+    setMore([before && 'start', after && 'end'].filter(Boolean).join(' '));
+  }, []);
+  useEffect(() => {
+    const box = scroller.current;
+    if (!roving || !box || typeof ResizeObserver === 'undefined') return undefined;
+    // The row and what is in it: a narrower page, and options that come later.
+    const observer = new ResizeObserver(showMore);
+    observer.observe(box);
+    if (box.firstElementChild) observer.observe(box.firstElementChild);
+    return () => observer.disconnect();
+  }, [roving, showMore]);
   // With `roving` the stop of Tab follows the focus while it is in the row (else Tab from a chip
   // before the chosen one would stop there again), and is the chosen chip when it comes back.
   const [walked, setWalked] = useState<string | null>(null);
-  const stopValue = walked ?? (hasChosen ? value : options[0]?.value);
+  // A chip that went away while it had the focus is no stop (a group the server no longer has).
+  const stopValue = options.some((option) => option.value === walked)
+    ? walked
+    : hasChosen
+      ? value
+      : options[0]?.value;
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const chips = [...event.currentTarget.querySelectorAll('button')];
     const index = chips.findIndex((chip) => chip === event.target);
-    const target = index < 0 ? null : rovingTarget(event.key, index, chips.length);
+    const target =
+      index < 0
+        ? null
+        : rovingTarget(
+            event.key,
+            index,
+            options.map((option) => option.label),
+            pageKeys,
+          );
     if (target === null) return;
     event.preventDefault();
     event.stopPropagation();
@@ -140,6 +200,9 @@ export function ChoiceChips({
   };
   const row = roving
     ? {
+        // Firefox makes a row that scrolls a stop of Tab of its own.
+        tabIndex: -1,
+        onScroll: showMore,
         onKeyDown,
         onFocus: (event: FocusEvent<HTMLElement>) => setWalked(event.target.dataset.value ?? null),
         onBlur: (event: FocusEvent<HTMLElement>) => {
@@ -155,6 +218,7 @@ export function ChoiceChips({
       aria-label={label}
       className={variant === 'tabs' ? styles.scroller : undefined}
       data-roving={roving || undefined}
+      data-more={more || undefined}
       {...row}
     >
       <SpatialGroup focusKey={focusKey} className={variant === 'tabs' ? styles.tabs : styles.group}>
