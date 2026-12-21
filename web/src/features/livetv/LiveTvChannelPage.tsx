@@ -398,6 +398,8 @@ export function LiveTvChannelPage() {
     });
   }, []);
   const layerOpen = listOpen || guideOpen;
+  // The message over the picture is unseen under a layer and with the hidden controls.
+  const outcomeCovered = layerOpen || !overlay.visible;
 
   // Recordings (concept 32, 14.5; package 6 step B7): only with a recording folder. Without the TV
   // right the server answers 404, so the storage is not asked then; a folder `unset`, no answer or
@@ -409,6 +411,12 @@ export function LiveTvChannelPage() {
   const [stopFor, setStopFor] = useState<StopTarget | null>(null);
   const [choice, setChoice] = useState<GuideCellChoice | null>(null);
   const [outcome, setOutcome] = useState<RecordOutcome | null>(null);
+  // A message belongs to the channel it was given on: a change of channel drops it (N-3).
+  const [outcomeChannel, setOutcomeChannel] = useState(shownId);
+  if (outcomeChannel !== shownId) {
+    setOutcomeChannel(shownId);
+    setOutcome(null);
+  }
   const dialogOpen = recordFor !== null || stopFor !== null || choice !== null;
   // A message over the picture goes after a while (and with the page); one with the way to
   // «Aufnahmen» stays until the next action replaces it, so the way can be taken (W-6).
@@ -872,8 +880,9 @@ export function LiveTvChannelPage() {
       {recordings && (
         // Under an open layer it stays in place but unseen (H-5): its regions still speak, and
         // the message is there again when the layer closes.
-        <div className={styles.playerOutcome} data-covered={layerOpen || undefined}>
-          <OutcomeRegions outcome={outcome} />
+        // It goes with the hidden controls as well and is there again with them (N-3).
+        <div className={styles.playerOutcome} data-covered={outcomeCovered || undefined}>
+          <OutcomeRegions outcome={outcome} covered={outcomeCovered} />
         </div>
       )}
 

@@ -722,3 +722,93 @@ test('recording from the live player by keyboard: «Aufnehmen», `r`, «● Aufn
     await removeSources(owner);
   }
 });
+
+test('a refusal for the quota under the guide over the picture leaves nothing unseen to focus @keyboard', async ({
+  page,
+  owner,
+}) => {
+  // Review of the correction round B5 to B7, N-2: `r` at a cell of the guide over the picture,
+  // the quota refuses; the message is said, but its way to «Aufnahmen» is not rendered while the
+  // guide covers it, so Tab and Shift+Tab reach nothing unseen. Closing the guide brings it back.
+  await removeSources(owner);
+  try {
+    await addListFile(owner, SOURCE);
+    const eins = (await channelsByName(owner))['E2E Eins'];
+    await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
+    const news: E2EProgramme = {
+      title: 'E2E Abendnachrichten',
+      start: minutesFromNow(-10),
+      end: minutesFromNow(20),
+    };
+    await mockProgrammeData(page, {
+      extras: { 'E2E Eins': { now: news } },
+      programmes: { 'E2E Eins': [news] },
+    });
+    await page.route(
+      (url) => url.pathname === '/api/v1/live/recordings/storage',
+      (route) =>
+        route.fulfill({
+          json: {
+            usedBytes: 50 * 2 ** 30,
+            quotaBytes: 50 * 2 ** 30,
+            availableBytes: 0,
+            level: 'reached',
+            state: 'ok',
+          },
+        }),
+    );
+    await page.route(
+      (url) => url.pathname === '/api/v1/live/recordings',
+      (route) =>
+        route.request().method() === 'POST'
+          ? route.fulfill({
+              status: 409,
+              contentType: 'application/problem+json',
+              body: JSON.stringify({
+                type: 'about:blank',
+                title: 'recording_quota_reached',
+                status: 409,
+                code: 'recording_quota_reached',
+              }),
+            })
+          : route.fulfill({ json: { items: [], total: 0 } }),
+    );
+
+    await page.goto(`/tv/${eins.id}`);
+    await expect(page.getByRole('heading', { level: 1, name: /E2E Eins/ })).toBeVisible();
+    await resetFocus(page);
+    await page.keyboard.press('g');
+    const guide = page.getByRole('region', { name: 'Programmführer' });
+    await expect(guide).toBeVisible();
+    const cell = guide.getByRole('gridcell', { name: /^E2E Abendnachrichten, / });
+    await cell.focus();
+    await page.keyboard.press('r');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Aufnehmen', exact: true }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/Das Aufnahmekontingent des Kontos ist erreicht/)).toBeAttached();
+    await expect(page.getByRole('link', { name: 'Aufnahmen', exact: true })).toHaveCount(0);
+
+    // Every stop of Tab and Shift+Tab is a visible element outside the covered message.
+    const unseen = () =>
+      page.evaluate(() => {
+        const active = document.activeElement;
+        if (!(active instanceof HTMLElement) || active === document.body) return false;
+        if (active.closest('[data-covered]')) return true;
+        return !active.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      });
+    for (const key of ['Shift+Tab', 'Shift+Tab', 'Tab', 'Tab', 'Tab']) {
+      await page.keyboard.press(key);
+      expect(await unseen(), key).toBe(false);
+    }
+
+    await cell.focus();
+    await page.keyboard.press('Escape');
+    await expect(guide).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Aufnahmen', exact: true })).toBeVisible();
+    await expectNoFocusTrap(page);
+  } finally {
+    await removeSources(owner);
+  }
+});

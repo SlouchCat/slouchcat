@@ -133,6 +133,60 @@ describe('recording from the live player', () => {
     }
   });
 
+  const QUOTA =
+    'Das Aufnahmekontingent des Kontos ist erreicht. Aufgenommen wird erst wieder, wenn Platz frei ist.';
+
+  /** «Aufnehmen» of the frame, refused for the quota: the message with its way. */
+  async function refuseForQuota() {
+    await userEvent.click(await screen.findByRole('button', { name: 'Aufnehmen' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+    await screen.findByText(QUOTA);
+  }
+
+  it('renders no way to «Aufnahmen» while the guide covers the message (N-2)', async () => {
+    setup(news, {
+      routes: { 'POST /live/recordings': () => problem(409, 'recording_quota_reached') },
+    });
+    renderApp('/tv/7');
+    await frame();
+    await userEvent.click(await screen.findByRole('button', { name: 'Programmführer' }));
+    const guide = await screen.findByRole('region', { name: 'Programmführer' });
+    const cell = await within(guide).findByRole('gridcell', { name: /Abendnachrichten/ });
+    act(() => cell.focus());
+    await userEvent.keyboard('r');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+    // The message is said (its regions stay), but nothing of it can take the focus unseen.
+    expect(await screen.findByText(QUOTA)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Aufnahmen' })).toBeNull();
+    await userEvent.click(within(guide).getByRole('button', { name: /Schliessen|Programmführer schliessen/ }));
+    expect(await screen.findByRole('link', { name: 'Aufnahmen' })).toBeVisible();
+  });
+
+  it('hides the message with the controls and drops it with a change of channel (N-3)', async () => {
+    setup(news, {
+      routes: { 'POST /live/recordings': () => problem(409, 'recording_quota_reached') },
+    });
+    const { container } = renderApp('/tv/7');
+    await frame();
+    await refuseForQuota();
+    // Escape hides the controls: the message goes with them, its way is not focusable.
+    act(() => document.body.focus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(container.querySelector('[data-covered]')).not.toBeNull());
+    expect(screen.queryByRole('link', { name: 'Aufnahmen' })).toBeNull();
+    expect(screen.getByText(QUOTA)).toBeInTheDocument();
+    // The controls come back, the message with them.
+    await userEvent.keyboard('i');
+    expect(await screen.findByRole('link', { name: 'Aufnahmen' })).toBeVisible();
+    // Another channel: the message of the last one goes.
+    act(() => document.body.focus());
+    await userEvent.keyboard('{ArrowDown}');
+    await screen.findByRole('heading', { level: 1, name: /Acht/ });
+    await waitFor(() => expect(screen.queryByText(QUOTA)).toBeNull());
+  });
+
   it('hides «● Aufnahme» and the message under the open guide (H-5)', async () => {
     setup({ ...news, recording: { id: 'r1', state: 'recording', canEdit: true } });
     const { container } = renderApp('/tv/7');
