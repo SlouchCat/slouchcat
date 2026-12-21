@@ -18,6 +18,7 @@ import com.slouchcat.core.api.generated.models.LiveRecordingView
 import com.slouchcat.core.media.data.RecordingFilter
 import com.slouchcat.core.media.data.RecordingOrder
 import com.slouchcat.core.media.data.RecordingsRepository
+import kotlinx.coroutines.delay
 import okhttp3.HttpUrl
 
 /* Test doubles of the TV recordings (concept 32 package 7) for both apps. */
@@ -96,13 +97,21 @@ class FakeRecordings(
         return failures[name] ?: ApiResult.Ok(value())
     }
 
+    /** Answers of the next `storage` calls, each after its delay (an earlier call that answers late); then [storageAnswer]. */
+    val storageQueue = ArrayDeque<Pair<Long, ApiResult<LiveRecordingStorage>>>()
+
+    /** Views whose `list` fails without an answer. */
+    val failingViews = mutableSetOf<LiveRecordingView>()
+
     override suspend fun storage(server: HttpUrl): ApiResult<LiveRecordingStorage> {
         calls += "storage"
-        return storageAnswer
+        val (wait, answer) = storageQueue.removeFirstOrNull() ?: return storageAnswer
+        delay(wait)
+        return answer
     }
 
-    override suspend fun list(server: HttpUrl, view: LiveRecordingView, cursor: String?, limit: Int, query: String?, filter: RecordingFilter, series: String?) =
-        answer("list", "${view.value} c=$cursor q=$query m=${filter.media?.value} s=$series") {
+    override suspend fun list(server: HttpUrl, view: LiveRecordingView, cursor: String?, limit: Int, query: String?, filter: RecordingFilter, series: String?): ApiResult<LiveRecordingList> =
+        if (view in failingViews) ApiResult.Offline.also { calls += "list ${view.value} failed" } else answer("list", "${view.value} c=$cursor q=$query m=${filter.media?.value} s=$series") {
             var all: List<LiveRecording> = if (filter == RecordingFilter.All) views[view].orEmpty() else byFilter[filter].orEmpty()
             if (series != null) all = all.filter { it.seriesKey == series }
             if (query != null) all = all.filter { it.channelName.contains(query, ignoreCase = true) }

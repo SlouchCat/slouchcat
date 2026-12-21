@@ -34,13 +34,15 @@ data class RecordingSeriesUiState(
     val rule: LiveRecordingRule? = null,
     /** The rules are read (with or without one of this series). */
     val rulesRead: Boolean = false,
+    /** Every page of «Läuft gerade» is read; `false` while it loads or after a page failed. */
+    val runningRead: Boolean = false,
 ) {
     /**
      * Nothing of this series is there for the profile (web W-3): 404 of the list, or an empty list,
-     * nothing running and no rule.
+     * nothing running and no rule, each of them read (hint 12 of the review).
      */
     val missing: Boolean get() = episodes.items == Loadable.Failed(LoadError.NotFound) ||
-        (episodes.items == Loadable.Empty && running.isEmpty() && rulesRead && rule == null)
+        (episodes.items == Loadable.Empty && runningRead && running.isEmpty() && rulesRead && rule == null)
 
     /** The episodes the page shows: the running ones first, then the ended ones, each once. */
     val shown: List<LiveRecording> get() = running + episodes.loaded.filter { ended -> running.none { it.id == ended.id } }
@@ -82,16 +84,22 @@ class RecordingSeriesViewModel(
         }
     }
 
-    /** Every page of `running`: the account's running recordings are few, an episode may be on any page (web H-g). */
+    /**
+     * Every page of `running`: the account's running recordings are few, an episode may be on any
+     * page (web H-g). A page that fails leaves the last list and [RecordingSeriesUiState.runningRead]
+     * `false`; more than [MAX_RUNNING_PAGES] pages count as read with the episodes found so far.
+     */
     private suspend fun loadRunning(server: HttpUrl) {
         val all = mutableListOf<LiveRecording>()
         var cursor: String? = null
-        repeat(MAX_RUNNING_PAGES) {
-            val page = (repository.list(server, LiveRecordingView.LiveRecordingViewRunning, cursor = cursor) as? ApiResult.Ok)?.value ?: return
-            all += page.items
-            cursor = page.nextCursor ?: return local.update { it.copy(running = all.filter { entry -> entry.seriesKey == seriesKey }) }
+        var pages = 0
+        while (pages++ < MAX_RUNNING_PAGES) {
+            val answer = repository.list(server, LiveRecordingView.LiveRecordingViewRunning, cursor = cursor)
+            val list = (answer as? ApiResult.Ok)?.value ?: return local.update { it.copy(runningRead = false) }
+            all += list.items
+            cursor = list.nextCursor ?: break
         }
-        local.update { it.copy(running = all.filter { entry -> entry.seriesKey == seriesKey }) }
+        local.update { it.copy(running = all.filter { entry -> entry.seriesKey == seriesKey }, runningRead = true) }
     }
 
     fun retry() = load()

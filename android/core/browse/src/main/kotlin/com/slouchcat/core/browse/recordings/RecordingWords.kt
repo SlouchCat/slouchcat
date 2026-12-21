@@ -13,15 +13,17 @@ import com.slouchcat.core.strings.R
  * (namespace `liveTv` and `errors.code`). Only the server's values are put into words (rule 12).
  */
 
+/** The state; `null` for one a newer server sends: the page shows no state rather than a wrong one. */
 @StringRes
-fun recordingStateRes(state: LiveRecordingState): Int = when (state) {
+fun recordingStateRes(state: LiveRecordingState): Int? = when (state) {
     LiveRecordingState.LiveRecordingStatePlanned -> R.string.liveTv_recordings_state_planned
     LiveRecordingState.LiveRecordingStateWaiting -> R.string.liveTv_recordings_state_waiting
     LiveRecordingState.LiveRecordingStateRecording -> R.string.liveTv_recordings_state_recording
     LiveRecordingState.LiveRecordingStateCompleted -> R.string.liveTv_recordings_state_completed
     LiveRecordingState.LiveRecordingStateIncomplete -> R.string.liveTv_recordings_state_incomplete
     LiveRecordingState.LiveRecordingStateFailed -> R.string.liveTv_recordings_state_failed
-    LiveRecordingState.LiveRecordingStateCancelled, LiveRecordingState.UNKNOWN_DEFAULT_OPEN_API -> R.string.liveTv_recordings_state_cancelled
+    LiveRecordingState.LiveRecordingStateCancelled -> R.string.liveTv_recordings_state_cancelled
+    LiveRecordingState.UNKNOWN_DEFAULT_OPEN_API -> null
 }
 
 /** Why a recording ended early, failed or misses a part; `null` without a reason or for one a newer server sends. */
@@ -54,11 +56,13 @@ fun recordingWaitRes(reason: LiveRecordingWaitReason?): Int? = when (reason) {
     LiveRecordingWaitReason.UNKNOWN_DEFAULT_OPEN_API, null -> null
 }
 
+/** The kind; `null` for one a newer server sends: the page shows no kind rather than a wrong one. */
 @StringRes
-fun recordingKindRes(kind: LiveRecordingKind): Int = when (kind) {
+fun recordingKindRes(kind: LiveRecordingKind): Int? = when (kind) {
     LiveRecordingKind.LiveRecordingKindSeries -> R.string.liveTv_recordings_kind_series
     LiveRecordingKind.LiveRecordingKindInstant -> R.string.liveTv_recordings_kind_instant
-    LiveRecordingKind.LiveRecordingKindSingle, LiveRecordingKind.UNKNOWN_DEFAULT_OPEN_API -> R.string.liveTv_recordings_kind_single
+    LiveRecordingKind.LiveRecordingKindSingle -> R.string.liveTv_recordings_kind_single
+    LiveRecordingKind.UNKNOWN_DEFAULT_OPEN_API -> null
 }
 
 /** A refused order or change of a recording, by the problem's code (web `errors.code.*`); every other code: «Etwas ist schiefgelaufen». */
@@ -76,6 +80,10 @@ fun recordingErrorRes(code: String?): Int = when (code) {
     "watch_limit_reached" -> R.string.errors_code_watch_limit_reached
     "stream_limit_reached" -> R.string.errors_code_stream_limit_reached
     "transcode_busy" -> R.string.errors_code_transcode_busy
+    "too_many_attempts" -> R.string.errors_code_too_many_attempts
+    "provider_not_configured" -> R.string.errors_code_provider_not_configured
+    "tmdb_key_invalid" -> R.string.errors_code_tmdb_key_invalid
+    "tmdb_unreachable" -> R.string.errors_code_tmdb_unreachable
     "not_found" -> R.string.errors_code_not_found
     "forbidden" -> R.string.errors_code_forbidden
     "validation_failed" -> R.string.errors_code_validation_failed

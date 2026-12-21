@@ -80,11 +80,16 @@ class RecordingViewModel(
         load()
     }
 
+    private var reading = 0
+
     private fun load(keep: Boolean = false) {
         val server = session.server ?: return _state.update { it.copy(recording = Loadable.Failed(LoadError.Offline)) }
         if (!keep) _state.update { it.copy(recording = Loadable.Loading) }
+        val mine = ++reading
         viewModelScope.launch {
             val result = repository.recording(server, recordingId)
+            // An older reading that answers late changes nothing (hint 13 of the review).
+            if (mine != reading) return@launch
             // No answer while the recording is shown: it stays; gone (404) is said at once.
             if (keep && result == ApiResult.Offline && _state.value.recording is Loadable.Ready) return@launch
             _state.update { it.copy(recording = result.toLoadable()) }

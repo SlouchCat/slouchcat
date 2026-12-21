@@ -128,11 +128,17 @@ class RecordingsViewModel(
         load()
     }
 
+    /** The number of the latest reading: an older one that answers late changes nothing (hint 13 of the review). */
+    private var reading = 0
+
     private fun load(keep: Boolean = false) {
         val server = session.server ?: return local.update { it.copy(storage = Loadable.Failed(LoadError.Offline)) }
         if (!keep) local.update { it.copy(storage = Loadable.Loading) }
+        val mine = ++reading
         viewModelScope.launch {
-            val storage = when (val result = repository.storage(server)) {
+            val answer = repository.storage(server)
+            if (mine != reading) return@launch
+            val storage = when (val result = answer) {
                 is ApiResult.Ok -> if (result.value.state == LiveRecordingFolderState.LiveRecordingFolderStateUnset) Loadable.Empty else Loadable.Ready(result.value)
                 else -> result.toLoadable().let { it as? Loadable.Failed ?: Loadable.Failed(LoadError.Failed) }
             }
@@ -143,14 +149,15 @@ class RecordingsViewModel(
             library.refresh(keep)
             running.refresh(keep)
             upcoming.refresh(keep)
-            loadRules(keep)
+            loadRules(keep, mine)
         }
     }
 
-    private suspend fun loadRules(keep: Boolean) {
+    private suspend fun loadRules(keep: Boolean, mine: Int) {
         val server = session.server ?: return
         if (!keep) local.update { it.copy(rules = Loadable.Loading) }
         val result = repository.rules(server)
+        if (mine != reading) return
         if (keep && result !is ApiResult.Ok && local.value.rules is Loadable.Ready) return
         local.update { it.copy(rules = result.toLoadable { list -> list.isEmpty() }) }
     }
