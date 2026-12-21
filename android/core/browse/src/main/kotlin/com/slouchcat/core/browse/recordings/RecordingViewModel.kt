@@ -90,8 +90,10 @@ class RecordingViewModel(
             val result = repository.recording(server, recordingId)
             // An older reading that answers late changes nothing (hint 13 of the review).
             if (mine != reading) return@launch
-            // No answer while the recording is shown: it stays; gone (404) is said at once.
-            if (keep && result == ApiResult.Offline && _state.value.recording is Loadable.Ready) return@launch
+            // A passing failure while the recording is shown (no answer, 5xx, a timeout): the last
+            // reading stays, a running one keeps growing on the page; gone (404) is said at once.
+            val passing = result !is ApiResult.Ok && result != ApiResult.NotFound
+            if (keep && passing && _state.value.recording is Loadable.Ready) return@launch
             _state.update { it.copy(recording = result.toLoadable()) }
         }
     }

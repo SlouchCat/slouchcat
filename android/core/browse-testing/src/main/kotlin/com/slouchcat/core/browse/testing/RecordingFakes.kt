@@ -92,8 +92,12 @@ class FakeRecordings(
     var hits: List<LiveRecordingMatchHit> = emptyList()
     val orders = mutableListOf<Any>()
 
+    /** Answers of the next call by name, each used once (a refusal and then a second try that passes); before [failures]. */
+    val nextFailures: MutableMap<String, ApiResult<Nothing>> = mutableMapOf()
+
     private fun <T> answer(name: String, detail: String = "", value: () -> T): ApiResult<T> {
         calls += if (detail.isEmpty()) name else "$name $detail"
+        nextFailures.remove(name)?.let { return it }
         return failures[name] ?: ApiResult.Ok(value())
     }
 
@@ -136,6 +140,7 @@ class FakeRecordings(
 
     override suspend fun recording(server: HttpUrl, id: String): ApiResult<LiveRecording> {
         calls += "recording $id"
+        nextFailures.remove("recording")?.let { return it }
         failures["recording"]?.let { return it }
         return singles[id]?.let { ApiResult.Ok(it) } ?: ApiResult.NotFound
     }

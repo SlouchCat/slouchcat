@@ -29,6 +29,9 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
 
 /** The tabs of «Aufnahmen» (web `/tv/recordings`, concept 32 14.2): three views of the server and the series rules. */
@@ -245,4 +248,13 @@ internal fun ApiResult<*>.problemCode(): String? = when (this) {
     ApiResult.Offline -> "network"
     ApiResult.NotFound -> "not_found"
     else -> null
+}
+
+/** The code of the field error of [field] in a 422 of the contract (`errors[].field`, `errors[].code`); `null` without one. */
+internal fun ApiResult<*>.fieldCode(field: String): String? {
+    val problem = (this as? ApiResult.Failed)?.takeIf { it.status == 422 }?.problem ?: return null
+    return (problem["errors"] as? JsonArray).orEmpty().firstNotNullOfOrNull { error ->
+        val fields = error as? JsonObject ?: return@firstNotNullOfOrNull null
+        if ((fields["field"] as? JsonPrimitive)?.content != field) null else (fields["code"] as? JsonPrimitive)?.content
+    }
 }

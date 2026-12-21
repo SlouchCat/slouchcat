@@ -66,7 +66,11 @@ class RecordingActionsViewModel(
 
     /** Records [channelId] from now; [minutes] when no programme is known (30 to 180). */
     fun onRecordNow(channelId: Long, minutes: LiveRecordingCreate.Minutes? = null) = run { server ->
-        order(repository.create(server, LiveRecordingCreate(channelId, instant = true, minutes = minutes)))
+        val first = repository.create(server, LiveRecordingCreate(channelId, instant = true, minutes = minutes))
+        // The server may know a programme the client does not (422 `minutes` `not_allowed`): once
+        // more without the length, the server records the programme (web `RecordDialog`).
+        val again = minutes != null && first.fieldCode(MINUTES) == NOT_ALLOWED
+        order(if (again) repository.create(server, LiveRecordingCreate(channelId, instant = true)) else first)
     }
 
     /**
@@ -117,5 +121,10 @@ class RecordingActionsViewModel(
             _busy.value = false
             _messages.send(message)
         }
+    }
+
+    private companion object {
+        const val MINUTES = "minutes"
+        const val NOT_ALLOWED = "not_allowed"
     }
 }

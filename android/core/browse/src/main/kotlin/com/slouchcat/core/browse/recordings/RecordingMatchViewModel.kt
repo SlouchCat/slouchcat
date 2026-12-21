@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
 
 /** The choice of the correction: a hit of the search, or «Programmdaten behalten» (no match). */
 sealed interface MatchChoice {
@@ -36,7 +37,12 @@ data class RecordingMatchUiState(
     val hits: Loadable<List<LiveRecordingMatchHit>>? = null,
     val choice: MatchChoice? = null,
     val saving: Boolean = false,
+    /** The problem's code of the last search that failed, for [recordingErrorRes]; `null` otherwise. */
+    val searchCode: String? = null,
 ) {
+    /** «Suchen» needs a text the server takes. */
+    val canSearch: Boolean get() = query.trim().length >= RecordingsViewModel.MIN_QUERY
+
     /** «Speichern» needs a choice (web `match.required`). */
     val canSave: Boolean get() = choice != null && !saving
 }
@@ -76,12 +82,13 @@ class RecordingMatchViewModel(
     fun onSearch() {
         val query = _state.value.query.trim()
         val server = session.server ?: return
-        if (query.isEmpty()) return
+        // The contract takes 2 characters at least (web: the first search only from 2).
+        if (!_state.value.canSearch) return
         searchJob?.cancel()
-        _state.update { it.copy(hits = Loadable.Loading, choice = (it.choice as? MatchChoice.Keep)) }
+        _state.update { it.copy(hits = Loadable.Loading, choice = (it.choice as? MatchChoice.Keep), searchCode = null) }
         searchJob = viewModelScope.launch {
             val result = repository.searchMatch(server, recordingId, LiveRecordingMatchSearch(query = query.take(MAX_QUERY), year = _state.value.year))
-            _state.update { it.copy(hits = result.toLoadable { hits -> hits.isEmpty() }) }
+            _state.update { it.copy(hits = result.toLoadable { hits -> hits.isEmpty() }, searchCode = if (result is ApiResult.Ok) null else result.problemCode()) }
         }
     }
 
@@ -94,19 +101,7 @@ class RecordingMatchViewModel(
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
             val result = when (choice) {
-                is MatchChoice.Hit -> {
-                    val show = choice.hit.media == LiveRecordingMatchHit.Media.LiveRecordingHitShow
-                    repository.setMatch(
-                        server,
-                        recordingId,
-                        LiveRecordingMatchSet(
-                            media = if (show) LiveRecordingMatchSet.Media.LiveRecordingSetShow else LiveRecordingMatchSet.Media.LiveRecordingSetMovie,
-                            tmdbId = choice.hit.tmdbId,
-                            season = season.takeIf { show },
-                            episode = episode.takeIf { show },
-                        ),
-                    )
-                }
+                is MatchChoice.Hit -> setMatch(server, choice.hit)
                 MatchChoice.Keep -> repository.clearMatch(server, recordingId)
             }
             _state.update { it.copy(saving = false) }
@@ -114,7 +109,28 @@ class RecordingMatchViewModel(
         }
     }
 
+    /**
+     * Saves [hit]; a show with the episode of the programme data. TMDB may not know that episode
+     * (422 on `season` or `episode`): then the series alone, once (web `MatchRecordingDialog`).
+     */
+    private suspend fun setMatch(server: HttpUrl, hit: LiveRecordingMatchHit): ApiResult<Unit> {
+        val show = hit.media == LiveRecordingMatchHit.Media.LiveRecordingHitShow
+        val withEpisode = show && season != null && episode != null
+        val media = if (show) LiveRecordingMatchSet.Media.LiveRecordingSetShow else LiveRecordingMatchSet.Media.LiveRecordingSetMovie
+        val first = repository.setMatch(
+            server,
+            recordingId,
+            LiveRecordingMatchSet(media = media, tmdbId = hit.tmdbId, season = season.takeIf { withEpisode }, episode = episode.takeIf { withEpisode }),
+        )
+        val episodeRefused = first.fieldCode(SEASON) != null || first.fieldCode(EPISODE) != null
+        if (!withEpisode || !episodeRefused) return first
+        return repository.setMatch(server, recordingId, LiveRecordingMatchSet(media = media, tmdbId = hit.tmdbId))
+    }
+
     private companion object {
+        const val SEASON = "season"
+        const val EPISODE = "episode"
+
         /** The longest search text the server takes. */
         const val MAX_QUERY = 100
     }
