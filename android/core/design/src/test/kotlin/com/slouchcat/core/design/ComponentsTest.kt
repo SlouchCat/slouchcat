@@ -165,6 +165,27 @@ class ComponentsTest {
         compose.onNode(hasSetTextAction() and hasText("Field")).assertIsDisplayed()
     }
 
+    /** Concept 32, 14.8: a sheet in full height fills the phone; without it a sheet stays as high as its content. */
+    @Test
+    fun aSheetInFullHeightFillsThePhone() {
+        var full by mutableStateOf(true)
+        compose.setContent { SlouchcatTheme { SlouchcatSheet("Sheet", onDismiss = {}, fullHeight = full) { SlouchcatTextField("", {}, label = "Field") } } }
+        val pane = SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Sheet")
+        compose.onNode(pane).assertHeightIsAtLeast(700.dp)
+        full = false
+        compose.waitForIdle()
+        assertTrue(compose.onNode(pane).fetchSemanticsNode().size.height < with(compose.density) { 300.dp.roundToPx() })
+    }
+
+    /** From 700 dp the dialog in full height takes the window's height less the margins. */
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land")
+    fun aSheetInFullHeightFillsTheWindowOnAWideScreen() {
+        compose.setContent { SlouchcatTheme { SlouchcatSheet("Sheet", onDismiss = {}, fullHeight = true) { SlouchcatTextField("", {}, label = "Field") } } }
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "Sheet")).assertHeightIsAtLeast(650.dp)
+        compose.onNode(hasSetTextAction() and hasText("Field")).assertIsDisplayed()
+    }
+
     /** A chip that opens a choice («Genre ⌄»): the symbol after the label, one control, 48 dp. */
     @Test
     fun aChipWithATrailingSymbolIsOneControl() {

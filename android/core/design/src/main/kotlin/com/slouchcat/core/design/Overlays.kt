@@ -9,7 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,15 +51,19 @@ import androidx.compose.ui.window.DialogProperties
  * `sheet(...)`: a sheet from below on a phone, a centred dialog from 700 dp (the mockup does the
  * same with its container query). Content: optionally [SheetHeadIcon], then [SheetTitle], text and
  * [SheetActions]. Back and a tap outside call [onDismiss]. [title] names the pane for a screen reader.
+ * [fullHeight] (concept 32, 14.8: the correction of the metadata with its search field on top): the
+ * sheet takes the whole height of the screen, from 700 dp the dialog the height of the window less
+ * the margins; the content still scrolls and keeps clear of the keyboard.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SlouchcatSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun SlouchcatSheet(title: String, onDismiss: () -> Unit, fullHeight: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val c = SlouchcatTheme.colors
     val body: @Composable () -> Unit = {
         Column(
             Modifier
                 .fillMaxWidth()
+                .then(if (fullHeight) Modifier.fillMaxHeight().imePadding() else Modifier)
                 .semantics { paneTitle = title }
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 28.dp),
@@ -66,13 +73,16 @@ fun SlouchcatSheet(title: String, onDismiss: () -> Unit, content: @Composable Co
     if (isWideLayout()) {
         // A definite width, measured in the window of the page: a dialog that wraps content which
         // fills its width (a text field) measures itself again and again.
-        val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+        val size = LocalWindowInfo.current.containerSize
+        val window = with(LocalDensity.current) { size.width.toDp() }
         val width = minOf(640.dp, window - 48.dp)
+        val height = with(LocalDensity.current) { size.height.toDp() } - 48.dp
         Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             val shape = RoundedCornerShape(28.dp)
             Box(
                 Modifier
                     .width(width)
+                    .then(if (fullHeight) Modifier.height(height) else Modifier)
                     .clip(shape)
                     .background(c.elev)
                     .border(BorderStroke(1.dp, c.line), shape)
