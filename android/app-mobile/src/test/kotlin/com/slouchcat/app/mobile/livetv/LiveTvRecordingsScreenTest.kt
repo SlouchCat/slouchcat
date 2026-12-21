@@ -112,7 +112,7 @@ class LiveTvRecordingsScreenTest {
 
     private fun checkPage() {
         show()
-        // From 700 dp the area stands beside the list and the short line is gone (W5 of the design review of 7b).
+        // From 700 dp of content width the area stands beside the list and the short line is gone (W5, K-1 of the design reviews of 7b).
         assertEquals(!wide(), exists(RecordingsAreaKeys.SUMMARY))
         assertTrue(exists(LiveTvListKeys.record(3)))
         assertTrue(barShows(R.string.liveTv_recordings_title))
@@ -281,6 +281,9 @@ class LiveTvRecordingsScreenTest {
 
     private companion object {
         const val PHONE_QUER = "w915dp-h412dp-land"
+
+        /** A small tablet hochkant (the render «tv840» of the QA). */
+        const val TABLET_840 = "w840dp-h1200dp"
     }
 
     /** H-15 of the review of 7b: without recordings for the profile no «● Aufnahme» in the picture, even with a mark. */
@@ -315,7 +318,11 @@ class LiveTvRecordingsScreenTest {
         assertFalse(exists(LiveTvListKeys.recording(3)))
     }
 
-    private fun wide() = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.configuration.screenWidthDp >= 700
+    /** Two columns from 700 dp of content width: the window less the side column of the bar (236 dp) where it is one (K-1 of the design review of 7b). */
+    private fun wide(): Boolean {
+        val window = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>().resources.configuration.screenWidthDp
+        return (if (window >= 700) window - 236 else window) >= 700
+    }
 
     /** W5 of the design review of 7b: from 700 dp the area stands beside the channel list, both from the top, no short line. */
     @Test @Config(qualifiers = TABLET)
@@ -335,5 +342,32 @@ class LiveTvRecordingsScreenTest {
         show()
         assertFalse(exists(LiveTvKeys.AREA_COLUMN))
         assertTrue(exists(RecordingsAreaKeys.SUMMARY))
+    }
+
+    /**
+     * K-1 of the design review of 7b: a window of 840 dp has the side column of the bar, beside it
+     * only about 604 dp; there the page keeps the phone's layout with the short line, so no word of
+     * the area breaks («Aufna/hme»).
+     */
+    @Test @Config(qualifiers = TABLET_840)
+    fun at840TheAreaStaysInTheList() {
+        show()
+        val bar = compose.onNodeWithTag(LiveTvKeys.BAR).fetchSemanticsNode().boundsInRoot
+        assertTrue("the side column is there ($bar)", bar.height > bar.width)
+        assertFalse(exists(LiveTvKeys.AREA_COLUMN))
+        assertTrue(exists(RecordingsAreaKeys.SUMMARY))
+        compose.assertEveryControlLabelledAndTappableInLazyList(LiveTvListKeys.ROWS)
+    }
+
+    @Test @Config(qualifiers = TABLET_840)
+    fun withRecordings840() = checkPage()
+
+    /** The threshold itself: two columns from 700 dp of the width beside the side column. */
+    @Test
+    fun theAreaStandsBesideTheListFrom700OfContent() {
+        assertFalse(areaBesideList(604.dp))
+        assertFalse(areaBesideList(699.dp))
+        assertTrue(areaBesideList(700.dp))
+        assertTrue(areaBesideList(1044.dp))
     }
 }

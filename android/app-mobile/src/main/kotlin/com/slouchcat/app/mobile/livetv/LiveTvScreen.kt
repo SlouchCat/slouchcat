@@ -107,7 +107,7 @@ import com.slouchcat.core.design.SlouchcatSheet
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.TopBar
-import com.slouchcat.core.design.isWideLayout
+import com.slouchcat.core.design.SlouchcatDimens
 import com.slouchcat.app.mobile.recordings.RecordingsSummary
 import com.slouchcat.app.mobile.recordings.recordingsArea
 import com.slouchcat.core.api.generated.models.LiveRecordingMark
@@ -328,8 +328,9 @@ private fun ListPage(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, log
 
 /**
  * The channel list, with recordings the short line, the button «Aufnehmen» of each line and the
- * area below; from 700 dp the area beside the list in a column of its own and no short line (W5 of
- * the design review of 7b, E-M12 variant a).
+ * area below; from 700 dp of its own width (beside the side column of the bar, not the window) the
+ * area beside the list in a column of its own and no short line (W5 and K-1 of the design reviews
+ * of 7b, E-M12 variant a).
  */
 @Composable
 private fun RecordingList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, recordings: LiveTvRecordings?, modifier: Modifier) {
@@ -337,8 +338,19 @@ private fun RecordingList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock
         LiveTvChannelList(ui, events, clock, logo, modifier)
         return
     }
-    if (isWideLayout()) {
-        Row(modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        RecordingColumns(ui, events, clock, logo, recordings, twoColumns = areaBesideList(maxWidth))
+    }
+}
+
+/** Whether the area stands beside the channel list: from 700 dp of content width (K-1 of the design review of 7b). */
+internal fun areaBesideList(contentWidth: Dp): Boolean = contentWidth >= SlouchcatDimens.WIDE
+
+@Composable
+private fun RecordingColumns(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, logo: (LiveChannel) -> Any?, recordings: LiveTvRecordings, twoColumns: Boolean) {
+    val modifier = Modifier.fillMaxSize()
+    if (twoColumns) {
+        Row(modifier) {
             LiveTvChannelList(
                 ui,
                 events,
