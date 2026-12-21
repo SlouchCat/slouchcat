@@ -165,4 +165,21 @@ class RecordingsRoundTest {
         compose.waitForIdle()
         assertFalse("page", barShown())
     }
+
+    /** H-g: at the quota the sheet warns on top (E-M5); every length from 30 to 180 minutes can be chosen. */
+    @Test @Config(qualifiers = PHONE)
+    fun theQuotaWarnsAndEveryLengthCanBeChosen() {
+        val chosen = mutableListOf<RecordChoice>()
+        val target = RecordTarget(7, "SRF 1", null, title = null, start = null, end = null, running = false)
+        compose.setContent { SlouchcatTheme { RecordSheet(target, quotaReached = true, busy = false, onRecord = { chosen += it }, onDismiss = {}) } }
+        compose.waitForIdle()
+        assertTrue(hasWords(s(R.string.liveTv_recordings_dialog_quotaReachedTitle)))
+        assertTrue(hasWords(s(R.string.liveTv_recordings_dialog_quotaReached)))
+        val all = listOf(LiveRecordingCreate.Minutes._30, LiveRecordingCreate.Minutes._60, LiveRecordingCreate.Minutes._90, LiveRecordingCreate.Minutes._120, LiveRecordingCreate.Minutes._180)
+        all.forEach { minutes ->
+            compose.reveal(compose.onNodeWithTag(RecordSheetKeys.length(minutes.value.toInt()))).performClick()
+            compose.reveal(compose.onNodeWithTag(RecordSheetKeys.SUBMIT)).performClick()
+        }
+        assertEquals(all.map { RecordChoice.Length(it) }, chosen)
+    }
 }

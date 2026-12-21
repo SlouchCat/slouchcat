@@ -17,6 +17,7 @@ import com.slouchcat.app.mobile.browse.RecordingSeriesRoute
 import com.slouchcat.app.mobile.item.DetailStartFeature
 import com.slouchcat.app.mobile.navigation.SlouchcatNavHost
 import com.slouchcat.app.mobile.recordings.RecordingDetailKeys
+import com.slouchcat.app.mobile.recordings.RecordSheetKeys
 import com.slouchcat.app.mobile.recordings.RecordingSheetKeys
 import com.slouchcat.app.mobile.shell.AppLink
 import com.slouchcat.app.mobile.testing.FakeAuth
@@ -157,5 +158,21 @@ class LiveTvRecordingsRoundTest {
         assertTrue("the series shows", compose.onAllNodes(hasTestTag(RecordingDetailKeys.SERIES), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         back()
         waitFor(hasText("start page"))
+    }
+
+    /** H-g, E-M11: the rule is set but the running episode is refused: «half» with the reason. */
+    @Test @Config(qualifiers = PHONE)
+    fun aSeriesWithoutItsRunningEpisodeSaysSo() {
+        recordings.nextFailures["create"] = ApiResult.Failed(409, "quota_reached")
+        open(LiveTvRoute)
+        waitFor(hasTestTag(LiveTvListKeys.record(7)))
+        compose.onNodeWithTag(LiveTvListKeys.record(7)).performClick()
+        waitFor(hasTestTag(RecordSheetKeys.SERIES))
+        compose.onNodeWithTag(RecordSheetKeys.SERIES).performClick()
+        compose.onNodeWithTag(RecordSheetKeys.SUBMIT).performClick()
+        compose.waitForIdle()
+        val half = context.getString(R.string.liveTv_recordings_done_seriesHalf, "")
+        waitFor(hasText(half.trim().take(12), substring = true))
+        assertTrue(recordings.calls.toString(), recordings.calls.any { it.startsWith("createRule 7") })
     }
 }
