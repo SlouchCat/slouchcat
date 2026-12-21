@@ -413,10 +413,11 @@ func (s *server) GetLiveGuide(ctx context.Context, req gen.GetLiveGuideRequestOb
 		return s.problem(ctx, model.ErrNotImplemented), nil
 	}
 	window := model.LiveGuideWindow{From: deref(req.Params.From), Hours: deref(req.Params.Hours)}
-	list, err := s.opts.Live.Guide(ctx, requestFrom(ctx), session, window)
+	guide, err := s.opts.Live.GuideAnswer(ctx, requestFrom(ctx), session, window)
 	if err != nil {
 		return s.problem(ctx, err), nil
 	}
+	list := guide.Channels
 	marks := s.recordingMarks(ctx, session) // «wird aufgenommen», filtered by the recording service
 	var from, until time.Time               // the programmes shown, for the marks of the series rules
 	for _, c := range list {
@@ -431,6 +432,10 @@ func (s *server) GetLiveGuide(ctx context.Context, req gen.GetLiveGuideRequestOb
 	}
 	rules := s.ruleMarks(ctx, session, from, until) // «Serie wird aufgenommen»
 	out := gen.LiveGuide{Channels: make([]gen.LiveGuideChannel, 0, len(list))}
+	if !guide.DataUntil.IsZero() {
+		until := guide.DataUntil.UTC()
+		out.DataUntil = &until
+	}
 	for _, c := range list {
 		programmes := make([]gen.LiveProgramme, 0, len(c.Programmes))
 		for _, p := range c.Programmes {

@@ -6847,6 +6847,10 @@ export interface paths {
          *     for `hours` hours, ordered like the channel list; each programme once, by start. Times are UTC,
          *     the device shows them in its time zone. A description is cut to 1000 characters. Without the
          *     right of the account and of the profile the answer is 404 `not_found`.
+         *
+         *     Changed in contract 1.60.0 (decision E-M24 of 21 December 2026, concept 32 section 14.10):
+         *     `from` reaches 7 days (168 hours) ahead instead of 48 hours, and the answer names how far the
+         *     programme data reaches (`dataUntil`), so a client offers the days up to there.
          */
         get: operations["getLiveGuide"];
         put?: never;
@@ -16245,6 +16249,15 @@ export interface components {
         /** @description Since contract 1.59.0 (concept 31 package 6). The programmes per channel in the window asked for. */
         LiveGuide: {
             channels: components["schemas"]["LiveGuideChannel"][];
+            /**
+             * Format: date-time
+             * @description Since contract 1.60.0 (decision E-M24): the start (UTC) of the latest programme of the
+             *     channels of `listLiveChannels` for this session and place, at most now plus 7 days. It
+             *     does not depend on `from` and `hours`, so every window of the guide names the same
+             *     value. Absent when none of these channels has a programme that starts after now; a
+             *     client then keeps its own reach of 24 hours. Only the channels the profile sees count.
+             */
+            dataUntil?: string;
         };
         LiveGuideChannel: {
             /**
@@ -31674,7 +31687,10 @@ export interface operations {
     getLiveGuide: {
         parameters: {
             query?: {
-                /** @description Start of the window; default now. At most 3 hours back and 48 hours ahead. */
+                /**
+                 * @description Start of the window; default now. At most 3 hours back and 168 hours (7 days) ahead (before
+                 *     contract 1.60.0: 48 hours); outside that the answer is 422.
+                 */
                 from?: string;
                 /** @description Length of the window in hours. */
                 hours?: number;
@@ -31696,7 +31712,10 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             404: components["responses"]["LiveChannelNotFound"];
-            /** @description A value is invalid (`validation_failed`): `from` outside the window, `hours` outside 1..24. */
+            /**
+             * @description A value is invalid (`validation_failed`): `from` more than 3 hours back or more than 168
+             *     hours ahead (field `from`, code `invalid_value`), `hours` outside 1..24.
+             */
             422: {
                 headers: {
                     [name: string]: unknown;

@@ -779,9 +779,10 @@ type LiveService interface {
 	// ServeAdminLogo answers getAdminLiveChannelLogo from the cache for any channel of the catalog;
 	// without a logo model.ErrNotFound.
 	ServeAdminLogo(w http.ResponseWriter, r *http.Request, channelID int64) error
-	// Guide answers getLiveGuide: the programmes per channel of ListChannels in the window;
-	// model.ErrNotFound without the right, *model.ValidationError on from and hours (package 6).
-	Guide(ctx context.Context, r *http.Request, session model.Session, window model.LiveGuideWindow) ([]model.LiveGuideChannel, error)
+	// GuideAnswer answers getLiveGuide: the programmes per channel of ListChannels in the window and
+	// how far the programme data of those channels reaches (DataUntil); model.ErrNotFound without
+	// the right, *model.ValidationError on from and hours (package 6).
+	GuideAnswer(ctx context.Context, r *http.Request, session model.Session, window model.LiveGuideWindow) (model.LiveGuide, error)
 	// PutFavorite and DeleteFavorite mark and unmark a channel for the active profile, idempotent;
 	// model.ErrNotFound for a channel the profile may not watch from the place of r (package 8).
 	PutFavorite(ctx context.Context, r *http.Request, session model.Session, channelID int64) error
