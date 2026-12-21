@@ -8,6 +8,9 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.mobile.AppGraph
@@ -77,6 +80,26 @@ class LiveTvRecordingsFeatureTest {
         CHANNELS[2].copy(now = LiveProgrammeBrief("Nachrichten", now.minusMinutes(5), now.plusMinutes(25))),
     )
 
+    private val guideAsked = mutableListOf<java.time.Instant>()
+
+    /** The guide's answer: on every channel a programme that runs now, then one of two hours. */
+    private val guide = com.slouchcat.core.player.LiveGuideSource { from, _ ->
+        guideAsked += from
+        ApiResult.Ok(
+            com.slouchcat.core.api.generated.models.LiveGuide(
+                channels.map {
+                    com.slouchcat.core.api.generated.models.LiveGuideChannel(
+                        it.id,
+                        listOf(
+                            com.slouchcat.core.api.generated.models.LiveProgramme(now.minusMinutes(5), now.plusMinutes(25), "Magazin"),
+                            com.slouchcat.core.api.generated.models.LiveProgramme(now.plusMinutes(25), now.plusMinutes(145), "Film"),
+                        ),
+                    )
+                },
+            ),
+        )
+    }
+
     private fun graph(): AppGraph {
         val auth = object : AuthRepository by FakeAuth() {
             override suspend fun session(server: HttpUrl) = ApiResult.Ok(sessionInfo().copy(liveTv = true))
@@ -98,6 +121,7 @@ class LiveTvRecordingsFeatureTest {
                     background = EmptyCoroutineContext,
                     wallClock = { java.time.Instant.now().plus(later) },
                     recordings = { recordings },
+                    guide = { guide },
                 ),
             ),
             serverStore = FakeServers(HTTPS_SERVER),
@@ -283,6 +307,80 @@ class LiveTvRecordingsFeatureTest {
         compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_programme)).performClick()
         waitFor(hasTestTag(LiveTvGuideKeys.GUIDE))
         assertFalse(exists(com.slouchcat.app.mobile.recordings.RecordingsPageKeys.LIST))
+    }
+
+    /**
+     * N-3 of the web's design review: a message must be seen while the guide is open. The quota
+     * refuses an order from the guide: the guide stays, the message stands over it, clear of the
+     * system's navigation bar of [navigation] pixels where it shows; the order that works reads the marks of the guide again.
+     */
+    private fun checkTheMessageOverTheGuide(navigation: Int) {
+        compose.runOnUiThread {
+            val window = compose.activity.window
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+            val insets = androidx.core.view.WindowInsetsCompat.Builder()
+                .setInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars(), androidx.core.graphics.Insets.of(0, 0, 0, navigation))
+                .build()
+            androidx.core.view.ViewCompat.dispatchApplyWindowInsets(window.decorView, insets)
+        }
+        recordings.failures["create"] = ApiResult.Failed(409, "recording_quota_reached")
+        fun order() {
+            compose.onNodeWithTag(LiveTvGuideKeys.RECORD).performScrollTo().performClick()
+            waitFor(hasTestTag(RecordSheetKeys.SUBMIT))
+            compose.onNodeWithTag(RecordSheetKeys.SUBMIT).performScrollTo().performClick()
+            compose.waitForIdle()
+        }
+        order()
+        val message = compose.onNode(hasText(s(com.slouchcat.core.strings.R.string.errors_code_recording_quota_reached)))
+        message.assertIsDisplayed()
+        compose.onNodeWithTag(LiveTvGuideKeys.GUIDE).assertIsDisplayed()
+        val bottom = message.fetchSemanticsNode().boundsInRoot.bottom
+        val root = compose.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().maxOf { it.boundsInRoot.bottom }
+        assertTrue("the message ends at $bottom, the bar starts at ${root - navigation}", bottom <= root - navigation)
+        recordings.failures.clear()
+        guideAsked.clear()
+        order()
+        assertTrue("the marks of the guide are read again", guideAsked.isNotEmpty())
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aMessageShowsOverTheGuideOfThePage() {
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_programme)).performClick()
+        waitFor(hasTestTag(LiveTvGuideKeys.GUIDE))
+        checkTheMessageOverTheGuide(navigation = 48)
+    }
+
+    /** The same over the live picture, quer: the page fills the screen without the frame of the app and hides the system's bars. */
+    @Test @Config(qualifiers = "w915dp-h412dp-land")
+    fun aMessageShowsOverTheGuideOverThePicture() {
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        compose.onNodeWithTag(LiveTvListKeys.row(7)).performClick()
+        waitFor(hasTestTag(LiveTvKeys.PICTURE))
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription(s(com.slouchcat.core.strings.R.string.liveTv_guide)) or hasText(s(com.slouchcat.core.strings.R.string.liveTv_guide))).onFirst().performClick()
+        waitFor(hasTestTag(LiveTvGuideKeys.GUIDE))
+        checkTheMessageOverTheGuide(navigation = 0)
+    }
+
+    /** E-M23: a group chosen in the guide is the group of the list below it, too. */
+    @Test @Config(qualifiers = PHONE)
+    fun aGroupChosenInTheGuideIsTheGroupOfTheList() {
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_programme)).performClick()
+        waitFor(hasTestTag(LiveTvGuideKeys.row(3)))
+        val news = LiveTvGroup.Named(NEWS.id, NEWS.name)
+        compose.onNodeWithTag(LiveTvGuideKeys.group(news)).performClick()
+        compose.waitForIdle()
+        assertTrue(exists(LiveTvGuideKeys.row(7)))
+        assertFalse(exists(LiveTvGuideKeys.row(3)))
+        back()
+        compose.waitForIdle()
+        assertFalse(exists(LiveTvGuideKeys.GUIDE))
+        compose.onNodeWithTag(LiveTvListKeys.group(news)).assertIsSelected()
+        assertFalse(exists(LiveTvListKeys.row(3)))
     }
 
     /** E-M11: «Serie aufnehmen» at a running programme sets the rule and records the running episode. */

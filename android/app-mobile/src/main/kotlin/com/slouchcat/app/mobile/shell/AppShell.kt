@@ -217,7 +217,9 @@ fun AppShell(
                 ) {
                     CompositionLocalProvider(LocalShell provides chrome) { content() }
                     if (snackbar != null) {
-                        SlouchcatSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(16.dp))
+                        // On a full-screen page nothing has kept clear of the system's bars yet.
+                        val sides = safe.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                        SlouchcatSnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(sides).padding(16.dp))
                     }
                 }
                 if (framed && !wide && accessory != null) {
