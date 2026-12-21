@@ -212,7 +212,16 @@ export function OverviewTab({ titleRef, onMessage, onShowGrants }: OverviewTabPr
       key: 'reason',
       width: '40%',
       header: t('admin.tv.overview.columns.reason'),
-      cell: (channel) => t(`admin.tv.overview.reasons.${channel.reason}`),
+      // A channel received for a recording carries the mark of the recordings (Ergänzung,
+      // `#web/verwaltung-uebersicht`): no title, no account (13.2).
+      cell: (channel) =>
+        channel.reason === 'recording' ? (
+          <Chip tone="danger" icon="record">
+            {t('admin.tv.overview.reasons.recording')}
+          </Chip>
+        ) : (
+          t(`admin.tv.overview.reasons.${channel.reason}`)
+        ),
     },
   ];
 

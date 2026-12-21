@@ -987,6 +987,10 @@
         "steps": "Der Entwurf ließ sich nicht anwenden: Ein Schritt ist ungültig, oder es sind zu viele. Verwirf ihn und versuch es noch einmal.",
         "numberFrom": "„Nummern ab“ muss eine ganze Zahl von 1 bis 99999 sein.",
         "numbers_exceed_max": "Die letzte Nummer wäre größer als 99999. Wähle eine kleinere erste Nummer."
+      },
+      "recordings": {
+        "unavailableNotice": "Der Aufnahmeordner ist nicht erreichbar. Geplante Aufnahmen warten; laufende enden mit dem Grund „Aufnahmeordner“. Vorhandene bleiben, soweit lesbar, abspielbar.",
+        "quotasHelp": "Leer heißt Vorgabe ({{gb}} GB). „Speichern“ speichert nur geänderte Zeilen; Fehler stehen an der Zeile."
       }
     }
   },

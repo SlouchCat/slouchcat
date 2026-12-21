@@ -623,3 +623,54 @@ export const liveOutsideQuery = (q: string) =>
   });
 
 // --- end of package 14.6 ---
+
+// Recordings in the administration (concept 32, 13.2 and 14.7; package 6 step B8; contract
+// 1.60.0): the recording folder with its checks, the default quota, the quota of every account
+// and what the recordings do now, never with a title (9.2, O-13).
+
+export type LiveRecordingSettings = components['schemas']['LiveRecordingSettings'];
+export type LiveRecordingSettingsUpdate = components['schemas']['LiveRecordingSettingsUpdate'];
+export type LiveRecordingAccount = components['schemas']['LiveRecordingAccount'];
+export type LiveRecordingActivity = components['schemas']['LiveRecordingActivity'];
+export type LiveRecordingActivityEntry = components['schemas']['LiveRecordingActivityEntry'];
+export type LiveRecordingFolderCheckName = components['schemas']['LiveRecordingFolderCheckName'];
+
+/** Under the administration's key: `invalidateLiveTv` refreshes them with the rest. */
+const recordingsKey = [...liveTvKeys.all, 'recordings'] as const;
+
+export const liveRecordingSettingsQuery = queryOptions({
+  queryKey: [...recordingsKey, 'settings'],
+  queryFn: ({ signal }): Promise<LiveRecordingSettings> =>
+    request(api.GET('/admin/live/recordings/settings', { signal })),
+});
+
+export const liveRecordingAccountsQuery = queryOptions({
+  queryKey: [...recordingsKey, 'accounts'],
+  queryFn: ({ signal }): Promise<LiveRecordingAccount[]> =>
+    request(api.GET('/admin/live/recordings/accounts', { signal })),
+});
+
+export const liveRecordingActivityQuery = queryOptions({
+  queryKey: [...recordingsKey, 'activity'],
+  queryFn: ({ signal }): Promise<LiveRecordingActivity> =>
+    request(api.GET('/admin/live/recordings/activity', { signal })),
+  // What runs changes by itself: read again every minute while the tab is open.
+  refetchInterval: 60_000,
+});
+
+/** Sets the folder (a configured root and a path below it) or the default quota. */
+export const updateLiveRecordingSettings = (
+  body: LiveRecordingSettingsUpdate,
+): Promise<LiveRecordingSettings> => request(api.PUT('/admin/live/recordings/settings', { body }));
+
+/** An own quota in whole GB, or `null` for the default. */
+export const setLiveRecordingQuota = (
+  accountId: number,
+  quotaGb: number | null,
+): Promise<LiveRecordingAccount> =>
+  request(
+    api.PUT('/admin/live/recordings/accounts/{accountId}/quota', {
+      params: { path: { accountId } },
+      body: { quotaGb },
+    }),
+  );

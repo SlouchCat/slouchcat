@@ -89,6 +89,8 @@ export const paths = {
   adminTv: '/admin/tv',
   /** The tab «Quellen» of live TV in the administration. */
   adminTvSources: '/admin/tv?tab=quellen',
+  /** «Aufnahmen» of the TV administration (concept 32, 14.7). */
+  adminTvRecordings: '/admin/tv?tab=aufnahmen',
   /**
    * The channel list of one TV source (concept 31 package 14, 20.3.8); `q` starts it with the
    * channel search across all groups, `isNew` with the filter «Neu».
@@ -163,6 +165,8 @@ export const paths = {
   adminAnnouncements: '/admin/announcements',
   /** Usage statistics; `days` picks the period (7, 30, 90 or 365, default 30). */
   adminStats: '/admin/stats',
+  /** The tab «Aufnahmen» of the statistics (concept 32, 16). */
+  adminStatsRecordings: '/admin/stats?tab=aufnahmen',
   adminBackup: '/admin/backup',
   /** System › Server (redesign, build plan 4): version, updates, restart, storage, server log. */
   adminServer: '/admin/server',

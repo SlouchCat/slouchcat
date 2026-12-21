@@ -1289,7 +1289,8 @@
       "inLibrary": "Belongs to library {{name}}",
       "folder": "Folder",
       "goTo": "Go to",
-      "notUnderRoot": "This path lies below none of the browsable folders, so the list stays where it is. “OK” hands it on anyway; the server decides about it when the form is submitted. {{name}} sets which folders are browsable."
+      "notUnderRoot": "This path lies below none of the browsable folders, so the list stays where it is. “OK” hands it on anyway; the server decides about it when the form is submitted. {{name}} sets which folders are browsable.",
+      "notUnderSource": "This path lies below no shared folder. Choose a folder below one of the roots of {{name}}."
     },
     "provider": {
       "tmdb": "TMDB",
@@ -5244,7 +5245,10 @@
         "title": "Remove the account {{email}}?",
         "body": "The account, its profiles and its progress are deleted. Running sessions and playback end at once. Downloads on the account's devices disappear the next time they reach the server. A device that never comes online again keeps them.",
         "confirm": "Remove account",
-        "done": "Account {{email}} removed."
+        "done": "Account {{email}} removed.",
+        "recordings_one": "With it, {{count}} recording of the account with {{size}} is deleted in the recording folder. Running recordings end at once.",
+        "recordings_other": "With it, {{count}} recordings of the account with {{size}} are deleted in the recording folder. Running recordings end at once.",
+        "recordingsNone": "The account has no recordings."
       },
       "invitations": {
         "intro": "A link works once and for seven days. Whoever opens it creates their own account.",
@@ -7131,7 +7135,8 @@
         "settings": "Settings",
         "guide": "Programme data",
         "overview": "Overview",
-        "groups": "Groups"
+        "groups": "Groups",
+        "recordings": "Recordings"
       },
       "kinds": {
         "stream": "Stream",
@@ -8496,6 +8501,98 @@
         "position": "This place does not exist. Choose a place from 1 to {{max, number}}.",
         "q": "This search does not work: at most 200 characters and 10 words.",
         "selection": "This selection does not work. Choose again and try once more."
+      },
+      "recordings": {
+        "stats": "Statistics",
+        "storage": "Recording storage",
+        "folder": "Recording folder",
+        "folderUnset": "Not set",
+        "choose": "Choose folder",
+        "chooseOther": "Choose another folder",
+        "folderHelp": "Every account gets its own subfolder in it. The path is only shown; it is chosen from the shared roots.",
+        "states": {
+          "ok": "OK",
+          "unset": "Not set",
+          "unavailable": "Unavailable",
+          "readonly": "Read-only",
+          "foreign": "Other installation"
+        },
+        "unsetNotice": "Without a recording folder, recording is off: the web app and the apps show nothing of recordings until a folder is set.",
+        "unavailableNotice": "The recording folder cannot be reached. Planned recordings wait; running ones end with the reason “Recording folder”. Existing ones stay playable as far as they can be read.",
+        "recheck": "Check again",
+        "readonlyTitle": "Folder of production (sandbox mode)",
+        "readonlyNotice": "Same installation, other mode: here it is only read, never written or deleted. Existing recordings play; new recordings do not begin.",
+        "foreignTitle": "Folder of another installation",
+        "foreignNotice": "The marker in this folder does not belong to this server. New recordings do not begin; existing ones stay playable as far as their files can be read. Choose an own, empty folder.",
+        "checksLabel": "Checks",
+        "checks": {
+          "below_root": "Lies below a shared root (symlinks resolved)",
+          "not_reserved": "Not the config, cache or pause folder and not above them",
+          "not_library": "Not in, equal to or above a library",
+          "directory": "Exists and is a real folder",
+          "empty_or_marked": "Empty or with a matching marker; no store above it",
+          "writable": "Writable by permissions and mount"
+        },
+        "checkResult": {
+          "passed": "{{check}}: passed",
+          "failed": "{{check}}: failed",
+          "skipped": "{{check}}: not checked"
+        },
+        "warningTitle": "Warning",
+        "warnings": {
+          "shared_writable": "The group or others may write in the folder. That is usual on a NAS share; other programs could change files in it.",
+          "same_filesystem": "The folder lies on the file system of the config or cache folder. Full recordings can reach the server; the reserve of 2 GiB protects it only that far."
+        },
+        "quotaDefault": "Default quota per account (GB)",
+        "quotaDefaultHelp": "50 GB out of the box. Running recordings may exceed the quota; new ones begin only when there is room.",
+        "quotaRange": "A whole number from 1 to 100,000.",
+        "folderSet": "Recording folder set.",
+        "folderInvalid": "This folder is not suitable as a recording folder. Failed: {{checks}}.",
+        "folderSandbox": "In sandbox mode the folder of production cannot be taken: a copy never writes there.",
+        "folderActive": "While a recording runs, the recording folder does not change. Wait until it ends.",
+        "physical": "Physical storage",
+        "physicalUnset": "Appears once a recording folder is set.",
+        "used": "Used by recordings",
+        "filesystem": "File system",
+        "filesystemValue": "{{total}}, {{free}} of it free",
+        "filesystemFree": "{{free}} free",
+        "filesystemUnknown": "Cannot be reached",
+        "running": "Running recordings",
+        "unknown": "Unknown files",
+        "unknownValue_one": "{{count}} entry, {{size}}",
+        "unknownValue_other": "{{count}} entries, {{size}}",
+        "unknownNone": "None",
+        "unknownHelp": "Entries in the recording folder the server does not know. Nothing of them is deleted.",
+        "folderState": "State of the folder",
+        "quotas": "Quota per account",
+        "quotasHelp": "Empty means the default ({{gb}} GB). “Save” saves only changed rows; errors stand at the row.",
+        "columns": {
+          "account": "Account",
+          "used": "Used",
+          "quota": "Quota (GB)",
+          "load": "Utilisation",
+          "channel": "Channel",
+          "time": "Time",
+          "state": "State"
+        },
+        "quotaOf": "Quota for {{email}} in GB",
+        "quotaPlaceholder": "Default",
+        "quotaRowRange": "A whole number from 1 to 100,000, or empty for the default.",
+        "loadOf": "Utilisation of {{email}}",
+        "quotasEmpty": "There are no accounts yet.",
+        "saved": "Saved.",
+        "savedPartly": "Not everything was saved: the errors stand at the row.",
+        "situation": "Current situation",
+        "situationHelp": "Without titles. Only their accounts can end and delete recordings.",
+        "active": "Running and waiting",
+        "planned": "Planned next",
+        "problems": "Problems",
+        "activeEmpty": "No recording runs or waits at the moment.",
+        "plannedEmpty": "No recording is planned.",
+        "problemsEmpty": "No problems in the last 24 hours.",
+        "plannedSummary": "Next: {{when}} on {{channel}}",
+        "problemsSummary": "{{channel}}, {{when}}: {{state}}",
+        "notRunHere": "Does not run on this server"
       }
     }
   },

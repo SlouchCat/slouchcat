@@ -16,6 +16,7 @@ import { ChannelsTab } from './livetv/ChannelsTab';
 import { GroupsTab } from './livetv/GroupsTab';
 import { GuideTab } from './livetv/GuideTab';
 import { OverviewTab } from './livetv/OverviewTab';
+import { RecordingsTab } from './livetv/RecordingsTab';
 import { SettingsTab } from './livetv/SettingsTab';
 import { SourceDialog } from './livetv/SourceDialog';
 import { SourcesTab } from './livetv/SourcesTab';
@@ -29,6 +30,7 @@ const TABS = [
   'gruppen',
   'programmdaten',
   'einstellungen',
+  'aufnahmen',
 ] as const;
 
 /**
@@ -37,7 +39,8 @@ const TABS = [
  * (the sources with their reception slots and state, «Bearbeiten», «Entfernen»), «Sender» (every
  * channel of every source), «Gruppen» (the channel groups, their order and names, package 10),
  * «Programmdaten» (the mappings, their suggestions and the programme
- * sources, package 6) and «Einstellungen». The tab is `?tab=` (S-14). «Quelle hinzufügen» is
+ * sources, package 6), «Einstellungen» and «Aufnahmen» (concept 32, 14.7: the recording folder,
+ * the quotas and what the recordings do now). The tab is `?tab=` (S-14). «Quelle hinzufügen» is
  * the page's main action from every tab; the new source stands in «Quellen». Its dialog ends in
  * «Ersten Sender abspielen» (K31-F-53: four actions to the picture) or, with «Auswählen …», in the
  * channel list of the source.
@@ -129,6 +132,11 @@ function LiveTvContent() {
             id: 'einstellungen',
             label: t('admin.tv.tabs.settings'),
             content: <SettingsTab titleRef={titleRef} />,
+          },
+          {
+            id: 'aufnahmen',
+            label: t('admin.tv.tabs.recordings'),
+            content: <RecordingsTab titleRef={titleRef} />,
           },
         ]}
       />

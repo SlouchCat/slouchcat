@@ -1289,7 +1289,8 @@
       "inLibrary": "Gehört zu Bibliothek {{name}}",
       "folder": "Ordner",
       "goTo": "Gehe zu",
-      "notUnderRoot": "Dieser Pfad liegt unter keinem freigegebenen Ordner, die Liste bleibt also stehen. «OK» übernimmt ihn trotzdem; ob er taugt, entscheidet der Server beim Abschicken. Freigegeben wird mit {{name}}."
+      "notUnderRoot": "Dieser Pfad liegt unter keinem freigegebenen Ordner, die Liste bleibt also stehen. «OK» übernimmt ihn trotzdem; ob er taugt, entscheidet der Server beim Abschicken. Freigegeben wird mit {{name}}.",
+      "notUnderSource": "Dieser Pfad liegt unter keinem freigegebenen Ordner. Wähle einen Ordner unter einer der Wurzeln aus {{name}}."
     },
     "provider": {
       "tmdb": "TMDB",
@@ -5244,7 +5245,10 @@
         "title": "Konto {{email}} entfernen?",
         "body": "Konto, Profile und Fortschritt werden gelöscht. Laufende Sitzungen und Wiedergaben enden sofort. Downloads auf den Geräten des Kontos verschwinden beim nächsten Kontakt mit dem Server. Ein Gerät, das nie mehr online kommt, behält sie.",
         "confirm": "Konto entfernen",
-        "done": "Konto {{email}} entfernt."
+        "done": "Konto {{email}} entfernt.",
+        "recordings_one": "Dazu wird {{count}} Aufnahme des Kontos mit {{size}} im Aufnahmeordner gelöscht. Laufende Aufnahmen enden sofort.",
+        "recordings_other": "Dazu werden {{count}} Aufnahmen des Kontos mit {{size}} im Aufnahmeordner gelöscht. Laufende Aufnahmen enden sofort.",
+        "recordingsNone": "Das Konto hat keine Aufnahmen."
       },
       "invitations": {
         "intro": "Ein Link gilt einmal und sieben Tage. Wer ihn öffnet, legt ein eigenes Konto an.",
@@ -7131,7 +7135,8 @@
         "settings": "Einstellungen",
         "guide": "Programmdaten",
         "overview": "Übersicht",
-        "groups": "Gruppen"
+        "groups": "Gruppen",
+        "recordings": "Aufnahmen"
       },
       "kinds": {
         "stream": "Stream",
@@ -8496,6 +8501,98 @@
         "position": "Diese Stelle gibt es nicht. Wähle eine Stelle von 1 bis {{max, number}}.",
         "q": "Diese Suche geht nicht: höchstens 200 Zeichen und 10 Wörter.",
         "selection": "Die Auswahl geht nicht. Wähle neu und versuch es noch einmal."
+      },
+      "recordings": {
+        "stats": "Statistiken",
+        "storage": "Aufnahmespeicher",
+        "folder": "Aufnahmeordner",
+        "folderUnset": "Nicht festgelegt",
+        "choose": "Ordner wählen",
+        "chooseOther": "Anderen Ordner wählen",
+        "folderHelp": "Für jedes Konto entsteht darin ein eigener Unterordner. Der Pfad wird nur angezeigt; gewählt wird über die freigegebenen Wurzeln.",
+        "states": {
+          "ok": "In Ordnung",
+          "unset": "Nicht festgelegt",
+          "unavailable": "Nicht verfügbar",
+          "readonly": "Nur lesbar",
+          "foreign": "Andere Installation"
+        },
+        "unsetNotice": "Ohne Aufnahmeordner ist die Aufnahmefunktion aus: Web-App und Apps zeigen nichts von den Aufnahmen, bis ein Ordner festgelegt ist.",
+        "unavailableNotice": "Der Aufnahmeordner ist nicht erreichbar. Geplante Aufnahmen warten; laufende enden mit dem Grund «Aufnahmeordner». Vorhandene bleiben, soweit lesbar, abspielbar.",
+        "recheck": "Erneut prüfen",
+        "readonlyTitle": "Ordner von produktiv (Testbetrieb)",
+        "readonlyNotice": "Gleiche Installation, anderer Betrieb: Hier wird nur gelesen, nicht geschrieben und nicht gelöscht. Vorhandene Aufnahmen lassen sich abspielen; neue Aufnahmen beginnen nicht.",
+        "foreignTitle": "Ordner einer anderen Installation",
+        "foreignNotice": "Die Marke in diesem Ordner gehört nicht zu diesem Server. Neue Aufnahmen beginnen nicht; vorhandene bleiben abspielbar, soweit ihre Dateien lesbar sind. Wähle einen eigenen, leeren Ordner.",
+        "checksLabel": "Prüfungen",
+        "checks": {
+          "below_root": "Liegt unter einer freigegebenen Wurzel (Symlinks aufgelöst)",
+          "not_reserved": "Nicht Konfigurations-, Cache- oder Pause-Ordner und nicht darüber",
+          "not_library": "Nicht in, gleich oder über einer Bibliothek",
+          "directory": "Existiert und ist ein echter Ordner",
+          "empty_or_marked": "Leer oder mit passender Marke; kein Speicher darüber",
+          "writable": "Nach Rechten und Einhängung beschreibbar"
+        },
+        "checkResult": {
+          "passed": "{{check}}: bestanden",
+          "failed": "{{check}}: nicht bestanden",
+          "skipped": "{{check}}: nicht geprüft"
+        },
+        "warningTitle": "Warnung",
+        "warnings": {
+          "shared_writable": "Der Ordner ist für die Gruppe oder andere beschreibbar. Auf Freigaben eines NAS ist das üblich; andere Programme könnten Dateien darin ändern.",
+          "same_filesystem": "Der Ordner liegt auf dem Dateisystem des Konfigurations- oder Cache-Ordners. Volle Aufnahmen können den Server erreichen; die Reserve von 2 GiB schützt ihn nur so weit."
+        },
+        "quotaDefault": "Vorgabe-Kontingent je Konto (GB)",
+        "quotaDefaultHelp": "Ab Werk 50 GB. Laufende Aufnahmen dürfen das Kontingent überschreiten; neue beginnen erst, wenn Platz frei ist.",
+        "quotaRange": "Ganze Zahl von 1 bis 100 000.",
+        "folderSet": "Aufnahmeordner festgelegt.",
+        "folderInvalid": "Dieser Ordner eignet sich nicht als Aufnahmeordner. Nicht bestanden: {{checks}}.",
+        "folderSandbox": "Im Testbetrieb lässt sich der Ordner von produktiv nicht übernehmen: Eine Kopie schreibt dort nie.",
+        "folderActive": "Während eine Aufnahme läuft, wechselt der Aufnahmeordner nicht. Warte, bis sie endet.",
+        "physical": "Physischer Speicher",
+        "physicalUnset": "Erscheint, sobald ein Aufnahmeordner festgelegt ist.",
+        "used": "Belegt durch Aufnahmen",
+        "filesystem": "Dateisystem",
+        "filesystemValue": "{{total}}, davon {{free}} frei",
+        "filesystemFree": "{{free}} frei",
+        "filesystemUnknown": "Nicht erreichbar",
+        "running": "Laufende Aufnahmen",
+        "unknown": "Unbekannte Dateien",
+        "unknownValue_one": "{{count}} Eintrag, {{size}}",
+        "unknownValue_other": "{{count}} Einträge, {{size}}",
+        "unknownNone": "Keine",
+        "unknownHelp": "Einträge im Aufnahmeordner, die der Server nicht kennt. Davon wird nichts gelöscht.",
+        "folderState": "Zustand des Ordners",
+        "quotas": "Kontingente je Konto",
+        "quotasHelp": "Leer heisst Vorgabe ({{gb}} GB). «Speichern» speichert nur geänderte Zeilen; Fehler stehen an der Zeile.",
+        "columns": {
+          "account": "Konto",
+          "used": "Belegt",
+          "quota": "Kontingent (GB)",
+          "load": "Auslastung",
+          "channel": "Sender",
+          "time": "Zeit",
+          "state": "Zustand"
+        },
+        "quotaOf": "Kontingent für {{email}} in GB",
+        "quotaPlaceholder": "Vorgabe",
+        "quotaRowRange": "Ganze Zahl von 1 bis 100 000, oder leer für die Vorgabe.",
+        "loadOf": "Auslastung von {{email}}",
+        "quotasEmpty": "Es gibt noch keine Konten.",
+        "saved": "Gespeichert.",
+        "savedPartly": "Nicht alles gespeichert: Die Fehler stehen an der Zeile.",
+        "situation": "Aktuelle Lage",
+        "situationHelp": "Ohne Titel. Beenden und löschen können Aufnahmen nur ihre Konten.",
+        "active": "Laufend und wartend",
+        "planned": "Als Nächstes geplant",
+        "problems": "Probleme",
+        "activeEmpty": "Im Moment läuft und wartet keine Aufnahme.",
+        "plannedEmpty": "Es ist keine Aufnahme geplant.",
+        "problemsEmpty": "Keine Probleme in den letzten 24 Stunden.",
+        "plannedSummary": "Nächste: {{when}} auf {{channel}}",
+        "problemsSummary": "{{channel}}, {{when}}: {{state}}",
+        "notRunHere": "Läuft nicht auf diesem Server"
       }
     }
   },
