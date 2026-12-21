@@ -279,8 +279,9 @@ export function LiveTvPage() {
         setRecordFor({ channel, programme: programme ?? null });
         break;
       case 'open':
-        // The page of the recording (B5).
-        if (mark) void navigate({ href: paths.tvRecording(mark.id) });
+        // A recording that runs plays from its start (B7), another opens its page (B5).
+        if (mark?.state === 'recording') void navigate({ href: paths.tvRecordingPlay(mark.id, 0) });
+        else if (mark) void navigate({ href: paths.tvRecording(mark.id) });
         break;
       case 'stop':
         if (mark && programme) {

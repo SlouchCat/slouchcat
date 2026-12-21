@@ -287,13 +287,14 @@ describe('the programme guide with recordings', () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ view: 'rules' }));
   });
 
-  it('opens the page of the recording from «Aufnahme öffnen» (B5)', async () => {
+  it('plays a running recording from its start from «Aufnahme öffnen» (B5, B7)', async () => {
     setup();
     const { router } = renderApp('/tv?view=guide');
-    await choose(/^Doku, /);
+    const { menu } = await choose(/^Doku, /);
+    expect(within(menu).getByText('Von Beginn ansehen')).toBeVisible();
     await userEvent.keyboard('{ArrowDown}{Enter}');
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/tv\/recordings\/.+/));
-    expect(router.state.location.pathname).toBe('/tv/recordings/r1');
+    expect(router.state.location.pathname).toBe('/tv/recordings/r1/play');
   });
 
   it('shows no cancel without `canEdit`, and cancels a planned episode without a question', async () => {

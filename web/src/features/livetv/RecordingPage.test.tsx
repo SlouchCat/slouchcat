@@ -175,6 +175,69 @@ describe('the page of a recording', () => {
     expect(api.calls.some((call) => call.path === '/live/recordings/r1/stop')).toBe(true);
   });
 
+  it('puts «Abspielen» first, also without the right to change it (B7)', async () => {
+    setup({ ...matched, canEdit: false });
+    renderApp('/tv/recordings/m1');
+    const play = await screen.findByRole('link', { name: 'Abspielen' });
+    expect(play).toHaveAttribute('href', '/tv/recordings/m1/play');
+    expect(screen.queryByRole('link', { name: 'Von Beginn ansehen' })).toBeNull();
+  });
+
+  it('offers «Fortsetzen» and «Von Beginn ansehen» where the profile stopped (B7)', async () => {
+    setup({
+      ...matched,
+      progress: {
+        positionMs: 600_000,
+        durationMs: 3_600_000,
+        percent: 17,
+        completed: false,
+        updatedAt: at(-30),
+      },
+    });
+    renderApp('/tv/recordings/m1');
+    const resume = await screen.findByRole('link', { name: 'Fortsetzen' });
+    expect(resume).toHaveAttribute('href', '/tv/recordings/m1/play');
+    expect(screen.getByRole('link', { name: 'Von Beginn ansehen' })).toHaveAttribute(
+      'href',
+      '/tv/recordings/m1/play?at=0',
+    );
+    // First in the row of actions, before «Zuordnung korrigieren» and «Löschen».
+    const row = resume.parentElement!;
+    expect([...row.querySelectorAll('a, button')].map((element) => element.textContent)).toEqual([
+      'Fortsetzen',
+      'Von Beginn ansehen',
+      'Zuordnung korrigieren',
+      'Löschen',
+    ]);
+  });
+
+  it('plays a running recording from its start and nothing that has no data (B7)', async () => {
+    setup(
+      recording('r2', {
+        state: 'recording',
+        programme: { title: 'Sport', start: at(-10), end: at(50) },
+        startedAt: at(-10),
+      }),
+    );
+    renderApp('/tv/recordings/r2');
+    expect(await screen.findByRole('link', { name: 'Von Beginn ansehen' })).toHaveAttribute(
+      'href',
+      '/tv/recordings/r2/play?at=0',
+    );
+  });
+
+  it('offers no playback for a failed recording or a missing file (B7)', async () => {
+    setup(
+      recording('f1', {
+        state: 'failed',
+        programme: { title: 'Weg', start: at(-120), end: at(-60) },
+      }),
+    );
+    renderApp('/tv/recordings/f1');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Weg' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Abspielen|Fortsetzen|Von Beginn/ })).toBeNull();
+  });
+
   it('removes a planned recording without a question', async () => {
     const planned = recording('p1', {
       state: 'planned',

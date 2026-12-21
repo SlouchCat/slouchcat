@@ -22,6 +22,7 @@ import {
   ProgressBar,
   Skeleton,
   SpatialButton,
+  SpatialButtonLink,
   SpatialGroup,
   SpatialPage,
   SpatialTextLink,
@@ -30,6 +31,7 @@ import {
 } from '@/ui';
 import type { EpisodeAction } from './EpisodeMenu';
 import { OutcomeRegions } from './OutcomeRegions';
+import { recordingPlayTarget } from './recordingPlayback';
 import {
   deleteLiveRecording,
   liveKey,
@@ -117,6 +119,7 @@ export function RecordingSeriesPage() {
 }
 
 function SeriesView({ seriesKey }: { seriesKey: string }) {
+  const navigate = route.useNavigate();
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const queryClient = useQueryClient();
@@ -177,7 +180,10 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
 
   const onEpisodeAction = (action: EpisodeAction, recording: LiveRecording) => {
     setOutcome(null);
-    if (action === 'delete') setDeleting(recording);
+    if (action === 'play') {
+      const play = recordingPlayTarget(t, recording);
+      if (play) void navigate({ href: play.href });
+    } else if (action === 'delete') setDeleting(recording);
     else setMatching(recording);
   };
 
@@ -398,6 +404,7 @@ function EpisodeLine({ recording, name, locale, busy, open, onMenu }: EpisodeLin
   const reason = recordingReason(t, recording);
   const hints = recordingHints(t, recording);
   const progress = recording.progress;
+  const play = recordingPlayTarget(t, recording);
   return (
     <li className={styles.episode}>
       <span className={styles.episodeStill}>
@@ -456,21 +463,39 @@ function EpisodeLine({ recording, name, locale, busy, open, onMenu }: EpisodeLin
           ))}
         </span>
       </span>
-      {recording.canEdit && (
+      {(play || recording.canEdit) && (
         <span className={styles.rowTool}>
-          <SpatialButton
-            id={episodeMenuId(recording.id)}
-            focusKey={episodeMenuKey(recording.id)}
-            variant="secondary"
-            size="sm"
-            icon="more"
-            iconOnly
-            aria-haspopup="dialog"
-            aria-expanded={open}
-            aria-label={t('liveTv.recordings.planned.menu', { name })}
-            isWaiting={busy}
-            onPress={onMenu}
-          />
+          {/* «Abspielen» or «Fortsetzen» first (14.4, `#web/serie-menue-folge`; B7). */}
+          {play && (
+            <SpatialButtonLink
+              href={play.href}
+              variant="primary"
+              size="sm"
+              icon="play"
+              iconOnly
+              aria-label={t(
+                play.restartHref
+                  ? 'liveTv.recordings.play.resumeFor'
+                  : 'liveTv.recordings.play.playFor',
+                { name },
+              )}
+            />
+          )}
+          {recording.canEdit && (
+            <SpatialButton
+              id={episodeMenuId(recording.id)}
+              focusKey={episodeMenuKey(recording.id)}
+              variant="secondary"
+              size="sm"
+              icon="more"
+              iconOnly
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              aria-label={t('liveTv.recordings.planned.menu', { name })}
+              isWaiting={busy}
+              onPress={onMenu}
+            />
+          )}
         </span>
       )}
     </li>

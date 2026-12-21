@@ -309,7 +309,9 @@
 
 /* The menu «…» of a planned row (14.4). */
 .rowTool {
+  display: flex;
   flex: none;
+  gap: var(--sc-space-2);
 }
 
 /* A rule on the page, narrow: its state goes under the text, the sign stays at the row end, so the

@@ -57,9 +57,10 @@ export function GuideSelection({ choice, now, recording, onAction, onClose }: Gu
     items.push({
       id: 'open',
       label: t('liveTv.recordings.choice.open'),
-      // The action, not the state (the mark says that): the page of the recording (B5).
-      description: t('liveTv.recordings.choice.openHelp'),
-      icon: 'chevronRight',
+      // What it does on a recording that runs: it plays from its start (11.3, 14.5;
+      // `#web/programm-auswahl-aufnahme-laeuft`; B7).
+      description: t('liveTv.recordings.play.fromStart'),
+      icon: 'play',
     });
     if (mark.canEdit) {
       items.push({

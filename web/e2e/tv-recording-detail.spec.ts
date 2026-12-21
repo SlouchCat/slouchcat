@@ -159,9 +159,11 @@ test('the page of a recording and of a series by keyboard: open, delete, episode
     await expectVisibleFocus(page);
 
     // ↓ reaches «Löschen»; the question has «Abbrechen» first, Escape returns the focus.
-    // ↓ reaches «Zuordnung korrigieren» (B6), → «Löschen».
+    // ↓ reaches «Abspielen» (B7), → «Zuordnung korrigieren» (B6), → «Löschen».
     const remove = page.getByRole('button', { name: 'Löschen' });
     await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, page.getByRole('link', { name: 'Abspielen' }));
+    await page.keyboard.press('ArrowRight');
     await expectFocusOn(page, page.getByRole('button', { name: 'Zuordnung korrigieren' }));
     await page.keyboard.press('ArrowRight');
     await expectFocusOn(page, remove);
@@ -193,15 +195,20 @@ test('the page of a recording and of a series by keyboard: open, delete, episode
     // A fresh load sets no focus: Tab from the top reaches the round back arrow.
     await resetFocus(page);
     await tabTo(page, page.getByRole('button', { name: 'Zurück' }));
-    const firstLink = page.getByRole('link', { name: 'E01 · Teil 1' });
+    const firstLink = page.getByRole('link', { name: 'E01 · Teil 1', exact: true });
     const firstMenu = page.getByRole('button', { name: 'Optionen: E01 · Teil 1' });
     await page.keyboard.press('ArrowDown');
     await expectFocusOn(page, firstLink);
+    // → reaches the episode's «Abspielen» (B7), then its menu «…».
+    await page.keyboard.press('ArrowRight');
+    await expectFocusOn(page, page.getByRole('link', { name: 'Abspielen: E01 · Teil 1' }));
     await page.keyboard.press('ArrowRight');
     await expectFocusOn(page, firstMenu);
     await expectVisibleFocus(page);
     await page.keyboard.press('Enter');
     const menu = page.getByRole('menu', { name: 'Optionen: E01 · Teil 1' });
+    await expect(menu.getByRole('menuitem', { name: 'Abspielen' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await expect(menu.getByRole('menuitem', { name: /Zuordnung korrigieren/ })).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(menu.getByRole('menuitem', { name: /Löschen/ })).toBeFocused();

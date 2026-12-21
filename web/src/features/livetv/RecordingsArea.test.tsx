@@ -429,6 +429,31 @@ describe('the recordings of «Fernsehen»', () => {
     expect(calls.some((call) => call.path === '/live/recordings/r9/stop')).toBe(true);
   });
 
+  it('puts «Von Beginn ansehen» first on a running card, also without the right to stop (B7)', async () => {
+    recordingsApi({
+      channels,
+      views: {
+        running: () =>
+          json(
+            page([
+              recording('r9', {
+                state: 'recording',
+                canEdit: false,
+                programme: { title: 'Doku', start: at(-5), end: at(50) },
+              }),
+            ]),
+          ),
+      },
+    });
+    renderApp('/tv');
+    const card = await within(await area()).findByRole('article', { name: 'Doku' });
+    expect(within(card).getByRole('link', { name: 'Von Beginn ansehen: Doku' })).toHaveAttribute(
+      'href',
+      '/tv/recordings/r9/play?at=0',
+    );
+    expect(within(card).queryByRole('button', { name: 'Beenden: Doku' })).toBeNull();
+  });
+
   it('calls the button of a waiting recording «Aufnahme absagen» (H-1)', async () => {
     recordingsApi({
       channels: [

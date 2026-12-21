@@ -243,20 +243,34 @@ export function RunningCard({ recording, now, onStop, stopping, focusKey }: Runn
             {t('liveTv.recordings.lateBy', { count: late })}
           </p>
         )}
-        {recording.canEdit && (
+        {(recording.canEdit || !recording.fileMissing) && (
           <div className={styles.runningActions}>
-            <SpatialButton
-              {...(focusKey ? { focusKey } : {})}
-              variant="secondary"
-              size="sm"
-              icon="stop"
-              aria-label={t('liveTv.recordings.stop.confirmFor', { title })}
-              // Focusable while its stop is on its way: the question returns the focus here (N-1).
-              isWaiting={stopping}
-              onPress={() => onStop(recording)}
-            >
-              {t('liveTv.recordings.stop.confirm')}
-            </SpatialButton>
+            {/* «Von Beginn ansehen» first, for everyone who sees it (11.3, 14.5; B7). */}
+            {!recording.fileMissing && (
+              <SpatialButtonLink
+                href={paths.tvRecordingPlay(recording.id, 0)}
+                variant="primary"
+                size="sm"
+                icon="play"
+                aria-label={t('liveTv.recordings.play.fromStartFor', { title })}
+              >
+                {t('liveTv.recordings.play.fromStart')}
+              </SpatialButtonLink>
+            )}
+            {recording.canEdit && (
+              <SpatialButton
+                {...(focusKey ? { focusKey } : {})}
+                variant="secondary"
+                size="sm"
+                icon="stop"
+                aria-label={t('liveTv.recordings.stop.confirmFor', { title })}
+                // Focusable while its stop is on its way: the question returns the focus here (N-1).
+                isWaiting={stopping}
+                onPress={() => onStop(recording)}
+              >
+                {t('liveTv.recordings.stop.confirm')}
+              </SpatialButton>
+            )}
           </div>
         )}
         {recording.createdByProfile && (

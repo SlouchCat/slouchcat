@@ -1,7 +1,13 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { CSRF, H264_MKV_LONG_TITLE } from './catalog';
 import { expect, test } from './fixtures';
-import { expectFocusOn, expectNoFocusTrap, expectVisibleFocus } from './keyboard';
+import {
+  expectFocusOn,
+  expectNoFocusTrap,
+  expectVisibleFocus,
+  resetFocus,
+  tabTo,
+} from './keyboard';
 import { addListFile, minutesFromNow, removeSources } from './livetv';
 import { itemIdByTitle, player } from './playback';
 
@@ -10,7 +16,7 @@ import { itemIdByTitle, player } from './playback';
 // operations come from page.route, the stream is a real HLS playback of a test title (a remux)
 // that the start of the recording hands out as its playlist. So the player plays a real stream
 // while start, progress and end go to the recordings' operations.
-// The focus starts on play/pause; Space pauses; ↑ reaches the timeline, ←/→ seek; Tab leaves the
+// The recording's page leads there with «Abspielen». The focus starts on play/pause; Space pauses; ↑ reaches the timeline, ←/→ seek; Tab leaves the
 // row, no focus trap; Escape leads back to the recording's page. A running recording shows
 // «Laufende Aufnahme» and «Zum aufgezeichneten Ende» (11.3). A recording the server refuses (409)
 // says so with the focus on «Zurück».
@@ -141,7 +147,17 @@ test('a recording plays in the player by keyboard: keys, Tab, progress, Escape t
       },
     }));
 
-    await page.goto('/tv/recordings/e2e-done/play');
+    // The recording's page: from «Zurück» ↓ reaches «Abspielen» (B7), Enter plays.
+    await page.goto('/tv/recordings/e2e-done');
+    await expect(page.getByRole('heading', { level: 1, name: 'E2E Krimi' })).toBeVisible();
+    // A fresh load sets no focus: Tab from the top reaches the round back arrow.
+    await resetFocus(page);
+    await tabTo(page, page.getByRole('button', { name: 'Zurück' }));
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, page.getByRole('link', { name: 'Abspielen' }));
+    await expectVisibleFocus(page);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/tv\/recordings\/e2e-done\/play$/);
     await expect(player(page)).toHaveAttribute('data-start-ms', /\d+/, { timeout: 15_000 });
     expect(sent.starts).toHaveLength(1);
     expect(sent.starts[0]).toHaveProperty('capabilities.hls');

@@ -29,6 +29,7 @@ import {
   setSpatialFocus,
 } from '@/ui';
 import { OutcomeRegions } from './OutcomeRegions';
+import { recordingPlayTarget } from './recordingPlayback';
 import { clockTime } from './programme';
 import {
   deleteLiveRecording,
@@ -64,6 +65,8 @@ const StopRecordingDialog = lazy(() =>
 const route = getRouteApi('/_authed/_active/_chrome/tv/recordings/$recordingId');
 
 /** The focus keys of the head's actions. */
+const PLAY_KEY = 'recording-play';
+const RESTART_KEY = 'recording-restart';
 const DELETE_KEY = 'recording-delete';
 const MATCH_KEY = 'recording-match';
 const STOP_KEY = 'recording-stop';
@@ -322,8 +325,37 @@ function RecordingView({ recordingId }: { recordingId: string }) {
       : []),
   ];
 
-  // The actions the server allows (9.2): never decided here.
+  // The actions the server allows (9.2): never decided here. «Abspielen» or «Fortsetzen» comes
+  // first for everyone who sees the recording (14.4, `#web/ersatzkarte`; B7); the server answers
+  // whether it plays (rule 12).
   const actions: ReactNode[] = [];
+  const play = recordingPlayTarget(t, recording);
+  if (play) {
+    actions.push(
+      <SpatialButtonLink
+        key="play"
+        focusKey={PLAY_KEY}
+        href={play.href}
+        variant="primary"
+        icon="play"
+      >
+        {play.label}
+      </SpatialButtonLink>,
+    );
+  }
+  if (play?.restartHref) {
+    actions.push(
+      <SpatialButtonLink
+        key="restart"
+        focusKey={RESTART_KEY}
+        href={play.restartHref}
+        variant="secondary"
+        icon="replay"
+      >
+        {t('liveTv.recordings.play.fromStart')}
+      </SpatialButtonLink>,
+    );
+  }
   if (recording.canEdit && ended) {
     actions.push(
       <SpatialButton

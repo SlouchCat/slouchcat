@@ -63,6 +63,21 @@ function setup(items: LiveRecording[], routes: Parameters<typeof recordingsApi>[
 }
 
 describe('the episodes of a series', () => {
+  it('plays an episode from its row and from its menu, also without the right to change it (B7)', async () => {
+    setup([one, three]);
+    const { router } = renderApp(`/tv/recordings/series/${KEY}`);
+    // The episode without `canEdit` has no menu, but its «Abspielen».
+    expect(await screen.findByRole('link', { name: 'Abspielen: E03 · Folge 3' })).toHaveAttribute(
+      'href',
+      '/tv/recordings/e3/play',
+    );
+    expect(screen.queryByRole('button', { name: 'Optionen: E03 · Folge 3' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Optionen: E01 · Folge 1' }));
+    const menu = await screen.findByRole('menu', { name: 'Optionen: E01 · Folge 1' });
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Abspielen' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/tv/recordings/e1/play'));
+  });
+
   it('lists the episodes by season with a menu only where the server allows it (E-M6, E-M10)', async () => {
     setup([one, two, three]);
     renderApp(`/tv/recordings/series/${KEY}`);
@@ -103,7 +118,11 @@ describe('the episodes of a series', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual([expect.stringMatching(/^Zuordnung korrigieren/), expect.stringMatching(/^Löschen/)]);
+    ).toEqual([
+      'Abspielen',
+      expect.stringMatching(/^Zuordnung korrigieren/),
+      expect.stringMatching(/^Löschen/),
+    ]);
     await userEvent.click(within(menu).getByRole('menuitem', { name: /Löschen/ }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Aufnahme löschen?' });
     expect(within(dialog).getByText(/Die übrigen Folgen der Serie bleiben\.$/)).toBeVisible();
