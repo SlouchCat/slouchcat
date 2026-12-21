@@ -42,13 +42,14 @@ func (s *Service) GuidesLoaded(ctx context.Context, _ []int64) {
 // target is what following makes of a row (first step, nothing written yet).
 type target struct {
 	row    recordingq.Recording
-	read   bool  // the programmes of the row were read; a row without them stays as it is
-	found  bool  // its programme was found again for sure
-	start  int64 // the programme start after following: a planned row or a marker takes the new one
-	end    int64 // the programme end after following
-	moves  bool  // a planned row or a marker that takes other times
-	extend bool  // a waiting or running row whose window gets longer
-	window int64 // the new end of the window of a row that gets longer
+	read   bool                  // the programmes of the row were read; a row without them stays as it is
+	found  bool                  // its programme was found again for sure
+	now    live.ChannelProgramme // that programme as the new data have it
+	start  int64                 // the programme start after following: a planned row or a marker takes the new one
+	end    int64                 // the programme end after following
+	moves  bool                  // a planned row or a marker that takes other times
+	extend bool                  // a waiting or running row whose window gets longer
+	window int64                 // the new end of the window of a row that gets longer
 }
 
 // begun reports a row that waits or runs: it keeps its start (section 7.4).
@@ -106,7 +107,7 @@ func (s *Service) targetOf(ctx context.Context, row recordingq.Recording) (*targ
 	if !found {
 		return g, nil
 	}
-	g.found = true
+	g.found, g.now = true, p
 	pStart, pEnd := p.Start.UnixMilli(), p.End.UnixMilli()
 	switch {
 	case g.begun():
@@ -225,6 +226,7 @@ func (s *Service) applyFollow(ctx context.Context, targets map[int64]*target) (b
 			g.row.ProgrammeStart != row.ProgrammeStart || g.row.ProgrammeEnd != row.ProgrammeEnd || g.row.WindowEnd != row.WindowEnd {
 			g = &target{row: row, start: row.ProgrammeStart.Int64, end: row.ProgrammeEnd.Int64} // changed meanwhile: stays
 		}
+		g.row = row // the copy as it is in this transaction
 		all = append(all, g)
 	}
 	holdMovers(all)
@@ -304,10 +306,57 @@ func (s *Service) applyFollow(ctx context.Context, targets map[int64]*target) (b
 			}
 		}
 	}
+	for _, g := range keep {
+		if !g.found || g.row.State != model.RecordingPlanned || g.row.CancelledMarker != 0 {
+			continue
+		}
+		p, differs := refreshedCopy(g.row, g.now)
+		if !differs {
+			continue
+		}
+		p.Now = now
+		n, err := q.RefreshRecordingCopy(ctx, p)
+		if err != nil {
+			return false, fmt.Errorf("copy: %w", err)
+		}
+		changed = changed || n == 1
+	}
 	if err := tx.Commit(); err != nil {
 		return false, fmt.Errorf("commit: %w", err)
 	}
 	return changed, nil
+}
+
+// refreshedCopy is the copy of the programme of a row (K32-T-27) with what the programme data say
+// now, and whether that differs. A value they do not have keeps the one of the row; season and
+// episode count as a pair. The group (K32-T-55) follows the series id and the title it is made of; a
+// row without one gets it with its first episode key, as at the order (copyProgramme).
+func refreshedCopy(row recordingq.Recording, p live.ChannelProgramme) (recordingq.RefreshRecordingCopyParams, bool) {
+	var in recordingq.InsertRecordingParams
+	copyProgramme(&in, p)
+	text := func(now, was sql.NullString) sql.NullString {
+		if now.Valid {
+			return now
+		}
+		return was
+	}
+	out := recordingq.RefreshRecordingCopyParams{ID: row.ID, Title: text(in.Title, row.Title), Subtitle: text(in.Subtitle, row.Subtitle),
+		Description: text(in.Description, row.Description), Season: row.Season, Episode: row.Episode,
+		EpisodeID: text(in.EpisodeID, row.EpisodeID), SeriesID: text(in.SeriesID, row.SeriesID),
+		Categories: text(in.Categories, row.Categories), Year: row.Year, SeriesKey: row.SeriesKey}
+	if in.Season.Valid && in.Episode.Valid || !row.Season.Valid && !row.Episode.Valid {
+		out.Season, out.Episode = in.Season, in.Episode
+	}
+	if in.Year.Valid {
+		out.Year = in.Year
+	}
+	if row.SeriesKey.Valid || episodeOf(out.EpisodeID.String, int(out.Season.Int64), int(out.Episode.Int64), out.Title.String, out.Subtitle.String).hasKey() {
+		out.SeriesKey = sql.NullString{String: seriesKey(out.SeriesID.String, out.Title.String), Valid: true}
+	}
+	was := recordingq.RefreshRecordingCopyParams{ID: row.ID, Title: row.Title, Subtitle: row.Subtitle, Description: row.Description,
+		Season: row.Season, Episode: row.Episode, EpisodeID: row.EpisodeID, SeriesID: row.SeriesID, Categories: row.Categories,
+		Year: row.Year, SeriesKey: row.SeriesKey}
+	return out, out != was
 }
 
 // markersEvery is how often at most the markers whose window is over are removed.

@@ -430,6 +430,7 @@ func TestRecordingQueriesCarryTheRules(t *testing.T) {
 		"ParkRecording":             "as MoveRecording, the first half of a move inside one transaction",
 		"ListAccountSeriesKeys":     "the stored group keys of the account, compared with a key from outside; the recordings come through ListVisibleSeriesRecordings",
 		"ExtendRecording":           "as MoveRecording",
+		"RefreshRecordingCopy":      "as MoveRecording, the copy of the programme of a planned recording",
 		"SetRecordingProgrammeLost": "as MoveRecording",
 		"RemoveMovedRecording":      "as MoveRecording",
 		"ListRuleEpisodes":          "applying a rule inside the server; no answer carries it",

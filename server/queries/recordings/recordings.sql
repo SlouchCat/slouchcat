@@ -366,6 +366,15 @@ UPDATE recordings SET updated_at = @now, programme_start = @programme_start, pro
                       programme_lost = 0
 WHERE id = @id AND state = @state AND cancelled_marker = @cancelled_marker AND programme_start = @old_start;
 
+-- name: RefreshRecordingCopy :execrows
+-- A planned recording whose programme was found again takes what the programme data say about it now
+-- (section 7.4). The caller keeps a value the new data do not have; the metadata (recording_meta) are
+-- not touched.
+UPDATE recordings SET updated_at = @now, title = @title, subtitle = @subtitle, description = @description, season = @season,
+                      episode = @episode, episode_id = @episode_id, series_id = @series_id, categories = @categories,
+                      year = @year, series_key = @series_key
+WHERE id = @id AND state = 'planned' AND cancelled_marker = 0;
+
 -- name: ExtendRecording :execrows
 -- A waiting or running recording only gets longer, never shorter (section 7.4).
 UPDATE recordings SET updated_at = @now, programme_end = @programme_end, air_end = @air_end, window_end = @window_end,

@@ -1905,6 +1905,52 @@ func (q *Queries) ParkRecording(ctx context.Context, arg ParkRecordingParams) (i
 	return result.RowsAffected()
 }
 
+const refreshRecordingCopy = `-- name: RefreshRecordingCopy :execrows
+UPDATE recordings SET updated_at = ?1, title = ?2, subtitle = ?3, description = ?4, season = ?5,
+                      episode = ?6, episode_id = ?7, series_id = ?8, categories = ?9,
+                      year = ?10, series_key = ?11
+WHERE id = ?12 AND state = 'planned' AND cancelled_marker = 0
+`
+
+type RefreshRecordingCopyParams struct {
+	Now         int64
+	Title       sql.NullString
+	Subtitle    sql.NullString
+	Description sql.NullString
+	Season      sql.NullInt64
+	Episode     sql.NullInt64
+	EpisodeID   sql.NullString
+	SeriesID    sql.NullString
+	Categories  sql.NullString
+	Year        sql.NullInt64
+	SeriesKey   sql.NullString
+	ID          int64
+}
+
+// A planned recording whose programme was found again takes what the programme data say about it now
+// (section 7.4). The caller keeps a value the new data do not have; the metadata (recording_meta) are
+// not touched.
+func (q *Queries) RefreshRecordingCopy(ctx context.Context, arg RefreshRecordingCopyParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, refreshRecordingCopy,
+		arg.Now,
+		arg.Title,
+		arg.Subtitle,
+		arg.Description,
+		arg.Season,
+		arg.Episode,
+		arg.EpisodeID,
+		arg.SeriesID,
+		arg.Categories,
+		arg.Year,
+		arg.SeriesKey,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const removeMovedRecording = `-- name: RemoveMovedRecording :execrows
 DELETE FROM recordings WHERE id = ?1 AND (state = 'planned' OR cancelled_marker = 1)
 `
