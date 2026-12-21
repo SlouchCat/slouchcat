@@ -32652,7 +32652,7 @@ components:
         programmes:
           type: integer
           minimum: 0
-          description: The programmes stored (3 hours back to 48 hours ahead).
+          description: The programmes stored (3 hours back to 7 days ahead; before contract 1.60.0 48 hours ahead).
         load:
           type: string
           enum: [queued, running]

@@ -18092,7 +18092,7 @@ export interface components {
             lastFetch?: components["schemas"]["LiveSyncState"];
             /** @description The channels in the programme data. */
             channels: number;
-            /** @description The programmes stored (3 hours back to 48 hours ahead). */
+            /** @description The programmes stored (3 hours back to 7 days ahead; before contract 1.60.0 48 hours ahead). */
             programmes: number;
             /**
              * @description Since contract 1.59.0 (concept 31 section 13.2). A load that covers this source waits
