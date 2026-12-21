@@ -84,7 +84,7 @@ fun SlouchcatNavHost(graph: AppGraph) {
         SessionEventHandler(
             graph.sessionEvents,
             // A 401 of a request of an earlier epoch (another account, another profile) changes nothing.
-            // At once, without waiting for the next dispatch of the frame (A-4).
+            // On the main thread, also after the writes on IO inside (A-4).
             onSignedOut = { at -> if (at == graph.session.epoch.value) scope.launch(Dispatchers.Main.immediate) { graph.sessionActions.sessionLost() } },
         )
         key(epoch) {

@@ -105,7 +105,7 @@ fun TvNavHost(graph: TvGraph, onExit: () -> Unit, clock: () -> Long = SystemCloc
                     SessionEvent.AppTooOld -> tooOld = true
                     // A 401 of a request of an earlier epoch changes nothing.
                     SessionEvent.SignedOut -> if (reported.epoch == graph.session.epoch.value) {
-                        // At once, without waiting for the next dispatch of the frame (A-4).
+                        // On the main thread, also after the writes on IO inside (A-4).
                         scope.launch(Dispatchers.Main.immediate) {
                             graph.sessionActions.sessionLost()
                             graph.toasts.show(R.string.tv_shell_signedOut)
