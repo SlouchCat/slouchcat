@@ -16,6 +16,7 @@ import {
   type LiveRecordingMatchHit,
 } from './queries';
 import type { RecordOutcome } from './RecordDialog';
+import { recordingEpisodeNumbers } from './recordingState';
 import { recordingProblem } from './recordingText';
 import styles from './Recordings.module.css';
 
@@ -74,7 +75,8 @@ export function MatchRecordingDialog({
   const search = useMutation({
     mutationFn: (input: MatchSearchInput) => searchLiveRecordingMatch(recording.id, input),
   });
-  const [chosen, setChosen] = useState<string | null>(matched ? current : KEEP);
+  const initial = matched ? current : KEEP;
+  const [chosen, setChosen] = useState<string | null>(initial);
   const [missing, setMissing] = useState(false);
   // The first search with the title, once (the contract needs two characters at least).
   const started = useRef(false);
@@ -84,18 +86,27 @@ export function MatchRecordingDialog({
     search.mutate({ query: startQuery });
   }, [search, startQuery]);
 
+  const hits = search.data ?? [];
+  // The choice as the list shows it: one of its hits or «Programmdaten behalten». A choice the
+  // hits no longer have (another search) shows none and asks for one when saved (W-1).
+  const shown = chosen === KEEP || hits.some((hit) => keyOf(hit) === chosen) ? chosen : null;
+
   const busy = useRef(false);
   const save = useMutation({
-    mutationFn: async (value: string): Promise<'matched' | 'unmatched' | 'unchanged'> => {
+    mutationFn: async (
+      value: string,
+    ): Promise<'matched' | 'unmatched' | 'unchanged' | 'missing'> => {
       if (value === KEEP) {
         if (!matched) return 'unchanged';
         await clearLiveRecordingMatch(recording.id);
         return 'unmatched';
       }
+      if (value === current) return 'unchanged';
+      // A hit the list no longer has is never saved silently: the dialog asks for a choice.
       const hit = search.data?.find((entry) => keyOf(entry) === value);
-      if (!hit) return 'unchanged';
-      const season = metadata?.season ?? recording.programme?.season;
-      const number = metadata?.episode ?? recording.programme?.episode;
+      if (!hit) return 'missing';
+      // Season and episode from one source (hint 6).
+      const { season, episode: number } = recordingEpisodeNumbers(recording);
       const withEpisode = hit.media === 'show' && season !== undefined && number !== undefined;
       try {
         await setLiveRecordingMatch(recording.id, {
@@ -112,6 +123,10 @@ export function MatchRecordingDialog({
       return 'matched';
     },
     onSuccess: (result) => {
+      if (result === 'missing') {
+        setMissing(true);
+        return;
+      }
       if (result === 'unchanged') {
         onClose();
         return;
@@ -133,13 +148,13 @@ export function MatchRecordingDialog({
 
   const onSave = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (chosen === null) {
+    if (shown === null) {
       setMissing(true);
       return;
     }
     if (busy.current) return;
     busy.current = true;
-    save.mutate(chosen);
+    save.mutate(shown);
   };
 
   let assigned = t('liveTv.recordings.match.assignedNone');
@@ -154,7 +169,6 @@ export function MatchRecordingDialog({
     ].join(t('format.separator'));
   }
 
-  const hits = search.data ?? [];
   const saveError = save.isError
     ? (formErrors(t, save.error).fields.tmdbId ?? recordingProblem(t, save.error, 'recording'))
     : null;
@@ -182,6 +196,8 @@ export function MatchRecordingDialog({
           searching={search.isPending}
           onSearch={(input) => {
             if (input.query.length < 2) return;
+            // Another search: the choice starts over, as when the dialog opened (W-1).
+            setChosen(initial);
             setQuery(input.query);
             setMissing(false);
             save.reset();
@@ -199,7 +215,7 @@ export function MatchRecordingDialog({
             <Choices
               legend={t('liveTv.recordings.match.hits')}
               name="hit"
-              value={chosen}
+              value={shown}
               onChange={(value) => {
                 setChosen(value);
                 setMissing(false);

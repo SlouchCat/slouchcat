@@ -75,6 +75,57 @@ describe('the dialog «Metadaten korrigieren»', () => {
     expect(puts[0]?.body).toEqual({ media: 'movie', tmdbId: 11 });
   });
 
+  it('starts the choice over with another search and never closes silently (W-1)', async () => {
+    let answer = hits;
+    const { calls } = setup(bare, {
+      'POST /live/recordings/b1/match/search': () => json({ items: answer }),
+      'PUT /live/recordings/b1/match': () => new Response(null, { status: 204 }),
+    });
+    renderApp('/tv/recordings/b1');
+    const dialog = await openCorrection();
+    await userEvent.click(
+      await within(dialog).findByRole('radio', { name: /^Seewiler Krimi\s*2024 · Film$/ }),
+    );
+    // Another search without the chosen hit: the choice starts over.
+    answer = [hits[1]!];
+    const field = within(dialog).getByRole('textbox', { name: 'Suchbegriff' });
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Lake Crime{Enter}');
+    const show = await within(dialog).findByRole('radio', {
+      name: /^Seewiler Krimi\s*2021 · Serie · Lake Crime$/,
+    });
+    expect(show).not.toBeChecked();
+    expect(within(dialog).getByRole('radio', { name: /Programmdaten behalten/ })).toBeChecked();
+    await userEvent.click(show);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Zuordnung gespeichert.')).toBeVisible();
+    expect(calls.filter((call) => call.method === 'PUT').map((call) => call.body)).toEqual([
+      { media: 'show', tmdbId: 12 },
+    ]);
+  });
+
+  it('asks for a choice when the assigned title is not among the hits of another search (W-1)', async () => {
+    const { calls } = setup(matched, {
+      'POST /live/recordings/m1/match/search': () => json({ items: hits }),
+    });
+    renderApp('/tv/recordings/m1');
+    const dialog = await openCorrection();
+    await within(dialog).findByRole('radio', { name: /^Seewiler Krimi\s*2024 · Film$/ });
+    const field = within(dialog).getByRole('textbox', { name: 'Suchbegriff' });
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Seewiler{Enter}');
+    await within(dialog).findByRole('radio', { name: /^Seewiler Krimi\s*2024 · Film$/ });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    // Nothing shown as chosen: the dialog stays and says so, nothing is sent.
+    expect(screen.getByRole('dialog', { name: 'Metadaten korrigieren' })).toBeVisible();
+    expect(
+      within(dialog)
+        .getAllByRole('radio')
+        .some((radio) => (radio as HTMLInputElement).checked),
+    ).toBe(false);
+    expect(calls.filter((call) => ['PUT', 'DELETE'].includes(call.method))).toHaveLength(0);
+  });
+
   it('removes a match with «Programmdaten behalten» (DVR-008)', async () => {
     const { calls } = setup(matched, {
       'DELETE /live/recordings/m1/match': () => new Response(null, { status: 204 }),
