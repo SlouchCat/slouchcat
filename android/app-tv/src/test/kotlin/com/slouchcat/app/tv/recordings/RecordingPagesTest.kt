@@ -341,6 +341,54 @@ class RecordingPagesTest {
         assertEquals(1, recordings.calls.count { it == "stop rec-2" })
     }
 
+    /** H-4 of the review of C4 to C6: the button goes with the state; the focus stays on the page, on its first button. */
+    @Test
+    fun afterEndingOrRemovingTheFocusStaysOnThePage() {
+        val running = liveRecording(1, LiveRecordingState.LiveRecordingStateRecording)
+        val planned = liveRecording(2, LiveRecordingState.LiveRecordingStatePlanned)
+        val recordings = FakeRecordings(
+            views = mutableMapOf(
+                LiveRecordingView.LiveRecordingViewRunning to mutableListOf(running),
+                LiveRecordingView.LiveRecordingViewUpcoming to mutableListOf(planned),
+            ),
+        ).apply {
+            singles[running.id] = running
+            singles[planned.id] = planned
+        }
+        open(recordings)
+        focusCard("rec-1")
+        remote.ok()
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        assertTrue(focused(RecordingDetailKeys.STOP))
+        remote.ok()
+        idle(FRAME)
+        compose.onNode(hasTestTag(RecordingMenuKeys.CONFIRM)).requestFocus()
+        remote.settle()
+        // The server ends it: the next reading says «completed».
+        recordings.singles[running.id] = running.copy(state = LiveRecordingState.LiveRecordingStateCompleted)
+        remote.ok()
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_recordings_done_stopped))
+        assertTrue(!exists(RecordingDetailKeys.STOP))
+        assertTrue(remote.focusedLabel(), focused(RecordingDetailKeys.MATCH))
+        remote.back()
+        idle(FRAME)
+        focusCard("rec-2")
+        remote.ok()
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        assertTrue(focused(RecordingDetailKeys.REMOVE))
+        recordings.singles[planned.id] = planned.copy(state = LiveRecordingState.LiveRecordingStateCancelled)
+        remote.ok()
+        idle(FRAME)
+        assertTrue(!exists(RecordingDetailKeys.REMOVE))
+        // A cancelled one is ended: its first button is the correction.
+        assertTrue(remote.focusedLabel(), focused(RecordingDetailKeys.MATCH))
+    }
+
     /** The second width (rule 8): the details and the series reach every control at 1280 × 720 dp. */
     @Test
     @Config(qualifiers = WIDE_TV)

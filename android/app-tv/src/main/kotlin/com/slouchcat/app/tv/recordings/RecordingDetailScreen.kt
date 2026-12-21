@@ -166,7 +166,8 @@ internal fun RecordingDetailScreen(state: RecordingUiState, images: ServerImages
         recording == null -> if (state.recording == Loadable.Failed(LoadError.NotFound)) RecordingDetailKeys.BACK else RecordingDetailKeys.RETRY
         else -> firstAction(recording, state, links)
     }
-    focus.StartFocus(first, state.recording::class)
+    // A new state takes its button along («Aufnahme beenden», «Planung entfernen»): the focus goes to the first one then (H-4).
+    focus.StartFocus(first, state.recording::class, recording?.state)
     if (recording != null) {
         when (ask) {
             DetailAsk.Delete -> RecordingQuestion(
