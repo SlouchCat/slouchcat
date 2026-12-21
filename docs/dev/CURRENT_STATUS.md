@@ -2680,13 +2680,21 @@ Teilen: A Server und Vertrag, B Web, C Android.
   `packages/api-client/src/generated/schema.d.ts` geändert; den Kotlin-Client erzeugt Teil C.
 - **Speicherfenster 7 Tage** (Commit `e121d2a21`): Programmdaten werden bis 7 Tage voraus gespeichert, vorher 48
   Stunden. `epg.WindowAhead` ist die eine Konstante; `guideMaxAhead` übernimmt sie.
-  - **Nach dem Update:** Antwortet die Quelle mit 304 «unverändert», liest der Server die Datei nicht neu, und es
-    bleiben die 48 Stunden, bis die Quelle neue Daten hat oder der Administrator von Hand lädt.
+  - **Nach dem Update:** Migration `00117` leert einmalig `fetch_etag` und `fetch_last_modified` der Programmquellen
+    (`kind = 'guide'`, auch der abgeleiteten einer Liste oder eines Logins; Listen und Logins setzen die Werte nie).
+    Der nächste planmässige Lauf liest die Datei darum ganz statt 304 (`15da79d39`).
   - **Serienregeln** planen weiter 48 Stunden voraus (`ruleHorizon`, `TestRulePlansEachEpisodeOnce`). Der Führer
     kennzeichnet aber auch Sendungen an den Tagen 3 bis 7 mit «Serie wird aufgenommen» (`RuleMarks` kennt diese
     Grenze nicht).
   - **Einzelaufnahmen** gehen für jede gespeicherte künftige Sendung, also bis 7 Tage voraus
     (`TestCreateSingleDaysAhead`).
+- **Nach der unabhängigen Prüfung:** Das Nachführen frischt bei einer geplanten Aufnahme, deren Sendung sicher
+  wiedergefunden ist, auch die Kopie der Programmangaben auf (`bbff5c69a`; Konzept 32, 7.4): Leere Angaben ersetzen
+  nichts, Staffel und Folge gelten als Paar, `recording_meta` (Treffer und Korrekturen) bleibt unberührt. Damit plant
+  eine Serienregel die Wiederholung einer Folge nicht doppelt, deren Angaben erst später kamen. Eine neue Kopie stösst
+  keinen neuen Metadaten-Abgleich an. «Jetzt und Danach» und `dataUntil` gehen sofort mit einer gelöschten
+  Programmquelle (`0e253cdb4`) und werden nie gleichzeitig aufgefrischt (`0fca0f7b3`). Vertrag und Konzept sagen,
+  dass Regeln 48 Stunden voraus planen und das Kennzeichen «Serie wird aufgenommen» nur die Zugehörigkeit meint.
 
 Belege Teil A: vorher rot `go test ./internal/live/ -run 'TestGuideWindowReachesSevenDays|TestGuideDataUntil'`
 (`from 168h1m0s: <nil>, want from invalid_value`, `dataUntil 0001-01-01 …, want 2026-12-23 18:07:00`, `no query
@@ -2696,6 +2704,9 @@ Handler rot (`dataUntil <nil>`), danach grün; `TestContractCoversEveryOperation
 `0 issues`; `itemsaccess` ohne Befund; `task web:check:fast` Ausgang 0 (`tsc` mit dem neuen Typ).
 Speicherfenster: `TestReaderBasic` mit der Sendung in 49 Stunden vorher rot, danach grün (169 Stunden fällt heraus);
 `task server:check:fast BASE=HEAD` 5 Pakete `ok`; `golangci-lint` `0 issues`; `itemsaccess` ohne Befund.
+Prüfungsbefunde, je zuerst rot, dann grün: `TestMigration00117GuideValidators`, `TestGuideReadAnewAfterTheMigration`,
+`TestGuideGoesWithItsSource`, `TestNowNextRefreshesOneAtATime`, `TestFollowRefreshesTheCopyOfAPlannedRecording`,
+`TestRuleSkipsTheRepeatOfARefreshedEpisode`; `TestFrozenStatesMigrate` grün.
 
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
