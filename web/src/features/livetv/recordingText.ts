@@ -17,12 +17,14 @@ export const GIB = 2 ** 30;
  */
 export function formatRecordingBytes(bytes: number, locale: string): string {
   const gb = Math.max(0, bytes) / GIB;
+  // Decided on the value as shown (one decimal): 999,96 GB reads «1 TB», not «1'000 GB» (N-6).
+  const tb = Math.round(gb * 10) / 10 >= 1000;
   return new Intl.NumberFormat(locale, {
     style: 'unit',
-    unit: gb >= 1000 ? 'terabyte' : 'gigabyte',
+    unit: tb ? 'terabyte' : 'gigabyte',
     unitDisplay: 'short',
     maximumFractionDigits: 1,
-  }).format(gb >= 1000 ? gb / 1024 : gb);
+  }).format(tb ? gb / 1024 : gb);
 }
 
 /** The title a recording shows: its match, else the programme, else the channel. */

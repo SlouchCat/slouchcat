@@ -21,6 +21,13 @@ describe('the words of the recordings', () => {
     expect(formatRecordingBytes(1.2 * 2 ** 40, 'en')).toBe('1.2 TB');
   });
 
+  it('decides between GB and TB after rounding, so never «1,000 GB» (N-6)', () => {
+    expect(formatRecordingBytes(999.94 * 2 ** 30, 'en')).toBe('999.9 GB');
+    expect(formatRecordingBytes(999.95 * 2 ** 30, 'en')).toBe('1 TB');
+    expect(formatRecordingBytes(999.99 * 2 ** 30, 'en')).toBe('1 TB');
+    expect(formatRecordingBytes(1000 * 2 ** 30, 'en')).toBe('1 TB');
+  });
+
   it('puts waiting recordings first, then the earliest window, at most the count asked', () => {
     const items = [
       recording('late', { state: 'planned', windowStart: '2026-12-20T22:00:00Z' }),
