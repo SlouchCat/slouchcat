@@ -757,10 +757,14 @@
   block-size: 100%;
 }
 
+/* A very long channel name or title in a line of facts breaks anywhere rather than widen the
+   page (QA of B8/B9, Teil 3). */
 .detailFacts {
   display: flex;
   flex-direction: column;
   gap: var(--sc-space-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .detailChips {

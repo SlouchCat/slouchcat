@@ -82,6 +82,25 @@ async function mockRecordings(page: Page) {
         end: minutesFromNow(-340),
       },
     }),
+    // A word of 81 letters in the title of the match and one of 61 in the channel's name (QA of
+    // B8/B9, Teil 3).
+    recording('e2e-long-match', {
+      channelName: 'Donaudampfschifffahrtsgesellschaftskapitaensmuetzenabteilung',
+      start: minutesFromNow(-500),
+      end: minutesFromNow(-440),
+      programme: { title: 'E2E Krimi', start: minutesFromNow(-500), end: minutesFromNow(-440) },
+      metadata: {
+        match: 'auto',
+        media: 'movie',
+        tmdbId: 11,
+        title: 'Donaudampfschifffahrtsgesellschaftskapitaensmuetzenabteilungsleiterstellvertreter',
+        originalTitle: 'The Long Evening',
+        overview: 'Ein Film über einen langen Abend.',
+        year: 2019,
+        genres: ['Krimi', 'Drama'],
+        images: ['poster', 'backdrop'],
+      },
+    }),
   ];
   const alive = () => items.filter((entry) => !deleted.includes(entry.id));
   await page.route(
@@ -283,4 +302,22 @@ test('a very long word in the title of a recording wraps inside a phone (A14)', 
   expect(box.right).toBeLessThanOrEqual(390);
   expect(box.scroll).toBeLessThanOrEqual(0);
   expect(box.page).toBeLessThanOrEqual(0);
+
+  // A longer word in the title of the match and a long channel name (QA of B8/B9, Teil 3): the
+  // page does not get wider, and no text runs out of its box (where the box itself stays inside
+  // the window, only the text overflows).
+  await page.goto('/tv/recordings/e2e-long-match');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('abteilungsleiter');
+  const wide = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth - window.innerWidth,
+    overflowing: [...document.querySelectorAll<HTMLElement>('main *')]
+      .filter((element) => {
+        const style = getComputedStyle(element);
+        if (style.overflowX !== 'visible' || style.display === 'contents') return false;
+        return element.scrollWidth > element.clientWidth + 1 && element.clientWidth > 0;
+      })
+      .map((element) => `${element.tagName}.${element.className}`),
+  }));
+  expect(wide.overflowing).toEqual([]);
+  expect(wide.page).toBeLessThanOrEqual(0);
 });
