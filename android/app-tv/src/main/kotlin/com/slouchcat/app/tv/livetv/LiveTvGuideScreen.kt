@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -36,10 +37,12 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -61,6 +64,7 @@ import com.slouchcat.core.player.LiveGuideRow
 import com.slouchcat.core.player.LiveTvZapping
 import com.slouchcat.core.strings.R
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.delay
 
 /** What the programme guide asks of its page. */
@@ -70,6 +74,12 @@ interface LiveTvGuideEvents {
 
     /** Left and Right: an earlier or a later programme; [held]: the key repeats. */
     fun onStep(delta: Int, held: Boolean = false)
+
+    /** The day bar: this day at the same time of day; `null` is «Jetzt». */
+    fun onDay(day: LocalDate?)
+
+    /** The group row: the channels of this group, at the same day and time. */
+    fun onGroup(choice: LiveTvGroup)
 
     /** Digits: the row of this number. */
     fun onJump(number: Int)
@@ -101,6 +111,18 @@ object LiveTvGuideKeys {
     const val RECORDINGS = "livetv-guide-recordings"
     const val LEGEND = "livetv-guide-legend"
 
+    /** The two rows above the grid, and their chips. */
+    const val GROUPS = "livetv-guide-groups"
+    const val DAYS = "livetv-guide-days"
+    const val DAY_NOW = "livetv-guide-day-now"
+
+    fun day(day: LocalDate) = "livetv-guide-day-$day"
+
+    fun group(choice: LiveTvGroup) = "livetv-guide-" + LiveTvListKeys.group(choice)
+
+    /** What a screen reader hears after a jump. */
+    internal const val ANNOUNCEMENT = "livetv-guide-announcement"
+
     fun row(channelId: Long) = "livetv-guide-row-$channelId"
 
     /** The marks of a cell (concept 32): edge, dot or rhombus, the word when it fits. */
@@ -130,12 +152,20 @@ class GuideRecordings(
  * description of the marked programme. The grid is one control that holds the focus and draws the
  * marked cell: Up and Down change the channel at the same time (Channel +/−: a page), Left and
  * Right go to the earlier and the later programme, Info as well, digits jump to the number, OK on
- * any cell watches that channel, Back and Guide close it. The arrows never leave the grid for the
+ * any cell watches that channel, Back and Guide close it. The arrows never leave the guide for the
  * picture behind it, and Back always leads out. A gap says «Keine Angabe», behind the last
  * programme of a channel stands «Keine Programmdaten».
  */
 @Composable
-fun LiveTvGuide(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: GuideRecordings? = null, framed: Boolean = false) {
+fun LiveTvGuide(
+    ui: LiveTvGuideUi,
+    logo: (LiveChannel) -> Any?,
+    events: LiveTvGuideEvents,
+    recordings: GuideRecordings? = null,
+    framed: Boolean = false,
+    groups: List<LiveTvGroup> = emptyList(),
+    group: LiveTvGroup = LiveTvGroup.All,
+) {
     val c = SlouchcatTheme.colors
     val title = stringResource(R.string.liveTv_guide)
     BackHandler(onBack = events::onClose)
@@ -149,7 +179,7 @@ fun LiveTvGuide(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGu
     ) {
         when (ui.state) {
             GuideState.Closed -> Unit
-            is GuideState.Ready -> Ready(ui, logo, events, recordings)
+            is GuideState.Ready -> Ready(ui, logo, events, recordings, groups, group)
             GuideState.NoData -> GuideMessage(R.string.liveTv_noGuide, retry = false, events)
             GuideState.NotAllowed -> GuideMessage(R.string.liveTv_notAllowed, retry = false, events)
             GuideState.Failed -> GuideMessage(R.string.errors_code_unknown, retry = true, events)
@@ -190,11 +220,25 @@ private fun GuideMessage(text: Int, retry: Boolean, events: LiveTvGuideEvents) {
     }
 }
 
+/**
+ * From top to bottom, and so goes the focus with Up and Down: the description with «Aufnahmen» beside
+ * it (E-M19), the groups of the channel list ([groups], E-M23; «Alle» alone is no choice), the days
+ * (E-M25), the grid. Up leaves the grid from its first channel only, with a key pressed anew; Down
+ * comes back to the same cell. A row above takes the focus at its choice, and after a jump the focus
+ * stays there.
+ */
 @Composable
-private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: GuideRecordings?) {
+private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: GuideRecordings?, groups: List<LiveTvGroup>, group: LiveTvGroup) {
+    val c = SlouchcatTheme.colors
     val focus = remember { FocusRequester() }
     val head = remember { FocusRequester() }
+    val groupBar = rememberGuideBar()
+    val dayBar = rememberGuideBar()
+    val withGroups = groups.size > 1
+    val empty = ui.rows.isEmpty()
     var typed by remember { mutableStateOf("") }
+    val toGrid: () -> Unit = { if (!empty) runCatching { focus.requestFocus() } }
+    val toHead: () -> Unit = { if (recordings?.onAll != null) runCatching { head.requestFocus() } }
     Column(
         Modifier.fillMaxSize().onKeyEvent { event ->
             if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
@@ -203,9 +247,10 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
                 digit != null -> {
                     typed = (typed + digit).takeLast(LiveTvZapping.MAX_DIGITS)
                     events.onJump(typed.toInt())
+                    toGrid()
                 }
-                event.key == Key.ChannelUp -> events.onMove(-PAGE)
-                event.key == Key.ChannelDown -> events.onMove(PAGE)
+                event.key == Key.ChannelUp -> events.onMove(-PAGE).also { toGrid() }
+                event.key == Key.ChannelDown -> events.onMove(PAGE).also { toGrid() }
                 event.key == Key.Guide -> events.onClose()
                 else -> return@onKeyEvent false
             }
@@ -215,11 +260,13 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
     ) {
         // The head leaves the clock's room free over the page (W-1); over the picture there is no clock.
         Row(Modifier.fillMaxWidth().besideClock(), horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
-            Box(Modifier.weight(1f)) { Description(ui) }
+            Box(Modifier.weight(1f)) {
+                Description(ui)
+                Announcement(ui)
+            }
             val all = recordings?.onAll
             if (all != null) {
-                // «Aufnahmen» on top (E-M19): Up from the first row; Down back into the grid; the
-                // other arrows stay on it, the picture or the rail behind the guide take no focus.
+                // The other arrows stay on it: the picture or the rail behind the guide take no focus.
                 TvButton(
                     stringResource(R.string.nav_liveTvRecordings),
                     onClick = all,
@@ -229,7 +276,7 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
                         if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                         when (event.key) {
                             Key.DirectionDown -> {
-                                runCatching { focus.requestFocus() }
+                                if (withGroups) groupBar.enter() else dayBar.enter()
                                 true
                             }
                             Key.DirectionUp, Key.DirectionLeft, Key.DirectionRight -> true
@@ -239,12 +286,24 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
                 )
             }
         }
-        Grid(ui, logo, events, recordings, focus, onUp = { if (recordings?.onAll != null) runCatching { head.requestFocus() } }, Modifier.weight(1f))
+        if (withGroups) GuideGroups(groupBar, groups, group, events::onGroup, onUp = toHead, onDown = dayBar::enter)
+        GuideDays(dayBar, ui, events::onDay, onUp = { if (withGroups) groupBar.enter() else toHead() }, onDown = toGrid)
+        if (empty) {
+            Text(
+                stringResource(if (group == LiveTvGroup.Favorites) R.string.liveTv_noFavorites else R.string.liveTv_emptyGroup),
+                style = TvType.body,
+                color = c.tx2,
+                modifier = Modifier.weight(1f),
+            )
+        } else {
+            Grid(ui, logo, events, recordings, focus, onUp = dayBar::enter, Modifier.weight(1f))
+        }
         if (recordings != null) Legend()
     }
     LaunchedEffect(recordings?.focusTick) {
         withFrameNanos { }
-        runCatching { focus.requestFocus() }
+        // A group without channels has no grid: the way on is another group.
+        if (!empty) runCatching { focus.requestFocus() } else if (withGroups) groupBar.enter() else dayBar.enter()
     }
     LaunchedEffect(typed) {
         if (typed.isEmpty()) return@LaunchedEffect
@@ -254,8 +313,24 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
 }
 
 /**
+ * What a screen reader hears after a jump: «Programm von Mi 23.12.»; nothing to see. Only a change is
+ * said, so every other jump ends with a space: the same day twice is heard twice, as on the phone.
+ */
+@Composable
+private fun Announcement(ui: LiveTvGuideUi) {
+    val text = ui.announced?.let { stringResource(R.string.liveTv_guideDayShown, dayName(it, ui)) }.orEmpty()
+    val said = if (ui.jump % 2 == 0L) text else text.padEnd(text.length + 1)
+    Box(
+        Modifier.size(TvDimens.borderThin).testTag(LiveTvGuideKeys.ANNOUNCEMENT).semantics {
+            liveRegion = LiveRegionMode.Polite
+            contentDescription = said
+        },
+    )
+}
+
+/**
  * The grid as one control with the focus: Up and Down go by channel, from the first one Up leaves it
- * ([onUp]); Left and Right by programme, held down they pass nothing that is still on its way.
+ * ([onUp]), a held Up ends there; Left and Right by programme, held down they pass nothing that is still on its way.
  */
 @Composable
 private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: GuideRecordings?, focus: FocusRequester, onUp: () -> Unit, modifier: Modifier) {
@@ -283,7 +358,7 @@ private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvG
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val held = event.nativeKeyEvent.repeatCount > 0
                 when {
-                    event.key == Key.DirectionUp && ui.row == 0 -> onUp()
+                    event.key == Key.DirectionUp && ui.row == 0 -> if (!held) onUp()
                     event.key == Key.DirectionUp -> events.onMove(-1)
                     event.key == Key.DirectionDown -> events.onMove(1)
                     event.key == Key.DirectionLeft -> events.onStep(-1, held)

@@ -244,7 +244,7 @@ fun LiveTvScreen(
         if (ready && listOpen && !guideOpen && !audioOpen && recordings?.overlayOpen != true) {
             ChannelListPanel(ui, clock, logo, events, onGuide = events::onGuide, onAudio = { audioOpen = true }, onClose = { listOpen = false }, recordings = recordings)
         }
-        if (guideOpen) LiveTvGuide(guide, logo, inGuide, guideRecordings)
+        if (guideOpen) LiveTvGuide(guide, logo, inGuide, guideRecordings, groups = ui.groups, group = ui.group)
         // The list stays open under the menu as under the guide: Back in the menu leads to it again.
         if (audioOpen && ready && message == null) AudioMenu(ui.audio, events, onClose = { audioOpen = false })
     }

@@ -290,15 +290,16 @@ class LiveTvGuideRecordingsTest {
     @Test
     fun upFromTheFirstRowReachesAufnahmenAndDownReturns() {
         openGuide()
-        remote.up()
+        // The day bar (E-M25) lies between the grid and «Aufnahmen».
+        remote.up(2)
         remote.assertFocused(s(R.string.nav_liveTvRecordings))
-        // The arrows stay on the button; Down goes back into the grid.
+        // The arrows stay on the button; Down goes back over the days into the grid.
         remote.left()
         remote.up()
         remote.assertFocused(s(R.string.nav_liveTvRecordings))
-        remote.down()
+        remote.down(2)
         assertTrue(gridFocused())
-        remote.up()
+        remote.up(2)
         remote.ok()
         idle(FRAME)
         assertTrue(exists(RecordingsPageKeys.PAGE))
@@ -355,9 +356,9 @@ class LiveTvGuideRecordingsTest {
         assertTrue(exists(LiveTvGuideKeys.markWord(3, krimi)))
         // The wider half hour of the episode with two marks: its shapes in any case (the words where they fit).
         assertTrue(exists(LiveTvGuideKeys.marks(5, krimi)))
-        remote.up()
+        remote.up(2)
         remote.assertFocused(s(R.string.nav_liveTvRecordings))
-        remote.down()
+        remote.down(2)
         assertTrue(gridFocused())
         remote.back()
         idle(FRAME)

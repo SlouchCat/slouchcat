@@ -203,10 +203,10 @@ class RecordingsGuideWayTest {
         pages.waitFor("Kanal 1")
     }
 
-    /** From the guide that is open ([LiveTvGuideKeys.GUIDE]): Up to «Aufnahmen» on top, OK. */
+    /** From the guide that is open ([LiveTvGuideKeys.GUIDE]): Up over the day bar (E-M25) to «Aufnahmen» on top, OK. */
     private fun toRecordingsFromTheGuide() {
         pages.waitFor("Kanal 1 live")
-        remote.up()
+        remote.up(2)
         remote.assertFocused(s(R.string.nav_liveTvRecordings))
         remote.ok()
         idle(FRAME)

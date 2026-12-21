@@ -384,7 +384,7 @@ private fun Channels(
 }
 
 @Composable
-private fun groupName(group: LiveTvGroup): String = when (group) {
+internal fun groupName(group: LiveTvGroup): String = when (group) {
     LiveTvGroup.All -> stringResource(R.string.liveTv_all)
     LiveTvGroup.Favorites -> stringResource(R.string.liveTv_favorites)
     is LiveTvGroup.Named -> group.name

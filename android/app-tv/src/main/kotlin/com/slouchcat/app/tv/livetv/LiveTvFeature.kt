@@ -82,6 +82,7 @@ import com.slouchcat.core.player.ServerPaths
 import com.slouchcat.core.player.liveLogoUrl
 import com.slouchcat.core.strings.R
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Collections
 import java.util.WeakHashMap
@@ -299,7 +300,7 @@ class LiveTvFeature(
                 LiveTvGuide(
                     guideUi,
                     logo,
-                    guideEvents(guideVm, watchFromGuide),
+                    guideEvents(vm, guideVm, watchFromGuide),
                     // «Aufnahmen» leaves the guide closed behind it: back from there is the page at the line (H-8 of the review of 7c).
                     guideChoices(
                         graph,
@@ -314,6 +315,8 @@ class LiveTvFeature(
                         watchFromGuide,
                     ),
                     framed = true,
+                    groups = ui.groups,
+                    group = ui.group,
                 )
             }
         }
@@ -413,7 +416,7 @@ class LiveTvFeature(
                 clock = clock,
                 logo = logo,
                 guide = guideUi,
-                guideEvents = guideEvents(guideVm) { id ->
+                guideEvents = guideEvents(vm, guideVm) { id ->
                     guideVm.close()
                     vm.play(id)
                 },
@@ -451,11 +454,19 @@ class LiveTvFeature(
             )
         }
 
-    /** The events of the guide; [watch] a channel chosen in it. */
-    private fun guideEvents(guideVm: LiveTvGuideViewModel, watch: (Long) -> Unit) = object : LiveTvGuideEvents {
+    /** The events of the guide; [watch] a channel chosen in it. Its group is the one of the channel list, also over the picture (E-M23). */
+    private fun guideEvents(vm: LiveTvViewModel, guideVm: LiveTvGuideViewModel, watch: (Long) -> Unit) = object : LiveTvGuideEvents {
         override fun onMove(delta: Int) = guideVm.move(delta)
 
         override fun onStep(delta: Int, held: Boolean) = guideVm.step(delta, held)
+
+        override fun onDay(day: LocalDate?) = guideVm.day(day)
+
+        override fun onGroup(choice: LiveTvGroup) {
+            val list = vm.ui.value.list as? ChannelList.Ready ?: return
+            vm.chooseGroup(choice)
+            guideVm.group(choice, choice.channelsIn(list))
+        }
 
         override fun onJump(number: Int) = guideVm.jump(number)
 
