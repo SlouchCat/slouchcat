@@ -38,6 +38,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.math.abs
 import okhttp3.Call
 import okhttp3.HttpUrl
 import java.io.IOException
@@ -96,14 +97,19 @@ class ApiLiveRecordingCalls(
  * [PlaybackServer] for recordings. `start` begins the playback of a recording (the controller's
  * `itemId` is the recording's id) and answers an HLS playback; `progress` reports with its own
  * sequence number per session; `stop` ends the session. [playback] is the latest start for the page
- * (`growing`, `availableMs`: «Laufende Aufnahme»), [refusal] the problem code of a refused start
- * (`recording_not_playable` has no own [PlayerError]).
+ * (`growing`, `availableMs`: «Laufende Aufnahme»; [recordingRead] brings a new reading of the
+ * recording in), [refusal] the problem code of a refused start or a refused playlist or segment
+ * (`recording_not_playable` has no own [PlayerError]), [ended] why the server ended the session.
  *
  * Duty to report: as long as a session is open and it has not ended, a report goes out at the
  * latest every [KEEP_ALIVE_MS] (the pause, buffering at the end of a growing recording); its state
- * is the last one reported and it counts no played time. A 409 `progress_required` of a segment
- * ([progressRequired], from [ProgressRequiredPolicy]) reports at once; Media3 loads the segment
- * again. [scope] lives as long as the page; [clock] is monotonic milliseconds.
+ * is the one the player shows and it counts no played time. A failed report is sent again at the
+ * next look ([CHECK_MS]). A 409 `progress_required` of a segment ([progressRequired], from
+ * [ProgressRequiredPolicy]) reports at once; Media3 loads the segment again. With the player's state
+ * ([follow], from [LiveRecordingStarter]) the resume after a silence of [KEEP_ALIVE_MS] reports at
+ * once, the pause reports where the player stands, and an error of the player (other than one the
+ * controller repairs by itself) ends the duty and the session once. [scope] lives as long as the
+ * page; [clock] is monotonic milliseconds.
  */
 class LiveRecordingPlaybackServer(
     private val calls: LiveRecordingCalls,
@@ -111,12 +117,26 @@ class LiveRecordingPlaybackServer(
     private val clock: () -> Long,
     private val now: () -> OffsetDateTime = OffsetDateTime::now,
 ) : PlaybackServer {
+    /** The state of the session. */
     private val lock = Mutex()
+
+    /** One report at a time: the check, its number and its call in order (hint 3 of the review). */
+    private val reporting = Mutex()
     private val current = MutableStateFlow<LiveRecordingPlayback?>(null)
     val playback: StateFlow<LiveRecordingPlayback?> = current.asStateFlow()
 
     private val refused = MutableStateFlow<String?>(null)
     val refusal: StateFlow<String?> = refused.asStateFlow()
+
+    private val end = MutableStateFlow<RecordingSessionEnd?>(null)
+
+    /**
+     * Why the server ended the open session, as soon as a report met it (also in the pause, when
+     * the player only learns it when it plays again): [RecordingSessionEnd.Gone] for 404 (the
+     * session expired or the recording went), [RecordingSessionEnd.WatchLimit] for the watch time.
+     * `null` again with the next start.
+     */
+    val ended: StateFlow<RecordingSessionEnd?> = end.asStateFlow()
 
     /** The title of the playing recording, fixed when it was named ([name]); a new reading does not change it. */
     private var titles = mapOf<String, String>()
@@ -128,15 +148,30 @@ class LiveRecordingPlaybackServer(
     private var lastPosition = 0L
     private var lastState = LiveRecordingProgressReport.State.PLAYING
 
+    /** Sessions this side ended already ([abandon], [stop]): they end only once. */
+    private var closed = setOf<String>()
+
     /** Why the session ended on the server: the controller learns it from [state]. */
     private var endedBy: PlaybackSessionState.StoppedBy? = null
+    private var sessionGone = false
     private var keepAlive: Job? = null
+    private var following: Job? = null
+
     @Volatile
     private var urgentAt: Long? = null
 
     /** The title the player shows for [recordingId]; only the first one counts (W-2). */
     fun name(recordingId: String, title: String) {
         if (recordingId !in titles) titles = titles + (recordingId to title)
+    }
+
+    /**
+     * A new reading of the playing recording (hint 6 of the review): the page reads the recording
+     * again (at its planned end, on «Läuft gerade») and tells whether it still grows and, if known,
+     * how much is recorded. Only [playback] changes; the player keeps playing.
+     */
+    fun recordingRead(growing: Boolean, availableMs: Long? = null) {
+        current.value = current.value?.let { it.copy(growing = growing, availableMs = availableMs ?: it.availableMs) }
     }
 
     override suspend fun start(itemId: String, request: PlaybackRequest): ApiResult<PlaybackInfo> {
@@ -154,10 +189,12 @@ class LiveRecordingPlaybackServer(
             sessionId = started.sessionId
             seq = 0
             endedBy = null
+            sessionGone = false
             lastAt = clock()
             lastPosition = resume
             lastState = LiveRecordingProgressReport.State.PLAYING
         }
+        end.value = null
         current.value = started
         watch(started.sessionId)
         return ApiResult.Ok(info(itemId, started, resume))
@@ -192,7 +229,8 @@ class LiveRecordingPlaybackServer(
             ProgressEvent.State.ENDED -> LiveRecordingProgressReport.State.ENDED
             else -> LiveRecordingProgressReport.State.PAUSED
         }
-        return when (val answer = send(session, event.positionMs, event.playedMs, state)) {
+        val answer = report(session) { Report(event.positionMs, event.playedMs, state) }
+        return when (answer) {
             is ApiResult.Ok -> ApiResult.Ok(
                 Progress(
                     positionMs = event.positionMs,
@@ -217,29 +255,45 @@ class LiveRecordingPlaybackServer(
         is ApiResult.Ok -> ApiResult.Failed(status = null, code = "unexpected")
     }
 
-    /** One report of [session] with the next number; remembers what the duty to report repeats. */
-    private suspend fun send(session: String, positionMs: Long, playedMs: Long, state: LiveRecordingProgressReport.State): ApiResult<Unit> {
+    private data class Report(val positionMs: Long, val playedMs: Long, val state: LiveRecordingProgressReport.State)
+
+    /**
+     * One report of [session]: [what] decides under the lock whether and what to report (`null`:
+     * nothing), then it gets the next number and goes out, all inside [reporting]. Only a report the
+     * server took counts as the last one (hint 1): a failed one is sent again at the next look.
+     */
+    private suspend fun report(session: String, what: () -> Report?): ApiResult<Unit> = reporting.withLock {
         val report = lock.withLock {
-            if (session != sessionId) return ApiResult.NotFound
-            lastAt = clock()
-            lastPosition = positionMs.coerceAtLeast(0)
-            lastState = state
-            LiveRecordingProgressReport(seq = ++seq, positionMs = lastPosition, playedMs = playedMs.coerceAtLeast(0), state = state)
-        }
+            if (session != sessionId || session in closed) return@withLock null
+            val next = what() ?: return@withLock null
+            lastPosition = next.positionMs.coerceAtLeast(0)
+            lastState = next.state
+            LiveRecordingProgressReport(seq = ++seq, positionMs = lastPosition, playedMs = next.playedMs.coerceAtLeast(0), state = next.state)
+        } ?: return@withLock ApiResult.NotFound
         val answer = calls.report(session, report)
         when {
-            answer == ApiResult.NotFound -> gone(session, PlaybackSessionState.StoppedBy.PlaybackStoppedByAdmin)
-            answer is ApiResult.NotAllowed && answer.code == PlaybackController.WATCH_LIMIT -> gone(session, PlaybackSessionState.StoppedBy.PlaybackStoppedByLimit)
+            answer is ApiResult.Ok -> lock.withLock { if (session == sessionId) lastAt = clock() }
+            answer == ApiResult.NotFound -> gone(session, RecordingSessionEnd.Gone)
+            answer is ApiResult.NotAllowed && answer.code == PlaybackController.WATCH_LIMIT -> gone(session, RecordingSessionEnd.WatchLimit)
         }
-        return answer
+        answer
     }
 
-    /** The session is gone on the server (404: two minutes without a request, the recording went; 403: the watch time). */
-    private suspend fun gone(session: String, by: PlaybackSessionState.StoppedBy) {
-        lock.withLock {
-            if (session == sessionId) endedBy = by
+    /**
+     * The session is gone on the server (404: two minutes without a request, the recording went;
+     * 403: the watch time). The controller learns it at its next look at [state] while it plays (a
+     * 404 has no own reason: «stopped» without `stoppedBy`, as the server names no one); the page at
+     * once from [ended].
+     */
+    private suspend fun gone(session: String, why: RecordingSessionEnd) {
+        val now = lock.withLock {
+            if (session != sessionId) return@withLock false
+            sessionGone = true
+            endedBy = if (why == RecordingSessionEnd.WatchLimit) PlaybackSessionState.StoppedBy.PlaybackStoppedByLimit else null
+            keepAlive?.cancel()
+            true
         }
-        keepAlive?.cancel()
+        if (now) end.value = why
     }
 
     /** The duty to report while the session is open: a report at the latest every [KEEP_ALIVE_MS]. */
@@ -253,13 +307,78 @@ class LiveRecordingPlaybackServer(
         }
     }
 
-    private suspend fun remind(session: String, urgent: Boolean) {
-        val (position, state) = lock.withLock {
-            if (session != sessionId || endedBy != null || lastState == LiveRecordingProgressReport.State.ENDED) return
-            if (!urgent && clock() - lastAt < KEEP_ALIVE_MS) return
-            lastPosition to lastState
+    /** A report without played time, with the state and position the player shows; [urgent]: whatever the time of the last one. */
+    private suspend fun remind(session: String, urgent: Boolean, state: LiveRecordingProgressReport.State? = null) {
+        report(session) {
+            when {
+                sessionGone || lastState == LiveRecordingProgressReport.State.ENDED -> null
+                !urgent && clock() - lastAt < KEEP_ALIVE_MS -> null
+                else -> Report(lastPosition, 0, state ?: lastState)
+            }
         }
-        send(session, position, 0, state)
+    }
+
+    /**
+     * Follows the player's state (from [LiveRecordingStarter], once): the pause reports where the
+     * player stands; the resume and a seek report at once when the last report is older than
+     * [KEEP_ALIVE_MS] (hint 2 of the review); an error the controller does not
+     * repair by itself ends the duty to report and the session (W-1 of the review).
+     */
+    internal fun follow(states: StateFlow<PlayerState>) {
+        if (following != null) return
+        following = scope.launch {
+            var wasPlaying = false
+            var seenPosition: Long? = null
+            var seenAt = 0L
+            states.collect { state ->
+                val error = state.error
+                if (error != null && !repairs(error)) {
+                    abandon()
+                    wasPlaying = false
+                    seenPosition = null
+                    return@collect
+                }
+                val session = sessionId
+                if (session != null && error == null && !state.loading && !state.switching) {
+                    val position = state.positionMs.coerceAtLeast(0)
+                    val at = clock()
+                    // A seek: in the pause the position moved, while playing it jumped off the clock.
+                    val before = seenPosition
+                    val expected = if (before == null) null else if (state.playing && wasPlaying) before + (at - seenAt) else before
+                    val sought = expected != null && abs(position - expected) > SEEK_JUMP_MS
+                    if (!state.playing) {
+                        lock.withLock { if (session == sessionId && !sessionGone) lastPosition = position }
+                    }
+                    if ((state.playing && !wasPlaying) || sought) {
+                        val silent = lock.withLock { clock() - lastAt >= KEEP_ALIVE_MS }
+                        val now = if (state.playing) LiveRecordingProgressReport.State.PLAYING else LiveRecordingProgressReport.State.PAUSED
+                        if (silent) {
+                            lock.withLock { if (session == sessionId && !sessionGone) lastPosition = position }
+                            remind(session, urgent = true, state = now)
+                        }
+                    }
+                    seenPosition = position
+                    seenAt = at
+                }
+                wasPlaying = state.playing
+            }
+        }
+    }
+
+    /** The errors the controller repairs by itself: the session stays. */
+    private fun repairs(error: PlayerError) = (error is PlayerError.Network && error.retrying) || (error is PlayerError.Busy && error.retrying)
+
+    /** Ends the open session from this side, once: no more reports, `endLiveRecordingPlayback`. */
+    private suspend fun abandon() {
+        val session = lock.withLock {
+            val open = sessionId ?: return@withLock null
+            if (open in closed) return@withLock null
+            closed = closed + open
+            sessionId = null
+            keepAlive?.cancel()
+            open
+        } ?: return
+        calls.end(session)
     }
 
     /**
@@ -276,11 +395,17 @@ class LiveRecordingPlaybackServer(
         scope.launch { remind(session, urgent = true) }
     }
 
+    /** The playlist or a segment was refused with another 409 (from Media3's loading thread): the page names [code]. */
+    fun segmentRefused(code: String) {
+        Log.i(TAG, "segment refused", "code" to code)
+        refused.value = code
+    }
+
     /** No state call exists: the session is active until a report met its end (404, the watch time). */
     override suspend fun state(sessionId: String): ApiResult<PlaybackSessionState> {
-        val by = lock.withLock { endedBy.takeIf { sessionId == this.sessionId } }
+        val (gone, by) = lock.withLock { (sessionId == this.sessionId && sessionGone) to endedBy }
         return ApiResult.Ok(
-            if (by == null) {
+            if (!gone) {
                 PlaybackSessionState(state = PlaybackSessionState.State.PlaybackStateActive)
             } else {
                 PlaybackSessionState(state = PlaybackSessionState.State.PlaybackStateStopped, stoppedBy = by)
@@ -289,13 +414,17 @@ class LiveRecordingPlaybackServer(
     }
 
     override suspend fun stop(sessionId: String): ApiResult<Unit> {
-        lock.withLock {
+        val already = lock.withLock {
+            val was = sessionId in closed
+            closed = closed + sessionId
             if (sessionId == this.sessionId) {
                 this.sessionId = null
                 keepAlive?.cancel()
             }
+            was
         }
-        return calls.end(sessionId)
+        // Ended once already (after an error of the player): the controller's late stop sends nothing.
+        return if (already) ApiResult.Ok(Unit) else calls.end(sessionId)
     }
 
     override suspend fun trickplay(itemId: String, mediaFileId: String): ApiResult<Trickplay> = ApiResult.NotFound
@@ -304,8 +433,8 @@ class LiveRecordingPlaybackServer(
 
     override fun absolute(path: String): String? = calls.absolute(path)
 
-    /** The loading rule for the engine of this playback: a 409 reports at once ([progressRequired]). */
-    fun engineLoading(): RecordingLoading = RecordingLoading(::progressRequired)
+    /** The loading rule for the engine of this playback: a 409 reports at once ([progressRequired]) or names its code ([segmentRefused]). */
+    fun engineLoading(): RecordingLoading = RecordingLoading(::progressRequired, ::segmentRefused)
 
     companion object {
         private const val TAG = "recording-player"
@@ -318,13 +447,26 @@ class LiveRecordingPlaybackServer(
 
         /** Two urgent reports after a 409 at least this far apart. */
         const val URGENT_GAP_MS = 5_000L
+
+        /** A position this far off the expected one is a seek (the player's state ticks every 250 ms). */
+        const val SEEK_JUMP_MS = 2_000L
     }
+}
+
+/** Why the server ended a recording's playback session ([LiveRecordingPlaybackServer.ended]). */
+enum class RecordingSessionEnd {
+    /** 404 on a report: the session expired (two minutes without a request) or the recording went. */
+    Gone,
+
+    /** 403 `watch_limit_reached`. */
+    WatchLimit,
 }
 
 /**
  * Starts the playback of a recording once per recording (W-2): a new reading of the recording (the
  * metadata arrived, its title changed) calls [open] again and changes nothing; what builds the
- * player hangs on the recording's id alone.
+ * player hangs on the recording's id alone. It hands the player's state to the server for the duty
+ * to report ([LiveRecordingPlaybackServer.follow]).
  */
 class LiveRecordingStarter(private val controller: PlaybackController, private val server: LiveRecordingPlaybackServer) {
     private var started: String? = null
@@ -333,21 +475,31 @@ class LiveRecordingStarter(private val controller: PlaybackController, private v
         if (started == recordingId) return
         started = recordingId
         server.name(recordingId, title)
+        server.follow(controller.state)
         controller.start(recordingId, startAtMs, fromStart)
     }
 }
 
 /**
- * The loading rule of a recording's playback for [Media3Engine]: a 409 (`progress_required`, the
+ * The loading rule of a recording's playback for [Media3Engine]: a 409 `progress_required` (the
  * duty to report) is no reason to give up or to change the source. It calls [onProgressRequired]
  * and loads again after [RETRY_MS] times the attempt (Media3's default would load again at once); a
- * playback that is refused more often than the policy's attempts ends with the error. Every other
- * error keeps the default.
+ * playback that is refused more often than the policy's attempts ends with the error. A 409 with
+ * another code (`recording_not_playable`) goes to [onRefused] and keeps Media3's rule, as every
+ * other error does (W-2 of the review).
  */
 @OptIn(UnstableApi::class)
-class ProgressRequiredPolicy(private val onProgressRequired: () -> Unit) : DefaultLoadErrorHandlingPolicy() {
+class ProgressRequiredPolicy(private val onProgressRequired: () -> Unit, private val onRefused: (String) -> Unit) : DefaultLoadErrorHandlingPolicy() {
+    constructor(onProgressRequired: () -> Unit) : this(onProgressRequired, {})
+
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
-        if (!isProgressRequired(loadErrorInfo.exception)) return super.getRetryDelayMsFor(loadErrorInfo)
+        val conflict = (loadErrorInfo.exception as? HttpDataSource.InvalidResponseCodeException)?.takeIf { it.responseCode == HTTP_CONFLICT }
+            ?: return super.getRetryDelayMsFor(loadErrorInfo)
+        val code = codeOf(conflict.responseBody)
+        if (code != null && code != PROGRESS_REQUIRED) {
+            onRefused(code)
+            return super.getRetryDelayMsFor(loadErrorInfo)
+        }
         onProgressRequired()
         return RETRY_MS * loadErrorInfo.errorCount
     }
@@ -355,9 +507,22 @@ class ProgressRequiredPolicy(private val onProgressRequired: () -> Unit) : Defau
     companion object {
         const val RETRY_MS = 1_500L
         const val HTTP_CONFLICT = 409
+        const val PROGRESS_REQUIRED = "progress_required"
+        private val CODE = Regex("\"code\"\\s*:\\s*\"([a-z0-9_]{1,64})\"")
 
-        fun isProgressRequired(error: IOException): Boolean =
-            (error as? HttpDataSource.InvalidResponseCodeException)?.responseCode == HTTP_CONFLICT
+        /**
+         * The problem's `code` of a refused load; `null` when the body has none (empty, not JSON).
+         * Such a 409 counts as `progress_required`: it is what the server answers a segment without
+         * reports, and a wrong guess costs only the delayed attempts until Media3 gives up.
+         */
+        fun codeOf(body: ByteArray): String? = CODE.find(String(body.take(MAX_BODY).toByteArray(), Charsets.UTF_8))?.groupValues?.get(1)
+
+        private const val MAX_BODY = 4_096
+
+        fun isProgressRequired(error: IOException): Boolean {
+            val conflict = (error as? HttpDataSource.InvalidResponseCodeException)?.takeIf { it.responseCode == HTTP_CONFLICT } ?: return false
+            return codeOf(conflict.responseBody).let { it == null || it == PROGRESS_REQUIRED }
+        }
     }
 }
 
@@ -368,8 +533,8 @@ class ProgressRequiredPolicy(private val onProgressRequired: () -> Unit) : Defau
  * the documentation names min and max speed 1.0 as the way to switch that off).
  */
 @OptIn(UnstableApi::class)
-class RecordingLoading(onProgressRequired: () -> Unit) {
-    val policy: LoadErrorHandlingPolicy = ProgressRequiredPolicy(onProgressRequired)
+class RecordingLoading(onProgressRequired: () -> Unit, onRefused: (String) -> Unit = {}) {
+    val policy: LoadErrorHandlingPolicy = ProgressRequiredPolicy(onProgressRequired, onRefused)
 
     companion object {
         val STEADY: MediaItem.LiveConfiguration = MediaItem.LiveConfiguration.Builder()

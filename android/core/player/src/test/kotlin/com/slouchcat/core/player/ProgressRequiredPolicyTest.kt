@@ -54,4 +54,38 @@ class ProgressRequiredPolicyTest {
         }
         assertEquals(0, reports)
     }
+
+    private fun problem(code: Int, body: String) =
+        HttpDataSource.InvalidResponseCodeException(code, null, null, emptyMap(), spec, body.toByteArray())
+
+    /** W-2 of the review of package 7 step A: only `progress_required` waits for a report. */
+    @Test
+    fun onlyProgressRequiredWaitsForAReport() {
+        var reports = 0
+        val refused = mutableListOf<String>()
+        val policy = ProgressRequiredPolicy({ reports++ }, { refused += it })
+        val required = problem(409, """{"code":"progress_required","status":409,"title":"Conflict"}""")
+        assertEquals(ProgressRequiredPolicy.RETRY_MS, policy.getRetryDelayMsFor(info(required, 1)))
+        assertEquals(1, reports)
+        assertEquals(emptyList<String>(), refused)
+
+        val notPlayable = problem(409, """{"type":"about:blank", "code" : "recording_not_playable","status":409}""")
+        val default = DefaultLoadErrorHandlingPolicy()
+        assertEquals(default.getRetryDelayMsFor(info(notPlayable, 2)), policy.getRetryDelayMsFor(info(notPlayable, 2)))
+        assertEquals("no report for another conflict", 1, reports)
+        assertEquals(listOf("recording_not_playable"), refused)
+    }
+
+    /** A conflict whose body cannot be read counts as the duty to report (the server's usual 409 of a segment). */
+    @Test
+    fun aConflictWithoutAReadableBodyCountsAsTheDutyToReport() {
+        var reports = 0
+        val refused = mutableListOf<String>()
+        val policy = ProgressRequiredPolicy({ reports++ }, { refused += it })
+        for (body in listOf("", "<html>busy</html>", "{\"status\":409}")) {
+            assertEquals(ProgressRequiredPolicy.RETRY_MS, policy.getRetryDelayMsFor(info(problem(409, body), 1)))
+        }
+        assertEquals(3, reports)
+        assertEquals(emptyList<String>(), refused)
+    }
 }
