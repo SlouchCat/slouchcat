@@ -106,6 +106,15 @@ JOIN live_programmes AS p ON p.source_id = c.epg_source_id AND p.epg_channel_id 
 WHERE c.epg_mode IN ('id', 'name', 'manual') AND p.stop_ms > @from AND p.start_ms < @until
 ORDER BY c.id, p.start_ms;
 
+-- name: ListLiveChannelLastStarts :many
+-- The start of the latest programme of every mapped channel (dataUntil of the guide, read into the
+-- table in memory): one search on the primary key of the programmes per channel, 0 without one.
+SELECT c.id AS channel_id,
+       CAST(COALESCE((SELECT MAX(p.start_ms) FROM live_programmes AS p
+                      WHERE p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id), 0) AS INTEGER) AS last_start_ms
+FROM live_channels AS c
+WHERE c.epg_mode IN ('id', 'name', 'manual') AND c.epg_source_id IS NOT NULL;
+
 -- name: CountLiveEpgBySource :many
 -- The channels and programmes each programme source holds (listLiveEpg).
 SELECT g.id,

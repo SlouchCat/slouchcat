@@ -776,6 +776,13 @@ type LiveGuideWindow struct {
 	Hours int
 }
 
+// LiveGuide is the answer of getLiveGuide: the programmes per channel in the window and how far the
+// programme data of the channels the profile sees reaches (DataUntil; zero: no programme ahead).
+type LiveGuide struct {
+	Channels  []LiveGuideChannel
+	DataUntil time.Time
+}
+
 // LiveGuideChannel is the programmes of one channel in the window.
 type LiveGuideChannel struct {
 	ChannelID  int64

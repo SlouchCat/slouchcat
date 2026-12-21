@@ -324,6 +324,44 @@ func (q *Queries) ListLiveChannelEpisodes(ctx context.Context, arg ListLiveChann
 	return items, nil
 }
 
+const listLiveChannelLastStarts = `-- name: ListLiveChannelLastStarts :many
+SELECT c.id AS channel_id,
+       CAST(COALESCE((SELECT MAX(p.start_ms) FROM live_programmes AS p
+                      WHERE p.source_id = c.epg_source_id AND p.epg_channel_id = c.epg_channel_id), 0) AS INTEGER) AS last_start_ms
+FROM live_channels AS c
+WHERE c.epg_mode IN ('id', 'name', 'manual') AND c.epg_source_id IS NOT NULL
+`
+
+type ListLiveChannelLastStartsRow struct {
+	ChannelID   int64
+	LastStartMs int64
+}
+
+// The start of the latest programme of every mapped channel (dataUntil of the guide, read into the
+// table in memory): one search on the primary key of the programmes per channel, 0 without one.
+func (q *Queries) ListLiveChannelLastStarts(ctx context.Context) ([]ListLiveChannelLastStartsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listLiveChannelLastStarts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLiveChannelLastStartsRow{}
+	for rows.Next() {
+		var i ListLiveChannelLastStartsRow
+		if err := rows.Scan(&i.ChannelID, &i.LastStartMs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLiveChannelProgrammes = `-- name: ListLiveChannelProgrammes :many
 SELECT c.id AS channel_id, p.start_ms, p.stop_ms, p.title, p.subtitle, p.description
 FROM live_channels AS c

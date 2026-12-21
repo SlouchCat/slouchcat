@@ -38,10 +38,14 @@ const (
 	// upcomingSpan is «in the next 24 hours» of mapping rule 1 (13.3).
 	upcomingSpan = 24 * time.Hour
 	// guideDefaultHours and guideMaxHours bound the window of getLiveGuide (B.26), guideDescMax
-	// the description in its answer.
+	// the description in its answer. guideMaxBack and guideMaxAhead bound its start (from): 3 hours
+	// back, 7 days ahead (decision E-M24 of 21 December 2026, before 48 hours); guideMaxAhead also
+	// caps dataUntil.
 	guideDefaultHours = 4
 	guideMaxHours     = 24
 	guideDescMax      = 1000
+	guideMaxBack      = 3 * time.Hour
+	guideMaxAhead     = 7 * 24 * time.Hour
 	// guideFetchTimeout bounds one download of programme data.
 	guideFetchTimeout = 10 * time.Minute
 )
@@ -553,6 +557,35 @@ func (s *Service) refreshNowNext(ctx context.Context) {
 		}
 	}
 	s.nowNext.Store(&t)
+	last, err := liveq.New(s.db.Read).ListLiveChannelLastStarts(ctx)
+	if err != nil {
+		s.log.WarnContext(ctx, "live reach of the programme data not read", "err", err)
+		return
+	}
+	starts := make(map[int64]int64, len(last))
+	for _, r := range last {
+		if r.LastStartMs != 0 {
+			starts[r.ChannelID] = r.LastStartMs
+		}
+	}
+	s.lastStarts.Store(&starts)
+}
+
+// dataUntil is the start of the latest programme of the channels, at most now plus guideMaxAhead;
+// zero without one that starts after now. It reads the table in memory.
+func (s *Service) dataUntil(list []model.LiveChannel, now time.Time) time.Time {
+	starts := s.lastStarts.Load()
+	if starts == nil {
+		return time.Time{}
+	}
+	var latest int64
+	for _, c := range list {
+		latest = max(latest, (*starts)[c.ID])
+	}
+	if latest <= now.UnixMilli() {
+		return time.Time{}
+	}
+	return time.UnixMilli(min(latest, now.Add(guideMaxAhead).UnixMilli())).UTC()
 }
 
 // withNowNext fills Now and Next of the channels from the table in memory at now.
@@ -584,13 +617,22 @@ func brief(p model.LiveProgramme) *model.LiveProgrammeBrief {
 	return &model.LiveProgrammeBrief{Title: p.Title, Start: p.Start, End: p.End}
 }
 
-// Guide answers getLiveGuide: the programmes of the channels the profile sees in the window (from,
-// default now; hours 1 to 24, default 4; B.26), descriptions cut to 1000 characters. The channels
-// are those of ListChannels from the place of r.
+// Guide is the programmes of the channels the profile sees in the window (from, default now, 3 hours
+// back to 7 days ahead; hours 1 to 24, default 4; B.26), descriptions cut to 1000 characters. The
+// channels are those of ListChannels from the place of r.
 func (s *Service) Guide(ctx context.Context, r *http.Request, session model.Session, w model.LiveGuideWindow) ([]model.LiveGuideChannel, error) {
+	g, err := s.GuideAnswer(ctx, r, session, w)
+	return g.Channels, err
+}
+
+// GuideAnswer is Guide with how far the programme data reaches: DataUntil is the start of the
+// latest programme of those channels, at most now plus guideMaxAhead, the same in every window;
+// zero without a programme that starts after now. It comes from the table in memory (lastStarts),
+// so a request reads no more of the database than Guide.
+func (s *Service) GuideAnswer(ctx context.Context, r *http.Request, session model.Session, w model.LiveGuideWindow) (model.LiveGuide, error) {
 	shown, err := s.ListChannels(ctx, r, session)
 	if err != nil {
-		return nil, err
+		return model.LiveGuide{}, err
 	}
 	list := shown.Channels
 	hours := w.Hours
@@ -598,16 +640,20 @@ func (s *Service) Guide(ctx context.Context, r *http.Request, session model.Sess
 		hours = guideDefaultHours
 	}
 	if hours < 1 || hours > guideMaxHours {
-		return nil, (&model.ValidationError{}).Add("hours", "invalid_value")
+		return model.LiveGuide{}, (&model.ValidationError{}).Add("hours", "invalid_value")
 	}
+	now := s.now()
 	from := w.From
 	if from.IsZero() {
-		from = s.now()
+		from = now
+	}
+	if from.Before(now.Add(-guideMaxBack)) || from.After(now.Add(guideMaxAhead)) {
+		return model.LiveGuide{}, (&model.ValidationError{}).Add("from", "invalid_value")
 	}
 	rows, err := liveq.New(s.db.Read).ListLiveChannelProgrammes(ctx, liveq.ListLiveChannelProgrammesParams{From: from.UnixMilli(),
 		Until: from.Add(time.Duration(hours) * time.Hour).UnixMilli()})
 	if err != nil {
-		return nil, fmt.Errorf("live: guide: %w", err)
+		return model.LiveGuide{}, fmt.Errorf("live: guide: %w", err)
 	}
 	by := map[int64][]model.LiveProgramme{}
 	for _, r := range rows {
@@ -619,5 +665,5 @@ func (s *Service) Guide(ctx context.Context, r *http.Request, session model.Sess
 	for _, c := range list {
 		out = append(out, model.LiveGuideChannel{ChannelID: c.ID, Programmes: append([]model.LiveProgramme{}, by[c.ID]...)})
 	}
-	return out, nil
+	return model.LiveGuide{Channels: out, DataUntil: s.dataUntil(list, now)}, nil
 }

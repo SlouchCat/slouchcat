@@ -146,6 +146,9 @@ type Service struct {
 	// nowNext is the table of now and next in memory (13.4); suggest the guide suggestions of the
 	// last programme load by channel (13.3 rule 3).
 	nowNext atomic.Pointer[nowNext]
+	// lastStarts is the start of the latest programme of each mapped channel (UnixMilli), read with
+	// nowNext; the guide takes dataUntil from it (decision E-M24).
+	lastStarts atomic.Pointer[map[int64]int64]
 	// list is the channel list of the source read last (sourcelist.go); guideProg how far the
 	// download of each programme source is («Unterwegs»).
 	list      sourceListCache
