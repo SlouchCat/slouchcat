@@ -57,14 +57,13 @@ import com.slouchcat.app.tv.ui.TvMotion
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.app.tv.ui.focusKey
 import com.slouchcat.app.tv.ui.rememberFocusMemory
-import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.api.generated.models.Notification
 import com.slouchcat.core.api.generated.models.ProfileAnnouncement
 import com.slouchcat.core.browse.notifications.NotificationsUiState
 import com.slouchcat.core.browse.notifications.NotificationsViewModel
 import com.slouchcat.core.browse.notifications.RecordingLookup
-import com.slouchcat.core.browse.recordings.recordingReasonRes
-import com.slouchcat.core.browse.recordings.recordingTitle
+import com.slouchcat.core.browse.recordings.RecordingContext
+import com.slouchcat.core.browse.recordings.recordingContext
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatTokens
@@ -240,7 +239,7 @@ private fun Entry(entry: Notification, unread: Boolean, images: ServerImages, re
     var focused by remember { mutableStateOf(false) }
     val kind = recordingWord(entry.kind)
     // About a recording (web `entryContext`): the kind above, «Titel · Sender», why and what is missing below.
-    val title = if (kind != null) recordingContext(recording) else entryTitle(entry)
+    val title = if (kind != null) recordingWords(recording) else entryTitle(entry)
     val context = if (kind != null) stringResource(kind) else entryContext(entry)
     // A clock a little behind the server's never reads «in 0 minutes»: the future counts as now.
     val now = System.currentTimeMillis()
@@ -323,24 +322,22 @@ private fun entryContext(entry: Notification): String {
 /**
  * The recording of an entry as the server answers it now (web `entryContext`, the phone's
  * `recordingContext`): «Titel · Sender», why it ended so and the minutes missing; 404 «nicht mehr da»;
- * before the answer the fixed words.
+ * before the answer the fixed words. What it says comes from `core.browse` ([recordingContext]), the words from here.
  */
 @Composable
-private fun recordingContext(lookup: RecordingLookup?): String {
-    val recording = when (lookup) {
-        null -> return stringResource(R.string.notifications_recordingAlone)
-        RecordingLookup.Gone -> return stringResource(R.string.liveTv_recordings_detail_notFound)
-        is RecordingLookup.Found -> lookup.recording
-    }
-    val line = stringResource(R.string.notifications_recordingContext, recordingTitle(recording), recording.channelName)
-    val ended = recording.state in setOf(LiveRecordingState.LiveRecordingStateIncomplete, LiveRecordingState.LiveRecordingStateFailed, LiveRecordingState.LiveRecordingStateCancelled)
-    val reason = if (ended) recordingReasonRes(recording.reason)?.let { stringResource(it) } else null
-    val missing = if (recording.state == LiveRecordingState.LiveRecordingStateIncomplete) ((recording.missingSeconds + 59) / 60).toInt() else 0
-    return when {
-        missing > 0 && reason != null -> pluralCount(R.plurals.notifications_recordingReasonMissing, missing, line, reason)
-        missing > 0 -> pluralCount(R.plurals.notifications_recordingMissing, missing, line)
-        reason != null -> stringResource(R.string.notifications_recordingReason, line, reason)
-        else -> line
+private fun recordingWords(lookup: RecordingLookup?): String = when (val context = recordingContext(lookup)) {
+    RecordingContext.Alone -> stringResource(R.string.notifications_recordingAlone)
+    RecordingContext.Gone -> stringResource(R.string.liveTv_recordings_detail_notFound)
+    is RecordingContext.Known -> {
+        val line = stringResource(R.string.notifications_recordingContext, context.title, context.channel)
+        val reason = context.reason?.let { stringResource(it) }
+        val missing = context.missingMinutes
+        when {
+            missing > 0 && reason != null -> pluralCount(R.plurals.notifications_recordingReasonMissing, missing, line, reason)
+            missing > 0 -> pluralCount(R.plurals.notifications_recordingMissing, missing, line)
+            reason != null -> stringResource(R.string.notifications_recordingReason, line, reason)
+            else -> line
+        }
     }
 }
 

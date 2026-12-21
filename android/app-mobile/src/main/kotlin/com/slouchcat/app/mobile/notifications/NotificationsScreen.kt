@@ -1,6 +1,5 @@
 package com.slouchcat.app.mobile.notifications
 
-import com.slouchcat.core.browse.recordings.recordingTitle
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +34,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -53,6 +53,9 @@ import com.slouchcat.app.mobile.media.pluralCount
 import com.slouchcat.core.api.generated.models.Notification
 import com.slouchcat.core.api.generated.models.ProfileAnnouncement
 import com.slouchcat.core.browse.notifications.NotificationsUiState
+import com.slouchcat.core.browse.notifications.RecordingLookup
+import com.slouchcat.core.browse.recordings.RecordingContext
+import com.slouchcat.core.browse.recordings.recordingContext
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.ListRow
 import com.slouchcat.core.design.SlouchcatButton
@@ -69,10 +72,6 @@ import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.MoreState
 import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.media.aboutWish
-import androidx.compose.ui.platform.testTag
-import com.slouchcat.core.api.generated.models.LiveRecordingState
-import com.slouchcat.core.browse.notifications.RecordingLookup
-import com.slouchcat.core.browse.recordings.recordingReasonRes
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -246,7 +245,7 @@ private fun entryTitle(entry: Notification): String {
 /** What happened: a new episode of a series, what became of a wish, or which recording and why (web `entryContext`). */
 @Composable
 private fun entryContext(entry: Notification, recording: RecordingLookup?): String {
-    if (recordingWord(entry.kind) != null) return recordingContext(recording)
+    if (recordingWord(entry.kind) != null) return recordingWords(recording)
     if (entry.aboutWish) {
         return stringResource(
             when (entry.kind) {
@@ -265,24 +264,23 @@ private fun entryContext(entry: Notification, recording: RecordingLookup?): Stri
 /**
  * The recording of an entry as the server answers it now (W3 of the design review of 7b, web
  * `entryContext`): «Titel · Sender», why it failed and what is missing; «nicht mehr da» when it is
- * gone; «Fernsehaufnahme» before the answer or when the reading failed (concept 32, 15).
+ * gone; «Fernsehaufnahme» before the answer or when the reading failed (concept 32, 15). What it says
+ * comes from `core.browse` ([recordingContext]), the words from here.
  */
 @Composable
-private fun recordingContext(lookup: RecordingLookup?): String {
-    val recording = when (lookup) {
-        null -> return stringResource(R.string.notifications_recordingAlone)
-        RecordingLookup.Gone -> return stringResource(R.string.liveTv_recordings_detail_notFound)
-        is RecordingLookup.Found -> lookup.recording
-    }
-    val line = stringResource(R.string.notifications_recordingContext, recordingTitle(recording), recording.channelName)
-    val ended = recording.state in setOf(LiveRecordingState.LiveRecordingStateIncomplete, LiveRecordingState.LiveRecordingStateFailed, LiveRecordingState.LiveRecordingStateCancelled)
-    val reason = if (ended) recordingReasonRes(recording.reason)?.let { stringResource(it) } else null
-    val missing = if (recording.state == LiveRecordingState.LiveRecordingStateIncomplete) ((recording.missingSeconds + 59) / 60).toInt() else 0
-    return when {
-        missing > 0 && reason != null -> pluralCount(R.plurals.notifications_recordingReasonMissing, missing, line, reason)
-        missing > 0 -> pluralCount(R.plurals.notifications_recordingMissing, missing, line)
-        reason != null -> stringResource(R.string.notifications_recordingReason, line, reason)
-        else -> line
+private fun recordingWords(lookup: RecordingLookup?): String = when (val context = recordingContext(lookup)) {
+    RecordingContext.Alone -> stringResource(R.string.notifications_recordingAlone)
+    RecordingContext.Gone -> stringResource(R.string.liveTv_recordings_detail_notFound)
+    is RecordingContext.Known -> {
+        val line = stringResource(R.string.notifications_recordingContext, context.title, context.channel)
+        val reason = context.reason?.let { stringResource(it) }
+        val missing = context.missingMinutes
+        when {
+            missing > 0 && reason != null -> pluralCount(R.plurals.notifications_recordingReasonMissing, missing, line, reason)
+            missing > 0 -> pluralCount(R.plurals.notifications_recordingMissing, missing, line)
+            reason != null -> stringResource(R.string.notifications_recordingReason, line, reason)
+            else -> line
+        }
     }
 }
 
