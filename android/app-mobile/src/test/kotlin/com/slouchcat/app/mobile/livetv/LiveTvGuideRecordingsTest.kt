@@ -3,7 +3,9 @@ package com.slouchcat.app.mobile.livetv
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -33,6 +35,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import androidx.compose.ui.unit.dp
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
@@ -242,5 +245,148 @@ class LiveTvGuideRecordingsTest {
         show(readyOf(mapOf(3L to listOf(LiveProgramme(at("2026-12-11T19:00:00Z"), at("2026-12-11T20:00:00Z"), "Vorher"))), t("2026-12-11T21:30:00Z")))
         compose.onNodeWithTag(LiveTvGuideKeys.RECORD).performClick()
         assertEquals(listOf("record:3:null:true"), asked)
+    }
+
+    // Design review of 7b, W1 and W2.
+
+    private val ruleEpisode = LiveProgramme(
+        at("2026-12-11T21:00:00Z"),
+        at("2026-12-11T22:00:00Z"),
+        "Serie",
+        recording = mark(LiveRecordingMark.State.LiveRecordingMarkStatePlanned, true),
+        seriesRule = LiveRecordingRuleMark("rule-2", canEdit = true),
+    )
+
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    private fun scrolls(node: androidx.compose.ui.semantics.SemanticsNode): Boolean {
+        var at: androidx.compose.ui.semantics.SemanticsNode? = node
+        while (at != null) {
+            if (at.config.contains(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange)) return true
+            at = at.parent
+        }
+        return false
+    }
+
+    /**
+     * W1: at 200 % on a short phone the title of the chosen programme stays in sight; the sentence
+     * and the buttons of the recording scroll with it instead of squeezing it out.
+     */
+    @Test @Config(qualifiers = "w412dp-h640dp", fontScale = 2f)
+    fun theTitleStaysInSightAtALargeFont() {
+        show(ready(0, t("2026-12-11T20:00:00Z")))
+        val description = bounds(LiveTvGuideKeys.DESCRIPTION)
+        val title = compose.onNode(hasText("Krimi") and isHeading(), useUnmergedTree = true).fetchSemanticsNode()
+        val shown = title.boundsInRoot
+        assertTrue("title $shown in $description", shown.height > 0f && shown.top >= description.top && shown.bottom <= description.bottom)
+        assertTrue("the stop button scrolls", scrolls(compose.onNodeWithTag(LiveTvGuideKeys.STOP, useUnmergedTree = true).fetchSemanticsNode()))
+        assertTrue("the sentence scrolls", scrolls(compose.onNode(hasText(s(R.string.liveTv_recordings_choice_alreadyRecorded)), useUnmergedTree = true).fetchSemanticsNode()))
+    }
+
+    private fun before(first: String, second: String) {
+        val a = bounds(first)
+        val b = bounds(second)
+        assertTrue("$first before $second", a.top < b.top || (a.top == b.top && a.left < b.left))
+    }
+
+    /** W2: «Aufnahme öffnen» first, then «Aufnahme absagen», then «Serienregel öffnen»; the sentence says what calling off means. */
+    @Test @Config(qualifiers = PHONE)
+    fun theButtonsOfAPlannedEpisodeComeInTheOrderOfTheWeb() {
+        show(readyOf(mapOf(3L to listOf(LiveProgramme(at("2026-12-11T19:00:00Z"), at("2026-12-11T21:00:00Z"), "Vorher"), ruleEpisode)), t("2026-12-11T21:30:00Z")))
+        before(LiveTvGuideKeys.WATCH, LiveTvGuideKeys.OPEN_RECORDING)
+        before(LiveTvGuideKeys.OPEN_RECORDING, LiveTvGuideKeys.STOP)
+        before(LiveTvGuideKeys.STOP, LiveTvGuideKeys.OPEN_RULE)
+        assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_recordings_choice_cancelRuleHelp))).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_recordings_choice_alreadyPlanned))).fetchSemanticsNodes().isEmpty())
+    }
+
+    /** W2: a planned one of this profile without a rule says the call-off needs no further question. */
+    @Test @Config(qualifiers = PHONE)
+    fun aPlannedOneOfThisProfileSaysWhatCallingOffMeans() {
+        show(ready(3, t("2026-12-11T20:30:00Z")))
+        before(LiveTvGuideKeys.OPEN_RECORDING, LiveTvGuideKeys.STOP)
+        assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_recordings_choice_cancelHelp))).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    // Design review of 7b, B3: edge, dot and word, at most two marks, legend, «Aufnahmen» in the bar.
+
+    private fun label(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].single()
+
+    /** A planned episode of a rule: the edge over the whole height, below the title the dot and word of both marks, both in the label. */
+    @Test @Config(qualifiers = PHONE)
+    fun aCellShowsTwoMarksWithDotAndWordAndAnEdge() {
+        show(readyOf(mapOf(3L to listOf(LiveProgramme(at("2026-12-11T19:00:00Z"), at("2026-12-11T21:00:00Z"), "Vorher"), ruleEpisode)), t("2026-12-11T21:30:00Z")))
+        // Cell 0 is the gap at the start of the window, 1 «Vorher», 2 the episode (chosen, so in sight).
+        assertTrue(exists(LiveTvGuideKeys.markWord(3, 2, GuideMark.Planned)))
+        assertTrue(exists(LiveTvGuideKeys.markWord(3, 2, GuideMark.Series)))
+        assertFalse(exists(LiveTvGuideKeys.markDot(3, 2, GuideMark.Planned)))
+        assertFalse(exists(LiveTvGuideKeys.mark(3, 1)))
+        assertFalse(exists(LiveTvGuideKeys.edge(3, 1)))
+        val cell = bounds(LiveTvGuideKeys.cell(3, 2))
+        val edge = bounds(LiveTvGuideKeys.edge(3, 2))
+        val density = compose.activity.resources.displayMetrics.density
+        assertEquals(3f * density, edge.width, 0.5f)
+        assertEquals(cell.height, edge.height, 0.5f)
+        assertEquals(cell.left, edge.left, 0.5f)
+        val planned = bounds(LiveTvGuideKeys.markWord(3, 2, GuideMark.Planned))
+        val series = bounds(LiveTvGuideKeys.markWord(3, 2, GuideMark.Series))
+        assertTrue("one line, planned first", planned.right <= series.left && planned.top < series.bottom && series.top < planned.bottom)
+        val text = label(LiveTvGuideKeys.cell(3, 2))
+        assertTrue(text, text.endsWith(s(R.string.liveTv_recordings_mark_planned) + s(R.string.format_separator) + s(R.string.liveTv_recordings_mark_series)))
+    }
+
+    /** A short programme (under 20 minutes): no word, the dot and the edge stay, the word is in the label. */
+    @Test @Config(qualifiers = PHONE)
+    fun aShortProgrammeKeepsTheDotWithoutTheWord() {
+        val short = LiveProgramme(at("2026-12-11T19:45:00Z"), at("2026-12-11T20:00:00Z"), "Kurz", recording = mark(LiveRecordingMark.State.LiveRecordingMarkStateRecording, true))
+        show(readyOf(mapOf(3L to listOf(LiveProgramme(at("2026-12-11T19:00:00Z"), at("2026-12-11T19:45:00Z"), "Vorher"), short)), t("2026-12-11T19:50:00Z")))
+        assertTrue(exists(LiveTvGuideKeys.markDot(3, 2, GuideMark.Running)))
+        assertFalse(exists(LiveTvGuideKeys.markWord(3, 2, GuideMark.Running)))
+        assertTrue(exists(LiveTvGuideKeys.edge(3, 2)))
+        assertTrue(label(LiveTvGuideKeys.cell(3, 2)).endsWith(s(R.string.liveTv_recordings_mark_running)))
+    }
+
+    /** The rule for the words: wide enough and room for two lines of the title and the line of the marks. */
+    @Test
+    fun theWordsNeedWidthAndALine() {
+        assertTrue(guideMarkWords(120.dp, 78.dp, 21.dp, 16.dp))
+        assertFalse("narrow", guideMarkWords(60.dp, 78.dp, 21.dp, 16.dp))
+        assertFalse("no third line", guideMarkWords(120.dp, 60.dp, 21.dp, 16.dp))
+    }
+
+    /** The order and the number of the marks, like the web's `marksOf`. */
+    @Test
+    fun theMarksOfAProgramme() {
+        assertEquals(listOf(GuideMark.Planned, GuideMark.Series), marksOf(ruleEpisode))
+        assertEquals(listOf(GuideMark.Planned), marksOf(ruleEpisode.copy(recording = mark(LiveRecordingMark.State.LiveRecordingMarkStateWaiting, true), seriesRule = null)))
+        assertEquals(listOf(GuideMark.Running), marksOf(programmes.getValue(3L)[1]))
+        assertEquals(emptyList<GuideMark>(), marksOf(programmes.getValue(3L)[0]))
+        assertEquals(emptyList<GuideMark>(), marksOf(null))
+    }
+
+    /** The legend above the grid with its sentence, and «Aufnahmen» in the bar of the guide. */
+    @Test @Config(qualifiers = PHONE)
+    fun theLegendAndTheRecordingsButton() {
+        show(ready(0, t("2026-12-11T20:00:00Z")))
+        assertEquals(s(R.string.liveTv_recordings_guide_legend), label(LiveTvGuideKeys.LEGEND))
+        assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_recordings_guide_hint))).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("legend above the grid", bounds(LiveTvGuideKeys.LEGEND).bottom <= bounds(LiveTvGuideKeys.GRID).top)
+        compose.onNodeWithTag(LiveTvGuideKeys.ALL).assertContentDescriptionEquals(s(R.string.liveTv_recordings_title)).performClick()
+        assertEquals(listOf("all:Library"), asked)
+    }
+
+    /** Without recordings: no legend, no button «Aufnahmen» (E-M9). */
+    @Test @Config(qualifiers = PHONE)
+    fun withoutRecordingsNoLegendAndNoButton() {
+        show(ready(0, t("2026-12-11T20:00:00Z")), recorded = null)
+        assertFalse(exists(LiveTvGuideKeys.LEGEND))
+        assertFalse(exists(LiveTvGuideKeys.ALL))
+    }
+
+    /** Inside the bar of «Fernsehen» the guide leaves the bottom edge to the bar; over the picture it keeps all edges. */
+    @Test
+    fun theFramedGuideLeavesTheBottomToTheBar() {
+        assertFalse(guideInsetSides(framed = true).toString().contains("Bottom"))
+        assertTrue(guideInsetSides(framed = false).toString().contains("Bottom"))
     }
 }
