@@ -2923,7 +2923,7 @@ Schrift 130 %) angesehen. Nicht geprüft: Gerät oder Emulator.
   letzter Eintrag «Tag und Gruppe wählen» führt von weit unten zu den Tagen, Runter zurück zur selben Zelle. Auf einer
   nicht geladenen Zelle öffnet auch kurzes OK ohne Aufnahmeordner die Auswahl, nach einem Fehlschlag mit «Nochmals».
 - **Serie:** Ob eine Sendung läuft, entscheidet die App beim Senden. Beginnt sie unter dem offenen Dialog, wird die
-  laufende Folge mit aufgenommen (TV und Handy; das Web fehlt noch).
+  laufende Folge mit aufgenommen (TV und Handy; in der Schlussrunde unten geändert).
 - **Aufbau:** Ein Tastendruck im Führer baut nur noch den Führer neu, nicht die Seite oder das Bild darunter. Ein Test
   zählt das, ohne Zeitmessung.
 - **Fokus:** Verschwindet der fokussierte Tag um Mitternacht oder eine Gruppe, geht der Fokus auf den gewählten Knopf.
@@ -2939,8 +2939,31 @@ Belege: Je Punkt zuerst rot, wo es Verhalten ist (Taste OK 10 von 12, Serie 2 am
 Lint beider Apps 0 Fehler, `task android:check:fast BASE=135872afc` im ersten Lauf Ausgang 0. Bilder aus Robolectric in 34 Zuständen angesehen, auch ohne
 Aufnahmeordner, Englisch und Schrift 130 %. Nicht geprüft: Gerät oder Emulator.
 
-Offen: das Web für die Serie. Im Kopf steht bei einer laufenden Aufnahme das Wort des Kennzeichens, «Läuft»; ohne das
-Zeichen daneben kann das als «Sendung läuft» gelesen werden.
+**Teil C, Schlussrunde nach der Nachprüfung** (21. Dezember 2026; Commits `5079c2421` Bestellung, `77ee3c0c4` Fokus,
+`8422515e2` Text, `c5199b6f2` Tests):
+
+- **Beginn unter dem offenen Dialog** (TV und Handy, im gemeinsamen Kern): Ob eine Sendung begonnen hat, sagt der Server.
+  War sie beim Öffnen noch nicht dran, bestellt die App sie immer zuerst mit ihrem Beginn. Erst wenn der Server mit 409
+  `programme_changed` ablehnt und die Uhr des Geräts sagt, dass sie läuft, wird ab sofort aufgenommen. Vorher nahm ein
+  Gerät, dessen Uhr vorgeht, die Sendung davor auf. Bei einer Serie kommt zuerst die Regel, dann die Folge auf dieselbe
+  Art; hat die Regel sie schon geplant, antwortet der Server mit dieser Aufnahme, ohne eine zweite anzulegen (nur
+  gelesen: `byProgramme` in `server/internal/recording/recordings.go`). Endet die Sendung während der Bestellung, wird
+  nichts ab sofort aufgenommen und die Meldung sagt «Diese Sendung ist vorbei.»; eine Serienregel bleibt stehen. Das Web
+  zieht nach.
+- **Fokus:** Scheitert das erste Laden unter der offenen Auswahl, bietet sie «Nochmals» an, und nach dem Schliessen hat
+  die Meldung den Fokus. Verschwindet die Gruppenzeile mit dem Fokus, geht er auf die Tage.
+- **Text:** Kopfzeile und Bildschirmleser sagen bei einer laufenden Aufnahme «Aufnahme läuft». In Zelle und Legende bleibt
+  «Läuft».
+- **Wackliger Test behoben:** Die Seitentests der TV-App fragten ihre Bilder beim erfundenen Server über das echte Netz
+  an (25 Testklassen). Jetzt scheitert dort jedes Bild sofort (`testing/NoImages.kt`).
+
+Belege: zuerst rot: Bestellung 6 am TV und 6 am Handy, Fokus 5, Text 1. Danach alle Tests der TV-App 530 von 530, Handy
+`*livetv*` und `*recordings*` 327 von 327, Kern `core:browse` 185 von 185, Lint beider Apps 0 Fehler,
+`task android:check:fast BASE=53d9f3caf` Ausgang 0. `withoutALogoTheBoxesOfTheSeriesShowTheSignOfTv` zehnmal nacheinander grün.
+Nicht geprüft: Gerät oder Emulator.
+
+Grenzen: Geht die Uhr des Geräts nach, legt eine Serie bis zu dieser Abweichung nach Beginn nur die Regel an. Das Bild für
+die Mediensteuerung (`AudioFeature`) lädt in Tests weiter über den Lader der App, also über das Netz.
 
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
