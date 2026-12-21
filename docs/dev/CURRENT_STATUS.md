@@ -2811,8 +2811,27 @@ Texte der Aufnahmen; `de`, `de-DE` und `en` ohne Fehler.
   :core:browse:testDebugUnitTest --tests '*Recording*' :app-mobile:testPlayDebugUnitTest --tests '*recordings*'
   --tests '*livetv*' --tests '*RouteAvailability*' --tests '*shell*'` (browse 22, app-mobile 219 Tests; zwei
   Fehler in neuen Tests behoben, danach `*RecordingScreenTest` 14 und `*SwapTest` 4 Tests, Ausgang 0).
+- `64392e929` B5, Live-Bild: «Aufnehmen» hochkant als runder Knopf am Ende der oberen Zeile, quer als Werkzeug
+  neben «Programmführer» (`RecordAction`), mit derselben Frage wie der Knopf der Zeile (`LiveTvRecordings.onRecord`:
+  Blatt `RecordSheet` wie es ist, «Aufnahme beenden» nach der Frage bei `canEdit`, sonst «Aufnahme öffnen» der
+  Details); «● Aufnahme» (`RecordingLiveMark`) neben «LIVE» oder dem Rückstand.
+- `cb3b53282` B5, Wiedergabe: `RecordingPlayerRoute(id, fromStart)` in `PlayerFeature` mit
+  `RecordingPlayerViewModel` (`player/RecordingPlayer.kt`): eigener `LiveRecordingPlaybackServer` im
+  `viewModelScope`, `SystemClock.elapsedRealtime`, eigene `Media3Engine(recording = server.engineLoading())`, Start
+  nur über `LiveRecordingStarter.open` aus `LaunchedEffect(recordingId, Titel da)`; die Aufnahme wird gelesen
+  (`RecordingViewModel`) und während sie läuft alle 30 s neu, jedes Lesen geht an `server.recordingRead`. Nach dem Ende
+  startet «Abspielen» mit `controller.retry()`. `PlayerScreen` hat den neuen, freien Parameter `recording:
+  RecordingChrome?` (Vorgabe `null`): «Laufende Aufnahme» mit Ende, Satz und «Zum aufgezeichneten Ende», keine
+  Tempowahl während sie wächst, Ton/Untertitel/Qualität nur mit Auswahl; Fehlerbild in der Reihenfolge Ablehnung
+  (`server.refusal`, nur mit `error`), `server.ended` (auch in der Pause), dann der `PlayerError`. Abspielen in den
+  Details, der Serie, den Folgen und «Von Beginn ansehen» der laufenden Karten (`RecordingEvents.play`) öffnen ihn.
+  `PlaybackController`, `PlaybackServer`, `OfflinePlaybackServer` und `Media3Engine` sind unverändert (`git diff
+  b2e217572 -- android/core/player` leer); ohne `recording` zeichnet `PlayerScreen` wie vorher. Beleg: `./gradlew
+  :app-mobile:testPlayDebugUnitTest --tests '*player*' --tests '*livetv*' --tests '*recordings*' --tests '*offline*'
+  --tests '*audio*'` 288 Tests, zwei Fehler im neuen Bildtest (Prüfhelfer für rollende Seiten passt nicht zur Liste),
+  behoben; danach `*LiveTvRecordingsScreenTest` 20 Tests, Ausgang 0.
 
-**Noch offen in Paket 7, Schritt B:** B5 (Knopf im Live-Player, Anzeige, Wiedergabe; `RecordingEvents.play`), B6 (`link()` für `tv/recordings` auf
+**Noch offen in Paket 7, Schritt B:** B6 (`link()` für `tv/recordings` auf
 `RecordingsRoute`, Mitteilungen), die neue App-Fassung in `app-mobile/version.properties`.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
