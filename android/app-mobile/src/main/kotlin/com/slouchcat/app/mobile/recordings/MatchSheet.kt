@@ -23,6 +23,7 @@ import com.slouchcat.app.mobile.player.Choices
 import com.slouchcat.core.api.generated.models.LiveRecordingMatchHit
 import com.slouchcat.core.browse.recordings.MatchChoice
 import com.slouchcat.core.browse.recordings.RecordingMatchUiState
+import com.slouchcat.core.browse.recordings.recordingErrorRes
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.Note
 import com.slouchcat.core.design.SheetActions
@@ -87,8 +88,9 @@ fun MatchSheet(state: RecordingMatchUiState, what: String, assigned: String, epi
             modifier = Modifier.padding(horizontal = gutter(), vertical = 8.dp),
             fieldModifier = Modifier.testTag(MatchSheetKeys.QUERY),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { events.onSearch() }),
-            trailing = { SlouchcatIconButton(SlouchcatIcon.Search, stringResource(R.string.liveTv_recordings_match_search), onClick = events::onSearch) },
+            // The contract takes a search of 2 characters at least (W-3 of the review of 7b).
+            keyboardActions = KeyboardActions(onSearch = { if (state.canSearch) events.onSearch() }),
+            trailing = { SlouchcatIconButton(SlouchcatIcon.Search, stringResource(R.string.liveTv_recordings_match_search), onClick = events::onSearch, enabled = state.canSearch) },
         )
         val hitsLabel = stringResource(R.string.liveTv_recordings_match_hits)
         Box(Modifier.fillMaxWidth().semantics { contentDescription = hitsLabel }) {
@@ -98,7 +100,7 @@ fun MatchSheet(state: RecordingMatchUiState, what: String, assigned: String, epi
                         CircularProgressIndicator(Modifier.size(28.dp), color = SlouchcatTheme.colors.tx, strokeWidth = 3.dp)
                     }
                     Loadable.Empty -> SheetText(stringResource(R.string.liveTv_recordings_match_none, state.query.trim()))
-                    is Loadable.Failed -> Note(stringResource(R.string.errors_code_unknown), Modifier.padding(horizontal = gutter()), warning = true)
+                    is Loadable.Failed -> Note(stringResource(recordingErrorRes(state.searchCode)), Modifier.padding(horizontal = gutter()), warning = true)
                     is Loadable.Ready -> hits.value.forEach { hit ->
                         val chosen = (state.choice as? MatchChoice.Hit)?.hit?.tmdbId == hit.tmdbId && (state.choice as MatchChoice.Hit).hit.media == hit.media
                         Choice(hit.title, hitLine(hit), selected = chosen, modifier = Modifier.testTag(MatchSheetKeys.hit(hit.tmdbId))) { events.onChoose(MatchChoice.Hit(hit)) }

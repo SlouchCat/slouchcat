@@ -3,6 +3,7 @@ package com.slouchcat.app.mobile.recordings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextReplacement
 import com.slouchcat.app.mobile.livetv.LiveTvKeys
 import com.slouchcat.app.mobile.livetv.PHONE
@@ -236,5 +238,17 @@ class RecordingScreenTest {
         assertTrue(hasWords(s(R.string.liveTv_recordings_match_none, "Tatort")))
         compose.reveal(compose.onNodeWithTag(MatchSheetKeys.SAVE)).performClick()
         assertEquals("save", asked.last())
+    }
+
+    /** W-3 of the review of 7b: a failed search names its code; a search needs 2 characters (the contract). */
+    @Test @Config(qualifiers = PHONE)
+    fun theCorrectionNamesTheSearchErrorAndNeedsTwoCharacters() {
+        showMatch(RecordingMatchUiState(query = "Tatort", hits = Loadable.Failed(LoadError.Failed), searchCode = "tmdb_unreachable"))
+        assertTrue(hasWords(s(R.string.errors_code_tmdb_unreachable)))
+        assertFalse(hasWords(s(R.string.errors_code_unknown)))
+        showMatch(RecordingMatchUiState(query = "T"))
+        compose.onNode(hasContentDescription(s(R.string.liveTv_recordings_match_search)) and hasClickAction()).assertIsNotEnabled()
+        compose.onNodeWithTag(MatchSheetKeys.QUERY).performImeAction()
+        assertFalse("no search below 2 characters", asked.contains("search"))
     }
 }
