@@ -38,10 +38,11 @@ internal object GuideChoiceKeys {
     const val CANCEL = "guide-choice-cancel"
     const val RULE = "guide-choice-rule"
     const val RETRY = "guide-choice-retry"
+    const val DAYS = "guide-choice-days"
 }
 
-/** The cell the choice is open for; [lost]: it did not load. */
-internal data class GuideChoice(val row: LiveGuideRow, val cell: LiveGuideCell, val lost: Boolean = false)
+/** The cell the choice is open for; [lost]: it did not load; [held]: OK held opened it. */
+internal data class GuideChoice(val row: LiveGuideRow, val cell: LiveGuideCell, val lost: Boolean = false, val held: Boolean = false)
 
 /** What «Aufnehmen» records for a cell: its programme, or from now without programme data (W-C of the review of 7b). */
 internal fun guideTarget(row: LiveGuideRow, cell: LiveGuideCell, now: Instant, logo: Any?): RecordTarget {
@@ -75,23 +76,25 @@ internal fun guideRecordKey(recordings: TvRecordings, row: LiveGuideRow, cell: L
 }
 
 /**
- * The choice of a guide cell with recordings (14.4, mockup `cellActions`, E-M9): «Schauen» first
- * with the focus; for a programme without a mark that has not ended «Aufnehmen», without programme
+ * The choice of a guide cell (14.4, mockup `cellActions`, E-M9): «Schauen» first
+ * with the focus; with [recordings] for a programme without a mark that has not ended «Aufnehmen», without programme
  * data (with a length to choose) only in the cell that holds [now]; a running recording «Aufnahme beenden» after the question, a
  * planned or waiting one «Aufnahme absagen» without one, both only when the profile may change it
  * and in the colour of danger; «Serienregel öffnen» for an episode of a rule; «Aufnahme öffnen»
  * for any mark, also without `canEdit` ([onOpen], step C4); where the cell did not load «Nochmals»
- * ([onRetry]), also far from the button below the last channel. [onDismiss]: closed,
+ * ([onRetry]), also far from the button below the last channel; last «Tag und Gruppe wählen» ([onDays], T-1 of the
+ * design review), which closes it itself. [onDismiss]: closed,
  * the grid takes the focus; [onHandOff]: another menu or question follows and gives the focus back
  * itself.
  */
 @Composable
 internal fun GuideChoiceMenu(
     choice: GuideChoice,
-    recordings: TvRecordings,
+    recordings: TvRecordings?,
     now: Instant,
     logo: (LiveChannel) -> Any?,
     onWatch: (Long) -> Unit,
+    onDays: () -> Unit,
     onDismiss: () -> Unit,
     onHandOff: () -> Unit,
     onOpen: ((String) -> Unit)? = null,
@@ -104,8 +107,8 @@ internal fun GuideChoiceMenu(
     val programme = cell.programme
     // Nothing is on its way in a cell that did not load, so it is not «Wird geladen …».
     val title = if (choice.lost) row.channel.name else cellTitle(cell)
-    val mark = programme?.recording
-    val rule = programme?.seriesRule?.let { ruleMark -> (recordings.state.rules as? Loadable.Ready)?.value?.firstOrNull { it.id == ruleMark.id } }
+    val mark = programme?.recording.takeIf { recordings != null }
+    val rule = programme?.seriesRule?.let { ruleMark -> (recordings?.state?.rules as? Loadable.Ready)?.value?.firstOrNull { it.id == ruleMark.id } }
     TvSideMenu(title, onDismiss = onDismiss, initialFocus = first) {
         Column(Modifier.testTag(GuideChoiceKeys.MENU), verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
             Text(if (choice.lost) stringResource(R.string.errors_code_unknown) else row.channel.name, style = TvType.body, color = c.tx2, modifier = Modifier.padding(bottom = TvDimens.m))
@@ -146,6 +149,7 @@ internal fun GuideChoiceMenu(
                 )
             }
             when {
+                recordings == null -> Unit
                 mark?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording -> if (mark.canEdit == true) {
                     TvMenuItem(
                         stringResource(R.string.liveTv_recordings_choice_stop),
@@ -165,10 +169,10 @@ internal fun GuideChoiceMenu(
                         stringResource(R.string.liveTv_recordings_choice_cancel),
                         onClick = {
                             onDismiss()
-                            recordings.stopMark(mark, title, ask = false, rule = programme.seriesRule != null)
+                            recordings.stopMark(mark, title, ask = false, rule = programme?.seriesRule != null)
                         },
                         icon = SlouchcatIcon.Close.vector,
-                        subtitle = stringResource(if (programme.seriesRule != null) R.string.liveTv_recordings_choice_cancelRuleHelp else R.string.liveTv_recordings_choice_cancelHelp),
+                        subtitle = stringResource(if (programme?.seriesRule != null) R.string.liveTv_recordings_choice_cancelRuleHelp else R.string.liveTv_recordings_choice_cancelHelp),
                         chevron = false,
                         danger = true,
                         modifier = Modifier.testTag(GuideChoiceKeys.CANCEL),
@@ -192,7 +196,7 @@ internal fun GuideChoiceMenu(
                     modifier = Modifier.testTag(GuideChoiceKeys.RECORD),
                 )
             }
-            if (rule != null) {
+            if (recordings != null && rule != null) {
                 TvMenuItem(
                     stringResource(R.string.liveTv_recordings_choice_rule),
                     onClick = {
@@ -205,6 +209,13 @@ internal fun GuideChoiceMenu(
                     modifier = Modifier.testTag(GuideChoiceKeys.RULE),
                 )
             }
+            TvMenuItem(
+                stringResource(R.string.tv_liveTv_guideDays),
+                onClick = onDays,
+                icon = SlouchcatIcon.Clock.vector,
+                chevron = false,
+                modifier = Modifier.testTag(GuideChoiceKeys.DAYS),
+            )
         }
     }
 }

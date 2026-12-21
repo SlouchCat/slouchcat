@@ -6,6 +6,7 @@ import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -61,6 +62,7 @@ import com.slouchcat.app.tv.shell.RailSection
 import com.slouchcat.app.tv.shell.TvFeature
 import com.slouchcat.app.tv.shell.TvScope
 import com.slouchcat.app.tv.shell.isRoute
+import com.slouchcat.app.tv.ui.LocalOpenedByHeldOk
 import com.slouchcat.app.tv.ui.rememberFocusMemory
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
@@ -422,7 +424,7 @@ class LiveTvFeature(
                     vm.play(id)
                 },
                 // «Aufnahme öffnen» closes the guide first, as on the page (H-7 of the review of C4 to C6).
-                guideRecordings = guideChoices(graph, guideVm, recordings, clock, logo, navigator.opener(RecordingsRoute), guideTick, { guideTick++ }, recordings.openRecording?.let { open -> { id: String -> guideVm.close(); open(id) } }) { id ->
+                guideChoices = guideChoices(graph, guideVm, recordings, clock, logo, navigator.opener(RecordingsRoute), guideTick, { guideTick++ }, recordings.openRecording?.let { open -> { id: String -> guideVm.close(); open(id) } }) { id ->
                     guideVm.close()
                     vm.play(id)
                 },
@@ -520,10 +522,9 @@ class DataStoreLastLiveChannel(context: Context) : LastLiveChannel {
 }
 
 /**
- * The recordings of the guide (concept 32, 14.4): `null` without recordings (OK watches, E-M9);
- * else OK opens the choice of the cell, the key Record «Aufnehmen», «Aufnahmen» on top opens the
- * page [onAll]. The choice is drawn here; [tick] tells the grid to take the focus back, [bump] after
- * the choice closed.
+ * The choice of a cell of the guide and, with recordings, what they add (concept 32, 14.4, E-M9): the
+ * key Record «Aufnehmen», «Aufnahmen» on top opens the page [onAll]. The choice is drawn here; [tick]
+ * tells the guide to take the focus back, [bump] after the choice closed.
  */
 @Composable
 private fun guideChoices(
@@ -537,30 +538,52 @@ private fun guideChoices(
     bump: () -> Unit,
     onOpen: ((String) -> Unit)?,
     watch: (Long) -> Unit,
-): GuideRecordings? {
+): GuideChoices {
     var choice by remember { mutableStateOf<GuideChoice?>(null) }
-    if (!recordings.available) return null
+    // Where the focus goes with the next [tick]: into the grid, or after «Tag und Gruppe wählen» to the days.
+    var toDays by remember { mutableStateOf(false) }
     choice?.let { open ->
-        GuideChoiceMenu(
-            open,
-            recordings,
-            now = clock.now,
-            logo = logo,
-            onWatch = watch,
-            onDismiss = {
-                choice = null
-                bump()
-            },
-            onHandOff = { choice = null },
-            onOpen = onOpen,
-            onRetry = guideVm::retry,
-        )
+        // Opened by OK held: the panel swallows that OK until it is let go (W-4 of the review of 7c).
+        CompositionLocalProvider(LocalOpenedByHeldOk provides open.held) {
+            GuideChoiceMenu(
+                open,
+                recordings.takeIf { it.available },
+                now = clock.now,
+                logo = logo,
+                onWatch = watch,
+                onDays = {
+                    toDays = true
+                    choice = null
+                    bump()
+                },
+                onDismiss = {
+                    choice = null
+                    bump()
+                },
+                onHandOff = { choice = null },
+                onOpen = onOpen,
+                onRetry = guideVm::retry,
+            )
+        }
     }
-    return GuideRecordings(
-        onChoice = { row, cell -> choice = GuideChoice(row, cell, lost = guideVm.ui.value.lostHere) },
-        onRecordKey = { row, cell -> guideRecordKey(recordings, row, cell, clock.now, logo, graph.toasts) },
-        onAll = onAll,
+    return GuideChoices(
+        onOpen = { row, cell, held ->
+            toDays = false
+            choice = GuideChoice(row, cell, lost = guideVm.ui.value.lostHere, held = held)
+        },
         focusTick = tick,
+        toDays = toDays,
+        recordings = if (!recordings.available) {
+            null
+        } else {
+            GuideRecordings(
+                onRecordKey = { row, cell ->
+                    toDays = false
+                    guideRecordKey(recordings, row, cell, clock.now, logo, graph.toasts)
+                },
+                onAll = onAll,
+            )
+        },
     )
 }
 

@@ -10053,6 +10053,7 @@
   "tv": {
     "liveTv": {
       "menuHint": "Menu key or hold OK: more actions",
+      "guideDays": "Choose day and group",
       "menu": "Menu: {{name}}",
       "recentEmptyBody": "You schedule recordings in the programme guide or in the menu of a channel line.",
       "recordingsOff": "No TV recordings are set up for this profile.",

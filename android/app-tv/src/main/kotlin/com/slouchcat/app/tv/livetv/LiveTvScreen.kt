@@ -190,7 +190,7 @@ fun LiveTvScreen(
     logo: (LiveChannel) -> Any?,
     guide: LiveTvGuideUi,
     guideEvents: LiveTvGuideEvents,
-    guideRecordings: GuideRecordings? = null,
+    guideChoices: GuideChoices,
     recordings: PictureRecordings? = null,
 ) {
     val c = SlouchcatTheme.colors
@@ -205,7 +205,6 @@ fun LiveTvScreen(
     val inGuide = remember(guideEvents) {
         object : LiveTvGuideEvents by guideEvents {
             override fun onWatch(channelId: Long) {
-                okPress.acted = true
                 listOpen = false
                 guideEvents.onWatch(channelId)
             }
@@ -244,7 +243,7 @@ fun LiveTvScreen(
         if (ready && listOpen && !guideOpen && !audioOpen && recordings?.overlayOpen != true) {
             ChannelListPanel(ui, clock, logo, events, onGuide = events::onGuide, onAudio = { audioOpen = true }, onClose = { listOpen = false }, recordings = recordings)
         }
-        if (guideOpen) LiveTvGuide(guide, logo, inGuide, guideRecordings, groups = ui.groups, group = ui.group)
+        if (guideOpen) LiveTvGuide(guide, logo, inGuide, guideChoices, groups = ui.groups, group = ui.group)
         // The list stays open under the menu as under the guide: Back in the menu leads to it again.
         if (audioOpen && ready && message == null) AudioMenu(ui.audio, events, onClose = { audioOpen = false })
     }
@@ -265,7 +264,7 @@ private fun zapKey(event: KeyEvent, events: LiveTvEvents): Boolean {
 
 /**
  * The rest of an OK press whose KeyDown already acted (the picture opened the list or ended a
- * direct entry, the guide watched a channel). A tv-material `Surface` clicks on the release of OK
+ * direct entry; the guide acts on the release itself). A tv-material `Surface` clicks on the release of OK
  * and long-clicks on a repeat; the row or button that gets the focus meanwhile (the current line
  * of the list, «Zurück» of a message) would take the same press. Its repeats and its release are
  * taken here, as `swallowRelease` does on the page of sound. A new press starts afresh.

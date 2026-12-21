@@ -10053,6 +10053,7 @@
   "tv": {
     "liveTv": {
       "menuHint": "Menütaste oder OK gedrückt halten: weitere Aktionen",
+      "guideDays": "Tag und Gruppe wählen",
       "menu": "Menü: {{name}}",
       "recentEmptyBody": "Aufnahmen programmierst du im Programmführer oder im Menü einer Senderzeile.",
       "recordingsOff": "Für dieses Profil sind keine Fernsehaufnahmen eingerichtet.",

@@ -78,8 +78,6 @@ class LiveTvGuideDisplayTest {
             zone = { zurich },
         )
     }
-    private var choices by mutableIntStateOf(0)
-    private var tick by mutableIntStateOf(0)
 
     private fun p(title: String, start: String, end: String, description: String? = null, mark: Boolean = false) = LiveProgramme(
         Instant.parse(start).atOffset(ZoneOffset.UTC),
@@ -117,7 +115,7 @@ class LiveTvGuideDisplayTest {
                     override fun onClose() = vm.close()
                     override fun onRetry() = vm.retry()
                 },
-                recordings = GuideRecordings(onChoice = { _, _ -> choices++ }, onRecordKey = { _, _ -> }, onAll = {}, focusTick = tick),
+                choices = GuideChoices(onOpen = { _, _, _ -> }, recordings = GuideRecordings(onRecordKey = { _, _ -> }, onAll = {})),
             )
         }
         vm.open(channels, channelId = 1)

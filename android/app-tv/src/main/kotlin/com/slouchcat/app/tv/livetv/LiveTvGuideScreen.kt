@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -63,6 +64,7 @@ import com.slouchcat.core.browse.recordings.GuideMark
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveGuideCell
+import com.slouchcat.core.player.LiveGuideCellKind
 import com.slouchcat.core.player.LiveGuideRow
 import com.slouchcat.core.player.LiveTvZapping
 import com.slouchcat.core.strings.R
@@ -142,16 +144,26 @@ object LiveTvGuideKeys {
 }
 
 /**
- * What the guide offers with recordings (concept 32, 14.4, E-M9, E-M19); without, OK watches as
- * before. [onChoice]: OK on a cell opens the choice («Schauen» first); [onRecordKey]: the key Record
- * on a cell; [onAll]: the button «Aufnahmen» on top, Up from the first row; [focusTick]: a menu over
- * the guide closed, the grid takes the focus back.
+ * The choice of a cell («Schauen» first, «Tag und Gruppe wählen» last), with and without recordings.
+ * [onOpen] opens it: OK held ([held]) or the menu key on any cell; a short OK where it has more to say
+ * than «Schauen»: with [recordings], and on a cell that is not loaded (T-1 and T-2 of the design
+ * review of the TV's guide). [focusTick]: a menu over the guide closed, the grid takes the focus
+ * back, or with [toDays] the day bar.
+ */
+class GuideChoices(
+    val onOpen: (row: LiveGuideRow, cell: LiveGuideCell, held: Boolean) -> Unit,
+    val focusTick: Int = 0,
+    val toDays: Boolean = false,
+    val recordings: GuideRecordings? = null,
+)
+
+/**
+ * What the guide offers with recordings (concept 32, 14.4, E-M9, E-M19). [onRecordKey]: the key
+ * Record on a cell; [onAll]: the button «Aufnahmen» on top, Up from the first row.
  */
 class GuideRecordings(
-    val onChoice: (LiveGuideRow, LiveGuideCell) -> Unit,
     val onRecordKey: (LiveGuideRow, LiveGuideCell) -> Unit,
     val onAll: (() -> Unit)?,
-    val focusTick: Int,
 )
 
 /**
@@ -159,8 +171,9 @@ class GuideRecordings(
  * the chosen group, columns half hours on the device's clock, a line «jetzt», on top the
  * description of the marked programme. The grid is one control that holds the focus and draws the
  * marked cell: Up and Down change the channel at the same time (Channel +/−: a page), Left and
- * Right go to the earlier and the later programme, Info as well, digits jump to the number, OK on
- * any cell watches that channel, Back and Guide close it. The arrows never leave the guide for the
+ * Right go to the earlier and the later programme, Info as well, digits jump to the number, OK
+ * watches the channel of the cell or opens its [choices], which OK held and the menu key open on any
+ * cell; Back and Guide close it. The arrows never leave the guide for the
  * picture behind it, and Back always leads out. A gap says «Keine Angabe», behind the last
  * programme of a channel stands «Keine Programmdaten».
  */
@@ -169,7 +182,7 @@ fun LiveTvGuide(
     ui: LiveTvGuideUi,
     logo: (LiveChannel) -> Any?,
     events: LiveTvGuideEvents,
-    recordings: GuideRecordings? = null,
+    choices: GuideChoices,
     framed: Boolean = false,
     groups: List<LiveTvGroup> = emptyList(),
     group: LiveTvGroup = LiveTvGroup.All,
@@ -187,7 +200,7 @@ fun LiveTvGuide(
     ) {
         when (ui.state) {
             GuideState.Closed -> Unit
-            is GuideState.Ready -> Ready(ui, logo, events, recordings, groups, group)
+            is GuideState.Ready -> Ready(ui, logo, events, choices, groups, group)
             GuideState.NoData -> GuideMessage(R.string.liveTv_noGuide, retry = false, events)
             GuideState.NotAllowed -> GuideMessage(R.string.liveTv_notAllowed, retry = false, events)
             GuideState.Failed -> GuideMessage(R.string.errors_code_unknown, retry = true, events)
@@ -232,13 +245,14 @@ private fun GuideMessage(text: Int, retry: Boolean, events: LiveTvGuideEvents) {
  * From top to bottom, and so goes the focus with Up and Down: the description with «Aufnahmen» beside
  * it (E-M19), the groups of the channel list ([groups], E-M23; «Alle» alone is no choice), the days
  * (E-M25), the grid. Up leaves the grid from its first channel only, with a key pressed anew; Down
- * comes back to the same cell. A row above takes the focus at its choice, and after a jump the focus
+ * comes back to the same cell; from far down «Tag und Gruppe wählen» of a cell leads to the days. A row above takes the focus at its choice, and after a jump the focus
  * stays there. The line below the grid keeps its height: the legend, or where a part in view did not
  * load «Nochmals», Down from the last channel ([GuideFailure]).
  */
 @Composable
-private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: GuideRecordings?, groups: List<LiveTvGroup>, group: LiveTvGroup) {
+private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, choices: GuideChoices, groups: List<LiveTvGroup>, group: LiveTvGroup) {
     val c = SlouchcatTheme.colors
+    val recordings = choices.recordings
     val focus = remember { FocusRequester() }
     val head = remember { FocusRequester() }
     val retry = remember { FocusRequester() }
@@ -306,7 +320,7 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
                 modifier = Modifier.weight(1f),
             )
         } else {
-            Grid(ui, logo, events, recordings, focus, onUp = dayBar::enter, onDown = { if (ui.failed) runCatching { retry.requestFocus() } }, Modifier.weight(1f))
+            Grid(ui, logo, events, choices, focus, onUp = dayBar::enter, onDown = { if (ui.failed) runCatching { retry.requestFocus() } }, Modifier.weight(1f))
         }
         if (recordings != null || ui.failed) {
             Box(Modifier.fillMaxWidth().height(TvDimens.Button.SmallHeight), contentAlignment = Alignment.CenterStart) {
@@ -314,10 +328,15 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
             }
         }
     }
-    LaunchedEffect(recordings?.focusTick) {
+    LaunchedEffect(choices.focusTick) {
         withFrameNanos { }
-        // A group without channels has no grid: the way on is another group.
-        if (!empty) runCatching { focus.requestFocus() } else if (withGroups) groupBar.enter() else dayBar.enter()
+        when {
+            choices.toDays -> dayBar.enter()
+            !empty -> runCatching { focus.requestFocus() }
+            // A group without channels has no grid: the way on is another group.
+            withGroups -> groupBar.enter()
+            else -> dayBar.enter()
+        }
     }
     LaunchedEffect(typed) {
         if (typed.isEmpty()) return@LaunchedEffect
@@ -345,32 +364,47 @@ private fun Announcement(ui: LiveTvGuideUi) {
 /**
  * The grid as one control with the focus: Up and Down go by channel, from the first one Up leaves it
  * ([onUp]), from the last one Down ([onDown]), a held key ends there; Left and Right by programme, held down they pass nothing that is still on its way.
+ * OK acts when it is let go, or once at its first repeat as OK held: a menu or a page that opened on
+ * the press would get its release and choose what has the focus by then (H-1 of the code review).
  */
 @Composable
-private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: GuideRecordings?, focus: FocusRequester, onUp: () -> Unit, onDown: () -> Unit, modifier: Modifier) {
+private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, choices: GuideChoices, focus: FocusRequester, onUp: () -> Unit, onDown: () -> Unit, modifier: Modifier) {
     val locale = LocalConfiguration.current.locales[0]
     var focused by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     val row = ui.focusedRow
     val cell = ui.focused
+    val recordings = choices.recordings
     val label = row?.let { cellLabel(it, cell, ui, locale, marks = recordings != null) }.orEmpty()
+    // OK went down here and has not acted yet.
+    val ok = remember { OkDown() }
+    val open: (Boolean) -> Unit = { held -> if (row != null && cell != null) choices.onOpen(row, cell, held) }
+    val choice = cell != null && (recordings != null || cell.kind == LiveGuideCellKind.Loading)
     val choose: () -> Unit = {
-        if (row != null) {
-            if (recordings != null && cell != null) recordings.onChoice(row, cell) else events.onWatch(row.channel.id)
-        }
+        if (choice) open(false) else if (row != null) events.onWatch(row.channel.id)
     }
-    val watch = if (recordings != null) stringResource(R.string.liveTv_recordings_choice_label, cellTitle(cell)) else stringResource(R.string.liveTv_watchChannel)
+    val watch = if (choice) stringResource(R.string.liveTv_recordings_choice_label, cellTitle(cell)) else stringResource(R.string.liveTv_watchChannel)
     val earlier = stringResource(R.string.liveTv_guideEarlier)
     val later = stringResource(R.string.liveTv_guideLater)
     val close = stringResource(R.string.liveTv_guideClose)
+    val menu = stringResource(R.string.tv_liveTv_menu, row?.channel?.name.orEmpty())
     Box(
         modifier.fillMaxWidth()
             .testTag(LiveTvGuideKeys.GRID)
             .focusRequester(focus)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (!it.isFocused) ok.down = false
+            }
             .onKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val held = event.nativeKeyEvent.repeatCount > 0
+                if (event.key in OK_KEYS) {
+                    val was = ok.down
+                    ok.down = event.type == KeyEventType.KeyDown && !held
+                    if (was && event.type == KeyEventType.KeyUp) choose() else if (was && held) open(true)
+                    return@onKeyEvent true
+                }
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when {
                     event.key == Key.DirectionUp && ui.row == 0 -> if (!held) onUp()
                     event.key == Key.DirectionUp -> events.onMove(-1)
@@ -378,7 +412,7 @@ private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvG
                     event.key == Key.DirectionDown -> events.onMove(1)
                     event.key == Key.DirectionLeft -> events.onStep(-1, held)
                     event.key == Key.DirectionRight || event.key == Key.Info -> events.onStep(1, held)
-                    event.key in OK_KEYS -> choose()
+                    event.key == Key.Menu -> if (!held) open(false)
                     event.key == Key.MediaRecord && recordings != null -> if (row != null && cell != null) recordings.onRecordKey(row, cell)
                     else -> return@onKeyEvent false
                 }
@@ -390,6 +424,10 @@ private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvG
                 contentDescription = label
                 onClick(label = watch) {
                     choose()
+                    true
+                }
+                onLongClick(label = menu) {
+                    open(false)
                     true
                 }
                 customActions = listOf(
@@ -499,5 +537,10 @@ private fun Legend() {
 
 /** Channel +/− in the guide: this many rows. */
 private const val PAGE = 6
+
+/** Whether OK is down in the grid. */
+private class OkDown {
+    var down = false
+}
 
 private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
