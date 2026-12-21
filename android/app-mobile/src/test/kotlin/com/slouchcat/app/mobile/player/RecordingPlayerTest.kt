@@ -273,4 +273,27 @@ class RecordingPlayerTest {
         compose.waitForIdle()
         waitFor(hasText(context.getString(R.string.player_ended_title)))
     }
+
+    /** H8 of the design review of 7b: while it runs, «aufgezeichnet bis … · geplant bis …» and its length so far, not «−0:00». */
+    @Test @Config(qualifiers = "w412dp-h915dp")
+    fun aRunningRecordingSaysHowFarItIsRecorded() {
+        calls.answer = { id -> ApiResult.Ok(recordingPlayback(session = "s-$id", availableMs = 600_000, growing = true)) }
+        openPlayer(LiveRecordingState.LiveRecordingStateRecording)
+        engines.single().duration = 600_000
+        waitFor(hasTestTag(RecordingPlayerKeys.RECORDED_UNTIL))
+        val end = compose.onNodeWithTag(RecordingPlayerKeys.END_TIME, useUnmergedTree = true).fetchSemanticsNode()
+            .config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text }
+        assertFalse(end, end.startsWith("\u2212"))
+    }
+}
+
+/** N-5 of the review of 7b: the jump to the recorded end keeps the web's distance to the growing edge. */
+class RecordingToEndTest {
+    @Test
+    fun theJumpKeepsAwayFromTheGrowingEdge() {
+        assertEquals(590_000L, toEndMs(running = true, positionMs = 0, durationMs = 600_000, availableMs = 500_000))
+        assertEquals(595_000L, toEndMs(running = true, positionMs = 0, durationMs = 600_000, availableMs = 595_000))
+        assertEquals(null, toEndMs(running = true, positionMs = 570_000, durationMs = 600_000, availableMs = null))
+        assertEquals(null, toEndMs(running = false, positionMs = 0, durationMs = 600_000, availableMs = 600_000))
+    }
 }

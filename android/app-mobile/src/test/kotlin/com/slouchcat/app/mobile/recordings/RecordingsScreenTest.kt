@@ -36,6 +36,7 @@ import com.slouchcat.core.strings.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -218,5 +219,15 @@ class RecordingsScreenTest {
         val index = compose.onNodeWithTag(RecordingsPageKeys.LIST).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.IndexForKey]
         assertTrue("row of rec-1", index("grid-Library-rec-1") >= 0)
         assertTrue("row of rec-39", index("grid-Library-rec-39") > index("grid-Library-rec-1"))
+    }
+
+    /** H9 of the design review of 7b: a typed search has «Löschen», which empties the text; an empty field has none. */
+    @Test @Config(qualifiers = PHONE)
+    fun aTypedSearchCanBeCleared() {
+        show(full())
+        assertTrue(compose.onAllNodes(hasTestTag(RecordingsPageKeys.SEARCH_CLEAR), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        show(full().copy(text = "Tatort"))
+        compose.onNodeWithTag(RecordingsPageKeys.SEARCH_CLEAR).assertContentDescriptionEquals(s(R.string.app_search_clear)).performClick()
+        assertEquals("text:", asked.last())
     }
 }

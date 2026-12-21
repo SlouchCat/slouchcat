@@ -96,4 +96,17 @@ class RecordingHintsTest {
         val titles = compose.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(FallbackTitle), useUnmergedTree = true).fetchSemanticsNodes().map { it.config[FallbackTitle] }
         assertTrue(titles.toString(), titles.isNotEmpty() && titles.none { it == "Tatort" } && titles.all { it.contains("Fall 3") })
     }
+
+    /** N-7 of the review of 7b: the sentences of a note are joined by the format of the language. */
+    @Test
+    fun theSentencesOfANoteUseTheFormat() {
+        val recording = liveRecording(1, state = LiveRecordingState.LiveRecordingStateFailed).copy(
+            reason = com.slouchcat.core.api.generated.models.LiveRecordingReason.LiveRecordingReasonNoRight,
+            fileMissing = true,
+        )
+        var note: String? = null
+        compose.setContent { SlouchcatTheme { note = recordingNote(recording) } }
+        compose.waitForIdle()
+        assertEquals(s(R.string.format_sentences, s(R.string.liveTv_recordings_reason_no_right), s(R.string.liveTv_recordings_hint_fileMissing)), note)
+    }
 }

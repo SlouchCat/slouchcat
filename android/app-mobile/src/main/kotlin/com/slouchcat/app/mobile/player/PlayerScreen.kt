@@ -348,7 +348,9 @@ private fun BottomBar(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(timecode(shown), style = SlouchcatType.label, color = c.tx2, modifier = Modifier.widthIn(min = 52.dp))
             SeekBar(state, dragging, onDrag, events, thumbnail, Modifier.weight(1f))
-            Text(stringResource(R.string.app_player_remaining, timecode(duration - shown)), style = SlouchcatType.label, color = c.tx2, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 52.dp))
+            // A running recording grows: its length so far instead of a remaining «−0:00» at the edge (H8 of the design review of 7b).
+            val end = if (recording?.running == true) timecode(duration) else stringResource(R.string.app_player_remaining, timecode(duration - shown))
+            Text(end, style = SlouchcatType.label, color = c.tx2, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 52.dp).then(if (recording != null) Modifier.testTag(RecordingPlayerKeys.END_TIME) else Modifier))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (tracks || state.audio.isNotEmpty()) {
@@ -602,7 +604,12 @@ private fun RunningNote(recording: RecordingChrome, events: PlayerEvents, modifi
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Badge(stringResource(R.string.liveTv_recordings_player_running), tone = BadgeTone.Accent, icon = SlouchcatIcon.Record)
-        recording.endsAt?.let { Text(stringResource(R.string.liveTv_recordings_player_endsAt, it), style = SlouchcatType.caption, color = c.tx) }
+        val until = recording.recordedUntil
+        when {
+            // «aufgezeichnet bis 20:47 · geplant bis 21:30» (H8 of the design review of 7b).
+            until != null && recording.endsAt != null -> Text(stringResource(R.string.liveTv_recordings_player_recordedUntil, until, recording.endsAt), style = SlouchcatType.caption, color = c.tx, modifier = Modifier.testTag(RecordingPlayerKeys.RECORDED_UNTIL))
+            recording.endsAt != null -> Text(stringResource(R.string.liveTv_recordings_player_endsAt, recording.endsAt), style = SlouchcatType.caption, color = c.tx)
+        }
         Text(stringResource(R.string.liveTv_recordings_player_runningNote), style = SlouchcatType.caption, color = c.tx2)
         // Not within 30 s of the end recorded so far (H-3, web `TO_END_GAP_MS`); it shows with the controls only.
         recording.toEndMs?.let { end ->

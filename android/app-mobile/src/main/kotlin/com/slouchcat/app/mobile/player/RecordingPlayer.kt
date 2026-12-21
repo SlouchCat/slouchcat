@@ -54,21 +54,32 @@ data class RecordingChrome(
     val problem: PlayerProblem? = null,
     /** Where «Zum aufgezeichneten Ende» goes; `null` hides it (not running, or within [TO_END_GAP_MS] of that end). */
     val toEndMs: Long? = null,
+    /** While it runs: the clock time up to which it is recorded so far, shown beside [endsAt] (H8 of the design review of 7b). */
+    val recordedUntil: String? = null,
 )
 
 /** «Zum aufgezeichneten Ende» is not offered this close to the end recorded so far (web `TO_END_GAP_MS`). */
 internal const val TO_END_GAP_MS = 30_000L
 
-/** Where «Zum aufgezeichneten Ende» goes while [running]: the end recorded so far, unless the playback is within [TO_END_GAP_MS] of it. */
+/** The jump to the recorded end keeps this far from the edge that grows (web `GROWTH_EDGE_MS`, N-5 of the review of 7b). */
+internal const val GROWTH_EDGE_MS = 10_000L
+
+/**
+ * Where «Zum aufgezeichneten Ende» goes while [running]: like the web's limit, the end the server
+ * confirms ([availableMs]) or [GROWTH_EDGE_MS] before the end the player has grown to, whichever is
+ * later; nothing when the playback is within [TO_END_GAP_MS] of it.
+ */
 internal fun toEndMs(running: Boolean, positionMs: Long, durationMs: Long, availableMs: Long?): Long? {
     if (!running) return null
-    val recorded = maxOf(durationMs, availableMs ?: 0L)
+    val recorded = maxOf(availableMs ?: 0L, durationMs - GROWTH_EDGE_MS)
     return recorded.takeIf { positionMs < it - TO_END_GAP_MS }
 }
 
 /** Test tags of the recording's player. */
 internal object RecordingPlayerKeys {
     const val TO_END = "recording-player-to-end"
+    const val RECORDED_UNTIL = "recording-player-recorded-until"
+    const val END_TIME = "recording-player-end-time"
 }
 
 /**

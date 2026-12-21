@@ -159,7 +159,9 @@ internal fun recordingNote(recording: LiveRecording): String? {
         if (recording.programmeLost == true) add(stringResource(R.string.liveTv_recordings_hint_programmeLost))
         if (recording.notRunHere) add(stringResource(R.string.liveTv_recordings_hint_notRunHere))
     }
-    return parts.takeIf { it.isNotEmpty() }?.joinToString(" ")
+    // Sentences joined by the format of the language, not by a space (N-7 of the review of 7b).
+    val sentences = stringResource(R.string.format_sentences)
+    return parts.takeIf { it.isNotEmpty() }?.reduce { first, second -> String.format(sentences, first, second) }
 }
 
 /** The symbol beside the word of a state. */

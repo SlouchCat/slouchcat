@@ -10706,6 +10706,7 @@
         "running": "Laufende Aufnahme",
         "runningNote": "Spulen geht bis zum bisher aufgezeichneten Ende. Es wird kein zusätzlicher Platz beim Anbieter belegt.",
         "endsAt": "Aufnahme endet um {{time}}",
+        "recordedUntil": "aufgezeichnet bis {{recorded}} · geplant bis {{planned}}",
         "toEnd": "Zum aufgezeichneten Ende",
         "liveMark": "Aufnahme"
       }

@@ -10706,6 +10706,7 @@
         "running": "Recording in progress",
         "runningNote": "You can seek up to what has been recorded so far. No extra slot at the provider is used.",
         "endsAt": "Recording ends at {{time}}",
+        "recordedUntil": "recorded until {{recorded}} · scheduled until {{planned}}",
         "toEnd": "To the recorded end",
         "liveMark": "Recording"
       }

@@ -76,6 +76,7 @@ internal interface RecordingsPageEvents {
 internal object RecordingsPageKeys {
     const val LIST = "recordings-page-list"
     const val SEARCH = "recordings-page-search"
+    const val SEARCH_CLEAR = "recordings-page-search-clear"
 
     fun tab(tab: RecordingsTab) = "recordings-tab-${tab.name.lowercase()}"
 
@@ -191,7 +192,15 @@ private fun LazyListScope.library(state: RecordingsUiState, images: ServerImages
             error = if (state.tooShort) stringResource(R.string.liveTv_recordings_page_searchHint) else null,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { page.onSubmit() }),
-            trailing = { SlouchcatIconButton(SlouchcatIcon.Search, stringResource(R.string.liveTv_recordings_page_search), onClick = page::onSubmit) },
+            trailing = {
+                Row {
+                    // «Löschen» like the other search fields of the app (H9 of the design review of 7b); an empty text shows all again.
+                    if (state.text.isNotEmpty()) {
+                        SlouchcatIconButton(SlouchcatIcon.Close, stringResource(R.string.app_search_clear), onClick = { page.onText("") }, tint = SlouchcatTheme.colors.tx2, modifier = Modifier.testTag(RecordingsPageKeys.SEARCH_CLEAR))
+                    }
+                    SlouchcatIconButton(SlouchcatIcon.Search, stringResource(R.string.liveTv_recordings_page_search), onClick = page::onSubmit)
+                }
+            },
         )
     }
     val filtered = state.query != null || state.filter != RecordingFilter.All
