@@ -179,6 +179,7 @@ function RecordingView({ recordingId }: { recordingId: string }) {
   }
 
   const title = recordingTitle(recording);
+  const images = liveRecordingImages(recording);
   const channel =
     recording.channelId === undefined
       ? undefined
@@ -240,7 +241,10 @@ function RecordingView({ recordingId }: { recordingId: string }) {
     [t('liveTv.recordings.detail.size'), formatRecordingBytes(recording.sizeBytes, locale)],
     [
       t('liveTv.recordings.detail.margins'),
-      t('liveTv.recordings.detail.marginsValue', { before, after }),
+      // A recording ordered at once has no lead-in: it began when it was ordered (H-7).
+      recording.kind === 'instant'
+        ? t('liveTv.recordings.detail.marginsInstant', { after })
+        : t('liveTv.recordings.detail.marginsValue', { before, after }),
     ],
     [t('liveTv.recordings.detail.recorded'), recordedTime],
     [
@@ -312,7 +316,8 @@ function RecordingView({ recordingId }: { recordingId: string }) {
       <SpatialButton
         key="delete"
         focusKey={DELETE_KEY}
-        variant="secondary"
+        // Quiet red: it deletes for the whole account (design review H-3).
+        variant="dangerQuiet"
         icon="trash"
         isWaiting={remove.isPending}
         onPress={() => {
@@ -363,13 +368,16 @@ function RecordingView({ recordingId }: { recordingId: string }) {
     <SpatialPage defaultFocusKey={BACK_KEY}>
       <DetailPage>
         <DetailHeader
-          images={liveRecordingImages(recording)}
-          cover="poster"
+          images={images}
+          // With a poster of the match its 2:3; without one the 16:9 stand-in with logo or mark,
+          // on every width above the title (`#web/ersatzkarte`, design review W-1).
+          cover={images.poster ? 'poster' : 'still'}
           coverFallback={
             <span className={`${styles.cardImageStandIn} ${styles.headStandIn}`}>
-              <StandIn recording={recording} channel={channel} />
+              <StandIn recording={recording} channel={channel} variant="head" />
             </span>
           }
+          fallbackOnNarrow
           onBack={goBack}
           kicker={
             recording.seriesKey ? (

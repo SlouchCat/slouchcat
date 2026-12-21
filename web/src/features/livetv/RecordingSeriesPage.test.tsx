@@ -92,7 +92,7 @@ describe('the episodes of a series', () => {
     const season = screen.getByRole('region', { name: 'Staffel 1' });
     const lines = within(season).getAllByRole('listitem');
     expect(lines).toHaveLength(3);
-    expect(within(lines[0]!).getByRole('link', { name: 'E01 · Folge 1' })).toHaveAttribute(
+    expect(within(lines[0]!).getByRole('link', { name: /^E01 · Folge 1 / })).toHaveAttribute(
       'href',
       '/tv/recordings/e1',
     );
@@ -265,7 +265,7 @@ describe('the episodes of a series', () => {
     expect(within(first).getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getAllByRole('region', { name: 'Staffel 1' })).toHaveLength(1);
     expect(screen.getByRole('region', { name: 'Staffel 2' })).toBeVisible();
-    expect(within(first).getByRole('link', { name: 'E05' })).toBeVisible();
+    expect(within(first).getByRole('link', { name: /^E05 Eins · / })).toBeVisible();
   });
 
   it('names the play button of a line by what it does, and its menu button opens a menu (H-2, hint 7)', async () => {
@@ -289,6 +289,109 @@ describe('the episodes of a series', () => {
       'aria-haspopup',
       'menu',
     );
+  });
+
+  it('offers «Fortsetzen: E02» in the head for the first begun episode, else the first unseen (W-2)', async () => {
+    const seen = episode('e1', 1, {
+      progress: {
+        positionMs: 3_000_000,
+        durationMs: 3_000_000,
+        percent: 100,
+        completed: true,
+        updatedAt: at(-60),
+      },
+    });
+    const begun = episode('e2', 2, {
+      progress: {
+        positionMs: 60_000,
+        durationMs: 3_000_000,
+        percent: 2,
+        completed: false,
+        updatedAt: at(-30),
+      },
+    });
+    setup([seen, begun, episode('e3', 3)]);
+    renderApp(`/tv/recordings/series/${KEY}`);
+    expect(await screen.findByRole('link', { name: 'Fortsetzen: E02' })).toHaveAttribute(
+      'href',
+      '/tv/recordings/e2/play',
+    );
+  });
+
+  it('plays the first unseen episode from the head, and has no button with nothing to play (W-2)', async () => {
+    const seen = episode('e1', 1, {
+      progress: {
+        positionMs: 3_000_000,
+        durationMs: 3_000_000,
+        percent: 100,
+        completed: true,
+        updatedAt: at(-60),
+      },
+    });
+    setup([seen, episode('e3', 3), episode('e2', 2, { fileMissing: true })]);
+    const { unmount } = renderApp(`/tv/recordings/series/${KEY}`);
+    expect(await screen.findByRole('link', { name: 'Abspielen: E03' })).toHaveAttribute(
+      'href',
+      '/tv/recordings/e3/play',
+    );
+    unmount();
+    setup([episode('e2', 2, { fileMissing: true }), episode('e4', 4, { state: 'failed' })]);
+    renderApp(`/tv/recordings/series/${KEY}`);
+    await screen.findByRole('heading', { level: 1, name: 'Der Bergdoktor' });
+    expect(screen.queryByRole('link', { name: /^(Abspielen|Fortsetzen): / })).toBeNull();
+  });
+
+  it('shows an episode that records now in its season, and ends it from its menu (W-3)', async () => {
+    const now = episode('r4', 4, { state: 'recording', start: at(-20), end: at(40) });
+    const other = recording('x1', { state: 'recording', seriesKey: 'k-other' });
+    const api = recordingsApi({
+      channels,
+      views: {
+        library: (url) => json(page(url.searchParams.get('series') === KEY ? [one] : [])),
+        running: () => json(page([now, other])),
+      },
+      rules: () => json({ items: [rule('s1', 'Der Bergdoktor', { seriesKey: KEY })] }),
+      routes: { 'POST /live/recordings/r4/stop': () => new Response(null, { status: 204 }) },
+    });
+    renderApp(`/tv/recordings/series/${KEY}`);
+    const season = await screen.findByRole('region', { name: 'Staffel 1' });
+    const lines = within(season).getAllByRole('listitem');
+    // In its place after E01, the one of the other series not at all.
+    expect(lines).toHaveLength(2);
+    expect(within(lines[1]!).getByText('Aufnahme läuft')).toBeVisible();
+    expect(
+      within(lines[1]!).getByRole('link', { name: 'Von Beginn ansehen: E04 · Folge 4' }),
+    ).toHaveAttribute('href', '/tv/recordings/r4/play?at=0');
+    await userEvent.click(
+      within(lines[1]!).getByRole('button', { name: 'Optionen: E04 · Folge 4' }),
+    );
+    const menu = await screen.findByRole('menu', { name: 'Optionen: E04 · Folge 4' });
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Von Beginn ansehen', 'Aufnahme beenden']);
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Aufnahme beenden' }));
+    const ask = await screen.findByRole('alertdialog', { name: 'Aufnahme beenden?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Beenden' }));
+    expect(await screen.findByText('Aufnahme beendet.')).toBeVisible();
+    expect(
+      api.fetchMock.mock.calls.some(
+        ([request]) => new URL(request.url).pathname === '/api/v1/live/recordings/r4/stop',
+      ),
+    ).toBe(true);
+  });
+
+  it('makes the title and lines of an episode one link, without an empty frame, and names missing minutes (H-1, H-2)', async () => {
+    setup([episode('e1', 1, { state: 'incomplete', missingSeconds: 5 * 60 })]);
+    const { container } = renderApp(`/tv/recordings/series/${KEY}`);
+    // One link named by all it shows: title, channel, length, date, creator, state and notes.
+    const link = await screen.findByRole('link', {
+      name: /^E01 · Folge 1 Eins · .*Erstellt von Luca.*Unvollständig.*5 Minuten fehlen$/,
+    });
+    expect(within(link).getByText('5 Minuten fehlen')).toBeVisible();
+    // Without a still there is no empty frame with a TV mark.
+    expect(container.querySelector('[class*="episodeStill"]')).toBeNull();
   });
 
   it('says that a series it sees nothing of is not there', async () => {

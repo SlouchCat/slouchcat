@@ -545,12 +545,36 @@
 }
 
 .standInOverline {
+  display: -webkit-box;
   overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-xs);
   font-weight: var(--sc-font-weight-semibold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  hyphens: auto;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The cover of the page of a recording or series without a picture (16:9): logo or mark in the
+   middle (design review B5–B7, W-1). */
+.standInHead {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  block-size: 100%;
+  padding: var(--sc-space-4);
+}
+
+.standInHead .standInMark {
+  gap: var(--sc-space-2);
+  font-size: var(--sc-font-size-md);
+}
+
+.standInHeadLogo {
+  inline-size: 40%;
+  max-block-size: 50%;
+  object-fit: contain;
 }
 
 .standInTitle {
@@ -831,9 +855,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  container-type: inline-size;
 }
 
-/* One episode: still, text, the menu «…» at the row end (14.4). */
+/* One episode: still and text as one link, the buttons at the row end (14.4, design review H-1). */
 .episode {
   display: flex;
   gap: var(--sc-space-3);
@@ -842,6 +867,73 @@
   border: 1px solid var(--sc-color-border-frame);
   border-radius: var(--sc-radius-md);
   background-color: var(--sc-color-surface-1);
+}
+
+/* As the link of EpisodeRow: no underline, a quiet surface under the pointer and the focus. */
+.episodeLink {
+  display: flex;
+  flex: 1;
+  gap: var(--sc-space-3);
+  align-items: flex-start;
+  min-width: 0;
+  margin: calc(-1 * var(--sc-space-2));
+  padding: var(--sc-space-2);
+  border-radius: var(--sc-radius-sm);
+  color: inherit;
+  text-decoration: none;
+  outline-offset: var(--sc-focus-ring-offset);
+  transition: background-color var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .episodeLink:hover {
+    background-color: var(--sc-color-surface-2);
+  }
+}
+
+.episodeLink:focus-visible {
+  background-color: var(--sc-color-surface-2);
+}
+
+.episodeDetails {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-1);
+  min-width: 0;
+}
+
+.episodeDetails .rowLine {
+  overflow-wrap: anywhere;
+}
+
+/* The progress of an episode without a still, under its text. */
+.episodeBar {
+  position: relative;
+  display: block;
+  max-inline-size: 16rem;
+  block-size: var(--sc-space-1);
+  margin-block-start: var(--sc-space-2);
+}
+
+/* A narrow line (a phone): the buttons take a row of their own under the text. */
+@container (width < 30rem) {
+  .episode {
+    flex-wrap: wrap;
+  }
+
+  .episodeTools {
+    justify-content: flex-end;
+    inline-size: 100%;
+  }
+}
+
+/* On touch the buttons of a line are 44 px. */
+@media (pointer: coarse) {
+  .episodeTools > :is(a, button) {
+    min-inline-size: var(--sc-size-control-height);
+    min-block-size: var(--sc-size-control-height);
+  }
 }
 
 .episodeStill {
@@ -905,4 +997,9 @@
   gap: var(--sc-space-2);
   align-items: flex-start;
   color: var(--sc-color-text-primary);
+}
+
+.playerNoteEnd {
+  font-weight: var(--sc-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
 }

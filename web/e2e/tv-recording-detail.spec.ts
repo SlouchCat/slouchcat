@@ -73,6 +73,15 @@ async function mockRecordings(page: Page) {
     }),
     episode('e2e-ep1', 1),
     episode('e2e-ep2', 2),
+    recording('e2e-long', {
+      start: minutesFromNow(-400),
+      end: minutesFromNow(-340),
+      programme: {
+        title: 'E2E Donaudampfschifffahrtsgesellschaftskapitänsmützenabzeichensammlung',
+        start: minutesFromNow(-400),
+        end: minutesFromNow(-340),
+      },
+    }),
   ];
   const alive = () => items.filter((entry) => !deleted.includes(entry.id));
   await page.route(
@@ -195,8 +204,11 @@ test('the page of a recording and of a series by keyboard: open, delete, episode
     // A fresh load sets no focus: Tab from the top reaches the round back arrow.
     await resetFocus(page);
     await tabTo(page, page.getByRole('button', { name: 'Zurück' }));
-    const firstLink = page.getByRole('link', { name: 'E01 · Teil 1', exact: true });
+    const firstLink = page.getByRole('link', { name: /^E01 · Teil 1 / });
     const firstMenu = page.getByRole('button', { name: 'Optionen: E01 · Teil 1' });
+    // ↓ reaches «Abspielen: E01» in the head (W-2 of the design review), ↓ again the first episode.
+    await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, page.getByRole('link', { name: 'Abspielen: E01', exact: true }));
     await page.keyboard.press('ArrowDown');
     await expectFocusOn(page, firstLink);
     // → reaches the episode's «Abspielen» (B7), then its menu «…».
@@ -244,7 +256,31 @@ test('the page of a recording and of a series by keyboard: open, delete, episode
     await resetFocus(page);
     await page.keyboard.press('Backspace');
     await expect(page).toHaveURL(new RegExp(`/tv/recordings/series/${KEY}$`));
+    // Back on the series, the focus is on the episode it was left from (hint 1).
+    await expectFocusOn(page, firstLink);
+    await expectVisibleFocus(page);
   } finally {
     await removeSources(owner);
   }
+});
+
+test('a very long word in the title of a recording wraps inside a phone (A14)', async ({
+  page,
+}) => {
+  await mockRecordings(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/tv/recordings/e2e-long');
+  const title = page.getByRole('heading', { level: 1 });
+  await expect(title).toContainText('Donaudampfschifffahrts');
+  const box = await title.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    return {
+      right: rect.right,
+      scroll: element.scrollWidth - element.clientWidth,
+      page: document.documentElement.scrollWidth - window.innerWidth,
+    };
+  });
+  expect(box.right).toBeLessThanOrEqual(390);
+  expect(box.scroll).toBeLessThanOrEqual(0);
+  expect(box.page).toBeLessThanOrEqual(0);
 });

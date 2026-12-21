@@ -1945,6 +1945,7 @@
       "exitPictureInPicture": "Bild-in-Bild beenden",
       "help": "Tastenkürzel",
       "timeElapsed": "{{elapsed}} / {{total}}",
+      "timeRecording": "{{elapsed}} / {{recorded}} aufgezeichnet · {{planned}} geplant",
       "timeRemaining": "−{{remaining}} · endet um {{end}}",
       "lineChapter": "{{title}} · {{chapter}}",
       "episodeLine": "{{code}} · {{title}}",
@@ -10419,6 +10420,7 @@
         "size": "Speicher",
         "margins": "Vorlauf / Nachlauf",
         "marginsValue": "{{before}} / {{after}} Min.",
+        "marginsInstant": "Ab sofort / {{after}} Min.",
         "recorded": "Aufnahmezeit",
         "broadcast": "Sendezeit",
         "missing": "Fehlende Zeit",
@@ -10489,6 +10491,7 @@
       "player": {
         "running": "Laufende Aufnahme",
         "runningNote": "Spulen geht bis zum bisher aufgezeichneten Ende. Es wird kein zusätzlicher Platz beim Anbieter belegt.",
+        "endsAt": "Aufnahme endet um {{time}}",
         "toEnd": "Zum aufgezeichneten Ende",
         "liveMark": "Aufnahme"
       }

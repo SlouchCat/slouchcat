@@ -37,7 +37,18 @@ export const recordingCardHref = (recording: LiveRecording): string =>
  * The stand-in without a poster (E-M8): logo or neutral mark, line above, title, date, length. A
  * picture for the eyes only (`aria-hidden`); the card or page names the same in words.
  */
-export function StandIn({ recording, channel }: StandInProps) {
+export function StandIn({
+  recording,
+  channel,
+  variant = 'card',
+}: StandInProps & {
+  /**
+   * `head`: the cover of the page of a recording or series (16:9, `#web/ersatzkarte`): only the
+   * logo, else the neutral mark with the channel's name, in the middle; the head names title and
+   * date beside it (design review B5–B7, W-1).
+   */
+  variant?: 'card' | 'head';
+}) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const title = recordingTitle(recording);
@@ -48,10 +59,21 @@ export function StandIn({ recording, channel }: StandInProps) {
     (channel?.logoVersion === undefined ? undefined : recording.channelName);
   const mark = (
     <span className={styles.standInMark}>
-      <Icon name="tv" size="sm" />
+      <Icon name="tv" size={variant === 'head' ? 'md' : 'sm'} />
       <span className={styles.standInChannel}>{recording.channelName}</span>
     </span>
   );
+  if (variant === 'head') {
+    return (
+      <span className={styles.standInHead} aria-hidden="true">
+        {channel ? (
+          <ChannelLogo channel={channel} className={styles.standInHeadLogo} fallback={mark} />
+        ) : (
+          mark
+        )}
+      </span>
+    );
+  }
   return (
     <span className={styles.standIn} aria-hidden="true">
       <span className={styles.standInText}>

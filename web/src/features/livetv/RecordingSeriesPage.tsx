@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
@@ -16,20 +16,21 @@ import { useBackKeys } from '@/lib/useBackKeys';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import {
+  AppLink,
   Button,
   Chip,
-  Icon,
   Notice,
   ProgressBar,
   SpatialButton,
   SpatialButtonLink,
   SpatialGroup,
   SpatialPage,
-  SpatialTextLink,
   setSpatialFocus,
   useNearEnd,
+  useSpatialItem,
 } from '@/ui';
 import type { EpisodeAction } from './EpisodeMenu';
+import { useStopRecording, type StopRequest } from './guideChoice';
 import { OutcomeRegions } from './OutcomeRegions';
 import { recordingPlayTarget } from './recordingPlayback';
 import { GONE_KEY, RecordingNotice, RecordingSkeleton } from './RecordingMessages';
@@ -61,6 +62,9 @@ const EpisodeMenu = lazy(() =>
 const MatchRecordingDialog = lazy(() =>
   import('./MatchRecordingDialog').then((module) => ({ default: module.MatchRecordingDialog })),
 );
+const StopRecordingDialog = lazy(() =>
+  import('./StopRecordingDialog').then((module) => ({ default: module.StopRecordingDialog })),
+);
 const DeleteRecordingDialog = lazy(() =>
   import('./DeleteRecordingDialog').then((module) => ({ default: module.DeleteRecordingDialog })),
 );
@@ -78,16 +82,10 @@ const episodeMenuKey = (id: string) => `rec-episode-menu-${id}`;
  * its player the focus returns to the one it was left from (useBackFocus, hint 1).
  */
 const EPISODE_PREFIX = 'rec-ep';
+/** «Abspielen: E03» in the head. */
+const SERIES_PLAY_KEY = 'series-play';
 const episodeLinkKey = (id: string) => `${EPISODE_PREFIX}-${id}`;
 const episodePlayKey = (id: string) => `${EPISODE_PREFIX}-play-${id}`;
-
-/** An episode as the series' stand-in: without its own line above the title (E-M8). */
-const withoutEpisode = (recording: LiveRecording): LiveRecording => {
-  if (!recording.programme) return recording;
-  const programme = { ...recording.programme };
-  delete programme.subtitle;
-  return { ...recording, programme };
-};
 
 /**
  * The episodes by season, the seasons in the order they first come in the server's list (season
@@ -104,8 +102,17 @@ function bySeason(items: readonly LiveRecording[]) {
   }
   const known = [...seasons].filter(([season]) => season !== undefined);
   const unknown = seasons.get(undefined);
+  // Within a season by episode (a running one joins the ended ones), unknown numbers last.
+  const byEpisode = (episodes: LiveRecording[]) =>
+    episodes
+      .slice()
+      .sort(
+        (a, b) =>
+          (recordingEpisodeNumbers(a).episode ?? Infinity) -
+          (recordingEpisodeNumbers(b).episode ?? Infinity),
+      );
   return [...known, ...(unknown ? [[undefined, unknown] as const] : [])].map(
-    ([season, episodes]) => ({ season, items: episodes }),
+    ([season, episodes]) => ({ season, items: byEpisode(episodes) }),
   );
 }
 
@@ -136,14 +143,35 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
   const channels = useQuery(liveTvChannelsQuery);
   const rule = rules.data?.items.find((entry) => entry.seriesKey === seriesKey);
   const listData = list.data;
-  const items = useMemo(() => listData?.pages.flatMap((entry) => entry.items) ?? [], [listData]);
+  const finished = useMemo(() => listData?.pages.flatMap((entry) => entry.items) ?? [], [listData]);
   const total = listData?.pages[0]?.total;
+  // The episodes of the series that record now (design review W-3): the view `library` has only
+  // ended ones; the running ones of the account come from `running`, matched by the series key
+  // the server gives every recording of a series (K32-T-55). The server decides what the profile
+  // sees in both lists (rule 12).
+  const runningList = useInfiniteQuery(liveRecordingsQuery('running'));
+  const runningData = runningList.data;
+  const runningEpisodes = useMemo(
+    () =>
+      runningData?.pages
+        .flatMap((entry) => entry.items)
+        .filter((entry) => entry.seriesKey === seriesKey) ?? [],
+    [runningData, seriesKey],
+  );
+  const finishedIds = useMemo(() => new Set(finished.map((entry) => entry.id)), [finished]);
+  // An episode that ended between the two readings is in both: once.
+  const items = useMemo(
+    () => [...finished, ...runningEpisodes.filter((entry) => !finishedIds.has(entry.id))],
+    [finished, finishedIds, runningEpisodes],
+  );
+  const seasons = useMemo(() => bySeason(items), [items]);
   // The head speaks for the series: the newest episode with a match, else the newest.
   const head = useMemo(() => {
     const newest = items.slice().sort((a, b) => Date.parse(b.start) - Date.parse(a.start));
     return newest.find((entry) => entry.metadata?.title) ?? newest[0];
   }, [items]);
   const title = head?.metadata?.title ?? rule?.title ?? head?.programme?.title;
+  const headImages = head ? liveRecordingImages(head) : {};
   useDocumentTitle(title ?? t('liveTv.recordings.title'));
 
   // Back from an episode's page or player: the focus on the link or button it was left from.
@@ -159,7 +187,9 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
   const [correctedAt, setCorrectedAt] = useState<number | null>(null);
   if (correctedAt !== null && list.dataUpdatedAt > correctedAt && gone === null) {
     // Read anew after the correction: was it the last one, the series is gone from here.
-    if (listData?.pages[0]?.total === 0) setGone(t('liveTv.recordings.series.moved'));
+    if (listData?.pages[0]?.total === 0 && runningEpisodes.length === 0) {
+      setGone(t('liveTv.recordings.series.moved'));
+    }
     setCorrectedAt(null);
   }
   useEffect(() => {
@@ -168,6 +198,12 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
   const [menu, setMenu] = useState<{ recording: LiveRecording; anchor: Element } | null>(null);
   const [deleting, setDeleting] = useState<LiveRecording | null>(null);
   const [matching, setMatching] = useState<LiveRecording | null>(null);
+  const [stopping, setStopping] = useState<LiveRecording | null>(null);
+  // «Aufnahme beenden» of a running episode: the message, the focus stays on its «…» (the
+  // episode stays, as «Abgebrochen» or «Abgeschlossen», 7.1).
+  const stop = useStopRecording<StopRequest>(setOutcome, (target) =>
+    setSpatialFocus(episodeMenuKey(target.id)),
+  );
 
   // The next page once the end of the list comes near (the cursor of the view).
   const [end, near] = useNearEnd();
@@ -211,6 +247,7 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
       const play = recordingPlayTarget(t, recording);
       if (play) void navigate({ href: play.href });
     } else if (action === 'delete') setDeleting(recording);
+    else if (action === 'stop') setStopping(recording);
     else setMatching(recording);
   };
 
@@ -227,10 +264,10 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
         }
       />
     );
-  } else if (total === 0) {
+  } else if (items.length === 0) {
     body = <Notice title={t('liveTv.recordings.series.empty')} />;
   } else {
-    body = bySeason(items).map(({ season, items: episodes }, index) => {
+    body = seasons.map(({ season, items: episodes }, index) => {
       const id = `rec-season-${index}`;
       return (
         <section key={id} className={styles.seasonBlock} aria-labelledby={id}>
@@ -246,7 +283,10 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
                 recording={recording}
                 name={nameOf(recording)}
                 locale={locale}
-                busy={remove.isPending && remove.variables.recording.id === recording.id}
+                busy={
+                  (remove.isPending && remove.variables.recording.id === recording.id) ||
+                  (stop.isPending && stop.variables.id === recording.id)
+                }
                 open={menu?.recording.id === recording.id}
                 onMenu={() => {
                   const anchor = document.getElementById(episodeMenuKey(recording.id));
@@ -262,7 +302,9 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
 
   // An unknown key with no rule either: nothing of this series is there for the profile. The list
   // answers 404 without the TV right: «not there» as well (W-3, rule 12).
-  const missing = (total === 0 && rules.isSuccess && !rule) || isApiError(list.error, 404);
+  const missing =
+    (total === 0 && runningEpisodes.length === 0 && rules.isSuccess && !rule) ||
+    isApiError(list.error, 404);
   const totalBytes = items.reduce((sum, entry) => sum + entry.sizeBytes, 0);
   const year = head?.metadata?.year;
   const channelName = rule?.channelName ?? head?.channelName;
@@ -283,10 +325,44 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
       : t('liveTv.recordings.series.rule', { channel: rule.channelName });
   }
 
+  // «Abspielen: E03» in the head (design review W-2, as `nextUp` of the library): the first
+  // begun episode, else the first not seen to its end, else the first that plays at all.
+  const playable = seasons
+    .flatMap((entry) => entry.items)
+    .flatMap((entry) => {
+      const target = recordingPlayTarget(t, entry);
+      return target ? [{ entry, target }] : [];
+    });
+  const next =
+    playable.find(
+      ({ entry }) =>
+        entry.progress !== undefined && !entry.progress.completed && entry.progress.positionMs > 0,
+    ) ??
+    playable.find(({ entry }) => !entry.progress?.completed) ??
+    playable[0];
+  let headPlay: { label: string; href: string } | undefined;
+  if (next) {
+    const { episode } = recordingEpisodeNumbers(next.entry);
+    headPlay = {
+      label: t('liveTv.recordings.play.labelFor', {
+        label: next.target.label,
+        name:
+          episode === undefined
+            ? nameOf(next.entry)
+            : t('liveTv.recordings.series.episodeNumber', {
+                number: String(episode).padStart(2, '0'),
+              }),
+      }),
+      href: next.target.href,
+    };
+  }
+
   if (gone !== null) return <RecordingNotice title={gone} replace />;
 
   // An empty list waits for the rules: an unknown key is «not there», not an empty series (hint 13).
-  if (list.isPending || (total === 0 && rules.isPending)) return <RecordingSkeleton />;
+  if (list.isPending || (total === 0 && (rules.isPending || runningList.isPending))) {
+    return <RecordingSkeleton />;
+  }
 
   if (missing) return <RecordingNotice title={t('liveTv.recordings.series.notFound')} />;
 
@@ -294,20 +370,25 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
     <SpatialPage defaultFocusKey={BACK_KEY}>
       <DetailPage>
         <DetailHeader
-          images={head ? liveRecordingImages(head) : {}}
-          cover="poster"
-          // Without a poster the stand-in speaks for the series: channel, title, no episode line.
+          images={headImages}
+          // As on the page of a recording (design review W-1): the poster, else the 16:9 stand-in.
+          cover={headImages.poster ? 'poster' : 'still'}
           coverFallback={
             head ? (
               <span className={`${styles.cardImageStandIn} ${styles.headStandIn}`}>
                 <StandIn
-                  recording={withoutEpisode(head)}
+                  recording={head}
                   channel={channels.data?.channels.find((entry) => entry.id === head.channelId)}
+                  variant="head"
                 />
               </span>
             ) : undefined
           }
+          fallbackOnNarrow
           onBack={goBack}
+          // ↓ from «Zurück» to «Abspielen: E03», as on a page of the library (the stand-in is
+          // not focusable, so the episodes would lie nearer below).
+          belowBack={headPlay ? SERIES_PLAY_KEY : undefined}
           title={title ?? t('liveTv.recordings.detail.media.show')}
           facts={
             <div className={styles.detailFacts}>
@@ -319,9 +400,23 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
             </div>
           }
           actions={
-            // Always there, so the first message is announced; empty they take no room.
-            <div className={styles.detailRegions}>
-              <OutcomeRegions outcome={outcome} />
+            <div className={styles.detailActions}>
+              {headPlay && (
+                <SpatialGroup ordered className={itemStyles.roundActions}>
+                  <SpatialButtonLink
+                    focusKey={SERIES_PLAY_KEY}
+                    href={headPlay.href}
+                    variant="primary"
+                    icon="play"
+                  >
+                    {headPlay.label}
+                  </SpatialButtonLink>
+                </SpatialGroup>
+              )}
+              {/* Always there, so the first message is announced; empty they take no room. */}
+              <div className={styles.detailRegions}>
+                <OutcomeRegions outcome={outcome} />
+              </div>
             </div>
           }
           overview={head?.metadata?.overview}
@@ -361,6 +456,20 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
             />
           </Suspense>
         )}
+        {stopping && (
+          <Suspense fallback={null}>
+            <StopRecordingDialog
+              title={nameOf(stopping)}
+              running
+              onConfirm={() => {
+                if (!stop.isPending) {
+                  stop.mutate({ id: stopping.id, title: nameOf(stopping), running: true });
+                }
+              }}
+              onClose={() => setStopping(null)}
+            />
+          </Suspense>
+        )}
         {deleting && (
           <Suspense fallback={null}>
             <DeleteRecordingDialog
@@ -392,7 +501,7 @@ interface EpisodeLineProps {
   /** «E02 · Zwischenlandung». */
   name: string;
   locale: string;
-  /** Its deletion is on its way: «…» waits. */
+  /** Its deletion or stop is on its way: «…» waits. */
   busy: boolean;
   /** Its menu is open (the button says so, `aria-expanded`). */
   open: boolean;
@@ -400,94 +509,111 @@ interface EpisodeLineProps {
 }
 
 /**
- * One episode of the series (14.4): still or a quiet frame with the progress, «E01 · Titel» as
- * the link to the page of the recording, channel and length, date and «Erstellt von», the state
- * word with its reason and hints, and with `canEdit` the menu «…» of this episode (E-M6).
+ * One episode of the series (14.4): still with the progress, «E01 · Titel» with channel and
+ * length, date and «Erstellt von», the state word with its reason, the missing minutes and hints,
+ * all one link to the page of the recording named by all of it, so the name holds what is seen
+ * (as `EpisodeRow`, design review H-1; axe `label-content-name-mismatch`); then «Abspielen»
+ * and with `canEdit` the menu «…» of this episode (E-M6). Without a still no empty frame: the
+ * progress goes under the text. On a narrow line the buttons take a row of their own.
  */
 function EpisodeLine({ recording, name, locale, busy, open, onMenu }: EpisodeLineProps) {
   const { t } = useTranslation();
+  const { ref, onFocus } = useSpatialItem<HTMLAnchorElement>({
+    focusKey: episodeLinkKey(recording.id),
+  });
   const still = liveRecordingImageUrl(recording, 'still', 'w780');
   const [failed, setFailed] = useState(false);
   const tone = RECORDING_STATE_TONE[recording.state];
   const reason = recordingReason(t, recording);
-  const hints = recordingHints(t, recording);
+  const missingMinutes = Math.ceil(recording.missingSeconds / 60);
+  const notes = [
+    ...(reason ? [{ text: reason, danger: tone === 'danger' }] : []),
+    // The missing time as on the page of the recording (design review H-2).
+    ...(recording.state !== 'failed' && recording.state !== 'recording' && missingMinutes > 0
+      ? [{ text: t('liveTv.recordings.detail.missingNote', { count: missingMinutes }) }]
+      : []),
+    ...recordingHints(t, recording).map((text) => ({ text })),
+  ];
   const progress = recording.progress;
   const play = recordingPlayTarget(t, recording);
+  const bar =
+    progress && progress.percent > 0 ? (
+      <span className={styles.cardProgress}>
+        <ProgressBar value={progress.percent} label={t('liveTv.progress', { title: name })} />
+      </span>
+    ) : null;
+  const picture = still && !failed;
   return (
     <li className={styles.episode}>
-      <span className={styles.episodeStill}>
-        {still && !failed ? (
-          <img
-            src={still}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            draggable={false}
-            onError={() => setFailed(true)}
-          />
-        ) : (
-          <span aria-hidden="true">
-            <Icon name="tv" size="md" />
+      <AppLink
+        ref={ref}
+        href={paths.tvRecording(recording.id)}
+        className={styles.episodeLink}
+        onFocus={onFocus}
+      >
+        {picture && (
+          <span className={styles.episodeStill}>
+            <img
+              src={still}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+              onError={() => setFailed(true)}
+            />
+            {bar}
           </span>
         )}
-        {progress && progress.percent > 0 && (
-          <span className={styles.cardProgress}>
-            <ProgressBar value={progress.percent} label={t('liveTv.progress', { title: name })} />
+        <span className={styles.episodeText}>
+          {/* The spaces between the parts keep the link's name readable; a flex box lays none. */}
+          <span className={styles.episodeTitle}>{name}</span>{' '}
+          <span className={styles.episodeDetails}>
+            <span className={styles.rowLine}>
+              {[
+                recording.channelName,
+                formatRuntime(t, minutesBetween(recording.start, recording.end)),
+              ].join(t('format.separator'))}
+            </span>{' '}
+            <span className={styles.rowLine}>
+              {[
+                formatDate(recording.start, locale),
+                ...(recording.createdByProfile
+                  ? [t('liveTv.recordings.createdBy', { name: recording.createdByProfile })]
+                  : []),
+              ].join(t('format.separator'))}
+            </span>{' '}
+            <span className={styles.episodeState}>
+              <Chip tone={tone} icon={recording.state === 'recording' ? 'record' : undefined}>
+                {t(`liveTv.recordings.state.${recording.state}`)}
+              </Chip>
+              {notes.map((note) => (
+                <Fragment key={note.text}>
+                  {' '}
+                  <span
+                    className={styles.cardReason}
+                    data-tone={note.danger ? 'danger' : undefined}
+                  >
+                    {note.text}
+                  </span>
+                </Fragment>
+              ))}
+            </span>
           </span>
-        )}
-      </span>
-      <span className={styles.episodeText}>
-        <span className={styles.episodeTitle}>
-          <SpatialTextLink
-            focusKey={episodeLinkKey(recording.id)}
-            href={paths.tvRecording(recording.id)}
-          >
-            {name}
-          </SpatialTextLink>
+          {!picture && bar && <span className={styles.episodeBar}>{bar}</span>}
         </span>
-        <span className={styles.rowLine}>
-          {[
-            recording.channelName,
-            formatRuntime(t, minutesBetween(recording.start, recording.end)),
-          ].join(t('format.separator'))}
-        </span>
-        <span className={styles.rowLine}>
-          {[
-            formatDate(recording.start, locale),
-            ...(recording.createdByProfile
-              ? [t('liveTv.recordings.createdBy', { name: recording.createdByProfile })]
-              : []),
-          ].join(t('format.separator'))}
-        </span>
-        <span className={styles.episodeState}>
-          <Chip tone={tone}>{t(`liveTv.recordings.state.${recording.state}`)}</Chip>
-          {reason && (
-            <span
-              className={styles.cardReason}
-              data-tone={tone === 'danger' ? 'danger' : undefined}
-            >
-              {reason}
-            </span>
-          )}
-          {hints.map((hint) => (
-            <span key={hint} className={styles.cardReason}>
-              {hint}
-            </span>
-          ))}
-        </span>
-      </span>
+      </AppLink>
       {(play || recording.canEdit) && (
-        <span className={styles.rowTool}>
-          {/* «Abspielen» or «Fortsetzen» first (14.4, `#web/serie-menue-folge`; B7). */}
+        <span className={`${styles.rowTool} ${styles.episodeTools}`}>
+          {/* «Abspielen», «Fortsetzen» or «Von Beginn ansehen» first (14.4; B7). */}
           {play && (
             <SpatialButtonLink
               focusKey={episodePlayKey(recording.id)}
               href={play.href}
-              variant="primary"
+              variant="secondary"
               size="sm"
               icon="play"
               iconOnly
-              // The name says what it does: «Fortsetzen», «Von Beginn ansehen» or «Abspielen» (H-2).
+              // The name says what it does (H-2 of the review of B7).
               aria-label={t('liveTv.recordings.play.labelFor', { label: play.label, name })}
             />
           )}

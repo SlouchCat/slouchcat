@@ -1945,6 +1945,7 @@
       "exitPictureInPicture": "Exit picture in picture",
       "help": "Keyboard shortcuts",
       "timeElapsed": "{{elapsed}} / {{total}}",
+      "timeRecording": "{{elapsed}} / {{recorded}} recorded · {{planned}} planned",
       "timeRemaining": "−{{remaining}} · ends at {{end}}",
       "lineChapter": "{{title}} · {{chapter}}",
       "episodeLine": "{{code}} · {{title}}",
@@ -10419,6 +10420,7 @@
         "size": "Storage",
         "margins": "Before / after",
         "marginsValue": "{{before}} / {{after}} min",
+        "marginsInstant": "From now / {{after}} min",
         "recorded": "Recording time",
         "broadcast": "Broadcast time",
         "missing": "Missing time",
@@ -10489,6 +10491,7 @@
       "player": {
         "running": "Recording in progress",
         "runningNote": "You can seek up to what has been recorded so far. No extra slot at the provider is used.",
+        "endsAt": "Recording ends at {{time}}",
         "toEnd": "To the recorded end",
         "liveMark": "Recording"
       }

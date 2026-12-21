@@ -73,18 +73,43 @@ describe('the page of a recording', () => {
     expect(within(info).getByText('Andrea')).toBeVisible();
     expect(within(info).getByText('Zugeordnet')).toBeVisible();
     expect(within(info).getByText('5 / 5 Min.')).toBeVisible();
+    // «Löschen» is the quiet red of a dangerous action (H-3).
+    expect(screen.getByRole('button', { name: 'Löschen' }).className).toMatch(/dangerQuiet/);
+    // With a poster of the match the cover is the poster, gone below 900 px as in the library.
+    expect(document.querySelector('[class*="posterNarrow"]')).toBeNull();
   });
 
-  it('shows the stand-in with channel, line above and title without a match (E-M8, DVR-009)', async () => {
+  it('says «Ab sofort» for the lead-in of a recording ordered at once (H-7)', async () => {
+    setup(
+      recording('i1', {
+        kind: 'instant',
+        start: at(-30),
+        end: at(30),
+        windowStart: at(-125),
+        windowEnd: at(35),
+        programme: { title: 'Doku', start: at(-30), end: at(30) },
+      }),
+    );
+    renderApp('/tv/recordings/i1');
+    const info = await screen.findByRole('region', { name: 'Aufnahmeinformationen' });
+    expect(within(info).getByText('Ab sofort / 5 Min.')).toBeVisible();
+  });
+
+  it('shows the 16:9 stand-in with only the channel without a match, on every width (E-M8, W-1)', async () => {
     setup(bare);
     const { container } = renderApp('/tv/recordings/b1');
     expect(await screen.findByRole('heading', { level: 1, name: 'Abendjournal' })).toBeVisible();
     expect(screen.getByText('Sendung')).toBeVisible();
     // No picture from the video or anywhere else: no image at all.
     expect(container.querySelector('img')).toBeNull();
-    const cover = container.querySelector('[aria-hidden="true"] [class*="standIn"]');
-    expect(cover?.textContent).toContain('Eins');
-    expect(cover?.textContent).toContain('Abendjournal');
+    // The head's stand-in (design review W-1): logo or mark with the channel in the middle, no
+    // title and no date (the head says them beside it), in the 16:9 frame of a still, and kept
+    // above the title below 900 px.
+    const cover = container.querySelector('[class*="standInHead"]');
+    expect(cover).toHaveAttribute('aria-hidden', 'true');
+    expect(cover?.textContent).toBe('Eins');
+    expect(cover?.closest('[class*="stillFallback"]')).not.toBeNull();
+    expect(cover?.closest('[class*="posterNarrow"]')).not.toBeNull();
     expect(screen.getByText('Ausgabe vom Montag', { selector: 'p' })).toBeVisible();
     expect(screen.getByText('Nachrichten des Tages.')).toBeVisible();
     // Where the words come from (B6): the programme data, no hit at the metadata services.
