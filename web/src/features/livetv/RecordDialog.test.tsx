@@ -52,6 +52,36 @@ describe('the dialog «Sendung aufnehmen»', () => {
     ]);
   });
 
+  it('says politely that the order is on its way while the button waits (H-h)', async () => {
+    let answer: (() => void) | undefined;
+    recordingsApi({
+      channels,
+      routes: {
+        'POST /live/recordings': () =>
+          new Promise<Response>((resolve) => {
+            answer = () => resolve(created('Abendnachrichten'));
+          }),
+      },
+    });
+    renderApp('/tv');
+    const dialog = await openDialog('Eins');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+    const waiting = await within(dialog).findByRole('button', { name: 'Wird bestellt …' });
+    expect(waiting).toHaveAttribute('aria-busy', 'true');
+    expect(
+      within(dialog)
+        .getAllByRole('status')
+        .some((region) => region.textContent === 'Wird bestellt …'),
+    ).toBe(true);
+    answer?.();
+    expect(await screen.findByText('«Abendnachrichten» wird aufgenommen.')).toBeVisible();
+    // No announcement is left that names the closed dialog's button (axe `role-img-alt`, W-7).
+    const orphans = [...document.querySelectorAll('[role="img"][aria-labelledby]')].filter(
+      (node) => !document.getElementById(node.getAttribute('aria-labelledby') ?? ''),
+    );
+    expect(orphans).toEqual([]);
+  });
+
   it('asks for the length on a channel without programme data (7.5)', async () => {
     const { calls } = recordingsApi({
       channels,

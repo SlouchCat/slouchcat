@@ -5,7 +5,7 @@ import { isApiError } from '@/api/client';
 import { formErrors, problemMessage } from '@/api/errors';
 import { intlLocale } from '@/i18n';
 import { invalidateAfterChange } from '@/lib/queryRefresh';
-import { Button, Notice, Text, useSpatialHold } from '@/ui';
+import { Button, Notice, Text, useSpatialHold, VisuallyHidden } from '@/ui';
 import { AriaButton, Choices, Form, FormDialog, RadioGroup } from '@/ui/aria';
 import { ChannelLogo } from './NowNext';
 import { clockTime, nowNextAt, type LiveProgramme } from './programme';
@@ -342,6 +342,11 @@ export function RecordDialog({
           <AriaButton variant="ghost" onPress={close}>
             {t('common.cancel')}
           </AriaButton>
+          {/* The waiting state said politely, as the focused button's new label is not (H-h of the
+              review of the correction round); empty it says nothing. */}
+          <VisuallyHidden role="status">
+            {order.isPending ? t('liveTv.recordings.dialog.submitting') : null}
+          </VisuallyHidden>
           {/* Its own waiting state, not react-aria's `isPending`: that one announces the button by
               `aria-labelledby` and leaves a nameless `role="img"` behind when the dialog closes
               with the button (axe `role-img-alt`, W-7). The label says it is on its way. */}
@@ -350,6 +355,7 @@ export function RecordDialog({
             variant="primary"
             icon={plan ? 'clock' : 'record'}
             isWaiting={order.isPending}
+            aria-busy={order.isPending || undefined}
           >
             {order.isPending
               ? t('liveTv.recordings.dialog.submitting')

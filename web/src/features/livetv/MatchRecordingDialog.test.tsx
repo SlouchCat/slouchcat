@@ -42,6 +42,31 @@ async function openCorrection() {
 }
 
 describe('the dialog «Metadaten korrigieren»', () => {
+  it('says politely that the choice is being saved while the button waits (H-h)', async () => {
+    let answer: (() => void) | undefined;
+    setup(bare, {
+      'PUT /live/recordings/b1/match': () =>
+        new Promise<Response>((resolve) => {
+          answer = () => resolve(new Response(null, { status: 204 }));
+        }),
+    });
+    renderApp('/tv/recordings/b1');
+    const dialog = await openCorrection();
+    await userEvent.click(
+      await within(dialog).findByRole('radio', { name: /^Seewiler Krimi\s*2024 · Film$/ }),
+    );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    const waiting = await within(dialog).findByRole('button', { name: 'Wird gespeichert …' });
+    expect(waiting).toHaveAttribute('aria-busy', 'true');
+    expect(
+      within(dialog)
+        .getAllByRole('status')
+        .some((region) => region.textContent === 'Wird gespeichert …'),
+    ).toBe(true);
+    answer?.();
+    expect(await screen.findByText('Zuordnung gespeichert.')).toBeVisible();
+  });
+
   it('searches with the title, shows hits without images and saves the choice (DVR-008)', async () => {
     const { calls } = setup(bare, {
       'PUT /live/recordings/b1/match': () => new Response(null, { status: 204 }),
