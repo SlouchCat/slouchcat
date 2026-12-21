@@ -155,8 +155,8 @@ func (s *Service) UpdateSetupProgress(ctx context.Context, upd model.SetupProgre
 // FinishSetup closes the wizard (finishSetup): it needs a library (model.ErrLibraryRequired),
 // marks the summary done and the wizard finished, and restarts the server through RestartServer
 // when the stored transcode choice differs from what runs (F-10, O-18). A restart that a backup,
-// restore, update or another restart keeps off answers SetupRestartBusy; the choice then applies
-// after the next restart. Finishing a finished wizard changes nothing.
+// restore, update, order for the multicast companion or another restart keeps off answers
+// SetupRestartBusy; the choice then applies after the next restart. Finishing a finished wizard changes nothing.
 func (s *Service) FinishSetup(ctx context.Context, accountID int64) (model.SetupFinished, error) {
 	s.setupMu.Lock()
 	defer s.setupMu.Unlock()
@@ -188,7 +188,7 @@ func (s *Service) FinishSetup(ctx context.Context, accountID int64) (model.Setup
 		case err == nil:
 			done = model.SetupFinished{Restart: model.SetupRestartScheduled, RestartAt: accepted.RestartAt}
 		case errors.Is(err, model.ErrRestartPending), errors.Is(err, model.ErrBackupBusy), errors.Is(err, model.ErrUpdateRunning),
-			errors.Is(err, ErrNotConfigured):
+			errors.Is(err, model.ErrCompanionSwitching), errors.Is(err, ErrNotConfigured):
 			s.log.InfoContext(ctx, "setup wizard: restart for the transcode choice left to the administration", "err", err)
 			done = model.SetupFinished{Restart: model.SetupRestartBusy}
 		default:

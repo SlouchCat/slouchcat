@@ -33,6 +33,9 @@ type fakeUpdater struct {
 	// installGate, when set, holds POST /install until it is closed; statusDelay slows GET /status.
 	installGate chan struct{}
 	statusDelay time.Duration
+	// multicast, when set, answers the paths of the multicast companion; nil is an updater from
+	// before concept 33, which answers 404.
+	multicast http.HandlerFunc
 }
 
 func newFakeUpdater(t *testing.T) *fakeUpdater {
@@ -41,8 +44,12 @@ func newFakeUpdater(t *testing.T) *fakeUpdater {
 		installBody: `{"phase":"backing_up","from":"1.15.0","to":"1.16.0","startedAt":"2026-11-07T10:00:00Z"}`}
 	u.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u.mu.Lock()
-		gate, delay := u.installGate, u.statusDelay
+		gate, delay, multicast := u.installGate, u.statusDelay, u.multicast
 		u.mu.Unlock()
+		if multicast != nil && strings.HasPrefix(r.URL.Path, updater.PathMulticast) && r.Header.Get("Authorization") == "Bearer "+fakeUpdaterToken {
+			multicast(w, r)
+			return
+		}
 		if r.URL.Path == updater.PathInstall && gate != nil {
 			<-gate
 		}

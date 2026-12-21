@@ -696,6 +696,43 @@ type LiveMulticast struct {
 	Interfaces []LiveMulticastInterface
 }
 
+// Whether the multicast companion is part of the compose project of the running server
+// (LiveMulticastControl.Configured, concept 33 section 6.2).
+const (
+	LiveMulticastYes     = "yes"
+	LiveMulticastNo      = "no"
+	LiveMulticastUnknown = "unknown" // without an updater that answers the question
+)
+
+// What the updater companion can do for the multicast companion (LiveMulticastControl.Switch,
+// concept 33 section 6.2).
+const (
+	LiveSwitchReady    = "ready"
+	LiveSwitchRefuses  = "refuses"  // with the reason in Code and Message
+	LiveSwitchOutdated = "outdated" // it does not know the orders
+	LiveSwitchMissing  = "missing"
+)
+
+// LiveMulticastControl is the part of getLiveMulticast that comes from the updater companion
+// (contract LiveMulticast.configured, switch and order).
+type LiveMulticastControl struct {
+	Configured    string
+	Switch        string
+	Code, Message string              // of LiveSwitchRefuses
+	Order         *LiveMulticastOrder // nil = none yet
+}
+
+// LiveMulticastOrder is an order that switches the multicast companion on or off
+// (updater.CompanionOrder; contract LiveMulticastOrder).
+type LiveMulticastOrder struct {
+	Direction  string // on, off
+	Phase      string // checking, preparing, starting, restarting, waiting, removing, done, rolled_back, failed
+	StartedAt  *time.Time
+	FinishedAt *time.Time
+	Code       string
+	Message    string
+}
+
 // LiveMulticastInterface is an interface the companion allows.
 type LiveMulticastInterface struct {
 	Name      string

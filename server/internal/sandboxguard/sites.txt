@@ -13,7 +13,7 @@ http  internal/notify/telegram  (*Client).call  blocked  TestSandboxSendersRefus
 http  internal/metadata  (*tvdbProvider).bearer  reads  TVDB login: POST /login with the key returns a bearer token and changes nothing (paper 8.1, allowed)
 http  internal/metadata  (*aniListProvider).Media  reads  AniList GraphQL query of one title; the query document holds no mutation (paper 8.1, allowed)
 http  internal/radio  (*Service).wikidataPost  reads  Wikidata SPARQL query sent as a POST form because of its length; the query service only reads (paper 8.1, allowed)
-http  internal/admin  (*Service).callUpdater  inside  the request to the updater companion on the internal Docker network (status, install); stays inside the installation (paper 8.2: update and updater remain)
+http  internal/admin  (*Service).callUpdater  inside  the request to the updater companion on the internal Docker network (status, install, the state of the multicast companion and the two orders that switch it on and off); stays inside the installation, so the orders work in sandbox mode as well (paper 8.2: update and updater remain; concept 33 section 9)
 
 # --- smtp ------------------------------------------------------------------------------------------
 
