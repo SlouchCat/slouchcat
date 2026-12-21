@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.slouchcat.app.mobile.common.fileSize
 import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingKind
 import com.slouchcat.core.api.generated.models.LiveRecordingRule
@@ -37,6 +38,12 @@ sealed interface RecordingSheet {
 
     /** «Serienregel löschen?». */
     data class DeleteRule(val rule: LiveRecordingRule) : RecordingSheet
+
+    /** What a finished recording offers: «Aufnahme öffnen» (with its page) and «Löschen» (with `canEdit`). */
+    data class Actions(val recording: LiveRecording) : RecordingSheet
+
+    /** «Aufnahme löschen?». */
+    data class Delete(val recording: LiveRecording) : RecordingSheet
 }
 
 /** Test tags of the sheets. */
@@ -44,13 +51,39 @@ object RecordingSheetKeys {
     const val CONFIRM = "recording-sheet-confirm"
     const val OPEN = "recording-sheet-open"
     const val REMOVE = "recording-sheet-remove"
+    const val DELETE = "recording-sheet-delete"
 }
 
-/** Shows [sheet]; a confirmed action goes to [events], every way out to [onClose]. */
+/** Whether a finished recording offers anything in [RecordingSheet.Actions]: its page or, with `canEdit`, «Löschen». */
+fun hasActions(recording: LiveRecording, events: RecordingEvents): Boolean = events.open != null || (recording.canEdit && !recording.notRunHere)
+
+/** Shows [sheet]; a confirmed action goes to [events], every way out to [onClose]; [onSheet] opens the next one. */
 @Composable
-fun RecordingSheetHost(sheet: RecordingSheet?, events: RecordingEvents, onClose: () -> Unit) {
+fun RecordingSheetHost(sheet: RecordingSheet?, events: RecordingEvents, onClose: () -> Unit, onSheet: (RecordingSheet) -> Unit = {}) {
     when (sheet) {
         null -> Unit
+        is RecordingSheet.Actions -> {
+            val recording = sheet.recording
+            ActionSheet(recordingTitle(recording), onDismiss = onClose) {
+                events.open?.let { open ->
+                    ActionRow(stringResource(R.string.liveTv_recordings_choice_open), SlouchcatIcon.Info, onClick = { onClose(); open(recording) }, detail = stringResource(R.string.liveTv_recordings_choice_openHelp), tag = RecordingSheetKeys.OPEN)
+                }
+                if (recording.canEdit && !recording.notRunHere) {
+                    ActionRow(stringResource(R.string.liveTv_recordings_delete_button), SlouchcatIcon.Trash, onClick = { onSheet(RecordingSheet.Delete(recording)) }, danger = true, tag = RecordingSheetKeys.DELETE)
+                }
+            }
+        }
+        is RecordingSheet.Delete -> {
+            val recording = sheet.recording
+            val body = stringResource(R.string.liveTv_recordings_delete_body, recordingTitle(recording), fileSize(recording.sizeBytes))
+            Question(
+                stringResource(R.string.liveTv_recordings_delete_title),
+                if (recording.kind == LiveRecordingKind.LiveRecordingKindSeries) body + " " + stringResource(R.string.liveTv_recordings_delete_episodeNote) else body,
+                stringResource(R.string.liveTv_recordings_delete_confirm),
+                onConfirm = { events.onDelete(recording) },
+                onClose = onClose,
+            )
+        }
         is RecordingSheet.Stop -> {
             val title = recordingTitle(sheet.recording)
             if (sheet.recording.state == LiveRecordingState.LiveRecordingStateRecording) {

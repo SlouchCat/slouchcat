@@ -102,6 +102,22 @@ class Navigator(
     }
 
     /**
+     * [route] in the place of the pages of one area (the targets of the bar of «Fernsehen», concept
+     * 32 14.8): every page of [area] above the first one goes, so the targets do not stack and Back
+     * from each leaves the area. A tap while a page comes in is dropped, as in [navigate].
+     */
+    fun swap(route: Any, area: Set<KClass<*>>) {
+        val top = nav.currentBackStackEntry
+        if (top != null && !top.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (shows(top, route)) return
+        @Suppress("UNCHECKED_CAST")
+        val first = nav.currentBackStack.value.firstOrNull { entry -> area.any { entry.destination.hasRoute(it as KClass<Any>) } }
+        nav.navigate(route) {
+            if (first != null) popUpTo(first.destination.id) { inclusive = true }
+        }
+    }
+
+    /**
      * A target of the bar or the side column; each keeps its own pages (saved and restored). Tapping
      * the target shown: on its first page nothing, on a page below it back to its first page.
      */

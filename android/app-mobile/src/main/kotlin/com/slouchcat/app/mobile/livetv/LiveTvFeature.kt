@@ -36,7 +36,24 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.slouchcat.app.mobile.AppGraph
+import com.slouchcat.app.mobile.browse.LiveTvGuideRoute
 import com.slouchcat.app.mobile.browse.LiveTvRoute
+import com.slouchcat.app.mobile.browse.RecordingsRoute
+import com.slouchcat.app.mobile.recordings.RecordingEvents
+import com.slouchcat.app.mobile.recordings.RecordingSheet
+import com.slouchcat.app.mobile.recordings.RecordingSheetHost
+import com.slouchcat.app.mobile.recordings.RecordingsPageEvents
+import com.slouchcat.app.mobile.recordings.RecordingsScreen
+import com.slouchcat.core.api.generated.models.LiveRecording
+import com.slouchcat.core.api.generated.models.LiveRecordingRule
+import com.slouchcat.core.browse.recordings.RecordingsTab
+import com.slouchcat.core.browse.recordings.RecordingsViewModel
+import com.slouchcat.core.media.data.RecordingFilter
+import androidx.navigation.toRoute
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlin.reflect.KClass
 import com.slouchcat.app.mobile.shell.AppLink
 import com.slouchcat.app.mobile.shell.AppScope
 import com.slouchcat.app.mobile.shell.Feature
@@ -103,7 +120,7 @@ class LiveTvFeature(
     private val pauses: (AppGraph) -> LivePauseCalls = { graph -> ApiLivePauseCalls(graph.api, graph.http) { graph.session.server } },
     private val recordings: (AppGraph) -> RecordingsRepository = { graph -> graph.media.recordings },
 ) : Feature {
-    override val fullScreen = setOf(LiveTvRoute::class)
+    override val fullScreen = AREA
 
     override val media = listOf(
         MediaEntries {
@@ -115,7 +132,7 @@ class LiveTvFeature(
                     label = Label.Res(R.string.nav_liveTv),
                     icon = SlouchcatIcon.Tv,
                     route = LiveTvRoute,
-                    isCurrent = { it.destination.hasRoute(LiveTvRoute::class) },
+                    isCurrent = { entry -> AREA.any { entry.destination.hasRoute(it) } },
                     shown = allowed,
                 ),
             )
@@ -131,11 +148,22 @@ class LiveTvFeature(
         else -> null
     }
 
-    @OptIn(UnstableApi::class)
     override fun NavGraphBuilder.register(app: AppScope) {
+        composable<LiveTvRoute> { TvPage(app, openGuide = false) }
+        composable<LiveTvGuideRoute> { TvPage(app, openGuide = true) }
+        composable<RecordingsRoute> { entry -> RecordingsPage(app, entry.toRoute<RecordingsRoute>().tab) }
+    }
+
+    /**
+     * «Fernsehen»: the picture, the list, the guide ([openGuide]: opened once the list is there, the
+     * target «Programm» from the page «Aufnahmen») and the recordings of the account.
+     */
+    @OptIn(UnstableApi::class)
+    @Composable
+    private fun TvPage(app: AppScope, openGuide: Boolean) {
         val graph = app.graph
         val navigator = app.navigator
-        composable<LiveTvRoute> {
+        run {
             val context = LocalContext.current.applicationContext
             val type = if (LocalConfiguration.current.smallestScreenWidthDp >= TABLET_DP) DeviceType.Tablet else DeviceType.Phone
             val vm = viewModel {
@@ -180,7 +208,23 @@ class LiveTvFeature(
             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground() }
             // A pause keeps the screen on: the screen going off would end the request and with it the pause.
             LiveTvWindow(playing = ui.live.playing || ui.live.paused, picture = ui.watching)
-            val recorded = liveTvRecordings(graph.session, remember(graph) { recordings(graph) }, graph.notices, logo, openRecordings = null, onChanged = vm::reloadMarks)
+            val recorded = liveTvRecordings(
+                graph.session,
+                remember(graph) { recordings(graph) },
+                graph.notices,
+                logo,
+                openRecordings = { tab -> navigator.swap(RecordingsRoute(recordingsTabKey(tab)), AREA) },
+                onChanged = vm::reloadMarks,
+            )
+            // The target «Programm» of the page «Aufnahmen»: the guide opens once, when the list is there.
+            var guideAsked by rememberSaveable { mutableStateOf(false) }
+            val listReady = ui.list is ChannelList.Ready
+            LaunchedEffect(listReady) {
+                if (openGuide && listReady && !guideAsked) {
+                    guideAsked = true
+                    guideVm.open(vm.ui.value.shown, vm.ui.value.channel?.id)
+                }
+            }
             LiveTvScreen(
                 ui = ui,
                 events = object : LiveTvEvents {
@@ -216,6 +260,55 @@ class LiveTvFeature(
         }
     }
 
+    /** The page «Aufnahmen» (concept 32, 14.4 and 14.8) at [tab]; its view model per session epoch, read again when the page comes back. */
+    @Composable
+    private fun RecordingsPage(app: AppScope, tab: String?) {
+        val graph = app.graph
+        val navigator = app.navigator
+        val repository = remember(graph) { recordings(graph) }
+        val epoch by graph.session.epoch.collectAsStateWithLifecycle()
+        val vm = viewModel(key = "$RECORDINGS_PAGE-$epoch") { RecordingsViewModel(graph.session, repository, recordingsTab(tab)) }
+        val state by vm.state.collectAsStateWithLifecycle()
+        var sheet by remember { mutableStateOf<RecordingSheet?>(null) }
+        var called by remember { mutableStateOf<LiveRecording?>(null) }
+        var started by remember { mutableStateOf(false) }
+        LifecycleEventEffect(Lifecycle.Event.ON_START) {
+            if (started) vm.onResume()
+            started = true
+        }
+        LaunchedEffect(vm) { vm.messages.collect { message -> showRecordingsMessage(graph.notices, message, called) } }
+        val events = remember(vm) {
+            object : RecordingEvents {
+                override fun onStop(recording: LiveRecording) {
+                    called = recording
+                    vm.onStop(recording)
+                }
+
+                override fun onDeleteRule(rule: LiveRecordingRule) = vm.onDeleteRule(rule)
+
+                override fun onDelete(recording: LiveRecording) = vm.onDelete(recording)
+            }
+        }
+        val page = remember(vm, navigator) {
+            object : RecordingsPageEvents {
+                override fun onBack() = navigator.back()
+                override fun onRetry() = vm.retry()
+                override fun onTab(tab: RecordingsTab) = vm.onTab(tab)
+                override fun onFilter(filter: RecordingFilter) = vm.onFilter(filter)
+                override fun onText(text: String) = vm.onText(text)
+                override fun onSubmit() = vm.onSubmit()
+                override fun onMore(tab: RecordingsTab) = vm.onMore(tab)
+                override fun onTarget(target: LiveTvTarget) = when (target) {
+                    LiveTvTarget.Channels -> navigator.swap(LiveTvRoute, AREA)
+                    LiveTvTarget.Programme -> navigator.swap(LiveTvGuideRoute, AREA)
+                    LiveTvTarget.Recordings -> Unit
+                }
+            }
+        }
+        RecordingsScreen(state, vm.images, page, events, onSheet = { sheet = it })
+        RecordingSheetHost(sheet, events, onClose = { sheet = null }, onSheet = { sheet = it })
+    }
+
     companion object {
         const val LIVE_TV = "livetv"
 
@@ -226,6 +319,11 @@ class LiveTvFeature(
         const val ORDER = 89
 
         private const val TABLET_DP = 600
+
+        /** The pages of «Fernsehen»: the targets of its bar replace each other (concept 32, 14.8). */
+        val AREA: Set<KClass<out Any>> = setOf(LiveTvRoute::class, LiveTvGuideRoute::class, RecordingsRoute::class)
+
+        private const val RECORDINGS_PAGE = "recordings-page"
 
         /** The guide's view model beside the page's. */
         private const val GUIDE = "livetv-guide"

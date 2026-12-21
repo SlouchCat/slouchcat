@@ -176,4 +176,38 @@ class LiveTvRecordingsFeatureTest {
         compose.waitForIdle()
         assertTrue(player.released)
     }
+
+    private fun barItem(word: Int) = androidx.compose.ui.test.hasAnyAncestor(hasTestTag(LiveTvKeys.BAR)) and
+        (androidx.compose.ui.test.hasContentDescription(s(word)) or hasText(s(word))) and androidx.compose.ui.test.hasClickAction()
+
+    /** 14.8: the targets of the bar replace each other; Back from each leaves «Fernsehen». */
+    @Test @Config(qualifiers = PHONE)
+    fun theTargetsDoNotStackAndBackLeaves() {
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_recordings_title)).performClick()
+        waitFor(hasTestTag(com.slouchcat.app.mobile.recordings.RecordingsPageKeys.LIST))
+        assertFalse(exists(LiveTvListKeys.LIST))
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_title)).performClick()
+        waitFor(hasTestTag(LiveTvListKeys.row(3)))
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_recordings_title)).performClick()
+        waitFor(hasTestTag(com.slouchcat.app.mobile.recordings.RecordingsPageKeys.LIST))
+        back()
+        waitFor(hasText("start page"))
+        compose.waitForIdle()
+        assertFalse(exists(com.slouchcat.app.mobile.recordings.RecordingsPageKeys.LIST))
+        assertFalse(exists(LiveTvListKeys.LIST))
+    }
+
+    /** «Programm» of the page «Aufnahmen» opens «Fernsehen» with the guide; Back closes the guide, the next one leaves. */
+    @Test @Config(qualifiers = PHONE)
+    fun theProgrammeTargetOpensTheGuide() {
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_recordings_title)).performClick()
+        waitFor(hasTestTag(com.slouchcat.app.mobile.recordings.RecordingsPageKeys.LIST))
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_programme)).performClick()
+        waitFor(hasTestTag(LiveTvGuideKeys.GUIDE))
+        assertFalse(exists(com.slouchcat.app.mobile.recordings.RecordingsPageKeys.LIST))
+    }
 }

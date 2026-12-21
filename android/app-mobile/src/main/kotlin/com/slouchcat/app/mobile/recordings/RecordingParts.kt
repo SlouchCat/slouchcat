@@ -87,6 +87,9 @@ interface RecordingEvents {
     /** Deletes a series rule; its recordings stay. */
     fun onDeleteRule(rule: LiveRecordingRule)
 
+    /** Deletes a finished recording for the whole account (the page «Aufnahmen»; the area has no such control). */
+    fun onDelete(recording: LiveRecording) = Unit
+
     val open: ((LiveRecording) -> Unit)? get() = null
     val play: ((LiveRecording) -> Unit)? get() = null
     val openRule: ((LiveRecordingRule) -> Unit)? get() = null

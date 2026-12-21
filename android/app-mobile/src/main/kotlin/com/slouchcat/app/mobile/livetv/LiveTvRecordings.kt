@@ -128,12 +128,7 @@ fun liveTvRecordings(
     }
     LaunchedEffect(area) {
         area.messages.collect { message ->
-            when (message) {
-                RecordingsMessage.Stopped -> notices.show(stoppedText(called))
-                RecordingsMessage.Deleted -> notices.show(R.string.liveTv_recordings_done_deleted)
-                RecordingsMessage.RuleDeleted -> notices.show(R.string.liveTv_recordings_done_ruleDeleted)
-                is RecordingsMessage.Failed -> notices.show(recordingErrorRes(message.code))
-            }
+            showRecordingsMessage(notices, message, called)
             onChanged()
         }
     }
@@ -219,6 +214,16 @@ fun liveTvRecordings(
     )
 }
 
+/** A message of [RecordingsViewModel] as a notice of the shell; [called] the recording called off last. */
+internal fun showRecordingsMessage(notices: ShellNotices, message: RecordingsMessage, called: LiveRecording?) {
+    when (message) {
+        RecordingsMessage.Stopped -> notices.show(stoppedText(called))
+        RecordingsMessage.Deleted -> notices.show(R.string.liveTv_recordings_done_deleted)
+        RecordingsMessage.RuleDeleted -> notices.show(R.string.liveTv_recordings_done_ruleDeleted)
+        is RecordingsMessage.Failed -> notices.show(recordingErrorRes(message.code))
+    }
+}
+
 /** The message after a call-off: a running recording ended, a planned episode of a series off the plan, or a planned one removed. */
 private fun stoppedText(recording: LiveRecording?): Int = when {
     recording?.state == LiveRecordingState.LiveRecordingStateRecording -> R.string.liveTv_recordings_done_stopped
@@ -228,3 +233,9 @@ private fun stoppedText(recording: LiveRecording?): Int = when {
 
 private const val AREA = "livetv-recordings"
 private const val ACTIONS = "livetv-recording-actions"
+
+/** The tab of a [com.slouchcat.app.mobile.browse.RecordingsRoute] (`library`, `running`, `upcoming`, `rules`). */
+fun recordingsTab(key: String?): RecordingsTab = RecordingsTab.entries.firstOrNull { it.name.lowercase() == key } ?: RecordingsTab.Library
+
+/** The key of [tab] in a [com.slouchcat.app.mobile.browse.RecordingsRoute]. */
+fun recordingsTabKey(tab: RecordingsTab): String = tab.name.lowercase()
