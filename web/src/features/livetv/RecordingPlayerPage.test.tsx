@@ -16,7 +16,15 @@ const PLAYLIST = `/live/recordings/sessions/${SESSION}/index.m3u8`;
 
 // hls.js is mocked: jsdom has no MSE. The mock records how the player drives it.
 const hlsMock = vi.hoisted(() => {
-  type ErrorData = { type: string; details: string; fatal: boolean; response?: { code: number } };
+  type ErrorData = {
+    type: string;
+    details: string;
+    fatal: boolean;
+    response?: { code: number };
+    networkDetails?: unknown;
+  };
+  /** What the player asked of hls.js, in order (startLoad after a report, W-1). */
+  const log: string[] = [];
   const instances: {
     source?: string;
     config: unknown;
@@ -38,15 +46,20 @@ const hlsMock = vi.hoisted(() => {
       if (event === 'hlsError') this.handlers.push(handler);
     }
     recoverMediaError() {}
-    startLoad() {}
-    stopLoad() {}
+    startLoad() {
+      log.push('startLoad');
+    }
+    stopLoad() {
+      log.push('stopLoad');
+    }
     loadSource(source: string) {
       this.record.source = source;
+      log.push('loadSource');
     }
     attachMedia() {}
     destroy() {}
   }
-  return { instances, FakeHls };
+  return { instances, log, FakeHls };
 });
 vi.mock('hls.js/light', () => ({ default: hlsMock.FakeHls }));
 
@@ -132,6 +145,7 @@ describe('the playback of a recording', () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     hlsMock.instances.length = 0;
+    hlsMock.log.length = 0;
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -381,5 +395,224 @@ describe('the playback of a recording', () => {
         'admin',
       ),
     );
+  });
+});
+
+/** hls.js instead of the element's own HLS (Chromium, Firefox): MSE present, no native HLS. */
+function useHlsJs() {
+  vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((type) =>
+    type === 'application/vnd.apple.mpegurl' ? '' : 'probably',
+  );
+  vi.stubGlobal('MediaSource', { isTypeSupported: () => true });
+}
+
+/** The XHR hls.js hands over with a failed segment: its body is the server's problem. */
+const segmentXhr = (code: string) => ({
+  status: 409,
+  responseType: 'arraybuffer',
+  response: new TextEncoder().encode(JSON.stringify({ status: 409, code })).buffer,
+});
+
+const fragmentError = (code: string) => ({
+  type: 'networkError',
+  details: 'fragLoadError',
+  fatal: true,
+  response: { code: 409 },
+  networkDetails: segmentXhr(code),
+});
+
+// The duty to report (concept 32, 11.3 and 11.5; W-1 of the review of B7): without a report for
+// 60 s the stream gives no piece (409 `progress_required`), after 2 minutes without any request the
+// server ends the session. A paused or resumed recording must not run into either.
+describe('the duty to report of a recording', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    hlsMock.instances.length = 0;
+    hlsMock.log.length = 0;
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps the session through a pause of more than 2 minutes with a report about every 30 s', async () => {
+    stubMedia();
+    const { calls } = mockApi(routes());
+    const { container } = renderApp(`/tv/recordings/${ID}/play`);
+    const video = await videoOf(container);
+    act(() => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause' }));
+    await waitFor(() => expect(reports(calls)).toHaveLength(1));
+    expect(reports(calls)[0]?.body).toMatchObject({ seq: 1, state: 'paused' });
+
+    await act(() => vi.advanceTimersByTimeAsync(130_000));
+    const paused = reports(calls).slice(1);
+    // 130 s at most 40 s apart: at least three more, none of them with played time.
+    expect(paused.length).toBeGreaterThanOrEqual(3);
+    for (const report of paused) {
+      expect(report.body).toMatchObject({ state: 'paused', playedMs: 0 });
+    }
+    // Never more than 40 s without a report (the server allows 60 s).
+    expect(paused.length).toBeLessThanOrEqual(5);
+    expect(screen.queryByText('Wiedergabe beendet')).toBeNull();
+  });
+
+  it('reports at once when it plays or seeks again and the last report is older than 30 s', async () => {
+    stubMedia();
+    const { calls } = mockApi(routes());
+    const { container } = renderApp(`/tv/recordings/${ID}/play`);
+    const video = await videoOf(container);
+    act(() => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause' }));
+    await waitFor(() => expect(reports(calls)).toHaveLength(1));
+    // The timer of 10 s looked 30 s after its start, a moment before the pause report was 30 s
+    // old: 35 s after the pause nothing more has gone.
+    await act(() => vi.advanceTimersByTimeAsync(35_000));
+    expect(reports(calls)).toHaveLength(1);
+    // Seeking with a report older than 30 s: reported at once, before a piece is asked for.
+    act(() => {
+      video.dispatchEvent(new Event('seeking'));
+    });
+    await waitFor(() => expect(reports(calls)).toHaveLength(2));
+    expect(reports(calls)[1]?.body).toMatchObject({ seq: 2, state: 'paused', playedMs: 0 });
+
+    // Playing again 31 s later: no timer reported meanwhile, the play reports at once.
+    await act(() => vi.advanceTimersByTimeAsync(31_000));
+    expect(reports(calls)).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Abspielen' }));
+    await waitFor(() => expect(reports(calls)).toHaveLength(3));
+    expect(reports(calls)[2]?.body).toMatchObject({ seq: 3, state: 'playing' });
+  });
+
+  it('reports and loads on when a piece answers 409 `progress_required`, without a new session', async () => {
+    stubMedia();
+    useHlsJs();
+    const { calls } = mockApi(routes());
+    const { container } = renderApp(`/tv/recordings/${ID}/play`);
+    const video = await videoOf(container);
+    await waitFor(() => expect(hlsMock.instances).toHaveLength(1));
+    act(() => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+    await screen.findByRole('button', { name: 'Pause' });
+    const reported = reports(calls).length;
+    hlsMock.log.length = 0;
+
+    act(() => hlsMock.instances[0]!.emitError(fragmentError('progress_required')));
+    await waitFor(() => expect(hlsMock.log).toContain('startLoad'));
+    // First the report, then the next piece.
+    expect(reports(calls)).toHaveLength(reported + 1);
+    expect(hlsMock.instances).toHaveLength(1);
+    expect(calls.filter((call) => call.path === `/live/recordings/${ID}/play`)).toHaveLength(1);
+    const region = screen.getByRole('main', { name: 'Videoplayer' });
+    expect(region).not.toHaveAttribute('data-ended-reason');
+    expect(screen.queryByText('Wiedergabe beendet')).toBeNull();
+    expect(screen.queryByText('Diese Aufnahme lässt sich nicht abspielen.')).toBeNull();
+    expect(screen.queryByText('Wiedergabe nicht möglich')).toBeNull();
+  });
+
+  it('starts the next piece only after the report was answered', async () => {
+    stubMedia();
+    useHlsJs();
+    let answerReport: (() => void) | undefined;
+    const { calls } = mockApi({
+      ...routes(),
+      'POST /live/recordings/sessions/*/progress': () =>
+        new Promise<Response>((resolve) => {
+          answerReport = () => resolve(new Response(null, { status: 204 }));
+        }),
+    });
+    const { container } = renderApp(`/tv/recordings/${ID}/play`);
+    const video = await videoOf(container);
+    await waitFor(() => expect(hlsMock.instances).toHaveLength(1));
+    act(() => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+    await screen.findByRole('button', { name: 'Pause' });
+    hlsMock.log.length = 0;
+    act(() => hlsMock.instances[0]!.emitError(fragmentError('progress_required')));
+    await waitFor(() => expect(reports(calls).length).toBeGreaterThan(0));
+    expect(hlsMock.log).not.toContain('startLoad');
+    await act(async () => {
+      answerReport?.();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(hlsMock.log).toContain('startLoad'));
+  });
+
+  it('takes a 409 `recording_not_playable` of a piece for a failure, not for a new source', async () => {
+    stubMedia();
+    useHlsJs();
+    const { calls } = mockApi(routes());
+    const { container } = renderApp(`/tv/recordings/${ID}/play`);
+    await videoOf(container);
+    await waitFor(() => expect(hlsMock.instances).toHaveLength(1));
+    act(() => hlsMock.instances[0]!.emitError(fragmentError('recording_not_playable')));
+    expect(await screen.findByText('Wiedergabe nicht möglich')).toBeInTheDocument();
+    expect(calls.filter((call) => call.path === `/live/recordings/${ID}/play`)).toHaveLength(1);
+    expect(hlsMock.instances).toHaveLength(1);
+  });
+
+  it('reports and reloads at the position when the element of native HLS fails on a piece', async () => {
+    const media = stubMedia();
+    const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
+    const { calls } = mockApi({
+      ...routes(),
+      'GET /live/recordings/sessions/*/index.m3u8': () => new Response('#EXTM3U', { status: 200 }),
+    });
+    const { container } = renderApp(`/tv/recordings/${ID}/play`);
+    const video = await videoOf(container);
+    act(() => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+    await screen.findByRole('button', { name: 'Pause' });
+    media.currentTime = 900;
+    const reported = reports(calls).length;
+    act(() => {
+      video.dispatchEvent(new Event('error'));
+    });
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+    expect(reports(calls)).toHaveLength(reported + 1);
+    // The reload comes back where the picture was, not at the start of the player.
+    act(() => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+    expect(media.currentTime).toBe(900);
+    expect(screen.queryByText('Wiedergabe nicht möglich')).toBeNull();
+  });
+
+  it('keeps its stream when a refetch brings another title (no second load, same position)', async () => {
+    const media = stubMedia();
+    useHlsJs();
+    let current = film({
+      state: 'recording',
+      startedAt: at(-30),
+      endedAt: undefined,
+      end: at(30),
+      windowEnd: at(35),
+    });
+    mockApi(routes(() => current, { growing: true, availableMs: 1_800_000, positionMs: 0 }));
+    const { container } = renderApp(`/tv/recordings/${ID}/play`);
+    const video = await videoOf(container);
+    await waitFor(() => expect(hlsMock.instances).toHaveLength(1));
+    act(() => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+    media.currentTime = 120;
+    // The match with the metadata services comes minutes after the start: another title.
+    current = {
+      ...current,
+      metadata: { match: 'auto', title: 'Die Nachtwache (Film)' },
+    };
+    await act(() => vi.advanceTimersByTimeAsync(RUNNING_REFRESH_MS));
+    await screen.findByRole('heading', { name: 'Die Nachtwache (Film)' });
+    expect(hlsMock.instances).toHaveLength(1);
+    expect(hlsMock.log.filter((entry) => entry === 'loadSource')).toHaveLength(1);
+    expect(media.currentTime).toBe(120);
   });
 });

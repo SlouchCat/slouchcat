@@ -24,6 +24,8 @@ import playerStyles from '../player/Player.module.css';
 import { liveKey, liveRecordingQuery } from './queries';
 import {
   endRecordingSession,
+  RECORDING_GONE_STATUS,
+  RECORDING_REPORTING,
   recordingHeading,
   recordingPlaybackInfo,
   recordingProgressSink,
@@ -119,13 +121,18 @@ function RecordingPlayerView({ recordingId }: { recordingId: string }) {
     [queryClient],
   );
 
-  const title = shown ? recordingTitle(shown) : undefined;
+  // The player's start answer hangs on the recording's id and the session only: the title is
+  // taken once, when it first arrives. The running recording is read again every 30 s, and its
+  // match with the metadata services may change its title minutes after the start; a new answer
+  // would rebuild the stream at the start position (W-2). The head follows the title (`heading`).
+  const [infoTitle, setInfoTitle] = useState<string>();
+  if (infoTitle === undefined && shown) setInfoTitle(recordingTitle(shown));
   const info = useMemo(
     () =>
-      started && title !== undefined
-        ? recordingPlaybackInfo(recordingId, title, started)
+      started && infoTitle !== undefined
+        ? recordingPlaybackInfo(recordingId, infoTitle, started)
         : undefined,
-    [recordingId, started, title],
+    [recordingId, started, infoTitle],
   );
   const report = useMemo(
     () => (sessionId ? recordingProgressSink(sessionId) : undefined),
@@ -161,7 +168,15 @@ function RecordingPlayerView({ recordingId }: { recordingId: string }) {
   );
   const source = useMemo(
     (): PlayerSource | undefined =>
-      report && heading ? { report, goneStatus: 404, heading, growth } : undefined,
+      report && heading
+        ? {
+            report,
+            goneStatus: RECORDING_GONE_STATUS,
+            reporting: RECORDING_REPORTING,
+            heading,
+            growth,
+          }
+        : undefined,
     [growth, heading, report],
   );
   const engine = useMemo(() => (started ? hlsEngine(browserPlatform()) : null), [started]);

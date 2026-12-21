@@ -1,12 +1,15 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import { paths } from '@/app/paths';
+import { invalidateAfterChange } from '@/lib/queryRefresh';
 import type { GuideAction } from './GuideSelection';
 import type { GuideCellChoice } from './ProgrammeGuide';
 import type { LiveProgramme, LiveProgrammeBrief } from './programme';
-import { liveRecordingsQuery, type LiveRecording } from './queries';
+import { liveKey, liveRecordingsQuery, stopLiveRecording, type LiveRecording } from './queries';
 import type { RecordOutcome } from './RecordDialog';
 import type { StopTarget } from './RecordButton';
+import { recordingProblem } from './recordingText';
 
 // The choice at a cell of the guide with a recording folder (concept 32, 14.3, E-M1), shared by the
 // guide of «Fernsehen» and the guide over the live picture (14.5; package 6 step B7): what `r` on a
@@ -105,4 +108,48 @@ export function useMarkedRecordings(enabled: boolean) {
       : [...(upcomingList.data?.pages ?? []), ...(runningList.data?.pages ?? [])]
           .flatMap((entry) => entry.items)
           .find((entry) => entry.id === id);
+}
+
+/** What «Aufnahme beenden», «Aufnahme absagen» or «Planung entfernen» acts on. */
+export type StopRequest = StopTarget & {
+  /** A planned episode of a series rule: the rule does not plan it again (7.1). */
+  rule?: boolean;
+  /** «Aufnahme absagen» or «Planung entfernen» without a question: «Planung entfernt.» (14.4). */
+  removed?: boolean;
+};
+
+/** The words after a stop: ended, cancelled (of a rule), or the planning removed. */
+export function stopOutcomeText(t: TFunction, target: StopRequest): string {
+  return t(
+    target.running
+      ? 'liveTv.recordings.done.stopped'
+      : target.rule
+        ? 'liveTv.recordings.done.cancelledRule'
+        : target.removed
+          ? 'liveTv.recordings.done.removed'
+          : 'liveTv.recordings.done.cancelled',
+  );
+}
+
+/**
+ * `stopLiveRecording` from a guide's choice or a recording button (the area of «Fernsehen» and the
+ * live player, code review B7 H-7): the page's message says what happened or why not, `onStopped`
+ * lets the page move its focus, and the lists are read anew behind the message, not awaited (W-2).
+ */
+export function useStopRecording<T extends StopRequest>(
+  setOutcome: (outcome: RecordOutcome) => void,
+  onStopped?: (target: T) => void,
+) {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (target: T) => stopLiveRecording(target.id),
+    onSuccess: (_result, target) => {
+      setOutcome({ tone: 'info', text: stopOutcomeText(t, target) });
+      onStopped?.(target);
+      void invalidateAfterChange(queryClient, { queryKey: liveKey });
+    },
+    onError: (error) =>
+      setOutcome({ tone: 'danger', text: recordingProblem(t, error, 'recording') }),
+  });
 }

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
 import {
@@ -18,7 +18,6 @@ import { codeMessage, problemMessage } from '@/api/errors';
 import { paths, tvGroupOf, tvGroupSearch, type TvGroup } from '@/app/paths';
 import { useRadio } from '@/app/radio/useRadio';
 import { useActiveSession } from '@/app/session';
-import { invalidateAfterChange } from '@/lib/queryRefresh';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import { useWheelVolume } from '@/features/player/useWheelVolume';
@@ -29,7 +28,13 @@ import { VOLUME_STEP } from '@/ui/aria';
 import { ChannelList, channelRowKey, groupChipKey } from './ChannelList';
 import type { LiveTvError } from './failure';
 import { offersRetry } from './failure';
-import { guidePick, recordKeyNotice, useMarkedRecordings } from './guideChoice';
+import {
+  guidePick,
+  recordKeyNotice,
+  useMarkedRecordings,
+  useStopRecording,
+  type StopRequest,
+} from './guideChoice';
 import type { GuideAction } from './GuideSelection';
 import { liveTvKeyAction } from './keys';
 import { LiveFrame } from './LiveFrame';
@@ -39,17 +44,14 @@ import { ProgrammeGuide, type GuideCellChoice, type GuideRecordings } from './Pr
 import { nowNextAt, type LiveProgramme } from './programme';
 import {
   channelsOf,
-  liveKey,
   liveRecordingStorageQuery,
   liveTvChannelsQuery,
   shownGroupOf,
-  stopLiveRecording,
   type LiveChannel,
   type LiveGroup,
 } from './queries';
 import type { RecordOutcome } from './RecordDialog';
 import { markOf, type StopTarget } from './RecordButton';
-import { recordingProblem } from './recordingText';
 import { useLiveTv } from './useLiveTv';
 import { useLiveVolume } from './useLiveVolume';
 import { useNowNextRefresh, useProgrammeClock } from './useProgrammeClock';
@@ -75,7 +77,6 @@ interface RecordTarget {
 }
 
 /** A stop or a cancellation: from the choice of the guide «Aufnahme absagen» without a question. */
-type StopRequest = StopTarget & { rule?: boolean; removed?: boolean };
 
 /** A message over the picture goes after this long; a new one starts it again. */
 const OUTCOME_MS = 8000;
@@ -404,7 +405,6 @@ export function LiveTvChannelPage() {
   const session = useActiveSession();
   const storage = useQuery({ ...liveRecordingStorageQuery, enabled: session.liveTv === true });
   const recordings = storage.data !== undefined && storage.data.state !== 'unset';
-  const queryClient = useQueryClient();
   const [recordFor, setRecordFor] = useState<RecordTarget | null>(null);
   const [stopFor, setStopFor] = useState<StopTarget | null>(null);
   const [choice, setChoice] = useState<GuideCellChoice | null>(null);
@@ -416,27 +416,8 @@ export function LiveTvChannelPage() {
     const timer = setTimeout(() => setOutcome(null), OUTCOME_MS);
     return () => clearTimeout(timer);
   }, [outcome]);
-  const stop = useMutation({
-    mutationFn: (target: StopRequest) => stopLiveRecording(target.id),
-    onSuccess: (_result, target) => {
-      setOutcome({
-        tone: 'info',
-        text: t(
-          target.running
-            ? 'liveTv.recordings.done.stopped'
-            : target.rule
-              ? 'liveTv.recordings.done.cancelledRule'
-              : target.removed
-                ? 'liveTv.recordings.done.removed'
-                : 'liveTv.recordings.done.cancelled',
-        ),
-      });
-      // The marks of the channels and the guide are read anew behind the message (W-2).
-      void invalidateAfterChange(queryClient, { queryKey: liveKey });
-    },
-    onError: (error) =>
-      setOutcome({ tone: 'danger', text: recordingProblem(t, error, 'recording') }),
-  });
+  // The marks of the channels and the guide are read anew behind the message (W-2).
+  const stop = useStopRecording<StopRequest>(setOutcome);
   // The mark of the programme now on the channel shown: «● Aufnahme» and the button's state.
   const shownMark = recordings && channel ? markOf(channel, clock) : undefined;
   // `r` and «Aufnehmen»: «Aufnahme programmieren» for the programme now, or why not. The channel

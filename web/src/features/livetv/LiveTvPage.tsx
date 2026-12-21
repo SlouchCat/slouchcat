@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +6,6 @@ import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { paths, tvGroupOf, tvGroupSearch } from '@/app/paths';
 import { useActiveSession } from '@/app/session';
-import { invalidateAfterChange } from '@/lib/queryRefresh';
 import { useDocumentTitle } from '@/lib/useDocumentTitle';
 import { useGoBack } from '@/lib/useGoBack';
 import {
@@ -20,22 +19,26 @@ import {
   SpatialPage,
 } from '@/ui';
 import { ChannelList, channelRowKey, groupChipKey, type ChannelRowAction } from './ChannelList';
-import { guidePick, recordKeyNotice, useMarkedRecordings } from './guideChoice';
+import {
+  guidePick,
+  recordKeyNotice,
+  useMarkedRecordings,
+  useStopRecording,
+  type StopRequest as BaseStopRequest,
+} from './guideChoice';
 import type { GuideAction } from './GuideSelection';
 import { ProgrammeGuide, type GuideCellChoice, type GuideRecordings } from './ProgrammeGuide';
 import type { LiveProgramme } from './programme';
 import {
   channelsOf,
-  liveKey,
   liveRecordingStorageQuery,
   liveTvChannelsQuery,
   shownGroupOf,
-  stopLiveRecording,
   type LiveChannel,
   type LiveRecording,
 } from './queries';
 import type { RecordOutcome } from './RecordDialog';
-import { RecordButton, RecordingNote, type StopTarget } from './RecordButton';
+import { RecordButton, RecordingNote } from './RecordButton';
 import {
   RECORDINGS_AREA_ID,
   RecordingsArea,
@@ -44,7 +47,7 @@ import {
   UPCOMING_ALL_KEY,
 } from './RecordingsArea';
 import { OutcomeRegions } from './OutcomeRegions';
-import { recordingProblem, recordingTitle } from './recordingText';
+import { recordingTitle } from './recordingText';
 import { useNowNextRefresh, useProgrammeClock } from './useProgrammeClock';
 import styles from './LiveTv.module.css';
 
@@ -75,12 +78,8 @@ interface RecordTarget {
 }
 
 /** What a stop or a cancellation acts on, and where it came from. */
-type StopRequest = StopTarget & {
+type StopRequest = BaseStopRequest & {
   fromArea: boolean;
-  /** A planned episode of a series rule: the rule does not plan it again (7.1). */
-  rule?: boolean;
-  /** «Aufnahme absagen» or «Planung entfernen» without a question: «Planung entfernt.» (14.4). */
-  removed?: boolean;
   /** Where the focus goes after it went, when not to the trigger. */
   next?: string;
 };
@@ -118,7 +117,6 @@ export function LiveTvPage() {
   const goBack = useGoBack(paths.tv(group));
   const guide = view === 'guide';
   useDocumentTitle(guide ? t('liveTv.guide') : t('liveTv.title'));
-  const queryClient = useQueryClient();
   const session = useActiveSession();
   // Without the TV right the server answers 404: not asked at all then.
   const storage = useQuery({ ...liveRecordingStorageQuery, enabled: session.liveTv === true });
@@ -136,29 +134,10 @@ export function LiveTvPage() {
   const [outcome, setOutcome] = useState<RecordOutcome | null>(null);
   const dialogOpen =
     recordFor !== null || stopFor !== null || choice !== null || plannedFor !== null;
-  const stop = useMutation({
-    mutationFn: (target: StopRequest) => stopLiveRecording(target.id),
-    onSuccess: (_result, target) => {
-      setOutcome({
-        tone: 'info',
-        text: t(
-          target.running
-            ? 'liveTv.recordings.done.stopped'
-            : target.rule
-              ? 'liveTv.recordings.done.cancelledRule'
-              : target.removed
-                ? 'liveTv.recordings.done.removed'
-                : 'liveTv.recordings.done.cancelled',
-        ),
-      });
-      // The card or row goes with the recording: the focus waits on «Alle» of its block.
-      if (target.next) setSpatialFocus(target.next);
-      else if (target.fromArea) setSpatialFocus(RUNNING_ALL_KEY);
-      // The lists are read anew behind the message, not awaited (W-2).
-      void invalidateAfterChange(queryClient, { queryKey: liveKey });
-    },
-    onError: (error) =>
-      setOutcome({ tone: 'danger', text: recordingProblem(t, error, 'recording') }),
+  const stop = useStopRecording<StopRequest>(setOutcome, (target) => {
+    // The card or row goes with the recording: the focus waits on «Alle» of its block.
+    if (target.next) setSpatialFocus(target.next);
+    else if (target.fromArea) setSpatialFocus(RUNNING_ALL_KEY);
   });
 
   const channels = list.data?.channels ?? [];

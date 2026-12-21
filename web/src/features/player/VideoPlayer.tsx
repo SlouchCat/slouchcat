@@ -40,7 +40,14 @@ import { AudioPanel, SubtitlePanel, type RememberSeries } from './panels/TrackPa
 import { PAUSE_VIEW_MS, PauseView } from './PauseView';
 import { ShortcutHelp } from './ShortcutHelp';
 import { StreamInfo } from './StreamInfo';
-import { GROWTH_EDGE_MS, seekLimitMs, useGrownEnd, type PlayerSource } from './playerSource';
+import {
+  GROWTH_EDGE_MS,
+  REPORT_RECOVERY_MS,
+  seekLimitMs,
+  streamProblemCode,
+  useGrownEnd,
+  type PlayerSource,
+} from './playerSource';
 import { usePlayerTabs, type PlayerTabId } from './tabs/playerTabs';
 import { usePhoneTap } from './usePhoneTap';
 import { usePlaybackStopWatch } from './usePlaybackStopWatch';
@@ -364,7 +371,10 @@ export function VideoPlayer({
     [endPlayback],
   );
 
-  useProgressReporter({
+  // The duty to report of a source's stream (primitives, so a new source object restarts nothing).
+  const reportEveryMs = source?.reporting.everyMs;
+  const requiredCode = source?.reporting.requiredCode;
+  const reportNow = useProgressReporter({
     itemId: info.item.id,
     mediaFileId: info.mediaFile.id,
     playbackSessionId: info.playbackSessionId,
@@ -375,7 +385,39 @@ export function VideoPlayer({
     // A source with its own reports (N-9): its sink, and the end it reports (a 403 or 404).
     send: source?.report,
     onStopped: source ? onRevoked : undefined,
+    reportEveryMs,
   });
+
+  // A source's stream refused a piece for want of a report (409 `requiredCode`): report, then
+  // `resume` loads on. Refusals while that report is under way wait for it; one sooner than
+  // REPORT_RECOVERY_MS after the last recovery is a failure (the reports do not get through).
+  const recovering = useRef<Promise<void> | null>(null);
+  const recoveredAt = useRef<number | null>(null);
+  const recoverByReport = useCallback(
+    (resume: () => void) => {
+      const proceed = () => {
+        if (!switchedAway.current) resume();
+      };
+      if (recovering.current) {
+        void recovering.current.then(proceed);
+        return;
+      }
+      if (recoveredAt.current !== null && Date.now() - recoveredAt.current < REPORT_RECOVERY_MS) {
+        stopHls.current();
+        setFailed(true);
+        return;
+      }
+      const report = reportNow().then(() => {
+        recovering.current = null;
+        recoveredAt.current = Date.now();
+      });
+      recovering.current = report;
+      void report.then(proceed);
+    },
+    [reportNow],
+  );
+  /** Where the element of native HLS stood when it was reloaded after a refusal (ms), once. */
+  const reloadAtMs = useRef<number | null>(null);
 
   // A recording that still runs (concept 32, 11.3): the recorded end grows with the clock; a seek
   // stays behind it (seekTo reads the growth through a ref, being stable).
@@ -802,6 +844,20 @@ export function VideoPlayer({
         let networkRecovered = false;
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (switchedAway.current) return;
+          if (data.response?.code === 409 && requiredCode !== undefined) {
+            // A source with a duty to report (a recording) never changes its file: its 409 is the
+            // refusal for want of a report, or a file it cannot play (`recording_not_playable`).
+            // The problem's code comes from the XHR hls.js hands over; without a readable body
+            // the 409 counts as the refusal, whose repetition REPORT_RECOVERY_MS turns into a failure.
+            const code = streamProblemCode(data.networkDetails);
+            if (code === undefined || code === requiredCode) {
+              recoverByReport(() => hls.startLoad());
+            } else {
+              hls.stopLoad();
+              setFailed(true);
+            }
+            return;
+          }
           if (data.response?.code === 409) {
             onSourceChanged();
             return;
@@ -833,7 +889,16 @@ export function VideoPlayer({
       stopHls.current = () => undefined;
       destroy();
     };
-  }, [engine, goneStatus, info, onRevoked, onSourceChanged, resumeMs]);
+  }, [
+    engine,
+    goneStatus,
+    info,
+    onRevoked,
+    onSourceChanged,
+    recoverByReport,
+    requiredCode,
+    resumeMs,
+  ]);
 
   // Media element events.
   useEffect(() => {
@@ -849,7 +914,11 @@ export function VideoPlayer({
     };
     const onLoadedMetadata = () => {
       if (Number.isFinite(element.duration)) setDurationMs(element.duration * 1000);
-      const resume = resumeSeconds(resumeMs, element.duration * 1000);
+      // After a reload of a source's native HLS: back where the picture stood.
+      const reloadAt = reloadAtMs.current;
+      reloadAtMs.current = null;
+      const resume =
+        reloadAt === null ? resumeSeconds(resumeMs, element.duration * 1000) : reloadAt / 1000;
       // hls.js already started at the resume position.
       if (resume > 0 && Math.abs(element.currentTime - resume) > 1) element.currentTime = resume;
       if (wantPlaying.current) element.play().catch(() => setPlaying(false));
@@ -904,6 +973,23 @@ export function VideoPlayer({
     // the native HLS player's master playlist answers 409 after a source change, as with hls.js.
     const onError = () => {
       if (engine === 'hlsjs' || switchedAway.current) return;
+      if (requiredCode !== undefined) {
+        // A source with a duty to report: the element does not say why a piece failed, and only
+        // pieces refuse for want of a report. Report first, then ask the playlist: gone (401, the
+        // source's status) ends the playback, a readable one reloads at the position (once per
+        // REPORT_RECOVERY_MS), anything else (409 `recording_not_playable`) is a failure.
+        const atMs = element.currentTime * 1000;
+        recoverByReport(() => {
+          void streamStatus(info.streamUrl).then((status) => {
+            if (status === 401 || status === goneStatus) onRevoked();
+            else if (status !== undefined && status < 400) {
+              reloadAtMs.current = atMs;
+              element.load();
+            } else setFailed(true);
+          });
+        });
+        return;
+      }
       const probe = streamStatus(info.streamUrl).then((status) => {
         if (status === 409) onSourceChanged();
         else if (status === 401 || (goneStatus !== undefined && status === goneStatus)) onRevoked();
@@ -937,7 +1023,18 @@ export function VideoPlayer({
       element.removeEventListener('durationchange', onDuration);
       element.removeEventListener('error', onError);
     };
-  }, [engine, goneStatus, info, onRevoked, onSourceChanged, openedAt, resumeMs, switchFrom]);
+  }, [
+    engine,
+    goneStatus,
+    info,
+    onRevoked,
+    onSourceChanged,
+    openedAt,
+    recoverByReport,
+    requiredCode,
+    resumeMs,
+    switchFrom,
+  ]);
 
   // Another version, track or quality: pause and stop loading here (the session is about to end)
   // and hand the position over to the next session.
