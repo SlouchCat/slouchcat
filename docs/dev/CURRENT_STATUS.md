@@ -2747,9 +2747,43 @@ hingen); `task web:check:fast BASE=66677075c` Ausgang 0 (`i18n: 22 language file
 android:check:fast BASE=66677075c` Ausgang 0 (app-mobile 690, app-tv 297, browse 157, player 220 Tests; 0 Fehler,
 0 übersprungen).
 
-**Noch offen in Paket 7, Schritt B:** B1 Rest (Kurzzeile und Aufnahmebereich unter der Liste, Knopf «Aufnehmen» nach
-dem Stern, Zustand ohne Aufnahmeordner, Ziel «Aufnahmen» der Leiste), B2 bis B6, die Bausteine a, b, c, d, e, f, g,
-die neue App-Fassung in `app-mobile/version.properties`.
+**Zweiter Teil (21. Dezember 2026): Bausteine, Befunde der Prüfung, B1 Rest, B3, B2.** Fünf Commits:
+
+- `f28352c99` Bausteine a, b, e, g (vor dem B1-Rest gebaut, weil er Speicherkarte und Ersatzkarte braucht):
+  `media/CountTabs.kt` (Reiter mit Zahl, auch für «Meine Wünsche»), `common/StorageCard.kt` und `common/Sizes.kt`
+  (Speicherkarte und Grössen, auch für «Downloads»), `MediaCard` mit `note` und `image`,
+  `recordings/RecordingFallback.kt` (Ersatzkarte, E-M8), `recordings/ActionSheet.kt` (Aktionsblatt).
+- `06b44cc18` Befunde der Prüfung des ersten Teils: W-1 (`closePicture()` gibt die Decoder mit `background()`
+  zurück), W-2 (`LiveTvUi.shownChannel` nur bei Bild; «Zuletzt gesehen» erscheint wieder), H-1 (Sprung zum
+  gemerkten Sender nur einmal je Gruppe), H-2 (Reihenfolge `reading` vor `init`), H-5 (`TabBar`, `TabColumn`,
+  `TabBarItem` intern), H-6 (gedrosseltes Spulen nimmt die Stelle mit). Je Fehler ein Test, rot vor der Korrektur.
+- `79290e0fe` B1 Rest: Kurzzeile über der Senderliste (`RecordingsSummary`), Aufnahmebereich als weitere Einträge
+  derselben Liste (`recordingsArea`: Speicher, «Läuft gerade», die nächsten zwei geplanten mit «…», zwei
+  Serienregeln, die drei letzten Aufnahmen), Knopf «Aufnehmen» nach dem Stern (`RecordButton`; ohne Marke das Blatt
+  «Aufnehmen», bei laufender Aufnahme mit `canEdit` «Beenden» nach Rückfrage, sonst «Aufnahme öffnen»), Blatt
+  «Aufnehmen» (`RecordSheet`: Sofort- oder Planaufnahme, «Nur diese Sendung», «Serie aufnehmen», ohne
+  Programmdaten die Länge, Warnung beim Kontingent). Ohne Aufnahmeordner oder Fernsehrecht bleibt die Seite wie
+  bisher (E-M9). Neue Leiste `LiveTvBarFrame` mit drittem Ziel «Aufnahmen»; dazu H-3 (Ränder der breiten Leiste),
+  H-4 (Gruppe ohne eigenen Halt) und H-10 (englisch «Programme»). Neue Texte `liveTv.recordings.area.summary*`
+  in `de` und `en`, `liveTv.areas` entfällt.
+- `93eedf65c` B3: Seite «Aufnahmen» (`RecordingsRoute(tab)`, `RecordingsScreen`): Speicher, vier Reiter mit den
+  Zahlen des Servers, Filter und Suche von «Fertig» (zu kurz: Hinweis), Karten mit Ersatzkarte, laufende Karten,
+  geplante Zeilen, Serienregeln; «Beenden», «Löschen» und «Serienregel löschen» je mit Rückfrage und nur bei
+  `canEdit`; Blättern, Laden, leer, Fehler. `Navigator.swap` ersetzt die Seiten des Fernsehbereichs, die Ziele
+  stapeln sich nicht, Zurück verlässt das Fernsehen; «Programm» von der Seite öffnet `LiveTvGuideRoute`.
+- `bce8c23f6` B2: Marken im Programmführer (Zeichen und Wort), im Beschrieb nach «Diesen Sender schauen» je nach
+  Lage «Aufnehmen», «Aufnahme absagen» oder «Aufnahme beenden» (nur mit `canEdit` der Marke), «Aufnahme öffnen»,
+  «Serienregel öffnen»; vorbei: nichts; ohne Aufnahmeordner wie bisher.
+
+Belege: `task android:check:fast BASE=2339098e0` Ausgang 0; `task web:check:fast BASE=2339098e0` Ausgang 0
+(`i18n: 22 language files, no errors`); `./gradlew :app-mobile:testPlayDebugUnitTest --tests '*livetv*' --tests
+'*recordings*' --tests '*shell*' --tests '*navigation*' --tests '*Wishes*' --tests '*Downloads*' --tests '*SizesTest'
+--tests '*Audio*'` 262 Tests, 0 Fehler. `task i18n:check` (streng) meldet in den 22 übrigen Sprachen je 454 fehlende
+Texte der Aufnahmen; `de`, `de-DE` und `en` ohne Fehler.
+
+**Noch offen in Paket 7, Schritt B:** B4 (Details und Serie, dann `RecordingEvents.open` und `openRule` setzen),
+B5 (Knopf im Live-Player, Anzeige, Wiedergabe; `RecordingEvents.play`), B6 (`link()` für `tv/recordings` auf
+`RecordingsRoute`, Mitteilungen), die Bausteine c, d, f, die neue App-Fassung in `app-mobile/version.properties`.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
