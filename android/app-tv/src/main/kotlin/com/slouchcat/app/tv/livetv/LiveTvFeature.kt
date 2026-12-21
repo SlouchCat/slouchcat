@@ -3,23 +3,33 @@ package com.slouchcat.app.tv.livetv
 import android.content.Context
 import android.os.SystemClock
 import androidx.annotation.OptIn
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -32,16 +42,14 @@ import com.slouchcat.app.tv.audio.AudioFeature
 import com.slouchcat.app.tv.audio.AudioForeground
 import com.slouchcat.app.tv.browse.LiveTvPictureRoute
 import com.slouchcat.app.tv.browse.LiveTvRoute
+import com.slouchcat.app.tv.browse.RecordingRoute
+import com.slouchcat.app.tv.browse.RecordingSeriesRoute
 import com.slouchcat.app.tv.browse.RecordingsRoute
+import com.slouchcat.app.tv.player.TvFactsReader
 import com.slouchcat.app.tv.recordings.RecordingsPage
 import com.slouchcat.app.tv.recordings.TvRecordings
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
+import com.slouchcat.app.tv.recordings.recordingPages
 import com.slouchcat.app.tv.recordings.rememberTvRecordings
-import com.slouchcat.core.media.data.available
-import com.slouchcat.app.tv.ui.rememberFocusMemory
-import androidx.lifecycle.ViewModelStoreOwner
-import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.slouchcat.app.tv.shell.Label
 import com.slouchcat.app.tv.shell.RailEntry
 import com.slouchcat.app.tv.shell.RailMedia
@@ -49,39 +57,34 @@ import com.slouchcat.app.tv.shell.RailSection
 import com.slouchcat.app.tv.shell.TvFeature
 import com.slouchcat.app.tv.shell.TvScope
 import com.slouchcat.app.tv.shell.isRoute
+import com.slouchcat.app.tv.ui.rememberFocusMemory
 import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
-import com.slouchcat.app.tv.player.TvFactsReader
-import com.slouchcat.core.player.LiveTvCodecs
+import com.slouchcat.core.media.data.available
+import com.slouchcat.core.player.ApiLiveFavorites
+import com.slouchcat.core.player.ApiLiveGuide
 import com.slouchcat.core.player.ApiLivePauseCalls
+import com.slouchcat.core.player.LiveFavorites
+import com.slouchcat.core.player.LiveGuideSource
 import com.slouchcat.core.player.LivePauseCalls
+import com.slouchcat.core.player.LiveTvCodecs
 import com.slouchcat.core.player.LiveTvEngine
 import com.slouchcat.core.player.LiveTvPlayer
 import com.slouchcat.core.player.ServerPaths
-import com.slouchcat.core.strings.R
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
-import com.slouchcat.core.api.generated.models.LiveChannel
-import com.slouchcat.core.player.ApiLiveFavorites
-import com.slouchcat.core.player.ApiLiveGuide
-import com.slouchcat.core.player.LiveFavorites
-import com.slouchcat.core.player.LiveGuideSource
 import com.slouchcat.core.player.liveLogoUrl
-import androidx.compose.runtime.produceState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import com.slouchcat.core.strings.R
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Collections
+import java.util.WeakHashMap
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.CoroutineContext
-import java.util.Collections
-import java.util.WeakHashMap
 
 /**
  * «Fernsehen» (concept 31, packages 1 and 3; concept 32 E-M2, E-M16 to E-M18): an entry of the
@@ -141,7 +144,8 @@ class LiveTvFeature(
                     label = Label.Res(R.string.nav_liveTvRecordings),
                     icon = SlouchcatIcon.Record.vector,
                     route = RecordingsRoute,
-                    isCurrent = { it.isRoute(RecordingsRoute::class) },
+                    // The details and the series belong to «Aufnahmen» (mockup `#tv/serie`, `#tv/folge`).
+                    isCurrent = { it.isRoute(RecordingsRoute::class) || it.isRoute(RecordingRoute::class) || it.isRoute(RecordingSeriesRoute::class) },
                 ).takeIf { shown.value?.value == true && shownRecordings.value?.value == true },
             )
         },
@@ -225,6 +229,7 @@ class LiveTvFeature(
                 },
                 // A menu over the guide gives the focus back to the grid, else to the page.
                 onClosed = { if (guideVm.ui.value.state != GuideState.Closed) guideTick++ else focus.restore() },
+                navigator = navigator,
             )
             FavoriteToasts(graph, vm)
             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.pageShown(true) }
@@ -272,7 +277,18 @@ class LiveTvFeature(
                     logo,
                     guideEvents(guideVm, watchFromGuide),
                     // «Aufnahmen» leaves the guide closed behind it: back from there is the page at the line (H-8 of the review of 7c).
-                    guideChoices(graph, recordings, clock, logo, navigator.opener(RecordingsRoute)?.let { open -> { guideVm.close(); open() } }, guideTick, { guideTick++ }, watchFromGuide),
+                    guideChoices(
+                        graph,
+                        recordings,
+                        clock,
+                        logo,
+                        navigator.opener(RecordingsRoute)?.let { open -> { guideVm.close(); open() } },
+                        guideTick,
+                        { guideTick++ },
+                        // «Aufnahme öffnen» leaves the guide closed behind it, as «Aufnahmen» (H-8).
+                        recordings.openRecording?.let { open -> { id: String -> guideVm.close(); open(id) } },
+                        watchFromGuide,
+                    ),
                 )
             }
         }
@@ -280,9 +296,11 @@ class LiveTvFeature(
         composable<RecordingsRoute> {
             val owner = checkNotNull(LocalViewModelStoreOwner.current)
             val focus = rememberFocusMemory()
-            val recordings = rememberTvRecordings(graph, owner, onClosed = focus::restore)
+            val recordings = rememberTvRecordings(graph, owner, onClosed = focus::restore, navigator = navigator)
             RecordingsPage(recordings, focus)
         }
+        // The details of a recording and the page of a series (step C4).
+        recordingPages(app)
         // The live picture (concept 31, 11.5; E-M17): full screen, above the page; it plays while it is open.
         composable<LiveTvPictureRoute> { entry ->
             val owner = remember(entry) { navigator.entry(LiveTvRoute) } ?: checkNotNull(LocalViewModelStoreOwner.current)
@@ -303,6 +321,7 @@ class LiveTvFeature(
                     guideVm.refresh()
                 },
                 onClosed = { guideTick++ },
+                navigator = navigator,
             )
             DisposableEffect(vm) {
                 vm.openPicture()
@@ -356,7 +375,7 @@ class LiveTvFeature(
                     guideVm.close()
                     vm.play(id)
                 },
-                guideRecordings = guideChoices(graph, recordings, clock, logo, navigator.opener(RecordingsRoute), guideTick, { guideTick++ }) { id ->
+                guideRecordings = guideChoices(graph, recordings, clock, logo, navigator.opener(RecordingsRoute), guideTick, { guideTick++ }, recordings.openRecording) { id ->
                     guideVm.close()
                     vm.play(id)
                 },
@@ -429,6 +448,7 @@ private fun guideChoices(
     onAll: (() -> Unit)?,
     tick: Int,
     bump: () -> Unit,
+    onOpen: ((String) -> Unit)?,
     watch: (Long) -> Unit,
 ): GuideRecordings? {
     var choice by remember { mutableStateOf<GuideChoice?>(null) }
@@ -445,6 +465,7 @@ private fun guideChoices(
                 bump()
             },
             onHandOff = { choice = null },
+            onOpen = onOpen,
         )
     }
     return GuideRecordings(

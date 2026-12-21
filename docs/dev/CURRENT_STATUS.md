@@ -3128,6 +3128,33 @@ Stand der Hauptdateien: 9 der 13 neuen Verhaltenstests rot.
 
 **Offen:** C4, Rest von C5, C6, C7, Meldungen und App-Version: in diesem Lauf nicht begonnen.
 
+#### Dritter Lauf (21. Dezember 2026): C4 und die Korrekturen der zweiten Prüfung
+
+Lokale Commits auf `claude/aufnahmen`, nichts gepusht.
+
+- `49429299f` (B-1, A-3): Ein Menü, das durch gehaltenes OK aufgeht, schluckt nur noch die Wiederholungen
+  und das Loslassen dieses OK; ein frisches OK wählt. Die Regel sitzt zentral in `TrappedPanel`
+  (`LocalOpenedByHeldOk`), jedes Menü mit langem OK bekommt sie. Eine gescheiterte Suche einer Aufnahme
+  aus einer Meldung wird beim nächsten Neuladen wieder gefragt.
+- `9e538f646`: Die Wörter einer Folge (`recordingMediaRes`, `recordingSeason`, `recordingEpisode`,
+  `recordingEpisodeTitle`, `episodeDigits`) wandern aus der Handy-App nach `RecordingRules.kt` in
+  `core:browse`; die Tests der Handy-App laufen unverändert grün.
+- C4 (Commit siehe unten): die Seite einer Aufnahme (`RecordingDetailScreen`) und die Seite einer Serie
+  (`RecordingSeriesScreen`), eingehängt über `recordingPages` in «Fernsehen», in der Leiste unter
+  «Aufnahmen». OK auf einer fertigen Karte öffnet ihre Seite, auf einer Serienkarte oder einer Serienregel
+  die Serie; Menütaste oder gehaltenes OK öffnen das Menü, dort steht «Aufnahme öffnen» (bei einer Regel
+  «Alle Folgen der Serie») zuoberst. Jede Aktion eines Menüs ist auf der Seite ein Knopf (E-M21):
+  «Löschen» und «Aufnahme beenden» nach der Frage, «Planung entfernen» ohne; ohne `canEdit` der Satz
+  «gehört einem anderen Profil» und der Fokus auf «Aufnahmeinformationen». 404 heisst «nicht da» mit
+  «Zu den Aufnahmen». Die Folgen der Serie: OK öffnet die Folge, das Menü gilt nur für diese Folge
+  (E-M6). «Aufnahme öffnen» gibt es nun auch in der Zeile der Senderliste (Knopf und Menü) und in der
+  Auswahl des Programmführers, auch ohne `canEdit`. Zurück auf einer Liste liest sie neu (W-1).
+  «Abspielen» und «Zuordnung korrigieren» erscheinen erst mit C6 und C7 (kein Knopf ohne Ziel).
+
+**Bewusst angepasste Bestandstests:** `RecordingsPageTest.aDeletedCardHandsTheFocusToItsNeighbour`
+öffnet das Menü jetzt mit der Menütaste (OK öffnet die Seite) und geht von «Aufnahme öffnen» eine Zeile
+hinunter zu «Löschen»; `LiveTvGuideRulesTest` baut `TvRecordings` mit dem neuen `show`-Parameter.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server

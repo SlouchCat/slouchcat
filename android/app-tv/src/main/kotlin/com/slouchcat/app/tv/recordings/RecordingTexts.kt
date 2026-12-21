@@ -9,7 +9,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingKind
+import com.slouchcat.core.browse.recordings.episodeDigits
+import com.slouchcat.core.browse.recordings.recordingEpisode
+import com.slouchcat.core.browse.recordings.recordingEpisodeTitle
 import com.slouchcat.core.browse.recordings.recordingNoteRes
+import com.slouchcat.core.browse.recordings.recordingTitle
 import com.slouchcat.core.strings.R
 import java.time.Duration
 import java.time.LocalDate
@@ -75,3 +79,15 @@ internal fun recordingNote(recording: LiveRecording): String? {
 
 /** A series recording that stands for its episodes (a card of «Fertig»). */
 internal fun isSeriesCard(recording: LiveRecording): Boolean = recording.kind == LiveRecordingKind.LiveRecordingKindSeries && recording.episodes != null
+
+/** «E02 · Zwischenlandung», «E02», else the episode's title or the title of the recording. */
+@Composable
+internal fun episodeName(recording: LiveRecording): String {
+    val number = recordingEpisode(recording)
+    val title = recordingEpisodeTitle(recording)
+    return when {
+        number != null && title != null -> stringResource(R.string.liveTv_recordings_series_episode, episodeDigits(number), title)
+        number != null -> stringResource(R.string.liveTv_recordings_series_episodeNumber, episodeDigits(number))
+        else -> title ?: recordingTitle(recording)
+    }
+}

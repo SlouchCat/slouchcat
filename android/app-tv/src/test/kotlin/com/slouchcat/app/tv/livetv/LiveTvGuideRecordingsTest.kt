@@ -3,10 +3,10 @@ package com.slouchcat.app.tv.livetv
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.requestFocus
 import com.slouchcat.app.tv.audio.AudioFeature
 import com.slouchcat.app.tv.player.PlayerFeature
 import com.slouchcat.app.tv.recordings.RecordingMenuKeys
@@ -31,6 +31,11 @@ import com.slouchcat.core.browse.testing.sessionInfo
 import com.slouchcat.core.player.LiveGuideSource
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
 import com.slouchcat.core.strings.R
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.EmptyCoroutineContext
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -39,11 +44,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
-import java.time.Instant
-import java.time.ZoneId
-import java.time.ZoneOffset
-import java.util.concurrent.TimeUnit
-import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * The programme guide with recordings (concept 32, package 7 step C3; 14.4, E-M19; rule 8): OK
@@ -164,6 +164,24 @@ class LiveTvGuideRecordingsTest {
         idle(FRAME)
         assertTrue(!exists(LiveTvGuideKeys.GUIDE))
         assertTrue(player.opens.last().contains("/live/channels/5/"))
+    }
+
+    /** Step C4: «Aufnahme öffnen» after «Schauen» opens the details; the guide is closed behind them. */
+    @Test
+    fun theChoiceOfAMarkOpensTheRecording() {
+        recordings.singles["rec-k"] = com.slouchcat.core.browse.testing.liveRecording(1, com.slouchcat.core.api.generated.models.LiveRecordingState.LiveRecordingStatePlanned).copy(id = "rec-k")
+        openGuide()
+        remote.right()
+        remote.assertFocused("Krimi")
+        remote.ok()
+        idle(FRAME)
+        remote.down()
+        remote.assertFocused(s(R.string.liveTv_recordings_choice_open))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(com.slouchcat.app.tv.recordings.RecordingDetailKeys.PAGE))
+        assertTrue(!exists(LiveTvGuideKeys.GUIDE))
+        assertTrue(recordings.calls.toString(), recordings.calls.contains("recording rec-k"))
     }
 
     @Test

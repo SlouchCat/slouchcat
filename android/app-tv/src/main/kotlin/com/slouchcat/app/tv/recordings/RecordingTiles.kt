@@ -1,6 +1,5 @@
 package com.slouchcat.app.tv.recordings
 
-import com.slouchcat.core.browse.recordings.recordingTitle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -24,9 +23,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -47,6 +53,7 @@ import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.browse.recordings.RuleState
 import com.slouchcat.core.browse.recordings.recordingStateRes
+import com.slouchcat.core.browse.recordings.recordingTitle
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.media.ServerImages
@@ -101,6 +108,7 @@ internal fun RecordingLine(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     warn: Boolean = false,
+    onMenu: ((held: Boolean) -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     var focused by remember { mutableStateOf(false) }
@@ -109,9 +117,11 @@ internal fun RecordingLine(
     val said = listOfNotNull(title, line, why, badge?.text).joinToString(stringResource(R.string.format_listSeparator))
     Surface(
         onClick = onClick,
+        onLongClick = onMenu?.let { { it(true) } },
         modifier = modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
+            .menuKey(stringResource(R.string.tv_liveTv_menu, title), onMenu)
             .semantics(mergeDescendants = true) { contentDescription = said },
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(containerColor = c.s1, contentColor = c.tx, focusedContainerColor = c.tx, focusedContentColor = c.bg, pressedContainerColor = c.tx, pressedContentColor = c.bg),
@@ -140,7 +150,14 @@ internal fun RecordingLine(
  * the screen reader reads state, title, channel and date and the reason.
  */
 @Composable
-internal fun RecordingCard(recording: LiveRecording, images: ServerImages?, onClick: () -> Unit, modifier: Modifier = Modifier, width: Dp? = CardShape.Poster.width) {
+internal fun RecordingCard(
+    recording: LiveRecording,
+    images: ServerImages?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: Dp? = CardShape.Poster.width,
+    onMenu: ((held: Boolean) -> Unit)? = null,
+) {
     val title = recordingTitle(recording)
     val separator = stringResource(R.string.format_separator)
     val series = isSeriesCard(recording)
@@ -153,7 +170,18 @@ internal fun RecordingCard(recording: LiveRecording, images: ServerImages?, onCl
     val widthPx = with(androidx.compose.ui.platform.LocalDensity.current) { (width ?: TvDimens.Card.Width).roundToPx() }
     val image = poster?.takeIf { !it.isEmpty }?.pick(widthPx)
     if (image != null) {
-        TvCard(said, image, onClick, modifier.testTag(RecordingTileKeys.card(recording.id)), caption = title, subcaption = caption, tag = state?.text, progress = progress, width = width)
+        TvCard(
+            said,
+            image,
+            onClick,
+            modifier.menuKey(stringResource(R.string.tv_liveTv_menu, title), onMenu).testTag(RecordingTileKeys.card(recording.id)),
+            caption = title,
+            subcaption = caption,
+            tag = state?.text,
+            progress = progress,
+            width = width,
+            onLongClick = onMenu?.let { { it(true) } },
+        )
     } else {
         val line = dayText(recording.start) + separator + pluralCount(R.plurals.liveTv_recordings_dialog_minutes, recordingMinutes(recording.start, recording.end).toInt())
         RecordingFallbackCard(
@@ -167,6 +195,7 @@ internal fun RecordingCard(recording: LiveRecording, images: ServerImages?, onCl
             onClick = onClick,
             modifier = modifier.testTag(RecordingTileKeys.fallback(recording.id)),
             width = width,
+            onMenu = onMenu,
         )
     }
 }
@@ -190,13 +219,16 @@ internal fun RecordingFallbackCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp? = CardShape.Poster.width,
+    onMenu: ((held: Boolean) -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     val corner = RoundedCornerShape(TvDimens.radiusCard)
     val ring = RoundedCornerShape(TvDimens.radiusCard + TvDimens.Card.RingGap)
     Surface(
         onClick = onClick,
+        onLongClick = onMenu?.let { { it(true) } },
         modifier = modifier
+            .menuKey(stringResource(R.string.tv_liveTv_menu, title), onMenu)
             .then(if (width != null) Modifier.width(width) else Modifier.fillMaxWidth())
             .aspectRatio(CardShape.Poster.ratio)
             .semantics(mergeDescendants = true) { contentDescription = said },
@@ -221,4 +253,21 @@ internal fun RecordingFallbackCard(
             }
         }
     }
+}
+
+/**
+ * The menu key opens the menu of a tile, card or episode (concept 32, E-M21; OK held is the
+ * element's long click); a screen reader gets the menu as an action named [label].
+ */
+internal fun Modifier.menuKey(label: String, onMenu: ((held: Boolean) -> Unit)?): Modifier = if (onMenu == null) {
+    this
+} else {
+    onKeyEvent { event ->
+        if (event.type == KeyEventType.KeyDown && event.key == Key.Menu) {
+            onMenu(false)
+            true
+        } else {
+            false
+        }
+    }.semantics { customActions = listOf(CustomAccessibilityAction(label) { onMenu(false); true }) }
 }

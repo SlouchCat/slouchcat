@@ -12,19 +12,19 @@ import com.slouchcat.core.browse.recordings.RecordingsUiState
 import com.slouchcat.core.player.LiveGuideCell
 import com.slouchcat.core.player.LiveGuideRow
 import com.slouchcat.core.strings.R
+import java.time.Instant
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.time.Instant
-import java.time.ZoneOffset
 
 /** The plain rules of the guide with recordings after the review of 7c: the key Record (H-6) and the room for the words of the marks (H-4). */
 class LiveTvGuideRulesTest {
     private val now = Instant.parse("2026-12-11T19:47:00Z")
     private val channel = LiveChannel(id = 3, name = "Das Erste", number = 1, scarce = false, favorite = false, groupIds = emptyList())
     private val shown = mutableListOf<RecordingOverlay>()
-    private val recordings = TvRecordings(RecordingsUiState(), images = null, show = { shown += it }, stop = { _, _ -> }, retry = {})
+    private val recordings = TvRecordings(RecordingsUiState(), images = null, show = { overlay, _ -> shown += overlay }, stop = { _, _ -> }, retry = {})
 
     private fun cell(start: String, end: String, state: LiveRecordingMark.State?): Pair<LiveGuideRow, LiveGuideCell> {
         val from = Instant.parse(start)

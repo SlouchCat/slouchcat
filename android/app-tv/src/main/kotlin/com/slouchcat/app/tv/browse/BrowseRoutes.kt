@@ -108,6 +108,17 @@ data object LiveTvPictureRoute
 data object RecordingsRoute
 
 /**
+ * The details of one recording (concept 32, 14.4 and 14.9; mockup `#tv/folge`, `#tv/ersatzkarte`):
+ * a film, a programme or one episode of a series, with every action as a button (E-M21).
+ */
+@Serializable
+data class RecordingRoute(val id: String)
+
+/** A recorded series (concept 32, 14.4; mockup `#tv/serie`): its episodes, each with its menu (E-M6, E-M21). */
+@Serializable
+data class RecordingSeriesRoute(val key: String)
+
+/**
  * Where «Abspielen» of a title leads (stage 4): an audiobook or an episode to the audio player, a
  * podcast to its page (the episodes; its big button plays the newest), every other title to the
  * video player. Open it through `TvNavigator.opener`, which gives `null` while its page is missing.

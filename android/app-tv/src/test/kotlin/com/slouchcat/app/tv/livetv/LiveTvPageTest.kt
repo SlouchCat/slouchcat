@@ -7,12 +7,12 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.requestFocus
 import com.slouchcat.app.tv.audio.AudioFeature
 import com.slouchcat.app.tv.player.PlayerFeature
 import com.slouchcat.app.tv.recordings.RecordingMenuKeys
 import com.slouchcat.app.tv.recordings.RecordingTileKeys
 import com.slouchcat.app.tv.recordings.RecordingsAreaKeys
-import androidx.compose.ui.test.requestFocus
 import com.slouchcat.app.tv.testing.FakeAuth
 import com.slouchcat.app.tv.testing.Pages
 import com.slouchcat.app.tv.testing.TV
@@ -21,10 +21,10 @@ import com.slouchcat.app.tv.testing.label
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveChannelList
-import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.api.generated.models.LiveGuide
 import com.slouchcat.core.api.generated.models.LiveGuideChannel
 import com.slouchcat.core.api.generated.models.LiveProgramme
+import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.api.generated.models.LiveRecordingFolderState
 import com.slouchcat.core.api.generated.models.LiveRecordingMark
 import com.slouchcat.core.api.generated.models.LiveRecordingState
@@ -39,6 +39,11 @@ import com.slouchcat.core.player.LiveGuideSource
 import com.slouchcat.core.player.testing.FakeLivePauseCalls
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
 import com.slouchcat.core.strings.R
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.EmptyCoroutineContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -48,11 +53,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneOffset
-import java.util.concurrent.TimeUnit
-import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * The page «Fernsehen» (concept 32, package 7 step C1; E-M2, E-M16 to E-M18; rule 8): opening it
@@ -295,6 +295,32 @@ class LiveTvPageTest {
         idle(FRAME)
         assertTrue(recordings.calls.toString(), recordings.calls.contains("stop rec-9"))
         pages.waitFor(s(R.string.liveTv_recordings_done_stopped))
+    }
+
+    /** Step C4: a recording of another profile is opened from its line, by the button and in the menu of the line. */
+    @Test
+    fun aRecordingOfAnotherProfileOpensFromTheLineAndItsMenu() {
+        channels = list(channel(3, "Das Erste", 1).copy(now = tagesschau.copy(recording = LiveRecordingMark("rec-9", LiveRecordingMark.State.LiveRecordingMarkStateRecording, canEdit = false))), channel(5, "ZDF", 2))
+        val recordings = FakeRecordings().apply { singles["rec-9"] = com.slouchcat.core.browse.testing.liveRecording(9, com.slouchcat.core.api.generated.models.LiveRecordingState.LiveRecordingStateRecording, canEdit = false) }
+        open(recordings)
+        remote.up()
+        remote.assertFocused("Das Erste")
+        remote.press(Key.Menu)
+        idle(FRAME)
+        assertTrue(exists(LiveTvPageKeys.MENU_OPEN))
+        assertTrue(!exists(LiveTvPageKeys.MENU_RECORD))
+        remote.back()
+        idle(FRAME)
+        remote.right()
+        remote.right()
+        remote.assertFocused(s(R.string.liveTv_recordings_choice_open) + s(R.string.format_separator) + "Das Erste")
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(com.slouchcat.app.tv.recordings.RecordingDetailKeys.PAGE))
+        assertTrue(recordings.calls.none { it.startsWith("stop") })
+        remote.back()
+        idle(FRAME)
+        assertTrue(exists(LiveTvPageKeys.PAGE))
     }
 
     @Test

@@ -1,7 +1,5 @@
 package com.slouchcat.app.tv.recordings
 
-import com.slouchcat.core.browse.recordings.ruleState
-import com.slouchcat.core.browse.recordings.recordingTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,7 +34,9 @@ import com.slouchcat.core.api.generated.models.LiveRecordingFolderState
 import com.slouchcat.core.api.generated.models.LiveRecordingRule
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.browse.recordings.RecordingsTab
+import com.slouchcat.core.browse.recordings.recordingTitle
 import com.slouchcat.core.browse.recordings.recordingWaitRes
+import com.slouchcat.core.browse.recordings.ruleState
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.media.Loadable
@@ -68,7 +68,7 @@ internal object RecordingsAreaFocus {
  * «Läuft gerade», «Geplant» (the next two, waiting ones first), «Serienaufnahmen» (two),
  * «Zuletzt aufgenommen» (three), «Alle Aufnahmen» on top ([onAll], `null` while there is no such
  * page). An empty block says so in a sentence, a block that did not load says so with «Erneut
- * versuchen». Each tile opens the menu of its actions. Not shown at all without recordings (E-M9).
+ * versuchen». OK on a finished tile opens its page, on another its menu; the menu key and OK held open every menu (E-M21). Not shown at all without recordings (E-M9).
  */
 @Composable
 internal fun RecordingsArea(recordings: TvRecordings, focus: FocusMemory, onAll: (() -> Unit)?, modifier: Modifier = Modifier) {
@@ -135,6 +135,7 @@ internal fun RecordingsArea(recordings: TvRecordings, focus: FocusMemory, onAll:
                             onClick = { recordings.open(recording) },
                             modifier = Modifier.weight(1f).focusKey(focus, RecordingsAreaFocus.item(recording.id)),
                             width = null,
+                            onMenu = { held -> recordings.menu(recording, held) },
                         )
                     }
                     // The row keeps its three places with fewer cards.
@@ -274,6 +275,7 @@ private fun Line(recording: LiveRecording, recordings: TvRecordings, focus: Focu
         why = why,
         badge = stateBadge(recording.state),
         onClick = { recordings.open(recording) },
+        onMenu = { held -> recordings.menu(recording, held) },
         warn = waiting,
         modifier = Modifier.focusKey(focus, RecordingsAreaFocus.item(recording.id)).testTag(RecordingTileKeys.line(recording.id)),
     )
@@ -292,6 +294,7 @@ private fun RuleLine(rule: LiveRecordingRule, recordings: TvRecordings, focus: F
         why = if (state.ok) pluralCount(R.plurals.liveTv_recordings_rule_recorded, rule.recordings) else stringResource(state.hint),
         badge = ruleBadge(state, stringResource(state.word)),
         onClick = { recordings.openRule(rule) },
+        onMenu = { held -> recordings.ruleMenu(rule, held) },
         modifier = Modifier.focusKey(focus, RecordingsAreaFocus.item(rule.id)).testTag(RecordingTileKeys.line(rule.id)),
     )
 }

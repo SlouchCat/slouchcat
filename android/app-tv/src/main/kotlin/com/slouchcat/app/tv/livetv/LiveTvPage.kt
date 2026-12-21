@@ -77,6 +77,7 @@ internal object LiveTvPageKeys {
     const val MENU = "livetv-row-menu"
     const val MENU_WATCH = "livetv-row-menu-watch"
     const val MENU_FAVORITE = "livetv-row-menu-favorite"
+    const val MENU_OPEN = "livetv-page-menu-open"
     const val MENU_RECORD = "livetv-row-menu-record"
     const val MENU_GUIDE = "livetv-row-menu-guide"
 
@@ -385,6 +386,7 @@ private fun groupName(group: LiveTvGroup): String = when (group) {
 @Composable
 private fun recordLabel(channel: LiveChannel, mark: LiveRecordingMark?): String = when {
     mark == null -> stringResource(R.string.liveTv_recordings_row_record, channel.name)
+    mark.canEdit != true -> stringResource(R.string.liveTv_recordings_choice_open) + stringResource(R.string.format_separator) + channel.name
     mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording -> stringResource(R.string.liveTv_recordings_row_stop, channel.name)
     else -> stringResource(R.string.liveTv_recordings_row_cancel, channel.name)
 }
@@ -398,15 +400,14 @@ private fun recordTarget(channel: LiveChannel, logo: Any?): RecordTarget {
 /**
  * The button «Aufnehmen» of a line acts on the mark of the programme now ([rowMark]): without one
  * «Aufnehmen»; with one the profile may change, «Aufnahme beenden» or «Aufnahme absagen» after the
- * question. A mark the profile may not change has no button here (its details come with step C4: no
- * button without effect).
+ * question. A mark the profile may not change opens the recording («Aufnahme öffnen», as the phone).
  */
 private fun recordAction(channel: LiveChannel, recordings: TvRecordings, logo: Any?): (() -> Unit)? {
     val mark = rowMark(channel.now)
     return when {
         mark == null -> ({ recordings.record(recordTarget(channel, logo)) })
         mark.canEdit == true -> ({ recordings.stopMark(mark, channel.now?.title ?: channel.name, ask = true) })
-        else -> null
+        else -> recordings.openRecording?.let { open -> { open(mark.id) } }
     }
 }
 
@@ -484,7 +485,11 @@ private fun ChannelLine(
         val record = recordings?.let { recordAction(channel, it, logo(channel)) }
         if (recordings != null && record != null) {
             IconAction(
-                if (mark?.canEdit == true) SlouchcatIcon.Close.vector else SlouchcatIcon.Record.vector,
+                when {
+                    mark == null -> SlouchcatIcon.Record.vector
+                    mark.canEdit == true -> SlouchcatIcon.Close.vector
+                    else -> SlouchcatIcon.Info.vector
+                },
                 recordLabel(channel, mark),
                 onClick = record,
                 pressed = mark != null,
@@ -538,8 +543,21 @@ private fun LineMenu(channel: LiveChannel, recordings: TvRecordings?, logo: (Liv
                 chevron = false,
                 modifier = Modifier.testTag(LiveTvPageKeys.MENU_FAVORITE),
             )
+            val open = recordings?.openRecording
+            if (mark != null && open != null) {
+                TvMenuItem(
+                    stringResource(R.string.liveTv_recordings_choice_open),
+                    onClick = {
+                        onClose()
+                        open(mark.id)
+                    },
+                    icon = SlouchcatIcon.Info.vector,
+                    subtitle = stringResource(R.string.liveTv_recordings_choice_openHelp),
+                    modifier = Modifier.testTag(LiveTvPageKeys.MENU_OPEN),
+                )
+            }
             val record = recordings?.let { recordAction(channel, it, logo(channel)) }
-            if (record != null) {
+            if (record != null && (mark == null || mark.canEdit == true)) {
                 val stop = mark?.canEdit == true
                 TvMenuItem(
                     stringResource(

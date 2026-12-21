@@ -1,6 +1,5 @@
 package com.slouchcat.app.tv.recordings
 
-import com.slouchcat.core.browse.recordings.ruleState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +42,7 @@ import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingRule
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.browse.recordings.RecordingsTab
+import com.slouchcat.core.browse.recordings.ruleState
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.media.Loadable
@@ -55,6 +55,7 @@ internal object RecordingsPageKeys {
     const val PAGE = "recordings-page"
     const val RETRY = "recordings-retry"
     const val EMPTY = "recordings-empty"
+    const val HINT = "recordings-hint"
     const val RUNNING = "run"
     const val UPCOMING = "plan"
     const val RULES = "rule"
@@ -76,8 +77,9 @@ internal object RecordingsPageKeys {
  * and «Fertig» with the chips «Alle», «Filme», «Serien», «Sendungen» (E-M3); no search on the TV
  * (E-M22). A row the server has nothing for is left out, «Fertig» always stands (with its empty
  * sentence); a row that did not load says so with «Erneut versuchen». The storage on top with its
- * warnings (nearly full, quota reached, folder unavailable). Each card opens the menu of its
- * actions; a card that went (deleted, ended) hands the focus to its neighbour. Without the right or
+ * warnings (nearly full, quota reached, folder unavailable). OK on a finished card opens its page
+ * (a series its series, a rule the series of the rule), on a running or planned one its menu; the
+ * menu key and OK held open the menu of every card (E-M21, said in a line on top); a card that went (deleted, ended) hands the focus to its neighbour. Without the right or
  * a folder the page says so (the rail has no entry then, E-M9).
  */
 @Composable
@@ -141,6 +143,8 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
         Column(Modifier.padding(start = start, end = TvDimens.safeX), verticalArrangement = Arrangement.spacedBy(TvDimens.l)) {
             PageHead(SlouchcatIcon.Record.vector, title, all.takeIf { it > 0 }?.toString())
             storage?.let { RecordingStorage(it, Modifier.widthIn(max = TvDimens.Dialog.Width)) }
+            // E-M21: the menu of a card is named on the page, no action is only a gesture.
+            Text(stringResource(R.string.tv_liveTv_menuHint), style = TvType.small, color = SlouchcatTheme.colors.tx3, modifier = Modifier.testTag(RecordingsPageKeys.HINT))
         }
         RecordingRow(stringResource(R.string.liveTv_recordings_tabs_running), RecordingsPageKeys.RUNNING, running, recordings, focus, start)
         // Waiting ones first, with their reason (14.3).
@@ -237,6 +241,7 @@ private fun RecordingRow(
                     recording,
                     recordings.images,
                     onClick = { recordings.open(recording) },
+                    onMenu = { held -> recordings.menu(recording, held) },
                     modifier = modifier.onFocusChanged { if (it.hasFocus && paged.hasMore && index >= shown.size - MORE_AHEAD) recordings.more(tabOf(rowKey)) },
                 )
             }
@@ -266,6 +271,7 @@ private fun RuleRow(rules: Loadable<List<LiveRecordingRule>>, recordings: TvReco
                     progress = null,
                     onClick = { recordings.openRule(rule) },
                     modifier = modifier.testTag(RecordingTileKeys.fallback(rule.id)),
+                    onMenu = { held -> recordings.ruleMenu(rule, held) },
                 )
             }
         }

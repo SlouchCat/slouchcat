@@ -22,9 +22,9 @@ import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveRecordingMark
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.player.LiveGuideCell
 import com.slouchcat.core.player.LiveGuideRow
-import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.strings.R
 import java.time.Instant
 
@@ -32,6 +32,7 @@ import java.time.Instant
 internal object GuideChoiceKeys {
     const val MENU = "guide-choice"
     const val WATCH = "guide-choice-watch"
+    const val OPEN = "guide-choice-open"
     const val RECORD = "guide-choice-record"
     const val STOP = "guide-choice-stop"
     const val CANCEL = "guide-choice-cancel"
@@ -89,6 +90,7 @@ internal fun GuideChoiceMenu(
     onWatch: (Long) -> Unit,
     onDismiss: () -> Unit,
     onHandOff: () -> Unit,
+    onOpen: ((String) -> Unit)? = null,
 ) {
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
@@ -113,6 +115,19 @@ internal fun GuideChoiceMenu(
                 chevron = false,
                 modifier = Modifier.focusRequester(first).testTag(GuideChoiceKeys.WATCH),
             )
+            // «Aufnahme öffnen» of any mark, also one the profile may not change (step C4); the danger after it (14.6).
+            if (mark != null && onOpen != null) {
+                TvMenuItem(
+                    stringResource(R.string.liveTv_recordings_choice_open),
+                    onClick = {
+                        onDismiss()
+                        onOpen(mark.id)
+                    },
+                    icon = SlouchcatIcon.Info.vector,
+                    subtitle = stringResource(R.string.liveTv_recordings_choice_openHelp),
+                    modifier = Modifier.testTag(GuideChoiceKeys.OPEN),
+                )
+            }
             when {
                 mark?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording -> if (mark.canEdit == true) {
                     TvMenuItem(

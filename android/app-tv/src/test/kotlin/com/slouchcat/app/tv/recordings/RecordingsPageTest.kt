@@ -7,6 +7,8 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.requestFocus
 import com.slouchcat.app.tv.audio.AudioFeature
+import com.slouchcat.app.tv.livetv.LastLiveChannel
+import com.slouchcat.app.tv.livetv.LiveChannels
 import com.slouchcat.app.tv.livetv.LiveTvFeature
 import com.slouchcat.app.tv.player.PlayerFeature
 import com.slouchcat.app.tv.shell.ShellTags
@@ -29,9 +31,9 @@ import com.slouchcat.core.browse.testing.recordingRule
 import com.slouchcat.core.browse.testing.recordingStorage
 import com.slouchcat.core.browse.testing.sessionInfo
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
-import com.slouchcat.app.tv.livetv.LastLiveChannel
-import com.slouchcat.app.tv.livetv.LiveChannels
 import com.slouchcat.core.strings.R
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.EmptyCoroutineContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -41,8 +43,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
-import java.util.concurrent.TimeUnit
-import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * The page «Aufnahmen» of the TV (concept 32, package 7 step C2; E-M15; rule 8): the rail entry
@@ -233,8 +233,11 @@ class RecordingsPageTest {
         remote.settle()
         remote.right()
         assertTrue(remote.focusedLabel(), focused(RecordingTileKeys.fallback("rec-5")))
-        remote.ok()
+        // OK opens the details of a finished one (step C4); its menu comes with the menu key, «Aufnahme öffnen» first.
+        remote.press(androidx.compose.ui.input.key.Key.Menu)
         idle(FRAME)
+        remote.assertFocused(s(R.string.liveTv_recordings_choice_open))
+        remote.down()
         remote.assertFocused(s(R.string.liveTv_recordings_delete_button))
         remote.ok()
         idle(FRAME)

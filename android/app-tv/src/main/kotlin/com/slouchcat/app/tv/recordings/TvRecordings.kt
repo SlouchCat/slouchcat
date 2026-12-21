@@ -1,6 +1,7 @@
 package com.slouchcat.app.tv.recordings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -15,6 +16,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.slouchcat.app.tv.TvGraph
+import com.slouchcat.app.tv.browse.RecordingRoute
+import com.slouchcat.app.tv.browse.RecordingSeriesRoute
+import com.slouchcat.app.tv.shell.TvNavigator
+import com.slouchcat.app.tv.ui.LocalOpenedByHeldOk
 import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingKind
 import com.slouchcat.core.api.generated.models.LiveRecordingLevel
@@ -25,7 +30,6 @@ import com.slouchcat.core.browse.recordings.RecordingActionMessage
 import com.slouchcat.core.browse.recordings.RecordingActionsViewModel
 import com.slouchcat.core.browse.recordings.RecordingsMessage
 import com.slouchcat.core.browse.recordings.RecordingsTab
-import com.slouchcat.core.media.data.RecordingFilter
 import com.slouchcat.core.browse.recordings.RecordingsUiState
 import com.slouchcat.core.browse.recordings.RecordingsViewModel
 import com.slouchcat.core.browse.recordings.recordingErrorRes
@@ -36,6 +40,7 @@ import com.slouchcat.core.browse.recordings.stoppedText
 import com.slouchcat.core.media.LoadError
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.ServerImages
+import com.slouchcat.core.media.data.RecordingFilter
 import com.slouchcat.core.strings.R
 import java.time.OffsetDateTime
 
@@ -74,7 +79,7 @@ internal sealed interface RecordingOverlay {
 internal class TvRecordings internal constructor(
     val state: RecordingsUiState,
     val images: ServerImages?,
-    private val show: (RecordingOverlay) -> Unit,
+    private val show: (RecordingOverlay, Boolean) -> Unit,
     private val stop: (LiveRecordingMark, Int) -> Unit,
     val retry: () -> Unit,
     /** The kind of «Fertig» (E-M3; filter chips of the page «Aufnahmen»). */
@@ -83,6 +88,10 @@ internal class TvRecordings internal constructor(
     val more: (RecordingsTab) -> Unit = {},
     /** «Erneut versuchen» of one list: only that list again (H-9 of the review of 7c). */
     val retryRow: (RecordingsTab) -> Unit = { retry() },
+    /** The details of a recording by its id (step C4); `null` while that page is not registered. */
+    val openRecording: ((String) -> Unit)? = null,
+    /** The page of a recorded series by its key (step C4); `null` while that page is not registered. */
+    val openSeries: ((String) -> Unit)? = null,
 ) {
     /** The profile has recordings (L-2): the area, the buttons and the marks are there. */
     val available: Boolean get() = state.available
@@ -97,7 +106,7 @@ internal class TvRecordings internal constructor(
     /** The quota of the account is reached (E-M5: planning warns, an instant recording is refused by the server). */
     val quotaReached: Boolean get() = (state.storage as? Loadable.Ready)?.value?.level == LiveRecordingLevel.LiveRecordingLevelReached
 
-    fun record(target: RecordTarget) = show(RecordingOverlay.Record(target))
+    fun record(target: RecordTarget) = show(RecordingOverlay.Record(target), false)
 
     /**
      * A mark the profile may change ([LiveRecordingMark.canEdit]): a running one is ended after the
@@ -107,19 +116,45 @@ internal class TvRecordings internal constructor(
      */
     fun stopMark(mark: LiveRecordingMark, title: String, ask: Boolean, rule: Boolean = false) {
         val running = mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording
-        if (running || ask) show(RecordingOverlay.StopMark(mark, title)) else stop(mark, stopOutcome(running = false, rule = rule, removed = true))
+        if (running || ask) show(RecordingOverlay.StopMark(mark, title), false) else stop(mark, stopOutcome(running = false, rule = rule, removed = true))
     }
 
-    /** The menu of a recording of a list: running, planned or waiting, or finished. */
-    fun open(recording: LiveRecording) = show(
+    /**
+     * OK on a recording of a list (E-M21, mockup `#tv/aufnahmen`): a finished one opens its page
+     * (a group of a series the series, [recordingTarget]); a running, planned or waiting one its menu.
+     */
+    fun open(recording: LiveRecording) {
+        val finished = recording.state !in OPEN
+        val series = recording.seriesKey?.takeIf { isSeriesCard(recording) }
+        when {
+            finished && series != null && openSeries != null -> openSeries(series)
+            finished && series == null && openRecording != null -> openRecording(recording.id)
+            else -> menu(recording)
+        }
+    }
+
+    /** The menu of a recording of a list (the menu key, OK held: [held]): running, planned or waiting, or finished. */
+    fun menu(recording: LiveRecording, held: Boolean = false) = show(
         when (recording.state) {
             LiveRecordingState.LiveRecordingStateRecording -> RecordingOverlay.Running(recording)
             LiveRecordingState.LiveRecordingStatePlanned, LiveRecordingState.LiveRecordingStateWaiting -> RecordingOverlay.Planned(recording)
             else -> RecordingOverlay.Finished(recording)
         },
+        held,
     )
 
-    fun openRule(rule: LiveRecordingRule) = show(RecordingOverlay.Rule(rule))
+    /** OK on a rule: the page of its series when it has one, else its menu. */
+    fun openRule(rule: LiveRecordingRule) {
+        val key = rule.seriesKey
+        if (key != null && openSeries != null) openSeries(key) else ruleMenu(rule)
+    }
+
+    /** The menu of a rule (the menu key, OK held: [held]). */
+    fun ruleMenu(rule: LiveRecordingRule, held: Boolean = false) = show(RecordingOverlay.Rule(rule), held)
+
+    private companion object {
+        val OPEN = setOf(LiveRecordingState.LiveRecordingStatePlanned, LiveRecordingState.LiveRecordingStateWaiting, LiveRecordingState.LiveRecordingStateRecording)
+    }
 }
 
 /**
@@ -129,7 +164,13 @@ internal class TvRecordings internal constructor(
  * read again). [onClosed]: a menu or question closed (the page puts its focus back).
  */
 @Composable
-internal fun rememberTvRecordings(graph: TvGraph, owner: ViewModelStoreOwner, onChanged: () -> Unit = {}, onClosed: () -> Unit = {}): TvRecordings {
+internal fun rememberTvRecordings(
+    graph: TvGraph,
+    owner: ViewModelStoreOwner,
+    onChanged: () -> Unit = {},
+    onClosed: () -> Unit = {},
+    navigator: TvNavigator? = null,
+): TvRecordings {
     val epoch by graph.session.epoch.collectAsStateWithLifecycle()
     val area = viewModel(owner, key = "$AREA-$epoch") { RecordingsViewModel(graph.session, graph.media.recordings) }
     val actions = viewModel(owner, key = "$ACTIONS-$epoch") { RecordingActionsViewModel(graph.session, graph.media.recordings) }
@@ -137,6 +178,10 @@ internal fun rememberTvRecordings(graph: TvGraph, owner: ViewModelStoreOwner, on
     val busy by actions.busy.collectAsStateWithLifecycle()
     val resources = LocalResources.current
     var overlay by remember { mutableStateOf<RecordingOverlay?>(null) }
+    // The menu shown was opened by OK held: it swallows that OK until it is let go.
+    var held by remember { mutableStateOf(false) }
+    val openRecording = navigator?.takeIf { it.canOpen(RecordingRoute::class) }?.let { nav -> { id: String -> nav.navigate(RecordingRoute(id)) } }
+    val openSeries = navigator?.takeIf { it.canOpen(RecordingSeriesRoute::class) }?.let { nav -> { key: String -> nav.navigate(RecordingSeriesRoute(key)) } }
     // The words of the next «Stopped»: ended, called off, the planning removed (W-B of the review of 7b).
     var stopWords by remember { mutableStateOf<Int?>(null) }
     // What the next message names: the title ordered.
@@ -195,11 +240,17 @@ internal fun rememberTvRecordings(graph: TvGraph, owner: ViewModelStoreOwner, on
         onClosed()
     }
     // A step from one menu to its question keeps the page's focus where it is until the question closes.
-    val next: (RecordingOverlay) -> Unit = { overlay = it }
+    val next: (RecordingOverlay) -> Unit = {
+        held = false
+        overlay = it
+    }
+    // «Aufnahme öffnen» of a menu: the menu closes, the page opens.
+    val openOf: (LiveRecording) -> (() -> Unit)? = { recording -> openRecording?.let { open -> { close(); open(recording.id) } } }
     val stopMark: (LiveRecordingMark, Int) -> Unit = { mark, words ->
         stopWords = words
         actions.onStop(mark.id)
     }
+    CompositionLocalProvider(LocalOpenedByHeldOk provides held) {
     when (val shown = overlay) {
         null -> Unit
         is RecordingOverlay.Record -> RecordMenu(
@@ -225,13 +276,14 @@ internal fun rememberTvRecordings(graph: TvGraph, owner: ViewModelStoreOwner, on
         }
         is RecordingOverlay.Planned -> PlannedMenu(
             shown.recording,
+            onOpen = openOf(shown.recording),
             onRemove = {
                 called = shown.recording
                 area.onStop(shown.recording)
             },
             onDismiss = close,
         )
-        is RecordingOverlay.Running -> RunningMenu(shown.recording, OffsetDateTime.now(), onStop = { next(RecordingOverlay.Stop(shown.recording)) }, onDismiss = close)
+        is RecordingOverlay.Running -> RunningMenu(shown.recording, OffsetDateTime.now(), onOpen = openOf(shown.recording), onStop = { next(RecordingOverlay.Stop(shown.recording)) }, onDismiss = close)
         is RecordingOverlay.Stop -> StopQuestion(
             running = true,
             recordingTitle(shown.recording),
@@ -241,12 +293,41 @@ internal fun rememberTvRecordings(graph: TvGraph, owner: ViewModelStoreOwner, on
             },
             onDismiss = close,
         )
-        is RecordingOverlay.Rule -> RuleMenu(shown.rule, onDelete = { next(RecordingOverlay.DeleteRule(shown.rule)) }, onDismiss = close)
+        is RecordingOverlay.Rule -> RuleMenu(
+            shown.rule,
+            onSeries = shown.rule.seriesKey?.let { key -> openSeries?.let { open -> { close(); open(key) } } },
+            onDelete = { next(RecordingOverlay.DeleteRule(shown.rule)) },
+            onDismiss = close,
+        )
         is RecordingOverlay.DeleteRule -> DeleteRuleQuestion(shown.rule, onConfirm = { area.onDeleteRule(shown.rule) }, onDismiss = close)
-        is RecordingOverlay.Finished -> FinishedMenu(shown.recording, onDelete = { next(RecordingOverlay.Delete(shown.recording)) }, onDismiss = close)
+        is RecordingOverlay.Finished -> {
+            val recording = shown.recording
+            val series = recording.seriesKey?.takeIf { isSeriesCard(recording) }
+            FinishedMenu(
+                recording,
+                onOpen = if (series != null) openSeries?.let { open -> { close(); open(series) } } else openOf(recording),
+                onDelete = { next(RecordingOverlay.Delete(recording)) },
+                onDismiss = close,
+            )
+        }
         is RecordingOverlay.Delete -> DeleteQuestion(shown.recording, onConfirm = { area.onDelete(shown.recording) }, onDismiss = close)
     }
-    return TvRecordings(state, area.images, show = { overlay = it }, stop = stopMark, retry = area::retry, filter = area::onFilter, more = area::onMore, retryRow = area::retry)
+    }
+    return TvRecordings(
+        state,
+        area.images,
+        show = { shown, byHold ->
+            held = byHold
+            overlay = shown
+        },
+        stop = stopMark,
+        retry = area::retry,
+        filter = area::onFilter,
+        more = area::onMore,
+        retryRow = area::retry,
+        openRecording = openRecording,
+        openSeries = openSeries,
+    )
 }
 
 private const val AREA = "tv-recordings"

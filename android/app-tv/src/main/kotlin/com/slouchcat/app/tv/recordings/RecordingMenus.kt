@@ -1,7 +1,5 @@
 package com.slouchcat.app.tv.recordings
 
-import com.slouchcat.core.browse.recordings.ruleState
-import com.slouchcat.core.browse.recordings.recordingTitle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,7 +39,9 @@ import com.slouchcat.core.api.generated.models.LiveRecordingKind
 import com.slouchcat.core.api.generated.models.LiveRecordingRule
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.browse.recordings.recordingKindRes
+import com.slouchcat.core.browse.recordings.recordingTitle
 import com.slouchcat.core.browse.recordings.recordingWaitRes
+import com.slouchcat.core.browse.recordings.ruleState
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.strings.R
@@ -88,6 +88,8 @@ internal object RecordingMenuKeys {
     const val DELETE = "recording-delete"
     const val DELETE_RULE = "recording-delete-rule"
     const val CLOSE = "recording-close"
+    const val OPEN = "recording-open"
+    const val SERIES_OPEN = "recording-series-open"
 
     fun length(minutes: Int) = "record-length-$minutes"
 }
@@ -258,13 +260,27 @@ private fun Facts(rows: List<Pair<String, String>>) {
 private fun CloseItem(onDismiss: () -> Unit, modifier: Modifier) =
     TvMenuItem(stringResource(R.string.common_close), onClick = onDismiss, icon = SlouchcatIcon.Close.vector, chevron = false, modifier = modifier.testTag(RecordingMenuKeys.CLOSE))
 
+/** «Aufnahme öffnen» (or [title]) of a menu: the page of the recording, first and with the focus; danger actions follow it (14.6). */
+@Composable
+private fun OpenItem(onOpen: () -> Unit, first: FocusRequester, title: Int = R.string.liveTv_recordings_choice_open, tag: String = RecordingMenuKeys.OPEN) =
+    TvMenuItem(
+        stringResource(title),
+        onClick = onOpen,
+        icon = SlouchcatIcon.Info.vector,
+        subtitle = stringResource(R.string.liveTv_recordings_choice_openHelp).takeIf { title == R.string.liveTv_recordings_choice_open },
+        modifier = Modifier.focusRequester(first).testTag(tag),
+    )
+
+/** The requester of a danger item or «Schliessen»: the first item only without «Aufnahme öffnen». */
+private fun FocusRequester.unless(open: Boolean): Modifier = if (open) Modifier else Modifier.focusRequester(this)
+
 /**
  * «Geplante Aufnahme» or «Wartende Aufnahme» (14.4, 14.9): title, channel, day, time, kind and
  * «Erstellt von», the reason of a waiting one, the note of a series; with `canEdit` «Planung
  * entfernen» without another question (in the danger colour), else the sentence of 9.2.
  */
 @Composable
-internal fun PlannedMenu(recording: LiveRecording, onRemove: () -> Unit, onDismiss: () -> Unit) {
+internal fun PlannedMenu(recording: LiveRecording, onRemove: () -> Unit, onDismiss: () -> Unit, onOpen: (() -> Unit)? = null) {
     val waiting = recording.state == LiveRecordingState.LiveRecordingStateWaiting
     val first = remember { FocusRequester() }
     TvSideMenu(stringResource(if (waiting) R.string.liveTv_recordings_planned_titleWaiting else R.string.liveTv_recordings_planned_title), onDismiss = onDismiss, initialFocus = first) {
@@ -281,6 +297,7 @@ internal fun PlannedMenu(recording: LiveRecording, onRemove: () -> Unit, onDismi
                 ),
             )
             if (waiting) recordingWaitRes(recording.waitReason)?.let { TvNote(stringResource(it), tone = NoteTone.Warn, small = true) }
+            onOpen?.let { OpenItem(it, first) }
             val series = recording.kind == LiveRecordingKind.LiveRecordingKindSeries
             when {
                 recording.notRunHere -> TvNote(stringResource(R.string.liveTv_recordings_sandbox_recording), small = true)
@@ -296,12 +313,12 @@ internal fun PlannedMenu(recording: LiveRecording, onRemove: () -> Unit, onDismi
                         subtitle = stringResource(if (series) R.string.liveTv_recordings_choice_cancelRuleHelp else R.string.liveTv_recordings_choice_cancelHelp),
                         chevron = false,
                         danger = true,
-                        modifier = Modifier.focusRequester(first).testTag(RecordingMenuKeys.REMOVE),
+                        modifier = first.unless(onOpen != null).testTag(RecordingMenuKeys.REMOVE),
                     )
                 }
                 else -> TvNote(stringResource(R.string.liveTv_recordings_planned_notYours), small = true)
             }
-            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, Modifier.focusRequester(first))
+            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, first.unless(onOpen != null))
         }
     }
 }
@@ -312,7 +329,7 @@ internal fun PlannedMenu(recording: LiveRecording, onRemove: () -> Unit, onDismi
  * sentence of 9.2. The player of a recording comes with step C6.
  */
 @Composable
-internal fun RunningMenu(recording: LiveRecording, now: OffsetDateTime, onStop: () -> Unit, onDismiss: () -> Unit) {
+internal fun RunningMenu(recording: LiveRecording, now: OffsetDateTime, onStop: () -> Unit, onDismiss: () -> Unit, onOpen: (() -> Unit)? = null) {
     val first = remember { FocusRequester() }
     val title = recordingTitle(recording)
     TvSideMenu(title, onDismiss = onDismiss, initialFocus = first) {
@@ -325,6 +342,7 @@ internal fun RunningMenu(recording: LiveRecording, now: OffsetDateTime, onStop: 
                     recording.createdByProfile?.let { stringResource(R.string.liveTv_recordings_planned_createdBy) to it },
                 ),
             )
+            onOpen?.let { OpenItem(it, first) }
             when {
                 recording.notRunHere -> TvNote(stringResource(R.string.liveTv_recordings_sandbox_recording), small = true)
                 recording.canEdit -> TvMenuItem(
@@ -337,11 +355,11 @@ internal fun RunningMenu(recording: LiveRecording, now: OffsetDateTime, onStop: 
                     subtitle = stringResource(R.string.liveTv_recordings_choice_stopHelp),
                     chevron = false,
                     danger = true,
-                    modifier = Modifier.focusRequester(first).testTag(RecordingMenuKeys.STOP),
+                    modifier = first.unless(onOpen != null).testTag(RecordingMenuKeys.STOP),
                 )
                 else -> TvNote(stringResource(R.string.liveTv_recordings_detail_notYours), small = true)
             }
-            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, Modifier.focusRequester(first))
+            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, first.unless(onOpen != null))
         }
     }
 }
@@ -358,10 +376,10 @@ internal fun runningText(recording: LiveRecording, now: OffsetDateTime): String 
 /**
  * A series rule (14.4): the channel, what it records, the next episode and how many are there, its
  * state with word and hint, «Erstellt von»; with `canEdit` «Serienregel löschen» (in the danger
- * colour, after the question of [onDelete]). The page of the series comes with step C4.
+ * colour, after the question of [onDelete]). «Alle Folgen der Serie» ([onSeries]) opens the page of its series.
  */
 @Composable
-internal fun RuleMenu(rule: LiveRecordingRule, onDelete: () -> Unit, onDismiss: () -> Unit) {
+internal fun RuleMenu(rule: LiveRecordingRule, onDelete: () -> Unit, onDismiss: () -> Unit, onSeries: (() -> Unit)? = null) {
     val first = remember { FocusRequester() }
     val state = ruleState(rule)
     TvSideMenu(rule.title, onDismiss = onDismiss, initialFocus = first) {
@@ -377,6 +395,7 @@ internal fun RuleMenu(rule: LiveRecordingRule, onDelete: () -> Unit, onDismiss: 
             )
             Text(pluralCount(R.plurals.liveTv_recordings_rule_recorded, rule.recordings), style = TvType.small, color = SlouchcatTheme.colors.tx2)
             TvNote(stringResource(state.hint), tone = if (state.ok) NoteTone.Plain else NoteTone.Warn, small = true)
+            onSeries?.let { OpenItem(it, first, R.string.liveTv_recordings_detail_allEpisodes, RecordingMenuKeys.SERIES_OPEN) }
             val deletable = rule.canEdit && !rule.notRunHere
             if (deletable) {
                 TvMenuItem(
@@ -388,23 +407,23 @@ internal fun RuleMenu(rule: LiveRecordingRule, onDelete: () -> Unit, onDismiss: 
                     icon = SlouchcatIcon.Trash.vector,
                     chevron = false,
                     danger = true,
-                    modifier = Modifier.focusRequester(first).testTag(RecordingMenuKeys.DELETE_RULE),
+                    modifier = first.unless(onSeries != null).testTag(RecordingMenuKeys.DELETE_RULE),
                 )
             } else {
                 if (rule.notRunHere) TvNote(stringResource(R.string.liveTv_recordings_sandbox_rule), small = true)
-                CloseItem(onDismiss, Modifier.focusRequester(first))
+                CloseItem(onDismiss, first.unless(onSeries != null))
             }
         }
     }
 }
 
 /**
- * What a finished recording offers before its page exists (step C4): state, channel, day, time
- * and the reason; with `canEdit` «Löschen» (in the danger colour, after the question of
- * [onDelete]). The player comes with step C6.
+ * The menu of a finished recording (the menu key, OK held; E-M21): state, channel, day, time
+ * and the reason; «Aufnahme öffnen» ([onOpen]), with `canEdit` «Löschen» (in the danger colour,
+ * after the question of [onDelete]).
  */
 @Composable
-internal fun FinishedMenu(recording: LiveRecording, onDelete: () -> Unit, onDismiss: () -> Unit) {
+internal fun FinishedMenu(recording: LiveRecording, onDelete: () -> Unit, onDismiss: () -> Unit, onOpen: (() -> Unit)? = null) {
     val first = remember { FocusRequester() }
     TvSideMenu(recordingTitle(recording), onDismiss = onDismiss, initialFocus = first) {
         Column(verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
@@ -418,6 +437,7 @@ internal fun FinishedMenu(recording: LiveRecording, onDelete: () -> Unit, onDism
                 ),
             )
             recordingNote(recording)?.let { TvNote(it, tone = if (recording.state == LiveRecordingState.LiveRecordingStateFailed) NoteTone.Bad else NoteTone.Warn, small = true) }
+            onOpen?.let { OpenItem(it, first) }
             when {
                 recording.notRunHere -> TvNote(stringResource(R.string.liveTv_recordings_sandbox_recording), small = true)
                 recording.canEdit -> TvMenuItem(
@@ -429,11 +449,11 @@ internal fun FinishedMenu(recording: LiveRecording, onDelete: () -> Unit, onDism
                     icon = SlouchcatIcon.Trash.vector,
                     chevron = false,
                     danger = true,
-                    modifier = Modifier.focusRequester(first).testTag(RecordingMenuKeys.DELETE),
+                    modifier = first.unless(onOpen != null).testTag(RecordingMenuKeys.DELETE),
                 )
                 else -> TvNote(stringResource(R.string.liveTv_recordings_detail_notYours), small = true)
             }
-            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, Modifier.focusRequester(first))
+            if (!recording.canEdit || recording.notRunHere) CloseItem(onDismiss, first.unless(onOpen != null))
         }
     }
 }

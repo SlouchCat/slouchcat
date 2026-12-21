@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +38,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
-import androidx.compose.material3.Icon
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.LocalContentColor
@@ -84,6 +84,8 @@ fun TvButton(
     small: Boolean = false,
     enabled: Boolean = true,
     trailing: String? = null,
+    /** An action that ends or removes something (concept 32 14.6): at rest its text takes the danger colour; in focus it turns light like every button. */
+    danger: Boolean = false,
 ) {
     val c = SlouchcatTheme.colors
     val shape = CircleShape
@@ -92,10 +94,11 @@ fun TvButton(
         TvButtonKind.Primary -> c.accent
         TvButtonKind.Ghost -> Color.Transparent
     }
-    val restText = when (kind) {
-        TvButtonKind.Primary -> c.onAccent
-        TvButtonKind.Ghost -> c.tx2
-        TvButtonKind.Standard -> c.tx
+    val restText = when {
+        danger && kind != TvButtonKind.Primary -> c.danger
+        kind == TvButtonKind.Primary -> c.onAccent
+        kind == TvButtonKind.Ghost -> c.tx2
+        else -> c.tx
     }
     val frame = if (kind == TvButtonKind.Ghost) c.frame else Color.Transparent
     Surface(
