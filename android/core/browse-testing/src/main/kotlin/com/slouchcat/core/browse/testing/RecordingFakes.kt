@@ -92,6 +92,9 @@ class FakeRecordings(
     var hits: List<LiveRecordingMatchHit> = emptyList()
     val orders = mutableListOf<Any>()
 
+    /** Every order of `create` as it was sent, also one the server refused; [orders] holds only those it took. */
+    val asked = mutableListOf<LiveRecordingCreate>()
+
     /** Answers of the next call by name, each used once (a refusal and then a second try that passes); before [failures]. */
     val nextFailures: MutableMap<String, ApiResult<Nothing>> = mutableMapOf()
 
@@ -147,7 +150,7 @@ class FakeRecordings(
 
     override suspend fun rules(server: HttpUrl) = answer("rules") { ruleList.toList() }
 
-    override suspend fun create(server: HttpUrl, order: LiveRecordingCreate) = answer("create", "${order.channelId} instant=${order.instant == true}") {
+    override suspend fun create(server: HttpUrl, order: LiveRecordingCreate) = answer("create", "${order.channelId} instant=${order.instant == true}".also { asked += order }) {
         orders += order
         if (hidden) RecordingOrder.Hidden else RecordingOrder.Seen(liveRecording(99, LiveRecordingState.LiveRecordingStatePlanned))
     }

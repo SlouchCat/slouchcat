@@ -249,7 +249,9 @@ internal fun liveTvRecordings(
                     }
                     choice is RecordChoice.Length -> actions.onRecordNow(shown.channelId, choice.minutes)
                     choice == RecordChoice.Series && start != null -> actions.onRecordSeries(shown.channelId, start, end, shown.running, now)
-                    shown.running || start == null -> actions.onRecordNow(shown.channelId)
+                    start == null -> actions.onRecordNow(shown.channelId)
+                    // A running programme from now, by its start: the server records that one and no other.
+                    shown.running -> actions.onRecordRunning(shown.channelId, start, end, now)
                     else -> actions.onRecord(shown.channelId, start, end, now)
                 }
             },

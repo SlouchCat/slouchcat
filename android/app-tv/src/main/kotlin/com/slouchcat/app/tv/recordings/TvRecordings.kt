@@ -291,7 +291,9 @@ internal fun rememberTvRecordings(
                     }
                     choice is RecordChoice.Length -> actions.onRecordNow(target.channelId, choice.minutes)
                     choice == RecordChoice.Series && start != null -> actions.onRecordSeries(target.channelId, start, end, target.running, now)
-                    target.running || start == null -> actions.onRecordNow(target.channelId)
+                    start == null -> actions.onRecordNow(target.channelId)
+                    // A running programme from now, by its start: the server records that one and no other.
+                    target.running -> actions.onRecordRunning(target.channelId, start, end, now)
                     else -> actions.onRecord(target.channelId, start, end, now)
                 }
             },

@@ -73,6 +73,10 @@ class LiveTvGuideRecordingsTest {
     /** The clock from the first order on, where it goes on while the server answers. */
     private var afterFirstOrder: Instant? = null
 
+    /** How often the list of channels and the guide were asked. */
+    private var lists = 0
+    private var guides = 0
+
     /** The guide does not answer (any more). */
     private var refused = false
 
@@ -107,11 +111,11 @@ class LiveTvGuideRecordingsTest {
 
     private val live = LiveTvFeature(
         player = { _, _ -> player },
-        channels = { LiveChannels { ApiResult.Ok(LiveChannelList(channels, emptyList())) } },
+        channels = { LiveChannels { lists++; ApiResult.Ok(LiveChannelList(channels, emptyList())) } },
         codecs = { _, _ -> null },
         last = { LastLiveChannel.None },
         background = EmptyCoroutineContext,
-        guide = { LiveGuideSource { _, _ -> gate?.await(); if (refused) ApiResult.Offline else ApiResult.Ok(LiveGuide(channels.map { LiveGuideChannel(it.id, programmes[it.id].orEmpty()) })) } },
+        guide = { LiveGuideSource { _, _ -> guides++; gate?.await(); if (refused) ApiResult.Offline else ApiResult.Ok(LiveGuide(channels.map { LiveGuideChannel(it.id, programmes[it.id].orEmpty()) })) } },
         wallClock = { afterFirstOrder?.takeIf { orders().isNotEmpty() } ?: now },
         zone = { ZoneId.of("Europe/Zurich") },
     )
@@ -453,6 +457,80 @@ class LiveTvGuideRecordingsTest {
         orderMagazin(series = true, ordered = "2026-12-11T20:59:59Z")
         assertEquals(listOf("createRule 5", "create 5 instant=false"), orders())
         pages.waitFor(s(R.string.liveTv_recordings_done_seriesHalf, s(R.string.liveTv_recordings_choice_ended)))
+    }
+
+    /**
+     * «Tagesschau» runs when «Aufnehmen» opens; [series] or once. Every order from now names the
+     * programme by its start: the server records that one while it runs and no other.
+     */
+    private fun orderTagesschau(series: Boolean) {
+        openGuide()
+        remote.assertFocused("Tagesschau")
+        remote.press(Key.MediaRecord)
+        idle(FRAME)
+        if (series) {
+            compose.onNode(hasTestTag(RecordingMenuKeys.SERIES)).requestFocus()
+            remote.settle()
+            remote.ok()
+            idle(FRAME)
+            compose.onNode(hasTestTag(RecordingMenuKeys.SUBMIT)).requestFocus()
+            remote.settle()
+        }
+        compose.onNode(hasTestTag(RecordingMenuKeys.SUBMIT)).assertExistsAndFocus()
+        remote.ok()
+        idle(FRAME)
+        idle(FRAME)
+    }
+
+    private fun instantOrders() = recordings.asked.filter { it.instant == true }
+
+    @Test
+    fun theRunningProgrammeIsOrderedFromNowByItsStart() {
+        orderTagesschau(series = false)
+        assertEquals(listOf("create 3 instant=true"), orders())
+        assertEquals(listOf(at("2026-12-11T19:30:00Z")), instantOrders().map { it.programmeStart })
+        pages.waitFor(s(R.string.liveTv_recordings_done_started, "Tagesschau"))
+    }
+
+    @Test
+    fun theRunningEpisodeOfASeriesIsOrderedFromNowByItsStart() {
+        orderTagesschau(series = true)
+        assertEquals(listOf("createRule 3", "create 3 instant=true"), orders())
+        assertEquals(listOf(at("2026-12-11T19:30:00Z")), instantOrders().map { it.programmeStart })
+        pages.waitFor(s(R.string.liveTv_recordings_done_series))
+    }
+
+    /** The server no longer runs that programme (it moved, or the clock is ahead): nothing more is ordered, the guide and the list are read again. */
+    @Test
+    fun aRunningProgrammeTheServerRefusesOrdersNothingMore() {
+        refuseTheProgramme()
+        val read = lists to guides
+        orderTagesschau(series = false)
+        assertEquals(listOf("create 3 instant=true"), orders())
+        assertEquals(listOf(at("2026-12-11T19:30:00Z")), instantOrders().map { it.programmeStart })
+        pages.waitFor(s(R.string.errors_code_programme_changed))
+        assertTrue("the list again", lists > read.first)
+        assertTrue("the guide again", guides > read.second)
+    }
+
+    @Test
+    fun theRunningEpisodeTheServerRefusesKeepsTheRule() {
+        refuseTheProgramme()
+        val read = lists to guides
+        orderTagesschau(series = true)
+        assertEquals(listOf("createRule 3", "create 3 instant=true"), orders())
+        assertEquals(listOf(at("2026-12-11T19:30:00Z")), instantOrders().map { it.programmeStart })
+        pages.waitFor(s(R.string.liveTv_recordings_done_seriesHalf, s(R.string.errors_code_programme_changed)))
+        assertTrue("the list again", lists > read.first)
+        assertTrue("the guide again", guides > read.second)
+    }
+
+    /** After the server refused the programme by its start, the second order from now names it too. */
+    @Test
+    fun theOrderFromNowAfterARefusalNamesTheProgramme() {
+        refuseTheProgramme()
+        orderMagazin(series = false, ordered = "2026-12-11T20:31:00Z")
+        assertEquals(listOf(at("2026-12-11T20:30:00Z")), instantOrders().map { it.programmeStart })
     }
 
     @Test

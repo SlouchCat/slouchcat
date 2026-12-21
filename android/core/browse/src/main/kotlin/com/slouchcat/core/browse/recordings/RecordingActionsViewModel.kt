@@ -54,6 +54,11 @@ sealed interface RecordingActionMessage {
  * a rule. Which programme may be recorded and which mark a profile may change is the server's
  * (`canEdit` of the marks, V-6; rule 12). After each answer the page reads its marks again.
  *
+ * Every order from now of a known programme names it by its start: the server records that one while
+ * it runs and refuses with 409 `programme_changed` otherwise (a programme that moved, a clock that is
+ * ahead); nothing more is ordered then, and the page reads the guide and the list again. Only a length
+ * without a programme goes without.
+ *
  * Whether a programme has begun is the server's as well: one that was still to come when its dialog
  * opened is ordered by its start, whatever the device's clock says. Were that clock ahead, «from now»
  * would record the programme before it. Only when the server refuses it (409 `programme_changed`) and
@@ -77,7 +82,13 @@ class RecordingActionsViewModel(
         if (placed == null) RecordingActionMessage.Over else order(placed.answer, placed.planned)
     }
 
-    /** Records [channelId] from now; [minutes] when no programme is known (30 to 180). */
+    /** Records from now the programme of [channelId] that began at [start] and runs until [end]; [now]: the device's clock. */
+    fun onRecordRunning(channelId: Long, start: OffsetDateTime, end: OffsetDateTime?, now: () -> Instant) = run { server ->
+        val placed = fromNow(server, channelId, start, end, now)
+        if (placed == null) RecordingActionMessage.Over else order(placed.answer)
+    }
+
+    /** Records [channelId] from now without a programme; [minutes]: the length (30 to 180). */
     fun onRecordNow(channelId: Long, minutes: LiveRecordingCreate.Minutes? = null) = run { server ->
         val first = repository.create(server, LiveRecordingCreate(channelId, instant = true, minutes = minutes))
         // The server may know a programme the client does not (422 `minutes` `not_allowed`): once
@@ -97,7 +108,7 @@ class RecordingActionsViewModel(
         val rule = repository.createRule(server, LiveRecordingRuleCreate(channelId, start))
         if (rule !is ApiResult.Ok) return@run RecordingActionMessage.Failed(rule.problemCode())
         val placed = when {
-            running -> fromNow(server, channelId, end, now)
+            running -> fromNow(server, channelId, start, end, now)
             start.toInstant() <= now() -> place(server, channelId, start, end, now)
             else -> return@run RecordingActionMessage.SeriesRecorded(withRunning = false)
         }
@@ -115,12 +126,15 @@ class RecordingActionsViewModel(
     private suspend fun place(server: HttpUrl, channelId: Long, start: OffsetDateTime, end: OffsetDateTime?, now: () -> Instant): Placed? {
         val answer = repository.create(server, LiveRecordingCreate(channelId, programmeStart = start))
         val refused = answer !is ApiResult.Ok && answer.problemCode() == PROGRAMME_CHANGED
-        return if (refused && start.toInstant() <= now()) fromNow(server, channelId, end, now) else Placed(answer, planned = true)
+        return if (refused && start.toInstant() <= now()) fromNow(server, channelId, start, end, now) else Placed(answer, planned = true)
     }
 
-    /** Records from now what ends at [end], after a first call; `null` when it is over: the order would record what follows. */
-    private suspend fun fromNow(server: HttpUrl, channelId: Long, end: OffsetDateTime?, now: () -> Instant): Placed? =
-        if (end != null && end.toInstant() <= now()) null else Placed(repository.create(server, LiveRecordingCreate(channelId, instant = true)), planned = false)
+    /**
+     * Records from now the programme that began at [start], while it runs: the server refuses another
+     * (409 `programme_changed`). `null` when it is over by [now]: nothing is ordered.
+     */
+    private suspend fun fromNow(server: HttpUrl, channelId: Long, start: OffsetDateTime, end: OffsetDateTime?, now: () -> Instant): Placed? =
+        if (end != null && end.toInstant() <= now()) null else Placed(repository.create(server, LiveRecordingCreate(channelId, programmeStart = start, instant = true)), planned = false)
 
     /** Calls off or ends the recording of a mark. */
     fun onStop(recordingId: String) = run { server ->

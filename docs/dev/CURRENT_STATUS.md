@@ -3762,7 +3762,19 @@ diese Uhr vor (oder war die Sendung verschoben), nahm der Server die Sendung dav
   fällt weg, weil der Server sie mit `programmeStart` nicht mehr stellt. Belege: 16 Fälle in
   `src/features/livetv` vorher rot (die Körper der Bestellungen und die neuen Ablehnungen); danach 430 von 430,
   e2e `tv-recordings`, `tv-guide-recordings` und `tv-recordings-area` in Chromium und Firefox grün.
-- **Offen:** Teil 3 (Android) schickt `programmeStart` bei «ab sofort» für eine bekannte Sendung noch nicht mit.
+- **Teil 3, Android** (Kern `core/browse/.../recordings/RecordingActionsViewModel.kt`, Aufrufer `TvRecordings.kt`
+  und Handy `LiveTvRecordings.kt`; der Player beider Apps bestellt über denselben Weg): Jede Sofortaufnahme einer
+  bekannten Sendung trägt `programmeStart`, neu `onRecordRunning` für eine Sendung, die beim Öffnen schon lief, dazu
+  der zweite Schritt nach 409 und die laufende Folge einer Serie. Nur die Dauer ohne Sendung (`onRecordNow`) bleibt
+  ohne. Nach 409 `programme_changed` wird nichts weiter bestellt; die Meldung ist «Diese Sendung steht nicht mehr in
+  den Programmdaten.», bei einer Serie `done.seriesHalf` mit diesem Grund. Danach liest die App wie nach jeder
+  Antwort Senderliste und offenen Führer neu. Der Android-Client erzeugt `LiveRecordingCreate` beim Bau aus
+  `api/openapi.yaml`; die Felder sind unverändert, darum keine Anpassung. Belege: vorher rot 5 am TV und 4 am Handy
+  (die Anfrage trug keinen `programmeStart`); danach `core:browse` 186 von 186, TV 534 von 535 (siehe unten), Handy
+  `*livetv*`, `*recordings*` und `*player*` 383 von 383, Lint beider Apps 0 Fehler, `task android:check:fast
+  BASE=e127bdcd8` Ausgang 0. Einmal rot und danach fünfmal allein grün: `TvNavHostTest.aLostSessionLeadsToTheSetup`
+  («Set up with your phone» sollte den Fokus haben, «Eins» hatte ihn; 21.12.2026 23:53 Uhr), ein Bereich, den
+  diese Änderung nicht berührt; Ursache nicht gefunden.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 

@@ -170,6 +170,8 @@ class LiveTvRecordingsFeatureTest {
         compose.onNodeWithTag(RecordSheetKeys.SUBMIT).performClick()
         compose.waitForIdle()
         assertTrue(recordings.calls.toString(), recordings.calls.contains("create 7 instant=true"))
+        // The programme that runs, by its start: the server records that one and no other.
+        assertEquals(listOf(channels[2].now?.start), instantOrders().map { it.programmeStart })
         assertTrue("the marks are read again", lists > before)
         assertFalse("the sheet closed", exists(RecordSheetKeys.SUBMIT))
         // Nothing plays: ordering does not start the channel.
@@ -267,6 +269,50 @@ class LiveTvRecordingsFeatureTest {
         orderFilmAfterItsStart(series = true)
         assertEquals(listOf("createRule 3", "create 3 instant=false"), orders())
         waitFor(hasText(context.getString(com.slouchcat.core.strings.R.string.liveTv_recordings_done_seriesHalf, s(com.slouchcat.core.strings.R.string.liveTv_recordings_choice_ended))))
+    }
+
+    private fun instantOrders() = recordings.asked.filter { it.instant == true }
+
+    /** «Magazin» runs in the open guide; the server refuses it from now (it moved, or the clock is ahead). */
+    private fun refuseTheRunningOne(series: Boolean) {
+        refuseTheProgramme()
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_programme)).performClick()
+        waitFor(hasTestTag(LiveTvGuideKeys.GUIDE))
+        compose.onAllNodes(hasText("Magazin", substring = true) or androidx.compose.ui.test.hasContentDescription("Magazin", substring = true)).onFirst().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(LiveTvGuideKeys.RECORD).performClick()
+        waitFor(hasTestTag(RecordSheetKeys.SUBMIT))
+        if (series) compose.onNodeWithTag(RecordSheetKeys.SERIES).performScrollTo().performClick()
+        val lists0 = lists
+        val guide0 = guideAsked.size
+        compose.onNodeWithTag(RecordSheetKeys.SUBMIT).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(now.minusMinutes(5)), instantOrders().map { it.programmeStart })
+        assertTrue("the list again", lists > lists0)
+        assertTrue("the guide again", guideAsked.size > guide0)
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aRunningProgrammeTheServerRefusesOrdersNothingMore() {
+        refuseTheRunningOne(series = false)
+        assertEquals(listOf("create 3 instant=true"), orders())
+        waitFor(hasText(s(com.slouchcat.core.strings.R.string.errors_code_programme_changed)))
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun theRunningEpisodeTheServerRefusesKeepsTheRule() {
+        refuseTheRunningOne(series = true)
+        assertEquals(listOf("createRule 3", "create 3 instant=true"), orders())
+        waitFor(hasText(context.getString(com.slouchcat.core.strings.R.string.liveTv_recordings_done_seriesHalf, s(com.slouchcat.core.strings.R.string.errors_code_programme_changed))))
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun theOrderFromNowAfterARefusalNamesTheProgramme() {
+        refuseTheProgramme()
+        orderFilmAfterItsStart(series = false)
+        assertEquals(listOf(now.plusMinutes(25)), instantOrders().map { it.programmeStart })
     }
 
     @Test @Config(qualifiers = PHONE)

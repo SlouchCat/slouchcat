@@ -260,6 +260,8 @@ class RecordingsViewModelTest {
         val now = { OffsetDateTime.parse("2026-12-21T${if (repository.calls.isEmpty()) clock else later}Z").toInstant() }
         if (series) vm.onRecordSeries(7, start, start.plusHours(1), running, now) else vm.onRecord(7, start, start.plusHours(1), now)
         settle()
+        // Every order names the programme by its start, also from now.
+        assertEquals(repository.asked.toString(), repository.asked.map { start }, repository.asked.map { it.programmeStart })
         return repository.calls.toList() to messages.single()
     }
 
@@ -275,6 +277,41 @@ class RecordingsViewModelTest {
         assertEquals("it is over", listOf(byStart) to RecordingActionMessage.Over, ordered(series = false, clock = "20:59:59", later = "21:00:00", refusal = gone))
         assertEquals("it left the guide", listOf(byStart) to RecordingActionMessage.Failed(gone), ordered(series = false, clock = "19:59:59", refusal = gone))
         assertEquals("another refusal", listOf(byStart) to RecordingActionMessage.Failed("sandbox"), ordered(series = false, clock = "20:00:00", refusal = "sandbox"))
+    }
+
+    /** The programme that runs when the dialog opens, from now and by its start; the server refuses another: nothing more is ordered. */
+    @Test
+    fun aRunningProgrammeIsOrderedFromNowByItsStartAndNothingMoreWhenRefused() = runTest(dispatcher) {
+        val repository = FakeRecordings()
+        val s = session(backgroundScope)
+        settle()
+        val vm = RecordingActionsViewModel(s, repository)
+        val messages = mutableListOf<RecordingActionMessage>()
+        backgroundScope.launch { vm.messages.toList(messages) }
+        val start = OffsetDateTime.parse("2026-12-21T20:00:00Z")
+        var now = start.toInstant().plusSeconds(600)
+        vm.onRecordRunning(7, start, start.plusHours(1)) { now }
+        settle()
+        repository.nextFailures["create"] = ApiResult.Failed(409, "programme_changed")
+        vm.onRecordRunning(7, start, start.plusHours(1)) { now }
+        settle()
+        repository.nextFailures["create"] = ApiResult.Failed(409, "programme_changed")
+        vm.onRecordSeries(7, start, start.plusHours(1), running = true) { now }
+        settle()
+        now = start.toInstant().plusSeconds(3600)
+        vm.onRecordRunning(7, start, start.plusHours(1)) { now }
+        settle()
+        assertEquals(listOf("create 7 instant=true", "create 7 instant=true", "createRule 7", "create 7 instant=true"), repository.calls)
+        assertEquals(List(3) { start }, repository.asked.map { it.programmeStart })
+        assertEquals(
+            listOf(
+                RecordingActionMessage.Recorded(hidden = false),
+                RecordingActionMessage.Failed("programme_changed"),
+                RecordingActionMessage.SeriesWithoutRunning("programme_changed"),
+                RecordingActionMessage.Over,
+            ),
+            messages,
+        )
     }
 
     @Test
