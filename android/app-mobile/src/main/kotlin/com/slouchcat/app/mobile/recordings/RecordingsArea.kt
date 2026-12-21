@@ -37,6 +37,8 @@ import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.browse.recordings.RecordingsTab
 import com.slouchcat.core.browse.recordings.RecordingsUiState
+import com.slouchcat.core.design.ButtonKind
+import com.slouchcat.core.design.SlouchcatButton
 import com.slouchcat.core.design.SlouchcatDimens
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatIconImage
@@ -126,7 +128,7 @@ internal fun LazyListScope.recordingsArea(
     }
     item(key = "recordings-running") {
         val title = stringResource(R.string.liveTv_recordings_area_running)
-        Section(title, count = state.running.total.takeIf { it > 0 }?.let { pluralCount(R.plurals.liveTv_recordings_area_runningCount, it) }, onAll = null)
+        Section(title, count = state.running.total.takeIf { it > 0 }?.let { pluralCount(R.plurals.liveTv_recordings_area_runningCount, it) }, onAll = onAll?.let { { it(RecordingsTab.Running) } })
         Block(state.running.items, title, onRetry, empty = R.string.liveTv_recordings_empty_running_title) { list ->
             list.forEach { recording ->
                 RunningCard(recording, events, onStop = { onSheet(RecordingSheet.Stop(recording)) }, Modifier.padding(horizontal = gutter(), vertical = 5.dp))
@@ -178,7 +180,12 @@ private fun <T> Block(state: Loadable<List<T>>, title: String, onRetry: () -> Un
     val c = SlouchcatTheme.colors
     val none = @Composable { Text(stringResource(empty), style = SlouchcatType.body, color = c.tx2, modifier = Modifier.padding(horizontal = gutter(), vertical = 8.dp)) }
     if (state is Loadable.Failed) {
-        Text(stringResource(R.string.liveTv_recordings_area_failed, title), style = SlouchcatType.body, color = c.warn, modifier = Modifier.padding(horizontal = gutter(), vertical = 4.dp))
+        // One sentence for the block, not a second general one below it (H-j of the review of 7b).
+        Column(Modifier.padding(horizontal = gutter(), vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.liveTv_recordings_area_failed, title), style = SlouchcatType.body, color = c.warn)
+            SlouchcatButton(stringResource(R.string.app_state_retry), onClick = onRetry, kind = ButtonKind.Secondary)
+        }
+        return
     }
     LoadableContent(state, onRetry, Modifier.padding(horizontal = gutter()), empty = none) { list -> if (list.isEmpty()) none() else content(list) }
 }

@@ -288,4 +288,21 @@ class LiveTvRecordingsScreenTest {
         show(readyUi(channels), recorded = null)
         assertFalse(exists(LiveTvKeys.RECORDING_MARK))
     }
+
+    private fun scrollToNode(matcher: androidx.compose.ui.test.SemanticsMatcher) = list().performScrollToNode(matcher)
+
+    /** H-j of the review of 7b: «Läuft gerade» has «Alle» to its tab; a failed block says its error once, with «Erneut versuchen». */
+    @Test @Config(qualifiers = PHONE)
+    fun theRunningBlockHasAllAndAFailedBlockSaysItOnce() {
+        val title = s(R.string.liveTv_recordings_area_running)
+        show(recorded = recordings(area().copy(upcoming = Paged(Loadable.Failed(LoadError.Failed)))))
+        val all = hasContentDescription(s(R.string.app_browse_showAllLabel, title))
+        scrollToNode(all)
+        compose.onNode(all).performClick()
+        assertEquals(listOf("all:Running"), asked)
+        val failed = androidx.compose.ui.test.hasText(s(R.string.liveTv_recordings_area_failed, s(R.string.liveTv_recordings_area_upcoming)))
+        scrollToNode(failed)
+        assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.app_state_failed)), useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(1, compose.onAllNodes(androidx.compose.ui.test.hasText(s(R.string.app_state_retry)), useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
 }
