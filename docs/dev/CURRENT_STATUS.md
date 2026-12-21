@@ -2679,6 +2679,34 @@ android:check:fast BASE=8c1c55a79` Ausgang 0 (neu gelaufen: app-mobile 681, app-
 offline 48, player 211; 0 Fehler, 0 übersprungen). Kein vorhandener Test ist geändert;
 `ProgressRequiredPolicyTest` hat zwei Tests dazubekommen.
 
+#### Bau: Paket 7, Schritt B (Handy)
+
+**Schritt 0: Reste im Kern** (aus `.omc/handoffs/k32/pruefung-7a-nachpruefung.md`). Commits `e389b976b` (Player) und
+`2b827ee3d` (ViewModels). Jeder Rest hat zuerst einen Test bekommen, der rot war, dann die Korrektur.
+
+- **N-1:** Ein 409 mit einem anderen Code als `progress_required` (`recording_not_playable`) lädt nicht mehr nach:
+  `ProgressRequiredPolicy` gibt `C.TIME_UNSET` zurück, der Player scheitert sofort, der Code steht in
+  `server.refusal`. Die Seite wertet `refusal` vor dem `PlayerError` aus (kommt mit B5).
+- **N-2:** Die Sofortmeldung beim Fortsetzen nach langer Stille geht höchstens einmal je `CHECK_MS` (5 s).
+- **N-3:** `SignedOut` und `AppTooOld` auf eine Meldung beenden die Meldepflicht (ohne `end`, das ginge auch nicht
+  mehr); ein anderes 403 versucht es erst nach `KEEP_ALIVE_MS` (30 s) wieder.
+- **N-4 bis N-6:** `isProgressRequired` ist weg; die Annahme «einfädig auf Main» steht an `follow`; ein Start ohne
+  `LiveRecordingStarter` schreibt eine Warnung ins Log.
+- **N-7:** `RecordingSeriesViewModel` nummeriert seine Lesungen; eine ältere, späte Antwort ändert nichts.
+- **Hinweis 13, zweiter Teil:** Eine zu kurze Suche wird zum Zustand `RecordingsUiState.tooShort` (die Seite sagt es,
+  Tippen löscht ihn); das Feld nimmt höchstens 100 Zeichen.
+- **Testlücken geschlossen:** `RecordingRefusalTest` (Strecke `engineLoading` → `segmentRefused` → `refusal`),
+  `LiveRecordingRemnantsTest` (Ende von beiden Seiten zugleich, Start, der beim Fehler noch läuft, zweites `open`,
+  Spulen beim Spielen, N-2, N-3), `RecordingsRemnantsTest` (N-7, Grenze 10 Seiten, Hinweis 13). Die Fälschungen
+  `FakeRecordingCalls.startDelayMs` und `FakeRecordings.listQueue` sind dazugekommen.
+- **Geänderte Zeile in einem vorhandenen Test:** `ProgressRequiredPolicyTest.onlyProgressRequiredWaitsForAReport`
+  erwartete für `recording_not_playable` die Wartezeit von Media3; nach dem Entscheid des Koordinators zu N-1 (samt
+  `C.TIME_UNSET`) erwartet sie jetzt `C.TIME_UNSET`. Die übrigen Zeilen des Tests sind unverändert.
+
+Belege: vor der Korrektur `9 tests completed, 5 failed` (player) und Kompilierfehler `tooShort` (browse); danach
+`./gradlew :core:player:testDebugUnitTest :core:browse:testDebugUnitTest` `BUILD SUCCESSFUL` (player 220 Tests,
+browse 157 Tests, 0 Fehler, 0 übersprungen).
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
