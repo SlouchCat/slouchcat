@@ -303,8 +303,10 @@ Cache-Ordner ausserhalb von `deploy/` ist beim Begleiter weder eingehängt noch 
 `deploy/config` oder `deploy/cache`, legt Docker den Einhängepunkt leer an (Eigentümer root). Der Server
 sieht den Socket nie; er erreicht den Begleiter nur im internen
 Netz unter `http://slouchcat-updater:8099` (`SLOUCHCAT_UPDATER_URL`) mit
-`Authorization: Bearer <token>`. Der Begleiter nimmt nur «installiere die neueste» an und bestimmt die
-Fassung selbst: Manifest lesen, Version streng `X.Y.Z` und neuer als die laufende (Label
+`Authorization: Bearer <token>`. Der Begleiter nimmt drei feste Aufträge ohne Parameter an: «installiere die
+neueste», «Multicast-Begleiter ein» und «Multicast-Begleiter aus» (die zwei letzten mit Konzept 33, siehe
+«Multicast-Begleiter»). Beim Installieren bestimmt er die Fassung selbst: Manifest lesen, Version streng
+`X.Y.Z` und neuer als die laufende (Label
 `org.opencontainers.image.version` des Containers), Feld `image` mit Digest Pflicht.
 
 **Einrichten** (aus `deploy/`):
@@ -331,6 +333,7 @@ die Datei `./updater` unter
 |---|---|---|---|
 | `token` | Begleiter, beim ersten Start | `0600`, `PUID:PGID` | 32 Zufallsbytes hex; erscheint nie im Log |
 | `state.json` | Begleiter, nach jeder Phase atomar | `0644`, `PUID:PGID` | Phase, von, nach, Ergebnis, Migration ja/nein, Sicherung, Code, Meldung |
+| `multicast.json` | Begleiter, nach jeder Phase atomar | wie `state.json` | Der letzte Auftrag für den Multicast-Begleiter: Richtung, Phase, Beginn, Ende, Code, Meldung. `state.json` kennt nur Installationen |
 | `server.json` | Server, bei jedem Start vor und nach den Migrationen | Server | Version, Schema vor und nach, Name der Sicherung; ein zweiter Start derselben Version behält Schema vor der Migration und erste Sicherung (die der Server nie löscht), «danach» ist leer bis zum Ende der Migrationen |
 
 **Ablauf** (`POST /install`): Phasen `checking`, `backing_up`, `pulling`, `verifying`, `restarting`,
@@ -348,7 +351,8 @@ die Datei `./updater` unter
    umgekehrt antworten Neustart, Wiederherstellung und Sicherung 409 `update_running`, solange eine
    Installation läuft.
 2. Env-Datei nach `.env.bak-vor-<X>` sichern (`0600`, Eigentümer wie das Original; der Updater löscht
-   nie eine Sicherung und ersetzt keine: ist der Name belegt, nimmt er `-2`, `-3`, …) und nur den Wert der Zeile `SLOUCHCAT_VERSION=` setzen; Leerzeichen, Anführungszeichen
+   nie eine Sicherung des Updates und ersetzt keine: ist der Name belegt, nimmt er `-2`, `-3`, …) und nur
+   den Wert der Zeile `SLOUCHCAT_VERSION=` setzen; Leerzeichen, Anführungszeichen
    (`"…"`, `'…'`) und ein Kommentar ` # …` bleiben (fehlt die Zeile, wird sie angehängt). Bei mehreren
    Env-Dateien gilt die letzte, die die Zeile enthält, sonst die letzte. Ist die Env-Datei ein Symlink,
    ersetzt er das Ziel in dessen Ordner; der Link bleibt.
@@ -375,6 +379,9 @@ die Datei `./updater` unter
    Migration begonnen und nicht beendet), nimmt er nichts zurück (`failed`, `migrated_no_rollback`, mit
    dem Namen der Sicherung `pre-migration-…`). Sonst setzt er `.env` zurück, startet die alte Fassung
    und meldet `rolled_back`; kommt auch sie nicht hoch, `rollback_failed`.
+6. Nach dem gesunden Start, nur wenn `compose.multicast.yaml` zum Projekt gehört: `docker compose … up -d
+   --no-deps --no-build --pull never multicast`. Scheitert das, bleibt das Update gültig, und die Meldung
+   nennt es.
 
 **Unterbrechung.** Bei SIGTERM (`docker stop`, `stop_grace_period: 30s`) beendet der Begleiter den
 laufenden Compose-Aufruf, nimmt nichts zurück und schreibt keinen Endzustand; er wartet höchstens 25 s.
@@ -431,14 +438,37 @@ Rechners, tritt auf Anfrage einer Gruppe bei und reicht den offenen UDP-Socket �
 weiter (`SCM_RIGHTS`). Der Server liest den Socket selbst; durch den Begleiter fliesst kein Paket, und
 er führt keinen Zustand.
 
-**Einrichten** (aus `deploy/`):
+**In der Verwaltung ein- und ausschalten** (Konzept 33, ADR 0024, Nachtrag vom 22. Dezember 2026). Mit dem
+Updater-Begleiter schaltet ein Administrator ihn auf der Karte «Multicast-Begleiter» (Fernsehen →
+Einstellungen) ein und aus. Beides erstellt den Container `slouchcat` neu; laufende Wiedergaben brechen ab.
+
+- **Ein** (`POST /multicast/on`): `compose.multicast.yaml` des laufenden Releases holen (Prüfsumme aus dem
+  Manifest; eine Datei mit eigenen Änderungen bleibt), `./multicast` mit `PUID:PGID` und `0700` anlegen,
+  `.env` sichern und den Namen direkt vor `compose.updater.yaml` in `COMPOSE_FILE` einfügen, die neue Liste
+  mit `docker compose config` prüfen, den Dienst `multicast` starten und beobachten, dann `slouchcat` neu
+  erstellen und auf ihn warten. Scheitert ein Schritt, kommt die alte Liste zurück.
+- **Aus** (`POST /multicast/off`): den Namen streichen, `slouchcat` neu erstellen und auf ihn warten, dann
+  `docker rm -f slouchcat-multicast`. Zusatzdatei und Ordner bleiben liegen.
+- **Voraussetzung:** `COMPOSE_FILE` steht in der Env-Datei, als einfache Liste von Namen mit `:`, und nennt
+  genau die Dateien, mit denen der Container läuft. Sonst lehnt der Updater-Begleiter ab, bevor er etwas
+  ändert (`compose_file_not_in_env`, `compose_file_unsupported`, `compose_file_mismatch`). Weitere Gründe:
+  `busy`, `already_on`, `already_off`, `no_compose_labels`, `outside_deploy_dir`, `env_drift` (das Image aus
+  `.env` ist nicht das laufende), `container_name_taken`, `deploy_files`.
+- **Sicherungen:** `.env.bak-vor-multicast-an` und `.env.bak-vor-multicast-aus` (bei belegtem Namen `-2`,
+  `-3`, …); nach einem erfolgreichen Auftrag bleiben je die drei jüngsten.
+- **Zustand:** `updater/multicast.json` mit den Phasen `checking`, `preparing`, `starting`, `restarting`,
+  `waiting`, `removing`, dann `done`, `rolled_back` oder `failed`. Ein unterbrochener Auftrag wird beim
+  nächsten Start des Updater-Begleiters abgeschlossen oder zurückgenommen.
+
+**Einrichten von Hand** (aus `deploy/`):
 
 ```bash
 mkdir multicast && sudo chown 1000:1000 multicast   # PUID:PGID aus .env
 docker compose -f compose.yaml [-f …] -f compose.multicast.yaml up -d
 ```
 
-oder `compose.multicast.yaml` hinten an `COMPOSE_FILE` in `.env`. Die Datei gibt dem Dienst `slouchcat`
+oder `compose.multicast.yaml` hinten an `COMPOSE_FILE` in `.env`, mit Updater-Begleiter vor
+`compose.updater.yaml`. Die Datei gibt dem Dienst `slouchcat`
 den Ordner `./multicast` unter `/run/slouchcat-multicast` und `depends_on: multicast`; am Server ändert
 sich sonst nichts.
 
@@ -471,8 +501,13 @@ Schnittstelle). Läuft kein Begleiter am Socket, melden Multicast-Quellen das Pr
 `companion_missing` («Multicast-Begleiter fehlt»); `GET /api/v1/admin/live/multicast` nennt den Zustand
 und die Schnittstellen.
 
-**Update.** Der Updater-Begleiter zieht und startet nur den Dienst `slouchcat` neu (`--no-deps`). Der
-Multicast-Begleiter läuft danach mit der alten Fassung weiter, bis du `docker compose up -d` aufrufst.
+**Entfernen von Hand.** `compose.multicast.yaml` aus `COMPOSE_FILE` streichen, `docker compose up -d`, dann
+`docker rm -f slouchcat-multicast`.
+
+**Update.** Der Updater-Begleiter erstellt mit Konzept 33 nach dem gesunden Start von `slouchcat` auch den
+Dienst `multicast` neu, wenn dessen Datei zum Projekt gehört. Das Update auf diese Fassung selbst führt noch der
+alte Updater-Begleiter aus: Danach läuft der Multicast-Begleiter mit der alten Fassung weiter, bis du
+`docker compose up -d` aufrufst.
 
 `task deploy:config` prüft `compose.yaml` zusammen mit `compose.multicast.yaml`.
 

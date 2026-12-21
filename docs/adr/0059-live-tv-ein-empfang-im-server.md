@@ -208,3 +208,23 @@ ein weiterer Leser:
 
 Ring, Verteilung, Formen, Senderwechsel, Bereithalten und Pause bleiben, wie sie sind. Der Satz «kein Timeshift»
 gilt weiter für das Fernsehen: Das Abspielen einer laufenden Aufnahme liest deren Datei und hängt nicht am Ring.
+
+## Nachtrag vom 22. Dezember 2026: Der Begleiter lässt sich in der Verwaltung einschalten (Konzept 33)
+
+Gilt mit dem Merge des Zweigs `claude/multicast-einschalten` (Konzept 33,
+`docs/planning/33-multicast-begleiter-einschalten.md`, Frage 42). Entscheid 9 bleibt: derselbe Begleiter,
+dieselben Rechte, dieselbe Zusatzdatei `compose.multicast.yaml`. Neu ist, wer sie einträgt:
+
+- **Einschalten und Ausschalten** geht über den Updater-Begleiter (ADR 0024, Nachtrag vom 22. Dezember 2026), mit
+  einem Knopf auf der Karte «Multicast-Begleiter» und, nur das Einschalten, an den Stellen, die bisher auf die
+  Zusatzdatei verwiesen: im Quell-Dialog nach dem Speichern, bei den Freigaben einer Quelle und in der Problemzeile
+  `companion_missing`. Beides erstellt den Server-Container neu; laufende Wiedergaben brechen ab. Ohne schaltbaren
+  Updater zeigt die Verwaltung den Grund und die Schritte von Hand, bei einem veralteten Updater den Befehl, der ihn
+  hebt. Der Weg von Hand bleibt gültig.
+- **Ab Werk** bleibt der Begleiter aus, und eine Installation ohne Multicast ändert sich nicht (Abschnitt «Folgen»).
+- **Freigaben (Entscheid 10)** bleiben, wie sie sind: Den Begleiter einzuschalten gibt keine Gruppe frei.
+- **Update:** Der Updater erstellt einen eingeschalteten Begleiter nach dem gesunden Start des Servers neu. Bisher
+  lief er im alten Image weiter, bis jemand `docker compose up -d` ausführte.
+- **Restrisiko** (Nachtrag vom 16. Dezember 2026): Ein übernommener Server konnte den Socket des Begleiters nur
+  missbrauchen, wo ein Administrator ihn eingerichtet hatte. Mit einem Updater kann er den Begleiter jetzt selbst
+  einschalten.

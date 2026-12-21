@@ -791,7 +791,7 @@ Verwaltung das Fehlerbild und was zu tun ist. SlouchCat ändert davon nichts sel
 
 | Fehlerbild | Wahrscheinliche Ursache | Hinweis |
 |---|---|---|
-| Keine einzige Gruppe liefert | Begleiter fehlt, falsche Schnittstelle, Router ohne IGMP-Proxy, Firewall | Zusatzdatei einrichten; Schnittstelle wählen; Anleitung des Anbieters für den Router |
+| Keine einzige Gruppe liefert | Begleiter fehlt, falsche Schnittstelle, Router ohne IGMP-Proxy, Firewall | Begleiter in der Verwaltung einschalten, ohne schaltbaren Updater von Hand (Konzept 33); Schnittstelle wählen; Anleitung des Anbieters für den Router |
 | Einzelne Gruppen liefern nicht | Sender abgeschaltet oder Adresse geändert | Quelle abgleichen |
 | Empfang endet nach einigen Minuten | IGMP-Snooping ohne Querier am Schalter oder an der Bridge des Hosts (Mitgliedschaft läuft ab) [D Q16] | Querier einschalten oder Snooping für diese Bridge ausschalten |
 | Pakete kommen am Host an, nicht beim Server | `rp_filter` streng bei mehreren Schnittstellen [D Q16] | `rp_filter` für diese Schnittstelle lockern |
@@ -1607,9 +1607,9 @@ dem, was dort stand.
 | Nie freigebbar | Loopback, Link-local samt `169.254.169.254`, unbestimmte Adressen, IPv4 in IPv6 vereinheitlicht; dazu die Netze jeder eigenen Schnittstelle des Server-Containers, beim Start einmal gelesen | 8.4; die eigenen Netze sind das Docker-Netz samt Updater-Begleiter |
 | Adresse im Heimnetz vor der Freigabe | wird nicht abgerufen. Prüfen und Anlegen antworten mit der Art «einzelner Strom» und dem Vorschlag für das Heimnetz. Eine Senderliste auf einem Gerät im Heimnetz lädt der Administrator als Datei hoch | ein Abruf vor der Freigabe wäre genau der Zugriff, den erst die Freigabe erlaubt |
 | Prüfung nach der Freigabe | Nach einer Multicast-Freigabe empfängt der Server den ersten Sender ohne Zuschauer kurz über einen Platz, damit die Verwaltung ein Fehlerbild aus 8.5 nennen kann, seit dem 14. Dezember 2026 auch im Testbetrieb | 8.5; 5.11 aufgehoben |
-| Fehlerbilder | Probleme `companion_missing`, `no_multicast_data`, `multicast_stopped`, `some_groups_silent`; ohne Freigabe `grant_missing`, nach einer neuen Auflösung des Namens `address_changed` | 8.4, 8.5; SlouchCat ändert am Netz nichts |
+| Fehlerbilder | Probleme `companion_missing`, `no_multicast_data`, `multicast_stopped`, `some_groups_silent`; ohne Freigabe `grant_missing`, nach einer neuen Auflösung des Namens `address_changed`. **Geändert mit [Konzept 33](../33-multicast-begleiter-einschalten.md):** Der Hinweis zu `companion_missing` heisst nicht mehr «Zusatzdatei einrichten», sondern «Begleiter einschalten» in der Verwaltung, sonst von Hand | 8.4, 8.5; SlouchCat ändert am Netz nichts |
 | Globale IPv6 des Heimnetzes | Der Begleiter meldet auf Anfrage die globalen IPv6-Präfixe seiner Schnittstellen; der Server zählt sie zum Heimnetz, beim Schutz wie bei «Nur im Heimnetz». Ohne Begleiter bleibt es beim Stand von 20.1 | löst den Punkt aus 20.1 |
-| Update | Der Updater-Begleiter startet wie bisher nur den Dienst `slouchcat` neu (`--no-deps`). Der Multicast-Begleiter läuft im alten Container weiter, bis jemand `docker compose up -d` ausführt | der Updater bleibt unverändert; die Anleitung sagt es |
+| Update | Der Updater-Begleiter startet wie bisher nur den Dienst `slouchcat` neu (`--no-deps`). Der Multicast-Begleiter läuft im alten Container weiter, bis jemand `docker compose up -d` ausführt. **Geändert mit [Konzept 33](../33-multicast-begleiter-einschalten.md), Abschnitt 3.5:** Das Update erstellt einen eingeschalteten Multicast-Begleiter nach dem gesunden Start des Servers neu | damals: der Updater bleibt unverändert; die Anleitung sagt es. Seit Konzept 33 kennt er den Dienst `multicast` (Nachtrag zu ADR 0024) |
 
 **Paket 3: Verwaltung und Zappen**
 

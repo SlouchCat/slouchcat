@@ -41,7 +41,8 @@ sind `docs/spec/01-anforderungen-v1.md` (Spec), `docs/planning/03-plan-v1.md` (P
    entscheidet `recording` (Konzept 32, Abschnitt 9), auch dort heisst nicht sichtbar 404.
 3. **`os/exec` nur im Paket `transcode`**, immer `exec.CommandContext` mit Argumentliste, nie Shell
    (`forbidigo`). Einzige benannte Ausnahme: der Updater-Begleiter `server/cmd/updater` ruft
-   `docker compose` auf (ADR 0024), mit denselben Bedingungen. Für Fernsehen (Konzept 31) hat
+   `docker compose` auf (ADR 0024), für das Update und zum Ein- und Ausschalten des
+   Multicast-Begleiters (Konzept 33), mit denselben Bedingungen. Für Fernsehen (Konzept 31) hat
    `transcode` zwei ffmpeg-Aufrufe: die Wandlung «Kompatibel» (`StartLiveCompat` mit `LiveCompatArgs`,
    Bild kopiert, Ton AAC, über `tee` als MPEG-TS auf `pipe:1` und fMP4 auf `pipe:3`) und das Umpacken
    «HLS-fMP4 → TS» (`StartLiveRepack` mit `LiveRepackArgs`). Beide lesen und schreiben nur über Pipes

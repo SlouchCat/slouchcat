@@ -271,7 +271,26 @@ Socket über einen Unix-Socket im Ordner `multicast/` an den Server weiter. Den 
 danach selbst; durch den Begleiter fliesst kein Paket. Ein Neustart des Begleiters unterbricht keinen
 laufenden Sender.
 
-**Einrichten.** Im Ordner von Slouchcat:
+**Einschalten in der Verwaltung.** Hast du den Updater-Begleiter eingerichtet (Abschnitt 8, «Update per
+Knopf»), genügt ein Klick: Verwaltung → Fernsehen → Einstellungen, Karte «Multicast-Begleiter»,
+«Einschalten». Fügst du eine Quelle mit Multicast-Adressen hinzu, während der Begleiter aus ist, bietet dir
+die Verwaltung denselben Knopf gleich dort an. Den Knopf gibt es mit Konzept 33.
+
+- Slouchcat startet dafür kurz neu. **Laufende Wiedergaben brechen ab.**
+- Der Updater-Begleiter holt `compose.multicast.yaml` aus dem Release, legt den Ordner `multicast/` an,
+  ergänzt `COMPOSE_FILE` in `.env` (Sicherung `.env.bak-vor-multicast-an`), startet den
+  Multicast-Begleiter und erst danach Slouchcat neu. Startet der Begleiter nicht, nimmt er die Änderung an
+  `.env` zurück, und Slouchcat läuft ohne Unterbruch weiter.
+- Er braucht dafür eine Zeile `COMPOSE_FILE=` in `.env`, die genau die Dateien nennt, mit denen Slouchcat
+  gerade läuft, als einfache Namen mit `:` dazwischen. Wer die Dateien mit `-f` aufzählt, richtet den
+  Begleiter von Hand ein. Kann der Updater-Begleiter nicht schalten, nennt die Karte den Grund.
+- Die Schnittstellen stellst du auch mit dem Knopf in `.env` ein (`SLOUCHCAT_MULTICAST_INTERFACES`, siehe
+  unten). Leer gilt die Schnittstelle mit der Standardroute.
+
+«Ausschalten» auf derselben Karte macht es rückgängig, mit demselben kurzen Neustart. Die Zusatzdatei und der
+Ordner `multicast/` bleiben liegen.
+
+**Einrichten von Hand.** Ohne Updater-Begleiter, im Ordner von Slouchcat:
 
 ```bash
 curl -fsSLO https://github.com/SlouchCat/slouchcat/releases/latest/download/compose.multicast.yaml
@@ -289,7 +308,9 @@ Schnittstellen:
 SLOUCHCAT_MULTICAST_INTERFACES=eth0,eth0.20
 ```
 
-Danach `docker compose up -d`. `docker compose ps` zeigt `slouchcat-multicast` als `running`; einen
+Nutzt du auch den Updater-Begleiter, kommt `compose.multicast.yaml` vor `compose.updater.yaml`, die
+die letzte bleibt. Danach `docker compose up -d`. `docker compose ps` zeigt `slouchcat-multicast` als
+`running`; einen
 Zustand `healthy` hat der Begleiter nicht, weil er keinen HTTP-Port hat. Nennt
 `SLOUCHCAT_MULTICAST_INTERFACES` eine Schnittstelle, die es nicht gibt, oder hat der Rechner ohne diese
 Angabe keine Standardroute, startet der Begleiter nicht; `docker compose logs multicast` nennt den Grund.
@@ -354,8 +375,21 @@ du selbst:
 
    Bei einem VLAN wie `eth0.20` schreibst du im Namen der Einstellung `eth0/20`.
 
-**Entfernen.** `compose.multicast.yaml` aus `COMPOSE_FILE` streichen, dann
-`docker compose up -d --remove-orphans`. Der Ordner `multicast/` kann danach weg.
+**Aktualisieren.** Das Update per Knopf erstellt einen eingeschalteten Multicast-Begleiter mit der neuen
+Fassung neu, gleich nach dem gesunden Start von Slouchcat; gelingt das nicht, gilt das Update trotzdem, und
+die Meldung nennt es. Das kann der Updater-Begleiter mit Konzept 33. Das Update auf diese Fassung selbst
+führt noch der alte aus: Hattest du den Multicast-Begleiter schon vorher, ruf danach einmal
+`docker compose up -d` auf. Beim Update von Hand zieht `docker compose up -d` ihn ohnehin mit.
+
+**Entfernen.** Mit dem Knopf «Ausschalten», oder von Hand: `compose.multicast.yaml` aus `COMPOSE_FILE`
+streichen, dann
+
+```bash
+docker compose up -d
+docker rm -f slouchcat-multicast
+```
+
+Der Ordner `multicast/` und die Zusatzdatei können danach weg.
 
 ### Pause beim Fernsehen: wo der Server speichert
 
@@ -773,15 +807,20 @@ kleines eigenes Programm im Container `slouchcat-updater`:
   ihn gar nicht erst ein (und verdeckt ihn darum auch nicht); Docker legt dann beim Start des
   Begleiters einen leeren Ordner `config/` oder `cache/` (Eigentümer root) im Slouchcat-Ordner an.
   Slouchcat erreicht es nur im internen Docker-Netz, mit einem geheimen Token aus `updater/token`.
-- Es nimmt genau einen Auftrag an: «installiere die neueste Fassung». Welche das ist, liest es selbst
-  aus dem Release-Manifest; es installiert nur eine neuere Fassung und prüft vor dem Neustart den
-  Fingerabdruck (Digest) des heruntergeladenen Images.
+- Es nimmt nur drei feste Aufträge an: «installiere die neueste Fassung», «Multicast-Begleiter ein» und
+  «Multicast-Begleiter aus» (für Fernsehen, Abschnitt «Fernsehen über Multicast»). Welche Fassung die
+  neueste ist, liest es selbst aus dem Release-Manifest; es installiert nur eine neuere Fassung und prüft
+  vor dem Neustart den Fingerabdruck (Digest) des heruntergeladenen Images.
 - Es ändert in `.env` nur den Wert der Zeile `SLOUCHCAT_VERSION=` (Anführungszeichen und ein
   Kommentar dahinter bleiben) und sichert die Datei vorher als `.env.bak-vor-<Fassung>` (nur für dich
   lesbar). Es löscht nie eine Sicherung und ersetzt keine: Gibt es den Namen schon (etwa von
   Hand angelegt), nimmt es `.env.bak-vor-<Fassung>-2`, `-3`, …; räume ältere von Hand auf.
+  Schaltest du den Multicast-Begleiter ein oder aus, ändert es dazu die Zeile `COMPOSE_FILE=` um genau
+  diesen einen Namen und sichert `.env` als `.env.bak-vor-multicast-an` oder `-aus`; nur von diesen
+  Sicherungen räumt es ältere selbst weg und behält je die drei jüngsten.
 - Es startet nur den Container `slouchcat` neu, mit genau den Compose-Dateien, mit denen er gestartet
-  wurde; Caddy und sich selbst lässt es stehen.
+  wurde, und danach den Multicast-Begleiter, wenn er eingeschaltet ist; Caddy und sich selbst lässt es
+  stehen.
 
 Wer das nicht will, lässt den Begleiter weg; alles andere bleibt gleich.
 
@@ -834,9 +873,10 @@ wo er steht:
    oder endgültig beendet), wartet er nicht länger.
 6. Alte Images aufräumen: Es bleiben die laufende und die vorherige Fassung (Ziel einer Rücknahme).
 
-Während das Update läuft, lehnt der Server «Neu starten», eine Sicherung und eine Wiederherstellung ab
-(und die Karte blendet «Neu starten» aus); das Update selbst startet nicht, solange eine Sicherung,
-eine Wiederherstellung oder ein Neustart ansteht. Bleibt eine Installation länger als 70 Minuten
+Während das Update läuft, lehnt der Server «Neu starten», eine Sicherung, eine Wiederherstellung und das
+Schalten des Multicast-Begleiters ab (und die Karte blendet «Neu starten» aus); das Update selbst startet
+nicht, solange eine Sicherung, eine Wiederherstellung oder ein Neustart ansteht oder der Updater-Begleiter
+den Multicast-Begleiter schaltet. Bleibt eine Installation länger als 70 Minuten
 stehen und der Begleiter antwortet nicht, zeigt die Karte sie als fehlgeschlagen. So lange dauert
 selbst der längste Lauf nicht (Download bis 30 Minuten, zweimal bis 10 Minuten Warten, Rücknahme).
 
@@ -905,7 +945,7 @@ Alles Übrige ist mit Tests oder Messwerten belegt; der vollständige Nachweis s
 | Neue Dateien erscheinen nicht | Liegen die Medien auf einer SMB-Freigabe? Dann hält der Rechner das Verzeichnis zwischengespeichert; `deploy/README.md`, Abschnitt «Medien auf SMB-Freigaben», zeigt die Abhilfe. Mit dem Webhook von Radarr oder Sonarr (Verwaltung → Integrationen) entfällt das Warten ganz |
 | Titel ohne Poster und Beschreibung | TMDB-Schlüssel fehlt oder ist ungültig; Verwaltung → Integrationen zeigt es |
 | Wiedergabe startet nicht | Verwaltung → Streams zeigt, was läuft; Verwaltung → Übersicht zeigt die letzten Fehler |
-| «Multicast-Begleiter fehlt» | `compose.multicast.yaml` fehlt im `COMPOSE_FILE`, der Ordner `multicast/` gehört nicht dem Benutzer aus `PUID`/`PGID`, oder der Begleiter startet nicht (`docker compose logs multicast`) |
+| «Multicast-Begleiter fehlt» | Der Begleiter ist nicht eingeschaltet (Verwaltung → Fernsehen → Einstellungen, Karte «Multicast-Begleiter»; von Hand: `compose.multicast.yaml` fehlt im `COMPOSE_FILE`), der Ordner `multicast/` gehört nicht dem Benutzer aus `PUID`/`PGID`, oder der Begleiter startet nicht (`docker compose logs multicast`) |
 | «Keine Multicast-Daten» | Schnittstelle, IGMP-Proxy des Routers, Firewall des Rechners, `rp_filter` (Abschnitt «Fernsehen über Multicast») |
 | «Multicast unterbrochen» nach einigen Minuten | IGMP-Snooping ohne Querier an der Bridge oder am Switch (Abschnitt «Fernsehen über Multicast») |
 | Pause beim Fernsehen wird abgelehnt, der Pause-Speicher steht auf «Nicht brauchbar» | Der Ordner aus `SLOUCHCAT_LIVE_PAUSE_DIR` liegt unter `/config` oder in einer Bibliothek, oder er gehört nicht dem Benutzer aus `PUID`/`PGID`; das Protokoll nennt den Grund (Abschnitt «Pause beim Fernsehen») |
