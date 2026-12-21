@@ -229,7 +229,10 @@ async function pieceRefusal(streamUrl: string): Promise<{ status?: number; code?
       return { status: playlist.status };
     }
     const body = (await answer.json().catch(() => undefined)) as { code?: unknown } | undefined;
-    return { status: playlist.status, code: typeof body?.code === 'string' ? body.code : undefined };
+    return {
+      status: playlist.status,
+      code: typeof body?.code === 'string' ? body.code : undefined,
+    };
   } catch {
     return {};
   }

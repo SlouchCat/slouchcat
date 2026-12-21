@@ -160,7 +160,9 @@ describe('recording from the live player', () => {
     // The message is said (its regions stay), but nothing of it can take the focus unseen.
     expect(await screen.findByText(QUOTA)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Aufnahmen' })).toBeNull();
-    await userEvent.click(within(guide).getByRole('button', { name: /Schliessen|Programmführer schliessen/ }));
+    await userEvent.click(
+      within(guide).getByRole('button', { name: /Schliessen|Programmführer schliessen/ }),
+    );
     expect(await screen.findByRole('link', { name: 'Aufnahmen' })).toBeVisible();
   });
 
