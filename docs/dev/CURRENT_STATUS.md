@@ -2781,9 +2781,20 @@ Belege: `task android:check:fast BASE=2339098e0` Ausgang 0; `task web:check:fast
 --tests '*Audio*'` 262 Tests, 0 Fehler. `task i18n:check` (streng) meldet in den 22 übrigen Sprachen je 454 fehlende
 Texte der Aufnahmen; `de`, `de-DE` und `en` ohne Fehler.
 
+**Dritter Teil (21. Dezember 2026): Bausteine c, d, f, B4, B5, B6, Fassung.**
+
+- `825bb5e49` Bausteine c, d, f: Kopfbild, Titelbild, Titel und Faktenzeile der Detailseite stehen in
+  `media/DetailParts.kt` (`DetailHero`, `DetailCover`, `DetailTitle`, `DetailFacts`, `factText`, `DetailSizes`), die
+  Folgenzeile in `media/EpisodeLine.kt` (`EpisodeLine`), `SlouchcatSheet` hat `fullHeight` (Handy: ganze Höhe, ab
+  700 dp der Dialog in der Höhe des Fensters weniger 48 dp; der Inhalt rollt und weicht der Tastatur). Die Titelseite
+  zeichnet sich gleich wie vorher; neu nur zwei Tests in `ComponentsTest` (Blatt in voller Höhe, schmal und breit).
+  Beleg: `./gradlew :core:design:testDebugUnitTest --tests '*ComponentsTest' :app-mobile:testPlayDebugUnitTest
+  --tests '*item*' --tests '*ItemScreen*' --tests '*Detail*' --tests '*person*' --tests '*audio*'` Ausgang 0
+  (design 13, app-mobile 81 Tests, 0 Fehler).
+
 **Noch offen in Paket 7, Schritt B:** B4 (Details und Serie, dann `RecordingEvents.open` und `openRule` setzen),
 B5 (Knopf im Live-Player, Anzeige, Wiedergabe; `RecordingEvents.play`), B6 (`link()` für `tv/recordings` auf
-`RecordingsRoute`, Mitteilungen), die Bausteine c, d, f, die neue App-Fassung in `app-mobile/version.properties`.
+`RecordingsRoute`, Mitteilungen), die neue App-Fassung in `app-mobile/version.properties`.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
