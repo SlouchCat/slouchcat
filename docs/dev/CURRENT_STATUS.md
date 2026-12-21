@@ -3224,14 +3224,64 @@ Tonzeile, die der Player einer Aufnahme nicht zeigt; der eigentliche Neustart be
 in `PlayerViewModel.outputChanged` und bräuchte im `RecordingPlayerViewModel` eine eigene Fassung. H-10
 bleibt wie geprüft.
 
+#### Korrekturrunde (21. Dezember 2026): Befunde aus Design-, Code- und Bildprüfung von 7c
+
+Lokale Commits auf `claude/aufnahmen` über `110c7ae94`, nichts gepusht. Jeder Befund mit einem Test, der
+vor der Korrektur rot war (bei reinen Testlücken: der Test schlägt an, wenn die Stelle kaputt gemacht wird).
+
+- `698ee26e2` (B-1, W-1): Der Programmführer über der Seite «Fernsehen» und «Aufnahmen» steht rechts der
+  Leiste im Rahmen der Shell; die Köpfe halten Abstand zur Uhr (`LocalClockRoom`, `besideClock()`).
+- `eba741f65` (W-2): Die Zustandswörter der Karten bleiben ganz (`TvBadge` bis zwei Zeilen, Ersatzkarte
+  immer breit); die Reihe «Zuletzt» im Bereich rollt waagrecht wie im Mockup.
+- `cbd1d1384` (W-7): Die Seite «Aufnahmen» führt mit «Programmführer» im Kopf und, wenn nichts aufgenommen
+  ist, unter dem leeren Satz zum Programmführer (`LiveTvRoute(guide = true)`).
+- `c4c99d63f` (W-3): Eine Serienregel ohne Folgen hat auf der Serienseite eine eigene Zeile mit Menü
+  (Löschen mit Frage); ist danach nichts mehr da, geht es zurück.
+- `ed8229f6d` (W-4 bis W-6): Fokus zurück aufs Bild nach einem Menü über dem Bild; Kopf der Liste mit
+  Titel allein und den Knöpfen darunter; Wahl der Serie zeigt ihren ganzen Text.
+- `5e4473761` (H-1, H-4, H-6, H-7, H-9, H-10): Info-Block als eine Ansage, ein Zeichen statt zwei bei
+  «● Aufnahme», Startfokus bei vollem Kontingent, Grund der Zeichenbox, die Zeile vor dem Start bleibt ganz
+  sichtbar.
+- `b51690b4e` (N-3): Eine Suche während des Speicherns der Zuordnung wird ignoriert (`core/browse`).
+- `e94dc8243` (N-6, N-8, N-10): «Zuordnung korrigieren» im Menü einer fertigen Karte (nur mit `canEdit`),
+  Meldungen fragen Aufnahmen nur mit Fernsehrecht ab, Importe sortiert.
+- `9071c144d` (N-7): Der Zusammenhang eines Meldungseintrags (`recordingContext`) liegt in `core/browse`;
+  TV und Handy zeigen ihn nur noch an.
+- `26dca8536` (N-1, N-2, Freigabe bei `ON_STOP`): Wechselt der Tonausgang während einer Aufnahme und
+  meldet der Fernseher etwas anderes, startet die Aufnahme an der Stelle neu und der Server entscheidet
+  wieder (`RecordingPlayerViewModel` mit `facts` und `outputChanges` wie `PlayerViewModel`;
+  `core/player` unverändert). Tests: Hörbuch pausiert unter einer Aufnahme, Play/Pause wirkt nur auf die
+  Aufnahme; im Hintergrund endet die Sitzung, vorne startet sie neu. Damit ist H-9 des vierten Laufs gebaut.
+- `6878df651` (N-9): Tests der Korrekturseite: Zurück bei offener Gerätetastatur bleibt auf der Seite,
+  ohne Recht sagt die Seite warum, zweimal OK vor einer langsamen Antwort speichert einmal, nach dem
+  Speichern aus einer Folge liest die Serie neu.
+- `fd2061dd8` (Bildprüfung, Zustände 01d und 01h bei 130 %): Ursache war der Start der Seite, der den
+  zuletzt gesehenen Sender ganz nach oben rollte; bei grosser Schrift passte die Liste nicht mehr, die
+  erste Zeile war nicht zusammengesetzt und nahm keinen Fokus. Behoben mit H-9 in `5e4473761`; der Test
+  `LiveTvPageLargeTextTest` hält es bei `fontScale = 1.3`.
+- `8104a5bb7`: Lint-Warnung im eigenen Test behoben.
+
+**Bleibt:** H-2 und H-8 wie geprüft; H-5 (Pfeil nach rechts) fehlt im Zeichensatz (`Right` ist der
+Winkel der Menüs, `Next` die nächste Folge) und geht an `brand-designer`. N-4 bleibt als Hinweis. N-5: Der
+Knopf heisst «Suchen» wie in der Suche des Fernsehers; das weicht vom Muster ab und geht an Marco.
+
+**Eigene Entscheide:** Uhrabstand aus der breitesten Uhrzeit; Falle des Programmführers nur im Rahmen;
+Reihe «Zuletzt» rollt; ganzer Satz der Liste in eigener Zeile statt doppelter Ansage; nach dem Löschen der
+letzten Regel einer leeren Serie zurück; eine Serienkarte korrigiert je Folge.
+
+**Geprüft:** gezielte Robolectric-Läufe je Punkt; `:app-tv:lintDebug` 0 Fehler, 7 Warnungen in
+unveränderten Dateien; `task android:check:fast BASE=110c7ae94` grün (`:app-tv:testDebugUnitTest` 435,
+`:app-mobile:testPlayDebugUnitTest` 881, `:core:browse:testDebugUnitTest` 183, `:core:player` 221 Tests,
+je 0 Fehler, 0 übersprungen). Keine neuen Texte, daher kein `task web:check:fast`.
+
 #### Schritt C insgesamt
 
 Die TV-App kann Aufnahmen: den Aufnahmebereich neben den Sendern und die Seite «Aufnahmen», die
 Seiten einer Aufnahme, einer Serie und einer Folge, Aufnehmen aus Senderliste, Bild und Programmführer, die
 Wiedergabe einer Aufnahme (auch während sie läuft), die Korrektur der Metadaten und die Meldungen im
 Eingang. **Offen:** der Token-Vorschlag `tv.size.recordings` (die Masse stehen noch in der App), Bilder vom
-Gerät (kein Emulator und keine Shield in diesem Bau), H-9, die Prüfung durch `design-reviewer` und
-`design-qa`, `task ci` vor dem Pull Request.
+Gerät (kein Emulator und keine Shield in diesem Bau), H-5 (Zeichen), N-5 (Marco), die Prüfung durch
+`design-reviewer` und `design-qa`, `task ci` vor dem Pull Request.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
