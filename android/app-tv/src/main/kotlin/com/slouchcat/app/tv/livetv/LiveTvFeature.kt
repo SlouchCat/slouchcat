@@ -42,6 +42,7 @@ import com.slouchcat.app.tv.audio.AudioFeature
 import com.slouchcat.app.tv.audio.AudioForeground
 import com.slouchcat.app.tv.browse.LiveTvPictureRoute
 import com.slouchcat.app.tv.browse.LiveTvRoute
+import com.slouchcat.app.tv.browse.RecordingMatchRoute
 import com.slouchcat.app.tv.browse.RecordingRoute
 import com.slouchcat.app.tv.browse.RecordingSeriesRoute
 import com.slouchcat.app.tv.browse.RecordingsRoute
@@ -146,8 +147,10 @@ class LiveTvFeature(
                     label = Label.Res(R.string.nav_liveTvRecordings),
                     icon = SlouchcatIcon.Record.vector,
                     route = RecordingsRoute,
-                    // The details and the series belong to «Aufnahmen» (mockup `#tv/serie`, `#tv/folge`).
-                    isCurrent = { it.isRoute(RecordingsRoute::class) || it.isRoute(RecordingRoute::class) || it.isRoute(RecordingSeriesRoute::class) },
+                    // The details, the series and the correction belong to «Aufnahmen» (mockup `#tv/serie`, `#tv/folge`, `#tv/korrektur`).
+                    isCurrent = { route ->
+                        route.isRoute(RecordingsRoute::class) || route.isRoute(RecordingRoute::class) || route.isRoute(RecordingSeriesRoute::class) || route.isRoute(RecordingMatchRoute::class)
+                    },
                 ).takeIf { shown.value?.value == true && shownRecordings.value?.value == true },
             )
         },

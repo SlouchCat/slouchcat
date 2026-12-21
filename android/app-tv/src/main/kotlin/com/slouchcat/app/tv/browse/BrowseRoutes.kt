@@ -118,6 +118,13 @@ data class RecordingRoute(val id: String)
 @Serializable
 data class RecordingSeriesRoute(val key: String)
 
+/**
+ * «Metadaten korrigieren» of one recording or one episode (concept 32, 14.6 and 14.9; E-M6, E-M7;
+ * mockup `#tv/korrektur`): a page of its own with the typing of the search, in the frame of the shell.
+ */
+@Serializable
+data class RecordingMatchRoute(val id: String)
+
 /** The playback of a TV recording (concept 32, 14.5; mockup `#tv/player-laufend`): [fromStart] at its start, else where the server resumes. */
 @Serializable
 data class RecordingPlayerRoute(val id: String, val fromStart: Boolean = false)

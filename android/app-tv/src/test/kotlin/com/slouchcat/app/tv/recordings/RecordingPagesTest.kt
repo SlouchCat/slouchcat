@@ -127,8 +127,9 @@ class RecordingPagesTest {
         remote.ok()
         idle(FRAME)
         assertTrue(exists(RecordingDetailKeys.PAGE))
-        // No player and no correction yet: «Löschen» first, then the information.
-        assertTrue(remote.focusedLabel(), focused(RecordingDetailKeys.DELETE))
+        // No player here (C7): «Zuordnung korrigieren» first, then «Löschen» and the information.
+        assertTrue(remote.focusedLabel(), focused(RecordingDetailKeys.MATCH))
+        assertTrue(exists(RecordingDetailKeys.DELETE))
         assertTrue(exists(RecordingDetailKeys.INFO))
         assertControlsOf(RecordingDetailKeys.PAGE)
         compose.onNode(hasTestTag(RecordingDetailKeys.DELETE)).requestFocus()
@@ -149,6 +150,10 @@ class RecordingPagesTest {
         focusCard("rec-4")
         remote.ok()
         idle(FRAME)
+        // «Löschen» sits right of «Zuordnung korrigieren» (C7).
+        assertTrue(remote.focusedLabel(), focused(RecordingDetailKeys.MATCH))
+        remote.right()
+        assertTrue(remote.focusedLabel(), focused(RecordingDetailKeys.DELETE))
         remote.ok()
         idle(FRAME)
         remote.assertFocused(s(R.string.common_cancel))
@@ -202,11 +207,13 @@ class RecordingPagesTest {
         remote.assertFocusVisible(compose.onNode(hasTestTag(RecordingSeriesKeys.episode("rec-7"))), compose.onNode(hasTestTag(RecordingSeriesKeys.episode("rec-8"))))
         compose.onNode(hasTestTag(RecordingSeriesKeys.episode("rec-7"))).requestFocus()
         remote.settle()
-        // The menu of the episode: «Aufnahme öffnen» first, «Löschen» for this episode only.
+        // The menu of the episode: «Aufnahme öffnen» first, «Zuordnung korrigieren» (C7), «Löschen» for this episode only.
         remote.press(Key.Menu)
         idle(FRAME)
         assertTrue(focused(RecordingSeriesKeys.MENU_OPEN))
         pages.waitFor(s(R.string.liveTv_recordings_episodeMenu_scope))
+        remote.down()
+        assertTrue(remote.focusedLabel(), focused(RecordingSeriesKeys.MENU_MATCH))
         remote.down()
         assertTrue(remote.focusedLabel(), focused(RecordingSeriesKeys.MENU_DELETE))
         remote.ok()
