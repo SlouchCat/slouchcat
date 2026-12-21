@@ -1131,6 +1131,14 @@
   }
 }
 
+/* The title of the channel and «● Aufnahme» beside it, outside the heading (H-6). */
+.frameTitleRow {
+  display: flex;
+  gap: var(--sc-space-3);
+  align-items: center;
+  min-width: 0;
+}
+
 /* «● Aufnahme» beside «LIVE» while the programme now records (concept 32, 14.5). */
 .recordingMark {
   display: inline-flex;
@@ -1151,4 +1159,19 @@
   gap: var(--sc-space-2);
   width: min(var(--sc-size-form-max), calc(100% - 2 * var(--page-gutter)));
   transform: translateX(-50%);
+}
+
+/* On a phone the title block has a line of its own under the options: the message goes below it,
+   as the direct entry does (W-6). */
+.player[data-layout='phone'] .playerOutcome {
+  inset-block-start: calc(
+    var(--sc-space-4) + var(--sc-size-control-height) + var(--sc-space-3) + var(--frame-lines) +
+      var(--sc-space-4)
+  );
+}
+
+/* Under an open list or guide: unseen and not in the way, still in the page for its regions. */
+.playerOutcome[data-covered] {
+  opacity: 0;
+  pointer-events: none;
 }

@@ -73,6 +73,11 @@ describe('the dialog «Metadaten korrigieren»', () => {
     const puts = calls.filter((call) => call.method === 'PUT');
     expect(puts).toHaveLength(1);
     expect(puts[0]?.body).toEqual({ media: 'movie', tmdbId: 11 });
+    // No announcement is left that names the closed dialog's button (axe `role-img-alt`, W-7).
+    const orphans = [...document.querySelectorAll('[role="img"][aria-labelledby]')].filter(
+      (node) => !document.getElementById(node.getAttribute('aria-labelledby') ?? ''),
+    );
+    expect(orphans).toEqual([]);
   });
 
   it('starts the choice over with another search and never closes silently (W-1)', async () => {

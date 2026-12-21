@@ -678,7 +678,11 @@ test('recording from the live player by keyboard: «Aufnehmen», `r`, «● Aufn
     await page.goto(`/tv/${zwei.id}`);
     const zweiHeading = page.getByRole('heading', { level: 1, name: /E2E Zwei/ });
     await expect(zweiHeading).toBeVisible();
-    await expect(zweiHeading.getByText('Aufnahme', { exact: true })).toBeVisible();
+    // Beside the heading, not in it (H-6 of the design review).
+    await expect(zweiHeading.getByText('Aufnahme', { exact: true })).toHaveCount(0);
+    await expect(
+      zweiHeading.locator('xpath=..').getByText('Aufnahme', { exact: true }),
+    ).toBeVisible();
     const stop = page.getByRole('button', { name: 'Aufnahme beenden' });
     await stop.focus();
     await expectVisibleFocus(page);
@@ -694,6 +698,8 @@ test('recording from the live player by keyboard: «Aufnehmen», `r`, «● Aufn
     await page.keyboard.press('g');
     const guide = page.getByRole('region', { name: 'Programmführer' });
     await expect(guide).toBeVisible();
+    // Under the open guide the mark is not drawn through it (H-5).
+    await expect(page.getByText('Aufnahme', { exact: true })).toHaveCount(0);
     const cell = guide.getByRole('gridcell', { name: /^E2E Doku, / });
     await cell.focus();
     await page.keyboard.press('Enter');

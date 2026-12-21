@@ -410,9 +410,10 @@ export function LiveTvChannelPage() {
   const [choice, setChoice] = useState<GuideCellChoice | null>(null);
   const [outcome, setOutcome] = useState<RecordOutcome | null>(null);
   const dialogOpen = recordFor !== null || stopFor !== null || choice !== null;
-  // A message over the picture goes after a while (and with the page).
+  // A message over the picture goes after a while (and with the page); one with the way to
+  // «Aufnahmen» stays until the next action replaces it, so the way can be taken (W-6).
   useEffect(() => {
-    if (!outcome) return undefined;
+    if (!outcome || outcome.toRecordings) return undefined;
     const timer = setTimeout(() => setOutcome(null), OUTCOME_MS);
     return () => clearTimeout(timer);
   }, [outcome]);
@@ -696,8 +697,9 @@ export function LiveTvChannelPage() {
       );
     }
   }
+  // Not over an open layer: the list or the guide covers the frame (H-5 of the design review).
   const recordingMark =
-    shownMark?.mark.state === 'recording' ? (
+    shownMark?.mark.state === 'recording' && !layerOpen ? (
       <span className={styles.recordingMark}>
         <Chip tone="danger" icon="record">
           {t('liveTv.recordings.player.liveMark')}
@@ -868,7 +870,9 @@ export function LiveTvChannelPage() {
 
       {/* Always there with a folder, so the first message is announced; empty they take no room. */}
       {recordings && (
-        <div className={styles.playerOutcome}>
+        // Under an open layer it stays in place but unseen (H-5): its regions still speak, and
+        // the message is there again when the layer closes.
+        <div className={styles.playerOutcome} data-covered={layerOpen || undefined}>
           <OutcomeRegions outcome={outcome} />
         </div>
       )}

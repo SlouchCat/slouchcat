@@ -5,7 +5,7 @@ import { isApiError } from '@/api/client';
 import { formErrors } from '@/api/errors';
 import { MatchSearchForm, type MatchSearchInput } from '@/features/shared/MatchSearchForm';
 import { invalidateAfterChange } from '@/lib/queryRefresh';
-import { FactList, Notice, Text, useSpatialHold } from '@/ui';
+import { Button, FactList, Notice, Text, useSpatialHold } from '@/ui';
 import { AriaButton, Choices, Form, FormDialog } from '@/ui/aria';
 import {
   clearLiveRecordingMatch,
@@ -258,11 +258,19 @@ export function MatchRecordingDialog({
             <AriaButton variant="ghost" onPress={onClose}>
               {t('common.cancel')}
             </AriaButton>
-            <AriaButton type="submit" variant="primary" icon="check" isPending={save.isPending}>
+            {/* Its own waiting state, not react-aria's `isPending`: that one announces the button by
+                `aria-labelledby` and leaves a nameless `role="img"` behind when the dialog closes
+                with the button (axe `role-img-alt`, W-7). The label says it is on its way. */}
+            <Button
+              type={save.isPending ? 'button' : 'submit'}
+              variant="primary"
+              icon="check"
+              isWaiting={save.isPending}
+            >
               {save.isPending
                 ? t('liveTv.recordings.match.saving')
                 : t('liveTv.recordings.match.save')}
-            </AriaButton>
+            </Button>
           </div>
         </Form>
       </div>

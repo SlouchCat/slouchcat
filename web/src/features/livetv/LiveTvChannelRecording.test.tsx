@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { json, renderApp } from '@/test/api';
+import { json, problem, renderApp } from '@/test/api';
 import { at, channel, recordingsApi, storageOf } from '@/test/recordings';
 import type { LiveProgramme } from './programme';
 
@@ -89,7 +89,11 @@ describe('recording from the live player', () => {
     );
     renderApp('/tv/7');
     const heading = await frame();
-    expect(within(heading).getByText('Aufnahme')).toBeVisible();
+    // Beside the heading, not in it (H-6): the heading names the channel only.
+    const mark = await screen.findByText('Aufnahme', { selector: 'span' });
+    expect(mark).toBeVisible();
+    expect(heading.contains(mark)).toBe(false);
+    expect(heading.parentElement?.contains(mark)).toBe(true);
     // `r` says that it records already.
     document.body.focus();
     await userEvent.keyboard('r');
@@ -99,6 +103,50 @@ describe('recording from the live player', () => {
     await userEvent.click(within(ask).getByRole('button', { name: 'Beenden' }));
     expect(await screen.findByText('Aufnahme beendet.')).toBeVisible();
     expect(calls.some((call) => call.path === '/live/recordings/r1/stop')).toBe(true);
+  });
+
+  it('keeps the refusal for the quota with its way to «Aufnahmen», said at once (W-6)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      setup(news, {
+        routes: { 'POST /live/recordings': () => problem(409, 'recording_quota_reached') },
+      });
+      renderApp('/tv/7');
+      await frame();
+      await userEvent.click(await screen.findByRole('button', { name: 'Aufnehmen' }));
+      const dialog = await screen.findByRole('dialog');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+      const message = await screen.findByText(
+        'Das Aufnahmekontingent des Kontos ist erreicht. Aufgenommen wird erst wieder, wenn Platz frei ist.',
+      );
+      expect(message.closest('[aria-live]')).toHaveAttribute('aria-live', 'assertive');
+      // No announcement is left that names the closed dialog's button (axe `role-img-alt`, W-7).
+      const orphans = [...document.querySelectorAll('[role="img"][aria-labelledby]')].filter(
+        (node) => !document.getElementById(node.getAttribute('aria-labelledby') ?? ''),
+      );
+      expect(orphans).toEqual([]);
+      // No timer takes the way away: 20 s later it is still there.
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(screen.getByRole('link', { name: 'Aufnahmen' })).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('hides «● Aufnahme» and the message under the open guide (H-5)', async () => {
+    setup({ ...news, recording: { id: 'r1', state: 'recording', canEdit: true } });
+    const { container } = renderApp('/tv/7');
+    await frame();
+    expect(await screen.findByText('Aufnahme', { selector: 'span' })).toBeVisible();
+    document.body.focus();
+    await userEvent.keyboard('r');
+    expect(await screen.findByText('Diese Sendung wird schon aufgenommen.')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Programmführer' }));
+    await screen.findByRole('region', { name: 'Programmführer' });
+    expect(screen.queryByText('Aufnahme', { selector: 'span' })).toBeNull();
+    expect(container.querySelector('[data-covered]')).not.toBeNull();
+    // Still in the page for its regions, unseen.
+    expect(screen.getByText('Diese Sendung wird schon aufgenommen.')).toBeInTheDocument();
   });
 
   it('opens a recording the profile may not change, and shows no mark for a waiting one', async () => {

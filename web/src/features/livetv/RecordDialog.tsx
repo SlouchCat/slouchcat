@@ -5,7 +5,7 @@ import { isApiError } from '@/api/client';
 import { formErrors, problemMessage } from '@/api/errors';
 import { intlLocale } from '@/i18n';
 import { invalidateAfterChange } from '@/lib/queryRefresh';
-import { Notice, Text, useSpatialHold } from '@/ui';
+import { Button, Notice, Text, useSpatialHold } from '@/ui';
 import { AriaButton, Choices, Form, FormDialog, RadioGroup } from '@/ui/aria';
 import { ChannelLogo } from './NowNext';
 import { clockTime, nowNextAt, type LiveProgramme } from './programme';
@@ -44,6 +44,8 @@ export interface RecordOutcome {
   text: string;
   /** The message offers the way to «Aufnahmen» (a refusal for the quota, E-M5). */
   toRecordings?: boolean;
+  /** Said at once although not a failure: the server refused the order (the quota, W-6). */
+  urgent?: boolean;
 }
 
 /** The code the server gave the field `minutes` of a refused order (422), if any. */
@@ -209,7 +211,12 @@ export function RecordDialog({
       // An instant recording at the quota (E-M5, `#web/kontingent-sofort`): the server refused;
       // the dialog closes and the page says it with the way to «Aufnahmen», where room is made.
       if (!plan && isApiError(error, 409) && error.code === 'recording_quota_reached') {
-        onDone({ tone: 'warning', text: problemMessage(t, error), toRecordings: true });
+        onDone({
+          tone: 'warning',
+          text: problemMessage(t, error),
+          toRecordings: true,
+          urgent: true,
+        });
         return;
       }
       // 422 `minutes` `required`: the channel has no programme now; ask for the length.
@@ -335,16 +342,19 @@ export function RecordDialog({
           <AriaButton variant="ghost" onPress={close}>
             {t('common.cancel')}
           </AriaButton>
-          <AriaButton
-            type="submit"
+          {/* Its own waiting state, not react-aria's `isPending`: that one announces the button by
+              `aria-labelledby` and leaves a nameless `role="img"` behind when the dialog closes
+              with the button (axe `role-img-alt`, W-7). The label says it is on its way. */}
+          <Button
+            type={order.isPending ? 'button' : 'submit'}
             variant="primary"
             icon={plan ? 'clock' : 'record'}
-            isPending={order.isPending}
+            isWaiting={order.isPending}
           >
             {order.isPending
               ? t('liveTv.recordings.dialog.submitting')
               : t(plan ? 'liveTv.recordings.dialog.plan' : 'liveTv.recordings.dialog.submit')}
-          </AriaButton>
+          </Button>
         </div>
       </Form>
     </FormDialog>

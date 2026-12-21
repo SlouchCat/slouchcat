@@ -69,6 +69,20 @@ interface LiveFrameProps {
 }
 
 /**
+ * The channel's title with «● Aufnahme» beside it, not in it (H-6 of the design review): the
+ * heading names the channel only. Without a mark the title stands alone, as before.
+ */
+function TitleRow({ mark, children }: { mark: ReactNode; children: ReactNode }) {
+  if (!mark) return children;
+  return (
+    <div className={styles.frameTitleRow}>
+      {children}
+      {mark}
+    </div>
+  );
+}
+
+/**
  * The progress of the programme now, with the seek bar's look but not draggable (a progressbar):
  * the accent up to the picture shown; behind live the stretch to the live edge in the colour of
  * «buffered» and a mark at the edge.
@@ -283,20 +297,21 @@ export function LiveFrame({
           {channel && <ChannelLogo channel={channel} className={styles.frameLogo} />}
           <div className={styles.frameText}>
             {channel && (
-              <h1 className={styles.frameTitle}>
-                <span className={styles.channelNumber}>{channel.number}</span>
-                <span className={styles.channelName}>{channel.name}</span>
-                {lag !== null ? (
-                  // «−4:12» on screen, «4:12 hinter Live» for screen readers.
-                  <span className={styles.lag}>
-                    <span aria-hidden="true">{t('liveTv.lag', { time: lag })}</span>
-                    <VisuallyHidden>{t('liveTv.behindLive', { time: lag })}</VisuallyHidden>
-                  </span>
-                ) : (
-                  playing && <span className={styles.live}>{t('liveTv.live')}</span>
-                )}
-                {recordingMark}
-              </h1>
+              <TitleRow mark={recordingMark}>
+                <h1 className={styles.frameTitle}>
+                  <span className={styles.channelNumber}>{channel.number}</span>
+                  <span className={styles.channelName}>{channel.name}</span>
+                  {lag !== null ? (
+                    // «−4:12» on screen, «4:12 hinter Live» for screen readers.
+                    <span className={styles.lag}>
+                      <span aria-hidden="true">{t('liveTv.lag', { time: lag })}</span>
+                      <VisuallyHidden>{t('liveTv.behindLive', { time: lag })}</VisuallyHidden>
+                    </span>
+                  ) : (
+                    playing && <span className={styles.live}>{t('liveTv.live')}</span>
+                  )}
+                </h1>
+              </TitleRow>
             )}
             {programme && (
               <p className={styles.frameDetail}>
