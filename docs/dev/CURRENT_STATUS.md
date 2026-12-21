@@ -2619,6 +2619,40 @@ Belege: `./gradlew :core:player:testDebugUnitTest` `BUILD SUCCESSFUL` (201 Tests
 android:check:fast BASE=1de329e8f` Ausgang 0 (1602 JVM-Tests, 0 Fehler, 0 übersprungen). Kein bestehender Test ist
 geändert.
 
+#### Bau: Paket 7, Schritt A, Korrekturrunde
+
+Nach der Codeprüfung (`.omc/handoffs/k32/pruefung-7a-code.md`). Commits `9fd8d8993` (Player), `431cd3ad0`
+(ViewModels und Texte), `4dd09d182` (toter Zweig im Push-Kanal). Jeder Befund hat zuerst einen Test bekommen, der rot
+war, dann die Korrektur.
+
+- **W-1:** Ein Fehler des Players, den der Controller nicht selbst behebt (also alles ausser `Network` und `Busy` mit
+  `retrying`), beendet die Meldepflicht und die Sitzung genau einmal. `LiveRecordingStarter` gibt dazu den Zustand
+  des Controllers an den Server (`follow`); der Controller bleibt unverändert. Ein späteres `stop` derselben
+  Sitzung schickt nichts mehr, «Erneut versuchen» startet eine neue Sitzung.
+- **W-2:** `ProgressRequiredPolicy` liest den Code aus dem Körper der Antwort. Nur `progress_required` wartet auf eine
+  Meldung; ein anderes 409 behält die Regel von Media3 und meldet seinen Code in `refusal`. Ein 409 ohne lesbaren
+  Code (leer, kein JSON) zählt als Meldepflicht, weil der Server ein Segment ohne Meldung so ablehnt; ein
+  Irrtum kostet nur die verzögerten Versuche, bis Media3 aufgibt.
+- **W-3:** `recordingErrorRes` kennt `too_many_attempts`, `provider_not_configured`, `tmdb_key_invalid` und
+  `tmdb_unreachable`.
+- **Hinweise 1 bis 3:** Als letzte Meldung zählt nur eine, die der Server angenommen hat; eine gescheiterte geht beim
+  nächsten Blick (5 s) wieder. Fortsetzen und Spulen melden sofort, wenn die letzte Meldung älter als 30 s ist; die
+  Pause meldet die Stelle, an der der Player steht. Prüfung, Nummer und Aufruf liegen in einem Abschnitt.
+- **Hinweis 4:** Ein 404 auf eine Meldung setzt `ended` sofort auf `RecordingSessionEnd.Gone`, auch in der Pause. Es
+  nennt keinen Administrator mehr (`stoppedBy` leer), der Player zeigt beim nächsten Blick «anderswo beendet».
+- **Hinweis 6:** `recordingRead(growing, availableMs)` übernimmt eine neue Lesung der Aufnahme in `playback`.
+- **Hinweise 9, 11 bis 13:** Der tote Zweig in `PushNotifier.kt` ist weg. Ein unbekannter Zustand oder eine unbekannte
+  Art hat keinen Text (`null`) statt des Textes eines anderen. Eine gescheiterte Seite von «Läuft gerade» macht eine
+  Serie nicht mehr zu «nicht da» (`runningRead`). Eine ältere Lesung, die spät antwortet, überschreibt keine neuere.
+- **Bleiben:** die Hinweise 5, 7, 8, 10 und 14.
+
+Belege: `./gradlew :core:player:testDebugUnitTest` vor der Korrektur `11 tests completed, 7 failed` (die neuen
+Tests), danach `BUILD SUCCESSFUL` (211 Tests, davon `LiveRecordingDutyTest` 8 und `ProgressRequiredPolicyTest` 4);
+`:core:browse:testDebugUnitTest` vor der Korrektur `4 tests completed, 4 failed`, danach 153 Tests grün; `task
+android:check:fast BASE=8c1c55a79` Ausgang 0 (neu gelaufen: app-mobile 681, app-tv 297, browse 153, design 15,
+offline 48, player 211; 0 Fehler, 0 übersprungen). Kein vorhandener Test ist geändert;
+`ProgressRequiredPolicyTest` hat zwei Tests dazubekommen.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
