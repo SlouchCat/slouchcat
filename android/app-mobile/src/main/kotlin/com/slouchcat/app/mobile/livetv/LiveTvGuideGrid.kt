@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -344,7 +346,7 @@ private fun Modifier.nowBehind(now: Instant, start: Instant, end: Instant, color
 private fun WholeWords(text: String, style: TextStyle, color: Color, width: () -> Dp, lines: Int, measurer: TextMeasurer, modifier: Modifier = Modifier) {
     val density = LocalDensity.current
     val shown = if (density.fontScale > LARGE_FONT) style.copy(hyphens = Hyphens.Auto) else style
-    val word = remember(text, style, density, measurer) { with(density) { measurer.measure(text, style).multiParagraph.intrinsics.minIntrinsicWidth.toDp() } }
+    val word = remember(text, style, density, measurer) { with(density) { measurer.measure(text, style, density = density).multiParagraph.intrinsics.minIntrinsicWidth.toDp() } }
     val current by rememberUpdatedState(width)
     val fits by remember(word) { derivedStateOf { word <= current() } }
     Text(text, style = shown, color = color, maxLines = if (fits) lines else 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
@@ -374,14 +376,18 @@ private fun GuideRow(
                 Text(row.channel.number.toString(), style = SlouchcatType.label, color = if (chosenRow && ui.picked) c.accent else c.tx3, maxLines = 1)
                 LiveLogo(logo(row.channel), LOGO_SIZE)
             }
-            WholeWords(row.channel.name, SlouchcatType.bodySmall, c.tx, { CHANNEL_WIDTH - 16.dp }, lines = 2, measurer)
+            // The column does not grow with the font: its names grow less, so more of them is left to read (N-4 of the design review).
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides if (density.fontScale > NAME_FONT) Density(density.density, NAME_FONT) else density) {
+                WholeWords(row.channel.name, SlouchcatType.bodySmall, c.tx, { CHANNEL_WIDTH - 16.dp }, lines = 2, measurer)
+            }
         }
         val drawn = remember(row, near, ui.axis) { drawnCells(row, near, ui.axis) }
         AlongTheTime(drawn.map { it.start to it.end }, scroll, Modifier.weight(1f).fillMaxHeight()) {
             for (piece in drawn) {
                 val on = chosenRow && piece.index == ui.cell
                 if (piece.cell.kind == LiveGuideCellKind.Loading) {
-                    Placeholder(row, piece, ui, locale, chosen = on && (ui.time >= piece.start && ui.time < piece.end))
+                    Placeholder(row, piece, near.until, ui, locale, chosen = on && (ui.time >= piece.start && ui.time < piece.end))
                 } else {
                     GuideCell(row, piece, index, on, ui, scroll, rowHeight, locale, events, wordWidths, measurer)
                 }
@@ -406,12 +412,12 @@ internal fun drawnCells(row: LiveGuideRow, near: GuideNear, axis: LiveGuideAxis)
     }
 }
 
-/** An hour that is not loaded (yet): a block with a bar where the title will be. */
+/** An hour that is not loaded (yet): a block with a bar where the title will be. The first one speaks for all that are drawn, up to [until]. */
 @Composable
-private fun Placeholder(row: LiveGuideRow, piece: DrawnCell, ui: LiveTvGuideUi, locale: Locale, chosen: Boolean) {
+private fun Placeholder(row: LiveGuideRow, piece: DrawnCell, until: Instant, ui: LiveTvGuideUi, locale: Locale, chosen: Boolean) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(8.dp)
-    val label = cellLabel(row, piece.cell, ui, locale)
+    val label = cellLabel(row, piece.cell, ui, locale, lost = ui.lostAt(piece.start, minOf(piece.cell.end, until)))
     Box(
         Modifier
             .padding(end = CELL_END)
@@ -574,6 +580,9 @@ private fun rowHeight(): Dp {
 /** Half an hour is 120 dp wide: a phone hochkant shows about two and a half. */
 private val PER_MINUTE = 4.dp
 private val CHANNEL_WIDTH = 112.dp
+
+/** The names in it grow with the font up to this scale. */
+private const val NAME_FONT = 1.5f
 private val LOGO_SIZE = 24.dp
 private val ROW_MIN = 64.dp
 

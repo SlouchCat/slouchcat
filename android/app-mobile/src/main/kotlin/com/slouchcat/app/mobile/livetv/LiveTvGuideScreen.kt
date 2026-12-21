@@ -82,6 +82,7 @@ import com.slouchcat.core.design.SlouchcatChip
 import com.slouchcat.core.design.SlouchcatDimens
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatIconButton
+import com.slouchcat.core.design.SlouchcatIconImage
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.TopBar
@@ -132,6 +133,7 @@ object LiveTvGuideKeys {
     const val DESCRIPTION = "livetv-guide-description"
     const val TEXT = "livetv-guide-description-text"
     const val MORE = "livetv-guide-description-more"
+    const val MORE_ARROW = "livetv-guide-description-more-arrow"
     const val WATCH = "livetv-guide-watch"
     const val RECORD = "livetv-guide-record"
     const val STOP = "livetv-guide-stop"
@@ -434,7 +436,7 @@ private fun GuideFailure(events: LiveTvGuideEvents, modifier: Modifier) {
  * The chosen programme. Its controls keep their place whatever is chosen, also while it loads (H-1
  * and H-2 of the design review of the guide): on top the channel with «Frühere» and «Spätere
  * Sendung», at the bottom «Diesen Sender schauen» and «Aufnehmen» ([GuideButtons]). The text between
- * them scrolls and fades out where more follows: title and times, the other actions of a recording
+ * them scrolls, and fades out over an arrow where more follows: title and times, the other actions of a recording
  * with their sentence, the description, on a low screen or at a large font the [legend]. A new
  * choice starts at the top again.
  */
@@ -453,8 +455,8 @@ private fun Description(ui: LiveTvGuideUi, events: LiveTvGuideEvents, recordings
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val channel = row?.let { stringResource(R.string.liveTv_number, it.channel.number) + separator + it.channel.name }.orEmpty()
             Text(channel, style = SlouchcatType.caption, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            SlouchcatIconButton(SlouchcatIcon.Prev, stringResource(R.string.liveTv_guideEarlier), onClick = { events.onStep(-1) }, enabled = ui.cell > 0)
-            SlouchcatIconButton(SlouchcatIcon.Next, stringResource(R.string.liveTv_guideLater), onClick = { events.onStep(1) }, enabled = ui.cell < row?.cells.orEmpty().lastIndex)
+            SlouchcatIconButton(SlouchcatIcon.Prev, stringResource(R.string.liveTv_guideEarlier), onClick = { events.onStep(-1) }, enabled = ui.earlier)
+            SlouchcatIconButton(SlouchcatIcon.Next, stringResource(R.string.liveTv_guideLater), onClick = { events.onStep(1) }, enabled = ui.later)
         }
         Box(Modifier.fillMaxWidth().weight(1f)) {
             Column(
@@ -462,8 +464,10 @@ private fun Description(ui: LiveTvGuideUi, events: LiveTvGuideEvents, recordings
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    // Beside «Nochmals» nothing is on its way: the time instead of «Wird geladen …» (N-1 of the design review).
+                    val lost = cell?.kind == LiveGuideCellKind.Loading && ui.lostAt(ui.time, ui.time.plusMillis(1)) != null
                     Text(
-                        cellTitle(cell),
+                        if (lost) moment(ui.time, ui, locale) else cellTitle(cell),
                         style = SlouchcatType.strong,
                         color = c.tx,
                         maxLines = 2,
@@ -473,7 +477,7 @@ private fun Description(ui: LiveTvGuideUi, events: LiveTvGuideEvents, recordings
                     val times = when (cell?.kind) {
                         LiveGuideCellKind.Loading, null -> null
                         // Where the data end is where a window ends: only the chosen time means something (M-2 of the code review).
-                        LiveGuideCellKind.NoData -> listOfNotNull(LiveGuideDays.otherDay(ui.time, ui.now, ui.zone, locale), LiveGuideTimes.time(ui.time, ui.zone, locale)).joinToString(separator)
+                        LiveGuideCellKind.NoData -> moment(ui.time, ui, locale)
                         else -> listOfNotNull(times(cell, ui, locale), programme?.subtitle?.takeIf { it.isNotBlank() }).joinToString(separator)
                     }
                     if (times != null) Text(times, style = SlouchcatType.bodySmall, color = c.tx2)
@@ -491,7 +495,15 @@ private fun Description(ui: LiveTvGuideUi, events: LiveTvGuideEvents, recordings
                 if (legend && recordings != null) GuideLegend()
             }
             if (scroll.canScrollForward) {
-                Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(FADE).background(Brush.verticalGradient(listOf(c.bg.copy(alpha = 0f), c.bg))).testTag(LiveTvGuideKeys.MORE))
+                // The arrow stands on the ground alone, so no letter shows through it (N-3 of the design review).
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(FADE)
+                        .background(Brush.verticalGradient(0f to c.bg.copy(alpha = 0f), 0.55f to c.bg, 1f to c.bg))
+                        .testTag(LiveTvGuideKeys.MORE),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    SlouchcatIconImage(SlouchcatIcon.Down, contentDescription = null, Modifier.testTag(LiveTvGuideKeys.MORE_ARROW), size = 18.dp, tint = c.tx2)
+                }
             }
         }
         if (row != null) GuideButtons(row, cell, ui.now, events, recordings)
@@ -731,6 +743,11 @@ internal fun cellTitle(cell: LiveGuideCell?): String = when (cell?.kind) {
     LiveGuideCellKind.NoData, null -> stringResource(R.string.liveTv_noGuide)
 }
 
+/** «14:00», with the day when it is not today. */
+@Composable
+private fun moment(at: Instant, ui: LiveTvGuideUi, locale: Locale): String =
+    listOfNotNull(LiveGuideDays.otherDay(at, ui.now, ui.zone, locale), LiveGuideTimes.time(at, ui.zone, locale)).joinToString(stringResource(R.string.format_separator))
+
 /** «14:00 – 15:00», with the day when it is not today. */
 @Composable
 private fun times(cell: LiveGuideCell, ui: LiveTvGuideUi, locale: Locale): String {
@@ -740,13 +757,13 @@ private fun times(cell: LiveGuideCell, ui: LiveTvGuideUi, locale: Locale): Strin
     return listOfNotNull(LiveGuideDays.otherDay(start, ui.now, ui.zone, locale), text).joinToString(stringResource(R.string.format_separator))
 }
 
-/** What a screen reader says on a cell: channel, programme, times. */
+/** What a screen reader says on a cell: channel, programme, times; where it did not load ([lost]) the channel and that time. */
 @Composable
-internal fun cellLabel(row: LiveGuideRow, cell: LiveGuideCell, ui: LiveTvGuideUi, locale: Locale): String {
+internal fun cellLabel(row: LiveGuideRow, cell: LiveGuideCell, ui: LiveTvGuideUi, locale: Locale, lost: Instant? = null): String {
     val separator = stringResource(R.string.format_separator)
     val number = stringResource(R.string.liveTv_number, row.channel.number)
     val times = if (!row.noData && cell.kind != LiveGuideCellKind.Loading) times(cell, ui, locale) else null
-    return listOfNotNull(number, row.channel.name, cellTitle(cell), times).joinToString(separator)
+    return listOfNotNull(number, row.channel.name, if (lost != null) moment(lost, ui, locale) else cellTitle(cell), times).joinToString(separator)
 }
 
 /** A cell narrower than this (a programme under 20 minutes) keeps its title on one line and shows no words of its marks. */

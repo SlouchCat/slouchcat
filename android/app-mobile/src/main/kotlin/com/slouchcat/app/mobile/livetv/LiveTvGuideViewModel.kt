@@ -64,12 +64,22 @@ data class LiveTvGuideUi(
     val failed: Boolean = false,
     /** The day a screen reader hears after a jump. */
     val announced: LocalDate? = null,
+    /** «Frühere Sendung» and «Spätere Sendung» lead somewhere ([LiveGuideView.canStep]). */
+    val earlier: Boolean = false,
+    val later: Boolean = false,
+    /** The windows of [axis] that did not load. */
+    val windows: LiveGuideWindows = LiveGuideWindows(axis.from),
+    val lost: Set<Int> = emptySet(),
 ) {
     val rows: List<LiveGuideRow> get() = (state as? GuideState.Ready)?.rows.orEmpty()
 
     /** The days of the day bar, and the one it marks (E-M25). */
     val days: List<LocalDate> get() = axis.days(zone)
     val day: LocalDate get() = axis.shownDay(chosenDay ?: edge, axis.from, zone)
+
+    /** Where what did not load begins between [from] and [until]: nothing is on its way there (N-1 of the design review). */
+    fun lostAt(from: Instant, until: Instant): Instant? =
+        if (lost.isEmpty()) null else windows.between(from, until).firstOrNull { it in lost }?.let { maxOf(from, windows.start(it)) }
 
     /** The chosen channel's row. */
     val chosenRow: LiveGuideRow? get() = rows.getOrNull(row)
@@ -210,6 +220,8 @@ class LiveTvGuideViewModel(
     /** A scroll that changes nothing the guide draws makes no new state. */
     private fun show(next: LiveGuideView, to: GuideState = state.value.state) {
         view = next
+        val load = loader.load.value
+        val rows = (to as? GuideState.Ready)?.rows.orEmpty()
         state.value = LiveTvGuideUi(
             to,
             next.axis,
@@ -222,8 +234,12 @@ class LiveTvGuideViewModel(
             next.chosenDay,
             next.place,
             next.top,
-            failed = loader.load.value.failedIn(next.shown(windows)),
+            failed = load.failedIn(next.shown(windows)),
             next.announced,
+            earlier = next.canStep(rows, -1, windows, load.failed),
+            later = next.canStep(rows, 1, windows, load.failed),
+            windows,
+            load.failed,
         )
     }
 

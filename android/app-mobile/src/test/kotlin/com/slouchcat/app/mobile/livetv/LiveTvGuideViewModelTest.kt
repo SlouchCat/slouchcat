@@ -239,6 +239,11 @@ class LiveTvGuideViewModelTest {
         repeat(30) { vm.step(1) }
         runCurrent()
         assertEquals(LiveGuideCellKind.Loading, vm.ui.value.chosen?.kind)
+        // N-2 of the design review: the buttons say so; K-1: back is free meanwhile.
+        assertEquals(listOf(true, false), listOf(vm.ui.value.earlier, vm.ui.value.later))
+        vm.step(-1)
+        assertEquals(LiveGuideCellKind.Programme, vm.ui.value.chosen?.kind)
+        vm.step(1)
         assertEquals("the first that is missing", start.plus(Duration.ofHours(12)), vm.ui.value.time)
         gate?.complete(Unit)
         runCurrent()
@@ -403,6 +408,17 @@ class LiveTvGuideViewModelTest {
         assertTrue(vm.ui.value.state is GuideState.Ready)
         assertEquals("Krimi", vm.ui.value.title())
         assertTrue(vm.ui.value.failed)
+        // N-1 and N-2: what did not load is known by its time, and the steps lead past it.
+        assertEquals(from.plus(Duration.ofHours(12)), vm.ui.value.lostAt(from, from.plus(Duration.ofHours(13))))
+        assertEquals(null, vm.ui.value.lostAt(from, from.plus(Duration.ofHours(12))))
+        vm.day(LocalDate.parse("2026-12-15"))
+        advanceTimeBy(200)
+        assertEquals(vm.ui.value.time, vm.ui.value.lostAt(vm.ui.value.time, vm.ui.value.time.plusMillis(1)))
+        assertEquals(listOf(true, true), listOf(vm.ui.value.earlier, vm.ui.value.later))
+        vm.show(from.plus(Duration.ofHours(11)))
+        vm.choose(0, from)
+        vm.show(from.plus(Duration.ofHours(11)))
+        advanceTimeBy(200)
         refuse = null
         asked.clear()
         vm.retry()

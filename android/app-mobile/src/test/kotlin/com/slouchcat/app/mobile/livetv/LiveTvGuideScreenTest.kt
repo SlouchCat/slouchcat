@@ -38,6 +38,8 @@ import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.player.LiveGuideData
 import com.slouchcat.core.player.LiveGuideAxis
 import com.slouchcat.core.player.LiveGuideTimes
+import com.slouchcat.core.player.LiveGuideView
+import com.slouchcat.core.player.LiveGuideWindows
 import com.slouchcat.core.player.LiveLogoRatios
 import com.slouchcat.core.strings.R
 import kotlinx.coroutines.CompletableDeferred
@@ -96,7 +98,11 @@ class LiveTvGuideScreenTest {
         val from = LiveGuideTimes.slotStart(now, zone)
         val until = from.plus(Duration.ofHours(6))
         val data = LiveGuideData(from, from).plus(LiveGuide(channels.map { LiveGuideChannel(it.id, programmes[it.id].orEmpty()) }), until)
-        return LiveTvGuideUi(GuideState.Ready(data.rows(channels)), LiveGuideAxis(from, data.until, data.until.minusMillis(1)), now, zone, row, time)
+        val axis = LiveGuideAxis(from, data.until, data.until.minusMillis(1))
+        val rows = data.rows(channels)
+        val view = LiveGuideView(axis, now, zone, row = row, time = time)
+        val (earlier, later) = listOf(-1, 1).map { view.canStep(rows, it, LiveGuideWindows(from), emptySet()) }
+        return LiveTvGuideUi(GuideState.Ready(rows), axis, now, zone, row, time, earlier = earlier, later = later)
     }
 
     private fun show(ui: LiveTvGuideUi) = compose.setContent {
