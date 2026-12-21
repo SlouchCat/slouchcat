@@ -290,6 +290,17 @@ describe('recording from the live player', () => {
     );
   });
 
+  it('hides the controls of the player under the guide, as under the list (D-7)', async () => {
+    setup();
+    renderApp('/tv/7');
+    await frame();
+    const button = await screen.findByRole('button', { name: 'Programmführer' });
+    expect(button.closest('[data-hidden]')).toBeNull();
+    await userEvent.click(button);
+    await screen.findByRole('region', { name: 'Programmführer' });
+    expect(button.closest('[data-hidden]')).not.toBeNull();
+  });
+
   it('the guide over the picture without a folder: Enter on a cell switches (E-M9)', async () => {
     setup(news, { folder: false });
     renderApp('/tv/7');

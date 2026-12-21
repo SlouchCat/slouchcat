@@ -12,6 +12,9 @@ import styles from './LiveTv.module.css';
 const ALL = 'all';
 const FAVORITES = 'fav';
 
+/** `g` closes the programme guide, also on a chip. */
+const GUIDE_KEYS = 'g';
+
 /** The chip value of a group (also the end of its focus key). */
 export const groupChoiceValue = (group: TvGroup): string =>
   group === undefined ? ALL : group === TV_FAVORITES ? FAVORITES : `g:${group}`;
@@ -63,7 +66,7 @@ export function GroupChoice({
         if (row && value === groupChoiceValue(group)) return;
         onGroup(groupOfValue(value));
       }}
-      {...(row ? { variant: 'tabs' as const, roving: true } : {})}
+      {...(row ? { variant: 'tabs' as const, roving: true, pageKeys: GUIDE_KEYS } : {})}
       {...(focusKey === undefined ? {} : { focusKey })}
     />
   );

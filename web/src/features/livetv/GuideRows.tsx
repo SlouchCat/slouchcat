@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Skeleton } from '@/ui';
 import type { GuideAxis, GuidePart } from './guideAxis';
 import { ChannelLogo } from './NowNext';
-import { HOUR_MS, placeOf, type LiveProgramme } from './programme';
+import { HOUR_MS, MINUTE_MS, placeOf, type LiveProgramme } from './programme';
 import type { LiveChannel } from './queries';
 import styles from './LiveTv.module.css';
 
@@ -54,19 +54,13 @@ export interface GuideCellChoice {
   anchor: HTMLElement;
 }
 
-/** Whether the open choice belongs to this cell (its channel and its programme's start). */
-const isOpened = (
-  opened: GuideCellChoice | null | undefined,
-  channel: LiveChannel,
-  programme?: LiveProgramme,
-) => opened?.channel.id === channel.id && opened.programme?.start === programme?.start;
-
 /** A cell of the grid: its row, and its programme or the part of the axis without one. */
 export interface GuideCellRef {
   row: number;
   channel: LiveChannel;
   /** Absent: «Keine Programmdaten» for the whole of `part`. */
   programme?: LiveProgramme;
+  /** The loaded part it stands in; behind the last programme, what is left of that part. */
   part: GuidePart;
 }
 
@@ -79,6 +73,33 @@ export const programmesIn = (programmes: readonly LiveProgramme[], part: GuidePa
   programmes.filter(
     (programme) => Date.parse(programme.start) < part.end && Date.parse(programme.end) > part.start,
   );
+
+/** Behind the last programme a shorter rest of a part is no cell of its own. */
+const LEAST_REST_MS = 15 * MINUTE_MS;
+
+/**
+ * The cells of a channel in a loaded part: its programmes, then «Keine Programmdaten» for the rest
+ * behind the last one, or for all of it. So ↑ and ↓ find a cell at their time also where a channel
+ * has data for fewer days than its neighbours (M-4). A gap between two programmes has none.
+ */
+export function cellsOf(
+  row: number,
+  channel: LiveChannel,
+  programmes: readonly LiveProgramme[],
+  part: GuidePart,
+): GuideCellRef[] {
+  const here = programmesIn(programmes, part);
+  const cells: GuideCellRef[] = here.map((programme) => ({ row, channel, programme, part }));
+  const end = here.reduce(
+    (latest, programme) => Math.max(latest, Date.parse(programme.end)),
+    part.start,
+  );
+  if (here.length === 0) cells.push({ row, channel, part });
+  else if (part.end - end >= LEAST_REST_MS) {
+    cells.push({ row, channel, part: { ...part, start: end } });
+  }
+  return cells;
+}
 
 /** What a block needs to draw its cells. */
 export interface GuideDrawing {
@@ -170,6 +191,11 @@ function RowCells({ channel, row, drawing, marked, recordings, opened, actions }
   const programmes = drawing.programmesOf(channel.id);
   const drawn = new Set<string>();
   const cells: ReactNode[] = [];
+  const isOpened = (cell: GuideCellRef) =>
+    opened?.channel.id === channel.id &&
+    opened.programme?.start === cell.programme?.start &&
+    // Two parts without programmes: the cell the choice stands at.
+    (cell.programme !== undefined || opened.anchor.dataset.cell === cellKey(cell));
   for (const part of parts) {
     const place = {
       offset: (part.start - axis.from) / HOUR_MS,
@@ -183,26 +209,32 @@ function RowCells({ channel, row, drawing, marked, recordings, opened, actions }
       );
       continue;
     }
-    const here = programmesIn(programmes, part);
-    if (here.length === 0) {
-      const cell: GuideCellRef = { row, channel, part };
-      cells.push(
-        <GuideCell
-          key={cellKey(cell)}
-          cell={cell}
-          stop={marked === cellKey(cell)}
-          label={`${channel.name}: ${t('liveTv.noGuide')}`}
-          place={place}
-          expanded={recordings ? isOpened(opened, channel) : undefined}
-          actions={actions}
-        >
-          <span className={styles.guideCellTitle}>{t('liveTv.noGuide')}</span>
-        </GuideCell>,
-      );
-    }
-    for (const programme of here) {
-      const cell: GuideCellRef = { row, channel, programme, part };
+    // What is loaded covers the ground of the track, which looks like cells on their way.
+    cells.push(
+      <span key={`part-${part.start}`} className={styles.guideLoaded} style={placeStyle(place)} />,
+    );
+    for (const cell of cellsOf(row, channel, programmes, part)) {
       const key = cellKey(cell);
+      const { programme } = cell;
+      if (!programme) {
+        cells.push(
+          <GuideCell
+            key={key}
+            cell={cell}
+            stop={marked === key}
+            label={`${channel.name}: ${t('liveTv.noGuide')}`}
+            place={{
+              offset: (cell.part.start - axis.from) / HOUR_MS,
+              length: (cell.part.end - cell.part.start) / HOUR_MS,
+            }}
+            expanded={recordings ? isOpened(cell) : undefined}
+            actions={actions}
+          >
+            <span className={styles.guideCellTitle}>{t('liveTv.noGuide')}</span>
+          </GuideCell>,
+        );
+        continue;
+      }
       // A programme that reaches into a second loaded part is one cell.
       if (drawn.has(key)) continue;
       drawn.add(key);
@@ -225,7 +257,7 @@ function RowCells({ channel, row, drawing, marked, recordings, opened, actions }
           mark={marks[0]}
           place={placeOf(programme, axis.from, axis.until)}
           running={start <= clock && Date.parse(programme.end) > clock}
-          expanded={recordings ? isOpened(opened, channel, programme) : undefined}
+          expanded={recordings ? isOpened(cell) : undefined}
           actions={actions}
         >
           <span className={styles.guideCellTitle}>{programme.title}</span>
@@ -245,6 +277,16 @@ function RowCells({ channel, row, drawing, marked, recordings, opened, actions }
         </GuideCell>,
       );
     }
+  }
+  if (clock >= axis.from && clock < axis.until) {
+    // The line «jetzt» of this row, under the channel's column when the grid scrolls (D-12).
+    cells.push(
+      <span
+        key="now"
+        className={styles.guideNow}
+        style={{ '--offset': (clock - axis.from) / HOUR_MS } as CSSProperties}
+      />,
+    );
   }
   return cells;
 }
@@ -308,7 +350,8 @@ function GuideCell({
         actions.current.onActivate(cell, event.currentTarget);
       }}
     >
-      {children}
+      {/* Stays in view while the cell reaches out of it to the left (D-1). */}
+      <span className={styles.guideCellBody}>{children}</span>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useQueries, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
+  useCallback,
   useEffect,
   useEffectEvent,
   useId,
@@ -29,6 +30,7 @@ import {
 import {
   BLOCK_ROWS,
   cellKey,
+  cellsOf,
   GUIDE_MARKS,
   GuideMarkLabel,
   GuideRowBlock,
@@ -120,8 +122,9 @@ const markAt = (row: number, at: number): Mark => ({
 });
 
 interface Windows {
-  /** The answers of the wanted windows, in their order. */
-  guides: (LiveGuide | undefined)[];
+  /** The answers of the wanted windows, by their number: a window that comes or goes leaves the
+      others the same (by place, the query library would compare every channel of each, M-2). */
+  guides: Record<number, LiveGuide | undefined>;
   /** The reach the newest of them names; null: no answer yet. */
   reach: Reach | null;
   fetching: boolean;
@@ -135,14 +138,17 @@ interface Reach {
   at: number;
 }
 
-const combine = (results: UseQueryResult<LiveGuide>[]): Windows => {
+const combineWindows = (
+  wanted: readonly number[],
+  results: readonly UseQueryResult<LiveGuide>[],
+): Windows => {
   let reach: Reach | null = null;
   for (const { data, dataUpdatedAt: at } of results) {
     if (!data || at <= (reach?.at ?? 0)) continue;
     reach = { until: data.dataUntil === undefined ? null : Date.parse(data.dataUntil), at };
   }
   return {
-    guides: results.map((result) => result.data),
+    guides: Object.fromEntries(wanted.map((window, index) => [window, results[index]?.data])),
     reach,
     fetching: results.some((result) => result.isFetching),
     error: results.find((result) => result.isError && !result.data)?.error ?? null,
@@ -151,7 +157,7 @@ const combine = (results: UseQueryResult<LiveGuide>[]): Windows => {
 
 /** The programmes of a channel, put together when its row is drawn: an answer has every channel. */
 function rowsOf(guides: Windows['guides'], from: number) {
-  const byWindow = guides
+  const byWindow = Object.values(guides)
     .filter((guide) => guide !== undefined)
     .map((guide) => new Map(guide.channels.map((entry) => [entry.id, entry.programmes])));
   const rows = new Map<LiveChannel['id'], readonly LiveProgramme[]>();
@@ -241,16 +247,18 @@ export function ProgrammeGuide({
 
   // ---------- the windows ----------
 
-  const wanted = useMemo(
-    () =>
-      wantedWindows(axis, base, [
-        view,
-        {
-          first: windowOf(Math.max(mark.start, axis.from), base) - mark.back,
-          last: windowOf(Math.max(mark.end, axis.from), base) + mark.ahead,
-        },
-      ]),
-    [axis, base, mark, view],
+  const wantedKey = wantedWindows(axis, base, [
+    view,
+    {
+      first: windowOf(Math.max(mark.start, axis.from), base) - mark.back,
+      last: windowOf(Math.max(mark.end, axis.from), base) + mark.ahead,
+    },
+  ]).join(' ');
+  // The same array while the mark moves within its window: the rows render by it (L-7).
+  const wanted = useMemo(() => wantedKey.split(' ').map(Number), [wantedKey]);
+  const combine = useCallback(
+    (results: UseQueryResult<LiveGuide>[]) => combineWindows(wanted, results),
+    [wanted],
   );
   const windowQuery = (index: number) =>
     liveGuideQuery(base + index * GUIDE_WINDOW_MS, GUIDE_WINDOW_HOURS);
@@ -261,7 +269,7 @@ export function ProgrammeGuide({
   if (windows.reach && windows.reach.at > (reach?.at ?? 0)) setReach(windows.reach);
   const answered = reach !== null;
   const parts = useMemo(
-    () => loadedParts(axis, base, wanted, (_, position) => windows.guides[position] !== undefined),
+    () => loadedParts(axis, base, wanted, (window) => windows.guides[window] !== undefined),
     [axis, base, wanted, windows.guides],
   );
   const programmesOf = useMemo(
@@ -274,6 +282,7 @@ export function ProgrammeGuide({
   const scroller = useRef<HTMLDivElement>(null);
   const corner = useRef<HTMLSpanElement>(null);
   const axisBar = useRef<HTMLSpanElement>(null);
+  const dayBar = useRef<HTMLDivElement>(null);
   // The focus moves to the marked cell after a key or on opening, not after a click or a tick.
   const moveFocus = useRef(channels.length > 0);
   const typed = useRef('');
@@ -293,9 +302,10 @@ export function ProgrammeGuide({
     );
     if (!part) return null;
     if (exact) return { row, channel, programme: exact, part };
-    const here = programmesIn(programmes, part);
-    const programme = here[programmeAt(here, at)];
-    return { row, channel, part, ...(programme ? { programme } : {}) };
+    const cells = cellsOf(row, channel, programmes, part);
+    const rest = cells.at(-1);
+    if (rest && !rest.programme && isIn(rest.part, at)) return rest;
+    return cells[programmeAt(programmesIn(programmes, part), at)] ?? null;
   };
   // A shorter list (a refetch) keeps the mark inside.
   const markedRow = Math.min(mark.row, channels.length - 1);
@@ -304,10 +314,14 @@ export function ProgrammeGuide({
 
   // ---------- the focus ----------
 
+  /** On a low screen the page scrolls: the days stand at its top, and the grid under them fits. */
+  const showGrid = () => dayBar.current?.scrollIntoView({ block: 'start', inline: 'nearest' });
+
   // The guide takes the focus at once, before its programmes are there (loading, a failed load):
   // its keys (Escape, `g`) close it from the first moment, and the focus is not left behind the
   // layer. The marked cell takes it over once it is there, unless the reader went on meanwhile.
   const waiting = useRef(false);
+  const opening = useRef(true);
   useEffect(() => {
     if (!moveFocus.current) return;
     const cell =
@@ -328,6 +342,8 @@ export function ProgrammeGuide({
       waiting.current = false;
       cell.focus({ preventScroll: true });
       cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (opening.current) showGrid();
+      opening.current = false;
     } else {
       waiting.current = true;
       root.current?.focus({ preventScroll: true });
@@ -447,9 +463,10 @@ export function ProgrammeGuide({
     showBlocks();
   });
   const shown = answered && channels.length > 0;
+  // Also where the axis ends: data that reach further fill what was empty at its end (L-6).
   useLayoutEffect(() => {
     if (shown) layOut(true);
-  }, [shown, from]);
+  }, [shown, from, axis.until]);
   useEffect(() => {
     const box = scroller.current;
     if (!shown || !box || typeof ResizeObserver === 'undefined') return undefined;
@@ -480,6 +497,7 @@ export function ProgrammeGuide({
     () =>
       daysOf(axis).map(({ key, at }, index) => ({
         value: key,
+        date: weekdayAndDate(at, locale),
         label:
           index === 0
             ? t('liveTv.recordings.today')
@@ -489,10 +507,13 @@ export function ProgrammeGuide({
       })),
     [axis, locale, t],
   );
+  // Data that reach less far than before may have taken the day away: the last one there is (L-5).
+  const shownDay = days.find((day) => day.value === (chosenDay ?? edgeDay)) ?? days.at(-1);
   const onDay = (value: string) => {
     const toNow = value === NOW;
     const at = toNow ? axis.from : jumpTo(axis, value, left.current, measure().visible);
     place(at);
+    showGrid();
     setChosenDay(toNow ? null : value);
     // The first programme in view of the same row; «Jetzt» the one running, as on opening.
     setMark(markAt(markedRow, toNow ? Math.max(clock, openedAt) : at));
@@ -528,10 +549,14 @@ export function ProgrammeGuide({
   });
 
   const onCellKey = (event: KeyboardEvent<HTMLElement>, cell: GuideCellRef) => {
-    const here = programmesIn(programmesOf(cell.channel.id), cell.part);
-    const index = here.findIndex((programme) => programme.start === cell.programme?.start);
-    const toProgramme = (programme: LiveProgramme | undefined) =>
-      programme && moveTo(markOf({ ...cell, programme }));
+    // The loaded part around the cell (its own is shorter behind the last programme).
+    const around =
+      parts.find(
+        (part) => part.loaded && part.start <= cell.part.start && part.end >= cell.part.end,
+      ) ?? cell.part;
+    const here = cellsOf(cell.row, cell.channel, programmesOf(cell.channel.id), around);
+    const index = here.findIndex((entry) => cellKey(entry) === cellKey(cell));
+    const toCell = (target: GuideCellRef | undefined) => target && moveTo(markOf(target));
     const toRow = (target: number) =>
       moveTo(markAt(Math.min(channels.length - 1, Math.max(0, target)), mark.at));
     if (/^[0-9]$/.test(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey) {
@@ -546,18 +571,18 @@ export function ProgrammeGuide({
     } else {
       // At the edge of what is loaded the next window comes; the next press goes on.
       const loading = parts.some(
-        (part) => !part.loaded && (part.start === cell.part.end || part.end === cell.part.start),
+        (part) => !part.loaded && (part.start === around.end || part.end === around.start),
       );
       switch (event.key) {
         case 'ArrowRight':
-          if (index + 1 < here.length) toProgramme(here[index + 1]);
-          else if (!loading && cell.part.end < axis.until) {
+          if (index + 1 < here.length) toCell(here[index + 1]);
+          else if (!loading && around.end < axis.until) {
             setMark((before) => ({ ...before, ahead: before.ahead + 1 }));
           }
           break;
         case 'ArrowLeft':
-          if (index > 0) toProgramme(here[index - 1]);
-          else if (!loading && cell.part.start > axis.from) {
+          if (index > 0) toCell(here[index - 1]);
+          else if (!loading && around.start > axis.from) {
             setMark((before) => ({ ...before, back: before.back + 1 }));
           }
           break;
@@ -577,7 +602,7 @@ export function ProgrammeGuide({
           moveTo(markAt(cell.row, axis.from));
           break;
         case 'End':
-          toProgramme(here.at(-1));
+          toCell(here.findLast((entry) => entry.programme) ?? here.at(-1));
           break;
         case 'Enter':
         case ' ':
@@ -623,8 +648,22 @@ export function ProgrammeGuide({
     () => ({ axis, parts, programmesOf, clock, time: clockFormat(locale) }),
     [axis, clock, locale, parts, programmesOf],
   );
-  const labels = useMemo(
-    () => columnLabels(halfHours(axis.from, (axis.until - axis.from) / HOUR_MS), locale),
+  // The times of the whole axis, a week at most: they stand there while the grid is dragged over
+  // days that are not loaded (M-3).
+  const slots = useMemo(
+    () =>
+      columnLabels(halfHours(axis.from, (axis.until - axis.from) / HOUR_MS), locale).map(
+        (label) => (
+          <span
+            key={label.at}
+            className={styles.guideSlot}
+            style={{ '--offset': (label.at - axis.from) / HOUR_MS } as CSSProperties}
+          >
+            {label.day && <span className={styles.guideDay}>{label.day}</span>}
+            {label.time}
+          </span>
+        ),
+      ),
     [axis, locale],
   );
   const rowBlocks = useMemo(
@@ -637,17 +676,26 @@ export function ProgrammeGuide({
   const markedBlock = Math.floor(markedRow / BLOCK_ROWS);
   const nowOffset = (clock - axis.from) / HOUR_MS;
 
+  // Only the windows that failed; the button goes with its message, so the guide holds the focus
+  // (L-3) until the marked cell is there, if that one waits for them.
+  const retry = () => {
+    root.current?.focus({ preventScroll: true });
+    if (markedKey === null) {
+      moveFocus.current = true;
+      waiting.current = true;
+    }
+    void queryClient.refetchQueries({
+      queryKey: ['live', 'guide'],
+      type: 'active',
+      predicate: (query) => query.state.status === 'error',
+    });
+  };
   const failure = windows.error !== null && (
     <Notice
       tone="danger"
       title={problemMessage(t, windows.error)}
       actions={
-        <Button
-          icon="refresh"
-          onPress={() =>
-            void queryClient.refetchQueries({ queryKey: ['live', 'guide'], type: 'active' })
-          }
-        >
+        <Button icon="refresh" onPress={retry}>
           {t('common.retry')}
         </Button>
       }
@@ -681,51 +729,68 @@ export function ProgrammeGuide({
     >
       {channels.length === 0 && empty}
       {shown && (
-        <ChoiceChips
-          label={t('liveTv.recordings.planned.day')}
-          options={[{ value: NOW, label: t('liveTv.guideNow') }, ...days]}
-          value={chosenDay ?? edgeDay}
-          onChange={onDay}
-          variant="tabs"
-          roving
-        />
+        <div ref={dayBar} className={styles.guideDays}>
+          <ChoiceChips
+            label={t('liveTv.recordings.planned.day')}
+            options={[{ value: NOW, label: t('liveTv.guideNow') }, ...days]}
+            value={shownDay?.value ?? ''}
+            onChange={onDay}
+            variant="tabs"
+            roving
+            pageKeys="g"
+          />
+        </div>
       )}
       <VisuallyHidden role="status">{announced}</VisuallyHidden>
       {channels.length > 0 && (
-        <div className={styles.guideInfo} id={infoId}>
-          {marked &&
-            (marked.programme ? (
+        // Beside each other on a wide screen, under the grid on a low one: nothing in here takes
+        // the focus, so the order of the document stays the one of the keys.
+        <div className={styles.guideAbout}>
+          <div className={styles.guideInfo} id={infoId}>
+            {!marked && !failure && (
               <>
-                <p className={styles.guideInfoTime}>
-                  {`${marked.channel.name} · ${weekdayOf(Date.parse(marked.programme.start), locale)} ${times(marked.programme)}`}
-                </p>
-                <p className={styles.guideInfoTitle}>{marked.programme.title}</p>
-                {marked.programme.subtitle && (
-                  <p className={styles.guideInfoSubtitle}>{marked.programme.subtitle}</p>
-                )}
-                {marked.programme.description && (
-                  <p className={styles.guideInfoText}>{marked.programme.description}</p>
-                )}
+                <p className={styles.guideInfoTime}>{channels[markedRow]?.name}</p>
+                <Skeleton shape="line" />
+                <Skeleton shape="line" />
               </>
-            ) : (
-              <>
-                <p className={styles.guideInfoTime}>{marked.channel.name}</p>
-                <p className={styles.guideInfoTitle}>{t('liveTv.noGuide')}</p>
-              </>
-            ))}
-        </div>
-      )}
+            )}
+            {marked &&
+              (marked.programme ? (
+                <>
+                  <p className={styles.guideInfoTime}>
+                    {`${marked.channel.name} · ${weekdayOf(Date.parse(marked.programme.start), locale)} ${times(marked.programme)}`}
+                  </p>
+                  <p className={styles.guideInfoTitle}>{marked.programme.title}</p>
+                  {marked.programme.subtitle && (
+                    <p className={styles.guideInfoSubtitle}>{marked.programme.subtitle}</p>
+                  )}
+                  {marked.programme.description && (
+                    <p className={styles.guideInfoText}>{marked.programme.description}</p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <p className={styles.guideInfoTime}>{marked.channel.name}</p>
+                  <p className={styles.guideInfoTitle}>{t('liveTv.noGuide')}</p>
+                </>
+              ))}
+          </div>
 
-      {recordings && channels.length > 0 && (
-        <div className={styles.guideLegend}>
-          <ul className={styles.guideLegendList} aria-label={t('liveTv.recordings.guide.legend')}>
-            {GUIDE_MARKS.map((mark) => (
-              <li key={mark}>
-                <GuideMarkLabel mark={mark} />
-              </li>
-            ))}
-          </ul>
-          <p className={styles.guideLegendHint}>{t('liveTv.recordings.guide.hint')}</p>
+          {recordings && (
+            <div className={styles.guideLegend}>
+              <ul
+                className={styles.guideLegendList}
+                aria-label={t('liveTv.recordings.guide.legend')}
+              >
+                {GUIDE_MARKS.map((mark) => (
+                  <li key={mark}>
+                    <GuideMarkLabel mark={mark} />
+                  </li>
+                ))}
+              </ul>
+              <p className={styles.guideLegendHint}>{t('liveTv.recordings.guide.hint')}</p>
+            </div>
+          )}
         </div>
       )}
       {channels.length > 0 && !answered && !failure && <Skeleton shape="block" />}
@@ -750,20 +815,19 @@ export function ProgrammeGuide({
           >
             {/* The time axis repeats what every cell says; screen readers read the cells. */}
             <div className={styles.guideHead} aria-hidden="true">
-              <span ref={corner} className={styles.guideCorner} />
+              <span ref={corner} className={styles.guideCorner}>
+                {days.find((day) => day.value === edgeDay)?.date}
+              </span>
               <span ref={axisBar} className={styles.guideAxis}>
-                {labels
-                  .filter((label) => parts.some((part) => isIn(part, label.at)))
-                  .map((label) => (
-                    <span
-                      key={label.at}
-                      className={styles.guideSlot}
-                      style={{ '--offset': (label.at - axis.from) / HOUR_MS } as CSSProperties}
-                    >
-                      {label.day && <span className={styles.guideDay}>{label.day}</span>}
-                      {label.time}
-                    </span>
-                  ))}
+                {slots}
+                {nowOffset >= 0 && clock < axis.until && (
+                  <span
+                    className={styles.guideNow}
+                    style={{ '--offset': nowOffset } as CSSProperties}
+                  >
+                    <span className={styles.guideNowLabel}>{t('liveTv.guideNow')}</span>
+                  </span>
+                )}
               </span>
             </div>
             {rowBlocks.map((block, index) => {
@@ -789,15 +853,6 @@ export function ProgrammeGuide({
                 />
               );
             })}
-            {nowOffset >= 0 && clock < axis.until && (
-              <span
-                className={styles.guideNow}
-                style={{ '--offset': nowOffset } as CSSProperties}
-                aria-hidden="true"
-              >
-                <span className={styles.guideNowLabel}>{t('liveTv.guideNow')}</span>
-              </span>
-            )}
           </div>
         </div>
       )}

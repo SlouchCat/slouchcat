@@ -38,18 +38,26 @@ const titleOf = (name: string, start: number) => {
 };
 
 interface Setup {
-  dataUntil?: number | null;
+  dataUntil?: number | null | (() => number);
   /** A window (its place in the sequence of six hours) that fails while this is true. */
   fails?: (window: number) => boolean;
   /** Channels without programme data. */
   silent?: number[];
+  /** Channels whose programmes end before the others': their last one starts before this. */
+  ends?: Record<number, number>;
 }
 
 /** The windows asked for, as their place in the sequence of six hours from the opening. */
 let windows: number[] = [];
 
-function setup({ dataUntil = NOW + 5 * 24 * HOUR, fails = () => false, silent = [] }: Setup = {}) {
+function setup({
+  dataUntil = NOW + 5 * 24 * HOUR,
+  fails = () => false,
+  silent = [],
+  ends = {},
+}: Setup = {}) {
   windows = [];
+  const reach = () => (typeof dataUntil === 'function' ? dataUntil() : dataUntil);
   const mock = mockApi({
     'GET /auth/session': () => json({ ...session, liveTv: true }),
     'GET /live/channels': () => json(list),
@@ -73,9 +81,9 @@ function setup({ dataUntil = NOW + 5 * 24 * HOUR, fails = () => false, silent = 
                 start: new Date(start).toISOString(),
                 end: new Date(start + HOUR).toISOString(),
               };
-            }),
+            }).filter((programme) => Date.parse(programme.start) < (ends[entry.id] ?? Infinity)),
           })),
-        ...(dataUntil === null ? {} : { dataUntil: new Date(dataUntil).toISOString() }),
+        ...(reach() === null ? {} : { dataUntil: new Date(reach()!).toISOString() }),
       });
     },
   });
@@ -237,8 +245,8 @@ describe('the programme guide over several days', () => {
     const bar = await days();
     scrollTo(6);
     await userEvent.click(bar.getByRole('button', { name: 'Sa 26.12.' }));
-    // dataUntil is 14:10 on Saturday: the axis ends at 15:00, six hours before it at the left.
-    expect(leftEdge()).toBe(115);
+    // dataUntil is 14:10 on Saturday: the axis ends at 15:30, six hours before it at the left.
+    expect(leftEdge()).toBe(115.5);
     const saturday = bar.getByRole('button', { name: 'Sa 26.12.' });
     expect(saturday).toHaveAttribute('aria-pressed', 'true');
     // The browser reports the jump as a scroll: the day stays the one chosen.
@@ -308,6 +316,124 @@ describe('the programme guide over several days', () => {
     expect(await cell('Eins 21/16')).toHaveFocus();
   });
 
+  it('has a cell behind the last programme of a channel: ↑ and ↓ keep the day (M-4)', async () => {
+    // «Zwei» has programmes until Tuesday, 18:00; the others until Saturday.
+    setup({ ends: { 2: new Date(2026, 11, 22, 18, 0).getTime() } });
+    renderApp('/tv?view=guide');
+    await cell('Eins 21/14');
+    await userEvent.click((await days()).getByRole('button', { name: 'Do 24.12.' }));
+    (await cell('Eins 24/14')).focus();
+    await userEvent.keyboard('{ArrowRight}{ArrowDown}');
+    expect(document.activeElement).toHaveAccessibleName('Zwei: Keine Programmdaten');
+    await userEvent.keyboard('{ArrowDown}');
+    expect(await cell('Drei 24/15')).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}');
+    expect(await cell('Eins 24/15')).toHaveFocus();
+
+    // Where the last programme and the rest stand in one loaded part, ← and → walk both.
+    await userEvent.click((await days()).getByRole('button', { name: 'Morgen' }));
+    (await cell('Eins 22/14')).focus();
+    await userEvent.keyboard('{ArrowDown}{ArrowRight}{ArrowRight}{ArrowRight}');
+    expect(await cell('Zwei 22/17')).toHaveFocus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toHaveAccessibleName('Zwei: Keine Programmdaten');
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(await cell('Zwei 22/17')).toHaveFocus();
+  });
+
+  it('names the day of the left edge in the corner of the grid (D-6)', async () => {
+    layOut(1744);
+    setup();
+    renderApp('/tv?view=guide');
+    await cell('Eins 21/14');
+    const corner = document.querySelector('[class*="guideCorner"]')!;
+    expect(corner).toHaveTextContent('Mo 21.12.');
+    await userEvent.click((await days()).getByRole('button', { name: 'Do 24.12.' }));
+    expect(corner).toHaveTextContent('Do 24.12.');
+    scrollTo(6);
+    expect(corner).toHaveTextContent('Mo 21.12.');
+  });
+
+  it('names the times of days not loaded yet, for a drag over them (M-3)', async () => {
+    layOut(1744);
+    setup();
+    renderApp('/tv?view=guide');
+    await cell('Eins 21/14');
+    expect(screen.getByText('Fr 25.12.', { selector: '[class*="guideDay"]' })).toBeInTheDocument();
+  });
+
+  it('puts the days at the top of a page that scrolls, on opening and after a jump (D-3)', async () => {
+    const shown: string[] = [];
+    const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (
+      this: Element,
+      options,
+    ) {
+      if (typeof options === 'object' && options.block === 'start') shown.push(this.className);
+    });
+    restore.push(() => spy.mockRestore());
+    setup();
+    renderApp('/tv?view=guide');
+    const first = await cell('Eins 21/14');
+    await waitFor(() => expect(first).toHaveFocus());
+    expect(shown).toEqual([expect.stringContaining('guideDays')]);
+    // Not at every key: only a jump does it again.
+    await userEvent.keyboard('{ArrowRight}');
+    expect(shown).toHaveLength(1);
+    await userEvent.click((await days()).getByRole('button', { name: 'Morgen' }));
+    expect(shown).toHaveLength(2);
+  });
+
+  it('names the channel at once while its programmes are on their way (D-8)', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const mock = setup();
+    const answer = mock.fetchMock.getMockImplementation()!;
+    mock.fetchMock.mockImplementation(async (...call) => {
+      if (/live\/guide/.test(call[0].url)) await held;
+      return answer(...call);
+    });
+    renderApp('/tv?view=guide');
+    expect(await screen.findByText('Eins')).toBeInTheDocument();
+    expect(screen.queryByRole('grid', { name: 'Programmführer' })).toBeNull();
+    release();
+    expect(await screen.findByRole('grid', { name: 'Programmführer' })).toBeInTheDocument();
+  });
+
+  it('marks the last day there is when the data reach less far than before (L-5)', async () => {
+    let until = NOW + 5 * 24 * HOUR;
+    setup({ dataUntil: () => until });
+    const { queryClient } = renderApp('/tv?view=guide');
+    await cell('Eins 21/14');
+    await userEvent.click((await days()).getByRole('button', { name: 'Sa 26.12.' }));
+    await cell('Eins 26/14');
+    until = NOW + 2 * 24 * HOUR;
+    vi.setSystemTime(NOW + 1000);
+    await act(() => queryClient.invalidateQueries({ queryKey: ['live', 'guide'] }));
+    await waitFor(async () => expect((await days()).queryByText('Sa 26.12.')).toBeNull());
+    expect((await days()).getByRole('button', { name: 'Mi 23.12.' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
+
+  it('loads what the data reach anew at the end of the axis (L-6)', async () => {
+    // Nine hours in view, and data for three: the axis has one window and grows by a day.
+    layOut(2560);
+    let until = NOW + 3 * HOUR;
+    setup({ dataUntil: () => until });
+    const { queryClient } = renderApp('/tv?view=guide');
+    await cell('Eins 21/14');
+    await settled();
+    // The first question goes out before the reach is known: one window and the next.
+    expect(windows.toSorted()).toEqual([0, 1]);
+    until = NOW + 24 * HOUR;
+    vi.setSystemTime(NOW + 1000);
+    await act(() => queryClient.invalidateQueries({ queryKey: ['live', 'guide'] }));
+    await waitFor(() => expect(windows).toContain(2));
+  });
+
   it('says that a later day did not load and loads it again on «Erneut versuchen»', async () => {
     let broken = true;
     setup({ fails: (window) => broken && window >= 12 });
@@ -317,9 +443,16 @@ describe('the programme guide over several days', () => {
     const retry = await screen.findByRole('button', { name: 'Erneut versuchen' });
     // The grid and the day bar stay: another day can be chosen.
     expect(screen.getByRole('grid', { name: 'Programmführer' })).toBeInTheDocument();
+    const guideRoot = scroller().closest('[class*="guidePage"]');
     broken = false;
-    await userEvent.click(retry);
-    expect(await cell('Eins 24/14')).toBeInTheDocument();
+    const before = windows.length;
+    retry.focus();
+    fireEvent.click(retry);
+    expect(document.activeElement).toBe(guideRoot);
+    const target = await cell('Eins 24/14');
+    // Only what failed, and the focus does not fall to the page with the button (L-3).
+    expect(windows.slice(before).toSorted()).toEqual([12, 13]);
+    await waitFor(() => expect(target).toHaveFocus());
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).toBeNull(),
     );
@@ -339,7 +472,7 @@ describe('the programme guide over several days', () => {
       vi.advanceTimersByTime(90 * 60_000);
     });
     await waitFor(() => expect(leftEdge()).toBe(70.5));
-    expect(scroller().style.getPropertyValue('--guide-hours')).toBe('119.5');
+    expect(scroller().style.getPropertyValue('--guide-hours')).toBe('120');
     expect((await days()).getByRole('button', { name: 'Do 24.12.' })).toHaveAttribute(
       'aria-pressed',
       'true',

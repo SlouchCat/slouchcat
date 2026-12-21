@@ -787,11 +787,10 @@
   }
 }
 
-/* A phone on its side: the page scrolls, and a few rows stay in the grid. */
-@media (height < 40rem) {
-  .guideMain {
-    block-size: 48rem;
-  }
+/* The radio's mini player has its room under the page (AppLayout): not in the page's height. */
+[data-radio] .guideMain {
+  min-height: 0;
+  block-size: calc(100dvh - var(--sc-space-24));
 }
 
 /* The regions for messages, empty most of the time: no gap of the page for nothing. */
@@ -799,14 +798,84 @@
   margin-block-start: calc(-1 * var(--sc-space-4));
 }
 
-.guidePage {
+/* The groups and the days are one block with one line under it. */
+.guideMain > [data-roving],
+.guideLayerFrame > [data-roving] {
+  margin-block-end: calc(var(--sc-space-1) - var(--sc-space-4));
+}
+
+/* A message between them. */
+.guideMain > [data-roving] + div:not(:empty, .guidePage) {
+  margin-block-start: var(--sc-space-4);
+}
+
+.guideDays {
+  padding-block-end: var(--sc-space-1);
+  border-block-end: 1px solid var(--sc-color-border-subtle);
+}
+
+.guidePage,
+.guideLayer {
   flex: 1;
 }
 
-/* Over the picture: the whole layer. */
-.guideLayer {
-  /* On a low screen the layer scrolls instead of leaving the grid no room. */
-  flex: 1 0 28rem;
+/* A phone on its side, and a small one upright: the page scrolls. The days stand at its top on
+   opening and after a jump, the grid fits below them, the details come after it. */
+@media (height < 40rem), (width < 768px) and (height < 48rem) {
+  .guideMain,
+  [data-radio] .guideMain {
+    block-size: auto;
+  }
+
+  .guide {
+    /* What stays above the days: the page's header, or the head of the layer. */
+    --guide-top: calc(var(--sc-size-header-height) + var(--sc-space-2));
+
+    flex: none;
+  }
+
+  .guideLayer {
+    --guide-top: calc(var(--sc-control-height) + var(--sc-space-4));
+  }
+
+  .guideDays {
+    scroll-margin-block-start: var(--guide-top);
+  }
+
+  .guide .guideScroller {
+    flex: none;
+
+    /* Less the days, the gap under them and a little room. */
+    block-size: calc(100dvh - var(--guide-top) - 5.5rem);
+    min-block-size: 12rem;
+  }
+
+  .guideAbout {
+    order: 1;
+  }
+}
+
+/* The marked programme, and the legend beside it where there is room for both. */
+.guideAbout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-4);
+}
+
+@media (width >= 64rem) {
+  .guideAbout {
+    flex-direction: row;
+    justify-content: space-between;
+    column-gap: var(--sc-space-8);
+  }
+
+  .guideAbout .guideLegend {
+    flex: none;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    max-inline-size: 18rem;
+  }
 }
 
 .guideInfo {
@@ -814,9 +883,22 @@
   flex-direction: column;
   gap: var(--sc-space-1);
 
-  /* Two lines of description: the grid stays where it is while the next part loads. */
-  min-block-size: 6.5rem;
+  /* Always the same height, two lines of details: the grid stays where it is while the mark
+     moves and while the next part loads. */
+  block-size: 6.5rem;
+  min-inline-size: 0;
   max-inline-size: var(--sc-size-content-max);
+  overflow: hidden;
+}
+
+.guideAbout .guideInfo {
+  flex: none;
+}
+
+@media (width >= 64rem) {
+  .guideAbout .guideInfo {
+    flex: 1;
+  }
 }
 
 .guideInfo p {
@@ -829,6 +911,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+.guideInfoTime,
+.guideInfoTitle,
+.guideInfoSubtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .guideInfoTitle {
   font-size: var(--sc-font-size-lg);
   font-weight: var(--sc-font-weight-bold);
@@ -836,6 +926,7 @@
 
 .guideInfoSubtitle {
   color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
 }
 
 .guideInfoText {
@@ -844,7 +935,11 @@
   color: var(--sc-color-text-secondary);
   font-size: var(--sc-font-size-sm);
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
+}
+
+.guideInfoSubtitle + .guideInfoText {
+  -webkit-line-clamp: 1;
 }
 
 /* The grid scrolls in both directions inside itself; the page never gets wider than the screen. */
@@ -854,6 +949,9 @@
   max-inline-size: 100%;
   overflow: auto;
   overscroll-behavior: contain;
+
+  /* Its layers stay below the head of the layer over the picture. */
+  isolation: isolate;
   border-radius: var(--sc-radius-md);
   background-color: var(--sc-color-surface-1);
   scroll-padding-block-start: var(--guide-head);
@@ -880,7 +978,12 @@
   z-index: var(--sc-z-raised);
   flex: none;
   inline-size: var(--guide-channel);
+  padding: var(--sc-space-1) var(--sc-space-3);
   background-color: var(--sc-color-surface-2);
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .guideAxis {
@@ -939,18 +1042,37 @@
   white-space: nowrap;
 }
 
+/* The ground looks like cells of an hour each: what is not loaded yet is no empty row while the
+   grid is dragged over it (M-3, D-8). */
 .guideTrack {
   position: relative;
   flex: none;
   inline-size: calc(var(--guide-hours) * var(--guide-hour));
+  background: repeating-linear-gradient(
+      to right,
+      var(--sc-color-surface-2) 0 calc(var(--guide-hour) - var(--sc-space-1)),
+      transparent 0 var(--guide-hour)
+    )
+    center / 100% calc(100% - 2 * var(--sc-space-1)) no-repeat;
 }
 
-/* A part of the axis on its way: the place of its cells pulses. */
+/* A part of the axis, over the ground: loaded, or on its way (its hours pulse). */
+.guideLoaded,
 .guideLoading {
   position: absolute;
-  inset-block: var(--sc-space-1);
+  inset-block: 0;
   inset-inline-start: calc(var(--offset) * var(--guide-hour));
-  inline-size: calc(var(--length) * var(--guide-hour) - var(--sc-space-1));
+  inline-size: calc(var(--length) * var(--guide-hour));
+  background-color: var(--sc-color-surface-1);
+}
+
+.guideLoading {
+  padding-block: var(--sc-space-1);
+  mask-image: repeating-linear-gradient(
+    to right,
+    var(--sc-color-bg-base) 0 calc(var(--guide-hour) - var(--sc-space-1)),
+    transparent 0 var(--guide-hour)
+  );
 }
 
 .guideCell {
@@ -963,11 +1085,24 @@
   inline-size: calc(var(--length) * var(--guide-hour) - var(--sc-space-1));
   min-inline-size: 0;
   padding-inline: var(--sc-space-2);
-  overflow: hidden;
+
+  /* Not `hidden`: that would make the cell the scroller its text sticks to (D-1). */
+  overflow: clip;
   border-radius: var(--sc-radius-sm);
   background-color: var(--sc-color-surface-2);
   cursor: pointer;
   transition: background-color var(--sc-motion-duration-focus) var(--sc-motion-easing-standard);
+}
+
+/* Title, time and marks stay in view beside the channel's column while the cell begins to the left
+   of it. */
+.guideCellBody {
+  position: sticky;
+  inset-inline-start: calc(var(--guide-channel) + var(--sc-space-2));
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  max-inline-size: 100%;
 }
 
 .guideCell[data-running] {
@@ -982,6 +1117,20 @@
 .guideCell:hover,
 .guideCell:focus-visible {
   background-color: var(--sc-color-surface-3);
+}
+
+/* The marked cell while the focus is elsewhere (on a day, a group): found again at a glance. The
+   accent stays the sign of an open choice. */
+.guideCell[aria-selected='true'] {
+  background-color: var(--sc-color-surface-3);
+
+  --sc-selected-ring: inset 0 0 0 1px var(--sc-color-border-control);
+
+  box-shadow: var(--sc-selected-ring);
+}
+
+.guideCell[aria-selected='true']:focus-visible {
+  box-shadow: none;
 }
 
 /* The cell whose choice is open stays marked, like the chosen tab: the lifted ground and a thin
@@ -1111,12 +1260,12 @@
   font-size: var(--sc-font-size-sm);
 }
 
-/* The line «jetzt» across every row. */
+/* The line «jetzt», a piece in the head and in each row: over the cells, under the column of the
+   channels, which one line across the whole grid would cross when it scrolls (D-12). */
 .guideNow {
   position: absolute;
   inset-block: 0;
-  inset-inline-start: calc(var(--guide-channel) + var(--offset) * var(--guide-hour));
-  z-index: var(--sc-z-sticky);
+  inset-inline-start: calc(var(--offset) * var(--guide-hour));
   inline-size: 2px;
   background-color: var(--sc-accent);
   pointer-events: none;
@@ -1124,8 +1273,6 @@
 
 /* Below the clock times of the axis, so it never covers one. */
 .guideNowLabel {
-  position: sticky;
-  inset-block-start: var(--guide-now-label);
   margin-block-start: var(--guide-now-label);
   display: block;
   inline-size: max-content;
@@ -1147,6 +1294,22 @@
   padding: var(--sc-space-6) var(--page-gutter);
   overflow-y: auto;
   background-color: var(--sc-color-bg-overlay);
+}
+
+/* On a low screen (as above) the layer scrolls; title and «Schliessen» stay. */
+@media (height < 40rem), (width < 768px) and (height < 48rem) {
+  .guideLayerFrame {
+    padding-block-start: 0;
+  }
+
+  .guideLayerFrame > .layerHead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--sc-z-raised);
+    margin-inline: calc(-1 * var(--page-gutter));
+    padding: var(--sc-space-2) var(--page-gutter);
+    background-color: var(--sc-color-bg-base);
+  }
 }
 
 @media (width < 768px) {

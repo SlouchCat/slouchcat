@@ -24,7 +24,7 @@ describe('axisOf', () => {
 
   it('reaches to the last programme the server names, with room to read it', () => {
     const axis = axisOf(from, at('2026-12-24T20:10:00Z'));
-    expect(iso(axis.until)).toBe('2026-12-24T21:00:00.000Z');
+    expect(iso(axis.until)).toBe('2026-12-24T21:30:00.000Z');
     expect(iso(axis.reach)).toBe('2026-12-24T20:10:00.000Z');
   });
 
@@ -109,7 +109,7 @@ describe('jumpTo', () => {
 
   it('leads to the end where the programme data do not reach', () => {
     // The axis ends at 10:30 UTC on the 26th: nine hours before that.
-    expect(jump('2026-12-26', '2026-12-21T19:00:00Z')).toBe('2026-12-26T01:30:00.000Z');
+    expect(jump('2026-12-26', '2026-12-21T19:00:00Z')).toBe('2026-12-26T02:00:00.000Z');
   });
 
   it('stays at the start when the screen shows the whole axis', () => {

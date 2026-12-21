@@ -25,7 +25,7 @@ export interface GuideAxis {
 }
 
 /**
- * The axis from `from` to the last programme the server names, with at least half an hour of room
+ * The axis from `from` to the last programme the server names, with at least an hour of room
  * after its start, so its cell can be read. The server decides how far (rule 12); one window is
  * the least, so a guide with little ahead still has the width it always had.
  */
@@ -34,7 +34,7 @@ export function axisOf(from: number, dataUntil: number | undefined): GuideAxis {
   const end =
     dataUntil === undefined
       ? from + DEFAULT_REACH_MS
-      : from + (Math.ceil((last - from) / HALF_HOUR_MS) + 1) * HALF_HOUR_MS;
+      : from + (Math.ceil((last - from) / HALF_HOUR_MS) + 2) * HALF_HOUR_MS;
   return { from, until: Math.max(from + GUIDE_WINDOW_MS, end), reach: last };
 }
 

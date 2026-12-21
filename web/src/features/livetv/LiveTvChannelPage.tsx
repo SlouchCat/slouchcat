@@ -267,7 +267,8 @@ function GuideLayer({
 }: GuideLayerProps) {
   const { t } = useTranslation();
   return (
-    <section className={styles.guideLayerFrame} aria-label={t('liveTv.guide')}>
+    // Not a stop of Tab where it scrolls (Firefox makes it one).
+    <section className={styles.guideLayerFrame} aria-label={t('liveTv.guide')} tabIndex={-1}>
       <div className={styles.layerHead}>
         <h2 className={styles.layerTitle}>{t('liveTv.guide')}</h2>
         <Button variant="ghost" icon="close" aria-label={t('liveTv.guideClose')} onPress={onClose}>
@@ -874,7 +875,7 @@ export function LiveTvChannelPage() {
 
       <LiveFrame
         layout={layout}
-        hidden={!overlay.visible || listOpen}
+        hidden={!overlay.visible || layerOpen}
         inert={layerOpen}
         channel={channel}
         clock={Math.max(clock, now)}
