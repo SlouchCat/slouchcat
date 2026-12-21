@@ -2708,6 +2708,45 @@ Prüfungsbefunde, je zuerst rot, dann grün: `TestMigration00117GuideValidators`
 `TestGuideGoesWithItsSource`, `TestNowNextRefreshesOneAtATime`, `TestFollowRefreshesTheCopyOfAPlannedRecording`,
 `TestRuleSkipsTheRepeatOfARefreshedEpisode`; `TestFrozenStatesMigrate` grün.
 
+**Teil B: Web** (Commits `e36711468` Bauteile, `4c0829e7f` Programmführer, `930ef96bd` Tests im Browser). Gilt für
+`/tv?view=guide` und den Führer über dem Live-Bild:
+
+- **Reichweite:** Die Achse beginnt bei der laufenden halben Stunde und reicht bis `dataUntil`, ohne den Wert 24
+  Stunden (`web/src/features/livetv/guideAxis.ts`, reine Funktionen mit Tests, auch für die Zeitumstellung). Bleibt der
+  Führer lange offen, rückt die Achse nach; die Zeit am linken Rand bleibt stehen.
+- **Laden:** Fenster von 6 Stunden, und zwar die sichtbaren, das mit dem Fokus und je das nächste. Damit füllt sich
+  auch ein Bildschirm, auf dem 6 Stunden nicht die ganze Breite brauchen (Marcos Befund: nichts zu rollen, also lud
+  nie etwas nach). Beim Rollen lädt, was 150 ms stehen bleibt. Ein Sprung lädt sein Fenster und das nächste, nichts
+  dazwischen; Teile unterwegs zeigen den Ladezustand (`Skeleton`, neue Form `fill`).
+- **Tagesleiste:** «Jetzt», «Heute», «Morgen», dann «Mi 23.12.». Ein Tag zeigt dieselbe Uhrzeit wie am linken Rand,
+  nie vor jetzt und nie hinter dem Ende der Daten. Markiert ist der Tag am linken Rand; nach einem Klick bleibt der
+  gewählte Tag markiert, bis man weiterrollt (der letzte Tag steht auf breiten Bildschirmen rechts vom Rand). Der
+  Fokus bleibt auf dem Tag, markiert ist die erste sichtbare Sendung der Zeile, die Ansage heisst «Programm von …».
+  Die Zeitachse nennt beim Tageswechsel das Datum.
+- **Gruppenwahl:** eine rollende Zeile statt umbrechender Chips. Gruppen und Tage sind je ein Tab-Halt (`ChoiceChips`
+  mit `roving`: ←, →, Pos1, Ende; ↑ und ↓ tun nichts). Eine andere Gruppe behält Tag, Zeit und geladene Fenster.
+  Über dem Live-Bild ändert die Wahl die Gruppe des Senderrings, wie in der Senderliste über dem Bild.
+- **Schliessen** (Escape, Rücktaste, `g`) geht immer im Verlauf zurück. Aus der Senderliste geöffnet, zeigt sie danach
+  die im Führer gewählte Gruppe und steht nur einmal im Verlauf; aus «Aufnahmen» geöffnet, geht es dorthin. Ohne
+  Verlauf (direkte Adresse) führt es zur Senderliste der Gruppe.
+- **Höhe:** Die Seite füllt den Bildschirm, nur das Raster rollt. Unter 640 px Höhe (Telefon quer) rollt die Seite,
+  damit dem Raster Zeilen bleiben; der Führer über dem Bild ebenso, sobald er nicht mehr passt.
+- **Viele Sender:** Sendungen werden nur noch für Zeilen in Bildschirmnähe und nur im angefragten Teil der Achse
+  gezeichnet. Die Zeilen selbst (Nummer, Name) stehen bei «Alle» weiter alle im Dokument, wie bisher.
+
+**Offen aus Teil B** (Entscheid nötig, nicht gebaut): (1) «Alle» mit rund 29 000 Sendern: Die Zeilen sind nicht
+virtualisiert, und jedes Fenster von `getLiveGuide` bringt die Sendungen aller Sender; beim Öffnen kommen jetzt zwei
+Fenster statt eines. Nicht gemessen (Messverbot). (2) Beginnt eine lange Sendung links ausserhalb des Bildes, steht
+ihr Titel nicht im sichtbaren Teil der Zelle. Das war schon so, fällt nach einem Sprung zu einem Tag aber mehr auf.
+
+Belege Teil B: vorher rot `LiveTvGuideDays.test.tsx` (10 von 11, etwa die breite Ansicht: Fenster `[0]` statt
+`[0, 1, 2]`), `LiveTvGuideGroups.test.tsx` gegen den alten Führer (7 von 15), `ChoiceChips.test.tsx` (4 von 10);
+danach grün. `vitest related` 278 von 279 Dateien grün; rot war eine Zeitangabe im Test selbst (zwei Antworten mit
+verschiedenen Millisekunden), nach der Korrektur `src/features/livetv` 383 von 383. `task web:check:fast`: ESLint,
+stylelint, Prettier und `tsc` grün, der Testteil brach am Speicher ab und lief darum einzeln. `task e2e:quick` für
+`tv`, `tv-channel`, `tv-guide-recordings`, `tv-recordings` und `tv-recordings-content`: 22 grün. Storybook für
+`ChoiceChips` und `Skeleton`: 10 grün, 3 neue Bilder, die alten unverändert.
+
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
 Was beide Apps vor den Seiten brauchen, ohne sichtbare Änderung. Commits `d8213286e` (Naht im Player),
