@@ -8691,7 +8691,8 @@
     },
     "recordingLoad": {
       "value": "{{used}} · {{percent}}",
-      "over": "{{used}} · {{percent}} · exceeded"
+      "over": "{{used}} · {{percent}} · exceeded",
+      "overShare": "{{percent}} · exceeded"
     }
   },
   "language": {

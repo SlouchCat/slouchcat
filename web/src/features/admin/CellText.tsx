@@ -26,7 +26,12 @@ export function QuotaLoad({ share, used, label }: { share: number; used: string;
   const over = share > 1;
   return (
     <span className={styles.load}>
-      <ProgressBar value={Math.min(100, share * 100)} label={label} />
+      <ProgressBar
+        value={Math.min(100, share * 100)}
+        label={label}
+        // A full bar says the true share (N-5 of the check).
+        valueText={over ? t('admin.recordingLoad.overShare', { percent }) : undefined}
+      />
       <span className={styles.loadText} data-over={over || undefined}>
         {t(over ? 'admin.recordingLoad.over' : 'admin.recordingLoad.value', { used, percent })}
       </span>

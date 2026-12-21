@@ -720,6 +720,10 @@ describe('«Aufnahmen» after the design review of B8 and B9', () => {
     expect(
       within(table).getByRole('progressbar', { name: 'Auslastung von gast@example.org' }),
     ).toHaveAttribute('aria-valuenow', '100');
+    // The bar is full, but it says the true share (N-5).
+    expect(
+      within(table).getByRole('progressbar', { name: 'Auslastung von gast@example.org' }),
+    ).toHaveAttribute('aria-valuetext', expect.stringMatching(/^125\s?% · überschritten$/));
   });
 
   it('keeps every quota field a Tab stop of its own (check of H-3)', async () => {
