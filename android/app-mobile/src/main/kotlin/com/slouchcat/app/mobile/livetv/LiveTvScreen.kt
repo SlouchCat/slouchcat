@@ -511,7 +511,7 @@ private fun LiveFrame(
     val tag = modifier.then(if (shown) Modifier.testTag(LiveTvKeys.OVERLAY) else Modifier.clearAndSetSemantics {})
     if (full) {
         PlayerFrame(
-            top = { LiveTopRow(ui, events, logo, info, chipBelow = false) },
+            top = { LiveTopRow(ui, events, logo, info, chipBelow = false, marks = recordings != null) },
             bottom = {
                 LiveBottom(ui, events, info, clock, full = true, loading, onList, onAudio) {
                     if (recordings != null && channel != null) RecordAction(channel, recordings, tool = true)
@@ -524,7 +524,7 @@ private fun LiveFrame(
             tag.fillMaxWidth().heightIn(min = minHeight).background(playerShade()),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            LiveTopRow(ui, events, logo, info, chipBelow = true) {
+            LiveTopRow(ui, events, logo, info, chipBelow = true, marks = recordings != null) {
                 if (ui.audio.size > 1) SlouchcatIconButton(SlouchcatIcon.Audio, stringResource(R.string.liveTv_audioTrack), onAudio)
                 SlouchcatIconButton(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), events::onGuide)
                 if (recordings != null && channel != null) RecordAction(channel, recordings, tool = false)
@@ -548,7 +548,7 @@ private fun LiveFrame(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LiveTopRow(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel) -> Any?, info: LiveNowNext?, chipBelow: Boolean, actions: @Composable RowScope.() -> Unit = {}) {
+private fun LiveTopRow(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel) -> Any?, info: LiveNowNext?, chipBelow: Boolean, marks: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
     val c = SlouchcatTheme.colors
     val channel = ui.channel
     val live = ui.live
@@ -558,7 +558,8 @@ private fun LiveTopRow(ui: LiveTvUi, events: LiveTvEvents, logo: (LiveChannel) -
         live.playing -> { { Badge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent) } }
         else -> null
     }
-    val recording = channel?.now?.recording?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording
+    // «● Aufnahme» only while the profile has recordings (H-15 of the review of 7b).
+    val recording = marks && channel?.now?.recording?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording
     val chip: (@Composable () -> Unit)? = if (!recording) {
         word
     } else {

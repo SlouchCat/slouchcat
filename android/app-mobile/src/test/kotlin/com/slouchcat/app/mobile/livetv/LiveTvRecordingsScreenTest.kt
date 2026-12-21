@@ -281,4 +281,11 @@ class LiveTvRecordingsScreenTest {
     private companion object {
         const val PHONE_QUER = "w915dp-h412dp-land"
     }
+
+    /** H-15 of the review of 7b: without recordings for the profile no «● Aufnahme» in the picture, even with a mark. */
+    @Test @Config(qualifiers = PHONE)
+    fun withoutRecordingsThePictureHasNoMark() {
+        show(readyUi(channels), recorded = null)
+        assertFalse(exists(LiveTvKeys.RECORDING_MARK))
+    }
 }
