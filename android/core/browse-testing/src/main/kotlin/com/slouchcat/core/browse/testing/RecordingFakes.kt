@@ -110,7 +110,21 @@ class FakeRecordings(
         return answer
     }
 
-    override suspend fun list(server: HttpUrl, view: LiveRecordingView, cursor: String?, limit: Int, query: String?, filter: RecordingFilter, series: String?): ApiResult<LiveRecordingList> =
+    /** Answers of the next `list` calls of a view, each after its delay (an earlier call that answers late); then the lists above. */
+    val listQueue = ArrayDeque<Triple<LiveRecordingView, Long, ApiResult<LiveRecordingList>>>()
+
+    override suspend fun list(server: HttpUrl, view: LiveRecordingView, cursor: String?, limit: Int, query: String?, filter: RecordingFilter, series: String?): ApiResult<LiveRecordingList> {
+        val queued = listQueue.firstOrNull { it.first == view }
+        if (queued != null) {
+            listQueue.remove(queued)
+            calls += "list ${view.value} queued"
+            delay(queued.second)
+            return queued.third
+        }
+        return listed(view, cursor, query, filter, series)
+    }
+
+    private fun listed(view: LiveRecordingView, cursor: String?, query: String?, filter: RecordingFilter, series: String?): ApiResult<LiveRecordingList> =
         if (view in failingViews) ApiResult.Offline.also { calls += "list ${view.value} failed" } else answer("list", "${view.value} c=$cursor q=$query m=${filter.media?.value} s=$series") {
             var all: List<LiveRecording> = if (filter == RecordingFilter.All) views[view].orEmpty() else byFilter[filter].orEmpty()
             if (series != null) all = all.filter { it.seriesKey == series }

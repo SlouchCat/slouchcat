@@ -74,12 +74,17 @@ class RecordingSeriesViewModel(
         load()
     }
 
+    /** The number of the latest reading: an older one that answers late changes nothing (N-7 of the second review). */
+    private var reading = 0
+
     private fun load(keep: Boolean = false) {
         episodes.refresh(keep)
         val server = session.server ?: return
-        viewModelScope.launch { loadRunning(server) }
+        val mine = ++reading
+        viewModelScope.launch { loadRunning(server, mine) }
         viewModelScope.launch {
             val rules = repository.rules(server)
+            if (mine != reading) return@launch
             if (rules is ApiResult.Ok) local.update { it.copy(rule = rules.value.firstOrNull { rule -> rule.seriesKey == seriesKey }, rulesRead = true) }
         }
     }
@@ -89,12 +94,13 @@ class RecordingSeriesViewModel(
      * page (web H-g). A page that fails leaves the last list and [RecordingSeriesUiState.runningRead]
      * `false`; more than [MAX_RUNNING_PAGES] pages count as read with the episodes found so far.
      */
-    private suspend fun loadRunning(server: HttpUrl) {
+    private suspend fun loadRunning(server: HttpUrl, mine: Int) {
         val all = mutableListOf<LiveRecording>()
         var cursor: String? = null
         var pages = 0
         while (pages++ < MAX_RUNNING_PAGES) {
             val answer = repository.list(server, LiveRecordingView.LiveRecordingViewRunning, cursor = cursor)
+            if (mine != reading) return
             val list = (answer as? ApiResult.Ok)?.value ?: return local.update { it.copy(runningRead = false) }
             all += list.items
             cursor = list.nextCursor ?: break

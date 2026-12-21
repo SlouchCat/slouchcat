@@ -53,6 +53,8 @@ data class RecordingsUiState(
     val text: String = "",
     /** The search the list «Fertig» was read with; `null` without one. */
     val query: String? = null,
+    /** The submitted text was shorter than the server takes (hint 13 of the review): the page says so; typing clears it. */
+    val tooShort: Boolean = false,
     val library: Paged<LiveRecording> = Paged(),
     val running: Paged<LiveRecording> = Paged(),
     val upcoming: Paged<LiveRecording> = Paged(),
@@ -175,16 +177,17 @@ class RecordingsViewModel(
         if (local.value.available) library.refresh()
     }
 
+    /** The text of the search field, at most [MAX_QUERY] characters (the server's rule). */
     fun onText(text: String) {
-        local.update { it.copy(text = text) }
+        local.update { it.copy(text = text.take(MAX_QUERY), tooShort = false) }
         if (text.isBlank() && local.value.query != null) onSubmit()
     }
 
-    /** Searches «Fertig» for the text: at least two characters (the server's rule), an empty text shows all again. */
+    /** Searches «Fertig» for the text: at least two characters (the server's rule; shorter: [RecordingsUiState.tooShort]), an empty text shows all again. */
     fun onSubmit() {
         val text = local.value.text.trim()
-        val query = text.takeIf { it.length >= MIN_QUERY }?.take(MAX_QUERY)
-        if (text.isNotEmpty() && query == null) return
+        val query = text.takeIf { it.length >= MIN_QUERY }
+        if (text.isNotEmpty() && query == null) return local.update { it.copy(tooShort = true) }
         if (query == local.value.query) return
         local.update { it.copy(query = query) }
         if (local.value.available) library.refresh()
@@ -228,7 +231,7 @@ class RecordingsViewModel(
         }
     }
 
-    private companion object {
+    companion object {
         /** The shortest search the server takes (`q`, 2 to 100 characters). */
         const val MIN_QUERY = 2
         const val MAX_QUERY = 100
