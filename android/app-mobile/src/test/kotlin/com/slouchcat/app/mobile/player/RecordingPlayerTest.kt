@@ -154,4 +154,123 @@ class RecordingPlayerTest {
         openDetails()
         waitFor(hasText(context.getString(R.string.errors_code_recording_not_playable)))
     }
+
+    // Correction round of 7b (W-1 to W-2, H-1, H-3, H-4, H-18).
+
+    private val retryButton = hasText(context.getString(R.string.app_state_retry)) and hasClickAction()
+
+    private fun readings() = recordings.calls.count { it == "recording rec-1" }
+
+    /** The details, then «Abspielen» with [beforePlay] set up for the player's own reading. */
+    private fun openPlayer(state: LiveRecordingState, beforePlay: () -> Unit = {}) {
+        recordings.singles["rec-1"] = liveRecording(1, state)
+        val graph = graph()
+        compose.setContent { SlouchcatNavHost(graph) }
+        waitFor(hasText("start page"))
+        graph.links.request(AppLink("start", listOf(RecordingRoute("rec-1"))))
+        waitFor(hasTestTag(RecordingDetailKeys.PLAY))
+        beforePlay()
+        compose.reveal(compose.onNodeWithTag(RecordingDetailKeys.PLAY)).performClick()
+        waitFor(closePlayer)
+    }
+
+    /** W-1: the first reading of the player fails (no answer, 5xx): an error with «Erneut versuchen», not an endless spinner. */
+    @Test @Config(qualifiers = "w412dp-h915dp")
+    fun aFailedFirstReadingShowsAnErrorWithRetry() {
+        openPlayer(LiveRecordingState.LiveRecordingStateCompleted) { recordings.nextFailures["recording"] = ApiResult.Offline }
+        waitFor(hasText(context.getString(R.string.app_state_offline)))
+        assertTrue("nothing started without the recording", calls.starts.isEmpty())
+        recordings.nextFailures["recording"] = ApiResult.Failed(503, null)
+        compose.onNode(retryButton).performClick()
+        waitFor(hasText(context.getString(R.string.app_state_failed)))
+        compose.onNode(retryButton).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("rec-1"), calls.starts.map { it.first })
+        assertFalse(exists(hasText(context.getString(R.string.app_state_failed))))
+    }
+
+    /** W-2: a new reading that fails keeps «Laufende Aufnahme» (no speed choice while it grows), the readings go on. */
+    @Test @Config(qualifiers = "w412dp-h915dp")
+    fun aFailedNewReadingKeepsTheRunningRecording() {
+        calls.answer = { id -> ApiResult.Ok(recordingPlayback(session = "s-$id", growing = true)) }
+        openPlayer(LiveRecordingState.LiveRecordingStateRecording)
+        waitFor(hasText(context.getString(R.string.liveTv_recordings_player_running)))
+        val before = readings()
+        recordings.nextFailures["recording"] = ApiResult.Failed(503, null)
+        compose.mainClock.advanceTimeBy(31_000)
+        compose.waitForIdle()
+        assertEquals(before + 1, readings())
+        assertTrue(exists(hasText(context.getString(R.string.liveTv_recordings_player_running))))
+        assertFalse(exists(hasText(context.getString(R.string.player_settings_speed))))
+        compose.mainClock.advanceTimeBy(31_000)
+        compose.waitForIdle()
+        assertEquals("the readings go on", before + 2, readings())
+    }
+
+    /** H-1: in the background the page does not read the recording; back in front it does again. */
+    @Test @Config(qualifiers = "w412dp-h915dp")
+    fun theReadingsWaitInTheBackground() {
+        calls.answer = { id -> ApiResult.Ok(recordingPlayback(session = "s-$id", growing = true)) }
+        openPlayer(LiveRecordingState.LiveRecordingStateRecording)
+        waitFor(hasText(context.getString(R.string.liveTv_recordings_player_running)))
+        val before = readings()
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        compose.mainClock.advanceTimeBy(95_000)
+        compose.waitForIdle()
+        assertEquals("no reading in the background", before, readings())
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(31_000)
+        compose.waitForIdle()
+        assertEquals(before + 1, readings())
+    }
+
+    /** H-4: the recording is gone (404) while it plays: the picture says so and the sound stops. */
+    @Test @Config(qualifiers = "w412dp-h915dp")
+    fun aRecordingGoneWhilePlayingPauses() {
+        calls.answer = { id -> ApiResult.Ok(recordingPlayback(session = "s-$id", growing = true)) }
+        openPlayer(LiveRecordingState.LiveRecordingStateRecording)
+        engines.single().ready()
+        compose.waitForIdle()
+        assertTrue(engines.single().wantsPlay)
+        recordings.singles.remove("rec-1")
+        compose.mainClock.advanceTimeBy(31_000)
+        compose.waitForIdle()
+        waitFor(hasText(context.getString(R.string.liveTv_recordings_detail_notFound)))
+        assertFalse("paused", engines.single().wantsPlay)
+    }
+
+    /** H-3: «Zum aufgezeichneten Ende» not within 30 s of the recorded end (web `TO_END_GAP_MS`). */
+    @Test @Config(qualifiers = "w412dp-h915dp")
+    fun toTheEndIsNotOfferedNearTheEnd() {
+        calls.answer = { id -> ApiResult.Ok(recordingPlayback(session = "s-$id", availableMs = 20_000, growing = true)) }
+        openPlayer(LiveRecordingState.LiveRecordingStateRecording)
+        engines.single().duration = 20_000
+        waitFor(hasText(context.getString(R.string.liveTv_recordings_player_running)))
+        assertFalse(exists(hasTestTag(RecordingPlayerKeys.TO_END)))
+    }
+
+    /** H-18: after the end «Abspielen» starts a new playback of the recording (core review of 7a). */
+    @Test @Config(qualifiers = "w412dp-h915dp")
+    fun afterTheEndPlayStartsANewPlayback() {
+        openPlayer(LiveRecordingState.LiveRecordingStateCompleted)
+        engines.single().ready()
+        engines.single().emit(com.slouchcat.core.player.EngineEvent.Ended)
+        compose.waitForIdle()
+        compose.onNode(hasContentDescription(context.getString(R.string.player_play)) and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("rec-1", "rec-1"), calls.starts.map { it.first })
+    }
+
+    /** H-18: the server ended the session while it pauses (404 on the pause's report): the picture says so without playing first. */
+    @Test @Config(qualifiers = "w412dp-h915dp")
+    fun anEndedSessionShowsInThePause() {
+        openPlayer(LiveRecordingState.LiveRecordingStateCompleted)
+        engines.single().ready()
+        compose.waitForIdle()
+        calls.reportAnswer = ApiResult.NotFound
+        compose.onNode(hasContentDescription(context.getString(R.string.player_pause)) and hasClickAction()).performClick()
+        compose.waitForIdle()
+        waitFor(hasText(context.getString(R.string.player_ended_title)))
+    }
 }

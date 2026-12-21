@@ -3,6 +3,7 @@ package com.slouchcat.app.mobile.player
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.slouchcat.core.api.generated.models.LiveRecording
@@ -10,6 +11,7 @@ import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.api.generated.models.PlaybackCapabilities
 import com.slouchcat.core.api.generated.models.Quality
 import com.slouchcat.core.api.generated.models.Track
+import com.slouchcat.app.mobile.common.text
 import com.slouchcat.core.browse.recordings.recordingErrorRes
 import com.slouchcat.core.media.LoadError
 import com.slouchcat.core.media.Loadable
@@ -31,7 +33,13 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** A problem of a recording's playback that covers the picture like an error (B5): its words and whether «Erneut versuchen» helps. */
 @Immutable
-data class PlayerProblem(val title: String, val body: String, val retry: Boolean)
+data class PlayerProblem(
+    val title: String,
+    val body: String,
+    val retry: Boolean,
+    /** What «Erneut versuchen» does instead of a new playback (a failed reading of the recording reads it again). */
+    val onRetry: (() -> Unit)? = null,
+)
 
 /**
  * What only the playback of a TV recording adds to the player (concept 32, 11.3 and 14.5; B5):
@@ -40,7 +48,23 @@ data class PlayerProblem(val title: String, val body: String, val retry: Boolean
  * Without it ([PlayerScreen]'s `recording = null`) the player stays as it was.
  */
 @Immutable
-data class RecordingChrome(val running: Boolean = false, val endsAt: String? = null, val problem: PlayerProblem? = null)
+data class RecordingChrome(
+    val running: Boolean = false,
+    val endsAt: String? = null,
+    val problem: PlayerProblem? = null,
+    /** Where «Zum aufgezeichneten Ende» goes; `null` hides it (not running, or within [TO_END_GAP_MS] of that end). */
+    val toEndMs: Long? = null,
+)
+
+/** «Zum aufgezeichneten Ende» is not offered this close to the end recorded so far (web `TO_END_GAP_MS`). */
+const val TO_END_GAP_MS = 30_000L
+
+/** Where «Zum aufgezeichneten Ende» goes while [running]: the end recorded so far, unless the playback is within [TO_END_GAP_MS] of it. */
+internal fun toEndMs(running: Boolean, positionMs: Long, durationMs: Long, availableMs: Long?): Long? {
+    if (!running) return null
+    val recorded = maxOf(durationMs, availableMs ?: 0L)
+    return recorded.takeIf { positionMs < it - TO_END_GAP_MS }
+}
 
 /** Test tags of the recording's player. */
 object RecordingPlayerKeys {
@@ -64,6 +88,8 @@ class RecordingPlayerViewModel(
     metered: MeteredNetwork,
     finalScope: CoroutineScope,
     clock: () -> Long,
+    /** The page's saved state (survives the death of the process); `null` in tests. */
+    private val saved: SavedStateHandle? = null,
 ) : ViewModel(), PlayerEvents {
     val server = LiveRecordingPlaybackServer(calls, viewModelScope, clock)
     val engine: PlayerEngine = engine(server.engineLoading())
@@ -74,8 +100,19 @@ class RecordingPlayerViewModel(
     /** Set by the page: Zurück and the error pictures leave through the navigation. */
     var leave: () -> Unit = {}
 
-    /** Starts [recordingId] once (the title counts only the first time). */
-    fun open(recordingId: String, title: String, fromStart: Boolean) = starter.open(recordingId, title, startAtMs = null, fromStart = fromStart)
+    /**
+     * Starts [recordingId] once (the title counts only the first time). After the process died the
+     * route still says [fromStart]; the server has the progress since then, so a restored page
+     * starts where the server resumes (H-2 of the review of 7b, as the library's player does).
+     */
+    fun open(recordingId: String, title: String, fromStart: Boolean) {
+        val restored = saved?.get<Boolean>(STARTED) == true
+        saved?.set(STARTED, true)
+        starter.open(recordingId, title, startAtMs = null, fromStart = fromStart && !restored)
+    }
+
+    /** The recording is gone (404 of a new reading): the picture says so, the sound stops (H-4). */
+    fun onGone() = controller.pause()
 
     /** A new reading of the recording: whether it still grows; the playback goes on. */
     fun recordingRead(recording: LiveRecording) = server.recordingRead(growing = recording.state == LiveRecordingState.LiveRecordingStateRecording)
@@ -107,19 +144,32 @@ class RecordingPlayerViewModel(
     override fun onCancelCountdown() = controller.cancelCountdown()
     override fun onRetry() = controller.retry()
     override fun onEpisodesOpened() = Unit
+
+    private companion object {
+        const val STARTED = "recording-started"
+    }
 }
 
 /**
  * The problem the page shows over the player (core review of 7a, «Was 7b und 7c anders machen
- * müssen», 1): the recording is not there (404 of its reading); with an error of the player first
+ * müssen», 1): the recording is not there (404 of its reading), its first reading failed
+ * ([onRetryReading] reads it again); with an error of the player first
  * the server's refusal ([refusal], also beside `StoppedElsewhere`), then why the server ended the
  * session ([ended], also in the pause without an error), only then the player's own error (`null`
  * here: [PlayerScreen] shows it).
  */
 @Composable
-fun recordingProblem(recording: Loadable<LiveRecording>, state: PlayerState, refusal: String?, ended: RecordingSessionEnd?): PlayerProblem? = when {
+fun recordingProblem(
+    recording: Loadable<LiveRecording>,
+    state: PlayerState,
+    refusal: String?,
+    ended: RecordingSessionEnd?,
+    onRetryReading: () -> Unit = {},
+): PlayerProblem? = when {
     recording is Loadable.Failed && recording.error == LoadError.NotFound ->
         PlayerProblem(stringResource(R.string.app_player_error_notFoundTitle), stringResource(R.string.liveTv_recordings_detail_notFound), retry = false)
+    // Any other failed first reading (no answer, 5xx, a timeout; W-1): its words and «Erneut versuchen».
+    recording is Loadable.Failed -> PlayerProblem(stringResource(R.string.player_error_title), recording.error.text(), retry = true, onRetry = onRetryReading)
     state.error != null && refusal != null -> PlayerProblem(
         stringResource(
             when (refusal) {

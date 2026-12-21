@@ -238,7 +238,7 @@ fun PlayerScreen(
             Controls(state, events, busy, dragging, onDrag = { dragging = it; poke() }, onSheet = { sheet = it; poke() }, thumbnail = thumbnail, poke = poke, recording = recording)
         }
         if (recording?.running == true && (controls || !state.playing) && !blocked) {
-            RunningNote(recording, state, events, Modifier.align(Alignment.BottomStart))
+            RunningNote(recording, events, Modifier.align(Alignment.BottomStart))
         }
         val bottomGap = if (controls || !state.playing) 124.dp else 28.dp
         Column(
@@ -552,10 +552,11 @@ private fun ErrorPicture(error: PlayerError, events: PlayerEvents) {
 
 /** The picture of a recording's own problem (B5), laid out like an error. */
 @Composable
-private fun ProblemPicture(problem: PlayerProblem, events: PlayerEvents) = ErrorLayout(problem.title, problem.body, waits = false, retry = problem.retry, events = events)
+private fun ProblemPicture(problem: PlayerProblem, events: PlayerEvents) =
+    ErrorLayout(problem.title, problem.body, waits = false, retry = problem.retry, events = events, onRetry = problem.onRetry ?: events::onRetry)
 
 @Composable
-private fun ErrorLayout(title: String, body: String, waits: Boolean, retry: Boolean, events: PlayerEvents) {
+private fun ErrorLayout(title: String, body: String, waits: Boolean, retry: Boolean, events: PlayerEvents, onRetry: () -> Unit = events::onRetry) {
     val c = SlouchcatTheme.colors
     Box(Modifier.fillMaxSize().background(c.scrim).windowInsetsPadding(WindowInsets.safeDrawing)) {
         SlouchcatIconButton(SlouchcatIcon.Back, stringResource(R.string.app_player_close), events::onBack, modifier = Modifier.padding(8.dp))
@@ -576,7 +577,7 @@ private fun ErrorLayout(title: String, body: String, waits: Boolean, retry: Bool
             Text(title, style = SlouchcatType.sheetTitle, color = c.tx, textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() })
             Text(body, style = SlouchcatType.lede, color = c.tx2, textAlign = TextAlign.Center)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (retry) SlouchcatButton(stringResource(R.string.app_state_retry), onClick = events::onRetry)
+                if (retry) SlouchcatButton(stringResource(R.string.app_state_retry), onClick = onRetry)
                 SlouchcatButton(stringResource(R.string.common_back), onClick = events::onBack, kind = ButtonKind.Ghost)
             }
         }
@@ -588,7 +589,7 @@ private fun ErrorLayout(title: String, body: String, waits: Boolean, retry: Bool
  * the sentence about seeking and «Zum aufgezeichneten Ende» (to the length recorded so far).
  */
 @Composable
-private fun RunningNote(recording: RecordingChrome, state: PlayerState, events: PlayerEvents, modifier: Modifier) {
+private fun RunningNote(recording: RecordingChrome, events: PlayerEvents, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     Column(
         modifier
@@ -603,12 +604,15 @@ private fun RunningNote(recording: RecordingChrome, state: PlayerState, events: 
         Badge(stringResource(R.string.liveTv_recordings_player_running), tone = BadgeTone.Accent, icon = SlouchcatIcon.Record)
         recording.endsAt?.let { Text(stringResource(R.string.liveTv_recordings_player_endsAt, it), style = SlouchcatType.caption, color = c.tx) }
         Text(stringResource(R.string.liveTv_recordings_player_runningNote), style = SlouchcatType.caption, color = c.tx2)
-        SlouchcatButton(
-            stringResource(R.string.liveTv_recordings_player_toEnd),
-            onClick = { events.onSeekTo(state.durationMs) },
-            kind = ButtonKind.Secondary,
-            small = true,
-            modifier = Modifier.heightIn(min = 48.dp).testTag(RecordingPlayerKeys.TO_END),
-        )
+        // Not within 30 s of the end recorded so far (H-3, web `TO_END_GAP_MS`); it shows with the controls only.
+        recording.toEndMs?.let { end ->
+            SlouchcatButton(
+                stringResource(R.string.liveTv_recordings_player_toEnd),
+                onClick = { events.onSeekTo(end) },
+                kind = ButtonKind.Secondary,
+                small = true,
+                modifier = Modifier.heightIn(min = 48.dp).testTag(RecordingPlayerKeys.TO_END),
+            )
+        }
     }
 }

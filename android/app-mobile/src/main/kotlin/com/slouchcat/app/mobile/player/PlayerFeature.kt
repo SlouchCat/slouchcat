@@ -28,6 +28,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -50,6 +52,7 @@ import com.slouchcat.app.mobile.recordings.clockTime
 import com.slouchcat.app.mobile.recordings.recordingTitle
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.browse.recordings.RecordingViewModel
+import com.slouchcat.core.media.LoadError
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.data.RecordingsRepository
 import com.slouchcat.core.player.ApiLiveRecordingCalls
@@ -144,6 +147,7 @@ class PlayerFeature(
                 metered = MeteredNetwork.of(context),
                 finalScope = graph.scope,
                 clock = SystemClock::elapsedRealtime,
+                saved = createSavedStateHandle(),
             )
         }
         vm.leave = app.navigator::back
@@ -159,11 +163,20 @@ class PlayerFeature(
             if (title != null) vm.open(recordingId, title, fromStart)
         }
         LaunchedEffect(recording) { recording?.let(vm::recordingRead) }
+        // Gone while it plays (404 of a new reading): the picture says so, the sound stops (H-4).
+        val gone = (read.recording as? Loadable.Failed)?.error == LoadError.NotFound
+        LaunchedEffect(gone) { if (gone) vm.onGone() }
         val recordsNow = recording?.state == LiveRecordingState.LiveRecordingStateRecording
-        LaunchedEffect(recordsNow) {
-            while (recordsNow) {
-                delay(RUNNING_REFRESH_MS)
-                reading.onResume()
+        // A passing failure of a reading keeps the last one (W-2, in the shared view model); in the
+        // background the page reads nothing (H-1).
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(recordsNow, lifecycle) {
+            if (!recordsNow) return@LaunchedEffect
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(RUNNING_REFRESH_MS)
+                    reading.onResume()
+                }
             }
         }
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onBackground() }
@@ -178,7 +191,8 @@ class PlayerFeature(
             recording = RecordingChrome(
                 running = running,
                 endsAt = recording?.windowEnd?.let { clockTime(it) },
-                problem = recordingProblem(read.recording, state, refusal, ended),
+                problem = recordingProblem(read.recording, state, refusal, ended, onRetryReading = reading::retry),
+                toEndMs = toEndMs(running, state.positionMs, state.durationMs, playback?.availableMs),
             ),
         )
     }
