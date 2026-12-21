@@ -2781,6 +2781,24 @@ Prettier, `tsc` und i18n ohne Fehler. `tv`, `tv-channel`, `tv-guide-recordings`,
 `tv-recordings-content` im Browser: 45 grün (Chromium und Firefox). Storybook 10 grün; die zwei Bilder `Roving` sind
 neu, weil der Rand jetzt ausläuft.
 
+**Teil B, Schlussrunde** (Befunde der beiden Nachprüfungen, dieselben Berichte):
+
+- **C-1** (`203403838`): «Aufnehmen» und `r` auf einer Zelle «Keine Programmdaten» an einem späteren Tag nahmen sofort
+  auf. Jetzt bietet nur noch die leere Zelle mit der Zeit «jetzt» eine Aufnahme an; sonst bleibt «Schauen», und `r`
+  meldet «Keine Programmdaten». Das gilt auch über dem Live-Bild und für eine Lücke mitten im Programm. Ein Stand mit
+  der leeren Zelle hinter der letzten Sendung, aber ohne `203403838`, hat den Fehler noch.
+- **N-1** (`5ebff6a14`, `5a7ba98ad`): Auch bei Titeln, die so lang sind wie ihre Zelle, bleiben Anfang und Beginnzeit im
+  Bild. Reines CSS, beim Rollen wird nichts gerechnet. Wo der Titel dann an das Ende der Zelle stösst, läuft er aus.
+- **N-2** (`689186f36`): Auf einem Telefon hochkant ab 512 px Höhe stehen Gruppen, Tage und Raster beim Öffnen und nach
+  einem Sprung zusammen im Bild, auch über dem Live-Bild. Quer reicht der Platz nur für Tage und Raster.
+- **Meldung des Players** (`f1e909f2f`): Unter dem offenen Führer ist sie ausgeblendet und mit Tab nicht erreichbar.
+- **Leerraum von 96 px** im Bild `1440x900-7`: kein Fehler. Die Regel greift nur bei gewähltem Radiosender; der
+  Bildertest hatte das Kennzeichen von Hand gesetzt. Mit laufendem Sender endet das Raster über dem Mini-Player.
+
+Belege: C-1 vorher rot (`POST /live/recordings` mit `instant: true`), N-1, N-2 und die Meldung im Browser vorher rot.
+Danach `src/features/livetv` 394 von 394, `vitest related` 1816 von 1816 (123 Dateien), ESLint, stylelint, Prettier,
+`tsc` und i18n ohne Fehler, die fünf Fernseh-Specs 47 grün (Chromium und Firefox).
+
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
 Was beide Apps vor den Seiten brauchen, ohne sichtbare Änderung. Commits `d8213286e` (Naht im Player),
