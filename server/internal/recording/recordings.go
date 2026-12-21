@@ -261,14 +261,20 @@ func (s *Service) Create(ctx context.Context, r *http.Request, session model.Ses
 		ins.AirStart, ins.AirEnd = p.Start.UnixMilli(), p.End.UnixMilli()
 		ins.WindowStart, ins.WindowEnd = p.Start.Add(-Lead).UnixMilli(), p.End.Add(Lag).UnixMilli()
 	} else {
-		p, running, err := s.programmeAt(ctx, in.ChannelID, now, false)
-		if err != nil {
+		var p live.ChannelProgramme
+		var running bool
+		if in.ProgrammeStart != nil {
+			// The client means one programme: only while that one runs, never the one before it or
+			// after it, and of two that overlap the one with this start (section 7.5).
+			p, running, err = s.programmeAt(ctx, in.ChannelID, in.ProgrammeStart.UTC().Truncate(time.Millisecond), true)
+			if err != nil {
+				return nil, false, err
+			}
+			if !running || p.Start.After(now) || !p.End.After(now) {
+				return nil, false, model.ErrProgrammeChanged
+			}
+		} else if p, running, err = s.programmeAt(ctx, in.ChannelID, now, false); err != nil {
 			return nil, false, err
-		}
-		// With programmeStart the client means one programme: only while that one runs, never the one
-		// before it or after it (section 7.5).
-		if in.ProgrammeStart != nil && (!running || !p.Start.Equal(in.ProgrammeStart.UTC())) {
-			return nil, false, model.ErrProgrammeChanged
 		}
 		end := now
 		switch {

@@ -13598,12 +13598,12 @@ paths:
         "409":
           description: |
             `programme_changed`: no future programme of the channel starts at `programmeStart`, or, for
-            an instant recording with `programmeStart`, the programme that runs now on the channel did
-            not begin at `programmeStart` (the programme data changed; load the guide again). `recording_storage_unavailable`: no recording
-            folder is set, or, for an instant recording, the folder is not `ok` or the disk is below
-            its reserve. `recording_quota_reached`: an instant recording while the account has reached
-            its quota. `sandbox`: an instant recording into a folder that belongs to the other mode
-            (section 17.2). Nothing was created.
+            an instant recording with `programmeStart`, no programme that began at `programmeStart` runs
+            now on the channel (the programme data changed; load the guide again).
+            `recording_storage_unavailable`: no recording folder is set, or, for an instant recording,
+            the folder is not `ok` or the disk is below its reserve. `recording_quota_reached`: an
+            instant recording while the account has reached its quota. `sandbox`: an instant recording
+            into a folder that belongs to the other mode (section 17.2). Nothing was created.
           content:
             application/problem+json:
               schema:

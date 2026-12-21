@@ -438,6 +438,43 @@ func TestCreateInstantOfAProgramme(t *testing.T) {
 	})
 }
 
+// The edges of an instant recording of a programme: it records the programme that begins this
+// very millisecond but not the one that ends in it; of two programmes that overlap it records the
+// one the client means; a start in another zone or under a millisecond is the same start.
+func TestCreateInstantOfAProgrammeEdges(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newPlanEnv(t, false)
+		now := time.Now()
+		before := e.programme(chOne, "Vorher", now.Add(-time.Hour), time.Hour)
+		begins := e.programme(chOne, "Beginnt", now, time.Hour)
+		early := e.programme(chTwo, "Früher", now.Add(-time.Hour), 90*time.Minute)
+		late := e.programme(chTwo, "Später", now.Add(-10*time.Minute), time.Hour)
+		instantOf := func(channel int64, start time.Time) (*model.Recording, bool, error) {
+			return e.svc.Create(e.ctx, nil, session(pPrimary), model.RecordingInput{ChannelID: channel, ProgrammeStart: &start, Instant: true})
+		}
+
+		if rec, _, err := instantOf(chOne, before.Start); !errors.Is(err, model.ErrProgrammeChanged) || rec != nil {
+			t.Errorf("the programme that ends now: %+v, %v; want programme_changed", rec, err)
+		}
+		rec, created, err := instantOf(chOne, begins.Start)
+		if err != nil || rec == nil || !created || rec.Programme == nil || rec.Programme.Title != "Beginnt" {
+			t.Errorf("the programme that begins now: %+v, created %v, %v", rec, created, err)
+		}
+		rec, created, err = instantOf(chTwo, late.Start)
+		if err != nil || rec == nil || !created || rec.Programme == nil || rec.Programme.Title != "Später" || !rec.End.Equal(late.End) {
+			t.Errorf("the later of two programmes that overlap: %+v, created %v, %v", rec, created, err)
+		}
+		// The start in another zone and with a fraction under a millisecond.
+		zoned := late.Start.In(time.FixedZone("", 3600)).Add(500 * time.Microsecond)
+		if again, created, err := instantOf(chTwo, zoned); err != nil || again == nil || created || rec == nil || again.ID != rec.ID {
+			t.Errorf("the same start in another zone, under a millisecond: %+v, created %v, %v", again, created, err)
+		}
+		if n := e.count(`SELECT count(*) FROM recordings WHERE title = ?`, early.Title); n != 0 {
+			t.Errorf("%d recordings of the earlier programme, want none", n)
+		}
+	})
+}
+
 // An instant recording checks folder, disk and quota at once (K32-T-29): 409
 // recording_storage_unavailable, 409 recording_quota_reached, and 409 sandbox for the folder of
 // the other mode. A single recording is planned all the same: its checks come at its begin.

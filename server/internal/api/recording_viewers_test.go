@@ -384,6 +384,11 @@ func TestRecordingViewers(t *testing.T) {
 	if code, again := e.order(e.h, "p18", `{"channelId":`+open+`,"instant":true,"programmeStart":"`+e.running.Format(time.RFC3339)+`"}`); code != http.StatusOK || again.ID != instant.ID {
 		t.Errorf("the instant order of the running programme: status %d, recording %s; want 200 %s", code, again.ID, instant.ID)
 	}
+	// The same start in another zone and with a fraction under a millisecond.
+	zoned := e.running.In(time.FixedZone("", 3600)).Add(500 * time.Microsecond).Format(time.RFC3339Nano)
+	if code, again := e.order(e.h, "p18", `{"channelId":`+open+`,"instant":true,"programmeStart":"`+zoned+`"}`); code != http.StatusOK || again.ID != instant.ID {
+		t.Errorf("the instant order of the running programme at %s: status %d, recording %s; want 200 %s", zoned, code, again.ID, instant.ID)
+	}
 
 	// The lists: by the start of the window, counted, in pages.
 	if l := e.list("p18", "upcoming"); l.Total != 2 || len(l.Items) != 2 || l.Items[0].ID != instant.ID || l.Items[1].ID != single.ID || l.NextCursor != "" {
