@@ -7,7 +7,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.slouchcat.app.mobile.common.fileSize
 import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingKind
 import com.slouchcat.core.api.generated.models.LiveRecordingRule
@@ -30,7 +29,7 @@ import com.slouchcat.core.strings.R
 
 /** The sheets of the recordings (14.4, 14.8: a sheet from below instead of a dialog). */
 sealed interface RecordingSheet {
-    /** «Aufnahme beenden?» for a running recording, «Aufnahme absagen?» for a planned or waiting one. */
+    /** «Aufnahme beenden?» for a running recording (a planned or waiting one goes through [Planned]). */
     data class Stop(val recording: LiveRecording) : RecordingSheet
 
     /** «Geplante Aufnahme» behind «…». */
@@ -75,35 +74,21 @@ fun RecordingSheetHost(sheet: RecordingSheet?, events: RecordingEvents, onClose:
         }
         is RecordingSheet.Delete -> {
             val recording = sheet.recording
-            val body = stringResource(R.string.liveTv_recordings_delete_body, recordingTitle(recording), fileSize(recording.sizeBytes))
             Question(
                 stringResource(R.string.liveTv_recordings_delete_title),
-                if (recording.kind == LiveRecordingKind.LiveRecordingKindSeries) body + " " + stringResource(R.string.liveTv_recordings_delete_episodeNote) else body,
+                deleteBody(recording),
                 stringResource(R.string.liveTv_recordings_delete_confirm),
                 onConfirm = { events.onDelete(recording) },
                 onClose = onClose,
             )
         }
-        is RecordingSheet.Stop -> {
-            val title = recordingTitle(sheet.recording)
-            if (sheet.recording.state == LiveRecordingState.LiveRecordingStateRecording) {
-                Question(
-                    stringResource(R.string.liveTv_recordings_stop_title),
-                    stringResource(R.string.liveTv_recordings_stop_body, title),
-                    stringResource(R.string.liveTv_recordings_stop_confirm),
-                    onConfirm = { events.onStop(sheet.recording) },
-                    onClose = onClose,
-                )
-            } else {
-                Question(
-                    stringResource(R.string.liveTv_recordings_stop_cancelTitle),
-                    stringResource(R.string.liveTv_recordings_stop_cancelBody, title),
-                    stringResource(R.string.liveTv_recordings_stop_cancelConfirm),
-                    onConfirm = { events.onStop(sheet.recording) },
-                    onClose = onClose,
-                )
-            }
-        }
+        is RecordingSheet.Stop -> Question(
+            stringResource(R.string.liveTv_recordings_stop_title),
+            stringResource(R.string.liveTv_recordings_stop_body, recordingTitle(sheet.recording)),
+            stringResource(R.string.liveTv_recordings_stop_confirm),
+            onConfirm = { events.onStop(sheet.recording) },
+            onClose = onClose,
+        )
         is RecordingSheet.DeleteRule -> Question(
             stringResource(R.string.liveTv_recordings_ruleDelete_title),
             stringResource(R.string.liveTv_recordings_ruleDelete_body, sheet.rule.title),
@@ -137,7 +122,8 @@ private fun PlannedSheet(recording: LiveRecording, events: RecordingEvents, onCl
             ),
         )
         if (waiting) recordingWaitRes(recording.waitReason)?.let { Note(stringResource(it), Modifier.padding(horizontal = gutter(), vertical = 6.dp), warning = true) }
-        if (recording.kind == LiveRecordingKind.LiveRecordingKindSeries) SheetText(stringResource(R.string.liveTv_recordings_planned_seriesNote))
+        // The sentence about calling off an episode only where the profile may (H-k of the review of 7b).
+        if (recording.kind == LiveRecordingKind.LiveRecordingKindSeries && recording.canEdit && !recording.notRunHere) SheetText(stringResource(R.string.liveTv_recordings_planned_seriesNote))
         events.open?.let { open ->
             ActionRow(stringResource(R.string.liveTv_recordings_choice_open), SlouchcatIcon.Info, onClick = { onClose(); open(recording) }, detail = stringResource(R.string.liveTv_recordings_choice_openHelp), tag = RecordingSheetKeys.OPEN)
         }

@@ -49,6 +49,14 @@ class Navigator(
         push(route)
     }
 
+    /**
+     * [route] when it is the page right below the shown one: Back to it, no second copy above (Serie ›
+     * Details › Serie, H-8 of the review of 7b); else [navigate].
+     */
+    fun navigateOrReturn(route: Any) {
+        if (shows(nav.previousBackStackEntry, route)) back() else navigate(route)
+    }
+
     /** [route] above the current page unless it is the page shown; for the steps of a jump, no lifecycle check. */
     private fun push(route: Any) {
         if (shows(nav.currentBackStackEntry, route)) return

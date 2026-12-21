@@ -164,7 +164,7 @@ fun RecordingScreen(
 ) {
     val c = SlouchcatTheme.colors
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
-    LiveTvBarFrame(LiveTvTarget.Recordings, recordings = true, onSelect = links.bar, modifier = modifier.background(c.bg)) {
+    LiveTvBarFrame(LiveTvTarget.Recordings, recordings = true, onSelect = links.bar, modifier = modifier.background(c.bg), bar = state.recording != Loadable.Failed(LoadError.NotFound)) {
         Box(Modifier.fillMaxSize()) {
             when (val loaded = state.recording) {
                 is Loadable.Ready -> RecordingPage(loaded.value, state, images, links, events, onAsk = { asking = it })
@@ -205,7 +205,7 @@ internal fun BackOverPicture(onBack: () -> Unit) {
 @Composable
 internal fun deleteBody(recording: LiveRecording): String {
     val body = stringResource(R.string.liveTv_recordings_delete_body, recordingTitle(recording), fileSize(recording.sizeBytes))
-    return if (recording.kind == LiveRecordingKind.LiveRecordingKindSeries || recording.seriesKey != null) body + " " + stringResource(R.string.liveTv_recordings_delete_episodeNote) else body
+    return if (recording.kind == LiveRecordingKind.LiveRecordingKindSeries || recording.seriesKey != null) stringResource(R.string.format_sentences, body, stringResource(R.string.liveTv_recordings_delete_episodeNote)) else body
 }
 
 private const val ASK_DELETE = "delete"

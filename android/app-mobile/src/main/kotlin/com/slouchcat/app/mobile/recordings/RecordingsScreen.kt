@@ -50,6 +50,7 @@ import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.TopBar
 import com.slouchcat.core.design.gutter
 import com.slouchcat.core.design.isWideLayout
+import com.slouchcat.core.media.LoadError
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.MoreState
 import com.slouchcat.core.media.Paged
@@ -108,10 +109,12 @@ private fun tabWord(tab: RecordingsTab): Int = when (tab) {
 @Composable
 fun RecordingsScreen(state: RecordingsUiState, images: ServerImages?, page: RecordingsPageEvents, events: RecordingEvents, onSheet: (RecordingSheet) -> Unit) {
     val c = SlouchcatTheme.colors
-    LiveTvBarFrame(LiveTvTarget.Recordings, recordings = true, onSelect = page::onTarget, Modifier.background(c.bg)) {
+    // Without recordings (no folder, no TV right: 404) no bar with targets the profile may not reach (H-14).
+    val reachable = state.storage != Loadable.Failed(LoadError.NotFound)
+    LiveTvBarFrame(LiveTvTarget.Recordings, recordings = true, onSelect = page::onTarget, Modifier.background(c.bg), bar = reachable) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
             TopBar(stringResource(R.string.liveTv_recordings_title), navigation = BarNavigation.Back, navigationLabel = stringResource(R.string.common_back), onNavigation = page::onBack) {
-                SlouchcatIconButton(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), onClick = { page.onTarget(LiveTvTarget.Programme) })
+                if (reachable) SlouchcatIconButton(SlouchcatIcon.Grid, stringResource(R.string.liveTv_guide), onClick = { page.onTarget(LiveTvTarget.Programme) })
             }
             val storage = state.storage
             if (storage !is Loadable.Ready) {

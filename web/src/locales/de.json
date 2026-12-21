@@ -1700,7 +1700,9 @@
     "seconds": "{{seconds}} s",
     "or": " oder ",
     "listSeparator": ", ",
-    "bookLength": "{{hours}} Std. {{minutes}} Min."
+    "bookLength": "{{hours}} Std. {{minutes}} Min.",
+    "sentences": "{{first}} {{second}}",
+    "dayTime": "{{day}} {{time}}"
   },
   "player": {
     "region": "Videoplayer",

@@ -342,7 +342,7 @@ fun RuleRow(rule: LiveRecordingRule, images: ServerImages?, events: RecordingEve
     val shape = RoundedCornerShape(SlouchcatDimens.radius)
     val state = ruleState(rule)
     val separator = stringResource(R.string.format_separator)
-    val next = rule.next?.let { stringResource(R.string.liveTv_recordings_rule_next, dayText(it.start) + " " + clockTime(it.start)) } ?: stringResource(R.string.liveTv_recordings_rule_noNext)
+    val next = rule.next?.let { stringResource(R.string.liveTv_recordings_rule_next, stringResource(R.string.format_dayTime, dayText(it.start), clockTime(it.start))) } ?: stringResource(R.string.liveTv_recordings_rule_noNext)
     val line = listOf(next, pluralCount(R.plurals.liveTv_recordings_rule_recorded, rule.recordings)).joinToString(separator)
     val open = events.openRule?.takeIf { rule.seriesKey != null }
     Row(

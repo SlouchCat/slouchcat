@@ -37,7 +37,12 @@ enum class LiveTvTarget { Channels, Programme, Recordings }
  * of the review). A group for the screen reader without a stop of its own (H-4).
  */
 @Composable
-internal fun LiveTvBarFrame(selected: LiveTvTarget, recordings: Boolean, onSelect: (LiveTvTarget) -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun LiveTvBarFrame(selected: LiveTvTarget, recordings: Boolean, onSelect: (LiveTvTarget) -> Unit, modifier: Modifier = Modifier, bar: Boolean = true, content: @Composable () -> Unit) {
+    // Without the bar (a page «not there»: no TV right or gone, H-14 of the review of 7b) only the page.
+    if (!bar) {
+        Box(modifier.fillMaxSize()) { content() }
+        return
+    }
     val items = buildList {
         add(TabBarItem(LiveTvKeys.BAR_TV, stringResource(R.string.liveTv_title), SlouchcatIcon.Tv, selected = selected == LiveTvTarget.Channels))
         add(TabBarItem(LiveTvKeys.BAR_GUIDE, stringResource(R.string.liveTv_programme), SlouchcatIcon.Grid, selected = selected == LiveTvTarget.Programme))

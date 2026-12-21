@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.slouchcat.app.mobile.common.fileSize
+import com.slouchcat.app.mobile.item.episodeCode
 import com.slouchcat.app.mobile.livetv.LiveTvBarFrame
 import com.slouchcat.app.mobile.livetv.LiveTvTarget
 import com.slouchcat.app.mobile.media.DetailFacts
@@ -128,13 +129,16 @@ fun RecordingSeriesScreen(
     links: RecordingSeriesLinks,
     events: RecordingSeriesEvents,
     modifier: Modifier = Modifier,
+    /** The last episode was deleted here: the page says «gelöscht», not «not there» (H-6 of the review of 7b, web). */
+    gone: Boolean = false,
 ) {
     val c = SlouchcatTheme.colors
     var ask by remember { mutableStateOf<EpisodeAsk?>(null) }
-    LiveTvBarFrame(LiveTvTarget.Recordings, recordings = true, onSelect = links.bar, modifier = modifier.background(c.bg)) {
+    LiveTvBarFrame(LiveTvTarget.Recordings, recordings = true, onSelect = links.bar, modifier = modifier.background(c.bg), bar = !state.missing) {
         Box(Modifier.fillMaxSize()) {
             val shown = state.shown
             when {
+                gone && shown.isEmpty() -> NotThere(Loadable.Failed(LoadError.NotFound), events::onRetry, R.string.liveTv_recordings_done_deleted)
                 state.missing -> NotThere(Loadable.Failed(LoadError.NotFound), events::onRetry, R.string.liveTv_recordings_series_notFound)
                 shown.isEmpty() && state.episodes.items !is Loadable.Ready -> NotThere(state.episodes.items, events::onRetry)
                 shown.isEmpty() && !(state.runningRead && state.rulesRead) -> NotThere(Loadable.Loading, events::onRetry)
@@ -213,7 +217,14 @@ private fun SeriesPage(state: RecordingSeriesUiState, images: ServerImages?, lin
                 val next = nextEpisode(episodes)
                 val target = next?.let { recordingPlayTarget(it) }
                 if (play != null && next != null && target != null) {
-                    val code = recordingEpisode(next)?.let { stringResource(R.string.liveTv_recordings_series_episodeNumber, episodeDigits(it)) } ?: episodeName(next)
+                    // «S02E03» once the series has more than one season (H-7 of the review of 7b), else «E03».
+                    val seasons = episodes.mapNotNull { recordingSeason(it) }.distinct().size
+                    val number = recordingEpisode(next)
+                    val code = when {
+                        number == null -> episodeName(next)
+                        seasons > 1 -> episodeCode(recordingSeason(next), number, null) ?: episodeName(next)
+                        else -> stringResource(R.string.liveTv_recordings_series_episodeNumber, episodeDigits(number))
+                    }
                     SlouchcatButton(
                         stringResource(R.string.liveTv_recordings_play_labelFor, stringResource(target.label), code),
                         onClick = { play(next, target.fromStart) },

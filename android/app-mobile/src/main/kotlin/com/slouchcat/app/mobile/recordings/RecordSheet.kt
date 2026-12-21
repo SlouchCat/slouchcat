@@ -78,20 +78,23 @@ private val LENGTHS = listOf(LiveRecordingCreate.Minutes._30, LiveRecordingCreat
  * guide and later the live player): «Sendung aufnehmen» for the running programme («Ab sofort bis 5
  * Min. nach Sendungsende»), «Aufnahme programmieren» for a future one (day and time); the logo, the
  * title and the channel, no poster (10.4). The choice «Nur diese Sendung» or «Serie aufnehmen»;
- * without programme data the length 30 to 180 minutes. At the quota a warning on top; the button
+ * without programme data always an instant recording with the length 30 to 180 minutes and the
+ * line «Keine Programmdaten» (web `dialog.noGuide`; W-C of the review of 7b). At the quota a warning on top; the button
  * stays (E-M5: the server decides, an instant recording it refuses shows as a message).
  */
 @Composable
 fun RecordSheet(target: RecordTarget, quotaReached: Boolean, busy: Boolean, onRecord: (RecordChoice) -> Unit, onDismiss: () -> Unit) {
     val c = SlouchcatTheme.colors
-    val title = stringResource(if (target.running) R.string.liveTv_recordings_dialog_title else R.string.liveTv_recordings_dialog_planTitle)
     val guided = target.title != null
+    // Only a programme of the future is planned; without programme data it records from now.
+    val plan = guided && !target.running
+    val title = stringResource(if (plan) R.string.liveTv_recordings_dialog_planTitle else R.string.liveTv_recordings_dialog_title)
     var choice by rememberSaveable(target) { mutableStateOf<String>(if (guided) ONCE else LENGTHS[1].value.toString()) }
     SlouchcatSheet(title, onDismiss) {
         SheetTitle(title)
         if (quotaReached) {
             Note(
-                stringResource(if (target.running) R.string.liveTv_recordings_dialog_quotaReached else R.string.liveTv_recordings_dialog_quotaReachedPlan),
+                stringResource(if (plan) R.string.liveTv_recordings_dialog_quotaReachedPlan else R.string.liveTv_recordings_dialog_quotaReached),
                 Modifier.padding(horizontal = gutter(), vertical = 6.dp),
                 warning = true,
                 title = stringResource(R.string.liveTv_recordings_dialog_quotaReachedTitle),
@@ -100,12 +103,13 @@ fun RecordSheet(target: RecordTarget, quotaReached: Boolean, busy: Boolean, onRe
         Row(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LiveLogo(target.logo, 40.dp, maxWidth = 64.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(target.title ?: stringResource(R.string.liveTv_recordings_dialog_noGuide), style = SlouchcatType.rowTitle, color = c.tx)
-                Text(target.channelName, style = SlouchcatType.caption, color = c.tx2)
+                Text(target.title ?: target.channelName, style = SlouchcatType.rowTitle, color = c.tx)
+                if (guided) Text(target.channelName, style = SlouchcatType.caption, color = c.tx2)
                 val start = target.start
                 val end = target.end
                 val time = when {
-                    target.running -> stringResource(R.string.liveTv_recordings_dialog_untilEnd)
+                    !guided -> stringResource(R.string.liveTv_recordings_dialog_noGuide)
+                    !plan -> stringResource(R.string.liveTv_recordings_dialog_untilEnd)
                     start != null && end != null -> dayText(start) + stringResource(R.string.format_separator) + stringResource(R.string.liveTv_times, clockTime(start), clockTime(end))
                     else -> null
                 }
@@ -120,10 +124,10 @@ fun RecordSheet(target: RecordTarget, quotaReached: Boolean, busy: Boolean, onRe
         )
         Choices {
             if (guided) {
-                Choice(stringResource(R.string.liveTv_recordings_dialog_once), stringResource(if (target.running) R.string.liveTv_recordings_dialog_onceHelp else R.string.liveTv_recordings_dialog_onceHelpPlan), choice == ONCE, Modifier.testTag(RecordSheetKeys.ONCE)) { choice = ONCE }
+                Choice(stringResource(R.string.liveTv_recordings_dialog_once), stringResource(if (plan) R.string.liveTv_recordings_dialog_onceHelpPlan else R.string.liveTv_recordings_dialog_onceHelp), choice == ONCE, Modifier.testTag(RecordSheetKeys.ONCE)) { choice = ONCE }
                 Choice(
                     stringResource(R.string.liveTv_recordings_dialog_series),
-                    stringResource(if (target.running) R.string.liveTv_recordings_dialog_seriesHelp else R.string.liveTv_recordings_dialog_seriesHelpPlan, target.channelName),
+                    stringResource(if (plan) R.string.liveTv_recordings_dialog_seriesHelpPlan else R.string.liveTv_recordings_dialog_seriesHelp, target.channelName),
                     choice == SERIES,
                     Modifier.testTag(RecordSheetKeys.SERIES),
                 ) { choice = SERIES }
@@ -138,7 +142,7 @@ fun RecordSheet(target: RecordTarget, quotaReached: Boolean, busy: Boolean, onRe
         SheetActions {
             SlouchcatButton(stringResource(R.string.common_cancel), onClick = onDismiss, kind = ButtonKind.Secondary, block = true, modifier = Modifier.weight(1f))
             SlouchcatButton(
-                stringResource(if (busy) R.string.liveTv_recordings_dialog_submitting else if (target.running) R.string.liveTv_recordings_dialog_submit else R.string.liveTv_recordings_dialog_plan),
+                stringResource(if (busy) R.string.liveTv_recordings_dialog_submitting else if (plan) R.string.liveTv_recordings_dialog_plan else R.string.liveTv_recordings_dialog_submit),
                 onClick = {
                     onRecord(
                         when (choice) {

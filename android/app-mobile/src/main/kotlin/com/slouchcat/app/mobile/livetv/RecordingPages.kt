@@ -1,6 +1,7 @@
 package com.slouchcat.app.mobile.livetv
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -9,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -31,7 +34,6 @@ import com.slouchcat.app.mobile.shell.AppScope
 import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingKind
 import com.slouchcat.core.api.generated.models.LiveRecordingMetadata
-import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.browse.recordings.MatchChoice
 import com.slouchcat.core.browse.recordings.RecordingActionMessage
 import com.slouchcat.core.browse.recordings.RecordingActionsViewModel
@@ -72,12 +74,13 @@ internal fun RecordingDetailPage(app: AppScope, repository: RecordingsRepository
         if (started) vm.onResume()
         started = true
     }
-    // What the next message names: a running one ended, a planned one removed.
-    var wasRunning by remember { mutableStateOf(false) }
+    // What the next message names: a running one ended, a planned episode of a rule off the plan,
+    // another planned one removed (H-5 of the review of 7b, web `RecordingsPage`).
+    var stopWords by remember { mutableIntStateOf(R.string.liveTv_recordings_done_stopped) }
     LaunchedEffect(vm) {
         vm.messages.collect { message ->
             when (message) {
-                RecordingMessage.Stopped -> graph.notices.show(if (wasRunning) R.string.liveTv_recordings_done_stopped else R.string.liveTv_recordings_done_removed)
+                RecordingMessage.Stopped -> graph.notices.show(stopWords)
                 RecordingMessage.Deleted -> {
                     graph.notices.show(R.string.liveTv_recordings_done_deleted)
                     navigator.back()
@@ -95,13 +98,14 @@ internal fun RecordingDetailPage(app: AppScope, repository: RecordingsRepository
             back = navigator::back,
             bar = bar,
             play = if (play != null && recording != null) ({ fromStart -> play(recording, fromStart) }) else null,
-            series = recording?.seriesKey?.let { key -> navigator.opener(RecordingSeriesRoute(key)) },
+            // Back to the series when it is the page below, no second copy (H-8 of the review of 7b).
+            series = recording?.seriesKey?.takeIf { navigator.canOpen(RecordingSeriesRoute::class) }?.let { key -> { navigator.navigateOrReturn(RecordingSeriesRoute(key)) } },
         ),
         events = remember(vm) {
             object : RecordingDetailEvents {
                 override fun onRetry() = vm.retry()
                 override fun onStop() {
-                    wasRunning = (vm.state.value.recording as? Loadable.Ready)?.value?.state == LiveRecordingState.LiveRecordingStateRecording
+                    stopWords = stoppedText((vm.state.value.recording as? Loadable.Ready)?.value)
                     vm.onStop()
                 }
                 override fun onDelete() = vm.onDelete()
@@ -112,7 +116,7 @@ internal fun RecordingDetailPage(app: AppScope, repository: RecordingsRepository
         },
     )
     if (matching > 0 && recording != null) {
-        MatchHost(recording, graph.session, repository, graph.notices, opened = matching, onClose = { matching = 0 }, onSaved = { matching = 0; vm.onResume() })
+        MatchHost(recording, graph.session, repository, graph.notices, onClose = { matching = 0 }, onSaved = { matching = 0; vm.onResume() })
     }
 }
 
@@ -134,19 +138,23 @@ internal fun RecordingSeriesPage(app: AppScope, repository: RecordingsRepository
         if (started) vm.onResume()
         started = true
     }
+    // The words of the next «Stopped» (H-5); the deletion of the last episode shows «gelöscht» as the page (H-6).
+    var stopWords by remember { mutableIntStateOf(R.string.liveTv_recordings_done_stopped) }
+    var deletingLast by remember { mutableStateOf(false) }
+    var gone by remember { mutableStateOf(false) }
     LaunchedEffect(actions) {
         actions.messages.collect { message ->
             when (message) {
-                RecordingActionMessage.Stopped -> graph.notices.show(R.string.liveTv_recordings_done_stopped)
-                RecordingActionMessage.Deleted -> graph.notices.show(R.string.liveTv_recordings_done_deleted)
+                RecordingActionMessage.Stopped -> graph.notices.show(stopWords)
+                RecordingActionMessage.Deleted -> if (deletingLast) gone = true else graph.notices.show(R.string.liveTv_recordings_done_deleted)
                 is RecordingActionMessage.Failed -> graph.notices.show(recordingErrorRes(message.code))
                 else -> Unit
             }
+            deletingLast = false
             vm.onResume()
         }
     }
     var matching by remember { mutableStateOf<LiveRecording?>(null) }
-    var opened by remember { mutableIntStateOf(0) }
     RecordingSeriesScreen(
         state = state,
         images = vm.images,
@@ -160,32 +168,41 @@ internal fun RecordingSeriesPage(app: AppScope, repository: RecordingsRepository
             object : RecordingSeriesEvents {
                 override fun onRetry() = vm.retry()
                 override fun onMore() = vm.onMore()
-                override fun onStop(recording: LiveRecording) = actions.onStop(recording.id)
-                override fun onDelete(recording: LiveRecording) = actions.onDelete(recording.id)
+                override fun onStop(recording: LiveRecording) {
+                    stopWords = stoppedText(recording)
+                    actions.onStop(recording.id)
+                }
+                override fun onDelete(recording: LiveRecording) {
+                    deletingLast = vm.state.value.shown.let { it.size == 1 && it.single().id == recording.id } && !vm.state.value.episodes.hasMore
+                    actions.onDelete(recording.id)
+                }
                 override fun onMatch(recording: LiveRecording) {
-                    opened++
                     matching = recording
                 }
             }
         },
+        gone = gone,
     )
     matching?.let { recording ->
-        MatchHost(recording, graph.session, repository, graph.notices, opened = opened, onClose = { matching = null }, onSaved = { matching = null; vm.onResume() })
+        MatchHost(recording, graph.session, repository, graph.notices, onClose = { matching = null }, onSaved = { matching = null; vm.onResume() })
     }
 }
 
 /**
  * «Metadaten korrigieren» for [recording] (14.6, web `MatchRecordingDialog`): a fresh view model each
- * time it opens ([opened]); the first search with the title once, the current match chosen once the
+ * time it opens, owned by the sheet and cleared when it closes (H-9 of the review of 7b); the first search with the title once, the current match chosen once the
  * hits are there (without a match «Programmdaten behalten»). An episode keeps its season and episode
  * with a show and the sheet says it holds for this episode only (E-M6).
  */
 @Composable
-private fun MatchHost(recording: LiveRecording, session: SessionManager, repository: RecordingsRepository, notices: ShellNotices, opened: Int, onClose: () -> Unit, onSaved: () -> Unit) {
+private fun MatchHost(recording: LiveRecording, session: SessionManager, repository: RecordingsRepository, notices: ShellNotices, onClose: () -> Unit, onSaved: () -> Unit) {
     val metadata = recording.metadata
     val matched = metadata != null && metadata.match != LiveRecordingMetadata.Match.LiveRecordingMatchManualNone && metadata.media != null && metadata.tmdbId != null
     val start = (recording.programme?.title ?: metadata?.title ?: "").trim()
-    val vm = viewModel(key = "$MATCH-${recording.id}-$opened") {
+    // Its own store while the sheet is there: closed, the view model goes (no old ones left in the page's store).
+    val owner = remember(recording.id) { SheetViewModels() }
+    DisposableEffect(owner) { onDispose { owner.viewModelStore.clear() } }
+    val vm = viewModel(viewModelStoreOwner = owner) {
         RecordingMatchViewModel(session, repository, recording.id, start, recordingSeason(recording), recordingEpisode(recording))
     }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -245,4 +262,8 @@ private fun MatchHost(recording: LiveRecording, session: SessionManager, reposit
 private const val DETAIL = "recording-detail"
 private const val SERIES = "recording-series"
 private const val SERIES_ACTIONS = "recording-series-actions"
-private const val MATCH = "recording-match"
+
+/** The store of the view model of a sheet: lives as long as the sheet is shown. */
+private class SheetViewModels : ViewModelStoreOwner {
+    override val viewModelStore = ViewModelStore()
+}
