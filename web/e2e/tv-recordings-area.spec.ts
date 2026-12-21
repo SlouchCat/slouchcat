@@ -209,7 +209,9 @@ test('the recordings of «Fernsehen» by keyboard: the button after the star, th
     await tabTo(page, dialog.getByRole('button', { name: 'Aufnehmen' }), 6);
     await page.keyboard.press('Enter');
     await expect(page.getByText('«E2E Abendnachrichten» wird aufgenommen.')).toBeVisible();
-    expect(orders).toEqual([{ channelId: expect.any(Number), instant: true }]);
+    expect(orders).toEqual([
+      { channelId: expect.any(Number), instant: true, programmeStart: expect.any(String) },
+    ]);
 
     // «Aufnahme beenden» on the recorded line asks first; «Abbrechen» is the default.
     // The focus came back to «Aufnehmen» of «E2E Eins»; ← twice to its line, ↓ to the next.

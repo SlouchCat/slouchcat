@@ -24,7 +24,9 @@ import styles from './Recordings.module.css';
 // «Sendung aufnehmen» (concept 32, 14.5; `#web/sofortaufnahme`, `#web/sofortaufnahme-ohne-
 // programmdaten`, `#web/kontingent-sofort`): an instant recording of the channel. With a programme
 // running: «Nur diese Sendung» or «Serie aufnehmen» (E-M11: the rule, then the running episode as an
-// instant recording); without programme data the length instead (7.5). At a reached quota the
+// instant recording); without programme data the length instead (7.5). An instant recording of a
+// programme names its start: the server records only that one, while it runs, and refuses with 409
+// `programme_changed` otherwise; nothing more is ordered then. At a reached quota the
 // dialog warns, the button stays: the server decides and refuses with 409 (E-M5, rule 12).
 //
 // «Aufnahme programmieren» (14.3, 14.5; `#web/programm-auswahl-kuenftig`, `#web/kontingent-planen`):
@@ -110,11 +112,7 @@ export function RecordDialog({
     if (chosen === undefined) return { programme: nowNextAt(channel, now).now, plan: false };
     return { programme: chosen, plan: Date.parse(chosen.start) > now };
   });
-  // The server may know no programme any more (it ended meanwhile): then the length is asked, for
-  // a recording from now.
-  const [noProgramme, setNoProgramme] = useState(false);
-  const plan = opened.plan && !noProgramme;
-  const programme = noProgramme ? undefined : opened.programme;
+  const { plan, programme } = opened;
   const [what, setWhat] = useState<'once' | 'series'>('once');
   const [minutes, setMinutes] = useState<Minutes>(60);
   // Closed with «Abbrechen» while the order was on its way: its result goes to the page.
@@ -127,29 +125,32 @@ export function RecordDialog({
   };
 
   /**
-   * The instant recording. With a length the server may know a programme the client does not
-   * (422 `minutes` `not_allowed`): then once more without the length, the server records the
-   * programme. Only once: the second answer stands.
+   * The instant recording without a programme, of the length. The server may know a programme the
+   * client does not (422 `minutes` `not_allowed`): then once more without the length, the server
+   * records the programme. Only once: the second answer stands.
    */
-  const instant = async (withMinutes: boolean): Promise<Ordered<LiveRecording>> => {
+  const instant = async (): Promise<Ordered<LiveRecording>> => {
     try {
-      return await orderLiveRecording(
-        withMinutes
-          ? { channelId: channel.id, instant: true, minutes }
-          : { channelId: channel.id, instant: true },
-      );
+      return await orderLiveRecording({ channelId: channel.id, instant: true, minutes });
     } catch (error) {
-      if (!withMinutes || minutesCode(error) !== 'not_allowed') throw error;
+      if (minutesCode(error) !== 'not_allowed') throw error;
       return orderLiveRecording({ channelId: channel.id, instant: true });
     }
   };
 
-  /** After a first call: from now, unless it is over (null): that would record what follows. */
+  /**
+   * The programme from now, by its start: the server records it only while it runs (409
+   * `programme_changed` otherwise). Null when it is over by the clock: nothing is ordered.
+   */
   const fromNow = async (target: LiveProgrammeBrief): Promise<Placed | null> =>
     hasEnded(target)
       ? null
       : {
-          ordered: await orderLiveRecording({ channelId: channel.id, instant: true }),
+          ordered: await orderLiveRecording({
+            channelId: channel.id,
+            instant: true,
+            programmeStart: target.start,
+          }),
           planned: false,
         };
 
@@ -200,8 +201,12 @@ export function RecordDialog({
           fallback: programme.title,
         };
       }
-      const ordered = await instant(programme === undefined);
-      return { kind: 'once', ordered, fallback: programme?.title ?? channel.name };
+      if (programme) {
+        const placed = await fromNow(programme);
+        if (!placed) return { kind: 'ended' };
+        return { kind: 'once', ordered: placed.ordered, fallback: programme.title };
+      }
+      return { kind: 'once', ordered: await instant(), fallback: channel.name };
     },
     // The options' callbacks run after «Abbrechen» as well (the mutation's, not the observer's).
     onSuccess: (result) => {
@@ -270,11 +275,6 @@ export function RecordDialog({
           urgent: true,
         });
         return;
-      }
-      // 422 `minutes` `required`: the channel has no programme now; ask for the length.
-      if (programme && minutesCode(error) === 'required') {
-        setNoProgramme(true);
-        order.reset();
       }
     },
     onSettled: () => {

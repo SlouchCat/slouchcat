@@ -48,7 +48,10 @@ describe('the dialog «Sendung aufnehmen»', () => {
     expect(await screen.findByText('«Abendnachrichten» wird aufgenommen.')).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(posts(calls)).toEqual([
-      { path: '/live/recordings', body: { channelId: 1, instant: true } },
+      {
+        path: '/live/recordings',
+        body: { channelId: 1, instant: true, programmeStart: NEWS.start },
+      },
     ]);
   });
 
@@ -189,7 +192,10 @@ describe('the dialog «Sendung aufnehmen»', () => {
     ).toBeVisible();
     expect(posts(calls)).toEqual([
       { path: '/live/recordings/rules', body: { channelId: 1, programmeStart: NEWS.start } },
-      { path: '/live/recordings', body: { channelId: 1, instant: true } },
+      {
+        path: '/live/recordings',
+        body: { channelId: 1, instant: true, programmeStart: NEWS.start },
+      },
     ]);
   });
 
@@ -251,33 +257,42 @@ describe('the dialog «Sendung aufnehmen»', () => {
     ).toBeVisible();
   });
 
-  it('asks for the length when the programme ended meanwhile (422 `minutes` required)', async () => {
-    let first = true;
+  it('orders nothing more when the server no longer runs the programme (409)', async () => {
     const { calls } = recordingsApi({
       channels,
-      routes: {
-        'POST /live/recordings': () => {
-          if (!first) return created('Eins');
-          first = false;
-          return problem(422, 'validation_failed', {
-            errors: [{ field: 'minutes', code: 'required' }],
-          });
-        },
-      },
+      routes: { 'POST /live/recordings': () => problem(409, 'programme_changed') },
     });
     renderApp('/tv');
     const dialog = await openDialog('Eins');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
-    const lengths = await within(dialog).findByRole('radiogroup', { name: 'Dauer' });
-    expect(within(dialog).getByText('Eins · Keine Programmdaten')).toBeVisible();
-    expect(within(dialog).queryByRole('alert')).toBeNull();
-    await userEvent.click(within(lengths).getByRole('radio', { name: '30 Min.' }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      await within(dialog).findByText('Diese Sendung steht nicht mehr in den Programmdaten.'),
+    ).toBeVisible();
+    // No length is asked: that would record whatever runs now.
+    expect(within(dialog).queryByRole('radiogroup', { name: 'Dauer' })).toBeNull();
     expect(posts(calls).map((call) => call.body)).toEqual([
-      { channelId: 1, instant: true },
-      { channelId: 1, instant: true, minutes: 30 },
+      { channelId: 1, instant: true, programmeStart: NEWS.start },
     ]);
+  });
+
+  it('keeps the rule and names the reason when the running episode is refused (409)', async () => {
+    const { calls } = recordingsApi({
+      channels,
+      routes: {
+        'POST /live/recordings/rules': () => json(rule('s1', 'Abendnachrichten'), 201),
+        'POST /live/recordings': () => problem(409, 'programme_changed'),
+      },
+    });
+    renderApp('/tv');
+    const dialog = await openDialog('Eins');
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Serie aufnehmen/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+    expect(
+      await screen.findByText(
+        'Serienregel angelegt, aber die laufende Folge wird nicht aufgenommen: Diese Sendung steht nicht mehr in den Programmdaten.',
+      ),
+    ).toBeVisible();
+    expect(posts(calls)).toHaveLength(2);
   });
 
   it('closes with «Abbrechen» and returns the focus to the button', async () => {

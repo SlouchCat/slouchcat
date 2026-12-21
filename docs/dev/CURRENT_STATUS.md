@@ -3749,8 +3749,16 @@ diese Uhr vor (oder war die Sendung verschoben), nahm der Server die Sendung dav
   `TestCreateRefusals` (Dienst) und in `TestRecordingViewers` (Schnittstelle) erwarteten 422; die Sendung
   dort beginnt erst, darum jetzt 409 `programme_changed`. Dazu je ein Fall `minutes` mit beidem (422) und in
   `TestRecordingViewers` die Bestellung der laufenden Sendung mit `programmeStart` (200, dieselbe Aufnahme).
-- **Offen:** Teil 2 (Web) und Teil 3 (Android) schicken `programmeStart` bei «ab sofort» für eine bekannte
-  Sendung mit; bis dahin bestellen die Clients wie bisher ohne.
+- **Teil 2, Web** (`web/src/features/livetv/RecordDialog.tsx`, einziger Aufrufer von `instant`): Jede
+  Sofortaufnahme einer bekannten Sendung trägt `programmeStart`. Das gilt für «Sendung aufnehmen» aus Liste,
+  Führer und Player, für den zweiten Schritt nach 409 und für die laufende Folge einer Serie. Nur «Dauer wählen»
+  ohne Sendung bleibt ohne. Lehnt der Server mit 409 `programme_changed` ab, wird nichts weiter bestellt: Der
+  Dialog sagt «Diese Sendung steht nicht mehr in den Programmdaten.», bei einer Serie bleibt die Regel und die
+  Meldung `done.seriesHalf` nennt diesen Grund. Die frühere Frage nach der Dauer nach 422 `minutes` `required`
+  fällt weg, weil der Server sie mit `programmeStart` nicht mehr stellt. Belege: 16 Fälle in
+  `src/features/livetv` vorher rot (die Körper der Bestellungen und die neuen Ablehnungen); danach 430 von 430,
+  e2e `tv-recordings`, `tv-guide-recordings` und `tv-recordings-area` in Chromium und Firefox grün.
+- **Offen:** Teil 3 (Android) schickt `programmeStart` bei «ab sofort» für eine bekannte Sendung noch nicht mit.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 

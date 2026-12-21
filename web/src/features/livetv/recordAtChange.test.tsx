@@ -37,7 +37,10 @@ const change = () => vi.setSystemTime(local(20, 15, 5));
 type Calls = ReturnType<typeof setup>['calls'];
 const posts = (calls: Calls) =>
   calls.filter((call) => call.method === 'POST').map(({ path, body }) => ({ path, body }));
-const NOW = { path: '/live/recordings', body: { channelId: 7, instant: true } };
+const NOW = {
+  path: '/live/recordings',
+  body: { channelId: 7, instant: true, programmeStart: FILM.start },
+};
 const PLANNED = { path: '/live/recordings', body: { channelId: 7, programmeStart: FILM.start } };
 const RULE = {
   path: '/live/recordings/rules',
@@ -251,17 +254,26 @@ describe('«Aufnahme programmieren» while its programme begins or ends under th
     expectWay(/^Das Aufnahmekontingent/);
   });
 
-  it('begun, no programme any more: asks for the length of a recording from now', async () => {
-    const { calls } = setup({
-      'POST /live/recordings': refusesPlanned(() =>
-        problem(422, 'validation_failed', { errors: [{ field: 'minutes', code: 'required' }] }),
-      ),
-    });
-    await order(ONCE, BEGUN);
-    const dialog = await screen.findByRole('dialog', { name: 'Sendung aufnehmen' });
-    expect(within(dialog).getByRole('radiogroup', { name: 'Dauer' })).toBeVisible();
-    expect(within(dialog).getByRole('button', { name: 'Aufnehmen' })).toBeVisible();
+  // The server records from now only the programme meant: else 409 again, and nothing more.
+  const gone = () => problem(409, 'programme_changed');
+
+  it('begun by the clock, but not by the server: nothing more is ordered', async () => {
+    const { calls } = setup({ 'POST /live/recordings': gone });
+    const dialog = await order(ONCE, BEGUN);
+    expect(
+      await within(dialog).findByText('Diese Sendung steht nicht mehr in den Programmdaten.'),
+    ).toBeVisible();
+    expect(within(dialog).queryByRole('radiogroup', { name: 'Dauer' })).toBeNull();
     expect(posts(calls)).toEqual([PLANNED, NOW]);
+  });
+
+  it('begun by the clock, but not by the server, series: the rule stands', async () => {
+    const { calls } = setup({ 'POST /live/recordings': gone });
+    await order(SERIES, BEGUN);
+    expect(
+      await screen.findByText(`${HALF}Diese Sendung steht nicht mehr in den Programmdaten.`),
+    ).toBeVisible();
+    expect(posts(calls)).toEqual([RULE, PLANNED, NOW]);
   });
 
   it.each([
