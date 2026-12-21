@@ -389,4 +389,22 @@ class LiveTvGuideRecordingsTest {
         assertFalse(guideInsetSides(framed = true).toString().contains("Bottom"))
         assertTrue(guideInsetSides(framed = false).toString().contains("Bottom"))
     }
+
+    /** N-1 of the review of 7b: with a navigation bar of 48 px the guide as the target «Programm» ends right on the bar, no second gap. */
+    @Test @Config(qualifiers = PHONE)
+    fun theGuideAsATargetEndsOnTheBar() {
+        compose.setContent { SlouchcatTheme { LiveTvGuide(ready(0, t("2026-12-11T20:00:00Z")), logo = { null }, events = events, recordings = recordings(), bar = {}) } }
+        compose.runOnUiThread {
+            val window = compose.activity.window
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+            val insets = androidx.core.view.WindowInsetsCompat.Builder()
+                .setInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars(), androidx.core.graphics.Insets.of(0, 0, 0, 48))
+                .build()
+            androidx.core.view.ViewCompat.dispatchApplyWindowInsets(window.decorView, insets)
+        }
+        compose.waitForIdle()
+        val guide = bounds(LiveTvGuideKeys.GUIDE)
+        val bar = bounds(LiveTvKeys.BAR)
+        assertEquals("guide $guide, bar $bar", bar.top, guide.bottom, 0.5f)
+    }
 }

@@ -119,6 +119,12 @@ internal fun RecordButton(channel: LiveChannel, canOpen: Boolean, onRecord: (Liv
     )
 }
 
+/**
+ * The words kept for the next «Stopped» after [message]: only that message uses them up; another
+ * message in between (a recording ordered meanwhile) leaves them (N-6 of the review of 7b).
+ */
+internal fun stopWordsAfter(message: RecordingActionMessage, words: Int?): Int? = if (message == RecordingActionMessage.Stopped) null else words
+
 /** The sign of the button of a line: ✕ where it ends or calls off the recording, like the guide and the details (H2 of the design review of 7b); else the record sign. */
 internal fun rowButtonIcon(mark: LiveRecordingMark?): SlouchcatIcon = if (mark?.canEdit == true) SlouchcatIcon.Close else SlouchcatIcon.Record
 
@@ -211,7 +217,7 @@ internal fun liveTvRecordings(
                 is RecordingActionMessage.Failed -> notices.show(recordingErrorRes(message.code))
             }
             target = null
-            stopWords = null
+            stopWords = stopWordsAfter(message, stopWords)
             area.onResume()
             onChanged()
         }

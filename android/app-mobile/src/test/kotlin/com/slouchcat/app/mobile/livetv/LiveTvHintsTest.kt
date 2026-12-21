@@ -20,4 +20,13 @@ class LiveTvHintsTest {
         assertEquals(SlouchcatIcon.Close, rowButtonIcon(mark(LiveRecordingMark.State.LiveRecordingMarkStateWaiting, true)))
         assertEquals(SlouchcatIcon.Record, rowButtonIcon(mark(LiveRecordingMark.State.LiveRecordingMarkStateRecording, false)))
     }
+
+    /** N-6 of the review of 7b: only «Stopped» uses up the words kept for it. */
+    @Test
+    fun onlyStoppedUsesUpItsWords() {
+        val words = com.slouchcat.core.strings.R.string.liveTv_recordings_done_cancelled
+        assertEquals(words, stopWordsAfter(com.slouchcat.core.browse.recordings.RecordingActionMessage.Deleted, words))
+        assertEquals(words, stopWordsAfter(com.slouchcat.core.browse.recordings.RecordingActionMessage.Failed(null), words))
+        assertEquals(null, stopWordsAfter(com.slouchcat.core.browse.recordings.RecordingActionMessage.Stopped, words))
+    }
 }
