@@ -801,6 +801,8 @@
 /* The groups and the days are one block with one line under it. */
 .guideMain > [data-roving],
 .guideLayerFrame > [data-roving] {
+  /* A row that scrolls would shrink where the layer is higher than the screen. */
+  flex: none;
   margin-block-end: calc(var(--sc-space-1) - var(--sc-space-4));
 }
 
@@ -847,19 +849,31 @@
   }
 
   .guideDays {
-    scroll-margin-block-start: var(--guide-top);
+    scroll-margin-block-start: calc(var(--guide-top) + var(--guide-groups, 0rem));
   }
 
   .guide .guideScroller {
     flex: none;
 
     /* Less the days, the gap under them and a little room. */
-    block-size: calc(100dvh - var(--guide-top) - 5.5rem);
+    block-size: calc(100dvh - var(--guide-top) - var(--guide-groups, 0rem) - 5.5rem);
     min-block-size: 12rem;
   }
 
   .guideAbout {
     order: 1;
+  }
+}
+
+/* A small phone upright has the room for the groups above the days as well (N-2): a row of chips
+   with the room of their ring, and the gap to the days. */
+@media (width < 768px) and (height >= 32rem) and (height < 48rem) {
+  .guideMain,
+  .guideLayerFrame {
+    --guide-groups: calc(
+      var(--sc-control-height) + 2 * var(--sc-focus-ring-width) + 2 * var(--sc-focus-ring-offset) +
+        var(--sc-space-1)
+    );
   }
 }
 

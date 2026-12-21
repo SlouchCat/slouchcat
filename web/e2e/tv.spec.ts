@@ -591,10 +591,16 @@ test('the guide on a small screen: rows that overflow, days at the top, grid in 
     const allChip = page
       .getByRole('group', { name: 'Gruppen' })
       .getByRole('button', { name: 'Alle' });
-    const belowHeader = async (locator: Locator) => {
-      const header = (await page.getByRole('banner').boundingBox())!;
+    const below = async (head: Locator, locator: Locator) => {
+      const box = (await head.boundingBox())!;
       // 5 px: the focus ring and its offset.
-      expect((await locator.boundingBox())!.y - 5).toBeGreaterThanOrEqual(header.y + header.height);
+      expect((await locator.boundingBox())!.y - 5).toBeGreaterThanOrEqual(box.y + box.height);
+    };
+    const belowHeader = (locator: Locator) => below(page.getByRole('banner'), locator);
+    // Upright there is room for the groups above the days as well (N-2).
+    const groupsStay = async (head: Locator) => {
+      await expect(allChip).toBeInViewport({ ratio: 1 });
+      await below(head, allChip);
     };
     for (const [width, height] of [
       [390, 664],
@@ -604,6 +610,7 @@ test('the guide on a small screen: rows that overflow, days at the top, grid in 
       await page.goto('/tv?view=guide');
       await expectFocusOn(page, cell(0));
       await fits(height);
+      if (height > 600) await groupsStay(page.getByRole('banner'));
 
       // The days overflow at 390 px: still one stop of Tab for each row, also in Firefox (M-1).
       await page.keyboard.press('Shift+Tab');
@@ -634,6 +641,7 @@ test('the guide on a small screen: rows that overflow, days at the top, grid in 
       await expectFocusOn(page, days.nth(2));
       await expect(cell(24)).toBeInViewport();
       await fits(height);
+      if (height > 600) await groupsStay(page.getByRole('banner'));
       await page.keyboard.press('g');
       await expect(page).toHaveURL(/\/tv$/);
     }
@@ -643,20 +651,39 @@ test('the guide on a small screen: rows that overflow, days at the top, grid in 
     await mockPlaylist(page, () => ({ status: 409, body: { code: 'live_conversions_busy' } }));
     await page.getByRole('link', { name: /E2E Eins/ }).press('Enter');
     await expectFocusOn(page, page.getByRole('button', { name: 'Senderliste' }));
+    // The message of the player goes under the guide and comes back with the picture.
+    const again = page.getByRole('button', { name: 'Nochmals' });
+    await expect(again).toBeVisible();
     await page.keyboard.press('g');
     await expectFocusOn(page, cell(0));
+    await expect(again).toBeHidden();
     await fits(390);
     const close = page.getByRole('button', { name: 'Programmführer schliessen' });
     await expect(close).toBeInViewport({ ratio: 0.9 });
     await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Shift+Tab');
     await expectFocusOn(page, allChip);
-    const head = (await close.boundingBox())!;
-    expect((await allChip.boundingBox())!.y - 5).toBeGreaterThanOrEqual(head.y + head.height);
+    await below(close, allChip);
     await page.keyboard.press('Shift+Tab');
     await expectFocusOn(page, close);
     await page.keyboard.press('Shift+Tab');
     await expect(page.getByRole('region', { name: 'Programmführer' })).not.toBeFocused();
+    await close.press('Enter');
+    await expect(again).toBeVisible();
+
+    // The same upright: groups, days and grid on opening and after a jump (N-2).
+    await page.setViewportSize({ width: 390, height: 664 });
+    await page.getByRole('button', { name: 'Senderliste' }).focus();
+    await page.keyboard.press('g');
+    await expectFocusOn(page, cell(0));
+    await fits(664);
+    await groupsStay(close);
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('m');
+    await page.keyboard.press('Enter');
+    await expect(cell(24)).toBeInViewport();
+    await fits(664);
+    await groupsStay(close);
   } finally {
     await removeSources(owner);
   }
