@@ -3094,6 +3094,40 @@ unveränderten Dateien); `task web:check:fast` Ausgang 0 («i18n: 22 language fi
 Vorschlag für Masse statt Vielfacher vorhandener Tokens: Gruppe `tv.size.recordings` (Logo der Kachel, Breite
 des Bereichs, Schlüsselbreite der Fakten, Grösse der Kennzeichen); ohne Ja keine Tokens gebaut.
 
+#### Zweiter Lauf (21. Dezember 2026): Korrekturen nach der Prüfung von 7c
+
+Zwei lokale Commits auf `claude/aufnahmen`, nichts gepusht:
+
+- `9dbd6c6d7` (H-11): Die reinen Regeln beider Apps liegen in `core:browse`
+  (`recordings/RecordingRules.kt`: `recordingTitle`, `rowMark`, `stopOutcome`, `stopWordsAfter`, `stoppedText`,
+  `ruleState`, `recordingNoteRes`, `GuideMark`, `marksOf`), Test `RecordingRulesTest`. Die Handy-App ruft sie
+  von dort auf, ihre Tests sind ohne geänderte Erwartung grün (nur Importe verschoben). Damit faltet auch der
+  Programmführer des Fernsehers «wartet» in «geplant» wie Web und Handy (H-5). Die neuen Namen der TV-App sind
+  `internal`.
+- `6f6b7be3b`: W-1 bis W-4, H-1 bis H-4, H-6 bis H-10, H-12, H-14. Zurück auf «Fernsehen» liest der Bereich
+  und die Kennzeichen neu; OK gehalten auf einer Zeile öffnet das Menü, ohne dass das Loslassen «Schauen»
+  wählt (das tat es vorher: der neue Test zeigte, dass das Menü sofort schaute); Info öffnet den
+  Programmführer; eine Wahl bei offenem Bild zählt nicht; der Platz für die Wörter der Kennzeichen zählt Rand
+  und alle Abstände (`guideMarkWordsFit`); die Taste Aufnehmen nennt zuerst das Kennzeichen; das Neuladen des
+  Programmführers ersetzt das Fenster ganz und lädt das Stück voraus danach; «Aufnahmen» aus dem
+  Programmführer über der Seite schliesst ihn; «Erneut versuchen» einer Reihe liest nur diese Liste
+  (`RecordingsViewModel.retry(tab)`); ein Speicherstand ohne Antwort zeigt den Bereich mit Hinweis
+  (`tv.liveTv.recordingsFailed`, in de-DE mit ß) und «Erneut versuchen»; Ansagen im Listenformat der Sprache
+  (`format_listSeparator`); der Zustand der Ersatzkarte als Badge mit Ton und Zeichen.
+- Neue Tests: `LiveTvPageRoundTest` (8, darunter die zweite Breite), `LiveTvGuideRulesTest` (2),
+  `LiveTvTextsTest` (2), `RecordingsRowRetryTest` (core), je ein neuer Test in `LiveTvViewModelTest`,
+  `LiveTvGuideViewModelTest`, `LiveTvGuideRecordingsTest` (zweite Breite), vier in `RecordingsPageTest`
+  (Reihe neu laden, Nachladen am Reihenende, zweite Breite, Japanisch). Ergänzt: `LiveTvScreenTest`
+  (begrenzte Schleife, Eintrag «Aufnahmen» in `theRailGivesAPlaceOfALibraryToTheEntry`).
+
+**Belege (Stufe 1):** `task android:check:fast BASE=5eba08b02` Ausgang 0; `:app-tv:testDebugUnitTest
+:core:browse:testDebugUnitTest` (app-tv 343, core:browse 175 Tests, 0 Fehler, 0 übersprungen);
+`:app-mobile:testPlayDebugUnitTest` 881 Tests, 0 Fehler; `:app-tv:lintDebug` «0 errors, 7 warnings» (alle in
+unveränderten Dateien); `task web:check:fast` «i18n: 22 language files, no errors». Gegenprobe mit dem alten
+Stand der Hauptdateien: 9 der 13 neuen Verhaltenstests rot.
+
+**Offen:** C4, Rest von C5, C6, C7, Meldungen und App-Version: in diesem Lauf nicht begonnen.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
