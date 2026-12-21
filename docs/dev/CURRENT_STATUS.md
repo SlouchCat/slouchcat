@@ -2791,9 +2791,28 @@ Texte der Aufnahmen; `de`, `de-DE` und `en` ohne Fehler.
   Beleg: `./gradlew :core:design:testDebugUnitTest --tests '*ComponentsTest' :app-mobile:testPlayDebugUnitTest
   --tests '*item*' --tests '*ItemScreen*' --tests '*Detail*' --tests '*person*' --tests '*audio*'` Ausgang 0
   (design 13, app-mobile 81 Tests, 0 Fehler).
+- `25cecfdc2` `Navigator.swap` (Hinweis aus der Prüfung des zweiten Teils): Ein Ziel der Leiste ersetzt nur die
+  Seiten oben auf dem Stapel, also die Detailseiten (`pages`) und die Seite des Fernsehens darunter; liegt dort
+  schon die Seite des Ziels (Aufnahmen unter den Details), zeigt sie sich wieder. Eine fremde Seite dazwischen
+  (Eingang) bleibt. Test `shell/SwapTest` (4 Fälle).
+- `8ad436df0`, `e2fab0d38` B4: `RecordingRoute(id)` (`recordings/RecordingDetail.kt`, `RecordingScreen`) und
+  `RecordingSeriesRoute(key)` (`recordings/RecordingSeriesScreen.kt`) stehen im Rahmen des Fernsehens mit
+  «Aufnahmen» gewählt (`LiveTvFeature.PAGES`, ganzer Bildschirm, nicht in `AREA`); Zurück über dem Bild. Details:
+  Bild des Treffers, sonst die Ersatzkarte (E-M8), Art und Zustand, Titel, Folge, «Jahr · Sender · Dauer · Grösse ·
+  Originalqualität» (keine Altersfreigabe, E-M10), Herkunft der Angaben, Hinweise, Knöpfe nach `canEdit` und Zustand
+  (Löschen und Beenden nach der Frage, Planung entfernen ohne), Beschreibung, «Aufnahmeinformationen». Serie: Kopf
+  ohne Löschen (E-M6), «Abspielen: E03», Regel, Staffeln mit `EpisodeLine`, «…» je Folge mit Abspielen, Zuordnung
+  korrigieren und Löschen nur für diese Folge. «Metadaten korrigieren» (`recordings/MatchSheet.kt`) als Blatt in
+  voller Höhe; erste Suche mit dem Titel, der jetzige Treffer oder «Programmdaten behalten» vorgewählt (wie das
+  Web). Geöffnet werden die Seiten von den Karten in «Aufnahmen» und im Bereich des Fernsehens (eine Gruppe einer
+  Serie öffnet die Serie, `recordingRoute`), von Regeln mit `seriesKey` und von «Aufnahme öffnen» in Liste und
+  Programmführer (über die Kennung der Markierung). Neu in core: `recordingPlayTarget`,
+  `RecordingActionsViewModel.onDelete`. Abspielen kommt mit B5 (`play = null`). Beleg: `./gradlew
+  :core:browse:testDebugUnitTest --tests '*Recording*' :app-mobile:testPlayDebugUnitTest --tests '*recordings*'
+  --tests '*livetv*' --tests '*RouteAvailability*' --tests '*shell*'` (browse 22, app-mobile 219 Tests; zwei
+  Fehler in neuen Tests behoben, danach `*RecordingScreenTest` 14 und `*SwapTest` 4 Tests, Ausgang 0).
 
-**Noch offen in Paket 7, Schritt B:** B4 (Details und Serie, dann `RecordingEvents.open` und `openRule` setzen),
-B5 (Knopf im Live-Player, Anzeige, Wiedergabe; `RecordingEvents.play`), B6 (`link()` für `tv/recordings` auf
+**Noch offen in Paket 7, Schritt B:** B5 (Knopf im Live-Player, Anzeige, Wiedergabe; `RecordingEvents.play`), B6 (`link()` für `tv/recordings` auf
 `RecordingsRoute`, Mitteilungen), die neue App-Fassung in `app-mobile/version.properties`.
 
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
