@@ -3751,7 +3751,8 @@ diese Uhr vor (oder war die Sendung verschoben), nahm der Server die Sendung dav
   `TestRecordingViewers` die Bestellung der laufenden Sendung mit `programmeStart` (200, dieselbe Aufnahme).
 - **Nach der Prüfung (S-1 bis S-3):** Der Server sucht die laufende Sendung mit genau diesem Beginn, so dass von
   zwei überlappenden die gemeinte aufgenommen wird; `programmeStart` zählt auf die Millisekunde, gleich in welcher
-  Zone. Belege: `TestCreateInstantOfAProgrammeEdges` (dazu die Grenzen «beginnt jetzt» und «endet jetzt») und ein
+  Zone, bei der Einzelaufnahme ebenso (`TestCreateSingle`, `TestRecordingViewers`, vorher rot). Belege:
+  `TestCreateInstantOfAProgrammeEdges` (dazu die Grenzen «beginnt jetzt» und «endet jetzt») und ein
   Fall in `TestRecordingViewers` (Beginn mit `+01:00` und Bruchteil unter einer Millisekunde), vorher rot.
 - **Teil 2, Web** (`web/src/features/livetv/RecordDialog.tsx`, einziger Aufrufer von `instant`): Jede
   Sofortaufnahme einer bekannten Sendung trägt `programmeStart`. Das gilt für «Sendung aufnehmen» aus Liste,

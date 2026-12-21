@@ -82,6 +82,11 @@ func TestCreateSingle(t *testing.T) {
 		if err != nil || rec == nil || !created {
 			t.Fatalf("order: %+v, created %v, %v", rec, created, err)
 		}
+		// The same start in another zone and with a fraction under a millisecond is the same order.
+		if again, created, err := e.single(pSecond, chOne, p.Start.In(time.FixedZone("", 3600)).Add(500*time.Microsecond)); err != nil ||
+			again == nil || created || again.ID != rec.ID {
+			t.Errorf("the same start in another zone, under a millisecond: %+v, created %v, %v", again, created, err)
+		}
 		if len(rec.ID) != 26 || !recstore.ValidKey(rec.ID) || rec.Kind != model.RecordingSingle || rec.State != model.RecordingPlanned ||
 			rec.Reason != "" || rec.ChannelID != chOne || rec.ChannelName != "Eins" || rec.ChannelNumber != 1 || !rec.CanEdit ||
 			rec.NotRunHere || !rec.StartedAt.IsZero() || !rec.EndedAt.IsZero() || rec.SizeBytes != 0 {

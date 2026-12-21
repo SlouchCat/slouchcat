@@ -17787,8 +17787,9 @@ export interface components {
             channelId: number;
             /**
              * Format: date-time
-             * @description The start of a programme of the channel, as the guide shows it. Without `instant` a future
-             *     programme to plan; with `instant` the programme that runs now, recorded only while it runs.
+             * @description The start of a programme of the channel, as the guide shows it, compared to the millisecond
+             *     in any zone. Without `instant` a future programme to plan; with `instant` the programme that
+             *     runs now, recorded only while it runs.
              */
             programmeStart?: string;
             /** @description Record from now. */

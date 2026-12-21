@@ -345,6 +345,10 @@ func TestRecordingViewers(t *testing.T) {
 	if code, again := e.order(e.h, "p18", singleOrder(e.open, e.next)); code != http.StatusOK || again.ID != single.ID {
 		t.Errorf("the same order again: status %d, recording %s; want 200 %s", code, again.ID, single.ID)
 	}
+	nextZoned := e.next.In(time.FixedZone("", 3600)).Add(500 * time.Microsecond).Format(time.RFC3339Nano)
+	if code, again := e.order(e.h, "p18", `{"channelId":`+jsonID(e.open)+`,"programmeStart":"`+nextZoned+`"}`); code != http.StatusOK || again.ID != single.ID {
+		t.Errorf("the same order at %s: status %d, recording %s; want 200 %s", nextZoned, code, again.ID, single.ID)
+	}
 
 	// What an order is refused for.
 	open := jsonID(e.open)

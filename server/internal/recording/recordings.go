@@ -234,7 +234,7 @@ func (s *Service) Create(ctx context.Context, r *http.Request, session model.Ses
 	// (K32-T-29). They run in the transaction of the order.
 	var limits func(q *recordingq.Queries) error
 	if !in.Instant {
-		start := in.ProgrammeStart.UTC()
+		start := in.ProgrammeStart.UTC().Truncate(time.Millisecond)
 		p, found, err := s.programmeAt(ctx, in.ChannelID, start, true)
 		if err != nil {
 			return nil, false, err
