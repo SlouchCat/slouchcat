@@ -2799,6 +2799,24 @@ Belege: C-1 vorher rot (`POST /live/recordings` mit `instant: true`), N-1, N-2 u
 Danach `src/features/livetv` 394 von 394, `vitest related` 1816 von 1816 (123 Dateien), ESLint, stylelint, Prettier,
 `tsc` und i18n ohne Fehler, die fünf Fernseh-Specs 47 grün (Chromium und Firefox).
 
+**Teil B, letzte Runde** (N-3 der Gestaltungsprüfung, R-1 bis R-3 der Code-Prüfung):
+
+- **N-3 mit R-3** (`d9a8d8f91`): Eine Meldung nach «Aufnehmen» oder `r` steht jetzt auch bei offenem Führer über dem
+  Live-Bild, mittig unter seinem Kopf und samt dem Weg «Aufnahmen»; der Fokus bleibt auf der Zelle. Es ist dieselbe
+  Meldung wie im Player, sie wird einmal angesagt. Die Meldung des Players hinter dem Führer («Nochmals») bleibt
+  unsichtbar, aber für Vorleser ansagbar; nur ihre Knöpfe sind ausgeblendet.
+- **R-1** (`c45f93cef`): Auswahl und Dialog ohne Programmdaten sagen jetzt, dass die Aufnahme sofort beginnt (`de` und
+  `en`, gilt auch für Handy und Fernseher).
+- **R-2** (`0e18d3ad3`): Endet die Sendung, während der Dialog offen steht, wird nichts bestellt, auch keine Regel. Der
+  Dialog schliesst mit «Diese Sendung ist vorbei.».
+- **Offen:** Die Meldung zum Kontingent bleibt wie bisher stehen, bis eine andere sie ersetzt oder der Sender wechselt.
+  Über dem Führer verdeckt sie bei 390×664 so lange die Tage, bei 844×390 einen Teil davon und den oberen Rand der
+  ersten Zeile. Ob sie dort nach einer Zeit gehen oder sich schliessen lassen soll, ist ein Gestaltungsentscheid.
+
+Belege: alle drei Punkte vorher rot. Danach `vitest related` 3198 von 3198 (279 Dateien, darin ganz
+`src/features/livetv`), ESLint, stylelint, Prettier, `tsc` und i18n ohne Fehler, die fünf Fernseh-Specs 47 grün
+(Chromium und Firefox), Android gezielt 62 von 62 (Handy 39, Fernseher 23).
+
 **Teil C: Android, gemeinsamer Kern und Handy** (21. Dezember 2026; Commits `e50e87262` leere Zelle und beendete
 Sendung, `3d603fe9f` Kern, `3ad93440f` Führer der Handy-App, `2d0bb4f43` Meldung über der Systemleiste, `264f2135c` Lint). Der Führer der
 TV-App folgt auf demselben Kern.
