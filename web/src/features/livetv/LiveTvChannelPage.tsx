@@ -76,6 +76,8 @@ const route = getRouteApi('/_authed/_active/tv/$channelId');
 interface RecordTarget {
   channel: LiveChannel;
   programme?: LiveProgramme | null;
+  /** When it was asked for: the page's clock may lag behind a change of programme (H-1). */
+  at: number;
 }
 
 /**
@@ -482,7 +484,7 @@ export function LiveTvChannelPage() {
     const at = Date.now();
     const notice = recordKeyNotice(t, { programme: nowNextAt(current, at).now }, at);
     setOutcome(notice);
-    if (!notice) setRecordFor({ channel: current });
+    if (!notice) setRecordFor({ channel: current, at });
   }, [t]);
 
   // After the choice or a dialog of the guide closed, the focus is on the cell again (react-aria
@@ -506,10 +508,11 @@ export function LiveTvChannelPage() {
         },
         opened: choice,
         onRecordKey: (chosen) => {
-          const notice = cellKeyNotice(t, chosen, Date.now());
+          const at = Date.now();
+          const notice = cellKeyNotice(t, chosen, at);
           setOutcome(notice);
           if (!notice)
-            setRecordFor({ channel: chosen.channel, programme: chosen.programme ?? null });
+            setRecordFor({ channel: chosen.channel, programme: chosen.programme ?? null, at });
         },
         onMove: dropWay,
       }
@@ -674,7 +677,7 @@ export function LiveTvChannelPage() {
         closeGuide();
         break;
       case 'record':
-        setRecordFor({ channel: chosen.channel, programme: pick.programme });
+        setRecordFor({ channel: chosen.channel, programme: pick.programme, at: Date.now() });
         break;
       case 'go':
         void navigate({ href: pick.href });
@@ -779,7 +782,7 @@ export function LiveTvChannelPage() {
           <RecordDialog
             channel={recordFor.channel}
             {...(recordFor.programme === undefined ? {} : { programme: recordFor.programme })}
-            now={clock}
+            now={Math.max(clock, recordFor.at)}
             onClose={() => {
               setRecordFor(null);
               settleGuideFocus();

@@ -85,6 +85,8 @@ const GUIDE_KEY = `${LIST_KEY}-guide`;
 interface RecordTarget {
   channel: LiveChannel;
   programme?: LiveProgramme | null;
+  /** When it was asked for: the page's clock may lag behind a change of programme (H-1). */
+  at: number;
 }
 
 /** What a stop or a cancellation acts on, and where it came from. */
@@ -262,10 +264,11 @@ export function LiveTvPage() {
         // `r`: «Aufnahme programmieren» at once; a programme that records, is planned or has ended
         // says so.
         onRecordKey: (chosen) => {
-          const notice = cellKeyNotice(t, chosen, Date.now());
+          const at = Date.now();
+          const notice = cellKeyNotice(t, chosen, at);
           setOutcome(notice);
           if (!notice)
-            setRecordFor({ channel: chosen.channel, programme: chosen.programme ?? null });
+            setRecordFor({ channel: chosen.channel, programme: chosen.programme ?? null, at });
         },
       }
     : undefined;
@@ -277,7 +280,7 @@ export function LiveTvPage() {
         void navigate({ href: paths.tvChannel(chosen.channel.id, shownGroup) });
         break;
       case 'record':
-        setRecordFor({ channel: chosen.channel, programme: pick.programme });
+        setRecordFor({ channel: chosen.channel, programme: pick.programme, at: Date.now() });
         break;
       case 'go':
         void navigate({ href: pick.href });
@@ -343,7 +346,7 @@ export function LiveTvPage() {
           <RecordDialog
             channel={recordFor.channel}
             {...(recordFor.programme === undefined ? {} : { programme: recordFor.programme })}
-            now={clock}
+            now={Math.max(clock, recordFor.at)}
             onClose={() => {
               setRecordFor(null);
               settleGuideFocus();
@@ -463,7 +466,7 @@ export function LiveTvPage() {
           stopping={stopping}
           onRecord={(chosen) => {
             setOutcome(null);
-            setRecordFor({ channel: chosen });
+            setRecordFor({ channel: chosen, at: Date.now() });
           }}
           onStop={(target) => {
             setOutcome(null);

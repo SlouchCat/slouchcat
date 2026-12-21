@@ -72,7 +72,7 @@ interface RecordDialogProps {
    * there (the length is asked). Absent: the programme running on the channel now (the list).
    */
   programme?: LiveProgramme | null;
-  /** The page's clock: which programme runs now. */
+  /** The time now, at least that of the press that opened it: which programme runs. */
   now: number;
   onClose: () => void;
   /** Ordered: the dialog closes and the page says what happened. */
