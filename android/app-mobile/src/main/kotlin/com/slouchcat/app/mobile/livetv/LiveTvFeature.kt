@@ -286,20 +286,11 @@ class LiveTvFeature(
         val vm = viewModel(key = "$RECORDINGS_PAGE-$epoch") { RecordingsViewModel(graph.session, repository, recordingsTab(tab)) }
         val state by vm.state.collectAsStateWithLifecycle()
         var sheet by remember { mutableStateOf<RecordingSheet?>(null) }
-        var called by remember { mutableStateOf<LiveRecording?>(null) }
-        var started by remember { mutableStateOf(false) }
-        LifecycleEventEffect(Lifecycle.Event.ON_START) {
-            if (started) vm.onResume()
-            started = true
-        }
-        LaunchedEffect(vm) { vm.messages.collect { message -> showRecordingsMessage(graph.notices, message, called) } }
+        val host = recordingsHost(vm, graph.notices)
         val fromStart: ((LiveRecording) -> Unit)? = player(app)?.let { start -> { recording -> start(recording, true) } }
         val events = remember(vm) {
             object : RecordingEvents {
-                override fun onStop(recording: LiveRecording) {
-                    called = recording
-                    vm.onStop(recording)
-                }
+                override fun onStop(recording: LiveRecording) = host.stop(recording)
 
                 override fun onDeleteRule(rule: LiveRecordingRule) = vm.onDeleteRule(rule)
 

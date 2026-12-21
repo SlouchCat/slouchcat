@@ -214,6 +214,7 @@ fun LiveTvScreen(
         StatePage(ui.list, events)
         return
     }
+    // The one place that hides recordings while the profile has none (L-2, H-h of the review of 7b).
     val shownRecordings = recordings?.takeIf { it.available }
     if (!ui.watching) {
         ListPage(ui, events, clock, logo, shownRecordings)

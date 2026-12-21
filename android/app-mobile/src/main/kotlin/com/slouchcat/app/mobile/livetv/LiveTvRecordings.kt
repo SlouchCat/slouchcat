@@ -75,6 +75,7 @@ class LiveTvRecordings(
     val onStopMark: (LiveRecordingMark, String, Boolean) -> Unit = { _, _, _ -> },
     val onOpenMark: ((String) -> Unit)? = null,
 ) {
+    /** The profile has recordings (L-2); [LiveTvScreen] shows nothing of them otherwise. */
     val available: Boolean get() = state.available
 }
 
@@ -188,19 +189,7 @@ internal fun liveTvRecordings(
     var stopWords by remember { mutableStateOf<Int?>(null) }
     // What the next message names: the title ordered or the kind of what was called off.
     var ordered by remember { mutableStateOf<RecordTarget?>(null) }
-    var called by remember { mutableStateOf<LiveRecording?>(null) }
-    // The view model reads once when it starts; a return to the page reads again (the marks may have changed).
-    var started by remember { mutableStateOf(false) }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) {
-        if (started) area.onResume()
-        started = true
-    }
-    LaunchedEffect(area) {
-        area.messages.collect { message ->
-            showRecordingsMessage(notices, message, called)
-            onChanged()
-        }
-    }
+    val host = recordingsHost(area, notices, onChanged)
     LaunchedEffect(actions) {
         actions.messages.collect { message ->
             val title = ordered?.title ?: ordered?.channelName.orEmpty()
@@ -224,14 +213,10 @@ internal fun liveTvRecordings(
             onChanged()
         }
     }
-    if (!state.available) return null
     val fromStart: ((LiveRecording) -> Unit)? = play?.let { start -> { recording -> start(recording, true) } }
     val events = remember(area) {
         object : RecordingEvents {
-            override fun onStop(recording: LiveRecording) {
-                called = recording
-                area.onStop(recording)
-            }
+            override fun onStop(recording: LiveRecording) = host.stop(recording)
 
             override fun onDeleteRule(rule: LiveRecordingRule) = area.onDeleteRule(rule)
 
@@ -349,3 +334,36 @@ internal fun recordingsTab(key: String?): RecordingsTab = RecordingsTab.entries.
 
 /** The key of [tab] in a [com.slouchcat.app.mobile.browse.RecordingsRoute]. */
 internal fun recordingsTabKey(tab: RecordingsTab): String = tab.name.lowercase()
+
+/** What [recordingsHost] keeps for a [RecordingsViewModel]: [stop] remembers what was called off, so the message can name it. */
+@Stable
+internal class RecordingsHost(private val vm: RecordingsViewModel) {
+    internal var called by mutableStateOf<LiveRecording?>(null)
+
+    fun stop(recording: LiveRecording) {
+        called = recording
+        vm.onStop(recording)
+    }
+}
+
+/**
+ * The part the area under the channels and the page «Aufnahmen» share (H-h of the review of 7b): the
+ * view model reads again when the page comes back (the marks may have changed), and its messages are
+ * shown with the recording called off; [onChanged] after each.
+ */
+@Composable
+internal fun recordingsHost(vm: RecordingsViewModel, notices: ShellNotices, onChanged: () -> Unit = {}): RecordingsHost {
+    val host = remember(vm) { RecordingsHost(vm) }
+    var started by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) {
+        if (started) vm.onResume()
+        started = true
+    }
+    LaunchedEffect(vm) {
+        vm.messages.collect { message ->
+            showRecordingsMessage(notices, message, host.called)
+            onChanged()
+        }
+    }
+    return host
+}
