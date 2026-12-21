@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -37,8 +38,6 @@ import com.slouchcat.core.browse.testing.recordingRule
 import com.slouchcat.core.browse.testing.sessionInfo
 import com.slouchcat.core.player.testing.FakeLiveTvPlayer
 import com.slouchcat.core.strings.R
-import java.util.concurrent.TimeUnit
-import kotlin.coroutines.EmptyCoroutineContext
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -48,6 +47,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * The details of a recording, the page of a series and the menus of cards and episodes on the TV
@@ -376,6 +377,31 @@ class RecordingPagesTest {
         val place = image.getPixel(((TvDimens.Menu.ItemPad + TvDimens.xs).value * scale).toInt(), y)
         val free = image.getPixel((TvDimens.xs.value * scale).toInt(), y)
         assertTrue("the place of the picture ${Integer.toHexString(place)} is the free ground ${Integer.toHexString(free)}", place != free)
+    }
+
+    /**
+     * H-d of the design review of 7c: without a channel logo the box of the rule's line and of the
+     * episode lines shows the app's sign «Fernsehen», not an empty dark box.
+     */
+    @Test
+    fun withoutALogoTheBoxesOfTheSeriesShowTheSignOfTv() {
+        open(FakeRecordings(ruleList = mutableListOf(recordingRule("r1", seriesKey = "s1"))))
+        focusCard("r1")
+        remote.ok()
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_recordings_series_empty))
+        assertTrue(compose.onAllNodes(hasTestTag(com.slouchcat.app.tv.livetv.LiveTvProgrammeKeys.LOGO_SIGN) and hasAnyAncestor(hasTestTag(RecordingSeriesKeys.RULE)), useUnmergedTree = true).fetchSemanticsNodes().size == 1)
+    }
+
+    @Test
+    fun withoutALogoOrPictureTheEpisodeLinesShowTheSignOfTv() {
+        open(library(liveRecording(7, seriesKey = "s1"), liveRecording(8, seriesKey = "s1"), rules = true))
+        focusCard("r1")
+        remote.ok()
+        idle(FRAME)
+        for (id in listOf("rec-7", "rec-8")) {
+            assertTrue(id, compose.onAllNodes(hasTestTag(com.slouchcat.app.tv.livetv.LiveTvProgrammeKeys.LOGO_SIGN) and hasAnyAncestor(hasTestTag(RecordingSeriesKeys.episode(id))), useUnmergedTree = true).fetchSemanticsNodes().size == 1)
+        }
     }
 
     /** N-6 of the code review of 7c: the menu of a finished card offers «Zuordnung korrigieren» as the menu of an episode does, only with `canEdit`. */

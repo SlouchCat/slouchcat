@@ -374,7 +374,7 @@ private fun RuleLine(rule: LiveRecordingRule, images: ServerImages?, onMenu: (he
         chevron = false,
         leading = {
             Box(Modifier.width(TvDimens.Menu.IconBox * 2).aspectRatio(STILL_RATIO).clip(RoundedCornerShape(TvDimens.radiusCard)).background(SlouchcatTheme.colors.s2), contentAlignment = Alignment.Center) {
-                LiveLogo(images?.liveLogo(rule.channelId), TvDimens.Menu.Icon)
+                LiveLogo(images?.liveLogo(rule.channelId), TvDimens.Menu.Icon, sign = SlouchcatIcon.Tv.vector)
             }
         },
         below = { focused -> TvBadge(badge.text, tone = badge.tone, icon = badge.icon, onLight = focused) },
@@ -409,7 +409,7 @@ private fun EpisodeLine(recording: LiveRecording, images: ServerImages?, links: 
         leading = {
             // Without a still the logo stands on the ground of a card, not in an empty field (H-7 of the design review of 7c).
             Box(Modifier.width(TvDimens.Menu.IconBox * 2).aspectRatio(STILL_RATIO).clip(RoundedCornerShape(TvDimens.radiusCard)).background(SlouchcatTheme.colors.s2), contentAlignment = Alignment.Center) {
-                if (still != null) TvImage(still, Modifier.fillMaxSize()) else LiveLogo(images?.liveLogo(recording.channelId), TvDimens.Menu.Icon)
+                if (still != null) TvImage(still, Modifier.fillMaxSize()) else LiveLogo(images?.liveLogo(recording.channelId), TvDimens.Menu.Icon, sign = SlouchcatIcon.Tv.vector)
             }
         },
         below = { focused ->
