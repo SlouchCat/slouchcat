@@ -212,7 +212,7 @@ fun LiveTvScreen(
     val shownRecordings = recordings?.takeIf { it.available }
     if (!ui.watching) {
         ListPage(ui, events, clock, logo, shownRecordings)
-        if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, guideEvents)
+        if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, guideEvents, shownRecordings)
         return
     }
     var listOpen by rememberSaveable { mutableStateOf(false) }
@@ -247,7 +247,7 @@ fun LiveTvScreen(
         BackHandler(enabled = !(full && listOpen)) { events.onBack() }
         LaunchedEffect(full, listOpen) { events.onListShown(!full || listOpen) }
         // Over everything; its Back leads to where it was opened (the picture or the panel).
-        if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, inGuide)
+        if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, inGuide, shownRecordings)
     }
     if (audioOpen) AudioSheet(ui.audio, events, onClose = { audioOpen = false })
 }

@@ -210,4 +210,18 @@ class LiveTvRecordingsFeatureTest {
         waitFor(hasTestTag(LiveTvGuideKeys.GUIDE))
         assertFalse(exists(com.slouchcat.app.mobile.recordings.RecordingsPageKeys.LIST))
     }
+
+    /** E-M11: «Serie aufnehmen» at a running programme sets the rule and records the running episode. */
+    @Test @Config(qualifiers = PHONE)
+    fun theSeriesOfARunningProgrammeRecordsTheEpisodeToo() {
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        compose.onNodeWithTag(LiveTvListKeys.record(7)).performClick()
+        waitFor(hasTestTag(RecordSheetKeys.SERIES))
+        compose.onNodeWithTag(RecordSheetKeys.SERIES).performClick()
+        compose.onNodeWithTag(RecordSheetKeys.SUBMIT).performClick()
+        compose.waitForIdle()
+        val rule = recordings.calls.indexOf("createRule 7")
+        assertTrue(recordings.calls.toString(), rule >= 0 && recordings.calls.indexOf("create 7 instant=true") > rule)
+    }
 }
