@@ -819,13 +819,13 @@ export function LiveTvChannelPage() {
       <video ref={video} className={styles.video} playsInline aria-hidden="true" tabIndex={-1} />
 
       {state.loading && !state.error && state.running.length === 0 && (
-        <p className={styles.center} role="status">
+        <p className={styles.center} role="status" data-covered={guideOpen || undefined}>
           {t('liveTv.loading')}
         </p>
       )}
 
       {(message || unknown || listFailed) && (
-        <div className={styles.center} role="status">
+        <div className={styles.center} role="status" data-covered={guideOpen || undefined}>
           {/* «Hier nicht abspielbar» is the name of the state (11.5), the sentence says why. */}
           {state.error === 'notPlayable' && !unknown && !listFailed && (
             <p className={styles.messageTitle}>{t('liveTv.notPlayableHere')}</p>

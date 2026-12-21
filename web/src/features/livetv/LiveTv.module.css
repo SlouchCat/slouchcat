@@ -1410,6 +1410,11 @@
   );
 }
 
+/* Under the open guide: neither seen nor reached by Tab, and there again when it closes. */
+.center[data-covered] {
+  visibility: hidden;
+}
+
 /* Under an open list or guide: unseen and not in the way, still in the page for its regions. */
 .playerOutcome[data-covered] {
   opacity: 0;
