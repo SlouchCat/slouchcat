@@ -111,6 +111,28 @@ class LiveTvGuideViewModel(
         state.value = LiveTvGuideUi()
     }
 
+    /**
+     * The marks of the recordings changed (an order, a call-off; concept 32): what is loaded is read
+     * again piece by piece, the cursor stays where it is. Nothing while the guide is not shown.
+     */
+    fun refresh() {
+        if (state.value.state !is GuideState.Ready) return
+        val have = data ?: return
+        loading?.cancel()
+        loading = viewModelScope.launch {
+            var at = have.from
+            while (at < have.until) {
+                val hours = Duration.between(at, have.until).toHours().coerceIn(1, PIECE_HOURS.toLong()).toInt()
+                val until = at.plus(Duration.ofHours(hours.toLong()))
+                val answer = source.load(at, hours) as? ApiResult.Ok ?: break
+                val merged = (data ?: break).plus(answer.value, until)
+                data = merged
+                state.update { it.copy(state = if (merged.empty) GuideState.NoData else GuideState.Ready(merged.rows(channels))) }
+                at = until
+            }
+        }
+    }
+
     /** «Nochmals»: the window again from the start. */
     fun retry() = open(channels, state.value.focusedRow?.channel?.id ?: channels.getOrNull(state.value.row)?.id)
 

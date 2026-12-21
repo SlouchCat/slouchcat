@@ -34,6 +34,9 @@ import com.slouchcat.app.tv.browse.LiveTvPictureRoute
 import com.slouchcat.app.tv.browse.LiveTvRoute
 import com.slouchcat.app.tv.browse.RecordingsRoute
 import com.slouchcat.app.tv.recordings.RecordingsPage
+import com.slouchcat.app.tv.recordings.TvRecordings
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import com.slouchcat.app.tv.recordings.rememberTvRecordings
 import com.slouchcat.core.media.data.available
 import com.slouchcat.app.tv.ui.rememberFocusMemory
@@ -212,7 +215,17 @@ class LiveTvFeature(
             val server = graph.session.server
             val logo = remember(server) { { channel: LiveChannel -> liveLogoUrl(server, channel) } }
             val focus = rememberFocusMemory()
-            val recordings = rememberTvRecordings(graph, owner, onChanged = vm::refreshMarks, onClosed = focus::restore)
+            var guideTick by remember { mutableIntStateOf(0) }
+            val recordings = rememberTvRecordings(
+                graph,
+                owner,
+                onChanged = {
+                    vm.refreshMarks()
+                    guideVm.refresh()
+                },
+                // A menu over the guide gives the focus back to the grid, else to the page.
+                onClosed = { if (guideVm.ui.value.state != GuideState.Closed) guideTick++ else focus.restore() },
+            )
             FavoriteToasts(graph, vm)
             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.pageShown(true) }
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.pageShown(false) }
@@ -250,13 +263,15 @@ class LiveTvFeature(
             // The guide closed over the page: the focus goes back to the line it was opened from.
             LaunchedEffect(guideOpen) { if (!guideOpen) focus.restore() }
             if (ui.list is ChannelList.Ready && guideOpen) {
+                val watchFromGuide: (Long) -> Unit = { id ->
+                    guideVm.close()
+                    watch(id)
+                }
                 LiveTvGuide(
                     guideUi,
                     logo,
-                    guideEvents(guideVm) { id ->
-                        guideVm.close()
-                        watch(id)
-                    },
+                    guideEvents(guideVm, watchFromGuide),
+                    guideChoices(graph, recordings, clock, logo, navigator.opener(RecordingsRoute), guideTick, { guideTick++ }, watchFromGuide),
                 )
             }
         }
@@ -278,6 +293,16 @@ class LiveTvFeature(
             val server = graph.session.server
             val logo = remember(server) { { channel: LiveChannel -> liveLogoUrl(server, channel) } }
             FavoriteToasts(graph, vm)
+            var guideTick by remember { mutableIntStateOf(0) }
+            val recordings = rememberTvRecordings(
+                graph,
+                owner,
+                onChanged = {
+                    vm.refreshMarks()
+                    guideVm.refresh()
+                },
+                onClosed = { guideTick++ },
+            )
             DisposableEffect(vm) {
                 vm.openPicture()
                 onDispose {
@@ -327,6 +352,10 @@ class LiveTvFeature(
                 logo = logo,
                 guide = guideUi,
                 guideEvents = guideEvents(guideVm) { id ->
+                    guideVm.close()
+                    vm.play(id)
+                },
+                guideRecordings = guideChoices(graph, recordings, clock, logo, navigator.opener(RecordingsRoute), guideTick, { guideTick++ }) { id ->
                     guideVm.close()
                     vm.play(id)
                 },
@@ -382,6 +411,47 @@ class DataStoreLastLiveChannel(context: Context) : LastLiveChannel {
     private companion object {
         val LAST = longPreferencesKey("last_channel")
     }
+}
+
+/**
+ * The recordings of the guide (concept 32, 14.4): `null` without recordings (OK watches, E-M9);
+ * else OK opens the choice of the cell, the key Record «Aufnehmen», «Aufnahmen» on top opens the
+ * page [onAll]. The choice is drawn here; [tick] tells the grid to take the focus back, [bump] after
+ * the choice closed.
+ */
+@Composable
+private fun guideChoices(
+    graph: TvGraph,
+    recordings: TvRecordings,
+    clock: LiveTvClock,
+    logo: (LiveChannel) -> Any?,
+    onAll: (() -> Unit)?,
+    tick: Int,
+    bump: () -> Unit,
+    watch: (Long) -> Unit,
+): GuideRecordings? {
+    var choice by remember { mutableStateOf<GuideChoice?>(null) }
+    if (!recordings.available) return null
+    choice?.let { open ->
+        GuideChoiceMenu(
+            open,
+            recordings,
+            now = clock.now,
+            logo = logo,
+            onWatch = watch,
+            onDismiss = {
+                choice = null
+                bump()
+            },
+            onHandOff = { choice = null },
+        )
+    }
+    return GuideRecordings(
+        onChoice = { row, cell -> choice = GuideChoice(row, cell) },
+        onRecordKey = { row, cell -> guideRecordKey(recordings, row, cell, clock.now, logo, graph.toasts) },
+        onAll = onAll,
+        focusTick = tick,
+    )
 }
 
 /** A star the server did not take: a toast (K31-F-52). */

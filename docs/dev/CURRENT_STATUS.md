@@ -3024,6 +3024,36 @@ Konzept 32, Paket 7, Schritt C: die Aufnahmen in der Android-TV-App (`android/ap
 - Neue Texte in `de` und `en`: `tv.liveTv.recordingsOff`, `tv.liveTv.recordingsFailed`.
 - Neue Tests: `RecordingsPageTest` (11). Kein vorhandener Test geändert.
 
+**C3 Programmführer (14.4, E-M9, E-M19):**
+
+- Mit Aufnahmen öffnet OK auf einer Zelle die Auswahl als Seitenmenü (`LiveTvGuideChoice.kt`): «Schauen» zuerst
+  mit dem Fokus; «Aufnehmen» für eine Sendung ohne Kennzeichen, die nicht vorbei ist (ohne Programmdaten mit
+  Dauer); «Aufnahme beenden» (nach Rückfrage) oder «Aufnahme absagen» (ohne Rückfrage, Meldung «Planung
+  entfernt» bzw. der Text der Serienregel) nur mit `canEdit` und in Gefahrfarbe; «Serienregel öffnen». Nach
+  jedem Menü hat das Raster den Fokus wieder (`GuideRecordings.focusTick`). Die Taste Aufnahme öffnet
+  «Aufnehmen» oder sagt «Diese Sendung ist vorbei.» / «… wird schon aufgenommen.» / «… ist schon geplant.».
+- Knopf «Aufnahmen» oben rechts, erreichbar mit Hoch aus der ersten Zeile, Runter zurück ins Raster; die übrigen
+  Pfeile bleiben auf ihm. Er öffnet die Seite «Aufnahmen».
+- Kennzeichen je Zelle (höchstens zwei): farbiger Rand, Punkt (läuft, gefüllt), Ring (geplant, wartend), Raute
+  (Serie); die Wörter nur, wenn die Zelle für alle Wörter neben etwas Titel Platz hat (gemessen mit
+  `rememberTextMeasurer`), sonst nur Formen und Rand. Die Ansage der Zelle nennt die Wörter immer. Zellen ohne
+  Kennzeichen bekommen keine eigene Ebene. Legende unter dem Raster mit den drei Wörtern und dem Hinweis, als
+  eine Ansage für TalkBack.
+- Nach einer Bestellung oder Absage liest der Programmführer das Geladene neu (`LiveTvGuideViewModel.refresh`),
+  der Cursor bleibt.
+- Ohne Aufnahmeordner oder Recht: der Programmführer wie bisher, OK schaut (`LiveTvGuideScreenTest` unverändert).
+- Neue Tests: `LiveTvGuideRecordingsTest` (6, darunter die 30-Minuten-Folge mit zwei Kennzeichen).
+
+**Belege (Stufe 1):** `task android:check:fast BASE=eb8e28ce4` Ausgang 0 (app-tv 324, app-mobile 860, core:browse
+169 Tests, 0 Fehler, 0 übersprungen); `:app-tv:lintDebug` Ausgang 0 («0 errors, 7 warnings», alle sieben in
+unveränderten Dateien); `task web:check:fast` Ausgang 0 («i18n: 22 language files, no errors»).
+
+**Offen für den nächsten Lauf:** C4 (Einzelheiten: «Aufnahme öffnen» wird bis dahin nicht angeboten), C6
+(Wiedergabe: fertige Karten öffnen bis dahin nur ihr Menü), C7, der Rest von C5, die Meldungen
+(`NotificationTarget.Recording` führt noch zu `LiveTvRoute`, die Seite «Fernsehen») und die App-Version.
+Vorschlag für Masse statt Vielfacher vorhandener Tokens: Gruppe `tv.size.recordings` (Logo der Kachel, Breite
+des Bereichs, Schlüsselbreite der Fakten, Grösse der Kennzeichen); ohne Ja keine Tokens gebaut.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server

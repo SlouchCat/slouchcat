@@ -1,0 +1,267 @@
+package com.slouchcat.app.tv.livetv
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import com.slouchcat.app.tv.audio.AudioFeature
+import com.slouchcat.app.tv.player.PlayerFeature
+import com.slouchcat.app.tv.recordings.RecordingMenuKeys
+import com.slouchcat.app.tv.recordings.RecordingsPageKeys
+import com.slouchcat.app.tv.testing.FakeAuth
+import com.slouchcat.app.tv.testing.Pages
+import com.slouchcat.app.tv.testing.TV
+import com.slouchcat.app.tv.testing.TestAudio
+import com.slouchcat.core.api.ApiResult
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveChannelList
+import com.slouchcat.core.api.generated.models.LiveGuide
+import com.slouchcat.core.api.generated.models.LiveGuideChannel
+import com.slouchcat.core.api.generated.models.LiveProgramme
+import com.slouchcat.core.api.generated.models.LiveRecordingMark
+import com.slouchcat.core.api.generated.models.LiveRecordingRuleMark
+import com.slouchcat.core.browse.testing.FakeHome
+import com.slouchcat.core.browse.testing.FakeRadio
+import com.slouchcat.core.browse.testing.FakeRecordings
+import com.slouchcat.core.browse.testing.recordingRule
+import com.slouchcat.core.browse.testing.sessionInfo
+import com.slouchcat.core.player.LiveGuideSource
+import com.slouchcat.core.player.testing.FakeLiveTvPlayer
+import com.slouchcat.core.strings.R
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.EmptyCoroutineContext
+
+/**
+ * The programme guide with recordings (concept 32, package 7 step C3; 14.4, E-M19; rule 8): OK
+ * opens the choice with «Schauen» first, the focus returns to the cell after it; «Aufnahmen» on top
+ * with Up from the first row; the key Record opens «Aufnehmen» or says why not; the marks with edge,
+ * shape and word only where all words fit (a 30-minute episode with two marks shows the shapes, its
+ * announcement the words), the legend says its three words; a planned episode is called off without
+ * a question. The guide without recordings keeps its own test ([LiveTvGuideScreenTest]).
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = TV)
+class LiveTvGuideRecordingsTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+    private val pages = Pages(compose)
+    private val remote = pages.remote
+    private val audio = TestAudio()
+    private val player = FakeLiveTvPlayer()
+    private val now = Instant.parse("2026-12-11T19:47:00Z")
+
+    private fun at(text: String) = Instant.parse(text).atOffset(ZoneOffset.UTC)
+
+    private fun channel(id: Long, name: String, number: Int) =
+        LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false, groupIds = emptyList())
+
+    private val channels = listOf(channel(3, "Das Erste", 1), channel(5, "ZDF", 2))
+
+    private val programmes: Map<Long, List<LiveProgramme>> = mapOf(
+        3L to listOf(
+            LiveProgramme(at("2026-12-11T19:30:00Z"), at("2026-12-11T20:00:00Z"), "Tagesschau"),
+            // 90 minutes with one mark: the word fits.
+            LiveProgramme(at("2026-12-11T20:00:00Z"), at("2026-12-11T21:30:00Z"), "Krimi", recording = LiveRecordingMark("rec-k", LiveRecordingMark.State.LiveRecordingMarkStatePlanned, canEdit = true)),
+        ),
+        5L to listOf(
+            LiveProgramme(at("2026-12-11T19:30:00Z"), at("2026-12-11T20:00:00Z"), "heute"),
+            // 30 minutes with two marks: only the shapes, the words in the announcement.
+            LiveProgramme(
+                at("2026-12-11T20:00:00Z"),
+                at("2026-12-11T20:30:00Z"),
+                "Serie",
+                recording = LiveRecordingMark("rec-s", LiveRecordingMark.State.LiveRecordingMarkStatePlanned, canEdit = true),
+                seriesRule = LiveRecordingRuleMark("r1", canEdit = true),
+            ),
+        ),
+    )
+
+    private val live = LiveTvFeature(
+        player = { _, _ -> player },
+        channels = { LiveChannels { ApiResult.Ok(LiveChannelList(channels, emptyList())) } },
+        codecs = { _, _ -> null },
+        last = { LastLiveChannel.None },
+        background = EmptyCoroutineContext,
+        guide = { LiveGuideSource { _, _ -> ApiResult.Ok(LiveGuide(channels.map { LiveGuideChannel(it.id, programmes[it.id].orEmpty()) })) } },
+        wallClock = { now },
+        zone = { ZoneId.of("Europe/Zurich") },
+    )
+
+    private val recordings = FakeRecordings(ruleList = mutableListOf(recordingRule("r1", seriesKey = "s1")))
+
+    private fun s(id: Int, vararg args: Any) = pages.s(id, *args)
+
+    private fun idle(ms: Long) {
+        compose.mainClock.advanceTimeBy(ms)
+        ShadowLooper.idleMainLooper(ms, TimeUnit.MILLISECONDS)
+        remote.settle()
+    }
+
+    private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    private fun gridFocused() = compose.onNode(hasTestTag(LiveTvGuideKeys.GRID)).fetchSemanticsNode().config.contains(SemanticsProperties.Focused)
+
+    /** The page «Fernsehen», then the picture (OK on the first line), then the guide over it. */
+    private fun openGuide() {
+        val auth = FakeAuth().apply { info = ApiResult.Ok(sessionInfo().copy(liveTv = true)) }
+        val features = com.slouchcat.app.tv.shell.features.filterNot { it is AudioFeature || it is LiveTvFeature || it is PlayerFeature } + audio.feature + live
+        pages.show({ it.copy(home = FakeHome(), radio = FakeRadio(), recordings = recordings) }, features = features, auth = auth)
+        pages.waitFor(s(R.string.nav_liveTv))
+        pages.openRail(s(R.string.nav_liveTv))
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        player.picture()
+        idle(FRAME)
+        remote.press(Key.Guide)
+        idle(FRAME)
+        compose.waitUntil(5_000) {
+            ShadowLooper.idleMainLooper()
+            compose.onAllNodes(hasTestTag(LiveTvGuideKeys.GRID)).fetchSemanticsNodes().isNotEmpty()
+        }
+        idle(FRAME)
+        assertTrue(gridFocused())
+    }
+
+    @Test
+    fun okOpensTheChoiceWithWatchFirstAndTheFocusReturnsToTheCell() {
+        openGuide()
+        remote.right()
+        remote.assertFocused("Krimi")
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(GuideChoiceKeys.MENU))
+        remote.assertFocused(s(R.string.liveTv_recordings_choice_watch))
+        // A planned recording the profile may change: «Aufnahme absagen», no «Aufnehmen».
+        assertTrue(exists(GuideChoiceKeys.CANCEL))
+        assertTrue(!exists(GuideChoiceKeys.RECORD))
+        remote.assertEveryControlReachable(hasAnyAncestor(hasTestTag(GuideChoiceKeys.MENU)))
+        remote.back()
+        idle(FRAME)
+        assertTrue(!exists(GuideChoiceKeys.MENU))
+        assertTrue(gridFocused())
+        remote.assertFocused("Krimi")
+        // «Schauen» watches the channel of the cell.
+        remote.down()
+        remote.ok()
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        assertTrue(!exists(LiveTvGuideKeys.GUIDE))
+        assertTrue(player.opens.last().contains("/live/channels/5/"))
+    }
+
+    @Test
+    fun aRunningProgrammeWithoutMarkOffersRecordAndTheRecordMenuReturnsToTheGrid() {
+        openGuide()
+        remote.assertFocused("Tagesschau")
+        remote.ok()
+        idle(FRAME)
+        compose.onNode(hasTestTag(GuideChoiceKeys.RECORD)).assertExistsAndFocus()
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(RecordingMenuKeys.RECORD))
+        assertTrue(!exists(GuideChoiceKeys.MENU))
+        remote.back()
+        idle(FRAME)
+        assertTrue(!exists(RecordingMenuKeys.RECORD))
+        assertTrue(gridFocused())
+    }
+
+    @Test
+    fun theRecordKeyOpensRecordOrSaysWhyNot() {
+        openGuide()
+        remote.press(Key.MediaRecord)
+        idle(FRAME)
+        assertTrue(exists(RecordingMenuKeys.RECORD))
+        remote.assertFocused(s(R.string.liveTv_recordings_dialog_submit))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(recordings.calls.toString(), recordings.calls.any { it == "create 3 instant=true" })
+        assertTrue(gridFocused())
+        // A planned programme: a toast, no menu.
+        remote.right()
+        remote.press(Key.MediaRecord)
+        idle(FRAME)
+        assertTrue(!exists(RecordingMenuKeys.RECORD))
+        pages.waitFor(s(R.string.liveTv_recordings_choice_alreadyPlanned))
+    }
+
+    @Test
+    fun upFromTheFirstRowReachesAufnahmenAndDownReturns() {
+        openGuide()
+        remote.up()
+        remote.assertFocused(s(R.string.nav_liveTvRecordings))
+        // The arrows stay on the button; Down goes back into the grid.
+        remote.left()
+        remote.up()
+        remote.assertFocused(s(R.string.nav_liveTvRecordings))
+        remote.down()
+        assertTrue(gridFocused())
+        remote.up()
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(RecordingsPageKeys.PAGE))
+    }
+
+    @Test
+    fun marksShowTheirWordsOnlyWhereAllFitAndAreAlwaysAnnounced() {
+        openGuide()
+        val krimi = at("2026-12-11T20:00:00Z").toInstant()
+        assertTrue(exists(LiveTvGuideKeys.marks(3, krimi)))
+        assertTrue(exists(LiveTvGuideKeys.markWord(3, krimi)))
+        // The 30-minute episode with two marks: edge and shapes, no word.
+        assertTrue(exists(LiveTvGuideKeys.marks(5, krimi)))
+        assertTrue(!exists(LiveTvGuideKeys.markWord(5, krimi)))
+        // A cell without marks has no marks row.
+        assertTrue(!exists(LiveTvGuideKeys.marks(3, at("2026-12-11T19:30:00Z").toInstant())))
+        remote.down()
+        remote.right()
+        remote.assertFocused("Serie")
+        remote.assertFocused(s(R.string.liveTv_recordings_mark_planned))
+        remote.assertFocused(s(R.string.liveTv_recordings_mark_series))
+        val legend = compose.onNode(hasTestTag(LiveTvGuideKeys.LEGEND)).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].joinToString()
+        listOf(R.string.liveTv_recordings_mark_running, R.string.liveTv_recordings_mark_planned, R.string.liveTv_recordings_mark_series).forEach { assertTrue(legend, s(it) in legend) }
+    }
+
+    @Test
+    fun aPlannedEpisodeIsCalledOffWithoutAQuestion() {
+        openGuide()
+        remote.down()
+        remote.right()
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(GuideChoiceKeys.RULE))
+        compose.onNode(hasTestTag(GuideChoiceKeys.CANCEL)).assertExistsAndFocus()
+        remote.ok()
+        idle(FRAME)
+        assertTrue(recordings.calls.toString(), recordings.calls.contains("stop rec-s"))
+        pages.waitFor(s(R.string.liveTv_recordings_done_cancelledRule))
+        assertTrue(gridFocused())
+    }
+
+    private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertExistsAndFocus() {
+        assertExists()
+        requestFocus()
+        remote.settle()
+    }
+
+    private companion object {
+        const val FRAME = 100L
+    }
+}

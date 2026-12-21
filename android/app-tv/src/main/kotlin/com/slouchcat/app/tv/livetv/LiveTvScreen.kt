@@ -171,6 +171,7 @@ fun LiveTvScreen(
     logo: (LiveChannel) -> Any?,
     guide: LiveTvGuideUi,
     guideEvents: LiveTvGuideEvents,
+    guideRecordings: GuideRecordings? = null,
 ) {
     val c = SlouchcatTheme.colors
     val ready = ui.list is ChannelList.Ready
@@ -220,7 +221,7 @@ fun LiveTvScreen(
         if (ready && listOpen && !guideOpen && !audioOpen) {
             ChannelListPanel(ui, clock, logo, events, onGuide = events::onGuide, onAudio = { audioOpen = true }, onClose = { listOpen = false })
         }
-        if (guideOpen) LiveTvGuide(guide, logo, inGuide)
+        if (guideOpen) LiveTvGuide(guide, logo, inGuide, guideRecordings)
         // The list stays open under the menu as under the guide: Back in the menu leads to it again.
         if (audioOpen && ready && message == null) AudioMenu(ui.audio, events, onClose = { audioOpen = false })
     }

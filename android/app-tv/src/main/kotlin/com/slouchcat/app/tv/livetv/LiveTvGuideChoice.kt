@@ -1,0 +1,177 @@
+package com.slouchcat.app.tv.livetv
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.tv.material3.Text
+import com.slouchcat.app.tv.recordings.RecordTarget
+import com.slouchcat.app.tv.recordings.TvRecordings
+import com.slouchcat.app.tv.ui.TvDimens
+import com.slouchcat.app.tv.ui.TvMenuItem
+import com.slouchcat.app.tv.ui.TvSideMenu
+import com.slouchcat.app.tv.ui.TvToasts
+import com.slouchcat.app.tv.ui.TvType
+import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveRecordingMark
+import com.slouchcat.core.design.SlouchcatIcon
+import com.slouchcat.core.design.SlouchcatTheme
+import com.slouchcat.core.player.LiveGuideCell
+import com.slouchcat.core.player.LiveGuideRow
+import com.slouchcat.core.media.Loadable
+import com.slouchcat.core.strings.R
+import java.time.Instant
+
+/** Test tags of the choice of a guide cell. */
+object GuideChoiceKeys {
+    const val MENU = "guide-choice"
+    const val WATCH = "guide-choice-watch"
+    const val RECORD = "guide-choice-record"
+    const val STOP = "guide-choice-stop"
+    const val CANCEL = "guide-choice-cancel"
+    const val RULE = "guide-choice-rule"
+}
+
+/** The cell the choice is open for. */
+data class GuideChoice(val row: LiveGuideRow, val cell: LiveGuideCell)
+
+/** What «Aufnehmen» records for a cell: its programme, or from now without programme data (W-C of the review of 7b). */
+fun guideTarget(row: LiveGuideRow, cell: LiveGuideCell, now: Instant, logo: Any?): RecordTarget {
+    val programme = cell.programme
+    return RecordTarget(
+        row.channel.id,
+        row.channel.name,
+        logo,
+        programme?.title,
+        programme?.start,
+        programme?.end,
+        running = programme == null || cell.holds(now),
+    )
+}
+
+/**
+ * The key Record on a guide cell (14.4): a programme that ended or one already marked says so in a
+ * toast; else «Aufnehmen» opens for it.
+ */
+fun guideRecordKey(recordings: TvRecordings, row: LiveGuideRow, cell: LiveGuideCell, now: Instant, logo: (LiveChannel) -> Any?, toasts: TvToasts) {
+    val mark = cell.programme?.recording
+    when {
+        cell.end <= now -> toasts.show(R.string.liveTv_recordings_choice_ended)
+        mark?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording -> toasts.show(R.string.liveTv_recordings_choice_alreadyRecorded)
+        mark != null -> toasts.show(R.string.liveTv_recordings_choice_alreadyPlanned)
+        else -> recordings.record(guideTarget(row, cell, now, logo(row.channel)))
+    }
+}
+
+/**
+ * The choice of a guide cell with recordings (14.4, mockup `cellActions`, E-M9): «Schauen» first
+ * with the focus; for a programme without a mark that has not ended «Aufnehmen» (without programme
+ * data with a length to choose); a running recording «Aufnahme beenden» after the question, a
+ * planned or waiting one «Aufnahme absagen» without one, both only when the profile may change it
+ * and in the colour of danger; «Serienregel öffnen» for an episode of a rule. The details of a
+ * recording («Aufnahme öffnen») come with step C4 and are not offered yet. [onDismiss]: closed,
+ * the grid takes the focus; [onHandOff]: another menu or question follows and gives the focus back
+ * itself.
+ */
+@Composable
+fun GuideChoiceMenu(
+    choice: GuideChoice,
+    recordings: TvRecordings,
+    now: Instant,
+    logo: (LiveChannel) -> Any?,
+    onWatch: (Long) -> Unit,
+    onDismiss: () -> Unit,
+    onHandOff: () -> Unit,
+) {
+    val c = SlouchcatTheme.colors
+    val first = remember { FocusRequester() }
+    val row = choice.row
+    val cell = choice.cell
+    val programme = cell.programme
+    val title = programme?.title ?: stringResource(if (row.noData) R.string.liveTv_noGuide else R.string.liveTv_noInfo)
+    val mark = programme?.recording
+    val past = cell.end <= now
+    val rule = programme?.seriesRule?.let { ruleMark -> (recordings.state.rules as? Loadable.Ready)?.value?.firstOrNull { it.id == ruleMark.id } }
+    TvSideMenu(title, onDismiss = onDismiss, initialFocus = first) {
+        Column(Modifier.testTag(GuideChoiceKeys.MENU), verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
+            Text(row.channel.name, style = TvType.body, color = c.tx2, modifier = Modifier.padding(bottom = TvDimens.m))
+            TvMenuItem(
+                stringResource(R.string.liveTv_recordings_choice_watch),
+                onClick = {
+                    onDismiss()
+                    onWatch(row.channel.id)
+                },
+                icon = SlouchcatIcon.Play.vector,
+                subtitle = stringResource(R.string.liveTv_recordings_choice_watchHelp, row.channel.name),
+                chevron = false,
+                modifier = Modifier.focusRequester(first).testTag(GuideChoiceKeys.WATCH),
+            )
+            when {
+                mark?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording -> if (mark.canEdit == true) {
+                    TvMenuItem(
+                        stringResource(R.string.liveTv_recordings_choice_stop),
+                        onClick = {
+                            onHandOff()
+                            recordings.stopMark(mark, title, ask = true)
+                        },
+                        icon = SlouchcatIcon.Close.vector,
+                        subtitle = stringResource(R.string.liveTv_recordings_choice_stopHelp),
+                        chevron = false,
+                        danger = true,
+                        modifier = Modifier.testTag(GuideChoiceKeys.STOP),
+                    )
+                }
+                mark != null -> if (mark.canEdit == true) {
+                    TvMenuItem(
+                        stringResource(R.string.liveTv_recordings_choice_cancel),
+                        onClick = {
+                            onDismiss()
+                            recordings.stopMark(mark, title, ask = false, rule = programme.seriesRule != null)
+                        },
+                        icon = SlouchcatIcon.Close.vector,
+                        subtitle = stringResource(if (programme.seriesRule != null) R.string.liveTv_recordings_choice_cancelRuleHelp else R.string.liveTv_recordings_choice_cancelHelp),
+                        chevron = false,
+                        danger = true,
+                        modifier = Modifier.testTag(GuideChoiceKeys.CANCEL),
+                    )
+                }
+                !past -> TvMenuItem(
+                    stringResource(R.string.liveTv_recordings_choice_record),
+                    onClick = {
+                        onHandOff()
+                        recordings.record(guideTarget(row, cell, now, logo(row.channel)))
+                    },
+                    icon = SlouchcatIcon.Record.vector,
+                    subtitle = stringResource(
+                        when {
+                            programme == null -> R.string.liveTv_recordings_choice_recordNoGuide
+                            cell.holds(now) -> R.string.liveTv_recordings_choice_recordNow
+                            else -> R.string.liveTv_recordings_choice_recordHelp
+                        },
+                    ),
+                    chevron = false,
+                    modifier = Modifier.testTag(GuideChoiceKeys.RECORD),
+                )
+            }
+            if (rule != null) {
+                TvMenuItem(
+                    stringResource(R.string.liveTv_recordings_choice_rule),
+                    onClick = {
+                        onHandOff()
+                        recordings.openRule(rule)
+                    },
+                    icon = SlouchcatIcon.List.vector,
+                    subtitle = stringResource(R.string.liveTv_recordings_choice_ruleHelp, rule.channelName),
+                    chevron = false,
+                    modifier = Modifier.testTag(GuideChoiceKeys.RULE),
+                )
+            }
+        }
+    }
+}

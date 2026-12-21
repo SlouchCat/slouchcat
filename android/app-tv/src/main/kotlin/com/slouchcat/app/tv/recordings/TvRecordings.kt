@@ -7,7 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -149,7 +149,7 @@ fun rememberTvRecordings(graph: TvGraph, owner: ViewModelStoreOwner, onChanged: 
     val actions = viewModel(owner, key = "$ACTIONS-$epoch") { RecordingActionsViewModel(graph.session, graph.media.recordings) }
     val state by area.state.collectAsStateWithLifecycle()
     val busy by actions.busy.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val resources = LocalResources.current
     var overlay by remember { mutableStateOf<RecordingOverlay?>(null) }
     // The words of the next «Stopped»: ended, called off, the planning removed (W-B of the review of 7b).
     var stopWords by remember { mutableStateOf<Int?>(null) }
@@ -173,7 +173,7 @@ fun rememberTvRecordings(graph: TvGraph, owner: ViewModelStoreOwner, onChanged: 
                 }
                 is RecordingActionMessage.SeriesRecorded ->
                     if (message.withRunning) graph.toasts.show(R.string.liveTv_recordings_done_series) else graph.toasts.show(R.string.liveTv_recordings_done_rule, title)
-                is RecordingActionMessage.SeriesWithoutRunning -> graph.toasts.show(R.string.liveTv_recordings_done_seriesHalf, context.getString(recordingErrorRes(message.code)))
+                is RecordingActionMessage.SeriesWithoutRunning -> graph.toasts.show(R.string.liveTv_recordings_done_seriesHalf, resources.getString(recordingErrorRes(message.code)))
                 RecordingActionMessage.Stopped -> graph.toasts.show(stopWords ?: R.string.liveTv_recordings_done_stopped)
                 RecordingActionMessage.RuleDeleted -> graph.toasts.show(R.string.liveTv_recordings_done_ruleDeleted)
                 RecordingActionMessage.Deleted -> graph.toasts.show(R.string.liveTv_recordings_done_deleted)
