@@ -87,6 +87,26 @@ class RecordingsCorrectionRoundTest {
         assertNull("a search that passes forgets the code", vm.state.value.searchCode)
     }
 
+    /** N-3 of the code review of 7c: «Suchen» while the choice is being saved changes nothing; the choice stays. */
+    @Test
+    fun aSearchWhileSavingIsIgnored() = runTest(dispatcher) {
+        val hit = LiveRecordingMatchHit(LiveRecordingMatchHit.Media.LiveRecordingHitMovie, 603, "Film")
+        val repository = FakeRecordings().apply { hits = listOf(hit) }
+        val s = session(backgroundScope)
+        settle()
+        val vm = RecordingMatchViewModel(s, repository, "rec-1", initialQuery = "Film")
+        vm.onSearch()
+        settle()
+        vm.onChoose(MatchChoice.Hit(hit))
+        vm.onSave()
+        assertTrue(vm.state.value.saving)
+        vm.onSearch()
+        assertEquals(MatchChoice.Hit(hit), vm.state.value.choice)
+        settle()
+        assertEquals(listOf("searchMatch rec-1 Film null", "setMatch rec-1 movie 603 null null"), repository.calls)
+        assertEquals(MatchChoice.Hit(hit), vm.state.value.choice)
+    }
+
     /** W-3 (b): TMDB does not know the episode of the programme data: once more with the series alone (web). */
     @Test
     fun aRefusedEpisodeSavesTheSeriesAlone() = runTest(dispatcher) {

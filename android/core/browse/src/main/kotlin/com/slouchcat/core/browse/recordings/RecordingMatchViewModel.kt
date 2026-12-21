@@ -80,6 +80,8 @@ class RecordingMatchViewModel(
     fun onYear(year: Int?) = _state.update { it.copy(year = year) }
 
     fun onSearch() {
+        // While the choice is being saved a search would take it away (N-3 of the code review of 7c).
+        if (_state.value.saving) return
         val query = _state.value.query.trim()
         val server = session.server ?: return
         // The contract takes 2 characters at least (web: the first search only from 2).
