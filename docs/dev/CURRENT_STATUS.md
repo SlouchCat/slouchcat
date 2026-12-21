@@ -2918,6 +2918,55 @@ einen Test; wo die Korrektur vor dem Test stand, ist der rote Lauf durch Zurück
 - Schluss: `task android:check:fast BASE=5f936e8a0` Ausgang 0 (app-mobile 824, app-tv 297, core:browse 166,
   core:design 17 Tests, 0 Fehler, 0 übersprungen).
 
+**Teil 2 (Design-Prüfung), zweiter Teil, und Befunde der Nachprüfung** (`pruefung-7b-korr-code.md`, N-1 bis N-7
+ausser N-4), ab `17e62835f`, nur lokal:
+
+- `7727632a6` B3, W1, W2, N-1 (Programmführer): markierte Zelle mit Kante 3 dp in der Farbe des ersten
+  Kennzeichens («Läuft» `danger`, «Geplant» `warn`, «Serie» `tx2`), Fuss mit Punkt und Wort für bis zu zwei
+  Kennzeichen wie Web-`marksOf`; unter 80 dp oder ohne Platz für die dritte Zeile nur Punkt und Kante, das Wort
+  steht in der Ansage; Ring oben rechts entfällt. Legende mit Satz über dem Raster und Knopf «Aufnahmen» im Kopf,
+  beides nur mit Aufnahmen. Die Tafel rollt als eine Spalte: Titel und Zeit zuerst, dann Früher, Später,
+  «Diesen Sender schauen», darunter die Aufnahme-Knöpfe (öffnen bzw. aufnehmen `Secondary`, absagen bzw.
+  beenden `Danger`, Serienregel `Ghost`) mit Satz (`cancelHelp` bzw. `cancelRuleHelp`), die Beschreibung zuletzt.
+  Als Ziel «Programm» polstert der Führer nur oben und seitlich. «Serienregel öffnen» kommt mit und ohne eigene
+  Markierung (Bedingung geprüft).
+- `30e7781a9` W3: `NotificationsViewModel` (Kern) liest mit einem `RecordingsRepository` die Aufnahme jedes
+  geladenen Eintrags mit `recordingId` einmal (`RecordingLookup.Found`, bei 404 `Gone`; ein Fehler lässt den
+  festen Text). Der Eingang zeigt «Titel · Sender», Grund und fehlende Minuten, «nicht mehr da», eine Kachel
+  mit Symbol; die ganze Zeile öffnet mit `onClickLabel`.
+- `f7b152953` W5: ab 700 dp Senderliste und Aufnahmebereich nebeneinander, ohne Kurzzeile.
+- `cf4733596` W6: Folgenzeile gestapelt ab 150 % Schrift oder unter 160 dp neben dem Standbild; bei 100 % und
+  üblicher Breite (ab 360 dp) unverändert.
+- `732594f53` W4: Logo der Ersatzkarte unter dem Zustandswort (Platz für zwei Zeilen des Worts).
+- `ae1e31d93` H1 («Zuletzt gesehen» neutral), H2 (✕ am Knopf der Zeile beim Beenden), H3 (Reiter 4 dp,
+  Verlauf am Rand mit weiteren Reitern), N-3 (gewählter Reiter mit Seitenrand in Sicht).
+- `1df528c08` H4 (Zustand der Regel unter dem Titel, Zeile `choice.ruleHelp`), H5 («60 Min.»), H6 (⚠ bei
+  «Fehlgeschlagen» in den Einzelheiten), H7 (Ersatzkarte der Folge mit Folgencode und -titel), H11 («Aufnahme
+  beenden» als Gefahr).
+- `f8fa9c894` H8 (Wiedergabe der laufenden Aufnahme: «aufgezeichnet bis … · geplant bis …», neuer Text
+  `liveTv.recordings.player.recordedUntil` in `de` und `en`, Länge statt «−0:00»), H9 («Suche löschen»),
+  N-5 (Sprung ans Ende mit `GROWTH_EDGE_MS` Abstand), N-7 (`format.sentences`).
+- `3f8c2612d` N-6 (Wörter der Meldung «beendet» nur von dieser Meldung verbraucht), Test zu N-1 mit 48 px
+  Navigationsleiste (rot mit der alten Polsterung: 48 px Lücke).
+- `959704b92` N-2: Prüfhelfer der Lazy-Listen rollt nie über den Anfang des ersten unten abgeschnittenen
+  Elements, prüft seitlich abgeschnittene Elemente auch ausserhalb der Liste; die Lücke der `LazyRow` steht im
+  Helfer. Keine Seite scheitert am strengeren Helfer.
+- H12 bestätigt: «Alle Folgen der Serie» erscheint in der App nur mit `seriesKey` (`RecordingPages.kt`); das
+  Bild der QA gab dem Test die Verknüpfung fest mit. H13 und N-4 bleiben (Entscheid Koordinator).
+- **Geänderte Zeile in einem vorhandenen Test:** `LiveTvRecordingsScreenTest.checkPage` erwartet die Kurzzeile
+  nur unter 700 dp (`assertEquals(!wide(), …)`), weil W5 sie breit entfernt.
+- Robolectric zeigt keine Farben und keine Art eines Knopfs in der Semantik: H1, H6, H11 sind über benannte
+  Werte (`LAST_WATCHED_TONE`, `detailStateIcon`, `DETAIL_STOP_KIND`) geprüft, H2 und N-6 über reine Funktionen.
+- Belege: `--tests '*livetv*' '*recordings*'` 251 Tests, `*player*` dazu 112, `:app-mobile:testPlayDebugUnitTest`
+  ganz 860 Tests, je 0 Fehler; `task web:check:fast BASE=17e62835f` Ausgang 0 («i18n: 22 language files, no
+  errors», je Sprache 457 fehlend); `task android:check:fast BASE=17e62835f` Ausgang 0 (core:browse 169,
+  app-tv 297, core:offline 48, core:design 17 Tests, 0 Fehler, 0 übersprungen; app-mobile aus dem Lauf davor
+  auf gleichem Stand).
+- **Für die TV-App (7c):** `NotificationsViewModel(…, recordings: RecordingsRepository? = null)` und
+  `NotificationsUiState.recordings: Map<String, RecordingLookup>` (`Found`, `Gone`); die TV-App übergibt bisher
+  nichts und bleibt wie sie ist. `marksOf`, `guideMarkWords`, `toEndMs` mit `GROWTH_EDGE_MS` und
+  `stopWordsAfter` liegen in `app-mobile` und sind dort nachzubauen.
+
 ## Release 1.59.1 ist freigegeben und «latest» (19. Dezember 2026)
 
 Marco hat den Kandidaten 1.59.1 auf test (CT 191, vorher aufgefrischt auf 1.45.1) über Verwaltung › Server
