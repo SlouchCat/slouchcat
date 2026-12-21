@@ -1,0 +1,302 @@
+import type { Stats } from '@slouchcat/api-client';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { json, mockApi, problem, renderApp, signedIn, type Routes } from '@/test/api';
+import type { StatsRecordings } from './recordingBuckets';
+
+// The tab «Aufnahmen» of the statistics (concept 32, 16; DVR-019): use in the period, the bars by
+// outcome with the same numbers in a table, the outcomes, the stock without the period, the
+// storage per account and the channels. The server counts; the page only adds days into bars.
+
+const GIB = 2 ** 30;
+
+/** `count` days ending on 21 December 2026, oldest first, with recordings on a few of them. */
+function daysOf(count: number) {
+  const end = Date.UTC(2026, 11, 21);
+  return Array.from({ length: count }, (_, index) => {
+    const date = new Date(end - (count - 1 - index) * 86_400_000).toISOString().slice(0, 10);
+    const fromEnd = count - 1 - index;
+    return {
+      date,
+      completed: fromEnd === 0 ? 2 : fromEnd === 1 ? 1 : fromEnd === 40 ? 3 : 0,
+      incomplete: fromEnd === 1 ? 1 : 0,
+      failed: fromEnd === 2 ? 1 : 0,
+      cancelled: fromEnd === 0 ? 1 : 0,
+    };
+  });
+}
+
+const recordings = (days: number): StatsRecordings => ({
+  stock: {
+    recordings: 12,
+    bytes: 46 * GIB,
+    running: 2,
+    freeBytes: 900 * GIB,
+    totalBytes: 2000 * GIB,
+    accounts: [
+      {
+        accountId: 1,
+        email: 'owner@example.test',
+        usedBytes: 40 * GIB,
+        quotaBytes: 50 * GIB,
+        share: 0.8,
+      },
+      {
+        accountId: 2,
+        email: 'gast@example.test',
+        usedBytes: 6 * GIB,
+        quotaBytes: 5 * GIB,
+        share: 1.2,
+      },
+    ],
+    seriesRules: 3,
+  },
+  period: {
+    days: daysOf(days),
+    activeAccounts: 2,
+    recordedMs: 5 * 3_600_000,
+    playedMs: 90 * 60_000,
+    withData: 5,
+    watched: 3,
+    watchedShare: 0.6,
+    completed: 3,
+    incomplete: 1,
+    failed: 1,
+    cancelled: 1,
+    completedShare: 0.6,
+    incompleteShare: 0.2,
+    failedShare: 0.2,
+    channels: [
+      { name: 'SRF 1', recordings: 3 },
+      { name: 'ZDF', recordings: 1 },
+    ],
+  },
+});
+
+const stats = (days: Stats['days'], withRecordings = true): Stats => ({
+  days,
+  topTitles: [],
+  watchTime: [],
+  playback: { direct: 0, remux: 0, transcode: 0, transcodeShare: 0, hardwareShare: 0 },
+  devices: [],
+  watchTimeByQuarterHour: Array.from({ length: 672 }, () => 0),
+  timeWindowDays: 28,
+  timeZone: 'Europe/Zurich',
+  ...(withRecordings ? { recordings: recordings(days) } : {}),
+});
+
+const settings = (state: 'ok' | 'unset') => ({
+  state,
+  checks: [],
+  warnings: [],
+  quotaDefaultGb: 50,
+  usedBytes: 0,
+  ...(state === 'ok'
+    ? { folder: { rootId: 1, rootPath: '/media', rel: 'tv', path: '/media/tv' } }
+    : {}),
+});
+
+/** The period of the statistics request being answered: the last call of the fetch mock. */
+let asked: () => Stats['days'] = () => 30;
+
+const routes = {
+  ...signedIn,
+  'GET /admin/stats': () => json(stats(asked())),
+  'GET /admin/live/recordings/settings': () => json(settings('ok')),
+};
+
+/** mockApi, with the statistics answered for the period each request asks for. */
+function mockStats(table: Routes = routes) {
+  const api = mockApi(table);
+  asked = () => {
+    const request = api.fetchMock.mock.calls.at(-1)?.[0];
+    const days = request ? new URL(request.url).searchParams.get('days') : null;
+    return Number(days ?? 30) as Stats['days'];
+  };
+  return api;
+}
+
+const rowsOf = (table: HTMLElement) =>
+  within(table)
+    .getAllByRole('row')
+    .map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent));
+
+/** The label and value of each tile of a status strip. */
+const tilesOf = (strip: HTMLElement) =>
+  within(strip)
+    .getAllByRole('term')
+    .map((term) => term.parentElement?.textContent);
+
+describe('admin statistics › recordings (concept 32, 16)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('shows use in the period, the bars with their table, the outcomes and the stock (DVR-019)', async () => {
+    mockStats();
+    renderApp('/admin/stats?tab=aufnahmen');
+    const tab = await screen.findByRole('tab', { name: 'Aufnahmen' });
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Übersicht' })).toHaveAttribute(
+      'aria-selected',
+      'false',
+    );
+
+    // «Nutzung im Zeitraum»: six tiles; «Aufnahmen» leaves the cancelled one out.
+    const usage = await screen.findByRole('group', { name: 'Nutzung im Zeitraum' });
+    expect(tilesOf(usage)).toEqual([
+      expect.stringMatching(/^Aufnahmen5Abgeschlossen, unvollständig und fehlgeschlagen$/),
+      expect.stringMatching(/^Aktive Konten2/),
+      expect.stringMatching(/^Aufnahmezeit5 h/),
+      expect.stringMatching(/^Wiedergabezeit1 h 30 min/),
+      expect.stringMatching(/^Wiedergabequote60\s?%3 von 5 Aufnahmen mit Daten angesehen$/),
+      expect.stringMatching(/^Erfolgsquote60\s?%3 von 5 abgeschlossen$/),
+    ]);
+
+    // A bar per day for 30 days, stacked by outcome; the same numbers in a folded table.
+    const history = screen.getByRole('region', { name: 'Aufnahmen im Zeitverlauf' });
+    expect(history).toHaveTextContent('30 Tage, je Tag');
+    const figure = within(history).getByRole('figure', {
+      name: 'Aufnahmen je Tag, gestapelt nach Ausgang',
+    });
+    const chartRows = rowsOf(within(figure).getByRole('table'));
+    expect(chartRows).toHaveLength(31);
+    expect(chartRows[0]).toEqual(['Tag', 'Abgeschlossen', 'Unvollständig', 'Fehlgeschlagen']);
+    expect(chartRows.slice(-3)).toEqual([
+      ['19. Dezember 2026', '0', '0', '1'],
+      ['20. Dezember 2026', '1', '1', '0'],
+      ['21. Dezember 2026', '2', '0', '0'],
+    ]);
+    const fold = within(history).getByRole('button', { name: /Dieselben Zahlen als Tabelle/ });
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+    expect(history).toHaveTextContent('30 Zeilen');
+
+    // «Aufnahmeergebnisse»: count and share, the cancelled ones beside the rate.
+    const outcomes = screen.getByRole('region', { name: 'Aufnahmeergebnisse' });
+    expect(
+      within(outcomes)
+        .getAllByRole('definition')
+        .map((value) => value.textContent),
+    ).toEqual([
+      expect.stringMatching(/^3 · 60\s?%$/),
+      expect.stringMatching(/^1 · 20\s?%$/),
+      expect.stringMatching(/^1 · 20\s?%$/),
+      '1',
+    ]);
+    expect(outcomes).toHaveTextContent('Abgebrochen (nicht in der Quote)');
+
+    // «Aktueller Bestand» with the running recordings (V-5).
+    const stock = screen.getByRole('group', { name: 'Aktueller Bestand' });
+    expect(tilesOf(stock)).toEqual([
+      'Gespeicherte Aufnahmen12Mit Daten, alle Konten',
+      expect.stringMatching(/^Speicherverbrauch46\sGB900\sGB frei von 2.?000\sGB$/),
+      'Serienregeln3Alle Konten',
+      'Laufende Aufnahmen2Jetzt, alle Konten',
+    ]);
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Aktueller Bestand' }),
+    ).toBeInTheDocument();
+
+    // Accounts by e-mail address, an account above its quota above 100 %.
+    const accounts = screen.getByRole('table', { name: 'Speicherauslastung pro Konto' });
+    expect(rowsOf(accounts)).toEqual([
+      ['Konto', 'Belegt / Kontingent', 'Auslastung'],
+      [
+        'owner@example.test',
+        expect.stringMatching(/^40\sGB \/ 50\sGB$/),
+        expect.stringMatching(/80\s?%$/),
+      ],
+      [
+        'gast@example.test',
+        expect.stringMatching(/^6\sGB \/ 5\sGB$/),
+        expect.stringMatching(/120\s?%$/),
+      ],
+    ]);
+    expect(rowsOf(screen.getByRole('table', { name: 'Beliebteste Sender' }))).toEqual([
+      ['Sender', 'Aufnahmen'],
+      ['SRF 1', '3'],
+      ['ZDF', '1'],
+    ]);
+    expect(
+      screen.getByText(
+        'Der Verlauf bleibt auch nach dem Löschen einer Aufnahme erhalten. Aufnahmezeit ist keine Zuschauerzeit.',
+      ),
+    ).toBeVisible();
+    // No title of a recording and no action on one (16.4, O-13).
+    expect(screen.queryByRole('link', { name: /Aufnahme/ })).toBeNull();
+  });
+
+  it('keeps the tab when the period changes, with weeks at 90 and months at 365 days', async () => {
+    const user = userEvent.setup();
+    mockStats();
+    const { router } = renderApp('/admin/stats?tab=aufnahmen');
+    await screen.findByRole('group', { name: 'Nutzung im Zeitraum' });
+
+    await user.click(screen.getByRole('radio', { name: '90 Tage' }));
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ tab: 'aufnahmen', days: 90 }),
+    );
+    const weeks = await screen.findByRole('figure', {
+      name: 'Aufnahmen je Woche, gestapelt nach Ausgang',
+    });
+    const weekRows = rowsOf(within(weeks).getByRole('table'));
+    // 90 days from 23 September: twelve weeks of seven and one of six days.
+    expect(weekRows).toHaveLength(14);
+    expect(weekRows[1]?.[0]).toBe('Woche ab 23. September 2026');
+    expect(weekRows.at(-1)).toEqual(['Woche ab 16. Dezember 2026', '3', '1', '1']);
+    expect(screen.getByRole('region', { name: 'Aufnahmen im Zeitverlauf' })).toHaveTextContent(
+      '90 Tage, je Woche',
+    );
+
+    await user.click(screen.getByRole('radio', { name: '365 Tage' }));
+    const months = await screen.findByRole('figure', {
+      name: 'Aufnahmen je Monat, gestapelt nach Ausgang',
+    });
+    const monthRows = rowsOf(within(months).getByRole('table'));
+    expect(monthRows[1]?.[0]).toBe('Dezember 2025');
+    // Day 40 before the end falls in November.
+    expect(monthRows.at(-2)).toEqual(['November 2026', '3', '0', '0']);
+    expect(monthRows.at(-1)).toEqual(['Dezember 2026', '3', '1', '1']);
+  });
+
+  it('says that there is no recording folder yet, with the way to set it (DVR-015)', async () => {
+    mockStats({ ...routes, 'GET /admin/live/recordings/settings': () => json(settings('unset')) });
+    renderApp('/admin/stats?tab=aufnahmen');
+    expect(
+      await screen.findByText(
+        'Ohne Aufnahmeordner gibt es keine Aufnahmen. Den Ordner legst du unter Verwaltung › Fernsehen › Aufnahmen fest.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Aufnahmespeicher' })).toHaveAttribute(
+      'href',
+      '/admin/tv?tab=aufnahmen',
+    );
+  });
+
+  it('says that there are no figures from a server without them, also when the settings fail', async () => {
+    mockStats({
+      ...routes,
+      'GET /admin/stats': () => json(stats(30, false)),
+      'GET /admin/live/recordings/settings': () => problem(500, 'internal'),
+    });
+    renderApp('/admin/stats?tab=aufnahmen');
+    expect(await screen.findByText('Zu den Aufnahmen liegen keine Zahlen vor.')).toBeVisible();
+  });
+
+  it('moves between the tabs by the arrow keys and keeps the tab in the address', async () => {
+    const user = userEvent.setup();
+    mockStats();
+    const { router } = renderApp('/admin/stats?days=7');
+    const overview = await screen.findByRole('tab', { name: 'Übersicht' });
+    expect(overview).toHaveAttribute('aria-selected', 'true');
+    overview.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('tab', { name: 'Aufnahmen' })).toHaveFocus();
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ days: 7, tab: 'aufnahmen' }),
+    );
+    expect(await screen.findByRole('group', { name: 'Nutzung im Zeitraum' })).toBeVisible();
+    await user.keyboard('{ArrowLeft}');
+    await waitFor(() => expect(router.state.location.search).toEqual({ days: 7 }));
+    expect(await screen.findByRole('group', { name: 'Wiedergabe' })).toBeVisible();
+  });
+});

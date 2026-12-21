@@ -638,14 +638,15 @@ const backupRoute = createRoute({
 
 /**
  * `days`: the period of the statistics (A-8); anything but 7, 30, 90 or 365 reads as none. The
- * undefined member overrides the raw value, which the router would otherwise pass on.
+ * undefined member overrides the raw value, which the router would otherwise pass on. `tab`: the
+ * tab «Aufnahmen» (concept 32, 16), checked as on the other administration pages.
  */
 const statsRoute = createRoute({
   getParentRoute: () => adminRoute,
   path: '/stats',
-  validateSearch: (search: Record<string, unknown>): { days?: StatsDays } => {
+  validateSearch: (search: Record<string, unknown>): { days?: StatsDays; tab?: string } => {
     const days = Number(search.days);
-    return { days: isStatsDays(days) ? days : undefined };
+    return { days: isStatsDays(days) ? days : undefined, tab: adminSearch(search).tab };
   },
   component: lazyRouteComponent(() => import('@/features/admin/StatsPage'), 'StatsPage'),
 });

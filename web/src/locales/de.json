@@ -5546,6 +5546,87 @@
         "grid": "Woche und Stunde",
         "gridChart": "Schauzeit nach Wochentag und Stunde",
         "peak": "Spitze: {{day}}, {{hour}}"
+      },
+      "tabs": {
+        "label": "Bereiche der Statistik",
+        "overview": "Übersicht",
+        "recordings": "Aufnahmen"
+      },
+      "recordings": {
+        "storageLink": "Aufnahmespeicher",
+        "unset": "Ohne Aufnahmeordner gibt es keine Aufnahmen. Den Ordner legst du unter Verwaltung › Fernsehen › Aufnahmen fest.",
+        "none": "Zu den Aufnahmen liegen keine Zahlen vor.",
+        "usage": "Nutzung im Zeitraum",
+        "tiles": {
+          "total": "Aufnahmen",
+          "totalNote": "Abgeschlossen, unvollständig und fehlgeschlagen",
+          "activeAccounts": "Aktive Konten",
+          "activeAccountsNote": "Aufnahme oder Wiedergabe",
+          "recorded": "Aufnahmezeit",
+          "recordedNote": "Tatsächlich aufgezeichnet",
+          "played": "Wiedergabezeit",
+          "playedNote": "Gespielt, alle Profile",
+          "watchedShare": "Wiedergabequote",
+          "watchedShareNote": "{{watched}} von {{withData}} Aufnahmen mit Daten angesehen",
+          "completedShare": "Erfolgsquote",
+          "completedShareNote": "{{completed}} von {{total}} abgeschlossen"
+        },
+        "history": "Aufnahmen im Zeitverlauf",
+        "per": {
+          "day": "{{period}}, je Tag",
+          "week": "{{period}}, je Woche",
+          "month": "{{period}}, je Monat"
+        },
+        "chart": {
+          "day": "Aufnahmen je Tag, gestapelt nach Ausgang",
+          "week": "Aufnahmen je Woche, gestapelt nach Ausgang",
+          "month": "Aufnahmen je Monat, gestapelt nach Ausgang"
+        },
+        "unit": {
+          "day": "Tag",
+          "week": "Woche",
+          "month": "Monat"
+        },
+        "weekLabel": "Woche ab {{date}}",
+        "tooltip": "{{label}}: {{completed}} abgeschlossen, {{incomplete}} unvollständig, {{failed}} fehlgeschlagen",
+        "tableFold": "Dieselben Zahlen als Tabelle",
+        "tableRows_one": "{{count}} Zeile",
+        "tableRows_other": "{{count}} Zeilen",
+        "outcomes": "Aufnahmeergebnisse",
+        "outcome": {
+          "completed": "Abgeschlossen",
+          "incomplete": "Unvollständig",
+          "failed": "Fehlgeschlagen",
+          "cancelled": "Abgebrochen (nicht in der Quote)"
+        },
+        "outcomeValue": "{{count}} · {{share}}",
+        "stock": "Aktueller Bestand",
+        "stockHelp": "Unabhängig vom Zeitraum",
+        "stored": "Gespeicherte Aufnahmen",
+        "storedNote": "Mit Daten, alle Konten",
+        "bytes": "Speicherverbrauch",
+        "bytesNote": "{{free}} frei von {{total}}",
+        "bytesNoteFree": "{{free}} frei",
+        "bytesNoteUnknown": "Freier Platz unbekannt",
+        "rules": "Serienregeln",
+        "rulesNote": "Alle Konten",
+        "running": "Laufende Aufnahmen",
+        "runningNote": "Jetzt, alle Konten",
+        "accounts": "Speicherauslastung pro Konto",
+        "columns": {
+          "account": "Konto",
+          "used": "Belegt / Kontingent",
+          "share": "Auslastung",
+          "channel": "Sender",
+          "recordings": "Aufnahmen"
+        },
+        "usedOf": "{{used}} / {{quota}}",
+        "shareOf": "Auslastung von {{email}}",
+        "accountsEmpty": "Es gibt noch keine Konten.",
+        "channels": "Beliebteste Sender",
+        "channelsMeta": "Bis zehn, {{period}}",
+        "channelsEmpty": "Im Zeitraum ist keine Aufnahme mit Daten zu Ende gegangen.",
+        "note": "Der Verlauf bleibt auch nach dem Löschen einer Aufnahme erhalten. Aufnahmezeit ist keine Zuschauerzeit."
       }
     },
     "announcements": {
@@ -9137,7 +9218,11 @@
     "wish_season_available": "Eine Staffel deines Wunsches ist da",
     "wish_approved": "Dein Wunsch ist freigegeben",
     "wish_declined": "Dein Wunsch wurde abgelehnt",
-    "wish_failed": "Dein Wunsch ist fehlgeschlagen"
+    "wish_failed": "Dein Wunsch ist fehlgeschlagen",
+    "recording_failed": "Aufnahme fehlgeschlagen",
+    "recording_incomplete": "Aufnahme unvollständig",
+    "recordingAlone": "Fernsehaufnahme",
+    "recordingContext": "{{title}} · {{channel}}"
   },
   "settings": {
     "devices": {

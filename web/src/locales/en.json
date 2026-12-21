@@ -5546,6 +5546,87 @@
         "grid": "Week and hour",
         "gridChart": "Watch time by day of the week and hour",
         "peak": "Peak: {{day}}, {{hour}}"
+      },
+      "tabs": {
+        "label": "Areas of the statistics",
+        "overview": "Overview",
+        "recordings": "Recordings"
+      },
+      "recordings": {
+        "storageLink": "Recording storage",
+        "unset": "Without a recording folder there are no recordings. You set the folder under Administration › TV › Recordings.",
+        "none": "There are no figures about recordings.",
+        "usage": "Use in the period",
+        "tiles": {
+          "total": "Recordings",
+          "totalNote": "Completed, incomplete and failed",
+          "activeAccounts": "Active accounts",
+          "activeAccountsNote": "Recording or playback",
+          "recorded": "Recording time",
+          "recordedNote": "Actually recorded",
+          "played": "Playback time",
+          "playedNote": "Played, all profiles",
+          "watchedShare": "Watch rate",
+          "watchedShareNote": "{{watched}} of {{withData}} recordings with data watched",
+          "completedShare": "Success rate",
+          "completedShareNote": "{{completed}} of {{total}} completed"
+        },
+        "history": "Recordings over time",
+        "per": {
+          "day": "{{period}}, per day",
+          "week": "{{period}}, per week",
+          "month": "{{period}}, per month"
+        },
+        "chart": {
+          "day": "Recordings per day, stacked by outcome",
+          "week": "Recordings per week, stacked by outcome",
+          "month": "Recordings per month, stacked by outcome"
+        },
+        "unit": {
+          "day": "Day",
+          "week": "Week",
+          "month": "Month"
+        },
+        "weekLabel": "Week from {{date}}",
+        "tooltip": "{{label}}: {{completed}} completed, {{incomplete}} incomplete, {{failed}} failed",
+        "tableFold": "The same figures as a table",
+        "tableRows_one": "{{count}} row",
+        "tableRows_other": "{{count}} rows",
+        "outcomes": "Recording outcomes",
+        "outcome": {
+          "completed": "Completed",
+          "incomplete": "Incomplete",
+          "failed": "Failed",
+          "cancelled": "Cancelled (not in the rate)"
+        },
+        "outcomeValue": "{{count}} · {{share}}",
+        "stock": "Current stock",
+        "stockHelp": "Independent of the period",
+        "stored": "Stored recordings",
+        "storedNote": "With data, all accounts",
+        "bytes": "Storage used",
+        "bytesNote": "{{free}} free of {{total}}",
+        "bytesNoteFree": "{{free}} free",
+        "bytesNoteUnknown": "Free space unknown",
+        "rules": "Series rules",
+        "rulesNote": "All accounts",
+        "running": "Running recordings",
+        "runningNote": "Now, all accounts",
+        "accounts": "Storage use per account",
+        "columns": {
+          "account": "Account",
+          "used": "Used / quota",
+          "share": "Utilisation",
+          "channel": "Channel",
+          "recordings": "Recordings"
+        },
+        "usedOf": "{{used}} / {{quota}}",
+        "shareOf": "Utilisation of {{email}}",
+        "accountsEmpty": "There are no accounts yet.",
+        "channels": "Most recorded channels",
+        "channelsMeta": "Up to ten, {{period}}",
+        "channelsEmpty": "No recording with data ended in the period.",
+        "note": "The history stays when a recording is deleted. Recording time is not viewing time."
       }
     },
     "announcements": {
@@ -9137,7 +9218,11 @@
     "wish_season_available": "A season of your wish is here",
     "wish_approved": "Your wish is approved",
     "wish_declined": "Your wish was declined",
-    "wish_failed": "Your wish failed"
+    "wish_failed": "Your wish failed",
+    "recording_failed": "Recording failed",
+    "recording_incomplete": "Recording incomplete",
+    "recordingAlone": "TV recording",
+    "recordingContext": "{{title}} · {{channel}}"
   },
   "settings": {
     "devices": {

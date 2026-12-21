@@ -162,3 +162,74 @@
   align-items: baseline;
   justify-content: space-between;
 }
+
+/* The tab «Aufnahmen» (concept 32, 16). */
+.wrapAnywhere {
+  overflow-wrap: anywhere;
+}
+
+.shareCell {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+  min-width: 8rem;
+}
+
+.shareCell > :first-child {
+  flex: 1;
+}
+
+/* «Aufnahmeergebnisse»: one line per outcome, the number at the end; the swatches carry the
+   stripes of StackedBarChart, so the outcomes differ not by colour alone. */
+.outcomes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-3);
+  margin: 0;
+}
+
+.outcome {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--sc-space-1) var(--sc-space-4);
+}
+
+.outcome dt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-2);
+  color: var(--sc-color-text-secondary);
+}
+
+.outcome dd {
+  margin: 0;
+  color: var(--sc-color-text-primary);
+}
+
+.swatch {
+  flex: none;
+  width: var(--sc-space-3);
+  height: var(--sc-space-3);
+  border-radius: var(--sc-radius-sm);
+}
+
+.swatch[data-tone='success'] {
+  background-color: var(--sc-color-state-success);
+}
+
+.swatch[data-tone='warning'] {
+  background-color: var(--sc-color-state-warning);
+  background-image: repeating-linear-gradient(
+    45deg,
+    transparent 0 3px,
+    var(--sc-color-bg-base) 3px 4px
+  );
+}
+
+.swatch[data-tone='danger'] {
+  background-color: var(--sc-color-state-danger);
+  background-image:
+    repeating-linear-gradient(45deg, transparent 0 3px, var(--sc-color-bg-base) 3px 4px),
+    repeating-linear-gradient(-45deg, transparent 0 3px, var(--sc-color-bg-base) 3px 4px);
+}
