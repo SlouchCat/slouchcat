@@ -309,6 +309,28 @@ rec_env_refused 5s 'RECORDINGS_DIR="/srv/nas/recordings' 'the line RECORDINGS_DI
 rec_env_refused 5t 'RECORDINGS_DIR="/srv/nas/recordings" x' 'the line RECORDINGS_DIR= in the .env of dev cannot be read safely'
 # ... a quoted value with a comment is read as the folder: production's folder below it stops.
 rec_env_refused 5u 'RECORDINGS_DIR="/srv/nas" # production' "mounts /recordings or production's recording folder writable"
+# Concept 33, section 11.1: the multicast companion comes along with production's COMPOSE_FILE. Its
+# service, as deploy/compose.multicast.yaml resolves it, passes bolt (c), with a refresh and with
+# --keep-data, and starts with the rest: up names no service.
+companion_jq='.services.multicast = {image: .services.slouchcat.image, container_name: "slouchcat-multicast",
+    command: ["multicast"], user: "1000:1000", network_mode: "host", read_only: true, cap_drop: ["ALL"],
+    environment: {TZ: "Europe/Zurich", SLOUCHCAT_MULTICAST_INTERFACES: ""},
+    volumes: [{type: "bind", source: "/opt/slouchcat/deploy/multicast", target: "/run/slouchcat-multicast"}]}
+  | .services.slouchcat.depends_on = {multicast: {condition: "service_started", required: true}}
+  | .services.slouchcat.volumes += [{type: "bind", source: "/opt/slouchcat/deploy/multicast", target: "/run/slouchcat-multicast"}]'
+for c in "5v" "5w --keep-data"; do
+  fresh
+  sed -i 's/^COMPOSE_FILE=.*/COMPOSE_FILE=compose.yaml:compose.multicast.yaml:compose.env.yaml/' "$D/.env"
+  printf 'RECORDINGS_DIR=/srv/recordings\n' >>"$D/.env"
+  printf '%s\n' "$companion_jq" >"$FAKE_DIR/config_jq"
+  cp "$work/occ-a.json" "$(OCC)"
+  read -r -a words <<<"$c"
+  run claude/feature-a "${words[@]:1}"
+  [ "$RC" = 0 ] && pass "$c the multicast companion passes" || fail "$c exit $RC" "$OUT"
+  has "$c bolt (c) passes" 'ok +bolt \(c\): ' "$OUT"
+  has "$c starts the whole stack" '^docker compose up -d \(in ' "$FAKE_LOG"
+  grep -q '^COMPOSE_FILE=compose.yaml:compose.multicast.yaml:compose.env.yaml$' "$D/.env" && pass "$c the list stays" || fail "$c COMPOSE_FILE changed"
+done
 fresh
 touch "$FAKE_DIR/health_off"
 run claude/feature-a

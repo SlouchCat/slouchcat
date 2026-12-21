@@ -151,8 +151,9 @@ case "$cmd" in
 esac
 EOF
 
-# zfs knobs: drift (production changes at the snapshot), destroy_fails, snap_exists,
-# signal_on_destroy (an INT to the script once the snapshot is gone).
+# zfs knobs: drift (production changes at the snapshot), companion_at_snapshot (an order for the
+# multicast companion runs at the snapshot), destroy_fails, snap_exists, signal_on_destroy (an INT
+# to the script once the snapshot is gone).
 cat >"$work/bin/zfs" <<'EOF'
 #!/usr/bin/env bash
 # zfs get|list|snapshot|destroy on the tree; a snapshot is a copy below <dataset>/.zfs/snapshot/.
@@ -183,6 +184,9 @@ case "$1" in
     (cd "$src" && tar --exclude=./.zfs -cf - .) | (cd "$dest" && tar -xf -)
     if [ -e "$FAKE_DIR/drift" ]; then
       sed -i 's/^SLOUCHCAT_VERSION=.*/SLOUCHCAT_VERSION=9.9.9/' "$dest/opt/slouchcat/deploy/.env"
+    fi
+    if [ -e "$FAKE_DIR/companion_at_snapshot" ]; then
+      echo '{"direction":"on","phase":"preparing"}' >"$dest/opt/slouchcat/deploy/updater/multicast.json"
     fi
     echo "$full" >>"$FAKE_DIR/snapshots.live" ;;
   destroy)
@@ -635,6 +639,42 @@ setup 1.45.0
 echo '{"version":"1.44.1","migratedAt":"2026-11-29T10:00:00Z"}' >"$P/updater/server.json"
 reseal
 refused 8f "server.json describes version '1.44.1', the server answers 1.45.0" test
+# ... nor an order for the multicast companion (concept 33), its way back included: production's
+# .env may name half of it. The phases are those of CompanionPhase.Running().
+for phase in checking preparing starting restarting waiting removing; do
+  setup 1.45.0
+  echo '{"direction":"on","phase":"'"$phase"'","envBackup":".env.bak-vor-multicast-an"}' >"$P/updater/multicast.json"
+  reseal
+  refused "8g-$phase" "production: the updater is switching the multicast companion on or off \\(phase $phase\\)" test
+  expect_calls "8g-$phase takes no snapshot" '^zfs snapshot' absent
+done
+setup 1.45.0
+echo '{"direction":"on","phase":"restarting","rollingBack":true}' >"$P/updater/multicast.json"
+reseal
+refused 8h 'switching the multicast companion' dev
+setup 1.45.0
+echo '{"phase":' >"$P/updater/multicast.json"
+reseal
+refused 8i 'updater/multicast.json does not parse' test
+for phase in idle 'done' rolled_back failed; do
+  setup 1.45.0
+  echo '{"direction":"off","phase":"'"$phase"'"}' >"$P/updater/multicast.json"
+  reseal
+  run "8j-$phase" test
+  expect_rc "8j-$phase an order that ended" 0
+  expect_out "8j-$phase says so" "ok +production: updater/multicast.json names no running order \\(phase $phase\\)"
+  expect_path "8j-$phase multicast.json is not copied" "$T191/updater/multicast.json" missing
+  expect_path "8j-$phase no socket folder without compose.multicast.yaml" "$T191/multicast" missing
+  invariants "8j-$phase"
+done
+# ... an order that begins between the checks and the snapshot stops the run as well.
+setup 1.45.0
+touch "$FAKE_DIR/companion_at_snapshot"
+run 8k test
+expect_rc "8k an order in the snapshot" nonzero
+expect_out "8k says why" 'snapshot: the updater is switching the multicast companion on or off \(phase preparing\)'
+expect_calls "8k copies nothing" '^rsync' absent
+invariants "8k"
 
 # 9. --dry-run changes nothing.
 setup 1.44.1
@@ -1081,6 +1121,64 @@ reseal
 run 26m test
 expect_rc "26m an empty RECORDINGS_DIR" 0
 invariants "26m"
+
+# 27. The multicast companion (concept 33 section 11.1): production's list names
+#     compose.multicast.yaml. test and dev get the file and the empty socket folder, owned like
+#     config/ (PUID:PGID of the container) with mode 0700; production's folder is not copied.
+with_companion() {
+  setup 1.45.0
+  sed -i 's#^COMPOSE_FILE=.*#COMPOSE_FILE=compose.yaml:compose.ct.yaml:compose.multicast.yaml:compose.updater.yaml#' "$P/.env"
+  echo "# compose.multicast.yaml of production" >"$P/compose.multicast.yaml"
+  mkdir -m 0700 "$P/multicast"
+  echo socket >"$P/multicast/multicast.sock"
+  reseal
+}
+companion_folder() { # companion_folder <case> <deploy folder of the target>
+  local got
+  got=$(stat -c '%a %u:%g' "$2/multicast" 2>/dev/null || echo none)
+  [ -d "$2/multicast" ] && [ "$got" = "700 $(stat -c '%u:%g' "$P/config")" ] && pass "$1 multicast/ mode 0700, owner of config/" || fail "$1 multicast/ is: $got"
+}
+with_companion
+run 27 test
+expect_rc "27 test with the companion" 0
+invariants "27"
+expect_file "27 COMPOSE_FILE of test names it" "$T191/.env" '^COMPOSE_FILE=compose.yaml:compose.ct.yaml:compose.multicast.yaml:compose.updater.yaml:compose.env.yaml$'
+expect_path "27 the compose file is copied" "$T191/compose.multicast.yaml" exists
+companion_folder 27 "$T191"
+expect_path "27 production's socket is not copied" "$T191/multicast/multicast.sock" missing
+expect_out "27 says so" 'ok +multicast/ for the socket of the multicast companion \(owner [0-9]+:[0-9]+, mode 0700\)'
+with_companion
+run 27b dev
+expect_rc "27b dev with the companion" 0
+invariants "27b"
+expect_file "27b COMPOSE_FILE of dev names it" "$T192/.env" '^COMPOSE_FILE=compose.yaml:compose.ct.yaml:compose.multicast.yaml:compose.env.yaml$'
+companion_folder 27b "$T192"
+# ... a folder Docker or an earlier copy left gets the right mode; what lies in it stays.
+with_companion
+mkdir -m 0755 "$T191/multicast"
+echo old >"$T191/multicast/multicast.sock"
+run 27c test
+expect_rc "27c an existing folder" 0
+companion_folder 27c "$T191"
+expect_path "27c its content stays" "$T191/multicast/multicast.sock" exists
+# ... a link in its place leads no write out of the target (H-2), also one planted while CT 191 stops.
+with_companion
+ln -s "$P/multicast" "$T191/multicast"
+refused 27d 'multicast in CT 191 is a symbolic link' test
+with_companion
+printf '%s\n%s\n' "$T191/multicast" "$P/multicast" >"$FAKE_DIR/plant_on_stop"
+run 27e test
+expect_rc "27e a link planted during the stop" nonzero
+expect_out "27e names it" 'multicast in CT 191 is a symbolic link'
+expect_calls "27e starts nothing" ' up -d$' absent
+invariants "27e"
+# ... the dry run names the folder and creates nothing.
+with_companion
+run 27f test --dry-run
+expect_rc "27f dry run" 0
+expect_out "27f names the folder" 'multicast/ for the socket of the multicast companion \(mode 0700, owner of config/\)'
+expect_path "27f creates nothing" "$T191/multicast" missing
+invariants "27f"
 
 if [ "$failures" -gt 0 ]; then
   echo "refresh.test.sh: $failures check(s) failed" >&2

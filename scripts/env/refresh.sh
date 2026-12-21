@@ -55,6 +55,9 @@ SPACE_MARGIN_BYTES=$((5 * 1024 * 1024 * 1024))
 # The phases in which the updater installs: Phase.Running() in server/internal/updater/updater.go.
 # Keep in step with it.
 RUNNING_PHASES=" checking backing_up pulling verifying restarting waiting "
+# The phases in which the updater switches the multicast companion on or off, or takes that back:
+# CompanionPhase.Running() in server/internal/updater/multicast.go. Keep in step with it.
+COMPANION_PHASES=" checking preparing starting restarting waiting removing "
 # Production's .env arrives under this name and replaces .env only once rewritten (step 6).
 INCOMING=.env.refresh-incoming
 
@@ -360,8 +363,9 @@ check_ct() {
   ok "CT $id: root disk $POOL/subvol-$id-disk-0, unprivileged, default id map"
 }
 
-# check_updater_files <deploy folder> <running version> <label>: no install and no migration under
-# way, from state.json and server.json of the updater's shared folder.
+# check_updater_files <deploy folder> <running version> <label>: no install, no order for the
+# multicast companion (concept 33: .env may name half of it) and no migration under way, from
+# state.json, multicast.json and server.json of the updater's shared folder.
 check_updater_files() {
   local dir=$1/updater version=$2 label=$3 phase rolling rec_version migrated
   if [[ -f "$dir/state.json" ]]; then
@@ -373,6 +377,13 @@ check_updater_files() {
     ok "$label: updater/state.json names no running install (phase ${phase:-none})"
   else
     ok "$label: no updater/state.json (the updater never installed)"
+  fi
+  if [[ -f "$dir/multicast.json" ]]; then
+    phase=$(jq -r '.phase // ""' "$dir/multicast.json" 2>/dev/null) ||
+      die "$label: updater/multicast.json does not parse; look at it in CT $SOURCE_ID and run again when the updater is idle"
+    [[ "$COMPANION_PHASES" != *" $phase "* ]] ||
+      die "$label: the updater is switching the multicast companion on or off (phase $phase); try again when it is done"
+    ok "$label: updater/multicast.json names no running order (phase ${phase:-none})"
   fi
   [[ -f "$dir/server.json" ]] || die "$label: no updater/server.json: cannot tell whether a migration runs (the server writes it at its start)"
   rec_version=$(jq -r '.version // ""' "$dir/server.json" 2>/dev/null) || die "$label: updater/server.json does not parse"
@@ -537,10 +548,10 @@ main() {
   fi
   inside_target "$TGT_DEPLOY"
   [[ -d "$TGT_DEPLOY" ]] || die "$DEPLOY in CT $TARGET_ID is not a folder"
-  for a in config cache updater; do
+  for a in config cache updater multicast; do
     if [[ -e "$TGT_DEPLOY/$a" || -L "$TGT_DEPLOY/$a" ]]; then inside_target "$TGT_DEPLOY/$a"; fi
   done
-  ok "the deploy folder of CT $TARGET_ID and its config, cache and updater hold no symbolic link"
+  ok "the deploy folder of CT $TARGET_ID and its config, cache, updater and multicast hold no symbolic link"
   local own=$TGT_DEPLOY/compose.env.yaml bolt_a
   [[ -f "$own" && ! -L "$own" ]] ||
     die "bolt (a): CT $TARGET_ID has no compose.env.yaml (scripts/env/setup-target.sh $TARGET --public-url ...); nothing copied"
@@ -641,6 +652,8 @@ main() {
     say "         or COMPOSE_PROJECT_NAME; empty updater/; remove .env.bak-* and compose*.yaml.bak-*;"
     local -a dry_files=()
     for name in "${tgt_files[@]}"; do [[ "$name" == compose.env.yaml ]] || dry_files+=("$name"); done
+    [[ " ${tgt_files[*]} " != *" compose.multicast.yaml "* ]] ||
+      say "         multicast/ for the socket of the multicast companion (mode 0700, owner of config/);"
     say "         then $INCOMING becomes .env, then ${dry_files[*]} (the files of the target's COMPOSE_FILE;"
     say "         one of production's list it leaves out is removed from the target)"
     say "  [7/10] destroy the snapshot, start CT $TARGET_ID, wait for Docker"
@@ -765,6 +778,17 @@ main() {
     n=$(find "$udir" -mindepth 1 -maxdepth 1 -printf . | wc -c)
     find "$udir" -mindepth 1 -delete || die "could not empty updater/ in CT $TARGET_ID"
     ok "updater/ is empty ($n entries of the last copy removed): its updater starts its own state"
+  fi
+  # The multicast companion comes along with production's list (concept 33 section 11.1), its socket
+  # folder does not. Docker would create a missing one as root, and the companion could not create
+  # its socket. The owner is the one of config/, which is PUID:PGID as this host sees it: the ids of
+  # an unprivileged container are shifted here, so the numbers in .env would name another user.
+  local mdir=$TGT_DEPLOY/multicast
+  if [[ " ${tgt_files[*]} " == *" compose.multicast.yaml "* ]]; then
+    ensure_dir "$mdir" "$cfg_owner" 0700
+    { chown "$cfg_owner" -- "$mdir" && chmod 0700 -- "$mdir"; } ||
+      die "could not set owner and mode of multicast/ in CT $TARGET_ID"
+    ok "multicast/ for the socket of the multicast companion (owner $cfg_owner, mode 0700)"
   fi
   local -a baks=()
   inside_target "$TGT_DEPLOY"
