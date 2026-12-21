@@ -3334,6 +3334,45 @@ unverändert und aktuell). Keine neuen Texte, daher kein `task web:check:fast`.
 
 **Bleibt:** H-a bis H-c (Design), L-2, N3 bis N5, N7, N8 wie entschieden.
 
+#### Nachtrag zur Schlussrunde (21. Dezember 2026): Befunde N-1 bis N-4 der Code-Schlussprüfung
+
+Lokale Commits über `46b2acc8f`, nichts gepusht. Je Befund ein Test, rot vor der Korrektur.
+
+- `97a3cb100` (N-1): Der Startfokus der Seite «Aufnahmen» bildete die Paare aus Reihe und Liste mit
+  zwei verschieden geordneten Listen; schlug nur «Fertig» oder nur die Regeln fehl, zielte er auf
+  «Erneut versuchen» der anderen Reihe, und die Seite blieb ohne Fokus. Die Paare entstehen jetzt
+  direkt. Tests `RecordingsPageTest.onlyTheFinishedRowFailedFocusesItsRetry` und
+  `onlyTheRulesFailedFocusesTheirRetry`.
+- `1a48e3d29` (N-4): Solange alle Reihen laden, hält «Programmführer» im Kopf den Fokus (wenn der Knopf
+  da ist) statt eines Filters, den es noch nicht gibt; sind die Reihen gelesen, geht der Fokus an den
+  Start der Seite weiter (erste Karte, Weg zum Führer, «Erneut versuchen»), ausser der Kopf hatte ihn
+  schon vorher (zurück aus dem Führer). Test `whileEveryRowLoadsTheFocusIsOnTheGuideInTheHead` mit
+  verzögerten Antworten.
+- `c05f00f7a` (N-2): Unter dem offenen Programmführer fordert die Seite «Fernsehen» keinen Fokus an
+  (`LiveTvPage(active = …)`, der Startfokus läuft nur ohne offenen Führer). Test
+  `LiveTvPageRoundTest.thePageBelowTheOpenGuideTakesNoFocusWhenItsChannelsChange`: Die Senderliste wird
+  bei offenem Führer mit einem Sender mehr neu gelesen, der Fokus bleibt im Führer; nach dem Schliessen
+  hat die Seite wieder einen Fokus.
+- `68047d660` (N-3): `TvSideMenu` ersetzt die Regel der Plattform nicht mehr. Es liest
+  `LocalBringIntoViewSpec` dort, wo das Menü aufgerufen wird (auf Fernsehern die Pivot-Regel), reicht
+  sie weiter und ergänzt ihr Ergebnis nur, wo unter oder über dem fokussierten Element weniger als
+  `safeY` frei bliebe. Neuer Test `ComponentsTest.aSideMenuKeepsTheRuleOfThePlatform` mit einer im Test
+  eingesetzten Pivot-Regel (bei genug Platz genau ihr Ergebnis); `aLongSideMenuKeepsTheSafeRoomBelowTheFocus`
+  und `aSideMenuThatFitsDoesNotMove` bleiben grün. Wie die Menüs am Gerät rollen, zeigen erst Bilder
+  vom Gerät.
+
+**Bestandstests:** keine angepasst. `LiveTvPageRoundTest` bekommt eine einstellbare Wartezeit für das
+Lesen der Sender (`channelWait`, ab Werk 0).
+
+**Geprüft:** gezielte Robolectric-Läufe je Punkt (rot vorher, grün nachher; dazu alle Tests unter
+`recordings` und `livetv`); `:app-tv:lintDebug` «0 errors, 7 warnings», alle in unveränderten Dateien;
+`task android:check:fast BASE=46b2acc8f` Ausgang 0 (`:app-tv:testDebugUnitTest` 456 Tests, 0 Fehler,
+0 übersprungen).
+
+**Offene Frage (notiert, nicht behoben):** `NotificationsFeature.kt:99`, `watches()` liest
+`allowed[graph]?.value`; fehlt der Eintrag beim ersten Lesen, bemerkt `snapshotFlow` ein später
+erteiltes Recht nicht. Praktisch unwahrscheinlich, weil der Eintrag im Overlay der Shell entsteht.
+
 #### Schritt C insgesamt
 
 Die TV-App kann Aufnahmen: den Aufnahmebereich neben den Sendern und die Seite «Aufnahmen», die
