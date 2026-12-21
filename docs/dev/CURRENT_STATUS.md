@@ -2799,6 +2799,36 @@ Belege: C-1 vorher rot (`POST /live/recordings` mit `instant: true`), N-1, N-2 u
 Danach `src/features/livetv` 394 von 394, `vitest related` 1816 von 1816 (123 Dateien), ESLint, stylelint, Prettier,
 `tsc` und i18n ohne Fehler, die fünf Fernseh-Specs 47 grün (Chromium und Firefox).
 
+**Teil C: Android, gemeinsamer Kern und Handy** (21. Dezember 2026; Commits `e50e87262` leere Zelle und beendete
+Sendung, `3d603fe9f` Kern, `3ad93440f` Führer der Handy-App, `2d0bb4f43` Meldung über der Systemleiste, `264f2135c` Lint). Der Führer der
+TV-App folgt auf demselben Kern.
+
+- **Kern** (`android/core/player`): `LiveGuideAxis.kt` hat die Achse (`LiveGuideAxis.of` mit `dataUntil`, ohne den Wert
+  24 Stunden), Tage, Sprung (`jump`, auch über Tage von 23 und 25 Stunden), markierten Tag (`shownDay`), Fenster
+  (`LiveGuideWindows`), Zellen (`liveGuideCells` mit `LiveGuideCellKind`), Zeilen (`LiveGuideRows`, erst beim Lesen
+  gebaut und nie verglichen) und die Wörter der Tage (`LiveGuideDays`). `LiveGuideLoader` lädt die gewünschten Fenster
+  nacheinander, erst wenn das Rollen 150 ms ruht, bricht Unerwünschtes ab, fragt mit «Nochmals» nur nach
+  Fehlgeschlagenem und behält sechs Fenster.
+- **Handy:** Der Führer hatte keine Gruppenwahl und reichte 24 Stunden. Jetzt stehen Gruppen und Tage je in einer
+  rollenden Zeile über dem Raster, hochkant und quer zusammen mit ihm im Bild. Eine Gruppe aus dem Führer gilt auch für
+  die Senderliste. Sendernamen und Platzhalter stehen sofort; gezeichnet wird nur, was nahe am Bildschirm ist. Titel und
+  Kennzeichen bleiben im sichtbaren Teil der Zelle, die Beschreibung hat eine feste Höhe. Nach einem Sprung ist die
+  markierte Zelle neutral umrandet, nach einem Tipp orange. Auf niedrigen Bildschirmen (unter 600 dp für den Inhalt)
+  steht die Legende am Ende der Beschreibung.
+- **Fehler behoben:** Eine leere Zelle an einem späteren Zeitpunkt bot «Aufnehmen» und nahm sofort auf (C-1). Blieb der
+  Aufnahmedialog über das Ende der laufenden Sendung hinaus offen, nahm die Bestellung die nächste Sendung auf (R-2);
+  jetzt schliesst er mit «beendet». Meldungen stehen über dem offenen Führer; auf Vollbildseiten ragten sie in die
+  Systemleiste. Nach einer Bestellung liest der offene Führer seine Kennzeichen neu.
+- **TV, noch offen:** C-1 (`guideRecordKey` und `GuideChoiceMenu` in `LiveTvGuideChoice.kt`) und R-2 (`onRecord` in
+  `TvRecordings.kt`) stecken auch dort. Meldungen sind im TV sichtbar (`TvToastHost` liegt über allem).
+
+Belege Teil C: vorher rot 3 von 38 (C-1 und R-2) und der Test der Meldung (`the message ends at 880.0, the bar starts at
+867.0`), danach grün. `:app-mobile:testPlayDebugUnitTest` für Fernsehen, Aufnahmen und Navigation 314 von 314, darunter
+neu `LiveTvGuideDaysScreenTest` (Handy hochkant, quer und klein, Tablet, Schrift 200 %). Kern `LiveGuide*` 32 von 32,
+Führertests der TV-App 49 von 49, `app-tv` unverändert. `task android:check:fast BASE=750de5d82` Ausgang 0. Lint: zuerst
+rot mit zwei Fehlern aus früheren Commits des Zweigs (`Navigator.kt`, `LiveTvRecordings.kt`), mit `264f2135c` behoben;
+danach Handy und TV 0 Fehler. Nicht geprüft: auf einem Gerät oder Emulator.
+
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
 Was beide Apps vor den Seiten brauchen, ohne sichtbare Änderung. Commits `d8213286e` (Naht im Player),
