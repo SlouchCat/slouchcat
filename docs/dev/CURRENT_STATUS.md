@@ -2967,6 +2967,46 @@ ausser N-4), ab `17e62835f`, nur lokal:
   nichts und bleibt wie sie ist. `marksOf`, `guideMarkWords`, `toEndMs` mit `GROWTH_EDGE_MS` und
   `stopWordsAfter` liegen in `app-mobile` und sind dort nachzubauen.
 
+**Schlussrunde nach den Nachprüfungen** (`pruefung-7b-design-2.md` K-1, K-2; `pruefung-7b-korr2-code.md` M-1,
+M-2, H-a, H-b, H-d, H-e, H-g, H-h, H-j), ab `1d0dd31f3`, nur lokal. Jeder Fehler mit Test, rot durch
+vorübergehendes Zurücksetzen der Korrektur im selben Stand, danach grün. Neue Prüfungen von Textbreiten und
+Farben laufen mit nativer Grafik (`@GraphicsMode(NATIVE)`, wie in der TV-App), weil Robolectric sonst Text etwa ein
+Pixel je Buchstabe misst.
+
+- `cf8508bda` K-1: zwei Spalten in «Fernsehen» ab 700 dp **Inhaltsbreite** (`BoxWithConstraints`, `areaBesideList`),
+  also neben der Seitenspalte von 236 dp erst ab 936 dp Fenster; bei 840 dp der Handy-Aufbau mit Kurzzeile. Rot:
+  `at840TheAreaStaysInTheList`, `withRecordings840`.
+- `63c887f90` K-2: Etikett auf der Karte ab 150 % Schrift ohne Symbol (`tagMarkIcon`); es durfte schon die ganze
+  Bildbreite abzüglich 6 dp je Seite nutzen. Rot: «Abgeschlossen» bei 412 dp und 200 % auf zwei Zeilen. Bei 100 %
+  unverändert, auch die Bibliothek.
+- `52bf551e4` M-1: Wörter der Kennzeichen nur, wenn alle in die Zelle passen (`guideMarksFit`, Breiten einmal je
+  Raster mit `rememberTextMeasurer` gemessen), sonst Punkt bzw. Raute und Kante, das Wort bleibt in der Ansage.
+  Rot: 30-Minuten-Folge mit zwei Kennzeichen bei 200 % (de und en) zeigte die Wörter. H-a: die Legende sagt
+  Überschrift, die drei Wörter und den Satz als eine Ansage (wie die TV-App). H-b: `clip` nur an Zellen mit
+  Kennzeichen, eine Zelle ohne Kennzeichen zeichnet den Titel in einer `Box` ohne `Column` (rot: Ebene an «Vorher»).
+  H-j: ohne Aufnahme-Knopf keine leere `FlowRow` (rot: 16 statt 8 px Abstand). Neu: «Diesen Sender schauen» ist
+  bei 200 % auf einem kurzen Handy durch Rollen erreichbar und spielt (ohne roten Lauf, das Verhalten bestand).
+- `2e1843bef` M-2: «aufgezeichnet bis» rechnet ab `startedAt`, ohne Beginn ab `windowStart` (`recordedUntil`).
+  Rot: Beginn 3 Minuten nach dem Fenster ergab 3 Minuten zu früh.
+- `7929abeca` H-h (Kern, erbt die TV-App): ein Eintrag gilt erst als gefragt, wenn gefragt wird; `refresh()` fragt
+  die schon gezeigten Einträge nach, auch wenn die Liste unverändert zurückkommt (sie löst dann kein neues
+  Sammeln aus). Rot: ohne Server nie nachgefragt.
+- `2f973b7ab` H-e: `ToneUseTest` prüft die gezeichneten Pixel: «Zuletzt gesehen» in `tx2` ohne Akzent und ohne
+  `ok`, «Aufnahme beenden» in `danger` (rot mit Akzent bzw. `Secondary` an der Aufrufstelle). H-g: KDoc der
+  Testschlüssel steht wieder über `RecordingDetailKeys`.
+- H-d bleibt: Die Texte der Ersatzkarte sind absichtlich stumm (`clearAndSetSemantics`, Muster der App); ohne den
+  Schlüssel `FallbackTitle` sieht kein Test den gezeichneten Titel. `hideFromAccessibility` würde das Muster ändern
+  und beim Zusammenfassen der Zeile ungewiss vorlesen; eine reine Funktion prüfte nur `episodeName`, nicht den Aufruf.
+- **Geänderte Zeilen in vorhandenen Tests:** `LiveTvRecordingsScreenTest.wide()` rechnet die Inhaltsbreite (Fenster
+  minus 236 dp ab 700 dp Fenster, K-1); `LiveTvGuideRecordingsTest.theLegendAndTheRecordingsButton` erwartet die
+  ganze Ansage statt nur der Überschrift (H-a; die alte Erwartung hielt den Fehler fest). Die alten Prüfungen von
+  `LAST_WATCHED_TONE` und `DETAIL_STOP_KIND` bleiben neben den neuen.
+- Belege (im Käfig, nacheinander): rot vor den Korrekturen 12 von 71 bzw. 1 von 4 (Kern); grün
+  `:app-mobile` mit `--tests '*livetv*' '*recordings*' '*player*' '*media*'` 347 Tests, 0 Fehler; `:core:browse:testDebugUnitTest`
+  170 Tests, 0 Fehler; `task android:check:fast BASE=1d0dd31f3` Ausgang 0 (app-mobile 881, app-tv 324,
+  core:browse 170 Tests, 0 Fehler, 0 übersprungen).
+- Bleiben (Entscheid Koordinator): H-c, H-f, H-i, H-k, die rollende Tafel, «4 ungelesen» im Eingang.
+
 ### Bau: Paket 7, Schritt C (TV)
 
 Konzept 32, Paket 7, Schritt C: die Aufnahmen in der Android-TV-App (`android/app-tv`), nur lokal auf
