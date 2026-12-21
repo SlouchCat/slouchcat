@@ -30,7 +30,8 @@ const (
 	MaxRules = 100
 	// SandboxRuleLife is how long a rule created in sandbox mode plans (K32-S-23).
 	SandboxRuleLife = 48 * time.Hour
-	// ruleHorizon is how far ahead a rule plans: the window of the programme data (section 7.6).
+	// ruleHorizon is how far ahead a rule plans (section 7.6). Programme data reach further since
+	// decision E-M24 (epg.WindowAhead, 7 days); a rule does not follow them.
 	ruleHorizon = 48 * time.Hour
 )
 

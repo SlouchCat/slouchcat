@@ -51,6 +51,20 @@ func (e *planEnv) ids(profile int64, view string) ([]string, int) {
 	return out, list.Total
 }
 
+// A single recording may be ordered as far ahead as programme data are stored (7 days, decision
+// E-M24): the horizon of 48 hours holds for series rules only.
+func TestCreateSingleDaysAhead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e := newPlanEnv(t, false)
+		start := time.Now().Add(6 * 24 * time.Hour)
+		e.live.setProgrammes(chOne, live.ChannelProgramme{Start: start, End: start.Add(time.Hour), Title: "Tatort"})
+		rec, created, err := e.single(pPrimary, chOne, start)
+		if err != nil || rec == nil || !created || rec.State != model.RecordingPlanned || !rec.Start.Equal(start) {
+			t.Fatalf("order 6 days ahead: %+v, created %v, %v", rec, created, err)
+		}
+	})
+}
+
 // A single recording: the server finds the programme through the channel and copies it; the window
 // is the programme with five minutes before and after it. A second order of the account returns
 // the recording that exists (K32-T-30), to a profile that may not see it without content (O-4);
