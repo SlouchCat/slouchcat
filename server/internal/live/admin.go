@@ -426,6 +426,7 @@ func (s *Service) DeleteSource(ctx context.Context, sourceID int64) error {
 	if n == 0 {
 		return model.ErrNotFound
 	}
+	s.refreshNowNext(ctx) // the programmes of the source went with it
 	return s.reload(ctx)
 }
 

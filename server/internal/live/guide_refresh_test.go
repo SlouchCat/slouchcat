@@ -56,3 +56,31 @@ func TestGuideReadAnewAfterTheMigration(t *testing.T) {
 	load("after the migration", model.LiveSyncOK, 1)
 	load("after that load", model.LiveSyncUnchanged, 2)
 }
+
+// TestGuideGoesWithItsSource: with a programme source its programmes leave now and next and the
+// reach of the guide at once, not with the next refresh of the table in memory.
+func TestGuideGoesWithItsSource(t *testing.T) {
+	e, _, own := ownGuideEnv(t)
+	viewer := viewerSession(1, 1, 10)
+	state := func() (now bool, until time.Time) {
+		t.Helper()
+		chs, err := e.channels(t.Context(), nil, viewer)
+		if err != nil || len(chs) != 1 {
+			t.Fatalf("channels: %+v %v", chs, err)
+		}
+		g, err := e.s.GuideAnswer(t.Context(), nil, viewer, model.LiveGuideWindow{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return chs[0].Now != nil, g.DataUntil
+	}
+	if now, until := state(); !now || until.IsZero() {
+		t.Fatalf("before: now %v, dataUntil %v", now, until)
+	}
+	if err := e.s.DeleteSource(t.Context(), own.ID); err != nil {
+		t.Fatal(err)
+	}
+	if now, until := state(); now || !until.IsZero() {
+		t.Errorf("after the source went: now %v, dataUntil %v; want none", now, until)
+	}
+}
