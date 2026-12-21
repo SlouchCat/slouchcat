@@ -195,8 +195,9 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
   const { refetch: refetchList } = list;
   useEffect(() => {
     if (leftRunning.left.length === 0) return undefined;
-    // A reading on its way already answers after `running`: it is not started anew.
-    void refetchList({ cancelRefetch: false });
+    // Anew, also when a reading is on its way: it may have started before the server moved the
+    // episode (N-4 of the check).
+    void refetchList();
     const timer = setTimeout(
       () =>
         setLeftRunning((current) => (current === leftRunning ? { ...current, left: [] } : current)),

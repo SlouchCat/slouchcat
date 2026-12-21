@@ -524,6 +524,57 @@ describe('the episodes of a series', () => {
     }
   });
 
+  it('reads the list anew when a reading from before the end is still on its way (N-4)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const now = episode('r4', 4, { state: 'recording', start: at(-20), end: at(1) });
+      const done = { ...now, state: 'completed' as const };
+      let ended = false;
+      let listReadsAfterEnd = 0;
+      let answerRunning: (() => void) | undefined;
+      recordingsApi({
+        channels,
+        views: {
+          // The first reading after the end hangs (it started before the server moved the
+          // episode); a new one has the episode as ended.
+          library: async (url) => {
+            if (url.searchParams.get('series') !== KEY) return json(page([]));
+            if (!ended) return json(page([one]));
+            listReadsAfterEnd += 1;
+            if (listReadsAfterEnd === 1) {
+              await new Promise<void>(() => undefined);
+            }
+            return json(page([one, done]));
+          },
+          running: async () => {
+            if (!ended) return json(page([now]));
+            await new Promise<void>((resolve) => {
+              answerRunning = resolve;
+            });
+            return json(page([]));
+          },
+        },
+        rules: () => json({ items: [rule('s1', 'Der Bergdoktor', { seriesKey: KEY })] }),
+      });
+      renderApp(`/tv/recordings/series/${KEY}`);
+      const season = await screen.findByRole('region', { name: 'Staffel 1' });
+      await waitFor(() => expect(within(season).getAllByRole('listitem')).toHaveLength(2));
+      ended = true;
+      await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+      await waitFor(() => expect(answerRunning).toBeDefined());
+      await waitFor(() => expect(listReadsAfterEnd).toBe(1));
+      act(() => answerRunning?.());
+      const fourth = () =>
+        within(season)
+          .getAllByRole('listitem')
+          .find((item) => item.textContent?.includes('E04'));
+      await waitFor(() => expect(fourth()).toHaveTextContent('Abgeschlossen'));
+      expect(listReadsAfterEnd).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('drops a held episode after a while when the list cannot be read again (W-2 of the final review)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
