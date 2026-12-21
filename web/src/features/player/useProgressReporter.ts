@@ -60,6 +60,12 @@ interface ReporterOptions {
    * and at once on play and seek when it is older. Absent for the library: nothing changes there.
    */
   reportEveryMs?: number;
+  /**
+   * The playback of a source ended (by the server) or failed: its duty to report is over, and the
+   * timer and a resume send nothing more (the session must not be kept alive). Absent for the
+   * library: nothing changes there.
+   */
+  finished?: boolean;
 }
 
 /** Sends a report of the current state now; resolves once the sink answered (or failed). */
@@ -87,6 +93,7 @@ export function useProgressReporter({
   send: sink = titleSink,
   onStopped,
   reportEveryMs,
+  finished = false,
 }: ReporterOptions): ReportNow {
   const seq = useRef(1);
   const reportNow = useRef<ReportNow>(() => Promise.resolve());
@@ -94,9 +101,12 @@ export function useProgressReporter({
   const lastSentAt = useRef(0);
   const answer = useRef(onProgress);
   const stopped = useRef(onStopped);
+  // Read by the timer: a change must not restart the effect (its cleanup reports).
+  const over = useRef(finished);
   useEffect(() => {
     answer.current = onProgress;
     stopped.current = onStopped;
+    over.current = finished;
   });
   const playedMs = useRef(0);
   const playingSince = useRef<number | null>(null);
@@ -165,7 +175,7 @@ export function useProgressReporter({
     };
     // Resuming or seeking after a long pause asks for a piece at once: report before it does.
     const onResume = () => {
-      if (due()) void send(stateNow());
+      if (!over.current && due()) void send(stateNow());
     };
     const onWaiting = () => stopClock();
     const onPause = () => {
@@ -186,7 +196,7 @@ export function useProgressReporter({
     // One timer for the life of the player: `playing` every 10 s; with a duty to report also
     // `paused` (no played time) whenever the last report is that old.
     const interval = window.setInterval(() => {
-      if (element.ended) return;
+      if (element.ended || over.current) return;
       if (!element.paused) void send('playing');
       else if (due()) void send('paused');
     }, PROGRESS_INTERVAL_MS);

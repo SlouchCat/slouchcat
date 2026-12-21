@@ -643,7 +643,9 @@ describe('the duty to report of a recording', () => {
     const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
     const { calls } = mockApi({
       ...routes(),
-      'GET /live/recordings/sessions/*/index.m3u8': () => new Response('#EXTM3U', { status: 200 }),
+      'GET /live/recordings/sessions/*/index.m3u8': () =>
+        new Response('#EXTM3U\n#EXTINF:4.000,\nseg/0\n', { status: 200 }),
+      'GET /live/recordings/sessions/*/seg/0': () => problem(409, 'progress_required'),
     });
     const { container } = renderApp(`/tv/recordings/${ID}/play`);
     const video = await videoOf(container);
@@ -664,6 +666,101 @@ describe('the duty to report of a recording', () => {
     });
     expect(media.currentTime).toBe(900);
     expect(screen.queryByText('Wiedergabe nicht möglich')).toBeNull();
+  });
+
+  it('fails instead of reloading when the stream does not show the refusal for want of a report (H-d)', async () => {
+    stubMedia();
+    const load = vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
+    const { calls } = mockApi({
+      ...routes(),
+      'GET /live/recordings/sessions/*/index.m3u8': () =>
+        new Response('#EXTM3U\n#EXTINF:4.000,\nseg/0\n', { status: 200 }),
+      'GET /live/recordings/sessions/*/seg/0': () => new Response('x', { status: 206 }),
+    });
+    const { container } = renderApp(`/tv/recordings/${ID}/play`);
+    const video = await videoOf(container);
+    act(() => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+    await screen.findByRole('button', { name: 'Pause' });
+    const reported = reports(calls).length;
+    act(() => {
+      video.dispatchEvent(new Event('error'));
+    });
+    // A decoding error is no refusal: no report, no reload, a failure.
+    expect(await screen.findByText('Wiedergabe nicht möglich')).toBeInTheDocument();
+    expect(load).not.toHaveBeenCalled();
+    expect(reports(calls)).toHaveLength(reported);
+  });
+
+  it('touches no destroyed hls.js when the report answers after the player went (H-c)', async () => {
+    stubMedia();
+    useHlsJs();
+    const answers: (() => void)[] = [];
+    mockApi({
+      ...routes(),
+      'POST /live/recordings/sessions/*/progress': () =>
+        new Promise<Response>((resolve) => {
+          answers.push(() => resolve(new Response(null, { status: 204 })));
+        }),
+    });
+    const { container, unmount } = renderApp(`/tv/recordings/${ID}/play`);
+    const video = await videoOf(container);
+    await waitFor(() => expect(hlsMock.instances).toHaveLength(1));
+    act(() => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+    await screen.findByRole('button', { name: 'Pause' });
+    hlsMock.log.length = 0;
+    act(() => hlsMock.instances[0]!.emitError(fragmentError('progress_required')));
+    await waitFor(() => expect(answers.length).toBeGreaterThan(0));
+    unmount();
+    await act(async () => {
+      answers.forEach((answerReport) => answerReport());
+      await vi.advanceTimersByTimeAsync(100);
+    });
+    expect(hlsMock.log).not.toContain('startLoad');
+  });
+
+  it('reports nothing more once the server ended the session (N-1)', async () => {
+    stubMedia();
+    const { calls } = mockApi({
+      ...routes(),
+      'POST /live/recordings/sessions/*/progress': () => problem(404, 'not_found'),
+    });
+    const { container } = renderApp(`/tv/recordings/${ID}/play`);
+    const video = await videoOf(container);
+    act(() => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause' }));
+    await waitFor(() =>
+      expect(screen.getByRole('main', { name: 'Videoplayer' })).toHaveAttribute(
+        'data-ended-reason',
+        'admin',
+      ),
+    );
+    const sent = reports(calls).length;
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(reports(calls)).toHaveLength(sent);
+  });
+
+  it('reports nothing more after the playback failed (N-1)', async () => {
+    stubMedia();
+    useHlsJs();
+    const { calls } = mockApi(routes());
+    const { container } = renderApp(`/tv/recordings/${ID}/play`);
+    const video = await videoOf(container);
+    await waitFor(() => expect(hlsMock.instances).toHaveLength(1));
+    act(() => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+    await screen.findByRole('button', { name: 'Pause' });
+    act(() => hlsMock.instances[0]!.emitError(fragmentError('recording_not_playable')));
+    expect(await screen.findByText('Wiedergabe nicht möglich')).toBeInTheDocument();
+    const sent = reports(calls).length;
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(reports(calls)).toHaveLength(sent);
   });
 
   it('keeps its stream when a refetch brings another title (no second load, same position)', async () => {

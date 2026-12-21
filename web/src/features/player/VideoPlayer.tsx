@@ -204,6 +204,38 @@ async function streamStatus(streamUrl: string): Promise<number | undefined> {
 }
 
 /**
+ * What the stream of a source says about the failed piece of the native player, which does not
+ * tell why it failed: the status of the playlist, and the problem code of its first piece when
+ * that answers 409 (a source refuses every piece for want of a report, so the first one shows it).
+ */
+async function pieceRefusal(streamUrl: string): Promise<{ status?: number; code?: string }> {
+  try {
+    const url = new URL(apiUrl(streamUrl), window.location.href);
+    const playlist = await fetch(new Request(url, { cache: 'no-store' }));
+    if (!playlist.ok) {
+      void playlist.body?.cancel();
+      return { status: playlist.status };
+    }
+    const piece = (await playlist.text())
+      .split('\n')
+      .map((line) => line.trim())
+      .find((line) => line !== '' && !line.startsWith('#'));
+    if (!piece) return { status: playlist.status };
+    const answer = await fetch(
+      new Request(new URL(piece, url), { headers: { Range: 'bytes=0-0' }, cache: 'no-store' }),
+    );
+    if (answer.status !== 409) {
+      void answer.body?.cancel();
+      return { status: playlist.status };
+    }
+    const body = (await answer.json().catch(() => undefined)) as { code?: unknown } | undefined;
+    return { status: playlist.status, code: typeof body?.code === 'string' ? body.code : undefined };
+  } catch {
+    return {};
+  }
+}
+
+/**
  * Whether the stream token of this playback was revoked: the server answers 401 for a stopped
  * session (admin, watch-time limit, logout).
  */
@@ -386,6 +418,8 @@ export function VideoPlayer({
     send: source?.report,
     onStopped: source ? onRevoked : undefined,
     reportEveryMs,
+    // The duty to report of a source ends with its playback (review of the correction round N-1).
+    finished: source !== undefined && (ended !== null || failed),
   });
 
   // A source's stream refused a piece for want of a report (409 `requiredCode`): report, then
@@ -859,7 +893,10 @@ export function VideoPlayer({
             // the 409 counts as the refusal, whose repetition REPORT_RECOVERY_MS turns into a failure.
             const code = streamProblemCode(data.networkDetails);
             if (code === undefined || code === requiredCode) {
-              recoverByReport(() => hls.startLoad());
+              // The report may answer after this instance was destroyed (H-c).
+              recoverByReport(() => {
+                if (!cancelled) hls.startLoad();
+              });
             } else {
               hls.stopLoad();
               setFailed(true);
@@ -912,6 +949,8 @@ export function VideoPlayer({
   useEffect(() => {
     const element = video.current;
     if (!element) return;
+    // A probe or report that answers after the cleanup touches nothing (H-c).
+    let disposed = false;
     let seekStarted: number | null = null;
     let seeked = false;
     const finishSeek = () => {
@@ -982,19 +1021,22 @@ export function VideoPlayer({
     const onError = () => {
       if (engine === 'hlsjs' || switchedAway.current) return;
       if (requiredCode !== undefined) {
-        // A source with a duty to report: the element does not say why a piece failed, and only
-        // pieces refuse for want of a report. Report first, then ask the playlist: gone (401, the
-        // source's status) ends the playback, a readable one reloads at the position (once per
-        // REPORT_RECOVERY_MS), anything else (409 `recording_not_playable`) is a failure.
+        // A source with a duty to report: the element does not say why a piece failed. Ask the
+        // stream first: gone (401, the source's status) ends the playback; only a piece that
+        // answers the refusal for want of a report (409 `requiredCode`) is reported and reloaded
+        // at the position, limited as on the way of hls.js (REPORT_RECOVERY_MS); anything else
+        // (a decoding error, 409 `recording_not_playable`) is a failure (H-d).
         const atMs = element.currentTime * 1000;
-        recoverByReport(() => {
-          void streamStatus(info.streamUrl).then((status) => {
-            if (status === 401 || status === goneStatus) onRevoked();
-            else if (status !== undefined && status < 400) {
+        void pieceRefusal(info.streamUrl).then(({ status, code }) => {
+          if (disposed) return;
+          if (status === 401 || status === goneStatus) onRevoked();
+          else if (code === requiredCode) {
+            recoverByReport(() => {
+              if (disposed) return;
               reloadAtMs.current = atMs;
               element.load();
-            } else setFailed(true);
-          });
+            });
+          } else setFailed(true);
         });
         return;
       }
@@ -1020,6 +1062,7 @@ export function VideoPlayer({
     element.addEventListener('durationchange', onDuration);
     element.addEventListener('error', onError);
     return () => {
+      disposed = true;
       element.removeEventListener('loadedmetadata', onLoadedMetadata);
       element.removeEventListener('playing', onPlaying);
       element.removeEventListener('seeking', onSeeking);
