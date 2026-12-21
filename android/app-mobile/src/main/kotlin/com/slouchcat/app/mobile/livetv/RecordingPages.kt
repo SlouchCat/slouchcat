@@ -52,7 +52,7 @@ import com.slouchcat.core.strings.R
  * Where a recording opens (concept 32, 14.4 and 14.8): a group of a series on the page
  * «Aufnahmen» its series, every other its details.
  */
-fun recordingRoute(recording: LiveRecording): Any {
+internal fun recordingRoute(recording: LiveRecording): Any {
     val key = recording.seriesKey
     return if (recording.kind == LiveRecordingKind.LiveRecordingKindSeries && recording.episodes != null && key != null) RecordingSeriesRoute(key) else RecordingRoute(recording.id)
 }

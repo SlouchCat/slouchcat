@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class RecordingsAddressTest {
     @Test
-    fun theRecordingsAddressOpensTheTvUnderStart() {
+    fun theRecordingsAddressOpensTheRecordingsUnderStart() {
         val feature = LiveTvFeature()
         // B6: the push messages about recordings open the page «Aufnahmen».
         assertEquals(AppLink("start", listOf(RecordingsRoute())), feature.link("/tv/recordings"))

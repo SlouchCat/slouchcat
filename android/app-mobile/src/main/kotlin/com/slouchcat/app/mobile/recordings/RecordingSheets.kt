@@ -46,7 +46,7 @@ sealed interface RecordingSheet {
 }
 
 /** Test tags of the sheets. */
-object RecordingSheetKeys {
+internal object RecordingSheetKeys {
     const val CONFIRM = "recording-sheet-confirm"
     const val OPEN = "recording-sheet-open"
     const val REMOVE = "recording-sheet-remove"
@@ -54,11 +54,11 @@ object RecordingSheetKeys {
 }
 
 /** Whether a finished recording offers anything in [RecordingSheet.Actions]: its page or, with `canEdit`, «Löschen». */
-fun hasActions(recording: LiveRecording, events: RecordingEvents): Boolean = events.open != null || (recording.canEdit && !recording.notRunHere)
+internal fun hasActions(recording: LiveRecording, events: RecordingEvents): Boolean = events.open != null || (recording.canEdit && !recording.notRunHere)
 
 /** Shows [sheet]; a confirmed action goes to [events], every way out to [onClose]; [onSheet] opens the next one. */
 @Composable
-fun RecordingSheetHost(sheet: RecordingSheet?, events: RecordingEvents, onClose: () -> Unit, onSheet: (RecordingSheet) -> Unit = {}) {
+internal fun RecordingSheetHost(sheet: RecordingSheet?, events: RecordingEvents, onClose: () -> Unit, onSheet: (RecordingSheet) -> Unit = {}) {
     when (sheet) {
         null -> Unit
         is RecordingSheet.Actions -> {
@@ -147,7 +147,7 @@ private fun PlannedSheet(recording: LiveRecording, events: RecordingEvents, onCl
 
 /** A question before what cannot be undone (`SheetHeadIcon` warning, «Abbrechen», the action in the danger colour). */
 @Composable
-fun Question(title: String, body: String, confirm: String, onConfirm: () -> Unit, onClose: () -> Unit) {
+internal fun Question(title: String, body: String, confirm: String, onConfirm: () -> Unit, onClose: () -> Unit) {
     SlouchcatSheet(title, onDismiss = onClose) {
         SheetHeadIcon(SlouchcatIcon.Alert, warning = true)
         SheetTitle(title, centered = true)

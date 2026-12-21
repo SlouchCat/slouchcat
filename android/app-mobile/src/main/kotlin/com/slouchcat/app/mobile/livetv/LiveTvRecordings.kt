@@ -164,7 +164,7 @@ internal fun RecordingLiveMark(channel: LiveChannel?) {
  * `null` while the profile has no recordings (no folder, no right): the page stays as before (E-M9).
  */
 @Composable
-fun liveTvRecordings(
+internal fun liveTvRecordings(
     session: SessionManager,
     repository: RecordingsRepository,
     notices: ShellNotices,
@@ -345,7 +345,7 @@ private const val AREA = "livetv-recordings"
 private const val ACTIONS = "livetv-recording-actions"
 
 /** The tab of a [com.slouchcat.app.mobile.browse.RecordingsRoute] (`library`, `running`, `upcoming`, `rules`). */
-fun recordingsTab(key: String?): RecordingsTab = RecordingsTab.entries.firstOrNull { it.name.lowercase() == key } ?: RecordingsTab.Library
+internal fun recordingsTab(key: String?): RecordingsTab = RecordingsTab.entries.firstOrNull { it.name.lowercase() == key } ?: RecordingsTab.Library
 
 /** The key of [tab] in a [com.slouchcat.app.mobile.browse.RecordingsRoute]. */
-fun recordingsTabKey(tab: RecordingsTab): String = tab.name.lowercase()
+internal fun recordingsTabKey(tab: RecordingsTab): String = tab.name.lowercase()

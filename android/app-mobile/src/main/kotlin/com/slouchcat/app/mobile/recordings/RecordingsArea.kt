@@ -48,13 +48,13 @@ import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.strings.R
 
 /** Test tags of the area of the recordings on «Fernsehen». */
-object RecordingsAreaKeys {
+internal object RecordingsAreaKeys {
     const val SUMMARY = "recordings-summary"
     const val AREA = "recordings-area"
 }
 
 /** The planned recordings as the area and the tab show them: waiting ones first (7.1, 14.2). */
-fun plannedOrder(list: List<LiveRecording>): List<LiveRecording> = list.sortedBy { it.state != LiveRecordingState.LiveRecordingStateWaiting }
+internal fun plannedOrder(list: List<LiveRecording>): List<LiveRecording> = list.sortedBy { it.state != LiveRecordingState.LiveRecordingStateWaiting }
 
 /**
  * The short line above the channel list (concept 32, E-M13; mockup `#handy/weiche-bereich~c`):
@@ -62,7 +62,7 @@ fun plannedOrder(list: List<LiveRecording>): List<LiveRecording> = list.sortedBy
  * the area below the list ([onShow]). One control with one text for the screen reader.
  */
 @Composable
-fun RecordingsSummary(state: RecordingsUiState, onShow: () -> Unit, modifier: Modifier = Modifier) {
+internal fun RecordingsSummary(state: RecordingsUiState, onShow: () -> Unit, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     val storage = (state.storage as? Loadable.Ready)?.value ?: return
     val shape = RoundedCornerShape(SlouchcatDimens.radius)
@@ -109,7 +109,7 @@ fun RecordingsSummary(state: RecordingsUiState, onShow: () -> Unit, modifier: Mo
  * planned recordings, at most two series rules, the three last recordings; each block with «Alle»
  * to its tab ([onAll]; none while the app has no page «Aufnahmen») and a sentence when it is empty. [onSheet] opens a sheet of the page.
  */
-fun LazyListScope.recordingsArea(
+internal fun LazyListScope.recordingsArea(
     state: RecordingsUiState,
     images: ServerImages?,
     events: RecordingEvents,

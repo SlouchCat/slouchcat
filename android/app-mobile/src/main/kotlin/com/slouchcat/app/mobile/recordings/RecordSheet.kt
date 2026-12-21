@@ -40,7 +40,7 @@ import java.time.OffsetDateTime
  * `null` without programme data), [running] = it runs now (an instant recording, «Sendung
  * aufnehmen»), else a future one («Aufnahme programmieren»).
  */
-data class RecordTarget(
+internal data class RecordTarget(
     val channelId: Long,
     val channelName: String,
     val logo: Any?,
@@ -51,7 +51,7 @@ data class RecordTarget(
 )
 
 /** The choice of the sheet «Aufnehmen». */
-sealed interface RecordChoice {
+internal sealed interface RecordChoice {
     /** «Nur diese Sendung». */
     data object Once : RecordChoice
 
@@ -63,7 +63,7 @@ sealed interface RecordChoice {
 }
 
 /** Test tags of the sheet «Aufnehmen». */
-object RecordSheetKeys {
+internal object RecordSheetKeys {
     const val ONCE = "record-once"
     const val SERIES = "record-series"
     const val SUBMIT = "record-submit"
@@ -83,7 +83,7 @@ private val LENGTHS = listOf(LiveRecordingCreate.Minutes._30, LiveRecordingCreat
  * stays (E-M5: the server decides, an instant recording it refuses shows as a message).
  */
 @Composable
-fun RecordSheet(target: RecordTarget, quotaReached: Boolean, busy: Boolean, onRecord: (RecordChoice) -> Unit, onDismiss: () -> Unit) {
+internal fun RecordSheet(target: RecordTarget, quotaReached: Boolean, busy: Boolean, onRecord: (RecordChoice) -> Unit, onDismiss: () -> Unit) {
     val c = SlouchcatTheme.colors
     val guided = target.title != null
     // Only a programme of the future is planned; without programme data it records from now.

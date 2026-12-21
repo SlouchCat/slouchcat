@@ -20,7 +20,7 @@ import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatType
 
 /** Test tag of the fallback card. */
-const val RECORDING_FALLBACK_TAG = "recording-fallback"
+internal const val RECORDING_FALLBACK_TAG = "recording-fallback"
 
 /**
  * The fallback card of a recording without a picture (concept 32 E-M8, 14.4; mockup «Sportkarte»):
@@ -31,7 +31,7 @@ const val RECORDING_FALLBACK_TAG = "recording-fallback"
  * (its `image`) or on its own.
  */
 @Composable
-fun RecordingFallback(logo: String?, overline: String, title: String, line: String, modifier: Modifier = Modifier) {
+internal fun RecordingFallback(logo: String?, overline: String, title: String, line: String, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     Box(
         modifier

@@ -40,7 +40,7 @@ import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.strings.R
 
 /** What «Metadaten korrigieren» asks of its page (the view model `RecordingMatchViewModel`). */
-interface MatchEvents {
+internal interface MatchEvents {
     fun onQuery(text: String)
 
     fun onSearch()
@@ -53,7 +53,7 @@ interface MatchEvents {
 }
 
 /** Test tags of the correction. */
-object MatchSheetKeys {
+internal object MatchSheetKeys {
     const val QUERY = "match-query"
     const val KEEP = "match-keep"
     const val SAVE = "match-save"
@@ -69,7 +69,7 @@ object MatchSheetKeys {
  * hits, the scope ([episode]: only this episode, E-M6) and «Speichern» once something is chosen.
  */
 @Composable
-fun MatchSheet(state: RecordingMatchUiState, what: String, assigned: String, episode: Boolean, removes: Boolean, events: MatchEvents) {
+internal fun MatchSheet(state: RecordingMatchUiState, what: String, assigned: String, episode: Boolean, removes: Boolean, events: MatchEvents) {
     val title = stringResource(R.string.liveTv_recordings_match_title)
     SlouchcatSheet(title, onDismiss = events::onClose, fullHeight = true) {
         SheetTitle(title)

@@ -57,7 +57,7 @@ data class RecordingChrome(
 )
 
 /** «Zum aufgezeichneten Ende» is not offered this close to the end recorded so far (web `TO_END_GAP_MS`). */
-const val TO_END_GAP_MS = 30_000L
+internal const val TO_END_GAP_MS = 30_000L
 
 /** Where «Zum aufgezeichneten Ende» goes while [running]: the end recorded so far, unless the playback is within [TO_END_GAP_MS] of it. */
 internal fun toEndMs(running: Boolean, positionMs: Long, durationMs: Long, availableMs: Long?): Long? {
@@ -67,7 +67,7 @@ internal fun toEndMs(running: Boolean, positionMs: Long, durationMs: Long, avail
 }
 
 /** Test tags of the recording's player. */
-object RecordingPlayerKeys {
+internal object RecordingPlayerKeys {
     const val TO_END = "recording-player-to-end"
 }
 
@@ -80,7 +80,7 @@ object RecordingPlayerKeys {
  * playback when the page goes ([onCleared]). After the end «Abspielen» starts a new playback
  * ([PlaybackController.retry]); a running recording plays at 1.0.
  */
-class RecordingPlayerViewModel(
+internal class RecordingPlayerViewModel(
     calls: LiveRecordingCalls,
     engine: (RecordingLoading) -> PlayerEngine,
     capabilities: suspend (Narrowing) -> PlaybackCapabilities,
@@ -159,7 +159,7 @@ class RecordingPlayerViewModel(
  * here: [PlayerScreen] shows it).
  */
 @Composable
-fun recordingProblem(
+internal fun recordingProblem(
     recording: Loadable<LiveRecording>,
     state: PlayerState,
     refusal: String?,

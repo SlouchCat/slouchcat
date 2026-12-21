@@ -34,7 +34,7 @@ import com.slouchcat.core.strings.R
  * [ActionFacts], the actions as [ActionRow]), «Schliessen» at the end. Back and a tap outside close it.
  */
 @Composable
-fun ActionSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun ActionSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     SlouchcatSheet(title, onDismiss) {
         SheetTitle(title)
         content()
@@ -49,7 +49,7 @@ fun ActionSheet(title: String, onDismiss: () -> Unit, content: @Composable Colum
  * below it; [danger] in the danger colour (a question follows where the action cannot be undone).
  */
 @Composable
-fun ActionRow(label: String, icon: SlouchcatIcon, onClick: () -> Unit, modifier: Modifier = Modifier, detail: String? = null, danger: Boolean = false, tag: String? = null) {
+internal fun ActionRow(label: String, icon: SlouchcatIcon, onClick: () -> Unit, modifier: Modifier = Modifier, detail: String? = null, danger: Boolean = false, tag: String? = null) {
     val c = SlouchcatTheme.colors
     val tint = if (danger) c.danger else c.tx
     Row(
@@ -72,7 +72,7 @@ fun ActionRow(label: String, icon: SlouchcatIcon, onClick: () -> Unit, modifier:
 
 /** The facts at the head of an [ActionSheet], name beside value («Sender», «Tag», «Zeit» …). */
 @Composable
-fun ActionFacts(rows: List<Pair<String, String>>) {
+internal fun ActionFacts(rows: List<Pair<String, String>>) {
     val c = SlouchcatTheme.colors
     Column(Modifier.fillMaxWidth().padding(horizontal = gutter(), vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         rows.forEach { (name, value) ->

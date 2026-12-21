@@ -59,7 +59,7 @@ import com.slouchcat.core.media.data.RecordingFilter
 import com.slouchcat.core.strings.R
 
 /** What the page «Aufnahmen» asks of its feature besides the changes of [RecordingEvents]. */
-interface RecordingsPageEvents {
+internal interface RecordingsPageEvents {
     fun onBack()
     fun onRetry()
     fun onTab(tab: RecordingsTab)
@@ -73,7 +73,7 @@ interface RecordingsPageEvents {
 }
 
 /** Test tags of the page «Aufnahmen». */
-object RecordingsPageKeys {
+internal object RecordingsPageKeys {
     const val LIST = "recordings-page-list"
     const val SEARCH = "recordings-page-search"
 
@@ -107,7 +107,7 @@ private fun tabWord(tab: RecordingsTab): Int = when (tab) {
  * Paged; loading, empty and failed in place. The bar of «Fernsehen» with «Aufnahmen» chosen.
  */
 @Composable
-fun RecordingsScreen(state: RecordingsUiState, images: ServerImages?, page: RecordingsPageEvents, events: RecordingEvents, onSheet: (RecordingSheet) -> Unit) {
+internal fun RecordingsScreen(state: RecordingsUiState, images: ServerImages?, page: RecordingsPageEvents, events: RecordingEvents, onSheet: (RecordingSheet) -> Unit) {
     val c = SlouchcatTheme.colors
     // Without recordings (no folder, no TV right: 404) no bar with targets the profile may not reach (H-14).
     val reachable = state.storage != Loadable.Failed(LoadError.NotFound)

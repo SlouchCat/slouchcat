@@ -96,7 +96,7 @@ interface RecordingEvents {
 }
 
 /** Test tags of the pieces of the recordings. */
-object RecordingKeys {
+internal object RecordingKeys {
     const val STORAGE = "recordings-storage"
 
     fun running(id: String) = "recording-running-$id"
@@ -115,11 +115,11 @@ object RecordingKeys {
 }
 
 /** The title a recording shows: the match's, else the programme's, else the channel. */
-fun recordingTitle(recording: LiveRecording): String = recording.metadata?.title ?: recording.programme?.title ?: recording.channelName
+internal fun recordingTitle(recording: LiveRecording): String = recording.metadata?.title ?: recording.programme?.title ?: recording.channelName
 
 /** A time of the day on the device's clock. */
 @Composable
-fun clockTime(time: OffsetDateTime): String {
+internal fun clockTime(time: OffsetDateTime): String {
     val locale = LocalConfiguration.current.locales[0]
     val format = remember(locale) { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale) }
     return time.atZoneSameInstant(ZoneId.systemDefault()).format(format)
@@ -127,7 +127,7 @@ fun clockTime(time: OffsetDateTime): String {
 
 /** «Heute», «Morgen» or the date («18. Dez.») on the device's calendar. */
 @Composable
-fun dayText(time: OffsetDateTime): String {
+internal fun dayText(time: OffsetDateTime): String {
     val locale = LocalConfiguration.current.locales[0]
     val format = remember(locale) { DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale) }
     val zone = ZoneId.systemDefault()
@@ -149,7 +149,7 @@ private fun minutes(from: OffsetDateTime, to: OffsetDateTime): Long = Duration.b
  * (14.4). `null` without any.
  */
 @Composable
-fun recordingNote(recording: LiveRecording): String? {
+internal fun recordingNote(recording: LiveRecording): String? {
     val parts = buildList {
         val ended = recording.state in setOf(LiveRecordingState.LiveRecordingStateIncomplete, LiveRecordingState.LiveRecordingStateCancelled, LiveRecordingState.LiveRecordingStateFailed)
         if (ended) recordingReasonRes(recording.reason)?.let { add(stringResource(it)) }
@@ -175,7 +175,7 @@ private fun stateIcon(state: LiveRecordingState): SlouchcatIcon = when (state) {
  * quota; an unavailable folder says so instead of the bar.
  */
 @Composable
-fun RecordingStorage(storage: LiveRecordingStorage, modifier: Modifier = Modifier) {
+internal fun RecordingStorage(storage: LiveRecordingStorage, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     Column(modifier.fillMaxWidth().testTag(RecordingKeys.STORAGE), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (storage.state == LiveRecordingFolderState.LiveRecordingFolderStateUnavailable) {
@@ -212,7 +212,7 @@ fun RecordingStorage(storage: LiveRecordingStorage, modifier: Modifier = Modifie
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RunningCard(recording: LiveRecording, events: RecordingEvents, onStop: () -> Unit, modifier: Modifier = Modifier) {
+internal fun RunningCard(recording: LiveRecording, events: RecordingEvents, onStop: () -> Unit, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(SlouchcatDimens.radius)
     val title = recordingTitle(recording)
@@ -278,7 +278,7 @@ fun RunningCard(recording: LiveRecording, events: RecordingEvents, onStop: () ->
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlannedRow(recording: LiveRecording, images: ServerImages?, onMenu: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PlannedRow(recording: LiveRecording, images: ServerImages?, onMenu: () -> Unit, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(SlouchcatDimens.radius)
     val waiting = recording.state == LiveRecordingState.LiveRecordingStateWaiting
@@ -337,7 +337,7 @@ private fun ruleState(rule: LiveRecordingRule): RuleState = when {
  * löschen» (after the question of the page).
  */
 @Composable
-fun RuleRow(rule: LiveRecordingRule, images: ServerImages?, events: RecordingEvents, onDelete: (() -> Unit)?, modifier: Modifier = Modifier) {
+internal fun RuleRow(rule: LiveRecordingRule, images: ServerImages?, events: RecordingEvents, onDelete: (() -> Unit)?, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(SlouchcatDimens.radius)
     val state = ruleState(rule)
@@ -386,7 +386,7 @@ fun RuleRow(rule: LiveRecordingRule, images: ServerImages?, events: RecordingEve
  * reason in a sentence below, the profile's progress on the cover. [width] `null` fills a grid cell.
  */
 @Composable
-fun RecordingCard(recording: LiveRecording, images: ServerImages?, onClick: (() -> Unit)?, modifier: Modifier = Modifier, width: androidx.compose.ui.unit.Dp? = null) {
+internal fun RecordingCard(recording: LiveRecording, images: ServerImages?, onClick: (() -> Unit)?, modifier: Modifier = Modifier, width: androidx.compose.ui.unit.Dp? = null) {
     val title = recordingTitle(recording)
     val separator = stringResource(R.string.format_separator)
     val series = recording.kind == LiveRecordingKind.LiveRecordingKindSeries && recording.episodes != null

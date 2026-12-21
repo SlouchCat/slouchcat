@@ -79,7 +79,7 @@ import java.time.OffsetDateTime
  * start or where the server resumes, `null` without it; [series]: «Alle Folgen der Serie» of an
  * episode; [bar]: a target of the bar of «Fernsehen» (the page stands in its frame, «Aufnahmen» chosen).
  */
-data class RecordingLinks(
+internal data class RecordingLinks(
     val back: () -> Unit,
     val bar: (LiveTvTarget) -> Unit,
     val play: ((fromStart: Boolean) -> Unit)? = null,
@@ -87,7 +87,7 @@ data class RecordingLinks(
 )
 
 /** What the details ask of their page; a change that cannot be undone comes after the page's question. */
-interface RecordingDetailEvents {
+internal interface RecordingDetailEvents {
     fun onRetry()
 
     /** Ends a running recording or removes a planned one. */
@@ -100,7 +100,7 @@ interface RecordingDetailEvents {
 }
 
 /** Test tags of the details. */
-object RecordingDetailKeys {
+internal object RecordingDetailKeys {
     const val PLAY = "recording-detail-play"
     const val RESTART = "recording-detail-restart"
     const val MATCH = "recording-detail-match"
@@ -111,27 +111,27 @@ object RecordingDetailKeys {
 }
 
 /** Film, Serie or Sendung (14.4: «Sendungen» are those without a match). */
-fun recordingMediaRes(recording: LiveRecording): Int = when (recording.metadata?.media) {
+internal fun recordingMediaRes(recording: LiveRecording): Int = when (recording.metadata?.media) {
     LiveRecordingMetadata.Media.LiveRecordingMediaMovie -> R.string.liveTv_recordings_detail_media_movie
     LiveRecordingMetadata.Media.LiveRecordingMediaShow -> R.string.liveTv_recordings_detail_media_show
     else -> R.string.liveTv_recordings_detail_media_programme
 }
 
 /** The season of a recording: the match's, else the programme data's. */
-fun recordingSeason(recording: LiveRecording): Int? = recording.metadata?.season ?: recording.programme?.season
+internal fun recordingSeason(recording: LiveRecording): Int? = recording.metadata?.season ?: recording.programme?.season
 
 /** The episode of a recording: the match's, else the programme data's. */
-fun recordingEpisode(recording: LiveRecording): Int? = recording.metadata?.episode ?: recording.programme?.episode
+internal fun recordingEpisode(recording: LiveRecording): Int? = recording.metadata?.episode ?: recording.programme?.episode
 
 /** The title of an episode: the match's, else the programme's subtitle. */
-fun recordingEpisodeTitle(recording: LiveRecording): String? = recording.metadata?.episodeTitle ?: recording.programme?.subtitle
+internal fun recordingEpisodeTitle(recording: LiveRecording): String? = recording.metadata?.episodeTitle ?: recording.programme?.subtitle
 
 /** «02» with two digits (the web's `episodeNumber`). */
-fun episodeDigits(number: Int): String = number.toString().padStart(2, '0')
+internal fun episodeDigits(number: Int): String = number.toString().padStart(2, '0')
 
 /** «E02 · Zwischenlandung», «E02», else the title of the recording. */
 @Composable
-fun episodeName(recording: LiveRecording): String {
+internal fun episodeName(recording: LiveRecording): String {
     val number = recordingEpisode(recording)
     val title = recordingEpisodeTitle(recording)
     return when {
@@ -155,7 +155,7 @@ internal fun minutesBetween(from: OffsetDateTime, to: OffsetDateTime): Int = Dur
  * there» (rule 12).
  */
 @Composable
-fun RecordingScreen(
+internal fun RecordingScreen(
     state: RecordingUiState,
     images: ServerImages?,
     links: RecordingLinks,

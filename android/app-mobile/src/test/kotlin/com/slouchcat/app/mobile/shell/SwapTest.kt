@@ -135,4 +135,29 @@ class SwapTest {
         step { swap(SwapRecordings(), area, pages) }
         assertEquals(listOf("home", "inbox", "recordings"), stack())
     }
+
+    /** Page › page (H-18 of the review of 7b): details over details go together with the target below them. */
+    @Test
+    fun pageOverPageGoesTogether() {
+        start()
+        step { navigate(SwapGuide) }
+        step { navigate(SwapDetails("a")) }
+        step { navigate(SwapDetails("b")) }
+        step { swap(SwapChannels, area, pages) }
+        assertEquals(listOf("home", "channels"), stack())
+        step { back() }
+        assertEquals(listOf("home"), stack())
+    }
+
+    /** «Alle Folgen der Serie» (H-8): the page below is shown again instead of stacked a second time. */
+    @Test
+    fun navigateOrReturnGoesBackToThePageBelow() {
+        start()
+        step { navigate(SwapRecordings()) }
+        step { navigate(SwapDetails("a")) }
+        step { navigateOrReturn(SwapRecordings()) }
+        assertEquals(listOf("home", "recordings"), stack())
+        step { navigateOrReturn(SwapDetails("b")) }
+        assertEquals(listOf("home", "recordings", "details"), stack())
+    }
 }
