@@ -182,4 +182,11 @@ class RecordingsRoundTest {
         }
         assertEquals(all.map { RecordChoice.Length(it) }, chosen)
     }
+
+    /** H-n: a share in per cent and a count in the format of the language, not by toString(). */
+    @Test
+    fun wholeNumbersFollowTheLanguage() {
+        assertEquals("1,234", com.slouchcat.app.mobile.common.formatWhole(1234, java.util.Locale.ENGLISH))
+        assertEquals("42", com.slouchcat.app.mobile.common.formatWhole(42, java.util.Locale.GERMAN))
+    }
 }

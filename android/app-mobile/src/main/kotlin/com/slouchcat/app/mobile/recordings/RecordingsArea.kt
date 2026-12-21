@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.slouchcat.app.mobile.common.LoadableContent
+import com.slouchcat.app.mobile.common.wholeNumber
 import com.slouchcat.app.mobile.media.RowHeader
 import com.slouchcat.app.mobile.media.pluralCount
 import com.slouchcat.core.api.generated.models.LiveRecording
@@ -70,7 +71,7 @@ internal fun RecordingsSummary(state: RecordingsUiState, onShow: () -> Unit, mod
     val shape = RoundedCornerShape(SlouchcatDimens.radius)
     val title = stringResource(R.string.liveTv_recordings_title)
     val separator = stringResource(R.string.format_separator)
-    val percent = if (storage.quotaBytes > 0) (storage.usedBytes * 100 / storage.quotaBytes).toString() else "0"
+    val percent = wholeNumber(if (storage.quotaBytes > 0) storage.usedBytes * 100 / storage.quotaBytes else 0)
     val line = listOf(
         pluralCount(R.plurals.liveTv_recordings_area_summaryRunning, state.running.total),
         pluralCount(R.plurals.liveTv_recordings_area_summaryUpcoming, state.upcoming.total),
