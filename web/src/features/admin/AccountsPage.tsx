@@ -597,6 +597,8 @@ function AccountsContent() {
           confirmLabel={confirmation.confirmLabel}
           cancelLabel={t('common.cancel')}
           tone={confirmation.tone}
+          // A question that loses something opens on «Abbrechen» (design review W-4).
+          defaultFocus={confirmation.tone === 'danger' ? 'cancel' : 'confirm'}
           onConfirm={confirmation.onConfirm}
         >
           {confirmation.recordingsOf !== undefined && (

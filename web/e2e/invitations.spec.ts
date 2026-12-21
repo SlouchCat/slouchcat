@@ -334,21 +334,24 @@ test('keyboard: invitation dialog, link and revoke dialog; no focus trap @keyboa
     expect(stored.find((item) => item.note === 'Tastatur')?.liveTv).toBe(true);
     expect(stored.find((item) => item.note === 'Offene Einladung')?.liveTv).toBe(false);
 
-    // Revoke dialog: Enter opens it, the confirm button has the focus, Escape returns to the row.
+    // Revoke dialog: Enter opens it on «Abbrechen» (a question that loses something, design
+    // review W-4 of concept 32), Tab reaches «Widerrufen», Escape returns to the row.
     const revoke = row(page, 'Offene Einladung').getByRole('button', { name: 'Widerrufen' });
     await tabTo(page, revoke, 80);
     await expect(revoke).toHaveAccessibleDescription('Offene Einladung');
     await page.keyboard.press('Enter');
     const confirm = page.getByRole('alertdialog', { name: 'Einladung widerrufen?' });
-    await expectFocusOn(page, confirm.getByRole('button', { name: 'Widerrufen' }));
-    await page.keyboard.press('Shift+Tab');
     await expectFocusOn(page, confirm.getByRole('button', { name: 'Abbrechen' }));
+    await page.keyboard.press('Tab');
+    await expectFocusOn(page, confirm.getByRole('button', { name: 'Widerrufen' }));
     await page.keyboard.press('Escape');
     await expect(confirm).toBeHidden();
     await expectFocusOn(page, revoke);
 
     // Enter revokes: the row stays with its new state, its button goes and the h1 takes the focus.
     await page.keyboard.press('Enter');
+    await expectFocusOn(page, confirm.getByRole('button', { name: 'Abbrechen' }));
+    await page.keyboard.press('Tab');
     await expectFocusOn(page, confirm.getByRole('button', { name: 'Widerrufen' }));
     await page.keyboard.press('Enter');
     await expect(row(page, 'Offene Einladung')).toContainText('Widerrufen');

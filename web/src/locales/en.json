@@ -5249,7 +5249,7 @@
         "recordings_one": "With it, {{count}} recording of the account with {{size}} is deleted in the recording folder. Running recordings end at once.",
         "recordings_other": "With it, {{count}} recordings of the account with {{size}} are deleted in the recording folder. Running recordings end at once.",
         "recordingsNone": "The account has no recordings.",
-        "recordingsUnknown": "The number of the account's recordings is unknown. Its recordings in the recording folder are deleted with the account."
+        "recordingsUnread": "The account's recordings in the recording folder are deleted as well."
       },
       "invitations": {
         "intro": "A link works once and for seven days. Whoever opens it creates their own account.",

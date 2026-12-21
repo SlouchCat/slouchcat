@@ -343,7 +343,8 @@ test('ADR 0014: appoint and demote by keyboard, with the confirmation and no foc
     await expect(remove).toBeFocused();
     await page.keyboard.press('Enter');
     const removal = page.getByRole('alertdialog', { name: `Konto ${GUEST.email} entfernen?` });
-    await expectFocusOn(page, removal.getByRole('button', { name: 'Konto entfernen' }));
+    // A question that loses something opens on «Abbrechen» (design review W-4 of concept 32).
+    await expectFocusOn(page, removal.getByRole('button', { name: 'Abbrechen' }));
     await page.keyboard.press('Escape');
     await expect(removal).toBeHidden();
     await expectFocusOn(page, more);
@@ -351,6 +352,8 @@ test('ADR 0014: appoint and demote by keyboard, with the confirmation and no foc
     await page.keyboard.press('ArrowDown');
     await expect(remove).toBeFocused();
     await page.keyboard.press('Enter');
+    await expectFocusOn(page, removal.getByRole('button', { name: 'Abbrechen' }));
+    await page.keyboard.press('Tab');
     await expectFocusOn(page, removal.getByRole('button', { name: 'Konto entfernen' }));
     await page.keyboard.press('Enter');
     await expect(row).toHaveCount(0);

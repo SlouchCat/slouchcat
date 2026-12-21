@@ -56,6 +56,9 @@ test('a removed account’s download disappears from the device at the next cont
     await expect(dialog).toContainText(
       'Downloads auf den Geräten des Kontos verschwinden beim nächsten Kontakt mit dem Server. Ein Gerät, das nie mehr online kommt, behält sie.',
     );
+    // It opens on «Abbrechen» (design review W-4 of concept 32); Tab reaches the removal.
+    await expectFocusOn(page, dialog.getByRole('button', { name: 'Abbrechen' }));
+    await page.keyboard.press('Tab');
     await expectFocusOn(page, dialog.getByRole('button', { name: 'Konto entfernen' }));
     await page.keyboard.press('Enter');
     await expect(row).toHaveCount(0);
