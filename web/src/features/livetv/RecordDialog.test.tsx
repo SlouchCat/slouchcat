@@ -99,7 +99,7 @@ describe('the dialog «Sendung aufnehmen»', () => {
     ).toEqual(['30 Min.', '60 Min.', '90 Min.', '120 Min.', '180 Min.']);
     expect(within(lengths).getByRole('radio', { name: '60 Min.' })).toBeChecked();
     expect(lengths).toHaveAccessibleDescription(
-      'Ohne Programmdaten endet die Aufnahme nach der gewählten Dauer.',
+      'Die Aufnahme beginnt sofort und endet nach der gewählten Dauer.',
     );
     await userEvent.click(within(lengths).getByRole('radio', { name: '90 Min.' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));

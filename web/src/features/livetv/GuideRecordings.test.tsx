@@ -400,6 +400,8 @@ describe('the programme guide with recordings', () => {
     renderApp('/tv?view=guide');
     const { menu, target } = await choose(/^Drei: Keine Programmdaten$/);
     expect(labels(menu)).toEqual(['Schauen', 'Aufnehmen']);
+    // The cell may reach into later days: the words say when it begins (R-1).
+    expect(within(menu).getByText('Ab sofort, ohne Programmdaten: Dauer wählen')).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(target).toHaveFocus());
     await userEvent.keyboard('r');
