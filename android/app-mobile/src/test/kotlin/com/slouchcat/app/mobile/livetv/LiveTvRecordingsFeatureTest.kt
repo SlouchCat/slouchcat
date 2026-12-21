@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.slouchcat.app.mobile.AppGraph
@@ -292,6 +293,46 @@ class LiveTvRecordingsFeatureTest {
         assertEquals(listOf(now.minusMinutes(5)), instantOrders().map { it.programmeStart })
         assertTrue("the list again", lists > lists0)
         assertTrue("the guide again", guideAsked.size > guide0)
+    }
+
+    /** «Aufnehmen» in the frame of the live picture (B5) orders the programme that runs, by its start. */
+    @Test @Config(qualifiers = PHONE)
+    fun theButtonInThePictureOrdersTheRunningProgrammeByItsStart() {
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        compose.onNodeWithTag(LiveTvListKeys.row(7)).performClick()
+        waitFor(hasTestTag(LiveTvKeys.PICTURE))
+        player.picture()
+        compose.waitForIdle()
+        compose.onNodeWithTag(LiveTvKeys.RECORD).performClick()
+        waitFor(hasTestTag(RecordSheetKeys.SUBMIT))
+        compose.onNodeWithTag(RecordSheetKeys.SUBMIT).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("create 7 instant=true"), orders())
+        assertEquals(listOf(channels[2].now?.start), instantOrders().map { it.programmeStart })
+        waitFor(hasText(context.getString(com.slouchcat.core.strings.R.string.liveTv_recordings_done_started, "Nachrichten")))
+    }
+
+    /** A-2: refused from the list with the guide closed: nothing more, the list again, and the guide loads anew when it opens. */
+    @Test @Config(qualifiers = PHONE)
+    fun aRunningProgrammeTheServerRefusesFromTheListOrdersNothingMore() {
+        refuseTheProgramme()
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        compose.onNodeWithTag(LiveTvListKeys.record(7)).performClick()
+        waitFor(hasTestTag(RecordSheetKeys.SUBMIT))
+        val lists0 = lists
+        compose.onNodeWithTag(RecordSheetKeys.SUBMIT).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("create 7 instant=true"), orders())
+        assertEquals(listOf(channels[2].now?.start), instantOrders().map { it.programmeStart })
+        waitFor(hasText(s(com.slouchcat.core.strings.R.string.errors_code_programme_changed)))
+        assertTrue("the list again", lists > lists0)
+        val guide0 = guideAsked.size
+        // The message may lie over the bar: its action, not a touch.
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_programme)).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        waitFor(hasTestTag(LiveTvGuideKeys.GUIDE))
+        assertTrue("the guide asks the server", guideAsked.size > guide0)
     }
 
     @Test @Config(qualifiers = PHONE)

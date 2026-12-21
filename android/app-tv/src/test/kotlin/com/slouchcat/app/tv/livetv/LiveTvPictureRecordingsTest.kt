@@ -198,6 +198,8 @@ class LiveTvPictureRecordingsTest {
         remote.ok()
         idle(FRAME)
         assertTrue(recordings.calls.toString(), recordings.calls.any { it == "create 3 instant=true" })
+        // The programme that runs, by its start: the server records that one and no other.
+        assertEquals(listOf(tagesschau.start), recordings.asked.map { it.programmeStart })
     }
 
     @Test

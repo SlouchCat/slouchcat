@@ -150,9 +150,12 @@ class FakeRecordings(
 
     override suspend fun rules(server: HttpUrl) = answer("rules") { ruleList.toList() }
 
-    override suspend fun create(server: HttpUrl, order: LiveRecordingCreate) = answer("create", "${order.channelId} instant=${order.instant == true}".also { asked += order }) {
-        orders += order
-        if (hidden) RecordingOrder.Hidden else RecordingOrder.Seen(liveRecording(99, LiveRecordingState.LiveRecordingStatePlanned))
+    override suspend fun create(server: HttpUrl, order: LiveRecordingCreate): ApiResult<RecordingOrder<LiveRecording>> {
+        asked += order
+        return answer("create", "${order.channelId} instant=${order.instant == true}") {
+            orders += order
+            if (hidden) RecordingOrder.Hidden else RecordingOrder.Seen(liveRecording(99, LiveRecordingState.LiveRecordingStatePlanned))
+        }
     }
 
     override suspend fun createRule(server: HttpUrl, order: LiveRecordingRuleCreate) = answer("createRule", "${order.channelId}") {

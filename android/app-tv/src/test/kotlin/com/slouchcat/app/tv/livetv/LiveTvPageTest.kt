@@ -266,6 +266,7 @@ class LiveTvPageTest {
         remote.ok()
         idle(FRAME)
         assertTrue(recordings.calls.toString(), recordings.calls.any { it == "create 3 instant=true" })
+        assertEquals(listOf(tagesschau.start), recordings.asked.map { it.programmeStart })
         assertTrue(!exists(RecordingMenuKeys.RECORD))
         pages.waitFor(s(R.string.liveTv_recordings_done_started, "Tagesschau"))
         remote.assertFocused(s(R.string.liveTv_recordings_row_record, "Das Erste"))
