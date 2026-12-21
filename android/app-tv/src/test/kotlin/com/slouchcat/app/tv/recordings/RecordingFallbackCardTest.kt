@@ -55,7 +55,7 @@ class RecordingFallbackCardTest {
     )
 
     @Composable
-    private fun card(n: String, badge: StateBadge) {
+    private fun Card(n: String, badge: StateBadge) {
         Box {
             RecordingFallbackCard(
                 logo = null,
@@ -82,12 +82,12 @@ class RecordingFallbackCardTest {
                     for (state in states) {
                         val badge = checkNotNull(stateBadge(state))
                         words += badge.text
-                        card("$prefix-${n++}", badge)
+                        Card("$prefix-${n++}", badge)
                     }
                     for (rule in rules) {
                         val word = stringResource(rule)
                         words += word
-                        card("$prefix-${n++}", ruleBadge(com.slouchcat.core.browse.recordings.RuleState(rule, rule, rule == rules.first()), word))
+                        Card("$prefix-${n++}", ruleBadge(com.slouchcat.core.browse.recordings.RuleState(rule, rule, rule == rules.first()), word))
                     }
                 }
             }
