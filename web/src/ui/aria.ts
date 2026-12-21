@@ -34,7 +34,13 @@ export {
   type CommandPaletteItem,
   type CommandPaletteProps,
 } from './CommandPalette';
-export { BarChart, type BarDatum } from './BarChart';
+export {
+  BarChart,
+  StackedBarChart,
+  type BarDatum,
+  type StackSeries,
+  type StackedBarDatum,
+} from './BarChart';
 export { CheckboxGroup } from './CheckboxGroup';
 export { Choices, type Choice } from './Choices';
 export { CodeBlock } from './CodeBlock';
