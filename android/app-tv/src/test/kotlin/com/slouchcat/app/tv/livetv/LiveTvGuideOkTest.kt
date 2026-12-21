@@ -341,6 +341,68 @@ class LiveTvGuideOkTest {
         assertTrue(player.opens.isEmpty())
     }
 
+    /** The first answer is still on its way: OK opens the choice of its cell, then the guide fails. */
+    private fun failUnderTheChoice(overPicture: Boolean) {
+        val hold = CompletableDeferred<Unit>()
+        gate = hold
+        refused = true
+        openGuide(withRecordings = true, overPicture)
+        slowPress()
+        assertFocusOn(GuideChoiceKeys.WATCH)
+        assertTrue(!exists(GuideChoiceKeys.RETRY))
+        hold.complete(Unit)
+        idle()
+        idle()
+        // The message below the open choice takes nothing from it, and the choice offers «Nochmals».
+        assertFocusOn(GuideChoiceKeys.WATCH)
+        assertTrue(exists(GuideChoiceKeys.RETRY))
+    }
+
+    /** N-1 of the second code review: the guide that failed under the open choice has the focus after it, and a way on and out. */
+    private fun theMessageTakesTheFocus(overPicture: Boolean) {
+        failUnderTheChoice(overPicture)
+        remote.back()
+        idle()
+        assertTrue(!exists(GuideChoiceKeys.MENU))
+        remote.assertFocused(s(R.string.liveTv_retry))
+        remote.right()
+        remote.assertFocused(s(R.string.common_back))
+        remote.left()
+        refused = false
+        remote.ok()
+        idle()
+        assertFocusOn(LiveTvGuideKeys.GRID)
+    }
+
+    @Test
+    fun aGuideThatFailedUnderTheChoiceHasTheFocusAfterIt() = theMessageTakesTheFocus(overPicture = false)
+
+    @Test
+    fun aGuideThatFailedUnderTheChoiceHasTheFocusAfterItOverThePicture() = theMessageTakesTheFocus(overPicture = true)
+
+    /** There are no days to choose in a guide that failed: «Tag und Gruppe wählen» leads to its message as well. */
+    @Test
+    fun theWayToTheDaysOfAGuideThatFailedLeadsToItsMessage() {
+        failUnderTheChoice(overPicture = false)
+        remote.down(5)
+        assertFocusOn(GuideChoiceKeys.DAYS)
+        remote.ok()
+        idle()
+        remote.assertFocused(s(R.string.liveTv_retry))
+    }
+
+    @Test
+    fun retryInTheChoiceLoadsAGuideThatFailedUnderIt() {
+        failUnderTheChoice(overPicture = false)
+        remote.down()
+        assertFocusOn(GuideChoiceKeys.RETRY)
+        refused = false
+        slowPress()
+        assertTrue(!exists(GuideChoiceKeys.MENU))
+        assertFocusOn(LiveTvGuideKeys.GRID)
+        remote.assertFocused("K1 Folge 0")
+    }
+
     /** «Nochmals» below the grid takes one press; its release acts on nothing in the grid. */
     @Test
     fun retryBelowTheGridTakesOnePress() {

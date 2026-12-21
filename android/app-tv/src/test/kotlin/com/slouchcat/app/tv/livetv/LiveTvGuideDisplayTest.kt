@@ -63,6 +63,7 @@ class LiveTvGuideDisplayTest {
     private var refuse: ApiResult<LiveGuide>? = null
     private var gate: CompletableDeferred<Unit>? = null
     private var withRecordings = true
+    private var groups by mutableStateOf(emptyList<LiveTvGroup>())
 
     private val vm by lazy {
         LiveTvGuideViewModel(
@@ -118,6 +119,7 @@ class LiveTvGuideDisplayTest {
                     override fun onRetry() = vm.retry()
                 },
                 choices = GuideChoices(onOpen = { _, _, _ -> }, recordings = GuideRecordings(onRecordKey = { _, _ -> }, onAll = {}).takeIf { withRecordings }),
+                groups = groups,
             )
         }
         vm.open(channels, channelId = 1)
@@ -244,6 +246,30 @@ class LiveTvGuideDisplayTest {
         val times = s(R.string.liveTv_times, time("2026-12-11T19:40:00Z"), time("2026-12-11T19:55:00Z"))
         val line = "$times · ${s(R.string.liveTv_recordings_mark_planned)}"
         assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(line, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    /** N-2 of the second code review: the server has no groups any more while the focus is on one; the row goes, the days take it. */
+    @Test
+    fun theRowOfTheGroupsGoesWithoutTheFocus() {
+        programmes = mapOf(1L to listOf(p("Krimi", "2026-12-11T19:30:00Z", "2026-12-11T21:00:00Z")))
+        val news = LiveTvGroup.Named(1, "Nachrichten")
+        val today = LiveTvGuideKeys.day(LocalDate.of(2026, 12, 11))
+        groups = listOf(LiveTvGroup.All, news)
+        open()
+        remote.up(2)
+        remote.right()
+        assertTrue(focused(LiveTvGuideKeys.group(news)))
+        groups = listOf(LiveTvGroup.All)
+        idle()
+        assertTrue(nodes(LiveTvGuideKeys.GROUPS).isEmpty())
+        assertTrue(remote.focusedLabel(), focused(today))
+        // Gone while the focus is elsewhere, it moves nothing.
+        groups = listOf(LiveTvGroup.All, news)
+        remote.down()
+        assertTrue(focused(LiveTvGuideKeys.GRID))
+        groups = listOf(LiveTvGroup.All)
+        idle()
+        assertTrue(focused(LiveTvGuideKeys.GRID))
     }
 
     /** T-7 of the design review: the line below the grid says what OK does, short and held, with and without recordings. */

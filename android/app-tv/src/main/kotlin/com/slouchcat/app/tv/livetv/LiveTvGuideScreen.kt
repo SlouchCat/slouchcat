@@ -206,15 +206,16 @@ fun LiveTvGuide(
         when (ui.state) {
             GuideState.Closed -> Unit
             is GuideState.Ready -> Ready(ui, logo, events, choices, groups, group)
-            GuideState.NoData -> GuideMessage(R.string.liveTv_noGuide, retry = false, events)
-            GuideState.NotAllowed -> GuideMessage(R.string.liveTv_notAllowed, retry = false, events)
-            GuideState.Failed -> GuideMessage(R.string.errors_code_unknown, retry = true, events)
+            GuideState.NoData -> GuideMessage(R.string.liveTv_noGuide, retry = false, events, choices.focusTick)
+            GuideState.NotAllowed -> GuideMessage(R.string.liveTv_notAllowed, retry = false, events, choices.focusTick)
+            GuideState.Failed -> GuideMessage(R.string.errors_code_unknown, retry = true, events, choices.focusTick)
         }
     }
 }
 
+/** What stands in the place of the guide. Its first button takes the focus, also when a menu over it closed ([focusTick], [GuideChoices]). */
 @Composable
-private fun GuideMessage(text: Int, retry: Boolean, events: LiveTvGuideEvents) {
+private fun GuideMessage(text: Int, retry: Boolean, events: LiveTvGuideEvents, focusTick: Int) {
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -240,7 +241,7 @@ private fun GuideMessage(text: Int, retry: Boolean, events: LiveTvGuideEvents) {
             }
         }
     }
-    LaunchedEffect(text) {
+    LaunchedEffect(text, focusTick) {
         withFrameNanos { }
         runCatching { first.requestFocus() }
     }
@@ -333,6 +334,15 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
         Box(Modifier.fillMaxWidth().height(TvDimens.Button.SmallHeight), contentAlignment = Alignment.CenterStart) {
             if (ui.failed) GuideFailure(retry, events::onRetry, toGrid) else if (recordings != null) Legend() else OkHint(R.string.tv_liveTv_guideHint, Modifier.testTag(LiveTvGuideKeys.LEGEND))
         }
+    }
+    // The last group went while the focus was on its row (N-2 of the second review), seen before the row
+    // is gone: the days take the focus, as another chip of the row would ([GuideChips]).
+    val gone = remember(withGroups) { !withGroups && groupBar.held != null }
+    LaunchedEffect(withGroups) {
+        if (!gone) return@LaunchedEffect
+        groupBar.held = null
+        withFrameNanos { }
+        dayBar.enter()
     }
     LaunchedEffect(choices.focusTick) {
         withFrameNanos { }

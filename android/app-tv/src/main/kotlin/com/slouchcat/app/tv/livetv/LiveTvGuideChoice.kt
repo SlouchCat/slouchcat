@@ -49,6 +49,8 @@ internal object GuideChoiceKeys {
 internal data class GuideChoice(val row: LiveGuideRow, val cell: LiveGuideCell, val lost: Boolean = false, val held: Boolean = false, val retry: Boolean = lost) {
     /** The cell as the guide has it now: while it is on its way, the choice follows what comes (L-5 of the review). */
     fun follow(ui: LiveTvGuideUi): GuideChoice {
+        // The guide itself did not load (N-1 of the second review): no rows, but «Nochmals» all the same.
+        if (ui.state == GuideState.Failed) return copy(lost = true, retry = true)
         val row = ui.focusedRow?.takeIf { it.channel.id == row.channel.id } ?: return this
         val cell = ui.focused ?: return this
         return copy(row = row, cell = cell, lost = ui.lostHere, retry = retry || ui.lostHere)
