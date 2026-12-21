@@ -65,7 +65,7 @@ import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.strings.R
 
 /** Where the page of a recorded series leads: back, the bar, an episode's details ([open]) and the player ([play], B5). */
-data class RecordingSeriesLinks(
+internal data class RecordingSeriesLinks(
     val back: () -> Unit,
     val bar: (LiveTvTarget) -> Unit,
     val open: ((LiveRecording) -> Unit)? = null,
@@ -73,7 +73,7 @@ data class RecordingSeriesLinks(
 )
 
 /** What the page of a series asks of its page model; each action acts on one episode only (E-M6). */
-interface RecordingSeriesEvents {
+internal interface RecordingSeriesEvents {
     fun onRetry()
 
     fun onMore()
@@ -86,7 +86,7 @@ interface RecordingSeriesEvents {
 }
 
 /** Test tags of the page of a series. */
-object RecordingSeriesKeys {
+internal object RecordingSeriesKeys {
     const val PLAY = "recording-series-play"
 
     fun episode(id: String) = "recording-episode-$id"
@@ -123,7 +123,7 @@ private sealed interface EpisodeAsk {
  * beenden» (after a question). «Not there» only once every list is read (`missing`, rule 12).
  */
 @Composable
-fun RecordingSeriesScreen(
+internal fun RecordingSeriesScreen(
     state: RecordingSeriesUiState,
     images: ServerImages?,
     links: RecordingSeriesLinks,
@@ -188,11 +188,14 @@ private fun SeriesPage(state: RecordingSeriesUiState, images: ServerImages?, lin
     val heroHeight = if (wide) DetailSizes.HERO_WIDE else DetailSizes.HERO_PHONE
     val pictured = !backdrop.isEmpty || !poster.isEmpty
     val pad = if (wide) Modifier.padding(horizontal = 40.dp) else Modifier.padding(horizontal = gutter())
+    // The head overlaps the picture; on a wide screen it rises further into it.
+    val overlap = if (wide) DetailSizes.HEAD_OVERLAP + 120.dp else DetailSizes.HEAD_OVERLAP
+    val headTop = if (pictured) heroHeight - overlap else 64.dp
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
         Box(Modifier.fillMaxWidth()) {
             if (pictured) DetailHero(backdrop, title, wide, Modifier.fillMaxWidth().height(heroHeight), blurred = poster)
             Column(
-                Modifier.fillMaxWidth().padding(top = if (pictured) heroHeight - DetailSizes.HEAD_OVERLAP - if (wide) 120.dp else 0.dp else 64.dp).then(pad).widthIn(max = 860.dp),
+                Modifier.fillMaxWidth().padding(top = headTop).then(pad).widthIn(max = 860.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Badge(stringResource(R.string.liveTv_recordings_detail_media_show)) }

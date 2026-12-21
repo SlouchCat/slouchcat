@@ -53,6 +53,7 @@ import com.slouchcat.app.mobile.media.DetailTitle
 import com.slouchcat.app.mobile.media.factText
 import com.slouchcat.app.mobile.media.FskBadge
 import com.slouchcat.app.mobile.media.MediaImage
+import com.slouchcat.app.mobile.media.ProgressBar
 import com.slouchcat.app.mobile.media.RoundIcon
 import com.slouchcat.app.mobile.media.kindName
 import com.slouchcat.app.mobile.media.runtimeText
@@ -380,14 +381,6 @@ private fun PlayArea(item: ItemDetail, links: ItemLinks) {
 @Composable
 fun episodeShort(season: Int?, episode: Int?): String? =
     if (season != null && episode != null) stringResource(R.string.home_continue_episode, season.toString(), episode.toString()) else null
-
-@Composable
-fun ProgressBar(share: Float, modifier: Modifier = Modifier) {
-    val c = SlouchcatTheme.colors
-    Box(modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.s3)) {
-        Box(Modifier.fillMaxWidth(share.coerceAtLeast(0.03f)).height(4.dp).background(c.accent))
-    }
-}
 
 /**
  * The round actions (`.dt-acts`): Merken, Gesehen, the download of stage 6, Empfehlen, Trailer;

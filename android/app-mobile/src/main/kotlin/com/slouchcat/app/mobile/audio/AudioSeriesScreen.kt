@@ -33,9 +33,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.slouchcat.app.mobile.item.ProgressBar
 import com.slouchcat.app.mobile.media.DetailState
 import com.slouchcat.app.mobile.media.MediaImage
+import com.slouchcat.app.mobile.media.ProgressBar
 import com.slouchcat.app.mobile.media.pluralCount
 import com.slouchcat.app.mobile.media.runtimeText
 import com.slouchcat.core.api.generated.models.AudioSeries

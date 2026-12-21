@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -266,5 +268,14 @@ fun <M> ShowMessages(messages: Flow<M>, snackbar: SnackbarHostState, text: Resou
     val resources = LocalResources.current
     LaunchedEffect(messages) {
         messages.collect { message -> snackbar.showSnackbar(resources.text(message)) }
+    }
+}
+
+/** The thin bar of how far a title is watched (shared by the details, the episode lines and the guide). */
+@Composable
+fun ProgressBar(share: Float, modifier: Modifier = Modifier) {
+    val c = SlouchcatTheme.colors
+    Box(modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(c.s3)) {
+        Box(Modifier.fillMaxWidth(share.coerceAtLeast(0.03f)).height(4.dp).background(c.accent))
     }
 }
