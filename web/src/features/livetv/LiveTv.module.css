@@ -822,20 +822,28 @@
 /* A phone on its side, and a small one upright: the page scrolls. The days stand at its top on
    opening and after a jump, the grid fits below them, the details come after it. */
 @media (height < 40rem), (width < 768px) and (height < 48rem) {
+  /* What stays at the top while the rest scrolls: the page's header, or the head of the layer. */
+  .guideMain {
+    --guide-top: calc(var(--sc-size-header-height) + var(--sc-space-2));
+  }
+
   .guideMain,
   [data-radio] .guideMain {
     block-size: auto;
   }
 
-  .guide {
-    /* What stays above the days: the page's header, or the head of the layer. */
-    --guide-top: calc(var(--sc-size-header-height) + var(--sc-space-2));
-
-    flex: none;
+  .guideLayerFrame {
+    --guide-top: calc(var(--sc-control-height) + var(--sc-space-4) + var(--sc-space-1));
   }
 
-  .guideLayer {
-    --guide-top: calc(var(--sc-control-height) + var(--sc-space-4));
+  /* What takes the focus above the grid does not stop under it. */
+  .guideMain :is(a, button),
+  .guideLayerFrame > [data-roving] button {
+    scroll-margin-block-start: var(--guide-top);
+  }
+
+  .guide {
+    flex: none;
   }
 
   .guideDays {

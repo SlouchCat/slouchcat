@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { expectFocusOn, expectNoFocusTrap, expectVisibleFocus, resetFocus } from './keyboard';
 import {
@@ -533,6 +534,14 @@ test('the guide on a small screen: rows that overflow, days at the top, grid in 
       expect(box.height).toBeGreaterThan(180);
       await expect(bar).toBeInViewport({ ratio: 0.9 });
     };
+    const allChip = page
+      .getByRole('group', { name: 'Gruppen' })
+      .getByRole('button', { name: 'Alle' });
+    const belowHeader = async (locator: Locator) => {
+      const header = (await page.getByRole('banner').boundingBox())!;
+      // 5 px: the focus ring and its offset.
+      expect((await locator.boundingBox())!.y - 5).toBeGreaterThanOrEqual(header.y + header.height);
+    };
     for (const [width, height] of [
       [390, 664],
       [844, 390],
@@ -546,12 +555,12 @@ test('the guide on a small screen: rows that overflow, days at the top, grid in 
       await page.keyboard.press('Shift+Tab');
       await expectFocusOn(page, days.nth(1));
       await page.keyboard.press('Shift+Tab');
-      await expectFocusOn(
-        page,
-        page.getByRole('group', { name: 'Gruppen' }).getByRole('button', { name: 'Alle' }),
-      );
+      await expectFocusOn(page, allChip);
+      await belowHeader(allChip);
       await page.keyboard.press('Shift+Tab');
       await expectFocusOn(page, page.getByRole('link', { name: 'Senderliste' }));
+      // The page scrolled back for them, and their ring is not under its header.
+      await belowHeader(page.getByRole('link', { name: 'Senderliste' }));
       for (let index = 0; index < 3; index += 1) await page.keyboard.press('Tab');
       await expectFocusOn(page, cell(0));
 
@@ -585,7 +594,12 @@ test('the guide on a small screen: rows that overflow, days at the top, grid in 
     await fits(390);
     const close = page.getByRole('button', { name: 'Programmführer schliessen' });
     await expect(close).toBeInViewport({ ratio: 0.9 });
-    for (let index = 0; index < 3; index += 1) await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expectFocusOn(page, allChip);
+    const head = (await close.boundingBox())!;
+    expect((await allChip.boundingBox())!.y - 5).toBeGreaterThanOrEqual(head.y + head.height);
+    await page.keyboard.press('Shift+Tab');
     await expectFocusOn(page, close);
     await page.keyboard.press('Shift+Tab');
     await expect(page.getByRole('region', { name: 'Programmführer' })).not.toBeFocused();
