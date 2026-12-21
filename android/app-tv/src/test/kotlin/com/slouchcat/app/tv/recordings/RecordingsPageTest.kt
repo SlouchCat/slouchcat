@@ -156,6 +156,8 @@ class RecordingsPageTest {
         val waiting = compose.onNode(hasTestTag(RecordingTileKeys.fallback("rec-3"))).fetchSemanticsNode().boundsInRoot.left
         val planned = compose.onNode(hasTestTag(RecordingTileKeys.fallback("rec-2"))).fetchSemanticsNode().boundsInRoot.left
         assertTrue("waiting $waiting before planned $planned", waiting < planned)
+        // W-7 of the design review of 7c: «Programmführer» in the head is one of the controls.
+        assertTrue(exists(RecordingsPageKeys.GUIDE))
         remote.assertEveryControlReachable(pages.page)
         compose.onAllNodes(hasClickAction() and pages.page).fetchSemanticsNodes().forEach { node -> assertTrue("unlabelled control", label(node).isNotBlank()) }
         remote.assertFocusVisible(compose.onNode(hasTestTag(RecordingTileKeys.fallback("rec-4"))), compose.onNode(hasTestTag(RecordingTileKeys.fallback("rec-5"))))
@@ -184,6 +186,9 @@ class RecordingsPageTest {
         pages.waitFor(s(R.string.liveTv_recordings_empty_library_title))
         assertTrue(!exists(RecordingsPageKeys.row(RecordingsPageKeys.RUNNING)))
         assertTrue(focused(RecordingsPageKeys.filter(com.slouchcat.core.media.data.RecordingFilter.All)))
+        // W-7: the way to the guide in the head and below the sentence.
+        assertTrue(exists(RecordingsPageKeys.GUIDE))
+        assertTrue(exists(RecordingsPageKeys.EMPTY_GUIDE))
         remote.assertEveryControlReachable(pages.page)
     }
 

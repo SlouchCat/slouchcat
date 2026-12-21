@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -39,6 +40,7 @@ import androidx.media3.ui.PlayerView
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.slouchcat.app.tv.TvGraph
 import com.slouchcat.app.tv.audio.AudioFeature
 import com.slouchcat.app.tv.audio.AudioForeground
@@ -135,7 +137,7 @@ class LiveTvFeature(
                     order = ORDER,
                     label = Label.Res(R.string.nav_liveTv),
                     icon = SlouchcatIcon.Tv.vector,
-                    route = LiveTvRoute,
+                    route = LiveTvRoute(),
                     isCurrent = { it.isRoute(LiveTvRoute::class) },
                 ).takeIf { shown.value?.value == true },
                 // «Aufnahmen» (concept 32, E-M15): right after «Fernsehen», only with recordings.
@@ -211,7 +213,7 @@ class LiveTvFeature(
         val navigator = app.navigator
         // The page «Fernsehen» (E-M2, E-M17): the channels and the recordings in the frame of the
         // shell; opening it asks for no reception. Back leads where it came from (E-M18).
-        composable<LiveTvRoute> {
+        composable<LiveTvRoute> { entry ->
             val owner = checkNotNull(LocalViewModelStoreOwner.current)
             val vm = liveTvViewModel(graph, owner)
             val guideVm = viewModel(key = GUIDE) { LiveTvGuideViewModel(guide(graph), wallClock, zone) }
@@ -243,6 +245,17 @@ class LiveTvFeature(
                 navigator.navigate(LiveTvPictureRoute)
             }
             val guideOpen = guideUi.state != GuideState.Closed
+            // Opened with the guide (from «Aufnahmen», W-7 of the design review of 7c): once the
+            // channels are there, the guide opens at the channel watched last; not again on the return.
+            val withGuide = remember(entry) { entry.toRoute<LiveTvRoute>().guide }
+            var guideShown by rememberSaveable { mutableStateOf(false) }
+            val channelsReady = ui.list is ChannelList.Ready
+            LaunchedEffect(channelsReady) {
+                if (withGuide && channelsReady && !guideShown) {
+                    guideShown = true
+                    guideVm.open(vm.ui.value.shown, vm.lastSeen.value)
+                }
+            }
             // Under the open guide the page is gone for a screen reader (B-1 of the design review of 7c);
             // the guide keeps every arrow, so the focus does not reach the page either.
             Box(if (guideOpen && ui.list is ChannelList.Ready) Modifier.clearAndSetSemantics {} else Modifier) {
@@ -306,13 +319,14 @@ class LiveTvFeature(
             val owner = checkNotNull(LocalViewModelStoreOwner.current)
             val focus = rememberFocusMemory()
             val recordings = rememberTvRecordings(graph, owner, onClosed = focus::restore, navigator = navigator)
-            RecordingsPage(recordings, focus)
+            // «Programmführer»: «Fernsehen» with the guide open; Back closes it, Back again returns here (W-7).
+            RecordingsPage(recordings, focus, onGuide = navigator.opener(LiveTvRoute(guide = true)))
         }
         // The details of a recording and the page of a series (step C4).
         recordingPages(app)
         // The live picture (concept 31, 11.5; E-M17): full screen, above the page; it plays while it is open.
         composable<LiveTvPictureRoute> { entry ->
-            val owner = remember(entry) { navigator.entry(LiveTvRoute) } ?: checkNotNull(LocalViewModelStoreOwner.current)
+            val owner = remember(entry) { navigator.entry(LiveTvRoute::class) } ?: checkNotNull(LocalViewModelStoreOwner.current)
             val vm = liveTvViewModel(graph, owner)
             val guideVm = viewModel(owner, key = GUIDE) { LiveTvGuideViewModel(guide(graph), wallClock, zone) }
             val ui by vm.ui.collectAsStateWithLifecycle()

@@ -95,9 +95,13 @@ data object RadioRoute
 @Serializable
 data object RadioListenRoute
 
-/** «Fernsehen» (concept 32, E-M2 and E-M17): the channel list with the recordings, in the frame of the shell. */
+/**
+ * «Fernsehen» (concept 32, E-M2 and E-M17): the channel list with the recordings, in the frame of
+ * the shell. [guide]: the page opens with the programme guide over it (the way from «Aufnahmen»,
+ * W-7 of the design review of 7c); Back closes the guide, then leaves the page.
+ */
 @Serializable
-data object LiveTvRoute
+data class LiveTvRoute(val guide: Boolean = false)
 
 /** The live picture of «Fernsehen» (concept 31, package 1; E-M17): full screen, without the rail; always above [LiveTvRoute]. */
 @Serializable

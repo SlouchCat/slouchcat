@@ -661,7 +661,7 @@ class LiveTvScreenTest {
             RailEntry(key, RailSection.Media, order, Label.Plain(key), SlouchcatIcon.Tv.vector, route, isCurrent = { false })
         val libraries = (1..6).map { item("library-$it", 10 + it, LibraryRoute(it.toLong())) }
         val radioEntry = item(AudioFeature.RADIO, AudioFeature.RADIO_ORDER, com.slouchcat.app.tv.browse.RadioRoute)
-        val tvEntry = item(LiveTvFeature.LIVE_TV, LiveTvFeature.ORDER, com.slouchcat.app.tv.browse.LiveTvRoute)
+        val tvEntry = item(LiveTvFeature.LIVE_TV, LiveTvFeature.ORDER, com.slouchcat.app.tv.browse.LiveTvRoute())
         assertEquals(libraries.take(5) + radioEntry, fitRailMedia(libraries + radioEntry, capacity = 5))
         assertEquals(libraries.take(4) + tvEntry + radioEntry, fitRailMedia(libraries + radioEntry + tvEntry, capacity = 5))
         // At least one library stays.

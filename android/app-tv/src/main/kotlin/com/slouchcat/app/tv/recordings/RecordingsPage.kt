@@ -12,9 +12,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +25,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.Text
 import com.slouchcat.app.tv.browse.ControlChip
+import com.slouchcat.app.tv.browse.EmptyAction
 import com.slouchcat.app.tv.browse.EmptyState
 import com.slouchcat.app.tv.browse.PageHead
 import com.slouchcat.app.tv.shell.LocalContentStart
@@ -58,6 +61,8 @@ internal object RecordingsPageKeys {
     const val EMPTY = "recordings-empty"
     const val HINT = "recordings-hint"
     const val HEAD = "recordings-head"
+    const val GUIDE = "recordings-guide"
+    const val EMPTY_GUIDE = "recordings-empty-guide"
     const val RUNNING = "run"
     const val UPCOMING = "plan"
     const val RULES = "rule"
@@ -82,10 +87,12 @@ internal object RecordingsPageKeys {
  * warnings (nearly full, quota reached, folder unavailable). OK on a finished card opens its page
  * (a series its series, a rule the series of the rule), on a running or planned one its menu; the
  * menu key and OK held open the menu of every card (E-M21, said in a line on top); a card that went (deleted, ended) hands the focus to its neighbour. Without the right or
- * a folder the page says so (the rail has no entry then, E-M9).
+ * a folder the page says so (the rail has no entry then, E-M9). «Programmführer» in the head, and
+ * on a page without any recording below its sentence, opens «Fernsehen» with the guide open
+ * ([onGuide], W-7 of the design review of 7c; mockup `#tv/aufnahmen`, `#tv/aufnahmen-leer`).
  */
 @Composable
-internal fun RecordingsPage(recordings: TvRecordings, focus: FocusMemory) {
+internal fun RecordingsPage(recordings: TvRecordings, focus: FocusMemory, onGuide: (() -> Unit)?) {
     val state = recordings.state
     val start = LocalContentStart.current
     val title = stringResource(R.string.liveTv_recordings_title)
@@ -94,7 +101,7 @@ internal fun RecordingsPage(recordings: TvRecordings, focus: FocusMemory) {
             Loadable.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { TvBusy(stringResource(R.string.app_state_loading)) }
             is Loadable.Failed -> if (storage.notFound) Off(title, start) else Failed(title, start, focus, recordings.retry)
             Loadable.Empty -> Off(title, start)
-            is Loadable.Ready -> Rows(recordings, focus, start, title)
+            is Loadable.Ready -> Rows(recordings, focus, start, title, onGuide)
         }
     }
 }
@@ -133,7 +140,7 @@ private fun Failed(title: String, start: androidx.compose.ui.unit.Dp, focus: Foc
 }
 
 @Composable
-private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.compose.ui.unit.Dp, title: String) {
+private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.compose.ui.unit.Dp, title: String, onGuide: (() -> Unit)?) {
     val state = recordings.state
     val storage = (state.storage as? Loadable.Ready)?.value
     val running = state.running
@@ -143,7 +150,17 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
     val all = state.running.total + state.upcoming.total + state.library.total + ((rules as? Loadable.Ready)?.value?.size ?: 0)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(TvDimens.xl)) {
         Column(Modifier.padding(start = start, end = TvDimens.safeX), verticalArrangement = Arrangement.spacedBy(TvDimens.l)) {
-            PageHead(SlouchcatIcon.Record.vector, title, all.takeIf { it > 0 }?.toString(), Modifier.besideClock().testTag(RecordingsPageKeys.HEAD))
+            Row(Modifier.besideClock().testTag(RecordingsPageKeys.HEAD), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.xl)) {
+                PageHead(SlouchcatIcon.Record.vector, title, all.takeIf { it > 0 }?.toString(), Modifier.weight(1f))
+                if (onGuide != null) {
+                    TvButton(
+                        stringResource(R.string.liveTv_guide),
+                        onClick = onGuide,
+                        icon = SlouchcatIcon.Grid.vector,
+                        modifier = Modifier.focusKey(focus, RecordingsPageKeys.GUIDE).testTag(RecordingsPageKeys.GUIDE),
+                    )
+                }
+            }
             storage?.let { RecordingStorage(it, Modifier.widthIn(max = TvDimens.Dialog.Width)) }
             // E-M21: the menu of a card is named on the page, no action is only a gesture.
             Text(stringResource(R.string.tv_liveTv_menuHint), style = TvType.small, color = SlouchcatTheme.colors.tx3, modifier = Modifier.testTag(RecordingsPageKeys.HINT))
@@ -169,6 +186,23 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
             }
             val empty = if (state.filter == RecordingFilter.All) stringResource(R.string.liveTv_recordings_empty_library_title) else stringResource(R.string.liveTv_recordings_emptyFilter)
             RecordingRow(null, RecordingsPageKeys.LIBRARY, library, recordings, focus, start, always = true, empty = empty, emptyBody = stringResource(R.string.tv_liveTv_recentEmptyBody).takeIf { state.filter == RecordingFilter.All })
+            // No recording at all: the way to the guide below the sentence (muster page 2, TA-1).
+            // It stays while the page reads again (the return from the guide), so its focus is not
+            // lost; it does not come up while a first read is still on its way.
+            var wasEmpty by rememberSaveable { mutableStateOf(false) }
+            val read = library.items !is Loadable.Loading && library.items !is Loadable.Failed
+            val nothing = all == 0 && state.filter == RecordingFilter.All && library.loaded.isEmpty() && (read || wasEmpty)
+            SideEffect { if (read) wasEmpty = nothing }
+            if (nothing && onGuide != null) {
+                Box(Modifier.padding(start = start, top = TvDimens.s)) {
+                    EmptyAction(
+                        stringResource(R.string.liveTv_guide),
+                        SlouchcatIcon.Grid.vector,
+                        onGuide,
+                        Modifier.focusKey(focus, RecordingsPageKeys.EMPTY_GUIDE).testTag(RecordingsPageKeys.EMPTY_GUIDE),
+                    )
+                }
+            }
         }
     }
     // The start: the card that had the focus; one that went hands it to its neighbour of before;

@@ -80,6 +80,9 @@ class TvNavigator(
      */
     fun entry(route: Any): NavBackStackEntry? = runCatching { nav.getBackStackEntry(route) }.getOrNull()
 
+    /** The topmost page of the route class [route] in the stack, whatever its arguments; `null` without one. */
+    fun <T : Any> entry(route: KClass<T>): NavBackStackEntry? = runCatching { nav.getBackStackEntry(route) }.getOrNull()
+
     /** Whether a page of [route] (equal arguments) is in the stack. */
     private fun has(route: Any): Boolean = runCatching { nav.getBackStackEntry(route) }.isSuccess
 
