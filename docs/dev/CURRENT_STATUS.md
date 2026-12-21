@@ -3257,7 +3257,8 @@ vor der Korrektur rot war (bei reinen Testlücken: der Test schlägt an, wenn di
   Speichern aus einer Folge liest die Serie neu.
 - `fd2061dd8` (Bildprüfung, Zustände 01d und 01h bei 130 %): Ursache war der Start der Seite, der den
   zuletzt gesehenen Sender ganz nach oben rollte; bei grosser Schrift passte die Liste nicht mehr, die
-  erste Zeile war nicht zusammengesetzt und nahm keinen Fokus. Behoben mit H-9 in `5e4473761`; der Test
+  erste Zeile war nicht zusammengesetzt, und `requestFocus` der Bildprüfung fand sie nicht (die
+  Pfeiltaste nach oben hätte sie erreicht). Behoben mit H-9 in `5e4473761`; der Test
   `LiveTvPageLargeTextTest` hält es bei `fontScale = 1.3`.
 - `8104a5bb7`: Lint-Warnung im eigenen Test behoben.
 
@@ -3273,6 +3274,65 @@ letzten Regel einer leeren Serie zurück; eine Serienkarte korrigiert je Folge.
 unveränderten Dateien; `task android:check:fast BASE=110c7ae94` grün (`:app-tv:testDebugUnitTest` 435,
 `:app-mobile:testPlayDebugUnitTest` 881, `:core:browse:testDebugUnitTest` 183, `:core:player` 221 Tests,
 je 0 Fehler, 0 übersprungen). Keine neuen Texte, daher kein `task web:check:fast`.
+
+#### Schlussrunde (21. Dezember 2026): Nachprüfung von Code, Bildern und Design
+
+Lokale Commits auf `claude/aufnahmen` über `754c651f9`, nichts gepusht. Je Befund ein Test, rot vor der
+Korrektur; wo der Befund nur eine Testlücke war, schlägt der neue Test an, wenn die Stelle absichtlich
+kaputt gemacht wird.
+
+- `fb7ebf220` (beim Bau von M-1 gefunden): Der Programmführer über der Seite «Fernsehen» brach jeden
+  Fokuswechsel aus seiner Gruppe ab, auch den der Auswahl einer Zelle; OK öffnete die Auswahl, der
+  Fokus blieb im Raster. Jetzt bricht er nur Pfeilbewegungen ab. Test
+  `LiveTvPageRoundTest.theChoiceOfTheGuideOverThePageTakesTheFocusAndWatches`.
+- `088f7a1e7` (M-1, L-1): «Programmführer» der Seite «Aufnahmen» springt zur Seite «Fernsehen» im
+  Stapel zurück (ein Bild darüber schliesst sich) und öffnet dort den Führer; nur ohne diese Seite
+  entsteht eine neue mit Führer. Der Wunsch liegt im `SavedStateHandle` der Seite
+  (`LiveTvGuideRequest`) und öffnet den Führer genau einmal, auch nach dem Prozess-Tod. Die Zeile des
+  zuletzt gespielten Senders nimmt den Fokus erst, wenn der Führer zu ist. Tests: beide Stapel
+  (`[Fernsehen, Aufnahmen]`, `[Fernsehen, Bild, Aufnahmen]`) spielen den gewählten Sender, Zurück führt
+  Ebene für Ebene hinaus (`RecordingsGuideWayTest`); `LiveTvGuideRequestTest` (einmal, Prozess-Tod);
+  nach dem Öffnen liegt der Fokus im Führer (L-1).
+- `17346c489` (L-4, K-4, H-f): Der leere Zustand der Seite «Aufnahmen» erscheint erst, wenn alle Reihen
+  und die Regeln gelesen sind; ohne jede Aufnahme startet der Fokus auf «Programmführer» unter dem Satz,
+  der Satz zur Menütaste und die Filter fallen weg (die Überschrift «Fertig» mit ihrem Satz bleibt).
+- `7cf4645f8` (L-3): Der Eingang fragt das Fernsehrecht bei jeder Abfrage einer Aufnahme; kommt das Recht
+  später, liest er die Liste neu.
+- `caab6692d` (L-5, L-6, H-e): Der Test der Ersatzkarte misst jede Karte im sichtbaren Bereich (vorher
+  bewiesen Karten ausserhalb des Fensters nichts), mit und ohne Senderlogo, und prüft «Datum · Dauer» und
+  den Balken. Neuer Bounds-Test der Reihe «Zuletzt aufgenommen». Beide Befunde hielten schon; ein
+  absichtlicher Eingriff in Karte und Reihe macht die Tests rot.
+- `aa7f18bf4` (N1, K-1): Ein Text, der nicht in einen `TvButton` passt, endet mit «…»; der ganze Text
+  bleibt der Name.
+- `22cb7e105` (N6, K-2): Unter dem fokussierten Aufnahmeknopf einer Zeile steht nur das kurze Wort
+  («Aufnehmen», «Aufnahme beenden», «Aufnahme absagen», «Aufnahme öffnen», vorhandene Texte), gesprochen
+  wird der Satz mit dem Sender. `IconAction` bekommt dafür `said`, `labelAlign` und `labelWidth`;
+  die übrigen Nutzer bleiben unverändert. Test `LiveTvRowLabelTest` bei 100 % und 130 %.
+- `1f00bfcc9` (N2, K-3): Ein langes Seitenmenü rollt mit dem Fokus und lässt unten `safeY` frei
+  (`LocalBringIntoViewSpec` in `TvSideMenu`); ein Menü, das passt, bewegt sich nicht.
+- `2cc9efdb0` (H-d): Ohne Senderlogo zeigt der Kasten der Regelzeile und der Folgenzeilen das Zeichen
+  «Fernsehen» (`LiveLogo(sign = …)`).
+
+**Bewusst angepasste Bestandstests:** `RecordingsPageTest.anEmptyPageSaysSoAndTheFocusIsOnTheChips`
+heisst jetzt `anEmptyPageSaysSoAndTheFocusIsOnTheWayToTheGuide` und erwartet den Fokus auf
+«Programmführer» unter dem Satz, ohne Hinweis und ohne Filter (K-4, H-f).
+`RecordingFallbackCardTest.assertWhole` misst jede Karte im sichtbaren Bereich und auch mit Logo.
+`RecordingsGuideWayTest.open` ist in `show` und `open` geteilt. `FakeAuth` kann `getSession` mit
+`sessionGate` zurückhalten.
+
+**Eigene Entscheide:** Im Stapel `[Fernsehen, Bild, Aufnahmen]` schliesst «Programmführer» auch das
+Bild, der Führer öffnet über der Seite (wie ohne Bild); «Aufnahmen» liegt danach nicht mehr im Stapel.
+Für «Absagen» das vorhandene «Aufnahme absagen». Das Wort unter dem Aufnahmeknopf steht am Ende des
+Knopfs und bricht bei 130 % in eine zweite Zeile, weil es sonst über der Zeit der Zeile läge. Die
+Filter fallen weg, solange nichts bekannt ist (auch beim ersten Lesen), statt zu erscheinen und wieder
+zu verschwinden. L-2 bleibt wie entschieden.
+
+**Geprüft:** gezielte Robolectric-Läufe je Punkt (rot vorher, grün nachher); `:app-tv:lintDebug`
+«0 errors, 7 warnings», alle in unveränderten Dateien; `task android:check:fast BASE=754c651f9`
+Ausgang 0 (`:app-tv:testDebugUnitTest` 451 Tests, 0 Fehler, 0 übersprungen; die übrigen Module
+unverändert und aktuell). Keine neuen Texte, daher kein `task web:check:fast`.
+
+**Bleibt:** H-a bis H-c (Design), L-2, N3 bis N5, N7, N8 wie entschieden.
 
 #### Schritt C insgesamt
 
