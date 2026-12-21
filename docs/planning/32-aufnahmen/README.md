@@ -783,8 +783,11 @@ Zuordnung mehr hat.
    in den Programmdaten nicht mehr gefunden». Eine andere Sendung wird nie an ihre Stelle gesetzt [M].
 
 Für **geplante** Aufnahmen und Merker gilt das Ergebnis in beide Richtungen (früher, später, kürzer, länger);
-das Fenster wird mit Vor- und Nachlauf neu gesetzt. Für **laufende** Aufnahmen wird nur verlängert, nie gekürzt
-[E]. Eine Änderung erzeugt nie eine zweite Aufnahme: Sie ändert die vorhandene Zeile.
+das Fenster wird mit Vor- und Nachlauf neu gesetzt. Bei einer **geplanten** Aufnahme, deren Sendung sicher
+wiedergefunden ist, wird auch die Kopie der Angaben (K32-T-27: Titel, Untertitel, Beschreibung, Folgenangaben,
+Kategorien, Jahr) aufgefrischt [E, Entscheid des Koordinators vom 21. Dezember 2026]: Tage im Voraus sind die Daten oft
+dünn. Eine fehlende Angabe ersetzt nie eine vorhandene; Treffer und Korrekturen (10) bleiben unberührt. Für
+**laufende** Aufnahmen wird nur verlängert, nie gekürzt [E]. Eine Änderung erzeugt nie eine zweite Aufnahme: Sie ändert die vorhandene Zeile.
 
 **Reihenfolge und Zusammenstoss** [E]. Nach einem Lauf zieht der Dienst **zuerst** alle vorhandenen Zeilen nach
 und wendet **danach** die Serienregeln an (7.6); so plant keine Regel eine Sendung neu, deren Aufnahme nur
@@ -850,8 +853,8 @@ der Datenbank und übersteht Neustarts. Je Konto, Sender und Serie gibt es eine 
 
 **K32-T-32** [M]. Die Regel wird **angewendet** beim Anlegen, nach jedem Lauf der Programmdaten (nach dem
 Nachziehen, 7.4) und wenn eine ihrer Aufnahmen anders als «Abgeschlossen» endet. Anwenden heisst: Für jede
-künftige Sendung des Senders im Fenster der Programmdaten (heute 48 h), die zur Serie gehört, wird eine Aufnahme
-geplant, ausser
+Sendung des Senders in den nächsten 48 Stunden, die zur Serie gehört, wird eine Aufnahme geplant (die Programmdaten
+reichen seit E-M24 bis 7 Tage, die Regel folgt ihnen nicht), ausser
 
 - die Folge ist im Konto schon **vollständig vorhanden** (7.7), oder
 - für dieselbe Folge ist im Konto schon eine Aufnahme geplant, wartend oder laufend, oder
@@ -2416,8 +2419,9 @@ Test, der sich mit Marcos Entscheid bewusst ändert (20.2).
 - Aufgenommen wird das erste Programm einer Quelle, ohne fremde Tabellen. HLS-Quellen in fMP4 verlieren schon
   vor dem Ring Untertitel und Datenströme. Verschlüsselte Sender lassen sich nicht aufnehmen.
 - Im Browser gibt es für Aufnahmen in der ersten Fassung keine DVB-Untertitel und keinen Teletext.
-- Einzelaufnahmen und Serienregeln lassen sich nur aus Sendungen anlegen, die der Programmführer zeigt (heute
-  48 h voraus). Eine Serienregel plant mit jedem Lauf der Programmdaten weiter.
+- Einzelaufnahmen und Serienregeln lassen sich nur aus Sendungen anlegen, die der Programmführer zeigt
+  (höchstens 7 Tage voraus, E-M24). Eine Serienregel plant nur 48 Stunden voraus und mit jedem Lauf der
+  Programmdaten weiter; das Kennzeichen «Serie wird aufgenommen» steht auch an späteren Sendungen der Serie.
 - Eine Sendung, deren Fenster länger als 12 Stunden wäre, lässt sich nicht aufnehmen.
 - Ob eine Sendung zu einer Serie gehört, entscheiden die Programmdaten (Kennung oder Titel). Die Kennungen der
   Metadaten-Dienste helfen beim Vergleich der Folgen, nicht bei der Zugehörigkeit: Eine künftige Sendung hat

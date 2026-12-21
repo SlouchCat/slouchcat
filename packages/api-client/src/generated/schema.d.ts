@@ -7283,9 +7283,11 @@ export interface paths {
          * Record a series from one of its programmes (contract 1.60.0)
          * @description Since contract 1.60.0 (concept 32 package 3b part 2, section 7.6). The rule names the channel
          *     and the start of a programme of the guide that has not ended; the server finds the programme
-         *     and its series itself and plans every future programme of the series on this channel, each
-         *     episode once, without the episodes the account has completed with the whole programme. A rule
-         *     has nothing to set and cannot be changed (O-12).
+         *     and its series itself and plans the programmes of the series on this channel that start within
+         *     the next 48 hours, each episode once, without the episodes the account has completed with the
+         *     whole programme; it plans on with every load of the programme data. The guide reaches further
+         *     ahead (`getLiveGuide`, 7 days), the rule does not. A rule has nothing to set and cannot be
+         *     changed (O-12).
          *
          *     Per account there is one rule of a series on a channel: a second order, also by another
          *     profile of the account, creates nothing and answers 200 with the rule that exists. A profile
@@ -17909,8 +17911,9 @@ export interface components {
             programmeStart: string;
         };
         /**
-         * @description Since contract 1.60.0 (concept 32 section 9.3). The mark of a programme of a series rule the
-         *     profile sees.
+         * @description Since contract 1.60.0 (concept 32 section 9.3). The mark of a programme that belongs to the
+         *     series of a rule the profile sees. It does not say that the programme is planned: a rule plans
+         *     48 hours ahead and each episode once; a planned programme has the mark `recording`.
          */
         LiveRecordingRuleMark: {
             /** @description The rule (`deleteLiveRecordingRule`). */
