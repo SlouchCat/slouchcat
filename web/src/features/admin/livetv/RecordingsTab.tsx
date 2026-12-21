@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
+import { BreakAnywhere } from '@/features/admin/CellText';
 import { clockTime } from '@/features/livetv/programme';
 import { RECORDING_STATE_TONE } from '@/features/livetv/recordingState';
 import { dayAndTime, formatRecordingBytes, GIB } from '@/features/livetv/recordingText';
@@ -282,7 +283,7 @@ function RecordingsForm({
       key: 'account',
       header: t('admin.tv.recordings.columns.account'),
       rowHeader: true,
-      cell: (account) => <span className={styles.wrapAnywhere}>{account.email}</span>,
+      cell: (account) => <BreakAnywhere>{account.email}</BreakAnywhere>,
     },
     {
       key: 'used',
@@ -667,9 +668,11 @@ function Situation({
     {
       key: 'account',
       header: t('admin.tv.recordings.columns.account'),
-      cell: (entry) => <span className={styles.wrapAnywhere}>{entry.email}</span>,
+      cell: (entry) => <BreakAnywhere>{entry.email}</BreakAnywhere>,
     },
   ];
+  // The same account may have two entries on one channel at one start (two orders, or a
+  // problem twice in a day): the place in the list keeps the rows apart (hint 9).
   const table = (title: string, entries: LiveRecordingActivityEntry[], empty: string) =>
     entries.length === 0 ? (
       <Text tone="secondary">{empty}</Text>
@@ -677,8 +680,8 @@ function Situation({
       <DataTable
         caption={title}
         columns={columns}
-        rows={entries}
-        rowKey={(entry) => `${entry.accountId}-${entry.channelName}-${entry.start}`}
+        rows={entries.map((entry, index) => ({ ...entry, place: index }))}
+        rowKey={(entry) => `${entry.accountId}-${entry.channelName}-${entry.start}-${entry.place}`}
       />
     );
 
@@ -700,7 +703,9 @@ function Situation({
     const { active, planned, problems } = activity.data;
     const [nextPlanned] = planned;
     const [lastProblem] = problems;
-    const head = (count: number, line?: string) => (line ? `${count} · ${line}` : String(count));
+    const number = new Intl.NumberFormat(locale);
+    const head = (count: number, line?: string) =>
+      line ? `${number.format(count)} · ${line}` : number.format(count);
     body = (
       <>
         <BandPanel

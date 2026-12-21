@@ -1312,4 +1312,22 @@ describe('admin accounts › recordings (concept 32, 14.7)', { timeout: 15_000 }
     expect(removal).toHaveTextContent('enden sofort');
     expect(within(removal).queryByText(/Aufnahme/)).toBeNull();
   });
+
+  it('says that the number of recordings is unknown when their reading failed (hint 8)', async () => {
+    mockApi(
+      routes({ 'GET /admin/live/recordings/accounts': () => problem(500, 'internal_error') }),
+    );
+    renderApp('/admin/accounts');
+    await screen.findByRole('table', { name: 'Konten' });
+    const user = userEvent.setup();
+    await pick(user, 'gast@example.test', 'Konto entfernen');
+    const removal = await screen.findByRole('alertdialog', {
+      name: 'Konto gast@example.test entfernen?',
+    });
+    expect(
+      await within(removal).findByText(
+        'Die Zahl der Aufnahmen des Kontos ist unbekannt. Seine Aufnahmen im Aufnahmeordner werden mit dem Konto gelöscht.',
+      ),
+    ).toBeVisible();
+  });
 });

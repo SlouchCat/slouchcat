@@ -255,14 +255,6 @@
   font-size: var(--sc-font-size-sm);
 }
 
-/* An e-mail address breaks anywhere instead of widening the table, but not into a column of a
-   few letters: below this width the table scrolls instead. */
-.wrapAnywhere {
-  display: block;
-  min-width: 10rem;
-  overflow-wrap: anywhere;
-}
-
 /* The six checks of the folder, each with its result in words beside a mark. */
 .checks {
   display: flex;

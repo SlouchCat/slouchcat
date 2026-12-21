@@ -295,7 +295,9 @@ describe('«Aufnahmen» in the TV administration', () => {
     const picker = await screen.findByRole('dialog', { name: 'Ordner auswählen' });
     await within(picker).findByRole('option', { name: /Aufnahmen/ });
     await user.click(within(picker).getByRole('button', { name: 'OK' }));
-    const refusal = await screen.findByText(/^Dieser Ordner eignet sich nicht als Aufnahmeordner\./);
+    const refusal = await screen.findByText(
+      /^Dieser Ordner eignet sich nicht als Aufnahmeordner\./,
+    );
     expect(refusal.closest('[role="alert"]')).not.toBeNull();
   });
 
@@ -616,6 +618,32 @@ describe('«Aufnahmen» in the TV administration', () => {
       expect.stringContaining('Probleme'),
     ]);
     expect(within(section).queryByRole('link')).toBeNull();
+  });
+
+  it('keeps two equal problems apart and writes their count in the language (hint 9)', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      // The same channel, start and account failed twice (two orders of one account).
+      const twice = activity.problems[0]!;
+      mockApi(
+        routes({
+          'GET /admin/live/recordings/activity': () =>
+            json({ ...activity, problems: Array.from({ length: 1000 }, () => twice) }),
+        }),
+      );
+      open();
+      expect(
+        await screen.findByText(/^1[’'.\u202f ]000 · Kufe TV, Heute \d\d:\d\d: Fehlgeschlagen$/),
+      ).toBeVisible();
+      await userEvent.click(screen.getByRole('button', { name: /Probleme/ }));
+      const problemTable = await screen.findByRole('table', { name: 'Probleme' });
+      expect(within(problemTable).getAllByRole('row')).toHaveLength(1001);
+      expect(
+        errors.mock.calls.some((call) => call.some((part) => /same key/.test(String(part)))),
+      ).toBe(false);
+    } finally {
+      errors.mockRestore();
+    }
   });
 
   it('leads to the statistics of the recordings', async () => {

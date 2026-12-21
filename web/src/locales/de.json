@@ -5248,7 +5248,8 @@
         "done": "Konto {{email}} entfernt.",
         "recordings_one": "Dazu wird {{count}} Aufnahme des Kontos mit {{size}} im Aufnahmeordner gelöscht. Laufende Aufnahmen enden sofort.",
         "recordings_other": "Dazu werden {{count}} Aufnahmen des Kontos mit {{size}} im Aufnahmeordner gelöscht. Laufende Aufnahmen enden sofort.",
-        "recordingsNone": "Das Konto hat keine Aufnahmen."
+        "recordingsNone": "Das Konto hat keine Aufnahmen.",
+        "recordingsUnknown": "Die Zahl der Aufnahmen des Kontos ist unbekannt. Seine Aufnahmen im Aufnahmeordner werden mit dem Konto gelöscht."
       },
       "invitations": {
         "intro": "Ein Link gilt einmal und sieben Tage. Wer ihn öffnet, legt ein eigenes Konto an.",

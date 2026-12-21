@@ -1,0 +1,7 @@
+/* An e-mail address or a name in a table cell breaks anywhere instead of widening the table, but
+   not into a column of a few letters: below this width the table scrolls instead. */
+.anywhere {
+  display: block;
+  min-width: 10rem;
+  overflow-wrap: anywhere;
+}
