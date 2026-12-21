@@ -2827,7 +2827,7 @@ TV-App folgt auf demselben Kern.
   (`LiveGuideWindows`), Zellen (`liveGuideCells` mit `LiveGuideCellKind`), Zeilen (`LiveGuideRows`, erst beim Lesen
   gebaut und nie verglichen) und die Wörter der Tage (`LiveGuideDays`). `LiveGuideLoader` lädt die gewünschten Fenster
   nacheinander, erst wenn das Rollen 150 ms ruht, bricht Unerwünschtes ab, fragt mit «Nochmals» nur nach
-  Fehlgeschlagenem und behält sechs Fenster.
+  Fehlgeschlagenem und behält sechs Fenster (seit der Korrekturrunde vier).
 - **Handy:** Der Führer hatte keine Gruppenwahl und reichte 24 Stunden. Jetzt stehen Gruppen und Tage je in einer
   rollenden Zeile über dem Raster, hochkant und quer zusammen mit ihm im Bild. Eine Gruppe aus dem Führer gilt auch für
   die Senderliste. Sendernamen und Platzhalter stehen sofort; gezeichnet wird nur, was nahe am Bildschirm ist. Titel und
@@ -2847,6 +2847,25 @@ neu `LiveTvGuideDaysScreenTest` (Handy hochkant, quer und klein, Tablet, Schrift
 Führertests der TV-App 49 von 49, `app-tv` unverändert. `task android:check:fast BASE=750de5d82` Ausgang 0. Lint: zuerst
 rot mit zwei Fehlern aus früheren Commits des Zweigs (`Navigator.kt`, `LiveTvRecordings.kt`), mit `264f2135c` behoben;
 danach Handy und TV 0 Fehler. Nicht geprüft: auf einem Gerät oder Emulator.
+
+**Korrekturrunde zu Teil C** (21. Dezember 2026, nach Code- und Design-Prüfung; Commits `1f425988f` Kern, `1d2c2dbd3`
+Beschreibung, `38260c5c1` Raster und Leisten, `af06758a0` Meldung, `6748e4f06` Test):
+
+- **Kern:** Die Regeln aus dem ViewModel des Handys (Wahl, Schritt, Tag, Gruppe, Uhr, gewünschte Fenster) stehen als
+  reine Funktionen in `LiveGuideView`; Handy und TV rufen sie auf. Ein verworfenes Fenster wird nach dem Auffrischen
+  einmal gefragt, «Spätere Sendung» überspringt nichts, was noch lädt, während des Rollens lädt nichts, es bleiben vier Fenster.
+- **Beschreibung:** «Diesen Sender schauen» und «Aufnehmen» stehen fest unter dem Text und die Schritte zur Sendung davor und danach neben dem
+  Sendernamen, auch beim Laden und bei Schrift 200 %. «Aufnahme öffnen» steht am Platz von «Aufnehmen»; Beenden,
+  Absagen und Serienregel stehen im rollenden Text. Ein Sender ohne Daten nennt die gewählte Zeit.
+- **Raster und Leisten:** Gebaut werden nur die gezeichneten Zeilen. Schmale Reste zeigen Punkt und Kante ohne Titel,
+  kein Wort wird zerschnitten, die Linie «jetzt» liegt unter dem Text, der gewählte Tag steht frei vom Auslauf,
+  «Jetzt» ist eine Schaltfläche, derselbe Tag wird auch beim zweiten Tippen angesagt.
+- **Meldungen** (ganze Handy-App): Über Leiste und Mini-Player rechneten sie die Systemleiste doppelt und standen zu hoch.
+
+Belege: Tests je Punkt zuerst rot (L-3 und L-5 durch Gegenprobe), danach Handy (Fernsehen, Aufnahmen, Gerüst) 342 von 342, Kern `LiveGuide*` 47 von 47,
+Führertests der TV-App 49 von 49, Lint beider Apps 0 Fehler. `task android:check:fast BASE=0a76afd63`: erster Lauf rot mit
+einem von 456 Tests der TV-App (Name nicht festgehalten), Wiederholung ohne Änderung an App-Code grün. Offen: Quer
+verdeckt eine Meldung für einige Sekunden einen Teil der zwei Schaltflächen. Nicht geprüft: Gerät oder Emulator.
 
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
