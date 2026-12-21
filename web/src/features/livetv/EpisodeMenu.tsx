@@ -5,7 +5,7 @@ import type { LiveRecording } from './queries';
 import styles from './Recordings.module.css';
 
 /** What a pick of the menu of an episode asks the page to do. */
-export type EpisodeAction = 'delete';
+export type EpisodeAction = 'match' | 'delete';
 
 interface EpisodeMenuProps {
   recording: LiveRecording;
@@ -20,7 +20,7 @@ interface EpisodeMenuProps {
 /**
  * The menu «…» of one episode on the page of its series (concept 32, 14.4, E-M6;
  * `#web/serie-menue-folge`, `#web/folgenmenue`): its actions act on this episode only, never on
- * the series. «Löschen» asks first. Shown only with `canEdit` of the server (9.2). Loaded on demand
+ * the series. «Zuordnung korrigieren» opens «Metadaten korrigieren» for it, «Löschen» asks first. Shown only with `canEdit` of the server (9.2). Loaded on demand
  * from the browsing page (react-aria); it holds the page's arrow keys while open.
  */
 export function EpisodeMenu({ recording, name, anchor, onAction, onClose }: EpisodeMenuProps) {
@@ -28,6 +28,11 @@ export function EpisodeMenu({ recording, name, anchor, onAction, onClose }: Epis
   useSpatialHold(true);
   const items: CellMenuItem[] = [];
   if (recording.canEdit) {
+    items.push({
+      id: 'match',
+      label: t('liveTv.recordings.match.button'),
+      icon: 'pen',
+    });
     items.push({
       id: 'delete',
       label: t('liveTv.recordings.delete.button'),

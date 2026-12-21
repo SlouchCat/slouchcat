@@ -312,3 +312,31 @@ export const liveRecordingImages = (
       : {}),
   };
 };
+
+export type LiveRecordingMatchHit = components['schemas']['LiveRecordingMatchHit'];
+export type LiveRecordingMatchSet = components['schemas']['LiveRecordingMatchSet'];
+export type LiveRecordingMatchSearch = components['schemas']['LiveRecordingMatchSearch'];
+
+/**
+ * The hits for the correction of a recording (`searchLiveRecordingMatch`, 10.5, 14.6): at most
+ * 20, without images. A POST, so a mutation of the dialog, not a cached query.
+ */
+export const searchLiveRecordingMatch = (recordingId: string, body: LiveRecordingMatchSearch) =>
+  request(
+    api.POST('/live/recordings/{recordingId}/match/search', {
+      params: { path: { recordingId } },
+      body,
+    }),
+  ).then((list): LiveRecordingMatchHit[] => list.items);
+
+/** Assigns a film or a series to the recording by hand (`setLiveRecordingMatch`). */
+export const setLiveRecordingMatch = (recordingId: string, body: LiveRecordingMatchSet) =>
+  request(
+    api.PUT('/live/recordings/{recordingId}/match', { params: { path: { recordingId } }, body }),
+  );
+
+/** Removes the match: the recording shows its programme data (`clearLiveRecordingMatch`). */
+export const clearLiveRecordingMatch = (recordingId: string) =>
+  request(
+    api.DELETE('/live/recordings/{recordingId}/match', { params: { path: { recordingId } } }),
+  );

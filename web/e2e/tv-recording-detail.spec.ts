@@ -15,7 +15,8 @@ import { addListFile, minutesFromNow, removeSources } from './livetv';
 // ↓ reaches «Löschen»; it asks with «Abbrechen» first, Escape returns the focus; «Endgültig
 // löschen» deletes and leaves the focus on «Zu den Aufnahmen». The series page: the menu «…» of
 // an episode opens with Enter, Escape returns the focus, an episode's link opens its page.
-// Backspace goes back. Visible focus, no focus trap.
+// «Metadaten korrigieren» (B6) opens with the focus in its search, ↑ and ↓ move among the hits,
+// Escape returns the focus. Backspace goes back. Visible focus, no focus trap.
 
 const SOURCE = 'E2E Aufnahme Einzelheiten';
 const KEY = 'e2e-series-key';
@@ -113,6 +114,13 @@ async function mockRecordings(page: Page) {
     },
   );
   await page.route(
+    (url) => /^\/api\/v1\/live\/recordings\/[^/]+\/match\/search$/.test(url.pathname),
+    (route) =>
+      route.fulfill({
+        json: { items: [{ media: 'show', tmdbId: 5, title: 'E2E Serie', year: 2020 }] },
+      }),
+  );
+  await page.route(
     (url) => url.pathname === '/api/v1/live/recordings',
     async (route) => {
       const params = new URL(route.request().url()).searchParams;
@@ -151,8 +159,11 @@ test('the page of a recording and of a series by keyboard: open, delete, episode
     await expectVisibleFocus(page);
 
     // ↓ reaches «Löschen»; the question has «Abbrechen» first, Escape returns the focus.
+    // ↓ reaches «Zuordnung korrigieren» (B6), → «Löschen».
     const remove = page.getByRole('button', { name: 'Löschen' });
     await page.keyboard.press('ArrowDown');
+    await expectFocusOn(page, page.getByRole('button', { name: 'Zuordnung korrigieren' }));
+    await page.keyboard.press('ArrowRight');
     await expectFocusOn(page, remove);
     await expectVisibleFocus(page);
     await page.keyboard.press('Enter');
@@ -191,6 +202,8 @@ test('the page of a recording and of a series by keyboard: open, delete, episode
     await expectVisibleFocus(page);
     await page.keyboard.press('Enter');
     const menu = page.getByRole('menu', { name: 'Optionen: E01 · Teil 1' });
+    await expect(menu.getByRole('menuitem', { name: /Zuordnung korrigieren/ })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await expect(menu.getByRole('menuitem', { name: /Löschen/ })).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
@@ -202,6 +215,26 @@ test('the page of a recording and of a series by keyboard: open, delete, episode
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/tv\/recordings\/e2e-ep1$/);
     await expect(page.getByRole('link', { name: 'Alle Folgen der Serie' })).toBeVisible();
+
+    // «Zuordnung korrigieren» (B6): the search field takes the focus, ↓ moves among the hits,
+    // Escape closes and returns the focus to the button.
+    const correct = page.getByRole('button', { name: 'Zuordnung korrigieren' });
+    await tabTo(page, correct);
+    await page.keyboard.press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Metadaten korrigieren' });
+    await expect(dialog.getByRole('textbox', { name: 'Suchbegriff' })).toBeFocused();
+    const hit = dialog.getByRole('radio', { name: /^E2E Serie/ });
+    await expect(hit).toBeVisible();
+    await tabTo(page, dialog.getByRole('radio', { name: /Programmdaten behalten/ }));
+    await page.keyboard.press('ArrowUp');
+    await expect(hit).toBeFocused();
+    await expect(hit).toBeChecked();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expectFocusOn(page, correct);
+    await expectNoFocusTrap(page);
+
+    await resetFocus(page);
     await page.keyboard.press('Backspace');
     await expect(page).toHaveURL(new RegExp(`/tv/recordings/series/${KEY}$`));
   } finally {

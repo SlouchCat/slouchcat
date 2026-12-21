@@ -1151,6 +1151,10 @@
       },
       "delete": {
         "body": "„{{title}}“ wird für das ganze Konto gelöscht. {{size}} werden frei. Die Statistik bleibt erhalten."
+      },
+      "match": {
+        "none": "Kein Treffer für „{{query}}“. Ohne Zuordnung bleibt die Aufnahme mit den Programmdaten.",
+        "required": "Wähle einen Treffer oder „Programmdaten behalten“."
       }
     }
   }

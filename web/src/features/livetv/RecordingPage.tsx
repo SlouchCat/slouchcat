@@ -54,6 +54,9 @@ import styles from './Recordings.module.css';
 const DeleteRecordingDialog = lazy(() =>
   import('./DeleteRecordingDialog').then((module) => ({ default: module.DeleteRecordingDialog })),
 );
+const MatchRecordingDialog = lazy(() =>
+  import('./MatchRecordingDialog').then((module) => ({ default: module.MatchRecordingDialog })),
+);
 const StopRecordingDialog = lazy(() =>
   import('./StopRecordingDialog').then((module) => ({ default: module.StopRecordingDialog })),
 );
@@ -62,6 +65,7 @@ const route = getRouteApi('/_authed/_active/_chrome/tv/recordings/$recordingId')
 
 /** The focus keys of the head's actions. */
 const DELETE_KEY = 'recording-delete';
+const MATCH_KEY = 'recording-match';
 const STOP_KEY = 'recording-stop';
 const CANCEL_KEY = 'recording-cancel';
 /** The way back after the recording went (deleted, cancelled). */
@@ -136,7 +140,7 @@ function RecordingView({ recordingId }: { recordingId: string }) {
   useBackKeys(goBack);
   useDocumentTitle(recording ? recordingTitle(recording) : t('liveTv.recordings.title'));
   const [outcome, setOutcome] = useState<RecordOutcome | null>(null);
-  const [asking, setAsking] = useState<'delete' | 'stop' | null>(null);
+  const [asking, setAsking] = useState<'delete' | 'stop' | 'match' | null>(null);
   // The recording went on this page: what went, and the way back as the fixed target.
   const [gone, setGone] = useState<string | null>(null);
 
@@ -267,6 +271,10 @@ function RecordingView({ recordingId }: { recordingId: string }) {
       : []),
     ...recordingHints(t, recording).map((text) => ({ text })),
   ];
+  // Where the words come from without a match (E-M8, 14.4): the programme data.
+  let source: string | undefined;
+  if (metadata?.match === 'manual_none') source = t('liveTv.recordings.match.removedNote');
+  else if (!metadata && ended) source = t('liveTv.recordings.match.noMatchNote');
 
   const clock = (iso: string) => clockTime(Date.parse(iso), locale);
   const before = minutesBetween(recording.windowStart, recording.start);
@@ -317,6 +325,20 @@ function RecordingView({ recordingId }: { recordingId: string }) {
   // The actions the server allows (9.2): never decided here.
   const actions: ReactNode[] = [];
   if (recording.canEdit && ended) {
+    actions.push(
+      <SpatialButton
+        key="match"
+        focusKey={MATCH_KEY}
+        variant="secondary"
+        icon="pen"
+        onPress={() => {
+          setOutcome(null);
+          setAsking('match');
+        }}
+      >
+        {t('liveTv.recordings.match.button')}
+      </SpatialButton>,
+    );
     actions.push(
       <SpatialButton
         key="delete"
@@ -403,6 +425,12 @@ function RecordingView({ recordingId }: { recordingId: string }) {
                 </Chip>
               </p>
               <p className={itemStyles.muted}>{facts.join(t('format.separator'))}</p>
+              {source && (
+                <p className={styles.detailSource}>
+                  <Icon name="tv" size="sm" />
+                  {source}
+                </p>
+              )}
               {notes.length > 0 && (
                 <ul className={styles.detailNotes}>
                   {notes.map((note) => (
@@ -452,6 +480,19 @@ function RecordingView({ recordingId }: { recordingId: string }) {
                 if (!remove.isPending) remove.mutate();
               }}
               onClose={() => setAsking(null)}
+            />
+          </Suspense>
+        )}
+        {asking === 'match' && (
+          <Suspense fallback={null}>
+            <MatchRecordingDialog
+              recording={recording}
+              name={episodeLine ? `${title}${t('format.separator')}${episodeLine}` : title}
+              onClose={() => setAsking(null)}
+              onDone={(next) => {
+                setAsking(null);
+                setOutcome(next);
+              }}
             />
           </Suspense>
         )}

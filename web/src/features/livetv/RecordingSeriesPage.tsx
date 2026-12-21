@@ -54,6 +54,9 @@ import styles from './Recordings.module.css';
 const EpisodeMenu = lazy(() =>
   import('./EpisodeMenu').then((module) => ({ default: module.EpisodeMenu })),
 );
+const MatchRecordingDialog = lazy(() =>
+  import('./MatchRecordingDialog').then((module) => ({ default: module.MatchRecordingDialog })),
+);
 const DeleteRecordingDialog = lazy(() =>
   import('./DeleteRecordingDialog').then((module) => ({ default: module.DeleteRecordingDialog })),
 );
@@ -137,6 +140,7 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
   const [outcome, setOutcome] = useState<RecordOutcome | null>(null);
   const [menu, setMenu] = useState<{ recording: LiveRecording; anchor: Element } | null>(null);
   const [deleting, setDeleting] = useState<LiveRecording | null>(null);
+  const [matching, setMatching] = useState<LiveRecording | null>(null);
 
   // The next page once the end of the list comes near (the cursor of the view).
   const [end, near] = useNearEnd();
@@ -172,10 +176,9 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
   };
 
   const onEpisodeAction = (action: EpisodeAction, recording: LiveRecording) => {
-    if (action === 'delete') {
-      setOutcome(null);
-      setDeleting(recording);
-    }
+    setOutcome(null);
+    if (action === 'delete') setDeleting(recording);
+    else setMatching(recording);
   };
 
   let body = null;
@@ -326,6 +329,20 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
               anchor={menu.anchor}
               onAction={(action) => onEpisodeAction(action, menu.recording)}
               onClose={() => setMenu(null)}
+            />
+          </Suspense>
+        )}
+        {matching && (
+          <Suspense fallback={null}>
+            <MatchRecordingDialog
+              recording={matching}
+              name={nameOf(matching)}
+              episode
+              onClose={() => setMatching(null)}
+              onDone={(next) => {
+                setMatching(null);
+                setOutcome(next);
+              }}
             />
           </Suspense>
         )}

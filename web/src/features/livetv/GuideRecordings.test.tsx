@@ -11,7 +11,12 @@ import type { LiveProgramme } from './programme';
 // a cell with «Schauen» first, `r`, and without a recording folder the guide as it was.
 
 const news: LiveProgramme = { title: 'Abendnachrichten', start: at(-10), end: at(20) };
-const film: LiveProgramme = { title: 'Spielfilm', start: at(20), end: at(110) };
+const film: LiveProgramme = {
+  title: 'Spielfilm',
+  subtitle: 'Zweiter Teil',
+  start: at(20),
+  end: at(110),
+};
 const doku: LiveProgramme = {
   title: 'Doku',
   start: at(-15),
@@ -186,6 +191,8 @@ describe('the programme guide with recordings', () => {
     const { target } = await choose(/^Spielfilm, /);
     await userEvent.keyboard('{ArrowDown}{Enter}');
     const dialog = await screen.findByRole('dialog', { name: 'Aufnahme programmieren' });
+    // The episode line of the programme under its title (`#web/kontingent-planen`, B6).
+    expect(within(dialog).getByText('Zweiter Teil')).toBeVisible();
     expect(within(dialog).getByText('5 Min. Vorlauf und Nachlauf')).toBeVisible();
     expect(within(dialog).queryByText('Kontingent erreicht')).toBeNull();
     await userEvent.dblClick(within(dialog).getByRole('button', { name: 'Programmieren' }));

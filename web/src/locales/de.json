@@ -10448,6 +10448,33 @@
       "episodeMenu": {
         "scope": "Gilt nur für diese Folge",
         "deleteHelp": "Die übrigen Folgen bleiben"
+      },
+      "match": {
+        "button": "Zuordnung korrigieren",
+        "title": "Metadaten korrigieren",
+        "recording": "Aufnahme",
+        "assigned": "Zugeordnet",
+        "assignedNone": "Keine Zuordnung (Programmdaten)",
+        "assignedRemoved": "Zuordnung entfernt (Programmdaten)",
+        "query": "Suchbegriff",
+        "search": "Suchen",
+        "searching": "Wird gesucht …",
+        "hits": "Treffer",
+        "none": "Kein Treffer für «{{query}}». Ohne Zuordnung bleibt die Aufnahme mit den Programmdaten.",
+        "keep": "Programmdaten behalten",
+        "keepRemoves": "Entfernt die bestehende Zuordnung",
+        "keepNone": "Keine Zuordnung",
+        "required": "Wähle einen Treffer oder «Programmdaten behalten».",
+        "scopeRecording": "Die Korrektur gilt nur für diese Aufnahme.",
+        "scopeEpisode": "Die Korrektur gilt nur für diese Folge.",
+        "save": "Speichern",
+        "saving": "Wird gespeichert …",
+        "done": {
+          "matched": "Zuordnung gespeichert.",
+          "unmatched": "Zuordnung entfernt."
+        },
+        "noMatchNote": "Programmdaten · kein Treffer bei den Metadaten-Diensten",
+        "removedNote": "Programmdaten · Zuordnung von Hand entfernt"
       }
     }
   }

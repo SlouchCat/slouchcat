@@ -87,6 +87,10 @@ describe('the page of a recording', () => {
     expect(cover?.textContent).toContain('Abendjournal');
     expect(screen.getByText('Ausgabe vom Montag', { selector: 'p' })).toBeVisible();
     expect(screen.getByText('Nachrichten des Tages.')).toBeVisible();
+    // Where the words come from (B6): the programme data, no hit at the metadata services.
+    expect(
+      screen.getByText('Programmdaten · kein Treffer bei den Metadaten-Diensten'),
+    ).toBeVisible();
     const info = screen.getByRole('region', { name: 'Aufnahmeinformationen' });
     expect(within(info).getByText('Programmdaten')).toBeVisible();
     expect(within(info).getByText('keine')).toBeVisible();

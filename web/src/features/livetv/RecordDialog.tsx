@@ -42,6 +42,8 @@ type Minutes = (typeof MINUTES)[number];
 export interface RecordOutcome {
   tone: 'info' | 'warning' | 'danger';
   text: string;
+  /** The message offers the way to «Aufnahmen» (a refusal for the quota, E-M5). */
+  toRecordings?: boolean;
 }
 
 /** The code the server gave the field `minutes` of a refused order (422), if any. */
@@ -176,6 +178,7 @@ export function RecordDialog({
                 text: t('liveTv.recordings.done.seriesHalf', {
                   reason: problemMessage(t, result.second.error),
                 }),
+                toRecordings: true,
               },
         );
       } else {
@@ -203,6 +206,12 @@ export function RecordDialog({
         onDone({ tone: 'danger', text: failureOf(error) });
         return;
       }
+      // An instant recording at the quota (E-M5, `#web/kontingent-sofort`): the server refused;
+      // the dialog closes and the page says it with the way to «Aufnahmen», where room is made.
+      if (!plan && isApiError(error, 409) && error.code === 'recording_quota_reached') {
+        onDone({ tone: 'warning', text: problemMessage(t, error), toRecordings: true });
+        return;
+      }
       // 422 `minutes` `required`: the channel has no programme now; ask for the length.
       if (programme && minutesCode(error) === 'required') {
         setNoProgramme(true);
@@ -221,6 +230,11 @@ export function RecordDialog({
     order.mutate();
   };
 
+  // The episode line of the guide's programme (the channel list's programme has none).
+  const subtitle =
+    programme && 'subtitle' in programme && typeof programme.subtitle === 'string'
+      ? programme.subtitle
+      : undefined;
   const failure = order.isError ? failureOf(order.error) : null;
   const reached = storage.data?.level === 'reached';
   return (
@@ -236,6 +250,11 @@ export function RecordDialog({
           <ChannelLogo channel={channel} className={styles.dialogLogo} />
           <div className={styles.dialogText}>
             <p className={styles.dialogProgramme}>{programme?.title ?? channel.name}</p>
+            {subtitle && (
+              <Text tone="secondary" variant="caption">
+                {subtitle}
+              </Text>
+            )}
             <Text tone="secondary" variant="caption">
               {[
                 channel.name,

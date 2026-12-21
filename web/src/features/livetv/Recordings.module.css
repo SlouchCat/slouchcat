@@ -744,6 +744,16 @@
   margin: 0;
 }
 
+/* Where the words come from without a match: the programme data (E-M8). */
+.detailSource {
+  display: flex;
+  gap: var(--sc-space-2);
+  align-items: center;
+  margin: 0;
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
+}
+
 /* The notes beside the state: reason, missing time, seams, flags; yellow, red when it failed. */
 .detailNotes {
   display: flex;
@@ -871,4 +881,17 @@
   gap: var(--sc-space-2);
   align-items: center;
   margin-block-start: var(--sc-space-1);
+}
+
+/* «Metadaten korrigieren» (14.6): what is assigned, the search, the hits and the actions. */
+.matchBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-5);
+}
+
+.matchNone {
+  margin: 0 0 var(--sc-space-3);
+  color: var(--sc-color-text-secondary);
+  font-size: var(--sc-font-size-sm);
 }

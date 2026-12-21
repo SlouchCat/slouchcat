@@ -10448,6 +10448,33 @@
       "episodeMenu": {
         "scope": "Applies to this episode only",
         "deleteHelp": "The other episodes stay"
+      },
+      "match": {
+        "button": "Correct match",
+        "title": "Correct metadata",
+        "recording": "Recording",
+        "assigned": "Matched",
+        "assignedNone": "No match (programme data)",
+        "assignedRemoved": "Match removed (programme data)",
+        "query": "Search term",
+        "search": "Search",
+        "searching": "Searching …",
+        "hits": "Hits",
+        "none": "No hit for “{{query}}”. Without a match the recording keeps its programme data.",
+        "keep": "Keep programme data",
+        "keepRemoves": "Removes the existing match",
+        "keepNone": "No match",
+        "required": "Choose a hit or “Keep programme data”.",
+        "scopeRecording": "The correction applies to this recording only.",
+        "scopeEpisode": "The correction applies to this episode only.",
+        "save": "Save",
+        "saving": "Saving …",
+        "done": {
+          "matched": "Match saved.",
+          "unmatched": "Match removed."
+        },
+        "noMatchNote": "Programme data · no hit at the metadata services",
+        "removedNote": "Programme data · match removed by hand"
       }
     }
   }

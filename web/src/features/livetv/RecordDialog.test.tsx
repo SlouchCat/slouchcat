@@ -96,12 +96,18 @@ describe('the dialog «Sendung aufnehmen»', () => {
     const submit = within(dialog).getByRole('button', { name: 'Aufnehmen' });
     expect(submit).toBeEnabled();
     await userEvent.click(submit);
-    expect(
-      await within(dialog).findByText(
-        'Das Aufnahmekontingent des Kontos ist erreicht. Aufgenommen wird erst wieder, wenn Platz frei ist.',
-      ),
-    ).toBeVisible();
-    expect(screen.getByRole('dialog', { name: 'Sendung aufnehmen' })).toBeVisible();
+    // The refusal of the server is a message of the page with the way to «Aufnahmen», where room
+    // is made (`#web/kontingent-sofort`, B6); the dialog closes.
+    const message = await screen.findByText(
+      'Das Aufnahmekontingent des Kontos ist erreicht. Aufgenommen wird erst wieder, wenn Platz frei ist.',
+    );
+    expect(message).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const notice = message.closest('[role="status"], [aria-live]') as HTMLElement;
+    expect(within(notice).getByRole('link', { name: 'Aufnahmen' })).toHaveAttribute(
+      'href',
+      '/tv/recordings',
+    );
     expect(posts(calls)).toHaveLength(1);
   });
 
@@ -144,12 +150,17 @@ describe('the dialog «Sendung aufnehmen»', () => {
     const dialog = await openDialog('Eins');
     await userEvent.click(within(dialog).getByRole('radio', { name: /Serie aufnehmen/ }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
-    expect(
-      await screen.findByText(
-        'Serienregel angelegt, aber die laufende Folge wird nicht aufgenommen: Das Aufnahmekontingent des Kontos ist erreicht. Aufgenommen wird erst wieder, wenn Platz frei ist.',
-      ),
-    ).toBeVisible();
+    const half = await screen.findByText(
+      'Serienregel angelegt, aber die laufende Folge wird nicht aufgenommen: Das Aufnahmekontingent des Kontos ist erreicht. Aufgenommen wird erst wieder, wenn Platz frei ist.',
+    );
+    expect(half).toBeVisible();
     expect(screen.queryByRole('dialog')).toBeNull();
+    // The half success offers the way to «Aufnahmen» too (`#web/weiche-serie-laufend~a`, B6).
+    const notice = half.closest('[aria-live]') as HTMLElement;
+    expect(within(notice).getByRole('link', { name: 'Aufnahmen' })).toHaveAttribute(
+      'href',
+      '/tv/recordings',
+    );
   });
 
   it('makes no second call when the rule is refused, and names the limit (E-M11)', async () => {

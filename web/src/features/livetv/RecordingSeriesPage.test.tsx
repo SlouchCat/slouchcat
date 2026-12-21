@@ -103,7 +103,7 @@ describe('the episodes of a series', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual([expect.stringMatching(/^Löschen/)]);
+    ).toEqual([expect.stringMatching(/^Zuordnung korrigieren/), expect.stringMatching(/^Löschen/)]);
     await userEvent.click(within(menu).getByRole('menuitem', { name: /Löschen/ }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Aufnahme löschen?' });
     expect(within(dialog).getByText(/Die übrigen Folgen der Serie bleiben\.$/)).toBeVisible();
