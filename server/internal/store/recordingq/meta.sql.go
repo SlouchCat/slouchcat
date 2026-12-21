@@ -49,21 +49,22 @@ func (q *Queries) GetRecordingImage(ctx context.Context, arg GetRecordingImagePa
 }
 
 const getRecordingMatchKey = `-- name: GetRecordingMatchKey :one
-SELECT series_id, title, series_key, deleting, rule_id, kind, episode_id, season, episode, subtitle
+SELECT series_id, title, series_key, deleting, rule_id, kind, episode_id, season, episode, subtitle, categories
 FROM recordings WHERE id = ?1
 `
 
 type GetRecordingMatchKeyRow struct {
-	SeriesID  sql.NullString
-	Title     sql.NullString
-	SeriesKey sql.NullString
-	Deleting  int64
-	RuleID    sql.NullInt64
-	Kind      string
-	EpisodeID sql.NullString
-	Season    sql.NullInt64
-	Episode   sql.NullInt64
-	Subtitle  sql.NullString
+	SeriesID   sql.NullString
+	Title      sql.NullString
+	SeriesKey  sql.NullString
+	Deleting   int64
+	RuleID     sql.NullInt64
+	Kind       string
+	EpisodeID  sql.NullString
+	Season     sql.NullInt64
+	Episode    sql.NullInt64
+	Subtitle   sql.NullString
+	Categories sql.NullString
 }
 
 // What the group key of a recording is made of (seriesKey) and what makes it serial without a match
@@ -82,6 +83,7 @@ func (q *Queries) GetRecordingMatchKey(ctx context.Context, id int64) (GetRecord
 		&i.Season,
 		&i.Episode,
 		&i.Subtitle,
+		&i.Categories,
 	)
 	return i, err
 }

@@ -63,7 +63,7 @@ UPDATE recordings SET series_key = @series_key WHERE id = @id AND series_key IS 
 -- name: GetRecordingMatchKey :one
 -- What the group key of a recording is made of (seriesKey) and what makes it serial without a match
 -- (K32-T-55), by row id; deleting: a row being deleted is not matched.
-SELECT series_id, title, series_key, deleting, rule_id, kind, episode_id, season, episode, subtitle
+SELECT series_id, title, series_key, deleting, rule_id, kind, episode_id, season, episode, subtitle, categories
 FROM recordings WHERE id = @id;
 
 -- name: ClearRecordingSeriesKey :execrows

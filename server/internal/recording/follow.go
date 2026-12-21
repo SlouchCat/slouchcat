@@ -209,15 +209,36 @@ func boolFirst(first bool) int {
 // rank that wants it, removes the rows that lose their place and have not begun, and writes the
 // new times. It reports whether a row changed.
 func (s *Service) applyFollow(ctx context.Context, targets map[int64]*target) (bool, error) {
+	changed, dropped, aged, err := s.followTx(ctx, targets)
+	if err != nil {
+		return false, err
+	}
+	if s.ageChanged != nil {
+		for _, id := range aged {
+			s.ageChanged(ctx, id)
+		}
+	}
+	if len(dropped) > 0 {
+		s.log.InfoContext(ctx, "recordings became episodes and lost their film", "count", len(dropped))
+		s.queueMatch(ctx)
+	}
+	return changed, nil
+}
+
+// followTx is the transaction of applyFollow. dropped are the recordings that lost the film matched to
+// their thinner data (dropFilm), aged those of them whose age rating changed.
+func (s *Service) followTx(ctx context.Context, targets map[int64]*target) (changed bool, dropped, aged []int64, err error) {
+	s.ageMu.Lock() // dropFilm writes an age rating
+	defer s.ageMu.Unlock()
 	tx, err := s.db.Write.BeginTx(ctx, nil)
 	if err != nil {
-		return false, fmt.Errorf("begin: %w", err)
+		return false, nil, nil, fmt.Errorf("begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 	q := recordingq.New(tx)
 	rows, err := q.ListFollowedRecordings(ctx, flag(s.sandbox))
 	if err != nil {
-		return false, fmt.Errorf("rows: %w", err)
+		return false, nil, nil, fmt.Errorf("rows: %w", err)
 	}
 	all := make([]*target, 0, len(rows))
 	for _, row := range rows {
@@ -245,10 +266,9 @@ func (s *Service) applyFollow(ctx context.Context, targets map[int64]*target) (b
 		keep = append(keep, g)
 	}
 	now := s.now().UnixMilli()
-	changed := false
 	for _, g := range lose {
 		if _, err := q.RemoveMovedRecording(ctx, g.row.ID); err != nil {
-			return false, fmt.Errorf("remove: %w", err)
+			return false, nil, nil, fmt.Errorf("remove: %w", err)
 		}
 		changed = true
 		s.log.InfoContext(ctx, "recording met another one of its programme and went", "recording", g.row.ID,
@@ -261,7 +281,7 @@ func (s *Service) applyFollow(ctx context.Context, targets map[int64]*target) (b
 		}
 		if _, err := q.ParkRecording(ctx, recordingq.ParkRecordingParams{ID: g.row.ID, State: g.row.State,
 			CancelledMarker: g.row.CancelledMarker, OldStart: g.row.ProgrammeStart}); err != nil {
-			return false, fmt.Errorf("park: %w", err)
+			return false, nil, nil, fmt.Errorf("park: %w", err)
 		}
 	}
 	for _, g := range keep {
@@ -278,13 +298,13 @@ func (s *Service) applyFollow(ctx context.Context, targets map[int64]*target) (b
 				// A row that does not follow holds the airing (a recording of the rule that has
 				// ended): the one that was there stays.
 				if _, err := q.RemoveMovedRecording(ctx, g.row.ID); err != nil {
-					return false, fmt.Errorf("remove: %w", err)
+					return false, nil, nil, fmt.Errorf("remove: %w", err)
 				}
 				s.log.InfoContext(ctx, "recording met another one of its programme and went", "recording", g.row.ID,
 					"account_id", g.row.AccountID, "found", true)
 				changed = true
 			} else if err != nil {
-				return false, fmt.Errorf("move: %w", err)
+				return false, nil, nil, fmt.Errorf("move: %w", err)
 			} else if n == 1 {
 				s.log.InfoContext(ctx, "recording followed the programme data", "recording", g.row.ID)
 				changed = true
@@ -293,7 +313,7 @@ func (s *Service) applyFollow(ctx context.Context, targets map[int64]*target) (b
 			n, err := q.ExtendRecording(ctx, recordingq.ExtendRecordingParams{Now: now, ProgrammeEnd: sql.NullInt64{Int64: g.end, Valid: true},
 				AirEnd: max(g.end, g.row.AirEnd), WindowEnd: g.window, ID: g.row.ID})
 			if err != nil {
-				return false, fmt.Errorf("extend: %w", err)
+				return false, nil, nil, fmt.Errorf("extend: %w", err)
 			}
 			if n == 1 {
 				s.log.InfoContext(ctx, "recording extended by the programme data", "recording", g.row.ID)
@@ -302,7 +322,7 @@ func (s *Service) applyFollow(ctx context.Context, targets map[int64]*target) (b
 		case g.read:
 			if _, err := q.SetRecordingProgrammeLost(ctx, recordingq.SetRecordingProgrammeLostParams{Now: now,
 				ProgrammeLost: flag(!g.found), ID: g.row.ID}); err != nil {
-				return false, fmt.Errorf("hint: %w", err)
+				return false, nil, nil, fmt.Errorf("hint: %w", err)
 			}
 		}
 	}
@@ -317,14 +337,27 @@ func (s *Service) applyFollow(ctx context.Context, targets map[int64]*target) (b
 		p.Now = now
 		n, err := q.RefreshRecordingCopy(ctx, p)
 		if err != nil {
-			return false, fmt.Errorf("copy: %w", err)
+			return false, nil, nil, fmt.Errorf("copy: %w", err)
 		}
-		changed = changed || n == 1
+		if n == 0 {
+			continue
+		}
+		changed = true
+		drop, age, err := s.dropFilm(ctx, q, g.row.ID, now)
+		if err != nil {
+			return false, nil, nil, err
+		}
+		if drop {
+			dropped = append(dropped, g.row.ID)
+		}
+		if age {
+			aged = append(aged, g.row.ID)
+		}
 	}
 	if err := tx.Commit(); err != nil {
-		return false, fmt.Errorf("commit: %w", err)
+		return false, nil, nil, fmt.Errorf("commit: %w", err)
 	}
-	return changed, nil
+	return changed, dropped, aged, nil
 }
 
 // refreshedCopy is the copy of the programme of a row (K32-T-27) with what the programme data say

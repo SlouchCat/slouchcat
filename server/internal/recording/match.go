@@ -257,7 +257,12 @@ func (s *Service) Match(ctx context.Context) error {
 				failures++ // the recording stays as it is; its try is noted below
 				found = nil
 			}
-			if err := s.storeAuto(ctx, row.ID, found); err != nil {
+			err = s.storeAuto(ctx, row.ID, found)
+			if errors.Is(err, errMatchStale) {
+				tried = tried[:len(tried)-1] // still due: the next pass decides with the data of now
+				continue
+			}
+			if err != nil {
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}
@@ -290,6 +295,12 @@ func serial(row recordingq.ListDueRecordingMatchesRow) bool {
 		}
 	}
 	return false
+}
+
+// serialKey is serial for a row as the transaction that stores a match reads it.
+func serialKey(k recordingq.GetRecordingMatchKeyRow) bool {
+	return serial(recordingq.ListDueRecordingMatchesRow{RuleID: k.RuleID, Kind: k.Kind, Season: k.Season, Episode: k.Episode,
+		Title: k.Title, Subtitle: k.Subtitle, Categories: k.Categories})
 }
 
 // decide finds the unique match of a recording (K32-T-42), nil when there is none. A series is
@@ -394,7 +405,8 @@ func (s *Service) episodeOf(ctx context.Context, c *matchCache, t metadata.Recor
 // storeAuto stores what a run of the job found for a recording in one transaction: a unique match
 // replaces none and auto; a run without one keeps an auto match and notes the try. A recording set
 // or removed by hand meanwhile (manual, manual_none) is never changed (K32-T-42). A failed try is
-// noted the same way as one without a match. A recording gone meanwhile is left alone.
+// noted the same way as one without a match. A recording gone meanwhile is left alone. errMatchStale for a
+// film of a recording that has become serial since the run read it: nothing is stored.
 func (s *Service) storeAuto(ctx context.Context, id int64, found *matchFound) error {
 	err := s.storeMeta(ctx, id, model.RecordingMatchAuto, found, func(cur string) bool {
 		return cur == model.RecordingMatchNone || (cur == model.RecordingMatchAuto && found != nil)
@@ -407,6 +419,10 @@ func (s *Service) storeAuto(ctx context.Context, id int64, found *matchFound) er
 
 // errRecordingGone is storeMeta's answer for a recording that is gone or being deleted (W-3).
 var errRecordingGone = errors.New("recording: gone")
+
+// errMatchStale is storeAuto's answer for a film found for data the recording no longer has: following
+// the programme data made it an episode meanwhile, which must never carry the age rating of a film.
+var errMatchStale = errors.New("recording: match for older programme data")
 
 // storeMeta writes the metadata of a recording in one transaction when may allows it for the kind
 // of assignment it has now ("none" without a row): kind auto or manual with found, manual_none or
@@ -453,6 +469,9 @@ func (s *Service) storeMetaTx(ctx context.Context, id int64, kind string, found 
 		return false, fmt.Errorf("recording: metadata: %w", err)
 	}
 	auto := kind == model.RecordingMatchAuto
+	if auto && found != nil && found.title.Media == metadata.MediaMovie && serialKey(k) {
+		return false, errMatchStale
+	}
 	tried := sql.NullInt64{Int64: now, Valid: auto}
 	if !auto && err == nil {
 		tried = meta.TriedAt
@@ -468,6 +487,43 @@ func (s *Service) storeMetaTx(ctx context.Context, id int64, kind string, found 
 	if found == nil && auto {
 		kind = model.RecordingMatchNone
 	}
+	changed, err := s.writeMeta(ctx, q, id, k, kind, found, tried, now)
+	if err != nil {
+		return false, err
+	}
+	if err := tx.Commit(); err != nil {
+		return false, fmt.Errorf("recording: commit: %w", err)
+	}
+	return changed, nil
+}
+
+// dropFilm takes the automatic match with a film from a recording whose programme data have just made
+// it serial, inside the transaction that wrote them: the match is none and due again, and data,
+// images and age rating go with it. What a person set (manual, manual_none) stays. It reports
+// whether it did and whether the age rating changed; the caller holds ageMu.
+func (s *Service) dropFilm(ctx context.Context, q *recordingq.Queries, id, now int64) (dropped, aged bool, err error) {
+	meta, err := q.GetRecordingMeta(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && (meta.Match != model.RecordingMatchAuto || meta.Media.String != metadata.MediaMovie) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, fmt.Errorf("recording: metadata: %w", err)
+	}
+	k, err := q.GetRecordingMatchKey(ctx, id)
+	if err != nil {
+		return false, false, fmt.Errorf("recording: metadata: %w", err)
+	}
+	if !serialKey(k) {
+		return false, false, nil
+	}
+	aged, err = s.writeMeta(ctx, q, id, k, model.RecordingMatchNone, nil, sql.NullInt64{}, now)
+	return err == nil, aged, err
+}
+
+// writeMeta writes what storeMeta describes inside a transaction and reports whether the age rating
+// changed; the caller holds ageMu.
+func (s *Service) writeMeta(ctx context.Context, q *recordingq.Queries, id int64, k recordingq.GetRecordingMatchKeyRow,
+	kind string, found *matchFound, tried sql.NullInt64, now int64) (bool, error) {
 	params, err := metaParams(id, kind, found, tried, now)
 	if err != nil {
 		return false, err
@@ -515,9 +571,6 @@ func (s *Service) storeMetaTx(ctx context.Context, id int64, kind string, found 
 	changed, err := q.SetRecordingAgeRating(ctx, recordingq.SetRecordingAgeRatingParams{AgeRating: age, ID: id})
 	if err != nil {
 		return false, fmt.Errorf("recording: age rating: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return false, fmt.Errorf("recording: commit: %w", err)
 	}
 	return changed > 0, nil
 }
