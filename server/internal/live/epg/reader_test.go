@@ -80,7 +80,8 @@ const basic = `<?xml version="1.0" encoding="UTF-8"?>
   <programme start="20261211130000 +0000" stop="20261211150000 +0000" channel="eins.de"><title>Überlappt</title></programme>
   <programme start="20261211160000 +0000" stop="20261211150000 +0000" channel="eins.de"><title>Ende vor Beginn</title></programme>
   <programme start="20261211170000 +0000" stop="20261211180000 +0000" channel="eins.de"><title></title></programme>
-  <programme start="20261213130000 +0000" stop="20261213140000 +0000" channel="eins.de"><title>Zu weit</title></programme>
+  <programme start="20261213130000 +0000" stop="20261213140000 +0000" channel="eins.de"><title>In 49 h</title></programme>
+  <programme start="20261218130000 +0000" stop="20261218140000 +0000" channel="eins.de"><title>Zu weit</title></programme>
   <programme start="20261211200000 +0000" stop="20261211210000 +0000" channel="eins.de"><title>Abend</title></programme>
   <programme start="20261212100000 +0000" stop="20261212110000 +0000" channel="zwei.de"><title>Morgen in 22 h</title></programme>
   <programme start="20261213100000 +0000" stop="20261213110000 +0000" channel="drei.de"><title>In 46 h</title></programme>
@@ -113,7 +114,8 @@ func TestReaderBasic(t *testing.T) {
 		{"11T11:30", "11T12:30", "Mittag"},                           // no end: the next start
 		{"11T12:30", "11T13:00", "Nachmittag ändert &unknown; sich"}, // same start: the last wins; overlap cut
 		{"11T13:00", "11T15:00", "Überlappt"},
-		{"11T20:00", "11T21:00", "Abend"}, // gaps stay gaps
+		{"11T20:00", "11T21:00", "Abend"},   // gaps stay gaps
+		{"13T13:00", "13T14:00", "In 49 h"}, // kept since decision E-M24 (7 days ahead); 169 h is too far
 	}
 	if got := progs(eins); !slices.Equal(got, want) {
 		t.Errorf("programmes\n%v\nwant\n%v", got, want)

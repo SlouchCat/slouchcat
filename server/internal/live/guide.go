@@ -39,13 +39,13 @@ const (
 	upcomingSpan = 24 * time.Hour
 	// guideDefaultHours and guideMaxHours bound the window of getLiveGuide (B.26), guideDescMax
 	// the description in its answer. guideMaxBack and guideMaxAhead bound its start (from): 3 hours
-	// back, 7 days ahead (decision E-M24 of 21 December 2026, before 48 hours); guideMaxAhead also
-	// caps dataUntil.
+	// back, 7 days ahead (decision E-M24 of 21 December 2026, before 48 hours), the window of the
+	// stored programmes; guideMaxAhead also caps dataUntil.
 	guideDefaultHours = 4
 	guideMaxHours     = 24
 	guideDescMax      = 1000
 	guideMaxBack      = 3 * time.Hour
-	guideMaxAhead     = 7 * 24 * time.Hour
+	guideMaxAhead     = epg.WindowAhead
 	// guideFetchTimeout bounds one download of programme data.
 	guideFetchTimeout = 10 * time.Minute
 )

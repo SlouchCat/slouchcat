@@ -61,14 +61,17 @@ const (
 	maxEpisodeNum = 64
 	maxSeason     = 9999
 	maxEpisode    = 99999
-	// Window: programmes from 3 hours back to 48 hours ahead are kept (section 13.2).
-	windowBack  = 3 * time.Hour
-	windowAhead = 48 * time.Hour
+	// Window: programmes from 3 hours back to WindowAhead are kept (section 13.2).
+	windowBack = 3 * time.Hour
 	// upcoming is the span of rule 1 of section 13.3: a programme in the next 24 hours.
 	upcoming = 24 * time.Hour
 	// tvEnd is the end tag the file must end with.
 	tvEnd = "</tv>"
 )
+
+// WindowAhead is how far ahead programmes are kept: 7 days (decision E-M24 of 21 December 2026,
+// before 48 hours). The programme guide takes the same reach (live.guideMaxAhead).
+const WindowAhead = 7 * 24 * time.Hour
 
 // Errors of the reader. None carries text of the file.
 var (
@@ -157,7 +160,7 @@ func (f *File) open(ctx context.Context) (io.ReadCloser, bool, error) {
 
 // Options of a read.
 type Options struct {
-	// Now places the window (3 hours back to 48 hours ahead) and the current programme.
+	// Now places the window (3 hours back to WindowAhead) and the current programme.
 	Now time.Time
 	// Zone is the substitute zone of times without a zone; nil is UTC (the DTD).
 	Zone *time.Location
@@ -232,7 +235,7 @@ func (f *File) Read(ctx context.Context, opts Options) (*Guide, error) {
 		loc = time.UTC
 	}
 	now := opts.Now.UTC()
-	from, to := now.Add(-windowBack), now.Add(windowAhead)
+	from, to := now.Add(-windowBack), now.Add(WindowAhead)
 	g := &Guide{}
 	index := map[string]int{}
 	progs := map[string][]raw{}
