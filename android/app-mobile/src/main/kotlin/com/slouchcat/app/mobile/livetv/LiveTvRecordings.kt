@@ -234,7 +234,10 @@ internal fun liveTvRecordings(
             quotaReached = (state.storage as? Loadable.Ready)?.value?.level == LiveRecordingLevel.LiveRecordingLevelReached,
             busy = busy,
             onRecord = { choice ->
-                ordered = shown
+                // It may have begun under the open sheet: what runs is decided now, or the running episode
+                // of a series would be missing (M-1 of the review of the TV's guide).
+                val running = shown.running || shown.start?.toInstant()?.isAfter(now()) == false
+                ordered = shown.copy(running = running)
                 val start = shown.start
                 val end = shown.end
                 when {
@@ -244,8 +247,8 @@ internal fun liveTvRecordings(
                         notices.show(R.string.liveTv_recordings_choice_ended)
                     }
                     choice is RecordChoice.Length -> actions.onRecordNow(shown.channelId, choice.minutes)
-                    choice == RecordChoice.Series && start != null -> actions.onRecordSeries(shown.channelId, start, withRunning = shown.running)
-                    shown.running || start == null -> actions.onRecordNow(shown.channelId)
+                    choice == RecordChoice.Series && start != null -> actions.onRecordSeries(shown.channelId, start, withRunning = running)
+                    running || start == null -> actions.onRecordNow(shown.channelId)
                     else -> actions.onRecord(shown.channelId, start)
                 }
             },

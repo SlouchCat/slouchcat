@@ -79,7 +79,7 @@ class LiveTvGuideRecordingsTest {
 
     private val channels = listOf(channel(3, "Das Erste", 1), channel(5, "ZDF", 2))
 
-    private val programmes: Map<Long, List<LiveProgramme>> = mapOf(
+    private val programmes: MutableMap<Long, List<LiveProgramme>> = mutableMapOf(
         3L to listOf(
             LiveProgramme(at("2026-12-11T19:30:00Z"), at("2026-12-11T20:00:00Z"), "Tagesschau"),
             // 90 minutes with one mark: the word fits.
@@ -291,6 +291,58 @@ class LiveTvGuideRecordingsTest {
         pages.waitFor(s(R.string.liveTv_recordings_choice_ended))
         assertTrue(!exists(RecordingMenuKeys.RECORD))
         assertTrue(gridFocused())
+    }
+
+    /**
+     * M-1 of the review of the TV's guide: the programme «Magazin» (22:30 to 23:00 of channel 5) is
+     * still to come when «Aufnehmen» opens; [ordered]: the clock when it is sent, with or without the series.
+     */
+    private fun orderMagazin(series: Boolean, ordered: String) {
+        programmes[5L] = programmes[5L].orEmpty() + LiveProgramme(at("2026-12-11T20:30:00Z"), at("2026-12-11T21:00:00Z"), "Magazin")
+        openGuide()
+        remote.down()
+        remote.right(2)
+        remote.assertFocused("Magazin")
+        remote.press(Key.MediaRecord)
+        idle(FRAME)
+        if (series) {
+            remote.up()
+            remote.ok()
+            idle(FRAME)
+            remote.down()
+        }
+        compose.onNode(hasTestTag(RecordingMenuKeys.SUBMIT)).assertExistsAndFocus()
+        now = Instant.parse(ordered)
+        remote.ok()
+        idle(FRAME)
+        idle(FRAME)
+    }
+
+    @Test
+    fun aSeriesWhoseProgrammeBeganUnderTheMenuRecordsTheRunningEpisodeToo() {
+        orderMagazin(series = true, ordered = "2026-12-11T20:31:00Z")
+        assertEquals(listOf("createRule 5", "create 5 instant=true"), recordings.calls.filter { it.startsWith("create") })
+        pages.waitFor(s(R.string.liveTv_recordings_done_series))
+    }
+
+    @Test
+    fun aProgrammeThatBeganUnderTheMenuIsRecordedFromNow() {
+        orderMagazin(series = false, ordered = "2026-12-11T20:31:00Z")
+        assertEquals(listOf("create 5 instant=true"), recordings.calls.filter { it.startsWith("create") })
+        pages.waitFor(s(R.string.liveTv_recordings_done_started, "Magazin"))
+    }
+
+    @Test
+    fun aSeriesWhoseProgrammeIsStillToComeOrdersTheRuleOnly() {
+        orderMagazin(series = true, ordered = "2026-12-11T20:29:00Z")
+        assertEquals(listOf("createRule 5"), recordings.calls.filter { it.startsWith("create") })
+    }
+
+    @Test
+    fun aSeriesWhoseProgrammeEndedUnderTheMenuIsNotOrdered() {
+        orderMagazin(series = true, ordered = "2026-12-11T21:00:00Z")
+        assertTrue(recordings.calls.toString(), recordings.calls.none { it.startsWith("create") })
+        pages.waitFor(s(R.string.liveTv_recordings_choice_ended))
     }
 
     @Test

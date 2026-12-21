@@ -275,7 +275,9 @@ internal fun rememberTvRecordings(
             quotaReached = (state.storage as? Loadable.Ready)?.value?.level == LiveRecordingLevel.LiveRecordingLevelReached,
             busy = busy,
             onRecord = { choice ->
-                val target = shown.target
+                // It may have begun under the open menu: what runs is decided now, or the running episode
+                // of a series would be missing (M-1 of the review of the TV's guide).
+                val target = shown.target.let { it.copy(running = it.running || it.start?.toInstant()?.isAfter(now()) == false) }
                 ordered = target
                 val start = target.start
                 val end = target.end

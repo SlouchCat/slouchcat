@@ -189,6 +189,39 @@ class LiveTvRecordingsFeatureTest {
     @Test @Config(qualifiers = PHONE)
     fun theSeriesOfAProgrammeThatEndedUnderTheSheetIsNotOrdered() = checkOrderAfterTheEnd(series = true)
 
+    /**
+     * M-1 of the review of the TV's guide: «Film» begins under the open sheet (in 25 minutes). What
+     * is sent is decided by the clock at that moment, so the running episode is recorded as well.
+     */
+    private fun orderFilmAfterItsStart(series: Boolean) {
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_programme)).performClick()
+        waitFor(hasTestTag(LiveTvGuideKeys.GUIDE))
+        compose.onAllNodes(hasText("Film", substring = true) or androidx.compose.ui.test.hasContentDescription("Film", substring = true)).onFirst().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag(LiveTvGuideKeys.RECORD).performClick()
+        waitFor(hasTestTag(RecordSheetKeys.SUBMIT))
+        if (series) compose.onNodeWithTag(RecordSheetKeys.SERIES).performScrollTo().performClick()
+        later = java.time.Duration.ofMinutes(26)
+        compose.onNodeWithTag(RecordSheetKeys.SUBMIT).performScrollTo().performClick()
+        compose.waitForIdle()
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aSeriesWhoseProgrammeBeganUnderTheSheetRecordsTheRunningEpisodeToo() {
+        orderFilmAfterItsStart(series = true)
+        assertEquals(listOf("createRule 3", "create 3 instant=true"), recordings.calls.filter { it.startsWith("create") })
+        waitFor(hasText(s(com.slouchcat.core.strings.R.string.liveTv_recordings_done_series)))
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aProgrammeThatBeganUnderTheSheetIsRecordedFromNow() {
+        orderFilmAfterItsStart(series = false)
+        assertEquals(listOf("create 3 instant=true"), recordings.calls.filter { it.startsWith("create") })
+        waitFor(hasText(context.getString(com.slouchcat.core.strings.R.string.liveTv_recordings_done_started, "Film")))
+    }
+
     @Test @Config(qualifiers = PHONE)
     fun aRunningRecordingEndsAfterTheQuestion() {
         open()
