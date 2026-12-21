@@ -98,7 +98,6 @@ internal interface RecordingDetailEvents {
     fun onMatch()
 }
 
-/** Test tags of the details. */
 /** The sign beside the state word of the details: recording, waiting, and like the card a failed one (H6 of the design review of 7b). */
 internal fun detailStateIcon(state: LiveRecordingState): SlouchcatIcon? = when (state) {
     LiveRecordingState.LiveRecordingStateRecording -> SlouchcatIcon.Record
@@ -110,6 +109,7 @@ internal fun detailStateIcon(state: LiveRecordingState): SlouchcatIcon? = when (
 /** «Aufnahme beenden» in the details is a danger like on the web; the question before it stays (H11 of the design review of 7b). */
 internal val DETAIL_STOP_KIND = ButtonKind.Danger
 
+/** Test tags of the details. */
 internal object RecordingDetailKeys {
     const val PLAY = "recording-detail-play"
     const val STATE = "recording-detail-state"
