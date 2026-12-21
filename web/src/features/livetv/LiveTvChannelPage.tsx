@@ -76,7 +76,11 @@ interface RecordTarget {
   programme?: LiveProgramme | null;
 }
 
-/** A stop or a cancellation: from the choice of the guide «Aufnahme absagen» without a question. */
+/**
+ * A stop or a cancellation (also from the choice of the guide «Aufnahme absagen» without a
+ * question), with the channel shown when it was given: its answer belongs there (hint 18).
+ */
+type ChannelStop = StopRequest & { on: LiveChannel['id'] };
 
 /** A message over the picture goes after this long; a new one starts it again. */
 const OUTCOME_MS = 8000;
@@ -425,8 +429,15 @@ export function LiveTvChannelPage() {
     const timer = setTimeout(() => setOutcome(null), OUTCOME_MS);
     return () => clearTimeout(timer);
   }, [outcome]);
-  // The marks of the channels and the guide are read anew behind the message (W-2).
-  const stop = useStopRecording<StopRequest>(setOutcome);
+  // The marks of the channels and the guide are read anew behind the message (W-2). The answer
+  // of a stop is said only on the channel it was given on (hint 18 of the final review).
+  const shownIdNow = useRef(shownId);
+  useEffect(() => {
+    shownIdNow.current = shownId;
+  });
+  const stop = useStopRecording<ChannelStop>((next, target) => {
+    if (target.on === shownIdNow.current) setOutcome(next);
+  });
   // The mark of the programme now on the channel shown: «● Aufnahme» and the button's state.
   const shownMark = recordings && channel ? markOf(channel, clock) : undefined;
   // `r` and «Aufnehmen»: «Aufnahme programmieren» for the programme now, or why not. The channel
@@ -643,7 +654,7 @@ export function LiveTvChannelPage() {
       case 'cancel':
         // Without a further question (14.4); the message follows.
         if (!(stop.isPending && stop.variables?.id === pick.target.id)) {
-          stop.mutate({ ...pick.target, rule: pick.rule, removed: true });
+          stop.mutate({ ...pick.target, rule: pick.rule, removed: true, on: shownId });
         }
         break;
       case undefined:
@@ -755,7 +766,7 @@ export function LiveTvChannelPage() {
           <StopRecordingDialog
             title={stopFor.title}
             running={stopFor.running}
-            onConfirm={() => stop.mutate(stopFor)}
+            onConfirm={() => stop.mutate({ ...stopFor, on: shownId })}
             onClose={() => {
               setStopFor(null);
               settleGuideFocus();

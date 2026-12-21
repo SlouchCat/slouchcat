@@ -105,6 +105,37 @@ describe('recording from the live player', () => {
     expect(calls.some((call) => call.path === '/live/recordings/r1/stop')).toBe(true);
   });
 
+  it('leaves the answer of a stop on its way with the channel it was given on (hint 18)', async () => {
+    let answer: (() => void) | undefined;
+    setup(
+      { ...news, recording: { id: 'r1', state: 'recording', canEdit: true } },
+      {
+        routes: {
+          'POST /live/recordings/r1/stop': (() =>
+            new Promise<Response>((resolve) => {
+              answer = () => resolve(new Response(null, { status: 204 }));
+            })) as unknown as () => Response,
+        },
+      },
+    );
+    renderApp('/tv/7');
+    await frame();
+    await userEvent.click(await screen.findByRole('button', { name: 'Aufnahme beenden' }));
+    const ask = await screen.findByRole('alertdialog', { name: 'Aufnahme beenden?' });
+    await userEvent.click(within(ask).getByRole('button', { name: 'Beenden' }));
+    await waitFor(() => expect(answer).toBeDefined());
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    // Another channel while the stop is on its way: its answer is not said on this one.
+    act(() => document.body.focus());
+    await userEvent.keyboard('{ArrowDown}');
+    await screen.findByRole('heading', { level: 1, name: /Acht/ });
+    await act(async () => {
+      answer?.();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(screen.queryByText('Aufnahme beendet.')).toBeNull();
+  });
+
   it('keeps the refusal for the quota with its way to «Aufnahmen», said at once (W-6)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {

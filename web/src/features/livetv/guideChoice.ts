@@ -137,7 +137,7 @@ export function stopOutcomeText(t: TFunction, target: StopRequest): string {
  * lets the page move its focus, and the lists are read anew behind the message, not awaited (W-2).
  */
 export function useStopRecording<T extends StopRequest>(
-  setOutcome: (outcome: RecordOutcome) => void,
+  setOutcome: (outcome: RecordOutcome, target: T) => void,
   onStopped?: (target: T) => void,
 ) {
   const { t } = useTranslation();
@@ -145,11 +145,11 @@ export function useStopRecording<T extends StopRequest>(
   return useMutation({
     mutationFn: (target: T) => stopLiveRecording(target.id),
     onSuccess: (_result, target) => {
-      setOutcome({ tone: 'info', text: stopOutcomeText(t, target) });
+      setOutcome({ tone: 'info', text: stopOutcomeText(t, target) }, target);
       onStopped?.(target);
       void invalidateAfterChange(queryClient, { queryKey: liveKey });
     },
-    onError: (error) =>
-      setOutcome({ tone: 'danger', text: recordingProblem(t, error, 'recording') }),
+    onError: (error, target) =>
+      setOutcome({ tone: 'danger', text: recordingProblem(t, error, 'recording') }, target),
   });
 }
