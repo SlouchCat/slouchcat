@@ -16,18 +16,25 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
+import java.time.Instant
 import java.time.OffsetDateTime
 
 /** What an order or change from the guide, the channel list or the live player tells once. */
 sealed interface RecordingActionMessage {
-    /** A single or instant recording is ordered; [hidden]: it stands, but this profile may not see it (202). */
-    data class Recorded(val hidden: Boolean) : RecordingActionMessage
+    /**
+     * A single or instant recording is ordered; [hidden]: it stands, but this profile may not see it
+     * (202). [planned]: the server takes the programme from its start; else it records from now.
+     */
+    data class Recorded(val hidden: Boolean, val planned: Boolean = false) : RecordingActionMessage
 
     /** A series rule is set (and with [withRunning] the running episode records too, E-M11). */
     data class SeriesRecorded(val withRunning: Boolean) : RecordingActionMessage
 
-    /** E-M11, half a success: the rule stands, the running episode does not record; [code] says why. */
-    data class SeriesWithoutRunning(val code: String?) : RecordingActionMessage
+    /** E-M11, half a success: the rule stands, the running episode does not record; [code] says why, or it is [over]. */
+    data class SeriesWithoutRunning(val code: String?, val over: Boolean = false) : RecordingActionMessage
+
+    /** The programme ended while the order was on its way: nothing is ordered. */
+    data object Over : RecordingActionMessage
 
     data object Stopped : RecordingActionMessage
 
@@ -46,6 +53,11 @@ sealed interface RecordingActionMessage {
  * running episode (E-M11: the rule, then an instant recording), call off or end a recording, delete
  * a rule. Which programme may be recorded and which mark a profile may change is the server's
  * (`canEdit` of the marks, V-6; rule 12). After each answer the page reads its marks again.
+ *
+ * Whether a programme has begun is the server's as well: one that was still to come when its dialog
+ * opened is ordered by its start, whatever the device's clock says. Were that clock ahead, «from now»
+ * would record the programme before it. Only when the server refuses it (409 `programme_changed`) and
+ * the clock says that it runs, it is recorded from now.
  */
 class RecordingActionsViewModel(
     private val session: SessionManager,
@@ -59,9 +71,10 @@ class RecordingActionsViewModel(
     private val _messages = Channel<RecordingActionMessage>(Channel.BUFFERED)
     val messages: Flow<RecordingActionMessage> = _messages.receiveAsFlow()
 
-    /** Records the programme of [channelId] that starts at [programmeStart]. */
-    fun onRecord(channelId: Long, programmeStart: OffsetDateTime) = run { server ->
-        order(repository.create(server, LiveRecordingCreate(channelId, programmeStart = programmeStart)))
+    /** Records the programme of [channelId] from [start] to [end] that had not begun when its dialog opened; [now]: the device's clock. */
+    fun onRecord(channelId: Long, start: OffsetDateTime, end: OffsetDateTime?, now: () -> Instant) = run { server ->
+        val placed = place(server, channelId, start, end, now)
+        if (placed == null) RecordingActionMessage.Over else order(placed.answer, placed.planned)
     }
 
     /** Records [channelId] from now; [minutes] when no programme is known (30 to 180). */
@@ -74,23 +87,40 @@ class RecordingActionsViewModel(
     }
 
     /**
-     * Records the series of the programme; [withRunning] for a programme that runs now: the rule
-     * does not plan it, so an instant recording follows (E-M11). When the second call is refused,
-     * the rule stands and [RecordingActionMessage.SeriesWithoutRunning] names why.
+     * Records the series of the programme from [start] to [end]; [running]: it ran already when its
+     * dialog opened, so the rule does not plan it and an instant recording follows (E-M11). One that
+     * has begun since by the device's clock [now] is ordered as [onRecord] does; where the rule has
+     * planned it, the server answers with that recording. When the second call is refused, the rule
+     * stands and [RecordingActionMessage.SeriesWithoutRunning] names why.
      */
-    fun onRecordSeries(channelId: Long, programmeStart: OffsetDateTime, withRunning: Boolean = false) = run { server ->
-        when (val rule = repository.createRule(server, LiveRecordingRuleCreate(channelId, programmeStart))) {
-            is ApiResult.Ok -> if (!withRunning) {
-                RecordingActionMessage.SeriesRecorded(withRunning = false)
-            } else {
-                when (val now = repository.create(server, LiveRecordingCreate(channelId, instant = true))) {
-                    is ApiResult.Ok -> RecordingActionMessage.SeriesRecorded(withRunning = true)
-                    else -> RecordingActionMessage.SeriesWithoutRunning(now.problemCode())
-                }
-            }
-            else -> RecordingActionMessage.Failed(rule.problemCode())
+    fun onRecordSeries(channelId: Long, start: OffsetDateTime, end: OffsetDateTime?, running: Boolean, now: () -> Instant) = run { server ->
+        val rule = repository.createRule(server, LiveRecordingRuleCreate(channelId, start))
+        if (rule !is ApiResult.Ok) return@run RecordingActionMessage.Failed(rule.problemCode())
+        val placed = when {
+            running -> fromNow(server, channelId, end, now)
+            start.toInstant() <= now() -> place(server, channelId, start, end, now)
+            else -> return@run RecordingActionMessage.SeriesRecorded(withRunning = false)
+        }
+        when {
+            placed == null -> RecordingActionMessage.SeriesWithoutRunning(null, over = true)
+            placed.answer is ApiResult.Ok -> RecordingActionMessage.SeriesRecorded(withRunning = !placed.planned)
+            else -> RecordingActionMessage.SeriesWithoutRunning(placed.answer.problemCode())
         }
     }
+
+    /** The server's [answer] to a programme ordered by its start ([planned]) or from now. */
+    private class Placed(val answer: ApiResult<RecordingOrder<*>>, val planned: Boolean)
+
+    /** Orders a programme by its start, and from now only where the server refuses it and it runs; `null`: it is over. */
+    private suspend fun place(server: HttpUrl, channelId: Long, start: OffsetDateTime, end: OffsetDateTime?, now: () -> Instant): Placed? {
+        val answer = repository.create(server, LiveRecordingCreate(channelId, programmeStart = start))
+        val refused = answer !is ApiResult.Ok && answer.problemCode() == PROGRAMME_CHANGED
+        return if (refused && start.toInstant() <= now()) fromNow(server, channelId, end, now) else Placed(answer, planned = true)
+    }
+
+    /** Records from now what ends at [end], after a first call; `null` when it is over: the order would record what follows. */
+    private suspend fun fromNow(server: HttpUrl, channelId: Long, end: OffsetDateTime?, now: () -> Instant): Placed? =
+        if (end != null && end.toInstant() <= now()) null else Placed(repository.create(server, LiveRecordingCreate(channelId, instant = true)), planned = false)
 
     /** Calls off or ends the recording of a mark. */
     fun onStop(recordingId: String) = run { server ->
@@ -107,8 +137,8 @@ class RecordingActionsViewModel(
         repository.deleteRule(server, ruleId).let { if (it is ApiResult.Ok) RecordingActionMessage.RuleDeleted else RecordingActionMessage.Failed(it.problemCode()) }
     }
 
-    private fun order(result: ApiResult<RecordingOrder<*>>): RecordingActionMessage = when (result) {
-        is ApiResult.Ok -> RecordingActionMessage.Recorded(hidden = result.value == RecordingOrder.Hidden)
+    private fun order(result: ApiResult<RecordingOrder<*>>, planned: Boolean = false): RecordingActionMessage = when (result) {
+        is ApiResult.Ok -> RecordingActionMessage.Recorded(hidden = result.value == RecordingOrder.Hidden, planned = planned)
         else -> RecordingActionMessage.Failed(result.problemCode())
     }
 
@@ -126,5 +156,6 @@ class RecordingActionsViewModel(
     private companion object {
         const val MINUTES = "minutes"
         const val NOT_ALLOWED = "not_allowed"
+        const val PROGRAMME_CHANGED = "programme_changed"
     }
 }

@@ -70,6 +70,9 @@ class LiveTvGuideRecordingsTest {
     private val player = FakeLiveTvPlayer()
     private var now = Instant.parse("2026-12-11T19:47:00Z")
 
+    /** The clock from the first order on, where it goes on while the server answers. */
+    private var afterFirstOrder: Instant? = null
+
     /** The guide does not answer (any more). */
     private var refused = false
 
@@ -109,11 +112,19 @@ class LiveTvGuideRecordingsTest {
         last = { LastLiveChannel.None },
         background = EmptyCoroutineContext,
         guide = { LiveGuideSource { _, _ -> gate?.await(); if (refused) ApiResult.Offline else ApiResult.Ok(LiveGuide(channels.map { LiveGuideChannel(it.id, programmes[it.id].orEmpty()) })) } },
-        wallClock = { now },
+        wallClock = { afterFirstOrder?.takeIf { orders().isNotEmpty() } ?: now },
         zone = { ZoneId.of("Europe/Zurich") },
     )
 
     private val recordings = FakeRecordings(ruleList = mutableListOf(recordingRule("r1", seriesKey = "s1")))
+
+    /** What was ordered, in its order. */
+    private fun orders() = recordings.calls.filter { it.startsWith("create") }
+
+    /** The server's answer to a programme that has begun (or is gone) by its own clock. */
+    private fun refuseTheProgramme() {
+        recordings.nextFailures["create"] = ApiResult.Failed(409, "programme_changed")
+    }
 
     private fun s(id: Int, vararg args: Any) = pages.s(id, *args)
 
@@ -395,18 +406,53 @@ class LiveTvGuideRecordingsTest {
         idle(FRAME)
     }
 
+    /** The device's clock is ahead: «from now» would record the programme before. The server takes the programme by its start. */
     @Test
-    fun aSeriesWhoseProgrammeBeganUnderTheMenuRecordsTheRunningEpisodeToo() {
+    fun aProgrammeTheServerStillPlansIsNeverRecordedFromNow() {
+        orderMagazin(series = false, ordered = "2026-12-11T20:31:00Z")
+        assertEquals(listOf("create 5 instant=false"), orders())
+        pages.waitFor(s(R.string.liveTv_recordings_done_planned, "Magazin"))
+    }
+
+    @Test
+    fun aSeriesWhoseProgrammeTheServerStillPlansIsNeverRecordedFromNow() {
         orderMagazin(series = true, ordered = "2026-12-11T20:31:00Z")
-        assertEquals(listOf("createRule 5", "create 5 instant=true"), recordings.calls.filter { it.startsWith("create") })
-        pages.waitFor(s(R.string.liveTv_recordings_done_series))
+        assertEquals(listOf("createRule 5", "create 5 instant=false"), orders())
+        pages.waitFor(s(R.string.liveTv_recordings_done_rule, "Magazin"))
     }
 
     @Test
     fun aProgrammeThatBeganUnderTheMenuIsRecordedFromNow() {
+        refuseTheProgramme()
         orderMagazin(series = false, ordered = "2026-12-11T20:31:00Z")
-        assertEquals(listOf("create 5 instant=true"), recordings.calls.filter { it.startsWith("create") })
+        assertEquals(listOf("create 5 instant=false", "create 5 instant=true"), orders())
         pages.waitFor(s(R.string.liveTv_recordings_done_started, "Magazin"))
+    }
+
+    @Test
+    fun aSeriesWhoseProgrammeBeganUnderTheMenuRecordsTheRunningEpisodeToo() {
+        refuseTheProgramme()
+        orderMagazin(series = true, ordered = "2026-12-11T20:31:00Z")
+        assertEquals(listOf("createRule 5", "create 5 instant=false", "create 5 instant=true"), orders())
+        pages.waitFor(s(R.string.liveTv_recordings_done_series))
+    }
+
+    @Test
+    fun aProgrammeThatIsOverWhenTheServerRefusedIsNotRecordedFromNow() {
+        refuseTheProgramme()
+        afterFirstOrder = Instant.parse("2026-12-11T21:00:00Z")
+        orderMagazin(series = false, ordered = "2026-12-11T20:59:59Z")
+        assertEquals(listOf("create 5 instant=false"), orders())
+        pages.waitFor(s(R.string.liveTv_recordings_choice_ended))
+    }
+
+    @Test
+    fun aSeriesWhoseProgrammeIsOverWhenTheServerRefusedKeepsTheRuleOnly() {
+        refuseTheProgramme()
+        afterFirstOrder = Instant.parse("2026-12-11T21:00:00Z")
+        orderMagazin(series = true, ordered = "2026-12-11T20:59:59Z")
+        assertEquals(listOf("createRule 5", "create 5 instant=false"), orders())
+        pages.waitFor(s(R.string.liveTv_recordings_done_seriesHalf, s(R.string.liveTv_recordings_choice_ended)))
     }
 
     @Test

@@ -35,6 +35,7 @@ import com.slouchcat.core.browse.recordings.RecordingsTab
 import com.slouchcat.core.browse.recordings.RecordingsUiState
 import com.slouchcat.core.browse.recordings.RecordingsViewModel
 import com.slouchcat.core.browse.recordings.recordingErrorRes
+import com.slouchcat.core.browse.recordings.seriesWithoutRunningRes
 import com.slouchcat.core.browse.recordings.recordingPlayTarget
 import com.slouchcat.core.browse.recordings.recordingTitle
 import com.slouchcat.core.browse.recordings.stopOutcome
@@ -219,12 +220,13 @@ internal fun rememberTvRecordings(
             when (message) {
                 is RecordingActionMessage.Recorded -> when {
                     message.hidden -> graph.toasts.show(R.string.liveTv_recordings_done_hidden)
-                    ordered?.running == false && ordered?.title != null -> graph.toasts.show(R.string.liveTv_recordings_done_planned, title)
+                    message.planned -> graph.toasts.show(R.string.liveTv_recordings_done_planned, title)
                     else -> graph.toasts.show(R.string.liveTv_recordings_done_started, title)
                 }
                 is RecordingActionMessage.SeriesRecorded ->
                     if (message.withRunning) graph.toasts.show(R.string.liveTv_recordings_done_series) else graph.toasts.show(R.string.liveTv_recordings_done_rule, title)
-                is RecordingActionMessage.SeriesWithoutRunning -> graph.toasts.show(R.string.liveTv_recordings_done_seriesHalf, resources.getString(recordingErrorRes(message.code)))
+                is RecordingActionMessage.SeriesWithoutRunning -> graph.toasts.show(R.string.liveTv_recordings_done_seriesHalf, resources.getString(seriesWithoutRunningRes(message)))
+                RecordingActionMessage.Over -> graph.toasts.show(R.string.liveTv_recordings_choice_ended)
                 RecordingActionMessage.Stopped -> graph.toasts.show(stopWords ?: R.string.liveTv_recordings_done_stopped)
                 RecordingActionMessage.RuleDeleted -> graph.toasts.show(R.string.liveTv_recordings_done_ruleDeleted)
                 RecordingActionMessage.Deleted -> graph.toasts.show(R.string.liveTv_recordings_done_deleted)
@@ -275,9 +277,9 @@ internal fun rememberTvRecordings(
             quotaReached = (state.storage as? Loadable.Ready)?.value?.level == LiveRecordingLevel.LiveRecordingLevelReached,
             busy = busy,
             onRecord = { choice ->
-                // It may have begun under the open menu: what runs is decided now, or the running episode
-                // of a series would be missing (M-1 of the review of the TV's guide).
-                val target = shown.target.let { it.copy(running = it.running || it.start?.toInstant()?.isAfter(now()) == false) }
+                // Whether it has begun under the open menu is the server's to say (M-1 of the review of the
+                // TV's guide): what was still to come is ordered by its start.
+                val target = shown.target
                 ordered = target
                 val start = target.start
                 val end = target.end
@@ -288,9 +290,9 @@ internal fun rememberTvRecordings(
                         graph.toasts.show(R.string.liveTv_recordings_choice_ended)
                     }
                     choice is RecordChoice.Length -> actions.onRecordNow(target.channelId, choice.minutes)
-                    choice == RecordChoice.Series && start != null -> actions.onRecordSeries(target.channelId, start, withRunning = target.running)
+                    choice == RecordChoice.Series && start != null -> actions.onRecordSeries(target.channelId, start, end, target.running, now)
                     target.running || start == null -> actions.onRecordNow(target.channelId)
-                    else -> actions.onRecord(target.channelId, start)
+                    else -> actions.onRecord(target.channelId, start, end, now)
                 }
             },
             onDismiss = close,

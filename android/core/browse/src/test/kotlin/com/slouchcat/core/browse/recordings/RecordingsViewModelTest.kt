@@ -213,34 +213,85 @@ class RecordingsViewModelTest {
         val messages = mutableListOf<RecordingActionMessage>()
         backgroundScope.launch { vm.messages.toList(messages) }
         val start = OffsetDateTime.parse("2026-12-21T20:00:00Z")
-        vm.onRecordSeries(7, start, withRunning = true)
+        val now = start.toInstant().plusSeconds(600)
+        vm.onRecordSeries(7, start, start.plusHours(1), running = true) { now }
         settle()
         assertEquals(listOf("createRule 7", "create 7 instant=true"), repository.calls)
         // E-M11: the second call refused, the rule stands; a message of its own names why.
         repository.failures["create"] = ApiResult.Failed(409, "recording_quota_reached")
-        vm.onRecordSeries(7, start, withRunning = true)
+        vm.onRecordSeries(7, start, start.plusHours(1), running = true) { now }
         settle()
-        vm.onRecordSeries(7, start)
+        vm.onRecordSeries(7, start.plusHours(2), start.plusHours(3), running = false) { now }
         settle()
         repository.failures.clear()
         repository.hidden = true
-        vm.onRecord(7, start)
+        vm.onRecord(7, start.plusHours(2), start.plusHours(3)) { now }
         settle()
         repository.failures["createRule"] = ApiResult.Failed(409, "programme_changed")
-        vm.onRecordSeries(7, start, withRunning = true)
+        vm.onRecordSeries(7, start, start.plusHours(1), running = true) { now }
         settle()
         assertEquals(
             listOf(
                 RecordingActionMessage.SeriesRecorded(withRunning = true),
                 RecordingActionMessage.SeriesWithoutRunning("recording_quota_reached"),
                 RecordingActionMessage.SeriesRecorded(withRunning = false),
-                RecordingActionMessage.Recorded(hidden = true),
+                RecordingActionMessage.Recorded(hidden = true, planned = true),
                 RecordingActionMessage.Failed("programme_changed"),
             ),
             messages,
         )
         assertEquals("a refused rule orders nothing more", "createRule 7", repository.calls.last())
         assertFalse(vm.busy.value)
+    }
+
+    /**
+     * What one order of a programme from 20:00 to 21:00 sends and says; the device's clock says
+     * [clock] and once an order was sent [later]. [refusal]: the server's answer to the start.
+     */
+    private fun kotlinx.coroutines.test.TestScope.ordered(series: Boolean, clock: String, later: String = clock, running: Boolean = false, refusal: String? = null): Pair<List<String>, RecordingActionMessage> {
+        val repository = FakeRecordings()
+        val s = session(backgroundScope)
+        settle()
+        val vm = RecordingActionsViewModel(s, repository)
+        val messages = mutableListOf<RecordingActionMessage>()
+        backgroundScope.launch { vm.messages.toList(messages) }
+        if (refusal != null) repository.nextFailures["create"] = ApiResult.Failed(409, refusal)
+        val start = OffsetDateTime.parse("2026-12-21T20:00:00Z")
+        val now = { OffsetDateTime.parse("2026-12-21T${if (repository.calls.isEmpty()) clock else later}Z").toInstant() }
+        if (series) vm.onRecordSeries(7, start, start.plusHours(1), running, now) else vm.onRecord(7, start, start.plusHours(1), now)
+        settle()
+        return repository.calls.toList() to messages.single()
+    }
+
+    /** M-1 of the review of the TV's guide: the server says whether a programme has begun, never a clock that is ahead. */
+    @Test
+    fun aProgrammeStillToComeIsOrderedByItsStartAndFromNowOnlyWhereTheServerRefusesItAndItRuns() = runTest(dispatcher) {
+        val byStart = "create 7 instant=false"
+        val fromNow = "create 7 instant=true"
+        val gone = "programme_changed"
+        assertEquals("the clock is ahead", listOf(byStart) to RecordingActionMessage.Recorded(hidden = false, planned = true), ordered(series = false, clock = "20:00:00"))
+        assertEquals("it runs", listOf(byStart, fromNow) to RecordingActionMessage.Recorded(hidden = false), ordered(series = false, clock = "20:00:00", refusal = gone))
+        assertEquals("it began on the way", listOf(byStart, fromNow) to RecordingActionMessage.Recorded(hidden = false), ordered(series = false, clock = "19:59:59", later = "20:00:00", refusal = gone))
+        assertEquals("it is over", listOf(byStart) to RecordingActionMessage.Over, ordered(series = false, clock = "20:59:59", later = "21:00:00", refusal = gone))
+        assertEquals("it left the guide", listOf(byStart) to RecordingActionMessage.Failed(gone), ordered(series = false, clock = "19:59:59", refusal = gone))
+        assertEquals("another refusal", listOf(byStart) to RecordingActionMessage.Failed("sandbox"), ordered(series = false, clock = "20:00:00", refusal = "sandbox"))
+    }
+
+    @Test
+    fun aSeriesOrdersItsEpisodeByTheStartAfterTheRule() = runTest(dispatcher) {
+        val rule = "createRule 7"
+        val byStart = "create 7 instant=false"
+        val fromNow = "create 7 instant=true"
+        val gone = "programme_changed"
+        assertEquals("still to come", listOf(rule) to RecordingActionMessage.SeriesRecorded(withRunning = false), ordered(series = true, clock = "19:59:59"))
+        assertEquals("the clock is ahead", listOf(rule, byStart) to RecordingActionMessage.SeriesRecorded(withRunning = false), ordered(series = true, clock = "20:00:00"))
+        assertEquals("it runs", listOf(rule, byStart, fromNow) to RecordingActionMessage.SeriesRecorded(withRunning = true), ordered(series = true, clock = "20:00:00", refusal = gone))
+        assertEquals("it began on the way", listOf(rule, byStart, fromNow) to RecordingActionMessage.SeriesRecorded(withRunning = true), ordered(series = true, clock = "19:59:59", later = "20:00:00", refusal = gone))
+        assertEquals("it is over", listOf(rule, byStart) to RecordingActionMessage.SeriesWithoutRunning(null, over = true), ordered(series = true, clock = "20:59:59", later = "21:00:00", refusal = gone))
+        assertEquals("another refusal", listOf(rule, byStart) to RecordingActionMessage.SeriesWithoutRunning("sandbox"), ordered(series = true, clock = "20:00:00", refusal = "sandbox"))
+        // It ran already when the dialog opened: from now as before, unless it ended with the rule on its way.
+        assertEquals("it ran", listOf(rule, fromNow) to RecordingActionMessage.SeriesRecorded(withRunning = true), ordered(series = true, clock = "20:30:00", running = true))
+        assertEquals("it ran and is over", listOf(rule) to RecordingActionMessage.SeriesWithoutRunning(null, over = true), ordered(series = true, clock = "20:59:59", later = "21:00:00", running = true))
     }
 
     @Test

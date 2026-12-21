@@ -71,6 +71,17 @@ class LiveTvRecordingsFeatureTest {
     /** What the page's clock is ahead of the real one. */
     private var later = java.time.Duration.ZERO
 
+    /** The same from the first order on, where the clock goes on while the server answers. */
+    private var afterFirstOrder: java.time.Duration? = null
+
+    /** What was ordered, in its order. */
+    private fun orders() = recordings.calls.filter { it.startsWith("create") }
+
+    /** The server's answer to a programme that has begun (or is gone) by its own clock. */
+    private fun refuseTheProgramme() {
+        recordings.nextFailures["create"] = ApiResult.Failed(409, "programme_changed")
+    }
+
     private val now = OffsetDateTime.now()
 
     /** Channel 3 records now for this profile; channel 7 shows a programme without a mark. */
@@ -119,7 +130,7 @@ class LiveTvRecordingsFeatureTest {
                     codecs = { _, _ -> "h264,aac" },
                     last = { LastLiveChannel.None },
                     background = EmptyCoroutineContext,
-                    wallClock = { java.time.Instant.now().plus(later) },
+                    wallClock = { java.time.Instant.now().plus(afterFirstOrder?.takeIf { orders().isNotEmpty() } ?: later) },
                     recordings = { recordings },
                     guide = { guide },
                 ),
@@ -190,8 +201,9 @@ class LiveTvRecordingsFeatureTest {
     fun theSeriesOfAProgrammeThatEndedUnderTheSheetIsNotOrdered() = checkOrderAfterTheEnd(series = true)
 
     /**
-     * M-1 of the review of the TV's guide: «Film» begins under the open sheet (in 25 minutes). What
-     * is sent is decided by the clock at that moment, so the running episode is recorded as well.
+     * M-1 of the review of the TV's guide: «Film» (in 25 minutes, 120 long) begins under the open
+     * sheet by the device's clock. The server decides whether it has: it is asked for the programme
+     * by its start first, and only what it refuses is recorded from now.
      */
     private fun orderFilmAfterItsStart(series: Boolean) {
         open()
@@ -208,18 +220,53 @@ class LiveTvRecordingsFeatureTest {
         compose.waitForIdle()
     }
 
+    /** The device's clock is ahead: «from now» would record the programme before. */
     @Test @Config(qualifiers = PHONE)
-    fun aSeriesWhoseProgrammeBeganUnderTheSheetRecordsTheRunningEpisodeToo() {
+    fun aProgrammeTheServerStillPlansIsNeverRecordedFromNow() {
+        orderFilmAfterItsStart(series = false)
+        assertEquals(listOf("create 3 instant=false"), orders())
+        waitFor(hasText(context.getString(com.slouchcat.core.strings.R.string.liveTv_recordings_done_planned, "Film")))
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aSeriesWhoseProgrammeTheServerStillPlansIsNeverRecordedFromNow() {
         orderFilmAfterItsStart(series = true)
-        assertEquals(listOf("createRule 3", "create 3 instant=true"), recordings.calls.filter { it.startsWith("create") })
-        waitFor(hasText(s(com.slouchcat.core.strings.R.string.liveTv_recordings_done_series)))
+        assertEquals(listOf("createRule 3", "create 3 instant=false"), orders())
+        waitFor(hasText(context.getString(com.slouchcat.core.strings.R.string.liveTv_recordings_done_rule, "Film")))
     }
 
     @Test @Config(qualifiers = PHONE)
     fun aProgrammeThatBeganUnderTheSheetIsRecordedFromNow() {
+        refuseTheProgramme()
         orderFilmAfterItsStart(series = false)
-        assertEquals(listOf("create 3 instant=true"), recordings.calls.filter { it.startsWith("create") })
+        assertEquals(listOf("create 3 instant=false", "create 3 instant=true"), orders())
         waitFor(hasText(context.getString(com.slouchcat.core.strings.R.string.liveTv_recordings_done_started, "Film")))
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aSeriesWhoseProgrammeBeganUnderTheSheetRecordsTheRunningEpisodeToo() {
+        refuseTheProgramme()
+        orderFilmAfterItsStart(series = true)
+        assertEquals(listOf("createRule 3", "create 3 instant=false", "create 3 instant=true"), orders())
+        waitFor(hasText(s(com.slouchcat.core.strings.R.string.liveTv_recordings_done_series)))
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aProgrammeThatIsOverWhenTheServerRefusedIsNotRecordedFromNow() {
+        refuseTheProgramme()
+        afterFirstOrder = java.time.Duration.ofMinutes(146)
+        orderFilmAfterItsStart(series = false)
+        assertEquals(listOf("create 3 instant=false"), orders())
+        waitFor(hasText(s(com.slouchcat.core.strings.R.string.liveTv_recordings_choice_ended)))
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aSeriesWhoseProgrammeIsOverWhenTheServerRefusedKeepsTheRuleOnly() {
+        refuseTheProgramme()
+        afterFirstOrder = java.time.Duration.ofMinutes(146)
+        orderFilmAfterItsStart(series = true)
+        assertEquals(listOf("createRule 3", "create 3 instant=false"), orders())
+        waitFor(hasText(context.getString(com.slouchcat.core.strings.R.string.liveTv_recordings_done_seriesHalf, s(com.slouchcat.core.strings.R.string.liveTv_recordings_choice_ended))))
     }
 
     @Test @Config(qualifiers = PHONE)

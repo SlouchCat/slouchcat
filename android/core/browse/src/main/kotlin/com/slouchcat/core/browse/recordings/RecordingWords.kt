@@ -91,6 +91,11 @@ fun recordingErrorRes(code: String?): Int = when (code) {
     else -> R.string.errors_code_unknown
 }
 
+/** Why the running episode of a new series does not record: it is over, or the server's reason. */
+@StringRes
+fun seriesWithoutRunningRes(message: RecordingActionMessage.SeriesWithoutRunning): Int =
+    if (message.over) R.string.liveTv_recordings_choice_ended else recordingErrorRes(message.code)
+
 /**
  * What «Abspielen» does with a recording (concept 32 14.4, web `recordingPlayTarget`), for both
  * apps: its [label], whether the player starts [fromStart], and whether «Von Beginn ansehen» stands

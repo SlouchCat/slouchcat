@@ -46,6 +46,7 @@ import com.slouchcat.core.browse.recordings.RecordingsTab
 import com.slouchcat.core.browse.recordings.RecordingsUiState
 import com.slouchcat.core.browse.recordings.RecordingsViewModel
 import com.slouchcat.core.browse.recordings.recordingErrorRes
+import com.slouchcat.core.browse.recordings.seriesWithoutRunningRes
 import com.slouchcat.core.design.Badge
 import com.slouchcat.core.design.BadgeTone
 import com.slouchcat.core.design.SlouchcatIcon
@@ -197,12 +198,13 @@ internal fun liveTvRecordings(
             when (message) {
                 is RecordingActionMessage.Recorded -> when {
                     message.hidden -> notices.show(R.string.liveTv_recordings_done_hidden)
-                    ordered?.running == false -> notices.show(R.string.liveTv_recordings_done_planned, title)
+                    message.planned -> notices.show(R.string.liveTv_recordings_done_planned, title)
                     else -> notices.show(R.string.liveTv_recordings_done_started, title)
                 }
                 is RecordingActionMessage.SeriesRecorded ->
                     if (message.withRunning) notices.show(R.string.liveTv_recordings_done_series) else notices.show(R.string.liveTv_recordings_done_rule, title)
-                is RecordingActionMessage.SeriesWithoutRunning -> notices.show(R.string.liveTv_recordings_done_seriesHalf, resources.getString(recordingErrorRes(message.code)))
+                is RecordingActionMessage.SeriesWithoutRunning -> notices.show(R.string.liveTv_recordings_done_seriesHalf, resources.getString(seriesWithoutRunningRes(message)))
+                RecordingActionMessage.Over -> notices.show(R.string.liveTv_recordings_choice_ended)
                 RecordingActionMessage.Stopped -> notices.show(stopWords ?: R.string.liveTv_recordings_done_stopped)
                 RecordingActionMessage.RuleDeleted -> notices.show(R.string.liveTv_recordings_done_ruleDeleted)
                 RecordingActionMessage.Deleted -> notices.show(R.string.liveTv_recordings_done_deleted)
@@ -234,10 +236,9 @@ internal fun liveTvRecordings(
             quotaReached = (state.storage as? Loadable.Ready)?.value?.level == LiveRecordingLevel.LiveRecordingLevelReached,
             busy = busy,
             onRecord = { choice ->
-                // It may have begun under the open sheet: what runs is decided now, or the running episode
-                // of a series would be missing (M-1 of the review of the TV's guide).
-                val running = shown.running || shown.start?.toInstant()?.isAfter(now()) == false
-                ordered = shown.copy(running = running)
+                // Whether it has begun under the open sheet is the server's to say (M-1 of the review of the
+                // TV's guide): what was still to come is ordered by its start.
+                ordered = shown
                 val start = shown.start
                 val end = shown.end
                 when {
@@ -247,9 +248,9 @@ internal fun liveTvRecordings(
                         notices.show(R.string.liveTv_recordings_choice_ended)
                     }
                     choice is RecordChoice.Length -> actions.onRecordNow(shown.channelId, choice.minutes)
-                    choice == RecordChoice.Series && start != null -> actions.onRecordSeries(shown.channelId, start, withRunning = running)
-                    running || start == null -> actions.onRecordNow(shown.channelId)
-                    else -> actions.onRecord(shown.channelId, start)
+                    choice == RecordChoice.Series && start != null -> actions.onRecordSeries(shown.channelId, start, end, shown.running, now)
+                    shown.running || start == null -> actions.onRecordNow(shown.channelId)
+                    else -> actions.onRecord(shown.channelId, start, end, now)
                 }
             },
             onDismiss = { target = null },
