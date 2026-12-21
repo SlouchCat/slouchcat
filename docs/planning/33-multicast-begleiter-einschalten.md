@@ -1,11 +1,12 @@
 # Konzept: Multicast-Begleiter in der Verwaltung ein- und ausschalten
 
-- **Status: Fassung 2 (20. Dezember 2026), Papier.** Fassung 1 hat ein Kritiker gegen den Code
+- **Status: Fassung 2 (20. Dezember 2026), freigegeben von Marco am 21. Dezember 2026 («Papier
+  freigeben»). Papier, kein Bauauftrag.** Fassung 1 hat ein Kritiker gegen den Code
   gelesen: REVISE, 3 Blocker, 6 Major, 11 Minor. Fassung 2 arbeitet alle Befunde ein; die
   Nachprüfung der Einarbeitung (ACCEPT WITH CHANGES, kein Blocker, 3 Major, 4 Minor) ist ebenfalls
-  eingearbeitet (Abschnitt 12). Sechs Weichen hat Marco am selben Tag über Rückfragen entschieden,
-  die drei offenen Punkte O-1, O-3 und O-4 am 21. Dezember 2026 (Abschnitt 10). Noch
-  nicht freigegeben. Gebaut wird erst auf Marcos Wort.
+  eingearbeitet (Abschnitt 12). Sechs Weichen hat Marco am 20. Dezember über Rückfragen entschieden,
+  die drei offenen Punkte O-1, O-3 und O-4 am 21. Dezember 2026 (Abschnitt 10).
+  Gebaut wird erst auf Marcos Bauauftrag.
 - **Auslöser:** Marco am 20. Dezember 2026: «Auf dem Prod Server funktioniert der LiveStream noch
   nicht weil der Multicast Begleiter fehlt. Kann man ein kleines Konzept machen, dass dieser
   aktivierbar ist resp. beim hinzufügen von Multicast, dass dies nachgefragt wird ob man das
