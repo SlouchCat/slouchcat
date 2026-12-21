@@ -58,6 +58,11 @@ class Media3Engine(
     withSession: Boolean = true,
     /** What it plays: video (stage 5), spoken audio or music (stage 7: audio focus, wake lock, jumps). */
     private val kind: EngineKind = EngineKind.Video,
+    /**
+     * The playback of a TV recording (concept 32, 13.3): its loading rule ([ProgressRequiredPolicy])
+     * and its speed. `null` for everything else: the library, the radio and the audio play as before.
+     */
+    private val recording: RecordingLoading? = null,
 ) : PlayerEngine {
     private val signals = MutableSharedFlow<EngineSignal>(extraBufferCapacity = 64)
     override val events: Flow<EngineSignal> = signals.asSharedFlow()
@@ -73,7 +78,10 @@ class Media3Engine(
     val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext, SlouchcatRenderersFactory(context.applicationContext))
         // Files of the device (the offline player's local playlist, stage 6) through the default
         // source; everything over the network through the shared OkHttp client.
-        .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context.applicationContext, OkHttpDataSource.Factory(http))))
+        .setMediaSourceFactory(
+            DefaultMediaSourceFactory(DefaultDataSource.Factory(context.applicationContext, OkHttpDataSource.Factory(http)))
+                .apply { recording?.let { setLoadErrorHandlingPolicy(it.policy) } },
+        )
         .setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(kind.contentType).build(),
             /* handleAudioFocus = */ true,
@@ -151,6 +159,7 @@ class Media3Engine(
         val item = MediaItem.Builder()
             .setUri(media.url)
             .setMimeType(if (media.hls) MimeTypes.APPLICATION_M3U8 else null)
+            .apply { if (recording != null) setLiveConfiguration(RecordingLoading.STEADY) }
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(media.title)
