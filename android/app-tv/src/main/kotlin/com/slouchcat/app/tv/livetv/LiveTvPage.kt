@@ -137,7 +137,8 @@ internal object LiveTvPageFocus {
  * the line. The menu key and OK held open the menu of the line («Schauen», the star,
  * «Aufnehmen», «Programmführer»); a line says so. Guide and Info open the programme guide at the line, digits
  * jump to the number, Channel +/− by a page. The page starts at the channel watched last, else the
- * one with the smallest number; back from the picture at the channel that ran.
+ * one with the smallest number; back from the picture at the channel that ran. Under the open guide
+ * ([active] false) the page asks for no focus (N-2 of the closing review of 7c).
  */
 @Composable
 internal fun LiveTvPage(
@@ -151,6 +152,7 @@ internal fun LiveTvPage(
     recordings: TvRecordings?,
     onAllRecordings: (() -> Unit)?,
     events: LiveTvPageEvents,
+    active: Boolean = true,
 ) {
     val start = LocalContentStart.current
     Column(
@@ -174,13 +176,13 @@ internal fun LiveTvPage(
                 ui.list == ChannelList.Loading -> {
                     // The shell hands the focus over after the rail closed: the memory tries for some frames.
                     ListLoading(Modifier.focusKey(focus, LiveTvPageFocus.LOADING))
-                    focus.StartFocus(LiveTvPageFocus.LOADING)
+                    if (active) focus.StartFocus(LiveTvPageFocus.LOADING)
                 }
                 ready == null -> message(ui)?.let { notice ->
                     Message(notice, ui, PageMessageEvents(events), listOpen = false, onList = null)
                 }
                 else -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(TvDimens.xxl)) {
-                    Channels(ui, lastSeen, returned, onReturned, clock, logo, focus, recordings, events, Modifier.weight(1f).fillMaxHeight())
+                    Channels(ui, lastSeen, returned, onReturned, clock, logo, focus, recordings, events, active, Modifier.weight(1f).fillMaxHeight())
                     // The area also when the storage did not answer: it says so with «Erneut versuchen» (H-10 of the review of 7c).
                     if (recordings != null && (recordings.available || recordings.failed)) {
                         RecordingsArea(
@@ -239,6 +241,7 @@ private fun Channels(
     focus: FocusMemory,
     recordings: TvRecordings?,
     events: LiveTvPageEvents,
+    active: Boolean,
     modifier: Modifier,
 ) {
     val c = SlouchcatTheme.colors
@@ -358,7 +361,9 @@ private fun Channels(
         // The line before it stays whole above it: the start line is not the first one cut at the top (H-9 of the design review of 7c).
         if (index > 1) list.scrollToItem(index - 1)
     }
-    focus.StartFocus(startKey, shown.size, ui.group)
+    // Under the open guide the page asks for nothing: new channels there must not take the focus
+    // from the guide; closed again, the start runs (N-2 of the closing review of 7c).
+    if (active) focus.StartFocus(startKey, shown.size, ui.group)
     // Back from the picture: the line of the channel that ran, scrolled into view first: a line far
     // down the list is not composed yet and could not take the focus (W-2 of the review of 7c).
     LaunchedEffect(returned) {

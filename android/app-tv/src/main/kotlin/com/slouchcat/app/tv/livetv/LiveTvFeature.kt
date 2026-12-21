@@ -255,7 +255,8 @@ class LiveTvFeature(
             }
             // Under the open guide the page is gone for a screen reader (B-1 of the design review of 7c);
             // the guide keeps every arrow, so the focus does not reach the page either.
-            Box(if (guideOpen && ui.list is ChannelList.Ready) Modifier.clearAndSetSemantics {} else Modifier) {
+            val pageUnderGuide = guideOpen && ui.list is ChannelList.Ready
+            Box(if (pageUnderGuide) Modifier.clearAndSetSemantics {} else Modifier) {
                 LiveTvPage(
                     ui = ui,
                     lastSeen = lastSeen,
@@ -268,6 +269,8 @@ class LiveTvFeature(
                     focus = focus,
                     recordings = recordings,
                     onAllRecordings = navigator.opener(RecordingsRoute),
+                    // Under the open guide the page asks for no focus (N-2 of the closing review of 7c).
+                    active = !pageUnderGuide,
                     events = object : LiveTvPageEvents {
                         override fun onWatch(channelId: Long) = watch(channelId)
 

@@ -6,6 +6,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyPress
@@ -79,6 +80,9 @@ class LiveTvPageRoundTest {
     private var remembered: Long? = 1
     private var channelReads = 0
 
+    /** How long a read of the channels takes (a list that answers late). */
+    private var channelWait = 0L
+
     private fun channel(id: Long, name: String, number: Int) =
         LiveChannel(id = id, name = name, number = number, scarce = false, favorite = false, groupIds = emptyList(), now = running)
 
@@ -97,6 +101,7 @@ class LiveTvPageRoundTest {
         channels = {
             LiveChannels {
                 channelReads++
+                if (channelWait > 0) kotlinx.coroutines.delay(channelWait)
                 ApiResult.Ok(LiveChannelList(channels = channels, groups = emptyList()))
             }
         },
@@ -302,6 +307,39 @@ class LiveTvPageRoundTest {
         idle(FRAME)
         assertTrue(exists(LiveTvKeys.PICTURE))
         assertEquals(3L, player.opens.single().substringAfter("/live/channels/").substringBefore('/').toLong())
+    }
+
+    /**
+     * N-2 of the closing review of 7c: under the open guide the page asks for no focus. Its channels
+     * read again (one more) while the guide is open: the focus stays in the guide; once it is
+     * closed, the page has the focus again.
+     */
+    @Test
+    fun thePageBelowTheOpenGuideTakesNoFocusWhenItsChannelsChange() {
+        val recordings = FakeRecordings()
+        open(recordings)
+        remote.press(Key.Guide)
+        idle(FRAME)
+        pages.waitFor("Kanal 1 live")
+        val inGuide = isFocused() and hasAnyAncestor(hasTestTag(LiveTvGuideKeys.GUIDE))
+        assertTrue(remote.focusedLabel(), compose.onAllNodes(inGuide).fetchSemanticsNodes().isNotEmpty())
+        // An order from the guide reads the channels again; the answer comes late and with one more.
+        channels = channels + channel(CHANNELS + 1L, "Kanal ${CHANNELS + 1}", CHANNELS + 1)
+        channelWait = SLOW_MS
+        val readsBefore = channelReads
+        remote.press(Key.MediaRecord)
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        assertTrue(recordings.calls.toString(), recordings.calls.any { it.startsWith("create ") })
+        idle(SLOW_MS)
+        idle(FRAME)
+        assertTrue("the channels were not read again", channelReads > readsBefore)
+        assertTrue(remote.focusedLabel(), compose.onAllNodes(inGuide).fetchSemanticsNodes().isNotEmpty())
+        remote.back()
+        idle(FRAME)
+        assertTrue(!exists(LiveTvGuideKeys.GUIDE))
+        assertTrue(remote.focusedLabel(), compose.onAllNodes(isFocused() and inPage).fetchSemanticsNodes().isNotEmpty())
     }
 
     /**
