@@ -430,8 +430,9 @@ func (u *Updater) resumeWait(s updater.State, interrupted updater.Phase) {
 	s.FinishedAt = u.now()
 	switch end {
 	case waitOK:
-		s.Phase, s.Message = updater.PhaseDone, ""
+		s.Phase, s.Message = updater.PhaseDone, u.raiseCompanionOfServer()
 		s.Migrated, s.Backup = rec.Migrated(), rec.Backup
+		s.FinishedAt = u.now()
 		defer u.afterDone(s.From) // after the final state below
 	default:
 		s.Phase = updater.PhaseFailed

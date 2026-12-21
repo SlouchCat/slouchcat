@@ -19,9 +19,10 @@ import (
 )
 
 const (
-	// service is the compose service of the server; an install never touches another one, the
-	// updater included (ADR 0024 point 13). updaterService is the updater's own, which only a
-	// self-update recreates (ADR 0024 addendum point 2).
+	// service is the compose service of the server; an install recreates it and, when the project
+	// has it, the multicast companion (updater.MulticastService, raiseCompanion), and never touches
+	// another one, the updater included (ADR 0024 point 13). updaterService is the updater's own,
+	// which only a self-update recreates (ADR 0024 addendum point 2).
 	service        = "slouchcat"
 	updaterService = "updater"
 
@@ -511,6 +512,7 @@ func (u *Updater) run(p plan, s updater.State) {
 		if end == waitOK {
 			s.Migrated = rec.Migrated()
 			s.Backup = rec.Backup
+			note = withNote(note, u.raiseCompanion(p.project))
 			finish(updater.PhaseDone, "", "")
 			u.afterDone(p.from)
 			return

@@ -726,6 +726,33 @@ func (u *Updater) removeCompanion(p Project) error {
 	return err
 }
 
+// raiseCompanion recreates the companion after an install, so that it runs the image of the new
+// release, when the project has it. A failure does not change the result of the install; it returns
+// the note for the message.
+func (u *Updater) raiseCompanion(p Project) string {
+	if !companionConfigured(p) {
+		return ""
+	}
+	if err := u.upOnly(p, updater.MulticastService); err != nil {
+		u.log.Warn("updater: multicast companion not recreated", "err", err)
+		return failedMessage("the multicast companion was not updated: docker compose up failed", err)
+	}
+	u.log.Info("updater: multicast companion recreated")
+	return ""
+}
+
+// raiseCompanionOfServer is raiseCompanion for an install that ended after a restart of the updater.
+func (u *Updater) raiseCompanionOfServer() string {
+	ctx, cancel := context.WithTimeout(u.ctx, commandTimeout)
+	defer cancel()
+	_, p, r := u.companionProject(ctx)
+	if r != nil {
+		u.log.Warn("updater: multicast companion not checked after the install", "err", r.Error())
+		return ""
+	}
+	return u.raiseCompanion(p)
+}
+
 // pruneCompanionBackups leaves the companionKeep youngest env file backups of each of the two
 // patterns of the orders next to the env file: each one holds every secret of the file. It never
 // touches another backup.

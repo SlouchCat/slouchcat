@@ -1145,3 +1145,62 @@ func TestCompanionBackupsKeptOnFailure(t *testing.T) {
 		}
 	}
 }
+
+// An install recreates the companion after the healthy start of the server (concept 33 section
+// 3.5); a failure there does not fail it. Without the companion nothing of it is called.
+func TestInstallRaisesCompanion(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		on      bool
+		resumed bool // the updater stopped while it waited for the new version
+		err     error
+		steps   []string
+		message string
+	}{
+		{"with companion", true, false, nil, []string{"up slouchcat " + listOn, "up multicast " + listOn}, ""},
+		{"companion fails", true, false, newCommandError("compose", errors.New("exit status 1"), []byte("no space")),
+			[]string{"up slouchcat " + listOn, "up multicast " + listOn}, "the multicast companion was not updated"},
+		{"without companion", false, false, nil, []string{"up slouchcat " + listOff}, ""},
+		{"after an interruption", true, true, nil, []string{"up multicast " + listOn}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := mcHarness(t, tc.on)
+			h.manifest = `{"version":"1.16.0","image":"` + testImage + `"}`
+			newVersionComesUp(h)
+			healthy := false
+			h.fake.companionUp = func(f *fakeDocker) error {
+				healthy = f.c.Healthy() && f.c.Labels[labelVersion] == "1.16.0"
+				return tc.err
+			}
+			if tc.resumed {
+				if err := os.MkdirAll(filepath.Join(h.deploy, "updater"), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				h.fake.afterUp(h.fake, 1)
+				if err := updater.WriteJSON(filepath.Join(h.deploy, "updater", updater.StateFile),
+					updater.State{Phase: updater.PhaseWaiting, From: "1.15.0", To: "1.16.0", StartedAt: time.Now()}, 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			h.start()
+			if !tc.resumed {
+				if status, _ := h.install(); status != http.StatusAccepted {
+					t.Fatalf("install = %d", status)
+				}
+			}
+			s := h.finish()
+			if s.Phase != updater.PhaseDone || s.Code != "" || !strings.Contains(s.Message, tc.message) || (tc.message == "") != (s.Message == "") {
+				t.Errorf("state = %+v", s)
+			}
+			if got := h.steps(); !slices.Equal(got, tc.steps) {
+				t.Errorf("compose ups = %q, want %q", got, tc.steps)
+			}
+			if healthy != tc.on {
+				t.Errorf("the companion was recreated after the healthy start: %v, want %v", healthy, tc.on)
+			}
+			if exists(t, filepath.Join(h.deploy, "updater", updater.MulticastFile)) {
+				t.Error("an install wrote multicast.json")
+			}
+		})
+	}
+}
