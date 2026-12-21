@@ -72,6 +72,10 @@ internal fun markWord(mark: GuideMark): String = stringResource(
     },
 )
 
+/** The mark where no shape stands beside it, in the head and for a screen reader: «Aufnahme läuft», as «Läuft» alone would say it of the programme. */
+@Composable
+internal fun markName(mark: GuideMark): String = if (mark == GuideMark.Running) stringResource(R.string.liveTv_recordings_state_recording) else markWord(mark)
+
 /**
  * What the grid shows: the half hours on top, below them the channels with their cells between the
  * two edges of [ui], the line «jetzt» behind them. It holds no focus itself; [focused] says whether
@@ -438,7 +442,7 @@ internal fun cellLabel(row: LiveGuideRow, cell: LiveGuideCell?, ui: LiveTvGuideU
     val number = stringResource(R.string.liveTv_number, row.channel.number)
     val title = if (ui.lostHere) moment(ui.time, ui, locale) else cellTitle(cell)
     // The words of the marks are always said, also where the cell shows only the shapes.
-    val words = if (marks && cell != null) marksOf(cell.programme).map { markWord(it) } else emptyList()
+    val words = if (marks && cell != null) marksOf(cell.programme).map { markName(it) } else emptyList()
     return (listOfNotNull(number, row.channel.name, title, cell?.let { times(it, ui, locale) }) + words).joinToString(stringResource(R.string.format_separator))
 }
 

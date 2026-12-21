@@ -82,12 +82,12 @@ class LiveTvGuideDisplayTest {
         )
     }
 
-    private fun p(title: String, start: String, end: String, description: String? = null, mark: Boolean = false) = LiveProgramme(
+    private fun p(title: String, start: String, end: String, description: String? = null, mark: Boolean = false, state: LiveRecordingMark.State = LiveRecordingMark.State.LiveRecordingMarkStatePlanned) = LiveProgramme(
         Instant.parse(start).atOffset(ZoneOffset.UTC),
         Instant.parse(end).atOffset(ZoneOffset.UTC),
         title,
         description = description,
-        recording = LiveRecordingMark("rec", LiveRecordingMark.State.LiveRecordingMarkStatePlanned, canEdit = true).takeIf { mark },
+        recording = LiveRecordingMark("rec", state, canEdit = true).takeIf { mark },
     )
 
     private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
@@ -246,6 +246,22 @@ class LiveTvGuideDisplayTest {
         val times = s(R.string.liveTv_times, time("2026-12-11T19:40:00Z"), time("2026-12-11T19:55:00Z"))
         val line = "$times · ${s(R.string.liveTv_recordings_mark_planned)}"
         assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText(line, substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    /** The second design review: the head and a screen reader say «Aufnahme läuft»; «Läuft» alone would be the programme. */
+    @Test
+    @Config(qualifiers = "+de")
+    fun aRunningRecordingIsNamedInFullWhereNoShapeStandsBesideIt() {
+        programmes = mapOf(1L to listOf(p("Krimi", "2026-12-11T19:30:00Z", "2026-12-11T21:00:00Z", mark = true, state = LiveRecordingMark.State.LiveRecordingMarkStateRecording)))
+        open()
+        val full = s(R.string.liveTv_recordings_state_recording)
+        val times = s(R.string.liveTv_times, time("2026-12-11T19:30:00Z"), time("2026-12-11T21:00:00Z"))
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText("$times · $full", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(remote.focusedLabel(), remote.focusedLabel().endsWith("· $full"))
+        // Beside its shape, in the cell and the legend, the short word stays.
+        val short = s(R.string.liveTv_recordings_mark_running)
+        assertEquals(short, text(LiveTvGuideKeys.markWord(1, Instant.parse("2026-12-11T19:30:00Z"))))
+        assertTrue(short in nodes(LiveTvGuideKeys.LEGEND).single().config[SemanticsProperties.ContentDescription].single())
     }
 
     /** N-2 of the second code review: the server has no groups any more while the focus is on one; the row goes, the days take it. */

@@ -477,7 +477,7 @@ private fun Description(ui: LiveTvGuideUi, marks: Boolean) {
         }
         Text(title, style = TvType.h2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.lines(TvType.h2, 1, below = TvDimens.borderFocus).testTag(LiveTvGuideKeys.TITLE).semantics { heading() })
         val channel = row?.let { stringResource(R.string.liveTv_number, it.channel.number) + separator + it.channel.name }
-        val words = if (marks) marksOf(programme).map { markWord(it) } else emptyList()
+        val words = if (marks) marksOf(programme).map { markName(it) } else emptyList()
         val line = (listOfNotNull(channel, cell?.let { times(it, ui, locale) }) + words + listOfNotNull(programme?.subtitle?.takeIf { it.isNotBlank() })).joinToString(separator)
         Text(line, style = TvType.body, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.lines(TvType.body, 1))
         Text(programme?.description.orEmpty(), style = TvType.body, color = c.tx2, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.lines(TvType.body, 2))
