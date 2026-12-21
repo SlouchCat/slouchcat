@@ -163,15 +163,10 @@
   justify-content: space-between;
 }
 
-.shareCell {
+/* The way to the recording storage at the end of the tab (H-5). */
+.endLink {
   display: flex;
-  align-items: center;
-  gap: var(--sc-space-2);
-  min-width: 8rem;
-}
-
-.shareCell > :first-child {
-  flex: 1;
+  justify-content: flex-end;
 }
 
 /* «Aufnahmeergebnisse»: one line per outcome, the number at the end; the swatches (ChartSwatch)
@@ -200,4 +195,10 @@
 .outcome dd {
   margin: 0;
   color: var(--sc-color-text-primary);
+}
+
+/* The folded table of the history beside the chart: a fixed table without its least width, so
+   it shares the panel's width instead of scrolling (design review H-13). */
+.historyTable {
+  --sc-table-fixed-min-width: 0;
 }

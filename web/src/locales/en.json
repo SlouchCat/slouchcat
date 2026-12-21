@@ -5627,7 +5627,14 @@
         "channels": "Most recorded channels",
         "channelsMeta": "Up to ten, {{period}}",
         "channelsEmpty": "No recording with data ended in the period.",
-        "note": "The history stays when a recording is deleted. Recording time is not viewing time."
+        "note": "The history stays when a recording is deleted. Recording time is not viewing time.",
+        "range": "{{from}} to {{to}}",
+        "noneEnded": "No recording ended in the period.",
+        "tableHead": {
+          "completed": "Com­pleted",
+          "incomplete": "Incom­plete",
+          "failed": "Failed"
+        }
       }
     },
     "announcements": {
@@ -8623,7 +8630,7 @@
         "warningTitle": "Warning",
         "warnings": {
           "shared_writable": "The group or others may write in the folder. That is usual on a NAS share; other programs could change files in it.",
-          "same_filesystem": "The folder lies on the file system of the config or cache folder. Full recordings can reach the server; the reserve of 2 GiB protects it only that far."
+          "same_filesystem": "The folder lies on the file system of the config or cache folder. Full recordings can reach the server; the reserve of 2 GB protects it only that far."
         },
         "quotaDefault": "Default quota per account (GB)",
         "quotaDefaultHelp": "50 GB out of the box. Running recordings may exceed the quota; new ones begin only when there is room.",
@@ -8674,8 +8681,18 @@
         "problemsEmpty": "No problems in the last 24 hours.",
         "plannedSummary": "Next: {{when}} on {{channel}}",
         "problemsSummary": "{{channel}}, {{when}}: {{state}}",
-        "notRunHere": "Does not run on this server"
+        "notRunHere": "Does not run on this server",
+        "activeRunning_one": "{{number}} running",
+        "activeRunning_other": "{{number}} running",
+        "activeWaiting": "{{number}} waiting",
+        "savedPartlyFirst": "Not saved: {{first}}.",
+        "savedPartlyMore_one": "Not saved: {{first}} and {{count}} more row.",
+        "savedPartlyMore_other": "Not saved: {{first}} and {{count}} more rows."
       }
+    },
+    "recordingLoad": {
+      "value": "{{used}} · {{percent}}",
+      "over": "{{used}} · {{percent}} · exceeded"
     }
   },
   "language": {

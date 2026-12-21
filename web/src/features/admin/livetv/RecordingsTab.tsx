@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import type { TFunction } from 'i18next';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/client';
 import { problemMessage } from '@/api/errors';
 import { paths } from '@/app/paths';
-import { BreakAnywhere } from '@/features/admin/CellText';
+import { BreakAnywhere, QuotaLoad } from '@/features/admin/CellText';
 import { clockTime } from '@/features/livetv/programme';
 import { RECORDING_STATE_TONE } from '@/features/livetv/recordingState';
 import { dayAndTime, formatRecordingBytes, GIB } from '@/features/livetv/recordingText';
@@ -13,17 +13,7 @@ import { PathBrowserButton } from '@/features/shared/PathBrowserButton';
 import type { PathPlace } from '@/features/shared/PathBrowserDialog';
 import { intlLocale } from '@/i18n';
 import { invalidateAfterChange } from '@/lib/queryRefresh';
-import {
-  Button,
-  ButtonLink,
-  Chip,
-  FactList,
-  Icon,
-  Notice,
-  ProgressBar,
-  Skeleton,
-  Text,
-} from '@/ui';
+import { Button, ButtonLink, Chip, FactList, Icon, Notice, Skeleton, Text } from '@/ui';
 import {
   afterRender,
   BandPanel,
@@ -37,6 +27,7 @@ import {
   TextField,
   useStatusMessage,
   type DataColumn,
+  type StatusMessage,
 } from '@/ui/aria';
 import styles from './LiveTv.module.css';
 import {
@@ -111,6 +102,8 @@ function folderProblem(t: TFunction, error: unknown): string {
 interface RecordingsTabProps {
   /** The page's h1: it takes the focus when «Verwerfen» went with the changes (ALL-2). */
   titleRef: RefObject<HTMLHeadingElement | null>;
+  /** What was done, in the line of the page as the other tabs say it (H-4). */
+  onMessage: (text: ReactNode, tone?: StatusMessage['tone']) => void;
 }
 
 /**
@@ -122,7 +115,7 @@ interface RecordingsTabProps {
  * the changed rows save together with «Speichern», each in a request of its own, so a refused row
  * leaves the others as the server answered them. The folder takes effect when it is chosen.
  */
-export function RecordingsTab({ titleRef }: RecordingsTabProps) {
+export function RecordingsTab({ titleRef, onMessage }: RecordingsTabProps) {
   const { t } = useTranslation();
   const settings = useQuery(liveRecordingSettingsQuery);
   if (settings.isPending) return <Skeleton shape="block" />;
@@ -145,6 +138,7 @@ export function RecordingsTab({ titleRef }: RecordingsTabProps) {
       checking={settings.isFetching}
       onCheck={() => void settings.refetch()}
       titleRef={titleRef}
+      onMessage={onMessage}
     />
   );
 }
@@ -160,16 +154,17 @@ function RecordingsForm({
   checking,
   onCheck,
   titleRef,
+  onMessage: say,
 }: {
   settings: LiveRecordingSettings;
   checking: boolean;
   onCheck: () => void;
   titleRef: RecordingsTabProps['titleRef'];
+  onMessage: RecordingsTabProps['onMessage'];
 }) {
   const { t, i18n } = useTranslation();
   const locale = intlLocale(i18n.language);
   const queryClient = useQueryClient();
-  const [message, say] = useStatusMessage();
   // Ends the focus waits with the component, so no timer outlives it.
   const unmounted = useRef<AbortController | null>(null);
   useEffect(() => {
@@ -260,8 +255,30 @@ function RecordingsForm({
         Object.fromEntries(Object.entries(previous).filter(([id]) => !stored.has(Number(id)))),
       );
       setRowErrors(refused);
-      const failed = outcome.quotaDefault?.status === 'rejected' || Object.keys(refused).length > 0;
-      say(t(failed ? 'admin.tv.recordings.savedPartly' : 'admin.tv.recordings.saved'));
+      // A refusal names what was not saved: the default, else the first refused row and how many
+      // more (H-10).
+      const refusedEmails = rows
+        .filter((account) => account.accountId in refused)
+        .map((account) => account.email);
+      const missed =
+        outcome.quotaDefault?.status === 'rejected'
+          ? [t('admin.tv.recordings.quotaDefault'), ...refusedEmails]
+          : refusedEmails;
+      const [first] = missed;
+      say(
+        first === undefined ? (
+          t('admin.tv.recordings.saved')
+        ) : (
+          <>
+            <span>{t('admin.tv.recordings.savedPartly')}</span>{' '}
+            <span>
+              {missed.length === 1
+                ? t('admin.tv.recordings.savedPartlyFirst', { first })
+                : t('admin.tv.recordings.savedPartlyMore', { first, count: missed.length - 1 })}
+            </span>
+          </>
+        ),
+      );
       await refreshRecordings(queryClient);
     },
   });
@@ -278,6 +295,7 @@ function RecordingsForm({
     }
   };
 
+  // Konto | Kontingent | Auslastung; what is used stands under the bar (design review W-1).
   const quotaColumns: DataColumn<LiveRecordingAccount>[] = [
     {
       key: 'account',
@@ -286,14 +304,9 @@ function RecordingsForm({
       cell: (account) => <BreakAnywhere>{account.email}</BreakAnywhere>,
     },
     {
-      key: 'used',
-      header: t('admin.tv.recordings.columns.used'),
-      align: 'end',
-      cell: (account) => formatRecordingBytes(account.usedBytes, locale),
-    },
-    {
       key: 'quota',
       header: t('admin.tv.recordings.columns.quota'),
+      width: '8rem',
       cell: (account) => (
         <TextField
           label={t('admin.tv.recordings.quotaOf', { email: account.email })}
@@ -317,34 +330,19 @@ function RecordingsForm({
     {
       key: 'load',
       header: t('admin.tv.recordings.columns.load'),
-      cell: (account) => {
-        const share = account.quotaGb > 0 ? account.usedBytes / (account.quotaGb * GIB) : 0;
-        return (
-          <span className={styles.loadCell}>
-            <ProgressBar
-              value={Math.min(1, share)}
-              label={t('admin.tv.recordings.loadOf', { email: account.email })}
-            />
-            <span className={styles.loadValue}>
-              {new Intl.NumberFormat(locale, {
-                style: 'percent',
-                maximumFractionDigits: 0,
-              }).format(share)}
-            </span>
-          </span>
-        );
-      },
+      width: '12rem',
+      cell: (account) => (
+        <QuotaLoad
+          share={account.quotaGb > 0 ? account.usedBytes / (account.quotaGb * GIB) : 0}
+          used={formatRecordingBytes(account.usedBytes, locale)}
+          label={t('admin.tv.recordings.loadOf', { email: account.email })}
+        />
+      ),
     },
   ];
 
   return (
     <div className={styles.tab}>
-      <StatusRegion message={message} />
-      <div className={styles.recordingsHead}>
-        <ButtonLink href={paths.adminStatsRecordings} icon="chart">
-          {t('admin.tv.recordings.stats')}
-        </ButtonLink>
-      </div>
       <BandPanel
         title={t('admin.tv.recordings.storage')}
         icon="disk"
@@ -359,9 +357,12 @@ function RecordingsForm({
           help={t('admin.tv.recordings.folderHelp')}
         >
           <div className={styles.folderLine}>
-            <code className={styles.folderPath}>
-              {settings.folder?.path ?? t('admin.tv.recordings.folderUnset')}
-            </code>
+            {/* Without a folder plain words, not a path (H-6). */}
+            {settings.folder ? (
+              <code className={styles.folderPath}>{settings.folder.path}</code>
+            ) : (
+              <Text tone="secondary">{t('admin.tv.recordings.folderUnset')}</Text>
+            )}
             <PathBrowserButton
               path={settings.folder?.path ?? ''}
               source="configured"
@@ -417,7 +418,15 @@ function RecordingsForm({
         {accounts.isPending ? (
           <Skeleton shape="block" />
         ) : accounts.isError && accounts.data === undefined ? (
-          <Notice tone="danger" title={problemMessage(t, accounts.error)} />
+          <Notice
+            tone="danger"
+            title={problemMessage(t, accounts.error)}
+            actions={
+              <Button icon="refresh" onPress={() => void accounts.refetch()}>
+                {t('common.retry')}
+              </Button>
+            }
+          />
         ) : rows.length === 0 ? (
           <Text tone="secondary">{t('admin.tv.recordings.quotasEmpty')}</Text>
         ) : (
@@ -426,6 +435,9 @@ function RecordingsForm({
             columns={quotaColumns}
             rows={rows}
             rowKey={(account) => String(account.accountId)}
+            layout="fixed"
+            // One Tab stop for the table, ↑/↓ between the rows (H-3).
+            rowKeys
           />
         )}
       </BandPanel>
@@ -454,6 +466,12 @@ function RecordingsForm({
         }}
       />
       {!unset && <Situation activity={activity} locale={locale} />}
+      {/* The way to the statistics at the end of the tab, as the statistics lead back (H-5). */}
+      <div className={styles.recordingsHead}>
+        <ButtonLink href={paths.adminStatsRecordings} icon="chart">
+          {t('admin.tv.recordings.stats')}
+        </ButtonLink>
+      </div>
     </div>
   );
 }
@@ -706,6 +724,17 @@ function Situation({
     const number = new Intl.NumberFormat(locale);
     const head = (count: number, line?: string) =>
       line ? `${number.format(count)} · ${line}` : number.format(count);
+    // «1 läuft, 0 wartend» (H-1).
+    const runningNow = active.filter((entry) => entry.state === 'recording').length;
+    const activeHead = [
+      t('admin.tv.recordings.activeRunning', {
+        count: runningNow,
+        number: number.format(runningNow),
+      }),
+      t('admin.tv.recordings.activeWaiting', {
+        number: number.format(active.length - runningNow),
+      }),
+    ].join(', ');
     body = (
       <>
         <BandPanel
@@ -713,7 +742,7 @@ function Situation({
           collapsible
           isExpanded={activeOpen}
           onExpandedChange={setActiveOpen}
-          meta={head(active.length)}
+          meta={activeHead}
         >
           {table(t('admin.tv.recordings.active'), active, t('admin.tv.recordings.activeEmpty'))}
         </BandPanel>

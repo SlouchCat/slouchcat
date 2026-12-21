@@ -12,15 +12,17 @@ export const GIB = 2 ** 30;
 
 /**
  * Bytes of the recordings as the quota counts them ("41,3 GB"): in units of 2^30 bytes, so a
- * quota of 50 GB reads as 50 GB and not as 53,7 GB.
+ * quota of 50 GB reads as 50 GB and not as 53,7 GB. From 1000 GB on in TB of 2^40 bytes ("1,2 TB"),
+ * so a big disk does not read as "2'000 GB" (design review B8/B9, H-9).
  */
 export function formatRecordingBytes(bytes: number, locale: string): string {
+  const gb = Math.max(0, bytes) / GIB;
   return new Intl.NumberFormat(locale, {
     style: 'unit',
-    unit: 'gigabyte',
+    unit: gb >= 1000 ? 'terabyte' : 'gigabyte',
     unitDisplay: 'short',
     maximumFractionDigits: 1,
-  }).format(Math.max(0, bytes) / GIB);
+  }).format(gb >= 1000 ? gb / 1024 : gb);
 }
 
 /** The title a recording shows: its match, else the programme, else the channel. */

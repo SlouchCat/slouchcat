@@ -685,3 +685,138 @@ describe('the reason «Aufnahme» in the overview', () => {
     expect(within(warm).getByRole('row', { name: /Seewil TV/ })).not.toHaveTextContent('Aufnahme');
   });
 });
+
+describe('«Aufnahmen» after the design review of B8 and B9', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('fills the load bar by the share and names use and share below it (B-1, W-1)', async () => {
+    mockApi(routes());
+    open();
+    const table = await screen.findByRole('table', { name: 'Kontingente je Konto' });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual(['Konto', 'Kontingent (GB)', 'Auslastung']);
+    // 46 of 50 GB: 92 %.
+    expect(
+      within(table).getByRole('progressbar', { name: 'Auslastung von familie@example.org' }),
+    ).toHaveAttribute('aria-valuenow', '92');
+    const row = within(table).getByRole('row', { name: /familie@example\.org/ });
+    expect(row).toHaveTextContent(/46\sGB · 92\s?%/);
+  });
+
+  it('marks a quota exceeded in the danger colour and in words (W-3)', async () => {
+    mockApi(
+      routes({
+        'GET /admin/live/recordings/accounts': () =>
+          json([{ ...accounts[1]!, usedBytes: 25 * GIB }]),
+      }),
+    );
+    open();
+    const table = await screen.findByRole('table', { name: 'Kontingente je Konto' });
+    const over = within(table).getByText(/125\s?% · überschritten/);
+    expect(over).toHaveAttribute('data-over');
+    expect(
+      within(table).getByRole('progressbar', { name: 'Auslastung von gast@example.org' }),
+    ).toHaveAttribute('aria-valuenow', '100');
+  });
+
+  it('gives the table of the quotas one Tab stop (H-3)', async () => {
+    mockApi(routes());
+    open();
+    const table = await screen.findByRole('table', { name: 'Kontingente je Konto' });
+    await waitFor(() =>
+      expect(
+        within(table)
+          .getAllByRole('textbox')
+          .filter((field) => field.tabIndex === 0),
+      ).toHaveLength(1),
+    );
+  });
+
+  it('offers «Erneut versuchen» when the quotas cannot be read (H-2)', async () => {
+    let fail = true;
+    mockApi(
+      routes({
+        'GET /admin/live/recordings/accounts': () =>
+          fail ? problem(500, 'internal_error') : json(accounts),
+      }),
+    );
+    open();
+    const panel = await screen.findByRole('region', { name: 'Kontingente je Konto' });
+    const retry = await within(panel).findByRole('button', { name: 'Erneut versuchen' });
+    fail = false;
+    await userEvent.click(retry);
+    expect(await screen.findByRole('table', { name: 'Kontingente je Konto' })).toBeVisible();
+  });
+
+  it('counts running and waiting in the head of «Laufend und wartend» (H-1)', async () => {
+    mockApi(routes());
+    open();
+    const panel = await screen.findByRole('region', { name: 'Laufend und wartend' });
+    expect(panel).toHaveTextContent('1 läuft, 1 wartend');
+  });
+
+  it('says what was done in the line of the page and the link to the statistics last (H-4, H-5)', async () => {
+    let folder = false;
+    mockApi(
+      routes({
+        'GET /admin/live/recordings/settings': () => json(folder ? settingsOf() : unsetSettings),
+        'PUT /admin/live/recordings/settings': () => {
+          folder = true;
+          return json(settingsOf());
+        },
+      }),
+    );
+    open();
+    const panel = await storage();
+    // Without a folder the place of the path says so in plain words, not as a path (H-6).
+    expect(within(panel).getAllByText('Nicht festgelegt').length).toBeGreaterThan(0);
+    expect(panel.querySelector('code')).toBeNull();
+    const user = userEvent.setup();
+    await user.click(within(panel).getByRole('button', { name: 'Ordner wählen' }));
+    const picker = await screen.findByRole('dialog', { name: 'Ordner auswählen' });
+    await within(picker).findByRole('option', { name: /Aufnahmen/ });
+    await user.click(within(picker).getByRole('button', { name: 'OK' }));
+    const said = await screen.findByText('Aufnahmeordner festgelegt.');
+    expect(said.closest('[role="tabpanel"]')).toBeNull();
+    const situation = await screen.findByRole('heading', { name: 'Aktuelle Lage' });
+    const stats = screen.getByRole('link', { name: 'Statistiken' });
+    expect(
+      situation.compareDocumentPosition(stats) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('names the first row that was not saved (H-10)', async () => {
+    mockApi(
+      routes({
+        'PUT /admin/live/recordings/accounts/2/quota': () => problem(500, 'internal_error'),
+      }),
+    );
+    open();
+    const table = await screen.findByRole('table', { name: 'Kontingente je Konto' });
+    const user = userEvent.setup();
+    const second = within(table).getByRole('textbox', {
+      name: 'Kontingent für gast@example.org in GB',
+    });
+    await user.clear(second);
+    await user.type(second, '30');
+    await user.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('Nicht gespeichert: gast@example.org.')).toBeInTheDocument();
+  });
+
+  it('writes a big size in TB and the reserve of the warning in GB (H-9)', async () => {
+    mockApi(
+      routes({
+        'GET /admin/live/recordings/settings': () =>
+          json(settingsOf({ usedBytes: 1200 * GIB, warnings: ['same_filesystem'] })),
+      }),
+    );
+    open();
+    const physical = await screen.findByRole('region', { name: 'Physischer Speicher' });
+    expect(within(physical).getByText(/^1[.,]2\sTB$/)).toBeVisible();
+    const panel = await storage();
+    expect(within(panel).getByText(/die Reserve von 2 GB schützt/)).toBeVisible();
+  });
+});

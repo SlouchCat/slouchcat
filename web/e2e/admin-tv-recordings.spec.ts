@@ -31,8 +31,8 @@ const checks = [
 ].map((check) => ({ check, result: 'passed' }));
 
 /** The recording endpoints of the administration, with a folder once one was chosen. */
-async function mockRecordings(page: Page): Promise<{ puts: unknown[] }> {
-  let folder = false;
+async function mockRecordings(page: Page, folderSet = false): Promise<{ puts: unknown[] }> {
+  let folder = folderSet;
   let quota: number | null = null;
   const puts: unknown[] = [];
   const settings = () =>
@@ -227,4 +227,36 @@ test('set the recording folder, a quota and read the situation by keyboard @keyb
   // A tab replaces the address (S-14): Back leaves the page for the one before.
   await page.goBack();
   await expect(page).toHaveURL(/\/admin$/);
+});
+
+// Design review W-1 of B8/B9: at 390 px the field of a quota stands in the table's frame without
+// scrolling it sideways, and it takes a number. The load may follow to the right (the frame
+// scrolls below its width, as every table of the administration).
+test('the quota of an account fits a phone of 390 px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockRecordings(page, true);
+  await page.goto('/admin/tv?tab=aufnahmen');
+  const table = page.getByRole('table', { name: 'Kontingente je Konto' });
+  await expect(table).toBeVisible();
+  const quota = table.getByRole('textbox', { name: 'Kontingent für familie@example.org in GB' });
+  // Only the page scrolls, to the table; the frame stays at its start.
+  await table.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
+  const frame = await table.evaluate((element) => {
+    let box: HTMLElement | null = element.parentElement;
+    while (box && getComputedStyle(box).overflowX === 'visible') box = box.parentElement;
+    const rect = (box ?? element).getBoundingClientRect();
+    return { left: rect.left, right: rect.right, scrollLeft: box?.scrollLeft ?? 0 };
+  });
+  expect(frame.scrollLeft).toBe(0);
+  const box = await quota.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(frame.left);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(frame.right);
+  await quota.click();
+  await page.keyboard.type('60');
+  await expect(quota).toHaveValue('60');
+  expect(await table.evaluate((element) => element.parentElement?.scrollLeft ?? 0)).toBe(0);
+  await expect(
+    table.getByRole('progressbar', { name: 'Auslastung von familie@example.org' }),
+  ).toHaveAttribute('aria-valuenow', '92');
 });

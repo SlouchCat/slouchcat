@@ -288,23 +288,6 @@
   color: var(--sc-color-state-danger);
 }
 
-/* The utilisation of an account: its bar and the share in words. */
-.loadCell {
-  display: flex;
-  align-items: center;
-  gap: var(--sc-space-2);
-  min-width: 8rem;
-}
-
-.loadCell > :first-child {
-  flex: 1;
-}
-
-.loadValue {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-}
-
 /* What the recordings use, as the figure of «Physischer Speicher». */
 .bigFigure {
   margin: 0;

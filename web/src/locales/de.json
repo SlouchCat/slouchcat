@@ -5627,7 +5627,14 @@
         "channels": "Beliebteste Sender",
         "channelsMeta": "Bis zehn, {{period}}",
         "channelsEmpty": "Im Zeitraum ist keine Aufnahme mit Daten zu Ende gegangen.",
-        "note": "Der Verlauf bleibt auch nach dem Löschen einer Aufnahme erhalten. Aufnahmezeit ist keine Zuschauerzeit."
+        "note": "Der Verlauf bleibt auch nach dem Löschen einer Aufnahme erhalten. Aufnahmezeit ist keine Zuschauerzeit.",
+        "range": "{{from}} bis {{to}}",
+        "noneEnded": "Im Zeitraum endete keine Aufnahme.",
+        "tableHead": {
+          "completed": "Abge­schlossen",
+          "incomplete": "Unvoll­ständig",
+          "failed": "Fehl­geschlagen"
+        }
       }
     },
     "announcements": {
@@ -8623,7 +8630,7 @@
         "warningTitle": "Warnung",
         "warnings": {
           "shared_writable": "Der Ordner ist für die Gruppe oder andere beschreibbar. Auf Freigaben eines NAS ist das üblich; andere Programme könnten Dateien darin ändern.",
-          "same_filesystem": "Der Ordner liegt auf dem Dateisystem des Konfigurations- oder Cache-Ordners. Volle Aufnahmen können den Server erreichen; die Reserve von 2 GiB schützt ihn nur so weit."
+          "same_filesystem": "Der Ordner liegt auf dem Dateisystem des Konfigurations- oder Cache-Ordners. Volle Aufnahmen können den Server erreichen; die Reserve von 2 GB schützt ihn nur so weit."
         },
         "quotaDefault": "Vorgabe-Kontingent je Konto (GB)",
         "quotaDefaultHelp": "Ab Werk 50 GB. Laufende Aufnahmen dürfen das Kontingent überschreiten; neue beginnen erst, wenn Platz frei ist.",
@@ -8674,8 +8681,18 @@
         "problemsEmpty": "Keine Probleme in den letzten 24 Stunden.",
         "plannedSummary": "Nächste: {{when}} auf {{channel}}",
         "problemsSummary": "{{channel}}, {{when}}: {{state}}",
-        "notRunHere": "Läuft nicht auf diesem Server"
+        "notRunHere": "Läuft nicht auf diesem Server",
+        "activeRunning_one": "{{number}} läuft",
+        "activeRunning_other": "{{number}} laufen",
+        "activeWaiting": "{{number}} wartend",
+        "savedPartlyFirst": "Nicht gespeichert: {{first}}.",
+        "savedPartlyMore_one": "Nicht gespeichert: {{first}} und {{count}} weitere Zeile.",
+        "savedPartlyMore_other": "Nicht gespeichert: {{first}} und {{count}} weitere Zeilen."
       }
+    },
+    "recordingLoad": {
+      "value": "{{used}} · {{percent}}",
+      "over": "{{used}} · {{percent}} · überschritten"
     }
   },
   "language": {

@@ -126,7 +126,10 @@ const rowsOf = (table: HTMLElement) =>
 const foldedRowsOf = (table: HTMLElement) =>
   within(table)
     .getAllByRole('row', { hidden: true })
-    .map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent));
+    // As read: without the soft hyphens of the headers (design review H-13).
+    .map((row) =>
+      [...row.querySelectorAll('th, td')].map((cell) => cell.textContent?.replaceAll('\u00ad', '')),
+    );
 
 /** The label and value of each tile of a status strip. */
 const tilesOf = (strip: HTMLElement) =>
@@ -201,7 +204,8 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
     const stock = screen.getByRole('group', { name: 'Aktueller Bestand' });
     expect(tilesOf(stock)).toEqual([
       'Gespeicherte Aufnahmen12Mit Daten, alle Konten',
-      expect.stringMatching(/^Speicherverbrauch46\sGB900\sGB frei von 2.?000\sGB$/),
+      // From 1000 GB on in TB (design review H-9).
+      expect.stringMatching(/^Speicherverbrauch46\sGB900\sGB frei von 2\sTB$/),
       'Serienregeln3Alle Konten',
       'Laufende Aufnahmen2Jetzt, alle Konten',
     ]);
@@ -211,18 +215,11 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
 
     // Accounts by e-mail address, an account above its quota above 100 %.
     const accounts = screen.getByRole('table', { name: 'Speicherauslastung pro Konto' });
+    // Use and quota stand under the bar of the load (design review W-1).
     expect(rowsOf(accounts)).toEqual([
-      ['Konto', 'Belegt / Kontingent', 'Auslastung'],
-      [
-        'owner@example.test',
-        expect.stringMatching(/^40\sGB \/ 50\sGB$/),
-        expect.stringMatching(/80\s?%$/),
-      ],
-      [
-        'gast@example.test',
-        expect.stringMatching(/^6\sGB \/ 5\sGB$/),
-        expect.stringMatching(/120\s?%$/),
-      ],
+      ['Konto', 'Auslastung'],
+      ['owner@example.test', expect.stringMatching(/^40\sGB \/ 50\sGB · 80\s?%$/)],
+      ['gast@example.test', expect.stringMatching(/^6\sGB \/ 5\sGB · 120\s?% · überschritten$/)],
     ]);
     expect(rowsOf(screen.getByRole('table', { name: 'Beliebteste Sender' }))).toEqual([
       ['Sender', 'Aufnahmen'],
@@ -235,7 +232,10 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
       ),
     ).toBeVisible();
     // No title of a recording and no action on one (16.4, O-13).
-    expect(screen.queryByRole('link', { name: /Aufnahme/ })).toBeNull();
+    // The only link of the tab is the way to the recording storage (H-5).
+    expect(
+      screen.queryAllByRole('link', { name: /Aufnahme/ }).map((link) => link.textContent),
+    ).toEqual(['Aufnahmespeicher']);
   });
 
   it('keeps the tab when the period changes, with weeks at 90 and months at 365 days', async () => {
@@ -382,6 +382,77 @@ describe('admin statistics › recordings (concept 32, 16)', () => {
         hidden: true,
       }),
     ).toHaveLength(1);
+  });
+
+  it('shows the load per account as a bar with use, quota and share, an exceeded one marked (B-1, W-1, W-3)', async () => {
+    mockStats();
+    renderApp('/admin/stats?tab=aufnahmen');
+    const accounts = await screen.findByRole('table', { name: 'Speicherauslastung pro Konto' });
+    expect(
+      within(accounts)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual(['Konto', 'Auslastung']);
+    expect(
+      within(accounts).getByRole('progressbar', { name: 'Auslastung von owner@example.test' }),
+    ).toHaveAttribute('aria-valuenow', '80');
+    expect(within(accounts).getByRole('row', { name: /owner@example\.test/ })).toHaveTextContent(
+      /40\sGB \/ 50\sGB · 80\s?%$/,
+    );
+    const over = within(accounts).getByText(/^6\sGB \/ 5\sGB · 120\s?% · überschritten$/);
+    expect(over).toHaveAttribute('data-over');
+  });
+
+  it('heads the stock with a visible heading and its note, the way to the storage last (W-2, H-5)', async () => {
+    mockStats();
+    renderApp('/admin/stats?tab=aufnahmen');
+    const heading = await screen.findByRole('heading', { level: 2, name: 'Aktueller Bestand' });
+    expect(heading).toBeVisible();
+    expect(screen.getByText('Unabhängig vom Zeitraum')).toBeVisible();
+    expect(
+      screen.getByRole('region', { name: 'Speicherauslastung pro Konto' }),
+    ).not.toHaveTextContent('Unabhängig vom Zeitraum');
+    const storage = screen.getByRole('link', { name: 'Aufnahmespeicher' });
+    const note = screen.getByText(/Der Verlauf bleibt auch nach dem Löschen/);
+    expect(note.compareDocumentPosition(storage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('writes «–» for a share of nothing and a sentence instead of empty bars (H-7)', async () => {
+    const empty = stats(30);
+    const period = empty.recordings!.period;
+    Object.assign(period, {
+      days: period.days.map((day) => ({ ...day, completed: 0, incomplete: 0, failed: 0 })),
+      withData: 0,
+      watched: 0,
+      watchedShare: 0,
+      completed: 0,
+      incomplete: 0,
+      failed: 0,
+      completedShare: 0,
+      incompleteShare: 0,
+      failedShare: 0,
+    });
+    mockStats({ ...routes, 'GET /admin/stats': () => json(empty) });
+    renderApp('/admin/stats?tab=aufnahmen');
+    const usage = await screen.findByRole('group', { name: 'Nutzung im Zeitraum' });
+    const tiles = tilesOf(usage);
+    expect(tiles[4]).toMatch(/^Wiedergabequote–/);
+    expect(tiles[5]).toMatch(/^Erfolgsquote–/);
+    const history = screen.getByRole('region', { name: 'Aufnahmen im Zeitverlauf' });
+    expect(within(history).queryByRole('figure')).toBeNull();
+    expect(history).toHaveTextContent('Im Zeitraum endete keine Aufnahme.');
+    // The folded table of zeros stays.
+    expect(
+      within(history).getByRole('button', { name: /Dieselben Zahlen als Tabelle/ }),
+    ).toBeVisible();
+  });
+
+  it('names the calendar days the bars cover (H-8)', async () => {
+    mockStats();
+    renderApp('/admin/stats?tab=aufnahmen');
+    const history = await screen.findByRole('region', { name: 'Aufnahmen im Zeitverlauf' });
+    // The server sends every calendar day from the day the period begins to today.
+    expect(history).toHaveTextContent('30 Tage, je Tag · 22. November bis 21. Dezember 2026');
   });
 
   it('moves between the tabs by the arrow keys and keeps the tab in the address', async () => {

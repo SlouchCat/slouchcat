@@ -136,7 +136,7 @@ function LiveTvContent() {
           {
             id: 'aufnahmen',
             label: t('admin.tv.tabs.recordings'),
-            content: <RecordingsTab titleRef={titleRef} />,
+            content: <RecordingsTab titleRef={titleRef} onMessage={setMessage} />,
           },
         ]}
       />

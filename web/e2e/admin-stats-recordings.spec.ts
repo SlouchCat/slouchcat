@@ -44,15 +44,9 @@ test('the tab «Aufnahmen» of the statistics: tab, period, table and Back by ke
   await expect(page.getByRole('heading', { level: 2, name: 'Aktueller Bestand' })).toBeAttached();
   const history = page.getByRole('region', { name: 'Aufnahmen im Zeitverlauf' });
   await expect(history).toContainText('7 Tage, je Tag');
-  await expect(
-    history.getByRole('table', { name: 'Aufnahmen je Tag, gestapelt nach Ausgang' }).first(),
-  ).toBeAttached();
-
-  // Without a recording folder the tab says so and leads to it (DVR-015).
-  const storage = page.getByRole('link', { name: 'Aufnahmespeicher' });
-  await tabTo(page, storage, 10);
-  await expect(storage).toHaveAttribute('href', '/admin/tv?tab=aufnahmen');
-  await expectVisibleFocus(page);
+  // The e2e server has no recording: a sentence stands instead of empty bars (design review H-7).
+  await expect(history).toContainText('Im Zeitraum endete keine Aufnahme.');
+  await expect(history.getByRole('figure')).toHaveCount(0);
 
   // The same numbers as a table, folded; Enter opens it.
   const fold = history.getByRole('button', { name: /Dieselben Zahlen als Tabelle/ });
@@ -62,6 +56,12 @@ test('the tab «Aufnahmen» of the statistics: tab, period, table and Back by ke
   await expect(fold).toHaveAttribute('aria-expanded', 'true');
   const table = history.getByRole('table', { name: 'Aufnahmen je Tag, gestapelt nach Ausgang' });
   await expect(table.last().getByRole('row')).toHaveCount(9);
+
+  // Without a recording folder the tab says so and leads to it at its end (DVR-015, H-5).
+  const storage = page.getByRole('link', { name: 'Aufnahmespeicher' });
+  await tabTo(page, storage, 10);
+  await expect(storage).toHaveAttribute('href', '/admin/tv?tab=aufnahmen');
+  await expectVisibleFocus(page);
 
   // The period by arrows, back up in the header: the tab stays, the bars become weeks.
   const seven = page.getByRole('radio', { name: '7 Tage' });
@@ -78,4 +78,20 @@ test('the tab «Aufnahmen» of the statistics: tab, period, table and Back by ke
   // The tab and the period replace the address: Back leaves the page for the one before.
   await page.goBack();
   await expect(page).toHaveURL(/\/admin$/);
+});
+
+// Design review H-13 of B8/B9: the folded table of the history does not scroll at 1440 px.
+test('the table of the history fits at 1440 px', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/admin/stats?days=30&tab=aufnahmen');
+  const history = page.getByRole('region', { name: 'Aufnahmen im Zeitverlauf' });
+  await history.getByRole('button', { name: /Dieselben Zahlen als Tabelle/ }).click();
+  const table = history.getByRole('table', { name: 'Aufnahmen je Tag, gestapelt nach Ausgang' });
+  await expect(table.last()).toBeVisible();
+  const overflow = await table.last().evaluate((element) => {
+    let frame: HTMLElement | null = element.parentElement;
+    while (frame && getComputedStyle(frame).overflowX === 'visible') frame = frame.parentElement;
+    return frame ? frame.scrollWidth - frame.clientWidth : 0;
+  });
+  expect(overflow).toBeLessThanOrEqual(0);
 });
