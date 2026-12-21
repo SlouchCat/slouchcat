@@ -9,6 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -30,6 +35,7 @@ import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingFolderState
 import com.slouchcat.core.api.generated.models.LiveRecordingRule
 import com.slouchcat.core.api.generated.models.LiveRecordingState
+import com.slouchcat.core.browse.recordings.RecordingsTab
 import com.slouchcat.core.browse.recordings.recordingWaitRes
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
@@ -69,6 +75,13 @@ internal fun RecordingsArea(recordings: TvRecordings, focus: FocusMemory, onAll:
     val state = recordings.state
     val storage = (state.storage as? Loadable.Ready)?.value
     val folderGone = storage?.state == LiveRecordingFolderState.LiveRecordingFolderStateUnavailable
+    // The block whose «Erneut versuchen» was chosen: once it answers, the focus goes to its first
+    // entry (or back to the button), not lost with the button (H-9 of the review of 7c).
+    var pending by remember { mutableStateOf<String?>(null) }
+    val retry: (String) -> Unit = { name ->
+        pending = name
+        if (name == STORAGE) recordings.retry() else recordings.retryRow(tabOf(name))
+    }
     Column(
         modifier.testTag(RecordingsAreaKeys.AREA).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(TvDimens.l),
@@ -87,13 +100,18 @@ internal fun RecordingsArea(recordings: TvRecordings, focus: FocusMemory, onAll:
             }
         }
         storage?.let { RecordingStorage(it) }
+        if (recordings.failed) {
+            // The storage did not answer: no block can be shown, the area says so (H-10 of the review of 7c).
+            Failed(stringResource(R.string.tv_liveTv_recordingsFailed), STORAGE, focus, retry, whole = true)
+            return@Column
+        }
         Block(stringResource(R.string.liveTv_recordings_area_running), count = state.running.total, name = RUNNING) {
-            PagedBlock(state.running, RUNNING, focus, recordings.retry, empty = stringResource(R.string.liveTv_recordings_empty_running_title)) { items ->
+            PagedBlock(state.running, RUNNING, focus, retry, empty = stringResource(R.string.liveTv_recordings_empty_running_title)) { items ->
                 items.forEach { Line(it, recordings, focus, folderGone) }
             }
         }
         Block(stringResource(R.string.liveTv_recordings_area_upcoming), count = state.upcoming.total, name = UPCOMING) {
-            PagedBlock(state.upcoming, UPCOMING, focus, recordings.retry, empty = stringResource(R.string.liveTv_recordings_empty_upcoming_title)) { items ->
+            PagedBlock(state.upcoming, UPCOMING, focus, retry, empty = stringResource(R.string.liveTv_recordings_empty_upcoming_title)) { items ->
                 // Waiting ones first, with their reason (14.2).
                 items.sortedBy { if (it.state == LiveRecordingState.LiveRecordingStateWaiting) 0 else 1 }.take(SCHEDULE).forEach { Line(it, recordings, focus, folderGone) }
             }
@@ -103,12 +121,12 @@ internal fun RecordingsArea(recordings: TvRecordings, focus: FocusMemory, onAll:
             when (rules) {
                 Loadable.Loading -> TvBusy(stringResource(R.string.app_state_loading))
                 Loadable.Empty -> Empty(stringResource(R.string.liveTv_recordings_empty_rules_title))
-                is Loadable.Failed -> Failed(stringResource(R.string.liveTv_recordings_area_rules), RULES, focus, recordings.retry)
+                is Loadable.Failed -> Failed(stringResource(R.string.liveTv_recordings_area_rules), RULES, focus, retry)
                 is Loadable.Ready -> if (rules.value.isEmpty()) Empty(stringResource(R.string.liveTv_recordings_empty_rules_title)) else rules.value.take(SCHEDULE).forEach { RuleLine(it, recordings, focus) }
             }
         }
         Block(stringResource(R.string.liveTv_recordings_area_recent), count = 0, name = RECENT) {
-            PagedBlock(state.library, RECENT, focus, recordings.retry, empty = stringResource(R.string.liveTv_recordings_empty_library_title), emptyBody = stringResource(R.string.tv_liveTv_recentEmptyBody)) { items ->
+            PagedBlock(state.library, RECENT, focus, retry, empty = stringResource(R.string.liveTv_recordings_empty_library_title), emptyBody = stringResource(R.string.tv_liveTv_recentEmptyBody)) { items ->
                 Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.gap)) {
                     items.take(RECENT_CARDS).forEach { recording ->
                         RecordingCard(
@@ -125,6 +143,50 @@ internal fun RecordingsArea(recordings: TvRecordings, focus: FocusMemory, onAll:
             }
         }
     }
+    val answered = pending?.let { blockAnswer(it, recordings) }
+    LaunchedEffect(pending, answered) {
+        val name = pending ?: return@LaunchedEffect
+        val target = answered ?: return@LaunchedEffect
+        pending = null
+        focus.focus(target.ifEmpty { if (onAll != null) RecordingsAreaFocus.ALL else RecordingsAreaFocus.retry(name) })
+    }
+}
+
+/**
+ * Where the focus goes once the block [name] answered after «Erneut versuchen»: its first entry,
+ * its button again when it failed again, `""` when it is empty; `null` while it loads.
+ */
+private fun blockAnswer(name: String, recordings: TvRecordings): String? {
+    val state = recordings.state
+    fun paged(paged: Paged<LiveRecording>, order: (List<LiveRecording>) -> List<LiveRecording> = { it }): String? = when (paged.items) {
+        Loadable.Loading -> null
+        is Loadable.Failed -> RecordingsAreaFocus.retry(name)
+        else -> order(paged.loaded).firstOrNull()?.let { RecordingsAreaFocus.item(it.id) } ?: ""
+    }
+    return when (name) {
+        STORAGE -> when {
+            state.storage == Loadable.Loading -> null
+            recordings.failed -> RecordingsAreaFocus.retry(STORAGE)
+            else -> ""
+        }
+        RUNNING -> paged(state.running)
+        UPCOMING -> paged(state.upcoming) { list -> list.sortedBy { if (it.state == LiveRecordingState.LiveRecordingStateWaiting) 0 else 1 } }
+        RULES -> when (val rules = state.rules) {
+            Loadable.Loading -> null
+            is Loadable.Failed -> RecordingsAreaFocus.retry(name)
+            is Loadable.Ready -> rules.value.firstOrNull()?.let { RecordingsAreaFocus.item(it.id) } ?: ""
+            Loadable.Empty -> ""
+        }
+        else -> paged(state.library)
+    }
+}
+
+/** The list of a block, for its own «Erneut versuchen». */
+private fun tabOf(name: String) = when (name) {
+    RUNNING -> RecordingsTab.Running
+    UPCOMING -> RecordingsTab.Upcoming
+    RULES -> RecordingsTab.Rules
+    else -> RecordingsTab.Library
 }
 
 /** A block of the area: its title (with the number of the server) and its content. */
@@ -142,7 +204,7 @@ private fun Block(title: String, count: Int, name: String, content: @Composable 
 
 /** A list of the server in a block: loading, empty (a sentence), failed (with «Erneut versuchen»), or its entries. */
 @Composable
-private fun PagedBlock(paged: Paged<LiveRecording>, name: String, focus: FocusMemory, onRetry: () -> Unit, empty: String, emptyBody: String? = null, content: @Composable (List<LiveRecording>) -> Unit) {
+private fun PagedBlock(paged: Paged<LiveRecording>, name: String, focus: FocusMemory, onRetry: (String) -> Unit, empty: String, emptyBody: String? = null, content: @Composable (List<LiveRecording>) -> Unit) {
     when (val items = paged.items) {
         Loadable.Loading -> TvBusy(stringResource(R.string.app_state_loading))
         Loadable.Empty -> Empty(empty, emptyBody)
@@ -170,14 +232,17 @@ private fun Empty(title: String, body: String? = null) {
     }
 }
 
-/** «‹Block› liess sich nicht laden.» and «Erneut versuchen» (focusable, a key of the page's memory). */
+/**
+ * «‹Block› liess sich nicht laden.» (or, [whole], [title] as the sentence of the whole area) and
+ * «Erneut versuchen» (focusable, a key of the page's memory).
+ */
 @Composable
-private fun Failed(title: String, name: String, focus: FocusMemory, onRetry: () -> Unit) {
+private fun Failed(title: String, name: String, focus: FocusMemory, onRetry: (String) -> Unit, whole: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
-        TvNote(stringResource(R.string.liveTv_recordings_area_failed, title), tone = NoteTone.Warn, small = true)
+        TvNote(if (whole) title else stringResource(R.string.liveTv_recordings_area_failed, title), tone = NoteTone.Warn, small = true)
         TvButton(
             stringResource(R.string.app_state_retry),
-            onClick = onRetry,
+            onClick = { onRetry(name) },
             icon = SlouchcatIcon.Refresh.vector,
             small = true,
             modifier = Modifier.focusKey(focus, RecordingsAreaFocus.retry(name)).testTag(RecordingsAreaKeys.retry(name)),
@@ -225,7 +290,7 @@ private fun RuleLine(rule: LiveRecordingRule, recordings: TvRecordings, focus: F
         title = rule.title,
         line = rule.channelName + separator + next,
         why = if (state.ok) pluralCount(R.plurals.liveTv_recordings_rule_recorded, rule.recordings) else stringResource(state.hint),
-        badge = StateBadge(stringResource(state.word), if (state.ok) com.slouchcat.app.tv.ui.BadgeTone.Ok else com.slouchcat.app.tv.ui.BadgeTone.Warn, if (state.ok) SlouchcatIcon.Check.vector else SlouchcatIcon.Alert.vector),
+        badge = ruleBadge(state, stringResource(state.word)),
         onClick = { recordings.openRule(rule) },
         modifier = Modifier.focusKey(focus, RecordingsAreaFocus.item(rule.id)).testTag(RecordingTileKeys.line(rule.id)),
     )
@@ -235,6 +300,7 @@ private const val RUNNING = "running"
 private const val UPCOMING = "upcoming"
 private const val RULES = "rules"
 private const val RECENT = "recent"
+private const val STORAGE = "storage"
 
 /** «Geplant» and «Serienaufnahmen» show this many (14.2). */
 private const val SCHEDULE = 2

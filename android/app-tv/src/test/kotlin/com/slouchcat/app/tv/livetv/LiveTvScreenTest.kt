@@ -263,7 +263,9 @@ class LiveTvScreenTest {
         pages.waitFor(s(R.string.nav_liveTv))
         remote.left()
         remote.up(MAX_RAIL)
-        while (!remote.focusedLabel().contains(s(R.string.nav_liveTv))) remote.down()
+        // Bounded (H-14 of the review of 7c): a rail without the entry fails here instead of hanging.
+        repeat(MAX_RAIL) { if (!remote.focusedLabel().contains(s(R.string.nav_liveTv))) remote.down() }
+        remote.assertFocused(s(R.string.nav_liveTv))
         compose.mainClock.autoAdvance = false
         compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         compose.mainClock.advanceTimeBy(LOADING_MS / 2)
@@ -664,6 +666,10 @@ class LiveTvScreenTest {
         assertEquals(libraries.take(4) + tvEntry + radioEntry, fitRailMedia(libraries + radioEntry + tvEntry, capacity = 5))
         // At least one library stays.
         assertEquals(libraries.take(1) + tvEntry + radioEntry, fitRailMedia(libraries + radioEntry + tvEntry, capacity = 1))
+        // «Aufnahmen» (W-4 of the review of 7c) takes the place of one more library, between «Fernsehen» and the radio.
+        val recordingsEntry = item(LiveTvFeature.RECORDINGS, LiveTvFeature.RECORDINGS_ORDER, com.slouchcat.app.tv.browse.RecordingsRoute)
+        assertEquals(libraries.take(3) + tvEntry + recordingsEntry + radioEntry, fitRailMedia(libraries + radioEntry + recordingsEntry + tvEntry, capacity = 5))
+        assertEquals(libraries.take(1) + tvEntry + recordingsEntry + radioEntry, fitRailMedia(libraries + recordingsEntry + radioEntry + tvEntry, capacity = 1))
     }
 
     private companion object {

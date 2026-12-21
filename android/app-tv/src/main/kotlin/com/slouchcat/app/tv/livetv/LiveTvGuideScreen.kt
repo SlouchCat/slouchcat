@@ -61,6 +61,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.slouchcat.app.tv.ui.TvBusy
 import com.slouchcat.app.tv.ui.TvButton
@@ -233,6 +234,11 @@ private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvG
     val view = LiveGuideTimes.viewport(anchor.start, ui.time, ui.from, ui.end, VISIBLE_SLOTS).also { anchor.start = it }
     val viewEnd = view.plus(LiveGuideTimes.SLOT.multipliedBy(VISIBLE_SLOTS.toLong()))
     val list = rememberLazyListState()
+    // The words of the marks are measured once for the whole grid, not per row (H-4 of the review of 7c).
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val words = GuideMark.entries.associateWith { markWord(it) }
+    val wordWidths = remember(words, density) { words.mapValues { (_, word) -> with(density) { measurer.measure(word, TvType.badge).size.width.toDp() } } }
     val row = ui.focusedRow
     val cell = ui.focused
     val label = row?.let { cellLabel(it, cell, ui, locale, marks = recordings != null) }.orEmpty()
@@ -321,7 +327,7 @@ private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvG
                 TimeHeader(ui, view, viewEnd, channelWidth, perMinute, locale)
                 LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(TvDimens.xs), userScrollEnabled = false) {
                     itemsIndexed(ui.rows, key = { _, r -> r.channel.id }) { index, r ->
-                        GuideRow(r, ui, index == ui.row && focused, index == ui.row, logo, view, viewEnd, channelWidth, perMinute, marks = recordings != null)
+                        GuideRow(r, ui, index == ui.row && focused, index == ui.row, logo, view, viewEnd, channelWidth, perMinute, marks = recordings != null, words = words, wordWidths = wordWidths)
                     }
                 }
             }
@@ -408,12 +414,11 @@ private fun GuideRow(
     channelWidth: Dp,
     perMinute: Dp,
     marks: Boolean,
+    words: Map<GuideMark, String>,
+    wordWidths: Map<GuideMark, Dp>,
 ) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(TvDimens.radiusMenuItem)
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    val words = GuideMark.entries.associateWith { markWord(it) }
     Row(Modifier.fillMaxWidth().height(TvDimens.Menu.Item).testTag(LiveTvGuideKeys.row(row.channel.id)), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.width(channelWidth).padding(end = TvDimens.s), horizontalArrangement = Arrangement.spacedBy(TvDimens.s), verticalAlignment = Alignment.CenterVertically) {
             Text(row.channel.number.toString(), style = TvType.small, color = c.tx2)
@@ -471,10 +476,7 @@ private fun GuideRow(
                         // The words only when the cell has room for all of them beside some title; else
                         // the shapes and the edge, the words in the announcement (lesson of 7b).
                         val inner = perMinute * LiveGuideTimes.minutes(start, end) - TvDimens.xs - TvDimens.s * 2
-                        val needed = with(density) {
-                            cellMarks.sumOf { measurer.measure(words.getValue(it), TvType.badge).size.width.toDouble() }.toFloat().toDp()
-                        } + (TvDimens.xs * 2 + TvDimens.xs) * cellMarks.size + TvDimens.Menu.Item
-                        CellMarks(cellMarks, words, showWords = needed <= inner, onLight = on, row.channel.id, cell.start, title)
+                        CellMarks(cellMarks, words, showWords = guideMarkWordsFit(inner, cellMarks.map(wordWidths::getValue)), onLight = on, row.channel.id, cell.start, title)
                     }
                 }
             }
@@ -518,10 +520,24 @@ private fun CellMarks(marks: List<GuideMark>, words: Map<GuideMark, String>, sho
     }
 }
 
-/** The shape of a mark: a filled dot (running), a ring (planned, waiting), a rhombus (series). */
+/**
+ * Whether the words of the marks of a cell fit in its [inner] width beside some title (H-4 of the
+ * review of 7c): the edge, per mark its shape and its measured word ([wordWidths]), the gaps between
+ * all of them (the row of [CellMarks]), then at least a square of title.
+ */
+internal fun guideMarkWordsFit(inner: Dp, wordWidths: List<Dp>): Boolean {
+    val gaps = TvDimens.xs * (wordWidths.size * 2 + 1)
+    val needed = TvDimens.borderFocus + wordWidths.fold(0.dp) { sum, word -> sum + MARK_SIZE + word } + gaps + TvDimens.Menu.Item
+    return needed <= inner
+}
+
+/** The size of the shape of a mark. */
+private val MARK_SIZE = TvDimens.xs * 2
+
+/** The shape of a mark: a filled dot (running), a ring (planned, also waiting), a rhombus (series). */
 @Composable
 private fun MarkShape(mark: GuideMark, tint: androidx.compose.ui.graphics.Color) {
-    val size = TvDimens.xs * 2
+    val size = MARK_SIZE
     when (mark) {
         GuideMark.Running -> Box(Modifier.size(size).background(tint, CircleShape))
         GuideMark.Planned -> Box(Modifier.size(size).border(TvDimens.borderThick, tint, CircleShape))

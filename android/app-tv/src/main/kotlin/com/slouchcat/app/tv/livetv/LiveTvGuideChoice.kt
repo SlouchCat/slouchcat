@@ -56,15 +56,16 @@ internal fun guideTarget(row: LiveGuideRow, cell: LiveGuideCell, now: Instant, l
 }
 
 /**
- * The key Record on a guide cell (14.4): a programme that ended or one already marked says so in a
- * toast; else «Aufnehmen» opens for it.
+ * The key Record on a guide cell (14.4): a programme already marked, else one that ended, says so in
+ * a toast; else «Aufnehmen» opens for it.
  */
 internal fun guideRecordKey(recordings: TvRecordings, row: LiveGuideRow, cell: LiveGuideCell, now: Instant, logo: (LiveChannel) -> Any?, toasts: TvToasts) {
     val mark = cell.programme?.recording
+    // The mark first, then the time, like the web (H-6 of the review of 7c).
     when {
-        cell.end <= now -> toasts.show(R.string.liveTv_recordings_choice_ended)
         mark?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording -> toasts.show(R.string.liveTv_recordings_choice_alreadyRecorded)
         mark != null -> toasts.show(R.string.liveTv_recordings_choice_alreadyPlanned)
+        cell.end <= now -> toasts.show(R.string.liveTv_recordings_choice_ended)
         else -> recordings.record(guideTarget(row, cell, now, logo(row.channel)))
     }
 }

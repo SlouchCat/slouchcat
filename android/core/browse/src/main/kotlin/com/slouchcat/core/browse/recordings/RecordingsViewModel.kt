@@ -169,6 +169,20 @@ class RecordingsViewModel(
 
     fun retry() = load()
 
+    /**
+     * «Erneut versuchen» of one list that did not load: only that list again, the others and the
+     * storage stay as they are (H-9 of the review of 7c). Without the storage the whole page loads.
+     */
+    fun retry(tab: RecordingsTab) {
+        if (!local.value.available) return load()
+        when (tab) {
+            RecordingsTab.Library -> library.refresh()
+            RecordingsTab.Running -> running.refresh()
+            RecordingsTab.Upcoming -> upcoming.refresh()
+            RecordingsTab.Rules -> viewModelScope.launch { loadRules(keep = false, mine = reading) }
+        }
+    }
+
     /** Back on the page (a recording may have started or ended meanwhile): everything again, the lists stay while it loads. */
     fun onResume() = load(keep = true)
 

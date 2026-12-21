@@ -1121,6 +1121,9 @@
     },
     "search": {
       "hitsFor": "{{hits}} für „{{query}}“"
+    },
+    "liveTv": {
+      "recordingsFailed": "Die Aufnahmen ließen sich nicht laden."
     }
   },
   "liveTv": {

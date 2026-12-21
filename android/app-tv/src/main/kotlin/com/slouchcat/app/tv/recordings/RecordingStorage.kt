@@ -68,7 +68,7 @@ internal fun RecordingStorage(storage: LiveRecordingStorage, modifier: Modifier 
             stringResource(R.string.liveTv_recordings_storage_valueText, used, quota),
             stringResource(R.string.liveTv_recordings_storage_free, free),
             stringResource(R.string.liveTv_recordings_storage_allProfiles),
-        ).joinToString(", ")
+        ).joinToString(stringResource(R.string.format_listSeparator))
         val shape = RoundedCornerShape(TvDimens.radiusPanel)
         Column(
             Modifier

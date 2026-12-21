@@ -271,7 +271,8 @@ class LiveTvFeature(
                     guideUi,
                     logo,
                     guideEvents(guideVm, watchFromGuide),
-                    guideChoices(graph, recordings, clock, logo, navigator.opener(RecordingsRoute), guideTick, { guideTick++ }, watchFromGuide),
+                    // «Aufnahmen» leaves the guide closed behind it: back from there is the page at the line (H-8 of the review of 7c).
+                    guideChoices(graph, recordings, clock, logo, navigator.opener(RecordingsRoute)?.let { open -> { guideVm.close(); open() } }, guideTick, { guideTick++ }, watchFromGuide),
                 )
             }
         }

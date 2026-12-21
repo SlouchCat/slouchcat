@@ -6,6 +6,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
@@ -32,6 +33,7 @@ import com.slouchcat.core.browse.recordings.recordingTitle
 import com.slouchcat.core.browse.recordings.stopOutcome
 import com.slouchcat.core.browse.recordings.stopWordsAfter
 import com.slouchcat.core.browse.recordings.stoppedText
+import com.slouchcat.core.media.LoadError
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.strings.R
@@ -79,9 +81,18 @@ internal class TvRecordings internal constructor(
     val filter: (RecordingFilter) -> Unit = {},
     /** The next page of a list (the end of a row came into view). */
     val more: (RecordingsTab) -> Unit = {},
+    /** «Erneut versuchen» of one list: only that list again (H-9 of the review of 7c). */
+    val retryRow: (RecordingsTab) -> Unit = { retry() },
 ) {
     /** The profile has recordings (L-2): the area, the buttons and the marks are there. */
     val available: Boolean get() = state.available
+
+    /**
+     * The storage did not answer (offline, an error of the server), so whether there are recordings
+     * is not known: the area says so with «Erneut versuchen» instead of vanishing (H-10 of the review
+     * of 7c). Not for a profile without the right (404): that one has no area at all.
+     */
+    val failed: Boolean get() = (state.storage as? Loadable.Failed)?.error.let { it != null && it != LoadError.NotFound && it != LoadError.NotAllowed }
 
     /** The quota of the account is reached (E-M5: planning warns, an instant recording is refused by the server). */
     val quotaReached: Boolean get() = (state.storage as? Loadable.Ready)?.value?.level == LiveRecordingLevel.LiveRecordingLevelReached
@@ -132,9 +143,14 @@ internal fun rememberTvRecordings(graph: TvGraph, owner: ViewModelStoreOwner, on
     var ordered by remember { mutableStateOf<RecordTarget?>(null) }
     // The recording of a list called off last: its message names what it was.
     var called by remember { mutableStateOf<LiveRecording?>(null) }
-    var started by remember { mutableStateOf(false) }
+    // Saved with the page's entry: back on the page (from «Aufnahmen», the details, the background)
+    // the area and the marks of the page are read again (W-1 of the review of 7c).
+    var started by rememberSaveable { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_START) {
-        if (started) area.onResume()
+        if (started) {
+            area.onResume()
+            onChanged()
+        }
         started = true
     }
     LaunchedEffect(actions) {
@@ -230,7 +246,7 @@ internal fun rememberTvRecordings(graph: TvGraph, owner: ViewModelStoreOwner, on
         is RecordingOverlay.Finished -> FinishedMenu(shown.recording, onDelete = { next(RecordingOverlay.Delete(shown.recording)) }, onDismiss = close)
         is RecordingOverlay.Delete -> DeleteQuestion(shown.recording, onConfirm = { area.onDelete(shown.recording) }, onDismiss = close)
     }
-    return TvRecordings(state, area.images, show = { overlay = it }, stop = stopMark, retry = area::retry, filter = area::onFilter, more = area::onMore)
+    return TvRecordings(state, area.images, show = { overlay = it }, stop = stopMark, retry = area::retry, filter = area::onFilter, more = area::onMore, retryRow = area::retry)
 }
 
 private const val AREA = "tv-recordings"

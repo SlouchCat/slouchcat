@@ -156,6 +156,44 @@ class LiveTvGuideViewModelTest {
         assertTrue(ui.focused!!.end <= ui.end)
     }
 
+    /**
+     * H-7 of the review of 7c: a refresh reads the loaded window into a fresh copy, so a programme
+     * moved meanwhile does not stay at its old time; a failure keeps what is shown; the piece ahead
+     * that was on its way is asked for afterwards.
+     */
+    @Test
+    fun aRefreshReplacesTheWindowAndLoadsThePieceAheadAfterwards() = runTest(dispatcher) {
+        programmes = mapOf(3L to listOf(p("Krimi", "2026-12-11T20:00:00Z", "2026-12-11T21:00:00Z")))
+        val vm = vm()
+        vm.open(channels, channelId = 3)
+        runCurrent()
+        assertEquals(1, asked.size)
+        fun titles() = vm.ui.value.rows.first().cells.mapNotNull { it.programme?.let { p -> p.title to p.start.toInstant() } }
+        assertEquals(listOf("Krimi" to Instant.parse("2026-12-11T20:00:00Z")), titles())
+        // The programme moved by half an hour: after the refresh it stands only at its new time.
+        programmes = mapOf(3L to listOf(p("Krimi", "2026-12-11T20:30:00Z", "2026-12-11T21:30:00Z")))
+        vm.refresh()
+        runCurrent()
+        assertEquals(listOf("Krimi" to Instant.parse("2026-12-11T20:30:00Z")), titles())
+        // A refresh that fails keeps what is shown.
+        refuse = ApiResult.Offline
+        vm.refresh()
+        runCurrent()
+        assertEquals(listOf("Krimi" to Instant.parse("2026-12-11T20:30:00Z")), titles())
+        refuse = null
+        // Near the end of the loaded piece the next one is asked for; a refresh meanwhile does not drop it.
+        val start = Instant.parse("2026-12-11T19:00:00Z")
+        programmes = mapOf(3L to (0 until 30).map { i -> p("Folge $i", start.plusSeconds(i * 3600L).toString(), start.plusSeconds((i + 1) * 3600L).toString()) })
+        vm.refresh()
+        runCurrent()
+        val before = asked.size
+        repeat(5) { vm.step(1) }
+        vm.refresh()
+        runCurrent()
+        val ui = vm.ui.value
+        assertTrue(asked.drop(before).any { Duration.between(ui.from, it.first).toHours() == 6L })
+    }
+
     @Test
     fun aProgrammeThatEndsWhileShownGivesWayAndTheLineMoves() = runTest(dispatcher) {
         programmes = mapOf(3L to listOf(p("Tagesschau", "2026-12-11T19:45:00Z", "2026-12-11T20:00:00Z"), p("Film", "2026-12-11T20:00:00Z", "2026-12-11T21:30:00Z")))

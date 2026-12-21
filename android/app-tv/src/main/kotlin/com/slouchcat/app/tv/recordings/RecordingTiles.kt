@@ -4,6 +4,7 @@ import com.slouchcat.core.browse.recordings.recordingTitle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -44,6 +45,7 @@ import com.slouchcat.app.tv.ui.TvMotion
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingState
+import com.slouchcat.core.browse.recordings.RuleState
 import com.slouchcat.core.browse.recordings.recordingStateRes
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatTheme
@@ -78,6 +80,10 @@ internal fun stateBadge(state: LiveRecordingState): StateBadge? {
     }
 }
 
+/** The badge of the state of a series rule: «Aktiv» with a check, the others with a warning sign (never the colour alone). */
+internal fun ruleBadge(state: RuleState, word: String): StateBadge =
+    StateBadge(word, if (state.ok) BadgeTone.Ok else BadgeTone.Warn, if (state.ok) SlouchcatIcon.Check.vector else SlouchcatIcon.Alert.vector)
+
 /**
  * A tile of the recordings in a column (mockup `tv-tile`, 14.9; the row of «Wünsche» as model):
  * the channel's [logo], [title], [line] (day and time or the channel), [why] in one sentence (the
@@ -99,12 +105,14 @@ internal fun RecordingLine(
     val c = SlouchcatTheme.colors
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(TvDimens.radiusPanel)
+    // Said in the list format of the language (H-12 of the review of 7c).
+    val said = listOfNotNull(title, line, why, badge?.text).joinToString(stringResource(R.string.format_listSeparator))
     Surface(
         onClick = onClick,
         modifier = modifier
             .fillMaxWidth()
             .onFocusChanged { focused = it.isFocused }
-            .semantics(mergeDescendants = true) { contentDescription = listOfNotNull(title, line, why, badge?.text).joinToString(", ") },
+            .semantics(mergeDescendants = true) { contentDescription = said },
         shape = ClickableSurfaceDefaults.shape(shape = shape),
         colors = ClickableSurfaceDefaults.colors(containerColor = c.s1, contentColor = c.tx, focusedContainerColor = c.tx, focusedContentColor = c.bg, pressedContainerColor = c.tx, pressedContentColor = c.bg),
         border = ClickableSurfaceDefaults.border(
@@ -139,7 +147,7 @@ internal fun RecordingCard(recording: LiveRecording, images: ServerImages?, onCl
     val caption = listOf(recording.channelName, if (series) pluralCount(R.plurals.liveTv_recordings_episodes, recording.episodes ?: 0) else dayText(recording.start)).joinToString(separator)
     val state = stateBadge(recording.state)
     val note = recordingNote(recording)
-    val said = listOfNotNull(state?.text, title, caption, note).joinToString(", ")
+    val said = listOfNotNull(state?.text, title, caption, note).joinToString(stringResource(R.string.format_listSeparator))
     val progress = recording.progress?.takeIf { it.positionMs > 0 && it.durationMs > 0 }?.let { (it.positionMs.toFloat() / it.durationMs).coerceIn(0f, 1f) }
     val poster = images?.recordingPosters(recording.id, recording.metadata?.images)
     val widthPx = with(androidx.compose.ui.platform.LocalDensity.current) { (width ?: TvDimens.Card.Width).roundToPx() }
@@ -154,7 +162,7 @@ internal fun RecordingCard(recording: LiveRecording, images: ServerImages?, onCl
             title = title,
             line = line,
             said = said,
-            tag = state?.text,
+            badge = state,
             progress = progress,
             onClick = onClick,
             modifier = modifier.testTag(RecordingTileKeys.fallback(recording.id)),
@@ -166,7 +174,8 @@ internal fun RecordingCard(recording: LiveRecording, images: ServerImages?, onCl
 /**
  * The fallback card of a recording without a poster (E-M8, mockup `.subst`): a ground in the
  * shades of the theme, the channel's logo above, below the overline (episode or channel), the
- * title in up to three lines and «Datum · Dauer»; the state as the tag of a card. Its own building
+ * title in up to three lines and «Datum · Dauer»; the state as a badge with its tone and sign (never
+ * the colour alone; H-12 of the review of 7c), the progress over the whole width. Its own building
  * block, not a variant of [TvCard] (decision of 20 December 2026); frame and focus as a card.
  */
 @Composable
@@ -176,7 +185,7 @@ internal fun RecordingFallbackCard(
     title: String,
     line: String,
     said: String,
-    tag: String?,
+    badge: StateBadge?,
     progress: Float?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -201,14 +210,14 @@ internal fun RecordingFallbackCard(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(TvDimens.s)) {
-                if (tag != null) TvBadge(tag)
+                badge?.let { TvBadge(it.text, tone = it.tone, icon = it.icon) }
                 LiveLogo(logo, TvDimens.Menu.Icon, maxWidth = TvDimens.Menu.IconBox * 2)
             }
             Column(verticalArrangement = Arrangement.spacedBy(TvDimens.xs)) {
                 Text(overline, style = TvType.small, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(title, style = TvType.bodyStrong, color = c.tx, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Text(line, style = TvType.small, color = c.tx3, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (progress != null) com.slouchcat.app.tv.browse.ProgressBar(progress, TvDimens.Card.Width - TvDimens.m * 2)
+                if (progress != null) BoxWithConstraints(Modifier.fillMaxWidth()) { com.slouchcat.app.tv.browse.ProgressBar(progress, maxWidth) }
             }
         }
     }

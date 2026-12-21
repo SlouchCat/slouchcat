@@ -32,6 +32,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -130,7 +131,7 @@ internal object LiveTvPageFocus {
  * recordings, E-M9). A line: OK opens the live picture with its channel; Right goes into the line,
  * first the star, then «Aufnehmen» (E-M4), and from its last button on into the area; Left back to
  * the line. The menu key and OK held open the menu of the line («Schauen», the star,
- * «Aufnehmen», «Programmführer»); a line says so. Guide opens the programme guide at the line, digits
+ * «Aufnehmen», «Programmführer»); a line says so. Guide and Info open the programme guide at the line, digits
  * jump to the number, Channel +/− by a page. The page starts at the channel watched last, else the
  * one with the smallest number; back from the picture at the channel that ran.
  */
@@ -175,8 +176,9 @@ internal fun LiveTvPage(
                     Message(notice, ui, PageMessageEvents(events), listOpen = false, onList = null)
                 }
                 else -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(TvDimens.xxl)) {
-                    Channels(ui, lastSeen, returned, clock, logo, focus, recordings, events, Modifier.weight(1f).fillMaxHeight())
-                    if (recordings?.available == true) {
+                    Channels(ui, lastSeen, returned, onReturned, clock, logo, focus, recordings, events, Modifier.weight(1f).fillMaxHeight())
+                    // The area also when the storage did not answer: it says so with «Erneut versuchen» (H-10 of the review of 7c).
+                    if (recordings != null && (recordings.available || recordings.failed)) {
                         RecordingsArea(
                             recordings,
                             focus,
@@ -186,14 +188,6 @@ internal fun LiveTvPage(
                     }
                 }
             }
-        }
-    }
-    if (ui.list is ChannelList.Ready) {
-        // Back from the picture: the line of the channel that ran.
-        LaunchedEffect(returned) {
-            returned ?: return@LaunchedEffect
-            focus.focus(LiveTvPageFocus.row(returned))
-            onReturned()
         }
     }
 }
@@ -235,6 +229,7 @@ private fun Channels(
     ui: LiveTvUi,
     lastSeen: Long?,
     returned: Long?,
+    onReturned: () -> Unit,
     clock: LiveTvClock,
     logo: (LiveChannel) -> Any?,
     focus: FocusMemory,
@@ -249,6 +244,8 @@ private fun Channels(
     var focused by remember { mutableIntStateOf(0) }
     var typed by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf<LiveChannel?>(null) }
+    // The menu opened by OK held: the release of that OK still comes and must not choose «Schauen».
+    var heldMenu by remember { mutableStateOf(false) }
     val separator = stringResource(R.string.format_separator)
     val notPlayable = stringResource(R.string.liveTv_notPlayableHere)
     val withRecordings = recordings?.available == true
@@ -268,7 +265,8 @@ private fun Channels(
             if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
             val digit = DIGITS[event.key]
             when {
-                event.key == Key.Guide -> {
+                // Guide and Info open the guide at the line, as on the list over the picture (H-1 of the review of 7c).
+                event.key == Key.Guide || event.key == Key.Info -> {
                     events.onGuide(shown.getOrNull(focused)?.id ?: lastSeen)
                     true
                 }
@@ -319,7 +317,14 @@ private fun Channels(
                     recordings = recordings?.takeIf { withRecordings },
                     numberText = stringResource(R.string.liveTv_number, channel.number).let { if (channel.unplayable != null) it + separator + notPlayable else it },
                     events = events,
-                    onMenu = { menu = channel },
+                    onMenu = {
+                        heldMenu = false
+                        menu = channel
+                    },
+                    onHeld = {
+                        heldMenu = true
+                        menu = channel
+                    },
                     modifier = Modifier.onFocusChanged { if (it.hasFocus) focused = index },
                 )
             }
@@ -331,6 +336,7 @@ private fun Channels(
             recordings = recordings?.takeIf { withRecordings },
             logo = logo,
             events = events,
+            held = heldMenu,
             onClose = {
                 menu = null
                 focus.restore()
@@ -348,6 +354,18 @@ private fun Channels(
         if (index > 0) list.scrollToItem(index)
     }
     focus.StartFocus(startKey, shown.size, ui.group)
+    // Back from the picture: the line of the channel that ran, scrolled into view first: a line far
+    // down the list is not composed yet and could not take the focus (W-2 of the review of 7c).
+    LaunchedEffect(returned) {
+        val id = returned ?: return@LaunchedEffect
+        val index = shown.indexOfFirst { it.id == id }
+        if (index >= 0) {
+            list.scrollToItem(index)
+            withFrameNanos { }
+        }
+        focus.focus(LiveTvPageFocus.row(id))
+        onReturned()
+    }
     LaunchedEffect(typed) {
         if (typed.isEmpty()) return@LaunchedEffect
         delay(LiveTvZapping.DIGIT_WAIT_MS)
@@ -406,6 +424,7 @@ private fun ChannelLine(
     numberText: String,
     events: LiveTvPageEvents,
     onMenu: () -> Unit,
+    onHeld: () -> Unit,
     modifier: Modifier,
 ) {
     val c = SlouchcatTheme.colors
@@ -439,7 +458,7 @@ private fun ChannelLine(
                     NowAndNext(LiveNowNext.of(channel, clock.now), clock, TvDimens.Card.Wide, noGuide = true, tint = if (focused) c.bg else null)
                 }
             },
-            onLongClick = onMenu,
+            onLongClick = onHeld,
             modifier = Modifier
                 .weight(1f)
                 .onKeyEvent { event ->
@@ -480,12 +499,29 @@ private fun ChannelLine(
  * «Aufnahme absagen» (danger colour, after the question), «Programmführer». Back closes it.
  */
 @Composable
-private fun LineMenu(channel: LiveChannel, recordings: TvRecordings?, logo: (LiveChannel) -> Any?, events: LiveTvPageEvents, onClose: () -> Unit) {
+private fun LineMenu(channel: LiveChannel, recordings: TvRecordings?, logo: (LiveChannel) -> Any?, events: LiveTvPageEvents, held: Boolean, onClose: () -> Unit) {
     val c = SlouchcatTheme.colors
     val first = remember { FocusRequester() }
     val mark = rowMark(channel.now)
+    // Opened by OK held: its repeats and its release reach «Schauen», which has the focus by then,
+    // and would watch at once. They are swallowed until that OK is let go (W-4 of the review of 7c).
+    var swallow by remember { mutableStateOf(held) }
     TvSideMenu(channel.name, onDismiss = onClose, initialFocus = first) {
-        Column(Modifier.testTag(LiveTvPageKeys.MENU), verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
+        Column(
+            Modifier.testTag(LiveTvPageKeys.MENU).onPreviewKeyEvent { event ->
+                when {
+                    !swallow -> false
+                    event.key in OK_KEYS -> {
+                        if (event.type == KeyEventType.KeyUp) swallow = false
+                        true
+                    }
+                    else -> {
+                        swallow = false
+                        false
+                    }
+                }
+            },
+            verticalArrangement = Arrangement.spacedBy(TvDimens.Menu.ListGap)) {
             Text(
                 channel.now?.title?.let { stringResource(R.string.liveTv_nowTitle, it) } ?: stringResource(R.string.liveTv_noGuide),
                 style = TvType.body,
@@ -551,3 +587,6 @@ private fun LineMenu(channel: LiveChannel, recordings: TvRecordings?, logo: (Liv
 
 /** Channel +/− on the page: this many lines. */
 private const val PAGE = 8
+
+/** The keys that choose like OK. */
+private val OK_KEYS = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)

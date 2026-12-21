@@ -112,24 +112,29 @@ class LiveTvGuideViewModel(
     }
 
     /**
-     * The marks of the recordings changed (an order, a call-off; concept 32): what is loaded is read
-     * again piece by piece, the cursor stays where it is. Nothing while the guide is not shown.
+     * The marks of the recordings changed (an order, a call-off; concept 32): the loaded window is
+     * read again into a fresh copy that replaces the old one whole, so a programme moved meanwhile
+     * does not stay at its old time; the cursor stays where it is. A piece that fails keeps what is
+     * shown. A piece ahead that was on its way when this began is asked for afterwards (H-7 of the
+     * review of 7c). Nothing while the guide is not shown.
      */
     fun refresh() {
         if (state.value.state !is GuideState.Ready) return
         val have = data ?: return
         loading?.cancel()
         loading = viewModelScope.launch {
-            var at = have.from
-            while (at < have.until) {
-                val hours = Duration.between(at, have.until).toHours().coerceIn(1, PIECE_HOURS.toLong()).toInt()
-                val until = at.plus(Duration.ofHours(hours.toLong()))
-                val answer = source.load(at, hours) as? ApiResult.Ok ?: break
-                val merged = (data ?: break).plus(answer.value, until)
-                data = merged
-                state.update { it.copy(state = if (merged.empty) GuideState.NoData else GuideState.Ready(merged.rows(channels))) }
-                at = until
+            var fresh = LiveGuideData(have.from, have.from)
+            while (fresh.until < have.until) {
+                val hours = Duration.between(fresh.until, have.until).toHours().coerceIn(1, PIECE_HOURS.toLong()).toInt()
+                val until = fresh.until.plus(Duration.ofHours(hours.toLong()))
+                val answer = source.load(fresh.until, hours) as? ApiResult.Ok ?: break
+                fresh = fresh.plus(answer.value, until)
             }
+            if (fresh.until >= have.until && data != null) {
+                data = fresh
+                state.update { it.copy(state = if (fresh.empty) GuideState.NoData else GuideState.Ready(fresh.rows(channels))) }
+            }
+            loadAhead()
         }
     }
 
@@ -171,29 +176,32 @@ class LiveTvGuideViewModel(
     /** Loads the next piece of the window, unless one is on its way or the window is full. */
     private fun more() {
         if (loading?.isActive == true) return
-        loading = viewModelScope.launch {
-            while (true) {
-                val have = data ?: break
-                val ui = state.value
-                if (have.until >= ui.end) break
-                if (ui.state != GuideState.Loading && Duration.between(ui.time, have.until) >= AHEAD) break
-                val hours = Duration.between(have.until, ui.end).toHours().coerceIn(1, PIECE_HOURS.toLong()).toInt()
-                val until = have.until.plus(Duration.ofHours(hours.toLong()))
-                when (val answer = source.load(have.until, hours)) {
-                    is ApiResult.Ok -> {
-                        val merged = (data ?: break).plus(answer.value, until)
-                        data = merged
-                        state.update { it.copy(state = if (merged.empty) GuideState.NoData else GuideState.Ready(merged.rows(channels))) }
-                    }
-                    ApiResult.NotFound -> {
-                        state.update { it.copy(state = GuideState.NotAllowed) }
-                        break
-                    }
-                    // A later piece that fails leaves what is shown (the next move asks again); the first one says so.
-                    else -> {
-                        if (state.value.state == GuideState.Loading) state.update { it.copy(state = GuideState.Failed) }
-                        break
-                    }
+        loading = viewModelScope.launch { loadAhead() }
+    }
+
+    /** The pieces ahead of the cursor, one after the other, until the window is full or far enough ahead. */
+    private suspend fun loadAhead() {
+        while (true) {
+            val have = data ?: break
+            val ui = state.value
+            if (have.until >= ui.end) break
+            if (ui.state != GuideState.Loading && Duration.between(ui.time, have.until) >= AHEAD) break
+            val hours = Duration.between(have.until, ui.end).toHours().coerceIn(1, PIECE_HOURS.toLong()).toInt()
+            val until = have.until.plus(Duration.ofHours(hours.toLong()))
+            when (val answer = source.load(have.until, hours)) {
+                is ApiResult.Ok -> {
+                    val merged = (data ?: break).plus(answer.value, until)
+                    data = merged
+                    state.update { it.copy(state = if (merged.empty) GuideState.NoData else GuideState.Ready(merged.rows(channels))) }
+                }
+                ApiResult.NotFound -> {
+                    state.update { it.copy(state = GuideState.NotAllowed) }
+                    break
+                }
+                // A later piece that fails leaves what is shown (the next move asks again); the first one says so.
+                else -> {
+                    if (state.value.state == GuideState.Loading) state.update { it.copy(state = GuideState.Failed) }
+                    break
                 }
             }
         }

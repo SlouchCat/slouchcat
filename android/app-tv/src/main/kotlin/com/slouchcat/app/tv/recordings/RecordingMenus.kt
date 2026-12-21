@@ -366,7 +366,7 @@ internal fun RuleMenu(rule: LiveRecordingRule, onDelete: () -> Unit, onDismiss: 
     val state = ruleState(rule)
     TvSideMenu(rule.title, onDismiss = onDismiss, initialFocus = first) {
         Column(verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
-            TvBadge(stringResource(state.word), tone = if (state.ok) com.slouchcat.app.tv.ui.BadgeTone.Ok else com.slouchcat.app.tv.ui.BadgeTone.Warn, icon = if (state.ok) SlouchcatIcon.Check.vector else SlouchcatIcon.Alert.vector)
+            ruleBadge(state, stringResource(state.word)).let { TvBadge(it.text, tone = it.tone, icon = it.icon) }
             Text(stringResource(R.string.liveTv_recordings_choice_ruleHelp, rule.channelName), style = TvType.body, color = SlouchcatTheme.colors.tx2)
             Facts(
                 listOfNotNull(

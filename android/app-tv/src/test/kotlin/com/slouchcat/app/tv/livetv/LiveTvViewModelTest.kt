@@ -218,6 +218,27 @@ class LiveTvViewModelTest {
         runCurrent()
     }
 
+    /**
+     * H-2 of the review of 7c: a second OK that comes after the picture opened is no choice; the
+     * picture zapped on, and the return from the background plays the channel zapped to.
+     */
+    @Test
+    fun aChoiceWhileThePictureIsOpenIsIgnored() = runTest(dispatcher) {
+        answer.complete(channels(*news))
+        val vm = vm()
+        vm.choose(5)
+        vm.play(7)
+        runCurrent()
+        assertEquals(7L, vm.ui.value.live.channelId)
+        vm.onBackground()
+        runCurrent()
+        vm.onForeground()
+        runCurrent()
+        assertEquals(7L, vm.ui.value.live.channelId)
+        vm.closePicture()
+        runCurrent()
+    }
+
     /** A picture closed by its own lifecycle first (onBackground) opens with the next line on its return to the front. */
     @Test
     fun aLineChosenAfterTheBackgroundPlaysOnTheReturn() = runTest(dispatcher) {

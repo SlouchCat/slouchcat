@@ -250,7 +250,67 @@ class RecordingsPageTest {
         assertTrue(remote.focusedLabel(), focused(RecordingTileKeys.fallback("rec-6")))
     }
 
+    /** H-9 of the review of 7c: «Erneut versuchen» of a row reads only that list again, and the focus goes to its first card. */
+    @Test
+    fun theRetryOfARowReadsOnlyThatListAndFocusesItsFirstCard() {
+        val recordings = full()
+        recordings.failingViews += LiveRecordingView.LiveRecordingViewRunning
+        open(recordings)
+        pages.waitFor(s(R.string.liveTv_recordings_area_failed, s(R.string.liveTv_recordings_tabs_running)))
+        recordings.failingViews.clear()
+        compose.onNode(hasTestTag(RecordingsPageKeys.retry(RecordingsPageKeys.RUNNING))).requestFocus()
+        remote.settle()
+        recordings.calls.clear()
+        remote.ok()
+        idle(FRAME)
+        assertEquals(listOf("list running"), recordings.calls.map { it.substringBefore(" c=") })
+        assertTrue(remote.focusedLabel(), focused(RecordingTileKeys.fallback("rec-1")))
+    }
+
+    /** H-14: the end of a row coming into view loads the next page of its list. */
+    @Test
+    fun theEndOfARowLoadsItsNextPage() {
+        val recordings = FakeRecordings(
+            views = mutableMapOf(LiveRecordingView.LiveRecordingViewLibrary to (1..12).map { liveRecording(it) }.toMutableList()),
+            pageSize = 6,
+        )
+        open(recordings)
+        pages.waitFor(s(R.string.liveTv_recordings_tabs_library))
+        assertTrue(!exists(RecordingTileKeys.fallback("rec-7")))
+        val focusCard = { id: Int -> compose.onNode(hasTestTag(RecordingTileKeys.fallback("rec-$id"))).requestFocus(); remote.settle() }
+        focusCard(1)
+        repeat(5) { remote.right() }
+        idle(FRAME)
+        assertEquals(2, recordings.calls.count { it.startsWith("list library") })
+        assertTrue(exists(RecordingTileKeys.fallback("rec-7")))
+        remote.right()
+        assertTrue(remote.focusedLabel(), focused(RecordingTileKeys.fallback("rec-7")))
+    }
+
+    /** H-14: the second width (rule 8). */
+    @Test
+    @Config(qualifiers = WIDE_TV)
+    fun theSecondWidth() {
+        open(full())
+        assertTrue(focused(RecordingTileKeys.fallback("rec-1")))
+        remote.assertEveryControlReachable(pages.page)
+        remote.assertFocusVisible(compose.onNode(hasTestTag(RecordingTileKeys.fallback("rec-4"))), compose.onNode(hasTestTag(RecordingTileKeys.fallback("rec-5"))))
+    }
+
+    /** H-12 of the review of 7c: the announcement of a card is joined in the list format of the language, not with a fixed comma. */
+    @Test
+    @Config(qualifiers = "ja-$TV")
+    fun theAnnouncementOfACardFollowsTheLanguage() {
+        open(full())
+        val said = compose.onNode(hasTestTag(RecordingTileKeys.fallback("rec-4"))).fetchSemanticsNode().let(::label)
+        assertTrue(said, "、" in said)
+        assertTrue(said, ", " !in said)
+    }
+
     private companion object {
         const val FRAME = 100L
+
+        /** The second width (rule 8): a TV that reports 1280 × 720 dp. */
+        const val WIDE_TV = "w1280dp-h720dp-land-television-xhdpi"
     }
 }

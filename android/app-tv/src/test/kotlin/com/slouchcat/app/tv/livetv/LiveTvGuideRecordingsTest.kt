@@ -261,7 +261,28 @@ class LiveTvGuideRecordingsTest {
         remote.settle()
     }
 
+    /** H-14 of the review of 7c: the second width (rule 8): the marks with their words where they fit, «Aufnahmen» on top, Back closes. */
+    @Test
+    @Config(qualifiers = WIDE_TV)
+    fun theSecondWidth() {
+        openGuide()
+        val krimi = at("2026-12-11T20:00:00Z").toInstant()
+        assertTrue(exists(LiveTvGuideKeys.markWord(3, krimi)))
+        // The wider half hour of the episode with two marks: its shapes in any case (the words where they fit).
+        assertTrue(exists(LiveTvGuideKeys.marks(5, krimi)))
+        remote.up()
+        remote.assertFocused(s(R.string.nav_liveTvRecordings))
+        remote.down()
+        assertTrue(gridFocused())
+        remote.back()
+        idle(FRAME)
+        assertTrue(!exists(LiveTvGuideKeys.GUIDE))
+    }
+
     private companion object {
         const val FRAME = 100L
+
+        /** The second width (rule 8): a TV that reports 1280 × 720 dp. */
+        const val WIDE_TV = "w1280dp-h720dp-land-television-xhdpi"
     }
 }

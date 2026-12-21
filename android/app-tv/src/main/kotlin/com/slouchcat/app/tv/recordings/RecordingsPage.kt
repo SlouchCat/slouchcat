@@ -175,7 +175,12 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
     }
     var before by remember { mutableStateOf(order) }
     val last = focus.last
+    // «Erneut versuchen» of a row that loaded now: its first card (H-9 of the review of 7c).
+    val retried = listOf(RecordingsPageKeys.RUNNING, RecordingsPageKeys.UPCOMING, RecordingsPageKeys.RULES, RecordingsPageKeys.LIBRARY)
+        .firstOrNull { last == RecordingsPageKeys.retry(it) }
+        ?.let { row -> order.firstOrNull { it.startsWith("$row-") } }
     val fallback = when {
+        retried != null -> retried
         last != null && last in before && last !in order -> neighbourOf(last, before, order) ?: order.firstOrNull()
         else -> order.firstOrNull()
     } ?: RecordingsPageKeys.filter(state.filter)
@@ -221,7 +226,7 @@ private fun RecordingRow(
 ) {
     val items = paged.items
     when {
-        items is Loadable.Failed -> RowFailed(title ?: stringResource(R.string.liveTv_recordings_tabs_library), rowKey, focus, start, recordings.retry)
+        items is Loadable.Failed -> RowFailed(title ?: stringResource(R.string.liveTv_recordings_tabs_library), rowKey, focus, start) { recordings.retryRow(tabOf(rowKey)) }
         items is Loadable.Loading -> if (always) Box(Modifier.padding(start = start)) { TvBusy(stringResource(R.string.app_state_loading)) }
         paged.loaded.isEmpty() -> if (always && empty != null) RowEmpty(empty, emptyBody, start)
         else -> {
@@ -244,20 +249,20 @@ private fun RecordingRow(
 private fun RuleRow(rules: Loadable<List<LiveRecordingRule>>, recordings: TvRecordings, focus: FocusMemory, start: androidx.compose.ui.unit.Dp) {
     val title = stringResource(R.string.liveTv_recordings_tabs_rules)
     when (rules) {
-        is Loadable.Failed -> RowFailed(title, RecordingsPageKeys.RULES, focus, start, recordings.retry)
+        is Loadable.Failed -> RowFailed(title, RecordingsPageKeys.RULES, focus, start) { recordings.retryRow(RecordingsTab.Rules) }
         is Loadable.Ready -> if (rules.value.isNotEmpty()) {
             TvCardRow(title, rules.value, key = { it.id }, focus = focus, rowKey = RecordingsPageKeys.RULES, modifier = Modifier.testTag(RecordingsPageKeys.row(RecordingsPageKeys.RULES))) { rule, modifier ->
                 val ruleState = ruleState(rule)
                 val word = stringResource(ruleState.word)
                 val next = rule.next?.let { stringResource(R.string.liveTv_recordings_rule_next, dayTime(it.start)) } ?: stringResource(R.string.liveTv_recordings_rule_noNext)
-                val separator = stringResource(R.string.format_separator)
+                val separator = stringResource(R.string.format_listSeparator)
                 RecordingFallbackCard(
                     logo = recordings.images?.liveLogo(rule.channelId),
                     overline = rule.channelName,
                     title = rule.title,
                     line = next,
                     said = listOf(word, rule.title, rule.channelName, next).joinToString(separator),
-                    tag = word,
+                    badge = ruleBadge(ruleState, word),
                     progress = null,
                     onClick = { recordings.openRule(rule) },
                     modifier = modifier.testTag(RecordingTileKeys.fallback(rule.id)),

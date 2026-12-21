@@ -192,11 +192,14 @@ class LiveTvViewModel(
     /** What the page says once: a star the server did not take. */
     val messages: Flow<LiveTvMessage> = notes.receiveAsFlow()
 
-    /** The page is in front: only then a request may open (a list that answers later waits for it). */
+    /** The app is in front (started, its output there): only then a request may open; a list that answers later waits for it. */
     private val foreground = MutableStateFlow(true)
 
     /** The live picture is open (E-M17): only then a request may open at all (E-M2). */
     private val pictureOpen = MutableStateFlow(false)
+
+    /** The channel a line of the page «Fernsehen» chose while the picture was closed: the picture opens with it. */
+    private var chosen: Long? = null
 
     /** The page «Fernsehen» shows the list: now and next follow there as well (11.1). */
     private val pageShown = MutableStateFlow(false)
@@ -334,11 +337,13 @@ class LiveTvViewModel(
     /** A line of the list over the picture, a channel to watch along: plays at once. */
     fun play(channelId: Long) = zapping.play(channelId)
 
-    /** The channel a line of the page «Fernsehen» chose: the picture opens with it. */
-    private var chosen: Long? = null
-
-    /** A line of the page «Fernsehen» (or the guide over it): [openPicture] starts this channel. */
+    /**
+     * A line of the page «Fernsehen» (or the guide over it): [openPicture] starts this channel. A
+     * second OK that comes after the picture opened is no choice: the picture zaps on its own, and
+     * the return from the background plays the channel zapped to (H-2 of the review of 7c).
+     */
     fun choose(channelId: Long) {
+        if (pictureOpen.value) return
         chosen = channelId
     }
 
