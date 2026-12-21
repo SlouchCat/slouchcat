@@ -229,34 +229,99 @@ test('set the recording folder, a quota and read the situation by keyboard @keyb
   await expect(page).toHaveURL(/\/admin$/);
 });
 
-// Design review W-1 of B8/B9: at 390 px the field of a quota stands in the table's frame without
-// scrolling it sideways, and it takes a number. The load may follow to the right (the frame
-// scrolls below its width, as every table of the administration).
-test('the quota of an account fits a phone of 390 px', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+/** Three accounts for the quota table, one of them over its quota and one with a long address. */
+async function threeAccounts(page: Page): Promise<{ quotaPuts: [string, unknown][] }> {
+  const quotaPuts: [string, unknown][] = [];
+  const accounts = [
+    { accountId: 1, email: 'familie@example.org', quotaGb: 50, usedBytes: 46 * GIB },
+    {
+      accountId: 2,
+      email: 'zweiundzwanzig-ueber-dem-kontingent@example.org',
+      quotaGb: 50,
+      usedBytes: 61 * GIB,
+    },
+    { accountId: 3, email: 'gast@example.org', quotaGb: 20, usedBytes: 5 * GIB },
+  ].map((account) => ({ ...account, quotaCustom: false, recordings: 3, rules: 1 }));
+  await page.route('**/api/v1/admin/live/recordings/accounts', (route) =>
+    route.fulfill({ json: accounts }),
+  );
+  await page.route('**/api/v1/admin/live/recordings/accounts/*/quota', (route) => {
+    const body = route.request().postDataJSON() as { quotaGb: number | null };
+    const id = Number(/accounts\/(\d+)\/quota/.exec(route.request().url())?.[1]);
+    quotaPuts.push([String(id), body]);
+    const account = accounts.find((entry) => entry.accountId === id)!;
+    return route.fulfill({ json: { ...account, quotaGb: body.quotaGb ?? 50, quotaCustom: true } });
+  });
+  return { quotaPuts };
+}
+
+// Check of the final round (H-3): every quota field is a Tab stop of its own; the third one takes
+// a value and «Speichern» stores it.
+test('reach the quota of every account by Tab and save the third @keyboard', async ({ page }) => {
   await mockRecordings(page, true);
+  const { quotaPuts } = await threeAccounts(page);
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await page.goto('/admin/tv?tab=aufnahmen');
   const table = page.getByRole('table', { name: 'Kontingente je Konto' });
   await expect(table).toBeVisible();
-  const quota = table.getByRole('textbox', { name: 'Kontingent für familie@example.org in GB' });
-  // Only the page scrolls, to the table; the frame stays at its start.
-  await table.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }));
-  const frame = await table.evaluate((element) => {
-    let box: HTMLElement | null = element.parentElement;
-    while (box && getComputedStyle(box).overflowX === 'visible') box = box.parentElement;
-    const rect = (box ?? element).getBoundingClientRect();
-    return { left: rect.left, right: rect.right, scrollLeft: box?.scrollLeft ?? 0 };
-  });
-  expect(frame.scrollLeft).toBe(0);
-  const box = await quota.boundingBox();
-  expect(box).not.toBeNull();
-  expect(box!.x).toBeGreaterThanOrEqual(frame.left);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(frame.right);
-  await quota.click();
-  await page.keyboard.type('60');
-  await expect(quota).toHaveValue('60');
-  expect(await table.evaluate((element) => element.parentElement?.scrollLeft ?? 0)).toBe(0);
-  await expect(
-    table.getByRole('progressbar', { name: 'Auslastung von familie@example.org' }),
-  ).toHaveAttribute('aria-valuenow', '92');
+  const fields = [
+    'familie@example.org',
+    'zweiundzwanzig-ueber-dem-kontingent@example.org',
+    'gast@example.org',
+  ].map((email) => table.getByRole('textbox', { name: `Kontingent für ${email} in GB` }));
+  await resetFocus(page);
+  await tabTo(page, fields[0]!, 60);
+  await expectVisibleFocus(page);
+  await page.keyboard.press('Tab');
+  await expectFocusOn(page, fields[1]!);
+  await page.keyboard.press('Tab');
+  await expectFocusOn(page, fields[2]!);
+  await page.keyboard.type('30');
+  await tabTo(page, page.getByRole('button', { name: 'Speichern' }), 20);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Gespeichert.')).toBeVisible();
+  expect(quotaPuts).toEqual([['3', { quotaGb: 30 }]]);
+  await expectNoFocusTrap(page);
 });
+
+// Design review W-1 of B8/B9 and its check (N-1): at 390, 768 (with the side bar) and 1440 px the
+// quota table fits its frame without scrolling; every field and every bar is whole in view.
+for (const [width, height] of [
+  [390, 844],
+  [768, 1024],
+  [1440, 900],
+] as const) {
+  test(`the quota table fits its frame at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await mockRecordings(page, true);
+    await threeAccounts(page);
+    await page.goto('/admin/tv?tab=aufnahmen');
+    const table = page.getByRole('table', { name: 'Kontingente je Konto' });
+    await expect(table).toBeVisible();
+    await table.evaluate((element) => element.scrollIntoView({ block: 'center' }));
+    const fit = await table.evaluate((element) => {
+      let frame: HTMLElement | null = element.parentElement;
+      while (frame && getComputedStyle(frame).overflowX === 'visible') frame = frame.parentElement;
+      const box = (frame ?? element).getBoundingClientRect();
+      const inside = (node: Element) => {
+        const rect = node.getBoundingClientRect();
+        return rect.left >= box.left - 0.5 && rect.right <= box.right + 0.5;
+      };
+      return {
+        overflow: frame ? frame.scrollWidth - frame.clientWidth : 0,
+        fields: [...element.querySelectorAll('input')].map(inside),
+        bars: [...element.querySelectorAll('[role="progressbar"]')].map(inside),
+      };
+    });
+    expect(fit).toEqual({
+      overflow: 0,
+      fields: [true, true, true],
+      bars: [true, true, true],
+    });
+    const third = table.getByRole('textbox', { name: 'Kontingent für gast@example.org in GB' });
+    await third.click();
+    await page.keyboard.type('30');
+    await expect(third).toHaveValue('30');
+  });
+}

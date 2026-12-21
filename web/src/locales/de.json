@@ -8658,8 +8658,8 @@
         "columns": {
           "account": "Konto",
           "used": "Belegt",
-          "quota": "Kontingent (GB)",
-          "load": "Auslastung",
+          "quota": "Kontin­gent (GB)",
+          "load": "Aus­lastung",
           "channel": "Sender",
           "time": "Zeit",
           "state": "Zustand"

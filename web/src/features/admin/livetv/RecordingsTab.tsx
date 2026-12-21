@@ -301,12 +301,15 @@ function RecordingsForm({
       key: 'account',
       header: t('admin.tv.recordings.columns.account'),
       rowHeader: true,
-      cell: (account) => <BreakAnywhere>{account.email}</BreakAnywhere>,
+      // Breaks anywhere without the least width of BreakAnywhere: the columns after it keep
+      // their room in a narrow frame.
+      cell: (account) => <span className={styles.quotaEmail}>{account.email}</span>,
     },
     {
       key: 'quota',
+      // With a soft hyphen: the header breaks at a syllable in a narrow column.
       header: t('admin.tv.recordings.columns.quota'),
-      width: '8rem',
+      width: 'min(8rem, 30%)',
       cell: (account) => (
         <TextField
           label={t('admin.tv.recordings.quotaOf', { email: account.email })}
@@ -330,7 +333,7 @@ function RecordingsForm({
     {
       key: 'load',
       header: t('admin.tv.recordings.columns.load'),
-      width: '12rem',
+      width: 'min(12rem, 36%)',
       cell: (account) => (
         <QuotaLoad
           share={account.quotaGb > 0 ? account.usedBytes / (account.quotaGb * GIB) : 0}
@@ -430,15 +433,18 @@ function RecordingsForm({
         ) : rows.length === 0 ? (
           <Text tone="secondary">{t('admin.tv.recordings.quotasEmpty')}</Text>
         ) : (
-          <DataTable
-            caption={t('admin.tv.recordings.quotas')}
-            columns={quotaColumns}
-            rows={rows}
-            rowKey={(account) => String(account.accountId)}
-            layout="fixed"
-            // One Tab stop for the table, ↑/↓ between the rows (H-3).
-            rowKeys
-          />
+          // Every quota field is a Tab stop of its own: `rowKeys` would leave the fields of the
+          // other rows unreachable, because ↑/↓ stay with a text field (check of H-3). The table
+          // has no least width of its own and fits its frame at every width (check of W-1).
+          <div className={styles.quotaTable}>
+            <DataTable
+              caption={t('admin.tv.recordings.quotas')}
+              columns={quotaColumns}
+              rows={rows}
+              rowKey={(account) => String(account.accountId)}
+              layout="fixed"
+            />
+          </div>
         )}
       </BandPanel>
       <SaveBar

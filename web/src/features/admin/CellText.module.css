@@ -28,6 +28,9 @@
   font-size: var(--sc-font-size-sm);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+
+  /* «überschritten» in a narrow column: at a syllable where the browser knows the language. */
+  hyphens: auto;
 }
 
 .loadText[data-over] {

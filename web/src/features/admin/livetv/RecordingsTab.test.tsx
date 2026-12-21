@@ -697,7 +697,7 @@ describe('«Aufnahmen» after the design review of B8 and B9', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((header) => header.textContent),
-    ).toEqual(['Konto', 'Kontingent (GB)', 'Auslastung']);
+    ).toEqual(['Konto', 'Kontin\u00adgent (GB)', 'Aus\u00adlastung']);
     // 46 of 50 GB: 92 %.
     expect(
       within(table).getByRole('progressbar', { name: 'Auslastung von familie@example.org' }),
@@ -722,17 +722,16 @@ describe('«Aufnahmen» after the design review of B8 and B9', () => {
     ).toHaveAttribute('aria-valuenow', '100');
   });
 
-  it('gives the table of the quotas one Tab stop (H-3)', async () => {
+  it('keeps every quota field a Tab stop of its own (check of H-3)', async () => {
     mockApi(routes());
     open();
     const table = await screen.findByRole('table', { name: 'Kontingente je Konto' });
-    await waitFor(() =>
-      expect(
-        within(table)
-          .getAllByRole('textbox')
-          .filter((field) => field.tabIndex === 0),
-      ).toHaveLength(1),
-    );
+    const fields = within(table).getAllByRole('textbox');
+    expect(fields).toHaveLength(2);
+    const user = userEvent.setup();
+    await user.click(fields[0]!);
+    await user.tab();
+    expect(fields[1]).toHaveFocus();
   });
 
   it('offers «Erneut versuchen» when the quotas cannot be read (H-2)', async () => {

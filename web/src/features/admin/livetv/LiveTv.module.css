@@ -310,3 +310,32 @@
   flex-direction: column;
   gap: var(--sc-space-4);
 }
+
+/* The quota table fits its frame at every width (check of W-1): no least width of a fixed table,
+   and on a phone, where the table sizes its columns from their content, narrower cell padding,
+   headers that wrap and fields that give way. */
+.quotaTable {
+  --sc-table-fixed-min-width: 0;
+}
+
+.quotaEmail {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (width < 768px) {
+  .quotaTable th,
+  .quotaTable td {
+    padding-inline: var(--sc-space-2);
+  }
+
+  .quotaTable th {
+    white-space: normal;
+  }
+
+  .quotaTable input {
+    width: 100%;
+    min-width: 0;
+  }
+}
