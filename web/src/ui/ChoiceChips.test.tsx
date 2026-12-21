@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ChoiceChips } from './ChoiceChips';
@@ -128,6 +128,86 @@ describe('ChoiceChips', () => {
       // Another choice: into view again.
       rerender(view('running', '13'));
       expect(writes).toEqual([100, 100]);
+    });
+  });
+
+  describe('one stop of Tab (`roving`), for a page without spatial navigation', () => {
+    const pick = vi.fn();
+    const row = (value = 'running') => (
+      <>
+        <button type="button">Davor</button>
+        <ChoiceChips label="Bereich" options={parts} value={value} onChange={pick} roving />
+        <button type="button">Danach</button>
+      </>
+    );
+    const chip = (name: string) => screen.getByRole('button', { name });
+    afterEach(() => pick.mockClear());
+
+    it('stops at the chosen chip only, also when the focus walked on inside', async () => {
+      render(row());
+      await userEvent.tab();
+      await userEvent.tab();
+      expect(chip('Läuft gerade 1')).toHaveFocus();
+      await userEvent.keyboard('{ArrowLeft}');
+      expect(chip('Fertig 12')).toHaveFocus();
+      // Tab leaves the row from any chip; coming back, the chosen one is the stop again.
+      await userEvent.tab();
+      expect(chip('Danach')).toHaveFocus();
+      await userEvent.tab({ shift: true });
+      expect(chip('Läuft gerade 1')).toHaveFocus();
+      await userEvent.tab({ shift: true });
+      expect(chip('Davor')).toHaveFocus();
+    });
+
+    it('walks with ← and →, Home and End, and stays at the ends', async () => {
+      render(row());
+      chip('Läuft gerade 1').focus();
+      await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+      expect(chip('Serienregeln')).toHaveFocus();
+      await userEvent.keyboard('{Home}');
+      expect(chip('Fertig 12')).toHaveFocus();
+      await userEvent.keyboard('{ArrowLeft}');
+      expect(chip('Fertig 12')).toHaveFocus();
+      await userEvent.keyboard('{End}');
+      expect(chip('Serienregeln')).toHaveFocus();
+      // Walking is no choice; Enter is one.
+      expect(pick).not.toHaveBeenCalled();
+      await userEvent.keyboard('{Enter}');
+      expect(pick).toHaveBeenCalledExactlyOnceWith('rules');
+    });
+
+    it('takes ↑ and ↓ without doing anything, so the page does not scroll (L-5)', async () => {
+      render(row());
+      chip('Läuft gerade 1').focus();
+      const prevented: boolean[] = [];
+      const listen = (event: KeyboardEvent) => prevented.push(event.defaultPrevented);
+      document.addEventListener('keydown', listen, { capture: false });
+      await userEvent.keyboard('{ArrowDown}{ArrowUp}{Tab}');
+      document.removeEventListener('keydown', listen);
+      expect(chip('Danach')).toHaveFocus();
+      // Neither key went on to the page; Tab did, untouched.
+      expect(prevented).toEqual([false]);
+    });
+
+    it('has the first chip as the stop while the value matches none', async () => {
+      render(row('gone'));
+      await userEvent.tab();
+      await userEvent.tab();
+      expect(chip('Fertig 12')).toHaveFocus();
+    });
+
+    it('focuses the chip a click chose, also where the browser does not (Safari, L-2)', () => {
+      render(row());
+      // fireEvent.click moves no focus, as Safari's click on a button.
+      fireEvent.click(chip('Serienregeln'));
+      expect(chip('Serienregeln')).toHaveFocus();
+    });
+
+    it('leaves the other users as they were: every chip is a stop', () => {
+      render(<ChoiceChips label="Bereich" options={parts} value="" onChange={pick} />);
+      for (const button of screen.getAllByRole('button')) {
+        expect(button).not.toHaveAttribute('tabindex');
+      }
     });
   });
 });
