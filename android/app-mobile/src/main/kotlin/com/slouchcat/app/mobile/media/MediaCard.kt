@@ -143,9 +143,16 @@ fun FskBadge(rating: Int, modifier: Modifier = Modifier) {
 /** The mark at the top left of a cover (`.pc .tag`): «♥ Tipp», «✓ Gesehen». */
 data class CardTag(val text: String, val icon: SlouchcatIcon? = null)
 
+/**
+ * The mark on the cover, at most the cover's width less its offset of 6 dp on each side (the
+ * caller's padding). From [TAG_WORD_ONLY_SCALE] font the sign goes and the word alone stays, so
+ * «Abgeschlossen» keeps one line on a phone at 200 % (K-2 of the design review of 7b); the word
+ * still says it, the screen reader reads it with the card.
+ */
 @Composable
-private fun TagMark(tag: CardTag, modifier: Modifier = Modifier) {
+internal fun TagMark(tag: CardTag, modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
+    val icon = tag.icon?.takeIf { tagMarkIcon(LocalDensity.current.fontScale) }
     Row(
         modifier
             .clip(RoundedCornerShape(6.dp))
@@ -154,10 +161,16 @@ private fun TagMark(tag: CardTag, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        if (tag.icon != null) SlouchcatIconImage(tag.icon, contentDescription = null, size = 12.dp, tint = c.tx)
+        if (icon != null) SlouchcatIconImage(icon, contentDescription = null, size = 12.dp, tint = c.tx)
         Text(tag.text, style = SlouchcatType.badge.copy(fontSize = 11.sp), color = c.tx, maxLines = 2, softWrap = true)
     }
 }
+
+/** Whether the mark on a cover shows its sign: below [TAG_WORD_ONLY_SCALE] font only. */
+internal fun tagMarkIcon(fontScale: Float): Boolean = fontScale < TAG_WORD_ONLY_SCALE
+
+/** From this font scale the mark on a cover is its word alone (like the stacked episode line, 150 %). */
+private const val TAG_WORD_ONLY_SCALE = 1.5f
 
 /** The width of a card in a row (`.pc`): 124 dp, 248 dp wide; from 700 dp 150 dp and 300 dp. */
 @Composable
