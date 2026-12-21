@@ -241,12 +241,25 @@ class LiveTvGuideRecordingsTest {
         assertEquals(listOf("stop:planned:Serie:rule", "all:Upcoming", "all:Rules"), asked)
     }
 
-    /** W-C: a gap without a programme records from now (the sheet's instant recording), never «programmieren». */
+    /** W-C: a gap that holds now and has no programme records from now (the sheet's instant recording), never «programmieren». */
     @Test @Config(qualifiers = PHONE)
     fun aGapWithoutAProgrammeRecordsNow() {
-        show(readyOf(mapOf(3L to listOf(LiveProgramme(at("2026-12-11T19:00:00Z"), at("2026-12-11T20:00:00Z"), "Vorher"))), t("2026-12-11T21:30:00Z")))
+        show(readyOf(mapOf(3L to listOf(LiveProgramme(at("2026-12-11T19:00:00Z"), at("2026-12-11T19:40:00Z"), "Vorher"))), t("2026-12-11T19:50:00Z")))
         compose.onNodeWithTag(LiveTvGuideKeys.RECORD).performClick()
         assertEquals(listOf("record:3:null:true"), asked)
+    }
+
+    /**
+     * C-1 of the review of the guide: an empty cell at a later time has nothing to order. An order
+     * without a programme records from now on, whatever time the cell stands at; «Schauen» stays.
+     */
+    @Test @Config(qualifiers = PHONE)
+    fun anEmptyCellAtALaterTimeOffersNoRecording() {
+        show(readyOf(mapOf(3L to listOf(LiveProgramme(at("2026-12-11T19:00:00Z"), at("2026-12-11T20:00:00Z"), "Läuft"))), t("2026-12-11T21:30:00Z")))
+        assertFalse(exists(LiveTvGuideKeys.RECORD))
+        assertFalse("no sentence about recording without data", exists(LiveTvGuideKeys.NOTE))
+        assertTrue(exists(LiveTvGuideKeys.WATCH))
+        assertEquals(emptyList<String>(), asked)
     }
 
     // Design review of 7b, W1 and W2.

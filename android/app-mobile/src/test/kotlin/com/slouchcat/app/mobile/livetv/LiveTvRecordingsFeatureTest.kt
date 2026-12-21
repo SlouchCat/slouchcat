@@ -65,6 +65,9 @@ class LiveTvRecordingsFeatureTest {
     private val recordings = FakeRecordings()
     private var lists = 0
 
+    /** What the page's clock is ahead of the real one. */
+    private var later = java.time.Duration.ZERO
+
     private val now = OffsetDateTime.now()
 
     /** Channel 3 records now for this profile; channel 7 shows a programme without a mark. */
@@ -93,6 +96,7 @@ class LiveTvRecordingsFeatureTest {
                     codecs = { _, _ -> "h264,aac" },
                     last = { LastLiveChannel.None },
                     background = EmptyCoroutineContext,
+                    wallClock = { java.time.Instant.now().plus(later) },
                     recordings = { recordings },
                 ),
             ),
@@ -136,6 +140,30 @@ class LiveTvRecordingsFeatureTest {
         // Nothing plays: ordering does not start the channel.
         assertTrue(player.opens.isEmpty())
     }
+
+    /**
+     * R-2 of the review of the guide: the sheet of a running programme stays open beyond its end. An
+     * order from now on would record what follows, so nothing is ordered and the message says it is over.
+     */
+    private fun checkOrderAfterTheEnd(series: Boolean) {
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        compose.onNodeWithTag(LiveTvListKeys.record(7)).performClick()
+        waitFor(hasTestTag(RecordSheetKeys.SUBMIT))
+        if (series) compose.onNodeWithTag(RecordSheetKeys.SERIES).performClick()
+        later = java.time.Duration.ofMinutes(26)
+        compose.onNodeWithTag(RecordSheetKeys.SUBMIT).performClick()
+        compose.waitForIdle()
+        assertFalse(recordings.calls.toString(), recordings.calls.any { it.startsWith("create") })
+        assertFalse("the sheet closed", exists(RecordSheetKeys.SUBMIT))
+        waitFor(hasText(s(com.slouchcat.core.strings.R.string.liveTv_recordings_choice_ended)))
+    }
+
+    @Test @Config(qualifiers = PHONE)
+    fun aProgrammeThatEndedUnderTheSheetIsNotOrdered() = checkOrderAfterTheEnd(series = false)
+
+    @Test @Config(qualifiers = PHONE)
+    fun theSeriesOfAProgrammeThatEndedUnderTheSheetIsNotOrdered() = checkOrderAfterTheEnd(series = true)
 
     @Test @Config(qualifiers = PHONE)
     fun aRunningRecordingEndsAfterTheQuestion() {

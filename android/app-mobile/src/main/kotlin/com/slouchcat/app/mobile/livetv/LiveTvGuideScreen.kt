@@ -381,7 +381,7 @@ internal enum class GuideAction { Record, Open, Stop, Rule }
 internal fun guideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: Instant, pages: Boolean): List<GuideAction> {
     val mark = cell.programme?.recording
     return buildList {
-        if (cell.end > now && mark == null) add(GuideAction.Record)
+        if (mark == null && cell.recordable(now)) add(GuideAction.Record)
         if (mark != null && pages) add(GuideAction.Open)
         if (cell.end > now && mark != null && mark.canEdit == true) add(GuideAction.Stop)
         if (cell.programme?.seriesRule != null && pages) add(GuideAction.Rule)
@@ -390,7 +390,7 @@ internal fun guideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: 
 
 /**
  * The sentence of the situation: over, recorded already, what calling off a planned one of this
- * profile means (W2 of the design review of 7b), planned already, or how to record without data.
+ * profile means (W2 of the design review of 7b), planned already, or how to record now without data.
  */
 @Composable
 private fun GuideRecordingNote(row: LiveGuideRow, cell: LiveGuideCell, now: Instant) {
@@ -402,7 +402,7 @@ private fun GuideRecordingNote(row: LiveGuideRow, cell: LiveGuideCell, now: Inst
         mark != null && mark.canEdit == true && cell.programme?.seriesRule != null -> R.string.liveTv_recordings_choice_cancelRuleHelp
         mark != null && mark.canEdit == true -> R.string.liveTv_recordings_choice_cancelHelp
         mark != null -> R.string.liveTv_recordings_choice_alreadyPlanned
-        row.noData || cell.programme == null -> R.string.liveTv_recordings_choice_recordNoGuide
+        cell.programme == null && cell.recordable(now) -> R.string.liveTv_recordings_choice_recordNoGuide
         else -> null
     } ?: return
     Text(stringResource(text), style = SlouchcatType.caption, color = c.tx2, modifier = Modifier.testTag(LiveTvGuideKeys.NOTE))

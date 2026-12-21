@@ -146,6 +146,13 @@ object LiveGuideTimes {
 /** A cell of a row of the guide: a programme or a gap («Keine Angabe»; nothing is made up, 13.2). */
 data class LiveGuideCell(val start: Instant, val end: Instant, val programme: LiveProgramme?) {
     fun holds(at: Instant): Boolean = start <= at && at < end
+
+    /**
+     * Whether «Aufnehmen» has something to order here at [now] (C-1 of the review of the guide): a
+     * programme that has not ended, or an empty cell that holds [now]. An order without a programme
+     * records from now on, whatever time the cell stands at, so an empty cell elsewhere has none.
+     */
+    fun recordable(now: Instant): Boolean = if (programme != null) end > now else holds(now)
 }
 
 /** A row of the guide: the cells of a channel without gaps from the start of the window to its end. */

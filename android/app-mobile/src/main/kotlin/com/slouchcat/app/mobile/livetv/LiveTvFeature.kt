@@ -228,6 +228,7 @@ class LiveTvFeature(
                 logo,
                 openRecordings = { tab -> navigator.swap(RecordingsRoute(recordingsTabKey(tab)), AREA, PAGES) },
                 onChanged = vm::reloadMarks,
+                now = wallClock,
                 openMark = { id -> navigator.navigate(RecordingRoute(id)) },
                 openRecording = { recording -> navigator.navigate(recordingRoute(recording)) },
                 play = player(app),

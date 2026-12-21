@@ -56,6 +56,7 @@ import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.media.data.RecordingsRepository
 import com.slouchcat.core.session.SessionManager
 import com.slouchcat.core.strings.R
+import java.time.Instant
 
 /**
  * What «Fernsehen» shows of the recordings (concept 32, 14.8): the area of the account ([state],
@@ -161,7 +162,7 @@ internal fun RecordingLiveMark(channel: LiveChannel?) {
  * again ([onChanged]). [openRecordings]: the page «Aufnahmen» at a tab, `null` without it;
  * [openMark]: the details of a marked recording by its id, [openRecording]: a card of the area
  * (its details or its series, B4); [play]: the player of a recording (B5); `null` without them.
- * `null` while the profile has no recordings (no folder, no right): the page stays as before (E-M9).
+ * [now]: the clock an order is checked against. `null` while the profile has no recordings (no folder, no right): the page stays as before (E-M9).
  */
 @Composable
 internal fun liveTvRecordings(
@@ -171,6 +172,7 @@ internal fun liveTvRecordings(
     logo: (LiveChannel) -> Any?,
     openRecordings: ((RecordingsTab) -> Unit)?,
     onChanged: () -> Unit,
+    now: () -> Instant,
     openMark: ((String) -> Unit)? = null,
     openRecording: ((LiveRecording) -> Unit)? = null,
     play: ((LiveRecording, Boolean) -> Unit)? = null,
@@ -234,7 +236,13 @@ internal fun liveTvRecordings(
             onRecord = { choice ->
                 ordered = shown
                 val start = shown.start
+                val end = shown.end
                 when {
+                    // The programme ended under the open sheet: an order from now on would record what follows (R-2).
+                    end != null && end.toInstant() <= now() -> {
+                        target = null
+                        notices.show(R.string.liveTv_recordings_choice_ended)
+                    }
                     choice is RecordChoice.Length -> actions.onRecordNow(shown.channelId, choice.minutes)
                     choice == RecordChoice.Series && start != null -> actions.onRecordSeries(shown.channelId, start, withRunning = shown.running)
                     shown.running || start == null -> actions.onRecordNow(shown.channelId)
