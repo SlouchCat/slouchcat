@@ -14,8 +14,17 @@ interface PathBrowserDialogProps {
   onOpenChange: (isOpen: boolean) => void;
   /** The folder field's value; a path below a root opens the dialog in that folder. */
   currentPath: string;
-  /** "Apply": the chosen absolute path goes into the folder field. */
-  onApply: (path: string) => void;
+  /**
+   * "Apply": the chosen absolute path goes into the folder field. With `source` it comes with the
+   * root and the path below it (`place`), the form a request of a folder below a root takes.
+   */
+  onApply: (path: string, place?: PathPlace) => void;
+  /**
+   * Only the roots of this source (N-13): `configured` lists only the roots of
+   * `SLOUCHCAT_BROWSE_ROOTS`, for a folder the server takes only below one of them (the recording
+   * folder). "OK" then hands on only a path below such a root; another says so at the field.
+   */
+  source?: BrowseRoot['source'];
   /** Focused after "Apply" instead of the button that opened the dialog (the folder field). */
   returnFocus?: RefObject<HTMLElement | null>;
 }
@@ -24,6 +33,11 @@ interface PathBrowserDialogProps {
 interface Position {
   rootId: string;
   rel: string;
+}
+
+/** A chosen folder as a root and the path below it, with its absolute path. */
+export interface PathPlace extends Position {
+  path: string;
 }
 
 const NO_ROOT: Position = { rootId: '', rel: '' };
@@ -49,6 +63,7 @@ export function PathBrowserDialog({
   currentPath,
   onApply,
   returnFocus,
+  source,
 }: PathBrowserDialogProps) {
   const { t } = useTranslation();
   // null: the user has not navigated yet, so the dialog stands where the field points -- or on
@@ -61,7 +76,12 @@ export function PathBrowserDialog({
   const [draft, setDraft] = useState<string | null>(null);
   const [goToMissed, setGoToMissed] = useState(false);
 
-  const roots = useQuery({ ...browseRootsQuery, enabled: isOpen });
+  const rootsQuery = useQuery({ ...browseRootsQuery, enabled: isOpen });
+  // With `source` the other roots are not offered at all (N-13).
+  const roots = {
+    ...rootsQuery,
+    data: source ? rootsQuery.data?.filter((root) => root.source === source) : rootsQuery.data,
+  };
   // Where the dialog stands before anything was clicked: the folder the field names, or the one
   // configured root when there is only one. Emby opens in a folder, not on a list of mount
   // points, and with a single root that list holds exactly one row to click through.
@@ -180,7 +200,9 @@ export function PathBrowserDialog({
         </div>
         {goToMissed && (
           <Notice tone="warning" live={false}>
-            {t('library.browse.notUnderRoot', { name: 'SLOUCHCAT_BROWSE_ROOTS' })}
+            {t(source ? 'library.browse.notUnderSource' : 'library.browse.notUnderRoot', {
+              name: 'SLOUCHCAT_BROWSE_ROOTS',
+            })}
           </Notice>
         )}
         <div className={styles.head}>
@@ -268,7 +290,16 @@ export function PathBrowserDialog({
             variant="primary"
             isDisabled={field.trim() === ''}
             onPress={() => {
-              onApply(field.trim());
+              const path = field.trim();
+              if (source) {
+                // Only a path below one of the offered roots, as the root and the path below it.
+                const place = startPosition(roots.data, path);
+                if (!place) {
+                  setGoToMissed(true);
+                  return;
+                }
+                onApply(path, { ...place, path });
+              } else onApply(path);
               close();
             }}
           >
