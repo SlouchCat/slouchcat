@@ -9369,6 +9369,7 @@
         "wish_review": "Wünsche: Freigabe nötig",
         "recording_failed": "Aufnahmen: fehlgeschlagen",
         "recording_incomplete": "Aufnahmen: unvollständig",
+        "other": "Weiteres Ereignis",
         "help": "Wofür eine Nachricht kommt.",
         "helpAdmin": "Wofür eine Nachricht kommt. «Fehler» und «Wünsche: Freigabe nötig» gibt es nur für Administratoren."
       },
