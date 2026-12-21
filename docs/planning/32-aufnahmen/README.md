@@ -1942,6 +1942,17 @@ Entscheid abweichen, gilt der Entscheid.
 - TV: Seitenmenüs, Reihen, Fokusführung, Aufnahmetaste, Fernsehseite ohne Live-Bild (14.9).
 - Tastatur und Fokus: Bereich nach der Liste, Sprunglink, keine Fokusfalle in Auswahl und Dialogen (14.2, 14.3).
 
+**Marcos Befunde und Entscheide bei der Abnahme auf dev, 21. Dezember 2026.** Befund 1: «Wenn ich im EPG Bereich
+bin, kann ich nicht mehr zwischen Senderlisten hin und her wechseln.» Befund 2: «Zusätzlich kann ich nicht um weitere
+Tage, Stunden etc nach hinten verschieben. Sprich: Ich sehe nicht was in 3 Tagen läuft im EPG.»
+
+| Nr. | Frage | Antwort | Folge |
+|---|---|---|---|
+| E-M23 | Gruppenwahl im Programmführer (aus Befund 1, ohne Rückfrage) | Der Führer hat dieselbe Gruppenwahl wie die Senderliste («Favoriten», «Alle», Gruppen) | Gilt für jeden Programmführer, auch den über dem Live-Bild |
+| E-M24 | Wie weit voraus soll der Programmführer reichen? (heute höchstens 24 Stunden) | «Bis 7 Tage»: so weit die Programmdaten der Quelle reichen, höchstens 7 Tage | Konzept 31, 11.5 nachgeführt; `getLiveGuide` nimmt `from` bis 168 Stunden voraus und nennt `dataUntil` (Vertrag 1.60.0, additiv); das Fenster des Speichers der Programmdaten (Konzept 31, 13.2: 48 Stunden) ist noch nicht erweitert |
+| E-M25 | Wie kommt man im Programmführer zu einem späteren Tag? | «Tagesleiste und Rollen»: Über dem Raster stehen «Jetzt», «Heute», «Morgen» und die Wochentage; ein Klick springt zum Tag. Dazu rollt das Raster weiter und lädt nach | Die Achse reicht bis `dataUntil` (ohne den Wert 24 Stunden wie bisher); geladen wird nach Sichtbarkeit in Fenstern; Sprung, Anzeige des Tages und Fokus stehen beim Bau (`docs/dev/CURRENT_STATUS.md`, «Abnahme auf dev: Programmführer») |
+| E-M26 | Für welche Clients? | «Web, Handy und TV», alle drei gleich | Der Server wird in jedem Fall angepasst |
+
 ## 15. Benachrichtigungen
 
 [M DVR-002, DVR-006] Genutzt werden die vorhandenen Wege (`notify.Emit`, Eingang in der App, E-Mail, Push,

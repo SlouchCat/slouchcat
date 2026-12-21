@@ -1043,6 +1043,11 @@ der Server für das aktive Profil Fernsehen meldet. Es gibt drei Ansichten, übe
   keine Pausenansicht.
 - **Programmführer:** Zeilen sind Sender, Spalten Zeit in halben Stunden, eine Linie «jetzt», oben die
   Beschreibung der markierten Sendung. OK auf irgendeiner Zelle heisst «diesen Sender schauen». Höchstens 24 Stunden.
+  **Nachtrag 21. Dezember 2026 (Konzept 32, 14.10, E-M23 bis E-M26):** Der Programmführer hat dieselbe Gruppenwahl
+  wie die Senderliste (E-M23) und reicht so weit, wie die Programmdaten reichen, höchstens 7 Tage (E-M24), mit einer
+  Tagesleiste über dem Raster und Nachladen beim Rollen (E-M25), in Web, Handy und TV (E-M26). `getLiveGuide` nimmt
+  dafür `from` bis 168 Stunden voraus und nennt in `dataUntil`, wie weit die Daten der sichtbaren Sender reichen
+  (Vertrag 1.60.0). Die «24 Stunden» oben gelten nur noch, wenn die Antwort kein `dataUntil` trägt.
 
 | Taste (TV-App) | Im Vollbild | In der Senderliste | Im Programmführer |
 |---|---|---|---|
@@ -1260,6 +1265,8 @@ XMLTV aus einer eigenen Adresse, aus dem Verweis im Kopf einer M3U-Liste (`url-t
   das Gerät zeigt in seiner Zeitzone. Damit stimmen Sommer- und Winterzeit ohne Sonderfall (K31-F-43).
 - Gespeichert werden nur Sendungen von Kanälen, die einem eingeschalteten Sender zugeordnet sind, von 3 Stunden
   zurück bis 48 Stunden voraus [E]. Geschrieben wird in kleinen Transaktionen, je Kanal ausgetauscht.
+  (Stand 21. Dezember 2026: E-M24 verlangt bis 7 Tage; dieses Fenster des Speichers ist noch nicht erweitert,
+  siehe `docs/dev/CURRENT_STATUS.md`, «Abnahme auf dev: Programmführer».)
 - Unsaubere Daten: fehlendes Ende ist der nächste Beginn; Überschneidung wird am nächsten Beginn gekappt; Ende vor
   Beginn wird verworfen; bei gleichem Beginn gilt der letzte Eintrag. Lücken bleiben Lücken («keine Angabe»);
   erfunden wird nichts.
@@ -1660,7 +1667,7 @@ dem, was dort stand.
 | `xmltv.php` im Testbetrieb | Gebaut am 14. Dezember 2026: wie produktiv, auch im Job `live.epg.load` nach Zeitplan. Bis dahin nur auf Knopf | 5.11 aufgehoben (Marcos Entscheid vom 14. Dezember 2026) |
 | Fehlergrund | Ein misslungenes Laden hält seine Klasse (`LiveGuideProblem`: nicht erreichbar, Zeitüberschreitung, Heimnetz ohne Freigabe, Anmeldung, Fehlerantwort, zu gross, unvollständig, keine Programmdaten) und meldet `guide_failed` in der Übersicht. Nur im Speicher: Nach einem Neustart fehlt der Grund bis zum nächsten Laden | gebaut über den Plan hinaus, damit der Reiter «Programmdaten» sagt, was fehlt |
 | «Anderer …» | Operation `searchLiveEpgChannels` sucht in allen Kanälen der Programmquellen (Kennung und Anzeigename, ohne Gross/Klein, Satzzeichen, Leerraum), höchstens 50 Treffer | 13.3 Punkt 3; die Kandidaten der Vorschläge allein reichten nicht |
-| Programmführer | `getLiveGuide` mit `from` (Vorgabe jetzt) und `hours` (1 bis 24, Vorgabe 4); Beschreibung in der Antwort auf 1 000 Zeichen gekürzt, gespeichert bis 64 KiB | 11.5, 13.2 |
+| Programmführer | `getLiveGuide` mit `from` (Vorgabe jetzt; 3 Stunden zurück bis 168 Stunden voraus seit E-M24, vorher 48) und `hours` (1 bis 24, Vorgabe 4); Beschreibung in der Antwort auf 1 000 Zeichen gekürzt, gespeichert bis 64 KiB; seit Vertrag 1.60.0 `dataUntil` (Beginn der spätesten Sendung der sichtbaren Sender, höchstens jetzt plus 7 Tage) | 11.5, 13.2 |
 | Logos | Job `live.logos.fetch` täglich und nach jedem Abgleich: nur Rasterbilder, Masse vor dem Dekodieren geprüft, über `transcode` neu als WebP in der eigenen Form des Logos (längere Seite 256 px, ohne Auffüllen zum Quadrat; seit Paket 13, Nachtrag «Senderlogos in eigener Form») unter `<cacheDir>/images/live/<Sender>/`, versioniert über `logo_hash`. Ohne Freigaben, ohne Platz, ohne Zugangsdaten. Ist der Zwischenspeicher leer, antwortet der Abruf 404, nie mit einem Aufruf nach aussen. Seit dem 16. Dezember 2026 (Marcos Test mit einer Quelle von rund 25 000 Sendern): Der Job arbeitet in Portionen von 100 Logos und stellt den Rest neu an, damit wartende Jobs dazwischen drankommen; vor jedem Logo prüft er, ob der Sender noch eingeschaltet und gelistet ist und noch diese Logo-Adresse hat, sonst überspringt er ihn; Einschalten eines Senders (einzeln und in der Sammelaktion) stellt den Job an | K31-S-05, 10.3 |
 | Jetzt und Danach in den Clients | Die Clients führen die Senderliste an Sendungsgrenzen nach; die Android-Apps höchstens einmal je 60 s mit einer Streuung von 0 bis 20 s, nie während eines Wechsels | 11.1 |
 

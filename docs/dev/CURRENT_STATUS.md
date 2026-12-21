@@ -2646,6 +2646,51 @@ Belege: `vitest run src/features/livetv/LiveTvGuideGroups.test.tsx` vorher `6 fa
 E2E_PORT=8497 -- e2e/tv.spec.ts e2e/tv-guide-recordings.spec.ts` `8 passed` (neu: «the group choice of the guide page
 by keyboard»).
 
+#### Abnahme auf dev: Programmführer (21. Dezember 2026)
+
+Marcos Befunde auf dev und seine Entscheide E-M23 bis E-M26 (Gruppenwahl, Reichweite bis 7 Tage, Tagesleiste und
+Rollen, Web, Handy und TV) stehen in Konzept 32, Abschnitt 14.10, und im Entscheidungsprotokoll. Gebaut in drei
+Teilen: A Server und Vertrag, B Web, C Android.
+
+**Teil A: Server und Vertrag** (Commits `771b38793` Dienst, `4e5d2a5ec` Vertrag und Handler):
+
+- **Fenster:** `getLiveGuide` nimmt `from` von 3 Stunden zurück bis 168 Stunden (7 Tage) voraus, benannt als
+  `guideMaxBack` und `guideMaxAhead` in `server/internal/live/guide.go`; `hours` bleibt 1 bis 24. Ausserhalb ist die
+  Antwort 422 `validation_failed` mit dem Feld `from`, Code `invalid_value` (derselbe Fehler wie bei `hours`).
+  **Hinweis:** Die Grenze von 48 Stunden stand bisher nur im Vertrag; der Server prüfte `from` gar nicht. Ein Fenster
+  weiter als 3 Stunden zurück wird jetzt neu abgelehnt; Web und Apps fragen ab der laufenden halben Stunde.
+- **`dataUntil`** (neu in `LiveGuide`, wahlfrei, `date-time`, UTC): der Beginn der spätesten Sendung der Sender, die
+  das Profil am Ort der Anfrage sieht (die Senderliste von `ListChannels`: Fernsehrecht, ohne ausgeschaltete Sender,
+  unterwegs ohne die Sender «Nur im Heimnetz»), höchstens jetzt plus 7 Tage. Unabhängig von `from` und `hours`, also
+  in jedem Fenster gleich. Fehlt, wenn keiner dieser Sender eine Sendung hat, die nach jetzt beginnt; der Client
+  bleibt dann bei 24 Stunden.
+- **Kosten:** Der Wert kommt aus einer Tabelle im Speicher (Sender → Beginn der spätesten Sendung), die zusammen mit
+  «Jetzt und Danach» gelesen wird: nach jedem Laden der Programmdaten, nach einer geänderten Zuordnung und alle 30
+  Minuten. Eine Anfrage an den Führer liest dafür nichts aus der Datenbank, nur eine Schleife über die schon gelesene
+  Senderliste. Die Abfrage `ListLiveChannelLastStarts` (`server/queries/live/guide.sql`) sucht je zugeordnetem Sender
+  einmal im Primärschlüssel der Sendungen (`source_id`, `epg_channel_id`, `start_ms`); Plan laut Test:
+  `SEARCH c USING INDEX live_channels_epg (epg_source_id>?)`, `CORRELATED SCALAR SUBQUERY 1`,
+  `SEARCH p USING PRIMARY KEY (source_id=? AND epg_channel_id=?)`, kein `SCAN` der Sendungen
+  (`TestGuideDataUntilQueryUsesTheKey`). Neu ist der Wert so aktuell wie «Jetzt und Danach».
+- **Code:** `live.Service.GuideAnswer` (Sendungen und `DataUntil`), `Guide` bleibt als dessen Sendungen;
+  `model.LiveGuide`; `LiveService.GuideAnswer` in `server/internal/api/services.go`; Handler in `live_handlers.go`.
+- **Vertrag 1.60.0** (bleibt unveröffentlicht): Text von `getLiveGuide` mit Änderungsvermerk, `from` und 422
+  beschrieben, Feld `LiveGuide.dataUntil`. `task gen` hat nur `api.gen.go`, `liveq/guide.sql.go` und
+  `packages/api-client/src/generated/schema.d.ts` geändert; den Kotlin-Client erzeugt Teil C.
+- **Offen, nicht gebaut (Entscheid nötig):** Gespeichert werden Sendungen weiterhin nur bis **48 Stunden voraus**
+  (Konzept 31, 13.2 [E]; `windowAhead` in `server/internal/live/epg/reader.go`). Damit reicht `dataUntil` heute
+  höchstens rund 48 Stunden weit, und «in 3 Tagen» zeigt der Führer erst, wenn dieses Fenster auf 7 Tage wächst. Das
+  ändert den bestehenden Test `TestReaderBasic` (dort fällt «Zu weit» bei 49 Stunden heraus) und den Platz in der
+  Datenbank (etwa 3,5-mal so viele Sendungen; Grenze 2 000 Sendungen je Kanal reicht). Nach den Bauregeln nicht
+  selbst geändert.
+
+Belege Teil A: vorher rot `go test ./internal/live/ -run 'TestGuideWindowReachesSevenDays|TestGuideDataUntil'`
+(`from 168h1m0s: <nil>, want from invalid_value`, `dataUntil 0001-01-01 …, want 2026-12-23 18:07:00`, `no query
+ListLiveChannelLastStarts in guide.sql`), danach `ok`; `TestLiveGuideReach` (Paket `api`) ohne die Zuweisung im
+Handler rot (`dataUntil <nil>`), danach grün; `TestContractCoversEveryOperation`, `TestXClientsCompatibility` grün;
+`task server:check:fast BASE=HEAD` 30 Pakete `ok`; `golangci-lint` für `live`, `api`, `model`, `store/liveq`
+`0 issues`; `itemsaccess` ohne Befund; `task web:check:fast` Ausgang 0 (`tsc` mit dem neuen Typ).
+
 #### Bau: Paket 7, Schritt A (Android: gemeinsamer Kern)
 
 Was beide Apps vor den Seiten brauchen, ohne sichtbare Änderung. Commits `d8213286e` (Naht im Player),
