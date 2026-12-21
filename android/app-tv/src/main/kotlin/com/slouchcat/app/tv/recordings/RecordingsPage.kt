@@ -148,6 +148,17 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
     val rules = state.rules
     val library = state.library
     val all = state.running.total + state.upcoming.total + state.library.total + ((rules as? Loadable.Ready)?.value?.size ?: 0)
+    // Something to show, or a filter to take back: only then the hint of the menus and the chips
+    // (H-f of the design review of 7c: a page without recordings has no card with a menu).
+    val some = all > 0 || library.loaded.isNotEmpty() || state.filter != RecordingFilter.All
+    // No recording at all, known once every row and the rules are read (L-4 of the review of the
+    // correction round: not while «Läuft» or «Geplant» still load). It stays while the page reads
+    // again (the return from the guide), so the focus on the way to the guide is not lost.
+    val lists = listOf(running.items, upcoming.items, library.items, rules)
+    val read = lists.none { it is Loadable.Loading || it is Loadable.Failed }
+    var wasEmpty by rememberSaveable { mutableStateOf(false) }
+    val nothing = !some && (read || wasEmpty)
+    SideEffect { if (read) wasEmpty = nothing }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(TvDimens.xl)) {
         Column(Modifier.padding(start = start, end = TvDimens.safeX), verticalArrangement = Arrangement.spacedBy(TvDimens.l)) {
             Row(Modifier.besideClock().testTag(RecordingsPageKeys.HEAD), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.xl)) {
@@ -163,7 +174,7 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
             }
             storage?.let { RecordingStorage(it, Modifier.widthIn(max = TvDimens.Dialog.Width)) }
             // E-M21: the menu of a card is named on the page, no action is only a gesture.
-            Text(stringResource(R.string.tv_liveTv_menuHint), style = TvType.small, color = SlouchcatTheme.colors.tx3, modifier = Modifier.testTag(RecordingsPageKeys.HINT))
+            if (some) Text(stringResource(R.string.tv_liveTv_menuHint), style = TvType.small, color = SlouchcatTheme.colors.tx3, modifier = Modifier.testTag(RecordingsPageKeys.HINT))
         }
         RecordingRow(stringResource(R.string.liveTv_recordings_tabs_running), RecordingsPageKeys.RUNNING, running, recordings, focus, start)
         // Waiting ones first, with their reason (14.3).
@@ -174,7 +185,8 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
         Column(verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
             Row(Modifier.padding(start = start, end = TvDimens.safeX), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.m)) {
                 Text(stringResource(R.string.liveTv_recordings_tabs_library), style = TvType.largeStrong, modifier = Modifier.padding(end = TvDimens.l))
-                for (filter in RecordingFilter.entries) {
+                // The chips choose among recordings; without any they fall away like an empty row.
+                if (some) for (filter in RecordingFilter.entries) {
                     ControlChip(
                         filterName(filter),
                         icon = SlouchcatIcon.Filter.vector,
@@ -187,12 +199,6 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
             val empty = if (state.filter == RecordingFilter.All) stringResource(R.string.liveTv_recordings_empty_library_title) else stringResource(R.string.liveTv_recordings_emptyFilter)
             RecordingRow(null, RecordingsPageKeys.LIBRARY, library, recordings, focus, start, always = true, empty = empty, emptyBody = stringResource(R.string.tv_liveTv_recentEmptyBody).takeIf { state.filter == RecordingFilter.All })
             // No recording at all: the way to the guide below the sentence (muster page 2, TA-1).
-            // It stays while the page reads again (the return from the guide), so its focus is not
-            // lost; it does not come up while a first read is still on its way.
-            var wasEmpty by rememberSaveable { mutableStateOf(false) }
-            val read = library.items !is Loadable.Loading && library.items !is Loadable.Failed
-            val nothing = all == 0 && state.filter == RecordingFilter.All && library.loaded.isEmpty() && (read || wasEmpty)
-            SideEffect { if (read) wasEmpty = nothing }
             if (nothing && onGuide != null) {
                 Box(Modifier.padding(start = start, top = TvDimens.s)) {
                     EmptyAction(
@@ -206,7 +212,8 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
         }
     }
     // The start: the card that had the focus; one that went hands it to its neighbour of before;
-    // else the first card of the first row, else the chip «Alle».
+    // else the first card of the first row; without any recording the way to the guide (K-4 of the
+    // design review of 7c), else the chip of the filter, else «Erneut versuchen» of a row.
     val order = buildList {
         running.loaded.forEach { add(RecordingsPageKeys.card(RecordingsPageKeys.RUNNING, it.id)) }
         upcoming.loaded.forEach { add(RecordingsPageKeys.card(RecordingsPageKeys.UPCOMING, it.id)) }
@@ -223,9 +230,18 @@ private fun Rows(recordings: TvRecordings, focus: FocusMemory, start: androidx.c
         retried != null -> retried
         last != null && last in before && last !in order -> neighbourOf(last, before, order) ?: order.firstOrNull()
         else -> order.firstOrNull()
-    } ?: RecordingsPageKeys.filter(state.filter)
+    } ?: when {
+        nothing && onGuide != null -> RecordingsPageKeys.EMPTY_GUIDE
+        some -> RecordingsPageKeys.filter(state.filter)
+        else -> listOf(RecordingsPageKeys.RUNNING, RecordingsPageKeys.UPCOMING, RecordingsPageKeys.RULES, RecordingsPageKeys.LIBRARY)
+            .zip(lists)
+            .firstOrNull { (_, items) -> items is Loadable.Failed }
+            ?.let { (row, _) -> RecordingsPageKeys.retry(row) }
+            ?: RecordingsPageKeys.filter(state.filter)
+    }
     LaunchedEffect(order) { before = order }
-    focus.StartFocus(fallback, order)
+    // The fallback counts too: the page found empty only after its first frame takes the way to the guide.
+    focus.StartFocus(fallback, order, fallback)
 }
 
 @Composable

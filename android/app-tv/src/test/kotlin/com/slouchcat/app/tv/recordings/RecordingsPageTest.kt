@@ -180,16 +180,41 @@ class RecordingsPageTest {
         assertTrue(focused(RecordingsPageKeys.filter(com.slouchcat.core.media.data.RecordingFilter.Movies)))
     }
 
+    /**
+     * K-4 and H-f of the design review of 7c: a page without any recording starts on the way to the
+     * guide below its sentence; the hint of the menus and the chips fall away (nothing has a menu,
+     * nothing to filter).
+     */
     @Test
-    fun anEmptyPageSaysSoAndTheFocusIsOnTheChips() {
+    fun anEmptyPageSaysSoAndTheFocusIsOnTheWayToTheGuide() {
         open(FakeRecordings())
         pages.waitFor(s(R.string.liveTv_recordings_empty_library_title))
         assertTrue(!exists(RecordingsPageKeys.row(RecordingsPageKeys.RUNNING)))
-        assertTrue(focused(RecordingsPageKeys.filter(com.slouchcat.core.media.data.RecordingFilter.All)))
         // W-7: the way to the guide in the head and below the sentence.
         assertTrue(exists(RecordingsPageKeys.GUIDE))
         assertTrue(exists(RecordingsPageKeys.EMPTY_GUIDE))
+        assertTrue(remote.focusedLabel(), focused(RecordingsPageKeys.EMPTY_GUIDE))
+        assertTrue(!exists(RecordingsPageKeys.HINT))
+        for (filter in com.slouchcat.core.media.data.RecordingFilter.entries) assertTrue(!exists(RecordingsPageKeys.filter(filter)))
         remote.assertEveryControlReachable(pages.page)
+    }
+
+    /** L-4 of the review of the correction round: the way to the guide waits until «Läuft» is read too; with a recording there it never comes. */
+    @Test
+    fun theWayToTheGuideWaitsForEveryRow() {
+        val recordings = FakeRecordings()
+        recordings.listQueue.addLast(Triple(LiveRecordingView.LiveRecordingViewRunning, SLOW_MS, ApiResult.Ok(com.slouchcat.core.api.generated.models.LiveRecordingList(listOf(liveRecording(1, LiveRecordingState.LiveRecordingStateRecording)), 1))))
+        open(recordings)
+        pages.waitFor(s(R.string.liveTv_recordings_empty_library_title))
+        assertTrue(!exists(RecordingsPageKeys.EMPTY_GUIDE))
+        idle(SLOW_MS)
+        idle(FRAME)
+        assertTrue(exists(RecordingsPageKeys.row(RecordingsPageKeys.RUNNING)))
+        assertTrue(!exists(RecordingsPageKeys.EMPTY_GUIDE))
+        // A recording: the hint of the menus and the chips are there, the focus on its card.
+        assertTrue(exists(RecordingsPageKeys.HINT))
+        assertTrue(exists(RecordingsPageKeys.filter(com.slouchcat.core.media.data.RecordingFilter.All)))
+        assertTrue(remote.focusedLabel(), focused(RecordingTileKeys.fallback("rec-1")))
     }
 
     @Test
@@ -326,6 +351,9 @@ class RecordingsPageTest {
 
     private companion object {
         const val FRAME = 100L
+
+        /** A list that answers late. */
+        const val SLOW_MS = 2_000L
 
         /** The second width (rule 8): a TV that reports 1280 × 720 dp. */
         const val WIDE_TV = "w1280dp-h720dp-land-television-xhdpi"
