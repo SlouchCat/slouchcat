@@ -114,7 +114,7 @@ class LiveTvGuideRecordingsTest {
 
     private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
-    private fun gridFocused() = compose.onNode(hasTestTag(LiveTvGuideKeys.GRID)).fetchSemanticsNode().config.contains(SemanticsProperties.Focused)
+    private fun gridFocused() = compose.onNode(hasTestTag(LiveTvGuideKeys.GRID)).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
 
     /** The page «Fernsehen», then the picture (OK on the first line), then the guide over it. */
     private fun openGuide() {

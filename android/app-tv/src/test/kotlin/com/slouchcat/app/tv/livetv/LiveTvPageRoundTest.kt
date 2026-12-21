@@ -130,7 +130,7 @@ class LiveTvPageRoundTest {
 
     private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
-    private fun focusedTag(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().any { it.config.contains(SemanticsProperties.Focused) }
+    private fun focusedTag(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().any { it.config.getOrElse(SemanticsProperties.Focused) { false } }
 
     private val inPage = hasAnyAncestor(hasTestTag(LiveTvPageKeys.PAGE))
 
@@ -295,6 +295,28 @@ class LiveTvPageRoundTest {
         assertTrue(remote.focusedLabel(), remote.focusedLabel() != "nothing")
     }
 
+    /**
+     * B-2 of the second review: «Erneut versuchen» of a block that loads a while: the answer counts only
+     * once the block was seen loading, so the focus goes to its first entry and is not lost with the button.
+     */
+    @Test
+    fun theRetryOfABlockThatLoadsAWhileHandsTheFocusToItsFirstEntry() {
+        val recordings = withRunning()
+        recordings.listQueue.addLast(Triple(LiveRecordingView.LiveRecordingViewRunning, 0L, ApiResult.Offline))
+        open(recordings)
+        assertTrue(exists(RecordingsAreaKeys.retry("running")))
+        recordings.listQueue.addLast(Triple(LiveRecordingView.LiveRecordingViewRunning, SLOW_MS, ApiResult.Ok(com.slouchcat.core.api.generated.models.LiveRecordingList(listOf(liveRecording(1, LiveRecordingState.LiveRecordingStateRecording)), 1))))
+        compose.onNode(hasTestTag(RecordingsAreaKeys.retry("running"))).requestFocus()
+        remote.settle()
+        remote.ok()
+        idle(FRAME)
+        assertTrue(!exists(RecordingsAreaKeys.retry("running")))
+        idle(SLOW_MS)
+        idle(FRAME)
+        assertTrue(exists(RecordingTileKeys.line("rec-1")))
+        assertTrue(remote.focusedLabel(), focusedTag(RecordingTileKeys.line("rec-1")))
+    }
+
     /** H-14: digits jump to the number, Channel + and − page through the list, the button «Programmführer» opens the guide. */
     @Test
     fun digitsChannelKeysAndTheGuideButton() {
@@ -337,6 +359,9 @@ class LiveTvPageRoundTest {
         const val FRAME = 100L
         const val CHANNELS = 40
         const val HOLD_MS = 1_000L
+
+        /** A list that answers after a while. */
+        const val SLOW_MS = 2_000L
 
         /** The second width (rule 8): a TV that reports 1280 × 720 dp. */
         const val WIDE_TV = "w1280dp-h720dp-land-television-xhdpi"

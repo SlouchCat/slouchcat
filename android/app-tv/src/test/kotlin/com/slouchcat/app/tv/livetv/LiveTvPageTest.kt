@@ -235,7 +235,7 @@ class LiveTvPageTest {
         remote.right()
         remote.assertFocused(s(R.string.liveTv_recordings_row_record, "ZDF"))
         remote.right()
-        assertTrue(remote.focusedLabel(), compose.onNode(hasTestTag(RecordingTileKeys.line("rec-1"))).fetchSemanticsNode().config.contains(SemanticsProperties.Focused))
+        assertTrue(remote.focusedLabel(), compose.onNode(hasTestTag(RecordingTileKeys.line("rec-1"))).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false })
         remote.left()
         remote.assertFocused(s(R.string.liveTv_recordings_row_record, "ZDF"))
         remote.assertEveryControlReachable(inPage)
@@ -247,7 +247,7 @@ class LiveTvPageTest {
         remote.back()
         idle(FRAME)
         assertTrue(!exists(RecordingMenuKeys.STOP))
-        assertTrue(compose.onNode(hasTestTag(RecordingTileKeys.line("rec-1"))).fetchSemanticsNode().config.contains(SemanticsProperties.Focused))
+        assertTrue(compose.onNode(hasTestTag(RecordingTileKeys.line("rec-1"))).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false })
     }
 
     @Test

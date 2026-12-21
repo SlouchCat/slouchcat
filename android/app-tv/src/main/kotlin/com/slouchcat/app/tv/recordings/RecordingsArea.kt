@@ -76,10 +76,12 @@ internal fun RecordingsArea(recordings: TvRecordings, focus: FocusMemory, onAll:
     val storage = (state.storage as? Loadable.Ready)?.value
     val folderGone = storage?.state == LiveRecordingFolderState.LiveRecordingFolderStateUnavailable
     // The block whose «Erneut versuchen» was chosen: once it answers, the focus goes to its first
-    // entry (or back to the button), not lost with the button (H-9 of the review of 7c).
-    var pending by remember { mutableStateOf<String?>(null) }
+    // entry (or back to the button), not lost with the button (H-9 of the review of 7c). The state
+    // may reach the page a frame after the choice: the old failure counts as no answer until the
+    // block was seen loading or its state changed (B-2 of the second review).
+    var pending by remember { mutableStateOf<PendingRetry?>(null) }
     val retry: (String) -> Unit = { name ->
-        pending = name
+        pending = PendingRetry(name, blockState(name, recordings))
         if (name == STORAGE) recordings.retry() else recordings.retryRow(tabOf(name))
     }
     Column(
@@ -144,12 +146,33 @@ internal fun RecordingsArea(recordings: TvRecordings, focus: FocusMemory, onAll:
             }
         }
     }
-    val answered = pending?.let { blockAnswer(it, recordings) }
-    LaunchedEffect(pending, answered) {
-        val name = pending ?: return@LaunchedEffect
-        val target = answered ?: return@LaunchedEffect
+    val waiting = pending
+    val answered = waiting?.let { blockAnswer(it.name, recordings) }
+    val fresh = waiting != null && (waiting.seen || blockState(waiting.name, recordings) !== waiting.before)
+    LaunchedEffect(waiting, answered, fresh) {
+        val now = waiting ?: return@LaunchedEffect
+        if (answered == null) {
+            if (!now.seen) pending = now.copy(seen = true)
+            return@LaunchedEffect
+        }
+        if (!fresh) return@LaunchedEffect
         pending = null
-        focus.focus(target.ifEmpty { if (onAll != null) RecordingsAreaFocus.ALL else RecordingsAreaFocus.retry(name) })
+        focus.focus(answered.ifEmpty { if (onAll != null) RecordingsAreaFocus.ALL else RecordingsAreaFocus.retry(now.name) })
+    }
+}
+
+/** «Erneut versuchen» of the block [name] on its way: its state at the choice ([before]) and whether it was seen loading. */
+private data class PendingRetry(val name: String, val before: Any?, val seen: Boolean = false)
+
+/** The state of the block [name] as the view model hands it on: a new reading is a new object. */
+private fun blockState(name: String, recordings: TvRecordings): Any? {
+    val state = recordings.state
+    return when (name) {
+        STORAGE -> state.storage
+        RUNNING -> state.running.items
+        UPCOMING -> state.upcoming.items
+        RULES -> state.rules
+        else -> state.library.items
     }
 }
 

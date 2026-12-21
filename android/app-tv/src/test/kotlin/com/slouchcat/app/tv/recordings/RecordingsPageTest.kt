@@ -96,7 +96,7 @@ class RecordingsPageTest {
 
     private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
-    private fun focused(tag: String) = compose.onNode(hasTestTag(tag)).fetchSemanticsNode().config.contains(SemanticsProperties.Focused)
+    private fun focused(tag: String) = compose.onNode(hasTestTag(tag)).fetchSemanticsNode().config.getOrElse(SemanticsProperties.Focused) { false }
 
     private fun full() = FakeRecordings(
         views = mutableMapOf(

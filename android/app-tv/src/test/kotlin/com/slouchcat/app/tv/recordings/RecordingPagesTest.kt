@@ -92,7 +92,7 @@ class RecordingPagesTest {
 
     private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
-    private fun focused(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().any { it.config.contains(SemanticsProperties.Focused) }
+    private fun focused(tag: String) = compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().any { it.config.getOrElse(SemanticsProperties.Focused) { false } }
 
     private fun focusCard(id: String) {
         compose.onNode(hasTestTag(RecordingTileKeys.fallback(id))).requestFocus()
