@@ -723,13 +723,13 @@ test('recording from the live player by keyboard: «Aufnehmen», `r`, «● Aufn
   }
 });
 
-test('a refusal for the quota under the guide over the picture leaves nothing unseen to focus @keyboard', async ({
+test('a refusal for the quota stands over the guide over the picture, its way in reach of Tab @keyboard', async ({
   page,
   owner,
 }) => {
-  // Review of the correction round B5 to B7, N-2: `r` at a cell of the guide over the picture,
-  // the quota refuses; the message is said, but its way to «Aufnahmen» is not rendered while the
-  // guide covers it, so Tab and Shift+Tab reach nothing unseen. Closing the guide brings it back.
+  // `r` at a cell of the guide over the picture, the quota refuses: the message is seen under the
+  // head of the guide with its way to «Aufnahmen» (N-3 of the design review of the web guide); the
+  // focus stays on the cell, and Tab and Shift+Tab reach nothing unseen.
   await removeSources(owner);
   try {
     await addListFile(owner, SOURCE);
@@ -787,10 +787,26 @@ test('a refusal for the quota under the guide over the picture leaves nothing un
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Aufnehmen', exact: true }).focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByText(/Das Aufnahmekontingent des Kontos ist erreicht/)).toBeAttached();
-    await expect(page.getByRole('link', { name: 'Aufnahmen', exact: true })).toHaveCount(0);
+    const way = page.getByRole('link', { name: 'Aufnahmen', exact: true });
+    await expect(way).toBeVisible();
+    await expectFocusOn(page, cell);
+    // Nothing lies over it, and it covers neither the head nor the cell.
+    const message = page.locator('[aria-live]').filter({ hasText: 'Das Aufnahmekontingent' });
+    await message.click({ trial: true });
+    await expect(message).toHaveCount(1);
+    const box = (await message.boundingBox())!;
+    const close = guide.getByRole('button', { name: 'Programmführer schliessen' });
+    const head = (await close.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(head.y + head.height);
+    expect(box.y).toBeLessThanOrEqual(head.y + head.height + 24);
+    expect(box.y + box.height).toBeLessThanOrEqual((await cell.boundingBox())!.y);
+    // The message of the player behind the guide is unseen, but still there to be said (R-3).
+    await expect(page.getByRole('status').filter({ hasText: 'Nochmals' })).toHaveCount(1);
+    await expect(page.getByRole('button', { name: 'Nochmals' })).toBeHidden();
 
-    // Every stop of Tab and Shift+Tab is a visible element outside the covered message.
+    // Every stop of Tab and Shift+Tab is a visible element; the way is one of them.
+    let stops = 0;
+    const isActive = (element: Element) => element === document.activeElement;
     const unseen = () =>
       page.evaluate(() => {
         const active = document.activeElement;
@@ -798,10 +814,13 @@ test('a refusal for the quota under the guide over the picture leaves nothing un
         if (active.closest('[data-covered]')) return true;
         return !active.checkVisibility({ opacityProperty: true, visibilityProperty: true });
       });
-    for (const key of ['Shift+Tab', 'Shift+Tab', 'Tab', 'Tab', 'Tab']) {
+    for (const key of ['Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Tab', 'Tab', 'Tab']) {
       await page.keyboard.press(key);
       expect(await unseen(), key).toBe(false);
+      if (key === 'Shift+Tab') stops += (await way.evaluate(isActive)) ? 1 : 0;
     }
+    // Days, groups, «Schliessen», then the way: one stop.
+    expect(stops).toBe(1);
 
     await cell.focus();
     await page.keyboard.press('Escape');

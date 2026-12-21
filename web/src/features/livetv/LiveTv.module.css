@@ -1424,13 +1424,28 @@
   );
 }
 
-/* Under the open guide: neither seen nor reached by Tab, and there again when it closes. */
-.center[data-covered] {
-  visibility: hidden;
+/* The guide open over the picture: over it, right under its head. */
+.player .playerOutcome[data-guide] {
+  inset-block-start: calc(var(--sc-space-6) + var(--sc-control-height) + var(--sc-space-2));
+  z-index: var(--sc-z-toast);
 }
 
-/* Under an open list or guide: unseen and not in the way, still in the page for its regions. */
+/* The head of a guide that scrolls on a low screen (as above). */
+@media (height < 40rem), (width < 768px) and (height < 48rem) {
+  .player .playerOutcome[data-guide] {
+    inset-block-start: calc(var(--sc-control-height) + var(--sc-space-4) + var(--sc-space-1));
+  }
+}
+
+/* The message under an open list, the player's own under the guide: unseen and not in the way,
+   still in the page for its regions. */
+.center[data-covered],
 .playerOutcome[data-covered] {
   opacity: 0;
   pointer-events: none;
+}
+
+/* Nothing unseen takes the focus. */
+.center[data-covered] :is(a, button) {
+  visibility: hidden;
 }

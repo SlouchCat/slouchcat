@@ -177,7 +177,7 @@ describe('recording from the live player', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   }
 
-  it('renders no way to «Aufnahmen» while the guide covers the message (N-2)', async () => {
+  it('shows the message with its way over the guide, once, and leaves the focus on the cell (N-3)', async () => {
     setup(news, {
       routes: { 'POST /live/recordings': () => problem(409, 'recording_quota_reached') },
     });
@@ -190,9 +190,12 @@ describe('recording from the live player', () => {
     await userEvent.keyboard('r');
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
-    // The message is said (its regions stay), but nothing of it can take the focus unseen.
-    expect(await screen.findByText(QUOTA)).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Aufnahmen' })).toBeNull();
+    // One message, said once, seen over the guide with the way to make room.
+    const message = await screen.findByText(QUOTA);
+    expect(message.closest('[aria-live]')).toHaveAttribute('aria-live', 'assertive');
+    expect(message.closest('[data-covered]')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Aufnahmen' })).toBeVisible();
+    await waitFor(() => expect(cell).toHaveFocus());
     await userEvent.click(
       within(guide).getByRole('button', { name: /Schliessen|Programmführer schliessen/ }),
     );
@@ -223,7 +226,7 @@ describe('recording from the live player', () => {
     await waitFor(() => expect(screen.queryByText(QUOTA)).toBeNull());
   });
 
-  it('hides «● Aufnahme» and the message under the open guide (H-5)', async () => {
+  it('hides «● Aufnahme» under the open guide, not the message (H-5, N-3)', async () => {
     setup({ ...news, recording: { id: 'r1', state: 'recording', canEdit: true } });
     const { container } = renderApp('/tv/7');
     await frame();
@@ -234,9 +237,16 @@ describe('recording from the live player', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Programmführer' }));
     await screen.findByRole('region', { name: 'Programmführer' });
     expect(screen.queryByText('Aufnahme', { selector: 'span' })).toBeNull();
-    expect(container.querySelector('[data-covered]')).not.toBeNull();
-    // Still in the page for its regions, unseen.
-    expect(screen.getByText('Diese Sendung wird schon aufgenommen.')).toBeInTheDocument();
+    const message = screen.getByText('Diese Sendung wird schon aufgenommen.');
+    expect(message.closest('[data-covered]')).toBeNull();
+    // Under the list over the picture it is unseen, still in the page for its regions.
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Programmführer' })).toBeNull(),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Senderliste' }));
+    await waitFor(() => expect(container.querySelector('[data-covered]')).not.toBeNull());
+    expect(message.closest('[data-covered]')).not.toBeNull();
   });
 
   it('opens a recording the profile may not change, and shows no mark for a waiting one', async () => {
@@ -301,6 +311,8 @@ describe('recording from the live player', () => {
     expect(rest).toHaveAccessibleName('Sieben: Keine Programmdaten');
     await userEvent.keyboard('r');
     expect(screen.queryByRole('dialog')).toBeNull();
+    const said = screen.getByText('Keine Programmdaten', { selector: '[aria-live] *' });
+    expect(said.closest('[data-covered]')).toBeNull();
     await userEvent.click(rest);
     const menu = await screen.findByRole('menu');
     expect(within(menu).queryByRole('menuitem', { name: /Aufnehmen/ })).toBeNull();

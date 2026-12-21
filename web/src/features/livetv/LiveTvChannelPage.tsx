@@ -424,8 +424,9 @@ export function LiveTvChannelPage() {
     });
   }, []);
   const layerOpen = listOpen || guideOpen;
-  // The message over the picture is unseen under a layer and with the hidden controls.
-  const outcomeCovered = layerOpen || !overlay.visible;
+  // The message over the picture is unseen under the list and with the hidden controls. Over the
+  // guide it is seen: an order given there may be refused (N-3).
+  const outcomeCovered = listOpen || (!guideOpen && !overlay.visible);
 
   // Recordings (concept 32, 14.5; package 6 step B7): only with a recording folder. Without the TV
   // right the server answers 404, so the storage is not asked then; a folder `unset`, no answer or
@@ -911,10 +912,14 @@ export function LiveTvChannelPage() {
 
       {/* Always there with a folder, so the first message is announced; empty they take no room. */}
       {recordings && (
-        // Under an open layer it stays in place but unseen (H-5): its regions still speak, and
-        // the message is there again when the layer closes.
+        // Under the open list it stays in place but unseen (H-5): its regions still speak, and
+        // the message is there again when the list closes. The guide has it under its head.
         // It goes with the hidden controls as well and is there again with them (N-3).
-        <div className={styles.playerOutcome} data-covered={outcomeCovered || undefined}>
+        <div
+          className={styles.playerOutcome}
+          data-covered={outcomeCovered || undefined}
+          data-guide={guideOpen || undefined}
+        >
           <OutcomeRegions outcome={outcome} covered={outcomeCovered} />
         </div>
       )}
