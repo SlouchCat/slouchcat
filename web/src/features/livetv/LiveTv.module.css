@@ -1094,6 +1094,9 @@
   min-inline-size: 0;
   padding-inline: var(--sc-space-2);
 
+  /* Its text and what fades it stand on its ground, below its focus ring. */
+  isolation: isolate;
+
   /* Not `hidden`: that would make the cell the scroller its text sticks to (D-1). */
   overflow: clip;
   border-radius: var(--sc-radius-sm);
@@ -1112,6 +1115,7 @@
   position: absolute;
   inset-block: 1px;
   inset-inline-end: 1px;
+  z-index: -1;
   inline-size: var(--sc-space-2);
   background-image: linear-gradient(to right, transparent, var(--guide-cell-ground));
   pointer-events: none;
@@ -1123,6 +1127,9 @@
 .guideCellBody {
   position: sticky;
   inset-inline-start: calc(var(--guide-channel) + var(--sc-space-2));
+
+  /* Under the focus ring of the cell, as what fades it. */
+  z-index: -1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
