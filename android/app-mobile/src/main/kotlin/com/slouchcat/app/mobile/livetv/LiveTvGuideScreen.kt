@@ -65,6 +65,7 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -297,8 +298,11 @@ private fun Description(ui: LiveTvGuideUi, events: LiveTvGuideEvents, recordings
             }
         }
         if (recordings != null && cell != null && row != null) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                GuideRecordingActions(row, cell, ui.now, recordings)
+            // Only with a button: an empty row would add the column's gap of 8 dp (H-j of the review of 7b).
+            if (guideRecordingActions(row, cell, ui.now, recordings.onAll != null).isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GuideRecordingActions(row, cell, ui.now, recordings)
+                }
             }
             GuideRecordingNote(row, cell, ui.now)
         }
@@ -319,7 +323,8 @@ private fun GuideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: I
     val running = cell.holds(now)
     val title = programme?.title ?: row.channel.name
     val open = recordings.onAll
-    if (cell.end > now && mark == null) {
+    val shown = guideRecordingActions(row, cell, now, open != null)
+    if (GuideAction.Record in shown) {
         SlouchcatButton(
             stringResource(R.string.liveTv_recordings_choice_record),
             // Without a programme (no data, a gap) always from now (W-C of the review of 7b).
@@ -332,7 +337,7 @@ private fun GuideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: I
             modifier = Modifier.testTag(LiveTvGuideKeys.RECORD),
         )
     }
-    if (mark != null && open != null) {
+    if (GuideAction.Open in shown && mark != null && open != null) {
         SlouchcatButton(
             stringResource(R.string.liveTv_recordings_choice_open),
             onClick = {
@@ -343,7 +348,7 @@ private fun GuideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: I
             modifier = Modifier.testTag(LiveTvGuideKeys.OPEN_RECORDING),
         )
     }
-    if (cell.end > now && mark != null && mark.canEdit == true) {
+    if (GuideAction.Stop in shown && mark != null) {
         val recording = mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording
         SlouchcatButton(
             stringResource(if (recording) R.string.liveTv_recordings_choice_stop else R.string.liveTv_recordings_choice_cancel),
@@ -354,13 +359,27 @@ private fun GuideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: I
         )
     }
     // A programme a series rule covers, also a planned episode of it (W-A of the review of 7b).
-    if (programme?.seriesRule != null && open != null) {
+    if (GuideAction.Rule in shown && open != null) {
         SlouchcatButton(
             stringResource(R.string.liveTv_recordings_choice_rule),
             onClick = { open(RecordingsTab.Rules) },
             kind = ButtonKind.Ghost,
             modifier = Modifier.testTag(if (mark == null) LiveTvGuideKeys.OPEN_RECORDING else LiveTvGuideKeys.OPEN_RULE),
         )
+    }
+}
+
+/** A button of the description that fits the recording, in the order it stands. */
+internal enum class GuideAction { Record, Open, Stop, Rule }
+
+/** The buttons [GuideRecordingActions] shows for [cell]; [pages]: the page «Aufnahmen» is there. */
+internal fun guideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: Instant, pages: Boolean): List<GuideAction> {
+    val mark = cell.programme?.recording
+    return buildList {
+        if (cell.end > now && mark == null) add(GuideAction.Record)
+        if (mark != null && pages) add(GuideAction.Open)
+        if (cell.end > now && mark != null && mark.canEdit == true) add(GuideAction.Stop)
+        if (cell.programme?.seriesRule != null && pages) add(GuideAction.Rule)
     }
 }
 
@@ -407,6 +426,17 @@ internal fun marksOf(programme: LiveProgramme?): List<GuideMark> {
 internal fun guideMarkWords(cellWidth: Dp, rowHeight: Dp, titleLine: Dp, markLine: Dp): Boolean =
     cellWidth >= NARROW && rowHeight - CELL_INSET >= titleLine * 2 + markLine
 
+/**
+ * Whether the words of all the marks of a cell fit on its line (M-1 of the review of 7b): each a
+ * dot, a gap and its word ([wordWidths], measured once), the gap between them, inside the cell's
+ * padding. Else no word at all: the dots and the edge stay, the words are in the cell's label.
+ */
+internal fun guideMarksFit(cellWidth: Dp, wordWidths: List<Dp>): Boolean {
+    if (wordWidths.isEmpty()) return true
+    val needed = wordWidths.fold(0.dp) { sum, word -> sum + DOT + MARK_WORD_GAP + word } + MARKS_GAP * (wordWidths.size - 1)
+    return needed <= cellWidth - CELL_END - CELL_PADDING * 2
+}
+
 @Composable
 private fun markText(mark: GuideMark): String = stringResource(
     when (mark) {
@@ -442,7 +472,7 @@ private fun MarkDot(mark: GuideMark, modifier: Modifier = Modifier) {
 /** A mark with its dot and its word. */
 @Composable
 private fun MarkLabel(mark: GuideMark, style: TextStyle, modifier: Modifier = Modifier, wordModifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(MARK_WORD_GAP), verticalAlignment = Alignment.CenterVertically) {
         MarkDot(mark)
         Text(markText(mark), style = style, color = SlouchcatTheme.colors.tx2, maxLines = 1, modifier = wordModifier)
     }
@@ -453,16 +483,17 @@ private fun MarkLabel(mark: GuideMark, style: TextStyle, modifier: Modifier = Mo
 @Composable
 private fun GuideLegend() {
     val c = SlouchcatTheme.colors
-    val legend = stringResource(R.string.liveTv_recordings_guide_legend)
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        FlowRow(
-            Modifier.testTag(LiveTvGuideKeys.LEGEND).semantics(mergeDescendants = true) { contentDescription = legend },
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+    val hint = stringResource(R.string.liveTv_recordings_guide_hint)
+    // One announcement: what the dots are, their three words and the sentence (H-a of the review of 7b, like the TV).
+    val said = (listOf(stringResource(R.string.liveTv_recordings_guide_legend)) + GuideMark.entries.map { markText(it) } + hint).joinToString(stringResource(R.string.format_separator))
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag(LiveTvGuideKeys.LEGEND).semantics(mergeDescendants = true) { contentDescription = said },
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             GuideMark.entries.forEach { MarkLabel(it, SlouchcatType.caption) }
         }
-        Text(stringResource(R.string.liveTv_recordings_guide_hint), style = SlouchcatType.caption, color = c.tx2)
+        Text(hint, style = SlouchcatType.caption, color = c.tx2)
     }
 }
 
@@ -479,6 +510,12 @@ private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvG
     val content = PER_MINUTE * LiveGuideTimes.minutes(ui.from, ui.until)
     val rowHeight = rowHeight()
     val current by rememberUpdatedState(events)
+    // The words of the marks, measured once for the grid at the font of the device (M-1 of the review of 7b).
+    val measurer = rememberTextMeasurer()
+    val words = GuideMark.entries.map { markText(it) }
+    val wordWidths: Map<GuideMark, Dp> = remember(measurer, words, density) {
+        GuideMark.entries.zip(words).associate { (mark, word) -> mark to with(density) { measurer.measure(word, SlouchcatType.badge, maxLines = 1).size.width.toDp() } }
+    }
     BoxWithConstraints(modifier.testTag(LiveTvGuideKeys.GRID).clipToBounds()) {
         val viewPx = with(density) { (maxWidth - CHANNEL_WIDTH).toPx() }
         val perMinutePx = with(density) { PER_MINUTE.toPx() }
@@ -486,7 +523,7 @@ private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvG
             TimeHeader(ui, scroll, content, locale)
             LazyColumn(Modifier.fillMaxSize(), state = rows) {
                 itemsIndexed(ui.rows, key = { _, r -> r.channel.id }) { index, row ->
-                    GuideRow(row, index, ui, logo, scroll, content, rowHeight, locale, events, marks)
+                    GuideRow(row, index, ui, logo, scroll, content, rowHeight, locale, events, if (marks) wordWidths else null)
                 }
             }
         }
@@ -575,7 +612,8 @@ private fun GuideRow(
     rowHeight: Dp,
     locale: Locale,
     events: LiveTvGuideEvents,
-    marks: Boolean,
+    /** With recordings: the widths of the words of the marks; `null` shows no mark. */
+    wordWidths: Map<GuideMark, Dp>?,
 ) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(8.dp)
@@ -596,10 +634,11 @@ private fun GuideRow(
                 row.cells.forEachIndexed { n, cell ->
                     val on = chosenRow && n == ui.cell
                     val past = cell.end <= ui.now
-                    val shown = if (marks) marksOf(cell.programme) else emptyList()
+                    val shown = if (wordWidths != null) marksOf(cell.programme) else emptyList()
                     val label = (listOf(cellLabel(row, cell, ui, locale)) + shown.map { markText(it) }).joinToString(stringResource(R.string.format_separator))
                     val width = PER_MINUTE * LiveGuideTimes.minutes(cell.start, cell.end)
-                    val words = shown.isNotEmpty() && guideMarkWords(width, rowHeight, titleLine, markLine)
+                    val words = shown.isNotEmpty() && guideMarkWords(width, rowHeight, titleLine, markLine) &&
+                        guideMarksFit(width, shown.map { wordWidths?.get(it) ?: 0.dp })
                     // Without the words the dots still need a line: the title keeps one line when two do not fit beside them.
                     val twoLines = width >= NARROW && (shown.isEmpty() || words || rowHeight - CELL_INSET >= titleLine * 2 + DOT + 4.dp)
                     Box(
@@ -607,8 +646,9 @@ private fun GuideRow(
                             .offset(x = PER_MINUTE * LiveGuideTimes.minutes(ui.from, cell.start))
                             .width(width)
                             .fillMaxHeight()
-                            .padding(end = 2.dp)
-                            .clip(shape)
+                            .padding(end = CELL_END)
+                            // A layer for the edge's corners only where there is an edge (H-b of the review of 7b).
+                            .then(if (shown.isNotEmpty()) Modifier.clip(shape) else Modifier)
                             .background(if (on) c.s3 else if (cell.holds(ui.now)) c.s2 else c.s1, shape)
                             .clickable(role = Role.Button) { events.onChoose(index, cell.start) }
                             .semantics {
@@ -621,10 +661,7 @@ private fun GuideRow(
                         shown.firstOrNull()?.let { first ->
                             Box(Modifier.align(Alignment.CenterStart).width(EDGE).fillMaxHeight().background(markColor(first)).testTag(LiveTvGuideKeys.edge(row.channel.id, n)))
                         }
-                        Column(
-                            Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalArrangement = if (shown.isEmpty()) Arrangement.Center else Arrangement.SpaceBetween,
-                        ) {
+                        val title = @Composable {
                             Text(
                                 cellTitle(row, cell),
                                 style = SlouchcatType.bodySmall.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
@@ -634,11 +671,17 @@ private fun GuideRow(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.clearAndSetSemantics {},
                             )
-                            if (shown.isNotEmpty()) {
+                        }
+                        val inner = Modifier.fillMaxSize().padding(horizontal = CELL_PADDING, vertical = 4.dp)
+                        if (shown.isEmpty()) {
+                            Box(inner, contentAlignment = Alignment.CenterStart) { title() }
+                        } else {
+                            Column(inner, verticalArrangement = Arrangement.SpaceBetween) {
+                                title()
                                 // The words are in the cell's label already: shown, not read twice.
                                 Row(
                                     Modifier.testTag(LiveTvGuideKeys.mark(row.channel.id, n)),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(MARKS_GAP),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     shown.forEach { mark ->
@@ -712,6 +755,12 @@ internal val CELL_INSET = 12.dp
 /** The edge of a marked cell and the dot of a mark. */
 private val EDGE = 3.dp
 private val DOT = 6.dp
+
+/** The gap after a cell, its padding at the sides, between a dot and its word, and between two marks. */
+private val CELL_END = 2.dp
+private val CELL_PADDING = 8.dp
+private val MARK_WORD_GAP = 4.dp
+private val MARKS_GAP = 8.dp
 private const val MILLIS_PER_MINUTE = 60_000f
 
 /** Hochkant the description takes at most this share of the height, quer this share of the width. */

@@ -368,7 +368,9 @@ class LiveTvGuideRecordingsTest {
     @Test @Config(qualifiers = PHONE)
     fun theLegendAndTheRecordingsButton() {
         show(ready(0, t("2026-12-11T20:00:00Z")))
-        assertEquals(s(R.string.liveTv_recordings_guide_legend), label(LiveTvGuideKeys.LEGEND))
+        // One announcement with the three words and the sentence (H-a of the review of 7b; before: the heading alone).
+        val said = listOf(R.string.liveTv_recordings_guide_legend, R.string.liveTv_recordings_mark_planned, R.string.liveTv_recordings_mark_running, R.string.liveTv_recordings_mark_series, R.string.liveTv_recordings_guide_hint)
+        assertEquals(said.joinToString(s(R.string.format_separator)) { s(it) }, label(LiveTvGuideKeys.LEGEND))
         assertTrue(compose.onAllNodes(hasText(s(R.string.liveTv_recordings_guide_hint))).fetchSemanticsNodes().isNotEmpty())
         assertTrue("legend above the grid", bounds(LiveTvGuideKeys.LEGEND).bottom <= bounds(LiveTvGuideKeys.GRID).top)
         compose.onNodeWithTag(LiveTvGuideKeys.ALL).assertContentDescriptionEquals(s(R.string.liveTv_recordings_title)).performClick()
