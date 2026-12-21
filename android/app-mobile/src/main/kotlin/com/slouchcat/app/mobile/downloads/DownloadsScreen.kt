@@ -174,6 +174,19 @@ private fun ViewerRow(state: DownloadsUiState, events: DownloadsEvents) {
     )
 }
 
+/**
+ * The shares of downloads and other data in the bar, each at least a sliver while there is room; a
+ * device nearly full of downloads gives the rest to the other data and never throws (H-m of the review of 7b).
+ */
+internal fun storageShares(downloads: Long, other: Long, total: Long): Pair<Float, Float> {
+    val totalBytes = total.coerceAtLeast(1).toFloat()
+    val a = (downloads / totalBytes).coerceIn(MIN_SHARE, 1f)
+    val o = (other / totalBytes).coerceIn(0f, 1f - a).coerceAtLeast(minOf(MIN_SHARE, 1f - a))
+    return a to o
+}
+
+private const val MIN_SHARE = 0.006f
+
 /** `md-store`: downloads, other data and free space of the device's volume (9.4). */
 @Composable
 private fun StorageCard(storage: Storage) {
@@ -184,9 +197,7 @@ private fun StorageCard(storage: Storage) {
     val other = (storage.total - storage.free - storage.downloads).coerceAtLeast(0)
     val otherText = fileSize(other)
     val bar = stringResource(R.string.app_downloads_storageBarApps, used, otherText, free)
-    val totalBytes = storage.total.coerceAtLeast(1).toFloat()
-    val a = (storage.downloads / totalBytes).coerceIn(0.006f, 1f)
-    val o = (other / totalBytes).coerceIn(0.006f, 1f - a)
+    val (a, o) = storageShares(storage.downloads, other, storage.total)
     StorageCard(
         bar,
         listOf(StorageShare(a, c.accent), StorageShare(o, c.tx3)),
