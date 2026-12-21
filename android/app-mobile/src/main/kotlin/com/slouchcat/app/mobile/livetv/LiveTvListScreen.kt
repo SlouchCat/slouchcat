@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.design.Badge
+import com.slouchcat.core.design.BadgeTone
 import com.slouchcat.core.design.SlouchcatChip
 import com.slouchcat.core.design.SlouchcatDimens
 import com.slouchcat.core.design.SlouchcatIcon
@@ -46,6 +48,7 @@ import com.slouchcat.core.strings.R
 object LiveTvListKeys {
     const val LIST = "livetv-list"
     const val GROUPS = "livetv-groups"
+    const val LAST_WATCHED = "livetv-last-watched"
 
     fun row(channelId: Long) = "livetv-row-$channelId"
 
@@ -106,16 +109,16 @@ fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, lo
         }
         LazyColumn(state = rows, contentPadding = PaddingValues(bottom = 24.dp)) {
             items(shown, key = { it.id }) { channel ->
-                ChannelRow(channel, current = channel.id == ui.channel?.id, clock, logo, onStar = { events.onFavorite(channel.id) }) {
+                ChannelRow(channel, current = channel.id == ui.channel?.id, lastWatched = channel.id == ui.remembered, clock, logo, onStar = { events.onFavorite(channel.id) }) {
                     events.onPlay(channel.id)
                     onChosen()
                 }
             }
         }
     }
-    // The list opens at the channel shown; a group of its own opens at its first channel.
-    LaunchedEffect(ui.group) {
-        val index = shown.indexOfFirst { it.id == ui.channel?.id }
+    // The list opens at the channel shown, else at the one watched last (E-M2); a group of its own opens at its first channel.
+    LaunchedEffect(ui.group, ui.remembered) {
+        val index = shown.indexOfFirst { it.id == (ui.channel?.id ?: ui.remembered) }
         if (index > 0) rows.scrollToItem(index)
     }
 }
@@ -126,7 +129,7 @@ fun LiveTvChannelList(ui: LiveTvUi, events: LiveTvEvents, clock: LiveTvClock, lo
  * own (K31-F-52: no long press needed); the channel shown framed in the accent.
  */
 @Composable
-private fun ChannelRow(channel: LiveChannel, current: Boolean, clock: LiveTvClock, logo: (LiveChannel) -> Any?, onStar: () -> Unit, onClick: () -> Unit) {
+private fun ChannelRow(channel: LiveChannel, current: Boolean, lastWatched: Boolean, clock: LiveTvClock, logo: (LiveChannel) -> Any?, onStar: () -> Unit, onClick: () -> Unit) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -153,6 +156,8 @@ private fun ChannelRow(channel: LiveChannel, current: Boolean, clock: LiveTvCloc
         LiveLogo(logo(channel), LOGO_SIZE)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(channel.name, style = SlouchcatType.rowTitle, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // Marked with a word, never by colour alone (E-M2: marked, not started).
+            if (lastWatched && !current) Badge(stringResource(R.string.liveTv_lastWatched), tone = BadgeTone.Accent, icon = SlouchcatIcon.Clock, modifier = Modifier.testTag(LiveTvListKeys.LAST_WATCHED))
             if (channel.unplayable != null) Text(stringResource(R.string.liveTv_notPlayableHere), style = SlouchcatType.caption, color = c.tx3)
             NowAndNext(LiveNowNext.of(channel, clock.now), clock, noGuide = false)
         }

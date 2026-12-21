@@ -76,8 +76,8 @@ import kotlin.coroutines.CoroutineContext
  * «Fernsehen» on the phone (concept 31, 11.2 and 11.5; package 3): an entry of the media choice
  * just before «Webradio», shown only when `getSession` says `liveTv` for the active profile (the
  * server decides, rule 12). It opens [LiveTvRoute] without the shell: the channel watched last on
- * this phone plays, else the one with the smallest number (B.13). Starting TV stops the sound
- * (radio, audiobook), like the video player. The system bars hide while the picture fills the
+ * this phone is marked but does not start (concept 32, E-M2): the list opens without a picture,
+ * a tapped channel starts and stops the sound (radio, audiobook) then, like the video player. The system bars hide while the picture fills the
  * screen (quer); the screen stays on while it plays or pauses. The request names the decoders of the phone
  * (package 4, 11.4: the server sends the original or the compatible form, or 415 «hier nicht
  * abspielbar»). Leaving the screen ends the request (20.1, 12.2); the return starts the channel
@@ -136,8 +136,6 @@ class LiveTvFeature(
             val context = LocalContext.current.applicationContext
             val type = if (LocalConfiguration.current.smallestScreenWidthDp >= TABLET_DP) DeviceType.Tablet else DeviceType.Phone
             val vm = viewModel {
-                // One thing at a time (11.1): TV ends the sound.
-                graph.stopSound()
                 LiveTvViewModel(
                     channels = channels(graph),
                     player = player(context, graph),
@@ -151,6 +149,8 @@ class LiveTvFeature(
                     favorites = favorites(graph),
                     pauses = pauses(graph),
                     leave = graph.scope,
+                    // One thing at a time (11.1): a channel that starts ends the sound, the list alone does not (14.8).
+                    stopSound = graph::stopSound,
                 )
             }
             val guideVm = viewModel(key = GUIDE) { LiveTvGuideViewModel(guide(graph), wallClock, zone) }
@@ -176,12 +176,12 @@ class LiveTvFeature(
             LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onBackground() }
             LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onForeground() }
             // A pause keeps the screen on: the screen going off would end the request and with it the pause.
-            LiveTvWindow(playing = ui.live.playing || ui.live.paused)
+            LiveTvWindow(playing = ui.live.playing || ui.live.paused, picture = ui.watching)
             LiveTvScreen(
                 ui = ui,
                 events = object : LiveTvEvents {
                     override fun onRetry() = vm.retry()
-                    override fun onBack() = navigator.back()
+                    override fun onBack() = if (vm.ui.value.watching) vm.closePicture() else navigator.back()
                     override fun onPlay(channelId: Long) = vm.play(channelId)
                     override fun onStep(delta: Int) = vm.step(delta)
                     override fun onGroup(choice: LiveTvGroup) = vm.chooseGroup(choice)
@@ -260,14 +260,15 @@ class DataStoreLastLiveChannel(context: Context) : LastLiveChannel {
  * freely (11.2: hochkant picture and list, quer full screen).
  */
 @Composable
-private fun LiveTvWindow(playing: Boolean) {
+private fun LiveTvWindow(playing: Boolean, picture: Boolean) {
     val activity = LocalActivity.current ?: return
     val view = LocalView.current
     val landscape = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    DisposableEffect(activity, landscape) {
+    // The list alone keeps the system bars as the rest of the app does (E-M2); only a picture quer hides them.
+    DisposableEffect(activity, landscape, picture) {
         val bars = WindowCompat.getInsetsController(activity.window, view)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        if (landscape) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
+        if (landscape && picture) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
         onDispose { bars.show(WindowInsetsCompat.Type.systemBars()) }
     }
     DisposableEffect(view, playing) {
