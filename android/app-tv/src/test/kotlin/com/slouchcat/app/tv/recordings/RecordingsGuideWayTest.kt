@@ -1,7 +1,10 @@
 package com.slouchcat.app.tv.recordings
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.requestFocus
 import com.slouchcat.app.tv.audio.AudioFeature
@@ -9,6 +12,8 @@ import com.slouchcat.app.tv.livetv.LastLiveChannel
 import com.slouchcat.app.tv.livetv.LiveChannels
 import com.slouchcat.app.tv.livetv.LiveTvFeature
 import com.slouchcat.app.tv.livetv.LiveTvGuideKeys
+import com.slouchcat.app.tv.livetv.LiveTvKeys
+import com.slouchcat.app.tv.livetv.LiveTvPageKeys
 import com.slouchcat.app.tv.player.PlayerFeature
 import com.slouchcat.app.tv.shell.ShellTags
 import com.slouchcat.app.tv.testing.FakeAuth
@@ -51,7 +56,10 @@ import kotlin.coroutines.EmptyCoroutineContext
  * W-7 of the design review of 7c: from «Aufnahmen» to the programme guide (mockup `#tv/aufnahmen`,
  * `#tv/aufnahmen-leer`, muster page 2): «Programmführer» in the head, and below the sentence of a
  * page without recordings, open «Fernsehen» with the guide open, nothing plays; Back closes the
- * guide on the page «Fernsehen», Back again returns to «Aufnahmen».
+ * guide on the page «Fernsehen», Back again returns to «Aufnahmen». M-1 of the code review of the
+ * correction round: with «Fernsehen» already in the stack (below «Aufnahmen», or below the picture
+ * below «Aufnahmen»), «Programmführer» goes back to that page and opens the guide there, so a channel
+ * chosen in it is the one that plays.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -80,14 +88,18 @@ class RecordingsGuideWayTest {
     private fun s(id: Int, vararg args: Any) = pages.s(id, *args)
 
     private fun open(recordings: FakeRecordings) {
-        val auth = FakeAuth().apply { info = ApiResult.Ok(sessionInfo().copy(liveTv = true)) }
-        val features = com.slouchcat.app.tv.shell.features.filterNot { it is AudioFeature || it is LiveTvFeature || it is PlayerFeature } + audio.feature + live
-        pages.show({ it.copy(home = FakeHome(), radio = FakeRadio(), recordings = recordings) }, features = features, auth = auth)
+        show(recordings)
         pages.waitFor(s(R.string.app_radio_title))
         idle(FRAME)
         pages.openRail(s(R.string.nav_liveTvRecordings))
         idle(FRAME)
         assertTrue(exists(RecordingsPageKeys.PAGE))
+    }
+
+    private fun show(recordings: FakeRecordings) {
+        val auth = FakeAuth().apply { info = ApiResult.Ok(sessionInfo().copy(liveTv = true)) }
+        val features = com.slouchcat.app.tv.shell.features.filterNot { it is AudioFeature || it is LiveTvFeature || it is PlayerFeature } + audio.feature + live
+        pages.show({ it.copy(home = FakeHome(), radio = FakeRadio(), recordings = recordings) }, features = features, auth = auth)
     }
 
     private fun idle(ms: Long) {
@@ -97,6 +109,11 @@ class RecordingsGuideWayTest {
     }
 
     private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    /** L-1: the focus is in the guide, not left on the page below it. */
+    private fun assertFocusInTheGuide() {
+        assertTrue(remote.focusedLabel(), compose.onAllNodes(isFocused() and hasAnyAncestor(hasTestTag(LiveTvGuideKeys.GUIDE))).fetchSemanticsNodes().isNotEmpty())
+    }
 
     /** OK on [button]: «Fernsehen» with the guide; Back to the page «Fernsehen»; Back to «Aufnahmen» on [button]. */
     private fun theWayThereAndBack(button: String) {
@@ -108,6 +125,7 @@ class RecordingsGuideWayTest {
         pages.waitFor("Kanal 1 live")
         assertTrue(exists(LiveTvGuideKeys.GUIDE))
         assertTrue(!exists(RecordingsPageKeys.PAGE))
+        assertFocusInTheGuide()
         // Nothing plays.
         assertTrue(player.opens.isEmpty())
         remote.back()
@@ -136,6 +154,88 @@ class RecordingsGuideWayTest {
         open(FakeRecordings())
         pages.waitFor(s(R.string.liveTv_recordings_empty_library_title))
         theWayThereAndBack(RecordingsPageKeys.EMPTY_GUIDE)
+    }
+
+    /** «Programmführer» of «Aufnahmen», then «Kanal 3» in the guide: the picture plays it; Back leads out page by page. */
+    private fun theGuideOfThePageInTheStackPlaysTheChoice() {
+        compose.onNode(hasTestTag(RecordingsPageKeys.GUIDE)).requestFocus()
+        remote.settle()
+        remote.ok()
+        idle(FRAME)
+        pages.waitFor("Kanal 1 live")
+        assertTrue(exists(LiveTvGuideKeys.GUIDE))
+        assertTrue(exists(LiveTvPageKeys.PAGE))
+        assertTrue(!exists(RecordingsPageKeys.PAGE))
+        assertFocusInTheGuide()
+        remote.down(2)
+        remote.assertFocused("Kanal 3 live")
+        remote.ok()
+        idle(FRAME)
+        // The choice of the cell: «Schauen» first.
+        remote.assertFocused(s(R.string.liveTv_recordings_choice_watch))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(LiveTvKeys.PICTURE))
+        assertTrue(player.opens.toString(), player.opens.last().contains("/live/channels/3/"))
+        player.picture()
+        // The overlay of the new channel goes by itself, so Back leaves the picture.
+        idle(com.slouchcat.app.tv.livetv.OVERLAY_MS)
+        // Back: the page «Fernsehen» without the guide, then out of it; «Aufnahmen» does not come back.
+        remote.back()
+        idle(FRAME)
+        assertTrue(exists(LiveTvPageKeys.PAGE))
+        assertTrue(!exists(LiveTvKeys.PICTURE))
+        assertTrue(!exists(LiveTvGuideKeys.GUIDE))
+        remote.assertFocused("Kanal 3")
+        remote.back()
+        idle(FRAME)
+        assertTrue(!exists(LiveTvPageKeys.PAGE))
+        assertTrue(!exists(LiveTvGuideKeys.GUIDE))
+        assertTrue(!exists(RecordingsPageKeys.PAGE))
+        assertTrue(!exists(LiveTvKeys.PICTURE))
+    }
+
+    private fun openLiveTv(recordings: FakeRecordings) {
+        show(recordings)
+        pages.waitFor(s(R.string.nav_liveTv))
+        pages.openRail(s(R.string.nav_liveTv))
+        idle(FRAME)
+        pages.waitFor("Kanal 1")
+    }
+
+    /** From the guide that is open ([LiveTvGuideKeys.GUIDE]): Up to «Aufnahmen» on top, OK. */
+    private fun toRecordingsFromTheGuide() {
+        pages.waitFor("Kanal 1 live")
+        remote.up()
+        remote.assertFocused(s(R.string.nav_liveTvRecordings))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(RecordingsPageKeys.PAGE))
+    }
+
+    /** M-1, stack «Fernsehen», «Aufnahmen»: the guide opens on the page below, not on a second one. */
+    @Test
+    fun theGuideFromRecordingsAboveThePagePlaysTheChosenChannel() {
+        openLiveTv(FakeRecordings())
+        remote.press(Key.Guide)
+        idle(FRAME)
+        toRecordingsFromTheGuide()
+        theGuideOfThePageInTheStackPlaysTheChoice()
+    }
+
+    /** M-1, stack «Fernsehen», picture, «Aufnahmen» (the way of the review): the picture plays the channel chosen, not the one before. */
+    @Test
+    fun theGuideFromRecordingsAboveThePicturePlaysTheChosenChannel() {
+        openLiveTv(FakeRecordings())
+        remote.ok()
+        idle(FRAME)
+        player.picture()
+        idle(FRAME)
+        assertTrue(player.opens.last().contains("/live/channels/1/"))
+        remote.press(Key.Guide)
+        idle(FRAME)
+        toRecordingsFromTheGuide()
+        theGuideOfThePageInTheStackPlaysTheChoice()
     }
 
     private companion object {

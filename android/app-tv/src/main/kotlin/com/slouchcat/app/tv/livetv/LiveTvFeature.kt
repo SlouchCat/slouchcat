@@ -14,7 +14,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -245,16 +244,14 @@ class LiveTvFeature(
                 navigator.navigate(LiveTvPictureRoute)
             }
             val guideOpen = guideUi.state != GuideState.Closed
-            // Opened with the guide (from «Aufnahmen», W-7 of the design review of 7c): once the
-            // channels are there, the guide opens at the channel watched last; not again on the return.
-            val withGuide = remember(entry) { entry.toRoute<LiveTvRoute>().guide }
-            var guideShown by rememberSaveable { mutableStateOf(false) }
+            // The guide asked for by «Aufnahmen» (W-7 of the design review of 7c, M-1 of the review of
+            // its correction round): once the channels are there, it opens at the channel watched
+            // last, once per request.
+            val guideRequest = remember(entry) { LiveTvGuideRequest(entry.savedStateHandle, entry.toRoute<LiveTvRoute>().guide) }
+            val guideAsked by guideRequest.pending.collectAsStateWithLifecycle()
             val channelsReady = ui.list is ChannelList.Ready
-            LaunchedEffect(channelsReady) {
-                if (withGuide && channelsReady && !guideShown) {
-                    guideShown = true
-                    guideVm.open(vm.ui.value.shown, vm.lastSeen.value)
-                }
+            LaunchedEffect(guideAsked, channelsReady) {
+                if (guideAsked && channelsReady && guideRequest.take()) guideVm.open(vm.ui.value.shown, vm.lastSeen.value)
             }
             // Under the open guide the page is gone for a screen reader (B-1 of the design review of 7c);
             // the guide keeps every arrow, so the focus does not reach the page either.
@@ -262,7 +259,9 @@ class LiveTvFeature(
                 LiveTvPage(
                     ui = ui,
                     lastSeen = lastSeen,
-                    returned = returned,
+                    // Back from a picture closed below «Aufnahmen» while the guide opens (M-1): the line
+                    // takes the focus once the guide is closed, not from under it.
+                    returned = returned.takeUnless { guideAsked || guideOpen },
                     onReturned = vm::returnTaken,
                     clock = clock,
                     logo = logo,
@@ -319,8 +318,23 @@ class LiveTvFeature(
             val owner = checkNotNull(LocalViewModelStoreOwner.current)
             val focus = rememberFocusMemory()
             val recordings = rememberTvRecordings(graph, owner, onClosed = focus::restore, navigator = navigator)
-            // «Programmführer»: «Fernsehen» with the guide open; Back closes it, Back again returns here (W-7).
-            RecordingsPage(recordings, focus, onGuide = navigator.opener(LiveTvRoute(guide = true)))
+            // «Programmführer» (W-7, M-1 of the review of the correction round): back to «Fernsehen»
+            // in the stack, the picture above it closing, and the guide opens there, so the channel
+            // chosen in it is the one that plays; without that page a new one with the guide, whose
+            // Back closes the guide and then returns here.
+            RecordingsPage(
+                recordings,
+                focus,
+                onGuide = {
+                    val page = navigator.entry(LiveTvRoute::class)
+                    if (page == null) {
+                        navigator.navigate(LiveTvRoute(guide = true))
+                    } else {
+                        LiveTvGuideRequest.ask(page.savedStateHandle)
+                        navigator.backTo(page)
+                    }
+                },
+            )
         }
         // The details of a recording and the page of a series (step C4).
         recordingPages(app)
