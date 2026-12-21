@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,6 +46,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
@@ -61,8 +65,11 @@ import androidx.compose.ui.semantics.scrollBy
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -79,6 +86,7 @@ import com.slouchcat.core.player.LiveGuideCellKind
 import com.slouchcat.core.player.LiveGuideDays
 import com.slouchcat.core.player.LiveGuideRow
 import com.slouchcat.core.player.LiveGuideTimes
+import com.slouchcat.core.player.channelIdAt
 import com.slouchcat.core.strings.R
 import java.time.Duration
 import java.time.Instant
@@ -112,6 +120,9 @@ internal class GuideScroll(left: Long, place: Long, top: Long, row: Int) {
 
     /** The place of [time] from the left edge, in pixels. */
     fun x(time: Long): Float = (time - at) / MILLIS_PER_MINUTE * perMinute
+
+    /** How far something at the start of a cell that begins at [start] moves into it, so it stays at the left edge; at most [most]. */
+    fun stuck(start: Long, most: Float): Int = (-x(start)).coerceIn(0f, most.coerceAtLeast(0f)).roundToInt()
 
     fun keep() {
         at = axis.clamp(Instant.ofEpochMilli(at), visible).toEpochMilli()
@@ -205,15 +216,18 @@ internal fun GuideGrid(
                 GuideNear(Instant.ofEpochMilli((hour - 1) * HOUR), Instant.ofEpochMilli((hour + shown + 3) * HOUR))
             }
         }
+        // Behind the rows; the cells draw their piece of it below what they say (H-8).
+        NowLine(ui, scroll)
         Column(Modifier.fillMaxSize()) {
             TimeHeader(ui, scroll, near, locale)
+            val rows = ui.rows
             LazyColumn(Modifier.fillMaxSize(), state = lines) {
-                itemsIndexed(ui.rows, key = { _, r -> r.channel.id }) { index, row ->
-                    GuideRow(row, index, ui, logo, scroll, near, rowHeight, locale, events, if (marks) wordWidths else null)
+                // The keys of hundreds of rows, the rows themselves only when they are drawn (M-4).
+                items(rows.size, key = rows::channelIdAt) { index ->
+                    GuideRow(rows[index], index, ui, logo, scroll, near, rowHeight, locale, events, if (marks) wordWidths else null, measurer)
                 }
             }
         }
-        NowLine(ui, scroll)
         // The page's order first, then what is in view, minute by minute.
         LaunchedEffect(ui.place.serial) {
             if (scroll.place == ui.place.serial) return@LaunchedEffect
@@ -231,7 +245,7 @@ internal fun GuideGrid(
         if (scroll.top != ui.top) {
             scroll.top = ui.top
             scroll.row = ui.row
-            lines.scrollToItem(0)
+            lines.scrollToItem((ui.row - 1).coerceAtLeast(0))
         }
         if (scroll.row == ui.row) return@LaunchedEffect
         scroll.row = ui.row
@@ -270,7 +284,7 @@ private fun TimeHeader(ui: LiveTvGuideUi, scroll: GuideScroll, near: GuideNear, 
     val c = SlouchcatTheme.colors
     val separator = stringResource(R.string.format_separator)
     // A large font has no room for the day beside the time, and in the corner for its weekday only.
-    val roomy = LocalDensity.current.fontScale <= 1.3f
+    val roomy = LocalDensity.current.fontScale <= LARGE_FONT
     val columns = remember(ui.axis, ui.zone, near, locale) {
         val first = maxOf(ui.axis.from, near.from)
         LiveGuideDays.columns(LiveGuideTimes.slots(first, minOf(ui.axis.until, near.until)), ui.zone, locale)
@@ -294,7 +308,7 @@ private fun TimeHeader(ui: LiveTvGuideUi, scroll: GuideScroll, near: GuideNear, 
     }
 }
 
-/** The line «jetzt» over the rows, moving with the grid; clipped to the time area. */
+/** The line «jetzt» behind the rows, moving with the grid; clipped to the time area. */
 @Composable
 private fun NowLine(ui: LiveTvGuideUi, scroll: GuideScroll) {
     if (ui.now < ui.axis.from || ui.now >= ui.axis.until) return
@@ -307,12 +321,33 @@ private fun NowLine(ui: LiveTvGuideUi, scroll: GuideScroll) {
                 // Far behind the edge it stays just outside.
                 .offset { IntOffset(scroll.x(at).coerceAtLeast(-HIDDEN).roundToInt(), 0) }
                 .fillMaxHeight()
-                .width(2.dp)
+                .width(LINE)
                 .background(c.accent)
                 .testTag(LiveTvGuideKeys.NOW)
                 .semantics { contentDescription = now },
         )
     }
+}
+
+/** The piece of the line «jetzt» in a cell from [start] to [end]: over its ground, below what it says. */
+private fun Modifier.nowBehind(now: Instant, start: Instant, end: Instant, color: Color): Modifier {
+    if (now < start || now >= end) return this
+    return drawBehind { drawRect(color, Offset(LiveGuideTimes.minutes(start, now) * PER_MINUTE.toPx(), 0f), Size(LINE.toPx(), size.height)) }
+}
+
+/**
+ * Text in up to [lines] lines that never cuts a word in two (H-6 of the design review of the guide):
+ * where the longest word is wider than [width], one line with an ellipsis. At a large font words
+ * may be divided with a hyphen where the device knows the language.
+ */
+@Composable
+private fun WholeWords(text: String, style: TextStyle, color: Color, width: () -> Dp, lines: Int, measurer: TextMeasurer, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current
+    val shown = if (density.fontScale > LARGE_FONT) style.copy(hyphens = Hyphens.Auto) else style
+    val word = remember(text, style, density, measurer) { with(density) { measurer.measure(text, style).multiParagraph.intrinsics.minIntrinsicWidth.toDp() } }
+    val current by rememberUpdatedState(width)
+    val fits by remember(word) { derivedStateOf { word <= current() } }
+    Text(text, style = shown, color = color, maxLines = if (fits) lines else 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
 }
 
 /** A row: number, logo and name of the channel, then its cells near the screen along the time. */
@@ -329,6 +364,7 @@ private fun GuideRow(
     events: LiveTvGuideEvents,
     /** With recordings: the widths of the words of the marks; `null` shows no mark. */
     wordWidths: Map<GuideMark, Dp>?,
+    measurer: TextMeasurer,
 ) {
     val c = SlouchcatTheme.colors
     val chosenRow = index == ui.row
@@ -338,7 +374,7 @@ private fun GuideRow(
                 Text(row.channel.number.toString(), style = SlouchcatType.label, color = if (chosenRow && ui.picked) c.accent else c.tx3, maxLines = 1)
                 LiveLogo(logo(row.channel), LOGO_SIZE)
             }
-            Text(row.channel.name, style = SlouchcatType.bodySmall, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            WholeWords(row.channel.name, SlouchcatType.bodySmall, c.tx, { CHANNEL_WIDTH - 16.dp }, lines = 2, measurer)
         }
         val drawn = remember(row, near, ui.axis) { drawnCells(row, near, ui.axis) }
         AlongTheTime(drawn.map { it.start to it.end }, scroll, Modifier.weight(1f).fillMaxHeight()) {
@@ -347,7 +383,7 @@ private fun GuideRow(
                 if (piece.cell.kind == LiveGuideCellKind.Loading) {
                     Placeholder(row, piece, ui, locale, chosen = on && (ui.time >= piece.start && ui.time < piece.end))
                 } else {
-                    GuideCell(row, piece, index, on, ui, scroll, rowHeight, locale, events, wordWidths)
+                    GuideCell(row, piece, index, on, ui, scroll, rowHeight, locale, events, wordWidths, measurer)
                 }
             }
         }
@@ -380,6 +416,7 @@ private fun Placeholder(row: LiveGuideRow, piece: DrawnCell, ui: LiveTvGuideUi, 
         Modifier
             .padding(end = CELL_END)
             .background(c.s1, shape)
+            .nowBehind(ui.now, piece.start, piece.end, c.accent)
             .then(if (chosen) Modifier.border(2.dp, if (ui.picked) c.accent else c.tx2, shape) else Modifier)
             .clearAndSetSemantics {
                 if (!piece.first) return@clearAndSetSemantics
@@ -405,6 +442,7 @@ private fun GuideCell(
     locale: Locale,
     events: LiveTvGuideEvents,
     wordWidths: Map<GuideMark, Dp>?,
+    measurer: TextMeasurer,
 ) {
     val c = SlouchcatTheme.colors
     val shape = RoundedCornerShape(8.dp)
@@ -420,7 +458,9 @@ private fun GuideCell(
     val widths = shown.map { wordWidths?.get(it) ?: 0.dp }
     // Title and marks stay in the part of the cell that is in view (D-1 and N-1 of the web's review), and so
     // the rules for a narrow cell hold for that part.
-    val part = partInView(scroll, piece)
+    val part = partInView(scroll, piece, dots = shown.size)
+    // Less than a few letters of a title say nothing (H-5): the cell without words, its marks stay.
+    val rest by remember(part, density, width) { derivedStateOf { with(density) { part.value.toDp() } < minOf(width, LEAST_CONTENT) - 1.dp } }
     val narrow by remember(part, density) { derivedStateOf { with(density) { part.value.toDp() } < NARROW } }
     val fit by remember(part, density, widths) { derivedStateOf { guideMarksFit(with(density) { part.value.toDp() }, widths) } }
     val words = shown.isNotEmpty() && fit && !narrow && guideMarkWords(width, rowHeight, titleLine, markLine)
@@ -432,6 +472,7 @@ private fun GuideCell(
             // Every cell clips to its corners: the ripple and the marks' edge stay inside (A-1).
             .guideCellClip(shape)
             .background(if (on) c.s3 else if (cell.holds(ui.now)) c.s2 else c.s1, shape)
+            .nowBehind(ui.now, piece.start, piece.end, c.accent)
             .clickable(role = Role.Button) { events.onChoose(index, cell.start) }
             .semantics {
                 contentDescription = label
@@ -441,18 +482,24 @@ private fun GuideCell(
     ) {
         // The edge of the first mark over the whole height (never colour alone: dot, word and label say it too).
         shown.firstOrNull()?.let { first ->
-            Box(Modifier.align(Alignment.CenterStart).width(EDGE).fillMaxHeight().background(markColor(first)).testTag(LiveTvGuideKeys.edge(row.channel.id, n)))
+            val start = piece.start.toEpochMilli()
+            Box(Modifier.align(Alignment.CenterStart).offset { IntOffset(scroll.stuck(start, (width - CELL_END - EDGE).toPx()), 0) }.width(EDGE).fillMaxHeight().background(markColor(first)).testTag(LiveTvGuideKeys.edge(row.channel.id, n)))
         }
         val title = @Composable {
-            Text(
-                cellTitle(cell),
-                style = SlouchcatType.bodySmall.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
-                color = if (past || cell.programme == null) c.tx3 else c.tx,
-                // A short programme: one line with an ellipsis rather than a word broken letter by letter.
-                maxLines = if (twoLines) 2 else 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clearAndSetSemantics { testTag = LiveTvGuideKeys.cellTitle(row.channel.id, n) },
-            )
+            if (rest) {
+                Spacer(Modifier)
+            } else {
+                WholeWords(
+                    cellTitle(cell),
+                    SlouchcatType.bodySmall.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
+                    if (past || cell.programme == null) c.tx3 else c.tx,
+                    width = { with(density) { part.value.toDp() } - CELL_PADDING * 2 },
+                    // A short programme: one line with an ellipsis.
+                    lines = if (twoLines) 2 else 1,
+                    measurer,
+                    Modifier.clearAndSetSemantics { testTag = LiveTvGuideKeys.cellTitle(row.channel.id, n) },
+                )
+            }
         }
         val inner = Modifier.fillMaxHeight().inView(scroll, piece, part).padding(horizontal = CELL_PADDING, vertical = 4.dp)
         if (shown.isEmpty()) {
@@ -487,22 +534,21 @@ private fun GuideCell(
 
 /**
  * How much of a cell is on the screen, in pixels: all of it, or less in steps, so text is measured only
- * now and then; never less than [LEAST_CONTENT] (or the cell), so what it says leaves with the cell
- * instead of breaking letter by letter.
+ * now and then; never less than the [dots] of its marks need (or the cell).
  */
 @Composable
-private fun partInView(scroll: GuideScroll, piece: DrawnCell): State<Float> {
+private fun partInView(scroll: GuideScroll, piece: DrawnCell, dots: Int): State<Float> {
     val start = piece.start.toEpochMilli()
     val end = piece.end.toEpochMilli()
     val density = LocalDensity.current
-    return remember(scroll, start, end, density) {
+    return remember(scroll, start, end, density, dots) {
         derivedStateOf {
             with(density) {
                 val cell = (end - start) / MILLIS_PER_MINUTE * PER_MINUTE.toPx()
                 val seen = scroll.x(end).coerceAtMost(scroll.view) - scroll.x(start).coerceAtLeast(0f)
                 val step = CONTENT_STEP.toPx()
                 val part = if (seen >= cell - 1f) cell else floor(seen / step) * step
-                part.coerceAtLeast(minOf(cell, LEAST_CONTENT.toPx()))
+                part.coerceAtLeast(minOf(cell, (CELL_PADDING * 2 + CELL_END + DOT * dots + MARKS_GAP * (dots - 1).coerceAtLeast(0)).toPx()))
             }
         }
     }
@@ -513,7 +559,7 @@ private fun Modifier.inView(scroll: GuideScroll, piece: DrawnCell, part: State<F
     val inner = part.value.roundToInt().coerceAtMost(constraints.maxWidth)
     val placeable = measurable.measure(constraints.copy(minWidth = inner, maxWidth = inner))
     layout(constraints.maxWidth, placeable.height) {
-        placeable.place((-scroll.x(piece.start.toEpochMilli())).coerceIn(0f, (constraints.maxWidth - inner).toFloat()).roundToInt(), 0)
+        placeable.place(scroll.stuck(piece.start.toEpochMilli(), (constraints.maxWidth - inner).toFloat()), 0)
     }
 }
 
@@ -534,7 +580,10 @@ private val ROW_MIN = 64.dp
 /** The edge of a marked cell. */
 private val EDGE = 3.dp
 
-/** What a cell says keeps at least this width (a quarter of an hour), and changes it in these steps. */
+/** The line «jetzt». */
+private val LINE = 2.dp
+
+/** Less of a cell than this (a quarter of an hour) on the screen has no title; what it says changes its width in these steps. */
 private val LEAST_CONTENT = 60.dp
 private val CONTENT_STEP = 20.dp
 

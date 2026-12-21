@@ -9,7 +9,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasTestTag
@@ -80,11 +82,13 @@ class LiveTvGuideDaysScreenTest {
     private val end = Instant.parse("2026-12-17T19:00:00Z")
     private val long = "Die lange Reise durch die Berge und zurück ins Tal der tausend Seen"
 
+    private var marked = false
+
     /** Channel n: programmes of three hours from 18:00 UTC on, up to [end]; channel 3 has none, channel 2 ends on Saturday. */
     private fun programmes(id: Long, from: Instant, until: Instant): List<LiveProgramme> = generateSequence(Instant.parse("2026-12-11T18:00:00Z")) { it.plus(Duration.ofHours(3)) }
         .takeWhile { it <= if (id == 2L) Instant.parse("2026-12-12T18:00:00Z") else end }
         .filter { id != 3L && it < until && it.plus(Duration.ofHours(3)) > from }
-        .map { LiveProgramme(it.atOffset(ZoneOffset.UTC), it.plus(Duration.ofHours(3)).atOffset(ZoneOffset.UTC), if (id == 1L) long else "Sendung $id", description = if (id == 1L) "Eine Beschreibung. ".repeat(30) else null) }
+        .map { LiveProgramme(it.atOffset(ZoneOffset.UTC), it.plus(Duration.ofHours(3)).atOffset(ZoneOffset.UTC), if (id == 1L) long else "Sendung $id", description = if (id == 1L) "Eine Beschreibung. ".repeat(30) else null, recording = if (marked) com.slouchcat.core.api.generated.models.LiveRecordingMark("m", com.slouchcat.core.api.generated.models.LiveRecordingMark.State.LiveRecordingMarkStatePlanned, true) else null) }
         .toList()
 
     private val source = LiveGuideSource { from, hours ->
@@ -94,7 +98,9 @@ class LiveTvGuideDaysScreenTest {
         if (refuse) ApiResult.Offline else ApiResult.Ok(LiveGuide(channels.map { LiveGuideChannel(it.id, programmes(it.id, from, until)) }, dataUntil = end.atOffset(ZoneOffset.UTC)))
     }
 
-    private val vm by lazy { LiveTvGuideViewModel(source, { CLOCK.now }, { CLOCK.zone }) }
+    private var clock = CLOCK.now
+    private fun newVm() = LiveTvGuideViewModel(source, { clock }, { CLOCK.zone })
+    private var vm = newVm()
     private var group by mutableStateOf<LiveTvGroup>(LiveTvGroup.All)
 
     private val events = object : LiveTvGuideEvents {
@@ -158,6 +164,11 @@ class LiveTvGuideDaysScreenTest {
 
     private fun cells() = compose.onAllNodes(SemanticsMatcher("cell") { Regex("livetv-guide-cell-\\d+-\\d+").matches(cellTag(it)) }).fetchSemanticsNodes()
 
+    /** What a screen reader hears of a jump, as it is there. */
+    private fun heard() = compose.onNodeWithTag(LiveTvGuideKeys.ANNOUNCEMENT).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+
+    private fun said() = heard().trimEnd()
+
     // ---------- the page ----------
 
     /** Groups, days and grid at once; every control labelled and tappable; a tap on each kind; Back leads out. */
@@ -206,7 +217,6 @@ class LiveTvGuideDaysScreenTest {
     fun aDayShowsItsProgrammesAtTheSameTime() {
         show()
         fun corner() = compose.onNodeWithTag(LiveTvGuideKeys.CORNER).fetchSemanticsNode().config[SemanticsProperties.Text].single().text
-        fun said() = compose.onNodeWithTag(LiveTvGuideKeys.ANNOUNCEMENT).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
         fun name(day: String) = LiveGuideDays.weekdayAndDate(LocalDate.parse(day), locale)
         assertEquals(name("2026-12-11"), corner())
         assertEquals("", said())
@@ -384,5 +394,145 @@ class LiveTvGuideDaysScreenTest {
         restoration.emulateSavedInstanceStateRestore()
         settle()
         assertEquals(before, shown())
+    }
+
+    /** L-5 of the code review: after the process ended the guide opens at now, not at the place the grid saved. */
+    @Test @Config(qualifiers = PHONE)
+    fun aNewGuideStartsAtNowNotAtTheSavedPlace() {
+        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
+        vm.open(channels, 12)
+        restoration.setContent {
+            SlouchcatTheme {
+                val ui by vm.ui.collectAsState()
+                LiveTvGuide(ui, { null }, events, recordings, groups = groups, group = group)
+            }
+        }
+        settle()
+        tapDay("2026-12-14")
+        compose.onNodeWithTag(LiveTvGuideKeys.GRID).performTouchInput { swipe(centerRight, centerLeft, 600) }
+        settle()
+        clock = clock.plusSeconds(60)
+        vm = newVm()
+        vm.open(channels, 1)
+        restoration.emulateSavedInstanceStateRestore()
+        settle()
+        compose.onNodeWithTag(LiveTvGuideKeys.day(LocalDate.parse("2026-12-11"))).assertIsSelected()
+        assertTrue("the line «jetzt»", bounds(LiveTvGuideKeys.NOW).width > 0f)
+        compose.onNodeWithTag(LiveTvGuideKeys.cell(1, 0)).assertIsDisplayed()
+    }
+
+    // ---------- what the reviews of the phone's guide found ----------
+
+    /** L-6: the same day tapped twice is heard twice: what a screen reader watches changes, not only the place. */
+    @Test @Config(qualifiers = PHONE)
+    fun theSameDayIsHeardAgain() {
+        show()
+        tapDay("2026-12-14")
+        val first = heard()
+        tapDay("2026-12-14")
+        assertTrue("«$first» again", heard() != first)
+        assertEquals(first.trimEnd(), said())
+        // A step is no jump: nothing is said.
+        compose.onNode(androidx.compose.ui.test.hasContentDescription(s(R.string.liveTv_guideLater))).performClick()
+        settle()
+        assertEquals("", said())
+    }
+
+    /** M-4: the first drawing of a long list makes the rows it draws, not one per key. */
+    @Test @Config(qualifiers = PHONE)
+    fun aLongListMakesOnlyTheRowsItDraws() {
+        val view = com.slouchcat.core.player.LiveGuideView().opened(CLOCK.now, CLOCK.zone, 0)
+        val made = mutableSetOf<Long>()
+        val rows = com.slouchcat.core.player.LiveGuideRows((1L..5_000L).map(::channel), com.slouchcat.core.player.LiveGuideWindows(view.axis.from).parts(view.axis, setOf(0))) {
+            made += it
+            emptyList()
+        }
+        compose.setContent {
+            SlouchcatTheme { LiveTvGuide(LiveTvGuideUi(GuideState.Ready(rows), view.axis, view.now, view.zone, 0, view.time, place = view.place), { null }, RecordedGuide()) }
+        }
+        settle()
+        assertTrue("${made.size} rows made", made.size in 3..20)
+    }
+
+    /** H-5: a rest too narrow for words shows none; its mark stays in the part in view, dot and edge. */
+    @Test @Config(qualifiers = PHONE)
+    fun aNarrowRestShowsItsMarkButNoTitle() {
+        marked = true
+        show()
+        // «Lang» of channel 1 ends at 22:00 (21:00 UTC); 10 minutes of it are left at the edge.
+        val grid = compose.onNodeWithTag(LiveTvGuideKeys.GRID)
+        val step = 40f
+        fun left() = bounds(LiveTvGuideKeys.cell(1, 0)).width
+        while (left() > 45f) grid.performTouchInput { swipe(center, androidx.compose.ui.geometry.Offset(centerX - step, centerY), 400) }
+        settle()
+        val rest = bounds(LiveTvGuideKeys.cell(1, 0))
+        assertTrue("$rest", rest.width in 12f..55f)
+        assertFalse("no title", exists(hasTestTag(LiveTvGuideKeys.cellTitle(1, 0))))
+        for (tag in listOf(LiveTvGuideKeys.edge(1, 0), LiveTvGuideKeys.markDot(1, 0, com.slouchcat.core.browse.recordings.GuideMark.Planned))) {
+            val node = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode()
+            assertTrue("$tag at ${node.boundsInRoot} in $rest", node.boundsInRoot.width == node.size.width.toFloat() && node.boundsInRoot.left >= rest.left && node.boundsInRoot.right <= rest.right)
+        }
+        // The whole cell is still named for a screen reader.
+        assertTrue(cells().first { cellTag(it) == LiveTvGuideKeys.cell(1, 0) }.config[SemanticsProperties.ContentDescription].single().contains(long))
+    }
+
+    /** H-6: at a large font a name breaks between words; one that does not fit has «…», no letters on the next line. */
+    @Test @Config(qualifiers = "de-" + PHONE, fontScale = 2f)
+    fun noWordIsCutInTwo() {
+        channels = listOf("Alpenkanal", "Bergblick TV", "Stadtfunk Zürich HD", "Ö 3").mapIndexed { n, name -> channel(n + 1L).copy(name = name) }
+        show()
+        for (channel in channels.take(3)) {
+            val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            compose.onNode(hasText(channel.name) and androidx.compose.ui.test.hasAnyAncestor(hasTestTag(LiveTvGuideKeys.row(channel.id))), useUnmergedTree = true)
+                .fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(results)
+            val layout = results.single()
+            for (line in 0 until layout.lineCount - 1) {
+                val end = layout.getLineEnd(line)
+                assertTrue("«${channel.name}» breaks at $end", channel.name[end - 1] == ' ' || channel.name[end - 1] == '-')
+            }
+        }
+    }
+
+    /** H-8: the line «jetzt» lies behind what the cells say. */
+    @Test @Config(qualifiers = PHONE)
+    fun theLineLiesBehindTheRows() {
+        show()
+        fun inOrder(node: androidx.compose.ui.semantics.SemanticsNode): List<String> = listOf(cellTag(node)) + node.children.flatMap(::inOrder)
+        val tags = inOrder(compose.onNodeWithTag(LiveTvGuideKeys.GRID, useUnmergedTree = true).fetchSemanticsNode())
+        assertTrue(tags.indexOf(LiveTvGuideKeys.NOW) in 0 until tags.indexOf(LiveTvGuideKeys.row(1)))
+        // It is drawn over the ground of the running cell nonetheless.
+        val line = compose.onNodeWithTag(LiveTvGuideKeys.NOW, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val cell = bounds(LiveTvGuideKeys.cell(5, 0))
+        val image = compose.onNodeWithTag(LiveTvGuideKeys.GUIDE).captureToImage().asAndroidBitmap()
+        val origin = bounds(LiveTvGuideKeys.GUIDE)
+        val on = image.getPixel((line.center.x - origin.left).toInt(), (cell.bottom - 6f - origin.top).toInt())
+        val beside = image.getPixel((line.right + 6f - origin.left).toInt(), (cell.bottom - 6f - origin.top).toInt())
+        assertTrue("the line shows in the cell", on != beside)
+    }
+
+    /** H-9: the chosen chip stands clear of the fade at both edges. */
+    @Test @Config(qualifiers = "de-w360dp-h800dp")
+    fun theChosenChipStandsClearOfTheFade() {
+        show()
+        val row = bounds(LiveTvGuideKeys.DAYS)
+        val fade = with(compose.density) { FADE.toPx() }
+        for (day in vm.ui.value.days + vm.ui.value.days.reversed()) {
+            vm.day(day)
+            settle()
+            val chip = bounds(LiveTvGuideKeys.day(day))
+            val first = day == vm.ui.value.days.first()
+            val last = day == vm.ui.value.days.last()
+            assertTrue("$day at $chip in $row", (first || chip.left >= row.left + fade - 1f) && (last || chip.right <= row.right - fade + 1f))
+            assertTrue("$day is cut", chip.width > 60f)
+        }
+    }
+
+    /** «Jetzt» is an action, no choice that could be on: a button for a screen reader. */
+    @Test @Config(qualifiers = PHONE)
+    fun nowIsAButton() {
+        show()
+        val now = compose.onNodeWithTag(LiveTvGuideKeys.DAY_NOW).fetchSemanticsNode().config
+        assertEquals(androidx.compose.ui.semantics.Role.Button, now.getOrNull(SemanticsProperties.Role))
+        assertEquals(null, now.getOrNull(SemanticsProperties.Selected))
     }
 }

@@ -76,6 +76,7 @@ import com.slouchcat.core.browse.recordings.RecordingsTab
 import com.slouchcat.core.design.BarNavigation
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.EmptyState
+import com.slouchcat.core.design.SlouchcatActionChip
 import com.slouchcat.core.design.SlouchcatButton
 import com.slouchcat.core.design.SlouchcatChip
 import com.slouchcat.core.design.SlouchcatDimens
@@ -316,11 +317,16 @@ private fun Ready(
     }
 }
 
-/** What a screen reader hears after a jump: «Programm von Mi 23.12.»; nothing to see. */
+/**
+ * What a screen reader hears after a jump: «Programm von Mi 23.12.»; nothing to see. Only a change is
+ * said, so every other jump ends with a space: the same day tapped twice is heard twice (L-6 of the
+ * code review of the guide).
+ */
 @Composable
 private fun Announcement(ui: LiveTvGuideUi) {
     val day = ui.announced
-    val said = if (day == null) "" else stringResource(R.string.liveTv_guideDayShown, dayName(day, ui))
+    val text = if (day == null) "" else stringResource(R.string.liveTv_guideDayShown, dayName(day, ui))
+    val said = if (ui.place.serial % 2 == 0L) text else text.padEnd(text.length + 1)
     Box(
         Modifier.size(1.dp).testTag(LiveTvGuideKeys.ANNOUNCEMENT).semantics {
             liveRegion = LiveRegionMode.Polite
@@ -358,7 +364,7 @@ private fun GuideDays(ui: LiveTvGuideUi, events: LiveTvGuideEvents) {
     val shown = ui.day
     GuideChips(stringResource(R.string.liveTv_recordings_planned_day), days.indexOf(shown) + 1, LiveTvGuideKeys.DAYS) {
         item(key = LiveTvGuideKeys.DAY_NOW) {
-            GuideChip(stringResource(R.string.liveTv_guideNow), selected = false, LiveTvGuideKeys.DAY_NOW) { events.onDay(null) }
+            SlouchcatActionChip(stringResource(R.string.liveTv_guideNow), onClick = { events.onDay(null) }, Modifier.heightIn(min = SlouchcatDimens.touch).testTag(LiveTvGuideKeys.DAY_NOW))
         }
         items(days, key = { it.toString() }) { day ->
             GuideChip(dayName(day, ui), selected = day == shown, LiveTvGuideKeys.day(day)) { events.onDay(day) }
@@ -375,11 +381,12 @@ private fun GuideChip(text: String, selected: Boolean, tag: String, onClick: () 
 private fun GuideChips(name: String, chosen: Int, tag: String, content: LazyListScope.() -> Unit) {
     val bg = SlouchcatTheme.colors.bg
     val state = rememberLazyListState()
+    val fade = with(LocalDensity.current) { FADE.toPx() }
     LaunchedEffect(chosen) {
-        if (chosen < 0) return@LaunchedEffect
-        val info = state.layoutInfo
-        val item = info.visibleItemsInfo.firstOrNull { it.index == chosen }
-        if (item == null || item.offset < 0 || item.offset + item.size > info.viewportEndOffset - info.afterContentPadding) state.scrollToItem((chosen - 1).coerceAtLeast(0))
+        if (chosen < 0 || state.chipClear(chosen, fade)) return@LaunchedEffect
+        // With the one before it, so it is seen that there is more; where both do not fit, right behind the fade.
+        state.scrollToItem((chosen - 1).coerceAtLeast(0))
+        if (!state.chipClear(chosen, fade)) state.scrollToItem(chosen, (state.layoutInfo.beforeContentPadding - fade).toInt())
     }
     LazyRow(
         Modifier
@@ -388,7 +395,6 @@ private fun GuideChips(name: String, chosen: Int, tag: String, content: LazyList
             .semantics { contentDescription = name }
             .drawWithContent {
                 drawContent()
-                val fade = FADE.toPx()
                 if (state.canScrollBackward) drawRect(Brush.horizontalGradient(listOf(bg, bg.copy(alpha = 0f)), 0f, fade), size = Size(fade, size.height))
                 if (state.canScrollForward) drawRect(Brush.horizontalGradient(listOf(bg.copy(alpha = 0f), bg), size.width - fade, size.width), Offset(size.width - fade, 0f), Size(fade, size.height))
             },
@@ -397,6 +403,16 @@ private fun GuideChips(name: String, chosen: Int, tag: String, content: LazyList
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         content = content,
     )
+}
+
+/** Whether the chip [index] is in view and clear of the [fade], in pixels, at both edges of the row (H-9 of the design review of the guide). */
+private fun LazyListState.chipClear(index: Int, fade: Float): Boolean {
+    val info = layoutInfo
+    val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
+    // The first and the last chip end at the row's padding, where nothing fades.
+    val from = if (index == 0) 0f else info.viewportStartOffset + fade
+    val until = if (index == info.totalItemsCount - 1) (info.viewportEndOffset - info.afterContentPadding).toFloat() else info.viewportEndOffset - fade
+    return item.offset >= from && item.offset + item.size <= until
 }
 
 /** A part of the grid did not load: over its lower edge, so nothing moves; «Nochmals» asks for that part only. */
@@ -541,7 +557,7 @@ private fun GuideButtons(row: LiveGuideRow, cell: LiveGuideCell?, now: Instant, 
             }
             else -> Row(Modifier.widthIn(max = BUTTONS_MOST).height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // A little more for the longer words: two lines instead of three on a phone 360 dp wide.
-                watch(Modifier.weight(1.08f).fillMaxHeight())
+                watch(Modifier.weight(1.13f).fillMaxHeight())
                 record(Modifier.weight(1f).fillMaxHeight())
             }
         }
@@ -766,7 +782,7 @@ private val LEAST_BUTTON = 148.dp
 private val BUTTONS_MOST = 560.dp
 
 /** A row of chips and the description fade out over this length where more follows. */
-private val FADE = 28.dp
+internal val FADE = 28.dp
 
 /** The shape a cell of the guide is clipped to (A-1): the test reads it, not the layers Compose builds for a clip. */
 internal val GuideCellClip = SemanticsPropertyKey<Shape>("GuideCellClip")
