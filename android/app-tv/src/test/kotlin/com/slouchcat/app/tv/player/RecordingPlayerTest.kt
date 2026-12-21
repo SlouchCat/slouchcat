@@ -191,6 +191,41 @@ class RecordingPlayerTest {
         assertEquals(listOf("rec-1"), calls.starts.map { it.first })
     }
 
+    /** W-1 of the review of C4 to C6: the radio ends when a recording plays, its media keys go to the recording only. */
+    @Test
+    fun aRecordingEndsTheRadioAndPlayPauseActsOnTheRecordingOnly() {
+        open(with(LiveRecordingView.LiveRecordingViewLibrary, liveRecording(4)))
+        pages.openRail(s(R.string.app_radio_title))
+        pages.waitFor("Radio 2")
+        remote.ok()
+        audio.engine.ready()
+        idle(FRAME)
+        val radioEngine = audio.engine
+        assertTrue(audio.radio.calls.none { it.startsWith("end:") })
+        pages.openRail(s(R.string.nav_liveTvRecordings))
+        idle(FRAME)
+        focusCard("rec-4")
+        remote.ok()
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        assertEquals(listOf("rec-4"), calls.starts.map { it.first })
+        assertTrue(audio.radio.calls.toString(), audio.radio.calls.any { it.startsWith("end:") })
+        val recording = engines.single()
+        recording.ready()
+        idle(FRAME)
+        val playing = recording.wantsPlay
+        val radioWants = radioEngine.wantsPlay
+        // The media key as the system hands it over (TvNavHostTest).
+        compose.runOnUiThread {
+            pages.graph.remoteKeys.dispatch(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+            pages.graph.remoteKeys.dispatch(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
+        }
+        idle(FRAME)
+        assertTrue("Play/Pause acts on the recording", recording.wantsPlay != playing)
+        assertEquals("the key leaves the radio alone", radioWants, radioEngine.wantsPlay)
+    }
+
     private companion object {
         const val FRAME = 100L
     }
