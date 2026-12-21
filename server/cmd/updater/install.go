@@ -50,7 +50,8 @@ var pullPauses = []time.Duration{15 * time.Second, 45 * time.Second}
 // digestRef is the form of the manifest field image: a repository with a sha256 digest.
 var digestRef = regexp.MustCompile(`^[a-z0-9][a-z0-9._/:-]*@(sha256:[0-9a-f]{64})$`)
 
-// Updater runs one install at a time and keeps its state in state.json.
+// Updater runs one install or order for the multicast companion at a time and keeps their states in
+// state.json and multicast.json.
 type Updater struct {
 	cfg    settings
 	docker Docker
@@ -68,8 +69,9 @@ type Updater struct {
 	// check (Watch).
 	pullPauses []time.Duration
 	selfEvery  time.Duration
-	// helperCheck is how long a self-update watches its helper container after the start.
-	helperCheck time.Duration
+	// helperCheck is how long a self-update watches its helper container after the start;
+	// companionHold how long the multicast companion must run steadily after its start.
+	helperCheck, companionHold time.Duration
 
 	// ctx is the lifetime of the process; an install runs under it, not under its request.
 	ctx context.Context
@@ -77,9 +79,17 @@ type Updater struct {
 	// resumeFrom is the phase (restarting, waiting) of an install recover found interrupted
 	// after its restart; Resume waits for it in the background.
 	resumeFrom updater.Phase
+	// resumeOrder is set when recoverCompanion found an order interrupted; Resume ends it in the
+	// background.
+	resumeOrder bool
+
+	// view answers GET /multicast (companionStatus).
+	view companionView
 
 	mu    sync.Mutex
 	state updater.State
+	// companion is the last order for the multicast companion (multicast.json).
+	companion updater.CompanionOrder
 	// selfBusy is set while a self-update runs its steps, selfHold until when /install stays busy
 	// after the helper started (it recreates this container). An install and a self-update never
 	// overlap.
@@ -120,9 +130,10 @@ func (u *Updater) State() updater.State {
 // statePath is <deploy>/updater/state.json.
 func (u *Updater) statePath() string { return filepath.Join(u.cfg.dir(), updater.StateFile) }
 
-// busy reports whether an install or a self-update runs; u.mu is held.
+// busy reports whether an install, an order for the multicast companion or a self-update runs;
+// u.mu is held.
 func (u *Updater) busy() bool {
-	return u.state.Phase.Running() || u.selfBusy || u.now().Before(u.selfHold)
+	return u.state.Phase.Running() || u.companion.Phase.Running() || u.selfBusy || u.now().Before(u.selfHold)
 }
 
 // set makes s the current state and writes it to state.json.
@@ -144,7 +155,7 @@ func (u *Updater) persist(s updater.State) {
 
 // Start begins an install. It runs the checks first and answers with the status code of the
 // HTTP response: 202 and the new state when the install runs, 409 while one runs already (or a
-// self-update), 422
+// self-update or an order for the multicast companion), 422
 // with a failed state (not written to state.json) when a check refused it.
 func (u *Updater) Start() (updater.State, int) {
 	if u.helperRunning() { // a self-update helper is recreating the updater

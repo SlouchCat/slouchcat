@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -15,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -53,6 +55,15 @@ type fakeDocker struct {
 	ups       int
 	afterUp   func(f *fakeDocker, n int) // called with the lock held after the n-th up (1-based)
 	inspectFn func(f *fakeDocker) error
+
+	upErrs      []error                   // the errors of the first ups of the server, in order; then upErr
+	imageID     string                    // ImageID of every reference; "": no such image
+	imageErr    error                     // ComposeImage error
+	companion   *Container                // the container slouchcat-multicast; nil: not there
+	companionUp func(f *fakeDocker) error // plays up of the service multicast, with the lock held
+	rmContErr   error                     // RemoveContainer error for the companion
+	probeErr    error                     // compose config --quiet
+	probeGate   chan struct{}             // when set, compose config --quiet waits for it
 }
 
 func (f *fakeDocker) Container(_ context.Context, name string) (Container, error) {
@@ -66,6 +77,9 @@ func (f *fakeDocker) Container(_ context.Context, name string) (Container, error
 			return Container{}, errors.New("no such container")
 		}
 		return *f.helper, nil
+	}
+	if name == updater.MulticastContainer && f.companion != nil {
+		return *f.companion, nil
 	}
 	if name != "slouchcat" {
 		return Container{}, errors.New("no such container")
@@ -82,6 +96,9 @@ func (f *fakeDocker) ComposeImage(_ context.Context, p Project, service string) 
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, append(p.args(), "config", "--format", "json", service))
+	if f.imageErr != nil {
+		return "", f.imageErr
+	}
 	if service == updaterService {
 		return "ghcr.io/slouchcat/slouchcat-updater:1.18.0", nil
 	}
@@ -101,6 +118,15 @@ func (f *fakeDocker) RepoDigests(_ context.Context, ref string) ([]string, error
 		return nil, errors.New("no such image")
 	}
 	return f.digests, nil
+}
+
+func (f *fakeDocker) ImageID(context.Context, string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.imageID == "" {
+		return "", errors.New("no such image")
+	}
+	return f.imageID, nil
 }
 
 func (f *fakeDocker) Compose(ctx context.Context, p Project, args ...string) error {
@@ -125,13 +151,43 @@ func (f *fakeDocker) Compose(ctx context.Context, p Project, args ...string) err
 			return err
 		}
 		return f.pullErr
+	case "config":
+		f.mu.Lock()
+		gate, err := f.probeGate, f.probeErr
+		f.mu.Unlock()
+		if gate != nil {
+			select {
+			case <-gate:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		return err
 	case "up":
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		if args[len(args)-1] == updater.MulticastService {
+			if f.companionUp == nil {
+				return errors.New("no service multicast")
+			}
+			return f.companionUp(f)
+		}
+		if len(f.upErrs) > 0 {
+			err := f.upErrs[0]
+			f.upErrs = f.upErrs[1:]
+			if err != nil {
+				return err
+			}
+		}
 		if f.upErr != nil {
 			return f.upErr
 		}
 		f.ups++
+		if args[len(args)-1] == service {
+			// Compose recreates the container with the list it was called with.
+			f.c.Labels = maps.Clone(f.c.Labels)
+			f.c.Labels[labelConfigFiles] = strings.Join(p.ConfigFiles, ",")
+		}
 		if f.afterUp != nil {
 			f.afterUp(f, f.ups)
 		}
@@ -181,6 +237,12 @@ func (f *fakeDocker) RemoveContainer(_ context.Context, name string, force bool)
 	if strings.HasPrefix(name, helperName) {
 		f.helper = nil
 	}
+	if strings.HasPrefix(name, updater.MulticastContainer) {
+		if f.rmContErr != nil {
+			return f.rmContErr
+		}
+		f.companion = nil
+	}
 	return nil
 }
 
@@ -218,6 +280,7 @@ type harness struct {
 	token    []byte
 	logs     *bytes.Buffer
 	srv      *httptest.Server
+	hits     atomic.Int64 // requests the release server got
 }
 
 func newHarness(t *testing.T) *harness {
@@ -250,6 +313,7 @@ func newHarness(t *testing.T) *harness {
 		digests: []string{testImage},
 	}
 	h.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.hits.Add(1)
 		if r.URL.Path == "/loop" {
 			http.Redirect(w, r, "/loop", http.StatusFound)
 			return
@@ -287,7 +351,7 @@ func (h *harness) start() {
 	u.client.Transport = h.srv.Client().Transport // trusts the test certificate; CheckRedirect stays
 	u.every, u.wait = 2*time.Millisecond, 150*time.Millisecond
 	u.pullPauses = []time.Duration{time.Millisecond, time.Millisecond}
-	u.helperCheck = 20 * time.Millisecond
+	u.helperCheck, u.companionHold = 20*time.Millisecond, 20*time.Millisecond
 	if h.version != "" {
 		u.version = h.version
 	}

@@ -183,6 +183,26 @@ func TestDockerCLIImagesAndRun(t *testing.T) {
 	}
 }
 
+// ImageID reads the ID, RepoDigests the digests of docker image inspect.
+func TestDockerCLIImageInspect(t *testing.T) {
+	home := fakeDockerBinary(t, `echo '[{"Id":"sha256:abc","RepoDigests":["ghcr.io/slouchcat/slouchcat@sha256:def"]}]'`)
+	id, err := dockerCLI{}.ImageID(t.Context(), "ghcr.io/slouchcat/slouchcat:1.15.0")
+	if err != nil || id != "sha256:abc" {
+		t.Errorf("ImageID = %q, %v", id, err)
+	}
+	if got := readArgs(t, home); !slices.Equal(got, []string{"image", "inspect", "ghcr.io/slouchcat/slouchcat:1.15.0"}) {
+		t.Errorf("args = %q", got)
+	}
+	digests, err := dockerCLI{}.RepoDigests(t.Context(), "x")
+	if err != nil || !slices.Equal(digests, []string{"ghcr.io/slouchcat/slouchcat@sha256:def"}) {
+		t.Errorf("RepoDigests = %q, %v", digests, err)
+	}
+	fakeDockerBinary(t, `echo '[]'`)
+	if id, err := (dockerCLI{}).ImageID(t.Context(), "x"); err == nil {
+		t.Errorf("ImageID without a result = %q", id)
+	}
+}
+
 // Logs reads both streams and returns the last lines, redacted; RemoveContainer forces only when
 // asked.
 func TestDockerCLILogsAndRemoveContainer(t *testing.T) {

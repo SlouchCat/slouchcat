@@ -243,6 +243,9 @@ func TestInside(t *testing.T) {
 		{filepath.Join(shared, "..", "updater", ".env"), false},
 		{filepath.Join(root, "toshared", ".env"), false},
 		{filepath.Join(root, "updaterx", ".env"), true},
+		// So does the folder of the companion's socket, there or not.
+		{filepath.Join(root, "multicast"), false},
+		{filepath.Join(root, "multicast", "compose.yaml"), false},
 	} {
 		if got := inside(root, tc.path); got != tc.want {
 			t.Errorf("inside(%q) = %v, want %v", tc.path, got, tc.want)

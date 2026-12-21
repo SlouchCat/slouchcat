@@ -6,6 +6,10 @@
 // container and waits for it. A failed start without a migration is taken back; with a migration
 // it only reports. Once the server runs the release, the updater follows it (self-update, ADR 0024
 // addendum point 2): `slouchcat-updater self-update` is the helper container that recreates it.
+// Two more orders of the server, without any parameter, switch the multicast companion on and off
+// (concept 33): the updater adds compose.multicast.yaml to the compose files of the running project
+// or takes it out, in COMPOSE_FILE of the env file too, starts or removes the companion and
+// recreates the server.
 //
 // Environment:
 //
@@ -107,7 +111,8 @@ func run() int {
 		Handler:           u.handler(token),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
-		// POST /install answers after its checks (manifest 20 s, docker inspect).
+		// POST /install and /multicast/on answer after their checks (manifest and release file 20 s
+		// each, docker calls).
 		WriteTimeout: checkTimeout + 10*time.Second,
 	}
 	errc := make(chan error, 1)
@@ -227,8 +232,10 @@ func newUpdater(ctx context.Context, cfg settings, docker Docker, log *slog.Logg
 		client: &http.Client{Timeout: manifestTimeout, CheckRedirect: httpsRedirects},
 		every:  pollInterval, wait: waitTimeout, version: version,
 		pullPauses: pullPauses, selfEvery: selfEvery, helperCheck: helperCheck,
+		companionHold: updater.CompanionHold,
 	}
 	u.recover()
+	u.recoverCompanion()
 	return u, token, nil
 }
 
@@ -250,7 +257,7 @@ func httpsRedirects(req *http.Request, via []*http.Request) error {
 // ownDir gives the folder mode 0700 and the owner uid:gid through its open descriptor, without
 // following a symbolic link: no chmod or chown by path in the updater (ADR 0024).
 func ownDir(dir string, uid, gid int) error {
-	d, err := os.OpenFile(dir, os.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW, 0) //nolint:gosec // G304: <deploy>/updater, from the operator-configured deploy folder
+	d, err := os.OpenFile(dir, os.O_RDONLY|syscall.O_DIRECTORY|syscall.O_NOFOLLOW, 0) //nolint:gosec // G304: <deploy>/updater or <deploy>/multicast, from the operator-configured deploy folder
 	if err != nil {
 		return err
 	}
@@ -383,18 +390,33 @@ func (u *Updater) recover() {
 }
 
 // Resume starts the background wait for an install that recover found interrupted after its
-// restart; without one it does nothing. main calls it once after newUpdater.
+// restart, and ends an interrupted order for the multicast companion (resumeCompanion); without one
+// it does nothing. main calls it once after newUpdater and before Watch: the running phase keeps a
+// self-update out. The two never overlap in practice; with both files naming a running phase one
+// follows the other.
 func (u *Updater) Resume() {
-	if u.resumeFrom == "" {
+	var steps []func()
+	if interrupted := u.resumeFrom; interrupted != "" {
+		s := u.State()
+		u.resumeFrom = ""
+		if s.RollingBack {
+			steps = append(steps, func() { u.rollbackAfterRestart(s) })
+		} else {
+			steps = append(steps, func() { u.resumeWait(s, interrupted) })
+		}
+	}
+	if u.resumeOrder {
+		u.resumeOrder = false
+		steps = append(steps, u.resumeCompanion)
+	}
+	if len(steps) == 0 {
 		return
 	}
-	s, interrupted := u.State(), u.resumeFrom
-	u.resumeFrom = ""
-	if s.RollingBack {
-		u.wg.Go(func() { u.rollbackAfterRestart(s) })
-		return
-	}
-	u.wg.Go(func() { u.resumeWait(s, interrupted) })
+	u.wg.Go(func() {
+		for _, step := range steps {
+			step()
+		}
+	})
 }
 
 // resumeWait waits for version s.To as run does after compose up and ends the install, without a
@@ -472,7 +494,8 @@ func (u *Updater) recoverEnv(ctx context.Context, to, backup string) (msg string
 	return "the env file was put back from " + filepath.Base(path), true
 }
 
-// handler serves GET /status and POST /install, both only with the token.
+// handler serves GET /status, POST /install, GET /multicast and POST /multicast/on and /off, all
+// only with the token.
 func (u *Updater) handler(token []byte) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+updater.PathStatus, func(w http.ResponseWriter, _ *http.Request) {
@@ -482,6 +505,17 @@ func (u *Updater) handler(token []byte) http.Handler {
 		s, status := u.Start()
 		u.writeState(w, status, s)
 	})
+	mux.HandleFunc("GET "+updater.PathMulticast, func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, u.companionStatus())
+	})
+	for path, dir := range map[string]updater.CompanionDirection{
+		updater.PathMulticastOn: updater.CompanionOn, updater.PathMulticastOff: updater.CompanionOff,
+	} {
+		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, _ *http.Request) {
+			o, status := u.StartCompanion(dir)
+			writeJSON(w, status, o)
+		})
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok || subtle.ConstantTimeCompare([]byte(got), token) != 1 {
@@ -496,7 +530,11 @@ func (u *Updater) handler(token []byte) http.Handler {
 // writeState answers with s and the updater's own version (State.Updater, not in state.json).
 func (u *Updater) writeState(w http.ResponseWriter, status int, s updater.State) {
 	s.Updater = u.version
+	writeJSON(w, status, s)
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(s)
+	_ = json.NewEncoder(w).Encode(v)
 }

@@ -13,13 +13,19 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"github.com/slouchcat/slouchcat/server/internal/updater"
 )
 
 // versionKey is the variable an install writes (ADR 0024 point 11); updaterVersionKey the one a
-// self-update writes (ADR 0024 addendum point 2). The updater writes no other.
+// self-update writes (ADR 0024 addendum point 2); composeFileKey the one an order for the multicast
+// companion writes, by exactly one name (concept 33 section 3.1). The updater writes no other.
+// pathSeparatorKey is only looked for: with it COMPOSE_FILE is not the plain list the updater edits.
 const (
 	versionKey        = "SLOUCHCAT_VERSION"
 	updaterVersionKey = "SLOUCHCAT_UPDATER_VERSION"
+	composeFileKey    = "COMPOSE_FILE"
+	pathSeparatorKey  = "COMPOSE_PATH_SEPARATOR"
 )
 
 // keyLine matches an assignment of key at the start of a line, with the optional indent and
@@ -28,17 +34,23 @@ func keyLine(key string) *regexp.Regexp {
 	return regexp.MustCompile(`^([ \t]*(?:export[ \t]+)?` + regexp.QuoteMeta(key) + `[ \t]*=)`)
 }
 
-// versionLine matches a SLOUCHCAT_VERSION assignment, updaterVersionLine one of
-// SLOUCHCAT_UPDATER_VERSION.
+// versionLine matches a SLOUCHCAT_VERSION assignment, the others one of their key.
 var (
 	versionLine        = keyLine(versionKey)
 	updaterVersionLine = keyLine(updaterVersionKey)
+	composeFileLine    = keyLine(composeFileKey)
+	pathSeparatorLine  = keyLine(pathSeparatorKey)
 )
 
-// lineOf returns the pattern of key, one of the two keys the updater writes.
+// lineOf returns the pattern of key, one of the keys above.
 func lineOf(key string) *regexp.Regexp {
-	if key == updaterVersionKey {
+	switch key {
+	case updaterVersionKey:
 		return updaterVersionLine
+	case composeFileKey:
+		return composeFileLine
+	case pathSeparatorKey:
+		return pathSeparatorLine
 	}
 	return versionLine
 }
@@ -409,9 +421,10 @@ func writeTemp(path string, data []byte, mode fs.FileMode, uid, gid int) (name s
 }
 
 // inside reports whether path lies inside root (both cleaned, symbolic links resolved) and not in
-// the shared folder <root>/updater (sharedDir) or at it: the server can write there, so no compose
-// file, env file or working folder of the updater may lie there. For a path that does not exist
-// (an env file the install will create) the folder is resolved instead.
+// or at one of the two folders the server can write, <root>/updater (sharedDir) and
+// <root>/multicast (the companion's socket): no compose file, env file or working folder of the
+// updater may lie there. For a path that does not exist (an env file the install will create) the
+// folder is resolved instead.
 func inside(root, path string) bool {
 	if !filepath.IsAbs(path) {
 		return false
@@ -425,11 +438,16 @@ func inside(root, path string) bool {
 	if err != nil {
 		return false
 	}
-	shared := filepath.Join(root, sharedDir)
-	if s, err := filepath.EvalSymlinks(shared); err == nil {
-		shared = s
+	for _, name := range []string{sharedDir, updater.MulticastDir} {
+		shared := filepath.Join(root, name)
+		if s, err := filepath.EvalSymlinks(shared); err == nil {
+			shared = s
+		}
+		if within(shared, resolved) {
+			return false
+		}
 	}
-	return within(root, resolved) && !within(shared, resolved)
+	return within(root, resolved)
 }
 
 // within reports whether path is base or lies below it (both cleaned).
