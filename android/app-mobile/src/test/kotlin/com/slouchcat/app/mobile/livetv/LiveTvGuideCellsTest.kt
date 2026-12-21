@@ -1,8 +1,10 @@
 package com.slouchcat.app.mobile.livetv
 
-import com.slouchcat.core.browse.recordings.GuideMark
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -18,12 +20,16 @@ import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingMark
 import com.slouchcat.core.api.generated.models.LiveRecordingRule
 import com.slouchcat.core.api.generated.models.LiveRecordingRuleMark
+import com.slouchcat.core.browse.recordings.GuideMark
 import com.slouchcat.core.browse.recordings.RecordingsUiState
 import com.slouchcat.core.browse.testing.recordingStorage
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.player.LiveGuideData
 import com.slouchcat.core.player.LiveGuideTimes
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -33,9 +39,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.Duration
-import java.time.Instant
-import java.time.ZoneOffset
 
 /**
  * The cells and the description of «Programmführer» with recordings, drawn with native graphics so
@@ -154,13 +157,16 @@ class LiveTvGuideCellsTest {
         assertTrue(guideMarksFit(60.dp, emptyList()))
     }
 
-    /** H-b: a cell without a mark has no layer of its own (no clip); a marked one clips its edge to the corners. */
+    /**
+     * A-1: every cell clips to its corners, with or without a mark. It reads the shape the cell names
+     * ([GuideCellClip]), not the layers Compose builds for a clip (the former test counted those).
+     */
     @Test @Config(qualifiers = PHONE)
-    fun onlyAMarkedCellClips() {
+    fun everyCellClipsToItsShape() {
         show(ready(listOf(before, episode), t("2026-12-11T21:10:00Z")))
-        fun layers(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().layoutInfo.getModifierInfo().count { it.modifier.javaClass.simpleName.contains("GraphicsLayer") }
-        assertEquals("«Vorher» without a mark", 0, layers(LiveTvGuideKeys.cell(3, 1)))
-        assertEquals("the episode with its marks", 1, layers(LiveTvGuideKeys.cell(3, 2)))
+        fun clip(tag: String): Shape? = compose.onNodeWithTag(tag).fetchSemanticsNode().config.getOrNull(GuideCellClip)
+        assertEquals("«Vorher» without a mark", RoundedCornerShape(8.dp), clip(LiveTvGuideKeys.cell(3, 1)))
+        assertEquals("the episode with its marks", RoundedCornerShape(8.dp), clip(LiveTvGuideKeys.cell(3, 2)))
     }
 
     /** H-j: a programme without any button of the recording (over, no mark) has one gap of 8 dp above its sentence, not two. */

@@ -1,8 +1,7 @@
 package com.slouchcat.app.mobile.livetv
 
-import com.slouchcat.core.browse.recordings.marksOf
-import com.slouchcat.core.browse.recordings.GuideMark
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,13 +16,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -33,7 +32,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -53,18 +51,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -73,6 +74,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.slouchcat.core.api.generated.models.LiveChannel
+import com.slouchcat.core.api.generated.models.LiveProgramme
+import com.slouchcat.core.api.generated.models.LiveRecordingMark
+import com.slouchcat.core.browse.recordings.GuideMark
+import com.slouchcat.core.browse.recordings.RecordingsTab
+import com.slouchcat.core.browse.recordings.marksOf
 import com.slouchcat.core.design.BarNavigation
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.EmptyState
@@ -86,13 +92,10 @@ import com.slouchcat.core.player.LiveGuideCell
 import com.slouchcat.core.player.LiveGuideRow
 import com.slouchcat.core.player.LiveGuideTimes
 import com.slouchcat.core.strings.R
-import com.slouchcat.core.browse.recordings.RecordingsTab
-import com.slouchcat.core.api.generated.models.LiveProgramme
-import com.slouchcat.core.api.generated.models.LiveRecordingMark
-import kotlinx.coroutines.delay
 import java.time.Instant
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** What the programme guide asks of its page. */
 interface LiveTvGuideEvents {
@@ -634,8 +637,8 @@ private fun GuideRow(
                             .width(width)
                             .fillMaxHeight()
                             .padding(end = CELL_END)
-                            // A layer for the edge's corners only where there is an edge (H-b of the review of 7b).
-                            .then(if (shown.isNotEmpty()) Modifier.clip(shape) else Modifier)
+                            // Every cell clips to its corners: the ripple and the marks' edge stay inside (A-1).
+                            .guideCellClip(shape)
                             .background(if (on) c.s3 else if (cell.holds(ui.now)) c.s2 else c.s1, shape)
                             .clickable(role = Role.Button) { events.onChoose(index, cell.start) }
                             .semantics {
@@ -756,3 +759,11 @@ private const val SIDE_SHARE = 0.36f
 
 /** «Programmführer» shows after this long without an answer, like «Sender wird geladen». */
 private const val HINT_MS = 1_000L
+
+/** The shape a cell of the guide is clipped to (A-1): the test reads it, not the layers Compose builds for a clip. */
+internal val GuideCellClip = SemanticsPropertyKey<Shape>("GuideCellClip")
+
+private var SemanticsPropertyReceiver.guideCellClip by GuideCellClip
+
+/** Clips a cell of the guide to [shape] and names the shape in its semantics. */
+internal fun Modifier.guideCellClip(shape: Shape): Modifier = clip(shape).semantics { guideCellClip = shape }
