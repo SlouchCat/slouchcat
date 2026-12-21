@@ -1,6 +1,5 @@
 package com.slouchcat.app.mobile.recordings
 
-import com.slouchcat.core.browse.recordings.recordingTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,8 +45,12 @@ import com.slouchcat.app.mobile.media.pluralCount
 import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.browse.recordings.RecordingSeriesUiState
+import com.slouchcat.core.browse.recordings.episodeDigits
+import com.slouchcat.core.browse.recordings.recordingEpisode
 import com.slouchcat.core.browse.recordings.recordingPlayTarget
+import com.slouchcat.core.browse.recordings.recordingSeason
 import com.slouchcat.core.browse.recordings.recordingStateRes
+import com.slouchcat.core.browse.recordings.recordingTitle
 import com.slouchcat.core.design.Badge
 import com.slouchcat.core.design.BadgeTone
 import com.slouchcat.core.design.SheetText

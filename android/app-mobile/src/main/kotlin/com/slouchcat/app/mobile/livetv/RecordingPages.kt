@@ -1,7 +1,5 @@
 package com.slouchcat.app.mobile.livetv
 
-import com.slouchcat.core.browse.recordings.recordingTitle
-import com.slouchcat.core.browse.recordings.stoppedText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,8 +27,6 @@ import com.slouchcat.app.mobile.recordings.RecordingSeriesEvents
 import com.slouchcat.app.mobile.recordings.RecordingSeriesLinks
 import com.slouchcat.app.mobile.recordings.RecordingSeriesScreen
 import com.slouchcat.app.mobile.recordings.episodeName
-import com.slouchcat.app.mobile.recordings.recordingEpisode
-import com.slouchcat.app.mobile.recordings.recordingSeason
 import com.slouchcat.app.mobile.shell.AppScope
 import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingKind
@@ -43,7 +39,11 @@ import com.slouchcat.core.browse.recordings.RecordingMatchViewModel
 import com.slouchcat.core.browse.recordings.RecordingMessage
 import com.slouchcat.core.browse.recordings.RecordingSeriesViewModel
 import com.slouchcat.core.browse.recordings.RecordingViewModel
+import com.slouchcat.core.browse.recordings.recordingEpisode
 import com.slouchcat.core.browse.recordings.recordingErrorRes
+import com.slouchcat.core.browse.recordings.recordingSeason
+import com.slouchcat.core.browse.recordings.recordingTitle
+import com.slouchcat.core.browse.recordings.stoppedText
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.media.data.RecordingsRepository
 import com.slouchcat.core.session.SessionManager

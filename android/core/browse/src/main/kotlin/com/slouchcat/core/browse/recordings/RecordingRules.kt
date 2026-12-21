@@ -6,6 +6,7 @@ import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.api.generated.models.LiveRecording
 import com.slouchcat.core.api.generated.models.LiveRecordingKind
 import com.slouchcat.core.api.generated.models.LiveRecordingMark
+import com.slouchcat.core.api.generated.models.LiveRecordingMetadata
 import com.slouchcat.core.api.generated.models.LiveRecordingRule
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.strings.R
@@ -95,3 +96,23 @@ fun marksOf(programme: LiveProgramme?): List<GuideMark> {
         if (programme.seriesRule != null) add(GuideMark.Series)
     }
 }
+
+/** Film, Serie or Sendung (14.4: «Sendungen» are those without a match). */
+@StringRes
+fun recordingMediaRes(recording: LiveRecording): Int = when (recording.metadata?.media) {
+    LiveRecordingMetadata.Media.LiveRecordingMediaMovie -> R.string.liveTv_recordings_detail_media_movie
+    LiveRecordingMetadata.Media.LiveRecordingMediaShow -> R.string.liveTv_recordings_detail_media_show
+    else -> R.string.liveTv_recordings_detail_media_programme
+}
+
+/** The season of a recording: the match's, else the programme data's. */
+fun recordingSeason(recording: LiveRecording): Int? = recording.metadata?.season ?: recording.programme?.season
+
+/** The episode of a recording: the match's, else the programme data's. */
+fun recordingEpisode(recording: LiveRecording): Int? = recording.metadata?.episode ?: recording.programme?.episode
+
+/** The title of an episode: the match's, else the programme's subtitle. */
+fun recordingEpisodeTitle(recording: LiveRecording): String? = recording.metadata?.episodeTitle ?: recording.programme?.subtitle
+
+/** «02» with two digits (the web's `episodeNumber`). */
+fun episodeDigits(number: Int): String = number.toString().padStart(2, '0')

@@ -1,6 +1,5 @@
 package com.slouchcat.app.mobile.recordings
 
-import com.slouchcat.core.browse.recordings.recordingTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,9 +51,15 @@ import com.slouchcat.core.api.generated.models.LiveRecordingKind
 import com.slouchcat.core.api.generated.models.LiveRecordingMetadata
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.browse.recordings.RecordingUiState
+import com.slouchcat.core.browse.recordings.episodeDigits
+import com.slouchcat.core.browse.recordings.recordingEpisode
+import com.slouchcat.core.browse.recordings.recordingEpisodeTitle
+import com.slouchcat.core.browse.recordings.recordingMediaRes
 import com.slouchcat.core.browse.recordings.recordingPlayTarget
 import com.slouchcat.core.browse.recordings.recordingReasonRes
+import com.slouchcat.core.browse.recordings.recordingSeason
 import com.slouchcat.core.browse.recordings.recordingStateRes
+import com.slouchcat.core.browse.recordings.recordingTitle
 import com.slouchcat.core.design.Badge
 import com.slouchcat.core.design.BadgeTone
 import com.slouchcat.core.design.ButtonKind
@@ -121,25 +126,6 @@ internal object RecordingDetailKeys {
     const val SERIES = "recording-detail-series"
     const val INFO = "recording-detail-info"
 }
-
-/** Film, Serie or Sendung (14.4: «Sendungen» are those without a match). */
-internal fun recordingMediaRes(recording: LiveRecording): Int = when (recording.metadata?.media) {
-    LiveRecordingMetadata.Media.LiveRecordingMediaMovie -> R.string.liveTv_recordings_detail_media_movie
-    LiveRecordingMetadata.Media.LiveRecordingMediaShow -> R.string.liveTv_recordings_detail_media_show
-    else -> R.string.liveTv_recordings_detail_media_programme
-}
-
-/** The season of a recording: the match's, else the programme data's. */
-internal fun recordingSeason(recording: LiveRecording): Int? = recording.metadata?.season ?: recording.programme?.season
-
-/** The episode of a recording: the match's, else the programme data's. */
-internal fun recordingEpisode(recording: LiveRecording): Int? = recording.metadata?.episode ?: recording.programme?.episode
-
-/** The title of an episode: the match's, else the programme's subtitle. */
-internal fun recordingEpisodeTitle(recording: LiveRecording): String? = recording.metadata?.episodeTitle ?: recording.programme?.subtitle
-
-/** «02» with two digits (the web's `episodeNumber`). */
-internal fun episodeDigits(number: Int): String = number.toString().padStart(2, '0')
 
 /** «E02 · Zwischenlandung», «E02», else the title of the recording. */
 @Composable
