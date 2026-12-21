@@ -341,6 +341,30 @@ describe('the episodes of a series', () => {
     expect(screen.queryByRole('link', { name: /^(Abspielen|Fortsetzen): / })).toBeNull();
   });
 
+  it('names season and episode in the head when the series has more than one season', async () => {
+    const seen = episode('e1', 1, {
+      progress: {
+        positionMs: 3_000_000,
+        durationMs: 3_000_000,
+        percent: 100,
+        completed: true,
+        updatedAt: at(-60),
+      },
+    });
+    const second = episode('s2e3', 3);
+    const inSeasonTwo: LiveRecording = {
+      ...second,
+      programme: { ...second.programme!, season: 2 },
+      metadata: { ...second.metadata!, season: 2 },
+    };
+    setup([seen, inSeasonTwo]);
+    renderApp(`/tv/recordings/series/${KEY}`);
+    expect(await screen.findByRole('link', { name: 'Abspielen: S02E03' })).toHaveAttribute(
+      'href',
+      '/tv/recordings/s2e3/play',
+    );
+  });
+
   it('shows an episode that records now in its season, and ends it from its menu (W-3)', async () => {
     const now = episode('r4', 4, { state: 'recording', start: at(-20), end: at(40) });
     const other = recording('x1', { state: 'recording', seriesKey: 'k-other' });

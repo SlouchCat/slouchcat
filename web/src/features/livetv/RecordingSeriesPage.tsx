@@ -342,16 +342,22 @@ function SeriesView({ seriesKey }: { seriesKey: string }) {
     playable[0];
   let headPlay: { label: string; href: string } | undefined;
   if (next) {
-    const { episode } = recordingEpisodeNumbers(next.entry);
+    const { season, episode } = recordingEpisodeNumbers(next.entry);
+    // With more than one season among the episodes «E03» alone is ambiguous: then the code of the
+    // library's episode rows («S02E03», `item.episodeCode`).
+    const manySeasons = seasons.filter((entry) => entry.season !== undefined).length > 1;
+    const pad = (value: number) => String(value).padStart(2, '0');
+    let code: string | undefined;
+    if (episode !== undefined) {
+      code =
+        manySeasons && season !== undefined
+          ? t('item.episodeCode', { season: pad(season), episode: pad(episode) })
+          : t('liveTv.recordings.series.episodeNumber', { number: pad(episode) });
+    }
     headPlay = {
       label: t('liveTv.recordings.play.labelFor', {
         label: next.target.label,
-        name:
-          episode === undefined
-            ? nameOf(next.entry)
-            : t('liveTv.recordings.series.episodeNumber', {
-                number: String(episode).padStart(2, '0'),
-              }),
+        name: code ?? nameOf(next.entry),
       }),
       href: next.target.href,
     };
