@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
@@ -33,6 +34,7 @@ import com.slouchcat.app.tv.ui.TvIcon
 import com.slouchcat.app.tv.ui.TvType
 import com.slouchcat.app.tv.wishes.WishesFeature
 import com.slouchcat.app.tv.wishes.WishesRoute
+import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.browse.notifications.NotificationsMessage
 import com.slouchcat.core.browse.notifications.NotificationsViewModel
 import com.slouchcat.core.browse.notifications.badge
@@ -41,9 +43,13 @@ import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.media.NotificationTarget
 import com.slouchcat.core.media.ServerImages
 import com.slouchcat.core.media.data.NotificationsRepository
+import com.slouchcat.core.media.data.RecordingsRepository
 import com.slouchcat.core.strings.R
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl
 
 /** «Benachrichtigungen» (mockup `/notifications`). */
 @Serializable
@@ -85,8 +91,13 @@ class NotificationsFeature(
         val navigator = app.navigator
         composable<NotificationsRoute> {
             // The recording of an entry about one is read once: «Titel · Sender», why, what is missing (web, the phone).
-            // Only a profile that may watch TV asks for the recordings of its entries (N-8 of the code review of 7c).
-            val vm = viewModel { NotificationsViewModel(graph.session, repository(graph), graph.media.unreadCount, recordings = graph.media.recordings.takeIf { LiveTvFeature.watches(graph) }) }
+            // Only a profile that may watch TV asks for the recordings of its entries (N-8 of the code
+            // review of 7c), read at each question, not once: the right may come after the page
+            // opened, and then the list is read again (L-3 of the review of the correction round).
+            val vm = viewModel { NotificationsViewModel(graph.session, repository(graph), graph.media.unreadCount, recordings = WatchedRecordings(graph)) }
+            LaunchedEffect(vm) {
+                snapshotFlow { LiveTvFeature.watches(graph) }.drop(1).filter { it }.collect { vm.refresh() }
+            }
             val state by vm.state.collectAsStateWithLifecycle()
             // Back from a title: entries may have come or been read elsewhere. Not on the first
             // showing, which the model's own start reads already (code review L-7).
@@ -165,4 +176,12 @@ private fun Pane(graph: TvGraph) {
         TvIcon(SlouchcatIcon.Bell, TvDimens.Browse.HeadIcon * 2, tint = SlouchcatTheme.colors.tx2)
         Text(summary(unread) ?: stringResource(R.string.notifications_title), style = TvType.h2)
     }
+}
+
+/**
+ * The recordings of the inbox's entries, asked only while the profile may watch TV ([LiveTvFeature.watches],
+ * read at each question). Without the right no question goes out; the inbox asks again with its next reading.
+ */
+private class WatchedRecordings(private val graph: TvGraph, private val recordings: RecordingsRepository = graph.media.recordings) : RecordingsRepository by recordings {
+    override suspend fun recording(server: HttpUrl, id: String) = if (LiveTvFeature.watches(graph)) recordings.recording(server, id) else ApiResult.Offline
 }

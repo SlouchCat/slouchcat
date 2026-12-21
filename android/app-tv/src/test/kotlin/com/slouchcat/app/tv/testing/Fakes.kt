@@ -48,6 +48,9 @@ class FakeAuth : AuthRepository {
 
     /** The answer of `getSession` (live TV reads `liveTv` from it). */
     var info: ApiResult<SessionInfo> = ApiResult.Ok(sessionInfo())
+
+    /** When set, `getSession` answers only once it is completed (a right that comes late). */
+    var sessionGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
     var lastPassword: String? = null
     var lastDeviceId: String? = null
 
@@ -58,7 +61,10 @@ class FakeAuth : AuthRepository {
         return login
     }
 
-    override suspend fun session(server: HttpUrl): ApiResult<SessionInfo> = info
+    override suspend fun session(server: HttpUrl): ApiResult<SessionInfo> {
+        sessionGate?.await()
+        return info
+    }
 
     override suspend fun profiles(server: HttpUrl) = profiles.also { calls += "profiles" }
 

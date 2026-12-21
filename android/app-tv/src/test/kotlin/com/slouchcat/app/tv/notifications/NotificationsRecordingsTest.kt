@@ -79,8 +79,11 @@ class NotificationsRecordingsTest {
 
     private fun exists(tag: String) = compose.onAllNodes(hasTestTag(tag), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
 
-    private fun show(liveTv: Boolean) {
-        val auth = FakeAuth().apply { info = ApiResult.Ok(sessionInfo().copy(liveTv = liveTv)) }
+    private fun show(liveTv: Boolean, gate: kotlinx.coroutines.CompletableDeferred<Unit>? = null) {
+        val auth = FakeAuth().apply {
+            info = ApiResult.Ok(sessionInfo().copy(liveTv = liveTv))
+            sessionGate = gate
+        }
         val features = com.slouchcat.app.tv.shell.features.filterNot { it is AudioFeature || it is LiveTvFeature || it is PlayerFeature } + audio.feature + live
         pages.show({ it.copy(home = FakeHome(), radio = FakeRadio(), notifications = notes, wishes = FakeWishes(), recordings = recordings) }, features = features, auth = auth)
         pages.waitFor(s(R.string.app_radio_title))
@@ -157,6 +160,19 @@ class NotificationsRecordingsTest {
         show(liveTv = false)
         remote.settle()
         assertTrue(recordings.calls.toString(), recordings.calls.none { it.startsWith("recording") })
+    }
+
+    /** L-3 of the review of the correction round of 7c: the TV right that comes after the inbox opened still brings the recordings of its entries. */
+    @Test
+    fun theTvRightThatComesLateStillBringsTheRecordings() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        show(liveTv = true, gate = gate)
+        remote.settle()
+        assertTrue(recordings.calls.toString(), recordings.calls.none { it.startsWith("recording") })
+        gate.complete(Unit)
+        compose.waitUntil(5_000) { recordings.calls.contains("recording rec-1") }
+        pages.waitFor(missingText(10))
+        remote.assertFocused(missingText(10))
     }
 
     private companion object {
