@@ -226,7 +226,130 @@ class RecordingPlayerTest {
         assertEquals("the key leaves the radio alone", radioWants, radioEngine.wantsPlay)
     }
 
+    private fun media(keyCode: Int) = compose.runOnUiThread {
+        pages.graph.remoteKeys.dispatch(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, keyCode))
+        pages.graph.remoteKeys.dispatch(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, keyCode))
+    }
+
+    private fun readings(recordings: FakeRecordings, id: String) = recordings.calls.count { it == "recording $id" }
+
+    /** From the card of a finished recording to its details and «Abspielen». */
+    private fun playFinished(recordings: FakeRecordings) {
+        open(recordings)
+        focusCard("rec-4")
+        remote.ok()
+        idle(FRAME)
+        remote.ok()
+        idle(FRAME)
+        engines.single().ready()
+        idle(FRAME)
+    }
+
+    /** Step C6: the recording is gone (404 of a new reading) while it plays: it pauses and says «nicht da». */
+    @Test
+    fun aRecordingGoneWhilePlayingPausesAndSaysSo() {
+        calls.answer = { id -> ApiResult.Ok(recordingPlayback(session = "s-$id", growing = true)) }
+        val recordings = with(LiveRecordingView.LiveRecordingViewRunning, liveRecording(1, LiveRecordingState.LiveRecordingStateRecording))
+        open(recordings)
+        focusCard("rec-1")
+        remote.ok()
+        idle(FRAME)
+        engines.single().ready()
+        idle(FRAME)
+        assertTrue(engines.single().wantsPlay)
+        recordings.singles.remove("rec-1")
+        idle(RUNNING_REFRESH)
+        pages.waitFor(s(R.string.liveTv_recordings_detail_notFound))
+        assertTrue(exists(PlayerKeys.PROBLEM))
+        assertTrue("paused", !engines.single().wantsPlay)
+    }
+
+    /** H-8: a running recording is read again every 30 s only while the page is in front. */
+    @Test
+    fun theReadingsWaitInTheBackground() {
+        calls.answer = { id -> ApiResult.Ok(recordingPlayback(session = "s-$id", growing = true)) }
+        val recordings = with(LiveRecordingView.LiveRecordingViewRunning, liveRecording(1, LiveRecordingState.LiveRecordingStateRecording))
+        open(recordings)
+        focusCard("rec-1")
+        remote.ok()
+        idle(FRAME)
+        idle(RUNNING_REFRESH)
+        val before = readings(recordings, "rec-1")
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
+        idle(3 * RUNNING_REFRESH)
+        assertEquals("no reading in the background", before, readings(recordings, "rec-1"))
+        compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
+        idle(RUNNING_REFRESH)
+        assertTrue(recordings.calls.toString(), readings(recordings, "rec-1") > before)
+    }
+
+    /** H-8: after the end Play/Pause starts a new playback (`retry()`), not `play()` of the old one. */
+    @Test
+    fun afterTheEndPlayPauseStartsANewPlayback() {
+        playFinished(with(LiveRecordingView.LiveRecordingViewLibrary, liveRecording(4)))
+        engines.single().emit(com.slouchcat.core.player.EngineEvent.Ended)
+        idle(FRAME)
+        media(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        idle(FRAME)
+        assertEquals(listOf("rec-4", "rec-4"), calls.starts.map { it.first })
+    }
+
+    /** H-8, H-2: the session ended while it pauses: the picture says so; behind it only Stop acts. */
+    @Test
+    fun anEndedSessionShowsInThePauseAndOnlyStopActsBehindIt() {
+        playFinished(with(LiveRecordingView.LiveRecordingViewLibrary, liveRecording(4)))
+        calls.reportAnswer = ApiResult.NotFound
+        media(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        idle(FRAME)
+        pages.waitFor(s(R.string.player_ended_title))
+        assertTrue(!engines.single().wantsPlay)
+        media(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        media(android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
+        idle(FRAME)
+        assertTrue("the media keys do nothing behind the picture", !engines.single().wantsPlay)
+        assertEquals(1, calls.starts.size)
+        assertTrue(exists(PlayerKeys.PROBLEM))
+        media(android.view.KeyEvent.KEYCODE_MEDIA_STOP)
+        idle(FRAME)
+        assertTrue(exists(RecordingDetailKeys.PAGE))
+    }
+
+    /** H-8: a profile change or a sign-out ends the playback at the server. */
+    @Test
+    fun aProfileChangeEndsThePlayback() {
+        playFinished(with(LiveRecordingView.LiveRecordingViewLibrary, liveRecording(4)))
+        assertTrue(calls.ends.isEmpty())
+        kotlinx.coroutines.runBlocking { pages.graph.hooks.clean() }
+        idle(FRAME)
+        assertEquals(listOf("s-rec-4"), calls.ends)
+    }
+
+    /** H-3: «Zum aufgezeichneten Ende» goes once the jump lands; the focus goes to the bar, not off the screen. */
+    @Test
+    fun afterTheJumpToTheEndTheBarHasTheFocus() {
+        calls.answer = { id -> ApiResult.Ok(recordingPlayback(session = "s-$id", availableMs = 600_000, growing = true)) }
+        open(with(LiveRecordingView.LiveRecordingViewRunning, liveRecording(1, LiveRecordingState.LiveRecordingStateRecording)))
+        focusCard("rec-1")
+        remote.ok()
+        idle(FRAME)
+        engines.single().duration = 600_000
+        engines.single().ready()
+        idle(FRAME)
+        compose.onNode(hasTestTag(PlayerKeys.TO_END)).requestFocus()
+        remote.settle()
+        assertTrue(focused(PlayerKeys.TO_END))
+        remote.ok()
+        idle(FRAME)
+        assertTrue(engines.single().seeks.toString(), engines.single().seeks.isNotEmpty())
+        assertTrue(!exists(PlayerKeys.TO_END))
+        // The bar (focus key `PlayerKeys.BAR`) is named «Wiedergabeposition».
+        remote.assertFocused(s(R.string.player_seek))
+    }
+
     private companion object {
         const val FRAME = 100L
+
+        /** A little more than the 30 s between two readings of a running recording. */
+        const val RUNNING_REFRESH = 31_000L
     }
 }

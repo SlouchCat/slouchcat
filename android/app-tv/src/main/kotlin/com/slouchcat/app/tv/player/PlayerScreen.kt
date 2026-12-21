@@ -255,6 +255,8 @@ fun PlayerScreen(
 
     if (remoteKeys != null) {
         OnRemoteKey(remoteKeys) { key ->
+            // Behind the picture of a recording's problem only Stop acts (H-2 of the review of C4 to C6).
+            if (problem != null && key != RemoteKey.Stop) return@OnRemoteKey
             when (key) {
                 RemoteKey.PlayPause -> {
                     toggle()
@@ -704,7 +706,13 @@ private fun Buttons(
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(P.ButtonGap)) {
         // A running recording: to the end recorded so far, only with distance to it (step C6).
         if (toEndMs != null) {
-            PlayerButton(stringResource(R.string.liveTv_recordings_player_toEnd), SlouchcatIcon.Fwd.vector, { events.onSeekTo(toEndMs) }, Modifier.key(PlayerKeys.TO_END).testTag(PlayerKeys.TO_END))
+            // The button goes once the jump lands near the end: the focus goes to the bar first, Down then to «Tonspur» (H-3).
+            val toEnd = {
+                onRow(PlayerKeys.AUDIO)
+                focus.focus(PlayerKeys.BAR)
+                events.onSeekTo(toEndMs)
+            }
+            PlayerButton(stringResource(R.string.liveTv_recordings_player_toEnd), SlouchcatIcon.Fwd.vector, toEnd, Modifier.key(PlayerKeys.TO_END).testTag(PlayerKeys.TO_END))
         }
         PlayerButton(stringResource(R.string.player_tracks_audio), SlouchcatIcon.Audio.vector, { onMenu(PlayerMenu.Audio) }, Modifier.key(PlayerKeys.AUDIO))
         PlayerButton(stringResource(R.string.player_tracks_subtitles), SlouchcatIcon.Subs.vector, { onMenu(PlayerMenu.Subtitles) }, Modifier.key(PlayerKeys.SUBTITLES))
