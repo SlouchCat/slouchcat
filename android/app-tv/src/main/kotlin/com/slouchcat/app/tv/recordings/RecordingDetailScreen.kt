@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -367,14 +368,17 @@ private fun Actions(recording: LiveRecording, state: RecordingUiState, links: Re
 private fun Info(recording: LiveRecording, focus: FocusMemory) {
     val c = SlouchcatTheme.colors
     var focused by remember { mutableStateOf(false) }
+    val heading = stringResource(R.string.liveTv_recordings_detail_info)
     Column(Modifier.padding(start = LocalContentStart.current, end = TvDimens.safeX).widthIn(max = TvDimens.Dialog.Width), verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
-        Text(stringResource(R.string.liveTv_recordings_detail_info), style = TvType.largeStrong, modifier = Modifier.semantics { heading() })
+        Text(heading, style = TvType.largeStrong, modifier = Modifier.semantics { heading() })
         Box(
             Modifier
                 .fillMaxWidth()
                 .focusKey(focus, RecordingDetailKeys.INFO)
                 .onFocusChanged { focused = it.isFocused }
                 .focusable()
+                // The block a screen reader lands on has the heading as its name; its rows follow (H-1 of the design review of 7c).
+                .semantics(mergeDescendants = true) { contentDescription = heading }
                 .border(BorderStroke(TvDimens.borderThick, if (focused) c.tx else Color.Transparent), RoundedCornerShape(TvDimens.radiusField))
                 .padding(TvDimens.s)
                 .testTag(RecordingDetailKeys.INFO),

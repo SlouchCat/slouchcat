@@ -2,8 +2,10 @@ package com.slouchcat.app.tv.recordings
 
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -20,9 +22,11 @@ import com.slouchcat.app.tv.testing.Pages
 import com.slouchcat.app.tv.testing.TV
 import com.slouchcat.app.tv.testing.TestAudio
 import com.slouchcat.app.tv.testing.label
+import com.slouchcat.app.tv.ui.TvDimens
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannelList
 import com.slouchcat.core.api.generated.models.LiveRecording
+import com.slouchcat.core.api.generated.models.LiveRecordingReason
 import com.slouchcat.core.api.generated.models.LiveRecordingState
 import com.slouchcat.core.api.generated.models.LiveRecordingView
 import com.slouchcat.core.browse.testing.FakeHome
@@ -320,6 +324,55 @@ class RecordingPagesTest {
         holdOk()
         assertTrue(!exists(RecordingMenuKeys.DELETE_RULE))
         remote.assertFocused(s(R.string.common_close))
+    }
+
+    /**
+     * H-10 and H-1 of the design review of 7c: the details of a failed recording say why, those of an
+     * incomplete one why and how many minutes are missing; the block «Aufnahmeinformationen» a
+     * screen reader lands on has the heading as its name.
+     */
+    @Test
+    fun theDetailsOfAFailedAndAnIncompleteRecordingSayWhyAndWhatIsMissing() {
+        val failed = liveRecording(7, LiveRecordingState.LiveRecordingStateFailed).copy(reason = LiveRecordingReason.LiveRecordingReasonSourceFailed)
+        val incomplete = liveRecording(8, LiveRecordingState.LiveRecordingStateIncomplete).copy(reason = LiveRecordingReason.LiveRecordingReasonGap, missingSeconds = 300)
+        open(library(failed, incomplete))
+        focusCard("rec-7")
+        remote.ok()
+        idle(FRAME)
+        assertTrue(exists(RecordingDetailKeys.PAGE))
+        pages.waitFor(s(R.string.liveTv_recordings_reason_source_failed))
+        val info = compose.onNode(hasTestTag(RecordingDetailKeys.INFO)).fetchSemanticsNode()
+        assertEquals(s(R.string.liveTv_recordings_detail_info), info.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }.joinToString())
+        compose.onNode(hasTestTag(RecordingDetailKeys.INFO)).requestFocus()
+        remote.settle()
+        remote.assertFocused(s(R.string.liveTv_recordings_detail_info))
+        remote.back()
+        idle(FRAME)
+        focusCard("rec-8")
+        remote.ok()
+        idle(FRAME)
+        pages.waitFor(s(R.string.liveTv_recordings_reason_gap))
+        val minutes = compose.activity.resources.getQuantityString(R.plurals.liveTv_recordings_detail_missingNote, 5).replace("%1\$d", "5").replace("%1\$s", "5")
+        pages.waitFor(minutes)
+    }
+
+    /** H-7 of the design review of 7c: the place of the picture of an episode has the ground of a card, also while it shows none. */
+    @Test
+    fun theLineOfAnEpisodeWithoutAPictureHasTheGroundOfACard() {
+        open(library(liveRecording(7, seriesKey = "s1"), liveRecording(8, seriesKey = "s1"), rules = true))
+        focusCard("r1")
+        remote.ok()
+        idle(FRAME)
+        assertTrue(focused(RecordingSeriesKeys.episode("rec-7")))
+        // The line without the focus: its place of the picture against the free ground of the line itself.
+        val line = compose.onNode(hasTestTag(RecordingSeriesKeys.episode("rec-8")))
+        val bounds = line.fetchSemanticsNode().boundsInRoot
+        val image = line.captureToImage().asAndroidBitmap()
+        val scale = compose.density.density
+        val y = (bounds.height / 2).toInt()
+        val place = image.getPixel(((TvDimens.Menu.ItemPad + TvDimens.xs).value * scale).toInt(), y)
+        val free = image.getPixel((TvDimens.xs.value * scale).toInt(), y)
+        assertTrue("the place of the picture ${Integer.toHexString(place)} is the free ground ${Integer.toHexString(free)}", place != free)
     }
 
     @Test

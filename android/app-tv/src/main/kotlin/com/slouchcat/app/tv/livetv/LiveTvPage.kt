@@ -355,7 +355,8 @@ private fun Channels(
     LaunchedEffect(startKey) {
         if (returned != null) return@LaunchedEffect
         val index = shown.indexOfFirst { LiveTvPageFocus.row(it.id) == startKey }
-        if (index > 0) list.scrollToItem(index)
+        // The line before it stays whole above it: the start line is not the first one cut at the top (H-9 of the design review of 7c).
+        if (index > 1) list.scrollToItem(index - 1)
     }
     focus.StartFocus(startKey, shown.size, ui.group)
     // Back from the picture: the line of the channel that ran, scrolled into view first: a line far

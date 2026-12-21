@@ -493,7 +493,8 @@ private fun RecordingTitles(recording: RecordingChrome) {
     val c = SlouchcatTheme.colors
     Row(horizontalArrangement = Arrangement.spacedBy(TvDimens.m), verticalAlignment = Alignment.CenterVertically) {
         if (recording.running) {
-            TvBadge(stringResource(R.string.liveTv_recordings_player_running), tone = BadgeTone.Accent, icon = SlouchcatIcon.Record.vector, modifier = Modifier.testTag(PlayerKeys.RECORDING_RUNNING))
+            // «● Laufende Aufnahme»: the dot of the accent is its sign, no second one (H-4 of the design review of 7c).
+            TvBadge(stringResource(R.string.liveTv_recordings_player_running), tone = BadgeTone.Accent, modifier = Modifier.testTag(PlayerKeys.RECORDING_RUNNING))
         }
         Text(recording.channel, style = TvType.largeStrong, color = c.tx2, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

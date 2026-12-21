@@ -107,7 +107,8 @@ internal val RECORD_LENGTHS = listOf(LiveRecordingCreate.Minutes._30, LiveRecord
  * without programme data always an instant recording with a length of 30 to 180 minutes and the
  * line «Keine Programmdaten». At the quota a warning on top; the button stays (E-M5: the server
  * decides, an instant recording it refuses shows as a message). The main button has the focus
- * first, the length chosen when there is one to choose.
+ * first, the length chosen when there is one to choose; at the quota of an instant recording
+ * «Nur diese Sendung», so OK does not ask for what the server refuses (H-6 of the design review of 7c).
  */
 @Composable
 internal fun RecordMenu(target: RecordTarget, quotaReached: Boolean, busy: Boolean, onRecord: (RecordChoice) -> Unit, onDismiss: () -> Unit) {
@@ -119,7 +120,13 @@ internal fun RecordMenu(target: RecordTarget, quotaReached: Boolean, busy: Boole
     var choice by rememberSaveable(target) { mutableStateOf(if (guided) ONCE else RECORD_LENGTHS[1].value.toString()) }
     val submit = remember { FocusRequester() }
     val length = remember { FocusRequester() }
-    TvSideMenu(title, onDismiss = onDismiss, initialFocus = if (guided) submit else length) {
+    val once = remember { FocusRequester() }
+    val start = when {
+        !guided -> length
+        quotaReached && !plan -> once
+        else -> submit
+    }
+    TvSideMenu(title, onDismiss = onDismiss, initialFocus = start) {
         Column(Modifier.testTag(RecordingMenuKeys.RECORD), verticalArrangement = Arrangement.spacedBy(TvDimens.m)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(TvDimens.l)) {
                 LiveLogo(target.logo, TvDimens.Menu.IconBox, maxWidth = TvDimens.Menu.IconBox * 2)
@@ -159,7 +166,7 @@ internal fun RecordMenu(target: RecordTarget, quotaReached: Boolean, busy: Boole
                         onClick = { choice = ONCE },
                         subtitle = stringResource(if (plan) R.string.liveTv_recordings_dialog_onceHelpPlan else R.string.liveTv_recordings_dialog_onceHelp),
                         selected = choice == ONCE,
-                        modifier = Modifier.testTag(RecordingMenuKeys.ONCE),
+                        modifier = Modifier.testTag(RecordingMenuKeys.ONCE).focusRequester(once),
                     )
                     TvMenuItem(
                         stringResource(R.string.liveTv_recordings_dialog_series),

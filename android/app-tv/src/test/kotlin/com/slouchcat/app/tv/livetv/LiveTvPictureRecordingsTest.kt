@@ -4,14 +4,14 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.text.TextLayoutResult
 import com.slouchcat.app.tv.audio.AudioFeature
 import com.slouchcat.app.tv.player.PlayerFeature
 import com.slouchcat.app.tv.recordings.RecordingMenuKeys
@@ -19,6 +19,7 @@ import com.slouchcat.app.tv.testing.FakeAuth
 import com.slouchcat.app.tv.testing.Pages
 import com.slouchcat.app.tv.testing.TV
 import com.slouchcat.app.tv.testing.TestAudio
+import com.slouchcat.app.tv.testing.assertOneSign
 import com.slouchcat.app.tv.testing.label
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannel
@@ -27,10 +28,12 @@ import com.slouchcat.core.api.generated.models.LiveGuide
 import com.slouchcat.core.api.generated.models.LiveGuideChannel
 import com.slouchcat.core.api.generated.models.LiveProgramme
 import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
+import com.slouchcat.core.api.generated.models.LiveRecordingLevel
 import com.slouchcat.core.api.generated.models.LiveRecordingMark
 import com.slouchcat.core.browse.testing.FakeHome
 import com.slouchcat.core.browse.testing.FakeRadio
 import com.slouchcat.core.browse.testing.FakeRecordings
+import com.slouchcat.core.browse.testing.recordingStorage
 import com.slouchcat.core.browse.testing.sessionInfo
 import com.slouchcat.core.player.LiveFavorites
 import com.slouchcat.core.player.LiveGuideSource
@@ -358,6 +361,24 @@ class LiveTvPictureRecordingsTest {
     @Test
     @Config(qualifiers = "+de", fontScale = 1.3f)
     fun theSeriesChoiceSaysAllOfItWithALargeFont() = theSeriesChoiceSaysAllOfIt()
+
+    /** H-6 of the design review of 7c: at the quota the menu of the record key starts on «Nur diese Sendung», not on «Aufnehmen». */
+    @Test
+    fun atTheQuotaTheRecordKeyStartsOnTheSafeChoice() {
+        openPicture(FakeRecordings(storageAnswer = ApiResult.Ok(recordingStorage().copy(level = LiveRecordingLevel.LiveRecordingLevelReached))))
+        remote.press(Key.MediaRecord)
+        idle(FRAME)
+        assertTrue(exists(RecordingMenuKeys.QUOTA))
+        assertTrue(remote.focusedLabel(), focused(RecordingMenuKeys.ONCE))
+    }
+
+    /** H-4 of the design review of 7c: «● Aufnahme» in the picture has one sign (the dot), not a dot and the sign of recording. */
+    @Test
+    fun theMarkInThePictureHasOneSign() {
+        channels = listOf(channel(3, "Das Erste", 1, tagesschau.copy(recording = LiveRecordingMark("rec-9", LiveRecordingMark.State.LiveRecordingMarkStateRecording, canEdit = true))), channel(5, "ZDF", 2, null))
+        openPicture(FakeRecordings())
+        assertOneSign(compose, LiveTvKeys.RECORDING_MARK, s(R.string.liveTv_recordings_player_liveMark))
+    }
 
     private companion object {
         const val FRAME = 100L

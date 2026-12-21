@@ -337,6 +337,27 @@ class LiveTvPageTest {
         remote.settle()
     }
 
+    /** H-9 of the design review of 7c: at the start the line before the channel watched last stands whole above it. */
+    private fun theLineBeforeTheStartStaysWhole(start: Long, before: Long) {
+        // The page is there once «ZDF» is (open): the channel of the start.
+        fun name(id: Long) = if (id == start) "ZDF" else "Kanal $id"
+        channels = list(*(1L..20L).map { channel(it, name(it), it.toInt()) }.toTypedArray())
+        remembered = start
+        open(unset())
+        remote.assertFocused(name(start))
+        val hint = compose.onNode(hasTestTag(LiveTvPageKeys.HINT), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val rows = compose.onAllNodes(hasTestTag(LiveTvPageKeys.row(before)), useUnmergedTree = true).fetchSemanticsNodes()
+        assertTrue("the line of ${name(before)} is not there", rows.isNotEmpty())
+        val line = rows.single().boundsInRoot
+        assertTrue("the line of ${name(before)} $line is cut below the hint $hint", line.top >= hint.bottom)
+    }
+
+    @Test
+    fun theFirstLineStaysWholeAboveTheSecondAtTheStart() = theLineBeforeTheStartStaysWhole(start = 2, before = 1)
+
+    @Test
+    fun theLineBeforeAStartFurtherDownStaysWhole() = theLineBeforeTheStartStaysWhole(start = 10, before = 9)
+
     private companion object {
         const val FRAME = 100L
     }

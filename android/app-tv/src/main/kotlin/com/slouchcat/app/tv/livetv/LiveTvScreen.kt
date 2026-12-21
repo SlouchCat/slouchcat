@@ -478,10 +478,11 @@ private fun Overlay(ui: LiveTvUi, channel: LiveChannel, clock: LiveTvClock, logo
                         } else if (live.playing) {
                             TvBadge(stringResource(R.string.liveTv_live), tone = BadgeTone.Accent)
                         }
-                        // «● Aufnahme» while the programme now is recorded (14.5): the word with its sign, not the colour alone.
+                        // «● Aufnahme» while the programme now is recorded (14.5): the word with the dot of the accent, not the colour
+                        // alone; the dot is its sign, no second one (H-4 of the design review of 7c).
                         // Only for a profile with recordings (E-M9, H-1 of the review of C4 to C6).
                         if (recordable && channel.now?.recording?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording) {
-                            TvBadge(stringResource(R.string.liveTv_recordings_player_liveMark), tone = BadgeTone.Accent, icon = SlouchcatIcon.Record.vector, modifier = Modifier.testTag(LiveTvKeys.RECORDING_MARK))
+                            TvBadge(stringResource(R.string.liveTv_recordings_player_liveMark), tone = BadgeTone.Accent, modifier = Modifier.testTag(LiveTvKeys.RECORDING_MARK))
                         }
                     }
                     info.now?.let { now ->

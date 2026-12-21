@@ -20,6 +20,7 @@ import com.slouchcat.app.tv.testing.FakeAuth
 import com.slouchcat.app.tv.testing.Pages
 import com.slouchcat.app.tv.testing.TV
 import com.slouchcat.app.tv.testing.TestAudio
+import com.slouchcat.app.tv.testing.assertOneSign
 import com.slouchcat.app.tv.testing.label
 import com.slouchcat.core.api.ApiResult
 import com.slouchcat.core.api.generated.models.LiveChannelList
@@ -144,6 +145,17 @@ class RecordingPlayerTest {
         assertTrue(exists(RecordingDetailKeys.PAGE))
         assertTrue(engines.single().released)
         assertEquals(listOf("s-rec-4"), calls.ends)
+    }
+
+    /** H-4 of the design review of 7c: «● Laufende Aufnahme» has one sign (the dot), not a dot and the sign of recording. */
+    @Test
+    fun theMarkOfARunningRecordingHasOneSign() {
+        calls.answer = { id -> ApiResult.Ok(recordingPlayback(session = "s-$id", growing = true)) }
+        open(with(LiveRecordingView.LiveRecordingViewRunning, liveRecording(1, LiveRecordingState.LiveRecordingStateRecording)))
+        focusCard("rec-1")
+        remote.ok()
+        idle(FRAME)
+        assertOneSign(compose, PlayerKeys.RECORDING_RUNNING, s(R.string.liveTv_recordings_player_running))
     }
 
     @Test
