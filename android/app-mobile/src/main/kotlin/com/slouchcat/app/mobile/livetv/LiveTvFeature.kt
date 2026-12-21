@@ -37,6 +37,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.slouchcat.app.mobile.AppGraph
 import com.slouchcat.app.mobile.browse.LiveTvRoute
+import com.slouchcat.app.mobile.shell.AppLink
 import com.slouchcat.app.mobile.shell.AppScope
 import com.slouchcat.app.mobile.shell.Feature
 import com.slouchcat.app.mobile.shell.Label
@@ -117,6 +118,15 @@ class LiveTvFeature(
             )
         },
     )
+
+    /**
+     * `tv` and `tv/recordings`, the address of the notifications about recordings (concept 32, 15):
+     * «Fernsehen» under «Start», where the media entry opens it too.
+     */
+    override fun link(address: String): AppLink? = when (address.removePrefix("/").substringBefore('?').trimEnd('/')) {
+        "tv", RECORDINGS_ADDRESS -> AppLink("start", listOf(LiveTvRoute))
+        else -> null
+    }
 
     @OptIn(UnstableApi::class)
     override fun NavGraphBuilder.register(app: AppScope) {
@@ -203,6 +213,9 @@ class LiveTvFeature(
 
     companion object {
         const val LIVE_TV = "livetv"
+
+        /** The in-app address of the recordings (web route `/tv/recordings`). */
+        const val RECORDINGS_ADDRESS = "tv/recordings"
 
         /** Directly before «Webradio» (order 90 in `AudioFeature`), after the libraries. */
         const val ORDER = 89

@@ -20,6 +20,7 @@ import androidx.navigation.compose.composable
 import androidx.tv.material3.Text
 import com.slouchcat.app.tv.TvGraph
 import com.slouchcat.app.tv.browse.ItemRoute
+import com.slouchcat.app.tv.browse.LiveTvRoute
 import com.slouchcat.app.tv.browse.pluralCount
 import com.slouchcat.app.tv.shell.RailBadge
 import com.slouchcat.app.tv.shell.SettingsEntry
@@ -101,6 +102,8 @@ class NotificationsFeature(
                             is NotificationTarget.Item -> if (navigator.canOpen(ItemRoute::class)) navigator.navigate(ItemRoute(target.id))
                             // Above this page (code review m-7): Back returns to the entry, as from a title.
                             NotificationTarget.Wishes -> navigator.navigate(WishesRoute(tab = WishesFeature.MINE))
+                            // «Fernsehen», where the recordings are (concept 32, 15); above this page as a title.
+                            is NotificationTarget.Recording -> if (navigator.canOpen(LiveTvRoute::class)) navigator.navigate(LiveTvRoute)
                             NotificationTarget.None -> Unit
                         }
                     },
