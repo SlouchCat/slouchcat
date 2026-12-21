@@ -2524,7 +2524,7 @@ e2e/admin-tv-recordings.spec.ts` `1 passed`, `admin-tv-overview.spec.ts` `2 pass
 768, 1280 und 1440 px für «in Ordnung», «nicht festgelegt» und «nicht erreichbar», ohne waagrechtes Überlaufen
 (Bilder nur im Scratchpad).
 
-Testzeilen aus Abschnitt 18: DVR-015 (Web) `RecordingsTab.test.tsx` («shows the unset state …»); DVR-017
+Testzeilen aus Abschnitt 18: DVR-015 (Web) `RecordingsTab.test.tsx` («says «Nicht festgelegt» without a folder …»); DVR-017
 (Verwaltung) `admin-tv-recordings.spec.ts` («… @keyboard»).
 
 #### Bau: Paket 6, Schritt B9 (Web: Statistik und Eingang)
