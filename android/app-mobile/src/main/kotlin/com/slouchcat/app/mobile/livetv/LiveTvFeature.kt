@@ -90,6 +90,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.coroutines.CoroutineContext
 
@@ -227,7 +228,11 @@ class LiveTvFeature(
                 graph.notices,
                 logo,
                 openRecordings = { tab -> navigator.swap(RecordingsRoute(recordingsTabKey(tab)), AREA, PAGES) },
-                onChanged = vm::reloadMarks,
+                onChanged = {
+                    vm.reloadMarks()
+                    // The marks of an open guide, too.
+                    guideVm.refresh()
+                },
                 now = wallClock,
                 openMark = { id -> navigator.navigate(RecordingRoute(id)) },
                 openRecording = { recording -> navigator.navigate(recordingRoute(recording)) },
@@ -242,9 +247,11 @@ class LiveTvFeature(
             LaunchedEffect(listReady) {
                 if (openGuide && listReady && !guideAsked) {
                     guideAsked = true
-                    guideVm.open(vm.ui.value.shown, vm.ui.value.channel?.id)
+                    guideVm.open(vm.ui.value.shown, vm.ui.value.channel?.id, vm.ui.value.group)
                 }
             }
+            // The guide shows the group of the list (E-M23): chosen in either, it is the ring of the swipes.
+            LaunchedEffect(ui.group) { guideVm.group(ui.group, ui.shown) }
             LiveTvScreen(
                 ui = ui,
                 events = object : LiveTvEvents {
@@ -258,7 +265,7 @@ class LiveTvFeature(
                     override fun onPlayPause() = vm.togglePause()
                     override fun onLive() = vm.live()
                     override fun onListShown(shown: Boolean) = vm.listShown(shown)
-                    override fun onGuide() = guideVm.open(vm.ui.value.shown, vm.ui.value.channel?.id)
+                    override fun onGuide() = guideVm.open(vm.ui.value.shown, vm.ui.value.channel?.id, vm.ui.value.group)
                 },
                 surface = { (vm.player as? LiveTvEngine)?.let { LiveSurface(it) } },
                 clock = clock,
@@ -267,7 +274,9 @@ class LiveTvFeature(
                 guideEvents = object : LiveTvGuideEvents {
                     override fun onChoose(row: Int, at: Instant) = guideVm.choose(row, at)
                     override fun onStep(delta: Int) = guideVm.step(delta)
-                    override fun onSeen(at: Instant) = guideVm.seen(at)
+                    override fun onSeen(from: Instant, until: Instant, place: Int) = guideVm.seen(from, until, place)
+                    override fun onDay(day: LocalDate?) = guideVm.day(day)
+                    override fun onGroup(choice: LiveTvGroup) = vm.chooseGroup(choice)
                     override fun onWatch(channelId: Long) {
                         asTarget = false
                         guideVm.close()

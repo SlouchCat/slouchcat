@@ -31,6 +31,7 @@ import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.api.generated.models.LiveProgrammeBrief
 import com.slouchcat.core.player.LiveAudioTrack
 import com.slouchcat.core.player.LiveGuideData
+import com.slouchcat.core.player.LiveGuideAxis
 import com.slouchcat.core.player.LiveGuideTimes
 import com.slouchcat.core.player.LivePauseEnd
 import com.slouchcat.core.player.LivePauseRefusal
@@ -648,7 +649,7 @@ class LiveTvScreenTest {
         val from = LiveGuideTimes.slotStart(CLOCK.now, CLOCK.zone)
         val ready = LiveTvGuideUi(
             GuideState.Ready(LiveGuideData(from, from.plus(Duration.ofHours(6))).rows(CHANNELS)),
-            from, from.plus(Duration.ofHours(24)), from.plus(Duration.ofHours(6)), CLOCK.now, CLOCK.zone, row = 1, time = CLOCK.now,
+            LiveGuideAxis.of(from, null), CLOCK.now, CLOCK.zone, row = 1, time = CLOCK.now,
         )
         var guide by mutableStateOf(LiveTvGuideUi())
         val guideEvents = object : LiveTvGuideEvents by RecordedGuide() {

@@ -5,6 +5,7 @@ import com.slouchcat.core.api.generated.models.LiveChannel
 import com.slouchcat.core.api.generated.models.LiveGuide
 import com.slouchcat.core.api.generated.models.LiveGuideChannel
 import com.slouchcat.core.api.generated.models.LiveProgramme
+import com.slouchcat.core.player.LiveGuideCellKind
 import com.slouchcat.core.player.LiveGuideSource
 import com.slouchcat.core.player.LiveGuideTimes
 import kotlinx.coroutines.CompletableDeferred
@@ -12,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -22,14 +24,15 @@ import org.junit.Before
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.Locale
 
 /**
  * The programme guide of the phone (concept 31, 11.5 and 13; package 6) with a fake clock: the
- * window from the current half hour in the device's zone, at most 24 hours, loaded in pieces as
- * the grid scrolls; a tap chooses, «Frühere/Spätere Sendung» go by programme; a programme that
+ * axis from the current half hour in the device's zone as far as the data reach, loaded by what is
+ * in view; the jump to a day and another group (concept 32, E-M23 to E-M25); a tap chooses, «Frühere/Spätere Sendung» go by programme; a programme that
  * ends while the guide is shown; a clock change; no data, no right, no answer.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,12 +47,16 @@ class LiveTvGuideViewModelTest {
     private var refuse: ApiResult<LiveGuide>? = null
     private var gate: CompletableDeferred<Unit>? = null
 
+    /** How far the server's data reach; `null`: it does not say. */
+    private var dataUntil: Instant? = null
+
     private val source = LiveGuideSource { from, hours ->
         asked += from to hours
         gate?.await()
         refuse ?: ApiResult.Ok(
             LiveGuide(
-                channels.map { c ->
+                dataUntil = dataUntil?.atOffset(ZoneOffset.UTC),
+                channels = channels.map { c ->
                     val until = from.plus(Duration.ofHours(hours.toLong()))
                     LiveGuideChannel(c.id, programmes[c.id].orEmpty().filter { it.end.toInstant() > from && it.start.toInstant() < until })
                 },
@@ -82,15 +89,17 @@ class LiveTvGuideViewModelTest {
         )
         val vm = vm()
         vm.open(channels, channelId = 5)
-        assertEquals(GuideState.Loading, vm.ui.value.state)
+        // The channels stand at once, their programmes are placeholders.
+        assertEquals(listOf(3L, 5L, 9L), vm.ui.value.rows.map { it.channel.id })
+        assertEquals(LiveGuideCellKind.Loading, vm.ui.value.chosen?.kind)
         runCurrent()
         val ui = vm.ui.value
         assertTrue(ui.state is GuideState.Ready)
         // 20:47 in Zurich: the window starts at 20:30 on the device's clock, at most 24 hours.
-        assertEquals("20:30", local(ui.from))
-        assertEquals(Duration.ofHours(24), Duration.between(ui.from, ui.end))
-        assertEquals(listOf(ui.from to LiveTvGuideViewModel.PIECE_HOURS), asked)
-        assertEquals(ui.from.plus(Duration.ofHours(6)), ui.until)
+        assertEquals("20:30", local(ui.axis.from))
+        assertEquals(Duration.ofHours(24), Duration.between(ui.axis.from, ui.axis.until))
+        // What is in view and the next window (E-M24).
+        assertEquals(listOf(0L, 6L), askedHours(ui))
         assertEquals(1, ui.row)
         assertEquals("Show", ui.title())
         assertEquals(listOf(3L, 5L, 9L), ui.rows.map { it.channel.id })
@@ -129,33 +138,156 @@ class LiveTvGuideViewModelTest {
         assertTrue(vm.ui.value.chosenRow!!.noData)
     }
 
+    /** Which windows were asked for, in hours from the start of the axis. */
+    private fun askedHours(ui: LiveTvGuideUi) = asked.map { (from, hours) ->
+        assertEquals(6, hours)
+        Duration.between(ui.axis.from, from).toHours()
+    }
+
+    private fun LiveTvGuideViewModel.show(from: Instant, hours: Long = 2) = seen(from, from.plus(Duration.ofHours(hours)), ui.value.place.serial)
+
+    /** E-M24: the grid loads what is in view once the scroll rests, and the next window; nothing in between, nothing beyond the reach. */
     @Test
-    fun scrollingNearTheEndLoadsTheNextPieceAndNeverBeyond24Hours() = runTest(dispatcher) {
+    fun aScrollLoadsWhatIsInViewOnceItRests() = runTest(dispatcher) {
+        dataUntil = Instant.parse("2026-12-18T19:00:00Z")
         programmes = mapOf(3L to listOf(p("Nacht", "2026-12-11T19:30:00Z", "2026-12-12T19:30:00Z")))
         val vm = vm()
         vm.open(channels, channelId = 3)
         runCurrent()
-        val from = vm.ui.value.from
-        assertEquals(1, asked.size)
-        // The right edge two hours in: far from the end of the first six hours.
-        vm.seen(from.plus(Duration.ofHours(2)))
+        val from = vm.ui.value.axis.from
+        // As far as the server says, with an hour of room: beyond 24 hours.
+        assertEquals(Instant.parse("2026-12-18T20:00:00Z"), vm.ui.value.axis.until)
+        vm.show(from)
         runCurrent()
-        assertEquals(1, asked.size)
-        vm.seen(from.plus(Duration.ofHours(4)))
-        runCurrent()
-        assertEquals(listOf(from to 6, from.plus(Duration.ofHours(6)) to 6), asked)
-        assertEquals(from.plus(Duration.ofHours(12)), vm.ui.value.until)
-        // Scrolling back loads nothing.
-        vm.seen(from.plus(Duration.ofHours(1)))
-        runCurrent()
+        assertEquals(listOf(0L, 6L), askedHours(vm.ui.value))
+        // Dragged over two days: nothing on the way.
+        for (hour in 3L..48L) {
+            vm.show(from.plus(Duration.ofHours(hour)))
+            advanceTimeBy(20)
+        }
         assertEquals(2, asked.size)
-        vm.seen(from.plus(Duration.ofHours(23)))
-        runCurrent()
+        advanceTimeBy(200)
+        assertEquals(listOf(0L, 6L, 48L, 54L), askedHours(vm.ui.value))
+        // Back at the start: there already.
+        vm.show(from)
+        advanceTimeBy(200)
         assertEquals(4, asked.size)
-        assertEquals(vm.ui.value.end, vm.ui.value.until)
-        vm.seen(from.plus(Duration.ofHours(30)))
+    }
+
+    private val week = Instant.parse("2026-12-18T12:00:00Z")
+
+    private fun LiveTvGuideUi.dayName() = day.toString()
+
+    /** E-M25: a day at the time of the left edge; only its window loads; the group and the channel stay; «Jetzt» leads back. */
+    @Test
+    fun aDayLeadsToItsTimeOfDayAndNowBack() = runTest(dispatcher) {
+        dataUntil = week
+        programmes = mapOf(3L to listOf(p("Krimi", "2026-12-11T19:15:00Z", "2026-12-11T20:45:00Z")), 5L to listOf(p("Film am Montag", "2026-12-14T18:30:00Z", "2026-12-14T20:30:00Z")))
+        val vm = vm()
+        vm.open(channels, channelId = 5)
         runCurrent()
-        assertEquals(4, asked.size)
+        vm.show(vm.ui.value.axis.from)
+        assertEquals(8, vm.ui.value.days.size)
+        assertEquals("2026-12-11", vm.ui.value.dayName())
+        val before = vm.ui.value.place.serial
+        vm.day(LocalDate.parse("2026-12-14"))
+        runCurrent()
+        var ui = vm.ui.value
+        assertEquals(before + 1, ui.place.serial)
+        assertEquals("20:30", local(ui.place.left))
+        assertEquals("2026-12-14", ui.dayName())
+        assertEquals(LocalDate.parse("2026-12-14"), ui.announced)
+        // The first programme in view of the same channel, marked but not picked (D-2).
+        assertEquals(1, ui.row)
+        assertEquals("Film am Montag", ui.title())
+        assertEquals(false, ui.picked)
+        assertEquals(listOf(0L, 6L, 72L, 78L), askedHours(ui))
+        // What the grid reports of the place it leaves changes nothing.
+        vm.seen(ui.axis.from, ui.axis.from.plusSeconds(7200), before)
+        assertEquals("2026-12-14", vm.ui.value.dayName())
+        // Scrolled on from there, the bar follows the left edge.
+        vm.show(Instant.parse("2026-12-15T10:00:00Z"))
+        assertEquals("2026-12-15", vm.ui.value.dayName())
+        // The last day ends before 11:00: its last stretch, and the day stays marked.
+        vm.day(LocalDate.parse("2026-12-18"))
+        ui = vm.ui.value
+        assertEquals("2026-12-18", ui.dayName())
+        assertEquals(Instant.parse("2026-12-18T10:00:00Z"), ui.place.left)
+        vm.day(null)
+        ui = vm.ui.value
+        assertEquals(ui.axis.from, ui.place.left)
+        assertEquals("2026-12-11", ui.dayName())
+        assertEquals(now, ui.time)
+    }
+
+    /** E-M23: another group keeps day and time and starts at its first channel; the loaded windows stay. */
+    @Test
+    fun anotherGroupKeepsDayAndTime() = runTest(dispatcher) {
+        dataUntil = week
+        programmes = mapOf(9L to listOf(p("Runde", "2026-12-13T19:00:00Z", "2026-12-13T21:00:00Z")))
+        val vm = vm()
+        vm.open(channels, channelId = 5)
+        runCurrent()
+        vm.show(vm.ui.value.axis.from)
+        vm.day(LocalDate.parse("2026-12-13"))
+        runCurrent()
+        val place = vm.ui.value.place
+        val requests = asked.size
+        val top = vm.ui.value.top
+        // The group it opened with is no change.
+        vm.group(LiveTvGroup.All, channels)
+        assertEquals(top, vm.ui.value.top)
+        vm.group(LiveTvGroup.Named(2, "News"), channels.takeLast(1))
+        runCurrent()
+        val ui = vm.ui.value
+        assertEquals(listOf(9L), ui.rows.map { it.channel.id })
+        assertEquals("Runde", ui.title())
+        assertEquals(place, ui.place)
+        assertEquals("2026-12-13", ui.dayName())
+        assertEquals(top + 1, ui.top)
+        assertEquals("nothing is asked again", requests, asked.size)
+        // An empty group has no row and no choice.
+        vm.group(LiveTvGroup.Favorites, emptyList())
+        assertEquals(null, vm.ui.value.chosen)
+        vm.step(1)
+        vm.tick()
+        assertTrue(vm.ui.value.state is GuideState.Ready)
+    }
+
+    /** Item 10 of the third addendum: midnight takes a day away; the choice and the bar stay on what there is. */
+    @Test
+    fun atMidnightTheFirstDayGoes() = runTest(dispatcher) {
+        now = Instant.parse("2026-12-11T22:50:00Z")
+        dataUntil = week
+        val vm = vm()
+        vm.open(channels, channelId = 3)
+        runCurrent()
+        vm.show(vm.ui.value.axis.from)
+        assertEquals("2026-12-11", vm.ui.value.dayName())
+        now = Instant.parse("2026-12-11T23:00:05Z")
+        vm.tick()
+        val ui = vm.ui.value
+        assertEquals("00:00", local(ui.axis.from))
+        assertEquals("2026-12-12", ui.dayName())
+        assertEquals(LocalDate.parse("2026-12-12"), ui.days.first())
+        assertEquals(now, ui.time)
+    }
+
+    /** After an order the marks of the open guide are read again; what is shown stays meanwhile. */
+    @Test
+    fun aRefreshReadsTheMarksAgain() = runTest(dispatcher) {
+        programmes = mapOf(3L to listOf(p("Krimi", "2026-12-11T19:15:00Z", "2026-12-11T20:45:00Z")))
+        val vm = vm()
+        vm.open(channels, channelId = 3)
+        runCurrent()
+        gate = CompletableDeferred()
+        vm.refresh()
+        runCurrent()
+        assertEquals("Krimi", vm.ui.value.title())
+        programmes = mapOf(3L to listOf(p("Krimi, geändert", "2026-12-11T19:15:00Z", "2026-12-11T20:45:00Z")))
+        gate?.complete(Unit)
+        runCurrent()
+        assertEquals("Krimi, geändert", vm.ui.value.title())
     }
 
     @Test
@@ -186,7 +318,7 @@ class LiveTvGuideViewModelTest {
         zone = ZoneId.of("Europe/London")
         vm.tick()
         assertEquals(zone, vm.ui.value.zone)
-        assertEquals("19:30", local(vm.ui.value.from))
+        assertEquals("19:30", local(vm.ui.value.axis.from))
     }
 
     @Test
@@ -212,21 +344,29 @@ class LiveTvGuideViewModelTest {
     }
 
     @Test
-    fun aLaterPieceThatFailsKeepsWhatIsShownAndClosingStopsTheLoad() = runTest(dispatcher) {
+    fun aLaterWindowThatFailsKeepsWhatIsShownAndOnlyItIsAskedAgain() = runTest(dispatcher) {
+        dataUntil = week
         programmes = mapOf(3L to listOf(p("Krimi", "2026-12-11T19:15:00Z", "2026-12-11T20:45:00Z")))
         val vm = vm()
         vm.open(channels, channelId = 3)
         runCurrent()
-        val from = vm.ui.value.from
+        val from = vm.ui.value.axis.from
         refuse = ApiResult.Offline
-        vm.seen(from.plus(Duration.ofHours(5)))
-        runCurrent()
+        // From 23:30 on: the two windows there are loaded, the next one fails.
+        vm.show(from.plus(Duration.ofHours(5)))
+        advanceTimeBy(200)
         assertTrue(vm.ui.value.state is GuideState.Ready)
         assertEquals("Krimi", vm.ui.value.title())
-        // A piece on its way when the guide closes is dropped.
+        assertTrue(vm.ui.value.failed)
         refuse = null
+        asked.clear()
+        vm.retry()
+        runCurrent()
+        assertEquals(listOf(12L), askedHours(vm.ui.value))
+        assertEquals(false, vm.ui.value.failed)
+        // A window on its way when the guide closes is dropped.
         gate = CompletableDeferred()
-        vm.seen(from.plus(Duration.ofHours(6)))
+        vm.day(LocalDate.parse("2026-12-15"))
         runCurrent()
         vm.close()
         gate?.complete(Unit)

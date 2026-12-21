@@ -26,6 +26,7 @@ import com.slouchcat.core.browse.testing.recordingStorage
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.media.Loadable
 import com.slouchcat.core.player.LiveGuideData
+import com.slouchcat.core.player.LiveGuideAxis
 import com.slouchcat.core.player.LiveGuideTimes
 import java.time.Duration
 import java.time.Instant
@@ -75,7 +76,7 @@ class LiveTvGuideCellsTest {
         val from = LiveGuideTimes.slotStart(now, zone).minus(Duration.ofHours(1))
         val until = from.plus(Duration.ofHours(6))
         val data = LiveGuideData(from, from).plus(LiveGuide(listOf(LiveGuideChannel(3, programmes))), until)
-        return LiveTvGuideUi(GuideState.Ready(data.rows(channels)), from, from.plus(Duration.ofHours(24)), data.until, now, zone, 0, time)
+        return LiveTvGuideUi(GuideState.Ready(data.rows(channels)), LiveGuideAxis(from, data.until, data.until.minusMillis(1)), now, zone, 0, time, place = LiveTvGuidePlace(maxOf(from, time.minus(Duration.ofMinutes(45)))))
     }
 
     private fun recordings() = LiveTvRecordings(

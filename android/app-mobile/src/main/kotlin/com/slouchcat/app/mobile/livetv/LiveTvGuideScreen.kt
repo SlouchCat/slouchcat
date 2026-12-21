@@ -1,19 +1,16 @@
 package com.slouchcat.app.mobile.livetv
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -28,74 +25,69 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.slouchcat.core.api.generated.models.LiveChannel
-import com.slouchcat.core.api.generated.models.LiveProgramme
 import com.slouchcat.core.api.generated.models.LiveRecordingMark
 import com.slouchcat.core.browse.recordings.GuideMark
 import com.slouchcat.core.browse.recordings.RecordingsTab
-import com.slouchcat.core.browse.recordings.marksOf
 import com.slouchcat.core.design.BarNavigation
 import com.slouchcat.core.design.ButtonKind
 import com.slouchcat.core.design.EmptyState
 import com.slouchcat.core.design.SlouchcatButton
+import com.slouchcat.core.design.SlouchcatChip
+import com.slouchcat.core.design.SlouchcatDimens
 import com.slouchcat.core.design.SlouchcatIcon
 import com.slouchcat.core.design.SlouchcatIconButton
 import com.slouchcat.core.design.SlouchcatTheme
 import com.slouchcat.core.design.SlouchcatType
 import com.slouchcat.core.design.TopBar
+import com.slouchcat.core.player.LiveGuideAxis
 import com.slouchcat.core.player.LiveGuideCell
+import com.slouchcat.core.player.LiveGuideCellKind
+import com.slouchcat.core.player.LiveGuideDays
 import com.slouchcat.core.player.LiveGuideRow
 import com.slouchcat.core.player.LiveGuideTimes
 import com.slouchcat.core.strings.R
 import java.time.Instant
+import java.time.LocalDate
 import java.util.Locale
-import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 
 /** What the programme guide asks of its page. */
 interface LiveTvGuideEvents {
@@ -105,8 +97,14 @@ interface LiveTvGuideEvents {
     /** «Frühere Sendung» (−1), «Spätere Sendung» (+1) on the chosen channel. */
     fun onStep(delta: Int)
 
-    /** The grid was scrolled: [at] is the time at its right edge (the next piece may load). */
-    fun onSeen(at: Instant)
+    /** The grid shows [from] to [until], after the order [place] ([LiveTvGuidePlace.serial]): what is in view loads. */
+    fun onSeen(from: Instant, until: Instant, place: Int)
+
+    /** The day bar: [day] at the time of day of the left edge, `null` for «Jetzt». */
+    fun onDay(day: LocalDate?)
+
+    /** The group row: the channels of [choice], day and time stay. */
+    fun onGroup(choice: LiveTvGroup)
 
     /** «Diesen Sender schauen». */
     fun onWatch(channelId: Long)
@@ -133,6 +131,17 @@ object LiveTvGuideKeys {
     const val NOTE = "livetv-guide-note"
     const val LEGEND = "livetv-guide-legend"
     const val ALL = "livetv-guide-recordings"
+    const val GROUPS = "livetv-guide-groups"
+    const val DAYS = "livetv-guide-days"
+    const val DAY_NOW = "livetv-guide-day-now"
+    const val CORNER = "livetv-guide-corner"
+    const val FAILED = "livetv-guide-failed"
+    const val RETRY = "livetv-guide-retry"
+    const val ANNOUNCEMENT = "livetv-guide-announcement"
+
+    fun group(choice: LiveTvGroup) = "livetv-guide-" + LiveTvListKeys.group(choice)
+
+    fun day(day: LocalDate) = "livetv-guide-day-$day"
 
     fun mark(channelId: Long, cell: Int) = "livetv-guide-mark-$channelId-$cell"
 
@@ -145,36 +154,59 @@ object LiveTvGuideKeys {
     fun row(channelId: Long) = "livetv-guide-row-$channelId"
 
     fun cell(channelId: Long, index: Int) = "livetv-guide-cell-$channelId-$index"
+
+    internal fun cellTitle(channelId: Long, index: Int) = "livetv-guide-cell-$channelId-$index-title"
 }
 
 /**
  * «Programmführer» on the phone (concept 31, 11.5 and 13; package 6), over the picture: rows are
  * the channels of the chosen group, columns half hours on the device's clock, a line «jetzt»,
- * the description of the chosen programme on top (quer beside the grid). One finger scrolls the
- * grid both ways: up and down through the channels, sideways through the time (the channel column
- * and the times stay). A tap on a cell chooses its programme; «Frühere Sendung», «Spätere
- * Sendung» and «Diesen Sender schauen» are buttons, so nothing needs a gesture. A gap says «Keine
- * Angabe», a channel without data «Keine Programmdaten». At most 24 hours, loaded in pieces as the
- * grid comes near the end of what is there. The bar's «Programmführer schliessen» and the
+ * the description of the chosen programme on top (quer beside the grid). Above the grid the groups of
+ * the list ([groups], E-M23) and the days as far as the data reach (E-M25), each a row that scrolls.
+ * One finger scrolls the grid both ways: up and down through the channels, sideways through the time
+ * (the channel column and the times stay). A tap on a cell chooses its programme; «Frühere Sendung»,
+ * «Spätere Sendung» and «Diesen Sender schauen» are buttons, so nothing needs a gesture. A gap says
+ * «Keine Angabe», a channel without data «Keine Programmdaten»; what is in view loads, a placeholder
+ * stands where it is on its way. The bar's «Programmführer schliessen» and the
  * system's Back lead to where the guide was opened. With [recordings] (concept 32, B2): the marks of
  * the recordings in the cells with a word, and in the description what fits the programme after
  * «Diesen Sender schauen» (E-M1); without them the guide stays as before (E-M9).
  */
 @Composable
-fun LiveTvGuide(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: LiveTvRecordings? = null, bar: ((LiveTvTarget) -> Unit)? = null) {
+fun LiveTvGuide(
+    ui: LiveTvGuideUi,
+    logo: (LiveChannel) -> Any?,
+    events: LiveTvGuideEvents,
+    recordings: LiveTvRecordings? = null,
+    bar: ((LiveTvTarget) -> Unit)? = null,
+    groups: List<LiveTvGroup> = emptyList(),
+    group: LiveTvGroup = LiveTvGroup.All,
+) {
     BackHandler(onBack = events::onClose)
+    val pane = @Composable { framed: Boolean -> GuidePane(ui, logo, events, recordings, groups, group, framed) }
     if (bar != null) {
         // The target «Programm» of the bar of «Fernsehen» (H-b of the review of 7b).
-        LiveTvBarFrame(LiveTvTarget.Programme, recordings = recordings != null, onSelect = bar) { GuidePane(ui, logo, events, recordings, framed = true) }
+        LiveTvBarFrame(LiveTvTarget.Programme, recordings = recordings != null, onSelect = bar) { pane(true) }
     } else {
-        GuidePane(ui, logo, events, recordings, framed = false)
+        pane(false)
     }
 }
 
 @Composable
-private fun GuidePane(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: LiveTvRecordings?, framed: Boolean) {
+private fun GuidePane(
+    ui: LiveTvGuideUi,
+    logo: (LiveChannel) -> Any?,
+    events: LiveTvGuideEvents,
+    recordings: LiveTvRecordings?,
+    groups: List<LiveTvGroup>,
+    group: LiveTvGroup,
+    framed: Boolean,
+) {
     val c = SlouchcatTheme.colors
     val title = stringResource(R.string.liveTv_guide)
+    // Outside of the two layouts: a turned phone keeps its place in time and in the channels.
+    val scroll = rememberGuideScroll(ui)
+    val lines = rememberLazyListState(initialFirstVisibleItemIndex = (ui.row - 1).coerceAtLeast(0))
     Column(
         Modifier.fillMaxSize().background(c.bg).windowInsetsPadding(WindowInsets.safeDrawing.only(guideInsetSides(framed))).testTag(LiveTvGuideKeys.GUIDE).semantics { paneTitle = title },
     ) {
@@ -188,8 +220,7 @@ private fun GuidePane(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: Li
         val body = Modifier.fillMaxWidth().weight(1f)
         when (ui.state) {
             GuideState.Closed -> Unit
-            GuideState.Loading -> GuideLoading(title, body)
-            is GuideState.Ready -> Ready(ui, logo, events, recordings, body)
+            is GuideState.Ready -> Ready(ui, logo, events, recordings, groups, group, scroll, lines, body)
             GuideState.NoData -> GuideMessage(R.string.liveTv_noGuide, retry = false, events, body)
             GuideState.NotAllowed -> GuideMessage(R.string.liveTv_notAllowed, retry = false, events, body)
             GuideState.Failed -> GuideMessage(R.string.errors_code_unknown, retry = true, events, body)
@@ -205,25 +236,6 @@ private fun GuidePane(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: Li
 internal fun guideInsetSides(framed: Boolean): WindowInsetsSides =
     if (framed) WindowInsetsSides.Top + WindowInsetsSides.Horizontal else WindowInsetsSides.Top + WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
 
-/** The guide is on its way: «Programmführer» with the spinner after a second, like «Sender wird geladen». */
-@Composable
-private fun GuideLoading(title: String, modifier: Modifier) {
-    val c = SlouchcatTheme.colors
-    var hint by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(HINT_MS)
-        hint = true
-    }
-    Box(modifier, contentAlignment = Alignment.Center) {
-        if (hint) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator(Modifier.size(36.dp), color = c.tx, strokeWidth = 3.dp)
-                Text(title, style = SlouchcatType.body, color = c.tx)
-            }
-        }
-    }
-}
-
 @Composable
 private fun GuideMessage(text: Int, retry: Boolean, events: LiveTvGuideEvents, modifier: Modifier) {
     Column(modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -232,30 +244,161 @@ private fun GuideMessage(text: Int, retry: Boolean, events: LiveTvGuideEvents, m
     }
 }
 
-/** Hochkant the description above the grid, quer beside it; with [recordings] the legend of the marks above the grid. */
+/**
+ * Groups, days and grid together in view: hochkant the groups and days, the description, then the
+ * grid; quer the description beside the other three. The description keeps its height, so the grid
+ * stays where it is while another programme is chosen (D-5 of the web's review). With [recordings]
+ * the legend of the marks stands above the grid, on a low screen at the end of the description.
+ */
 @Composable
-private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, recordings: LiveTvRecordings?, modifier: Modifier) {
+private fun Ready(
+    ui: LiveTvGuideUi,
+    logo: (LiveChannel) -> Any?,
+    events: LiveTvGuideEvents,
+    recordings: LiveTvRecordings?,
+    groups: List<LiveTvGroup>,
+    group: LiveTvGroup,
+    scroll: GuideScroll,
+    lines: LazyListState,
+    modifier: Modifier,
+) {
     val c = SlouchcatTheme.colors
+    Announcement(ui)
     BoxWithConstraints(modifier) {
         val width = maxWidth
         val height = maxHeight
+        val low = height < LOW
+        val bars = @Composable {
+            GuideGroups(groups, group, events)
+            GuideDays(ui, events)
+        }
+        val grid = @Composable { place: Modifier ->
+            if (ui.rows.isEmpty()) {
+                Text(emptyGroupText(group), style = SlouchcatType.body, color = c.tx2, modifier = place.padding(horizontal = 16.dp, vertical = 16.dp))
+            } else {
+                Box(place) {
+                    GuideGrid(ui, logo, events, recordings != null, scroll, lines, Modifier.fillMaxSize())
+                    if (ui.failed) GuideFailure(events, Modifier.align(Alignment.BottomCenter))
+                }
+            }
+        }
         if (width > height) {
             Row(Modifier.fillMaxSize()) {
-                Description(ui, events, recordings, Modifier.width(width * SIDE_SHARE).fillMaxHeight())
+                Description(ui, events, recordings, legend = low, Modifier.width(width * SIDE_SHARE).fillMaxHeight())
                 Box(Modifier.width(1.dp).fillMaxHeight().background(c.line))
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    if (recordings != null) GuideLegend()
-                    Grid(ui, logo, events, recordings != null, Modifier.fillMaxWidth().weight(1f))
+                    bars()
+                    if (recordings != null && !low) GuideLegend(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    grid(Modifier.fillMaxWidth().weight(1f))
                 }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                Description(ui, events, recordings, Modifier.fillMaxWidth().heightIn(max = height * TOP_SHARE))
+                bars()
+                Description(ui, events, recordings, legend = low, Modifier.fillMaxWidth().height(maxOf(height * TOP_SHARE, minOf(TOP_LEAST, height * TOP_MOST))))
                 Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-                if (recordings != null) GuideLegend()
-                Grid(ui, logo, events, recordings != null, Modifier.fillMaxWidth().weight(1f))
+                if (recordings != null && !low) GuideLegend(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                grid(Modifier.fillMaxWidth().weight(1f))
             }
         }
+    }
+}
+
+/** What a screen reader hears after a jump: «Programm von Mi 23.12.»; nothing to see. */
+@Composable
+private fun Announcement(ui: LiveTvGuideUi) {
+    val day = ui.announced
+    val said = if (day == null) "" else stringResource(R.string.liveTv_guideDayShown, dayName(day, ui))
+    Box(
+        Modifier.size(1.dp).testTag(LiveTvGuideKeys.ANNOUNCEMENT).semantics {
+            liveRegion = LiveRegionMode.Polite
+            contentDescription = said
+        },
+    )
+}
+
+/** «Heute», «Morgen», then «Mi 23.12.». */
+@Composable
+private fun dayName(day: LocalDate, ui: LiveTvGuideUi): String {
+    val today = LiveGuideAxis.dayOf(ui.axis.from, ui.zone)
+    return when (day) {
+        today -> stringResource(R.string.liveTv_recordings_today)
+        today.plusDays(1) -> stringResource(R.string.liveTv_recordings_tomorrow)
+        else -> LiveGuideDays.weekdayAndDate(day, LocalConfiguration.current.locales[0])
+    }
+}
+
+/** The groups of the list (E-M23); «Alle» alone is no choice, as there. */
+@Composable
+private fun GuideGroups(groups: List<LiveTvGroup>, group: LiveTvGroup, events: LiveTvGuideEvents) {
+    if (groups.size < 2) return
+    GuideChips(stringResource(R.string.liveTv_groups), groups.indexOf(group), LiveTvGuideKeys.GROUPS) {
+        items(groups, key = { LiveTvListKeys.group(it) }) { entry ->
+            GuideChip(groupName(entry), selected = entry == group, LiveTvGuideKeys.group(entry)) { events.onGroup(entry) }
+        }
+    }
+}
+
+/** «Jetzt», then the days the data reach; the one at the left edge of the grid is marked (E-M25). */
+@Composable
+private fun GuideDays(ui: LiveTvGuideUi, events: LiveTvGuideEvents) {
+    val days = ui.days
+    val shown = ui.day
+    GuideChips(stringResource(R.string.liveTv_recordings_planned_day), days.indexOf(shown) + 1, LiveTvGuideKeys.DAYS) {
+        item(key = LiveTvGuideKeys.DAY_NOW) {
+            GuideChip(stringResource(R.string.liveTv_guideNow), selected = false, LiveTvGuideKeys.DAY_NOW) { events.onDay(null) }
+        }
+        items(days, key = { it.toString() }) { day ->
+            GuideChip(dayName(day, ui), selected = day == shown, LiveTvGuideKeys.day(day)) { events.onDay(day) }
+        }
+    }
+}
+
+@Composable
+private fun GuideChip(text: String, selected: Boolean, tag: String, onClick: () -> Unit) =
+    SlouchcatChip(text, selected, onClick, Modifier.heightIn(min = SlouchcatDimens.touch).testTag(tag))
+
+/** A row of chips named [name]: it scrolls, fades out where more follows, and keeps the [chosen] one in view. */
+@Composable
+private fun GuideChips(name: String, chosen: Int, tag: String, content: LazyListScope.() -> Unit) {
+    val bg = SlouchcatTheme.colors.bg
+    val state = rememberLazyListState()
+    LaunchedEffect(chosen) {
+        if (chosen < 0) return@LaunchedEffect
+        val info = state.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.index == chosen }
+        if (item == null || item.offset < 0 || item.offset + item.size > info.viewportEndOffset - info.afterContentPadding) state.scrollToItem((chosen - 1).coerceAtLeast(0))
+    }
+    LazyRow(
+        Modifier
+            .fillMaxWidth()
+            .testTag(tag)
+            .semantics { contentDescription = name }
+            .drawWithContent {
+                drawContent()
+                val fade = FADE.toPx()
+                if (state.canScrollBackward) drawRect(Brush.horizontalGradient(listOf(bg, bg.copy(alpha = 0f)), 0f, fade), size = Size(fade, size.height))
+                if (state.canScrollForward) drawRect(Brush.horizontalGradient(listOf(bg.copy(alpha = 0f), bg), size.width - fade, size.width), Offset(size.width - fade, 0f), Size(fade, size.height))
+            },
+        state = state,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
+}
+
+/** A part of the grid did not load: over its lower edge, so nothing moves; «Nochmals» asks for that part only. */
+@Composable
+private fun GuideFailure(events: LiveTvGuideEvents, modifier: Modifier) {
+    val c = SlouchcatTheme.colors
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        modifier.padding(12.dp).background(c.elev, shape).border(1.dp, c.frame, shape).padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp).testTag(LiveTvGuideKeys.FAILED).semantics { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.errors_code_unknown), style = SlouchcatType.bodySmall, color = c.tx, modifier = Modifier.weight(1f, fill = false))
+        SlouchcatButton(stringResource(R.string.liveTv_retry), onClick = events::onRetry, kind = ButtonKind.Ghost, leadingIcon = SlouchcatIcon.Refresh, modifier = Modifier.testTag(LiveTvGuideKeys.RETRY))
     }
 }
 
@@ -267,7 +410,7 @@ private fun Ready(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTv
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Description(ui: LiveTvGuideUi, events: LiveTvGuideEvents, recordings: LiveTvRecordings?, modifier: Modifier) {
+private fun Description(ui: LiveTvGuideUi, events: LiveTvGuideEvents, recordings: LiveTvRecordings?, legend: Boolean, modifier: Modifier) {
     val c = SlouchcatTheme.colors
     val locale = LocalConfiguration.current.locales[0]
     val separator = stringResource(R.string.format_separator)
@@ -282,8 +425,8 @@ private fun Description(ui: LiveTvGuideUi, events: LiveTvGuideEvents, recordings
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             row?.let { Text(stringResource(R.string.liveTv_number, it.channel.number) + separator + it.channel.name, style = SlouchcatType.caption, color = c.tx2) }
-            Text(cellTitle(row, cell), style = SlouchcatType.strong, color = c.tx, modifier = Modifier.testTag(LiveTvGuideKeys.TITLE).semantics { heading() })
-            if (cell != null && row?.noData == false) {
+            Text(cellTitle(cell), style = SlouchcatType.strong, color = c.tx, modifier = Modifier.testTag(LiveTvGuideKeys.TITLE).semantics { heading() })
+            if (cell != null && cell.kind != LiveGuideCellKind.Loading && row?.noData == false) {
                 val times = listOfNotNull(times(cell, ui, locale), programme?.subtitle?.takeIf { it.isNotBlank() }).joinToString(separator)
                 Text(times, style = SlouchcatType.bodySmall, color = c.tx2)
             }
@@ -312,6 +455,7 @@ private fun Description(ui: LiveTvGuideUi, events: LiveTvGuideEvents, recordings
             GuideRecordingNote(row, cell, ui.now)
         }
         programme?.description?.takeIf { it.isNotBlank() }?.let { Text(it, style = SlouchcatType.bodySmall, color = c.tx2) }
+        if (legend && recordings != null) GuideLegend()
     }
 }
 
@@ -428,7 +572,7 @@ internal fun guideMarksFit(cellWidth: Dp, wordWidths: List<Dp>): Boolean {
 }
 
 @Composable
-private fun markText(mark: GuideMark): String = stringResource(
+internal fun markText(mark: GuideMark): String = stringResource(
     when (mark) {
         GuideMark.Planned -> R.string.liveTv_recordings_mark_planned
         GuideMark.Running -> R.string.liveTv_recordings_mark_running
@@ -437,7 +581,7 @@ private fun markText(mark: GuideMark): String = stringResource(
 )
 
 @Composable
-private fun markColor(mark: GuideMark): Color {
+internal fun markColor(mark: GuideMark): Color {
     val c = SlouchcatTheme.colors
     return when (mark) {
         GuideMark.Planned -> c.warn
@@ -448,7 +592,7 @@ private fun markColor(mark: GuideMark): Color {
 
 /** The dot of a mark: round, «Serie» a diamond like the web, so the marks differ in shape too. */
 @Composable
-private fun MarkDot(mark: GuideMark, modifier: Modifier = Modifier) {
+internal fun MarkDot(mark: GuideMark, modifier: Modifier = Modifier) {
     val color = markColor(mark)
     Box(modifier.size(DOT), contentAlignment = Alignment.Center) {
         if (mark == GuideMark.Series) {
@@ -461,23 +605,23 @@ private fun MarkDot(mark: GuideMark, modifier: Modifier = Modifier) {
 
 /** A mark with its dot and its word. */
 @Composable
-private fun MarkLabel(mark: GuideMark, style: TextStyle, modifier: Modifier = Modifier, wordModifier: Modifier = Modifier) {
+internal fun MarkLabel(mark: GuideMark, style: TextStyle, modifier: Modifier = Modifier, wordModifier: Modifier = Modifier) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(MARK_WORD_GAP), verticalAlignment = Alignment.CenterVertically) {
         MarkDot(mark)
         Text(markText(mark), style = style, color = SlouchcatTheme.colors.tx2, maxLines = 1, modifier = wordModifier)
     }
 }
 
-/** Above the grid: what the dots mean, and how to choose a programme (B3 of the design review of 7b). */
+/** What the dots mean, and how to choose a programme (B3 of the design review of 7b). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GuideLegend() {
+private fun GuideLegend(modifier: Modifier = Modifier) {
     val c = SlouchcatTheme.colors
     val hint = stringResource(R.string.liveTv_recordings_guide_hint)
     // One announcement: what the dots are, their three words and the sentence (H-a of the review of 7b, like the TV).
     val said = (listOf(stringResource(R.string.liveTv_recordings_guide_legend)) + GuideMark.entries.map { markText(it) } + hint).joinToString(stringResource(R.string.format_separator))
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag(LiveTvGuideKeys.LEGEND).semantics(mergeDescendants = true) { contentDescription = said },
+        modifier.fillMaxWidth().testTag(LiveTvGuideKeys.LEGEND).semantics(mergeDescendants = true) { contentDescription = said },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -487,228 +631,13 @@ private fun GuideLegend() {
     }
 }
 
-/**
- * The grid: the time row on top, the channels below; the channel column stays while the time
- * scrolls sideways (one scroll state for every row), the time row stays while the channels scroll.
- */
+/** The title of a cell: the programme, «Keine Angabe» between two, «Keine Programmdaten» behind the last one, or that it is on its way. */
 @Composable
-private fun Grid(ui: LiveTvGuideUi, logo: (LiveChannel) -> Any?, events: LiveTvGuideEvents, marks: Boolean, modifier: Modifier) {
-    val density = LocalDensity.current
-    val locale = LocalConfiguration.current.locales[0]
-    val scroll = rememberScrollState()
-    val rows = rememberLazyListState(initialFirstVisibleItemIndex = (ui.row - 1).coerceAtLeast(0))
-    val content = PER_MINUTE * LiveGuideTimes.minutes(ui.from, ui.until)
-    val rowHeight = rowHeight()
-    val current by rememberUpdatedState(events)
-    // The words of the marks, measured once for the grid at the font of the device (M-1 of the review of 7b).
-    val measurer = rememberTextMeasurer()
-    val words = GuideMark.entries.map { markText(it) }
-    val wordWidths: Map<GuideMark, Dp> = remember(measurer, words, density) {
-        GuideMark.entries.zip(words).associate { (mark, word) -> mark to with(density) { measurer.measure(word, SlouchcatType.badge, maxLines = 1).size.width.toDp() } }
-    }
-    BoxWithConstraints(modifier.testTag(LiveTvGuideKeys.GRID).clipToBounds()) {
-        val viewPx = with(density) { (maxWidth - CHANNEL_WIDTH).toPx() }
-        val perMinutePx = with(density) { PER_MINUTE.toPx() }
-        Column(Modifier.fillMaxSize()) {
-            TimeHeader(ui, scroll, content, locale)
-            LazyColumn(Modifier.fillMaxSize(), state = rows) {
-                itemsIndexed(ui.rows, key = { _, r -> r.channel.id }) { index, row ->
-                    GuideRow(row, index, ui, logo, scroll, content, rowHeight, locale, events, if (marks) wordWidths else null)
-                }
-            }
-        }
-        NowLine(ui, scroll)
-        // The right edge of the grid in time: the next piece loads before the scroll reaches the end.
-        LaunchedEffect(ui.from, viewPx) {
-            snapshotFlow { scroll.value }.collect { px ->
-                current.onSeen(ui.from.plusMillis(((px + viewPx) / perMinutePx * MILLIS_PER_MINUTE).toLong()))
-            }
-        }
-        // «Frühere/Spätere Sendung» keep the chosen programme in sight.
-        LaunchedEffect(ui.row, ui.cell, ui.until) {
-            val cell = ui.chosen ?: return@LaunchedEffect
-            val start = LiveGuideTimes.minutes(ui.from, maxOf(cell.start, ui.from)) * perMinutePx
-            val end = LiveGuideTimes.minutes(ui.from, cell.end) * perMinutePx
-            val slot = LiveGuideTimes.SLOT.toMinutes() * perMinutePx
-            when {
-                start < scroll.value -> scroll.scrollTo(start.roundToInt())
-                start > scroll.value + viewPx - slot / 2 || (end > scroll.value + viewPx && end - start <= viewPx) -> scroll.scrollTo((start - slot / 2).coerceAtLeast(0f).roundToInt())
-            }
-        }
-    }
-    LaunchedEffect(ui.row) {
-        val info = rows.layoutInfo
-        if (info.visibleItemsInfo.none { it.index == ui.row && it.offset >= info.viewportStartOffset && it.offset + it.size <= info.viewportEndOffset }) {
-            rows.scrollToItem((ui.row - 1).coerceAtLeast(0))
-        }
-    }
-}
-
-/** The labels of the half hours (with the day when it is not today), moving with the grid. */
-@Composable
-private fun TimeHeader(ui: LiveTvGuideUi, scroll: ScrollState, content: Dp, locale: Locale) {
-    val c = SlouchcatTheme.colors
-    val separator = stringResource(R.string.format_separator)
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Spacer(Modifier.width(CHANNEL_WIDTH))
-        Box(Modifier.weight(1f).horizontalScroll(scroll)) {
-            Box(Modifier.width(content)) {
-                for (slot in ui.slots) {
-                    val day = LiveGuideTimes.otherDay(slot, ui.now, ui.zone, locale)
-                    val text = listOfNotNull(day, LiveGuideTimes.time(slot, ui.zone, locale)).joinToString(separator)
-                    Text(
-                        text,
-                        style = SlouchcatType.caption,
-                        color = c.tx2,
-                        maxLines = 1,
-                        modifier = Modifier.offset(x = PER_MINUTE * LiveGuideTimes.minutes(ui.from, slot)).width(SLOT_WIDTH).padding(start = 6.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** The line «jetzt» over the rows, moving with the grid; clipped to the time area. */
-@Composable
-private fun NowLine(ui: LiveTvGuideUi, scroll: ScrollState) {
-    if (ui.now < ui.from || ui.now >= ui.until) return
-    val c = SlouchcatTheme.colors
-    val density = LocalDensity.current
-    val now = stringResource(R.string.liveTv_guideNow)
-    val x = with(density) { (PER_MINUTE * LiveGuideTimes.minutes(ui.from, ui.now)).toPx() }
-    Box(Modifier.fillMaxSize().padding(start = CHANNEL_WIDTH).clipToBounds()) {
-        Box(
-            Modifier
-                .offset { IntOffset((x - scroll.value).roundToInt(), 0) }
-                .fillMaxHeight()
-                .width(2.dp)
-                .background(c.accent)
-                .testTag(LiveTvGuideKeys.NOW)
-                .semantics { contentDescription = now },
-        )
-    }
-}
-
-/** A row: number, logo and name of the channel, then its programmes along the time. */
-@Composable
-private fun GuideRow(
-    row: LiveGuideRow,
-    index: Int,
-    ui: LiveTvGuideUi,
-    logo: (LiveChannel) -> Any?,
-    scroll: ScrollState,
-    content: Dp,
-    rowHeight: Dp,
-    locale: Locale,
-    events: LiveTvGuideEvents,
-    /** With recordings: the widths of the words of the marks; `null` shows no mark. */
-    wordWidths: Map<GuideMark, Dp>?,
-) {
-    val c = SlouchcatTheme.colors
-    val shape = RoundedCornerShape(8.dp)
-    val chosenRow = index == ui.row
-    val density = LocalDensity.current
-    val titleLine = with(density) { SlouchcatType.bodySmall.lineHeight.toDp() }
-    val markLine = with(density) { SlouchcatType.badge.lineHeight.toDp() }
-    Row(Modifier.fillMaxWidth().height(rowHeight).padding(vertical = 2.dp).testTag(LiveTvGuideKeys.row(row.channel.id))) {
-        Column(Modifier.width(CHANNEL_WIDTH).fillMaxHeight().padding(horizontal = 8.dp), verticalArrangement = Arrangement.Center) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(row.channel.number.toString(), style = SlouchcatType.label, color = if (chosenRow) c.accent else c.tx3, maxLines = 1)
-                LiveLogo(logo(row.channel), LOGO_SIZE)
-            }
-            Text(row.channel.name, style = SlouchcatType.bodySmall, color = c.tx, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        Box(Modifier.weight(1f).fillMaxHeight().horizontalScroll(scroll)) {
-            Box(Modifier.width(content).fillMaxHeight()) {
-                row.cells.forEachIndexed { n, cell ->
-                    val on = chosenRow && n == ui.cell
-                    val past = cell.end <= ui.now
-                    val shown = if (wordWidths != null) marksOf(cell.programme) else emptyList()
-                    val label = (listOf(cellLabel(row, cell, ui, locale)) + shown.map { markText(it) }).joinToString(stringResource(R.string.format_separator))
-                    val width = PER_MINUTE * LiveGuideTimes.minutes(cell.start, cell.end)
-                    val words = shown.isNotEmpty() && guideMarkWords(width, rowHeight, titleLine, markLine) &&
-                        guideMarksFit(width, shown.map { wordWidths?.get(it) ?: 0.dp })
-                    // Without the words the dots still need a line: the title keeps one line when two do not fit beside them.
-                    val twoLines = width >= NARROW && (shown.isEmpty() || words || rowHeight - CELL_INSET >= titleLine * 2 + DOT + 4.dp)
-                    Box(
-                        Modifier
-                            .offset(x = PER_MINUTE * LiveGuideTimes.minutes(ui.from, cell.start))
-                            .width(width)
-                            .fillMaxHeight()
-                            .padding(end = CELL_END)
-                            // Every cell clips to its corners: the ripple and the marks' edge stay inside (A-1).
-                            .guideCellClip(shape)
-                            .background(if (on) c.s3 else if (cell.holds(ui.now)) c.s2 else c.s1, shape)
-                            .clickable(role = Role.Button) { events.onChoose(index, cell.start) }
-                            .semantics {
-                                contentDescription = label
-                                selected = on
-                            }
-                            .testTag(LiveTvGuideKeys.cell(row.channel.id, n)),
-                    ) {
-                        // The edge of the first mark over the whole height (never colour alone: dot, word and label say it too).
-                        shown.firstOrNull()?.let { first ->
-                            Box(Modifier.align(Alignment.CenterStart).width(EDGE).fillMaxHeight().background(markColor(first)).testTag(LiveTvGuideKeys.edge(row.channel.id, n)))
-                        }
-                        val title = @Composable {
-                            Text(
-                                cellTitle(row, cell),
-                                style = SlouchcatType.bodySmall.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal),
-                                color = if (past || cell.programme == null) c.tx3 else c.tx,
-                                // A short programme: one line with an ellipsis rather than a word broken letter by letter.
-                                maxLines = if (twoLines) 2 else 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.clearAndSetSemantics {},
-                            )
-                        }
-                        val inner = Modifier.fillMaxSize().padding(horizontal = CELL_PADDING, vertical = 4.dp)
-                        if (shown.isEmpty()) {
-                            Box(inner, contentAlignment = Alignment.CenterStart) { title() }
-                        } else {
-                            Column(inner, verticalArrangement = Arrangement.SpaceBetween) {
-                                title()
-                                // The words are in the cell's label already: shown, not read twice.
-                                Row(
-                                    Modifier.testTag(LiveTvGuideKeys.mark(row.channel.id, n)),
-                                    horizontalArrangement = Arrangement.spacedBy(MARKS_GAP),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    shown.forEach { mark ->
-                                        if (words) {
-                                            MarkLabel(
-                                                mark,
-                                                SlouchcatType.badge,
-                                                wordModifier = Modifier.clearAndSetSemantics { testTag = LiveTvGuideKeys.markWord(row.channel.id, n, mark) },
-                                            )
-                                        } else {
-                                            MarkDot(mark, Modifier.clearAndSetSemantics { testTag = LiveTvGuideKeys.markDot(row.channel.id, n, mark) })
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if (on) Box(Modifier.matchParentSize().border(2.dp, c.accent, shape))
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** The height of a row: the number and logo line and two lines of the name, at the font size of the device. */
-@Composable
-private fun rowHeight(): Dp {
-    val density = LocalDensity.current
-    val text = with(density) { SlouchcatType.label.lineHeight.toDp() + SlouchcatType.bodySmall.lineHeight.toDp() * 2 }
-    return maxOf(ROW_MIN, maxOf(text, LOGO_SIZE + with(density) { SlouchcatType.bodySmall.lineHeight.toDp() * 2 }) + 12.dp)
-}
-
-/** The title of a cell: the programme, «Keine Angabe» for a gap, «Keine Programmdaten» for a channel without any. */
-@Composable
-private fun cellTitle(row: LiveGuideRow?, cell: LiveGuideCell?): String = when {
-    row == null || row.noData -> stringResource(R.string.liveTv_noGuide)
-    else -> cell?.programme?.title ?: stringResource(R.string.liveTv_noInfo)
+internal fun cellTitle(cell: LiveGuideCell?): String = when (cell?.kind) {
+    LiveGuideCellKind.Programme -> cell.programme?.title.orEmpty()
+    LiveGuideCellKind.Gap -> stringResource(R.string.liveTv_noInfo)
+    LiveGuideCellKind.Loading -> stringResource(R.string.common_loading)
+    LiveGuideCellKind.NoData, null -> stringResource(R.string.liveTv_noGuide)
 }
 
 /** «14:00 – 15:00», with the day when it is not today. */
@@ -722,19 +651,12 @@ private fun times(cell: LiveGuideCell, ui: LiveTvGuideUi, locale: Locale): Strin
 
 /** What a screen reader says on a cell: channel, programme, times. */
 @Composable
-private fun cellLabel(row: LiveGuideRow, cell: LiveGuideCell, ui: LiveTvGuideUi, locale: Locale): String {
+internal fun cellLabel(row: LiveGuideRow, cell: LiveGuideCell, ui: LiveTvGuideUi, locale: Locale): String {
     val separator = stringResource(R.string.format_separator)
     val number = stringResource(R.string.liveTv_number, row.channel.number)
-    val times = if (!row.noData) times(cell, ui, locale) else null
-    return listOfNotNull(number, row.channel.name, cellTitle(row, cell), times).joinToString(separator)
+    val times = if (!row.noData && cell.kind != LiveGuideCellKind.Loading) times(cell, ui, locale) else null
+    return listOfNotNull(number, row.channel.name, cellTitle(cell), times).joinToString(separator)
 }
-
-/** Half an hour is this wide: a phone hochkant shows about two and a half. */
-private val PER_MINUTE = 4.dp
-private val SLOT_WIDTH = PER_MINUTE * 30
-private val CHANNEL_WIDTH = 112.dp
-private val LOGO_SIZE = 24.dp
-private val ROW_MIN = 64.dp
 
 /** A cell narrower than this (a programme under 20 minutes) keeps its title on one line and shows no words of its marks. */
 internal val NARROW = 80.dp
@@ -742,23 +664,26 @@ internal val NARROW = 80.dp
 /** The vertical padding of a row (2 dp twice) and of a cell (4 dp twice). */
 internal val CELL_INSET = 12.dp
 
-/** The edge of a marked cell and the dot of a mark. */
-private val EDGE = 3.dp
-private val DOT = 6.dp
+/** The dot of a mark. */
+internal val DOT = 6.dp
 
 /** The gap after a cell, its padding at the sides, between a dot and its word, and between two marks. */
-private val CELL_END = 2.dp
-private val CELL_PADDING = 8.dp
+internal val CELL_END = 2.dp
+internal val CELL_PADDING = 8.dp
 private val MARK_WORD_GAP = 4.dp
-private val MARKS_GAP = 8.dp
-private const val MILLIS_PER_MINUTE = 60_000f
+internal val MARKS_GAP = 8.dp
 
-/** Hochkant the description takes at most this share of the height, quer this share of the width. */
-private const val TOP_SHARE = 0.42f
+/** Hochkant the description takes this share of the height, on a low screen what channel, title and «Diesen Sender schauen» need; quer this share of the width. */
+private const val TOP_SHARE = 0.32f
+private val TOP_LEAST = 200.dp
+private const val TOP_MOST = 0.42f
 private const val SIDE_SHARE = 0.36f
 
-/** «Programmführer» shows after this long without an answer, like «Sender wird geladen». */
-private const val HINT_MS = 1_000L
+/** Below this height the legend goes into the description, so groups, days and grid stay in view together. */
+private val LOW = 600.dp
+
+/** A row of chips fades out over this width where more follows. */
+private val FADE = 28.dp
 
 /** The shape a cell of the guide is clipped to (A-1): the test reads it, not the layers Compose builds for a clip. */
 internal val GuideCellClip = SemanticsPropertyKey<Shape>("GuideCellClip")

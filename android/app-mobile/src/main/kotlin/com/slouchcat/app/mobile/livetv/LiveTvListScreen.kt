@@ -117,11 +117,7 @@ fun LiveTvChannelList(
             ) {
                 items(groups, key = { LiveTvListKeys.group(it) }) { group ->
                     SlouchcatChip(
-                        when (group) {
-                            LiveTvGroup.Favorites -> stringResource(R.string.liveTv_favorites)
-                            LiveTvGroup.All -> stringResource(R.string.liveTv_all)
-                            is LiveTvGroup.Named -> group.name
-                        },
+                        groupName(group),
                         selected = group == ui.group,
                         onClick = { events.onGroup(group) },
                         modifier = Modifier.heightIn(min = SlouchcatDimens.touch).testTag(LiveTvListKeys.group(group)),
@@ -131,7 +127,7 @@ fun LiveTvChannelList(
         }
         if (shown.isEmpty()) {
             Text(
-                stringResource(if (ui.group == LiveTvGroup.Favorites) R.string.liveTv_noFavorites else R.string.liveTv_emptyGroup),
+                emptyGroupText(ui.group),
                 style = SlouchcatType.body,
                 color = SlouchcatTheme.colors.tx2,
                 modifier = Modifier.padding(horizontal = gutter(), vertical = 16.dp),
@@ -223,3 +219,16 @@ private val LOGO_SIZE = 40.dp
 
 /** «Zuletzt gesehen» is neutral with its clock, not in the accent of «Aufnahme läuft» (H1 of the design review of 7b). */
 internal val LAST_WATCHED_TONE = BadgeTone.Neutral
+
+/** The name of a group on its chip, in the list and in the guide. */
+@Composable
+internal fun groupName(group: LiveTvGroup): String = when (group) {
+    LiveTvGroup.Favorites -> stringResource(R.string.liveTv_favorites)
+    LiveTvGroup.All -> stringResource(R.string.liveTv_all)
+    is LiveTvGroup.Named -> group.name
+}
+
+/** What stands in place of the channels of a [group] without any. */
+@Composable
+internal fun emptyGroupText(group: LiveTvGroup): String =
+    stringResource(if (group == LiveTvGroup.Favorites) R.string.liveTv_noFavorites else R.string.liveTv_emptyGroup)

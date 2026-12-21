@@ -220,14 +220,15 @@ fun LiveTvScreen(
     }
     // The one place that hides recordings while the profile has none (L-2, H-h of the review of 7b).
     val shownRecordings = recordings?.takeIf { it.available }
+    val groups = remember(ui.list, ui.group) { ui.groups }
     if (!ui.watching) {
         // The guide as the target «Programm» ([guideBar]) stands alone with its own bar.
         if (guideBar != null && guide.state != GuideState.Closed) {
-            LiveTvGuide(guide, logo, guideEvents, shownRecordings, bar = guideBar)
+            LiveTvGuide(guide, logo, guideEvents, shownRecordings, bar = guideBar, groups = groups, group = ui.group)
             return
         }
         ListPage(ui, events, clock, logo, shownRecordings)
-        if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, guideEvents, shownRecordings)
+        if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, guideEvents, shownRecordings, groups = groups, group = ui.group)
         return
     }
     var listOpen by rememberSaveable { mutableStateOf(false) }
@@ -262,7 +263,7 @@ fun LiveTvScreen(
         BackHandler(enabled = !(full && listOpen)) { events.onBack() }
         LaunchedEffect(full, listOpen) { events.onListShown(!full || listOpen) }
         // Over everything; its Back leads to where it was opened (the picture or the panel).
-        if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, inGuide, shownRecordings)
+        if (guide.state != GuideState.Closed) LiveTvGuide(guide, logo, inGuide, shownRecordings, groups = groups, group = ui.group)
     }
     if (audioOpen) AudioSheet(ui.audio, events, onClose = { audioOpen = false })
 }
