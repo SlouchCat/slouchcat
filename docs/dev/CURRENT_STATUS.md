@@ -3139,7 +3139,7 @@ Lokale Commits auf `claude/aufnahmen`, nichts gepusht.
 - `9e538f646`: Die Wörter einer Folge (`recordingMediaRes`, `recordingSeason`, `recordingEpisode`,
   `recordingEpisodeTitle`, `episodeDigits`) wandern aus der Handy-App nach `RecordingRules.kt` in
   `core:browse`; die Tests der Handy-App laufen unverändert grün.
-- C4 (Commit siehe unten): die Seite einer Aufnahme (`RecordingDetailScreen`) und die Seite einer Serie
+- `7835a4110` (C4): die Seite einer Aufnahme (`RecordingDetailScreen`) und die Seite einer Serie
   (`RecordingSeriesScreen`), eingehängt über `recordingPages` in «Fernsehen», in der Leiste unter
   «Aufnahmen». OK auf einer fertigen Karte öffnet ihre Seite, auf einer Serienkarte oder einer Serienregel
   die Serie; Menütaste oder gehaltenes OK öffnen das Menü, dort steht «Aufnahme öffnen» (bei einer Regel
@@ -3150,6 +3150,27 @@ Lokale Commits auf `claude/aufnahmen`, nichts gepusht.
   (E-M6). «Aufnahme öffnen» gibt es nun auch in der Zeile der Senderliste (Knopf und Menü) und in der
   Auswahl des Programmführers, auch ohne `canEdit`. Zurück auf einer Liste liest sie neu (W-1).
   «Abspielen» und «Zuordnung korrigieren» erscheinen erst mit C6 und C7 (kein Knopf ohne Ziel).
+
+- `f1469c3c1` (B-2): «Erneut versuchen» eines Blocks im Bereich wartet, bis der Block gelesen wird oder
+  sich sein Zustand ändert; der alte Fehler im ersten Bild danach beendet das Warten nicht mehr, der
+  Fokus geht auf den ersten Eintrag. Dabei aufgefallen: Die Fokusprüfungen der Aufnahme-Tests lasen nur,
+  ob `Focused` vorhanden ist (das trägt jedes fokussierbare Element); sie lesen jetzt den Wert.
+- `a4423ef2a` (C6, erste Hälfte, E-M20): In der Senderliste über dem Bild steht im Kopf ein Knopf, der
+  für den laufenden Sender aufnimmt, eine eigene Aufnahme beendet oder absagt oder die eines anderen
+  Profils öffnet; für sein Menü tritt die Liste zur Seite wie für «Tonspur». Die Aufnahmetaste im Bild
+  nimmt auf oder sagt, warum nicht; «● Aufnahme» steht neben «LIVE». Das Tastenmodell der Liste bleibt
+  (Rechts = Programmführer, langes OK = Stern, OK = schauen), Test `LiveTvPictureRecordingsTest`.
+- `682d21276` (C6, zweite Hälfte): die Wiedergabe einer Aufnahme nach dem Muster der Handy-App
+  (`RecordingPlayerViewModel`, eigener Server und eigene Engine, Start einmal über den Starter,
+  `SavedStateHandle`, Neulesen alle 30 s nur im Vordergrund, 404 pausiert, Reihenfolge Ablehnung, Ende
+  der Sitzung, gescheiterte erste Lesung mit «Erneut versuchen», dann der Fehler des Players). Der Player
+  der Bibliothek bekommt nur den nullbaren Zusatz `recording`. «Abspielen» auf der Seite und im Menü,
+  OK auf einer laufenden Kachel spielt. `toEndMs` und `recordedUntil` liegen jetzt im Kern, die
+  Handy-App reicht weiter.
+
+**Offen nach dem dritten Lauf:** C7 (Korrektur der Metadaten als eigene Seite; bis dahin zeigt die TV-App
+keinen Knopf «Zuordnung korrigieren»), Meldungen (`NotificationsFeature.kt` öffnet die Aufnahme, Eingang
+über `RecordingLookup`), App-Fassung `1000003`/`1.0.2`, `:app-tv:lintDebug`.
 
 **Bewusst angepasste Bestandstests:** `RecordingsPageTest.aDeletedCardHandsTheFocusToItsNeighbour`
 öffnet das Menü jetzt mit der Menütaste (OK öffnet die Seite) und geht von «Aufnahme öffnen» eine Zeile
