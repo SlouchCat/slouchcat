@@ -54,11 +54,15 @@ const minutesCode = (error: unknown): string | undefined =>
     ? error.problem?.errors?.find((entry) => entry.field === 'minutes')?.code
     : undefined;
 
+/** Whether a programme is over at the moment of the order (the page's clock may lag). */
+const hasEnded = ({ end }: { end: string }) => Date.parse(end) <= Date.now();
+
 type Result =
   | { kind: 'once'; ordered: Ordered<LiveRecording>; fallback: string }
   | { kind: 'series'; second: { ok: true } | { ok: false; error: unknown } }
   | { kind: 'planned'; ordered: Ordered<LiveRecording>; fallback: string }
-  | { kind: 'rule'; title: string };
+  | { kind: 'rule'; title: string }
+  | { kind: 'ended' };
 
 interface RecordDialogProps {
   channel: LiveChannel;
@@ -144,6 +148,9 @@ export function RecordDialog({
         });
         return { kind: 'planned', ordered, fallback: programme.title };
       }
+      // A running programme that ended while the dialog stood open: «from now» would record the
+      // one after it (R-2).
+      if (programme && hasEnded(programme)) return { kind: 'ended' };
       if (programme && what === 'series') {
         // E-M11: the rule first; only when it stands, the running episode from now.
         await orderLiveRecordingRule(channel.id, programme.start);
@@ -160,7 +167,9 @@ export function RecordDialog({
     // The options' callbacks run after «Abbrechen» as well (the mutation's, not the observer's).
     onSuccess: (result) => {
       // The page says it at once; the lists are read anew behind it, not awaited (W-2).
-      if (result.kind === 'rule') {
+      if (result.kind === 'ended') {
+        onDone({ tone: 'info', text: t('liveTv.recordings.choice.ended') });
+      } else if (result.kind === 'rule') {
         onDone({ tone: 'info', text: t('liveTv.recordings.done.rule', { title: result.title }) });
       } else if (result.kind === 'planned') {
         onDone({

@@ -109,6 +109,31 @@ describe('the dialog «Sendung aufnehmen»', () => {
     ]);
   });
 
+  it('orders nothing for a programme that ended while the dialog stood open (R-2)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { calls } = recordingsApi({
+        channels,
+        routes: { 'POST /live/recordings': () => created('Danach') },
+      });
+      renderApp('/tv');
+      for (const what of [/Nur diese Sendung/, /Serie aufnehmen/]) {
+        const dialog = await openDialog('Eins');
+        await userEvent.click(within(dialog).getByRole('radio', { name: what }));
+        // Ended a second ago: «from now» would record the programme after it.
+        const before = Date.now();
+        vi.setSystemTime(Date.parse(NEWS.end) + 1000);
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Aufnehmen' }));
+        expect(await screen.findByText('Diese Sendung ist vorbei.')).toBeVisible();
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        vi.setSystemTime(before);
+      }
+      expect(posts(calls)).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('warns at a reached quota but keeps the button; the refusal is a message (E-M5)', async () => {
     const { calls } = recordingsApi({
       channels,
