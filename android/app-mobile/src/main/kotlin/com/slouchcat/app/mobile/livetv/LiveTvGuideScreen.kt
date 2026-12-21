@@ -282,7 +282,8 @@ private fun GuideRecordingActions(row: LiveGuideRow, cell: LiveGuideCell, now: I
         SlouchcatButton(
             stringResource(if (rule) R.string.liveTv_recordings_choice_rule else R.string.liveTv_recordings_choice_open),
             onClick = {
-                open(
+                val details = recordings.onOpenMark
+                if (mark != null && details != null) details(mark.id) else open(
                     when {
                         rule -> RecordingsTab.Rules
                         mark?.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording -> RecordingsTab.Running

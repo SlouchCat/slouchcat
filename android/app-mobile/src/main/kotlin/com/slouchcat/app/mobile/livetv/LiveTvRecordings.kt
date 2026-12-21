@@ -54,7 +54,7 @@ import com.slouchcat.core.strings.R
  * ([onRecord]: the feature asks the right sheet: record, end, or open). In the programme guide (B2):
  * [onRecordProgramme] opens the sheet «Aufnehmen» for a programme (`null` without programme data;
  * running or later), [onStopMark] calls off a planned one at once or ends a running one after the
- * question.
+ * question; [onOpenMark] opens the details of a marked recording (B4), `null` without them.
  */
 @Stable
 class LiveTvRecordings(
@@ -67,6 +67,7 @@ class LiveTvRecordings(
     val onRetry: () -> Unit,
     val onRecordProgramme: (LiveChannel, LiveProgramme?, Boolean) -> Unit = { _, _, _ -> },
     val onStopMark: (LiveRecordingMark, String) -> Unit = { _, _ -> },
+    val onOpenMark: ((String) -> Unit)? = null,
 ) {
     val available: Boolean get() = state.available
 }
@@ -102,7 +103,9 @@ internal fun RecordButton(channel: LiveChannel, canOpen: Boolean, onRecord: (Liv
  * The recordings of «Fernsehen» (concept 32, 14.2, 14.5, 14.8): the area's view model in the page
  * (one per session epoch, read again when the page comes back, L-2), the orders of the button
  * «Aufnehmen» and the sheets; each answer shows as a message and reads the marks of the list
- * again ([onChanged]). [openRecordings]: the page «Aufnahmen» at a tab, `null` without it.
+ * again ([onChanged]). [openRecordings]: the page «Aufnahmen» at a tab, `null` without it;
+ * [openMark]: the details of a marked recording by its id, [openRecording]: a card of the area
+ * (its details or its series, B4); `null` without them.
  * `null` while the profile has no recordings (no folder, no right): the page stays as before (E-M9).
  */
 @Composable
@@ -113,6 +116,8 @@ fun liveTvRecordings(
     logo: (LiveChannel) -> Any?,
     openRecordings: ((RecordingsTab) -> Unit)?,
     onChanged: () -> Unit,
+    openMark: ((String) -> Unit)? = null,
+    openRecording: ((LiveRecording) -> Unit)? = null,
 ): LiveTvRecordings? {
     val epoch by session.epoch.collectAsStateWithLifecycle()
     val area = viewModel(key = "$AREA-$epoch") { RecordingsViewModel(session, repository) }
@@ -152,6 +157,7 @@ fun liveTvRecordings(
                 is RecordingActionMessage.SeriesWithoutRunning -> notices.show(R.string.liveTv_recordings_done_seriesHalf, context.getString(recordingErrorRes(message.code)))
                 RecordingActionMessage.Stopped -> notices.show(R.string.liveTv_recordings_done_stopped)
                 RecordingActionMessage.RuleDeleted -> notices.show(R.string.liveTv_recordings_done_ruleDeleted)
+                RecordingActionMessage.Deleted -> notices.show(R.string.liveTv_recordings_done_deleted)
                 is RecordingActionMessage.Failed -> notices.show(recordingErrorRes(message.code))
             }
             target = null
@@ -168,6 +174,8 @@ fun liveTvRecordings(
             }
 
             override fun onDeleteRule(rule: LiveRecordingRule) = area.onDeleteRule(rule)
+
+            override val open: ((LiveRecording) -> Unit)? = openRecording
         }
     }
     RecordingSheetHost(sheet, events, onClose = { sheet = null })
@@ -210,6 +218,7 @@ fun liveTvRecordings(
             when {
                 mark == null -> target = RecordTarget(channel.id, channel.name, logo(channel), now?.title, now?.start, now?.end, running = true)
                 mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording && mark.canEdit == true -> stopping = mark to (now?.title ?: channel.name)
+                openMark != null -> openMark(mark.id)
                 else -> openRecordings?.invoke(if (mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording) RecordingsTab.Running else RecordingsTab.Upcoming)
             }
         },
@@ -221,6 +230,7 @@ fun liveTvRecordings(
             // A planned or waiting one goes without a further question (14.6), a running one asks.
             if (mark.state == LiveRecordingMark.State.LiveRecordingMarkStateRecording) stopping = mark to title else actions.onStop(mark.id)
         },
+        onOpenMark = openMark,
     )
 }
 

@@ -199,6 +199,51 @@ class LiveTvRecordingsFeatureTest {
         assertFalse(exists(LiveTvListKeys.LIST))
     }
 
+    /**
+     * B4: a card of «Fertig» opens the details; Back returns to «Aufnahmen». A target of the bar from
+     * the details replaces them and the page below: Back from «Fernsehen» then leaves.
+     */
+    @Test @Config(qualifiers = PHONE)
+    fun aCardOpensTheDetailsAndTheBarReplacesThem() {
+        val done = com.slouchcat.core.browse.testing.liveRecording(9)
+        recordings.views[com.slouchcat.core.api.generated.models.LiveRecordingView.LiveRecordingViewLibrary] = mutableListOf(done)
+        recordings.singles[done.id] = done
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_recordings_title)).performClick()
+        waitFor(hasTestTag(com.slouchcat.app.mobile.recordings.RecordingKeys.card(done.id)))
+        compose.onNodeWithTag(com.slouchcat.app.mobile.recordings.RecordingKeys.card(done.id)).performClick()
+        waitFor(hasTestTag(com.slouchcat.app.mobile.recordings.RecordingDetailKeys.INFO))
+        assertTrue(recordings.calls.toString(), recordings.calls.contains("recording ${done.id}"))
+        back()
+        waitFor(hasTestTag(com.slouchcat.app.mobile.recordings.RecordingsPageKeys.LIST))
+        compose.onNodeWithTag(com.slouchcat.app.mobile.recordings.RecordingKeys.card(done.id)).performClick()
+        waitFor(hasTestTag(com.slouchcat.app.mobile.recordings.RecordingDetailKeys.INFO))
+        compose.onNode(barItem(com.slouchcat.core.strings.R.string.liveTv_title)).performClick()
+        waitFor(hasTestTag(LiveTvListKeys.row(3)))
+        assertFalse(exists(com.slouchcat.app.mobile.recordings.RecordingDetailKeys.INFO))
+        back()
+        waitFor(hasText("start page"))
+        compose.waitForIdle()
+        assertFalse(exists(com.slouchcat.app.mobile.recordings.RecordingsPageKeys.LIST))
+        assertFalse(exists(LiveTvListKeys.LIST))
+    }
+
+    /** B4: the card of a running recording in the area of «Fernsehen» opens its details above it; Back returns. */
+    @Test @Config(qualifiers = PHONE)
+    fun aRunningCardOpensItsDetails() {
+        val running = com.slouchcat.core.browse.testing.liveRecording(1, com.slouchcat.core.api.generated.models.LiveRecordingState.LiveRecordingStateRecording, canEdit = false)
+        recordings.singles["rec-1"] = running
+        recordings.views[com.slouchcat.core.api.generated.models.LiveRecordingView.LiveRecordingViewRunning] = mutableListOf(running)
+        open()
+        waitFor(hasTestTag(RecordingsAreaKeys.SUMMARY))
+        waitFor(hasTestTag(com.slouchcat.app.mobile.recordings.RecordingKeys.running("rec-1")))
+        compose.onNodeWithTag(com.slouchcat.app.mobile.recordings.RecordingKeys.running("rec-1")).performClick()
+        waitFor(hasTestTag(com.slouchcat.app.mobile.recordings.RecordingDetailKeys.INFO))
+        back()
+        waitFor(hasTestTag(LiveTvListKeys.row(3)))
+    }
+
     /** «Programm» of the page «Aufnahmen» opens «Fernsehen» with the guide; Back closes the guide, the next one leaves. */
     @Test @Config(qualifiers = PHONE)
     fun theProgrammeTargetOpensTheGuide() {

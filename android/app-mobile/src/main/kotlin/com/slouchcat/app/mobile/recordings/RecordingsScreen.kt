@@ -193,7 +193,16 @@ private fun LazyListScope.library(state: RecordingsUiState, images: ServerImages
     val empty = if (filtered) R.string.liveTv_recordings_emptyFilter else R.string.liveTv_recordings_empty_library_title
     val emptyBody = if (filtered) null else R.string.liveTv_recordings_empty_library_body
     paged(state.library, RecordingsTab.Library, page, empty, emptyBody, grid = true) { recording ->
-        RecordingCard(recording, images, onClick = if (hasActions(recording, events)) ({ onSheet(RecordingSheet.Actions(recording)) }) else null)
+        val open = events.open
+        RecordingCard(
+            recording,
+            images,
+            onClick = when {
+                open != null -> ({ open(recording) })
+                hasActions(recording, events) -> ({ onSheet(RecordingSheet.Actions(recording)) })
+                else -> null
+            },
+        )
     }
 }
 

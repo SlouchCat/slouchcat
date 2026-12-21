@@ -38,6 +38,8 @@ import androidx.navigation.compose.composable
 import com.slouchcat.app.mobile.AppGraph
 import com.slouchcat.app.mobile.browse.LiveTvGuideRoute
 import com.slouchcat.app.mobile.browse.LiveTvRoute
+import com.slouchcat.app.mobile.browse.RecordingRoute
+import com.slouchcat.app.mobile.browse.RecordingSeriesRoute
 import com.slouchcat.app.mobile.browse.RecordingsRoute
 import com.slouchcat.app.mobile.recordings.RecordingEvents
 import com.slouchcat.app.mobile.recordings.RecordingSheet
@@ -120,7 +122,7 @@ class LiveTvFeature(
     private val pauses: (AppGraph) -> LivePauseCalls = { graph -> ApiLivePauseCalls(graph.api, graph.http) { graph.session.server } },
     private val recordings: (AppGraph) -> RecordingsRepository = { graph -> graph.media.recordings },
 ) : Feature {
-    override val fullScreen = AREA
+    override val fullScreen = AREA + PAGES
 
     override val media = listOf(
         MediaEntries {
@@ -132,7 +134,7 @@ class LiveTvFeature(
                     label = Label.Res(R.string.nav_liveTv),
                     icon = SlouchcatIcon.Tv,
                     route = LiveTvRoute,
-                    isCurrent = { entry -> AREA.any { entry.destination.hasRoute(it) } },
+                    isCurrent = { entry -> (AREA + PAGES).any { entry.destination.hasRoute(it) } },
                     shown = allowed,
                 ),
             )
@@ -152,6 +154,14 @@ class LiveTvFeature(
         composable<LiveTvRoute> { TvPage(app, openGuide = false) }
         composable<LiveTvGuideRoute> { TvPage(app, openGuide = true) }
         composable<RecordingsRoute> { entry -> RecordingsPage(app, entry.toRoute<RecordingsRoute>().tab) }
+        composable<RecordingRoute> { entry ->
+            val graph = app.graph
+            RecordingDetailPage(app, remember(graph) { recordings(graph) }, entry.toRoute<RecordingRoute>().id, bar = { target -> pageTarget(app, target) }, play = null)
+        }
+        composable<RecordingSeriesRoute> { entry ->
+            val graph = app.graph
+            RecordingSeriesPage(app, remember(graph) { recordings(graph) }, entry.toRoute<RecordingSeriesRoute>().key, bar = { target -> pageTarget(app, target) }, play = null)
+        }
     }
 
     /**
@@ -213,8 +223,10 @@ class LiveTvFeature(
                 remember(graph) { recordings(graph) },
                 graph.notices,
                 logo,
-                openRecordings = { tab -> navigator.swap(RecordingsRoute(recordingsTabKey(tab)), AREA) },
+                openRecordings = { tab -> navigator.swap(RecordingsRoute(recordingsTabKey(tab)), AREA, PAGES) },
                 onChanged = vm::reloadMarks,
+                openMark = { id -> navigator.navigate(RecordingRoute(id)) },
+                openRecording = { recording -> navigator.navigate(recordingRoute(recording)) },
             )
             // The target «Programm» of the page «Aufnahmen»: the guide opens once, when the list is there.
             var guideAsked by rememberSaveable { mutableStateOf(false) }
@@ -287,6 +299,10 @@ class LiveTvFeature(
                 override fun onDeleteRule(rule: LiveRecordingRule) = vm.onDeleteRule(rule)
 
                 override fun onDelete(recording: LiveRecording) = vm.onDelete(recording)
+
+                override val open: (LiveRecording) -> Unit = { recording -> navigator.navigate(recordingRoute(recording)) }
+
+                override val openRule: (LiveRecordingRule) -> Unit = { rule -> rule.seriesKey?.let { navigator.navigate(RecordingSeriesRoute(it)) } }
             }
         }
         val page = remember(vm, navigator) {
@@ -299,14 +315,21 @@ class LiveTvFeature(
                 override fun onSubmit() = vm.onSubmit()
                 override fun onMore(tab: RecordingsTab) = vm.onMore(tab)
                 override fun onTarget(target: LiveTvTarget) = when (target) {
-                    LiveTvTarget.Channels -> navigator.swap(LiveTvRoute, AREA)
-                    LiveTvTarget.Programme -> navigator.swap(LiveTvGuideRoute, AREA)
+                    LiveTvTarget.Channels -> navigator.swap(LiveTvRoute, AREA, PAGES)
+                    LiveTvTarget.Programme -> navigator.swap(LiveTvGuideRoute, AREA, PAGES)
                     LiveTvTarget.Recordings -> Unit
                 }
             }
         }
         RecordingsScreen(state, vm.images, page, events, onSheet = { sheet = it })
         RecordingSheetHost(sheet, events, onClose = { sheet = null }, onSheet = { sheet = it })
+    }
+
+    /** A target of the bar from the details of a recording or a series: the details go, with the target below them (14.8). */
+    private fun pageTarget(app: AppScope, target: LiveTvTarget) = when (target) {
+        LiveTvTarget.Channels -> app.navigator.swap(LiveTvRoute, AREA, PAGES)
+        LiveTvTarget.Programme -> app.navigator.swap(LiveTvGuideRoute, AREA, PAGES)
+        LiveTvTarget.Recordings -> app.navigator.swap(RecordingsRoute(), AREA, PAGES)
     }
 
     companion object {
@@ -322,6 +345,9 @@ class LiveTvFeature(
 
         /** The pages of «Fernsehen»: the targets of its bar replace each other (concept 32, 14.8). */
         val AREA: Set<KClass<out Any>> = setOf(LiveTvRoute::class, LiveTvGuideRoute::class, RecordingsRoute::class)
+
+        /** The pages below the targets of «Fernsehen»: the details of a recording and a recorded series (B4); a target of the bar replaces them, too. */
+        val PAGES: Set<KClass<out Any>> = setOf(RecordingRoute::class, RecordingSeriesRoute::class)
 
         private const val RECORDINGS_PAGE = "recordings-page"
 
