@@ -124,8 +124,9 @@ class NotificationsViewModel(
 
     private fun lookUp(repository: RecordingsRepository, entry: Notification) {
         val id = entry.recordingId ?: return
-        if (!asked.add(id)) return
+        // Counted as asked only once it is asked: without a server the next reading of the list asks (H-h of the review of 7b).
         val server = session.server ?: return
+        if (!asked.add(id)) return
         viewModelScope.launch {
             val found = when (val result = repository.recording(server, id)) {
                 is ApiResult.Ok -> RecordingLookup.Found(result.value)
@@ -139,6 +140,8 @@ class NotificationsViewModel(
     fun refresh() {
         pager.refresh(keep = true)
         val server = session.server ?: return
+        // An entry shown while there was no server is asked now; the list itself may come back unchanged (H-h of the review of 7b).
+        recordings?.let { lookups -> pager.state.value.loaded.forEach { lookUp(lookups, it) } }
         viewModelScope.launch {
             (repository.announcements(server) as? ApiResult.Ok)?.let { result ->
                 local.update { it.copy(announcements = result.value) }

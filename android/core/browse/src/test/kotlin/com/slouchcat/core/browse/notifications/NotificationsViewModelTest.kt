@@ -319,4 +319,37 @@ class NotificationsRecordingLookupTest {
         val vm = inboxWithRecordings(FakeNotifications(entries = mutableListOf(recordingEntry(1, "rec-1"))), recordings = null)
         assertTrue(vm.state.value.recordings.isEmpty())
     }
+
+    /**
+     * H-h of the review of 7b: an entry that arrives while there is no server is not counted as
+     * asked; once the server is back, the next reading of the list asks for its recording.
+     */
+    @Test
+    fun withoutAServerTheRecordingIsAskedLater() = runTest(dispatcher) {
+        val recordings = FakeRecordings().apply { singles["rec-1"] = liveRecording(1) }
+        val servers = com.slouchcat.core.browse.testing.FakeServers(com.slouchcat.core.browse.testing.HTTP_SERVER)
+        val s = session(backgroundScope, servers = servers)
+        settle()
+        val inbox = FakeNotifications(entries = mutableListOf(recordingEntry(1, "rec-1")))
+        var first = true
+        // The server goes while the first page is on its way (the setup is reset, for example).
+        val going = object : com.slouchcat.core.media.data.NotificationsRepository by inbox {
+            override suspend fun page(server: okhttp3.HttpUrl, offset: Int, limit: Int) = inbox.page(server, offset, limit).also {
+                if (first) {
+                    first = false
+                    servers.flow.value = null
+                    kotlinx.coroutines.yield()
+                }
+            }
+        }
+        val vm = NotificationsViewModel(s, going, LiveCount(), recordings)
+        settle()
+        assertTrue("nothing asked without a server", recordings.calls.isEmpty())
+        servers.flow.value = com.slouchcat.core.browse.testing.HTTP_SERVER
+        settle()
+        vm.refresh()
+        settle()
+        assertEquals(listOf("recording rec-1"), recordings.calls)
+        assertEquals(RecordingLookup.Found(liveRecording(1)), vm.state.value.recordings["rec-1"])
+    }
 }
